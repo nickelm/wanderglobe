@@ -97,6 +97,12 @@ export interface CorridorEdit {
    * road segment's corridor. Absent on corridors of no link's run (a mouth's cone, a test's).
    */
   source?: { link: number; first: number };
+  /**
+   * The drawn ground under each point (m, the alignment's `ground`, WP-2.134): the retaining
+   * walls' finder reads the hill beside a road from it (retaining.ts). Absent: the hill is taken
+   * as high over the road (the cut a mouth forces, whatever the ground).
+   */
+  ground?: Float64Array;
 }
 
 /** Defaults for a corridor's banks: fill 1 : 1.5, cut 1 : 1, fading out over 10 m. */

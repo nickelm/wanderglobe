@@ -221,7 +221,8 @@ export interface EditOperator {
       | 'terraform'
       | 'nudge'
       | 'wonder'
-      | 'berm';
+      | 'berm'
+      | 'wall';
     ref: number;
   };
   footprint: Footprint;

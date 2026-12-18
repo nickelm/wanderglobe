@@ -28,6 +28,7 @@ import type { ChannelSource } from '../edits/channels';
 import type { CorridorEdit } from '../edits/corridor';
 import type { BoreHoldEdit } from '../edits/boreHold';
 import type { MouthEdit } from '../edits/mouth';
+import type { RetainingWall } from '../edits/retaining';
 import { terrainEditsFor } from '../edits/assemble';
 import { decodeSeams, encodeSeams, SEAM } from '../edits/seams';
 import type { Seam } from '../edits/seams';
@@ -80,6 +81,8 @@ export interface SeamTask {
   corridors: CorridorEdit[];
   mouths: MouthEdit[];
   bores: BoreHoldEdit[];
+  /** The retaining walls whose holds reach those tiles (WP-2.134): the excerpt's own, not found again. */
+  walls: RetainingWall[];
   /** The protected channels near those tiles: the segments (renumbered) and each level-6 tile's list. */
   channels: { segments: RiverSegments; lists: [string, number[]][] } | null;
 }
@@ -165,18 +168,25 @@ export function portalTraceTiles(t: TunnelRecord, end: 0 | 1, R: number): TileKe
 /**
  * The edits' excerpt for tiles `keys` (level `STACK_INDEX_LEVEL`): the corridors, mouths and
  * bores whose pieces reach any of them, by their indices in the lists `edits` was built from
- * (`mouths` and `bores` those lists), each list in its own order; the roads' berms left out.
+ * (`mouths` and `bores` those lists), each list in its own order, and the retaining walls whose
+ * holds reach them (WP-2.134); the roads' berms left out.
  */
 export function editsExcerpt(
   edits: TerrainEdits,
   mouths: readonly MouthEdit[],
   bores: readonly BoreHoldEdit[],
   keys: readonly TileKey[],
-): { corridors: CorridorEdit[]; mouths: MouthEdit[]; bores: BoreHoldEdit[] } {
+): {
+  corridors: CorridorEdit[];
+  mouths: MouthEdit[];
+  bores: BoreHoldEdit[];
+  walls: RetainingWall[];
+} {
   const stack = edits.stack;
   const roads = new Set<number>();
   const cones = new Set<number>();
   const holds = new Set<number>();
+  const walls = new Set<number>();
   for (const k of keys) {
     if (k.level !== STACK_INDEX_LEVEL) throw new Error('editsExcerpt: level-6 tiles only');
     for (const p of stack.piecesForTile(k)) {
@@ -184,6 +194,7 @@ export function editsExcerpt(
       if (src.kind === 'road' || src.kind === 'mouth') roads.add(src.ref);
       else if (src.kind === 'terraform') cones.add(src.ref);
       else if (src.kind === 'hold') holds.add(src.ref);
+      else if (src.kind === 'wall') walls.add(src.ref);
       // The roads' berms keep 45 m off every apex (berms.ts's `portalClear`), past any seam's
       // reach, so the seams are traced without them, the same with the berms on or off.
       else if (src.kind === 'berm') continue;
@@ -196,6 +207,7 @@ export function editsExcerpt(
     corridors: pick(edits.corridors, roads),
     mouths: pick(mouths, cones),
     bores: pick(bores, holds),
+    walls: pick(edits.walls, walls),
   };
 }
 
@@ -251,6 +263,7 @@ export function traceSeamTask(task: SeamTask): SeamTaskResult {
       axis: new Vec3d(m.axis.x, m.axis.y, m.axis.z),
     })),
     bores: task.bores,
+    walls: task.walls ?? [],
   });
   const ground = drawnGroundSampler(new Map(task.tiles), R, renderDetailNoise(task.seed));
   const height = (d: Readonly<Vec3d>) => edits.apply(d, ground.height(d));

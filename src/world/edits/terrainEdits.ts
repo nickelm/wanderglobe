@@ -28,6 +28,7 @@
  * are baked once (`EditStack`) and listed per level-6 tile (D-500); `forTile` keeps only the
  * pieces that reach a tile, so other tiles cost nothing and build byte-identical meshes.
  */
+import { tileForDirection, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { DeformField } from './deform';
@@ -52,7 +53,12 @@ import {
   padOperator,
 } from './operators';
 import type { BermShape } from './operators';
+import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
+import type { RetainingWall } from './retaining';
 import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
+
+/** The tiles the walls' finder queries the stack through (level 11, about 400 m). */
+const WALL_QUERY_LEVEL = 11;
 import type { EditOperator, StackLists } from './stack';
 
 /** A height function restricted to one tile's edits: (direction, unedited height) → height. */
@@ -83,6 +89,12 @@ export interface TerrainEditsOptions {
    * cast beside them as mounds in the landform layer.
    */
   berms?: readonly BermShape[];
+  /**
+   * The retaining walls over the tunnel mouths (WP-2.134, retaining.ts): their holds join the
+   * stack. Absent, they are found from the corridors and bores given (while `RETAIN.enabled`); an
+   * excerpt passes its own (the seams' tasks), and `[]` builds none.
+   */
+  walls?: readonly RetainingWall[];
   /** Operators of no kind above (the director's nudges, later): added to the stack as given. */
   operators?: readonly EditOperator[];
   /** Layer 0: the deformation operators (P-043, WP-2.101a) and the pins where none moves the ground. */
@@ -121,6 +133,8 @@ export class TerrainEdits {
 
   /** The road corridors the stack was built from (the banks' exposure reads them, WP-2.95b). */
   readonly corridors: readonly CorridorEdit[];
+  /** The retaining walls over the tunnel mouths (WP-2.134): their holds are in the stack. */
+  readonly walls: readonly RetainingWall[];
   /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
   readonly deform: DeformField | null;
 
@@ -135,6 +149,12 @@ export class TerrainEdits {
     corridors.forEach((c, i) => validateCorridor(c, i));
     mouths.forEach((m) => validateMouth(m));
     bores.forEach((b, i) => validateBoreHold(b, i));
+    const walls =
+      opts.walls ??
+      (RETAIN.enabled && corridors.length > 0 && bores.length > 0
+        ? TerrainEdits.findWalls(opts, corridors, mouths, bores)
+        : []);
+    this.walls = walls;
     const ops: EditOperator[] = [
       ...corridors.map((c, i) => corridorOperator(c, i)),
       ...this.pads.map((p, i) => padOperator(p, i)),
@@ -143,6 +163,8 @@ export class TerrainEdits {
       // The bores' roofs (WP-2.133, D-737): the passage held under rock from a few meters in.
       ...bores.map((b, i) => boreRoofOperator(b, i)),
       ...(opts.berms ?? []).map((b, i) => bermOperator(b, i)),
+      // The retaining walls' holds (WP-2.134): the road's level and the cut's under each wall.
+      ...walls.flatMap((w, i) => wallOperators(w, i, opts.radius)),
       ...(opts.operators ?? []),
     ];
     this.stack = new EditStack(opts.radius, ops, opts.channels ?? null);
@@ -156,8 +178,50 @@ export class TerrainEdits {
       mouths: mouths.length,
       bores: bores.length,
       berms: opts.berms?.length ?? 0,
-      other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0),
+      other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0) + walls.length,
     };
+  }
+
+  /**
+   * The retaining walls of these records (WP-2.134, retaining.ts): read off a stack of the roads
+   * near the faces, the mouths and the bores, without walls, over the ground under the roads.
+   */
+  private static findWalls(
+    opts: TerrainEditsOptions,
+    corridors: readonly CorridorEdit[],
+    mouths: readonly MouthEdit[],
+    bores: readonly BoreHoldEdit[],
+  ): RetainingWall[] {
+    const { roads, stack } = wallCandidates(corridors, bores, opts.radius);
+    if (roads.length === 0) return [];
+    const local = stack.map((i) => corridors[i]!);
+    const edits = new TerrainEdits({
+      radius: opts.radius,
+      corridors: local,
+      mouths,
+      bores,
+      channels: opts.channels ?? null,
+      walls: [],
+    });
+    // Point queries through the pieces of a small tile round them (a level-6 tile's list is long).
+    const tiles = new Map<string, EditFn | null>();
+    const height = (d: Readonly<Vec3d>, h: number): number => {
+      const t = tileForDirection(d, WALL_QUERY_LEVEL);
+      const key = tileKeyString(t);
+      let fn = tiles.get(key);
+      if (fn === undefined) tiles.set(key, (fn = edits.forTile(t)));
+      return fn ? fn(d, h) : h;
+    };
+    const at = new Map(stack.map((ci, li) => [ci, li]));
+    const found = findRetainingWalls(
+      local,
+      bores,
+      height,
+      opts.radius,
+      roads.map((ci) => at.get(ci)!),
+    );
+    // The walls name the corridors in the whole list.
+    return found.map((w) => ({ ...w, corridor: stack[w.corridor]! }));
   }
 
   /**

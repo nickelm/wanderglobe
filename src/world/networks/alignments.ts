@@ -475,6 +475,8 @@ export function alignmentCorridors(
           ...(plain ? { plain } : {}),
           ...(carve ? { carve } : {}),
           source: { link: k, first: i },
+          // The ground under it, for the retaining walls' finder (WP-2.134).
+          ground: Float64Array.from(al.ground.subarray(i, i + n)),
         });
       }
       i = j;

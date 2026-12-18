@@ -39,6 +39,8 @@ export {
   padOperator,
 } from './operators';
 export type { BermShape } from './operators';
+export { findRetainingWalls, RETAIN, wallCandidates, wallLine, wallOperators } from './retaining';
+export type { RetainingWall } from './retaining';
 export {
   AGE,
   ORGANIC,
