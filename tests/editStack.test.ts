@@ -160,7 +160,7 @@ function worstOver(
  * check.
  */
 function both(o: ConstructorParameters<typeof LegacyEdits>[0]): [TerrainEdits, LegacyEdits] {
-  const operators = (o.corridors ?? []).map((c, i) => {
+  const operators: EditOperator[] = (o.corridors ?? []).map((c, i) => {
     const op = corridorOperator(c, i);
     return { ...op, shoulder: { ...op.shoulder!, catchExtend: 0 }, bed: false };
   });
