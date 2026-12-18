@@ -1036,9 +1036,25 @@ P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluati
 
 ### WP-2.64 Fields and boundaries
 
-P-039, section 5 (D-313 open): field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an analytic edit; the wall kit and its placement, clearance cairns; hedge banks (D-121).
+P-039, section 5; D-313 decided (a), earthworks now (Niklas, 2026-12-18), and the package split in three (Niklas, 2026-12-18). Field systems and boundary styles per cultural region, keyed today to the interim style regions (D-171) and from phase 3 to the history's cultures through the same attributes (Rule 14). The paths and the fields: D-761.
 
-**Done when:** a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
+#### WP-2.64a Field systems and ridge-and-furrow
+
+The assignment of a field system (open field, enclosed fields, small walled fields, terraces, basins) and a boundary style to each cultural region and settlement, varied by soil, rock and slope; the fields as a pure function of direction in the world layer (the furlongs from the 256 m cells, each at its own orientation, downslope where there is a slope), split along the paths that cross them (D-761 (b)); ridge-and-furrow 6 to 12 m apart and 0.3 to 0.9 m high, with headlands, as geometry in the meso band and an analytic normal beyond level 12. Budget (P-039, section 7): shading ≤ 0.5 ms GPU, tile synthesis ≤ +30%.
+
+**Done when:** an open-field village renders from its road and from 300 m at a low sun with the ridges reading as stripes from a kilometer, its paths run between the fields, the tile cost holds its budget, and the assignment is deterministic and listed per seed.
+
+#### WP-2.64b Terraces
+
+Terraces on slopes of 8 to 35% near settlements as an operator of the edit stack (Rule 12) in both twins: treads of 10 to 40 m, risers of 1 to 4 m along the contour in flights, grassy risers on soft rock and stone-faced ones on hard rock; protected channels win.
+
+**Done when:** a terraced village renders from its road and from 300 m at a low sun, the twins agree within 1 mm, no terrace enters a protected channel, and the generator bump's effect on the contract is stated for Niklas's approval.
+
+#### WP-2.64c The wall kit and the boundaries
+
+A wall kit (segments 1.0 to 1.5 m high, 0.6 to 0.9 m thick, three or four wear states, gaps, stiles and gates where a path meets a boundary), instanced along the field boundaries in chunks with a far strip to 1.5 km; clearance cairns in stony fields' corners; hedgerows on banks of 0.4 to 0.9 m with a ditch (D-121); walls or hedges beside the paths that run between fields (D-761). Budget: props ≤ 0.8 ms GPU, ≤ 0.2 ms main thread, ≤ 12 draws.
+
+**Done when:** a village of each boundary style renders from its road and from 300 m at a low sun, the walls hold their budget, a path meets every boundary at a gate or a stile, and no bank enters a protected channel.
 
 ### WP-2.65 Streams
 

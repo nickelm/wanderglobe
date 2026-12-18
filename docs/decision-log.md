@@ -1910,9 +1910,11 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 **Decision** (Niklas, 2026-12-06). As proposed: "Yes, retire micro-facets; we should be able to have interesting details anyway."
 
-### D-313 · 2026-12-06 · open · The human landscape now, keyed to the interim cultural regions
+### D-313 · 2026-12-06 · holds · The human landscape now, keyed to the interim cultural regions
 
 **Question.** P-036 holds road earthworks until history has had its effect (Niklas, 2026-12-05). Do fields and their boundaries wait too? **Proposed** (P-039, section 5): each cultural region gets a field system (open field with ridge-and-furrow, enclosed fields with hedge banks, small walled fields, terraces, basins) and a boundary style, today from the interim style regions (D-171) and from phase 3 from the history's cultures through the same attributes (Rule 14). Ridge-and-furrow 6 to 12 m apart and 0.3 to 0.9 m high in furlongs, with an analytic normal beyond level 12; terraces as an analytic edit; a wall kit. Hollow ways and sunken lanes wait for phase 3 with P-036. **Options.** (a) As proposed. (b) Shading and props now, earthworks after phase 3. **Recommendation.** (a): fields are small earthworks with a cause a player sees today, and the interface lets history take them over.
+
+**Decided** 2026-12-18 (Niklas, "Accept D-313 earthworks now and the three-way split"). (a): fields and their earthworks now, built as WP-2.64a (field systems and ridge-and-furrow), WP-2.64b (terraces) and WP-2.64c (the wall kit, cairns, hedge banks and the paths along the fields, D-761).
 
 ### D-314 · 2026-12-06 · open · Ponds and brooks
 
@@ -5121,3 +5123,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Options.** (a) Mark every worktree's `node_modules` (and each `dist` when built) the same way and keep to the note's timing, after each recreation, with `npm ci` as the recovery. (b) Move the development tree out of Dropbox altogether: the repository is its own backup on GitHub and the worktrees' untracked outputs — `tools/out/`, the temp caches — are regenerable, so Dropbox adds contention and little else.
 
 **Recommendation.** (a) now, one command per folder; (b) as the standing structural option if index-write failures keep recurring. The tree's placement is Niklas's call.
+
+### D-761 · 2026-12-18 · holds · Footpaths and the fields
+
+**Question** (Niklas, 2026-12-18, accepting D-313: "Could we get footpaths depending on the field structure?"). How do the paths of WP-2.6 and the fields of WP-2.64 shape each other? **Today.** The paths are routed in the world's record (WP-2.6 parts A and B, `src/world/graph/paths.ts`) on the ground alone; the fields are a Voronoi pattern of crop colors read per pixel, and nothing ties the two. **Options.** (a) The paths follow the fields: inside farmland the paths' router prices a field's interior above its edges, so footpaths run along headlands and boundaries; a routing change, a generator bump and a new record on every seed (an alignment with paths takes about 19 minutes a seed on lavapipe). (b) The fields follow the paths: the paths stay as routed, and a field cell that a path crosses is split along the path, so the path becomes a field edge, with a wall or hedge beside it and a gate or stile where a boundary meets it; the record does not change. (c) Both, (b) first. **Recommendation.** (b) in WP-2.64a and WP-2.64c (practical first): it is how old paths become boundaries, it keeps the record and its cost, and a player reads the same rule, the path runs between the fields. (a) as a later package if paths still cut across fields in play.
+
+**Decided** 2026-12-18 (Niklas, "Accept D-761 b"). (b): the fields split along the paths, in WP-2.64a and WP-2.64c; (a) a later package if paths still cut across fields in play.
