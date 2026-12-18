@@ -55,7 +55,7 @@
  */
 import { Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { clamp, dot, float, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
+import { clamp, dot, float, max, mix, normalize, select, smoothstep, uniform, vec3 } from 'three/tsl';
 import { moonlightFraction } from '../../../core/moon';
 import { DEG, KM, PLANET_RADIUS, PLANET_SCALE } from '../../../core/units';
 import type { Vec3d } from '../../../core/vec3d';
@@ -106,6 +106,23 @@ export interface RampClass {
   wrap: number | Node<'float'>;
   soft: number | Node<'float'>;
   shadow: number | Node<'float'>;
+  /**
+   * The class's own shadow tint, linear RGB at a luminance of 1 (`tintOfLuminanceOne`); the
+   * ground's `SHADOW_TINT` where it is not set. The terrain blends a class's tint in by the
+   * same share that blends the ramp's numbers.
+   */
+  tint?: readonly number[] | Node<'vec3'>;
+  /**
+   * The class's own tint on the sun's direct light, linear RGB at a luminance of 1, taken by
+   * the ramp's value: the lit side's lean, where a class wants one. Not set keeps the sun's
+   * own color.
+   */
+  sunTint?: readonly number[] | Node<'vec3'>;
+  /**
+   * How much more of the sun's direct light the class's lit faces take, 1 keeping the light
+   * as it is. The snow's lit faces run brighter than level ground's share of it (T-003).
+   */
+  sunGain?: number | Node<'float'>;
 }
 
 /**
@@ -117,7 +134,17 @@ export interface RampClass {
 export const RAMP = {
   ground: { wrap: 0.1, soft: 0.15, shadow: 0.5 },
   rock: { wrap: 0.05, soft: 0.1, shadow: 0.6 },
-  snow: { wrap: 0.2, soft: 0.25, shadow: 0.7 },
+  // The snow and ice class carries the two-tone its concepts paint (T-003): the shadow side
+  // leans blue-violet, and the faces that lean toward the sun take a rose-gold tint on a
+  // stronger share of the sun's light, both blended in by the snow's share over the ground's.
+  snow: {
+    wrap: 0.2,
+    soft: 0.25,
+    shadow: 0.9,
+    tint: tintOfLuminanceOne('#615FD9'),
+    sunTint: tintOfLuminanceOne('#D9A886'),
+    sunGain: 2.0,
+  },
   boulder: { wrap: 0.05, soft: 0.12, shadow: 0.6 },
   bush: { wrap: 0.5, soft: 0.4, shadow: 0.6 },
   figure: { wrap: 0, soft: 0.08, shadow: 0.4 },
@@ -134,6 +161,9 @@ export const SHADOW_TINT = '#4E7A62';
 
 const asFloat = (x: number | Node<'float'>): Node<'float'> =>
   (typeof x === 'number' ? float(x) : x) as Node<'float'>;
+
+const asVec3 = (x: readonly number[] | Node<'vec3'>): Node<'vec3'> =>
+  (Array.isArray(x) ? vec3(x[0]!, x[1]!, x[2]!) : x) as Node<'vec3'>;
 
 /**
  * The painted ramp on N·L: R = ease((N·L + w) / (1 + w), s), where the ease is the identity
@@ -502,7 +532,10 @@ export class PlanetLighting {
       .mul(this.painted)
       .mul(this.shadowDepth)
       .mul(float(1).sub(clamp(lit, 0, 1).mul(at.tintLit ?? at.terrainLit)));
-    const tinted = this.shadowTint.mul(dot(sky, vec3(...LUMA)));
+    // A class with a tint of its own leans there (the snow's blue-violet, T-003); the rest
+    // take the shadow tint above.
+    const tint = ramp.tint === undefined ? this.shadowTint : asVec3(ramp.tint);
+    const tinted = tint.mul(dot(sky, vec3(...LUMA)));
     return mix(sky, tinted, clamp(share, 0, 1)) as Vec3Node;
   }
 
@@ -593,12 +626,25 @@ export class PlanetLighting {
     const sunFacing = dot(normal, this.sunDirection);
     const upFacing = dot(normal, at.up);
     const lit = this.ramp(sunFacing, ramp).toVar();
-    const direct = at.sunlight.mul(lit);
+    // The lean toward the sun beyond level ground: under a low sun this, not the ramp's value
+    // alone, tells a drift's lit face from flat snow beside it (the snow's rose-gold keys here).
+    const sunward = sunFacing.sub(upFacing.mul(dot(at.up, this.sunDirection)));
+    // A class with a sun tint of its own leans its lit faces on the sun's color by that lean
+    // (the snow's rose-gold, T-003), and a class with a sun gain takes more of the sun's
+    // light on its lit faces; `painted` 0 draws the light as before, untinted and ungained.
+    const gain = mix(float(1), asFloat(ramp.sunGain ?? 1), this.painted);
+    const direct = at.sunlight
+      .mul(lit)
+      .mul(gain)
+      .mul(
+        ramp.sunTint === undefined
+          ? vec3(1)
+          : mix(vec3(1), asVec3(ramp.sunTint), smoothstep(0.08, 0.35, sunward).mul(this.painted)),
+      );
     const skyFacing = upFacing.mul(0.5).add(0.5);
     // The sky is brighter toward the sun: a surface that leans toward the sun's azimuth takes
     // more of its light, one that leans away less, and level ground the same. In shadow and
     // through dusk this is what tells the terrain's facets apart.
-    const sunward = sunFacing.sub(upFacing.mul(dot(at.up, this.sunDirection)));
     const sky = this.shadowSky(at.sky, lit, at, ramp).mul(
       skyFacing.mul(sunward.mul(this.skyLean).add(1)),
     );

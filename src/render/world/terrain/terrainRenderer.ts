@@ -1400,7 +1400,17 @@ export class TerrainRenderer {
         float(RAMP.ground[k])
           .add(rockShare.mul(RAMP.rock[k] - RAMP.ground[k]))
           .add(snowShare.mul(RAMP.snow[k] - RAMP.ground[k]));
-      const landRamp = { wrap: byCover('wrap'), soft: byCover('soft'), shadow: byCover('shadow') };
+      // The snow class's two-tone (T-003): its blue-violet shadow tint over the ground's,
+      // and its sun-facing faces' rose-gold lean on a stronger share of the sun's own light,
+      // all in by the snow's share.
+      const landRamp = {
+        wrap: byCover('wrap'),
+        soft: byCover('soft'),
+        shadow: byCover('shadow'),
+        tint: mix(L.shadowTint, vec3(...RAMP.snow.tint!), snowShare),
+        sunTint: mix(vec3(1), vec3(...RAMP.snow.sunTint!), snowShare),
+        sunGain: mix(float(1), float(RAMP.snow.sunGain!), snowShare),
+      };
       const surfaceWater = this.water.shade({
         albedo: landAlbedo as unknown as typeof normal,
         bed,

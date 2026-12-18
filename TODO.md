@@ -264,7 +264,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - WP-2.135, D-753 to D-758: `claude/vigilant-bohr-26kl2c`, the flaws at the path crossings' places (a footbridge under the ground, a perched water body, the fords' stones), 2026-12-18.
 - D-761 to D-772: `claude/vigilant-bohr-26kl2c`, fields and boundaries (WP-2.64a field systems and ridge-and-furrow, WP-2.64b terraces, WP-2.64c the wall kit and paths along the fields), 2026-12-18.
-- D-773: `artloop-T-003-iter1`, the ice sheet's snow two-tone (T-003), 2026-12-18.
 
 ## Known Gaps
 

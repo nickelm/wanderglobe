@@ -266,6 +266,13 @@ export const SNOW_DRIFTS = [
 ] as const;
 
 /**
+ * How much harder the drifts shade than they stand: the shading normal tilts by the drifts'
+ * gradient times this, while the drawn depth keeps the field's own heights (the drifts' slopes
+ * of about 10–15% read too flat under the tone curve at a vista's distance, T-003's arc).
+ */
+export const DRIFT_SHADE_GAIN = 2;
+
+/**
  * Snow's finer patches near the camera (WP-2.45, D-248). Within `range` (m: full inside the
  * first, none beyond the second, so the far snowlines keep WP-2.44's coarse cover) the snow's
  * decision takes what holds snow at the scale of meters to tens of meters, all fixed on the
@@ -1687,7 +1694,7 @@ export class LandShading {
       albedo: mix(i.albedo, a, this.enabled) as V3,
       snow: snow.mul(this.enabled) as F,
       snowy: snowy.mul(this.enabled) as F,
-      drift: drift.mul(snowy.mul(this.enabled)) as unknown as V3,
+      drift: drift.mul(DRIFT_SHADE_GAIN).mul(snowy.mul(this.enabled)) as unknown as V3,
       lip: lip.gradient.mul(this.enabled) as unknown as V3,
       canopy: cover.mul(this.enabled) as F,
       rock: rock.mul(this.enabled) as F,
