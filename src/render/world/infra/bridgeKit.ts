@@ -853,7 +853,7 @@ export interface BridgeKitStyle {
  */
 export const FORD = {
   /** The mean step between stones (m); each step is drawn between `step` times it. */
-  stride: 0.8,
+  stride: 1,
   step: [0.7, 1.35] as const,
   /** The stones' tops over the water (m): the record bakes it into the stones' deck, `fordRecords`. */
   rise: 0.05,
@@ -864,7 +864,7 @@ export const FORD = {
    */
   wade: 0.6,
   /** Each stone's scale between these, its plan's aspect within `aspect`, its height within `tall`. */
-  scale: [0.75, 1.2] as const,
+  scale: [1, 1.5] as const,
   aspect: [0.8, 1.2] as const,
   tall: [1, 1.5] as const,
   /** The model's top over its origin (m, `bridge-step-stone`'s spec). */
