@@ -2,6 +2,36 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
   "places": [
     {
+      "seed": "1983",
+      "package": "WP-2.64a",
+      "date": "2026-12-18",
+      "name": "Linmoni's furlongs from its road",
+      "look": "The open-field village Linmoni (village 83) from the road into it: ridge-and-furrow on the fields either side, the ridges kept off the road with a low bank where the strips meet it. Set the time to early morning or evening: under a low sun the ridges cast their stripes.",
+      "eye": {
+        "lat": 52.831059,
+        "lon": 96.990772,
+        "height": 1.7,
+        "heading": 36.5,
+        "pitch": -6
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64a",
+      "date": "2026-12-18",
+      "name": "Linmoni's furlongs from 300 m",
+      "look": "The furlongs round Linmoni from 300 m: each field cell its own strips, at its own angle, in a gentle reverse S, the headlands at the ends, the far side of a path its own furlong.",
+      "cam": "52.817237,96.973863,153.4,36.5,-35.2,60"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64a",
+      "date": "2026-12-18",
+      "name": "Linmoni's furlongs from a kilometer",
+      "look": "The open fields toward Linmoni from about a kilometer: at a low sun the furlongs read as stripes on the crop colors to 2.4 km, where the table ends and the fields are plain again.",
+      "cam": "52.743379,96.883742,274.2,36.4,-14.6,50"
+    },
+    {
       "seed": "4",
       "package": "WP-2.6",
       "date": "2026-12-18",

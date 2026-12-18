@@ -5136,6 +5136,46 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-18 (Niklas, "Accept D-761 b"). (b): the fields split along the paths, in WP-2.64a and WP-2.64c; (a) a later package if paths still cut across fields in play.
 
+### D-762 · 2026-12-18 · open · The ridges as a lift of the finest drawn level, not an operator of the edit stack
+
+**Question** (WP-2.64a). The package asks for ridge-and-furrow "as geometry in the meso band and an analytic normal beyond level 12", and Rule 12 puts every change to the terrain surface beyond the kernel's own synthesis into the one edit stack. The meso band (levels 13 and 14, WP-2.32) is not built: the finest drawn level is 12, vertices 3 m apart. Where do the ridges live, and what agrees with what?
+
+**What the code does.** The ridges are surface detail of the drawn ground, as the snow's depth is (WP-2.45): a lift the vertex stage adds to the finest level's dry vertices (`SurfaceLift` in `terrainRenderer.ts`, the coarser levels morphing it in), read from the furlong table round the eye (`furlongTable.ts`); its CPU twin is the same formula (`furlongLiftAt`, `world/farmland/furlongs.ts`) over the same records, added by the finest facets (`MeshOptions.finestLift` in `tileMesh.ts`'s `facetSampler`). So everything that stands on the drawn ground — the walker, the chase camera, the grass carpet and the ground cover through `displaySurfaceAt` and `facetAt` — stands on the ridges; the GPU and the CPU agree within a centimeter (4.5 mm at worst on lavapipe, `tests/gpu/furlongs.test.ts`). The fragment stage tilts the normal by the formula's analytic gradient out to the table's range, faded as a pixel's footprint grows from 3 to 9 m, so the stripes read under a low sun where the 3 m vertices cannot draw a ridge of 6 m. `HeightService`, line of sight, trees, buildings and the roads' grading see the ground without ridges: at most half a ridge's height plus a headland bank, 0.45 + 0.9 m. Nothing is stored, so `GENERATOR_VERSION` (35) and the contract's digests stay, and the tile synthesis does not change.
+
+**Options.** (a) As built: render-side surface detail with its twin in the facets, as the snow. (b) An operator of the edit stack (a formation of layer 2): the kernel, its CPU twin and `HeightService` agree by construction everywhere, at the cost of a generator bump, the contract's sampled heights moving (Niklas's approval) and the records being computed in the tile synthesis. (c) (a) now, (b) with the meso band, when there are vertices fine enough to carry a ridge of 6 m.
+
+**Recommendation.** (c). Half a meter of ridge does not change where a road, a tree or a line of sight goes, and the walker already stands on the facets rather than on `HeightService`; the operator earns its cost only when the meso band can draw what it computes.
+
+### D-763 · 2026-12-18 · open · The field systems: traditions per interim style, varied by the ground
+
+**Question** (WP-2.64a, P-039 section 5, D-313 (a)). Which field system and boundary does a settlement take, until the history's cultures choose (Rule 14)?
+
+**What the code does** (`world/farmland/systems.ts`, `tools/fieldSystems.preview.ts`). Each interim style (D-171) carries a tradition: a system, a fallback and a boundary — western open field, then enclosed fields; Mediterranean terraces, then small walled fields; Nordic small walled fields, then enclosed; arid basins, then small walled fields; tropical terraces, then basins. The boundary follows the system: open field none, small walled fields walls, basins bunds, terraces stone-faced on hard rock or where the tradition walls and grassy otherwise, enclosed fields walls on hard rock and treeless uplands, hedges on wet ground, else the tradition's own (a fence where that is none). The settlement's ground varies it: the slope (the coarse map's, one coarse step either side; the thresholds rank the hilliness, since the coarse map flattens it: terraces from 0.006, too steep for anything else from 0.011, open field only below 0.004), the rock (open field on heavy soils — shale, till, loess, limestone; small walled fields on hard rock — granite, schist, basalt, and on treeless uplands), the moisture (open field not on dry ground; basins only on dry ground by a river). On ground that suits both, one settlement in six takes the fallback, from the stream `field-systems`. On seed 1983, of 2,863 villages: 369 open field, 956 enclosed, 1,427 small walled, 104 terraces, 7 basins; the boundary per settlement is listed with them.
+
+**Options.** (a) As built. (b) Keyed to the biome instead of the style: against Rule 13 and 14, a culture's choice, not the climate's. (c) Finer slopes from the tiles: the assignment would wait on tile data, which the world layer does not have.
+
+**Recommendation.** (a), its tradition table the attribute the history takes over in phase 3; the thresholds are tuning values for Niklas to look at in the per-seed lists.
+
+### D-764 · 2026-12-18 · open · The fields split along the lines: which lines, how close, how many
+
+**Question** (D-761 (b) in WP-2.64a). A furlong cell crossed by a path is split along it. Which lines split, how near the ridges come, and what of a cell many lines cross?
+
+**What the code does** (`cellLines` in `furlongs.ts`). Footpaths, roads and rivers split a cell; each is cut to the cell as a piece of four points (even by length, so the GPU's record has a fixed size), and the ridges keep clear of it by its half width plus 1.5 m for a path, 4 m for a road and 8 m for a river, fading in over 4 m, with a headland bank where the strips run into it. Beyond an odd number of lines the strips are their own furlong (side B): their own spacing and phase, at about right angles on level ground (three in five), downslope as side A on a slope. A cell that more than two lines cross draws no ridges: it is a village's edge or a crossroads, and its fields are left to the crop colors. The settlement's built-up ground and 40 m round it are kept clear.
+
+**Options.** (a) As built. (b) More lines per cell: the record grows by a line's four points each. (c) Split only along paths, as D-761 names them: roads and rivers would cut ridges as they run.
+
+**Recommendation.** (a). The walls and hedges along these lines are WP-2.64c's (D-761).
+
+### D-765 · 2026-12-18 · open · The furlong table: its reach and its place on the GPU
+
+**Question** (WP-2.64a, P-039 section 7). How far do the ridges reach, and where does the GPU keep them?
+
+**What the code does** (`furlongTable.ts`). The records of the field cells within 2.4 km of the eye's ground point, rebuilt when the eye has moved 200 m, at most 4 ms of CPU a frame for new records, cached per cell; a record whose ground is not yet resident waits and is tried again after a second. The stripes therefore read to about 2.4 km; beyond, the fields are the crop colors as before. The table is a hash of 1,024 slots of 12 vec4 (192 KB) in the tail of the planned towns' ground buffer (`CityGround`, `GroundTail`): the terrain's fragment stage already binds WebGPU's default 16 sampled textures and 8 storage buffers, and a texture or a buffer of its own failed to bind on Dawn.
+
+**Options.** (a) As built. (b) Its own buffer, the device asking for more storage buffers where the adapter has them (the app asks already; the test device does not), with a fallback without ridges on adapters at 8. (c) A longer reach (more records and CPU).
+
+**Recommendation.** (a): the sharing is one more range in a buffer that is bound anyway, and a reach of 2.4 km covers the package's view from a kilometer. A binding budget for the terrain's fragment stage is worth a line in P-039 section 7: the next layer that needs one will meet the same wall.
+
 ### D-773 · 2026-12-18 · holds · The art loop's third hand-driven arc: T-003's snow two-tone under the painted ramp
 
 **Question.** P-046 §8's third pilot arc (line 332): give the ice sheet's snow its concept two-tone — a blue-violet shadow side and a pale rose-gold lit side — and add a sun-side glow to the sky (the pair `ice-sheet-walk` and `-vista`). The baseline (`T-003-baseline`, 1280 × 540, seed 1983 day 145 06:45, sun 22.7°) measured the vista's snow bands at ΔE ×100 near 10.4 / middle 7.1 / far 10.1 / horizon 5.6 / sky 1.9 against the strict concept, the near band's lightness p5–p95 0.603–0.654 against the concept's 0.613–0.778: a flat pale slab. Why did the machinery not read, and what lever closes it?
