@@ -1,4 +1,80 @@
 {
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
-  "places": []
+  "places": [
+    {
+      "seed": "1983",
+      "package": "WP-2.6",
+      "date": "2026-12-18",
+      "name": "footbridge 0 over a reedy river",
+      "look": "The Places list's footbridge 0 as its jump frames it: the trodden footpath runs through the shallows to the rope footbridge's stone anchorage, the whole span and its far pylons open against the woods. The eye stands 5.7 m up because the drawn river reaches back under it (D-583's width face, D-750's lift).",
+      "eye": {
+        "lat": 8.079892,
+        "lon": 67.807668,
+        "height": 5.7,
+        "heading": 92.32,
+        "pitch": -2.89
+      },
+      "view": "place-footbridge0"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.6",
+      "date": "2026-12-18",
+      "name": "footbridge 34 through conifers",
+      "look": "Footbridge 34 (crossing 507 of part D's handover) from 36 m back along its path: the trodden line leads between the spruces to the bridge, whose pylons show only at their bases under the crowns. Judge whether the distance suits a wooded bank (D-750).",
+      "eye": {
+        "lat": -53.765362,
+        "lon": 178.586902,
+        "height": 1.7,
+        "heading": 224.3,
+        "pitch": 0.17
+      },
+      "view": "place-footbridge34"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.6",
+      "date": "2026-12-18",
+      "name": "ford 73 below a hamlet",
+      "look": "Ford 73 (crossing 607, the ford of part D's handover): the path wades toward the hamlet; the stepping stones lie along the walked line where the record puts it, which here runs up the far beach above the drawn water (D-583) rather than through the stream.",
+      "eye": {
+        "lat": -9.140183,
+        "lon": -42.847152,
+        "height": 5.7,
+        "heading": 20.91,
+        "pitch": -12.96
+      },
+      "view": "place-ford73"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.6",
+      "date": "2026-12-18",
+      "name": "footbridge 7 across a broad river",
+      "look": "Footbridge 7 (118 m), whose path starts 28 m short of it, so the eye steps on straight past the path's end: the drawn river runs far wider than the bridge and its pylons stand in mid-water (D-583's width face).",
+      "eye": {
+        "lat": -17.779123,
+        "lon": 122.478475,
+        "height": 2.8,
+        "heading": 51.12,
+        "pitch": -0.33
+      },
+      "view": "place-footbridge7"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.6",
+      "date": "2026-12-18",
+      "name": "ford 4 by a village",
+      "look": "Ford 4: the footpath meets a 13 m stream by a village and its stepping stones cross it in a line, the trodden mark showing through the water.",
+      "eye": {
+        "lat": -3.14296,
+        "lon": 75.844736,
+        "height": 5.7,
+        "heading": 241.74,
+        "pitch": -9.17
+      },
+      "view": "place-ford4"
+    }
+  ]
 }
