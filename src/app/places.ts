@@ -329,8 +329,9 @@ export function footBack(line: BridgeLine): number {
  * line's first point along the path link `k`'s stored points (backward in the link's order, the
  * line running forward) — the chords the marks paint and the clearings thin along, so the eye
  * stands on the trodden line — `height` m over the stored ground there (`FOOT_VIEW.eye`, lifted
- * over the crossing's water by at most `lift`); where the link ends first, its first point. The
- * target is the middle of the line at its deck.
+ * over the crossing's water by at most `lift`); where the link ends first, straight on along
+ * its last leg (or the crossing's chord) at its first point's ground. The target is the middle
+ * of the line at its deck.
  */
 export function footView(
   al: Alignments,
@@ -357,11 +358,14 @@ export function footView(
     }
   }
   while (j > o && alignedPoint(al, k, j, q).sub(a).dot(along) > -1e-12) j--;
-  // Walk back from the line's start along the stored points.
+  if (alignedPoint(al, k, j, q).sub(a).dot(along) > -1e-12) j = o - 1;
+  // Walk back from the line's start along the stored points; where the link ends first (a
+  // crossing near a settlement's end of its path), on straight along its last leg.
   let from = a.clone();
   let fromGround = line.ground[0]!;
   let left = footBack(line);
-  let eyeDir = from.clone();
+  let back = along.clone().scale(-1);
+  let eyeDir: Vec3d | null = null;
   let eyeGround = fromGround;
   for (let i = j; i >= o; i--) {
     const to = alignedPoint(al, k, i);
@@ -376,11 +380,19 @@ export function footView(
       eyeGround = fromGround + (al.ground[i]! - fromGround) * t;
       break;
     }
+    if (d > 0) back = to.clone().sub(from);
     left -= d;
     from = to;
     fromGround = al.ground[i]!;
-    eyeDir = to;
     eyeGround = fromGround;
+  }
+  if (!eyeDir) {
+    back.addScaled(from, -back.dot(from));
+    if (back.length() < 1e-12) back.copy(localFrame(from).north);
+    eyeDir = from
+      .clone()
+      .addScaled(back.normalize(), left / R)
+      .normalize();
   }
   const m = Math.floor((n - 1) / 2);
   const b = pts[Math.min(n - 1, m + 1)]!;

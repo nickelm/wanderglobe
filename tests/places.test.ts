@@ -272,6 +272,44 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
     });
   });
 
+  it('steps on straight where the path ends before the eye’s distance', () => {
+    // The footbridge's path cut to start 2 stored points (20 m) before its crossing's run.
+    const full = markPlan('footpath', true);
+    const cut = 42;
+    const x = full.crossings[0]!;
+    const plan = {
+      ...full,
+      points: full.points.slice(cut * 3),
+      s: full.s.slice(cut).map((v) => v - cut * 10),
+      ground: full.ground.slice(cut),
+      cls: full.cls.slice(cut),
+      forced: full.forced.slice(cut),
+      crossings: [
+        {
+          ...x,
+          lo: x.lo - cut,
+          hi: x.hi - cut,
+          record: [x.record[0]! - cut * 10, ...x.record.slice(1)],
+        },
+      ],
+    };
+    const short = packAlignments([pathLink(plan, PR)], PR, { ms: 0, tiles: 0 });
+    const [rec] = bridgeRecords(short).filter((r) => r.foot);
+    const [place] = placesOf(
+      placeRegistry({ radius: PR, alignments: short, graph: null }),
+      'footbridge',
+    );
+    expect(rec && place).toBeTruthy();
+    const { eye } = footView(short, rec!.line, rec!.crossing);
+    const e = eye.clone().normalize();
+    const first = rec!.line.points[0]!;
+    const start = alignedPoint(short, 0, short.offsets[0]!);
+    // Past the path's first point, still the full distance back, facing the crossing.
+    expect(e.distanceTo(first) * PR).toBeGreaterThan(footBack(rec!.line) * 0.97);
+    expect(e.distanceTo(first)).toBeGreaterThan(start.distanceTo(first));
+    expectInFront(place!, PR);
+  });
+
   it('holds none without a record', () => {
     const none = placeRegistry({ radius: PR, alignments: null, graph: null });
     expect(placesOf(none, 'footbridge')).toHaveLength(0);
