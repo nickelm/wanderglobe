@@ -42,6 +42,8 @@ export const RETAIN = {
   near: 60,
   /** The samples along a road's centerline (m). */
   sample: 1,
+  /** A wall's line keeps a point every this many meters (its stack pieces and masonry blocks). */
+  spacing: 4,
   /** A wall stands where the road's edge is this far (m) over the ground the mouth leaves beyond it. */
   drop: 10,
   /** A wall runs on past that while the drop is at least this (m), so its ends meet low ground. */
@@ -440,6 +442,40 @@ class WallBuilder {
     let len = 0;
     for (let i = 1; i < n; i++) len += this.pts[i]!.distanceTo(this.pts[i - 1]!) * R;
     if (this.side !== 0 && len < RETAIN.least) return null;
+    this.thin(R);
+    return this.settle(bores, R);
+  }
+
+  /**
+   * The line kept every `RETAIN.spacing` m (and its ends): the stack's pieces and the masonry's
+   * blocks go by its segments. The cut's level of a dropped point goes to the next one kept, the
+   * lower of the two, so the stone reaches the lowest ground it was found over.
+   */
+  private thin(R: number): void {
+    const n = this.pts.length;
+    const keep = [0];
+    let run = 0;
+    for (let i = 1; i < n; i++) {
+      run += this.pts[i]!.distanceTo(this.pts[i - 1]!) * R;
+      if (i === n - 1 || run >= RETAIN.spacing) {
+        keep.push(i);
+        run = 0;
+      }
+    }
+    const low = keep.map((k, j) => {
+      let m = this.low[k]!;
+      for (let i = j > 0 ? keep[j - 1]! + 1 : k; i < k; i++) m = Math.min(m, this.low[i]!);
+      return m;
+    });
+    const pick = <T>(a: T[]): T[] => keep.map((k) => a[k]!);
+    this.pts.splice(0, n, ...pick(this.pts));
+    this.top.splice(0, n, ...pick(this.top));
+    this.outs.splice(0, n, ...pick(this.outs));
+    this.low.splice(0, n, ...low);
+  }
+
+  private settle(bores: readonly BoreHoldEdit[], R: number): RetainingWall {
+    const n = this.pts.length;
     const points = new Float64Array(n * 3);
     const out = new Float64Array(n * 3);
     const foot = new Float64Array(n);
