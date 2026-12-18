@@ -83,10 +83,6 @@ export function fordLine(
     const l = lake(d) ?? NO_LAKE;
     if (l > g) return { level: l, edge: -1 };
     if (stretches.length === 0) return { level: Math.max(g, 0), edge: Infinity };
-    // Dry under both the full banks and the channel's own: no slope needed.
-    const full = waterDistance(stretches, d, g, R, false);
-    const plain = waterDistance(stretches, d, g, R, false, Infinity);
-    if (full >= 0 && plain >= 0) return { level: Math.max(g, 0), edge: Math.min(full, plain) };
     // The ground's slope, as the shader's natural banks read it (they keep to level ground).
     const east = new Vec3d(0, 1, 0).cross(d).normalize();
     const north = d.clone().cross(east);

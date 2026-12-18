@@ -30,7 +30,8 @@ export const NATURAL_BANKS = {
   fineWavelength: 1,
   /**
    * The banks keep to level ground (WP-2.135, D-753): over a slope between these (m/m) the
-   * wander, swell and ragged edge fade to none and the drawn water is the carved channel's.
+   * wander and the swell fade to none, so the drawn water keeps the carved channel's line; the
+   * ragged edge stays.
    */
   levelSlope: [0.03, 0.07] as const,
 };
@@ -97,7 +98,7 @@ export function naturalBank(
   level = 1,
 ): { offset: number; swell: number; rough: number } {
   const N = NATURAL_BANKS;
-  if (level <= 0) return { offset: 0, swell: 1, rough: 0 };
+
   const wander =
     bandNoise(x, y, z, half * N.wanderWavelength, 0) * 0.75 +
     bandNoise(x, y, z, half * (N.wanderWavelength / 2.3), 12) * 0.35;
@@ -105,7 +106,6 @@ export function naturalBank(
     offset: level * Math.min(half * N.wander, N.wanderMax) * wander,
     swell: 1 + level * N.swell * bandNoise(x, y, z, half * N.swellWavelength, 3),
     rough:
-      level *
       half *
       (bandNoise(x, y, z, half * N.roughWavelength, 6) * N.rough +
         bandNoise(x, y, z, half * N.fineWavelength, 9) * N.fine),
