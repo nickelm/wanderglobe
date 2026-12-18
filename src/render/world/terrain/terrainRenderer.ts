@@ -131,6 +131,9 @@ import { PathTables } from '../infra/pathTables';
 import { segmentAttribute } from '../infra/roadShading';
 import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
 import { bumpNormal, exaggeratedNormal } from './facets';
+import { FURLONG_TABLE, FURLONG_TABLE_VEC4S, FurlongTable } from './furlongTable';
+import type { FarmlandWorld } from '../../../world/farmland';
+import { dataHeight } from '../../../world/tileSurface';
 import { LandShading, periodicValueNoise, SNOW_DEPTH } from './landShading';
 import { snowDepthAt, snowParamsOf, wrapWave } from './snowDepth';
 import type { SnowParams } from './snowDepth';
@@ -363,10 +366,18 @@ export interface TerrainWorld {
   anchorGround?: (d: Readonly<Vec3d>) => number;
   /** The zones' palette shift; none when absent. */
   zoneShift?: ZoneShift;
+  /** The settlements' field systems and the open field's furlongs (WP-2.64a); none when absent. */
+  farmland?: FarmlandWorld;
 }
 
 /** The terrain's shadow factor from which glints come in (1 is full sun). */
 const GLINT_FULL_SUN = 0.9;
+/**
+ * The furlongs' shading (WP-2.64a): the ridges' normal fades out as a pixel's footprint (m)
+ * grows from `fade[1]` to `fade[0]`, where they would alias; each strip's albedo is off its
+ * field's by up to ±`tone`.
+ */
+const FURLONG_SHADE = { fade: [9, 3] as const, tone: 0.05 };
 /** Soft snow's drifts tilt its normal within this distance (m), fading over its far half. */
 const DRIFT_RANGE = 8000;
 /** Distances (m) over which a settlement's light points on the ground fade in. */
@@ -508,7 +519,11 @@ export class TerrainRenderer {
     shine: uniform(1),
     /** The light loop's reach test (WP-2.48): 0 evaluates every light in a leaf's list. */
     lightReach: uniform(1),
+    /** The open field's ridge-and-furrow (WP-2.64a): 0 draws none (`OFF=furlongs`). */
+    furlongs: uniform(1),
   };
+  /** The open field's furlongs round the eye (WP-2.64a), while the world has farmland. */
+  private furlongs: FurlongTable | null = null;
   /** Trial (WP-2.11b): draw the terrain after the other opaque layers, which then hide ground. */
   terrainLast = false;
   /**
@@ -948,8 +963,10 @@ export class TerrainRenderer {
     // The snow's depth (WP-2.45, D-249): the drawn surface rises where snow lies near the
     // camera, in the position every pass shares (the ground, its pre-pass, the mouths and the
     // canopy shell over it); the ground under it, and all that stands on it, keeps its height.
-    const lift: SurfaceLift = (q) =>
-      this.land.snowDepth({
+    const furlongs = this.furlongs;
+    const fieldSeed = this.land.fieldSeed as unknown as TslNode<'uint'>;
+    const lift: SurfaceLift = (q) => {
+      const snow = this.land.snowDepth({
         at: q.at,
         dir: q.dir,
         height: q.height,
@@ -960,6 +977,24 @@ export class TerrainRenderer {
         settled: this.habitability.sample(q.dir),
         roadGap: () => roads.gap(q.dir, q.roadStart, q.roadCount),
       });
+      if (!furlongs) return snow;
+      // The open field's ridges (WP-2.64a) as geometry on the finest level's dry vertices, which
+      // the walker stands on (`finestLift`, facetSampler); the coarser levels morph them in.
+      const ridge = float(0).toVar();
+      If(
+        q.level
+          .equal(MAX_TILE_LEVEL)
+          .and(q.raw.greaterThan(0.5))
+          .and(q.height.lessThan(q.raw.add(0.01))),
+        () => {
+          ridge.assign(
+            furlongs.node(q.dir.mul(radius) as typeof q.dir, q.wrapped, q.dir, fieldSeed, false)
+              .height,
+          );
+        },
+      );
+      return snow.add(ridge) as typeof snow;
+    };
     const inputsFor = (prefix: string, shell = false): TerrainInputs =>
       this.cut
         ? cutInputs(
@@ -1205,6 +1240,37 @@ export class TerrainRenderer {
         ground.heading.assign(g.heading);
         ground.detail.assign(g.detail);
       });
+      // The open field's ridge-and-furrow (WP-2.64a): the furlong's analytic gradient tilts the
+      // normal everywhere in its range (the vertex stage's lift moves the finest level's
+      // vertices but not their normals), faded out where a pixel outgrows the ridges; each strip
+      // a shade of its own.
+      const furrows = vec3(0).toVar();
+      if (furlongs)
+        If(
+          ground.farm
+            .greaterThan(0.01)
+            .and(distance.lessThan(FURLONG_TABLE.range))
+            .and(this.parts.furlongs.greaterThan(0.5)),
+          () => {
+            const f = furlongs.node(
+              normalize(planet).mul(radius) as typeof planet,
+              wrapped,
+              radial,
+              fieldSeed,
+              true,
+            );
+            const fade = smoothstep(FURLONG_SHADE.fade[0], FURLONG_SHADE.fade[1], footprint)
+              .mul(ground.farm)
+              .toVar();
+            furrows.assign(f.gradient.mul(fade));
+            const tone = f.strip
+              .sub(0.5)
+              .mul(2 * FURLONG_SHADE.tone)
+              .mul(f.on)
+              .mul(fade);
+            ground.albedo.assign(ground.albedo.mul(tone.add(1)));
+          },
+        );
       const snow = ground.snow.toVar();
       const canopy = ground.canopy.toVar();
       // Drifts on snow and bare ice (WP-2.42b): the normal tilts over a gentle height field,
@@ -1214,7 +1280,8 @@ export class TerrainRenderer {
         normal,
         ground.drift
           .mul(smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance))
-          .add(ground.lip) as typeof normal,
+          .add(ground.lip)
+          .add(furrows) as typeof normal,
       ).toVar();
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the smooth normal, and roads draw over them.
@@ -1823,6 +1890,7 @@ export class TerrainRenderer {
       edits: w.edits ?? null,
       zoneShift: w.zoneShift ?? null,
       bedSlopes: this.bedSlopes,
+      finestLift: this.furlongs ? this.finestLift : null,
       canopyClear: w.infra
         ? (d, extra) => {
             // Planned towns lower the shell only where they build.
@@ -1906,7 +1974,11 @@ export class TerrainRenderer {
       : null;
     // The planned towns' ground, one buffer set per world.
     this.cityGround = world?.infra
-      ? new CityGround(world.infra.lights.length / 8, world.radius)
+      ? new CityGround(
+          world.infra.lights.length / 8,
+          world.radius,
+          world.farmland ? FURLONG_TABLE_VEC4S : 0,
+        )
       : null;
     const oldHabitability = this.habitability;
     this.habitability = world?.infra
@@ -1924,6 +1996,12 @@ export class TerrainRenderer {
     this.disposeCut();
     // The shared grid (WP-2.13c) needs its buffers before the materials that read them.
     if (world && this.adoptBuffer && this.useCut) this.cut = this.createCut(world);
+    // The open field's furlongs (WP-2.64a): their table, read by the materials, and the ground
+    // their records take their slope from (the finest baked data, once resident). The table
+    // lives in the town ground's buffer (the fragment stage has no binding to spare).
+    const tail = this.cityGround?.tail ?? null;
+    this.furlongs = world?.farmland && tail ? new FurlongTable(world.farmland, tail) : null;
+    if (world?.farmland) world.farmland.ground = (d) => this.bakedGround(d);
     this.material = this.buildMaterial();
     this.mouthMaterial = this.buildMaterial(true);
     this.cutTerrain.material = this.material;
@@ -2231,6 +2309,12 @@ export class TerrainRenderer {
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.roadEye.set(view.eye);
     this.lastEye.copy(view.eye);
+    // The furlongs round the eye's ground point, while it is low enough to see them.
+    if (this.furlongs) {
+      this.furlongs.enabled.value = this.parts.furlongs.value;
+      const altitude = view.eye.length() - this.world.radius;
+      if (altitude < FURLONG_TABLE.range * 2) this.furlongs.update(view.eye);
+    }
     // The paint's frame pivots on the ground under the eye (D-244), from the cached data.
     this.placePaint(view.eye);
     // The benchmark's switch hides the ground's material; the mouths' draw follows it.
@@ -2513,12 +2597,41 @@ export class TerrainRenderer {
     }
     const k = tileKeyString(t);
     let f = this.facets.get(k);
-    if (!f || f.data !== data || f.mode !== this.mode) {
+    // The furlongs' lift (WP-2.64a) is in the facets: they follow the table and the exaggeration.
+    const lift = this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0;
+    if (!f || f.data !== data || f.mode !== this.mode || f.lift !== lift) {
       if (this.facets.size >= 64) this.facets.clear();
-      f = { data, mode: this.mode, at: facetSampler(t, data, opts) };
+      f = { data, mode: this.mode, lift, at: facetSampler(t, data, opts) };
       this.facets.set(k, f);
     }
     return f.at(dir) * this.exaggeration;
+  }
+
+  /**
+   * The furlongs' lift under a direction (m, displayed height before exaggeration; WP-2.64a):
+   * what the vertex stage adds to the finest level, unexaggerated, as `facetSampler` takes it.
+   */
+  private readonly finestLift = (d: Readonly<Vec3d>): number =>
+    this.furlongs ? this.furlongs.liftAt(d) / Math.max(this.exaggeration, 1e-6) : 0;
+
+  /**
+   * The drawn ground before the edits (physical m) under a direction from the finest baked data
+   * tile (Catmull-Rom, as the meshes read it), or null until it is resident (then it is asked
+   * for): the slope the furlongs' strips run down (WP-2.64a).
+   */
+  private bakedGround(dir: Readonly<Vec3d>): number | null {
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(dir, uv);
+    const size = 1 << MAX_BAKED_LEVEL;
+    const x = Math.min(size - 1, Math.floor(uv.u * size));
+    const y = Math.min(size - 1, Math.floor(uv.v * size));
+    const key = tileKey(uv.face, MAX_BAKED_LEVEL, x, y);
+    const data = this.data.peek(key);
+    if (!data) {
+      this.requestDataTile(key, 1);
+      return null;
+    }
+    return dataHeight(data, (uv.u * size - x) * TILE_TEXELS, (uv.v * size - y) * TILE_TEXELS);
   }
 
   /**
@@ -2707,7 +2820,7 @@ export class TerrainRenderer {
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
     string,
-    { data: TileData; mode: TileViewMode; at: (d: Readonly<Vec3d>) => number }
+    { data: TileData; mode: TileViewMode; lift: number; at: (d: Readonly<Vec3d>) => number }
   >();
 
   /**

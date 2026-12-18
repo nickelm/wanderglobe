@@ -56,6 +56,7 @@ import { INFRA_LAYERS } from '../render/map/infra/infraModel';
 import { PATH_LAYERS } from '../render/map/infra/pathModel';
 import { buildFontAtlas } from '../render/map/labels/fontAtlas';
 import { fetchLabelFonts } from '../render/map/labels/fonts';
+import { farmlandOf } from '../render/world/terrain/furlongTable';
 import { InfraScene } from '../render/world/infra/infraScene';
 import { roadStations, wonderStations } from '../render/world/camera/observerStations';
 import type { ObserverStation } from '../render/world/camera/observerStations';
@@ -1665,6 +1666,16 @@ async function main(): Promise<void> {
         edits,
         anchorGround: globalMapSampler(global.height, global.n),
         zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
+        // The settlements' field systems and the open field's furlongs (WP-2.64a).
+        farmland: farmlandOf(
+          gw.graph,
+          world.maps,
+          world.info.resolution,
+          params.radius,
+          params.seed,
+          infra,
+          riverIndex.segments,
+        ),
       });
       globe.shadows.setHeights(global.height, global.n);
       globe.weather.setGround(meanGround(weatherGrid, globalMapSampler(global.height, global.n)));

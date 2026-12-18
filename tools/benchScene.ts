@@ -16,6 +16,7 @@ import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terra
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { recordsOf } from '../src/render/world/city/cityLayer';
 import { InfraScene } from '../src/render/world/infra/infraScene';
+import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
@@ -168,6 +169,16 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     edits,
     anchorGround: globalMapSampler(global.height, global.n),
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
+    // The open field's furlongs (WP-2.64a); OFF=furlongs leaves them out.
+    farmland: farmlandOf(
+      built.graph,
+      built.world.maps,
+      built.world.info.resolution,
+      params.radius,
+      params.seed,
+      infra,
+      riverIndex.segments,
+    ),
   });
   scene.setInfrastructure(infra);
   if (alignments) {

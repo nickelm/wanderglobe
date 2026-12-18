@@ -290,6 +290,7 @@ import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers
 import { Ground, LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
+import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { wonderStations } from '../src/render/world/camera/observerStations';
 import type { ChaseTarget } from '../src/render/world/camera/chaseCamera';
 import type { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
@@ -3420,6 +3421,16 @@ it('renders preview views', async () => {
       process.env.ZONES !== '0' && global.finish.zones
         ? makeZoneShift(global.finish.zones, global.n)
         : undefined,
+    // The open field's furlongs (WP-2.64a); OFF=furlongs leaves them out.
+    farmland: farmlandOf(
+      built.graph,
+      built.world.maps,
+      built.world.info.resolution,
+      params.radius,
+      params.seed,
+      infra,
+      riverIndex.segments,
+    ),
   });
   scene.setInfrastructure(infra);
   // Settlements from their plans; CITIES=0 draws the old town scatter.
