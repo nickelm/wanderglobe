@@ -27,7 +27,11 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 34: a road piece
+ * Bump whenever generation output changes, so cached worlds are regenerated. 35: a bore's grade
+ * bound held under TUNNEL_GRADE by GRADE_HOLD (WP-2.133, D-731), and a corridor's catch hold
+ * let go over the gap it keeps at the catch's edge and only by a free end that is the spline's
+ * nearest point (D-736), and the bores' roof, the crown and 2 m held over a passage's first
+ * meters (D-737): the bores' profiles, the banks beside them and the seams change. 34: a road piece
  * whose routed line holds more than 25 m of deficit at its class's grade is routed again,
  * stricter or by its fallback class, and a bore's change designs the profile again over the
  * whole stretch the last design held at its bound or off the ground (WP-2.112b, D-670): the
@@ -81,7 +85,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 34;
+export const GENERATOR_VERSION = 35;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
