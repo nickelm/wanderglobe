@@ -128,6 +128,13 @@ export const DETAIL_TILE = 2_400;
 const SHAPE_DRIFT = [0.9, 0.5, 0.6] as const;
 /** Velocity of the detail noise (m/s): edges boil, upward and downwind. */
 const DETAIL_DRIFT = [2.2, 3.1, 1.4] as const;
+/** Coverage the scattered-heap floor reaches at a patch's core, under the map's 0.5 cloud threshold. */
+const SCATTER_CAP = 0.48;
+/** Cover fraction where scattered heaps fade in, and where decks take the sky back from them. */
+const SCATTER_IN: [number, number] = [0.1, 0.28];
+const SCATTER_OUT: [number, number] = [0.6, 0.85];
+/** The cells' value a scattered heap's patch must pass, and where its edge softens. */
+const SCATTER_PATCH: [number, number] = [0.3, 0.55];
 /** The highest camera the weather in view is searched for (m): above it, the angle stays. */
 const VIEW_ALTITUDE = 20_000;
 /** The highest a cloud top stands above sea level (m): what can show beyond the horizon. */
@@ -275,7 +282,8 @@ export class CloudLayer implements WeatherField {
   /** Cloud coverage 0..1 at a direction from the planet center (any length). */
   coverage(direction: V3): F {
     const dir = normalize(direction) as V3;
-    return this.coverageOf(this.weather.sample(dir).cover, this.detail(dir));
+    const w = this.weather.sample(dir);
+    return this.coverageOf(w.cover, this.detail(dir), this.cellsAt(dir));
   }
 
   /**
@@ -291,12 +299,24 @@ export class CloudLayer implements WeatherField {
     return clamp(mix(west, east, this.westerlies(dir)).sub(0.5).mul(2.2).add(0.5), 0.02, 0.98) as F;
   }
 
-  /** Coverage where the weather's cover fraction is `fraction` and the detail field `q`. */
-  private coverageOf(fraction: F, q: F): F {
+  /**
+   * Coverage where the weather's cover fraction is `fraction`, the detail field `q`
+   * and the cells' pattern `cells`: the systems' gate, with a scattered-heap floor.
+   */
+  private coverageOf(fraction: F, q: F, cells: F): F {
     const cover = fraction.add(this.coverageBias);
     // Cover stretched by the blend half-width, so 0 is fully clear and 1 fully overcast.
     const stretched = cover.mul(1.2).sub(0.1);
-    return smoothstep(q.sub(0.1), q.add(0.1), stretched).mul(this.enabled) as F;
+    const systems = smoothstep(q.sub(0.1), q.add(0.1), stretched) as F;
+    // The systems' structure is far coarser than a view, so at low cover its gate can
+    // leave a whole sky empty; scattered heaps hold a floor of view-scale cloud instead.
+    const amount = smoothstep(SCATTER_IN[0], SCATTER_IN[1], cover).mul(
+      float(1).sub(smoothstep(SCATTER_OUT[0], SCATTER_OUT[1], cover)),
+    ) as F;
+    const scatter = smoothstep(SCATTER_PATCH[0], SCATTER_PATCH[1], cells)
+      .mul(amount)
+      .mul(SCATTER_CAP) as F;
+    return max(systems, scatter).mul(this.enabled) as F;
   }
 
   /** Share of the westerlies' field at a unit direction, 0..1. */
@@ -320,16 +340,34 @@ export class CloudLayer implements WeatherField {
    * that gives `wind` = [speed m/s, reference latitude], evolving slowly in place.
    */
   private field(dir: V3, wind: [number, number], offset: Node<'vec3'>): F {
-    // Slow evolution: the noise volume moves through the shell, about one feature per EVOLVE s.
-    const evolve = vec3(0.31, 0.83, 0.47).mul(this.time.div(EVOLVE));
-    const q = this.upstreamOf(dir, wind)
-      .mul(this.radius / CLOUD_WAVELENGTH)
-      .add(offset)
-      .add(evolve);
+    const q = this.fieldCoordinate(dir, wind, offset);
     // Large weather systems, plus finer cells that break up the edges.
     const systems = mx_fractal_noise_float(q, 4, 2, 0.5).mul(0.5).add(0.5);
-    const cells = mx_fractal_noise_float(q.mul(9).add(vec3(13.1, 7.7, 3.3)), 4, 2.1, 0.55);
-    return systems.add(cells.mul(0.18)) as F;
+    return systems.add(this.cellsOf(q).mul(0.18)) as F;
+  }
+
+  /** A field's coordinate: turned upstream, scaled to the systems' wavelength, evolved. */
+  private fieldCoordinate(dir: V3, wind: [number, number], offset: Node<'vec3'>): V3 {
+    // Slow evolution: the noise volume moves through the shell, about one feature per EVOLVE s.
+    const evolve = vec3(0.31, 0.83, 0.47).mul(this.time.div(EVOLVE));
+    return this.upstreamOf(dir, wind)
+      .mul(this.radius / CLOUD_WAVELENGTH)
+      .add(offset)
+      .add(evolve) as V3;
+  }
+
+  /** The cells' pattern at a field coordinate, about −0.6..0.6: finer than the systems. */
+  private cellsOf(q: V3): F {
+    return mx_fractal_noise_float(q.mul(9).add(vec3(13.1, 7.7, 3.3)), 4, 2.1, 0.55) as F;
+  }
+
+  /** The cells' pattern at a unit direction, blended across the wind bands: about −0.6..0.6. */
+  private cellsAt(dir: V3): F {
+    return mix(
+      this.cellsOf(this.fieldCoordinate(dir, EASTERLY, vec3(41.7, 19.3, 73.1))),
+      this.cellsOf(this.fieldCoordinate(dir, WESTERLY, vec3(0, 0, 0))),
+      this.westerlies(dir),
+    ) as F;
   }
 
   /** The storm cells' pattern at a unit direction, about −0.6..0.6: towers stand where it is high. */
@@ -369,7 +407,7 @@ export class CloudLayer implements WeatherField {
           .mul(2 * DETAIL_SWING),
       );
       return vec4(
-        this.coverageOf(w.cover, q as F),
+        this.coverageOf(w.cover, q as F, this.cellsAt(dir)),
         // Capped as the 8-bit bake capped it: the map's hatching reads this channel.
         clamp(w.precip, 0, 1),
         w.base.div(BASE_SCALE),
