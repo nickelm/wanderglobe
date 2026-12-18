@@ -1046,9 +1046,25 @@ P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluati
 
 ### WP-2.64 Fields and boundaries
 
-P-039, section 5 (D-313 open): field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an analytic edit; the wall kit and its placement, clearance cairns; hedge banks (D-121).
+P-039, section 5; D-313 decided (a), earthworks now (Niklas, 2026-12-18), and the package split in three (Niklas, 2026-12-18). Field systems and boundary styles per cultural region, keyed today to the interim style regions (D-171) and from phase 3 to the history's cultures through the same attributes (Rule 14). The paths and the fields: D-761.
 
-**Done when:** a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
+#### WP-2.64a Field systems and ridge-and-furrow
+
+The assignment of a field system (open field, enclosed fields, small walled fields, terraces, basins) and a boundary style to each cultural region and settlement, varied by soil, rock and slope; the fields as a pure function of direction in the world layer (the furlongs from the 256 m cells, each at its own orientation, downslope where there is a slope), split along the paths that cross them (D-761 (b)); ridge-and-furrow 6 to 12 m apart and 0.3 to 0.9 m high, with headlands, as geometry in the meso band and an analytic normal beyond level 12. Budget (P-039, section 7): shading ≤ 0.5 ms GPU, tile synthesis ≤ +30%.
+
+**Done when:** an open-field village renders from its road and from 300 m at a low sun with the ridges reading as stripes from a kilometer, its paths run between the fields, the tile cost holds its budget, and the assignment is deterministic and listed per seed.
+
+#### WP-2.64b Terraces
+
+Terraces on slopes of 8 to 35% near settlements as an operator of the edit stack (Rule 12) in both twins: treads of 10 to 40 m, risers of 1 to 4 m along the contour in flights, grassy risers on soft rock and stone-faced ones on hard rock; protected channels win.
+
+**Done when:** a terraced village renders from its road and from 300 m at a low sun, the twins agree within 1 mm, no terrace enters a protected channel, and the generator bump's effect on the contract is stated for Niklas's approval.
+
+#### WP-2.64c The wall kit and the boundaries
+
+A wall kit (segments 1.0 to 1.5 m high, 0.6 to 0.9 m thick, three or four wear states, gaps, stiles and gates where a path meets a boundary), instanced along the field boundaries in chunks with a far strip to 1.5 km; clearance cairns in stony fields' corners; hedgerows on banks of 0.4 to 0.9 m with a ditch (D-121); walls or hedges beside the paths that run between fields (D-761). Budget: props ≤ 0.8 ms GPU, ≤ 0.2 ms main thread, ≤ 12 draws.
+
+**Done when:** a village of each boundary style renders from its road and from 300 m at a low sun, the walls hold their budget, a path meets every boundary at a gate or a stile, and no bank enters a protected channel.
 
 ### WP-2.65 Streams
 
@@ -2014,6 +2030,22 @@ D-738 (b). Where a road's later leg passes beside and above a tunnel mouth (seed
 **Contract.** `tests/contract.test.ts` fails only its version pin (36 against `PINNED_VERSION` 35); the digests do not move. Decisions: D-742 to D-745.
 
 **Signed off** 2026-12-18 (Niklas, "Merge off, move on"). Merged with the walls off by default (D-745): `?retainingWalls=1` and `RETAINING_WALLS=1` build them; `GENERATOR_VERSION` stays 35 and the contract's pin does not move. Seed 4's portal 38 is a known gap for the routing (D-744).
+
+### WP-2.135 The path crossings' flaws
+
+From Niklas's sign-off of WP-2.6 (2026-12-18, "Sign off but fix the flaws"): at the places part F listed, seed 1983's footbridge 34 hangs under the ground, footbridge 0 stands beside a pool of water perched above the ground ("a water block above ground", seen elsewhere too), and the fords' stepping stones float over the water, stop short of the far bank and run in a straight line. **Scope**: find each at its root and fix it; a check of every footbridge and every ford on seeds 1983 and 4 against the one height function and the water the world draws, before and after; renders of the four places from their review eyes. **Done when** no footbridge deck dips under the drawn ground, no drawn water stands perched over a dry corner, every ford's stones span the drawn water bank to bank on a seeded meander with their tops at the water, and the renders show it.
+
+**Handover** (2026-12-18, `claude/vigilant-bohr-26kl2c`; render-side only, `GENERATOR_VERSION` 35 unchanged, the contract untouched). `tools/pathCrossings.preview.ts` (`SEED`, `LOAD`, `ONLY=footbridges|fords|water`, `FOOTBRIDGE=n`, `FORD=n`, `FINE=lat,lon`) measures all three.
+
+- **The perched water** (D-753). Two causes. The drawn lake level between the data's samples was the largest of the four round a point, so one wet sample's water table (a lake's reach, a marsh's fringe, a pond) spread as a flat sheet over its dry, lower neighbors; it is now capped at the cell's lowest shown surface plus `LAKE_SPILL` (0.3 m) in all three twins (`capSpill`, `SPILL_WGSL` in `tilePages.ts`; `detailKernel.ts`, `tileMesh.ts`): perched cells (water more than 0.75 m over a corner) 33,518 → 0 on seed 1983's 603 surveyed tiles, 26,788 → 0 on seed 4, every wet cell still wet. At footbridge 0 itself the river's natural banks painted the water 40 m up a valley side, 3 m over the carved bed: their wander and swell now fade on ground rising 3 to 7 cm per meter, the ragged edge kept (`NATURAL_BANKS.levelSlope`; the shader reads the slope from the smoothed normal). The marsh's own water in the tile kernel stays for a generator bump (D-753's open part).
+- **The buried footbridge** (D-754). The record caps a footbridge's deck at the level-5 banks plus 2 m (D-583's guard) and the kit sagged it under the level-12 ground the world draws. `ropeHang` (`bridgeKit.ts`) raises each gate over its landing and lifts the rope so its sag clears the drawn ground by 0.5 m: decks under the drawn ground 54 → 0 of 64 (seed 1983) and 82 → 0 of 90 (seed 4); gates under their landing 14 → 0 and 21 → 0. Footbridge 34 hung 2.5 m under the ground; its deck now runs 52.8 to 53.8 m.
+- **The fords** (D-755). `fordLine` (`bridgeLayer.ts`) hands the kit the drawn water (the river as the shader paints it, a lake's level) and the direction square across the nearest river; `placeFord` lays the stones over the run of drawn water nearest the crossing, 0.3 m onto each bank, on a meander of 0.45 to 0.95 m on a 3.5 to 8 m wavelength with varied stride, turn, size and shape from `rng(seed, 'ford-stones')` per crossing, each top 5 cm over the water. Short of the drawn water 49 → 0 of 87 (seed 1983) and 45 → 0 of 63 (seed 4); tops more than 0.25 m over it 73 → 0 and 56 → 0; straight 87 → 0 and 63 → 0. The path's mark stops at the water instead of showing through at 45%.
+
+**Renders** (`tools/out/wp2135/before/` WP-2.6 part F's handover frames, `after/` this package's, `sheet.png`; the review places' eyes, on lavapipe): seed 1983's footbridge 0, footbridge 34 and ford 73, seed 4's ford 4.
+
+**Cost.** Not measured on a GPU. The page and detail kernels add a min and a max over four samples to each lake read; the shader adds a slope from the smoothed normal per fragment; a ford probes the drawn water up to a few hundred times once at build, a rope bridge about 40 samples more.
+
+**Signed off** 2026-12-18 (Niklas, "Sign off WP-2.135"): as built; D-753 to D-755 hold as recommended (the marsh's water bounded at its source with the next generator bump; the rope lifted over the drawn ground; the stones square across the stream). D-756 to D-758 stay unused.
 
 ### WP-2.100 Orientation: the moving map, the compass and the view's numbers
 

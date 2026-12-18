@@ -158,7 +158,14 @@ export class RiverShading {
    * White water, the bank and natural banks show only where a river is drawn near
    * its true width: a river widened for legibility would glitter or thicken with them.
    */
-  coverage(planetPosition: V3, start: F, count: F, footprint: F, gate?: Node<'bool'>): V4 {
+  coverage(
+    planetPosition: V3,
+    start: F,
+    count: F,
+    footprint: F,
+    gate?: Node<'bool'>,
+    steep?: F,
+  ): V4 {
     return Fn(() => {
       const p = normalize(planetPosition);
       const fp = max(footprint, 0.05);
@@ -216,14 +223,21 @@ export class RiverShading {
         const resolved = smoothstep(0.7, 1, fraction).mul(
           smoothstep(3, 8, halfWidth.mul(2).div(fp)),
         );
-        // Natural banks where resolved; ragged detail only once it spans a few pixels.
+        // Natural banks where resolved; ragged detail only once it spans a few pixels. They keep
+        // to level ground (WP-2.135, D-753): on a slope (`steep`, the ground's rise per meter) the
+        // wander and the swell ease back to the carved channel's line, so they do not paint water
+        // up a valley side above the channel as a perched sheet; the ragged edge stays.
+        const level = steep
+          ? float(1).sub(smoothstep(N.levelSlope[0], N.levelSlope[1], steep))
+          : float(1);
         const nat = resolved.mul(this.natural).toVar();
+        const swing = nat.mul(level);
         const offset = float(0).toVar();
         const swell = float(1).toVar();
         const rough = float(0).toVar();
         If(nat.greaterThan(0), () => {
           offset.assign(
-            nat.mul(min(halfWidth.mul(N.wander), N.wanderMax)).mul(
+            swing.mul(min(halfWidth.mul(N.wander), N.wanderMax)).mul(
               bandNoise(planetPosition, halfWidth.mul(N.wanderWavelength), 0)
                 .mul(0.75)
                 .add(
@@ -232,7 +246,7 @@ export class RiverShading {
             ),
           );
           swell.assign(
-            nat
+            swing
               .mul(N.swell)
               .mul(bandNoise(planetPosition, halfWidth.mul(N.swellWavelength), 3))
               .add(1),

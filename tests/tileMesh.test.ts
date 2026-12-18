@@ -24,8 +24,10 @@ import {
   dataTileFor,
   displacedPosition,
   facetSampler,
+  lakeSampler,
   TILE_VERTEX_COUNT,
 } from '../src/render/common/terrain/tileMesh';
+import { LAKE_SPILL } from '../src/world/gpu/tilePages';
 import type { MeshOptions, TileMeshData } from '../src/render/common/terrain/tileMesh';
 import { NO_LAKE } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
@@ -309,6 +311,34 @@ describe('buildTileMesh', () => {
     }
     expect(wet).toBeGreaterThan(100);
     expect(dry).toBeGreaterThan(100);
+  });
+});
+
+describe('the lake level between samples (WP-2.135)', () => {
+  it('never stands a sample’s level over a lower neighbor’s ground as a perched sheet', () => {
+    // A table at 400 m on the samples left of x = 128, none to the right; the ground 100..500 m.
+    const t = tileKey(4, 6, 20, 30);
+    const data = fakeData(t, undefined, 300, (sx) => (sx < 128 ? 400 : NO_LAKE));
+    const lake = lakeSampler(t, data);
+    const at = (x: number, y: number) => (y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER;
+    const shown = (i: number) => Math.max(0, data.height[i]!, data.lake[i]!);
+    let capped = 0;
+    let whole = 0;
+    for (let y = 0; y < TILE_TEXELS; y += 3)
+      for (let x = 100; x < 140; x++) {
+        const q = [at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)];
+        const rim = Math.min(...q.map(shown));
+        const level = lake(x + 0.5, y + 0.5);
+        expect(level).toBeLessThanOrEqual(rim + LAKE_SPILL + 1e-4);
+        if (x < 127) {
+          // Every corner holds the table: the level is the table's.
+          expect(level).toBe(400);
+          whole++;
+        } else if (x === 127 && rim < 399) capped++;
+      }
+    expect(whole).toBeGreaterThan(100);
+    // The cells at the table's edge over ground below it are cut down to that ground.
+    expect(capped).toBeGreaterThan(5);
   });
 });
 

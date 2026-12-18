@@ -1914,9 +1914,11 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 **Decision** (Niklas, 2026-12-06). As proposed: "Yes, retire micro-facets; we should be able to have interesting details anyway."
 
-### D-313 · 2026-12-06 · open · The human landscape now, keyed to the interim cultural regions
+### D-313 · 2026-12-06 · holds · The human landscape now, keyed to the interim cultural regions
 
 **Question.** P-036 holds road earthworks until history has had its effect (Niklas, 2026-12-05). Do fields and their boundaries wait too? **Proposed** (P-039, section 5): each cultural region gets a field system (open field with ridge-and-furrow, enclosed fields with hedge banks, small walled fields, terraces, basins) and a boundary style, today from the interim style regions (D-171) and from phase 3 from the history's cultures through the same attributes (Rule 14). Ridge-and-furrow 6 to 12 m apart and 0.3 to 0.9 m high in furlongs, with an analytic normal beyond level 12; terraces as an analytic edit; a wall kit. Hollow ways and sunken lanes wait for phase 3 with P-036. **Options.** (a) As proposed. (b) Shading and props now, earthworks after phase 3. **Recommendation.** (a): fields are small earthworks with a cause a player sees today, and the interface lets history take them over.
+
+**Decided** 2026-12-18 (Niklas, "Accept D-313 earthworks now and the three-way split"). (a): fields and their earthworks now, built as WP-2.64a (field systems and ridge-and-furrow), WP-2.64b (terraces) and WP-2.64c (the wall kit, cairns, hedge banks and the paths along the fields, D-761).
 
 ### D-314 · 2026-12-06 · open · Ponds and brooks
 
@@ -3537,6 +3539,8 @@ Niklas, 2026-12-13, at WP-2.108's sign-off: the road tree rows go entirely (the 
 
 **Recommendation.** Re-derive a crossing's surface from the ground the plan walks at profile time — the channel's floor there, as `crossingDeck` already falls back to when a river has no surface — or carry the surface per segment vertex instead of per segment end. Either changes routing prices, so routes and worlds change: it wants its own package, `GENERATOR_VERSION` bump and all, and is not part of WP-2.6.
 
+**WP-2.135** (2026-12-18). The render guards now cover the paths' faces of the disagreement fully: a footbridge's rope hangs over the drawn ground (D-754) and a ford's stones are laid across the drawn water at its level (D-755), whatever the record's surface says. What remains is the roads' face (decks over dry ground, heavy approaches) and the record itself. **Recommendation.** Keep this open for the roads and the record, as above; the paths no longer need it.
+
 ### D-749 · 2026-12-18 · holds · Which path crossings are places
 
 **Question** (WP-2.6 part F). The build order names the rope footbridges for the world view's Places list; which of the paths' other crossings belong there too? **What the code does today.** Two kinds join the list after the timber bridges: `footbridge` (every bridge record flagged `foot`: a footpath over a drawn river wider than `CROSSING_TUNING.fordWidth`, 24 m) and `ford` (every `fordRecords` entry: a footpath's stepping stones over a stream 1.2 to 24 m wide), one place per crossing, in the record's crossing order, as `?goto=footbridge:n` and `?goto=ford:n`. A trail's wade, which lays no stones (P-016), is not a place, nor is a headwater stream below the river index's cut, which the record does not hold (D-582). A footbridge stays out of the roads' `rope` list. **Recommendation.** Keep both kinds: the fords cost one more source over records the bridge layer already builds, and a ford is the harder of the two to find by flying (Niklas found his own on seed 1983 by chance, 2026-12-14). Leave the trails' bare wades out: there is nothing built to look at, and the list would grow by the hundreds.
@@ -5110,6 +5114,42 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-18 (Niklas: "Yes. Let's reorder as you suggest."). Holds as recommended.
 
+### D-753 · 2026-12-18 · holds · Perched water: the lake level between samples and the natural banks on slopes
+
+**Question** (WP-2.135; Niklas, 2026-12-18, at footbridge 0 on seed 1983: "a weird lake above the sea level, almost like a pool … a water block above ground"). Where does water drawn above the ground beside it come from, and how is it bounded?
+
+**What the code did.** Two causes. (1) The drawn lake level between the data's 48 m samples was the largest of the four round a point (`lakeLevel` on the CPU, `lake()` in the page kernel, `lakeAt()` in the detail kernel), so one wet sample — a lake's edge, a marsh's water table on its fringe, a kettle's pond — spread as a flat sheet over the whole cell and its dry, lower corners: on seed 1983, 33,518 cells of 603 surveyed tiles held water more than 0.75 m over a corner's own surface (31,091 from a dry corner's water table, marsh fringe or a lake's reach; 1,305 marsh pools; 71 a lake's own cell), on seed 4 26,788 (`tools/pathCrossings.preview.ts ONLY=water`). (2) At footbridge 0 the river itself: the shader's natural banks wander up to `min(4 × half-width, 40 m)` off the carved channel regardless of the ground, so the water was painted some 40 m up a valley side, about 3 m over the dry carved bed, ending in a straight-edged shelf.
+
+**What the code does now.** (1) The level between samples is capped at the cell's lowest shown surface plus `LAKE_SPILL` (0.3 m), in all three twins, in float32 so the CPU and the GPU agree (`capSpill`, `SPILL_WGSL`): perched cells 33,518 → 0 and 26,788 → 0, while every wet cell stays wet (661,559 and 515,934 unchanged); a lake's own shore still floods its lowest corner. (2) The natural banks' wander and swell fade on ground rising 3 to 7 cm per meter (the ragged edge stays) (`NATURAL_BANKS.levelSlope`, the shader's slope from the smoothed normal, the CPU twin `waterDistance(…, steep)`), so the river's drawn edge returns to the carved channel on a valley side and still wanders on a floodplain. Both are render-side: no generation output changes, `GENERATOR_VERSION` stays 35 and the contract's pin does not move.
+
+**Open.** The tile kernel's marsh branch (`tileSynth.ts`) sets a fringe sample's water to the table with a floor of the ground plus 0.4 m and no lower bound on the river branch, so a marsh still writes standing water a sample above its neighbors; the cap hides it. **Recommendation.** Keep the cap (the practical fix) and bound the marsh's water at the source with the next change that bumps `GENERATOR_VERSION` (the kernel's output feeds the alignments, so it moves the contract); settle the 0.3 m and the 3–7% thresholds from the renders.
+
+**Decided** 2026-12-18 (Niklas, "Sign off WP-2.135"; "Accept your recommendations as decisions"). Holds as recommended.
+
+### D-754 · 2026-12-18 · holds · A rope bridge's hang over the drawn ground
+
+**Question** (WP-2.135; Niklas, 2026-12-18: "The bridge for footbridge 34 is under the ground"). How is a rope bridge kept over the ground the world draws?
+
+**What the code did.** A footbridge's record caps its deck at the level-5 banks plus `FOOTBRIDGE_LIFT` (2 m, D-583's guard); the kit hung a catenary sagging at least a 24th of the span between its gates. The drawn surface (level 12) can stand meters over the level-5 banks, so the deck ran under it: seed 1983's footbridge 34 (crossing 505) hung 2.5 m under the drawn ground, and 54 of 64 footbridges on seed 1983 and 82 of 90 on seed 4 dipped under it somewhere; 14 and 21 had a gate's deck more than 0.2 m under its landing.
+
+**What the code does now.** `ropeHang` raises each gate to its landing's highest drawn ground plus `ROPE.step` (0.4 m) and then lifts the whole rope so its catenary clears the drawn ground everywhere between the gates by `ROPE.floor` (0.5 m), probing every `ROPE.probe` (2 m): 0 of 64 and 0 of 90 under the ground, 0 gates under their landing. Footbridge 34's deck now runs 52.8 to 53.8 m, 0.5 m over the ground at its lowest. A deep gorge's bridge keeps its hang unchanged.
+
+**Recommendation.** Keep it. The cost: where the banks are uneven a gate can stand up to 2.6 m over its landing's lower side (footbridge 34), which the landing's masonry block fills; if that reads badly, flatten the sag before lifting (a 24th of the span where the ground is close) rather than raise the gate.
+
+**Decided** 2026-12-18 (Niklas, "Sign off WP-2.135"; "Accept your recommendations as decisions"). Holds as recommended.
+
+### D-755 · 2026-12-18 · holds · Fords across the drawn water
+
+**Question** (WP-2.135; Niklas, 2026-12-18: the stones "do not cover the full distance … weirdly straight … meander across the wading spot organically … the rocks are currently flying; they should be at water level"). Where and how does a ford lay its stones?
+
+**What the code did.** Stones along the record's straight chord at its walked heights (D-583's guard), breaking the record's water only within 0.6 m of the chord's bank, a fixed stride, 6 cm over the record's water. The record's water and chord are not the drawn river's: measured against the water drawn with D-753's banks, on seed 1983 49 of 87 fords covered less than 90% of the drawn water, 73 had tops more than 0.25 m over it (ford 73: 2.9 m), all 87 were straight; on seed 4, 45, 56 and 63 of 63 (ford 4: 27% covered, its chord running along the river, 1.3 m in the air).
+
+**What the code does now.** The bridge layer (`fordLine`) gives the kit the water the world draws — the river painted by the shader's natural banks on the drawn ground, or a lake's level — and a direction square across the river nearest the crossing's middle; `placeFord` finds the run of drawn water nearest the middle along it (`fordWater`, bridging dry gaps of 1.5 m), lays stones from 0.3 m onto one bank to 0.3 m onto the other on a line meandering 0.45 to 0.95 m on a 3.5 to 8 m wavelength, easing to the path at the banks, each stone scattered, turned, scaled and stretched, all from `rng(seed, 'ford-stones')` forked by the crossing, and sets each top 5 cm over the water under it with its base in the bed. Seed 1983: short 49 → 0, high 73 → 0, straight 87 → 0 (ford 73: 34 stones over the drawn water's 25 m, tops 5 cm over it); seed 4: 45 → 0, 56 → 0, 63 → 0 (ford 4: 14 stones over 8.5 m). The stones are wet, dark stone (`stone-wet`, `#5A544C`), 0.72 to 1.08 m long, so they read against the bright water though only 5 cm proud. The path's mark stops at the water rather than showing through it at 45%. A render-side stream: the world's other streams are untouched.
+
+**Recommendation.** Keep it, and settle the meander's numbers and the stones' 5 cm from the renders. Where the path crosses the river on a slant, square-across stones meet the path's mark on the near bank and land a few meters along the far one from it (ford 4); the alternative is to lay them from where the mark enters the water to where it leaves. The record's chord stays as it is (the places list and the clearing read it); with D-583's fix the record could carry the drawn crossing itself.
+
+**Decided** 2026-12-18 (Niklas, "Sign off WP-2.135"; "Accept your recommendations as decisions"). Holds as recommended.
+
 ### D-759 · 2026-12-18 · holds · The art loop's second hand-driven arc: T-004's scattered cumulus under the coverage gate
 
 **Question.** After T-001's levers (D-649), the temperate grassland's largest remaining miss against its strict concept is the vista's sky, ΔE ×100 9.6, which D-649 read as the concept's greater cloud area (its p95 lightness 0.869 against the render's 0.737) plus the saturating mid-tone. Does the loop's second arc, T-004, clouds, close the gap with a measured render-side lever, and what was the sky actually doing?
@@ -5133,6 +5173,12 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Options.** (a) Mark every worktree's `node_modules` (and each `dist` when built) the same way and keep to the note's timing, after each recreation, with `npm ci` as the recovery. (b) Move the development tree out of Dropbox altogether: the repository is its own backup on GitHub and the worktrees' untracked outputs — `tools/out/`, the temp caches — are regenerable, so Dropbox adds contention and little else.
 
 **Recommendation.** (a) now, one command per folder; (b) as the standing structural option if index-write failures keep recurring. The tree's placement is Niklas's call.
+
+### D-761 · 2026-12-18 · holds · Footpaths and the fields
+
+**Question** (Niklas, 2026-12-18, accepting D-313: "Could we get footpaths depending on the field structure?"). How do the paths of WP-2.6 and the fields of WP-2.64 shape each other? **Today.** The paths are routed in the world's record (WP-2.6 parts A and B, `src/world/graph/paths.ts`) on the ground alone; the fields are a Voronoi pattern of crop colors read per pixel, and nothing ties the two. **Options.** (a) The paths follow the fields: inside farmland the paths' router prices a field's interior above its edges, so footpaths run along headlands and boundaries; a routing change, a generator bump and a new record on every seed (an alignment with paths takes about 19 minutes a seed on lavapipe). (b) The fields follow the paths: the paths stay as routed, and a field cell that a path crosses is split along the path, so the path becomes a field edge, with a wall or hedge beside it and a gate or stile where a boundary meets it; the record does not change. (c) Both, (b) first. **Recommendation.** (b) in WP-2.64a and WP-2.64c (practical first): it is how old paths become boundaries, it keeps the record and its cost, and a player reads the same rule, the path runs between the fields. (a) as a later package if paths still cut across fields in play.
+
+**Decided** 2026-12-18 (Niklas, "Accept D-761 b"). (b): the fields split along the paths, in WP-2.64a and WP-2.64c; (a) a later package if paths still cut across fields in play.
 
 ### D-773 · 2026-12-18 · holds · The art loop's third hand-driven arc: T-003's snow two-tone under the painted ramp
 

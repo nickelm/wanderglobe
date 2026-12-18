@@ -3,7 +3,7 @@
   "class": "building",
   "ground": false,
   "groups": {
-    "stone": "stone"
+    "stone": "stone-wet"
   },
   "parts": [
     {

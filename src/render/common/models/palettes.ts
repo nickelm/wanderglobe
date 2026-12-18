@@ -115,6 +115,8 @@ export const MODEL_COLORS: Record<string, string> = {
   stone: '#9D9486',
   'stone-light': '#B9B09E',
   'stone-dark': '#7E766A',
+  // A ford's stepping stones, wet and dark against the water (WP-2.135).
+  'stone-wet': '#5A544C',
   setts: '#958B7C',
   'timber-light': '#8A6A45',
   'timber-dark': '#4E3A26',

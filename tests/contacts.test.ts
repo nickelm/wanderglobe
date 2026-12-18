@@ -155,9 +155,12 @@ describe('bridge footings under the drawn ground (D-639)', () => {
       const top = p.at.clone().add(p.y).length() - R;
       expect(top).toBeGreaterThanOrEqual(path.deckAt(sA) - ROPE.landing);
     }
-    // On level ground the masonry lies buried: its top at the landing's foot, under the ground,
+    // On level banks the masonry lies buried: its top at the landing's foot, under the ground,
     // its foot FOOTING.landing under that (it is there for the coarser levels' facets at a lip).
-    const level = placeBridge({ ...rope, groundAt: () => 200 }, R);
+    // The gorge stays between the banks: over ground level with the deck all the way across, the
+    // rope is lifted clear of it (`ropeHang`, WP-2.135) and its landings stand on their blocks.
+    const banks = (d: Readonly<Vec3d>) => (Math.abs(frame.toPlane(d)[0]) >= 50 ? 200 : 120);
+    const level = placeBridge({ ...rope, groundAt: banks }, R);
     for (const p of level.filter((q) => q.model === 'bridge-abutment')) {
       expect(p.at.clone().add(p.y).length() - R).toBeLessThan(200);
       expect(Math.max(...bottom(p).map((f) => f.length() - R))).toBeLessThanOrEqual(
