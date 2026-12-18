@@ -53,6 +53,14 @@ export const CAUSEWAY_FILL = 6;
 export const TUNNEL_GRADE = 0.25;
 
 /**
+ * The share of its bound the profile holds a road to (WP-2.93): a stored point's chord to the
+ * next across a bend is up to half a percent shorter than the plan's arc between them, which
+ * would put a road at its bound over it (D-552). A class's maximum on the ground, and since
+ * WP-2.133 `TUNNEL_GRADE` in a bore too (D-731).
+ */
+export const GRADE_HOLD = 0.99;
+
+/**
  * The great and cart roads take D-102's structures; tracks, footpaths and trails never tunnel
  * (D-503), and a trail stands on no structure at all.
  */

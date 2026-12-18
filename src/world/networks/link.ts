@@ -52,6 +52,7 @@ import {
   structureAt,
   TUNNEL_CUT,
   TUNNEL_SOON_WINDOW,
+  GRADE_HOLD,
 } from './alignment';
 import type { EarthworkLimits, Structure } from './alignment';
 import { linkProfile } from './profile';
@@ -83,12 +84,8 @@ export const CLASS_KEYS: readonly ClassKey[] = [
   'trail',
 ];
 export const UNROUTED = 255;
-/**
- * The share of its class's maximum grade the profile holds a road on the ground to (WP-2.93):
- * a stored point's chord to the next across a bend is up to half a percent shorter than the
- * plan's arc between them, which would put a road at its bound over it (D-552).
- */
-export const GRADE_HOLD = 0.99;
+/** The share of its bound the profile holds a road to (D-552, D-731): `alignment.ts`. */
+export { GRADE_HOLD };
 /** The grade bound (m/m) of a profile that follows the ground: unrouted pieces. */
 export const FOLLOW_GROUND = 10;
 

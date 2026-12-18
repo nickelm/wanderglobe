@@ -32,7 +32,7 @@
  *
  * Pure and deterministic.
  */
-import { TUNNEL_COVER, TUNNEL_GRADE, joinTunnels, STRUCTURE } from './alignment';
+import { GRADE_HOLD, TUNNEL_COVER, TUNNEL_GRADE, joinTunnels, STRUCTURE } from './alignment';
 import type { Structure } from './alignment';
 import type { RoadKindFigures } from './router';
 
@@ -342,7 +342,7 @@ export interface LinkProfileProblem {
 
 export interface LinkProfile {
   design: number[];
-  /** The grade bound each point kept (m/m): its class's, or TUNNEL_GRADE in a bore. */
+  /** The grade bound each point kept (m/m): its class's, or TUNNEL_GRADE held by GRADE_HOLD in a bore. */
   grade: number[];
   /** Points in a bore (1). */
   tunnel: Uint8Array;
@@ -412,7 +412,8 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
   let solved: Uint8Array | null = null;
   const solve = (m: Uint8Array) => {
     const bound = grade;
-    grade = Array.from(p.grade, (g, i) => (m[i] ? Math.max(g, TUNNEL_GRADE) : g));
+    // A bore's bound held under TUNNEL_GRADE as the classes' are under theirs (D-731).
+    grade = Array.from(p.grade, (g, i) => (m[i] ? Math.max(g, TUNNEL_GRADE * GRADE_HOLD) : g));
     // The stretches to design: the whole link the first time, then the windows round the
     // points whose bore changed since the last design (PROFILE.window).
     const spans: [number, number][] = [];
