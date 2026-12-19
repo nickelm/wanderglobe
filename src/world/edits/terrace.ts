@@ -43,6 +43,12 @@ export const TERRACE = {
   stoneGradient: 4,
   /** The riser's share of a step at most. */
   maxRiser: 0.6,
+  /**
+   * A riser's run at least (m): two of the finest drawn level's 3 m between vertices, so the
+   * mesh holds the riser instead of drawing it as a saw-tooth. A stone face's own near-vertical
+   * wall is WP-2.64c's; the ground under it is this ramp.
+   */
+  minRun: 6,
 } as const;
 
 /** One flight: a field cell's terraces. */
@@ -63,10 +69,15 @@ export interface TerraceFlight {
   slope: number;
 }
 
-/** The riser's share of a step for a flight of mean slope `slope` (a smoothstep's peak is 1.5 ×). */
-export function riserShare(slope: number, stone: boolean): number {
+/**
+ * The riser's share of a step for a flight of mean slope `slope` and rise `step` (m): the peak
+ * gradient's (a smoothstep's peak is 1.5 × its mean), but a run of at least `minRun` m (a step
+ * runs `step / slope` m) and at most `maxRiser` of the step.
+ */
+export function riserShare(slope: number, stone: boolean, step = Infinity): number {
   const g = stone ? TERRACE.stoneGradient : TERRACE.grassGradient;
-  return Math.min(TERRACE.maxRiser, Math.max(0.02, (1.5 * slope) / g));
+  const least = Number.isFinite(step) ? (TERRACE.minRun * slope) / step : 0;
+  return Math.min(TERRACE.maxRiser, Math.max(0.02, (1.5 * slope) / g, least));
 }
 
 /**

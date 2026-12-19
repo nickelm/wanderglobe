@@ -68,10 +68,13 @@ describe('the step function', () => {
       9,
     );
   });
-  it('makes grassy risers about 1 : 1 and stone faces steeper', () => {
+  it('makes grassy risers about 1 : 1, stone faces steeper, none shorter than the mesh holds', () => {
     expect(riserShare(0.2, false)).toBeCloseTo(0.3, 9);
     expect(riserShare(0.2, true)).toBeLessThan(riserShare(0.2, false) / 3);
     expect(riserShare(0.9, false)).toBe(TERRACE.maxRiser);
+    // A run of at least minRun m: a stone face of 3 m on a 20% slope runs 15 m a step.
+    expect(riserShare(0.2, true, 3) * (3 / 0.2)).toBeCloseTo(TERRACE.minRun, 9);
+    expect(riserShare(0.2, false, 3)).toBeCloseTo(0.4, 9);
   });
 });
 

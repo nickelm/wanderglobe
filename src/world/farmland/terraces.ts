@@ -673,7 +673,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           ring: Float64Array.from(c.poly),
           z0: phase * step,
           step,
-          riser: riserShare(c.slope, stone),
+          riser: riserShare(c.slope, stone, step),
           stone,
           settlement: k,
           slope: c.slope,

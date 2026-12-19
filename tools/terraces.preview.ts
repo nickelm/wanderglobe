@@ -8,11 +8,12 @@
  * Env: SEED (1983), GRES, ALIGN (the alignment record; default
  *   tools/out/wp2133/records/align-<seed>.v8), OUT (tools/out/wp264b), TERRACES=0 (the plan
  *   switched off: its line only), COST=1 (the cost, LEVELS 7,9,11,12, REPS 5, SETTLEMENTS 4 terraced
- *   villages and CONTROL 2 portal sites of tools/bench/edits.json), TAG (the cost's label).
+ *   villages and CONTROL 2 portal sites of tools/bench/edits.json), TAG (the cost's label),
+ *   EDGE=stone|grassy|stone,grassy (that kind's views from a village's edge, not from its road).
  *
  * Writes OUT/terraces-<seed>.md (the line and the flights per settlement), OUT/views-<seed>.json
  * (the free camera's `cam=` per view, as VIEWS=berms with BERM_VIEWS takes them: each village from
- * its road, from 300 m and from a kilometer) and, with COST=1, OUT/cost-<seed>-<TAG>.json.
+ * its road, or from its edge where no aligned road passes, from 300 m and from a kilometer) and, with COST=1, OUT/cost-<seed>-<TAG>.json.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -213,7 +214,9 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
     };
     for (const stone of [false, true]) {
       let best: { k: number; at: Vec3d; design: number; near: Vec3d[] } | null = null;
-      for (const [k, fl] of by) {
+      // EDGE=stone (or grassy, or both): that kind seen from a village's edge, not its road.
+      const edge = (env.EDGE ?? '').split(',').includes(stone ? 'stone' : 'grassy');
+      for (const [k, fl] of edge ? [] : by) {
         if (s.population[k]! < VILLAGE_MIN_POPULATION || fl[0]!.stone !== stone) continue;
         const c = new Vec3d(s.points[k * 3]!, s.points[k * 3 + 1]!, s.points[k * 3 + 2]!);
         const centers = fl.map((f) => new Vec3d(f.center.x, f.center.y, f.center.z));
