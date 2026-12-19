@@ -224,7 +224,7 @@ The terrain takes each biome's middle shade; zones shift them within the limits 
 | Marsh (tile cover) | `#6B7A4E`, dark pools |
 | Boreal forest | `#2C5236`, `#355E3E` |
 | Tundra | `#9A9A70`, `#8A8A62`, `#B0A27A` |
-| Alpine meadow | `#7DAA5A`, `#96BC6E` |
+| Alpine meadow | `#70AC28`, `#84BE3E` |
 | Glacier and ice | `#CFE6F0`, `#A9D3E6` |
 | Salt flat | `#F1EEE6`, `#E6E1D3` |
 | Brine | `#E59AA8` (pink), `#5FC7C2` (turquoise) |

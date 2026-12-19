@@ -1567,7 +1567,7 @@ Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the
 
 Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
-Restyle: Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
+Restyle: Paint the high pastures bright green (#70AC28, #84BE3E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
 
 The blue-gray strip in the gully is a mountain stream: keep its course and paint it as water.
 
@@ -1591,7 +1591,7 @@ Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the
 
 Restyle the surfaces, the light, the color and the atmosphere, and add only the small ground details named below. Add no paths, tracks, footprints, channels, streams, rocks, boulders, landforms, trees or buildings, and no people, animals, boats, banners or signs.
 
-Restyle: Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
+Restyle: Paint the high pastures bright green (#70AC28, #84BE3E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
 
 Ground details: alpine flowers in small dabs (deep blue, yellow, white and pink), grass tufts, a few small scattered stones, and pale lichen on the rocks; small, sparse and lying on the existing ground.
 
@@ -1624,7 +1624,7 @@ Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the
 
 Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
-Restyle: Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
+Restyle: Paint the high pastures bright green (#70AC28, #84BE3E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
 
 Light: late afternoon (16:30 local time), the sun fairly low, about 27° above the horizon in the west, behind the camera, a little to the left, out of frame. Keep this sun direction and time of day exactly: the lit faces are those turned toward the viewer, and shadows fall away from the camera, into the picture. Warm, golden light with long shadows; fair-weather cumulus and a few cirrus streaks, the clouds kept roughly where they are.
 
@@ -1646,7 +1646,7 @@ Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the
 
 Restyle the surfaces, the light, the color and the atmosphere, and add only the small ground details named below. Add no paths, tracks, footprints, channels, streams, rocks, boulders, landforms, trees or buildings, and no people, animals, boats, banners or signs.
 
-Restyle: Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
+Restyle: Paint the high pastures bright green (#70AC28, #84BE3E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
 
 Ground details: alpine flowers in small dabs (deep blue, yellow, white and pink), grass tufts, a few small scattered stones, and pale lichen on the rocks; small, sparse and lying on the existing ground.
 
