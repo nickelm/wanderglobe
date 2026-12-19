@@ -231,6 +231,16 @@ export class AtmosphereNodes {
    */
   readonly haze = uniform(CLEAR_AIR_HAZE);
   /**
+   * The ground's own share of the thin path's haze in `aerialPerspective` (T-002, the art
+   * loop's alpine-meadow arc): the veil the air lays over ground near and middling is
+   * half the share of the sky's light paths, so the ground keeps its palette nearer
+   * than about 20 km whatever the sun's elevation — a low sun thickens the consistent
+   * in-scatter enough that the third alone grayed distant meadows (docs/visual-style.md,
+   * *Aerial perspective*). The far end keeps the full amount (`groundAerialGain`); the
+   * sky view, the clouds and the volumetrics scale their own air and do not take this.
+   */
+  readonly groundInScatter = uniform(0.5);
+  /**
    * Saturation of the sky's light about its luminance (`graded`): 1 leaves it
    * as computed. The lighting sets it from the sun's elevation each frame.
    */
@@ -293,10 +303,13 @@ export class AtmosphereNodes {
    * Aerial perspective between the camera and a surface point given
    * camera-relative (`relative`). The in-scattered light is per unit sun
    * illuminance in display units (`inScatter` applied): radiance·T +
-   * inscatter·E is the surface seen through the air. Emits a loop, so call it
-   * inside an Fn (e.g. a position node).
+   * inscatter·E is the surface seen through the air. `ground` takes the
+   * ground's own in-scatter share (`groundInScatter`) — the surfaces of the
+   * world (terrain, forest, towns) pass it; the sky, the clouds and effects
+   * keep the whole. Emits a loop, so call it inside an Fn (e.g. a position
+   * node).
    */
-  aerialPerspective(relative: V3, steps = 10): ScatterResult {
+  aerialPerspective(relative: V3, steps = 10, ground = false): ScatterResult {
     const ro = this.u.eye as unknown as V3;
     const dist = length(relative);
     const rd = relative.div(max(dist, 1e-3)) as V3;
@@ -305,7 +318,9 @@ export class AtmosphereNodes {
     const t1 = max(min(dist, top.y), t0);
     const s = this.march(ro, rd, t0 as F, t1 as F, steps, 2, true);
     if (sagaStudy.compiled) return this.deepAerial(s, ro, rd, dist as F);
-    const gain = this.enabled.mul(this.inScatter).mul(this.aerialGain(s.transmittance));
+    const gain = this.enabled
+      .mul(this.inScatter)
+      .mul(ground ? this.groundAerialGain(s.transmittance) : this.aerialGain(s.transmittance));
     return {
       inscatter: max(this.graded(s.inscatter), 0).mul(gain) as V3,
       transmittance: mix(vec3(1), s.transmittance, this.enabled) as V3,
@@ -400,6 +415,17 @@ export class AtmosphereNodes {
   aerialGain(transmittance: V3): F {
     const opacity = float(1).sub(transmittance.z);
     return mix(this.haze, float(1), smoothstep(HAZE_OPACITY_FROM, HAZE_OPACITY_FULL, opacity)) as F;
+  }
+
+  /**
+   * `aerialGain` over ground (T-002): the thin path's haze takes the ground's thinner
+   * share (`groundInScatter`), while the far end — the nearly opaque path — keeps the
+   * full amount, so distant ranges still step down into layered silhouettes
+   * (docs/visual-style.md, *Aerial perspective*).
+   */
+  groundAerialGain(transmittance: V3): F {
+    const opacity = float(1).sub(transmittance.z);
+    return mix(this.haze.mul(this.groundInScatter), float(1), smoothstep(HAZE_OPACITY_FROM, HAZE_OPACITY_FULL, opacity)) as F;
   }
 
   /**

@@ -1362,6 +1362,7 @@ export class ForestLayer {
           const ap = lighting.atmosphere.aerialPerspective(
             modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
             3,
+            true,
           );
           apInscatter.assign(ap.inscatter);
           apTransmittance.assign(ap.transmittance);

@@ -50,7 +50,7 @@ export const BIOME_COLORS: readonly Rgb[] = (() => {
   c[Biome.Savanna] = hex(0xc9b458);
   c[Biome.TropicalSeasonalForest] = hex(0x4e8f3a);
   c[Biome.TropicalRainforest] = hex(0x2a8c45);
-  c[Biome.Alpine] = hex(0x7daa5a);
+  c[Biome.Alpine] = hex(0x70ac28);
   c[Biome.CloudForest] = hex(0x3e8c5a);
   c[Biome.Mangrove] = hex(0x2f6e4a);
   c[Biome.RockyDesert] = hex(0xb9825a);

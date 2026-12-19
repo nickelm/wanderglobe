@@ -1068,7 +1068,7 @@ export class TerrainRenderer {
     material.positionNode = Fn(() => {
       const p = inputs.position(exaggeration);
       const relative = modelWorldMatrix.mul(vec4(p, 1)).xyz;
-      const ap = this.lighting.atmosphere.aerialPerspective(relative);
+      const ap = this.lighting.atmosphere.aerialPerspective(relative, 10, true);
       apInscatter.assign(ap.inscatter);
       apTransmittance.assign(ap.transmittance);
       return p;
