@@ -890,7 +890,7 @@ export class TerrainRenderer {
     let p = this.pagedCache.get(k);
     if (p === undefined) {
       if (this.pagedCache.size > 50_000) this.pagedCache.clear();
-      p = edits.forTile(t) === null;
+      p = edits.drawnLists(t) === null;
       this.pagedCache.set(k, p);
     }
     return !p;

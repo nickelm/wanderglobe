@@ -54,11 +54,11 @@ import {
   padOperator,
 } from './operators';
 import type { BermShape } from './operators';
-import { terraceOperator, terraceTileError, terraceTiles } from './terrace';
+import { TERRACE_LOD, terraceOperator, terraceTileError, terraceTiles } from './terrace';
 import type { TerraceFlight } from './terrace';
 import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
 import type { RetainingWall } from './retaining';
-import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
+import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT, TARGET_CODE } from './stack';
 
 /** The tiles the walls' finder queries the stack through (level 11, about 400 m). */
 const WALL_QUERY_LEVEL = 11;
@@ -325,7 +325,11 @@ export class TerrainEdits {
    */
   forTile(t: TileKey): EditFn | null {
     const lists = this.tileLists(t);
-    if (!lists) return null;
+    return lists ? this.listsFn(lists) : null;
+  }
+
+  /** The edited height through one tile's lists. */
+  private listsFn(lists: TileEditLists): EditFn {
     const { pieces, channels } = lists;
     const res = this.residualPages;
     if (res)
@@ -349,6 +353,33 @@ export class TerrainEdits {
       lists.pins = this.deform!.pinsForTile(t);
     }
     return lists;
+  }
+
+  /**
+   * The edits the terrain's tiles draw on tile `t` (`tileLists`), or, with `parent`, on the
+   * parent surface its vertices morph to: the terraces only from `TERRACE_LOD.level` on
+   * (WP-2.64b, D-766), where the mesh is fine enough to hold a step; coarser, a step is finer
+   * than the vertex spacing and would alias into noise, so the coarser tiles draw the ground
+   * unterraced, and a tile of that level morphs to its parent's unterraced surface, the steps
+   * fading in. The point queries (`apply`, `HeightService`) keep every flight.
+   */
+  drawnLists(t: TileKey, parent = false): TileEditLists | null {
+    const lists = this.tileLists(t);
+    if (!lists || this.counts.terraces === 0) return lists;
+    if ((parent ? t.level - 1 : t.level) >= TERRACE_LOD.level) return lists;
+    const st = this.stack;
+    const kept = lists.pieces.filter(
+      (p) => st.ops[st.opAt[st.pieceOp[p]!]! + 8] !== TARGET_CODE.terrace,
+    );
+    if (kept.length === lists.pieces.length) return lists;
+    if (kept.length === 0 && !lists.warps?.length) return null;
+    return { ...lists, pieces: kept };
+  }
+
+  /** What `drawnLists(t, parent)` applies (`forTile`'s function), or null where none reaches. */
+  drawnForTile(t: TileKey, parent = false): EditFn | null {
+    const lists = this.drawnLists(t, parent);
+    return lists ? this.listsFn(lists) : null;
   }
 
   /**

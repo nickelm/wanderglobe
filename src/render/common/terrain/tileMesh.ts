@@ -640,7 +640,8 @@ export function surfaceSampler(
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
-  const grade = opts.edits?.forTile(t) ?? null;
+  // A parent's surface (level below t's) draws the edits as the parent does (drawnLists).
+  const grade = opts.edits?.drawnForTile(t, level < t.level) ?? null;
   // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
   // parent's page (a coarser surface at or above the finest bake) stays unmoved, as the kernel
   // reads it.
@@ -996,7 +997,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
         );
       }
     : (sx: number, sy: number) => dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
-  const grade = opts.edits?.forTile(t) ?? null;
+  const grade = opts.edits?.drawnForTile(t) ?? null;
   const gradeDir = new Vec3d();
   const graded = grade
     ? (sx: number, sy: number) => grade(dirAt(sx, sy, gradeDir), raw(sx, sy))
@@ -1050,7 +1051,9 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   // with edits it extends the page's surface along its slope two samples each way and applies
   // them there (WP-2.42b), so a road's bank shades at morph 0 as the parent draws it.
   const parentGrade =
-    parentKey !== null && t.level <= MAX_BAKED_LEVEL ? (opts.edits?.forTile(t) ?? null) : null;
+    parentKey !== null && t.level <= MAX_BAKED_LEVEL
+      ? (opts.edits?.drawnForTile(t, true) ?? null)
+      : null;
   const unedited = new Float32Array(3);
   const pageSlope = new Vec3d();
   const offset = new Vec3d();

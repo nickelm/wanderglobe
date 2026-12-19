@@ -148,6 +148,18 @@ describe('the operator', () => {
         expect(edits.apply(d, h)).toBeCloseTo(terraceHeight(h, 0, 0, 0.4, 2, 0.3, TERRACE.keep), 6);
       }
   });
+  it('draws the flights from their level on, the morph to a parent below it without them', () => {
+    const fine = tileForDirection(c, TERRACE_LOD.level);
+    expect(edits.drawnLists(fine)?.pieces.length).toBe(edits.tileLists(fine)!.pieces.length);
+    expect(edits.drawnLists(fine, true)).toBeNull();
+    expect(edits.drawnLists(tileForDirection(c, TERRACE_LOD.level - 1))).toBeNull();
+    expect(edits.drawnForTile(tileForDirection(c, 8))).toBeNull();
+    const finer = tileForDirection(c, TERRACE_LOD.level + 1);
+    const d = at(30, 10);
+    expect(edits.drawnForTile(finer, true)!(d, ground(d))).toBe(
+      edits.forTile(finer)!(d, ground(d)),
+    );
+  });
   it('leaves the tunnel seams traced without the flights', () => {
     const got = editsExcerpt(edits, [], [], [tileForDirection(c, 6)]);
     expect(got).toEqual({ corridors: [], mouths: [], bores: [], walls: [] });
