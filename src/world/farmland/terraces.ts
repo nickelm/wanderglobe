@@ -148,20 +148,20 @@ export interface TerracePlan {
 }
 
 /** An east and north tangent and the (north, east) local coordinates the stack's polygon reads. */
-interface Frame {
+export interface Frame {
   c: Vec3d;
   east: Vec3d;
   north: Vec3d;
 }
 
-function frameAt(c: Readonly<Vec3d>): Frame {
+export function frameAt(c: Readonly<Vec3d>): Frame {
   const cc = new Vec3d(c.x, c.y, c.z).normalize();
   const { east, north } = localFrame(cc);
   return { c: cc, east, north };
 }
 
 /** The stack's polygon coordinates (along north, across east; m) of unit direction `p`. */
-function toLocal(f: Frame, p: Readonly<Vec3d>, R: number): [number, number] {
+export function toLocal(f: Frame, p: Readonly<Vec3d>, R: number): [number, number] {
   const dx = p.x - f.c.x;
   const dy = p.y - f.c.y;
   const dz = p.z - f.c.z;
@@ -171,7 +171,7 @@ function toLocal(f: Frame, p: Readonly<Vec3d>, R: number): [number, number] {
   ];
 }
 
-function toDir(f: Frame, x: number, y: number, R: number, out = new Vec3d()): Vec3d {
+export function toDir(f: Frame, x: number, y: number, R: number, out = new Vec3d()): Vec3d {
   return out
     .copy(f.c)
     .addScaled(f.north, x / R)
@@ -209,7 +209,7 @@ function area(poly: readonly number[]): number {
 }
 
 /** The signed distance (m, negative inside) of (x, y) from a convex polygon's edge. */
-function polySd(poly: readonly number[], x: number, y: number): number {
+export function polySd(poly: readonly number[], x: number, y: number): number {
   let best = Infinity;
   let inside = false;
   const n = poly.length / 2;
@@ -234,7 +234,12 @@ function polySd(poly: readonly number[], x: number, y: number): number {
  * The polygon of field cell `cell` on the sphere, in the frame at its site's direction: the
  * bisectors of its site and the 124 round it, each a half-plane of the tangent plane.
  */
-function cellPolygon(cell: readonly number[], fieldSeed: number, f: Frame, R: number): number[] {
+export function cellPolygon(
+  cell: readonly number[],
+  fieldSeed: number,
+  f: Frame,
+  R: number,
+): number[] {
   const s = fieldSite(cell, fieldSeed);
   // The tangent plane's point at local (x, y): f.c·R + x north + y east (m, planet-centered).
   const cx = f.c.x * R;

@@ -144,6 +144,8 @@ export class TerrainEdits {
   readonly corridors: readonly CorridorEdit[];
   /** The retaining walls over the tunnel mouths (WP-2.134): their holds are in the stack. */
   readonly walls: readonly RetainingWall[];
+  /** The terraces' flights in the stack (WP-2.64b): the stone faces read them (WP-2.64c). */
+  readonly terraces: readonly TerraceFlight[];
   /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
   readonly deform: DeformField | null;
   /** The flights' tiles and their rises (terrace.ts's `terraceTiles`, WP-2.64b). */
@@ -193,7 +195,8 @@ export class TerrainEdits {
       terraces: opts.terraces?.length ?? 0,
       other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0) + walls.length,
     };
-    this.terraced = terraceTiles(opts.terraces ?? [], opts.radius);
+    this.terraces = opts.terraces ?? [];
+    this.terraced = terraceTiles(this.terraces, opts.radius);
   }
 
   /**

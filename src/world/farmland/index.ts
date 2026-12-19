@@ -12,7 +12,8 @@ import type { WorldGraph } from '../graph/graph';
 import type { RiverSegments } from '../riverIndex';
 import { coarseCellOf, settlementFields } from './systems';
 import type { FieldMaps, SettlementFields } from './systems';
-import type { FarmlandContext, LineSource } from './furlongs';
+import type { LineSource } from './furlongs';
+import type { BoundaryContext } from './boundaries';
 
 export * from './systems';
 export * from './furlongs';
@@ -100,7 +101,7 @@ export interface FarmlandInputs {
 }
 
 /** One world's farmland: the settlements' field systems and the furlongs' context. */
-export class FarmlandWorld implements FarmlandContext {
+export class FarmlandWorld implements BoundaryContext {
   readonly radius: number;
   readonly fieldSeed: number;
   readonly fields: SettlementFields;
@@ -151,6 +152,11 @@ export class FarmlandWorld implements FarmlandContext {
     });
   }
 
+  /** Each settlement's boundary style (the boundaries' context, WP-2.64c). */
+  get boundary(): Uint8Array {
+    return this.fields.boundary;
+  }
+
   habitability(d: Readonly<Vec3d>): number {
     return this.hab(d);
   }
@@ -168,3 +174,4 @@ export class FarmlandWorld implements FarmlandContext {
   }
 }
 export * from './terraces';
+export * from './boundaries';
