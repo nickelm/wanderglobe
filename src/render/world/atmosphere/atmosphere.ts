@@ -231,13 +231,13 @@ export class AtmosphereNodes {
    */
   readonly haze = uniform(CLEAR_AIR_HAZE);
   /**
-   * The ground's own share of the in-scatter in `aerialPerspective` (T-002, the art
-   * loop's alpine-meadow arc): the veil the air lays over ground is half the share of
-   * the sky's light paths, so the ground keeps its palette nearer than about 20 km
-   * whatever the sun's elevation — a low sun thickens the consistent in-scatter enough
-   * that the third alone grayed distant meadows (docs/visual-style.md, *Aerial
-   * perspective*). The sky view, the clouds and the volumetrics scale their own air
-   * and do not take this.
+   * The ground's own share of the thin path's haze in `aerialPerspective` (T-002, the art
+   * loop's alpine-meadow arc): the veil the air lays over ground near and middling is
+   * half the share of the sky's light paths, so the ground keeps its palette nearer
+   * than about 20 km whatever the sun's elevation — a low sun thickens the consistent
+   * in-scatter enough that the third alone grayed distant meadows (docs/visual-style.md,
+   * *Aerial perspective*). The far end keeps the full amount (`groundAerialGain`); the
+   * sky view, the clouds and the volumetrics scale their own air and do not take this.
    */
   readonly groundInScatter = uniform(0.5);
   /**
@@ -320,8 +320,7 @@ export class AtmosphereNodes {
     if (sagaStudy.compiled) return this.deepAerial(s, ro, rd, dist as F);
     const gain = this.enabled
       .mul(this.inScatter)
-      .mul(this.aerialGain(s.transmittance))
-      .mul(ground ? this.groundInScatter : float(1));
+      .mul(ground ? this.groundAerialGain(s.transmittance) : this.aerialGain(s.transmittance));
     return {
       inscatter: max(this.graded(s.inscatter), 0).mul(gain) as V3,
       transmittance: mix(vec3(1), s.transmittance, this.enabled) as V3,
@@ -416,6 +415,17 @@ export class AtmosphereNodes {
   aerialGain(transmittance: V3): F {
     const opacity = float(1).sub(transmittance.z);
     return mix(this.haze, float(1), smoothstep(HAZE_OPACITY_FROM, HAZE_OPACITY_FULL, opacity)) as F;
+  }
+
+  /**
+   * `aerialGain` over ground (T-002): the thin path's haze takes the ground's thinner
+   * share (`groundInScatter`), while the far end — the nearly opaque path — keeps the
+   * full amount, so distant ranges still step down into layered silhouettes
+   * (docs/visual-style.md, *Aerial perspective*).
+   */
+  groundAerialGain(transmittance: V3): F {
+    const opacity = float(1).sub(transmittance.z);
+    return mix(this.haze.mul(this.groundInScatter), float(1), smoothstep(HAZE_OPACITY_FROM, HAZE_OPACITY_FULL, opacity)) as F;
   }
 
   /**
