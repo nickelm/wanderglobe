@@ -28,6 +28,7 @@ import { localFrame } from '../src/world/edits/frame';
 import { BoundaryStyle, FieldSystem, planTerraces, TERRACE_PLAN } from '../src/world/farmland';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { builtUpRadius } from '../src/world/graph/urban';
+import { editsExcerpt } from '../src/world/networks/seamBake';
 import type { RiverSegments } from '../src/world/riverIndex';
 
 const R = 500_000;
@@ -122,6 +123,10 @@ describe('the operator', () => {
         const h = ground(d);
         expect(edits.apply(d, h)).toBeCloseTo(terraceHeight(h, 0, 0.4, 2, 0.3, TERRACE.keep), 6);
       }
+  });
+  it('leaves the tunnel seams traced without the flights', () => {
+    const got = editsExcerpt(edits, [], [], [tileForDirection(c, 6)]);
+    expect(got).toEqual({ corridors: [], mouths: [], bores: [], walls: [] });
   });
   it('fades out across the outer edge and leaves the ground beyond it', () => {
     for (let n = -150; n <= 150; n += 7) {
