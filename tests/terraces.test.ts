@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
-import { TILE_STRIDE, tileSampleDirection, tileSampleIndex, TILE_BORDER, TILE_TEXELS } from '../src/core/tiles';
+import {
+  TILE_STRIDE,
+  tileSampleDirection,
+  tileSampleIndex,
+  TILE_BORDER,
+  TILE_TEXELS,
+} from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
@@ -55,7 +61,10 @@ describe('the step function', () => {
     const hi = 0.8;
     const e = 200.3;
     const flat = terraceHeight(e - hi, 0, z0, step, riser, 0);
-    expect(terraceHeight(e, hi, z0, step, riser, TERRACE.keep)).toBeCloseTo(flat + TERRACE.keep * hi, 9);
+    expect(terraceHeight(e, hi, z0, step, riser, TERRACE.keep)).toBeCloseTo(
+      flat + TERRACE.keep * hi,
+      9,
+    );
   });
   it('makes grassy risers about 1 : 1 and stone faces steeper', () => {
     expect(riserShare(0.2, false)).toBeCloseTo(0.3, 9);
@@ -68,7 +77,11 @@ describe('the operator', () => {
   const c = latLonToDirection(10 * DEG, 20 * DEG);
   const { east, north } = localFrame(c);
   const at = (n: number, e: number) =>
-    c.clone().addScaled(north, n / R).addScaled(east, e / R).normalize();
+    c
+      .clone()
+      .addScaled(north, n / R)
+      .addScaled(east, e / R)
+      .normalize();
   const ground = (d: Readonly<Vec3d>) => 600 + 0.2 * d.clone().sub(c).dot(north) * R;
   const flight = (ring: number[]): TerraceFlight => ({
     center: c,
@@ -104,11 +117,18 @@ describe('the plan', () => {
   const home = latLonToDirection(12 * DEG, 30 * DEG);
   const { east, north } = localFrame(home);
   const at = (n: number, e: number) =>
-    home.clone().addScaled(north, n / R).addScaled(east, e / R).normalize();
+    home
+      .clone()
+      .addScaled(north, n / R)
+      .addScaled(east, e / R)
+      .normalize();
   // A hillside rising 18% to the north.
   const ground = (d: Readonly<Vec3d>) => 600 + 0.18 * d.clone().sub(home).dot(north) * R;
+  /** Woods east of the village (cover bytes: forest density in the upper seven bits). */
+  let wooded = false;
   const synthesize = async (keys: readonly TileKey[]) =>
     keys.map((k) => {
+      const cover = new Uint8Array(TILE_STRIDE * TILE_STRIDE);
       const height = new Float32Array(TILE_STRIDE * TILE_STRIDE);
       const d = new Vec3d();
       for (let y = -TILE_BORDER; y < TILE_TEXELS + TILE_BORDER; y++)
@@ -116,8 +136,9 @@ describe('the plan', () => {
           const i = tileSampleIndex(x, y);
           if (i < 0 || i >= height.length) continue;
           height[i] = ground(tileSampleDirection(k, x, y, d));
+          if (wooded && d.clone().sub(home).dot(east) > 0) cover[i] = 127 << 1;
         }
-      return { height };
+      return { height, cover };
     });
   // A river 450 m east, running north, 30 m wide.
   const a = at(-2000, 450);
@@ -176,7 +197,8 @@ describe('the plan', () => {
         const moved = edits.apply(d, h) !== h;
         if (moved) touched++;
         // The river's channel and its clearance.
-        if (Math.abs(e - 450) < 15 + TERRACE_PLAN.riverClear) expect(moved, `river ${n},${e}`).toBe(false);
+        if (Math.abs(e - 450) < 15 + TERRACE_PLAN.riverClear)
+          expect(moved, `river ${n},${e}`).toBe(false);
         // The mouth.
         if (Math.hypot(n, e + 600) < 200) expect(moved, `mouth ${n},${e}`).toBe(false);
         // The village's built-up ground and its clearing.
@@ -184,6 +206,21 @@ describe('the plan', () => {
           expect(moved, `village ${n},${e}`).toBe(false);
       }
     expect(touched).toBeGreaterThan(1000);
+  });
+  it('leaves the woods unstepped', async () => {
+    wooded = true;
+    try {
+      const p = await plan();
+      expect(p.flights.length).toBeGreaterThan(0);
+      expect(p.stats.rejected.forest).toBeGreaterThan(0);
+      for (const f of p.flights) {
+        // No flight's center lies in the woods (the cells east of the village).
+        const c = f.center.clone().sub(home).dot(east) * R;
+        expect(c).toBeLessThan(0);
+      }
+    } finally {
+      wooded = false;
+    }
   });
   it('plans none when switched off', async () => {
     TERRACE_PLAN.enabled = false;

@@ -211,6 +211,22 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
           }
         }
       }
+      // No village of the kind by an aligned road: the one with the most flights near it, seen
+      // from its middle (its own lanes) at walking height.
+      let from = 'its road';
+      if (!best || best.near.length === 0) {
+        best = null;
+        for (const [k, fl] of by) {
+          if (s.population[k]! < VILLAGE_MIN_POPULATION || fl[0]!.stone !== stone) continue;
+          const c = new Vec3d(s.points[k * 3]!, s.points[k * 3 + 1]!, s.points[k * 3 + 2]!);
+          const near = fl
+            .map((f) => new Vec3d(f.center.x, f.center.y, f.center.z))
+            .filter((x) => x.distanceTo(c) * R < 700);
+          if (!best || near.length > best.near.length)
+            best = { k, at: c, design: Math.max(0, base(c)), near };
+        }
+        from = 'the village';
+      }
       if (!best || best.near.length === 0) continue;
       const { k, at, design, near } = best;
       const mid = new Vec3d();
@@ -219,12 +235,12 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
       const g0 = Math.max(0, base(mid));
       const name = s.names[k]!;
       const kind = stone ? 'stone' : 'grassy';
-      console.log(`${kind} terraces: settlement ${k} ${name}, ${near.length} flights by its road`);
+      console.log(`${kind} terraces: settlement ${k} ${name}, ${near.length} flights by ${from}`);
       views.push({
         seed: String(seed),
         name: `terraces-${kind}-road`,
         cam: [...pose(at, design + 1.8, mid, g0, 60).slice(0, 4), -4, 60],
-        look: `${name}'s ${kind} terraces from its road`,
+        look: `${name}'s ${kind} terraces from ${from}`,
       });
       const side = mid.clone().sub(at);
       side.addScaled(at, -side.dot(at)).normalize();

@@ -8,7 +8,8 @@
  *   whose site lies within `TERRACE_PLAN.reach` of the settlement (less for a hamlet), outside every
  *   settlement's built-up ground and `townClear` m round it, nearest first, at most `flights` a
  *   settlement. A cell is a flight where the drawn ground's plane over it falls 8 to 35%
- *   (`slope`), most of its samples' own slopes lie within `local`, and nothing that must stay
+ *   (`slope`), most of its samples' own slopes lie within `local`, little of it is wooded (the data
+ *   tiles' forest density, `forestShare`: a flight is a field, not a wood), and nothing that must stay
  *   untouched comes within the fade of its edge: a river (its channel and `riverClear` m), a lake,
  *   the sea, a tunnel's mouth or a wonder (`avoid`). The roads need no keeping out: their corridors
  *   are formations, painted over the landform layer, so a road holds its design through a flight
@@ -37,7 +38,7 @@ import {
 } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
-import { canopySeed, FIELD_CELL, SEED_FIELD, voronoi } from '../canopy';
+import { CANOPY_THRESHOLD, canopySeed, FIELD_CELL, SEED_FIELD, voronoi } from '../canopy';
 import { localFrame } from '../edits/frame';
 import { riserShare } from '../edits/terrace';
 import type { TerraceFlight } from '../edits/terrace';
@@ -45,11 +46,17 @@ import { TERRACE } from '../edits/terrace';
 import { VILLAGE_MIN_POPULATION } from '../graph/graph';
 import type { WorldGraph } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
-import { NO_LAKE_BELOW, PROFILE_GROUND_LEVEL, drawnGroundSampler, renderDetailNoise } from '../networks/fineGround';
+import {
+  NO_LAKE_BELOW,
+  PROFILE_GROUND_LEVEL,
+  drawnGroundSampler,
+  renderDetailNoise,
+} from '../networks/fineGround';
 import type { DrawnTile } from '../networks/fineGround';
+import { coverForest } from '../networks/tileHeights';
 import type { RiverSegments } from '../riverIndex';
-import { fieldSite } from './furlongs';
-import { BoundaryStyle, FieldSystem, settlementFields } from './systems';
+import { FIELD_BIOMES, fieldSite } from './furlongs';
+import { BoundaryStyle, coarseCellOf, FieldSystem, settlementFields } from './systems';
 import type { FieldMaps, SettlementFields } from './systems';
 
 /** The plan's tuning values (m unless noted; D-767). */
@@ -83,6 +90,11 @@ export const TERRACE_PLAN = {
   probe: 80,
   prefilter: [0.04, 0.6] as const,
   minArea: 4000,
+  /**
+   * Open ground: at most this share of a cell's samples under forest (the data tiles' forest
+   * density at or over the canopy's threshold), so flights are fields, not woods.
+   */
+  forestShare: 0.3,
 };
 
 /** The cubes the river segments are bucketed in (m): larger than a settlement's reach. */
@@ -107,6 +119,11 @@ export interface TerraceInputs {
   synthesize: (keys: readonly TileKey[]) => Promise<readonly DrawnTile[]>;
   /** The river index's segments (12 values each). */
   rivers?: RiverSegments | null;
+  /**
+   * Farmland at a direction; absent reads as everywhere. `planWorldTerraces` sets it to the
+   * farmable biomes (furlongs.ts's `FIELD_BIOMES`) of the biome map.
+   */
+  farmland?: (d: Readonly<Vec3d>) => boolean;
   /** Tunnel mouths, wonders and the like. */
   avoid?: readonly TerraceAvoid[];
   /** Settlements per batch of tiles (memory: a batch's tiles are held at once). */
@@ -302,7 +319,10 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
   // Every settlement's built-up ground, for the clearing (any system's).
   const towns: { d: Vec3d; r: number }[] = [];
   for (let k = 0; k < count; k++)
-    towns.push({ d: dirOf(k), r: builtUpRadius(s.population[k]!) + P.townClear + TERRACE.fade / 2 });
+    towns.push({
+      d: dirOf(k),
+      r: builtUpRadius(s.population[k]!) + P.townClear + TERRACE.fade / 2,
+    });
   const rivers = i.rivers ?? null;
   const RF = rivers?.fields ?? 12;
   // The river segments in cubes of RIVER_CUBE m by their ends and middle, read 3 × 3 × 3 round
@@ -332,7 +352,8 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
     const iz = Math.floor((p.z * R) / RIVER_CUBE);
     for (let a = -1; a <= 1; a++)
       for (let b = -1; b <= 1; b++)
-        for (let c = -1; c <= 1; c++) for (const o of cubes.get(`${ix + a},${iy + b},${iz + c}`) ?? []) seen.add(o);
+        for (let c = -1; c <= 1; c++)
+          for (const o of cubes.get(`${ix + a},${iy + b},${iz + c}`) ?? []) seen.add(o);
     return [...seen].sort((x, y) => x - y);
   };
   const claimed = new Set<string>();
@@ -362,9 +383,11 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
     stats.tiles += list.length;
     const heights = new Map<string, Float32Array>();
     const lakes = new Map<string, Float32Array>();
+    const covers = new Map<string, Uint8Array>();
     list.forEach((key, j) => {
       heights.set(tileKeyString(key), tiles[j]!.height);
       if (tiles[j]!.lake) lakes.set(tileKeyString(key), tiles[j]!.lake!);
+      if (tiles[j]!.cover) covers.set(tileKeyString(key), tiles[j]!.cover!);
     });
     const ground = drawnGroundSampler(heights, R, noise, []);
     const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
@@ -385,6 +408,18 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           if (l[y * TILE_STRIDE + x]! > NO_LAKE_BELOW) return true;
         }
       return false;
+    };
+    /** Forest on the nearest data texel at `d` (the canopy's density over its threshold). */
+    const forestAt = (d: Readonly<Vec3d>): boolean => {
+      const t = tileForDirection(d, PROFILE_GROUND_LEVEL);
+      const c = covers.get(tileKeyString(t));
+      if (!c) return false;
+      directionToCubeFace(d, uv);
+      const x = Math.round(uv.u * size - t.x * TILE_TEXELS) + TILE_BORDER;
+      const y = Math.round(uv.v * size - t.y * TILE_TEXELS) + TILE_BORDER;
+      const cx = Math.min(TILE_STRIDE - 1, Math.max(0, x));
+      const cy = Math.min(TILE_STRIDE - 1, Math.max(0, y));
+      return coverForest(c[cy * TILE_STRIDE + cx]!) >= CANOPY_THRESHOLD;
     };
     for (const k of group) {
       const home = dirOf(k);
@@ -422,9 +457,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         for (const o of riverBuckets(home)) {
           if (dist2Segment(home.x, home.y, home.z, rivers.data, o).d * R < far) riversNear.push(o);
         }
-      const townsNear = towns.filter(
-        (t) => Math.acos(Math.min(1, t.d.dot(home))) * R < far + t.r,
-      );
+      const townsNear = towns.filter((t) => Math.acos(Math.min(1, t.d.dot(home))) * R < far + t.r);
       const avoidNear = (i.avoid ?? []).filter(
         (av) => Math.acos(Math.min(1, av.dir.dot(home))) * R < far + av.radius,
       );
@@ -437,11 +470,29 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         stats.cells++;
         const site = fieldSite(c.cell, i.fieldSeed).normalize();
         const f = frameAt(site);
+        // A farmable biome at the site and 90 m round it, as the furlongs ask.
+        if (
+          i.farmland &&
+          !(
+            [
+              [0, 0],
+              [90, 0],
+              [-90, 0],
+              [0, 90],
+              [0, -90],
+            ] as const
+          ).every(([x, y]) => i.farmland!(toDir(f, x, y, R, scratch)))
+        ) {
+          reject('unfarmed');
+          continue;
+        }
         {
           // A first look: the slope over the probe's cross round the site.
           const e = P.probe;
-          const gx = (ground.height(toDir(f, e, 0, R)) - ground.height(toDir(f, -e, 0, R))) / (2 * e);
-          const gy = (ground.height(toDir(f, 0, e, R)) - ground.height(toDir(f, 0, -e, R))) / (2 * e);
+          const gx =
+            (ground.height(toDir(f, e, 0, R)) - ground.height(toDir(f, -e, 0, R))) / (2 * e);
+          const gy =
+            (ground.height(toDir(f, 0, e, R)) - ground.height(toDir(f, 0, -e, R))) / (2 * e);
           const g0 = Math.hypot(gx, gy);
           if (g0 < P.prefilter[0] || g0 > P.prefilter[1]) {
             reject(g0 < P.prefilter[0] ? 'gentle' : 'steep');
@@ -505,6 +556,12 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           reject('small');
           continue;
         }
+        let wooded = 0;
+        for (const q of inside) if (forestAt(toDir(f, q.x, q.y, R, scratch))) wooded++;
+        if (wooded > P.forestShare * inside.length) {
+          reject('forest');
+          continue;
+        }
         // The plane by least squares.
         let sx = 0;
         let sy = 0;
@@ -566,7 +623,9 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           return d * R < span + 200;
         });
         const cellAvoid = avoidNear.filter(
-          (av) => Math.acos(Math.min(1, av.dir.x * site.x + av.dir.y * site.y + av.dir.z * site.z)) * R < span + av.radius,
+          (av) =>
+            Math.acos(Math.min(1, av.dir.x * site.x + av.dir.y * site.y + av.dir.z * site.z)) * R <
+            span + av.radius,
         );
         // A river's channel and its clearance kept beyond the fade, along its line every few
         // meters (exact to the step, against the polygon's own distance); the avoided likewise.
@@ -580,7 +639,10 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           for (let q = 0; q <= steps && !why; q++) {
             const t = q / steps;
             const w = d[o + 6]! + (d[o + 7]! - d[o + 6]!) * t;
-            if (polySd(poly, ax + (bx - ax) * t, ay + (by - ay) * t) < w / 2 + P.riverClear + reachOut)
+            if (
+              polySd(poly, ax + (bx - ax) * t, ay + (by - ay) * t) <
+              w / 2 + P.riverClear + reachOut
+            )
               why = 'river';
           }
           if (why) break;
@@ -667,5 +729,10 @@ export function planWorldTerraces(
     ...i,
     fields: settlementFields(i.graph, i.maps, i.radius, i.seed),
     fieldSeed: canopySeed(i.seed),
+    // The farmable biomes only: the graph's habitability falls with the slope, so the
+    // furlongs' test (habitability over 0.3) would leave no hillside to terrace.
+    farmland:
+      i.farmland ??
+      ((d) => FIELD_BIOMES.has(i.maps.biome[coarseCellOf(d, i.maps.resolution)] ?? 0)),
   });
 }
