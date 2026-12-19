@@ -870,7 +870,10 @@ export class TerrainRenderer {
 
   /** A tile's geometric error from its data (m), if known: the selection's `NodeError`. */
   private nodeError(t: TileKey): number | null {
-    return this.errors.get(tileKeyString(t)) ?? null;
+    const e = this.errors.get(tileKeyString(t)) ?? null;
+    // Under the terraces' flights, their rise (WP-2.64b): the steps drawn finely near the eye.
+    const terraces = this.world?.edits?.terraceError(t) ?? 0;
+    return terraces > 0 ? Math.max(e ?? 0, terraces) : e;
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */

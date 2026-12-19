@@ -300,6 +300,7 @@ import {
   LayeredGround,
   RETAIN,
   shaftAt,
+  TERRACE_LOD,
   slopeMouthAt,
   terrainEditsFor,
   WONDER_SITE_RADIUS,
@@ -3336,6 +3337,8 @@ it('renders preview views', async () => {
     : [];
   // The terraces (WP-2.64b), planned on the level-6 data tiles; TERRACES=0 plans none.
   TERRACE_PLAN.enabled = process.env.TERRACES !== '0';
+  // TERRACE_LOD=0: the flights' tiles at the selection's own error, without their refinement.
+  if (process.env.TERRACE_LOD !== undefined) TERRACE_LOD.gain = Number(process.env.TERRACE_LOD);
   const terracePlan = await planWorldTerraces({
     graph: built.graph,
     maps: { ...built.world.maps, resolution: built.world.info.resolution },

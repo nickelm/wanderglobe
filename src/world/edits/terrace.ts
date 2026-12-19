@@ -25,7 +25,10 @@
  * stack's (`TARGET_CODE.terrace`), so the detail kernel (gpuEdits.ts), its CPU twin and the height
  * service read the same.
  */
-import type { Vec3d } from '../../core/vec3d';
+import { tileForDirection, tileKey, tileKeyString } from '../../core/tiles';
+import type { TileKey } from '../../core/tiles';
+import { Vec3d } from '../../core/vec3d';
+import { localFrame } from './frame';
 import { LAYER } from './stack';
 import type { EditOperator } from './stack';
 
@@ -106,4 +109,72 @@ export function terraceOperator(f: TerraceFlight, ref: number): EditOperator {
     blend: 'add',
     falloff: { inner: -TERRACE.fade / 2, outer: TERRACE.fade / 2 },
   };
+}
+
+/**
+ * The terraces' level of detail (WP-2.64b, D-766): a riser of a few meters is finer than the mesh
+ * the screen-space error picks a few hundred meters out, and aliases into dashes along each step.
+ * A tile under a flight reports `gain` × the flight's rise as its data's error (the selection
+ * counts `dataErrorScale`, 0.05, of it), so it refines to the finest level out to about
+ * 500 m at 720 px rows and to the fixed error beyond. 0 turns it off.
+ */
+export const TERRACE_LOD = { gain: 12, level: 10 };
+
+/**
+ * The flights' tiles: per tile key at levels 6 to `TERRACE_LOD.level` that a flight reaches,
+ * the largest rise of those flights (m). The polygon's ring and its edges every 40 m, padded by
+ * the fade, mark the tiles; a flight is smaller than a level-10 tile (about 770 m).
+ */
+export function terraceTiles(
+  flights: readonly TerraceFlight[],
+  radius: number,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const top = TERRACE_LOD.level;
+  const d = new Vec3d();
+  const mark = (p: Readonly<Vec3d>, rise: number) => {
+    const t = tileForDirection(p, top);
+    for (let l = top; l >= 6; l--) {
+      const k = tileKeyString(tileKey(t.face, l, t.x >> (top - l), t.y >> (top - l)));
+      if ((out.get(k) ?? 0) < rise) out.set(k, rise);
+    }
+  };
+  for (const f of flights) {
+    const { east, north } = localFrame(f.center);
+    const c = f.center;
+    const at = (n: number, e: number) =>
+      d
+        .set(c.x, c.y, c.z)
+        .addScaled(north, n / radius)
+        .addScaled(east, e / radius)
+        .normalize();
+    mark(c, f.step);
+    const r = f.ring;
+    const m = r.length / 2;
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m;
+      const [a0, a1, b0, b1] = [r[2 * i]!, r[2 * i + 1]!, r[2 * j]!, r[2 * j + 1]!];
+      const len = Math.hypot(b0 - a0, b1 - a1);
+      const n = Math.max(1, Math.ceil(len / 40));
+      for (let k = 0; k < n; k++) {
+        const t = k / n;
+        const pn = a0 + (b0 - a0) * t;
+        const pe = a1 + (b1 - a1) * t;
+        // Out from the center by the fade's outer half.
+        const l = Math.hypot(pn, pe) || 1;
+        const pad = 1 + TERRACE.fade / 2 / l;
+        mark(at(pn * pad, pe * pad), f.step);
+      }
+    }
+  }
+  return out;
+}
+
+/** The error a tile under flights reports to the selection (m), 0 where none reaches it. */
+export function terraceTileError(tiles: ReadonlyMap<string, number>, t: TileKey): number {
+  if (TERRACE_LOD.gain <= 0 || tiles.size === 0 || t.level < 6) return 0;
+  const top = TERRACE_LOD.level;
+  const k =
+    t.level <= top ? t : tileKey(t.face, top, t.x >> (t.level - top), t.y >> (t.level - top));
+  return (tiles.get(tileKeyString(k)) ?? 0) * TERRACE_LOD.gain;
 }

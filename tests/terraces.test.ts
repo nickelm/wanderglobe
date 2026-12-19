@@ -11,6 +11,7 @@ import {
   tileSampleIndex,
   TILE_BORDER,
   TILE_TEXELS,
+  tileForDirection,
 } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
@@ -20,6 +21,7 @@ import {
   TERRACE,
   terraceHeight,
   TerrainEdits,
+  TERRACE_LOD,
   type TerraceFlight,
 } from '../src/world/edits';
 import { localFrame } from '../src/world/edits/frame';
@@ -97,6 +99,18 @@ describe('the operator', () => {
   const left = flight([-200, -200, 200, -200, 200, 0, -200, 0]);
   const right = flight([-200, 0, 200, 0, 200, 200, -200, 200]);
   const edits = new TerrainEdits({ radius: R, terraces: [left, right] });
+  it('refines the tiles under a flight and no other', () => {
+    const under = tileForDirection(c, 12);
+    expect(edits.terraceError(under)).toBe(2 * TERRACE_LOD.gain);
+    expect(edits.terraceError(tileForDirection(c, 8))).toBe(2 * TERRACE_LOD.gain);
+    expect(edits.terraceError(tileForDirection(c, 5))).toBe(0);
+    const far = c
+      .clone()
+      .addScaled(north, 3000 / R)
+      .normalize();
+    expect(edits.terraceError(tileForDirection(far, 12))).toBe(0);
+    expect(new TerrainEdits({ radius: R }).terraceError(under)).toBe(0);
+  });
   it('steps the ground across the shared edge as one flight', () => {
     for (let n = -150; n <= 150; n += 1.7)
       for (const e of [-100, -3, 0, 2.5, 100]) {

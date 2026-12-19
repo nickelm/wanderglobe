@@ -39,7 +39,15 @@ export {
   padOperator,
 } from './operators';
 export type { BermShape } from './operators';
-export { riserShare, TERRACE, terraceHeight, terraceOperator } from './terrace';
+export {
+  riserShare,
+  TERRACE,
+  TERRACE_LOD,
+  terraceHeight,
+  terraceOperator,
+  terraceTileError,
+  terraceTiles,
+} from './terrace';
 export type { TerraceFlight } from './terrace';
 export { findRetainingWalls, RETAIN, wallCandidates, wallLine, wallOperators } from './retaining';
 export type { RetainingWall } from './retaining';

@@ -54,7 +54,7 @@ import {
   padOperator,
 } from './operators';
 import type { BermShape } from './operators';
-import { terraceOperator } from './terrace';
+import { terraceOperator, terraceTileError, terraceTiles } from './terrace';
 import type { TerraceFlight } from './terrace';
 import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
 import type { RetainingWall } from './retaining';
@@ -146,6 +146,8 @@ export class TerrainEdits {
   readonly walls: readonly RetainingWall[];
   /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
   readonly deform: DeformField | null;
+  /** The flights' tiles and their rises (terrace.ts's `terraceTiles`, WP-2.64b). */
+  private readonly terraced: Map<string, number>;
 
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
@@ -191,6 +193,7 @@ export class TerrainEdits {
       terraces: opts.terraces?.length ?? 0,
       other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0) + walls.length,
     };
+    this.terraced = terraceTiles(opts.terraces ?? [], opts.radius);
   }
 
   /**
@@ -260,6 +263,14 @@ export class TerrainEdits {
   /** The terraces' flights in the stack (WP-2.64b). */
   get terraceCount(): number {
     return this.counts.terraces;
+  }
+
+  /**
+   * The error a tile under terraces reports to the renderer's selection (m; 0 where none reaches
+   * it), so the steps are drawn at the finest level near the eye (terrace.ts's `TERRACE_LOD`).
+   */
+  terraceError(t: TileKey): number {
+    return terraceTileError(this.terraced, t);
   }
 
   get mouthCount(): number {

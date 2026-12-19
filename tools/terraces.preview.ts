@@ -26,7 +26,12 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { globalMapSampler, terrainEditsFor, WONDER_SITE_RADIUS } from '../src/world/edits';
+import {
+  globalMapSampler,
+  TerrainEdits,
+  terrainEditsFor,
+  WONDER_SITE_RADIUS,
+} from '../src/world/edits';
 import type { TerraceFlight } from '../src/world/edits';
 import { localFrame } from '../src/world/edits/frame';
 import {
@@ -48,7 +53,12 @@ import {
   mouthTerraform,
 } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
-import { drawnTileOf } from '../src/world/networks/fineGround';
+import {
+  drawnGroundSampler,
+  drawnTileOf,
+  PROFILE_GROUND_LEVEL,
+  renderDetailNoise,
+} from '../src/world/networks/fineGround';
 import { NETWORK } from '../src/world/networks/link';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -176,6 +186,16 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
   const views: { seed: string; name: string; cam: number[]; look: string }[] = [];
   if (al) {
     const roads = linksByLine(al, NETWORK.Road);
+    // The drawn ground with the flights at a direction (the coarse map is meters off it).
+    const noise = renderDetailNoise(params.seed);
+    const stepped = new TerrainEdits({ radius: R, terraces: plan.flights });
+    const drawnAt = async (d: Vec3d): Promise<number> => {
+      const key = tileForDirection(d, PROFILE_GROUND_LEVEL);
+      const [tile] = await synth.generate([key]);
+      const ground = drawnGroundSampler(new Map([[tileKeyString(key), tile!.height]]), R, noise);
+      const h = ground.height(d);
+      return stepped.apply(d, h);
+    };
     const pose = (from: Vec3d, alt: number, target: Vec3d, targetAlt: number, fov = 60) => {
       const look = target.clone().sub(from);
       look.addScaled(from, -look.dot(from)).normalize();
@@ -242,7 +262,7 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
             return d > 100 && d < 500 && x.clone().sub(at).dot(toward) > 0;
           });
           best.at = at;
-          best.design = Math.max(0, base(best.at));
+          best.design = Math.max(0, await drawnAt(best.at));
         }
         from = 'the edge of the village';
       }
