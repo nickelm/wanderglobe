@@ -38,6 +38,7 @@ import {
   TERRACE_PLAN,
 } from '../src/world/farmland';
 import { settlementKind, VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
+import { builtUpRadius } from '../src/world/graph/urban';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import {
@@ -222,10 +223,28 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
           const near = fl
             .map((f) => new Vec3d(f.center.x, f.center.y, f.center.z))
             .filter((x) => x.distanceTo(c) * R < 700);
-          if (!best || near.length > best.near.length)
-            best = { k, at: c, design: Math.max(0, base(c)), near };
+          if (!best || near.length > best.near.length) best = { k, at: c, design: 0, near };
         }
-        from = 'the village';
+        if (best && best.near.length > 0) {
+          // Step out of the village toward its nearest flight, past its built-up ground, and
+          // look at the flights near that point.
+          const c = best.at;
+          const first = best.near.reduce((a, b) => (a.distanceTo(c) < b.distanceTo(c) ? a : b));
+          const toward = first.clone().sub(c);
+          toward.addScaled(c, -toward.dot(c)).normalize();
+          const r = builtUpRadius(s.population[best.k]!) + 20;
+          const at = c
+            .clone()
+            .addScaled(toward, r / R)
+            .normalize();
+          best.near = best.near.filter((x) => {
+            const d = x.distanceTo(at) * R;
+            return d > 100 && d < 500 && x.clone().sub(at).dot(toward) > 0;
+          });
+          best.at = at;
+          best.design = Math.max(0, base(best.at));
+        }
+        from = 'the edge of the village';
       }
       if (!best || best.near.length === 0) continue;
       const { k, at, design, near } = best;
@@ -311,7 +330,9 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
   }
   const sites = JSON.parse(
     readFileSync(join(import.meta.dirname!, 'bench', 'edits.json'), 'utf8'),
-  ) as { seeds: Record<string, { sites: { kind: string; name: string; lat: number; lon: number }[] }> };
+  ) as {
+    seeds: Record<string, { sites: { kind: string; name: string; lat: number; lon: number }[] }>;
+  };
   for (const site of (sites.seeds[String(seed)]?.sites ?? [])
     .filter((x) => x.kind === 'portal')
     .slice(0, Number(env.CONTROL ?? 2))) {
@@ -333,18 +354,27 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
     anchorGround: base,
   };
   const kT = new TileDetailKernel(global.grid.gpu, samples, pages, { ...kernelOpts, edits: withT });
-  const kN = new TileDetailKernel(global.grid.gpu, samples, pages, { ...kernelOpts, edits: without });
+  const kN = new TileDetailKernel(global.grid.gpu, samples, pages, {
+    ...kernelOpts,
+    edits: without,
+  });
   const kP = new TileDetailKernel(global.grid.gpu, samples, pages, kernelOpts);
   const slot = global.grid.gpu.storage(SLOT_BYTES, 'terrace.cost.slot');
   const rows: Record<string, number | string | boolean>[] = [];
   for (const { key, site, terraced } of tiles.values()) {
     const dk = dataTileFor(key);
-    const [res] = await synth.synthesize([{ key: dk, page: null, cpu: true, samples: 0 }], pages, samples);
+    const [res] = await synth.synthesize(
+      [{ key: dk, page: null, cpu: true, samples: 0 }],
+      pages,
+      samples,
+    );
     const data = res!.data!;
     const src = { dataKey: dk, dataSlot: 0, parentPage: null };
     const lists = withT.tileLists(key);
     const terracePieces = lists
-      ? Array.from(lists.pieces).filter((p) => withT.stack.opSource[withT.stack.pieceOp[p]!]!.kind === 'terrace').length
+      ? Array.from(lists.pieces).filter(
+          (p) => withT.stack.opSource[withT.stack.pieceOp[p]!]!.kind === 'terrace',
+        ).length
       : 0;
     // The three kernels in turns, so none gains from another's warm caches.
     const ks = [kT, kN, kP];
@@ -357,7 +387,13 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
         await ks[kk]!.build(key, src, slot, 0);
         tg[kk]!.push(performance.now() - t);
       }
-    const meshOpts: MeshOptions = { radius: R, reliefScale: params.reliefScale, mode: 'biome', detail, lakeShore: true };
+    const meshOpts: MeshOptions = {
+      radius: R,
+      reliefScale: params.reliefScale,
+      mode: 'biome',
+      detail,
+      lakeShore: true,
+    };
     const os: MeshOptions[] = [
       { ...meshOpts, edits: withT },
       { ...meshOpts, edits: without },
@@ -397,7 +433,8 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
   kP.dispose();
   const sum = (f: (r: Record<string, number | string | boolean>) => boolean, k: string) =>
     rows.filter(f).reduce((a, r) => a + (r[k] as number), 0);
-  const isT = (r: Record<string, number | string | boolean>) => r.terraced === true && (r.terracePieces as number) > 0;
+  const isT = (r: Record<string, number | string | boolean>) =>
+    r.terraced === true && (r.terracePieces as number) > 0;
   const isC = (r: Record<string, number | string | boolean>) => !isT(r);
   const summary = {
     seed,
