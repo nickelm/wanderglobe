@@ -44,11 +44,11 @@ export const TERRACE = {
   /** The riser's share of a step at most. */
   maxRiser: 0.6,
   /**
-   * A riser's run at least (m): two of the finest drawn level's 3 m between vertices, so the
-   * mesh holds the riser instead of drawing it as a saw-tooth. A stone face's own near-vertical
+   * A riser's run at least (m): three of the finest drawn level's 3 m between vertices, so the
+   * mesh holds the riser instead of drawing it as a saw-tooth (6 m still showed one). A stone face's own near-vertical
    * wall is WP-2.64c's; the ground under it is this ramp.
    */
-  minRun: 6,
+  minRun: 9,
 } as const;
 
 /** One flight: a field cell's terraces. */

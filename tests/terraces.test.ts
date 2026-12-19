@@ -72,9 +72,10 @@ describe('the step function', () => {
     expect(riserShare(0.2, false)).toBeCloseTo(0.3, 9);
     expect(riserShare(0.2, true)).toBeLessThan(riserShare(0.2, false) / 3);
     expect(riserShare(0.9, false)).toBe(TERRACE.maxRiser);
-    // A run of at least minRun m: a stone face of 3 m on a 20% slope runs 15 m a step.
+    // A run of at least minRun m: a stone face of 3 m on a 20% slope, a step of 15 m.
+    // A grassy rise of 3 m on a 10% slope: a step of 30 m, at least 9 m of it the riser.
     expect(riserShare(0.2, true, 3) * (3 / 0.2)).toBeCloseTo(TERRACE.minRun, 9);
-    expect(riserShare(0.2, false, 3)).toBeCloseTo(0.4, 9);
+    expect(riserShare(0.1, false, 3)).toBeCloseTo(0.3, 9);
   });
 });
 
