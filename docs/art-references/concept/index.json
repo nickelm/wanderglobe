@@ -807,6 +807,28 @@
       "source": "moorland-vista--strict.jpeg",
       "width": 2560,
       "height": 1080
+    },
+    {
+      "shot": "alpine-meadow-vista",
+      "variant": "dressed",
+      "file": "alpine-meadow-vista--dressed--2.webp",
+      "date": "2026-12-19",
+      "status": "accepted",
+      "notes": "repaint over a fresh still for alignment (D-651); accepted by Niklas 2026-12-19",
+      "source": "alpine-meadow-vista--dressed.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "alpine-meadow-vista",
+      "variant": "strict",
+      "file": "alpine-meadow-vista--strict--2.webp",
+      "date": "2026-12-19",
+      "status": "accepted",
+      "notes": "repaint over a fresh still for alignment (D-651); accepted by Niklas 2026-12-19",
+      "source": "alpine-meadow-vista--strict.jpeg",
+      "width": 2560,
+      "height": 1080
     }
   ]
 }
