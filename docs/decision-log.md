@@ -5248,7 +5248,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-19 (Niklas, on the G14). Holds as recommended, for the first pass as built: (a), the twins' bound for terraces 1 cm and 1 mm on 99% of the vertices, the refinement as built. A fix pass (the flights drawn as each mesh holds them, risers of at least five vertex spacings, the tiles' cost down to +3 to +8%, generator 37) was tried and reverted: its terraces read soft and its stone risers drew square patches of grass and rock. In Niklas's words: "I think the last version was better. Softer terraces are not necessarily good. Can we revert to the last and just go on? I don't want irregular textures, all needs to be smooth and organic." The cost (+71% on the tiles under flights, lavapipe) stays a known gap, to be measured on the G14; generator 38 returns to 36's output.
 
-### D-767 · 2026-12-18 · open · Which fields are terraced: the plan of the flights
+### D-767 · 2026-12-18 · holds · Which fields are terraced: the plan of the flights
 
 **Question** (WP-2.64b). Which ground round a terraced settlement becomes flights, how far out, and with which steps?
 
@@ -5258,7 +5258,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a) for now; (c) is the better look where a field cell's side edge runs across the slope and shows a fade, worth a later package if the renders show it.
 
-### D-768 · 2026-12-18 · open · Terraces planned at load from synthesized ground
+**Decided** 2026-12-19 (Niklas: "Yes. Please accept."). Holds as recommended: (a) as built; (c), flights cut along the contour, a later package if the renders show the fades. Niklas added: "But rice paddies are even more terrace-like because of water." Flooded treads (level paddies, a still water sheet on each tread, a bund at its lip) in warm, wet farmland go to the water discussion, since they need standing water on the edit stack's treads; a note in TODO's _Known Gaps_.
+
+### D-768 · 2026-12-18 · holds · Terraces planned at load from synthesized ground
 
 **Question** (WP-2.64b). Where and when is the plan made, and is it stored?
 
@@ -5267,6 +5269,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Options.** (a) As built. (b) Plan from the global grid only (no tiles; coarser slopes, flights on ground the tiles show flat). (c) Plan once in the worker and store the flights with the world in IndexedDB, bumping its version (saves the load's cost, ties the flights to the cache).
 
 **Recommendation.** (c) once the plan settles; (a) until then, since a change to the plan then costs no cache bump.
+
+**Decided** 2026-12-19 (Niklas: "Yes. Please accept."). Holds as recommended: (a) planned at load until the plan settles, then (c), the flights planned in the worker and stored with the world.
 
 ### D-773 · 2026-12-18 · holds · The art loop's third hand-driven arc: T-003's snow two-tone under the painted ramp
 
