@@ -451,10 +451,10 @@ it('counts the fields boundaries and lays out the views', { timeout: 3_600_000 }
   // passed over; `-close` is the first.
   const closeView = (m: (typeof crossings)[number], name: string) => {
     const across = m.along.clone().cross(m.dir).normalize();
+    // On the path itself, 12 m out: the walls beside it stand a meter or two either side.
     const eye = m.dir
       .clone()
       .addScaled(across, 12 / R)
-      .addScaled(m.along, 2 / R)
       .normalize();
     const word = m.kind === BoundaryMarkKind.Gate ? 'gate' : 'stile';
     views.push({
