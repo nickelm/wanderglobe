@@ -1,10 +1,10 @@
 {
   "name": "Stone stile (WP-2.64c, D-761): a 3 m stretch of wall 0.9 m high across a footpath's gap with two flat through-stones jutting from each face as steps (frame as field-gate)",
   "class": "building",
-  "scheme": "masonry",
+  "scheme": "rock",
   "groups": {
     "wall": "patch",
-    "step": "stone-light"
+    "step": "patch"
   },
   "parts": [
     {

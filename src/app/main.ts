@@ -514,6 +514,8 @@ async function main(): Promise<void> {
   if (query.has('prepassSlope')) globe.terrain.prepassSlope = Number(query.get('prepassSlope'));
   if (query.has('prepassUnits')) globe.terrain.prepassUnits = Number(query.get('prepassUnits'));
   globe.terrain.singleSided = query.get('singleSided') !== '0';
+  // WP-2.64c: the fields' walls, hedges, gates, stiles, cairns and the terraces' stone faces.
+  globe.fieldBoundaries.enabled = query.get('boundaries') !== '0';
   if (query.get('lists') === 'old') {
     SEGMENT_LIST_LEVELS.fine = [6];
     SEGMENT_LIST_LEVELS.coarse = [3];

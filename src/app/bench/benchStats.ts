@@ -317,6 +317,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   grass: (s) => (s.grass.mode = 'off'),
   buildings: (s) => (s.structures.enabled = false),
   bridges: (s) => (s.bridges.enabled = false),
+  // WP-2.64c: the fields' walls, hedges, gates, stiles, cairns and the terraces' stone faces.
+  boundaries: (s) => (s.fieldBoundaries.enabled = false),
   tunnels: (s) => (s.tunnels.enabled = false),
   // The cells and portals inside a bore (WP-2.36b): everything drawn from inside, as before.
   portals: (s) => (s.portalCulling = false),

@@ -59,6 +59,8 @@ export const FIELD_BOUNDARY = {
   /** The share of corners of a small walled field with a cairn, and how far in it stands. */
   cairns: 0.15,
   cairnInset: 6,
+  /** A cairn stands at least this far beyond a line's clearance. */
+  cairnLane: 10,
   /** Wear: block length (m) and the shares of intact, worn and tumbled (the rest a gap). */
   wear: { block: 12, intact: 0.5, worn: 0.32, tumbled: 0.13 },
   /** A hedge's gaps (a share of its blocks). */
@@ -460,7 +462,9 @@ export function cellBoundaries(
       const x = vx - ((vx - cx) / l) * B.cairnInset;
       const y = vy - ((vy - cy) / l) * B.cairnInset;
       if (blocked(x, y)) continue;
-      if (lines.some((o) => Math.abs(lineDistance(o.points, x, y)) < o.clear + 3)) continue;
+      // Off the paths and the gates on them: a cairn is a heap in a corner, never in a lane.
+      if (lines.some((o) => Math.abs(lineDistance(o.points, x, y)) < o.clear + B.cairnLane))
+        continue;
       const nx = poly[((k + 1) % m) * 2]! - vx;
       const ny = poly[((k + 1) % m) * 2 + 1]! - vy;
       out.marks.push({

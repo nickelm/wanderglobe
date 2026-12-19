@@ -1,17 +1,18 @@
 {
-  "name": "Field hedge, far (WP-2.64c): the far strip's hedge beyond about 450 m, a tapered block of leaves 2.3 m high (frame as field-wall; the layer stretches it over 12 m)",
+  "name": "Field hedge, far (WP-2.64c): the far strip's hedge beyond about 450 m, a rounded mass of leaves 2.3 m high and 1.8 m wide that runs into the next block's (frame as field-wall; the layer stretches it over 12 m)",
   "class": "cover",
   "groups": {
     "mid": "leaf"
   },
   "parts": [
     {
-      "type": "frustum",
+      "type": "blob",
       "group": "mid",
       "center": [0, 0, 0],
-      "base": [3, 1.8],
-      "top": [3, 0.7],
-      "height": 2.3
+      "radius": [1.9, 2.3, 0.9],
+      "half": true,
+      "sides": 8,
+      "stacks": 3
     }
   ]
 }

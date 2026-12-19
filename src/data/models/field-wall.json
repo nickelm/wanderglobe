@@ -1,10 +1,10 @@
 {
   "name": "Field wall, intact (WP-2.64c): one 3 m stretch of dry-stone wall, battered from 0.75 m at its foot to 0.5 m under a row of capstones, 1.22 m high (x along the wall centered, y up, z across); the boundaries' layer shears stretches along the ground and scales them to each line's height and thickness",
   "class": "building",
-  "scheme": "masonry",
+  "scheme": "rock",
   "groups": {
     "wall": "patch",
-    "coping": "stone-light"
+    "coping": "patch"
   },
   "parts": [
     {

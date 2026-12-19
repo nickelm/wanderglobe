@@ -13,7 +13,8 @@
       "radius": [1.2, 0.85, 1.05],
       "half": true,
       "jitter": 0.22,
-      "seed": 41
+      "seed": 41,
+      "detail": 1
     },
     {
       "type": "blob",
@@ -22,7 +23,8 @@
       "radius": [0.6, 0.62, 0.55],
       "half": true,
       "jitter": 0.22,
-      "seed": 42
+      "seed": 42,
+      "detail": 1
     },
     {
       "type": "blob",
@@ -31,7 +33,8 @@
       "radius": [0.4, 0.3, 0.35],
       "half": true,
       "jitter": 0.2,
-      "seed": 43
+      "seed": 43,
+      "detail": 1
     }
   ]
 }

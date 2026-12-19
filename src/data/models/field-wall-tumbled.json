@@ -1,10 +1,10 @@
 {
   "name": "Field wall, tumbled (WP-2.64c): a 3 m stretch fallen to 0.6 m, its stones spilled at its foot (frame as field-wall)",
   "class": "building",
-  "scheme": "masonry",
+  "scheme": "rock",
   "groups": {
     "wall": "patch",
-    "rubble": "stone"
+    "rubble": "patch"
   },
   "parts": [
     {
@@ -29,7 +29,8 @@
       "radius": [0.32, 0.2, 0.26],
       "half": true,
       "jitter": 0.2,
-      "seed": 3
+      "seed": 3,
+      "detail": 1
     },
     {
       "type": "blob",
@@ -38,7 +39,8 @@
       "radius": [0.28, 0.18, 0.24],
       "half": true,
       "jitter": 0.2,
-      "seed": 4
+      "seed": 4,
+      "detail": 1
     }
   ]
 }

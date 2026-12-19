@@ -31,7 +31,11 @@ import type { CubeGrid } from '../../core/cubeGrid';
 import { celestialRotation, moonDirection, moonIlluminatedFraction } from '../../core/moon';
 import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
-import { ObserverCamera, OBSERVER_FINE_GROUND_HEIGHT, OBSERVER_INSET } from './camera/observerCamera';
+import {
+  ObserverCamera,
+  OBSERVER_FINE_GROUND_HEIGHT,
+  OBSERVER_INSET,
+} from './camera/observerCamera';
 import { ChaseCamera, PULL_INSET } from './camera/chaseCamera';
 import { LayeredGround } from '../../world/edits/ground';
 import type { GroundColumn } from '../../world/edits/ground';
@@ -42,6 +46,7 @@ import { WeatherTexture } from './clouds/weatherTexture';
 import { ForestLayer } from './forest/forestLayer';
 import { GrassLayer } from './ground/grassLayer';
 import { GroundCoverLayer } from './ground/groundCoverLayer';
+import { FieldBoundaryLayer } from './fields/boundaryLayer';
 import { GlobeMesh } from '../common/globeMesh';
 import { PlanetLighting } from './lighting/planetLighting';
 import { TerrainShadow } from './lighting/terrainShadow';
@@ -149,6 +154,8 @@ export class WorldScene {
   citiesOn = true;
   /** Bridges of the aligned roads. */
   readonly bridges: BridgeLayer;
+  /** The fields' walls, hedges, gates, stiles and cairns, and the terraces' stone faces (WP-2.64c). */
+  readonly fieldBoundaries: FieldBoundaryLayer;
   /** Carved tunnels of the aligned roads: bores, torches and portals. */
   readonly tunnels: TunnelLayer;
   /** Debug line work (the edits' debug view, WP-2.91): empty unless a debug view fills it. */
@@ -298,7 +305,15 @@ export class WorldScene {
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
-    for (const layer of [this.terrain, this.forest, this.groundCover, this.structures, this.cities])
+    this.fieldBoundaries = new FieldBoundaryLayer(this.terrain, this.lighting);
+    for (const layer of [
+      this.terrain,
+      this.forest,
+      this.groundCover,
+      this.structures,
+      this.cities,
+      this.fieldBoundaries,
+    ])
       layer.builds = this.builds;
     // Woods and parks inside planned towns keep their trees and canopy.
     const cityBuilt = (d: Readonly<Vec3d>) => (this.cities.enabled ? this.cities.builtAt(d) : null);
@@ -322,6 +337,7 @@ export class WorldScene {
       this.grass.group,
       this.structures.group,
       this.cities.group,
+      this.fieldBoundaries.group,
       this.bridges.group,
       this.tunnels.group,
       this.openings.group,
@@ -673,6 +689,7 @@ export class WorldScene {
       this.structures.update(o.eye, aboveGround, cull);
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
+      this.fieldBoundaries.update(o.eye, aboveGround);
       // Last: the cells and portals hide what the camera cannot see from inside a bore.
       this.cellView = this.portalCulling
         ? this.tunnels.cells({
@@ -691,6 +708,7 @@ export class WorldScene {
       this.actorLight.clear();
       this.tunnels.enclosure = this.tunnels.inward = 0;
       this.bridges.group.visible = false;
+      this.fieldBoundaries.group.visible = false;
       this.tunnels.group.visible = false;
       this.openings.group.visible = false;
       this.forest.group.visible = false;
@@ -727,6 +745,7 @@ export class WorldScene {
             this.groundCover.group,
             this.structures.group,
             this.cities.group,
+            this.fieldBoundaries.group,
             this.bridges.group,
             this.actors,
           ]
@@ -801,6 +820,7 @@ export class WorldScene {
       this.grass.group,
       this.structures.group,
       this.cities.group,
+      this.fieldBoundaries.group,
       this.bridges.group,
       this.openings.group,
       this.clouds.group,
@@ -865,6 +885,7 @@ export class WorldScene {
     this.structures.dispose();
     this.cities.dispose();
     this.bridges.dispose();
+    this.fieldBoundaries.dispose();
     this.tunnels.dispose();
     this.openings.dispose();
     this.clouds.dispose();
