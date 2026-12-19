@@ -96,7 +96,9 @@ import type { FaceGeometry, FaceSampler } from './terraceFaces';
  */
 const WOODED = CANOPY_THRESHOLD - 0.07;
 /** The ground's albedo (linear) the bounce under the kit is lit from. */
-const BOUNCE_GROUND = 0.25;
+const BOUNCE_GROUND = 0.45;
+/** How far the kit's normals bend toward the vertical for its light (the cover's rocks' 0.45). */
+const BEND = 0.45;
 
 type V3 = Node<'vec3'>;
 
@@ -155,8 +157,6 @@ export class FieldBoundaryLayer {
   private readonly faces = new Map<TerraceFlight, FaceJob>();
   private facesDirty = false;
   private readonly material: MeshBasicNodeMaterial;
-  /** The hedges' material: the bushes' wider ramp. */
-  private readonly leafMaterial: MeshBasicNodeMaterial;
   private readonly faceMaterial: MeshBasicNodeMaterial;
   private readonly anchor = new Vec3d();
   private readonly faceAnchor = new Vec3d();
@@ -170,8 +170,9 @@ export class FieldBoundaryLayer {
     private readonly terrain: TerrainRenderer,
     lighting: PlanetLighting,
   ) {
-    this.material = this.kitMaterial(lighting, RAMP.boulder);
-    this.leafMaterial = this.kitMaterial(lighting, RAMP.bush);
+    // The bushes' wide wrap for the hedges and the stone alike: a wall's shaded side under a low
+    // sun reads as shaded stone, never as a black band (the boulders' narrow wrap drew it so).
+    this.material = this.kitMaterial(lighting, RAMP.bush);
     this.faceMaterial = this.facesMaterial(lighting);
     for (const id of BOUNDARY_MODELS) {
       const m = libraryModel(id);
@@ -184,7 +185,7 @@ export class FieldBoundaryLayer {
       g.setAttribute('tint', new BufferAttribute(m.tint, 3));
       g.setAttribute('paint', new BufferAttribute(m.paint, 3));
       this.setInstances(g, new Float32Array(BOUNDARY_FLOATS), 0);
-      const mesh = new Mesh(g, id.startsWith('field-hedge') ? this.leafMaterial : this.material);
+      const mesh = new Mesh(g, this.material);
       mesh.frustumCulled = false;
       mesh.visible = false;
       mesh.userData.model = id;
@@ -251,9 +252,12 @@ export class FieldBoundaryLayer {
       up as V3,
       positionWorld as V3,
     );
-    const bounce = albedo.mul(groundLight).mul(float(1).sub(dot(normal, up)).mul(0.5));
+    const bounce = albedo.mul(groundLight).mul(float(1).sub(dot(normal, up).mul(0.5)));
+    // Lit through a normal bent toward the vertical, as the cover's rocks are: each face keeps
+    // its own shade, but a side turned from a low sun reads as shaded stone, not as a hole.
+    const bent = normalize(normal.add(up.mul(BEND))) as V3;
     const shaded = lighting
-      .shadeDiffuse(albedo, normal, positionWorld as V3, undefined, ramp)
+      .shadeDiffuse(albedo, bent, positionWorld as V3, undefined, ramp)
       .add(bounce) as V3;
     m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
     return m;
@@ -692,7 +696,6 @@ export class FieldBoundaryLayer {
     for (const m of this.meshes) m.geometry.dispose();
     this.faceMesh?.geometry.dispose();
     this.material.dispose();
-    this.leafMaterial.dispose();
     this.faceMaterial.dispose();
   }
 }
