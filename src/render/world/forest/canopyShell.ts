@@ -241,7 +241,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     const h = top.mul(lift).mul(share).mul(far).mul(style.enabled);
     shell.assign(vec3(select(style.tiers.greaterThan(0.5), float(1), outer), lift, h));
     const p = ground.add(radial.mul(h));
-    const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3);
+    const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 10, true);
     apInscatter.assign(ap.inscatter);
     apTransmittance.assign(ap.transmittance);
     return p;

@@ -1323,7 +1323,7 @@ export class CityLayer {
     const groundH = attribute('cityGround', 'float');
     m.positionNode = Fn(() => {
       const p = attribute('position', 'vec3').add(upU.mul(groundH.mul(ex)));
-      const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 6);
+      const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 6, true);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);
       return p;
