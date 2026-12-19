@@ -5276,7 +5276,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Options.** (a) As built: props only. (b) The hedge bank (and a ditch) as a capsule operator of the grading layer along each hedged edge, under the hedge model: the bank then shades and carries the walker as ground and its ditch can be cut, at the cost of thousands of operators near each hedged village in the per-tile bake and a stack change both twins must agree on. (c) Walls as props, the hedge bank as (b) only within a few hundred meters of the eye.
 
-**Recommendation.** (a): it costs no bake, no twin and no cache, and the renders show the bank reading as a bank under the hedge; (b) or (c) only if the walker on the bank (it stands on the ground under it today) or a ditch is wanted in play. The measured cost is in the handover (`build-order.md`, WP-2.64c).
+**Recommendation.** (a): it costs no bake, no twin and no cache, and the renders show the bank reading as a bank under the hedge; (b) or (c) only if the walker on the bank (it stands on the ground under it today) or a ditch is wanted in play. The measured cost is in the handover (`build-order.md`, WP-2.64c): 2 to 5 draws in the village views, 0.1 to 0.3 ms a frame on the main thread with the eye still and a 4 to 9 ms copy every 40 m on lavapipe's machine; the GPU's share not measurable here.
 
 ### D-770 · 2026-12-19 · open · The hedge banks without their ditch, beside the forest's climate hedgerows; fences and bunds not built
 
