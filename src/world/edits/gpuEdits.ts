@@ -65,6 +65,7 @@ import {
   SEG_SECTION,
   TARGET_CODE,
 } from './stack';
+import { TERRACE, TERRACE_LOD } from './terrace';
 import { CARVE_WGSL, CARVE_WORDS } from './carving';
 import { ORGANIC, SECTION_WORDS, UNDULATION_WAVES } from './organic';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
@@ -147,9 +148,9 @@ var<private> eHi: f32 = 0.0;
 // The render detail in the height the walk was given (h less its data, the terraces' steps
 // follow the data alone, WP-2.64b): set by the caller round one call, 0 otherwise.
 var<private> eDet: f32 = 0.0;
-// The terraces left out (a parent's surface below their level, TerrainEdits.drawnLists): set by
-// the caller round one call, false otherwise.
-var<private> eNoT: bool = false;
+// The vertex spacing (m) of the mesh the walk draws, for the terraces' level of detail
+// (terrace.ts's terraceLod): set by the caller, its parent's round a parent's query; 0 a point.
+var<private> eSpace: f32 = 0.0;
 // The operator's detail retention at signed distance sd and station s (stack.ts's retentionAt).
 fn eKappa(o: u32, sd: f32, s: f32) -> f32 {
   let a = o + ${OP_DETAIL}u;
@@ -446,8 +447,15 @@ fn eTerrace(e: f32, det: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32
   let a = 1.0 - riser;
   var t = 0.0;
   if (fr > a) { t = min(1.0, (fr - a) / riser); }
-  let ramp = t * t * (3.0 - 2.0 * t);
-  return z0 + step * (k + ramp + a * 0.5) + keep * hi;
+  return z0 + step * (k + eRamp(t) + a * 0.5) + keep * hi;
+}
+// The riser's profile (terrace.ts's riserRamp): an even gradient eased over ease at each end.
+fn eRamp(t: f32) -> f32 {
+  let b = ${f(TERRACE.ease)};
+  let w = 2.0 * b * (1.0 - b);
+  if (t <= b) { return t * t / w; }
+  if (t >= 1.0 - b) { return 1.0 - (1.0 - t) * (1.0 - t) / w; }
+  return (t - b * 0.5) / (1.0 - b);
 }
 // A convex ring's signed distance by its edges' lines (unit normal, offset; packAnchorEdits),
 // stopping at the first at or past outer (stack.ts's convexDistance; the terraces, WP-2.64b).
@@ -466,7 +474,6 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let d = p - eVec(g);
   let x = dot(d, eVec(g + 3u));
   let y = dot(d, eVec(g + 6u));
-  if (eNoT && jf(o + 8u) == ${f(TARGET_CODE.terrace)}) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   let fp = jf(o);
   var sd = 0.0;
   var r = 0.0;
@@ -505,7 +512,16 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let slope = jf(q + 2u) + (jf(q + 3u) - jf(q + 2u)) * keep;
     goal = jf(q) + max(0.0, r - jf(q + 1u)) * slope + max(0.0, -x) * jf(q + 4u) + max(0.0, x) * jf(q + 5u);
   } else if (tk == ${f(TARGET_CODE.terrace)}) {
-    goal = eTerrace(e, eDet, eHi, jf(q), jf(q + 1u), jf(q + 2u), jf(q + 4u));
+    // As the mesh can draw them (terraceLod): the riser across two spacings at least, the steps
+    // faded out under three spacings of run.
+    let run = jf(q + 5u);
+    var riser = jf(q + 2u);
+    var fade = 1.0;
+    if (eSpace > 0.0) {
+      riser = min(1.0, max(riser, ${f(TERRACE_LOD.riserSpacings)} * eSpace / run));
+      fade = clamp(run / eSpace - ${f(TERRACE_LOD.fadeSpacings)}, 0.0, 1.0);
+    }
+    goal = e + fade * (eTerrace(e, eDet, eHi, jf(q), jf(q + 1u), riser, jf(q + 4u)) - e);
   }
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}), 0.0, 0.0);
 }

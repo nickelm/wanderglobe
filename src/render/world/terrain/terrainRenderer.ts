@@ -872,7 +872,8 @@ export class TerrainRenderer {
   private nodeError(t: TileKey): number | null {
     const e = this.errors.get(tileKeyString(t)) ?? null;
     // Under the terraces' flights, their rise (WP-2.64b): the steps drawn finely near the eye.
-    const terraces = this.world?.edits?.terraceError(t) ?? 0;
+    const edits = this.world?.edits;
+    const terraces = edits ? edits.terraceError(t, vertexSpacing(t.level, edits.radius)) : 0;
     return terraces > 0 ? Math.max(e ?? 0, terraces) : e;
   }
 
@@ -890,7 +891,7 @@ export class TerrainRenderer {
     let p = this.pagedCache.get(k);
     if (p === undefined) {
       if (this.pagedCache.size > 50_000) this.pagedCache.clear();
-      p = edits.drawnLists(t) === null;
+      p = edits.drawnLists(t, vertexSpacing(t.level, edits.radius)) === null;
       this.pagedCache.set(k, p);
     }
     return !p;

@@ -17,11 +17,13 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import {
+  riserRamp,
   riserShare,
   TERRACE,
   terraceHeight,
   TerrainEdits,
   TERRACE_LOD,
+  terraceLod,
   type TerraceFlight,
 } from '../src/world/edits';
 import { localFrame } from '../src/world/edits/frame';
@@ -71,10 +73,24 @@ describe('the step function', () => {
       9,
     );
   });
+  it('climbs a riser at an even gradient, eased at its toe and crest', () => {
+    const b = TERRACE.ease;
+    expect(riserRamp(0)).toBe(0);
+    expect(riserRamp(1)).toBe(1);
+    expect(riserRamp(0.5)).toBeCloseTo(0.5, 12);
+    for (const t of [b, 1 - b]) expect(riserRamp(t - 1e-9)).toBeCloseTo(riserRamp(t + 1e-9), 6);
+    // The middle's gradient is even, the peak's, 1 / (1 − ease) of the mean.
+    const g = (t: number) => (riserRamp(t + 1e-6) - riserRamp(t - 1e-6)) / 2e-6;
+    for (const t of [b + 0.01, 0.3, 0.5, 0.7, 1 - b - 0.01])
+      expect(g(t)).toBeCloseTo(1 / (1 - b), 4);
+    expect(g(0.01)).toBeLessThan(g(0.5));
+  });
   it('makes grassy risers about 1 : 1, stone faces steeper, none shorter than the mesh holds', () => {
-    expect(riserShare(0.2, false)).toBeCloseTo(0.3, 9);
+    expect(riserShare(0.2, false)).toBeCloseTo(0.2 / (1 - TERRACE.ease), 9);
     expect(riserShare(0.2, true)).toBeLessThan(riserShare(0.2, false) / 3);
     expect(riserShare(0.9, false)).toBe(TERRACE.maxRiser);
+    // On ground steeper than its mean, the least run is taken where it is steepest.
+    expect(riserShare(0.1, true, 3, 0.2)).toBeCloseTo((TERRACE.minRun * 0.2) / 3, 12);
     // A run of at least minRun m: a stone face of 3 m on a 20% slope, a step of 15 m.
     // A grassy rise of 3 m on a 10% slope: a step of 30 m, at least 9 m of it the riser.
     expect(riserShare(0.2, true, 3) * (3 / 0.2)).toBeCloseTo(TERRACE.minRun, 9);
@@ -148,16 +164,27 @@ describe('the operator', () => {
         expect(edits.apply(d, h)).toBeCloseTo(terraceHeight(h, 0, 0, 0.4, 2, 0.3, TERRACE.keep), 6);
       }
   });
-  it('draws the flights from their level on, the morph to a parent below it without them', () => {
-    const fine = tileForDirection(c, TERRACE_LOD.drawn);
-    expect(edits.drawnLists(fine)?.pieces.length).toBe(edits.tileLists(fine)!.pieces.length);
-    expect(edits.drawnLists(fine, true)).toBeNull();
-    expect(edits.drawnLists(tileForDirection(c, TERRACE_LOD.drawn - 1))).toBeNull();
-    expect(edits.drawnForTile(tileForDirection(c, TERRACE_LOD.drawn - 2))).toBeNull();
-    const finer = tileForDirection(c, TERRACE_LOD.drawn + 1);
+  it('draws the steps as a mesh can hold them, and none where it cannot', () => {
+    expect(terraceLod(20, 0.3, 0)).toEqual([0.3, 1]);
+    expect(terraceLod(20, 0.3, 3)).toEqual([0.75, 1]);
+    expect(terraceLod(20, 0.3, 5)).toEqual([1, 1]);
+    const [r6, f6] = terraceLod(20, 0.3, 6);
+    expect(r6).toBe(1);
+    expect(f6).toBeCloseTo(20 / 6 - TERRACE_LOD.fadeSpacings, 12);
+    expect(terraceLod(20, 0.3, 7)[1]).toBe(0);
+    // These flights' steps run 2 / 0.2 = 10 m: whole at 2.5 m between vertices, faded at 2.8 m,
+    // gone at 3.4 m; the selection refines a tile under them until its mesh holds them whole.
+    const t = tileForDirection(c, 12);
+    expect(edits.drawnLists(t, 2.5)?.pieces.length).toBe(edits.tileLists(t)!.pieces.length);
+    expect(edits.drawnLists(t, 3.4)).toBeNull();
+    expect(edits.terraceError(t, 2.8)).toBe(2 * TERRACE_LOD.gain);
+    expect(edits.terraceError(t, 2.5)).toBe(0);
     const d = at(30, 10);
-    expect(edits.drawnForTile(finer, true)!(d, ground(d))).toBe(
-      edits.forTile(finer)!(d, ground(d)),
+    expect(edits.drawnForTile(t, 0)!(d, ground(d))).toBe(edits.forTile(t)!(d, ground(d)));
+    const h = ground(d);
+    expect(edits.drawnForTile(t, 2.8)!(d, h) - h).toBeCloseTo(
+      (terraceHeight(h, 0, 0, 0.4, 2, 1, TERRACE.keep) - h) * (10 / 2.8 - TERRACE_LOD.fadeSpacings),
+      9,
     );
   });
   it('leaves the tunnel seams traced without the flights', () => {

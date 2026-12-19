@@ -43,6 +43,8 @@ export {
   riserShare,
   TERRACE,
   TERRACE_LOD,
+  terraceLod,
+  riserRamp,
   terraceHeight,
   terraceOperator,
   terraceTileError,

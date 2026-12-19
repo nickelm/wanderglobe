@@ -85,7 +85,7 @@ import {
   UNDULATION_PARAMS,
 } from './organic';
 import type { ShoulderShape } from './organic';
-import { terraceHeight } from './terrace';
+import { terraceHeight, terraceLod } from './terrace';
 
 /** The five layers, in the order the stack applies them. */
 export const LAYER = { landform: 1, formation: 2, grading: 3, hold: 4, protection: 5 } as const;
@@ -177,7 +177,16 @@ export type Target =
    * each riser over the last `riser` of its step, the treads keeping `keep` of the high band;
    * `stone` marks stone-faced risers (WP-2.64c reads it; the height does not).
    */
-  | { kind: 'terrace'; z0: number; step: number; riser: number; stone: boolean; keep: number };
+  | {
+      kind: 'terrace';
+      z0: number;
+      step: number;
+      riser: number;
+      stone: boolean;
+      keep: number;
+      /** A step's horizontal run (m): its rise over the flight's slope (`terraceLod`). */
+      run: number;
+    };
 
 export type Blend = 'set' | 'add' | 'max' | 'min' | 'smax' | 'smin';
 
@@ -569,6 +578,8 @@ export class EditStack {
   private hiBand = 0;
   /** The render detail in the height `evaluate` was given (the terraces step h less it). */
   private detailIn = 0;
+  /** The vertex spacing of the mesh being drawn (m; 0: a point query; `terraceLod`). */
+  private spaceIn = 0;
 
   constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
     this.radius = radius;
@@ -670,7 +681,7 @@ export class EditStack {
     else if (t.kind === 'cone')
       params.splice(0, 6, t.z, t.flat, t.across, t.along, t.back, t.ahead);
     else if (t.kind === 'terrace')
-      params.splice(0, 5, t.z0, t.step, t.riser, t.stone ? 1 : 0, t.keep);
+      params.splice(0, 6, t.z0, t.step, t.riser, t.stone ? 1 : 0, t.keep, t.run);
     else if (t.kind === 'profile' && t.waves)
       params.splice(0, UNDULATION_PARAMS, ...t.waves.slice(0, UNDULATION_PARAMS));
     ops.push(...head, ...params);
@@ -974,10 +985,12 @@ export class EditStack {
     h: number,
     hi = 0,
     det = 0,
+    space = 0,
   ): number {
     if (h <= 0) return h;
     this.hiBand = hi;
     this.detailIn = det;
+    this.spaceIn = space;
     let e = h;
     let i = 0;
     const n = pieces.length;
@@ -1402,17 +1415,23 @@ export class EditStack {
       case TARGET_CODE.base:
         target = base;
         break;
-      case TARGET_CODE.terrace:
-        target = terraceHeight(
-          e,
-          this.detailIn,
-          this.hiBand,
-          ops[p]!,
-          ops[p + 1]!,
-          ops[p + 2]!,
-          ops[p + 4]!,
-        );
+      case TARGET_CODE.terrace: {
+        const [riser, fade] = terraceLod(ops[p + 5]!, ops[p + 2]!, this.spaceIn);
+        target =
+          e +
+          fade *
+            (terraceHeight(
+              e,
+              this.detailIn,
+              this.hiBand,
+              ops[p]!,
+              ops[p + 1]!,
+              riser,
+              ops[p + 4]!,
+            ) -
+              e);
         break;
+      }
       default: {
         // The cone: about the disc's center, along its axis.
         if (fp !== FOOTPRINT_CODE.disc) {

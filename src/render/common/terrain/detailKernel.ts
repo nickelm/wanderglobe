@@ -51,7 +51,6 @@ import {
 } from '../../../world/edits';
 import type { PackFilter } from '../../../world/edits';
 import { anchorWork, EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
-import { TERRACE_LOD } from '../../../world/edits/terrace';
 import { DETAIL } from '../../../world/edits/stack';
 import { DEFORM, deformWgsl, packDeform } from '../../../world/edits/deform';
 import { RESIDUAL_AT, RESIDUAL_WGSL, residualWords } from '../../../world/edits/residual';
@@ -256,8 +255,8 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
   let even = (i & 1) == 0 && (j & 1) == 0;
   var parentShown = 0.0;
   if (even) {
-    // The parent's surface draws the terraces from their level on (drawnLists, WP-2.64b).
-    eNoT = parentNoT;
+    // The parent's surface, its terraces as its mesh draws them (terraceLod, WP-2.64b).
+    eSpace = 2.0 * spaceOwn;
     let mode = job[H_PARENT_MODE];
     if (mode == ${PARENT_OWN}u) {
       parentShown = shown;
@@ -270,7 +269,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), h0, a, rv);
       parentShown = max(max(0.0, hp), lake);
     }
-    eNoT = false;
+    eSpace = spaceOwn;
   }
 
   // Tangents and meters per tile sample from the vertex grid, one-sided on the edges, from
@@ -323,7 +322,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
   for (var w = 0; w < 2; w++) {
     let d = w + 1;
     var octaves = job[H_OCTAVES];
-    eNoT = w == 1 && parentNoT;
+    eSpace = select(spaceOwn, 2.0 * spaceOwn, w == 1);
     if (w == 1) {
       if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
       if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
@@ -362,7 +361,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     let nn = normalize(up - g);
     if (w == 0) { nOwn = nn; } else { nParent = nn; }
   }
-  eNoT = false;
+  eSpace = spaceOwn;
 
 `;
 
@@ -485,11 +484,11 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     if (asked && edits && (cover || !(hin <= 0.0))) {
       if (!vFar) {
         eDet = det;
-        // The parent's surface draws the terraces from their level on (drawnLists, WP-2.64b).
-        eNoT = (q == 1u || grp == 2u) && parentNoT;
+        // The parent's surface, its terraces as its mesh draws them (terraceLod, WP-2.64b).
+        eSpace = select(spaceOwn, 2.0 * spaceOwn, q == 1u || grp == 2u);
         res = editWalk(pt, hin, hiq, editsOf(an), cover);
         eDet = 0.0;
-        eNoT = false;
+        eSpace = spaceOwn;
       }
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
@@ -925,8 +924,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let j = v / EDGE;
   let face = ji(H_FACE);
   let level = ji(H_LEVEL);
-  // The parent draws no terraces below their level (TerrainEdits.drawnLists, WP-2.64b).
-  let parentNoT = level <= ${TERRACE_LOD.drawn};
+  // The vertex spacing (m), for the terraces' level of detail (quadtree.ts's vertexSpacing,
+  // terrace.ts's terraceLod; WP-2.64b).
+  let spaceOwn = ${f(((Math.PI / 2) * radius) / TILE_SEGMENTS)} / f32(1u << u32(level));
+  eSpace = spaceOwn;
   let sx = i * STEP;
   let sy = j * STEP;
   let xy = dataXY(f32(sx), f32(sy));
@@ -1705,7 +1706,7 @@ export class TileDetailKernel {
   ): Promise<DetailSummary> {
     if (src.dataSlot < 0 || src.dataSlot >= this.samples.capacity)
       throw new RangeError(`Sample pool entry ${src.dataSlot}`);
-    const lists = this.opts.edits?.drawnLists(t) ?? null;
+    const lists = this.opts.edits?.drawnLists(t, vertexSpacing(t.level, this.opts.radius)) ?? null;
     this.syncResidual();
     const budget = this.opts.dispatchWork ?? DISPATCH_WORK;
     const { words, work } = detailJobWork(t, src, outBase, this.opts, lists, lanes, budget);

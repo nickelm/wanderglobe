@@ -76,6 +76,8 @@ export const TERRACE_PLAN = {
   /** The share of a cell's samples whose own slope lies in `local` at least. */
   localShare: 0.7,
   local: [0.04, 0.5] as const,
+  /** The share of a cell's own slopes at or below its steep one (`TerraceFlight.steep`). */
+  steepShare: 0.75,
   /** A tread's spacing drawn per settlement, and a riser's rise within `rise`. */
   tread: [14, 30] as const,
   rise: [1, 4] as const,
@@ -449,7 +451,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
       const tread = P.tread[0] + (P.tread[1] - P.tread[0]) * draw.nextFloat();
       const phase = draw.nextFloat();
       const stone = i.fields.boundary[k] === BoundaryStyle.Wall;
-      const mine: { center: Vec3d; poly: number[]; slope: number }[] = [];
+      const mine: { center: Vec3d; poly: number[]; slope: number; steep: number }[] = [];
       // The rivers and the avoided places within reach of the settlement's cells.
       const far = reach + 2 * FIELD_CELL + 300;
       const riversNear: number[] = [];
@@ -604,14 +606,24 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         }
         // The samples' own slopes (one sample step either way).
         let ok = 0;
+        const own: number[] = [];
         const e = P.sample;
         const q2 = new Vec3d();
         for (const q of inside) {
           const hx = ground.height(toDir(f, q.x + e, q.y, R, q2)) - q.h;
           const hy = ground.height(toDir(f, q.x, q.y + e, R, q2)) - q.h;
           const ls = Math.hypot(hx, hy) / e;
-          if (ls >= P.local[0] && ls <= P.local[1]) ok++;
+          if (ls >= P.local[0] && ls <= P.local[1]) {
+            ok++;
+            own.push(ls);
+          }
         }
+        // The steep share of its ground (`steepShare` of the samples' own slopes at or below).
+        own.sort((a, b) => a - b);
+        const steep = Math.max(
+          slope,
+          own[Math.min(own.length - 1, Math.floor(P.steepShare * own.length))] ?? slope,
+        );
         if (ok < P.localShare * n) {
           reject('uneven');
           continue;
@@ -661,7 +673,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           continue;
         }
         claimed.add(key);
-        mine.push({ center: site, poly, slope });
+        mine.push({ center: site, poly, slope, steep });
       }
       if (mine.length === 0) continue;
       const slopes = mine.map((x) => x.slope).sort((a, b) => a - b);
@@ -673,10 +685,11 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           ring: Float64Array.from(c.poly),
           z0: phase * step,
           step,
-          riser: riserShare(c.slope, stone, step),
+          riser: riserShare(c.slope, stone, step, c.steep),
           stone,
           settlement: k,
           slope: c.slope,
+          steep: c.steep,
         });
         if (stone) stats.stone++;
       }
