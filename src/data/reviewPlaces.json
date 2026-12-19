@@ -15,6 +15,30 @@
         "pitch": -0.33
       },
       "view": "place-footbridge7"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64b",
+      "date": "2026-12-18",
+      "name": "Kaukal's grassy terraces from 300 m",
+      "look": "Kaukal's terraced hillside at a low sun: flights of level treads and grassy risers along the contour, each flight a field cell easing into the slope at its edge; the steps should read as unbroken lines, not dashes.",
+      "cam": "-7.795708,171.2155,710.3,325.3,-28.8,60"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64b",
+      "date": "2026-12-18",
+      "name": "Brikberg's stone-flagged terraces from the edge of the village",
+      "look": "Brikberg's walled terraces at walking height: risers drawn as 9 m ramps (the stone face is WP-2.64c's); look for a saw-tooth on the risers or a torn seam where a flight ends.",
+      "cam": "-11.153276,-50.28362,1210.7,47.4,-4,60"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.64b",
+      "date": "2026-12-18",
+      "name": "Kaukal's terraces from a kilometer",
+      "look": "The flights round Kaukal as a whole: how much of the hillside is stepped and how the flights' edges sit in the unstepped slope.",
+      "cam": "-7.861629,171.261632,956.6,325.3,-22.3,50"
     }
   ]
 }

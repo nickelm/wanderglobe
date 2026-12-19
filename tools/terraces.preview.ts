@@ -13,7 +13,8 @@
  *
  * Writes OUT/terraces-<seed>.md (the line and the flights per settlement), OUT/views-<seed>.json
  * (the free camera's `cam=` per view, as VIEWS=berms with BERM_VIEWS takes them: each village from
- * its road, or from its edge where no aligned road passes, from 300 m and from a kilometer) and, with COST=1, OUT/cost-<seed>-<TAG>.json.
+ * its road, or from its edge where no aligned road passes, from 300 m and from a kilometer) and,
+ * with COST=1, OUT/cost-<seed>-<TAG>.json.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
