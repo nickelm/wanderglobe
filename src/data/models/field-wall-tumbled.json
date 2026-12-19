@@ -1,45 +1,65 @@
 {
-  "name": "Field wall, tumbled (WP-2.64c): a 3 m stretch fallen to 0.6 m, its stones spilled at its foot (frame as field-wall)",
+  "name": "Field wall, tumbled (WP-2.64c): a 3 m stretch of dry-stone wall as field-wall fallen to about half its height (the layer's crest share, 0.56, its crest rough), its stones spilled at its foot on both sides (frame as field-wall)",
   "class": "building",
   "groups": {
-    "wall": "#86817A",
-    "rubble": "#7A766F"
+    "stone": "#88827A",
+    "cope": "#928C83",
+    "rubble": "#7F7A72"
   },
   "parts": [
     {
-      "type": "frustum",
-      "group": "wall",
+      "type": "wall",
+      "group": "stone",
       "center": [0, 0, 0],
-      "base": [3, 0.9],
-      "top": [3, 0.55],
-      "height": 0.58
+      "length": 3,
+      "segments": 6,
+      "profile": [
+        [0, 0.375],
+        [0.5, 0.33],
+        [0.9, 0.285]
+      ]
     },
     {
-      "type": "box",
-      "group": "rubble",
-      "center": [-0.35, 0.65, 0.02],
-      "size": [1.3, 0.16, 0.46],
-      "yaw": 4
+      "type": "wall",
+      "group": "cope",
+      "center": [0, 0, 0],
+      "length": 3,
+      "segments": 6,
+      "profile": [
+        [0.9, 0.285],
+        [1.06, 0.22],
+        [1.16, 0]
+      ]
     },
     {
       "type": "blob",
       "group": "rubble",
-      "center": [0.7, 0.02, 0.6],
-      "radius": [0.32, 0.2, 0.26],
+      "center": [0.55, 0.0, 0.5],
+      "radius": [0.6, 0.22, 0.32],
       "half": true,
-      "jitter": 0.2,
+      "jitter": 0.22,
       "seed": 3,
-      "detail": 1
+      "detail": 0
     },
     {
       "type": "blob",
       "group": "rubble",
-      "center": [-0.9, 0.02, -0.58],
-      "radius": [0.28, 0.18, 0.24],
+      "center": [-0.7, 0.0, -0.48],
+      "radius": [0.55, 0.2, 0.3],
       "half": true,
-      "jitter": 0.2,
+      "jitter": 0.22,
       "seed": 4,
-      "detail": 1
+      "detail": 0
+    },
+    {
+      "type": "blob",
+      "group": "rubble",
+      "center": [-0.9, 0.0, 0.55],
+      "radius": [0.2, 0.13, 0.17],
+      "half": true,
+      "jitter": 0.18,
+      "seed": 5,
+      "detail": 0
     }
   ]
 }

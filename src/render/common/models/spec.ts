@@ -38,6 +38,10 @@
  *   and roof in `roofGroup`.
  * - `mast`: a lattice mast of four legs and X braces, `height` tall, `base` and `top`
  *   widths.
+ * - `wall`: a symmetric cross-section extruded along x (a field wall, WP-2.64c): `profile`
+ *   lists [y, half width] from the foot up (the last half width may be 0, a ridge), `length`
+ *   along x centered on `center`, cut into `segments` (1–12) so the boundary layer can bend
+ *   its crest; both ends capped.
  *
  * **Painterly crowns** (tree class, WP-2.46, P-034). A `blob`, `skirt` or (a far model's cone)
  * `cylinder` with `soft: true` is
@@ -204,6 +208,13 @@ export type PartSpec =
     })
   | (PartBase & { type: 'mast'; center: Vec3; height: number; base: number; top: number })
   | (PartBase & {
+      type: 'wall';
+      center: Vec3;
+      length: number;
+      profile: [number, number][];
+      segments?: number;
+    })
+  | (PartBase & {
       /**
        * A vertical column of rings (stones of the ground cover). Each ring has a height, a radius and an offset (x, z) for lean and bulge;
        * `jitter` moves each ring vertex in or out by up to ± that fraction; the base is
@@ -303,6 +314,7 @@ const FIELDS: Record<
   house: { center: 'vec3', size: 'vec3', roof: 'number', roofGroup: 'string' },
   mast: { center: 'vec3', height: 'number', base: 'number', top: 'number' },
   column: { sides: 'number' },
+  wall: { center: 'vec3', length: 'number', profile: 'stations' },
 };
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -419,6 +431,24 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
         !(isNum(part[k]) && (part[k] as number) >= 0 && (part[k] as number) <= 1)
       )
         fail(`${path}.${k}`, 'must be 0–1');
+    }
+    if (type === 'wall') {
+      const prof = part.profile as unknown[];
+      prof.forEach((q, j) => {
+        if (!isVec(q, 2) || (q as number[])[1]! < 0)
+          fail(`${path}.profile[${j}]`, 'needs [y, half width ≥ 0]');
+        if (j > 0 && (q as number[])[0]! <= (prof[j - 1] as number[])[0]!)
+          fail(`${path}.profile[${j}]`, 'y must rise from the foot up');
+      });
+      if (
+        part.segments !== undefined &&
+        !(
+          Number.isInteger(part.segments) &&
+          (part.segments as number) >= 1 &&
+          (part.segments as number) <= 12
+        )
+      )
+        fail(`${path}.segments`, 'must be a whole number 1–12');
     }
     if (type === 'loft') {
       (part.stations as unknown[]).forEach((st, j) => {

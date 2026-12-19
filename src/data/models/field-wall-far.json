@@ -1,15 +1,22 @@
 {
-  "name": "Field wall, far (WP-2.64c): the far strip's stretch beyond about 450 m, a plain block 1.15 m high and 0.65 m thick (frame as field-wall; the layer stretches it over 12 m)",
+  "name": "Field wall, far (WP-2.64c): the far strip's stretch beyond about 450 m, the wall's battered section with a ridged crest in one segment, 1.16 m high and 0.7 m thick at its foot (frame as field-wall; the layer stretches it over 12 m)",
   "class": "building",
   "groups": {
-    "wall": "#86817A"
+    "stone": "#8C867D"
   },
   "parts": [
     {
-      "type": "box",
-      "group": "wall",
-      "center": [0, 0.575, 0],
-      "size": [3, 1.15, 0.65]
+      "type": "wall",
+      "group": "stone",
+      "center": [0, 0, 0],
+      "length": 3,
+      "segments": 1,
+      "profile": [
+        [0, 0.35],
+        [0.9, 0.285],
+        [1.08, 0.2],
+        [1.16, 0]
+      ]
     }
   ]
 }

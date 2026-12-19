@@ -112,7 +112,16 @@ const DEG = Math.PI / 180;
  * roof's ridge stay sharp.
  */
 export const CREASE = { flat: 40 * DEG, curved: 75 * DEG } as const;
-const CURVED_PARTS = new Set(['loft', 'cylinder', 'blob', 'skirt', 'trunk', 'arch', 'column']);
+const CURVED_PARTS = new Set([
+  'loft',
+  'cylinder',
+  'blob',
+  'skirt',
+  'trunk',
+  'arch',
+  'column',
+  'wall',
+]);
 /** A part type's crease angle (rad). */
 export function creaseOf(type: string): number {
   return CURVED_PARTS.has(type) ? CREASE.curved : CREASE.flat;
@@ -695,6 +704,39 @@ function emitPart(s: Sink, p: PartSpec, groups: Record<string, string>): void {
       return mast(s, p);
     case 'column':
       return column(s, p);
+    case 'wall':
+      return wall(s, p);
+  }
+}
+
+/** A symmetric profile extruded along x, cut into segments, both ends capped (`wall`). */
+function wall(s: Sink, p: Extract<PartSpec, { type: 'wall' }>): void {
+  const [cx, cy, cz] = p.center;
+  const n = p.segments ?? 1;
+  const prof = p.profile;
+  const top = prof[prof.length - 1]![0];
+  const inside: V = [cx, cy + top / 2, cz];
+  // The section's ring: up the right side (+z), over the ridge, down the left.
+  const ring = (x: number): V[] => {
+    const right = prof.map(([y, w]) => [x, cy + y, cz + w] as V);
+    const left = prof
+      .slice()
+      .reverse()
+      .filter(([, w]) => w > 0)
+      .map(([y, w]) => [x, cy + y, cz - w] as V);
+    return [...right, ...left];
+  };
+  const rings: V[][] = [];
+  for (let i = 0; i <= n; i++) rings.push(ring(cx - p.length / 2 + (p.length * i) / n));
+  for (let i = 0; i < n; i++) {
+    const a = rings[i]!;
+    const b = rings[i + 1]!;
+    const mid: V = [(a[0]![0] + b[0]![0]) / 2, inside[1], cz];
+    for (let k = 0; k + 1 < a.length; k++) s.quad(a[k]!, b[k]!, b[k + 1]!, a[k + 1]!, p.group, mid);
+  }
+  for (const r of [rings[0]!, rings[n]!]) {
+    const c: V = [r[0]![0], inside[1], cz];
+    s.fan(r, p.group, c);
   }
 }
 

@@ -7,16 +7,21 @@
  *   intact, worn or tumbled wall (`wearAt`; a gap is none) or a hedge on its bank, its ends on the
  *   drawn ground at the line's points, sheared between them so it follows the slope, its foot sunk
  *   by the deepest the ground falls under its middle plus `SINK.near`, so it neither floats nor
- *   hangs over a hollow.
+ *   hangs over a hollow. A wall's crest height (`CREST`, by its wear) is given at both ends of each
+ *   stretch, the mean of the two stretches that meet there, so neighbors join without a step; the
+ *   line's length at both ends (`s0`, `s1`, from an offset of its own) lets the shader lay its
+ *   stones and swell its crest continuously along the whole line.
  * - **Far** (to 1.5 km): one plain block per four stretches (12 m), its foot sunk by
  *   the deepest fall under it plus `SINK.far`, deep enough to stay under the coarser meshes drawn
  *   out there (the overlap that hides the join, as the bridges' footings do, D-639).
  * - **Marks**: a gate or stile (a stone one in a wall, a timber one in a hedge) across the path's
  *   gap, a cairn in a corner, level on the ground at their middle and sunk to the lowest ground
  *   under their ends.
+ * - **Blocks**: the near models' instances sorted into `BLOCKS`² squares of the tile, which the
+ *   layer uploads and drops one at a time.
  *
- * Each instance: its two ends (planet-centered m, from the chunk's origin), the up at its middle,
- * and its height scale, thickness scale, sink (m) and tint. Pure: no three.js.
+ * Built a field cell at a time (`boundaryChunkSteps`, a generator the layer steps on the build
+ * budget). Each instance: `BOUNDARY_FLOATS` numbers (see there). Pure: no three.js.
  */
 import { tileForDirection, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
@@ -59,14 +64,31 @@ export const FAR_MODELS: ReadonlySet<number> = new Set([M['field-wall-far'], M['
 export const CHUNK_LEVEL = 11;
 /** The kit's stretch along x (m): every model is drawn 3 m long. */
 export const KIT_LENGTH = 3;
-/** Floats per instance: A xyz, B xyz, up xyz, height scale, thickness scale, sink, tint. */
-export const BOUNDARY_FLOATS = 13;
+/**
+ * Floats per instance: A xyz, B xyz (from the chunk's origin), the up xyz, height scale,
+ * thickness scale, sink, tint, the line's length at A and at B (m, `s0`, `s1`), the crest's
+ * height share at A and at B, and the chunk's slot (the layer writes it).
+ */
+export const BOUNDARY_FLOATS = 18;
+/** Where the slot sits in an instance. */
+export const SLOT_FLOAT = 17;
+/**
+ * The near kit's blocks: each chunk's near instances are sorted into `BLOCKS` × `BLOCKS` squares
+ * of its tile, so the layer uploads and drops them a square at a time as the eye moves.
+ */
+export const BLOCKS = 4;
 
 /** The kit's sizes as drawn (m) and the lines' ranges. */
-const KIT = {
-  wall: { height: 1.22, thickness: 0.75, heights: [1.0, 1.5], thicknesses: [0.6, 0.9] },
+export const KIT = {
+  wall: { height: 1.16, thickness: 0.75, heights: [1.0, 1.3], thicknesses: [0.6, 0.85] },
   hedge: { height: 2.3, heights: [1.9, 2.7], widths: [0.85, 1.1] },
 } as const;
+/**
+ * A wall's crest height by its wear, as a share of the line's height: the crest runs smoothly
+ * from one state to the next across the joints, so neighboring pieces never step; at a gap or
+ * the end of a line it falls to `end` of the piece's own.
+ */
+export const CREST = { intact: 1, worn: 0.86, tumbled: 0.56, end: 0.88 } as const;
 /** How deep feet sink under the lowest ground (m): near stretches, far blocks, marks. */
 export const SINK = { near: 0.18, far: 0.9, mark: 0.12 };
 /** Steeper than this (rise over run), a stretch is left out: a crag, not a field's edge. */
@@ -75,14 +97,25 @@ const STEEPEST = 1.1;
 /** The drawn ground at a direction (m), null on water, undefined until its data is resident. */
 export type BoundaryGround = (d: Readonly<Vec3d>) => number | null | undefined;
 
+/** A square of a chunk's near instances: per model, its range in the chunk's data. */
+export interface BoundaryBlock {
+  /** Its middle from the chunk's origin (m). */
+  center: Vec3d;
+  /** Per model: the first instance and the count. */
+  start: number[];
+  count: number[];
+}
+
 /** A chunk's instances by model, about its origin. */
 export interface BoundaryChunk {
   tile: TileKey;
   origin: Vec3d;
-  /** Per model, BOUNDARY_FLOATS per instance. */
+  /** Per model, BOUNDARY_FLOATS per instance; the near models' sorted by block. */
   data: Float32Array[];
   /** Instances per model. */
   counts: number[];
+  /** The near models' instances in squares. */
+  blocks: BoundaryBlock[];
   /** Boundary lengths (m) and marks, for the stats. */
   meters: number;
   marks: number;
@@ -127,15 +160,16 @@ export function chunkCells(
 }
 
 /**
- * A chunk's instances, or null while the ground under a line is not resident (the ground function
+ * A chunk's instances, built a cell at a time: the generator yields after each field cell and
+ * returns the chunk, or null while the ground under a line is not resident (the ground function
  * asks for it). `cache` keeps the cells' decisions across chunks.
  */
-export function boundaryChunk(
+export function* boundaryChunkSteps(
   t: TileKey,
   ctx: BoundaryContext,
   ground: BoundaryGround,
   cache: Map<string, BoundedCell | null>,
-): BoundaryChunk | null {
+): Generator<void, BoundaryChunk | null> {
   const R = ctx.radius;
   const size = 1 << t.level;
   const origin = cubeFaceUvToDirection(t.face, (t.x + 0.5) / size, (t.y + 0.5) / size).scale(R);
@@ -153,6 +187,10 @@ export function boundaryChunk(
     ts: number,
     sink: number,
     tint: number,
+    s0: number,
+    s1: number,
+    ca: number,
+    cb: number,
   ) => {
     up.copy(a).add(b).normalize();
     lists[model]!.push(
@@ -169,12 +207,18 @@ export function boundaryChunk(
       ts,
       sink,
       tint,
+      s0,
+      s1,
+      ca,
+      cb,
+      0,
     );
   };
   const mid = new Vec3d();
   const pa = new Vec3d();
   const pb = new Vec3d();
   for (const cell of chunkCells(t, ctx.fieldSeed, R)) {
+    yield;
     const b = cellBoundaries(cell, ctx, cache);
     for (const line of b.lines) {
       const n = line.points.length / 3;
@@ -199,18 +243,27 @@ export function boundaryChunk(
         ? (KIT.wall.thicknesses[0] + (KIT.wall.thicknesses[1] - KIT.wall.thicknesses[0]) * h1) /
           KIT.wall.thickness
         : KIT.hedge.widths[0] + (KIT.hedge.widths[1] - KIT.hedge.widths[0]) * h1;
-      // Near: a stretch per pair of points.
+      // The line's own offset along its length, so its stones and its crest's swell are its own.
+      const lineOff = 8 * Math.floor(hashBits(line.seed >>> 0, 20) * 512);
+      // Near: a stretch per pair of points, decided first, then drawn with the crest running
+      // smoothly across the joints.
       let s = 0;
+      const at: number[] = [0];
       const shown: boolean[] = [];
       const dips: number[] = [];
+      const models: number[] = [];
+      const crest: number[] = [];
       for (let k = 0; k + 1 < n; k++) {
         const ga = gs[k];
         const gb = gs[k + 1];
         const len = pts[k]!.distanceTo(pts[k + 1]!) * R;
-        const at = s + len / 2;
+        const middle = s + len / 2;
         s += len;
+        at.push(s);
         shown.push(false);
         dips.push(0);
+        models.push(-1);
+        crest.push(0);
         if (ga === null || gb === null || ga === undefined || gb === undefined) continue;
         if (Math.abs(gb - ga) > STEEPEST * Math.max(len, 0.1)) continue;
         mid
@@ -220,27 +273,66 @@ export function boundaryChunk(
         const gm = ground(mid);
         if (gm === undefined) return null;
         if (gm === null) continue;
-        const dip = Math.max(0, (ga + gb) / 2 - gm);
-        dips[k] = dip;
-        const w = wearAt(line.seed, at, line.style);
+        dips[k] = Math.max(0, (ga + gb) / 2 - gm);
+        const w = wearAt(line.seed, middle, line.style);
         if (w === Wear.Gap) continue;
         shown[k] = true;
         meters += len;
-        const tint = 0.92 + 0.16 * hashBits(cellHash(line.seed, k, 1, 0x7a11), 2);
-        const model = wall
+        models[k] = wall
           ? w === Wear.Intact
             ? M['field-wall']
             : w === Wear.Worn
               ? M['field-wall-worn']
               : M['field-wall-tumbled']
           : M['field-hedge'];
-        push(model, pts[k]!, ga, pts[k + 1]!, gb, hs, ts, dip + SINK.near, tint);
+        crest[k] = !wall
+          ? 1
+          : w === Wear.Intact
+            ? CREST.intact
+            : w === Wear.Worn
+              ? CREST.worn
+              : CREST.tumbled;
+      }
+      // The crest at each joint: the mean of the two pieces it joins, or a piece's own fallen a
+      // little where the wall ends.
+      const joint = (k: number): number => {
+        const l = k > 0 && shown[k - 1] ? crest[k - 1]! : null;
+        const r = k < shown.length && shown[k] ? crest[k]! : null;
+        if (l !== null && r !== null) return (l + r) / 2;
+        return (l ?? r ?? 1) * (wall ? CREST.end : 1);
+      };
+      for (let k = 0; k + 1 < n; k++) {
+        if (!shown[k]) continue;
+        const tint = 0.92 + 0.16 * hashBits(cellHash(line.seed, k, 1, 0x7a11), 2);
+        push(
+          models[k]!,
+          pts[k]!,
+          gs[k]!,
+          pts[k + 1]!,
+          gs[k + 1]!,
+          hs,
+          ts,
+          dips[k]! + SINK.near,
+          tint,
+          lineOff + at[k]!,
+          lineOff + at[k + 1]!,
+          joint(k),
+          joint(k + 1),
+        );
       }
       // Far: a block per four stretches where any of them shows.
       for (let k = 0; k + 1 < n; k += 4) {
         const e = Math.min(n - 1, k + 4);
         let any = false;
-        for (let q = k; q < e; q++) any ||= shown[q]!;
+        let sum = 0;
+        let shownCount = 0;
+        for (let q = k; q < e; q++) {
+          any ||= shown[q]!;
+          if (shown[q]) {
+            sum += crest[q]!;
+            shownCount++;
+          }
+        }
         const ga = gs[k];
         const gb = gs[e];
         if (!any || ga === null || gb === null || ga === undefined || gb === undefined) continue;
@@ -252,6 +344,7 @@ export function boundaryChunk(
           dip = Math.max(dip, line0 - g);
         }
         for (let q = k; q < e; q++) dip = Math.max(dip, dips[q]!);
+        const c = sum / Math.max(1, shownCount);
         push(
           wall ? M['field-wall-far'] : M['field-hedge-far'],
           pts[k]!,
@@ -262,6 +355,10 @@ export function boundaryChunk(
           ts,
           dip + SINK.far,
           1,
+          lineOff + at[k]!,
+          lineOff + at[e]!,
+          c,
+          c,
         );
       }
     }
@@ -290,15 +387,106 @@ export function boundaryChunk(
               : M['field-stile-timber']
             : M['field-cairn'];
       const tint = 0.92 + 0.16 * hashBits(m.seed >>> 0, 9);
-      push(model, pa, g0, pb, g0, scale, scale, g0 - low + SINK.mark, tint);
+      const s0 = 8 * Math.floor(hashBits(m.seed >>> 0, 21) * 512);
+      push(
+        model,
+        pa,
+        g0,
+        pb,
+        g0,
+        scale,
+        scale,
+        g0 - low + SINK.mark,
+        tint,
+        s0,
+        s0 + 2 * half,
+        1,
+        1,
+      );
       marks++;
     }
   }
+  return sortIntoBlocks(t, origin, lists, meters, marks);
+}
+
+/** A chunk's instances all at once (tests, tools): `boundaryChunkSteps` run to its end. */
+export function boundaryChunk(
+  t: TileKey,
+  ctx: BoundaryContext,
+  ground: BoundaryGround,
+  cache: Map<string, BoundedCell | null>,
+): BoundaryChunk | null {
+  const run = boundaryChunkSteps(t, ctx, ground, cache);
+  for (;;) {
+    const r = run.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The near models' instances sorted into the chunk's squares. */
+function sortIntoBlocks(
+  t: TileKey,
+  origin: Vec3d,
+  lists: number[][],
+  meters: number,
+  marks: number,
+): BoundaryChunk {
+  const F = BOUNDARY_FLOATS;
+  const size = 1 << t.level;
+  // The tile's corners from its origin: the squares are cut along its own u and v.
+  const c00 = cubeFaceUvToDirection(t.face, t.x / size, t.y / size).scale(origin.length());
+  const c10 = cubeFaceUvToDirection(t.face, (t.x + 1) / size, t.y / size).scale(origin.length());
+  const c01 = cubeFaceUvToDirection(t.face, t.x / size, (t.y + 1) / size).scale(origin.length());
+  const eu = c10.clone().sub(c00);
+  const ev = c01.clone().sub(c00);
+  const lu = eu.length();
+  const lv = ev.length();
+  eu.scale(1 / lu);
+  ev.scale(1 / lv);
+  const base = c00.sub(origin);
+  const blockOf = (d: number[], o: number): number => {
+    const mx = (d[o]! + d[o + 3]!) / 2 - base.x;
+    const my = (d[o + 1]! + d[o + 4]!) / 2 - base.y;
+    const mz = (d[o + 2]! + d[o + 5]!) / 2 - base.z;
+    const u = Math.floor(((mx * eu.x + my * eu.y + mz * eu.z) / lu) * BLOCKS);
+    const v = Math.floor(((mx * ev.x + my * ev.y + mz * ev.z) / lv) * BLOCKS);
+    return Math.min(BLOCKS - 1, Math.max(0, u)) + BLOCKS * Math.min(BLOCKS - 1, Math.max(0, v));
+  };
+  const nb = BLOCKS * BLOCKS;
+  const blocks: BoundaryBlock[] = [];
+  for (let k = 0; k < nb; k++) {
+    const u = ((k % BLOCKS) + 0.5) / BLOCKS;
+    const v = (Math.floor(k / BLOCKS) + 0.5) / BLOCKS;
+    blocks.push({
+      center: base
+        .clone()
+        .addScaled(eu, u * lu)
+        .addScaled(ev, v * lv),
+      start: BOUNDARY_MODELS.map(() => 0),
+      count: BOUNDARY_MODELS.map(() => 0),
+    });
+  }
+  const data = lists.map((l, model) => {
+    const n = l.length / F;
+    if (FAR_MODELS.has(model)) return Float32Array.from(l);
+    const order = Array.from({ length: n }, (_, i) => i);
+    const key = order.map((i) => blockOf(l, i * F));
+    order.sort((a, b) => key[a]! - key[b]! || a - b);
+    const out = new Float32Array(n * F);
+    order.forEach((i, j) => {
+      for (let q = 0; q < F; q++) out[j * F + q] = l[i * F + q]!;
+      const bk = blocks[key[i]!]!;
+      if (bk.count[model] === 0) bk.start[model] = j;
+      bk.count[model]!++;
+    });
+    return out;
+  });
   return {
     tile: t,
     origin,
-    data: lists.map((l) => Float32Array.from(l)),
-    counts: lists.map((l) => l.length / BOUNDARY_FLOATS),
+    data,
+    counts: lists.map((l) => l.length / F),
+    blocks,
     meters,
     marks,
   };

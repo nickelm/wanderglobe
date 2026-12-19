@@ -13,7 +13,9 @@
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
- *          (on a software adapter only the ratios mean anything),
+ *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
+ *          observer forward at that speed through those frames (1/30 s each) and logs the field
+ *          boundaries' main-thread time per frame (WP-2.64c),
  *        PROF=<file> also writes a V8 CPU profile of those frames (.cpuprofile),
  *        POST=0 draws without the post-processing pipeline; BLOOM=0, GRAIN=0, GRADE_TOD=0 leave
  *          out its bloom, its grain and dither, its time-of-day grade; VOLTEST=1 adds a test
@@ -5676,12 +5678,57 @@ it('renders preview views', async () => {
         await session.post('Profiler.start');
       }
       const frameCpu: number[] = [];
+      // PERF_MOVE=<m/s>: the observer flies forward at that speed, a frame of 1/30 s each, and
+      // the boundaries' main-thread time is logged per frame (WP-2.64c's stutter).
+      const move = Number(process.env.PERF_MOVE ?? 0);
+      const layerMs: number[] = [];
+      const buildMs: number[] = [];
+      const controlMs: number[] = [];
+      if (move > 0) {
+        scene.observer.manualSpeed = move;
+        scene.observer.input.forward = 1;
+      }
       for (let f = 0; f < perfFrames; f++) {
         const c0 = performance.now();
-        scene.render(0);
+        scene.render(move > 0 ? 1 / 30 : 0);
         frameCpu.push(performance.now() - c0);
+        layerMs.push(scene.fieldBoundaries.stats.ms);
+        buildMs.push(scene.fieldBoundaries.stats.buildMs ?? 0);
+        // A control: the same fixed piece of work each frame, so a stall of the main thread
+        // (the software renderer's threads take the cores) shows apart from the layer's own.
+        {
+          const k0 = performance.now();
+          let acc = 0;
+          for (let i = 0; i < 20000; i++) acc += Math.sqrt(i + acc * 1e-9);
+          controlMs.push(performance.now() - k0 + (acc < 0 ? 1 : 0));
+        }
         cpu += frameCpu[f]!;
         await gpu.finish();
+      }
+      if (move > 0) {
+        scene.observer.input.forward = 0;
+        scene.observer.manualSpeed = null;
+      }
+      {
+        const sorted = [...layerMs].sort((a, b) => a - b);
+        console.log(
+          `  boundaries per frame: median ${sorted[sorted.length >> 1]!.toFixed(2)} ms, ` +
+            `p90 ${sorted[Math.floor(sorted.length * 0.9)]!.toFixed(2)} ms, max ${sorted[sorted.length - 1]!.toFixed(2)} ms, ` +
+            `${layerMs.filter((x) => x > 0.5).length} of ${layerMs.length} frames over 0.5 ms` +
+            (move > 0 ? ` (moving ${move} m/s)` : ' (still)'),
+        );
+        // The same less the chunks' builds, which run on the shared build budget.
+        const rest = layerMs.map((x, i) => x - buildMs[i]!).sort((a, b) => a - b);
+        console.log(
+          `  boundaries per frame less builds: median ${rest[rest.length >> 1]!.toFixed(2)} ms, ` +
+            `max ${rest[rest.length - 1]!.toFixed(2)} ms, ${rest.filter((x) => x > 0.5).length} over 0.5 ms; ` +
+            `builds max ${Math.max(...buildMs).toFixed(2)} ms in ${buildMs.filter((x) => x > 0.05).length} frames`,
+        );
+        const ctl = [...controlMs].sort((a, b) => a - b);
+        console.log(
+          `  control work per frame: median ${ctl[ctl.length >> 1]!.toFixed(2)} ms, max ${ctl[ctl.length - 1]!.toFixed(2)} ms, ` +
+            `${controlMs.filter((x) => x > ctl[ctl.length >> 1]! + 0.5).length} frames stalled over 0.5 ms`,
+        );
       }
       frameCpu.sort((a, b) => a - b);
       console.log(

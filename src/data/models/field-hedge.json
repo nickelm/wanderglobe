@@ -1,50 +1,37 @@
 {
-  "name": "Field hedge on its bank (WP-2.64c, D-121): a 3 m stretch of hedgerow, an earth bank 1.9 m wide at its foot and 0.55 m high under three rounded masses of leaves 1.8 m wide that reach 2.3 m and run into the next stretch's (frame as field-wall)",
+  "name": "Field hedge on its bank (WP-2.64c, D-121): a 3 m stretch of hedgerow, an earth bank 1.9 m wide at its foot and 0.55 m high under one long rounded body of leaves 1.8 m wide that reaches 2.3 m and runs on into the next stretch's (frame as field-wall); the boundaries' layer billows the leaves along the line and paints their clusters in its shader",
   "class": "building",
   "groups": {
     "bank": "grass-dark",
-    "dark": "leaf-dark",
-    "mid": "leaf",
-    "light": "leaf-light"
+    "leaf": "leaf"
   },
   "parts": [
     {
-      "type": "frustum",
+      "type": "wall",
       "group": "bank",
       "center": [0, 0, 0],
-      "base": [3, 1.9],
-      "top": [3, 1.0],
-      "height": 0.55
+      "length": 3,
+      "segments": 2,
+      "profile": [
+        [0, 0.95],
+        [0.3, 0.8],
+        [0.55, 0.55]
+      ]
     },
     {
-      "type": "blob",
-      "group": "mid",
-      "center": [-1.05, 0.45, 0.02],
-      "radius": [1.2, 1.8, 0.9],
-      "half": true,
-      "jitter": 0.1,
-      "seed": 31,
-      "detail": 1
-    },
-    {
-      "type": "blob",
-      "group": "dark",
-      "center": [0.0, 0.45, -0.04],
-      "radius": [1.2, 1.65, 0.85],
-      "half": true,
-      "jitter": 0.1,
-      "seed": 32,
-      "detail": 1
-    },
-    {
-      "type": "blob",
-      "group": "light",
-      "center": [1.05, 0.45, 0.03],
-      "radius": [1.2, 1.85, 0.88],
-      "half": true,
-      "jitter": 0.1,
-      "seed": 33,
-      "detail": 1
+      "type": "wall",
+      "group": "leaf",
+      "center": [0, 0, 0],
+      "length": 3,
+      "segments": 6,
+      "profile": [
+        [0.35, 0.6],
+        [0.85, 0.86],
+        [1.45, 0.9],
+        [1.95, 0.72],
+        [2.22, 0.38],
+        [2.3, 0]
+      ]
     }
   ]
 }
