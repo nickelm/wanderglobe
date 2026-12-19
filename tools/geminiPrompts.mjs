@@ -200,7 +200,7 @@ const BIOMES = {
       haze: 'clear pale blue',
     },
     restyle:
-      'Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.',
+      'Paint the high pastures bright green (#70AC28, #84BE3E) in short strokes along the contours, holding the green through the distance; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.',
     dress:
       'alpine flowers in small dabs (deep blue, yellow, white and pink), grass tufts, a few small scattered stones, and pale lichen on the rocks',
   },

@@ -137,7 +137,7 @@ Beyond the shell's range, forests are dark canopy masses in the terrain shading 
 
 ## Sky, Atmosphere, and Clouds
 
-- **Aerial perspective.** The single most important effect for scale. Distant terrain fades toward the horizon color of the sky, with a slight violet cast at dusk. Haze is tuned so ridges 30 to 60 km away read as layered silhouettes. Clear air shows about a third of the physically consistent haze over ground nearer than about 20 km, so the ground keeps its palette, and the full amount toward the horizon; weather raises it.
+- **Aerial perspective.** The single most important effect for scale. Distant terrain fades toward the horizon color of the sky, with a slight violet cast at dusk. Haze is tuned so ridges 30 to 60 km away read as layered silhouettes. Clear air shows about a third of the physically consistent haze over ground nearer than about 20 km, so the ground keeps its palette, and the full amount toward the horizon; weather raises it. Over ground the thin path's veil takes half the sky's share of the in-scatter (T-002, the art loop's meadow arc), so the palette holds at a low sun too, whose consistent in-scatter alone grayed distant meadows; the far end keeps the full amount.
 - **Sky gradient.** A physically motivated sky from a sky-view lookup table with multiple scattering, soft and free of facets, then color-graded toward warm, painterly tones: in-scattered light gains saturation around sunrise and sunset. The sun is a white-hot disk three times the real one's size (0.8° in radius, for a storybook world) with a halo; the moon, as large, shows its phase; stars come out in deep twilight and turn with the planet.
 - **Time of day.** Full day-night cycle. Golden hour and dusk are the showcase; midday uses a pale, slightly hazy sky; night relies on emissive lights, moonlight and a dark blue ambient: under a moonless sky the land is a silhouette, under a full moon it shows dimly.
 - **Golden hour and afterglow** (targets, D-098, 2026-11-30; judged on the sky study's sheets, `VIEWS=study`). From +6° down to the horizon the light on the ground is warm and long, and snow and peaks take a gold-to-pink alpenglow by +1°. Between 0° and −4° clouds are lit orange to red, toward the sun and away from it, with red undersides under a broken sky, and fade to gray by −6°. Opposite the set sun the Earth's shadow rises from −2° as a blue band under a warm belt, with a soft edge. To get there on a small planet, sunlight on surfaces and clouds crosses half of Earth's air path near the horizon (`earthPath` 0.5: the optical depth scaled by Earth's air mass over this planet's, up to 2.3× at the horizon on 500 km), while the sky's own scattering keeps this planet's path and takes its twilight colors from the ozone; the planet's shadow edge in the sky is about five suns wide. Known gap: the band stays a saturated blue at −6° rather than blue-gray, since less ozone turns twilight olive.
@@ -224,7 +224,7 @@ The terrain takes each biome's middle shade; zones shift them within the limits 
 | Marsh (tile cover) | `#6B7A4E`, dark pools |
 | Boreal forest | `#2C5236`, `#355E3E` |
 | Tundra | `#9A9A70`, `#8A8A62`, `#B0A27A` |
-| Alpine meadow | `#7DAA5A`, `#96BC6E` |
+| Alpine meadow | `#70AC28`, `#84BE3E` |
 | Glacier and ice | `#CFE6F0`, `#A9D3E6` |
 | Salt flat | `#F1EEE6`, `#E6E1D3` |
 | Brine | `#E59AA8` (pink), `#5FC7C2` (turquoise) |

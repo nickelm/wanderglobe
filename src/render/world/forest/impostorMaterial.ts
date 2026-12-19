@@ -242,7 +242,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
         (fills.element(layer) as unknown as Node<'vec4'>).x,
       ),
     );
-    const ap = lighting.atmosphere.aerialPerspective(rel as V3, 3);
+    const ap = lighting.atmosphere.aerialPerspective(rel as V3, 3, true);
     apInscatter.assign(ap.inscatter);
     apTransmittance.assign(ap.transmittance);
     return p;
