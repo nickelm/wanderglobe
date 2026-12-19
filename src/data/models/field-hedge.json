@@ -1,0 +1,47 @@
+{
+  "name": "Field hedge on its bank (WP-2.64c, D-121): a 3 m stretch of hedgerow, an earth bank 1.9 m wide at its foot and 0.55 m high under three lumpy masses of leaves 1.8 m wide that reach 2.3 m (frame as field-wall)",
+  "class": "building",
+  "groups": {
+    "bank": "grass-dark",
+    "dark": "leaf-dark",
+    "mid": "leaf",
+    "light": "leaf-light"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "bank",
+      "center": [0, 0, 0],
+      "base": [3, 1.9],
+      "top": [3, 1.0],
+      "height": 0.55
+    },
+    {
+      "type": "blob",
+      "group": "mid",
+      "center": [-1.0, 0.45, 0.02],
+      "radius": [0.95, 1.8, 0.9],
+      "half": true,
+      "jitter": 0.14,
+      "seed": 31
+    },
+    {
+      "type": "blob",
+      "group": "dark",
+      "center": [0.05, 0.45, -0.04],
+      "radius": [0.9, 1.65, 0.85],
+      "half": true,
+      "jitter": 0.14,
+      "seed": 32
+    },
+    {
+      "type": "blob",
+      "group": "light",
+      "center": [1.05, 0.45, 0.03],
+      "radius": [0.95, 1.85, 0.88],
+      "half": true,
+      "jitter": 0.14,
+      "seed": 33
+    }
+  ]
+}

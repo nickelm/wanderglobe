@@ -1,0 +1,31 @@
+{
+  "name": "Timber stile (WP-2.64c, D-761): a short rail fence 3.2 m wide across a footpath's gap in a hedge, a step plank on each side (frame as field-gate)",
+  "class": "building",
+  "groups": {
+    "post": "timber",
+    "rail": "#7D5C3A"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "post",
+      "center": [-1.6, 0.6, 0],
+      "size": [0.2, 1.2, 0.2],
+      "bevel": 0.03
+    },
+    {
+      "type": "box",
+      "group": "post",
+      "center": [1.6, 0.6, 0],
+      "size": [0.2, 1.2, 0.2],
+      "bevel": 0.03
+    },
+    { "type": "box", "group": "post", "center": [0, 0.55, 0], "size": [0.16, 1.1, 0.16] },
+    { "type": "box", "group": "rail", "center": [0, 0.5, 0], "size": [3.2, 0.1, 0.07] },
+    { "type": "box", "group": "rail", "center": [0, 0.95, 0], "size": [3.2, 0.1, 0.07] },
+    { "type": "box", "group": "rail", "center": [-0.45, 0.35, 0.32], "size": [0.9, 0.06, 0.26] },
+    { "type": "box", "group": "rail", "center": [-0.45, 0.35, -0.32], "size": [0.9, 0.06, 0.26] },
+    { "type": "box", "group": "post", "center": [-0.45, 0.17, 0.4], "size": [0.1, 0.34, 0.1] },
+    { "type": "box", "group": "post", "center": [-0.45, 0.17, -0.4], "size": [0.1, 0.34, 0.1] }
+  ]
+}

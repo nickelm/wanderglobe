@@ -1,0 +1,54 @@
+{
+  "name": "Stone stile (WP-2.64c, D-761): a 3 m stretch of wall 0.9 m high across a footpath's gap with two flat through-stones jutting from each face as steps (frame as field-gate)",
+  "class": "building",
+  "scheme": "masonry",
+  "groups": {
+    "wall": "patch",
+    "step": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "wall",
+      "center": [0, 0, 0],
+      "base": [3.2, 0.75],
+      "top": [3.2, 0.52],
+      "height": 0.82
+    },
+    {
+      "type": "box",
+      "group": "step",
+      "center": [0, 0.9, 0],
+      "size": [3.2, 0.14, 0.6],
+      "bevel": 0.04
+    },
+    {
+      "type": "box",
+      "group": "step",
+      "center": [-0.15, 0.3, 0.55],
+      "size": [0.5, 0.08, 0.5],
+      "bevel": 0.02
+    },
+    {
+      "type": "box",
+      "group": "step",
+      "center": [0.15, 0.6, 0.45],
+      "size": [0.5, 0.08, 0.4],
+      "bevel": 0.02
+    },
+    {
+      "type": "box",
+      "group": "step",
+      "center": [0.15, 0.3, -0.55],
+      "size": [0.5, 0.08, 0.5],
+      "bevel": 0.02
+    },
+    {
+      "type": "box",
+      "group": "step",
+      "center": [-0.15, 0.6, -0.45],
+      "size": [0.5, 0.08, 0.4],
+      "bevel": 0.02
+    }
+  ]
+}

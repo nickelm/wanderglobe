@@ -1,0 +1,37 @@
+{
+  "name": "Field gate (WP-2.64c, D-761): a five-barred timber gate 3.2 m wide between two posts, closed across a footpath where it crosses a wall or a hedge (x along the boundary centered, y up, z along the path)",
+  "class": "building",
+  "groups": {
+    "post": "timber",
+    "rail": "#7D5C3A"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "post",
+      "center": [-1.7, 0.7, 0],
+      "size": [0.24, 1.4, 0.24],
+      "bevel": 0.04
+    },
+    {
+      "type": "box",
+      "group": "post",
+      "center": [1.7, 0.7, 0],
+      "size": [0.24, 1.4, 0.24],
+      "bevel": 0.04
+    },
+    { "type": "box", "group": "rail", "center": [0, 0.3, 0], "size": [3.2, 0.1, 0.07] },
+    { "type": "box", "group": "rail", "center": [0, 0.55, 0], "size": [3.2, 0.1, 0.07] },
+    { "type": "box", "group": "rail", "center": [0, 0.8, 0], "size": [3.2, 0.1, 0.07] },
+    { "type": "box", "group": "rail", "center": [0, 1.05, 0], "size": [3.2, 0.12, 0.08] },
+    { "type": "box", "group": "rail", "center": [-1.45, 0.68, 0], "size": [0.1, 0.84, 0.08] },
+    {
+      "type": "cylinder",
+      "group": "rail",
+      "from": [-1.4, 0.3, 0],
+      "to": [1.4, 1.03, 0],
+      "radius": 0.045,
+      "sides": 4
+    }
+  ]
+}

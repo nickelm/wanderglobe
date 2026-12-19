@@ -1,0 +1,9 @@
+{
+  "name": "Field wall, far (WP-2.64c): the far strip's stretch beyond about 450 m, a plain block 1.15 m high and 0.65 m thick (frame as field-wall; the layer stretches it over 12 m)",
+  "class": "building",
+  "scheme": "masonry",
+  "groups": {
+    "wall": "stone"
+  },
+  "parts": [{ "type": "box", "group": "wall", "center": [0, 0.575, 0], "size": [3, 1.15, 0.65] }]
+}

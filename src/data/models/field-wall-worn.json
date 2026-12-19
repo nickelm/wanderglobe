@@ -1,0 +1,40 @@
+{
+  "name": "Field wall, worn (WP-2.64c): a 3 m stretch of dry-stone wall whose capstones have slipped, its top uneven between 0.95 and 1.15 m (frame as field-wall)",
+  "class": "building",
+  "scheme": "masonry",
+  "groups": {
+    "wall": "patch",
+    "coping": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "wall",
+      "center": [0, 0, 0],
+      "base": [3, 0.78],
+      "top": [3, 0.55],
+      "height": 0.95
+    },
+    {
+      "type": "box",
+      "group": "coping",
+      "center": [-1.0, 1.03, 0.03],
+      "size": [1.0, 0.16, 0.5],
+      "yaw": 5
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0.18, 0.99, -0.04],
+      "size": [0.85, 0.1, 0.48],
+      "yaw": -7
+    },
+    {
+      "type": "box",
+      "group": "coping",
+      "center": [1.08, 1.06, 0.0],
+      "size": [0.84, 0.22, 0.54],
+      "yaw": 3
+    }
+  ]
+}
