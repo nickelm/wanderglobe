@@ -99,6 +99,8 @@ const WOODED = CANOPY_THRESHOLD - 0.07;
 const BOUNCE_GROUND = 0.45;
 /** How far the kit's normals bend toward the vertical for its light (the cover's rocks' 0.45). */
 const BEND = 0.45;
+/** How far the eye moves before the chunks within reach are scanned again, m. */
+const RESCAN_M = 40;
 
 type V3 = Node<'vec3'>;
 
@@ -170,6 +172,10 @@ export class FieldBoundaryLayer {
   private frame = 0;
   private lastWorld: unknown = null;
   private lastEdits: unknown = null;
+  /** The chunks the last scan wanted, all built, and the eye's direction then. */
+  private wanted = new Map<string, TileKey>();
+  private lastRadial: Vec3d | null = null;
+  private settled = false;
 
   constructor(
     private readonly terrain: TerrainRenderer,
@@ -340,9 +346,14 @@ export class FieldBoundaryLayer {
     const radial = eye.clone().normalize();
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'boundaries');
     let pending = 0;
-    // The chunks within reach.
-    const wanted = new Map<string, TileKey>();
-    if (farm) {
+    // The chunks within reach: scanned again only when the eye has moved or work is left.
+    const still =
+      this.settled &&
+      this.lastRadial !== null &&
+      radial.distanceTo(this.lastRadial) * R < RESCAN_M;
+    const wanted = still ? this.wanted : new Map<string, TileKey>();
+    if (farm && still) for (const s of wanted.keys()) this.chunks.get(s)!.lastUsed = this.frame;
+    if (farm && !still) {
       const side = ((Math.PI / 2) * R) / (1 << CHUNK_LEVEL);
       const reach = this.range + side;
       const { east, north } = frameOf(radial);
@@ -392,6 +403,11 @@ export class FieldBoundaryLayer {
     // The stone faces.
     pending += this.buildFaces(radial, R, opts, lease);
     lease.close();
+    if (!still) {
+      this.wanted = wanted;
+      this.lastRadial = radial;
+    }
+    this.settled = pending === 0 && farm !== null;
     this.stats.pending = pending;
     this.stats.chunks = this.chunks.size;
     if (this.cells.size > 200_000) this.cells.clear();
@@ -689,6 +705,8 @@ export class FieldBoundaryLayer {
   }
 
   clear(): void {
+    this.settled = false;
+    this.lastRadial = null;
     this.chunks.clear();
     this.cells.clear();
     this.faces.clear();
