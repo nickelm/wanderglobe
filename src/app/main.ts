@@ -516,6 +516,8 @@ async function main(): Promise<void> {
   globe.terrain.singleSided = query.get('singleSided') !== '0';
   // WP-2.64c: the fields' walls, hedges, gates, stiles, cairns and the terraces' stone faces.
   globe.fieldBoundaries.enabled = query.get('boundaries') !== '0';
+  // The terraces' draped stone faces, off by default (D-772).
+  globe.fieldBoundaries.stoneFaces = query.get('terraceFaces') === '1';
   if (query.get('lists') === 'old') {
     SEGMENT_LIST_LEVELS.fine = [6];
     SEGMENT_LIST_LEVELS.coarse = [3];

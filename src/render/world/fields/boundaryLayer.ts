@@ -122,8 +122,13 @@ export class FieldBoundaryLayer {
   /** The far strip reaches this far (m); the near kit `nearRange`. */
   range = 1500;
   nearRange = 450;
-  /** The stone faces of the terraces' risers within this distance (m). */
+  /**
+   * The stone faces of the terraces' risers within this distance (m), when `stoneFaces` is on. Off by
+   * default (D-772): draped on the ramp they drew as jagged gray patches where the terrain's mesh
+   * cut through them, the hard-edged look Niklas ruled out; `?terraceFaces=1` draws them.
+   */
   faceRange = 1100;
+  stoneFaces = false;
   /** The far strip shrinks into the ground over its last stretch (m). */
   readonly fade = uniform(200);
   private readonly rangeU = uniform(1500);
@@ -588,7 +593,7 @@ export class FieldBoundaryLayer {
     opts: MeshOptions,
     lease: ReturnType<typeof layerLease>,
   ): number {
-    const flights = opts.edits?.terraces ?? [];
+    const flights = this.stoneFaces ? (opts.edits?.terraces ?? []) : [];
     const cos = Math.cos((this.faceRange + 300) / R);
     const near = new Set<TerraceFlight>();
     for (const f of flights) if (f.stone && f.center.dot(radial) >= cos) near.add(f);

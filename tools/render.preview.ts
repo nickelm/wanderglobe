@@ -3481,6 +3481,8 @@ it('renders preview views', async () => {
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   switchOff(scene, process.env.OFF);
+  // TERRACE_FACES=1: the terraces' draped stone faces (WP-2.64c), off by default (D-772).
+  scene.fieldBoundaries.stoneFaces = process.env.TERRACE_FACES === '1';
   switchOn(scene, process.env.TRY);
   // WP-2.80's proofs that every path draws the snow line's shift: SNOWLINE_GAIN scales it
   // (exposure and noise), SNOWLINE_RAISE (m) raises every reader's line by a constant.
