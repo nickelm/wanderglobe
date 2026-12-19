@@ -141,6 +141,9 @@ fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
 }
 // The high band of the ground at the point the edits are asked at (editHeight's hi, WP-2.102).
 var<private> eHi: f32 = 0.0;
+// The render detail in the height the walk was given (h less its data, the terraces' steps
+// follow the data alone, WP-2.64b): set by the caller round one call, 0 otherwise.
+var<private> eDet: f32 = 0.0;
 // The operator's detail retention at signed distance sd and station s (stack.ts's retentionAt).
 fn eKappa(o: u32, sd: f32, s: f32) -> f32 {
   let a = o + ${OP_DETAIL}u;
@@ -372,10 +375,11 @@ fn eMound(h: f32, sd: f32, tan: f32) -> f32 {
 
 /** A polygon, disc or capsule operator, and any operator (`eOp`): both walks share them. */
 const EDIT_SHAPE_WGSL = /* wgsl */ `
-// Terraces (terrace.ts's terraceHeight, WP-2.64b): the low ground e − hi cut into steps of
-// step from z0 (anchor-relative, D-675), the riser over the last share riser of each.
-fn eTerrace(e: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32) -> f32 {
-  let u = (e - hi - z0) / step;
+// Terraces (terrace.ts's terraceHeight, WP-2.64b): the ground less its render detail, e − det,
+// cut into steps of step from z0 (anchor-relative, D-675), the riser over the last share riser
+// of each, the treads keeping keep of the high band hi.
+fn eTerrace(e: f32, det: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32) -> f32 {
+  let u = (e - det - z0) / step;
   let k = floor(u);
   let fr = u - k;
   let a = 1.0 - riser;
@@ -383,6 +387,25 @@ fn eTerrace(e: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32) -> f32 {
   if (fr > a) { t = min(1.0, (fr - a) / riser); }
   let ramp = t * t * (3.0 - 2.0 * t);
   return z0 + step * (k + ramp + a * 0.5) + keep * hi;
+}
+// A convex ring's signed distance by its edges' lines, stopping at the first at or past outer
+// (stack.ts's convexDistance; the terraces, WP-2.64b).
+fn eConvex(at: u32, n: u32, x: f32, y: f32, outer: f32) -> f32 {
+  var best = -3.0e38;
+  var j = n - 1u;
+  for (var i = 0u; i < n; i++) {
+    eTally(1u);
+    let xj = jf(at + 2u * j);
+    let yj = jf(at + 2u * j + 1u);
+    let ex = jf(at + 2u * i) - xj;
+    let ey = jf(at + 2u * i + 1u) - yj;
+    let l = sqrt(ex * ex + ey * ey);
+    j = i;
+    if (!(l > 0.0)) { continue; }
+    best = max(best, ((x - xj) * ey - (y - yj) * ex) / l);
+    if (best >= outer) { break; }
+  }
+  return best;
 }
 // A polygon, disc or capsule operator (EditStack.shape).
 fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
@@ -396,7 +419,8 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   var keep = 0.0;
   var shaped = false;
   if (fp == ${f(FOOTPRINT_CODE.polygon)}) {
-    sd = ePolygon(g + E_GEO, u32(jf(o + 3u)), x, y) - jf(g + 9u);
+    if (jf(o + 8u) == ${f(TARGET_CODE.terrace)}) { sd = eConvex(g + E_GEO, u32(jf(o + 3u)), x, y, jf(o + 5u)); }
+    else { sd = ePolygon(g + E_GEO, u32(jf(o + 3u)), x, y) - jf(g + 9u); }
   } else if (fp == ${f(FOOTPRINT_CODE.disc)}) {
     r = length(vec2f(x, y));
     var bore = 0.0;
@@ -427,7 +451,7 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let slope = jf(q + 2u) + (jf(q + 3u) - jf(q + 2u)) * keep;
     goal = jf(q) + max(0.0, r - jf(q + 1u)) * slope + max(0.0, -x) * jf(q + 4u) + max(0.0, x) * jf(q + 5u);
   } else if (tk == ${f(TARGET_CODE.terrace)}) {
-    goal = eTerrace(e, eHi, jf(q), jf(q + 1u), jf(q + 2u), jf(q + 4u));
+    goal = eTerrace(e, eDet, eHi, jf(q), jf(q + 1u), jf(q + 2u), jf(q + 4u));
   }
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}), 0.0, 0.0);
 }

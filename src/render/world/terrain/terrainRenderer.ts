@@ -2664,7 +2664,10 @@ export class TerrainRenderer {
     directionToCubeFace(dir, uv);
     const size = TILE_TEXELS * (1 << t.level);
     const base = f.at(uv.u * size - t.x * TILE_TEXELS, uv.v * size - t.y * TILE_TEXELS, dir);
-    return { base, final: opts.edits ? opts.edits.apply(dir, base, f.at.high()) : base };
+    return {
+      base,
+      final: opts.edits ? opts.edits.apply(dir, base, f.at.high(), f.at.detail()) : base,
+    };
   }
 
   /**

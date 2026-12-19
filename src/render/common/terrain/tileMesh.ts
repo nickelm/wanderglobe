@@ -690,16 +690,21 @@ export function surfaceSampler(
     const ws = warpAt(sx, sy, dir);
     const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
     bands.high = 0;
+    bands.detail = 0;
     if (lambdas.length === 0 || h <= 0) return h;
     return h + renderDetailBands(ws.dir, r, lambdas, R, opts.detail, bands).detail;
   };
   const out = grade
     ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) => {
         const h = surface(sx, sy, dir, relief);
-        return grade(dir, h, bands.high);
+        return grade(dir, h, bands.high, bands.detail);
       }
     : surface;
-  return Object.assign(out, { relief: reliefAt, high: () => bands.high });
+  return Object.assign(out, {
+    relief: reliefAt,
+    high: () => bands.high,
+    detail: () => bands.detail,
+  });
 }
 
 /**
@@ -711,7 +716,12 @@ export type SurfaceSampler = ((
   sy: number,
   dir: Readonly<Vec3d>,
   relief?: number,
-) => number) & { relief: (sx: number, sy: number) => number; high: () => number };
+) => number) & {
+  relief: (sx: number, sy: number) => number;
+  high: () => number;
+  /** The render detail in the last height read (the terraces step the height less it). */
+  detail: () => number;
+};
 
 /**
  * The surface a tile's mesh draws at morph 1 under a direction (displayed height before

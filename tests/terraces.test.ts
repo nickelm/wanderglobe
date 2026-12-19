@@ -25,6 +25,7 @@ import {
   type TerraceFlight,
 } from '../src/world/edits';
 import { localFrame } from '../src/world/edits/frame';
+import { convexDistance, ringMiter } from '../src/world/edits/stack';
 import { BoundaryStyle, FieldSystem, planTerraces, TERRACE_PLAN } from '../src/world/farmland';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { builtUpRadius } from '../src/world/graph/urban';
@@ -38,17 +39,17 @@ describe('the step function', () => {
   const step = 2.5;
   const riser = 0.3;
   it('is continuous, never falls and keeps its treads level', () => {
-    let last = terraceHeight(100, 0, z0, step, riser, TERRACE.keep);
+    let last = terraceHeight(100, 0, 0, z0, step, riser, TERRACE.keep);
     for (let e = 100.001; e < 130; e += 0.001) {
-      const t = terraceHeight(e, 0, z0, step, riser, TERRACE.keep);
+      const t = terraceHeight(e, 0, 0, z0, step, riser, TERRACE.keep);
       expect(t - last).toBeGreaterThanOrEqual(-1e-9);
       // At most the riser's peak gain, 1.5 / riser, times the step in e.
       expect(t - last).toBeLessThan((1.5 / riser) * 0.001 + 1e-9);
       last = t;
     }
     // A tread: the ground over the first 1 − riser of a step holds one height.
-    const a = terraceHeight(z0 + 10 * step + 0.05, 0, z0, step, riser, 0);
-    const b = terraceHeight(z0 + 10 * step + (1 - riser) * step - 0.05, 0, z0, step, riser, 0);
+    const a = terraceHeight(z0 + 10 * step + 0.05, 0, 0, z0, step, riser, 0);
+    const b = terraceHeight(z0 + 10 * step + (1 - riser) * step - 0.05, 0, 0, z0, step, riser, 0);
     expect(a).toBe(b);
   });
   it('balances its cut and fill over a step', () => {
@@ -56,15 +57,16 @@ describe('the step function', () => {
     const n = 100_000;
     for (let i = 0; i < n; i++) {
       const e = 200 + ((i + 0.5) / n) * step;
-      sum += terraceHeight(e, 0, z0, step, riser, 0) - e;
+      sum += terraceHeight(e, 0, 0, z0, step, riser, 0) - e;
     }
     expect(Math.abs(sum / n)).toBeLessThan(1e-3);
   });
-  it('levels the high band but its kept share', () => {
+  it('steps the data alone and keeps a share of the high band on the treads', () => {
     const hi = 0.8;
+    const det = 1.9;
     const e = 200.3;
-    const flat = terraceHeight(e - hi, 0, z0, step, riser, 0);
-    expect(terraceHeight(e, hi, z0, step, riser, TERRACE.keep)).toBeCloseTo(
+    const flat = terraceHeight(e - det, 0, 0, z0, step, riser, 0);
+    expect(terraceHeight(e, det, hi, z0, step, riser, TERRACE.keep)).toBeCloseTo(
       flat + TERRACE.keep * hi,
       9,
     );
@@ -77,6 +79,28 @@ describe('the step function', () => {
     // A grassy rise of 3 m on a 10% slope: a step of 30 m, at least 9 m of it the riser.
     expect(riserShare(0.2, true, 3) * (3 / 0.2)).toBeCloseTo(TERRACE.minRun, 9);
     expect(riserShare(0.1, false, 3)).toBeCloseTo(0.3, 9);
+  });
+});
+
+describe('the edge-line distance', () => {
+  // A counterclockwise hexagon of circumradius 100.
+  const ring: number[] = [];
+  for (let k = 0; k < 6; k++)
+    ring.push(100 * Math.cos((k * Math.PI) / 3), 100 * Math.sin((k * Math.PI) / 3));
+  const m = ringMiter(ring);
+  it('is the exact distance inside and the miter outside a corner', () => {
+    expect(convexDistance(ring, 0, 6, 0, 0, 1e9)).toBeCloseTo(-50 * Math.sqrt(3), 9);
+    // Beyond an edge's middle, the distance to that edge (the apothem 50√3 from the center).
+    const mid = { x: 75, y: 25 * Math.sqrt(3) };
+    const out = 1 + 10 / (50 * Math.sqrt(3));
+    expect(convexDistance(ring, 0, 6, mid.x * out, mid.y * out, 1e9)).toBeCloseTo(10, 9);
+    // Along the corner's bisector at t past the corner: t sin 60°.
+    expect(convexDistance(ring, 0, 6, 110, 0, 1e9)).toBeCloseTo(10 * Math.sin(Math.PI / 3), 9);
+    expect(m).toBeCloseTo(1 / Math.sin(Math.PI / 3), 9);
+  });
+  it('stops at the first edge past outer, where the falloff is nothing', () => {
+    const d = convexDistance(ring, 0, 6, 300, 0, 8);
+    expect(d).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -121,7 +145,7 @@ describe('the operator', () => {
       for (const e of [-100, -3, 0, 2.5, 100]) {
         const d = at(n, e);
         const h = ground(d);
-        expect(edits.apply(d, h)).toBeCloseTo(terraceHeight(h, 0, 0.4, 2, 0.3, TERRACE.keep), 6);
+        expect(edits.apply(d, h)).toBeCloseTo(terraceHeight(h, 0, 0, 0.4, 2, 0.3, TERRACE.keep), 6);
       }
   });
   it('leaves the tunnel seams traced without the flights', () => {
@@ -243,6 +267,23 @@ describe('the plan', () => {
       }
     } finally {
       wooded = false;
+    }
+  });
+  it('plans convex flights', async () => {
+    for (const f of (await plan()).flights) {
+      const r = f.ring;
+      const n = r.length / 2;
+      let pos = 0;
+      let neg = 0;
+      for (let i = 0; i < n; i++) {
+        const [a, b, c] = [i, (i + 1) % n, (i + 2) % n];
+        const cross =
+          (r[2 * b]! - r[2 * a]!) * (r[2 * c + 1]! - r[2 * b + 1]!) -
+          (r[2 * b + 1]! - r[2 * a + 1]!) * (r[2 * c]! - r[2 * b]!);
+        if (cross > 1e-6) pos++;
+        else if (cross < -1e-6) neg++;
+      }
+      expect(Math.min(pos, neg)).toBe(0);
     }
   });
   it('plans none when switched off', async () => {

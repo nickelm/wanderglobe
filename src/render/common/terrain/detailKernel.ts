@@ -220,18 +220,24 @@ fn tallyVertex() {
 /** The edits at a vertex and the displayed surface round it, in the walk of EDITS_WGSL. */
 const GRADED_WGSL = /* wgsl */ `
 // The edited height with the settle pass's residual r at the point (residual.ts, WP-2.94b), of
-// the unedited height hv.x whose high band is hv.y (detailed, WP-2.102).
-fn graded(p: vec3f, hv: vec2f, a: u32, r: f32) -> f32 {
+// the unedited height hv.x whose high band is hv.y (detailed, WP-2.102) over the data raw (the
+// terraces step the data alone, so the slope's stencil, which reads the data, finds the same
+// steps; WP-2.64b).
+fn graded(p: vec3f, hv: vec2f, raw: f32, a: u32, r: f32) -> f32 {
   let h = hv.x;
   if (job[H_EDITS] == 0u || h <= 0.0) { return h; }
-  return editHeight(p, h, hv.y, editsOf(a)) + r;
+  eDet = h - raw;
+  let g = editHeight(p, h, hv.y, editsOf(a));
+  eDet = 0.0;
+  return g + r;
 }
 // The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
 // detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42). The data
 // and the render detail read where layer 0 moved the ground from (w: warpAt), the edits and
 // the lake where it is drawn.
 fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f32) -> f32 {
-  let h = graded(pa, detailed(bil(w.q.x, w.q.y), relief, octaves, a, pa + w.m), a, r);
+  let raw = bil(w.q.x, w.q.y);
+  let h = graded(pa, detailed(raw, relief, octaves, a, pa + w.m), raw, a, r);
   return max(max(0.0, h), lakeAt(q.x, q.y));
 }
 `;
@@ -242,7 +248,7 @@ fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f
  * four neighbors, the normals' four or eight.
  */
 const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
-  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, pm), a, rv);
+  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, pm), h0, a, rv);
   let lake = lakeAt(xy.x, xy.y);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
@@ -255,9 +261,9 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
       let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
-      parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
+      parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), bitcast<f32>(e.x), a, rv)), bitcast<f32>(e.y));
     } else {
-      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), a, rv);
+      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), h0, a, rv);
       parentShown = max(max(0.0, hp), lake);
     }
   }
@@ -329,7 +335,8 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
           let ox = select(select(0, 2, k == 1), -2, k == 0);
           let oy = select(select(0, 2, k == 3), -2, k == 2);
           let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
-          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), vec2f(bitcast<f32>(e.x) + dot(ps, off), 0.0), ja, resAt(face, gxs + ox, gys + oy, ns));
+          let hv = vec2f(bitcast<f32>(e.x) + dot(ps, off), 0.0);
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), hv, hv.x, ja, resAt(face, gxs + ox, gys + oy, ns));
           he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
         }
         nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
@@ -407,6 +414,8 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     var an = a;
     var hin = 0.0;
     var hiq = 0.0;
+    // The render detail in hin (the terraces step hin less it, as graded).
+    var det = 0.0;
     var asked = true;
     let cover = q == 14u;
     // The stencil's neighbor k of the queries 2 to 13, one or two samples away.
@@ -419,6 +428,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
       let dv = detailed(h0, relief, job[H_OCTAVES], a, pm);
       hin = dv.x;
       hiq = dv.y;
+      det = dv.x - h0;
     } else if (q == 1u) {
       asked = even && mode != ${PARENT_OWN}u;
       if (asked) {
@@ -427,6 +437,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
           let dv = detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm);
           hin = dv.x;
           hiq = dv.y;
+          det = dv.x - h0;
         }
       }
     } else if (cover) {
@@ -440,9 +451,11 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
       if (grp == 0u) {
         hin = bil(wk.q.x, wk.q.y);
       } else if (grp == 1u) {
-        let dv = detailed(bil(wk.q.x, wk.q.y), relief, job[H_OCTAVES], ja, pt + wk.m);
+        let raw = bil(wk.q.x, wk.q.y);
+        let dv = detailed(raw, relief, job[H_OCTAVES], ja, pt + wk.m);
         hin = dv.x;
         hiq = dv.y;
+        det = dv.x - raw;
       } else {
         asked = even && mode != ${PARENT_OWN}u && (mode != ${PARENT_FROM_PAGE}u || edits);
         if (asked) {
@@ -450,9 +463,11 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
             let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
             hin = bitcast<f32>(pe.x) + dot(ps, off);
           } else {
-            let dv = detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
+            let raw = bil(wk.q.x, wk.q.y);
+            let dv = detailed(raw, relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
             hin = dv.x;
             hiq = dv.y;
+            det = dv.x - raw;
           }
         }
       }
@@ -461,7 +476,9 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
     var res = hin;
     if (asked && edits && (cover || !(hin <= 0.0))) {
+      eDet = det;
       res = editWalk(pt, hin, hiq, editsOf(an), cover);
+      eDet = 0.0;
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
         else { res += resAt(face, gxs + ox, gys + oy, ns); }

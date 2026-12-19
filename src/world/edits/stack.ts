@@ -567,6 +567,8 @@ export class EditStack {
   private readonly carveScratch = new Float64Array(CARVE_WORDS);
   /** The high band of the ground at the point being evaluated (`evaluate`'s `hi`). */
   private hiBand = 0;
+  /** The render detail in the height `evaluate` was given (the terraces step h less it). */
+  private detailIn = 0;
 
   constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
     this.radius = radius;
@@ -628,7 +630,7 @@ export class EditStack {
     const outer = op.falloff.outer;
     const catchOuter = sh && (sh.catchExtend ?? 0) > 0 ? outer + sh.catchExtend! : outer;
     const catchFade = sh?.catchFade ?? 0;
-    const far = Math.max(outer, catchOuter);
+    let far = Math.max(outer, catchOuter);
     // The medial band can reach a segment this much farther than the nearest one.
     const band = MEDIAL.base + MEDIAL.share * Math.max(0, far) + MEDIAL.spreadMax;
     const head = [
@@ -693,6 +695,9 @@ export class EditStack {
       for (let i = 0; i < f.ring.length; i += 2)
         bound = Math.max(bound, Math.hypot(f.ring[i]!, f.ring[i + 1]!));
       bound += f.cornerRadius;
+      // A terrace's ring is convex and its distance the farthest of its edges' lines
+      // (convexDistance), which reaches past a corner by the miter: the reach grows by it.
+      if (t.kind === 'terrace') far *= ringMiter(f.ring);
     } else if (f.kind === 'disc') {
       center = new Vec3d(f.center.x, f.center.y, f.center.z);
       if (f.axis) {
@@ -968,9 +973,11 @@ export class EditStack {
     dir: Readonly<Vec3d>,
     h: number,
     hi = 0,
+    det = 0,
   ): number {
     if (h <= 0) return h;
     this.hiBand = hi;
+    this.detailIn = det;
     let e = h;
     let i = 0;
     const n = pieces.length;
@@ -997,6 +1004,7 @@ export class EditStack {
   /** How much of the ground at `dir` is bare formation: 1 on a pad or a road's bed. */
   cover(pieces: Int32Array, dir: Readonly<Vec3d>): number {
     this.hiBand = 0;
+    this.detailIn = 0;
     let c = 0;
     for (let i = 0; i < pieces.length;) {
       const op = this.pieceOp[pieces[i]!]!;
@@ -1366,7 +1374,10 @@ export class EditStack {
     let r = 0;
     let keep = 0;
     if (fp === FOOTPRINT_CODE.polygon) {
-      sd = polygonDistance(ops, g + OP_GEOMETRY, ops[o + 3]!, x, y) - ops[g + 9]!;
+      sd =
+        ops[o + 8] === TARGET_CODE.terrace
+          ? convexDistance(ops, g + OP_GEOMETRY, ops[o + 3]!, x, y, ops[o + 5]!)
+          : polygonDistance(ops, g + OP_GEOMETRY, ops[o + 3]!, x, y) - ops[g + 9]!;
     } else if (fp === FOOTPRINT_CODE.disc) {
       r = Math.hypot(x, y);
       const bore = r > 1e-9 ? Math.max(0, x / r) : 0;
@@ -1392,7 +1403,15 @@ export class EditStack {
         target = base;
         break;
       case TARGET_CODE.terrace:
-        target = terraceHeight(e, this.hiBand, ops[p]!, ops[p + 1]!, ops[p + 2]!, ops[p + 4]!);
+        target = terraceHeight(
+          e,
+          this.detailIn,
+          this.hiBand,
+          ops[p]!,
+          ops[p + 1]!,
+          ops[p + 2]!,
+          ops[p + 4]!,
+        );
         break;
       default: {
         // The cone: about the disc's center, along its axis.
@@ -1641,6 +1660,59 @@ function polygonDistance(
   return inside ? -best : best;
 }
 
+/**
+ * The signed distance of (x, y) from a convex ring wound counterclockwise, as the farthest of its
+ * edges' lines (exact inside and along the edges, a miter past the corners; WP-2.64b's terraces,
+ * the WGSL twin `eConvex`). It stops at the first edge at or past `outer`, where the falloff is 0
+ * whatever the rest, so a point beyond a flight costs an edge or two.
+ */
+export function convexDistance(
+  ops: ArrayLike<number>,
+  at: number,
+  count: number,
+  x: number,
+  y: number,
+  outer: number,
+): number {
+  let best = -Infinity;
+  for (let i = 0, j = count - 1; i < count; j = i++) {
+    const xj = ops[at + 2 * j]!;
+    const yj = ops[at + 2 * j + 1]!;
+    const ex = ops[at + 2 * i]! - xj;
+    const ey = ops[at + 2 * i + 1]! - yj;
+    const l = Math.sqrt(ex * ex + ey * ey);
+    if (!(l > 0)) continue;
+    const d = ((x - xj) * ey - (y - yj) * ex) / l;
+    if (d > best) best = d;
+    if (best >= outer) return best;
+  }
+  return best;
+}
+
+/**
+ * How far a convex ring's edge-line distance (`convexDistance`) reaches past its corners, per
+ * meter of offset: 1 / sin(θ / 2) at the sharpest interior angle θ, at most 4.
+ */
+export function ringMiter(ring: ArrayLike<number>): number {
+  const n = ring.length / 2;
+  let m = 1;
+  for (let i = 0; i < n; i++) {
+    const h = (i + n - 1) % n;
+    const k = (i + 1) % n;
+    const ax = ring[2 * h]! - ring[2 * i]!;
+    const ay = ring[2 * h + 1]! - ring[2 * i + 1]!;
+    const bx = ring[2 * k]! - ring[2 * i]!;
+    const by = ring[2 * k + 1]! - ring[2 * i + 1]!;
+    const la = Math.hypot(ax, ay);
+    const lb = Math.hypot(bx, by);
+    if (!(la > 0 && lb > 0)) continue;
+    const cos = Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)));
+    const s = Math.sin(Math.acos(cos) / 2);
+    m = Math.max(m, s > 0.25 ? 1 / s : 4);
+  }
+  return m;
+}
+
 /** Throws unless the operator is well formed. */
 export function validateOperator(op: EditOperator): void {
   if (!(op.falloff.outer >= op.falloff.inner)) throw new Error('edit stack: falloff outer < inner');
@@ -1663,7 +1735,9 @@ export function validateOperator(op: EditOperator): void {
       !(op.target.step > 0) ||
       !(op.target.riser > 0 && op.target.riser < 1))
   )
-    throw new Error('edit stack: terraces are a landform shape, added, with a step and a riser share');
+    throw new Error(
+      'edit stack: terraces are a landform shape, added, with a step and a riser share',
+    );
   if (op.blend === 'set' && op.layer !== LAYER.formation && op.layer !== LAYER.landform)
     throw new Error('edit stack: set paints only in the formations and the landform');
   if (op.shoulder && (!(op.shoulder.fillRun > 0) || !(op.shoulder.cutRun > 0)))

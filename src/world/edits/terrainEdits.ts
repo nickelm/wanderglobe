@@ -69,7 +69,11 @@ import type { EditOperator, StackLists } from './stack';
  * The edited height at `dir` over the unedited `h`, whose high band at the edits' cutoff is `hi`
  * (the render detail's share, WP-2.102; 0 or absent where the ground carries none).
  */
-export type EditFn = (dir: Readonly<Vec3d>, h: number, hi?: number) => number;
+/**
+ * The edited height at `dir` of the unedited height `h`, its high band `hi` and the render detail
+ * in it `det` (the terraces step `h − det`, the data alone; WP-2.64b). Both default to 0.
+ */
+export type EditFn = (dir: Readonly<Vec3d>, h: number, hi?: number, det?: number) => number;
 
 /** The edits that reach one tile (`TerrainEdits.tileLists`), for the GPU twin (gpuEdits.ts). */
 export type TileEditLists = StackLists;
@@ -301,11 +305,11 @@ export class TerrainEdits {
    * band `hi` (the render detail's share at the edits' cutoff, which the roads keep `κ` of,
    * WP-2.102; 0 for a ground without render detail, as the height service's).
    */
-  apply(dir: Readonly<Vec3d>, h: number, hi = 0): number {
+  apply(dir: Readonly<Vec3d>, h: number, hi = 0, det = 0): number {
     if (h <= 0) return h;
     const pieces = this.stack.piecesAt(dir);
     if (pieces.length === 0) return h;
-    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h, hi);
+    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h, hi, det);
     return this.residualPages ? e + this.residualPages.sample(dir) : e;
   }
 
@@ -325,9 +329,10 @@ export class TerrainEdits {
     const { pieces, channels } = lists;
     const res = this.residualPages;
     if (res)
-      return (dir, h, hi = 0) =>
-        h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi) + res.sample(dir);
-    return (dir, h, hi = 0) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi));
+      return (dir, h, hi = 0, det = 0) =>
+        h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi, det) + res.sample(dir);
+    return (dir, h, hi = 0, det = 0) =>
+      h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi, det);
   }
 
   /**

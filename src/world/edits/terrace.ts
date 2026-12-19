@@ -81,19 +81,23 @@ export function riserShare(slope: number, stone: boolean, step = Infinity): numb
 }
 
 /**
- * The terraced height over the ground so far `e` with high band `hi` (both twins: gpuEdits.ts's
- * `eTerrace`): the low ground cut into steps of `step` from `z0`, the riser over the last `riser`
- * of each, the treads keeping `keep` of the high band.
+ * The terraced height over the ground so far `e` with render detail `det` and high band `hi`
+ * (both twins: gpuEdits.ts's `eTerrace`): the ground less its render detail, the data alone, cut
+ * into steps of `step` from `z0`, the riser over the last `riser` of each, the treads keeping
+ * `keep` of the high band. The data alone, so every reader finds the same steps: the slope's
+ * stencil reads the data without the detail, and the steps followed the detail's octaves
+ * before, a riser here and its shading's riser meters away (the scallops of WP-2.64b's review).
  */
 export function terraceHeight(
   e: number,
+  det: number,
   hi: number,
   z0: number,
   step: number,
   riser: number,
   keep: number,
 ): number {
-  const u = (e - hi - z0) / step;
+  const u = (e - det - z0) / step;
   const k = Math.floor(u);
   const f = u - k;
   const a = 1 - riser;
@@ -108,7 +112,13 @@ export function terraceOperator(f: TerraceFlight, ref: number): EditOperator {
     layer: LAYER.landform,
     priority: 0,
     source: { kind: 'terrace', ref },
-    footprint: { kind: 'polygon', center: f.center, heading: 0, ring: f.ring, cornerRadius: 0 },
+    footprint: {
+      kind: 'polygon',
+      center: f.center,
+      heading: 0,
+      ring: counterclockwise(f.ring),
+      cornerRadius: 0,
+    },
     target: {
       kind: 'terrace',
       z0: f.z0,
@@ -120,6 +130,24 @@ export function terraceOperator(f: TerraceFlight, ref: number): EditOperator {
     blend: 'add',
     falloff: { inner: -TERRACE.fade / 2, outer: TERRACE.fade / 2 },
   };
+}
+
+/**
+ * The ring wound counterclockwise in its own coordinates (a copy when it was not), as the stack's
+ * edge-line distance of a terrace (`convexDistance`) reads it: a field cell is convex.
+ */
+function counterclockwise(ring: Float64Array): Float64Array {
+  let area = 0;
+  const n = ring.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++)
+    area += ring[2 * j]! * ring[2 * i + 1]! - ring[2 * i]! * ring[2 * j + 1]!;
+  if (area >= 0) return ring;
+  const out = new Float64Array(ring.length);
+  for (let i = 0; i < n; i++) {
+    out[2 * i] = ring[2 * (n - 1 - i)]!;
+    out[2 * i + 1] = ring[2 * (n - 1 - i) + 1]!;
+  }
+  return out;
 }
 
 /**
