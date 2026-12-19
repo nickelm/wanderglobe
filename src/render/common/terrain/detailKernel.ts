@@ -926,7 +926,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let face = ji(H_FACE);
   let level = ji(H_LEVEL);
   // The parent draws no terraces below their level (TerrainEdits.drawnLists, WP-2.64b).
-  let parentNoT = level <= ${TERRACE_LOD.level};
+  let parentNoT = level <= ${TERRACE_LOD.drawn};
   let sx = i * STEP;
   let sy = j * STEP;
   let xy = dataXY(f32(sx), f32(sy));

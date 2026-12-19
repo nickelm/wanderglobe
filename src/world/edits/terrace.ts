@@ -155,9 +155,11 @@ function counterclockwise(ring: Float64Array): Float64Array {
  * the screen-space error picks a few hundred meters out, and aliases into dashes along each step.
  * A tile under a flight reports `gain` × the flight's rise as its data's error (the selection
  * counts `dataErrorScale`, 0.05, of it), so it refines to the finest level out to about
- * 500 m at 720 px rows and to the fixed error beyond. 0 turns it off.
+ * 500 m at 720 px rows and to the fixed error beyond. 0 turns it off. The tiles draw the flights
+ * from level `drawn` (48 m between vertices) on (`TerrainEdits.drawnLists`): coarser, a step is
+ * a fraction of the vertex spacing and the far slopes it would draw lie a few kilometers out.
  */
-export const TERRACE_LOD = { gain: 12, level: 10 };
+export const TERRACE_LOD = { gain: 12, level: 10, drawn: 8 };
 
 /**
  * The flights' tiles: per tile key at levels 6 to `TERRACE_LOD.level` that a flight reaches,

@@ -357,16 +357,16 @@ export class TerrainEdits {
 
   /**
    * The edits the terrain's tiles draw on tile `t` (`tileLists`), or, with `parent`, on the
-   * parent surface its vertices morph to: the terraces only from `TERRACE_LOD.level` on
-   * (WP-2.64b, D-766), where the mesh is fine enough to hold a step; coarser, a step is finer
-   * than the vertex spacing and would alias into noise, so the coarser tiles draw the ground
-   * unterraced, and a tile of that level morphs to its parent's unterraced surface, the steps
-   * fading in. The point queries (`apply`, `HeightService`) keep every flight.
+   * parent surface its vertices morph to: the terraces only from `TERRACE_LOD.drawn` on
+   * (WP-2.64b, D-766, 48 m between vertices), where the steps still read as lines along a
+   * slope; a coarser tile (96 m and more, kilometers out) draws the ground unterraced, where a
+   * step is a small fraction of its spacing, and a tile of that level morphs to its parent's
+   * unterraced surface, the steps fading in. The point queries (`apply`, `HeightService`) keep every flight.
    */
   drawnLists(t: TileKey, parent = false): TileEditLists | null {
     const lists = this.tileLists(t);
     if (!lists || this.counts.terraces === 0) return lists;
-    if ((parent ? t.level - 1 : t.level) >= TERRACE_LOD.level) return lists;
+    if ((parent ? t.level - 1 : t.level) >= TERRACE_LOD.drawn) return lists;
     const st = this.stack;
     const kept = lists.pieces.filter(
       (p) => st.ops[st.opAt[st.pieceOp[p]!]! + 8] !== TARGET_CODE.terrace,

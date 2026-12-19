@@ -149,12 +149,12 @@ describe('the operator', () => {
       }
   });
   it('draws the flights from their level on, the morph to a parent below it without them', () => {
-    const fine = tileForDirection(c, TERRACE_LOD.level);
+    const fine = tileForDirection(c, TERRACE_LOD.drawn);
     expect(edits.drawnLists(fine)?.pieces.length).toBe(edits.tileLists(fine)!.pieces.length);
     expect(edits.drawnLists(fine, true)).toBeNull();
-    expect(edits.drawnLists(tileForDirection(c, TERRACE_LOD.level - 1))).toBeNull();
-    expect(edits.drawnForTile(tileForDirection(c, 8))).toBeNull();
-    const finer = tileForDirection(c, TERRACE_LOD.level + 1);
+    expect(edits.drawnLists(tileForDirection(c, TERRACE_LOD.drawn - 1))).toBeNull();
+    expect(edits.drawnForTile(tileForDirection(c, TERRACE_LOD.drawn - 2))).toBeNull();
+    const finer = tileForDirection(c, TERRACE_LOD.drawn + 1);
     const d = at(30, 10);
     expect(edits.drawnForTile(finer, true)!(d, ground(d))).toBe(
       edits.forTile(finer)!(d, ground(d)),

@@ -697,8 +697,9 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       let moved = 0;
       let over = 0;
       let all = 0;
-      // Level 10 draws the flights and morphs to its parent's surface without them (drawnLists).
+      // Level 8 draws the flights and morphs to its parent's surface without them (drawnLists).
       for (const [level, p] of [
+        [8, top],
         [10, top],
         [11, top],
         [MAX_TILE_LEVEL, at(-60, -40)],
