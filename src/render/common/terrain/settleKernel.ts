@@ -145,12 +145,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
   var held = (flags & 1u) != 0u || i < MARGIN || j < MARGIN || i > CELLS - MARGIN || j > CELLS - MARGIN;
   if (job[H_EDITS] != 0u) {
     let e = editsOf(a);
-    if (base > 0.0) {
-      // The terraces step the data alone (WP-2.64b, as the detail kernel's graded).
-      eDet = base - h0;
-      fin = editHeight(p, base, bv.y, e);
-      eDet = 0.0;
-    }
+    if (base > 0.0) { fin = editHeight(p, base, bv.y, e); }
     // The formation and the channels' hold matter only where a node may be free: a candidate's,
     // moved (the held plane is left 0 elsewhere).
     let may = (flags & 2u) != 0u && abs(fin - base) > ${f(SETTLE.moved)};

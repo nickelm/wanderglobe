@@ -54,11 +54,11 @@ import {
   padOperator,
 } from './operators';
 import type { BermShape } from './operators';
-import { terraceLod, terraceOperator, terraceTileError, terraceTiles } from './terrace';
-import type { TerraceFlight, TerraceTile } from './terrace';
+import { terraceOperator, terraceTileError, terraceTiles } from './terrace';
+import type { TerraceFlight } from './terrace';
 import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
 import type { RetainingWall } from './retaining';
-import { EDIT_MIN_LEVEL, EditStack, OP_HEAD, SPLINE_MAX_SEGMENT, TARGET_CODE } from './stack';
+import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
 
 /** The tiles the walls' finder queries the stack through (level 11, about 400 m). */
 const WALL_QUERY_LEVEL = 11;
@@ -69,11 +69,7 @@ import type { EditOperator, StackLists } from './stack';
  * The edited height at `dir` over the unedited `h`, whose high band at the edits' cutoff is `hi`
  * (the render detail's share, WP-2.102; 0 or absent where the ground carries none).
  */
-/**
- * The edited height at `dir` of the unedited height `h`, its high band `hi` and the render detail
- * in it `det` (the terraces step `h − det`, the data alone; WP-2.64b). Both default to 0.
- */
-export type EditFn = (dir: Readonly<Vec3d>, h: number, hi?: number, det?: number) => number;
+export type EditFn = (dir: Readonly<Vec3d>, h: number, hi?: number) => number;
 
 /** The edits that reach one tile (`TerrainEdits.tileLists`), for the GPU twin (gpuEdits.ts). */
 export type TileEditLists = StackLists;
@@ -150,8 +146,8 @@ export class TerrainEdits {
   readonly walls: readonly RetainingWall[];
   /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
   readonly deform: DeformField | null;
-  /** The flights' tiles, their rises and runs (terrace.ts's `terraceTiles`, WP-2.64b). */
-  private readonly terraced: Map<string, TerraceTile>;
+  /** The flights' tiles and their rises (terrace.ts's `terraceTiles`, WP-2.64b). */
+  private readonly terraced: Map<string, number>;
 
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
@@ -271,11 +267,10 @@ export class TerrainEdits {
 
   /**
    * The error a tile under terraces reports to the renderer's selection (m; 0 where none reaches
-   * it, or where its mesh of `space` m between vertices already draws their steps whole), so
-   * the steps are drawn at the level that holds them near the eye (terrace.ts's `TERRACE_LOD`).
+   * it), so the steps are drawn at the finest level near the eye (terrace.ts's `TERRACE_LOD`).
    */
-  terraceError(t: TileKey, space = 0): number {
-    return terraceTileError(this.terraced, t, space);
+  terraceError(t: TileKey): number {
+    return terraceTileError(this.terraced, t);
   }
 
   get mouthCount(): number {
@@ -306,11 +301,11 @@ export class TerrainEdits {
    * band `hi` (the render detail's share at the edits' cutoff, which the roads keep `κ` of,
    * WP-2.102; 0 for a ground without render detail, as the height service's).
    */
-  apply(dir: Readonly<Vec3d>, h: number, hi = 0, det = 0): number {
+  apply(dir: Readonly<Vec3d>, h: number, hi = 0): number {
     if (h <= 0) return h;
     const pieces = this.stack.piecesAt(dir);
     if (pieces.length === 0) return h;
-    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h, hi, det);
+    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h, hi);
     return this.residualPages ? e + this.residualPages.sample(dir) : e;
   }
 
@@ -326,20 +321,13 @@ export class TerrainEdits {
    */
   forTile(t: TileKey): EditFn | null {
     const lists = this.tileLists(t);
-    return lists ? this.listsFn(lists) : null;
-  }
-
-  /** The edited height through one tile's lists, drawn by a mesh of vertex spacing `space` (m). */
-  private listsFn(lists: TileEditLists, space = 0): EditFn {
+    if (!lists) return null;
     const { pieces, channels } = lists;
     const res = this.residualPages;
     if (res)
-      return (dir, h, hi = 0, det = 0) =>
-        h <= 0
-          ? h
-          : this.stack.evaluate(pieces, channels, dir, h, hi, det, space) + res.sample(dir);
-    return (dir, h, hi = 0, det = 0) =>
-      h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi, det, space);
+      return (dir, h, hi = 0) =>
+        h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi) + res.sample(dir);
+    return (dir, h, hi = 0) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi));
   }
 
   /**
@@ -356,35 +344,6 @@ export class TerrainEdits {
       lists.pins = this.deform!.pinsForTile(t);
     }
     return lists;
-  }
-
-  /**
-   * The edits a mesh of tile `t`'s ground draws with `space` m between its vertices (its own
-   * level's, or its parent's for the surface it morphs to): `tileLists` but the terraces whose
-   * steps fade out entirely at that spacing (`terraceLod`, WP-2.64b, D-766), which add nothing.
-   */
-  drawnLists(t: TileKey, space: number): TileEditLists | null {
-    const lists = this.tileLists(t);
-    if (!lists || this.counts.terraces === 0) return lists;
-    const st = this.stack;
-    const kept = lists.pieces.filter((p) => {
-      const o = st.opAt[st.pieceOp[p]!]!;
-      if (st.ops[o + 8] !== TARGET_CODE.terrace) return true;
-      const q = o + OP_HEAD;
-      return terraceLod(st.ops[q + 5]!, st.ops[q + 2]!, space)[1] > 0;
-    });
-    if (kept.length === lists.pieces.length) return lists;
-    if (kept.length === 0 && !lists.warps?.length) return null;
-    return { ...lists, pieces: kept };
-  }
-
-  /**
-   * The edited height a mesh of tile `t` with `space` m between its vertices draws (`drawnLists`),
-   * the terraces as it can hold them (`terraceLod`); null where no edit reaches it.
-   */
-  drawnForTile(t: TileKey, space: number): EditFn | null {
-    const lists = this.drawnLists(t, space);
-    return lists ? this.listsFn(lists, space) : null;
   }
 
   /**

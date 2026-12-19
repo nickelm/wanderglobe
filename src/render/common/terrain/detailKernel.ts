@@ -220,25 +220,18 @@ fn tallyVertex() {
 /** The edits at a vertex and the displayed surface round it, in the walk of EDITS_WGSL. */
 const GRADED_WGSL = /* wgsl */ `
 // The edited height with the settle pass's residual r at the point (residual.ts, WP-2.94b), of
-// the unedited height hv.x whose high band is hv.y (detailed, WP-2.102) over the data raw (the
-// terraces step the data alone, so the slope's stencil, which reads the data, finds the same
-// steps; WP-2.64b).
-fn graded(p: vec3f, hv: vec2f, raw: f32, a: u32, r: f32) -> f32 {
+// the unedited height hv.x whose high band is hv.y (detailed, WP-2.102).
+fn graded(p: vec3f, hv: vec2f, a: u32, r: f32) -> f32 {
   let h = hv.x;
   if (job[H_EDITS] == 0u || h <= 0.0) { return h; }
-  if (vFar) { return h + r; }
-  eDet = h - raw;
-  let g = editHeight(p, h, hv.y, editsOf(a));
-  eDet = 0.0;
-  return g + r;
+  return editHeight(p, h, hv.y, editsOf(a)) + r;
 }
 // The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
 // detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42). The data
 // and the render detail read where layer 0 moved the ground from (w: warpAt), the edits and
 // the lake where it is drawn.
 fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f32) -> f32 {
-  let raw = bil(w.q.x, w.q.y);
-  let h = graded(pa, detailed(raw, relief, octaves, a, pa + w.m), raw, a, r);
+  let h = graded(pa, detailed(bil(w.q.x, w.q.y), relief, octaves, a, pa + w.m), a, r);
   return max(max(0.0, h), lakeAt(q.x, q.y));
 }
 `;
@@ -249,14 +242,12 @@ fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f
  * four neighbors, the normals' four or eight.
  */
 const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
-  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, pm), h0, a, rv);
+  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, pm), a, rv);
   let lake = lakeAt(xy.x, xy.y);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
   var parentShown = 0.0;
   if (even) {
-    // The parent's surface, its terraces as its mesh draws them (terraceLod, WP-2.64b).
-    eSpace = 2.0 * spaceOwn;
     let mode = job[H_PARENT_MODE];
     if (mode == ${PARENT_OWN}u) {
       parentShown = shown;
@@ -264,12 +255,11 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
       let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
-      parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), bitcast<f32>(e.x), a, rv)), bitcast<f32>(e.y));
+      parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
-      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), h0, a, rv);
+      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), a, rv);
       parentShown = max(max(0.0, hp), lake);
     }
-    eSpace = spaceOwn;
   }
 
   // Tangents and meters per tile sample from the vertex grid, one-sided on the edges, from
@@ -305,7 +295,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     raw[k] = r;
     var g = r;
     if (job[H_EDITS] != 0u) {
-      if (!vFar) { g = editHeight(pk, r, 0.0, editsOf(ja)); }
+      g = editHeight(pk, r, 0.0, editsOf(ja));
       if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
@@ -322,7 +312,6 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
   for (var w = 0; w < 2; w++) {
     let d = w + 1;
     var octaves = job[H_OCTAVES];
-    eSpace = select(spaceOwn, 2.0 * spaceOwn, w == 1);
     if (w == 1) {
       if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
       if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
@@ -340,8 +329,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
           let ox = select(select(0, 2, k == 1), -2, k == 0);
           let oy = select(select(0, 2, k == 3), -2, k == 2);
           let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
-          let hv = vec2f(bitcast<f32>(e.x) + dot(ps, off), 0.0);
-          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), hv, hv.x, ja, resAt(face, gxs + ox, gys + oy, ns));
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), vec2f(bitcast<f32>(e.x) + dot(ps, off), 0.0), ja, resAt(face, gxs + ox, gys + oy, ns));
           he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
         }
         nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
@@ -361,7 +349,6 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     let nn = normalize(up - g);
     if (w == 0) { nOwn = nn; } else { nParent = nn; }
   }
-  eSpace = spaceOwn;
 
 `;
 
@@ -420,8 +407,6 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     var an = a;
     var hin = 0.0;
     var hiq = 0.0;
-    // The render detail in hin (the terraces step hin less it, as graded).
-    var det = 0.0;
     var asked = true;
     let cover = q == 14u;
     // The stencil's neighbor k of the queries 2 to 13, one or two samples away.
@@ -434,7 +419,6 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
       let dv = detailed(h0, relief, job[H_OCTAVES], a, pm);
       hin = dv.x;
       hiq = dv.y;
-      det = dv.x - h0;
     } else if (q == 1u) {
       asked = even && mode != ${PARENT_OWN}u;
       if (asked) {
@@ -443,7 +427,6 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
           let dv = detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm);
           hin = dv.x;
           hiq = dv.y;
-          det = dv.x - h0;
         }
       }
     } else if (cover) {
@@ -457,11 +440,9 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
       if (grp == 0u) {
         hin = bil(wk.q.x, wk.q.y);
       } else if (grp == 1u) {
-        let raw = bil(wk.q.x, wk.q.y);
-        let dv = detailed(raw, relief, job[H_OCTAVES], ja, pt + wk.m);
+        let dv = detailed(bil(wk.q.x, wk.q.y), relief, job[H_OCTAVES], ja, pt + wk.m);
         hin = dv.x;
         hiq = dv.y;
-        det = dv.x - raw;
       } else {
         asked = even && mode != ${PARENT_OWN}u && (mode != ${PARENT_FROM_PAGE}u || edits);
         if (asked) {
@@ -469,11 +450,9 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
             let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
             hin = bitcast<f32>(pe.x) + dot(ps, off);
           } else {
-            let raw = bil(wk.q.x, wk.q.y);
-            let dv = detailed(raw, relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
+            let dv = detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
             hin = dv.x;
             hiq = dv.y;
-            det = dv.x - raw;
           }
         }
       }
@@ -482,14 +461,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
     var res = hin;
     if (asked && edits && (cover || !(hin <= 0.0))) {
-      if (!vFar) {
-        eDet = det;
-        // The parent's surface, its terraces as its mesh draws them (terraceLod, WP-2.64b).
-        eSpace = select(spaceOwn, 2.0 * spaceOwn, q == 1u || grp == 2u);
-        res = editWalk(pt, hin, hiq, editsOf(an), cover);
-        eDet = 0.0;
-        eSpace = spaceOwn;
-      }
+      res = editWalk(pt, hin, hiq, editsOf(an), cover);
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
         else { res += resAt(face, gxs + ox, gys + oy, ns); }
@@ -755,9 +727,6 @@ ${EDIT_LISTS_WGSL}
 ${flat ? EDITS_FLAT_WGSL : EDITS_WGSL}
 ${RESIDUAL_WGSL}
 ${RASTER_OF_WGSL}
-// No operator of the vertex's lists within its stencil's reach (main, eNear; WP-2.64b): every
-// edit call at the vertex returns its ground, so none is made.
-var<private> vFar: bool = false;
 // The settle pass's residual at lattice point (gx, gy) of n on \`face\`, where the job has edits.
 fn resAt(face: i32, gx: i32, gy: i32, n: i32) -> f32 {
   if (job[H_EDITS] == 0u) { return 0.0; }
@@ -924,10 +893,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let j = v / EDGE;
   let face = ji(H_FACE);
   let level = ji(H_LEVEL);
-  // The vertex spacing (m), for the terraces' level of detail (quadtree.ts's vertexSpacing,
-  // terrace.ts's terraceLod; WP-2.64b).
-  let spaceOwn = ${f(((Math.PI / 2) * radius) / TILE_SEGMENTS)} / f32(1u << u32(level));
-  eSpace = spaceOwn;
   let sx = i * STEP;
   let sy = j * STEP;
   let xy = dataXY(f32(sx), f32(sy));
@@ -957,25 +922,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let onV = gys == 0 || gys == ns;
     relief = across + along;
     if (onU && onV) { relief = 0.0; } else if (onU) { relief = 2.0 * along; } else if (onV) { relief = 2.0 * across; }
-  }
-  // Whether any operator comes within the stencil's reach (two tile samples, with room for the
-  // grid's shear) of the vertex, in its own anchor's lists and, across a seam, in its cell's;
-  // which do (eSelect).
-  if (job[H_EDITS] != 0u) {
-    let nsv = TEXELS << u32(level);
-    let gxv = ji(H_X) * TEXELS + sx;
-    let gyv = ji(H_Y) * TEXELS + sy;
-    let jv = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
-    let pv = cutLocalNear(face, gxv, gyv, nsv, anchorUv(jv), anchorTan(jv));
-    let ds = max(
-      length(cutLocalNear(face, gxv + 1, gyv, nsv, anchorUv(jv), anchorTan(jv)) - pv),
-      length(cutLocalNear(face, gxv, gyv + 1, nsv, anchorUv(jv), anchorTan(jv)) - pv),
-    );
-    let reach = 3.0 * ds + 1.0;
-    // With one anchor's lists for every query, the walks visit the operators near the vertex
-    // alone (eSelect); across a seam, two anchors' lists, the whole lists.
-    if (jv == a) { vFar = !eSelect(p, editsOf(a), reach); }
-    else { vFar = !eNear(p, editsOf(a), reach) && !eNear(pv, editsOf(jv), reach); }
   }
 ${flat ? FLAT_SURFACE_WGSL : SURFACE_WGSL}
   // The coast distance from the raw height and its gradient, or a lake's shore where nearer.
@@ -1023,7 +969,7 @@ ${flat ? FLAT_SURFACE_WGSL : SURFACE_WGSL}
     farm = tables[biome].w;
   }
   // No canopy on a road's bed or a pad; it thins over their margins.
-${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - cov; }' : '  if (job[H_EDITS] != 0u && !vFar && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }'}
+${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - cov; }' : '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }'}
   let color = toLinear(rgb);
 
   storeCut(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
@@ -1286,8 +1232,7 @@ export function detailJob(
  * The job buffer for tile `t` and the most its edits can cost each grid vertex (WP-2.92a), in
  * the visits `eTally` counts (`anchorWork`): `editHeight` nine times at every vertex (the
  * vertex, the slope's four neighbors, the normal's four), fourteen at an even one (its
- * parent's height and normal besides), and `editCover` once. All zero without edits, and all
- * zero where the dearest anchor's cost at every vertex stays within `budget` (one submission).
+ * parent's height and normal besides), and `editCover` once. All zero without edits.
  */
 export function detailJobWork(
   t: TileKey,
@@ -1296,7 +1241,6 @@ export function detailJobWork(
   opts: DetailOptions,
   lists: TileEditLists | null,
   lanes: Uint32Array | null,
-  budget = Infinity,
 ): { words: Uint32Array; work: Float64Array } {
   const R = opts.radius;
   const L = t.level;
@@ -1465,15 +1409,6 @@ export function detailJobWork(
   const work = new Float64Array(CUT_VERTICES);
   if (edits) {
     const costs = edits.anchors.map((e) => anchorWork(edits.data, e));
-    // Within the budget at the dearest anchor's cost everywhere, one submission carries the job:
-    // the vertices' work is left at 0 (the build's shortcut; WP-2.64b).
-    let height = 0;
-    let cover = 0;
-    for (const c of costs) {
-      height = Math.max(height, c.height);
-      cover = Math.max(cover, c.cover);
-    }
-    if ((14 * height + cover) * CUT_VERTICES <= budget) return { words, work };
     const extraOf = new Map<string, number>();
     for (let k = 0; k < extras.length; k += 4)
       extraOf.set(`${extras[k]}/${extras[k + 1]}/${extras[k + 2]}`, extras[k + 3]!);
@@ -1706,11 +1641,10 @@ export class TileDetailKernel {
   ): Promise<DetailSummary> {
     if (src.dataSlot < 0 || src.dataSlot >= this.samples.capacity)
       throw new RangeError(`Sample pool entry ${src.dataSlot}`);
-    const lists = this.opts.edits?.drawnLists(t, vertexSpacing(t.level, this.opts.radius)) ?? null;
+    const lists = this.opts.edits?.tileLists(t) ?? null;
     this.syncResidual();
-    const budget = this.opts.dispatchWork ?? DISPATCH_WORK;
-    const { words, work } = detailJobWork(t, src, outBase, this.opts, lists, lanes, budget);
-    const ranges = dispatchRanges(work, budget);
+    const { words, work } = detailJobWork(t, src, outBase, this.opts, lists, lanes);
+    const ranges = dispatchRanges(work, this.opts.dispatchWork ?? DISPATCH_WORK);
     words[21] = ranges[0]![0];
     words[22] = ranges[0]![1];
     const gpu = this.gpu;

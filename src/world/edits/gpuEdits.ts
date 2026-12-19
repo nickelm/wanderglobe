@@ -65,7 +65,6 @@ import {
   SEG_SECTION,
   TARGET_CODE,
 } from './stack';
-import { TERRACE, TERRACE_LOD } from './terrace';
 import { CARVE_WGSL, CARVE_WORDS } from './carving';
 import { ORGANIC, SECTION_WORDS, UNDULATION_WAVES } from './organic';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
@@ -117,9 +116,6 @@ export interface AnchorEdits {
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
-/** The near operators a walk visits per layer at most (`eSelect`; more: the whole lists). */
-const E_SEL = 12;
-
 /** The edits' functions without loops: both walks share them. */
 const EDIT_HELPERS_WGSL = /* wgsl */ `
 const E_BOUND = ${OP_HEAD + OP_PARAMS}u;
@@ -145,12 +141,6 @@ fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
 }
 // The high band of the ground at the point the edits are asked at (editHeight's hi, WP-2.102).
 var<private> eHi: f32 = 0.0;
-// The render detail in the height the walk was given (h less its data, the terraces' steps
-// follow the data alone, WP-2.64b): set by the caller round one call, 0 otherwise.
-var<private> eDet: f32 = 0.0;
-// The vertex spacing (m) of the mesh the walk draws, for the terraces' level of detail
-// (terrace.ts's terraceLod): set by the caller, its parent's round a parent's query; 0 a point.
-var<private> eSpace: f32 = 0.0;
 // The operator's detail retention at signed distance sd and station s (stack.ts's retentionAt).
 fn eKappa(o: u32, sd: f32, s: f32) -> f32 {
   let a = o + ${OP_DETAIL}u;
@@ -207,62 +197,7 @@ fn eBlend(code: f32, e: f32, t: f32, w: f32, k: f32) -> f32 {
 fn eOpLen(o: u32) -> u32 {
   let n = u32(jf(o + 3u));
   if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return E_HEAD + n * E_SEG + eRuns(n) * E_RUN_WORDS; }
-  // A terrace's ring is packed as its edges' lines (packAnchorEdits), three words an edge.
-  if (jf(o + 8u) == ${f(TARGET_CODE.terrace)}) { return E_HEAD + E_GEO + 3u * n; }
   return E_HEAD + E_GEO + 2u * n;
-}
-// Whether any operator of one list's bounding spheres comes within reach of p.
-fn eNearList(p: vec3f, at: u32, count: u32, reach: f32) -> bool {
-  var o = at;
-  for (var i = 0u; i < count; i++) {
-    if (length(p - eVec(o + E_BOUND)) <= jf(o + E_BOUND + 3u) + reach) { return true; }
-    o += eOpLen(o);
-  }
-  return false;
-}
-// Whether any operator of the lists comes within reach of p (the kernels' per-vertex test,
-// WP-2.64b): where none does, every edit call within reach returns its ground, so the caller
-// may skip them. The channels only hold what an operator raised.
-fn eNear(p: vec3f, e: EditLists, reach: f32) -> bool {
-  return eNearList(p, e.nudgeAt, e.nudges, reach) || eNearList(p, e.formAt, e.forms, reach) ||
-    eNearList(p, e.gradeAt, e.grades, reach) || eNearList(p, e.holdAt, e.holds, reach);
-}
-// The operators near a vertex (eSelect, WP-2.64b): per layer up to E_SEL record offsets of those
-// whose bounding spheres come within reach of it, which the walks then visit instead of their
-// lists, when eSelOn. The others add nothing at any point within reach, and the walks skip
-// what adds nothing alike (the paint's priorities included), so the heights are the same.
-const E_SEL: u32 = ${E_SEL}u;
-var<private> eSelOn: bool = false;
-var<private> eSel: array<u32, ${4 * E_SEL}>;
-var<private> eSelN: array<u32, 4>;
-// A terrace whose fade band misses every point within reach of p (its edge-line distance there
-// at least the outer edge and reach; the distance is 1-Lipschitz) adds nothing there.
-fn eSelShape(p: vec3f, o: u32, reach: f32) -> bool {
-  if (jf(o + 8u) != ${f(TARGET_CODE.terrace)}) { return true; }
-  let g = o + E_HEAD;
-  let d = p - eVec(g);
-  let far = jf(o + 5u) + reach;
-  return eConvex(g + E_GEO, u32(jf(o + 3u)), dot(d, eVec(g + 3u)), dot(d, eVec(g + 6u)), far) < far;
-}
-fn eSelList(p: vec3f, layer: u32, at: u32, count: u32, reach: f32) -> bool {
-  var o = at;
-  var k = 0u;
-  for (var i = 0u; i < count; i++) {
-    if (length(p - eVec(o + E_BOUND)) <= jf(o + E_BOUND + 3u) + reach && eSelShape(p, o, reach)) {
-      if (k >= E_SEL) { return false; }
-      eSel[layer * E_SEL + k] = o;
-      k++;
-    }
-    o += eOpLen(o);
-  }
-  eSelN[layer] = k;
-  return true;
-}
-// Selects the operators of the lists e near p (eSelOn: whether all fit); none near: false.
-fn eSelect(p: vec3f, e: EditLists, reach: f32) -> bool {
-  eSelOn = eSelList(p, 0u, e.nudgeAt, e.nudges, reach) && eSelList(p, 1u, e.formAt, e.forms, reach) &&
-    eSelList(p, 2u, e.gradeAt, e.grades, reach) && eSelList(p, 3u, e.holdAt, e.holds, reach);
-  return !eSelOn || eSelN[0] + eSelN[1] + eSelN[2] + eSelN[3] > 0u;
 }
 fn eFalloff(o: u32, sd: f32) -> f32 {
   let inner = jf(o + 4u);
@@ -437,36 +372,17 @@ fn eMound(h: f32, sd: f32, tan: f32) -> f32 {
 
 /** A polygon, disc or capsule operator, and any operator (`eOp`): both walks share them. */
 const EDIT_SHAPE_WGSL = /* wgsl */ `
-// Terraces (terrace.ts's terraceHeight, WP-2.64b): the ground less its render detail, e − det,
-// cut into steps of step from z0 (anchor-relative, D-675), the riser over the last share riser
-// of each, the treads keeping keep of the high band hi.
-fn eTerrace(e: f32, det: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32) -> f32 {
-  let u = (e - det - z0) / step;
+// Terraces (terrace.ts's terraceHeight, WP-2.64b): the low ground e − hi cut into steps of
+// step from z0 (anchor-relative, D-675), the riser over the last share riser of each.
+fn eTerrace(e: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32) -> f32 {
+  let u = (e - hi - z0) / step;
   let k = floor(u);
   let fr = u - k;
   let a = 1.0 - riser;
   var t = 0.0;
   if (fr > a) { t = min(1.0, (fr - a) / riser); }
-  return z0 + step * (k + eRamp(t) + a * 0.5) + keep * hi;
-}
-// The riser's profile (terrace.ts's riserRamp): an even gradient eased over ease at each end.
-fn eRamp(t: f32) -> f32 {
-  let b = ${f(TERRACE.ease)};
-  let w = 2.0 * b * (1.0 - b);
-  if (t <= b) { return t * t / w; }
-  if (t >= 1.0 - b) { return 1.0 - (1.0 - t) * (1.0 - t) / w; }
-  return (t - b * 0.5) / (1.0 - b);
-}
-// A convex ring's signed distance by its edges' lines (unit normal, offset; packAnchorEdits),
-// stopping at the first at or past outer (stack.ts's convexDistance; the terraces, WP-2.64b).
-fn eConvex(at: u32, n: u32, x: f32, y: f32, outer: f32) -> f32 {
-  var best = -3.0e38;
-  for (var i = 0u; i < n && best < outer; i++) {
-    eTally(1u);
-    let k = at + 3u * i;
-    best = max(best, x * jf(k) + y * jf(k + 1u) - jf(k + 2u));
-  }
-  return best;
+  let ramp = t * t * (3.0 - 2.0 * t);
+  return z0 + step * (k + ramp + a * 0.5) + keep * hi;
 }
 // A polygon, disc or capsule operator (EditStack.shape).
 fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
@@ -480,8 +396,7 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   var keep = 0.0;
   var shaped = false;
   if (fp == ${f(FOOTPRINT_CODE.polygon)}) {
-    if (jf(o + 8u) == ${f(TARGET_CODE.terrace)}) { sd = eConvex(g + E_GEO, u32(jf(o + 3u)), x, y, jf(o + 5u)); }
-    else { sd = ePolygon(g + E_GEO, u32(jf(o + 3u)), x, y) - jf(g + 9u); }
+    sd = ePolygon(g + E_GEO, u32(jf(o + 3u)), x, y) - jf(g + 9u);
   } else if (fp == ${f(FOOTPRINT_CODE.disc)}) {
     r = length(vec2f(x, y));
     var bore = 0.0;
@@ -512,16 +427,7 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let slope = jf(q + 2u) + (jf(q + 3u) - jf(q + 2u)) * keep;
     goal = jf(q) + max(0.0, r - jf(q + 1u)) * slope + max(0.0, -x) * jf(q + 4u) + max(0.0, x) * jf(q + 5u);
   } else if (tk == ${f(TARGET_CODE.terrace)}) {
-    // As the mesh can draw them (terraceLod): the riser across two spacings at least, the steps
-    // faded out under three spacings of run.
-    let run = jf(q + 5u);
-    var riser = jf(q + 2u);
-    var fade = 1.0;
-    if (eSpace > 0.0) {
-      riser = min(1.0, max(riser, ${f(TERRACE_LOD.riserSpacings)} * eSpace / run));
-      fade = clamp(run / eSpace - ${f(TERRACE_LOD.fadeSpacings)}, 0.0, 1.0);
-    }
-    goal = e + fade * (eTerrace(e, eDet, eHi, jf(q), jf(q + 1u), riser, jf(q + 4u)) - e);
+    goal = eTerrace(e, eHi, jf(q), jf(q + 1u), jf(q + 2u), jf(q + 4u));
   }
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}), 0.0, 0.0);
 }
@@ -693,7 +599,7 @@ ${EDIT_SHAPE_WGSL}
 // far in proportion to W = 1 − Π(1 − w) (EditStack.paint).
 // Then, before the first priority from BED.top on (or at the end), the beds painted the same way
 // over that ground, kept as the map res ↦ bedA · res + bedC meanwhile (D-569, D-570).
-fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32, layer: u32) -> f32 {
+fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
   var res = h;
   var num = 0.0;
   var den = 0.0;
@@ -707,11 +613,7 @@ fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32, layer: u32) -> f32 {
   var bedC = 0.0;
   var held = false;
   var o = at;
-  let sel = eSelOn;
-  var n = count;
-  if (sel) { n = eSelN[layer]; }
-  for (var i = 0u; i < n; i++) {
-    if (sel) { o = eSel[layer * E_SEL + i]; }
+  for (var i = 0u; i < count; i++) {
     let pr = jf(o + 2u);
     if (pr != prio) {
       if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
@@ -744,7 +646,7 @@ fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32, layer: u32) -> f32 {
       bedDen += out.n;
       bedKeep *= 1.0 - out.b;
     }
-    if (!sel) { o += eOpLen(o); }
+    o += eOpLen(o);
   }
   if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
   if (bedDen > 0.0) {
@@ -756,16 +658,12 @@ fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32, layer: u32) -> f32 {
 }
 // Layers 1, 3 and 4: every operator on the layer's input; the deepest cut, the highest raise
 // and the sum of the offsets (EditStack.minMax).
-fn eMinMax(p: vec3f, e: f32, base: f32, at: u32, count: u32, layer: u32) -> f32 {
+fn eMinMax(p: vec3f, e: f32, base: f32, at: u32, count: u32) -> f32 {
   var lo = 0.0;
   var hi = 0.0;
   var add = 0.0;
   var o = at;
-  let sel = eSelOn;
-  var n = count;
-  if (sel) { n = eSelN[layer]; }
-  for (var i = 0u; i < n; i++) {
-    if (sel) { o = eSel[layer * E_SEL + i]; }
+  for (var i = 0u; i < count; i++) {
     let out = eOp(p, e, base, o);
     if (out.w > 0.0) {
       let code = jf(o + 1u);
@@ -774,7 +672,7 @@ fn eMinMax(p: vec3f, e: f32, base: f32, at: u32, count: u32, layer: u32) -> f32 
       else if (r < 0.0) { lo = min(lo, r); }
       else { hi = max(hi, r); }
     }
-    if (!sel) { o += eOpLen(o); }
+    o += eOpLen(o);
   }
   return e + lo + hi + add;
 }
@@ -802,36 +700,32 @@ fn editHeight(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
   let g0 = e.g0;
   let base = h - g0;
   var res = base;
-  if (e.nudges > 0u) { res = eMinMax(p, res, base, e.nudgeAt, e.nudges, 0u); }
-  if (e.forms > 0u) { res = ePaint(p, res, base, e.formAt, e.forms, 1u); }
-  if (e.grades > 0u) { res = eMinMax(p, res, base, e.gradeAt, e.grades, 2u); }
-  if (e.holds > 0u) { res = eMinMax(p, res, base, e.holdAt, e.holds, 3u); }
+  if (e.nudges > 0u) { res = eMinMax(p, res, base, e.nudgeAt, e.nudges); }
+  if (e.forms > 0u) { res = ePaint(p, res, base, e.formAt, e.forms); }
+  if (e.grades > 0u) { res = eMinMax(p, res, base, e.gradeAt, e.grades); }
+  if (e.holds > 0u) { res = eMinMax(p, res, base, e.holdAt, e.holds); }
   if (res > base && e.channels > 0u) {
     let hold = eHold(p, e.channelAt, e.channels);
     if (hold > 0.0) { res -= hold * (res - base); }
   }
   return res + g0;
 }
-fn eCoverOf(p: vec3f, at: u32, count: u32, layer: u32) -> f32 {
+fn eCoverOf(p: vec3f, at: u32, count: u32) -> f32 {
   var c = 0.0;
   var o = at;
-  let sel = eSelOn;
-  var n = count;
-  if (sel) { n = eSelN[layer]; }
-  for (var i = 0u; i < n; i++) {
-    if (sel) { o = eSel[layer * E_SEL + i]; }
+  for (var i = 0u; i < count; i++) {
     if (jf(o + 16u) != ${f(COVER_CODE.none)}) { c = max(c, eOp(p, 0.0, 0.0, o).c); }
-    if (!sel) { o += eOpLen(o); }
+    o += eOpLen(o);
   }
   return c;
 }
 // How much of the ground is bare formation (EditStack.cover): 1 on a pad or a road's bed.
 fn editCover(p: vec3f, e: EditLists) -> f32 {
   eHi = 0.0;
-  var c = eCoverOf(p, e.nudgeAt, e.nudges, 0u);
-  c = max(c, eCoverOf(p, e.formAt, e.forms, 1u));
-  c = max(c, eCoverOf(p, e.gradeAt, e.grades, 2u));
-  return max(c, eCoverOf(p, e.holdAt, e.holds, 3u));
+  var c = eCoverOf(p, e.nudgeAt, e.nudges);
+  c = max(c, eCoverOf(p, e.formAt, e.forms));
+  c = max(c, eCoverOf(p, e.gradeAt, e.grades));
+  return max(c, eCoverOf(p, e.holdAt, e.holds));
 }
 `;
 
@@ -1052,11 +946,7 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
     var bedC = 0.0;
     var held = false;
     var o = at;
-    let sel = eSelOn;
-    var n = count;
-    if (sel) { n = eSelN[layer]; }
-    for (var i = 0u; i < n; i++) {
-      if (sel) { o = eSel[layer * E_SEL + i]; }
+    for (var i = 0u; i < count; i++) {
       if (paint) {
         let pr = jf(o + 2u);
         if (pr != prio) {
@@ -1107,7 +997,7 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
           }
         }
       }
-      if (!sel) { o += eOpLen(o); }
+      o += eOpLen(o);
     }
     if (!cover && count > 0u) {
       if (paint) {
@@ -1337,22 +1227,7 @@ export function packAnchorEdits(
           rel(ops[g0]!, ops[g0 + 1]!, ops[g0 + 2]!, a);
           out.push(stack.opReach[g.op]! + 1);
           rel(ops[g0]!, ops[g0 + 1]!, ops[g0 + 2]!, a);
-          if (ops[o + 8]! === TARGET_CODE.terrace) {
-            // A terrace's ring as its edges' lines (eConvex): the unit normal out and the offset,
-            // from the float64 ring; a zero-length edge never counts.
-            for (let k = 3; k < OP_GEOMETRY; k++) out.push(ops[g0 + k]!);
-            const r = g0 + OP_GEOMETRY;
-            const m = ops[o + 3]!;
-            for (let i = 0, j = m - 1; i < m; j = i++) {
-              const xj = ops[r + 2 * j]!;
-              const yj = ops[r + 2 * j + 1]!;
-              const ex = ops[r + 2 * i]! - xj;
-              const ey = ops[r + 2 * i + 1]! - yj;
-              const l = Math.sqrt(ex * ex + ey * ey);
-              if (l > 0) out.push(ey / l, -ex / l, (xj * ey - yj * ex) / l);
-              else out.push(0, 0, 3e38);
-            }
-          } else for (let k = 3; k < OP_GEOMETRY + 2 * ops[o + 3]!; k++) out.push(ops[g0 + k]!);
+          for (let k = 3; k < OP_GEOMETRY + 2 * ops[o + 3]!; k++) out.push(ops[g0 + k]!);
         }
         count[layer - 1]!++;
       }
@@ -1441,6 +1316,5 @@ export function opLength(data: Float32Array, o: number): number {
   const head = OP_HEAD + OP_PARAMS + 4;
   if (data[o] === FOOTPRINT_CODE.spline)
     return head + n * SEG_WORDS + Math.ceil(n / RUN_SEGMENTS) * RUN_WORDS;
-  if (data[o + 8] === TARGET_CODE.terrace) return head + OP_GEOMETRY + 3 * n;
   return head + OP_GEOMETRY + 2 * n;
 }

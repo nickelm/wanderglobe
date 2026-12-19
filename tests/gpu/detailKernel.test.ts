@@ -697,11 +697,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       let moved = 0;
       let over = 0;
       let all = 0;
-      // Level 8 draws none of these flights' steps (12 m of run at 48 m between vertices), 10 and
-      // 11 fewer than 12 (terraceLod), and the parent surfaces at their own spacing.
       for (const [level, p] of [
-        [8, top],
-        [10, top],
+        [9, top],
         [11, top],
         [MAX_TILE_LEVEL, at(-60, -40)],
         [MAX_TILE_LEVEL, at(-150, 250)],
@@ -719,14 +716,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         const was = buildTileMesh(
           t,
           { data: data!, parentData: null },
-          {
-            radius: R,
-            reliefScale: params.reliefScale,
-            mode: 'biome',
-            detail,
-            lakeShore: true,
-            edits: bare,
-          },
+          { radius: R, reliefScale: params.reliefScale, mode: 'biome', detail, lakeShore: true, edits: bare },
         );
         for (let v = 0; v < CUT_VERTICES; v++)
           if (Math.abs(m.height[v]! - was.height[v]!) > 0.2) moved++;

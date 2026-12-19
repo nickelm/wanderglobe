@@ -27,11 +27,8 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 37: the terraces
- * step the data alone, without the render detail, and a flight's distance is its edges' lines
- * (WP-2.64b, D-766): the one height function changes round them and with it the settle pass's
- * residual stored with a world. 36: the terraces
- * (WP-2.64b, D-766): the terraced settlements' fields stepped along the contour, an operator of
+ * Bump whenever generation output changes, so cached worlds are regenerated. 38: the terraces
+ * of 36 again, the fix pass's 37 reverted (Niklas, 2026-12-19). 36: the terraces (WP-2.64b, D-766): the terraced settlements' fields stepped along the contour, an operator of
  * the edit stack's landform layer planned at load on the level-6 data tiles; the one height
  * function changes round them, so the seams stored with a world are traced anew. The physical
  * world, the graph and the roads' record are unchanged. The retaining walls
@@ -94,7 +91,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 37;
+export const GENERATOR_VERSION = 38;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

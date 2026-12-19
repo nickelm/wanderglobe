@@ -640,9 +640,7 @@ export function surfaceSampler(
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
-  // The surface's edits as its mesh draws them: a parent's (level below t's) at its spacing.
-  const grade =
-    opts.edits?.drawnForTile(t, vertexSpacing(Math.min(level, t.level), opts.radius)) ?? null;
+  const grade = opts.edits?.forTile(t) ?? null;
   // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
   // parent's page (a coarser surface at or above the finest bake) stays unmoved, as the kernel
   // reads it.
@@ -692,21 +690,16 @@ export function surfaceSampler(
     const ws = warpAt(sx, sy, dir);
     const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
     bands.high = 0;
-    bands.detail = 0;
     if (lambdas.length === 0 || h <= 0) return h;
     return h + renderDetailBands(ws.dir, r, lambdas, R, opts.detail, bands).detail;
   };
   const out = grade
     ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) => {
         const h = surface(sx, sy, dir, relief);
-        return grade(dir, h, bands.high, bands.detail);
+        return grade(dir, h, bands.high);
       }
     : surface;
-  return Object.assign(out, {
-    relief: reliefAt,
-    high: () => bands.high,
-    detail: () => bands.detail,
-  });
+  return Object.assign(out, { relief: reliefAt, high: () => bands.high });
 }
 
 /**
@@ -718,12 +711,7 @@ export type SurfaceSampler = ((
   sy: number,
   dir: Readonly<Vec3d>,
   relief?: number,
-) => number) & {
-  relief: (sx: number, sy: number) => number;
-  high: () => number;
-  /** The render detail in the last height read (the terraces step the height less it). */
-  detail: () => number;
-};
+) => number) & { relief: (sx: number, sy: number) => number; high: () => number };
 
 /**
  * The surface a tile's mesh draws at morph 1 under a direction (displayed height before
@@ -998,7 +986,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
         );
       }
     : (sx: number, sy: number) => dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
-  const grade = opts.edits?.drawnForTile(t, vertexSpacing(t.level, opts.radius)) ?? null;
+  const grade = opts.edits?.forTile(t) ?? null;
   const gradeDir = new Vec3d();
   const graded = grade
     ? (sx: number, sy: number) => grade(dirAt(sx, sy, gradeDir), raw(sx, sy))
@@ -1052,9 +1040,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   // with edits it extends the page's surface along its slope two samples each way and applies
   // them there (WP-2.42b), so a road's bank shades at morph 0 as the parent draws it.
   const parentGrade =
-    parentKey !== null && t.level <= MAX_BAKED_LEVEL
-      ? (opts.edits?.drawnForTile(t, vertexSpacing(t.level - 1, opts.radius)) ?? null)
-      : null;
+    parentKey !== null && t.level <= MAX_BAKED_LEVEL ? (opts.edits?.forTile(t) ?? null) : null;
   const unedited = new Float32Array(3);
   const pageSlope = new Vec3d();
   const offset = new Vec3d();
