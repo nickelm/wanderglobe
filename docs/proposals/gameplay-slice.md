@@ -283,7 +283,10 @@ Phase 3 needs none of the slice to start, and none of its packages depends on it
 6. **Desire paths.** Should phase 3's population wear paths into the world (option C2), so the network follows traffic?
 7. **Knowledge after a jump.** The memory belongs to the character for now; Section 17 asks whether it belongs to the adventurer, the faction or the player.
 8. **The trouble log in play.** Should players of a released build be able to send their trouble log, as a bug report with a place?
+9. **Mounts.** A horse as the first mount (Niklas, 2026-12-18: `https://poly.pizza/m/qvTrSG9pZF`, its license to be read from the source); not in the slice.
 
 ## Decision
 
 Niklas, 2026-12-17 (the brief): the slice, its challenge, the character on Quaternius's universal rig with the first animation milestone, the controls of `wow-style-controls.md` with A and D strafing, minimal tab-target combat, one mob in packs, a minimal director, exploration memory, saves and a minimal interface; no levels, loot or inventory; 60 frames a second; the game Nornir in `apps/nornir` (the names are P-047's D-689; the slice's decisions D-693, D-694, D-697, D-699, D-706). The mechanisms and numbers above are recommendations, open until signed off: D-695, D-696, D-698, D-700 to D-705, D-707 to D-717. The packages are in the build order.
+
+Niklas, 2026-12-18, on a review of the open recommendations against the code (D-695 to D-717 decided): the recommendations hold with the amendments recorded in each entry and carried into WP-2.115 to WP-2.132. Where the text above disagrees with the log, the log holds: the walkability field is a 16 m grid (D-704); the paths up the slopes are one walkable route per named peak within 15 km of a village (D-705); the wolves run at 11 m/s with a 150 m leash and climb to 35° (D-708); the interface waits for a proposal on its style (D-713); the wolf is Quaternius's CC0 animated wolf (D-709).
