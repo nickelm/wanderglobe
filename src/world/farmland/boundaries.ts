@@ -30,6 +30,7 @@ import { Vec3d } from '../../core/vec3d';
 import { cellHash, FIELD_CELL, hashBits, SEED_FIELD, voronoi } from '../canopy';
 import { VILLAGE_MIN_POPULATION } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
+import { CHANNEL_PROTECTION } from '../edits/channels';
 import type { FarmlandContext, LineSource } from './furlongs';
 import { cellKey, FIELD_BIOMES, fieldSite, lineDistance } from './furlongs';
 import { BoundaryStyle, FieldSystem } from './systems';
@@ -45,7 +46,7 @@ export const FIELD_BOUNDARY = {
   hamletReach: 700,
   /** Kept clear round every settlement's built-up radius. */
   townClear: 25,
-  /** Clearance beyond a line's half width: path, road, river. */
+  /** Clearance beyond a line's half width: path, road, river (beyond its protected bank). */
   clear: { path: 0.9, road: 2.5, river: 4 } as Record<LineSource['kind'], number>,
   /** A wall beside a path stands this far beyond its half width. */
   pathSide: 1.4,
@@ -243,7 +244,14 @@ export function cellBoundaries(
     if (pts.length < 4) continue;
     lines.push({
       points: Float64Array.from(pts),
-      clear: src.halfWidth + B.clear[src.kind],
+      // A river's clearance starts beyond its protected inner bank (edits/channels.ts), so no
+      // wall or hedge bank stands where the channels' protection holds the ground.
+      clear:
+        src.halfWidth +
+        B.clear[src.kind] +
+        (src.kind === 'river'
+          ? Math.max(CHANNEL_PROTECTION.minBank, CHANNEL_PROTECTION.bankShare * 2 * src.halfWidth)
+          : 0),
       kind: src.kind,
       half: src.halfWidth,
     });

@@ -794,6 +794,8 @@ function bermViews(seed: string): PreviewView[] {
     seed: string;
     name: string;
     cam: [number, number, number, number, number, number];
+    /** Over the finest bake's ground (m) instead of the cam's altitude (WP-2.64c's close views). */
+    ground?: number;
   }[];
   const only = (process.env.BERM_ONLY ?? '').split(',').filter(Boolean);
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
@@ -806,7 +808,7 @@ function bermViews(seed: string): PreviewView[] {
     const pose = {
       lat: lat * DEG,
       lon: lon * DEG,
-      altitude,
+      ...(v.ground !== undefined ? { ground: v.ground } : { altitude }),
       heading: heading * DEG,
       pitch: pitch * DEG,
       fov: fov * DEG,
@@ -2764,6 +2766,7 @@ function drawStats(scene: WorldScene): string {
     [scene.forest.group, 'trees'],
     [scene.structures.group, 'buildings'],
     [scene.cities.group, 'cities'],
+    [scene.fieldBoundaries.group, 'boundaries'],
     [scene.clouds.group, 'clouds'],
     [scene.globe.group, 'grid'],
   ]);
@@ -5419,7 +5422,8 @@ it('renders preview views', async () => {
         (scene.structures.group.visible ? scene.structures.stats.pending : 0) +
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
-        (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0);
+        (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
+        (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0);
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
     }
@@ -5659,6 +5663,7 @@ it('renders preview views', async () => {
         wrap(scene.terrain as unknown as Record<string, unknown>, 'update', 'terrain'),
         wrap(scene.forest as unknown as Record<string, unknown>, 'update', 'forest'),
         wrap(scene.structures as unknown as Record<string, unknown>, 'update', 'buildings'),
+        wrap(scene.fieldBoundaries as unknown as Record<string, unknown>, 'update', 'boundaries'),
         wrap(head.renderer as unknown as Record<string, unknown>, 'render', 'three'),
       ];
       const { Session } = await import('node:inspector/promises');
@@ -5707,6 +5712,12 @@ it('renders preview views', async () => {
           Object.entries(parts)
             .map(([k, ms]) => `${k} ${(ms / perfFrames).toFixed(1)}`)
             .join(', '),
+      );
+      const fb = scene.fieldBoundaries.stats;
+      console.log(
+        `  boundaries: ${fb.chunks} chunks, ${fb.instances} instances (${fb.near} near, ${fb.far} far, ${fb.marks} marks), ` +
+          `${(fb.triangles / 1e6).toFixed(3)} M tris, ${fb.faces} faces (${fb.faceTriangles} tris), ${fb.draws} draws, ` +
+          `last copy ${fb.copyMs.toFixed(2)} ms`,
       );
       console.log(
         `  perf ${v.name}: ${wall.toFixed(1)} ms/frame, CPU ${(cpu / perfFrames).toFixed(1)} ms, ` +

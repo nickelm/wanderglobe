@@ -3,6 +3,7 @@
  * every boundary it crosses at a gate or a stile, nothing stands on a path, a road or a river, and
  * the walls' wear keeps its shares.
  */
+import { CHANNEL_PROTECTION } from '../src/world/edits/channels';
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { Biome } from '../src/world/biomes';
@@ -67,6 +68,9 @@ const road = line(
   3,
   'road',
 );
+/** A river's protected inner bank beyond its half width (edits/channels.ts): no bank stands in it. */
+const bankOf = (l: { halfWidth: number }) =>
+  Math.max(CHANNEL_PROTECTION.minBank, CHANNEL_PROTECTION.bankShare * 2 * l.halfWidth);
 const river = line(
   [
     [-1400, 900],
@@ -140,10 +144,10 @@ describe('field boundaries', () => {
       expect(all.reduce((s, x) => s + x.b.lines.length, 0)).toBeGreaterThan(20);
     });
 
-    it(`${name}: keep off the path, the road and the river`, () => {
+    it(`${name}: keep off the path, the road and the river's protected channel`, () => {
       const lines = [path, road, river].map((l) => ({
         pts: toLocalLine(l),
-        clear: l.halfWidth + FIELD_BOUNDARY.clear[l.kind],
+        clear: l.halfWidth + FIELD_BOUNDARY.clear[l.kind] + (l.kind === 'river' ? bankOf(l) : 0),
       }));
       let checked = 0;
       for (const { b } of all)
@@ -183,7 +187,8 @@ describe('field boundaries', () => {
             const bounded = boundedCell(v.cell, ctx, cache) || boundedCell(prevCell, ctx, cache);
             const clearOfOthers =
               Math.abs(lineDistance(roadPts, x, y)) > road.halfWidth + FIELD_BOUNDARY.clear.road &&
-              Math.abs(lineDistance(riverPts, x, y)) > river.halfWidth + FIELD_BOUNDARY.clear.river;
+              Math.abs(lineDistance(riverPts, x, y)) >
+                river.halfWidth + FIELD_BOUNDARY.clear.river + bankOf(river);
             if (bounded && clearOfOthers && Math.hypot(x, y) < 1400) expected.push([x, y]);
           }
           prev = key;
