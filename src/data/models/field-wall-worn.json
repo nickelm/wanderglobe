@@ -1,10 +1,9 @@
 {
   "name": "Field wall, worn (WP-2.64c): a 3 m stretch of dry-stone wall whose capstones have slipped, its top uneven between 0.95 and 1.15 m (frame as field-wall)",
   "class": "building",
-  "scheme": "rock",
   "groups": {
-    "wall": "patch",
-    "coping": "patch"
+    "wall": "#86817A",
+    "coping": "#9C978E"
   },
   "parts": [
     {

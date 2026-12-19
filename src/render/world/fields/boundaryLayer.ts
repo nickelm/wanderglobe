@@ -605,7 +605,7 @@ export class FieldBoundaryLayer {
       pending++;
       if (this.frame < job.retry) continue;
       sampler ??= this.faceSampler(opts);
-      job.run ??= terraceFace(f, R, sampler, MATERIAL.rock);
+      job.run ??= terraceFace(f, R, sampler, MATERIAL.none);
       while (lease.next()) {
         const r = job.run.next();
         if (!r.done) continue;

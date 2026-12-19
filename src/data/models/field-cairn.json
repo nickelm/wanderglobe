@@ -1,9 +1,8 @@
 {
   "name": "Clearance cairn (WP-2.64c): a heap of stones picked off a stony field, piled in its corner, about 2.4 m across and 1.1 m high",
   "class": "building",
-  "scheme": "rock",
   "groups": {
-    "rock": "patch"
+    "rock": "#8A857E"
   },
   "parts": [
     {
