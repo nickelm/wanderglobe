@@ -1,10 +1,10 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-17.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-20.
 
 ## Now: Phase 2, Walkable World
 
-**Next: WP-2.114, the engine–game split** (P-047, accepted 2026-12-17; `docs/build-order.md`, at its top): moves only, into `packages/wanderglobe` and `apps/nornir`. It runs alone, with no other session in the tree, once the art loop and the branches in flight are on `main`; Nornir's gameplay slice (P-048) follows it.
+**In review: WP-2.114, the engine–game split** (P-047, accepted 2026-12-17; `docs/build-order.md`, at its top; handed over 2026-12-20 on `claude/vigilant-bohr-26kl2c`): the tree is now two npm workspaces, `packages/wanderglobe` (the engine) and `apps/nornir` (the game), with moves, imports, configs and documents only; the baseline and the after agree (the build order's handover). Nornir's gameplay slice (P-048) follows it, after WP-2.115.
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
