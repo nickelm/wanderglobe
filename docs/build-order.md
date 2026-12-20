@@ -1308,7 +1308,7 @@ D-318: `prop-karst-tower`, its far model, the drowned towers and the karst bay's
 
 **Split** (2026-12-08, before it started): the station renders alone are up to five seeds times nine rock families times three distances times two suns, some 270 frames on lavapipe and a review of their own, so the package runs in two parts.
 
-**Signed off** 2026-12-20 (Niklas: "Sign off as it is, thanks! The hedges are fine. Let's proceed."): the fix pass as built; D-769 to D-772 stay open. Left as known weaknesses: the wall courses read slightly regular from 10 to 20 m, the rubble is simple, the far hedge is plain green; the G14's frame and GPU times not yet measured.
+**Signed off** 2026-12-20 (Niklas: "Sign off as it is, thanks! The hedges are fine. Let's proceed."): the fix pass as built; D-769 to D-772 hold as recommended (2026-12-20). Left as known weaknesses: the wall courses read slightly regular from 10 to 20 m, the rubble is simple, the far hedge is plain green; the G14's frame and GPU times not yet measured.
 
 #### WP-2.68a Karst towers out; the seeds, maps and costs
 

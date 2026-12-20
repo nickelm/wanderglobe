@@ -5272,7 +5272,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-19 (Niklas: "Yes. Please accept."). Holds as recommended: (a) planned at load until the plan settles, then (c), the flights planned in the worker and stored with the world.
 
-### D-769 · 2026-12-19 · open · The field boundaries as instanced props on the drawn ground, not edits
+### D-769 · 2026-12-19 · holds · The field boundaries as instanced props on the drawn ground, not edits
 
 **Question** (WP-2.64c). Are the walls, hedge banks, gates, stiles and cairns along the fields' boundaries objects standing on the ground, or operators of the edit stack that change it (Rule 12)?
 
@@ -5282,7 +5282,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a): it costs no bake, no twin and no cache, and the renders show the bank reading as a bank under the hedge; (b) or (c) only if the walker on the bank (it stands on the ground under it today) or a ditch is wanted in play. The measured cost is in the handover (`build-order.md`, WP-2.64c): 2 to 5 draws in the village views, 0.1 to 0.3 ms a frame on the main thread with the eye still and a 4 to 9 ms copy every 40 m on lavapipe's machine; the GPU's share not measurable here. Since the fix pass: no copy (uploads by range, at most 0.3 ms a frame), 0.15 to 0.17 ms a frame median flying at 30 m/s and 0.18 ms with the eye still, at the cost of more resident triangles (0.21 M against 0.065 M at the wall village).
 
-### D-770 · 2026-12-19 · open · The hedge banks without their ditch, beside the forest's climate hedgerows; fences and bunds not built
+**Decided** 2026-12-20 (Niklas: "I agree with your decisions. Sign off on those, thanks!"). Holds as recommended: (a), the boundaries as instanced props on the drawn ground; (b) or (c) only if a walker on the bank or a ditch is wanted in play.
+
+### D-770 · 2026-12-19 · holds · The hedge banks without their ditch, beside the forest's climate hedgerows; fences and bunds not built
 
 **Question** (WP-2.64c, D-121). D-121 asks for hedgerows on banks of 0.4 to 0.9 m with a ditch; the forest layer already grows hedgerow trees and shrubs along the painted fields' boundaries by climate (P-016, `forestLayer.ts`). How do the two meet, and what of the boundary styles not built?
 
@@ -5292,7 +5294,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a) now; (d) in a later package with the basins' look; (b) if the renders read as two hedges side by side; (c) only blended, never as a hard-edged band.
 
-### D-771 · 2026-12-19 · open · Which fields are bounded and where the boundaries break
+**Decided** 2026-12-20 (Niklas: "I agree with your decisions. Sign off on those, thanks!"). Holds as recommended: (a) now; (d) later with the basins' look; (b) if two hedges read side by side; (c) only blended.
+
+### D-771 · 2026-12-19 · holds · Which fields are bounded and where the boundaries break
 
 **Question** (WP-2.64c, D-761 (b)). Which field cells get walls or hedges, how far from the settlement, where do they stop, and how does a path pass them?
 
@@ -5302,7 +5306,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a).
 
-### D-772 · 2026-12-19 · open · The terraces' stone faces as a draped band on the riser
+**Decided** 2026-12-20 (Niklas: "I agree with your decisions. Sign off on those, thanks!"). Holds as recommended: (a), as built.
+
+### D-772 · 2026-12-19 · holds · The terraces' stone faces as a draped band on the riser
 
 **Question** (WP-2.64c, WP-2.64b, D-766). The stone-flagged flights' risers are the same 9 m ramp as the grassy ones (D-766: a steeper riser draws as a saw-tooth); how does a stone face stand on them without changing the signed-off terraces?
 
@@ -5311,6 +5317,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Options.** (a) As built, off. (a′) The draped band on, lifted further and drawn over the terrain at the mesh's own height (the CDLOD vertex's), so the selection cannot cut it. (b) A vertical wall model along each riser's contour line standing on the tread below, the kit's wall instanced along it (a near-vertical face of smooth stone, no paint on the ground; a contour trace per riser, and the tread's lip shows at the top). (c) Steeper stone risers in the terrace target with the finest level's mesh refined under them (D-766 (g)).
 
 **Recommendation.** (b), as the practical fix: the kit already stands on the drawn ground and reads smooth; a later package (or the next pass of this one) traces each stone riser's contour at its mid-height and instances the wall there. (a) until then.
+
+**Decided** 2026-12-20 (Niklas: "I agree with your decisions. Sign off on those, thanks!"). Holds as recommended: (b), the kit's wall along each stone riser's contour, in a later package; (a), the draped band off by default, until then.
 
 ### D-773 · 2026-12-18 · holds · The art loop's third hand-driven arc: T-003's snow two-tone under the painted ramp
 
