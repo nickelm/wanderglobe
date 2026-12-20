@@ -81,7 +81,7 @@ describe('the orientation HUD (WP-2.100)', () => {
     };
     const block = hudCopyBlock(snap);
     const lines = block.split('\n');
-    expect(lines[0]).toBe('Wanderglobe — seed 1983 — walk');
+    expect(lines[0]).toBe('Nornir — seed 1983 — walk');
     expect(lines[1]).toContain('57.3000° S, 14.2000° E');
     expect(lines[1]).toContain('1234 m');
     expect(lines[1]).toContain('ground 1201 m');

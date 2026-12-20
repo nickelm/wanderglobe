@@ -66,7 +66,7 @@ export class StartScreen {
     const el = (this.el = document.createElement('div'));
     el.className = 'wg-panel wg-start';
     el.innerHTML = `
-      <h1>Wanderglobe</h1>
+      <h1>Nornir</h1>
       <div class="wg-note">A procedural globe. Generate a world, click a spot on the map, and walk.</div>
       <div class="wg-row">
         <label>Seed <input type="text" class="wg-seed" size="14" spellcheck="false"></label>
