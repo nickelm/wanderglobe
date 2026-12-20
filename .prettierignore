@@ -12,3 +12,5 @@ packages/wanderglobe/docs/art-references/biome-shots.md
 # Written by tools/geminiPrompts.mjs and tools/concept.import.mjs.
 packages/wanderglobe/docs/art-references/gemini-prompts.md
 packages/wanderglobe/docs/art-references/concept/index.json
+# Written by tools/walkReplay.preview.ts; recorded, not edited.
+packages/wanderglobe/tests/data/walk-replay
