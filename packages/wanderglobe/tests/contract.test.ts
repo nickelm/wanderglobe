@@ -6,10 +6,12 @@
  * (`HeightService`, with `LayeredGround` for execution) sampled on a fixed
  * set of 10,000 directions.
  *
- * The types freeze through the named fields below: the fixtures read through
- * `FrozenInput` and `FrozenGraph`, so renaming or removing a field, in the
- * interfaces of `src/world/graph/graph.ts`, `input.ts` or the height
- * function's exports, fails this file's compilation. The values freeze
+ * The file imports only `wanderglobe/contract`, the package's contract entry
+ * (D-680), so it pins the boundary itself. The types freeze through the named
+ * fields below: the fixtures read through `FrozenInput` and `FrozenGraph`, so
+ * renaming or removing a field, in the interfaces of `src/world/graph/graph.ts`,
+ * `input.ts` or the height function's exports, fails this file's compilation;
+ * the surface freezes through the list of the entry's export names. The values freeze
  * through the digests at `PINNED_VERSION`: they move only by a commit that
  * names Niklas's approval of the contract change (P-046, D-601), and a change
  * that moves the world layer also bumps `GENERATOR_VERSION` (CLAUDE.md,
@@ -19,22 +21,21 @@
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { Vec3d } from '../src/core/vec3d';
-import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import * as contract from 'wanderglobe/contract';
 import {
+  COARSE_RESOLUTION,
+  DEFAULT_PLANET_PARAMS,
+  GENERATOR_VERSION,
   GroundLayers,
   HeightService,
   LayeredGround,
   NO_INTERIORS,
+  Vec3d,
+  buildWorld,
   terrainEditsFor,
-} from '../src/world/edits';
-import type { WorldGraph } from '../src/world/graph/graph';
-import type { WorldGraphInput } from '../src/world/graph/input';
+} from 'wanderglobe/contract';
+import type { BuiltWorld, WorldGraph, WorldGraphInput } from 'wanderglobe/contract';
 import { graphFingerprint } from './helpers/syntheticWorld';
-import { buildWorld } from '../src/world/worldBuild';
-import type { BuiltWorld } from '../src/world/worldBuild';
-import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { GENERATOR_VERSION } from '../src/world/worldStore';
 
 /** The seeds the contract is pinned at (P-046, D-601). */
 const SEEDS = [1983, 4, 7] as const;
@@ -183,6 +184,24 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
       GENERATOR_VERSION,
       'a bump retakes the digests: update DIGESTS in the approval commit',
     ).toBe(PINNED_VERSION);
+  });
+
+  it('exports the frozen surface (D-680)', () => {
+    // The names `wanderglobe/contract` exports at run time; its types freeze through the
+    // fixtures below. An addition is a contract change as surely as a removal.
+    expect(Object.keys(contract).sort()).toEqual([
+      'COARSE_RESOLUTION',
+      'DEFAULT_PLANET_PARAMS',
+      'GENERATOR_VERSION',
+      'GroundLayers',
+      'HeightService',
+      'LayeredGround',
+      'NO_INTERIORS',
+      'Vec3d',
+      'buildWorld',
+      'lineOfSight',
+      'terrainEditsFor',
+    ]);
   });
 
   it('reads the input through the frozen fields', () => {
