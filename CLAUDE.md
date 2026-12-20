@@ -113,7 +113,7 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
                  one height function: corridors, protected channels, pads, frame and samplers, the height service, line of
                  sight, sited wonders), body/ (the kinematic body, `wanderglobe/body`), weather/ (the synoptic model,
                  presets, the standalone feed, wind), effects/events.ts,
-                 worldStore.ts (IndexedDB: the world cache and the saves)
+                 worldStore.ts (IndexedDB: the world cache, and the object stores a game names beside it)
   src/render/common/  camera-relative placement, orbit camera, cube-sphere and grid globe, palette, climate and habitability
                  textures, render scale, the quality governor, terrain/ (quadtree, tile meshes, cache, prefetch, tile wonders),
                  water/ (river tables and shading), models/ (spec format, builder, palettes, library, three.js wrapper)
@@ -147,7 +147,8 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
   docs/        design.md (the game, the source of truth), proposals/ (the game's)
   src/app/     the shell that becomes the game: main.ts, startScreen.ts, buildScreen.ts, debugGui.ts, timeControls.ts,
                weatherLine.ts, hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts,
-               freeCamera.ts, placesPanel.ts, input/ (the input layer: actions, the intent, the fixed step)
+               freeCamera.ts, placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
+               input layer: actions, the intent, the fixed step)
   src/pages/   the entries of the engine's dev pages
   src/history/ the history simulation (phase 3): peoples, cultures, wars, ruins, the history record. Empty but for index.ts.
   src/game/    the game (phases 4–9): the director, characters, combat, quests. So far character/ (the character
