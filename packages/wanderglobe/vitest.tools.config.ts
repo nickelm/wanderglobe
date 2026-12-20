@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { viteCacheDir } from '../../viteCache';
+import { viteCacheDir } from '../../viteCache.ts';
 
 /**
  * Runs the engine's offline tools under tools/ (e.g. `npm run maps`), not part of `npm test`.

@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { viteCacheDir } from '../../viteCache';
+import { viteCacheDir } from '../../viteCache.ts';
 
 /**
  * Nornir's site (D-684): the shell, the model viewer and the effects sandbox, built into

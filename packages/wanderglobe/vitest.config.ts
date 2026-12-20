@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { viteCacheDir } from '../../viteCache';
+import { viteCacheDir } from '../../viteCache.ts';
 
 /** The engine's tests; `npm test` at the root runs them with Nornir's (vitest.config.ts). */
 export default defineConfig({

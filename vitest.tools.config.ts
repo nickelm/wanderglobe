@@ -9,4 +9,4 @@ import { join } from 'node:path';
  */
 process.chdir(join(import.meta.dirname, 'packages', 'wanderglobe'));
 
-export { default } from './packages/wanderglobe/vitest.tools.config';
+export { default } from './packages/wanderglobe/vitest.tools.config.ts';
