@@ -4,7 +4,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 2, Walkable World
 
-**In review: WP-2.114, the engine–game split** (P-047, accepted 2026-12-17; `docs/build-order.md`, at its top; handed over 2026-12-20 on `claude/vigilant-bohr-26kl2c`): the tree is now two npm workspaces, `packages/wanderglobe` (the engine) and `apps/nornir` (the game), with moves, imports, configs and documents only; the baseline and the after agree (the build order's handover). Nornir's gameplay slice (P-048) follows it, after WP-2.115.
+**Next: WP-2.115, `KinematicBody` and Nornir's character rules** (D-683, D-717; `docs/build-order.md`, at its top), then WP-2.116 and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781.
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
@@ -266,7 +266,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
-- D-777 to D-781: `claude/vigilant-bohr-26kl2c`, the engine–game split's open choices (WP-2.114 (a) to (e)), 2026-12-20.
 
 ## Known Gaps
 

@@ -5345,3 +5345,33 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Options.** (a) Keep the thin ground veil as the air's look (taken): the doc's promise holds at every sun elevation, and dark ground scenes gain the painter's distance saturation the meadow's fresh paint asked for. (b) Sun-key the ground share: rejected by measurement — the survey's taiga moved at a 30.9° sun while the ice sheet held at 20.7°, the movement tracking depth and ground darkness, not elevation. (c) Revert the air and record the finding: rejected — the middle band cannot converge without it, and the older paints were made over the fatter veil and disagree among themselves (the taiga's painter painted the veil in; the meadow's painted through it), so no one air satisfies them as they stand.
 
 **Decided** 2026-12-19 (Niklas accepted both repaints; "AGreed. Let's do it." on the change-size rule; the air as iteration 2; closing at iteration 3; keep the thin veil, the older paints re-aligning when repainted over the new air; the merge to `main` awaits his review of the sheets, D-051). Three iterations on the local branch `artloop-T-002-iter1` (never pushed, D-608): the albedo `#70AC28` with its shade `#84BE3E`, then the ground's thinned veil as above. The vista's far (ΔE ×100 2.21) and horizon (3.34) and the walk's (2.41 / 3.67) exceed the unaligned change budget of 2.0 by design, moving toward the paint — T-003's recorded-overage class. The goal's cloud-top clause is deferred with its finding — the cloud tops' key light is gray (`volumetrics.ts` 778) — to the sky-tone successor D-759's and D-773's residuals frame, the regression set the co-judge. The arc's regression survey (nine vistas captured at the merge base `9623697` and at the arc's state, `tools/out/artloop/T-002-regression*`, kept on disk) reads the scoping exactly: near and sky 0.00 in all nine, the middle at most 0.5 (taiga), the movement in the far and horizon bands, largest on dark ground — taiga 2.4 / 3.5, temperate grassland 2.0 / 3.1, tropical rainforest far 2.0, hot desert horizon 2.1, against the ice sheet's 0.3 / 0.6, the moorland's 0.4 / 0.0, the tundra's 1.2 / 1.3 and the sea ice's 0.5 / 1.4 — so the three aligned controls (taiga, temperate grassland, hot desert) moved away from their older concepts: the recorded cost of the air's new look, their repaints the fix, the meadow's refresh pattern. `visual-style.md`'s alpine palette row and aerial-perspective paragraph state the landed look in the same commits as the levers, and the paint-over prompt's "fresher than the dull olive" clause is reworded to the delivered green. The full check's one failure is the pre-existing `tests/gpu/detailKernel.test.ts` settle bound (D-773's report). The pilot's three tuning tasks are done — T-001 (2026-12-16), T-003 (D-773, 2026-12-18) and T-002 here, with T-004's clouds (D-759) run beside them — and P-046 §8's question whether the loop continues is Niklas's.
+
+### D-777 · 2026-12-20 · holds · `freeCamera` and the places panel in Nornir
+
+**Question** (WP-2.114, open question (a)). P-047 listed `freeCamera.ts` and `placesPanel.ts` with the engine's explorer tools; both import Nornir's input layer and its stylesheet. **Options.** (a) In Nornir (`apps/nornir/src/app/`) until the engine has an explorer page of its own; (b) in the engine's `dev/`, with the input they need moved there too. **Recommendation.** (a).
+
+**Decided** 2026-12-20 (Niklas: "I approve. Looks good. Your recommendations are good. G14 works fine. Sign off!"). Holds as recommended: (a).
+
+### D-778 · 2026-12-20 · holds · The tools config changes directory into the engine
+
+**Question** (WP-2.114, (b)). The engine's tools use paths relative to the old root (`tools/out/`, `docs/…`). **Options.** (a) The root `vitest.tools.config.ts` changes directory into `packages/wanderglobe`, so every tool's relative path holds; (b) rewrite about twenty tools' paths. **Recommendation.** (a).
+
+**Decided** 2026-12-20 (Niklas: "I approve. Looks good. Your recommendations are good. G14 works fine. Sign off!"). Holds as recommended: (a).
+
+### D-779 · 2026-12-20 · holds · The root package keeps the name `wanderglobe`
+
+**Question** (WP-2.114, (c)). The workspace root and the engine workspace both carry the name `wanderglobe` (D-689: the root keeps the engine's name). **Options.** (a) Keep; npm resolves the workspace by its path; (b) rename the root (for example `wanderglobe-repo`). **Recommendation.** (a).
+
+**Decided** 2026-12-20 (Niklas: "I approve. Looks good. Your recommendations are good. G14 works fine. Sign off!"). Holds as recommended: (a).
+
+### D-780 · 2026-12-20 · holds · Nornir's name in the remaining documents and the title
+
+**Question** (WP-2.114, (d)). D-689 names Nornir in the documents and the app's visible title. The new READMEs, `CLAUDE.md`'s opening and the proposals' index say Nornir; `CLAUDE.md`'s first heading, `apps/nornir/docs/design.md` and the page's `<title>` still say Wanderglobe, since WP-2.114 changed no behavior. **Options.** (a) A small follow-up renames them; (b) leave them. **Recommendation.** (a).
+
+**Decided** 2026-12-20 (Niklas: "I approve. Looks good. Your recommendations are good. G14 works fine. Sign off!"). Holds as recommended: (a), a small follow-up of documents and the title.
+
+### D-781 · 2026-12-20 · holds · Pre-split paths in older entries
+
+**Question** (WP-2.114, (e)). The entries older than WP-2.114 in the build order, the decision log and the proposals name the layout before the split. **Options.** (a) Leave them, with `scripts/split/movemap.mjs` as the map from each old path to its new one; (b) rewrite them. **Recommendation.** (a).
+
+**Decided** 2026-12-20 (Niklas: "I approve. Looks good. Your recommendations are good. G14 works fine. Sign off!"). Holds as recommended: (a).
