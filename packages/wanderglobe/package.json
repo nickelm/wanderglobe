@@ -9,6 +9,7 @@
     "./core": "./src/core/index.ts",
     "./world": "./src/world/api.ts",
     "./edits": "./src/world/edits/index.ts",
+    "./body": "./src/world/body/index.ts",
     "./render": "./src/render/index.ts",
     "./dev": "./src/dev/index.ts",
     "./dev/viewer": "./src/dev/viewer/main.ts",
