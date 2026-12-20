@@ -48,13 +48,13 @@ URL parameters: `?seed=`, `?mode=map|walk|fly`, `?lat=&lon=` (degrees), `?tod=` 
 package.json                 the workspaces' root; the scripts above
 packages/wanderglobe/        Wanderglobe, the world engine (its README gives the public API)
   src/core/                  units, float64 vectors, coordinates, the cube-sphere grid, seeded RNG, names, the calendar
-  src/world/                 the generation pipeline, the world graph, settlements, road alignment, terrain edits, weather, the world store
+  src/world/                 the generation pipeline, the world graph, settlements, road alignment, terrain edits, the kinematic body, weather, the world store
   src/render/                the world view, the map, the model builder, the weather feed
   src/workers/               world generation, road alignment and settlement planning off the main thread
   src/contract/              the frozen data contract the game reads (wanderglobe/contract)
   src/audio/                 the weather's sound
   src/dev/                   the explorer's tools: the browser bench, places, overlays, the viewer and the sandbox
-  src/reference/             the reference body: the ground controller and the walker
+  src/reference/             the reference body: the reference controller and the walker
   src/data/                  model specs (JSON)
   tests/                     Vitest; tests/gpu/ on a real GPU through Dawn
   tools/                     offline previews → packages/wanderglobe/tools/out/
@@ -63,7 +63,7 @@ apps/nornir/                 Nornir, the game, and the deployed site
   index.html, viewer.html, effects.html, vite.config.ts
   src/app/                   the shell: start screen, HUD, debug panel, input, the free camera
   src/history/               the history simulation (phase 3; empty for now)
-  src/game/                  the director, characters, combat and quests (phases 4–9; empty for now)
+  src/game/                  the director, characters, combat and quests (phases 4–9; so far the character controller)
   tests/
   docs/                      design.md, the game's proposals
 docs/                        build-order.md, decision-log.md, proposals/ (the index of both sides), archive/

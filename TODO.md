@@ -4,7 +4,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 2, Walkable World
 
-**Next: WP-2.115, `KinematicBody` and Nornir's character rules** (D-683, D-717; `docs/build-order.md`, at its top), then WP-2.116 and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781.
+**In review: WP-2.115, `KinematicBody` and Nornir's character rules** (D-683, D-717; `docs/build-order.md`, at its top, with its handover; branch `claude/vigilant-bohr-26kl2c`), then WP-2.116 and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781.
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
