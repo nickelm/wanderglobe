@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
-import { CharacterController } from '../src/reference/controller';
+import { ReferenceController } from '../src/reference/controller';
 import { ChaseCamera, MIN_PULL, PULL_INSET } from '../src/render/world/camera/chaseCamera';
 import { WALKER_RIG } from '../src/reference/walker';
 import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
@@ -179,7 +179,7 @@ describe('the drawn ground dipping into a bore (D-265)', () => {
   });
 
   it('lets a body walk the bore through it', () => {
-    const body = new CharacterController(R, {
+    const body = new ReferenceController(R, {
       height: (d) => ground.top(d),
       layers: (d, feet, reach) => ground.at(d, feet, reach),
     });
@@ -197,7 +197,7 @@ describe('the controller on the layered ground', () => {
     it(`walks the ${name} sample tunnel end to end on its floor`, () => {
       const { t, layers, surface } = sample(road);
       const ground = new LayeredGround(layers, surface, 0.3);
-      const body = new CharacterController(R, {
+      const body = new ReferenceController(R, {
         height: (d) => ground.top(d),
         layers: (d, feet, reach) => ground.at(d, feet, reach),
       });
@@ -212,7 +212,7 @@ describe('the controller on the layered ground', () => {
 
   it('climbs over the hill instead, on the surface alone (before WP-2.35b)', () => {
     const { t, surface } = sample(STRAIGHT);
-    const body = new CharacterController(R, { height: (d) => surface(d) });
+    const body = new ReferenceController(R, { height: (d) => surface(d) });
     const walk = walkTunnel(body, t, R, { maxSeconds: 200 });
     const crown = tunnelFloor(t, (t.portals[0] + t.portals[1]) / 2) + crownHeight(t.halfWidth);
     expect(walk.maxFloorError).toBeGreaterThan(crown - tunnelFloor(t, t.portals[0]));
@@ -221,7 +221,7 @@ describe('the controller on the layered ground', () => {
   it('stops a jump at the ceiling', () => {
     const { t, layers, surface } = sample(STRAIGHT);
     const ground = new LayeredGround(layers, surface, 0.3);
-    const body = new CharacterController(R, {
+    const body = new ReferenceController(R, {
       height: (d) => ground.top(d),
       layers: (d, feet, reach) => ground.at(d, feet, reach),
     });
@@ -252,7 +252,7 @@ describe('a body under the ground (the spawn under the ground, 2026-12-06)', () 
     const { t, layers, surface } = sample(road);
     let lift = 0;
     const ground = new LayeredGround(layers, (d) => surface(d) + lift, 0.3);
-    const body = new CharacterController(R, {
+    const body = new ReferenceController(R, {
       height: (d) => ground.top(d),
       layers: (d, feet, reach) => ground.at(d, feet, reach),
       above: (d, feet) => ground.above(d, feet),
@@ -291,7 +291,7 @@ describe('a body under the ground (the spawn under the ground, 2026-12-06)', () 
     const { t, surface } = sample(STRAIGHT);
     let known = false;
     const ground = new LayeredGround(sample(STRAIGHT).layers, (d) => (known ? surface(d) : null));
-    const body = new CharacterController(R, {
+    const body = new ReferenceController(R, {
       height: (d) => ground.top(d),
       layers: (d, feet, reach) => ground.at(d, feet, reach),
       above: (d, feet) => ground.above(d, feet),

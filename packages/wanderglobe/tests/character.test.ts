@@ -1,20 +1,20 @@
 /**
- * The ground controller (src/game/character/): speeds, backpedal, jump, steps, slopes and
- * ledges on synthetic ground.
+ * The reference controller (src/reference/controller.ts) on its kinematic body: speeds,
+ * backpedal, jump, steps, slopes and ledges on synthetic ground.
  */
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import type { Vec3d } from '../src/core/vec3d';
-import { CHARACTER_TUNING, CharacterController } from '../src/reference/controller';
+import { REFERENCE_TUNING, ReferenceController } from '../src/reference/controller';
 
 const R = 500_000;
 const start = latLonToDirection(0, 0);
 /** Meters north of the start, along the meridian through it. */
 const north = (d: Readonly<Vec3d>) => Math.asin(Math.max(-1, Math.min(1, d.y))) * R;
 
-function run(ground: (m: number) => number, input: Partial<CharacterController['input']>, s = 2) {
-  const c = new CharacterController(R, { height: (d) => ground(north(d)) });
+function run(ground: (m: number) => number, input: Partial<ReferenceController['input']>, s = 2) {
+  const c = new ReferenceController(R, { height: (d) => ground(north(d)) });
   c.place(start, 0);
   Object.assign(c.input, input);
   const track: number[] = [];
@@ -25,9 +25,9 @@ function run(ground: (m: number) => number, input: Partial<CharacterController['
   return { c, track };
 }
 
-describe('the ground controller', () => {
+describe('the reference controller', () => {
   it('runs at the run speed and backpedals at 55% of it', () => {
-    const t = CHARACTER_TUNING;
+    const t = REFERENCE_TUNING;
     expect(run(() => 0, { forward: 1 }).c.speed).toBeCloseTo(t.run, 2);
     const back = run(() => 0, { forward: -1 }).c;
     expect(back.speed).toBeCloseTo(t.run * t.backpedal, 2);
@@ -35,7 +35,7 @@ describe('the ground controller', () => {
   });
 
   it('jumps about 1.5 m and lands again on flat ground', () => {
-    const c = new CharacterController(R, { height: () => 10 });
+    const c = new ReferenceController(R, { height: () => 10 });
     c.place(start, 0);
     c.input.jump = true;
     let top = 0;

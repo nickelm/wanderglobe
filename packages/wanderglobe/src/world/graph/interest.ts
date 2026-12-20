@@ -34,7 +34,7 @@ import type { WorldGraph } from './graph';
 import { FeatureKind, settlementKind } from './graph';
 
 export const INTEREST = {
-  /** The run (`CHARACTER_TUNING.run`, m/s). */
+  /** The run (the reference body's `REFERENCE_TUNING.run`, m/s). */
   speed: 5.5,
   /** The chase camera's eye over the feet (m). */
   eye: 2.7,

@@ -20,7 +20,7 @@ import { MAX_TILE_LEVEL, tileForDirection, tileKeyString } from '../src/core/til
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import type { Vec3d } from '../src/core/vec3d';
-import { CharacterController } from '../src/reference/controller';
+import { ReferenceController } from '../src/reference/controller';
 import { WALKER_INSET } from '../src/reference/walker';
 import { dataTileFor, facetSampler } from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
@@ -183,7 +183,7 @@ it('walks the longest tunnel end to end', { timeout: 3_600_000 }, async () => {
     );
   }
   const ground = new LayeredGround(edits.layers, surface, WALKER_INSET);
-  const body = new CharacterController(R, {
+  const body = new ReferenceController(R, {
     height: (d) => ground.top(d),
     layers: (d, feet, reach) => ground.at(d, feet, reach),
   });

@@ -13,7 +13,7 @@ import { rng } from '../../src/core/rng';
 import { MAX_TILE_LEVEL, tileForDirection, tileKeyString } from '../../src/core/tiles';
 import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
-import { CHARACTER_TUNING, CharacterController } from '../../src/reference/controller';
+import { REFERENCE_TUNING, ReferenceController } from '../../src/reference/controller';
 import { dataTileFor, facetSampler } from '../../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
 import { HeightService, LayeredGround, localFrame, terrainEditsFor } from '../../src/world/edits';
@@ -128,11 +128,11 @@ describe.skipIf(!gpu)('the spawn on the drawn ground (GPU)', () => {
         let risen = 0;
         for (const d of spots) {
           const fine = drawn(d)!;
-          if (fine - coarse(d) > CHARACTER_TUNING.stepHeight) risen++;
+          if (fine - coarse(d) > REFERENCE_TUNING.stepHeight) risen++;
           // As the app: put down on the height service's grid, then the drawn tile arrives.
           let ground: (d: Readonly<Vec3d>) => number | null = coarse;
           const layered = new LayeredGround(edits.layers, (q) => ground(q), INSET);
-          const body = new CharacterController(R, {
+          const body = new ReferenceController(R, {
             height: (q) => ground(q),
             layers: (q, feet, reach) => layered.at(q, feet, reach),
             above: (q, feet) => layered.above(q, feet),

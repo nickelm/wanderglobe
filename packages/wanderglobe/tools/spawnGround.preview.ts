@@ -18,7 +18,7 @@ import { rng } from '../src/core/rng';
 import { MAX_TILE_LEVEL, tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import { CHARACTER_TUNING, CharacterController } from '../src/reference/controller';
+import { REFERENCE_TUNING, ReferenceController } from '../src/reference/controller';
 import { WALKER_INSET } from '../src/reference/walker';
 import { dataTileFor, facetSampler } from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
@@ -142,7 +142,7 @@ it('measures the spawn height against the drawn ground', { timeout: 3_600_000 },
       // The app: placed on the coarse ground, then the finest tile arrives under the feet.
       let ground: (d: Readonly<Vec3d>) => number | null = (d) => Math.max(0, heights.height(d));
       const layered = new LayeredGround(edits.layers, (d) => ground(d), WALKER_INSET);
-      const body = new CharacterController(R, {
+      const body = new ReferenceController(R, {
         height: (d) => ground(d),
         layers: (d, feet, reach) => layered.at(d, feet, reach),
         above: (d, feet) => layered.above(d, feet),
@@ -152,7 +152,7 @@ it('measures the spawn height against the drawn ground', { timeout: 3_600_000 },
       for (let k = 0; k < 30; k++) body.step(1 / 60);
       // Under the drawn surface after the tiles arrived, by more than a step.
       const below = fine - body.height;
-      if (below > CHARACTER_TUNING.stepHeight) under++;
+      if (below > REFERENCE_TUNING.stepHeight) under++;
       // A walk of a second each way from the spot: stuck if it gets nowhere in any.
       const feet = body.height;
       let moved = 0;

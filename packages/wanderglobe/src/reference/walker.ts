@@ -1,6 +1,7 @@
 /**
- * The walker: a placeholder third-person character on the ground, the app's side of the
- * character controller (src/game/character/controller.ts). It feeds the controller the input
+ * The walker: a placeholder third-person character on the ground, the app's side of a
+ * character controller: the reference controller (`./controller.ts`) unless its host passes
+ * another, as Nornir's shell passes its `CharacterController` (WP-2.115). It feeds the controller the input
  * layer's intent (src/app/input/) and the one height function as the scene shows it (the drawn
  * surface where a tile is resident, the height service's grid elsewhere), steps it at a fixed
  * rate (`step`), draws it between its last two steps (`pose`) and hands the chase camera that
@@ -21,12 +22,12 @@ import type { PlanetLighting } from '../render/world/lighting/planetLighting';
 import { indoorModelMaterial } from '../render/world/infra/tunnelLayer';
 import type { IndoorLight } from '../render/world/infra/tunnelLayer';
 import { localFrame } from '../world/edits/frame';
-import { CHARACTER_TUNING, CharacterController } from './controller';
-import type { CharacterColumn } from './controller';
+import { REFERENCE_TUNING, ReferenceController } from './controller';
+import type { CharacterColumn, CharacterGround, CharacterInput } from './controller';
 import { castShadows } from '../render/world/lighting/objectShadow';
 
-/** Turning speed on the keys (rad/s): the controller's. */
-export const TURN_RATE = CHARACTER_TUNING.turnRate;
+/** Turning speed on the keys (rad/s): the reference controller's. */
+export const TURN_RATE = REFERENCE_TUNING.turnRate;
 /** The walker's center keeps this far (m) off a tunnel's walls: its body's radius (D-264). */
 export const WALKER_INSET = 0.3;
 /** The camera's reference point above the feet (m): the head's center, which it orbits. */
@@ -56,9 +57,31 @@ export const WALKER_RIG: ChaseRig = {
   maxDistance: 25,
 };
 
-export class Walker {
-  /** The character controller (src/game/character/): the walker's body and its rules. */
-  readonly body: CharacterController;
+/**
+ * What the walker needs of a controller: the reference controller's surface, which Nornir's
+ * `CharacterController` shares.
+ */
+export interface WalkerBody {
+  /** Unit direction under the feet. */
+  readonly spot: Vec3d;
+  /** Compass heading (rad, clockwise from north). */
+  heading: number;
+  /** Height of the feet above sea level (m). */
+  readonly height: number;
+  readonly onGround: boolean;
+  /** Horizontal speed (m/s). */
+  readonly speed: number;
+  /** Distance walked (m). */
+  readonly walked: number;
+  readonly input: CharacterInput;
+  place(dir: Readonly<Vec3d>, heading: number, feet?: number): void;
+  turn(d: number): void;
+  step(dt: number): void;
+}
+
+export class Walker<B extends WalkerBody = ReferenceController> {
+  /** The character controller: the walker's body and its rules. */
+  readonly body: B;
   /** −1..1 each, from the input layer's intent; `turn` clockwise positive. */
   readonly input = { forward: 0, right: 0, turn: 0, run: true, jump: false };
   /** The one height function as the scene shows it: null where nothing is known yet. */
@@ -84,8 +107,17 @@ export class Walker {
   private prevHeading = 0;
   private prevGround = 0;
 
-  constructor(readonly radius: number) {
-    this.body = new CharacterController(radius, {
+  /**
+   * `controller` builds the walker's controller on the ground the walker gives it; the reference
+   * controller by default.
+   */
+  constructor(
+    readonly radius: number,
+    controller?: (ground: CharacterGround) => B,
+  ) {
+    const make =
+      controller ?? ((g: CharacterGround) => new ReferenceController(radius, g) as unknown as B);
+    this.body = make({
       height: (d) => this.groundAt(d),
       water: (d) => this.waterAt?.(d) ?? null,
       layers: (d, feet, reach) => {
@@ -239,7 +271,7 @@ export class WalkerFigure {
   }
 
   /** Places the figure at the walker's feet, facing its heading. */
-  place(walker: Walker, eye: Readonly<Vec3d>): void {
+  place(walker: Walker<WalkerBody>, eye: Readonly<Vec3d>): void {
     this.feet.copy(walker.renderSpot).scale(walker.radius + Math.max(0, walker.renderGround));
     // A small bob while moving, on the stride.
     if (walker.speed > 0.05)

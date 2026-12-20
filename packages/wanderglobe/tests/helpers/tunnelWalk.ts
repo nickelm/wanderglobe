@@ -7,7 +7,7 @@
  * the seed's walk in `tools/tunnelWalk.preview.ts`.
  */
 import { Vec3d } from '../../src/core/vec3d';
-import { CharacterController } from '../../src/reference/controller';
+import { ReferenceController } from '../../src/reference/controller';
 import { linePlanes, onLine } from '../../src/world/edits/ground';
 import { localFrame } from '../../src/world/edits/frame';
 import { tunnelDirection, tunnelFloor } from '../../src/world/networks/tunnels';
@@ -60,7 +60,7 @@ export function tunnelPath(t: TunnelRecord): { p: Vec3d[]; s: number[] } {
  * `lead` m ahead, `dt` s a step, for at most `maxSeconds`.
  */
 export function walkTunnel(
-  body: CharacterController,
+  body: ReferenceController,
   t: TunnelRecord,
   R: number,
   opts: { dt?: number; lead?: number; maxSeconds?: number; run?: boolean } = {},
