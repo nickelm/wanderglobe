@@ -4,7 +4,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 2, Walkable World
 
-**Next: WP-2.115, `KinematicBody` and Nornir's character rules** (D-683, D-717; `docs/build-order.md`, at its top), then WP-2.116, the engine's publishing to npm and its profiles (P-049, WP-2.136 to WP-2.141, added 2026-12-20 directly after the split; whether before the slice is D-797), and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781.
+**Next: WP-2.115, `KinematicBody` and Nornir's character rules** (D-683, D-717; `docs/build-order.md`, at its top), then WP-2.116, the engine's publishing to npm and its profiles (P-049, WP-2.136 to WP-2.141, added 2026-12-20 directly after the split, before the slice, D-797), and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781.
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
@@ -178,7 +178,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **P-049, D-788** to **D-797** the engine's publishing to npm and its profiles (2026-12-20; D-782 to D-787 hold, Niklas's request of that day): the internal surface to zero through an `Engine` façade and `openWorld` before the first publish (D-788); the scope, recommended `@nickelm`, and the workspace taking the published name (D-789); the build's source condition, assets as files and generated model index (D-790); three.js as a peer, `webgpu` optional (D-791); the license, recommended MIT (D-792); third-party content and `THIRD_PARTY.md` (D-793); the profiles' interface and the minimal air profile (D-794); the world file (D-795); CI's `package` job on lavapipe and the later release path (D-796); the packages before the slice (D-797). Recommended: as written in P-049.
+- [x] **P-049, D-782 to D-797** the engine's publishing to npm and its profiles: D-782 to D-787 decided in Niklas's request of 2026-12-20; D-788 to D-797 accepted as recommended the same day ("Accept and merge"): the internal surface to zero through `Engine` and `openWorld`, the scope `@nickelm` (npm account to confirm), MIT, the packages before the slice. WP-2.136 to WP-2.141 follow WP-2.116.
 - [ ] **D-762** to **D-765** fields and ridge-and-furrow (WP-2.64a, 2026-12-18): the ridges as a lift of the finest drawn level with its twin in the facets, not an edit-stack operator, until the meso band (D-762); the field systems' traditions per interim style and the coarse-slope thresholds (D-763); the lines that split a furlong, their clearances and at most two per cell (D-764); the furlong table's 2.4 km reach and its place in the towns' ground buffer, the terrain's fragment stage being at 16 textures and 8 storage buffers (D-765).
 - [ ] **D-736** to **D-739** the torn mouths (WP-2.133, 2026-12-18): a catch hold let go over its gap and a free end's say only where it is nearest (D-736); the bores' roof, the crown and 2 m from 6 m in (D-737); seed 4's portal beside a hairpin's upper leg, not fixed, options with a retaining wall recommended (D-738); the front kerb a block (D-739). Recommended: as built; D-738 (b) as a small package. The contract's version pin moves to 35 with Niklas's approval (its digests do not move).
 - [ ] **D-730** to **D-733** validation on every world (WP-2.99, 2026-12-17): the build's cheap checks, the record's in a worker and the edits' on the main thread, about 1.5 s with `?checks=0` to leave them out (D-730); the tunnels' grade up to 25.15% from the bore's bound not held under its maximum, fixed with the next generator bump (D-731); P-042's checks on the four seeds and its closure with the failures as known gaps (D-732); P-042's budgets, about 9 to 10 s of the 22 s and 4.4 MB of the 40 MB (D-733). Recommended: as built; P-042 closes on Niklas's word, the G14's cold build to confirm the time.
@@ -267,7 +267,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
-- P-049 (P-050 spare), D-782 to D-799, WP-2.136 to WP-2.142: `claude/relaxed-shannon-ttgoxs`, the engine's publishing to npm and its profiles (ground, air, sea), after the engine–game split (P-047), 2026-12-20.
 
 ## Known Gaps
 

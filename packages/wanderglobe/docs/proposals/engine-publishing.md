@@ -302,7 +302,7 @@ WP-2.142 is reserved as a spare. `docs/build-order.md` holds each package's scop
 
 ## Open questions
 
-Each has an open entry in `docs/decision-log.md` with a recommendation.
+Each had an open entry in `docs/decision-log.md` with a recommendation; all were accepted on 2026-12-20 (Decision, below).
 
 1. **How the internal surface ends** (D-788). Recommended: to zero before the first publish, through `Engine` and `openWorld`, rather than a workspace-only entry that lingers.
 2. **The scope** (D-789). Recommended: `@nickelm`, the repository's owner on GitHub, so the name says where the source and the issues are; an npm organization can follow, and at 0.x a rename is cheap. Niklas confirms the npm account.
@@ -319,4 +319,4 @@ D-798 and D-799 are spares.
 
 ## Decision
 
-Niklas decided on 2026-12-20, in the request: the engine is prepared for publishing to npm as `@<scope>/wanderglobe`, apps in this repository keep the workspace, and nothing is published until a dry run succeeds (D-782); the published API is the exports map's documented entries, Nornir's needs included, built as ESM with declarations and documented asset loading (D-783); engine profiles as Section 9 states them, with only the ground profile and a minimal air profile built now (D-784); the CLI with `bake` and a preview command (D-785); Changesets from 0.1.0, with 0.x minor releases free to break the API (D-786); the README, the minimal viewer, the CI with its dry run, and an open-source license with the third-party content checked (D-787). The packages join the build order directly after the split. The choices left open are D-788 to D-797, each with a recommendation.
+Niklas decided on 2026-12-20, in the request: the engine is prepared for publishing to npm as `@<scope>/wanderglobe`, apps in this repository keep the workspace, and nothing is published until a dry run succeeds (D-782); the published API is the exports map's documented entries, Nornir's needs included, built as ESM with declarations and documented asset loading (D-783); engine profiles as Section 9 states them, with only the ground profile and a minimal air profile built now (D-784); the CLI with `bake` and a preview command (D-785); Changesets from 0.1.0, with 0.x minor releases free to break the API (D-786); the README, the minimal viewer, the CI with its dry run, and an open-source license with the third-party content checked (D-787). The packages join the build order directly after the split. The choices left open, D-788 to D-797, were accepted as recommended the same day (Niklas: "Accept and merge"): the internal surface goes to zero through `Engine` and `openWorld`; the scope is `@nickelm`, the workspace taking the name `@nickelm/wanderglobe`, with the npm account to be confirmed before the first publish; MIT for the engine, with the copyright holder's confirmation of the right to license it before the first publish; and the packages run before the gameplay slice.
