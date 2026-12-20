@@ -44,8 +44,8 @@ export async function importWorld(page, app, prefix) {
           r.onsuccess = () => resolve(r.result);
           r.onerror = () => reject(r.error);
         });
-      // The database of worldgen/worldStore.ts.
-      // DB_NAME and DB_VERSION of src/world/worldStore.ts, with the same object stores.
+      // DB_NAME and DB_VERSION of src/world/worldStore.ts, with the stores the app opens: the
+      // world cache and the game's saves (Nornir's SAVE_STORE, which its WorldStore names).
       const open = indexedDB.open('wanderglobe-worlds', 2);
       open.onupgradeneeded = () => {
         const db = open.result;

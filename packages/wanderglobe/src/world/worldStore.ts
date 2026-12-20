@@ -1,5 +1,5 @@
 /**
- * IndexedDB persistence of generated worlds and of the saves that walk them.
+ * IndexedDB persistence of generated worlds, and the object stores a game keeps beside them.
  *
  * A record holds everything needed to show a world again without
  * regenerating it: the tectonic world, the eroded global height and uplift
@@ -11,11 +11,9 @@
  * resolutions and GENERATOR_VERSION, so any change to generation code that
  * alters output must bump the version.
  *
- * Saves live in a second object store of the same database (SaveStore): a
- * save names its world by seed, parameters, resolutions and generator
- * version, never by a stored world, so it survives a cleared world cache and
- * the world regenerates from its seed. Clearing the world cache leaves the
- * saves alone.
+ * A game keeps its own records (Nornir's saves) in object stores it names in the same database
+ * (`GameStore`, WP-2.116, D-685): the engine creates them beside the world cache and knows
+ * nothing of what they hold. Clearing the world cache leaves them alone.
  */
 import { hashString64 } from '../core/rng';
 import type { GraphWorld } from './worldBuild';
@@ -24,7 +22,6 @@ import type { StoredSeams } from './networks/seamBake';
 import type { FinishResult } from './finishWorld';
 import type { PlanetParams } from './params';
 import type { World } from './pipeline';
-import type { WeatherPreset } from './weather/presets';
 
 /**
  * Bump whenever generation output changes, so cached worlds are regenerated. 38: the terraces
@@ -93,11 +90,21 @@ import type { WeatherPreset } from './weather/presets';
  */
 export const GENERATOR_VERSION = 38;
 
-/** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
+/**
+ * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the
+ * worlds only; version 2 added the saves, which Nornir names since WP-2.116 (D-685), so a
+ * database written before keeps its layout.
+ */
 export const DB_NAME = 'wanderglobe-worlds';
 export const DB_VERSION = 2;
+/** The world cache's object store; a game may not name it. */
 const STORE = 'worlds';
-const SAVES = 'saves';
+
+/** An object store a game names in the world database: its name and its records' key path. */
+export interface GameStoreSpec {
+  readonly name: string;
+  readonly keyPath: string;
+}
 
 export interface StoredWorld {
   key: string;
@@ -138,18 +145,87 @@ function request<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** Opens the database, creating the object stores a version lacks (1 had the worlds only). */
-function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+/**
+ * Opens the database at `version` (the one it has when undefined), creating the world cache and
+ * the game's stores a version lacks.
+ */
+function openAt(
+  factory: IDBFactory,
+  version: number | undefined,
+  stores: readonly GameStoreSpec[],
+): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const r = factory.open(DB_NAME, DB_VERSION);
+    const r = version === undefined ? factory.open(DB_NAME) : factory.open(DB_NAME, version);
     r.onupgradeneeded = () => {
       const db = r.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
-      if (!db.objectStoreNames.contains(SAVES)) db.createObjectStore(SAVES, { keyPath: 'id' });
+      for (const s of stores) {
+        if (!db.objectStoreNames.contains(s.name))
+          db.createObjectStore(s.name, { keyPath: s.keyPath });
+      }
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
+}
+
+/**
+ * Opens the database with the world cache and `stores`. A database of DB_VERSION or older
+ * gains what it lacks at DB_VERSION, as before; one that still lacks a store a game names
+ * (opened first by a page that did not name it) gains it at the next version, and a database
+ * past DB_VERSION opens at its own.
+ */
+async function openDatabase(
+  factory: IDBFactory,
+  stores: readonly GameStoreSpec[],
+): Promise<IDBDatabase> {
+  let db = await openAt(factory, DB_VERSION, stores).catch((err: unknown) => {
+    if ((err as { name?: unknown } | null)?.name === 'VersionError')
+      return openAt(factory, undefined, stores);
+    throw err;
+  });
+  if (stores.some((s) => !db.objectStoreNames.contains(s.name))) {
+    const next = db.version + 1;
+    db.close();
+    db = await openAt(factory, next, stores);
+  }
+  return db;
+}
+
+/**
+ * One lazily opened connection. It closes when another page raises the version, so that
+ * upgrade is not blocked, and opens again at the next use.
+ */
+class Connection {
+  private db: Promise<IDBDatabase> | null = null;
+
+  constructor(
+    private readonly factory: IDBFactory,
+    private readonly stores: readonly GameStoreSpec[],
+  ) {}
+
+  open(): Promise<IDBDatabase> {
+    if (!this.db) {
+      const opening = openDatabase(this.factory, this.stores).then((db) => {
+        db.onversionchange = () => {
+          db.close();
+          if (this.db === opening) this.db = null;
+        };
+        return db;
+      });
+      opening.catch(() => {
+        if (this.db === opening) this.db = null;
+      });
+      this.db = opening;
+    }
+    return this.db;
+  }
+
+  /** Closes once the transactions under way finish. */
+  close(): void {
+    void this.db?.then((db) => db.close()).catch(() => undefined);
+    this.db = null;
+  }
 }
 
 function complete(tx: IDBTransaction): Promise<void> {
@@ -161,15 +237,20 @@ function complete(tx: IDBTransaction): Promise<void> {
 }
 
 export class WorldStore {
-  private db: Promise<IDBDatabase> | null = null;
+  private readonly connection: Connection;
   private closed = false;
 
-  /** `factory` defaults to the global indexedDB; tests pass fake-indexeddb. */
-  constructor(private readonly factory: IDBFactory = indexedDB) {}
+  /**
+   * `factory` defaults to the global indexedDB; tests pass fake-indexeddb. `gameStores` are the
+   * stores a game names (`GameStore`), created with the world cache whichever opens the
+   * database first, so a new database has the same layout as one an older build wrote.
+   */
+  constructor(factory: IDBFactory = indexedDB, gameStores: readonly GameStoreSpec[] = []) {
+    this.connection = new Connection(factory, gameStores);
+  }
 
   private open(): Promise<IDBDatabase> {
-    this.db ??= openDatabase(this.factory);
-    return this.db;
+    return this.connection.open();
   }
 
   async load(key: string): Promise<StoredWorld | null> {
@@ -208,112 +289,65 @@ export class WorldStore {
    */
   close(): void {
     this.closed = true;
-    void this.db?.then((db) => db.close()).catch(() => undefined);
+    this.connection.close();
   }
 
-  /** Empties the world cache; the saves stay. */
+  /** Empties the world cache; a game's stores stay. */
   async clear(): Promise<void> {
     const db = await this.open();
     await request(db.transaction(STORE, 'readwrite').objectStore(STORE).clear());
   }
 }
 
-// ---- Saves
-
-/** Bump when the shape of SaveRecord changes; older saves are then migrated or refused. */
-export const SAVE_FORMAT = 1;
-/** The one profile until profiles arrive (D-047: a profile holds a world and its characters). */
-export const DEFAULT_PROFILE = 'default';
-
 /**
- * One saved game: which world, where the character stands and when. Everything else (the
- * calendar's epoch, the weather's state, the world's graph) follows from the world's seed.
+ * An object store a game names in the world database (WP-2.116, D-685): plain records the
+ * engine neither reads nor clears, keyed by `spec.keyPath`. The store is created with the world
+ * cache, and a database that lacks it gains it at its next version, so a name once used keeps
+ * its records across builds. A game that wants its stores in a new database at DB_VERSION
+ * passes the same specs to its `WorldStore`.
  */
-export interface SaveRecord {
-  /** Unique; the store's key. */
-  id: string;
-  format: number;
-  /** Shown in the list; the player's choice. */
-  name: string;
-  /** The profile that holds the world (D-047). */
-  profile: string;
-  /** The world: enough to find it in the cache or regenerate it from its seed. */
-  world: {
-    params: PlanetParams;
-    /** The coarse (tectonic) and global grid resolutions the world was built at. */
-    tectonicN: number;
-    globalN: number;
-    /** GENERATOR_VERSION when the save was written; another one may give another world. */
-    generatorVersion: number;
-  };
-  /** The character's state; phase 5 adds class, level and gear. */
-  character: {
-    /** On the ground, planet-centered, float64 meters (CLAUDE.md, rule 3). */
-    position: [number, number, number];
-    /** Radians clockwise from north. */
-    heading: number;
-  };
-  /** World time (s since the world's epoch). */
-  worldTime: number;
-  /** The weather preset the walk had. */
-  weather: WeatherPreset;
-  /** When the save was written: seconds since the Unix epoch. */
-  savedAt: number;
-}
-
-/** The cache key of a save's world under the current generator. */
-export function saveWorldKey(save: Pick<SaveRecord, 'world'>): string {
-  return worldKey(save.world.params, save.world.tectonicN, save.world.globalN);
-}
-
-/** Whether a save was written by another generator, so its world may have changed under it. */
-export function saveIsStale(save: Pick<SaveRecord, 'world'>): boolean {
-  return save.world.generatorVersion !== GENERATOR_VERSION;
-}
-
-/** A new id: the time in base 36 and a counter, unique within a session and sorted by time. */
-let saveCounter = 0;
-export function newSaveId(nowSeconds: number): string {
-  saveCounter = (saveCounter + 1) % 1296;
-  return `${Math.floor(nowSeconds * 1000).toString(36)}-${saveCounter.toString(36).padStart(2, '0')}`;
-}
-
-export class SaveStore {
-  private db: Promise<IDBDatabase> | null = null;
+export class GameStore<T> {
+  private readonly connection: Connection;
 
   /** `factory` defaults to the global indexedDB; tests pass fake-indexeddb. */
-  constructor(private readonly factory: IDBFactory = indexedDB) {}
-
-  private open(): Promise<IDBDatabase> {
-    this.db ??= openDatabase(this.factory);
-    return this.db;
+  constructor(
+    readonly spec: GameStoreSpec,
+    factory: IDBFactory = indexedDB,
+  ) {
+    if (spec.name === STORE) throw new Error(`The object store "${STORE}" is the world cache's.`);
+    this.connection = new Connection(factory, [spec]);
   }
 
-  async put(save: SaveRecord): Promise<void> {
-    const db = await this.open();
-    const tx = db.transaction(SAVES, 'readwrite');
-    tx.objectStore(SAVES).put(save);
+  /** Writes `record`, replacing one of the same key. */
+  async put(record: T): Promise<void> {
+    const db = await this.connection.open();
+    const tx = db.transaction(this.spec.name, 'readwrite');
+    tx.objectStore(this.spec.name).put(record);
     await complete(tx);
   }
 
-  async get(id: string): Promise<SaveRecord | null> {
-    const db = await this.open();
-    const rec = (await request(db.transaction(SAVES).objectStore(SAVES).get(id))) as
-      SaveRecord | undefined;
-    return rec && rec.format === SAVE_FORMAT ? rec : null;
+  /** The record under `key`, or null. */
+  async get(key: IDBValidKey): Promise<T | null> {
+    const db = await this.connection.open();
+    const store = db.transaction(this.spec.name).objectStore(this.spec.name);
+    return ((await request(store.get(key))) as T | undefined) ?? null;
   }
 
-  /** The saves of a profile, newest first; records of another format are left out. */
-  async list(profile = DEFAULT_PROFILE): Promise<SaveRecord[]> {
-    const db = await this.open();
-    const all = (await request(db.transaction(SAVES).objectStore(SAVES).getAll())) as SaveRecord[];
-    return all
-      .filter((s) => s.format === SAVE_FORMAT && s.profile === profile)
-      .sort((a, b) => b.savedAt - a.savedAt);
+  /** Every record, in key order. */
+  async getAll(): Promise<T[]> {
+    const db = await this.connection.open();
+    const store = db.transaction(this.spec.name).objectStore(this.spec.name);
+    return (await request(store.getAll())) as T[];
   }
 
-  async delete(id: string): Promise<void> {
-    const db = await this.open();
-    await request(db.transaction(SAVES, 'readwrite').objectStore(SAVES).delete(id));
+  async delete(key: IDBValidKey): Promise<void> {
+    const db = await this.connection.open();
+    const store = db.transaction(this.spec.name, 'readwrite').objectStore(this.spec.name);
+    await request(store.delete(key));
+  }
+
+  /** Closes the connection once the transactions under way finish; a later call opens it again. */
+  close(): void {
+    this.connection.close();
   }
 }

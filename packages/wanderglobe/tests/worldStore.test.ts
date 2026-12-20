@@ -6,17 +6,12 @@ import { generateWorld } from '../src/world/pipeline';
 import {
   DB_NAME,
   DB_VERSION,
-  DEFAULT_PROFILE,
+  GameStore,
   GENERATOR_VERSION,
-  newSaveId,
-  SAVE_FORMAT,
-  SaveStore,
-  saveIsStale,
-  saveWorldKey,
   WorldStore,
   worldKey,
 } from '../src/world/worldStore';
-import type { SaveRecord, StoredWorld } from '../src/world/worldStore';
+import type { GameStoreSpec, StoredWorld } from '../src/world/worldStore';
 import type { FinishResult } from '../src/world/finishWorld';
 import { Vec3d } from '../src/core/vec3d';
 import { decodeSeams, encodeSeams } from '../src/world/edits/seams';
@@ -126,71 +121,73 @@ describe('WorldStore', () => {
   });
 });
 
-describe('SaveStore', () => {
-  const save = (over: Partial<SaveRecord> = {}): SaveRecord => ({
-    id: newSaveId(over.savedAt ?? 100),
-    format: SAVE_FORMAT,
-    name: 'By the river',
-    profile: DEFAULT_PROFILE,
-    world: {
-      params: { ...DEFAULT_PLANET_PARAMS, seed: 'amber' },
-      tectonicN: 256,
-      globalN: 1024,
-      generatorVersion: GENERATOR_VERSION,
-    },
-    character: { position: [1.25e5, 3.5e5, -4.75e5], heading: 1.1 },
-    worldTime: 2 * 86_400 + 37_800.5,
-    weather: 'rain',
-    savedAt: 100,
-    ...over,
+/** The database's version and its object stores with their key paths, as a page finds them. */
+async function layout(factory: IDBFactory): Promise<{ version: number; stores: string[] }> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = factory.open(DB_NAME);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+  const names = [...db.objectStoreNames];
+  const tx = db.transaction(names);
+  const stores = names.map((n) => `${n}:${String(tx.objectStore(n).keyPath)}`);
+  const version = db.version;
+  db.close();
+  return { version, stores };
+}
+
+// The object stores a game names in the world database (WP-2.116, D-685); Nornir's saves and
+// their compatibility with the saves written before the move are tested in apps/nornir.
+describe('GameStore', () => {
+  const NOTES: GameStoreSpec = { name: 'notes', keyPath: 'id' };
+  interface Note {
+    id: string;
+    text: string;
+    at: [number, number, number];
+  }
+
+  it('round-trips records, lists them in key order, and deletes', async () => {
+    const notes = new GameStore<Note>(NOTES, new IDBFactory());
+    const b: Note = { id: 'b', text: 'second', at: [0.1 + 0.2, 499_999.000001, -1 / 3] };
+    const a: Note = { id: 'a', text: 'first', at: [1, 2, 3] };
+    await notes.put(b);
+    await notes.put(a);
+    expect(await notes.get('b')).toEqual(b);
+    expect(await notes.get('missing')).toBeNull();
+    expect((await notes.getAll()).map((n) => n.id)).toEqual(['a', 'b']);
+    await notes.put({ ...a, text: 'renamed' });
+    expect((await notes.get('a'))!.text).toBe('renamed');
+    await notes.delete('a');
+    expect(await notes.getAll()).toEqual([b]);
   });
 
-  it('round-trips a save, lists newest first per profile, and deletes', async () => {
-    const saves = new SaveStore(new IDBFactory());
-    const a = save({ savedAt: 100 });
-    const b = save({ savedAt: 200, name: 'Second' });
-    const other = save({ savedAt: 300, profile: 'someone-else' });
-    for (const s of [a, b, other]) await saves.put(s);
-    expect(await saves.get(a.id)).toEqual(a);
-    expect((await saves.list()).map((s) => s.id)).toEqual([b.id, a.id]);
-    expect((await saves.list('someone-else')).map((s) => s.id)).toEqual([other.id]);
-    await saves.put({ ...a, name: 'Renamed', savedAt: 400 });
-    expect((await saves.list()).map((s) => s.name)).toEqual(['Renamed', 'Second']);
-    await saves.delete(a.id);
-    expect(await saves.get(a.id)).toBeNull();
-    expect((await saves.list()).map((s) => s.id)).toEqual([b.id]);
+  it("may not take the world cache's name", () => {
+    expect(() => new GameStore({ name: 'worlds', keyPath: 'id' }, new IDBFactory())).toThrow();
   });
 
-  it('keeps the float64 position and the world exactly', async () => {
-    const saves = new SaveStore(new IDBFactory());
-    const s = save({ character: { position: [0.1 + 0.2, 499_999.000001, -1 / 3], heading: -2 } });
-    await saves.put(s);
-    const back = (await saves.get(s.id))!;
-    expect(back.character.position).toEqual([0.1 + 0.2, 499_999.000001, -1 / 3]);
-    expect(saveWorldKey(back)).toBe(worldKey(s.world.params, 256, 1024));
-    expect(saveIsStale(back)).toBe(false);
-    expect(saveIsStale({ world: { ...back.world, generatorVersion: GENERATOR_VERSION - 1 } })).toBe(
-      true,
-    );
-  });
-
-  it('leaves out saves of another format', async () => {
-    const saves = new SaveStore(new IDBFactory());
-    const old = save({ format: SAVE_FORMAT + 1 });
-    await saves.put(old);
-    expect(await saves.get(old.id)).toBeNull();
-    expect(await saves.list()).toEqual([]);
+  it('creates its store beside the worlds at DB_VERSION, whichever opens first', async () => {
+    for (const first of ['worlds', 'game'] as const) {
+      const factory = new IDBFactory();
+      const worlds = new WorldStore(factory, [NOTES]);
+      const notes = new GameStore<Note>(NOTES, factory);
+      if (first === 'worlds') await worlds.keys();
+      await notes.put({ id: 'x', text: '', at: [0, 0, 0] });
+      await worlds.keys();
+      expect(await layout(factory)).toEqual({
+        version: DB_VERSION,
+        stores: ['notes:id', 'worlds:key'],
+      });
+    }
   });
 
   it('survives a cleared world cache, which keeps clearing the worlds', async () => {
     const factory = new IDBFactory();
-    const worlds = new WorldStore(factory);
-    const saves = new SaveStore(factory);
-    const s = save();
-    await saves.put(s);
-    const key = saveWorldKey(s);
+    const worlds = new WorldStore(factory, [NOTES]);
+    const notes = new GameStore<Note>(NOTES, factory);
+    const n: Note = { id: 'n', text: 'kept', at: [4, 5, 6] };
+    await notes.put(n);
     await worlds.save({
-      key,
+      key: 'w',
       version: GENERATOR_VERSION,
       savedAt: 1,
       tectonic: generateWorld(DEFAULT_PLANET_PARAMS, { resolution: 4 }),
@@ -201,13 +198,13 @@ describe('SaveStore', () => {
         finish: {} as FinishResult,
       },
     });
-    expect(await worlds.keys()).toEqual([key]);
+    expect(await worlds.keys()).toEqual(['w']);
     await worlds.clear();
     expect(await worlds.keys()).toEqual([]);
-    expect(await saves.get(s.id)).toEqual(s);
+    expect(await notes.get('n')).toEqual(n);
   });
 
-  it('adds the saves to a database of version 1 without losing its worlds', async () => {
+  it('adds its store to a database of version 1 without losing its worlds', async () => {
     const factory = new IDBFactory();
     const v1 = await new Promise<IDBDatabase>((resolve, reject) => {
       const r = factory.open(DB_NAME, 1);
@@ -222,16 +219,33 @@ describe('SaveStore', () => {
       tx.onerror = () => reject(tx.error);
     });
     v1.close();
-    const saves = new SaveStore(factory);
-    const s = save();
-    await saves.put(s);
-    expect(await saves.list()).toEqual([s]);
+    const notes = new GameStore<Note>(NOTES, factory);
+    await notes.put({ id: 'n', text: '', at: [0, 0, 0] });
+    expect(await notes.getAll()).toHaveLength(1);
     expect(await new WorldStore(factory).keys()).toEqual(['old-world']);
     expect(DB_VERSION).toBe(2);
+    expect((await layout(factory)).version).toBe(2);
   });
 
-  it('gives distinct ids within one second', () => {
-    const ids = new Set(Array.from({ length: 50 }, () => newSaveId(1_700_000_000.25)));
-    expect(ids.size).toBe(50);
+  it('gains its store at the next version in a database opened without it', async () => {
+    const factory = new IDBFactory();
+    // A page that names no store (an engine tool) creates the database and stays open.
+    const worlds = new WorldStore(factory);
+    await worlds.save({
+      key: 'w',
+      version: GENERATOR_VERSION,
+      savedAt: 1,
+    } as unknown as StoredWorld);
+    expect(await layout(factory)).toEqual({ version: DB_VERSION, stores: ['worlds:key'] });
+    const notes = new GameStore<Note>(NOTES, factory);
+    await notes.put({ id: 'n', text: 'late', at: [0, 0, 0] });
+    expect(await layout(factory)).toEqual({
+      version: DB_VERSION + 1,
+      stores: ['notes:id', 'worlds:key'],
+    });
+    // The world store's connection gave way to the upgrade and opens again, past DB_VERSION.
+    expect(await worlds.keys()).toEqual(['w']);
+    expect(await new WorldStore(factory, [NOTES]).keys()).toEqual(['w']);
+    expect((await notes.get('n'))!.text).toBe('late');
   });
 });
