@@ -1308,6 +1308,8 @@ D-318: `prop-karst-tower`, its far model, the drowned towers and the karst bay's
 
 **Split** (2026-12-08, before it started): the station renders alone are up to five seeds times nine rock families times three distances times two suns, some 270 frames on lavapipe and a review of their own, so the package runs in two parts.
 
+**Signed off** 2026-12-20 (Niklas: "Sign off as it is, thanks! The hedges are fine. Let's proceed."): the fix pass as built; D-769 to D-772 stay open. Left as known weaknesses: the wall courses read slightly regular from 10 to 20 m, the rubble is simple, the far hedge is plain green; the G14's frame and GPU times not yet measured.
+
 #### WP-2.68a Karst towers out; the seeds, maps and costs
 
 The towers, their far model, the drowned towers and the karst bay's crowding removed (`src/world/props.ts`, `src/data/models/prop-karst-tower*.json`, `src/render/world/props/propLayer.ts`, the callers that pass the karst bay's wonders, `tests/props.test.ts`, `docs/visual-style.md`); nothing stands where a tower stood. `tools/geology.preview.ts` confirms the five benchmark seeds on their eroded worlds (continents, rock and province shares, the land the towers stood on) and writes the eroded grid's rock and province maps (`MODES=lithology` in `npm run maps` draws the coarse world's); the cost table's baseline: the level-6 kernel's time on lavapipe and the size of the rock data held today. **Done when:** no karst tower on five seeds; the seeds' table, the maps and the cost table in `tools/out/wp268/`.
