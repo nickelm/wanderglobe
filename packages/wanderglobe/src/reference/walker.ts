@@ -21,8 +21,8 @@ import type { PlanetLighting } from '../render/world/lighting/planetLighting';
 import { indoorModelMaterial } from '../render/world/infra/tunnelLayer';
 import type { IndoorLight } from '../render/world/infra/tunnelLayer';
 import { localFrame } from '../world/edits/frame';
-import { CHARACTER_TUNING, CharacterController } from '../game/character/controller';
-import type { CharacterColumn } from '../game/character/controller';
+import { CHARACTER_TUNING, CharacterController } from './controller';
+import type { CharacterColumn } from './controller';
 import { castShadows } from '../render/world/lighting/objectShadow';
 
 /** Turning speed on the keys (rad/s): the controller's. */

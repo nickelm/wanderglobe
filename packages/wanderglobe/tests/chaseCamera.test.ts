@@ -7,7 +7,7 @@ import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { localFrame } from '../src/world/edits/frame';
 import { ChaseCamera, MIN_PULL } from '../src/render/world/camera/chaseCamera';
-import { WALKER_RIG } from '../src/app/walker';
+import { WALKER_RIG } from '../src/reference/walker';
 
 const R = 500_000;
 const spot = latLonToDirection(10 * DEG, 20 * DEG);

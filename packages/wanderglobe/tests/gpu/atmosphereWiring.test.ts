@@ -13,7 +13,7 @@ import { WeatherFeed } from '../../src/render/weather/weatherFeed';
 import { VOLUMETRIC_QUALITY } from '../../src/render/world/clouds/volumetrics';
 import { WorldScene } from '../../src/render/world/worldScene';
 import { wetnessTarget } from '../../src/render/world/weather/weatherState';
-import { applyAtmosphere, readAtmosphere } from '../../src/app/atmosphereSettings';
+import { applyAtmosphere, readAtmosphere } from '../../src/dev/atmosphereSettings';
 import { RADIUS, syntheticConfig } from '../helpers/weatherWorld';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';

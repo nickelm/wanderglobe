@@ -20,8 +20,8 @@ import {
   portalView,
   resolveGoto,
   viewPose,
-} from '../src/app/places';
-import type { Place } from '../src/app/places';
+} from '../src/dev/places';
+import type { Place } from '../src/dev/places';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
 import { R, sampleAlignments, STRAIGHT, WINDING } from './helpers/tunnelSample';

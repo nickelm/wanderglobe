@@ -66,8 +66,8 @@ import { buildWorld } from '../src/world/worldBuild';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import { wonderStations } from '../src/render/world/camera/observerStations';
 import { testGpu } from '../tests/gpu/device';
-import type { BenchKey, BenchPath } from '../src/app/bench/path';
-import { bearing, pathDuration } from '../src/app/bench/path';
+import type { BenchKey, BenchPath } from '../src/dev/bench/path';
+import { bearing, pathDuration } from '../src/dev/bench/path';
 import { findSpots, WorldSampler } from './landscapeSpots';
 import { previewWorld } from './previewWorld';
 

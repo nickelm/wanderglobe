@@ -14,7 +14,7 @@ import {
   parseForestPaint,
   setForestPaint,
 } from '../src/render/world/forest/forestPaint';
-import { BENCH_LAYERS } from '../src/app/bench/benchStats';
+import { BENCH_LAYERS } from '../src/dev/bench/benchStats';
 
 describe('vegetation in the paint', () => {
   it('chains the leaf clusters into the shell’s finest clump', () => {

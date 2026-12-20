@@ -7,7 +7,7 @@
  * the seed's walk in `tools/tunnelWalk.preview.ts`.
  */
 import { Vec3d } from '../../src/core/vec3d';
-import { CharacterController } from '../../src/game/character/controller';
+import { CharacterController } from '../../src/reference/controller';
 import { linePlanes, onLine } from '../../src/world/edits/ground';
 import { localFrame } from '../../src/world/edits/frame';
 import { tunnelDirection, tunnelFloor } from '../../src/world/networks/tunnels';

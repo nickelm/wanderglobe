@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { TURN_RATE, Walker } from '../src/app/walker';
+import { TURN_RATE, Walker } from '../src/reference/walker';
 
 const R = 500_000;
 const target = () => ({

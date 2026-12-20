@@ -32,7 +32,7 @@ import { tileKeyString, tileForDirection, TILE_BORDER, TILE_STRIDE, TILE_TEXELS 
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { canopySeed, cellHash, hashBits } from '../src/world/canopy';
 import { hamletStart } from '../src/world/graph/graph';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';

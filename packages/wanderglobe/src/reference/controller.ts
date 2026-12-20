@@ -32,8 +32,8 @@
  * Speeds and limits are tuning values for feel (P-019's table and crossing times set them in
  * WP-2.24).
  */
-import { Vec3d } from '../../core/vec3d';
-import { localFrame } from '../../world/edits/frame';
+import { Vec3d } from '../core/vec3d';
+import { localFrame } from '../world/edits/frame';
 
 const DEG = Math.PI / 180;
 

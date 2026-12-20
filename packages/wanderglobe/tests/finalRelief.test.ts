@@ -9,7 +9,7 @@ import { TILE_BORDER, TILE_SAMPLES, TILE_STRIDE, tileSampleDirection } from '../
 import type { TileKey } from '../src/core/tiles';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { placeRegistry, placesOf, resolveGoto } from '../src/app/places';
+import { placeRegistry, placesOf, resolveGoto } from '../src/dev/places';
 import {
   applyFinalRelief,
   FINAL_RELIEF_KINDS,

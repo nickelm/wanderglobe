@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOT = join(__dirname, '..');
+const ROOT = join(__dirname, '..', '..', '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', 'out', 'coverage']);
 const TEXT = /\.(ts|js|mjs|json|html|css|md|yml|yaml|py|c|txt)$/;
 

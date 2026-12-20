@@ -20,8 +20,8 @@ import { MAX_TILE_LEVEL, tileForDirection, tileKeyString } from '../src/core/til
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import type { Vec3d } from '../src/core/vec3d';
-import { CharacterController } from '../src/game/character/controller';
-import { WALKER_INSET } from '../src/app/walker';
+import { CharacterController } from '../src/reference/controller';
+import { WALKER_INSET } from '../src/reference/walker';
 import { dataTileFor, facetSampler } from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';

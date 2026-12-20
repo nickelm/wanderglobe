@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { appearance, APPEAR_DISTANCES, meshSpacing } from '../src/app/bench/appearance';
-import { benchInterest, pathRoute } from '../src/app/bench/interestBench';
-import type { BenchPath } from '../src/app/bench/path';
+import { appearance, APPEAR_DISTANCES, meshSpacing } from '../src/dev/bench/appearance';
+import { benchInterest, pathRoute } from '../src/dev/bench/interestBench';
+import type { BenchPath } from '../src/dev/bench/path';
 import { Vec3d } from '../src/core/vec3d';
 import { offsetPoint } from '../src/world/edits/frame';
 import {

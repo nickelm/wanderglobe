@@ -35,7 +35,7 @@ import {
 } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { Biome } from '../src/world/biomes';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { offsetPoint } from '../src/world/edits/frame';

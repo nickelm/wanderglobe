@@ -18,7 +18,7 @@ import {
 } from '../src/render/world/ground/coverPaint';
 import { coverGeometry, ROOTED_KINDS } from '../src/render/world/ground/groundCoverLayer';
 import { CARPET_WATER } from '../src/render/world/ground/groundRoots';
-import { BENCH_LAYERS } from '../src/app/bench/benchStats';
+import { BENCH_LAYERS } from '../src/dev/bench/benchStats';
 import { Biome } from '../src/world/biomes';
 import { CANOPY_THRESHOLD } from '../src/world/canopy';
 import {

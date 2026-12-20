@@ -28,19 +28,19 @@ import {
 } from 'three/webgpu';
 import { attribute, dot, float, max, mix, normalize, uniform, vec3 } from 'three/tsl';
 import GUI from 'lil-gui';
-import { buildModel } from '../render/common/models/builder';
-import type { BuiltModel } from '../render/common/models/builder';
-import { MODEL_SPECS } from '../render/common/models/library';
-import { SCHEMES } from '../render/common/models/palettes';
-import { MODEL_BUDGETS } from '../render/common/models/spec';
-import { modelGeometry } from '../render/common/models/threeModel';
+import { buildModel } from '../../render/common/models/builder';
+import type { BuiltModel } from '../../render/common/models/builder';
+import { MODEL_SPECS } from '../../render/common/models/library';
+import { SCHEMES } from '../../render/common/models/palettes';
+import { MODEL_BUDGETS } from '../../render/common/models/spec';
+import { modelGeometry } from '../../render/common/models/threeModel';
 import {
   isOnWebGpuBackend,
   probeWebGpu,
   requestRendererDevice,
   showFatalError,
   showWebGpuRequired,
-} from '../render/common/webgpuSupport';
+} from '../../render/common/webgpuSupport';
 
 const PALE_SKY = '#C9D8E3';
 

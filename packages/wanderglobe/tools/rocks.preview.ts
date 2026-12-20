@@ -39,7 +39,7 @@ import { tileKey, tileKeyString, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '.
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { Biome, TileCover } from '../src/world/biomes';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { habitabilityAt } from '../src/render/common/habitabilityTexture';

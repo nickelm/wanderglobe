@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { onPageClose } from '../src/app/pageClose';
-import { AlignmentPool } from '../src/workers/alignmentPool';
+import { AlignmentPool } from 'wanderglobe/internal/workers/alignmentPool';
 import type { PageCloseTarget } from '../src/app/pageClose';
 
 /** A window stand-in that hands out `pagehide` events. */

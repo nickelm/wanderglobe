@@ -13,7 +13,7 @@ import { rng } from '../../src/core/rng';
 import { MAX_TILE_LEVEL, tileForDirection, tileKeyString } from '../../src/core/tiles';
 import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
-import { CHARACTER_TUNING, CharacterController } from '../../src/game/character/controller';
+import { CHARACTER_TUNING, CharacterController } from '../../src/reference/controller';
 import { dataTileFor, facetSampler } from '../../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
 import { HeightService, LayeredGround, localFrame, terrainEditsFor } from '../../src/world/edits';

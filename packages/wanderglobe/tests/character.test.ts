@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import type { Vec3d } from '../src/core/vec3d';
-import { CHARACTER_TUNING, CharacterController } from '../src/game/character/controller';
+import { CHARACTER_TUNING, CharacterController } from '../src/reference/controller';
 
 const R = 500_000;
 const start = latLonToDirection(0, 0);

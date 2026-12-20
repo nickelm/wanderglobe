@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { DEG } from '../src/core/units';
-import { placeRegistry } from '../src/app/places';
+import { placeRegistry } from '../src/dev/places';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import {
   findLandformSites,

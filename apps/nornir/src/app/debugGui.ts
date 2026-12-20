@@ -2,14 +2,14 @@
  * lil-gui debug panel: world parameters, generation control, view options, the clock,
  * the map's look, lighting, the atmosphere, GPU self-tests and read-only status values.
  */
-import { RENDER_SCALES } from '../render/common/renderScale';
-import type { RenderScaleSetting } from '../render/common/renderScale';
-import { WEATHER_PRESETS } from '../world/weather/presets';
-import type { WeatherPreset } from '../world/weather/presets';
+import { RENDER_SCALES } from 'wanderglobe/internal/render/common/renderScale';
+import type { RenderScaleSetting } from 'wanderglobe/internal/render/common/renderScale';
+import { WEATHER_PRESETS } from 'wanderglobe/internal/world/weather/presets';
+import type { WeatherPreset } from 'wanderglobe/internal/world/weather/presets';
 import GUI from 'lil-gui';
-import type { AtmosphereGuiParams } from './atmosphereSettings';
-import { GRASS_MODES } from '../render/world/ground/grassLayer';
-import type { GrassMode } from '../render/world/ground/grassLayer';
+import type { AtmosphereGuiParams } from 'wanderglobe/internal/dev/atmosphereSettings';
+import { GRASS_MODES } from 'wanderglobe/internal/render/world/ground/grassLayer';
+import type { GrassMode } from 'wanderglobe/internal/render/world/ground/grassLayer';
 
 export interface WorldGuiParams {
   seed: string;
@@ -217,7 +217,7 @@ export interface DebugGuiCallbacks {
 export const RESOLUTIONS = [32, 64, 128, 256] as const;
 /** Global grid sizes; DEFAULT_GLOBAL_RESOLUTION (src/world/params.ts) is the default. */
 export const GLOBAL_RESOLUTIONS = [256, 512, 1024] as const;
-export { DEFAULT_GLOBAL_RESOLUTION } from '../world/params';
+export { DEFAULT_GLOBAL_RESOLUTION } from 'wanderglobe/internal/world/params';
 /** The clock rates the Time folder offers (world seconds per real second). */
 export const TIME_RATES = [0, 1, 4, 16, 64, 256] as const;
 

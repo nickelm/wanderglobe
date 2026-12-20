@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEG } from '../src/core/units';
 import { latLonToDirection } from '../src/core/coords';
-import { placeRegistry, placesOf, resolveGoto } from '../src/app/places';
+import { placeRegistry, placesOf, resolveGoto } from '../src/dev/places';
 import type { Summit } from '../src/world/geology/landformSites';
 import {
   appendReviewPlace,
@@ -12,9 +12,9 @@ import {
   reviewEntryProblem,
   reviewLabel,
   reviewPose,
-} from '../src/app/reviewPlaces';
-import type { ReviewEntry, ReviewFile } from '../src/app/reviewPlaces';
-import committed from '../src/data/reviewPlaces.json';
+} from '../src/dev/reviewPlaces';
+import type { ReviewEntry, ReviewFile } from '../src/dev/reviewPlaces';
+import committed from '../src/dev/reviewPlaces.json';
 
 const R = 500_000;
 const entry = (over: Partial<ReviewEntry>): ReviewEntry => ({

@@ -3,13 +3,13 @@
  * check (src/app/bench/adapter.ts, D-120) on synthetic input.
  */
 import { describe, expect, it } from 'vitest';
-import { adapterFacts, adapterInfoFields, classifyAdapter } from '../src/app/bench/adapter';
+import { adapterFacts, adapterInfoFields, classifyAdapter } from '../src/dev/bench/adapter';
 import {
   largestFlatPane,
   latticePatch,
   PANE_RADIUS,
   PassingCounter,
-} from '../src/app/bench/groundMetrics';
+} from '../src/dev/bench/groundMetrics';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';

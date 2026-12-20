@@ -55,7 +55,7 @@ import {
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { offsetPoint } from '../src/world/edits/frame';
 import { LayeredRock, UNIT_WORDS } from '../src/world/geology/layeredRock';

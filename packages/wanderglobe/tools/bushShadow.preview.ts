@@ -17,9 +17,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { sceneIdle, switchOff } from '../src/app/bench/benchStats';
-import { pathDuration, poseAt } from '../src/app/bench/path';
-import type { BenchPath } from '../src/app/bench/path';
+import { sceneIdle, switchOff } from '../src/dev/bench/benchStats';
+import { pathDuration, poseAt } from '../src/dev/bench/path';
+import type { BenchPath } from '../src/dev/bench/path';
 import { Vec3d } from '../src/core/vec3d';
 import { SHADOW_CASTERS } from '../src/render/world/lighting/objectShadow';
 import { testGpu } from '../tests/gpu/device';

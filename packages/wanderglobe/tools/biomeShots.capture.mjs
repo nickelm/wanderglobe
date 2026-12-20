@@ -47,7 +47,13 @@ for (let i = 0; i < shots.length; i += batch) {
   // .cmd shim), which current Node refuses without one, and the refusal was silent.
   const run = spawnSync(
     process.execPath,
-    ['node_modules/vitest/vitest.mjs', 'run', 'tools/render.preview.ts', '--config', 'vitest.tools.config.ts'],
+    [
+      join(root, '..', '..', 'node_modules', 'vitest', 'vitest.mjs'),
+      'run',
+      'tools/render.preview.ts',
+      '--config',
+      'vitest.tools.config.ts',
+    ],
     {
       cwd: root,
       encoding: 'utf8',

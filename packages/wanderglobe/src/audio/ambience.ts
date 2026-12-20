@@ -15,7 +15,7 @@
  * of levels. `Ambience` holds the graph and eases its parameters toward the
  * mix, so nothing clicks when the weather changes.
  */
-import type { MetersPerSecond, Seconds } from '../../core/units';
+import type { MetersPerSecond, Seconds } from '../core/units';
 
 /** The weather at the listener. */
 export interface AmbienceLevels {

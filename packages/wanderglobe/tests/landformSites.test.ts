@@ -9,7 +9,7 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { headingTo } from '../src/render/world/camera/observerStations';
-import { placeRegistry, placesOf, resolveGoto, SIGHT_KINDS } from '../src/app/places';
+import { placeRegistry, placesOf, resolveGoto, SIGHT_KINDS } from '../src/dev/places';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import {
   findLandformSites,

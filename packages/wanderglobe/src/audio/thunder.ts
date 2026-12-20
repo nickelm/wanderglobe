@@ -18,8 +18,8 @@
  * `thunderSound` and `thunderEnvelope` are pure, so tests can check them;
  * `playThunder` builds the audio graph for one strike.
  */
-import type { Meters, Seconds } from '../../core/units';
-import { KM } from '../../core/units';
+import type { Meters, Seconds } from '../core/units';
+import { KM } from '../core/units';
 
 /** Speed of sound in air (m/s). */
 export const SPEED_OF_SOUND = 343;

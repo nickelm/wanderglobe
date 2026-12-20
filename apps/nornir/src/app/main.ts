@@ -19,10 +19,10 @@
  * ?paintObjects=off (the built world's material textures before WP-2.55a), ?softForms=off (the
  * objects' flat facets and per-face colors before WP-2.55b).
  */
-import { EditsDebugView } from './editsDebugView';
-import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
-import type { BuildScheduler } from '../render/common/buildScheduler';
-import '../style.css';
+import { EditsDebugView } from 'wanderglobe/internal/dev/editsDebugView';
+import { SEGMENT_LIST_LEVELS } from 'wanderglobe/internal/render/common/water/riverTables';
+import type { BuildScheduler } from 'wanderglobe/internal/render/common/buildScheduler';
+import 'wanderglobe/internal/dev/style.css';
 import './app.css';
 import { Vector2, WebGPURenderer } from 'three/webgpu';
 import {
@@ -35,37 +35,44 @@ import {
   stepTime,
   sunDirection,
   withLocalTime,
-} from '../core/calendar';
-import type { WorldCalendar, OrbitParams } from '../core/calendar';
-import { latLonToDirection } from '../core/coords';
-import { CubeGrid } from '../core/cubeGrid';
-import { tileKeyString } from '../core/tiles';
-import { DEG, HOUR, KM, PLANET_SCALE } from '../core/units';
-import type { WorldTime } from '../core/units';
-import { FOREST_TIERS } from '../render/world/forest/impostorMaterial';
-import { CROWN_SPACING, OPEN_SPACING } from '../render/world/forest/forestLayer';
-import { Vec3d } from '../core/vec3d';
-import { makeZoneShift } from '../render/common/zoneLook';
-import { recordsOf } from '../render/world/city/cityLayer';
-import { WorldScene } from '../render/world/worldScene';
-import { parseSoftForms, setSoftForms } from '../render/common/models/softForms';
-import { GRASS_MODES } from '../render/world/ground/grassLayer';
-import type { GrassMode } from '../render/world/ground/grassLayer';
-import { WorldMapScene } from '../render/map/mapScene';
-import { INFRA_LAYERS } from '../render/map/infra/infraModel';
-import { PATH_LAYERS } from '../render/map/infra/pathModel';
-import { buildFontAtlas } from '../render/map/labels/fontAtlas';
-import { fetchLabelFonts } from '../render/map/labels/fonts';
-import { farmlandOf } from '../render/world/terrain/furlongTable';
-import { InfraScene } from '../render/world/infra/infraScene';
-import { roadStations, wonderStations } from '../render/world/camera/observerStations';
-import type { ObserverStation } from '../render/world/camera/observerStations';
-import { sitedWonders, tileWonders, wonderWet } from '../render/common/terrain/tileWonders';
-import { VIEW_MODES } from '../render/common/globeMesh';
-import type { ViewMode } from '../render/common/globeMesh';
-import { runComputeSmokeTest } from '../render/common/computeSmokeTest';
-import { QualityGovernor } from '../render/common/qualityGovernor';
-import { RenderScaleController } from '../render/common/renderScale';
+} from 'wanderglobe/internal/core/calendar';
+import type { WorldCalendar, OrbitParams } from 'wanderglobe/internal/core/calendar';
+import { latLonToDirection } from 'wanderglobe/internal/core/coords';
+import { CubeGrid } from 'wanderglobe/internal/core/cubeGrid';
+import { tileKeyString } from 'wanderglobe/internal/core/tiles';
+import { DEG, HOUR, KM, PLANET_SCALE } from 'wanderglobe/internal/core/units';
+import type { WorldTime } from 'wanderglobe/internal/core/units';
+import { FOREST_TIERS } from 'wanderglobe/internal/render/world/forest/impostorMaterial';
+import { CROWN_SPACING, OPEN_SPACING } from 'wanderglobe/internal/render/world/forest/forestLayer';
+import { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import { makeZoneShift } from 'wanderglobe/internal/render/common/zoneLook';
+import { recordsOf } from 'wanderglobe/internal/render/world/city/cityLayer';
+import { WorldScene } from 'wanderglobe/internal/render/world/worldScene';
+import { parseSoftForms, setSoftForms } from 'wanderglobe/internal/render/common/models/softForms';
+import { GRASS_MODES } from 'wanderglobe/internal/render/world/ground/grassLayer';
+import type { GrassMode } from 'wanderglobe/internal/render/world/ground/grassLayer';
+import { WorldMapScene } from 'wanderglobe/internal/render/map/mapScene';
+import { INFRA_LAYERS } from 'wanderglobe/internal/render/map/infra/infraModel';
+import { PATH_LAYERS } from 'wanderglobe/internal/render/map/infra/pathModel';
+import { buildFontAtlas } from 'wanderglobe/internal/render/map/labels/fontAtlas';
+import { fetchLabelFonts } from 'wanderglobe/internal/render/map/labels/fonts';
+import { farmlandOf } from 'wanderglobe/internal/render/world/terrain/furlongTable';
+import { InfraScene } from 'wanderglobe/internal/render/world/infra/infraScene';
+import {
+  roadStations,
+  wonderStations,
+} from 'wanderglobe/internal/render/world/camera/observerStations';
+import type { ObserverStation } from 'wanderglobe/internal/render/world/camera/observerStations';
+import {
+  sitedWonders,
+  tileWonders,
+  wonderWet,
+} from 'wanderglobe/internal/render/common/terrain/tileWonders';
+import { VIEW_MODES } from 'wanderglobe/internal/render/common/globeMesh';
+import type { ViewMode } from 'wanderglobe/internal/render/common/globeMesh';
+import { runComputeSmokeTest } from 'wanderglobe/internal/render/common/computeSmokeTest';
+import { QualityGovernor } from 'wanderglobe/internal/render/common/qualityGovernor';
+import { RenderScaleController } from 'wanderglobe/internal/render/common/renderScale';
 import {
   describeAdapter,
   isOnWebGpuBackend,
@@ -77,25 +84,32 @@ import {
   showSoftwareAdapterNotice,
   showWebGpuRequired,
   softwareAdapterNotice,
-} from '../render/common/webgpuSupport';
-import { RENDER_DETAIL, renderDetailOctaves } from '../render/common/terrain/tileMesh';
-import { parseDetailProbes } from '../render/common/terrain/detailKernel';
-import type { TileViewMode } from '../render/common/terrain/tileMesh';
-import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
-import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
-import { WeatherFeed } from '../render/weather/weatherFeed';
-import { GpuContext } from '../world/gpu/gpuContext';
+} from 'wanderglobe/internal/render/common/webgpuSupport';
+import {
+  RENDER_DETAIL,
+  renderDetailOctaves,
+} from 'wanderglobe/internal/render/common/terrain/tileMesh';
+import { parseDetailProbes } from 'wanderglobe/internal/render/common/terrain/detailKernel';
+import type { TileViewMode } from 'wanderglobe/internal/render/common/terrain/tileMesh';
+import { DEFAULT_LOD } from 'wanderglobe/internal/render/common/terrain/quadtree';
+import { DEFAULT_TILE_MEMORY_MIB } from 'wanderglobe/internal/render/common/terrain/terrainBudget';
+import { WeatherFeed } from 'wanderglobe/internal/render/weather/weatherFeed';
+import { GpuContext } from 'wanderglobe/internal/world/gpu/gpuContext';
 import {
   LANDFORM_STAMPS_GENERATOR_21,
   MICRO_RELIEF_GENERATOR_20,
   TileSynthesizer,
   tileSettlements,
-} from '../world/gpu/tileSynth';
-import { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';
-import { RiverIndex } from '../world/riverIndex';
-import { zoneSettlements } from '../world/zones';
-import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../world/globalPipeline';
-import type { GlobalWorld } from '../world/globalPipeline';
+} from 'wanderglobe/internal/world/gpu/tileSynth';
+import { GPU_SELF_TESTS, runSelfTest } from 'wanderglobe/internal/world/gpu/selfTests';
+import { RiverIndex } from 'wanderglobe/internal/world/riverIndex';
+import { zoneSettlements } from 'wanderglobe/internal/world/zones';
+import {
+  buildGlobalWorld,
+  GlobalPassCancelled,
+  restoreGlobalWorld,
+} from 'wanderglobe/internal/world/globalPipeline';
+import type { GlobalWorld } from 'wanderglobe/internal/world/globalPipeline';
 import {
   DEFAULT_PROFILE,
   GENERATOR_VERSION,
@@ -106,24 +120,24 @@ import {
   saveWorldKey,
   WorldStore,
   worldKey,
-} from '../world/worldStore';
-import type { SaveRecord } from '../world/worldStore';
-import { DEFAULT_PLANET_PARAMS } from '../world/params';
-import { COARSE_RESOLUTION } from '../world/coarsePass';
+} from 'wanderglobe/internal/world/worldStore';
+import type { SaveRecord } from 'wanderglobe/internal/world/worldStore';
+import { DEFAULT_PLANET_PARAMS } from 'wanderglobe/internal/world/params';
+import { COARSE_RESOLUTION } from 'wanderglobe/internal/world/coarsePass';
 import {
   coarsePhase,
   formatTimingReport,
   globalPhase,
   mainThreadPhase,
   timingReport,
-} from '../world/timingReport';
-import type { StageTiming } from '../world/pipeline';
-import type { TimingPhase } from '../world/timingReport';
-import type { PlanetParams } from '../world/params';
-import type { World } from '../world/pipeline';
-import type { GraphWorld } from '../world/worldBuild';
-import type { WorldGraph } from '../world/graph/graph';
-import { CITY_POPULATION } from '../world/settlements/tiers';
+} from 'wanderglobe/internal/world/timingReport';
+import type { StageTiming } from 'wanderglobe/internal/world/pipeline';
+import type { TimingPhase } from 'wanderglobe/internal/world/timingReport';
+import type { PlanetParams } from 'wanderglobe/internal/world/params';
+import type { World } from 'wanderglobe/internal/world/pipeline';
+import type { GraphWorld } from 'wanderglobe/internal/world/worldBuild';
+import type { WorldGraph } from 'wanderglobe/internal/world/graph/graph';
+import { CITY_POPULATION } from 'wanderglobe/internal/world/settlements/tiers';
 import {
   ALIGNMENT_VERSION,
   alignmentCorridors,
@@ -131,19 +145,26 @@ import {
   archSites,
   matchBridges,
   mouthTerraform,
-} from '../world/networks/alignments';
-import { nameArches } from '../world/names';
-import { ORGANIC_SWITCHES, organicSwitches } from '../world/networks/organicRoads';
-import type { Alignments } from '../world/networks/alignments';
-import { alignmentBerms, bermLine, bermsWanted } from '../world/networks/berms';
-import type { BermEdit } from '../world/networks/berms';
-import { checkLines, editsChecks, WORLD_CHECKS } from '../world/networks/worldChecks';
-import type { CheckRow } from '../world/networks/worldChecks';
-import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
-import { linkTasks } from '../world/networks/tasks';
-import { taskRivers } from '../world/networks/riverCrossings';
-import { drawnTileOf } from '../world/networks/fineGround';
-import { groundCover } from '../world/networks/tileHeights';
+} from 'wanderglobe/internal/world/networks/alignments';
+import { nameArches } from 'wanderglobe/internal/world/names/index';
+import {
+  ORGANIC_SWITCHES,
+  organicSwitches,
+} from 'wanderglobe/internal/world/networks/organicRoads';
+import type { Alignments } from 'wanderglobe/internal/world/networks/alignments';
+import { alignmentBerms, bermLine, bermsWanted } from 'wanderglobe/internal/world/networks/berms';
+import type { BermEdit } from 'wanderglobe/internal/world/networks/berms';
+import {
+  checkLines,
+  editsChecks,
+  WORLD_CHECKS,
+} from 'wanderglobe/internal/world/networks/worldChecks';
+import type { CheckRow } from 'wanderglobe/internal/world/networks/worldChecks';
+import { AlignmentCancelled, buildAlignments } from 'wanderglobe/internal/world/networks/build';
+import { linkTasks } from 'wanderglobe/internal/world/networks/tasks';
+import { taskRivers } from 'wanderglobe/internal/world/networks/riverCrossings';
+import { drawnTileOf } from 'wanderglobe/internal/world/networks/fineGround';
+import { groundCover } from 'wanderglobe/internal/world/networks/tileHeights';
 import {
   globalMapSampler,
   HeightService,
@@ -151,42 +172,54 @@ import {
   RETAIN,
   terrainEditsFor,
   WONDER_SITE_RADIUS,
-} from '../world/edits';
-import type { TerraceFlight, TerrainEdits } from '../world/edits';
-import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../world/farmland';
-import { settleBlocks } from '../world/networks/settleBlocks';
-import { layerZeroCheck, layerZeroLine } from '../world/edits/checks';
-import type { DeformOperator, DeformPin } from '../world/edits/deform';
-import { DEFORM_SAMPLES, deformSample } from '../world/edits/deformStress';
-import type { DeformSample } from '../world/edits/deformStress';
-import { roadExposure } from '../world/edits/exposure';
-import { bakeResidual, SettleKernel } from '../render/common/terrain/settleKernel';
-import { Noise3 } from '../core/noise';
-import { rng } from '../core/rng';
+} from 'wanderglobe/internal/world/edits/index';
+import type { TerraceFlight, TerrainEdits } from 'wanderglobe/internal/world/edits/index';
+import {
+  planWorldTerraces,
+  terraceAvoid,
+  terraceLine,
+  TERRACE_PLAN,
+} from 'wanderglobe/internal/world/farmland/index';
+import { settleBlocks } from 'wanderglobe/internal/world/networks/settleBlocks';
+import { layerZeroCheck, layerZeroLine } from 'wanderglobe/internal/world/edits/checks';
+import type { DeformOperator, DeformPin } from 'wanderglobe/internal/world/edits/deform';
+import { DEFORM_SAMPLES, deformSample } from 'wanderglobe/internal/world/edits/deformStress';
+import type { DeformSample } from 'wanderglobe/internal/world/edits/deformStress';
+import { roadExposure } from 'wanderglobe/internal/world/edits/exposure';
+import {
+  bakeResidual,
+  SettleKernel,
+} from 'wanderglobe/internal/render/common/terrain/settleKernel';
+import { Noise3 } from 'wanderglobe/internal/core/noise';
+import { rng } from 'wanderglobe/internal/core/rng';
 import {
   tunnelInteriors,
   tunnelMouthSegments,
   tunnelRecords,
   boreHolds,
   seamHoles,
-} from '../world/networks/tunnels';
-import { bakeSeams, SEAM_BAKE, SeamBakeCancelled } from '../world/networks/seamBake';
-import type { SeamBakeStats, StoredSeams } from '../world/networks/seamBake';
-import { decodeSeams, encodeSeams } from '../world/edits/seams';
-import type { Seam } from '../world/edits/seams';
-import { buildWeatherClimate, meanGround } from '../world/weather/climate';
-import { WeatherGrid } from '../world/weather/grid';
-import { WEATHER_PRESETS } from '../world/weather/presets';
-import type { WeatherPreset } from '../world/weather/presets';
-import { AlignmentPool } from '../workers/alignmentPool';
-import { GenerationCancelled, WorldgenClient } from '../workers/worldgenClient';
-import { WeatherAudio } from './audio/weatherAudio';
+} from 'wanderglobe/internal/world/networks/tunnels';
+import {
+  bakeSeams,
+  SEAM_BAKE,
+  SeamBakeCancelled,
+} from 'wanderglobe/internal/world/networks/seamBake';
+import type { SeamBakeStats, StoredSeams } from 'wanderglobe/internal/world/networks/seamBake';
+import { decodeSeams, encodeSeams } from 'wanderglobe/internal/world/edits/seams';
+import type { Seam } from 'wanderglobe/internal/world/edits/seams';
+import { buildWeatherClimate, meanGround } from 'wanderglobe/internal/world/weather/climate';
+import { WeatherGrid } from 'wanderglobe/internal/world/weather/grid';
+import { WEATHER_PRESETS } from 'wanderglobe/internal/world/weather/presets';
+import type { WeatherPreset } from 'wanderglobe/internal/world/weather/presets';
+import { AlignmentPool } from 'wanderglobe/internal/workers/alignmentPool';
+import { GenerationCancelled, WorldgenClient } from 'wanderglobe/internal/workers/worldgenClient';
+import { WeatherAudio } from 'wanderglobe/internal/audio/weatherAudio';
 import {
   applyAtmosphere,
   GOVERNOR_STEPS,
   governorStatus,
   readAtmosphere,
-} from './atmosphereSettings';
+} from 'wanderglobe/internal/dev/atmosphereSettings';
 import { BuildScreen } from './buildScreen';
 import { BuildStamp } from './buildStamp';
 import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS, TIME_RATES } from './debugGui';
@@ -199,42 +232,61 @@ import type {
   ViewGuiParams,
   WorldGuiParams,
 } from './debugGui';
-import { FrameTimeOverlay } from './frameTimeOverlay';
+import { FrameTimeOverlay } from 'wanderglobe/internal/dev/frameTimeOverlay';
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
 import { FreeCamera, parseCam, viewQuery } from './freeCamera';
 import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
-import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto, SIGHT_KINDS } from './places';
-import { findLandformSites, landformsOnTiles, summitOnTiles } from '../world/geology/landformSites';
-import { finalReliefOf, namedSummit, peaksOnTiles } from '../world/geography/finalRelief';
-import type { Place } from './places';
+import {
+  nearestPlace,
+  PLACE_LABELS,
+  placeRegistry,
+  resolveGoto,
+  SIGHT_KINDS,
+} from 'wanderglobe/internal/dev/places';
+import {
+  findLandformSites,
+  landformsOnTiles,
+  summitOnTiles,
+} from 'wanderglobe/internal/world/geology/landformSites';
+import {
+  finalReliefOf,
+  namedSummit,
+  peaksOnTiles,
+} from 'wanderglobe/internal/world/geography/finalRelief';
+import type { Place } from 'wanderglobe/internal/dev/places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
-import { adapterFacts, adapterLine } from './bench/adapter';
-import { prepareTrials, switchOff, switchOn } from './bench/benchStats';
-import { enableSagaStudy, sagaTrialNames } from '../render/world/sagaStudy';
+import { adapterFacts, adapterLine } from 'wanderglobe/internal/dev/bench/adapter';
+import { prepareTrials, switchOff, switchOn } from 'wanderglobe/internal/dev/bench/benchStats';
+import { enableSagaStudy, sagaTrialNames } from 'wanderglobe/internal/render/world/sagaStudy';
 import {
   FOREST_PAINT,
   FOREST_PAINT_PARTS,
   parseForestPaint,
   setForestPaint,
-} from '../render/world/forest/forestPaint';
+} from 'wanderglobe/internal/render/world/forest/forestPaint';
 import {
   coverPaintParts,
   PAINT_COVER_PARTS,
   parseCoverPaint,
   setCoverPaint,
-} from '../render/world/ground/coverPaint';
+} from 'wanderglobe/internal/render/world/ground/coverPaint';
 import {
   parseObjectPaint,
   setObjectPaint,
   setTunnelGrowth,
-} from '../render/common/models/materialPaint';
-import { setObjectShadows } from '../render/world/lighting/objectShadow';
+} from 'wanderglobe/internal/render/common/models/materialPaint';
+import { setObjectShadows } from 'wanderglobe/internal/render/world/lighting/objectShadow';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
-import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
+import {
+  Walker,
+  WalkerFigure,
+  WALKER_INSET,
+  WALKER_RIG,
+} from 'wanderglobe/internal/reference/walker';
 import { weatherLine } from './weatherLine';
 import { onPageClose } from './pageClose';
 
@@ -323,7 +375,8 @@ async function main(): Promise<void> {
 
   // The terrain benchmark (P-017): its paths name the world; loaded only when asked for.
   const benchParam = query.get('bench');
-  const benchModule = benchParam !== null ? await import('./bench/browserBench') : null;
+  const benchModule =
+    benchParam !== null ? await import('wanderglobe/internal/dev/bench/browserBench') : null;
   const benchPaths = benchModule ? await benchModule.loadBenchPaths(benchParam!) : null;
 
   const container = document.getElementById('app')!;

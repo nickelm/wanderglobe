@@ -16,11 +16,11 @@ import { readFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { DEG } from '../src/core/units';
-import { placeRegistry, placesOf } from '../src/app/places';
-import type { Place } from '../src/app/places';
+import { placeRegistry, placesOf } from '../src/dev/places';
+import type { Place } from '../src/dev/places';
 import type { Alignments } from '../src/world/networks/alignments';
 import type { Vec3d } from '../src/core/vec3d';
-import { eyeOf } from '../src/app/reviewPlaces';
+import { eyeOf } from '../src/dev/reviewPlaces';
 
 const latLon = (d: Readonly<Vec3d>) =>
   `${((Math.asin(d.y) / DEG) as number).toFixed(4)}°, ${(Math.atan2(d.x, d.z) / DEG).toFixed(4)}°`;

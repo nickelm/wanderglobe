@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KM } from '../src/core/units';
-import { ambienceMix } from '../src/app/audio/ambience';
+import { ambienceMix } from '../src/audio/ambience';
 import {
   CRACK_RANGE,
   ENVELOPE_RATE,
@@ -8,8 +8,8 @@ import {
   THUNDER_RANGE,
   thunderEnvelope,
   thunderSound,
-} from '../src/app/audio/thunder';
-import { fillNoise, MAX_THUNDERS, WeatherAudio } from '../src/app/audio/weatherAudio';
+} from '../src/audio/thunder';
+import { fillNoise, MAX_THUNDERS, WeatherAudio } from '../src/audio/weatherAudio';
 
 /** An AudioParam that records what was scheduled on it. */
 class StubParam {

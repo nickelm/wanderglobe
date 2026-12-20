@@ -74,7 +74,7 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { offsetPoint } from '../src/world/edits/frame';
 import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
 import { builtUpRadius } from '../src/world/graph/urban';

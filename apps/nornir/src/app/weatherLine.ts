@@ -3,10 +3,10 @@
  * cover, ceiling, visibility, wind, temperature, then what is in the air
  * (rain or snow with its rate, a thunderstorm, dust).
  */
-import { DEG, HOUR } from '../core/units';
-import type { WorldTime } from '../core/units';
-import type { Vec3d } from '../core/vec3d';
-import type { WeatherView } from '../world/weather/frame';
+import { DEG, HOUR } from 'wanderglobe/internal/core/units';
+import type { WorldTime } from 'wanderglobe/internal/core/units';
+import type { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import type { WeatherView } from 'wanderglobe/internal/world/weather/frame';
 
 /** Storm intensity from which the line says "thunderstorm". */
 export const STORM_NAMED = 0.3;

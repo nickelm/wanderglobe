@@ -5,9 +5,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
-import type { BenchHost } from '../src/app/bench/browserBench';
-import { BrowserBench } from '../src/app/bench/browserBench';
-import type { BenchPath } from '../src/app/bench/path';
+import type { BenchHost } from '../src/dev/bench/browserBench';
+import { BrowserBench } from '../src/dev/bench/browserBench';
+import type { BenchPath } from '../src/dev/bench/path';
 import { Vec3d } from '../src/core/vec3d';
 
 const element = () => {

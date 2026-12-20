@@ -151,7 +151,7 @@
  */
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
-import { prepareTrials, switchOff, switchOn } from '../src/app/bench/benchStats';
+import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
 import { parseForestPaint, setForestPaint } from '../src/render/world/forest/forestPaint';
 import {
   coverPaintParts,
@@ -220,18 +220,18 @@ import {
 import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
-import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
-import { appendReviewPlace, camOf, eyeOf } from '../src/app/reviewPlaces';
-import type { ReviewEntry, ReviewFile } from '../src/app/reviewPlaces';
-import type { Place, PlaceKind } from '../src/app/places';
+import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/dev/places';
+import { appendReviewPlace, camOf, eyeOf } from '../src/dev/reviewPlaces';
+import type { ReviewEntry, ReviewFile } from '../src/dev/reviewPlaces';
+import type { Place, PlaceKind } from '../src/dev/places';
 import {
   findLandformSites,
   landformsOnTiles,
   summitOnTiles,
 } from '../src/world/geology/landformSites';
 import { finalReliefOf, namedSummit, peaksOnTiles } from '../src/world/geography/finalRelief';
-import { bearing } from '../src/app/bench/path';
-import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '../src/app/walker';
+import { bearing } from '../src/dev/bench/path';
+import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '../src/reference/walker';
 import {
   OBSERVER_DEFAULT_FOV,
   OBSERVER_MIN_HEIGHT,
@@ -568,7 +568,7 @@ function writeReviewPlace(
   },
 ): void {
   const file =
-    process.env.REVIEW_FILE ?? join(import.meta.dirname, '..', 'src', 'data', 'reviewPlaces.json');
+    process.env.REVIEW_FILE ?? join(import.meta.dirname, '..', 'src', 'dev', 'reviewPlaces.json');
   const names = JSON.parse(process.env.REVIEW_NAMES ?? '{}') as Record<string, [string, string]>;
   const [name, look] = names[view] ?? [view, `the render preview's view ${view}`];
   const p = ob.pose;

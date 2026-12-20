@@ -30,7 +30,7 @@ import { tileKey, tileKeyString, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '.
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { Biome } from '../src/world/biomes';
 import { hamletStart } from '../src/world/graph/graph';
 import { ClimateTexture } from '../src/render/common/climateTexture';

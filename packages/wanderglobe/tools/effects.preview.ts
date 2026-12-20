@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { MJ } from '../src/core/units';
-import { EffectsSandbox } from '../src/sandbox/sandboxScene';
+import { EffectsSandbox } from '../src/dev/sandbox/sandboxScene';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { encodePng } from './png';

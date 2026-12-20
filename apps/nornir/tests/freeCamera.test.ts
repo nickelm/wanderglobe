@@ -4,12 +4,12 @@
  * bookmarks, copies a view that reads back, and glides back to the character.
  */
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection } from '../src/core/coords';
-import { DEG } from '../src/core/units';
-import { Vec3d } from '../src/core/vec3d';
-import { localFrame } from '../src/world/edits/frame';
-import { ChaseCamera } from '../src/render/world/camera/chaseCamera';
-import { ObserverCamera } from '../src/render/world/camera/observerCamera';
+import { latLonToDirection } from 'wanderglobe/internal/core/coords';
+import { DEG } from 'wanderglobe/internal/core/units';
+import { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import { localFrame } from 'wanderglobe/internal/world/edits/frame';
+import { ChaseCamera } from 'wanderglobe/internal/render/world/camera/chaseCamera';
+import { ObserverCamera } from 'wanderglobe/internal/render/world/camera/observerCamera';
 import {
   FAST,
   FREE_CLEARANCE,
@@ -24,7 +24,7 @@ import {
 } from '../src/app/freeCamera';
 import type { Action } from '../src/app/input/actions';
 import type { Intent } from '../src/app/input/inputManager';
-import { WALKER_RIG } from '../src/app/walker';
+import { WALKER_RIG } from 'wanderglobe/internal/reference/walker';
 
 const R = 500_000;
 const spot = latLonToDirection(10 * DEG, 20 * DEG);

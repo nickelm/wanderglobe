@@ -19,7 +19,7 @@ import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
 import type { CubeFace } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { bearing } from '../src/app/bench/path';
+import { bearing } from '../src/dev/bench/path';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { offsetPoint } from '../src/world/edits/frame';
 import { newRockSample, RockFunction } from '../src/world/geology/rockAt';

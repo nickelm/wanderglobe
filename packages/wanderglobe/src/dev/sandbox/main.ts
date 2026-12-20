@@ -14,12 +14,12 @@ import {
   probeWebGpu,
   requestRendererDevice,
   showWebGpuRequired,
-} from '../render/common/webgpuSupport';
-import type { PresetId } from '../render/world/effects/presets';
-import type { ExplosionKind } from '../world/effects/events';
+} from '../../render/common/webgpuSupport';
+import type { PresetId } from '../../render/world/effects/presets';
+import type { ExplosionKind } from '../../world/effects/events';
 import { EffectsSandbox, EXPLOSION_SIZES, VIEWS } from './sandboxScene';
 import type { ExplosionSize } from './sandboxScene';
-import { Vec3d } from '../core/vec3d';
+import { Vec3d } from '../../core/vec3d';
 
 async function start(): Promise<void> {
   const probe = await probeWebGpu();

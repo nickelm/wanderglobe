@@ -15,7 +15,7 @@ import { it } from 'vitest';
 import { crownHeight, tunnelMouthSegments, tunnelPoint, tunnelRecords } from '../src/world/networks/tunnels';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { insideOpening, OPENING_FIELDS } from '../src/world/edits/openings';
-import { portalView, viewPose } from '../src/app/places';
+import { portalView, viewPose } from '../src/dev/places';
 import { localFrame } from '../src/world/edits/frame';
 import { latLonToDirection } from '../src/core/coords';
 import { Vec3d } from '../src/core/vec3d';

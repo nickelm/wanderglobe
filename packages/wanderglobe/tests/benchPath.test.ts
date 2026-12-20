@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
-import { bearing, pathDuration, poseAt } from '../src/app/bench/path';
-import type { BenchPath } from '../src/app/bench/path';
+import { bearing, pathDuration, poseAt } from '../src/dev/bench/path';
+import type { BenchPath } from '../src/dev/bench/path';
 
 const path: BenchPath = {
   name: 'test',
@@ -66,7 +66,7 @@ describe('benchmark paths', () => {
 
 describe('the browser benchmark', () => {
   it('loads the four paths by name, as ?bench=all asks', async () => {
-    const { BENCH_PATHS, loadBenchPaths } = await import('../src/app/bench/browserBench');
+    const { BENCH_PATHS, loadBenchPaths } = await import('../src/dev/bench/browserBench');
     const all = await loadBenchPaths('all');
     expect(all.map((p) => p.name)).toEqual([...BENCH_PATHS]);
     for (const p of all) expect(pathDuration(p)).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ describe('the browser benchmark', () => {
 
 describe('the benchmark layer switch', () => {
   it('switches the named layers off and refuses a name it does not know', async () => {
-    const { BENCH_LAYERS, switchOff } = await import('../src/app/bench/benchStats');
+    const { BENCH_LAYERS, switchOff } = await import('../src/dev/bench/benchStats');
     const u = () => ({ value: 1 });
     const s = {
       terrain: {
@@ -174,7 +174,7 @@ describe('the benchmark layer switch', () => {
     expect(s.portalCulling).toBe(false);
     // The grass carpet, on by default since D-332, switched off as a layer.
     expect(s.grass.mode).toBe('off');
-    const { switchOn } = await import('../src/app/bench/benchStats');
+    const { switchOn } = await import('../src/dev/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);
     expect(() => switchOn(s as never, 'cover')).toThrow(/cover/);

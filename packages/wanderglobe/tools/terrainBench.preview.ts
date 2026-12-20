@@ -65,9 +65,9 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu, testGpuAdapters } from '../tests/gpu/device';
-import { adapterFacts, adapterLine } from '../src/app/bench/adapter';
-import { appearance, APPEAR_DISTANCES } from '../src/app/bench/appearance';
-import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from '../src/app/bench/interestBench';
+import { adapterFacts, adapterLine } from '../src/dev/bench/adapter';
+import { appearance, APPEAR_DISTANCES } from '../src/dev/bench/appearance';
+import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from '../src/dev/bench/interestBench';
 import { offsetPoint } from '../src/world/edits/frame';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import {
@@ -78,11 +78,11 @@ import {
   latticePatch,
   PassingCounter,
   passingObjectsNear,
-} from '../src/app/bench/groundMetrics';
+} from '../src/dev/bench/groundMetrics';
 import { FIELD_CELL_FIELD } from '../src/render/world/ground/groundCoverLayer';
 import { MAX_TILE_LEVEL } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import type { TerrainCounters } from '../src/app/bench/benchStats';
+import type { TerrainCounters } from '../src/dev/bench/benchStats';
 import {
   mean,
   quantile,
@@ -96,10 +96,10 @@ import {
   prepareTrials,
   switchOn,
   timeSections,
-} from '../src/app/bench/benchStats';
-import type { BenchPath } from '../src/app/bench/path';
+} from '../src/dev/bench/benchStats';
+import type { BenchPath } from '../src/dev/bench/path';
 import type { Alignments } from '../src/world/networks/alignments';
-import { pathDuration, poseAt } from '../src/app/bench/path';
+import { pathDuration, poseAt } from '../src/dev/bench/path';
 import { benchScene, benchTime } from './benchScene';
 import type { CheckFrame } from './bench/imageChecks';
 import { ImageChecks } from './bench/imageChecks';

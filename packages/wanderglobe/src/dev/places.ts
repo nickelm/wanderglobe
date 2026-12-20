@@ -71,7 +71,7 @@ import { CROSSING_FIELDS } from '../world/networks/link';
 import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
 import type { WorldSeed } from '../core/rng';
-import reviewData from '../data/reviewPlaces.json';
+import reviewData from './reviewPlaces.json';
 import { reviewEntriesFor, reviewLabel, reviewPose } from './reviewPlaces';
 import type { ReviewFile } from './reviewPlaces';
 
