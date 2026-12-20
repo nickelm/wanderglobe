@@ -2,13 +2,13 @@ dist
 node_modules
 coverage
 package-lock.json
-tools/out
+**/tools/out
 # Authored by hand; the sources of truth for the world and its look. Do not reformat.
-docs/world-design.md
-docs/visual-style.md
+packages/wanderglobe/docs/world-design.md
+packages/wanderglobe/docs/visual-style.md
 # Written by tools/biomeShots.preview.ts; regenerated, not edited.
-docs/art-references/biome-shots.json
-docs/art-references/biome-shots.md
+packages/wanderglobe/docs/art-references/biome-shots.json
+packages/wanderglobe/docs/art-references/biome-shots.md
 # Written by tools/geminiPrompts.mjs and tools/concept.import.mjs.
-docs/art-references/gemini-prompts.md
-docs/art-references/concept/index.json
+packages/wanderglobe/docs/art-references/gemini-prompts.md
+packages/wanderglobe/docs/art-references/concept/index.json

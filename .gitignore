@@ -22,11 +22,11 @@ npm-debug.log*
 Thumbs.db
 desktop.ini
 
-# Offline tool output
-tools/out/
+# Offline tool output (the engine's tools write to packages/wanderglobe/tools/out/)
+**/tools/out/
 
 # Art references: the renders are reproducible from docs/art-references/biome-shots.json with
 # tools/biomeShots.capture.mjs; raw paint-over downloads wait in concept/inbox/ until
-# tools/concept.import.mjs converts them into concept/
-docs/art-references/renders/
-docs/art-references/concept/inbox/
+# tools/concept.import.mjs converts them into concept/ (all under packages/wanderglobe/)
+packages/wanderglobe/docs/art-references/renders/
+packages/wanderglobe/docs/art-references/concept/inbox/

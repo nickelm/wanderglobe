@@ -4,6 +4,19 @@
   "private": true,
   "description": "The world engine: a deterministic planet from a seed, its terrain, water, roads, settlements and weather, and a WebGPU renderer of it from standing height to orbit.",
   "type": "module",
+  "exports": {
+    "./dev/viewer": "./src/dev/viewer/main.ts",
+    "./dev/sandbox": "./src/dev/sandbox/main.ts",
+    "./internal/*.css": "./src/*.css",
+    "./internal/*": "./src/*.ts",
+    "./testing/*": "./tests/helpers/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "maps": "vitest run --config vitest.tools.config.ts tools/maps.preview.ts",
+    "weather": "vitest run --config vitest.tools.config.ts tools/weather.preview.ts"
+  },
   "dependencies": {
     "@fontsource/eb-garamond": "^5.3.0",
     "@fontsource/fira-sans": "^5.3.0",

@@ -12,20 +12,20 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "npm run dev -w nornir",
+    "build": "npm run typecheck && npm run build -w nornir",
+    "preview": "npm run preview -w nornir",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/wanderglobe && tsc --noEmit -p apps/nornir",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm test",
     "maps": "vitest run --config vitest.tools.config.ts tools/maps.preview.ts",
     "weather": "vitest run --config vitest.tools.config.ts tools/weather.preview.ts",
-    "smoke": "node tools/browser.smoke.mjs",
-    "bench": "node tools/browser.bench.mjs"
+    "smoke": "node packages/wanderglobe/tools/browser.smoke.mjs",
+    "bench": "node packages/wanderglobe/tools/browser.bench.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

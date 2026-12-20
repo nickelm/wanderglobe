@@ -1,7 +1,7 @@
-# Build, test and deploy Wanderglobe to GitHub Pages (https://<user>.github.io/wanderglobe/).
-# Repo Settings -> Pages -> Source must be "GitHub Actions".
-# Every branch is type-checked, tested and built; only main is deployed
-# (docs/decision-log.md, D-051).
+# Build, test and deploy Nornir's site, with the Wanderglobe engine, to GitHub Pages
+# (https://<user>.github.io/wanderglobe/). Repo Settings -> Pages -> Source must be "GitHub Actions".
+# Every branch is type-checked, linted, tested and built; only main is deployed
+# (docs/decision-log.md, D-051). The lint holds the layering and the engine-game boundary (D-678).
 name: Build, test and deploy
 
 on:
@@ -28,17 +28,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Both workspaces and the root's configs.
       - run: npm run typecheck
-      # GPU tests skip when Dawn finds no adapter (tests/gpu/device.ts).
+      - run: npm run lint
+      # Both workspaces' tests; GPU tests skip when Dawn finds no adapter (tests/gpu/device.ts).
       - run: npm test
-      # `npm run build` would repeat the type check above.
-      - run: npx vite build
+      # The site, from apps/nornir; `npm run build` would repeat the type check above.
+      - run: npm run build -w nornir
       - if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v6
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: apps/nornir/dist
 
   # The world generator's determinism tests in fresh processes, where V8's on-stack
   # replacement can change floating-point results. Never blocks the deploy.
@@ -54,7 +56,7 @@ jobs:
       - run: npm ci
       - name: Ten fresh processes, two at a time
         run: |
-          seq 10 | xargs -P 2 -I{} sh -c 'npx vitest run tests/worldgen.test.ts tests/graph.test.ts tests/settlements.test.ts > run-{}.log 2>&1 || { echo "run {} failed"; grep -A8 -E "FAIL|AssertionError" run-{}.log; exit 1; }'
+          seq 10 | xargs -P 2 -I{} sh -c 'npx vitest run packages/wanderglobe/tests/worldgen.test.ts packages/wanderglobe/tests/graph.test.ts packages/wanderglobe/tests/settlements.test.ts > run-{}.log 2>&1 || { echo "run {} failed"; grep -A8 -E "FAIL|AssertionError" run-{}.log; exit 1; }'
 
   deploy:
     needs: build

@@ -1,20 +1,15 @@
 import { execSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { viteCacheDir } from '../../viteCache';
 
-// Keep Vite's dependency cache out of the project tree. Inside a synced folder
-// (Dropbox, OneDrive) Vite's atomic rename of node_modules/.vite/deps fails with
-// EBUSY, even when node_modules is excluded from sync.
-const projectHash = createHash('sha1')
-  .update(import.meta.dirname)
-  .digest('hex')
-  .slice(0, 8);
-
-/** Shared with vitest.tools.config.ts. */
-export const cacheDir = join(tmpdir(), 'vite-cache', `wanderglobe-${projectHash}`);
+/**
+ * Nornir's site (D-684): the shell, the model viewer and the effects sandbox, built into
+ * apps/nornir/dist and served on GitHub Pages at /wanderglobe/. The engine comes in through the
+ * `wanderglobe` workspace's exports map, as TypeScript source.
+ */
+const repoRoot = join(import.meta.dirname, '..', '..');
 
 /**
  * The commit a build comes from: GitHub Actions sets GITHUB_SHA; locally ask git.
@@ -30,17 +25,23 @@ function buildCommit(): string {
   }
 }
 
-const docsDir = normalizePath(join(import.meta.dirname, 'docs')) + '/';
+const docsDirs = [
+  join(repoRoot, 'docs'),
+  join(repoRoot, 'packages', 'wanderglobe', 'docs'),
+  join(import.meta.dirname, 'docs'),
+].map((d) => normalizePath(d) + '/');
 
 /**
- * Nothing under docs/ ships: documents and reports never reach the build or the Pages site.
+ * Nothing under a docs/ folder ships (the root's, the engine's, the game's): documents and
+ * reports never reach the build or the Pages site.
  */
 function keepDocsOutOfBuild(): Plugin {
   return {
     name: 'wanderglobe:keep-docs-out-of-build',
     enforce: 'pre',
     load(id) {
-      if (normalizePath(id.split('?')[0]).startsWith(docsDir)) {
+      const path = normalizePath(id.split('?')[0]);
+      if (docsDirs.some((d) => path.startsWith(d))) {
         this.error(`${id} is under docs/, which must not be imported by the app.`);
       }
     },
@@ -51,7 +52,7 @@ export default defineConfig(({ command, isPreview }) => ({
   // Production is a GitHub Pages project site at /wanderglobe/. The dev
   // server and Vitest stay at the root; `vite preview` serves the build under its base.
   base: command === 'build' || isPreview ? '/wanderglobe/' : '/',
-  cacheDir,
+  cacheDir: viteCacheDir(import.meta.dirname),
   plugins: [keepDocsOutOfBuild()],
   // Build stamp (src/app/buildStamp.ts): the dev server shows "dev" instead.
   define: {
@@ -75,7 +76,9 @@ export default defineConfig(({ command, isPreview }) => ({
   worker: {
     format: 'es',
   },
+  // Nornir's tests; `npm test` at the root runs them with the engine's (vitest.config.ts).
   test: {
+    name: 'nornir',
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     // Grid-wide CPU tests share the machine with the Dawn GPU tests; 5 s was too
