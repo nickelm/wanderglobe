@@ -23,7 +23,54 @@
 import type { WorldScene } from '../render/world/worldScene';
 import type { VolumetricQuality } from '../render/world/clouds/volumetrics';
 import type { WeatherPreset } from '../world/weather/presets';
-import type { AtmosphereGuiParams } from './debugGui';
+
+/**
+ * Atmosphere folder: post-processing, volumetric clouds and air, the weather shown,
+ * particles, lightning, shadows, snow sparkle, haze and sound. The starting values come
+ * from the scene (`readAtmosphere`).
+ */
+export interface AtmosphereGuiParams {
+  /** Draw through the post-processing pipeline; off draws directly, without volumetrics or particles. */
+  post: boolean;
+  bloom: boolean;
+  /** Time-of-day color grade. */
+  grade: boolean;
+  grain: boolean;
+  /**
+   * Hold the frame rate by lowering the volumetric quality, then the particles
+   * (render/common/qualityGovernor.ts). Choosing a quality or a density by hand turns it off.
+   */
+  autoQuality: boolean;
+  /** Volumetric quality: march steps, light samples and resolution. */
+  quality: 'low' | 'medium' | 'high';
+  /** Raymarched clouds; fog, dust, haze and rain veils. */
+  volumetricClouds: boolean;
+  volumetricAir: boolean;
+  /** High cirrus amount 0..1. */
+  cirrus: number;
+  /** The weather shown: `live` is the model's own, the others presets of it. */
+  weather: WeatherPreset;
+  /** Rain, snow and dust particles near the camera, and how many (1 = as tuned). */
+  particles: boolean;
+  particleDensity: number;
+  lightning: boolean;
+  /** Mountain shadows, and their penumbra relative to the sun's disk. */
+  shadows: boolean;
+  shadowSoftness: number;
+  /** The objects' shadow map within about 120 m (WP-2.78). */
+  objectShadows: boolean;
+  /** Glints on sunlit snow (0 = none). */
+  sparkle: number;
+  /** The painted light (WP-2.51): the soft ramp and the shadow tint; off is pure Lambert. */
+  paintedLight: boolean;
+  /** Clear-air haze in front of nearby ground (1 = all of the in-scattered light). */
+  haze: number;
+  /** Master volume 0..1 of rain, wind and thunder; mute. */
+  volume: number;
+  mute: boolean;
+  /** What the automatic quality has set (read-only). */
+  status: string;
+}
 
 /** The weather audio's volume and mute, as the panel shows them. */
 export interface SoundSettings {
