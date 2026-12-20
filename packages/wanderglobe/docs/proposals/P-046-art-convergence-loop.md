@@ -195,37 +195,39 @@ Every gate is hard: a change that fails one is rejected automatically, the branc
 
 ### 5. Scope and ownership
 
+The paths below are at the layout of WP-2.114, the engine–game split (P-047, D-686): the engine's files under `packages/wanderglobe/` (written `E/` here), the game's under `apps/nornir/`. A task file of a branch from before the split rewrites its `paths` through `scripts/split/movemap.mjs` (D-687).
+
 **Tuning tasks may change:**
 
-- `src/render/world/post/` (the grade, bloom, height fog);
-- `src/render/world/atmosphere/`;
-- `src/render/world/lighting/planetLighting.ts` and the tint and lift parameters of `terrainShadow.ts`;
-- `src/render/world/terrain/landShading.ts`, `paintedGround.ts`, `rockPaint.ts` and `snowDepth.ts`;
-- `src/render/world/forest/canopyPaint.ts`, `forestPaint.ts`, `foliage.ts` and `impostorMaterial.ts`;
-- `src/render/world/ground/coverPaint.ts`, `grassLayer.ts` and `groundCoverLayer.ts`;
-- the shading parts of `src/render/world/clouds/` and `src/render/world/water/`;
-- `src/render/common/palette.ts`, `zoneLook.ts`, `cellColors.ts`, `seasons.ts` and `snowLineNode.ts`;
-- `docs/visual-style.md`, for the values these change;
-- `docs/art-loop/` except `gates.json`;
+- `E/src/render/world/post/` (the grade, bloom, height fog);
+- `E/src/render/world/atmosphere/`;
+- `E/src/render/world/lighting/planetLighting.ts` and the tint and lift parameters of `terrainShadow.ts`;
+- `E/src/render/world/terrain/landShading.ts`, `paintedGround.ts`, `rockPaint.ts` and `snowDepth.ts`;
+- `E/src/render/world/forest/canopyPaint.ts`, `forestPaint.ts`, `foliage.ts` and `impostorMaterial.ts`;
+- `E/src/render/world/ground/coverPaint.ts`, `grassLayer.ts` and `groundCoverLayer.ts`;
+- the shading parts of `E/src/render/world/clouds/` and `E/src/render/world/water/`;
+- `E/src/render/common/palette.ts`, `zoneLook.ts`, `cellColors.ts`, `seasons.ts` and `snowLineNode.ts`;
+- `E/docs/visual-style.md`, for the values these change;
+- `E/docs/art-loop/` except `gates.json`;
 - new tests of the loop's own.
 
 **Content tasks may also change, as each approved task names them:**
 
-- `src/data/models/` and `src/render/common/models/`;
-- the rest of `src/render/world/forest/` and `src/render/world/ground/`;
-- `src/render/world/terrain/terrainRenderer.ts`;
-- `src/world/forest.ts`, `canopy.ts`, `groundCover.ts` and `zones.ts`;
-- for a landform, the tile kernel in `src/world/gpu/`.
+- `E/src/data/models/` and `E/src/render/common/models/`;
+- the rest of `E/src/render/world/forest/` and `E/src/render/world/ground/`;
+- `E/src/render/world/terrain/terrainRenderer.ts`;
+- `E/src/world/forest.ts`, `canopy.ts`, `groundCover.ts` and `zones.ts`;
+- for a landform, the tile kernel in `E/src/world/gpu/`.
 
 A content task that changes the world layer bumps `GENERATOR_VERSION` and must pass the contract test or carry Niklas's approval of a contract change.
 
 **The loop never changes:**
 
-- `src/history/`, `src/game/`, `src/app/`, `src/workers/`;
-- `src/world/graph/`, `src/world/edits/`, `src/world/settlements/`, `src/world/geology/`, `lithology.ts`, `provinces.ts`, `biomes.ts`, `climate.ts`, `rivers.ts` and `drainage.ts`;
-- existing tests (it may add tests), `eslint.config.js`, `package.json` and its lock file, `.github/`;
-- `tools/bench/`, `tools/artloop/metrics/`, `docs/art-loop/gates.json`;
-- `CLAUDE.md`, `docs/design.md`, the decision log, the build order, `TODO.md` and the proposals.
+- all of `apps/nornir/`; `E/src/workers/`, `E/src/dev/`, `E/src/reference/` and `E/src/contract/`;
+- `E/src/world/graph/`, `E/src/world/edits/`, `E/src/world/settlements/`, `E/src/world/geology/`, `lithology.ts`, `provinces.ts`, `biomes.ts`, `climate.ts`, `rivers.ts` and `drainage.ts`;
+- existing tests (it may add tests), `eslint.config.js`, the root's and both workspaces' `package.json` and the lock file, `.github/`;
+- `E/tools/bench/`, `E/tools/artloop/metrics/`, `E/docs/art-loop/gates.json`;
+- `CLAUDE.md`, `README.md`, `apps/nornir/docs/design.md`, the decision log, the build order, `TODO.md` and the proposals.
 
 The supervisor checks every diff against the task's `paths` and these lists and rejects any change outside them.
 

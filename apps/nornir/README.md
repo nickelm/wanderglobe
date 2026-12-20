@@ -1,0 +1,28 @@
+# Nornir
+
+The game: a fantasy role-playing game in the tradition of theme-park MMOs, played by one human in a world full of simulated adventurers, set on a world that Wanderglobe (`packages/wanderglobe`) generates from a seed. The design is in [docs/design.md](docs/design.md); the game's proposals are in [docs/proposals/](docs/proposals/), indexed with the engine's in the root's `docs/proposals/README.md`.
+
+Nornir owns the deployed site (D-684): `index.html` (the shell), `viewer.html` and `effects.html` (the engine's dev pages, loaded through `wanderglobe/dev/viewer` and `wanderglobe/dev/sandbox`), built by `vite.config.ts` into `dist/` and served on GitHub Pages at `/wanderglobe/`, the same URLs as before the split. The IndexedDB database `wanderglobe-worlds` keeps its name (D-689); the saves stay in the engine's world store until WP-2.116 moves them here (D-685).
+
+## Layout
+
+```
+index.html viewer.html effects.html   the site's pages
+vite.config.ts                        the site's build at /wanderglobe/, and this workspace's tests
+src/app/                              the shell: main, start and build screens, HUD, weather line, time and
+                                      touch controls, debug panel, input, the free camera, the places panel
+src/pages/                            the dev pages' entries
+src/history/                          the history simulation (phase 3; empty for now)
+src/game/                             the director, characters, combat and quests (phases 4–9; empty for now)
+tests/                                Vitest
+docs/                                 design.md and the game's proposals
+```
+
+## The rules at the boundary
+
+- Nornir imports Wanderglobe through its package name and exports map, never by a relative path into `packages/` (`eslint.config.js`, D-678). The public entries and what they hold are listed in `packages/wanderglobe/README.md`.
+- `src/history/` and `src/game/` are headless and read the world through `wanderglobe/contract`, `wanderglobe/edits` and `wanderglobe/core` only; `Math.random` is banned in the history and the director (Rules 5, 6, 9).
+- The shell still reaches engine modules by deep path through `wanderglobe/internal/*`. `tests/internalImports.test.ts` records the count (135 at WP-2.114) and fails if it rises; follow-up packages bring it to zero.
+- Nornir may ship CC0 assets loaded at run time, each listed in `assets/PROVENANCE.md` (D-698); none exists yet.
+
+Every command runs from the repository's root (`npm run dev`, `npm test`, `npm run build`, `npm run preview`); `CLAUDE.md` lists them.
