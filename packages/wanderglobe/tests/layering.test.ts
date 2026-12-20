@@ -52,10 +52,16 @@ const IMPORTS: [string, string, boolean][] = [
   [`${N}/src/history/x.ts`, '../game', false],
   [`${N}/src/history/x.ts`, 'three/webgpu', false],
   [`${N}/src/history/x.ts`, '../../../../packages/wanderglobe/src/world/graph', false],
+  // the history simulation moves no bodies
+  [`${N}/src/history/x.ts`, 'wanderglobe/body', false],
   // game reads the world the same way, and history
   [`${N}/src/game/x.ts`, '../history', true],
   [`${N}/src/game/x.ts`, 'wanderglobe/contract', true],
   [`${N}/src/game/director/x.ts`, 'wanderglobe/edits', true],
+  // and moves its bodies on the engine's kinematic body (WP-2.115), not the reference one
+  [`${N}/src/game/character/x.ts`, 'wanderglobe/body', true],
+  [`${N}/src/game/character/x.ts`, 'wanderglobe/reference', false],
+  [`${N}/src/game/character/x.ts`, 'wanderglobe/internal/world/body/kinematicBody', false],
   [`${N}/src/game/x.ts`, 'wanderglobe/internal/world/zones', false],
   [`${N}/src/game/director/x.ts`, 'wanderglobe/internal/world/settlements/plan', false],
   [`${N}/src/game/x.ts`, '../app/main', false],

@@ -13,9 +13,8 @@
  * camera's ground position, altitude pinned to the map's floor band (the lowest the map
  * draws, D-526), so the map view and `M` always agree with where the player stands.
  */
-import { DEG } from 'wanderglobe/internal/core/units';
-import type { Meters, Radians } from 'wanderglobe/internal/core/units';
-import { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import { DEG, Vec3d } from 'wanderglobe/core';
+import type { Meters, Radians } from 'wanderglobe/core';
 import { MAP_FLOOR } from 'wanderglobe/internal/render/map/mapCamera';
 import { MapInset } from 'wanderglobe/internal/render/map/mapInset';
 import type { WorldMapScene } from 'wanderglobe/internal/render/map/mapScene';

@@ -3,9 +3,8 @@
  * cover, ceiling, visibility, wind, temperature, then what is in the air
  * (rain or snow with its rate, a thunderstorm, dust).
  */
-import { DEG, HOUR } from 'wanderglobe/internal/core/units';
-import type { WorldTime } from 'wanderglobe/internal/core/units';
-import type { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import { DEG, HOUR } from 'wanderglobe/core';
+import type { WorldTime, Vec3d } from 'wanderglobe/core';
 import type { WeatherView } from 'wanderglobe/internal/world/weather/frame';
 
 /** Storm intensity from which the line says "thunderstorm". */

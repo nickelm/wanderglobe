@@ -1,15 +1,17 @@
 /**
  * Nornir's transitional surface (P-047, Section 2; D-679): the engine modules it imports by deep
- * path through `wanderglobe/internal/*` rather than a public entry. WP-2.114 recorded the count;
- * follow-up packages move the shell onto the public entries until it reaches zero and the
- * internal entry goes. The count may fall (lower the ceiling with it), never rise.
+ * path through `wanderglobe/internal/*` rather than a public entry. WP-2.114 recorded the count
+ * (135); WP-2.115 moved the walker and the core's modules onto `wanderglobe/reference` and
+ * `wanderglobe/core` (108); follow-up packages move the shell onto the public entries until it
+ * reaches zero and the internal entry goes. The count may fall (lower the ceiling with it),
+ * never rise.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** Distinct (Nornir file, engine module) pairs through `wanderglobe/internal/*` at WP-2.114. */
-const CEILING = 135;
+/** Distinct (Nornir file, engine module) pairs through `wanderglobe/internal/*` at WP-2.115. */
+const CEILING = 108;
 
 const ROOT = join(import.meta.dirname, '..');
 

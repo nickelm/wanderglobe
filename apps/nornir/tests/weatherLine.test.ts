@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection } from 'wanderglobe/internal/core/coords';
-import { DEG, HOUR } from 'wanderglobe/internal/core/units';
-import { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import { latLonToDirection, DEG, HOUR, Vec3d } from 'wanderglobe/core';
 import { WeatherView } from 'wanderglobe/internal/world/weather/frame';
 import { WeatherGrid } from 'wanderglobe/internal/world/weather/grid';
 import { StandaloneWeather } from 'wanderglobe/internal/world/weather/standalone';

@@ -35,16 +35,20 @@ import {
   stepTime,
   sunDirection,
   withLocalTime,
-} from 'wanderglobe/internal/core/calendar';
-import type { WorldCalendar, OrbitParams } from 'wanderglobe/internal/core/calendar';
-import { latLonToDirection } from 'wanderglobe/internal/core/coords';
-import { CubeGrid } from 'wanderglobe/internal/core/cubeGrid';
-import { tileKeyString } from 'wanderglobe/internal/core/tiles';
-import { DEG, HOUR, KM, PLANET_SCALE } from 'wanderglobe/internal/core/units';
-import type { WorldTime } from 'wanderglobe/internal/core/units';
+  latLonToDirection,
+  DEG,
+  HOUR,
+  KM,
+  PLANET_SCALE,
+  Vec3d,
+  CubeGrid,
+  tileKeyString,
+  Noise3,
+  rng,
+} from 'wanderglobe/core';
+import type { WorldCalendar, OrbitParams, WorldTime } from 'wanderglobe/core';
 import { FOREST_TIERS } from 'wanderglobe/internal/render/world/forest/impostorMaterial';
 import { CROWN_SPACING, OPEN_SPACING } from 'wanderglobe/internal/render/world/forest/forestLayer';
-import { Vec3d } from 'wanderglobe/internal/core/vec3d';
 import { makeZoneShift } from 'wanderglobe/internal/render/common/zoneLook';
 import { recordsOf } from 'wanderglobe/internal/render/world/city/cityLayer';
 import { WorldScene } from 'wanderglobe/internal/render/world/worldScene';
@@ -190,8 +194,6 @@ import {
   bakeResidual,
   SettleKernel,
 } from 'wanderglobe/internal/render/common/terrain/settleKernel';
-import { Noise3 } from 'wanderglobe/internal/core/noise';
-import { rng } from 'wanderglobe/internal/core/rng';
 import {
   tunnelInteriors,
   tunnelMouthSegments,
@@ -281,12 +283,8 @@ import {
 import { setObjectShadows } from 'wanderglobe/internal/render/world/lighting/objectShadow';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
-import {
-  Walker,
-  WalkerFigure,
-  WALKER_INSET,
-  WALKER_RIG,
-} from 'wanderglobe/internal/reference/walker';
+import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from 'wanderglobe/reference';
+import { CharacterController } from '../game/character/controller';
 import { weatherLine } from './weatherLine';
 import { onPageClose } from './pageClose';
 
@@ -590,7 +588,8 @@ async function main(): Promise<void> {
   const gpu = new GpuContext(rendererDevice(renderer));
 
   // ---- The walker, its figure and the cameras
-  const walker = new Walker(radius);
+  // The engine's walker and figure, moved by the game's controller on the engine's body (WP-2.115).
+  const walker = new Walker(radius, (ground) => new CharacterController(radius, ground));
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
   figure.group.visible = false;
   globe.actors.add(figure.group);

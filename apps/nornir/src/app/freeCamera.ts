@@ -15,8 +15,7 @@
  *
  * Speeds and steps are tuning values for feel.
  */
-import { DEG } from 'wanderglobe/internal/core/units';
-import { Vec3d } from 'wanderglobe/internal/core/vec3d';
+import { DEG, Vec3d } from 'wanderglobe/core';
 import type {
   ObserverCamera,
   ObserverPose,

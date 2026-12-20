@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection } from 'wanderglobe/internal/core/coords';
-import { DEG } from 'wanderglobe/internal/core/units';
+import { latLonToDirection, DEG } from 'wanderglobe/core';
 import { ObserverCamera } from 'wanderglobe/internal/render/world/camera/observerCamera';
 import { localFrame } from 'wanderglobe/internal/render/world/infra/infraScene';
 import { sliderValue, STICK_DEAD_ZONE, stickValue } from '../src/app/touchControls';

@@ -57,6 +57,15 @@ const WORLD_THROUGH_CONTRACT = {
   message:
     'Read the world through wanderglobe/contract (the graph and the height function), wanderglobe/edits and wanderglobe/core; add a missing fact to the graph builder and the contract.',
 };
+/**
+ * The game moves its bodies on the engine's kinematic body as well (WP-2.115, P-047): the same
+ * entries and `wanderglobe/body`. The history simulation moves no bodies.
+ */
+const GAME_THROUGH_CONTRACT = {
+  regex: '^wanderglobe(?!/(contract|edits|core|body)$)(/.*)?$',
+  message:
+    'Read the world through wanderglobe/contract (the graph and the height function), wanderglobe/edits, wanderglobe/core and wanderglobe/body; add a missing fact to the graph builder and the contract.',
+};
 const GRAPHICS_PACKAGES = [
   { name: 'three/webgpu', message: 'Headless layers must not depend on the renderer.' },
   { name: 'three/tsl', message: 'Headless layers must not depend on shader code.' },
@@ -200,7 +209,7 @@ export default tseslint.config(
         {
           paths: GRAPHICS_PACKAGES,
           patterns: [
-            WORLD_THROUGH_CONTRACT,
+            GAME_THROUGH_CONTRACT,
             NO_ENGINE_PATHS,
             {
               group: [...layer('render'), ...PAGES],
