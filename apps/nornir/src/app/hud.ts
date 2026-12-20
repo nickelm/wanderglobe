@@ -17,7 +17,7 @@ import { DEG, Vec3d } from 'wanderglobe/core';
 import type { Meters, Radians } from 'wanderglobe/core';
 import { MAP_FLOOR } from 'wanderglobe/internal/render/map/mapCamera';
 import { MapInset } from 'wanderglobe/internal/render/map/mapInset';
-import type { WorldMapScene } from 'wanderglobe/internal/render/map/mapScene';
+import type { WorldMapScene } from 'wanderglobe/render';
 import type { WebGPURenderer } from 'three/webgpu';
 
 /** The HUD's tuning (WP-2.60's review asked for look and feel; these are the feel). */
@@ -92,7 +92,7 @@ export function hudCopyBlock(s: Readonly<HudSnapshot>): string {
   const heading = headingDegrees(headingOf(s.eye, s.forward));
   const pitch = pitchOf(s.eye, s.forward) / DEG;
   return [
-    `Wanderglobe — seed ${s.seed} — ${s.mode}`,
+    `Nornir — seed ${s.seed} — ${s.mode}`,
     `lat/lon ${formatLatLon(s.lat, s.lon)} · eye ${s.altitude.toFixed(0)} m above sea${
       s.groundHeight !== null ? ` · ground ${s.groundHeight.toFixed(0)} m` : ''
     }`,

@@ -1,0 +1,117 @@
+{
+  "writtenBy": "f4b9dfa",
+  "database": {
+    "name": "wanderglobe-worlds",
+    "version": 2,
+    "constants": {
+      "DB_NAME": "wanderglobe-worlds",
+      "DB_VERSION": 2
+    },
+    "stores": [
+      {
+        "name": "saves",
+        "keyPath": "id"
+      },
+      {
+        "name": "worlds",
+        "keyPath": "key"
+      }
+    ]
+  },
+  "worldKeys": ["1983-3c4712f2d21cfb9e", "1983-3c4712f2d21cfb9e", "1983-3c4712f2d21cfb9e"],
+  "saves": [
+    {
+      "id": "mjdpvm62-01",
+      "format": 1,
+      "name": "By the river",
+      "profile": "default",
+      "world": {
+        "params": {
+          "seed": "1983",
+          "radius": 500000,
+          "plateCount": 14,
+          "oceanFraction": 0.7,
+          "erosionStrength": 1,
+          "temperatureOffset": 0,
+          "moistureScale": 1,
+          "reliefScale": 0.15696123057604772,
+          "axialTilt": 0.40910517666747087,
+          "solarDay": 86400,
+          "year": 31536000
+        },
+        "tectonicN": 256,
+        "globalN": 1024,
+        "generatorVersion": 38
+      },
+      "character": {
+        "position": [0.30000000000000004, 499999.000001, -0.3333333333333333],
+        "heading": -2
+      },
+      "worldTime": 210600.5,
+      "weather": "rain",
+      "savedAt": 1766200000.25
+    },
+    {
+      "id": "mjdpxris-02",
+      "format": 1,
+      "name": "World 1983, the pass",
+      "profile": "default",
+      "world": {
+        "params": {
+          "seed": "1983",
+          "radius": 500000,
+          "plateCount": 14,
+          "oceanFraction": 0.7,
+          "erosionStrength": 1,
+          "temperatureOffset": 0,
+          "moistureScale": 1,
+          "reliefScale": 0.15696123057604772,
+          "axialTilt": 0.40910517666747087,
+          "solarDay": 86400,
+          "year": 31536000
+        },
+        "tectonicN": 256,
+        "globalN": 1024,
+        "generatorVersion": 38
+      },
+      "character": {
+        "position": [1234567.890123, 4321098.765432, -4567890.123456],
+        "heading": 1.1
+      },
+      "worldTime": 210600.5,
+      "weather": "clear",
+      "savedAt": 1766200100.5
+    },
+    {
+      "id": "mjdpzwao-03",
+      "format": 1,
+      "name": "Elsewhere",
+      "profile": "someone-else",
+      "world": {
+        "params": {
+          "seed": "1983",
+          "radius": 500000,
+          "plateCount": 14,
+          "oceanFraction": 0.7,
+          "erosionStrength": 1,
+          "temperatureOffset": 0,
+          "moistureScale": 1,
+          "reliefScale": 0.15696123057604772,
+          "axialTilt": 0.40910517666747087,
+          "solarDay": 86400,
+          "year": 31536000
+        },
+        "tectonicN": 256,
+        "globalN": 1024,
+        "generatorVersion": 38
+      },
+      "character": {
+        "position": [0.30000000000000004, 499999.000001, -0.3333333333333333],
+        "heading": -2
+      },
+      "worldTime": 210600.5,
+      "weather": "rain",
+      "savedAt": 1766200200
+    }
+  ]
+}

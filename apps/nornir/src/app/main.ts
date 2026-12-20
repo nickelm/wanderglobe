@@ -51,11 +51,10 @@ import { FOREST_TIERS } from 'wanderglobe/internal/render/world/forest/impostorM
 import { CROWN_SPACING, OPEN_SPACING } from 'wanderglobe/internal/render/world/forest/forestLayer';
 import { makeZoneShift } from 'wanderglobe/internal/render/common/zoneLook';
 import { recordsOf } from 'wanderglobe/internal/render/world/city/cityLayer';
-import { WorldScene } from 'wanderglobe/internal/render/world/worldScene';
+import { WeatherFeed, WorldMapScene, WorldScene } from 'wanderglobe/render';
 import { parseSoftForms, setSoftForms } from 'wanderglobe/internal/render/common/models/softForms';
 import { GRASS_MODES } from 'wanderglobe/internal/render/world/ground/grassLayer';
 import type { GrassMode } from 'wanderglobe/internal/render/world/ground/grassLayer';
-import { WorldMapScene } from 'wanderglobe/internal/render/map/mapScene';
 import { INFRA_LAYERS } from 'wanderglobe/internal/render/map/infra/infraModel';
 import { PATH_LAYERS } from 'wanderglobe/internal/render/map/infra/pathModel';
 import { buildFontAtlas } from 'wanderglobe/internal/render/map/labels/fontAtlas';
@@ -97,7 +96,6 @@ import { parseDetailProbes } from 'wanderglobe/internal/render/common/terrain/de
 import type { TileViewMode } from 'wanderglobe/internal/render/common/terrain/tileMesh';
 import { DEFAULT_LOD } from 'wanderglobe/internal/render/common/terrain/quadtree';
 import { DEFAULT_TILE_MEMORY_MIB } from 'wanderglobe/internal/render/common/terrain/terrainBudget';
-import { WeatherFeed } from 'wanderglobe/internal/render/weather/weatherFeed';
 import { GpuContext } from 'wanderglobe/internal/world/gpu/gpuContext';
 import {
   LANDFORM_STAMPS_GENERATOR_21,
@@ -115,18 +113,24 @@ import {
 } from 'wanderglobe/internal/world/globalPipeline';
 import type { GlobalWorld } from 'wanderglobe/internal/world/globalPipeline';
 import {
-  DEFAULT_PROFILE,
+  DEFAULT_PLANET_PARAMS,
   GENERATOR_VERSION,
+  GenerationCancelled,
+  WorldgenClient,
+  WorldStore,
+  worldKey,
+} from 'wanderglobe/world';
+import type { PlanetParams } from 'wanderglobe/world';
+import {
+  DEFAULT_PROFILE,
   newSaveId,
   SAVE_FORMAT,
+  SAVE_STORE,
   SaveStore,
   saveIsStale,
   saveWorldKey,
-  WorldStore,
-  worldKey,
-} from 'wanderglobe/internal/world/worldStore';
-import type { SaveRecord } from 'wanderglobe/internal/world/worldStore';
-import { DEFAULT_PLANET_PARAMS } from 'wanderglobe/internal/world/params';
+} from './saves';
+import type { SaveRecord } from './saves';
 import { COARSE_RESOLUTION } from 'wanderglobe/internal/world/coarsePass';
 import {
   coarsePhase,
@@ -137,7 +141,6 @@ import {
 } from 'wanderglobe/internal/world/timingReport';
 import type { StageTiming } from 'wanderglobe/internal/world/pipeline';
 import type { TimingPhase } from 'wanderglobe/internal/world/timingReport';
-import type { PlanetParams } from 'wanderglobe/internal/world/params';
 import type { World } from 'wanderglobe/internal/world/pipeline';
 import type { GraphWorld } from 'wanderglobe/internal/world/worldBuild';
 import type { WorldGraph } from 'wanderglobe/internal/world/graph/graph';
@@ -214,7 +217,6 @@ import { WeatherGrid } from 'wanderglobe/internal/world/weather/grid';
 import { WEATHER_PRESETS } from 'wanderglobe/internal/world/weather/presets';
 import type { WeatherPreset } from 'wanderglobe/internal/world/weather/presets';
 import { AlignmentPool } from 'wanderglobe/internal/workers/alignmentPool';
-import { GenerationCancelled, WorldgenClient } from 'wanderglobe/internal/workers/worldgenClient';
 import { WeatherAudio } from 'wanderglobe/internal/audio/weatherAudio';
 import {
   applyAtmosphere,
@@ -801,7 +803,7 @@ async function main(): Promise<void> {
     globe.resetAtmosphere();
   };
 
-  // ---- Saves (src/world/worldStore.ts, SaveStore)
+  // ---- Saves (./saves.ts, SaveStore, in the world database's `saves` store)
   const saves = new SaveStore();
   /** The world on screen: its key and what built it, once its terrain is ready. */
   let shown: { key: string; params: PlanetParams; tectonicN: number; globalN: number } | null =
@@ -1115,7 +1117,8 @@ async function main(): Promise<void> {
     nearest: (kind) => goToKind(kind, 'nearest'),
     next: (kind) => goToKind(kind, 'next'),
   });
-  const store = new WorldStore();
+  // The world cache, which creates the saves' store with it in a new database (WP-2.116).
+  const store = new WorldStore(indexedDB, [SAVE_STORE]);
   const buildScreen = new BuildScreen();
   /** Whether any world has reached the scenes; until then the frame loop draws nothing. */
   let worldShown = false;
