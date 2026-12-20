@@ -2,11 +2,15 @@
   "name": "wanderglobe",
   "version": "0.1.0",
   "private": true,
-  "description": "Procedural globe world generator and flat-shaded renderer for the browser (WebGPU).",
+  "description": "Wanderglobe, the world engine (packages/wanderglobe), and Nornir, the game set on its worlds (apps/nornir): npm workspaces (P-047).",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
   },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -22,13 +26,6 @@
     "weather": "vitest run --config vitest.tools.config.ts tools/weather.preview.ts",
     "smoke": "node tools/browser.smoke.mjs",
     "bench": "node tools/browser.bench.mjs"
-  },
-  "dependencies": {
-    "@fontsource/eb-garamond": "^5.3.0",
-    "@fontsource/fira-sans": "^5.3.0",
-    "lil-gui": "^0.21.0",
-    "opentype.js": "1.3.4",
-    "three": "~0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

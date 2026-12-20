@@ -1,0 +1,12 @@
+{
+  "name": "nornir",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nornir, the game: a fantasy role-playing game set on a Wanderglobe world.",
+  "type": "module",
+  "dependencies": {
+    "lil-gui": "^0.21.0",
+    "three": "~0.187.0",
+    "wanderglobe": "*"
+  }
+}
