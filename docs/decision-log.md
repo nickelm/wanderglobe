@@ -5461,3 +5461,27 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (P-049, Section 10). The packages follow WP-2.116 in the build order (Niklas: "directly after the engine–game split (which it depends on)"). The gameplay slice (P-048, D-717) runs after WP-2.114 and WP-2.115, WP-2.130 after WP-2.116. Do WP-2.136 to WP-2.141 run before the slice's packages, or beside or after them? **Options.** (a) Before WP-2.118: the slice's engine pieces (`WorldQuery`, `WorldEvents`, collision, the `EntityLayer`) then land in a built package under the surface test, and the first real publish waits for Niklas's word, possibly until they are in; (b) after the slice, so 0.1.0 carries the game-facing APIs from the start, at the cost of the slice adding more deep imports to unwind; (c) WP-2.136 and WP-2.137 before the slice, the rest after. **Recommendation.** (a).
 
 **Decided** 2026-12-20 (Niklas, 2026-12-20, on P-049's open recommendations: "Accept and merge"). Holds as recommended.
+
+### D-800 · 2026-12-20 · holds · The kinematic body as its own engine entry
+
+**Question** (WP-2.115, open question (a)). `KinematicBody` is a new exports-map entry, `wanderglobe/body`, which the game may import; that changed Rule 6 and the lint (history may not). The alternative was to re-export the body from `wanderglobe/edits`, with no rule change. **Recommendation.** Keep the entry, and give WP-2.118's `WorldQuery` an entry of its own the same way.
+
+**Decided** 2026-12-20 (Niklas: "Accept a to d"). Holds as recommended.
+
+### D-801 · 2026-12-20 · holds · The stale bench paths laid out again
+
+**Question** (WP-2.115, (b)). `tools/bench/paths/tunnel.json` was laid out at generator 23 and `walk.json` at 28; on the tunnel path the walker now follows link 259's tunnel and stops against its hard turn about 80 m in on the way out, which the replay keeps as a record of refused moves. **Recommendation.** Lay the paths out again with `tools/bench.paths.preview.ts` in a package allowed to touch `tunnel.json`, recording the replay again with them.
+
+**Decided** 2026-12-20 (Niklas: "Accept a to d"). Holds as recommended; a later package, with the replay recorded again.
+
+### D-802 · 2026-12-20 · holds · Nornir's name on the start screen and the HUD
+
+**Question** (WP-2.115, (c)). The start screen's `<h1>` and the HUD's first line still say Wanderglobe (`hud.test.ts` checks the HUD line); D-689 counts them as the visible title, outside D-780's list. **Recommendation.** Rename them to Nornir in a small follow-up.
+
+**Decided** 2026-12-20 (Niklas: "Accept a to d"). Holds as recommended; folded into the next package that touches the shell.
+
+### D-803 · 2026-12-20 · holds · Nornir's controller a copy of the reference until WP-2.122
+
+**Question** (WP-2.115, (d)). Nornir's `CharacterController` repeats the reference controller's rules line for line until WP-2.122 applies D-700. **Recommendation.** Keep the copy, as D-683 intends, rather than a shared base the game would have to undo.
+
+**Decided** 2026-12-20 (Niklas: "Accept a to d"). Holds as recommended.

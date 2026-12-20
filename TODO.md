@@ -4,7 +4,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 2, Walkable World
 
-**Next: WP-2.116, the saves move into Nornir** (`docs/build-order.md`, at its top), then the engine's publishing to npm and its profiles (P-049, WP-2.136 to WP-2.141, added 2026-12-20 directly after the split, before the slice, D-797), and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781. WP-2.115, `KinematicBody` and Nornir's character rules, was signed off 2026-12-20 (Niklas: "Sign off WP-2.115"; "All worked fine on the G14."); its open questions (a) to (d) wait in its handover.
+**Next: WP-2.116, the saves move into Nornir** (`docs/build-order.md`, at its top), then the engine's publishing to npm and its profiles (P-049, WP-2.136 to WP-2.141, added 2026-12-20 directly after the split, before the slice, D-797), and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781. WP-2.115, `KinematicBody` and Nornir's character rules, was signed off 2026-12-20 (Niklas: "Sign off WP-2.115"; "All worked fine on the G14."); its open questions (a) to (d) hold as D-800 to D-803.
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
@@ -267,7 +267,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
-- D-800 to D-803: `claude/vigilant-bohr-26kl2c`, WP-2.115's open questions (a) to (d), 2026-12-20.
 
 ## Known Gaps
 
