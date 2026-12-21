@@ -595,3 +595,15 @@ body {
     line-height: 14px;
   }
 }
+
+/* The saves' row (WP-2.130): Save and Load, wide enough for a thumb, and the attempt's state. */
+.pg-saves button {
+  min-width: 52px;
+  min-height: 32px;
+}
+
+.pg-save-state {
+  color: #b9c0c8;
+  font-size: 11px;
+  flex: 1 1 100%;
+}

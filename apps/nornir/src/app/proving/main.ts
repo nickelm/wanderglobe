@@ -1,8 +1,8 @@
 /**
  * The proving ground's page (`proving.html`, WP-2.143, P-050, D-813): Nornir's character on the
  * proving ground's test pieces, drawn with WebGPU, on the input layer and, on a touch screen, the
- * page's touch controls. No world: no generation, no worker, no IndexedDB, so it opens at once,
- * on a phone too.
+ * page's touch controls. No world: no generation and no worker, so it opens at once, on a phone
+ * too; IndexedDB only for its saves (WP-2.130), and the page plays on without them.
  *
  * Keys and mouse as in the shell's walk, through the same code (`ChaseControls`, D-090, P-019,
  * D-699, WP-2.121): W/S forward and back, A/D sidestep, Q/E or the arrows turn, Space jumps,
@@ -24,10 +24,18 @@
  * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
  * are refuges. R puts the packs back at the den with the character at the start.
  *
+ * Saving (WP-2.130, `session.ts`): the panel's _Save_ and _Load_ buttons (and Ctrl S) write and
+ * read the attempt's one slot; a save in a fight is refused with the reason where the fight's
+ * refusals show; the game saves itself every 60 s of play, at the end of a fight survived and at
+ * the fall, which closes the attempt; a load (or the page reopened, which resumes the newest open
+ * attempt) puts back the place, heading, health, vigor and the pack at the den, and the wolves
+ * take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt.
+ *
  * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
  * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
  * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den;
+ * `?fresh` begins a new attempt instead of resuming the last (so do `?at=` and `?wolves=`);
  * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
  * tools a handle (`window.proving`).
  */
@@ -47,7 +55,7 @@ import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
-import { ProvingFight } from './fight';
+import { PLAYER, ProvingFight } from './fight';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { ProvingScene } from './scene';
@@ -55,6 +63,10 @@ import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
 import { ProvingWolves } from './provingWolves';
+import { fightState, SAVE_RULES } from '../../game/save';
+import { SaveStore } from '../saves';
+import { ProvingSaves } from './saves';
+import { ProvingSession } from './session';
 
 const HELP_KEYS =
   'W S move · A D sidestep · Q E turn · Space jump · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
@@ -129,7 +141,11 @@ async function start(): Promise<void> {
   const input = new InputManager({ window, element: canvas, document });
   let fight: ProvingFight | null = null;
   let resetWolves = () => {};
+  /** The saves (WP-2.130), once the page has opened its attempt. */
+  let session: ProvingSession | null = null;
   const reset = () => {
+    // A reset, or the rise after a fall, begins the next attempt.
+    session?.begin();
     resetWolves();
     cameras.attach();
     input.rightButtonOnly = false;
@@ -207,6 +223,105 @@ async function start(): Promise<void> {
     wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
   wolfButton('×', 'No wolves', () => wolves.clear());
   panel.addRow(wolfRow);
+
+  // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
+  let store: ProvingSaves | null = null;
+  try {
+    if (typeof indexedDB !== 'undefined') store = new ProvingSaves(new SaveStore(indexedDB));
+  } catch (err) {
+    // A browser that bars IndexedDB outright (some private windows): the page plays without saves.
+    console.warn('No IndexedDB:', err);
+  }
+  const fresh = query.has('fresh') || query.has('at') || query.has('wolves');
+  const say = (text: string, refusal: boolean) => {
+    if (refusal) fight?.refuse(text);
+    else notice(text, performance.now());
+  };
+  const opening = new ProvingSession(
+    store,
+    {
+      layout: ground.layout.name,
+      snapshot: () => {
+        const c = player.controller;
+        const p = ground.local(c.spot);
+        const me = fight!.combat.get(PLAYER);
+        return {
+          x: p.x,
+          y: p.y,
+          heading: c.heading,
+          feet: c.height - ground.elevation,
+          health: me.health,
+          vigor: me.vigor,
+          packs: wolves.rules.packs.map((k) => k.size),
+        };
+      },
+      fight: () => fightState(fight!.combat, PLAYER, wolves.rules),
+      restore: (save) => {
+        const p = save.proving;
+        cameras.attach();
+        input.rightButtonOnly = false;
+        player.place(p.x, p.y, p.heading);
+        chase.resetView();
+        chase.reset();
+        fight!.revive();
+        const me = fight!.combat.get(PLAYER);
+        const v = save.game.vitals;
+        if (v) {
+          me.health = Math.max(1, Math.min(me.spec.health, v.health));
+          me.vigor = v.vigor;
+        }
+        // The wolves are not saved (D-712): the pack rests at the den again, quiet a while.
+        wolves.clear();
+        for (const n of p.packs.slice(0, 1)) wolves.spawn(n);
+        wolves.rules.quiet(SAVE_RULES.quiet);
+      },
+      wall: () => Date.now() / 1000,
+    },
+    say,
+  );
+  const saveRow = document.createElement('div');
+  saveRow.className = 'pg-wolves pg-saves';
+  const saveLabel = document.createElement('span');
+  saveLabel.textContent = 'Game';
+  const saveState = document.createElement('span');
+  saveState.className = 'pg-save-state';
+  const askSave = () => {
+    if (!session) return;
+    void session.save().then((r) => say(r.text, !r.ok));
+  };
+  const askLoad = () => {
+    if (!session) return;
+    void session.load().then((r) => say(r.text, !r.ok));
+  };
+  const saveButton = (text: string, title: string, act: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      act();
+    });
+    return b;
+  };
+  saveRow.append(
+    saveLabel,
+    saveButton('Save', 'Save this attempt (Ctrl S); refused in a fight', askSave),
+    saveButton('Load', 'Back to the last save', askLoad),
+    saveState,
+  );
+  panel.addRow(saveRow);
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault();
+      if (!e.repeat) askSave();
+    }
+  });
+  void opening.open(fresh).then((text) => {
+    session = opening;
+    notice(text, performance.now());
+  });
   const startPack = Number(query.get('wolves'));
   if (startPack >= 2 && startPack <= 4) wolves.spawn(startPack);
   window.addEventListener('keydown', (e) => {
@@ -253,6 +368,7 @@ async function start(): Promise<void> {
   resize();
 
   let last = performance.now();
+  let saveShownAt = -Infinity;
   /** The page's clock against real time: the browser tools slow it to catch a wind-up (`?dev`). */
   let timeScale = 1;
   let fps = 60;
@@ -307,6 +423,8 @@ async function start(): Promise<void> {
       fight.frame(dt, player, new Set(), []);
     }
     player.advance(dt);
+    // The autosave, and the saves at a fight survived and at the fall (WP-2.130).
+    if (session) void session.frame(dt);
     player.pose(chase.target);
     chase.update(dt);
     if (cameras.detached) {
@@ -347,6 +465,14 @@ async function start(): Promise<void> {
     });
     fight.drawHud(view.eye);
     const pack = wolves.rules.all.filter((w) => !w.removed);
+    const quiet = wolves.rules.quietLeft;
+    const saveText = session
+      ? `${session.status()}${quiet > 0 ? ` · quiet ${Math.ceil(quiet)} s` : ''}`
+      : 'opening…';
+    if (now - saveShownAt > 250) {
+      saveShownAt = now;
+      if (saveState.textContent !== saveText) saveState.textContent = saveText;
+    }
     panel.update(now, c, {
       fps,
       triangles: renderer.info.render.triangles,
@@ -369,6 +495,9 @@ async function start(): Promise<void> {
       fight,
       combat: fight.combat,
       wolves,
+      get session() {
+        return session;
+      },
       get wolfModel() {
         return wolfModel
           ? {

@@ -136,6 +136,16 @@ export class FightHud {
     this.el.append(frames, bar, this.refusal, this.floatLayer, this.fallen);
   }
 
+  /**
+   * Shows a refusal from outside the combat rules (a save refused in a fight, WP-2.130) in the
+   * same place and way as the rules' own.
+   */
+  refuse(text: string, now: number, action = 'save', reason = 'refused'): void {
+    this.refusal.textContent = text;
+    this.refusalAt = now;
+    this.refusalLog.push({ time: now, action, reason, text });
+  }
+
   /** Reads the rules' events: refusals, and the numbers that float. */
   events(list: readonly CombatEvent[], now: number): void {
     for (const e of list) {
