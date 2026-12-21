@@ -13,6 +13,7 @@
  * of the game (combat rolls, loot) may use Math.random. Core, world and history never import it.
  *
  * So far: character/controller.ts, the character controller (P-019, WP-2.21; cut from the
- * ground controller onto the engine's `KinematicBody` in WP-2.115).
+ * ground controller onto the engine's `KinematicBody` in WP-2.115); proving/, the proving ground,
+ * a test level whose ground answers the body's `BodyGround` (WP-2.143, D-813).
  */
 export {};
