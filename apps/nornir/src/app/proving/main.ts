@@ -19,10 +19,17 @@
  * click or a tap selects one, Escape (or the target frame's ×) clears; 1, 2 and 3 (or the bar's
  * buttons) use _Strike_, _Hamstring cut_ and _Second wind_. The sparring dummy hits back.
  *
+ * The wolves (WP-2.127): the panel's buttons start a pack of 2, 3 or 4 resting at the den north
+ * of the ramps (× takes it away); walk within 18 m in its sight and it comes. Tab, a click or a
+ * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
+ * are refuges. R puts the packs back at the den with the character at the start.
+ *
  * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
  * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
- * rolls (1983 and 1); `?dev` hands the browser tools a handle (`window.proving`).
+ * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den;
+ * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
+ * tools a handle (`window.proving`).
  */
 import './proving.css';
 import { WebGPURenderer } from 'three/webgpu';
@@ -45,13 +52,16 @@ import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
+import { BlockyWolf } from './blockyWolf';
+import type { WolfModel } from './gltfWolf';
+import { ProvingWolves } from './provingWolves';
 
 const HELP_KEYS =
   'W S move · A D sidestep · Q E turn · Space jump · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH =
-  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy to select';
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select';
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -118,7 +128,9 @@ async function start(): Promise<void> {
   };
   const input = new InputManager({ window, element: canvas, document });
   let fight: ProvingFight | null = null;
+  let resetWolves = () => {};
   const reset = () => {
+    resetWolves();
     cameras.attach();
     input.rightButtonOnly = false;
     player.place(spawn.x, spawn.y, spawn.heading);
@@ -134,7 +146,38 @@ async function start(): Promise<void> {
   );
   scene.scene.add(fight.view.group);
   scene.extras.push(fight.view);
+
+  // The wolves (WP-2.127): the blocky stand-in until Quaternius's wolf has loaded, or always
+  // under `?wolf=blocky`.
+  const wolves = new ProvingWolves(
+    ground,
+    fight.combat,
+    { seed: number('seed', 1983), attempt: number('attempt', 1) },
+    () => new BlockyWolf(),
+  );
+  fight.wolves = wolves;
+  fight.view.rootOf = (id) => wolves.rootOf(id);
+  scene.scene.add(wolves.group);
+  scene.extras.push(wolves);
+  let wolfModel: WolfModel | null = null;
+  let wolfModelError: string | null = null;
+  if (query.get('wolf') !== 'blocky') {
+    // Its own script, fetched after the page has opened: the loader and the file.
+    import('./gltfWolf')
+      .then(async ({ GltfWolf, loadWolfModel, WOLF_MODEL_PATH }) => {
+        const m = await loadWolfModel(`${import.meta.env.BASE_URL}${WOLF_MODEL_PATH}`);
+        wolfModel = m;
+        wolves.setFactory(() => new GltfWolf(m), 'gltf');
+      })
+      .catch((err: unknown) => {
+        // The stand-in stays.
+        wolfModelError = err instanceof Error ? err.message : String(err);
+        console.warn(wolfModelError);
+      });
+  }
   reset();
+
+  resetWolves = () => wolves.reset();
 
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
@@ -142,6 +185,30 @@ async function start(): Promise<void> {
   const panel = new ProvingPanel(document.body, help, ground.elevation);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
   if (touchOn && window.innerWidth < 1000) panel.open = false;
+  // The wolves' buttons: a pack of 2, 3 or 4 at the den, or none.
+  const wolfRow = document.createElement('div');
+  wolfRow.className = 'pg-wolves';
+  const wolfLabel = document.createElement('span');
+  wolfLabel.textContent = 'Wolves';
+  wolfRow.appendChild(wolfLabel);
+  const wolfButton = (text: string, title: string, act: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      act();
+    });
+    wolfRow.appendChild(b);
+  };
+  for (const n of [2, 3, 4])
+    wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
+  wolfButton('×', 'No wolves', () => wolves.clear());
+  panel.addRow(wolfRow);
+  const startPack = Number(query.get('wolves'));
+  if (startPack >= 2 && startPack <= 4) wolves.spawn(startPack);
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
@@ -279,10 +346,14 @@ async function start(): Promise<void> {
       lean: fight.view.playerPose,
     });
     fight.drawHud(view.eye);
+    const pack = wolves.rules.all.filter((w) => !w.removed);
     panel.update(now, c, {
       fps,
       triangles: renderer.info.render.triangles,
       pixelRatio: renderer.getPixelRatio(),
+      wolves: pack.length
+        ? `${pack.length}: ${pack.map((w) => w.state).join(' ')} · ${wolves.ms.toFixed(2)} ms`
+        : undefined,
     });
   };
   // `?dev`: a handle for the browser tools, which read the character's state through it.
@@ -297,6 +368,17 @@ async function start(): Promise<void> {
       input,
       fight,
       combat: fight.combat,
+      wolves,
+      get wolfModel() {
+        return wolfModel
+          ? {
+              bytes: wolfModel.bytes,
+              loadMs: wolfModel.loadMs,
+              scale: wolfModel.scale,
+              triangles: wolfModel.triangles,
+            }
+          : wolfModelError;
+      },
       get timeScale() {
         return timeScale;
       },

@@ -23,6 +23,8 @@
  * - **dummy**: a training dummy (WP-2.126) standing at (`x`, `y`) and facing `heading`, its
  *   `label` its name; `strikesBack` (true or false) makes it hit back. It does not change the
  *   ground; the combat rules hold it as a fighter (`provingDummies`).
+ * - **den**: a wolf den (WP-2.127) at (`x`, `y`), where the page starts its packs resting;
+ *   `radius` is how far round it they roam. It does not change the ground.
  */
 import raw from './layout.json';
 
@@ -108,6 +110,15 @@ export interface DummyPiece {
   strikesBack: boolean;
 }
 
+export interface DenPiece {
+  kind: 'den';
+  label?: string;
+  x: number;
+  y: number;
+  /** How far round the den its packs rest and roam (m). */
+  radius: number;
+}
+
 export type ProvingPiece =
   | RampPiece
   | BoxPiece
@@ -116,7 +127,8 @@ export type ProvingPiece =
   | PoolPiece
   | TrunkPiece
   | BoulderPiece
-  | DummyPiece;
+  | DummyPiece
+  | DenPiece;
 
 export interface ProvingLayout {
   name: string;
@@ -129,7 +141,7 @@ export interface ProvingLayout {
   pieces: ProvingPiece[];
 }
 
-const KINDS = new Set(['ramp', 'box', 'ledge', 'bump', 'pool', 'trunk', 'boulder', 'dummy']);
+const KINDS = new Set(['ramp', 'box', 'ledge', 'bump', 'pool', 'trunk', 'boulder', 'dummy', 'den']);
 
 /** Checks a layout read from JSON: known kinds, finite numbers, positive sizes. Throws on a fault. */
 export function parseLayout(data: unknown): ProvingLayout {
@@ -195,6 +207,9 @@ export function parseLayout(data: unknown): ProvingLayout {
         positive(p.height, 'height');
         break;
       case 'boulder':
+        positive(p.radius, 'radius');
+        break;
+      case 'den':
         positive(p.radius, 'radius');
         break;
       case 'dummy':

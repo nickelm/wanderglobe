@@ -34,6 +34,7 @@ import type {
   BoulderPiece,
   BoxPiece,
   BumpPiece,
+  DenPiece,
   LedgePiece,
   PoolPiece,
   ProvingGround,
@@ -326,6 +327,24 @@ function trunk(m: MeshBuilder, p: TrunkPiece): void {
   g.dispose();
 }
 
+/** A wolf den (WP-2.127): an arc of low rocks on its north side, no collision (D-824). */
+function den(m: MeshBuilder, p: DenPiece): void {
+  const rocks = [
+    [-70, 5.2, 0.7],
+    [-35, 5.8, 0.95],
+    [0, 6.2, 1.1],
+    [30, 5.6, 0.8],
+    [62, 5.0, 0.6],
+  ] as const;
+  for (const [deg, r, size] of rocks) {
+    const a = (deg * Math.PI) / 180;
+    const g = new IcosahedronGeometry(size, 0);
+    g.scale(1.2, 0.65, 1);
+    m.geometry(g, p.x + Math.sin(a) * r, p.y + Math.cos(a) * r, size * 0.3, PALETTE.rockDark);
+    g.dispose();
+  }
+}
+
 function boulder(m: MeshBuilder, p: BoulderPiece): void {
   const g = new IcosahedronGeometry(p.radius, 0);
   g.scale(1, 0.7, 1);
@@ -389,6 +408,9 @@ export function provingGeometry(
       case 'boulder':
         boulder(m, p);
         break;
+      case 'den':
+        den(m, p);
+        break;
     }
   }
   return m.build();
@@ -409,6 +431,8 @@ export function labelSpot(p: { kind: string } & Record<string, unknown>): P3 | n
       return framer(n('x'), n('y'), n('heading'))(-n('length') / 2 - 1.5, 0, 1.8);
     case 'bump':
       return [n('x') + 2.2, n('y'), n('height') + 2.5];
+    case 'den':
+      return [n('x'), n('y') + 4, 2.2];
     default:
       return null;
   }

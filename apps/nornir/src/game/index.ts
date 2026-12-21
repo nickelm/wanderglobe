@@ -18,6 +18,8 @@
  * training dummies; combat/, the minimal combat rules (WP-2.126, D-707, D-710, D-716): targeting,
  * auto-attack, the global cooldown, vigor, three abilities, regeneration and death, their numbers
  * in one table (combat/numbers.ts), rolls from rng(seed, "nornir-combat").fork(attempt), and
- * events the page reads.
+ * events the page reads; wolves/, the wolves' pack rules (WP-2.127, D-708): rest, aggro, the
+ * howl and assist, chase, bite, held below a refuge, flee, leash and reset, each wolf a fighter
+ * of the combat on its own character controller, decisions from rng(seed, "nornir-wolves").
  */
 export {};

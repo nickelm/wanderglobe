@@ -1,0 +1,772 @@
+/**
+ * The wolves' rules (WP-2.127; P-048 section 6, D-708): packs of two to four, headless, as
+ * fighters of WP-2.126's `Combat`, each moving on its own `CharacterController` (the engine's
+ * `KinematicBody`) over the ground its host passes in.
+ *
+ * - **Rest and wander.** Round the den: one wolf sits, one sniffs within 6 m, the rest roam
+ *   within 30 m, pausing between goals; the goals and pauses are drawn from the pack's stream.
+ * - **Aggro.** A player-side fighter within 18 m (26 m after sunset, `night`) that the wolf can
+ *   see (`Combat.sight`, the host's line of sight, D-838), or one that strikes a resting wolf:
+ *   that wolf stands and howls for 1 s, and every resting wolf of its pack within 25 m of it
+ *   joins the chase at once (the assist). Where the chase began is kept for the leash.
+ * - **Chase.** Straight at the target at 11 m/s (slowed by _Hamstring cut_'s `speedFactor`);
+ *   within 6 m each wolf takes its slot, evenly round the target from the side the pack came
+ *   from, so the pack spreads rather than stacks, and faces the target there. The bite is the
+ *   combat rules' auto-attack (`WOLVES.bite`): its wind-up is the telegraph.
+ * - **Held** (no routing until WP-2.123). A chasing wolf that the ground refuses (a slope over
+ *   35°, a rise over 0.25 m, water over 0.4 m deep) and that has not closed in for 1.5 s is held:
+ *   it backs off to 5 m from its target and circles there, turning back where the ground refuses
+ *   it, tries again every 4 s or when the target moves 2 m, and once its pack has been held for
+ *   20 s in all the pack goes home. So steeper ramps, ledges and the pool are refuges. A wolf
+ *   whose target the combat rules drop (out of its sight for 5 s, under a ledge's edge) keeps to
+ *   it within 26 m: it knows where the player went.
+ * - **Flee.** Under 20% health a wolf drops its target and runs for the den; after 20 s it comes
+ *   back if its pack still fights, else it goes home.
+ * - **Leash and reset.** A wolf 150 m from where its pack's chase began, a target fallen, or a
+ *   pack held too long: the pack's fighting wolves go home at 6 m/s, ignoring the player, and
+ *   stand there with full health, resting again; they look for the player again after 10 s.
+ * - **Death.** The combat rules' death: the wolf stops, and after 3 s (its topple and fade, the
+ *   view's) it leaves the fight (`Combat.remove`), which clears it as anyone's target (D-835).
+ *
+ * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
+ * 1/60 s, and hands them the combat events it drains (`observe`); it reads each wolf's pose
+ * between its last two steps (`alpha`) and drains the wolves' own events (`drain`). Decisions
+ * draw from `rng(seed, "nornir-wolves").fork(String(attempt))`, forked per pack and wolf, and
+ * nothing reads `Math.random`, so a fight replays from its seed, attempt and inputs.
+ */
+import { rng, Vec3d } from '@nickelm/wanderglobe/core';
+import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
+import { CharacterController, CHARACTER_TUNING } from '../character/controller';
+import type { CharacterGround, CharacterTuning } from '../character/controller';
+import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
+import { WOLVES } from './numbers';
+import type { WolfNumbers } from './numbers';
+
+/** What a wolf is doing. */
+export type WolfState = 'rest' | 'howl' | 'chase' | 'held' | 'flee' | 'return' | 'dead';
+/** What a resting wolf does: sits, sniffs about the den, or roams within its range. */
+export type RestActivity = 'sit' | 'sniff' | 'roam';
+
+/** What the wolves tell their host besides the combat events. */
+export type WolfEvent =
+  | { type: 'spawn'; time: number; id: string; pack: number }
+  | { type: 'state'; time: number; id: string; state: WolfState; from: WolfState }
+  | { type: 'howl'; time: number; id: string; target: string }
+  | { type: 'gone'; time: number; id: string };
+
+export interface WolvesOptions {
+  combat: Combat;
+  /** The ground the wolves' bodies stand on (`BodyGround`, with the water's level). */
+  ground: CharacterGround;
+  /** The planet's radius (m). */
+  radius: number;
+  seed: WorldSeed;
+  /** The attempt the decisions are forked for (D-710). */
+  attempt: number;
+  numbers?: WolfNumbers;
+}
+
+/** A pack: its den, its wolves, and the fight it is in. */
+export class WolfPack {
+  readonly wolves: Wolf[] = [];
+  /** The fighter the pack hunts, null at rest. */
+  target: string | null = null;
+  /** Where the chase began (unit direction), for the leash; null at rest. */
+  chaseStart: Vec3d | null = null;
+  /** The bearing from the target toward the pack when the chase began (rad from north). */
+  slotBase = 0;
+  /** Seconds some wolf of the pack has been held in this chase. */
+  heldTotal = 0;
+
+  constructor(
+    /** 0, 1, 2, … in the order spawned. */
+    readonly id: number,
+    /** The den (unit direction). */
+    readonly home: Vec3d,
+    readonly size: number,
+    readonly rolls: Rng,
+  ) {}
+
+  /** Whether any of its wolves is fighting (howling, chasing or held). */
+  get fighting(): boolean {
+    return this.wolves.some((w) => w.fighting);
+  }
+}
+
+/** One wolf: its body, its fighter and its state. */
+export class Wolf {
+  readonly controller: CharacterController;
+  state: WolfState = 'rest';
+  activity: RestActivity;
+  /** The rules' clock when the state began (s). */
+  since = 0;
+  /** The pose of the step before the last, for drawing between the two. */
+  readonly prevSpot = new Vec3d(0, 0, 1);
+  prevHeight = 0;
+  prevHeading = 0;
+  /** Seconds since its death; the wolf leaves the fight at `gone`. */
+  diedAt = -Infinity;
+  removed = false;
+  // Rest.
+  readonly goal = new Vec3d(0, 0, 1);
+  hasGoal = false;
+  pauseUntil = 0;
+  // Chase and held.
+  bestDist = Infinity;
+  bestAt = 0;
+  blockedAt = -Infinity;
+  readonly heldAnchor = new Vec3d();
+  circleDir = 1;
+  retryAt = 0;
+  // Flee.
+  fleeSince = 0;
+  /** When it next looks for a player (s). */
+  lookAt = 0;
+
+  constructor(
+    readonly id: string,
+    readonly pack: WolfPack,
+    readonly index: number,
+    readonly fighter: Fighter,
+    ground: CharacterGround,
+    radius: number,
+    tuning: CharacterTuning,
+    wade: number,
+    readonly rolls: Rng,
+  ) {
+    this.controller = new CharacterController(radius, ground);
+    this.controller.tuning = tuning;
+    // No swimming (D-708): no column whose water stands deeper than a wade over its floor.
+    this.controller.body.gate = (to, floor) => {
+      const level = ground.waterLevel?.(to) ?? null;
+      return level === null || level - floor <= wade;
+    };
+    this.activity = index === 0 ? 'sit' : index === 1 ? 'sniff' : 'roam';
+  }
+
+  get alive(): boolean {
+    return this.state !== 'dead';
+  }
+
+  /** Howling, chasing or held. */
+  get fighting(): boolean {
+    return this.state === 'howl' || this.state === 'chase' || this.state === 'held';
+  }
+
+  /** Horizontal speed (m/s) and distance run (m), for the gait. */
+  get speed(): number {
+    return this.controller.speed;
+  }
+
+  get walked(): number {
+    return this.controller.walked;
+  }
+}
+
+// Scratch, so a step allocates nothing.
+const east = new Vec3d();
+const north = new Vec3d();
+const d = new Vec3d();
+const feet = new Vec3d();
+
+/** East and north at a unit direction, into `east` and `north` (as `localFrame`, allocating nothing). */
+function frameAt(p: Readonly<Vec3d>): void {
+  east.set(p.z, 0, -p.x);
+  if (east.lengthSq() < 1e-18) east.set(1, 0, 0);
+  east.normalize();
+  north.copy(p).cross(east);
+}
+
+export class Wolves {
+  readonly n: WolfNumbers;
+  readonly combat: Combat;
+  readonly packs: WolfPack[] = [];
+  /** After sunset the wolves see the player from farther off (D-708). */
+  night = false;
+  /** The rules' clock (s). */
+  time = 0;
+  private readonly ground: CharacterGround;
+  private readonly radius: number;
+  private readonly rolls: Rng;
+  private readonly tuning: CharacterTuning;
+  private acc = 0;
+  private packCount = 0;
+  private events: WolfEvent[] = [];
+
+  constructor(opts: WolvesOptions) {
+    this.n = opts.numbers ?? WOLVES;
+    this.combat = opts.combat;
+    this.ground = opts.ground;
+    this.radius = opts.radius;
+    this.rolls = rng(opts.seed, 'nornir-wolves').fork(String(opts.attempt));
+    const b = this.n.body;
+    this.tuning = {
+      ...CHARACTER_TUNING,
+      walk: this.n.speed.sniff,
+      run: this.n.speed.chase,
+      backpedal: 1,
+      accel: this.n.accel,
+      turnRate: this.n.turnRate,
+      maxSlope: Math.tan(b.climb),
+      slopeProbe: b.probe,
+      maxStand: Infinity,
+      footprint: b.footprint,
+      stepHeight: b.step,
+      stepDown: b.stepDown,
+      wadeDepth: b.wade,
+      jumpHeight: 0,
+      bodyHeight: this.n.height,
+    };
+  }
+
+  /** Every wolf of every pack, the fading dead included. */
+  get all(): Wolf[] {
+    return this.packs.flatMap((p) => p.wolves);
+  }
+
+  /** How far the time since the last step reaches toward the next (0..1), for drawing. */
+  get alpha(): number {
+    return Math.min(1, this.acc / this.n.step);
+  }
+
+  /** The wolves' events since the last drain, oldest first. */
+  drain(): WolfEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  /**
+   * A pack of `count` wolves (two to four) resting round the den at `home` (a unit direction),
+   * as fighters of the combat rules, ids `wolf-<pack>-<n>`.
+   */
+  spawn(home: Readonly<Vec3d>, count: number): WolfPack {
+    const n = this.n;
+    const size = Math.max(n.pack.min, Math.min(n.pack.max, Math.round(count)));
+    const id = this.packCount++;
+    const pack = new WolfPack(id, home.clone().normalize(), size, this.rolls.fork(String(id)));
+    for (let i = 0; i < size; i++) {
+      const wid = `wolf-${id}-${i}`;
+      const spec: FighterSpec = {
+        id: wid,
+        name: 'Wolf',
+        side: 'hostile',
+        health: n.health,
+        radius: n.radius,
+        height: n.height,
+        regen: n.regen,
+        swing: { ...n.bite, damage: n.bite.damage },
+      };
+      const fighter = this.combat.add(spec);
+      const r = pack.rolls.fork(String(i));
+      const w = new Wolf(
+        wid,
+        pack,
+        i,
+        fighter,
+        this.ground,
+        this.radius,
+        this.tuning,
+        n.body.wade,
+        r,
+      );
+      // Round the den: a ring, jittered.
+      const a = (2 * Math.PI * i) / size + r.range(-0.4, 0.4);
+      const dist = 2.5 + r.range(0, 1.5);
+      const dir = this.offset(pack.home, Math.sin(a) * dist, Math.cos(a) * dist, new Vec3d());
+      w.controller.place(dir, r.range(-Math.PI, Math.PI));
+      w.controller.body.settle();
+      w.since = this.time;
+      w.pauseUntil = this.time + r.range(n.rest.pause[0], n.rest.pause[1]);
+      w.lookAt = this.time + (i * n.aggro.every) / size;
+      this.keep(w);
+      this.pose(w);
+      pack.wolves.push(w);
+      this.emit({ type: 'spawn', time: this.time, id: wid, pack: id });
+    }
+    this.packs.push(pack);
+    return pack;
+  }
+
+  /** Takes every wolf out of the fight and the scene. */
+  clear(): void {
+    for (const p of this.packs) for (const w of p.wolves) this.removeWolf(w);
+    this.packs.length = 0;
+  }
+
+  /** Every pack again at its den, resting at full strength (the page's reset). */
+  reset(): void {
+    const dens = this.packs.map((p) => ({ home: p.home.clone(), size: p.size }));
+    this.clear();
+    for (const den of dens) this.spawn(den.home, den.size);
+  }
+
+  /** Reads the combat events the host drained: a resting wolf struck by a player turns on it. */
+  observe(events: readonly CombatEvent[]): void {
+    for (const e of events) {
+      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
+      const w = this.find(e.target);
+      if (!w || w.state !== 'rest') continue;
+      const by = this.combat.fighters.get(e.id);
+      if (by && by.spec.side === 'player' && !by.dead) this.engage(w, by.id);
+    }
+  }
+
+  /** Runs the rules for `dt` seconds, in fixed steps. */
+  step(dt: number): void {
+    const h = this.n.step;
+    this.acc += Math.max(0, Math.min(dt, h * 8));
+    while (this.acc >= h - 1e-9) {
+      this.acc -= h;
+      this.tick(h);
+    }
+    if (this.acc < 0) this.acc = 0;
+  }
+
+  /** The wolf with `id`, if it is still in the fight. */
+  find(id: string): Wolf | undefined {
+    for (const p of this.packs) for (const w of p.wolves) if (w.id === id && !w.removed) return w;
+    return undefined;
+  }
+
+  // --- One step -----------------------------------------------------------------------------
+
+  private tick(dt: number): void {
+    this.time += dt;
+    const now = this.time;
+    for (const pack of this.packs) {
+      let held = false;
+      for (const w of pack.wolves) {
+        this.keep(w);
+        if (w.removed) continue;
+        if (w.state !== 'dead' && w.fighter.dead) {
+          this.setState(w, 'dead');
+          w.diedAt = now;
+        }
+        switch (w.state) {
+          case 'rest':
+            this.rest(w, dt);
+            break;
+          case 'howl':
+            this.howl(w);
+            break;
+          case 'chase':
+            this.chase(w, dt);
+            break;
+          case 'held':
+            held = true;
+            this.held(w, dt);
+            break;
+          case 'flee':
+            this.flee(w, dt);
+            break;
+          case 'return':
+            this.goBack(w, dt);
+            break;
+          case 'dead':
+            this.drive(w, 0, 0, 0, dt);
+            if (now - w.diedAt >= this.n.gone) this.removeWolf(w);
+            break;
+        }
+        if (!w.removed) this.pose(w);
+      }
+      if (held) pack.heldTotal += dt;
+      // The leash, a fallen target and a pack held too long take the pack home.
+      if (pack.target !== null) {
+        const t = this.combat.fighters.get(pack.target);
+        let home = !t || t.dead || pack.heldTotal >= this.n.held.giveUp;
+        if (!home && pack.chaseStart)
+          for (const w of pack.wolves)
+            if (w.fighting && this.flat(w, pack.chaseStart) > this.n.leash) home = true;
+        if (home) this.goHome(pack);
+        else if (!pack.fighting && !pack.wolves.some((w) => w.state === 'flee')) {
+          pack.target = null;
+          pack.chaseStart = null;
+        }
+      }
+    }
+    // Packs whose wolves have all left.
+    for (let i = this.packs.length - 1; i >= 0; i--)
+      if (this.packs[i].wolves.every((w) => w.removed)) this.packs.splice(i, 1);
+  }
+
+  private rest(w: Wolf, dt: number): void {
+    const n = this.n;
+    const now = this.time;
+    // Look for a player now and then.
+    if (now >= w.lookAt) {
+      w.lookAt = now + n.aggro.every;
+      const seen = this.spot(w);
+      if (seen) {
+        this.engage(w, seen);
+        return;
+      }
+    }
+    if (w.activity === 'sit' || now < w.pauseUntil) {
+      this.drive(w, 0, 0, 0, dt);
+      return;
+    }
+    if (!w.hasGoal) {
+      const range = w.activity === 'sniff' ? n.rest.sniffRadius : n.pack.home;
+      const a = w.rolls.range(0, 2 * Math.PI);
+      const r = range * Math.sqrt(w.rolls.nextFloat());
+      this.offset(w.pack.home, Math.sin(a) * r, Math.cos(a) * r, w.goal);
+      w.hasGoal = true;
+    }
+    const { e, nn, dist } = this.towardDir(w, w.goal);
+    const blocked = w.controller.last.blocked !== null && w.speed < 0.05 && now - w.since > 0.5;
+    if (dist < n.rest.arrive || blocked) {
+      w.hasGoal = false;
+      w.pauseUntil = now + w.rolls.range(n.rest.pause[0], n.rest.pause[1]);
+      this.drive(w, 0, 0, 0, dt);
+      return;
+    }
+    const speed = w.activity === 'sniff' ? n.speed.sniff : n.speed.roam;
+    this.drive(w, e / dist, nn / dist, Math.min(speed, dist * 2), dt);
+  }
+
+  private howl(w: Wolf): void {
+    const t = this.targetOf(w);
+    if (t) this.face(w, t);
+    this.drive(w, 0, 0, 0, this.n.step);
+    if (this.time - w.since >= this.n.howl) this.startChase(w);
+  }
+
+  private chase(w: Wolf, dt: number): void {
+    const n = this.n;
+    const now = this.time;
+    const t = this.targetOf(w);
+    if (!t) return this.lostTarget(w);
+    if (w.fighter.health <= n.flee.below * w.fighter.spec.health) return this.startFlee(w);
+    const { e, nn, dist } = this.toward(w, t.feet);
+    const reach = this.combat.distance(w.fighter, t) <= n.bite.reach;
+    if (reach || dist < w.bestDist - n.held.progress) {
+      w.bestDist = dist;
+      w.bestAt = now;
+    }
+    if (reach) w.pack.heldTotal = 0;
+    if (w.controller.last.blocked !== null) w.blockedAt = now;
+    if (!reach && now - w.bestAt > n.held.after && now - w.blockedAt < 0.5) {
+      this.setState(w, 'held');
+      w.heldAnchor.copy(t.feet);
+      w.circleDir = w.index % 2 === 0 ? 1 : -1;
+      w.retryAt = now + n.held.retry;
+      return;
+    }
+    const slowed = w.fighter.speedFactor(this.combat.time);
+    if (dist > n.spread.near) {
+      this.drive(w, e / dist, nn / dist, n.speed.chase * slowed, dt);
+      return;
+    }
+    // Within reach of the slots: each wolf to its own, evenly round the target.
+    const engaged = w.pack.wolves.filter((o) => o.fighting);
+    const k = Math.max(0, engaged.indexOf(w));
+    const a = w.pack.slotBase + (2 * Math.PI * k) / Math.max(1, engaged.length);
+    const ring = t.spec.radius + w.fighter.spec.radius + n.spread.gap;
+    const se = e + Math.sin(a) * ring;
+    const sn = nn + Math.cos(a) * ring;
+    const sd = Math.hypot(se, sn);
+    if (sd < n.spread.hold) {
+      this.face(w, t);
+      this.drive(w, 0, 0, 0, dt);
+      return;
+    }
+    // Round the target rather than through it: aim off the near side when the slot is behind.
+    let de = se / sd;
+    let dn = sn / sd;
+    if (dist > 0.1 && (se * e + sn * nn) / (sd * dist) > 0.2 && dist < ring * 2) {
+      const side = e * sn - nn * se > 0 ? 1 : -1;
+      de = (de - (side * nn) / dist) / 1.5;
+      dn = (dn + (side * e) / dist) / 1.5;
+      const l = Math.hypot(de, dn) || 1;
+      de /= l;
+      dn /= l;
+    }
+    const speed = Math.min(n.speed.chase, Math.max(1.5, sd * 4)) * slowed;
+    // Close by, the head turns to the target as the feet settle.
+    if (sd < 0.8 || reach) this.face(w, t);
+    this.drive(w, de, dn, speed, dt, sd < 0.8 || reach);
+  }
+
+  private held(w: Wolf, dt: number): void {
+    const n = this.n;
+    const now = this.time;
+    const t = this.targetOf(w);
+    if (!t) return this.lostTarget(w);
+    if (w.fighter.health <= n.flee.below * w.fighter.spec.health) return this.startFlee(w);
+    d.copy(t.feet).sub(w.heldAnchor);
+    if (now >= w.retryAt || d.length() > n.held.moved) {
+      this.startChase(w);
+      return;
+    }
+    const { e, nn, dist } = this.toward(w, t.feet);
+    if (dist < 1e-3) return this.drive(w, 0, 0, 0, dt);
+    const moving = w.controller.input.forward > 0;
+    if (moving && w.controller.last.blocked !== null && w.speed < 0.5 && now >= w.pauseUntil) {
+      // The ground refuses the circle here: turn back, after a moment's wait.
+      w.circleDir = -w.circleDir;
+      w.pauseUntil = now + 0.6;
+    }
+    if (now < w.pauseUntil) {
+      this.face(w, t);
+      this.drive(w, 0, 0, 0, dt, true);
+      return;
+    }
+    // Back off to the standoff and circle round the target there.
+    const ue = e / dist;
+    const un = nn / dist;
+    const radial = Math.max(-1, Math.min(1, (dist - n.held.standoff) * 0.8));
+    const te = un * w.circleDir;
+    const tn = -ue * w.circleDir;
+    const ve = ue * radial + te * 0.7;
+    const vn = un * radial + tn * 0.7;
+    const l = Math.hypot(ve, vn) || 1;
+    const slowed = w.fighter.speedFactor(this.combat.time);
+    this.drive(w, ve / l, vn / l, n.speed.circle * Math.min(1, l) * slowed, dt);
+  }
+
+  private flee(w: Wolf, dt: number): void {
+    const n = this.n;
+    const now = this.time;
+    if (now - w.fleeSince >= n.flee.for) {
+      const pack = w.pack;
+      const t = pack.target === null ? null : this.combat.fighters.get(pack.target);
+      if (pack.fighting && t && !t.dead) {
+        this.combat.engage(w.id, t.id);
+        this.startChase(w);
+      } else this.startReturn(w);
+      return;
+    }
+    const { e, nn, dist } = this.towardDir(w, w.pack.home);
+    if (dist < 3) return this.drive(w, 0, 0, 0, dt);
+    this.drive(w, e / dist, nn / dist, n.speed.flee * w.fighter.speedFactor(this.combat.time), dt);
+  }
+
+  private goBack(w: Wolf, dt: number): void {
+    const n = this.n;
+    const { e, nn, dist } = this.towardDir(w, w.pack.home);
+    const blocked = w.controller.last.blocked !== null && w.speed < 0.05 && this.time - w.since > 1;
+    if (dist < n.rest.arrive * 4 || blocked) {
+      // Home: full health, resting again.
+      w.fighter.health = w.fighter.spec.health;
+      w.hasGoal = false;
+      w.pauseUntil = this.time + w.rolls.range(n.rest.pause[0], n.rest.pause[1]);
+      // Calm a while before it looks for the player again, so a give-up is one.
+      w.lookAt = this.time + n.rest.calm;
+      this.setState(w, 'rest');
+      this.drive(w, 0, 0, 0, dt);
+      return;
+    }
+    this.drive(w, e / dist, nn / dist, Math.min(n.speed.back, dist * 2), dt);
+  }
+
+  // --- Transitions --------------------------------------------------------------------------
+
+  /** `w` takes `target`: it howls, and its pack's resting wolves within the assist join. */
+  private engage(w: Wolf, target: string): void {
+    const pack = w.pack;
+    const n = this.n;
+    const t = this.combat.get(target);
+    if (pack.target === null || !pack.fighting) {
+      pack.target = target;
+      pack.chaseStart = w.controller.spot.clone();
+      pack.heldTotal = 0;
+      // The slots start from the side the pack comes from.
+      const { e, nn } = this.toward(w, t.feet);
+      pack.slotBase = Math.atan2(-e, -nn);
+    }
+    this.combat.engage(w.id, target);
+    this.setState(w, 'howl');
+    this.emit({ type: 'howl', time: this.time, id: w.id, target });
+    for (const o of pack.wolves) {
+      if (o === w || o.state !== 'rest') continue;
+      if (this.flat(o, w.controller.spot) > n.pack.assist) continue;
+      this.combat.engage(o.id, target);
+      this.startChase(o);
+    }
+  }
+
+  private startChase(w: Wolf): void {
+    w.bestDist = Infinity;
+    w.bestAt = this.time;
+    w.blockedAt = -Infinity;
+    w.pauseUntil = 0;
+    if (w.pack.target !== null && w.fighter.target !== w.pack.target)
+      this.combat.engage(w.id, w.pack.target);
+    this.setState(w, 'chase');
+  }
+
+  private startFlee(w: Wolf): void {
+    this.combat.engage(w.id, null);
+    w.fleeSince = this.time;
+    this.setState(w, 'flee');
+  }
+
+  private startReturn(w: Wolf): void {
+    this.combat.engage(w.id, null);
+    this.setState(w, 'return');
+  }
+
+  /**
+   * The combat rules dropped the wolf's target (out of sight for 5 s, under a ledge's edge): within
+   * the night's aggro range it keeps to it (it knows where the player went), else it goes home.
+   */
+  private lostTarget(w: Wolf): void {
+    const t = w.pack.target === null ? null : this.combat.fighters.get(w.pack.target);
+    if (t && !t.dead && t.feet.distanceTo(w.fighter.feet) <= this.n.aggro.night) {
+      this.combat.engage(w.id, t.id);
+      return;
+    }
+    this.startReturn(w);
+  }
+
+  /** The pack's fighting and fleeing wolves go home; the fight is over for it. */
+  private goHome(pack: WolfPack): void {
+    for (const w of pack.wolves) if (w.fighting || w.state === 'flee') this.startReturn(w);
+    pack.target = null;
+    pack.chaseStart = null;
+    pack.heldTotal = 0;
+  }
+
+  private setState(w: Wolf, state: WolfState): void {
+    if (w.state === state) return;
+    const from = w.state;
+    w.state = state;
+    w.since = this.time;
+    this.emit({ type: 'state', time: this.time, id: w.id, state, from });
+  }
+
+  private removeWolf(w: Wolf): void {
+    if (w.removed) return;
+    w.removed = true;
+    this.combat.remove(w.id);
+    this.emit({ type: 'gone', time: this.time, id: w.id });
+  }
+
+  // --- Seeing and moving --------------------------------------------------------------------
+
+  /** The nearest player-side fighter the wolf sees within its aggro range, or null. */
+  private spot(w: Wolf): string | null {
+    const range = this.night ? this.n.aggro.night : this.n.aggro.day;
+    let best: string | null = null;
+    let bestDist = Infinity;
+    for (const f of this.combat.fighters.values()) {
+      if (f.spec.side !== 'player' || f.dead) continue;
+      const dist = f.feet.distanceTo(w.fighter.feet);
+      if (dist > range || dist >= bestDist) continue;
+      if (!this.combat.sight(w.fighter, f)) continue;
+      best = f.id;
+      bestDist = dist;
+    }
+    return best;
+  }
+
+  /** The wolf's target in the fight, alive, or null. */
+  private targetOf(w: Wolf): Fighter | null {
+    const id = w.fighter.target;
+    if (id === null) return null;
+    const t = this.combat.fighters.get(id);
+    return t && !t.dead ? t : null;
+  }
+
+  /** Turns the wolf to face `t` (as fast as it turns). */
+  private face(w: Wolf, t: Fighter): void {
+    const { e, nn, dist } = this.toward(w, t.feet);
+    if (dist > 1e-3) this.turnTo(w, Math.atan2(e, nn), this.n.step);
+  }
+
+  private turnTo(w: Wolf, heading: number, dt: number): void {
+    const c = w.controller;
+    let dh = heading - c.heading;
+    dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
+    const most = this.n.turnRate * dt;
+    c.heading += Math.max(-most, Math.min(most, dh));
+  }
+
+  /**
+   * One step of the body: heading toward (`de`, `dn`), east and north, at `speed` m/s; `keep`
+   * leaves the heading as it is (the wolf faces its target and steps sideways into its slot).
+   */
+  private drive(w: Wolf, de: number, dn: number, speed: number, dt: number, keep = false): void {
+    const c = w.controller;
+    const inp = c.input;
+    inp.run = true;
+    inp.jump = false;
+    inp.turn = 0;
+    if (speed > 0 && (de !== 0 || dn !== 0)) {
+      const want = Math.atan2(de, dn);
+      if (keep) {
+        // Move toward (de, dn) without turning: split it along and across the heading.
+        const s = Math.sin(c.heading);
+        const k = Math.cos(c.heading);
+        const k2 = speed / this.n.speed.chase;
+        inp.forward = (de * s + dn * k) * k2;
+        inp.sidestep = (de * k - dn * s) * k2;
+      } else {
+        this.turnTo(w, want, dt);
+        let off = want - c.heading;
+        off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
+        // Slow while the head is still turning toward the way; turn on the spot past 70°.
+        const ahead = Math.cos(off);
+        inp.forward = ahead > 0.34 ? (speed / this.n.speed.chase) * ahead : 0;
+        inp.sidestep = 0;
+      }
+    } else {
+      inp.forward = 0;
+      inp.sidestep = 0;
+    }
+    c.step(dt);
+  }
+
+  /** Horizontal offset from the wolf to a planet-centered point: east, north (m) and distance. */
+  private toward(w: Wolf, p: Readonly<Vec3d>): { e: number; nn: number; dist: number } {
+    const spot = w.controller.spot;
+    frameAt(spot);
+    feet.copy(spot).scale(this.radius + w.controller.height);
+    d.copy(p).sub(feet);
+    const e = d.dot(east);
+    const nn = d.dot(north);
+    return { e, nn, dist: Math.hypot(e, nn) };
+  }
+
+  /** The same toward a unit direction on the ground. */
+  private towardDir(w: Wolf, dir: Readonly<Vec3d>): { e: number; nn: number; dist: number } {
+    const spot = w.controller.spot;
+    frameAt(spot);
+    d.copy(dir).sub(spot).scale(this.radius);
+    const e = d.dot(east);
+    const nn = d.dot(north);
+    return { e, nn, dist: Math.hypot(e, nn) };
+  }
+
+  /** The distance over the ground (m) from the wolf to a unit direction. */
+  private flat(w: Wolf, dir: Readonly<Vec3d>): number {
+    return this.towardDir(w, dir).dist;
+  }
+
+  /** The unit direction `e` m east and `nn` m north of `from`, into `out`. */
+  private offset(from: Readonly<Vec3d>, e: number, nn: number, out: Vec3d): Vec3d {
+    frameAt(from);
+    return out
+      .copy(from)
+      .addScaled(east, e / this.radius)
+      .addScaled(north, nn / this.radius)
+      .normalize();
+  }
+
+  private keep(w: Wolf): void {
+    w.prevSpot.copy(w.controller.spot);
+    w.prevHeight = w.controller.height;
+    w.prevHeading = w.controller.heading;
+  }
+
+  /** Puts the wolf's fighter where its body stands. */
+  private pose(w: Wolf): void {
+    feet.copy(w.controller.spot).scale(this.radius + w.controller.height);
+    this.combat.pose(w.id, feet, w.controller.heading);
+  }
+
+  private emit(e: WolfEvent): void {
+    this.events.push(e);
+  }
+}

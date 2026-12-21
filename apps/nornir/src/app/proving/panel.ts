@@ -10,6 +10,8 @@ export interface FrameStats {
   fps: number;
   triangles: number;
   pixelRatio: number;
+  /** The wolves' line (WP-2.127): how many, what they do, and their rules' time a frame. */
+  wolves?: string;
 }
 
 export class ProvingPanel {
@@ -44,6 +46,11 @@ export class ProvingPanel {
     note.textContent = help;
     this.el.append(title, this.body, note);
     parent.appendChild(this.el);
+  }
+
+  /** Puts `row` under the title, shown whether the readout is open or folded (the wolves' buttons). */
+  addRow(row: HTMLElement): void {
+    this.el.insertBefore(row, this.body);
   }
 
   /** The help line (the free camera's keys while it flies). */
@@ -84,6 +91,7 @@ export class ProvingPanel {
       `feet    ${(c.height - this.base).toFixed(2)} m`,
       `frame   ${stats.fps.toFixed(0)} fps, ${(stats.triangles / 1000).toFixed(1)}k tris, ×${stats.pixelRatio.toFixed(2)}`,
     ];
+    if (stats.wolves) lines.push(`wolves  ${stats.wolves}`);
     this.body.textContent = lines.join('\n');
   }
 }

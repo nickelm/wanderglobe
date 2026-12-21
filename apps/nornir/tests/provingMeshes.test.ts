@@ -29,8 +29,10 @@ describe("the proving ground's meshes", () => {
   });
 
   it('turn no face toward the ground: nothing in the open looks down', () => {
-    // A face looking down, but for the boulders' undersides, would be wound inside out.
+    // A face looking down, but for the boulders' and the den's rocks' undersides, would be wound
+    // inside out.
     const boulders = ground.layout.pieces.filter((p) => p.kind === 'boulder');
+    const dens = ground.layout.pieces.filter((p) => p.kind === 'den');
     const mid = new Vec3d();
     let down = 0;
     let faces = 0;
@@ -41,6 +43,7 @@ describe("the proving ground's meshes", () => {
       for (let k = 0; k < 3; k++) mid.z += pos.getZ(i + k) / 3;
       const at = ground.local(mid.add(ground.anchor).normalize());
       if (boulders.some((b) => Math.hypot(at.x - b.x, at.y - b.y) < b.radius * 1.1)) continue;
+      if (dens.some((b) => Math.hypot(at.x - b.x, at.y - b.y) < 8)) continue;
       faces++;
       const d = nor.getX(i) * up.x + nor.getY(i) * up.y + nor.getZ(i) * up.z;
       if (d < -0.5) down++;

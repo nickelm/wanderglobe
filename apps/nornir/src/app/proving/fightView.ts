@@ -10,8 +10,9 @@
  *   it forward when the blow lands; a dummy's wind-up also lights a ring on the ground under it,
  *   the telegraph a sidestep will read. **A fall** tips the dummy onto its back; it stands again
  *   when the rules revive it. No gore, nothing left lying (Tone Rules).
- * - **The target** wears an amber ring at its foot. **The player**, fallen, lies face down ahead
- *   of the camera until it rises.
+ * - **The target** wears an amber ring at its foot, a dummy's or a wolf's (whose figures
+ *   `ProvingWolves` draws). **The player**, fallen, lies face down ahead of the camera until it
+ *   rises.
  */
 import {
   BoxGeometry,
@@ -160,6 +161,8 @@ export class FightView implements SceneExtra {
   playerFall = 0;
   private playerWindup: Windup | null = null;
   private readonly ring: Mesh;
+  /** The root of a fighter drawn elsewhere (a wolf, WP-2.127), for the target's ring. */
+  rootOf: ((id: string) => Group | undefined) | null = null;
 
   constructor(
     readonly combat: Combat,
@@ -266,10 +269,13 @@ export class FightView implements SceneExtra {
       for (const m of v.materials) m.emissive.setScalar(0.55 * v.flash);
       v.setTelegraph(v.windup ? 0.35 + 0.65 * k(v.windup) : 0);
     }
-    // The ring at the target's foot.
-    const target = player.target === null ? null : this.dummies.get(player.target);
+    // The ring at the target's foot: a dummy's, or another figure's (a wolf's, `rootOf`).
+    const target =
+      player.target === null
+        ? null
+        : (this.dummies.get(player.target)?.root ?? this.rootOf?.(player.target) ?? null);
     if (target) {
-      if (this.ring.parent !== target.root) target.root.add(this.ring);
+      if (this.ring.parent !== target) target.add(this.ring);
       this.ring.visible = true;
     } else {
       this.ring.visible = false;
