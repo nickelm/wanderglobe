@@ -123,13 +123,15 @@ import type { Place } from '@nickelm/wanderglobe/dev';
 import {
   DEFAULT_PROFILE,
   newSaveId,
+  readWorldSave,
   SAVE_FORMAT,
   SAVE_STORE,
   SaveStore,
   saveIsStale,
   saveWorldKey,
 } from './saves';
-import type { SaveRecord } from './saves';
+import type { SaveEntry, SaveRecord } from './saves';
+import { defaultGameState } from '../game/save';
 import { BuildScreen } from './buildScreen';
 import { BuildStamp } from './buildStamp';
 import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS, TIME_RATES } from './debugGui';
@@ -709,17 +711,23 @@ async function main(): Promise<void> {
     );
   };
   const refreshSaves = async () => {
-    const list = await saves.list(DEFAULT_PROFILE).catch((err: unknown) => {
+    const list = await saves.entries(DEFAULT_PROFILE, readWorldSave).catch((err: unknown) => {
       console.warn('Saves unavailable', err);
-      return [] as SaveRecord[];
+      return [] as SaveEntry<SaveRecord>[];
     });
     start.setSaves(
-      list.map((sv): SaveSummary => ({
-        id: sv.id,
-        name: sv.name,
-        detail: `seed ${String(sv.world.params.seed)} · ${latLonText(new Vec3d(...sv.character.position).normalize())} · ${new Date(sv.savedAt * 1000).toLocaleString()}`,
-        stale: saveIsStale(sv),
-      })),
+      list.map((e): SaveSummary => {
+        if (!e.ok)
+          // A save this build cannot read (a newer build's, say) is listed with the reason.
+          return { id: e.id, name: e.name, detail: '', stale: false, problem: e.reason };
+        const sv = e.save;
+        return {
+          id: sv.id,
+          name: sv.name,
+          detail: `seed ${String(sv.world.params.seed)} · ${latLonText(new Vec3d(...sv.character.position).normalize())} · ${new Date(sv.savedAt * 1000).toLocaleString()}`,
+          stale: saveIsStale(sv),
+        };
+      }),
     );
   };
   const toast = document.createElement('div');
@@ -757,6 +765,8 @@ async function main(): Promise<void> {
       worldTime: gameTime,
       weather: weatherFeed.preset,
       savedAt: now,
+      // The shell has no combat (WP-2.130): health and vigor in full, no attempt.
+      game: defaultGameState(),
     };
     try {
       await saves.put(rec);
@@ -773,12 +783,18 @@ async function main(): Promise<void> {
   };
   /** Loads a save: its world from the cache or its seed, then the walk where it stood. */
   const loadSave = async (id: string) => {
-    const sv = await saves.get(id).catch(() => null);
-    if (!sv) {
-      notify('That save is gone or unreadable.');
+    const read = await saves.load(id).catch((err: unknown) => {
+      console.warn('Could not read the save', err);
+      return null;
+    });
+    if (!read || !read.ok) {
+      // Gone, or of a format this build cannot read: the reason, and nothing changes.
+      notify(read ? read.reason : 'That save is gone or unreadable.');
       void refreshSaves();
       return;
     }
+    const sv = read.save;
+    if (read.notes.length) console.info(`Save “${sv.name}”: ${read.notes.join('; ')}.`);
     const dir = new Vec3d(...sv.character.position).normalize();
     const at: SavedPlace = { heading: sv.character.heading, time: sv.worldTime };
     start.setWeather(sv.weather);

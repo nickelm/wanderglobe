@@ -26,6 +26,8 @@ export interface SaveSummary {
   detail: string;
   /** Written by another generator: the world may differ under it. */
   stale: boolean;
+  /** Why it cannot be loaded (a newer build's format, say), shown in place of the detail. */
+  problem?: string;
 }
 
 export interface StartScreenEvents {
@@ -168,9 +170,11 @@ export class StartScreen {
       name.textContent = s.name;
       const detail = document.createElement('div');
       detail.className = 'wg-note';
-      detail.textContent = s.stale
-        ? `${s.detail} · older generator, the world may differ`
-        : s.detail;
+      detail.textContent = s.problem
+        ? s.problem
+        : s.stale
+          ? `${s.detail} · older generator, the world may differ`
+          : s.detail;
       text.append(name, detail);
       const load = document.createElement('button');
       load.textContent = 'Load';

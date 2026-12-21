@@ -8,11 +8,19 @@ import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLANET_PARAMS, GENERATOR_VERSION, WorldStore, worldKey } from '@nickelm/wanderglobe/world';
+import {
+  DEFAULT_PLANET_PARAMS,
+  GameStore,
+  GENERATOR_VERSION,
+  WorldStore,
+  worldKey,
+} from '@nickelm/wanderglobe/world';
 import type { StoredWorld } from '@nickelm/wanderglobe/world';
+import { defaultGameState } from '../src/game/save';
 import {
   DEFAULT_PROFILE,
   newSaveId,
+  readWorldSave,
   SAVE_FORMAT,
   SAVE_STORE,
   SaveStore,
@@ -34,7 +42,8 @@ interface PreMove {
     stores: { name: string; keyPath: string }[];
   };
   worldKeys: string[];
-  saves: SaveRecord[];
+  /** Format 1's records, without the game field (WP-2.130). */
+  saves: Omit<SaveRecord, 'game'>[];
 }
 const PRE_MOVE = JSON.parse(
   readFileSync(join(import.meta.dirname, 'data', 'pre-move-saves.json'), 'utf8'),
@@ -55,7 +64,15 @@ const save = (over: Partial<SaveRecord> = {}): SaveRecord => ({
   worldTime: 2 * 86_400 + 37_800.5,
   weather: 'rain',
   savedAt: 100,
+  game: defaultGameState(),
   ...over,
+});
+
+/** A format-1 record as the build before WP-2.130 read it, migrated: format 2, the game's defaults. */
+const migrated = (s: Omit<SaveRecord, 'game'>): SaveRecord => ({
+  ...s,
+  format: SAVE_FORMAT,
+  game: defaultGameState(),
 });
 
 function request<T>(r: IDBRequest<T>): Promise<T> {
@@ -109,12 +126,23 @@ describe('SaveStore', () => {
     );
   });
 
-  it('leaves out saves of another format', async () => {
-    const saves = new SaveStore(new IDBFactory());
-    const old = save({ format: SAVE_FORMAT + 1 });
-    await saves.put(old);
-    expect(await saves.get(old.id)).toBeNull();
+  it('refuses a newer format with its reason, lists it so, and leaves it out of the list', async () => {
+    const factory = new IDBFactory();
+    const saves = new SaveStore(factory);
+    const newer = { ...save(), format: SAVE_FORMAT + 1, game: { version: 7, map: 'x' } };
+    // Written as a later build would, past `put`, which writes the current format.
+    await new GameStore(SAVE_STORE, factory).put(newer);
+    expect(await saves.get(newer.id)).toBeNull();
+    const read = await saves.load(newer.id);
+    expect(read).toEqual({
+      ok: false,
+      reason: `The save was written by a newer build (format ${SAVE_FORMAT + 1}); this one reads formats 1 to ${SAVE_FORMAT}.`,
+    });
     expect(await saves.list()).toEqual([]);
+    const entries = await saves.entries(DEFAULT_PROFILE, readWorldSave);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ id: newer.id, ok: false, name: 'By the river' });
+    expect(await saves.load('no-such-id')).toBeNull();
   });
 
   it('survives a cleared world cache, which keeps clearing the worlds', async () => {
@@ -171,8 +199,9 @@ describe('saves written before the move', () => {
     const saves = new SaveStore(factory);
     const worlds = new WorldStore(factory, [SAVE_STORE]);
     const [a, b, other] = PRE_MOVE.saves;
-    // Each save comes back whole: the same position to the last bit, heading, time and world.
-    for (const s of PRE_MOVE.saves) expect(await saves.get(s.id)).toEqual(s);
+    // Each save comes back whole: the same position to the last bit, heading, time and world,
+    // migrated from format 1 (WP-2.130) with the game's defaults.
+    for (const s of PRE_MOVE.saves) expect(await saves.get(s.id)).toEqual(migrated(s));
     expect((await saves.get(a!.id))!.character.position).toEqual(a!.character.position);
     expect((await saves.list()).map((s) => s.id)).toEqual([b!.id, a!.id]);
     expect((await saves.list('someone-else')).map((s) => s.id)).toEqual([other!.id]);
