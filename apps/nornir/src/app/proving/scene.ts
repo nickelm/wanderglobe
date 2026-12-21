@@ -33,7 +33,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   Scene,
   SphereGeometry,
@@ -93,7 +93,7 @@ export class ProvingScene {
     renderer.toneMappingExposure = 1;
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.shadowMap.type = PCFShadowMap;
 
     this.camera = new PerspectiveCamera(50, 1, 0.1, 3000);
     const horizon = new Color(PALETTE.sky);

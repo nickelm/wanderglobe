@@ -12,7 +12,8 @@
  *
  * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
  * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
- * device; `?shadow=n` sets the shadow map's size.
+ * device; `?shadow=n` sets the shadow map's size; `?dev` hands the browser tools a handle
+ * (`window.proving`).
  */
 import './proving.css';
 import { WebGPURenderer } from 'three/webgpu';
@@ -20,6 +21,8 @@ import { DEG } from '@nickelm/wanderglobe/core';
 import {
   ChaseCamera,
   isOnWebGpuBackend,
+  probeWebGpu,
+  requestRendererDevice,
   showFatalError,
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
@@ -60,14 +63,18 @@ const HELP_TOUCH = 'Stick moves · drag the view to turn · pinch to zoom';
 
 async function start(): Promise<void> {
   const query = new URLSearchParams(location.search);
-  if (!('gpu' in navigator) || !navigator.gpu) {
-    showWebGpuRequired('This browser does not expose WebGPU (navigator.gpu is undefined).');
+  // The adapter and device as the shell's engine takes them (`Engine.probe`, `Engine.create`):
+  // the high-performance adapter, its own limits, every feature it offers.
+  const probe = await probeWebGpu();
+  if ('problem' in probe) {
+    showWebGpuRequired(probe.problem);
     return;
   }
+  const device = await requestRendererDevice(probe.adapter, probe.limits);
   const canvas = document.createElement('canvas');
   canvas.className = 'pg-view';
   document.body.appendChild(canvas);
-  const renderer = new WebGPURenderer({ canvas, antialias: true });
+  const renderer = new WebGPURenderer({ canvas, device, antialias: true });
   await renderer.init();
   // WebGPURenderer falls back to WebGL 2 without saying so (Rule 7).
   if (!isOnWebGpuBackend(renderer)) {
@@ -106,7 +113,13 @@ async function start(): Promise<void> {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
 
-  const resize = () => scene.resize(window.innerWidth, window.innerHeight);
+  // A phone held upright: the vertical field of view widens (to 75° at most) so the view keeps
+  // about 55° across, rather than the rig's 50° up and down and a slit across.
+  const resize = () => {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    RIG.fov = Math.min(75 * DEG, Math.max(50 * DEG, 2 * Math.atan(Math.tan(27.5 * DEG) / aspect)));
+    scene.resize(window.innerWidth, window.innerHeight);
+  };
   window.addEventListener('resize', resize);
   resize();
 
@@ -166,6 +179,9 @@ async function start(): Promise<void> {
       pixelRatio: renderer.getPixelRatio(),
     });
   };
+  // `?dev`: a handle for the browser tools, which read the character's state through it.
+  if (query.has('dev'))
+    (window as unknown as Record<string, unknown>).proving = { ground, player, chase, input };
   await renderer.setAnimationLoop(frame);
 }
 
