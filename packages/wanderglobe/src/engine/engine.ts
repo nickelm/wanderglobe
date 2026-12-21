@@ -1,0 +1,242 @@
+/**
+ * The engine's façade (WP-2.136, P-049 Section 1, D-788): the renderer on the probed adapter
+ * with the post-`init()` backend check (Rule 7), the world view and the map on one cube grid,
+ * the GPU context the generation runs on, the weather's grid, a world opened and shown
+ * (`openWorld` with the settle kernel, then `showWorld`), the camera and the render loop. The
+ * steps are the app shell's of WP-2.116, in its order: a host makes the view (after any switch
+ * that must stand before the scene builds its shaders), then the map, then opens worlds.
+ *
+ *   const probe = await Engine.probe();
+ *   if ('problem' in probe) throw new Error(probe.problem);
+ *   const engine = await Engine.create({ ...probe, container });
+ *   if ('problem' in engine) throw new Error(engine.problem);
+ *   engine.createView();
+ *   engine.createMap();
+ *   await engine.openWorld({ params: { ...DEFAULT_PLANET_PARAMS, seed: 1983 } });
+ *   engine.camera.place(spot, heading, pitch, 1.7);
+ *   await engine.start((now) => engine.view.render(1 / 60));
+ */
+import { WebGPURenderer } from 'three/webgpu';
+import { CubeGrid } from '../core/cubeGrid';
+import type { WorldSeed } from '../core/rng';
+import { GpuContext } from '../world/gpu/gpuContext';
+import { COARSE_RESOLUTION } from '../world/coarsePass';
+import { DEFAULT_PLANET_PARAMS, DEFAULT_GLOBAL_RESOLUTION } from '../world/params';
+import type { World } from '../world/pipeline';
+import { WeatherGrid } from '../world/weather/grid';
+import { WorldStore } from '../world/worldStore';
+import { WorldgenClient } from '../workers/worldgenClient';
+import { openWorld } from '../world/open/openWorld';
+import type { OpenedWorld, OpenWorldOptions } from '../world/open/openWorld';
+import {
+  isOnWebGpuBackend,
+  probeWebGpu,
+  rendererDevice,
+  requestRendererDevice,
+} from '../render/common/webgpuSupport';
+import type { RequiredLimits } from '../render/common/webgpuSupport';
+import { settleBanks } from '../render/common/terrain/settleBanks';
+import { WorldScene } from '../render/world/worldScene';
+import { WorldMapScene } from '../render/map/mapScene';
+import type { ObserverCamera } from '../render/world/camera/observerCamera';
+import { showWorld } from '../render/showWorld';
+import type { ShownWorld } from '../render/showWorld';
+
+/** What `Engine.create` needs: the probed adapter and its limits, and where the canvas goes. */
+export interface EngineOptions {
+  adapter: GPUAdapter;
+  limits: RequiredLimits;
+  /** The element the renderer's canvas is appended to. */
+  container: HTMLElement;
+  /** GPU timestamps by pass, where the adapter has timestamp queries (the benchmark's). */
+  trackTimestamp?: boolean;
+}
+
+/** Why the engine could not start: no WebGPU, or the renderer fell back to WebGL 2. */
+export interface EngineFailure {
+  problem: string;
+}
+
+/** `openWorld`'s options as the engine fills them: its GPU, the settle kernel and its scenes. */
+export interface EngineOpenOptions extends Omit<
+  OpenWorldOptions,
+  'gpu' | 'settle' | 'show' | 'store' | 'worldgen' | 'resolution' | 'globalResolution'
+> {
+  /** The coarse pass's resolution (`COARSE_RESOLUTION` by default). */
+  resolution?: number;
+  /** The global pass's resolution (`DEFAULT_GLOBAL_RESOLUTION` by default). */
+  globalResolution?: number;
+  /** The world cache (the engine's own by default). */
+  store?: WorldStore;
+  /** The worldgen worker's client (the engine's own by default). */
+  worldgen?: WorldgenClient;
+  /** After the world is shown in the view and the map, inside the build's scenes stage. */
+  shown?: (world: OpenedWorld, shown: ShownWorld) => void;
+}
+
+export class Engine {
+  /** Whether WebGPU is usable here: the adapter and the limits to ask for, or why not. */
+  static probe(): Promise<{ adapter: GPUAdapter; limits: RequiredLimits } | EngineFailure> {
+    return probeWebGpu();
+  }
+
+  /**
+   * The renderer on the adapter's device, with its canvas in `container`, after the backend
+   * check: a renderer that fell back to WebGL 2 is disposed and the failure returned (Rule 7).
+   * Reversed depth: the observer camera needs a near plane under a meter with the horizon
+   * thousands of kilometers away.
+   */
+  static async create(options: EngineOptions): Promise<Engine | EngineFailure> {
+    const device = await requestRendererDevice(options.adapter, options.limits);
+    // A lost device (driver reset, GPU process crash, out of memory) otherwise shows only as
+    // the next readback's AbortError; log the reason the browser gives.
+    void device.lost.then((info) =>
+      console.error(`WebGPU device lost (${info.reason}): ${info.message || 'no message'}`),
+    );
+    const renderer = new WebGPURenderer({
+      antialias: true,
+      device,
+      reversedDepthBuffer: true,
+      trackTimestamp: options.trackTimestamp ?? false,
+    });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    options.container.appendChild(renderer.domElement);
+    await renderer.init();
+    if (!isOnWebGpuBackend(renderer)) {
+      renderer.dispose();
+      renderer.domElement.remove();
+      return { problem: 'The renderer could not start a WebGPU device and fell back to WebGL 2.' };
+    }
+    return new Engine(renderer, options.adapter);
+  }
+
+  /** The planet's radius (m). */
+  readonly radius = DEFAULT_PLANET_PARAMS.radius;
+  /** The weather model's grid, which the coarse climate and the world's mean ground fill. */
+  readonly weatherGrid = new WeatherGrid();
+  /** The cube grid of the view's and the map's globes (`createView`); a coarse world of another resolution replaces it. */
+  grid!: CubeGrid;
+  private viewScene: WorldScene | null = null;
+  private mapScene: WorldMapScene | null = null;
+  private gpuContext: GpuContext | null = null;
+  private ownStore: WorldStore | null = null;
+  private ownWorldgen: WorldgenClient | null = null;
+
+  private constructor(
+    readonly renderer: WebGPURenderer,
+    readonly adapter: GPUAdapter,
+  ) {}
+
+  /** The world view (`createView`). */
+  get view(): WorldScene {
+    if (!this.viewScene) throw new Error('Engine: createView() first');
+    return this.viewScene;
+  }
+
+  /** The world map (`createMap`). */
+  get map(): WorldMapScene {
+    if (!this.mapScene) throw new Error('Engine: createMap() first');
+    return this.mapScene;
+  }
+
+  /** The free camera of the world view: `place(spot, heading, pitch, height)`, `setPose`. */
+  get camera(): ObserverCamera {
+    return this.view.observer;
+  }
+
+  /** The raw GPU context the generation's kernels run on (the renderer's device). */
+  get gpu(): GpuContext {
+    this.gpuContext ??= new GpuContext(rendererDevice(this.renderer));
+    return this.gpuContext;
+  }
+
+  /**
+   * Builds the world view on the grid of `resolution` cells a face (the coarse pass's by
+   * default). Module-wide switches the scene reads as it builds its shaders (the saga study's,
+   * the benchmark's trials) are set before.
+   */
+  createView(options: { resolution?: number; input?: boolean } = {}): WorldScene {
+    this.grid = new CubeGrid(options.resolution ?? COARSE_RESOLUTION);
+    this.viewScene = new WorldScene(this.renderer, {
+      radius: this.radius,
+      grid: this.grid,
+      input: options.input ?? false,
+    });
+    return this.viewScene;
+  }
+
+  /** Builds the world map on the view's grid, its weather the view's cloud field. */
+  createMap(options: { input?: boolean } = {}): WorldMapScene {
+    this.mapScene = new WorldMapScene(this.renderer, {
+      radius: this.radius,
+      grid: this.grid,
+      input: options.input ?? false,
+      weather: this.view.clouds,
+    });
+    return this.mapScene;
+  }
+
+  /**
+   * Shows a coarse world in the view's and the map's globes (and the view's climate), a new grid
+   * where its resolution differs; the weather's field emptied and the atmosphere reset.
+   */
+  showCoarse(world: World, seed: WorldSeed, resolution: number): void {
+    const view = this.view;
+    const map = this.map;
+    if (this.grid.n !== resolution) {
+      this.grid = new CubeGrid(resolution);
+      view.globe.setGrid(this.grid);
+      map.setGrid(this.grid);
+    }
+    view.globe.setFaceSeed(seed);
+    view.globe.setWorld(world);
+    map.setFaceSeed(seed);
+    map.setWorld(world);
+    view.climate.setWorld(world);
+  }
+
+  /**
+   * Opens a world (`openWorld`) on the engine's GPU, with the settle kernel, and shows it in the
+   * view and the map (`showWorld`) as its build's scenes stage; the coarse world is shown as soon
+   * as it exists, unless the host shows it itself (`onCoarse`). Null when cancelled.
+   */
+  openWorld(options: EngineOpenOptions): Promise<OpenedWorld | null> {
+    const resolution = options.resolution ?? COARSE_RESOLUTION;
+    return openWorld({
+      ...options,
+      resolution,
+      globalResolution: options.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
+      gpu: this.gpu,
+      store: options.store ?? (this.ownStore ??= new WorldStore(indexedDB)),
+      worldgen: options.worldgen ?? (this.ownWorldgen ??= new WorldgenClient()),
+      settle: settleBanks,
+      onCoarse:
+        options.onCoarse ??
+        ((world) => {
+          this.showCoarse(world, options.params.seed, resolution);
+          this.view.resetAtmosphere();
+        }),
+      show: (world) => {
+        const shown = showWorld(this.view, this.map, world, this.weatherGrid);
+        options.shown?.(world, shown);
+      },
+    });
+  }
+
+  /** Runs `frame` every animation frame (the renderer's loop). */
+  start(frame: (now: number) => void): Promise<void> {
+    return this.renderer.setAnimationLoop(frame);
+  }
+
+  /** Stops the render loop. */
+  stop(): void {
+    void this.renderer.setAnimationLoop(null);
+  }
+
+  /** Ends the engine's own worker and closes its own world cache. */
+  dispose(): void {
+    this.stop();
+    this.ownWorldgen?.dispose();
+    this.ownStore?.close();
+  }
+}
