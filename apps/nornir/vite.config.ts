@@ -71,12 +71,14 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // WebGPU-only project: every supported browser handles modern syntax and top-level await.
     target: 'esnext',
-    // Three pages: the shell, the model viewer and the effects sandbox.
+    // Four pages: the shell, the model viewer, the effects sandbox and the proving ground
+    // (WP-2.143), which loads only the engine modules it uses (the engine's `sideEffects`, D-790).
     rollupOptions: {
       input: {
         main: join(import.meta.dirname, 'index.html'),
         viewer: join(import.meta.dirname, 'viewer.html'),
         effects: join(import.meta.dirname, 'effects.html'),
+        proving: join(import.meta.dirname, 'proving.html'),
       },
     },
     // three/webgpu alone is ~850 kB minified.

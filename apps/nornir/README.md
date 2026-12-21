@@ -2,18 +2,20 @@
 
 The game: a fantasy role-playing game in the tradition of theme-park MMOs, played by one human in a world full of simulated adventurers, set on a world that Wanderglobe (`packages/wanderglobe`) generates from a seed. The design is in [docs/design.md](docs/design.md); the game's proposals are in [docs/proposals/](docs/proposals/), indexed with the engine's in the root's `docs/proposals/README.md`.
 
-Nornir owns the deployed site (D-684): `index.html` (the shell), `viewer.html` and `effects.html` (the engine's dev pages, loaded through `@nickelm/wanderglobe/dev/viewer` and `@nickelm/wanderglobe/dev/sandbox`), built by `vite.config.ts` into `dist/` and served on GitHub Pages at `/wanderglobe/`, the same URLs as before the split. The IndexedDB database `wanderglobe-worlds` keeps its name (D-689); the saves stay in the engine's world store until WP-2.116 moves them here (D-685).
+Nornir owns the deployed site (D-684): `index.html` (the shell), `viewer.html` and `effects.html` (the engine's dev pages, loaded through `@nickelm/wanderglobe/dev/viewer` and `@nickelm/wanderglobe/dev/sandbox`) and `proving.html`, built by `vite.config.ts` into `dist/` and served on GitHub Pages at `/wanderglobe/`, the same URLs as before the split. `proving.html` is the proving ground (WP-2.143, D-813): Nornir's character on a test level of ramps, rises, a wall, ledges, a bump and a pool, with no world, sized for a phone; it loads none of the world's modules (`docs/build-order.md`, WP-2.143). The IndexedDB database `wanderglobe-worlds` keeps its name (D-689); the saves stay in the engine's world store until WP-2.116 moves them here (D-685).
 
 ## Layout
 
 ```
 index.html viewer.html effects.html   the site's pages
+proving.html                          the proving ground's page (no world)
 vite.config.ts                        the site's build at /wanderglobe/, and this workspace's tests
 src/app/                              the shell: main, start and build screens, HUD, weather line, time and
-                                      touch controls, debug panel, input, the free camera, the places panel
+                                      touch controls, debug panel, input, the free camera, the places panel;
+                                      proving/, the proving ground's page
 src/pages/                            the dev pages' entries
 src/history/                          the history simulation (phase 3; empty for now)
-src/game/                             the director, characters, combat and quests (phases 4–9; so far the character controller)
+src/game/                             the director, characters, combat and quests (phases 4–9; so far the character controller and the proving ground)
 tests/                                Vitest
 docs/                                 design.md and the game's proposals
 ```
