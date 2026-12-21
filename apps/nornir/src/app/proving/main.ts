@@ -4,11 +4,16 @@
  * page's touch controls. No world: no generation, no worker, no IndexedDB, so it opens at once,
  * on a phone too.
  *
- * Keys and mouse as in the shell's walk (D-090, P-019): W/S forward and back, A/D sidestep, Q/E
- * or the arrows turn, Space jumps, Shift toggles walk and run, Num Lock or a side button runs on;
- * a left drag orbits the camera, a right drag turns the character and tilts the camera, the wheel
- * zooms, Backspace puts the camera back behind. R (or the Reset button) puts the character back
- * at the start, and stands it up again if it has fallen.
+ * Keys and mouse as in the shell's walk, through the same code (`ChaseControls`, D-090, P-019,
+ * D-699, WP-2.121): W/S forward and back, A/D sidestep, Q/E or the arrows turn, Space jumps,
+ * Shift toggles walk and run, Num Lock or a side button runs on until W or S; a left drag orbits
+ * the camera, a right drag turns the character and tilts the camera, both buttons run forward,
+ * the wheel zooms, Backspace puts the camera back behind, F8 switches the orbit's snapback. F9
+ * detaches the free camera and brings it back (`ProvingCameras`; T there brings the character to
+ * it). P copies a link that opens the page where the character (or the free camera) stands. R (or
+ * the Reset button) puts the character back at the start, and stands it up again if it has
+ * fallen. On a touch screen: the stick moves and turns, one finger on the view orbits the camera,
+ * two pinch the zoom.
  *
  * The fight (WP-2.126): three training dummies south of the start. Tab cycles the ones ahead, a
  * click or a tap selects one, Escape (or the target frame's ×) clears; 1, 2 and 3 (or the bar's
@@ -23,48 +28,32 @@ import './proving.css';
 import { WebGPURenderer } from 'three/webgpu';
 import { DEG } from '@nickelm/wanderglobe/core';
 import {
-  ChaseCamera,
   isOnWebGpuBackend,
   probeWebGpu,
   requestRendererDevice,
   showFatalError,
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
-import type { ChaseRig } from '@nickelm/wanderglobe/render';
 import { ProvingGround } from '../../game/proving';
+import { ChaseControls } from '../input/chaseControls';
+import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
+import { PROVING_RIG, ProvingCameras } from './cameras';
 import { ProvingFight } from './fight';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 
-/**
- * The chase rig: the shell's walker rig (`WALKER_RIG` of the engine's reference walker), close
- * behind and a little above the head, rigid, pulled in by the ground; its values copied, so the
- * page does not load the reference walker's module and the world view's layers it imports.
- */
-const RIG: ChaseRig = {
-  distance: 4.5,
-  height: 1.08,
-  groundDistance: 4.5,
-  groundHeight: 1.08,
-  aimAhead: 2.5,
-  aimUp: 0.28,
-  rotation: 3,
-  stretch: 8,
-  stretchPerAccel: 0,
-  fov: 50 * DEG,
-  rigid: true,
-  pullIn: true,
-  minDistance: 2,
-  maxDistance: 25,
-};
-
 const HELP_KEYS =
-  'W A S D move · Q E turn · Space jump · Shift walk/run · drag: orbit, right drag: turn · wheel zoom · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
-const HELP_TOUCH = 'Stick moves · drag the view to turn · pinch to zoom · tap a dummy to select';
+  'W S move · A D sidestep · Q E turn · Space jump · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
+const HELP_FREE =
+  'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
+const HELP_TOUCH =
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy to select';
+/** Where the snapback's choice is kept in the browser (the shell keeps its own). */
+const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
 async function start(): Promise<void> {
   const query = new URLSearchParams(location.search);
@@ -94,9 +83,29 @@ async function start(): Promise<void> {
   const ground = new ProvingGround();
   const scene = new ProvingScene(renderer, ground, shadow);
   const player = new ProvingPlayer(ground);
-  const chase = new ChaseCamera(ground.radius, RIG);
-  chase.groundAt = (d) => ground.height(d);
-  chase.stickyLook = true;
+  const storage = () => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  };
+  const cameras = new ProvingCameras(ground, PROVING_RIG, storage);
+  const chase = cameras.chase;
+  const controls = new ChaseControls();
+  try {
+    const kept = storage()?.getItem(FOLLOW_KEY);
+    if (kept === 'always' || kept === 'moving' || kept === 'never') controls.follow = kept;
+  } catch {
+    // No storage: the default follow.
+  }
+  const storeFollow = (f: CameraFollow) => {
+    try {
+      storage()?.setItem(FOLLOW_KEY, f);
+    } catch {
+      // Kept for this visit only.
+    }
+  };
 
   const at = (query.get('at') ?? '').split(',').map(Number);
   const spawn =
@@ -107,8 +116,11 @@ async function start(): Promise<void> {
     const v = Number(query.get(k));
     return query.has(k) && Number.isFinite(v) ? v : fallback;
   };
+  const input = new InputManager({ window, element: canvas, document });
   let fight: ProvingFight | null = null;
   const reset = () => {
+    cameras.attach();
+    input.rightButtonOnly = false;
     player.place(spawn.x, spawn.y, spawn.heading);
     chase.resetView();
     chase.reset();
@@ -124,27 +136,55 @@ async function start(): Promise<void> {
   scene.extras.push(fight.view);
   reset();
 
-  const input = new InputManager({ window, element: canvas, document });
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
-  const panel = new ProvingPanel(document.body, touchOn ? HELP_TOUCH : HELP_KEYS, ground.elevation);
+  const help = touchOn ? HELP_TOUCH : HELP_KEYS;
+  const panel = new ProvingPanel(document.body, help, ground.elevation);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
   if (touchOn && window.innerWidth < 1000) panel.open = false;
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
+  /** The free camera's line (speed, place, collision) and the toggles' notices. */
+  const line = document.createElement('div');
+  line.className = 'pg-line';
+  line.hidden = true;
+  document.body.appendChild(line);
+  let noticeUntil = 0;
+  const notice = (text: string, now: number) => {
+    line.textContent = text;
+    line.hidden = false;
+    noticeUntil = now + 2000;
+  };
+  /** Copies a link that opens the page with the character at local (x, y), facing `heading`. */
+  const copyPlace = (x: number, y: number, heading: number, now: number) => {
+    const url = new URL(location.href);
+    const deg = (((heading / DEG) % 360) + 360) % 360;
+    url.searchParams.set('at', `${x.toFixed(1)},${y.toFixed(1)},${deg.toFixed(0)}`);
+    const text = url.toString();
+    try {
+      void navigator.clipboard?.writeText(text).catch(() => undefined);
+    } catch {
+      // No clipboard (an insecure origin): the link shows in the line all the same.
+    }
+    if (!cameras.detached) notice(`place copied: ${text}`, now);
+  };
 
   // A phone held upright: the vertical field of view widens (to 75° at most) so the view keeps
   // about 55° across, rather than the rig's 50° up and down and a slit across.
   const resize = () => {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    RIG.fov = Math.min(75 * DEG, Math.max(50 * DEG, 2 * Math.atan(Math.tan(27.5 * DEG) / aspect)));
+    PROVING_RIG.fov = Math.min(
+      75 * DEG,
+      Math.max(50 * DEG, 2 * Math.atan(Math.tan(27.5 * DEG) / aspect)),
+    );
+    // The camera copies the rig's field of view only when made: hand it the new one.
+    chase.fov = PROVING_RIG.fov;
     scene.resize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener('resize', resize);
   resize();
 
-  const clamp = (v: number) => Math.max(-1, Math.min(1, v));
   let last = performance.now();
   /** The page's clock against real time: the browser tools slow it to catch a wind-up (`?dev`). */
   let timeScale = 1;
@@ -155,49 +195,82 @@ async function start(): Promise<void> {
     last = now;
     if (real > 0) fps += (1 / real - fps) * Math.min(1, real * 2);
     const c = player.controller;
-    const intent = input.sample(c.onGround ? 'ground' : 'air');
+    const intent = input.sample(cameras.detached ? 'freeCamera' : c.onGround ? 'ground' : 'air');
     const t = touch.take();
     if (t.reset) reset();
-    // Fallen, the character lies still until it rises.
-    const down = fight.playerDead;
-    c.input.forward = down ? 0 : clamp(intent.forward + t.forward);
-    c.input.sidestep = down ? 0 : clamp(intent.sidestep + t.right);
-    c.input.turn = down ? 0 : intent.turn;
-    c.input.run = intent.run && t.run;
-    if (!down && (intent.pressed.has('jump') || t.jump)) c.input.jump = true;
-    // As the shell's walk: a right drag turns the character (first swinging to where an orbit
-    // left the camera) and tilts the camera; a left drag orbits the camera alone.
+    if (intent.pressed.has('freeCamera') && cameras.mode !== 'returning') {
+      cameras.toggle();
+      // The free camera looks on the right button alone (D-097).
+      input.rightButtonOnly = cameras.detached;
+    }
     const rpp = chase.fov / Math.max(1, window.innerHeight);
-    const lookDx = intent.look.dx + t.lookDx;
-    const lookDy = intent.look.dy + t.lookDy;
-    if ((lookDx || lookDy) && !down) {
-      if (chase.lookYaw !== 0) {
-        c.turn(chase.lookYaw);
-        chase.lookYaw = 0;
+    if (!cameras.detached) {
+      // The character's controls, as the shell's walk; fallen, it lies still until it rises.
+      const s = controls.frame(
+        intent,
+        { dt, radPerPixel: rpp, orbiting: input.orbiting, touch: t, still: fight.playerDead },
+        c,
+        chase,
+      );
+      c.input.forward = s.forward;
+      c.input.sidestep = s.sidestep;
+      c.input.turn = s.turn;
+      c.input.run = s.run;
+      if (s.jump) c.input.jump = true;
+      // The touch stick pushed up or down takes over from autorun, as W and S do.
+      if (t.forward !== 0) input.autorun = false;
+      if (s.followChanged) {
+        storeFollow(s.followChanged);
+        notice(
+          s.followChanged === 'never'
+            ? 'Camera snapback off'
+            : 'Camera snapback on: it swings back behind as you move',
+          now,
+        );
       }
-      c.turn(lookDx * rpp);
-      chase.look(0, lookDy, rpp);
+      if (intent.pressed.has('copyView')) {
+        const p = ground.local(c.spot);
+        copyPlace(p.x, p.y, c.heading, now);
+      }
+      fight.frame(dt, player, intent.pressed, s.picks);
+    } else {
+      // The character stands where the free camera left it.
+      c.input.forward = c.input.sidestep = c.input.turn = 0;
+      c.input.jump = false;
+      fight.frame(dt, player, new Set(), []);
     }
-    if (intent.orbit.dx || intent.orbit.dy) chase.look(intent.orbit.dx, intent.orbit.dy, rpp);
-    if (intent.zoom || t.zoom) chase.zoomBy(intent.zoom + t.zoom);
-    if (intent.pressed.has('resetCamera')) chase.resetView();
-    // An orbit eases back behind the character once it moves.
-    const moving = c.input.forward !== 0 || c.input.sidestep !== 0;
-    if (!input.orbiting && moving && chase.lookYaw !== 0) {
-      chase.lookYaw *= Math.exp(-dt / 0.3);
-      if (Math.abs(chase.lookYaw) < 1e-4) chase.lookYaw = 0;
-    }
-    chase.lookHeld = input.orbiting;
-
     player.advance(dt);
-    const picks = [
-      ...intent.clicks.filter((k) => k.button === 0).map((k) => ({ x: k.x, y: k.y })),
-      ...t.taps,
-    ];
-    fight.frame(dt, player, intent.pressed, picks);
     player.pose(chase.target);
     chase.update(dt);
-    scene.draw(chase.eye, chase.forward, chase.up, chase.fov, {
+    if (cameras.detached) {
+      // A touch screen's stick and finger fly the free camera too.
+      const ob = cameras.observer;
+      ob.stick.forward = t.forward;
+      if (t.orbitDx || t.orbitDy) ob.drag(t.orbitDx, t.orbitDy, rpp);
+      const ev = cameras.frame(intent, rpp, dt);
+      if (ev.teleport) {
+        player.place(ev.teleport.x, ev.teleport.y, ev.teleport.heading);
+        chase.resetView();
+        chase.reset();
+        player.pose(chase.target);
+        chase.update(0);
+      }
+      if (ev.copy) {
+        const p = ground.local(ob.spot);
+        copyPlace(p.x, p.y, ob.heading, now);
+      }
+      if (!cameras.detached) {
+        ob.stick.forward = 0;
+        input.rightButtonOnly = false;
+      }
+    }
+    if (cameras.mode === 'free') {
+      line.textContent = cameras.free.status();
+      line.hidden = false;
+    } else if (now > noticeUntil) line.hidden = true;
+    panel.help = cameras.mode === 'free' ? HELP_FREE : help;
+    const view = cameras.view;
+    scene.draw(view.eye, view.forward, view.up, view.fov, {
       spot: player.renderSpot,
       height: player.renderHeight,
       heading: player.renderHeading,
@@ -205,7 +278,7 @@ async function start(): Promise<void> {
       speed: c.speed,
       lean: fight.view.playerPose,
     });
-    fight.drawHud(chase.eye);
+    fight.drawHud(view.eye);
     panel.update(now, c, {
       fps,
       triangles: renderer.info.render.triangles,
@@ -218,6 +291,9 @@ async function start(): Promise<void> {
       ground,
       player,
       chase,
+      cameras,
+      controls,
+      touch,
       input,
       fight,
       combat: fight.combat,

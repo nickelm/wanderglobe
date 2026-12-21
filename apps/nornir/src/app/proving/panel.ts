@@ -46,6 +46,11 @@ export class ProvingPanel {
     parent.appendChild(this.el);
   }
 
+  /** The help line (the free camera's keys while it flies). */
+  set help(text: string) {
+    if (this.note.textContent !== text) this.note.textContent = text;
+  }
+
   /** Whether the readout and the help show (the title always does). */
   set open(on: boolean) {
     this.body.hidden = !on;
