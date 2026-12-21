@@ -5,7 +5,7 @@
  */
 import { DEG, HOUR } from '@nickelm/wanderglobe/core';
 import type { WorldTime, Vec3d } from '@nickelm/wanderglobe/core';
-import type { WeatherView } from '@nickelm/wanderglobe/internal/world/weather/frame';
+import type { WeatherView } from '@nickelm/wanderglobe/weather';
 
 /** Storm intensity from which the line says "thunderstorm". */
 export const STORM_NAMED = 0.3;

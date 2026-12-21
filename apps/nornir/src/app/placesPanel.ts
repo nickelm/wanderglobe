@@ -6,8 +6,8 @@
  * one whose pick starts the walk there. Panels follow the visual style's Panels.
  */
 import './app.css';
-import { PLACE_KINDS, PLACE_LABELS } from '@nickelm/wanderglobe/internal/dev/places';
-import type { Place, PlaceKind } from '@nickelm/wanderglobe/internal/dev/places';
+import { PLACE_KINDS, PLACE_LABELS } from '@nickelm/wanderglobe/dev';
+import type { Place, PlaceKind } from '@nickelm/wanderglobe/dev';
 
 /** The filter's value: a kind, or every kind. */
 export type PlaceFilter = PlaceKind | 'all';

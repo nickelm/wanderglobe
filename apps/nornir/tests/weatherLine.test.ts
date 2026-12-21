@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection, DEG, HOUR, Vec3d } from '@nickelm/wanderglobe/core';
-import { WeatherView } from '@nickelm/wanderglobe/internal/world/weather/frame';
-import { WeatherGrid } from '@nickelm/wanderglobe/internal/world/weather/grid';
-import { StandaloneWeather } from '@nickelm/wanderglobe/internal/world/weather/standalone';
+import { WeatherView } from '@nickelm/wanderglobe/weather';
+import { WeatherGrid } from '@nickelm/wanderglobe/weather';
+import { StandaloneWeather } from '@nickelm/wanderglobe/weather';
 import { weatherLine } from '../src/app/weatherLine';
 import { syntheticConfig } from '@nickelm/wanderglobe/testing/weatherWorld';
 

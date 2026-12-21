@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection, DEG, Vec3d } from '@nickelm/wanderglobe/core';
-import { localFrame } from '@nickelm/wanderglobe/internal/world/edits/frame';
-import { ChaseCamera } from '@nickelm/wanderglobe/internal/render/world/camera/chaseCamera';
-import { ObserverCamera } from '@nickelm/wanderglobe/internal/render/world/camera/observerCamera';
+import { localFrame } from '@nickelm/wanderglobe/edits';
+import { ChaseCamera } from '@nickelm/wanderglobe/render';
+import { ObserverCamera } from '@nickelm/wanderglobe/render';
 import {
   FAST,
   FREE_CLEARANCE,

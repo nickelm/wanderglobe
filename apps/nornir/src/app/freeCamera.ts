@@ -16,12 +16,9 @@
  * Speeds and steps are tuning values for feel.
  */
 import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
-import type {
-  ObserverCamera,
-  ObserverPose,
-} from '@nickelm/wanderglobe/internal/render/world/camera/observerCamera';
-import { OBSERVER_MIN_HEIGHT } from '@nickelm/wanderglobe/internal/render/world/camera/observerCamera';
-import { BOOST } from '@nickelm/wanderglobe/internal/render/common/orbitCamera';
+import type { ObserverCamera, ObserverPose } from '@nickelm/wanderglobe/render';
+import { OBSERVER_MIN_HEIGHT } from '@nickelm/wanderglobe/render';
+import { BOOST } from '@nickelm/wanderglobe/render';
 import { BOOKMARK_SLOTS } from './input/actions';
 import type { Intent } from './input/inputManager';
 

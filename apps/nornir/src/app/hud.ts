@@ -15,8 +15,8 @@
  */
 import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
 import type { Meters, Radians } from '@nickelm/wanderglobe/core';
-import { MAP_FLOOR } from '@nickelm/wanderglobe/internal/render/map/mapCamera';
-import { MapInset } from '@nickelm/wanderglobe/internal/render/map/mapInset';
+import { MAP_FLOOR } from '@nickelm/wanderglobe/render';
+import { MapInset } from '@nickelm/wanderglobe/render';
 import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { WebGPURenderer } from 'three/webgpu';
 

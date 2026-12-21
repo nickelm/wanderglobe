@@ -7,10 +7,10 @@
  * The screen only reports choices; the app acts.
  */
 import './app.css';
-import { presetName, WEATHER_PRESETS } from '@nickelm/wanderglobe/internal/world/weather/presets';
-import type { Place } from '@nickelm/wanderglobe/internal/dev/places';
+import { presetName, WEATHER_PRESETS } from '@nickelm/wanderglobe/weather';
+import type { Place } from '@nickelm/wanderglobe/dev';
 import { PlaceList } from './placesPanel';
-import type { WeatherPreset } from '@nickelm/wanderglobe/internal/world/weather/presets';
+import type { WeatherPreset } from '@nickelm/wanderglobe/weather';
 
 export interface StartOptions {
   /** Local solar time at the chosen spot (hours). */
