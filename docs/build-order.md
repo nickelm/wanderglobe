@@ -87,6 +87,8 @@ After WP-2.116 (D-783, D-788, D-789).
 
 **Open questions** (recommendations): (a) `scripts/split/codemod.mjs` still writes `wanderglobe/internal/...`, an entry that no longer exists; a branch crossing the split runs it, then `scope.mjs`, and moves what is left onto the entries by hand: keep both scripts as the record and say so in their headers; (b) `Engine` takes the view's and the map's construction from the game (`createView`, `createMap`) rather than making them in `create`, so a headless or map-only game can skip one: keep it; (c) `/render` grew by 53 names, most of them the debug panel's modes and parsers: keep them until WP-2.137's declarations show the cost, then move the panel's to `/dev`; (d) the world facts on `/world` are the ones the shell used; others join when a game asks.
 
+**Signed off** 2026-12-21 (Niklas: "Sign off WP-2.136 and accept a to d"), before the G14 run, which is owed (`TODO.md`, Known Gaps). The open questions hold as D-808 to D-811.
+
 ### WP-2.137 The build: ESM, declarations and the assets
 
 After WP-2.136 (D-783, D-790, D-791).

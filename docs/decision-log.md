@@ -5509,3 +5509,27 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.116, (d)). `DB_NAME` and `DB_VERSION` of the world database are not exported. **Recommendation.** Keep them off the exports map; a game names its stores through `GameStoreSpec`.
 
 **Decided** 2026-12-21 (Niklas: "Accept a to d"). Holds as recommended.
+
+### D-808 · 2026-12-21 · holds · The split's scripts kept as the record
+
+**Question** (WP-2.136, open question (a)). `scripts/split/codemod.mjs` still writes `wanderglobe/internal/...`, an entry WP-2.136 removed. A branch that crosses the split runs it, then `scope.mjs`, and moves what is left onto the published entries by hand. **Recommendation.** Keep both scripts as the record and say so in their headers.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.136 and accept a to d"). Holds as recommended; the headers say it in the next package that touches `scripts/split/`.
+
+### D-809 · 2026-12-21 · holds · The game builds the view and the map
+
+**Question** (WP-2.136, (b)). `Engine` leaves the world view's and the map's construction to the game (`createView`, `createMap`) rather than building both in `create`. **Recommendation.** Keep it, so a game without a view, or with only the map, can skip one.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.136 and accept a to d"). Holds as recommended.
+
+### D-810 · 2026-12-21 · holds · The debug panel's names on `/render` until WP-2.137
+
+**Question** (WP-2.136, (c)). `/render` grew from 16 to 69 names, most of them the debug panel's modes and parsers. **Recommendation.** Keep them until WP-2.137's declarations show what they cost, then move the panel's names to `/dev`.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.136 and accept a to d"). Holds as recommended; WP-2.137 reports the cost and moves them.
+
+### D-811 · 2026-12-21 · holds · `/world`'s facts added on demand
+
+**Question** (WP-2.136, (d)). `/world` exports only the world facts the shell used (`zoneSettlements`, `CITY_POPULATION`, `RiverIndex`, `nameArches`, `namedSummit`, `findLandformSites`). **Recommendation.** Add others when a game asks for them.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.136 and accept a to d"). Holds as recommended.
