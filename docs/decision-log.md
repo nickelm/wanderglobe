@@ -5629,3 +5629,69 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.143's handover). (1) The reference `Walker` (`/reference`) does not pass the ground's `waterLevel` (D-702) to its controller, so the proving page drives `CharacterController` itself. (2) The model library has no lit material for a plain three.js scene: `litModelMaterial` needs `PlanetLighting`, and `WalkerFigure` takes no material. **Recommendation.** (1) as a one-line fix in the next world-track package; (2) in WP-2.120's engine half, whose `EntityLayer` takes a game's meshes and materials.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-828 · 2026-12-21 · holds · Out of combat means no damage dealt or taken
+
+**Question** (WP-2.126, (a). Regeneration starts after 6 s out of combat; the rules count damage dealt as well as taken. **Recommendation.** Keep, so a fighter cannot heal while hitting.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-829 · 2026-12-21 · holds · Rolls without criticals until P-004
+
+**Question** (WP-2.126, (b). A weapon roll is its damage ±10%, uniform, with no critical hits and no misses but a target that steps more than the evade slack out of reach during a wind-up. **Recommendation.** Keep until P-004 settles the roll.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-830 · 2026-12-21 · holds · Hamstring cut deals no damage
+
+**Question** (WP-2.126, (c). _Hamstring cut_ slows the target to half speed for 8 s and deals no damage. **Recommendation.** Keep for the slice; retune in WP-2.132 once wolves flee.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-831 · 2026-12-21 · holds · The auto-attack without a toggle
+
+**Question** (WP-2.126, (d). The auto-attack runs whenever a hostile target is selected, alive, ahead and in reach; its holds show in the target frame rather than as refusals. **Recommendation.** Keep; add a toggle when ranged attacks or social targets arrive.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-832 · 2026-12-21 · holds · Second wind starts the global cooldown
+
+**Question** (WP-2.126, (e). _Second wind_ starts the global cooldown and may be used at full health. **Recommendation.** Keep both; it is spent either way.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-833 · 2026-12-21 · holds · The dummies without collision
+
+**Question** (WP-2.126, (f). The proving ground's dummies have no collision with the body until WP-2.119. **Recommendation.** Keep, as D-824 keeps the trunks and boulders.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-834 · 2026-12-21 · holds · Tab is the game's in the shell too
+
+**Question** (WP-2.126, (g). The input layer's actions are shared, so Tab no longer moves the browser's focus in the shell either. **Recommendation.** Keep; the shell's panels still take the mouse.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-835 · 2026-12-21 · holds · A selection stays on a fallen dummy
+
+**Question** (WP-2.126, (h). A selection stays on a fallen dummy, and the auto-attack resumes when it rises. **Recommendation.** Keep for the proving ground; a wolf's death clears the selection as it fades (WP-2.127).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-836 · 2026-12-21 · holds · The proving page's time scale for tools only
+
+**Question** (WP-2.126, (i). `window.proving.timeScale`, under `?dev`, speeds the clock for scripted runs. **Recommendation.** Keep it for tools only.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-837 · 2026-12-21 · holds · An evade slack of 1 m
+
+**Question** (WP-2.126, (j). A blow misses if the target is more than 1 m beyond reach when it lands. **Recommendation.** Keep, as the hook for D-716's dodges.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-838 · 2026-12-21 · holds · A pluggable sight test
+
+**Question** (WP-2.126, (k). Sight is always clear on the proving ground; the rules take a sight test from the page (`Combat.sight`). **Recommendation.** WP-2.119 or WP-2.127 plugs in a line-of-sight query through the one height function; a missing engine name becomes a world-track request.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
