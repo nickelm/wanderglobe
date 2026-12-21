@@ -22,7 +22,7 @@ docs/                                 design.md and the game's proposals
 
 - Nornir imports Wanderglobe through its package name and exports map, never by a relative path into `packages/` (`eslint.config.js`, D-678). The public entries and what they hold are listed in `packages/wanderglobe/README.md`.
 - `src/history/` and `src/game/` are headless and read the world through `@nickelm/wanderglobe/contract`, `@nickelm/wanderglobe/edits` and `@nickelm/wanderglobe/core` only, and the game moves its bodies on `@nickelm/wanderglobe/body` (the kinematic body, WP-2.115); `Math.random` is banned in the history and the director (Rules 5, 6, 9).
-- The shell still reaches engine modules by deep path through `@nickelm/wanderglobe/internal/*`. `tests/internalImports.test.ts` records the count (135 at WP-2.114) and fails if it rises; follow-up packages bring it to zero.
+- The shell reaches the engine through its façade (`@nickelm/wanderglobe`: `Engine`, which opens the world with `openWorld` and shows it) and the documented entries only; the transitional `internal/*` entry went in WP-2.136, and the lint refuses a deep path under the package's name.
 - Nornir may ship CC0 assets loaded at run time, each listed in `assets/PROVENANCE.md` (D-698); none exists yet.
 
 Every command runs from the repository's root (`npm run dev`, `npm test`, `npm run build`, `npm run preview`); `CLAUDE.md` lists them.
