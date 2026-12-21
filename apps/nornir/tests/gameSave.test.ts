@@ -9,7 +9,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GameStore } from '@nickelm/wanderglobe/world';
 import {
   defaultGameState,
@@ -491,5 +491,61 @@ describe('the quiet after a load', () => {
     expect(b.wolves.quietLeft).toBe(SAVE_RULES.quiet);
     b.run(30, again.each());
     expect(b.wolfEvents.filter((e) => e.type === 'howl')).toEqual([]);
+  });
+});
+
+describe('a browser whose IndexedDB fails', () => {
+  /** A factory whose open throws, as WebKit's private windows did before iOS 15. */
+  const throwing = {
+    open: () => {
+      throw new Error('InvalidStateError: the database is not available');
+    },
+  } as unknown as IDBFactory;
+  /** A factory whose open never answers (blocked). */
+  const hanging = { open: () => ({}) } as unknown as IDBFactory;
+
+  it('plays on and says why: a store that refuses to open', async () => {
+    const a = arena(testLayout());
+    a.place(0, 0, 0);
+    const { s, each } = session(a, throwing);
+    expect(await s.open(false)).toMatch(
+      /^Attempt 1 · saving is unavailable \(InvalidStateError: the database is not available\)$/,
+    );
+    expect(await s.save()).toEqual({
+      ok: false,
+      text: 'Could not save: saving is unavailable (InvalidStateError: the database is not available)',
+    });
+    expect((await s.load()).text).toMatch(/^Cannot load: saving is unavailable/);
+    // The game runs on; the autosave fails quietly into the notices.
+    a.run(61, each());
+    await s.settle();
+    expect(s.status()).toMatch(/^#1 · saving is unavailable/);
+  });
+
+  it('plays on and says why: a store that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const a = arena(testLayout());
+      a.place(0, 0, 0);
+      const { s } = session(a, hanging);
+      const opened = s.open(false);
+      await vi.advanceTimersByTimeAsync(5001);
+      expect(await opened).toBe('Attempt 1 · saving is unavailable (the store did not answer)');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('plays on without IndexedDB at all', async () => {
+    const a = arena(testLayout());
+    a.place(0, 0, 0);
+    const { host } = session(a);
+    const s = new ProvingSession(null, host);
+    expect(await s.open(false)).toBe('Attempt 1 · saving is not available in this browser');
+    expect(await s.save()).toEqual({
+      ok: false,
+      text: 'Cannot save: saving is not available in this browser',
+    });
+    expect(s.frame(61)).toBeNull();
   });
 });

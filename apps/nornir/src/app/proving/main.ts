@@ -36,6 +36,7 @@
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
  * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=` and `?wolves=`);
+ * `?timescale=k` runs the page's clock at k times real time (0 stops it);
  * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
  * tools a handle (`window.proving`).
  */
@@ -369,8 +370,11 @@ async function start(): Promise<void> {
 
   let last = performance.now();
   let saveShownAt = -Infinity;
-  /** The page's clock against real time: the browser tools slow it to catch a wind-up (`?dev`). */
-  let timeScale = 1;
+  /**
+   * The page's clock against real time: the browser tools slow it to catch a wind-up (`?dev`), or
+   * stop it (`?timescale=0`) to read a loaded game before a frame has moved it on.
+   */
+  let timeScale = Math.max(0, number('timescale', 1));
   let fps = 60;
   const frame = (now: number) => {
     const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
