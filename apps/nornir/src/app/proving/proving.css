@@ -207,3 +207,336 @@ body {
 #fatal[hidden] {
   display: none;
 }
+
+/*
+ * The fight's interim interface (WP-2.126, D-713), in the same panel style: the player's and the
+ * target's frames at the top (centered on a wide screen, a column at the top right on a narrow
+ * one), the abilities' bar at the bottom (on a touch screen, at the right over Jump, for the right
+ * thumb), refusals in amber in the middle, the numbers floating over the heads.
+ */
+.pg-fight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 19;
+  color: #f2f2f2;
+  font:
+    12px/1.3 ui-monospace,
+    'JetBrains Mono',
+    Consolas,
+    monospace;
+}
+
+.pg-frames {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 440px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.pg-unit {
+  flex: 1 1 0;
+  min-width: 0;
+  background: rgb(0 0 0 / 0.62);
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
+.pg-unit[hidden] {
+  display: none;
+}
+
+.pg-unit-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.pg-flag {
+  color: #ffb347;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.pg-close {
+  pointer-events: auto;
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  min-width: 30px;
+  min-height: 24px;
+  padding: 0 6px;
+  touch-action: none;
+}
+
+.pg-meter {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.25);
+}
+
+.pg-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #5f9e4a;
+}
+
+.pg-vigor .pg-meter-fill {
+  background: #c9a227;
+}
+
+.pg-foe .pg-meter-fill {
+  background: #b4553c;
+}
+
+.pg-meter-text {
+  position: relative;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  text-shadow: 0 0 2px #000;
+}
+
+.pg-unit-line {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #d0d6dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pg-bar {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.pg-ability {
+  position: relative;
+  width: 76px;
+  height: 58px;
+  padding: 4px 5px;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.pg-ability:active {
+  border-color: #ffb347;
+}
+
+.pg-key {
+  position: relative;
+  font-size: 10px;
+  color: #ffb347;
+}
+
+.pg-name {
+  position: relative;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.pg-cost {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  font-size: 10px;
+  color: #e0c35a;
+}
+
+.pg-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgb(0 0 0 / 0.6);
+}
+
+.pg-secs {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 0 3px #000;
+}
+
+.pg-ability.pg-short {
+  opacity: 0.5;
+}
+
+.pg-ability.pg-out {
+  border-color: #d0573f;
+  color: #f0b2a5;
+}
+
+.pg-refusal {
+  position: fixed;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 4px 10px;
+  background: rgb(0 0 0 / 0.55);
+  color: #ffb347;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+}
+
+.pg-floats {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pg-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #000,
+    0 0 1px #000;
+}
+
+.pg-dealt {
+  color: #fff3d6;
+}
+
+.pg-hurt {
+  color: #ff9b85;
+}
+
+.pg-heal {
+  color: #a8e6a0;
+}
+
+.pg-slow {
+  color: #a9cdf5;
+}
+
+.pg-miss {
+  color: #c0c6cc;
+}
+
+.pg-fallen {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 20px;
+  background: rgb(0 0 0 / 0.7);
+  font-size: 16px;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.pg-fallen[hidden] {
+  display: none;
+}
+
+.pg-fallen button {
+  display: block;
+  margin: 10px auto 0;
+  min-width: 120px;
+  min-height: 44px;
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid #ffb347;
+  border-radius: 0;
+}
+
+/* A touch screen: the bar at the right over Run, Reset and Jump, for the right thumb. */
+.pg-fight-touch .pg-bar {
+  left: auto;
+  right: calc(20px + env(safe-area-inset-right));
+  transform: none;
+  bottom: calc(188px + env(safe-area-inset-bottom));
+}
+
+.pg-fight-touch .pg-ability {
+  width: 66px;
+  height: 58px;
+}
+
+.pg-fight-touch .pg-name {
+  font-size: 10px;
+}
+
+.pg-fight-touch .pg-key {
+  display: none;
+}
+
+.pg-fight-touch .pg-ability.pg-tab .pg-name {
+  color: #ffb347;
+}
+
+/* A narrow screen: the frames in a column at the top right, the readout beside them. */
+@media (max-width: 999px) {
+  .pg-frames {
+    left: auto;
+    right: calc(8px + env(safe-area-inset-right));
+    transform: none;
+    width: min(220px, 50vw);
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pg-unit {
+    width: 100%;
+  }
+  .pg-panel {
+    max-width: calc(50vw - 20px);
+    overflow: hidden;
+  }
+}
+
+@media (max-height: 480px) {
+  .pg-fight-touch .pg-bar {
+    bottom: calc(162px + env(safe-area-inset-bottom));
+  }
+  .pg-unit {
+    padding: 4px 6px;
+  }
+  .pg-meter {
+    height: 14px;
+    margin-top: 3px;
+  }
+  .pg-meter-text {
+    line-height: 14px;
+  }
+}

@@ -1,0 +1,126 @@
+/**
+ * What the combat rules tell their host (D-054's rule: the rules lead, the animation follows).
+ * The page drains these each frame and draws them: a wind-up leans the figure back (D-716), a
+ * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
+ * the rules' clock (`time`, s) and the fighter it concerns (`id`).
+ */
+import { COMBAT } from './numbers';
+import type { AbilityId, AttackId } from './numbers';
+
+/** Why an action did not happen. */
+export type RefusalReason =
+  | 'dead'
+  | 'globalCooldown'
+  | 'cooldown'
+  | 'vigor'
+  | 'noTarget'
+  | 'noTargetAhead'
+  | 'notHostile'
+  | 'targetDead'
+  | 'sight'
+  | 'range'
+  | 'facing';
+
+/** An action the player asks for: an ability, Tab, or a selection. */
+export type CombatAction = AbilityId | 'tab' | 'select';
+
+/** Why a blow under way did not land. */
+export type MissReason = 'evaded' | 'targetDead' | 'interrupted';
+
+/** How a fighter's target changed. */
+export type TargetHow = 'tab' | 'click' | 'clear' | 'lost' | 'retaliate' | 'death';
+
+export type CombatEvent =
+  | { type: 'target'; time: number; id: string; target: string | null; how: TargetHow }
+  | { type: 'use'; time: number; id: string; ability: AbilityId; vigor: number }
+  | {
+      type: 'windup';
+      time: number;
+      id: string;
+      target: string;
+      ability: AttackId;
+      /** Seconds until the blow lands. */
+      duration: number;
+    }
+  | {
+      type: 'hit';
+      time: number;
+      id: string;
+      target: string;
+      ability: AttackId;
+      amount: number;
+      /** The target's health after the blow. */
+      health: number;
+    }
+  | {
+      type: 'miss';
+      time: number;
+      id: string;
+      target: string;
+      ability: AttackId;
+      reason: MissReason;
+    }
+  | {
+      type: 'slow';
+      time: number;
+      id: string;
+      target: string;
+      factor: number;
+      duration: number;
+    }
+  | { type: 'slowEnd'; time: number; id: string }
+  | { type: 'heal'; time: number; id: string; target: string; amount: number; health: number }
+  | {
+      type: 'refused';
+      time: number;
+      id: string;
+      action: CombatAction;
+      reason: RefusalReason;
+      /** The reason in words, for the interface. */
+      text: string;
+    }
+  | { type: 'combat'; time: number; id: string; on: boolean }
+  | { type: 'death'; time: number; id: string; by: string | null }
+  | { type: 'revive'; time: number; id: string };
+
+/** A refusal before it is stamped: the reason and, where it helps, a number for the words. */
+export interface Refusal {
+  reason: RefusalReason;
+  /** Seconds left (cooldowns), points needed (vigor), meters away (range). */
+  value?: number;
+}
+
+/** The words the interface shows for a refusal. */
+export function refusalText(r: Refusal, action: CombatAction): string {
+  const v = r.value ?? 0;
+  switch (r.reason) {
+    case 'dead':
+      return 'You have fallen';
+    case 'globalCooldown':
+      return `Not ready yet (${Math.max(0.1, v).toFixed(1)} s)`;
+    case 'cooldown':
+      return `${actionName(action)} is not ready (${Math.ceil(v)} s)`;
+    case 'vigor':
+      return `Not enough vigor (needs ${Math.ceil(v)})`;
+    case 'noTarget':
+      return 'No target';
+    case 'noTargetAhead':
+      return 'No enemy ahead';
+    case 'notHostile':
+      return 'Not an enemy';
+    case 'targetDead':
+      return 'The target is down';
+    case 'sight':
+      return 'Target out of sight';
+    case 'range':
+      return `Out of reach (${v.toFixed(1)} m)`;
+    case 'facing':
+      return 'The target must be in front of you';
+  }
+}
+
+function actionName(a: CombatAction): string {
+  if (a === 'tab') return 'Tab';
+  if (a === 'select') return 'Selection';
+  return COMBAT.abilities[a].name;
+}

@@ -215,6 +215,30 @@
     { "kind": "trunk", "x": -6, "y": -55, "radius": 0.35, "height": 8 },
     { "kind": "trunk", "x": -13, "y": -58, "radius": 0.2, "height": 5 },
     { "kind": "boulder", "x": 8, "y": -50, "radius": 1.2 },
-    { "kind": "boulder", "x": 13, "y": -57, "radius": 0.7 }
+    { "kind": "boulder", "x": 13, "y": -57, "radius": 0.7 },
+    {
+      "kind": "dummy",
+      "label": "Straw dummy",
+      "x": -8,
+      "y": -26,
+      "heading": 0,
+      "strikesBack": false
+    },
+    {
+      "kind": "dummy",
+      "label": "Timber dummy",
+      "x": 0,
+      "y": -30,
+      "heading": 0,
+      "strikesBack": false
+    },
+    {
+      "kind": "dummy",
+      "label": "Sparring dummy",
+      "x": 9,
+      "y": -34,
+      "heading": 0,
+      "strikesBack": true
+    }
   ]
 }

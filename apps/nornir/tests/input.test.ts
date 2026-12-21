@@ -232,6 +232,27 @@ describe('the input layer', () => {
     expect(side.defaultPrevented).toBe(true);
   });
 
+  it('takes Tab, Escape and 1 to 3 for combat on the ground, and keeps Tab on the view', () => {
+    const tab = event('keydown', { code: 'Tab' });
+    win.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    key('keyup', 'Tab');
+    for (const code of ['Escape', 'Digit1', 'Digit2', 'Numpad3']) {
+      key('keydown', code);
+      key('keyup', code);
+    }
+    expect([...input.sample('ground').pressed].sort()).toEqual([
+      'ability1',
+      'ability2',
+      'ability3',
+      'clearTarget',
+      'targetNext',
+    ]);
+    // In the free camera the number keys are the bookmarks', not the abilities'.
+    key('keydown', 'Digit1');
+    expect([...input.sample('freeCamera').pressed]).toEqual(['bookmark1']);
+  });
+
   it('keeps sampling cheap', () => {
     key('keydown', 'KeyW');
     const t0 = performance.now();
