@@ -88,6 +88,30 @@ body {
   display: none;
 }
 
+/* The free camera's line and the toggles' notices (WP-2.121): bottom center, over the ability bar. */
+.pg-line {
+  position: fixed;
+  left: 50%;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  background: rgb(0 0 0 / 0.62);
+  color: #f2f2f2;
+  font:
+    12px/1.4 ui-monospace,
+    'JetBrains Mono',
+    Consolas,
+    monospace;
+  padding: 4px 10px;
+  z-index: 20;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.pg-line[hidden] {
+  display: none;
+}
+
 .pg-stick {
   position: fixed;
   left: calc(20px + env(safe-area-inset-left));

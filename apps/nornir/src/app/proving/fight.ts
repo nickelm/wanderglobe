@@ -27,7 +27,7 @@ import type { ProvingPlayer } from './player';
 export const PLAYER = 'player';
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
-const PICK_MARGIN = 28;
+export const PICK_MARGIN = 28;
 
 const ABILITY_KEYS: readonly [Action, AbilityId][] = [
   ['ability1', 'strike'],
@@ -130,8 +130,7 @@ export class ProvingFight {
 
   /** The dummy a click or a tap at (x, y) (CSS px) lands on, or null. */
   pick(x: number, y: number): string | null {
-    let best: string | null = null;
-    let bestDist = Infinity;
+    const shown: PickShape[] = [];
     const a = new Vec3d();
     const b = new Vec3d();
     for (const d of this.dummies) {
@@ -145,15 +144,40 @@ export class ProvingFight {
       if (!pa || !pb) continue;
       const span = Math.hypot(pb.x - pa.x, pb.y - pa.y);
       // About the body's width on the screen: its height's share of the drawn axis.
-      const width = (span * 0.6) / (f.spec.height + 0.1 - 0.2);
-      const dist = segmentDistance(x, y, pa, pb);
-      if (dist <= Math.max(PICK_MARGIN, width) && dist < bestDist) {
-        bestDist = dist;
-        best = d.spec.id;
-      }
+      shown.push({
+        id: d.spec.id,
+        a: pa,
+        b: pb,
+        width: (span * 0.6) / (f.spec.height + 0.1 - 0.2),
+      });
     }
-    return best;
+    return pickShape(x, y, shown);
   }
+}
+
+/** A dummy as drawn: its axis on the screen from `a` to `b` and its width there (CSS px). */
+export interface PickShape {
+  id: string;
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  width: number;
+}
+
+/**
+ * What a click or a tap at (x, y) lands on: the shape whose axis passes nearest, within its width
+ * or PICK_MARGIN px (a thumb's), whichever is more; null if none.
+ */
+export function pickShape(x: number, y: number, shapes: readonly PickShape[]): string | null {
+  let best: string | null = null;
+  let bestDist = Infinity;
+  for (const s of shapes) {
+    const dist = segmentDistance(x, y, s.a, s.b);
+    if (dist <= Math.max(PICK_MARGIN, s.width) && dist < bestDist) {
+      bestDist = dist;
+      best = s.id;
+    }
+  }
+  return best;
 }
 
 function segmentDistance(
