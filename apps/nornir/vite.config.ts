@@ -41,7 +41,7 @@ const docsDirs = [
  * Nothing under a docs/ folder ships (the root's, the engine's, the game's): documents and
  * reports never reach the build or the Pages site.
  */
-export function keepDocsOutOfBuild(): Plugin {
+function keepDocsOutOfBuild(): Plugin {
   return {
     name: 'wanderglobe:keep-docs-out-of-build',
     enforce: 'pre',
@@ -71,13 +71,14 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // WebGPU-only project: every supported browser handles modern syntax and top-level await.
     target: 'esnext',
-    // Three pages: the shell, the model viewer and the effects sandbox. The proving ground's
-    // page builds apart, into the same dist/ (vite.proving.config.ts, WP-2.143).
+    // Four pages: the shell, the model viewer, the effects sandbox and the proving ground
+    // (WP-2.143), which loads only the engine modules it uses (the engine's `sideEffects`, D-790).
     rollupOptions: {
       input: {
         main: join(import.meta.dirname, 'index.html'),
         viewer: join(import.meta.dirname, 'viewer.html'),
         effects: join(import.meta.dirname, 'effects.html'),
+        proving: join(import.meta.dirname, 'proving.html'),
       },
     },
     // three/webgpu alone is ~850 kB minified.

@@ -155,7 +155,7 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
   vitest.config.ts, vitest.tools.config.ts   the engine's tests and tools
 
 apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, viewer.html, effects.html, proving.html (the
-               proving ground, WP-2.143), vite.config.ts, vite.proving.config.ts (the proving ground's page, built apart)
+               proving ground, WP-2.143), vite.config.ts
   docs/        design.md (the game, the source of truth), proposals/ (the game's)
   src/app/     the shell that becomes the game: main.ts, startScreen.ts, buildScreen.ts, debugGui.ts, timeControls.ts,
                weatherLine.ts, hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts,
