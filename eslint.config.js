@@ -51,13 +51,21 @@ const NO_ENGINE_PATHS = {
  */
 const ENGINE_ENTRIES_ONLY = {
   regex:
-    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
+    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|profiles|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
   message:
     'Import Wanderglobe through its documented entries only (packages/wanderglobe/README.md): no deep path; a missing name goes on an entry.',
 };
 const ABOVE_WORLD = {
   group: [...layer('history'), ...layer('game')],
   message: 'Core and world sit below the history simulation and the game and must not import them.',
+};
+/**
+ * Engine profiles (WP-2.138, D-794): a profile changes when and how much is computed, never
+ * what, so no stage of the world (and nothing below it) reads one.
+ */
+const NO_PROFILES = {
+  group: [...layer('profiles')],
+  message: 'Core and world never import profiles (D-794): a profile never changes a world record.',
 };
 /**
  * Nornir's history simulation and game read the world through the engine's public contract, its
@@ -139,6 +147,7 @@ export default tseslint.config(
               message: 'src/core is the leaf layer and must not import world or workers.',
             },
             ABOVE_WORLD,
+            NO_PROFILES,
             NO_GAME,
           ],
         },
@@ -154,7 +163,7 @@ export default tseslint.config(
         'error',
         {
           paths: [{ name: 'lil-gui', message: 'Debug UI belongs in src/app.' }],
-          patterns: [RENDER_APP, ABOVE_WORLD, NO_GAME],
+          patterns: [RENDER_APP, ABOVE_WORLD, NO_PROFILES, NO_GAME],
         },
       ],
       'no-restricted-properties': NO_MATH_RANDOM,
@@ -176,6 +185,7 @@ export default tseslint.config(
                 'The settlement generator reads the world graph, rivers, canopy and biomes only.',
             },
             ABOVE_WORLD,
+            NO_PROFILES,
             NO_GAME,
           ],
         },
@@ -189,6 +199,34 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', { patterns: [RENDER_APP, NO_GAME] }],
       'no-restricted-properties': NO_MATH_RANDOM,
+    },
+  },
+  {
+    // Engine profiles: renderer-free data (WP-2.138, D-794). Nothing of the engine but the
+    // profiles' own modules: no renderer, no world, no workers, no pages, no graphics packages.
+    files: [`${ENGINE}/src/profiles/**`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: GRAPHICS_PACKAGES,
+          patterns: [
+            RENDER_APP,
+            {
+              group: [
+                ...layer('world'),
+                ...layer('workers'),
+                ...layer('core'),
+                ...layer('weather'),
+              ],
+              message:
+                'Profiles are data (D-794): they import nothing of the engine, so any layer may read them.',
+            },
+            ABOVE_WORLD,
+            NO_GAME,
+          ],
+        },
+      ],
     },
   },
   {
