@@ -63,7 +63,7 @@ After WP-2.115, before WP-2.130 (D-685). `SaveStore` and `SaveRecord` move from 
 
 **Open questions** (recommendations): (a) the saves sit in `apps/nornir/src/app/`, since `game` may not import `wanderglobe/world`: keep them there, and let WP-2.130 put its `game` field's type and its migration in a headless `src/game/save/` that the shell's store holds as plain data; (b) `WeatherPreset` is exported from `wanderglobe/world` for the record's sake: move it to WP-2.136's `/weather` entry when that entry exists, re-exported from `/world` until then; (c) a database upgraded to version 3 by the fallback cannot be opened by a build from before this package (a `VersionError`); it happens only where a page that names no store made the database, which the app never does: accept; (d) `DB_NAME` and `DB_VERSION` stay off the exports map (no game needs them): keep it so.
 
-**Signed off** 2026-12-21 (Niklas: "Sign off on WP-2.116. It works on the G14. I was able to save and reload."). The open questions (a) to (d) of the handover are not yet decided.
+**Signed off** 2026-12-21 (Niklas: "Sign off on WP-2.116. It works on the G14. I was able to save and reload."). The open questions (a) to (d) of the handover hold as recommended (Niklas, 2026-12-21: "Accept a to d"), D-804 to D-807.
 
 ## Next: publishing the engine (P-049)
 

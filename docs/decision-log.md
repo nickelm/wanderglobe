@@ -5485,3 +5485,27 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.115, (d)). Nornir's `CharacterController` repeats the reference controller's rules line for line until WP-2.122 applies D-700. **Recommendation.** Keep the copy, as D-683 intends, rather than a shared base the game would have to undo.
 
 **Decided** 2026-12-20 (Niklas: "Accept a to d"). Holds as recommended.
+
+### D-804 · 2026-12-21 · holds · The saves in the shell, the game's save data headless
+
+**Question** (WP-2.116, open question (a)). `SaveStore` sits in `apps/nornir/src/app/saves.ts`, because Rule 6 keeps `game` off `wanderglobe/world`, where `GameStore` comes from. **Recommendation.** Keep it there; WP-2.130 puts the save's `game` field type and its migration in a headless `apps/nornir/src/game/save/`, which the store holds as plain data.
+
+**Decided** 2026-12-21 (Niklas: "Accept a to d"). Holds as recommended.
+
+### D-805 · 2026-12-21 · holds · `WeatherPreset` on the `/weather` entry
+
+**Question** (WP-2.116, (b)). The save record keeps a `WeatherPreset`, exported from `wanderglobe/world` for now. **Recommendation.** Move it to WP-2.136's `/weather` entry once that entry exists.
+
+**Decided** 2026-12-21 (Niklas: "Accept a to d"). Holds as recommended; WP-2.136 makes the move.
+
+### D-806 · 2026-12-21 · holds · Older builds and the database's version-3 step
+
+**Question** (WP-2.116, (c)). A database that took the version-3 fallback (created by a page that names no game store, then opened by one that does) cannot be opened by builds from before WP-2.116. The app never creates the database without its `saves` store. **Recommendation.** Accept it.
+
+**Decided** 2026-12-21 (Niklas: "Accept a to d"). Holds as recommended.
+
+### D-807 · 2026-12-21 · holds · The database's constants off the exports map
+
+**Question** (WP-2.116, (d)). `DB_NAME` and `DB_VERSION` of the world database are not exported. **Recommendation.** Keep them off the exports map; a game names its stores through `GameStoreSpec`.
+
+**Decided** 2026-12-21 (Niklas: "Accept a to d"). Holds as recommended.
