@@ -88,11 +88,11 @@ body {
   display: none;
 }
 
-/* The free camera's line and the toggles' notices (WP-2.121): bottom center, over the view. */
+/* The free camera's line and the toggles' notices (WP-2.121): bottom center, over the ability bar. */
 .pg-line {
   position: fixed;
   left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(76px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
   background: rgb(0 0 0 / 0.62);
