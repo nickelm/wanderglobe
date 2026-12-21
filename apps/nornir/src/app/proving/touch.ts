@@ -9,7 +9,8 @@
  * - **Jump** (bottom right, the largest button), **Walk/Run** (toggles, amber while walking)
  *   and **Reset** (back to the start) above it.
  * - **The view.** One finger dragged on the view turns the character (sideways) and tilts the
- *   camera (up and down), as the right mouse button does; two fingers pinch the zoom.
+ *   camera (up and down), as the right mouse button does; two fingers pinch the zoom. A short tap
+ *   that hardly moves is a tap: it selects what it lands on, as a click does (WP-2.126).
  *
  * Each control captures its own pointer, so both thumbs work at once; touches on the controls
  * never reach the view. Panels follow the visual style's _User Interface_: dark translucent,
@@ -29,7 +30,13 @@ export interface TouchIntent {
   jump: boolean;
   reset: boolean;
   run: boolean;
+  /** Taps on the view since the last read (client px). */
+  taps: { x: number; y: number }[];
 }
+
+/** A touch that moves less than this (px) and lifts within TAP_TIME (s) is a tap. */
+export const TAP_SLOP = 12;
+export const TAP_TIME = 0.35;
 
 const STICK = 128;
 const KNOB = 54;
@@ -44,10 +51,16 @@ export class ProvingTouch {
     jump: false,
     reset: false,
     run: true,
+    taps: [],
   };
   private readonly el: HTMLDivElement;
   private readonly runButton: HTMLButtonElement;
-  private readonly fingers = new Map<number, { x: number; y: number }>();
+  private readonly fingers = new Map<
+    number,
+    { x: number; y: number; x0: number; y0: number; t0: number; moved: number }
+  >();
+  /** Whether more than one finger has been down since the view was last empty: no tap then. */
+  private multi = false;
   private pinch = 0;
 
   constructor(view: HTMLElement, parent: HTMLElement = document.body) {
@@ -122,12 +135,21 @@ export class ProvingTouch {
       if (e.pointerType === 'mouse') return;
       e.preventDefault();
       view.setPointerCapture(e.pointerId);
-      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.fingers.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+        x0: e.clientX,
+        y0: e.clientY,
+        t0: e.timeStamp,
+        moved: 0,
+      });
+      if (this.fingers.size > 1) this.multi = true;
       this.pinch = this.spread();
     });
     view.addEventListener('pointermove', (e) => {
       const f = this.fingers.get(e.pointerId);
       if (!f) return;
+      f.moved += Math.abs(e.clientX - f.x) + Math.abs(e.clientY - f.y);
       if (this.fingers.size === 1) {
         this.intent.lookDx += e.clientX - f.x;
         this.intent.lookDy += e.clientY - f.y;
@@ -141,12 +163,22 @@ export class ProvingTouch {
         this.pinch = s;
       }
     });
-    const lift = (e: PointerEvent) => {
+    const lift = (e: PointerEvent, cancelled: boolean) => {
+      const f = this.fingers.get(e.pointerId);
       this.fingers.delete(e.pointerId);
+      if (
+        f &&
+        !cancelled &&
+        !this.multi &&
+        f.moved < TAP_SLOP &&
+        (e.timeStamp - f.t0) / 1000 < TAP_TIME
+      )
+        this.intent.taps.push({ x: f.x0, y: f.y0 });
+      if (this.fingers.size === 0) this.multi = false;
       this.pinch = this.spread();
     };
-    view.addEventListener('pointerup', lift);
-    view.addEventListener('pointercancel', lift);
+    view.addEventListener('pointerup', (e) => lift(e, false));
+    view.addEventListener('pointercancel', (e) => lift(e, true));
   }
 
   set visible(on: boolean) {
@@ -163,6 +195,7 @@ export class ProvingTouch {
   /** Reads the intent's edges and motion, clearing them. */
   take(): TouchIntent {
     const out = { ...this.intent };
+    this.intent.taps = [];
     this.intent.lookDx = this.intent.lookDy = this.intent.zoom = 0;
     this.intent.jump = this.intent.reset = false;
     return out;

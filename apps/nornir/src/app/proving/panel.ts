@@ -15,6 +15,8 @@ export interface FrameStats {
 export class ProvingPanel {
   readonly el: HTMLDivElement;
   private readonly body: HTMLPreElement;
+  private readonly note: HTMLDivElement;
+  private readonly toggle: HTMLButtonElement;
   private last = 0;
 
   /** `base` is the patch's ground above sea level (m): the feet are shown over it. */
@@ -29,21 +31,26 @@ export class ProvingPanel {
     title.className = 'pg-title';
     title.textContent = 'Proving ground';
     const toggle = document.createElement('button');
+    this.toggle = toggle;
     toggle.type = 'button';
     toggle.textContent = '–';
     toggle.title = 'Show or hide the readout';
-    toggle.addEventListener('click', () => {
-      const off = this.body.hidden;
-      this.body.hidden = !off;
-      toggle.textContent = off ? '–' : '+';
-    });
+    toggle.addEventListener('click', () => (this.open = Boolean(this.body.hidden)));
     title.appendChild(toggle);
     this.body = document.createElement('pre');
     const note = document.createElement('div');
+    this.note = note;
     note.className = 'pg-help';
     note.textContent = help;
     this.el.append(title, this.body, note);
     parent.appendChild(this.el);
+  }
+
+  /** Whether the readout and the help show (the title always does). */
+  set open(on: boolean) {
+    this.body.hidden = !on;
+    this.note.hidden = !on;
+    this.toggle.textContent = on ? '–' : '+';
   }
 
   /** Writes the readout, at most every 150 ms. */

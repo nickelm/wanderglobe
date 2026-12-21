@@ -65,6 +65,13 @@ export interface FigurePose {
   /** Distance walked (m) and speed (m/s), for the stride's bob. */
   walked: number;
   speed: number;
+  /** The body's lean about its feet (rad): forward positive, a wind-up leans it back (WP-2.126). */
+  lean?: number;
+}
+
+/** Something drawn with the scene that places itself relative to the eye before each frame. */
+export interface SceneExtra {
+  place(eye: Readonly<Vec3d>): void;
 }
 
 export class ProvingScene {
@@ -74,6 +81,10 @@ export class ProvingScene {
   readonly triangles: number;
   private readonly world = new Group();
   private readonly figure = new Group();
+  /** The figure's body under its root, turned about the feet to lean it. */
+  private readonly figureLean = new Group();
+  /** Drawn with the scene: placed relative to the eye each frame (the training dummies). */
+  readonly extras: SceneExtra[] = [];
   private readonly sky: Mesh;
   private readonly sun = new DirectionalLight(0xfff1dc, 2.6);
   private readonly sunDir = new Vec3d();
@@ -133,7 +144,8 @@ export class ProvingScene {
     );
     body.castShadow = true;
     body.frustumCulled = false;
-    this.figure.add(body);
+    this.figureLean.add(body);
+    this.figure.add(this.figureLean);
     this.scene.add(this.figure);
     triangles += model.getAttribute('position').count / 3;
 
@@ -262,6 +274,9 @@ export class ProvingScene {
     this.right.copy(this.fwd).cross(this.up);
     this.basis.makeBasis(this.fwd, this.up, this.right);
     this.figure.quaternion.setFromRotationMatrix(this.basis);
+    // Leaning forward turns the head toward +x: about +z, negative.
+    this.figureLean.rotation.z = -(pose.lean ?? 0);
+    for (const x of this.extras) x.place(eye);
 
     // The sun's light and shadow camera over the figure.
     const t = this.figure.position;
