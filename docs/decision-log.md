@@ -5593,3 +5593,39 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.137, (e)). `@types/three` is not a dependency, and a consumer on TypeScript before 6 also needs `@webgpu/types`. **Recommendation.** Document both in the README (done in WP-2.137; WP-2.140 carries it to the reader outside) rather than depend on them.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended.
+
+### D-822 · 2026-12-21 · holds · The 0.4 m rise until WP-2.122
+
+**Question** (WP-2.143, open question (a)). On the proving ground the 0.4 m rise is stepped at a run but refused at a walk, because the sweep's reach grows with the step's length. **Recommendation.** Keep it until WP-2.122 rules on the step (D-700).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-823 · 2026-12-21 · holds · Wading by the depth over the bed
+
+**Question** (WP-2.143, (b)). The controller's wading gate compares the floor with sea level, not with the ground's `waterLevel`. **Recommendation.** WP-2.122 replaces it with the depth over the bed from `waterLevel`.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended; WP-2.122's scope.
+
+### D-824 · 2026-12-21 · holds · The proving ground's trunks and boulders drawn before collision
+
+**Question** (WP-2.143, (c)). The trunks and boulders are drawn without collision until WP-2.119. **Recommendation.** Keep them drawn.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-825 · 2026-12-21 · holds · The proving page in the shell's build
+
+**Question** (WP-2.143, (d)). The page shares four scripts with the shell's pages: 988 kB (gzip 273) against 951 kB (gzip 260) for a build of its own. **Recommendation.** Keep the one build.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-826 · 2026-12-21 · holds · three.js's own lights on the proving ground
+
+**Question** (WP-2.143, (e)). The page lights its scene with three.js's sun, hemisphere light and fog rather than the engine's `PlanetLighting`. **Recommendation.** Keep them, for a phone's budget.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-827 · 2026-12-21 · holds · The game track's two requests to the world track
+
+**Question** (WP-2.143's handover). (1) The reference `Walker` (`/reference`) does not pass the ground's `waterLevel` (D-702) to its controller, so the proving page drives `CharacterController` itself. (2) The model library has no lit material for a plain three.js scene: `litModelMaterial` needs `PlanetLighting`, and `WalkerFigure` takes no material. **Recommendation.** (1) as a one-line fix in the next world-track package; (2) in WP-2.120's engine half, whose `EntityLayer` takes a game's meshes and materials.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.

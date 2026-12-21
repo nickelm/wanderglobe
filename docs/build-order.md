@@ -185,6 +185,8 @@ Every script but the page's own is shared with the shell's pages. The page uses 
 
 **Open questions** (recommendations): (a) the 0.4 m rise is stepped at a run and not at a walk, because the sweep's reach grows with the move's length per step: keep it until WP-2.122 rules on the step (D-700), then pin the step to `step` alone in the body if a speed-free rule is wanted (an engine change); (b) the controller's wading gate compares the floor's height with sea level (`g < wadeDepth`), so it never refuses the proving ground's pool, 100 m up, and would refuse any water whose bed lies below 0.6 m: WP-2.122 replaces it with D-702's depth over the bed, from the body's `waterLevel`; (c) the trunks and boulders are drawn without collision until WP-2.119: keep them drawn, so they are where the collision will be; (d) the page shares four scripts with the shell's pages (988 kB) rather than loading one of its own (951 kB): keep the one build; (e) the page's light is three's (a sun, a hemisphere, fog), not the world view's `PlanetLighting`: keep it, for a phone's budget and a page that opens at once.
 
+**Signed off** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations") on headless frames; the check on a phone and a tablet is owed (`TODO.md`, Known Gaps). The open questions hold as D-822 to D-826, the world track's requests as D-827.
+
 ### WP-2.144 The world recipe and its kits
 
 World track, after WP-2.138 and before WP-2.139 (D-815).
