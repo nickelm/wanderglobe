@@ -15,9 +15,12 @@ export {
   rampRun,
 } from './provingGround';
 export { parseLayout, PROVING_LAYOUT } from './layout';
+export { addProvingDummies, provingDummies } from './dummies';
+export type { ProvingDummy } from './dummies';
 export type {
   BoulderPiece,
   BoxPiece,
+  DummyPiece,
   BumpPiece,
   LedgePiece,
   PoolPiece,

@@ -20,6 +20,9 @@
  * - **pool**: a basin `length` m along `heading` and `width` m across, `depth` m deep, filled to
  *   the patch's ground; its first `beach` m along `heading` shelve from the rim to the bed.
  * - **trunk**, **boulder**: recorded for WP-2.119's collision; they do not change the ground.
+ * - **dummy**: a training dummy (WP-2.126) standing at (`x`, `y`) and facing `heading`, its
+ *   `label` its name; `strikesBack` (true or false) makes it hit back. It does not change the
+ *   ground; the combat rules hold it as a fighter (`provingDummies`).
  */
 import raw from './layout.json';
 
@@ -96,8 +99,24 @@ export interface BoulderPiece {
   radius: number;
 }
 
+export interface DummyPiece {
+  kind: 'dummy';
+  label?: string;
+  x: number;
+  y: number;
+  heading: number;
+  strikesBack: boolean;
+}
+
 export type ProvingPiece =
-  RampPiece | BoxPiece | LedgePiece | BumpPiece | PoolPiece | TrunkPiece | BoulderPiece;
+  | RampPiece
+  | BoxPiece
+  | LedgePiece
+  | BumpPiece
+  | PoolPiece
+  | TrunkPiece
+  | BoulderPiece
+  | DummyPiece;
 
 export interface ProvingLayout {
   name: string;
@@ -110,7 +129,7 @@ export interface ProvingLayout {
   pieces: ProvingPiece[];
 }
 
-const KINDS = new Set(['ramp', 'box', 'ledge', 'bump', 'pool', 'trunk', 'boulder']);
+const KINDS = new Set(['ramp', 'box', 'ledge', 'bump', 'pool', 'trunk', 'boulder', 'dummy']);
 
 /** Checks a layout read from JSON: known kinds, finite numbers, positive sizes. Throws on a fault. */
 export function parseLayout(data: unknown): ProvingLayout {
@@ -135,6 +154,10 @@ export function parseLayout(data: unknown): ProvingLayout {
     if (!KINDS.has(p.kind)) fail(`piece ${i} has an unknown kind ${String(p.kind)}`);
     for (const [k, v] of Object.entries(p)) {
       if (k === 'kind' || k === 'label') continue;
+      if (k === 'strikesBack') {
+        if (typeof v !== 'boolean') fail(`piece ${i}.strikesBack is not true or false`);
+        continue;
+      }
       finite(v, `piece ${i}.${k}`);
     }
     const positive = (v: number, what: string) => {
@@ -173,6 +196,10 @@ export function parseLayout(data: unknown): ProvingLayout {
         break;
       case 'boulder':
         positive(p.radius, 'radius');
+        break;
+      case 'dummy':
+        finite(p.heading, 'heading');
+        if (typeof p.strikesBack !== 'boolean') fail(`piece ${i}.strikesBack is not true or false`);
         break;
     }
   });

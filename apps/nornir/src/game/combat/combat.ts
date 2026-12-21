@@ -1,0 +1,570 @@
+/**
+ * The slice's combat rules (P-048, section 5; D-054, D-706, D-707, D-716): tab-target and
+ * stick-and-face, minimal and replaceable by phase 5's P-003 and P-004.
+ *
+ * Headless (D-083, Rule 6): it imports only the engine's `/core` and `/edits` and knows the
+ * fighters by what its host tells it each frame, their feet (planet-centered, m) and heading
+ * (`pose`). The host asks for actions (`tab`, `select`, `clear`, `use`), runs the clock
+ * (`step`) and drains the events (`drain`), which its view draws.
+ *
+ * - **Targets.** Tab cycles the hostiles in a 90° cone ahead within 40 m, nearest first; a click
+ *   selects any fighter (`select`); Escape clears. A target out of sight for 5 s is dropped
+ *   (`sight`, the host's line of sight; always clear by default).
+ * - **Facing and reach.** Every attack needs its target in the front 180° and within 3.5 m
+ *   between the bodies' surfaces; otherwise it does not fire and the refusal says why.
+ * - **Auto-attack.** A swing every 2.4 s while a hostile target is selected, faced, in reach
+ *   and in sight. The swing's timer runs on while it waits, so the first blow after closing in
+ *   lands at once.
+ * - **The global cooldown** (1.5 s) follows every ability; vigor (100, 10 a second back) pays
+ *   for _Strike_ and _Hamstring cut_; _Second wind_ has its own 45 s cooldown.
+ * - **Wind-ups** (D-716). A blow is announced (`windup`) and lands its wind-up later; a target
+ *   that has stepped more than `melee.slack` beyond reach by then is missed (`evaded`), so a
+ *   telegraphed lunge can later be sidestepped without changing the rules' shape.
+ * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
+ *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
+ *   that many seconds (the training dummy); the player waits for its host's `revive`.
+ *
+ * **Rolls** (D-710) come from `rng(seed, "nornir-combat").fork(String(attempt))`, one draw per
+ * blow at its impact, so the same seed, attempt and inputs replay the same fight in tests and CI.
+ * Every number is in `numbers.ts`.
+ */
+import { Vec3d, rng } from '@nickelm/wanderglobe/core';
+import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
+import { localFrame } from '@nickelm/wanderglobe/edits';
+import { refusalText } from './events';
+import type { CombatAction, CombatEvent, MissReason, Refusal, TargetHow } from './events';
+import { COMBAT } from './numbers';
+import type { AbilityId, AttackId, CombatNumbers } from './numbers';
+
+/** Which side a fighter is on: each side is hostile to the other. */
+export type Side = 'player' | 'hostile';
+
+/** A fighter's own auto-attack, where it differs from the player's weapon. */
+export interface SwingSpec {
+  interval: number;
+  /** The roll's least and most (points). */
+  damage: readonly [number, number];
+  windup: number;
+  /** The arc its target must be in (rad). */
+  arc: number;
+}
+
+export interface FighterSpec {
+  id: string;
+  name: string;
+  side: Side;
+  health: number;
+  /** The capsule (m). */
+  radius: number;
+  height: number;
+  /** Health back each second out of combat, as a share of the most. */
+  regen: number;
+  /** Whether it has vigor and the player's abilities. */
+  vigor?: boolean;
+  /** Its auto-attack; the player's weapon (`numbers.weapon`) when left out. */
+  swing?: SwingSpec;
+  /** Takes whoever hits it as its target (the dummy that strikes back). */
+  retaliates?: boolean;
+  /** Seconds from its fall until it stands again at full health; left out, it waits for `revive`. */
+  rise?: number;
+}
+
+/** A blow under way: announced, landing at `at`. */
+interface Blow {
+  from: Fighter;
+  to: Fighter;
+  ability: AttackId;
+  at: number;
+}
+
+/** A fighter: its spec, where the host last put it, and its state in the fight. */
+export class Fighter {
+  health: number;
+  vigor: number;
+  /** Feet, planet-centered (m), the unit up through them, and the facing on the ground. */
+  readonly feet = new Vec3d(0, 0, 1);
+  readonly up = new Vec3d(0, 0, 1);
+  readonly forward = new Vec3d(1, 0, 0);
+  heading = 0;
+  target: string | null = null;
+  dead = false;
+  diedAt = -Infinity;
+  /** When the next auto-attack may start (s). */
+  swingAt = 0;
+  /** When the global cooldown ends (s). */
+  gcdUntil = 0;
+  /** When each ability's own cooldown ends (s). */
+  readonly ready = new Map<AbilityId, number>();
+  /** Slowed to `slowFactor` of its speed until `slowUntil` (s). */
+  slowUntil = -Infinity;
+  slowFactor = 1;
+  /** The last damage dealt or taken (s). */
+  lastFight = -Infinity;
+  inCombat = false;
+  /** Second wind's ticks: the next one's time, the points each, how many are left. */
+  heal: { at: number; amount: number; left: number } | null = null;
+  /** Since when the target has been out of sight (s); null while it is in sight. */
+  unseenSince: number | null = null;
+
+  constructor(readonly spec: FighterSpec) {
+    this.health = spec.health;
+    this.vigor = spec.vigor ? COMBAT.vigor.max : 0;
+  }
+
+  get id(): string {
+    return this.spec.id;
+  }
+
+  get name(): string {
+    return this.spec.name;
+  }
+
+  /** The share of its speed it may move at: under 1 while slowed. */
+  speedFactor(now: number): number {
+    return now < this.slowUntil ? this.slowFactor : 1;
+  }
+}
+
+export interface CombatOptions {
+  seed: WorldSeed;
+  /** The attempt the rolls are forked for (D-710). */
+  attempt: number;
+  /** The numbers to run on; `COMBAT` by default. */
+  numbers?: CombatNumbers;
+}
+
+/** What an auto-attack is waiting for, for the interface. */
+export type SwingState =
+  'swinging' | 'none' | 'targetDead' | 'notHostile' | 'sight' | 'range' | 'facing' | 'dead';
+
+const d = new Vec3d();
+/** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
+const EPS = 1e-9;
+
+export class Combat {
+  /** The rules' clock (s). */
+  time = 0;
+  readonly n: CombatNumbers;
+  readonly fighters = new Map<string, Fighter>();
+  /** Whether `from` can see `to`; the host's line of sight. Always clear by default. */
+  sight: (from: Fighter, to: Fighter) => boolean = () => true;
+  private readonly rolls: Rng;
+  private readonly blows: Blow[] = [];
+  private events: CombatEvent[] = [];
+
+  constructor(opts: CombatOptions) {
+    this.n = opts.numbers ?? COMBAT;
+    this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
+  }
+
+  /** Adds a fighter; its id must be new. */
+  add(spec: FighterSpec): Fighter {
+    if (this.fighters.has(spec.id)) throw new Error(`Combat: fighter ${spec.id} exists`);
+    const f = new Fighter(spec);
+    this.fighters.set(spec.id, f);
+    return f;
+  }
+
+  /** The player's spec from the numbers. */
+  playerSpec(id = 'player', name = 'You'): FighterSpec {
+    const p = this.n.player;
+    return {
+      id,
+      name,
+      side: 'player',
+      health: p.health,
+      radius: p.radius,
+      height: p.height,
+      regen: p.regen,
+      vigor: true,
+    };
+  }
+
+  get(id: string): Fighter {
+    const f = this.fighters.get(id);
+    if (!f) throw new Error(`Combat: no fighter ${id}`);
+    return f;
+  }
+
+  /** Puts a fighter's feet at `feet` (planet-centered, m), facing `heading` (rad from north). */
+  pose(id: string, feet: Readonly<Vec3d>, heading: number): void {
+    const f = this.get(id);
+    f.feet.copy(feet);
+    f.up.copy(feet).normalize();
+    f.heading = heading;
+    const { east, north } = localFrame(f.up);
+    f.forward.set(0, 0, 0).addScaled(north, Math.cos(heading)).addScaled(east, Math.sin(heading));
+  }
+
+  /** The events since the last drain, oldest first. */
+  drain(): CombatEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  // --- Geometry ------------------------------------------------------------------------------
+
+  /** Distance between two fighters' capsules' surfaces (m), 0 where they touch. */
+  distance(a: Fighter, b: Fighter): number {
+    d.copy(b.feet).sub(a.feet);
+    const rise = d.dot(a.up);
+    const flat = Math.sqrt(Math.max(0, d.lengthSq() - rise * rise));
+    // The capsules' axes: a from its radius to its height less its radius, b offset by `rise`.
+    const a0 = a.spec.radius;
+    const a1 = a.spec.height - a.spec.radius;
+    const b0 = rise + b.spec.radius;
+    const b1 = rise + b.spec.height - b.spec.radius;
+    const gap = Math.max(0, b0 - a1, a0 - b1);
+    return Math.max(0, Math.hypot(flat, gap) - a.spec.radius - b.spec.radius);
+  }
+
+  /** The angle between `a`'s facing and the way to `b` on the ground (rad, 0..π). */
+  offFacing(a: Fighter, b: Fighter): number {
+    d.copy(b.feet).sub(a.feet);
+    d.addScaled(a.up, -d.dot(a.up));
+    const len = d.length();
+    if (len < 1e-6) return 0;
+    return Math.acos(Math.max(-1, Math.min(1, d.dot(a.forward) / len)));
+  }
+
+  hostile(a: Fighter, b: Fighter): boolean {
+    return a.spec.side !== b.spec.side;
+  }
+
+  // --- The player's actions ------------------------------------------------------------------
+
+  /** Tab: the next hostile in the cone ahead, nearest first, after the current target. */
+  tab(id: string): boolean {
+    const f = this.get(id);
+    if (f.dead) return this.refuse(f, 'tab', { reason: 'dead' });
+    const list = this.tabOrder(f);
+    if (list.length === 0) return this.refuse(f, 'tab', { reason: 'noTargetAhead' });
+    const at = f.target === null ? -1 : list.findIndex((g) => g.id === f.target);
+    this.setTarget(f, list[(at + 1) % list.length].id, 'tab');
+    return true;
+  }
+
+  /** The fighters Tab cycles through from `f`, nearest first (ties by id). */
+  tabOrder(f: Fighter): Fighter[] {
+    const t = this.n.targeting;
+    const list: { g: Fighter; dist: number }[] = [];
+    for (const g of this.fighters.values()) {
+      if (g === f || g.dead || !this.hostile(f, g)) continue;
+      const dist = this.distance(f, g);
+      if (dist > t.range || this.offFacing(f, g) > t.cone / 2 + EPS) continue;
+      if (!this.sight(f, g)) continue;
+      list.push({ g, dist });
+    }
+    list.sort((p, q) => p.dist - q.dist || (p.g.id < q.g.id ? -1 : p.g.id > q.g.id ? 1 : 0));
+    return list.map((e) => e.g);
+  }
+
+  /** A click on `target`: selects it, wherever it stands. */
+  select(id: string, target: string): boolean {
+    const f = this.get(id);
+    if (target === id || !this.fighters.has(target)) return false;
+    if (f.dead) return this.refuse(f, 'select', { reason: 'dead' });
+    this.setTarget(f, target, 'click');
+    return true;
+  }
+
+  /** Escape: no target. */
+  clear(id: string): void {
+    const f = this.get(id);
+    if (f.target !== null) this.setTarget(f, null, 'clear');
+  }
+
+  /** Why `ability` would be refused now, or null if it would fire. */
+  check(id: string, ability: AbilityId): Refusal | null {
+    const f = this.get(id);
+    const a = this.n.abilities[ability];
+    if (f.dead) return { reason: 'dead' };
+    const own = (f.ready.get(ability) ?? 0) - this.time;
+    const gcd = f.gcdUntil - this.time;
+    if (own > EPS && own >= gcd) return { reason: 'cooldown', value: own };
+    if (gcd > EPS) return { reason: 'globalCooldown', value: gcd };
+    if (f.vigor < a.vigor) return { reason: 'vigor', value: a.vigor };
+    if (ability === 'secondWind') return null;
+    return this.attackRefusal(f, this.n.melee.arc);
+  }
+
+  /** Uses an ability; false, with a `refused` event, if it may not. */
+  use(id: string, ability: AbilityId): boolean {
+    const f = this.get(id);
+    const r = this.check(id, ability);
+    if (r) return this.refuse(f, ability, r);
+    const a = this.n.abilities[ability];
+    f.vigor -= a.vigor;
+    f.gcdUntil = this.time + this.n.globalCooldown;
+    if (a.cooldown > 0) f.ready.set(ability, this.time + a.cooldown);
+    this.emit({ type: 'use', time: this.time, id, ability, vigor: f.vigor });
+    if (ability === 'secondWind') {
+      const s = this.n.abilities.secondWind;
+      const ticks = Math.max(1, Math.round(s.duration / s.tick));
+      f.heal = { at: this.time + s.tick, amount: (s.heal * f.spec.health) / ticks, left: ticks };
+      return true;
+    }
+    const to = this.get(f.target!);
+    this.fought(f, to);
+    const ab = this.n.abilities;
+    this.windup(f, to, ability, ability === 'strike' ? ab.strike.windup : ab.hamstring.windup);
+    return true;
+  }
+
+  /** What `id`'s auto-attack waits for now. */
+  swingState(id: string): SwingState {
+    const f = this.get(id);
+    if (f.dead) return 'dead';
+    if (f.target === null) return 'none';
+    const r = this.attackRefusal(f, this.swingOf(f).arc);
+    if (!r) return 'swinging';
+    return r.reason as SwingState;
+  }
+
+  /** Seconds until `ability` may be used again (the larger of its own cooldown and the global one). */
+  cooldown(id: string, ability: AbilityId): number {
+    const f = this.get(id);
+    return Math.max(0, f.gcdUntil - this.time, (f.ready.get(ability) ?? 0) - this.time);
+  }
+
+  // --- The host's hooks ----------------------------------------------------------------------
+
+  /** Damage from outside the fight (a fall, D-701), by nobody or by `by`. */
+  hurt(id: string, amount: number, by: string | null = null): void {
+    const f = this.get(id);
+    if (f.dead || amount <= 0) return;
+    f.lastFight = this.time;
+    this.damage(f, amount, by);
+  }
+
+  /** Stands a fighter up again at full health and vigor, its cooldowns and target cleared. */
+  revive(id: string): void {
+    const f = this.get(id);
+    f.dead = false;
+    f.health = f.spec.health;
+    f.vigor = f.spec.vigor ? this.n.vigor.max : 0;
+    f.gcdUntil = this.time;
+    f.ready.clear();
+    f.swingAt = this.time;
+    f.slowUntil = -Infinity;
+    f.slowFactor = 1;
+    f.heal = null;
+    f.lastFight = -Infinity;
+    f.unseenSince = null;
+    this.emit({ type: 'revive', time: this.time, id });
+  }
+
+  // --- The clock -----------------------------------------------------------------------------
+
+  /** Runs the rules for `dt` seconds. */
+  step(dt: number): void {
+    this.time += dt;
+    const now = this.time;
+    // Blows whose wind-up is over land, in the order they were announced.
+    for (let i = 0; i < this.blows.length;) {
+      const b = this.blows[i];
+      if (b.at > now + EPS) {
+        i++;
+        continue;
+      }
+      this.blows.splice(i, 1);
+      this.land(b);
+    }
+    for (const f of this.fighters.values()) {
+      if (f.dead) {
+        if (f.spec.rise !== undefined && now - f.diedAt >= f.spec.rise) this.revive(f.id);
+        continue;
+      }
+      // Second wind's ticks.
+      while (f.heal && f.heal.at <= now + EPS) {
+        const h = f.heal;
+        const amount = Math.min(h.amount, f.spec.health - f.health);
+        f.health += amount;
+        this.emit({ type: 'heal', time: now, id: f.id, target: f.id, amount, health: f.health });
+        h.left--;
+        h.at += this.n.abilities.secondWind.tick;
+        if (h.left <= 0) f.heal = null;
+      }
+      if (f.slowUntil > -Infinity && now >= f.slowUntil) {
+        f.slowUntil = -Infinity;
+        f.slowFactor = 1;
+        this.emit({ type: 'slowEnd', time: now, id: f.id });
+      }
+      // In combat or out of it, and what each regenerates.
+      const fighting = now - f.lastFight < this.n.combatWindow;
+      if (fighting !== f.inCombat) {
+        f.inCombat = fighting;
+        this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
+      }
+      if (f.spec.vigor) f.vigor = Math.min(this.n.vigor.max, f.vigor + this.n.vigor.regen * dt);
+      if (!fighting && f.health < f.spec.health)
+        f.health = Math.min(f.spec.health, f.health + f.spec.regen * f.spec.health * dt);
+      this.track(f, now);
+    }
+    // Auto-attacks, after the targets are settled.
+    for (const f of this.fighters.values()) {
+      if (f.dead || f.target === null || now + EPS < f.swingAt) continue;
+      const s = this.swingOf(f);
+      if (this.attackRefusal(f, s.arc)) continue;
+      const to = this.get(f.target);
+      // On time, the cadence holds whatever the step; after a wait, it starts from now.
+      f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval;
+      this.fought(f, to);
+      this.windup(f, to, 'auto', s.windup);
+    }
+  }
+
+  // --- Inside --------------------------------------------------------------------------------
+
+  /** Why `f` may not attack its target now, for an attack needing the target within `arc`. */
+  private attackRefusal(f: Fighter, arc: number): Refusal | null {
+    if (f.dead) return { reason: 'dead' };
+    if (f.target === null) return { reason: 'noTarget' };
+    const t = this.get(f.target);
+    if (!this.hostile(f, t)) return { reason: 'notHostile' };
+    if (t.dead) return { reason: 'targetDead' };
+    if (!this.sight(f, t)) return { reason: 'sight' };
+    const dist = this.distance(f, t);
+    if (dist > this.n.melee.reach) return { reason: 'range', value: dist };
+    if (this.offFacing(f, t) > arc / 2 + EPS) return { reason: 'facing' };
+    return null;
+  }
+
+  private swingOf(f: Fighter): SwingSpec {
+    if (f.spec.swing) return f.spec.swing;
+    const w = this.n.weapon;
+    return {
+      interval: w.swing,
+      damage: [w.damage * (1 - w.spread), w.damage * (1 + w.spread)],
+      windup: w.windup,
+      arc: this.n.melee.arc,
+    };
+  }
+
+  private windup(f: Fighter, to: Fighter, ability: AttackId, duration: number): void {
+    this.emit({ type: 'windup', time: this.time, id: f.id, target: to.id, ability, duration });
+    this.blows.push({ from: f, to, ability, at: this.time + duration });
+  }
+
+  /** A blow at the end of its wind-up. */
+  private land(b: Blow): void {
+    const { from, to, ability } = b;
+    let miss: MissReason | null = null;
+    if (from.dead) miss = 'interrupted';
+    else if (to.dead) miss = 'targetDead';
+    else if (this.distance(from, to) > this.n.melee.reach + this.n.melee.slack) miss = 'evaded';
+    if (miss) {
+      this.emit({
+        type: 'miss',
+        time: this.time,
+        id: from.id,
+        target: to.id,
+        ability,
+        reason: miss,
+      });
+      return;
+    }
+    this.fought(from, to);
+    if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
+    if (ability === 'hamstring') {
+      const h = this.n.abilities.hamstring;
+      to.slowUntil = this.time + h.duration;
+      to.slowFactor = h.slow;
+      this.emit({
+        type: 'slow',
+        time: this.time,
+        id: from.id,
+        target: to.id,
+        factor: h.slow,
+        duration: h.duration,
+      });
+      return;
+    }
+    const [lo, hi] = this.swingOf(from).damage;
+    let amount = lo + this.rolls.nextFloat() * (hi - lo);
+    if (ability === 'strike') amount *= this.n.abilities.strike.damage;
+    amount = Math.round(amount);
+    this.damage(to, amount, from.id, ability);
+  }
+
+  private damage(to: Fighter, amount: number, by: string | null, ability?: AttackId): void {
+    to.health = Math.max(0, to.health - amount);
+    if (by !== null && ability)
+      this.emit({
+        type: 'hit',
+        time: this.time,
+        id: by,
+        target: to.id,
+        ability,
+        amount,
+        health: to.health,
+      });
+    if (to.health <= 0) this.die(to, by);
+  }
+
+  private die(f: Fighter, by: string | null): void {
+    f.dead = true;
+    f.diedAt = this.time;
+    f.heal = null;
+    f.slowUntil = -Infinity;
+    f.slowFactor = 1;
+    for (let i = this.blows.length - 1; i >= 0; i--)
+      if (this.blows[i].from === f) {
+        const b = this.blows[i];
+        this.blows.splice(i, 1);
+        this.emit({
+          type: 'miss',
+          time: this.time,
+          id: f.id,
+          target: b.to.id,
+          ability: b.ability,
+          reason: 'interrupted',
+        });
+      }
+    this.emit({ type: 'death', time: this.time, id: f.id, by });
+    if (f.target !== null) this.setTarget(f, null, 'death');
+    // Fighters that took it as their target because it struck them let it go.
+    for (const g of this.fighters.values())
+      if (g.target === f.id && g.spec.retaliates) this.setTarget(g, null, 'death');
+  }
+
+  /** Both are in the fight now. */
+  private fought(a: Fighter, b: Fighter): void {
+    a.lastFight = b.lastFight = this.time;
+  }
+
+  /** Drops a target out of sight for `lostAfter` seconds. */
+  private track(f: Fighter, now: number): void {
+    if (f.target === null) return;
+    const t = this.get(f.target);
+    if (this.sight(f, t)) {
+      f.unseenSince = null;
+      return;
+    }
+    if (f.unseenSince === null) f.unseenSince = now;
+    else if (now - f.unseenSince >= this.n.targeting.lostAfter) this.setTarget(f, null, 'lost');
+  }
+
+  private setTarget(f: Fighter, target: string | null, how: TargetHow): void {
+    f.target = target;
+    f.unseenSince = null;
+    this.emit({ type: 'target', time: this.time, id: f.id, target, how });
+  }
+
+  private refuse(f: Fighter, action: CombatAction, r: Refusal): false {
+    this.emit({
+      type: 'refused',
+      time: this.time,
+      id: f.id,
+      action,
+      reason: r.reason,
+      text: refusalText(r, action),
+    });
+    return false;
+  }
+
+  private emit(e: CombatEvent): void {
+    this.events.push(e);
+  }
+}
