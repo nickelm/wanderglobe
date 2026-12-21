@@ -2456,7 +2456,7 @@ The page: `src/app/proving/fight.ts` (`ProvingFight`: the rules, the picks, the 
 
 **The build** (measured 2026-12-21): the page's scripts grow from 988.3 kB (gzip 273.3) to 1,014.7 kB (gzip 282.5), +26.4 kB (gzip +9.2): `proving-*.js` 23.8 → 47.0 kB (gzip 9.0 → 17.0), the rules and the fight's view and interface; `cameraRelative-*.js` 2.5 → 4.4 kB, which now holds `core/rng.ts`; `controller-*.js` 19.0 → 19.3 kB, the new actions; `webgpuSupport-*.js` 844.3 → 845.3 kB. The page's CSS 2.60 → 6.45 kB (gzip 0.95 → 1.80).
 
-**Checks.** CHECK_RESULT
+**Checks.** `npm run check` passes (this machine's 4 CPUs, lavapipe for the GPU tests): the type check of both workspaces, the lint, and 227 test files with 1,639 tests, none failed or skipped, the combat's 20 among them. CI built and tested 5d1901b green.
 
 **Not verified.** A real GPU, phone or tablet; Safari on iOS; real thumbs on the buttons and taps; the fight at a phone's frame rate in real time (the browser runs drew 10 to 20 frames a second under lavapipe, with the clock sped up for waits); the slow's effect on a mover (nothing moves the dummies).
 
