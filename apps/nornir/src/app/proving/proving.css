@@ -67,6 +67,30 @@ body {
   min-height: 24px;
 }
 
+.pg-wolves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.pg-wolves button {
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  padding: 0 8px;
+  min-width: 32px;
+  min-height: 28px;
+}
+
+.pg-wolves button:active {
+  background: rgb(255 179 71 / 0.35);
+}
+
 .pg-panel pre {
   margin: 6px 0 0;
   font: inherit;
@@ -546,6 +570,13 @@ body {
   .pg-panel {
     max-width: calc(50vw - 20px);
     overflow: hidden;
+  }
+  .pg-wolves {
+    gap: 4px;
+  }
+  .pg-wolves button {
+    min-width: 26px;
+    padding: 0 4px;
   }
 }
 

@@ -9,20 +9,23 @@
  * and hands their events to the view and the interface. A click or a tap selects the dummy it
  * lands on, measured on the screen with a thumb's margin.
  *
- * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710.
+ * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710. Sight
+ * is the proving ground's line of sight over its pieces (WP-2.127, D-838); the wolves, when the
+ * page has them, step after the rules each frame with the events drained (`ProvingWolves`).
  */
 import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { Combat } from '../../game/combat';
 import type { AbilityId } from '../../game/combat';
-import { addProvingDummies } from '../../game/proving';
+import { addProvingDummies, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
 import { FightView } from './fightView';
 import type { ProvingPlayer } from './player';
+import type { ProvingWolves } from './provingWolves';
 
 export const PLAYER = 'player';
 
@@ -40,6 +43,8 @@ export class ProvingFight {
   readonly dummies: ProvingDummy[];
   readonly view: FightView;
   readonly hud: FightHud;
+  /** The wolves (WP-2.127), stepped with the fight once the page hands them over. */
+  wolves: ProvingWolves | null = null;
   /** The eye of the last frame drawn, planet-centered (m), for the projection. */
   readonly eye = new Vec3d();
   /** The page's clock (s), for the interface's fades. */
@@ -56,6 +61,8 @@ export class ProvingFight {
     rise: () => void,
   ) {
     this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt });
+    // Line of sight over the proving ground's pieces (D-838): the wolves' aggro, Tab and attacks.
+    this.combat.sight = provingSight(ground);
     this.combat.add(this.combat.playerSpec());
     this.dummies = addProvingDummies(ground, this.combat);
     this.view = new FightView(this.combat, this.dummies);
@@ -109,6 +116,7 @@ export class ProvingFight {
     for (const ask of this.asked.splice(0)) ask();
     this.combat.step(dt);
     const events = this.combat.drain();
+    this.wolves?.frame(dt, events);
     this.view.apply(events, PLAYER);
     this.hud.events(events, this.now);
     this.view.update(dt, PLAYER);
@@ -128,7 +136,7 @@ export class ProvingFight {
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   };
 
-  /** The dummy a click or a tap at (x, y) (CSS px) lands on, or null. */
+  /** The dummy or wolf a click or a tap at (x, y) (CSS px) lands on, or null. */
   pick(x: number, y: number): string | null {
     const shown: PickShape[] = [];
     const a = new Vec3d();
@@ -151,6 +159,7 @@ export class ProvingFight {
         width: (span * 0.6) / (f.spec.height + 0.1 - 0.2),
       });
     }
+    if (this.wolves) shown.push(...this.wolves.shapes(this.project));
     return pickShape(x, y, shown);
   }
 }

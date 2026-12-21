@@ -214,7 +214,13 @@ export class FightHud {
         this.floats.splice(i, 1);
         continue;
       }
-      const who = c.get(f.id);
+      const who = c.fighters.get(f.id);
+      // A wolf that has left the fight takes its numbers with it.
+      if (!who) {
+        f.el.remove();
+        this.floats.splice(i, 1);
+        continue;
+      }
       const head = who.feet.clone().addScaled(who.up, who.spec.height + 0.35);
       const at = project(head);
       if (!at) {
