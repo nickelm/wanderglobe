@@ -87,6 +87,22 @@ describe('BuildScheduler', () => {
     expect(s.spentMs).toBe(8);
   });
 
+  it("holds back each contender's share by its weight (the profile's shares, WP-2.138)", () => {
+    const { s, run } = setup(8);
+    s.weights.set('trees', 3);
+    s.beginFrame();
+    run('terrain', 1);
+    expect(run('trees', 1)).toBe(1);
+    // Frame 2: the trees weigh 3 against the terrain's 1, so the terrain leaves them 6 ms.
+    s.beginFrame();
+    expect(run('terrain', 1)).toBe(2);
+    expect(run('trees', 1)).toBe(6);
+    // A weight of 0 holds nothing back for the layer.
+    s.weights.set('trees', 0);
+    s.beginFrame();
+    expect(run('terrain', 1)).toBe(8);
+  });
+
   it('gives the whole budget to the one layer with work', () => {
     const { s, run } = setup(8);
     for (let f = 0; f < 3; f++) {

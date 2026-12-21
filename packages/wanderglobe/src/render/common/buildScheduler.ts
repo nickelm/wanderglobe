@@ -16,9 +16,11 @@
  *    layer (a moving average of its items), so an item that would overrun is
  *    not started rather than stopped after the fact.
  * 2. **Reserve.** Layers that were turned away in the last frame are
- *    contenders; while a contender has not yet run this frame, an equal share of
+ *    contenders; while a contender has not yet run this frame, its share of
  *    the budget is held back for it, so the layers updated first (the terrain)
- *    cannot spend what the later ones need.
+ *    cannot spend what the later ones need. The shares are the contenders'
+ *    weights (`weights`, the profile's layer shares, WP-2.138; 1 each unless set)
+ *    over their sum: equal shares when the weights are equal.
  * 3. **One guaranteed item.** When a layer has started nothing this frame and
  *    its next item does not fit, it may start that one anyway, once per frame
  *    across all layers, so a layer whose items are each longer than the budget
@@ -29,6 +31,7 @@
  *
  * Pure TypeScript with an injectable clock, so the rules are unit-tested.
  */
+import { GROUND_PROFILE } from '../../profiles/ground';
 
 /** Per-layer accounting of the last frame, for the debug panel and the benchmark. */
 export interface BuildLayerStats {
@@ -60,6 +63,11 @@ interface LayerState extends BuildLayerStats {
 export class BuildScheduler {
   /** The frame's main-thread budget for building, shared by every layer (ms). */
   budgetMs: number;
+  /**
+   * The layers' weights in the reserve (rule 2), by lease name; a layer not listed weighs 1
+   * (WP-2.138: the profile's shares, `settings.layers`).
+   */
+  readonly weights = new Map<string, number>();
   private readonly layers = new Map<string, LayerState>();
   private frame = 0;
   private spent = 0;
@@ -71,7 +79,7 @@ export class BuildScheduler {
   private lastTurn: string | null = null;
 
   constructor(
-    budgetMs = 8,
+    budgetMs = GROUND_PROFILE.budgets.buildBudgetMs,
     private readonly clock: () => number = () => performance.now(),
   ) {
     this.budgetMs = budgetMs;
@@ -169,13 +177,15 @@ export class BuildScheduler {
   /** @internal Whether the layer may start another item now; counts it if so. */
   admit(layer: string): boolean {
     const s = this.layers.get(layer)!;
-    // Held back for contenders that have not run yet this frame.
-    const share = this.contenders.length > 0 ? this.budgetMs / this.contenders.length : 0;
+    // Held back for contenders that have not run yet this frame, each by its weight.
+    let total = 0;
+    for (const c of this.contenders) total += this.weightOf(c);
+    const share = total > 0 ? this.budgetMs / total : 0;
     let reserve = 0;
     for (const c of this.contenders) {
       if (c === layer) continue;
       const cs = this.layers.get(c)!;
-      if (cs.openedFrame !== this.frame) reserve += share;
+      if (cs.openedFrame !== this.frame) reserve += share * this.weightOf(c);
     }
     const fits = this.spent < this.budgetMs && this.spent + s.estimate <= this.budgetMs - reserve;
     if (fits) {
@@ -195,6 +205,10 @@ export class BuildScheduler {
   /** @internal Marks the layer's lease closed for this frame. */
   release(layer: string): void {
     this.layers.get(layer)!.closed = true;
+  }
+
+  private weightOf(layer: string): number {
+    return this.weights.get(layer) ?? 1;
   }
 
   private mayTakeGuarantee(layer: string): boolean {

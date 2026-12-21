@@ -136,6 +136,7 @@ import {
   torchLightAt,
   TUNNEL_AMBIENT,
 } from './tunnelLight';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -258,9 +259,9 @@ export class TunnelLayer {
   readonly group = new Group();
   enabled = true;
   /** Chunks of bore within this distance of the camera are built and drawn (m). */
-  range = 2500;
+  range = GROUND_PROFILE.layers.tunnelInteriors.range[1];
   /** Above this height over the ground, no tunnels are drawn (m). */
-  maxAltitude = 6000;
+  maxAltitude = GROUND_PROFILE.layers.tunnelInteriors.ceiling!;
   /** Chunks built per frame at most. */
   buildPerFrame = 2;
   /** A torch's light on a wall facing it at a meter (display units, before albedo). */

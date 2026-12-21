@@ -14,6 +14,7 @@
 export { WorldScene } from './world/worldScene';
 export type { WorldCameraMode } from './world/worldScene';
 export { WorldSceneSettings, worldSceneDefaults } from './world/sceneSettings';
+export type { LayerHandle, SceneLayers } from './world/sceneLayers';
 export { WorldMapScene } from './map/mapScene';
 export type { WorldMapSceneOptions } from './map/mapScene';
 export { showWorld } from './showWorld';

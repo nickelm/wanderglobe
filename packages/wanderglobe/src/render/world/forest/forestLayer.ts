@@ -152,6 +152,7 @@ import { LUMA } from '../atmosphere/model';
 import { PAINT_COVER, SHRUB_CELL } from '../ground/coverPaint';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
 import { CROWN_RECEIVE, castShadows } from '../lighting/objectShadow';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -1189,7 +1190,7 @@ export class ForestLayer {
   readonly lodDistance = uniform(350);
 
   /** Above this height over the ground, no trees are built or drawn (m). */
-  maxAltitude = 4000;
+  maxAltitude = GROUND_PROFILE.layers.trees.ceiling!;
   /** The world view's shared build budget (WP-2.12a); null: budgets of its own, below. */
   builds: BuildScheduler | null = null;
   private readonly ownBuilds = new BuildScheduler();

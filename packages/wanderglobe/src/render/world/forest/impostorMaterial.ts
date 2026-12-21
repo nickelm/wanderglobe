@@ -70,6 +70,7 @@ import {
 } from './forestPaint';
 import { IMPOSTOR_CELL, IMPOSTOR_FRAMES, IMPOSTOR_MAX_LOD } from './impostors';
 import type { ImpostorAtlas } from './impostors';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -78,17 +79,18 @@ type V3 = Node<'vec3'>;
 /**
  * The forest's tiers (D-277): where the near trees give way to impostors, the impostors to the
  * canopy shell, and how far crests keep their trees. Distances in meters from the eye to a
- * tree's foot (the shell: to its surface).
+ * tree's foot (the shell: to its surface). The ranges are the ground profile's (WP-2.138).
  */
+const GROUND_LAYERS = GROUND_PROFILE.layers;
 export const FOREST_TIERS = {
   /** Mesh trees out to `meshRange`, dithered into impostors over `meshFade` centered on it. */
-  meshRange: 200,
+  meshRange: GROUND_LAYERS.trees.range[1],
   meshFade: 60,
   /** Impostors out to `impostorRange`, dithered out over the last `impostorFade`. */
-  impostorRange: 2600,
+  impostorRange: GROUND_LAYERS.impostors.range[1],
   impostorFade: 500,
   /** Trees on crests, `crestRise` m and more over their surroundings, out to `crestRange`. */
-  crestRange: 5000,
+  crestRange: GROUND_LAYERS.impostors.bands!.crests!,
   crestFade: 600,
   crestRise: 12,
   /**
@@ -96,7 +98,7 @@ export const FOREST_TIERS = {
    * height, so the impostors' crowns stand out of it as they dither away, and to its full height
    * over `shellFull` (from, to), past the crests' trees.
    */
-  shellNear: 2000,
+  shellNear: GROUND_LAYERS.canopy.range[0],
   shellRise: 400,
   shellSink: 0.85,
   shellFull: [5000, 6000] as const,

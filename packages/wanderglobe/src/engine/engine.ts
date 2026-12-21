@@ -41,6 +41,7 @@ import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
+import type { EngineProfile } from '../profiles/profile';
 
 /** What `Engine.create` needs: the probed adapter and its limits, and where the canvas goes. */
 export interface EngineOptions {
@@ -153,14 +154,19 @@ export class Engine {
   /**
    * Builds the world view on the grid of `resolution` cells a face (the coarse pass's by
    * default). Module-wide switches the scene reads as it builds its shaders (the saga study's,
-   * the benchmark's trials) are set before.
+   * the benchmark's trials) are set before. `profile` sets the view's budgets and layers (the
+   * ground profile by default, WP-2.138); its layers switch at run time through
+   * `view.settings.layers`.
    */
-  createView(options: { resolution?: number; input?: boolean } = {}): WorldScene {
+  createView(
+    options: { resolution?: number; input?: boolean; profile?: EngineProfile } = {},
+  ): WorldScene {
     this.grid = new CubeGrid(options.resolution ?? COARSE_RESOLUTION);
     this.viewScene = new WorldScene(this.renderer, {
       radius: this.radius,
       grid: this.grid,
       input: options.input ?? false,
+      profile: options.profile,
     });
     return this.viewScene;
   }

@@ -1059,7 +1059,8 @@ export class TerrainRenderer {
     const roadStart = inputs.roadStart;
     const roadCount = inputs.roadCount;
     const pathStart = inputs.pathStart;
-    const pathCount = inputs.pathCount;
+    // The paths' marks off (`footpaths`, WP-2.138): a tile's paths read as none.
+    const pathCount = inputs.pathCount.mul(this.roadStyle.paths);
     const tunnelStart = inputs.tunnelStart;
     const tunnelCount = inputs.tunnelCount;
     const lightStart = inputs.lightStart;

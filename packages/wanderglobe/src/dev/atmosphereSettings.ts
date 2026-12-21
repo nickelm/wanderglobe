@@ -23,6 +23,7 @@
 import type { WorldScene } from '../render/world/worldScene';
 import type { VolumetricQuality } from '../render/world/clouds/volumetrics';
 import type { WeatherPreset } from '../world/weather/presets';
+import { GROUND_PROFILE } from '../profiles/ground';
 
 /**
  * Atmosphere folder: post-processing, volumetric clouds and air, the weather shown,
@@ -80,8 +81,8 @@ export interface SoundSettings {
 
 /** The volumetric quality levels, cheapest first. */
 export const QUALITY_ORDER: readonly VolumetricQuality[] = ['low', 'medium', 'high'];
-/** Steps the governor can take down (see the file comment). */
-export const GOVERNOR_STEPS = 2;
+/** Steps the governor can take down (see the file comment): the ground profile's order (WP-2.138). */
+export const GOVERNOR_STEPS = GROUND_PROFILE.budgets.governor.length;
 /** Share of the particles left by the governor's second step. */
 export const GOVERNED_DENSITY = 0.5;
 
@@ -127,10 +128,15 @@ export function governed(
   level: number,
 ): { quality: VolumetricQuality; density: number } {
   if (!p.autoQuality || level <= 0) return { quality: p.quality, density: p.particleDensity };
-  const index = Math.max(0, QUALITY_ORDER.indexOf(p.quality) - 1);
+  // The steps taken, in the profile's order: the volumetrics one level down, the particles halved.
+  const taken = GROUND_PROFILE.budgets.governor.slice(0, level);
+  const index = Math.max(
+    0,
+    QUALITY_ORDER.indexOf(p.quality) - (taken.includes('volumetrics') ? 1 : 0),
+  );
   return {
     quality: QUALITY_ORDER[index]!,
-    density: level >= 2 ? p.particleDensity * GOVERNED_DENSITY : p.particleDensity,
+    density: taken.includes('particles') ? p.particleDensity * GOVERNED_DENSITY : p.particleDensity,
   };
 }
 
@@ -142,7 +148,8 @@ export function governorStatus(
   if (!p.autoQuality) return 'manual';
   const g = governed(p, level);
   if (level <= 0) return `full (${g.quality})`;
-  return `step ${level}: volumetrics ${g.quality}${level >= 2 ? `, particles ×${GOVERNED_DENSITY}` : ''}`;
+  const particles = GROUND_PROFILE.budgets.governor.slice(0, level).includes('particles');
+  return `step ${level}: volumetrics ${g.quality}${particles ? `, particles ×${GOVERNED_DENSITY}` : ''}`;
 }
 
 /**

@@ -1632,6 +1632,19 @@ export class GroundCoverLayer {
     for (const m of this.meshes.values()) m.visible = false;
   }
 
+  /**
+   * Lets go of every chunk and of the kinds' meshes and their instance buffers (WP-2.138, a
+   * layer switched off); the meshes are made again as chunks need them.
+   */
+  release(): void {
+    this.clear();
+    for (const m of this.meshes.values()) {
+      this.group.remove(m);
+      m.geometry.dispose();
+    }
+    this.meshes.clear();
+  }
+
   dispose(): void {
     for (const m of this.meshes.values()) m.geometry.dispose();
     this.meshes.clear();

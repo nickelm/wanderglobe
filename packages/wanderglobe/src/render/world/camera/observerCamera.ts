@@ -42,9 +42,10 @@ import { BOOST } from '../../common/orbitCamera';
 import type { CameraControls, OrbitInput } from '../../common/orbitCamera';
 import { localFrame } from '../../../world/edits/frame';
 import type { ObserverStation } from './observerStations';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /** Eye height above the ground: from standing to orbit. */
-export const OBSERVER_MIN_HEIGHT = 2;
+export const OBSERVER_MIN_HEIGHT = GROUND_PROFILE.budgets.eyeHeightFloor;
 export const OBSERVER_MAX_HEIGHT = 5000 * KM * PLANET_SCALE;
 /** Above this height the ground under the eye is read from the coarse tiles, not the finest. */
 export const OBSERVER_FINE_GROUND_HEIGHT = 20 * KM;

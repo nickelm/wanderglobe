@@ -59,6 +59,7 @@ import type { Rgb } from '../palette';
 import type { TerrainEdits } from '../../../world/edits';
 import { organicSample, WARP_DATA_LEVEL } from './organicEdge';
 import { TILE_SEGMENTS, vertexSpacing } from './quadtree';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 export const TILE_VIEW_MODES = ['biome', 'height', 'level', 'borders', 'forest'] as const;
 export type TileViewMode = (typeof TILE_VIEW_MODES)[number];
@@ -533,7 +534,7 @@ export function mapSample(t: TileKey, d: TileKey, sx: number, sy: number): [numb
  * that level's surface without new relief, which WP-2.15's micro-relief brings by terrain type.
  * 9 (24 m) as before WP-2.14; 12 adds octaves down to 6.25 m. Read when a world is set.
  */
-export const RENDER_DETAIL = { finestLevel: 9 };
+export const RENDER_DETAIL = { finestLevel: GROUND_PROFILE.budgets.renderDetailLevel };
 
 /** Render-detail octaves for a level below the finest bake (wavelengths ≥ 2 vertex spacings). */
 export function renderDetailOctaves(level: number, radius: number): number[] {

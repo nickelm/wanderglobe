@@ -71,6 +71,7 @@ import {
 import type { PaintKit } from '../../../workers/paintKit';
 import { STRATA_INTRUSION } from '../../../world/gpu/tileSynth';
 import { workerFromBase } from '../../../core/assets';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -81,7 +82,7 @@ type I = Node<'int'>;
 /** Every paint coordinate repeats with this period (m) along each of the frame's axes. */
 export const PAINT_PERIOD = 512;
 /** The paint fades out between these distances from the camera (m). */
-export const PAINT_RANGE = [150, 400] as const;
+export const PAINT_RANGE = GROUND_PROFILE.layers.fineBands.range;
 /** The rows' fade by a pixel's larger extent on the ground (m): full below, gone above. */
 export const ROW_FADE = [0.35, 0.8] as const;
 /** The paint fades out as a pixel's smaller extent on the ground grows between these sizes (m). */

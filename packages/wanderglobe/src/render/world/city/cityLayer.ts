@@ -103,6 +103,7 @@ import {
 import type { GroundAt } from './cityMesh';
 import { castShadows } from '../lighting/objectShadow';
 import { workerFromBase } from '../../../core/assets';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type V3 = Node<'vec3'>;
 type V2 = Node<'vec2'>;
@@ -280,10 +281,10 @@ export class CityLayer {
   /** The effects system the plumes go to (set by the scene); without one, no plumes. */
   effects: EffectsSystem | null = null;
   /** Detail ranges (m from the camera to a chunk's nearest point). */
-  kitRange = 600;
-  boxRange = 2000;
-  prismRange = 12_000;
-  maxAltitude = 15_000;
+  kitRange = GROUND_PROFILE.layers.settlementDetail.bands!.kit!;
+  boxRange = GROUND_PROFILE.layers.settlementDetail.bands!.boxes!;
+  prismRange = GROUND_PROFILE.layers.settlementDetail.range[1];
+  maxAltitude = GROUND_PROFILE.layers.settlementDetail.ceiling!;
   /**
    * Magnification of the view that picks the detail: a targeting pod at
    * 8× sets 8, so a city 30 km off draws as boxes, as it would from 4 km. Its narrow field

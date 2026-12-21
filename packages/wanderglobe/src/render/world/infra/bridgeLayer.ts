@@ -48,6 +48,7 @@ import type { BridgeRecord, FordRecord } from './bridgeRecords';
 import { castShadows } from '../lighting/objectShadow';
 import type { RetainingWall } from '../../../world/edits/retaining';
 import { assembleRetainingWall, retainingWallExtent } from './retainingWalls';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type V3 = Node<'vec3'>;
 
@@ -116,8 +117,8 @@ export class BridgeLayer {
   readonly group = new Group();
   enabled = true;
   /** Structures within this distance of the camera are drawn (m). */
-  range = 12_000;
-  maxAltitude = 15_000;
+  range = GROUND_PROFILE.layers.bridges.range[1];
+  maxAltitude = GROUND_PROFILE.layers.bridges.ceiling!;
   /** Structures built per frame at most. */
   buildPerFrame = 4;
   /** `pending`: near structures not yet built (the build budget, or their ground still loading). */

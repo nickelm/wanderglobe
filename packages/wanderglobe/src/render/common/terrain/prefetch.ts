@@ -18,18 +18,19 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { tileAngularDistance, tileQuad } from './quadtree';
 import type { LodView } from './quadtree';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /**
  * Radius of the bubble of detail around the
  * world view's camera (about 15–25 km).
  */
-export const PROMOTION_BUBBLE = 20 * KM;
+export const PROMOTION_BUBBLE = GROUND_PROFILE.budgets.prefetch.bubble;
 
 /** Finest baked tile level: data tiles there carry about 48 m samples. */
-export const BUBBLE_LEVEL = 6;
+export const BUBBLE_LEVEL = GROUND_PROFILE.budgets.prefetch.bubbleLevel;
 
 /** How far ahead (s) the look-ahead places a moving camera. */
-export const LOOK_AHEAD_SECONDS = 3;
+export const LOOK_AHEAD_SECONDS = GROUND_PROFILE.budgets.prefetch.aheadSeconds;
 
 /**
  * Request priorities, compared with the terrain's screen-space errors (pixels,
