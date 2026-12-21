@@ -46,23 +46,22 @@ import type { TerrainCounters } from './benchStats';
 import type { WorldGraph } from '../../world/graph/graph';
 import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from './interestBench';
 import type { BenchInterest } from './interestBench';
+import { BENCH_PATH_FILES } from './paths.generated';
 import { pathDuration, poseAt } from './path';
 import type { BenchPath } from './path';
 
 export const BENCH_PATHS = ['walk', 'summit', 'gorge', 'glide'] as const;
 
-const files = import.meta.glob<BenchPath>('../../../tools/bench/paths/*.json', {
-  import: 'default',
-});
 
 /** The paths a `bench` URL parameter names (`all` or a comma-separated list). */
 export async function loadBenchPaths(param: string): Promise<BenchPath[]> {
   const names = param === '' || param === 'all' ? [...BENCH_PATHS] : param.split(',');
   return Promise.all(
     names.map(async (name) => {
-      const load = files[`../../../tools/bench/paths/${name.trim()}.json`];
+      const key = name.trim();
+      const load = Object.hasOwn(BENCH_PATH_FILES, key) ? BENCH_PATH_FILES[key] : undefined;
       if (!load) throw new Error(`No benchmark path "${name}" in tools/bench/paths/`);
-      return load();
+      return (await load()) as BenchPath;
     }),
   );
 }
