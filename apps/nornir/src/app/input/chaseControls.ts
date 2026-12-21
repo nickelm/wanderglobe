@@ -17,7 +17,8 @@
  *   camera alone.
  * - **Left drag** orbits the camera round the character without turning it. Left orbited, the
  *   camera eases back behind the character as it moves (`follow` `moving`, the default; a turn by
- *   the touch stick counts as moving, so a phone player never steers the camera back by hand),
+ *   the touch stick counts as moving, so a phone player never steers the camera back by hand:
+ *   Niklas, 2026-12-21, "Yes, ease the camera back behind the character"),
  *   also a moment after the drag ends while it stands (`always`), or never (`never`); F8 switches
  *   between `moving` and `never` (D-097).
  * - **Zoom.** The wheel, one notch a step, or a pinch.
