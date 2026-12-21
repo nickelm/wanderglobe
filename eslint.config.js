@@ -109,7 +109,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.config.{js,ts}', '**/*.config.{js,ts}', `${ENGINE}/tools/**`, 'scripts/**'],
+    files: [
+      '*.config.{js,ts}',
+      '**/*.config.{js,ts}',
+      `${ENGINE}/tools/**`,
+      `${ENGINE}/scripts/**`,
+      'scripts/**',
+    ],
     languageOptions: { globals: { ...globals.node } },
   },
   // ---- Layering and determinism (see CLAUDE.md) ----

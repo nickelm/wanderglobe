@@ -4,13 +4,12 @@
  * the renderer's count of live geometries and textures must stay flat once warm.
  */
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../../src/core/cubeGrid';
 import { Vec3d } from '../../src/core/vec3d';
 import { buildFontAtlas, FONT_IDS } from '../../src/render/map/labels/fontAtlas';
 import type { FontId } from '../../src/render/map/labels/fontAtlas';
-import { LABEL_FONT_FILES } from '../../src/render/map/labels/fontFiles';
+import { labelFontUrls } from '../../src/render/map/labels/fontFiles';
 import { MAP_CEILING, MAP_FLOOR } from '../../src/render/map/mapCamera';
 import { WorldMapScene } from '../../src/render/map/mapScene';
 import { MAP_MESH_BYTES } from '../../src/render/map/mapRelief';
@@ -29,10 +28,10 @@ const gpu = await testGpu();
 describe.skipIf(!gpu)('the world map over a session', () => {
   it('keeps its count of geometries and textures flat', async () => {
     const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) });
-    const req = createRequire(import.meta.url);
+    const urls = labelFontUrls();
     const fonts = Object.fromEntries(
       FONT_IDS.map((id) => {
-        const b = readFileSync(req.resolve(LABEL_FONT_FILES[id]));
+        const b = readFileSync(urls[id]);
         return [id, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)];
       }),
     ) as Record<FontId, ArrayBuffer>;

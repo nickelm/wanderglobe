@@ -178,7 +178,6 @@ const LIGHT_SHOTS: string[] = ['lambert', 'painted'];
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
@@ -205,7 +204,7 @@ import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
 import { buildFontAtlas, FONT_IDS } from '../src/render/map/labels/fontAtlas';
 import type { FontId } from '../src/render/map/labels/fontAtlas';
-import { LABEL_FONT_FILES } from '../src/render/map/labels/fontFiles';
+import { labelFontUrls } from '../src/render/map/labels/fontFiles';
 import { WorldMapScene } from '../src/render/map/mapScene';
 import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
@@ -6640,12 +6639,12 @@ async function renderMap(
   global.grid.dispose();
 }
 
-/** The label atlas from the font files in node_modules. */
+/** The label atlas from the package's font files (assets/fonts/). */
 function labelAtlas() {
-  const req = createRequire(import.meta.url);
+  const urls = labelFontUrls();
   const buffers = Object.fromEntries(
     FONT_IDS.map((id) => {
-      const b = readFileSync(req.resolve(LABEL_FONT_FILES[id]));
+      const b = readFileSync(urls[id]);
       return [id, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)];
     }),
   ) as Record<FontId, ArrayBuffer>;

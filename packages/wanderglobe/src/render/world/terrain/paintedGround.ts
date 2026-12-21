@@ -70,6 +70,7 @@ import {
 } from '../../../workers/paintKit';
 import type { PaintKit } from '../../../workers/paintKit';
 import { STRATA_INTRUSION } from '../../../world/gpu/tileSynth';
+import { workerFromBase } from '../../../core/assets';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -363,9 +364,11 @@ export class PaintedGround {
     this.slopeTexture = makeTexture(new Uint8Array(n * 2), PAINT_SIZE, layers, true);
     if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
       try {
-        this.worker = new Worker(new URL('../../../workers/paint.worker.ts', import.meta.url), {
-          type: 'module',
-        });
+        this.worker =
+          workerFromBase('paint') ??
+          new Worker(new URL('../../../workers/paint.worker.ts', import.meta.url), {
+            type: 'module',
+          });
         this.worker.onmessage = (e: MessageEvent<PaintKit>) => {
           this.accept(e.data);
           this.worker?.terminate();

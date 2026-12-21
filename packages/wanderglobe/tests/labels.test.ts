@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { latLonToDirection } from '../src/core/coords';
@@ -7,7 +6,7 @@ import { DEG, KM } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { buildFontAtlas, EM_PX, FONT_IDS, SPREAD } from '../src/render/map/labels/fontAtlas';
 import type { FontAtlas, FontId } from '../src/render/map/labels/fontAtlas';
-import { LABEL_FONT_FILES } from '../src/render/map/labels/fontFiles';
+import { labelFontUrls } from '../src/render/map/labels/fontFiles';
 import {
   bandsFor,
   buildLabels,
@@ -36,10 +35,10 @@ import type { Point } from '../src/world/graph/graph';
 
 let atlas: FontAtlas;
 beforeAll(() => {
-  const req = createRequire(import.meta.url);
+  const urls = labelFontUrls();
   const buffers = Object.fromEntries(
     FONT_IDS.map((id) => {
-      const b = readFileSync(req.resolve(LABEL_FONT_FILES[id]));
+      const b = readFileSync(urls[id]);
       return [id, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)];
     }),
   ) as Record<FontId, ArrayBuffer>;

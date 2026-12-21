@@ -1,15 +1,21 @@
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
-import { normalizePath, type Plugin } from 'vite';
+import { defaultClientConditions, defaultServerConditions, normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { viteCacheDir } from '../../viteCache.ts';
 
 /**
  * Nornir's site (D-684): the shell, the model viewer and the effects sandbox, built into
  * apps/nornir/dist and served on GitHub Pages at /wanderglobe/. The engine comes in through the
- * `wanderglobe` workspace's exports map, as TypeScript source.
+ * `@nickelm/wanderglobe` workspace's exports map, as TypeScript source: each entry maps the
+ * `wanderglobe:source` condition to its source and `default` to the published build in
+ * `dist/` (WP-2.137, D-790), and this config (the dev server, the build and Vitest) asks for
+ * the source, so no build step runs between the workspaces.
  */
 const repoRoot = join(import.meta.dirname, '..', '..');
+
+/** The engine's exports map condition that names its TypeScript source (D-790). */
+const SOURCE = 'wanderglobe:source';
 
 /**
  * The commit a build comes from: GitHub Actions sets GITHUB_SHA; locally ask git.
@@ -54,6 +60,9 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/wanderglobe/' : '/',
   cacheDir: viteCacheDir(import.meta.dirname),
   plugins: [keepDocsOutOfBuild()],
+  // The engine's source, in the browser and in Node (Vitest), ahead of Vite's own conditions.
+  resolve: { conditions: [SOURCE, ...defaultClientConditions] },
+  ssr: { resolve: { conditions: [SOURCE, ...defaultServerConditions] } },
   // Build stamp (src/app/buildStamp.ts): the dev server shows "dev" instead.
   define: {
     __BUILD_TIME__: JSON.stringify(command === 'build' ? new Date().toISOString() : ''),

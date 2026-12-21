@@ -5563,3 +5563,33 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Decision.** World track: WP-2.137, WP-2.138 (widened), WP-2.144, WP-2.139, WP-2.140, WP-2.141, then WP-2.118, WP-2.119, WP-2.123, WP-2.124 and the engine half of WP-2.120. Game track: WP-2.143, WP-2.126, WP-2.121, then WP-2.122 once WP-2.118 and WP-2.119 are on `main`, then WP-2.125 onward in P-048's order. While Niklas has no G14 (until about 2026-12-28), packages are signed off on headless evidence and their G14 checks wait in `TODO.md`'s Known Gaps; the packages that need hands-on play (WP-2.120 to WP-2.122) wait for a GPU in person (Niklas: "Your decisions sound good; I approve", 2026-12-21). **Rationale.** P-050's recommendation; the game track starts on what needs no engine work.
 
 **Decided** 2026-12-21 (Niklas, as D-812).
+
+### D-817 · 2026-12-21 · holds · `webgpu` an optional peer dependency
+
+**Question** (WP-2.137, open question (a)). As an optional dependency, `webgpu` installs Dawn's binaries (132 MB) for every consumer, a browser-only game too. **Recommendation.** Make it an optional peer dependency (`peerDependenciesMeta`), installed only when asked; the CLI (WP-2.139) says how when no adapter is found.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended; done in WP-2.138's first commit.
+
+### D-818 · 2026-12-21 · holds · `/render`'s layers public through 0.x
+
+**Question** (WP-2.137, (b)). `/render`'s declarations reach 225 files, because `WorldScene` and `WorldMapScene` expose their layers as public fields. **Recommendation.** Keep it for 0.x; mark the layers' fields `@internal` with `stripInternal` once WP-2.138's profiles settle which layers a game reaches.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended.
+
+### D-819 · 2026-12-21 · holds · No declaration maps in the package
+
+**Question** (WP-2.137, (c)). The declaration maps (0.77 MB unpacked) point at `src/`, which the package does not ship. **Recommendation.** Drop them from the build unless the source is to ship later.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended; done in WP-2.138's first commit.
+
+### D-820 · 2026-12-21 · holds · `/testing` as built until WP-2.140
+
+**Question** (WP-2.137, (d)). `/testing/walkReplay`'s tapes stay in `tests/data/`, which the package does not ship, so its loaders fail outside the repository. **Recommendation.** Keep `/testing` as built, an unstable tier, and decide in WP-2.140 whether it ships at all.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended.
+
+### D-821 · 2026-12-21 · holds · The consumer's type packages documented, not depended on
+
+**Question** (WP-2.137, (e)). `@types/three` is not a dependency, and a consumer on TypeScript before 6 also needs `@webgpu/types`. **Recommendation.** Document both in the README (done in WP-2.137; WP-2.140 carries it to the reader outside) rather than depend on them.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended.
