@@ -84,8 +84,15 @@ const IMPORTS: [string, string, boolean][] = [
   [`${E}/tools/x.preview.ts`, 'nornir/src/app/hud', false],
   [`${E}/tests/x.test.ts`, '../../../apps/nornir/src/app/hud', false],
   [`${E}/src/dev/x.ts`, '../render/world/worldScene', true],
+  // the engine's façade sits above world and render
+  [`${E}/src/world/x.ts`, '../engine/engine', false],
+  [`${E}/src/render/x.ts`, '../engine/engine', false],
   // and Nornir reaches the engine through its package name and exports map
-  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/internal/world/worldStore', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/internal/world/worldStore', false],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/src/world/worldStore', false],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/weather', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/dev/style.css', true],
   [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/reference', true],
   [`${N}/src/app/x.ts`, '../../../../packages/wanderglobe/src/world/worldStore', false],
   [`${N}/tests/x.test.ts`, '@nickelm/wanderglobe/testing/weatherWorld', true],

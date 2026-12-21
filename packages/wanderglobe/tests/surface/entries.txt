@@ -1,0 +1,654 @@
+@nickelm/wanderglobe
+  Engine
+  type EngineFailure
+  type EngineOpenOptions
+  type EngineOptions
+@nickelm/wanderglobe/contract
+  type BuiltWorld
+  COARSE_RESOLUTION
+  DEFAULT_PLANET_PARAMS
+  GENERATOR_VERSION
+  GroundLayers
+  HeightService
+  LayeredGround
+  NO_INTERIORS
+  type PlanetParams
+  Vec3d
+  type WorldGraph
+  type WorldGraphInput
+  buildWorld
+  lineOfSight
+  terrainEditsFor
+@nickelm/wanderglobe/core
+  CUBE_FACES
+  CUBE_FACE_COUNT
+  CubeFace
+  type CubeFaceFrame
+  type CubeFaceUv
+  CubeGrid
+  DAY
+  DEG
+  EARTH_ORBIT
+  EARTH_RADIUS
+  EdgeSource
+  FACE_EDGES
+  FOOT
+  type FaceEdge
+  type Geodetic
+  HOUR
+  JOULE
+  KM
+  KMH
+  KNOT
+  type Kilograms
+  LANDFORM_RADIUS
+  MAX_TILE_LEVEL
+  METER
+  MINUTE
+  MJ
+  MOON_EPOCH_AGE
+  MOON_INCLINATION
+  type Meters
+  type MetersPerSecond
+  MinHeap
+  NAUTICAL_MILE
+  NEIGHBOR_OFFSETS
+  NODE_PERIOD_YEARS
+  Noise3
+  type OrbitParams
+  PLANET_AREA_SCALE
+  PLANET_RADIUS
+  PLANET_SCALE
+  type Radians
+  Rng
+  SECOND
+  SYNODIC_MONTH_DAYS
+  type Seconds
+  SplitMix64
+  TILE_BORDER
+  TILE_SAMPLES
+  TILE_STRIDE
+  TILE_TEXELS
+  type TileKey
+  type TimeStep
+  VERNAL_EQUINOX_DAY
+  Vec3d
+  type WorldCalendar
+  type WorldSeed
+  type WorldTime
+  Xoshiro128ss
+  YEAR
+  cartesianToGeodetic
+  celestialRotation
+  cellIndex
+  childTiles
+  cubeFaceUvToCartesian
+  cubeFaceUvToDirection
+  dayOfYear
+  daysPerYear
+  defaultEpoch
+  directionToCubeFace
+  directionToFace
+  eclipticPole
+  formatLocalDate
+  geodeticToCartesian
+  greatCircleDistance
+  hashString64
+  landformScale
+  latLonToDirection
+  localDayOfYear
+  localSolarTime
+  monthDays
+  moonAge
+  moonDirection
+  moonElongation
+  moonIlluminatedFraction
+  moonlightFraction
+  neighborCell
+  neighborTile
+  normalizeSeed
+  parentTile
+  parseTileKey
+  planetTime
+  projectToCubeFace
+  randomUnitVector
+  rng
+  seasonPhase
+  solarDeclination
+  sphericalTriangleArea
+  stepTime
+  subsolarLongitude
+  sunDirection
+  synodicMonth
+  texelSizeAtLevel
+  tileEquals
+  tileForDirection
+  tileKey
+  tileKeyString
+  tileSampleDirection
+  tileSampleIndex
+  tileSampleUv
+  tileUvBounds
+  withLocalTime
+  wrapCell
+@nickelm/wanderglobe/world
+  type Alignments
+  type BuiltWorld
+  CITY_POPULATION
+  COARSE_RESOLUTION
+  DEFAULT_GLOBAL_RESOLUTION
+  DEFAULT_PLANET_PARAMS
+  GENERATOR_VERSION
+  GameStore
+  type GameStoreSpec
+  type GeneratedWorld
+  GenerationCancelled
+  type GlobalWorld
+  type GraphWorld
+  type LandformSite
+  type OpenWorldOptions
+  type OpenedWorld
+  type OrganicSwitches
+  type PlanetParams
+  RiverIndex
+  type SettleInput
+  type StoredWorld
+  type Summit
+  type World
+  type WorldReport
+  WorldStore
+  type WorldSwitches
+  WorldgenClient
+  buildCancelled
+  buildWorld
+  endAlignmentWorkers
+  findLandformSites
+  nameArches
+  namedSummit
+  openWorld
+  worldKey
+  worldSwitches
+  zoneSettlements
+@nickelm/wanderglobe/edits
+  AGE
+  type AnchorEdits
+  type ArchProfile
+  BED
+  BLEND_CODE
+  BLOCK_NODES
+  BORE_HOLD
+  BORE_ROOF
+  BRUSH_LIMITS
+  type BermShape
+  type Blend
+  type BoreHoldEdit
+  type BoreInterior
+  CARVE
+  CARVE_WORDS
+  CARVING
+  CATCH
+  CATCH_EXTEND
+  CHANNEL_PROTECTION
+  CORRIDOR_BANKS
+  CORRIDOR_MAX_SEGMENT
+  CORRIDOR_MIN_LEVEL
+  CUTTER
+  type CarveKind
+  Carver
+  type CaveField
+  type ChannelSource
+  ChordCutter
+  type CorridorEdit
+  type Cutter
+  type CuttingInterior
+  DEFORM
+  type DeformBrush
+  DeformField
+  type DeformFootprint
+  type DeformOperator
+  type DeformPin
+  EDITS_FLAT_WGSL
+  EDITS_WGSL
+  EDIT_MIN_LEVEL
+  type EditFn
+  type EditOperator
+  EditStack
+  FOOTPRINT_CODE
+  type Falloff
+  type FieldCapsule
+  FieldCutter
+  type FieldEllipsoid
+  type Footprint
+  GROUND
+  type GroundColumn
+  type GroundInteriors
+  GroundLayers
+  HeightService
+  LAYER
+  type Layer
+  LayeredGround
+  MEDIAL
+  NO_INTERIORS
+  NO_OPENINGS
+  OPENING
+  OPENING_FIELDS
+  OPENING_KIND
+  ORGANIC
+  type OpeningKind
+  OpeningList
+  type OpeningSite
+  type Openings
+  PAD_PRIORITY
+  type PackFilter
+  type PadEdit
+  type PreparedPad
+  RASTER_BLOCKS
+  RESIDUAL_AT
+  RESIDUAL_WGSL
+  RETAIN
+  type Ramp
+  type RecordReport
+  ResidualPages
+  type RetainingWall
+  type RoadOrganic
+  SEAM
+  SEAM_KINDS
+  SEAM_OWNERS
+  SETTLE
+  STACK_INDEX_LEVEL
+  type Seam
+  type SeamHeight
+  type SeamKind
+  type SeamOwnerKind
+  type SeamStart
+  type SeamTrace
+  type SettleFigures
+  type SettlePatch
+  type Settled
+  type Shaft
+  ShaftCutter
+  type Shoulder
+  type ShoulderShape
+  type SitedWonder
+  type SlopeMouth
+  TERRACE
+  TERRACE_LOD
+  type Target
+  type TerraceFlight
+  TerrainEdits
+  type TerrainEditsOptions
+  type TileEditLists
+  WONDER_MAX_UNEVEN
+  WONDER_SITE_RADIUS
+  WONDER_SITING_RADIUS
+  archHeight
+  archProfile
+  atLimit
+  bermOperator
+  blockKey
+  blockOf
+  boreHoldOperator
+  boreRoofOperator
+  boreSegments
+  brushBounds
+  channelHold
+  channelsForTile
+  corridorAt
+  corridorOperator
+  corridorSegments
+  cutRise
+  decodePages
+  decodeSeams
+  deformStressSet
+  deformWgsl
+  encodePages
+  encodeSeams
+  findRetainingWalls
+  floorPoints
+  globalMapSampler
+  globalMaskSampler
+  globalMaxSampler
+  gradeBlend
+  greatestMove
+  headingAxis
+  insideOpening
+  lineOfSight
+  localFrame
+  mouthOperator
+  nodeAt
+  nodeIJ
+  offsetPoint
+  onFaceRim
+  openingAt
+  organicNoise
+  organicShoulder
+  packAnchorEdits
+  packDeform
+  padOperator
+  padWeight
+  patchBlocks
+  plainCarve
+  preparePad
+  profileSdf
+  quantize
+  rasterDir
+  recordCheck
+  residualWords
+  riserShare
+  roadOrganic
+  rockRise
+  rockRiseInverse
+  runOf
+  seamEdgeStray
+  seamFromTrace
+  seamLoops
+  seamPoint
+  settlePatch
+  shaftAt
+  shapeRecord
+  shoulderShape
+  siteOpenings
+  siteWonders
+  slopeCutter
+  slopeMouthAt
+  terraceHeight
+  terraceOperator
+  terraceTileError
+  terraceTiles
+  terrainEditsFor
+  traceSeam
+  wallCandidates
+  wallLine
+  wallOperators
+  wave
+@nickelm/wanderglobe/body
+  type BodyBlock
+  type BodyColumn
+  type BodyFall
+  type BodyGate
+  type BodyGround
+  type BodySlope
+  type BodySpec
+  type BodyStep
+  KinematicBody
+@nickelm/wanderglobe/render
+  BOOST
+  BuildScheduler
+  ChaseCamera
+  type ChaseRig
+  type ChaseTarget
+  type CoverPaintPart
+  DEFAULT_RIG
+  FOREST_PAINT_PARTS
+  type ForestPaintPart
+  GRASS_MODES
+  type GrassMode
+  INFRA_LAYERS
+  type InfraLayer
+  InfraScene
+  MAP_FLOOR
+  MapInset
+  OBJECT_PAINT_PARTS
+  OBSERVER_MIN_HEIGHT
+  type ObjectPaintPart
+  ObserverCamera
+  type ObserverPose
+  type ObserverStation
+  OrbitCamera
+  PAINT_COVER_PARTS
+  PATH_LAYERS
+  type PathLayer
+  PlanetLighting
+  QualityGovernor
+  RENDER_SCALES
+  RenderScaleController
+  type RenderScaleSetting
+  type RequiredLimits
+  SHADOW_CASTERS
+  type ShadowCaster
+  type ShownWorld
+  type TileViewMode
+  VIEW_MODES
+  type ViewMode
+  WeatherFeed
+  type WorldCameraMode
+  WorldMapScene
+  type WorldMapSceneOptions
+  WorldScene
+  WorldSceneSettings
+  castShadows
+  describeAdapter
+  indoorModelMaterial
+  isOnWebGpuBackend
+  isSoftwareAdapter
+  libraryModel
+  litModelMaterial
+  loadLabelFonts
+  modelGeometry
+  parseCoverPaint
+  parseForestPaint
+  parseObjectPaint
+  parseSoftForms
+  placeCameraRelative
+  placePlanetCentered
+  probeWebGpu
+  rendererDevice
+  requestRendererDevice
+  settleBanks
+  showFatalError
+  showSoftwareAdapterNotice
+  showWebGpuRequired
+  showWorld
+  softwareAdapterNotice
+  worldSceneDefaults
+@nickelm/wanderglobe/weather
+  Channel
+  type ClimateSource
+  GALE
+  PRESET_LABELS
+  PRESET_TABLE
+  type PresetSpec
+  StandaloneWeather
+  WEATHER_PRESETS
+  WEATHER_RESOLUTION
+  WIND_LEVELS
+  WeatherAudio
+  type WeatherAudioOptions
+  type WeatherClimate
+  type WeatherFrame
+  WeatherGrid
+  type WeatherPreset
+  type WeatherReport
+  WeatherView
+  type Wind
+  applyPreset
+  buildWeatherClimate
+  dustVisibility
+  faceDirection
+  meanGround
+  newFrameData
+  presetDescription
+  presetFrame
+  presetName
+@nickelm/wanderglobe/dev
+  type AdapterClass
+  type AdapterFacts
+  type AdapterInfoLike
+  type AtmosphereGuiParams
+  BENCH_LAYERS
+  BENCH_TRIALS
+  BRIDGE_VIEW
+  type BenchKey
+  type BenchPath
+  type BenchPose
+  DETAIL_PROBES
+  type DetailProbe
+  EDITS_VIEW
+  EditsDebugView
+  FEATURE_VIEW
+  FOOT_VIEW
+  FrameTimeOverlay
+  GOVERNED_DENSITY
+  GOVERNOR_STEPS
+  GPU_SELF_TESTS
+  type GpuSelfTest
+  LANDFORM_VIEW
+  PLACE_FOV
+  PLACE_KINDS
+  PLACE_LABELS
+  PLACE_SOURCES
+  PORTAL_VIEW
+  type Place
+  type PlaceKind
+  type PlaceSource
+  type PlaceView
+  type PlaceWorld
+  QUALITY_ORDER
+  type ReviewEntry
+  type ReviewEye
+  type ReviewFile
+  type ReviewPose
+  SAGA_TRIAL_NAMES
+  SECTIONS
+  SIGHT_KINDS
+  type SagaTrial
+  type SoundSettings
+  TOWN_VIEW
+  type TerrainCounters
+  type WorldPlaces
+  adapterFacts
+  adapterInfoFields
+  adapterLine
+  appendReviewPlace
+  applyAtmosphere
+  bearing
+  bridgeView
+  camOf
+  classifyAdapter
+  comparePackages
+  enableSagaStudy
+  eyeOf
+  footBack
+  footView
+  governed
+  governorStatus
+  landformDescription
+  loadBrowserBench
+  mean
+  nearestPlace
+  parseDetailProbes
+  pathDuration
+  placeRegistry
+  placesOf
+  portalEye
+  portalView
+  poseAt
+  prepareTrials
+  quantile
+  readAtmosphere
+  resolveGoto
+  reviewEntriesFor
+  reviewEntryProblem
+  reviewLabel
+  reviewPose
+  roadBeyondPortal
+  roadRoom
+  round
+  runComputeSmokeTest
+  runSelfTest
+  sagaTrialNames
+  sameSeed
+  sceneCounters
+  sceneIdle
+  stat
+  summarizeTerrain
+  switchOff
+  switchOn
+  timeMethod
+  timeSections
+  viewPose
+  worldPlaces
+@nickelm/wanderglobe/dev/viewer
+  sunAt
+@nickelm/wanderglobe/dev/sandbox (none)
+@nickelm/wanderglobe/dev/style.css (asset)
+@nickelm/wanderglobe/reference
+  type CharacterColumn
+  type CharacterGround
+  type CharacterInput
+  EYE_REF
+  REFERENCE_TUNING
+  ReferenceController
+  type ReferenceTuning
+  TURN_RATE
+  WALKER_INSET
+  WALKER_RIG
+  Walker
+  type WalkerBody
+  WalkerFigure
+  referenceSpec
+@nickelm/wanderglobe/testing/legacyEdits
+  CORRIDOR_INDEX_LEVEL
+  CORRIDOR_MAX_SEGMENT
+  CORRIDOR_MIN_LEVEL
+  type EditFn
+  LegacyEdits
+  type TerrainEditsOptions
+  type TileEditLists
+@nickelm/wanderglobe/testing/legacyProfile
+  TUNNEL_GRADE
+  TUNNEL_MIN_RUN
+  TUNNEL_PASSES
+  designProfile
+  openShortBores
+  steepTunnelProfile
+@nickelm/wanderglobe/testing/pathSample
+  markPlan
+  pathSampleAt
+@nickelm/wanderglobe/testing/rivers
+  straightRiver
+@nickelm/wanderglobe/testing/syntheticWorld
+  type Box
+  RADIUS
+  RELIEF
+  RIVER_LON
+  boxWorld
+  firstDifference
+  graphFingerprint
+  riverWorld
+@nickelm/wanderglobe/testing/tunnelSample
+  CENTER
+  R
+  STRAIGHT
+  type SampleRoad
+  WINDING
+  frame
+  sampleAlignments
+@nickelm/wanderglobe/testing/tunnelWalk
+  type TunnelWalk
+  arcLength
+  tunnelPath
+  walkTunnel
+@nickelm/wanderglobe/testing/walkReplay
+  type GroundTape
+  type InputRun
+  REPLAY_DIR
+  REPLAY_DT
+  REPLAY_EVERY
+  type Replay
+  type TunnelJson
+  groundWalker
+  readReplay
+  readTape
+  recordReplay
+  replayDifference
+  runReplay
+  tapeFrame
+  tapeGround
+  tunnelFromJson
+  tunnelToJson
+@nickelm/wanderglobe/testing/weatherWorld
+  RADIUS
+  syntheticConfig
+  syntheticSource
+  weatherAt
