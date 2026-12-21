@@ -22,7 +22,7 @@ import { RETAIN, terrainEditsFor, WONDER_SITE_RADIUS } from '../src/world/edits'
 import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../src/world/farmland';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { drawnTileOf } from '../src/world/networks/fineGround';
-import { sitedWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';

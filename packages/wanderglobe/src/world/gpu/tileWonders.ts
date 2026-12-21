@@ -3,14 +3,14 @@
  * features (`graph.wonders`), sited on the eroded ground (`siteWonders`), for
  * `TileSynthOptions.wonders` and the observer's stations.
  */
-import { directionToCubeFace } from '../../../core/coords';
-import type { CubeFaceUv } from '../../../core/coords';
-import { Vec3d } from '../../../core/vec3d';
-import { siteWonders, WONDER_MAX_UNEVEN } from '../../../world/edits';
-import type { SitedWonder } from '../../../world/edits';
-import type { TileWonder } from '../../../world/gpu/tileSynth';
-import { FeatureKind } from '../../../world/graph/graph';
-import type { WorldGraph } from '../../../world/graph/graph';
+import { directionToCubeFace } from '../../core/coords';
+import type { CubeFaceUv } from '../../core/coords';
+import { Vec3d } from '../../core/vec3d';
+import { siteWonders, WONDER_MAX_UNEVEN } from '../edits';
+import type { SitedWonder } from '../edits';
+import type { TileWonder } from './tileSynth';
+import { FeatureKind } from '../graph/graph';
+import type { WorldGraph } from '../graph/graph';
 
 export function sitedWonders(
   graph: WorldGraph,

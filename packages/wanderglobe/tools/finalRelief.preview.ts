@@ -26,7 +26,7 @@ import { highestSummit, summitOnTiles } from '../src/world/geology/landformSites
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { FEATURE_KIND_NAMES, FeatureKind } from '../src/world/graph/graph';
 import type { FeatureList } from '../src/world/graph/graph';
-import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { buildWorld } from '../src/world/worldBuild';
