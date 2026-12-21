@@ -13,6 +13,13 @@
  * of the game (combat rolls, loot) may use Math.random. Core, world and history never import it.
  *
  * So far: character/controller.ts, the character controller (P-019, WP-2.21; cut from the
- * ground controller onto the engine's `KinematicBody` in WP-2.115).
+ * ground controller onto the engine's `KinematicBody` in WP-2.115); proving/, the proving ground,
+ * a test level whose ground answers the body's `BodyGround` (WP-2.143, D-813), and its
+ * training dummies; combat/, the minimal combat rules (WP-2.126, D-707, D-710, D-716): targeting,
+ * auto-attack, the global cooldown, vigor, three abilities, regeneration and death, their numbers
+ * in one table (combat/numbers.ts), rolls from rng(seed, "nornir-combat").fork(attempt), and
+ * events the page reads; wolves/, the wolves' pack rules (WP-2.127, D-708): rest, aggro, the
+ * howl and assist, chase, bite, held below a refuge, flee, leash and reset, each wolf a fighter
+ * of the combat on its own character controller, decisions from rng(seed, "nornir-wolves").
  */
 export {};

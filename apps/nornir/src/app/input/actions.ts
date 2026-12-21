@@ -28,7 +28,15 @@ export type Action =
   | 'teleport'
   | 'copyView'
   | 'collision'
+  | CombatKey
   | BookmarkAction;
+
+/**
+ * The combat bindings (P-019's reserved keys; WP-2.126, D-707): Tab cycles the hostiles ahead,
+ * Escape clears the target, 1 to 3 use the abilities. A click on a target selects it (the
+ * intent's `clicks`).
+ */
+export type CombatKey = 'targetNext' | 'clearTarget' | 'ability1' | 'ability2' | 'ability3';
 
 /** The free camera's bookmarks: a number key recalls, Shift with it stores. */
 export const BOOKMARK_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -69,6 +77,11 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   teleport: [{ key: 'KeyT' }],
   copyView: [{ key: 'KeyP' }],
   collision: [{ key: 'KeyG' }],
+  targetNext: [{ key: 'Tab' }],
+  clearTarget: [{ key: 'Escape' }],
+  ability1: [{ key: 'Digit1' }, { key: 'Numpad1' }],
+  ability2: [{ key: 'Digit2' }, { key: 'Numpad2' }],
+  ability3: [{ key: 'Digit3' }, { key: 'Numpad3' }],
   ...(Object.fromEntries(
     BOOKMARK_SLOTS.map((n) => [`bookmark${n}`, [{ key: `Digit${n}` }]]),
   ) as unknown as Record<BookmarkAction, readonly Binding[]>),
@@ -89,11 +102,19 @@ const MOVEMENT: readonly Action[] = [
   'snapback',
 ];
 
+const COMBAT_KEYS: readonly CombatKey[] = [
+  'targetNext',
+  'clearTarget',
+  'ability1',
+  'ability2',
+  'ability3',
+];
+
 /** The actions live in each context; the rest read as released there. */
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {
-  ground: [...MOVEMENT, 'jump', 'freeCamera', 'map', 'places', 'hud', 'copyView'],
-  air: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
-  swim: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
+  ground: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'freeCamera', 'map', 'places', 'hud', 'copyView'],
+  air: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
+  swim: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
   freeCamera: [
     'moveForward',
     'moveBack',

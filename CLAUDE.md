@@ -157,16 +157,17 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
   tools/         offline previews, output in tools/out/ (gitignored); browser/ launches Chromium for screenshots
   vitest.config.ts, vitest.tools.config.ts   the engine's tests and tools
 
-apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, viewer.html, effects.html, vite.config.ts
+apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, viewer.html, effects.html, proving.html (the
+               proving ground, WP-2.143), vite.config.ts
   docs/        design.md (the game, the source of truth), proposals/ (the game's)
   src/app/     the shell that becomes the game: main.ts, startScreen.ts, buildScreen.ts, debugGui.ts, timeControls.ts,
                weatherLine.ts, hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts,
                freeCamera.ts, placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
-               input layer: actions, the intent, the fixed step)
+               input layer: actions, the intent, the fixed step), proving/ (the proving ground's page)
   src/pages/   the entries of the engine's dev pages
   src/history/ the history simulation (phase 3): peoples, cultures, wars, ruins, the history record. Empty but for index.ts.
   src/game/    the game (phases 4–9): the director, characters, combat, quests. So far character/ (the character
-               controller on the engine's kinematic body).
+               controller on the engine's kinematic body) and proving/ (the proving ground's layout and ground).
   tests/       Vitest (Node)
 ```
 

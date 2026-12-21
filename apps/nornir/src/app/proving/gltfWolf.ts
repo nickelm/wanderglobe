@@ -1,0 +1,276 @@
+/**
+ * Quaternius's animated wolf (WP-2.127, D-709): the CC0 low-poly wolf of the _Ultimate Animated
+ * Animals_ pack (`apps/nornir/assets/models/wolf.glb`, listed in `assets/PROVENANCE.md`, D-698),
+ * loaded at run time with three's `GLTFLoader` and driven by an `AnimationMixer` from the wolves'
+ * rules, through the same `WolfView` as the blocky stand-in.
+ *
+ * - **The file.** One skinned mesh of 1,962 triangles on 51 joints, four flat materials (`Main`,
+ *   `Nose`, `Main_Light`, `Eyes_Black`), no textures; facing +z, 5.48 m from nose to tail in its
+ *   own units. It is scaled to `LENGTH` (1.9 m, a grey wolf's nose to tail's tip, about 0.7 m at
+ *   the shoulder beside the 1.8 m figure) and turned so its +z is the page's forward (+x).
+ * - **The light.** Its materials become the page's flat-shaded Lambert of the same colors, lit by
+ *   the page's sun and sky (D-826), one set per wolf so a hit's flash and the fade are its own.
+ * - **The clips.** Each frame a base clip from the state and the speed, cross-faded: _Walk_ under
+ *   `GALLOP_FROM` m/s and _Gallop_ above, each played faster or slower with the speed; standing,
+ *   _Idle_2_HeadLow_ for a sitter, _Eating_ for a sniffer (its nose at the ground), _Idle_2_ for a
+ *   roamer, _Idle_ for a wolf howling or at bay. Over it, once: _Attack_ for a bite, timed so its
+ *   snap lands when the rules' wind-up ends (`ATTACK_SNAP`); _Idle_HitReact1_ and _2_, in turn,
+ *   for a hit taken standing; _Death_, held on its last frame, then the fade.
+ */
+import {
+  AnimationMixer,
+  Box3,
+  Color,
+  DoubleSide,
+  Group,
+  LoopOnce,
+  Mesh,
+  MeshLambertNodeMaterial,
+  Vector3,
+} from 'three/webgpu';
+import type { AnimationAction, AnimationClip, Material, Object3D } from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { FADE, LIE, TOPPLE } from './wolfView';
+import type { WolfCue, WolfPose, WolfView } from './wolfView';
+
+/** The file under the site's base (Vite's `publicDir` is `apps/nornir/assets`). */
+export const WOLF_MODEL_PATH = 'models/wolf.glb';
+/** The wolf's length from nose to tail's tip (m). */
+export const LENGTH = 1.9;
+/** The clips the loader expects; a file missing one is refused. */
+export const WOLF_CLIPS = [
+  'Attack',
+  'Death',
+  'Eating',
+  'Gallop',
+  'Idle',
+  'Idle_2',
+  'Idle_2_HeadLow',
+  'Idle_HitReact1',
+  'Idle_HitReact2',
+  'Walk',
+] as const;
+type ClipName = (typeof WOLF_CLIPS)[number];
+
+/** The speeds (m/s) at which _Walk_ and _Gallop_ play at their own pace, at `LENGTH`. */
+const WALK_SPEED = 1.5;
+const GALLOP_SPEED = 7;
+const GALLOP_FROM = 3.8;
+/** Seconds into _Attack_ at which its jaws close. */
+const ATTACK_SNAP = 0.55;
+
+/** The loaded wolf: its scene to clone, its clips, and the scale that gives it `LENGTH`. */
+export interface WolfModel {
+  scene: Object3D;
+  clips: AnimationClip[];
+  scale: number;
+  triangles: number;
+  /** The file's size (bytes) and the time it took to fetch and parse (ms). */
+  bytes: number;
+  loadMs: number;
+}
+
+/** Fetches and parses the wolf; throws if a clip is missing. */
+export async function loadWolfModel(url: string): Promise<WolfModel> {
+  const t0 = performance.now();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`The wolf model did not load: ${res.status} ${url}`);
+  const data = await res.arrayBuffer();
+  const gltf = await new GLTFLoader().parseAsync(data, '');
+  const names = new Set(gltf.animations.map((c) => c.name));
+  const missing = WOLF_CLIPS.filter((c) => !names.has(c));
+  if (missing.length) throw new Error(`The wolf model lacks the clips ${missing.join(', ')}`);
+  const scene = gltf.scene;
+  scene.updateMatrixWorld(true);
+  const size = new Box3().setFromObject(scene).getSize(new Vector3());
+  let triangles = 0;
+  scene.traverse((o) => {
+    if (o instanceof Mesh) {
+      const g = o.geometry;
+      triangles += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    }
+  });
+  return {
+    scene,
+    clips: gltf.animations,
+    scale: LENGTH / Math.max(size.z, 1e-3),
+    triangles,
+    bytes: data.byteLength,
+    loadMs: performance.now() - t0,
+  };
+}
+
+export class GltfWolf implements WolfView {
+  readonly root = new Group();
+  readonly triangles: number;
+  private readonly topple = new Group();
+  private readonly mixer: AnimationMixer;
+  private readonly actions = new Map<ClipName, AnimationAction>();
+  private readonly materials: MeshLambertNodeMaterial[] = [];
+  private base: AnimationAction | null = null;
+  private baseName: ClipName | null = null;
+  private once: AnimationAction | null = null;
+  private onceEnds = 0;
+  private hits = 0;
+  private clock = 0;
+  private flash = 0;
+  private diedAt: number | null = null;
+  private faded = false;
+  private lastSpeed = 0;
+
+  constructor(model: WolfModel) {
+    const figure = cloneSkinned(model.scene);
+    figure.scale.setScalar(model.scale);
+    // Its +z is the page's forward, +x.
+    figure.rotation.y = Math.PI / 2;
+    figure.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const lit = (m: Material) => {
+        const color = (m as unknown as { color?: Color }).color ?? new Color(0x777777);
+        const n = new MeshLambertNodeMaterial({
+          color: color.clone(),
+          flatShading: true,
+          side: DoubleSide,
+        });
+        this.materials.push(n);
+        return n;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(lit) : lit(o.material);
+      o.castShadow = true;
+      o.receiveShadow = true;
+      // A skinned mesh's bounds are its bind pose's: never cull it on them.
+      o.frustumCulled = false;
+    });
+    this.topple.add(figure);
+    this.root.add(this.topple);
+    this.mixer = new AnimationMixer(figure);
+    for (const clip of model.clips)
+      if ((WOLF_CLIPS as readonly string[]).includes(clip.name))
+        this.actions.set(clip.name as ClipName, this.mixer.clipAction(clip));
+    this.triangles = model.triangles;
+  }
+
+  get done(): boolean {
+    return this.faded;
+  }
+
+  cue(c: WolfCue): void {
+    switch (c.type) {
+      case 'windup': {
+        // The bite: _Attack_ timed so its snap lands at the wind-up's end.
+        this.playOnce('Attack', ATTACK_SNAP / Math.max(0.1, c.duration));
+        break;
+      }
+      case 'hit':
+        this.flash = 1;
+        if (this.lastSpeed < 1.5 && !this.once)
+          this.playOnce(this.hits++ % 2 === 0 ? 'Idle_HitReact1' : 'Idle_HitReact2', 1);
+        break;
+      case 'death':
+        if (this.diedAt !== null) break;
+        this.diedAt = this.clock;
+        this.mixer.stopAllAction();
+        this.base = this.once = null;
+        {
+          const a = this.actions.get('Death')!;
+          a.reset();
+          a.setLoop(LoopOnce, 1);
+          a.clampWhenFinished = true;
+          a.play();
+        }
+        break;
+      case 'bite':
+      case 'howl':
+      case 'flee':
+        break;
+    }
+  }
+
+  update(pose: WolfPose, dt: number): void {
+    this.clock += dt;
+    this.lastSpeed = pose.speed;
+    if (this.diedAt === null) {
+      const { name, scale } = this.baseFor(pose);
+      if (name !== this.baseName) {
+        const next = this.actions.get(name)!;
+        next.reset();
+        if (this.once) next.setEffectiveWeight(0);
+        else next.fadeIn(0.25);
+        next.play();
+        this.base?.fadeOut(0.25);
+        this.base = next;
+        this.baseName = name;
+      }
+      this.base!.timeScale = scale;
+      if (this.once && this.clock >= this.onceEnds) {
+        this.once.fadeOut(0.15);
+        this.once = null;
+        // A faded-out action is disabled: start the base afresh.
+        this.base!.reset();
+        this.base!.fadeIn(0.15);
+        this.base!.play();
+      }
+    }
+    this.mixer.update(dt);
+
+    this.flash = Math.max(0, this.flash - dt / 0.18);
+    for (const m of this.materials) m.emissive.setScalar(0.5 * this.flash);
+    if (this.diedAt !== null) {
+      const t = this.clock - this.diedAt;
+      const fade = Math.max(0, (t - TOPPLE - LIE) / FADE);
+      if (fade > 0)
+        for (const m of this.materials) {
+          if (!m.transparent) {
+            m.transparent = true;
+            m.depthWrite = false;
+            m.needsUpdate = true;
+          }
+          m.opacity = Math.max(0, 1 - fade);
+        }
+      if (fade >= 1) {
+        this.faded = true;
+        this.root.visible = false;
+      }
+    }
+  }
+
+  dispose(): void {
+    this.mixer.stopAllAction();
+    for (const m of this.materials) m.dispose();
+    this.root.removeFromParent();
+  }
+
+  /** The base clip for the pose, and how fast it plays. */
+  private baseFor(pose: WolfPose): { name: ClipName; scale: number } {
+    const v = pose.speed;
+    if (v > GALLOP_FROM) return { name: 'Gallop', scale: clamp(v / GALLOP_SPEED, 0.7, 1.6) };
+    if (v > 0.25) return { name: 'Walk', scale: clamp(v / WALK_SPEED, 0.5, 2.2) };
+    if (pose.state === 'rest') {
+      if (pose.activity === 'sit') return { name: 'Idle_2_HeadLow', scale: 1 };
+      if (pose.activity === 'sniff') return { name: 'Eating', scale: 1 };
+      return { name: 'Idle_2', scale: 1 };
+    }
+    if (pose.state === 'flee') return { name: 'Idle_2_HeadLow', scale: 1 };
+    return { name: 'Idle', scale: 1 };
+  }
+
+  /** Plays `name` once over the base, which fades back when it ends. */
+  private playOnce(name: ClipName, timeScale: number): void {
+    const a = this.actions.get(name)!;
+    if (this.once && this.once !== a) this.once.fadeOut(0.08);
+    a.reset();
+    a.setLoop(LoopOnce, 1);
+    a.clampWhenFinished = false;
+    a.timeScale = timeScale;
+    a.fadeIn(0.08);
+    a.play();
+    this.base?.fadeOut(0.08);
+    this.once = a;
+    this.onceEnds = this.clock + a.getClip().duration / Math.max(0.05, timeScale) - 0.12;
+  }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}

@@ -1,0 +1,245 @@
+{
+  "name": "Proving ground",
+  "origin": { "lat": 0.5, "lon": 0.25, "elevation": 100 },
+  "half": 100,
+  "spawn": { "x": 0, "y": -14, "heading": 0 },
+  "pieces": [
+    {
+      "kind": "ramp",
+      "label": "20°",
+      "x": -24,
+      "y": 0,
+      "heading": 0,
+      "width": 6,
+      "rise": 4,
+      "angle": 0.3490659,
+      "top": 4
+    },
+    {
+      "kind": "ramp",
+      "label": "30°",
+      "x": -12,
+      "y": 0,
+      "heading": 0,
+      "width": 6,
+      "rise": 4,
+      "angle": 0.5235988,
+      "top": 4
+    },
+    {
+      "kind": "ramp",
+      "label": "40°",
+      "x": 0,
+      "y": 0,
+      "heading": 0,
+      "width": 6,
+      "rise": 4,
+      "angle": 0.6981317,
+      "top": 4
+    },
+    {
+      "kind": "ramp",
+      "label": "46°",
+      "x": 12,
+      "y": 0,
+      "heading": 0,
+      "width": 6,
+      "rise": 4,
+      "angle": 0.8028515,
+      "top": 4
+    },
+    {
+      "kind": "ramp",
+      "label": "55°",
+      "x": 24,
+      "y": 0,
+      "heading": 0,
+      "width": 6,
+      "rise": 4,
+      "angle": 0.9599311,
+      "top": 4
+    },
+
+    {
+      "kind": "box",
+      "label": "0.2 m",
+      "x": 44,
+      "y": -10,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.2
+    },
+    {
+      "kind": "box",
+      "label": "0.3 m",
+      "x": 44,
+      "y": -14,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.3
+    },
+    {
+      "kind": "box",
+      "label": "0.4 m",
+      "x": 44,
+      "y": -18,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.4
+    },
+    {
+      "kind": "box",
+      "label": "0.5 m",
+      "x": 44,
+      "y": -22,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.5
+    },
+    {
+      "kind": "box",
+      "label": "0.6 m",
+      "x": 44,
+      "y": -26,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.6
+    },
+    {
+      "kind": "box",
+      "label": "0.7 m",
+      "x": 44,
+      "y": -30,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.7
+    },
+    {
+      "kind": "box",
+      "label": "0.8 m",
+      "x": 44,
+      "y": -34,
+      "heading": 1.5707963,
+      "length": 4,
+      "width": 3,
+      "height": 0.8
+    },
+
+    {
+      "kind": "box",
+      "label": "wall 3 m",
+      "x": -44,
+      "y": -14,
+      "heading": 1.5707963,
+      "length": 1,
+      "width": 8,
+      "height": 3
+    },
+    {
+      "kind": "box",
+      "label": "1.2 m",
+      "x": -44,
+      "y": -26,
+      "heading": 1.5707963,
+      "length": 3,
+      "width": 3,
+      "height": 1.2
+    },
+
+    {
+      "kind": "ledge",
+      "label": "3 m",
+      "x": -70,
+      "y": 40,
+      "heading": 3.1415927,
+      "size": 6,
+      "height": 3,
+      "rampWidth": 3,
+      "rampAngle": 0.5235988
+    },
+    {
+      "kind": "ledge",
+      "label": "6 m",
+      "x": -55,
+      "y": 40,
+      "heading": 3.1415927,
+      "size": 6,
+      "height": 6,
+      "rampWidth": 3,
+      "rampAngle": 0.5235988
+    },
+    {
+      "kind": "ledge",
+      "label": "12 m",
+      "x": -40,
+      "y": 40,
+      "heading": 3.1415927,
+      "size": 6,
+      "height": 12,
+      "rampWidth": 3,
+      "rampAngle": 0.5235988
+    },
+
+    {
+      "kind": "ramp",
+      "label": "15° and a bump",
+      "x": 52,
+      "y": 10,
+      "heading": 0,
+      "width": 6,
+      "rise": 3,
+      "angle": 0.2617994,
+      "top": 4
+    },
+    { "kind": "bump", "label": "0.3 m", "x": 52, "y": 15.6, "height": 0.3, "radius": 0.75 },
+
+    {
+      "kind": "pool",
+      "label": "pool 2 m",
+      "x": 35,
+      "y": -55,
+      "heading": 1.5707963,
+      "length": 20,
+      "width": 10,
+      "depth": 2,
+      "beach": 8
+    },
+
+    { "kind": "trunk", "x": -10, "y": -50, "radius": 0.25, "height": 6 },
+    { "kind": "trunk", "x": -6, "y": -55, "radius": 0.35, "height": 8 },
+    { "kind": "trunk", "x": -13, "y": -58, "radius": 0.2, "height": 5 },
+    { "kind": "boulder", "x": 8, "y": -50, "radius": 1.2 },
+    { "kind": "boulder", "x": 13, "y": -57, "radius": 0.7 },
+    {
+      "kind": "dummy",
+      "label": "Straw dummy",
+      "x": -8,
+      "y": -26,
+      "heading": 0,
+      "strikesBack": false
+    },
+    {
+      "kind": "dummy",
+      "label": "Timber dummy",
+      "x": 0,
+      "y": -30,
+      "heading": 0,
+      "strikesBack": false
+    },
+    {
+      "kind": "dummy",
+      "label": "Sparring dummy",
+      "x": 9,
+      "y": -34,
+      "heading": 0,
+      "strikesBack": true
+    },
+    { "kind": "den", "label": "Wolf den", "x": 30, "y": 60, "radius": 30 }
+  ]
+}

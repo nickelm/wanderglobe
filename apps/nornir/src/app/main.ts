@@ -145,6 +145,7 @@ import type {
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
 import { FreeCamera, parseCam, viewQuery } from './freeCamera';
+import { ChaseControls } from './input/chaseControls';
 import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
@@ -524,8 +525,8 @@ async function main(): Promise<void> {
   };
   /** The walker steps at a fixed rate and is drawn between its steps. */
   const walkSteps = new FixedStep();
-  /** When the last left-drag orbit ended (ms), for the camera's follow. */
-  let orbitLeftAt = 0;
+  /** The character's controls in the chase view, the proving page's too (WP-2.121). */
+  const controls = new ChaseControls();
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
@@ -1720,29 +1721,22 @@ async function main(): Promise<void> {
     }
     if (viewParams.mode === 'walk') {
       const w = walker.input;
-      w.forward = intent.forward;
-      w.right = intent.sidestep;
-      w.turn = intent.turn;
-      w.run = intent.run;
-      if (intent.pressed.has('jump')) w.jump = true;
+      // The camera's follow is the debug panel's and F8's (D-097), kept in the browser.
+      controls.follow = viewParams.cameraFollow;
+      const steer = controls.frame(
+        intent,
+        { dt, radPerPixel: radPerPixel(), orbiting: input.orbiting },
+        walker,
+        globe.chase,
+      );
+      w.forward = steer.forward;
+      w.right = steer.sidestep;
+      w.turn = steer.turn;
+      w.run = steer.run;
+      if (steer.jump) w.jump = true;
       if (intent.pressed.has('copyView')) copyTheView();
-      const rpp = radPerPixel();
-      // Right drag: mouselook, the heading follows (first swinging to where an orbit left the
-      // camera, as in the reference game); left drag orbits the camera alone.
-      if (intent.look.dx || intent.look.dy) {
-        if (globe.chase.lookYaw !== 0) {
-          walker.turn(globe.chase.lookYaw);
-          globe.chase.lookYaw = 0;
-        }
-        walker.turn(intent.look.dx * rpp);
-        globe.chase.look(0, intent.look.dy, rpp);
-      }
-      if (intent.orbit.dx || intent.orbit.dy)
-        globe.chase.look(intent.orbit.dx, intent.orbit.dy, rpp);
-      if (intent.zoom) globe.chase.zoomBy(intent.zoom);
-      if (intent.pressed.has('resetCamera')) globe.chase.resetView();
-      if (intent.pressed.has('snapback')) {
-        viewParams.cameraFollow = viewParams.cameraFollow === 'never' ? 'moving' : 'never';
+      if (steer.followChanged) {
+        viewParams.cameraFollow = steer.followChanged;
         storeFollow(viewParams.cameraFollow);
         notice(
           viewParams.cameraFollow === 'never'
@@ -1750,21 +1744,8 @@ async function main(): Promise<void> {
             : 'Camera snapback on: it swings back behind as you move',
         );
       }
-      // An orbit left in place eases back behind the walker (the pitch stays): once it moves,
-      // or a moment after the drag ends too, or never (the debug panel's camera follow).
-      if (input.orbiting) orbitLeftAt = now;
-      const moving = w.forward !== 0 || w.right !== 0;
-      const follow =
-        viewParams.cameraFollow === 'always'
-          ? moving || now - orbitLeftAt > 1500
-          : viewParams.cameraFollow === 'moving' && moving;
-      if (!input.orbiting && follow && globe.chase.lookYaw !== 0) {
-        globe.chase.lookYaw *= Math.exp(-dt / 0.3);
-        if (Math.abs(globe.chase.lookYaw) < 1e-4) globe.chase.lookYaw = 0;
-      }
       for (let n = walkSteps.advance(dt); n > 0; n--) walker.step(walkSteps.dt);
       walker.pose(walkSteps.alpha, globe.chase.target);
-      globe.chase.lookHeld = input.orbiting;
     }
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => {

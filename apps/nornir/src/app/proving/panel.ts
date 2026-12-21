@@ -1,0 +1,97 @@
+/**
+ * The proving ground's state panel (WP-2.143): what the controller and its body report, a few
+ * times a second, in the shell's panel style (dark translucent, white monospaced text, amber for
+ * what needs the eye). Speed, the ground's slope over the footprint, whether the body stands, is
+ * in the air or was refused and why, the water's depth, the last landing, and the frame's cost.
+ */
+import type { CharacterController } from '../../game/character/controller';
+
+export interface FrameStats {
+  fps: number;
+  triangles: number;
+  pixelRatio: number;
+  /** The wolves' line (WP-2.127): how many, what they do, and their rules' time a frame. */
+  wolves?: string;
+}
+
+export class ProvingPanel {
+  readonly el: HTMLDivElement;
+  private readonly body: HTMLPreElement;
+  private readonly note: HTMLDivElement;
+  private readonly toggle: HTMLButtonElement;
+  private last = 0;
+
+  /** `base` is the patch's ground above sea level (m): the feet are shown over it. */
+  constructor(
+    parent: HTMLElement,
+    help: string,
+    private readonly base: number,
+  ) {
+    this.el = document.createElement('div');
+    this.el.className = 'pg-panel';
+    const title = document.createElement('div');
+    title.className = 'pg-title';
+    title.textContent = 'Proving ground';
+    const toggle = document.createElement('button');
+    this.toggle = toggle;
+    toggle.type = 'button';
+    toggle.textContent = '–';
+    toggle.title = 'Show or hide the readout';
+    toggle.addEventListener('click', () => (this.open = Boolean(this.body.hidden)));
+    title.appendChild(toggle);
+    this.body = document.createElement('pre');
+    const note = document.createElement('div');
+    this.note = note;
+    note.className = 'pg-help';
+    note.textContent = help;
+    this.el.append(title, this.body, note);
+    parent.appendChild(this.el);
+  }
+
+  /** Puts `row` under the title, shown whether the readout is open or folded (the wolves' buttons). */
+  addRow(row: HTMLElement): void {
+    this.el.insertBefore(row, this.body);
+  }
+
+  /** The help line (the free camera's keys while it flies). */
+  set help(text: string) {
+    if (this.note.textContent !== text) this.note.textContent = text;
+  }
+
+  /** Whether the readout and the help show (the title always does). */
+  set open(on: boolean) {
+    this.body.hidden = !on;
+    this.note.hidden = !on;
+    this.toggle.textContent = on ? '–' : '+';
+  }
+
+  /** Writes the readout, at most every 150 ms. */
+  update(now: number, c: CharacterController, stats: FrameStats): void {
+    if (now - this.last < 150 || this.body.hidden) return;
+    this.last = now;
+    const s = c.body.slopeAt(c.spot, c.height);
+    const slope = s ? `${((Math.atan(s.slope) * 180) / Math.PI).toFixed(1)}°` : '–';
+    const r = c.last;
+    const state = !c.onGround
+      ? 'in the air'
+      : r.blocked
+        ? `refused: ${r.blocked}`
+        : r.standing
+          ? 'standing'
+          : 'on the ground';
+    const water = r.water !== null ? `${r.depth.toFixed(2)} m deep` : 'dry';
+    const f = c.lastFall;
+    const fall = f ? `${f.speed.toFixed(1)} m/s (${f.height.toFixed(1)} m)` : '–';
+    const lines = [
+      `speed   ${c.speed.toFixed(2)} m/s ${c.input.run ? 'run' : 'walk'}`,
+      `slope   ${slope}`,
+      `ground  ${state}`,
+      `water   ${water}`,
+      `landing ${fall}`,
+      `feet    ${(c.height - this.base).toFixed(2)} m`,
+      `frame   ${stats.fps.toFixed(0)} fps, ${(stats.triangles / 1000).toFixed(1)}k tris, ×${stats.pixelRatio.toFixed(2)}`,
+    ];
+    if (stats.wolves) lines.push(`wolves  ${stats.wolves}`);
+    this.body.textContent = lines.join('\n');
+  }
+}

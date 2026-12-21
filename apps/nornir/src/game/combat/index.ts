@@ -1,0 +1,17 @@
+/**
+ * The slice's combat (WP-2.126, P-048 section 5, D-706, D-707, D-710, D-716): headless rules
+ * with their numbers in one table, the events their host draws, and the refusals' words.
+ */
+export { Combat, Fighter } from './combat';
+export type { CombatOptions, FighterSpec, Side, SwingSpec, SwingState } from './combat';
+export { refusalText } from './events';
+export type {
+  CombatAction,
+  CombatEvent,
+  MissReason,
+  Refusal,
+  RefusalReason,
+  TargetHow,
+} from './events';
+export { ABILITY_IDS, COMBAT } from './numbers';
+export type { AbilityId, AttackId, CombatNumbers } from './numbers';

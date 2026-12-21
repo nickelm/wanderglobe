@@ -290,7 +290,9 @@ export class InputManager {
     if (typing(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
     const actions = actionsFor(this.bindings, { key: e.code });
     if (actions.length === 0) return;
-    if (this.on && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+    // Space and the arrows would scroll the page, Tab would move the focus off the view.
+    if (this.on && (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')))
+      e.preventDefault();
     if (e.repeat || this.keys.has(e.code)) return;
     this.keys.set(e.code, actions);
     this.trigger(actions, true);

@@ -5593,3 +5593,279 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.137, (e)). `@types/three` is not a dependency, and a consumer on TypeScript before 6 also needs `@webgpu/types`. **Recommendation.** Document both in the README (done in WP-2.137; WP-2.140 carries it to the reader outside) rather than depend on them.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended.
+
+### D-822 · 2026-12-21 · holds · The 0.4 m rise until WP-2.122
+
+**Question** (WP-2.143, open question (a)). On the proving ground the 0.4 m rise is stepped at a run but refused at a walk, because the sweep's reach grows with the step's length. **Recommendation.** Keep it until WP-2.122 rules on the step (D-700).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-823 · 2026-12-21 · holds · Wading by the depth over the bed
+
+**Question** (WP-2.143, (b)). The controller's wading gate compares the floor with sea level, not with the ground's `waterLevel`. **Recommendation.** WP-2.122 replaces it with the depth over the bed from `waterLevel`.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended; WP-2.122's scope.
+
+### D-824 · 2026-12-21 · holds · The proving ground's trunks and boulders drawn before collision
+
+**Question** (WP-2.143, (c)). The trunks and boulders are drawn without collision until WP-2.119. **Recommendation.** Keep them drawn.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-825 · 2026-12-21 · holds · The proving page in the shell's build
+
+**Question** (WP-2.143, (d)). The page shares four scripts with the shell's pages: 988 kB (gzip 273) against 951 kB (gzip 260) for a build of its own. **Recommendation.** Keep the one build.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-826 · 2026-12-21 · holds · three.js's own lights on the proving ground
+
+**Question** (WP-2.143, (e)). The page lights its scene with three.js's sun, hemisphere light and fog rather than the engine's `PlanetLighting`. **Recommendation.** Keep them, for a phone's budget.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-827 · 2026-12-21 · holds · The game track's two requests to the world track
+
+**Question** (WP-2.143's handover). (1) The reference `Walker` (`/reference`) does not pass the ground's `waterLevel` (D-702) to its controller, so the proving page drives `CharacterController` itself. (2) The model library has no lit material for a plain three.js scene: `litModelMaterial` needs `PlanetLighting`, and `WalkerFigure` takes no material. **Recommendation.** (1) as a one-line fix in the next world-track package; (2) in WP-2.120's engine half, whose `EntityLayer` takes a game's meshes and materials.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+### D-828 · 2026-12-21 · holds · Out of combat means no damage dealt or taken
+
+**Question** (WP-2.126, (a). Regeneration starts after 6 s out of combat; the rules count damage dealt as well as taken. **Recommendation.** Keep, so a fighter cannot heal while hitting.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-829 · 2026-12-21 · holds · Rolls without criticals until P-004
+
+**Question** (WP-2.126, (b). A weapon roll is its damage ±10%, uniform, with no critical hits and no misses but a target that steps more than the evade slack out of reach during a wind-up. **Recommendation.** Keep until P-004 settles the roll.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-830 · 2026-12-21 · holds · Hamstring cut deals no damage
+
+**Question** (WP-2.126, (c). _Hamstring cut_ slows the target to half speed for 8 s and deals no damage. **Recommendation.** Keep for the slice; retune in WP-2.132 once wolves flee.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-831 · 2026-12-21 · holds · The auto-attack without a toggle
+
+**Question** (WP-2.126, (d). The auto-attack runs whenever a hostile target is selected, alive, ahead and in reach; its holds show in the target frame rather than as refusals. **Recommendation.** Keep; add a toggle when ranged attacks or social targets arrive.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-832 · 2026-12-21 · holds · Second wind starts the global cooldown
+
+**Question** (WP-2.126, (e). _Second wind_ starts the global cooldown and may be used at full health. **Recommendation.** Keep both; it is spent either way.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-833 · 2026-12-21 · holds · The dummies without collision
+
+**Question** (WP-2.126, (f). The proving ground's dummies have no collision with the body until WP-2.119. **Recommendation.** Keep, as D-824 keeps the trunks and boulders.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-834 · 2026-12-21 · holds · Tab is the game's in the shell too
+
+**Question** (WP-2.126, (g). The input layer's actions are shared, so Tab no longer moves the browser's focus in the shell either. **Recommendation.** Keep; the shell's panels still take the mouse.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-835 · 2026-12-21 · holds · A selection stays on a fallen dummy
+
+**Question** (WP-2.126, (h). A selection stays on a fallen dummy, and the auto-attack resumes when it rises. **Recommendation.** Keep for the proving ground; a wolf's death clears the selection as it fades (WP-2.127).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-836 · 2026-12-21 · holds · The proving page's time scale for tools only
+
+**Question** (WP-2.126, (i). `window.proving.timeScale`, under `?dev`, speeds the clock for scripted runs. **Recommendation.** Keep it for tools only.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-837 · 2026-12-21 · holds · An evade slack of 1 m
+
+**Question** (WP-2.126, (j). A blow misses if the target is more than 1 m beyond reach when it lands. **Recommendation.** Keep, as the hook for D-716's dodges.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-838 · 2026-12-21 · holds · A pluggable sight test
+
+**Question** (WP-2.126, (k). Sight is always clear on the proving ground; the rules take a sight test from the page (`Combat.sight`). **Recommendation.** WP-2.119 or WP-2.127 plugs in a line-of-sight query through the one height function; a missing engine name becomes a world-track request.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-839 · 2026-12-21 · holds · The controls document is P-019
+
+**Question** (WP-2.121, (a)). The build order, P-048 and D-699 name `docs/proposals/wow-style-controls.md`, which does not exist; the controls document is P-019 (`apps/nornir/docs/proposals/P-019-controls.md`), whose bindings WP-2.121 uses. **Recommendation.** Point the build order's references at P-019, note it here for D-699, rename nothing; P-048's quotation of the brief stays as written.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-840 · 2026-12-21 · holds · Touch steers by the stick and orbits by one finger
+
+**Question** (WP-2.121, (b)). Niklas, after playing the proving ground on an iPhone (Chrome), 2026-12-21: "I honestly think that we don't need the strafe in touch mode and instead use the joystick to turn. And the finger drag on the screen turns the camera?", and "Yes, ease the camera back behind the character". On touch only, the stick's up and down move, its sideways push turns the character at the keys' turn rate scaled by the push, with no sidestep; one finger on the view orbits the camera without turning the character; two fingers pinch the zoom; a short tap selects; once the character moves or turns by the stick, the orbit eases back behind it. **Recommendation.** Record it, superseding WP-2.143's one-finger mouselook; the keys keep A and D sidestepping (D-699).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-841 · 2026-12-21 · holds · A stick turn eases the orbit back; Q and E alone do not
+
+**Question** (WP-2.121, (c)). A turn by the touch stick counts as moving for the ease-back; a turn by Q or E alone does not, as the shell had it. **Recommendation.** Keep until the keybinding dialog's settings (WP-2.25).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-842 · 2026-12-21 · holds · Two fingers only pinch
+
+**Question** (WP-2.121, (d)). Two fingers pinch the zoom and do not orbit. **Recommendation.** Keep; one finger already orbits.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-843 · 2026-12-21 · holds · No touch button for the free camera
+
+**Question** (WP-2.121, (e)). F9's free camera is a debug key with no touch button; once detached, the stick and a finger fly it. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-844 · 2026-12-21 · holds · The proving page's own F8 key
+
+**Question** (WP-2.121, (f)). The proving page stores F8's ease-back choice under its own key, apart from the shell's `wanderglobe.cameraFollow`. **Recommendation.** Keep until WP-2.25's settings store both.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-845 · 2026-12-21 · holds · P copies a place link on the proving page
+
+**Question** (WP-2.121, (g)). P on the proving page copies an `?at=` place link rather than the shell's `cam=` view. **Recommendation.** Keep; the page has no `cam=`.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-846 · 2026-12-21 · holds · The portrait field of view reaches the chase camera
+
+**Question** (WP-2.121, (h)). WP-2.143's portrait field of view (up to 75° vertically on a phone held upright) never reached the chase camera, which kept the rig's 50°; WP-2.121 passes it on, so an upright phone now shows more above and below. **Recommendation.** Keep; it is what WP-2.143 meant.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-847 · 2026-12-21 · holds · A right click selects nothing yet
+
+**Question** (WP-2.121, (i)). A right click selects nothing; P-019's _right interacts_ waits for something to interact with. **Recommendation.** Keep until WP-2.129 or later brings one.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-848 · 2026-12-21 · holds · R stays the proving page's reset
+
+**Question** (WP-2.121, (j)). R is the proving page's own key, outside the input layer's actions. **Recommendation.** Keep; it is a test level's reset.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-849 · 2026-12-21 · holds · The shell's free-camera touch controls and a blur
+
+**Question** (WP-2.121, (k)). The shell's touch controls for the free camera (`touchControls.ts`) do not let go on a blur. **Recommendation.** A one-line fix when the shell's walk gets touch controls, not in WP-2.121.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-850 · 2026-12-21 · holds · The wolves on the proving ground before WP-2.122
+
+**Question** (WP-2.121's handover). D-816 puts WP-2.122 after WP-2.121 on the game track, but WP-2.122 needs the world track's WP-2.118 and WP-2.119 on `main`, several packages away, so the game track would idle. **Options.** (a) WP-2.127, the wolves, on the proving ground first: blocky stand-in wolves in packs on WP-2.126's combat, with aggro, chase, bite, flee and leash, the ramps, ledges and pool as the refuges; routing round obstacles waits for the walkability field (WP-2.123), the animated wolf for WP-2.120, and the village's packs for WP-2.125; (b) WP-2.130, saving and loading, which depends on nothing open. **Recommendation.** (a).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended: the game track runs WP-2.127 on the proving ground next, then WP-2.122 once WP-2.118 and WP-2.119 are on `main`; D-816's order otherwise holds.
+
+### D-851 · 2026-12-21 · holds · A pack's balance on the proving ground
+
+**Question** (WP-2.127, (a). With D-708's numbers a scripted player who stands and fights back always wins: a pack of two leaves it above 80% of its health, a pack of four above a third. Neither kills a standing player that fights back. **Recommendation.** Keep for the proving ground; retune the bite, the flight and the packs in WP-2.132 against a human's fights.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-852 · 2026-12-21 · holds · The wolf's bite
+
+**Question** (WP-2.127, (b). The bite reaches 1 m between the bodies, in a front arc of 120°, after a wind-up of 0.5 s (the sparring dummy's). **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-853 · 2026-12-21 · holds · A pack that cannot reach its target
+
+**Question** (WP-2.127, (c). Without routing, a held wolf backs off to 5 m and circles at 3 m/s, retries every 4 s or when the target moves 2 m, and the pack gives up after 20 s held in all; home, it looks again only after 10 s. **Recommendation.** Keep until WP-2.123's routing replaces the hold.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-854 · 2026-12-21 · holds · A target out of sight
+
+**Question** (WP-2.127, (d). A wolf keeps a target out of its sight while within 26 m; otherwise a wolf under a ledge's lip would lose the player above it. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-855 · 2026-12-21 · holds · No seeking of a way round a refuge
+
+**Question** (WP-2.127, (e). The chase is a straight line, so a wolf does not seek the ledge's ramp or another climbable slope behind a refuge. **Recommendation.** Keep; WP-2.123's routing finds them.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-856 · 2026-12-21 · holds · Striking from a refuge
+
+**Question** (WP-2.127, (f). A player on the 3 m ledge's edge can still strike a wolf at its foot within reach, while the wolves' 1 m bite cannot reach up. **Recommendation.** Keep; a refuge is meant to be safe, and the wolves back off to 5 m.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-857 · 2026-12-21 · holds · A running wolf's step
+
+**Question** (WP-2.127, (g). A wolf at a run can step a 0.3 m box, since the body's sweep allows a rise of the step plus the distance times the climb (D-822). **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-858 · 2026-12-21 · holds · No collision between wolves and the player
+
+**Question** (WP-2.127, (h). Wolves collide neither with the player nor with each other; the slots keep them apart, and a glTF wolf's head can overlap the player's legs by a few centimeters. **Recommendation.** Keep until WP-2.119's bodies, or set the capsule at the forequarters.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-859 · 2026-12-21 · holds · One fight at a time on the proving ground
+
+**Question** (WP-2.127, (i). Spawning a pack replaces any other on the proving ground, and R and _Reset_ put the wolves back at the den. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-860 · 2026-12-21 · holds · The glTF wolf by default
+
+**Question** (WP-2.127, (j). Quaternius's CC0 wolf (`apps/nornir/assets/models/wolf.glb`) is the proving page's default figure and the blocky stand-in its fallback (`?wolf=blocky`, and when the model fails to load), both behind the `WolfView` interface ready for WP-2.120's entity layer. The model has no howl clip, so the howler holds _Idle_. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-861 · 2026-12-21 · holds · GLTFLoader in the shared chunk
+
+**Question** (WP-2.127, (k). `GLTFLoader` pulls 34.9 kB of three's core (gzip 10.2 kB) into the chunk the shell shares with the proving page. **Recommendation.** Accept; split it out with a manual chunk if the shell's load comes to matter.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-862 · 2026-12-21 · holds · The provenance file ships with the site
+
+**Question** (WP-2.127, (l). With `apps/nornir/assets/` as Vite's public folder, `PROVENANCE.md` ships with the site. **Recommendation.** Keep; it is the license record.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-863 · 2026-12-21 · holds · The wolves' rules step at 1/60 s
+
+**Question** (WP-2.127, (m). The wolves' rules step at a fixed 1/60 s, apart from the player's 1/120 s, and are drawn between steps. **Recommendation.** Keep; half the cost.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-864 · 2026-12-21 · holds · The wolves' sight on the proving ground only
+
+**Question** (WP-2.127, (n). The wolves' line of sight is the proving ground's (`provingSight`, sampling the page's ground); the real world needs a line-of-sight query through the one height function from the world track (D-838). **Recommendation.** Keep; the world track builds the query.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-865 · 2026-12-21 · holds · The world track's new order: the fine relief first, publishing last
+
+**Question.** D-816 runs the world track through four packages of publishing (WP-2.144, WP-2.139 to WP-2.141) before the slice's engine packages, while the ground still lacks its fine relief (`TODO.md`, Known Gaps, _Fine-scale variation_: "It feels like we are just interpolating between big values") and the game track waits on WP-2.118 and WP-2.119. Nothing waits on a release to npm. **Recommendation.** World track: WP-2.138 (in build); WP-2.145, the fine relief at 6 to 50 m by kind of ground (D-867); WP-2.118 and WP-2.119, built on the final ground, for the game track's WP-2.122; WP-2.15, the landform stamps on slopes, rock and sand; WP-2.32, the meso relief, once the G14 is back, since its budget must hold there (D-315); then WP-2.144, WP-2.139, WP-2.140 and WP-2.141; then WP-2.123, WP-2.124 and the engine half of WP-2.120. The game track's order stands (D-816, D-850, D-866).
+
+**Decided** 2026-12-21 (Niklas: "Yes to all your recommendations: 1 and 2 good. 3 and 4 good. 5 and 6 too. G14 on Monday night next week (a full week from today)."). Holds as recommended; amends D-816's world track. Niklas has the G14 again on the evening of 2026-12-28; until then packages are signed off on headless evidence and their G14 checks wait in `TODO.md`'s Known Gaps (D-816).
+
+### D-866 · 2026-12-21 · holds · The game track takes WP-2.130 while WP-2.122 waits
+
+**Question.** After WP-2.127 the game track's next package, WP-2.122, needs WP-2.118 and WP-2.119 on `main` (D-850), two world packages away. **Recommendation.** WP-2.130, saving and loading, which depends on nothing open: the versioned `game` field with what exists today (health, vigor), its migration, one slot per attempt, no save in a fight, the autosave and the quiet after a load; the challenge's state, the exploration chunks and the director's clocks join the field with their packages (WP-2.125, WP-2.129, WP-2.128). On the proving ground first, so it can be tried on a phone, and in the shell.
+
+**Decided** 2026-12-21 (Niklas: "Yes to all your recommendations: 1 and 2 good. 3 and 4 good. 5 and 6 too. G14 on Monday night next week (a full week from today)."). Holds as recommended.
+
+### D-867 · 2026-12-21 · holds · The fine relief at 6 to 50 m, by kind of ground
+
+**Question.** D-175 stops the render detail at level 9's octaves (100 and 50 m), so levels 10 to 12 (12, 6 and 3 m between vertices) refine a smooth surface; it left the finer scales to the micro-relief by terrain type (WP-2.15, rescoped to stamps by D-312) and the meso band (WP-2.32), not to uniform noise. Niklas on the G14 (2026-12-18): "there is little high-frequency variation in the world". **Recommendation.** A package of its own, WP-2.145: the band from 6 to 50 m, at 0.2 to 4 m of amplitude, drawn on the vertices levels 10 to 12 already have, with a character and amplitude per kind of ground read from the layers the detail kernel holds (Rule 13: the rock and its strata, the landform masks and the slope, gated by climate where it applies, damped by surface character): stepped ledges and ribs on bare rock along the strata, lumps on scree and talus, hummocks on moraine and till, tussocks and peat hummocks on moor, pits and clints on limestone, ripples and small ridges on sand by the wind, terracettes along the contour on soil slopes, and almost nothing on floodplains, wetlands, fields and the grounds of settlements. It enters the edit stack's high band (D-662), so roads, pads, terraces and channels keep their shape; it is a named layer of the ground profile (D-814) that switches off; a `GENERATOR_VERSION` bump; the contract's sampled heights may move, and their digests move only with Niklas's approval at sign-off. Cheap: no new vertices, a few octaves in the detail kernel and its twin.
+
+**Decided** 2026-12-21 (Niklas: "Yes to all your recommendations: 1 and 2 good. 3 and 4 good. 5 and 6 too. G14 on Monday night next week (a full week from today)."). Holds as recommended; amends D-175 (its rule of uniform octaves stays retired: the new band is shaped per kind of ground).

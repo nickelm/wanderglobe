@@ -59,6 +59,9 @@ export default defineConfig(({ command, isPreview }) => ({
   // server and Vitest stay at the root; `vite preview` serves the build under its base.
   base: command === 'build' || isPreview ? '/wanderglobe/' : '/',
   cacheDir: viteCacheDir(import.meta.dirname),
+  // Nornir's run-time assets (D-698, listed in assets/PROVENANCE.md), served from the site's base
+  // as they lie (the proving page's wolf at `models/wolf.glb`, WP-2.127).
+  publicDir: join(import.meta.dirname, 'assets'),
   plugins: [keepDocsOutOfBuild()],
   // The engine's source, in the browser and in Node (Vitest), ahead of Vite's own conditions.
   resolve: { conditions: [SOURCE, ...defaultClientConditions] },
@@ -71,12 +74,14 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // WebGPU-only project: every supported browser handles modern syntax and top-level await.
     target: 'esnext',
-    // Three pages: the shell, the model viewer and the effects sandbox.
+    // Four pages: the shell, the model viewer, the effects sandbox and the proving ground
+    // (WP-2.143), which loads only the engine modules it uses (the engine's `sideEffects`, D-790).
     rollupOptions: {
       input: {
         main: join(import.meta.dirname, 'index.html'),
         viewer: join(import.meta.dirname, 'viewer.html'),
         effects: join(import.meta.dirname, 'effects.html'),
+        proving: join(import.meta.dirname, 'proving.html'),
       },
     },
     // three/webgpu alone is ~850 kB minified.

@@ -1,0 +1,315 @@
+/**
+ * The proving ground's interim fight interface (WP-2.126, D-713): until WP-2.131 brings the
+ * slice's own interface, the fight is shown in the shell's panel style (dark translucent, white
+ * monospaced text, amber for what needs the eye, square corners).
+ *
+ * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
+ *   health, distance, what the auto-attack waits for, a slow and its seconds, and whether it
+ *   fights back. The × clears the target, as Escape does.
+ * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
+ *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
+ *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
+ * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
+ * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them.
+ * - **A fall.** _You have fallen_ and a _Rise_ button.
+ */
+import type { Vec3d } from '@nickelm/wanderglobe/core';
+import { ABILITY_IDS } from '../../game/combat';
+import type { AbilityId, Combat, CombatEvent, SwingState } from '../../game/combat';
+
+export interface HudActions {
+  ability(a: AbilityId): void;
+  tab(): void;
+  clear(): void;
+  rise(): void;
+}
+
+/** Where a planet-centered point (m) lands on the screen (CSS px), null behind the eye. */
+export type Projector = (p: Readonly<Vec3d>) => { x: number; y: number } | null;
+
+interface Float {
+  el: HTMLDivElement;
+  id: string;
+  born: number;
+}
+
+const FLOAT_LIFE = 1.1;
+const REFUSAL_LIFE = 2;
+
+const SWING_WORDS: Record<SwingState, string> = {
+  swinging: 'attacking',
+  none: '',
+  targetDead: 'down',
+  notHostile: 'not an enemy',
+  sight: 'out of sight',
+  range: 'out of reach',
+  facing: 'not in front',
+  dead: '',
+};
+
+export class FightHud {
+  readonly el: HTMLDivElement;
+  /** Every refusal shown, oldest first, for the browser tools (`?dev`). */
+  readonly refusalLog: { time: number; action: string; reason: string; text: string }[] = [];
+  private readonly playerHealth: Bar;
+  private readonly playerVigor: Bar;
+  private readonly combatFlag: HTMLDivElement;
+  private readonly targetFrame: HTMLDivElement;
+  private readonly targetName: HTMLDivElement;
+  private readonly targetHealth: Bar;
+  private readonly targetLine: HTMLDivElement;
+  private readonly buttons = new Map<AbilityId, AbilityButton>();
+  private readonly refusal: HTMLDivElement;
+  private refusalAt = -Infinity;
+  private readonly fallen: HTMLDivElement;
+  private readonly floats: Float[] = [];
+  private readonly floatLayer: HTMLDivElement;
+
+  constructor(
+    parent: HTMLElement,
+    private readonly combat: Combat,
+    private readonly playerId: string,
+    actions: HudActions,
+    touch: boolean,
+  ) {
+    this.el = div('pg-fight' + (touch ? ' pg-fight-touch' : ''));
+    parent.appendChild(this.el);
+
+    const frames = div('pg-frames');
+    const me = div('pg-unit');
+    const meName = div('pg-unit-name');
+    meName.textContent = 'You';
+    this.combatFlag = div('pg-flag');
+    meName.appendChild(this.combatFlag);
+    this.playerHealth = new Bar('pg-health');
+    this.playerVigor = new Bar('pg-vigor');
+    me.append(meName, this.playerHealth.el, this.playerVigor.el);
+
+    this.targetFrame = div('pg-unit pg-target');
+    const head = div('pg-unit-name');
+    this.targetName = div('');
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'pg-close';
+    close.textContent = '×';
+    close.title = 'Clear the target (Escape)';
+    close.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      actions.clear();
+    });
+    head.append(this.targetName, close);
+    this.targetHealth = new Bar('pg-health pg-foe');
+    this.targetLine = div('pg-unit-line');
+    this.targetFrame.append(head, this.targetHealth.el, this.targetLine);
+    this.targetFrame.hidden = true;
+    frames.append(me, this.targetFrame);
+
+    const bar = div('pg-bar');
+    ABILITY_IDS.forEach((id, i) => {
+      const a = combat.n.abilities[id];
+      const b = new AbilityButton(String(i + 1), a.name, a.vigor > 0 ? `${a.vigor}` : '', () =>
+        actions.ability(id),
+      );
+      this.buttons.set(id, b);
+      bar.appendChild(b.el);
+    });
+    const tab = new AbilityButton('Tab', 'Target', '', () => actions.tab());
+    tab.el.classList.add('pg-tab');
+    bar.appendChild(tab.el);
+
+    this.refusal = div('pg-refusal');
+    this.floatLayer = div('pg-floats');
+
+    this.fallen = div('pg-fallen');
+    const words = div('');
+    words.textContent = 'You have fallen';
+    const rise = document.createElement('button');
+    rise.type = 'button';
+    rise.textContent = 'Rise (R)';
+    rise.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      actions.rise();
+    });
+    this.fallen.append(words, rise);
+    this.fallen.hidden = true;
+
+    this.el.append(frames, bar, this.refusal, this.floatLayer, this.fallen);
+  }
+
+  /** Reads the rules' events: refusals, and the numbers that float. */
+  events(list: readonly CombatEvent[], now: number): void {
+    for (const e of list) {
+      switch (e.type) {
+        case 'refused':
+          if (e.id !== this.playerId) break;
+          this.refusal.textContent = e.text;
+          this.refusalAt = now;
+          this.refusalLog.push({ time: e.time, action: e.action, reason: e.reason, text: e.text });
+          break;
+        case 'hit':
+          this.float(e.target, `${e.amount}`, e.target === this.playerId ? 'hurt' : 'dealt', now);
+          break;
+        case 'heal':
+          if (e.amount >= 0.5) this.float(e.target, `+${Math.round(e.amount)}`, 'heal', now);
+          break;
+        case 'slow':
+          this.float(e.target, 'Slowed', 'slow', now);
+          break;
+        case 'miss':
+          if (e.reason === 'evaded') this.float(e.target, 'Missed', 'miss', now);
+          break;
+      }
+    }
+  }
+
+  /** Redraws the frames, the bar, the refusal and the numbers; `now` in the page's seconds. */
+  update(now: number, project: Projector): void {
+    const c = this.combat;
+    const me = c.get(this.playerId);
+    this.playerHealth.set(me.health, me.spec.health);
+    this.playerVigor.set(me.vigor, c.n.vigor.max);
+    this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
+    this.fallen.hidden = !me.dead;
+
+    const t = me.target === null ? null : c.get(me.target);
+    this.targetFrame.hidden = t === null;
+    if (t) {
+      this.targetName.textContent = t.name;
+      this.targetHealth.set(t.health, t.spec.health);
+      const parts = [`${c.distance(me, t).toFixed(1)} m`];
+      const s = SWING_WORDS[c.swingState(this.playerId)];
+      if (s) parts.push(s);
+      const slow = t.slowUntil - c.time;
+      if (slow > 0) parts.push(`slowed ${Math.ceil(slow)} s`);
+      if (t.target === this.playerId && !t.dead) parts.push('fights back');
+      setText(this.targetLine, parts.join(' · '));
+    }
+
+    for (const [id, b] of this.buttons) {
+      const r = c.check(this.playerId, id);
+      const left = c.cooldown(this.playerId, id);
+      const total = Math.max(c.n.globalCooldown, c.n.abilities[id].cooldown);
+      b.cooldown(left, left > c.n.globalCooldown ? c.n.abilities[id].cooldown : total);
+      const reason = r?.reason;
+      b.el.classList.toggle('pg-short', reason === 'vigor' || reason === 'dead');
+      b.el.classList.toggle(
+        'pg-out',
+        reason === 'range' ||
+          reason === 'facing' ||
+          reason === 'noTarget' ||
+          reason === 'targetDead' ||
+          reason === 'sight',
+      );
+    }
+
+    const age = now - this.refusalAt;
+    this.refusal.style.opacity =
+      age < REFUSAL_LIFE ? String(Math.min(1, (REFUSAL_LIFE - age) * 2)) : '0';
+
+    for (let i = this.floats.length - 1; i >= 0; i--) {
+      const f = this.floats[i];
+      const a = (now - f.born) / FLOAT_LIFE;
+      if (a >= 1) {
+        f.el.remove();
+        this.floats.splice(i, 1);
+        continue;
+      }
+      const who = c.fighters.get(f.id);
+      // A wolf that has left the fight takes its numbers with it.
+      if (!who) {
+        f.el.remove();
+        this.floats.splice(i, 1);
+        continue;
+      }
+      const head = who.feet.clone().addScaled(who.up, who.spec.height + 0.35);
+      const at = project(head);
+      if (!at) {
+        f.el.style.visibility = 'hidden';
+        continue;
+      }
+      f.el.style.visibility = 'visible';
+      f.el.style.transform = `translate(${at.x}px, ${at.y - 48 * a}px) translate(-50%, -100%)`;
+      f.el.style.opacity = String(a < 0.6 ? 1 : (1 - a) / 0.4);
+    }
+  }
+
+  private float(id: string, text: string, kind: string, now: number): void {
+    const el = div(`pg-float pg-${kind}`);
+    el.textContent = text;
+    // Numbers that come together stack a little.
+    const same = this.floats.filter((f) => f.id === id && now - f.born < 0.3).length;
+    el.style.marginTop = `${-18 * same}px`;
+    this.floatLayer.appendChild(el);
+    this.floats.push({ el, id, born: now });
+    while (this.floats.length > 24) this.floats.shift()!.el.remove();
+  }
+}
+
+class Bar {
+  readonly el: HTMLDivElement;
+  private readonly fill: HTMLDivElement;
+  private readonly text: HTMLDivElement;
+  private last = '';
+
+  constructor(cls: string) {
+    this.el = div(`pg-meter ${cls}`);
+    this.fill = div('pg-meter-fill');
+    this.text = div('pg-meter-text');
+    this.el.append(this.fill, this.text);
+  }
+
+  set(v: number, max: number): void {
+    const label = `${Math.round(v)} / ${max}`;
+    if (label === this.last) return;
+    this.last = label;
+    this.fill.style.width = `${(100 * Math.max(0, Math.min(1, v / max))).toFixed(1)}%`;
+    this.text.textContent = label;
+  }
+}
+
+class AbilityButton {
+  readonly el: HTMLButtonElement;
+  private readonly sweep: HTMLDivElement;
+  private readonly secs: HTMLDivElement;
+  private lastSecs = '';
+
+  constructor(key: string, name: string, cost: string, act: () => void) {
+    this.el = document.createElement('button');
+    this.el.type = 'button';
+    this.el.className = 'pg-ability';
+    const k = div('pg-key');
+    k.textContent = key;
+    const n = div('pg-name');
+    n.textContent = name;
+    const c = div('pg-cost');
+    c.textContent = cost;
+    this.sweep = div('pg-sweep');
+    this.secs = div('pg-secs');
+    this.el.append(this.sweep, k, n, c, this.secs);
+    this.el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      act();
+    });
+  }
+
+  /** `left` seconds of a cooldown of `total` seconds. */
+  cooldown(left: number, total: number): void {
+    const k = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
+    this.sweep.style.height = `${(100 * k).toFixed(1)}%`;
+    const s = left > 0.05 ? (left >= 10 ? `${Math.ceil(left)}` : left.toFixed(1)) : '';
+    if (s !== this.lastSecs) {
+      this.lastSecs = s;
+      this.secs.textContent = s;
+    }
+  }
+}
+
+function div(cls: string): HTMLDivElement {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  return d;
+}
+
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}

@@ -1,0 +1,395 @@
+/**
+ * The proving ground's page (`proving.html`, WP-2.143, P-050, D-813): Nornir's character on the
+ * proving ground's test pieces, drawn with WebGPU, on the input layer and, on a touch screen, the
+ * page's touch controls. No world: no generation, no worker, no IndexedDB, so it opens at once,
+ * on a phone too.
+ *
+ * Keys and mouse as in the shell's walk, through the same code (`ChaseControls`, D-090, P-019,
+ * D-699, WP-2.121): W/S forward and back, A/D sidestep, Q/E or the arrows turn, Space jumps,
+ * Shift toggles walk and run, Num Lock or a side button runs on until W or S; a left drag orbits
+ * the camera, a right drag turns the character and tilts the camera, both buttons run forward,
+ * the wheel zooms, Backspace puts the camera back behind, F8 switches the orbit's snapback. F9
+ * detaches the free camera and brings it back (`ProvingCameras`; T there brings the character to
+ * it). P copies a link that opens the page where the character (or the free camera) stands. R (or
+ * the Reset button) puts the character back at the start, and stands it up again if it has
+ * fallen. On a touch screen: the stick moves and turns, one finger on the view orbits the camera,
+ * two pinch the zoom.
+ *
+ * The fight (WP-2.126): three training dummies south of the start. Tab cycles the ones ahead, a
+ * click or a tap selects one, Escape (or the target frame's ×) clears; 1, 2 and 3 (or the bar's
+ * buttons) use _Strike_, _Hamstring cut_ and _Second wind_. The sparring dummy hits back.
+ *
+ * The wolves (WP-2.127): the panel's buttons start a pack of 2, 3 or 4 resting at the den north
+ * of the ramps (× takes it away); walk within 18 m in its sight and it comes. Tab, a click or a
+ * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
+ * are refuges. R puts the packs back at the den with the character at the start.
+ *
+ * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
+ * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
+ * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
+ * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den;
+ * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
+ * tools a handle (`window.proving`).
+ */
+import './proving.css';
+import { WebGPURenderer } from 'three/webgpu';
+import { DEG } from '@nickelm/wanderglobe/core';
+import {
+  isOnWebGpuBackend,
+  probeWebGpu,
+  requestRendererDevice,
+  showFatalError,
+  showWebGpuRequired,
+} from '@nickelm/wanderglobe/render';
+import { ProvingGround } from '../../game/proving';
+import { ChaseControls } from '../input/chaseControls';
+import type { CameraFollow } from '../input/chaseControls';
+import { InputManager } from '../input/inputManager';
+import { hasTouch } from '../touchControls';
+import { PROVING_RIG, ProvingCameras } from './cameras';
+import { ProvingFight } from './fight';
+import { ProvingPanel } from './panel';
+import { ProvingPlayer } from './player';
+import { ProvingScene } from './scene';
+import { ProvingTouch } from './touch';
+import { BlockyWolf } from './blockyWolf';
+import type { WolfModel } from './gltfWolf';
+import { ProvingWolves } from './provingWolves';
+
+const HELP_KEYS =
+  'W S move · A D sidestep · Q E turn · Space jump · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
+const HELP_FREE =
+  'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
+const HELP_TOUCH =
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select';
+/** Where the snapback's choice is kept in the browser (the shell keeps its own). */
+const FOLLOW_KEY = 'nornir.proving.cameraFollow';
+
+async function start(): Promise<void> {
+  const query = new URLSearchParams(location.search);
+  // The adapter and device as the shell's engine takes them (`Engine.probe`, `Engine.create`):
+  // the high-performance adapter, its own limits, every feature it offers.
+  const probe = await probeWebGpu();
+  if ('problem' in probe) {
+    showWebGpuRequired(probe.problem);
+    return;
+  }
+  const device = await requestRendererDevice(probe.adapter, probe.limits);
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pg-view';
+  document.body.appendChild(canvas);
+  const renderer = new WebGPURenderer({ canvas, device, antialias: true });
+  await renderer.init();
+  // WebGPURenderer falls back to WebGL 2 without saying so (Rule 7).
+  if (!isOnWebGpuBackend(renderer)) {
+    renderer.dispose();
+    canvas.remove();
+    showWebGpuRequired('The renderer fell back to WebGL 2: WebGPU is not available here.');
+    return;
+  }
+
+  const touchOn = query.has('touch') ? query.get('touch') !== '0' : hasTouch();
+  const shadow = Number(query.get('shadow')) || (touchOn ? 1024 : 2048);
+  const ground = new ProvingGround();
+  const scene = new ProvingScene(renderer, ground, shadow);
+  const player = new ProvingPlayer(ground);
+  const storage = () => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  };
+  const cameras = new ProvingCameras(ground, PROVING_RIG, storage);
+  const chase = cameras.chase;
+  const controls = new ChaseControls();
+  try {
+    const kept = storage()?.getItem(FOLLOW_KEY);
+    if (kept === 'always' || kept === 'moving' || kept === 'never') controls.follow = kept;
+  } catch {
+    // No storage: the default follow.
+  }
+  const storeFollow = (f: CameraFollow) => {
+    try {
+      storage()?.setItem(FOLLOW_KEY, f);
+    } catch {
+      // Kept for this visit only.
+    }
+  };
+
+  const at = (query.get('at') ?? '').split(',').map(Number);
+  const spawn =
+    at.length === 3 && at.every(Number.isFinite)
+      ? { x: at[0], y: at[1], heading: at[2] * DEG }
+      : ground.layout.spawn;
+  const number = (k: string, fallback: number) => {
+    const v = Number(query.get(k));
+    return query.has(k) && Number.isFinite(v) ? v : fallback;
+  };
+  const input = new InputManager({ window, element: canvas, document });
+  let fight: ProvingFight | null = null;
+  let resetWolves = () => {};
+  const reset = () => {
+    resetWolves();
+    cameras.attach();
+    input.rightButtonOnly = false;
+    player.place(spawn.x, spawn.y, spawn.heading);
+    chase.resetView();
+    chase.reset();
+    fight?.revive();
+  };
+  fight = new ProvingFight(
+    ground,
+    scene.camera,
+    { seed: number('seed', 1983), attempt: number('attempt', 1), touch: touchOn },
+    reset,
+  );
+  scene.scene.add(fight.view.group);
+  scene.extras.push(fight.view);
+
+  // The wolves (WP-2.127): the blocky stand-in until Quaternius's wolf has loaded, or always
+  // under `?wolf=blocky`.
+  const wolves = new ProvingWolves(
+    ground,
+    fight.combat,
+    { seed: number('seed', 1983), attempt: number('attempt', 1) },
+    () => new BlockyWolf(),
+  );
+  fight.wolves = wolves;
+  fight.view.rootOf = (id) => wolves.rootOf(id);
+  scene.scene.add(wolves.group);
+  scene.extras.push(wolves);
+  let wolfModel: WolfModel | null = null;
+  let wolfModelError: string | null = null;
+  if (query.get('wolf') !== 'blocky') {
+    // Its own script, fetched after the page has opened: the loader and the file.
+    import('./gltfWolf')
+      .then(async ({ GltfWolf, loadWolfModel, WOLF_MODEL_PATH }) => {
+        const m = await loadWolfModel(`${import.meta.env.BASE_URL}${WOLF_MODEL_PATH}`);
+        wolfModel = m;
+        wolves.setFactory(() => new GltfWolf(m), 'gltf');
+      })
+      .catch((err: unknown) => {
+        // The stand-in stays.
+        wolfModelError = err instanceof Error ? err.message : String(err);
+        console.warn(wolfModelError);
+      });
+  }
+  reset();
+
+  resetWolves = () => wolves.reset();
+
+  const touch = new ProvingTouch(canvas);
+  touch.visible = touchOn;
+  const help = touchOn ? HELP_TOUCH : HELP_KEYS;
+  const panel = new ProvingPanel(document.body, help, ground.elevation);
+  // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
+  if (touchOn && window.innerWidth < 1000) panel.open = false;
+  // The wolves' buttons: a pack of 2, 3 or 4 at the den, or none.
+  const wolfRow = document.createElement('div');
+  wolfRow.className = 'pg-wolves';
+  const wolfLabel = document.createElement('span');
+  wolfLabel.textContent = 'Wolves';
+  wolfRow.appendChild(wolfLabel);
+  const wolfButton = (text: string, title: string, act: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      act();
+    });
+    wolfRow.appendChild(b);
+  };
+  for (const n of [2, 3, 4])
+    wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
+  wolfButton('×', 'No wolves', () => wolves.clear());
+  panel.addRow(wolfRow);
+  const startPack = Number(query.get('wolves'));
+  if (startPack >= 2 && startPack <= 4) wolves.spawn(startPack);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
+  });
+  /** The free camera's line (speed, place, collision) and the toggles' notices. */
+  const line = document.createElement('div');
+  line.className = 'pg-line';
+  line.hidden = true;
+  document.body.appendChild(line);
+  let noticeUntil = 0;
+  const notice = (text: string, now: number) => {
+    line.textContent = text;
+    line.hidden = false;
+    noticeUntil = now + 2000;
+  };
+  /** Copies a link that opens the page with the character at local (x, y), facing `heading`. */
+  const copyPlace = (x: number, y: number, heading: number, now: number) => {
+    const url = new URL(location.href);
+    const deg = (((heading / DEG) % 360) + 360) % 360;
+    url.searchParams.set('at', `${x.toFixed(1)},${y.toFixed(1)},${deg.toFixed(0)}`);
+    const text = url.toString();
+    try {
+      void navigator.clipboard?.writeText(text).catch(() => undefined);
+    } catch {
+      // No clipboard (an insecure origin): the link shows in the line all the same.
+    }
+    if (!cameras.detached) notice(`place copied: ${text}`, now);
+  };
+
+  // A phone held upright: the vertical field of view widens (to 75° at most) so the view keeps
+  // about 55° across, rather than the rig's 50° up and down and a slit across.
+  const resize = () => {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    PROVING_RIG.fov = Math.min(
+      75 * DEG,
+      Math.max(50 * DEG, 2 * Math.atan(Math.tan(27.5 * DEG) / aspect)),
+    );
+    // The camera copies the rig's field of view only when made: hand it the new one.
+    chase.fov = PROVING_RIG.fov;
+    scene.resize(window.innerWidth, window.innerHeight);
+  };
+  window.addEventListener('resize', resize);
+  resize();
+
+  let last = performance.now();
+  /** The page's clock against real time: the browser tools slow it to catch a wind-up (`?dev`). */
+  let timeScale = 1;
+  let fps = 60;
+  const frame = (now: number) => {
+    const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    const dt = real * timeScale;
+    last = now;
+    if (real > 0) fps += (1 / real - fps) * Math.min(1, real * 2);
+    const c = player.controller;
+    const intent = input.sample(cameras.detached ? 'freeCamera' : c.onGround ? 'ground' : 'air');
+    const t = touch.take();
+    if (t.reset) reset();
+    if (intent.pressed.has('freeCamera') && cameras.mode !== 'returning') {
+      cameras.toggle();
+      // The free camera looks on the right button alone (D-097).
+      input.rightButtonOnly = cameras.detached;
+    }
+    const rpp = chase.fov / Math.max(1, window.innerHeight);
+    if (!cameras.detached) {
+      // The character's controls, as the shell's walk; fallen, it lies still until it rises.
+      const s = controls.frame(
+        intent,
+        { dt, radPerPixel: rpp, orbiting: input.orbiting, touch: t, still: fight.playerDead },
+        c,
+        chase,
+      );
+      c.input.forward = s.forward;
+      c.input.sidestep = s.sidestep;
+      c.input.turn = s.turn;
+      c.input.run = s.run;
+      if (s.jump) c.input.jump = true;
+      // The touch stick pushed up or down takes over from autorun, as W and S do.
+      if (t.forward !== 0) input.autorun = false;
+      if (s.followChanged) {
+        storeFollow(s.followChanged);
+        notice(
+          s.followChanged === 'never'
+            ? 'Camera snapback off'
+            : 'Camera snapback on: it swings back behind as you move',
+          now,
+        );
+      }
+      if (intent.pressed.has('copyView')) {
+        const p = ground.local(c.spot);
+        copyPlace(p.x, p.y, c.heading, now);
+      }
+      fight.frame(dt, player, intent.pressed, s.picks);
+    } else {
+      // The character stands where the free camera left it.
+      c.input.forward = c.input.sidestep = c.input.turn = 0;
+      c.input.jump = false;
+      fight.frame(dt, player, new Set(), []);
+    }
+    player.advance(dt);
+    player.pose(chase.target);
+    chase.update(dt);
+    if (cameras.detached) {
+      // A touch screen's stick and finger fly the free camera too.
+      const ob = cameras.observer;
+      ob.stick.forward = t.forward;
+      if (t.orbitDx || t.orbitDy) ob.drag(t.orbitDx, t.orbitDy, rpp);
+      const ev = cameras.frame(intent, rpp, dt);
+      if (ev.teleport) {
+        player.place(ev.teleport.x, ev.teleport.y, ev.teleport.heading);
+        chase.resetView();
+        chase.reset();
+        player.pose(chase.target);
+        chase.update(0);
+      }
+      if (ev.copy) {
+        const p = ground.local(ob.spot);
+        copyPlace(p.x, p.y, ob.heading, now);
+      }
+      if (!cameras.detached) {
+        ob.stick.forward = 0;
+        input.rightButtonOnly = false;
+      }
+    }
+    if (cameras.mode === 'free') {
+      line.textContent = cameras.free.status();
+      line.hidden = false;
+    } else if (now > noticeUntil) line.hidden = true;
+    panel.help = cameras.mode === 'free' ? HELP_FREE : help;
+    const view = cameras.view;
+    scene.draw(view.eye, view.forward, view.up, view.fov, {
+      spot: player.renderSpot,
+      height: player.renderHeight,
+      heading: player.renderHeading,
+      walked: c.walked,
+      speed: c.speed,
+      lean: fight.view.playerPose,
+    });
+    fight.drawHud(view.eye);
+    const pack = wolves.rules.all.filter((w) => !w.removed);
+    panel.update(now, c, {
+      fps,
+      triangles: renderer.info.render.triangles,
+      pixelRatio: renderer.getPixelRatio(),
+      wolves: pack.length
+        ? `${pack.length}: ${pack.map((w) => w.state).join(' ')} · ${wolves.ms.toFixed(2)} ms`
+        : undefined,
+    });
+  };
+  // `?dev`: a handle for the browser tools, which read the character's state through it.
+  if (query.has('dev'))
+    (window as unknown as Record<string, unknown>).proving = {
+      ground,
+      player,
+      chase,
+      cameras,
+      controls,
+      touch,
+      input,
+      fight,
+      combat: fight.combat,
+      wolves,
+      get wolfModel() {
+        return wolfModel
+          ? {
+              bytes: wolfModel.bytes,
+              loadMs: wolfModel.loadMs,
+              scale: wolfModel.scale,
+              triangles: wolfModel.triangles,
+            }
+          : wolfModelError;
+      },
+      get timeScale() {
+        return timeScale;
+      },
+      set timeScale(k: number) {
+        timeScale = Math.max(0, k);
+      },
+    };
+  await renderer.setAnimationLoop(frame);
+}
+
+start().catch((err: unknown) => {
+  console.error(err);
+  showFatalError(err instanceof Error ? err.message : String(err));
+});

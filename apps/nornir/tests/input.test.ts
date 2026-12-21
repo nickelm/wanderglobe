@@ -3,8 +3,44 @@
  * against drags, the pointer lock held only while a button is, and the fixed step.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from '../src/app/input/actions';
+import type { Action, Binding } from '../src/app/input/actions';
 import { FixedStep } from '../src/app/input/fixedStep';
 import { CLICK_SLOP, InputManager, MAX_DELTA } from '../src/app/input/inputManager';
+
+/**
+ * The slice's bindings (WP-2.121, P-019 with D-090's A and D sidestepping, D-097, D-699): every
+ * key and button the character's controls, its camera and the fight read, with its action.
+ */
+const SLICE_BINDINGS: readonly [Binding, Action][] = [
+  [{ key: 'KeyW' }, 'moveForward'],
+  [{ key: 'ArrowUp' }, 'moveForward'],
+  [{ key: 'KeyS' }, 'moveBack'],
+  [{ key: 'ArrowDown' }, 'moveBack'],
+  [{ key: 'KeyA' }, 'sidestepLeft'],
+  [{ key: 'KeyD' }, 'sidestepRight'],
+  [{ key: 'KeyQ' }, 'turnLeft'],
+  [{ key: 'ArrowLeft' }, 'turnLeft'],
+  [{ key: 'KeyE' }, 'turnRight'],
+  [{ key: 'ArrowRight' }, 'turnRight'],
+  [{ key: 'Space' }, 'jump'],
+  [{ key: 'ShiftLeft' }, 'toggleRun'],
+  [{ key: 'ShiftRight' }, 'toggleRun'],
+  [{ key: 'NumLock' }, 'autorun'],
+  [{ button: 3 }, 'autorun'],
+  [{ button: 4 }, 'autorun'],
+  [{ key: 'Backspace' }, 'resetCamera'],
+  [{ key: 'F8' }, 'snapback'],
+  [{ key: 'F9' }, 'freeCamera'],
+  [{ key: 'Tab' }, 'targetNext'],
+  [{ key: 'Escape' }, 'clearTarget'],
+  [{ key: 'Digit1' }, 'ability1'],
+  [{ key: 'Numpad1' }, 'ability1'],
+  [{ key: 'Digit2' }, 'ability2'],
+  [{ key: 'Numpad2' }, 'ability2'],
+  [{ key: 'Digit3' }, 'ability3'],
+  [{ key: 'Numpad3' }, 'ability3'],
+];
 
 class FakeDocument extends EventTarget {
   pointerLockElement: unknown = null;
@@ -230,6 +266,127 @@ describe('the input layer', () => {
     const side = event('mousedown', { button: 3, clientX: 0, clientY: 0 });
     el.dispatchEvent(side);
     expect(side.defaultPrevented).toBe(true);
+  });
+
+  it('takes Tab, Escape and 1 to 3 for combat on the ground, and keeps Tab on the view', () => {
+    const tab = event('keydown', { code: 'Tab' });
+    win.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    key('keyup', 'Tab');
+    for (const code of ['Escape', 'Digit1', 'Digit2', 'Numpad3']) {
+      key('keydown', code);
+      key('keyup', code);
+    }
+    expect([...input.sample('ground').pressed].sort()).toEqual([
+      'ability1',
+      'ability2',
+      'ability3',
+      'clearTarget',
+      'targetNext',
+    ]);
+    // In the free camera the number keys are the bookmarks', not the abilities'.
+    key('keydown', 'Digit1');
+    expect([...input.sample('freeCamera').pressed]).toEqual(['bookmark1']);
+  });
+
+  it('binds every key and button of the slice, live on the ground', () => {
+    for (const [binding, action] of SLICE_BINDINGS) {
+      expect(actionsFor(DEFAULT_BINDINGS, binding)).toContain(action);
+      expect(CONTEXT_ACTIONS.ground).toContain(action);
+    }
+    // A and D sidestep and never turn (D-090, D-699); Q and E turn and never sidestep.
+    expect(actionsFor(DEFAULT_BINDINGS, { key: 'KeyA' })).toEqual(['sidestepLeft']);
+    expect(actionsFor(DEFAULT_BINDINGS, { key: 'KeyE' })).toEqual(['turnRight']);
+  });
+
+  it('turns each held key of the slice into its movement on the ground', () => {
+    const held: [string, Partial<Record<'forward' | 'sidestep' | 'turn', number>>][] = [
+      ['KeyW', { forward: 1 }],
+      ['ArrowUp', { forward: 1 }],
+      ['KeyS', { forward: -1 }],
+      ['ArrowDown', { forward: -1 }],
+      ['KeyA', { sidestep: -1 }],
+      ['KeyD', { sidestep: 1 }],
+      ['KeyQ', { turn: -1 }],
+      ['ArrowLeft', { turn: -1 }],
+      ['KeyE', { turn: 1 }],
+      ['ArrowRight', { turn: 1 }],
+    ];
+    for (const [code, want] of held) {
+      key('keydown', code);
+      const i = input.sample('ground');
+      expect({ forward: i.forward, sidestep: i.sidestep, turn: i.turn }).toEqual({
+        forward: 0,
+        sidestep: 0,
+        turn: 0,
+        ...want,
+      });
+      key('keyup', code);
+    }
+    // Space: a jump's edge, and held for the ascent in the air and in water.
+    key('keydown', 'Space');
+    let i = input.sample('ground');
+    expect([i.pressed.has('jump'), i.ascend]).toEqual([true, true]);
+    key('keyup', 'Space');
+    i = input.sample('air');
+    expect([i.pressed.has('jump'), i.ascend]).toEqual([false, false]);
+  });
+
+  it('cancels autorun with W or S, and toggles it off with its own key', () => {
+    key('keydown', 'NumLock');
+    key('keyup', 'NumLock');
+    expect(input.sample('ground').forward).toBe(1);
+    key('keydown', 'KeyW');
+    key('keyup', 'KeyW');
+    let i = input.sample('ground');
+    expect([i.autorun, i.forward]).toEqual([false, 0]);
+    key('keydown', 'NumLock');
+    key('keyup', 'NumLock');
+    key('keydown', 'NumLock');
+    key('keyup', 'NumLock');
+    i = input.sample('ground');
+    expect([i.autorun, i.forward]).toEqual([false, 0]);
+    // Sidestepping and turning keep it running.
+    mouse(el, 'mousedown', { button: 3 });
+    key('keydown', 'KeyD');
+    key('keydown', 'KeyQ');
+    i = input.sample('ground');
+    expect([i.autorun, i.forward, i.sidestep, i.turn]).toEqual([true, 1, 1, -1]);
+  });
+
+  it('zooms by the wheel, a notch a step, out on a positive delta', () => {
+    const wheel = (deltaY: number) => {
+      const e = event('wheel', { deltaY });
+      el.dispatchEvent(e);
+      return e;
+    };
+    expect(wheel(120).defaultPrevented).toBe(true);
+    wheel(53);
+    wheel(-100);
+    expect(input.sample('ground').zoom).toBe(1);
+    expect(input.sample('ground').zoom).toBe(0);
+  });
+
+  it('lets go of held keys and both buttons when the page hides mid-movement', () => {
+    key('keydown', 'KeyW');
+    key('keydown', 'KeyA');
+    mouse(el, 'mousedown', { button: 0 });
+    mouse(el, 'mousedown', { button: 2 });
+    expect(input.sample('ground').forward).toBe(1);
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    const i = input.sample('ground');
+    expect([i.forward, i.sidestep, input.dragging, doc.pointerLockElement]).toEqual([
+      0,
+      0,
+      false,
+      null,
+    ]);
+    // The keys' and buttons' releases, which came while the page was away, change nothing.
+    doc.visibilityState = 'visible';
+    key('keyup', 'KeyW');
+    mouse(win, 'mouseup', { button: 0 });
+    expect(input.sample('ground').forward).toBe(0);
   });
 
   it('keeps sampling cheap', () => {
