@@ -28,7 +28,17 @@ export type CombatAction = AbilityId | 'tab' | 'select';
 export type MissReason = 'evaded' | 'targetDead' | 'interrupted';
 
 /** How a fighter's target changed. */
-export type TargetHow = 'tab' | 'click' | 'clear' | 'lost' | 'retaliate' | 'death';
+export type TargetHow =
+  | 'tab'
+  | 'click'
+  | 'clear'
+  | 'lost'
+  | 'retaliate'
+  | 'death'
+  /** A fighter's own rules took the target (a wolf's aggro, WP-2.127). */
+  | 'aggro'
+  /** The target left the fight (`Combat.remove`). */
+  | 'gone';
 
 export type CombatEvent =
   | { type: 'target'; time: number; id: string; target: string | null; how: TargetHow }

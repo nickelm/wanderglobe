@@ -47,6 +47,8 @@ export interface SwingSpec {
   windup: number;
   /** The arc its target must be in (rad). */
   arc: number;
+  /** Its reach between the bodies' surfaces (m); the melee reach (`melee.reach`) when left out. */
+  reach?: number;
 }
 
 export interface FighterSpec {
@@ -275,6 +277,31 @@ export class Combat {
     if (f.target !== null) this.setTarget(f, null, 'clear');
   }
 
+  /**
+   * A fighter's own rules (a wolf's, WP-2.127) take `target` as its target, or let it go (null):
+   * the target event says `aggro` or `clear`.
+   */
+  engage(id: string, target: string | null): void {
+    const f = this.get(id);
+    if (f.target === target) return;
+    if (target !== null && !this.fighters.has(target))
+      throw new Error(`Combat: no fighter ${target}`);
+    this.setTarget(f, target, target === null ? 'clear' : 'aggro');
+  }
+
+  /**
+   * Takes a fighter out of the fight (a wolf faded after its death, a pack cleared): its blows
+   * in flight are dropped, and whoever had it as a target loses it (`gone`).
+   */
+  remove(id: string): void {
+    const f = this.fighters.get(id);
+    if (!f) return;
+    for (let i = this.blows.length - 1; i >= 0; i--)
+      if (this.blows[i].from === f || this.blows[i].to === f) this.blows.splice(i, 1);
+    this.fighters.delete(id);
+    for (const g of this.fighters.values()) if (g.target === id) this.setTarget(g, null, 'gone');
+  }
+
   /** Why `ability` would be refused now, or null if it would fire. */
   check(id: string, ability: AbilityId): Refusal | null {
     const f = this.get(id);
@@ -286,7 +313,7 @@ export class Combat {
     if (gcd > EPS) return { reason: 'globalCooldown', value: gcd };
     if (f.vigor < a.vigor) return { reason: 'vigor', value: a.vigor };
     if (ability === 'secondWind') return null;
-    return this.attackRefusal(f, this.n.melee.arc);
+    return this.attackRefusal(f, this.n.melee.arc, this.n.melee.reach);
   }
 
   /** Uses an ability; false, with a `refused` event, if it may not. */
@@ -317,7 +344,8 @@ export class Combat {
     const f = this.get(id);
     if (f.dead) return 'dead';
     if (f.target === null) return 'none';
-    const r = this.attackRefusal(f, this.swingOf(f).arc);
+    const s = this.swingOf(f);
+    const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
     if (!r) return 'swinging';
     return r.reason as SwingState;
   }
@@ -406,7 +434,7 @@ export class Combat {
     for (const f of this.fighters.values()) {
       if (f.dead || f.target === null || now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
-      if (this.attackRefusal(f, s.arc)) continue;
+      if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
       f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval;
@@ -417,8 +445,8 @@ export class Combat {
 
   // --- Inside --------------------------------------------------------------------------------
 
-  /** Why `f` may not attack its target now, for an attack needing the target within `arc`. */
-  private attackRefusal(f: Fighter, arc: number): Refusal | null {
+  /** Why `f` may not attack its target now, for an attack needing it within `arc` and `reach`. */
+  private attackRefusal(f: Fighter, arc: number, reach: number): Refusal | null {
     if (f.dead) return { reason: 'dead' };
     if (f.target === null) return { reason: 'noTarget' };
     const t = this.get(f.target);
@@ -426,9 +454,14 @@ export class Combat {
     if (t.dead) return { reason: 'targetDead' };
     if (!this.sight(f, t)) return { reason: 'sight' };
     const dist = this.distance(f, t);
-    if (dist > this.n.melee.reach) return { reason: 'range', value: dist };
+    if (dist > reach) return { reason: 'range', value: dist };
     if (this.offFacing(f, t) > arc / 2 + EPS) return { reason: 'facing' };
     return null;
+  }
+
+  /** The reach a blow of `ability` from `f` needs (m): its own swing's for an auto-attack. */
+  private reachOf(f: Fighter, ability: AttackId): number {
+    return (ability === 'auto' ? f.spec.swing?.reach : undefined) ?? this.n.melee.reach;
   }
 
   private swingOf(f: Fighter): SwingSpec {
@@ -453,7 +486,8 @@ export class Combat {
     let miss: MissReason | null = null;
     if (from.dead) miss = 'interrupted';
     else if (to.dead) miss = 'targetDead';
-    else if (this.distance(from, to) > this.n.melee.reach + this.n.melee.slack) miss = 'evaded';
+    else if (this.distance(from, to) > this.reachOf(from, ability) + this.n.melee.slack)
+      miss = 'evaded';
     if (miss) {
       this.emit({
         type: 'miss',

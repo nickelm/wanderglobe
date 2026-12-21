@@ -17,11 +17,13 @@ export {
 export { parseLayout, PROVING_LAYOUT } from './layout';
 export { addProvingDummies, provingDummies } from './dummies';
 export type { ProvingDummy } from './dummies';
+export { provingSight } from './sight';
 export type {
   BoulderPiece,
   BoxPiece,
   DummyPiece,
   BumpPiece,
+  DenPiece,
   LedgePiece,
   PoolPiece,
   ProvingLayout,
