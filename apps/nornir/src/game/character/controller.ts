@@ -2,10 +2,10 @@
  * Nornir's character controller (P-019, WP-2.21; cut in WP-2.115, P-047, P-048): the game's
  * rules for a body on the ground — the speeds, the acceleration, turning, the jump, air control,
  * how deep it wades, and what a fall costs — over Wanderglobe's `KinematicBody`, which does the
- * sweep, the step, the floor, the ceiling and the fall and reports them (`wanderglobe/body`).
+ * sweep, the step, the floor, the ceiling and the fall and reports them (`@nickelm/wanderglobe/body`).
  * Headless (D-083, Rule 6): it knows the ground only through the provider its host gives it,
  * which the shell points at the drawn surface and the layered ground (Rule 12), and it imports
- * the engine only through `wanderglobe/body`, `/edits` and `/core`.
+ * the engine only through `@nickelm/wanderglobe/body`, `/edits` and `/core`.
  *
  * Today its values and behavior are those of the ground controller before the cut, the same as
  * the engine's reference controller: walk 1.6 m/s, run 5.5 m/s, backpedal at 55%, a 0.35 m step,
@@ -21,10 +21,10 @@
  *
  * Speeds and limits are tuning values for feel.
  */
-import { KinematicBody } from 'wanderglobe/body';
-import type { BodyColumn, BodyFall, BodyGround, BodySpec, BodyStep } from 'wanderglobe/body';
-import { Vec3d } from 'wanderglobe/core';
-import { localFrame } from 'wanderglobe/edits';
+import { KinematicBody } from '@nickelm/wanderglobe/body';
+import type { BodyColumn, BodyFall, BodyGround, BodySpec, BodyStep } from '@nickelm/wanderglobe/body';
+import { Vec3d } from '@nickelm/wanderglobe/core';
+import { localFrame } from '@nickelm/wanderglobe/edits';
 
 const DEG = Math.PI / 180;
 

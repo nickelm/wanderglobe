@@ -1,5 +1,5 @@
 /**
- * `wanderglobe/world`: building and loading a world (P-047, Section 2). The coarse pass with its
+ * `@nickelm/wanderglobe/world`: building and loading a world (P-047, Section 2). The coarse pass with its
  * graph (`buildWorld`), the worldgen client that runs the whole pipeline in a worker, the
  * browser's world cache (`WorldStore`) and `GENERATOR_VERSION`, and the object stores a game names
  * in the cache's database (`GameStore`), where Nornir keeps its saves since WP-2.116 (D-685).

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection, DEG } from 'wanderglobe/core';
-import { ObserverCamera } from 'wanderglobe/internal/render/world/camera/observerCamera';
-import { localFrame } from 'wanderglobe/internal/render/world/infra/infraScene';
+import { latLonToDirection, DEG } from '@nickelm/wanderglobe/core';
+import { ObserverCamera } from '@nickelm/wanderglobe/internal/render/world/camera/observerCamera';
+import { localFrame } from '@nickelm/wanderglobe/internal/render/world/infra/infraScene';
 import { sliderValue, STICK_DEAD_ZONE, stickValue } from '../src/app/touchControls';
-import { DEFAULT_PLANET_PARAMS } from 'wanderglobe/world';
+import { DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 
 const R = DEFAULT_PLANET_PARAMS.radius;
 

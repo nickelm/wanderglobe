@@ -4,7 +4,7 @@
  * fall's cost that WP-2.122 rules on.
  */
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection } from 'wanderglobe/core';
+import { latLonToDirection } from '@nickelm/wanderglobe/core';
 import { CHARACTER_TUNING, CharacterController } from '../src/game/character/controller';
 
 const R = 500_000;

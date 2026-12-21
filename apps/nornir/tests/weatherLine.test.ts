@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection, DEG, HOUR, Vec3d } from 'wanderglobe/core';
-import { WeatherView } from 'wanderglobe/internal/world/weather/frame';
-import { WeatherGrid } from 'wanderglobe/internal/world/weather/grid';
-import { StandaloneWeather } from 'wanderglobe/internal/world/weather/standalone';
+import { latLonToDirection, DEG, HOUR, Vec3d } from '@nickelm/wanderglobe/core';
+import { WeatherView } from '@nickelm/wanderglobe/internal/world/weather/frame';
+import { WeatherGrid } from '@nickelm/wanderglobe/internal/world/weather/grid';
+import { StandaloneWeather } from '@nickelm/wanderglobe/internal/world/weather/standalone';
 import { weatherLine } from '../src/app/weatherLine';
-import { syntheticConfig } from 'wanderglobe/testing/weatherWorld';
+import { syntheticConfig } from '@nickelm/wanderglobe/testing/weatherWorld';
 
 describe('the weather line', () => {
   const here = latLonToDirection(20 * DEG, 30 * DEG, new Vec3d());

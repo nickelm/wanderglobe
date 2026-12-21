@@ -1,5 +1,5 @@
 /**
- * `wanderglobe/contract`: the frozen data contract with the game (P-046, D-601, WP-2.110d; D-680).
+ * `@nickelm/wanderglobe/contract`: the frozen data contract with the game (P-046, D-601, WP-2.110d; D-680).
  *
  * What Nornir's historian and director read: the coarse fields of `WorldGraphInput`, the
  * `WorldGraph`, and the one height function for execution (`HeightService`, `LayeredGround`,

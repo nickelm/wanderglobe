@@ -1,10 +1,10 @@
 /**
  * Nornir's transitional surface (P-047, Section 2; D-679): the engine modules it imports by deep
- * path through `wanderglobe/internal/*` rather than a public entry. WP-2.114 recorded the count
- * (135); WP-2.115 moved the walker and the core's modules onto `wanderglobe/reference` and
- * `wanderglobe/core` (108); WP-2.116 moved the saves into Nornir and the world store, the
- * worldgen client, the planet's parameters and the scenes onto `wanderglobe/world` and
- * `wanderglobe/render` (100); follow-up packages move the shell onto the public entries until it
+ * path through `@nickelm/wanderglobe/internal/*` rather than a public entry. WP-2.114 recorded the count
+ * (135); WP-2.115 moved the walker and the core's modules onto `@nickelm/wanderglobe/reference` and
+ * `@nickelm/wanderglobe/core` (108); WP-2.116 moved the saves into Nornir and the world store, the
+ * worldgen client, the planet's parameters and the scenes onto `@nickelm/wanderglobe/world` and
+ * `@nickelm/wanderglobe/render` (100); follow-up packages move the shell onto the public entries until it
  * reaches zero and the internal entry goes. The count may fall (lower the ceiling with it),
  * never rise.
  */
@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** Distinct (Nornir file, engine module) pairs through `wanderglobe/internal/*` at WP-2.116. */
+/** Distinct (Nornir file, engine module) pairs through `@nickelm/wanderglobe/internal/*` at WP-2.116. */
 const CEILING = 100;
 
 const ROOT = join(import.meta.dirname, '..');
@@ -25,14 +25,14 @@ function* sources(dir: string): Generator<string> {
   }
 }
 
-/** Every `wanderglobe/internal/…` specifier, once per file. */
+/** Every `@nickelm/wanderglobe/internal/…` specifier, once per file. */
 function internalImports(): string[] {
   const pairs: string[] = [];
   for (const dir of ['src', 'tests']) {
     for (const file of sources(join(ROOT, dir))) {
       const text = readFileSync(file, 'utf8');
       const specs = new Set(
-        [...text.matchAll(/(?:from|import)\s*\(?\s*'(wanderglobe\/internal\/[^']+)'/g)].map(
+        [...text.matchAll(/(?:from|import)\s*\(?\s*'(@nickelm\/wanderglobe\/internal\/[^']+)'/g)].map(
           (m) => m[1]!,
         ),
       );

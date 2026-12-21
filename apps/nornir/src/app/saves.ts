@@ -7,8 +7,8 @@
  * (`SAVE_STORE`): the name and key path are those the engine used before the move, so a save
  * written by an older build loads after it.
  */
-import { GameStore, GENERATOR_VERSION, worldKey } from 'wanderglobe/world';
-import type { GameStoreSpec, PlanetParams, WeatherPreset } from 'wanderglobe/world';
+import { GameStore, GENERATOR_VERSION, worldKey } from '@nickelm/wanderglobe/world';
+import type { GameStoreSpec, PlanetParams, WeatherPreset } from '@nickelm/wanderglobe/world';
 
 /** The saves' object store in the world database; its name and key path never change. */
 export const SAVE_STORE: GameStoreSpec = { name: 'saves', keyPath: 'id' };

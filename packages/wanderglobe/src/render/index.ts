@@ -1,5 +1,5 @@
 /**
- * `wanderglobe/render`: the world view and the map, and the hooks a game draws its entities
+ * `@nickelm/wanderglobe/render`: the world view and the map, and the hooks a game draws its entities
  * with (P-047, Section 2): camera-relative placement (Rule 4), the model library and builder,
  * the lit and indoor model materials, the objects' shadows, the chase camera's rig, the sun and
  * sky, and the weather feed. The `EntityLayer` for rigid and skinned meshes is still to build.

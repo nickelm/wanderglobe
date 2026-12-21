@@ -1,5 +1,5 @@
 {
-  "name": "wanderglobe",
+  "name": "@nickelm/wanderglobe",
   "version": "0.1.0",
   "private": true,
   "description": "The world engine: a deterministic planet from a seed, its terrain, water, roads, settlements and weather, and a WebGPU renderer of it from standing height to orbit.",

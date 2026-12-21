@@ -5,7 +5,7 @@
  *
  * Layering (eslint.config.js, D-083): headless. It reads the world through the engine's
  * contract (the world graph and the one height function), its edit API, its core and its
- * kinematic body (`wanderglobe/contract`, `/edits`, `/core`, `/body`), and the history
+ * kinematic body (`@nickelm/wanderglobe/contract`, `/edits`, `/core`, `/body`), and the history
  * simulation's exports; it never imports the renderer, the app pages or the graphics packages.
  * The app reads the game's state and drives the view, so the rules run in Node tests, in
  * workers and in simulated playthroughs. The director (src/game/director/, when it arrives) is
