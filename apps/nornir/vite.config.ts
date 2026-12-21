@@ -35,7 +35,7 @@ const docsDirs = [
  * Nothing under a docs/ folder ships (the root's, the engine's, the game's): documents and
  * reports never reach the build or the Pages site.
  */
-function keepDocsOutOfBuild(): Plugin {
+export function keepDocsOutOfBuild(): Plugin {
   return {
     name: 'wanderglobe:keep-docs-out-of-build',
     enforce: 'pre',
@@ -62,7 +62,8 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // WebGPU-only project: every supported browser handles modern syntax and top-level await.
     target: 'esnext',
-    // Three pages: the shell, the model viewer and the effects sandbox.
+    // Three pages: the shell, the model viewer and the effects sandbox. The proving ground's
+    // page builds apart, into the same dist/ (vite.proving.config.ts, WP-2.143).
     rollupOptions: {
       input: {
         main: join(import.meta.dirname, 'index.html'),
