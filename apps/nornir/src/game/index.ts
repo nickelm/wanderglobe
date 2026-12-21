@@ -20,6 +20,9 @@
  * in one table (combat/numbers.ts), rolls from rng(seed, "nornir-combat").fork(attempt), and
  * events the page reads; wolves/, the wolves' pack rules (WP-2.127, D-708): rest, aggro, the
  * howl and assist, chase, bite, held below a refuge, flee, leash and reset, each wolf a fighter
- * of the combat on its own character controller, decisions from rng(seed, "nornir-wolves").
+ * of the combat on its own character controller, decisions from rng(seed, "nornir-wolves");
+ * save/, the save's versioned game field and the rules of saving (WP-2.130, D-712): no save in a
+ * fight, one slot per attempt overwritten at the fall, the autosave every 60 s and at success and
+ * failure, and the quiet after a load.
  */
 export {};
