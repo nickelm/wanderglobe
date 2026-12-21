@@ -10,7 +10,8 @@
  *   it forward when the blow lands; a dummy's wind-up also lights a ring on the ground under it,
  *   the telegraph a sidestep will read. **A fall** tips the dummy onto its back; it stands again
  *   when the rules revive it. No gore, nothing left lying (Tone Rules).
- * - **The target** wears an amber ring at its foot.
+ * - **The target** wears an amber ring at its foot. **The player**, fallen, lies face down ahead
+ *   of the camera until it rises.
  */
 import {
   BoxGeometry,
@@ -56,9 +57,14 @@ class Spring {
     private readonly c = 14,
   ) {}
   step(dt: number): void {
-    const a = this.k * (this.target - this.x) - this.c * this.v;
-    this.v += a * dt;
-    this.x += this.v * dt;
+    // In steps of at most 1/120 s, so a long frame (or a sped-up clock) never throws it wild.
+    const n = Math.ceil(dt * 120);
+    const h = dt / Math.max(1, n);
+    for (let i = 0; i < n; i++) {
+      const a = this.k * (this.target - this.x) - this.c * this.v;
+      this.v += a * h;
+      this.x += this.v * h;
+    }
   }
 }
 
@@ -270,9 +276,9 @@ export class FightView implements SceneExtra {
     }
   }
 
-  /** The player's lean for the scene's figure (rad, forward positive). */
+  /** The player's lean for the scene's figure (rad, forward positive): fallen, face down ahead. */
   get playerPose(): number {
-    return this.playerLean.x * (1 - this.playerFall) - (Math.PI / 2) * smooth(this.playerFall);
+    return this.playerLean.x * (1 - this.playerFall) + (Math.PI / 2) * smooth(this.playerFall);
   }
 
   /** Places every dummy relative to the eye (Rule 4). */

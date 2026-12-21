@@ -97,7 +97,7 @@ export function refusalText(r: Refusal, action: CombatAction): string {
     case 'dead':
       return 'You have fallen';
     case 'globalCooldown':
-      return `Not ready yet (${v.toFixed(1)} s)`;
+      return `Not ready yet (${Math.max(0.1, v).toFixed(1)} s)`;
     case 'cooldown':
       return `${actionName(action)} is not ready (${Math.ceil(v)} s)`;
     case 'vigor':

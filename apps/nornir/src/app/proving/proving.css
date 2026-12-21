@@ -381,12 +381,11 @@ body {
 
 .pg-secs {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
+  top: 3px;
+  right: 5px;
+  font-size: 12px;
   font-weight: 600;
+  color: #ffffff;
   text-shadow: 0 0 3px #000;
 }
 
@@ -404,7 +403,9 @@ body {
   top: 26%;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
   max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   padding: 4px 10px;
   background: rgb(0 0 0 / 0.55);
   color: #ffb347;
@@ -489,8 +490,12 @@ body {
 }
 
 .pg-fight-touch .pg-ability {
-  width: 62px;
+  width: 66px;
   height: 58px;
+}
+
+.pg-fight-touch .pg-name {
+  font-size: 10px;
 }
 
 .pg-fight-touch .pg-key {

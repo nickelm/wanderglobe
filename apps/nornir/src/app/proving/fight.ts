@@ -101,8 +101,9 @@ export class ProvingFight {
       const id = this.pick(p.x, p.y);
       if (id) this.combat.select(PLAYER, id);
     }
-    if (pressed.has('targetNext')) this.combat.tab(PLAYER);
+    // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
+    if (pressed.has('targetNext')) this.combat.tab(PLAYER);
     for (const [key, ability] of ABILITY_KEYS)
       if (pressed.has(key)) this.combat.use(PLAYER, ability);
     for (const ask of this.asked.splice(0)) ask();
