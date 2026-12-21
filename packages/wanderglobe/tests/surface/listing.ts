@@ -10,14 +10,19 @@ import ts from 'typescript';
 
 const PACKAGE = resolve(import.meta.dirname, '../..');
 
-/** Each published entry with the file it resolves to; `testing/*` expands to its helpers. */
+/**
+ * Each published entry with the source file it resolves to under the `wanderglobe:source`
+ * condition (WP-2.137, D-790); `testing/*` expands to its helpers.
+ */
 export function publishedEntries(): { entry: string; file: string }[] {
   const manifest = JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8')) as {
     name: string;
-    exports: Record<string, string>;
+    exports: Record<string, Record<string, string>>;
   };
   const out: { entry: string; file: string }[] = [];
-  for (const [key, target] of Object.entries(manifest.exports)) {
+  for (const [key, conditions] of Object.entries(manifest.exports)) {
+    const target = conditions['wanderglobe:source'];
+    if (!target) throw new Error(`surface: ${key} has no wanderglobe:source`);
     const name = manifest.name + key.slice(1);
     if (key.includes('*')) {
       const [before, after] = target.split('*');

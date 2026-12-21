@@ -1,36 +1,123 @@
 {
   "name": "@nickelm/wanderglobe",
   "version": "0.1.0",
-  "private": true,
   "description": "The world engine: a deterministic planet from a seed, its terrain, water, roads, settlements and weather, and a WebGPU renderer of it from standing height to orbit.",
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./contract": "./src/contract/index.ts",
-    "./core": "./src/core/index.ts",
-    "./world": "./src/world/api.ts",
-    "./edits": "./src/world/edits/index.ts",
-    "./body": "./src/world/body/index.ts",
-    "./render": "./src/render/index.ts",
-    "./weather": "./src/weather/index.ts",
-    "./dev": "./src/dev/index.ts",
-    "./dev/viewer": "./src/dev/viewer/main.ts",
-    "./dev/sandbox": "./src/dev/sandbox/main.ts",
-    "./dev/style.css": "./src/dev/style.css",
-    "./reference": "./src/reference/index.ts",
-    "./testing/*": "./tests/helpers/*.ts"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nickelm/wanderglobe.git",
+    "directory": "packages/wanderglobe"
   },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "exports": {
+    ".": {
+      "wanderglobe:source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contract": {
+      "wanderglobe:source": "./src/contract/index.ts",
+      "types": "./dist/contract/index.d.ts",
+      "default": "./dist/contract/index.js"
+    },
+    "./core": {
+      "wanderglobe:source": "./src/core/index.ts",
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./world": {
+      "wanderglobe:source": "./src/world/api.ts",
+      "types": "./dist/world/api.d.ts",
+      "default": "./dist/world/api.js"
+    },
+    "./edits": {
+      "wanderglobe:source": "./src/world/edits/index.ts",
+      "types": "./dist/world/edits/index.d.ts",
+      "default": "./dist/world/edits/index.js"
+    },
+    "./body": {
+      "wanderglobe:source": "./src/world/body/index.ts",
+      "types": "./dist/world/body/index.d.ts",
+      "default": "./dist/world/body/index.js"
+    },
+    "./render": {
+      "wanderglobe:source": "./src/render/index.ts",
+      "types": "./dist/render/index.d.ts",
+      "default": "./dist/render/index.js"
+    },
+    "./weather": {
+      "wanderglobe:source": "./src/weather/index.ts",
+      "types": "./dist/weather/index.d.ts",
+      "default": "./dist/weather/index.js"
+    },
+    "./dev": {
+      "wanderglobe:source": "./src/dev/index.ts",
+      "types": "./dist/dev/index.d.ts",
+      "default": "./dist/dev/index.js"
+    },
+    "./dev/viewer": {
+      "wanderglobe:source": "./src/dev/viewer/main.ts",
+      "types": "./dist/dev/viewer/main.d.ts",
+      "default": "./dist/dev/viewer/main.js"
+    },
+    "./dev/sandbox": {
+      "wanderglobe:source": "./src/dev/sandbox/main.ts",
+      "types": "./dist/dev/sandbox/main.d.ts",
+      "default": "./dist/dev/sandbox/main.js"
+    },
+    "./dev/style.css": {
+      "wanderglobe:source": "./src/dev/style.css",
+      "default": "./dist/dev/style.css"
+    },
+    "./reference": {
+      "wanderglobe:source": "./src/reference/index.ts",
+      "types": "./dist/reference/index.d.ts",
+      "default": "./dist/reference/index.js"
+    },
+    "./testing/*": {
+      "wanderglobe:source": "./tests/helpers/*.ts",
+      "types": "./dist/testing/*.d.ts",
+      "default": "./dist/testing/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": [
+    "*.css",
+    "./src/dev/sandbox/main.ts",
+    "./dist/dev/sandbox/main.js",
+    "./src/workers/*.worker.ts",
+    "./dist/workers/*.worker.js"
+  ],
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs",
+    "indexes": "node scripts/indexes.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "maps": "vitest run --config vitest.tools.config.ts tools/maps.preview.ts",
     "weather": "vitest run --config vitest.tools.config.ts tools/weather.preview.ts"
   },
+  "peerDependencies": {
+    "three": "~0.187.0"
+  },
   "dependencies": {
-    "@fontsource/eb-garamond": "^5.3.0",
-    "@fontsource/fira-sans": "^5.3.0",
     "lil-gui": "^0.21.0",
-    "opentype.js": "1.3.4",
+    "opentype.js": "1.3.4"
+  },
+  "optionalDependencies": {
+    "webgpu": "^0.6.2"
+  },
+  "devDependencies": {
+    "rolldown": "~1.2.18",
     "three": "~0.187.0"
   }
 }

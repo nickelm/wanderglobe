@@ -3,6 +3,8 @@
   type EngineFailure
   type EngineOpenOptions
   type EngineOptions
+  assetBase
+  setAssetBase
 @nickelm/wanderglobe/contract
   type BuiltWorld
   COARSE_RESOLUTION
@@ -569,6 +571,8 @@
   viewPose
   worldPlaces
 @nickelm/wanderglobe/dev/viewer
+  type ViewerOptions
+  startViewer
   sunAt
 @nickelm/wanderglobe/dev/sandbox (none)
 @nickelm/wanderglobe/dev/style.css (asset)
