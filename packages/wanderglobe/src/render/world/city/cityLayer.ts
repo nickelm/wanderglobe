@@ -102,6 +102,7 @@ import {
 } from './cityMesh';
 import type { GroundAt } from './cityMesh';
 import { castShadows } from '../lighting/objectShadow';
+import { workerFromBase } from '../../../core/assets';
 
 type V3 = Node<'vec3'>;
 type V2 = Node<'vec2'>;
@@ -192,9 +193,11 @@ class Planner {
   constructor(private readonly onReply: (r: FromCityWorker) => void) {
     if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
       try {
-        this.worker = new Worker(new URL('../../../workers/city.worker.ts', import.meta.url), {
-          type: 'module',
-        });
+        this.worker =
+          workerFromBase('city') ??
+          new Worker(new URL('../../../workers/city.worker.ts', import.meta.url), {
+            type: 'module',
+          });
         this.worker.onmessage = (e: MessageEvent<FromCityWorker>) => {
           this.inFlight--;
           this.onReply(e.data);

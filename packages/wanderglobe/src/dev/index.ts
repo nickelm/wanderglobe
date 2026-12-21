@@ -4,8 +4,11 @@
  * shares with the headless runner, the places list, the review places and a world's places and
  * stations (`worldPlaces`), the edits overlay, the frame-time overlay and the atmosphere
  * settings; the checks and diagnostics (the GPU self-tests, the compute smoke test, the detail
- * kernel's probes) and the saga study's switch. The model viewer and the effects sandbox are
- * pages of their own (`/dev/viewer`, `/dev/sandbox`), and the pages' styles `/dev/style.css`.
+ * kernel's probes) and the saga study's switch; the debug panel's lists of the view's modes,
+ * the map's layers and the paint's parts, and its parsers of their URL switches (moved from
+ * `/render`, WP-2.137, D-810; the types they list stay on `/render`). The model viewer and the
+ * effects sandbox are pages of their own (`/dev/viewer`, `/dev/sandbox`), and the pages' styles
+ * `/dev/style.css`.
  */
 export * from './atmosphereSettings';
 export * from './editsDebugView';
@@ -24,6 +27,14 @@ export { DETAIL_PROBES, parseDetailProbes } from '../render/common/terrain/detai
 export type { DetailProbe } from '../render/common/terrain/detailKernel';
 export { enableSagaStudy, SAGA_TRIAL_NAMES, sagaTrialNames } from '../render/world/sagaStudy';
 export type { SagaTrial } from '../render/world/sagaStudy';
+export { VIEW_MODES } from '../render/common/globeMesh';
+export { GRASS_MODES } from '../render/world/ground/grassLayer';
+export { INFRA_LAYERS } from '../render/map/infra/infraModel';
+export { PATH_LAYERS } from '../render/map/infra/pathModel';
+export { FOREST_PAINT_PARTS, parseForestPaint } from '../render/world/forest/forestPaint';
+export { PAINT_COVER_PARTS, parseCoverPaint } from '../render/world/ground/coverPaint';
+export { OBJECT_PAINT_PARTS, parseObjectPaint } from '../render/common/models/materialPaint';
+export { parseSoftForms } from '../render/common/models/softForms';
 
 /** The browser benchmark (P-017), as its own chunk: loaded only when the URL asks for it. */
 export function loadBrowserBench(): Promise<typeof import('./bench/browserBench')> {

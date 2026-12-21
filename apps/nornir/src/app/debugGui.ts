@@ -8,7 +8,7 @@ import { WEATHER_PRESETS } from '@nickelm/wanderglobe/weather';
 import type { WeatherPreset } from '@nickelm/wanderglobe/weather';
 import GUI from 'lil-gui';
 import type { AtmosphereGuiParams } from '@nickelm/wanderglobe/dev';
-import { GRASS_MODES } from '@nickelm/wanderglobe/render';
+import { GRASS_MODES } from '@nickelm/wanderglobe/dev';
 import type { GrassMode } from '@nickelm/wanderglobe/render';
 
 export interface WorldGuiParams {

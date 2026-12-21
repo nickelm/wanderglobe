@@ -4,6 +4,9 @@
  * camera and the render loop. The parts behind it have entries of their own: `/world` (opening
  * and loading a world, its facts), `/render` (the scenes, the cameras, placement, the models),
  * `/weather`, `/edits`, `/body`, `/contract`, `/core`, `/reference`, `/dev` and `/testing`.
+ * `setAssetBase` points the fonts and the workers at a copy of the package for hosts whose
+ * bundler does not follow `new URL(…, import.meta.url)` (WP-2.137).
  */
 export { Engine } from './engine/engine';
 export type { EngineFailure, EngineOpenOptions, EngineOptions } from './engine/engine';
+export { assetBase, setAssetBase } from './core/assets';

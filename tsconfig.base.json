@@ -3,6 +3,7 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "customConditions": ["wanderglobe:source"],
     "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
     "types": ["vite/client", "@webgpu/types"],
     "strict": true,

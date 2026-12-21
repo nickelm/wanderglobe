@@ -14,6 +14,7 @@ import type { SeamTask, SeamTaskResult } from '../world/networks/seamBake';
 import type { TileGround } from '../world/networks/tileHeights';
 import type { CheckRow, RecordChecksInput } from '../world/networks/worldChecks';
 import type { AlignRequest, AlignResponse } from './alignment.worker';
+import { workerFromBase } from '../core/assets';
 
 interface Slot {
   worker: Worker;
@@ -65,9 +66,11 @@ export class AlignmentPool {
     this.size = size;
     live.add(this);
     for (let i = 0; i < size; i++) {
-      const worker = new Worker(new URL('./alignment.worker.ts', import.meta.url), {
-        type: 'module',
-      });
+      const worker =
+        workerFromBase('alignment') ??
+        new Worker(new URL('./alignment.worker.ts', import.meta.url), {
+          type: 'module',
+        });
       const slot: Slot = { worker, busy: 0 };
       worker.onmessage = (e: MessageEvent<AlignResponse>) => {
         const w = this.waiting.get(e.data.id);

@@ -49,6 +49,7 @@ import {
   materialKit,
 } from '../../../workers/materialKit';
 import type { MaterialKit } from '../../../workers/materialKit';
+import { workerFromBase } from '../../../core/assets';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -140,12 +141,11 @@ export function materialTexture(): DataArrayTexture {
   kitTexture = t;
   if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
     try {
-      const worker = new Worker(
-        new URL('../../../workers/materialKit.worker.ts', import.meta.url),
-        {
+      const worker =
+        workerFromBase('materialKit') ??
+        new Worker(new URL('../../../workers/materialKit.worker.ts', import.meta.url), {
           type: 'module',
-        },
-      );
+        });
       worker.onmessage = (e: MessageEvent<MaterialKit>) => {
         accept(t, e.data);
         worker.terminate();
