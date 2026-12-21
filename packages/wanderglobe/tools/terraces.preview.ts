@@ -67,7 +67,7 @@ import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/p
 import { RiverIndex } from '../src/world/riverIndex';
 import { buildWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
-import { sitedWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import {
   buildTileMesh,
   dataTileFor,

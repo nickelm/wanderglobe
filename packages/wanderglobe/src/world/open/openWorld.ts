@@ -1,0 +1,953 @@
+/**
+ * Opening a world (WP-2.136, P-049 Section 1, D-788): the assembly that the app's shell did
+ * itself until WP-2.136, moved into the engine as it was. From the browser's world cache, or
+ * generated: the coarse pass and its graph in the worker, the global pass (GPU detail and
+ * erosion here, drainage and rivers in the worker), the named relief on the final grid, the river
+ * index, the sited wonders and the tile synthesizer, every road and path aligned by a worker
+ * pool, the terraces, the one height function's edits (corridors, berms, mouths, bores,
+ * interiors, layer 0's samples), the tunnel portals' seams, the settle pass, the build's cheap
+ * checks, the timing report and the cache. A game calls it once per world; `Engine.openWorld`
+ * calls it and shows the world in the view and the map.
+ *
+ * The order, the stages and their timings are the shell's of WP-2.116 exactly; the hooks are
+ * where the shell drew its build screen, its status line and its scenes.
+ */
+import { DEG } from '../../core/units';
+import { latLonToDirection } from '../../core/coords';
+import type { Vec3d } from '../../core/vec3d';
+import { tileKeyString } from '../../core/tiles';
+import type { GpuContext } from '../gpu/gpuContext';
+import {
+  LANDFORM_STAMPS_GENERATOR_21,
+  MICRO_RELIEF_GENERATOR_20,
+  TileSynthesizer,
+  tileSettlements,
+} from '../gpu/tileSynth';
+import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
+import { RiverIndex } from '../riverIndex';
+import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
+import { zoneSettlements } from '../zones';
+import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
+import type { GlobalWorld } from '../globalPipeline';
+import type { PlanetParams } from '../params';
+import { GENERATOR_VERSION, worldKey } from '../worldStore';
+import type { StoredWorld, WorldStore } from '../worldStore';
+import {
+  coarsePhase,
+  formatTimingReport,
+  globalPhase,
+  mainThreadPhase,
+  timingReport,
+} from '../timingReport';
+import type { TimingPhase } from '../timingReport';
+import type { StageTiming, World } from '../pipeline';
+import type { GraphWorld } from '../worldBuild';
+import {
+  ALIGNMENT_VERSION,
+  alignmentCorridors,
+  alignmentStats,
+  matchBridges,
+  mouthTerraform,
+} from '../networks/alignments';
+import type { Alignments } from '../networks/alignments';
+import { ORGANIC_SWITCHES, organicSwitches } from '../networks/organicRoads';
+import type { OrganicSwitches } from '../networks/organicRoads';
+import { alignmentBerms, bermLine, bermsWanted } from '../networks/berms';
+import type { BermEdit } from '../networks/berms';
+import { checkLines, editsChecks, WORLD_CHECKS } from '../networks/worldChecks';
+import type { CheckRow } from '../networks/worldChecks';
+import { AlignmentCancelled, buildAlignments } from '../networks/build';
+import { linkTasks } from '../networks/tasks';
+import { taskRivers } from '../networks/riverCrossings';
+import { drawnTileOf } from '../networks/fineGround';
+import { groundCover } from '../networks/tileHeights';
+import { globalMapSampler, RETAIN, terrainEditsFor, WONDER_SITE_RADIUS } from '../edits';
+import type { SitedWonder, TerraceFlight, TerrainEdits } from '../edits';
+import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../farmland';
+import { layerZeroCheck, layerZeroLine } from '../edits/checks';
+import { DEFORM_SAMPLES, deformSample } from '../edits/deformStress';
+import type { DeformSample } from '../edits/deformStress';
+import { tunnelInteriors, tunnelRecords, boreHolds, seamHoles } from '../networks/tunnels';
+import { bakeSeams, SEAM_BAKE, SeamBakeCancelled } from '../networks/seamBake';
+import type { SeamBakeStats, StoredSeams } from '../networks/seamBake';
+import { decodeSeams, encodeSeams } from '../edits/seams';
+import type { Seam } from '../edits/seams';
+import { AlignmentPool } from '../../workers/alignmentPool';
+import { GenerationCancelled } from '../../workers/worldgenClient';
+import type { WorldgenClient } from '../../workers/worldgenClient';
+
+/**
+ * The switches of a world's assembly, as the app's URL names them (`worldSwitches`). Every one
+ * leaves the world record alone but `align`; the defaults are the engine's.
+ */
+export interface WorldSwitches {
+  /** `?align=0`: no roads aligned (the coarse roads, no corridors). */
+  align: boolean;
+  /** `?alignWorkers=n`: the alignment pool's size (at most 64), for measuring; null the default (D-085). */
+  alignWorkers: number | null;
+  /** The organic roads' parts (WP-2.104a, D-726): `?organic=`, `?roadWobble=`, `?roadUndulation=`, `?roadCamber=`, `?roadWidth=`. */
+  organic: OrganicSwitches;
+  /** `?terraces=0`: no terraces planned (WP-2.64b). */
+  terraces: boolean;
+  /** `?carve=0`: the roads' banks as plain runs, not carved from the geology record (WP-2.95a). */
+  carve: boolean;
+  /** `?berms=1`: the roads' berms (WP-2.103; off by default, D-721). */
+  berms: boolean;
+  /** `?retainingWalls=1`: the retaining walls over the mouths (WP-2.134; off by default, D-745). */
+  retainingWalls: boolean;
+  /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
+  deform: { kind: DeformSample; at: Vec3d; heading: number } | null;
+  /** `?settle=1`: the settle pass over the banks (D-580; off by default). */
+  settle: boolean;
+  /** `?checks=0` off, any other value on; null `WORLD_CHECKS.enabled` (WP-2.99). */
+  checks: boolean | null;
+  /** `?dev`: the checks' report to the console as well. */
+  logChecks: boolean;
+  /** `?benchOff=`: the benchmark's layers off; the tile kernel's switches among them (WP-2.62, WP-2.63). */
+  tileOff: readonly string[];
+}
+
+/** The switches from a lookup of the app's URL parameters (absent: null). */
+export function worldSwitches(get: (name: string) => string | null): WorldSwitches {
+  const wanted = Math.floor(Number(get('alignWorkers')));
+  const kind = get('deform');
+  const at = (get('deformAt') ?? '').split(',').map(Number);
+  const deform =
+    kind &&
+    (DEFORM_SAMPLES as readonly string[]).includes(kind) &&
+    at.length === 2 &&
+    at.every(Number.isFinite)
+      ? {
+          kind: kind as DeformSample,
+          at: latLonToDirection(at[0]! * DEG, at[1]! * DEG),
+          heading: Number(get('deformHeading') ?? 0) * DEG,
+        }
+      : null;
+  const checks = get('checks');
+  return {
+    align: get('align') !== '0',
+    alignWorkers: wanted >= 1 ? Math.min(wanted, 64) : null,
+    organic: organicSwitches((k) =>
+      get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
+    ),
+    terraces: get('terraces') !== '0',
+    carve: get('carve') !== '0',
+    berms: bermsWanted(get('berms')),
+    retainingWalls: get('retainingWalls') === '1',
+    deform,
+    settle: get('settle') === '1',
+    checks: checks === null ? null : checks !== '0',
+    logChecks: get('dev') !== null,
+    tileOff: (get('benchOff') ?? '').split(',').map((n) => n.trim()),
+  };
+}
+
+/** A report of the build, for a panel or the console: a title and its lines. */
+export interface WorldReport {
+  title: string;
+  text: string;
+}
+
+/** A world opened: the record, its terrain's services and the one height function's edits. */
+export interface OpenedWorld {
+  /** The cache's key (`worldKey`). */
+  key: string;
+  params: PlanetParams;
+  /** The coarse pass's resolution and the global pass's. */
+  tectonicN: number;
+  globalN: number;
+  /** The coarse world (the tectonic pass). */
+  tectonic: World;
+  /** The world graph and the coarse pass's timings. */
+  graphWorld: GraphWorld;
+  /** The global pass. */
+  global: GlobalWorld;
+  /** The river index over the global pass's rivers. */
+  riverIndex: RiverIndex;
+  /** The tile synthesizer of the world (GPU). */
+  synth: TileSynthesizer;
+  /** The chosen wonders, sited on the eroded ground. */
+  wonders: SitedWonder[];
+  /** Roads and paths aligned on the eroded world; null with `align` off. */
+  alignments: Alignments | null;
+  /** The one height function's edits, the seams' openings cut and the residual settled. */
+  edits: TerrainEdits;
+  /** The tunnel portals' seams. */
+  seams: readonly Seam[];
+  /** Whether the world came from the cache. */
+  fromCache: boolean;
+}
+
+/** What `openWorld` needs: the world's parameters, the GPU, the cache and the worker. */
+export interface OpenWorldOptions {
+  params: PlanetParams;
+  /** The coarse pass's resolution. */
+  resolution: number;
+  /** The global pass's resolution (at least `resolution`). */
+  globalResolution: number;
+  gpu: GpuContext;
+  store: WorldStore;
+  worldgen: WorldgenClient;
+  /** The assembly's switches; the defaults where absent. */
+  switches?: Partial<WorldSwitches>;
+  /** The build screen's and the reports' title (`World <seed>`). */
+  label?: string;
+  /**
+   * The settle pass (WP-2.94b part 3, D-578), a kernel of the renderer's that the façade passes
+   * in (`settleBanks` in `/render`): run when `switches.settle` is on and roads are aligned.
+   */
+  settle?: (input: SettleInput) => Promise<void>;
+  /** Whether the caller gave up on this world: the build stops at its next stage and returns null. */
+  cancelled?: () => boolean;
+  /** The build's phases, named for a progress screen; called again when the world is in the cache. */
+  onBegin?: (title: string, phases: string[]) => void;
+  /** A stage's progress (0 to 1) in a phase (−1: none) with its note. */
+  onProgress?: (stage: string, f: number, phase: number, note: string) => void;
+  /** A phase done, with its summary. */
+  onPhaseDone?: (phase: number, note: string) => void;
+  /** The coarse world, as soon as it exists (from the cache or the worker): show it. */
+  onCoarse?: (world: World) => void;
+  /** The world opened, before its checks: show it (timed as the build's scenes stage). */
+  show?: (world: OpenedWorld) => void;
+  /** The checks' report: null when they start or are off, the report when the worker answers. */
+  onChecks?: (report: WorldReport | null) => void;
+  /** The build finished: from the cache or generated, in `ms` since the call. */
+  onDone?: (done: { fromCache: boolean; ms: number }) => void;
+  /** The stage timings' report (also written to the console). */
+  onTimings?: (report: WorldReport) => void;
+}
+
+/** What the settle pass reads. */
+export interface SettleInput {
+  edits: TerrainEdits;
+  synth: TileSynthesizer;
+  alignments: Alignments;
+  params: PlanetParams;
+}
+
+/** Whether `err` is a build given up on (the worker, the global pass, the roads or the seams). */
+export function buildCancelled(err: unknown): boolean {
+  return (
+    err instanceof GenerationCancelled ||
+    err instanceof GlobalPassCancelled ||
+    err instanceof AlignmentCancelled ||
+    err instanceof SeamBakeCancelled
+  );
+}
+
+/** Ends the workers of every alignment pool still running (the page closing, D-642). */
+export function endAlignmentWorkers(): void {
+  AlignmentPool.disposeAll();
+}
+
+/** The tile kernel's switches among the benchmark's ?benchOff layers (WP-2.62, WP-2.63). */
+function tileTuningOff(off: readonly string[]) {
+  if (!off.includes('microRelief') && !off.includes('stamps')) return undefined;
+  return {
+    ...(off.includes('microRelief') ? MICRO_RELIEF_GENERATOR_20 : {}),
+    ...(off.includes('stamps') ? LANDFORM_STAMPS_GENERATOR_21 : {}),
+  };
+}
+
+type Terrain = { riverIndex: RiverIndex; synth: TileSynthesizer; wonders: SitedWonder[] };
+
+/**
+ * Builds or loads the world of `options.params`: from the cache when it holds it, else generated.
+ * Resolves to the world once shown and checked, or null when `cancelled` turned true; throws
+ * when the build fails, or when a stage was cancelled mid-way (`buildCancelled`).
+ */
+export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld | null> {
+  const t0 = performance.now();
+  const sw: WorldSwitches = { ...worldSwitches(() => null), ...options.switches };
+  const { params, gpu, store, worldgen } = options;
+  const cancelled = options.cancelled ?? (() => false);
+  const label = options.label ?? `World ${String(params.seed)}`;
+  const resolution = options.resolution;
+  const globalN = Math.max(options.globalResolution, resolution);
+  const organic = sw.organic;
+  const status = (stage: string, f: number, phase = -1, note = stage) => {
+    if (cancelled()) return;
+    options.onProgress?.(stage, f, phase, note);
+  };
+  const phaseDone = (phase: number, note: string) => options.onPhaseDone?.(phase, note);
+
+  /** The size of the last alignment pool, for the report. */
+  let alignWorkers = 0;
+  /**
+   * Time the last alignment spent in the main thread's two services to the pool: the GPU's
+   * tile synthesis (one call at a time) for the router and for the profile's ground
+   * (WP-2.93a), and the river lookups for each task; and the workers' time on the profile's
+   * ground and the profile, with the slowest link's.
+   */
+  const alignService = {
+    synthMs: 0,
+    groundSynthMs: 0,
+    riversMs: 0,
+    groundMs: 0,
+    profileMs: 0,
+    slowestMs: 0,
+  };
+  const alignmentPhase = (al: Alignments | null | undefined): TimingPhase[] =>
+    al
+      ? [
+          {
+            phase: `Roads (${alignWorkers} workers)`,
+            stages: [
+              {
+                stage: "paths' level-5 tiles (GPU, one call at a time)",
+                ms: alignService.synthMs,
+              },
+              {
+                stage: "roads' data tiles: routing and profile (GPU, same chain)",
+                ms: alignService.groundSynthMs,
+              },
+              { stage: 'river lookups (main thread)', ms: alignService.riversMs },
+              {
+                stage: 'routing in the workers, not overlapped',
+                ms: Math.max(
+                  0,
+                  al.ms - alignService.synthMs - alignService.groundSynthMs - alignService.riversMs,
+                ),
+              },
+              {
+                stage: 'profile ground in the workers (summed over the pool)',
+                ms: alignService.groundMs,
+              },
+              {
+                stage: 'profile and structures in the workers (summed over the pool)',
+                ms: alignService.profileMs,
+              },
+              { stage: 'slowest link: ground and profile', ms: alignService.slowestMs },
+            ],
+            totalMs: al.ms,
+          },
+        ]
+      : [];
+  /** The last seam trace's figures, for the report (WP-2.96b). */
+  let seamStats: (SeamBakeStats & { workers: number }) | null = null;
+  const seamPhase = (): TimingPhase[] =>
+    seamStats
+      ? [
+          {
+            phase: `Tunnel seams (${seamStats.workers} workers, ${seamStats.seams} of ${seamStats.portals} portals)`,
+            stages: [
+              { stage: 'data tiles round the portals (GPU)', ms: seamStats.synthMs },
+              {
+                stage: 'tracing in the workers, not overlapped',
+                ms: Math.max(0, seamStats.ms - seamStats.synthMs),
+              },
+              { stage: 'tracing in the workers (summed over the pool)', ms: seamStats.workerMs },
+              { stage: 'slowest portal', ms: seamStats.slowestMs },
+            ],
+            totalMs: seamStats.ms,
+          },
+        ]
+      : [];
+  /** The berms of the last edits built (`?berms=1`), for the checks. */
+  let lastBerms: readonly BermEdit[] | null = null;
+  const recordTimings = (title: string, phases: TimingPhase[]) => {
+    const text = formatTimingReport(timingReport(phases));
+    options.onTimings?.({ title, text });
+    console.info(`${title}\n${text}`);
+  };
+
+  /** The river index, the sited wonders and the tile synthesizer of a global world. The
+   * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. */
+  const terrainOf = (
+    global: GlobalWorld,
+    params: PlanetParams,
+    gw: GraphWorld,
+    tectonic: World,
+  ): Terrain => {
+    const riverIndex = new RiverIndex(global.finish.rivers, {
+      height: global.height,
+      radius: params.radius,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      channels: global.finish.channels,
+    });
+    const wonders = sitedWonders(
+      gw.graph,
+      params.radius,
+      globalMapSampler(global.height, global.n),
+      wonderWet(global),
+    );
+    const tiles = new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, on the tectonic grid where it was
+      // computed, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: tectonic.maps.windEast,
+      windNorth: tectonic.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index: riverIndex,
+      wonders: tileWonders(wonders),
+      settlements: tileSettlements(gw.graph.settlements),
+      // The benchmark's ?benchOff=microRelief (WP-2.62): the tiles without the relief at 50
+      // to 500 m, as generator 20 drew them; ?benchOff=stamps (WP-2.63): without the landform
+      // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
+      tuning: tileTuningOff(sw.tileOff),
+    });
+    return { riverIndex, synth: tiles, wonders };
+  };
+  /**
+   * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112), every path
+   * over level-5 tiles, by a worker pool; ?align=0 skips it.
+   */
+  const alignNetworks = async (
+    gw: GraphWorld,
+    params: PlanetParams,
+    terrain: Terrain,
+    phase: number,
+  ): Promise<Alignments | null> => {
+    if (!sw.align) {
+      phaseDone(phase, 'skipped (align=0): coarse roads, no corridors');
+      return null;
+    }
+    // The paths route eagerly with the roads (D-582): one stage, one record.
+    const tasks = linkTasks(gw.graph, params.radius, { paths: true });
+    // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 8 (D-085).
+    const pool =
+      sw.alignWorkers !== null
+        ? new AlignmentPool(params.radius, params.seed, sw.alignWorkers)
+        : new AlignmentPool(params.radius, params.seed);
+    pool.wobble = organic.wobble;
+    alignWorkers = pool.size;
+    alignService.synthMs = 0;
+    alignService.groundSynthMs = 0;
+    alignService.riversMs = 0;
+    try {
+      const al = await buildAlignments({
+        tasks,
+        radius: params.radius,
+        workers: pool.size,
+        synthesize: async (keys) => {
+          const s0 = performance.now();
+          const byKey = new Map(
+            (await terrain.synth.generate(keys)).map((t) => [
+              tileKeyString(t.key),
+              { height: t.height, cover: groundCover(t.material) },
+            ]),
+          );
+          alignService.synthMs += performance.now() - s0;
+          return keys.map((k) => byKey.get(tileKeyString(k))!);
+        },
+        rivers: (keys) => {
+          const s0 = performance.now();
+          const r = taskRivers(terrain.riverIndex, keys, params.radius);
+          alignService.riversMs += performance.now() - s0;
+          return r;
+        },
+        plan: (task, tiles, rivers) => pool.plan(task, tiles, rivers),
+        // The roads' ground: the data tiles under a road's search bands, which it routes over
+        // (WP-2.112), and under the plan's points, which the profile reads (WP-2.93a).
+        synthesizeGround: async (keys) => {
+          const s0 = performance.now();
+          const byKey = new Map(
+            (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), drawnTileOf(t)]),
+          );
+          alignService.groundSynthMs += performance.now() - s0;
+          return keys.map((k) => byKey.get(tileKeyString(k))!);
+        },
+        profile: (plan, tiles) => pool.profile(plan, tiles),
+        onProgress: (f, done, total) =>
+          status(
+            `aligning roads and paths: ${done} of ${total} links`,
+            f,
+            phase,
+            `aligning ${total} roads and paths`,
+          ),
+        cancelled,
+      });
+      alignService.groundMs = pool.groundMs;
+      alignService.profileMs = pool.profileMs;
+      alignService.slowestMs = pool.slowestMs;
+      al.wobble = pool.wobble;
+      const m = matchBridges(al, { road: gw.graph.bridges });
+      const s = alignmentStats(al);
+      console.info(
+        `Alignment: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s on ` +
+          `${pool.size} workers; ${m.crossings} river crossings, ${m.matched} of ${m.networkBridges} bridges matched`,
+      );
+      phaseDone(
+        phase,
+        `${s.links} links, ${s.km.toFixed(0)} km on ${pool.size} workers; ${m.crossings} bridges`,
+      );
+      return al;
+    } finally {
+      pool.dispose();
+    }
+  };
+  /**
+   * The terraces' flights (WP-2.64b): the terraced settlements' fields stepped along the contour,
+   * planned on the level-6 data tiles round them; `?terraces=0` plans none.
+   */
+  const terracesOf = async (
+    gw: GraphWorld,
+    tectonic: World,
+    params: PlanetParams,
+    terrain: Terrain,
+    alignments: Alignments | null,
+  ): Promise<TerraceFlight[]> => {
+    TERRACE_PLAN.enabled = sw.terraces;
+    if (!TERRACE_PLAN.enabled) return [];
+    try {
+      const plan = await planWorldTerraces({
+        graph: gw.graph,
+        maps: { ...tectonic.maps, resolution: tectonic.info.resolution },
+        radius: params.radius,
+        seed: params.seed,
+        synthesize: async (keys) => (await terrain.synth.generate(keys)).map(drawnTileOf),
+        rivers: terrain.riverIndex.segments,
+        avoid: terraceAvoid(
+          alignments ? mouthTerraform(alignments) : [],
+          terrain.wonders.map((w) => ({ dir: w.dir, radius: WONDER_SITE_RADIUS[w.kind] ?? 0 })),
+        ),
+      });
+      console.info(terraceLine(plan));
+      return plan.flights;
+    } catch (err) {
+      console.warn('The terraces could not be planned: the slopes stay as they are', err);
+      return [];
+    }
+  };
+  /**
+   * The one height function's edits: the aligned corridors, the mouths' terraform (D-475) and
+   * the bores' rock holds (WP-2.89) over the global grid, river channels last; and the ground's
+   * layers, the tunnels' interiors under it (D-111). The roads' banks are carved by the ground
+   * from the geology record (WP-2.95a); `?carve=0` keeps the plain runs.
+   */
+  const editsOf = (
+    params: PlanetParams,
+    terrain: Terrain,
+    alignments: Alignments | null,
+    geology: GlobalWorld['geology'],
+    terraces: readonly TerraceFlight[] = [],
+  ): TerrainEdits => {
+    const corridors = alignments
+      ? alignmentCorridors(alignments, params.seed, !sw.carve ? null : (geology ?? null), organic)
+      : [];
+    // The roads' berms (WP-2.103): the spoil of their cuts cast beside them; off by default
+    // for their cost (D-721), `?berms=1` draws them.
+    const berms =
+      alignments && sw.berms
+        ? alignmentBerms(alignments, corridors, !sw.carve ? null : (geology ?? null))
+        : null;
+    if (berms) console.info(bermLine(berms.stats));
+    lastBerms = berms?.berms ?? null;
+    // The retaining walls over the mouths (WP-2.134, off by default, D-745): `?retainingWalls=1` builds them.
+    RETAIN.enabled = sw.retainingWalls;
+    // `?deform=stress|push|pinch|page&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's
+    // sample records over the world's ground, for review; no world makes records of its own yet.
+    const deform = sw.deform
+      ? deformSample(sw.deform.kind, sw.deform.at, params.radius, sw.deform.heading)
+      : {};
+    const edits = terrainEditsFor({
+      radius: params.radius,
+      channels: terrain.riverIndex,
+      corridors,
+      berms: berms?.berms,
+      terraces,
+      mouths: alignments ? mouthTerraform(alignments) : [],
+      bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
+      interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
+      ...deform,
+    });
+    // Layer 0's line (WP-2.101b); its check is one of the build's checks (`checkWorld`).
+    if (edits.deform && edits.deform.count > 0)
+      console.info(layerZeroLine(layerZeroCheck(edits.deform)));
+    return edits;
+  };
+  /**
+   * The build's cheap checks (WP-2.99, P-042's stage 8, D-501), its last stage: the record's
+   * (grades, the seams) in a worker of their own while the main thread runs the edits' (the
+   * channels, the bores' cover, layer 0, a sample of the berms' balance). A failure never stops
+   * the build (D-510): the report goes to the console with `?dev` and to `onChecks`.
+   * `?checks=0` leaves them out.
+   */
+  const checkWorld = (
+    params: PlanetParams,
+    terrain: Terrain,
+    alignments: Alignments | null,
+    edits: TerrainEdits,
+    seams: readonly Seam[],
+    height: Float32Array,
+    n: number,
+  ): void => {
+    options.onChecks?.(null);
+    if (!alignments || (sw.checks === null ? !WORLD_CHECKS.enabled : !sw.checks)) return;
+    const t0 = performance.now();
+    const pool = new AlignmentPool(params.radius, params.seed, 1);
+    const fromWorker = pool.checks({
+      alignments,
+      seams: seams.length > 0 ? encodeSeams(seams) : null,
+    });
+    const handOff = performance.now() - t0;
+    let main: CheckRow[] = [];
+    try {
+      main = editsChecks({
+        alignments,
+        edits,
+        channels: terrain.riverIndex.segments,
+        base: globalMapSampler(height, n),
+        deform: edits.deform,
+        berms: lastBerms,
+      });
+    } catch (err) {
+      console.warn('The edits’ checks failed to run', err);
+    }
+    const mainMs = performance.now() - t0;
+    const title = `World ${String(params.seed)}: checks`;
+    void fromWorker
+      .then((rows) => {
+        const all = [...rows, ...main];
+        const lines = checkLines(all);
+        lines.push(
+          `  (main thread ${mainMs.toFixed(0)} ms, of it the hand-off to the worker ${handOff.toFixed(0)} ms; ` +
+            `all done ${(performance.now() - t0).toFixed(0)} ms after the stage began)`,
+        );
+        const report = { title, text: lines.join('\n') };
+        options.onChecks?.(report);
+        if (sw.logChecks) console.info(`${title}\n${report.text}`);
+      })
+      .catch((err: unknown) => console.warn('The record’s checks failed to run', err))
+      .finally(() => pool.dispose());
+  };
+  /**
+   * The settle pass (WP-2.94b part 3, D-578): the residual over the world's banks, baked on the
+   * GPU at load and set on the edits before the terrain reads them; not stored (part 4 stores
+   * it). Off by default (D-580, Niklas 2026-12-14: 129 s on the G14); `?settle=1` runs it; a failure leaves the banks as the stack draws them.
+   */
+  const settleWorld = async (
+    edits: TerrainEdits,
+    terrain: Terrain,
+    alignments: Alignments | null,
+    params: PlanetParams,
+  ): Promise<void> => {
+    if (!alignments || !sw.settle || !options.settle) return;
+    await options.settle({ edits, synth: terrain.synth, alignments, params });
+  };
+  /**
+   * The tunnel portals' seams (WP-2.96b, D-615 (a)): stored with the world, or traced on the
+   * final surface after the roads by a worker pool (`bakeSeams`), before the settle pass, which
+   * they do not read (D-580); then the mouths' openings are cut to them (`seamHoles`) in the
+   * edits' ground. `?carve=0` traces them again and does not store them.
+   */
+  const seamsOf = async (
+    stored: StoredSeams | undefined,
+    alignments: Alignments | null,
+    params: PlanetParams,
+    terrain: Terrain,
+    edits: TerrainEdits,
+    phase: number,
+  ): Promise<{ seams: Seam[]; store: StoredSeams | null }> => {
+    seamStats = null;
+    if (!alignments) {
+      phaseDone(phase, 'no roads aligned: no tunnels');
+      return { seams: [], store: null };
+    }
+    const R = params.radius;
+    const records = tunnelRecords(alignments);
+    // The stored seams were traced on the default edits: other organic switches trace anew.
+    const plain =
+      !sw.carve ||
+      RETAIN.enabled ||
+      // The stored seams were traced over the terraces (WP-2.64b): without them, trace anew.
+      !TERRACE_PLAN.enabled ||
+      (['undulation', 'camber', 'width'] as const).some((k) => organic[k] !== ORGANIC_SWITCHES[k]);
+    let seams: Seam[];
+    let store: StoredSeams | null = null;
+    if (
+      !plain &&
+      stored?.version === SEAM_BAKE.version &&
+      stored.alignment === alignments.version
+    ) {
+      seams = decodeSeams(stored.buffer);
+      phaseDone(phase, `${seams.length} stored with the world`);
+    } else {
+      const pool = new AlignmentPool(R, params.seed);
+      try {
+        const got = await bakeSeams({
+          records,
+          radius: R,
+          seed: params.seed,
+          edits,
+          mouths: mouthTerraform(alignments),
+          bores: boreHolds(records),
+          channels: terrain.riverIndex,
+          synthesize: async (keys) => {
+            const byKey = new Map(
+              (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), t.height]),
+            );
+            return keys.map((k) => byKey.get(tileKeyString(k))!);
+          },
+          trace: (task) => pool.seams(task),
+          workers: pool.size,
+          onProgress: (f, done, total) =>
+            status(`tracing the tunnels' seams: ${done} of ${total} portals`, f, phase),
+          cancelled,
+        });
+        seams = got.seams;
+        seamStats = { ...got.stats, workers: pool.size };
+        console.info(
+          `Seams: ${got.stats.seams} of ${got.stats.portals} portals in ${(got.stats.ms / 1000).toFixed(1)} s on ` +
+            `${pool.size} workers (${(got.stats.workerMs / 1000).toFixed(1)} s summed, ${got.stats.dataTiles} data tiles, ` +
+            `${got.stats.missing} ground lookups outside them)`,
+        );
+        phaseDone(
+          phase,
+          `${seams.length} of ${got.stats.portals} portals in ${(got.stats.ms / 1000).toFixed(1)} s`,
+        );
+        if (!plain)
+          store = {
+            version: SEAM_BAKE.version,
+            alignment: alignments.version,
+            buffer: encodeSeams(seams),
+          };
+      } finally {
+        pool.dispose();
+      }
+    }
+    edits.setInteriors(tunnelInteriors(records, R, seamHoles(records, R, seams)));
+    return { seams, store };
+  };
+  const opened = (
+    tectonic: World,
+    global: GlobalWorld,
+    graphWorld: GraphWorld,
+    terrain: Terrain,
+    alignments: Alignments | null,
+    edits: TerrainEdits,
+    seams: readonly Seam[],
+    fromCache: boolean,
+  ): OpenedWorld => ({
+    key,
+    params,
+    tectonicN: resolution,
+    globalN,
+    tectonic,
+    graphWorld,
+    global,
+    riverIndex: terrain.riverIndex,
+    synth: terrain.synth,
+    wonders: terrain.wonders,
+    alignments,
+    edits,
+    seams,
+    fromCache,
+  });
+
+  const key = worldKey(params, resolution, globalN);
+  options.onBegin?.(label, [
+    'Planet and its graph',
+    `Terrain at ${globalN}²: detail, erosion, rivers`,
+    'Roads',
+    'Tunnel seams',
+  ]);
+  /** The main thread's work between the phases, for the timing report. */
+  const laps: StageTiming[] = [];
+  const timed = <T>(stage: string, fn: () => T): T => {
+    const s0 = performance.now();
+    try {
+      return fn();
+    } finally {
+      laps.push({ stage, ms: performance.now() - s0 });
+    }
+  };
+  const read0 = performance.now();
+  const stored: StoredWorld | null = await store.load(key).catch((err: unknown) => {
+    console.warn('World cache unavailable', err);
+    return null;
+  });
+  laps.push({ stage: 'world cache read', ms: performance.now() - read0 });
+  if (cancelled()) return null;
+  if (stored?.map) {
+    const graphWorld = stored.map;
+    options.onBegin?.(label, ['Stored world', 'Roads', 'Tunnel seams']);
+    phaseDone(0, "loaded from the browser's world cache");
+    timed('show the coarse world', () => options.onCoarse?.(stored.tectonic));
+    const restored = timed('restore the global maps', () =>
+      restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
+    );
+    const terrain = timed('river index, wonders, tile synthesizer', () =>
+      terrainOf(restored, params, graphWorld, stored.tectonic),
+    );
+    const current =
+      stored.alignments?.version === ALIGNMENT_VERSION &&
+      (stored.alignments.wobble ?? false) === organic.wobble
+        ? stored.alignments
+        : undefined;
+    if (current) phaseDone(1, 'stored with the world');
+    const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
+    if (cancelled()) return null;
+    const terraces0 = performance.now();
+    const terraces = await terracesOf(graphWorld, stored.tectonic, params, terrain, alignments);
+    laps.push({ stage: 'terraces (data tiles and plan)', ms: performance.now() - terraces0 });
+    if (cancelled()) return null;
+    const edits = timed("edits: the stack's assembly", () =>
+      editsOf(params, terrain, alignments, restored.geology, terraces),
+    );
+    const seams0 = performance.now();
+    const sealed = await seamsOf(
+      current ? stored.seams : undefined,
+      alignments,
+      params,
+      terrain,
+      edits,
+      2,
+    );
+    laps.push({ stage: 'tunnel seams (stored or traced)', ms: performance.now() - seams0 });
+    if (cancelled()) return null;
+    const settle0 = performance.now();
+    await settleWorld(edits, terrain, alignments, params);
+    laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
+    if (cancelled()) return null;
+    const world = opened(
+      stored.tectonic,
+      restored,
+      graphWorld,
+      terrain,
+      alignments,
+      edits,
+      sealed.seams,
+      true,
+    );
+    timed('scenes: terrain, settlements, roads, map', () => options.show?.(world));
+    timed("checks: the edits' here, the record's in a worker", () =>
+      checkWorld(params, terrain, alignments, edits, sealed.seams, restored.height, restored.n),
+    );
+    const wall = performance.now() - t0;
+    options.onDone?.({ fromCache: true, ms: wall });
+    const aligned = [...(current ? [] : alignmentPhase(alignments)), ...seamPhase()];
+    recordTimings(`${label}: loaded from the cache in ${(wall / 1000).toFixed(1)} s`, [
+      mainThreadPhase('Loading on the main thread', laps, wall, aligned),
+      ...aligned,
+    ]);
+    if ((!current && alignments) || (sealed.store && sealed.store !== stored.seams))
+      store
+        .save({
+          ...stored,
+          alignments: alignments ?? undefined,
+          seams: sealed.store ?? undefined,
+        })
+        .catch((err: unknown) => console.warn('Could not cache the alignments', err));
+    return world;
+  }
+  // 1. The coarse pass (the tectonic world and its graph) in the worker, shown at once.
+  const generated = await worldgen.generate(params, resolution, (stage, f) => status(stage, f, 0));
+  if (cancelled()) return null;
+  const { map, ...tectonic } = generated;
+  phaseDone(
+    0,
+    `${(tectonic.info.landFraction * 100).toFixed(0)}% land, ${tectonic.info.landmassCount} landmasses, ` +
+      `${map.graph.settlements.cells.length} settlements, ${map.graph.roads.count} roads`,
+  );
+  timed('show the coarse world', () => options.onCoarse?.(tectonic));
+  // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
+  const global = await buildGlobalWorld(gpu, params, tectonic, {
+    n: globalN,
+    // The zones read the graph's settlements: every settled zone holds a village (D-141).
+    finish: (input) => worldgen.finish({ ...input, settlements: zoneSettlements(map.graph) }),
+    rockMap: (geology, n) => worldgen.rockMap(geology, n),
+    onProgress: (stage, f) => status(stage, f, 1),
+    cancelled,
+  });
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
+  phaseDone(1, `${global.finish.rivers.count} rivers`);
+  // The named relief on the final world (WP-2.87): found before the synthesizer, which
+  // shapes the wonders by their feature ids; the peaks' tops then read from the tiles.
+  const relief = timed('named relief on the final grid', () =>
+    finalReliefOf(map.graph, global, params),
+  );
+  const terrain = timed('river index, wonders, tile synthesizer', () =>
+    terrainOf(global, params, map, tectonic),
+  );
+  const peaks0 = performance.now();
+  await peaksOnTiles(map.graph, terrain.synth, params.radius);
+  laps.push({
+    stage: `named peaks on the tiles (${relief.peaks.length})`,
+    ms: performance.now() - peaks0,
+  });
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
+  // 3. Roads aligned on the eroded world.
+  const alignments = await alignNetworks(map, params, terrain, 2);
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
+  const terraces0 = performance.now();
+  const terraces = await terracesOf(map, tectonic, params, terrain, alignments);
+  laps.push({ stage: 'terraces (data tiles and plan)', ms: performance.now() - terraces0 });
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
+  const edits = timed("edits: the stack's assembly", () =>
+    editsOf(params, terrain, alignments, global.geology, terraces),
+  );
+  // 4. The tunnel portals' seams on the final surface (WP-2.96b).
+  const sealed = await seamsOf(undefined, alignments, params, terrain, edits, 3);
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
+  const settle0 = performance.now();
+  await settleWorld(edits, terrain, alignments, params);
+  laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
+  const world = opened(tectonic, global, map, terrain, alignments, edits, sealed.seams, false);
+  timed('scenes: terrain, settlements, roads, map', () => options.show?.(world));
+  timed("checks: the edits' here, the record's in a worker", () =>
+    checkWorld(params, terrain, alignments, edits, sealed.seams, global.height, global.n),
+  );
+  const wall = performance.now() - t0;
+  options.onDone?.({ fromCache: false, ms: wall });
+  const phases = [
+    coarsePhase(map.timings),
+    globalPhase(global.timings, global.finish.timings, global.n),
+    ...alignmentPhase(alignments),
+    ...seamPhase(),
+  ];
+  recordTimings(`${label}: generated in ${(wall / 1000).toFixed(1)} s`, [
+    ...phases,
+    mainThreadPhase('Main thread between the phases', laps, wall, phases),
+  ]);
+  // 5. Cache it, so this world loads instantly next time.
+  store
+    .save({
+      key,
+      version: GENERATOR_VERSION,
+      savedAt: Date.now(),
+      tectonic,
+      map,
+      global: {
+        n: global.n,
+        height: global.height,
+        uplift: global.uplift,
+        finish: global.finish,
+      },
+      alignments: alignments ?? undefined,
+      seams: sealed.store ?? undefined,
+    })
+    .catch((err: unknown) => console.warn('Could not cache the world', err));
+  return world;
+}

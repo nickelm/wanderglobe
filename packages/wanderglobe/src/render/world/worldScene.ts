@@ -69,6 +69,7 @@ import { InteriorClear } from './infra/portalCells';
 import type { MouthView } from './infra/portalCells';
 import type { InfraScene } from './infra/infraScene';
 import { PostPipeline } from './post/postPipeline';
+import { WorldSceneSettings } from './sceneSettings';
 import type { WeatherView } from '../../world/weather/frame';
 
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
@@ -133,6 +134,12 @@ export class WorldScene {
    * buildings, the cover and the walker on the ground and on each other.
    */
   readonly objectShadows: ObjectShadow;
+  /**
+   * The switches that reach past the layers into the kernels and the shared materials (WP-2.136):
+   * the forest's, the cover's and the objects' paint, the tunnels' growth, the soft forms, the
+   * objects' shadows by kind, the render detail's finest level and the river lists' levels.
+   */
+  readonly settings: WorldSceneSettings = new WorldSceneSettings(this);
   /** Tiled LOD terrain; drawn instead of the M1 grid mesh once a world has a global pass. */
   readonly terrain: TerrainRenderer;
   /** The tree kit near the camera, on the terrain's canopy shell. */

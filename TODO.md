@@ -1,10 +1,10 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-20.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-21.
 
 ## Now: Phase 2, Walkable World
 
-**Next: WP-2.136, the published surface: the façade and no internal entry** (P-049; `docs/build-order.md`, _Next: publishing the engine_), then the rest of the engine's publishing to npm and its profiles (P-049, WP-2.137 to WP-2.141, added 2026-12-20 directly after the split, before the slice, D-797), and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781. WP-2.115, `KinematicBody` and Nornir's character rules, was signed off 2026-12-20 (Niklas: "Sign off WP-2.115"; "All worked fine on the G14."); its open questions (a) to (d) hold as D-800 to D-803. WP-2.116, the saves move into Nornir, was signed off 2026-12-21 (Niklas, on the G14: "I was able to save and reload"); its open questions (a) to (d) hold as D-804 to D-807.
+In review: WP-2.136, the published surface: the façade and no internal entry (P-049; built 2026-12-21 on `claude/vigilant-bohr-26kl2c`, handover in `docs/build-order.md`: `Engine`, `openWorld`, `/weather`, `@nickelm/wanderglobe`, no `internal/*`). Then the rest of the engine's publishing to npm and its profiles (P-049, WP-2.137 to WP-2.141, added 2026-12-20 directly after the split, before the slice, D-797), and Nornir's gameplay slice (P-048, WP-2.118 to WP-2.132). WP-2.114, the engine–game split, was signed off 2026-12-20 (Niklas, on the G14: "G14 works fine. Sign off!"); its open choices hold as D-777 to D-781. WP-2.115, `KinematicBody` and Nornir's character rules, was signed off 2026-12-20 (Niklas: "Sign off WP-2.115"; "All worked fine on the G14."); its open questions (a) to (d) hold as D-800 to D-803. WP-2.116, the saves move into Nornir, was signed off 2026-12-21 (Niklas, on the G14: "I was able to save and reload"); its open questions (a) to (d) hold as D-804 to D-807.
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 

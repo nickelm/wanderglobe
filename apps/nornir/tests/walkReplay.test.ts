@@ -4,14 +4,14 @@
  * paths to the positions the ground controller reached before the cut, within a millimeter.
  */
 import { describe, expect, it } from 'vitest';
-import { Walker } from 'wanderglobe/reference';
+import { Walker } from '@nickelm/wanderglobe/reference';
 import {
   groundWalker,
   readReplay,
   readTape,
   replayDifference,
   runReplay,
-} from 'wanderglobe/testing/walkReplay';
+} from '@nickelm/wanderglobe/testing/walkReplay';
 import { CharacterController } from '../src/game/character/controller';
 
 describe("Nornir's controller replays the engine's recorded walks", () => {

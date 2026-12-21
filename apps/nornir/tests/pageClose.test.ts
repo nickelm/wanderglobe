@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { onPageClose } from '../src/app/pageClose';
-import { AlignmentPool } from 'wanderglobe/internal/workers/alignmentPool';
 import type { PageCloseTarget } from '../src/app/pageClose';
 
 /** A window stand-in that hands out `pagehide` events. */
@@ -64,33 +63,5 @@ describe('onPageClose (D-642)', () => {
     expect(t.listeners).toBe(1);
     off();
     expect(t.listeners).toBe(0);
-  });
-});
-
-describe('AlignmentPool.disposeAll (D-642)', () => {
-  it('ends the workers of every pool still running, and of none disposed before', () => {
-    let terminated = 0;
-    vi.stubGlobal(
-      'Worker',
-      class {
-        onmessage: unknown = null;
-        onerror: unknown = null;
-        terminate() {
-          terminated++;
-        }
-      },
-    );
-    try {
-      const a = new AlignmentPool(6.4e6, 1n, 2);
-      new AlignmentPool(6.4e6, 1n, 3);
-      a.dispose();
-      expect(terminated).toBe(2);
-      AlignmentPool.disposeAll();
-      expect(terminated).toBe(5);
-      AlignmentPool.disposeAll();
-      expect(terminated).toBe(5);
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });

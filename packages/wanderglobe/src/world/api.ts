@@ -1,16 +1,41 @@
 /**
- * `wanderglobe/world`: building and loading a world (P-047, Section 2). The coarse pass with its
- * graph (`buildWorld`), the worldgen client that runs the whole pipeline in a worker, the
- * browser's world cache (`WorldStore`) and `GENERATOR_VERSION`, and the object stores a game names
- * in the cache's database (`GameStore`), where Nornir keeps its saves since WP-2.116 (D-685).
- * `WeatherPreset` names the weather a game's record keeps.
+ * `@nickelm/wanderglobe/world`: building, opening and loading a world (P-047, Section 2; P-049,
+ * Section 1). `openWorld` (WP-2.136) assembles a world as the app needs it, from the browser's
+ * cache or generated: the global pass, the alignments and their pool, the edits, the seams, the
+ * settle pass (a kernel the caller passes), the checks and the timings; `worldSwitches` reads its
+ * switches from the app's URL. The coarse pass with its graph (`buildWorld`), the worldgen client
+ * that runs the pipeline in a worker, the browser's world cache (`WorldStore`) and
+ * `GENERATOR_VERSION`, and the object stores a game names in the cache's database (`GameStore`),
+ * where Nornir keeps its saves (D-685). The world facts a game plans with beside the graph: the
+ * settlement tiers, the zones' settlements, the rivers' index, the arches' names, the highest
+ * summit and the layered rock's landforms. The weather, `WeatherPreset` included, is on
+ * `/weather` (D-805).
  */
 export { buildWorld } from './worldBuild';
-export type { BuiltWorld } from './worldBuild';
-export { DEFAULT_PLANET_PARAMS } from './params';
+export type { BuiltWorld, GraphWorld } from './worldBuild';
+export { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from './params';
 export type { PlanetParams } from './params';
+export { COARSE_RESOLUTION } from './coarsePass';
+export type { World } from './pipeline';
+export type { GlobalWorld } from './globalPipeline';
 export { GameStore, GENERATOR_VERSION, WorldStore, worldKey } from './worldStore';
 export type { GameStoreSpec, StoredWorld } from './worldStore';
-export type { WeatherPreset } from './weather/presets';
 export { GenerationCancelled, WorldgenClient } from '../workers/worldgenClient';
 export type { GeneratedWorld } from '../workers/worldgenClient';
+export { buildCancelled, endAlignmentWorkers, openWorld, worldSwitches } from './open/openWorld';
+export type {
+  OpenedWorld,
+  OpenWorldOptions,
+  SettleInput,
+  WorldReport,
+  WorldSwitches,
+} from './open/openWorld';
+export type { Alignments } from './networks/alignments';
+export type { OrganicSwitches } from './networks/organicRoads';
+export { CITY_POPULATION } from './settlements/tiers';
+export { zoneSettlements } from './zones';
+export { RiverIndex } from './riverIndex';
+export { nameArches } from './names';
+export { namedSummit } from './geography/finalRelief';
+export { findLandformSites } from './geology/landformSites';
+export type { LandformSite, Summit } from './geology/landformSites';

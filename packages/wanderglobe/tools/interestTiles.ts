@@ -14,7 +14,7 @@ import {
   tileKeyString,
 } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { globalMapSampler } from '../src/world/edits';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { TileData } from '../src/world/gpu/tileSynth';

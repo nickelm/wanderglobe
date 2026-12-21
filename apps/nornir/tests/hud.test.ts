@@ -14,7 +14,7 @@ import {
   pitchOf,
 } from '../src/app/hud';
 import type { HudSnapshot } from '../src/app/hud';
-import { latLonToDirection, Vec3d, DEG, PLANET_RADIUS } from 'wanderglobe/core';
+import { latLonToDirection, Vec3d, DEG, PLANET_RADIUS } from '@nickelm/wanderglobe/core';
 
 /** A camera eye at a latitude and longitude, at the planet's radius. */
 const eyeAt = (latDeg: number, lonDeg: number): Vec3d =>

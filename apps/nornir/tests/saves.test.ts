@@ -8,8 +8,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLANET_PARAMS, GENERATOR_VERSION, WorldStore, worldKey } from 'wanderglobe/world';
-import type { StoredWorld } from 'wanderglobe/world';
+import { DEFAULT_PLANET_PARAMS, GENERATOR_VERSION, WorldStore, worldKey } from '@nickelm/wanderglobe/world';
+import type { StoredWorld } from '@nickelm/wanderglobe/world';
 import {
   DEFAULT_PROFILE,
   newSaveId,

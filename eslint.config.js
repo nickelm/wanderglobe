@@ -14,10 +14,12 @@ const GAME = 'apps/nornir';
 /**
  * The app pages and the engine's own tools above the renderer: the explorer (dev/, with the
  * viewer and the sandbox), the reference body (reference/) and the weather audio (audio/), which
- * lived in src/app before the split.
+ * lived in src/app before the split; and the engine's façade (engine/, WP-2.136), which sits on
+ * the world and the renderer.
  */
 const PAGES = [
   ...layer('app'),
+  ...layer('engine'),
   ...layer('sandbox'),
   ...layer('viewer'),
   ...layer('dev'),
@@ -40,7 +42,18 @@ const NO_GAME = {
 /** Nornir reaches the engine through its package name and exports map, never by a relative path. */
 const NO_ENGINE_PATHS = {
   group: [...layer('packages')],
-  message: "Import Wanderglobe through its package name and exports map ('wanderglobe/...').",
+  message:
+    "Import Wanderglobe through its package name and exports map ('@nickelm/wanderglobe/...').",
+};
+/**
+ * And only through the map's entries (D-783, D-788): the façade and the documented entries, no
+ * deep path (the exports map refuses one as well; `internal/*` left it in WP-2.136).
+ */
+const ENGINE_ENTRIES_ONLY = {
+  regex:
+    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
+  message:
+    'Import Wanderglobe through its documented entries only (packages/wanderglobe/README.md): no deep path; a missing name goes on an entry.',
 };
 const ABOVE_WORLD = {
   group: [...layer('history'), ...layer('game')],
@@ -49,22 +62,22 @@ const ABOVE_WORLD = {
 /**
  * Nornir's history simulation and game read the world through the engine's public contract, its
  * edit API and its core only (CLAUDE.md, rules 9 and 12; D-678): any import of the engine but
- * `wanderglobe/contract`, `wanderglobe/edits` and `wanderglobe/core`. A regular expression,
+ * `@nickelm/wanderglobe/contract`, `@nickelm/wanderglobe/edits` and `@nickelm/wanderglobe/core`. A regular expression,
  * because gitignore-style negation cannot re-include an entry inside an excluded package.
  */
 const WORLD_THROUGH_CONTRACT = {
-  regex: '^wanderglobe(?!/(contract|edits|core)$)(/.*)?$',
+  regex: '^@nickelm/wanderglobe(?!/(contract|edits|core)$)(/.*)?$',
   message:
-    'Read the world through wanderglobe/contract (the graph and the height function), wanderglobe/edits and wanderglobe/core; add a missing fact to the graph builder and the contract.',
+    'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits and /core; add a missing fact to the graph builder and the contract.',
 };
 /**
  * The game moves its bodies on the engine's kinematic body as well (WP-2.115, P-047): the same
- * entries and `wanderglobe/body`. The history simulation moves no bodies.
+ * entries and `@nickelm/wanderglobe/body`. The history simulation moves no bodies.
  */
 const GAME_THROUGH_CONTRACT = {
-  regex: '^wanderglobe(?!/(contract|edits|core|body)$)(/.*)?$',
+  regex: '^@nickelm/wanderglobe(?!/(contract|edits|core|body)$)(/.*)?$',
   message:
-    'Read the world through wanderglobe/contract (the graph and the height function), wanderglobe/edits, wanderglobe/core and wanderglobe/body; add a missing fact to the graph builder and the contract.',
+    'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits, /core and /body; add a missing fact to the graph builder and the contract.',
 };
 const GRAPHICS_PACKAGES = [
   { name: 'three/webgpu', message: 'Headless layers must not depend on the renderer.' },
@@ -175,7 +188,9 @@ export default tseslint.config(
   {
     // Nornir: the engine through its package name only.
     files: [`${GAME}/**`],
-    rules: { 'no-restricted-imports': ['error', { patterns: [NO_ENGINE_PATHS] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [NO_ENGINE_PATHS, ENGINE_ENTRIES_ONLY] }],
+    },
   },
   {
     // The history simulation: a deterministic, headless stage between the world and the game.

@@ -12,7 +12,7 @@ import type { WorldCalendar } from '../src/core/calendar';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { DAY, HOUR } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { recordsOf } from '../src/render/world/city/cityLayer';
 import { InfraScene } from '../src/render/world/infra/infraScene';

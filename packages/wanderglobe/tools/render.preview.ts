@@ -296,7 +296,7 @@ import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { wonderStations } from '../src/render/world/camera/observerStations';
 import type { ChaseTarget } from '../src/render/world/camera/chaseCamera';
 import type { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
-import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import {
   globalMapSampler,
   LayeredGround,

@@ -44,7 +44,7 @@ import { dataTileFor, lakeSampler, surfaceSampler } from '../src/render/common/t
 import { fordLine } from '../src/render/world/infra/bridgeLayer';
 import { capSpill } from '../src/world/gpu/tilePages';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
-import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { waterDistance } from '../src/render/common/water/naturalBanks';
 import { riverStretches } from '../src/render/world/forest/forestLayer';
 import { DeckPath, catenaryDrop, fordWater, placeBridge, ropeHang, ropeSag } from '../src/render/world/infra/bridgeKit';

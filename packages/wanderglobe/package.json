@@ -1,23 +1,24 @@
 {
-  "name": "wanderglobe",
+  "name": "@nickelm/wanderglobe",
   "version": "0.1.0",
   "private": true,
   "description": "The world engine: a deterministic planet from a seed, its terrain, water, roads, settlements and weather, and a WebGPU renderer of it from standing height to orbit.",
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./world": "./src/world/api.ts",
     "./edits": "./src/world/edits/index.ts",
     "./body": "./src/world/body/index.ts",
     "./render": "./src/render/index.ts",
+    "./weather": "./src/weather/index.ts",
     "./dev": "./src/dev/index.ts",
     "./dev/viewer": "./src/dev/viewer/main.ts",
     "./dev/sandbox": "./src/dev/sandbox/main.ts",
+    "./dev/style.css": "./src/dev/style.css",
     "./reference": "./src/reference/index.ts",
-    "./testing/*": "./tests/helpers/*.ts",
-    "./internal/*.css": "./src/*.css",
-    "./internal/*": "./src/*.ts"
+    "./testing/*": "./tests/helpers/*.ts"
   },
   "scripts": {
     "test": "vitest run",

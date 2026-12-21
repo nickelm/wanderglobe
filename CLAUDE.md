@@ -103,7 +103,9 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
   docs/        world-design.md (the physical layer as the code has it, do not reformat), visual-style.md (how it looks,
                do not reformat), art-references/, art-loop/, proposals/ (the engine's)
   src/core/      units, float64 Vec3d, coordinates, cube grid, tiles, seeded RNG, noise, names, calendar, moon. Leaf layer.
-  src/world/     the generation pipeline (CPU stages and GPU kernels under gpu/), the coarse pass (coarsePass.ts) and the
+  src/index.ts, src/engine/  the façade (`@nickelm/wanderglobe`): `Engine`, the renderer with its backend check, the view,
+                 the map, the camera and the render loop, above the world and the renderer (WP-2.136)
+  src/world/     the generation pipeline (CPU stages and GPU kernels under gpu/, with the wonders' tile records), the coarse pass (coarsePass.ts) and the
                  whole world from a seed (worldBuild.ts), the global pass (globalPipeline.ts, finishWorld.ts), the river
                  index, canopy and ground cover, provinces, lithology, zones, props, geography/ (named features, wonders,
                  salt flats), names/ (toponymy), graph/ (the world graph: nodes, ports, shipping routes and straits,
@@ -111,11 +113,12 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
                  settlements/ (planned towns: streets, blocks, parcels, buildings, landmarks, places, walls), channels/ (meanders),
                  networks/ (roads aligned on the eroded ground, a worker pool), edits/ (terrain edits and the
                  one height function: corridors, protected channels, pads, frame and samplers, the height service, line of
-                 sight, sited wonders), body/ (the kinematic body, `wanderglobe/body`), weather/ (the synoptic model,
+                 sight, sited wonders), body/ (the kinematic body, `@nickelm/wanderglobe/body`), weather/ (the synoptic model,
                  presets, the standalone feed, wind), effects/events.ts,
-                 worldStore.ts (IndexedDB: the world cache, and the object stores a game names beside it)
+                 worldStore.ts (IndexedDB: the world cache, and the object stores a game names beside it), open/ (openWorld:
+                 the world's assembly from the cache or the passes, alignments, seams, settle and exposure, `@nickelm/wanderglobe/world`)
   src/render/common/  camera-relative placement, orbit camera, cube-sphere and grid globe, palette, climate and habitability
-                 textures, render scale, the quality governor, terrain/ (quadtree, tile meshes, cache, prefetch, tile wonders),
+                 textures, render scale, the quality governor, terrain/ (quadtree, tile meshes, cache, prefetch, the settle kernel),
                  water/ (river tables and shading), models/ (spec format, builder, palettes, library, three.js wrapper)
   src/render/world/   the world view: worldScene.ts; camera/ (observer, chase, stations); terrain/, atmosphere/, water/,
                  clouds/ (volumetrics, the weather texture), forest/, ground/, props/, city/ (planned settlements),
@@ -127,19 +130,22 @@ packages/wanderglobe/   Wanderglobe, the world engine; its README gives the publ
                  glyphs, labels/ (SDF atlas, styles, band tables, placement), infra/ (roads, bridge symbols, city glyphs,
                  urban fill), overlays/ (the generic line and mark layer)
   src/render/weather/weatherFeed.ts  the weather model on the main thread, feeding the scene's texture
+  src/render/showWorld.ts  hands an opened world to the view and the map
+  src/weather/   the weather entry (`@nickelm/wanderglobe/weather`): presets, frames, the standalone feed, climate, sound
   src/data/models/  model specs (JSON): tree-*, cover-*, prop-*, bridge-*, tunnel-*, house, house-large, the settlement
                  kit (townhouse, tower-house, workshop, kiln, granary, windmill, well, keep, watchtower, market-stalls,
                  crane, monument), the wall kit (wall-*: curtain bays, towers, gatehouses), figure-walker
   src/workers/   worldgen.worker.ts (the coarse pass and the finish stage), alignment.worker.ts and its pool, city.worker.ts
-  src/contract/  the frozen data contract with the game (wanderglobe/contract, D-680)
+  src/contract/  the frozen data contract with the game (`@nickelm/wanderglobe/contract`, D-680)
   src/dev/       the explorer's tools: bench/ (the terrain benchmark in the browser, and the paths and counters it shares
-                 with the headless runner), places.ts and reviewPlaces.ts (the places list), editsDebugView.ts,
+                 with the headless runner), places.ts, reviewPlaces.ts and worldPlaces.ts (the places list), editsDebugView.ts,
                  frameTimeOverlay.ts, atmosphereSettings.ts, sandbox/ (the effects sandbox page), viewer/ (the model
                  viewer page), the pages' style.css
   src/reference/ the reference body (D-683): controller.ts (the reference controller on the kinematic body), walker.ts
                  (the walker and its figure)
   src/audio/     the weather's sound
-  tests/         Vitest (Node); tests/gpu/ runs kernels and scenes on a real GPU through Dawn and skips without one
+  tests/         Vitest (Node); tests/gpu/ runs kernels and scenes on a real GPU through Dawn and skips without one;
+                 tests/surface/ lists every entry's names
   tools/         offline previews, output in tools/out/ (gitignored); browser/ launches Chromium for screenshots
   vitest.config.ts, vitest.tools.config.ts   the engine's tests and tools
 
@@ -156,7 +162,7 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
   tests/       Vitest (Node)
 ```
 
-The layers stack `core` → `world` → `history` → `game`, with `render` beside them and `app` on top, wiring the game to the view. Across the workspaces the stack holds as a package boundary: Nornir's `history` and `game` read the world through `wanderglobe/contract` (the world graph and the one height function), `wanderglobe/edits` and `wanderglobe/core`, the game's bodies move on `wanderglobe/body`, and nothing of the engine imports Nornir (Rules 6 and 16). The shell reaches other engine modules through the transitional `wanderglobe/internal/*`, whose count `apps/nornir/tests/internalImports.test.ts` holds. `tests/layering.test.ts` checks each edge, and the boundary, against a deliberate violation.
+The layers stack `core` → `world` → `history` → `game`, with `render` beside them and `app` on top, wiring the game to the view. Across the workspaces the stack holds as a package boundary: Nornir's `history` and `game` read the world through `@nickelm/wanderglobe/contract` (the world graph and the one height function), `@nickelm/wanderglobe/edits` and `@nickelm/wanderglobe/core`, the game's bodies move on `@nickelm/wanderglobe/body`, and nothing of the engine imports Nornir (Rules 6 and 16). The shell reaches the engine through the façade and the documented entries only; there is no internal entry since WP-2.136 (D-788), and `tests/surface/entries.txt` lists the published names. `tests/layering.test.ts` checks each edge, and the boundary, against a deliberate violation.
 
 ## Rules
 
@@ -167,7 +173,7 @@ Lint enforces the ones marked ⚙ (`eslint.config.js`).
 3. **World coordinates** are planet-centered Cartesian, float64, in meters. +Y through the north pole, +Z through latitude 0 / longitude 0, +X through 90° E. Use `src/core/coords.ts`. Cube faces are 0..5 = +X, −X, +Y, −Y, +Z, −Z with the equi-angular warp; the order is fixed because baked maps depend on it.
 4. **Camera-relative rendering.** The three.js camera stays at the origin. Every object's GPU position is `worldPos − cameraEye`, subtracted in float64 before it is written into float32 (`placeCameraRelative`, `placePlanetCentered` in `src/render/common/cameraRelative.ts`). Never put planet-scale coordinates into an `Object3D`.
 5. **Determinism.** ⚙ `Math.random()` is banned in `core`, `world`, `workers`, `history` and `game/director/`. All randomness comes from `rng(worldSeed, "stream-name")` in `src/core/rng.ts`; each stage has its own stream and `fork("sub")` for sub-streams. Never pass one stage's stream to another; adding a stage must not change any other stage's output. The same seed gives the same world on every machine. The history simulation and the director are stages under the same rule: the world is the same for the same seed. The rest of the game (combat rolls, loot) may use `Math.random`; a fight need not replay (D-083).
-6. **Separation.** ⚙ `world` and `core` never import `render`, the app or the engine's tools above the renderer (`dev`, with the sandbox and the viewer, `reference`, `audio`); `core` imports nothing else from `src/`; `world` may use `three/webgpu` and `three/tsl` for GPU compute but never `lil-gui`; ⚙ `world/settlements/` imports nothing of the renderer, the app, the workers or the weather; ⚙ `workers` and `render` never import the app pages or the engine's `dev`, `reference` and `audio`; ⚙ `core` and `world` never import `history` or `game`; ⚙ `history` and `game` import of the engine only `wanderglobe/contract` (the world graph and the height function), `wanderglobe/edits` and `wanderglobe/core`, and `game` also `wanderglobe/body` (the kinematic body); ⚙ `history` is headless (no `three/webgpu`, `three/tsl` or `lil-gui`) and never imports `render`, the app pages, `workers` or `game`; ⚙ `game` is headless too: no `render`, no app pages, no graphics packages; ⚙ `render` never imports `game`. The app reads the game's state and drives the view (D-083).
+6. **Separation.** ⚙ `world` and `core` never import `render`, the app or the engine's tools and façade above the renderer (`dev`, with the sandbox and the viewer, `reference`, `audio`, `engine`); `core` imports nothing else from `src/`; `world` may use `three/webgpu` and `three/tsl` for GPU compute but never `lil-gui`; ⚙ `world/settlements/` imports nothing of the renderer, the app, the workers or the weather; ⚙ `workers` and `render` never import the app pages or the engine's `dev`, `reference`, `audio` and `engine`; ⚙ `core` and `world` never import `history` or `game`; ⚙ `history` and `game` import of the engine only `@nickelm/wanderglobe/contract` (the world graph and the height function), `@nickelm/wanderglobe/edits` and `@nickelm/wanderglobe/core`, and `game` also `@nickelm/wanderglobe/body` (the kinematic body); ⚙ `history` is headless (no `three/webgpu`, `three/tsl` or `lil-gui`) and never imports `render`, the app pages, `workers` or `game`; ⚙ `game` is headless too: no `render`, no app pages, no graphics packages; ⚙ `render` never imports `game`. The app reads the game's state and drives the view (D-083).
 7. **WebGPU is required.** No WebGL path. `WebGPURenderer` silently falls back to WebGL 2, so keep the post-`init()` backend check.
 8. **Static hosting.** A static site on GitHub Pages under `/wanderglobe/`, no server, no custom headers: no `SharedArrayBuffer`, no `Atomics.wait`, nothing that needs cross-origin isolation. Workers exchange data by `postMessage` with transferred `ArrayBuffer`s. Never use root-absolute asset URLs; load workers with `new Worker(new URL('./x.worker.ts', import.meta.url), { type: 'module' })` and prefix runtime paths with `import.meta.env.BASE_URL`.
 9. **The world graph is the planning interface.** Anything that plans over the world (the director's zones and level bands, quests, travel, trade, the history simulation's migrations and wars) reads `src/world/graph/` (settlements, roads, bridges, ports, shipping routes, named features, the chosen wonders) and never heightmaps or tiles. If planning needs a new fact, add it to the graph builder and its types. Execution (where a character stands, line of sight) may query the terrain through the one height function.
@@ -177,7 +183,7 @@ Lint enforces the ones marked ⚙ (`eslint.config.js`).
 13. **Landform, biome, surface.** Three separate layers make every landscape, each with one source. **Landform** comes from tectonics and rock: the province sets uplift and which landforms form; the lithology sets erodibility, talus, rock color and gates landforms (strata only in layered sedimentary rock in a dry climate, karst only in limestone). **Biome** comes from climate, stacked by altitude; climate may gate a landform, but the biome label never decides one, and a province never decides a biome directly. **Surface character** comes from soil, water and disturbance. Zones, props and wonders read the three layers and never change the province, rock or biome maps.
 14. **Settlements are the world's.** The settlement generator (`src/world/settlements/`) keys its styles to cultural regions and knows nothing of the game's rules; the game layer reads its plain exports (districts, landmarks, places) and sets lighting levels and ruin states through the city layer. Cultural regions come from the world layer today and from the history simulation from phase 3 on (D-046); the generator's interface stays the same.
 15. **Models and people.** No real places, emblems or brands. The engine's figures are blocky and toy-like; Nornir's may be stylized CC0 figures (D-697, D-698); nothing in either shows gore.
-16. **The engine and the game.** ⚙ Nornir (`apps/nornir`) imports Wanderglobe (`packages/wanderglobe`); Wanderglobe never imports Nornir, not by the package's name and not by a path into `apps/` (D-678). ⚙ Nornir reaches the engine through its package name and the exports map (`packages/wanderglobe/README.md`), never by a path into `packages/`. A fact or a hook the game needs is added to the engine, by the test of a borderline case: would a different game set on this same world need it? The data contract is the `wanderglobe/contract` entry; its types, surface and digests change only with Niklas's approval (D-680).
+16. **The engine and the game.** ⚙ Nornir (`apps/nornir`) imports Wanderglobe (`packages/wanderglobe`); Wanderglobe never imports Nornir, not by the package's name and not by a path into `apps/` (D-678). ⚙ Nornir reaches the engine through its package name and the exports map's documented entries (`packages/wanderglobe/README.md`), never by a path into `packages/` and never by a deep path under the package's name. A fact or a hook the game needs is added to the engine, by the test of a borderline case: would a different game set on this same world need it? The data contract is the `@nickelm/wanderglobe/contract` entry; its types, surface and digests change only with Niklas's approval (D-680).
 
 ## Level of Detail
 

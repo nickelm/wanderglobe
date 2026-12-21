@@ -88,9 +88,9 @@ const TERMS: readonly RegExp[] = ENCODED.map(
 /** Justified hits: an English word that collides with a term, by file pattern and a test on the line. */
 const ALLOW: readonly { file: RegExp; line: RegExp; why: string }[] = [
   {
-    file: /\.(ts|mjs)$/,
+    file: /(\.(ts|mjs)|surface\/entries\.txt)$/,
     line: /\b(main road |grid |by |compass |a |the |toward any |toward |spaced |evenly spaced |its |sixteen |of 16 )?bearings?\b/,
-    why: 'a compass bearing: the direction of a road, a label or a bolt',
+    why: 'a compass bearing: the direction of a road, a label or a bolt (and `bearing`, the function the surface lists)',
   },
   {
     file: /extraction-notes\.md$/,

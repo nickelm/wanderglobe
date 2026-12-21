@@ -6,8 +6,9 @@
  * (`HeightService`, with `LayeredGround` for execution) sampled on a fixed
  * set of 10,000 directions.
  *
- * The file imports only `wanderglobe/contract`, the package's contract entry
- * (D-680), so it pins the boundary itself. The types freeze through the named
+ * The file imports only `@nickelm/wanderglobe/contract`, the package's contract entry
+ * (D-680), so it pins the boundary itself; the rest of the exports map it lists by
+ * name through the type checker (`tests/surface/`, WP-2.136) without importing it. The types freeze through the named
  * fields below: the fixtures read through `FrozenInput` and `FrozenGraph`, so
  * renaming or removing a field, in the interfaces of `src/world/graph/graph.ts`,
  * `input.ts` or the height function's exports, fails this file's compilation;
@@ -21,7 +22,7 @@
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import * as contract from 'wanderglobe/contract';
+import * as contract from '@nickelm/wanderglobe/contract';
 import {
   COARSE_RESOLUTION,
   DEFAULT_PLANET_PARAMS,
@@ -33,9 +34,10 @@ import {
   Vec3d,
   buildWorld,
   terrainEditsFor,
-} from 'wanderglobe/contract';
-import type { BuiltWorld, WorldGraph, WorldGraphInput } from 'wanderglobe/contract';
+} from '@nickelm/wanderglobe/contract';
+import type { BuiltWorld, WorldGraph, WorldGraphInput } from '@nickelm/wanderglobe/contract';
 import { graphFingerprint } from './helpers/syntheticWorld';
+import { surfaceListing } from './surface/listing';
 
 /** The seeds the contract is pinned at (P-046, D-601). */
 const SEEDS = [1983, 4, 7] as const;
@@ -187,7 +189,7 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
   });
 
   it('exports the frozen surface (D-680)', () => {
-    // The names `wanderglobe/contract` exports at run time; its types freeze through the
+    // The names `@nickelm/wanderglobe/contract` exports at run time; its types freeze through the
     // fixtures below. An addition is a contract change as surely as a removal.
     expect(Object.keys(contract).sort()).toEqual([
       'COARSE_RESOLUTION',
@@ -202,6 +204,14 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
       'lineOfSight',
       'terrainEditsFor',
     ]);
+  });
+
+  it('lists every published entry and its names (WP-2.136)', async () => {
+    // The whole exports map, read by the type checker without evaluating an entry:
+    // `tests/surface/entries.txt` changes in the diff whenever an entry gains or loses
+    // a name. Beyond `/contract` (frozen above, D-680) a change is not a contract
+    // change; the listing makes it visible, as P-049's published surface asks.
+    await expect(surfaceListing()).toMatchFileSnapshot('./surface/entries.txt');
   });
 
   it('reads the input through the frozen fields', () => {

@@ -13,11 +13,11 @@
  * camera's ground position, altitude pinned to the map's floor band (the lowest the map
  * draws, D-526), so the map view and `M` always agree with where the player stands.
  */
-import { DEG, Vec3d } from 'wanderglobe/core';
-import type { Meters, Radians } from 'wanderglobe/core';
-import { MAP_FLOOR } from 'wanderglobe/internal/render/map/mapCamera';
-import { MapInset } from 'wanderglobe/internal/render/map/mapInset';
-import type { WorldMapScene } from 'wanderglobe/render';
+import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
+import type { Meters, Radians } from '@nickelm/wanderglobe/core';
+import { MAP_FLOOR } from '@nickelm/wanderglobe/render';
+import { MapInset } from '@nickelm/wanderglobe/render';
+import type { WorldMapScene } from '@nickelm/wanderglobe/render';
 import type { WebGPURenderer } from 'three/webgpu';
 
 /** The HUD's tuning (WP-2.60's review asked for look and feel; these are the feel). */

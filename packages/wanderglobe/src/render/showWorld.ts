@@ -1,0 +1,139 @@
+/**
+ * A world opened (`openWorld`, `/world`) shown in the view and the map (WP-2.136): the roads'
+ * scene and the banks' exposure, the terrain, the shadows' heights, the weather's ground, the
+ * settlements, the tunnels and bridges, the map's terrain, valley floors and zones, and the
+ * final relief on both globes; and the one height function over the edits. The shell's scene
+ * wiring of WP-2.116, moved as it was and in its order; `Engine.openWorld` calls it.
+ */
+import type { WorldMapScene } from './map/mapScene';
+import type { WorldScene } from './world/worldScene';
+import { InfraScene } from './world/infra/infraScene';
+import { recordsOf } from './world/city/cityLayer';
+import { farmlandOf } from './world/terrain/furlongTable';
+import { makeZoneShift } from './common/zoneLook';
+import { globalMapSampler, HeightService } from '../world/edits';
+import { roadExposure } from '../world/edits/exposure';
+import { archSites } from '../world/networks/alignments';
+import { seamHoles, tunnelRecords } from '../world/networks/tunnels';
+import { nameArches } from '../world/names';
+import { CITY_POPULATION } from '../world/settlements/tiers';
+import { meanGround } from '../world/weather/climate';
+import type { WeatherGrid } from '../world/weather/grid';
+import type { World } from '../world/pipeline';
+import type { OpenedWorld } from '../world/open/openWorld';
+
+/** What showing a world made: the roads' scene and the one height function. */
+export interface ShownWorld {
+  infra: InfraScene;
+  heights: HeightService;
+}
+
+/** Shows `w` in `view` and `map`; the weather's grid takes the world's mean ground. */
+export function showWorld(
+  view: WorldScene,
+  map: WorldMapScene,
+  w: OpenedWorld,
+  weatherGrid: WeatherGrid,
+): ShownWorld {
+  const { params, global, alignments, seams, riverIndex, synth, edits } = w;
+  const world = w.tectonic;
+  const gw = w.graphWorld;
+  const infra = new InfraScene(
+    gw.graph,
+    params.radius,
+    alignments,
+    alignments ? seamHoles(tunnelRecords(alignments), params.radius, seams) : undefined,
+  );
+  // The banks' exposure from the corridors the edits carve (WP-2.95b, D-589 (c)).
+  if (alignments)
+    infra.setExposure(roadExposure(alignments.design.length, edits.corridors, params.radius));
+  // The one height function, its residual settled at load (`settle`).
+  const heights = new HeightService(params.radius, global.height, global.n, edits);
+  view.terrain.setWorld({
+    synth,
+    seed: params.seed,
+    radius: params.radius,
+    reliefScale: params.reliefScale,
+    rivers: riverIndex,
+    infra,
+    edits,
+    anchorGround: globalMapSampler(global.height, global.n),
+    zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
+    // The settlements' field systems and the open field's furlongs (WP-2.64a).
+    farmland: farmlandOf(
+      gw.graph,
+      world.maps,
+      world.info.resolution,
+      params.radius,
+      params.seed,
+      infra,
+      riverIndex.segments,
+    ),
+  });
+  view.shadows.setHeights(global.height, global.n);
+  view.weather.setGround(meanGround(weatherGrid, globalMapSampler(global.height, global.n)));
+  view.setInfrastructure(infra);
+  view.cities.setWorld({
+    graph: gw.graph,
+    radius: params.radius,
+    seed: params.seed,
+    height: global.height,
+    lake: global.finish.drainage.lakeDepth,
+    n: global.n,
+    biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
+    rivers: riverIndex.segments,
+    recordOf: recordsOf(infra.sites),
+    roads: infra.roadLines,
+  });
+  let urbanFlushed = 0;
+  view.cities.onPlan = (i, plan) => {
+    map.relief.urban.applyPlan(i, plan, params.radius);
+    if (performance.now() - urbanFlushed > 3000) {
+      urbanFlushed = performance.now();
+      map.relief.urban.flush();
+    } else setTimeout(() => map.relief.urban.flush(), 3100);
+  };
+  view.cities.prefetch(
+    [...gw.graph.settlements.population.keys()].filter(
+      (i) => gw.graph.settlements.population[i]! >= CITY_POPULATION,
+    ),
+  );
+  view.tunnels.setAlignments(alignments, params.seed, seams);
+  view.bridges.setAlignments(alignments, {
+    road: gw.graph.bridges,
+    arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],
+  });
+  view.terrainReady = true;
+  view.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
+  map.setValleyFloor(global.finish.display.valleyFloor ?? null);
+  map.setZones(global.finish.zones?.records ?? null);
+  map.setTerrainWorld({
+    synth,
+    seed: params.seed,
+    radius: params.radius,
+    reliefScale: params.reliefScale,
+    biome: global.finish.biome,
+    biomeResolution: global.n,
+    height: global.height,
+    rivers: riverIndex,
+  });
+  const d = global.finish.display;
+  let maxHeight = -Infinity;
+  for (const h of d.height) maxHeight = Math.max(maxHeight, h);
+  const display: World = {
+    maps: {
+      ...world.maps,
+      height: d.height,
+      biome: d.biome,
+      discharge: d.discharge,
+      lakeDepth: d.lakeDepth,
+    },
+    info: { ...world.info, maxHeight },
+  };
+  view.globe.setWorld(display);
+  map.setWorld(display);
+  map.setGraph(gw.graph);
+  // The paths' own lines on the map (WP-2.6 part E), from the eager record.
+  map.setAlignments(alignments);
+  return { infra, heights };
+}
