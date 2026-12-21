@@ -1,6 +1,6 @@
 # Build Order
 
-The roadmap of `docs/design.md`, Section 15, as a sequence of phases, with the current phase broken into work packages. One package is in flight at a time; a package is done when its _done when_ holds and Niklas has signed it off. Phases are not started out of order. Status words: `current`, `next`, `later`, `done`.
+The roadmap of `docs/design.md`, Section 15, as a sequence of phases, with the current phase broken into work packages. One package is in flight on each of the two tracks, the world's and the game's (D-812); a package is done when its _done when_ holds and Niklas has signed it off. Phases are not started out of order. Status words: `current`, `next`, `later`, `done`.
 
 Package ids are `WP-<phase>.<n>`. Decisions are `D-nnn` in `docs/decision-log.md`; proposals are `P-nnn` in `docs/proposals/`.
 
@@ -104,6 +104,7 @@ After WP-2.137 (D-784, D-794).
 - **Scope.** A renderer-free `/profiles` entry: `EngineProfile` (an id, the domain modules, one budget object, defaults), the module registry and the budget type. Today's scattered constants (`DEFAULT_LOD`, `DEFAULT_TILE_MEMORY_MIB`, the layers' ranges, the governor's order) gather into the ground profile's budgets; the ground-only pieces (the tunnels' interiors drawn and lit, the reference body, near cover, grass, the ground paint's finest bands, props) move behind the ground module, loaded by dynamic import. The minimal air profile: the ground module off, an eye-height floor, a coarser tile cap, prefetch along the velocity, impostors and the canopy shell only; no air code beyond today's clouds and wind. Switching profiles at run time. `core` and `world` never import `profiles` (lint). The bench's `OFF=` and `?benchOff=` become profile overrides. The sea profile is not built.
 - **Files.** `packages/wanderglobe/src/profiles/` (new), `src/render/world/worldScene.ts` and the layers it builds, `src/render/common/terrain/quadtree.ts` and `terrainBudget.ts`, `src/dev/bench/`, `tools/terrainBench.preview.ts`, `tools/render.preview.ts` (`PROFILE=`), `eslint.config.js`, `tests/layering.test.ts`, `packages/wanderglobe/docs/world-design.md` and `visual-style.md` where they state ranges.
 - **Done when.** Under the ground profile seed 1983's renders (`VIEWS=checks`, the bench paths' stills) are byte-identical to the starting commit and the terrain checks' counts are equal; under the air profile headless renders from 2 km and 8 km over seeds 1983 and 4 show the same land (a sentence on what to look at); the contract's digests are equal under both; a test synthesizes the same tiles and forest instances at the same level under both and finds them bit-equal; the air run imports no ground-module chunk; switching ground → air → ground in a headless run regenerates no world record; `npm run check` passes.
+- **Widened by P-050** (D-814, 2026-12-21). Every ground detail is a named layer of the profile (`grass`, `cover`, `props`, `trees`, `impostors`, `canopy`, `fieldBoundaries`, `terraceFaces`, `footpaths`, `tunnelInteriors`, `settlementDetail`, `roads`, `bridges`, and the terrain's fine bands), each with `enabled`, its range and its share of the build budget, read from the profile and nowhere else; `WorldSceneSettings.layers` switches them at run time, `?benchOff=` and the URL switches read and write the same object, and a layer switched off holds no memory and costs no frame time. Added to _done when_: a headless run with every optional layer off draws the terrain, water and sky alone, and its GPU memory falls by the layers' share (measured and handed over).
 
 ### WP-2.139 The CLI: `bake`, `preview`, `info`, and the world file
 
@@ -128,6 +129,29 @@ After WP-2.140 (D-786, D-787, D-792, D-793, D-796).
 - **Scope.** The MIT license (D-792), in `packages/wanderglobe/LICENSE` and the package, and the root README's note of which license covers which folder; `packages/wanderglobe/THIRD_PARTY.md` (new) with the fonts' notices and the OFL text beside them, the two credited snippets' sources confirmed and their notices carried or the snippets replaced, the npm dependencies listed; Changesets (`@changesets/cli`, `.changeset/config.json`, `CHANGELOG.md`, the policy in the README); CI's `package` job (D-796) in `.github/workflows/deploy.yml`: build, pack, the allowlist, lavapipe, the example from the tarball with its headless frame, the CLI's bakes under `air` and `ground` with the shared digests compared and an `air` preview, `npm publish --dry-run`, artifacts.
 - **Files.** `packages/wanderglobe/LICENSE`, `THIRD_PARTY.md`, `assets/fonts/OFL.txt`, `CHANGELOG.md` (new), `.changeset/` (new), the root `package.json` and lock file, `.github/workflows/deploy.yml`, `src/render/common/water/riverShading.ts` and `src/render/map/overlays/mapOverlayLayer.ts` if their snippets are replaced, `README.md`, `CLAUDE.md` (the Stack line, the Commands table).
 - **Done when.** The branch's CI is green with the `package` job, its log showing the dry run's file list and the version 0.1.0; nothing is published; the hand-over lists what the first real publish needs (the scope's account, the license's confirmation by the copyright holder, the release path of D-796) for Niklas's word.
+
+## Two tracks, the proving ground and the world recipe (P-050)
+
+From P-050 (`packages/wanderglobe/docs/proposals/P-050-layers-kits-and-proving-ground.md`, Niklas, 2026-12-21; D-812 to D-816). The world track and the game track run side by side, one package in flight on each (D-812). Their order (D-816):
+
+- **World track:** WP-2.137 (in build), WP-2.138 widened (D-814), WP-2.144, WP-2.139, WP-2.140, WP-2.141; then the slice's engine packages WP-2.118, WP-2.119, WP-2.123, WP-2.124 and the engine half of WP-2.120.
+- **Game track:** WP-2.143, WP-2.126, WP-2.121, then WP-2.122 once WP-2.118 and WP-2.119 are on `main`, then WP-2.125 onward in P-048's order.
+
+### WP-2.143 The proving ground
+
+Game track, first (D-813). Branch `wp-2.143-proving-ground`.
+
+- **Scope.** `apps/nornir/src/game/proving/`: a layout in JSON of analytic pieces (a flat patch about 200 m across; ramps at 20°, 30°, 40°, 46° and 55°; a staircase of rises from 0.2 to 0.8 m; a wall to jump against; ledges of 3, 6 and 12 m; a bump of 0.3 m on a slope; a pool 2 m deep; trunks and boulders recorded for WP-2.119) and `ProvingGround`, headless, answering `BodyGround` on a patch of the default radius's sphere at a fixed point, so `KinematicBody` and `CharacterController` run unchanged. `apps/nornir/proving.html` with `src/app/proving/`: a WebGPU page (Rule 7) drawing the layout with flat-shaded meshes in the visual style's palette, a sun and sky light and fog, the reference figure and the chase camera, on the input layer and the touch controls, with a reset and a small panel of the controller's state (speed, slope, standing, water). Budgets for a phone: under 50,000 triangles, one shadow map, the pixel ratio capped at 2. No world generation, no worker, no IndexedDB.
+- **Files.** `apps/nornir/src/game/proving/` (new), `apps/nornir/src/app/proving/` (new), `apps/nornir/proving.html` (new), `apps/nornir/vite.config.ts` (the page's entry), `apps/nornir/tests/`, `apps/nornir/README.md`; the engine's entries only where the page needs a name that is not yet published, which is then the world track's to add.
+- **Done when.** Node tests walk the controller up the 30° ramp, refuse the steep ones, step the low rises and not the high ones, fall from the ledges and swim the pool on the proving ground with today's `CHARACTER_TUNING`; the page builds, opens in headless Chromium on lavapipe and saves a frame (handed over); the build shows the page's chunks pull no world-generation module and gives their size; `npm run check` passes. Niklas checks it on a phone and a tablet after its merge to `main`, where the site serves it at `/wanderglobe/proving.html`.
+
+### WP-2.144 The world recipe and its kits
+
+World track, after WP-2.138 and before WP-2.139 (D-815).
+
+- **Scope.** `WorldKits` in `/world`, defaults equal to today's world: per kit `enabled` and its parameters. The kit switches of `WorldSwitches` (`align`, the organic roads, `terraces`, `carve`, `berms`, `retainingWalls`, `settle`) move into it; its review switches stay. The kits without a switch (settlement styles and density, walls, the bridges' kit, the tree kit's species set, field boundaries, footpaths) gain one where turning them off is meaningful and safe. `worldKey` and the cache hash the whole recipe (seed, parameters, kits); `openWorld` and `Engine.openWorld` take `kits`; the app's URL switches write them; WP-2.139's world file records the recipe.
+- **Files.** `packages/wanderglobe/src/world/open/`, `src/world/worldStore.ts`, the kits' stages, `src/world/api.ts`, `apps/nornir/src/app/main.ts`, tests, `world-design.md`.
+- **Done when.** The default recipe's key and records equal today's for seeds 1983, 4 and 7 (the contract's digests unchanged); a test switches each kit off in turn on seed 1983 and finds only that kit's output changed; two recipes never share a cache record; `npm run check` passes.
 
 ## Phase 1: Foundation — done
 

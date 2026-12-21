@@ -5533,3 +5533,33 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.136, (d)). `/world` exports only the world facts the shell used (`zoneSettlements`, `CITY_POPULATION`, `RiverIndex`, `nameArches`, `namedSummit`, `findLandformSites`). **Recommendation.** Add others when a game asks for them.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.136 and accept a to d"). Holds as recommended.
+
+### D-812 · 2026-12-21 · holds · Two tracks, one package in flight on each
+
+**Decision.** The world track (`packages/wanderglobe`) and the game track (`apps/nornir`) run side by side, each with one package in flight, its own branch and its own sign-off. A track never edits the other's workspace; a fact the game needs from the engine is built on the world track, and the game's branch merges `main` after each of the world track's sign-offs. Ids are reserved on `main` as before (D-133). This session runs both, the game track on a branch per package. **Rationale.** The split of WP-2.114 and WP-2.136 already separates the code at the exports map; the process was the bottleneck (P-050).
+
+**Decided** 2026-12-21 (Niklas: "Please write the proposal: it sounds good. And then start the game track. … I approve"). Amends `CLAUDE.md`'s "one package in flight at a time".
+
+### D-813 · 2026-12-21 · holds · The proving ground
+
+**Decision.** A test level in Nornir (WP-2.143): analytic pieces in a JSON layout, a headless `ProvingGround` answering `BodyGround` (later `WorldQuery` and the obstacle queries), and a WebGPU page of its own with no world generation, sized for a phone. It is the game track's first package, before WP-2.126. Runs on a real world use baked world files once WP-2.139 lands. **Rationale.** Movement and combat are tuned on known angles and heights, in tests and by hand, without a globe; Niklas wants to try it on a phone (P-050).
+
+**Decided** 2026-12-21 (Niklas, as D-812: "Ideally the proving ground even runs on this phone").
+
+### D-814 · 2026-12-21 · holds · Every ground detail a layer of the profile
+
+**Decision.** WP-2.138's profile names every ground detail as a layer with `enabled`, range and budget share, read from the profile alone; `WorldSceneSettings.layers` switches them at run time; a layer switched off holds no memory. **Rationale.** A game of flight on the engine (Niklas, 2026-12-21) needs the ground detail off; any game needs to choose (P-050).
+
+**Decided** 2026-12-21 (Niklas, as D-812). WP-2.138 widened before it starts.
+
+### D-815 · 2026-12-21 · holds · The world recipe
+
+**Decision.** A world is a recipe: the seed, the planet parameters and `WorldKits`, per kit `enabled` and its parameters, defaults equal to today's world. `worldKey`, the cache and the world file hash the whole recipe. The contract stays pinned at the default recipe. Built as WP-2.144, after WP-2.138 and before WP-2.139. **Rationale.** Today the kit switches of `WorldSwitches` change the world without changing its cache key, and most kits have no switch; a second game needs to configure them (P-050).
+
+**Decided** 2026-12-21 (Niklas, as D-812).
+
+### D-816 · 2026-12-21 · holds · The two tracks' order
+
+**Decision.** World track: WP-2.137, WP-2.138 (widened), WP-2.144, WP-2.139, WP-2.140, WP-2.141, then WP-2.118, WP-2.119, WP-2.123, WP-2.124 and the engine half of WP-2.120. Game track: WP-2.143, WP-2.126, WP-2.121, then WP-2.122 once WP-2.118 and WP-2.119 are on `main`, then WP-2.125 onward in P-048's order. While Niklas has no G14 (until about 2026-12-28), packages are signed off on headless evidence and their G14 checks wait in `TODO.md`'s Known Gaps; the packages that need hands-on play (WP-2.120 to WP-2.122) wait for a GPU in person (Niklas: "Your decisions sound good; I approve", 2026-12-21). **Rationale.** P-050's recommendation; the game track starts on what needs no engine work.
+
+**Decided** 2026-12-21 (Niklas, as D-812).
