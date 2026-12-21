@@ -5767,3 +5767,87 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.121's handover). D-816 puts WP-2.122 after WP-2.121 on the game track, but WP-2.122 needs the world track's WP-2.118 and WP-2.119 on `main`, several packages away, so the game track would idle. **Options.** (a) WP-2.127, the wolves, on the proving ground first: blocky stand-in wolves in packs on WP-2.126's combat, with aggro, chase, bite, flee and leash, the ramps, ledges and pool as the refuges; routing round obstacles waits for the walkability field (WP-2.123), the animated wolf for WP-2.120, and the village's packs for WP-2.125; (b) WP-2.130, saving and loading, which depends on nothing open. **Recommendation.** (a).
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended: the game track runs WP-2.127 on the proving ground next, then WP-2.122 once WP-2.118 and WP-2.119 are on `main`; D-816's order otherwise holds.
+
+### D-851 · 2026-12-21 · holds · A pack's balance on the proving ground
+
+**Question** (WP-2.127, (a). With D-708's numbers a scripted player who stands and fights back always wins: a pack of two leaves it above 80% of its health, a pack of four above a third. Neither kills a standing player that fights back. **Recommendation.** Keep for the proving ground; retune the bite, the flight and the packs in WP-2.132 against a human's fights.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-852 · 2026-12-21 · holds · The wolf's bite
+
+**Question** (WP-2.127, (b). The bite reaches 1 m between the bodies, in a front arc of 120°, after a wind-up of 0.5 s (the sparring dummy's). **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-853 · 2026-12-21 · holds · A pack that cannot reach its target
+
+**Question** (WP-2.127, (c). Without routing, a held wolf backs off to 5 m and circles at 3 m/s, retries every 4 s or when the target moves 2 m, and the pack gives up after 20 s held in all; home, it looks again only after 10 s. **Recommendation.** Keep until WP-2.123's routing replaces the hold.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-854 · 2026-12-21 · holds · A target out of sight
+
+**Question** (WP-2.127, (d). A wolf keeps a target out of its sight while within 26 m; otherwise a wolf under a ledge's lip would lose the player above it. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-855 · 2026-12-21 · holds · No seeking of a way round a refuge
+
+**Question** (WP-2.127, (e). The chase is a straight line, so a wolf does not seek the ledge's ramp or another climbable slope behind a refuge. **Recommendation.** Keep; WP-2.123's routing finds them.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-856 · 2026-12-21 · holds · Striking from a refuge
+
+**Question** (WP-2.127, (f). A player on the 3 m ledge's edge can still strike a wolf at its foot within reach, while the wolves' 1 m bite cannot reach up. **Recommendation.** Keep; a refuge is meant to be safe, and the wolves back off to 5 m.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-857 · 2026-12-21 · holds · A running wolf's step
+
+**Question** (WP-2.127, (g). A wolf at a run can step a 0.3 m box, since the body's sweep allows a rise of the step plus the distance times the climb (D-822). **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-858 · 2026-12-21 · holds · No collision between wolves and the player
+
+**Question** (WP-2.127, (h). Wolves collide neither with the player nor with each other; the slots keep them apart, and a glTF wolf's head can overlap the player's legs by a few centimeters. **Recommendation.** Keep until WP-2.119's bodies, or set the capsule at the forequarters.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-859 · 2026-12-21 · holds · One fight at a time on the proving ground
+
+**Question** (WP-2.127, (i). Spawning a pack replaces any other on the proving ground, and R and _Reset_ put the wolves back at the den. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-860 · 2026-12-21 · holds · The glTF wolf by default
+
+**Question** (WP-2.127, (j). Quaternius's CC0 wolf (`apps/nornir/assets/models/wolf.glb`) is the proving page's default figure and the blocky stand-in its fallback (`?wolf=blocky`, and when the model fails to load), both behind the `WolfView` interface ready for WP-2.120's entity layer. The model has no howl clip, so the howler holds _Idle_. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-861 · 2026-12-21 · holds · GLTFLoader in the shared chunk
+
+**Question** (WP-2.127, (k). `GLTFLoader` pulls 34.9 kB of three's core (gzip 10.2 kB) into the chunk the shell shares with the proving page. **Recommendation.** Accept; split it out with a manual chunk if the shell's load comes to matter.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-862 · 2026-12-21 · holds · The provenance file ships with the site
+
+**Question** (WP-2.127, (l). With `apps/nornir/assets/` as Vite's public folder, `PROVENANCE.md` ships with the site. **Recommendation.** Keep; it is the license record.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-863 · 2026-12-21 · holds · The wolves' rules step at 1/60 s
+
+**Question** (WP-2.127, (m). The wolves' rules step at a fixed 1/60 s, apart from the player's 1/120 s, and are drawn between steps. **Recommendation.** Keep; half the cost.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+### D-864 · 2026-12-21 · holds · The wolves' sight on the proving ground only
+
+**Question** (WP-2.127, (n). The wolves' line of sight is the proving ground's (`provingSight`, sampling the page's ground); the real world needs a line-of-sight query through the one height function from the world track (D-838). **Recommendation.** Keep; the world track builds the query.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
