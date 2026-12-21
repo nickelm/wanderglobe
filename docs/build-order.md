@@ -109,6 +109,8 @@ After WP-2.136 (D-783, D-790, D-791).
 
 **Open questions** (recommendations): (a) `webgpu` as an optional dependency installs Dawn's binaries (132 MB) for every consumer, a browser-only game too: make it an optional peer dependency (`peerDependenciesMeta`), which npm installs only when asked, and let the CLI (WP-2.139) say how when no adapter is found; (b) `/render`'s declarations reach 225 files because `WorldScene` and `WorldMapScene` expose their layers as public fields, so the published types are most of the renderer and a 0.x minor release will break them often: keep it for 0.x and mark the layers' fields `@internal` with `stripInternal` once WP-2.138's profiles settle which layers a game reaches; (c) the declaration maps (0.77 MB unpacked) point at `src/`, which the package does not ship: drop them from the build unless the source is to ship later; (d) `/testing/walkReplay`'s tapes stay in `tests/data/`, which the package does not ship, so its loaders fail outside the repository: keep `/testing` as built (unstable tier) and decide in WP-2.140 whether it ships at all; (e) `@types/three` is not a dependency, and a consumer on TypeScript before 6 also needs `@webgpu/types`: document both in the README (done here; WP-2.140 carries it to the reader outside), rather than depending on them.
 
+**Signed off** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"), before its G14 run, which is owed (`TODO.md`, Known Gaps). The open questions hold as D-817 to D-821; (a) and (c) are done in WP-2.138's first commit.
+
 ### WP-2.138 Engine profiles: ground and a minimal air
 
 After WP-2.137 (D-784, D-794).
