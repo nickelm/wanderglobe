@@ -78,6 +78,7 @@ import {
   LEAF_TONE_MAX,
 } from '../../../workers/forestKit';
 import type { ForestKit } from '../../../workers/forestKit';
+import { workerFromBase } from '../../../core/assets';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -231,9 +232,11 @@ export function forestTextures(): ForestTextures {
   textures = t;
   if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
     try {
-      const worker = new Worker(new URL('../../../workers/forestKit.worker.ts', import.meta.url), {
-        type: 'module',
-      });
+      const worker =
+        workerFromBase('forestKit') ??
+        new Worker(new URL('../../../workers/forestKit.worker.ts', import.meta.url), {
+          type: 'module',
+        });
       worker.onmessage = (e: MessageEvent<ForestKit>) => {
         accept(t, e.data);
         worker.terminate();

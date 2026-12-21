@@ -3,13 +3,12 @@
  * shader compiles and a placed label marks the pixels around its anchor.
  */
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { AgXToneMapping, Color, PerspectiveCamera, Scene } from 'three/webgpu';
 import { drawOverlay } from '../../src/render/map/labels/labelLayer';
 import { buildFontAtlas, FONT_IDS } from '../../src/render/map/labels/fontAtlas';
 import type { FontId } from '../../src/render/map/labels/fontAtlas';
-import { LABEL_FONT_FILES } from '../../src/render/map/labels/fontFiles';
+import { labelFontUrls } from '../../src/render/map/labels/fontFiles';
 import { LabelLayer } from '../../src/render/map/labels/labelLayer';
 import type { LabelView } from '../../src/render/map/labels/labelPlacement';
 import { testGpu } from './device';
@@ -19,10 +18,10 @@ const gpu = await testGpu();
 
 describe.skipIf(!gpu)('LabelLayer on Dawn', () => {
   it('draws a placed label around its anchor', async () => {
-    const req = createRequire(import.meta.url);
+    const urls = labelFontUrls();
     const buffers = Object.fromEntries(
       FONT_IDS.map((id) => {
-        const b = readFileSync(req.resolve(LABEL_FONT_FILES[id]));
+        const b = readFileSync(urls[id]);
         return [id, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)];
       }),
     ) as Record<FontId, ArrayBuffer>;

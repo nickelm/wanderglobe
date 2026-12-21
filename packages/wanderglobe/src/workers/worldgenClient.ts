@@ -10,6 +10,7 @@ import type { RockMap } from '../world/geology/rockMap';
 import type { PlanetParams } from '../world/params';
 import type { ProgressCallback, World } from '../world/pipeline';
 import type { FromWorldgenWorker, ToWorldgenWorker } from './worldgenProtocol';
+import { workerFromBase } from '../core/assets';
 
 export class GenerationCancelled extends Error {
   constructor() {
@@ -109,7 +110,9 @@ export class WorldgenClient {
 
   private ensureWorker(): Worker {
     if (this.worker) return this.worker;
-    const w = new Worker(new URL('./worldgen.worker.ts', import.meta.url), { type: 'module' });
+    const w =
+      workerFromBase('worldgen') ??
+      new Worker(new URL('./worldgen.worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (e: MessageEvent<FromWorldgenWorker>) => this.onMessage(e.data);
     w.onerror = (e) => {
       const p = this.pending;

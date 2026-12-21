@@ -12,6 +12,9 @@
  *   color × baked occlusion × (sky light from above + a sun term), no tone curve.
  * - **Hot reload.** In dev, editing a spec reloads the page through Vite; the chosen
  *   model and settings live in the URL hash, so the view comes back as it was.
+ *
+ * The page calls `startViewer`, with the address of the game's page for the link back
+ * (`home`; the package reads no `import.meta.env`, WP-2.137).
  */
 import '../style.css';
 import {
@@ -82,7 +85,21 @@ export function sunAt(hour: number): { elevation: number; sun: Color; sky: Color
   return { elevation, sun, sky };
 }
 
-async function start(): Promise<void> {
+/** What the page gives the viewer. */
+export interface ViewerOptions {
+  /** The address the _Back to the game_ link opens (default `./`, beside the viewer's page). */
+  home?: string;
+}
+
+/** Starts the model viewer in the page; a failure shows on the page and in the console. */
+export function startViewer(options: ViewerOptions = {}): Promise<void> {
+  return start(options.home ?? './').catch((err: unknown) => {
+    console.error(err);
+    showFatalError(err instanceof Error ? err.message : String(err));
+  });
+}
+
+async function start(home: string): Promise<void> {
   const probe = await probeWebGpu();
   if ('problem' in probe) return showWebGpuRequired(probe.problem);
   const device = await requestRendererDevice(probe.adapter, probe.limits);
@@ -212,7 +229,7 @@ async function start(): Promise<void> {
     .add(
       {
         link: () => {
-          location.href = `${import.meta.env.BASE_URL}`;
+          location.href = home;
         },
       },
       'link',
@@ -274,8 +291,3 @@ async function start(): Promise<void> {
     renderer.render(scene, camera);
   });
 }
-
-start().catch((err: unknown) => {
-  console.error(err);
-  showFatalError(err instanceof Error ? err.message : String(err));
-});
