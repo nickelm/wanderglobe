@@ -381,24 +381,18 @@
   type ChaseTarget
   type CoverPaintPart
   DEFAULT_RIG
-  FOREST_PAINT_PARTS
   type ForestPaintPart
-  GRASS_MODES
   type GrassMode
-  INFRA_LAYERS
   type InfraLayer
   InfraScene
   MAP_FLOOR
   MapInset
-  OBJECT_PAINT_PARTS
   OBSERVER_MIN_HEIGHT
   type ObjectPaintPart
   ObserverCamera
   type ObserverPose
   type ObserverStation
   OrbitCamera
-  PAINT_COVER_PARTS
-  PATH_LAYERS
   type PathLayer
   PlanetLighting
   QualityGovernor
@@ -410,7 +404,6 @@
   type ShadowCaster
   type ShownWorld
   type TileViewMode
-  VIEW_MODES
   type ViewMode
   WeatherFeed
   type WorldCameraMode
@@ -427,10 +420,6 @@
   litModelMaterial
   loadLabelFonts
   modelGeometry
-  parseCoverPaint
-  parseForestPaint
-  parseObjectPaint
-  parseSoftForms
   placeCameraRelative
   placePlanetCentered
   probeWebGpu
@@ -489,12 +478,18 @@
   EditsDebugView
   FEATURE_VIEW
   FOOT_VIEW
+  FOREST_PAINT_PARTS
   FrameTimeOverlay
   GOVERNED_DENSITY
   GOVERNOR_STEPS
   GPU_SELF_TESTS
+  GRASS_MODES
   type GpuSelfTest
+  INFRA_LAYERS
   LANDFORM_VIEW
+  OBJECT_PAINT_PARTS
+  PAINT_COVER_PARTS
+  PATH_LAYERS
   PLACE_FOV
   PLACE_KINDS
   PLACE_LABELS
@@ -517,6 +512,7 @@
   type SoundSettings
   TOWN_VIEW
   type TerrainCounters
+  VIEW_MODES
   type WorldPlaces
   adapterFacts
   adapterInfoFields
@@ -538,7 +534,11 @@
   loadBrowserBench
   mean
   nearestPlace
+  parseCoverPaint
   parseDetailProbes
+  parseForestPaint
+  parseObjectPaint
+  parseSoftForms
   pathDuration
   placeRegistry
   placesOf
