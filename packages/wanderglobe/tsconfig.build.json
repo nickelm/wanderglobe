@@ -4,7 +4,7 @@
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,
-    "declarationMap": true,
+    "declarationMap": false,
     "rootDir": ".",
     "outDir": "dist/.types",
     "types": ["@webgpu/types", "node"],
