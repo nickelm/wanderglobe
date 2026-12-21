@@ -5695,3 +5695,75 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.126, (k). Sight is always clear on the proving ground; the rules take a sight test from the page (`Combat.sight`). **Recommendation.** WP-2.119 or WP-2.127 plugs in a line-of-sight query through the one height function; a missing engine name becomes a world-track request.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+### D-839 · 2026-12-21 · holds · The controls document is P-019
+
+**Question** (WP-2.121, (a)). The build order, P-048 and D-699 name `docs/proposals/wow-style-controls.md`, which does not exist; the controls document is P-019 (`apps/nornir/docs/proposals/P-019-controls.md`), whose bindings WP-2.121 uses. **Recommendation.** Point the build order's references at P-019, note it here for D-699, rename nothing; P-048's quotation of the brief stays as written.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-840 · 2026-12-21 · holds · Touch steers by the stick and orbits by one finger
+
+**Question** (WP-2.121, (b)). Niklas, after playing the proving ground on an iPhone (Chrome), 2026-12-21: "I honestly think that we don't need the strafe in touch mode and instead use the joystick to turn. And the finger drag on the screen turns the camera?", and "Yes, ease the camera back behind the character". On touch only, the stick's up and down move, its sideways push turns the character at the keys' turn rate scaled by the push, with no sidestep; one finger on the view orbits the camera without turning the character; two fingers pinch the zoom; a short tap selects; once the character moves or turns by the stick, the orbit eases back behind it. **Recommendation.** Record it, superseding WP-2.143's one-finger mouselook; the keys keep A and D sidestepping (D-699).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-841 · 2026-12-21 · holds · A stick turn eases the orbit back; Q and E alone do not
+
+**Question** (WP-2.121, (c)). A turn by the touch stick counts as moving for the ease-back; a turn by Q or E alone does not, as the shell had it. **Recommendation.** Keep until the keybinding dialog's settings (WP-2.25).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-842 · 2026-12-21 · holds · Two fingers only pinch
+
+**Question** (WP-2.121, (d)). Two fingers pinch the zoom and do not orbit. **Recommendation.** Keep; one finger already orbits.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-843 · 2026-12-21 · holds · No touch button for the free camera
+
+**Question** (WP-2.121, (e)). F9's free camera is a debug key with no touch button; once detached, the stick and a finger fly it. **Recommendation.** Keep.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-844 · 2026-12-21 · holds · The proving page's own F8 key
+
+**Question** (WP-2.121, (f)). The proving page stores F8's ease-back choice under its own key, apart from the shell's `wanderglobe.cameraFollow`. **Recommendation.** Keep until WP-2.25's settings store both.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-845 · 2026-12-21 · holds · P copies a place link on the proving page
+
+**Question** (WP-2.121, (g)). P on the proving page copies an `?at=` place link rather than the shell's `cam=` view. **Recommendation.** Keep; the page has no `cam=`.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-846 · 2026-12-21 · holds · The portrait field of view reaches the chase camera
+
+**Question** (WP-2.121, (h)). WP-2.143's portrait field of view (up to 75° vertically on a phone held upright) never reached the chase camera, which kept the rig's 50°; WP-2.121 passes it on, so an upright phone now shows more above and below. **Recommendation.** Keep; it is what WP-2.143 meant.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-847 · 2026-12-21 · holds · A right click selects nothing yet
+
+**Question** (WP-2.121, (i)). A right click selects nothing; P-019's _right interacts_ waits for something to interact with. **Recommendation.** Keep until WP-2.129 or later brings one.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-848 · 2026-12-21 · holds · R stays the proving page's reset
+
+**Question** (WP-2.121, (j)). R is the proving page's own key, outside the input layer's actions. **Recommendation.** Keep; it is a test level's reset.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-849 · 2026-12-21 · holds · The shell's free-camera touch controls and a blur
+
+**Question** (WP-2.121, (k)). The shell's touch controls for the free camera (`touchControls.ts`) do not let go on a blur. **Recommendation.** A one-line fix when the shell's walk gets touch controls, not in WP-2.121.
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended.
+
+### D-850 · 2026-12-21 · holds · The wolves on the proving ground before WP-2.122
+
+**Question** (WP-2.121's handover). D-816 puts WP-2.122 after WP-2.121 on the game track, but WP-2.122 needs the world track's WP-2.118 and WP-2.119 on `main`, several packages away, so the game track would idle. **Options.** (a) WP-2.127, the wolves, on the proving ground first: blocky stand-in wolves in packs on WP-2.126's combat, with aggro, chase, bite, flee and leash, the ramps, ledges and pool as the refuges; routing round obstacles waits for the walkability field (WP-2.123), the animated wolf for WP-2.120, and the village's packs for WP-2.125; (b) WP-2.130, saving and loading, which depends on nothing open. **Recommendation.** (a).
+
+**Decided** 2026-12-21 (Niklas: "Sign off WP-2.121, accept your recommendations, start the wolves"). Holds as recommended: the game track runs WP-2.127 on the proving ground next, then WP-2.122 once WP-2.118 and WP-2.119 are on `main`; D-816's order otherwise holds.
