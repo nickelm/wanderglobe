@@ -67,6 +67,16 @@ Combat and movement events pick clips; no input waits for one. An attack's `impa
 
 Full pose and IK near the camera; then half and quarter rate with the last pose held; then no IK. For the population of living adventurers, a documented plan only: bake the roles a crowd needs (idle, walk, run, sit, talk) to a texture of bone matrices, one row per frame, and draw each body and outfit kind as one instanced mesh whose vertex shader reads its row. A 65-bone rig at 30 Hz takes 65 × 3 × 8 bytes, about 1.6 KB, a frame in half floats; twenty seconds of clips fit in 1 MB.
 
+### 7. Our own parts
+
+The packs are a starting stock. Nornir will need weapons, armor, hair, faces and whole peoples that Quaternius does not make (Niklas, 2026-12-22), so the pipeline treats a pack as one source among several. A part is a mesh and a manifest record (slot, body regions covered, dye channels, item types, peoples), and nothing after the manifest knows where the part came from. Three sources, in order of cost:
+
+1. **Rigid parts in code**: weapons, shields, buckles, lanterns, tusks. A JSON spec becomes a mesh, as the engine's models do, with a grip frame that says where the hand closes and which way the edge points. Blade, guard, grip and pommel are separate pieces, so a culture's style can combine them.
+2. **Skinned parts derived from the body**: tunics, robes, bracers, masks. A region of the body mesh is pushed outward, cut and shaped by a spec, and keeps the body's bone weights; it then bends with every clip without hand-painted weights.
+3. **Skinned parts from a file**: anything modeled in Blender by Niklas or another author. The importer accepts any glTF on the universal skeleton; where a mesh has no weights, it copies them from the nearest point of the body.
+
+Every part, ours included, passes the same checks: skeleton, weights that sum to one, region cover, triangle budget and clipping. The troll is the first test of sources 1 and 2: its nose, moss, tusks and tail are in no pack.
+
 ## Decision
 
 Niklas, 2026-12-22 (the brief): the system above, its assets, stages and budgets. The choices within it are D-899 onward in the decision log.
