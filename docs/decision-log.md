@@ -5995,3 +5995,33 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question and recommendation** (WP-2.130, (j)). The proving page now opens IndexedDB, and its scripts grow by 7 kB and the chunk it shares with the shell by 9 kB: accept.
 
 **Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-889 · 2026-12-22 · holds · A river's surface is the ground it is drawn on
+
+**Question** (WP-2.118, (a)). The package text takes a river's surface from the river segments' surfaces. On seed 1983 those stand over the drawn ground by a median of 0.7 to 4.7 m, by 55 to 132 m at the 95th percentile, and under it at 6 to 16 of every 40 spots, so a body would swim in the air or walk under the water. **Recommendation.** `WorldQuery` takes the drawn ground the river is painted on as the surface, with the bed `channelDepth` below it.
+
+**Decided** 2026-12-22 (Niklas: "Yes to all four, start WP-2.119"). Holds as recommended; amends WP-2.118's text. The water discussion may revisit it.
+
+### D-890 · 2026-12-22 · holds · A fordable stream may be deeper than a body wades
+
+**Question** (WP-2.118, (b)). `channelDepth` makes the streams a path fords 1.17 to 1.22 m deep at 8 to 11 m wide, over D-702's wading depth of 1.1 m, so a body that steps off the stones swims. **Recommendation.** Accept it: the stones carry the path once WP-2.119 makes them floors.
+
+**Decided** 2026-12-22 (Niklas: "Yes to all four, start WP-2.119"). Holds as recommended.
+
+### D-891 · 2026-12-22 · holds · A sight line over unknown ground counts as clear
+
+**Question** (WP-2.118, (c)). `WorldQuery.sight` returns null where the ground between two eyes is not loaded, and leaves the meaning to the caller. **Recommendation.** The game reads it as clear, `query.sight(a, b) ?? true`, so a fight does not stop while a tile loads.
+
+**Decided** 2026-12-22 (Niklas: "Yes to all four, start WP-2.119"). Holds as recommended.
+
+### D-892 · 2026-12-22 · holds · The game of flight waits until after the holidays; its packages move behind the slice's engine work
+
+**Question** (2026-12-22). Niklas: "Flight work is not a priority; after the holidays." D-868 places WP-2.138b, the air profile, and the publishing packages before the engine work the slice needs. **Recommendation.** World track: WP-2.145, WP-2.15, WP-2.32, WP-2.123, WP-2.124 and the engine half of WP-2.120, then WP-2.138b, WP-2.144 and WP-2.139 to WP-2.141.
+
+**Decided** 2026-12-22 (Niklas: "Yes to all four, start WP-2.119"). Holds as recommended; amends D-868's order.
+
+### D-893 · 2026-12-22 · holds · WP-2.119 is built in the game track's slot, beside WP-2.145
+
+**Question** (2026-12-22). After WP-2.118 the game track again has nothing it can build: WP-2.122 needs WP-2.119, an engine package. **Recommendation.** Build WP-2.119 in the game track's slot on its own branch, as WP-2.118 was (D-870), with the kernel, its twin and the edit stack left to WP-2.145.
+
+**Decided** 2026-12-22 (Niklas: "Yes to all four, start WP-2.119"). Holds as recommended; an exception to D-812 for this one package.
