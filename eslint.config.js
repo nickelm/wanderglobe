@@ -124,6 +124,7 @@ export default tseslint.config(
       '**/*.config.{js,ts}',
       `${ENGINE}/tools/**`,
       `${ENGINE}/scripts/**`,
+      `${GAME}/tools/**`,
       'scripts/**',
     ],
     languageOptions: { globals: { ...globals.node } },
