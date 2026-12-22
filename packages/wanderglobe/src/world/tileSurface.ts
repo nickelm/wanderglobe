@@ -79,6 +79,67 @@ export function dataHeight(data: TileHeights, fx: number, fy: number): number {
   return base + sum;
 }
 
+/** The Catmull-Rom weights' derivatives at a fraction t. */
+function catmullRomSlope(t: number, w: number[]): void {
+  const t2 = t * t;
+  w[0] = 0.5 * (-3 * t2 + 4 * t - 1);
+  w[1] = 0.5 * (9 * t2 - 10 * t);
+  w[2] = 0.5 * (-9 * t2 + 8 * t + 1);
+  w[3] = 0.5 * (3 * t2 - 2 * t);
+}
+const SX = [0, 0, 0, 0];
+const SY = [0, 0, 0, 0];
+
+/**
+ * The data's rise per sample along x and y at fractional sample coordinates: `dataHeight`'s
+ * gradient in closed form, from the same stencil (the fine relief's slope, fineRelief.ts; the
+ * detail kernel's `bilGrad`).
+ */
+export function dataGradient(
+  data: TileHeights,
+  fx: number,
+  fy: number,
+  out: { x: number; y: number },
+): { x: number; y: number } {
+  const lo = -TILE_BORDER;
+  const hi = TILE_TEXELS + TILE_BORDER;
+  const x = Math.min(hi, Math.max(lo, fx));
+  const y = Math.min(hi, Math.max(lo, fy));
+  const x0 = Math.min(hi - 1, Math.floor(x));
+  const y0 = Math.min(hi - 1, Math.floor(y));
+  catmullRom(x - x0, WX);
+  catmullRom(y - y0, WY);
+  catmullRomSlope(x - x0, SX);
+  catmullRomSlope(y - y0, SY);
+  const n = TILE_TEXELS << data.key.level;
+  const ox = data.key.x * TILE_TEXELS;
+  const oy = data.key.y * TILE_TEXELS;
+  const xLo = Math.min(x0, Math.max(lo, -ox));
+  const xHi = Math.max(x0 + 1, Math.min(hi, n - ox));
+  const yLo = Math.min(y0, Math.max(lo, -oy));
+  const yHi = Math.max(y0 + 1, Math.min(hi, n - oy));
+  const h = data.height;
+  const base = h[(y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER]!;
+  let gx = 0;
+  let gy = 0;
+  for (let b = 0; b < 4; b++) {
+    const j = Math.min(yHi, Math.max(yLo, y0 + b - 1));
+    let row = 0;
+    let slope = 0;
+    for (let a = 0; a < 4; a++) {
+      const i = Math.min(xHi, Math.max(xLo, x0 + a - 1));
+      const d = h[(j + TILE_BORDER) * TILE_STRIDE + i + TILE_BORDER]! - base;
+      row += WX[a]! * d;
+      slope += SX[a]! * d;
+    }
+    gx += WY[b]! * slope;
+    gy += SY[b]! * row;
+  }
+  out.x = gx;
+  out.y = gy;
+  return out;
+}
+
 /** The render detail's wavelengths (m): from 100 m, halving, down to `floor`. */
 export function detailOctaves(floor: number): number[] {
   const out: number[] = [];

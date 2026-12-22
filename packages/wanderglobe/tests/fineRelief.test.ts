@@ -1,0 +1,253 @@
+/**
+ * The fine relief's CPU function (world/fineRelief.ts, WP-2.145) on made-up data tiles: each
+ * kind's shape, its gradient against differences, its calm ground, its fade by the vertices and
+ * its smoothness.
+ */
+import { describe, expect, it } from 'vitest';
+import { cubeFaceUvToDirection, CubeFace } from '../src/core/coords';
+import { Noise3 } from '../src/core/noise';
+import { rng } from '../src/core/rng';
+import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS, tileKey } from '../src/core/tiles';
+import { Vec3d } from '../src/core/vec3d';
+import { Biome, TileCover } from '../src/world/biomes';
+import { FINE_KINDS, FineRelief } from '../src/world/fineRelief';
+import type { CalmSite, FineData, FineKind } from '../src/world/fineRelief';
+import { RockKind } from '../src/world/geology/rocks';
+import type { GeologyRecord } from '../src/world/geology/record';
+import { encodeStrata, NO_LAKE, STRATA_INTRUSION } from '../src/world/gpu/tileSynth';
+import { dataGradient, dataHeight } from '../src/world/tileSurface';
+
+const R = 500_000;
+const KEY = tileKey(CubeFace.PosZ, 6, 40, 37);
+/** Meters of a data sample (about). */
+const SAMPLE = ((Math.PI / 2) * R) / (64 * TILE_TEXELS);
+
+/** A record of one domain: 200 m of `rock` on a granite basement, level beds. */
+function record(rock: number): GeologyRecord {
+  return {
+    domainCount: 1,
+    domainColumn: Uint16Array.of(0),
+    columnCount: 1,
+    columnStart: Uint16Array.of(0),
+    columnLength: Uint8Array.of(2),
+    unitRock: Uint8Array.of(rock, RockKind.Granite),
+    unitThickness: Float32Array.of(20_000, 1e9),
+  } as unknown as GeologyRecord;
+}
+
+/** A plane rising `slope` along u from 800 m, all of one biome and rock code. */
+function ground(o: {
+  slope: number;
+  biome: number;
+  code?: number;
+  glac?: number;
+  forest?: number;
+  cover?: number;
+}): FineData {
+  const n = TILE_STRIDE * TILE_STRIDE;
+  const d: FineData = {
+    key: KEY,
+    height: new Float32Array(n),
+    material: new Uint32Array(n),
+    lake: new Float32Array(n).fill(NO_LAKE),
+    strata: new Uint32Array(n),
+  };
+  for (let j = 0; j < TILE_STRIDE; j++)
+    for (let i = 0; i < TILE_STRIDE; i++) {
+      const k = j * TILE_STRIDE + i;
+      const h = 800 + (i - TILE_BORDER - 128) * SAMPLE * o.slope * 0.1 + bump(i, o.slope);
+      d.height[k] = h;
+      d.material[k] =
+        (o.biome |
+          ((o.cover ?? 0) << 8) |
+          ((o.glac ?? 0) << 21) |
+          (Math.round((o.forest ?? 0) * 255) << 24)) >>>
+        0;
+      // Level beds whose top lies at 1000 m.
+      d.strata![k] = encodeStrata(h - 1000, o.code ?? 0);
+    }
+  return d;
+}
+/** A long wave on the plane, so the ground reaches `slope` and stays between 100 m and 1500 m. */
+const bump = (i: number, slope: number) => Math.sin(i / 16) * 16 * SAMPLE * slope * 0.9;
+
+function world(rock: number, calm: CalmSite[] = [], wind: [number, number] = [5, 0]): FineRelief {
+  const n = 4;
+  return new FineRelief({
+    radius: R,
+    noise: new Noise3(rng(7, 'render-detail')),
+    geology: record(rock),
+    wind: {
+      east: new Float32Array(6 * n * n).fill(wind[0]),
+      north: new Float32Array(6 * n * n).fill(wind[1]),
+      n,
+    },
+    calm,
+  });
+}
+
+function reader(w: FineRelief, data: FineData, spacing = 3) {
+  const s = w.sampler(data);
+  const g = { x: 0, y: 0 };
+  const out = { h: 0, du: 0, dv: 0 };
+  const dir = new Vec3d();
+  const at = (fx: number, fy: number) => {
+    const u = (KEY.x + fx / TILE_TEXELS) / 64;
+    const v = (KEY.y + fy / TILE_TEXELS) / 64;
+    cubeFaceUvToDirection(KEY.face, u, v, dir);
+    dataGradient(data, fx, fy, g);
+    return s.at(fx, fy, dir, dataHeight(data, fx, fy), g.x, g.y, u, v, spacing, out);
+  };
+  return { at, kinds: s.kinds };
+}
+
+/** The band's RMS and the gradient's largest error against differences, over a patch. */
+function patch(w: FineRelief, data: FineData, spacing = 3) {
+  const { at, kinds } = reader(w, data, spacing);
+  const e = 0.02 / SAMPLE;
+  let sum = 0;
+  let most = 0;
+  let error = 0;
+  let steep = 0;
+  const weight = new Float64Array(FINE_KINDS.length);
+  const N = 40;
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const fx = 104 + i * 0.37;
+      const fy = 90 + j * 0.41;
+      const p = { ...at(fx, fy) };
+      for (let k = 0; k < weight.length; k++) weight[k]! += kinds[k]! / (N * N);
+      sum += p.h * p.h;
+      most = Math.max(most, Math.abs(p.h));
+      steep = Math.max(steep, Math.hypot(p.du, p.dv));
+      // The tangents' lengths per sample differ from SAMPLE by the cube's warp: take them exactly.
+      const m = metersPerSample(fx, fy);
+      const du = (at(fx + e, fy).h - at(fx - e, fy).h) / (2 * e * m[0]);
+      const dv = (at(fx, fy + e).h - at(fx, fy - e).h) / (2 * e * m[1]);
+      error = Math.max(error, Math.abs(du - p.du), Math.abs(dv - p.dv));
+    }
+  return { rms: Math.sqrt(sum / (N * N)), most, error, steep, weight };
+}
+function metersPerSample(fx: number, fy: number): [number, number] {
+  const at = (x: number, y: number) =>
+    cubeFaceUvToDirection(
+      KEY.face,
+      (KEY.x + x / TILE_TEXELS) / 64,
+      (KEY.y + y / TILE_TEXELS) / 64,
+      new Vec3d(),
+    );
+  return [
+    at(fx + 0.5, fy).distanceTo(at(fx - 0.5, fy)) * R,
+    at(fx, fy + 0.5).distanceTo(at(fx, fy - 0.5)) * R,
+  ];
+}
+
+const CASES: { kind: FineKind; rock: number; ground: Parameters<typeof ground>[0] }[] = [
+  {
+    kind: 'bedded rock',
+    rock: RockKind.Sandstone,
+    ground: { slope: 0.7, biome: Biome.RockyDesert, code: 1 },
+  },
+  {
+    kind: 'massive rock',
+    rock: RockKind.Granite,
+    ground: { slope: 0.7, biome: Biome.RockyDesert, code: STRATA_INTRUSION + RockKind.Granite },
+  },
+  {
+    kind: 'moraine',
+    rock: RockKind.Gneiss,
+    ground: { slope: 0.05, biome: Biome.TemperateGrassland, code: 1, glac: 7 },
+  },
+  { kind: 'moor', rock: RockKind.Gneiss, ground: { slope: 0.05, biome: Biome.Moorland, code: 1 } },
+  {
+    kind: 'limestone',
+    rock: RockKind.Limestone,
+    ground: { slope: 0.05, biome: Biome.TemperateGrassland, code: 1 },
+  },
+  {
+    kind: 'sand',
+    rock: RockKind.Sandstone,
+    ground: { slope: 0.05, biome: Biome.HotDesert, code: 1 },
+  },
+  {
+    kind: 'terracettes',
+    rock: RockKind.Gneiss,
+    ground: { slope: 0.4, biome: Biome.TemperateGrassland, code: 1 },
+  },
+];
+
+describe('the fine relief', () => {
+  it.each(CASES)('shapes $kind smoothly, with its gradient in closed form', (c) => {
+    const r = patch(world(c.rock), ground(c.ground));
+    const k = FINE_KINDS.indexOf(c.kind);
+    expect(r.weight[k]!, 'the kind is there').toBeGreaterThan(0.25);
+    expect(r.rms).toBeGreaterThan(0.08);
+    // Rounded: decimeters to meters, never a spike.
+    expect(r.most).toBeLessThan(5);
+    expect(r.steep).toBeLessThan(1.6);
+    // The closed form leaves out the kinds' own change over a 48 m sample.
+    expect(r.error).toBeLessThan(0.12 + 0.1 * r.steep);
+  });
+
+  it('steps only bedded rock, and lays sand across the wind', () => {
+    const g = { slope: 0.7, biome: Biome.RockyDesert, code: 1 };
+    const bedded = patch(world(RockKind.Sandstone), ground(g));
+    const granite = patch(world(RockKind.Granite), ground(g));
+    expect(bedded.weight[0]!).toBeGreaterThan(0.3);
+    expect(granite.weight[0]!).toBe(0);
+    // Sand: the rise along the wind (east, about u here) is larger than across it.
+    for (const [wind, along] of [
+      [[6, 0], 0],
+      [[0, 6], 1],
+    ] as const) {
+      const { at } = reader(
+        world(RockKind.Sandstone, [], [wind[0], wind[1]]),
+        ground({ slope: 0.02, biome: Biome.HotDesert, code: 1 }),
+      );
+      const s = [0, 0];
+      for (let k = 0; k < 900; k++) {
+        const p = at(100 + (k % 30) * 0.4, 100 + Math.floor(k / 30) * 0.4);
+        s[0]! += p.du * p.du;
+        s[1]! += p.dv * p.dv;
+      }
+      expect(s[along]!).toBeGreaterThan(1.5 * s[1 - along]!);
+    }
+  });
+
+  it('keeps calm ground calm', () => {
+    const w = world(RockKind.Gneiss);
+    const open = patch(w, ground({ slope: 0.1, biome: Biome.TemperateGrassland, code: 1 }));
+    const river = patch(
+      w,
+      ground({ slope: 0.1, biome: Biome.TemperateGrassland, code: 1, cover: 60 }),
+    );
+    const marsh = patch(w, ground({ slope: 0.1, biome: TileCover.Marsh, code: 1 }));
+    expect(open.rms).toBeGreaterThan(0.05);
+    expect(river.most).toBe(0);
+    expect(marsh.most).toBeLessThan(0.1);
+    // A settlement at the patch's middle: nothing within its built-up ground, a little in its fields.
+    const dir = cubeFaceUvToDirection(KEY.face, (KEY.x + 111 / 256) / 64, (KEY.y + 98 / 256) / 64);
+    const site = (inner: number, field: number) => ({
+      dir,
+      inner,
+      outer: inner + 100,
+      fieldInner: field,
+      fieldOuter: field + 1,
+    });
+    const g = ground({ slope: 0.1, biome: Biome.TemperateGrassland, code: 1, glac: 7 });
+    expect(patch(world(RockKind.Gneiss, [site(2000, 0)]), g).most).toBe(0);
+    const fields = patch(world(RockKind.Gneiss, [site(-200, 3000)]), g);
+    expect(fields.most).toBeGreaterThan(0);
+    expect(fields.rms).toBeLessThan(0.2 * patch(w, g).rms);
+  });
+
+  it('draws only what the vertices carry', () => {
+    const w = world(RockKind.Gneiss);
+    const g = ground({ slope: 0.05, biome: Biome.Moorland, code: 1, glac: 7 });
+    const rms = [3, 6, 12, 24].map((s) => patch(w, g, s).rms);
+    expect(rms[0]!).toBeGreaterThan(rms[1]!);
+    expect(rms[1]!).toBeGreaterThan(rms[2]!);
+    expect(rms[2]!).toBeGreaterThan(0);
+    expect(rms[3]!).toBe(0);
+  });
+});

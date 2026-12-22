@@ -19,6 +19,7 @@ import { InfraScene } from '../src/render/world/infra/infraScene';
 import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { fineReliefOf } from '../src/world/fineRelief';
 import { globalMapSampler, terrainEditsFor, WONDER_SITE_RADIUS } from '../src/world/edits';
 import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../src/world/farmland';
 import { drawnTileOf } from '../src/world/networks/fineGround';
@@ -186,6 +187,19 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     infra,
     edits,
     anchorGround: globalMapSampler(global.height, global.n),
+    // The fine relief by kind of ground (WP-2.145); FINE_RELIEF=0 builds the world without it.
+    fineRelief:
+      process.env.FINE_RELIEF === '0'
+        ? undefined
+        : fineReliefOf({
+            seed: params.seed,
+            radius: params.radius,
+            geology: synth.geology,
+            maps: built.world.maps,
+            mapsN: built.world.info.resolution,
+            settlements: built.graph.settlements,
+            tunnels: alignments ? tunnelRecords(alignments) : [],
+          }),
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
     // The open field's furlongs (WP-2.64a); OFF=furlongs leaves them out.
     farmland: farmlandOf(

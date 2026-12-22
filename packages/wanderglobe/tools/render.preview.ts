@@ -256,6 +256,7 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { settleAround } from './settleBake';
+import { fineReliefOf } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -3445,6 +3446,19 @@ it('renders preview views', async () => {
     infra,
     edits: terrainEdits,
     anchorGround: globalMapSampler(global.height, global.n),
+    // The fine relief by kind of ground (WP-2.145); FINE_RELIEF=0 builds the world without it.
+    fineRelief:
+      process.env.FINE_RELIEF === '0'
+        ? undefined
+        : fineReliefOf({
+            seed: params.seed,
+            radius: params.radius,
+            geology: synth.geology,
+            maps: built.world.maps,
+            mapsN: built.world.info.resolution,
+            settlements: built.graph.settlements,
+            tunnels: alignments ? tunnelRecords(alignments) : [],
+          }),
     // ZONES=0 leaves the zones' palette shift out.
     zoneShift:
       process.env.ZONES !== '0' && global.finish.zones
