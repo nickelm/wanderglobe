@@ -12,9 +12,10 @@
  *
  * Env: SEED (1983), TILES (data tiles per biome; 3), WINDOWS (per data tile; 40), PER_KIND (the
  * most windows of a kind; 60), COST=1 times the kernel instead (REPS builds per tile and setting,
- * 7), VIEWS_OUT=1 writes the views, OUT (tools/out/wp2145).
+ * 7; DISPATCH=9 runs each dispatch nine times, to see the kernel past a build's fixed share), VIEWS_OUT=1 writes the views and their
+ * places shaded from above, OUT (tools/out/wp2145).
  *
- * Output: OUT/roughness-<seed>.json and .md, OUT/views-<seed>.json, OUT/cost-<seed>.md.
+ * Output: OUT/roughness-<seed>.json and .md, OUT/views-<seed>.json, OUT/cost-<seed>-<DISPATCH>.md.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,6 +44,7 @@ import type { DetailOptions } from '../src/render/common/terrain/detailKernel';
 import { renderDetailOctaves, surfaceSampler } from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 import { testGpu } from '../tests/gpu/device';
+import { encodePng } from './png';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
@@ -93,6 +95,57 @@ function slopes(h: Float64Array, out: number[]): void {
       const a = h[j * EDGE + i]!;
       out.push(Math.hypot(h[j * EDGE + i + 1]! - a, h[(j + 1) * EDGE + i]! - a) / SPACING);
     }
+}
+
+/** The shaded plans: a window of `cells` quads of SPACING m a side, `px` pixels. */
+const SHADE = { cells: 80, px: 240 };
+
+/** A window round `at` lit by a sun 9° up with its shadows, north up, 0..255. */
+function shade(ground: (p: Vec3d) => number, at: Readonly<Vec3d>, R: number): Uint8Array {
+  const north = new Vec3d(0, 1, 0).addScaled(at as Vec3d, -at.y).normalize();
+  const east = north.clone().cross(at as Vec3d);
+  const n = SHADE.cells + 1;
+  const h = new Float64Array(n * n);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++)
+      h[j * n + i] = ground(
+        (at as Vec3d)
+          .clone()
+          .addScaled(east, ((i - n / 2) * SPACING) / R)
+          .addScaled(north, ((n / 2 - j) * SPACING) / R)
+          .normalize(),
+      );
+  const read = (x: number, y: number) => {
+    const i = Math.min(n - 2, Math.max(0, Math.floor(x)));
+    const j = Math.min(n - 2, Math.max(0, Math.floor(y)));
+    const [a, b] = [Math.min(1, Math.max(0, x - i)), Math.min(1, Math.max(0, y - j))];
+    return (
+      (h[j * n + i]! * (1 - a) + h[j * n + i + 1]! * a) * (1 - b) +
+      (h[(j + 1) * n + i]! * (1 - a) + h[(j + 1) * n + i + 1]! * a) * b
+    );
+  };
+  const tan = Math.tan((9 * Math.PI) / 180);
+  // From the west, or from the east where the ground falls that way; exposed by its mean light.
+  const side = h[(n >> 1) * n]! > h[(n >> 1) * n + n - 1]! ? -1 : 1;
+  const out = new Uint8Array(SHADE.px * SHADE.px);
+  const light = new Float64Array(out.length);
+  const k = SHADE.cells / SHADE.px;
+  let sum = 0;
+  for (let q = 0; q < SHADE.px; q++)
+    for (let c = 0; c < SHADE.px; c++) {
+      const [x, y] = [c * k, q * k];
+      const gx = (read(x + 0.5, y) - read(x - 0.5, y)) / SPACING;
+      const gy = (read(x, y + 0.5) - read(x, y - 0.5)) / SPACING;
+      let sun = Math.max(0, (side * gx + tan) / Math.hypot(1, gx, gy));
+      const h0 = read(x, y);
+      for (let m = 1; m < 40 && x - side * m > 0 && x - side * m < SHADE.cells; m++)
+        if (read(x - side * m, y) > h0 + m * SPACING * tan + 0.05) sun = 0;
+      light[q * SHADE.px + c] = sun;
+      sum += sun;
+    }
+  const mean = Math.max(0.05, sum / light.length);
+  for (let i = 0; i < out.length; i++) out[i] = Math.min(255, 40 + (95 * light[i]!) / mean);
+  return out;
 }
 
 interface Row {
@@ -340,6 +393,7 @@ it('measures the fine relief', async () => {
   const viewsFile = join(out, `views-${seed}.json`);
   if (env.VIEWS_OUT === '1' && !existsSync(viewsFile)) {
     const shots: unknown[] = [];
+    const chosenOf = new Map<FineKind, Found[]>();
     /** The ground (m) at a direction near `x`, from its data tile (level edges beyond it clamp). */
     const groundAt = (x: Found, p: Vec3d, opts: MeshOptions) => {
       const t = tileForDirection(p, 12);
@@ -369,7 +423,8 @@ it('measures the fine relief', async () => {
           .addScaled(north, (Math.cos(heading) * m) / R)
           .addScaled(east, (Math.sin(heading) * m) / R)
           .normalize();
-        return Math.atan2(groundAt(x, p, banded) - eye, m);
+        // By the ground without the band, so the band has no say in which places are shown.
+        return Math.atan2(groundAt(x, p, plain) - eye, m);
       };
       let pose = { heading: 0, pitch: 0, miss: Infinity };
       for (let q = 0; q < 24; q++) {
@@ -395,6 +450,10 @@ it('measures the fine relief', async () => {
       const seen = new Set<number>();
       const first = poses.filter(({ x }) => !seen.has(x.biome) && seen.add(x.biome));
       const chosen = [...first, ...poses.filter((c) => !first.includes(c))].slice(0, 4);
+      chosenOf.set(
+        kind,
+        chosen.map((c) => c.x),
+      );
       for (const [k, { x, pose }] of chosen.entries())
         shots.push({
           id: `${kind.replace(/ /g, '-')}-${k}`,
@@ -412,6 +471,27 @@ it('measures the fine relief', async () => {
           },
         });
     }
+    // Each kind's places from above under a sun 9° up, without the band and with it.
+    const rows = FINE_KINDS.map((kind) => chosenOf.get(kind) ?? []).filter((l) => l.length > 0);
+    const cell = SHADE.px + 6;
+    const width = 6 * cell;
+    const height = rows.length * cell;
+    const rgb = new Uint8Array(width * height * 3).fill(255);
+    for (const [j, l] of rows.entries())
+      for (const [i, x] of l.slice(0, 3).entries())
+        for (const [k, o] of [plain, banded].entries()) {
+          const img = shade((p) => groundAt(x, p, o), x.dir, R);
+          const x0 = (i * 2 + k) * cell + (k ? 0 : 3);
+          for (let q = 0; q < SHADE.px; q++)
+            for (let c = 0; c < SHADE.px; c++)
+              rgb.fill(
+                img[q * SHADE.px + c]!,
+                ((j * cell + q) * width + x0 + c) * 3,
+                ((j * cell + q) * width + x0 + c) * 3 + 3,
+              );
+        }
+    writeFileSync(join(out, `shade-${seed}.png`), encodePng(width, height, rgb));
+    console.log(`shade-${seed}.png: ${rows.map((l) => l[0]!.kind).join(', ')} from the top`);
     writeFileSync(viewsFile, JSON.stringify({ seed, shots }, null, 1));
     console.log(`views: ${shots.length} in ${viewsFile}`);
   }
@@ -451,8 +531,25 @@ async function cost(
     new TileDetailKernel(gpu, samples, pages, base),
     new TileDetailKernel(gpu, samples, pages, { ...base, fineRelief: fine }),
   ];
+  // DISPATCH=n runs every dispatch n times over, so the kernel outweighs a build's fixed share
+  // (the job's upload, the submission, the summary's way back), which hides its cost.
+  const times0 = Number(env.DISPATCH ?? 1);
+  const encoder = gpu.device.createCommandEncoder.bind(gpu.device);
+  gpu.device.createCommandEncoder = (d) => {
+    const e = encoder(d);
+    const begin = e.beginComputePass.bind(e);
+    e.beginComputePass = (o) => {
+      const pass = begin(o);
+      const go = pass.dispatchWorkgroups.bind(pass);
+      pass.dispatchWorkgroups = (x, y, z) => {
+        for (let k = 0; k < times0; k++) go(x, y, z);
+      };
+      return pass;
+    };
+    return e;
+  };
   const lines = [
-    `| Level (seed ${seed}) | Tiles | Without the band (ms) | With it (ms) | Ratio |`,
+    `| Level (seed ${seed}, ${times0} dispatches a build) | Tiles | Without the band (ms) | With it (ms) | Ratio |`,
     '| --- | --- | --- | --- | --- |',
   ];
   for (const level of [9, 10, 11, 12]) {
@@ -478,7 +575,7 @@ async function cost(
       `| ${level} | ${some.length} | ${(sums[0]! / some.length).toFixed(2)} | ${(sums[1]! / some.length).toFixed(2)} | ×${(sums[1]! / sums[0]!).toFixed(3)} |`,
     );
   }
-  writeFileSync(join(out, `cost-${seed}.md`), lines.join('\n') + '\n');
+  writeFileSync(join(out, `cost-${seed}-${times0}.md`), lines.join('\n') + '\n');
   console.log(lines.join('\n'));
   for (const k of kernels) k.dispose();
   target.destroy();

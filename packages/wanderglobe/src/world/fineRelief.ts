@@ -69,15 +69,15 @@ export const FINE_RELIEF = {
   /** Ledges: the share of the beds' step, the period (m on the ground) aimed at, the most (m) one rises either way. */
   ledge: { step: 0.82, period: 22, max: 2.2, warp: 0.45 },
   /** Massive rock: the ribs' height and period, the knobs of the 25 m and 12.5 m lattices. */
-  massive: { rib: 0.8, knob: 1.6, bump: 0.6 },
+  massive: { rib: 1.1, knob: 2.2, bump: 0.8 },
   /** The period (m) of the ribs and of the scree's lumps. */
   downslope: 18,
-  scree: { lump: 0.6, bump: 0.5 },
-  moraine: { hummock: 1.7, knoll: 1.2 },
-  moor: { tussock: 0.75, hummock: 0.6 },
-  karst: { pit: 3.4, clint: 0.5 },
-  sand: { ridge: 0.5, period: 20, lee: 0.28, swell: 0.6 },
-  terracette: { height: 0.17, period: 13 },
+  scree: { lump: 0.8, bump: 0.8 },
+  moraine: { hummock: 2, knoll: 2.4 },
+  moor: { tussock: 0.9, hummock: 1.2 },
+  karst: { pit: 5.5, clint: 0.6 },
+  sand: { ridge: 0.8, period: 20, lee: 0.28, swell: 0.9 },
+  terracette: { height: 0.24, period: 13 },
   swell: { flat: 0.35, rise: 2 },
   /** What the fields leave of the gentle kinds. */
   field: 0.06,
@@ -790,15 +790,19 @@ export class FineSampler {
 
     // The kinds.
     const lo = T.exposure.soil + (T.exposure.bare - T.exposure.soil) * Math.min(1, bare);
-    const patch = step3(-0.12, 0.18, n0[0]!);
+    const patch = step3(-0.25, 0.3, n0[0]!);
     const scree =
       bare * (1 - forest) * step3(0.36, 0.48, slope) * (1 - step3(0.62, 0.8, slope)) * patch;
     const rock = Math.max(step3(lo, lo + T.exposure.width, slope), 0.6 * rocky) * (1 - 0.8 * scree);
     const crag = massive * rock;
     const flat = 1 - step3(0.25, 0.45, slope);
     const till = glac * flat * gentle;
-    const heath = moor * (1 - step3(0.4, 0.6, slope)) * gentle;
-    const pits = soluble * (1 - step3(0.35, 0.55, slope)) * (1 - 0.7 * forest) * gentle;
+    // A moraine's hummocks stand clear of the small shapes on them.
+    const heath = moor * (1 - step3(0.4, 0.6, slope)) * gentle * (1 - 0.6 * till);
+    const pits =
+      soluble * (1 - step3(0.35, 0.55, slope)) * (1 - 0.7 * forest) * gentle * (1 - 0.6 * till);
+    // Tussocks and clints gather in patches of the 50 m lattice, bare between them.
+    const tuft = step3(-0.3, 0.3, n0[0]!) * 1.25 + 0.15;
     const dune = sand * (1 - step3(0.4, 0.6, slope));
     const tread =
       soil *
@@ -830,8 +834,10 @@ export class FineSampler {
     const b1 = 0.5 * T.massive.knob * crag + 0.8 * T.moraine.knoll * till + T.moor.hummock * heath;
     const c1 = T.karst.pit * pits;
     const a2 =
-      T.massive.bump * crag + T.scree.bump * scree + T.moor.tussock * heath + T.karst.clint * pits;
-    const b2 = 1.2 * T.moor.tussock * heath;
+      T.massive.bump * crag +
+      T.scree.bump * scree +
+      tuft * (T.moor.tussock * heath + T.karst.clint * pits);
+    const b2 = 1.2 * tuft * T.moor.tussock * heath;
     let h = 0;
     let dx = 0;
     let dy = 0;
@@ -1156,12 +1162,13 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
 
   // The kinds.
   let lo = mix(${f(T.exposure.soil)}, ${f(T.exposure.bare)}, min(1.0, bare));
-  let scree = bare * (1.0 - forest) * fStep(0.36, 0.48, slope) * (1.0 - fStep(0.62, 0.8, slope)) * fStep(-0.12, 0.18, n0.x);
+  let scree = bare * (1.0 - forest) * fStep(0.36, 0.48, slope) * (1.0 - fStep(0.62, 0.8, slope)) * fStep(-0.25, 0.3, n0.x);
   let rock = max(fStep(lo, lo + ${f(T.exposure.width)}, slope), 0.6 * gb.z) * (1.0 - 0.8 * scree);
   let crag = rk.y * rock;
   let till = gb.y * (1.0 - fStep(0.25, 0.45, slope)) * gentle;
-  let heath = ga.y * (1.0 - fStep(0.4, 0.6, slope)) * gentle;
-  let pits = rk.z * (1.0 - fStep(0.35, 0.55, slope)) * (1.0 - 0.7 * forest) * gentle;
+  let heath = ga.y * (1.0 - fStep(0.4, 0.6, slope)) * gentle * (1.0 - 0.6 * till);
+  let pits = rk.z * (1.0 - fStep(0.35, 0.55, slope)) * (1.0 - 0.7 * forest) * gentle * (1.0 - 0.6 * till);
+  let tuft = fStep(-0.3, 0.3, n0.x) * 1.25 + 0.15;
   let dune = sand * (1.0 - fStep(0.4, 0.6, slope));
   let tread = ga.z * (1.0 - forest) * (1.0 - forest) * fStep(0.22, 0.32, slope) * (1.0 - fStep(0.5, 0.7, slope)) * gentle;
   let turf = ga.z * gentle;
@@ -1182,8 +1189,8 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
   }
   if (w2 > 0.0) {
     let t2 = fTerm(${f(L2)}, n2,
-      ${f(T.massive.bump)} * crag + ${f(T.scree.bump)} * scree + ${f(T.moor.tussock)} * heath + ${f(T.karst.clint)} * pits,
-      ${f(1.2 * T.moor.tussock)} * heath, 0.0);
+      ${f(T.massive.bump)} * crag + ${f(T.scree.bump)} * scree + tuft * (${f(T.moor.tussock)} * heath + ${f(T.karst.clint)} * pits),
+      ${f(1.2 * T.moor.tussock)} * tuft * heath, 0.0);
     sum.own += w2 * t2;
     sum.par += fLevel(${f(L2)}, 2.0 * spacing) * t2;
   }

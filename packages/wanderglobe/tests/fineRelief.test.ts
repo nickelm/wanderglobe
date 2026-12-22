@@ -185,8 +185,9 @@ describe('the fine relief', () => {
     // Rounded: decimeters to meters, never a spike.
     expect(r.most).toBeLessThan(5);
     expect(r.steep).toBeLessThan(1.6);
-    // The closed form leaves out the kinds' own change over a 48 m sample.
-    expect(r.error).toBeLessThan(0.12 + 0.1 * r.steep);
+    // The closed form leaves out the kinds' own change, h · ∇w, and a weight w turns over a third
+    // of a 48 m sample at the soonest.
+    expect(r.error).toBeLessThan(0.05 + r.most / 16);
   });
 
   it('steps only bedded rock, and lays sand across the wind', () => {
