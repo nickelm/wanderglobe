@@ -3,7 +3,7 @@
  * a displacement over the one ground function, which reports its contacts, whether it stands
  * and its falls. Headless: a game's controllers and the engine's reference body move on it.
  */
-export { KinematicBody } from './kinematicBody';
+export { BODY_RADIUS, KinematicBody } from './kinematicBody';
 export type {
   BodyBlock,
   BodyColumn,
@@ -14,3 +14,10 @@ export type {
   BodySpec,
   BodyStep,
 } from './kinematicBody';
+export type {
+  BodyContact,
+  BodyObstacles,
+  BodyShape,
+  BodySlide,
+  BodySupport,
+} from './obstacles';

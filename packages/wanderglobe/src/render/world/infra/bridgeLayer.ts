@@ -27,11 +27,8 @@ import {
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { materialTone } from '../../common/models/materialPaint';
 import { soften } from '../../common/models/softForms';
-import { directionToCubeFace } from '../../../core/coords';
-import type { CubeFaceUv } from '../../../core/coords';
-import { MAX_TILE_LEVEL, TILE_TEXELS, tileForDirection, tileKeyString } from '../../../core/tiles';
+import { tileForDirection } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
-import { dataTileFor, lakeSampler, surfaceSampler } from '../../common/terrain/tileMesh';
 import { riverStretches } from '../../../world/placement/rivers';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -43,7 +40,11 @@ import { FORD_RIVER_LEVEL, fordLine } from '../../../world/structures/fordLine';
 import type { BridgeRecord, FordRecord } from '../../../world/structures/bridgeRecords';
 import { castShadows } from '../lighting/objectShadow';
 import type { RetainingWall } from '../../../world/edits/retaining';
-import { assembleRetainingWall, retainingWallExtent } from './retainingWalls';
+import { finestGround } from '../terrain/finestGround';
+import { bridgeSolids, retainingSolids } from '../../../world/obstacles';
+import type { StructureItem } from '../../../world/obstacles';
+import { placeBridge } from '../../../world/structures/bridges';
+import { assembleRetainingWall, placeRetainingWall, retainingWallExtent } from './retainingWalls';
 import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type V3 = Node<'vec3'>;
@@ -66,6 +67,8 @@ export class BridgeLayer {
   buildPerFrame = 4;
   /** `pending`: near structures not yet built (the build budget, or their ground still loading). */
   readonly stats = { records: 0, drawn: 0, triangles: 0, pending: 0 };
+  /** The aligned roads its structures lie on, null without. */
+  roads: Alignments | null = null;
   private records: (BridgeRecord | FordRecord)[] = [];
   /**
    * The retaining walls over the tunnel mouths (WP-2.134): the terrain's edits' own (their
@@ -119,6 +122,7 @@ export class BridgeLayer {
     // The paths' fords ride the same layer (WP-2.6): the stones' line is assembled by
     // the kit like any structure's, its style 'ford'.
     this.records = al ? [...bridgeRecords(al, nb), ...fordRecords(al)] : [];
+    this.roads = al;
     this.radius = al?.radius ?? 1;
     this.stats.records = this.records.length;
   }
@@ -203,33 +207,9 @@ export class BridgeLayer {
     ground: NonNullable<BridgeLine['groundAt']>;
     lake: (d: Readonly<Vec3d>) => number | null;
   } | null {
-    const opts = this.terrain.meshOptions();
-    if (!opts) return null;
-    type Samplers = {
-      ground: (sx: number, sy: number, d: Readonly<Vec3d>) => number;
-      lake: (sx: number, sy: number) => number;
-    };
-    const samplers = new Map<string, Samplers | null>();
-    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
-    const at = <T>(d: Readonly<Vec3d>, f: (s: Samplers, sx: number, sy: number) => T): T | null => {
-      const t = tileForDirection(d, MAX_TILE_LEVEL);
-      const key = tileKeyString(t);
-      let s = samplers.get(key);
-      if (s === undefined) {
-        const data = this.terrain.dataTile(dataTileFor(t));
-        if (!data) {
-          this.terrain.requestDataTile(dataTileFor(t), 1);
-          s = null;
-        } else s = { ground: surfaceSampler(t, t.level, data, opts), lake: lakeSampler(t, data) };
-        samplers.set(key, s);
-      }
-      if (!s) return null;
-      directionToCubeFace(d, uv);
-      const size = TILE_TEXELS * (1 << t.level);
-      return f(s, uv.u * size - t.x * TILE_TEXELS, uv.v * size - t.y * TILE_TEXELS);
-    };
-    const sample = (d: Readonly<Vec3d>): number | null => at(d, (s, sx, sy) => s.ground(sx, sy, d));
-    const lake = (d: Readonly<Vec3d>): number | null => at(d, (s, sx, sy) => s.lake(sx, sy));
+    const drawn = finestGround(this.terrain);
+    if (!drawn) return null;
+    const { ground: sample, lake } = drawn;
     const R = this.radius;
     const p = line.points;
     let ready = true;
@@ -275,23 +255,64 @@ export class BridgeLayer {
     this.near = [];
   }
 
+  /**
+   * The layer's structures for the obstacle records (WP-2.119): the parts it draws, from the same
+   * placement on the same ground. A new list where the records or the walls are new.
+   */
+  obstacles(): readonly StructureItem[] {
+    this.syncWalls();
+    if (this.items?.records === this.records && this.items.walls === this.walls)
+      return this.items.list;
+    const R = this.radius;
+    const list: StructureItem[] = this.records.map((r) => ({
+      center: r.center,
+      reach: r.length / 2 + 40,
+      solids: (put) => {
+        const ground = this.groundFor(r.line);
+        if (!ground) return false;
+        bridgeSolids(
+          placeBridge(this.lineOf(r, ground.ground, ground.lake), R),
+          R,
+          ground.ground,
+          put,
+        );
+        return true;
+      },
+    }));
+    for (const { wall, center, length } of this.walls)
+      list.push({
+        center,
+        reach: length / 2 + 5,
+        solids: (put) => {
+          retainingSolids(placeRetainingWall(wall, this.wallRadius), this.wallRadius, put);
+          return true;
+        },
+      });
+    this.items = { records: this.records, walls: this.walls, list };
+    return list;
+  }
+  private items: { records: unknown; walls: unknown; list: StructureItem[] } | null = null;
+
+  /** A structure's line on the drawn ground, a ford's across the drawn water. */
+  private lineOf(
+    r: BridgeRecord | FordRecord,
+    groundAt: NonNullable<BridgeLine['groundAt']>,
+    lake: (d: Readonly<Vec3d>) => number | null,
+  ): BridgeLine {
+    if (r.line.style !== 'ford') return { ...r.line, groundAt };
+    const world = this.terrain.currentWorld;
+    const stretches = world?.rivers
+      ? riverStretches(world.rivers, tileForDirection(r.center, FORD_RIVER_LEVEL), this.radius)
+      : [];
+    return fordLine(r.line, r.crossing, world?.seed ?? 0, groundAt, lake, stretches, this.radius);
+  }
+
   private build(
     r: BridgeRecord | FordRecord,
     groundAt: NonNullable<BridgeLine['groundAt']>,
     lake: (d: Readonly<Vec3d>) => number | null,
   ): Built {
-    if (r.line.style !== 'ford')
-      return this.mesh(assembleBridge({ ...r.line, groundAt }, this.radius));
-    const world = this.terrain.currentWorld;
-    const stretches = world?.rivers
-      ? riverStretches(world.rivers, tileForDirection(r.center, FORD_RIVER_LEVEL), this.radius)
-      : [];
-    return this.mesh(
-      assembleBridge(
-        fordLine(r.line, r.crossing, world?.seed ?? 0, groundAt, lake, stretches, this.radius),
-        this.radius,
-      ),
-    );
+    return this.mesh(assembleBridge(this.lineOf(r, groundAt, lake), this.radius));
   }
 
   private mesh(g: BridgeGeometry): Built {

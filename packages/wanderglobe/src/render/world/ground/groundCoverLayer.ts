@@ -99,6 +99,7 @@ import {
   coverPlanter,
 } from '../../../world/placement/cover';
 import type { CoverContext, CoverPut } from '../../../world/placement/cover';
+import type { PlacedItems } from '../../../world/obstacles';
 import { riverStretches } from '../../../world/placement/rivers';
 import { treeDataTile } from '../../../world/placement/trees';
 import type { Rgb } from '../../common/palette';
@@ -409,6 +410,8 @@ export function coverGeometry(model: BuiltModel, rock: boolean) {
     axisY: barkN > 0 ? barkY / barkN : 0,
   };
 }
+
+const NO_ITEMS: PlacedItems = { origin: new Vec3d(), lists: new Map() };
 
 interface Chunk extends CoverChunk {
   lastUsed: number;
@@ -1281,6 +1284,15 @@ export class GroundCoverLayer {
         }
       }
     }
+  }
+
+  /**
+   * The items placed for chunk (i, j) of a level-9 tile, for the obstacle records (WP-2.119): null
+   * while they are not, none with the layer off.
+   */
+  placed(tile: TileKey, i: number, j: number): PlacedItems | null {
+    if (!this.enabled) return NO_ITEMS;
+    return this.chunks.get(`${tileKeyString(tile)}/${i}/${j}`) ?? null;
   }
 
   /**

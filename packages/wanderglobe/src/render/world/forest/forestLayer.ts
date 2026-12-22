@@ -96,6 +96,7 @@ import type {
   TreeVariant,
 } from '../../../world/placement/trees';
 import { riverStretches } from '../../../world/placement/rivers';
+import type { PlacedTrees } from '../../../world/obstacles';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
 import { canopyLight } from './canopyPaint';
@@ -235,7 +236,11 @@ interface TreeList {
   meshes: (Mesh | null)[] | null;
 }
 
+const NO_TREES: PlacedTrees = { origin: new Vec3d(), lists: [] };
+
 interface TreeTile {
+  /** Its instances as the obstacle records read them, made when first asked for. */
+  placed?: PlacedTrees;
   /** The mesh trees' meshes (when built), then the impostors'. */
   meshes: Mesh[];
   lists: TreeList[];
@@ -967,6 +972,17 @@ export class ForestLayer {
         }
       }
     }
+  }
+
+  /**
+   * The trees placed whole for part (i, j) of a level-9 tile, for the obstacle records
+   * (WP-2.119): null while they are not, none with the layer off.
+   */
+  placed(tile: TileKey, i: number, j: number): PlacedTrees | null {
+    if (!this.enabled) return NO_TREES;
+    const t = this.tiles.get(`${tileKeyString(tile)}/${i}${j}`);
+    if (!t) return null;
+    return (t.placed ??= { origin: t.origin, lists: t.lists.map((l) => [l.key, l.data] as const) });
   }
 
   /** A list's mesh trees: near, far and leafless meshes, each holding at most all its trees. */

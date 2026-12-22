@@ -1,0 +1,104 @@
+/**
+ * The world view's obstacle records (WP-2.119): an `ObstacleField` over what its layers have
+ * placed — the forest's trees, the cover's rocks, the bridge layer's structures, the cities'
+ * plans and the tunnel mouths' kerbs — so a body meets what is drawn and nothing is placed twice. A layer
+ * switched off gives nothing; nor does any while the terrain is drawn exaggerated.
+ */
+import { tunnelRecords } from '../../world/networks/tunnels';
+import type { Alignments } from '../../world/networks/alignments';
+import {
+  coverSource,
+  kerbSolids,
+  ObstacleField,
+  structureSource,
+  townSource,
+  treeSource,
+} from '../../world/obstacles';
+import type { ObstacleSource, StructureItem } from '../../world/obstacles';
+import type { CityLayer } from './city/cityLayer';
+import type { ForestLayer } from './forest/forestLayer';
+import { COVER_FLOATS } from './ground/groundCoverLayer';
+import type { GroundCoverLayer } from './ground/groundCoverLayer';
+import type { BridgeLayer } from './infra/bridgeLayer';
+import { finestGround } from './terrain/finestGround';
+import type { TerrainRenderer } from './terrain/terrainRenderer';
+
+/** The layers the records follow; `WorldScene` is one. */
+interface ObstacleLayers {
+  readonly terrain: TerrainRenderer;
+  readonly forest: ForestLayer;
+  readonly groundCover: GroundCoverLayer;
+  readonly cities: CityLayer;
+  readonly bridges: BridgeLayer;
+}
+
+export class SceneObstacles {
+  readonly field: ObstacleField;
+  private world: unknown = null;
+  private edits: unknown = null;
+  private items: readonly StructureItem[] | null = null;
+  private roads: Alignments | null = null;
+  private structures: ObstacleSource;
+
+  constructor(
+    private readonly layers: ObstacleLayers,
+    private readonly radius: number,
+  ) {
+    const { terrain, forest, groundCover, cities } = layers;
+    this.structures = structureSource([], radius);
+    this.field = new ObstacleField({
+      radius,
+      sources: [
+        // The structures first: a deck underfoot matters more than a tree.
+        {
+          version: () => this.structures,
+          build: (b, put) => this.structures.build(b, put),
+        },
+        townSource(
+          (d, reach) => cities.townsNear(d, reach),
+          () => finestGround(terrain)?.ground ?? (() => null),
+          radius,
+        ),
+        treeSource((t, i, j) => forest.placed(t, i, j)),
+        coverSource((t, i, j) => groundCover.placed(t, i, j), COVER_FLOATS),
+      ],
+    });
+  }
+
+  /** Once a frame, after the layers have placed theirs. */
+  update(): void {
+    const { terrain, bridges } = this.layers;
+    const world = terrain.currentWorld;
+    const edits = terrain.meshOptions()?.edits ?? null;
+    if (world !== this.world || edits !== this.edits) {
+      this.world = world;
+      this.edits = edits;
+      this.items = null;
+      this.field.clear();
+    }
+    this.field.enabled = terrain.exaggerationUniform.value === 1;
+    const items = bridges.enabled ? bridges.obstacles() : NONE;
+    if (items !== this.items || bridges.roads !== this.roads) {
+      this.items = items;
+      this.roads = bridges.roads;
+      this.structures = structureSource([...items, ...this.kerbs()], this.radius);
+    }
+    this.field.update();
+  }
+
+  /** The kerbs of the tunnel mouths' paving. */
+  private kerbs(): StructureItem[] {
+    if (!this.roads) return [];
+    return tunnelRecords(this.roads).map((t) => ({
+      center: t.center,
+      // The cuttings run on before the portals.
+      reach: t.length / 2 + Math.max(...t.approaches.map((a) => a?.d.at(-1) ?? 0)) + 20,
+      solids: (put) => {
+        kerbSolids(t, this.radius, put);
+        return true;
+      },
+    }));
+  }
+}
+
+const NONE: readonly StructureItem[] = [];

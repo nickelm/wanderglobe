@@ -32,9 +32,22 @@
  *   over its feet is in the rock: it is lifted onto the lowest floor over them (`above`), and the
  *   step says so. A body inside an open tunnel stands on the bore's floor and is never lifted. A
  *   body put down where the ground is not known yet waits for it (`place`, `settle`).
+ * - **Obstacles** (WP-2.119). With `obstacles` set, a disc of the spec's `radius` stops at the
+ *   trees, rocks and structures round it and slides on along them, whatever the move's length;
+ *   decks, landings and stones within a step carry it as the ground does, and so does the top of
+ *   anything it comes down on. A body found inside one (put down there, or records come in round
+ *   it) is pushed out a little a step and walks free meanwhile, so nothing holds it for good.
+ *   Without `obstacles` nothing changes.
  */
 import { Vec3d } from '../../core/vec3d';
 import { localFrame } from '../edits/frame';
+import type {
+  BodyContact,
+  BodyObstacles,
+  BodyShape,
+  BodySlide,
+  BodySupport,
+} from './obstacles';
 
 /** A column of the layered ground: its floor (−Infinity where none is within reach) and ceiling (m). */
 export interface BodyColumn {
@@ -66,6 +79,8 @@ export interface BodySpec {
   height: number;
   /** Half the footprint (m): the stand's gradient is read this far to either side of the center. */
   footprint: number;
+  /** The capsule's radius (m) against obstacles: `BODY_RADIUS` where absent. */
+  radius?: number;
   /** A rise under this is stepped up whatever its slope (m). */
   step: number;
   /** On the ground the feet follow it down this far per step before it counts as a fall (m). */
@@ -92,7 +107,9 @@ export type BodyBlock =
   /** In the air, the floor ahead stands more than a step over the feet. */
   | 'ledge'
   /** On the ground, the climb along the move is steeper than `climb`. */
-  | 'slope';
+  | 'slope'
+  /** An obstacle stands in the way and leaves no way along it. */
+  | 'obstacle';
 
 /** A landing (D-701): the vertical speed at impact and the free fall it equals. */
 export interface BodyFall {
@@ -129,6 +146,10 @@ export interface BodyStep {
   depth: number;
   /** The landing this step, or null. */
   landed: BodyFall | null;
+  /** What the body met on its way this step, also where it slid on; null for nothing. */
+  contact: BodyContact | null;
+  /** How far the body was pushed out of an obstacle it stood in (m), 0 for none. */
+  pushed: number;
 }
 
 /** The gradient of the floor over a footprint: its steepness and the way down. */
@@ -142,9 +163,13 @@ export interface BodySlope {
 /** A host's rule for entering a column: false refuses the move (`BodyBlock` 'gate'). */
 export type BodyGate = (to: Readonly<Vec3d>, floor: number) => boolean;
 
+/** A body's radius against obstacles where its spec names none (m). */
+export const BODY_RADIUS = 0.35;
+
 const next = new Vec3d();
 const probe = new Vec3d();
 const side = new Vec3d();
+const shift = new Vec3d();
 
 export class KinematicBody {
   /** Unit direction under the feet. */
@@ -158,6 +183,8 @@ export class KinematicBody {
   lifts = 0;
   /** The host's rule for entering a column, null for none. */
   gate: BodyGate | null = null;
+  /** What stands on the ground (WP-2.119), null for the bare ground. */
+  obstacles: BodyObstacles | null = null;
   /** The last step's report, reused from step to step. */
   readonly last: BodyStep = {
     moved: 0,
@@ -172,8 +199,16 @@ export class KinematicBody {
     water: null,
     depth: 0,
     landed: null,
+    contact: null,
+    pushed: 0,
   };
   private readonly fall: BodyFall = { speed: 0, height: 0, depth: 0 };
+  private readonly shape: BodyShape = { radius: BODY_RADIUS, height: 0, step: 0 };
+  private readonly slid: BodySlide = { move: new Vec3d(), contact: null };
+  private readonly under: BodySupport = { floor: -Infinity, slope: 0, ceiling: Infinity };
+  private readonly merged: BodyColumn = { floor: 0, ceiling: 0 };
+  /** The slope of the obstacle the last column's floor lies on, NaN where it is the ground's. */
+  private carried = NaN;
   private readonly gradient: BodySlope = { slope: 0, down: new Vec3d() };
   /** Where `place` put the body down while the ground was unknown: its `feet`, else null. */
   private pending: number | null = null;
@@ -230,8 +265,37 @@ export class KinematicBody {
     return c && c.floor > feet ? c.floor : null;
   }
 
-  /** The column at `d` for feet `feet` m high and a reach over them: the layers', or the surface's. */
+  /**
+   * The column at `d` for feet `feet` m high and a reach over them: the ground's, with what stands
+   * on it. An obstacle's top is a floor within a step of the feet, never at a farther reach.
+   */
   column(d: Readonly<Vec3d>, feet: number, reach: number): BodyColumn | null {
+    const c = this.bare(d, feet, reach);
+    this.carried = NaN;
+    // Over a rock wall, or put down on the top surface wherever it is, the ground alone answers.
+    if (!this.obstacles || c === null || c.floor === -Infinity || feet === Infinity) return c;
+    const o = this.obstacles.support(d, feet, this.capsule(), this.under);
+    if (o.floor === -Infinity && o.ceiling === Infinity) return c;
+    const m = this.merged;
+    m.floor = c.floor;
+    if (o.floor > c.floor) {
+      m.floor = o.floor;
+      this.carried = o.slope;
+    }
+    m.ceiling = Math.min(c.ceiling, o.ceiling);
+    return m;
+  }
+
+  private capsule(): BodyShape {
+    const s = this.shape;
+    s.radius = this.spec.radius ?? BODY_RADIUS;
+    s.height = this.spec.height;
+    s.step = this.spec.step;
+    return s;
+  }
+
+  /** The ground's own column: the layers', or the surface's. */
+  private bare(d: Readonly<Vec3d>, feet: number, reach: number): BodyColumn | null {
     if (this.ground.layers) return this.ground.layers(d, feet, reach);
     const g = this.ground.height(d);
     return g === null ? null : { floor: g, ceiling: Infinity };
@@ -263,7 +327,7 @@ export class KinematicBody {
         .copy(d)
         .addScaled(ax, (k * r) / this.radius)
         .normalize();
-      const c = this.column(side, feet, reach);
+      const c = this.bare(side, feet, reach);
       return c && c.floor > -Infinity ? c.floor : null;
     };
     const e1 = at(east, 1);
@@ -294,6 +358,8 @@ export class KinematicBody {
     r.hitCeiling = false;
     r.landed = null;
     r.slope = NaN;
+    r.contact = null;
+    r.pushed = 0;
     if (!this.settle()) {
       this.report(null, Infinity);
       return r;
@@ -301,16 +367,31 @@ export class KinematicBody {
     const s = this.spec;
     // In the rock (the ground rose past the feet): onto the floor over them, before moving.
     r.lifted = this.unbury();
+    if (this.obstacles) r.pushed = this.free();
     if (dist > 0) {
-      next
-        .copy(this.spot)
-        .addScaled(move, 1 / this.radius)
-        .normalize();
-      const block = this.sweep(next, move, dist);
-      if (block === null) {
-        this.spot.copy(next);
-        r.moved = dist;
-      } else r.blocked = block;
+      let way = move;
+      let long = dist;
+      if (this.obstacles) {
+        const slid = this.obstacles.slide(this.spot, move, this.height, this.capsule(), this.slid);
+        r.contact = slid.contact;
+        if (slid.contact) {
+          way = slid.move;
+          long = way.length();
+        }
+      }
+      // Under this a slide is no way on, only the skin it keeps.
+      if (long < 1e-3 * dist) r.blocked = 'obstacle';
+      else {
+        next
+          .copy(this.spot)
+          .addScaled(way, 1 / this.radius)
+          .normalize();
+        const block = this.sweep(next, way, long);
+        if (block === null) {
+          this.spot.copy(next);
+          r.moved = long;
+        } else r.blocked = block;
+      }
     }
     if (this.unbury()) r.lifted = true;
     // Vertical: on the ground follow it, in the air fall under gravity.
@@ -355,6 +436,23 @@ export class KinematicBody {
     return this.report(g, ceiling);
   }
 
+  /** Moves a body found inside an obstacle some way out of it, where the ground lets it; how far (m). */
+  private free(): number {
+    const far = this.obstacles!.push(this.spot, this.height, this.capsule(), shift);
+    if (far === 0) return 0;
+    next
+      .copy(this.spot)
+      .addScaled(shift, 1 / this.radius)
+      .normalize();
+    const s = this.spec;
+    const c = this.column(next, this.height, s.step + far * s.climb);
+    if (c === null || c.floor === -Infinity) return 0;
+    if (c.ceiling - Math.max(c.floor, this.height) < s.height) return 0;
+    if (this.gate && !this.gate(next, c.floor)) return 0;
+    this.spot.copy(next);
+    return far;
+  }
+
   /** Fills the step's ground contacts and its standing. */
   private report(floor: number | null, ceiling: number): BodyStep {
     const r = this.last;
@@ -365,7 +463,11 @@ export class KinematicBody {
     r.water = level;
     r.depth = level !== null && floor !== null ? Math.max(0, level - floor) : 0;
     r.standing = this.onGround;
-    if (this.onGround && this.spec.stand < Infinity) {
+    // On a deck or a stone, its own slope; the ground beside it lies elsewhere.
+    if (this.onGround && !Number.isNaN(this.carried)) {
+      r.slope = this.carried;
+      r.standing = this.carried <= this.spec.stand;
+    } else if (this.onGround && this.spec.stand < Infinity) {
       const g = this.slopeAt(this.spot, this.height);
       r.slope = g ? g.slope : NaN;
       if (g && g.slope > this.spec.stand) r.standing = false;

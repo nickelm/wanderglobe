@@ -1,0 +1,255 @@
+/**
+ * Where the obstacle records come from (WP-2.119), each an `ObstacleSource` over a host's own
+ * holding: the trees and the cover a renderer has placed, or the same rules run here for a host
+ * without one (`plantedTrees`, `plantedCover`); the structures along the roads; the towns' plans.
+ */
+import { cubeFaceUvToDirection } from '../../core/coords';
+import { tileKeyString } from '../../core/tiles';
+import type { TileKey } from '../../core/tiles';
+import { Vec3d } from '../../core/vec3d';
+import type { WorldSeed } from '../../core/rng';
+import type { CoverKind } from '../groundCover';
+import { coverPlanter, COVER_SPLIT, COVER_TILE_LEVEL } from '../placement/cover';
+import type { CoverContext } from '../placement/cover';
+import type { CoverGround, PlacementGround } from '../placement/ground';
+import { plantTrees, TREE_SPLIT, TREE_TILE_LEVEL } from '../placement/trees';
+import type { TreeContext, TreeInstances, TreeSpacing } from '../placement/trees';
+import { SettlementFrame } from '../settlements/frame';
+import type { PackedPlan } from '../settlements/pack';
+import { BLOCK_LEVEL, inBlock } from './field';
+import type { ObstacleSource } from './field';
+import type { Solid } from './solid';
+import { COVER_OBSTACLES, coverSolid, townSolids, treeSolids } from './solids';
+import type { PutSolid } from './solids';
+
+/** The level-`level` tile over a block, and the column and row of the block's part of it, `split` a side. */
+function partOf(b: TileKey, level: number, split: number): { tile: TileKey; i: number; j: number } {
+  const up = BLOCK_LEVEL - level;
+  const x = b.x >> up;
+  const y = b.y >> up;
+  const cells = 1 << up;
+  return {
+    tile: { face: b.face, level, x, y },
+    i: Math.floor(((b.x - (x << up)) * split) / cells),
+    j: Math.floor(((b.y - (y << up)) * split) / cells),
+  };
+}
+
+/** A block's middle and how far its corners lie from it (m). */
+function blockExtent(b: TileKey, R: number): { center: Vec3d; reach: number } {
+  const n = 1 << b.level;
+  const center = cubeFaceUvToDirection(b.face, (b.x + 0.5) / n, (b.y + 0.5) / n);
+  let reach = 0;
+  for (const i of [0, 1])
+    for (const j of [0, 1])
+      reach = Math.max(
+        reach,
+        cubeFaceUvToDirection(b.face, (b.x + i) / n, (b.y + j) / n).distanceTo(center) * R,
+      );
+  return { center, reach };
+}
+
+/** A part's placed trees: its instance lists by `kind/variant` about `origin`. */
+export interface PlacedTrees {
+  origin: Readonly<Vec3d>;
+  lists: Iterable<readonly [string, Float32Array]>;
+}
+
+/** The trees placed for part (i, j) of a level-9 tile, `part` null while they are not. */
+export function treeSource(
+  part: (tile: TileKey, i: number, j: number) => PlacedTrees | null,
+): ObstacleSource {
+  const of = (b: TileKey) => {
+    const p = partOf(b, TREE_TILE_LEVEL, TREE_SPLIT);
+    return part(p.tile, p.i, p.j);
+  };
+  return {
+    version: of,
+    build(b, put) {
+      const placed = of(b);
+      if (!placed) return false;
+      const keep = inBlock(b);
+      for (const [key, data] of placed.lists) treeSolids(key, data, placed.origin, keep, put);
+      return true;
+    },
+  };
+}
+
+/** `treeSource` with the placement run here, a part at a time; `ground` null while its data is not in. */
+export function plantedTrees(
+  ground: (tile: TileKey) => PlacementGround | null,
+  seed: WorldSeed,
+  ctx: TreeContext,
+  spacing?: TreeSpacing,
+): ObstacleSource {
+  const placed = new Map<string, TreeInstances>();
+  return treeSource((tile, i, j) => {
+    const id = `${tileKeyString(tile)}/${i}${j}`;
+    let p = placed.get(id);
+    if (!p) {
+      const at = ground(tile);
+      if (!at) return null;
+      placed.set(id, (p = plantTrees(at, seed, ctx, { i, j }, spacing)));
+    }
+    return p;
+  });
+}
+
+/** A chunk's placed cover: per kind, `stride` floats an item, laid out as the cover layer draws them. */
+export interface PlacedItems {
+  origin: Readonly<Vec3d>;
+  /** The items of a kind: base (3, about `origin`), its rise to the ground (3), up (3), scale, angle, …. */
+  lists: { get(kind: CoverKind): Float32Array | undefined };
+}
+
+/** The cover placed for a block, null while it is not. */
+export function coverSource(
+  chunk: (tile: TileKey, i: number, j: number) => PlacedItems | null,
+  stride: number,
+): ObstacleSource {
+  const of = (b: TileKey) => {
+    const p = partOf(b, COVER_TILE_LEVEL, COVER_SPLIT);
+    return chunk(p.tile, p.i, p.j);
+  };
+  return {
+    version: of,
+    build(b, put) {
+      const placed = of(b);
+      if (!placed) return false;
+      const { origin } = placed;
+      const foot = new Vec3d();
+      const up = new Vec3d();
+      for (const kind of COVER_OBSTACLES) {
+        const d = placed.lists.get(kind);
+        if (!d) continue;
+        for (let o = 0; o + stride <= d.length; o += stride) {
+          foot.set(origin.x + d[o]!, origin.y + d[o + 1]!, origin.z + d[o + 2]!);
+          up.set(d[o + 6]!, d[o + 7]!, d[o + 8]!);
+          const h = d[o + 3]! * up.x + d[o + 4]! * up.y + d[o + 5]! * up.z;
+          coverSolid(kind, foot, up, h, d[o + 9]!, d[o + 10]!, put);
+        }
+      }
+      return true;
+    },
+  };
+}
+
+/** `coverSource` with the placement run here; `ground` null while its data is not in. */
+export function plantedCover(
+  ground: (tile: TileKey) => CoverGround | null,
+  seed: number,
+  ctx: CoverContext,
+): ObstacleSource {
+  const done = {};
+  return {
+    version: (b) => (ground(partOf(b, COVER_TILE_LEVEL, COVER_SPLIT).tile) ? done : null),
+    build(b, put) {
+      const { tile, i, j } = partOf(b, COVER_TILE_LEVEL, COVER_SPLIT);
+      const at = ground(tile);
+      if (!at) return false;
+      const foot = new Vec3d();
+      const it = coverPlanter(at, { i, j }, seed, ctx, (item, p, h) => {
+        foot.copy(p).scale(at.radius);
+        coverSolid(item.kind, foot, p, h, item.scale, item.angle, put);
+      });
+      while (!it.next().done);
+      return true;
+    },
+  };
+}
+
+/** One structure: where it stands, how far it reaches (m), and its solids; false while its ground is not known. */
+export interface StructureItem {
+  center: Readonly<Vec3d>;
+  reach: number;
+  solids(put: PutSolid): boolean;
+}
+
+/**
+ * The structures along the roads and paths — bridges, footbridges, fords, retaining walls, the
+ * tunnel mouths' kerbs — each made once when a body first comes near it.
+ */
+export function structureSource(items: readonly StructureItem[], radius: number): ObstacleSource {
+  const built = new Map<StructureItem, Solid[]>();
+  const near = new Map<string, StructureItem[]>();
+  const of = (b: TileKey): StructureItem[] => {
+    const id = tileKeyString(b);
+    let list = near.get(id);
+    if (!list) {
+      const { center, reach } = blockExtent(b, radius);
+      list = items.filter((s) => s.center.distanceTo(center) * radius <= s.reach + reach);
+      near.set(id, list);
+    }
+    return list;
+  };
+  const done = {};
+  return {
+    version: () => done,
+    build(b, put) {
+      const list = of(b);
+      if (list.length === 0) return true;
+      const keep = inBlock(b);
+      for (const item of list) {
+        let solids = built.get(item);
+        if (!solids) {
+          const made: Solid[] = [];
+          if (!item.solids((s) => made.push(s))) return false;
+          built.set(item, (solids = made));
+        }
+        for (const s of solids) if (keep(s.at)) put(s);
+      }
+      return true;
+    },
+  };
+}
+
+/** A town, village or hamlet near a block: its middle, its reach (m), and its plan, null while it is not laid out. */
+export interface TownPlace {
+  center: Readonly<Vec3d>;
+  reach: number;
+  plan: PackedPlan | null;
+}
+
+/**
+ * The settlements' buildings, walls and landmarks. `near` gives those within `reach` m of a
+ * direction; `ground` the drawn ground (m), null where it is not known, asked anew per block.
+ */
+export function townSource(
+  near: (d: Readonly<Vec3d>, reach: number) => readonly TownPlace[],
+  ground: () => (d: Readonly<Vec3d>) => number | null,
+  radius: number,
+): ObstacleSource {
+  const none = {};
+  const of = (b: TileKey) => {
+    const { center, reach } = blockExtent(b, radius);
+    return { center, reach, towns: near(center, reach) };
+  };
+  return {
+    version(b) {
+      const { towns } = of(b);
+      if (towns.length === 0) return none;
+      if (towns.some((t) => t.plan === null)) return null;
+      return towns.length === 1 ? towns[0]!.plan : towns.map((t) => t.plan!.key).join();
+    },
+    build(b, put) {
+      const { center, reach, towns } = of(b);
+      if (towns.length === 0) return true;
+      const keep = inBlock(b);
+      const height = ground();
+      const d = new Vec3d();
+      const out: [number, number, number] = [0, 0, 0];
+      for (const { plan } of towns) {
+        if (!plan) return false;
+        const f = new SettlementFrame(plan.center, radius);
+        const [x, y] = f.toPlane(center.x, center.y, center.z);
+        const at = (px: number, py: number) => {
+          f.toSphere(px, py, out);
+          return height(d.set(out[0], out[1], out[2]));
+        };
+        if (!townSolids(plan, radius, { x, y, reach }, at, (s) => keep(s.at) && put(s)))
+          return false;
+      }
+      return true;
+    },
+  };
+}
