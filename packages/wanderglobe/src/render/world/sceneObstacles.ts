@@ -36,6 +36,7 @@ export class SceneObstacles {
   readonly field: ObstacleField;
   private world: unknown = null;
   private edits: unknown = null;
+  private relief = true;
   private items: readonly StructureItem[] | null = null;
   private roads: Alignments | null = null;
   private structures: ObstacleSource;
@@ -70,8 +71,11 @@ export class SceneObstacles {
     const { terrain, bridges } = this.layers;
     const world = terrain.currentWorld;
     const edits = terrain.meshOptions()?.edits ?? null;
-    if (world !== this.world || edits !== this.edits) {
+    const relief = terrain.drawFineRelief;
+    // The layers stand their things on the ground as drawn: again with the fine relief or without.
+    if (world !== this.world || edits !== this.edits || relief !== this.relief) {
       this.world = world;
+      this.relief = relief;
       this.edits = edits;
       this.items = null;
       this.field.clear();

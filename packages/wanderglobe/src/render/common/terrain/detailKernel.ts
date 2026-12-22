@@ -62,6 +62,8 @@ import { NOISE_WGSL } from '../../../world/gpu/noiseWgsl';
 import { PAGE_EDGE, SAMPLE_TILE_BYTES, SPILL_WGSL } from '../../../world/gpu/tilePages';
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
 import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
+import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
+import type { FineRelief } from '../../../world/fineRelief';
 import { bedSlopeTable, bedSlopeWgsl } from '../../../world/geology/layeredRock';
 import type { GeologyRecord } from '../../../world/geology/record';
 import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
@@ -353,6 +355,147 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
 `;
 
 /**
+ * The band in the vertex's surface and in its normals' stencils (WP-2.145): SURFACE_WGSL with the
+ * fine relief, a text of its own so a world drawn without the band compiles the kernel as it was.
+ * The own normal's stencil reuses the slope loop's four reads of the data (the same points),
+ * which pays for the band.
+ */
+const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample from the vertex grid, one-sided on the edges, from
+  // offsets to the anchor of the vertex's cell on this face (precise where directions are not).
+  let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
+  let auv = anchorUv(ja);
+  let atn = anchorTan(ja);
+  let gx = ji(H_X) * SEGS + i;
+  let gy = ji(H_Y) * SEGS + j;
+  let iu0 = max(i - 1, 0);
+  let iu1 = min(i + 1, SEGS);
+  let jv0 = max(j - 1, 0);
+  let jv1 = min(j + 1, SEGS);
+  var tu = cutLocalNear(face, gx + iu1 - i, gy, n, auv, atn) - cutLocalNear(face, gx + iu0 - i, gy, n, auv, atn);
+  var tv = cutLocalNear(face, gx, gy + jv1 - j, n, auv, atn) - cutLocalNear(face, gx, gy + jv0 - j, n, auv, atn);
+  let du = length(tu) / f32((iu1 - iu0) * STEP);
+  let dv = length(tv) / f32((jv1 - jv0) * STEP);
+  tu = normalize(tu);
+  tv = normalize(tv);
+
+  // The fine relief (world/fineRelief.ts, WP-2.145): at the vertex, for its spacing and its
+  // parent's, with its rise along the tangents, which the normals' stencils extend it by.
+  let up = cutDir(face, gx, gy, n);
+  var fine = Fine(vec3f(0.0), vec3f(0.0));
+  if (job[H_FINE] != 0u) {
+    let ds = vec2f(du, dv) / scale;
+    let gd = vec2f(f32(gx * STEP), f32(gy * STEP)) * scale;
+    let far = vec2f(f32(n * STEP) * scale) - gd;
+    let cell = 1 << u32(level - 2);
+    fine = fineRelief(xw, h0, hg.yz / ds, ds, tu, tv, up, pm,
+      vec3f(jf(a + 8u), jf(a + 9u), jf(a + 10u)), vec3f(jf(a + 11u), jf(a + 12u), jf(a + 13u)),
+      vec3f(jf(a + 14u), jf(a + 15u), jf(a + 16u)),
+      job[H_FINE] + (ja - job[H_ANCHORS]) / ANCHOR_WORDS * FINE_ANCHOR,
+      vec2f(f32(gx & (cell - 1)), f32(gy & (cell - 1))) / f32(cell),
+      min(min(gd.x, gd.y), min(far.x, far.y)), jf(H_SPACING));
+  }
+  let rv = resAt(c.x, c.y, c.z, n);
+  let h = graded(p, withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x), a, rv);
+  let lake = lakeAt(xy.x, xy.y);
+  let shown = max(max(0.0, h), lake);
+  let even = (i & 1) == 0 && (j & 1) == 0;
+  var parentShown = 0.0;
+  if (even) {
+    let mode = job[H_PARENT_MODE];
+    if (mode == ${PARENT_OWN}u) {
+      parentShown = shown;
+    } else if (mode == ${PARENT_FROM_PAGE}u) {
+      let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+      let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+      let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
+      parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
+    } else {
+      let hp = graded(p, withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x), a, rv);
+      parentShown = max(max(0.0, hp), lake);
+    }
+  }
+
+  // The displayed surface one tile sample away, the edits included, the render detail not.
+  let ns = TEXELS << u32(level);
+  let gxs = ji(H_X) * TEXELS + sx;
+  let gys = ji(H_Y) * TEXELS + sy;
+  var flats = array<f32, 4>();
+  var raw = array<f32, 4>();
+  for (var k = 0; k < 4; k++) {
+    let ox = select(select(0, 1, k == 1), -1, k == 0);
+    let oy = select(select(0, 1, k == 3), -1, k == 2);
+    let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+    let pk = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
+    let wk = warpAt(pk, ja, gxs + ox, gys + oy, q);
+    let r = bil(wk.q.x, wk.q.y);
+    raw[k] = r;
+    var g = r;
+    if (job[H_EDITS] != 0u) {
+      g = editHeight(pk, r, 0.0, editsOf(ja));
+      if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
+    }
+    flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
+  }
+  let slope = tu * ((flats[1] - flats[0]) / (2.0 * du)) + tv * ((flats[3] - flats[2]) / (2.0 * dv));
+
+  // The smooth normals (WP-2.42, D-226): the drawn surface's, by central differences d tile
+  // samples apart (1 for the tile's own surface, 2 for its parent's at an even vertex) with the
+  // render detail's amplitude taken at the vertex, against the slope's tangents
+  // (buildTileMesh's smoothNormal).
+  var nOwn = up;
+  var nParent = up;
+  for (var w = 0; w < 2; w++) {
+    let d = w + 1;
+    var octaves = job[H_OCTAVES];
+    var band = fine.own;
+    if (w == 1) {
+      if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
+      if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
+        let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+        let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+        let at = job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u;
+        let ps = bitcast<vec3f>(pages[at + 1u].xyz);
+        if (job[H_EDITS] == 0u) { nParent = normalize(up - ps); break; }
+        // With edits (WP-2.42b): the page's unedited surface extended along its slope two
+        // samples each way, the edits applied there, by central differences, so a road's bank
+        // shades at morph 0 as its parent draws it.
+        let e = pages[at];
+        var he = array<f32, 4>();
+        for (var k = 0; k < 4; k++) {
+          let ox = select(select(0, 2, k == 1), -2, k == 0);
+          let oy = select(select(0, 2, k == 3), -2, k == 2);
+          let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), vec2f(bitcast<f32>(e.x) + dot(ps, off), 0.0), ja, resAt(face, gxs + ox, gys + oy, ns));
+          he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
+        }
+        nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
+        break;
+      }
+      octaves = job[H_PARENT_OCTAVES];
+      band = fine.par;
+    }
+    var hs = array<f32, 4>();
+    for (var k = 0; k < 4; k++) {
+      let ox = select(select(0, d, k == 1), -d, k == 0);
+      let oy = select(select(0, d, k == 3), -d, k == 2);
+      let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+      let pk = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
+      let wk = warpAt(pk, ja, gxs + ox, gys + oy, q);
+      // One sample away the data is the slope loop's.
+      var hd = raw[k];
+      if (w == 1) { hd = bil(wk.q.x, wk.q.y); }
+      let e = band.x + band.y * f32(ox) * du + band.z * f32(oy) * dv;
+      let hk = graded(pk, withFine(detailed(hd, relief, octaves, ja, pk + wk.m), e), ja, resAt(face, gxs + ox, gys + oy, ns));
+      hs[k] = max(max(0.0, hk), lakeAt(q.x, q.y));
+    }
+    let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
+    let nn = normalize(up - g);
+    if (w == 0) { nOwn = nn; } else { nParent = nn; }
+  }
+
+`;
+
+/**
  * The same as SURFACE_WGSL in the flat walk (D-565 (b), `?detailWgsl=flat`): every point the
  * edits are asked at is a query of one loop over the stencil (constant bound) round one
  * `editWalk` call, the cover's included, instead of `editHeight` inlined at six sites; the
@@ -529,6 +672,194 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
   }
 `;
 
+/** The flat walk with the fine relief (FINE_SURFACE_WGSL). */
+const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
+  let lake = lakeAt(xy.x, xy.y);
+  let even = (i & 1) == 0 && (j & 1) == 0;
+  let mode = job[H_PARENT_MODE];
+  let edits = job[H_EDITS] != 0u;
+  // The parent's page entry: its unedited height and lake, then its slope.
+  var pe = vec4u(0u);
+  var ps = vec3f(0.0);
+  if (even && mode == ${PARENT_FROM_PAGE}u) {
+    let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+    let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+    let at = job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u;
+    pe = pages[at];
+    ps = bitcast<vec3f>(pages[at + 1u].xyz);
+  }
+  // Tangents and meters per tile sample (SURFACE_WGSL).
+  let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
+  let auv = anchorUv(ja);
+  let atn = anchorTan(ja);
+  let gx = ji(H_X) * SEGS + i;
+  let gy = ji(H_Y) * SEGS + j;
+  let iu0 = max(i - 1, 0);
+  let iu1 = min(i + 1, SEGS);
+  let jv0 = max(j - 1, 0);
+  let jv1 = min(j + 1, SEGS);
+  var tu = cutLocalNear(face, gx + iu1 - i, gy, n, auv, atn) - cutLocalNear(face, gx + iu0 - i, gy, n, auv, atn);
+  var tv = cutLocalNear(face, gx, gy + jv1 - j, n, auv, atn) - cutLocalNear(face, gx, gy + jv0 - j, n, auv, atn);
+  let du = length(tu) / f32((iu1 - iu0) * STEP);
+  let dv = length(tv) / f32((jv1 - jv0) * STEP);
+  tu = normalize(tu);
+  tv = normalize(tv);
+  let ns = TEXELS << u32(level);
+  let gxs = ji(H_X) * TEXELS + sx;
+  let gys = ji(H_Y) * TEXELS + sy;
+
+  // The fine relief (world/fineRelief.ts, WP-2.145): at the vertex, for its spacing and its
+  // parent's, with its rise along the tangents, which the normals' stencils extend it by.
+  let up = cutDir(face, gx, gy, n);
+  var fine = Fine(vec3f(0.0), vec3f(0.0));
+  if (job[H_FINE] != 0u) {
+    let ds = vec2f(du, dv) / scale;
+    let gd = vec2f(f32(gx * STEP), f32(gy * STEP)) * scale;
+    let far = vec2f(f32(n * STEP) * scale) - gd;
+    let cell = 1 << u32(level - 2);
+    fine = fineRelief(xw, h0, hg.yz / ds, ds, tu, tv, up, pm,
+      vec3f(jf(a + 8u), jf(a + 9u), jf(a + 10u)), vec3f(jf(a + 11u), jf(a + 12u), jf(a + 13u)),
+      vec3f(jf(a + 14u), jf(a + 15u), jf(a + 16u)),
+      job[H_FINE] + (ja - job[H_ANCHORS]) / ANCHOR_WORDS * FINE_ANCHOR,
+      vec2f(f32(gx & (cell - 1)), f32(gy & (cell - 1))) / f32(cell),
+      min(min(gd.x, gd.y), min(far.x, far.y)), jf(H_SPACING));
+  }
+
+  var hOwn = 0.0;
+  var hPar = 0.0;
+  var cov = 0.0;
+  var fl = vec4f(0.0);
+  var rw = vec4f(0.0);
+  var hs = vec4f(0.0);
+  var hp = vec4f(0.0);
+  for (var q = 0u; q < 15u; q++) {
+    var pt = p;
+    var an = a;
+    var hin = 0.0;
+    var hiq = 0.0;
+    var asked = true;
+    let cover = q == 14u;
+    // The stencil's neighbor k of the queries 2 to 13, one or two samples away.
+    let k = i32(q + 2u) % 4;
+    let grp = select(0u, (q - 2u) / 4u, q >= 2u);
+    let d = select(1, 2, q >= 10u && q < 14u);
+    let ox = select(select(0, d, k == 1), -d, k == 0);
+    let oy = select(select(0, d, k == 3), -d, k == 2);
+    if (q == 0u) {
+      let dv = withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x);
+      hin = dv.x;
+      hiq = dv.y;
+    } else if (q == 1u) {
+      asked = even && mode != ${PARENT_OWN}u;
+      if (asked) {
+        if (mode == ${PARENT_FROM_PAGE}u) { hin = bitcast<f32>(pe.x); }
+        else {
+          let dv = withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x);
+          hin = dv.x;
+          hiq = dv.y;
+        }
+      }
+    } else if (cover) {
+      asked = edits && hOwn > 0.0 && forestBil(xy.x, xy.y) > 0.0;
+    } else {
+      an = ja;
+      pt = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
+      let at = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+      // Layer 0: the data and the render detail where the ground came from (warpAt).
+      let wk = warpAt(pt, ja, gxs + ox, gys + oy, at);
+      if (grp == 0u) {
+        hin = bil(wk.q.x, wk.q.y);
+      } else if (grp == 1u) {
+        let e = fine.own.x + fine.own.y * f32(ox) * du + fine.own.z * f32(oy) * dv;
+        let dv = withFine(detailed(rw[k], relief, job[H_OCTAVES], ja, pt + wk.m), e);
+        hin = dv.x;
+        hiq = dv.y;
+      } else {
+        asked = even && mode != ${PARENT_OWN}u && (mode != ${PARENT_FROM_PAGE}u || edits);
+        if (asked) {
+          if (mode == ${PARENT_FROM_PAGE}u) {
+            let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
+            hin = bitcast<f32>(pe.x) + dot(ps, off);
+          } else {
+            let e = fine.par.x + fine.par.y * f32(ox) * du + fine.par.z * f32(oy) * dv;
+            let dv = withFine(detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m), e);
+            hin = dv.x;
+            hiq = dv.y;
+          }
+        }
+      }
+    }
+    // The one call: the edited height (graded, editHeight) or the cover (editCover), and the
+    // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
+    var res = hin;
+    if (asked && edits && (cover || !(hin <= 0.0))) {
+      res = editWalk(pt, hin, hiq, editsOf(an), cover);
+      if (!cover) {
+        if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
+        else { res += resAt(face, gxs + ox, gys + oy, ns); }
+      }
+    }
+    let m = vec4<bool>(k == 0, k == 1, k == 2, k == 3);
+    if (q == 0u) { hOwn = res; }
+    else if (q == 1u) { hPar = res; }
+    else if (cover) { cov = res; }
+    else if (grp == 0u) { fl = select(fl, vec4f(res), m); rw = select(rw, vec4f(hin), m); }
+    else if (grp == 1u) { hs = select(hs, vec4f(res), m); }
+    else { hp = select(hp, vec4f(res), m); }
+  }
+
+  let h = hOwn;
+  let shown = max(max(0.0, h), lake);
+  var parentShown = 0.0;
+  if (even) {
+    if (mode == ${PARENT_OWN}u) {
+      parentShown = shown;
+    } else if (mode == ${PARENT_FROM_PAGE}u) {
+      parentShown = max(max(0.0, hPar), bitcast<f32>(pe.y));
+    } else {
+      parentShown = max(max(0.0, hPar), lake);
+    }
+  }
+  // The displayed surface one tile sample away, the edits included, the render detail not.
+  let raw = array<f32, 4>(rw.x, rw.y, rw.z, rw.w);
+  let flats = vec4f(
+    max(max(0.0, fl.x), stencilLake(xy, scale, 0, 1)),
+    max(max(0.0, fl.y), stencilLake(xy, scale, 1, 1)),
+    max(max(0.0, fl.z), stencilLake(xy, scale, 2, 1)),
+    max(max(0.0, fl.w), stencilLake(xy, scale, 3, 1)),
+  );
+  let slope = tu * ((flats.y - flats.x) / (2.0 * du)) + tv * ((flats.w - flats.z) / (2.0 * dv));
+
+  // The smooth normals (SURFACE_WGSL): the own surface one sample apart, the parent's two.
+  let own = vec4f(
+    max(max(0.0, hs.x), stencilLake(xy, scale, 0, 1)),
+    max(max(0.0, hs.y), stencilLake(xy, scale, 1, 1)),
+    max(max(0.0, hs.z), stencilLake(xy, scale, 2, 1)),
+    max(max(0.0, hs.w), stencilLake(xy, scale, 3, 1)),
+  );
+  let nOwn = normalize(up - (tu * ((own.y - own.x) / (2.0 * f32(1) * du)) + tv * ((own.w - own.z) / (2.0 * f32(1) * dv))));
+  var nParent = nOwn;
+  if (even && mode != ${PARENT_OWN}u) {
+    if (mode == ${PARENT_FROM_PAGE}u) {
+      if (!edits) {
+        nParent = normalize(up - ps);
+      } else {
+        let lk = bitcast<f32>(pe.y);
+        let he = vec4f(max(max(0.0, hp.x), lk), max(max(0.0, hp.y), lk), max(max(0.0, hp.z), lk), max(max(0.0, hp.w), lk));
+        nParent = normalize(up - (tu * ((he.y - he.x) / (4.0 * du)) + tv * ((he.w - he.z) / (4.0 * dv))));
+      }
+    } else {
+      let par = vec4f(
+        max(max(0.0, hp.x), stencilLake(xy, scale, 0, 2)),
+        max(max(0.0, hp.y), stencilLake(xy, scale, 1, 2)),
+        max(max(0.0, hp.z), stencilLake(xy, scale, 2, 2)),
+        max(max(0.0, hp.w), stencilLake(xy, scale, 3, 2)),
+      );
+      nParent = normalize(up - (tu * ((par.y - par.x) / (2.0 * f32(2) * du)) + tv * ((par.w - par.z) / (2.0 * f32(2) * dv))));
+    }
+  }
+`;
+
 /** The lake level at the stencil's neighbor k, d tile samples from the vertex (the flat walk). */
 const STENCIL_LAKE_WGSL = /* wgsl */ `
 fn stencilLake(xy: vec2f, scale: f32, k: i32, d: i32) -> f32 {
@@ -583,6 +914,60 @@ fn bil(fx: f32, fy: f32) -> f32 {
     sum += wy[b] * row;
   }
   return base + sum;
+}
+`;
+
+/** The fine relief's part of the kernel (WP-2.145): its header words, its slope and its share. */
+const FINE_COMMON_WGSL = /* wgsl */ `
+const H_FINE = 23u;
+const H_SPACING = 24u;
+const FINE_ANCHOR = ${FINE_ANCHOR_WORDS}u;
+// The render detail with the band b over it, leveled off in the high band.
+fn withFine(d: vec2f, b: f32) -> vec2f {
+  if (d.x <= 0.0) { return d; }
+  return vec2f(d.x + b, d.y + fineHigh(b));
+}
+fn catmullRomSlope(t: f32) -> vec4f {
+  let t2 = t * t;
+  return 0.5 * vec4f(-3.0 * t2 + 4.0 * t - 1.0, 9.0 * t2 - 10.0 * t, -9.0 * t2 + 8.0 * t + 1.0, 3.0 * t2 - 2.0 * t);
+}
+// bil with its rise per data sample along x and y (dataGradient): (h, dx, dy).
+fn bilGrad(fx: f32, fy: f32) -> vec3f {
+  let lo = f32(-BORDER);
+  let hi = f32(TEXELS + BORDER);
+  let x = min(hi, max(lo, fx));
+  let y = min(hi, max(lo, fy));
+  let x0 = min(hi - 1.0, floor(x));
+  let y0 = min(hi - 1.0, floor(y));
+  let wx = catmullRom(x - x0);
+  let wy = catmullRom(y - y0);
+  let vx = catmullRomSlope(x - x0);
+  let vy = catmullRomSlope(y - y0);
+  let scale = jf(H_SCALE);
+  let faceN = f32(TEXELS << u32(ji(H_LEVEL))) * scale;
+  let ox = f32(ji(H_X) * TEXELS) * scale - jf(H_OX);
+  let oy = f32(ji(H_Y) * TEXELS) * scale - jf(H_OY);
+  let ix = i32(x0);
+  let iy = i32(y0);
+  let xLo = min(ix, i32(max(lo, -ox)));
+  let xHi = max(ix + 1, i32(min(hi, faceN - ox)));
+  let yLo = min(iy, i32(max(lo, -oy)));
+  let yHi = max(iy + 1, i32(min(hi, faceN - oy)));
+  let base = bitcast<f32>(sampleAt(ix, iy).x);
+  var sum = vec3f(0.0);
+  for (var b = 0; b < 4; b++) {
+    let j = clamp(iy + b - 1, yLo, yHi);
+    var row = 0.0;
+    var slope = 0.0;
+    for (var a = 0; a < 4; a++) {
+      let i = clamp(ix + a - 1, xLo, xHi);
+      let d = bitcast<f32>(sampleAt(i, j).x) - base;
+      row += wx[a] * d;
+      slope += vx[a] * d;
+    }
+    sum += vec3f(wy[b] * row, wy[b] * slope, vy[b] * row);
+  }
+  return vec3f(base + sum.x, sum.y, sum.z);
 }
 `;
 
@@ -686,6 +1071,16 @@ fn warpAtF(pp: vec3f, a: u32, gxs: f32, gys: f32, q: vec2f) -> Warp {
 `;
 }
 
+/** The main pass's surface: the edits' walk (D-565) and whether the fine relief is in it. */
+const surfaceWgsl = (flat: boolean, fine: boolean): string =>
+  fine
+    ? flat
+      ? FINE_FLAT_SURFACE_WGSL
+      : FINE_SURFACE_WGSL
+    : flat
+      ? FLAT_SURFACE_WGSL
+      : SURFACE_WGSL;
+
 function mainWgsl(
   radius: number,
   reliefScale: number,
@@ -696,6 +1091,7 @@ function mainWgsl(
   tally: boolean,
   flat = false,
   cover = true,
+  fine: { at: number; domains: number } | null = null,
 ): string {
   return /* wgsl */ `${DETAIL_HEADER_WGSL}
 // The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
@@ -853,7 +1249,7 @@ fn depthAt(fx: f32, fy: f32) -> f32 {
   return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
 }
 
-${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}
+${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains) + FINE_COMMON_WGSL : ''}
 
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
@@ -909,7 +1305,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let pm = p + wv.m;
 
   // The surface: the data, the render detail and the edits, of the tile and of its parent.
-  let h0 = bil(xw.x, xw.y);
+${fine ? '  let hg = bilGrad(xw.x, xw.y);\n  let h0 = hg.x;' : '  let h0 = bil(xw.x, xw.y);'}
   var relief = 0.0;
   if (h0 > 0.0 && max(job[H_OCTAVES], job[H_PARENT_OCTAVES]) > 0u) {
     let across = abs(bil(xw.x + 1.0, xw.y) - bil(xw.x - 1.0, xw.y));
@@ -923,7 +1319,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     relief = across + along;
     if (onU && onV) { relief = 0.0; } else if (onU) { relief = 2.0 * along; } else if (onV) { relief = 2.0 * across; }
   }
-${flat ? FLAT_SURFACE_WGSL : SURFACE_WGSL}
+${surfaceWgsl(flat, fine !== null)}
   // The coast distance from the raw height and its gradient, or a lake's shore where nearer.
   let rU = (raw[1] - raw[0]) / (2.0 * du);
   let rV = (raw[3] - raw[2]) / (2.0 * dv);
@@ -1114,6 +1510,8 @@ export interface DetailOptions {
   detail: Noise3;
   zones?: ZoneTable | null;
   edits?: TerrainEdits | null;
+  /** The fine relief by kind of ground (WP-2.145); without it the kernel is as it was. */
+  fineRelief?: FineRelief | null;
   /**
    * The ground at an anchor (m), the global height field's bilinear at the anchor's direction
    * (`globalMapSampler(height, n)`): the zero the packed records' elevations are relative to,
@@ -1330,7 +1728,10 @@ export function detailJobWork(
     if (w && w[3]! > 0) deformEnd += w.length;
   }
   const lanesAt = deformEnd;
-  const words = new Uint32Array(lanesAt + (lanes ? LANE_WORDS : 0));
+  const fineAt = lanesAt + (lanes ? LANE_WORDS : 0);
+  const fine = L >= FINE_RELIEF.minLevel ? (opts.fineRelief ?? null) : null;
+  const fineBlock = fine?.jobBlock(anchors, fine.sitesOf(t), fineAt) ?? null;
+  const words = new Uint32Array(fineAt + (fineBlock?.length ?? 0));
   const fl = new Float32Array(words.buffer);
   const it = new Int32Array(words.buffer);
   const scale = 2 ** (src.dataKey.level - L);
@@ -1403,6 +1804,11 @@ export function detailJobWork(
     if (deformAts[k]) fl.set(w!, deformAts[k]!);
   });
   if (lanes) words.set(lanes, lanesAt);
+  if (fineBlock) {
+    words.set(fineBlock, fineAt);
+    words[23] = fineAt;
+    fl[24] = vertexSpacing(L, R);
+  }
   words[21] = 0;
   words[22] = CUT_VERTICES;
 
@@ -1482,7 +1888,13 @@ function kernelSources(opts: DetailOptions): {
       if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
   const zonesEnd = 256 + Math.max(1, count);
   const bed = opts.geology ? bedSlopeTable(opts.geology) : null;
-  const tables = new Float32Array(zonesEnd * 4 + (bed?.length ?? 0));
+  // The fine relief's table last (WP-2.145).
+  const fine = opts.fineRelief ?? null;
+  const fineAt = zonesEnd + Math.ceil((bed?.length ?? 0) / 4);
+  const tables = new Float32Array(
+    fine ? fineAt * 4 + fine.table.length : zonesEnd * 4 + (bed?.length ?? 0),
+  );
+  if (fine) tables.set(fine.table, fineAt * 4);
   tables.set(palette, 0);
   if (bed) tables.set(bed, zonesEnd * 4);
   for (let k = 0; k < count; k++) {
@@ -1504,6 +1916,7 @@ function kernelSources(opts: DetailOptions): {
     opts.tally ?? false,
     opts.wgsl === 'flat',
     !(opts.probes ?? []).includes('nocover'),
+    fine ? { at: fineAt, domains: fine.domainCount } : null,
   );
   return { main, tables, cells };
 }

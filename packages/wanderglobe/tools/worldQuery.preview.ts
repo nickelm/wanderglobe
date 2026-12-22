@@ -21,6 +21,7 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { localFrame, terrainEditsFor } from '../src/world/edits';
 import { MAX_BAKED_LEVEL, TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
+import { fineReliefOf } from '../src/world/fineRelief';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { tileGround, WorldQuery } from '../src/world/query';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -70,8 +71,17 @@ it('times the world queries', async () => {
     settlements: tileSettlements(built.graph.settlements),
   });
   const edits = terrainEditsFor({ radius: R, channels: rivers, corridors: [] });
+  const fineRelief = fineReliefOf({
+    seed: params.seed,
+    radius: R,
+    geology: global.geology,
+    maps: world.maps,
+    mapsN: world.info.resolution,
+    settlements: built.graph.settlements,
+  });
   const opts = {
     radius: R,
+    fineRelief,
     reliefScale: params.reliefScale,
     mode: 'biome' as const,
     detail: new Noise3(rng(params.seed, 'render-detail')),
@@ -134,7 +144,7 @@ it('times the world queries', async () => {
           exaggerationUniform: { value: 1 },
           liftVersion: 0,
         }),
-      tileGround: () => tileGround({ radius: R, seed: params.seed, edits, tile }),
+      tileGround: () => tileGround({ radius: R, seed: params.seed, edits, fineRelief, tile }),
     };
     for (const [source, make] of Object.entries(sources)) {
       const fresh = () =>

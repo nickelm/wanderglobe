@@ -166,6 +166,7 @@ function fakeHost() {
       canopy: { enabled: u(), near: u(2000), range: u(12_000) },
       roadStyle: { enabled: u(), paths: u() },
       paint: { strength: u() },
+      drawFineRelief: true,
     },
     fieldBoundaries: {
       enabled: true,
@@ -228,8 +229,17 @@ describe("the scene's layers", () => {
         'openings',
         'cities',
         'bridges',
+        // The fine relief off moves the drawn ground: everything placed on it places again.
+        'grass',
+        'cover-clear',
+        'buildings',
+        'forest',
+        'boundaries-clear',
+        'cities',
+        'bridges',
       ].sort(),
     );
+    expect(host.terrain.drawFineRelief).toBe(false);
     expect(host.terrain.canopy.enabled.value).toBe(0);
     expect(host.terrain.roadStyle.paths.value).toBe(0);
     expect(host.terrain.roadStyle.enabled.value).toBe(0);

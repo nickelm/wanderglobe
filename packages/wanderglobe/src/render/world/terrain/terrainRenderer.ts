@@ -108,6 +108,7 @@ import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
+import type { FineRelief } from '../../../world/fineRelief';
 import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
@@ -359,6 +360,11 @@ export interface TerrainWorld {
   /** Terrain edits: road corridors graded in; none when absent. */
   edits?: TerrainEdits;
   /**
+   * The fine relief by kind of ground (`fineReliefOf`, WP-2.145): the world's ground holds it
+   * (`displaySurfaceAt`), and `drawFineRelief` says whether it is drawn; none when absent.
+   */
+  fineRelief?: FineRelief;
+  /**
    * The ground at an anchor (m), the global height field's bilinear (`globalMapSampler`): the
    * zero the detail kernel packs the edits' elevations at, so its walk stays small at any
    * altitude (D-675). Required whenever `edits` is set.
@@ -483,6 +489,8 @@ export class TerrainRenderer {
   private exaggeration = 1;
   /** Height exaggeration, shared with layers drawn on the terrain (trees). */
   readonly exaggerationUniform = uniform(1);
+  /** 1 while the ground is drawn with the fine relief (`drawFineRelief`), else 0. */
+  private readonly bandShade = uniform(0);
   /** Planned towns' built masks for the canopy shell's mesh; set by the scene. */
   cityBuilt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
   /** The planned towns' urban ground, written by the city layer. */
@@ -1131,7 +1139,9 @@ export class TerrainRenderer {
       // is chosen per pixel.
       const normal = smoothNormal.toVar();
       // Sunlight, cloud shadow and sky light once for every layer shaded here.
-      const at = L.at(positionWorld);
+      // Under the fine relief the smooth normal says which ground is turned from the sun: by the
+      // face's, the objects' shadows would end at the facets' edges (WP-2.145).
+      const at = L.at(positionWorld, normal, undefined, this.bandShade);
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
       const offshore = rawHeight.lessThan(heightWidth.negate());
@@ -1882,11 +1892,37 @@ export class TerrainRenderer {
     return this.world;
   }
 
-  /** Mesh-building options for the current world, e.g. to sample the drawn surface. */
-  meshOptions(): MeshOptions | null {
+  /** Whether the fine relief is drawn (`drawFineRelief`). */
+  private bandDrawn = true;
+  get drawFineRelief(): boolean {
+    return this.bandDrawn;
+  }
+  /**
+   * Draws the fine relief or not (the `fineRelief` layer, D-869): the terrain's meshes, their
+   * kernel and what the layers stand on follow; the world's ground (`displaySurfaceAt`) keeps it.
+   * A change drops the meshes, which build again; the CPU builds them until the kernel is ready.
+   */
+  set drawFineRelief(on: boolean) {
+    if (on === this.bandDrawn) return;
+    this.bandDrawn = on;
+    this.bandShade.value = on && this.world?.fineRelief ? 1 : 0;
+    if (!this.world?.fineRelief) return;
+    this.dropMeshes();
+    this.detailKernel?.dispose();
+    this.detailKernel = null;
+    this.detailGeneration++;
+    this.createDetailKernel();
+  }
+
+  /**
+   * Mesh-building options for the current world, e.g. to sample the drawn surface; with `world`
+   * the world's own ground, which holds the fine relief whether it is drawn or not.
+   */
+  meshOptions(world = false): MeshOptions | null {
     const w = this.world;
     if (!w) return null;
     return {
+      fineRelief: world || this.bandDrawn ? (w.fineRelief ?? null) : null,
       radius: w.radius,
       reliefScale: w.reliefScale,
       mode: this.mode,
@@ -1930,6 +1966,7 @@ export class TerrainRenderer {
 
   setWorld(world: TerrainWorld | null): void {
     this.world = world;
+    this.bandShade.value = this.bandDrawn && world?.fineRelief ? 1 : 0;
     if (world) {
       this.water.reliefScale.value = world.reliefScale;
       this.land.reliefScale.value = world.reliefScale;
@@ -2055,46 +2092,7 @@ export class TerrainRenderer {
       // The finest tiles and those with edits on the GPU, into the shared grid's slots (WP-2.14b).
       if (this.cut && this.useDetailKernel) {
         this.samplePool = new TileSamplePool(world.synth.gpu, SAMPLE_CAPACITY);
-        const R = world.radius;
-        const opts: DetailOptions = {
-          radius: R,
-          reliefScale: world.reliefScale,
-          detail: this.detail,
-          zones: zoneTable,
-          edits: world.edits ?? null,
-          anchorGround: world.anchorGround ?? null,
-          octaves: (level) => renderDetailOctaves(level, R).length,
-          geology: world.synth.geology,
-          dispatchWork: this.detailWork ?? undefined,
-          cull: this.detailCull,
-          wgsl: this.detailWgsl,
-          probes: this.detailProbes,
-          log: this.detailLog,
-        };
-        // The pipelines are created asynchronously and the CPU builds the tiles until they are
-        // ready: a blocking compile of the kernel (about 1.5 s on D3D12) during loading stalled
-        // Chrome's GPU process on Windows until its watchdog killed it (D-565, 2026-12-13).
-        const log = this.detailLog ?? (() => {});
-        const generation = this.detailGeneration;
-        const samplePool = this.samplePool;
-        TileDetailKernel.create(world.synth.gpu, samplePool, this.pool, opts).then(
-          (kernel) => {
-            if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
-              kernel.dispose();
-              return;
-            }
-            if (this.detailProbes.includes('compile')) {
-              log(
-                'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
-              );
-              kernel.dispose();
-              return;
-            }
-            this.detailKernel = kernel;
-            log('the kernel is on: the next tiles below the bake and with edits go to it');
-          },
-          () => log('the kernel stays off: the CPU builds every tile'),
-        );
+        this.createDetailKernel();
       }
     }
     this.freePages = Array.from(
@@ -2110,6 +2108,56 @@ export class TerrainRenderer {
     this.twinsShown.clear();
   }
 
+  /**
+   * Creates the detail kernel for the world shown (null until its pipelines are ready), with the
+   * fine relief if it is drawn.
+   */
+  private createDetailKernel(): void {
+    const { world, samplePool, pool } = this;
+    if (!world || !samplePool || !pool) return;
+    const zoneTable = world.zoneShift ? (world.zoneShift.table ?? null) : null;
+    const R = world.radius;
+    const opts: DetailOptions = {
+      radius: R,
+      reliefScale: world.reliefScale,
+      detail: this.detail,
+      zones: zoneTable,
+      edits: world.edits ?? null,
+      fineRelief: this.bandDrawn ? (world.fineRelief ?? null) : null,
+      anchorGround: world.anchorGround ?? null,
+      octaves: (level) => renderDetailOctaves(level, R).length,
+      geology: world.synth.geology,
+      dispatchWork: this.detailWork ?? undefined,
+      cull: this.detailCull,
+      wgsl: this.detailWgsl,
+      probes: this.detailProbes,
+      log: this.detailLog,
+    };
+    // The pipelines are created asynchronously and the CPU builds the tiles until they are
+    // ready: a blocking compile of the kernel (about 1.5 s on D3D12) during loading stalled
+    // Chrome's GPU process on Windows until its watchdog killed it (D-565, 2026-12-13).
+    const log = this.detailLog ?? (() => {});
+    const generation = this.detailGeneration;
+    TileDetailKernel.create(world.synth.gpu, samplePool, pool, opts).then(
+      (kernel) => {
+        if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
+          kernel.dispose();
+          return;
+        }
+        if (this.detailProbes.includes('compile')) {
+          log(
+            'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
+          );
+          kernel.dispose();
+          return;
+        }
+        this.detailKernel = kernel;
+        log('the kernel is on: the next tiles below the bake and with edits go to it');
+      },
+      () => log('the kernel stays off: the CPU builds every tile'),
+    );
+  }
+
   /** Applied in the vertex shader: no meshes are rebuilt. */
   setExaggeration(x: number): void {
     this.exaggeration = x;
@@ -2121,6 +2169,11 @@ export class TerrainRenderer {
     this.mode = mode;
     this.water.enabled.value = mode === 'biome' ? 1 : 0;
     this.land.enabled.value = mode === 'biome' ? 1 : 0;
+    this.dropMeshes();
+  }
+
+  /** Lets the built meshes go, to be built again from the data at hand. */
+  private dropMeshes(): void {
     this.meshes.clear();
     this.visible.clear();
     this.slots.clear();
@@ -2585,10 +2638,11 @@ export class TerrainRenderer {
    * under a direction: the facets of the level-MAX_TILE_LEVEL mesh, 3 m apart (WP-2.14c), as
    * the CPU twin computes their vertices (render detail and edits included), so the walker's
    * feet are on the drawn ground. Asks for the data tile it needs; falls back to
-   * `displayHeightAt` until it has loaded.
+   * `displayHeightAt` until it has loaded. The world's ground holds the fine relief whether it
+   * is drawn or not (D-869); `drawn` asks for the ground as drawn, for what is placed on it.
    */
-  displaySurfaceAt(dir: Readonly<Vec3d>, fetch = true): number | null {
-    const opts = this.meshOptions();
+  displaySurfaceAt(dir: Readonly<Vec3d>, fetch = true, drawn = false): number | null {
+    const opts = this.meshOptions(!drawn);
     if (!opts) return null;
     const t = tileForDirection(dir, MAX_TILE_LEVEL);
     const key = dataTileFor(t);
@@ -2599,7 +2653,7 @@ export class TerrainRenderer {
       if (fetch) this.requestDataTile(key, 1e6);
       return this.displayHeightAt(dir);
     }
-    const k = tileKeyString(t);
+    const k = tileKeyString(t) + (opts.fineRelief ? '' : '-');
     let f = this.facets.get(k);
     const lift = this.liftVersion;
     if (!f || f.data !== data || f.mode !== this.mode || f.lift !== lift) {
@@ -2644,7 +2698,7 @@ export class TerrainRenderer {
    * asked for). The edits' debug view reads it (WP-2.91, `?debug=edits`).
    */
   editSurfacesAt(dir: Readonly<Vec3d>): { base: number; final: number } | null {
-    const opts = this.meshOptions();
+    const opts = this.meshOptions(true);
     if (!opts) return null;
     const t = tileForDirection(dir, MAX_TILE_LEVEL);
     const key = dataTileFor(t);
@@ -2673,7 +2727,7 @@ export class TerrainRenderer {
    * clearance (WP-2.47). The ground and the walker's feet stay on `displaySurfaceAt` (D-251).
    */
   drawnSurfaceAt(dir: Readonly<Vec3d>): number | null {
-    const g = this.displaySurfaceAt(dir);
+    const g = this.displaySurfaceAt(dir, true, true);
     return g === null ? null : g + this.snowDepthAt(dir, g);
   }
 
@@ -2700,7 +2754,7 @@ export class TerrainRenderer {
       pos.copy(u).scale(R + (this.displayHeightAt(u) ?? 0));
       if (pos.distanceTo(this.lastEye) > SNOW_DEPTH.range[1] + 500) return 0;
     }
-    const g = ground ?? this.displaySurfaceAt(u, false);
+    const g = ground ?? this.displaySurfaceAt(u, false, true);
     if (g === null) return 0;
     const x = this.exaggeration;
     pos.copy(u).scale(R + g);
@@ -2717,7 +2771,7 @@ export class TerrainRenderer {
         .addScaled(east, e / R)
         .addScaled(north, n / R)
         .normalize();
-      return (this.displaySurfaceAt(p, false) ?? g) / x;
+      return (this.displaySurfaceAt(p, false, true) ?? g) / x;
     };
     const ge = (at(step, 0) - at(-step, 0)) / (2 * step);
     const gn = (at(0, step) - at(0, -step)) / (2 * step);

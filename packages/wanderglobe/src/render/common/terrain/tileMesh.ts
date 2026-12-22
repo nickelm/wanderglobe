@@ -52,7 +52,14 @@ import {
   STRATA_INTRUSION,
 } from '../../../world/gpu/tileSynth';
 import { bedSlopeAt } from '../../../world/geology/layeredRock';
-import { dataHeight, detailOctaves, renderDetailBands } from '../../../world/tileSurface';
+import {
+  dataGradient,
+  dataHeight,
+  detailOctaves,
+  renderDetailBands,
+} from '../../../world/tileSurface';
+import { FINE_RELIEF, fineHigh } from '../../../world/fineRelief';
+import type { FineRelief, FineSample } from '../../../world/fineRelief';
 import type { DetailBands } from '../../../world/tileSurface';
 import { BIOME_COLORS, FARMABLE_BIOMES, HEIGHT_RAMP, hsl, ramp, srgbToLinear } from '../palette';
 import type { Rgb } from '../palette';
@@ -178,6 +185,11 @@ export interface MeshOptions {
   mode: TileViewMode;
   /** Render detail noise below the finest baked level (seeded per world). */
   detail: Noise3;
+  /**
+   * The fine relief by kind of ground (world/fineRelief.ts, WP-2.145), on the levels from
+   * `FINE_RELIEF.minLevel` down; none when absent (the map, the layer off, the settle pass).
+   */
+  fineRelief?: FineRelief | null;
   /** Terrain edits (pads, corridors); none when absent. */
   edits?: TerrainEdits | null;
   /**
@@ -683,24 +695,62 @@ export function surfaceSampler(
     const onV = gy === 0 || gy === n;
     return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
   };
+  // The fine relief at the level's vertex spacing (WP-2.145): read where layer 0 moved the
+  // ground from, with the data's slope there.
+  const band =
+    opts.fineRelief && level >= FINE_RELIEF.minLevel ? opts.fineRelief.sampler(src, t) : null;
+  const spacing = vertexSpacing(level, R);
+  const fineOut: FineSample = { h: 0, du: 0, dv: 0 };
+  const rise = { x: 0, y: 0 };
+  const fine = band
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, known?: number): FineSample => {
+        const ws = warpAt(sx, sy, dir);
+        const fx = ox + (sx + ws.dx) * scale;
+        const fy = oy + (sy + ws.dy) * scale;
+        const h = known ?? dataHeight(src, fx, fy);
+        if (h > 0) dataGradient(src, fx, fy, rise);
+        const u = (t.x * TILE_TEXELS + sx) / n;
+        const v = (t.y * TILE_TEXELS + sy) / n;
+        return band.at(fx, fy, ws.dir, h, rise.x, rise.y, u, v, spacing, fineOut);
+      }
+    : null;
   // The render detail and its high band at the last point `surface` read (WP-2.102).
   const bands: DetailBands = { detail: 0, high: 0 };
-  const surface = (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number): number => {
+  /** The data's height at that point. */
+  let data = 0;
+  const plain = (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number): number => {
     // Amplitude follows the local relief of the baked surface.
     const r = relief ?? (lambdas.length > 0 ? reliefAt(sx, sy) : 0);
     const ws = warpAt(sx, sy, dir);
     const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
+    data = h;
     bands.high = 0;
     if (lambdas.length === 0 || h <= 0) return h;
     return h + renderDetailBands(ws.dir, r, lambdas, R, opts.detail, bands).detail;
   };
+  // With the fine relief: its height at the point, or the one given (the smooth normal's stencil
+  // extends the vertex's along its gradient); the edits keep `κ` of its leveled share.
+  const surface = fine
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number, given?: number): number => {
+        const h = plain(sx, sy, dir, relief);
+        if (h <= 0) return h;
+        const b = given ?? fine(sx, sy, dir, data).h;
+        bands.high += fineHigh(b);
+        return h + b;
+      }
+    : plain;
   const out = grade
-    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) => {
-        const h = surface(sx, sy, dir, relief);
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number, given?: number) => {
+        const h = surface(sx, sy, dir, relief, given);
         return grade(dir, h, bands.high);
       }
     : surface;
-  return Object.assign(out, { relief: reliefAt, high: () => bands.high });
+  return Object.assign(out, {
+    relief: reliefAt,
+    high: () => bands.high,
+    fine,
+    kinds: band?.kinds ?? null,
+  });
 }
 
 /**
@@ -712,7 +762,15 @@ export type SurfaceSampler = ((
   sy: number,
   dir: Readonly<Vec3d>,
   relief?: number,
-) => number) & { relief: (sx: number, sy: number) => number; high: () => number };
+  fine?: number,
+) => number) & {
+  relief: (sx: number, sy: number) => number;
+  high: () => number;
+  /** The fine relief at a point (a value reused by the next call); null where none is drawn. */
+  fine: ((sx: number, sy: number, dir: Readonly<Vec3d>) => FineSample) | null;
+  /** The kinds' weights (`FINE_KINDS`) at the last point it was read at. */
+  kinds: Float64Array | null;
+};
 
 /**
  * The surface a tile's mesh draws at morph 1 under a direction (displayed height before
@@ -1025,8 +1083,19 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     o: number,
   ) => {
     const relief = surface.relief(sx, sy);
+    // The fine relief is extended along its gradient at the vertex, as the kernel does.
+    const fine = surface.fine ? { ...surface.fine(sx, sy, upDir) } : null;
     const at = (x: number, y: number) =>
-      displayHeight(surface(x, y, dirAt(x, y, nDir), relief), lake(x, y));
+      displayHeight(
+        surface(
+          x,
+          y,
+          dirAt(x, y, nDir),
+          relief,
+          fine ? fine.h + fine.du * (x - sx) * du + fine.dv * (y - sy) * dv : undefined,
+        ),
+        lake(x, y),
+      );
     const gU = (at(sx + d, sy) - at(sx - d, sy)) / (2 * d * du);
     const gV = (at(sx, sy + d) - at(sx, sy - d)) / (2 * d * dv);
     const nx = upDir.x - tu.x * gU - tv.x * gV;

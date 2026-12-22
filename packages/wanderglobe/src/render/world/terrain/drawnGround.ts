@@ -2,7 +2,7 @@
  * The drawn ground as the world queries read it (WP-2.118, D-703): a `GroundSource` over the
  * terrain renderer's resident tiles. Over a resident tile of the finest baked level it answers
  * with the facets of the finest mesh, 3 m apart, as `TerrainRenderer.displaySurfaceAt` puts the
- * walker's feet on them — the render detail, the edits, the furlongs' lift and the exaggeration
+ * walker's feet on them — the render detail, the fine relief (drawn or not, D-869), the edits, the furlongs' lift and the exaggeration
  * included — with the ground under a lake and the sea beside them. Where that tile is not resident
  * it asks for it (`request`) and answers from the finest coarser tile that is, through the
  * headless twin (`tileGround`), and the answer says at which level.
@@ -11,6 +11,7 @@ import { directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import { MAX_TILE_LEVEL, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
+import type { FineRelief } from '../../../world/fineRelief';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import {
   FacetCache,
@@ -33,8 +34,10 @@ export interface DrawnTiles {
     readonly radius: number;
     readonly seed: WorldSeed;
     readonly edits?: TerrainEdits | null;
+    readonly fineRelief?: FineRelief | null;
   } | null;
-  meshOptions(): MeshOptions | null;
+  /** The mesh options; with `world`, the world's own ground, the fine relief in it whether drawn or not. */
+  meshOptions(world?: boolean): MeshOptions | null;
   dataTile(key: TileKey): TileData | undefined;
   requestDataTile(key: TileKey, priority: number): void;
   readonly exaggerationUniform: { readonly value: number };
@@ -71,6 +74,7 @@ export function drawnGround(terrain: DrawnTiles): GroundSource {
           radius: w.radius,
           seed: w.seed,
           edits: w.edits ?? null,
+          fineRelief: w.fineRelief ?? null,
           tile: (k) => terrain.dataTile(k),
         });
     }
@@ -91,7 +95,7 @@ export function drawnGround(terrain: DrawnTiles): GroundSource {
       (c) => c.data === data && c.lift === lift && c.edits === edits && c.residual === residual,
     );
     if (e) return e;
-    const opts = terrain.meshOptions();
+    const opts = terrain.meshOptions(true);
     if (!opts) return null;
     const ground = surfaceSampler(t, t.level, data, opts);
     const lake = lakeSampler(t, data);

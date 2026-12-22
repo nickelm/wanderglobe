@@ -20,10 +20,12 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { highBandWeight } from '../edits/stack';
 import type { EditFn, TerrainEdits } from '../edits/terrainEdits';
+import { fineHigh } from '../fineRelief';
+import type { FineRelief, FineSampler } from '../fineRelief';
 import { capSpill } from '../gpu/tilePages';
 import type { TileData } from '../gpu/tileSynth';
 import { NO_LAKE_BELOW, PROFILE_GROUND_LEVEL, renderDetailNoise } from '../networks/fineGround';
-import { drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
+import { dataGradient, dataHeight, drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
 
 /** What a source reads at one direction (heights in m above sea level). */
 export interface GroundRead {
@@ -221,6 +223,11 @@ export interface TileGroundOptions {
   tile(key: TileKey): TileData | null | undefined;
   /** The terrain's edits (roads, pads, mouths); none when absent. */
   edits?: TerrainEdits | null;
+  /**
+   * The fine relief by kind of ground (`fineReliefOf`, WP-2.145), which the world's ground holds
+   * under every profile (D-869). Without it the answers lie up to about 2 m off the ground drawn.
+   */
+  fineRelief?: FineRelief | null;
   /** Asks the host for a tile (`GroundSource.request`). */
   request?(key: TileKey): void;
 }
@@ -245,19 +252,42 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
   const source = new Vec3d();
   const cache = new FacetCache<{ data: TileData; facets: FacetTile }>();
   const at: FacetVertex = { bed: 0, surface: 0 };
+  const relief = opts.fineRelief ?? null;
+  const spacing = ((Math.PI / 2) * R) / ((1 << MAX_TILE_LEVEL) * FACETS);
+  const place: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const rise = { x: 0, y: 0 };
+  const sample0 = { h: 0, du: 0, dv: 0 };
 
   /** The unedited ground (layer 0's move taken) and the edits over it at `d`. */
-  const height = (data: TileData, d: Readonly<Vec3d>, grade: EditFn | null): number => {
+  const height = (
+    data: TileData,
+    d: Readonly<Vec3d>,
+    grade: EditFn | null,
+    band: FineSampler | null = null,
+  ): number => {
     edits?.source(d, source);
     const s = edits ? source : d;
     const p = directionToCubeFace(s, from);
     // A deformed point past the tile's face edge reads its own face's data.
     const own = p.face === data.key.face ? p : directionToCubeFace(d, from);
     const fine = data.key.level === PROFILE_GROUND_LEVEL;
-    const h = drawnBaseHeightAt(data, own, s, R, fine ? octaves : none, noise);
+    let h = drawnBaseHeightAt(data, own, s, R, fine ? octaves : none, noise);
+    let b = 0;
+    if (band && h > 0) {
+      // The band as the meshes' sampler reads it: the data where layer 0 moved the ground from,
+      // the calm and the wind at the place itself.
+      const n = TILE_TEXELS << data.key.level;
+      const fx = own.u * n - data.key.x * TILE_TEXELS;
+      const fy = own.v * n - data.key.y * TILE_TEXELS;
+      dataGradient(data, fx, fy, rise);
+      directionToCubeFace(d, place);
+      const h0 = dataHeight(data, fx, fy);
+      b = band.at(fx, fy, s, h0, rise.x, rise.y, place.u, place.v, spacing, sample0).h;
+    }
+    h += b;
     if (!grade) return h;
-    let hi = 0;
-    if (fine && h > 0 && high.length > 0) {
+    let hi = fineHigh(b);
+    if (fine && h - b > 0 && high.length > 0) {
       const base = drawnBaseHeightAt(data, own, s, R, none, noise);
       for (const o of high)
         hi += o.weight * (drawnBaseHeightAt(data, own, s, R, o.octave, noise) - base);
@@ -293,8 +323,9 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
     const scale = 2 ** (data.key.level - t.level);
     const ox = t.x * TILE_TEXELS * scale - data.key.x * TILE_TEXELS;
     const oy = t.y * TILE_TEXELS * scale - data.key.y * TILE_TEXELS;
+    const band = relief?.sampler(data, t) ?? null;
     const facets = new FacetTile(t, (d, sx, sy, out) => {
-      out.bed = height(data, d, grade);
+      out.bed = height(data, d, grade, band);
       out.surface = Math.max(0, out.bed, lakeAt(data, ox + sx * scale, oy + sy * scale) ?? 0);
     });
     return cache.set(k, { data, facets }).facets;

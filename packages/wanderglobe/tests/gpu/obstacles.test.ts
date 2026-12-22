@@ -3,8 +3,9 @@
  * the three forest views (WP-2.50) and on a rocky slope, every tree and rock the renderer places
  * has its record where it stands, as high and as wide, and no record stands without one. The
  * records are made both ways: from the renderer's own lists, as the world view feeds them, and by
- * running the placement rules headless. The ground is the GPU synthesizer's, with a road across
- * each view that the edits grade and the plants keep off.
+ * running the placement rules headless. The ground is the GPU synthesizer's with the fine relief
+ * (WP-2.145) on it, on both sides, and a road across each view that the edits grade and the plants
+ * keep off; what is drawn also stands on the ground the headless `WorldQuery` answers with.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../../src/core/coords';
@@ -46,6 +47,9 @@ import type { TreeContext, TreeInstances, TreeKind } from '../../src/world/place
 import { riverStretches } from '../../src/world/placement/rivers';
 import type { CoverContext } from '../../src/world/placement/cover';
 import { RiverIndex } from '../../src/world/riverIndex';
+import { WorldQuery, tileGround } from '../../src/world/query';
+import { fineReliefOf } from '../../src/world/fineRelief';
+import type { FineRelief } from '../../src/world/fineRelief';
 import { buildWorld } from '../../src/world/worldBuild';
 import { zoneSettlements } from '../../src/world/zones';
 import { testGpu } from './device';
@@ -78,6 +82,9 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
   let opts: MeshOptions;
   let trees: TreeContext;
   let cover: CoverContext;
+  /** The headless ground, with the fine relief and without it. */
+  let world: WorldQuery;
+  let flat: WorldQuery;
 
   beforeAll(async () => {
     const built = buildWorld(params, { resolution: COARSE_RESOLUTION });
@@ -152,7 +159,29 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
         priority: 2,
       })),
     });
+    const fineRelief = fineReliefOf({
+      seed: params.seed,
+      radius: R,
+      geology: g.geology,
+      maps: built.world.maps,
+      mapsN: built.world.info.resolution,
+      settlements: built.graph.settlements,
+    });
+    const groundWith = (relief: FineRelief | null) =>
+      new WorldQuery({
+        radius: R,
+        ground: tileGround({
+          radius: R,
+          seed: params.seed,
+          edits,
+          fineRelief: relief,
+          tile: (k) => tiles.get(tileKeyString(k)),
+        }),
+      });
+    world = groundWith(fineRelief);
+    flat = groundWith(null);
     opts = {
+      fineRelief,
       radius: R,
       reliefScale: params.reliefScale,
       mode: 'biome',
@@ -278,6 +307,21 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
         `${name}: ${standing} trees, ${shrubs} shrubs, ${drawn.length - standing - shrubs} rocks and logs`,
       );
       expect(drawn.length).toBeGreaterThan(50);
+      // The fine relief is in it: what is drawn stands on the headless ground that holds it, and
+      // that ground differs from the one without it.
+      const off = drawn.map((it) => Math.abs(it.h - world.ground(it.at)!.height));
+      const band = drawn.map((it) =>
+        Math.abs(world.ground(it.at)!.height - flat.ground(it.at)!.height),
+      );
+      const at = (v: number[], q: number) =>
+        [...v].sort((a, b) => a - b)[Math.floor(q * (v.length - 1))]!;
+      console.log(
+        `${name}: feet off the headless ground ${at(off, 0.5).toFixed(3)} m median, ` +
+          `${at(off, 0.95).toFixed(3)} at the 95th percentile, ${at(off, 1).toFixed(3)} at most; ` +
+          `the fine relief there ${at(band, 0.5).toFixed(3)} median, ${at(band, 1).toFixed(3)} at most`,
+      );
+      expect(at(band, 1)).toBeGreaterThan(0.1);
+      expect(at(off, 0.5)).toBeLessThan(0.3);
 
       for (const [which, records] of [
         ['fed', fed],

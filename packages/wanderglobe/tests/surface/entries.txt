@@ -385,6 +385,7 @@
   DAY_PHASES
   type DayPhase
   type EventPlace
+  FineRelief
   type FollowedBody
   type GroundAnswer
   type GroundCoverKind
@@ -425,6 +426,7 @@
   type WorldEventsOptions
   WorldQuery
   type WorldQueryOptions
+  fineReliefOf
   groundOf
   horizonDip
   inBlock
