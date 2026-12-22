@@ -32,8 +32,8 @@ import type { CubeFaceUv } from '../../../core/coords';
 import { MAX_TILE_LEVEL, TILE_TEXELS, tileForDirection, tileKeyString } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { dataTileFor, lakeSampler, surfaceSampler } from '../../common/terrain/tileMesh';
-import { waterDistance } from '../../common/water/naturalBanks';
-import type { WaterStretch } from '../../common/water/naturalBanks';
+import { waterDistance } from '../../../world/channels/naturalBanks';
+import type { WaterStretch } from '../../../world/channels/naturalBanks';
 import { riverStretches } from '../forest/forestLayer';
 import { rng } from '../../../core/rng';
 import type { WorldSeed } from '../../../core/rng';
@@ -87,7 +87,13 @@ export function fordLine(
     // The ground's slope, as the shader's natural banks read it (they keep to level ground).
     const east = new Vec3d(0, 1, 0).cross(d).normalize();
     const north = d.clone().cross(east);
-    const step = (v: Vec3d, k: number) => groundAt(d.clone().addScaled(v, k / R).normalize()) ?? g;
+    const step = (v: Vec3d, k: number) =>
+      groundAt(
+        d
+          .clone()
+          .addScaled(v, k / R)
+          .normalize(),
+      ) ?? g;
     const steep = Math.hypot(
       (step(east, FORD_SLOPE_STEP) - step(east, -FORD_SLOPE_STEP)) / (2 * FORD_SLOPE_STEP),
       (step(north, FORD_SLOPE_STEP) - step(north, -FORD_SLOPE_STEP)) / (2 * FORD_SLOPE_STEP),
@@ -96,7 +102,9 @@ export function fordLine(
   };
   const stream = rng(seed, 'ford-stones').fork(String(crossing));
   // Square across the river nearest the line's middle.
-  const p = line.points[0]!.clone().add(line.points[line.points.length - 1]!).normalize();
+  const p = line.points[0]!.clone()
+    .add(line.points[line.points.length - 1]!)
+    .normalize();
   let across: Vec3d | undefined;
   let best = Infinity;
   for (const s of stretches) {

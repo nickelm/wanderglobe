@@ -1,7 +1,8 @@
 /**
  * Natural banks on the CPU: the same bank noise the river
- * shader draws (`riverShading.ts`), for what must keep out of the drawn water:
- * the trees along and near rivers. The functions mirror the TSL line for line
+ * shader draws (`render/common/water/riverShading.ts`), for what must keep out of the drawn water:
+ * the trees along and near rivers, and for where the world queries find a river's water
+ * (`world/query/river.ts`, WP-2.118). The functions mirror the TSL line for line
  * (value noise on a mod-289 lattice hash, octave bands blended by width), in
  * float64 where the shader works in float32, which moves a bank by millimeters.
  *
@@ -9,7 +10,7 @@
  * terrain height included; callers pass the same: the unit direction times the
  * radius plus the ground's height.
  */
-import type { Vec3d } from '../../../core/vec3d';
+import type { Vec3d } from '../../core/vec3d';
 
 /**
  * Bank noise: amplitudes as shares of the half-width, wavelengths in
@@ -170,7 +171,13 @@ export function waterDistance(
     0.6 * (Math.min(half * N.wander, N.wanderMax) * 1.1 + half * (N.swell + N.rough + N.fine));
   if (smooth && best > reach + 1) return best;
   const r = radius + h;
-  const bank = naturalBank(p.x * r, p.y * r, p.z * r, half, steep === undefined ? 1 : bankLevel(steep));
+  const bank = naturalBank(
+    p.x * r,
+    p.y * r,
+    p.z * r,
+    half,
+    steep === undefined ? 1 : bankLevel(steep),
+  );
   const natural = Math.abs(signed - bank.offset) - bank.rough - half * bank.swell;
   return smooth ? Math.min(best, natural) : natural;
 }
