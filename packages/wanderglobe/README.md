@@ -16,6 +16,7 @@ The exports map is the API: what it does not list, a game cannot import (D-679).
 | `@nickelm/wanderglobe/world`                                          | Building, opening and loading a world (`src/world/api.ts`): `openWorld` (the whole assembly a game used to do by hand, below) with `worldSwitches`, `buildCancelled` and `endAlignmentWorkers`; `buildWorld`, `WorldgenClient` (the coarse pass in a worker), `WorldStore` (the browser's world cache), `worldKey`, `GENERATOR_VERSION`, `GameStore` and `GameStoreSpec` (below), `PlanetParams`, `DEFAULT_PLANET_PARAMS`; and the facts a game plans with beyond the graph: `zoneSettlements`, `CITY_POPULATION`, `RiverIndex`, `nameArches`, `namedSummit`, `findLandformSites`                                      | exists; `openWorld` since WP-2.136         |
 | `@nickelm/wanderglobe/edits`                                          | The edit API (`src/world/edits/index.ts`): `EditStack`, `TerrainEdits`, the operators of the six layers, the deformation brushes, the cutters and the seams                                                                                                                                                                                                                                                                                                                                                                                                                                                            | exists; the historian's writer is to build |
 | `@nickelm/wanderglobe/body`                                           | The kinematic body (`src/world/body/`): `KinematicBody`, a capsule moved by a displacement over the one ground function, with its spec (`BodySpec`), its ground provider (`BodyGround`) and its report (`BodyStep`, `BodyFall`, `BodyBlock`, `BodySlope`), below                                                                                                                                                                                                                                                                                                                                                       | exists since WP-2.115                      |
+| `@nickelm/wanderglobe/query`                                          | The world queries and events (`src/world/query/`, WP-2.118, D-703), headless: `WorldQuery` (the ground, its slope, its surface, the water, whether a body can stand, rays, sight lines and a body's ground), the ground it reads (`GroundSource`, `tileGround` over the data tiles, `groundOf` for a made ground), `WorldEvents` (the day's phases, the weather's changes, thunder, ground made ready) with `sunAngle`, `horizonDip` and `weatherState`, and the codes the answers use (`Biome`, `RockKind`, their names), below                                                                                       | exists since WP-2.118                      |
 | `@nickelm/wanderglobe/profiles`                                       | Engine profiles as data (`src/profiles/`, WP-2.138, D-784, D-794, D-814): `EngineProfile` (an id, the domain modules, the budgets, the layers, the defaults), the module registry (`ENGINE_MODULES`, `MODULE_IDS`: `ground` built, `air` and `sea` not yet), the budget types, the ground detail's fourteen named layers (`LAYER_NAMES`, `LayerBudget`, `parseLayerList`) and `GROUND_PROFILE`; `defineProfile(base, id, patch)` makes a game's own profile from a published one. Renderer-free: it imports nothing of the engine, and `core` and `world` never import it (lint), so no profile changes a world record |
 | `@nickelm/wanderglobe/render`                                         | The world view and the map (`WorldScene` with its typed `settings`, `WorldMapScene`, `MapInset`), `showWorld`, the cameras (`ObserverCamera`, `OrbitCamera`, `ChaseRig`), the WebGPU probe, the quality governor and render scale, the types the view's and the map's settings are written in (the view and grass modes, the map's layers, the paint's parts), and the hooks a game draws its entities with (`src/render/index.ts`)                                                                                                                                                                                    | exists                                     |
 | `@nickelm/wanderglobe/weather`                                        | The weather (`src/weather/index.ts`): the presets (`WeatherPreset`, moved from `/world`, D-805; `WEATHER_PRESETS`, `presetFrame`, `applyPreset`), the grid and frames (`WeatherGrid`, `WeatherView`, `WeatherFrame`, `WeatherReport`), the standalone feed (`StandaloneWeather`), the climate it reads (`buildWeatherClimate`, `meanGround`) and the sound (`WeatherAudio`)                                                                                                                                                                                                                                            | since WP-2.136                             |
@@ -62,11 +63,11 @@ interface OpenedWorld {
 
 ### What is to build
 
-- **World queries** (`contract`, `world`). Today: the height at a direction (`HeightService`), the layered floor and ceiling (`LayeredGround`), line of sight, and the graph's facts. To build, as one `WorldQuery` façade over the one height function: slope and normal; surface type (biome, cover, rock, road class); water depth; walkability for a body of given height and radius; raycasts against the ground, trees, rocks and structures. No new source of truth: every answer comes from the height function and the layers the renderer draws (Rule 12).
+- **World queries** (`query`). Today: `WorldQuery` over the one height function (WP-2.118, below), beside the contract's `HeightService`, `LayeredGround` and line of sight. To build: rays against trees, rocks and structures, which join at `WorldQuery.obstacles` (WP-2.119). No new source of truth: every answer comes from the height function and the layers the renderer draws (Rule 12).
 - **Collision.** Today: `KinematicBody`'s sweep against the layered ground (below); nothing against trees, rocks, bridges, paving or walls. To build: collision against trees, rocks and structures (WP-2.119), read by the body's sweep.
 - **The edit API** (`edits`). To build in phase 3: a writer the historian calls (`addRoad`, `addRuin`, `addMonument`), compiling each into operators of the edit stack, graph entries and props, as a deterministic stage keyed to the seed. The protection layer still wins: no historical edit raises the ground in a river's channel.
 - **Rendering hooks** (`render`). Today a game entity is drawn as the walker is: `placeCameraRelative` and `placePlanetCentered` (Rule 4), `libraryModel` and `modelGeometry`, `litModelMaterial` and `indoorModelMaterial`, `castShadows`, and the chase camera's `ChaseRig`. To build: an `EntityLayer` that draws a game's meshes, rigid or skinned and animated, inside the world's lighting, fog, atmosphere, shadows and level of detail; the game brings the models, the animation state machine and the clips.
-- **Events.** Today a game polls `WorldTime` and the calendar, `PlanetLighting`, the weather feed's state, and `lightning.onThunder`. To build: `WorldEvents`, an emitter for the day's phases, weather changes, thunder and tiles becoming ready around a point.
+- **Events.** `WorldEvents` (WP-2.118, below) emits the day's phases, the weather's changes, thunder a host passes on and ground made ready round a point. A game may still poll `WorldTime` and the calendar, `PlanetLighting` and the weather feed's state.
 
 ### The kinematic body
 
@@ -87,6 +88,73 @@ body.spot, body.height, body.climb, body.onGround, body.lifts, body.gate, body.l
 - **`BodySpec`**, the shape and limits, tuning values of the host (D-700): `height` (no room under a lower ceiling), `footprint` (half the width the stand is read over), `step`, `stepDown`, `climb` (the steepest rise over run along the move, read `probe` m ahead), `stand` (the steepest full gradient the body stands on; Infinity reads none) and `gravity`.
 - **`BodyStep`**, each step's report: `moved` (m), `blocked` (`'unknown' | 'wall' | 'ceiling' | 'gate' | 'ledge' | 'slope'`, or null), `lifted` (found in the rock and lifted onto the floor over it), `onGround`, `floor`, `ceiling`, `hitCeiling`, `slope` and `standing` (on the ground and no steeper than `stand`), `water` and `depth` (the body enters water; its floor is the bed, D-702), and `landed`, a **`BodyFall`** (D-701): the vertical speed at impact, the free fall it equals (v²/2g), and the water's depth there. What a fall costs, whether a body slides and how deep it wades are the game's.
 - **`gate`**, a host's rule for entering a column (`(to, floor) => boolean`), for rules such as the reference body's wading limit.
+
+### The world queries
+
+`@nickelm/wanderglobe/query` (WP-2.118, P-047, D-703) answers what a game asks of the ground, headless. It reads the ground through **`GroundSource`s** the host passes in, asked in order, and holds no ground of its own: the renderer's `drawnGround(view.terrain)` (`/render`) answers with the facets the terrain draws, on its finest tiles; `tileGround` is its headless twin over the same data tiles; `groundOf(height, water?)` wraps a made ground, as a proving ground's or a test's. An answer is null where no source knows the ground, never a guess, and carries the tile **`level`** it was read at: `MAX_TILE_LEVEL` (12) is the drawn ground itself, less is a coarser tile's smooth height.
+
+```ts
+import { WorldQuery } from '@nickelm/wanderglobe/query';
+import { drawnGround } from '@nickelm/wanderglobe/render';
+
+const query = new WorldQuery({
+  radius: opened.params.radius,
+  ground: drawnGround(view.terrain), // or tileGround({ radius, seed, edits, tile: (key) => … })
+  layers: opened.edits.layers, // tunnels and openings; the open ground alone without them
+  rivers: opened.riverIndex, // the rivers' water
+  roads: opened.alignments, // the road under the feet
+  geology: opened.global.geology, // the rock under the feet
+});
+
+// Directions are unit vectors from the planet's center, positions planet-centered (m), heights over the sea (m).
+query.ground(d); // { height, surface, level }: the feet's ground or bed, and what is drawn
+query.slope(d); // { slope, angle, normal, down, level } over a 1 m footprint (D-700)
+query.water(d); // { kind: 'sea' | 'lake' | 'river' | null, surface, bed, depth, level }
+query.surface(d); // { biome, cover, rock, road, water, forest, level }
+
+// Can a wolf stand there? What stops it: 'rock', 'ceiling', 'slope' or 'water'.
+const wolf = { height: 0.9, radius: 0.35, stand: Math.tan(35 * DEG), wade: 0.4 };
+const there = query.walkable(d, wolf); // { ok, blocked, floor, room, slope, depth, level }
+
+// The ground under a pointer, and whether two eyes see each other (false where rock, ground or water is between).
+const { hit, known } = query.raycast(eye, dir, 500, { water: true }); // hit: { distance, point, normal, what }
+const seen = query.sight(eyeA, eyeB) ?? true; // null: the ground between is not known yet
+
+// The ground a body moves on: the same columns, floors, ceilings and water levels.
+const body = new KinematicBody(radius, query.bodyGround(0.3), spec);
+```
+
+- **The slope** is three samples across the footprint in each axis (`QUERY_FOOTPRINT`, `KinematicBody.slopeAt`'s own rule), so a stone 0.3 m high ahead of the feet does not make a slope. With `feet` it is the slope of the floor at that height, a tunnel's under a hill.
+- **The water** of a lake and the sea is the level its tile holds, over the ground as the bed. A river's surface is the ground the world paints it on, between its natural banks, and its bed is that less the channel's profile (`channelDepth`); the river index's own surface elevations are the generator's and may stand far off the drawn ground.
+- **`raycast`** finds the ground, a tunnel's inside, the water where asked and what `query.obstacles` holds (a `RayObstacles`, WP-2.119's place). `known` is false where part of the ray ran over ground no source knew. It steps by a share of the room round it, at least 0.75 m, and may pass a spire thinner than its step.
+- **`sight`** is the contract's `lineOfSight` in pieces of 32 m (a sample a meter), and a ray past 256 m or within reach of a tunnel.
+- **The cost** in Node, on the finest tiles of seed 1983's walk path: `ground` and `water` about 1.5 µs, `slope` 6, `surface` 3 to 6, `walkable` 10, a 60 m ray 80, a sight line of 20 to 60 m 50; a dozen wolves asking at once about 0.6 ms, and 5 ms the first time over ground not read before (`tools/worldQuery.preview.ts`).
+
+### The world events
+
+`WorldEvents` turns the clock, the sun and the weather into events. It keeps no time: `update` it with the world's time each frame and the place it watches from.
+
+```ts
+import { WorldEvents } from '@nickelm/wanderglobe/query';
+
+const events = new WorldEvents({
+  radius, orbit: EARTH_ORBIT, calendar,
+  angles: { night: -6 * DEG },                              // the sun's angles over the apparent horizon
+  weather: (d, t) => sky.view(t).report(d, t),              // a WeatherReport, or null
+});
+events.on('phase', ({ phase, time }) => phase === 'night' && nightfall(time)); // 'dawn' | 'day' | 'dusk' | 'night'
+events.on('weather', ({ kind, strength, from }) => …);      // 'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm' | 'dust'
+events.on('thunder', ({ distance, energy }) => …);          // passed on by events.thunder(…), e.g. from the scene's lightning
+events.on('ready', ({ dir, radius }) => …);                 // after events.whenReady(query, dir, radius)
+
+const place = { dir: spawnDir, height: 12 };                // the horizon is measured from this height
+events.jump(savedTime, place);                              // at the start and after a load: what a jump passes does not fire
+events.update(time, place);                                 // each frame; everything since the last call, in order
+events.next('night', time, place);                          // when it comes, or null within a year
+events.phase(time, place);                                  // which holds now
+```
+
+An event's `time` is when the sun crossed the angle, within a millisecond, not when the frame came; a step of any length and any time scale gives each event once, and a listener may `jump` (a rest until morning) without the events of the time it skipped. The angles are measured against the apparent horizon at `place.height` (its dip, `horizonDip`), and by default dawn and night come at −6°, day and dusk at 0 (D-696). At the pole itself, where the sun circles at one height, a phase can be missed.
 
 ### Profiles and the ground detail's layers
 
