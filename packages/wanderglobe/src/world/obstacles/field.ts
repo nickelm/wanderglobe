@@ -267,10 +267,12 @@ export class ObstacleField implements BodyObstacles, RayObstacles {
     if (e.length() < 1e-9) e.set(1, 0, 0);
     e.normalize();
     const n = new Vec3d().copy(d).cross(e);
-    const a = this.reach / this.radius;
+    // Steps shorter than a block, so none within reach is passed over.
+    const m = Math.max(1, Math.ceil(this.reach / 100));
+    const a = this.reach / m / this.radius;
     const p = new Vec3d();
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++) {
+    for (let i = -m; i <= m; i++)
+      for (let j = -m; j <= m; j++) {
         const k = tileForDirection(
           p
             .copy(d)

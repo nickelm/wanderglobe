@@ -379,10 +379,11 @@ export function bridgeSolids(
 function deckAt(decks: readonly Placement[], d: Readonly<Vec3d>, R: number): number | null {
   for (const p of decks) {
     const b = modelBox(p.model);
-    const run = p.x.length();
-    const u =
-      ((d.x * R - p.at.x) * p.x.x + (d.y * R - p.at.y) * p.x.y + (d.z * R - p.at.z) * p.x.z) /
-      (run * run);
+    // Along the planks in plan, at their own height.
+    const far = p.at.length();
+    const up = d.x * p.x.x + d.y * p.x.y + d.z * p.x.z;
+    const off = far * up - p.at.dot(p.x);
+    const u = off / (p.x.dot(p.x) - up * up);
     if (Math.abs(u) > b.halfLength + 0.01) continue;
     return heightOf(p.at.clone().addScaled(p.x, u), R) + b.y1;
   }
