@@ -21,6 +21,7 @@ import { COVER_FLOATS } from './ground/groundCoverLayer';
 import type { GroundCoverLayer } from './ground/groundCoverLayer';
 import type { BridgeLayer } from './infra/bridgeLayer';
 import { finestGround } from './terrain/finestGround';
+import type { FinestGround } from './terrain/finestGround';
 import type { TerrainRenderer } from './terrain/terrainRenderer';
 
 /** The layers the records follow; `WorldScene` is one. */
@@ -37,6 +38,8 @@ export class SceneObstacles {
   private world: unknown = null;
   private edits: unknown = null;
   private relief = true;
+  /** The ground under the towns, its tiles kept from block to block. */
+  private drawn: FinestGround | null = null;
   private items: readonly StructureItem[] | null = null;
   private roads: Alignments | null = null;
   private structures: ObstacleSource;
@@ -57,7 +60,7 @@ export class SceneObstacles {
         },
         townSource(
           (d, reach) => cities.townsNear(d, reach),
-          () => finestGround(terrain)?.ground ?? (() => null),
+          () => (this.drawn ??= finestGround(terrain))?.ground ?? (() => null),
           radius,
         ),
         treeSource((t, i, j) => forest.placed(t, i, j)),
@@ -78,6 +81,7 @@ export class SceneObstacles {
       this.relief = relief;
       this.edits = edits;
       this.items = null;
+      this.drawn = null;
       this.field.clear();
     }
     this.field.enabled = terrain.exaggerationUniform.value === 1;

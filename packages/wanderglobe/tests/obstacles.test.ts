@@ -48,6 +48,7 @@ import {
   round,
   structureSource,
   townSolids,
+  townSource,
   treeSolids,
   treeSource,
 } from '../src/world/obstacles';
@@ -427,6 +428,36 @@ describe('a town', () => {
       if (r.met) n++;
     }
     expect(n).toBeGreaterThan(20);
+  });
+
+  it('reads the ground under a block a part a frame, and ends with every record', () => {
+    let reads = 0;
+    const source = () =>
+      townSource(
+        () => [{ center: plan.center as unknown as Vec3d, reach: 2400, plan }],
+        () => (d) => (reads++, ground(d)),
+        R,
+      );
+    const [x, y] = [buildingColliders(plan)[0]!.x, buildingColliders(plan)[0]!.y];
+    const body = { spot: dir(x, y) };
+    const f = new ObstacleField({ radius: R, sources: [source()] });
+    f.follow(body);
+    let most = 0;
+    let frames = 0;
+    for (; frames < 2000 && !f.ready(body.spot); frames++) {
+      reads = 0;
+      f.update();
+      most = Math.max(most, reads);
+    }
+    expect(f.ready(body.spot)).toBe(true);
+    expect(frames).toBeGreaterThan(f.stats.blocks);
+    expect(most).toBeLessThanOrEqual(100);
+    // As many as when it is all built at once.
+    const g = new ObstacleField({ radius: R, sources: [source()] });
+    g.follow(body);
+    g.settle();
+    expect(g.stats.solids).toBeGreaterThan(20);
+    expect(f.stats).toEqual(g.stats);
   });
 
   it('stops a body at its wall and lets it through every gate', () => {

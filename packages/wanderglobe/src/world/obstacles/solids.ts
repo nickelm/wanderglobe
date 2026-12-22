@@ -482,11 +482,20 @@ export function kerbSolids(t: TunnelRecord, R: number, put: PutSolid): void {
   }
 }
 
+/** A plan's buildings as boxes, worked out once: a city has thousands, and a block is built in parts. */
+const colliders = new WeakMap<PackedPlan, ReturnType<typeof buildingColliders>>();
+function collidersOf(plan: PackedPlan): ReturnType<typeof buildingColliders> {
+  let c = colliders.get(plan);
+  if (!c) colliders.set(plan, (c = buildingColliders(plan)));
+  return c;
+}
+
 /**
  * A town's or village's structures within `reach` m of `at` (its plan's frame, m): each building a
  * box to its eaves on its floor, the walls bay by bay, the towers, the gatehouses (their passage
  * open under the arch) and the landmarks from their models. `ground` is the drawn ground under the
- * plan. False while some of it is not known: nothing of what was put holds then.
+ * plan. `mine` says which middles are wanted, so
+ * the ground under the others is not read. False while some of it is not known: nothing of what was put holds then.
  */
 export function townSolids(
   plan: PackedPlan,
@@ -494,6 +503,7 @@ export function townSolids(
   at: { x: number; y: number; reach: number },
   ground: GroundAt,
   put: PutSolid,
+  mine: (d: Readonly<Vec3d>) => boolean = () => true,
 ): boolean {
   const f = new SettlementFrame(plan.center, R);
   const out: [number, number, number] = [0, 0, 0];
@@ -507,8 +517,8 @@ export function townSolids(
     new Vec3d(0, 0, 0).addScaled(east, Math.cos(a)).addScaled(north, Math.sin(a));
   const near = (x: number, y: number, r: number) => Math.hypot(x - at.x, y - at.y) <= at.reach + r;
   const down = OBSTACLE.townFoot;
-  for (const c of buildingColliders(plan)) {
-    if (!near(c.x, c.y, Math.hypot(c.halfLength, c.halfWidth))) continue;
+  for (const c of collidersOf(plan)) {
+    if (!near(c.x, c.y, 0) || !mine(dir(c.x, c.y))) continue;
     const g = footprintGround(
       ground,
       corners(c.x, c.y, c.angle, c.halfLength, c.halfWidth),
@@ -552,7 +562,7 @@ export function townSolids(
           const t = leg.lo + (k + 0.5) * len;
           const x = leg.ax + leg.fx * t;
           const y = leg.ay + leg.fy * t;
-          if (!near(x, y, len)) continue;
+          if (!near(x, y, 0) || !mine(dir(x, y))) continue;
           const g0 = ground(x - (leg.fx * len) / 2, y - (leg.fy * len) / 2);
           const g1 = ground(x + (leg.fx * len) / 2, y + (leg.fy * len) / 2);
           if (g0 === null || g1 === null) return false;

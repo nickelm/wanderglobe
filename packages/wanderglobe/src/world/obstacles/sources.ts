@@ -223,6 +223,9 @@ export function structureSource(items: readonly StructureItem[], radius: number)
   };
 }
 
+/** Points of the ground read for a town's records in a frame. */
+const TOWN_READS = 100;
+
 /** A town, village or hamlet near a block: its middle, its reach (m), and its plan, null while it is not laid out. */
 export interface TownPlace {
   center: Readonly<Vec3d>;
@@ -232,7 +235,9 @@ export interface TownPlace {
 
 /**
  * The settlements' buildings, walls and landmarks. `near` gives those within `reach` m of a
- * direction; `ground` the drawn ground (m), null where it is not known, asked anew per block.
+ * direction; `ground` the drawn ground (m), null where it is not known, asked anew per block. The
+ * ground under a block of houses takes some milliseconds to read, so a build reads `TOWN_READS`
+ * new points at most and goes on in the next frame.
  */
 export function townSource(
   near: (d: Readonly<Vec3d>, reach: number) => readonly TownPlace[],
@@ -240,6 +245,13 @@ export function townSource(
   radius: number,
 ): ObstacleSource {
   const none = {};
+  // The block being built: its ground and what has been read of it.
+  let half: {
+    id: string;
+    plans: string;
+    height: (d: Readonly<Vec3d>) => number | null;
+    read: Map<string, number>;
+  } | null = null;
   const of = (b: TileKey) => {
     const { center, reach } = blockExtent(b, radius);
     return { center, reach, towns: near(center, reach) };
@@ -255,7 +267,12 @@ export function townSource(
       const { center, reach, towns } = of(b);
       if (towns.length === 0) return true;
       const keep = inBlock(b);
-      const height = ground();
+      const id = tileKeyString(b);
+      const plans = towns.map((t) => t.plan?.key).join();
+      if (half?.id !== id || half.plans !== plans)
+        half = { id, plans, height: ground(), read: new Map() };
+      const { height, read } = half;
+      let left = TOWN_READS;
       const d = new Vec3d();
       const out: [number, number, number] = [0, 0, 0];
       for (const { plan } of towns) {
@@ -263,12 +280,23 @@ export function townSource(
         const f = new SettlementFrame(plan.center, radius);
         const [x, y] = f.toPlane(center.x, center.y, center.z);
         const at = (px: number, py: number) => {
+          const key = `${plan.key}:${px},${py}`;
+          const known = read.get(key);
+          if (known !== undefined) return known;
+          if (left === 0) return null;
+          left--;
           f.toSphere(px, py, out);
-          return height(d.set(out[0], out[1], out[2]));
+          const h = height(d.set(out[0], out[1], out[2]));
+          if (h !== null) read.set(key, h);
+          return h;
         };
-        if (!townSolids(plan, radius, { x, y, reach }, at, (s) => keep(s.at) && put(s)))
+        if (!townSolids(plan, radius, { x, y, reach }, at, (s) => keep(s.at) && put(s), keep)) {
+          if (left === 0) return 'more';
+          half = null;
           return false;
+        }
       }
+      half = null;
       return true;
     },
   };

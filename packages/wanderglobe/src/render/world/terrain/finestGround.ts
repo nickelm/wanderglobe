@@ -10,13 +10,19 @@ import type { Vec3d } from '../../../core/vec3d';
 import { dataTileFor, lakeSampler, surfaceSampler } from '../../common/terrain/tileMesh';
 import type { TerrainRenderer } from './terrainRenderer';
 
+/** Tiles whose samplers are kept. */
+const KEPT = 64;
+
 export interface FinestGround {
   /** The ground (m), the lake level (m; `NO_LAKE` where none). */
   ground: (d: Readonly<Vec3d>) => number | null;
   lake: (d: Readonly<Vec3d>) => number | null;
 }
 
-/** The samplers of one use: they keep the tiles they have read, so take them anew for the next. */
+/**
+ * The samplers of one use. They keep the tiles they have read, since a tile's first reading takes a
+ * millisecond or more: take them anew when the edits or the drawing of the ground change.
+ */
 export function finestGround(
   terrain: Pick<TerrainRenderer, 'meshOptions' | 'dataTile' | 'requestDataTile'>,
 ): FinestGround | null {
@@ -26,7 +32,7 @@ export function finestGround(
     ground: (sx: number, sy: number, d: Readonly<Vec3d>) => number;
     lake: (sx: number, sy: number) => number;
   };
-  const samplers = new Map<string, Samplers | null>();
+  const samplers = new Map<string, Samplers>();
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const at = <T>(d: Readonly<Vec3d>, f: (s: Samplers, sx: number, sy: number) => T): T | null => {
     const t = tileForDirection(d, MAX_TILE_LEVEL);
@@ -36,11 +42,12 @@ export function finestGround(
       const data = terrain.dataTile(dataTileFor(t));
       if (!data) {
         terrain.requestDataTile(dataTileFor(t), 1);
-        s = null;
-      } else s = { ground: surfaceSampler(t, t.level, data, opts), lake: lakeSampler(t, data) };
+        return null;
+      }
+      if (samplers.size >= KEPT) samplers.clear();
+      s = { ground: surfaceSampler(t, t.level, data, opts), lake: lakeSampler(t, data) };
       samplers.set(key, s);
     }
-    if (!s) return null;
     directionToCubeFace(d, uv);
     const size = TILE_TEXELS * (1 << t.level);
     return f(s, uv.u * size - t.x * TILE_TEXELS, uv.v * size - t.y * TILE_TEXELS);

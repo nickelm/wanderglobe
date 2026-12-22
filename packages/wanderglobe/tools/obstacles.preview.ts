@@ -120,6 +120,8 @@ it('walks a body into, onto and through what stands in the drawn world', async (
       const st = s.terrain.stats;
       const pending =
         st.pending +
+        st.waiting +
+        st.settling +
         s.cities.stats.pending +
         s.bridges.stats.pending +
         // A forest's far chunks take minutes to place here; the near ones come first.
@@ -130,7 +132,7 @@ it('walks a body into, onto and through what stands in the drawn world', async (
       last = sig;
       if (f % 100 === 99)
         console.log(
-          `  frame ${f + 1}: pending tiles ${st.pending}, trees ${s.forest.stats.pending}, ` +
+          `  frame ${f + 1}: pending tiles ${st.pending} (${st.waiting} waiting, ${st.settling} settling), trees ${s.forest.stats.pending}, ` +
             `towns ${s.cities.stats.pending}, cover ${s.groundCover.stats.pending}, ` +
             `bridges ${s.bridges.stats.pending}, records ${s.obstacles.ready(body.spot) ? 'in' : 'out'}`,
         );
@@ -208,12 +210,24 @@ it('walks a body into, onto and through what stands in the drawn world', async (
     if (w)
       shots.push({ name: 'ford', way: [...ends(w.line.points, 1)], back: 5, up: 2.2, round: 0.7 });
     const tunnels = tunnelRecords(al);
-    const t = tunnels[pick % Math.max(1, tunnels.length)];
+    // One the road runs straight into, so the frame shows its paving and both kerbs.
+    const straight = tunnels.filter((q) => {
+      const a = q.approaches[0];
+      const o = q.portals[0];
+      if (!a || (a.d.at(-1) ?? 0) < 12) return false;
+      const way = a.points[a.points.length - 1]!.clone().sub(a.points[0]!).normalize();
+      const bore = tunnelDirection(q, o + 5)
+        .clone()
+        .sub(tunnelDirection(q, o).clone())
+        .normalize();
+      return way.dot(bore) < -0.98;
+    });
+    const t = straight[pick % Math.max(1, straight.length)];
     if (t) {
       const face = t.portals[0];
       const reach = t.approaches[0]?.d.at(-1) ?? 10;
       const way: Vec3d[] = [];
-      for (let q = face - reach - 4; q <= face + 1; q += 1) way.push(tunnelDirection(t, q));
+      for (let q = face - reach - 4; q <= face - 1; q += 1) way.push(tunnelDirection(t, q));
       const feet = tunnelFloor(t, face - reach) + 1;
       shots.push({ name: 'mouth', way, feet, back: 7, up: 2.4, round: 0.35 });
       const at = face - reach / 2;
@@ -246,7 +260,6 @@ it('walks a body into, onto and through what stands in the drawn world', async (
   };
   s.obstacles.follow(body);
   const wanted = env.SHOTS?.split(',');
-  let cost = '';
   for (const shot of shots) {
     if (wanted && !wanted.includes(shot.name)) continue;
     const dir = shot.way[0]!;
@@ -354,9 +367,8 @@ it('walks a body into, onto and through what stands in the drawn world', async (
     s.debugLines.set(null);
     console.log(`  → ${file}`);
     if (env.COST === '1' && (shot.name === 'trunk' || shot.name === 'gate'))
-      cost += costs(shot.name);
+      console.log(costs(shot.name));
   }
-  if (cost) console.log(cost);
   b.dispose();
 
   /**

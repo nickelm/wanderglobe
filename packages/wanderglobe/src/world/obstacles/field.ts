@@ -65,8 +65,12 @@ export interface ObstacleSource {
    * identity). Null while the source cannot say what stands there: the block is not ready.
    */
   version(block: TileKey): unknown;
-  /** Puts the block's solids, those whose middles lie in it; false if it could not after all. */
-  build(block: TileKey, put: PutSolid): boolean;
+  /**
+   * Puts the block's solids, those whose middles lie in it; false if it could not after all, and
+   * `more` where it has done a frame's work and goes on when asked again in the next: what it put
+   * then does not count.
+   */
+  build(block: TileKey, put: PutSolid): boolean | 'more';
 }
 
 /** A body the records are kept round: `KinematicBody` is one. */
@@ -241,8 +245,9 @@ export class ObstacleField implements BodyObstacles, RayObstacles {
           if (part && part.version === v) continue;
           if (v !== null && built < budget && this.frame >= b.after[i]!) {
             built++;
-            if (this.build(b, i, v)) continue;
-            b.after[i] = this.frame + FIELD.recheck;
+            const done = this.build(b, i, v, budget === Infinity);
+            if (done === true) continue;
+            if (done === false) b.after[i] = this.frame + FIELD.recheck;
           }
           // What stood there stays until the new records are in.
           all = false;
@@ -286,12 +291,16 @@ export class ObstacleField implements BodyObstacles, RayObstacles {
     return [...out.values()];
   }
 
-  private build(b: Block, i: number, version: unknown): boolean {
+  private build(b: Block, i: number, version: unknown, whole: boolean): boolean | 'more' {
     const entries: Entry[] = [];
-    const ok = this.sources[i]!.build(b.key, (solid) =>
-      entries.push({ solid, reach: reachOf(solid), mark: 0 }),
-    );
-    if (!ok) return false;
+    let done: boolean | 'more';
+    do {
+      entries.length = 0;
+      done = this.sources[i]!.build(b.key, (solid) =>
+        entries.push({ solid, reach: reachOf(solid), mark: 0 }),
+      );
+    } while (done === 'more' && whole);
+    if (done !== true) return done;
     const old = b.parts[i];
     if (old) this.remove(old.entries);
     b.parts[i] = { version, entries };
