@@ -12,8 +12,9 @@
  *
  * Env: SEED (1983), TILES (data tiles per biome; 3), WINDOWS (per data tile; 40), PER_KIND (the
  * most windows of a kind; 60), COST=1 times the kernel instead (REPS builds per tile and setting,
- * 7; DISPATCH=9 runs each dispatch nine times, to see the kernel past a build's fixed share), VIEWS_OUT=1 writes the views and their
- * places shaded from above, OUT (tools/out/wp2145).
+ * 7; DISPATCH=9 runs each dispatch nine times, to see the kernel past a build's fixed share), WALK=1
+ * also walks the reference body over every window, VIEWS_OUT=1 writes the views and their places
+ * shaded from above, OUT (tools/out/wp2145).
  *
  * Output: OUT/roughness-<seed>.json and .md, OUT/views-<seed>.json, OUT/cost-<seed>-<DISPATCH>.md.
  */
@@ -35,6 +36,8 @@ import type { FineKind, FineRelief } from '../src/world/fineRelief';
 import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
+import { KinematicBody } from '../src/world/body/kinematicBody';
+import { REFERENCE_TUNING, referenceSpec } from '../src/reference/controller';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { buildWorld } from '../src/world/worldBuild';
@@ -148,6 +151,47 @@ function shade(ground: (p: Vec3d) => number, at: Readonly<Vec3d>, R: number): Ui
   return out;
 }
 
+/**
+ * A walk of the reference body (its climb 50° over 0.6 m) straight ahead for 80 m from `c` at a
+ * heading: whether a slope stopped it, the steepest climb along it, and its falls.
+ */
+function walked(
+  t: TileKey,
+  ground: (x: number, y: number, d: Vec3d) => number,
+  c: Readonly<Vec3d>,
+  heading: number,
+  R: number,
+): { blocked: boolean; steepest: number; fell: number } {
+  const f = 2 ** 12;
+  const height = (p: Readonly<Vec3d>) => {
+    const uv = directionToCubeFace(p as Vec3d);
+    return Math.max(
+      0,
+      ground((uv.u * f - t.x) * TILE_TEXELS, (uv.v * f - t.y) * TILE_TEXELS, p as Vec3d),
+    );
+  };
+  const body = new KinematicBody(R, { height }, referenceSpec(REFERENCE_TUNING));
+  body.place(c);
+  const move = new Vec3d();
+  let steepest = 0;
+  let fell = 0;
+  let last = body.height;
+  for (let k = 0; k < 320; k++) {
+    const north = new Vec3d(0, 1, 0).addScaled(body.spot, -body.spot.y).normalize();
+    const east = north.clone().cross(body.spot);
+    move
+      .set(0, 0, 0)
+      .addScaled(north, 0.25 * Math.cos(heading))
+      .addScaled(east, 0.25 * Math.sin(heading));
+    const step = body.step(move, 0.1);
+    if (step.blocked) return { blocked: true, steepest, fell };
+    if (step.landed) fell++;
+    steepest = Math.max(steepest, Math.abs(body.height - last) / 0.25);
+    last = body.height;
+  }
+  return { blocked: false, steepest, fell };
+}
+
 interface Row {
   windows: number;
   before: number[];
@@ -157,6 +201,13 @@ interface Row {
   band: number[];
   /** The band (m) at the points where the kind is all but alone. */
   own: number[];
+  /** WALK=1's counts: walks, those stopped, and those over ordinary ground. */
+  walks: number;
+  blockedBefore: number;
+  blockedAfter: number;
+  ordinary: number;
+  stopped: number;
+  falls: number;
 }
 
 it('measures the fine relief', async () => {
@@ -286,6 +337,12 @@ it('measures the fine relief', async () => {
           slopeAfter: [],
           band: [],
           own: [],
+          walks: 0,
+          blockedBefore: 0,
+          blockedAfter: 0,
+          ordinary: 0,
+          stopped: 0,
+          falls: 0,
         }),
       );
     return row;
@@ -317,7 +374,9 @@ it('measures the fine relief', async () => {
         const kinds = s1.kinds!;
         for (let q = 0; q < sum.length; q++) {
           sum[q]! += kinds[q]! / 25;
-          if (kinds[q]! > 0.8) rowOf(FINE_KINDS[q]!).own.push(Math.abs(at1.h));
+          // A kind's own ground; for the calm ground, next to nothing of any other.
+          if (kinds[q]! > (FINE_KINDS[q] === 'calm' ? 0.95 : 0.8))
+            rowOf(FINE_KINDS[q]!).own.push(Math.abs(at1.h));
         }
       }
       let best = 0;
@@ -353,6 +412,21 @@ it('measures the fine relief', async () => {
       row.band.push(peak);
       slopes(hb, row.slopeBefore);
       slopes(ha, row.slopeAfter);
+      // Eight straight walks of 80 m from the window's center, on both grounds.
+      if (env.WALK === '1')
+        for (let k = 0; k < 8; k++) {
+          const a = walked(t, s0, c, (k * Math.PI) / 4, R);
+          const b = walked(t, s1, c, (k * Math.PI) / 4, R);
+          row.walks++;
+          // An ordinary slope: nowhere over 35° along the walk without the band.
+          if (a.steepest < Math.tan((35 * Math.PI) / 180)) {
+            row.ordinary++;
+            if (b.blocked) row.stopped++;
+          }
+          if (a.blocked) row.blockedBefore++;
+          if (b.blocked) row.blockedAfter++;
+          if (b.fell > a.fell) row.falls++;
+        }
     }
   }
   const rms = (xs: number[]) =>
@@ -385,6 +459,20 @@ it('measures the fine relief', async () => {
       `| ${kind} | ${v.windows} | ${v.before.toFixed(3)} | ${v.after.toFixed(3)} | ${v.move.toFixed(2)} | ${v.ownPoints}: ${v.ownRms.toFixed(3)} / ${v.ownP99.toFixed(3)} | ` +
         `${v.p50.map((x) => x.toFixed(1)).join(' / ')} | ${v.p95.map((x) => x.toFixed(1)).join(' / ')} | ${v.over45.map((x) => x.toFixed(1)).join(' / ')} |`,
     );
+  }
+  if (env.WALK === '1') {
+    const walks = [
+      `| Kind (seed ${seed}) | Walks | Stopped before / after | On ordinary slopes (≤ 35°) | of them stopped | With more falls |`,
+      '| --- | --- | --- | --- | --- | --- |',
+      ...FINE_KINDS.flatMap((kind) => {
+        const w = rows.get(kind);
+        return w
+          ? `| ${kind} | ${w.walks} | ${w.blockedBefore} / ${w.blockedAfter} | ${w.ordinary} | ${w.stopped} | ${w.falls} |`
+          : [];
+      }),
+    ];
+    writeFileSync(join(out, `walks-${seed}.md`), walks.join('\n') + '\n');
+    console.log(walks.join('\n'));
   }
   writeFileSync(join(out, `roughness-${seed}.md`), lines.join('\n') + '\n');
   writeFileSync(join(out, `roughness-${seed}.json`), JSON.stringify(json, null, 1));
