@@ -269,6 +269,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
+- P-051, D-899 to D-935, WP-2.146 to WP-2.150: `claude/dazzling-bohr-upjos0`, the player character system (the animation proposal renumbered, WP-2.120 and what follows it: assets and pipeline, body and creator, locomotion, equipment, combat and life animations, performance and gallery), 2026-12-22.
 
 ## Known Gaps
 
