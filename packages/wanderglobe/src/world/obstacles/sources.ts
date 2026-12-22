@@ -3,7 +3,8 @@
  * holding: the trees and the cover a renderer has placed, or the same rules run here for a host
  * without one (`plantedTrees`, `plantedCover`); the structures along the roads; the towns' plans.
  */
-import { cubeFaceUvToDirection } from '../../core/coords';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
+import type { CubeFaceUv } from '../../core/coords';
 import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
@@ -32,6 +33,25 @@ function partOf(b: TileKey, level: number, split: number): { tile: TileKey; i: n
     tile: { face: b.face, level, x, y },
     i: Math.floor(((b.x - (x << up)) * split) / cells),
     j: Math.floor(((b.y - (y << up)) * split) / cells),
+  };
+}
+
+/**
+ * Whether a tree of the block's part is the block's: the jitter carries some a few meters past the
+ * part's edge, and those are of the block they were carried out of, so each is kept once and no
+ * other part need be placed first.
+ */
+function inPart(b: TileKey, p: ReturnType<typeof partOf>): (d: Readonly<Vec3d>) => boolean {
+  const cells = (1 << (BLOCK_LEVEL - TREE_TILE_LEVEL)) / TREE_SPLIT;
+  const n = 1 << BLOCK_LEVEL;
+  const x0 = (p.tile.x * TREE_SPLIT + p.i) * cells;
+  const y0 = (p.tile.y * TREE_SPLIT + p.j) * cells;
+  const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const cell = (v: number, from: number) =>
+    Math.min(from + cells - 1, Math.max(from, Math.floor(v * n)));
+  return (d) => {
+    directionToCubeFace(d, uv);
+    return uv.face === b.face && cell(uv.u, x0) === b.x && cell(uv.v, y0) === b.y;
   };
 }
 
@@ -68,7 +88,7 @@ export function treeSource(
     build(b, put) {
       const placed = of(b);
       if (!placed) return false;
-      const keep = inBlock(b);
+      const keep = inPart(b, partOf(b, TREE_TILE_LEVEL, TREE_SPLIT));
       for (const [key, data] of placed.lists) treeSolids(key, data, placed.origin, keep, put);
       return true;
     },

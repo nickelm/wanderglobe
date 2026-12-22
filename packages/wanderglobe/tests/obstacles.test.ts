@@ -12,8 +12,20 @@ import { Vec3d } from '../src/core/vec3d';
 import { KinematicBody } from '../src/world/body';
 import type { BodyGround, BodySpec } from '../src/world/body';
 import { archCount } from '../src/world/graph/bridges';
-import { INSTANCE_FLOATS, TREE_HEIGHT, TREE_KINDS } from '../src/world/placement/trees';
+import {
+  INSTANCE_FLOATS,
+  TREE_HEIGHT,
+  TREE_KINDS,
+  TREE_TILE_LEVEL,
+} from '../src/world/placement/trees';
 import { buildModel } from '../src/render/common/models/builder';
+import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
+import { placeTrees, treeDataTile } from '../src/render/world/forest/forestLayer';
+import { Biome } from '../src/world/biomes';
+import { NO_LAKE } from '../src/world/gpu/tileSynth';
+import type { TileData } from '../src/world/gpu/tileSynth';
+import { tileKey, tileKeyString, TILE_STRIDE } from '../src/core/tiles';
+import { Noise3 } from '../src/core/noise';
 import { modelSpec } from '../src/render/common/models/library';
 import { GroundLayers, LayeredGround } from '../src/world/edits/ground';
 import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
@@ -37,6 +49,7 @@ import {
   structureSource,
   townSolids,
   treeSolids,
+  treeSource,
 } from '../src/world/obstacles';
 import type { ObstacleSource, PutSolid, Solid } from '../src/world/obstacles';
 import { groundOf, WorldQuery } from '../src/world/query';
@@ -574,6 +587,47 @@ describe('never stuck', () => {
       expect(worst).toBeLessThan(400);
       f.unfollow(b);
     }
+  });
+});
+
+describe('the placed lists as sources (made ground)', () => {
+  it('gives every placed tree once, those jittered over a part’s edge too', () => {
+    const tile = tileKey(4, TREE_TILE_LEVEL, 308, 288);
+    const k = treeDataTile(tile);
+    const n = TILE_STRIDE * TILE_STRIDE;
+    const data: TileData = {
+      key: k,
+      height: new Float32Array(n).fill(200),
+      material: new Uint32Array(n).fill(Biome.Taiga | (204 << 24)),
+      lake: new Float32Array(n).fill(NO_LAKE),
+      minHeight: 200,
+      maxHeight: 200,
+    };
+    const opts: MeshOptions = {
+      radius: R,
+      reliefScale: 0.157,
+      mode: 'biome',
+      detail: new Noise3(rng(1, 'test-detail')),
+    };
+    const climate = (_d: Readonly<Vec3d>, out: Float32Array) => (out.set([0, 10, 0.6, 100]), out);
+    const seen = new Map<string, ReturnType<typeof placeTrees>>();
+    const src = treeSource((t, i, j) => {
+      const id = `${tileKeyString(t)}/${i}${j}`;
+      if (!seen.has(id)) seen.set(id, placeTrees(t, data, opts, 1983, { climate }, { i, j }));
+      return seen.get(id)!;
+    });
+    const solids: Solid[] = [];
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++) {
+        const block = tileKey(4, 12, tile.x * 8 + x, tile.y * 8 + y);
+        expect(src.build(block, (s) => solids.push(s))).toBe(true);
+      }
+    let placed = 0;
+    for (const p of seen.values())
+      for (const [, d] of p.lists) placed += d.length / INSTANCE_FLOATS;
+    expect(placed).toBeGreaterThan(1000);
+    expect(solids.length).toBe(placed);
+    expect(new Set(solids.map((s) => `${s.at.x},${s.at.y},${s.at.z}`)).size).toBe(placed);
   });
 });
 

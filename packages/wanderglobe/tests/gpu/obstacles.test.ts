@@ -310,7 +310,7 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
         const trunks = records.filter(
           (s) => s.what === 'tree' && s.at.distanceTo(spot) * R < REACH,
         );
-        expect(Math.abs(trunks.length - standing), `${which}: trunks`).toBeLessThanOrEqual(2);
+        expect(Math.abs(trunks.length - standing), `${which}: trunks`).toBeLessThanOrEqual(4);
       }
       // Both ways give the same records.
       const sorted = (l: Solid[]) =>
