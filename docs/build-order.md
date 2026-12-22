@@ -173,6 +173,8 @@ Reordered 2026-12-21 (D-865, D-866). **World track:** WP-2.138, WP-2.145 (the fi
 
 Amended 2026-12-22 (D-868, D-870). WP-2.138a and WP-2.130 are signed off. **World track:** WP-2.145, WP-2.119, WP-2.15, WP-2.32, WP-2.138b, WP-2.144, WP-2.139 to WP-2.141, then WP-2.123, WP-2.124 and the engine half of WP-2.120. **Game track:** WP-2.118 in its slot, beside WP-2.145 (an exception to D-812); then WP-2.122 once WP-2.118 and WP-2.119 are on `main`, then WP-2.125 onward.
 
+Amended 2026-12-22 (D-892, D-893), after WP-2.118's sign-off. The game of flight waits until after the holidays, so its packages move behind the engine work the slice needs. **World track:** WP-2.145, WP-2.15, WP-2.32, WP-2.123, WP-2.124 and the engine half of WP-2.120, then WP-2.138b, WP-2.144 and WP-2.139 to WP-2.141. **Game track:** WP-2.119 in its slot, beside WP-2.145 (an exception to D-812, as WP-2.118 was); then WP-2.122, then WP-2.125 onward.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -2448,7 +2450,7 @@ A shore needed a fix the paths do not show: where a facet runs from the lake up 
 
 **Open questions.** (a) **A river's surface.** The text above takes it from the river segments' surfaces; the package takes the drawn ground the river is painted on, with the bed `channelDepth` under it. Measured on seed 1983 (`tools/riverLevels.preview.ts`, 40 spots per width band, rivers of 5 to 100 m): the indexed surface stands over the drawn ground by a median of 0.7 to 4.7 m and by 55 to 132 m at the 95th percentile, and lies under it at 6 to 16 of each 40 spots, so a body would swim in the air or walk under the water; the fords' stones already stand 5 cm over the drawn ground (D-755). Recommendation: keep it. The alternative, the indexed surface held between the ground and `channelDepth` over it, would lift the water off its paint. (b) **Streams a path fords can be deeper than a body wades**: `channelDepth` gives 1.17 m at 8 m wide and 1.22 m at 11 m, over D-702's 1.1 m, so a body that steps off the stones there swims, and a wolf that wades 0.4 m does not cross beside them. Recommendation: accept it, since the stones carry the path once WP-2.119 makes them floors. (c) **Unknown ground in `sight`** is null and left to the caller. Recommendation: `?? true`, so a fight does not stop while a tile loads.
 
-**Signed off** 2026-12-22 (Niklas: "I accept your recommendations and I sign off."), WP-2.118. The new GPU test ran again before the merge, 6 of 6 on lavapipe.
+**Signed off** 2026-12-22 (Niklas: "I accept your recommendations and I sign off."), WP-2.118; its open questions (a) to (c) hold as D-889 to D-891 (Niklas: "Yes to all four, start WP-2.119"). The new GPU test ran again before the merge, 6 of 6 on lavapipe.
 
 ### WP-2.119 Collision with trees, rocks and structures
 
