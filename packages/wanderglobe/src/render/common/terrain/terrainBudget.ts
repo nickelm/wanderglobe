@@ -9,6 +9,7 @@ import type { TileKey } from '../../../core/tiles';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
 import { dataTileFor, TILE_VERTEX_COUNT } from './tileMesh';
 import type { LodSelection } from './quadtree';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /** CPU tile data: heights and materials, eight bytes per sample. */
 export const DATA_TILE_BYTES = TILE_STRIDE * TILE_STRIDE * 8;
@@ -23,8 +24,11 @@ export const MESH_TILE_BYTES = TILE_VERTEX_COUNT * (7 * 3 + 5) * 4;
  * 200 data tiles (deeper meshes share a level-6 data tile).
  */
 export const DATA_SHARE = 0.45;
-/** Default tile memory (MiB; GUI → View → Terrain tiles → Tile memory). */
-export const DEFAULT_TILE_MEMORY_MIB = 600;
+/**
+ * Default tile memory (MiB; GUI → View → Terrain tiles → Tile memory): the ground profile's
+ * (WP-2.138).
+ */
+export const DEFAULT_TILE_MEMORY_MIB = GROUND_PROFILE.budgets.tileMemoryMiB;
 
 export interface WorkingSet {
   meshes: number;

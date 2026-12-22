@@ -5,6 +5,7 @@
  * scene after a frame, and the statistics it summarizes them with.
  */
 import type { WorldScene } from '../../render/world/worldScene';
+import type { LayerName } from '../../profiles/layers';
 import { setSoftForms } from '../../render/common/models/softForms';
 import { enableSagaStudy } from '../../render/world/sagaStudy';
 import { FOREST_PAINT, setForestPaint } from '../../render/world/forest/forestPaint';
@@ -259,13 +260,27 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * kernel's switch, taken where the kernel is built, by `tileTuningFromEnv` in the tools and by
  * `?benchOff=microRelief` in the app; nothing changes in the scene). WP-2.63's: `stamps` (the
  * tiles without the landform stamps, generator 21's ground, switched the same way).
+ *
+ * The profile's layers (WP-2.138, D-814) are switched through `settings.layers`, the one object
+ * the app's URL switches and the debug panel write too: `trees`, `impostors`, `cover`, `grass`,
+ * `buildings`, `bridges`, `roads`, and under their older names `shell` (the layer `canopy`),
+ * `boundaries` (`fieldBoundaries`), `tunnels` (`tunnelInteriors`: the openings' throats with the
+ * bores since WP-2.138) and `paint` (`fineBands`); each profile layer's own name switches it
+ * too (`footpaths`, `terraceFaces`, `settlementDetail` and the rest). A layer switched off lets
+ * go of what it built.
  */
+const layerOff =
+  (name: LayerName) =>
+  (s: WorldScene): void => {
+    s.settings.layers[name].enabled = false;
+  };
+
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
-  shell: (s) => (s.terrain.canopy.enabled.value = 0),
-  trees: (s) => (s.forest.enabled = false),
+  shell: layerOff('canopy'),
+  trees: layerOff('trees'),
   // The impostor tier alone (WP-2.50): the mesh trees end at their band's edge.
-  impostors: (s) => (s.forest.tiers.enabled.value = 0),
+  impostors: layerOff('impostors'),
   canopyPaint: (s) => (s.terrain.canopy.paint.value = 0),
   // WP-2.51's painted light: today's Lambert and no shadow tint (a uniform, no new shaders).
   ramp: (s) => (s.lighting.painted.value = 0),
@@ -312,19 +327,18 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // WP-2.63 (D-311): the tile kernel's landform stamps, switched where the kernel is built
   // (tools/tileTuning.ts, the app's terrainOf); nothing to do in the scene.
   stamps: () => {},
-  cover: (s) => (s.groundCover.enabled = false),
+  cover: layerOff('cover'),
   // The grass carpet (WP-2.49, on by default since D-332).
-  grass: (s) => (s.grass.mode = 'off'),
-  buildings: (s) => (s.structures.enabled = false),
-  bridges: (s) => (s.bridges.enabled = false),
+  grass: layerOff('grass'),
+  buildings: layerOff('buildings'),
+  bridges: layerOff('bridges'),
   // WP-2.64c: the fields' walls, hedges, gates, stiles, cairns and the terraces' stone faces.
-  boundaries: (s) => {
-    if (s.fieldBoundaries) s.fieldBoundaries.enabled = false;
-  },
-  tunnels: (s) => (s.tunnels.enabled = false),
+  boundaries: layerOff('fieldBoundaries'),
+  // The bores and, since WP-2.138, the openings' throats with them (`tunnelInteriors`).
+  tunnels: layerOff('tunnelInteriors'),
   // The cells and portals inside a bore (WP-2.36b): everything drawn from inside, as before.
   portals: (s) => (s.portalCulling = false),
-  roads: (s) => (s.terrain.roadStyle.enabled.value = 0),
+  roads: layerOff('roads'),
   // The road profile near the camera (WP-2.30): roads drawn plain, as before it.
   profile: (s) => (s.terrain.roadStyle.profile.value = 0),
   clouds: (s) => (s.clouds.enabled.value = 0),
@@ -345,7 +359,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   canopyShading: (s) => (s.terrain.canopy.shading.value = 0),
   sparkle: (s) => (s.terrain.land.sparkle.value = 0),
   // WP-2.43b's painted ground: the kit's albedo and normal maps near the camera.
-  paint: (s) => (s.terrain.paint.strength.value = 0),
+  paint: layerOff('fineBands'),
   // WP-2.74's rock in the paint (P-040's switches): every rock the plain gray, no unit lookup
   // (`rockPaint`); or the units' colors without their packages and beds (`banding`).
   rockPaint: (s) => (s.terrain.land.rockPaint.enabled.value = 0),
@@ -362,6 +376,14 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   volumetrics: (s) => {
     if (s.pipeline) s.pipeline.volumetricsEnabled = false;
   },
+  // The profile's layers by their own names, where the bench had none (WP-2.138).
+  canopy: layerOff('canopy'),
+  fieldBoundaries: layerOff('fieldBoundaries'),
+  terraceFaces: layerOff('terraceFaces'),
+  footpaths: layerOff('footpaths'),
+  tunnelInteriors: layerOff('tunnelInteriors'),
+  settlementDetail: layerOff('settlementDetail'),
+  fineBands: layerOff('fineBands'),
 };
 
 /**

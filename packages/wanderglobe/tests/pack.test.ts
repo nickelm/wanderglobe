@@ -63,6 +63,20 @@ describe('the package', () => {
     );
   });
 
+  it('packs no declaration maps', () => {
+    // D-819: the maps would point at src/, which the package does not ship.
+    expect(files.filter((f) => f.endsWith('.map'))).toEqual([]);
+  });
+
+  it('asks for webgpu as an optional peer, not a dependency', () => {
+    // D-817: Dawn's binaries install only for a consumer who asks (the CLI, headless rendering).
+    const m = manifest as unknown as Record<string, Record<string, unknown> | undefined>;
+    expect(m.peerDependencies?.webgpu).toBeDefined();
+    expect(m.peerDependenciesMeta?.webgpu).toEqual({ optional: true });
+    expect(m.dependencies?.webgpu).toBeUndefined();
+    expect(m.optionalDependencies?.webgpu).toBeUndefined();
+  });
+
   it('packs every exports target and the six workers', () => {
     const have = new Set(files);
     const missing: string[] = [];

@@ -79,6 +79,7 @@ import { soften } from '../../common/models/softForms';
 import { LIGHT_FLOATS, LIGHT_KINDS, lightPointMaterial, lightQuad } from './lightPoints';
 import type { BuiltSite, InfraScene } from './infraScene';
 import { castShadows } from '../lighting/objectShadow';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type V3 = Node<'vec3'>;
 
@@ -378,11 +379,11 @@ export class StructureLayer {
   /** Off by default: the map view draws towns as built-up patches on the terrain. */
   enabled = false;
   /** Buildings appear within this distance of the camera (m). */
-  readonly range = uniform(12_000);
+  readonly range = uniform(GROUND_PROFILE.layers.buildings.range[1]);
   /** Buildings shrink away over this last stretch of the range (m). */
   readonly fade = uniform(2500);
   /** Above this height over the ground, no buildings are built or drawn (m). */
-  maxAltitude = 15_000;
+  maxAltitude = GROUND_PROFILE.layers.buildings.ceiling!;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
   private readonly ownBuilds = new BuildScheduler();

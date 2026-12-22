@@ -50,6 +50,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { buildRecess, buildThroat, RECESS_COLOR, THROAT_ROCK } from './openingKit';
 import type { ThroatGeometry } from './openingKit';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type V3 = Node<'vec3'>;
 
@@ -176,9 +177,9 @@ export class OpeningLayer {
   readonly group = new Group();
   enabled = true;
   /** Throats within this distance of the camera are built and drawn (m), as the bores (2.5 km). */
-  range = 2500;
+  range = GROUND_PROFILE.layers.tunnelInteriors.range[1];
   /** Above this height over the ground, none are drawn (m). */
-  maxAltitude = 6000;
+  maxAltitude = GROUND_PROFILE.layers.tunnelInteriors.ceiling!;
   readonly stats = { sites: 0, drawn: 0, triangles: 0 };
   private sites: { site: OpeningSite; plug: number }[] = [];
   private radius = 1;

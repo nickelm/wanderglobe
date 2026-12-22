@@ -93,8 +93,8 @@ describe('the benchmark layer switch', () => {
         terrainLast: false,
         prepass: true,
         singleSided: true,
-        canopy: { enabled: u(), shading: u(), paint: u() },
-        roadStyle: { enabled: u(), profile: u() },
+        canopy: { enabled: u(), shading: u(), paint: u(), near: u(), range: u() },
+        roadStyle: { enabled: u(), profile: u(), paths: u() },
         land: {
           drifts: u(),
           softCover: u(),
@@ -107,12 +107,41 @@ describe('the benchmark layer switch', () => {
         paint: { strength: u() },
         lod: { maxLevel: 12 },
       },
-      forest: { enabled: true, tiers: { enabled: u() } },
-      groundCover: { enabled: true },
-      grass: { mode: 'mix', contrast: u() },
-      structures: { enabled: true },
-      bridges: { enabled: true },
-      tunnels: { enabled: true },
+      forest: {
+        enabled: true,
+        tiers: { enabled: u(), crestRange: u() },
+        meshRange: u(),
+        impostorRange: u(),
+        maxAltitude: 0,
+        clear: () => {},
+      },
+      groundCover: { enabled: true, rangeScale: 1, clear: () => {}, release: () => {} },
+      grass: {
+        mode: 'mix',
+        contrast: u(),
+        enabled: true,
+        rangeScale: 1,
+        maxAltitude: 0,
+        release: () => {},
+      },
+      structures: { enabled: true, range: u(), maxAltitude: 0, clear: () => {} },
+      bridges: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
+      tunnels: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
+      openings: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
+      fieldBoundaries: {
+        enabled: true,
+        range: 0,
+        nearRange: 0,
+        maxAltitude: 0,
+        stoneFaces: false,
+        faceRange: 0,
+        clear: () => {},
+        release: () => {},
+      },
+      cities: { prismRange: 0, kitRange: 0, boxRange: 0, maxAltitude: 0, clear: () => {} },
+      citiesOn: true,
+      builds: { weights: new Map<string, number>() },
+      settings: { layers: null as unknown },
       portalCulling: true,
       clouds: { enabled: u() },
       postEnabled: true,
@@ -123,6 +152,10 @@ describe('the benchmark layer switch', () => {
         casters: { trees: true, buildings: true, cover: true, walker: true },
       },
     };
+    // The profile's layers (WP-2.138): the bench writes `settings.layers`, as the app does.
+    const { sceneLayers } = await import('../src/render/world/sceneLayers');
+    const { GROUND_PROFILE } = await import('../src/profiles/ground');
+    s.settings.layers = sceneLayers(s as never, GROUND_PROFILE.layers);
     expect(switchOff(s as never, 'cover, shell')).toEqual(['cover', 'shell']);
     expect(s.groundCover.enabled).toBe(false);
     expect(s.terrain.canopy.enabled.value).toBe(0);
@@ -172,8 +205,13 @@ describe('the benchmark layer switch', () => {
     expect(s.pipeline.volumetricsEnabled).toBe(false);
     // WP-2.36b's cells and portals.
     expect(s.portalCulling).toBe(false);
-    // The grass carpet, on by default since D-332, switched off as a layer.
-    expect(s.grass.mode).toBe('off');
+    // The grass carpet, on by default since D-332, switched off as a layer (its treatment kept).
+    expect(s.grass.enabled).toBe(false);
+    expect(s.grass.mode).toBe('mix');
+    // Every profile layer is off, through the one object.
+    const layers = s.settings.layers as { current(): Record<string, { enabled: boolean }> };
+    expect(Object.values(layers.current()).filter((l) => l.enabled)).toEqual([]);
+    expect([s.tunnels.enabled, s.openings.enabled, s.citiesOn]).toEqual([false, false, false]);
     const { switchOn } = await import('../src/dev/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);

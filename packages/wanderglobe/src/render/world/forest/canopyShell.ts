@@ -81,6 +81,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainInputs } from '../terrain/terrainInputs';
 import { bumpNormal, exaggeratedNormal } from '../terrain/facets';
 import type { LandShading } from '../terrain/landShading';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /**
  * The shell is cut where it would lie on the ground: under this height (m), or this share of
@@ -123,7 +124,7 @@ export class CanopyStyle {
   /** 0 hides the shell. */
   readonly enabled = uniform(1);
   /** Shell drawn within this distance of the camera (m), flattening over the last `fade`. */
-  readonly range = uniform(12_000);
+  readonly range = uniform(GROUND_PROFILE.layers.canopy.range[1]);
   readonly fade = uniform(3_000);
   /**
    * The old understory (before WP-2.50, `tiers` 0): within this distance the shell sinks to

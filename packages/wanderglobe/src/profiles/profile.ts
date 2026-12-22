@@ -1,0 +1,141 @@
+/**
+ * Engine profiles (P-049, Section 9; D-784, D-794; WP-2.138): a profile names the kind of viewer
+ * the engine serves and sets which domain modules run, the runtime budgets, the ground detail's
+ * layers and a few defaults. It never sets what the world is: no stage of the generator reads a
+ * profile, and `core` and `world` never import this entry (lint). A profile changes when and how
+ * much is computed, never what.
+ *
+ * Renderer-free data: the renderer reads it (`WorldScene`'s `profile` option and
+ * `settings.layers`), and a game may define its own from the published ones (`defineProfile`).
+ */
+import type { LayerPatch, ProfileLayers } from './layers';
+import type { ModuleId } from './registry';
+
+/** The terrain selection's options a profile sets (`LodOptions` but the tests' `cull`). */
+export interface LodBudget {
+  /** Screen-space error a tile may show before it splits (px). */
+  readonly sseThreshold: number;
+  /** The selection's deepest level. */
+  readonly maxLevel: number;
+  /** Relief per meter of vertex spacing, before exaggeration (a typical steep slope). */
+  readonly reliefPerSpacing: number;
+  /** How much of a node's error from its data counts (D-094, D-144). */
+  readonly dataErrorScale: number;
+  /** The geomorph's band in levels. */
+  readonly morphRange: number;
+}
+
+/** Where the terrain loads ahead of the camera. */
+export interface PrefetchBudget {
+  /** The bubble of coarse tiles promoted round the eye's ground point (m; 0: none). */
+  readonly bubble: number;
+  /** The bubble's tile level. */
+  readonly bubbleLevel: number;
+  /** How far ahead along the camera's velocity the selection looks (s). */
+  readonly aheadSeconds: number;
+}
+
+/** A profile's runtime budgets: how much the engine computes, and how far. */
+export interface EngineBudgets {
+  /** The lowest the observer's eye goes over the ground (m). */
+  readonly eyeHeightFloor: number;
+  /** The terrain selection. */
+  readonly lod: LodBudget;
+  /** The finest level the render detail's octaves reach (D-175). */
+  readonly renderDetailLevel: number;
+  /** Tile memory for the terrain's data and meshes (MiB). */
+  readonly tileMemoryMiB: number;
+  /** The world view's main-thread build budget per frame, shared by its layers (ms; D-094). */
+  readonly buildBudgetMs: number;
+  /** The terrain's weight in the shared build budget, beside the layers' shares. */
+  readonly terrainShare: number;
+  /** Loading ahead of the camera. */
+  readonly prefetch: PrefetchBudget;
+  /**
+   * The quality governor's steps down from full quality, in the order it takes them: each names
+   * what gives way (`volumetrics` one level of the clouds' quality, `particles` half the rain
+   * and snow).
+   */
+  readonly governor: readonly GovernorStep[];
+}
+
+/** A step the quality governor takes down (`src/dev/atmosphereSettings.ts` maps it). */
+export type GovernorStep = 'volumetrics' | 'particles';
+
+/** A profile's defaults: the camera's rig and its eye. */
+export interface ProfileDefaults {
+  /** The camera the view starts with. */
+  readonly camera: 'chase' | 'observer';
+  /** The eye's height over the ground at the start (m). */
+  readonly eyeHeight: number;
+}
+
+/** An engine profile: an id, its modules, its budgets, its layers and its defaults. */
+export interface EngineProfile {
+  /** The profile's name (`ground`, or a game's own). */
+  readonly id: string;
+  /** The domain modules that run (the shared core always does). */
+  readonly modules: readonly ModuleId[];
+  readonly budgets: EngineBudgets;
+  /** The ground detail, every layer named (`LAYER_NAMES`). */
+  readonly layers: ProfileLayers;
+  readonly defaults: ProfileDefaults;
+}
+
+/** A change to a profile: any field, the budgets and the layers by part. */
+export interface ProfilePatch {
+  readonly modules?: readonly ModuleId[];
+  readonly budgets?: Partial<
+    Omit<EngineBudgets, 'lod' | 'prefetch'> & {
+      lod: Partial<LodBudget>;
+      prefetch: Partial<PrefetchBudget>;
+    }
+  >;
+  readonly layers?: LayerPatch;
+  readonly defaults?: Partial<ProfileDefaults>;
+}
+
+function freezeDeep<T>(o: T): T {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    for (const v of Object.values(o)) freezeDeep(v);
+    Object.freeze(o);
+  }
+  return o;
+}
+
+/**
+ * A profile of a game's own, from a published one and a change: `defineProfile(GROUND_PROFILE,
+ * 'mounted', { budgets: { prefetch: { aheadSeconds: 6 } } })`. The result is frozen; the base is
+ * left as it is.
+ */
+export function defineProfile(
+  base: EngineProfile,
+  id: string,
+  patch: ProfilePatch = {},
+): EngineProfile {
+  const b = patch.budgets ?? {};
+  const layers = { ...base.layers } as Record<string, unknown>;
+  for (const [name, change] of Object.entries(patch.layers ?? {})) {
+    const was = base.layers[name as keyof ProfileLayers];
+    if (!was) throw new RangeError(`defineProfile: no layer named "${name}"`);
+    layers[name] = { ...was, ...change };
+  }
+  return freezeDeep({
+    id,
+    modules: [...(patch.modules ?? base.modules)],
+    budgets: {
+      ...base.budgets,
+      ...b,
+      lod: { ...base.budgets.lod, ...b.lod },
+      prefetch: { ...base.budgets.prefetch, ...b.prefetch },
+      governor: [...(b.governor ?? base.budgets.governor)],
+    },
+    layers: layers as unknown as ProfileLayers,
+    defaults: { ...base.defaults, ...patch.defaults },
+  });
+}
+
+/** @internal Freezes a published profile. */
+export function publishProfile(p: EngineProfile): EngineProfile {
+  return freezeDeep(p);
+}

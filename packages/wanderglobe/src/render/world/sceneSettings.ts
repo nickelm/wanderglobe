@@ -23,10 +23,10 @@ import { setObjectShadows } from './lighting/objectShadow';
 import type { ObjectShadow } from './lighting/objectShadow';
 import { RENDER_DETAIL } from '../common/terrain/tileMesh';
 import { SEGMENT_LIST_LEVELS } from '../common/water/riverTables';
-import { DEFAULT_LOD } from '../common/terrain/quadtree';
-import { DEFAULT_TILE_MEMORY_MIB } from '../common/terrain/terrainBudget';
-import { FOREST_TIERS } from './forest/impostorMaterial';
+import { GROUND_PROFILE } from '../../profiles/ground';
+import type { EngineProfile } from '../../profiles/profile';
 import { CROWN_SPACING, OPEN_SPACING } from './forest/forestLayer';
+import type { SceneLayers } from './sceneLayers';
 
 /** The scene's parts the settings reach. */
 interface SettingsHost {
@@ -35,7 +35,25 @@ interface SettingsHost {
 }
 
 export class WorldSceneSettings {
+  private sceneLayers: SceneLayers | null = null;
+
   constructor(private readonly host: SettingsHost) {}
+
+  /**
+   * The ground detail's layers (WP-2.138, D-814): `layers.grass.enabled = false`,
+   * `layers.trees.range = [0, 150]`, `layers.apply(profile.layers)`, `layers.off('cover,grass')`.
+   * Read from the scene's profile at first; the benchmark's `?benchOff=`, the app's URL switches
+   * and the debug panel write the same object.
+   */
+  get layers(): SceneLayers {
+    if (!this.sceneLayers) throw new Error('WorldSceneSettings: the scene has no layers yet');
+    return this.sceneLayers;
+  }
+
+  /** @internal The scene hands its layers over once it has built them. */
+  attachLayers(layers: SceneLayers): void {
+    this.sceneLayers = layers;
+  }
 
   /** The forest's paint (WP-2.54a): the parts on (bark, leaves, light, floor); true all, false none. */
   get forestPaint(): ForestPaintPart[] {
@@ -116,24 +134,30 @@ export class WorldSceneSettings {
 }
 
 /**
- * The world view's starting budgets and ranges, for a panel's defaults (WP-2.136; WP-2.138
- * gathers them into the ground profile): the selection's error threshold (px), the tile memory
- * (MiB), the tree meshes' and impostors' ranges (m) and the forest's spacings (m). Read when
- * called, as the constants stand.
+ * The world view's starting budgets and ranges, for a panel's defaults (WP-2.136), from a profile
+ * (WP-2.138; the ground profile by default): the selection's error threshold (px), the tile
+ * memory (MiB), the build budget (ms), the tree meshes', impostors' and canopy shell's ranges (m)
+ * and the forest's spacings (m).
  */
-export function worldSceneDefaults(): {
+export function worldSceneDefaults(profile: EngineProfile = GROUND_PROFILE): {
   sseThreshold: number;
   tileMemoryMiB: number;
+  buildBudgetMs: number;
   treeRange: number;
   impostorRange: number;
+  canopyRange: number;
   crownSpacing: number;
   openSpacing: number;
 } {
+  const b = profile.budgets;
+  const l = profile.layers;
   return {
-    sseThreshold: DEFAULT_LOD.sseThreshold,
-    tileMemoryMiB: DEFAULT_TILE_MEMORY_MIB,
-    treeRange: FOREST_TIERS.meshRange,
-    impostorRange: FOREST_TIERS.impostorRange,
+    sseThreshold: b.lod.sseThreshold,
+    tileMemoryMiB: b.tileMemoryMiB,
+    buildBudgetMs: b.buildBudgetMs,
+    treeRange: l.trees.range[1],
+    impostorRange: l.impostors.range[1],
+    canopyRange: l.canopy.range[1],
     crownSpacing: CROWN_SPACING,
     openSpacing: OPEN_SPACING,
   };

@@ -44,6 +44,7 @@ import { cubeFaceUvToDirection } from '../../../core/coords';
 import type { TileKey } from '../../../core/tiles';
 import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /** Mesh segments per tile edge (vertices every 4 samples). */
 export const TILE_SEGMENTS = 64;
@@ -81,18 +82,8 @@ export interface LodOptions {
   cull: boolean;
 }
 
-export const DEFAULT_LOD: LodOptions = {
-  sseThreshold: 2,
-  // 3 m between vertices at R = 500 km (WP-2.14c; 9 before, which `?cdlod=0`'s meshes keep).
-  maxLevel: 12,
-  reliefPerSpacing: 0.05,
-  // The data's error is the worst gap in the node against samples four times finer: about ten
-  // times the fixed share at the median node on seed 1983 (WP-2.13a), so a twentieth of it
-  // refines the roughest quarter of nodes and leaves the rest at the fixed error (D-144).
-  dataErrorScale: 0.05,
-  morphRange: 2,
-  cull: true,
-};
+/** The ground profile's selection (WP-2.138: its values live in `GROUND_PROFILE.budgets.lod`). */
+export const DEFAULT_LOD: LodOptions = { ...GROUND_PROFILE.budgets.lod, cull: true };
 
 /**
  * A node's geometric error from its data (m, displayed heights, before exaggeration): the page

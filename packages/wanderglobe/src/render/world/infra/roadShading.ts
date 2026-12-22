@@ -116,6 +116,11 @@ export class RoadStyle {
   readonly lights = uniform(1);
   /** 1 draws the road profile near the camera (WP-2.30); 0 the plain roads as before. */
   readonly profile = uniform(1);
+  /**
+   * 1 paints the paths' marks (WP-2.6); 0 reads none of a tile's paths, so their loop does no
+   * work (the profile's `footpaths` layer, WP-2.138).
+   */
+  readonly paths = uniform(1);
 }
 
 /**

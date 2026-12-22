@@ -96,6 +96,22 @@ const IMPORTS: [string, string, boolean][] = [
   [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/reference', true],
   [`${N}/src/app/x.ts`, '../../../../packages/wanderglobe/src/world/worldStore', false],
   [`${N}/tests/x.test.ts`, '@nickelm/wanderglobe/testing/weatherWorld', true],
+  // engine profiles (WP-2.138, D-794): renderer-free data that core and world never read
+  [`${E}/src/core/x.ts`, '../profiles', false],
+  [`${E}/src/world/x.ts`, '../profiles/ground', false],
+  [`${E}/src/world/settlements/x.ts`, '../../profiles', false],
+  [`${E}/src/world/gpu/x.ts`, '../../profiles/layers', false],
+  [`${E}/src/profiles/x.ts`, '../render/world/worldScene', false],
+  [`${E}/src/profiles/x.ts`, '../render/common/terrain/quadtree', false],
+  [`${E}/src/profiles/x.ts`, '../world/worldStore', false],
+  [`${E}/src/profiles/x.ts`, '../core/units', false],
+  [`${E}/src/profiles/x.ts`, 'three/webgpu', false],
+  [`${E}/src/profiles/x.ts`, '../engine/engine', false],
+  [`${E}/src/profiles/x.ts`, './ground', true],
+  [`${E}/src/render/x.ts`, '../profiles', true],
+  [`${E}/src/dev/x.ts`, '../profiles/ground', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/profiles', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/profiles/ground', false],
 ];
 
 describe('layering rules', () => {

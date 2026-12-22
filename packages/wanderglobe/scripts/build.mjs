@@ -10,7 +10,7 @@
  *   fonts stay in `assets/fonts/`, which `new URL('../../../../assets/fonts/…', import.meta.url)`
  *   reaches from `dist/` as from `src/`. `tests/helpers/` builds into `dist/testing/` (the
  *   `/testing/*` entry); the bench paths' JSON into `dist/dev/bench/paths/`.
- * - **Declarations** by `tsc --emitDeclarationOnly` with declaration maps (`tsconfig.build.json`),
+ * - **Declarations** by `tsc --emitDeclarationOnly`, without maps (D-819; `tsconfig.build.json`),
  *   moved into the same layout, their relative specifiers given the `.js` extension the
  *   JavaScript has, so `moduleResolution` `bundler` and `nodenext` both read them.
  * - **CSS**: `src/dev/style.css` copied to `dist/dev/style.css`; the pages' `import '../style.css'`
@@ -155,34 +155,25 @@ function buildTypes() {
   execFileSync(process.execPath, [tsc, '-p', join(root, 'tsconfig.build.json')], {
     stdio: 'inherit',
   });
-  // Move each declaration (and its map) to the JavaScript's place.
+  // Move each declaration to the JavaScript's place (no declaration maps: the package ships no
+  // source for them to point at, D-819).
   const moved = new Map();
   const sources = new Set();
   const files = walk(tmp);
   for (const file of files) {
     const rel = posix(relative(tmp, file));
-    const m = /^(.*)\.d\.ts(\.map)?$/.exec(rel);
+    const m = /^(.*)\.d\.ts$/.exec(rel);
     if (!m) continue;
     let target;
     try {
-      target = join(dist, `${outputName(m[1])}.d.ts${m[2] ?? ''}`);
+      target = join(dist, `${outputName(m[1])}.d.ts`);
     } catch {
       continue; // a module outside the published layout (none expected)
     }
     mkdirSync(dirname(target), { recursive: true });
-    if (m[2]) {
-      // The map's sources point back at the TypeScript in the repository.
-      const map = JSON.parse(readFileSync(file, 'utf8'));
-      map.sources = map.sources.map((s) =>
-        posix(relative(dirname(target), resolve(dirname(file), s))),
-      );
-      map.file = `${outputName(m[1]).split('/').pop()}.d.ts`;
-      writeFileSync(target, JSON.stringify(map));
-    } else {
-      renameSync(file, target);
-      moved.set(target, m[1]);
-      sources.add(m[1]);
-    }
+    renameSync(file, target);
+    moved.set(target, m[1]);
+    sources.add(m[1]);
   }
   rmSync(tmp, { recursive: true, force: true });
   // Relative specifiers: the layout moved some modules, and Node's resolution wants extensions.

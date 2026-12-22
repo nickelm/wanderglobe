@@ -79,7 +79,6 @@ import { MAX_TILE_LEVEL, TILE_TEXELS, tileForDirection, tileKeyString } from '..
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
-import { FIELD_BOUNDARY } from '../../../world/farmland';
 import { CANOPY_THRESHOLD } from '../../../world/canopy';
 import type { BoundedCell } from '../../../world/farmland';
 import type { TerraceFlight } from '../../../world/edits/terrace';
@@ -117,6 +116,7 @@ import { dryStone, lineNoise, turf, woodGrain } from './boundaryPaint';
 import { terraceFace } from './terraceFaces';
 
 import type { FaceGeometry, FaceSampler } from './terraceFaces';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /**
  * The forest's density from which a boundary stops: the canopy's threshold less a margin, so
@@ -386,22 +386,22 @@ interface FaceJob {
 
 export class FieldBoundaryLayer {
   readonly group = new Group();
-  enabled: boolean = FIELD_BOUNDARY.enabled;
+  enabled: boolean = GROUND_PROFILE.layers.fieldBoundaries.enabled;
   /** The far strip reaches this far (m); the near kit `nearRange`. */
-  range = 1500;
-  nearRange = 450;
+  range = GROUND_PROFILE.layers.fieldBoundaries.range[1];
+  nearRange = GROUND_PROFILE.layers.fieldBoundaries.bands!.near!;
   /**
    * The stone faces of the terraces' risers within this distance (m), when `stoneFaces` is on. Off by
    * default (D-772): draped on the ramp they drew as jagged gray patches where the terrain's mesh
    * cut through them, the hard-edged look Niklas ruled out; `?terraceFaces=1` draws them.
    */
-  faceRange = 1100;
-  stoneFaces = false;
+  faceRange = GROUND_PROFILE.layers.terraceFaces.range[1];
+  stoneFaces = GROUND_PROFILE.layers.terraceFaces.enabled;
   /** The far strip shrinks into the ground over its last stretch (m). */
   readonly fade = uniform(200);
-  private readonly rangeU = uniform(1500);
-  private readonly nearU = uniform(450);
-  maxAltitude = 2500;
+  private readonly rangeU = uniform(GROUND_PROFILE.layers.fieldBoundaries.range[1]);
+  private readonly nearU = uniform(GROUND_PROFILE.layers.fieldBoundaries.bands!.near!);
+  maxAltitude = GROUND_PROFILE.layers.fieldBoundaries.ceiling!;
   /** The most main-thread time a frame spends writing instances into the pools (ms). */
   uploadMs = 0.3;
   /** The world view's shared build budget; null: one of its own, `buildBudgetMs`. */
@@ -1255,6 +1255,24 @@ export class FieldBoundaryLayer {
     this.cells.clear();
     this.faces.clear();
     this.facesDirty = true;
+  }
+
+  /**
+   * Lets go of what the layer built (WP-2.138, a layer switched off): the chunks, the pools'
+   * instances and their GPU buffers, the terraces' faces. The pools keep their models; three
+   * uploads their buffers again when they are next drawn.
+   */
+  release(): void {
+    this.clear();
+    for (const m of this.meshes) {
+      m.visible = false;
+      m.geometry.dispose();
+    }
+    if (this.faceMesh) {
+      this.group.remove(this.faceMesh);
+      this.faceMesh.geometry.dispose();
+      this.faceMesh = null;
+    }
   }
 
   dispose(): void {

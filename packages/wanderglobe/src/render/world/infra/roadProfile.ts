@@ -24,6 +24,7 @@
  */
 import { RoadSurface } from '../../../world/graph/graph';
 import type { CoverKind } from '../../../world/groundCover';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 /** A cart's gauge (m): the distance between a pair of ruts' middles. */
 export const GAUGE = 1.4;
@@ -147,7 +148,10 @@ export const PROFILE_TABLE: readonly RoadProfile[] = [
 ];
 
 /** The profile fades out between these distances from the camera (m): beyond, roads are as before. */
-export const PROFILE_RANGE = [1500, 2000] as const;
+export const PROFILE_RANGE = [
+  GROUND_PROFILE.layers.roads.bands!.profileFrom!,
+  GROUND_PROFILE.layers.roads.bands!.profileTo!,
+] as const;
 
 /**
  * The narrowest the median gets along a road, as a share of its widest (the shader varies it

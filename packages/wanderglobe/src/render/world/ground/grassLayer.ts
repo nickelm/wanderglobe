@@ -116,6 +116,7 @@ import { wrapWave } from '../terrain/snowDepth';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { PAINT_LAYER } from '../../../workers/paintKit';
 import type { CoverAir } from './groundCoverLayer';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -339,6 +340,15 @@ export class GrassLayer {
   readonly group = new Group();
   /** The treatment drawn; 'off' draws nothing. The mix by default (D-332). */
   mode: GrassMode = DEFAULT_GRASS;
+  /**
+   * The profile's switch (WP-2.138, `settings.layers.grass`): off, nothing is built or drawn and
+   * `release` has let go of the meshes.
+   */
+  enabled = GROUND_PROFILE.layers.grass.enabled;
+  /** The treatments' ranges times this: the profile's range over the default's (1). */
+  rangeScale = 1;
+  /** Above this height over the ground the carpet is not drawn (m; the profile's ceiling). */
+  maxAltitude = GROUND_PROFILE.layers.grass.ceiling!;
   /** The carpet's kinds by climate (heather, scrub, tufts on rock): 1 on, 0 grass alone. */
   readonly kinds = uniform(1);
   /** The blades' tip contrast: 0 the study's ramp, 1 the default (D-332); see TIP_CONTRAST. */
@@ -437,7 +447,11 @@ export class GrassLayer {
   ): void {
     const opts = this.terrain.meshOptions();
     const show =
-      this.mode !== 'off' && opts !== null && opts.mode === 'biome' && heightAboveGround < 60;
+      this.enabled &&
+      this.mode !== 'off' &&
+      opts !== null &&
+      opts.mode === 'biome' &&
+      heightAboveGround < this.maxAltitude;
     this.group.visible = show;
     if (!show) {
       // Hidden: nothing drawn, and the field is built afresh when it shows again.
@@ -450,7 +464,10 @@ export class GrassLayer {
     const f0 = performance.now();
     this.materials ??= { clump: this.clumpMaterial(), shell: this.shellMaterial() };
     this.kernel ??= this.rootKernel();
-    const t = GRASS_TREATMENTS[this.mode as Exclude<GrassMode, 'off'>];
+    const t0 = GRASS_TREATMENTS[this.mode as Exclude<GrassMode, 'off'>];
+    // The profile's range (WP-2.138): the treatment's own at a scale of 1.
+    const s = this.rangeScale;
+    const t = s === 1 ? t0 : { ...t0, clumps: t0.clumps * s, shells: t0.shells * s };
     const R = opts.radius;
     this.u.radius.value = R;
     const ground = eye
@@ -1239,6 +1256,27 @@ export class GrassLayer {
       return L.applyAerial(lit, apIn as V3, apTr as V3);
     })();
     return m;
+  }
+
+  /**
+   * Lets go of what the carpet built (WP-2.138, a layer switched off): the field and the clumps'
+   * and shells' meshes; the next frame it shows builds them afresh.
+   */
+  release(): void {
+    this.built = 'off';
+    this.field = null;
+    this.gpuAnchor = null;
+    this.shellsFilled = false;
+    for (const mesh of [this.clumps, this.shells]) {
+      if (!mesh) continue;
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    this.clumps = null;
+    this.shells = null;
+    this.stats.clumps = 0;
+    this.stats.shellTriangles = 0;
+    this.stats.triangles = 0;
   }
 
   dispose(): void {

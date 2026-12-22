@@ -373,6 +373,30 @@
   type BodySpec
   type BodyStep
   KinematicBody
+@nickelm/wanderglobe/profiles
+  ENGINE_MODULES
+  type EngineBudgets
+  type EngineProfile
+  GROUND_PROFILE
+  type GovernorStep
+  LAYER_ALIASES
+  LAYER_NAMES
+  type LayerBudget
+  type LayerName
+  type LayerPatch
+  type LodBudget
+  MODULE_IDS
+  type ModuleId
+  type ModuleInfo
+  type PrefetchBudget
+  type ProfileDefaults
+  type ProfileLayers
+  type ProfilePatch
+  defineProfile
+  isLayerName
+  isModuleId
+  layerNamed
+  parseLayerList
 @nickelm/wanderglobe/render
   BOOST
   BuildScheduler
@@ -385,6 +409,7 @@
   type GrassMode
   type InfraLayer
   InfraScene
+  type LayerHandle
   MAP_FLOOR
   MapInset
   OBSERVER_MIN_HEIGHT
@@ -401,6 +426,7 @@
   type RenderScaleSetting
   type RequiredLimits
   SHADOW_CASTERS
+  type SceneLayers
   type ShadowCaster
   type ShownWorld
   type TileViewMode

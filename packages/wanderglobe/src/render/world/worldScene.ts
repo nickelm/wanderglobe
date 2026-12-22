@@ -70,6 +70,11 @@ import type { MouthView } from './infra/portalCells';
 import type { InfraScene } from './infra/infraScene';
 import { PostPipeline } from './post/postPipeline';
 import { WorldSceneSettings } from './sceneSettings';
+import { sceneLayers } from './sceneLayers';
+import { RENDER_DETAIL } from '../common/terrain/tileMesh';
+import { DEFAULT_TILE_MEMORY_MIB } from '../common/terrain/terrainBudget';
+import { GROUND_PROFILE } from '../../profiles/ground';
+import type { EngineProfile } from '../../profiles/profile';
 import type { WeatherView } from '../../world/weather/frame';
 
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
@@ -88,6 +93,12 @@ export interface WorldSceneOptions {
   grid: CubeGrid;
   /** Attach mouse and keyboard input to the canvas (default true; off for headless renders). */
   input?: boolean;
+  /**
+   * The engine profile whose budgets and layers the view takes (WP-2.138; the ground profile by
+   * default). The render detail's finest level it sets is module-wide, as
+   * `settings.renderDetailLevel` is.
+   */
+  profile?: EngineProfile;
 }
 
 /**
@@ -100,6 +111,8 @@ export function wetnessStep(effectDt: number, gameStep: number): number {
 }
 
 export class WorldScene {
+  /** The engine profile the view was made with (`WorldSceneOptions.profile`). */
+  readonly profile: EngineProfile;
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
   /** The free (debug) camera. */
@@ -393,6 +406,20 @@ export class WorldScene {
       this.pipeline.overlay.add(this.precipitation.group, this.lightning.group);
     }
     this.inputEnabled = options.input !== false;
+    // The profile's budgets and layers (WP-2.138): under the ground profile each value written
+    // is the one its module already held.
+    const profile = (this.profile = options.profile ?? GROUND_PROFILE);
+    const b = profile.budgets;
+    this.terrain.lod = { ...b.lod, cull: true };
+    // The terrain's caches start at the ground profile's tile memory; another is set here (the
+    // setter's product may differ from the caches' first in the last bit).
+    if (b.tileMemoryMiB !== DEFAULT_TILE_MEMORY_MIB) this.terrain.budgetMiB = b.tileMemoryMiB;
+    this.terrain.prefetch.bubble = b.prefetch.bubble;
+    this.terrain.prefetch.aheadSeconds = b.prefetch.aheadSeconds;
+    this.builds.budgetMs = b.buildBudgetMs;
+    this.builds.weights.set('terrain', b.terrainShare);
+    RENDER_DETAIL.finestLevel = b.renderDetailLevel;
+    this.settings.attachLayers(sceneLayers(this, profile.layers));
   }
 
   /**

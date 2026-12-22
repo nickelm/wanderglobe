@@ -297,7 +297,7 @@ async function main(): Promise<void> {
     geomorph: true,
     sse: sceneDefaults.sseThreshold,
     tileMemory: sceneDefaults.tileMemoryMiB,
-    buildBudget: 8,
+    buildBudget: sceneDefaults.buildBudgetMs,
     prefetch: true,
     trees: true,
     groundCover: true,
@@ -306,7 +306,7 @@ async function main(): Promise<void> {
     crownSpacing: spacingParam(query.get('crowns'), sceneDefaults.crownSpacing, 8, 14),
     openSpacing: spacingParam(query.get('open'), sceneDefaults.openSpacing, 12, 24),
     canopyShell: true,
-    canopyRange: 12,
+    canopyRange: sceneDefaults.canopyRange / KM,
     buildings: true,
     softForms: parseSoftForms(query.get('softForms')),
     nightLights: 1,
@@ -423,10 +423,20 @@ async function main(): Promise<void> {
   if (query.has('prepassSlope')) globe.terrain.prepassSlope = Number(query.get('prepassSlope'));
   if (query.has('prepassUnits')) globe.terrain.prepassUnits = Number(query.get('prepassUnits'));
   globe.terrain.singleSided = query.get('singleSided') !== '0';
-  // WP-2.64c: the fields' walls, hedges, gates, stiles, cairns and the terraces' stone faces.
-  globe.fieldBoundaries.enabled = query.get('boundaries') !== '0';
-  // The terraces' draped stone faces, off by default (D-772).
-  globe.fieldBoundaries.stoneFaces = query.get('terraceFaces') === '1';
+  // The profile's layers (WP-2.138, D-814): the URL switches write `settings.layers`, the object
+  // the bench's ?benchOff= and the debug panel write too. WP-2.64c: the fields' walls, hedges,
+  // gates, stiles, cairns (?boundaries=0); the terraces' draped stone faces, off by default
+  // (D-772; ?terraceFaces=1); ?layersOff=grass,cover (or `all`) switches any layer off.
+  const layers = globe.settings.layers;
+  layers.fieldBoundaries.enabled = query.get('boundaries') !== '0';
+  layers.terraceFaces.enabled = query.get('terraceFaces') === '1';
+  if (query.has('layersOff')) {
+    try {
+      layers.off(query.get('layersOff'));
+    } catch (err) {
+      console.warn(err);
+    }
+  }
   if (query.get('lists') === 'old') globe.settings.segmentLists = 'old';
   const audio = new WeatherAudio();
   audio.attach();
@@ -1239,14 +1249,19 @@ async function main(): Promise<void> {
       globe.terrain.budgetMiB = v.tileMemory;
       globe.builds.budgetMs = v.buildBudget;
       globe.terrain.prefetch.enabled = v.prefetch;
-      globe.forest.enabled = v.trees;
-      globe.groundCover.enabled = v.groundCover;
-      globe.forest.meshRange.value = v.treeRange * KM;
-      globe.forest.impostorRange.value = Math.max(v.edgeTreeRange, v.treeRange) * KM;
+      // The panel's layers write the profile's (`settings.layers`, WP-2.138).
+      const layers = globe.settings.layers;
+      layers.trees.enabled = v.trees;
+      layers.cover.enabled = v.groundCover;
+      layers.trees.range = [layers.trees.range[0], v.treeRange * KM];
+      layers.impostors.range = [
+        layers.impostors.range[0],
+        Math.max(v.edgeTreeRange, v.treeRange) * KM,
+      ];
       globe.forest.setSpacing(v.crownSpacing, v.openSpacing);
-      globe.terrain.canopy.enabled.value = v.canopyShell ? 1 : 0;
-      globe.terrain.canopy.range.value = v.canopyRange * KM;
-      globe.structures.enabled = v.buildings;
+      layers.canopy.enabled = v.canopyShell;
+      layers.canopy.range = [layers.canopy.range[0], v.canopyRange * KM];
+      layers.buildings.enabled = v.buildings;
       globe.settings.softForms = v.softForms;
       globe.structures.lightBrightness.value = v.nightLights;
       renderScale.targetMs = 1000 / v.targetFps;
