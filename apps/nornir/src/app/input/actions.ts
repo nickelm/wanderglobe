@@ -114,7 +114,17 @@ const COMBAT_KEYS: readonly CombatKey[] = [
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {
   ground: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'freeCamera', 'map', 'places', 'hud', 'copyView'],
   air: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
-  swim: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
+  swim: [
+    ...MOVEMENT,
+    ...COMBAT_KEYS,
+    'jump',
+    'descend',
+    'freeCamera',
+    'map',
+    'places',
+    'hud',
+    'copyView',
+  ],
   freeCamera: [
     'moveForward',
     'moveBack',

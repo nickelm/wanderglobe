@@ -6,3 +6,4 @@ export { Wolf, WolfPack, Wolves } from './wolves';
 export type { RestActivity, WolfEvent, WolfObstacles, WolfState, WolvesOptions } from './wolves';
 export { WOLVES } from './numbers';
 export type { WolfNumbers } from './numbers';
+export { followNight } from './night';
