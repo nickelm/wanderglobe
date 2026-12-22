@@ -175,6 +175,8 @@ Amended 2026-12-22 (D-868, D-870). WP-2.138a and WP-2.130 are signed off. **Worl
 
 Amended 2026-12-22 (D-892, D-893), after WP-2.118's sign-off. The game of flight waits until after the holidays, so its packages move behind the engine work the slice needs. **World track:** WP-2.145, WP-2.15, WP-2.32, WP-2.123, WP-2.124 and the engine half of WP-2.120, then WP-2.138b, WP-2.144 and WP-2.139 to WP-2.141. **Game track:** WP-2.119 in its slot, beside WP-2.145 (an exception to D-812, as WP-2.118 was); then WP-2.122, then WP-2.125 onward.
 
+Amended 2026-12-22 (D-936, D-940), after WP-2.119's sign-off. **World track:** WP-2.15a, WP-2.151, WP-2.15b, then as above; WP-2.152 when it fits. **Game track:** WP-2.122 in build. Another session builds the player character system on `claude/dazzling-bohr-upjos0` under the ids it reserved.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -2557,6 +2559,8 @@ Engine, on WP-2.115 and WP-2.118. P-047's collision package, which also closes `
 
 **Open questions** (recommendations): (a) **The way onto a deck that stands over the ground.** Rope bridges' landings stand up to more than 5 m over the bank and nothing drawn leads up to them; the body climbs a ramp that is not drawn. Recommendation: accept it now, and draw steps along the same line in a small follow-up. (b) **Shrubs** are of the step class (D-557), a tuft 0.25 m high that a body steps through whatever the shrub's size. Recommendation: keep it, and judge it in WP-2.122's play. (c) **Field walls and hedges** are the next records worth having. Recommendation: with WP-2.33's rendering, not before the slice. (d) **The grass carpet's wall-clock budget** makes stills depend on the machine's load. Recommendation: let the render preview lift it, in a change of its own. (e) **The ground over a mouth's paving** (above) hides a body's legs. Recommendation: a small package of its own on the terrain side, which first counts the mouths that have it, before the slice sends a player through one.
 
+**Signed off** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."); the open questions hold as D-936 to D-940, and the proposed wording for `CLAUDE.md` as D-941. Before the merge the agreement test ran again, 4 of 4 on lavapipe, and the eight forest views rendered the same to the pixel on `main` and on the branch with the grass carpet off (`OFF=grass GRAIN=0`, 448 × 256). The G14 run is owed (`TODO.md`, Known Gaps).
+
 ### WP-2.120 The `EntityLayer` and Nornir's character: the model, the rig and the first animation milestone
 
 Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first, on the reference mannequin). The engine's part: P-047's `EntityLayer`, which takes a game's meshes, rigid or skinned and animated, and draws them inside the world's lighting, fog, atmosphere and shadows, with a skinned material path, the bone upload and culling by distance, camera-relative (Rule 4); the reference mannequin (D-683) drawn through it as its first user. Nornir's part: a Quaternius humanoid (Universal Base Characters) on the Universal Animation Library's rig, loaded with `GLTFLoader` through `import.meta.env.BASE_URL` (Rule 8) and drawn through the `EntityLayer`. The first milestone of the animation proposal (P-020 on `claude/sharp-ride-ewbj3d`, renumbered when it lands): a locomotion blend tree over speed and direction with footfall-synced phases (idle, walk, run, sidestep, backpedal), jump (takeoff, rise, fall, land scaled by impact speed), idle with a fidget, a basic attack, a hit flinch and a death; a simple swim stroke. Every asset listed with source, version and license text in `apps/nornir/assets/PROVENANCE.md`, the license read from the creator's page. Clocks on real time, never world time. D-697, D-698.
@@ -2619,6 +2623,18 @@ The proving page (`src/app/proving/`): `cameras.ts` (`ProvingCameras`, with the 
 Nornir, on WP-2.115, WP-2.118 and WP-2.119. Nornir's `CharacterController`, cut by WP-2.115 and moving on `KinematicBody`, grows: D-090's speeds (walk 2.5, run 9, swim 4 m/s); climb up to 40° along the move, stand to 46° over the footprint's full gradient, slide above it down the fall line (capped at 8 m/s, 20% steering) until under 43°, the slope read on the surface the feet stand on, snow included; uphill the run speed scaled by Tobler's factor normalized to flat ground, never under 40%; a 0.35 m step only onto climbable ground; a 1.5 m jump (today's) only from climbable ground; collisions with the obstacles; surface swimming above 1.1 m of water, the body's floor in water the bed, the fords' stones floors, climbing out by the slope rule; fall damage from `KinematicBody`'s impact speed (none under 9.9 m/s, the 5 m it equals; lethal at 20.8 m/s, 22 m; linear in v² between; water of the swim depth catches). The trouble log in the development build: stuck, a slide that starts on a path, a block where the ground draws walkable, a fall through, a lift over 0.5 m (stuck is not counted in a fight); each with a `?goto=` link that puts the body there, exported as a JSON download that `appendReviewPlace` merges into the review places (`wanderglobe/dev`). D-700, D-701, D-702, D-715.
 
 **Done when:** tests on synthetic ground show the three slope bands and the slide's hysteresis, the step rule against a staircase of boulders, the jump rule against a wall, the slide's speed cap and the fall curve; the character crosses a river and a lake and climbs out on a bank without sticking (WP-2.26's criterion); a walk of 10 minutes off-road on seed 1983 in the browser with its trouble log handed over as review places.
+
+### WP-2.151 The ground over the tunnel mouths' paving
+
+World track, right after WP-2.15a (D-940). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
+
+**Done when:** the count is zero on the three seeds, before and after handed over; the worst mouths render before and after, with a body on the paving; no gap opens between the paving and the ground; roads and portals keep their shape.
+
+### WP-2.152 Steps up to the rope bridges' landings
+
+World track, when it fits (D-936). Steps or a stair in the bridge kit's timber, along the ramp a body already climbs to a landing that stands over the bank.
+
+**Done when:** every rope bridge of seed 1983 whose landing stands more than a step over the bank has steps drawn within a step's height of the ramp the body climbs.
 
 ### WP-2.123 The walkability field and the reachability query
 
