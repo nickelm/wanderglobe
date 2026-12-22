@@ -58,6 +58,10 @@ import { buildingColliders } from '../src/world/settlements/colliders';
 import { packPlan } from '../src/world/settlements/pack';
 import { planSettlement } from '../src/world/settlements/plan';
 import { Style, Tier } from '../src/world/settlements/types';
+import { pavedFloor } from '../src/render/world/infra/tunnelKit';
+import { pavedKerb } from '../src/world/structures/paving';
+import { topAt } from '../src/world/obstacles/solid';
+import type { PlanPoint } from '../src/world/obstacles/solid';
 import { FORD, placeBridge } from '../src/world/structures/bridges';
 import type { BridgeLine, BridgeStyle } from '../src/world/structures/bridges';
 import { placeRetainingWall } from '../src/world/structures/retainingWalls';
@@ -474,6 +478,33 @@ describe('a tunnel’s mouth and a retaining wall', () => {
       }
       expect(left).toBeLessThan(0.1);
       expect(layered.at(b.spot, b.height, 0.1)!.ceiling).toBeLessThan(b.height + 12);
+      // The kerbs met are the kerbs drawn: the drawn tops' corners lie on the solids' tops.
+      const kerbs: Solid[] = [];
+      kerbSolids(t, R, (q) => kerbs.push(q));
+      const p: PlanPoint = { u: 0, v: 0 };
+      let corners = 0;
+      for (const end of [0, 1] as const) {
+        const ap = t.approaches[end];
+        const { K } = pavedKerb(t, ap?.halfWidth ?? 0, ap !== null);
+        for (const tri of pavedFloor(t, t.portals[end], end === 0 ? 1 : -1, ap, R, 0))
+          tri.q.forEach(([, , v], i) => {
+            if (Math.abs(v - K) > 1e-6) return;
+            const d = tri.p[i]!.clone();
+            const h = d.length() - R;
+            d.normalize();
+            corners++;
+            const on = kerbs.some((q) => {
+              planOf(q, d, R, p);
+              return (
+                Math.abs(p.u) < q.halfLength + 0.05 &&
+                Math.abs(p.v) < q.halfWidth + 0.05 &&
+                Math.abs(topAt(q, p.u) - h) < 0.05
+              );
+            });
+            expect(on).toBe(true);
+          });
+      }
+      expect(corners).toBeGreaterThan(20);
       // Sideways on the paving: the kerb.
       const s = face - reach / 2;
       const [mx, my] = along(s);

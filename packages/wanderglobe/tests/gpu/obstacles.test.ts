@@ -307,10 +307,11 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
             !drawn.some((it) => it.what === s.what && it.at.distanceTo(s.at) * R < 3),
         );
         expect(astray.length, `${which}: a record without a thing drawn`).toBe(0);
-        const trunks = records.filter(
-          (s) => s.what === 'tree' && s.at.distanceTo(spot) * R < REACH,
+        // A trunk may stand a hand's breadth off its foot, so the rim is left out.
+        const spare = [...free].filter(
+          (s) => s.what === 'tree' && s.at.distanceTo(spot) * R < REACH - 1,
         );
-        expect(trunks.length, `${which}: trunks`).toBe(standing);
+        expect(spare.length, `${which}: a trunk too many`).toBe(0);
       }
       // Both ways give the same records.
       const sorted = (l: Solid[]) =>

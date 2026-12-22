@@ -24,7 +24,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { Walker, WalkerFigure } from '../src/reference/walker';
 import { drawnGround } from '../src/render/world/terrain/drawnGround';
 import { KinematicBody } from '../src/world/body';
-import type { BodySpec } from '../src/world/body';
+import type { BodyObstacles, BodySpec } from '../src/world/body';
 import { localFrame } from '../src/world/edits/frame';
 import type { Alignments } from '../src/world/networks/alignments';
 import {
@@ -120,10 +120,10 @@ it('walks a body into, onto and through what stands in the drawn world', async (
       const st = s.terrain.stats;
       const pending =
         st.pending +
-        s.forest.stats.pending +
         s.cities.stats.pending +
-        s.groundCover.stats.pending +
-        (s.bridges.stats.pending ?? 0) +
+        s.bridges.stats.pending +
+        // A forest's far chunks take minutes to place here; the near ones come first.
+        (f < 60 ? s.forest.stats.pending + s.groundCover.stats.pending : 0) +
         (s.obstacles.ready(body.spot) ? 0 : 1);
       const sig = `${st.drawn}/${st.meshes}`;
       stable = pending === 0 && sig === last ? stable + 1 : 0;
@@ -189,9 +189,20 @@ it('walks a body into, onto and through what stands in the drawn world', async (
     }
     const f = foot[pick % Math.max(1, foot.length)];
     if (f) {
-      const [a, z] = ends(f.line.points, 8);
-      shots.push({ name: 'footbridge', way: [a, f.center], back: 7, up: 2.6, round: 0.7 });
-      shots.push({ name: 'footbridge-over', way: [a, z], back: 7, up: 2.6, round: 0.5 });
+      // Along its line, which may bend, from the path's last meters to the path's first.
+      const p = f.line.points;
+      const a = off(p[0]!, p[1]!.clone().sub(p[0]!).normalize(), -3);
+      const n = p.length;
+      const z = off(
+        p[n - 1]!,
+        p[n - 1]!.clone()
+          .sub(p[n - 2]!)
+          .normalize(),
+        3,
+      );
+      const half = p.slice(0, Math.ceil(n / 2));
+      shots.push({ name: 'footbridge', way: [a, ...half], back: 7, up: 2.6, round: 0.7 });
+      shots.push({ name: 'footbridge-over', way: [a, ...p, z], back: 7, up: 2.6, round: 0.5 });
     }
     const w = fords[pick % Math.max(1, fords.length)];
     // The stones' line, found once their solids are in.
@@ -203,7 +214,7 @@ it('walks a body into, onto and through what stands in the drawn world', async (
       const face = t.portals[0];
       const reach = t.approaches[0]?.d.at(-1) ?? 10;
       const way: Vec3d[] = [];
-      for (let q = face - reach - 4; q <= face + 1; q += 3) way.push(tunnelDirection(t, q));
+      for (let q = face - reach - 4; q <= face + 1; q += 1) way.push(tunnelDirection(t, q));
       const feet = tunnelFloor(t, face - reach) + 1;
       shots.push({ name: 'mouth', way, feet, back: 7, up: 2.4, round: 0.35 });
       const at = face - reach / 2;
@@ -349,13 +360,29 @@ it('walks a body into, onto and through what stands in the drawn world', async (
   if (cost) console.log(cost);
   b.dispose();
 
-  /** 13 bodies at a run for 20 s round the last shot's place, the records' share of it (ms a frame). */
+  /**
+   * 13 bodies at a run for 20 s round the last shot's place: the field's upkeep and the time in the
+   * bodies' questions to it (ms a frame), from a cold field each time, after a warm-up run.
+   */
   function costs(where: string): string {
-    const r = rng('cost', where);
-    const run = (withThem: boolean) => {
+    let asked = 0;
+    const timed: BodyObstacles = {
+      slide: (...a) => clocked(() => s.obstacles.slide(...a)),
+      push: (...a) => clocked(() => s.obstacles.push(...a)),
+      support: (...a) => clocked(() => s.obstacles.support(...a)),
+    };
+    const clocked = <T>(fn: () => T): T => {
+      const t = performance.now();
+      const v = fn();
+      asked += performance.now() - t;
+      return v;
+    };
+    const run = () => {
+      const r = rng('cost', where);
+      s.obstacles.clear();
       const bodies = Array.from({ length: 13 }, () => {
         const k = new KinematicBody(R, query.body, { ...SPEC });
-        k.obstacles = withThem ? s.obstacles : null;
+        k.obstacles = timed;
         const { east, north } = localFrame(body.spot);
         k.place(
           body.spot
@@ -364,17 +391,16 @@ it('walks a body into, onto and through what stands in the drawn world', async (
             .addScaled(north, ((r.nextFloat() - 0.5) * 80) / R)
             .normalize(),
         );
-        if (withThem) s.obstacles.follow(k);
+        s.obstacles.follow(k);
         return { k, way: 2 * Math.PI * r.nextFloat() };
       });
-      let upkeep = 0;
-      let worst = 0;
+      const upkeep: number[] = [];
       let step = 0;
-      const n = 1200;
+      asked = 0;
       const go = new Vec3d();
-      for (let f = 0; f < n; f++) {
+      for (let f = 0; f < 1200; f++) {
         const t0 = performance.now();
-        if (withThem) s.obstacles.update();
+        s.obstacles.update();
         const t1 = performance.now();
         for (const q of bodies) {
           if (f % 180 === 0) q.way += 1.5;
@@ -384,25 +410,27 @@ it('walks a body into, onto and through what stands in the drawn world', async (
             .addScaled(east, 5.5 * DT * Math.sin(q.way));
           q.k.step(go, DT);
         }
-        const t2 = performance.now();
-        upkeep += t1 - t0;
-        worst = Math.max(worst, t1 - t0);
-        step += t2 - t1;
+        upkeep.push(t1 - t0);
+        step += performance.now() - t1;
       }
-      if (withThem) for (const q of bodies) s.obstacles.unfollow(q.k);
-      return { upkeep: upkeep / n, worst, step: step / n };
+      for (const q of bodies) s.obstacles.unfollow(q.k);
+      const n = upkeep.length;
+      const mean = upkeep.reduce((a, b) => a + b, 0) / n;
+      return {
+        mean,
+        worst: upkeep.sort((a, b) => b - a).slice(0, 6),
+        step: step / n,
+        asked: asked / n,
+      };
     };
-    // Warm, then measured; cleared before each so the blocks are built within it.
-    run(true);
-    run(false);
-    const bare = run(false);
-    s.obstacles.clear();
-    const all = run(true);
-    return (
-      `cost at ${where}, 13 bodies at 5.5 m/s: upkeep ${all.upkeep.toFixed(4)} ms a frame ` +
-      `(worst ${all.worst.toFixed(2)}), steps ${all.step.toFixed(4)} ms with the records and ` +
-      `${bare.step.toFixed(4)} without: ${(all.upkeep + all.step - bare.step).toFixed(4)} ms a frame\n`
+    run();
+    const lines = [run(), run()].map(
+      (q) =>
+        `cost at ${where}, 13 bodies at 5.5 m/s: upkeep ${q.mean.toFixed(4)} ms a frame (the longest ` +
+        `${q.worst.map((w) => w.toFixed(2)).join(', ')}), the bodies' questions ${q.asked.toFixed(4)} ` +
+        `of their steps' ${q.step.toFixed(4)}: ${(q.mean + q.asked).toFixed(4)} ms a frame\n`,
     );
+    return lines.join('');
   }
 }, 7_200_000);
 
@@ -453,6 +481,9 @@ function linesOf(
       r * Math.sin((i * Math.PI) / 6),
     ]);
   field.forEachNear(body.spot, 40, (s) => {
+    // A forest's trunks past the nearest would hide it, and what lies wholly under the feet.
+    if (s.cls === 'block' && topAt(s, 0) < body.height - 0.2) return;
+    if (s.what === 'tree' && s.at.distanceTo(body.spot) * R > 9) return;
     const { halfLength: a, halfWidth: b } = s;
     const plan: [number, number][] = s.radius
       ? disc(s.radius)
@@ -465,7 +496,7 @@ function linesOf(
     ring(
       s,
       plan,
-      (u) => Math.max(baseAt(s, u), topAt(s, u) - 12),
+      (u) => Math.max(baseAt(s, u), Math.min(topAt(s, u) - 0.1, body.height)),
       (u) => topAt(s, u),
       s.cls === 'block' ? [1, 0.12, 0.08] : s.cls === 'step' ? [0.1, 0.9, 0.2] : [0.2, 0.5, 1],
     );
