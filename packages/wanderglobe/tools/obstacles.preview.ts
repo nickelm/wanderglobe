@@ -105,10 +105,13 @@ it('walks a body into, onto and through what stands in the drawn world', async (
     figure.place(walker, eye);
   };
   const look = { spot: new Vec3d(0, 0, 1), heading: 0, pitch: -0.1, height: 2 };
-  const settle = async (most = 500) => {
+  // The layers settle without the drawing, which is most of a frame on a software driver.
+  const drawing = s as unknown as { draw?: (eye: Readonly<Vec3d>) => void };
+  const settle = async (most = 500, drawn = 0) => {
     let stable = 0;
     let last = '';
     let f = 0;
+    drawing.draw = () => {};
     for (; f < most && stable < 4; f++) {
       s.observer.place(look.spot, look.heading, look.pitch, look.height);
       s.render(1 / 30);
@@ -125,6 +128,17 @@ it('walks a body into, onto and through what stands in the drawn world', async (
       const sig = `${st.drawn}/${st.meshes}`;
       stable = pending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
+      if (f % 100 === 99)
+        console.log(
+          `  frame ${f + 1}: pending tiles ${st.pending}, trees ${s.forest.stats.pending}, ` +
+            `towns ${s.cities.stats.pending}, cover ${s.groundCover.stats.pending}, ` +
+            `bridges ${s.bridges.stats.pending}, records ${s.obstacles.ready(body.spot) ? 'in' : 'out'}`,
+        );
+    }
+    delete drawing.draw;
+    for (let i = 0; i < drawn; i++) {
+      s.render(1 / 30);
+      await gpu.finish();
     }
     return f;
   };
@@ -324,7 +338,7 @@ it('walks a body into, onto and through what stands in the drawn world', async (
     look.heading = headingOf(look.spot, body.spot);
     look.pitch = Math.atan2(body.height + 1 - (under + eye), shot.back);
     if (env.LINES !== '0') s.debugLines.set(linesOf(s.obstacles, body, R));
-    await settle();
+    await settle(500, 8);
     const file = join(out, `${shot.name}.png`);
     writeFileSync(file, encodePng(width, height, await b.head.readRgb()));
     s.debugLines.set(null);

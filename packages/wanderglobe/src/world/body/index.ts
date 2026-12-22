@@ -14,10 +14,4 @@ export type {
   BodySpec,
   BodyStep,
 } from './kinematicBody';
-export type {
-  BodyContact,
-  BodyObstacles,
-  BodyShape,
-  BodySlide,
-  BodySupport,
-} from './obstacles';
+export type { BodyContact, BodyObstacles, BodyShape, BodySlide, BodySupport } from './obstacles';

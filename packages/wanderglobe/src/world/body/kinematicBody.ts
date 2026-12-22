@@ -41,13 +41,7 @@
  */
 import { Vec3d } from '../../core/vec3d';
 import { localFrame } from '../edits/frame';
-import type {
-  BodyContact,
-  BodyObstacles,
-  BodyShape,
-  BodySlide,
-  BodySupport,
-} from './obstacles';
+import type { BodyContact, BodyObstacles, BodyShape, BodySlide, BodySupport } from './obstacles';
 
 /** A column of the layered ground: its floor (−Infinity where none is within reach) and ceiling (m). */
 export interface BodyColumn {

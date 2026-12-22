@@ -56,12 +56,12 @@ const R = params.radius;
 /** How far round a view the two are compared (m): the mesh band. */
 const REACH = 200;
 
-/** The forest views' poses (`tools/forestViews.preview.ts`) and rocky ground of the biome shots. */
+/** The forest views' poses (`tools/forestViews.preview.ts`) and a 24° mountainside strewn with rocks. */
 const VIEWS: Record<string, [lat: number, lon: number]> = {
   'forest floor': [-0.258858852152242, -0.786932144185334],
   'forest edge': [-0.8123397492418689, 2.1594149146578987],
   'forest vista': [-0.8792187097220208, -2.1824103650137054],
-  'rocky slope': [0.22500801557705113, -1.077675323714932],
+  'rocky slope': [0.3872042054957993, -2.8884677707693114],
 };
 
 /** A thing the renderer draws: where it stands, how high, and its record's radius (m). */
@@ -287,7 +287,7 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
         let missing = 0;
         for (const it of drawn) {
           let found: Solid | null = null;
-          for (const s of records) {
+          for (const s of free) {
             if (s.what !== it.what || s.at.distanceTo(it.at) * R > 0.35) continue;
             if (Math.abs((s.radius || s.halfWidth) - it.wide) > 1e-3) continue;
             // Its base lies under the drawn foot and its top over it.
@@ -310,7 +310,7 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
         const trunks = records.filter(
           (s) => s.what === 'tree' && s.at.distanceTo(spot) * R < REACH,
         );
-        expect(Math.abs(trunks.length - standing), `${which}: trunks`).toBeLessThanOrEqual(4);
+        expect(trunks.length, `${which}: trunks`).toBe(standing);
       }
       // Both ways give the same records.
       const sorted = (l: Solid[]) =>
