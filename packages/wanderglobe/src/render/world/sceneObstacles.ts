@@ -33,6 +33,9 @@ interface ObstacleLayers {
   readonly bridges: BridgeLayer;
 }
 
+/** The ground before there is a world. */
+const NO_GROUND = () => null;
+
 export class SceneObstacles {
   readonly field: ObstacleField;
   private world: unknown = null;
@@ -60,7 +63,7 @@ export class SceneObstacles {
         },
         townSource(
           (d, reach) => cities.townsNear(d, reach),
-          () => (this.drawn ??= finestGround(terrain))?.ground ?? (() => null),
+          () => (this.drawn ??= finestGround(terrain))?.ground ?? NO_GROUND,
           radius,
         ),
         treeSource((t, i, j) => forest.placed(t, i, j)),

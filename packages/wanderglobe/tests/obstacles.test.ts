@@ -24,7 +24,7 @@ import { placeTrees, treeDataTile } from '../src/render/world/forest/forestLayer
 import { Biome } from '../src/world/biomes';
 import { NO_LAKE } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
-import { tileKey, tileKeyString, TILE_STRIDE } from '../src/core/tiles';
+import { tileForDirection, tileKey, tileKeyString, TILE_STRIDE } from '../src/core/tiles';
 import { Noise3 } from '../src/core/noise';
 import { modelSpec } from '../src/render/common/models/library';
 import { GroundLayers, LayeredGround } from '../src/world/edits/ground';
@@ -61,6 +61,7 @@ import { planSettlement } from '../src/world/settlements/plan';
 import { Style, Tier } from '../src/world/settlements/types';
 import { pavedFloor } from '../src/render/world/infra/tunnelKit';
 import { pavedKerb } from '../src/world/structures/paving';
+import { BLOCK_LEVEL } from '../src/world/obstacles/field';
 import { topAt } from '../src/world/obstacles/solid';
 import type { PlanPoint } from '../src/world/obstacles/solid';
 import { FORD, placeBridge } from '../src/world/structures/bridges';
@@ -432,12 +433,9 @@ describe('a town', () => {
 
   it('reads the ground under a block a part a frame, and ends with every record', () => {
     let reads = 0;
-    const source = () =>
-      townSource(
-        () => [{ center: plan.center as unknown as Vec3d, reach: 2400, plan }],
-        () => (d) => (reads++, ground(d)),
-        R,
-      );
+    const near = () => [{ center: plan.center as unknown as Vec3d, reach: 2400, plan }];
+    const counted = (d: Readonly<Vec3d>) => (reads++, ground(d));
+    const source = () => townSource(near, () => counted, R);
     const [x, y] = [buildingColliders(plan)[0]!.x, buildingColliders(plan)[0]!.y];
     const body = { spot: dir(x, y) };
     const f = new ObstacleField({ radius: R, sources: [source()] });
@@ -458,6 +456,28 @@ describe('a town', () => {
     g.settle();
     expect(g.stats.solids).toBeGreaterThan(20);
     expect(f.stats).toEqual(g.stats);
+
+    // The ground changes while a block is half read: nothing of the old one is left in it.
+    const raised = (d: Readonly<Vec3d>) => ground(d) + 50;
+    let now: (d: Readonly<Vec3d>) => number = counted;
+    const src = townSource(near, () => now, R);
+    const key = tileForDirection(body.spot, BLOCK_LEVEL);
+    expect(src.build(key, () => {})).toBe('more');
+    now = raised;
+    const tops: number[] = [];
+    let done: boolean | 'more';
+    do {
+      tops.length = 0;
+      done = src.build(key, (s) => tops.push(s.top));
+    } while (done === 'more');
+    expect(done).toBe(true);
+    const fresh: number[] = [];
+    const other = townSource(near, () => raised, R);
+    do {
+      fresh.length = 0;
+      done = other.build(key, (s) => fresh.push(s.top));
+    } while (done === 'more');
+    expect(tops).toEqual(fresh);
   });
 
   it('stops a body at its wall and lets it through every gate', () => {

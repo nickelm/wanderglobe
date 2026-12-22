@@ -225,6 +225,8 @@ export function structureSource(items: readonly StructureItem[], radius: number)
 
 /** Points of the ground read for a town's records in a frame. */
 const TOWN_READS = 100;
+/** Unfinished blocks whose readings are kept. */
+const HALF_BLOCKS = 16;
 
 /** A town, village or hamlet near a block: its middle, its reach (m), and its plan, null while it is not laid out. */
 export interface TownPlace {
@@ -235,9 +237,10 @@ export interface TownPlace {
 
 /**
  * The settlements' buildings, walls and landmarks. `near` gives those within `reach` m of a
- * direction; `ground` the drawn ground (m), null where it is not known, asked anew per block. The
- * ground under a block of houses takes some milliseconds to read, so a build reads `TOWN_READS`
- * new points at most and goes on in the next frame.
+ * direction; `ground` the drawn ground (m), null where it is not known, asked at every build: a
+ * function other than the last says the ground has changed. The ground under a block of houses takes
+ * some milliseconds to read, so a build reads `TOWN_READS` new points at most and goes on in the
+ * next frame.
  */
 export function townSource(
   near: (d: Readonly<Vec3d>, reach: number) => readonly TownPlace[],
@@ -245,13 +248,9 @@ export function townSource(
   radius: number,
 ): ObstacleSource {
   const none = {};
-  // The block being built: its ground and what has been read of it.
-  let half: {
-    id: string;
-    plans: string;
-    height: (d: Readonly<Vec3d>) => number | null;
-    read: Map<string, number>;
-  } | null = null;
+  // What has been read of the ground under the blocks not finished yet, by block.
+  const reads = new Map<string, Map<string, number>>();
+  let height: ((d: Readonly<Vec3d>) => number | null) | null = null;
   const of = (b: TileKey) => {
     const { center, reach } = blockExtent(b, radius);
     return { center, reach, towns: near(center, reach) };
@@ -268,10 +267,15 @@ export function townSource(
       if (towns.length === 0) return true;
       const keep = inBlock(b);
       const id = tileKeyString(b);
-      const plans = towns.map((t) => t.plan?.key).join();
-      if (half?.id !== id || half.plans !== plans)
-        half = { id, plans, height: ground(), read: new Map() };
-      const { height, read } = half;
+      const now = ground();
+      if (now !== height) reads.clear();
+      height = now;
+      let read = reads.get(id);
+      if (!read) {
+        // Blocks a body left behind before they were done.
+        if (reads.size >= HALF_BLOCKS) reads.delete(reads.keys().next().value!);
+        reads.set(id, (read = new Map()));
+      }
       let left = TOWN_READS;
       const d = new Vec3d();
       const out: [number, number, number] = [0, 0, 0];
@@ -281,22 +285,20 @@ export function townSource(
         const [x, y] = f.toPlane(center.x, center.y, center.z);
         const at = (px: number, py: number) => {
           const key = `${plan.key}:${px},${py}`;
-          const known = read.get(key);
+          const known = read!.get(key);
           if (known !== undefined) return known;
           if (left === 0) return null;
           left--;
           f.toSphere(px, py, out);
-          const h = height(d.set(out[0], out[1], out[2]));
-          if (h !== null) read.set(key, h);
+          const h = now(d.set(out[0], out[1], out[2]));
+          if (h !== null) read!.set(key, h);
           return h;
         };
         if (!townSolids(plan, radius, { x, y, reach }, at, (s) => keep(s.at) && put(s), keep)) {
-          if (left === 0) return 'more';
-          half = null;
-          return false;
+          return left === 0 ? 'more' : false;
         }
       }
-      half = null;
+      reads.delete(id);
       return true;
     },
   };
