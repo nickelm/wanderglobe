@@ -122,6 +122,11 @@ export class ProvingFight {
     this.view.update(dt, PLAYER);
   }
 
+  /** Shows `text` as a refusal, where the rules' refusals show (a save refused, WP-2.130). */
+  refuse(text: string, action = 'save'): void {
+    this.hud.refuse(text, this.now, action);
+  }
+
   /** Redraws the interface, after the frame is drawn (the camera's matrices are this frame's). */
   drawHud(eye: Readonly<Vec3d>): void {
     this.eye.copy(eye);

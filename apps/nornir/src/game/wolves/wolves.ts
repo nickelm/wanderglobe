@@ -185,6 +185,11 @@ export class Wolves {
   night = false;
   /** The rules' clock (s). */
   time = 0;
+  /**
+   * Until when no resting wolf looks for the player (the rules' clock, s): the quiet after a load
+   * (WP-2.130, D-712). A strike on a resting wolf still wakes it.
+   */
+  quietUntil = -Infinity;
   private readonly ground: CharacterGround;
   private readonly radius: number;
   private readonly rolls: Rng;
@@ -301,6 +306,16 @@ export class Wolves {
     for (const den of dens) this.spawn(den.home, den.size);
   }
 
+  /** No resting wolf looks for the player for `seconds` from now (the quiet after a load). */
+  quiet(seconds: number): void {
+    this.quietUntil = this.time + Math.max(0, seconds);
+  }
+
+  /** Seconds of quiet left (0 when the wolves look again). */
+  get quietLeft(): number {
+    return Math.max(0, this.quietUntil - this.time);
+  }
+
   /** Reads the combat events the host drained: a resting wolf struck by a player turns on it. */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
@@ -393,8 +408,8 @@ export class Wolves {
   private rest(w: Wolf, dt: number): void {
     const n = this.n;
     const now = this.time;
-    // Look for a player now and then.
-    if (now >= w.lookAt) {
+    // Look for a player now and then, unless the quiet after a load holds.
+    if (now >= w.lookAt && now >= this.quietUntil) {
       w.lookAt = now + n.aggro.every;
       const seen = this.spot(w);
       if (seen) {
