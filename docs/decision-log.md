@@ -5869,3 +5869,129 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question.** D-175 stops the render detail at level 9's octaves (100 and 50 m), so levels 10 to 12 (12, 6 and 3 m between vertices) refine a smooth surface; it left the finer scales to the micro-relief by terrain type (WP-2.15, rescoped to stamps by D-312) and the meso band (WP-2.32), not to uniform noise. Niklas on the G14 (2026-12-18): "there is little high-frequency variation in the world". **Recommendation.** A package of its own, WP-2.145: the band from 6 to 50 m, at 0.2 to 4 m of amplitude, drawn on the vertices levels 10 to 12 already have, with a character and amplitude per kind of ground read from the layers the detail kernel holds (Rule 13: the rock and its strata, the landform masks and the slope, gated by climate where it applies, damped by surface character): stepped ledges and ribs on bare rock along the strata, lumps on scree and talus, hummocks on moraine and till, tussocks and peat hummocks on moor, pits and clints on limestone, ripples and small ridges on sand by the wind, terracettes along the contour on soil slopes, and almost nothing on floodplains, wetlands, fields and the grounds of settlements. It enters the edit stack's high band (D-662), so roads, pads, terraces and channels keep their shape; it is a named layer of the ground profile (D-814) that switches off; a `GENERATOR_VERSION` bump; the contract's sampled heights may move, and their digests move only with Niklas's approval at sign-off. Cheap: no new vertices, a few octaves in the detail kernel and its twin.
 
 **Decided** 2026-12-21 (Niklas: "Yes to all your recommendations: 1 and 2 good. 3 and 4 good. 5 and 6 too. G14 on Monday night next week (a full week from today)."). Holds as recommended; amends D-175 (its rule of uniform octaves stays retired: the new band is shaped per kind of ground).
+
+### D-868 · 2026-12-22 · holds · WP-2.138 in two parts; the flight profile after the fine relief
+
+**Question.** WP-2.138 as widened (D-814) was too large to review in one sitting. Its first part, 2.138a, makes every ground detail a named layer of the ground profile; the minimal air profile, the ground module behind a dynamic import and the checks that need them are 2.138b, not built. When does 2.138b run? **Recommendation.** After WP-2.145 and the engine packages the slice waits on, directly before the publishing packages: WP-2.145, WP-2.118, WP-2.119, WP-2.15, WP-2.32, WP-2.138b, WP-2.144, WP-2.139 to WP-2.141.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended; amends D-865's order. It moves up if the game of flight starts earlier.
+
+### D-869 · 2026-12-22 · holds · The fine relief is part of the world; a profile only chooses to draw it
+
+**Question.** D-867 makes the fine relief a profile layer that switches off, and D-784 and D-794 say that a profile never changes the world. The walker stands on this band, and the contract's sampled heights read it (D-601). Is the band the world's or the profile's? **Recommendation.** The world's. The one height function, its CPU twin and the contract's heights hold the band under every profile; `fineRelief` decides only whether the renderer draws it. The ground profile always draws it; a profile that flies high may leave it out. The graph's digest must not move; the sampled heights will, and their digests move only once Niklas has seen the before and after.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended; clarifies D-794 and D-867. The digests themselves are not yet approved.
+
+### D-870 · 2026-12-22 · holds · WP-2.118 is built in the game track's slot, beside WP-2.145
+
+**Question.** After WP-2.130 the game track has nothing it can build: WP-2.122 needs WP-2.118 and WP-2.119, both the world track's. D-812 keeps each track in its own workspace. **Recommendation.** Build WP-2.118 (`WorldQuery` and `WorldEvents`) in the game track's slot, on its own branch off `main`, at the same time as WP-2.145. The two share few files: WP-2.118 reads the ground through its provider and leaves the kernel, its twin and the edit stack to WP-2.145. WP-2.145 merges first where they meet.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended; an exception to D-812 for this one package.
+
+### D-871 · 2026-12-22 · holds · A layer switched off frees its tables too
+
+**Question and recommendation** (WP-2.138a, (a)). A layer switched off still holds the tables it allocates at construction (the cover's root tables, 4 MiB, and the grass field's inputs, 1.9 MiB) and the kits baked once at startup (the painted ground's 22 MiB, the forest's bark and impostor atlases, the material kit), so "holds no memory" is met for what the layers draw and not for these: in WP-2.138b allocate each at its layer's first switch-on and free it once the layer has been off for some seconds, so a profile that starts with a layer off (the air profile) never allocates it, while the ground profile keeps today's resident set.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-872 · 2026-12-22 · holds · Impostors without the mesh trees
+
+**Question and recommendation** (WP-2.138a, (b)). `trees` off takes the impostors with it, because the impostors are placed with the mesh trees: WP-2.138b places them without the mesh trees, which the air profile needs.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-873 · 2026-12-22 · holds · The shader's compiled bands
+
+**Question and recommendation** (WP-2.138a, (c)). `fineBands`' range and the roads' profile band are constants of the terrain's shader, so only their switches act at run time: keep them compiled (a uniform changes the shader's arithmetic and the renders' bytes) and rebuild the terrain's materials when a profile switch changes them (WP-2.138b).
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-874 · 2026-12-22 · holds · `settlementDetail` falls back to the town scatter
+
+**Question and recommendation** (WP-2.138a, (d)). `settlementDetail` needs `buildings` on, and off it gives way to the town scatter (as `CITIES=0`) rather than to nothing: keep it, the scatter being the city's stand-in at a distance.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-875 · 2026-12-22 · holds · The engine profile's switch in the tools is `ENGINE_PROFILE=`
+
+**Question and recommendation** (WP-2.138a, (e)). `tools/render.preview.ts` already reads `PROFILE=0` (the roads' cross-section), so the engine profile's switch there and in the bench is `ENGINE_PROFILE=` (WP-2.138b).
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-876 · 2026-12-22 · holds · `WorldScene`'s layer fields become internal
+
+**Question and recommendation** (WP-2.138a, (f)). With `settings.layers` as a game's reach into the ground detail, the layer fields of `WorldScene` can now be marked `@internal` with `stripInternal` (D-818): do it in WP-2.138b, once the air profile shows which handles a game of flight needs, so `/render`'s declarations shrink.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-877 · 2026-12-22 · holds · The world's own field-boundary switch
+
+**Question and recommendation** (WP-2.138a, (g)). The world's `FIELD_BOUNDARY.enabled` (`world/farmland/boundaries.ts`) is no longer read by the renderer, whose switch is the layer's: leave it to WP-2.144, whose kits own the world's switches.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-878 · 2026-12-22 · holds · The layers outside the build budget
+
+**Question and recommendation** (WP-2.138a, (h)). The layers outside the shared budget (`grass`, `impostors`, `canopy`, `tunnelInteriors`, `bridges`) keep their own caps, `share` null: keep that, and bring the bridges and tunnels under the budget only if the G14 shows them stalling a frame.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-879 · 2026-12-22 · holds · A plain opening resumes the attempt
+
+**Question and recommendation** (WP-2.130, (a)). The page opened plain resumes the newest open attempt, and `?fresh`, `?at=` and `?wolves=` begin a new one: keep, a game's _Continue_.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-880 · 2026-12-22 · holds · Loading in a fight is allowed
+
+**Question and recommendation** (WP-2.130, (b)). _Load_ is allowed in a fight, as a page reload is, and goes back to the last save; only a fall is final: keep, D-712 bans undoing a defeat, not leaving a fight.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-881 · 2026-12-22 · holds · A reset leaves the old attempt's slot
+
+**Question and recommendation** (WP-2.130, (c)). R, _Reset_ and _Rise_ begin the next attempt, leaving the abandoned attempt's slot as it was last saved, and _Load_ goes to the newest slot, which may be that earlier attempt while the new one has not saved: keep for the proving ground; the slice's attempts start at the village (WP-2.125) and need no reset.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-882 · 2026-12-22 · holds · Success on the proving ground is a fight survived
+
+**Question and recommendation** (WP-2.130, (d)). Success on the proving ground is a fight survived; the slice's success is the challenge's (WP-2.125): keep until then.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-883 · 2026-12-22 · holds · Attempt numbers and the seeds of the rolls
+
+**Question and recommendation** (WP-2.130, (e)). An attempt that never saved leaves no trace and its number is taken again; the combat's rolls and the wolves' decisions stay forked by `?attempt=`, not by the save's attempt number: keep on the proving ground, fork by the save's attempt in the slice (D-710).
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-884 · 2026-12-22 · holds · A strike wakes a wolf during the quiet
+
+**Question and recommendation** (WP-2.130, (f)). A strike on a resting wolf wakes it during the quiet: keep, the quiet guards the player, not the wolves.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-885 · 2026-12-22 · holds · One database for both kinds of save
+
+**Question and recommendation** (WP-2.130, (g)). The proving ground's saves share the shell's database and store under their own profile and ids rather than a store or a database of their own: keep (the handover gives the reasons).
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-886 · 2026-12-22 · holds · A migrated save is rewritten only when next saved
+
+**Question and recommendation** (WP-2.130, (h)). A migrated record is written back only when next saved, so an older build still sees it until then: keep.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-887 · 2026-12-22 · holds · Ten attempts are kept
+
+**Question and recommendation** (WP-2.130, (i)). The ten newest attempts' slots are kept: keep.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
+
+### D-888 · 2026-12-22 · holds · The proving page's size
+
+**Question and recommendation** (WP-2.130, (j)). The proving page now opens IndexedDB, and its scripts grow by 7 kB and the chunk it shares with the shell by 9 kB: accept.
+
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended.
