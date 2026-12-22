@@ -1,0 +1,595 @@
+[
+  {
+    "id": "nornir.shoes",
+    "types": ["shoes"],
+    "slot": "base",
+    "weight": "cloth",
+    "pieces": [
+      {
+        "type": "shoe",
+        "look": "cloth",
+        "dye": "primary",
+        "out": 0.007,
+        "top": 1.8,
+        "sides": 22,
+        "sole": {
+          "look": "cloth",
+          "dye": "secondary",
+          "height": 0.013,
+          "out": 0.005
+        }
+      },
+      {
+        "type": "wrap",
+        "axis": "leg",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [1.72, 0.017],
+          [1.79, 0.014],
+          [1.86, 0.017]
+        ],
+        "over": ["peasant.trousers"],
+        "sides": 14,
+        "ends": ["hem", "hem"],
+        "thick": 0.007
+      }
+    ]
+  },
+  {
+    "id": "nornir.mittens",
+    "types": ["wraps"],
+    "slot": "base",
+    "weight": "cloth",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "over": ["peasant.tunic"],
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [2.72, 0.012],
+          [2.95, 0.006],
+          [3.5, 0.006],
+          [4.95, 0.006]
+        ],
+        "sides": 14,
+        "step": 0.03,
+        "bands": [
+          {
+            "on": ["start"],
+            "width": 0.024,
+            "look": "cloth",
+            "dye": "secondary",
+            "lift": 0.003
+          }
+        ],
+        "ends": ["hem", "cap"],
+        "roll": 0.014
+      },
+      {
+        "type": "wrap",
+        "axis": "thumb",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [-0.3, 0.003],
+          [1, 0.006],
+          [2.9, 0.006]
+        ],
+        "sides": 8,
+        "step": 0.03,
+        "ends": ["none", "cap"],
+        "roll": 0.01
+      }
+    ]
+  },
+  {
+    "id": "nornir.robe",
+    "types": ["robe"],
+    "slot": "base",
+    "weight": "cloth",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [0.84, 0.02],
+          [1.05, 0.018],
+          [1.4, 0.014],
+          [2, 0.016],
+          [2.9, 0.045]
+        ],
+        "sides": 14,
+        "step": 0.06,
+        "bumps": [
+          {
+            "at": 2.9,
+            "angle": 180,
+            "long": 0.12,
+            "wide": 70,
+            "rise": 0.04
+          }
+        ],
+        "bands": [
+          {
+            "on": ["end"],
+            "width": 0.03,
+            "look": "cloth",
+            "dye": "secondary"
+          }
+        ],
+        "ends": ["hem", "hem"],
+        "over": ["peasant.gloves", "nornir.mittens"]
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "over": ["peasant.trousers", "peasant.boots", "nornir.shoes"],
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [4.08, 0.008],
+          [3.2, 0.014],
+          [2, 0.03],
+          [1.35, 0.045]
+        ],
+        "sides": 28,
+        "step": 0.11,
+        "folds": {
+          "count": 17,
+          "depth": [
+            [4.08, 0.002],
+            [3.2, 0.012],
+            [2, 0.028],
+            [1.35, 0.036]
+          ]
+        },
+        "bands": [
+          {
+            "on": ["end"],
+            "width": 0.04,
+            "look": "cloth",
+            "dye": "secondary"
+          }
+        ],
+        "ends": ["none", "hem"],
+        "weights": {
+          "skirt": {
+            "from": 3.7,
+            "leg": 1,
+            "calf": 0.6
+          }
+        },
+        "hang": 4
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [7, 0.008],
+          [6, 0.009],
+          [5, 0.01],
+          [4, 0.012]
+        ],
+        "sides": 24,
+        "step": 0.05,
+        "smooth": 0.03,
+        "ends": ["none", "none"]
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [7.05, 0.003],
+          [6, 0.003],
+          [5, 0.003],
+          [4, 0.003]
+        ],
+        "around": [-9, 9],
+        "sides": 6,
+        "step": 0.05,
+        "smooth": 0.03,
+        "ends": ["none", "none"],
+        "edge": "hem",
+        "over": ["this"]
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [6.75, 0.003],
+          [7.05, 0.004],
+          [7.45, 0.003]
+        ],
+        "sides": 20,
+        "ends": ["hem", "hem"],
+        "over": ["this"]
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [3.84, 0.004],
+          [4.05, 0.007],
+          [4.28, 0.004]
+        ],
+        "sides": 24,
+        "tone": [0.25, 0.8],
+        "ends": ["hem", "hem"],
+        "over": ["this"]
+      }
+    ],
+    "hides": ["hips"]
+  },
+  {
+    "id": "nornir.cloak",
+    "types": ["cloak", "hideCloak"],
+    "slot": "base",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "over": [
+          "peasant.tunic",
+          "ranger.jerkin",
+          "nornir.hauberk",
+          "nornir.cuirass",
+          "nornir.robe"
+        ],
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [6.6, 0.012],
+          [6, 0.014],
+          [5, 0.02],
+          [4, 0.04],
+          [3, 0.08],
+          [1.6, 0.15]
+        ],
+        "around": [
+          [6.6, 106, 254],
+          [6, 116, 244],
+          [5, 130, 230],
+          [4, 136, 224],
+          [3, 129, 231],
+          [1.6, 116, 244]
+        ],
+        "sides": 24,
+        "step": 0.09,
+        "smooth": 0.06,
+        "folds": {
+          "count": 9,
+          "depth": [
+            [6.4, 0],
+            [5, 0.012],
+            [3, 0.035],
+            [1.6, 0.05]
+          ]
+        },
+        "bands": [
+          {
+            "on": ["end"],
+            "width": 0.035,
+            "look": "cloth",
+            "dye": "secondary"
+          }
+        ],
+        "ends": ["none", "hem"],
+        "edge": "hem",
+        "weights": [
+          [
+            7,
+            {
+              "spine_03": 0.8,
+              "neck_01": 0.2
+            }
+          ],
+          [
+            5.5,
+            {
+              "spine_03": 1
+            }
+          ],
+          [
+            4.5,
+            {
+              "spine_03": 0.4,
+              "spine_02": 0.6
+            }
+          ],
+          [
+            3.8,
+            {
+              "spine_01": 0.6,
+              "pelvis": 0.4
+            }
+          ],
+          [
+            3,
+            {
+              "pelvis": 0.8,
+              "thigh_*": 0.2
+            }
+          ],
+          [
+            1.6,
+            {
+              "pelvis": 0.55,
+              "thigh_*": 0.45
+            }
+          ]
+        ],
+        "hang": 5.6
+      },
+      {
+        "type": "wrap",
+        "axis": "cape",
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.hauberk", "nornir.robe", "this"],
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [2, 0.015],
+          [20, 0.017],
+          [35, 0.019],
+          [48, 0.018],
+          [58, 0.015],
+          [66, 0.017]
+        ],
+        "sides": 26,
+        "tone": [0.2, 0.9],
+        "ends": ["hem", "hem"],
+        "thick": 0.008,
+        "step": 0.035
+      }
+    ]
+  },
+  {
+    "id": "nornir.mantle",
+    "types": ["mantle"],
+    "slot": "base",
+    "weight": "cloth",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "cape",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [-14, 0.014],
+          [-2, 0.012],
+          [10, 0.01],
+          [20, 0.01],
+          [35, 0.01],
+          [48, 0.01],
+          [60, 0.01]
+        ],
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.robe"],
+        "sides": 28,
+        "step": 0.035,
+        "ends": ["hem", "none"],
+        "bands": [
+          {
+            "on": ["start"],
+            "width": 0.026,
+            "look": "cloth",
+            "dye": "secondary",
+            "lift": 0.004
+          }
+        ]
+      },
+      {
+        "type": "wrap",
+        "axis": "cape",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [54, 0.01],
+          [62, 0.012],
+          [68, 0.015]
+        ],
+        "over": ["this"],
+        "sides": 22,
+        "ends": ["hem", "hem"],
+        "thick": 0.006
+      }
+    ]
+  },
+  {
+    "id": "nornir.hat",
+    "types": ["hat"],
+    "slot": "base",
+    "weight": "cloth",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [31, 0.105],
+          [32.5, 0.06],
+          [34, 0.012]
+        ],
+        "sides": 28,
+        "ends": ["hem", "none"]
+      },
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [33, 0.012],
+          [44, 0.02],
+          [60, 0.045],
+          [75, 0.1],
+          [84, 0.17],
+          [90, 0.21]
+        ],
+        "sides": 20,
+        "step": 0.03,
+        "ends": ["none", "none"]
+      },
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [33, 0.015],
+          [43, 0.018]
+        ],
+        "sides": 20,
+        "ends": ["hem", "hem"]
+      },
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [-42, 0.012],
+          [-28, 0.011],
+          [-10, 0.011],
+          [10, 0.011],
+          [35, 0.01]
+        ],
+        "around": [
+          [-42, 100, 260],
+          [-28, 66, 294],
+          [-10, 58, 302],
+          [10, 54, 306],
+          [35, 46, 314]
+        ],
+        "sides": 20,
+        "ends": ["hem", "none"],
+        "edge": "hem"
+      }
+    ],
+    "hides": ["hair", "ears"]
+  },
+  {
+    "id": "nornir.sash",
+    "types": ["sash"],
+    "slot": "base",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [3.78, 0.004],
+          [3.95, 0.007],
+          [4.12, 0.004]
+        ],
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.robe", "nornir.hauberk"],
+        "sides": 24,
+        "ends": ["hem", "hem"],
+        "folds": {
+          "count": 6,
+          "depth": [
+            [3.72, 0.002],
+            [4.2, 0.002]
+          ]
+        }
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "cloth",
+        "dye": "primary",
+        "profile": [
+          [3.9, 0.014],
+          [3.2, 0.014],
+          [2.5, 0.02]
+        ],
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.robe", "nornir.hauberk"],
+        "around": [
+          [3.9, 26, 38],
+          [2.5, 22, 42]
+        ],
+        "sides": 6,
+        "hang": 3.9,
+        "edge": "hem",
+        "ends": ["hem", "hem"],
+        "bands": [
+          {
+            "on": ["end"],
+            "width": 0.03,
+            "look": "cloth",
+            "dye": "secondary"
+          }
+        ],
+        "weights": {
+          "skirt": {
+            "from": 3.3,
+            "leg": 0.95,
+            "calf": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "nornir.warBelt",
+    "types": ["warBelt"],
+    "slot": "base",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "leather",
+        "dye": "primary",
+        "profile": [
+          [3.66, 0.004],
+          [4.18, 0.004]
+        ],
+        "over": [
+          "peasant.tunic",
+          "ranger.jerkin",
+          "nornir.robe",
+          "nornir.hauberk",
+          "nornir.cuirass"
+        ],
+        "sides": 26,
+        "ends": ["hem", "hem"],
+        "thick": 0.006
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "steel",
+        "dye": "metal",
+        "profile": [
+          [3.63, 0.009],
+          [4.22, 0.009]
+        ],
+        "over": [
+          "peasant.tunic",
+          "ranger.jerkin",
+          "nornir.robe",
+          "nornir.hauberk",
+          "nornir.cuirass"
+        ],
+        "around": [-24, 24],
+        "sides": 8,
+        "ends": ["roll", "roll"],
+        "edge": "roll",
+        "roll": 0.004
+      }
+    ]
+  }
+]

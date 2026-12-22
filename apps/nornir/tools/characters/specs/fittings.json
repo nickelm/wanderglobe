@@ -1,0 +1,379 @@
+{
+  "parts": [
+    {
+      "id": "clasp.brooch",
+      "slot": "clasp",
+      "types": ["hideCloak"],
+      "pieces": [
+        {
+          "type": "rings",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "outline": {
+            "circle": 0.03,
+            "sides": 12
+          },
+          "rings": [
+            [0.95, -0.006],
+            [1, 0],
+            [0.94, 0.006],
+            [0.62, 0.007],
+            [0.55, 0.004]
+          ]
+        },
+        {
+          "type": "rings",
+          "look": "gem",
+          "dye": "accent",
+          "plane": "face",
+          "outline": {
+            "circle": 0.0165,
+            "sides": 8
+          },
+          "rings": [
+            [1, 0.002],
+            [1, 0.008],
+            [0.5, 0.014]
+          ],
+          "crease": 20
+        }
+      ]
+    },
+    {
+      "id": "clasp.fangs",
+      "slot": "clasp",
+      "types": ["hideCloak"],
+      "pieces": [
+        {
+          "type": "loft",
+          "look": "bone",
+          "dye": "accent",
+          "profile": "round",
+          "sides": 6,
+          "smooth": 2,
+          "mirror": "x",
+          "turn": [0, 0, -90],
+          "stations": [
+            {
+              "y": 0.006,
+              "w": 0.018,
+              "d": 0.022
+            },
+            {
+              "y": 0.03,
+              "w": 0.018,
+              "d": 0.022,
+              "x": 0.004
+            },
+            {
+              "y": 0.056,
+              "w": 0.012,
+              "d": 0.014,
+              "x": -0.004
+            },
+            {
+              "y": 0.072,
+              "w": 0,
+              "d": 0,
+              "x": -0.02
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.02, 0.032, 0.024],
+          "bevel": 0.004
+        }
+      ]
+    },
+    {
+      "id": "clasp.toggle",
+      "slot": "clasp",
+      "types": ["cloak", "hideCloak"],
+      "pieces": [
+        {
+          "type": "loft",
+          "look": "bone",
+          "dye": "accent",
+          "profile": "round",
+          "sides": 7,
+          "turn": [0, 0, 90],
+          "at": [0, 0, 0.009],
+          "stations": [
+            {
+              "y": -0.027,
+              "w": 0.006,
+              "d": 0.006
+            },
+            {
+              "y": -0.016,
+              "w": 0.0165,
+              "d": 0.0165
+            },
+            {
+              "y": 0.016,
+              "w": 0.0165,
+              "d": 0.0165
+            },
+            {
+              "y": 0.027,
+              "w": 0.006,
+              "d": 0.006
+            }
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "wrap",
+          "dye": "secondary",
+          "profile": "round",
+          "sides": 5,
+          "mirror": "x",
+          "stations": [
+            {
+              "x": 0.012,
+              "y": 0,
+              "z": 0.012,
+              "w": 0.007,
+              "d": 0.007
+            },
+            {
+              "x": 0.03,
+              "y": 0.005,
+              "z": 0.004,
+              "w": 0.007,
+              "d": 0.007
+            },
+            {
+              "x": 0.054,
+              "y": 0.001,
+              "z": 0,
+              "w": 0.007,
+              "d": 0.007
+            }
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "leather",
+          "dye": "secondary",
+          "sides": 6,
+          "mirror": "x",
+          "turn": [90, 0, 0],
+          "at": [0.056, 0, 0.001],
+          "points": [
+            [0.011, -0.004],
+            [0.0105, 0.004],
+            [0.006, 0.006]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "buckle.square",
+      "slot": "buckle",
+      "types": ["belt", "warBelt"],
+      "pieces": [
+        {
+          "type": "rings",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "outline": {
+            "rect": [0.076, 0.064],
+            "corner": 0.012
+          },
+          "by": "inset",
+          "loop": true,
+          "crease": 30,
+          "rings": [
+            [0.012, -0.006],
+            [0, -0.006],
+            [0, 0.004],
+            [0.004, 0.008],
+            [0.01, 0.008],
+            [0.013, 0.003]
+          ]
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.052, 0.01, 0.008],
+          "bevel": 0.002,
+          "at": [0.008, 0, 0.007]
+        }
+      ]
+    },
+    {
+      "id": "buckle.plate",
+      "slot": "buckle",
+      "types": ["belt", "warBelt"],
+      "pieces": [
+        {
+          "type": "rings",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "outline": [
+            [-0.055, 0],
+            [-0.034, -0.036],
+            [0.034, -0.036],
+            [0.055, 0],
+            [0.034, 0.036],
+            [-0.034, 0.036]
+          ],
+          "rings": [
+            [0.96, -0.006],
+            [1, 0],
+            [0.92, 0.009],
+            [0.72, 0.01],
+            [0.66, 0.006]
+          ]
+        },
+        {
+          "type": "rings",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "outline": {
+            "circle": 0.02,
+            "sides": 8
+          },
+          "rings": [
+            [1, 0.004],
+            [0.95, 0.012],
+            [0.5, 0.019]
+          ],
+          "crease": 30
+        }
+      ]
+    },
+    {
+      "id": "pouch.flap",
+      "slot": "pouch",
+      "types": ["belt"],
+      "pieces": [
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "primary",
+          "profile": "square",
+          "crease": 60,
+          "stations": [
+            {
+              "y": -0.12,
+              "w": 0.036,
+              "d": 0.08,
+              "z": 0.024
+            },
+            {
+              "y": -0.105,
+              "w": 0.056,
+              "d": 0.1,
+              "z": 0.03
+            },
+            {
+              "y": -0.03,
+              "w": 0.052,
+              "d": 0.098,
+              "z": 0.028
+            },
+            {
+              "y": -0.002,
+              "w": 0.03,
+              "d": 0.088,
+              "z": 0.018
+            }
+          ]
+        },
+        {
+          "type": "plate",
+          "look": "leather",
+          "dye": "secondary",
+          "plane": "face",
+          "thick": 0.007,
+          "bevel": 0.002,
+          "turn": [-7, 0, 0],
+          "at": [0, -0.026, 0.057],
+          "outline": [
+            [-0.051, 0.026],
+            [-0.051, -0.024],
+            [-0.02, -0.05],
+            [0.02, -0.05],
+            [0.051, -0.024],
+            [0.051, 0.026]
+          ]
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "secondary",
+          "size": [0.106, 0.013, 0.062],
+          "bevel": 0.003,
+          "at": [0, 0.004, 0.027]
+        },
+        {
+          "type": "rings",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "outline": {
+            "circle": 0.0095,
+            "sides": 7
+          },
+          "at": [0, -0.06, 0.065],
+          "rings": [
+            [1, -0.004],
+            [0.95, 0.004],
+            [0.45, 0.008]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pouch.drawstring",
+      "slot": "pouch",
+      "types": ["belt", "sash"],
+      "pieces": [
+        {
+          "type": "lathe",
+          "look": "leather",
+          "dye": "primary",
+          "sides": 9,
+          "at": [0, 0, 0.034],
+          "stretch": [1.1, 1, 0.86],
+          "crease": 55,
+          "points": [
+            [0, -0.13],
+            [0.026, -0.127],
+            [0.045, -0.106],
+            [0.048, -0.078],
+            [0.034, -0.044],
+            [0.017, -0.026],
+            [0.03, -0.004],
+            [0.026, 0.001],
+            [0, -0.01]
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "wrap",
+          "dye": "secondary",
+          "sides": 9,
+          "at": [0, -0.027, 0.034],
+          "stretch": [1.1, 1, 0.9],
+          "points": [
+            [0.016, -0.007],
+            [0.022, -0.003],
+            [0.022, 0.003],
+            [0.016, 0.007]
+          ]
+        }
+      ]
+    }
+  ]
+}
