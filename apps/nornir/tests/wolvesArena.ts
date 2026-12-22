@@ -8,7 +8,7 @@ import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
 import { Combat } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
-import { parseLayout, provingSight, ProvingGround } from '../src/game/proving';
+import { parseLayout, provingObstacles, provingSight, ProvingGround } from '../src/game/proving';
 import type { ProvingLayout, ProvingPiece } from '../src/game/proving';
 import { Wolves } from '../src/game/wolves';
 import type { Wolf, WolfEvent } from '../src/game/wolves';
@@ -32,6 +32,10 @@ export interface ArenaOptions {
   attempt?: number;
   /** The player's top speed (m/s), for a run the wolves cannot catch. */
   run?: number;
+  /** Whether the layout's trunks, boulders and dummies stand in the way. */
+  obstacles?: boolean;
+  /** The bodies the obstacles are told to follow, for a test that asks. */
+  followed?: Set<unknown>;
 }
 
 export function arena(layout: ProvingLayout, opts: ArenaOptions = {}) {
@@ -40,9 +44,25 @@ export function arena(layout: ProvingLayout, opts: ArenaOptions = {}) {
   const ground = new ProvingGround(layout);
   const combat = new Combat({ seed, attempt });
   combat.add(combat.playerSpec());
-  combat.sight = provingSight(ground);
-  const wolves = new Wolves({ combat, ground, radius: ground.radius, seed, attempt });
+  const field = opts.obstacles ? provingObstacles(ground) : null;
+  if (field && opts.followed) {
+    const { followed } = opts;
+    const follow = field.follow.bind(field);
+    const unfollow = field.unfollow.bind(field);
+    field.follow = (b) => (followed.add(b), follow(b));
+    field.unfollow = (b) => (followed.delete(b), unfollow(b));
+  }
+  combat.sight = provingSight(ground, field);
+  const wolves = new Wolves({
+    combat,
+    ground,
+    radius: ground.radius,
+    seed,
+    attempt,
+    obstacles: field,
+  });
   const pc = new CharacterController(ground.radius, ground);
+  pc.obstacles = field;
   if (opts.run) pc.tuning = { ...CHARACTER_TUNING, run: opts.run };
   const player = combat.get('player');
   const events: CombatEvent[] = [];

@@ -61,6 +61,8 @@ import { CityLayer } from './city/cityLayer';
 import { EffectsSystem } from './effects/effectsSystem';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
+import { SceneObstacles } from './sceneObstacles';
+import type { ObstacleField } from '../../world/obstacles';
 import { BridgeLayer } from './infra/bridgeLayer';
 import { IndoorLight, TunnelLayer } from './infra/tunnelLayer';
 import { EntityLayer } from './entities';
@@ -182,6 +184,13 @@ export class WorldScene {
   readonly bridges: BridgeLayer;
   /** The fields' walls, hedges, gates, stiles and cairns, and the terraces' stone faces (WP-2.64c). */
   readonly fieldBoundaries: FieldBoundaryLayer;
+  /**
+   * What stands on the drawn ground, for bodies, rays and sight (WP-2.119): the trees, rocks and
+   * structures the layers draw, kept round the bodies it is told to `follow`. A game sets it as
+   * its bodies' and its `WorldQuery`'s `obstacles`; the scene keeps it up to date.
+   */
+  readonly obstacles: ObstacleField;
+  private readonly obstacleHost: SceneObstacles;
   /** Carved tunnels of the aligned roads: bores, torches and portals. */
   readonly tunnels: TunnelLayer;
   /** Debug line work (the edits' debug view, WP-2.91): empty unless a debug view fills it. */
@@ -351,6 +360,8 @@ export class WorldScene {
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
+    this.obstacleHost = new SceneObstacles(this, options.radius);
+    this.obstacles = this.obstacleHost.field;
     // The sky, drawn behind everything: its LUT, the sun, the moon and the stars.
     // Inside a bore, the rock's dark color but where a mouth shows (`interiorClear`).
     this.scene.backgroundNode = this.interiorClear.node(this.lighting.atmosphere.skyNode());
@@ -737,6 +748,7 @@ export class WorldScene {
       this.structures.update(o.eye, aboveGround, cull);
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
+      this.obstacleHost.update();
       this.fieldBoundaries.update(o.eye, aboveGround);
       // Last: the cells and portals hide what the camera cannot see from inside a bore.
       this.cellView = this.portalCulling

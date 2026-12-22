@@ -30,7 +30,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import type { Combat, CombatEvent } from '../../game/combat';
 import type { DenPiece, ProvingGround } from '../../game/proving';
 import { Wolves } from '../../game/wolves';
-import type { Wolf } from '../../game/wolves';
+import type { Wolf, WolfObstacles } from '../../game/wolves';
 import type { PickShape } from './fight';
 import type { Projector } from './fightHud';
 import type { SceneExtra } from './scene';
@@ -70,7 +70,7 @@ export class ProvingWolves implements SceneExtra {
   constructor(
     readonly ground: ProvingGround,
     readonly combat: Combat,
-    opts: { seed: number; attempt: number },
+    opts: { seed: number; attempt: number; obstacles?: WolfObstacles },
     factory: WolfViewFactory,
   ) {
     this.rules = new Wolves({
@@ -79,6 +79,7 @@ export class ProvingWolves implements SceneExtra {
       radius: ground.radius,
       seed: opts.seed,
       attempt: opts.attempt,
+      obstacles: opts.obstacles ?? null,
     });
     this.factory = factory;
     this.den = (ground.layout.pieces.find((p) => p.kind === 'den') as DenPiece | undefined) ?? null;

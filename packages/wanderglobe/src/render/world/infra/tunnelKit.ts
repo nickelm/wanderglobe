@@ -51,10 +51,15 @@ import {
   tunnelPoint,
 } from '../../../world/networks/tunnels';
 import type { MouthApproach, TorchLayout, TunnelRecord } from '../../../world/networks/tunnels';
+import { PAVING, pavedKerb, pavedStations } from '../../../world/structures/paving';
+import type { PavedStation } from '../../../world/structures/paving';
 import { bakePortalLight } from './tunnelLight';
 import { LINING, liningSurfaces, seamMouth } from './portalLining';
 import type { LiningVertex, SeamMouth } from './portalLining';
 import type { Seam } from '../../../world/edits/seams';
+
+export { PAVING, pavedStations } from '../../../world/structures/paving';
+export type { PavedStation } from '../../../world/structures/paving';
 
 /** The portal spec's opening is this wide at half (m); narrower bores scale it across. */
 export const PORTAL_HALF_WIDTH = 5.5;
@@ -1354,25 +1359,6 @@ export function buildTunnelChunk(
   };
 }
 
-/**
- * The paved floor's edges before a portal (WP-2.97a, D-634): a kerb along each edge, its inner
- * face just inside the discard box's side (`tunnelMouthSegments`: the throat's half-width over a
- * cutting, the bore's over an apron), so the slot the box cuts in a bank standing over the paving
- * lies behind the kerb; and from the paving's outer edge a skirt down under the floor, battered
- * outward, and across the paving's outer end, so wherever the drawn ground sags below the paving
- * the stone runs on into it and no gap opens under the edge.
- */
-export const PAVING = {
-  /** The kerb: this wide and this high over the paving (m). */
-  kerbWidth: 0.35,
-  kerbHeight: 0.25,
-  /** The kerb's inner face stands this far inside the discard box's side (m). */
-  kerbInside: 0.1,
-  /** The skirt reaches this far under the floor (m), and outward this share of its depth. */
-  skirt: 3,
-  batter: 0.15,
-} as const;
-
 /** A triangle of the paved floor (`pavedFloor`), as `Sink.tri` takes it. */
 export interface PavedTri {
   p: [Vec3d, Vec3d, Vec3d];
@@ -1382,61 +1368,6 @@ export interface PavedTri {
   /** A point its face turns toward, and the bore's frame at its place. */
   inside: Vec3d;
   frame: { u: Vec3d; f: Vec3d; r: Vec3d };
-}
-
-/** A station of the paved floor before a portal (`pavedStations`). */
-export interface PavedStation {
-  /** Its distance from the face along the road, and its arc length (outside the face). */
-  d: number;
-  s: number;
-  /** Its point `u` m right (as the bore's frame has it) and `v` m over the floor (planet frame). */
-  at: (u: number, v: number) => Vec3d;
-}
-
-/**
- * The stations of the paved floor before the face at arc length `face` (the bore inward `dir`),
- * from the face out: over the cutting `ap`, its samples, or with none the apron's two ends; and
- * the paving's half-width.
- */
-export function pavedStations(
-  t: TunnelRecord,
-  face: number,
-  dir: number,
-  ap: MouthApproach | null,
-  R: number,
-): { stations: PavedStation[]; halfWidth: number } {
-  const st: PavedStation[] = [];
-  if (!ap) {
-    for (const d of [0, APRON]) {
-      const s = face - dir * d;
-      st.push({ d, s, at: (u, v) => at(t, s, u, v, R) });
-    }
-    return { stations: st, halfWidth: t.halfWidth + APRON_SIDE };
-  }
-  const n = ap.points.length;
-  for (let q = 0; q < n; q++) {
-    const u = ap.points[q]!.clone();
-    const f =
-      q + 1 < n
-        ? ap.points[q + 1]!.clone().sub(ap.points[q]!)
-        : ap.points[q]!.clone().sub(ap.points[q - 1]!);
-    f.addScaled(u, -f.dot(u)).normalize();
-    // Right as the bore's frame has it (along increasing arc length): the entry's road out
-    // runs against it.
-    const r = f.clone().cross(u).normalize().scale(-dir);
-    const base = ap.points[q]!;
-    const floor = ap.floor[q]!;
-    st.push({
-      d: ap.d[q]!,
-      s: face - dir * ap.d[q]!,
-      at: (uu, v) =>
-        base
-          .clone()
-          .scale(R + floor + v)
-          .addScaled(r, uu),
-    });
-  }
-  return { stations: st, halfWidth: ap.halfWidth };
 }
 
 /**
@@ -1454,13 +1385,8 @@ export function pavedFloor(
   roadMat: number,
 ): PavedTri[] {
   const pave = TUNNEL.pave;
-  const B = t.halfWidth;
   const { stations: st, halfWidth: H } = pavedStations(t, face, dir, ap, R);
-  const box = ap ? B + TUNNEL.holeMargin : B;
-  const w = PAVING.kerbWidth;
-  const K = pave + PAVING.kerbHeight;
-  const k = Math.max(0.5, Math.min(H - w, box - PAVING.kerbInside));
-  const verge = k + w < H - 1e-3;
+  const { w, K, k, verge } = pavedKerb(t, H, ap !== null);
   const D = PAVING.skirt;
   const foot = H + PAVING.batter * D;
   const stone = MATERIAL.stone;

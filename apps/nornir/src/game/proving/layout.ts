@@ -19,7 +19,8 @@
  * - **bump**: a raised cosine `height` m tall and `radius` m round, added to whatever lies under it.
  * - **pool**: a basin `length` m along `heading` and `width` m across, `depth` m deep, filled to
  *   the patch's ground; its first `beach` m along `heading` shelve from the rim to the bed.
- * - **trunk**, **boulder**: recorded for WP-2.119's collision; they do not change the ground.
+ * - **trunk**, **boulder**: solid (WP-2.122, `provingObstacles`): a body stops at them and slides
+ *   round; they do not change the ground.
  * - **dummy**: a training dummy (WP-2.126) standing at (`x`, `y`) and facing `heading`, its
  *   `label` its name; `strikesBack` (true or false) makes it hit back. It does not change the
  *   ground; the combat rules hold it as a fighter (`provingDummies`).

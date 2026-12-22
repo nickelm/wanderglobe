@@ -4,6 +4,7 @@
  */
 export { Combat, Fighter } from './combat';
 export type { CombatOptions, FighterSpec, Side, SwingSpec, SwingState } from './combat';
+export { querySight, SIGHT } from './sight';
 export { refusalText } from './events';
 export type {
   CombatAction,

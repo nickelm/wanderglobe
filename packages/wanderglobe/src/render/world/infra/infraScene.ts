@@ -43,7 +43,7 @@ import { BRIDGE_KIT, STONE } from './bridgeKit';
 import { bridgeRecords } from './bridgeRecords';
 import { causewayFill, roadCode, segmentFill } from './causeways';
 import { profileKeepsOff } from './roadProfile';
-import type { CoverClass } from './roadProfile';
+import type { CoverClass } from '../../../world/groundCover';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
 import {
   cuttingPoints,

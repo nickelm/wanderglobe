@@ -8,6 +8,7 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import type { ChaseTarget } from '@nickelm/wanderglobe/render';
+import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { CharacterController } from '../../game/character/controller';
 import type { ProvingGround } from '../../game/proving';
 import { FixedStep } from '../input/fixedStep';
@@ -26,13 +27,19 @@ export class ProvingPlayer {
   private prevHeading = 0;
   private prevHeight = 0;
 
+  /** Told of each landing, with its speed and the water it fell into. */
+  onLand: ((fall: BodyFall) => void) | null = null;
+
   constructor(readonly ground: ProvingGround) {
     this.controller = new CharacterController(ground.radius, ground);
   }
 
-  /** Puts the character at local (x, y), facing `heading`, on the highest floor there. */
-  place(x: number, y: number, heading: number): void {
-    this.controller.place(this.ground.direction(x, y), heading);
+  /**
+   * Puts the character at local (x, y), facing `heading`, on the highest floor at or under `feet`
+   * (m over the patch's ground; the highest of all by default).
+   */
+  place(x: number, y: number, heading: number, feet = Infinity): void {
+    this.controller.place(this.ground.direction(x, y), heading, this.ground.elevation + feet);
     this.steps.reset();
     this.keep();
     this.renderSpot.copy(this.controller.spot);
@@ -46,6 +53,7 @@ export class ProvingPlayer {
     for (let n = this.steps.advance(dt); n > 0; n--) {
       this.keep();
       this.controller.step(this.steps.dt);
+      if (this.controller.landed) this.onLand?.(this.controller.landed);
       // A jump is asked for once, at its press.
       this.controller.input.jump = false;
     }

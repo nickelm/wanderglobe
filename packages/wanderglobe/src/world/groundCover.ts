@@ -106,6 +106,26 @@ export const SOLID_KINDS: ReadonlySet<CoverKind> = new Set([
   'cover-stone',
 ]);
 
+/**
+ * Ground cover by how the profile treats it: `grass` (short tufts) may grow on a dirt road's
+ * median and from the worn verge outward; `low` (flowers and pebbles) from the grass verge
+ * outward; `tall` (everything else) keeps off the road's whole clearing, as before.
+ */
+export type CoverClass = 'grass' | 'low' | 'tall';
+
+const COVER_CLASS: Partial<Record<CoverKind, CoverClass>> = {
+  'cover-tuft': 'grass',
+  'cover-tuft-dry': 'grass',
+  'cover-flowers-cream': 'low',
+  'cover-flowers-yellow': 'low',
+  'cover-flowers-violet': 'low',
+  'cover-pebbles': 'low',
+};
+
+export function coverClass(kind: CoverKind): CoverClass {
+  return COVER_CLASS[kind] ?? 'tall';
+}
+
 /** Boulders at least this tall (m) are landing obstacles. */
 export const OBSTACLE_HEIGHT = 0.8;
 
