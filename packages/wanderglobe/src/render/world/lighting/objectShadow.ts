@@ -90,6 +90,7 @@ import {
   max,
   mix,
   normalize,
+  select,
   sign,
   smoothstep,
   texture,
@@ -319,8 +320,9 @@ export class ObjectShadow {
   /**
    * The share of the sun's light that reaches a camera-relative point past the objects,
    * 1 in full sun, for `PlanetLighting.at`. Exactly 1 while the map is off or outside it.
+   * `own` (1 or 0, a uniform) says whether `normal` counts or the face's own does, as without one.
    */
-  visibility(relative: V3, normal?: V3, receive?: F): F {
+  visibility(relative: V3, normal?: V3, receive?: F, own?: F): F {
     return Fn(() => {
       const lit = float(1).toVar();
       If(this.on.greaterThan(0.5), () => {
@@ -368,7 +370,8 @@ export class ObjectShadow {
             // terminator draws it (WP-2.51), and the map leaves it alone (`turned`).
             // The shading normal where the material gives one (the grass carpet's is the
             // ground's), else the face's.
-            const facing = normal ? dot(normal, this.toSun) : nl;
+            const given = normal ? dot(normal, this.toSun) : nl;
+            const facing = own ? select(own.greaterThan(0.5), given, nl) : given;
             const turned = float(1).sub(smoothstep(0, this.terminator, facing));
             const shadow = float(1).sub(mix(s, float(1), max(max(fade, square), turned)));
             // Never all of the sun (`strength`), and a crown less (`receive`).

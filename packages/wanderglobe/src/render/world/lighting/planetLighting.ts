@@ -55,7 +55,18 @@
  */
 import { Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { clamp, dot, float, max, mix, normalize, select, smoothstep, uniform, vec3 } from 'three/tsl';
+import {
+  clamp,
+  dot,
+  float,
+  max,
+  mix,
+  normalize,
+  select,
+  smoothstep,
+  uniform,
+  vec3,
+} from 'three/tsl';
 import { moonlightFraction } from '../../../core/moon';
 import { DEG, KM, PLANET_RADIUS, PLANET_SCALE } from '../../../core/units';
 import type { Vec3d } from '../../../core/vec3d';
@@ -428,8 +439,13 @@ export class PlanetLighting {
    * tint follow it. Set before materials are built.
    */
   objectShadow:
-    ((relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>) => Node<'float'>) | null =
-    null;
+    | ((
+        relative: Vec3Node,
+        normal?: Vec3Node,
+        receive?: Node<'float'>,
+        own?: Node<'float'>,
+      ) => Node<'float'>)
+    | null = null;
   /**
    * Optional measure of how closed and deep the cloud over a planet-centered
    * point is, 0..1 (CloudLayer.overcast): the sky's light on surfaces turns
@@ -663,10 +679,11 @@ export class PlanetLighting {
    * point (land, water, roads) builds this once and passes it to each
    * `shadeDiffuse` call, so the sun's transmittance, the cloud shadow and the
    * sky light are evaluated once per fragment. `normal`, the shading normal where the
-   * material has one, tells the objects' shadow map which faces are turned from the sun.
+   * material has one, tells the objects' shadow map which faces are turned from the sun;
+   * where `own` is given and 0, the face's own normal tells it.
    */
-  at(relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>): LightAt {
-    return this.lightAt(relative, normal, receive, true);
+  at(relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>, own?: Node<'float'>): LightAt {
+    return this.lightAt(relative, normal, receive, true, own);
   }
 
   /**
@@ -684,6 +701,7 @@ export class PlanetLighting {
     normal: Vec3Node | undefined,
     receive: Node<'float'> | undefined,
     objects: boolean,
+    own?: Node<'float'>,
   ): LightAt {
     const p = this.planetPosition(relative);
     const up = normalize(p) as Vec3Node;
@@ -699,7 +717,7 @@ export class PlanetLighting {
     let shade = terrain;
     let tint: Node<'float'> | undefined;
     if (objects && this.objectShadow) {
-      const objects = this.objectShadow(relative, normal, receive).toVar();
+      const objects = this.objectShadow(relative, normal, receive, own).toVar();
       shade = terrain ? (terrain.mul(objects) as Node<'float'>) : objects;
       const half = mix(float(1), objects, OBJECT_TINT);
       tint = (terrain ? terrain.mul(half) : half).toVar() as Node<'float'>;

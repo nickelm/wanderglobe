@@ -418,8 +418,8 @@ it('measures the fine relief', async () => {
           const a = walked(t, s0, c, (k * Math.PI) / 4, R);
           const b = walked(t, s1, c, (k * Math.PI) / 4, R);
           row.walks++;
-          // An ordinary slope: nowhere over 35° along the walk without the band.
-          if (a.steepest < Math.tan((35 * Math.PI) / 180)) {
+          // An ordinary slope: walked to its end without the band, and nowhere over 35° along it.
+          if (!a.blocked && a.steepest < Math.tan((35 * Math.PI) / 180)) {
             row.ordinary++;
             if (b.blocked) row.stopped++;
           }

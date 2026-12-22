@@ -489,6 +489,8 @@ export class TerrainRenderer {
   private exaggeration = 1;
   /** Height exaggeration, shared with layers drawn on the terrain (trees). */
   readonly exaggerationUniform = uniform(1);
+  /** 1 while the ground is drawn with the fine relief (`drawFineRelief`), else 0. */
+  private readonly bandShade = uniform(0);
   /** Planned towns' built masks for the canopy shell's mesh; set by the scene. */
   cityBuilt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
   /** The planned towns' urban ground, written by the city layer. */
@@ -1137,7 +1139,9 @@ export class TerrainRenderer {
       // is chosen per pixel.
       const normal = smoothNormal.toVar();
       // Sunlight, cloud shadow and sky light once for every layer shaded here.
-      const at = L.at(positionWorld);
+      // Under the fine relief the smooth normal says which ground is turned from the sun: by the
+      // face's, the objects' shadows would end at the facets' edges (WP-2.145).
+      const at = L.at(positionWorld, normal, undefined, this.bandShade);
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
       const offshore = rawHeight.lessThan(heightWidth.negate());
@@ -1901,6 +1905,7 @@ export class TerrainRenderer {
   set drawFineRelief(on: boolean) {
     if (on === this.bandDrawn) return;
     this.bandDrawn = on;
+    this.bandShade.value = on && this.world?.fineRelief ? 1 : 0;
     if (!this.world?.fineRelief) return;
     this.dropMeshes();
     this.detailKernel?.dispose();
@@ -1961,6 +1966,7 @@ export class TerrainRenderer {
 
   setWorld(world: TerrainWorld | null): void {
     this.world = world;
+    this.bandShade.value = this.bandDrawn && world?.fineRelief ? 1 : 0;
     if (world) {
       this.water.reliefScale.value = world.reliefScale;
       this.land.reliefScale.value = world.reliefScale;
