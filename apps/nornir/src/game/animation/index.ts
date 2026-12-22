@@ -63,6 +63,7 @@ export type {
   Proportions,
   ProportionSpec,
 } from './pose';
+export { REFIT_TUNING, refitClip } from './refit';
 export { createRig, DEFAULT_BONE_NAMES, FINGER_ROLES, orderBones, REQUIRED_ROLES } from './rig';
 export type { BoneNameTable, BoneRole, Rig, RigData, RigLeg, Side } from './rig';
 export {

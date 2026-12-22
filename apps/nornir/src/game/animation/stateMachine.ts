@@ -329,6 +329,7 @@ export class CharacterAnimator {
   private readonly reference: Pose;
   private readonly turns: ModelTurns;
   private readonly upper: BoneMask;
+  private readonly arms: BoneMask;
   private readonly inertia: Inertializer;
   private readonly motion: BodyMotion = { forward: 0, right: 0, turnRate: 0 };
   private readonly hit: GroundHit = { height: 0, nx: 0, ny: 1, nz: 0 };
@@ -423,6 +424,7 @@ export class CharacterAnimator {
       thighL: 0,
       thighR: 0,
     });
+    this.arms = createMask(rig, { root: 0, clavicleL: 1, clavicleR: 1 });
   }
 
   /** Sets the level of detail; the pose is evaluated every `divisor` updates. */
@@ -854,6 +856,8 @@ export class CharacterAnimator {
       const moving = smoothstep(1, 4, speed);
       const w = ready * (1 + (ANIMATOR_TUNING.readyMoving - 1) * moving);
       blendMasked(pose, layer, this.upper, w, whole);
+      // Two hands on one haft stay on it at any speed: the arms go together or not at all.
+      if (this.readyClip.haft) blendMasked(pose, layer, this.arms, ready);
     }
     if (this.actionClip) {
       sampleClip(this.actionClip, rig, this.actionTime, layer);

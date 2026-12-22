@@ -12,6 +12,7 @@ import {
   sampleClip,
 } from './pose';
 import type { ModelPose, Pose, Proportions } from './pose';
+import { refitClip } from './refit';
 import type { BoneRole, Rig, Side } from './rig';
 
 /** The frame rate clips are resampled at (1/s). */
@@ -61,6 +62,8 @@ export interface AnimClip {
   /** Where the left foot first comes down, and first leaves the ground, as a share of the clip. */
   readonly leftDown: number;
   readonly leftUp: number;
+  /** Both hands hold one haft in it, and must not be blended apart. */
+  readonly haft?: boolean;
 }
 
 /** A bone's keys, as glTF stores them. */
@@ -82,6 +85,8 @@ export interface ClipSource {
   tracks: readonly KeyTrack[];
   impact?: number;
   release?: number;
+  /** Both hands hold one haft for some of it: they keep their distance on another rig. */
+  haft?: boolean;
   /** The speed it was recorded at, where known; else it is read from the root or the feet. */
   speed?: Readonly<GroundVelocity>;
 }
@@ -91,6 +96,11 @@ export interface BuildClipOptions {
   inPlace?: boolean;
   /** Told each track whose bone the rig does not have; such tracks are left out. */
   onUnknownBone?: (bone: string) => void;
+  /**
+   * The rig the clip was made on, where it is not this one: same bones, other lengths. The
+   * clip is then laid on this rig so that its feet stand as the maker's did (`refit.ts`).
+   */
+  from?: Rig;
 }
 
 /**
@@ -152,10 +162,13 @@ export function buildClip(rig: Rig, source: ClipSource, options: BuildClipOption
     strides: 1,
     leftDown: 0,
     leftUp: 0.5,
+    ...(source.haft ? { haft: true } : {}),
   };
-  const placed = options.inPlace === false ? raw : makeInPlace(raw, rig);
+  const made =
+    options.from && options.from !== rig ? refitClip(raw, options.from, rig, source.haft) : raw;
+  const placed = options.inPlace === false ? made : makeInPlace(made, rig);
   const walked = detectFootfalls(placed, rig);
-  if (source.speed) return { ...walked, speed: { ...source.speed } };
+  if (source.speed) return { ...walked, speed: { ...made.speed } };
   // Recorded in place already: the speed is what the standing foot slides back at.
   if (walked.loop && Math.hypot(walked.speed.x, walked.speed.z) < 0.05)
     return { ...walked, speed: speedFromFeet(walked, rig) };
@@ -289,9 +302,20 @@ function footPaths(clip: AnimClip, rig: Rig): Record<Side, FootPath> {
   return out;
 }
 
+/** What a foot must do to stand. */
+const STANDING = {
+  /** How far under the ground a sole may be: deeper, and the body swims (m). */
+  deepest: -0.06,
+  /** How far a standing foot's own speed may be from the ground's: a share of it, and m/s more. */
+  slip: 0.3,
+  slack: 0.1,
+} as const;
+
 /**
  * Finds when each foot stands: when its heel or its ball is within a small share of its travel
- * of its lowest point. Fills the contacts, the foot markers, and the phase of the left footfall.
+ * of its lowest point and, in a loop that travels, goes back with the ground; a foot that skims
+ * the ground forward has left it. Fills the contacts, the foot markers, and the phase of the
+ * left footfall.
  */
 export function detectFootfalls(clip: AnimClip, rig: Rig): AnimClip {
   const paths = footPaths(clip, rig);
@@ -306,10 +330,27 @@ export function detectFootfalls(clip: AnimClip, rig: Rig): AnimClip {
     const reach = min + Math.max(0.015, 0.08 * (max - min));
     const c = contacts[side];
     // A foot that never comes within a hand of the ground does not stand (a swim, a leap).
-    if (min < 0.12) low.forEach((h, f) => (c[f] = h <= reach ? 1 : 0));
-    // Between the heel's stand and the ball's the foot may show a frame or two of nothing.
-    for (let f = 1; f < clip.frames - 2; f++)
-      if (c[f - 1] === 1 && c[f] === 0 && (c[f + 1] === 1 || c[f + 2] === 1)) c[f] = 1;
+    if (min < 0.12 && min > STANDING.deepest) low.forEach((h, f) => (c[f] = h <= reach ? 1 : 0));
+    const pace = Math.hypot(clip.speed.x, clip.speed.z);
+    if (clip.loop && pace > 0.3) {
+      // With the ground between a frame and one of its neighbors, round the loop's end.
+      const steps = clip.frames - 1;
+      const still = Array.from({ length: steps }, (_, f) => {
+        const at = heelLift[f] + heelLift[f + 1] < ballLift[f] + ballLift[f + 1] ? 'heel' : 'ball';
+        const p = paths[side][at];
+        const x = (p[f * 3 + 3] - p[f * 3]) * clip.fps + clip.speed.x;
+        const z = (p[f * 3 + 5] - p[f * 3 + 2]) * clip.fps + clip.speed.z;
+        return Math.hypot(x, z) < STANDING.slip * pace + STANDING.slack;
+      });
+      for (let f = 0; f <= steps; f++)
+        if (!still[f % steps] && !still[(f + steps - 1) % steps]) c[f] = 0;
+    }
+    // Between the heel's stand and the ball's the foot may show a few frames of nothing.
+    const round = clip.loop ? clip.frames - 1 : Infinity;
+    for (let f = clip.loop ? 0 : 1; f < clip.frames - 1; f++) {
+      if (c[f] === 1 || c[(f || round) - 1] === 0) continue;
+      if ([1, 2, 3].some((k) => c[(f + k) % round] === 1)) c[f] = 1;
+    }
     if (clip.loop) c[clip.frames - 1] = c[0];
     for (let f = 1; f < clip.frames; f++) {
       if (c[f] === 1 && c[f - 1] === 0) down[side].push(f / clip.fps);

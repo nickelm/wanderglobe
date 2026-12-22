@@ -363,7 +363,7 @@ export class FootIK {
       const near = over < (w.planted ? T.liftOff : T.touchDown) * body.scale;
       const stand = near ? (k === 0 ? standL : standR) : 0;
       this.place(w, model, leg.foot, leg.ball, motion, stand, dt);
-      this.aim(w, model, leg.foot, body.ankle[s], over, probe, dt);
+      this.aim(w, model, leg.foot, body.ankle[s], over, this.sunk(s, model), probe, dt);
       if (w.planted) low = Math.min(low, w.ground);
     }
     const goal = low === Infinity ? 0 : clamp(low, -T.maxDrop * body.scale, T.maxRise * body.scale);
@@ -386,6 +386,11 @@ export class FootIK {
     const { foot: ankle, ball } = this.rig.legs[s];
     const heel = model.t[ankle * 3 + 1] - this.body.ankle[s];
     return Math.max(0, Math.min(heel, model.t[ball * 3 + 1] - this.body.ball[s]));
+  }
+
+  /** How far the ball is under flat ground (m), as where the turns of two gaits are mixed. */
+  private sunk(s: Side, model: Readonly<ModelPose>): number {
+    return Math.max(0, this.body.ball[s] - model.t[this.rig.legs[s].ball * 3 + 1]);
   }
 
   /** Locks a standing foot, or lets the last lock's offset run out. */
@@ -443,6 +448,7 @@ export class FootIK {
     ankle: number,
     height: number,
     over: number,
+    sunk: number,
     probe: GroundProbe | null,
     dt: number,
   ): void {
@@ -479,8 +485,8 @@ export class FootIK {
     }
     rotate(w.target, 0, w.turn, 0, 0, height, 0);
     // The clip's lift of the heel stays; what holds the whole foot off the ground goes while it
-    // stands, so a clip that floats a finger's width still touches.
-    const heel = Math.max(0, model.t[ankle * 3 + 1] - height);
+    // stands, so a clip that floats a finger's width still touches; toes under it come up.
+    const heel = Math.max(0, model.t[ankle * 3 + 1] - height + sunk);
     const lift = heel - over * clamp(down, 0, 1);
     w.target[0] += w.sole[0];
     w.target[1] += ground + w.jump + lift;
