@@ -5,6 +5,8 @@
  * repository's root, where `npm test` runs. The boundary between the workspaces (D-678) is
  * among them: a Wanderglobe module importing Nornir fails.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
@@ -54,12 +56,22 @@ const IMPORTS: [string, string, boolean][] = [
   [`${N}/src/history/x.ts`, '../../../../packages/wanderglobe/src/world/graph', false],
   // the history simulation moves no bodies
   [`${N}/src/history/x.ts`, '@nickelm/wanderglobe/body', false],
+  // and asks no ground (WP-2.118)
+  [`${N}/src/history/x.ts`, '@nickelm/wanderglobe/query', false],
   // game reads the world the same way, and history
   [`${N}/src/game/x.ts`, '../history', true],
   [`${N}/src/game/x.ts`, '@nickelm/wanderglobe/contract', true],
   [`${N}/src/game/director/x.ts`, '@nickelm/wanderglobe/edits', true],
   // and moves its bodies on the engine's kinematic body (WP-2.115), not the reference one
   [`${N}/src/game/character/x.ts`, '@nickelm/wanderglobe/body', true],
+  // and asks the ground and waits for events through the world queries (WP-2.118)
+  [`${N}/src/game/combat/x.ts`, '@nickelm/wanderglobe/query', true],
+  [`${N}/src/game/combat/x.ts`, '@nickelm/wanderglobe/query/worldQuery', false],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/query', true],
+  // which are headless: no renderer, no profile under them
+  [`${E}/src/world/query/x.ts`, '../../render/world/terrain/drawnGround', false],
+  [`${E}/src/world/query/x.ts`, '../../profiles/ground', false],
+  [`${E}/src/render/world/terrain/x.ts`, '../../../world/query/ground', true],
   [`${N}/src/game/character/x.ts`, '@nickelm/wanderglobe/reference', false],
   [`${N}/src/game/character/x.ts`, '@nickelm/wanderglobe/internal/world/body/kinematicBody', false],
   [`${N}/src/game/x.ts`, '@nickelm/wanderglobe/internal/world/zones', false],
@@ -138,4 +150,42 @@ describe('layering rules', () => {
       expect(await violations(file, 'export const r = Math.random();\n')).toEqual([]);
     },
   );
+});
+
+describe("Nornir's imports of the engine", () => {
+  // The files as they are, without the lint's word for it (WP-2.118's done-when).
+  const root = resolve(import.meta.dirname, '../../..');
+  const files = ['src', 'tests'].flatMap((dir) =>
+    readdirSync(join(root, N, dir), { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.m?tsx?$/.test(f))
+      .map((f) => join(root, N, dir, f)),
+  );
+  const imports = files.flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map((m) => ({
+      file: file.slice(root.length + 1),
+      spec: m[1]!,
+    })),
+  );
+
+  it('go through the exports map and never past it', () => {
+    const manifest = JSON.parse(readFileSync(join(root, E, 'package.json'), 'utf8')) as {
+      name: string;
+      exports: Record<string, unknown>;
+    };
+    const entries = Object.keys(manifest.exports).map((k) => manifest.name + k.slice(1));
+    const known = (spec: string) =>
+      entries.some((e) => (e.endsWith('*') ? spec.startsWith(e.slice(0, -1)) : e === spec));
+    const engine = imports.filter((i) => i.spec.startsWith(manifest.name));
+    expect(engine.length).toBeGreaterThan(20);
+    expect(engine.filter((i) => !known(i.spec))).toEqual([]);
+    expect(imports.filter((i) => /packages\/|wanderglobe\/src/.test(i.spec))).toEqual([]);
+  });
+
+  it("take the game layer's from the entries open to it alone", () => {
+    const own = imports.filter(
+      (i) => i.file.startsWith(`${N}/src/game/`) && i.spec.startsWith('@nickelm/wanderglobe'),
+    );
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.filter((i) => !/\/(contract|edits|core|body|query)$/.test(i.spec))).toEqual([]);
+  });
 });

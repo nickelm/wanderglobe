@@ -373,6 +373,50 @@
   type BodySpec
   type BodyStep
   KinematicBody
+@nickelm/wanderglobe/query
+  BIOME_NAMES
+  Biome
+  DAY_PHASES
+  type DayPhase
+  type EventPlace
+  type GroundAnswer
+  type GroundCoverKind
+  type GroundRead
+  type GroundSource
+  PHASE_ANGLES
+  type PhaseAngles
+  type PhaseEvent
+  ROCK_KIND_NAMES
+  type RayAnswer
+  type RayHit
+  type RayObstacles
+  type RayOptions
+  type ReadyEvent
+  type RoadClass
+  RockKind
+  type SlopeAnswer
+  type StandBlock
+  type SurfaceAnswer
+  type ThunderEvent
+  type TileGroundOptions
+  type WalkableAnswer
+  type WalkerShape
+  type WaterAnswer
+  type WaterKind
+  type WeatherEvent
+  type WeatherKind
+  type WeatherState
+  type WorldEvent
+  type WorldEventType
+  WorldEvents
+  type WorldEventsOptions
+  WorldQuery
+  type WorldQueryOptions
+  groundOf
+  horizonDip
+  sunAngle
+  tileGround
+  weatherState
 @nickelm/wanderglobe/profiles
   ENGINE_MODULES
   type EngineBudgets
@@ -405,6 +449,7 @@
   type ChaseTarget
   type CoverPaintPart
   DEFAULT_RIG
+  type DrawnTiles
   type ForestPaintPart
   type GrassMode
   type InfraLayer
@@ -439,6 +484,7 @@
   WorldSceneSettings
   castShadows
   describeAdapter
+  drawnGround
   indoorModelMaterial
   isOnWebGpuBackend
   isSoftwareAdapter

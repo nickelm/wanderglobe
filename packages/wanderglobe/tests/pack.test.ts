@@ -98,7 +98,7 @@ describe('the package', () => {
 
   it('imports the built entries that need no GPU or page in plain Node', () => {
     // Outside Vitest's transform: Node's own ESM loader reads dist/ as a consumer's would.
-    const urls = ['contract', 'core', 'edits', 'body'].map(
+    const urls = ['contract', 'core', 'edits', 'body', 'query'].map(
       (e) =>
         pathToFileURL(
           join(pkg, 'dist', manifest.exports[`./${e}`]!.default!.slice('./dist/'.length)),
