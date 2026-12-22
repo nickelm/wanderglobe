@@ -23,8 +23,11 @@
  * by PROFILE_RANGE, so the far road is drawn as before.
  */
 import { RoadSurface } from '../../../world/graph/graph';
-import type { CoverKind } from '../../../world/groundCover';
+import type { CoverClass } from '../../../world/groundCover';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+
+export { coverClass } from '../../../world/groundCover';
+export type { CoverClass } from '../../../world/groundCover';
 
 /** A cart's gauge (m): the distance between a pair of ruts' middles. */
 export const GAUGE = 1.4;
@@ -169,26 +172,6 @@ export const GRIT_CELL = 0.125;
 
 /** How far beyond the road's profile reaches outward (m) at most: the shader looks this far. */
 export const PROFILE_REACH = Math.max(...PROFILE_TABLE.map((p) => p.verge + p.grassVerge)) + 0.5;
-
-/**
- * Ground cover by how the profile treats it: `grass` (short tufts) may grow on a dirt road's
- * median and from the worn verge outward; `low` (flowers and pebbles) from the grass verge
- * outward; `tall` (everything else) keeps off the road's whole clearing, as before.
- */
-export type CoverClass = 'grass' | 'low' | 'tall';
-
-const COVER_CLASS: Partial<Record<CoverKind, CoverClass>> = {
-  'cover-tuft': 'grass',
-  'cover-tuft-dry': 'grass',
-  'cover-flowers-cream': 'low',
-  'cover-flowers-yellow': 'low',
-  'cover-flowers-violet': 'low',
-  'cover-pebbles': 'low',
-};
-
-export function coverClass(kind: CoverKind): CoverClass {
-  return COVER_CLASS[kind] ?? 'tall';
-}
 
 /** Short tufts keep this far (m) beyond the road's edge, where the verge is worn least. */
 export const TUFT_EDGE = 0.3;
