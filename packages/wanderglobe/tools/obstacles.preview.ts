@@ -116,7 +116,8 @@ it('walks a body into, onto and through what stands in the drawn world', async (
       s.observer.place(look.spot, look.heading, look.pitch, look.height);
       s.render(1 / 30);
       await gpu.finish();
-      await new Promise((r) => setTimeout(r, 2));
+      // The banks' settle pass runs beside the frames, which undrawn go by too fast for it.
+      await new Promise((r) => setTimeout(r, s.terrain.stats.settling > 0 ? 200 : 2));
       const st = s.terrain.stats;
       const pending =
         st.pending +

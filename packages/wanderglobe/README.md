@@ -108,7 +108,7 @@ field.ready(d); // whether everything round d is in
 - **`WorldQuery.obstacles`**: `raycast`'s `hit.what` is then also `tree`, `rock`, `building`, `wall`, `bridge` and the like, `sight` ends at them, `floorAt` knows the decks and `walkable` answers `'obstacle'`. A railing's bars and a shrub are seen through, and crowns are not solids. `{ obstacles: false }` leaves them out of one ray or sight line. `query.body` stays the bare ground, since the body takes the obstacles by itself.
 - **Reach.** The records are kept in blocks of about 190 m within 64 m of each followed body, built one source of one block a frame; away from every followed body there are none, so follow what must see or be seen. In the view they come from its layers, near its camera: a layer switched off gives none.
 - **Its own sources.** A game without the view, a proving ground or a test makes a field over its own `ObstacleSource`: `new ObstacleField({ radius, sources: [{ version: () => 1, build: (block, put) => { … put(solidBox('wall', 'block', at, along, 6, 0.4, base, top)); return true; } }] })`, with `solidDisc` for round things and `inBlock(block)` to put each solid in the one block its middle lies in; `field.settle()` builds everything now, `field.update()` once a frame.
-- **The cost** is in `tools/obstacles.preview.ts` (`COST=1`).
+- **The cost.** 13 bodies running about cost 0.05 ms a frame in a forest and 0.08 ms in a town, upkeep and questions together (Node, seed 1983, `tools/obstacles.preview.ts` with `COST=1`). A source that needs longer for a block than a frame should take returns `'more'` from `build` and is asked again in the next; a town's ground is read this way, 100 points a frame.
 
 ### The world queries
 
