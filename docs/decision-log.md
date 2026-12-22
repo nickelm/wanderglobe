@@ -6055,3 +6055,39 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.145). D-869 says that the one height function and the contract's heights hold the band and that their digests will move. `HeightService` reads the global grid and the edits; it never held the render detail either, so nothing of the band reaches the contract, no digest moved and `GENERATOR_VERSION` stays at 38. **Recommendation.** Correct D-869 in this point. The band is the world's still: the walker's ground (`TerrainRenderer.displaySurfaceAt`) and WP-2.118's queries hold it whether it is drawn or not, and the drawn ground holds it while the layer `fineRelief` is on.
 
 **Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended; corrects D-869.
+
+### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
+
+**Question** (WP-2.119). Rope bridges' landings stand up to more than 5 m over the bank and nothing drawn leads up to them; the body climbs a ramp along the path that is not drawn. **Recommendation.** Accept it now, and draw steps along the same line in a small follow-up (WP-2.152).
+
+**Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
+
+### D-937 · 2026-12-22 · holds · A shrub is a low step a body walks through, whatever its size
+
+**Question** (WP-2.119). Shrubs are of the step class (D-557): 0.25 m high for a body, however tall the shrub is drawn. **Recommendation.** Keep it, and judge it in WP-2.122's play.
+
+**Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
+
+### D-938 · 2026-12-22 · holds · Field walls and hedges get collision records after the slice
+
+**Question** (WP-2.119). Field walls, hedges, props and ruined buildings have no records yet. Which come next, and when? **Recommendation.** The field walls and hedges, with WP-2.33's rendering, after the gameplay slice.
+
+**Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
+
+### D-939 · 2026-12-22 · holds · The render preview lifts the grass carpet's time budget
+
+**Question** (WP-2.119). The carpet lays its nodes within a wall-clock budget a frame (`FIELD_BUDGET_MS`), so a still from a busy machine shows less grass, and two runs of one commit differ. **Recommendation.** Lift the budget in the render preview only, in a change of its own (part of WP-2.151); the app keeps it.
+
+**Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
+
+### D-940 · 2026-12-22 · holds · The ground over a tunnel mouth's paving gets a package of its own
+
+**Question** (WP-2.119). At some mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on, so that its legs are hidden. It is older than WP-2.145. How many mouths have it is not known. **Recommendation.** WP-2.151, on the world track right after WP-2.15a: count the mouths that have it, then fix it, before the slice sends a player through one.
+
+**Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
+
+### D-941 · 2026-12-22 · holds · `CLAUDE.md` names the placement, structure and obstacle folders and the obstacles preview
+
+**Question** (WP-2.119). WP-2.119 adds `src/world/placement/`, `structures/` and `obstacles/` and the tool `tools/obstacles.preview.ts`. **Recommendation.** Name them in the repository structure and the table of commands.
+
+**Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
