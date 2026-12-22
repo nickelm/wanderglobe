@@ -9,13 +9,18 @@
  * `<id>.lod1` and `<id>.lod2`. Skinned vertices carry POSITION, NORMAL, TEXCOORD_0, JOINTS_0 and
  * WEIGHTS_0 (indices into the rig's bones, in the rig's order) and the custom attribute
  * `_REGION` (index into BODY_REGIONS) on bodies. A morph target named `build` runs from the
- * regular build (0) to the heavy one (1) where `build` is true.
+ * regular build (0) to the heavy one (1) where `build` is true. three's `GLTFLoader` calls the
+ * attribute `_region` and takes the dots out of a node's name: find a mesh by `userData.name`.
+ * A fragment shader rounds the region, which comes interpolated (2.9999 for 3).
  *
  * Textures. Every set is two square images of one common size, so that a page can stack them as
  * the layers of one texture array and draw a character in one call.
- * `mask`: R the painted detail, a value that multiplies the dye (0.5 leaves it as it is);
+ * `mask`: R the painted detail, a value that multiplies the dye (0.5 leaves it as it is), as a
+ * painter's value: the dye in linear light is multiplied by (2 R)^2.2;
  * G and B place the texel among the four dye channels as corners of a square: primary (0, 0),
- * secondary (1, 0), metal (0, 1), accent (1, 1).
+ * secondary (1, 0), metal (0, 1), accent (1, 1). Between the corners the dyes mix by the weights
+ * accent min(G, B), secondary max(G − B, 0), metal max(B − G, 0), primary 1 − max(G, B), so the
+ * way from primary to accent (a blush on skin) crosses no other dye.
  * `surface`: R and G the tangent-space normal's x and y (0.5 is flat, +y up as glTF has it),
  * B the ambient occlusion.
  */
@@ -40,6 +45,11 @@ export interface TextureSet {
   surface: string;
   /** The dye of each channel as the author painted it (sRGB hex). */
   colors: Partial<Record<DyeChannel, string>>;
+  /**
+   * The same for single parts, by the source file's name without its ending, where the author
+   * painted a channel of one part in another color than the set's. The detail is relative to it.
+   */
+  partColors?: Record<string, Partial<Record<DyeChannel, string>>>;
   source: AssetSource;
 }
 
@@ -76,6 +86,13 @@ export interface RigidMesh {
   max: readonly [number, number, number];
   /** Where another part of the same item is attached, by part slot: a guard's blade, say. */
   joints?: Partial<Record<string, readonly [number, number, number]>>;
+  /** A shield's outline. A rim has a mesh for each; an item takes the one of its face's shape. */
+  shape?: string;
+  /**
+   * Which of the item's channels each channel of the texture takes, where they differ: the packs
+   * paint every blade as `metal`, a sword's type calls it `primary`.
+   */
+  dyes?: Partial<Record<DyeChannel, DyeChannel>>;
   source: AssetSource;
 }
 
@@ -92,6 +109,8 @@ export interface ClipRecord {
   loop: boolean;
   /** Speed over the ground where the source says it (m/s), x left and z forward. */
   speed?: { x: number; z: number };
+  /** Both hands hold one haft (`ClipSource.haft`). */
+  haft?: boolean;
   source: AssetSource;
 }
 

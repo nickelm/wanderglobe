@@ -50,6 +50,25 @@ const chroma = (hex: string): number => {
 };
 
 describe('generated items', () => {
+  it('have no part that does not go with the others', () => {
+    const base = { types: ['shield'], covers: [], channels: [] } as const;
+    const parts = partCatalog([
+      { ...base, id: 'round', slot: 'face' },
+      { ...base, id: 'kite', slot: 'face' },
+      { ...base, id: 'hoop', slot: 'rim', goesWith: ['round'] },
+    ]);
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const more = { level: 50, style, type: 'shield', rarity: 'legendary' } as const;
+      const item = generateItem({ stream: gearStream(SEED, `hoop/${i}`), ...more }, parts, names)!;
+      seen.add(item.parts.join());
+      expect(itemProblems(item, parts)).toEqual([]);
+      const wrong = { ...item, parts: ['kite', 'hoop'] };
+      expect(itemProblems(wrong, parts)).toContain('part hoop does not go with the others');
+    }
+    expect([...seen].sort()).toEqual(['kite', 'round,hoop']);
+  });
+
   const many = Array.from({ length: 1500 }, (_, i) =>
     draw(`many/${i}`, { level: 1 + (i % 100), people: i % 2 ? small : undefined }),
   ) as Item[];

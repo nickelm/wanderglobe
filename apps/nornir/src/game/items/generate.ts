@@ -8,7 +8,7 @@
  */
 import { hashString64, rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
-import { canMake, ITEM_TYPES, itemType, slotFitsPeople } from './catalog';
+import { canMake, ITEM_TYPES, itemType, partGoesOn, slotFitsPeople } from './catalog';
 import type { ItemType, Part, PartCatalog, Wearer } from './catalog';
 import { emptyEquipment, equip } from './equipment';
 import { FITTING_METALS, materialsOf } from './materials';
@@ -190,7 +190,8 @@ function makeItem(
   const parts: Part[] = [];
   for (const s of type.parts) {
     const r = stream.fork(`part/${s.id}`);
-    const fit = catalog.fitting(type, s.id, people);
+    const have = parts.map((p) => p.id);
+    const fit = catalog.fitting(type, s.id, people).filter((p) => partGoesOn(p, have));
     if (fit.length > 0 && (s.required || r.chance(tier.ornament))) parts.push(r.pick(fit));
   }
   const materials = drawMaterials(stream.fork('materials'), type, parts, rarity, style, offPalette);

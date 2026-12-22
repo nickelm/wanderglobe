@@ -57,7 +57,16 @@ export interface Part {
   channels: readonly DyeChannel[];
   /** The peoples it was made for; a part without the list fits all. */
   peoples?: readonly string[];
+  /**
+   * For an optional part that does not go on every item of its types: the parts of which one must
+   * be there, each of an earlier part slot (a round rim names the round shields' faces).
+   */
+  goesWith?: readonly string[];
 }
+
+/** Whether a part goes on what an item has already. */
+export const partGoesOn = (part: Part, item: readonly string[]): boolean =>
+  !part.goesWith || part.goesWith.some((id) => item.includes(id));
 
 /**
  * Who wears it, as far as gear cares. The people records of `character/peoples.ts` fit this shape:
@@ -121,7 +130,12 @@ const may = (id: string): PartSlot => ({ id, required: false });
 
 /** What armor of each weight is made of. */
 const ARMOR_CHANNELS: Readonly<Record<ArmorWeight, ChannelKinds>> = {
-  cloth: { primary: ['cloth'], secondary: ['cloth'], accent: ['cloth', 'bone', 'gem'] },
+  cloth: {
+    primary: ['cloth'],
+    secondary: ['cloth'],
+    metal: ['metal'],
+    accent: ['cloth', 'bone', 'gem'],
+  },
   leather: {
     primary: ['leather'],
     secondary: ['cloth', 'leather'],
@@ -345,6 +359,7 @@ export function itemProblems(item: Item, catalog: PartCatalog, people?: Wearer):
     if (part.weight && type.armorWeight && part.weight !== type.armorWeight)
       out.push(`part ${id} is ${part.weight}`);
     if (!partFitsPeople(part, people)) out.push(`part ${id} is not made for ${people?.id}`);
+    if (!partGoesOn(part, item.parts)) out.push(`part ${id} does not go with the others`);
     if (filled.has(part.slot)) out.push(`two parts for ${part.slot}`);
     filled.add(part.slot);
     for (const c of part.channels) if (type.channels[c]) used.add(c);
