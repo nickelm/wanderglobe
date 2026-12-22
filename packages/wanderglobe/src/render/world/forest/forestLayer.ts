@@ -76,7 +76,7 @@ import {
 } from '../../../core/coords';
 import { Biome } from '../../../world/biomes';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../../../world/riverIndex';
-import { naturalBank, waterDistance } from '../../common/water/naturalBanks';
+import { naturalBank, waterDistance } from '../../../world/channels/naturalBanks';
 import type { RiverIndex } from '../../../world/riverIndex';
 import { FARMABLE_BIOMES } from '../../common/palette';
 import type { InfraScene } from '../infra/infraScene';

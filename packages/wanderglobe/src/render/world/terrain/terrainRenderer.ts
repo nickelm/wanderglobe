@@ -2649,8 +2649,7 @@ export class TerrainRenderer {
     }
     const k = tileKeyString(t) + (opts.fineRelief ? '' : '-');
     let f = this.facets.get(k);
-    // The furlongs' lift (WP-2.64a) is in the facets: they follow the table and the exaggeration.
-    const lift = this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0;
+    const lift = this.liftVersion;
     if (!f || f.data !== data || f.mode !== this.mode || f.lift !== lift) {
       if (this.facets.size >= 64) this.facets.clear();
       f = { data, mode: this.mode, lift, at: facetSampler(t, data, opts) };
@@ -2869,6 +2868,13 @@ export class TerrainRenderer {
 
   /** The unedited surface's samplers of the finest tiles the edits' debug view read lately. */
   private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
+  /**
+   * Changes when the furlongs' lift does (WP-2.64a): the lift is in the facets, so what keeps them
+   * follows the furlongs' table and the exaggeration.
+   */
+  get liftVersion(): number {
+    return this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0;
+  }
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
     string,
