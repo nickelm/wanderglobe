@@ -80,7 +80,7 @@ export const FINE_RELIEF = {
   terracette: { height: 0.17, period: 13 },
   swell: { flat: 0.35, rise: 2 },
   /** What the fields leave of the gentle kinds. */
-  field: 0.12,
+  field: 0.06,
   /** The share the edits keep `κ` of (the high band) levels off at this height (m). */
   high: 0.3,
   /** Calm margins (m): beyond a settlement's built-up ground, and round a tunnel's mouth. */
@@ -110,15 +110,15 @@ const GROUND: Partial<Record<number, readonly number[]>> = {
   [Biome.TropicalRainforest]: [0, 0.15, 1, 0, 1, 1, 0],
   [Biome.Alpine]: [0, 0.3, 0.5, 0.9, 1, 1, 0.15],
   [Biome.CloudForest]: [0, 0.2, 1, 0, 1, 1, 0],
-  [Biome.Mangrove]: [0, 0.3, 0, 0, 0.15, 0, 0],
+  [Biome.Mangrove]: [0, 0.3, 0, 0, 0.06, 0, 0],
   [Biome.RockyDesert]: [0, 0, 0.1, 1, 1, 1, 0.6],
   [Biome.RedRockDesert]: [0.2, 0, 0.1, 1, 1, 0, 0.7],
   [Biome.FogDesert]: [0.6, 0, 0.1, 0.7, 1, 0, 0.2],
   [Biome.Moorland]: [0, 1, 0.3, 0.2, 1, 1, 0],
-  [Biome.Wetland]: [0, 0.5, 0, 0, 0.12, 0, 0],
+  [Biome.Wetland]: [0, 0.5, 0, 0, 0.06, 0, 0],
   [TileCover.Beach]: [0.35, 0, 0, 0, 0.5, 0, 0],
-  [TileCover.Marsh]: [0, 0.5, 0, 0, 0.1, 0, 0],
-  [TileCover.Gravel]: [0, 0.4, 0, 0, 0.25, 0, 0],
+  [TileCover.Marsh]: [0, 0.5, 0, 0, 0.05, 0, 0],
+  [TileCover.Gravel]: [0, 0.4, 0, 0, 0.1, 0, 0],
 };
 const GROUND_CODES = 64;
 /** Bins of a column's rocks by depth. */
@@ -454,6 +454,8 @@ function buildTable(g: GeologyRecord | null): Float32Array {
 }
 
 const TAU = Math.PI * 2;
+/** The mean of the noise's square, taken off the mounds and pits so the band's mean is 0. */
+const SQUARE = 0.0717;
 
 /** Noise and its gradient (lattice units): the twin of `fNoise`. */
 function noiseGrad(p: Readonly<Uint8Array>, x: number, y: number, z: number, out: Float64Array) {
@@ -836,7 +838,7 @@ export class FineSampler {
     let dz = 0;
     const add = (w: number, l: number, q: Float64Array, a: number, b: number, c: number) => {
       const m = Math.max(q[0]!, 0);
-      h += w * (a * q[0]! + b * q[0]! * q[0]! - c * m * m);
+      h += w * (a * q[0]! + b * (q[0]! * q[0]! - SQUARE) - c * (m * m - SQUARE / 2));
       const s = (w * (a + 2 * b * q[0]! - 2 * c * m)) / l;
       dx += s * q[1]!;
       dy += s * q[2]!;
@@ -1059,7 +1061,7 @@ fn fRidge(sum: ptr<function, FineSum>, amp: f32, period: f32, spacing: f32, e: v
 }
 fn fTerm(l: f32, n: vec4f, a: f32, b: f32, c: f32) -> vec4f {
   let m = max(n.x, 0.0);
-  return vec4f(a * n.x + b * n.x * n.x - c * m * m, (a + 2.0 * b * n.x - 2.0 * c * m) / l * n.yzw);
+  return vec4f(a * n.x + b * (n.x * n.x - ${f(SQUARE)}) - c * (m * m - ${f(SQUARE / 2)}), (a + 2.0 * b * n.x - 2.0 * c * m) / l * n.yzw);
 }
 fn fineHigh(b: f32) -> f32 { return b / sqrt(1.0 + (b / ${f(T.high)}) * (b / ${f(T.high)})); }
 

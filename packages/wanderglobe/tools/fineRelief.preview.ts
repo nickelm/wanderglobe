@@ -1,7 +1,7 @@
 /**
  * The fine relief's measurement (WP-2.145): how rough the drawn ground is per kind of ground
  * without the band and with it, how steep its 3 m facets are, and what the band costs the detail
- * kernel; and the views that show each kind (`BIOME_SHOTS` of the render preview).
+ * kernel; and the views that show each kind (`VIEWS=finerelief` of the render preview).
  *
  *   npx vitest run --config vitest.tools.config.ts tools/fineRelief.preview.ts
  *
@@ -26,7 +26,7 @@ import { rng } from '../src/core/rng';
 import { tileForDirection, tileKey, tileKeyString, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import { BIOME_NAMES, LAND_BIOMES } from '../src/world/biomes';
+import { Biome, BIOME_NAMES, LAND_BIOMES } from '../src/world/biomes';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { FINE_KINDS, fineReliefOf } from '../src/world/fineRelief';
 import type { FineKind, FineRelief } from '../src/world/fineRelief';
@@ -50,6 +50,9 @@ const EDGE = SEGS + 1;
 const SPACING = 3;
 /** The low pass's sigma (m): a wave of 50 m keeps half its height. */
 const SIGMA = (50 * Math.sqrt(Math.log(2) / 2)) / Math.PI;
+
+/** The data sample at the middle of a level-12 tile, by its and the data tile's coordinate. */
+const row0 = (fine: number, coarse: number) => (fine - coarse * 64) * 4 + 2;
 
 const quantile = (xs: number[], q: number) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -98,6 +101,8 @@ interface Row {
   slopeBefore: number[];
   slopeAfter: number[];
   band: number[];
+  /** The band (m) at the points where the kind is all but alone. */
+  own: number[];
 }
 
 it('measures the fine relief', async () => {
@@ -211,9 +216,26 @@ it('measures the fine relief', async () => {
     score: number;
     dir: Vec3d;
     biome: number;
-    slope: Vec3d;
+    data: TileData;
   }
   const found: Found[] = [];
+  const rowOf = (kind: FineKind): Row => {
+    let row = rows.get(kind);
+    if (!row)
+      rows.set(
+        kind,
+        (row = {
+          windows: 0,
+          before: [],
+          after: [],
+          slopeBefore: [],
+          slopeAfter: [],
+          band: [],
+          own: [],
+        }),
+      );
+    return row;
+  };
   const hb = new Float64Array(EDGE * EDGE);
   const ha = new Float64Array(EDGE * EDGE);
   for (const data of tiles) {
@@ -237,27 +259,30 @@ it('measures the fine relief', async () => {
       for (let k = 0; k < 25; k++) {
         const i = 8 + 12 * (k % 5);
         const j = 8 + 12 * Math.floor(k / 5);
-        s1.fine!(i * step, j * step, at(i, j));
+        const at1 = s1.fine!(i * step, j * step, at(i, j));
         const kinds = s1.kinds!;
-        for (let q = 0; q < sum.length; q++) sum[q]! += kinds[q]! / 25;
+        for (let q = 0; q < sum.length; q++) {
+          sum[q]! += kinds[q]! / 25;
+          if (kinds[q]! > 0.8) rowOf(FINE_KINDS[q]!).own.push(Math.abs(at1.h));
+        }
       }
       let best = 0;
       for (let q = 1; q < sum.length; q++) if (sum[q]! > sum[best]!) best = q;
       const kind = FINE_KINDS[best]!;
-      let row = rows.get(kind);
-      if (!row)
-        rows.set(
-          kind,
-          (row = { windows: 0, before: [], after: [], slopeBefore: [], slopeAfter: [], band: [] }),
-        );
+      const row = rowOf(kind);
       const c = at(32, 32).clone();
-      if (sum[best]! > 0.45 || kind === 'soil')
+      const m0 = data.material[(row0(t.y, data.key.y) + 2) * 261 + row0(t.x, data.key.x) + 2]!;
+      // To be seen: open ground, and rock on land rather than on the ice sheet.
+      // Its ground ahead inside the data tile.
+      const inside = [t.x - data.key.x * m, t.y - data.key.y * m].every((q) => q > 1 && q < 62);
+      const open = inside && m0 >>> 24 < 90 && ((m0 & 255) !== Biome.IceSheet || kind === 'sand');
+      if (open && (sum[best]! > 0.45 || kind === 'soil'))
         found.push({
           kind,
           score: sum[best]!,
           dir: c,
-          biome: data.material[(128 + 2) * 261 + 130]! & 255,
-          slope: new Vec3d(),
+          biome: m0 & 255,
+          data,
         });
       if (row.windows >= most) continue;
       row.windows++;
@@ -282,8 +307,8 @@ it('measures the fine relief', async () => {
   const share = (xs: number[], a: number) =>
     (100 * xs.filter((x) => deg(x) > a).length) / Math.max(1, xs.length);
   const lines = [
-    `| Kind (seed ${seed}) | Windows | Roughness before (m) | after (m) | Largest move (m, p95) | Slope p50 before / after (°) | p95 before / after (°) | over 45° before / after (%) |`,
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    `| Kind (seed ${seed}) | Windows | Roughness before (m) | after (m) | Largest move in a window (m, p95) | The kind's own ground: points, band RMS / p99 (m) | Slope p50 before / after (°) | p95 before / after (°) | over 45° before / after (%) |`,
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   const json: Record<string, unknown> = {};
   for (const kind of FINE_KINDS) {
@@ -294,13 +319,16 @@ it('measures the fine relief', async () => {
       before: rms(r.before),
       after: rms(r.after),
       move: quantile(r.band, 0.95),
+      ownPoints: r.own.length,
+      ownRms: rms(r.own),
+      ownP99: quantile(r.own, 0.99),
       p50: [deg(quantile(r.slopeBefore, 0.5)), deg(quantile(r.slopeAfter, 0.5))],
       p95: [deg(quantile(r.slopeBefore, 0.95)), deg(quantile(r.slopeAfter, 0.95))],
       over45: [share(r.slopeBefore, 45), share(r.slopeAfter, 45)],
     };
     json[kind] = v;
     lines.push(
-      `| ${kind} | ${v.windows} | ${v.before.toFixed(3)} | ${v.after.toFixed(3)} | ${v.move.toFixed(2)} | ` +
+      `| ${kind} | ${v.windows} | ${v.before.toFixed(3)} | ${v.after.toFixed(3)} | ${v.move.toFixed(2)} | ${v.ownPoints}: ${v.ownRms.toFixed(3)} / ${v.ownP99.toFixed(3)} | ` +
         `${v.p50.map((x) => x.toFixed(1)).join(' / ')} | ${v.p95.map((x) => x.toFixed(1)).join(' / ')} | ${v.over45.map((x) => x.toFixed(1)).join(' / ')} |`,
     );
   }
@@ -311,36 +339,56 @@ it('measures the fine relief', async () => {
   const viewsFile = join(out, `views-${seed}.json`);
   if (env.VIEWS_OUT === '1' && !existsSync(viewsFile)) {
     const shots: unknown[] = [];
+    /** The ground (m) at a direction near `x`, from its data tile (level edges beyond it clamp). */
+    const groundAt = (x: Found, p: Vec3d, opts: MeshOptions) => {
+      const t = tileForDirection(p, 12);
+      const uv = directionToCubeFace(p);
+      const at = (c: number, o: number) => (c * 4096 - o) * TILE_TEXELS;
+      return Math.max(0, surfaceSampler(t, 12, x.data, opts)(at(uv.u, t.x), at(uv.v, t.y), p));
+    };
     for (const kind of FINE_KINDS) {
       const l = found.filter((x) => x.kind === kind).sort((a, b) => b.score - a.score);
-      for (const [k, x] of l.slice(0, 3).entries()) {
-        // Look uphill of the evening's sun: north or south, whichever the ground rises toward.
+      // One per biome first.
+      const seen = new Set<number>();
+      const first = l.filter((x) => !seen.has(x.biome) && seen.add(x.biome));
+      const chosen = [...first, ...l.filter((x) => !first.includes(x))].slice(0, 4);
+      for (const [k, x] of chosen.entries()) {
+        // The heading whose ground opens like a gentle walk (along the contour on a slope), and
+        // one eye for both frames: 2.2 m over the higher of the two grounds.
         const north = new Vec3d(0, 1, 0).addScaled(x.dir, -x.dir.y).normalize();
-        const ground = (s: number) => {
-          const p = x.dir
-            .clone()
-            .addScaled(north, s / R)
-            .normalize();
-          const uv = directionToCubeFace(p);
-          const c =
-            (uv.face * n + Math.min(n - 1, Math.floor(uv.v * n))) * n +
-            Math.min(n - 1, Math.floor(uv.u * n));
-          return global.height[c]!;
-        };
+        const east = north.clone().cross(x.dir);
+        const eye = Math.max(groundAt(x, x.dir, plain), groundAt(x, x.dir, banded)) + 2.2;
+        let pose = { heading: 0, pitch: 0, miss: Infinity };
+        for (let q = 0; q < 24; q++) {
+          const heading = (q / 24) * 2 * Math.PI;
+          const rise = (m: number) => {
+            const p = x.dir
+              .clone()
+              .addScaled(north, (Math.cos(heading) * m) / R)
+              .addScaled(east, (Math.sin(heading) * m) / R)
+              .normalize();
+            return Math.atan2(groundAt(x, p, banded) - eye, m);
+          };
+          // Rather north or south, so a low sun lights the ground from the side.
+          let miss = 0.8 * Math.abs(Math.sin(heading));
+          for (const m of [6, 10, 16, 25, 40, 60, 90, 130]) {
+            const off = rise(m) + 2.2 / m + 0.02;
+            // Ground that rises into the view hides the rest.
+            miss += off > 0 ? 2 * off : -off;
+          }
+          if (miss < pose.miss) pose = { heading, pitch: rise(45) - 0.06, miss };
+        }
         shots.push({
           id: `${kind.replace(/ /g, '-')}-${k}`,
           biome: BIOME_NAMES[x.biome] ?? String(x.biome),
           score: Number(x.score.toFixed(3)),
-          day: 0,
-          localHours: 16,
-          weather: 'clear',
           pose: {
             lat: Math.asin(x.dir.y),
             lon: Math.atan2(x.dir.x, x.dir.z),
-            heading: ground(1500) >= ground(-1500) ? 0 : Math.PI,
-            pitch: (-7 * Math.PI) / 180,
-            height: 1.8,
-            fov: (55 * Math.PI) / 180,
+            heading: pose.heading,
+            pitch: pose.pitch,
+            altitude: eye,
+            fov: (60 * Math.PI) / 180,
           },
         });
       }
