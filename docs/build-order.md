@@ -281,6 +281,8 @@ World track, after WP-2.138 and before WP-2.118 (D-865, D-867; amends D-175).
 
 **Open questions.** (a) **Ledges that stop a straight walk** on bedded rock. Recommendation: keep them; bare rock is excepted in the done-when and a way round is a few meters off. (b) **Limestone, scree and terracettes read weakly** in the frames, though their heights are in range. Recommendation: judge them on the G14 first, then raise `karst.pit`, `scree.lump` and `terracette.height`; the alternative, thinner grass on the steps, is a cover package. (c) **Tracks, footpaths and trails take up to 9, 18 and 30 cm of the band.** Recommendation: keep it; they take the same share of the ground's detail today. (d) **The CPU twin's cost** (about ×1.7 a sample). Recommendation: measure the placement's share on the G14 before optimizing.
 
+**Signed off** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"), on headless frames; the open questions hold as D-894 to D-897, and D-898 corrects D-869. The GPU tests `fineRelief`, `worldQuery` and `detailKernel` ran again before the merge, 26 of 26 on lavapipe. The G14 run is owed (`TODO.md`, Known Gaps).
+
 ## Phase 1: Foundation — done
 
 Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
@@ -752,6 +754,18 @@ Signed off 2026-12-05 (Niklas: "Yes, sign off on both and merge to main."). On t
 Rescoped by P-039 (D-312) from P-017's package 6, on WP-2.63's stamp framework: gullies, benches and river terraces, talus fans, dunes and gorge rims as stamps with graph records (P-039, section 3); dolines, tors and badlands are P-040's (WP-2.72, WP-2.73). From WP-2.45 (D-248): a curvature of the ground that holds across the levels of detail, so that snow fills gullies and hollows and convex ribs stand bare, as in Niklas's photograph of a cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`).
 
 **Done when:** each kind renders in its own ground on three seeds, and Niklas signs off the look.
+
+Split 2026-12-22 before its start, since five kinds of landform and the snow are more than one review holds:
+
+**WP-2.15a, slopes and rock.** In this order:
+
+1. **The fine relief's scale switch** (D-895): a URL switch and a slider in the debug panel that scale WP-2.145's band as a whole and each kind apart, from 0 to 3, on the GPU kernel, its CPU twin and the queries alike, so the walker stands on what is drawn. Its default, 1, draws byte-identically to the starting commit. It is a tool for choosing; the choice becomes `FINE_RELIEF`'s values.
+2. **Gullies** on slopes of soft rock and deep soil, down the fall line, deepening downslope from a head, more where it is wet; and **talus fans** at the foot of rock faces steeper than about 35°, on WP-2.63's stamp framework with P-039's catalog as the starting sizes and densities. Smooth and organic: no regular spacing that reads as a comb, no hard edge.
+3. **Snow that follows the ground** (D-248): a curvature that is the same at every level of detail, so snow fills gullies and hollows and convex ribs stand bare.
+
+**Done when (a):** gullies and fans render in their own ground on seeds 1983, 4 and 7, from standing height and from 300 m, before and after; the GPU and the CPU agree on every stamp of a test region bit for bit and on the ground within D-079's centimeter; snow keeps its place as the level of detail changes; rivers, roads, pads and settlements keep their shape; the kernels' cost per tile rises by no more than a tenth over a tile without stamps; the contract's digests that would move, if any, are listed with before and after and not changed; Niklas signs off the look.
+
+**WP-2.15b, sand and valleys.** Dunes, river terraces, benches on soft rock and gorge rims, the same way. **Done when:** as WP-2.15's.
 
 ### WP-2.16 GPU placement and culling
 

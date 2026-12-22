@@ -5880,7 +5880,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Question.** D-867 makes the fine relief a profile layer that switches off, and D-784 and D-794 say that a profile never changes the world. The walker stands on this band, and the contract's sampled heights read it (D-601). Is the band the world's or the profile's? **Recommendation.** The world's. The one height function, its CPU twin and the contract's heights hold the band under every profile; `fineRelief` decides only whether the renderer draws it. The ground profile always draws it; a profile that flies high may leave it out. The graph's digest must not move; the sampled heights will, and their digests move only once Niklas has seen the before and after.
 
-**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended; clarifies D-794 and D-867. The digests themselves are not yet approved.
+**Decided** 2026-12-22 (Niklas: "Sign off both and accept your recommendations"). Holds as recommended; clarifies D-794 and D-867. The digests themselves are not yet approved. Corrected 2026-12-22 by D-898: the contract's heights never held the render detail and do not hold the band; no digest moved.
 
 ### D-870 · 2026-12-22 · holds · WP-2.118 is built in the game track's slot, beside WP-2.145
 
@@ -6025,3 +6025,33 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (2026-12-22). After WP-2.118 the game track again has nothing it can build: WP-2.122 needs WP-2.119, an engine package. **Recommendation.** Build WP-2.119 in the game track's slot on its own branch, as WP-2.118 was (D-870), with the kernel, its twin and the edit stack left to WP-2.145.
 
 **Decided** 2026-12-22 (Niklas: "Yes to all four, start WP-2.119"). Holds as recommended; an exception to D-812 for this one package.
+
+### D-894 · 2026-12-22 · holds · A ledge on bare bedded rock may stop a straight walk
+
+**Question** (WP-2.145). The fine relief's ledges stopped 9 of 595 straight test walks of 80 m on bedded rock where the ground was nowhere steeper than 35° before; no other kind of ground stops one. **Recommendation.** Keep them: bare rock is excepted in the package's done-when, and a way round is a few meters off.
+
+**Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended.
+
+### D-895 · 2026-12-22 · holds · Limestone, scree and terracettes are judged on the G14, with a switch that scales the band
+
+**Question** (WP-2.145). The three kinds read weakly in the low-sun frames though their heights are in range: a 9° sun shades slopes of a few degrees little, and grass covers the steps. **Recommendation.** Judge them on the G14, in motion and in real light, before raising `karst.pit`, `scree.lump` and `terracette.height`. A URL switch that scales the band lets Niklas compare strengths there; it is the first step of WP-2.15. It is a tool of the explorer: the world's band stays at a scale of 1 until Niklas picks another.
+
+**Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended.
+
+### D-896 · 2026-12-22 · holds · Tracks, footpaths and trails keep their share of the fine relief
+
+**Question** (WP-2.145). The edit stack lets a track take up to 9 cm of the band, a footpath 18 cm and a trail all of it (30 cm at most); a main road takes 1.5 cm. **Recommendation.** Keep it: they take the same share of the ground's render detail today.
+
+**Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended.
+
+### D-897 · 2026-12-22 · holds · The CPU twin's cost is measured before it is optimized
+
+**Question** (WP-2.145). A CPU sample of the drawn ground costs about 1.7 times what it did (5.5 to 9 or 10 µs on a loaded container), wherever a layer or a query asks the ground. **Recommendation.** Measure the placement's share of the frame on the G14 first, and optimize only if it shows.
+
+**Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended.
+
+### D-898 · 2026-12-22 · holds · The contract's heights do not hold the fine relief
+
+**Question** (WP-2.145). D-869 says that the one height function and the contract's heights hold the band and that their digests will move. `HeightService` reads the global grid and the edits; it never held the render detail either, so nothing of the band reaches the contract, no digest moved and `GENERATOR_VERSION` stays at 38. **Recommendation.** Correct D-869 in this point. The band is the world's still: the walker's ground (`TerrainRenderer.displaySurfaceAt`) and WP-2.118's queries hold it whether it is drawn or not, and the drawn ground holds it while the layer `fineRelief` is on.
+
+**Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended; corrects D-869.
