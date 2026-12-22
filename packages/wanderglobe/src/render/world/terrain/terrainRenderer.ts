@@ -108,7 +108,7 @@ import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
-import type { FineRelief } from '../../../world/fineRelief';
+import type { FineRelief, FineScaleKind, FineScales } from '../../../world/fineRelief';
 import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
@@ -1906,7 +1906,27 @@ export class TerrainRenderer {
     if (on === this.bandDrawn) return;
     this.bandDrawn = on;
     this.bandShade.value = on && this.world?.fineRelief ? 1 : 0;
-    if (!this.world?.fineRelief) return;
+    if (this.world?.fineRelief) this.rebuildMeshes();
+  }
+
+  /** The fine relief's scales asked for (D-895), which the worlds shown take. */
+  private readonly scalesAsked: Partial<Record<FineScaleKind, number>> = {};
+  /**
+   * Scales the fine relief's kinds (`FineRelief.setScales`), now and in the worlds shown later.
+   * The world's ground changes with the drawn one, so whoever stands on it follows; true where
+   * the ground changed, and then the meshes build again as `drawFineRelief` has them.
+   */
+  scaleFineRelief(s: Partial<FineScales>): boolean {
+    Object.assign(this.scalesAsked, s);
+    const band = this.world?.fineRelief;
+    if (!band?.setScales(s)) return false;
+    this.plainSurfaces.clear();
+    if (this.bandDrawn) this.rebuildMeshes();
+    return true;
+  }
+
+  /** Drops the meshes and makes the detail kernel again; the CPU builds until it is ready. */
+  private rebuildMeshes(): void {
     this.dropMeshes();
     this.detailKernel?.dispose();
     this.detailKernel = null;
@@ -1967,6 +1987,7 @@ export class TerrainRenderer {
   setWorld(world: TerrainWorld | null): void {
     this.world = world;
     this.bandShade.value = this.bandDrawn && world?.fineRelief ? 1 : 0;
+    world?.fineRelief?.setScales(this.scalesAsked);
     if (world) {
       this.water.reliefScale.value = world.reliefScale;
       this.land.reliefScale.value = world.reliefScale;
@@ -2876,10 +2897,11 @@ export class TerrainRenderer {
   private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
   /**
    * Changes when the furlongs' lift does (WP-2.64a): the lift is in the facets, so what keeps them
-   * follows the furlongs' table and the exaggeration.
+   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895).
    */
   get liftVersion(): number {
-    return this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0;
+    const band = (this.world?.fineRelief?.version ?? 0) * 1e12;
+    return band + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
   }
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<

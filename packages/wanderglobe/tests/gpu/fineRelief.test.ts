@@ -30,6 +30,7 @@ import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
 import { Biome } from '../../src/world/biomes';
 import { globalMapSampler, offsetPoint, TerrainEdits } from '../../src/world/edits';
 import { fineReliefOf } from '../../src/world/fineRelief';
+import type { FineScales } from '../../src/world/fineRelief';
 import { finishWorld } from '../../src/world/finishWorld';
 import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
@@ -124,7 +125,12 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     return out;
   }
 
-  async function both(t: TileKey, edits: TerrainEdits | null, town: Vec3d) {
+  async function both(
+    t: TileKey,
+    edits: TerrainEdits | null,
+    town: Vec3d,
+    scales: Partial<FineScales> = {},
+  ) {
     const { world, g, synth, pages, pool } = w!;
     const key = dataTileFor(t);
     const [r] = await synth.synthesize([{ key, page: null, cpu: true, samples: 0 }], null, pool);
@@ -141,6 +147,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
         population: Float32Array.of(60),
       },
     });
+    fine.setScales(scales);
     const opts: MeshOptions = {
       radius: R,
       reliefScale: params.reliefScale,
@@ -221,6 +228,24 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     // The band is there: some vertex moved by decimeters.
     expect(most).toBeGreaterThan(0.5);
   }, 600_000);
+
+  it('scales alike on both (D-895)', async () => {
+    const t = tileForDirection(spots()[0]!, 12);
+    const town = offsetPoint(spots()[0]!, 0.7, 5000, 0, R);
+    const one = await both(t, null, town);
+    const r = await both(t, null, town, { all: 1.5, rock: 2, scree: 0 });
+    let height = 0;
+    let change = 0;
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const o = v * CUT_VERTEX_WORDS;
+      const cpu = unpackCutVertex(r.cpu, o);
+      const gpu = unpackCutVertex(r.current, o);
+      height = Math.max(height, Math.abs(cpu[0]! - gpu[0]!), Math.abs(cpu[6]! - gpu[6]!));
+      change = Math.max(change, Math.abs(gpu[0]! - unpackCutVertex(one.current, o)[0]!));
+    }
+    expect(height).toBeLessThan(0.01);
+    expect(change).toBeGreaterThan(0.2);
+  }, 120_000);
 
   it('leaves the kernel as it was without the band', () => {
     const { g } = w!;

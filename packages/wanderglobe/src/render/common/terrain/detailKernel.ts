@@ -63,7 +63,7 @@ import { PAGE_EDGE, SAMPLE_TILE_BYTES, SPILL_WGSL } from '../../../world/gpu/til
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
 import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
-import type { FineRelief } from '../../../world/fineRelief';
+import type { FineHeights, FineRelief } from '../../../world/fineRelief';
 import { bedSlopeTable, bedSlopeWgsl } from '../../../world/geology/layeredRock';
 import type { GeologyRecord } from '../../../world/geology/record';
 import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
@@ -1091,7 +1091,7 @@ function mainWgsl(
   tally: boolean,
   flat = false,
   cover = true,
-  fine: { at: number; domains: number } | null = null,
+  fine: { at: number; domains: number; heights: FineHeights } | null = null,
 ): string {
   return /* wgsl */ `${DETAIL_HEADER_WGSL}
 // The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
@@ -1249,7 +1249,7 @@ fn depthAt(fx: f32, fy: f32) -> f32 {
   return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
 }
 
-${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains) + FINE_COMMON_WGSL : ''}
+${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains, fine.heights) + FINE_COMMON_WGSL : ''}
 
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
@@ -1916,7 +1916,7 @@ function kernelSources(opts: DetailOptions): {
     opts.tally ?? false,
     opts.wgsl === 'flat',
     !(opts.probes ?? []).includes('nocover'),
-    fine ? { at: fineAt, domains: fine.domainCount } : null,
+    fine ? { at: fineAt, domains: fine.domainCount, heights: fine.heights } : null,
   );
   return { main, tables, cells };
 }

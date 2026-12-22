@@ -551,8 +551,12 @@
   EDITS_VIEW
   EditsDebugView
   FEATURE_VIEW
+  FINE_SCALE_KINDS
+  FINE_SCALE_MAX
   FOOT_VIEW
   FOREST_PAINT_PARTS
+  type FineScaleKind
+  type FineScales
   FrameTimeOverlay
   GOVERNED_DENSITY
   GOVERNOR_STEPS
@@ -610,6 +614,7 @@
   nearestPlace
   parseCoverPaint
   parseDetailProbes
+  parseFineScales
   parseForestPaint
   parseObjectPaint
   parseSoftForms

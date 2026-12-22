@@ -91,6 +91,80 @@ export const FINE_RELIEF = {
 } as const;
 
 /**
+ * The kinds the band's scales name (WP-2.15a, D-895), the URL's and the panel's: the whole band,
+ * then each kind apart.
+ */
+export const FINE_SCALE_KINDS = [
+  'all',
+  'ledges',
+  'rock',
+  'scree',
+  'moraine',
+  'moor',
+  'limestone',
+  'sand',
+  'terracettes',
+  'soil',
+] as const;
+export type FineScaleKind = (typeof FINE_SCALE_KINDS)[number];
+/** What each kind's heights are multiplied by, 0 to `FINE_SCALE_MAX`; `all` multiplies every one. */
+export type FineScales = Readonly<Record<FineScaleKind, number>>;
+export const FINE_SCALE_MAX = 3;
+/** The band as tuned (`FINE_RELIEF`): every scale 1. */
+export const FINE_SCALE_ONE = Object.fromEntries(
+  FINE_SCALE_KINDS.map((k) => [k, 1]),
+) as unknown as FineScales;
+
+/**
+ * Reads a scales switch (`?fineScale=`, FINE_SCALE): a number for the whole band, or a list of
+ * `kind:number` (`limestone:2,scree:1.5`), each held within 0 to 3; the kinds it does not know
+ * come back in `unknown`.
+ */
+export function parseFineScales(text: string | null | undefined): {
+  scales: Partial<Record<FineScaleKind, number>>;
+  unknown: string[];
+} {
+  const scales: Partial<Record<FineScaleKind, number>> = {};
+  const unknown: string[] = [];
+  for (const part of (text ?? '').split(',')) {
+    const item = part.trim();
+    if (item === '') continue;
+    const [name, value] = item.includes(':') ? item.split(':') : ['all', item];
+    const x = value!.trim() === '' ? NaN : Number(value);
+    const kind = FINE_SCALE_KINDS.find((k) => k === name!.trim());
+    if (kind && Number.isFinite(x)) scales[kind] = clampScale(x);
+    else unknown.push(item);
+  }
+  return { scales, unknown };
+}
+const clampScale = (x: number) => Math.min(FINE_SCALE_MAX, Math.max(0, x));
+
+/** The kinds' heights of `FINE_RELIEF` under a set of scales: the same numbers where they are 1. */
+export function fineHeights(s: FineScales) {
+  const t = FINE_RELIEF;
+  const k = (kind: FineScaleKind, x: number) => x * (s.all * s[kind]);
+  return {
+    ledge: { step: k('ledges', t.ledge.step), max: k('ledges', t.ledge.max) },
+    massive: {
+      rib: k('rock', t.massive.rib),
+      knob: k('rock', t.massive.knob),
+      bump: k('rock', t.massive.bump),
+    },
+    scree: { lump: k('scree', t.scree.lump), bump: k('scree', t.scree.bump) },
+    moraine: {
+      hummock: k('moraine', t.moraine.hummock),
+      knoll: k('moraine', t.moraine.knoll),
+    },
+    moor: { tussock: k('moor', t.moor.tussock), hummock: k('moor', t.moor.hummock) },
+    karst: { pit: k('limestone', t.karst.pit), clint: k('limestone', t.karst.clint) },
+    sand: { ridge: k('sand', t.sand.ridge), swell: k('sand', t.sand.swell) },
+    terracette: { height: k('terracettes', t.terracette.height) },
+    swell: { flat: k('soil', t.swell.flat), rise: k('soil', t.swell.rise) },
+  };
+}
+export type FineHeights = ReturnType<typeof fineHeights>;
+
+/**
  * What the band reads of a biome or tile cover, by its byte: sand, moor, soil and bare ground
  * (0..1), then the band's strength, what it keeps of the moraines, and how rocky it is on
  * gentle ground.
@@ -244,6 +318,9 @@ export class FineRelief {
   /** Calm sites by cell of a 128 per edge lattice (about 6 km), each listed where it reaches. */
   private readonly buckets = new Map<number, number[]>();
   private readonly far: number[] = [];
+  private scaled: FineScales = FINE_SCALE_ONE;
+  private tuned: FineHeights = fineHeights(FINE_SCALE_ONE);
+  private changes = 0;
 
   constructor(o: FineReliefOptions) {
     this.radius = o.radius;
@@ -265,6 +342,33 @@ export class FineRelief {
         else this.buckets.set(key, [i]);
       }
     });
+  }
+
+  /** The kinds' heights under the scales, which the CPU's reader and the kernel's text take. */
+  get heights(): FineHeights {
+    return this.tuned;
+  }
+  /** What the kinds' heights are multiplied by (D-895); 1 each as tuned. */
+  get scales(): FineScales {
+    return this.scaled;
+  }
+  /** Raised by every change of `scales`: what keeps the band's heights compares it. */
+  get version(): number {
+    return this.changes;
+  }
+  /**
+   * Scales kinds, 0 to 3, the others as they stand; false where nothing changed. The ground every
+   * reader answers with follows at once; the meshes and their kernel are made again by
+   * `WorldSceneSettings.fineScales`.
+   */
+  setScales(s: Partial<FineScales>): boolean {
+    const next = { ...this.scaled };
+    for (const k of FINE_SCALE_KINDS) if (s[k] !== undefined) next[k] = clampScale(s[k]);
+    if (FINE_SCALE_KINDS.every((k) => next[k] === this.scaled[k])) return false;
+    this.scaled = next;
+    this.tuned = fineHeights(next);
+    this.changes++;
+    return true;
   }
 
   private cellOf(d: Readonly<Vec3d>): number {
@@ -652,6 +756,7 @@ export class FineSampler {
     out: FineSample,
   ): FineSample {
     out.h = out.du = out.dv = 0;
+    const A = this.world.heights;
     const kinds = this.kinds.fill(0);
     if (h0 <= 0) return out;
     const d = this.data;
@@ -823,21 +928,21 @@ export class FineSampler {
     kinds[8] = turf * 0.3;
 
     // Each lattice's noise n as a·n + b·n², a mound for b > 0; the pits dig c·max(n, 0)².
-    const a0 = T.moraine.hummock * till + T.sand.swell * dune + T.swell.flat * turf;
-    const b0 = 0.9 * T.moraine.hummock * till;
+    const a0 = A.moraine.hummock * till + A.sand.swell * dune + A.swell.flat * turf;
+    const b0 = 0.9 * A.moraine.hummock * till;
     const a1 =
-      T.massive.knob * crag +
-      T.moraine.knoll * till +
-      T.moor.hummock * heath +
-      0.5 * T.sand.swell * dune +
-      (T.swell.flat * 0.5 + T.swell.rise * Math.min(slope, 0.5)) * turf;
-    const b1 = 0.5 * T.massive.knob * crag + 0.8 * T.moraine.knoll * till + T.moor.hummock * heath;
-    const c1 = T.karst.pit * pits;
+      A.massive.knob * crag +
+      A.moraine.knoll * till +
+      A.moor.hummock * heath +
+      0.5 * A.sand.swell * dune +
+      (A.swell.flat * 0.5 + A.swell.rise * Math.min(slope, 0.5)) * turf;
+    const b1 = 0.5 * A.massive.knob * crag + 0.8 * A.moraine.knoll * till + A.moor.hummock * heath;
+    const c1 = A.karst.pit * pits;
     const a2 =
-      T.massive.bump * crag +
-      T.scree.bump * scree +
-      tuft * (T.moor.tussock * heath + T.karst.clint * pits);
-    const b2 = 1.2 * tuft * T.moor.tussock * heath;
+      A.massive.bump * crag +
+      A.scree.bump * scree +
+      tuft * (A.moor.tussock * heath + A.karst.clint * pits);
+    const b2 = 1.2 * tuft * A.moor.tussock * heath;
     let h = 0;
     let dx = 0;
     let dy = 0;
@@ -896,7 +1001,7 @@ export class FineSampler {
     const ay = (dir.z * Gx - dir.x * Gz) / steep;
     const az = (dir.x * Gy - dir.y * Gx) / steep;
     ridge(
-      T.massive.rib * crag * step3(0.3, 0.5, slope) + T.scree.lump * scree,
+      A.massive.rib * crag * step3(0.3, 0.5, slope) + A.scree.lump * scree,
       T.downslope,
       ax,
       ay,
@@ -905,7 +1010,7 @@ export class FineSampler {
       0.35,
     );
     ridge(
-      T.terracette.height * tread,
+      A.terracette.height * tread,
       T.terracette.period,
       Gx / steep,
       Gy / steep,
@@ -917,7 +1022,7 @@ export class FineSampler {
       const w = this.windV;
       this.windAt(u, v, w);
       const s = 1 / Math.max(1e-3, w.length());
-      ridge(T.sand.ridge * dune, T.sand.period, w.x * s, w.y * s, w.z * s, -T.sand.lee, 0.15);
+      ridge(A.sand.ridge * dune, T.sand.period, w.x * s, w.y * s, w.z * s, -T.sand.lee, 0.15);
     }
 
     // The ledges: the height over the bed plane s stepped at thickness t: −k·t/2π·sin(2πs/t).
@@ -943,7 +1048,7 @@ export class FineSampler {
         const amp =
           kl *
           (e === 0 ? 1 - f : f) *
-          Math.min(T.ledge.max, (T.ledge.step * t) / TAU) *
+          Math.min(A.ledge.max, (A.ledge.step * t) / TAU) *
           level(t / Math.max(rate, 1e-3));
         if (amp <= 0) continue;
         // −b is s at the point (b is taken over h0); each thickness breaks on a phase of its own.
@@ -971,9 +1076,14 @@ const v3 = (c: readonly number[]) => `vec3f(${c.map(f).join(', ')})`;
  * The band in WGSL, the twin of `FineSampler.at` for a vertex and its parent at once. The host
  * kernel declares `perm` (the noise's permutation first), `job`, `tables` (vec4f), `sampleAt`,
  * `strataS`, `strataCode`, `TEXELS`, `BORDER` and `NO_LAKE`. `domains` is the record's count and
- * `tableAt` the first vec4 of `FineRelief.table` in `tables`.
+ * `tableAt` the first vec4 of `FineRelief.table` in `tables`; `A` the kinds' heights
+ * (`FineRelief.heights`), written into the text, so a change of scale makes the kernel again.
  */
-export function fineReliefWgsl(tableAt: number, domains: number): string {
+export function fineReliefWgsl(
+  tableAt: number,
+  domains: number,
+  A: FineHeights = fineHeights(FINE_SCALE_ONE),
+): string {
   const [L0, L1, L2] = T.lattice;
   return /* wgsl */ `
 const FINE_AT = ${tableAt}u;
@@ -1175,22 +1285,22 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
 
   // The lattices' mounds and pits.
   var sum = FineSum(vec4f(0.0), vec4f(0.0));
-  let t0 = fTerm(${f(L0)}, n0, ${f(T.moraine.hummock)} * till + ${f(T.sand.swell)} * dune + ${f(T.swell.flat)} * turf, ${f(0.9 * T.moraine.hummock)} * till, 0.0);
+  let t0 = fTerm(${f(L0)}, n0, ${f(A.moraine.hummock)} * till + ${f(A.sand.swell)} * dune + ${f(A.swell.flat)} * turf, ${f(0.9 * A.moraine.hummock)} * till, 0.0);
   sum.own += w0 * t0;
   sum.par += fLevel(${f(L0)}, 2.0 * spacing) * t0;
   if (w1 > 0.0) {
     let t1 = fTerm(${f(L1)}, n1,
-      ${f(T.massive.knob)} * crag + ${f(T.moraine.knoll)} * till + ${f(T.moor.hummock)} * heath + ${f(0.5 * T.sand.swell)} * dune
-        + (${f(T.swell.flat * 0.5)} + ${f(T.swell.rise)} * min(slope, 0.5)) * turf,
-      ${f(0.5 * T.massive.knob)} * crag + ${f(0.8 * T.moraine.knoll)} * till + ${f(T.moor.hummock)} * heath,
-      ${f(T.karst.pit)} * pits);
+      ${f(A.massive.knob)} * crag + ${f(A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath + ${f(0.5 * A.sand.swell)} * dune
+        + (${f(A.swell.flat * 0.5)} + ${f(A.swell.rise)} * min(slope, 0.5)) * turf,
+      ${f(0.5 * A.massive.knob)} * crag + ${f(0.8 * A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath,
+      ${f(A.karst.pit)} * pits);
     sum.own += w1 * t1;
     sum.par += fLevel(${f(L1)}, 2.0 * spacing) * t1;
   }
   if (w2 > 0.0) {
     let t2 = fTerm(${f(L2)}, n2,
-      ${f(T.massive.bump)} * crag + ${f(T.scree.bump)} * scree + tuft * (${f(T.moor.tussock)} * heath + ${f(T.karst.clint)} * pits),
-      ${f(1.2 * T.moor.tussock)} * tuft * heath, 0.0);
+      ${f(A.massive.bump)} * crag + ${f(A.scree.bump)} * scree + tuft * (${f(A.moor.tussock)} * heath + ${f(A.karst.clint)} * pits),
+      ${f(1.2 * A.moor.tussock)} * tuft * heath, 0.0);
     sum.own += w2 * t2;
     sum.par += fLevel(${f(L2)}, 2.0 * spacing) * t2;
   }
@@ -1198,8 +1308,8 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
   // The waves: ribs and scree down the fall line, terracettes along the contour, sand by the wind.
   let steep = max(slope, 1e-4);
   let wq = o0 + p / ${f(L0)} + ${v3(OFFSET[1])};
-  fRidge(&sum, ${f(T.massive.rib)} * crag * fStep(0.3, 0.5, slope) + ${f(T.scree.lump)} * scree, ${f(T.downslope)}, spacing, cross(up, G) / steep, 0.0, 0.35, n0, wq);
-  fRidge(&sum, ${f(T.terracette.height)} * tread, ${f(T.terracette.period)}, spacing, G / steep, 0.0, 0.0, n0, wq);
+  fRidge(&sum, ${f(A.massive.rib)} * crag * fStep(0.3, 0.5, slope) + ${f(A.scree.lump)} * scree, ${f(T.downslope)}, spacing, cross(up, G) / steep, 0.0, 0.35, n0, wq);
+  fRidge(&sum, ${f(A.terracette.height)} * tread, ${f(T.terracette.period)}, spacing, G / steep, 0.0, 0.0, n0, wq);
   if (dune > 0.0) {
     var wind = vec3f(0.0);
     for (var k = 0u; k < 4u; k++) {
@@ -1207,7 +1317,7 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
       let fw = select(1.0 - ft, ft, vec2<bool>((k & 1u) == 1u, (k >> 1u) == 1u));
       wind += fw.x * fw.y * vec3f(jf(wo), jf(wo + 1u), jf(wo + 2u));
     }
-    fRidge(&sum, ${f(T.sand.ridge)} * dune, ${f(T.sand.period)}, spacing, wind / max(1e-3, length(wind)), ${f(-T.sand.lee)}, 0.15, n0, wq);
+    fRidge(&sum, ${f(A.sand.ridge)} * dune, ${f(T.sand.period)}, spacing, wind / max(1e-3, length(wind)), ${f(-T.sand.lee)}, 0.15, n0, wq);
   }
   var own = vec3f(sum.own.x, dot(sum.own.yzw, tu), dot(sum.own.yzw, tv));
   var par = vec3f(sum.par.x, dot(sum.par.yzw, tu), dot(sum.par.yzw, tv));
@@ -1227,7 +1337,7 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
     let dn = vec2f(dot(n0.yzw, tu), dot(n0.yzw, tv)) / ${f(L0)};
     var th = 3.0 * f32(1u << u32(k0));
     for (var e = 0; e < 2; e++) {
-      let amp = kl * select(1.0 - fr, fr, e == 1) * min(${f(T.ledge.max)}, ${f(T.ledge.step)} * th / FINE_TAU);
+      let amp = kl * select(1.0 - fr, fr, e == 1) * min(${f(A.ledge.max)}, ${f(A.ledge.step)} * th / FINE_TAU);
       let period = th / max(rate, 1e-3);
       let wo = fLevel(period, spacing) * amp;
       if (wo > 0.0) {

@@ -100,7 +100,8 @@
  *          tools/out/wp2145/views-<seed>.json, laid out by tools/fineRelief.preview.ts with
  *          VIEWS_OUT=1; FINE_ONLY=moor,sand keeps some,
  *          FINE_SUN the sun's height, 9°); FINE_RELIEF=0 builds any view's world
- *          without the band, OFF=fineRelief only leaves it undrawn,
+ *          without the band, OFF=fineRelief only leaves it undrawn, FINE_SCALE=1.5 or
+ *          FINE_SCALE=limestone:2,scree:1.5 scales it (`?fineScale=`, D-895),
  *        VIEWS=deform frames layer 0's sample records over a real tile (WP-2.101b; DEFORM=stress|push|
  *          pinch|page or 0, DEFORM_AT=lat,lon, DEFORM_HEADING, DEFORM_VIEWS=road,near,300,top,
  *          DEFORM_TIMES; render-<seed>-deform-<kind>-<view>-<time>.png),
@@ -124,7 +125,8 @@
  *          detail's octaves down to the finest level's 6 m (D-175; 9, 48 m, by default),
  *        CDLOD=0 draws a mesh per tile, with skirts, instead of the CDLOD cut's shared grid
  *          (WP-2.13c), NODE_ERROR=k sets the share of a tile's error from its data the
- *          selection counts (WP-2.13a, D-144; 0 turns it off),
+ *          selection counts (WP-2.13a, D-144; 0 turns it off), SSE=px its error threshold (2 px;
+ *          0.4 at 640 × 360 draws the levels a screen of 1800 lines does),
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
  *        VEGETATION=off draws the trees and the forest floor before WP-2.54a (as OFF=vegetation),
@@ -262,7 +264,7 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { settleAround } from './settleBake';
-import { fineReliefOf } from '../src/world/fineRelief';
+import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -3262,6 +3264,8 @@ it('renders preview views', async () => {
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
+  // SSE=px: the selection's error threshold (2), so a small image draws a large one's levels.
+  if (process.env.SSE) scene.terrain.lod.sseThreshold = Number(process.env.SSE);
   // MAX_LEVEL=6: the selection's deepest level (12 since WP-2.14c), as in the benchmark.
   if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
   // CUT_BOXES=1: every cutting box before a portal opens with its plug, as before WP-2.97a.
@@ -3534,6 +3538,7 @@ it('renders preview views', async () => {
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
+  scene.settings.fineScales = parseFineScales(process.env.FINE_SCALE).scales;
   switchOff(scene, process.env.OFF);
   // TERRACE_FACES=1: the terraces' draped stone faces (WP-2.64c), off by default (D-772).
   scene.fieldBoundaries.stoneFaces = process.env.TERRACE_FACES === '1';

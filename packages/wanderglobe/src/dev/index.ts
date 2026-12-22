@@ -34,6 +34,9 @@ export { PATH_LAYERS } from '../render/map/infra/pathModel';
 export { FOREST_PAINT_PARTS, parseForestPaint } from '../render/world/forest/forestPaint';
 export { PAINT_COVER_PARTS, parseCoverPaint } from '../render/world/ground/coverPaint';
 export { OBJECT_PAINT_PARTS, parseObjectPaint } from '../render/common/models/materialPaint';
+/** The fine relief's scales (D-895): the kinds the panel lists and the parser of `?fineScale=`. */
+export { FINE_SCALE_KINDS, FINE_SCALE_MAX, parseFineScales } from '../world/fineRelief';
+export type { FineScaleKind, FineScales } from '../world/fineRelief';
 export { parseSoftForms } from '../render/common/models/softForms';
 
 /** The browser benchmark (P-017), as its own chunk: loaded only when the URL asks for it. */

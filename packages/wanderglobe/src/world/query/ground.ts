@@ -250,7 +250,7 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const from: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const source = new Vec3d();
-  const cache = new FacetCache<{ data: TileData; facets: FacetTile }>();
+  const cache = new FacetCache<{ data: TileData; facets: FacetTile; band: number }>();
   const at: FacetVertex = { bed: 0, surface: 0 };
   const relief = opts.fineRelief ?? null;
   const spacing = ((Math.PI / 2) * R) / ((1 << MAX_TILE_LEVEL) * FACETS);
@@ -317,7 +317,9 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
   const facetsOf = (data: TileData): FacetTile => {
     const t = keyAt(MAX_TILE_LEVEL);
     const k = FacetCache.key(t.face, t.x, t.y);
-    const e = cache.get(k, (c) => c.data === data);
+    // The band's scales may have changed since (D-895).
+    const version = relief?.version ?? 0;
+    const e = cache.get(k, (c) => c.data === data && c.band === version);
     if (e) return e.facets;
     const grade = edits?.forTile(t) ?? null;
     const scale = 2 ** (data.key.level - t.level);
@@ -328,7 +330,7 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
       out.bed = height(data, d, grade, band);
       out.surface = Math.max(0, out.bed, lakeAt(data, ox + sx * scale, oy + sy * scale) ?? 0);
     });
-    return cache.set(k, { data, facets }).facets;
+    return cache.set(k, { data, facets, band: version }).facets;
   };
 
   return {
