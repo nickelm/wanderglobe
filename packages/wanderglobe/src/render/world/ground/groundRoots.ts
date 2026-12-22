@@ -6,8 +6,8 @@
  *
  * - **On the CPU** (`groundFacts`): a point's biome color with the zone's shift and its forest
  *   density, its landform's masks and habitability, and its slope as the finest tiles' vertices
- *   take it (the data's graded height a sample of their level each way, without the render
- *   detail), four floats each.
+ *   take it (the data's graded height a sample of their level each way, with the gullies and
+ *   talus fans, without the render detail), four floats each.
  * - **On the GPU** (`groundRootNode`): `LandShading.surface` and the painted kit's sample at the
  *   point, as the terrain's fragment there shades it (no screen derivatives: the footprint and
  *   the mip given).
@@ -18,10 +18,12 @@ import type { Node, StorageBufferNode } from 'three/webgpu';
 import { clamp, cross, float, length, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFace } from '../../../core/coords';
-import { TILE_TEXELS } from '../../../core/tiles';
+import { TILE_TEXELS, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
+import type { BandSample, FineRelief, GroundBand } from '../../../world/fineRelief';
 import type { TileData } from '../../../world/gpu/tileSynth';
+import { dataGradient } from '../../../world/tileSurface';
 import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
 import {
   colorFor,
@@ -33,6 +35,7 @@ import {
   SHORE_CLAMP,
 } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
+import { TILE_SEGMENTS, vertexSpacing } from '../../common/terrain/quadtree';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 
@@ -75,6 +78,50 @@ export interface FactsTile {
   grade: ((d: Readonly<Vec3d>, h: number) => number) | null;
 }
 
+/** The stamps' reader of the last tile asked, since roots come tile by tile (WP-2.15a). */
+let stampsOf: {
+  data: TileData;
+  key: string;
+  relief: FineRelief;
+  version: number;
+  reader: GroundBand | null;
+} | null = null;
+const rise = { x: 0, y: 0 };
+const stampOut: BandSample = { h: 0, du: 0, dv: 0, low: 0, lowU: 0, lowV: 0 };
+
+/** The gullies' and fans' height and rise at a root, data place (mx, my); null where none is. */
+function stampAt(
+  d: Readonly<Vec3d>,
+  { t, data }: FactsTile,
+  opts: MeshOptions,
+  R: number,
+  mx: number,
+  my: number,
+  u: number,
+  v: number,
+): BandSample | null {
+  const relief = opts.fineRelief;
+  if (!relief?.stamps) return null;
+  const key = tileKeyString(t);
+  if (
+    stampsOf?.data !== data ||
+    stampsOf.key !== key ||
+    stampsOf.relief !== relief ||
+    stampsOf.version !== relief.version
+  )
+    stampsOf = {
+      data,
+      key,
+      relief,
+      version: relief.version,
+      reader: relief.stampReader(data, t, vertexSpacing(t.level, R)),
+    };
+  const h0 = stampsOf.reader ? dataHeight(data, mx, my) : 0;
+  if (!stampsOf.reader || h0 <= 0) return null;
+  dataGradient(data, mx, my, rise);
+  return stampsOf.reader.at(mx, my, d, h0, rise.x, rise.y, u, v, stampOut);
+}
+
 const e0 = new Vec3d();
 const e1 = new Vec3d();
 const tu = new Vec3d();
@@ -113,22 +160,28 @@ export function groundFacts(
   // their level each way, without the render detail (tileMesh.ts), so rock and snow fall
   // where the terrain draws them.
   const step = 2 ** (dk.level - t.level);
+  const stamp = stampAt(d, tile, opts, R, mx, my, cuv.u, cuv.v);
   const span = TILE_TEXELS << dk.level;
   const graded = tile.grade;
-  const at = (x: number, y: number, out: Vec3d) => {
+  const at = (x: number, y: number, low: number, out: Vec3d) => {
     cubeFaceUvToDirection(
       dk.face as CubeFace,
       (dk.x * TILE_TEXELS + x) / span,
       (dk.y * TILE_TEXELS + y) / span,
       out,
     );
-    const raw = dataHeight(tile.data, x + mx - fx, y + my - fy);
+    let raw = dataHeight(tile.data, x + mx - fx, y + my - fy);
+    if (raw > 0) raw += low;
     return graded ? graded(out, raw) : raw;
   };
-  const gu = at(fx + step, fy, e1) - at(fx - step, fy, e0);
+  const m = step * vertexSpacing(dk.level, R) * (TILE_SEGMENTS / TILE_TEXELS);
+  const [l0, lu, lv] = stamp ? [stamp.low, stamp.lowU * m, stamp.lowV * m] : [0, 0, 0];
+  const hu1 = at(fx + step, fy, l0 + lu, e1);
+  const gu = hu1 - at(fx - step, fy, l0 - lu, e0);
   tu.copy(e1).sub(e0);
   const du = Math.max(tu.length() * R, 1e-6);
-  const gv = at(fx, fy + step, e1) - at(fx, fy - step, e0);
+  const hv1 = at(fx, fy + step, l0 + lv, e1);
+  const gv = hv1 - at(fx, fy - step, l0 - lv, e0);
   tv.copy(e1).sub(e0);
   const dv = Math.max(tv.length() * R, 1e-6);
   tu.normalize();

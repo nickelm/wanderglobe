@@ -108,6 +108,7 @@ import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
+import { FINE_STAMPS } from '../../../world/fineStamps';
 import type { FineRelief, FineScaleKind, FineScales } from '../../../world/fineRelief';
 import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
@@ -881,7 +882,12 @@ export class TerrainRenderer {
     const e = this.errors.get(tileKeyString(t)) ?? null;
     // Under the terraces' flights, their rise (WP-2.64b): the steps drawn finely near the eye.
     const terraces = this.world?.edits?.terraceError(t) ?? 0;
-    return terraces > 0 ? Math.max(e ?? 0, terraces) : e;
+    // Where a gully or a fan reaches it, what its vertices miss of them (WP-2.15a).
+    const w = this.bandDrawn && t.level >= FINE_STAMPS.minLevel ? this.world : null;
+    const data = w?.fineRelief?.stamps ? this.data.peek(dataTileFor(t)) : undefined;
+    const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
+    const most = Math.max(terraces, stamps);
+    return most > 0 ? Math.max(e ?? 0, most) : e;
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
@@ -917,8 +923,7 @@ export class TerrainRenderer {
 
   /**
    * What the detail kernel reads for tile t, if resident (marks it used): the data tile's
-   * samples, its parent's page at levels 1 to 6, and the CPU's data where the canopy's
-   * clearings are tested (levels of 50 m spacing or finer, in a world with infrastructure).
+   * samples, its parent's page at levels 1 to 6, and the CPU's data where `readsData` says.
    */
   private detailSources(t: TileKey): {
     dataSlot: number;
@@ -935,7 +940,7 @@ export class TerrainRenderer {
       parentPage = p.page;
     }
     let data: TileData | null = null;
-    if (this.lanesFor(t)) {
+    if (this.readsData(t)) {
       data = this.data.get(d) ?? null;
       if (!data) return null;
     }
@@ -946,6 +951,15 @@ export class TerrainRenderer {
   private lanesFor(t: TileKey): boolean {
     const w = this.world;
     return !!w?.infra && vertexSpacing(t.level, w.radius) <= 50;
+  }
+
+  /**
+   * Whether tile t's slot takes the CPU's data: for the clearings, and for the fine relief's
+   * stamps, which are drawn from it (WP-2.15a).
+   */
+  private readsData(t: TileKey): boolean {
+    const stamps = this.bandDrawn && t.level >= FINE_STAMPS.minLevel;
+    return this.lanesFor(t) || (stamps && !!this.world?.fineRelief?.stamps);
   }
 
   /** The pages tile t's mesh is built from (its own, and its parent's), if resident (marks them used). */
@@ -2226,7 +2240,7 @@ export class TerrainRenderer {
         // Its own page too, for the error the selection reads (D-144).
         if (!this.pages.has(t)) this.pageQueue.request(t, priority);
       }
-      if (this.lanesFor(t) && !this.data.has(d)) this.queue.request(d, priority);
+      if (this.readsData(t) && !this.data.has(d)) this.queue.request(d, priority);
       return;
     }
     if (this.paged(t)) {
@@ -2615,7 +2629,7 @@ export class TerrainRenderer {
       if (!this.sampleTiles.has(d)) return false;
       if (t.level > 0 && t.level <= MAX_BAKED_LEVEL && !this.pages.has(parentTile(t)!))
         return false;
-      return !this.lanesFor(t) || this.data.has(d);
+      return !this.readsData(t) || this.data.has(d);
     }
     if (this.paged(t))
       return this.pages.has(t) && (t.level === 0 || this.pages.has(parentTile(t)!));
@@ -3135,7 +3149,12 @@ export class TerrainRenderer {
         void kernel
           .build(
             t,
-            { dataKey: dataTileFor(t), dataSlot: src.dataSlot, parentPage: src.parentPage },
+            {
+              dataKey: dataTileFor(t),
+              dataSlot: src.dataSlot,
+              parentPage: src.parentPage,
+              data: src.data,
+            },
             c.pool,
             slot * SLOT_WORDS,
             lanes,

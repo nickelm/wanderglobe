@@ -55,6 +55,8 @@ import { VILLAGE_MIN_POPULATION } from './graph/graph';
 import type { SettlementList } from './graph/graph';
 import { builtUpRadius } from './graph/urban';
 import { NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
+import { bandUnder, FINE_STAMPS, FineStamps, stampsAt } from './fineStamps';
+import type { StampList, StampSample } from './fineStamps';
 
 /** The band's tuning values: heights in m, slopes as tangents, periods and distances in m. */
 export const FINE_RELIEF = {
@@ -105,6 +107,8 @@ export const FINE_SCALE_KINDS = [
   'sand',
   'terracettes',
   'soil',
+  'gullies',
+  'fans',
 ] as const;
 export type FineScaleKind = (typeof FINE_SCALE_KINDS)[number];
 /** What each kind's heights are multiplied by, 0 to `FINE_SCALE_MAX`; `all` multiplies every one. */
@@ -160,6 +164,8 @@ export function fineHeights(s: FineScales) {
     sand: { ridge: k('sand', t.sand.ridge), swell: k('sand', t.sand.swell) },
     terracette: { height: k('terracettes', t.terracette.height) },
     swell: { flat: k('soil', t.swell.flat), rise: k('soil', t.swell.rise) },
+    /** What the stamps' depth and thickness are multiplied by (fineStamps.ts). */
+    stamps: { gully: k('gullies', 1), fan: k('fans', 1) },
   };
 }
 export type FineHeights = ReturnType<typeof fineHeights>;
@@ -264,6 +270,8 @@ export interface FineReliefOptions {
   /** The prevailing wind (east, north) per coarse cell, `n` a face edge. */
   wind?: { east: Float32Array; north: Float32Array; n: number } | null;
   calm?: readonly CalmSite[];
+  /** The world's seed, by which the stamps are drawn (fineStamps.ts, WP-2.15a); none without. */
+  seed?: WorldSeed;
 }
 
 /** The band at a point: its height (m) and rise per meter along the face's u and v, and the kinds. */
@@ -271,6 +279,12 @@ export interface FineSample {
   h: number;
   du: number;
   dv: number;
+}
+/** The band and the stamps at a point (`GroundBand`): the stamps' height and rise apart. */
+export interface BandSample extends FineSample {
+  low: number;
+  lowU: number;
+  lowV: number;
 }
 
 /** The kinds of ground the band tells apart, for the measurement and the tests. */
@@ -318,6 +332,9 @@ export class FineRelief {
   /** Calm sites by cell of a 128 per edge lattice (about 6 km), each listed where it reaches. */
   private readonly buckets = new Map<number, number[]>();
   private readonly far: number[] = [];
+  /** The gullies and talus fans (WP-2.15a). */
+  readonly stamps: FineStamps | null;
+  private readonly errors = new WeakMap<Float32Array, Map<string, number>>();
   private scaled: FineScales = FINE_SCALE_ONE;
   private tuned: FineHeights = fineHeights(FINE_SCALE_ONE);
   private changes = 0;
@@ -330,6 +347,7 @@ export class FineRelief {
     const g = o.geology ?? null;
     this.domains = g?.domainCount ?? 0;
     this.table = buildTable(g);
+    this.stamps = o.seed === undefined ? null : new FineStamps(this, o.seed);
     this.calm.forEach((c, i) => {
       const reach = Math.max(c.outer, c.fieldOuter);
       if (reach > 3000) {
@@ -470,6 +488,68 @@ export class FineRelief {
     );
   }
 
+  /**
+   * What the stamps' gates read of data sample `k` (0..1 each): its sand, how open the biome
+   * leaves the ground to the band (none under the ice sheet), how hard its rock is and how dry
+   * its climate.
+   */
+  groundOf(
+    data: FineData,
+    k: number,
+    out = { sand: 0, open: 0, hard: 0, arid: 0 },
+  ): { sand: number; open: number; hard: number; arid: number } {
+    const m = data.material[k]!;
+    const o = (m & 63) * 8;
+    const st = data.strata ? data.strata[k]! : 0;
+    const code = st >>> 21;
+    let r = GROUND_CODES * 2;
+    if (code >= STRATA_INTRUSION) r += code - STRATA_INTRUSION;
+    else if (code > 0 && code <= this.domains) {
+      const s = ((st << 11) >> 11) / 32;
+      const q = (GROUND_CODES * 2 + ROCK_KIND_COUNT + code - 1) * 4;
+      r =
+        this.table[q]! +
+        Math.min(COLUMN_BINS - 1, Math.max(0, Math.floor(-s * this.table[q + 1]!)));
+    }
+    out.sand = this.table[o]!;
+    out.open = (m & 255) === Biome.IceSheet ? 0 : this.table[o + 4]!;
+    out.hard = Math.min(1, this.table[r * 4]! + this.table[r * 4 + 1]!);
+    out.arid = ((m >>> 17) & 15) / 15;
+    return out;
+  }
+
+  /**
+   * The ground's reader for tile `t`'s points at `level`'s vertices, `spacing` m apart, over data
+   * tile `data`: the band from level 10 on and the stamps from 9; null where neither draws.
+   */
+  reader(data: FineData, t: TileKey, level: number, spacing: number): GroundBand | null {
+    const band = level >= FINE_RELIEF.minLevel ? this.sampler(data, t) : null;
+    const near =
+      this.stamps && level >= FINE_STAMPS.minLevel ? this.stamps.near(data, t, spacing) : null;
+    const list = near && near.gullies.length + near.fans.length > 0 ? near : null;
+    return band || list ? new GroundBand(this, data, band, list, spacing) : null;
+  }
+
+  /** `FineStamps.error` of tile `t` at the scales asked, kept per data tile. */
+  stampError(data: FineData, t: TileKey, spacing: number): number {
+    if (!this.stamps || t.level < FINE_STAMPS.minLevel) return 0;
+    let kept = this.errors.get(data.height);
+    if (!kept) this.errors.set(data.height, (kept = new Map()));
+    const key = `${t.level}/${t.x}/${t.y}/${this.version}`;
+    let e = kept.get(key);
+    if (e === undefined)
+      kept.set(key, (e = this.stamps.error(data, t, spacing, this.heights.stamps)));
+    return e;
+  }
+
+  /** The stamps alone over tile `t` (`reader` without the band); null where there are none. */
+  stampReader(data: FineData, t: TileKey, spacing: number): GroundBand | null {
+    const l = this.stamps?.near(data, t, spacing);
+    return l && l.gullies.length + l.fans.length > 0
+      ? new GroundBand(this, data, null, l, spacing)
+      : null;
+  }
+
   /** The domains the table names (`fineReliefWgsl`). */
   get domainCount(): number {
     return this.domains;
@@ -498,6 +578,7 @@ export function fineReliefOf(o: {
     geology: o.geology,
     wind: { east: o.maps.windEast, north: o.maps.windNorth, n: o.mapsN },
     calm: [...settlementCalm(o.settlements), ...portalCalm(o.tunnels ?? [])],
+    seed: o.seed,
   });
 }
 
@@ -1067,6 +1148,77 @@ export class FineSampler {
   }
 
   private readonly windV = new Vec3d();
+}
+
+/**
+ * The band with the stamps over it (`FineRelief.reader`), as the detail kernel puts them
+ * together: rubble and a gully hide the small shapes under them, and the stamps' height stays apart, since the
+ * edits' high band takes the band's alone.
+ */
+export class GroundBand {
+  private readonly tu = new Vec3d();
+  private readonly tv = new Vec3d();
+  private readonly G = new Vec3d();
+  /** The stamps at the last point read. */
+  readonly stamp: StampSample = { h: 0, g: new Vec3d(), dug: 0, laid: 0 };
+
+  constructor(
+    private readonly world: FineRelief,
+    private readonly data: FineData,
+    readonly band: FineSampler | null,
+    readonly list: StampList | null,
+    private readonly spacing: number,
+  ) {}
+
+  /** `FineSampler.at`'s arguments, for this reader's spacing. */
+  at(
+    fx: number,
+    fy: number,
+    dir: Readonly<Vec3d>,
+    h0: number,
+    sx: number,
+    sy: number,
+    u: number,
+    v: number,
+    out: BandSample,
+  ): BandSample {
+    out.low = out.lowU = out.lowV = 0;
+    if (this.band) this.band.at(fx, fy, dir, h0, sx, sy, u, v, this.spacing, out);
+    else out.h = out.du = out.dv = 0;
+    if (!this.list || h0 <= 0) return out;
+    // The face's tangents and the ground's gradient on them, as `FineSampler.at` has them.
+    const R = this.world.radius;
+    const n = TILE_TEXELS * (1 << this.data.key.level);
+    const wu = Math.tan((Math.PI / 4) * (2 * u - 1));
+    const wv = Math.tan((Math.PI / 4) * (2 * v - 1));
+    const len = Math.sqrt(1 + wu * wu + wv * wv);
+    const { tu, tv, G, stamp } = this;
+    const face = CUBE_FACES[this.data.key.face]!;
+    tu.copy(face.uAxis).addScaled(dir as Vec3d, -face.uAxis.dot(dir as Vec3d));
+    tv.copy(face.vAxis).addScaled(dir as Vec3d, -face.vAxis.dot(dir as Vec3d));
+    const lu = tu.length();
+    const lv = tv.length();
+    tu.scale(1 / lu);
+    tv.scale(1 / lv);
+    const gu = (sx * n * len) / (lu * (Math.PI / 2) * (1 + wu * wu) * R);
+    const gv = (sy * n * len) / (lv * (Math.PI / 2) * (1 + wv * wv) * R);
+    const cuv = tu.dot(tv);
+    const inv = 1 / (1 - cuv * cuv);
+    G.set(0, 0, 0)
+      .addScaled(tu, (gu - cuv * gv) * inv)
+      .addScaled(tv, (gv - cuv * gu) * inv);
+    stampsAt(this.list, dir, R, h0, G, this.spacing, this.world.heights.stamps, stamp);
+    if (stamp.laid + stamp.dug > 0) {
+      const k = bandUnder(stamp.laid + stamp.dug);
+      out.h *= k;
+      out.du *= k;
+      out.dv *= k;
+    }
+    out.low = stamp.h;
+    out.lowU = stamp.g.dot(tu);
+    out.lowV = stamp.g.dot(tv);
+    return out;
+  }
 }
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));

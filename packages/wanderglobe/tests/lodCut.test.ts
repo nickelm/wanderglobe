@@ -207,6 +207,34 @@ describe('the CDLOD cut', () => {
     expect(merges).toBeGreaterThan(0);
   });
 
+  it('splits next to leaves many levels coarser (WP-2.15a)', () => {
+    // An eye 300 m over the corner of a coarse tile, looking away from it: the leaves behind stay
+    // coarse out of view, and every one of them between has to split first.
+    for (const [u, v] of [
+      [10 / 16, 11 / 16],
+      [9 / 16, 6 / 16],
+      [12 / 16, 5 / 8],
+    ] as const)
+      for (const turn of [0, 1, 2, 3]) {
+        const angle = (turn * Math.PI) / 2 + 0.4;
+        const at = cubeFaceUvToDirection(1, u + 2e-5 * Math.cos(angle), v + 2e-5 * Math.sin(angle));
+        const to = cubeFaceUvToDirection(1, u + 2e-3 * Math.cos(angle), v + 2e-3 * Math.sin(angle));
+        const eye = at.clone().scale(R + 300);
+        const forward = to.sub(at).normalize().addScaled(at, -0.6);
+        const cut = new LodCut();
+        const r = cut.update(
+          viewAt(eye, forward),
+          { ...DEFAULT_LOD },
+          () => true,
+          0,
+          () => null,
+          (t) => (t.level >= 9 ? 60 : null),
+        );
+        expect(r.settling, `${u},${v} turn ${turn}`).toBe(0);
+        expect(Math.max(...r.draw.map((l) => l.tile.level))).toBeGreaterThanOrEqual(11);
+      }
+  });
+
   it('splits a leaf only once its morph and its neighbors are complete', () => {
     const cut = new LodCut();
     const d = cubeFaceUvToDirection(1, 0.4, 0.4);

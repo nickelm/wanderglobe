@@ -1176,7 +1176,13 @@ function fineReliefViews(seed: string): PreviewView[] {
   const file =
     process.env.FINE_VIEWS ?? join(import.meta.dirname, 'out', 'wp2145', `views-${seed}.json`);
   const list = JSON.parse(readFileSync(file, 'utf8')) as {
-    shots: { id: string; day: number; morning: boolean; pose: NonNullable<PreviewView['pose']> }[];
+    shots: {
+      id: string;
+      day: number;
+      morning: boolean;
+      tempOffset?: number;
+      pose: NonNullable<PreviewView['pose']>;
+    }[];
   };
   const only = process.env.FINE_ONLY?.split(',');
   return list.shots
@@ -1192,6 +1198,7 @@ function fineReliefViews(seed: string): PreviewView[] {
       weather: 'clear',
       sunElevation: Number(process.env.FINE_SUN ?? 9) * DEG,
       day: s.day,
+      tempOffset: s.tempOffset,
       morning: s.morning,
       noFire: true,
       figures: true,
@@ -5468,6 +5475,9 @@ it('renders preview views', async () => {
     // Render until the terrain has loaded everything this view wants.
     let stable = 0;
     let last = '';
+    // Frames with nothing in flight but slots still to build: the frame's build budget may go to
+    // the other layers for some frames on a slow machine, so the cut gets some more.
+    let held = 0;
     const t0 = performance.now();
     for (let f = 0; f < 400 && stable < 3; f++) {
       // The camera clamps to 2 km above the highest terrain until the ground under it
@@ -5486,7 +5496,9 @@ it('renders preview views', async () => {
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0);
-      stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
+      const idle = s.pending === 0 && treesPending === 0;
+      if (idle && s.settling > 0) held++;
+      stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
       last = sig;
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's

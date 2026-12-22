@@ -173,7 +173,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       };
       const kernel = new TileDetailKernel(gpu!, pool, pages, o);
       const out = gpu!.storage(SLOT_BYTES, 'test.fine');
-      await kernel.build(t, { dataKey: key, dataSlot: 0, parentPage: null }, out, 0);
+      await kernel.build(t, { dataKey: key, dataSlot: 0, parentPage: null, data }, out, 0);
       const words = new Uint32Array(await gpu!.read(out));
       out.destroy();
       kernel.dispose();
@@ -185,8 +185,79 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       flat: await run('flat'),
       mesh,
       without,
+      data,
+      fine,
     };
   }
+
+  /** The most the two differ: heights (m), the parent's, and the normals (radians). */
+  function apart(cpu: Uint32Array, gpuWords: Uint32Array): [number, number, number] {
+    let height = 0;
+    let parent = 0;
+    let angle = 0;
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const o = v * CUT_VERTEX_WORDS;
+      const a = unpackCutVertex(cpu, o);
+      const b = unpackCutVertex(gpuWords, o);
+      height = Math.max(height, Math.abs(a[0]! - b[0]!));
+      parent = Math.max(parent, Math.abs(a[6]! - b[6]!));
+      // The shading's slope (half floats, by its own size), in the angle's place.
+      const steep = 1 + Math.hypot(a[7]!, a[8]!, a[9]!);
+      for (let k = 7; k < 10; k++) angle = Math.max(angle, Math.abs(a[k]! - b[k]!) / steep);
+      const [n0, p0] = unpackCutNormals(cpu, o);
+      const [n1, p1] = unpackCutNormals(gpuWords, o);
+      angle = Math.max(
+        angle,
+        Math.acos(Math.min(1, n0.x * n1.x + n0.y * n1.y + n0.z * n1.z)),
+        Math.acos(Math.min(1, p0.x * p1.x + p0.y * p1.y + p0.z * p1.z)),
+      );
+    }
+    return [height, parent, angle];
+  }
+
+  it('cuts the gullies and lays the talus fans alike on both, at levels 9 to 12', async () => {
+    let gullies = 0;
+    let fans = 0;
+    let most = 0;
+    for (const at of spots()) {
+      const far = offsetPoint(at, 0.7, 60_000, 0, R);
+      const first = await both(tileForDirection(at, 12), null, far);
+      const all = first.fine.stamps!.all(first.data);
+      // A gully and a fan of the region, at every level that draws stamps.
+      for (const s of [all.gullies[all.gullies.length >> 1], all.fans[all.fans.length >> 1]]) {
+        if (!s) continue;
+        if ('line' in s) gullies++;
+        else fans++;
+        const p =
+          'line' in s
+            ? s.at
+                .clone()
+                .addScaled(s.along, (0.5 * s.length) / R)
+                .normalize()
+            : s.at;
+        for (const level of [9, 10, 11, 12]) {
+          const t = tileForDirection(p, level);
+          const r = await both(t, null, far);
+          const [height, parent, angle] = apart(r.cpu, r.current);
+          for (let v = 0; v < CUT_VERTICES; v++)
+            most = Math.max(most, Math.abs(r.mesh.height[v]! - r.without.height[v]!));
+          const n = r.fine.stamps!.near(r.data, t, 1);
+          const name = `${'line' in s ? 'gully' : 'fan'}, level ${level}, ${n.gullies.length} + ${n.fans.length} stamps`;
+          console.log(
+            `${name}: ${height.toFixed(4)} m, parent ${parent.toFixed(4)} m, normals ${((angle * 180) / Math.PI).toFixed(2)}°`,
+          );
+          expect.soft(height, name).toBeLessThan(0.01);
+          expect.soft(parent, `${name}, the parent's`).toBeLessThan(0.01);
+          expect.soft(angle, `${name}, the normals`).toBeLessThan((0.5 * Math.PI) / 180);
+          expect.soft(r.flat, `${name}, the flat walk`).toEqual(r.current);
+        }
+      }
+    }
+    console.log(`${gullies} gullies and ${fans} fans, the ground moved up to ${most.toFixed(1)} m`);
+    expect(gullies).toBeGreaterThan(1);
+    expect(fans).toBeGreaterThan(1);
+    expect(most).toBeGreaterThan(3);
+  }, 900_000);
 
   it('holds the kernel and its twin within a centimeter, at levels 10 to 12', async () => {
     let most = 0;
@@ -195,23 +266,10 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
         const t = tileForDirection(at, level);
         const town = offsetPoint(at, 0.7, 640, 0, R);
         const r = await both(t, null, town);
-        let height = 0;
-        let parent = 0;
-        let angle = 0;
+        const [height, parent, angle] = apart(r.cpu, r.current);
         let flat = 0;
         for (let v = 0; v < CUT_VERTICES; v++) {
           const o = v * CUT_VERTEX_WORDS;
-          const a = unpackCutVertex(r.cpu, o);
-          const b = unpackCutVertex(r.current, o);
-          height = Math.max(height, Math.abs(a[0]! - b[0]!));
-          parent = Math.max(parent, Math.abs(a[6]! - b[6]!));
-          const [n0, p0] = unpackCutNormals(r.cpu, o);
-          const [n1, p1] = unpackCutNormals(r.current, o);
-          angle = Math.max(
-            angle,
-            Math.acos(Math.min(1, n0.x * n1.x + n0.y * n1.y + n0.z * n1.z)),
-            Math.acos(Math.min(1, p0.x * p1.x + p0.y * p1.y + p0.z * p1.z)),
-          );
           for (let k = 0; k < CUT_VERTEX_WORDS; k++) if (r.current[o + k] !== r.flat[o + k]) flat++;
           most = Math.max(most, Math.abs(r.mesh.height[v]! - r.without.height[v]!));
         }
@@ -233,7 +291,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     const t = tileForDirection(spots()[0]!, 12);
     const town = offsetPoint(spots()[0]!, 0.7, 5000, 0, R);
     const one = await both(t, null, town);
-    const r = await both(t, null, town, { all: 1.5, rock: 2, scree: 0 });
+    const r = await both(t, null, town, { all: 1.5, rock: 2, scree: 0, gullies: 1.4 });
     let height = 0;
     let change = 0;
     for (let v = 0; v < CUT_VERTICES; v++) {
@@ -245,7 +303,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     }
     expect(height).toBeLessThan(0.01);
     expect(change).toBeGreaterThan(0.2);
-  }, 120_000);
+  }, 600_000);
 
   it('leaves the kernel as it was without the band', () => {
     const { g } = w!;

@@ -63,7 +63,13 @@ import { PAGE_EDGE, SAMPLE_TILE_BYTES, SPILL_WGSL } from '../../../world/gpu/til
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
 import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
-import type { FineHeights, FineRelief } from '../../../world/fineRelief';
+import type { FineData, FineHeights, FineRelief } from '../../../world/fineRelief';
+import {
+  FINE_STAMPS,
+  fineStampsWgsl,
+  packStamps,
+  STAMP_ANCHOR_WORDS,
+} from '../../../world/fineStamps';
 import { bedSlopeTable, bedSlopeWgsl } from '../../../world/geology/layeredRock';
 import type { GeologyRecord } from '../../../world/geology/record';
 import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
@@ -393,9 +399,15 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       job[H_FINE] + (ja - job[H_ANCHORS]) / ANCHOR_WORDS * FINE_ANCHOR,
       vec2f(f32(gx & (cell - 1)), f32(gy & (cell - 1))) / f32(cell),
       min(min(gd.x, gd.y), min(far.x, far.y)), jf(H_SPACING));
+    // The first level with the band morphs from one without it.
+    if (level == ${FINE_RELIEF.minLevel}) { fine.par = vec3f(0.0); }
+  }
+  var low = Fine(vec3f(0.0), vec3f(0.0));
+  if (job[H_STAMPS] != 0u) {
+    withStamps(&fine, &low, h0, hg.yz * scale / vec2f(du, dv), tu, tv, pm, a);
   }
   let rv = resAt(c.x, c.y, c.z, n);
-  let h = graded(p, withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x), a, rv);
+  let h = graded(p, withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x, low.own.x), a, rv);
   let lake = lakeAt(xy.x, xy.y);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
@@ -410,7 +422,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
       parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
-      let hp = graded(p, withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x), a, rv);
+      let hp = graded(p, withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x, low.par.x), a, rv);
       parentShown = max(max(0.0, hp), lake);
     }
   }
@@ -429,9 +441,13 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
     let wk = warpAt(pk, ja, gxs + ox, gys + oy, q);
     let r = bil(wk.q.x, wk.q.y);
     raw[k] = r;
+    // The stamps' ground, extended from the vertex along its rise (the rubble's slope, not the
+    // face's under it, is what the shading reads).
     var g = r;
+    if (r > 0.0) { g += low.own.x + low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv; }
+    let gs = g;
     if (job[H_EDITS] != 0u) {
-      g = editHeight(pk, r, 0.0, editsOf(ja));
+      g = editHeight(pk, gs, 0.0, editsOf(ja));
       if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
@@ -448,6 +464,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
     let d = w + 1;
     var octaves = job[H_OCTAVES];
     var band = fine.own;
+    var stamp = low.own;
     if (w == 1) {
       if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
       if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
@@ -473,6 +490,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       }
       octaves = job[H_PARENT_OCTAVES];
       band = fine.par;
+      stamp = low.par;
     }
     var hs = array<f32, 4>();
     for (var k = 0; k < 4; k++) {
@@ -485,7 +503,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       var hd = raw[k];
       if (w == 1) { hd = bil(wk.q.x, wk.q.y); }
       let e = band.x + band.y * f32(ox) * du + band.z * f32(oy) * dv;
-      let hk = graded(pk, withFine(detailed(hd, relief, octaves, ja, pk + wk.m), e), ja, resAt(face, gxs + ox, gys + oy, ns));
+      let hk = graded(pk, withFine(detailed(hd, relief, octaves, ja, pk + wk.m), e, stamp.x + stamp.y * f32(ox) * du + stamp.z * f32(oy) * dv), ja, resAt(face, gxs + ox, gys + oy, ns));
       hs[k] = max(max(0.0, hk), lakeAt(q.x, q.y));
     }
     let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
@@ -723,6 +741,12 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
       job[H_FINE] + (ja - job[H_ANCHORS]) / ANCHOR_WORDS * FINE_ANCHOR,
       vec2f(f32(gx & (cell - 1)), f32(gy & (cell - 1))) / f32(cell),
       min(min(gd.x, gd.y), min(far.x, far.y)), jf(H_SPACING));
+    // The first level with the band morphs from one without it.
+    if (level == ${FINE_RELIEF.minLevel}) { fine.par = vec3f(0.0); }
+  }
+  var low = Fine(vec3f(0.0), vec3f(0.0));
+  if (job[H_STAMPS] != 0u) {
+    withStamps(&fine, &low, h0, hg.yz * scale / vec2f(du, dv), tu, tv, pm, a);
   }
 
   var hOwn = 0.0;
@@ -737,6 +761,7 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
     var an = a;
     var hin = 0.0;
     var hiq = 0.0;
+    var lift = 0.0;
     var asked = true;
     let cover = q == 14u;
     // The stencil's neighbor k of the queries 2 to 13, one or two samples away.
@@ -746,7 +771,7 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
     let ox = select(select(0, d, k == 1), -d, k == 0);
     let oy = select(select(0, d, k == 3), -d, k == 2);
     if (q == 0u) {
-      let dv = withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x);
+      let dv = withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x, low.own.x);
       hin = dv.x;
       hiq = dv.y;
     } else if (q == 1u) {
@@ -754,7 +779,7 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
       if (asked) {
         if (mode == ${PARENT_FROM_PAGE}u) { hin = bitcast<f32>(pe.x); }
         else {
-          let dv = withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x);
+          let dv = withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x, low.par.x);
           hin = dv.x;
           hiq = dv.y;
         }
@@ -769,9 +794,12 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
       let wk = warpAt(pt, ja, gxs + ox, gys + oy, at);
       if (grp == 0u) {
         hin = bil(wk.q.x, wk.q.y);
+        // The stamps' ground (FINE_SURFACE_WGSL).
+        if (hin > 0.0) { lift = low.own.x + low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv; }
       } else if (grp == 1u) {
         let e = fine.own.x + fine.own.y * f32(ox) * du + fine.own.z * f32(oy) * dv;
-        let dv = withFine(detailed(rw[k], relief, job[H_OCTAVES], ja, pt + wk.m), e);
+        let el = low.own.x + low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv;
+        let dv = withFine(detailed(rw[k], relief, job[H_OCTAVES], ja, pt + wk.m), e, el);
         hin = dv.x;
         hiq = dv.y;
       } else {
@@ -782,7 +810,8 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
             hin = bitcast<f32>(pe.x) + dot(ps, off);
           } else {
             let e = fine.par.x + fine.par.y * f32(ox) * du + fine.par.z * f32(oy) * dv;
-            let dv = withFine(detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m), e);
+            let el = low.par.x + low.par.y * f32(ox) * du + low.par.z * f32(oy) * dv;
+            let dv = withFine(detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m), e, el);
             hin = dv.x;
             hiq = dv.y;
           }
@@ -791,9 +820,9 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
     }
     // The one call: the edited height (graded, editHeight) or the cover (editCover), and the
     // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
-    var res = hin;
+    var res = hin + lift;
     if (asked && edits && (cover || !(hin <= 0.0))) {
-      res = editWalk(pt, hin, hiq, editsOf(an), cover);
+      res = editWalk(pt, hin + lift, hiq, editsOf(an), cover);
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
         else { res += resAt(face, gxs + ox, gys + oy, ns); }
@@ -921,11 +950,29 @@ fn bil(fx: f32, fy: f32) -> f32 {
 const FINE_COMMON_WGSL = /* wgsl */ `
 const H_FINE = 23u;
 const H_SPACING = 24u;
+const H_STAMPS = 25u;
+const H_STAMPS_PARENT = 26u;
 const FINE_ANCHOR = ${FINE_ANCHOR_WORDS}u;
-// The render detail with the band b over it, leveled off in the high band.
-fn withFine(d: vec2f, b: f32) -> vec2f {
+// The render detail with the band b over it, leveled off in the high band, and the stamps' low.
+fn withFine(d: vec2f, b: f32, low: f32) -> vec2f {
   if (d.x <= 0.0) { return d; }
-  return vec2f(d.x + b, d.y + fineHigh(b));
+  return vec2f(d.x + b + low, d.y + fineHigh(b));
+}
+// The stamps (world/fineStamps.ts, WP-2.15a) at a vertex, for its spacing and its parent's: their
+// height and rise along tu and tv, rubble and a gully's bed hiding the band under them.
+fn withStamps(fine: ptr<function, Fine>, low: ptr<function, Fine>, h0: f32, g: vec2f, tu: vec3f, tv: vec3f, p: vec3f, a: u32) {
+  if (h0 <= 0.0) { return; }
+  let sa = job[H_STAMPS] + (a - job[H_ANCHORS]) / ANCHOR_WORDS * ${STAMP_ANCHOR_WORDS}u;
+  let cuv = dot(tu, tv);
+  let inv = 1.0 / (1.0 - cuv * cuv);
+  let G = tu * ((g.x - cuv * g.y) * inv) + tv * ((g.y - cuv * g.x) * inv);
+  let s = fineStamps(p, h0, G, vec2f(1.0, 2.0) * jf(H_SPACING), jf(H_STAMPS_PARENT), sa);
+  (*fine).own *= bandUnder(s.laid.w + s.dug.w);
+  (*fine).par *= bandUnder(s.laidPar.w + s.dugPar.w);
+  let own = s.laid - s.dug;
+  let par = s.laidPar - s.dugPar;
+  (*low).own = vec3f(own.w, dot(own.xyz, tu), dot(own.xyz, tv));
+  (*low).par = vec3f(par.w, dot(par.xyz, tu), dot(par.xyz, tv));
 }
 fn catmullRomSlope(t: f32) -> vec4f {
   let t2 = t * t;
@@ -1249,7 +1296,7 @@ fn depthAt(fx: f32, fy: f32) -> f32 {
   return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
 }
 
-${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains, fine.heights) + FINE_COMMON_WGSL : ''}
+${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains, fine.heights) + fineStampsWgsl(fine.heights.stamps) + FINE_COMMON_WGSL : ''}
 
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
@@ -1453,6 +1500,11 @@ export interface DetailSources {
   dataSlot: number;
   /** The parent's page, for tiles of levels 1 to 6 (their parent is baked); null for the rest. */
   parentPage: number | null;
+  /**
+   * The data tile's samples on the CPU, from which the fine relief's stamps are drawn (levels from
+   * `FINE_STAMPS.minLevel` on, in a world that has them; WP-2.15a).
+   */
+  data?: FineData | null;
 }
 
 /** The slot's displayed height range (m, before exaggeration) and densest forest. */
@@ -1731,7 +1783,15 @@ export function detailJobWork(
   const fineAt = lanesAt + (lanes ? LANE_WORDS : 0);
   const fine = L >= FINE_RELIEF.minLevel ? (opts.fineRelief ?? null) : null;
   const fineBlock = fine?.jobBlock(anchors, fine.sitesOf(t), fineAt) ?? null;
-  const words = new Uint32Array(fineAt + (fineBlock?.length ?? 0));
+  // The stamps that reach the tile, from the CPU's data (WP-2.15a).
+  const spacing = vertexSpacing(L, R);
+  const stamps = L >= FINE_STAMPS.minLevel ? (opts.fineRelief?.stamps ?? null) : null;
+  if (stamps && !src.data) throw new Error('DetailSources.data is required to draw the stamps');
+  const stampsAt = fineAt + (fineBlock?.length ?? 0);
+  const stampBlock = stamps
+    ? packStamps(stamps.near(src.data!, t, spacing), anchors, R, stampsAt)
+    : null;
+  const words = new Uint32Array(stampsAt + (stampBlock?.length ?? 0));
   const fl = new Float32Array(words.buffer);
   const it = new Int32Array(words.buffer);
   const scale = 2 ** (src.dataKey.level - L);
@@ -1807,8 +1867,14 @@ export function detailJobWork(
   if (fineBlock) {
     words.set(fineBlock, fineAt);
     words[23] = fineAt;
-    fl[24] = vertexSpacing(L, R);
   }
+  if (stampBlock) {
+    words.set(stampBlock, stampsAt);
+    words[25] = stampsAt;
+    // The parent draws them too, unless it is the first level that does not.
+    fl[26] = L > FINE_STAMPS.minLevel ? 1 : 0;
+  }
+  if (fineBlock || stampBlock) fl[24] = spacing;
   words[21] = 0;
   words[22] = CUT_VERTICES;
 

@@ -58,8 +58,8 @@ import {
   detailOctaves,
   renderDetailBands,
 } from '../../../world/tileSurface';
-import { FINE_RELIEF, fineHigh } from '../../../world/fineRelief';
-import type { FineRelief, FineSample } from '../../../world/fineRelief';
+import { fineHigh } from '../../../world/fineRelief';
+import type { BandSample, FineRelief } from '../../../world/fineRelief';
 import type { DetailBands } from '../../../world/tileSurface';
 import { BIOME_COLORS, FARMABLE_BIOMES, HEIGHT_RAMP, hsl, ramp, srgbToLinear } from '../palette';
 import type { Rgb } from '../palette';
@@ -695,15 +695,13 @@ export function surfaceSampler(
     const onV = gy === 0 || gy === n;
     return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
   };
-  // The fine relief at the level's vertex spacing (WP-2.145): read where layer 0 moved the
-  // ground from, with the data's slope there.
-  const band =
-    opts.fineRelief && level >= FINE_RELIEF.minLevel ? opts.fineRelief.sampler(src, t) : null;
-  const spacing = vertexSpacing(level, R);
-  const fineOut: FineSample = { h: 0, du: 0, dv: 0 };
+  // The fine relief and its stamps at the level's vertex spacing (WP-2.145, WP-2.15a): read where
+  // layer 0 moved the ground from, with the data's slope there.
+  const band = opts.fineRelief?.reader(src, t, level, vertexSpacing(level, R)) ?? null;
+  const fineOut: BandSample = { h: 0, du: 0, dv: 0, low: 0, lowU: 0, lowV: 0 };
   const rise = { x: 0, y: 0 };
   const fine = band
-    ? (sx: number, sy: number, dir: Readonly<Vec3d>, known?: number): FineSample => {
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, known?: number): BandSample => {
         const ws = warpAt(sx, sy, dir);
         const fx = ox + (sx + ws.dx) * scale;
         const fy = oy + (sy + ws.dy) * scale;
@@ -711,7 +709,7 @@ export function surfaceSampler(
         if (h > 0) dataGradient(src, fx, fy, rise);
         const u = (t.x * TILE_TEXELS + sx) / n;
         const v = (t.y * TILE_TEXELS + sy) / n;
-        return band.at(fx, fy, ws.dir, h, rise.x, rise.y, u, v, spacing, fineOut);
+        return band.at(fx, fy, ws.dir, h, rise.x, rise.y, u, v, fineOut);
       }
     : null;
   // The render detail and its high band at the last point `surface` read (WP-2.102).
@@ -729,19 +727,35 @@ export function surfaceSampler(
     return h + renderDetailBands(ws.dir, r, lambdas, R, opts.detail, bands).detail;
   };
   // With the fine relief: its height at the point, or the one given (the smooth normal's stencil
-  // extends the vertex's along its gradient); the edits keep `κ` of its leveled share.
+  // extends the vertex's along its gradient); the edits keep `κ` of its leveled share, and none
+  // of the stamps' (`low`).
   const surface = fine
-    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number, given?: number): number => {
+    ? (
+        sx: number,
+        sy: number,
+        dir: Readonly<Vec3d>,
+        relief?: number,
+        given?: number,
+        low?: number,
+      ): number => {
         const h = plain(sx, sy, dir, relief);
         if (h <= 0) return h;
-        const b = given ?? fine(sx, sy, dir, data).h;
+        const at = given === undefined ? fine(sx, sy, dir, data) : null;
+        const b = at?.h ?? given!;
         bands.high += fineHigh(b);
-        return h + b;
+        return h + b + (at?.low ?? low ?? 0);
       }
     : plain;
   const out = grade
-    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number, given?: number) => {
-        const h = surface(sx, sy, dir, relief, given);
+    ? (
+        sx: number,
+        sy: number,
+        dir: Readonly<Vec3d>,
+        relief?: number,
+        given?: number,
+        low?: number,
+      ) => {
+        const h = surface(sx, sy, dir, relief, given, low);
         return grade(dir, h, bands.high);
       }
     : surface;
@@ -749,7 +763,7 @@ export function surfaceSampler(
     relief: reliefAt,
     high: () => bands.high,
     fine,
-    kinds: band?.kinds ?? null,
+    kinds: band?.band?.kinds ?? null,
   });
 }
 
@@ -763,11 +777,12 @@ export type SurfaceSampler = ((
   dir: Readonly<Vec3d>,
   relief?: number,
   fine?: number,
+  low?: number,
 ) => number) & {
   relief: (sx: number, sy: number) => number;
   high: () => number;
   /** The fine relief at a point (a value reused by the next call); null where none is drawn. */
-  fine: ((sx: number, sy: number, dir: Readonly<Vec3d>) => FineSample) | null;
+  fine: ((sx: number, sy: number, dir: Readonly<Vec3d>) => BandSample) | null;
   /** The kinds' weights (`FINE_KINDS`) at the last point it was read at. */
   kinds: Float64Array | null;
 };
@@ -1047,11 +1062,18 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     : (sx: number, sy: number) => dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
   const grade = opts.edits?.forTile(t) ?? null;
   const gradeDir = new Vec3d();
+  // With `low`, the stamps' height there (WP-2.15a): the shading reads the rubble's slope and a
+  // gully's flanks, not the ground's under them.
+  const stamped = (sx: number, sy: number, low: number) => {
+    const h = raw(sx, sy);
+    return h > 0 ? h + low : h;
+  };
   const graded = grade
-    ? (sx: number, sy: number) => grade(dirAt(sx, sy, gradeDir), raw(sx, sy))
-    : raw;
+    ? (sx: number, sy: number, low: number) => grade(dirAt(sx, sy, gradeDir), stamped(sx, sy, low))
+    : stamped;
   const dataLake = lakeSampler(t, sources.data);
-  const flat = (sx: number, sy: number) => displayHeight(graded(sx, sy), dataLake(sx, sy));
+  const flat = (sx: number, sy: number, low = 0) =>
+    displayHeight(graded(sx, sy, low), dataLake(sx, sy));
   const tu = new Vec3d();
   const tv = new Vec3d();
   const tmp = new Vec3d();
@@ -1093,6 +1115,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           dirAt(x, y, nDir),
           relief,
           fine ? fine.h + fine.du * (x - sx) * du + fine.dv * (y - sy) * dv : undefined,
+          fine ? fine.low + fine.lowU * (x - sx) * du + fine.lowV * (y - sy) * dv : undefined,
         ),
         lake(x, y),
       );
@@ -1172,8 +1195,10 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       const dv = (tv.length() * R) / (((jv1 - jv0) / V) * STEP);
       tu.normalize();
       tv.normalize();
-      const sU = (flat(sx + 1, sy) - flat(sx - 1, sy)) / (2 * du);
-      const sV = (flat(sx, sy + 1) - flat(sx, sy - 1)) / (2 * dv);
+      const st = own.fine?.(sx, sy, dirOf(v, upDir));
+      const [l0, lowU, lowV] = st ? [st.low, st.lowU * du, st.lowV * dv] : [0, 0, 0];
+      const sU = (flat(sx + 1, sy, l0 + lowU) - flat(sx - 1, sy, l0 - lowU)) / (2 * du);
+      const sV = (flat(sx, sy + 1, l0 + lowV) - flat(sx, sy - 1, l0 - lowV)) / (2 * dv);
       slope[v * 3] = tu.x * sU + tv.x * sV;
       slope[v * 3 + 1] = tu.y * sU + tv.y * sV;
       slope[v * 3 + 2] = tu.z * sU + tv.z * sV;
