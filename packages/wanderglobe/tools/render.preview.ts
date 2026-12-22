@@ -526,6 +526,8 @@ export interface PreviewView {
    * with the ground behind them is measured and logged.
    */
   figures?: boolean;
+  /** With figures: no campfire beside them. */
+  noFire?: boolean;
   /**
    * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
    * m above sea level (flying through the ground), `ground` m above the level-6 ground of the
@@ -1171,7 +1173,7 @@ function fineReliefViews(seed: string): PreviewView[] {
   const file =
     process.env.FINE_VIEWS ?? join(import.meta.dirname, 'out', 'wp2145', `views-${seed}.json`);
   const list = JSON.parse(readFileSync(file, 'utf8')) as {
-    shots: { id: string; pose: NonNullable<PreviewView['pose']> }[];
+    shots: { id: string; day: number; morning: boolean; pose: NonNullable<PreviewView['pose']> }[];
   };
   const only = process.env.FINE_ONLY?.split(',');
   return list.shots
@@ -1186,8 +1188,9 @@ function fineReliefViews(seed: string): PreviewView[] {
       detail: true,
       weather: 'clear',
       sunElevation: 9 * DEG,
-      sunSide: true,
-      sunSideAngle: 80 * DEG,
+      day: s.day,
+      morning: s.morning,
+      noFire: true,
       figures: true,
       pose: s.pose,
     }));
@@ -5410,7 +5413,8 @@ it('renders preview views', async () => {
       const fire = offsetPoint(spot, heading, 30, 3, params.radius).normalize();
       const fireGround = scene.terrain.displaySurfaceAt(fire) ?? 0;
       scene.effects.clear();
-      scene.effects.spawnPreset('campfire', fire.scale(params.radius + Math.max(0, fireGround)));
+      if (!v.noFire)
+        scene.effects.spawnPreset('campfire', fire.scale(params.radius + Math.max(0, fireGround)));
     }
     scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
     // HOURS shifts only the clouds' clock (to see them move with the sun held fixed).

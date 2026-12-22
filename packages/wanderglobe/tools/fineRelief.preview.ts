@@ -19,6 +19,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
+import { daysPerYear, VERNAL_EQUINOX_DAY } from '../src/core/calendar';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { Noise3 } from '../src/core/noise';
@@ -346,52 +347,70 @@ it('measures the fine relief', async () => {
       const at = (c: number, o: number) => (c * 4096 - o) * TILE_TEXELS;
       return Math.max(0, surfaceSampler(t, 12, x.data, opts)(at(uv.u, t.x), at(uv.v, t.y), p));
     };
-    for (const kind of FINE_KINDS) {
-      const l = found.filter((x) => x.kind === kind).sort((a, b) => b.score - a.score);
-      // One per biome first.
-      const seen = new Set<number>();
-      const first = l.filter((x) => !seen.has(x.biome) && seen.add(x.biome));
-      const chosen = [...first, ...l.filter((x) => !first.includes(x))].slice(0, 4);
-      for (const [k, x] of chosen.entries()) {
-        // The heading whose ground opens like a gentle walk (along the contour on a slope), and
-        // one eye for both frames: 2.2 m over the higher of the two grounds.
-        const north = new Vec3d(0, 1, 0).addScaled(x.dir, -x.dir.y).normalize();
-        const east = north.clone().cross(x.dir);
-        const eye = Math.max(groundAt(x, x.dir, plain), groundAt(x, x.dir, banded)) + 2.2;
-        let pose = { heading: 0, pitch: 0, miss: Infinity };
-        for (let q = 0; q < 24; q++) {
-          const heading = (q / 24) * 2 * Math.PI;
-          const rise = (m: number) => {
-            const p = x.dir
-              .clone()
-              .addScaled(north, (Math.cos(heading) * m) / R)
-              .addScaled(east, (Math.sin(heading) * m) / R)
-              .normalize();
-            return Math.atan2(groundAt(x, p, banded) - eye, m);
-          };
-          // Rather north or south, so a low sun lights the ground from the side.
-          let miss = 0.8 * Math.abs(Math.sin(heading));
-          for (const m of [6, 10, 16, 25, 40, 60, 90, 130]) {
-            const off = rise(m) + 2.2 / m + 0.02;
-            // Ground that rises into the view hides the rest.
-            miss += off > 0 ? 2 * off : -off;
-          }
-          if (miss < pose.miss) pose = { heading, pitch: rise(45) - 0.06, miss };
+    // The snow-free season of a hemisphere, in days from the epoch (valleyViews.preview.ts).
+    const year = daysPerYear(params);
+    const epochDay = (226 / 365) * year + (world.info.mainContinent[1] >= 0 ? 0 : year / 2);
+    const summer = (north: boolean) =>
+      Math.floor(
+        (((VERNAL_EQUINOX_DAY + (north ? 0.35 : 0.85) * year - epochDay) % year) + year) % year,
+      );
+    /**
+     * The heading whose ground opens like a gentle walk (along the contour on a slope), rather
+     * north or south so a low sun lights it from the side, the side the slope faces; and one eye
+     * for both frames: 2.2 m over the higher of the two grounds.
+     */
+    const poseOf = (x: Found) => {
+      const north = new Vec3d(0, 1, 0).addScaled(x.dir, -x.dir.y).normalize();
+      const east = north.clone().cross(x.dir);
+      const eye = Math.max(groundAt(x, x.dir, plain), groundAt(x, x.dir, banded)) + 2.2;
+      const rise = (heading: number, m: number) => {
+        const p = x.dir
+          .clone()
+          .addScaled(north, (Math.cos(heading) * m) / R)
+          .addScaled(east, (Math.sin(heading) * m) / R)
+          .normalize();
+        return Math.atan2(groundAt(x, p, banded) - eye, m);
+      };
+      let pose = { heading: 0, pitch: 0, miss: Infinity };
+      for (let q = 0; q < 24; q++) {
+        const heading = (q / 24) * 2 * Math.PI;
+        let miss = 1.2 * Math.abs(Math.sin(heading));
+        for (const m of [6, 10, 16, 25, 40, 60, 90, 130]) {
+          const off = rise(heading, m) + 2.2 / m + 0.02;
+          // Ground that rises into the view hides the rest.
+          miss += off > 0 ? 2 * off : -off;
         }
+        if (miss < pose.miss) pose = { heading, pitch: rise(heading, 45) - 0.06, miss };
+      }
+      return { ...pose, eye, morning: rise(Math.PI / 2, 40) < rise(-Math.PI / 2, 40) };
+    };
+    for (const kind of FINE_KINDS) {
+      const poses = found
+        .filter((x) => x.kind === kind)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 60)
+        .map((x) => ({ x, pose: poseOf(x) }))
+        .sort((a, b) => a.pose.miss - b.pose.miss);
+      // The easiest of each biome first.
+      const seen = new Set<number>();
+      const first = poses.filter(({ x }) => !seen.has(x.biome) && seen.add(x.biome));
+      const chosen = [...first, ...poses.filter((c) => !first.includes(c))].slice(0, 4);
+      for (const [k, { x, pose }] of chosen.entries())
         shots.push({
           id: `${kind.replace(/ /g, '-')}-${k}`,
           biome: BIOME_NAMES[x.biome] ?? String(x.biome),
           score: Number(x.score.toFixed(3)),
+          day: summer(x.dir.y >= 0),
+          morning: pose.morning,
           pose: {
             lat: Math.asin(x.dir.y),
             lon: Math.atan2(x.dir.x, x.dir.z),
             heading: pose.heading,
             pitch: pose.pitch,
-            altitude: eye,
+            altitude: pose.eye,
             fov: (60 * Math.PI) / 180,
           },
         });
-      }
     }
     writeFileSync(viewsFile, JSON.stringify({ seed, shots }, null, 1));
     console.log(`views: ${shots.length} in ${viewsFile}`);

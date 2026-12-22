@@ -703,11 +703,11 @@ export function surfaceSampler(
   const fineOut: FineSample = { h: 0, du: 0, dv: 0 };
   const rise = { x: 0, y: 0 };
   const fine = band
-    ? (sx: number, sy: number, dir: Readonly<Vec3d>): FineSample => {
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, known?: number): FineSample => {
         const ws = warpAt(sx, sy, dir);
         const fx = ox + (sx + ws.dx) * scale;
         const fy = oy + (sy + ws.dy) * scale;
-        const h = dataHeight(src, fx, fy);
+        const h = known ?? dataHeight(src, fx, fy);
         if (h > 0) dataGradient(src, fx, fy, rise);
         const u = (t.x * TILE_TEXELS + sx) / n;
         const v = (t.y * TILE_TEXELS + sy) / n;
@@ -716,11 +716,14 @@ export function surfaceSampler(
     : null;
   // The render detail and its high band at the last point `surface` read (WP-2.102).
   const bands: DetailBands = { detail: 0, high: 0 };
+  /** The data's height at that point. */
+  let data = 0;
   const plain = (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number): number => {
     // Amplitude follows the local relief of the baked surface.
     const r = relief ?? (lambdas.length > 0 ? reliefAt(sx, sy) : 0);
     const ws = warpAt(sx, sy, dir);
     const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
+    data = h;
     bands.high = 0;
     if (lambdas.length === 0 || h <= 0) return h;
     return h + renderDetailBands(ws.dir, r, lambdas, R, opts.detail, bands).detail;
@@ -731,7 +734,7 @@ export function surfaceSampler(
     ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number, given?: number): number => {
         const h = plain(sx, sy, dir, relief);
         if (h <= 0) return h;
-        const b = given ?? fine(sx, sy, dir).h;
+        const b = given ?? fine(sx, sy, dir, data).h;
         bands.high += fineHigh(b);
         return h + b;
       }
