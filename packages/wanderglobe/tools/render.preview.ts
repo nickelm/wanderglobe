@@ -98,7 +98,8 @@
  *        VIEWS=finerelief frames each kind of the fine relief at walking height under a low sun,
  *          with the readability figures 10, 30 and 60 m ahead (WP-2.145; FINE_VIEWS, default
  *          tools/out/wp2145/views-<seed>.json, laid out by tools/fineRelief.preview.ts with
- *          VIEWS_OUT=1; FINE_ONLY=moor,sand keeps some); FINE_RELIEF=0 builds any view's world
+ *          VIEWS_OUT=1; FINE_ONLY=moor,sand keeps some,
+ *          FINE_SUN the sun's height, 9°); FINE_RELIEF=0 builds any view's world
  *          without the band, OFF=fineRelief only leaves it undrawn,
  *        VIEWS=deform frames layer 0's sample records over a real tile (WP-2.101b; DEFORM=stress|push|
  *          pinch|page or 0, DEFORM_AT=lat,lon, DEFORM_HEADING, DEFORM_VIEWS=road,near,300,top,
@@ -1187,7 +1188,7 @@ function fineReliefViews(seed: string): PreviewView[] {
       heading: 0,
       detail: true,
       weather: 'clear',
-      sunElevation: 9 * DEG,
+      sunElevation: Number(process.env.FINE_SUN ?? 9) * DEG,
       day: s.day,
       morning: s.morning,
       noFire: true,

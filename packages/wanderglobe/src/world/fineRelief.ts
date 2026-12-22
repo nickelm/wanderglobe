@@ -75,8 +75,8 @@ export const FINE_RELIEF = {
   scree: { lump: 0.8, bump: 0.8 },
   moraine: { hummock: 2, knoll: 2.4 },
   moor: { tussock: 0.9, hummock: 1.2 },
-  karst: { pit: 5.5, clint: 0.6 },
-  sand: { ridge: 0.8, period: 20, lee: 0.28, swell: 0.9 },
+  karst: { pit: 7, clint: 0.8 },
+  sand: { ridge: 1.3, period: 20, lee: 0.28, swell: 1.2 },
   terracette: { height: 0.24, period: 13 },
   swell: { flat: 0.35, rise: 2 },
   /** What the fields leave of the gentle kinds. */
@@ -917,7 +917,7 @@ export class FineSampler {
       const w = this.windV;
       this.windAt(u, v, w);
       const s = 1 / Math.max(1e-3, w.length());
-      ridge(T.sand.ridge * dune, T.sand.period, w.x * s, w.y * s, w.z * s, -T.sand.lee, 0.35);
+      ridge(T.sand.ridge * dune, T.sand.period, w.x * s, w.y * s, w.z * s, -T.sand.lee, 0.15);
     }
 
     // The ledges: the height over the bed plane s stepped at thickness t: −k·t/2π·sin(2πs/t).
@@ -1207,7 +1207,7 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
       let fw = select(1.0 - ft, ft, vec2<bool>((k & 1u) == 1u, (k >> 1u) == 1u));
       wind += fw.x * fw.y * vec3f(jf(wo), jf(wo + 1u), jf(wo + 2u));
     }
-    fRidge(&sum, ${f(T.sand.ridge)} * dune, ${f(T.sand.period)}, spacing, wind / max(1e-3, length(wind)), ${f(-T.sand.lee)}, 0.35, n0, wq);
+    fRidge(&sum, ${f(T.sand.ridge)} * dune, ${f(T.sand.period)}, spacing, wind / max(1e-3, length(wind)), ${f(-T.sand.lee)}, 0.15, n0, wq);
   }
   var own = vec3f(sum.own.x, dot(sum.own.yzw, tu), dot(sum.own.yzw, tv));
   var par = vec3f(sum.par.x, dot(sum.par.yzw, tu), dot(sum.par.yzw, tv));
