@@ -6,7 +6,7 @@ import { latLonToDirection } from '../../src/core/coords';
 import { tileForDirection } from '../../src/core/tiles';
 import { DEG, PLANET_RADIUS } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
-import { waterDistance } from '../../src/render/common/water/naturalBanks';
+import { waterDistance } from '../../src/world/channels/naturalBanks';
 import { RiverShading } from '../../src/render/common/water/riverShading';
 import { offsetPoint } from '../../src/render/world/infra/infraScene';
 import { RiverTables } from '../../src/render/common/water/riverTables';

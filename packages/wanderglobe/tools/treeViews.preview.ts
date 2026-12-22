@@ -36,7 +36,7 @@ import { hamletStart } from '../src/world/graph/graph';
 import { ClimateTexture } from '../src/render/common/climateTexture';
 import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
-import { waterDistance } from '../src/render/common/water/naturalBanks';
+import { waterDistance } from '../src/world/channels/naturalBanks';
 import {
   INSTANCE_FLOATS,
   placeTrees,

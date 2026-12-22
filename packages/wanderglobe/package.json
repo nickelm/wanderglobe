@@ -42,6 +42,11 @@
       "types": "./dist/world/body/index.d.ts",
       "default": "./dist/world/body/index.js"
     },
+    "./query": {
+      "wanderglobe:source": "./src/world/query/index.ts",
+      "types": "./dist/world/query/index.d.ts",
+      "default": "./dist/world/query/index.js"
+    },
     "./profiles": {
       "wanderglobe:source": "./src/profiles/index.ts",
       "types": "./dist/profiles/index.d.ts",

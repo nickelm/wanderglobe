@@ -51,7 +51,7 @@ const NO_ENGINE_PATHS = {
  */
 const ENGINE_ENTRIES_ONLY = {
   regex:
-    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|profiles|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
+    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|query|profiles|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
   message:
     'Import Wanderglobe through its documented entries only (packages/wanderglobe/README.md): no deep path; a missing name goes on an entry.',
 };
@@ -79,13 +79,15 @@ const WORLD_THROUGH_CONTRACT = {
     'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits and /core; add a missing fact to the graph builder and the contract.',
 };
 /**
- * The game moves its bodies on the engine's kinematic body as well (WP-2.115, P-047): the same
- * entries and `@nickelm/wanderglobe/body`. The history simulation moves no bodies.
+ * The game moves its bodies on the engine's kinematic body as well (WP-2.115, P-047), and asks the
+ * ground and waits for the world's events through the world queries (WP-2.118, D-703): the same
+ * entries, `@nickelm/wanderglobe/body` and `@nickelm/wanderglobe/query`. The history simulation
+ * moves no bodies and asks no ground.
  */
 const GAME_THROUGH_CONTRACT = {
-  regex: '^@nickelm/wanderglobe(?!/(contract|edits|core|body)$)(/.*)?$',
+  regex: '^@nickelm/wanderglobe(?!/(contract|edits|core|body|query)$)(/.*)?$',
   message:
-    'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits, /core and /body; add a missing fact to the graph builder and the contract.',
+    'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits, /core, /body and /query; add a missing fact to the graph builder and the contract.',
 };
 const GRAPHICS_PACKAGES = [
   { name: 'three/webgpu', message: 'Headless layers must not depend on the renderer.' },

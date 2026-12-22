@@ -26,7 +26,7 @@ import {
   treelineSize,
 } from '../src/render/world/forest/forestLayer';
 import type { TreeContext } from '../src/render/world/forest/forestLayer';
-import { waterDistance } from '../src/render/common/water/naturalBanks';
+import { waterDistance } from '../src/world/channels/naturalBanks';
 import { buildModel } from '../src/render/common/models/builder';
 import { MODEL_SPECS } from '../src/render/common/models/library';
 import {

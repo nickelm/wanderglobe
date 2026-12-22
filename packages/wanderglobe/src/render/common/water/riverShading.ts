@@ -51,7 +51,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { NATURAL_BANKS } from './naturalBanks';
+import { NATURAL_BANKS } from '../../../world/channels/naturalBanks';
 import type { RiverTables } from './riverTables';
 
 type F = Node<'float'>;

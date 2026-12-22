@@ -45,7 +45,7 @@ import { fordLine } from '../src/render/world/infra/bridgeLayer';
 import { capSpill } from '../src/world/gpu/tilePages';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
-import { waterDistance } from '../src/render/common/water/naturalBanks';
+import { waterDistance } from '../src/world/channels/naturalBanks';
 import { riverStretches } from '../src/render/world/forest/forestLayer';
 import { DeckPath, catenaryDrop, fordWater, placeBridge, ropeHang, ropeSag } from '../src/render/world/infra/bridgeKit';
 import type { BridgeLine } from '../src/render/world/infra/bridgeKit';

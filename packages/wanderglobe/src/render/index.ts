@@ -2,7 +2,8 @@
  * `@nickelm/wanderglobe/render`: the world view and the map, and the hooks a game draws its
  * entities with (P-047, Section 2; P-049, Section 1): `WorldScene` with its typed `settings`
  * (WP-2.136) and `WorldMapScene`, a world opened shown in both (`showWorld`) and the renderer's
- * settle kernel for it (`settleBanks`); WebGPU's checks (Rule 7); the cameras (observer, chase,
+ * settle kernel for it (`settleBanks`); the drawn ground for the world queries (`drawnGround`,
+ * WP-2.118, `/query`); WebGPU's checks (Rule 7); the cameras (observer, chase,
  * orbit) and the map's inset; camera-relative placement (Rule 4); the model library and builder,
  * the lit and indoor model materials, the objects' shadows, the sun and sky; the render scale and
  * the quality governor; the weather feed; the starting budgets (`worldSceneDefaults`) and the
@@ -20,6 +21,8 @@ export type { WorldMapSceneOptions } from './map/mapScene';
 export { showWorld } from './showWorld';
 export type { ShownWorld } from './showWorld';
 export { settleBanks } from './common/terrain/settleBanks';
+export { drawnGround } from './world/terrain/drawnGround';
+export type { DrawnTiles } from './world/terrain/drawnGround';
 export type { InfraScene } from './world/infra/infraScene';
 export {
   describeAdapter,
