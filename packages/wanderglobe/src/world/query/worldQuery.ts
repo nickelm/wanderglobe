@@ -52,7 +52,10 @@ export const RAY = {
 export interface GroundAnswer {
   /** What a body's feet reach there: the ground, or the bed under water (m). */
   height: number;
-  /** The surface the world draws there: the ground, or the water's (m). */
+  /**
+   * The surface the world draws there: the ground, or the water's (m). At a shore a facet runs
+   * from the water up the bank, over the level `water` gives.
+   */
   surface: number;
   /** The tile level it was read at. */
   level: number;
@@ -230,7 +233,7 @@ export class WorldQuery {
     this.overWater = this.layers
       ? new LayeredGround(this.layers, (d) => {
           const c = this.column(d);
-          return c ? (c.top ?? c.floor) : null;
+          return c && c.surface;
         })
       : null;
     this.body = this.bodyGround(0);
@@ -253,7 +256,7 @@ export class WorldQuery {
   /** The drawn ground at `d`, null where it is not known. */
   ground(d: Readonly<Vec3d>): GroundAnswer | null {
     const c = this.column(d);
-    return c && { height: c.floor, surface: c.top ?? c.surface, level: c.level };
+    return c && { height: c.floor, surface: c.surface, level: c.level };
   }
 
   /**
@@ -456,7 +459,7 @@ export class WorldQuery {
     const normal = new Vec3d(-dir.x, -dir.y, -dir.z);
     if (!inside) {
       const top = this.column(d);
-      if (water && top && top.top !== null && top.top - (point.length() - this.radius) < 0.01) {
+      if (water && top && top.top !== null && top.surface - (point.length() - this.radius) < 0.01) {
         what = 'water';
         normal.copy(d);
       } else {
@@ -491,7 +494,7 @@ export class WorldQuery {
     const ground = {
       height: (d: Readonly<Vec3d>): number => {
         const c = this.column(d);
-        if (c) return c.top ?? c.floor;
+        if (c) return c.surface;
         known = false;
         return -Infinity;
       },
@@ -524,7 +527,7 @@ export class WorldQuery {
     }
     const c = this.column(d);
     if (!c) return null;
-    const floor = water ? (c.top ?? c.floor) : c.floor;
+    const floor = water ? c.surface : c.floor;
     return floor <= h ? { floor, ceiling: Infinity } : { floor: -Infinity, ceiling: -Infinity };
   }
 

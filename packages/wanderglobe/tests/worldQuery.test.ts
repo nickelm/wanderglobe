@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { directionToCubeFace } from '../src/core/coords';
+import { Noise3 } from '../src/core/noise';
+import { rng } from '../src/core/rng';
 import {
   MAX_TILE_LEVEL,
   tileForDirection,
@@ -19,6 +21,13 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { TILE_SEGMENTS } from '../src/render/common/terrain/quadtree';
+import { facetSampler } from '../src/render/common/terrain/tileMesh';
+import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
+import { drawnGround } from '../src/render/world/terrain/drawnGround';
+import type { DrawnTiles } from '../src/render/world/terrain/drawnGround';
+import { FORD, placeBridge } from '../src/render/world/infra/bridgeKit';
+import type { BridgeLine } from '../src/render/world/infra/bridgeKit';
+import { fordLine } from '../src/render/world/infra/bridgeLayer';
 import { Biome, TileCover } from '../src/world/biomes';
 import { KinematicBody } from '../src/world/body';
 import type { BoreInterior } from '../src/world/edits/ground';
@@ -262,9 +271,33 @@ describe('the water: its level, its bed and its depth', () => {
     expect(w.kind).toBe('river');
     expect(w.surface).toBeCloseTo(300, 3);
     expect(w.bed).toBeCloseTo(300 - channelDepth(5), 3);
-    // D-755 sets a stone's top 5 cm over the drawn water: over the query's level, so dry-shod.
-    const stone = ground(0, 0) + 0.05;
-    expect(stone - w.surface).toBeCloseTo(0.05, 3);
+    // The stones as the bridge kit lays them over the drawn ground (D-755): every top 5 cm over the
+    // query's water, bank to bank, so a body on them is dry-shod.
+    const points = [-3.7, 0, 3.7].map((x) => at(x, 0));
+    const h = (d: Readonly<Vec3d>) => ground(xOf(d), yOf(d));
+    const chord: BridgeLine = {
+      points,
+      deck: points.map((d) => h(d) + FORD.rise),
+      ground: points.map(h),
+      width: 1.5,
+      style: 'ford',
+      span: 5,
+      river: true,
+    };
+    const stretch = { a: at(0, -400), b: at(0, 400), width: 5 };
+    const stones = placeBridge(
+      fordLine(chord, 0, 'ford', h, () => null, [stretch], R),
+      R,
+    );
+    expect(stones.length).toBeGreaterThan(3);
+    let wet = 0;
+    for (const p of stones) {
+      const d = p.at.clone().normalize();
+      const under = q.water(d)!;
+      expect(p.at.length() + FORD.top * p.y.length() - R - under.surface).toBeCloseTo(0.05, 3);
+      if (under.kind === 'river') wet++;
+    }
+    expect(wet).toBeGreaterThan(stones.length / 2);
     // Beside the stones it is waded: at most 1.1 m deep, no swim.
     expect(w.depth).toBeLessThanOrEqual(1.1 + 1e-6);
   });
@@ -324,6 +357,71 @@ describe('the levels and the unknown', () => {
   it('draws its facets as the meshes do', () => {
     expect(FACETS).toBe(TILE_SEGMENTS);
     expect(Number.isInteger(TILE_TEXELS / FACETS)).toBe(true);
+  });
+});
+
+describe("the renderer's source", () => {
+  it('is the finest facets with the lift and the exaggeration, read anew when they change', () => {
+    const key = tileForDirection(O, 6);
+    // Rolling ground at about 340 m with a bowl in it that holds a lake at 325 m.
+    const land = (x: number, y: number) =>
+      340 + 0.02 * x + 4 * Math.sin(y / 30) - 30 * Math.exp(-(((x - 300) ** 2 + y * y) / 70 ** 2));
+    const lake = (x: number, y: number) => (Math.hypot(x - 300, y) < 120 ? 325 : null);
+    let data = tileOf(key, land, lake);
+    let lift = 0.4;
+    const opts: MeshOptions = {
+      radius: R,
+      reliefScale: 1,
+      mode: 'biome',
+      detail: new Noise3(rng('drawn', 'render-detail')),
+      lakeShore: true,
+      finestLift: () => lift,
+    };
+    const asked: string[] = [];
+    let resident = true;
+    const terrain = {
+      currentWorld: { radius: R, seed: 'drawn' },
+      meshOptions: () => opts,
+      dataTile: () => (resident ? data : undefined),
+      requestDataTile: (k: TileKey) => asked.push(tileKeyString(k)),
+      exaggerationUniform: { value: 1 },
+      liftVersion: 1,
+    } satisfies DrawnTiles;
+    const q = new WorldQuery({ radius: R, ground: drawnGround(terrain) });
+    // Over the country, and close along the shore, where a facet runs from the water to the bank.
+    const places = [
+      ...Array.from({ length: 300 }, (_, k) => at(((k * 37) % 400) - 50, (k * 53) % 200)),
+      ...Array.from({ length: 600 }, (_, k) => {
+        const r = 40 + ((k * 7) % 41);
+        return at(300 + r * Math.sin(k * 1.7), r * Math.cos(k * 1.7));
+      }),
+    ];
+    expect(new Set(places.map((d) => tileKeyString(tileForDirection(d, 6)))).size).toBe(1);
+    const agree = () => {
+      const z = terrain.exaggerationUniform.value;
+      for (const d of places) {
+        const facets = facetSampler(tileForDirection(d, MAX_TILE_LEVEL), data, opts);
+        expect(q.ground(d)!.surface).toBeCloseTo(facets(d) * z, 6);
+      }
+    };
+    agree();
+    const plain = q.ground(at(0, 0))!.height;
+    // The furlongs rise: the renderer counts its version up.
+    lift = 0.6;
+    terrain.liftVersion++;
+    agree();
+    expect(q.ground(at(0, 0))!.height - plain).toBeCloseTo(0.2, 6);
+    terrain.exaggerationUniform.value = 2;
+    agree();
+    expect(q.water(at(300, 0))!.surface).toBeCloseTo(650, 6);
+    terrain.exaggerationUniform.value = 1;
+    // Another world's tile in its place.
+    data = tileOf(key, (x, y) => land(x, y) + 50, lake);
+    agree();
+    resident = false;
+    expect(q.ground(at(0, 0))).toBeNull();
+    q.request(at(0, 0));
+    expect(asked).toEqual([tileKeyString(key)]);
   });
 });
 
