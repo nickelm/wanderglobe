@@ -40,7 +40,7 @@ One rigid figure of 112 triangles that bobs 3 cm (`WalkerFigure`). The proving g
 
 ### 2. Body, peoples and equipment
 
-A character draws as **one merged skinned mesh** (body, hair, worn armor) plus one mesh for its held items. Triangles of the body under a worn piece are left out when the mesh is built, by body region, so skin cannot show through a sleeve. Dyes and wear are per-vertex material indices into a small palette, so a recolor needs no new texture and no new draw.
+A character draws as **one merged skinned mesh** (body, hair, worn armor) plus one mesh for its held items. Triangles of the body under a worn piece are left out when the mesh is built, by body region, so skin cannot show through a sleeve. Dyes come from a mask texture with four dye channels (D-908), so a recolor needs no new texture and no new draw.
 
 A **people** is a record: proportions per bone (length and thickness), limits for height and build, skin palettes, parts it may wear, and extra parts of its own. Peoples are data the history simulation can later write; the ones shipped now are placeholders with neutral names. The troll takes its idea from folklore and from the mood of John Bauer's paintings: very large, slow, long-nosed, bark-skinned, with moss on the shoulders. No drawing of his is copied or traced.
 

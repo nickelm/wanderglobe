@@ -2567,6 +2567,14 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 
 **Done when:** the mannequin draws through the `EntityLayer` pixel-identical to today's walker in `tools/models.preview.ts`; a skinned test mesh takes the sun, fog and shadows as a tree beside it does; the provenance file names a CC0 license read from the source for every file; the character walks, runs, sidesteps, backpedals, jumps and lands on seed 1983 without foot skating visible at the chase camera's default distance; the blend between walk and run never skips a foot; headless renders or browser frames of each clip on flat ground and on a 30° slope; the actor costs under 0.2 ms CPU in the browser.
 
+**Taken up 2026-12-22** on `claude/dazzling-bohr-upjos0` after Niklas's brief of the player character system (P-051, D-899), in stages with a report after each:
+
+- **WP-2.146 Assets and pipeline.** The five packs through one offline import (`apps/nornir/tools/characters/import.preview.ts`): rig, clips, fitted bodies and outfits, dye masks, our own weapons and garments, a manifest, licenses. **Built** 2026-12-22: 127 parts, 87 clips, 7.7 MB; two imports give the same bytes. Open: D-902 to D-911. Judged from contact sheets, not yet in the engine's light.
+- **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save.
+- **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller.
+- **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes.
+- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks.
+
 ### WP-2.121 Controls and camera
 
 Nornir, on the reference mannequin (D-717). The controls of P-019 (`apps/nornir/docs/proposals/P-019-controls.md`; named `wow-style-controls.md` before D-839), with A and D strafing (D-090's default), on the input layer of WP-2.20, which the split moves to `apps/nornir/src/app/input/`: movement, turning, the chase camera's orbit, turn and zoom, autorun, jump, and the new combat bindings (Tab, a click on a target, Escape, the ability keys 1 to 3). The free camera (F9, in `wanderglobe/dev` after the split) stays for debugging. D-699.

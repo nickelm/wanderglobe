@@ -6058,6 +6058,58 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended; corrects D-869.
 
+### D-899 · 2026-12-22 · holds · The player character comes ahead of its place in the slice
+
+**Decision** (Niklas, 2026-12-22, the brief of the player character system). The character system, WP-2.120 and WP-2.146 to WP-2.150 of P-051, is built now on a branch of its own, beside WP-2.122. **Rationale.** The brief asks for it. It amends D-717, which puts the controls and movement first; those came to `main` on 2026-12-22 and the character plays on them.
+
+### D-900 · 2026-12-22 · holds · The character's assets are the free editions of five Quaternius packs, CC0
+
+**Decision** (Niklas, 2026-12-22, the brief of the player character system: "Verify every license (CC0 expected)"; "No assets taken from other games"). Universal Animation Library 1 and 2, Universal Base Characters, the modular outfits and the fantasy props, in their Standard editions. Each pack's own license file states CC0 1.0. `apps/nornir/tools/characters/packs.json` records page, edition, archive digest and a digest of the contents, which the import checks. **Rationale.** One author, one skeleton of 65 bones, one license.
+
+### D-901 · 2026-12-22 · holds · `THIRD_PARTY.md` lists what the repository ships; `PROVENANCE.md` stays Nornir's detail
+
+**Decision** (Niklas, 2026-12-22, the brief of the player character system: "record each asset with source, license and version in THIRD_PARTY.md"). The root's `THIRD_PARTY.md` has one row per source, with edition and license. `apps/nornir/assets/PROVENANCE.md` (D-698) says which files came from where and how they were changed. Raw downloads stay out of git.
+
+### D-902 · 2026-12-22 · open · The budget of the character's assets is 7.9 MB
+
+**Question** (P-051; the brief asks for a proposed budget). D-714 gives all of Nornir's assets 10 MB. The characters take 7.7 MB and the wolf 1.9 MB, so 0.4 MB is left: about one texture set or five garments. A test holds both limits. **Recommendation.** Keep 10 MB for the slice. When it runs out, save 0.7 MB of JSON in `clips.glb` and 1 MB of the wolf first, then raise the limit by a decision.
+
+### D-903 · 2026-12-22 · open · Clips play in place; the controller moves the body
+
+**Question** (P-051, section 4; the brief asks for an explicit choice between root motion and in place). In tab-target combat the rules place a fighter, and a lunge that moved its body would change who is in reach. The import strips horizontal travel and stores each clip's own speed, from which the playback rate follows. The price is foot sliding, which a test measures for each clip (limit 100 mm a step). **Recommendation.** In place.
+
+### D-904 · 2026-12-22 · open · Nornir poses its characters with its own headless code
+
+**Question** (P-051, section 3). three's `AnimationMixer` has no phase-synced blend space, no inertialized entry and no IK, and Rule 6 keeps three out of `game`. The pose core is about a dozen small modules on flat arrays, tested in Node; its poses match the mixer's within 0.5 mm. **Recommendation.** Keep it.
+
+### D-905 · 2026-12-22 · open · The engine draws a game's meshes through `EntityLayer` and `entityMaterial`
+
+**Question** (P-051; P-047's `EntityLayer`). The hook puts rigid and skinned meshes in the world's sun, sky, shadows, tunnels and fog, through `@nickelm/wanderglobe/render`. It touches shared material code in one place: the light inside a tunnel (`indoorDiffuse`) moved from the tunnel layer into a function both call, with the shader's output unchanged to the byte. **Recommendation.** Keep; the art loop's materials are otherwise as they were.
+
+### D-906 · 2026-12-22 · open · The packs' athletic bodies are slimmed to a regular build
+
+**Question** (WP-2.146). The free edition has two muscular bodies, and the pack's outfits do not fit them: skin shows through. The import slims each body until it lies under the clothes and keeps the heavy shape as the far end of one morph, `build`, which the clothes share. **Recommendation.** Keep. A paid edition with regular and teen bodies would replace this step without changing the format.
+
+### D-907 · 2026-12-22 · open · One bind pose per body frame, and clips laid on it at load
+
+**Question** (WP-2.146). The packs share one skeleton but five rest poses, up to 18° apart. Every mesh is bound again to one pose per frame (masculine, feminine). Clips stay on the library's rig in the file; at load the hips and steps scale with the leg and the legs and two-handed grips are solved again. Copying rotations alone slid a standing foot by up to 157 mm a step. **Recommendation.** Keep.
+
+### D-908 · 2026-12-22 · open · Dyes are read from a mask of four corners
+
+**Question** (WP-2.146). A texel's green and blue channels name one of four dyes (primary, secondary, metal, accent) and its red channel the painted light and shade over it. All sets are 1024 × 1024, so they stack in one array and a character draws in one call. It replaces P-051's first idea, dye indices per vertex, because the packs' painting changes dye inside a triangle. **Recommendation.** Keep. Roughness is not stored; the metal dye gets its own response in the shader.
+
+### D-909 · 2026-12-22 · open · The parts no pack has are Nornir's own, from specs
+
+**Question** (P-051, section 7; Niklas, 2026-12-22: "we may need to extend them ourselves. New weapons, parts, etc."). 78 rigid parts of weapons and shields and 21 garments (plate, mail, robe, cloak and others) are built from JSON specs, the garments as wraps on the fitted body with its bone weights. A glTF file on the universal skeleton is a third way in. **Recommendation.** Keep, and judge the garments beside the packs' in the gallery.
+
+### D-910 · 2026-12-22 · open · The missing clips are posed in code
+
+**Question** (WP-2.146). The free libraries have no sidestep, backpedal, turn in place, bow, staff, two-handed stance, stun, draw or sheathe. The sidesteps and backpedal are derived from the forward clips; the others are keyed poses in `authored.ts`. No role is empty; five borrow another's clip. **Recommendation.** Ship them, and replace a clip when a CC0 one on this rig turns up.
+
+### D-911 · 2026-12-22 · open · Cloaks and robes are skinned, not simulated
+
+**Question** (WP-2.146). Cloth follows the thighs by weights. In a sprint a calf passes through a cloak, and on a lying figure the cloth stands stiff. **Recommendation.** Accept it for the slice. The next step, if it disturbs in play, is a few helper bones swung by springs, not cloth.
+
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 
 **Question** (WP-2.119). Rope bridges' landings stand up to more than 5 m over the bank and nothing drawn leads up to them; the body climbs a ramp along the path that is not drawn. **Recommendation.** Accept it now, and draw steps along the same line in a small follow-up (WP-2.152).
