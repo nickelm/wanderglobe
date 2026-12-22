@@ -75,11 +75,11 @@ import { ProvingSaves } from './saves';
 import { ProvingSession } from './session';
 
 const HELP_KEYS =
-  'W S move · A D sidestep · Q E turn · Space jump · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
+  'W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH =
-  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select';
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select · Jump leaves the water at an edge';
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -345,7 +345,7 @@ async function start(): Promise<void> {
   });
   /** The free camera's line (speed, place, collision) and the toggles' notices. */
   const line = document.createElement('div');
-  line.className = 'pg-line';
+  line.className = touchOn ? 'pg-line pg-line-touch' : 'pg-line';
   line.hidden = true;
   document.body.appendChild(line);
   let noticeUntil = 0;
@@ -513,6 +513,7 @@ async function start(): Promise<void> {
   if (query.has('dev'))
     (window as unknown as Record<string, unknown>).proving = {
       ground,
+      scene,
       player,
       chase,
       cameras,

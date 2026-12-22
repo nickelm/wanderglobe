@@ -2,9 +2,11 @@
  * The trouble log (WP-2.122, D-715): each of its five finds on made ground, what it leaves out,
  * one entry per place, the link that puts the body there, and the file `appendReviewPlace` takes.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection, PLANET_RADIUS, Vec3d } from '@nickelm/wanderglobe/core';
 import { appendReviewPlace, reviewEntryProblem } from '@nickelm/wanderglobe/dev';
+import type { ReviewFile } from '@nickelm/wanderglobe/dev';
 import { groundOf, WorldQuery } from '@nickelm/wanderglobe/query';
 import { downloadJson, troubleReview } from '../src/app/troubleReport';
 import { CharacterController } from '../src/game/character/controller';
@@ -129,5 +131,18 @@ describe('the trouble log', () => {
     }
     expect(merged.places).toHaveLength(2);
     expect(typeof downloadJson).toBe('function');
+  });
+
+  it('has handed over the log of seed 1983 as review places', () => {
+    const url = new URL('../docs/trouble/wp-2.122-1983.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8')) as ReviewFile;
+    expect(file.places).toHaveLength(12);
+    let merged: ReviewFile = { places: [] };
+    for (const p of file.places) {
+      expect(reviewEntryProblem(p)).toBe('');
+      expect(parseBodyGoto(/goto=(body:\S+)/.exec(p.look)?.[1] ?? null)).not.toBeNull();
+      merged = appendReviewPlace(merged, p);
+    }
+    expect(merged.places).toHaveLength(12);
   });
 });
