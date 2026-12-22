@@ -6,7 +6,9 @@
  *
  * - **The ground** is `query.bodyGround(inset)`: the drawn facets, the tunnels, and the water with
  *   its bed. `ground` is one object for the body's life; it reads the world shown now, and knows
- *   nothing between two worlds.
+ *   nothing between two worlds. Where no tile at all is in yet, the body stands on the global
+ *   grid's height (`grid`), as the walker before it did, so that the camera has a place to look
+ *   from; the queries themselves say unknown there.
  * - **Putting down.** A body set over ground whose finest tile is not in yet would stand on a
  *   coarser tile's height and be lifted or dropped when the tile comes, and could stand in a tree.
  *   So `put` holds it until the drawn ground and everything that stands round it are known
@@ -46,6 +48,7 @@ export class WalkGround {
   /** The ground a body moves on: the world's shown now. */
   readonly ground: BodyGround;
   private bodyGround: BodyGround | null = null;
+  private grid: ((d: Readonly<Vec3d>) => number | null) | null = null;
   private pending: { dir: Vec3d; heading: number; feet: number; since: number | null } | null =
     null;
   private followed: FollowedBody | null = null;
@@ -56,18 +59,41 @@ export class WalkGround {
     private readonly inset: number,
   ) {
     this.ground = {
-      height: (d) => this.bodyGround?.height(d) ?? null,
-      layers: (d, feet, reach) => this.bodyGround?.layers?.(d, feet, reach) ?? null,
-      above: (d, feet) => this.bodyGround?.above?.(d, feet) ?? null,
-      waterLevel: (d) => this.bodyGround?.waterLevel?.(d) ?? null,
+      height: (d) => this.bodyGround?.height(d) ?? this.onGrid(d),
+      layers: (d, feet, reach) => {
+        const at = this.bodyGround?.layers?.(d, feet, reach);
+        if (at) return at;
+        const floor = this.onGrid(d);
+        return floor === null ? null : { floor, ceiling: Infinity };
+      },
+      above: (d, feet) => {
+        const at = this.bodyGround?.above?.(d, feet);
+        if (at !== null && at !== undefined) return at;
+        const floor = this.onGrid(d);
+        return floor !== null && floor > feet ? floor : null;
+      },
+      waterLevel: (d) => {
+        const at = this.bodyGround?.waterLevel?.(d);
+        if (at !== null && at !== undefined) return at;
+        const floor = this.onGrid(d);
+        return floor !== null && floor < 0 ? 0 : null;
+      },
     };
+  }
+
+  /** The global grid's height where the drawn ground is unknown, else null. */
+  private onGrid(d: Readonly<Vec3d>): number | null {
+    return this.grid && this.query && !this.query.ground(d) ? this.grid(d) : null;
   }
 
   /** A world is shown: its queries and events from now on. */
   open(
     world: Pick<OpenedWorld, 'params' | 'edits' | 'riverIndex' | 'alignments' | 'global'>,
     time: { orbit: OrbitParams; calendar: WorldCalendar; weather: WorldEventsOptions['weather'] },
+    /** The height over the sea by the global grid (m), for where no tile is in yet. */
+    grid: ((d: Readonly<Vec3d>) => number | null) | null = null,
   ): void {
+    this.grid = grid;
     const { radius } = world.params;
     this.query = new WorldQuery({
       radius,
@@ -85,7 +111,7 @@ export class WalkGround {
 
   /** The world goes: nothing is known until the next. */
   close(): void {
-    this.query = this.events = this.bodyGround = this.pending = null;
+    this.query = this.events = this.bodyGround = this.pending = this.grid = null;
   }
 
   /** Keeps the obstacles round this body, and no longer round the one before. */

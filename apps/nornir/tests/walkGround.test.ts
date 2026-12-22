@@ -104,6 +104,27 @@ describe('the walk is put down', () => {
     expect(old.c.height).toBeCloseTo(40, 9);
   });
 
+  it("on the grid's height while no tile is in, which the queries still call unknown", () => {
+    const s = scene();
+    s.show();
+    let known = false;
+    const read = groundOf(() => (known ? 43 : null), null, 12);
+    s.walk.query = new WorldQuery({ radius: R, ground: read });
+    Object.assign(s.walk, { bodyGround: s.walk.query.bodyGround(0.3), grid: () => 38 });
+    s.walk.put(s.body, spot, 0);
+    expect(s.c.height).toBeCloseTo(38, 9);
+    expect(s.walk.waiting(s.body, 0)).toBe(true);
+    expect(s.walk.query.ground(spot)).toBeNull();
+    // At sea the grid's bed lies under the sea's level: the body swims.
+    Object.assign(s.walk, { grid: () => -20 });
+    s.walk.put(s.body, spot, 0);
+    expect(s.c.state).toBe('swimming');
+    known = s.around.in = true;
+    expect(s.walk.waiting(s.body, 1)).toBe(false);
+    expect(s.c.height).toBeCloseTo(43, 9);
+    expect(s.c.onGround).toBe(true);
+  });
+
   it('follows one body', () => {
     const s = scene();
     const a = { spot };

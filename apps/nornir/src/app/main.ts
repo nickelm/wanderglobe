@@ -1143,14 +1143,18 @@ async function main(): Promise<void> {
       };
       heights = s.heights;
       // The world's queries and events, and the character's ground from them.
-      walk.open(w, {
-        orbit: orbitParams,
-        calendar,
-        weather: (d, t) => {
-          const v = weatherFeed.update(t);
-          return v?.ready ? v.report(d, t) : null;
+      walk.open(
+        w,
+        {
+          orbit: orbitParams,
+          calendar,
+          weather: (d, t) => {
+            const v = weatherFeed.update(t);
+            return v?.ready ? v.report(d, t) : null;
+          },
         },
-      });
+        (d) => (heights ? heights.height(d) * globe.terrain.exaggerationUniform.value : null),
+      );
       trouble = null;
       if (dev) {
         trouble = new TroubleLog(troubleGround(walk.query!, walker.body));
@@ -1590,6 +1594,7 @@ async function main(): Promise<void> {
       globe,
       map,
       walker,
+      walk,
       weatherFeed,
       renderScale,
       governor,
