@@ -1,0 +1,524 @@
+/**
+ * The committed character assets against their manifest (P-051, section 7): files, skins, budgets,
+ * what an item or an appearance may ask for, and where everything came from. The packs are not
+ * needed. `tools/characters/README.md` says what each check wants.
+ */
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Accessor } from '@gltf-transform/core';
+import { rng } from '@nickelm/wanderglobe/core';
+import sharp from 'sharp';
+import ts from 'typescript';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildClip, ClipSet, createRig } from '../src/game/animation';
+import { appearanceChoices, NONE } from '../src/game/character/appearance';
+import type { BoneProportions } from '../src/game/character/appearance';
+import {
+  assembleItem,
+  lipColor,
+  RIG_ROLES,
+  rigProportions,
+  socketFor,
+} from '../src/game/character/assembly';
+import type { CharacterManifest } from '../src/game/character/manifest';
+import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
+import type { BodyFrame } from '../src/game/character/peoples';
+import {
+  ARMOR_WEIGHTS,
+  BODY_REGIONS,
+  canMake,
+  deriveStyle,
+  generateItem,
+  generateOutfit,
+  ITEM_TYPES,
+  itemProblems,
+  itemType,
+  partCatalog,
+  partGoesOn,
+  phonemeNameSource,
+  slotFitsPeople,
+  SLOTS,
+  socketedItems,
+  WEAPON_CLASSES,
+} from '../src/game/items';
+import type { Part, Slot } from '../src/game/items';
+import { readClipFile } from '../tools/characters/clipsRead';
+import packs from '../tools/characters/packs.json';
+import { packProblems } from '../tools/characters/rig';
+import { meshesOf, readSkinnedGlb } from '../tools/characters/skinGlb';
+import { triangleCount, vertexCount } from '../tools/characters/skinMesh';
+import type { MeshData } from '../tools/characters/skinMesh';
+
+const ROOT = join(import.meta.dirname, '../../..');
+const ASSETS = join(import.meta.dirname, '../assets');
+const FOLDER = join(ASSETS, 'characters');
+const manifest = JSON.parse(
+  readFileSync(join(FOLDER, 'manifest.json'), 'utf8'),
+) as CharacterManifest;
+const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+
+/** Budgets (bytes). All of Nornir's assets stay under 10 MB (D-714). */
+const MB = 1e6;
+const BUDGET = { characters: 7.9 * MB, assets: 10 * MB };
+/** The most triangles of a mesh at its levels, by kind. */
+const TRIANGLES: Record<string, readonly number[]> = {
+  body: [7500, 2600, 900],
+  eyes: [800, 260, 80],
+  brows: [400, 160, 80],
+  hair: [3500, 1300, 500],
+  facialHair: [1500, 600, 300],
+  gear: [4600, 1600, 520],
+  extra: [1500, 600, 200],
+};
+
+const filesIn = (folder: string): string[] =>
+  readdirSync(folder, { recursive: true })
+    .map(String)
+    .filter((f) => statSync(join(folder, f)).isFile())
+    .map((f) => f.replaceAll('\\', '/'))
+    .sort();
+const bytesIn = (folder: string) =>
+  filesIn(folder).reduce((sum, f) => sum + statSync(join(folder, f)).size, 0);
+
+interface Skins {
+  meshes: Map<string, MeshData>;
+  joints: string[][];
+}
+const skins = {} as Record<BodyFrame, Skins>;
+beforeAll(async () => {
+  for (const frame of BODY_FRAMES) {
+    const doc = await readSkinnedGlb(join(FOLDER, manifest.files.skinned[frame]));
+    const root = doc.getRoot();
+    skins[frame] = {
+      meshes: meshesOf(doc),
+      joints: root.listSkins().map((s) => s.listJoints().map((j) => j.getName())),
+    };
+  }
+}, 60_000);
+
+const catalog = partCatalog(manifest.parts);
+const names = phonemeNameSource(7, 'assets');
+
+/** What TypeScript says of the manifest written out as a value of its type: fields and all. */
+function typeProblems(json: string): string[] {
+  const folder = join(import.meta.dirname, '../src/game/character');
+  const file = join(folder, 'manifest.check.ts').replaceAll('\\', '/');
+  const text = `import type { CharacterManifest } from './manifest';\nexport const m: CharacterManifest = ${json};`;
+  const options: ts.CompilerOptions = {
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: [],
+    target: ts.ScriptTarget.ESNext,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    customConditions: ['wanderglobe:source'],
+  };
+  const host = ts.createCompilerHost(options);
+  const { getSourceFile, fileExists } = host;
+  host.fileExists = (name) => name === file || fileExists(name);
+  host.getSourceFile = (name, ...more) =>
+    name === file ? ts.createSourceFile(name, text, more[0]) : getSourceFile(name, ...more);
+  const program = ts.createProgram([file], options, host);
+  const own = program.getSourceFile(file)!;
+  return [...program.getSyntacticDiagnostics(own), ...program.getSemanticDiagnostics(own)].map(
+    (d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+  );
+}
+
+describe('the files', () => {
+  it('have a manifest of the type it is read as', () => {
+    const text = readFileSync(join(FOLDER, 'manifest.json'), 'utf8');
+    expect(typeProblems(text)).toEqual([]);
+    expect(typeProblems(text.replace('"kind": "gear"', '"kind": "gears"'))).toHaveLength(1);
+    expect(typeProblems(text.replace('"doubleSided"', '"twoSided"'))).toHaveLength(1);
+  });
+
+  it('are those the manifest names, and no others', () => {
+    const named = [
+      'manifest.json',
+      ...Object.values(manifest.files.skinned),
+      manifest.files.rigid,
+      manifest.files.clips,
+      ...manifest.textures.flatMap((t) => [t.mask, t.surface]),
+    ];
+    expect(filesIn(FOLDER)).toEqual([...named].sort());
+  });
+
+  it('stay within their budgets', () => {
+    expect(bytesIn(FOLDER)).toBeLessThan(BUDGET.characters);
+    expect(bytesIn(ASSETS)).toBeLessThan(BUDGET.assets);
+  });
+
+  it('have every id once', () => {
+    for (const list of [manifest.textures, manifest.skinned, manifest.rigid, manifest.parts]) {
+      const ids = list.map((x) => x.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    expect(new Set(manifest.clips.map((c) => c.name)).size).toBe(manifest.clips.length);
+  });
+
+  it('hold textures of one size', async () => {
+    const sizes = new Set<string>();
+    for (const t of manifest.textures)
+      for (const file of [t.mask, t.surface]) {
+        const { width, height, format } = await sharp(join(FOLDER, file)).metadata();
+        sizes.add(`${width} x ${height} ${format}`);
+      }
+    expect([...sizes]).toEqual(['1024 x 1024 webp']);
+  });
+
+  it('hold the rigid meshes and their far levels', async () => {
+    const doc = await readSkinnedGlb(join(FOLDER, manifest.files.rigid));
+    const triangles = new Map(
+      doc
+        .getRoot()
+        .listNodes()
+        .filter((n) => n.getMesh())
+        .map((n) => [
+          n.getName(),
+          n
+            .getMesh()!
+            .listPrimitives()
+            .reduce((sum, p) => sum + p.getIndices()!.getCount() / 3, 0),
+        ]),
+    );
+    const named = manifest.rigid.flatMap((m) =>
+      m.triangles.map((n, i) => [i ? `${m.id}.lod${i}` : m.id, n] as const),
+    );
+    expect([...triangles].sort()).toEqual([...named].sort());
+  });
+});
+
+describe.each(BODY_FRAMES)('the skins of the %s frame', (frame) => {
+  const records = manifest.skinned.filter((m) => m.frame === frame);
+
+  it('hang on the 65 bones of the rig, in its order', () => {
+    const bones = [...manifest.rigs[frame].names];
+    expect(bones).toHaveLength(65);
+    expect(skins[frame].joints.length).toBeGreaterThan(0);
+    for (const joints of skins[frame].joints) expect(joints).toEqual(bones);
+  });
+
+  it('are the meshes of the records, level by level', () => {
+    const named = records.flatMap((m) =>
+      m.triangles.map((n, i) => [i ? `${m.id}.lod${i}` : m.id, n] as const),
+    );
+    const there = [...skins[frame].meshes].map(([id, m]) => [id, triangleCount(m)] as const);
+    expect([...there].sort()).toEqual([...named].sort());
+  });
+
+  it('weigh every vertex to 1 and lie where a body is', () => {
+    for (const [id, m] of skins[frame].meshes) {
+      let worst = 0;
+      let far = 0;
+      for (let i = 0; i < vertexCount(m); i++) {
+        const w = m.weights.subarray(i * 4, i * 4 + 4);
+        worst = Math.max(worst, Math.abs(w[0] + w[1] + w[2] + w[3] - 1));
+      }
+      for (let i = 0; i < m.position.length; i++) far = Math.max(far, Math.abs(m.position[i]));
+      expect(worst, id).toBeLessThan(0.02);
+      expect(Math.max(...m.joints), id).toBeLessThan(65);
+      expect(far, id).toBeLessThan(2.3);
+      expect(m.normal.every(Number.isFinite), id).toBe(true);
+    }
+  });
+
+  it('have the build where the record says so', () => {
+    for (const r of records) {
+      const m = skins[frame].meshes.get(r.id)!;
+      expect(m.buildPosition !== undefined, r.id).toBe(r.build);
+    }
+  });
+
+  it('have names that three keeps apart, and regions that WebGPU can read', async () => {
+    const doc = await readSkinnedGlb(join(FOLDER, manifest.files.skinned[frame]));
+    const nodes = doc.getRoot().listNodes();
+    // `GLTFLoader` takes these out of a name.
+    const short = nodes.map((n) => n.getName().replace(/[\s[\].:/]/g, ''));
+    expect(new Set(short).size).toBe(nodes.length);
+    const region = nodes
+      .find((n) => n.getName() === `body.${frame}`)!
+      .getMesh()!
+      .listPrimitives()[0]
+      .getAttribute('_REGION')!;
+    expect(region.getComponentType()).toBe(Accessor.ComponentType.FLOAT);
+  });
+
+  it('have all regions of the body, and no more', () => {
+    for (const level of ['', '.lod1', '.lod2']) {
+      const { region } = skins[frame].meshes.get(`body.${frame}${level}`)!;
+      const own = new Set(region);
+      for (const r of BODY_REGIONS) expect(own.has(BODY_REGIONS.indexOf(r)), r + level).toBe(true);
+      expect(own.size).toBe(BODY_REGIONS.length);
+    }
+  });
+
+  it('keep to the triangle budgets', () => {
+    for (const r of records) {
+      const most = TRIANGLES[r.kind];
+      expect(r.triangles).toHaveLength(3);
+      r.triangles.forEach((n, i) => expect(n, `${r.id} level ${i}`).toBeLessThanOrEqual(most[i]));
+    }
+  });
+});
+
+describe('the parts', () => {
+  it('have a mesh each, in both frames where it is skinned', () => {
+    for (const p of manifest.parts) {
+      const frames = manifest.skinned.filter((m) => m.part === p.id).map((m) => m.frame);
+      const rigid = manifest.rigid.some((m) => m.part === p.id);
+      expect(rigid ? BODY_FRAMES : frames.sort(), p.id).toEqual(
+        rigid ? BODY_FRAMES : [...BODY_FRAMES].sort(),
+      );
+    }
+    const known = new Set(manifest.parts.map((p) => p.id));
+    for (const m of [...manifest.rigid, ...manifest.skinned.filter((s) => s.kind === 'gear')])
+      expect(known.has(m.part), m.id).toBe(true);
+  });
+
+  it('use texture sets there are', () => {
+    const sets = new Set(manifest.textures.map((t) => t.id));
+    for (const m of [...manifest.skinned, ...manifest.rigid])
+      expect(sets.has(m.texture), m.id).toBe(true);
+  });
+
+  it('name slots and types of the catalog, and dyes that every type has', () => {
+    for (const p of manifest.parts)
+      for (const id of p.types) {
+        const type = itemType(id);
+        expect(
+          type?.parts.some((s) => s.id === p.slot),
+          `${p.id} as ${p.slot} of ${id}`,
+        ).toBe(true);
+        if (p.weight) expect(type!.armorWeight, p.id).toBe(p.weight);
+        for (const c of p.channels) expect(type!.channels[c], `${c} of ${p.id}`).toBeDefined();
+      }
+  });
+
+  it('serve every item type', () => {
+    expect(ITEM_TYPES.filter((t) => !canMake(catalog, t)).map((t) => t.id)).toEqual([]);
+  });
+});
+
+describe('what a character may ask for', () => {
+  const look = (part: string, frame: BodyFrame) =>
+    manifest.skinned.some((m) => m.part === part && m.frame === frame);
+
+  it('gives every people a body, its hair and its beards', () => {
+    for (const p of PEOPLES) {
+      const choices = appearanceChoices(p);
+      for (const { frame } of choices.bodies)
+        for (const id of ['body', 'eyes', 'brows', ...choices.hair, ...choices.facialHair])
+          if (id !== NONE) expect(look(id, frame), `${id} for ${p.id}, ${frame}`).toBe(true);
+    }
+  });
+
+  it.each(PEOPLES.map((p) => p.id))('dresses the %s in every slot they may fill', (id) => {
+    const people = PEOPLES.find((p) => p.id === id)!;
+    const filled = new Set<Slot>();
+    for (const weight of ARMOR_WEIGHTS)
+      for (const weapon of WEAPON_CLASSES)
+        for (let i = 0; i < 6; i++) {
+          const key = `${id}/${weight}/${weapon}/${i}`;
+          const { equipment, missing } = generateOutfit(
+            { stream: rng(7, key), level: 40, style: deriveStyle(7, id), people, weight, weapon },
+            catalog,
+            names,
+          );
+          expect(
+            missing.filter((s) => slotFitsPeople(s, people)),
+            key,
+          ).toEqual([]);
+          for (const [slot, item] of Object.entries(equipment.items)) {
+            filled.add(slot as Slot);
+            expect(itemProblems(item, catalog, people), `${key}: ${slot}`).toEqual([]);
+          }
+        }
+    expect([...filled].sort()).toEqual(SLOTS.filter((s) => slotFitsPeople(s, people)).sort());
+  });
+
+  it('puts together every item of parts that go together, in the budget', () => {
+    for (const type of ITEM_TYPES.filter((t) => t.weaponClass || t.offHandClass)) {
+      let ways: Part[][] = [[]];
+      for (const slot of type.parts)
+        ways = ways.flatMap((way) => {
+          const have = way.map((p) => p.id);
+          const fit = catalog.fitting(type, slot.id).filter((p) => partGoesOn(p, have));
+          return [...(slot.required ? [] : [way]), ...fit.map((p) => [...way, p])];
+        });
+      expect(ways.length, type.id).toBeGreaterThan(1);
+      const most = [0, 0];
+      for (const way of ways) {
+        const placed = assembleItem(way, manifest.rigid);
+        if (placed.length !== way.length)
+          throw new Error(`${way.map((p) => p.id).join(' + ')} is not drawn whole`);
+        for (const l of [0, 1])
+          most[l] = Math.max(
+            most[l],
+            placed.reduce((s, m) => s + m.mesh.triangles[l], 0),
+          );
+      }
+      expect(most[0], type.id).toBeLessThan(900);
+      expect(most[1], type.id).toBeLessThan(250);
+    }
+  });
+
+  it('gives every weapon and pack its places, in the hand and hung up', () => {
+    for (const type of ITEM_TYPES.filter(
+      (t) => t.weaponClass || t.offHandClass || t.slot === 'back',
+    ))
+      for (let i = 0; i < 12; i++) {
+        const stream = rng(7, `held/${type.id}/${i}`);
+        const item = generateItem(
+          { stream, level: 50, style: deriveStyle(7, 'held'), type: type.id },
+          catalog,
+          names,
+        )!;
+        expect(itemProblems(item, catalog)).toEqual([]);
+        for (const drawn of [true, false])
+          for (const { socket } of socketedItems({ v: 1, items: { [type.slot]: item }, drawn }))
+            for (const frame of BODY_FRAMES) {
+              const at = socketFor(manifest.sockets[frame], socket, type.id);
+              expect(at, `${type.id} on ${socket}`).not.toBeNull();
+              expect(manifest.rigs[frame].names.includes(at!.bone)).toBe(true);
+            }
+      }
+  });
+
+  it('fills every clip role that must be filled', async () => {
+    const file = await readClipFile(join(FOLDER, manifest.files.clips), manifest.clips);
+    expect([...file.clips.keys()].sort()).toEqual(manifest.clips.map((c) => c.name).sort());
+    for (const frame of BODY_FRAMES) {
+      const rig = createRig(manifest.rigs[frame]);
+      const clips = new Map(
+        [...file.clips].map(([n, c]) => [n, buildClip(rig, c, { from: file.rig })] as const),
+      );
+      const { report } = new ClipSet(rig, clips, manifest.clipTable);
+      expect(report.missing).toEqual([]);
+      expect(report.unknown).toEqual([]);
+    }
+  });
+
+  it('never makes an item that no part serves', () => {
+    // Without the plate, say: a pack taken out must not leave items that cannot be drawn.
+    const less = partCatalog(
+      manifest.parts.filter((p) => p.weight !== 'plate' && p.slot !== 'limbs'),
+    );
+    const gone = new Set(ITEM_TYPES.filter((t) => !canMake(less, t)).map((t) => t.id));
+    expect([...gone].sort()).toEqual([
+      'bow',
+      'cuirass',
+      'gauntlets',
+      'helm',
+      'legPlates',
+      'pauldrons',
+      'sabatons',
+    ]);
+    for (let i = 0; i < 400; i++) {
+      const request = { stream: rng(7, `less/${i}`), level: 40, style: deriveStyle(7, 'less') };
+      const item = generateItem(request, less, names)!;
+      expect(gone.has(item.type)).toBe(false);
+      const { equipment, missing } = generateOutfit({ ...request, weight: 'plate' }, less, names);
+      for (const worn of Object.values(equipment.items)) expect(gone.has(worn.type)).toBe(false);
+      // The nearest weight stands in.
+      expect(missing).toEqual([]);
+      expect(itemType(equipment.items.chest!.type)!.armorWeight).toBe('mail');
+    }
+    const archer = { stream: rng(7, 'archer'), level: 40, style: deriveStyle(7, 'less') };
+    expect(generateOutfit({ ...archer, weapon: 'bow' }, less, names).missing).toEqual(['mainHand']);
+    for (const type of gone)
+      expect(
+        generateItem(
+          { stream: rng(7, 'gone'), level: 40, style: deriveStyle(7, 'less'), type },
+          less,
+          names,
+        ),
+      ).toBeNull();
+  });
+
+  it('hangs a type in a place of its own where there is one', () => {
+    for (const frame of BODY_FRAMES) {
+      const sockets = manifest.sockets[frame];
+      expect(socketFor(sockets, 'back', 'shield')).toBe(sockets['back.shield']);
+      expect(socketFor(sockets, 'back', 'greatsword')).toBe(sockets.back);
+      expect(sockets['back.shield']).not.toEqual(sockets.back);
+      expect(socketFor(sockets, 'nowhere', 'shield')).toBeNull();
+    }
+  });
+
+  it('gives the proportions of a body to the bones of the same name, left and right', () => {
+    const bones = Object.fromEntries(
+      Object.keys(RIG_ROLES).map((role, i) => [role, { length: i, girth: i }]),
+    ) as unknown as BoneProportions;
+    const out = rigProportions(bones);
+    expect(Object.keys(out)).toHaveLength(20);
+    for (const [bone, p] of Object.entries(out))
+      expect(p, bone).toBe(bones[bone.replace(/[LR123]$/, '') as keyof BoneProportions]);
+  });
+
+  it('colors lips after the skin', () => {
+    const { colors } = manifest.textures.find((t) => t.id === 'body.feminine')!;
+    expect(lipColor(colors.primary!, colors)).toBe(colors.accent);
+    expect(lipColor('#3a2418', colors)).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe('where it came from', () => {
+  it('is checked before the packs are read', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'nornir-packs-'));
+    try {
+      mkdirSync(join(folder, 'props'));
+      writeFileSync(join(folder, 'props/License.txt'), 'another edition');
+      const said = packProblems(folder);
+      expect(said).toHaveLength(5);
+      expect(said[0]).toMatch(/^no folder ual1: unpack "Universal Animation Library"/);
+      expect(said[4]).toMatch(/^props is not the "Fantasy Props MegaKit"/);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  const used = new Set(
+    [...manifest.textures, ...manifest.skinned, ...manifest.rigid, ...manifest.clips].map(
+      (x) => x.source.pack,
+    ),
+  );
+
+  it('is a pack of the list or our own work', () => {
+    const known = [...Object.keys(packs.packs), 'nornir'];
+    expect([...used].filter((id) => !known.includes(id))).toEqual([]);
+    for (const x of [...manifest.skinned, ...manifest.rigid])
+      if (x.source.pack === 'nornir')
+        expect(statSync(join(ROOT, x.source.file)).isFile(), x.id).toBe(true);
+  });
+
+  it('is told in THIRD_PARTY.md and in PROVENANCE.md alike', () => {
+    for (const text of [read('THIRD_PARTY.md'), read('apps/nornir/assets/PROVENANCE.md')])
+      for (const [id, p] of Object.entries(packs.packs))
+        for (const fact of [
+          `\`${id}\``,
+          p.title,
+          p.edition,
+          p.page,
+          p.sha256,
+          packs.licenseRead,
+          'CC0 1.0',
+        ])
+          expect(text, `${id}: ${fact}`).toContain(fact);
+    const list = read('THIRD_PARTY.md');
+    for (const font of readdirSync(join(ROOT, 'packages/wanderglobe/assets/fonts')))
+      expect(list).toContain(font);
+    for (const f of filesIn(ASSETS).filter((f) => f.startsWith('models/')))
+      expect(list).toContain(f);
+  });
+});
