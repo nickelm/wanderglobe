@@ -16,6 +16,7 @@
 import { Vec3d } from '../../core/vec3d';
 import { Biome, TileCover } from '../biomes';
 import type { BodyGround } from '../body/kinematicBody';
+import type { BodyObstacles, BodyShape, BodySupport } from '../body/obstacles';
 import type { ChannelSource } from '../edits/channels';
 import { localFrame } from '../edits/frame';
 import { LayeredGround } from '../edits/ground';
@@ -119,7 +120,7 @@ export interface WalkerShape {
 }
 
 /** Why a body cannot stand: `rock` where the column has no floor within reach. */
-export type StandBlock = 'rock' | 'ceiling' | 'slope' | 'water';
+export type StandBlock = 'rock' | 'ceiling' | 'slope' | 'water' | 'obstacle';
 
 export interface WalkableAnswer {
   /** Whether the body can stand there, and the first thing against it. */
@@ -159,6 +160,9 @@ export interface RayObstacles {
   raycast(origin: Readonly<Vec3d>, dir: Readonly<Vec3d>, reach: number): RayHit | null;
 }
 
+/** The obstacles as the queries read them: an `ObstacleField` answers all, a stand-in rays alone. */
+export type QueryObstacles = RayObstacles & Partial<Pick<BodyObstacles, 'push' | 'support'>>;
+
 export interface RayOptions {
   /** Whether the water's surface stops the ray (it passes through by default). */
   water?: boolean;
@@ -179,8 +183,8 @@ export interface WorldQueryOptions {
   roads?: Alignments | null;
   /** The world's geology, for `surface`. */
   geology?: GeologyRecord | null;
-  /** What stands on the ground, for rays and sight; `WorldQuery.obstacles` sets it later. */
-  obstacles?: RayObstacles | null;
+  /** What stands on the ground; `WorldQuery.obstacles` sets it later. */
+  obstacles?: QueryObstacles | null;
 }
 
 const COVER: Record<number, GroundCoverKind> = {
@@ -188,6 +192,10 @@ const COVER: Record<number, GroundCoverKind> = {
   [TileCover.Marsh]: 'marsh',
   [TileCover.Gravel]: 'gravel',
 };
+/** How far over the feet it asks for `walkable` finds a deck (m). */
+const STAND_REACH = 0.1;
+/** What a standing body has under a step of its feet is not in its way (m; D-700). */
+const STAND_STEP = 0.35;
 /** A river's banks read the ground's slope this far to either side (m), as the fords do. */
 const BANK_SLOPE = 3;
 
@@ -202,8 +210,8 @@ interface Column extends GroundRead {
 
 export class WorldQuery {
   readonly radius: number;
-  /** What stands on the ground, for rays and sight (WP-2.119). */
-  obstacles: RayObstacles | null;
+  /** What stands on the ground, for rays, sight, floors and standing (WP-2.119): an `ObstacleField`. */
+  obstacles: QueryObstacles | null;
   /** The ground as `KinematicBody` reads it: floors, ceilings and the water (D-702). */
   readonly body: BodyGround;
   private readonly sources: readonly GroundSource[];
@@ -239,11 +247,14 @@ export class WorldQuery {
     this.body = this.bodyGround(0);
   }
 
-  /** The ground as a body of radius `inset` reads it (`BodyGround`): its center keeps off the walls. */
+  /**
+   * The ground as a body of radius `inset` reads it (`BodyGround`): its center keeps off the walls.
+   * The bare ground: a body takes what stands on it by itself (`KinematicBody.obstacles`).
+   */
   bodyGround(inset: number): BodyGround {
     return {
       height: (d) => this.column(d)?.floor ?? null,
-      layers: (d, feet, reach) => this.floorAt(d, feet, reach, inset),
+      layers: (d, feet, reach) => this.groundFloor(d, feet, reach, inset),
       above: (d, feet) => {
         if (this.layers) return this.layeredFor(inset).above(d, feet);
         const c = this.column(d);
@@ -261,9 +272,35 @@ export class WorldQuery {
 
   /**
    * The highest floor at or under `feet + reach` and the ceiling over it, tunnels included
-   * (`LayeredGround.at`); null where the ground is not known.
+   * (`LayeredGround.at`), and with `obstacles` in place the decks, landings and tops over `d`;
+   * null where the ground is not known. Feet at Infinity ask for the top ground, whatever stands
+   * on it.
    */
   floorAt(d: Readonly<Vec3d>, feet: number, reach = 0, inset = 0): GroundColumn | null {
+    const f = this.groundFloor(d, feet, reach, inset);
+    if (!f || feet === Infinity || !this.obstacles?.support) return f;
+    const o = this.obstacles.support(d, feet, this.shape(0, 0, reach), this.under);
+    if (o.floor === -Infinity && o.ceiling === Infinity) return f;
+    return { floor: Math.max(f.floor, o.floor), ceiling: Math.min(f.ceiling, o.ceiling) };
+  }
+
+  private readonly under: BodySupport = { floor: -Infinity, slope: 0, ceiling: Infinity };
+  private readonly body0: BodyShape = { radius: 0, height: 0, step: 0 };
+  private shape(radius: number, height: number, step: number): BodyShape {
+    const s = this.body0;
+    s.radius = radius;
+    s.height = height;
+    s.step = step;
+    return s;
+  }
+
+  /** `floorAt` of the ground alone. */
+  private groundFloor(
+    d: Readonly<Vec3d>,
+    feet: number,
+    reach: number,
+    inset: number,
+  ): GroundColumn | null {
     if (this.layers) return this.layeredFor(inset).at(d, feet, reach);
     const c = this.column(d);
     if (!c) return null;
@@ -293,7 +330,7 @@ export class WorldQuery {
     const { level } = c;
     let here = c.floor;
     if (opts.feet !== undefined) {
-      const f = this.floorAt(d, opts.feet, 2 * r);
+      const f = this.groundFloor(d, opts.feet, 2 * r, 0);
       if (!f || f.floor === -Infinity) return null;
       here = f.floor;
     }
@@ -329,7 +366,7 @@ export class WorldQuery {
       .normalize();
     if (!layered) return this.column(this.q)?.floor ?? null;
     // A rise of up to 80° over the footprint is a slope; beyond it, a wall.
-    const f = this.floorAt(this.q, here, Math.abs(k) * 5.7);
+    const f = this.groundFloor(this.q, here, Math.abs(k) * 5.7, 0);
     return f && (f.floor === -Infinity ? NaN : f.floor);
   }
 
@@ -361,36 +398,52 @@ export class WorldQuery {
   /**
    * Whether a body can stand at `d`: a floor within reach of `feet` (the top ground where none is
    * given), room for its height, ground no steeper than it stands on and water no deeper than it
-   * wades. Null where the ground is not known.
+   * wades. With `obstacles` in place, clear of them too, and on a deck or a stone within a hand's
+   * breadth of `feet`. Null where the ground is not known.
    */
   walkable(d: Readonly<Vec3d>, body: WalkerShape, feet?: number): WalkableAnswer | null {
     const c = this.column(d);
     if (!c) return null;
     const { level, top } = c;
     const at = feet ?? c.floor;
-    const f = this.floorAt(d, at, 1e-6, body.radius);
+    const f = this.groundFloor(d, at, 1e-6, body.radius);
     if (!f) return null;
+    // A deck over the ground, for feet that are asked for on it.
+    const o =
+      feet !== undefined && this.obstacles?.support
+        ? this.obstacles.support(d, at, this.shape(0, 0, STAND_REACH), this.under)
+        : null;
+    const deck = o !== null && o.floor > f.floor;
     const out: WalkableAnswer = {
       ok: false,
       blocked: null,
-      floor: f.floor,
-      room: f.ceiling - f.floor,
+      floor: deck ? o.floor : f.floor,
+      room: 0,
       slope: 0,
       depth: 0,
       level,
     };
-    if (f.floor === -Infinity) {
-      out.room = 0;
+    if (out.floor === -Infinity) {
       out.blocked = 'rock';
       return out;
     }
     // The water lies on the top ground, not in a tunnel under it.
-    if (top !== null && f.ceiling === Infinity) out.depth = Math.max(0, top - f.floor);
-    const s = this.slope(d, { feet: f.floor });
-    if (!s) return null;
-    out.slope = s.slope;
+    if (top !== null && f.ceiling === Infinity) out.depth = Math.max(0, top - out.floor);
+    if (deck) out.slope = o.slope;
+    else {
+      const s = this.slope(d, { feet: f.floor });
+      if (!s) return null;
+      out.slope = s.slope;
+    }
+    out.room = Math.min(f.ceiling, o?.ceiling ?? Infinity) - out.floor;
     if (out.room < body.height) out.blocked = 'ceiling';
-    else if (body.stand !== undefined && s.slope > body.stand) out.blocked = 'slope';
+    else if (
+      this.obstacles?.push &&
+      this.obstacles.push(d, out.floor, this.shape(body.radius, body.height, STAND_STEP), this.p) >
+        0
+    )
+      out.blocked = 'obstacle';
+    else if (body.stand !== undefined && out.slope > body.stand) out.blocked = 'slope';
     else if (body.wade !== undefined && out.depth > body.wade) out.blocked = 'water';
     out.ok = out.blocked === null;
     return out;

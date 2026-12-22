@@ -73,37 +73,36 @@ import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords
 import { MAX_TILE_LEVEL, tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
-import { earthElevation, LAPSE_RATE } from '../../../world/climate';
-import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
-import { NO_LAKE } from '../../../world/gpu/tileSynth';
+import { srgbToLinear } from '../../common/palette';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import {
   COVER_HEIGHT,
   COVER_KINDS,
-  coverInCell,
   coverSeed,
   ROCK_KINDS,
   SOLID_KINDS,
 } from '../../../world/groundCover';
-import type { CoverItem, CoverKind, CoverSite } from '../../../world/groundCover';
+import type { CoverKind } from '../../../world/groundCover';
 import { buildModel } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
 import { soften } from '../../common/models/softForms';
 import { MODEL_SPECS } from '../../common/models/library';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import type { ClimateTexture } from '../../common/climateTexture';
-import {
-  colorFor,
-  facetSampler,
-  lakeSampler,
-  mapSample,
-  materialAt,
-  organicMaterialAt,
-  sampleWarp,
-  surfaceSampler,
-} from '../../common/terrain/tileMesh';
+import { colorFor } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
-import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
+import { coverGround } from '../../common/terrain/placementGround';
+import {
+  COVER_SPLIT,
+  COVER_TILE_LEVEL,
+  coverOrigin,
+  coverPlanter,
+} from '../../../world/placement/cover';
+import type { CoverContext, CoverPut } from '../../../world/placement/cover';
+import type { PlacedItems } from '../../../world/obstacles';
+import { riverStretches } from '../../../world/placement/rivers';
+import { treeDataTile } from '../../../world/placement/trees';
+import type { Rgb } from '../../common/palette';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { WARMEST_PHASE } from '../../common/seasons';
@@ -112,13 +111,9 @@ import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
-import { riverGap, riverStretches, treeDataTile } from '../forest/forestLayer';
-import { canopySeed, fieldAt } from '../../../world/canopy';
+import { canopySeed } from '../../../world/canopy';
 import { airVelocity } from '../../../world/weather/wind';
 import type { WeatherView } from '../../../world/weather/frame';
-import type { RiverStretch } from '../forest/forestLayer';
-import { coverClass } from '../infra/roadProfile';
-import type { CoverClass } from '../infra/roadProfile';
 import { canopyLight } from '../forest/canopyPaint';
 import { BARK_LOOK, leanedNormal, pixelFootprint, switched } from '../forest/forestPaint';
 import { wrapWave } from '../terrain/snowDepth';
@@ -145,6 +140,8 @@ import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './ground
 import type { FactsTile, RootInput } from './groundRoots';
 import { castShadows } from '../lighting/objectShadow';
 
+export * from '../../../world/placement/cover';
+
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
 type F = Node<'float'>;
@@ -168,12 +165,6 @@ export const ROOT_CAP = 32768;
 /** How often the roots are evaluated again with the items unchanged (s): wetness, season. */
 const ROOT_EVERY = 0.5;
 
-/** How far (mesh quads, about 24 m each) a cell looks for a cliff above it. */
-const TALUS_REACH = 2;
-
-/** Chunks: the level-9 tiles, cut COVER_SPLIT ways along each axis. */
-export const COVER_TILE_LEVEL = 9;
-export const COVER_SPLIT = 8;
 /** Floats per item: base (3), displacement per exaggeration (3), up (3), scale, angle, mean T, half-range, color (3). */
 export const COVER_FLOATS = 16;
 
@@ -244,33 +235,6 @@ const BEND = 0.45;
 /** Groups of the kit that take the ground's color (the rest keep their own: flowers, rock). */
 const TINTED_GROUPS = new Set(['dark', 'mid', 'light']);
 
-/** What placement needs beyond the tile's data. */
-export interface CoverContext {
-  /** Climate at a direction: (sea-level °C, half-range K, moisture, valley floor m). */
-  climate: (d: Readonly<Vec3d>, out: Float32Array) => Float32Array;
-  /**
-   * Directions where nothing may stand (towns, pads, roads), widened by `extra` m; with `cover`,
-   * a road keeps that class of cover off by its profile (`profileKeepsOff`, WP-2.30).
-   */
-  clear?: (d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean;
-  /**
-   * `clear` for the directions within `reach` m of `center`, with the clearings near it
-   * gathered once; used per chunk when given.
-   */
-  clearNear?: (
-    center: Readonly<Vec3d>,
-    reach: number,
-  ) => (d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean;
-  /** Habitability 0..1: fields on settled, farmable, flat land. */
-  habitability?: (d: Readonly<Vec3d>) => number;
-  /** River stretches near a level-9 tile. */
-  rivers?: (tile: TileKey) => readonly RiverStretch[];
-  /** The world's canopy seed, for the fields' boundaries (verges). */
-  fieldSeed?: number;
-  /** More bushes and the understory (WP-2.54b, `CoverSite.understory`): 0 (absent) the mix before. */
-  understory?: number;
-}
-
 /** The items of one chunk, by kind, relative to its origin. */
 export interface CoverChunk {
   tile: TileKey;
@@ -292,16 +256,6 @@ export interface CoverChunk {
   fields: Uint8Array;
 }
 
-/** A cell inside a field (farmland at least half, away from the field's boundary). */
-export const FIELD_CELL_FIELD = 1;
-/** A cell of farmland on a field's verge, near its boundary. */
-export const FIELD_CELL_VERGE = 2;
-
-function smooth(e0: number, e1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-}
-
 /**
  * Places chunk (part.i, part.j) of level-9 tile `t`. Pure: no GPU. `seed` is
  * the world's `coverSeed`.
@@ -321,12 +275,9 @@ export function placeCoverChunk(
   }
 }
 
-/** Rows of cells `coverPlacer` places between yields. */
-const PLACER_ROWS = 1;
-
 /**
- * `placeCoverChunk` a few rows at a time: yields after every PLACER_ROWS rows of
- * cells, so a caller can spread a chunk over frames; returns the chunk.
+ * `placeCoverChunk` a few rows at a time (`coverPlanter`), so a caller can spread a chunk over
+ * frames: the rules' items with the ground's color and the roots' facts the shaders read.
  */
 export function* coverPlacer(
   t: TileKey,
@@ -337,140 +288,8 @@ export function* coverPlacer(
   ctx: CoverContext,
 ): Generator<void, CoverChunk, void> {
   const R = opts.radius;
-  const size = TILE_TEXELS * (1 << t.level);
-  const sampleM = ((Math.PI / 2) * R) / size;
-  const span = TILE_TEXELS / COVER_SPLIT;
-  const step = TILE_TEXELS / TILE_SEGMENTS;
-  const x0 = part.i * span;
-  const y0 = part.j * span;
-  const dirAt = (sx: number, sy: number, out: Vec3d) =>
-    cubeFaceUvToDirection(
-      t.face,
-      (t.x * TILE_TEXELS + sx) / size,
-      (t.y * TILE_TEXELS + sy) / size,
-      out,
-    );
-  const origin = dirAt(x0 + span / 2, y0 + span / 2, new Vec3d()).scale(R);
-
-  // The mesh's vertices over the chunk (the same samples and heights as tileMesh.ts).
-  const ground = surfaceSampler(t, t.level, data, opts);
-  const moved = sampleWarp(t, opts);
-  const lake = lakeSampler(t, data);
-  const q0 = Math.floor(x0 / step);
-  const r0 = Math.floor(y0 / step);
-  const nq = span / step + 1;
-  const vh = new Float64Array(nq * nq);
-  const vd = new Float64Array(nq * nq * 3);
-  const d = new Vec3d();
-  for (let b = 0; b < nq; b++) {
-    for (let a = 0; a < nq; a++) {
-      const sx = (q0 + a) * step;
-      const sy = (r0 + b) * step;
-      dirAt(sx, sy, d);
-      const k = b * nq + a;
-      // Displayed height before exaggeration: the sea flat at 0 (cover never stands in water).
-      vh[k] = Math.max(0, ground(sx, sy, d));
-      vd[k * 3] = d.x;
-      vd[k * 3 + 1] = d.y;
-      vd[k * 3 + 2] = d.z;
-    }
-  }
-  /** The finest mesh's surface under a direction in this chunk (facetSampler, per finest tile). */
-  const facets = new Map<string, (dir: Readonly<Vec3d>) => number>();
-  const facetAt = (dir: Readonly<Vec3d>): number => {
-    const ft = tileForDirection(dir, MAX_TILE_LEVEL);
-    const key = tileKeyString(ft);
-    let f = facets.get(key);
-    if (!f) facets.set(key, (f = facetSampler(ft, data, opts)));
-    return f(dir);
-  };
-  /** Weights of the three vertices of the drawn triangle under (sx, sy), and their indices. */
-  const tri = { k: [0, 0, 0], w: [0, 0, 0] };
-  const triangleAt = (sx: number, sy: number) => {
-    const fx = sx / step - q0;
-    const fy = sy / step - r0;
-    const a = Math.min(nq - 2, Math.max(0, Math.floor(fx)));
-    const b = Math.min(nq - 2, Math.max(0, Math.floor(fy)));
-    const u = fx - a;
-    const v = fy - b;
-    const k00 = b * nq + a;
-    const k10 = k00 + 1;
-    const k11 = k00 + nq + 1;
-    const k01 = k00 + nq;
-    // Split along (i, j)–(i+1, j+1), as buildTileIndex.
-    if (u >= v) {
-      tri.k = [k00, k10, k11];
-      tri.w = [1 - u, u - v, v];
-    } else {
-      tri.k = [k00, k11, k01];
-      tri.w = [1 - v, u, v - u];
-    }
-    return tri;
-  };
-
-  // Cliffs just above: the mesh's quads over the chunk and MARGIN quads round
-  // it, each with its steepness and mean height, so a cell below a cliff takes its talus.
-  const M = TALUS_REACH;
-  const nx = nq + 2 * M;
-  const eh = new Float64Array(nx * nx);
-  for (let b = 0; b < nx; b++) {
-    for (let a = 0; a < nx; a++) {
-      const sx = (q0 + a - M) * step;
-      const sy = (r0 + b - M) * step;
-      eh[b * nx + a] = Math.max(0, ground(sx, sy, dirAt(sx, sy, d)));
-    }
-  }
-  const quadM = step * sampleM;
-  const nqx = nx - 1;
-  const qSteep = new Float64Array(nqx * nqx);
-  const qMean = new Float64Array(nqx * nqx);
-  for (let b = 0; b < nqx; b++) {
-    for (let a = 0; a < nqx; a++) {
-      const h00 = eh[b * nx + a]!;
-      const h10 = eh[b * nx + a + 1]!;
-      const h01 = eh[(b + 1) * nx + a]!;
-      const h11 = eh[(b + 1) * nx + a + 1]!;
-      qSteep[b * nqx + a] = Math.hypot(h10 - h00 + h11 - h01, h01 - h00 + h11 - h10) / (2 * quadM);
-      qMean[b * nqx + a] = (h00 + h10 + h01 + h11) / 4;
-    }
-  }
-  /** Talus 0..1 at (cx, cy) of height h: steep quads nearby that stand above it. */
-  const talusAt = (cx: number, cy: number, h: number): number => {
-    const qa = Math.floor(cx / step) - q0 + M;
-    const qb = Math.floor(cy / step) - r0 + M;
-    let best = 0;
-    for (let db = -M; db <= M; db++) {
-      for (let da = -M; da <= M; da++) {
-        const dist = Math.hypot(da, db);
-        if (dist > M + 0.5) continue;
-        const a = qa + da;
-        const b = qb + db;
-        if (a < 0 || b < 0 || a >= nqx || b >= nqx) continue;
-        const k = b * nqx + a;
-        if (qMean[k]! < h + 2) continue;
-        const cliff = smooth(0.7, 1.2, qSteep[k]!) * (1 - dist / (M + 1));
-        if (cliff > best) best = cliff;
-      }
-    }
-    return best;
-  };
-
-  // The clearings near the chunk, gathered once: a level-6 tile's list holds every road and
-  // road segment for about 12 km.
-  const half = (span * sampleM) / Math.SQRT2 + 2 * sampleM;
-  const clear = ctx.clearNear ? ctx.clearNear(origin.clone().normalize(), half) : ctx.clear;
-  const stretches = ctx.rivers?.(t) ?? [];
-  /** Distance (m) from unit direction `p` to the nearest river's water, or Infinity. */
-  const waterGap = (p: Vec3d): number => riverGap(stretches, p, R);
-  const inWater = (p: Vec3d, margin: number): boolean => {
-    for (const o of stretches) {
-      const ab = o.b.clone().sub(o.a);
-      const k = Math.min(1, Math.max(0, p.clone().sub(o.a).dot(ab) / Math.max(ab.dot(ab), 1e-30)));
-      if (o.a.clone().addScaled(ab, k).distanceTo(p) * R < o.width / 2 + margin) return true;
-    }
-    return false;
-  };
-
+  const at = coverGround(t, data, opts);
+  const origin = coverOrigin(t, part, R);
   const out = new Map<CoverKind, number[]>();
   const rootOut = new Map<CoverKind, number[]>();
   // The ground's facts at a cell, for its plants' roots (WP-2.54b), once a cell.
@@ -487,137 +306,57 @@ export function* coverPlacer(
     if (grade === undefined) grades.set(key, (grade = opts.edits?.forTile(ft) ?? null));
     groundFacts(dir, h, { t: ft, dk: data.key, data, grade }, opts, R, hab, facts, 0);
   };
-  const fields = new Uint8Array(span * span);
-  const climate = new Float32Array(4);
-  const items: CoverItem[] = [];
-  const p = new Vec3d();
-  const cellM = sampleM;
-  for (let b = 0; b < span; b++) {
-    for (let a = 0; a < span; a++) {
-      const sx = x0 + a;
-      const sy = y0 + b;
-      const cx = sx + 0.5;
-      const cy = sy + 0.5;
-      dirAt(cx, cy, d);
-      // The drawn surface's height here (the triangle's, as the items stand on it).
-      const tc = triangleAt(cx, cy);
-      const h = tc.w[0]! * vh[tc.k[0]!]! + tc.w[1]! * vh[tc.k[1]!]! + tc.w[2]! * vh[tc.k[2]!]!;
-      if (h <= 0) continue;
-      const level = lake(cx, cy);
-      if (level > NO_LAKE / 2 && level > h) continue;
-      // Where the ground came from (layer 0, WP-2.101b): the cover goes with a pushed bank.
-      const [mx, my] = moved ? moved(cx, cy) : [cx, cy];
-      const [fx, fy] = mapSample(t, data.key, mx, my);
-      // The material as the ground draws it: warped below the finest bake (D-245).
-      const mat = organicMaterialAt(data, t, sx, sy, fx, fy);
-      const cover = mat & 0xff;
-      // The forest's density as the trees and the canopy take it: the nearest sample.
-      const own = materialAt(data, fx, fy);
-      ctx.climate(d, climate);
-      const meanT = climate[0]! - earthElevation(h, climate[3]!, opts.reliefScale) * LAPSE_RATE;
-      // The drawn triangle's slope: k = [00, 10, 11] below the diagonal, [00, 11, 01] above.
-      const tr = triangleAt(cx, cy);
-      const [ka, kb, kc] = tr.k as [number, number, number];
-      const below = kb === ka + 1;
-      const hu = below ? vh[kb]! - vh[ka]! : vh[kb]! - vh[kc]!;
-      const hv = below ? vh[kc]! - vh[kb]! : vh[kc]! - vh[ka]!;
-      const steep = Math.hypot(hu, hv) / (step * sampleM);
-      const hab = ctx.habitability?.(d) ?? 0;
-      const farmland =
-        smooth(0.25, 0.45, hab) * (FARMABLE_BIOMES.has(cover) ? 1 : 0) * smooth(0.16, 0.08, steep);
-      // Verges: near a field's boundary (hedgerows' fields).
-      const verge =
-        farmland > 0 && ctx.fieldSeed !== undefined
-          ? smooth(5, 1.5, fieldAt(d.x * R, d.y * R, d.z * R, ctx.fieldSeed).edge)
-          : 0;
-      if (farmland >= 0.5)
-        fields[b * span + a] = verge >= 0.5 ? FIELD_CELL_VERGE : FIELD_CELL_FIELD;
-      // Banks: a few meters from a river's water or above a lake's shore.
-      const gap = stretches.length > 0 ? waterGap(d) : Infinity;
-      const riverBank = gap > 0 ? smooth(10, 1.5, gap) : 0;
-      const lakeBank = level > NO_LAKE / 2 ? smooth(3, 0.3, h - level) : 0;
-      const site: CoverSite = {
-        cover,
-        moisture: climate[2]!,
-        meanT,
-        steep,
-        forest: (own >>> 24) / 255,
-        aridity: ((mat >>> 17) & 15) / 15,
-        farmland,
-        verge,
-        bank: Math.max(riverBank, lakeBank),
-        talus: steep < 0.6 ? talusAt(cx, cy, h) : 0,
-        understory: ctx.understory ?? 0,
-      };
-      items.length = 0;
-      coverInCell(t.x * TILE_TEXELS + sx, t.y * TILE_TEXELS + sy, t.face, seed, site, items);
-      if (items.length === 0) continue;
-      // Near a clearing or water, test each item; elsewhere the cell is clear.
-      const nearClear = clear?.(d, cellM) ?? false;
-      const nearWater = stretches.length > 0 && inWater(d, cellM);
-      // The open ground's color here, with the land shader's moisture tint (landShading.ts).
-      const rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
-      const m = Math.min(1, Math.max(0, climate[2]! * 1.6 - 0.2));
-      const tint = [1.12 + (0.88 - 1.12) * m, 1.06 + (0.97 - 1.06) * m, 0.9];
-      let factsDone = false;
-      for (const it of items) {
-        const isx = sx + it.u;
-        const isy = sy + it.v;
-        dirAt(isx, isy, p);
-        if (nearClear && clear!(p, 1, coverClass(it.kind))) continue;
-        if (nearWater && inWater(p, 1)) continue;
-        // On the finest mesh's facets, which the terrain draws near a low camera (WP-2.14c).
-        const hp = facetAt(p);
-        // Nor on ground under a river's surface beside its channel (D-357), which the terrain
-        // draws as water too.
-        if (nearWater && CARPET_WATER.rivers && riverGap(stretches, p, R, hp) < 1) continue;
-        const bx = p.x * R;
-        const by = p.y * R;
-        const bz = p.z * R;
-        const dx = p.x * hp;
-        const dy = p.y * hp;
-        const dz = p.z * hp;
-        let list = out.get(it.kind);
-        if (!list) out.set(it.kind, (list = []));
-        list.push(
-          bx - origin.x,
-          by - origin.y,
-          bz - origin.z,
-          dx,
-          dy,
-          dz,
-          p.x,
-          p.y,
-          p.z,
-          it.scale,
-          it.angle,
-          meanT,
-          climate[1]!,
-          srgbToLinear(rgb[0]) * tint[0]! * it.shade,
-          srgbToLinear(rgb[1]) * tint[1]! * it.shade,
-          srgbToLinear(rgb[2]) * tint[2]! * it.shade,
-        );
-        if (ROOTED_KINDS.has(it.kind)) {
-          if (!factsDone) {
-            factsAt(d, h, hab);
-            factsDone = true;
-          }
-          let roots = rootOut.get(it.kind);
-          if (!roots) rootOut.set(it.kind, (roots = []));
-          for (const f of [facts.color, facts.landform, facts.slope])
-            roots.push(f[0]!, f[1]!, f[2]!, f[3]!);
-        }
-      }
+  // The open ground's color in the item's cell, with the land shader's moisture tint
+  // (landShading.ts); the cell's facts wait for its first rooted item.
+  const own = new Vec3d();
+  let rgb: Rgb = [0, 0, 0];
+  let tint = [1, 1, 1];
+  let factsDone = false;
+  const put: CoverPut = (it, p, hp, cell) => {
+    if (own.x !== cell.d.x || own.y !== cell.d.y || own.z !== cell.d.z) {
+      own.copy(cell.d);
+      factsDone = false;
+      rgb = colorFor('biome', cell.h, cell.material, t.level, false, opts.reliefScale);
+      const m = Math.min(1, Math.max(0, cell.climate[2]! * 1.6 - 0.2));
+      tint = [1.12 + (0.88 - 1.12) * m, 1.06 + (0.97 - 1.06) * m, 0.9];
     }
-    if (b % PLACER_ROWS === PLACER_ROWS - 1) yield;
-  }
+    let list = out.get(it.kind);
+    if (!list) out.set(it.kind, (list = []));
+    list.push(
+      p.x * R - origin.x,
+      p.y * R - origin.y,
+      p.z * R - origin.z,
+      p.x * hp,
+      p.y * hp,
+      p.z * hp,
+      p.x,
+      p.y,
+      p.z,
+      it.scale,
+      it.angle,
+      cell.meanT,
+      cell.climate[1]!,
+      srgbToLinear(rgb[0]) * tint[0]! * it.shade,
+      srgbToLinear(rgb[1]) * tint[1]! * it.shade,
+      srgbToLinear(rgb[2]) * tint[2]! * it.shade,
+    );
+    if (!ROOTED_KINDS.has(it.kind)) return;
+    if (!factsDone) {
+      factsAt(cell.d, cell.h, cell.habitability);
+      factsDone = true;
+    }
+    let roots = rootOut.get(it.kind);
+    if (!roots) rootOut.set(it.kind, (roots = []));
+    for (const f of [facts.color, facts.landform, facts.slope])
+      roots.push(f[0]!, f[1]!, f[2]!, f[3]!);
+  };
+  const banks = ctx.banks ?? CARPET_WATER.rivers;
+  const placed = yield* coverPlanter(at, part, seed, { ...ctx, banks }, put);
   const lists = new Map<CoverKind, Float32Array>();
   for (const [kind, list] of out) lists.set(kind, Float32Array.from(list));
   const roots = new Map<CoverKind, Float32Array>();
   for (const [kind, list] of rootOut) roots.set(kind, Float32Array.from(list));
-  let lift = 0;
-  for (const h of vh) lift += h;
-  return { tile: t, part, origin, lift: lift / vh.length, lists, roots, fields };
+  return { tile: t, part, ...placed, lists, roots };
 }
 
 /** Floats per vertex of the cover's soft forms: the smooth normal, the soft color (WP-2.55b). */
@@ -671,6 +410,8 @@ export function coverGeometry(model: BuiltModel, rock: boolean) {
     axisY: barkN > 0 ? barkY / barkN : 0,
   };
 }
+
+const NO_ITEMS: PlacedItems = { origin: new Vec3d(), lists: new Map() };
 
 interface Chunk extends CoverChunk {
   lastUsed: number;
@@ -1543,6 +1284,15 @@ export class GroundCoverLayer {
         }
       }
     }
+  }
+
+  /**
+   * The items placed for chunk (i, j) of a level-9 tile, for the obstacle records (WP-2.119): null
+   * while they are not, none with the layer off.
+   */
+  placed(tile: TileKey, i: number, j: number): PlacedItems | null {
+    if (!this.enabled) return NO_ITEMS;
+    return this.chunks.get(`${tileKeyString(tile)}/${i}/${j}`) ?? null;
   }
 
   /**

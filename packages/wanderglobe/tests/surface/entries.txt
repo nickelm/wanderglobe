@@ -364,14 +364,20 @@
   wallOperators
   wave
 @nickelm/wanderglobe/body
+  BODY_RADIUS
   type BodyBlock
   type BodyColumn
+  type BodyContact
   type BodyFall
   type BodyGate
   type BodyGround
+  type BodyObstacles
+  type BodyShape
+  type BodySlide
   type BodySlope
   type BodySpec
   type BodyStep
+  type BodySupport
   KinematicBody
 @nickelm/wanderglobe/query
   BIOME_NAMES
@@ -380,13 +386,18 @@
   type DayPhase
   type EventPlace
   FineRelief
+  type FollowedBody
   type GroundAnswer
   type GroundCoverKind
   type GroundRead
   type GroundSource
+  ObstacleField
+  type ObstacleSource
   PHASE_ANGLES
   type PhaseAngles
   type PhaseEvent
+  type PutSolid
+  type QueryObstacles
   ROCK_KIND_NAMES
   type RayAnswer
   type RayHit
@@ -396,6 +407,8 @@
   type RoadClass
   RockKind
   type SlopeAnswer
+  type Solid
+  type SolidClass
   type StandBlock
   type SurfaceAnswer
   type ThunderEvent
@@ -416,6 +429,9 @@
   fineReliefOf
   groundOf
   horizonDip
+  inBlock
+  solidBox
+  solidDisc
   sunAngle
   tileGround
   weatherState

@@ -24,12 +24,23 @@
 import { simplify } from '../../../world/settlements/geom';
 import { BUILDING_FIELDS } from '../../../world/settlements/pack';
 import type { PackedPlan } from '../../../world/settlements/pack';
+import {
+  corners,
+  FOOT_STEP,
+  footprintGround,
+  outlineGround,
+} from '../../../world/settlements/footing';
+import type { GroundAt } from '../../../world/settlements/footing';
 import { SettlementFrame } from '../../../world/settlements/frame';
+import { LANDMARK_MODELS, landmarkAngle, WALL_KIT, wallLegs } from '../../../world/settlements/kit';
 import { buildModel, GRADIENT } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
 import { modelSpec } from '../../common/models/library';
 import { faceUv } from '../../common/models/materials';
 import { MATERIAL } from '../../../workers/materialKit';
+
+export { FOOT_STEP };
+export type { GroundAt };
 
 const PLAN_UP = [0, 0, 1] as const;
 const PLAN_X = [1, 0, 0] as const;
@@ -84,36 +95,6 @@ export type Lod = (typeof Lod)[keyof typeof Lod];
  * the ground is never seen).
  */
 export const PLINTH = [0, 24, 20, 20];
-/**
- * Spacing (m) of the ground's samples along a foot's edges (WP-2.98a, D-640): the finest level's
- * vertex spacing, so a hollow between two corners (a stream's channel, a cut's toe) is found.
- */
-export const FOOT_STEP = 3;
-
-/**
- * The lowest and highest ground under a closed outline (local x, y pairs), sampled at its
- * corners and every FOOT_STEP m along its edges; null until loaded.
- */
-function outlineGround(g: GroundAt, cs: readonly number[]): [number, number] | null {
-  let lo = Infinity;
-  let hi = -Infinity;
-  const n = cs.length / 2;
-  for (let i = 0; i < n; i++) {
-    const ax = cs[i * 2]!;
-    const ay = cs[i * 2 + 1]!;
-    const bx = cs[((i + 1) % n) * 2]!;
-    const by = cs[((i + 1) % n) * 2 + 1]!;
-    const k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / FOOT_STEP));
-    for (let j = 0; j < k; j++) {
-      const h = g(ax + ((bx - ax) * j) / k, ay + ((by - ay) * j) / k);
-      if (h === null) return null;
-      lo = Math.min(lo, h);
-      hi = Math.max(hi, h);
-    }
-  }
-  return [lo, hi];
-}
-
 /** A circle of `r` m round (x, y) as an outline of 16 corners. */
 function circle(x: number, y: number, r: number): number[] {
   const out: number[] = [];
@@ -409,37 +390,8 @@ export class GeometryWriter {
   }
 }
 
-/** Corners of an oriented box (counterclockwise) in local coordinates. */
-function corners(x: number, y: number, a: number, hl: number, hw: number): number[] {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  return [
-    x - hl * c + hw * s,
-    y - hl * s - hw * c,
-    x + hl * c + hw * s,
-    y + hl * s - hw * c,
-    x + hl * c - hw * s,
-    y + hl * s + hw * c,
-    x - hl * c - hw * s,
-    y - hl * s + hw * c,
-  ];
-}
-
 const dim = (c: readonly [number, number, number], k: number) =>
   [c[0] * k, c[1] * k, c[2] * k] as const;
-
-/** Heights (m) of the drawn ground: lowest and highest under a footprint, or null if unknown. */
-export type GroundAt = (x: number, y: number) => number | null;
-
-function footprintGround(g: GroundAt, cs: number[], x: number, y: number): [number, number] | null {
-  // The corners, every FOOT_STEP m along the walls (WP-2.98a), and the center.
-  const edge = outlineGround(g, cs);
-  if (edge === null) return null;
-  const [lo, hi] = edge;
-  const hc = g(x, y);
-  if (hc === null) return null;
-  return [Math.min(lo, hc), Math.max(hi, hc)];
-}
 
 /** Adds one building at `lod` (Box or Kit). Returns false if its ground is not loaded. */
 export function writeBuilding(
@@ -583,18 +535,6 @@ export function writeBuilding(
   return true;
 }
 
-/** The settlement kit's model for each standalone landmark kind (WP-2.4d), at its size. */
-const LANDMARK_MODELS: Partial<Record<LandmarkKind, { id: string; size: number }>> = {
-  [LandmarkKind.Keep]: { id: 'keep', size: 9.5 },
-  [LandmarkKind.Tower]: { id: 'watchtower', size: 3.7 },
-  [LandmarkKind.Monument]: { id: 'monument', size: 2.5 },
-  [LandmarkKind.Well]: { id: 'well', size: 1.4 },
-  [LandmarkKind.Market]: { id: 'market-stalls', size: 6 },
-  [LandmarkKind.Windmill]: { id: 'windmill', size: 4.4 },
-  [LandmarkKind.Kiln]: { id: 'kiln', size: 4.6 },
-  [LandmarkKind.Crane]: { id: 'crane', size: 4 },
-};
-
 const builtModels = new Map<string, BuiltModel>();
 function kitModel(id: string): BuiltModel {
   let m = builtModels.get(id);
@@ -691,23 +631,6 @@ function modelGrades(m: BuiltModel, t: number, out: number[]): void {
   }
 }
 
-/** The wall kit (WP-2.39): spec ids and the sizes the specs are drawn at (m). */
-const WALL_KIT = {
-  curtain: 'wall-curtain',
-  curtainFar: 'wall-curtain-lod',
-  /** A bay's length, height to the wall walk and thickness in the curtain specs. */
-  bay: [7, 8, 2.4] as const,
-  /** Bay lengths by level (m): kit, boxes, prisms. */
-  bayAt: [0, 30, 14, 7] as const,
-  towers: [
-    { near: 'wall-tower', far: 'wall-tower-lod', size: 4.2 },
-    { near: 'wall-tower-square', far: 'wall-tower-square-lod', size: 4.0 },
-  ],
-  gates: ['wall-gatehouse', 'wall-gatehouse-square'],
-  /** A gatehouse spec's half length along the wall (m). */
-  gateHalf: 7,
-};
-
 /**
  * One section of a town's wall (WP-2.39): its center line cut into bays of the level's
  * length, each the curtain spec stretched to the bay and sheared between the ground at its
@@ -722,40 +645,14 @@ export function writeWallSection(
   lod: Lod,
   ground: GroundAt,
 ): boolean {
-  const p = wall.sections[si]!.points;
   const m = kitModel(lod === Lod.Kit ? WALL_KIT.curtain : WALL_KIT.curtainFar);
   const [B, H, T] = WALL_KIT.bay;
   const sy = wall.height / H;
   const sz = wall.thickness / T;
   const half = wall.thickness / 2;
-  const n = p.length / 2;
   const grades: number[] = [1, 1, 1];
-  for (let i = 0; i + 1 < n; i++) {
-    const ax = p[i * 2]!;
-    const ay = p[i * 2 + 1]!;
-    const bx = p[i * 2 + 2]!;
-    const by = p[i * 2 + 3]!;
-    const L = Math.hypot(bx - ax, by - ay);
-    if (L < 0.2) continue;
-    const fx = (bx - ax) / L;
-    const fy = (by - ay) / L;
-    // Outward, the model's +z: right of the wall's direction.
-    const rx = fy;
-    const ry = -fx;
-    // At a bend inside the section, each side runs on to close the outer corner.
-    const turn = (k: number) => {
-      if (k <= 0 || k >= n - 1) return 0;
-      const a0 = Math.atan2(p[k * 2 + 1]! - p[k * 2 - 1]!, p[k * 2]! - p[k * 2 - 2]!);
-      const a1 = Math.atan2(p[k * 2 + 3]! - p[k * 2 + 1]!, p[k * 2 + 2]! - p[k * 2]!);
-      let d = Math.abs(a1 - a0) % (2 * Math.PI);
-      if (d > Math.PI) d = 2 * Math.PI - d;
-      return Math.min(2.5, half * Math.tan(d / 2) + 0.05);
-    };
-    const e0 = turn(i);
-    const e1 = turn(i + 1);
+  for (const { ax, ay, fx, fy, rx, ry, length: L, lo, span } of wallLegs(wall, si)) {
     const bays = Math.max(1, Math.round(L / WALL_KIT.bayAt[lod]!));
-    const lo = -e0;
-    const span = L + e0 + e1;
     // Ground along the center line at each bay's ends.
     const gs: number[] = [];
     for (let k = 0; k <= bays; k++) {
@@ -903,7 +800,7 @@ export function writeLandmark(
     if (!g) return false;
     const lo = g[1];
     // Turned by a hash of its place, so a row of kilns or mills does not repeat.
-    const angle = ((((l.x * 12.9898 + l.y * 78.233) % 1) + 1) % 1) * 2 * Math.PI;
+    const angle = landmarkAngle(l);
     writeModel(w, kitModel(kit.id), l.x, l.y, angle, scale, h0, h0 - lo + PLINTH[lod]!);
     return true;
   }

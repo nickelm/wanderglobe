@@ -74,6 +74,7 @@ import { SettlementFrame } from '../../../world/settlements/frame';
 import { settlementInput, settlementWorld } from '../../../world/settlements/fromGraph';
 import type { SettlementWorld } from '../../../world/settlements/fromGraph';
 import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/settlements/pack';
+import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
@@ -619,6 +620,31 @@ export class CityLayer {
   /** The packed plan of settlement i, if built (colliders, places, landmarks). */
   plan(i: number): PackedPlan | null {
     return this.plans.get(i)?.plan ?? null;
+  }
+
+  /**
+   * The settlements within `reach` m of `d`, for the obstacle records (WP-2.119): each near the
+   * camera with its plan, null while the planner is at it.
+   */
+  townsNear(d: Readonly<Vec3d>, reach: number): TownPlace[] {
+    const out: TownPlace[] = [];
+    if (!this.enabled || !this.world) return out;
+    const R = this.world.radius;
+    for (const p of this.plans.values()) {
+      const { cx, cy, cz } = p.frame;
+      // The plan's own bounds, or the most its people take up before it is laid out.
+      const own = p.plan
+        ? MASK_CELL *
+          Math.hypot(
+            Math.max(-p.plan.maskX0, p.plan.maskX0 + p.plan.maskNx),
+            Math.max(-p.plan.maskY0, p.plan.maskY0 + p.plan.maskNy),
+          )
+        : this.reach[p.index]! - 2000;
+      const center = new Vec3d(cx, cy, cz);
+      if (center.distanceTo(d) * R > reach + own) continue;
+      out.push({ center, reach: own, plan: p.plan });
+    }
+    return out;
   }
 
   private chunkKey(p: PlanState, ci: number, cj: number): number {
@@ -1327,7 +1353,11 @@ export class CityLayer {
     const groundH = attribute('cityGround', 'float');
     m.positionNode = Fn(() => {
       const p = attribute('position', 'vec3').add(upU.mul(groundH.mul(ex)));
-      const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 6, true);
+      const ap = L.atmosphere.aerialPerspective(
+        modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
+        6,
+        true,
+      );
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);
       return p;
