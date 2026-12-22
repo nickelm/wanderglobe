@@ -452,8 +452,14 @@
   type CoverPaintPart
   DEFAULT_RIG
   type DrawnTiles
+  type Entity
+  EntityLayer
+  type EntityMaterialOptions
+  type EntityOptions
+  EntitySkeleton
   type ForestPaintPart
   type GrassMode
+  IndoorLight
   type InfraLayer
   InfraScene
   type LayerHandle
@@ -468,7 +474,9 @@
   type PathLayer
   PlanetLighting
   QualityGovernor
+  RAMP
   RENDER_SCALES
+  type RampClass
   RenderScaleController
   type RenderScaleSetting
   type RequiredLimits
@@ -487,6 +495,7 @@
   castShadows
   describeAdapter
   drawnGround
+  entityMaterial
   indoorModelMaterial
   isOnWebGpuBackend
   isSoftwareAdapter

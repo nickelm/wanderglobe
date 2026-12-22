@@ -118,8 +118,11 @@ const rendererState = {
 };
 type V3 = Node<'vec3'>;
 
-/** What casts: the switches per kind (`OFF=treeShadows` and the rest). */
-export const SHADOW_CASTERS = ['trees', 'buildings', 'cover', 'walker'] as const;
+/**
+ * What casts: the switches per kind (`OFF=treeShadows` and the rest); `entities` are a game's
+ * figures (entities/entityLayer.ts).
+ */
+export const SHADOW_CASTERS = ['trees', 'buildings', 'cover', 'walker', 'entities'] as const;
 export type ShadowCaster = (typeof SHADOW_CASTERS)[number];
 
 /** Marks a mesh as a caster of the objects' shadow map, of a kind. */
@@ -234,6 +237,7 @@ export class ObjectShadow {
     buildings: true,
     cover: true,
     walker: true,
+    entities: true,
   };
   /** 1 while the map holds this frame's shadows; 0 makes every lookup return 1. */
   readonly on = uniform(0);

@@ -63,6 +63,7 @@ import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { BridgeLayer } from './infra/bridgeLayer';
 import { IndoorLight, TunnelLayer } from './infra/tunnelLayer';
+import { EntityLayer } from './entities';
 import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
 import { InteriorClear } from './infra/portalCells';
@@ -123,6 +124,11 @@ export class WorldScene {
   readonly chase: ChaseCamera;
   /** Characters, mounts and other actors, placed camera-relative by their owners in `beforeDraw`. */
   readonly actors = new Group();
+  /**
+   * A game's figures, rigid or skinned (entities/entityLayer.ts, WP-2.120): given to the layer
+   * once, posed and placed by their owners in `beforeDraw`, culled and placed camera-relative here.
+   */
+  readonly entities = new EntityLayer();
   /**
    * Called each frame once the camera has moved, before drawing, with the eye:
    * where actor owners place their objects camera-relative.
@@ -363,6 +369,7 @@ export class WorldScene {
       this.openings.group,
       this.clouds.group,
       this.actors,
+      this.entities.group,
       this.debugLines.group,
     );
     // Smoke, fire and explosions: one system for every source.
@@ -656,6 +663,12 @@ export class WorldScene {
     // A figure's owner marks it again in `beforeDraw` while it is drawn.
     this.actorLight.active = false;
     this.beforeDraw?.(o.eye);
+    const entityShadows = tiles && this.objectShadows.enabled;
+    this.entities.update(
+      o.eye,
+      { eye: o.eye, forward: o.forward, up: o.up, fovY, aspect: this.camera.aspect },
+      entityShadows ? this.sun : null,
+    );
     // After the owners have moved their sources and fired their events this frame. No wind
     // in a tunnel (as of the last frame's place).
     const w = this.weatherState.wind.value;
@@ -695,6 +708,7 @@ export class WorldScene {
       const boxes = this.tunnels.boxes(o.eye, this.interiorBoxes);
       this.pipeline?.interiors.set(this.interiorBoxes, boxes);
       this.tunnels.lightFigure(this.actorLight, o.eye);
+      this.entities.eachLight((l) => this.tunnels.lightFigure(l, o.eye));
       // Trees and buildings skip tiles outside the frustum.
       const cull = {
         eye: o.eye,
@@ -740,6 +754,7 @@ export class WorldScene {
       this.cellView = null;
       this.pipeline?.interiors.set([], 0);
       this.actorLight.clear();
+      this.entities.eachLight((l) => l.clear());
       this.tunnels.enclosure = this.tunnels.inward = 0;
       this.bridges.group.visible = false;
       this.fieldBoundaries.group.visible = false;
@@ -782,6 +797,7 @@ export class WorldScene {
             this.fieldBoundaries.group,
             this.bridges.group,
             this.actors,
+            this.entities.group,
           ]
         : [],
       {
@@ -929,6 +945,7 @@ export class WorldScene {
     this.lighting.atmosphere.dispose();
     this.precipitation?.dispose();
     this.effects.dispose();
+    this.entities.dispose();
     this.lightning.dispose();
     this.pipeline?.dispose();
   }

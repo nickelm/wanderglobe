@@ -66,8 +66,45 @@ interface OpenedWorld {
 - **World queries** (`query`). Today: `WorldQuery` over the one height function (WP-2.118, below), beside the contract's `HeightService`, `LayeredGround` and line of sight. To build: rays against trees, rocks and structures, which join at `WorldQuery.obstacles` (WP-2.119). No new source of truth: every answer comes from the height function and the layers the renderer draws (Rule 12).
 - **Collision.** Today: `KinematicBody`'s sweep against the layered ground (below); nothing against trees, rocks, bridges, paving or walls. To build: collision against trees, rocks and structures (WP-2.119), read by the body's sweep.
 - **The edit API** (`edits`). To build in phase 3: a writer the historian calls (`addRoad`, `addRuin`, `addMonument`), compiling each into operators of the edit stack, graph entries and props, as a deterministic stage keyed to the seed. The protection layer still wins: no historical edit raises the ground in a river's channel.
-- **Rendering hooks** (`render`). Today a game entity is drawn as the walker is: `placeCameraRelative` and `placePlanetCentered` (Rule 4), `libraryModel` and `modelGeometry`, `litModelMaterial` and `indoorModelMaterial`, `castShadows`, and the chase camera's `ChaseRig`. To build: an `EntityLayer` that draws a game's meshes, rigid or skinned and animated, inside the world's lighting, fog, atmosphere, shadows and level of detail; the game brings the models, the animation state machine and the clips.
+- **Rendering hooks** (`render`). Today: the `EntityLayer` (WP-2.120, below) for a game's figures, rigid or skinned, beside what the walker was drawn with: `placeCameraRelative` and `placePlanetCentered` (Rule 4), `libraryModel` and `modelGeometry`, `litModelMaterial` and `indoorModelMaterial`, `castShadows`, and the chase camera's `ChaseRig`. To build: a crowd drawn as instances from baked poses (P-051, Section 6), when the game needs one.
 - **Events.** `WorldEvents` (WP-2.118, below) emits the day's phases, the weather's changes, thunder a host passes on and ground made ready round a point. A game may still poll `WorldTime` and the calendar, `PlanetLighting` and the weather feed's state.
+
+### A game's figures
+
+`WorldScene.entities` (WP-2.120, P-047, P-051) draws a game's meshes in the world's light. The game brings the meshes, their colors and their animation; the engine places, culls, lights and shadows them. Fog and haze come over them by their depth, as over everything opaque.
+
+```ts
+import { EntitySkeleton, entityMaterial } from '@nickelm/wanderglobe/render';
+
+const material = entityMaterial(view.lighting, { albedo, indoor: 'entity' }); // albedo: a vec3 node, linear RGB
+const skeleton = new EntitySkeleton(65);
+skeleton.bindTo(body); // a SkinnedMesh; several may share the skeleton
+// 16 numbers a bone: model space × inverse bind, column-major. Once before the first frame,
+// since `visible` is the last frame's.
+writePose(skeleton.palette);
+skeleton.commit();
+const entity = view.entities.add(body, {
+  radius: 1.2,
+  height: 0.9,
+  range: 150,
+  indoor: true,
+  forward: 'z',
+});
+
+view.beforeDraw = () => {
+  entity.place(feet, up, forward); // planet-centered, float64
+  if (entity.visible) {
+    writePose(skeleton.palette);
+    skeleton.commit();
+  }
+};
+```
+
+- **The model's frame** is +x forward, +y up, +z to the right, the origin between the feet, or glTF's +z forward with `forward: 'z'`.
+- **`entity.visible` and `entity.distance`** are the last frame's, for the game's own level of detail in animation. An entity out of the frustum counts as visible while its shadow may fall in it. `view.entities.stats` counts the drawn and the culled.
+- **`entityMaterial`** lights the albedo by the painted ramp (`RAMP.figure`, or the class in `ramp`) and, with `indoor`, by a tunnel's light under the rock: `'entity'` takes the light of whichever entity draws, so many share one material. `normal` (world) or `normalLocal` replaces the mesh's normal; `opacity` dissolves the mesh by dithering, which its shadow does not follow (set `entity.castShadows`).
+- **`EntitySkeleton`** has no `Bone` objects. A pose not committed is not uploaded; a committed one is uploaded once, however many meshes and passes draw it.
+- **`entity.refresh()`** after meshes are added to the object; **`entity.remove()`** takes it out and disposes nothing of the game's.
 
 ### The kinematic body
 

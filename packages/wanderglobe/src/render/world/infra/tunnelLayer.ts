@@ -210,22 +210,18 @@ export class IndoorLight {
 }
 
 /**
- * A model material lit as `litModelMaterial` under the sky and by the tunnel's light under the
- * rock (`IndoorLight`), for figures that walk into a bore.
+ * A figure's surface lit as `PlanetLighting.shadeDiffuse` lights it under the sky and by the
+ * tunnel's light under the rock (`IndoorLight`): what `indoorModelMaterial` and the entities'
+ * `entityMaterial` share. `world` is the unit shading normal.
  */
-export function indoorModelMaterial(
+export function indoorDiffuse(
   L: PlanetLighting,
   indoor: IndoorLight,
+  albedo: V3,
+  world: V3,
   ramp?: RampClass,
-): MeshBasicNodeMaterial {
-  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-  // The model's surface: its soft forms and kit material (WP-2.55b, `modelSurface`).
-  const { albedo, normal } = modelSurface();
-  const world = soften(
-    normalWorld as V3,
-    normalize(modelWorldMatrix.mul(vec4(normal, 0)).xyz) as V3,
-  );
-  m.colorNode = Fn(() => {
+): V3 {
+  return Fn(() => {
     const outdoor = L.shadeDiffuse(albedo, world, positionWorld as V3, undefined, ramp).toVar();
     const lit = outdoor.toVar();
     If(indoor.shelter.greaterThan(0), () => {
@@ -241,7 +237,26 @@ export function indoorModelMaterial(
       lit.assign(mix(outdoor, inside, indoor.shelter));
     });
     return lit;
-  })();
+  })() as V3;
+}
+
+/**
+ * A model material lit as `litModelMaterial` under the sky and by the tunnel's light under the
+ * rock (`IndoorLight`), for figures that walk into a bore.
+ */
+export function indoorModelMaterial(
+  L: PlanetLighting,
+  indoor: IndoorLight,
+  ramp?: RampClass,
+): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  // The model's surface: its soft forms and kit material (WP-2.55b, `modelSurface`).
+  const { albedo, normal } = modelSurface();
+  const world = soften(
+    normalWorld as V3,
+    normalize(modelWorldMatrix.mul(vec4(normal, 0)).xyz) as V3,
+  );
+  m.colorNode = indoorDiffuse(L, indoor, albedo, world, ramp);
   return m;
 }
 

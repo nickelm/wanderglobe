@@ -25,6 +25,7 @@ import { localFrame } from '../world/edits/frame';
 import { REFERENCE_TUNING, ReferenceController } from './controller';
 import type { CharacterColumn, CharacterGround, CharacterInput } from './controller';
 import { castShadows } from '../render/world/lighting/objectShadow';
+import type { Entity, EntityLayer } from '../render/world/entities';
 
 /** Turning speed on the keys (rad/s): the reference controller's. */
 export const TURN_RATE = REFERENCE_TUNING.turnRate;
@@ -239,7 +240,7 @@ export class Walker<B extends WalkerBody = ReferenceController> {
 
 /**
  * The walker's model: the `figure-walker` spec as a lit mesh in its soft forms (WP-2.55b; no ink
- * outline, D-287), placed camera-relative.
+ * outline, D-287), placed camera-relative by itself, or by an `EntityLayer` it is given.
  */
 export class WalkerFigure {
   readonly group = new Group();
@@ -249,14 +250,19 @@ export class WalkerFigure {
   private readonly right = new Vector3();
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();
+  /** The figure in the scene's layer, where it was given one (WP-2.120). */
+  readonly entity: Entity | null = null;
 
   /**
    * `indoor`, the scene's `actorLight`, lights the figure by a tunnel's light while it stands
-   * in one (WP-2.36a); without it the figure takes the open air's light everywhere.
+   * in one (WP-2.36a); without it the figure takes the open air's light everywhere. `layer`,
+   * the scene's `entities`, holds the figure and draws it, the same to the pixel; without one
+   * the caller adds `group` to the scene's `actors`. Hide it by `group.visible` either way.
    */
   constructor(
     lighting: PlanetLighting,
     private readonly indoor: IndoorLight | null = null,
+    layer: EntityLayer | null = null,
   ) {
     const geometry = modelGeometry(libraryModel('figure-walker'));
     const lit = new Mesh(
@@ -268,6 +274,13 @@ export class WalkerFigure {
     lit.frustumCulled = false;
     castShadows(lit, 'walker');
     this.group.add(lit);
+    if (layer)
+      this.entity = layer.add(this.group, {
+        radius: 1.2,
+        height: 0.9,
+        castShadows: 'walker',
+        indoor: indoor ?? false,
+      });
   }
 
   /** Places the figure at the walker's feet, facing its heading. */
@@ -276,16 +289,21 @@ export class WalkerFigure {
     // A small bob while moving, on the stride.
     if (walker.speed > 0.05)
       this.feet.addScaled(walker.renderSpot, 0.03 * Math.abs(Math.sin(walker.walked * 4)));
+    const { east, north } = localFrame(walker.renderSpot);
+    const sh = Math.sin(walker.renderHeading);
+    const ch = Math.cos(walker.renderHeading);
+    this.tmp.set(0, 0, 0).addScaled(north, ch).addScaled(east, sh);
+    if (this.entity) {
+      // The layer places it for the frame's eye and finds its light.
+      this.entity.place(this.feet, walker.renderSpot, this.tmp);
+      return;
+    }
     placeCameraRelative(this.group, this.feet, eye);
     if (this.indoor) {
       // Its light is read at its chest.
       this.indoor.at.copy(this.feet).addScaled(walker.renderSpot, 1.1);
       this.indoor.active = true;
     }
-    const { east, north } = localFrame(walker.renderSpot);
-    const sh = Math.sin(walker.renderHeading);
-    const ch = Math.cos(walker.renderHeading);
-    this.tmp.set(0, 0, 0).addScaled(north, ch).addScaled(east, sh);
     this.fwd.set(this.tmp.x, this.tmp.y, this.tmp.z);
     this.up.set(walker.renderSpot.x, walker.renderSpot.y, walker.renderSpot.z);
     // The model frame: +x forward, +y up, +z to the right (x × y).
