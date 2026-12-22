@@ -24,6 +24,7 @@ import {
   SNOW_DEPTH,
   SNOW_DRIFTS,
   SNOW_FINE,
+  SNOW_HOLLOW,
   SNOW_LINE_REACH,
   SNOW_PATCH,
   SOFT_EDGE,
@@ -142,6 +143,8 @@ export interface SnowDepthPoint {
   wrapped: ArrayLike<number>;
   /** The climate texel at `dir` (T sea-level °C, half-range K, moisture, valley floor m). */
   climate: ArrayLike<number>;
+  /** How far the ground lies in a hollow, −1 to 1 (WP-2.15a); 0 without. */
+  hollow?: number;
   /** Habitability at `dir`, 0..1. */
   settled: number;
   /** Meters to the nearest road's edge, if roads are drawn; asked only where there is depth. */
@@ -176,26 +179,33 @@ export function snowDepthAt(p: SnowDepthPoint, s: SnowParams): number {
   const hemisphere = Math.min(1, Math.max(-1, uy * 20));
   const seasonal = Math.cos((s.seasonPhase - WARMEST_PHASE) * 2 * Math.PI) * hemisphere;
   const t0 = c[0]! - elevation * LAPSE_RATE + c[1]! * seasonal + s.temperatureOffset;
-  if (!(t0 < s.detail * 1.5 + SNOW_LINE_REACH)) return 0;
+  if (!(t0 < s.detail * 1.5 + SNOW_LINE_REACH + SNOW_HOLLOW.cold)) return 0;
   const noise = detailNoise(w[0]!, w[1]!, w[2]!) * s.detail;
   // The snow line's shape (WP-2.80), from the drawn normal: its gradient is up − n / cos.
   const R = s.radius ?? 1e6;
+  const open = 1 - Math.max(p.hollow ?? 0, 0) * SNOW_HOLLOW.shade;
   const shift = s.snowLine
     ? s.snowLine *
       snowLineShift(
         [ux * R, uy * R, uz * R],
         [ux, uy, uz],
-        [ux - n.x / cosUp, uy - n.y / cosUp, uz - n.z / cosUp],
+        [(ux - n.x / cosUp) * open, (uy - n.y / cosUp) * open, (uz - n.z / cosUp) * open],
         s.fieldSeed ?? 0,
       )
     : 0;
   const t = t0 + noise * 1.5 + shift;
   const near = s.fineSnow * smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], p.distance);
   // `snowSmooth` with the coarse patches.
-  const cold = smoothstep(0, -5, t);
-  const sticks = 1 - smoothstep(0.55, 1.0, steep);
-  const wetEnough = Math.max(smoothstep(0.03, 0.2, c[2]!), icyOf(p.albedo[0]!, p.albedo[2]!));
-  const x = cold * sticks * wetEnough + noise * SNOW_PATCH * (1 - near * SNOW_FINE.coarseCut);
+  const icy = icyOf(p.albedo[0]!, p.albedo[2]!);
+  const H = (p.hollow ?? 0) * (1 - icy);
+  const cold = smoothstep(0, -5, t - H * SNOW_HOLLOW.cold);
+  const sticks = 1 - smoothstep(0.55, 1.0, steep * (1 - Math.max(H, 0) * SNOW_HOLLOW.hold));
+  const wetEnough = Math.max(smoothstep(0.03, 0.2, c[2]!), icy);
+  const wind = smoothstep(SNOW_HOLLOW.steep[0], SNOW_HOLLOW.steep[1], steep);
+  const x =
+    cold * sticks * wetEnough +
+    Math.min(H, 0) * SNOW_HOLLOW.scour * wind +
+    noise * SNOW_PATCH * (1 - near * SNOW_FINE.coarseCut);
   const cover = smoothstep(SNOW_DEPTH.taper[0], SNOW_DEPTH.taper[1], x);
   if (!(cover > 0)) return 0;
   const gentle = smoothstep(SNOW_DEPTH.gentle[0], SNOW_DEPTH.gentle[1], steep);

@@ -23,6 +23,7 @@ import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
 import { TILE_SEGMENTS } from './quadtree';
 import type { TileMeshData } from './tileMesh';
+import { hollowSteps, packHollow } from '../../../world/groundHollow';
 import { toHalf } from '../../../world/gpu/tileSynth';
 
 /** Vertices per grid edge, and per grid. */
@@ -83,7 +84,7 @@ export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
   [6, 1], // color
   [7, 0],
   [7, 1],
-  [8, 0], // landform: aridity, glaciation, farmland
+  [8, 0], // landform: aridity, glaciation, farmland with the hollows (packHollow, WP-2.15a)
   [8, 1],
   [4, 1],
 ];
@@ -267,6 +268,7 @@ export function packCutVertices(m: TileMeshData): Uint32Array {
       x[10 + c] = m.color[v * 3 + c]!;
       x[13 + c] = m.landform[v * 3 + c]!;
     }
+    x[15] = packHollow(x[15]!, hollowSteps(m.hollow[v * 2]!), hollowSteps(m.hollow[v * 2 + 1]!));
     packCutVertex(x, out, v * CUT_VERTEX_WORDS);
     packCutNormals(m.normal, m.parentNormal, out, v * CUT_VERTEX_WORDS, v * 3, v * 3);
     out[v * CUT_VERTEX_WORDS + CUT_STRATA] = m.strata[v]!;

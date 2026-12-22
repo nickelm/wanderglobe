@@ -76,7 +76,7 @@ const dirAt = (x: number, y: number) =>
     (KEY.x * TILE_TEXELS + x) / (64 * TILE_TEXELS),
     (KEY.y * TILE_TEXELS + y) / (64 * TILE_TEXELS),
   );
-const sample = (): StampSample => ({ h: 0, g: new Vec3d(), dug: 0, laid: 0 });
+const sample = (): StampSample => ({ h: 0, g: new Vec3d(), dug: 0, laid: 0, hollow: 0 });
 const words = (l: StampList) => [...(packStamps(l, [{ dir: dirAt(128, 128) }], R, 0) ?? [])];
 
 describe('the fine relief’s gullies and talus fans', () => {
@@ -218,6 +218,34 @@ describe('the fine relief’s gullies and talus fans', () => {
       }
       expect(seen).toBeGreaterThan(100);
     }
+  });
+
+  it('give the snow one hollow at every level, past the walls too', () => {
+    const w = relief().stamps!;
+    const d = ground(hill(0.3));
+    const out = sample();
+    let seen = 0;
+    let lip = 0;
+    for (const g of w.all(d).gullies.slice(0, 80))
+      for (const s of [0.3, 0.6, 0.8])
+        for (let y = -45; y <= 45; y += 5) {
+          const p = g.at
+            .clone()
+            .addScaled(g.along, (s * g.length) / R)
+            .addScaled(g.across, y / R)
+            .normalize();
+          const at = [9, 10, 11, 12].map((level) => {
+            const spacing = 3 * 2 ** (12 - level);
+            const l = w.near(d, tileForDirection(p, level), spacing);
+            stampsAt(l, p, R, 0, new Vec3d(), spacing, SCALE, out);
+            return out.hollow;
+          });
+          expect(Math.max(...at) - Math.min(...at)).toBeLessThan(1e-9);
+          if (at[3]! > 0) seen++;
+          if (at[3]! > 0.05 && out.dug === 0) lip++;
+        }
+    expect(seen).toBeGreaterThan(1000);
+    expect(lip).toBeGreaterThan(100);
   });
 
   it('end inside their data tile, the 40 m a deformation moves the ground included', () => {

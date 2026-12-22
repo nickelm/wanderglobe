@@ -6,6 +6,7 @@
  * vertices two tiles share (same level, a coarser neighbor's surface, a face seam) come out the
  * same to the bit.
  */
+import { unpackHollow } from '../../src/world/groundHollow';
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../src/core/coords';
 import type { CubeFace, CubeFaceUv } from '../../src/core/coords';
@@ -506,8 +507,14 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       );
       // The forest, its edge and the landform masks: float32 rounding, but where a vertex
       // lies within a centimeter of a margin's edge.
-      for (const c of [3, 4, 13, 14, 15])
+      for (const c of [3, 4, 13, 14])
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} ${c}`).toBeLessThan(2e-3);
+      // The farmable bit, and the hollows in whole steps (WP-2.15a): where float32 rounds one
+      // the other way, a step apart.
+      const [a, b] = [unpackHollow(slot[o + 15]!), unpackHollow(cpu[o + 15]!)];
+      expect(a.farm, `${where} farmable`).toBe(b.farm);
+      expect(Math.abs(a.own - b.own), `${where} hollow`).toBeLessThan(0.07);
+      expect(Math.abs(a.parent - b.parent), `${where} parent's hollow`).toBeLessThan(0.07);
       for (const c of [10, 11, 12])
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} color`).toBeLessThan(2e-3);
       // Slopes from float32 heights of thousands of meters, differenced a sample apart (0.75 m
@@ -716,7 +723,14 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         const was = buildTileMesh(
           t,
           { data: data!, parentData: null },
-          { radius: R, reliefScale: params.reliefScale, mode: 'biome', detail, lakeShore: true, edits: bare },
+          {
+            radius: R,
+            reliefScale: params.reliefScale,
+            mode: 'biome',
+            detail,
+            lakeShore: true,
+            edits: bare,
+          },
         );
         for (let v = 0; v < CUT_VERTICES; v++)
           if (Math.abs(m.height[v]! - was.height[v]!) > 0.2) moved++;

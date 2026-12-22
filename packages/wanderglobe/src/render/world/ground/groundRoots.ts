@@ -23,7 +23,9 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import type { BandSample, FineRelief, GroundBand } from '../../../world/fineRelief';
 import type { TileData } from '../../../world/gpu/tileSynth';
+import { hollowAt, hollowSteps, packHollow } from '../../../world/groundHollow';
 import { dataGradient } from '../../../world/tileSurface';
+import { farmNode, hollowNode } from '../../common/hollowNode';
 import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
 import {
   colorFor,
@@ -159,7 +161,7 @@ export function groundFacts(
   // The slope as the finest tiles' vertices take it: the data's graded height a sample of
   // their level each way, without the render detail (tileMesh.ts), so rock and snow fall
   // where the terrain draws them.
-  const step = 2 ** (dk.level - t.level);
+  const reach = 2 ** (dk.level - t.level);
   const stamp = stampAt(d, tile, opts, R, mx, my, cuv.u, cuv.v);
   const span = TILE_TEXELS << dk.level;
   const graded = tile.grade;
@@ -174,14 +176,14 @@ export function groundFacts(
     if (raw > 0) raw += low;
     return graded ? graded(out, raw) : raw;
   };
-  const m = step * vertexSpacing(dk.level, R) * (TILE_SEGMENTS / TILE_TEXELS);
+  const m = reach * vertexSpacing(dk.level, R) * (TILE_SEGMENTS / TILE_TEXELS);
   const [l0, lu, lv] = stamp ? [stamp.low, stamp.lowU * m, stamp.lowV * m] : [0, 0, 0];
-  const hu1 = at(fx + step, fy, l0 + lu, e1);
-  const gu = hu1 - at(fx - step, fy, l0 - lu, e0);
+  const hu1 = at(fx + reach, fy, l0 + lu, e1);
+  const gu = hu1 - at(fx - reach, fy, l0 - lu, e0);
   tu.copy(e1).sub(e0);
   const du = Math.max(tu.length() * R, 1e-6);
-  const hv1 = at(fx, fy + step, l0 + lv, e1);
-  const gv = hv1 - at(fx, fy - step, l0 - lv, e0);
+  const hv1 = at(fx, fy + reach, l0 + lv, e1);
+  const gv = hv1 - at(fx, fy - reach, l0 - lv, e0);
   tv.copy(e1).sub(e0);
   const dv = Math.max(tv.length() * R, 1e-6);
   tu.normalize();
@@ -211,11 +213,19 @@ export function groundFacts(
     ],
     k * 4,
   );
+  // How far it lies in a hollow (groundHollow.ts), packed beside the farmable bit as in a slot.
+  const far = Math.min(cuv.u, cuv.v, 1 - cuv.u, 1 - cuv.v);
+  const edge = far * (TILE_TEXELS << dk.level);
+  const dug = stamp ? stampsOf!.reader!.stamp.hollow : 0;
   landform.set(
     [
       ((mat >>> 17) & 15) / 15,
       ((mat >>> 21) & 7) / 7,
-      FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0,
+      packHollow(
+        FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0,
+        hollowSteps(hollowAt(tile.data, mx, my, dug, edge)),
+        0,
+      ),
       hab,
     ],
     k * 4,
@@ -247,6 +257,9 @@ export function groundRootNode(
   const S = at('slope').toVar();
   const W = at('wrapped').toVar();
   const up = normalize(U.xyz).toVar();
+  // The farmable bit and the hollow (`packHollow`).
+  const packed = Lf.z.toVar() as unknown as F;
+  const hollow = hollowNode(packed);
   const rel = P.xyz.add(offset).toVar();
   const planet = L.planetPosition(rel as V3);
   const distance = length(rel).toVar();
@@ -260,7 +273,8 @@ export function groundRootNode(
       climate: clim as V4,
       wrapped: W.xyz as V3,
       forest: C.w as F,
-      landform: Lf.xyz as V3,
+      landform: vec3(Lf.xy, farmNode(packed)) as V3,
+      hollow: hollow as F,
       settled: Lf.w as F,
       fieldPoint: normalize(planet).mul(radius) as V3,
       distance: distance as F,

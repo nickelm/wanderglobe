@@ -41,6 +41,7 @@ import {
   vertexIndex,
   wgslFn,
 } from 'three/tsl';
+import { farmNode, hollowNode } from '../../common/hollowNode';
 import {
   CUT_CANON_WGSL,
   CUT_DIR_WGSL,
@@ -81,6 +82,8 @@ export interface TerrainInputs {
   normal: V3;
   color: V3;
   landform: V3;
+  /** How far the ground lies in a hollow, −1 (a rib) to 1 (groundHollow.ts, WP-2.15a). */
+  hollow: F;
   /**
    * The rock at the drawn surface (WP-2.74, D-419): the stratigraphic coordinate s (m, smooth;
    * morphed with the position) and the rock code (flat: 0 none, the domain + 1, or
@@ -124,6 +127,8 @@ export interface LiftPoint {
   normal: V3;
   color: V3;
   wrapped: V3;
+  /** How far it lies in a hollow, −1 to 1 (WP-2.15a). */
+  hollow: F;
   roadStart: F;
   roadCount: F;
   /** The level the point's vertex is drawn at: the tile's, or its parent's while it morphs. */
@@ -176,6 +181,8 @@ export function meshInputs(prefix: string): TerrainInputs {
     normal: up.sub(slope).normalize() as V3,
     color: attribute('color', 'vec3') as V3,
     landform: attribute('landform', 'vec3') as V3,
+    // A mesh per tile (CDLOD=0) draws the snow without the hollows.
+    hollow: float(0) as F,
     strata: vec2(
       attribute('strata', 'vec2').x,
       varying(attribute('strata', 'vec2').y, `${prefix}Code`).setInterpolation(
@@ -308,7 +315,6 @@ export function cutInputs(
     const local = cutLocal(c.x, c.y, c.z, n, vec2(anchor.x, anchor.y)) as unknown as V3;
     return { at: rel.xyz.add(local) as V3, dir: cutDir(c.x, c.y, c.z, n) as unknown as V3 };
   };
-  const up = varying(point(i, j).dir, `${prefix}Up`) as V3;
   const wrapped = varyingProperty('vec3', `${prefix}Wrapped`) as V3;
   const vec = (k: number) => vec3(here(k), here(k + 1), here(k + 2));
   // The smooth normals (CUT_NORMALS; WP-2.42): the vertex's own, morphed toward the parent
@@ -327,6 +333,19 @@ export function cutInputs(
     mix(target, normalOf(vid, 0), morphAt).normalize(),
     `${prefix}Normal`,
   ) as V3;
+  // How far the ground lies in a hollow (groundHollow.ts), beside the farmable bit in the
+  // landform's third value: whole numbers a half float holds exactly. It morphs as the heights do.
+  const hollowOf = (v: I, parent: number): F =>
+    hollowNode(datum(v, CUT_LAYOUT.landform + 2), parent === 1);
+  const hollowMorphed = mix(
+    hollowOf(sources.y.mul(CUT_EDGE).add(sources.x) as I, 1)
+      .add(hollowOf(sources.w.mul(CUT_EDGE).add(sources.z) as I, 1))
+      .mul(0.5),
+    hollowOf(vid, 0),
+    morphAt,
+  );
+  const upHollow = varying(vec4(point(i, j).dir, hollowMorphed), `${prefix}Up`) as V4;
+  const up = upHollow.xyz as V3;
   // The slope and the canopy's edge in one varying: a pipeline has 16 locations between stages.
   const slopeEdge = varying(
     vec4(
@@ -357,7 +376,15 @@ export function cutInputs(
     morphAt,
   );
   // One varying with the landform masks, one flat with the morph: 16 locations between stages.
-  const landformS = varying(vec4(vec(CUT_LAYOUT.landform), sMorphed), `${prefix}Landform`) as V4;
+  const landformS = varying(
+    vec4(
+      here(CUT_LAYOUT.landform),
+      here(CUT_LAYOUT.landform + 1),
+      farmNode(here(CUT_LAYOUT.landform + 2)),
+      sMorphed,
+    ),
+    `${prefix}Landform`,
+  ) as V4;
   // The rock code, and the other code among the eight grid neighbors (WP-2.88, D-450): the
   // highest that differs, else the lowest, else its own. A triangle's vertices are all
   // neighbors of its first, so a triangle of two codes holds the first's code and this one.
@@ -423,6 +450,7 @@ export function cutInputs(
           normal: normalOf(v, parent) as V3,
           color: colorAt(v),
           wrapped: origin.add(at.sub(rel)) as V3,
+          hollow: hollowOf(v, parent),
           roadStart: ranges.z as F,
           roadCount: ranges.w as F,
           level: (parent ? level.sub(1) : level) as Node<'int'>,
@@ -450,6 +478,7 @@ export function cutInputs(
     // The color with the vertex's rock code (one location; WP-2.88).
     color: colorCode.xyz as V3,
     landform: landformS.xyz as V3,
+    hollow: upHollow.w as F,
     strata: vec2(landformS.w, morphCode.y) as unknown as Node<'vec2'>,
     contact: vec2(morphCode.z, colorCode.w) as unknown as Node<'vec2'>,
     tile: flat(key, 'Tile'),

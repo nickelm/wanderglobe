@@ -998,6 +998,7 @@ export class TerrainRenderer {
         normal: q.normal,
         albedo: q.color,
         wrapped: q.wrapped,
+        hollow: q.hollow,
         climate: this.climate.sample(q.dir),
         settled: this.habitability.sample(q.dir),
         roadGap: () => roads.gap(q.dir, q.roadStart, q.roadCount),
@@ -1247,6 +1248,7 @@ export class TerrainRenderer {
           wrapped,
           forest: surfaceAttr.w,
           landform: inputs.landform,
+          hollow: inputs.hollow,
           strata: inputs.strata,
           contact: inputs.contact,
           settled: this.habitability.sample(radial),
@@ -2825,10 +2827,39 @@ export class TerrainRenderer {
         albedo: this.albedoAt(u, height),
         wrapped: [wrapWave(pos.x), wrapWave(pos.y), wrapWave(pos.z)],
         climate: this.climate.sampleAt(u, this.snowScratch.climate),
+        hollow: this.hollowAt(u),
         settled: infra ? habitabilityAt(infra.habitability, infra.habitabilityResolution, u) : 0,
         roadGap: () => this.roadGapAt(u),
       },
       s,
+    );
+  }
+
+  /** The finest tile's surface `hollowAt` read last. */
+  private hollowOf: { key: string; data: TileData; version: number; at: SurfaceSampler } | null =
+    null;
+
+  /** How far the ground lies in a hollow at a direction, as the finest vertices hold it. */
+  private hollowAt(dir: Readonly<Vec3d>): number {
+    const opts = this.meshOptions();
+    const t = tileForDirection(dir, MAX_TILE_LEVEL);
+    const data = this.data.get(dataTileFor(t));
+    if (!opts || !data) return 0;
+    const key = tileKeyString(t);
+    const o = this.hollowOf;
+    if (!o || o.key !== key || o.data !== data || o.version !== this.liftVersion)
+      this.hollowOf = {
+        key,
+        data,
+        version: this.liftVersion,
+        at: surfaceSampler(t, t.level, data, opts),
+      };
+    const uv = directionToCubeFace(dir);
+    const n = 1 << t.level;
+    return this.hollowOf!.at.hollow(
+      (uv.u * n - t.x) * TILE_TEXELS,
+      (uv.v * n - t.y) * TILE_TEXELS,
+      dir,
     );
   }
 

@@ -1160,7 +1160,7 @@ export class GroundBand {
   private readonly tv = new Vec3d();
   private readonly G = new Vec3d();
   /** The stamps at the last point read. */
-  readonly stamp: StampSample = { h: 0, g: new Vec3d(), dug: 0, laid: 0 };
+  readonly stamp: StampSample = { h: 0, g: new Vec3d(), dug: 0, laid: 0, hollow: 0 };
 
   constructor(
     private readonly world: FineRelief,

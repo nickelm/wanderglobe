@@ -273,8 +273,8 @@ it('shows the stamps', async () => {
   const epochDay = (226 / 365) * year + (kept.continentNorth ? 0 : year / 2);
   const dayOf = (part: number) =>
     Math.floor((((VERNAL_EQUINOX_DAY + part * year - epochDay) % year) + year) % year);
-  // The snow's views (WP-2.15a, D-248): the gullies again on the day whose air stands at −1 °C at
-  // the gully, so the snow line crosses the slope; past the year's range the rest is an offset.
+  // The snow's views (WP-2.15a, D-248): the gullies again on the day whose air stands at 1 °C at
+  // the gully, so a hollow is under the snow line and a rib over it; past the year's range the rest is an offset.
   const { testGpu } = await import('../tests/gpu/device');
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
@@ -310,31 +310,27 @@ it('shows the stamps', async () => {
     }
     return true;
   };
+  const AIR = 1;
   const snowSeed = canopySeed(params.seed);
   const snowDay = (at: Vec3d, ground: (p: Vec3d) => number, morning: boolean) => {
     const height = ground(at);
     const c = climate.sampleAt(at);
     const floor = Math.max(0, c[3]!);
     const elevation = Math.min(height, floor) / params.reliefScale + Math.max(0, height - floor);
-    // The snow line's own shift there (its noise and the slope's exposure).
-    const N0 = new Vec3d(0, 1, 0).addScaled(at, -at.y).normalize();
-    const E0 = N0.clone().cross(at);
-    const up = new Vec3d()
-      .addScaled(E0, (ground(move(at, 60, 0)) - ground(move(at, -60, 0))) / 120)
-      .addScaled(N0, (ground(move(at, 0, 60)) - ground(move(at, 0, -60))) / 120);
+    // The snow line's own shift there, on ground turned neither to the sun nor from it.
     const shift = snowLineShift(
       [at.x * R, at.y * R, at.z * R],
       [at.x, at.y, at.z],
-      [up.x, up.y, up.z],
+      [0, 0, 0],
       snowSeed,
     );
     let best = { part: 0, t: 0, cost: Infinity };
     for (let part = 0; part < 1; part += 0.01) {
       const t = surfaceTemperature(c[0]!, c[1]!, elevation, at.y, part) + shift;
-      const cost = Math.abs(t + 1) + (lit(at, height, sunAt(at, part, morning)) ? 0 : 100);
+      const cost = Math.abs(t - AIR) + (lit(at, height, sunAt(at, part, morning)) ? 0 : 100);
       if (cost < best.cost) best = { part, t, cost };
     }
-    const off = -1 - best.t;
+    const off = AIR - best.t;
     return { day: dayOf(best.part), tempOffset: Math.abs(off) < 0.5 ? 0 : Number(off.toFixed(1)) };
   };
   const shots: unknown[] = [];

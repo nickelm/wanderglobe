@@ -123,6 +123,8 @@ export interface LandInputs {
   forest?: F;
   /** Landform masks: aridity and glaciation, 0..1, and farmable biome, 0..1. */
   landform?: V3;
+  /** How far the ground lies in a hollow, −1 (a rib) to 1 (WP-2.15a, `SNOW_HOLLOW`); 0 without. */
+  hollow?: F;
   /** The world graph's habitability, 0..1: farmland lies on settled land. */
   settled?: F;
   /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
@@ -160,6 +162,8 @@ export interface SnowDepthInputs {
   wrapped: V3;
   /** The climate texture's sample at `dir`. */
   climate: V4;
+  /** How far the ground lies in a hollow, −1 to 1 (WP-2.15a); 0 without. */
+  hollow?: F;
   /** The world graph's habitability at `dir`, 0..1: no depth on settled land. */
   settled: F;
   /** Meters from the point to the nearest road's edge (`RoadShading.gap`), if roads are drawn. */
@@ -337,6 +341,26 @@ export const SNOW_LIP = {
   shadowColor: [0.5, 0.62, 0.9],
   shadowStrength: 0.7,
 } as const;
+
+/**
+ * The snow and the ground's hollows (WP-2.15a, D-248; `GROUND_HOLLOW`, world/groundHollow.ts): in
+ * a whole hollow the snow's decision reads the air `cold` °C colder, so gullies hold snow below
+ * the snow line, and the ground `hold` (a share) less steep; on a rib it reads it warmer by as
+ * much, and the wind takes up to `scour` of the decision on slopes from `steep[0]` to `steep[1]`.
+ * A gully's walls shade its bed, so a whole hollow keeps only 1 − `shade` of its slope's exposure
+ * (WP-2.80): the snow fills the gully rather than the one flank turned from the sun.
+ * The value is the place's at every level of detail, so nothing moves as the levels change.
+ */
+export const SNOW_HOLLOW = {
+  cold: 5,
+  hold: 0.5,
+  shade: 0.8,
+  scour: 0.95,
+  steep: [0.1, 0.4],
+} as const;
+
+/** What a hollow keeps of its slope's exposure to the sun. */
+const openToSun = (hollow: F): F => float(1).sub(max(hollow, 0).mul(SNOW_HOLLOW.shade)) as F;
 
 /**
  * Snow's depth near the camera (WP-2.45, D-249): the drawn surface rises where snow lies, in the
@@ -893,8 +917,9 @@ export class LandShading {
     patch: F = float(0) as F,
     edge: CoverEdge = PLAIN_EDGE,
     icy: F = float(0) as F,
+    hollow?: F,
   ): F {
-    const x = this.snowSmooth(t, steep, moisture, icy).add(patch).add(edge.rag) as F;
+    const x = this.snowSmooth(t, steep, moisture, icy, hollow).add(patch).add(edge.rag) as F;
     return this.softEdge(x, 0.5, SOFT_EDGE.thin, edge);
   }
 
@@ -903,24 +928,32 @@ export class LandShading {
    * `snowLineShift` in world/snowLine.ts): the slope's exposure and the low-frequency noise;
    * without a slope (a tree's crown), the noise alone.
    */
-  snowLineShift(i: { up: V3; slope?: V3 | null; fieldPoint?: V3 }): F {
+  snowLineShift(i: { up: V3; slope?: V3 | null; fieldPoint?: V3; hollow?: F }): F {
+    const open = i.hollow ? openToSun(i.hollow) : float(1);
     return snowLineShiftNode(
       (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
       i.up,
-      i.slope ?? null,
+      i.slope ? (i.slope.mul(open) as V3) : null,
       this.fieldSeed as unknown as Node<'uint'>,
     );
   }
 
   /** Snow's smooth cover 0..1 (`snowCover`'s decision without its patches or edge). */
-  snowSmooth(t: F, steep: F, moisture: F, icy: F = float(0) as F): F {
+  snowSmooth(t0: F, steep0: F, moisture: F, icy: F = float(0) as F, hollow?: F): F {
+    // Hollows hold snow and ribs lose it (`SNOW_HOLLOW`); the ice sheet's firn lies over both.
+    const H = hollow ? hollow.mul(float(1).sub(icy)) : null;
+    const t = H ? t0.sub(H.mul(SNOW_HOLLOW.cold)) : t0;
+    const steep = H ? steep0.mul(float(1).sub(max(H, 0).mul(SNOW_HOLLOW.hold))) : steep0;
     const cold = smoothstep(0, -5, t);
     // Snow slides off faces steeper than about 30–45°: high ranges show rock.
     const sticks = float(1).sub(smoothstep(0.55, 1.0, steep));
     // A desert's ground stays bare, but the ice sheet is snow however dry its air: firn over
     // the ice, which never melts (WP-2.44, D-247).
     const wetEnough = max(smoothstep(0.03, 0.2, moisture), icy);
-    return cold.mul(sticks).mul(wetEnough) as F;
+    const x = cold.mul(sticks).mul(wetEnough);
+    if (!H) return x as F;
+    const wind = smoothstep(SNOW_HOLLOW.steep[0], SNOW_HOLLOW.steep[1], steep0);
+    return x.sub(min(H, 0).negate().mul(SNOW_HOLLOW.scour).mul(wind)) as F;
   }
 
   /**
@@ -1102,11 +1135,12 @@ export class LandShading {
       const t0 = this.surfaceTemperature(i.climate, i.height, up).toVar();
       // Snow needs the temperature under 0 °C after the noise's ±1.5 °C: skip the rest where it
       // cannot be (most of the world, and three evaluations a vertex).
-      If(t0.lessThan(this.detail.mul(1.5).add(SNOW_LINE_REACH)), () => {
+      const reach = SNOW_LINE_REACH + (i.hollow ? SNOW_HOLLOW.cold : 0);
+      If(t0.lessThan(this.detail.mul(1.5).add(reach)), () => {
         // The detail noise unfaded: within the depth's range its cells span many pixels.
         const noise = this.detailNoise(i.wrapped, float(1) as F).mul(this.detail);
         // The snow line's shape (WP-2.80), from the drawn normal as the fragment's from its slope.
-        const gradient = up.sub(i.normal.div(cosUp));
+        const gradient = up.sub(i.normal.div(cosUp)).mul(i.hollow ? openToSun(i.hollow) : 1);
         const shift = snowLineShiftNode(
           up.mul(this.radius) as V3,
           up as V3,
@@ -1117,9 +1151,13 @@ export class LandShading {
         const near = this.fineSnow.mul(
           smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance),
         );
-        const x = this.snowSmooth(t as F, steep as F, i.climate.z as F, this.icyOf(i.albedo)).add(
-          noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))),
-        );
+        const x = this.snowSmooth(
+          t as F,
+          steep as F,
+          i.climate.z as F,
+          this.icyOf(i.albedo),
+          i.hollow,
+        ).add(noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))));
         const cover = smoothstep(SNOW_DEPTH.taper[0], SNOW_DEPTH.taper[1], x);
         If(cover.greaterThan(0), () => {
           const gentle = smoothstep(SNOW_DEPTH.gentle[0], SNOW_DEPTH.gentle[1], steep);
@@ -1452,7 +1490,11 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance))
       .mul(this.enabled)
       .toVar();
-    const coldWet = smoothstep(1, -3, tSnow)
+    // Colder in a hollow for the fine terms and the drifts too (`snowSmooth` shifts its own).
+    const tHere = i.hollow
+      ? (tSnow.sub(i.hollow.mul(SNOW_HOLLOW.cold).mul(float(1).sub(icy))) as unknown as F)
+      : (tSnow as unknown as F);
+    const coldWet = smoothstep(1, -3, tHere)
       .mul(max(smoothstep(0.03, 0.2, moisture), icy))
       .toVar();
     const fine = this.snowFineTerms(
@@ -1468,7 +1510,7 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.leeSteep[0], SNOW_FINE.leeSteep[1], steep))
       .mul(coldWet)
       .mul(near.mul(SNOW_FINE.lee));
-    const smooth = this.snowSmooth(tSnow, steep as unknown as F, moisture, icy as F);
+    const smooth = this.snowSmooth(tSnow, steep as unknown as F, moisture, icy as F, i.hollow);
     const patch = noise
       .mul(SNOW_PATCH)
       .mul(float(1).sub(near.mul(SNOW_FINE.coarseCut)))
@@ -1505,7 +1547,7 @@ export class LandShading {
     });
     const hollow = float(0).toVar();
     const drift = vec3(0).toVar();
-    If(tSnow.lessThan(0.5).or(icy.greaterThan(0)), () => {
+    If(tHere.lessThan(0.5).or(icy.greaterThan(0)), () => {
       const d = this.driftField(i.wrapped, meters as unknown as F);
       hollow.assign(d.height.mul(soft));
       drift.assign(d.gradient);
@@ -1658,6 +1700,7 @@ export class LandShading {
       patch as unknown as F,
       snowEdge,
       icy as unknown as F,
+      i.hollow,
     )
       .mul(float(1).sub(evergreen.mul(0.6)))
       .mul(float(1).sub(knobRock))

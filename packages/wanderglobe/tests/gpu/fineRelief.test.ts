@@ -3,6 +3,7 @@
  * twin within a centimeter at levels 10 to 12, in both edit walks, over every kind the test world
  * has; the band in the normals; the tiles' shared edges; and the ground without it unchanged.
  */
+import { unpackHollow } from '../../src/world/groundHollow';
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection } from '../../src/core/coords';
 import type { CubeFace } from '../../src/core/coords';
@@ -190,6 +191,9 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     };
   }
 
+  /** The hollows compared, those a step apart and the largest. */
+  const hollows = { count: 0, apart: 0, most: 0 };
+
   /** The most the two differ: heights (m), the parent's, and the normals (radians). */
   function apart(cpu: Uint32Array, gpuWords: Uint32Array): [number, number, number] {
     let height = 0;
@@ -204,6 +208,14 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       // The shading's slope (half floats, by its own size), in the angle's place.
       const steep = 1 + Math.hypot(a[7]!, a[8]!, a[9]!);
       for (let k = 7; k < 10; k++) angle = Math.max(angle, Math.abs(a[k]! - b[k]!) / steep);
+      // What the snow keeps to: float32 may round one of its steps the other way.
+      const [ha, hb] = [unpackHollow(a[15]!), unpackHollow(b[15]!)];
+      expect(hb.farm).toBe(ha.farm);
+      expect(Math.abs(hb.own - ha.own), 'hollow').toBeLessThan(0.07);
+      expect(Math.abs(hb.parent - ha.parent), 'hollow of the parent').toBeLessThan(0.07);
+      if (ha.own !== hb.own) hollows.apart++;
+      hollows.most = Math.max(hollows.most, Math.abs(ha.own));
+      hollows.count++;
       const [n0, p0] = unpackCutNormals(cpu, o);
       const [n1, p1] = unpackCutNormals(gpuWords, o);
       angle = Math.max(
@@ -254,6 +266,11 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       }
     }
     console.log(`${gullies} gullies and ${fans} fans, the ground moved up to ${most.toFixed(1)} m`);
+    console.log(
+      `hollows: ${hollows.apart} of ${hollows.count} a step apart, up to ${hollows.most}`,
+    );
+    expect(hollows.most).toBeGreaterThan(0.6);
+    expect(hollows.apart).toBeLessThan(hollows.count / 200);
     expect(gullies).toBeGreaterThan(1);
     expect(fans).toBeGreaterThan(1);
     expect(most).toBeGreaterThan(3);

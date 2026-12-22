@@ -58,6 +58,7 @@ import {
   detailOctaves,
   renderDetailBands,
 } from '../../../world/tileSurface';
+import { GROUND_HOLLOW, hollowAt, hollowSteps } from '../../../world/groundHollow';
 import { fineHigh } from '../../../world/fineRelief';
 import type { BandSample, FineRelief } from '../../../world/fineRelief';
 import type { DetailBands } from '../../../world/tileSurface';
@@ -128,6 +129,8 @@ export interface TileMeshData {
    * and 1 where the biome is farmable, 0 elsewhere and in debug views.
    */
   landform: Float32Array;
+  /** Per vertex how far it lies in a hollow, −1 to 1, and its parent's (groundHollow.ts). */
+  hollow: Float32Array;
   /**
    * The strata word per vertex (tileSynth.ts, `encodeStrata`; WP-2.74): the stratigraphic
    * coordinate at the drawn surface (`strataAt`) and the nearest sample's rock code.
@@ -759,8 +762,22 @@ export function surfaceSampler(
         return grade(dir, h, bands.high);
       }
     : surface;
+  const hollow = (sx: number, sy: number, dir: Readonly<Vec3d>): number => {
+    if (level < GROUND_HOLLOW.minLevel) return 0;
+    const ws = warpAt(sx, sy, dir);
+    const fx = ox + (sx + ws.dx) * scale;
+    const fy = oy + (sy + ws.dy) * scale;
+    const h = dataHeight(src, fx, fy);
+    if (h <= 0) return 0;
+    if (band?.list) fine!(sx, sy, dir, h);
+    const gx = t.x * TILE_TEXELS + sx;
+    const gy = t.y * TILE_TEXELS + sy;
+    const edge = Math.min(gx, gy, n - gx, n - gy) * scale;
+    return hollowSteps(hollowAt(src, fx, fy, band?.stamp.hollow ?? 0, edge)) / GROUND_HOLLOW.steps;
+  };
   return Object.assign(out, {
     relief: reliefAt,
+    hollow,
     high: () => bands.high,
     fine,
     kinds: band?.band?.kinds ?? null,
@@ -781,6 +798,8 @@ export type SurfaceSampler = ((
 ) => number) & {
   relief: (sx: number, sy: number) => number;
   high: () => number;
+  /** How far a point lies in a hollow, −1 to 1, as its vertices hold it (groundHollow.ts). */
+  hollow: (sx: number, sy: number, dir: Readonly<Vec3d>) => number;
   /** The fine relief at a point (a value reused by the next call); null where none is drawn. */
   fine: ((sx: number, sy: number, dir: Readonly<Vec3d>) => BandSample) | null;
   /** The kinds' weights (`FINE_KINDS`) at the last point it was read at. */
@@ -962,6 +981,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const color = new Float32Array(n3);
   const forest = new Float32Array(TILE_VERTEX_COUNT);
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
+  const hollow = new Float32Array(TILE_VERTEX_COUNT * 2);
   const strata = new Uint32Array(TILE_VERTEX_COUNT);
   const shown = new Float32Array(TILE_VERTEX_COUNT);
   const parentShown = new Float32Array(TILE_VERTEX_COUNT);
@@ -1271,6 +1291,10 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           : t.level <= MAX_BAKED_LEVEL
             ? sampleStrata(sources.data, fx, fy)
             : strataAt(sources.data, fx, fy, hOwn[v]!, opts.bedSlopes ?? null);
+      if (opts.mode === 'biome') {
+        hollow[v * 2] = own.hollow(sx, sy, upDir);
+        if (parentKey !== null) hollow[v * 2 + 1] = parentSurface.hollow(sx, sy, upDir);
+      }
       landform[v * 3] = ((look >>> 17) & 15) / 15;
       landform[v * 3 + 1] = ((look >>> 21) & 7) / 7;
       landform[v * 3 + 2] =
@@ -1362,6 +1386,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     forest,
     forestInner,
     landform,
+    hollow,
     strata,
     shown,
     parentShown,
