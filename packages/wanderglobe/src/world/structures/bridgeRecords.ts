@@ -57,6 +57,25 @@ export interface BridgeRecord {
    * holds it as a `footbridge`, framed from its path (part F).
    */
   foot?: boolean;
+  /** A footbridge's path on from its first point and from its last, outward (`WAY` m at least, unit). */
+  ways?: [Vec3d[], Vec3d[]];
+}
+
+/** How far a footbridge's record follows its path past either end (m). */
+const WAY = 20;
+
+/** The points of link `k` on from `i` by `step`, as far as `WAY` m or the link's end. */
+function wayOn(al: Alignments, k: number, i: number, step: 1 | -1): Vec3d[] {
+  const out: Vec3d[] = [];
+  let last = alignedPoint(al, k, i);
+  let run = 0;
+  for (let j = i + step; j >= al.offsets[k]! && j < al.offsets[k + 1]! && run < WAY; j += step) {
+    const p = alignedPoint(al, k, j);
+    run += p.distanceTo(last) * al.radius;
+    out.push(p);
+    last = p;
+  }
+  return out;
 }
 
 function lineOf(al: Alignments, k: number, i0: number, i1: number, style: BridgeStyle): BridgeLine {
@@ -134,6 +153,7 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
         arches: 0,
         name: '',
         foot: true,
+        ways: [wayOn(al, k, best[0], -1), wayOn(al, k, best[1], 1)],
         ...measure(line, R),
       });
       continue;

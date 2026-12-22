@@ -275,6 +275,7 @@ export class BridgeLayer {
           R,
           ground.ground,
           put,
+          'ways' in r ? r.ways : null,
         );
         return true;
       },

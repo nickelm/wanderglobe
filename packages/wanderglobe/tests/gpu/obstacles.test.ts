@@ -321,7 +321,7 @@ describe.skipIf(!gpu)('the obstacle records and the drawn placement (GPU)', () =
           `the fine relief there ${at(band, 0.5).toFixed(3)} median, ${at(band, 1).toFixed(3)} at most`,
       );
       expect(at(band, 1)).toBeGreaterThan(0.1);
-      expect(at(off, 0.5)).toBeLessThan(0.3);
+      expect(at(off, 0.95)).toBeLessThan(0.05);
 
       for (const [which, records] of [
         ['fed', fed],

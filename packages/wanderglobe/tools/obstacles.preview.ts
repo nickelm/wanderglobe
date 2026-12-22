@@ -189,17 +189,16 @@ it('walks a body into, onto and through what stands in the drawn world', async (
     }
     const f = foot[pick % Math.max(1, foot.length)];
     if (f) {
-      // Along its line, which may bend, from the path's last meters to the path's first.
+      // Along the path to it, over it and on, as a body that follows the path goes.
       const p = f.line.points;
-      const a = off(p[0]!, p[1]!.clone().sub(p[0]!).normalize(), -3);
       const n = p.length;
-      const z = off(
-        p[n - 1]!,
-        p[n - 1]!.clone()
-          .sub(p[n - 2]!)
-          .normalize(),
-        3,
-      );
+      const on = (from: Vec3d, back: Vec3d, way: readonly Vec3d[]): Vec3d => {
+        const to = way[0] ?? off(from, from.clone().sub(back).normalize(), 15);
+        const far = to.distanceTo(from) * R;
+        return off(from, to.clone().sub(from).normalize(), Math.min(far, 15));
+      };
+      const a = on(p[0]!, p[1]!, f.ways?.[0] ?? []);
+      const z = on(p[n - 1]!, p[n - 2]!, f.ways?.[1] ?? []);
       const half = p.slice(0, Math.ceil(n / 2));
       shots.push({ name: 'footbridge', way: [a, ...half], back: 7, up: 2.6, round: 0.7 });
       shots.push({ name: 'footbridge-over', way: [a, ...p, z], back: 7, up: 2.6, round: 0.5 });

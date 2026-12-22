@@ -281,6 +281,36 @@ describe('bridges and fords', () => {
       expect(under.height).toBeCloseTo(ground(under.spot), 6);
     });
 
+  it('leads a body up a path that bends at a rope bridge’s landing', () => {
+    const l = line(80, 'rope', 107, (x) => (Math.abs(x) >= 39 ? 104.5 : 60));
+    const ground = (d: Readonly<Vec3d>) => l.groundAt!(d)!;
+    // The path comes from the south and leaves to the north, square to the bridge.
+    const ways: [Vec3d[], Vec3d[]] = [
+      [at(-43, -4), at(-43, -14), at(-43, -24)],
+      [at(43, 4), at(43, 14), at(43, 24)],
+    ];
+    const f = fieldOf((put) => bridgeSolids(placeBridge(l, R), R, ground, put, ways));
+    const b = bodyOn({ height: ground }, f, -43, -24);
+    let low = Infinity;
+    for (const [x, y] of [
+      [-43, -14],
+      [-43, -4],
+      [-39, 0],
+      [39, 0],
+      [43, 4],
+      [43, 14],
+      [43, 24],
+    ] as const) {
+      expect(
+        walkTo(b, x, y, 6000, () => {
+          if (Math.abs(xy(b.spot)[0]) < 38) low = Math.min(low, b.height);
+        }),
+      ).toBeLessThan(0.1);
+    }
+    expect(low).toBeGreaterThan(100);
+    expect(b.height).toBeCloseTo(104.5, 3);
+  });
+
   it('crosses a ford on its stones, over the water', () => {
     const bed: Height = (x) => 199 + 0.01 * x;
     const l = line(14, 'ford', 199.06, bed, { width: 2.8, river: true, span: 12 });

@@ -21,6 +21,7 @@ import type { PackedPlan } from '../settlements/pack';
 import { LandmarkKind, TowerShape } from '../settlements/types';
 import type { Placement } from '../structures/bridges';
 import { ROPE } from '../structures/bridges';
+import type { BridgeRecord } from '../structures/bridgeRecords';
 import { PAVING, pavedKerb, pavedStations } from '../structures/paving';
 import { modelBox, modelShapes } from './shapes';
 import type { ModelShape } from './shapes';
@@ -42,10 +43,10 @@ export const OBSTACLE = {
   townFoot: 5,
   /** The ramp where a deck's end stands over the ground: its rise over run and its longest run (m). */
   rampGrade: 0.5,
-  rampReach: 16,
+  rampReach: 18,
   /** Ramps are laid for ends over the ground by more than `rampFrom` m, up to `rampTo` m. */
   rampFrom: 0.2,
-  rampTo: 5,
+  rampTo: 8,
 } as const;
 
 export type PutSolid = (s: Solid) => void;
@@ -219,9 +220,10 @@ function putPost(p: Placement, R: number, put: PutSolid): void {
 }
 
 /**
- * A ramp from a deck's end at `at` (unit), `h` m high, down along `out` to `surface`, `half` m to
- * either side: an end over the ground by more than a step would else be no way onto the deck. It is
- * not drawn. None where the surface is unknown, close under the end or far below it.
+ * A ramp from a deck's end at `at` (unit), `h` m high, down to `surface`, `half` m to either side:
+ * an end over the ground by more than a step would else be no way onto the deck. It is not drawn.
+ * It follows `way`, the points of the path that comes to the end (outward), and past them, or with
+ * none, runs on along `out`. None where the surface is unknown, close under the end or far below it.
  */
 function putRamp(
   at: Readonly<Vec3d>,
@@ -232,33 +234,53 @@ function putRamp(
   surface: (d: Readonly<Vec3d>) => number | null,
   R: number,
   put: PutSolid,
+  way: readonly Vec3d[] = [],
 ): void {
   const d = new Vec3d();
-  const under = (x: number) =>
-    surface(
-      d
-        .copy(at)
-        .addScaled(out, x / R)
-        .normalize(),
-    );
-  const g = under(0.3);
+  const from = new Vec3d().copy(at);
+  const along = new Vec3d().copy(out);
+  const on = (x: number) =>
+    d
+      .copy(from)
+      .addScaled(along, x / R)
+      .normalize();
+  const g = surface(on(0.3));
   if (g === null || h - g <= OBSTACLE.rampFrom || h - g > OBSTACLE.rampTo) return;
-  let run = 0.5;
-  for (; run < OBSTACLE.rampReach; run += 0.5) {
-    const e = under(run);
-    if (e === null || h - OBSTACLE.rampGrade * run <= e) break;
+  const grade = OBSTACLE.rampGrade;
+  let done = 0;
+  for (let leg = 0; leg <= way.length && done < OBSTACLE.rampReach; leg++) {
+    let long = OBSTACLE.rampReach - done;
+    const next = way[leg];
+    if (next) {
+      const go = next.clone().sub(from);
+      go.addScaled(from, -go.dot(from));
+      const far = go.length() * R;
+      if (far < 0.5) continue;
+      along.copy(go).normalize();
+      long = Math.min(long, far);
+    }
+    const top = h - grade * done;
+    let run = 0;
+    let down = false;
+    while (run < long && !down) {
+      run = Math.min(long, run + 0.5);
+      const e = surface(on(run));
+      down = e === null || top - grade * run <= e;
+    }
+    // A leg reaches back under the one before it, so a bend leaves no gap.
+    const back = leg > 0 && done > 0 ? half : 0;
+    const mid = on((run - back) / 2).clone();
+    const at0 = top - (grade * (run - back)) / 2;
+    put(
+      box(what, 'floor', mid, along, (run + back) / 2, half, at0 - OBSTACLE.rampReach, at0, {
+        grade: -grade,
+        open: true,
+      }),
+    );
+    done += run;
+    if (down) return;
+    from.copy(on(run));
   }
-  const mid = d
-    .copy(at)
-    .addScaled(out, run / 2 / R)
-    .normalize();
-  const top = h - (OBSTACLE.rampGrade * run) / 2;
-  put(
-    box(what, 'floor', mid, out, run / 2, half, top - OBSTACLE.rampReach, top, {
-      grade: -OBSTACLE.rampGrade,
-      open: true,
-    }),
-  );
 }
 
 /**
@@ -266,13 +288,15 @@ function putRamp(
  * walk on, a railing along each edge from the deck to its rail, parapets, a rope gate's pylons, and
  * the piers, cribs and posts under it. Arches, braces and hangers are not met. Where an end stands
  * over the drawn ground (`groundAt`) a ramp leads up to it; between a ford's stones, a stride apart, the
- * step from one to the next is floor.
+ * step from one to the next is floor. `ways` are the path's points on from its two ends
+ * (`BridgeRecord.ways`), which the ramps follow.
  */
 export function bridgeSolids(
   parts: readonly Placement[],
   R: number,
   groundAt: (d: Readonly<Vec3d>) => number | null,
   put: PutSolid,
+  ways: BridgeRecord['ways'] | null = null,
 ): void {
   const decks = parts.filter((p) => p.model.startsWith('bridge-deck-'));
   const gates = parts.filter((p) => p.model === 'bridge-rope-gate');
@@ -344,7 +368,7 @@ export function bridgeSolids(
     const mid = new Vec3d();
     for (const g of gates) mid.add(g.at);
     mid.normalize();
-    for (const g of gates) {
+    for (const [i, g] of gates.entries()) {
       const u = g.at.clone().normalize();
       const top = heightOf(g.at, R);
       const away = Math.sign(u.dot(g.x) - mid.dot(g.x)) || 1;
@@ -356,7 +380,8 @@ export function bridgeSolids(
           .normalize();
         // Outward to the ground; inward to the planks, which hang away from the landing.
         const surface = way === away ? groundAt : (d: Readonly<Vec3d>) => deckAt(decks, d, R);
-        putRamp(edge, top, out, half, what, surface, R, put);
+        const path = way === away ? ways?.[i === 0 ? 0 : 1] : undefined;
+        putRamp(edge, top, out, half, what, surface, R, put, path);
       }
     }
   } else if (decks.length > 0) {
