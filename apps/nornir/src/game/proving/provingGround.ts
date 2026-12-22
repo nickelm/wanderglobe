@@ -20,12 +20,10 @@
  *   where it stands higher, as the engine's `LayeredGround.at` does for a rise beyond reach; so
  *   a block's face stops a body as a wall does in the world.
  * - **Water.** Each pool is filled to the patch's ground (D-702): `waterLevel` gives its surface
- *   over the pool and null elsewhere. The controller's own wading gate (`water`) compares a
- *   floor with sea level and is left out: a body may walk into the pool and onto its bed, and
- *   each step reports the depth.
+ *   over the pool and null elsewhere, and the character swims where the bed lies deeper than it
+ *   wades.
  *
- * Trunks and boulders are recorded in the layout for WP-2.119's collision and change nothing
- * here yet.
+ * Trunks, boulders and dummies are no part of the ground: `provingObstacles` has them.
  */
 import { latLonToDirection, PLANET_RADIUS, Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';

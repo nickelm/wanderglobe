@@ -159,6 +159,9 @@ export class FightHud {
         case 'hit':
           this.float(e.target, `${e.amount}`, e.target === this.playerId ? 'hurt' : 'dealt', now);
           break;
+        case 'fall':
+          this.float(e.id, `${e.amount}`, 'hurt', now);
+          break;
         case 'heal':
           if (e.amount >= 0.5) this.float(e.target, `+${Math.round(e.amount)}`, 'heal', now);
           break;

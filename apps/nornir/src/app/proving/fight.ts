@@ -10,16 +10,20 @@
  * lands on, measured on the screen with a thumb's margin.
  *
  * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710. Sight
- * is the proving ground's line of sight over its pieces (WP-2.127, D-838); the wolves, when the
+ * is the proving ground's line of sight over its pieces and what stands on them (WP-2.127,
+ * WP-2.122, D-838), and a hard landing costs health (`land`, D-701); the wolves, when the
  * page has them, step after the rules each frame with the events drained (`ProvingWolves`).
  */
 import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
+import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import { Combat } from '../../game/combat';
 import type { AbilityId } from '../../game/combat';
-import { addProvingDummies, provingSight } from '../../game/proving';
+import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
+import type { BodyFall } from '@nickelm/wanderglobe/body';
+import { fallHarm } from '../../game/character/controller';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
@@ -40,6 +44,8 @@ const ABILITY_KEYS: readonly [Action, AbilityId][] = [
 
 export class ProvingFight {
   readonly combat: Combat;
+  /** The trunks, the boulders and the standing dummies, for every body (WP-2.122). */
+  readonly obstacles: ObstacleField;
   readonly dummies: ProvingDummy[];
   readonly view: FightView;
   readonly hud: FightHud;
@@ -61,8 +67,10 @@ export class ProvingFight {
     rise: () => void,
   ) {
     this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt });
-    // Line of sight over the proving ground's pieces (D-838): the wolves' aggro, Tab and attacks.
-    this.combat.sight = provingSight(ground);
+    this.obstacles = provingObstacles(ground, (i) => !this.combat.fighters.get(`dummy-${i}`)?.dead);
+    // Line of sight over the pieces and past the trunks and boulders (D-838): the wolves' aggro,
+    // Tab and attacks.
+    this.combat.sight = provingSight(ground, this.obstacles);
     this.combat.add(this.combat.playerSpec());
     this.dummies = addProvingDummies(ground, this.combat);
     this.view = new FightView(this.combat, this.dummies);
@@ -101,6 +109,7 @@ export class ProvingFight {
     picks: readonly { x: number; y: number }[],
   ): void {
     this.now += dt;
+    this.obstacles.update();
     const c = player.controller;
     this.feet.copy(c.spot).scale(this.ground.radius + c.height);
     this.combat.pose(PLAYER, this.feet, c.heading);
@@ -120,6 +129,11 @@ export class ProvingFight {
     this.view.apply(events, PLAYER);
     this.hud.events(events, this.now);
     this.view.update(dt, PLAYER);
+  }
+
+  /** The player came down: what the fall costs, by its speed and the water (D-701). */
+  land(fall: BodyFall): void {
+    this.combat.fall(PLAYER, fallHarm(fall));
   }
 
   /** Shows `text` as a refusal, where the rules' refusals show (a save refused, WP-2.130). */
