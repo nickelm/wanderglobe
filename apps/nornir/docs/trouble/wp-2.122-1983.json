@@ -1,0 +1,173 @@
+{
+  "description": "The trouble log of world 1983 (WP-2.122, D-715): merge with appendReviewPlace.",
+  "places": [
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 1",
+      "look": "grounded, against a tree; the body there: ?seed=1983&goto=body:43.457305,-154.837713,45.1,1381.59",
+      "eye": {
+        "lat": 43.457305,
+        "lon": -154.837713,
+        "height": 2.5,
+        "heading": 45.07,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 2",
+      "look": "grounded, slope; the body there: ?seed=1983&goto=body:43.507312,-154.716862,45.1,1559.32",
+      "eye": {
+        "lat": 43.507312,
+        "lon": -154.716862,
+        "height": 2.5,
+        "heading": 45.08,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 3",
+      "look": "grounded, slope, 2 times; the body there: ?seed=1983&goto=body:43.503534,-154.715627,45.0,1539.28",
+      "eye": {
+        "lat": 43.503534,
+        "lon": -154.715627,
+        "height": 2.5,
+        "heading": 45,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 4",
+      "look": "grounded, slope, 2 times; the body there: ?seed=1983&goto=body:43.504493,-154.716507,45.0,1541.42",
+      "eye": {
+        "lat": 43.504493,
+        "lon": -154.716507,
+        "height": 2.5,
+        "heading": 45,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 5",
+      "look": "grounded, slope, 2 times; the body there: ?seed=1983&goto=body:43.499258,-154.711453,45.0,1532.58",
+      "eye": {
+        "lat": 43.499258,
+        "lon": -154.711453,
+        "height": 2.5,
+        "heading": 45,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 6",
+      "look": "grounded, slope; the body there: ?seed=1983&goto=body:43.498124,-154.709944,45.0,1533.05",
+      "eye": {
+        "lat": 43.498124,
+        "lon": -154.709944,
+        "height": 2.5,
+        "heading": 45,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 7",
+      "look": "grounded, against a tree; the body there: ?seed=1983&goto=body:43.495008,-154.706779,45.0,1527.15",
+      "eye": {
+        "lat": 43.495008,
+        "lon": -154.706779,
+        "height": 2.5,
+        "heading": 45,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 8",
+      "look": "grounded, slope, 2 times; the body there: ?seed=1983&goto=body:43.493623,-154.703298,45.0,1524.74",
+      "eye": {
+        "lat": 43.493623,
+        "lon": -154.703298,
+        "height": 2.5,
+        "heading": 45,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 9",
+      "look": "grounded, against a rock; the body there: ?seed=1983&goto=body:13.919671,-59.276142,120.0,3501.27",
+      "eye": {
+        "lat": 13.919671,
+        "lon": -59.276142,
+        "height": 2.5,
+        "heading": 120,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 10",
+      "look": "grounded, against a rock; the body there: ?seed=1983&goto=body:13.762868,-59.006893,120.1,2707.25",
+      "eye": {
+        "lat": 13.762868,
+        "lon": -59.006893,
+        "height": 2.5,
+        "heading": 120.06,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 11",
+      "look": "grounded, against a rock; the body there: ?seed=1983&goto=body:13.718706,-58.938662,120.0,2451.88",
+      "eye": {
+        "lat": 13.718706,
+        "lon": -58.938662,
+        "height": 2.5,
+        "heading": 120.02,
+        "pitch": -20.05
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.122",
+      "date": "2026-12-22",
+      "name": "trouble: stuck 12",
+      "look": "grounded, against a rock; the body there: ?seed=1983&goto=body:13.696105,-58.896396,120.0,2238.85",
+      "eye": {
+        "lat": 13.696105,
+        "lon": -58.896396,
+        "height": 2.5,
+        "heading": 120.01,
+        "pitch": -20.05
+      }
+    }
+  ]
+}

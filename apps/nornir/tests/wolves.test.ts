@@ -167,8 +167,9 @@ describe('wolves: chase, bite and spread', () => {
     );
     expect(top).toBeGreaterThan(10.8);
     expect(top).toBeLessThanOrEqual(11.01);
-    // From about 18 m, closing at 5.5 m/s after the howl: under 5 s.
-    expect(caught).toBeLessThan(5);
+    // From about 16 m and the second of the howl (9 m more), closing at 2 m/s: 13 s at most.
+    expect(caught).toBeGreaterThan(5);
+    expect(caught).toBeLessThan(13.5);
   });
 
   it('bite every 1.8 s for 9 to 13 after a 0.5 s wind-up, within 1 m', () => {
@@ -367,7 +368,8 @@ describe('wolves: refuges', () => {
     a.place(0, 15, 0);
     const pc = a.pc;
     pc.step(DT);
-    expect(pc.last.depth).toBeCloseTo(1.25, 2);
+    expect(pc.swimming).toBe(true);
+    expect(pc.waterDepth).toBeCloseTo(1.25, 2);
     const pack = a.spawn(0, 30, 3);
     let deepest = 0;
     let heldSeen = false;
@@ -381,6 +383,36 @@ describe('wolves: refuges', () => {
     expect(heldSeen).toBe(true);
     expect(deepest).toBeLessThanOrEqual(WOLVES.body.wade + 1e-6);
     expect(a.events.filter((e) => e.type === 'hit' && e.target === 'player')).toHaveLength(0);
+  });
+});
+
+describe('wolves: what stands on the ground', () => {
+  it('keep a wolf body off a trunk, and tell the records which wolves to follow', () => {
+    const followed = new Set<unknown>();
+    const trunk = { x: 0, y: 8, r: 0.5 };
+    const a = arena(
+      testLayout([{ kind: 'trunk', x: trunk.x, y: trunk.y, radius: trunk.r, height: 6 }]),
+      { obstacles: true, followed },
+    );
+    a.place(0, 0, 0);
+    const pack = a.spawn(0, 16, 2);
+    expect([...followed]).toEqual(pack.wolves.map((w) => w.controller.body));
+    let nearest = Infinity;
+    a.runUntil(
+      15,
+      () => a.events.some((e) => e.type === 'hit' && e.target === 'player'),
+      () => {
+        for (const w of pack.wolves) {
+          const p = a.at(w);
+          nearest = Math.min(nearest, Math.hypot(p.x - trunk.x, p.y - trunk.y));
+        }
+      },
+    );
+    // Round it and at the player, never nearer than the two radii.
+    expect(a.events.some((e) => e.type === 'hit' && e.target === 'player')).toBe(true);
+    expect(nearest).toBeGreaterThan(trunk.r + WOLVES.radius - 0.02);
+    a.wolves.clear();
+    expect(followed.size).toBe(0);
   });
 });
 

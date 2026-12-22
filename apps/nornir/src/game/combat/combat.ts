@@ -358,12 +358,26 @@ export class Combat {
 
   // --- The host's hooks ----------------------------------------------------------------------
 
-  /** Damage from outside the fight (a fall, D-701), by nobody or by `by`. */
+  /** Damage from outside the fight, by nobody or by `by`. */
   hurt(id: string, amount: number, by: string | null = null): void {
     const f = this.get(id);
     if (f.dead || amount <= 0) return;
     f.lastFight = this.time;
     this.damage(f, amount, by);
+  }
+
+  /**
+   * A landing that costs `share` of the full health (`fallHarm`, D-701), in whole points; what it
+   * cost. A fall is no fight: it neither begins one nor keeps one going.
+   */
+  fall(id: string, share: number): number {
+    const f = this.get(id);
+    const amount = Math.round(share * f.spec.health);
+    if (f.dead || amount <= 0) return 0;
+    const health = Math.max(0, f.health - amount);
+    this.emit({ type: 'fall', time: this.time, id, amount, health });
+    this.damage(f, amount, null);
+    return amount;
   }
 
   /** Stands a fighter up again at full health and vigor, its cooldowns and target cleared. */

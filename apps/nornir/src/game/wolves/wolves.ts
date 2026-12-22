@@ -38,6 +38,7 @@ import { rng, Vec3d } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
+import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
 import { WOLVES } from './numbers';
 import type { WolfNumbers } from './numbers';
@@ -64,6 +65,14 @@ export interface WolvesOptions {
   /** The attempt the decisions are forked for (D-710). */
   attempt: number;
   numbers?: WolfNumbers;
+  /** What stands on the ground: an `ObstacleField` keeps its records round every wolf. */
+  obstacles?: WolfObstacles | null;
+}
+
+/** The obstacles the wolves' bodies meet, told which bodies to keep them round. */
+export interface WolfObstacles extends BodyObstacles {
+  follow?(body: KinematicBody): void;
+  unfollow?(body: KinematicBody): void;
 }
 
 /** A pack: its den, its wolves, and the fight it is in. */
@@ -137,7 +146,7 @@ export class Wolf {
     this.controller = new CharacterController(radius, ground);
     this.controller.tuning = tuning;
     // No swimming (D-708): no column whose water stands deeper than a wade over its floor.
-    this.controller.body.gate = (to, floor) => {
+    this.controller.gate = (to, floor) => {
       const level = ground.waterLevel?.(to) ?? null;
       return level === null || level - floor <= wade;
     };
@@ -191,6 +200,7 @@ export class Wolves {
    */
   quietUntil = -Infinity;
   private readonly ground: CharacterGround;
+  private readonly obstacles: WolfObstacles | null;
   private readonly radius: number;
   private readonly rolls: Rng;
   private readonly tuning: CharacterTuning;
@@ -202,6 +212,7 @@ export class Wolves {
     this.n = opts.numbers ?? WOLVES;
     this.combat = opts.combat;
     this.ground = opts.ground;
+    this.obstacles = opts.obstacles ?? null;
     this.radius = opts.radius;
     this.rolls = rng(opts.seed, 'nornir-wolves').fork(String(opts.attempt));
     const b = this.n.body;
@@ -218,9 +229,13 @@ export class Wolves {
       footprint: b.footprint,
       stepHeight: b.step,
       stepDown: b.stepDown,
-      wadeDepth: b.wade,
       jumpHeight: 0,
       bodyHeight: this.n.height,
+      radius: this.n.radius,
+      // The player's own rules of WP-2.122: a wolf runs uphill as fast, and never swims (the gate).
+      uphillMin: 1,
+      swimDepth: Infinity,
+      deflect: false,
     };
   }
 
@@ -279,6 +294,8 @@ export class Wolves {
       const a = (2 * Math.PI * i) / size + r.range(-0.4, 0.4);
       const dist = 2.5 + r.range(0, 1.5);
       const dir = this.offset(pack.home, Math.sin(a) * dist, Math.cos(a) * dist, new Vec3d());
+      w.controller.obstacles = this.obstacles;
+      this.obstacles?.follow?.(w.controller.body);
       w.controller.place(dir, r.range(-Math.PI, Math.PI));
       w.controller.body.settle();
       w.since = this.time;
@@ -654,6 +671,7 @@ export class Wolves {
   private removeWolf(w: Wolf): void {
     if (w.removed) return;
     w.removed = true;
+    this.obstacles?.unfollow?.(w.controller.body);
     this.combat.remove(w.id);
     this.emit({ type: 'gone', time: this.time, id: w.id });
   }

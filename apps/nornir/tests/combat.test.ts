@@ -312,6 +312,22 @@ describe('combat: health and death', () => {
     expect(flags.map((e) => (e as { on: boolean }).on)).toEqual([true, false]);
   });
 
+  it('a hard landing costs a share of the health, is no fight, and can be the end', () => {
+    const a = arena();
+    a.place(0, 40, 0);
+    expect(a.combat.fall('player', 0)).toBe(0);
+    expect(a.combat.fall('player', 0.25)).toBe(Math.round(0.25 * a.player.spec.health));
+    const [fell] = a.take();
+    expect(fell).toMatchObject({ type: 'fall', id: 'player', health: a.player.health });
+    a.run(0.1);
+    expect(a.player.inCombat).toBe(false);
+    expect(a.combat.fall('player', 1)).toBe(a.player.spec.health);
+    expect(a.player.dead).toBe(true);
+    expect(a.take().map((e) => e.type)).toEqual(['fall', 'fall', 'death']);
+    // Nothing more to lose.
+    expect(a.combat.fall('player', 1)).toBe(0);
+  });
+
   it('pauses regeneration while the player keeps hitting', () => {
     const a = arena();
     a.place(...NEAR_STRAW);
