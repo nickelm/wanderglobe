@@ -27,6 +27,9 @@
  * - `bridges`: the bridge kit and the fords (`BridgeLayer`).
  * - `fineBands`: the terrain's finest band, the painted ground's albedo and normal maps near the
  *   camera (WP-2.43b).
+ * - `fineRelief`: the shapes of 6 to 50 m by kind of ground, ledges, hummocks, sand ridges
+ *   (WP-2.145). The layer decides whether they are drawn; the world's ground holds them under
+ *   every profile (D-869).
  */
 export const LAYER_NAMES = [
   'grass',
@@ -43,6 +46,7 @@ export const LAYER_NAMES = [
   'roads',
   'bridges',
   'fineBands',
+  'fineRelief',
 ] as const;
 
 export type LayerName = (typeof LAYER_NAMES)[number];

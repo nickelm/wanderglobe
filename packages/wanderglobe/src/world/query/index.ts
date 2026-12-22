@@ -23,6 +23,9 @@ export type {
 } from './worldQuery';
 export { groundOf, tileGround } from './ground';
 export type { GroundRead, GroundSource, TileGroundOptions } from './ground';
+/** The ground's shapes of 6 to 50 m (WP-2.145), which `tileGround` reads. */
+export { fineReliefOf } from '../fineRelief';
+export type { FineRelief } from '../fineRelief';
 export type { RoadClass } from './roads';
 /** The codes `WorldQuery.surface` answers in, and their names. */
 export { Biome, BIOME_NAMES } from '../biomes';

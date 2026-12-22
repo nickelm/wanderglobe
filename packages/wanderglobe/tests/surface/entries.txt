@@ -379,6 +379,7 @@
   DAY_PHASES
   type DayPhase
   type EventPlace
+  FineRelief
   type GroundAnswer
   type GroundCoverKind
   type GroundRead
@@ -412,6 +413,7 @@
   type WorldEventsOptions
   WorldQuery
   type WorldQueryOptions
+  fineReliefOf
   groundOf
   horizonDip
   sunAngle

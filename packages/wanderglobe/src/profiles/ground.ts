@@ -79,6 +79,8 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
     bridges: { enabled: true, range: [0, 12_000], ceiling: 15_000, share: null },
     // The painted ground fades out between 150 and 400 m.
     fineBands: { enabled: true, range: [150, 400], share: null },
+    // In the terrain's meshes from level 10 down, which draw to about 600 m (the budgets' lod).
+    fineRelief: { enabled: true, range: [0, 600], share: null },
   },
   defaults: { camera: 'chase', eyeHeight: 1.7 },
 });

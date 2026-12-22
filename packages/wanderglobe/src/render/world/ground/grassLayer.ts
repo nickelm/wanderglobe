@@ -683,7 +683,7 @@ export class GrassLayer {
       cubeFaceUvToDirection(f.face as CubeFace, (f.i0 + a) / f.scale, (f.j0 + b) / f.scale, d);
       this.dirty = true;
       const { pos, up, slope, wrapped } = f.data;
-      const h = this.terrain.displaySurfaceAt(d) ?? 0;
+      const h = this.terrain.displaySurfaceAt(d, true, true) ?? 0;
       const r = R + h;
       const px = d.x * r;
       const py = d.y * r;

@@ -91,7 +91,7 @@ body.spot, body.height, body.climb, body.onGround, body.lifts, body.gate, body.l
 
 ### The world queries
 
-`@nickelm/wanderglobe/query` (WP-2.118, P-047, D-703) answers what a game asks of the ground, headless. It reads the ground through **`GroundSource`s** the host passes in, asked in order, and holds no ground of its own: the renderer's `drawnGround(view.terrain)` (`/render`) answers with the facets the terrain draws, on its finest tiles; `tileGround` is its headless twin over the same data tiles; `groundOf(height, water?)` wraps a made ground, as a proving ground's or a test's. An answer is null where no source knows the ground, never a guess, and carries the tile **`level`** it was read at: `MAX_TILE_LEVEL` (12) is the drawn ground itself, less is a coarser tile's smooth height.
+`@nickelm/wanderglobe/query` (WP-2.118, P-047, D-703) answers what a game asks of the ground, headless. It reads the ground through **`GroundSource`s** the host passes in, asked in order, and holds no ground of its own: the renderer's `drawnGround(view.terrain)` (`/render`) answers with the facets the terrain draws, on its finest tiles; `tileGround` is its headless twin over the same data tiles, with the world's fine relief if the host gives it (`fineReliefOf`, WP-2.145; without it the answers miss the shapes of 6 to 50 m, up to about 2 m); `groundOf(height, water?)` wraps a made ground, as a proving ground's or a test's. An answer is null where no source knows the ground, never a guess, and carries the tile **`level`** it was read at: `MAX_TILE_LEVEL` (12) is the drawn ground itself, less is a coarser tile's smooth height.
 
 ```ts
 import { WorldQuery } from '@nickelm/wanderglobe/query';
@@ -99,7 +99,7 @@ import { drawnGround } from '@nickelm/wanderglobe/render';
 
 const query = new WorldQuery({
   radius: opened.params.radius,
-  ground: drawnGround(view.terrain), // or tileGround({ radius, seed, edits, tile: (key) => … })
+  ground: drawnGround(view.terrain), // or tileGround({ radius, seed, edits, fineRelief, tile: (key) => … })
   layers: opened.edits.layers, // tunnels and openings; the open ground alone without them
   rivers: opened.riverIndex, // the rivers' water
   roads: opened.alignments, // the road under the feet
@@ -173,22 +173,23 @@ view.settings.layers.apply({ trees: { range: [0, 200] } });
 
 Each layer has `enabled`, its `range` (m from the eye, from and to), an optional `ceiling` (the highest the eye may stand over the ground for it to draw), its `share` (its weight in the build budget the layers share with the terrain each frame; `null` for a layer built outside it) and its inner `bands`. The ground profile's:
 
-| Layer              | Draws                                                      | Range (m)          | Ceiling (m) | Share | Bands (m)                      |
-| ------------------ | ---------------------------------------------------------- | ------------------ | ----------- | ----- | ------------------------------ |
-| `grass`            | The grass field near the eye                               | 0–60               | 60          | —     |                                |
-| `cover`            | Ground cover: shrubs, rocks, flowers                       | 0–800              |             | 1     |                                |
-| `buildings`        | The structure layer: industry and the town scatter         | 0–12,000           | 15,000      | 1     |                                |
-| `trees`            | The mesh trees (off, the whole forest goes, impostors too) | 0–200              | 4,000       | 1     |                                |
-| `impostors`        | The trees' impostors                                       | 200–2,600          | 4,000       | —     | crests to 5,000                |
-| `canopy`           | The canopy shell                                           | 2,000–12,000       |             | —     |                                |
-| `fieldBoundaries`  | Walls and hedges round the fields                          | 0–1,500            | 2,500       | 1     | near 450                       |
-| `terraceFaces`     | The terraces' stone faces (off by default, D-768)          | 0–1,100            | 2,500       | —     |                                |
-| `footpaths`        | Footpaths and trails in the terrain's paint                | everywhere         |             | —     |                                |
-| `tunnelInteriors`  | Tunnel interiors and the openings' frames                  | 0–2,500            | 6,000       | —     |                                |
-| `settlementDetail` | Planned settlements (needs `buildings`)                    | 0–12,000           | 15,000      | 1     | kit to 600, boxes to 2,000     |
-| `roads`            | Roads in the terrain's paint                               | everywhere         |             | —     | the road's profile 1,500–2,000 |
-| `bridges`          | The bridge kit                                             | 0–12,000           | 15,000      | —     |                                |
-| `fineBands`        | The ground paint's finest bands                            | fades over 150–400 |             | —     |                                |
+| Layer              | Draws                                                                         | Range (m)               | Ceiling (m) | Share | Bands (m)                      |
+| ------------------ | ----------------------------------------------------------------------------- | ----------------------- | ----------- | ----- | ------------------------------ |
+| `grass`            | The grass field near the eye                                                  | 0–60                    | 60          | —     |                                |
+| `cover`            | Ground cover: shrubs, rocks, flowers                                          | 0–800                   |             | 1     |                                |
+| `buildings`        | The structure layer: industry and the town scatter                            | 0–12,000                | 15,000      | 1     |                                |
+| `trees`            | The mesh trees (off, the whole forest goes, impostors too)                    | 0–200                   | 4,000       | 1     |                                |
+| `impostors`        | The trees' impostors                                                          | 200–2,600               | 4,000       | —     | crests to 5,000                |
+| `canopy`           | The canopy shell                                                              | 2,000–12,000            |             | —     |                                |
+| `fieldBoundaries`  | Walls and hedges round the fields                                             | 0–1,500                 | 2,500       | 1     | near 450                       |
+| `terraceFaces`     | The terraces' stone faces (off by default, D-768)                             | 0–1,100                 | 2,500       | —     |                                |
+| `footpaths`        | Footpaths and trails in the terrain's paint                                   | everywhere              |             | —     |                                |
+| `tunnelInteriors`  | Tunnel interiors and the openings' frames                                     | 0–2,500                 | 6,000       | —     |                                |
+| `settlementDetail` | Planned settlements (needs `buildings`)                                       | 0–12,000                | 15,000      | 1     | kit to 600, boxes to 2,000     |
+| `roads`            | Roads in the terrain's paint                                                  | everywhere              |             | —     | the road's profile 1,500–2,000 |
+| `bridges`          | The bridge kit                                                                | 0–12,000                | 15,000      | —     |                                |
+| `fineBands`        | The ground paint's finest bands                                               | fades over 150–400      |             | —     |                                |
+| `fineRelief`       | The ground's shapes of 6 to 50 m by kind (the world holds them, drawn or not) | 0–600 (levels 10 to 12) |             | —     |                                |
 
 A layer switched off is neither built nor drawn and lets go of what it built. `fineBands`' range and the roads' profile band are compiled into the terrain's shader, so they are read when the view is made and only their switch acts at run time. The bench's `OFF=` and `?benchOff=`, and the app's `?layersOff=`, `?boundaries=0` and `?terraceFaces=1`, write the same object. The air profile and the ground module behind a dynamic import are to build (WP-2.138b).
 

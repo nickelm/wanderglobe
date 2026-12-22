@@ -309,8 +309,8 @@ export class WorldScene {
     this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
     // And the objects' shadow map, read at the camera-relative point.
     this.objectShadows = new ObjectShadow(renderer.reversedDepthBuffer);
-    this.lighting.objectShadow = (relative, normal, receive) =>
-      this.objectShadows.visibility(relative, normal, receive);
+    this.lighting.objectShadow = (relative, normal, receive, own) =>
+      this.objectShadows.visibility(relative, normal, receive, own);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
     // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
     this.terrain.adoptBuffer = bufferAdopter(renderer);

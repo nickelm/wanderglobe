@@ -188,6 +188,19 @@ const WRITERS: Record<LayerName, (s: Host, b: LayerBudget, was: LayerBudget | nu
   fineBands: (s, b) => {
     s.terrain.paint.strength.value = on(b.enabled);
   },
+  // The ground's shapes of 6 to 50 m, in the terrain's meshes: a change builds the meshes and
+  // their kernel again, and everything placed on them. How far they draw follows the levels.
+  fineRelief: (s, b, was) => {
+    s.terrain.drawFineRelief = b.enabled;
+    if (!was || was.enabled === b.enabled) return;
+    s.grass.release();
+    s.groundCover.clear();
+    s.structures.clear();
+    s.forest.clear();
+    s.fieldBoundaries.clear();
+    s.cities.clear();
+    s.bridges.clear();
+  },
 };
 
 /**

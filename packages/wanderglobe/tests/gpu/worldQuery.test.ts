@@ -46,6 +46,8 @@ import {
   terrainEditsFor,
 } from '../../src/world/edits';
 import type { TerrainEdits } from '../../src/world/edits';
+import type { FineRelief } from '../../src/world/fineRelief';
+import { fineReliefOf } from '../../src/world/fineRelief';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import type { GlobalWorld } from '../../src/world/globalPipeline';
@@ -93,6 +95,7 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
   let rivers: RiverIndex;
   let synth: TileSynthesizer;
   let edits: TerrainEdits;
+  let relief: FineRelief;
   let kernel: TileDetailKernel;
   const tiles = new Map<string, TileData>();
   const slots = new Map<string, Float64Array>();
@@ -179,7 +182,18 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
     });
     const zoneShift = makeZoneShift(f.zones!, g.n);
     const detail = new Noise3(rng(params.seed, 'render-detail'));
+    // The fine relief (WP-2.145) in the kernel and in both sources.
+    const fineRelief = fineReliefOf({
+      seed: params.seed,
+      radius: R,
+      geology: g.geology,
+      maps: built.world.maps,
+      mapsN: built.world.info.resolution,
+      settlements: built.graph.settlements,
+    });
+    relief = fineRelief;
     const opts: MeshOptions = {
+      fineRelief,
       radius: R,
       reliefScale: params.reliefScale,
       mode: 'biome',
@@ -214,6 +228,7 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
             radius: R,
             seed: params.seed,
             edits,
+            fineRelief,
             tile: (k) => tiles.get(tileKeyString(k)),
           }),
           layers: edits.layers,
@@ -229,6 +244,7 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
       detail,
       zones: zoneShift.table,
       edits,
+      fineRelief,
       anchorGround: globalMapSampler(g.height, g.n),
       octaves: (level) => renderDetailOctaves(level, R).length,
       geology: g.geology,
@@ -341,6 +357,7 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
     const bare = tileGround({
       radius: R,
       seed: params.seed,
+      fineRelief: relief,
       tile: (k) => tiles.get(tileKeyString(k)),
     });
     const plain = new WorldQuery({ radius: R, ground: bare });

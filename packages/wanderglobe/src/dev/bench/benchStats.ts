@@ -384,6 +384,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   tunnelInteriors: layerOff('tunnelInteriors'),
   settlementDetail: layerOff('settlementDetail'),
   fineBands: layerOff('fineBands'),
+  fineRelief: layerOff('fineRelief'),
 };
 
 /**

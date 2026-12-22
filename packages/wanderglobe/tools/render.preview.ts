@@ -95,6 +95,12 @@
  *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
  *        VIEWS=biomeshots the biome reference shots of docs/art-references/biome-shots.json
  *          (BIOME_SHOTS, BIOME_SHOTS_ONLY; tools/biomeShots.capture.mjs renders them at 2560 × 1080),
+ *        VIEWS=finerelief frames each kind of the fine relief at walking height under a low sun,
+ *          with the readability figures 10, 30 and 60 m ahead (WP-2.145; FINE_VIEWS, default
+ *          tools/out/wp2145/views-<seed>.json, laid out by tools/fineRelief.preview.ts with
+ *          VIEWS_OUT=1; FINE_ONLY=moor,sand keeps some,
+ *          FINE_SUN the sun's height, 9°); FINE_RELIEF=0 builds any view's world
+ *          without the band, OFF=fineRelief only leaves it undrawn,
  *        VIEWS=deform frames layer 0's sample records over a real tile (WP-2.101b; DEFORM=stress|push|
  *          pinch|page or 0, DEFORM_AT=lat,lon, DEFORM_HEADING, DEFORM_VIEWS=road,near,300,top,
  *          DEFORM_TIMES; render-<seed>-deform-<kind>-<view>-<time>.png),
@@ -256,6 +262,7 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { settleAround } from './settleBake';
+import { fineReliefOf } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -520,6 +527,8 @@ export interface PreviewView {
    * with the ground behind them is measured and logged.
    */
   figures?: boolean;
+  /** With figures: no campfire beside them. */
+  noFire?: boolean;
   /**
    * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
    * m above sea level (flying through the ground), `ground` m above the level-6 ground of the
@@ -1156,6 +1165,34 @@ function biomeShotViews(seed: string): PreviewView[] {
       localTime: s.localHours,
       weather: s.weather,
       cirrus: 0.3,
+      pose: s.pose,
+    }));
+}
+
+/** The fine relief's views (WP-2.145, `VIEWS=finerelief`): a fixed eye, the same with and without it. */
+function fineReliefViews(seed: string): PreviewView[] {
+  const file =
+    process.env.FINE_VIEWS ?? join(import.meta.dirname, 'out', 'wp2145', `views-${seed}.json`);
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    shots: { id: string; day: number; morning: boolean; pose: NonNullable<PreviewView['pose']> }[];
+  };
+  const only = process.env.FINE_ONLY?.split(',');
+  return list.shots
+    .filter((s) => !only || only.some((w) => s.id.includes(w)))
+    .map((s) => ({
+      name: s.id,
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      detail: true,
+      weather: 'clear',
+      sunElevation: Number(process.env.FINE_SUN ?? 9) * DEG,
+      day: s.day,
+      morning: s.morning,
+      noFire: true,
+      figures: true,
       pose: s.pose,
     }));
 }
@@ -2928,6 +2965,9 @@ it('renders preview views', async () => {
     ...(!map && wanted.split(',').includes('biomeshots')
       ? biomeShotViews(env('SEED', '1983'))
       : []),
+    ...(!map && wanted.split(',').includes('finerelief')
+      ? fineReliefViews(env('SEED', '1983'))
+      : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal') && process.env.PORTAL_DIST
@@ -3445,6 +3485,19 @@ it('renders preview views', async () => {
     infra,
     edits: terrainEdits,
     anchorGround: globalMapSampler(global.height, global.n),
+    // The fine relief by kind of ground (WP-2.145); FINE_RELIEF=0 builds the world without it.
+    fineRelief:
+      process.env.FINE_RELIEF === '0'
+        ? undefined
+        : fineReliefOf({
+            seed: params.seed,
+            radius: params.radius,
+            geology: synth.geology,
+            maps: built.world.maps,
+            mapsN: built.world.info.resolution,
+            settlements: built.graph.settlements,
+            tunnels: alignments ? tunnelRecords(alignments) : [],
+          }),
     // ZONES=0 leaves the zones' palette shift out.
     zoneShift:
       process.env.ZONES !== '0' && global.finish.zones
@@ -5361,7 +5414,8 @@ it('renders preview views', async () => {
       const fire = offsetPoint(spot, heading, 30, 3, params.radius).normalize();
       const fireGround = scene.terrain.displaySurfaceAt(fire) ?? 0;
       scene.effects.clear();
-      scene.effects.spawnPreset('campfire', fire.scale(params.radius + Math.max(0, fireGround)));
+      if (!v.noFire)
+        scene.effects.spawnPreset('campfire', fire.scale(params.radius + Math.max(0, fireGround)));
     }
     scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
     // HOURS shifts only the clouds' clock (to see them move with the sun held fixed).

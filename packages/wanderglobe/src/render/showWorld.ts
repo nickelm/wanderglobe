@@ -15,6 +15,7 @@ import { globalMapSampler, HeightService } from '../world/edits';
 import { roadExposure } from '../world/edits/exposure';
 import { archSites } from '../world/networks/alignments';
 import { seamHoles, tunnelRecords } from '../world/networks/tunnels';
+import { fineReliefOf } from '../world/fineRelief';
 import { nameArches } from '../world/names';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import { meanGround } from '../world/weather/climate';
@@ -58,6 +59,16 @@ export function showWorld(
     infra,
     edits,
     anchorGround: globalMapSampler(global.height, global.n),
+    // The shapes of 6 to 50 m by kind of ground (WP-2.145), calm by the tunnels' mouths.
+    fineRelief: fineReliefOf({
+      seed: params.seed,
+      radius: params.radius,
+      geology: synth.geology,
+      maps: world.maps,
+      mapsN: world.info.resolution,
+      settlements: gw.graph.settlements,
+      tunnels: alignments ? tunnelRecords(alignments) : [],
+    }),
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
     // The settlements' field systems and the open field's furlongs (WP-2.64a).
     farmland: farmlandOf(
