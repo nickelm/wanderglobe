@@ -623,6 +623,29 @@ export class RockPaint {
   }
 
   /**
+   * The rubble a wall of rock code `code` sheds (WP-2.15a's talus fans): one tone, the mean of its
+   * column, or an intrusion's rock; `plain` where the record knows none.
+   */
+  rubble(code: F, plain: V3): V3 {
+    const entry = (k: Node<'int'>) =>
+      textureLoad(this.table, ivec2(k.mod(TABLE_WIDTH), k.div(TABLE_WIDTH))) as unknown as V4;
+    const c = floor(code.add(0.5));
+    const at = select(
+      c.greaterThanEqual(STRATA_INTRUSION),
+      int(c.sub(STRATA_INTRUSION))
+        .mul(TINTS * SHADE_ENTRIES)
+        .add(4),
+      int(max(c, 1)).sub(1).add(DOMAIN_MEANS_AT),
+    ) as unknown as Node<'int'>;
+    const color = entry(at).xyz;
+    const known = c
+      .greaterThan(0.5)
+      .and(this.enabled.greaterThan(0.5))
+      .and(dot(color, vec3(1)).greaterThan(0.01));
+    return select(known, color, plain) as unknown as V3;
+  }
+
+  /**
    * The rock's albedo (linear) at a pixel, whether it is layered (0..1: the paint's material),
    * and whether the record knows it (0 where the code is none; the caller keeps its own there).
    */

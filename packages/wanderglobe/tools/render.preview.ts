@@ -5190,8 +5190,9 @@ it('renders preview views', async () => {
       const altitude =
         v.pose.altitude ??
         (await bakedGround(latLonToDirection(v.pose.lat, v.pose.lon))) + v.pose.ground!;
-      scene.observer.setPose({ ...v.pose, altitude, fov: v.pose.fov ?? OBSERVER_DEFAULT_FOV });
+      // Before the pose: with collision on it would lift the eye over the coarse ground loaded so far.
       scene.observer.collide = false;
+      scene.observer.setPose({ ...v.pose, altitude, fov: v.pose.fov ?? OBSERVER_DEFAULT_FOV });
     }
     scene.beforeDraw = null;
     if (stander) stander.figure.group.visible = false;

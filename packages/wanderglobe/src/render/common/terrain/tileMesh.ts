@@ -1334,7 +1334,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           fan[v * 2] = laid * bare;
           fan[v * 2 + 1] = (parentSurface.stamp?.fan ?? 0) * bare;
           // Under a talus fan the rock is the wall's the rubble fell from.
-          if (fan[v * 2]! > FAN_PAINT.rock && own.stamp!.rock > 0) strata[v] = own.stamp!.rock;
+          if (fan[v * 2]! > FAN_PAINT.rock && own.stamp!.rock > 0)
+            strata[v] = encodeStrata(decodeStrata(strata[v]!).s, own.stamp!.rock);
         }
       }
       landform[v * 3] = ((look >>> 17) & 15) / 15;

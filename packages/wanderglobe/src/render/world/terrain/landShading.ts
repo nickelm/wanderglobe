@@ -363,11 +363,10 @@ export const SNOW_HOLLOW = {
 
 /**
  * A talus fan's ground (WP-2.15a; `FAN_PAINT`, world/fineStamps.ts): the rubble of the wall it
- * lies under in one tone, lighter than its rock by the first `lift` where that is dark and by the
- * second where it is light (between the luminances `light`), with `mottle` of the detail noise and
- * nothing of the rock and soil that show or not by the slope round it.
+ * lies under in one tone, the mean of its column (`RockPaint.rubble`), with `mottle` of the detail
+ * noise and nothing of the rock and soil that show or not by the slope round it.
  */
-export const FAN_RUBBLE = { lift: [1.6, 1.15], light: [0.04, 0.3], mottle: 0.06 } as const;
+export const FAN_RUBBLE = { mottle: 0.06 } as const;
 
 /** What a hollow keeps of its slope's exposure to the sun. */
 const openToSun = (hollow: F): F => float(1).sub(max(hollow, 0).mul(SNOW_HOLLOW.shade)) as F;
@@ -1651,6 +1650,7 @@ export class LandShading {
       .mul(float(1).sub(farmed))
       .min(1)
       .toVar();
+    const rubble = (this.rockColor as unknown as V3).mul(1).toVar();
     if (i.strata) {
       const strata = i.strata;
       // The pixel's change in s, in uniform control flow (before the branch).
@@ -1659,18 +1659,21 @@ export class LandShading {
       // the codes interpolated over it, moved by the detail noise, not the triangles' edges.
       const c =
         i.contact && !rooted ? this.rockContact(strata, i.contact, noise as F, meters as F) : null;
-      // A fan's vertices carry the strata of its wall: rubble is its unit's color, unbanded.
-      const unfanned = float(1).sub(fan).toVar();
-      If(stone.add(talus).add(fan).greaterThan(0.002), () => {
+      If(fan.greaterThan(0), () => {
+        const of = (code: F) => this.rockPaint.rubble(code, this.rockColor as unknown as V3);
+        rubble.assign(
+          c ? mix(of(c.code), of(c.other), c.share.mul(0.5)) : of(strata.y as unknown as F),
+        );
+      });
+      If(stone.add(talus).greaterThan(0.002), () => {
         const r = this.rockPaint.sample({
           strata: c ? (vec2(strata.x, c.code) as unknown as Node<'vec2'>) : strata,
           contact: c ? { other: c.other, share: c.share } : undefined,
           sWidth: sWidth.toVar() as unknown as F,
           moisture,
           aridity: aridity as F,
-          noise: noise.mul(unfanned) as unknown as F,
+          noise: noise as unknown as F,
           face: face
-            .mul(unfanned)
             .mul(float(1).sub(smoothstep(ROCK_FACE.snow[0], ROCK_FACE.snow[1], snowDecision)))
             .mul(this.enabled) as unknown as F,
           point: (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
@@ -1695,12 +1698,7 @@ export class LandShading {
       ) as V3;
     }
     a = mix(a, rockAlbedo.mul(rockTone), stone) as V3;
-    const lift = mix(
-      float(FAN_RUBBLE.lift[0]),
-      float(FAN_RUBBLE.lift[1]),
-      smoothstep(FAN_RUBBLE.light[0], FAN_RUBBLE.light[1], rockLum),
-    );
-    a = mix(a, rockAlbedo.mul(noise.mul(FAN_RUBBLE.mottle).add(1)).mul(lift), fan) as V3;
+    a = mix(a, rubble.mul(noise.mul(FAN_RUBBLE.mottle).add(1)), fan) as V3;
     if (ex) {
       // The banks' tone (docs/visual-style.md): fill a little lighter, cut a little darker than
       // the ground beside them, fading as the road ages.

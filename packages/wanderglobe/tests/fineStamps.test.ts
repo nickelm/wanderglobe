@@ -281,7 +281,7 @@ describe('the fine relief’s gullies and talus fans', () => {
     const w = relief().stamps!;
     const l = w.all(d);
     expect(l.fans.length).toBeGreaterThan(10);
-    expect(l.fans.every((f) => f.rock === encodeStrata(-40, 7))).toBe(true);
+    expect(l.fans.every((f) => f.rock === 7)).toBe(true);
     const out = sample();
     let both = 0;
     let covered = 0;
