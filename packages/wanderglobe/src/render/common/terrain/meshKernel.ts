@@ -13,6 +13,7 @@
  * vertices copy their edge vertex. Tiles with edits, levels with render detail
  * and the debug views stay on the CPU.
  */
+import { GROUND_BITS_WGSL } from '../../../world/groundBits';
 import type { Zones } from '../../../world/zones';
 import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
@@ -32,9 +33,11 @@ import {
   WATER_BIOME_DRY_COLORS,
 } from './tileMesh';
 import {
+  CUT_GROUND_STORE_WGSL,
   CUT_NORMALS_STORE_WGSL,
   CUT_SLOPE_STORE_WGSL,
   CUT_STRATA,
+  CUT_VALUES,
   CUT_VERTEX_WORDS,
   cutStoreWgsl,
 } from './cutGrid';
@@ -123,7 +126,7 @@ struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, 
 // The pages' ninth word, the strata (tilePages.ts, WP-2.74).
 @group(0) @binding(6) var<storage, read> pageStrata: array<u32>;
 ${cutStoreWgsl()}
-${CUT_NORMALS_STORE_WGSL}${CUT_SLOPE_STORE_WGSL}
+${CUT_NORMALS_STORE_WGSL}${CUT_SLOPE_STORE_WGSL}${GROUND_BITS_WGSL}${CUT_GROUND_STORE_WGSL}
 
 const R: f32 = ${f(radius)};
 const RELIEF: f32 = ${f(reliefScale)};
@@ -249,7 +252,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (CUT) {
     if (v >= GRID) { return; }
     let pair = slopePair(job.face, bitcast<vec3f>(slopeShore.xyz));
-    storeCut(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
+    storeCut(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, ${CUT_VALUES}>(
       h,
       water,
       bitcast<f32>(slopeShore.w),
@@ -263,10 +266,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       color.x,
       color.y,
       color.z,
-      f32((mat >> 17u) & 15u) / 15.0,
-      f32((mat >> 21u) & 7u) / 7.0,
-      farm,
     ));
+    storeGround(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, packGround(mat, farm, vec2f(0.0), vec2f(0.0)));
     // The smooth normals: the page's own, and the parent page's at an even vertex.
     let up = vertexDir(i, j);
     let own = pageNormal(job.page, i, j, up);

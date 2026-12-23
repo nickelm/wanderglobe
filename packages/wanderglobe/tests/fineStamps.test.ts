@@ -23,12 +23,14 @@ import {
   FAN_WORDS,
   FINE_STAMPS,
   GULLY_WORDS,
+  noStamp,
   packStamps,
   STAMP_ANCHOR_WORDS,
   stampsAt,
 } from '../src/world/fineStamps';
-import type { StampList, StampSample } from '../src/world/fineStamps';
-import { NO_LAKE } from '../src/world/gpu/tileSynth';
+import type { StampList } from '../src/world/fineStamps';
+import { encodeStrata, NO_LAKE } from '../src/world/gpu/tileSynth';
+import { dataHeight } from '../src/world/tileSurface';
 
 const R = 500_000;
 const KEY = tileKey(CubeFace.PosZ, 6, 40, 37);
@@ -76,7 +78,7 @@ const dirAt = (x: number, y: number) =>
     (KEY.x * TILE_TEXELS + x) / (64 * TILE_TEXELS),
     (KEY.y * TILE_TEXELS + y) / (64 * TILE_TEXELS),
   );
-const sample = (): StampSample => ({ h: 0, g: new Vec3d(), dug: 0, laid: 0, hollow: 0 });
+const sample = noStamp;
 const words = (l: StampList) => [...(packStamps(l, [{ dir: dirAt(128, 128) }], R, 0) ?? [])];
 
 describe('the fine relief’s gullies and talus fans', () => {
@@ -157,16 +159,17 @@ describe('the fine relief’s gullies and talus fans', () => {
       expect([gn, fn]).toEqual([list.gullies.length, list.fans.length]);
       list.gullies.forEach((g, k) => {
         const o = g0! - 1000 + k * GULLY_WORDS;
-        expect([...f.subarray(o + 9, o + 14)]).toEqual(
-          [g.length, g.depth, g.half, g.head, g.foot].map(Math.fround),
+        expect([...f.subarray(o + 9, o + 15)]).toEqual(
+          [g.length, g.depth, g.half, g.head, g.foot, g.taper].map(Math.fround),
         );
-        expect([...f.subarray(o + 14, o + GULLY_WORDS)]).toEqual([...g.line]);
+        expect([...f.subarray(o + 15, o + GULLY_WORDS)]).toEqual([...g.line]);
       });
       list.fans.forEach((g, k) => {
         const o = f0! - 1000 + k * FAN_WORDS;
         expect([...f.subarray(o + 6, o + 12)]).toEqual(
           [g.top, g.rest, g.round, g.reach, g.flat, g.half].map(Math.fround),
         );
+        expect(p[o + 12]).toBe(g.rock);
       });
     }
   });
@@ -212,8 +215,11 @@ describe('the fine relief’s gullies and talus fans', () => {
             h0,
           );
           expect(Math.abs((h1 - h2) / (2 * e) - g)).toBeLessThan(0.02);
-          // The slope turns by no more than a few percent a decimeter.
-          expect(Math.abs(h1 + h2 - 2 * h) / (e * e)).toBeLessThan(0.6);
+          // The slope turns by no more than a few percent a decimeter; where two rims cross, a
+          // hand's breadth deep, over that depth.
+          expect(Math.abs(h1 + h2 - 2 * h) / (e * e)).toBeLessThan(
+            Math.max(0.6, 0.25 / Math.abs(h)),
+          );
         }
       }
       expect(seen).toBeGreaterThan(100);
@@ -269,6 +275,69 @@ describe('the fine relief’s gullies and talus fans', () => {
     }
   });
 
+  it('keep the gullies off the fans, and give the rubble one share at every level', () => {
+    const d = ground((x, y) => cliffs(x) + 60 * Math.sin(y / 5) * Math.sin(x / 11));
+    d.strata!.fill(encodeStrata(-40, 7));
+    const w = relief().stamps!;
+    const l = w.all(d);
+    expect(l.fans.length).toBeGreaterThan(10);
+    expect(l.fans.every((f) => f.rock === encodeStrata(-40, 7))).toBe(true);
+    const out = sample();
+    let both = 0;
+    let covered = 0;
+    for (let y = 2; y < 254; y += 0.5)
+      for (let x = 2; x < 254; x += 0.5) {
+        const p = dirAt(x, y);
+        const h0 = dataHeight(d, x, y);
+        stampsAt(l, p, R, h0, new Vec3d(), 3, SCALE, out);
+        const { fan, dug } = out;
+        if (fan > 0.5) covered++;
+        if (fan > 0.5 && dug > 0.3) both++;
+        // Where rubble lies thick it covers the ground whole.
+        if (out.laid > 6) expect(fan).toBeGreaterThan(0.9);
+        if (x % 8 !== 0 || y % 8 !== 0) continue;
+        for (const level of [9, 10, 11, 12]) {
+          const spacing = 3 * 2 ** (12 - level);
+          const near = w.near(d, tileForDirection(p, level), spacing);
+          stampsAt(near, p, R, h0, new Vec3d(), spacing, SCALE, out);
+          expect(out.fan).toBeCloseTo(fan, 9);
+        }
+      }
+    expect(l.gullies.length).toBeGreaterThan(20);
+    expect(covered).toBeGreaterThan(500);
+    expect(both).toBe(0);
+  });
+
+  it('thin away along a gully’s foot', () => {
+    const l = relief().stamps!.all(ground(hill(0.3)));
+    const free = l.gullies.filter((g) => g.taper === FINE_STAMPS.gully.taper);
+    expect(free.length).toBeGreaterThan(l.gullies.length / 3);
+    const out = sample();
+    for (const g of free.slice(0, 40)) {
+      // The depth and the width along the chord, over the line's own strays.
+      const cut = (s: number) => {
+        let deep = 0;
+        let wide = 0;
+        for (let y = -90; y <= 90; y += 1) {
+          const p = g.at
+            .clone()
+            .addScaled(g.along, (s * g.length) / R)
+            .addScaled(g.across, y / R)
+            .normalize();
+          const one = { gullies: [g], fans: [] };
+          stampsAt(one, p, R, 0, new Vec3d(), 3, SCALE, out);
+          deep = Math.max(deep, out.dug);
+          if (out.dug > 0) wide++;
+        }
+        return { deep, wide };
+      };
+      const [a, b, c] = [cut(0.45), cut(0.7), cut(0.88)];
+      expect(b.deep).toBeLessThan(0.75 * a.deep);
+      expect(c.deep).toBeLessThan(0.15 * a.deep);
+      expect(c.wide).toBeLessThan(0.75 * a.wide);
+    }
+  });
+
   it('come in with the vertices that carry them', () => {
     const d = ground(hill(0.3));
     const w = relief().stamps!;
@@ -304,7 +373,7 @@ describe('the fine relief’s gullies and talus fans', () => {
     // What a tile's vertices miss of it counts as its error: less at each finer level.
     const under = (level: number, spacing: number) =>
       w.error(d, tileForDirection(g.at, level), spacing, SCALE);
-    expect(under(9, 24)).toBeGreaterThan(3 * g.depth);
+    expect(under(9, 24)).toBeGreaterThan(0.3 * FINE_STAMPS.seen * g.depth);
     expect(under(11, 6)).toBeLessThan(under(9, 24));
     expect(under(12, 3)).toBeLessThan(under(11, 6));
     expect(under(8, 48)).toBe(0);

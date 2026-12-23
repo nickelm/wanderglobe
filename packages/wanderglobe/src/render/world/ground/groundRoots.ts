@@ -23,9 +23,11 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import type { BandSample, FineRelief, GroundBand } from '../../../world/fineRelief';
 import type { TileData } from '../../../world/gpu/tileSynth';
-import { hollowAt, hollowSteps, packHollow } from '../../../world/groundHollow';
+import { FINE_STAMPS } from '../../../world/fineStamps';
+import { packRoot } from '../../../world/groundBits';
+import { hollowAt } from '../../../world/groundHollow';
 import { dataGradient } from '../../../world/tileSurface';
-import { farmNode, hollowNode } from '../../common/hollowNode';
+import { rootNode } from '../../common/groundBitsNode';
 import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
 import {
   colorFor,
@@ -134,7 +136,7 @@ const tv = new Vec3d();
  * tiles' vertices take them, written at float `k * 4` of `slope` (gradient, m per m; the fourth
  * float left as it is), `color` (the biome's linear color with the zone's shift; the forest's
  * density) and `landform` (aridity, glaciation, farmable, habitability `hab`). Returns the
- * point's sample in the data tile.
+ * point's sample in the data tile and the talus fans' share of it.
  */
 export function groundFacts(
   d: Readonly<Vec3d>,
@@ -145,7 +147,7 @@ export function groundFacts(
   hab: number,
   out: { slope: Float32Array; color: Float32Array; landform: Float32Array },
   k: number,
-): { fx: number; fy: number } {
+): { fx: number; fy: number; fan: number } {
   const { t, dk } = tile;
   const { slope, color, landform } = out;
   const size = TILE_TEXELS << t.level;
@@ -177,7 +179,8 @@ export function groundFacts(
     return graded ? graded(out, raw) : raw;
   };
   const m = reach * vertexSpacing(dk.level, R) * (TILE_SEGMENTS / TILE_TEXELS);
-  const [l0, lu, lv] = stamp ? [stamp.low, stamp.lowU * m, stamp.lowV * m] : [0, 0, 0];
+  const lean = FINE_STAMPS.painted * m;
+  const [l0, lu, lv] = stamp ? [stamp.low, stamp.lowU * lean, stamp.lowV * lean] : [0, 0, 0];
   const hu1 = at(fx + reach, fy, l0 + lu, e1);
   const gu = hu1 - at(fx - reach, fy, l0 - lu, e0);
   tu.copy(e1).sub(e0);
@@ -217,20 +220,23 @@ export function groundFacts(
   const far = Math.min(cuv.u, cuv.v, 1 - cuv.u, 1 - cuv.v);
   const edge = far * (TILE_TEXELS << dk.level);
   const dug = stamp ? stampsOf!.reader!.stamp.hollow : 0;
+  // The talus fan's share of it (fineStamps.ts), none on graded ground.
+  let fan = stamp ? stampsOf!.reader!.stamp.fan : 0;
+  if (fan > 0 && graded) fan *= 1 - (opts.edits?.cover(d) ?? 0);
   landform.set(
     [
       ((mat >>> 17) & 15) / 15,
       ((mat >>> 21) & 7) / 7,
-      packHollow(
+      packRoot(
         FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0,
-        hollowSteps(hollowAt(tile.data, mx, my, dug, edge)),
-        0,
+        hollowAt(tile.data, mx, my, dug, edge),
+        fan,
       ),
       hab,
     ],
     k * 4,
   );
-  return { fx, fy };
+  return { fx, fy, fan };
 }
 
 /**
@@ -257,9 +263,8 @@ export function groundRootNode(
   const S = at('slope').toVar();
   const W = at('wrapped').toVar();
   const up = normalize(U.xyz).toVar();
-  // The farmable bit and the hollow (`packHollow`).
-  const packed = Lf.z.toVar() as unknown as F;
-  const hollow = hollowNode(packed);
+  // The farmable bit, the hollow and the fans' share (`packRoot`).
+  const root = rootNode(Lf.z as F);
   const rel = P.xyz.add(offset).toVar();
   const planet = L.planetPosition(rel as V3);
   const distance = length(rel).toVar();
@@ -273,8 +278,9 @@ export function groundRootNode(
       climate: clim as V4,
       wrapped: W.xyz as V3,
       forest: C.w as F,
-      landform: vec3(Lf.xy, farmNode(packed)) as V3,
-      hollow: hollow as F,
+      landform: vec3(Lf.xy, root.farm) as V3,
+      hollow: root.hollow,
+      fan: root.fan,
       settled: Lf.w as F,
       fieldPoint: normalize(planet).mul(radius) as V3,
       distance: distance as F,

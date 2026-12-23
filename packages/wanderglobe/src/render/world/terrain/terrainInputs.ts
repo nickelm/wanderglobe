@@ -41,11 +41,12 @@ import {
   vertexIndex,
   wgslFn,
 } from 'three/tsl';
-import { farmNode, hollowNode } from '../../common/hollowNode';
+import { fanNode, fanParentNode, hollowNode, landformNode } from '../../common/groundBitsNode';
 import {
   CUT_CANON_WGSL,
   CUT_DIR_WGSL,
   CUT_EDGE,
+  CUT_GROUND,
   CUT_LAYOUT,
   CUT_NORMAL_WGSL,
   CUT_SLOPE_GAP_WGSL,
@@ -87,6 +88,8 @@ export interface TerrainInputs {
   landform: V3;
   /** How far the ground lies in a hollow, −1 (a rib) to 1 (groundHollow.ts, WP-2.15a). */
   hollow: F;
+  /** The talus fans' share of the ground, 0 to 1 (fineStamps.ts, `FAN_PAINT`). */
+  fan: F;
   /**
    * The rock at the drawn surface (WP-2.74, D-419): the stratigraphic coordinate s (m, smooth;
    * morphed with the position) and the rock code (flat: 0 none, the domain + 1, or
@@ -184,8 +187,9 @@ export function meshInputs(prefix: string): TerrainInputs {
     normal: up.sub(slope).normalize() as V3,
     color: attribute('color', 'vec3') as V3,
     landform: attribute('landform', 'vec3') as V3,
-    // A mesh per tile (CDLOD=0) draws the snow without the hollows.
+    // A mesh per tile (CDLOD=0) draws the snow without the hollows, and the fans unpainted.
     hollow: float(0) as F,
+    fan: float(0) as F,
     strata: vec2(
       attribute('strata', 'vec2').x,
       varying(attribute('strata', 'vec2').y, `${prefix}Code`).setInterpolation(
@@ -334,21 +338,27 @@ export function cutInputs(
   const target = normalOf(sources.y.mul(CUT_EDGE).add(sources.x), 1)
     .add(normalOf(sources.w.mul(CUT_EDGE).add(sources.z), 1))
     .normalize();
-  const normal = varying(
-    mix(target, normalOf(vid, 0), morphAt).normalize(),
-    `${prefix}Normal`,
-  ) as V3;
-  // How far the ground lies in a hollow (groundHollow.ts), beside the farmable bit in the
-  // landform's third value: whole numbers a half float holds exactly. It morphs as the heights do.
+  // How far the ground lies in a hollow (groundHollow.ts) and the talus fans' share of it
+  // (fineStamps.ts), from the ground's bits (CUT_GROUND). Both morph as the heights do.
+  const morphed = (of: (v: I, parent: number) => F) =>
+    mix(
+      of(sources.y.mul(CUT_EDGE).add(sources.x) as I, 1)
+        .add(of(sources.w.mul(CUT_EDGE).add(sources.z) as I, 1))
+        .mul(0.5),
+      of(vid, 0),
+      morphAt,
+    );
   const hollowOf = (v: I, parent: number): F =>
-    hollowNode(datum(v, CUT_LAYOUT.landform + 2), parent === 1);
-  const hollowMorphed = mix(
-    hollowOf(sources.y.mul(CUT_EDGE).add(sources.x) as I, 1)
-      .add(hollowOf(sources.w.mul(CUT_EDGE).add(sources.z) as I, 1))
-      .mul(0.5),
-    hollowOf(vid, 0),
-    morphAt,
-  );
+    hollowNode(word(v, CUT_GROUND.word) as Node<'uint'>, parent === 1);
+  const fanOf = (v: I, parent: number): F =>
+    parent === 1
+      ? fanParentNode(word(v, CUT_GROUND.half) as Node<'uint'>)
+      : fanNode(word(v, CUT_GROUND.word) as Node<'uint'>);
+  const hollowMorphed = morphed(hollowOf);
+  const normalFan = varying(
+    vec4(mix(target, normalOf(vid, 0), morphAt).normalize(), morphed(fanOf)),
+    `${prefix}Normal`,
+  ) as V4;
   const upHollow = varying(vec4(point(i, j).dir, hollowMorphed), `${prefix}Up`) as V4;
   const up = upHollow.xyz as V3;
   // The slope morphs as the heights do too (CUT_SLOPE_GAP), so the rock's edge it decides does.
@@ -392,12 +402,7 @@ export function cutInputs(
   );
   // One varying with the landform masks, one flat with the morph: 16 locations between stages.
   const landformS = varying(
-    vec4(
-      here(CUT_LAYOUT.landform),
-      here(CUT_LAYOUT.landform + 1),
-      farmNode(here(CUT_LAYOUT.landform + 2)),
-      sMorphed,
-    ),
+    vec4(landformNode(word(vid, CUT_GROUND.half) as Node<'uint'>), sMorphed),
     `${prefix}Landform`,
   ) as V4;
   // The rock code, and the other code among the eight grid neighbors (WP-2.88, D-450): the
@@ -489,11 +494,12 @@ export function cutInputs(
     surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`) as V4,
     canopyEdge: slopeEdge.w as F,
     slope: slopeEdge.xyz as V3,
-    normal,
+    normal: normalFan.xyz as V3,
     // The color with the vertex's rock code (one location; WP-2.88).
     color: colorCode.xyz as V3,
     landform: landformS.xyz as V3,
     hollow: upHollow.w as F,
+    fan: normalFan.w as F,
     strata: vec2(landformS.w, morphCode.y) as unknown as Node<'vec2'>,
     contact: vec2(morphCode.z, colorCode.w) as unknown as Node<'vec2'>,
     tile: flat(key, 'Tile'),

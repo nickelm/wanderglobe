@@ -48,7 +48,12 @@ export const FINE_STAMPS = {
   /** The coarsest level that draws them. */
   minLevel: 9,
   /** How much more a tile's missing depth counts for its level than its data's error. */
-  seen: 10,
+  seen: 5,
+  /**
+   * What the paint's slope reads of their own: at the whole, a soft slope's gully lies right at
+   * the tangent where soil turns to rock, and dashes and streaks of rock break its walls.
+   */
+  painted: 0.7,
   /** Candidate cells per data tile's edge (128 m) and blocks (1.5 km) they are decided by. */
   cells: 96,
   blocks: 8,
@@ -62,7 +67,7 @@ export const FINE_STAMPS = {
     /** What the hardest rock and the driest ground keep of the density. */
     hard: 0.3,
     dry: 0.55,
-    length: { median: 290, spread: 0.55, min: 80, max: 720 },
+    length: { median: 350, spread: 0.55, min: 90, max: 820 },
     depth: { median: 6.5, spread: 0.42, min: 2.8, max: 15 },
     /** Half the width over the depth: a flank of 1.54 / this at its steepest. */
     width: [2.1, 3.2],
@@ -75,6 +80,13 @@ export const FINE_STAMPS = {
     draw: { reach: 170, pull: 0.32 },
     /** The width at the head, of the whole; it is whole at half the length. */
     young: 0.4,
+    /**
+     * Its foot, of the length, over which the depth runs out, and the share of the width lost by
+     * its end: a gully thins away on the slope. One that runs into a larger ends in its bed,
+     * the sooner the deeper that still is there.
+     */
+    foot: 0.5,
+    taper: 0.55,
     /** It comes in as its half-width grows over these vertex spacings. */
     resolved: [0.45, 1],
     /** The least half-width the vertices draw, in their spacings (joined as a root of squares). */
@@ -114,6 +126,8 @@ export interface Gully {
   half: number;
   head: number;
   foot: number;
+  /** The share of its width it loses along its foot. */
+  taper: number;
   /** The middle line's offsets across the chord (m), a cubic B-spline's evenly spaced controls. */
   line: Float32Array;
 }
@@ -133,13 +147,15 @@ export interface Fan {
   flat: number;
   /** Half its width where it is thickest (m), which the vertices must carry. */
   half: number;
+  /** The strata word of its wall's rock, at its top (tileSynth.ts, `encodeStrata`). */
+  rock: number;
 }
 
 /** The control offsets of a gully's middle line; the chord has three spans fewer. */
 export const GULLY_CONTROLS = 13;
 export const GULLY_SPANS = GULLY_CONTROLS - 3;
 /** Words of a packed gully and fan (`packStamps`), and of an anchor's lists. */
-export const GULLY_WORDS = 14 + GULLY_CONTROLS;
+export const GULLY_WORDS = 15 + GULLY_CONTROLS;
 export const FAN_WORDS = 13;
 export const STAMP_ANCHOR_WORDS = 4;
 /**
@@ -147,6 +163,15 @@ export const STAMP_ANCHOR_WORDS = 4;
  * share that is left: a gully's bed is smooth, so snow lies along it in one piece.
  */
 export const STAMP_COVER = { depth: 2.5, left: 0.35 } as const;
+
+/**
+ * The rubble's paint: a fan covers the ground as its cone rises from the first height (m, under
+ * the ground) to the second, a soft edge of 5 to 15 m that ends where the cone begins to lift the
+ * ground (`fan.blend`), so the foot of its wall, which the cone rounds, shows no strip of soil
+ * between rock and rubble. Where it covers more than `rock`, the ground takes the strata word of
+ * the wall's rock. The share is the place's at every level.
+ */
+export const FAN_PAINT = { edge: [-9, -4], rock: 0.02 } as const;
 
 /** The stamps a tile's points read, in an order every tile agrees on. */
 export interface StampList {
@@ -168,7 +193,19 @@ export interface StampSample {
    * its vertices carry, and running out `FINE_STAMPS.gully.lip` past the walls.
    */
   hollow: number;
+  /** The fans' share of the ground, 0 to 1 (`FAN_PAINT`), and their wall's strata word. */
+  fan: number;
+  rock: number;
 }
+export const noStamp = (): StampSample => ({
+  h: 0,
+  g: new Vec3d(),
+  dug: 0,
+  laid: 0,
+  hollow: 0,
+  fan: 0,
+  rock: 0,
+});
 
 interface Placed {
   /** The box it reaches, in data samples. */
@@ -177,6 +214,12 @@ interface Placed {
 interface Block {
   gullies: (Gully & Placed)[];
   fans: (Fan & Placed)[];
+}
+/** A block's candidates on their way: its tracer, its fans and the gullies' heads. */
+interface Draft {
+  tracer: Tracer;
+  fans: (Fan & Placed)[];
+  heads: { x: number; y: number; h: number[]; rank: number }[];
 }
 
 const step3 = (a: number, b: number, x: number) => {
@@ -212,6 +255,7 @@ interface Frame {
 export class FineStamps {
   private readonly salt: number[];
   private readonly kept = new WeakMap<Float32Array, Map<number, Block>>();
+  private readonly drafts = new WeakMap<Float32Array, Map<number, Draft>>();
 
   constructor(
     private readonly world: FineRelief,
@@ -251,8 +295,8 @@ export class FineStamps {
         const b = this.block(data, i, j);
         for (const g of b.gullies)
           if (hits(g.box, (Math.hypot(g.half, carried) - g.half) / m)) gullies.push(g);
-        for (const g of b.fans)
-          if (g.half > F.fan.resolved[0] * spacing && hits(g.box)) fans.push(g);
+        // A fan too small for the vertices still paints them.
+        for (const g of b.fans) if (hits(g.box)) fans.push(g);
       }
     return gullies.length + fans.length > 0 ? { gullies, fans } : NONE;
   }
@@ -336,8 +380,29 @@ export class FineStamps {
     };
   }
 
-  /** The stamps whose cells lie in block (bi, bj) of the data tile. */
+  /**
+   * The stamps whose cells lie in block (bi, bj) of the data tile: its fans, and its gullies clear
+   * of every fan they could reach, the blocks' round it included.
+   */
   private decide(data: FineData, bi: number, bj: number): Block {
+    const { tracer, fans, heads } = this.draft(data, bi, bj);
+    const { blocks } = FINE_STAMPS;
+    const near = [...fans];
+    for (let j = Math.max(0, bj - 1); j <= Math.min(blocks - 1, bj + 1); j++)
+      for (let i = Math.max(0, bi - 1); i <= Math.min(blocks - 1, bi + 1); i++)
+        if (i !== bi || j !== bj) near.push(...this.draft(data, i, j).fans);
+    const gullies: Block['gullies'] = [];
+    for (const p of heads) tracer.gully(p.x, p.y, p.h, near, gullies);
+    return { gullies, fans };
+  }
+
+  /** Block (bi, bj)'s fans and its gullies' heads, kept: its neighbors ask for the fans. */
+  private draft(data: FineData, bi: number, bj: number): Draft {
+    let kept = this.drafts.get(data.height);
+    if (!kept) this.drafts.set(data.height, (kept = new Map()));
+    const key = bj * FINE_STAMPS.blocks + bi;
+    const known = kept.get(key);
+    if (known) return known;
     const F = FINE_STAMPS;
     const cells = F.cells / F.blocks;
     const step = TILE_TEXELS / F.cells;
@@ -349,8 +414,7 @@ export class FineStamps {
       (bi + 0.5) * cells * step,
       (bj + 0.5) * cells * step,
     );
-    const out: Block = { gullies: [], fans: [] };
-    const heads: { x: number; y: number; h: number[]; rank: number }[] = [];
+    const heads: Draft['heads'] = [];
     const tops: { x: number; y: number; h: number[] }[] = [];
     const [s0, s1, s2, s3, s4, s5] = this.salt as [number, number, number, number, number, number];
     for (let j = bj * cells; j < (bj + 1) * cells; j++)
@@ -377,9 +441,11 @@ export class FineStamps {
       }
     // The largest first: a smaller gully that meets a larger ends in it.
     heads.sort((p, q) => q.rank - p.rank || p.x - q.x);
-    for (const p of heads) t.gully(p.x, p.y, p.h, out.gullies);
-    for (const p of tops) t.fan(p.x, p.y, p.h, out.fans);
-    return out;
+    const fans: Draft['fans'] = [];
+    for (const p of tops) t.fan(p.x, p.y, p.h, fans);
+    const draft: Draft = { tracer: t, fans, heads };
+    kept.set(key, draft);
+    return draft;
   }
 }
 
@@ -534,8 +600,33 @@ class Tracer {
     return p;
   }
 
-  /** A gully from its head at (x, y), into `out`, or none. */
-  gully(x: number, y: number, r: readonly number[], out: (Gully & Placed)[]): void {
+  /** Whether a data place lies on one of `fans`, or within about `room` m of its edge. */
+  private onFan(x: number, y: number, room: number, fans: readonly (Fan & Placed)[]): boolean {
+    const pad = room / Math.min(this.f.mu, this.f.mv);
+    let p: Vec3d | null = null;
+    for (const c of fans) {
+      const b = c.box;
+      if (x < b[0] - pad || y < b[1] - pad || x > b[2] + pad || y > b[3] + pad) continue;
+      p ??= this.dir(x, y);
+      const R = this.world.radius;
+      const [px, py, pz] = [(p.x - c.at.x) * R, (p.y - c.at.y) * R, (p.z - c.at.z) * R];
+      const a = px * c.across.x + py * c.across.y + pz * c.across.z;
+      const r = Math.sqrt(px * px + py * py + pz * pz + c.flat * a * a + c.round * c.round);
+      if (r >= c.reach + room) continue;
+      const e = c.top - c.rest * (r - c.round) - dataHeight(this.data, x, y);
+      if (e > FAN_PAINT.edge[0] - c.rest * room) return true;
+    }
+    return false;
+  }
+
+  /** A gully from its head at (x, y), into `out`, or none; it stops short of the fans. */
+  gully(
+    x: number,
+    y: number,
+    r: readonly number[],
+    fans: readonly (Fan & Placed)[],
+    out: (Gully & Placed)[],
+  ): void {
     const T = FINE_STAMPS.gully;
     const z = normal(r[1]!, r[2]!);
     let depth = sized(T.depth, 0.75 * z + 0.65 * normal(r[3]!, r[4]!));
@@ -547,7 +638,8 @@ class Tracer {
       this.paths.find((o) =>
         o.x.some((_, k) => this.apart(px, py, o.x[k]!, o.y[k]!) < o.gully.half * room + 6),
       );
-    if (meets(x, y, 2.2)) return;
+    const room = halfOf(depth) + 8;
+    if (meets(x, y, 2.2) || this.onFan(x, y, room, fans)) return;
     let joined: Gully | null = null;
     const p = this.down(
       x,
@@ -556,6 +648,7 @@ class Tracer {
       (q) => {
         const k = q.x.length - 1;
         if (q.slope[k]! < 0.07) return true;
+        if (this.onFan(q.x[k]!, q.y[k]!, room, fans)) return true;
         const m = meets(q.x[k]!, q.y[k]!, 0.35);
         joined = m?.gully ?? null;
         return m !== undefined;
@@ -597,12 +690,21 @@ class Tracer {
     if (length < T.length.min) return;
     const fall = p.h[0]! - p.h[n - 1]!;
     depth = Math.min(depth, T.fall * fall);
-    let foot = 0.3 * length;
+    let foot = T.foot * length;
+    let taper: number = T.taper;
     const into = joined as Gully | null;
     if (into) {
       depth = Math.min(depth, 0.85 * into.depth);
       length += 0.6 * into.half;
-      foot = 1.1 * into.half;
+      // Where the larger one itself runs out, this one thins away with it.
+      const v = this.dir(p.x[n - 1]!, p.y[n - 1]!)
+        .sub(into.at)
+        .scale(R);
+      const run = (v.dot(into.along) - into.length + into.foot) / into.foot;
+      const left = (1 - step3(0, 1, run)) ** 2 * into.depth;
+      const free = (1 - Math.min(1, left / depth)) ** 2;
+      foot = Math.min(length, 1.3 * into.half + free * T.foot * length);
+      taper = T.taper * free;
     }
     if (depth < 0.8 * T.depth.min) return;
     const half = halfOf(depth);
@@ -633,6 +735,7 @@ class Tracer {
       half,
       head: Math.max(12, 2.6 * depth),
       foot,
+      taper,
       line,
       box: this.boxOf(p.x, p.y, n, half + T.meander * span + 0.6 * (into?.half ?? 0) + 8),
     };
@@ -764,6 +867,7 @@ class Tracer {
           reach: far,
           flat,
           half: Math.min(0.4 * far, Math.sqrt((2 * reach(i, at) * want) / rest)),
+          rock: this.data.strata?.[this.sample(bx, by)] ?? 0,
           box: [bx - room, by - room, bx + room, by + room],
         };
         // Beside a spur or over a drop the cone would stand far off the ground: a smaller one.
@@ -800,7 +904,7 @@ export function stampsAt(
 ): StampSample {
   out.h = 0;
   out.g.set(0, 0, 0);
-  out.dug = out.laid = out.hollow = 0;
+  out.dug = out.laid = out.hollow = out.fan = out.rock = 0;
   const wide2 = (FINE_STAMPS.gully.carried * spacing) ** 2;
   const blend = FINE_STAMPS.fan.blend[0] + FINE_STAMPS.fan.blend[1] * spacing;
   const lip2 = FINE_STAMPS.gully.lip ** 2;
@@ -832,9 +936,16 @@ export function stampsAt(
       ((-u * u * a0 + (3 * t * t - 4 * t) * a1 + (4 * u - 3 * u * u) * a2 + t * t * a3) / 2) *
       (GULLY_SPANS / c.length);
     const k = 1 / Math.sqrt(1 + dm * dm);
+    // Its width: it opens from the head and thins along the foot; the depth runs out there.
+    step3d(c.length - c.foot, c.length, s, D3);
+    const e1 = (1 - D3[0]) * (1 - D3[0]);
+    const d1 = -2 * (1 - D3[0]) * D3[1];
+    const thin = 1 - c.taper * D3[0];
+    const dthin = -c.taper * D3[1];
     step3d(0, 0.5 * c.length, s, D3);
-    const grow = YOUNG + (1 - YOUNG) * D3[0];
-    const dgrow = (1 - YOUNG) * D3[1];
+    const open = YOUNG + (1 - YOUNG) * D3[0];
+    const grow = open * thin;
+    const dgrow = (1 - YOUNG) * D3[1] * thin + open * dthin;
     const w0 = c.half * grow;
     const w = Math.sqrt(w0 * w0 + wide2);
     const x = ((y - m) * k) / w;
@@ -843,8 +954,6 @@ export function stampsAt(
     if (f <= 0 && fh <= 0) continue;
     step3d(0, c.head, s, D3);
     const [e0, d0] = D3;
-    step3d(c.length - c.foot, c.length, s, D3);
-    const e1 = 1 - D3[0];
     if (fh > 0) n4 += (scale.gully * c.depth * e0 * e1 * grow * fh * fh) ** 4;
     if (f <= 0) continue;
     const amp = resolved(FINE_STAMPS.gully.resolved, c.half, spacing) * scale.gully * c.depth;
@@ -855,7 +964,7 @@ export function stampsAt(
     const dw0 = c.half * dgrow;
     const ddeep =
       amp *
-      ((d0 * e1 * grow - e0 * D3[1] * grow + e0 * e1 * dgrow) * less +
+      ((d0 * e1 * grow + e0 * d1 * grow + e0 * e1 * dgrow) * less +
         (e0 * e1 * grow * dw0 * wide2) / (w * w * w));
     const side = (-4 * deep * f * x * k) / w;
     const run = ddeep * f * f - side * dm + (4 * deep * f * x * x * dw0 * less) / w;
@@ -874,6 +983,8 @@ export function stampsAt(
   }
   out.hollow = Math.sqrt(Math.sqrt(n4));
   s4 = gx = gy = gz = 0;
+  let clear = 1;
+  let most = 0;
   for (const c of list.fans) {
     const px = (dir.x - c.at.x) * R;
     const py = (dir.y - c.at.y) * R;
@@ -882,11 +993,18 @@ export function stampsAt(
     const r = Math.sqrt(px * px + py * py + pz * pz + c.flat * y * y + c.round * c.round);
     if (r >= c.reach) continue;
     const e = c.top - c.rest * (r - c.round) - h0;
+    if (e <= -blend && e <= FAN_PAINT.edge[0]) continue;
+    step3d(0.75 * c.reach, c.reach, r, D3);
+    const share = step3(FAN_PAINT.edge[0], FAN_PAINT.edge[1], e) * (1 - D3[0] ** 4);
+    clear *= 1 - share;
+    if (share > most) {
+      most = share;
+      out.rock = c.rock;
+    }
     if (e <= -blend) continue;
     const near = e < blend;
     const lay = near ? ((e + blend) * (e + blend)) / (4 * blend) : e;
     const dlay = near ? (e + blend) / (2 * blend) : 1;
-    step3d(0.75 * c.reach, c.reach, r, D3);
     const amp = resolved(FINE_STAMPS.fan.resolved, c.half, spacing) * scale.fan;
     const win = amp * (1 - D3[0]);
     const d = lay * win;
@@ -899,6 +1017,7 @@ export function stampsAt(
     gy += d3 * (dr * (py + fy * c.across.y) - dlay * win * G.y);
     gz += d3 * (dr * (pz + fy * c.across.z) - dlay * win * G.z);
   }
+  out.fan = (1 - clear) * Math.min(1, scale.fan);
   if (s4 > 1e-20) {
     const d = Math.sqrt(Math.sqrt(s4));
     const k = 1 / (d * d * d);
@@ -942,16 +1061,17 @@ export function packStamps(
       v.copy(g.at).sub(a.dir).scale(R);
       fl.set([v.x, v.y, v.z, g.along.x, g.along.y, g.along.z], at);
       fl.set(
-        [g.across.x, g.across.y, g.across.z, g.length, g.depth, g.half, g.head, g.foot],
+        [g.across.x, g.across.y, g.across.z, g.length, g.depth, g.half, g.head, g.foot, g.taper],
         at + 6,
       );
-      fl.set(g.line, at + 14);
+      fl.set(g.line, at + 15);
       at += GULLY_WORDS;
     }
     for (const g of fans) {
       v.copy(g.at).sub(a.dir).scale(R);
       fl.set([v.x, v.y, v.z, g.across.x, g.across.y, g.across.z], at);
-      fl.set([g.top, g.rest, g.round, g.reach, g.flat, g.half, 0], at + 6);
+      fl.set([g.top, g.rest, g.round, g.reach, g.flat, g.half], at + 6);
+      words[at + 12] = g.rock;
       at += FAN_WORDS;
     }
   });
@@ -984,7 +1104,7 @@ fn sAdd(s: ptr<function, vec4f>, d: f32, g: vec3f) {
   *s += vec4f(d3 * g, d3 * d);
 }
 /** The stamps' heights and gradients for the vertex and its parent: the gullies' and the fans'. */
-struct Stamps { dug: vec4f, laid: vec4f, dugPar: vec4f, laidPar: vec4f, hollow: f32 }
+struct Stamps { dug: vec4f, laid: vec4f, dugPar: vec4f, laidPar: vec4f, hollow: f32, fan: f32, rock: u32 }
 fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32) -> Stamps {
   // How far the vertices' spacing widens a gully (squared), and rounds a fan's foot.
   let wide = ${f(S.gully.carried)} * spacing;
@@ -1005,13 +1125,19 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
     let i = min(${GULLY_SPANS - 1}u, u32(q));
     let t = q - f32(i);
     let u = 1.0 - t;
-    let c = vec4f(jf(o + 14u + i), jf(o + 15u + i), jf(o + 16u + i), jf(o + 17u + i));
+    let c = vec4f(jf(o + 15u + i), jf(o + 16u + i), jf(o + 17u + i), jf(o + 18u + i));
     let m = dot(c, vec4f(u * u * u, 3.0 * t * t * t - 6.0 * t * t + 4.0, 3.0 * u * u * u - 6.0 * u * u + 4.0, t * t * t)) / 6.0;
     let dm = dot(c, vec4f(-u * u, 3.0 * t * t - 4.0 * t, 4.0 * u - 3.0 * u * u, t * t)) * 0.5 * (${f(GULLY_SPANS)} / len);
     let kk = 1.0 / sqrt(1.0 + dm * dm);
     let gr = sStep(0.0, 0.5 * len, s);
-    let grow = ${f(YOUNG)} + ${f(1 - YOUNG)} * gr.x;
-    let dgrow = ${f(1 - YOUNG)} * gr.y;
+    let open = ${f(YOUNG)} + ${f(1 - YOUNG)} * gr.x;
+    let ft = sStep(len - jf(o + 13u), len, s);
+    let e1 = (1.0 - ft.x) * (1.0 - ft.x);
+    let d1 = -2.0 * (1.0 - ft.x) * ft.y;
+    let taper = jf(o + 14u);
+    let thin = 1.0 - taper * ft.x;
+    let grow = open * thin;
+    let dgrow = ${f(1 - YOUNG)} * gr.y * thin - open * taper * ft.y;
     let half = jf(o + 11u);
     let w0 = half * grow;
     let w = sqrt(w0 * w0 + wide2);
@@ -1021,8 +1147,6 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
     let fh = max(0.0, 1.0 - off * off / (w0 * w0 + ${f(S.gully.lip ** 2)}));
     if (ff.x <= 0.0 && ff.y <= 0.0 && fh <= 0.0) { continue; }
     let e0 = sStep(0.0, jf(o + 12u), s);
-    let ft = sStep(len - jf(o + 13u), len, s);
-    let e1 = 1.0 - ft.x;
     let dh = ${f(scale.gully)} * jf(o + 10u) * e0.x * e1 * grow * fh * fh;
     hollow += dh * dh * dh * dh;
     let amp = sDrawn(half, spacing, ${f(S.gully.resolved[0])}, ${f(S.gully.resolved[1])}) * vec2f(1.0, parent) * (${f(scale.gully)} * jf(o + 10u));
@@ -1031,7 +1155,7 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
     let d = deep * ff * ff;
     if (d.x <= 0.0 && d.y <= 0.0) { continue; }
     let dw0 = half * dgrow;
-    let ddeep = amp * ((e0.y * e1 * grow - e0.x * ft.y * grow + e0.x * e1 * dgrow) * less + e0.x * e1 * grow * dw0 * wide2 / (w * w * w));
+    let ddeep = amp * ((e0.y * e1 * grow + e0.x * d1 * grow + e0.x * e1 * dgrow) * less + e0.x * e1 * grow * dw0 * wide2 / (w * w * w));
     let side = -4.0 * deep * ff * x * kk / w;
     let run = ddeep * ff * ff - side * dm + 4.0 * deep * ff * x * x * dw0 * less / w;
     if (d.x > 0.0) { sAdd(&dug, d.x, run.x * along + side.x * across); }
@@ -1039,6 +1163,9 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
   }
   var laid = vec4f(0.0);
   var laidPar = vec4f(0.0);
+  var clear = 1.0;
+  var most = 0.0;
+  var rock = 0u;
   for (var k = 0u; k < job[sa + 3u]; k++) {
     let o = job[sa + 2u] + k * ${FAN_WORDS}u;
     let v = p - sVec(o);
@@ -1051,12 +1178,15 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
     if (r >= reach) { continue; }
     let rest = jf(o + 7u);
     let e = jf(o + 6u) - rest * (r - round) - h0;
-    if (e <= -blend.x && e <= -blend.y) { continue; }
+    if (e <= -blend.x && e <= -blend.y && e <= ${f(FAN_PAINT.edge[0])}) { continue; }
     let foot = max(vec2f(0.0), e + blend);
     let near = vec2f(e) < blend;
     let lay = select(vec2f(e), foot * foot / (4.0 * blend), near);
     let dlay = select(vec2f(1.0), foot / (2.0 * blend), near);
     let st = sStep(0.75 * reach, reach, r);
+    let share = sStep(${f(FAN_PAINT.edge[0])}, ${f(FAN_PAINT.edge[1])}, e).x * (1.0 - st.x * st.x * st.x * st.x);
+    clear *= 1.0 - share;
+    if (share > most) { most = share; rock = job[o + 12u]; }
     let on = sDrawn(jf(o + 11u), spacing, ${f(S.fan.resolved[0])}, ${f(S.fan.resolved[1])}) * vec2f(1.0, parent) * ${f(scale.fan)};
     let win = on * (1.0 - st.x);
     let d = lay * win;
@@ -1065,7 +1195,7 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
     if (d.x > 0.0) { sAdd(&laid, d.x, dr.x * lean - dlay.x * win.x * G); }
     if (d.y > 0.0) { sAdd(&laidPar, d.y, dr.y * lean - dlay.y * win.y * G); }
   }
-  return Stamps(sNorm(dug), sNorm(laid), sNorm(dugPar), sNorm(laidPar), sqrt(sqrt(hollow)));
+  return Stamps(sNorm(dug), sNorm(laid), sNorm(dugPar), sNorm(laidPar), sqrt(sqrt(hollow)), (1.0 - clear) * ${f(Math.min(1, scale.fan))}, rock);
 }
 fn bandUnder(moved: f32) -> f32 { return 1.0 - ${f(1 - STAMP_COVER.left)} * sStep(0.0, ${f(STAMP_COVER.depth)}, moved).x; }
 `;

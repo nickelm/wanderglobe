@@ -62,11 +62,13 @@ import { NOISE_WGSL } from '../../../world/gpu/noiseWgsl';
 import { PAGE_EDGE, SAMPLE_TILE_BYTES, SPILL_WGSL } from '../../../world/gpu/tilePages';
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
 import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
+import { GROUND_BITS_WGSL } from '../../../world/groundBits';
 import { GROUND_HOLLOW, GROUND_HOLLOW_WGSL } from '../../../world/groundHollow';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
 import type { FineData, FineHeights, FineRelief } from '../../../world/fineRelief';
 import {
   FINE_STAMPS,
+  FAN_PAINT,
   fineStampsWgsl,
   packStamps,
   STAMP_ANCHOR_WORDS,
@@ -79,12 +81,14 @@ import {
   CUT_CANON_WGSL,
   CUT_DIR_WGSL,
   faceArrays,
+  CUT_GROUND_STORE_WGSL,
   CUT_NORMALS_STORE_WGSL,
   CUT_SLOPE_STORE_WGSL,
   seamDirection,
   CUT_EDGE,
   CUT_PLACES,
   CUT_STRATA,
+  CUT_VALUES,
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutStoreWgsl,
@@ -446,7 +450,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
     // The stamps' ground, extended from the vertex along its rise (the rubble's slope, not the
     // face's under it, is what the shading reads).
     var g = r;
-    if (r > 0.0) { g += low.own.x + low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv; }
+    if (r > 0.0) { g += low.own.x + ${FINE_STAMPS.painted} * (low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv); }
     let gs = g;
     if (job[H_EDITS] != 0u) {
       g = editHeight(pk, gs, 0.0, editsOf(ja));
@@ -798,7 +802,7 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
       if (grp == 0u) {
         hin = bil(wk.q.x, wk.q.y);
         // The stamps' ground (FINE_SURFACE_WGSL).
-        if (hin > 0.0) { lift = low.own.x + low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv; }
+        if (hin > 0.0) { lift = low.own.x + ${FINE_STAMPS.painted} * (low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv); }
       } else if (grp == 1u) {
         let e = fine.own.x + fine.own.y * f32(ox) * du + fine.own.z * f32(oy) * dv;
         let el = low.own.x + low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv;
@@ -964,6 +968,9 @@ fn withFine(d: vec2f, b: f32, low: f32) -> vec2f {
 // The gullies' depth as the snow finds it at the vertex, and for its parent (none where the
 // parent's level draws no stamps).
 var<private> dugHere: vec2f = vec2f(0.0);
+// The talus fans' share of the vertex and of its parent, and their rock's strata word (0 none).
+var<private> fanHere: vec2f = vec2f(0.0);
+var<private> fanRock: u32 = 0u;
 // The stamps (world/fineStamps.ts, WP-2.15a) at a vertex, for its spacing and its parent's: their
 // height and rise along tu and tv, rubble and a gully's bed hiding the band under them.
 fn withStamps(fine: ptr<function, Fine>, low: ptr<function, Fine>, h0: f32, g: vec2f, tu: vec3f, tv: vec3f, p: vec3f, a: u32) {
@@ -976,6 +983,8 @@ fn withStamps(fine: ptr<function, Fine>, low: ptr<function, Fine>, h0: f32, g: v
   (*fine).own *= bandUnder(s.laid.w + s.dug.w);
   (*fine).par *= bandUnder(s.laidPar.w + s.dugPar.w);
   dugHere = vec2f(s.hollow, s.hollow * jf(H_STAMPS_PARENT));
+  fanHere = s.fan * vec2f(1.0, jf(H_STAMPS_PARENT));
+  fanRock = s.rock;
   let own = s.laid - s.dug;
   let par = s.laidPar - s.dugPar;
   (*low).own = vec3f(own.w, dot(own.xyz, tu), dot(own.xyz, tv));
@@ -1165,7 +1174,7 @@ ${bedSlopeWgsl('tables', 'BED_AT', radius)}
 ${DETAIL_COMMON_WGSL}
 ${tally ? TALLY_WGSL : 'fn eTally(n: u32) {}'}
 ${cutStoreWgsl()}
-${CUT_NORMALS_STORE_WGSL}${CUT_SLOPE_STORE_WGSL}
+${CUT_NORMALS_STORE_WGSL}${CUT_SLOPE_STORE_WGSL}${GROUND_BITS_WGSL}${CUT_GROUND_STORE_WGSL}
 ${NOISE_WGSL}
 ${CUT_CANON_WGSL}
 ${CUT_DIR_WGSL}
@@ -1421,23 +1430,24 @@ ${surfaceWgsl(flat, fine !== null)}
   // No canopy on a road's bed or a pad; it thins over their margins.
   // What the parent's level draws of the stamps less what this one does, which edits hide too.
   var gap = vec3f(0.0);
-${fine ? '  if (even) { gap = tu * (low.par.y - low.own.y) + tv * (low.par.z - low.own.z); }' : ''}
-${!cover ? '' : flat ? '' : '  var cov = 0.0;\n  if (job[H_EDITS] != 0u && (forest > 0.0 || any(gap != vec3f(0.0)))) { cov = editCover(p, editsOf(a)); }'}
-${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;'}
+  var fans = ${fine ? 'fanHere' : 'vec2f(0.0)'};
+${fine ? `  if (even) { gap = ${FINE_STAMPS.painted} * (tu * (low.par.y - low.own.y) + tv * (low.par.z - low.own.z)); }` : ''}
+${!cover ? '' : flat ? '' : '  var cov = 0.0;\n  if (job[H_EDITS] != 0u && (forest > 0.0 || fans.x > 0.0 || any(gap != vec3f(0.0)))) { cov = editCover(p, editsOf(a)); }'}
+${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;\n  fans *= 1.0 - cov;'}
   let color = toLinear(rgb);
   // What the snow keeps to (world/groundHollow.ts), the vertex's and its parent's.
-  var hollows = vec2u(0u);
+  var hollows = vec2f(0.0);
   if (level >= ${GROUND_HOLLOW.minLevel} && h0 > 0.0) {
     let gd = vec2f(f32(gx * STEP), f32(gy * STEP)) * scale;
     let far = vec2f(f32(n * STEP) * scale) - gd;
     let base = hollowBase(xw, min(min(gd.x, gd.y), min(far.x, far.y)));
     let dug = ${fine ? 'dugHere' : 'vec2f(0.0)'};
-    hollows.x = hollowSteps(base, dug.x);
-    if (level > ${GROUND_HOLLOW.minLevel}) { hollows.y = hollowSteps(base, dug.y); }
+    hollows.x = hollowIn(base, dug.x);
+    if (level > ${GROUND_HOLLOW.minLevel}) { hollows.y = hollowIn(base, dug.y); }
   }
 
   let pair = slopePair(face, slope);
-  storeCut(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
+  storeCut(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, ${CUT_VALUES}>(
     h,
     select(-LAKE_DRY, max(-LAKE_DRY, lake - h), lake > NO_LAKE * 0.5),
     shore,
@@ -1447,10 +1457,8 @@ ${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;'}
     parentShown,
     pair.x, pair.y, 0.0,
     color.x, color.y, color.z,
-    f32((look >> 17u) & 15u) / 15.0,
-    f32((look >> 21u) & 7u) / 7.0,
-    packHollow(farm, hollows.x, hollows.y),
   ));
+  storeGround(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, packGround(look, farm, hollows, fans));
   storeSlopeGap(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, slopePair(face, gap));
   storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);
   // The strata: the bed plane's rise per data sample from the domain's dip and folds.
@@ -1462,7 +1470,14 @@ ${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;'}
     let k = near - 1u;
     bedG = vec2f(bedSlope(k, dv0, tu) * du, bedSlope(k, dv0, tv) * dv) / scale;
   }
-  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataAt(xw.x, xw.y, h, near, bedG);
+  var strataWord = strataAt(xw.x, xw.y, h, near, bedG);
+${
+  fine
+    ? `  // Under a talus fan the rock is the wall's the rubble fell from.
+  if (fans.x > ${FAN_PAINT.rock} && fanRock > 0u) { strataWord = fanRock; }`
+    : ''
+}
+  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataWord;
 
   bitsMin(0u, shown);
   bitsMax(1u, shown);

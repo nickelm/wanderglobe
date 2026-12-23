@@ -55,7 +55,7 @@ import { VILLAGE_MIN_POPULATION } from './graph/graph';
 import type { SettlementList } from './graph/graph';
 import { builtUpRadius } from './graph/urban';
 import { NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
-import { bandUnder, FINE_STAMPS, FineStamps, stampsAt } from './fineStamps';
+import { bandUnder, FINE_STAMPS, FineStamps, noStamp, stampsAt } from './fineStamps';
 import type { StampList, StampSample } from './fineStamps';
 
 /** The band's tuning values: heights in m, slopes as tangents, periods and distances in m. */
@@ -1160,7 +1160,7 @@ export class GroundBand {
   private readonly tv = new Vec3d();
   private readonly G = new Vec3d();
   /** The stamps at the last point read. */
-  readonly stamp: StampSample = { h: 0, g: new Vec3d(), dug: 0, laid: 0, hollow: 0 };
+  readonly stamp: StampSample = noStamp();
 
   constructor(
     private readonly world: FineRelief,

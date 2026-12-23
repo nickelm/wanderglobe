@@ -125,6 +125,8 @@ export interface LandInputs {
   landform?: V3;
   /** How far the ground lies in a hollow, −1 (a rib) to 1 (WP-2.15a, `SNOW_HOLLOW`); 0 without. */
   hollow?: F;
+  /** The talus fans' share of the ground, 0 to 1 (WP-2.15a, `FAN_RUBBLE`); 0 without. */
+  fan?: F;
   /** The world graph's habitability, 0..1: farmland lies on settled land. */
   settled?: F;
   /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
@@ -358,6 +360,14 @@ export const SNOW_HOLLOW = {
   scour: 0.95,
   steep: [0.1, 0.4],
 } as const;
+
+/**
+ * A talus fan's ground (WP-2.15a; `FAN_PAINT`, world/fineStamps.ts): the rubble of the wall it
+ * lies under in one tone, lighter than its rock by the first `lift` where that is dark and by the
+ * second where it is light (between the luminances `light`), with `mottle` of the detail noise and
+ * nothing of the rock and soil that show or not by the slope round it.
+ */
+export const FAN_RUBBLE = { lift: [1.6, 1.15], light: [0.04, 0.3], mottle: 0.06 } as const;
 
 /** What a hollow keeps of its slope's exposure to the sun. */
 const openToSun = (hollow: F): F => float(1).sub(max(hollow, 0).mul(SNOW_HOLLOW.shade)) as F;
@@ -1552,6 +1562,8 @@ export class LandShading {
       hollow.assign(d.height.mul(soft));
       drift.assign(d.gradient);
     });
+    // A talus fan's share (WP-2.15a): its rubble lies over the rock and the soil.
+    const fan = (i.fan ? i.fan.clamp(0, 1).mul(float(1).sub(cover)) : float(0)).toVar();
     // The knobs bare rock inside the snow (WP-2.45), drawn over it rather than cut from its
     // decision, so they add no edge, ring or lip of the snow's own (a cut drew thin slivers).
     const knobRock = fine.knob.mul(smoothstep(0.5, 0.7, snowDecision)).toVar();
@@ -1588,7 +1600,7 @@ export class LandShading {
       .mul(float(1).sub(face))
       .mul(smoothstep(ROCK_FACE.patchNoise[0], ROCK_FACE.patchNoise[1], noise))
       .mul(ROCK_FACE.patches);
-    const rock = max(
+    const stone = max(
       this.rockCover(
         steep as unknown as F,
         noise as unknown as F,
@@ -1607,6 +1619,9 @@ export class LandShading {
       // A cut's face under its rockhead is bare rock, whatever the climate (WP-2.95b).
       max(knobRock, ex ? ex.rock : float(0)),
     ).toVar();
+    // Of it, what no rubble covers: the color takes the rubble over the whole of it, or the soil
+    // would show in a strip along the fan's edge.
+    const rock = stone.mul(float(1).sub(fan)).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
     const ice = icy.mul(float(1).sub(rock)).toVar();
     const softGray = float(1).sub(
@@ -1644,15 +1659,18 @@ export class LandShading {
       // the codes interpolated over it, moved by the detail noise, not the triangles' edges.
       const c =
         i.contact && !rooted ? this.rockContact(strata, i.contact, noise as F, meters as F) : null;
-      If(rock.add(talus).greaterThan(0.002), () => {
+      // A fan's vertices carry the strata of its wall: rubble is its unit's color, unbanded.
+      const unfanned = float(1).sub(fan).toVar();
+      If(stone.add(talus).add(fan).greaterThan(0.002), () => {
         const r = this.rockPaint.sample({
           strata: c ? (vec2(strata.x, c.code) as unknown as Node<'vec2'>) : strata,
           contact: c ? { other: c.other, share: c.share } : undefined,
           sWidth: sWidth.toVar() as unknown as F,
           moisture,
           aridity: aridity as F,
-          noise: noise as unknown as F,
+          noise: noise.mul(unfanned) as unknown as F,
           face: face
+            .mul(unfanned)
             .mul(float(1).sub(smoothstep(ROCK_FACE.snow[0], ROCK_FACE.snow[1], snowDecision)))
             .mul(this.enabled) as unknown as F,
           point: (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
@@ -1676,7 +1694,13 @@ export class LandShading {
         ex.fill.mul(ex.rubble).mul(EXPOSURE.rubble).mul(float(1).sub(rock)),
       ) as V3;
     }
-    a = mix(a, rockAlbedo.mul(rockTone), rock) as V3;
+    a = mix(a, rockAlbedo.mul(rockTone), stone) as V3;
+    const lift = mix(
+      float(FAN_RUBBLE.lift[0]),
+      float(FAN_RUBBLE.lift[1]),
+      smoothstep(FAN_RUBBLE.light[0], FAN_RUBBLE.light[1], rockLum),
+    );
+    a = mix(a, rockAlbedo.mul(noise.mul(FAN_RUBBLE.mottle).add(1)).mul(lift), fan) as V3;
     if (ex) {
       // The banks' tone (docs/visual-style.md): fill a little lighter, cut a little darker than
       // the ground beside them, fading as the road ages.

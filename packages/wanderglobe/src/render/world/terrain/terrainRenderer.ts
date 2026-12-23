@@ -1249,6 +1249,7 @@ export class TerrainRenderer {
           forest: surfaceAttr.w,
           landform: inputs.landform,
           hollow: inputs.hollow,
+          fan: inputs.fan,
           strata: inputs.strata,
           contact: inputs.contact,
           settled: this.habitability.sample(radial),
@@ -1439,7 +1440,8 @@ export class TerrainRenderer {
           canopy,
           farm: ground.farm,
           crop: ground.crop,
-          base: inputs.color,
+          // Rubble is no grass whatever grew there.
+          base: mix(inputs.color, vec3(0.2), inputs.fan),
           aridity: inputs.landform.x,
           shore: surfaceAttr.z,
           height: rawHeight,

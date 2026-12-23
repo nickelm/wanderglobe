@@ -10,8 +10,7 @@
  * first level that carries it (`minLevel`, vertices 96 m apart) morphs it in from none, as a level
  * morphs its heights; the levels above have too few vertices to draw a gully's snow.
  *
- * A slot carries a vertex's own value and its parent's in five bits each beside the farmable bit
- * (`packHollow`): whole numbers below 2048, which a half float holds exactly.
+ * A slot carries a vertex's own value and its parent's in 12 bits each (groundBits.ts).
  */
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../core/tiles';
 import type { FineData } from './fineRelief';
@@ -28,8 +27,6 @@ export const GROUND_HOLLOW = {
    */
   dug: 4,
   share: 2.4,
-  /** Steps from none to a whole hollow or rib. */
-  steps: 15,
 } as const;
 
 /**
@@ -68,26 +65,9 @@ export function hollowAt(
   return base + (1 - base) * g;
 }
 
-/** The hollow in whole steps, as a slot keeps it. */
-export const hollowSteps = (h: number) => Math.floor(h * GROUND_HOLLOW.steps + 0.5);
-
-/** A slot's farmable bit with the vertex's hollow and its parent's (whole steps). */
-export const packHollow = (farm: number, own: number, parent: number): number =>
-  (farm > 0.5 ? 1 : 0) + ((own & 31) << 1) + ((parent & 31) << 6);
-
-/** What `packHollow` put together: the farmable bit, the hollow and the parent's (−1..1). */
-export function unpackHollow(x: number): { farm: number; own: number; parent: number } {
-  const w = Math.round(x);
-  const signed = (q: number) => (q > 15 ? q - 32 : q) / GROUND_HOLLOW.steps;
-  return { farm: w & 1, own: signed((w >> 1) & 31), parent: signed((w >> 6) & 31) };
-}
-
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
-/**
- * `hollowAt`, `hollowSteps` and `packHollow` in WGSL, for the detail kernel (its `sampleAt`,
- * TEXELS).
- */
+/** `hollowAt` in WGSL, for the detail kernel (its `sampleAt`, TEXELS). */
 export const GROUND_HOLLOW_WGSL = /* wgsl */ `
 fn hollowCurve(i: i32, j: i32) -> f32 {
   let h = bitcast<f32>(sampleAt(i, j).x);
@@ -107,12 +87,9 @@ fn hollowBase(q: vec2f, edge: f32) -> f32 {
   let c = (a * (1.0 - t.y) + b * t.y) * min(1.0, edge / 4.0);
   return c / sqrt(c * c + ${f(GROUND_HOLLOW.rise ** 2)});
 }
-fn hollowSteps(base: f32, dug: f32) -> u32 {
+/** The hollow at a place of that base in a gully dug m deep. */
+fn hollowIn(base: f32, dug: f32) -> f32 {
   let g = min(1.0, ${f(GROUND_HOLLOW.share)} * dug / (dug + ${f(GROUND_HOLLOW.dug)}));
-  let h = base + (1.0 - base) * g;
-  return bitcast<u32>(i32(floor(h * ${f(GROUND_HOLLOW.steps)} + 0.5))) & 31u;
-}
-fn packHollow(farm: f32, own: u32, parent: u32) -> f32 {
-  return f32(select(0u, 1u, farm > 0.5) + (own << 1u) + (parent << 6u));
+  return base + (1.0 - base) * g;
 }
 `;

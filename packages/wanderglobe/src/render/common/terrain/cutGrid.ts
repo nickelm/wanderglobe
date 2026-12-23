@@ -4,7 +4,7 @@
  *
  * **Vertex data.** Each drawn tile has a slot in one GPU pool (slotPool.ts) holding
  * CUT_VERTEX_WORDS words for each of its (TILE_SEGMENTS + 1)² grid vertices (no skirts):
- * `CUT_LAYOUT`'s sixteen values, placed by `CUT_PLACES`. The mesh kernel writes a slot from pages; a mesh built on the CPU uploads
+ * `CUT_LAYOUT`'s values, placed by `CUT_PLACES`. The mesh kernel writes a slot from pages; a mesh built on the CPU uploads
  * `packCutVertices`. Where `packTileVertices` (tileMesh.ts) carries the morph target as a
  * displacement, a slot carries the displayed heights themselves, the tile's own and its
  * parent's, from which the shader makes every position.
@@ -23,7 +23,8 @@ import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
 import { TILE_SEGMENTS } from './quadtree';
 import type { TileMeshData } from './tileMesh';
-import { hollowSteps, packHollow } from '../../../world/groundHollow';
+import { packGround, unpackGround } from '../../../world/groundBits';
+import type { GroundBits } from '../../../world/groundBits';
 import { toHalf } from '../../../world/gpu/tileSynth';
 
 /** Vertices per grid edge, and per grid. */
@@ -31,8 +32,8 @@ export const CUT_EDGE = TILE_SEGMENTS + 1;
 export const CUT_VERTICES = CUT_EDGE * CUT_EDGE;
 /**
  * 32-bit words per vertex in a slot (WP-2.40b, D-177, D-190): the three heights the positions
- * come from as float32, the other thirteen values as half floats in pairs (`CUT_PLACES`), and in
- * the word and a half WP-2.40b kept free, P-029's smooth normals (WP-2.42, D-226): the vertex's
+ * come from as float32, the other values as half floats in pairs (`CUT_PLACES`), the ground's bits in
+ * a word and a half (`CUT_GROUND`), and in the word and a half WP-2.40b kept free, P-029's smooth normals (WP-2.42, D-226): the vertex's
  * own and, at an even vertex, its parent's, octahedral at 12 bits a coordinate (`CUT_NORMALS`).
  * Sixteen float32 words before WP-2.40; the twelfth, the strata (`CUT_STRATA`), since WP-2.74.
  */
@@ -46,11 +47,11 @@ export const CUT_STRATA = 11;
 /** Bytes per slot. */
 export const SLOT_BYTES = CUT_VERTICES * CUT_VERTEX_WORDS * 4;
 /**
- * A vertex's sixteen values, by index: the `surface` vec4 (raw height, signed lake depth, coast
+ * A vertex's values, by index: the `surface` vec4 (raw height, signed lake depth, coast
  * distance, forest density), `canopyEdge`, the displayed height `shown` (the sea flat at 0, a
  * lake at its level), the parent's displayed height at an even vertex `parentShown` (0 at odd
  * ones), `slope` (`slopePair`, two values and a third's room for the parent's, `CUT_SLOPE_GAP`),
- * `color` and `landform`.
+ * and `color`. The landform's masks lie in bits of their own (`CUT_GROUND`).
  */
 export const CUT_LAYOUT = {
   surface: 0,
@@ -59,10 +60,9 @@ export const CUT_LAYOUT = {
   parentShown: 6,
   slope: 7,
   color: 10,
-  landform: 13,
 } as const;
 /** Values per vertex (`CUT_LAYOUT`). */
-export const CUT_VALUES = 16;
+export const CUT_VALUES = 13;
 /**
  * Where each value of `CUT_LAYOUT` lies among a vertex's words: [word, half], half −1 for a
  * float32 word, 0 or 1 for the low or high half float of a word. The positions' heights keep
@@ -85,10 +85,33 @@ export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
   [6, 1], // color
   [7, 0],
   [7, 1],
-  [8, 0], // landform: aridity, glaciation, farmland with the hollows (packHollow, WP-2.15a)
-  [8, 1],
-  [4, 1],
 ];
+
+/**
+ * The ground's bits (WP-2.15a; world/groundBits.ts): the landform masks, the farmable bit, the
+ * hollows and the talus fans' share, in a word and the high half of the forest's.
+ */
+export const CUT_GROUND = { word: 8, half: 4 } as const;
+
+/** Writes a vertex's ground bits into its words at `o` (after `packCutVertex`). */
+export function packCutGround(g: GroundBits, words: Uint32Array, o: number): void {
+  const [word, half] = packGround(g);
+  words[o + CUT_GROUND.word] = word;
+  const hi = o + CUT_GROUND.half;
+  words[hi] = ((words[hi]! & 0xffff) | (half << 16)) >>> 0;
+}
+
+/** A vertex's ground bits from its words at `o`. */
+export const unpackCutGround = (words: Uint32Array, o: number): GroundBits =>
+  unpackGround(words[o + CUT_GROUND.word]!, words[o + CUT_GROUND.half]! >>> 16);
+
+/** WGSL: `storeGround(o, g)` writes `packGround`'s two words from `o` of `out` (after `storeCut`). */
+export const CUT_GROUND_STORE_WGSL = `
+fn storeGround(o: u32, g: vec2u) {
+  out[o + ${CUT_GROUND.word}u] = g.x;
+  out[o + ${CUT_GROUND.half}u] = (out[o + ${CUT_GROUND.half}u] & 0xffffu) | (g.y << 16u);
+}
+`;
 
 /**
  * The slope (WP-2.15a) lies in the ground's tangent plane, so two of its parts give the third: a
@@ -257,7 +280,7 @@ function wordContents(): ({ float: number } | { halves: [number, number] })[] {
 }
 
 /**
- * WGSL: `storeCut(o, x)` writes a vertex's sixteen values `x` (CUT_LAYOUT's order) into the words
+ * WGSL: `storeCut(o, x)` writes a vertex's values `x` (CUT_LAYOUT's order) into the words
  * from `o` of a storage array `out: array<u32>`; words without values are written 0.
  */
 export function cutStoreWgsl(): string {
@@ -271,7 +294,7 @@ export function cutStoreWgsl(): string {
   return [`fn storeCut(o: u32, x: array<f32, ${CUT_VALUES}>) {`, ...lines, '}', ''].join('\n');
 }
 
-/** Packs a vertex's sixteen values (CUT_LAYOUT's order) into `words` from `o`. */
+/** Packs a vertex's values (CUT_LAYOUT's order) into `words` from `o`. */
 export function packCutVertex(values: ArrayLike<number>, words: Uint32Array, o: number): void {
   for (let w = 0; w < CUT_VERTEX_WORDS; w++) words[o + w] = 0;
   CUT_PLACES.forEach(([w, half], k) => {
@@ -283,7 +306,7 @@ export function packCutVertex(values: ArrayLike<number>, words: Uint32Array, o: 
   });
 }
 
-/** A vertex's sixteen values (CUT_LAYOUT's order) from its words at `o`. */
+/** A vertex's values (CUT_LAYOUT's order) from its words at `o`. */
 export function unpackCutVertex(
   words: Uint32Array,
   o: number,
@@ -327,12 +350,23 @@ export function packCutVertices(m: TileMeshData): Uint32Array {
     x[6] = m.parentShown[v]!;
     for (let c = 0; c < 3; c++) {
       x[10 + c] = m.color[v * 3 + c]!;
-      x[13 + c] = m.landform[v * 3 + c]!;
     }
     x[7] = m.slope[v * 3 + p]!;
     x[8] = m.slope[v * 3 + q]!;
-    x[15] = packHollow(x[15]!, hollowSteps(m.hollow[v * 2]!), hollowSteps(m.hollow[v * 2 + 1]!));
     packCutVertex(x, out, v * CUT_VERTEX_WORDS);
+    packCutGround(
+      {
+        aridity: m.landform[v * 3]!,
+        glaciation: m.landform[v * 3 + 1]!,
+        farm: m.landform[v * 3 + 2]!,
+        hollow: m.hollow[v * 2]!,
+        hollowParent: m.hollow[v * 2 + 1]!,
+        fan: m.fan[v * 2]!,
+        fanParent: m.fan[v * 2 + 1]!,
+      },
+      out,
+      v * CUT_VERTEX_WORDS,
+    );
     packSlopeGap(m.slopeGap[v * 3 + p]!, m.slopeGap[v * 3 + q]!, out, v * CUT_VERTEX_WORDS);
     packCutNormals(m.normal, m.parentNormal, out, v * CUT_VERTEX_WORDS, v * 3, v * 3);
     out[v * CUT_VERTEX_WORDS + CUT_STRATA] = m.strata[v]!;

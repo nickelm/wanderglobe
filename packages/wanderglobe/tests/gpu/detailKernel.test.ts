@@ -6,7 +6,7 @@
  * vertices two tiles share (same level, a coarser neighbor's surface, a face seam) come out the
  * same to the bit.
  */
-import { unpackHollow } from '../../src/world/groundHollow';
+import type { GroundBits } from '../../src/world/groundBits';
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../src/core/coords';
 import type { CubeFace, CubeFaceUv } from '../../src/core/coords';
@@ -46,6 +46,7 @@ import {
   packCutVertices,
   SLOT_BYTES,
   unpackCutNormals,
+  unpackCutGround,
   unpackCutVertex,
 } from '../../src/render/common/terrain/cutGrid';
 import { SettleKernel } from '../../src/render/common/terrain/settleKernel';
@@ -451,11 +452,17 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     return out;
   }
 
-  /** A slot's sixteen values per vertex (CUT_LAYOUT's order), decoded from its words. */
+  /** The ground's bits per vertex of a slot decoded by `slotValues` (CUT_GROUND). */
+  const groundOf = new WeakMap<Float64Array, GroundBits[]>();
+  /** A slot's values per vertex (CUT_LAYOUT's order), decoded from its words. */
   function slotValues(words: Uint32Array): Float64Array {
     const out = new Float64Array(CUT_VERTICES * CUT_VALUES);
     for (let v = 0; v < CUT_VERTICES; v++)
       out.set(unpackCutVertex(words, v * CUT_VERTEX_WORDS), v * CUT_VALUES);
+    groundOf.set(
+      out,
+      Array.from({ length: CUT_VERTICES }, (_, v) => unpackCutGround(words, v * CUT_VERTEX_WORDS)),
+    );
     return out;
   }
 
@@ -505,16 +512,19 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       expect(Math.abs(slot[o + 1]! - cpu[o + 1]!), `${where} lake depth`).toBeLessThan(
         halfBound(1, cpu[o + 1]!, BOUND),
       );
-      // The forest, its edge and the landform masks: float32 rounding, but where a vertex
+      // The forest and its edge: float32 rounding, but where a vertex
       // lies within a centimeter of a margin's edge.
-      for (const c of [3, 4, 13, 14])
+      for (const c of [3, 4])
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} ${c}`).toBeLessThan(2e-3);
-      // The farmable bit, and the hollows in whole steps (WP-2.15a): where float32 rounds one
-      // the other way, a step apart.
-      const [a, b] = [unpackHollow(slot[o + 15]!), unpackHollow(cpu[o + 15]!)];
-      expect(a.farm, `${where} farmable`).toBe(b.farm);
-      expect(Math.abs(a.own - b.own), `${where} hollow`).toBeLessThan(0.07);
-      expect(Math.abs(a.parent - b.parent), `${where} parent's hollow`).toBeLessThan(0.07);
+      // The landform masks and the farmable bit, and the hollows and the fans' share (WP-2.15a).
+      const [a, b] = [groundOf.get(slot)![v]!, groundOf.get(cpu)![v]!];
+      expect([a.farm, a.aridity, a.glaciation], `${where} landform`).toEqual([
+        b.farm,
+        b.aridity,
+        b.glaciation,
+      ]);
+      for (const k of ['hollow', 'hollowParent', 'fan', 'fanParent'] as const)
+        expect(Math.abs(a[k] - b[k]), `${where} ${k}`).toBeLessThan(0.01);
       for (const c of [10, 11, 12])
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} color`).toBeLessThan(2e-3);
       // Slopes from float32 heights of thousands of meters, differenced a sample apart (0.75 m

@@ -3,7 +3,6 @@
  * twin within a centimeter at levels 10 to 12, in both edit walks, over every kind the test world
  * has; the band in the normals; the tiles' shared edges; and the ground without it unchanged.
  */
-import { unpackHollow } from '../../src/world/groundHollow';
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection } from '../../src/core/coords';
 import type { CubeFace } from '../../src/core/coords';
@@ -18,6 +17,7 @@ import {
   packCutVertices,
   SLOT_BYTES,
   unpackCutNormals,
+  unpackCutGround,
   unpackCutVertex,
   unpackSlopeGap,
 } from '../../src/render/common/terrain/cutGrid';
@@ -192,9 +192,10 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     };
   }
 
-  /** The hollows compared, those a step apart and the largest. */
+  /** The hollows compared, the most two differ and the largest; the same of the fans' share. */
   let gaps = 0;
-  const hollows = { count: 0, apart: 0, most: 0 };
+  const hollows = { apart: 0, most: 0 };
+  const shares = { apart: 0, most: 0 };
 
   /** The most the two differ: heights (m), the parent's, and the normals (radians). */
   function apart(cpu: Uint32Array, gpuWords: Uint32Array): [number, number, number] {
@@ -216,14 +217,18 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
         expect(Math.abs(ga[k] - gb[k]), "the parent's slope").toBeLessThan(0.017);
         gaps = Math.max(gaps, Math.abs(ga[k]));
       }
-      // What the snow keeps to: float32 may round one of its steps the other way.
-      const [ha, hb] = [unpackHollow(a[15]!), unpackHollow(b[15]!)];
-      expect(hb.farm).toBe(ha.farm);
-      expect(Math.abs(hb.own - ha.own), 'hollow').toBeLessThan(0.07);
-      expect(Math.abs(hb.parent - ha.parent), 'hollow of the parent').toBeLessThan(0.07);
-      if (ha.own !== hb.own) hollows.apart++;
-      hollows.most = Math.max(hollows.most, Math.abs(ha.own));
-      hollows.count++;
+      // What the snow keeps to, and what the rubble covers.
+      const [ha, hb] = [unpackCutGround(cpu, o), unpackCutGround(gpuWords, o)];
+      expect([hb.farm, hb.aridity, hb.glaciation]).toEqual([ha.farm, ha.aridity, ha.glaciation]);
+      for (const [k, seen] of [
+        ['hollow', hollows],
+        ['hollowParent', hollows],
+        ['fan', shares],
+        ['fanParent', shares],
+      ] as const) {
+        seen.apart = Math.max(seen.apart, Math.abs(ha[k] - hb[k]));
+        seen.most = Math.max(seen.most, Math.abs(ha[k]));
+      }
       const [n0, p0] = unpackCutNormals(cpu, o);
       const [n1, p1] = unpackCutNormals(gpuWords, o);
       angle = Math.max(
@@ -275,11 +280,13 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     }
     console.log(`${gullies} gullies and ${fans} fans, the ground moved up to ${most.toFixed(1)} m`);
     console.log(
-      `hollows: ${hollows.apart} of ${hollows.count} a step apart, up to ${hollows.most}`,
+      `hollows up to ${hollows.most}, ${hollows.apart} apart; fans ${shares.most}, ${shares.apart}`,
     );
     expect(hollows.most).toBeGreaterThan(0.6);
     expect(gaps).toBeGreaterThan(0.1);
-    expect(hollows.apart).toBeLessThan(hollows.count / 200);
+    expect(hollows.apart).toBeLessThan(0.005);
+    expect(shares.most).toBe(1);
+    expect(shares.apart).toBeLessThan(0.01);
     expect(gullies).toBeGreaterThan(1);
     expect(fans).toBeGreaterThan(1);
     expect(most).toBeGreaterThan(3);

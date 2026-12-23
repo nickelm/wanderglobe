@@ -58,7 +58,9 @@ import {
   detailOctaves,
   renderDetailBands,
 } from '../../../world/tileSurface';
-import { GROUND_HOLLOW, hollowAt, hollowSteps } from '../../../world/groundHollow';
+import { FAN_PAINT, FINE_STAMPS } from '../../../world/fineStamps';
+import type { StampSample } from '../../../world/fineStamps';
+import { GROUND_HOLLOW, hollowAt } from '../../../world/groundHollow';
 import { fineHigh } from '../../../world/fineRelief';
 import type { BandSample, FineRelief } from '../../../world/fineRelief';
 import type { DetailBands } from '../../../world/tileSurface';
@@ -136,6 +138,8 @@ export interface TileMeshData {
   landform: Float32Array;
   /** Per vertex how far it lies in a hollow, −1 to 1, and its parent's (groundHollow.ts). */
   hollow: Float32Array;
+  /** Per vertex the talus fans' share of the ground, 0 to 1, and its parent's (fineStamps.ts). */
+  fan: Float32Array;
   /**
    * The strata word per vertex (tileSynth.ts, `encodeStrata`; WP-2.74): the stratigraphic
    * coordinate at the drawn surface (`strataAt`) and the nearest sample's rock code.
@@ -773,16 +777,20 @@ export function surfaceSampler(
     const fx = ox + (sx + ws.dx) * scale;
     const fy = oy + (sy + ws.dy) * scale;
     const h = dataHeight(src, fx, fy);
-    if (h <= 0) return 0;
+    if (h <= 0) {
+      if (band) band.stamp.fan = 0;
+      return 0;
+    }
     if (band?.list) fine!(sx, sy, dir, h);
     const gx = t.x * TILE_TEXELS + sx;
     const gy = t.y * TILE_TEXELS + sy;
     const edge = Math.min(gx, gy, n - gx, n - gy) * scale;
-    return hollowSteps(hollowAt(src, fx, fy, band?.stamp.hollow ?? 0, edge)) / GROUND_HOLLOW.steps;
+    return hollowAt(src, fx, fy, band?.stamp.hollow ?? 0, edge);
   };
   return Object.assign(out, {
     relief: reliefAt,
     hollow,
+    stamp: band?.list ? band.stamp : null,
     high: () => bands.high,
     fine,
     kinds: band?.band?.kinds ?? null,
@@ -805,6 +813,8 @@ export type SurfaceSampler = ((
   high: () => number;
   /** How far a point lies in a hollow, −1 to 1, as its vertices hold it (groundHollow.ts). */
   hollow: (sx: number, sy: number, dir: Readonly<Vec3d>) => number;
+  /** The gullies and fans at the point last read (`hollow`, `fine`); null without any. */
+  stamp: Readonly<StampSample> | null;
   /** The fine relief at a point (a value reused by the next call); null where none is drawn. */
   fine: ((sx: number, sy: number, dir: Readonly<Vec3d>) => BandSample) | null;
   /** The kinds' weights (`FINE_KINDS`) at the last point it was read at. */
@@ -987,6 +997,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const forest = new Float32Array(TILE_VERTEX_COUNT);
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
   const hollow = new Float32Array(TILE_VERTEX_COUNT * 2);
+  const fan = new Float32Array(TILE_VERTEX_COUNT * 2);
   const slopeGap = new Float32Array(n3);
   const strata = new Uint32Array(TILE_VERTEX_COUNT);
   const shown = new Float32Array(TILE_VERTEX_COUNT);
@@ -1205,6 +1216,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   // warped point; the lake stays (a pin holds every lake).
   const matWarp = tileWarp(t, opts);
   const mw: SampleWarp = { dx: 0, dy: 0, dir: new Vec3d() };
+  const painted = FINE_STAMPS.painted;
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const v = j * V + i;
@@ -1222,7 +1234,9 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       tu.normalize();
       tv.normalize();
       const st = own.fine?.(sx, sy, dirOf(v, upDir));
-      const [l0, lowU, lowV] = st ? [st.low, st.lowU * du, st.lowV * dv] : [0, 0, 0];
+      const [l0, lowU, lowV] = st
+        ? [st.low, painted * st.lowU * du, painted * st.lowV * dv]
+        : [0, 0, 0];
       const sU = (flat(sx + 1, sy, l0 + lowU) - flat(sx - 1, sy, l0 - lowU)) / (2 * du);
       const sV = (flat(sx, sy + 1, l0 + lowV) - flat(sx, sy - 1, l0 - lowV)) / (2 * dv);
       slope[v * 3] = tu.x * sU + tv.x * sV;
@@ -1232,8 +1246,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
         // What the parent's level draws of the stamps less what this one does, none on graded ground.
         const [ownU, ownV] = [st.lowU, st.lowV];
         const ps = parentSurface.fine?.(sx, sy, dirOf(v, upDir));
-        const a = (ps?.lowU ?? 0) - ownU;
-        const b = (ps?.lowV ?? 0) - ownV;
+        const a = painted * ((ps?.lowU ?? 0) - ownU);
+        const b = painted * ((ps?.lowV ?? 0) - ownV);
         if (a !== 0 || b !== 0) {
           const keep = opts.edits?.forTile(t) ? 1 - opts.edits.cover(dirOf(v, upDir)) : 1;
           slopeGap[v * 3] = (tu.x * a + tv.x * b) * keep;
@@ -1313,6 +1327,15 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       if (opts.mode === 'biome') {
         hollow[v * 2] = own.hollow(sx, sy, upDir);
         if (parentKey !== null) hollow[v * 2 + 1] = parentSurface.hollow(sx, sy, upDir);
+        const laid = hOwn[v]! > 0 ? (own.stamp?.fan ?? 0) : 0;
+        if (laid > 0) {
+          // Graded ground (pads, a road's bed) lies over the rubble.
+          const bare = grade ? 1 - opts.edits!.cover(dirOf(v, gradeDir)) : 1;
+          fan[v * 2] = laid * bare;
+          fan[v * 2 + 1] = (parentSurface.stamp?.fan ?? 0) * bare;
+          // Under a talus fan the rock is the wall's the rubble fell from.
+          if (fan[v * 2]! > FAN_PAINT.rock && own.stamp!.rock > 0) strata[v] = own.stamp!.rock;
+        }
       }
       landform[v * 3] = ((look >>> 17) & 15) / 15;
       landform[v * 3 + 1] = ((look >>> 21) & 7) / 7;
@@ -1407,6 +1430,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     forestInner,
     landform,
     hollow,
+    fan,
     strata,
     shown,
     parentShown,

@@ -1,7 +1,6 @@
 /**
  * What the snow keeps to (world/groundHollow.ts, WP-2.15a): a hollow and a rib told apart, the
- * same value at every level and on both sides of a data tile's border, whole steps through a
- * slot; and the snow's depth that follows it.
+ * same value at every level and on both sides of a data tile's border, through a slot's bits; and the snow's depth that follows it.
  */
 import { describe, expect, it } from 'vitest';
 import { CubeFace } from '../src/core/coords';
@@ -13,18 +12,22 @@ import { Biome } from '../src/world/biomes';
 import { FineRelief } from '../src/world/fineRelief';
 import type { FineData } from '../src/world/fineRelief';
 import {
-  GROUND_HOLLOW,
-  hollowAt,
-  hollowSteps,
-  packHollow,
-  unpackHollow,
-} from '../src/world/groundHollow';
+  FAN_STEPS,
+  HOLLOW_STEPS,
+  packGround,
+  packRoot,
+  unpackGround,
+} from '../src/world/groundBits';
+import { GROUND_HOLLOW, hollowAt } from '../src/world/groundHollow';
 import { NO_LAKE } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { TILE_SEGMENTS } from '../src/render/common/terrain/quadtree';
 import { buildTileMesh } from '../src/render/common/terrain/tileMesh';
-import { fromHalf, packCutVertices } from '../src/render/common/terrain/cutGrid';
-import { toHalf } from '../src/world/gpu/tileSynth';
+import {
+  CUT_VERTEX_WORDS,
+  packCutVertices,
+  unpackCutGround,
+} from '../src/render/common/terrain/cutGrid';
 import { snowDepthAt } from '../src/render/world/terrain/snowDepth';
 import type { SnowDepthPoint, SnowParams } from '../src/render/world/terrain/snowDepth';
 
@@ -83,16 +86,37 @@ describe('the ground’s hollows (WP-2.15a)', () => {
       expect(hollowAt(a, 256, y, 0, 100)).toBe(hollowAt(b, 0, y, 0, 100));
   });
 
-  it('go through a slot in whole steps beside the farmable bit', () => {
-    for (let own = -15; own <= 15; own++)
-      for (const parent of [-15, -7, 0, 4, 15])
-        for (const farm of [0, 1]) {
-          const x = packHollow(farm, own, parent);
-          expect(fromHalf(toHalf(x))).toBe(x);
-          expect(unpackHollow(x)).toEqual({ farm, own: own / 15, parent: parent / 15 });
-        }
-    expect(packHollow(1, 0, 0)).toBe(1);
-    expect(hollowSteps(-1)).toBe(-15);
+  it('go through a slot and a root finely enough for the snow’s edge', () => {
+    let most = 0;
+    for (let k = 0; k <= 400; k++) {
+      const g = {
+        aridity: (k % 16) / 15,
+        glaciation: (k % 8) / 7,
+        farm: k % 2,
+        hollow: k / 200 - 1,
+        hollowParent: 1 - k / 200,
+        fan: k / 400,
+        fanParent: 1 - k / 400,
+      };
+      const [word, half] = packGround(g);
+      expect(half).toBeLessThan(65536);
+      const u = unpackGround(word, half);
+      expect([u.aridity, u.glaciation, u.farm]).toEqual([g.aridity, g.glaciation, g.farm]);
+      most = Math.max(
+        most,
+        Math.abs(u.hollow - g.hollow),
+        Math.abs(u.hollowParent - g.hollowParent),
+      );
+      expect(Math.abs(u.fan - g.fan)).toBeLessThanOrEqual(0.5001 / FAN_STEPS);
+      expect(Math.abs(u.fanParent - g.fanParent)).toBeLessThanOrEqual(0.5001 / FAN_STEPS);
+      // A root's number is whole, and small enough for a float32.
+      const r = packRoot(g.farm, g.hollow, g.fan);
+      expect(Math.fround(r)).toBe(r);
+      expect(r).toBeLessThan(2 ** 24);
+    }
+    // Under a hundredth of a degree of the 5 °C a whole hollow counts for.
+    expect(most * 5).toBeLessThan(0.01);
+    expect(most).toBeLessThanOrEqual(0.5001 / HOLLOW_STEPS);
   });
 
   it('keep their place as the level of detail changes', () => {
@@ -134,7 +158,11 @@ describe('the ground’s hollows (WP-2.15a)', () => {
         }
       expect(some).toBeGreaterThan(50);
       const w = packCutVertices(m);
-      expect(w.length).toBeGreaterThan(0);
+      for (const v of [0, 700, V * V - 1]) {
+        const g = unpackCutGround(w, v * CUT_VERTEX_WORDS);
+        expect(g.hollow).toBeCloseTo(m.hollow[v * 2]!, 3);
+        expect(g.hollowParent).toBeCloseTo(m.hollow[v * 2 + 1]!, 3);
+      }
       coarser = m;
     }
     expect(GROUND_HOLLOW.minLevel).toBe(7);

@@ -72,7 +72,7 @@ function samples(n: number): SnowDepthPoint[] {
         r.nextFloat() * 1500,
       ],
       settled,
-      hollow: Math.round(lie.nextFloat() * 30 - 15) / 15,
+      hollow: lie.nextFloat() * 2 - 1,
       roadGap: () => gap,
     });
   }
