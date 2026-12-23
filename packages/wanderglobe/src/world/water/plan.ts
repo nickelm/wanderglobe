@@ -20,7 +20,8 @@ import type { Rivers } from '../rivers';
 import type { WaterFieldsInput } from './fields';
 import { waterFields } from './fields';
 import type { WaterFields } from './fields';
-import { bicubicMapSampler } from './ground';
+import { planGround } from './drawnGround';
+import type { DrawnGround } from './drawnGround';
 import { waterSalt } from './hash';
 import { flowSpeed, smoothstep } from './hydraulics';
 import { meanderRate, migrateRiver, riverRooms } from './meanders';
@@ -53,6 +54,8 @@ export interface WaterPlanInput extends WaterFieldsInput {
   rivers: Rivers;
   geology?: GeologyRecord;
   channels?: Channels;
+  /** The ground the terrain draws (`drawnGround.ts`), which the rivers' levels and ways follow. */
+  drawn?: DrawnGround | null;
   /** Dams the history has built (`dams.ts`): the plan makes the water behind them. */
   dams?: readonly BuiltDam[];
 }
@@ -92,6 +95,8 @@ export const PLAN_TUNING = {
   longest: 400,
   /** How far a river without meanders winds between spurs (m): in a gorge, and with room. */
   wander: [55, 130] as [number, number],
+  /** The share of a dip a river fills on its way, and the most (m). */
+  fill: [0.35, 7] as [number, number],
   /** Distances (m) over which a river evens out its fall. */
   relax: [200, 500, 1200, 2600],
   /** The most it cuts into a hump doing so: base + perFlood · √Qbf (m). */
@@ -248,7 +253,7 @@ export function planWater(input: WaterPlanInput): WaterPlan {
 
   // Planform.
   const spacing = networkSpacing(rivers, radius);
-  const ground = bicubicMapSampler(height, n);
+  const ground = planGround(height, n, input.drawn);
   const oxbowLines: { river: number; line: PlanPoint[] }[] = [];
   const at = (v: Float32Array, u: number) => {
     const i = Math.floor(u);
@@ -337,6 +342,7 @@ export function planWater(input: WaterPlanInput): WaterPlan {
       }
     }
     const raw = new Float64Array(m);
+    const grounds = evened(pts.map((p) => at(axes[k]!.ground, p[5]!)));
     let prev = top;
     for (let i = 0; i < m; i++) {
       const p = pts[i]!;
@@ -344,7 +350,7 @@ export function planWater(input: WaterPlanInput): WaterPlan {
       const o = i * LP_FIELDS;
       const c = rivers.cells[Math.round(u)]!;
       const lake = lakeDepth[c]! > 0.5;
-      const g = at(axes[k]!.ground, p[5]!);
+      const g = grounds[i]!;
       const bank = Math.min(at(reaches.bank, u), Math.max(0.15, 0.6 * g));
       const cut = at(valleys[0]!, u);
       const floor = at(under, u);
@@ -704,6 +710,26 @@ function smoothColumn(L: Float64Array, f: number, passes: number): void {
       prev = here;
     }
   }
+}
+
+/**
+ * Ground heights along a river, evened to fall all the way: mostly cut through the rises, and the
+ * dips before them partly filled, as a river does with its own gravel.
+ */
+function evened(g: Float64Array | number[]): Float64Array {
+  const m = g.length;
+  const t = PLAN_TUNING;
+  const high = new Float64Array(m);
+  let top = -Infinity;
+  for (let i = m - 1; i >= 0; i--) high[i] = top = Math.max(top, g[i]!);
+  const out = new Float64Array(m);
+  let low = Infinity;
+  let prev = Infinity;
+  for (let i = 0; i < m; i++) {
+    low = Math.min(low, g[i]!);
+    out[i] = prev = Math.min(prev, low + Math.min(t.fill[1], t.fill[0] * (high[i]! - low)));
+  }
+  return out;
 }
 
 /**

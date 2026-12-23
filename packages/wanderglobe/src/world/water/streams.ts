@@ -31,7 +31,8 @@ import type { Fan } from './forms';
 import { LP, LP_FIELDS } from './lines';
 import { bends, pushLine } from './plan';
 import type { WaterFields } from './fields';
-import { bicubicMapSampler } from './ground';
+import { planGround } from './drawnGround';
+import { catmullRom } from './ground';
 import { hash3, noise1 } from './hash';
 import { bankfullDepth, bankfullDischarge, bankHeight, flowSpeed, smoothstep } from './hydraulics';
 import { NEIGHBOR_OFFSETS } from '../../core/cubeGrid';
@@ -56,6 +57,12 @@ export const STREAM_TUNING = {
   washFloodExponent: 0.62,
   /** A desert stream above this mean discharge keeps its water all year. */
   washPerennial: 2.5,
+  /** How far a stream's node looks for lower ground (m), and what going so far costs (m of rise). */
+  dell: 430,
+  dellCost: 3,
+  /** Places along a link at which its way over the ground is chosen, and the offsets' spacing (m). */
+  stations: 9,
+  sideways: 100,
   /** Points along a link. */
   points: 64,
   /** The farthest a stream's valley reaches past its channel (m). */
@@ -109,7 +116,7 @@ export class StreamNetwork {
     this.n = input.n;
     this.radius = input.radius;
     this.cell = ((Math.PI / 2) * input.radius) / input.n;
-    this.ground = bicubicMapSampler(height, input.n);
+    this.ground = planGround(height, input.n, input.drawn);
     const t = STREAM_TUNING;
     const count = height.length;
     this.holds = new Uint8Array(count);
@@ -356,10 +363,88 @@ export class StreamNetwork {
     if (e.length() < 1e-9) e.set(1, 0, 0);
     e.normalize();
     const north = out.clone().normalize().cross(e);
-    return out
+    out
       .addScaled(e, j * jx)
       .addScaled(north, j * jy)
       .normalize();
+    return this.input.drawn ? this.dell(out, e, north) : out;
+  }
+
+  /** Moves a node to the lowest ground near it: into the dell or gully that is there. */
+  private dell(p: Vec3d, e: Readonly<Vec3d>, north: Readonly<Vec3d>): Vec3d {
+    const t = STREAM_TUNING;
+    let least = this.ground(p);
+    let bx = 0;
+    let by = 0;
+    const q = new Vec3d();
+    for (let k = 0; k < 12; k++) {
+      const far = k < 6 ? 0.45 : 1;
+      const a = (Math.PI / 3) * (k < 6 ? k : k + 0.5);
+      const x = far * t.dell * Math.cos(a);
+      const y = far * t.dell * Math.sin(a);
+      q.copy(p)
+        .addScaled(e, x / this.radius)
+        .addScaled(north, y / this.radius)
+        .normalize();
+      const z = this.ground(q) + far * far * t.dellCost;
+      if (z >= least) continue;
+      least = z;
+      bx = x;
+      by = y;
+    }
+    return p
+      .addScaled(e, bx / this.radius)
+      .addScaled(north, by / this.radius)
+      .normalize();
+  }
+
+  /**
+   * The sideways way (m) of a link along the lowest ground, at `STREAM_TUNING.stations` even places
+   * from its start to its end: the cheapest over a few offsets either side, as `fitAxis` lays a river.
+   */
+  private lowWay(
+    curve: (s: number, out: Vec3d) => Vec3d,
+    side: Readonly<Vec3d>,
+    len: number,
+  ): Float64Array {
+    const n = STREAM_TUNING.stations;
+    const J = 3;
+    const m = 2 * J + 1;
+    const gap = Math.min(STREAM_TUNING.sideways, 0.075 * len);
+    const y = new Float64Array(n + 1);
+    const cost = new Float64Array((n + 1) * m).fill(Infinity);
+    const from = new Int8Array((n + 1) * m);
+    const p = new Vec3d();
+    const h = new Float64Array(m);
+    cost[J] = 0;
+    for (let k = 1; k <= n; k++) {
+      let low = Infinity;
+      for (let j = 0; j < m; j++) {
+        curve(k / n, p)
+          .addScaled(side, ((j - J) * gap) / this.radius)
+          .normalize();
+        h[j] = this.ground(p);
+        low = Math.min(low, h[j]!);
+      }
+      for (let j = 0; j < m; j++) {
+        if (k === n && j !== J) continue;
+        for (let q = Math.max(0, j - 2); q <= Math.min(m - 1, j + 2); q++) {
+          const c =
+            cost[(k - 1) * m + q]! + (j - q) ** 2 + (h[j]! - low) / 2.5 + 0.06 * (j - J) ** 2;
+          if (c < cost[k * m + j]!) {
+            cost[k * m + j] = c;
+            from[k * m + j] = q;
+          }
+        }
+      }
+    }
+    let j = J;
+    if (!Number.isFinite(cost[n * m + j]!)) return y;
+    for (let k = n; k >= 0; k--) {
+      y[k] = (j - J) * gap;
+      j = from[k * m + j]!;
+    }
+    return y;
   }
 
   private center(c: number, out: Vec3d): Vec3d {
@@ -487,23 +572,42 @@ export class StreamNetwork {
     const silt = Math.min(3000, sediment[c]! / (31.5 * Math.max(discharge[c]!, 0.02)));
     const near = this.rivers.nearPoint(a, len + 300);
     let was: Vec3d | null = null;
-    for (let i = 0; i <= n; i++) {
-      const s = i / n;
+    const curve = (s: number, out: Vec3d): Vec3d => {
       const s2 = s * s;
       const s3 = s2 * s;
-      p.copy(a)
+      return out
+        .copy(a)
         .scale(2 * s3 - 3 * s2 + 1)
         .addScaled(ta, s3 - 2 * s2 + s)
         .addScaled(b, -2 * s3 + 3 * s2)
         .addScaled(tb, s3 - s2);
+    };
+    const way = this.input.drawn ? this.lowWay(curve, side, len) : null;
+    for (let i = 0; i <= n; i++) {
+      const s = i / n;
+      curve(s, p);
       const taper = Math.min(1, (4 * Math.min(s, 1 - s)) ** 1.0);
       const x = s * len;
+      let low = 0;
+      if (way) {
+        const k = Math.min(way.length - 2, Math.floor(s * (way.length - 1)));
+        const f = s * (way.length - 1) - k;
+        low = catmullRom(
+          way[Math.max(0, k - 1)]!,
+          way[k]!,
+          way[k + 1]!,
+          way[Math.min(way.length - 1, k + 2)]!,
+          f,
+        );
+      }
       const y =
-        swing *
-        taper *
-        (noise1(x / 420, c, this.salt) +
-          0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.75 + lazy) +
-          0.22 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
+        low +
+        (way ? 0.6 : 1) *
+          swing *
+          taper *
+          (noise1(x / 420, c, this.salt) +
+            0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.75 + lazy) +
+            0.22 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
       p.addScaled(side, y / R).normalize();
       const q = qa * (qb / qa) ** s;
       const o = m * LP_FIELDS;

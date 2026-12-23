@@ -7,7 +7,7 @@ import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFace, CubeFaceUv } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
 
-function catmullRom(a: number, b: number, c: number, d: number, t: number): number {
+export function catmullRom(a: number, b: number, c: number, d: number, t: number): number {
   return (
     0.5 *
     (2 * b +

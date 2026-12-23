@@ -162,8 +162,8 @@ fn raiseForms(d: vec3f, h: f32, w: WaterNear) -> vec2f {
   return out;
 }
 
-// The ground h with the valleys carved. 'own' is the ground's own relief over the global grid's.
-fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
+// The ground h with the valleys carved.
+fn carveWater(d: vec3f, h: f32, w: WaterNear) -> f32 {
   if (w.first == w.last) { return h; }
   let n1 = noise3(d * (R / 760.0) + vec3f(3.7, 1.9, 8.3), 512u);
   let n2 = noise3(d * (R / 270.0) + vec3f(9.1, 4.4, 0.6), 512u);
@@ -225,12 +225,14 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
       let z = level + rise;
       rise = max(0.0, mix(rise, benched(z, s, 0.45) - level, canyon * smoothstep(4.0, 16.0, rise)));
     }
-    // The ground's own relief comes back over the slopes: a stream's hollow is broad and shallow.
-    let keep = smoothstep(0.0, select(240.0, 430.0, stream), e) * select(0.75, 0.95, stream);
-    let upper = level + max(swale, -0.2) * min(1.0, 0.3 * bank + 0.2) + rise + keep * own;
+    // The ground as it is comes back over the slopes, later in a trough or a canyon.
+    let keep = smoothstep(0.0, mix(430.0, 1700.0, max(trough, 0.6 * segs[o + ${WR.canyon}u])), e);
+    let side = level + max(swale, -0.2) * min(1.0, 0.3 * bank + 0.2) + rise;
+    let upper = side + keep * max(0.0, g - side);
     let hold = 1.0 - smoothstep(0.6 * reach, reach, at.dist);
-    // The crest rounds off over half a sample's rise, which a sample can hold.
-    let round = select(4.0 + wall * 26.0, 7.0 + wall * 60.0, stream) * smoothstep(0.0, 70.0, e);
+    // The crest rounds off over half a sample's rise, which a sample can hold, and less than the
+    // side has risen, so flat ground beside a stream keeps its level.
+    let round = min(select(4.0 + wall * 26.0, 7.0 + wall * 60.0, stream), 0.45 * rise);
     let over = g - upper;
     let taken = select(max(0.0, over), (over + round) * (over + round) / max(4.0 * round, 1e-3), abs(over) < round);
     cut = max(cut, hold * taken);

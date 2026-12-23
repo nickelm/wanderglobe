@@ -659,8 +659,9 @@ export interface TileSynthOptions {
   /**
    * The water plan's reaches (`water/tileWater.ts`): the kernel carves their valleys, streams
    * included, in place of the index's plain channels. Absent: the rivers as before the plan.
+   * `'planned'`: they come later (`plan`), from a plan that reads the bare ground first (`bare`).
    */
-  water?: TileWater | null;
+  water?: TileWater | 'planned' | null;
   /**
    * The geological record (WP-2.69): the layered rock's remap reads its beds (WP-2.71). Absent:
    * no remap and no stratigraphic coordinate.
@@ -1040,6 +1041,11 @@ export function sampleSpacing(level: number, radius: number): number {
 export class TileSynthesizer {
   readonly tuning: typeof TILE_SYNTH_TUNING;
   private readonly pipeline: GPUComputePipeline;
+  /** The rivers, and the plan's reaches; whether the kernel was built for a plan and its pools. */
+  private index: RiverIndex;
+  private water: TileWater | null;
+  private readonly planned: boolean;
+  private readonly pools: boolean;
   private readonly perm: GPUBuffer;
   /** Per global cell, five words: packed material, and the lake level's f32 bits. */
   private readonly material: GPUBuffer;
@@ -1073,7 +1079,11 @@ export class TileSynthesizer {
     const water = opts.water ?? null;
     // The plan's ponds, crater lakes and hot springs (`water/pools.ts`), in place of the stamps'
     // kettles.
-    const pools = water?.pools ?? null;
+    const pools = water === 'planned' || (water?.pools ?? null) !== null;
+    this.pools = pools;
+    this.water = water === 'planned' ? null : water;
+    this.index = opts.index;
+    this.planned = water !== null;
     this.geology = geology ?? null;
     const noises = [new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))];
     if (geology) noises.push(layeredRockNoise(geology));
@@ -1124,11 +1134,11 @@ export class TileSynthesizer {
           lithology: opts.lithology,
           province: opts.province,
           settlements: this.settlements,
-          iceSheetKettles: pools !== null,
+          iceSheetKettles: pools,
         })
       : null;
     this.stampGates = gates;
-    if (pools && gates) pools.useStamps(stampLayout(opts.seed, grid.n, R), gates);
+    this.joinPools();
     // The prevailing wind per global cell (WP-2.108, D-559), as east and north half
     // floats in the field's relative scale (0..1) in word 4: each global cell reads the
     // tectonic cell its center falls in, the same box mapping the valley floor's
@@ -1542,15 +1552,16 @@ ${
   water
     ? `    // The water plan's reaches: how near the water is, and how calm the ground lies by it.
     reaches = waterNear(d, tile, sx, sy, sampleSpacing);
-    let hillRiver = reaches.hill;
-    let stampRiver = reaches.stamp;
+    // The plan's levels follow the ground's own relief (water/drawnGround.ts), so it stays.
+    let hillRiver = mix(0.9, 1.0, reaches.hill);
+    let stampRiver = mix(0.9, 1.0, reaches.stamp);
     let bestDist = reaches.dist;
     let bestWidth = 2.0 * reaches.half;
     riverCover = reaches.cover;
     riverDist = reaches.dist;
     riverHalf = reaches.half;
     riverSurf = reaches.surf;
-    let fade = reaches.fade;
+    let fade = mix(0.9, 1.0, reaches.fade);
 `
     : `    // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
     var nearest = 1.0e9;
@@ -2135,7 +2146,7 @@ ${
     let stepped = smoothstep(3.0 * ${f(PROFILE_TUNING.strata)}, 1.2 * ${f(PROFILE_TUNING.strata)}, sampleSpacing);
     ${
       water
-        ? `if (h > 0.0) { h = mix(h, max(carveWater(d, h, h - base, reaches), 0.05), dryBed); }`
+        ? `if (h > 0.0) { h = mix(h, max(carveWater(d, h, reaches), 0.05), dryBed); }`
         : 'h = mix(h, carveRivers(d, h, tile, stepped), dryBed);'
     }
   }
@@ -2350,6 +2361,31 @@ ${
     return o;
   }
 
+  /** The rivers of a plan made after the synthesizer (`water: 'planned'`). */
+  plan(index: RiverIndex, water: TileWater): void {
+    if (!this.planned || this.water) throw new Error('No water plan is awaited');
+    if ((water.pools !== null) !== this.pools) throw new Error('A plan with its pools is awaited');
+    this.index = index;
+    this.water = water;
+    this.joinPools();
+  }
+
+  private joinPools(): void {
+    const { seed, radius } = this.opts;
+    if (this.stampGates)
+      this.water?.pools?.useStamps(stampLayout(seed, this.grid.n, radius), this.stampGates);
+  }
+
+  /** The ground before any river, stream or pool: what a water plan reads (`water/drawnGround.ts`). */
+  async bare(keys: readonly TileKey[]): Promise<TileData[]> {
+    if (!this.planned)
+      throw new Error('Only a kernel built for a water plan gives the bare ground');
+    const out = this.dispatchBatch(keys, true);
+    const raw = await this.grid.gpu.read(out);
+    out.destroy();
+    return this.unpack(keys, raw);
+  }
+
   /** Generates `keys` in one batch and reads them back. Levels must not exceed MAX_BAKED_LEVEL. */
   async generate(keys: readonly TileKey[]): Promise<TileData[]> {
     if (keys.length === 0) return [];
@@ -2415,23 +2451,24 @@ ${
   }
 
   /** Records the kernel for `keys` and returns its output, TILE_STRIDE² vec4u per tile (caller destroys). */
-  private dispatchBatch(keys: readonly TileKey[]): GPUBuffer {
+  private dispatchBatch(keys: readonly TileKey[], bare = false): GPUBuffer {
     const gpu = this.grid.gpu;
     const t = this.tuning;
-    const water = this.opts.water ?? null;
+    const water = bare ? null : this.water;
+    if (this.planned && !bare && !water) throw new Error('The water plan has not come yet');
     const TILE_WORDS = 13;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     // Each tile's river segments, simplified to its texel (a migrated river's fine
     // segments would otherwise cost a coarse tile a thousand per sample).
-    const src = this.opts.index.segments.data;
+    const src = this.index.segments.data;
     const segRecords: Float64Array[] = [];
     let segTotal = 0;
     const deltaIds: number[][] = [];
     keys.forEach((k, slot) => {
       if (k.level > MAX_BAKED_LEVEL) throw new RangeError(`Level ${k.level} > ${MAX_BAKED_LEVEL}`);
       const ids =
-        k.level >= RIVER_INDEX_LEVEL && !water
-          ? this.opts.index.forTile(k, t.riverReach, this.opts.radius)
+        k.level >= RIVER_INDEX_LEVEL && !this.planned
+          ? this.index.forTile(k, t.riverReach, this.opts.radius)
           : [];
       const recs = simplifyTileSegments(
         src,
@@ -2450,7 +2487,7 @@ ${
       tileWords[w + 6] = this.octavesAt(k.level);
       segRecords.push(recs);
       segTotal += count;
-      deltaIds.push(this.opts.index.deltasForTile(k, this.opts.radius));
+      deltaIds.push(this.index.deltasForTile(k, this.opts.radius));
     });
     // Delta records follow the segments in the same buffer (same stride), then the
     // settlements' (WP-2.41).
@@ -2469,18 +2506,18 @@ ${
     });
     // The water plan's blocks last: a table of bins and the reaches' records, per tile.
     let words = Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS;
-    const blocks = water
+    const blocks = this.planned
       ? keys.map((k, slot) => {
           const block =
-            k.level >= RIVER_INDEX_LEVEL ? water.block(k, words) : emptyWaterBlock(words);
+            water && k.level >= RIVER_INDEX_LEVEL ? water.block(k, words) : emptyWaterBlock(words);
           tileWords[slot * TILE_WORDS + 11] = words;
           words += block.length;
           return block;
         })
       : [];
-    const pools = water?.pools
+    const pools = this.pools
       ? keys.map((k, slot) => {
-          const block = water.pools!.block(k);
+          const block = water ? water.pools!.block(k) : new Float32Array(1);
           tileWords[slot * TILE_WORDS + 12] = words;
           words += block.length;
           return block;
@@ -2494,7 +2531,7 @@ ${
       segData.set(recs, segAt);
       segAt += recs.length;
     }
-    const deltas = this.opts.index.deltas;
+    const deltas = this.index.deltas;
     let at = segTotal;
     for (const ids of deltaIds) {
       for (const id of ids) {

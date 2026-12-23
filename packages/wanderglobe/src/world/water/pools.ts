@@ -18,7 +18,7 @@ import { Vec3d } from '../../core/vec3d';
 import { candidateCenter, eastNorth, LandformKind, stampCandidate } from '../graph/landforms';
 import type { StampCandidate, StampLayout } from '../graph/landforms';
 import type { WaterFields } from './fields';
-import { bicubicMapSampler } from './ground';
+import { planGround } from './drawnGround';
 import { hash3 } from './hash';
 import type { WaterPlanInput } from './plan';
 import type { SegmentPool } from './pool';
@@ -93,7 +93,7 @@ export class WaterPools {
     this.features = siter.sites.map((s) => s.feature);
     this.volcanicKm2 = siter.volcanicKm2;
     this.radius = input.radius;
-    this.ground = bicubicMapSampler(input.height, input.n);
+    this.ground = planGround(input.height, input.n, input.drawn);
   }
 
   /** Whether the global ground within `m` of `p` rises by less than `KETTLES.slope`. */

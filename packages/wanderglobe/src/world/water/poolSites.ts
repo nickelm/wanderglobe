@@ -25,7 +25,7 @@ import { rockOf, Rock } from '../lithology';
 import { Province } from '../provinces';
 import { cellArea } from './fields';
 import type { WaterFields } from './fields';
-import { bicubicMapSampler } from './ground';
+import { planGround } from './drawnGround';
 import { hash3 } from './hash';
 import type { WaterPlanInput } from './plan';
 import type { SegmentPool } from './pool';
@@ -241,7 +241,7 @@ export class PoolSiter {
     private readonly keepOut: readonly KeepOut[],
     private readonly salt: number,
   ) {
-    this.ground = bicubicMapSampler(input.height, input.n);
+    this.ground = planGround(input.height, input.n, input.drawn);
     this.wet = this.wetCells();
     if (input.lithology && input.province) this.place();
   }

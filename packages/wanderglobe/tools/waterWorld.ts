@@ -19,7 +19,8 @@ import type { World } from '../src/world/pipeline';
 import { RiverIndex } from '../src/world/riverIndex';
 import type { Vec3d } from '../src/core/vec3d';
 import { testGpu } from '../tests/gpu/device';
-import { waterIndexOf } from '../src/world/water/waterIndex';
+import { riverTerrain } from '../src/world/water/worldRivers';
+import { keptGround } from './keptGround';
 import type { WaterIndex } from '../src/world/water/waterIndex';
 import { EditsTwin } from './editsTwin';
 import { previewWorld } from './previewWorld';
@@ -52,48 +53,40 @@ export async function waterWorld(
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
   const f = global.finish;
-  const water =
-    process.env.WATER === '0'
-      ? null
-      : waterIndexOf(global, params, {
-          settlements: tileSettlements(built.graph.settlements),
-          pools: process.env.POOLS !== '0',
-        });
-  const index =
-    water ??
-    new RiverIndex(f.rivers, {
-      height: global.height,
-      radius: params.radius,
-      lakeDepth: f.drainage.lakeDepth,
-      channels: f.channels,
-    });
   const wonders = sitedWonders(
     built.graph,
     params.radius,
     globalMapSampler(global.height, global.n),
     wonderWet(global),
   );
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: f.biome,
-    lakeDepth: f.drainage.lakeDepth,
-    height: global.height,
-    forest: f.forest,
-    treeline: f.treeline,
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    valleyFloor: f.display.valleyFloor,
-    lithology: f.lithology,
-    geology: global.geology,
-    province: f.province,
-    basinCell: f.drainage.basinCell,
-    basinLevel: f.drainage.basinLevel,
-    index,
-    water: water?.tiles,
-    wonders: tileWonders(wonders),
-    settlements: tileSettlements(built.graph.settlements),
+  const settlements = tileSettlements(built.graph.settlements);
+  const make = (index: RiverIndex, water: 'planned' | undefined) =>
+    new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: f.biome,
+      lakeDepth: f.drainage.lakeDepth,
+      height: global.height,
+      forest: f.forest,
+      treeline: f.treeline,
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: f.display.valleyFloor,
+      lithology: f.lithology,
+      geology: global.geology,
+      province: f.province,
+      basinCell: f.drainage.basinCell,
+      basinLevel: f.drainage.basinLevel,
+      index,
+      water,
+      wonders: tileWonders(wonders),
+      settlements,
+    });
+  const { index, water, synth } = await riverTerrain(global, params, make, {
+    planned: process.env.WATER !== '0',
+    settlements,
+    ...keptGround(params.seed, global.n),
   });
   const edits = terrainEditsFor({
     radius: params.radius,
