@@ -1,19 +1,17 @@
-# Norse mythology: peoples, monsters and the story
+# P-054: Norse mythology: peoples, monsters and the story
 
-Status: open
+Status: in build order: WP-2.161 (accepted by Niklas on 2026-12-23)
 Date: 2026-12-23
 Origin: Niklas, 2026-12-23: "We are going for Norse mythology. Hill people should be dvärg and dvärgar, elves are alv and Alves (plural), troll is correct (no orc in Norse, just trolls), and vätte/vättar (gnomes). Monsters should be Norse too."
 Phase: 2 (names), 3 (the sundering, religions), 5 (monsters), 9 (the ending)
 
-This file has no number yet; it takes the next free one when it is accepted.
-
 ## Question
 
-The direction is decided; this file asks how far it goes. Worlds stay generated, so what is Norse in every world, and what does each world invent? Which monsters stand where? What becomes of the sundered god? The answers change `design.md`, so nothing there is touched before Niklas accepts them.
+The direction was decided first; this file asked how far it goes. Worlds stay generated, so what is Norse in every world, and what does each world invent? Which monsters stand where? What becomes of the sundered god? The answers change `design.md`, so that document waited for them.
 
 ## What the code has today
 
-Five playable peoples, named on 2026-12-23 (D-916): humans, dvärgar, alver, vättar and trolls. One monster, the wolf. No religion, no god, no bestiary. P-014 decides that monsters come in families for each biome and aspect; it names none.
+Five playable peoples, named on 2026-12-23 (D-916): människor (first called humans), dvärgar, alver, vättar and trolls. One monster, the wolf, called varg since the same day. No religion, no god, no bestiary. P-014 decides that monsters come in families for each biome and aspect; it names none.
 
 ## Recommendation
 
@@ -73,7 +71,7 @@ The god stays unnamed as a Norse figure and gets a generated name in each world.
 
 P-053 was accepted on the same day and governs generated names. Three of its decisions touch this proposal:
 
-- **D-974** draws on Norse sound and theme, "never gods, heroes or stories". Section 1 keeps to that for gods and heroes. The kinds of beings, and the motifs that come with them, are drawn from the sources directly, so they need an exception of their own, as D-916 is for the peoples.
+- **D-974** draws on Norse sound and theme, "never gods, heroes or stories". Section 1 keeps to that for gods and heroes. The kinds of beings, and the motifs that come with them, are drawn from the sources directly, so they are an exception to it, everywhere in the world (Niklas, 2026-12-23).
 - **D-985** spells generated names in ASCII at first, because the map's labels hold no other letters. The names of peoples and monsters appear in the game's own interface, which shows å, ä and ö. A place named after one of them would be spelled without the marks until the atlas grows.
 - **D-981** makes the core of the home continent Norse and lets the sound grow stranger with travel. The stock here is the same in every region. A far culture may have a word of its own for the draug; the being stays the same.
 
@@ -86,23 +84,11 @@ P-053 was accepted on the same day and governs generated names. Three of its dec
 
 ### 7. What to build first
 
-Four monsters reuse what is there: the **bärsärk** and the **draug** are characters on the present rig with the present gear, the **jättevarg** is the wolf made larger with its own coat, and the **bjära** is a small model of our own. Together with the wolf they carry a first zone from village to ruin. They belong to the game track, after the slice's open packages.
+Four monsters reuse what is there: the **bärsärk** and the **draug** are characters on the present rig with the present gear, the **jättevarg** is the wolf made larger with its own coat, and the **bjära** is a small model of our own. Together with the wolf they carry a first zone from village to ruin. They are WP-2.161 on the game track, after the slice's open packages.
 
-## Changes to `design.md` if accepted
+## Changes to `design.md`
 
-1. Section 1, after "generation and simulation": "The kinds of beings that live in every world, its peoples and monsters, come from Norse myth and Nordic folklore."
-2. Section 6, a new paragraph: "The story's shape follows Norse myth without retelling it: a world made of a sundered being, a binding that needs an impossible fetter and a price, omens before the last battle, and a new earth after it. The god and the other gods are each world's own."
-3. Section 7, for the encounter designer: "Monsters come from the stock of this proposal, by biome, aspect and level band."
-
-`CLAUDE.md` already names the exception for the peoples (D-916). Rule and stock for the monsters would join it.
-
-## Questions for Niklas
-
-1. Is a fixed Norse stock with generated individuals right, with no named gods (section 1)?
-2. Does the god stay each world's own, with the fetter and the price as the last quest (section 4)?
-3. Does the list of monsters stand (section 3), and the first four (section 7)?
-4. "Humans", or _människa, människor_, beside the Swedish names? Recommended: _människa, människor_, since the other names are Swedish.
-5. May the kinds of beings be an exception to D-974, everywhere in the world (section 5)? Recommended: yes.
+Made on 2026-12-23, with Niklas's answers: a sentence in Section 1 on where the kinds of beings come from, a paragraph in Section 6 on the story's shape, and a sentence in Section 7 on the monsters' stock. `CLAUDE.md`'s tone rule names the exception.
 
 ## How far this is checked
 
@@ -112,4 +98,12 @@ Main sources: _Völuspá_, _Vafþrúðnismál_ and _Fáfnismál_; Snorri's _Gylf
 
 ## Decision
 
-Open. The peoples' names are decided (D-916).
+2026-12-23, Niklas, on five questions: "1. Yes. We can borrow from other mythologies; make them pure and not the only Tolkien bestiary. 2. Yes. 3. Yes. 4. Okay. 5. Yes exception."
+
+1. The kinds of beings are the same in every world, and persons, places and gods are generated. Other mythologies may fill the lands the Norse sources leave empty; each being stays true to its own source, none is blended with another, and the stock of ordinary fantasy (orcs, goblins and the rest of Tolkien's heirs) stays out. Which ones is `P-055-far-lands-bestiary.md`'s question.
+2. Each world has a sundered god of its own. The last quest binds it with an impossible fetter, at a price.
+3. The monsters' list holds; the bärsärk, draug, jättevarg and bjära come first.
+4. Humans are called människa, människor.
+5. The kinds of beings are an exception to D-974, everywhere in the world.
+
+Recorded in D-916 and D-974.

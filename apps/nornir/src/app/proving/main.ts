@@ -92,7 +92,7 @@ const HELP_KEYS =
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH =
-  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select · Jump leaves the water at an edge';
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a varg to select · Jump leaves the water at an edge';
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -250,7 +250,7 @@ async function start(): Promise<void> {
   const wolfRow = document.createElement('div');
   wolfRow.className = 'pg-wolves';
   const wolfLabel = document.createElement('span');
-  wolfLabel.textContent = 'Wolves';
+  wolfLabel.textContent = 'Vargar';
   wolfRow.appendChild(wolfLabel);
   const wolfButton = (text: string, title: string, act: () => void) => {
     const b = document.createElement('button');
@@ -266,7 +266,7 @@ async function start(): Promise<void> {
   };
   for (const n of [2, 3, 4])
     wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
-  wolfButton('×', 'No wolves', () => wolves.clear());
+  wolfButton('×', 'No vargar', () => wolves.clear());
   panel.addRow(wolfRow);
   // The character's buttons: the next people, clothes or weapon, on this page only.
   let arms = query.get('weapon');

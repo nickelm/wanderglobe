@@ -239,7 +239,7 @@ describe('the clamp and the validation', () => {
 
   it('takes a character over from the peoples’ placeholder names, without a word', () => {
     for (const [before, now, name, plural] of [
-      ['lowland', 'human', 'Human', 'Humans'],
+      ['lowland', 'human', 'Människa', 'Människor'],
       ['hill', 'dvarg', 'Dvärg', 'Dvärgar'],
       ['forest', 'alv', 'Alv', 'Alver'],
       ['river', 'vatte', 'Vätte', 'Vättar'],
@@ -433,7 +433,7 @@ describe('the character record', () => {
     const notes: string[] = [];
     const rec = writeCharacter({ ...defaultAppearance(), people: 'gone' }, null, notes);
     expect(rec.appearance.people).toBe('human');
-    expect(notes).toEqual(["its character's people is not known; it is one of the Humans now"]);
+    expect(notes).toEqual(["its character's people is not known; it is one of the Människor now"]);
   });
 
   it('writes a valid record of looks that are none, or of a lookup that throws', () => {

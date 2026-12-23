@@ -344,7 +344,7 @@ describe('no save in a fight', () => {
     const howl = a.runUntil(5, () => a.wolves.all.some((w) => w.fighting), each());
     expect(howl).toBeLessThan(1);
     expect(a.player.inCombat).toBe(false);
-    expect(await s.save()).toEqual({ ok: false, text: 'You cannot save while wolves hunt you' });
+    expect(await s.save()).toEqual({ ok: false, text: 'You cannot save while vargar hunt you' });
     // The first bite: in combat.
     a.runUntil(10, () => a.events.some((e) => e.type === 'hit' && e.target === 'player'), each());
     a.run(DT);
@@ -511,7 +511,7 @@ describe('the quiet after a load', () => {
     a.runUntil(5, () => a.wolves.all.some((w) => w.fighting), each());
     expect(a.wolves.all.some((w) => w.fighting)).toBe(true);
     // Load: back at the save's place in sight of the den, the pack resting there, quiet.
-    expect((await s.load()).text).toBe('Loaded attempt 1 · the wolves are quiet for 60 s');
+    expect((await s.load()).text).toBe('Loaded attempt 1 · the vargar are quiet for 60 s');
     expect(a.wolves.all.every((w) => w.state === 'rest')).toBe(true);
     expect(Math.hypot(a.at().x, a.at().y - 26)).toBeLessThan(0.01);
     const loadedAt = a.wolves.time;
@@ -540,7 +540,7 @@ describe('the quiet after a load', () => {
     const b = arena(testLayout());
     b.place(0, 0, 0);
     const again = session(b, factory);
-    expect(await again.s.open(false)).toBe('Attempt 1 resumed · the wolves are quiet for 60 s');
+    expect(await again.s.open(false)).toBe('Attempt 1 resumed · the vargar are quiet for 60 s');
     expect(b.at().x).toBeCloseTo(-8, 3);
     expect(b.at().y).toBeCloseTo(30, 3);
     expect(b.pc.heading).toBeCloseTo(90 * DEG, 9);

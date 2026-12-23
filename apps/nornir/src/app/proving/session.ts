@@ -138,7 +138,7 @@ export class ProvingSession {
     const newest = entries[0];
     if (!fresh && newest?.ok && newest.save.game.attempt?.outcome === 'open') {
       this.restore(newest.save);
-      return `Attempt ${newest.save.game.attempt.number} resumed · the wolves are quiet for ${SAVE_RULES.quiet} s`;
+      return `Attempt ${newest.save.game.attempt.number} resumed · the vargar are quiet for ${SAVE_RULES.quiet} s`;
     }
     const why = !newest
       ? ''
@@ -249,7 +249,7 @@ export class ProvingSession {
     const notes = newest.notes.length ? ` (${newest.notes.join('; ')})` : '';
     return {
       ok: true,
-      text: `Loaded attempt ${a.number} · the wolves are quiet for ${SAVE_RULES.quiet} s${notes}`,
+      text: `Loaded attempt ${a.number} · the vargar are quiet for ${SAVE_RULES.quiet} s${notes}`,
     };
   }
 

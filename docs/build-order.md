@@ -3145,6 +3145,12 @@ Both. The `nornir` path of the browser bench, hosted in Nornir (D-678), along th
 
 **Done when:** 60 frames a second on the G14 in Chromium along the route with the character, 12 wolves and vegetation collision, the table of P-048, section 9, filled in; the scripted walk passes in CI; the playtest's report with its trouble log as review places; Niklas plays it and signs off, and phase 3 opens.
 
+### WP-2.161 The first Norse monsters: bärsärk, draug, jättevarg and bjära
+
+Nornir, after WP-2.132, on WP-2.126's combat and WP-2.127's packs (P-054, D-916). Four foes that with the varg carry a first zone from village to ruin. The bärsärk and the draug are characters on the present rig with the present gear: the bärsärk bites its shield and rages, a state the player sees coming; the draug is strong and slow, walks at night and in ruins, and fades when it falls. The jättevarg is the wolf made larger, with a coat and numbers of its own, one above a pack. The bjära is a small model of our own, a hare or ball of yarn that flees more than it fights and falls apart into yarn. Each gets a record of its kind: its name with gender and four forms, its lands, its role and what a player can learn about it. Laying a draug to rest by burial or law waits for the quests (phase 6). No gore.
+
+**Done when:** each of the four fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
