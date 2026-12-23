@@ -329,6 +329,8 @@ it(
       });
       const s = b.scene;
       s.cameraMode = 'observer';
+      // BUILD_MS: the frame's build budget (ms), so a software driver loads as a GPU does.
+      if (env.BUILD_MS) s.builds.budgetMs = Number(env.BUILD_MS);
       // The canopy shell's range and fade (m): to bring its fade band, where it flattens onto
       // the ground (P-017), into the coplanarity check's view.
       if (env.CANOPY_RANGE) s.terrain.canopy.range.value = Number(env.CANOPY_RANGE);
