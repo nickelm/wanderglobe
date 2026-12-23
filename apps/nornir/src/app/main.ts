@@ -294,6 +294,8 @@ async function main(): Promise<void> {
   const visit = new VisitLog(await visitStorage());
   visit.reach('starting', query.get('seed') ?? String(DEFAULT_PLANET_PARAMS.seed));
   visit.follow(window, document);
+  window.addEventListener('error', (e) => visit.fail(e.message));
+  window.addEventListener('unhandledrejection', (e) => visit.fail(String(e.reason)));
   // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
   const onDevice = deviceBudget(query.get('device'), thisDevice());
   const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
@@ -321,6 +323,7 @@ async function main(): Promise<void> {
     return;
   }
   const renderer = engine.renderer;
+  engine.gpu.device.addEventListener('uncapturederror', (e) => visit.fail(e.error.message));
   stopDrawing = () => engine.stop();
   const meter = onDevice || query.has('memory') ? meterGpuMemory(engine.gpu.device) : null;
   if (meter) visit.memory = () => ({ bytes: meter.bytes, peak: meter.peak });
@@ -1416,6 +1419,9 @@ async function main(): Promise<void> {
         onStep: (step) => {
           if (token === generation) visit.reach(step, String(params.seed), key);
         },
+        onPart: (part) => {
+          if (token === generation) visit.part(part);
+        },
         onBegin: (title, phases) => buildScreen.begin(title, phases),
         onProgress: status,
         onPhaseDone: (phase, note) => buildScreen.done(phase, note),
@@ -2094,6 +2100,7 @@ async function main(): Promise<void> {
     // The orientation HUD over the world view: the compass, the readouts and the moving
     // map inset (WP-2.100); it hides itself while the whole map shows (the snapshot's mode).
     if (hud.visible) hud.update(now, dt, hudState());
+    visit.frame();
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;

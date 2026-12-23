@@ -111,7 +111,8 @@ export function biomeMaskTexels(biome: Uint8Array, n: number, factor = 2): Float
 
 /**
  * Four channels per biome, averaged over the land cells of each texel, tent-filtered
- * and dilated out to sea (see the header); `fallback` where no land is near.
+ * and dilated out to sea (see the header); `fallback` where no land is near. Nothing crosses a face's
+ * edge, so the faces are filled one after another over one face's scratch arrays (WP-2.153).
  */
 function blendBiomeChannels(
   biome: Uint8Array,
@@ -121,95 +122,101 @@ function blendBiomeChannels(
   fallback: readonly number[],
 ): Float32Array {
   const m = Math.max(1, Math.floor(n / factor));
-  const T = 6 * m * m;
-  // 1. Land-weighted sums per texel.
+  const T = m * m;
+  const out = new Float32Array(6 * T * 4);
   const sum = new Float64Array(T * 4);
   const w = new Float64Array(T);
+  const row = new Float64Array(T * 4);
+  const rowW = new Float64Array(T);
+  const known = new Uint8Array(T);
+  const next = new Uint8Array(T);
   for (let face = 0; face < 6; face++) {
+    // 1. Land-weighted sums per texel.
+    sum.fill(0);
+    w.fill(0);
     for (let j = 0; j < n; j++) {
       const J = Math.min(m - 1, Math.floor(j / factor));
       for (let i = 0; i < n; i++) {
         const c = table[biome[(face * n + j) * n + i]!];
         if (!c) continue;
-        const I = Math.min(m - 1, Math.floor(i / factor));
-        const t = (face * m + J) * m + I;
+        const t = J * m + Math.min(m - 1, Math.floor(i / factor));
         for (let k = 0; k < 4; k++) sum[t * 4 + k] += c[k]!;
         w[t]! += 1;
       }
     }
-  }
-  // 2. 3 × 3 tent filter within each face (separable, clamped at the edges).
-  const blur = (src: Float64Array, srcW: Float64Array, horizontal: boolean) => {
-    const out = new Float64Array(src.length);
-    const outW = new Float64Array(srcW.length);
-    for (let face = 0; face < 6; face++) {
-      for (let J = 0; J < m; J++) {
+    // 2. 3 × 3 tent filter (separable, clamped at the edges).
+    tent(sum, w, row, rowW, m, true);
+    tent(row, rowW, sum, w, m, false);
+    // 3. Normalize; texels without land wait for dilation.
+    const rgba = out.subarray(face * T * 4, (face + 1) * T * 4);
+    for (let t = 0; t < T; t++) {
+      const wt = w[t]!;
+      known[t] = wt > 0 ? 1 : 0;
+      if (wt > 0) for (let ch = 0; ch < 4; ch++) rgba[t * 4 + ch] = sum[t * 4 + ch]! / wt;
+    }
+    // 4. Dilate land colors a few texels out to sea, then fall back to grassland.
+    for (let pass = 0; pass < 4; pass++) {
+      next.set(known);
+      for (let J = 0; J < m; J++)
         for (let I = 0; I < m; I++) {
-          const t = (face * m + J) * m + I;
-          for (const [d, k] of [
-            [-1, 1],
-            [0, 2],
-            [1, 1],
-          ] as const) {
-            const II = horizontal ? Math.min(m - 1, Math.max(0, I + d)) : I;
-            const JJ = horizontal ? J : Math.min(m - 1, Math.max(0, J + d));
-            const s = (face * m + JJ) * m + II;
-            for (let ch = 0; ch < 4; ch++) out[t * 4 + ch] += src[s * 4 + ch]! * k;
-            outW[t]! += srcW[s]! * k;
-          }
+          const t = J * m + I;
+          if (!known[t] && dilate(rgba, known, m, I, J)) next[t] = 1;
         }
+      known.set(next);
+    }
+    for (let t = 0; t < T; t++) {
+      if (known[t]) continue;
+      for (let ch = 0; ch < 4; ch++) rgba[t * 4 + ch] = fallback[ch]!;
+    }
+  }
+  return out;
+}
+
+/** One pass (weights 1-2-1) of the tent filter over a face of `m` texels an edge, into `out`. */
+function tent(
+  src: Float64Array,
+  srcW: Float64Array,
+  out: Float64Array,
+  outW: Float64Array,
+  m: number,
+  horizontal: boolean,
+): void {
+  out.fill(0);
+  outW.fill(0);
+  for (let J = 0; J < m; J++) {
+    for (let I = 0; I < m; I++) {
+      const t = J * m + I;
+      for (let d = -1; d <= 1; d++) {
+        const k = d === 0 ? 2 : 1;
+        const II = horizontal ? Math.min(m - 1, Math.max(0, I + d)) : I;
+        const JJ = horizontal ? J : Math.min(m - 1, Math.max(0, J + d));
+        const s = JJ * m + II;
+        for (let ch = 0; ch < 4; ch++) out[t * 4 + ch] += src[s * 4 + ch]! * k;
+        outW[t]! += srcW[s]! * k;
       }
     }
-    return { out, outW };
-  };
-  const h = blur(sum, w, true);
-  const v = blur(h.out, h.outW, false);
-  // 3. Normalize; texels without land wait for dilation.
-  const rgba = new Float32Array(T * 4);
-  const known = new Uint8Array(T);
-  for (let t = 0; t < T; t++) {
-    const wt = v.outW[t]!;
-    if (wt <= 0) continue;
-    for (let ch = 0; ch < 4; ch++) rgba[t * 4 + ch] = v.out[t * 4 + ch]! / wt;
-    known[t] = 1;
   }
-  // 4. Dilate land colors a few texels out to sea, then fall back to grassland.
-  for (let pass = 0; pass < 4; pass++) {
-    const next = known.slice();
-    for (let face = 0; face < 6; face++) {
-      for (let J = 0; J < m; J++) {
-        for (let I = 0; I < m; I++) {
-          const t = (face * m + J) * m + I;
-          if (known[t]) continue;
-          const acc = [0, 0, 0, 0];
-          let k = 0;
-          for (const [di, dj] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ] as const) {
-            const II = I + di;
-            const JJ = J + dj;
-            if (II < 0 || JJ < 0 || II >= m || JJ >= m) continue;
-            const s = (face * m + JJ) * m + II;
-            if (!known[s]) continue;
-            for (let ch = 0; ch < 4; ch++) acc[ch]! += rgba[s * 4 + ch]!;
-            k++;
-          }
-          if (k === 0) continue;
-          for (let ch = 0; ch < 4; ch++) rgba[t * 4 + ch] = acc[ch]! / k;
-          next[t] = 1;
-        }
-      }
-    }
-    known.set(next);
+}
+
+const ACC = new Float64Array(4);
+
+/** Gives texel (I, J) the mean of its known neighbors, east, west, south and north; false with none. */
+function dilate(rgba: Float32Array, known: Uint8Array, m: number, I: number, J: number): boolean {
+  ACC.fill(0);
+  let k = 0;
+  for (let e = 0; e < 4; e++) {
+    const II = e === 0 ? I + 1 : e === 1 ? I - 1 : I;
+    const JJ = e === 2 ? J + 1 : e === 3 ? J - 1 : J;
+    if (II < 0 || JJ < 0 || II >= m || JJ >= m) continue;
+    const s = JJ * m + II;
+    if (!known[s]) continue;
+    for (let ch = 0; ch < 4; ch++) ACC[ch]! += rgba[s * 4 + ch]!;
+    k++;
   }
-  for (let t = 0; t < T; t++) {
-    if (known[t]) continue;
-    for (let ch = 0; ch < 4; ch++) rgba[t * 4 + ch] = fallback[ch]!;
-  }
-  return rgba;
+  if (k === 0) return false;
+  const t = J * m + I;
+  for (let ch = 0; ch < 4; ch++) rgba[t * 4 + ch] = ACC[ch]! / k;
+  return true;
 }
 
 /** The blended fill as a cube-face texture array. */
