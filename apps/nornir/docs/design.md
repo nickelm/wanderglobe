@@ -103,7 +103,7 @@ Mobs far below the player's level appear gray and pose no threat. The level cap 
 
 ## 10. Travel and Knowledge
 
-Travel expands in steps. The player walks and rides first, then unlocks griffin routes along discovered roads, then ships and airships to distant continents. Portals arrive late, as a high-level spell or a purchased service. Long sea and air crossings may use a loading transition, although the full globe exists and could be shown.
+Travel expands in steps. The player walks and rides first, then unlocks griffin routes along discovered roads, then ships and airships to distant continents. The griffins of the routes are tamed; their wild kin guard gold on far steppes (D-916). Portals arrive late, as a high-level spell or a purchased service. Long sea and air crossings may use a loading transition, although the full globe exists and could be shown.
 
 The player begins with little knowledge of the world. Maps, shard locations and travel routes are uncovered through exploration, rumors, purchases and quests.
 

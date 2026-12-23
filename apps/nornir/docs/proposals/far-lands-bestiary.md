@@ -1,6 +1,6 @@
 # Beings of the far lands: monsters from other mythologies
 
-Status: open
+Status: prioritized (accepted by Niklas on 2026-12-23)
 Date: 2026-12-23
 Origin: Niklas, 2026-12-23, on the Norse proposal: "We can borrow from other mythologies; make them pure and not the only Tolkien bestiary."
 Phase: 5 (monsters)
@@ -33,7 +33,7 @@ One monster, the varg. No monster is tied to a biome yet.
 | -------------------------- | ---------------------------- | ------------------------ | -------------------------------------------------------------------------------------- | ---- |
 | Noon Woman                 | Sorbian legend               | Grain fields at midday   | Rest at noon and she stays away; if she comes, keep her talking until one              | 1    |
 | korr, korred               | Breton folklore              | Standing stones, heath   | They sing half a verse and must dance until someone finishes it                        | 1    |
-| Elk of Hiisi (one)         | Finnish, _Kalevala_          | Snow, frozen lakes       | A beast of rotten wood and reeds that nobody outruns; prepare, then bind it            | 1    |
+| Wooden Elk (one)           | Finnish, _Kalevala_          | Snow, frozen lakes       | A beast of rotten wood and reeds that nobody outruns; prepare, then bind it            | 1    |
 | griffin, griffins          | Greek, on the Scythian north | Steppe hills with gold   | It guards gold, and leaves alone those who leave the gold                              | 2    |
 | empusa, empusas            | Greek, Roman period          | Night roads, steppe      | A shifting phantom that flees from scolding, best done together                        | 2    |
 | scorpion-man, scorpion-men | Mesopotamian, _Gilgamesh_    | Desert passes, old gates | A guard: stop at the gate and answer                                                   | 2    |
@@ -68,13 +68,6 @@ The xingxing suits Nornir well: a world with a simulated history has a witness w
 
 **Reserves:** the Stymphalian birds and the winged serpents of the incense trees (desert or marsh flocks), the akh of a fallen Egyptian tomb, the rebel stones of Sumer, the afanc of a Welsh lake, the eale of the savanna, and the ketos of warm seas.
 
-## Questions for Niklas
-
-1. Do the fifteen stand? Recommended: yes, with the four weakest checked again before they are built.
-2. `design.md` has griffin travel routes. Are the wild griffin and the ridden one the same kind? Recommended: yes, wild on the steppe and tamed elsewhere.
-3. _Hiisi_ first meant a sacred place. Keep the name, or say "the Wooden Elk"? Recommended: the Wooden Elk.
-4. D-991 gives the farthest cultures names with no single tradition behind them, and these beings have Greek, Latin and Chinese ones. May they keep them? Recommended: yes, under the exception to D-974; a far culture may have a word of its own beside them.
-
 ## How far this is checked
 
 Three researchers proposed beings by region, three others tried to refute each entry, and a seventh chose among the rest. Everything rests on search extracts and earlier passes; no source was read in full. Best confirmed are the ants, triton, griffin, spartoi, bashe and the elk's body. Someone who reads Greek, Akkadian, Breton, Sorbian or Chinese should check the forms before they are frozen.
@@ -83,4 +76,11 @@ Main sources: Herodotus 3.102–116 and 4.13–27; Pausanias 1.24 and 9.20–21;
 
 ## Decision
 
-Open.
+2026-12-23, Niklas, on four questions: "1. Yes. 2. yes, 3. wooden Elk is good, and 4. Yes in the proposal".
+
+1. The fifteen stand. The four with the weakest sources (xingxing, crocotta, Noon Woman, empusa) are checked again before they are built.
+2. The wild griffin and the griffin of the travel routes are one kind: wild on the steppe, tamed elsewhere. `design.md`, Section 10, says so.
+3. The Finnish elk is called the Wooden Elk. Its Finnish name, _Hiiden hirvi_, holds the word _Hiisi_, which first meant a sacred place, so the game does not use it.
+4. The beings keep their Greek, Latin and Chinese names under the exception to D-974, also in the farthest lands, where D-991 gives cultures names with no single tradition behind them. A far culture may have a word of its own beside them.
+
+Recorded in D-916 and D-991.

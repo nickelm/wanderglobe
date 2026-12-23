@@ -6174,6 +6174,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Amended** 2026-12-23, Niklas on that proposal's five questions ("1. Yes. We can borrow from other mythologies; make them pure and not the only Tolkien bestiary. 2. Yes. 3. Yes. 4. Okay. 5. Yes exception."): the humans are called människa, människor (the id stays `human`). The same kinds of beings live in every world, drawn from Norse myth and, for the lands it leaves empty, from other mythologies, each true to its own sources and none blended; persons, gods and history stay generated, and no named god appears. Each world has a sundered god of its own, bound at last with an impossible fetter and at a price. The monsters' list holds, with the bärsärk, draug, jättevarg and bjära first; the wolf is called varg.
 
+**Amended** 2026-12-23, Niklas on the beings of the far lands ("1. Yes. 2. yes, 3. wooden Elk is good, and 4. Yes in the proposal"): the fifteen beings of `apps/nornir/docs/proposals/far-lands-bestiary.md` stand, with its rules for borrowing; the wild griffin and the griffin of the travel routes are one kind; the Finnish elk is the Wooden Elk; the beings keep the names of their sources.
+
 ### D-917 · 2026-12-23 · holds · The troll has a body of its own and wears one vest
 
 **Question** (WP-2.147; the brief asks for a folklore-inspired troll in the spirit of John Bauer). A stretched human body did not read as a troll, so its body, hair, kilt, moss, ferns and tail are modeled in code, on the masculine rig only; no picture was copied. It holds weapons at 1.6 times their size and wears a vest cut for it; every other garment is closed to it. **Recommendation.** Keep; more garments for it later, within D-902's budget.
@@ -6536,7 +6538,7 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 
 ### D-991 · 2026-12-23 · holds · The far rings' inspirations
 
-**Question** (P-053, open question 5). D-974 leaves the broader inspirations open. What do rings 2 and 3 of D-981 draw on? **Recommendation.** Ring 2 on cultures of the ancient Mediterranean, Anatolia and the steppe; ring 3 on typology alone, with no single tradition behind it. D-974's limits hold for both: sound and theme, never gods, heroes or stories. The palettes themselves are read by Niklas in P-053.3.
+**Question** (P-053, open question 5). D-974 leaves the broader inspirations open. What do rings 2 and 3 of D-981 draw on? **Recommendation.** Ring 2 on cultures of the ancient Mediterranean, Anatolia and the steppe; ring 3 on typology alone, with no single tradition behind it. D-974's limits hold for both: sound and theme, never gods, heroes or stories. The palettes themselves are read by Niklas in P-053.3. **Exception** (Niklas, 2026-12-23): the kinds of beings keep the names of their sources in every ring (D-916, `apps/nornir/docs/proposals/far-lands-bestiary.md`); a culture may have a word of its own beside them.
 
 **Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
 
