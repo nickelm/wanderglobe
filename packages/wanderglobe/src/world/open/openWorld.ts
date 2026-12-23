@@ -72,6 +72,7 @@ import { bakeSeams, SEAM_BAKE, SeamBakeCancelled } from '../networks/seamBake';
 import type { SeamBakeStats, StoredSeams } from '../networks/seamBake';
 import { decodeSeams, encodeSeams } from '../edits/seams';
 import type { Seam } from '../edits/seams';
+import { saveFirst } from './saveFirst';
 import { AlignmentPool } from '../../workers/alignmentPool';
 import { GenerationCancelled } from '../../workers/worldgenClient';
 import type { WorldgenClient } from '../../workers/worldgenClient';
@@ -178,6 +179,25 @@ export interface OpenedWorld {
   fromCache: boolean;
 }
 
+/**
+ * The steps of a build in order, for a host that keeps the last one reached (WP-2.153): the cache
+ * read, the planet and its graph, the terrain's global pass, the roads, the terraces, the tunnels'
+ * seams, the cache write (`saving`, once before the roads and once after the seams), the scenes
+ * and the checks. A world from the cache skips what it holds.
+ */
+export const BUILD_STEPS = [
+  'reading',
+  'planet',
+  'terrain',
+  'roads',
+  'terraces',
+  'seams',
+  'saving',
+  'scenes',
+  'checks',
+] as const;
+export type BuildStep = (typeof BUILD_STEPS)[number];
+
 /** What `openWorld` needs: the world's parameters, the GPU, the cache and the worker. */
 export interface OpenWorldOptions {
   params: PlanetParams;
@@ -205,6 +225,8 @@ export interface OpenWorldOptions {
   onProgress?: (stage: string, f: number, phase: number, note: string) => void;
   /** A phase done, with its summary. */
   onPhaseDone?: (phase: number, note: string) => void;
+  /** A step of the build begins (`BUILD_STEPS`), before any of its work. */
+  onStep?: (step: BuildStep) => void;
   /** The coarse world, as soon as it exists (from the cache or the worker): show it. */
   onCoarse?: (world: World) => void;
   /** The world opened, before its checks: show it (timed as the build's scenes stage). */
@@ -269,6 +291,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     if (cancelled()) return;
     options.onProgress?.(stage, f, phase, note);
   };
+  const step = (s: BuildStep) => options.onStep?.(s);
   const phaseDone = (phase: number, note: string) => options.onPhaseDone?.(phase, note);
 
   /** The size of the last alignment pool, for the report. */
@@ -414,6 +437,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       phaseDone(phase, 'skipped (align=0): coarse roads, no corridors');
       return null;
     }
+    step('roads');
     // The paths route eagerly with the roads (D-582): one stage, one record.
     const tasks = linkTasks(gw.graph, params.radius, { paths: true });
     // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 8 (D-085).
@@ -501,6 +525,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   ): Promise<TerraceFlight[]> => {
     TERRACE_PLAN.enabled = sw.terraces;
     if (!TERRACE_PLAN.enabled) return [];
+    step('terraces');
     try {
       const plan = await planWorldTerraces({
         graph: gw.graph,
@@ -586,6 +611,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   ): void => {
     options.onChecks?.(null);
     if (!alignments || (sw.checks === null ? !WORLD_CHECKS.enabled : !sw.checks)) return;
+    step('checks');
     const t0 = performance.now();
     const pool = new AlignmentPool(params.radius, params.seed, 1);
     const fromWorker = pool.checks({
@@ -675,6 +701,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       seams = decodeSeams(stored.buffer);
       phaseDone(phase, `${seams.length} stored with the world`);
     } else {
+      step('seams');
       const pool = new AlignmentPool(R, params.seed);
       try {
         const got = await bakeSeams({
@@ -764,6 +791,14 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       laps.push({ stage, ms: performance.now() - s0 });
     }
   };
+  /** Writes the world's record and waits for it (`saveFirst`), timed for the report. */
+  const keep = async (record: StoredWorld): Promise<void> => {
+    step('saving');
+    const s0 = performance.now();
+    await saveFirst(store, record);
+    laps.push({ stage: 'world cache write', ms: performance.now() - s0 });
+  };
+  step('reading');
   const read0 = performance.now();
   const stored: StoredWorld | null = await store.load(key).catch((err: unknown) => {
     console.warn('World cache unavailable', err);
@@ -822,6 +857,16 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       sealed.seams,
       true,
     );
+    // What was made anew goes into the cache before the scenes are built (`saveFirst`).
+    if ((!current && alignments) || (sealed.store && sealed.store !== stored.seams)) {
+      await keep({
+        ...stored,
+        alignments: alignments ?? undefined,
+        seams: sealed.store ?? undefined,
+      });
+      if (cancelled()) return null;
+    }
+    step('scenes');
     timed('scenes: terrain, settlements, roads, map', () => options.show?.(world));
     timed("checks: the edits' here, the record's in a worker", () =>
       checkWorld(params, terrain, alignments, edits, sealed.seams, restored.height, restored.n),
@@ -833,17 +878,10 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       mainThreadPhase('Loading on the main thread', laps, wall, aligned),
       ...aligned,
     ]);
-    if ((!current && alignments) || (sealed.store && sealed.store !== stored.seams))
-      store
-        .save({
-          ...stored,
-          alignments: alignments ?? undefined,
-          seams: sealed.store ?? undefined,
-        })
-        .catch((err: unknown) => console.warn('Could not cache the alignments', err));
     return world;
   }
   // 1. The coarse pass (the tectonic world and its graph) in the worker, shown at once.
+  step('planet');
   const generated = await worldgen.generate(params, resolution, (stage, f) => status(stage, f, 0));
   if (cancelled()) return null;
   const { map, ...tectonic } = generated;
@@ -854,6 +892,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   );
   timed('show the coarse world', () => options.onCoarse?.(tectonic));
   // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
+  step('terrain');
   const global = await buildGlobalWorld(gpu, params, tectonic, {
     n: globalN,
     // The zones read the graph's settlements: every settled zone holds a village (D-141).
@@ -885,6 +924,30 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     global.grid.dispose();
     return null;
   }
+  const record = (): StoredWorld => ({
+    key,
+    version: GENERATOR_VERSION,
+    savedAt: Date.now(),
+    tectonic,
+    map,
+    global: {
+      n: global.n,
+      height: global.height,
+      uplift: global.uplift,
+      finish: global.finish,
+    },
+  });
+  // The physical world and its graph are done, and no stage below needs the worldgen worker: its
+  // heap goes, and the world so far is kept, so a page that ends among the roads aligns them on
+  // the next visit instead of generating anew (a record without roads is one `load` completes).
+  worldgen.rest();
+  if (sw.align) {
+    await keep(record());
+    if (cancelled()) {
+      global.grid.dispose();
+      return null;
+    }
+  }
   // 3. Roads aligned on the eroded world.
   const alignments = await alignNetworks(map, params, terrain, 2);
   if (cancelled()) {
@@ -914,7 +977,18 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     global.grid.dispose();
     return null;
   }
+  // 4. Cache it before its scenes are built, so a page that ends there loads it next time.
+  await keep({
+    ...record(),
+    alignments: alignments ?? undefined,
+    seams: sealed.store ?? undefined,
+  });
+  if (cancelled()) {
+    global.grid.dispose();
+    return null;
+  }
   const world = opened(tectonic, global, map, terrain, alignments, edits, sealed.seams, false);
+  step('scenes');
   timed('scenes: terrain, settlements, roads, map', () => options.show?.(world));
   timed("checks: the edits' here, the record's in a worker", () =>
     checkWorld(params, terrain, alignments, edits, sealed.seams, global.height, global.n),
@@ -931,23 +1005,5 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     ...phases,
     mainThreadPhase('Main thread between the phases', laps, wall, phases),
   ]);
-  // 5. Cache it, so this world loads instantly next time.
-  store
-    .save({
-      key,
-      version: GENERATOR_VERSION,
-      savedAt: Date.now(),
-      tectonic,
-      map,
-      global: {
-        n: global.n,
-        height: global.height,
-        uplift: global.uplift,
-        finish: global.finish,
-      },
-      alignments: alignments ?? undefined,
-      seams: sealed.store ?? undefined,
-    })
-    .catch((err: unknown) => console.warn('Could not cache the world', err));
   return world;
 }
