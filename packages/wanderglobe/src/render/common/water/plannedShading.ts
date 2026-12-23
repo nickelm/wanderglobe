@@ -58,6 +58,8 @@ const TAU = 2 * Math.PI;
 
 /** The channel's width over the mesh's spacing at which the mesh begins to carry it, and does. */
 export const CARRIED: readonly [number, number] = [1.6, 3.2];
+/** The distance to a lake's or the sea's shore (m, positive in it) over which the water is theirs. */
+const LAKE_SHORE: readonly [number, number] = [-6, -2];
 /** The part of a belt's width its widest thread takes, for the same test. */
 const THREAD_SHARE = 0.22;
 /** The braid's share over which the ground turns from one channel into threads (`packSections`). */
@@ -163,8 +165,8 @@ export interface PlannedWater {
   /** The dark, wet edge just outside the water. */
   bank: F;
   /**
-   * 1 where standing water in the mesh is a river's, in or by its carved channel and not in a
-   * lake: `cover` alone says how much of the pixel is water there.
+   * 1 where standing water in the mesh is a river's or a stream's and not a lake's: `cover` alone
+   * says how much of the pixel is water there.
    */
   channel: F;
   /** Depth of the water (m), and its suspended sediment (mg/l). */
@@ -210,6 +212,10 @@ export class PlannedShading {
       sedimentColor: vec3(...SEDIMENT.sand).toVar(),
     };
     const { style } = this;
+    // What stands on such a mesh with no lake or sea there is a channel's, on whatever reach: a
+    // vertex can fall into a stream too narrow for the mesh, or left out of a coarser tile's list.
+    const mesh = style.carved.mul(step(0.5, i.spacing)).toVar();
+    out.channel.assign(mesh.mul(float(1).sub(smoothstep(LAKE_SHORE[0], LAKE_SHORE[1], i.shore))));
     const word = (id: Node<'int'>, k: number) =>
       this.records.element(id.mul(WATER_VEC4S).add(k)) as V4;
     const fp = max(i.footprint, 0.02).toVar();
@@ -329,7 +335,6 @@ export class PlannedShading {
       // By distance, or where the mesh carries the channel by its own shoreline.
       const inside = clamp(float(0.5).sub(x.sub(drawn).div(fp)), 0, 1).toVar();
       const channelWidth = half.mul(2).mul(mix(float(1), float(THREAD_SHARE), belt));
-      const mesh = style.carved.mul(step(0.5, i.spacing)).toVar();
       const carried = mesh
         .mul(smoothstep(CARRIED[0], CARRIED[1], channelWidth.div(max(i.spacing, 0.5))))
         .toVar();
@@ -346,9 +351,6 @@ export class PlannedShading {
       const wins = cover.greaterThan(out.cover).toVar();
       out.cover.assign(max(out.cover, cover));
       out.physical.assign(max(out.physical, shape.mul(mix(fraction, float(1), carried))));
-      out.channel.assign(
-        max(out.channel, by.mul(mesh).mul(float(1).sub(smoothstep(0, 4, i.shore)))),
-      );
       // The depth: the mesh's own, or the section's profile, its mean where that is too narrow.
       const across = float(1).sub(xi.mul(xi)).max(0);
       const profile = mix(across, thread, belt);

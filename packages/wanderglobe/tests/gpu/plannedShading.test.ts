@@ -37,6 +37,8 @@ interface Probe {
   /** The mesh: its spacing, and the standing water's depth per point. */
   spacing?: number;
   lake?: number[];
+  /** The distance to a lake's shore (m), positive in it. */
+  shore?: number;
   /** Whether meshes carry channels. */
   carved?: boolean;
 }
@@ -87,7 +89,7 @@ async function probe(
       spacing: float(p.spacing ?? 0) as F,
       lake: v.w as F,
       lakeWidth: float(0.01) as F,
-      shore: float(-1e4) as F,
+      shore: float(p.shore ?? -1e4) as F,
       height: float(HEIGHT) as F,
     });
     outBuf.element(instanceIndex).assign(vec4(...read(w)));
@@ -228,8 +230,18 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
     expect(at(mesh, 115, 0)).toBeGreaterThan(0.5);
     expect(at(mesh, -80, 0)).toBe(0);
     expect(at(mesh, 0, 1)).toBeCloseTo(1, 3);
-    // Standing water away from the river is a lake's.
-    expect(at(mesh, 280, 1)).toBe(0);
+    // Water in the mesh with no lake near is a channel's, a stream's the list leaves out as well:
+    // none is drawn there. In a lake it stays the lake's.
+    expect(at(mesh, 280, 1)).toBe(1);
+    expect(at(mesh, 280, 0)).toBe(0);
+    const inLake = await probe(
+      rivers,
+      10,
+      line[30]!,
+      { points, footprint: 0.5, spacing: 6, lake, shore: 20, carved: true },
+      read,
+    );
+    expect(at(inLake, 280, 1)).toBe(0);
     // Without carved meshes, or on a mesh too coarse, the river is its distance.
     for (const p of [
       { spacing: 6, carved: false },
