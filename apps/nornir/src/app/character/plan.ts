@@ -6,6 +6,9 @@
  * Two parts of it change at different times. The `mesh` half decides the vertices: a new hood or
  * another build needs a new mesh (`meshKey` differs). The `dyes` half is colors alone: another
  * dye or more wear writes a few texels. Whether a weapon is drawn changes neither.
+ *
+ * A plan says which files it is drawn from. Where one did not come its piece is left out before
+ * anything else is decided, so that a glove that is missing hides no hand and a hat no hair.
  */
 import { createRig } from '../../game/animation';
 import type { Rig } from '../../game/animation';
@@ -72,8 +75,8 @@ export interface Dye {
 
 export interface PieceDyes {
   kind: PieceKind;
-  /** Its set's layer in the texture arrays. */
-  layer: number;
+  /** Its texture set; where that lies in the arrays is the renderer's (`textures.ts`). */
+  set: string;
   channels: readonly [Dye, Dye, Dye, Dye];
   wear: number;
   /** The edge's color and how it is worked; null for a plain edge. */
@@ -129,7 +132,16 @@ export interface CharacterPlan {
   handRank: number;
   /** Whether a robe hangs under the cloak, which then keeps more room. */
   robed: boolean;
+  /** The files its meshes are in and the texture sets on them, by their keys. */
+  needs: readonly string[];
+  /** The texture sets by their ids. */
+  sets: readonly string[];
+  /** The files it goes without. */
+  lacks: readonly string[];
 }
+
+/** What a texture set's files go by among the files (`CharacterAssets.files`). */
+export const textureKey = (set: string): string => `texture/${set}`;
 
 /** One level of a character's mesh, ready for a GPU. */
 export interface BuiltLevel {
@@ -188,6 +200,7 @@ const HAIR_OVER = RANK.chest + 6;
 
 /** Sleeves end where the hands begin, some over the glove: none is cut there. */
 const HANDS = 1 << BODY_REGIONS.indexOf('hands');
+const NECK = 1 << BODY_REGIONS.indexOf('neck');
 
 /** A bit for each of the regions. */
 function bitsOf(regions: Iterable<BodyRegion>): number {
@@ -249,7 +262,6 @@ export function times(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
 /** Everything a plan is made from that does not change from one character to the next. */
 export class Wardrobe {
   readonly rigs: Record<BodyFrame, Rig>;
-  private readonly layers = new Map<string, number>();
   private readonly skinned = new Map<string, SkinnedMesh>();
   private readonly rigid: readonly RigidMesh[];
   private readonly depthOf: (part: string) => number;
@@ -258,7 +270,6 @@ export class Wardrobe {
     readonly manifest: CharacterManifest,
     readonly catalog: PartCatalog,
   ) {
-    manifest.textures.forEach((t, i) => this.layers.set(t.id, i));
     for (const m of manifest.skinned) this.skinned.set(`${m.part}/${m.frame}`, m);
     this.rigid = manifest.rigid;
     this.depthOf = depths(manifest.rigid);
@@ -268,9 +279,25 @@ export class Wardrobe {
     };
   }
 
-  plan(a: Appearance, people: People, equipment: Equipment): CharacterPlan {
+  /** `lacks` are the keys of the files that did not come. */
+  plan(
+    a: Appearance,
+    people: People,
+    wanted: Equipment,
+    lacks: ReadonlySet<string> = NONE,
+  ): CharacterPlan {
     const { manifest, catalog } = this;
     const { frame } = a.body;
+    const gone = new Set<string>();
+    /** Whether a mesh is to be had; what it lacks is noted. */
+    const there = (m: Pick<RigidMesh, 'file' | 'texture'>): boolean => {
+      const without = [m.file, textureKey(m.texture)].filter((k) => lacks.has(k));
+      for (const k of without) gone.add(k);
+      return without.length === 0;
+    };
+    const equipment = lacks.size > 0 ? this.without(wanted, frame, there) : wanted;
+    const needs = new Set<string>();
+    const sets = new Set<string>();
     const rig = this.rigs[frame];
     const sockets = manifest.sockets[frame];
     const build = buildShare(a, people);
@@ -286,6 +313,8 @@ export class Wardrobe {
     ) => {
       const rough = kind === 'skin' && people.surface.kind === 'bark';
       if (pieces.length >= MAX_PIECES) return;
+      sets.add(mesh.texture);
+      needs.add(mesh.file).add(textureKey(mesh.texture));
       pieces.push({
         mesh: mesh.id,
         build: 'build' in mesh && mesh.build ? build : 0,
@@ -296,7 +325,7 @@ export class Wardrobe {
       });
       dyes.push({
         kind,
-        layer: this.layers.get(mesh.texture) ?? 0,
+        set: mesh.texture,
         channels: this.channels(mesh, own, kind),
         ...worn,
         bark: rough ? 1 : 0,
@@ -304,6 +333,15 @@ export class Wardrobe {
       });
     };
     const skinned = (part: string) => this.skinned.get(`${part}/${frame}`);
+    /** The same where the character can go without it: not the body, nor a people's own one. */
+    const spare = (part: string) => {
+      const m = skinned(part);
+      const whole =
+        m?.kind === 'body' ||
+        m?.kind === 'eyes' ||
+        people.extras.some((e) => e.id === part && e.replaces.includes('body'));
+      return m && (whole || there(m)) ? m : undefined;
+    };
 
     // ---- The body and what grows on it ----
     const covered = coveredRegions(equipment, catalog);
@@ -327,9 +365,9 @@ export class Wardrobe {
       own: ['gear', {}],
     };
     // A part the files do not have replaces nothing: the body it stands in for is drawn.
-    const drawn = { ...people, extras: people.extras.filter((e) => skinned(e.id)) };
+    const drawn = { ...people, extras: people.extras.filter((e) => spare(e.id)) };
     for (const { part, dye, body } of lookParts(a, drawn)) {
-      const m = skinned(part);
+      const m = spare(part);
       const hairy =
         m?.kind === 'hair' ||
         people.extras.some((e) => e.id === part && e.replaces.includes('hair'));
@@ -351,6 +389,8 @@ export class Wardrobe {
         ? { rank: rankOf(slot, item) + larger, hide: bitsOf(over) & ~HANDS }
         : [];
     });
+    // A mantle's own collar stands where that of a coat beneath it does.
+    const mantled = equipment.items.shoulders?.armorWeight === 'cloth';
     const beneath = (rank: number) =>
       coats.reduce((bits, c) => (c.rank > rank ? bits | c.hide : bits), 0);
     const hung = new Set(socketedItems(equipment).map((h) => h.item));
@@ -369,7 +409,9 @@ export class Wardrobe {
           (HANGING.has(slot) ? HANGS : 0);
         if (m) {
           const swing = slot === 'cloak' ? { swing: rig.count + SWING_ENTRY } : {};
-          add(m, 'gear', p.channels, { rank, hide: beneath(rank % HANGS), ...swing }, worn);
+          const collar = mantled && slot === 'chest' ? NECK : 0;
+          const hide = beneath(rank % HANGS) | collar;
+          add(m, 'gear', p.channels, { rank, hide, ...swing }, worn);
           continue;
         }
         const socket = part && socketFor(sockets, part.slot, item.type);
@@ -404,7 +446,32 @@ export class Wardrobe {
       held,
       handRank: equipment.items.hands ? RANK.hands : 0,
       robed: equipment.items.chest?.type === 'robe',
+      needs: [...needs],
+      sets: [...sets],
+      lacks: [...gone],
     };
+  }
+
+  /** The equipment without the parts whose files are not there, and the items nothing is left of. */
+  private without(
+    e: Equipment,
+    frame: BodyFrame,
+    there: (m: SkinnedMesh | RigidMesh) => boolean,
+  ): Equipment {
+    const items: Partial<Record<Slot, Item>> = {};
+    for (const slot of SLOTS) {
+      const item = e.items[slot];
+      if (!item) continue;
+      const parts = item.parts.filter((id) => {
+        const m = this.skinned.get(`${id}/${frame}`);
+        if (m) return there(m);
+        const own = this.rigid.filter((r) => r.part === id);
+        return own.length === 0 || own.every(there);
+      });
+      if (parts.length === item.parts.length) items[slot] = item;
+      else if (parts.length > 0) items[slot] = { ...item, parts };
+    }
+    return { ...e, items };
   }
 
   /** Adds an item's rigid parts: on a bone at a socket, or in the grip's frame on an entry. */
@@ -476,6 +543,7 @@ export class Wardrobe {
   }
 }
 
+const NONE: ReadonlySet<string> = new Set();
 const IDENTITY: readonly number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /** A bone's bind matrix, from the rest pose. */

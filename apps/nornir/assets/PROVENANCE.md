@@ -13,7 +13,7 @@ Every file under `apps/nornir/assets/` that Nornir loads at run time, with where
 
 ## `characters/`
 
-- **What.** The characters of P-051: `masculine.glb` and `feminine.glb` (bodies, eyes, brows, hair and worn gear, skinned to 65 bones), `rigid.glb` (weapons, shields and carried things), `clips.glb` (the animations), nine texture sets under `textures/` and `manifest.json`, which names them all.
+- **What.** The characters of P-051: `skins/` (each frame's body with its eyes and brows, and a file for each head of hair, beard and garment, all skinned to 65 bones), `rigid/` (weapons, shields and carried things, a file for each family), `clips/` (the animations, by what a character does), ten texture sets under `textures/` and `manifest.json`, which names them all. A `.glbz` is a gzipped GLB. Every name but the manifest's carries a digest of the content, so it changes with the file.
 - **Made by.** The import in `tools/characters/` (`README.md` there), which gives the same bytes from the same packs. Nothing here is edited by hand.
 - **Source.** `manifest.json` gives each mesh, clip and texture its pack and file. The packs, all by Quaternius (https://quaternius.com):
 

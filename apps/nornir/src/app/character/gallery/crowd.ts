@@ -9,6 +9,7 @@ import { Frustum, Matrix4, Sphere, Vector3 } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { describeAdapter, isSoftwareAdapter } from '@nickelm/wanderglobe/render';
 import type { AttackVariant } from '../../../game/animation';
+import { everyClip } from '../assets';
 import type { CharacterAssets } from '../assets';
 import { CharacterFigure } from '../figure';
 import { playerBody } from '../playerBody';
@@ -305,7 +306,7 @@ export class CrowdBench {
           clipsMB: MB(report.clipBytes),
           pageMB: heap ? MB(heap.usedJSHeapSize) : null,
         },
-        load: { fetchedMB: MB(report.bytes), assetsMs: report.totalMs, ...gathered },
+        load: { fetchedMB: MB(report.bytes), ...gathered },
       };
     } finally {
       document.removeEventListener('visibilitychange', see);
@@ -356,10 +357,14 @@ export class CrowdBench {
   }
 
   /** Makes the figures, a few a frame, and draws meanwhile as a game would. */
-  private async gather(): Promise<{ crowdMs: number; buildMs: number; longestMs: number }> {
+  private async gather(): Promise<Omit<BenchReport['load'], 'fetchedMB'>> {
     const { stage, assets, options, renderer } = this;
-    stage.surface ??= sceneSurface(assets, stage.sun);
+    const began = performance.now();
+    stage.surface ??= sceneSurface(assets, stage.sun, renderer);
     const surface = stage.surface;
+    // The fights and the greetings are measured with their own clips.
+    await everyClip(assets);
+    const assetsMs = performance.now() - began;
     const t0 = performance.now();
     let ready = 0;
     let longestMs = 0;
@@ -407,6 +412,7 @@ export class CrowdBench {
     }
     const builds = this.people.map((s) => s.figure.stats.buildMs);
     return {
+      assetsMs,
       crowdMs: performance.now() - t0,
       buildMs: builds.reduce((a, b) => a + b, 0) / Math.max(1, builds.length),
       longestMs,

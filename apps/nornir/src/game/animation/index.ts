@@ -3,7 +3,7 @@
  * that turns what a character does into its skin's matrices. Headless plain numbers; the app
  * loads the skeletons and clips and draws what comes out.
  */
-export { Acts, ACTS, ACTS_TUNING, isUp } from './acts';
+export { actRoles, Acts, ACTS, ACTS_TUNING, isUp, mayAct } from './acts';
 export type { Act, ActOptions } from './acts';
 export { DIRECTIONS, GAITS, Locomotion, LOCOMOTION_TUNING, contactAt } from './blendspace';
 export type { BlendEntry, Direction, Gait, LocomotionClips } from './blendspace';
@@ -79,6 +79,7 @@ export {
   ClipSet,
   describeReport,
   EMOTES,
+  fightRoles,
   HIT_SIDES,
   LIFE_ACTIONS,
   OFF_HANDS,

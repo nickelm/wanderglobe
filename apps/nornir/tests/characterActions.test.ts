@@ -3,19 +3,12 @@
  * two hands on a haft on every body, a bow's string and arrow, blows that change, seats and rests,
  * and the order in which an action is done and broken off.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEG, Vec3d, rng } from '@nickelm/wanderglobe/core';
-import { assembleAssets } from '../src/app/character/assets';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { ARROW_MESH } from '../src/app/character/bow';
-import { DyeTable } from '../src/app/character/dyes';
 import { CharacterFigure } from '../src/app/character/figure';
 import type { MeshLibrary } from '../src/app/character/library';
-import { loadFiles } from '../src/app/character/load';
-import { buildCharacter } from '../src/app/character/merge';
 import { ARROW_ENTRY, STRING_ENTRY } from '../src/app/character/plan';
 import { PLAYER_TUNING, PlayerFigure } from '../src/app/character/player';
 import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from '../src/app/input/actions';
@@ -34,8 +27,8 @@ import { defaultPlayer } from '../src/game/character/player';
 import { deriveStyle, generateOutfit, phonemeNameSource, setDrawn } from '../src/game/items';
 import type { Equipment, OffHandClass, WeaponClass } from '../src/game/items';
 import { addProvingDummies, ProvingGround, provingObstacles } from '../src/game/proving';
+import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
-const FILES = join(import.meta.dirname, '../assets/characters');
 const SEED = 1983;
 const DT = 1 / 60;
 const ground = new ProvingGround();
@@ -44,26 +37,10 @@ let assets: CharacterAssets;
 let library: MeshLibrary;
 
 beforeAll(async () => {
-  const files = await loadFiles(
-    {
-      async read(path) {
-        return Uint8Array.from(await readFile(join(FILES, path))).buffer;
-      },
-      decode: (_file, size) => Promise.resolve(new Uint8Array(size * size * 4)),
-    },
-    { mask: 4, surface: 4 },
-  );
-  library = files.library;
-  assets = assembleAssets(files.loaded, 0, (plan) =>
-    Promise.resolve(buildCharacter(plan, library)),
-  );
+  ({ assets, library } = await loadForChecks());
 }, 60_000);
 
-const surface = () => ({
-  material: new MeshBasicNodeMaterial(),
-  dyes: new DyeTable(),
-  dispose() {},
-});
+const surface = () => bareSurface(assets);
 
 async function armed(
   people: string,
@@ -133,7 +110,11 @@ describe('two hands on a haft', () => {
         const f = await armed(id, weapon);
         run(f, 1.5);
         const [l, r] = [palm(f, 'L'), palm(f, 'R')];
-        apart[weapon].push(Math.hypot(...l.map((v, k) => v - r[k])) / f.animator.proportions.scale);
+        // The troll's own clips have the hands where its weapons' grips are.
+        if (!assets.manifest.peopleClips[id])
+          apart[weapon].push(
+            Math.hypot(...l.map((v, k) => v - r[k])) / f.animator.proportions.scale,
+          );
         // As far from the haft's middle as the right hand's own grip has it, which a thick palm
         // holds further out.
         const near = 0.02 + offHaft(f, palm(f, 'R'));

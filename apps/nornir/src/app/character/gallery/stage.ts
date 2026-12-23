@@ -107,9 +107,13 @@ export interface ShowOptions {
 export function assetsWith(assets: CharacterAssets, clip: string): CharacterAssets {
   const frames = { ...assets.frames };
   for (const f of ['masculine', 'feminine'] as const) {
-    const { rig, library } = frames[f];
+    const { rig, library, own } = frames[f];
     const table = { ...assets.manifest.clipTable, [RAW_ROLE]: clip };
-    frames[f] = { ...frames[f], clips: new ClipSet(rig, library, table) };
+    frames[f] = { ...frames[f], clips: new ClipSet(rig, library, table), own: {} };
+    for (const [people, set] of Object.entries(own)) {
+      const theirs = { ...table, ...assets.manifest.peopleClips[people].table };
+      Object.assign(frames[f].own, { [people]: new ClipSet(rig, library, theirs, set.body) });
+    }
   }
   return { ...assets, frames };
 }
@@ -257,7 +261,7 @@ export class GalleryStage {
   async show(assets: CharacterAssets, o: ShowOptions): Promise<void> {
     const mine = ++this.shown;
     this.assets = assets;
-    this.surface ??= sceneSurface(assets, this.sun);
+    this.surface ??= sceneSurface(assets, this.sun, this.renderer);
     const next: Someone[] = o.members.map((member, i) => {
       const program = o.program(member);
       const figure = new CharacterFigure(

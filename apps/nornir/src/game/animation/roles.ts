@@ -7,6 +7,8 @@ import { DIRECTIONS, GAITS } from './blendspace';
 import type { Direction, Gait, LocomotionClips } from './blendspace';
 import { partOf, restClip } from './clip';
 import type { AnimClip, GroundVelocity } from './clip';
+import { createProportions } from './pose';
+import type { Proportions } from './pose';
 import type { Rig } from './rig';
 
 export const WEAPON_CLASSES = ['unarmed', 'oneHanded', 'twoHanded', 'bow', 'staff'] as const;
@@ -39,6 +41,8 @@ export type CastHold = 'staff' | 'blade' | 'bow';
 
 export type ClipRole =
   | 'locomotion.idle'
+  | 'locomotion.idleShift'
+  | 'locomotion.alert'
   | `locomotion.${Gait}.${Direction}`
   | 'locomotion.turnLeft'
   | 'locomotion.turnRight'
@@ -83,6 +87,10 @@ const idle: ClipRole = 'locomotion.idle';
 /** Every role. The blend space fills the gaits' missing directions itself, so those are optional. */
 export const CLIP_ROLES: readonly RoleSpec[] = [
   spec(idle, true),
+  // Standing at ease the body goes over to this one now and then: the same feet, another leg.
+  spec('locomotion.idleShift', true, [], true),
+  // In a fight, for a class whose stance is not there.
+  spec('locomotion.alert', true, [idle]),
   ...GAITS.flatMap((g) =>
     DIRECTIONS.map((d) =>
       spec(`locomotion.${g}.${d}`, true, [], d !== 'forward' || g === 'brisk' || g === 'sprint'),
@@ -104,7 +112,7 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
       w === 'staff' ? ['twoHanded', 'oneHanded'] : w === 'twoHanded' ? ['oneHanded'] : [];
     const other = <R extends string>(r: R) => like.map((l) => `${r}.${l}` as const);
     return [
-      spec(`ready.${w}`, true, [...other('ready'), idle]),
+      spec(`ready.${w}`, true, [...other('ready'), 'locomotion.alert']),
       spec(`attack.${w}.1`, false, [
         ...like.map((l): ClipRole => `attack.${l}.1`),
         ...(w === 'unarmed' ? [] : (['attack.unarmed.1'] as const)),
@@ -166,6 +174,22 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
 
 const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));
 
+/** The roles a fight with this in the hands plays, spells included. */
+export function fightRoles(weapon: AnimWeaponClass, offHand: AnimOffHand = 'none'): ClipRole[] {
+  const hold =
+    weapon === 'staff' || weapon === 'bow'
+      ? `cast.${weapon}`
+      : weapon === 'twoHanded' || offHand === 'shield'
+        ? 'cast.blade'
+        : 'cast';
+  return CLIP_ROLES.map((s) => s.role).filter((role) => {
+    const [use, of] = role.split('.');
+    if (use === 'cast') return role.slice(0, role.lastIndexOf('.')) === hold;
+    const arms = use === 'ready' || use === 'block' || use === 'draw' || use === 'sheathe';
+    return (arms || use === 'attack') && (of === weapon || of === offHand);
+  });
+}
+
 /** A role's clip in a library, with the facts the clip itself does not carry. */
 export interface ClipMapping {
   clip: string;
@@ -197,46 +221,80 @@ export interface ClipReport {
   unknown: { role: ClipRole; clip: string }[];
 }
 
-/** The clips of one kind of character, by role. */
+/**
+ * The clips of one kind of character, by role. It may grow: a clip that comes later takes its role
+ * from whatever stood in, and `version` tells who looked something up before. A clip keeps its
+ * object as others come.
+ */
 export class ClipSet {
-  readonly report: ClipReport = { missing: [], absent: [], fallenBack: [], unknown: [] };
-  readonly locomotion: LocomotionClips;
+  report: Readonly<ClipReport> = { missing: [], absent: [], fallenBack: [], unknown: [] };
+  locomotion: LocomotionClips;
   /** The rest pose, for where not even an idle is there. */
   readonly rest: AnimClip;
+  /** One more each time clips came. */
+  version = 0;
+  private readonly own = new Map<ClipRole, AnimClip>();
   private readonly found = new Map<ClipRole, AnimClip>();
 
   constructor(
     readonly rig: Rig,
     library: ReadonlyMap<string, AnimClip> | readonly AnimClip[],
-    table: ClipTable,
+    private readonly table: ClipTable,
+    /** The body the clips for two hands on one haft were made on; the rig's own where left out. */
+    readonly body: Proportions = createProportions(rig),
   ) {
+    this.rest = restClip(rig);
+    this.locomotion = { idle: this.rest, walk: {}, run: {} };
+    this.take(library, true);
+  }
+
+  /** Takes in more of the library's clips. */
+  add(library: ReadonlyMap<string, AnimClip> | readonly AnimClip[]): void {
+    if (this.take(library, false)) this.version++;
+  }
+
+  private take(
+    library: ReadonlyMap<string, AnimClip> | readonly AnimClip[],
+    first: boolean,
+  ): boolean {
+    const { rig, table, own, found } = this;
     const byName =
       library instanceof Map
         ? (library as ReadonlyMap<string, AnimClip>)
         : new Map((library as readonly AnimClip[]).map((c) => [c.name, c]));
-    const own = new Map<ClipRole, AnimClip>();
+    const report: ClipReport = { missing: [], absent: [], fallenBack: [], unknown: [] };
+    let more = first;
+    let walks = first;
     for (const { role, loop } of CLIP_ROLES) {
       const entry = table[role];
-      if (entry === undefined) continue;
+      if (entry === undefined || own.has(role)) continue;
       const m: ClipMapping = typeof entry === 'string' ? { clip: entry } : entry;
       const clip = byName.get(m.clip);
       if (!clip) {
-        this.report.unknown.push({ role, clip: m.clip });
+        report.unknown.push({ role, clip: m.clip });
         continue;
       }
       if (clip.bones !== rig.count)
         throw new Error(`ClipSet: "${clip.name}" has ${clip.bones} bones, the rig ${rig.count}`);
       own.set(role, withFacts(clip, m, loop));
+      more = true;
+      walks ||= role.startsWith('locomotion.');
     }
+    if (!more) return false;
     for (const { role, optional } of CLIP_ROLES) {
       const from = resolve(role, own, new Set());
-      if (from === null) (optional ? this.report.absent : this.report.missing).push(role);
+      if (from === null) (optional ? report.absent : report.missing).push(role);
       else {
-        this.found.set(role, own.get(from)!);
-        if (from !== role) this.report.fallenBack.push({ role, to: from });
+        found.set(role, own.get(from)!);
+        if (from !== role) report.fallenBack.push({ role, to: from });
       }
     }
-    this.rest = restClip(rig);
+    this.report = report;
+    if (walks) this.locomotion = this.gaits();
+    return true;
+  }
+
+  private gaits(): LocomotionClips {
     const gait = (g: Gait) => {
       const out: Partial<Record<Direction, AnimClip>> = {};
       for (const d of DIRECTIONS) {
@@ -245,8 +303,9 @@ export class ClipSet {
       }
       return out;
     };
-    this.locomotion = {
+    return {
       idle: this.get('locomotion.idle') ?? this.rest,
+      idleShift: this.get('locomotion.idleShift') ?? undefined,
       walk: gait('walk'),
       run: gait('run'),
       brisk: gait('brisk'),

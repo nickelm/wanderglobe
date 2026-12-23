@@ -7,7 +7,7 @@ PACKS=<folder of the unpacked packs> npx vitest run \
   --config apps/nornir/vitest.tools.config.ts tools/characters/rigid.preview.ts
 ```
 
-writes `assets/characters/rigid.glb`, `assets/characters/textures/nornir.{mask,surface}.webp` and `tools/out/characters/rigid.json`. It reads the texture set `props`, so `textures.preview.ts` must have run before. `npx vitest run apps/nornir/tests/characterRigid.test.ts` checks the specs without the packs: every mistake is named with its part and piece.
+writes a GLB for each family (the first word of a part's id) into `tools/out/characters/files/rigid/`, the texture set `nornir` beside them and `tools/out/characters/rigid.json`; the step `manifest` puts them into `assets/characters/`. It reads the texture set `props`, so `textures.preview.ts` must have run before. `npx vitest run apps/nornir/tests/characterRigid.test.ts` checks the specs without the packs: every mistake is named with its part and piece.
 
 ## Files
 

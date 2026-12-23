@@ -4,7 +4,7 @@
  */
 import { createProportions } from '../../game/animation';
 import type { Carriage, Proportions, Rig } from '../../game/animation';
-import { statureOf, toBoneProportions } from '../../game/character/appearance';
+import { defaultAppearance, statureOf, toBoneProportions } from '../../game/character/appearance';
 import type { Appearance, BodyMeasures } from '../../game/character/appearance';
 import { rigProportions } from '../../game/character/assembly';
 import { BONE_ROLES } from '../../game/character/peoples';
@@ -38,6 +38,10 @@ export function bodyProportions(
   }
   return createProportions(rig, { scale, bones: rigProportions(own) });
 }
+
+/** The body of a people's plain member: what clips of its own are made on. */
+export const bodyFor = (rig: Rig, people: People, measures: BodyMeasures): Proportions =>
+  bodyProportions(rig, defaultAppearance(people), people, measures);
 
 const ARMS = new Set(['clavicle', 'upperArm', 'lowerArm', 'hand']);
 

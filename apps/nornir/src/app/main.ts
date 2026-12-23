@@ -506,7 +506,7 @@ async function main(): Promise<void> {
     {
       radius,
       floorAt: (d, feet, reach) => walk.query?.floorAt(d, feet, reach)?.floor ?? null,
-      surface: (assets) => worldSurface(assets, globe.lighting),
+      surface: (assets) => worldSurface(assets, globe.lighting, renderer),
       add: (f) => void f.addTo(globe.entities),
       place: (f, feet, up, forward) => f.place(feet, up, forward),
       turn: (heading) => void (walker.body.heading = heading),

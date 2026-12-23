@@ -9,6 +9,7 @@ import type { BodyFrame } from '../../src/game/character/peoples';
 import { BODY_FRAMES } from '../../src/game/character/peoples';
 import { Glb } from '../../src/app/character/glb';
 import { CHARACTER_FILES } from './checksLoad';
+import { readPacked } from './files';
 
 export interface FileProblem {
   file: string;
@@ -24,7 +25,7 @@ export async function readManifest(): Promise<CharacterManifest> {
 }
 
 const open = async (file: string): Promise<Glb> =>
-  Glb.open(Uint8Array.from(await readFile(join(CHARACTER_FILES, file))).buffer);
+  Glb.open(readPacked(join(CHARACTER_FILES, file)).buffer as ArrayBuffer);
 
 /** The node order, parents and bind pose of a file's skeleton against the manifest's rig. */
 export function compareRig(
@@ -102,8 +103,10 @@ export async function checkSkeletons(): Promise<SkeletonCheck> {
     Array.from(a.parent).join() !== Array.from(b.parent).join()
   )
     add('manifest.json', ['the two rigs differ in their bones']);
-  for (const frame of BODY_FRAMES) {
-    const file = m.files.skinned[frame];
+  const skinned = new Map(m.skinned.map((s) => [s.file, s.frame]));
+  let meshes = 0;
+  for (const [id, frame] of skinned) {
+    const file = m.files[id];
     const glb = await open(file);
     const json = glb.json as typeof glb.json & { skins?: { joints: number[] }[] };
     const rig = m.rigs[frame];
@@ -119,7 +122,6 @@ export async function checkSkeletons(): Promise<SkeletonCheck> {
         ),
       ),
     );
-    let meshes = 0;
     for (const n of json.nodes) {
       if (n.mesh === undefined) continue;
       const at = json.meshes![n.mesh].primitives[0].attributes;
@@ -139,27 +141,32 @@ export async function checkSkeletons(): Promise<SkeletonCheck> {
       );
     }
     const missing = m.skinned
-      .filter((s) => s.frame === frame && !json.nodes.some((n) => n.name === s.id))
+      .filter((s) => s.file === id && !json.nodes.some((n) => n.name === s.id))
       .map((s) => `the manifest's ${s.id} is not in it`);
     add(file, missing);
-    read.push(`${file}: ${skins.length} skins, ${meshes} meshes`);
   }
-  const clips = await open(m.files.clips);
-  const { nodes, animations = [] } = clips.json;
-  if (nodes.map((n) => n.name).join() !== a.names.join())
-    add(m.files.clips, ['its bones are not the rig’s']);
-  for (const c of animations) {
-    const bad = c.channels.filter((ch) => !a.names.includes(nodes[ch.target.node]?.name));
-    if (bad.length) add(`${m.files.clips} ${c.name}`, [`${bad.length} tracks on unknown bones`]);
-    const moved = c.channels
-      .filter((ch) => ch.target.path === 'translation')
-      .map((ch) => nodes[ch.target.node].name)
-      .filter((n) => !/^(root|pelvis)$/i.test(n));
-    if (moved.length) add(`${m.files.clips} ${c.name}`, [`moves the joints ${moved.join(', ')}`]);
-    if (c.channels.some((ch) => ch.target.path === 'scale'))
-      add(`${m.files.clips} ${c.name}`, ['scales bones']);
+  read.push(`${skinned.size} files of skinned meshes: ${meshes} meshes`);
+  const files = new Set(m.clips.map((c) => c.file));
+  let count = 0;
+  for (const id of files) {
+    const file = m.files[id];
+    const { nodes, animations = [] } = (await open(file)).json;
+    count += animations.length;
+    if (nodes.map((n) => n.name).join() !== a.names.join())
+      add(file, ['its bones are not the rig’s']);
+    for (const c of animations) {
+      const bad = c.channels.filter((ch) => !a.names.includes(nodes[ch.target.node]?.name));
+      if (bad.length) add(`${file} ${c.name}`, [`${bad.length} tracks on unknown bones`]);
+      const moved = c.channels
+        .filter((ch) => ch.target.path === 'translation')
+        .map((ch) => nodes[ch.target.node].name)
+        .filter((n) => !/^(root|pelvis)$/i.test(n));
+      if (moved.length) add(`${file} ${c.name}`, [`moves the joints ${moved.join(', ')}`]);
+      if (c.channels.some((ch) => ch.target.path === 'scale'))
+        add(`${file} ${c.name}`, ['scales bones']);
+    }
   }
-  read.push(`${m.files.clips}: ${nodes.length} bones, ${animations.length} clips`);
+  read.push(`${files.size} files of clips: ${count} clips`);
   return { problems, read };
 }
 

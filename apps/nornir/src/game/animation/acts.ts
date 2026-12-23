@@ -8,8 +8,8 @@
 import { flatLength } from './math';
 import type { ActorDrive, BaseState, CharacterAnimator } from './stateMachine';
 import { WHILE_WALKING } from './stateMachine';
-import { EMOTES } from './roles';
-import type { Emote, Posture } from './roles';
+import { CLIP_ROLES, EMOTES } from './roles';
+import type { ClipRole, Emote, Posture } from './roles';
 
 /** `sit` takes the seat behind the character, or the ground; `lie` is flat on the back. */
 export const ACTS = ['sit', 'lie', 'gather', 'loot', 'open', 'door', 'talk', ...EMOTES] as const;
@@ -66,7 +66,7 @@ export class Acts {
    * a fight, in the air, swimming, or already walking.
    */
   start(act: Act, drive: ActorDrive, options: ActOptions = NONE): boolean {
-    if (!free(drive, act)) return false;
+    if (!mayAct(drive, act)) return false;
     const { then } = this.options;
     if (this.now) this.clear(drive, false);
     this.now = act;
@@ -105,7 +105,7 @@ export class Acts {
     if (!now) return;
     const T = ACTS_TUNING;
     const { action, base } = body.state;
-    if (!free(drive, now) || broken(drive) || !isUp(base)) {
+    if (!mayAct(drive, now) || broken(drive) || !isUp(base)) {
       this.end(drive, false);
       return;
     }
@@ -196,8 +196,20 @@ const FULL_HANDS: ReadonlySet<Act> = new Set<Act>(['shrug', 'no', 'laugh']);
 export const isUp = (base: BaseState): boolean =>
   base !== 'dead' && base !== 'stunned' && base !== 'rise';
 
-/** Whether the body is free for it. */
-function free(d: Readonly<ActorDrive>, act: Act): boolean {
+/** The roles an action plays: a seat may turn out to be the ground. */
+export function actRoles(act: Act): ClipRole[] {
+  const of = isEmote(act)
+    ? [`emote.${act}`]
+    : act === 'sit'
+      ? ['sit.', 'ground.']
+      : act === 'lie'
+        ? ['lying.']
+        : [`life.${act}`];
+  return CLIP_ROLES.map((s) => s.role).filter((r) => of.some((o) => r.startsWith(o)));
+}
+
+/** Whether the body is free for it: not in a fight, in the air, in the water or walking off. */
+export function mayAct(d: Readonly<ActorDrive>, act: Act): boolean {
   if (d.stance === 'combat' || !d.onGround || d.swimming || d.sliding) return false;
   return WALKS.has(act) || flatLength(d.velocity.forward, d.velocity.right) < ACTS_TUNING.walks;
 }
