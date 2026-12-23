@@ -22,6 +22,8 @@ import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { WaterPlanInput } from './plan';
+import { beaverDams, placeDam } from './dams';
+import type { DamMark } from './dams';
 import { FAN_TUNING } from './fans';
 import { fanFall } from './forms';
 import type { Fan } from './forms';
@@ -88,6 +90,8 @@ export class StreamNetwork {
   /** The fans streams have built at the foot of steep ground, and the links that run on them. */
   readonly fans: Fan[] = [];
   private readonly fanCells = new Set<number>();
+  /** The beaver dams of the links built so far. */
+  readonly dams = new Map<number, DamMark[]>();
   private readonly n: number;
   private readonly radius: number;
   private readonly cell: number;
@@ -549,7 +553,15 @@ export class StreamNetwork {
       }
     }
     if (m < 2) return;
-    const line = L.subarray(0, m * LP_FIELDS);
+    let line: Float64Array = L.subarray(0, m * LP_FIELDS);
+    if (!wash && !fan)
+      for (const f of beaverDams(line, this.input.biome[c]!, bed, this.salt, c)) {
+        const made = placeDam(line, f.s, f.height, 'beaver', 2);
+        if (!made) continue;
+        line = made.line;
+        this.dams.set(c, [...(this.dams.get(c) ?? []), made.mark]);
+      }
+    m = line.length / LP_FIELDS;
     for (let i = 0; i < m; i++) {
       const o = i * LP_FIELDS;
       const i0 = Math.max(0, i - 1) * LP_FIELDS;

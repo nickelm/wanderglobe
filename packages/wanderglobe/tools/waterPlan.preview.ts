@@ -49,11 +49,23 @@ it('plans the water', async () => {
       [21, 30],
       [40, 12],
       [33, 44],
-    ] as const)
+      ...(process.env.TILES ? JSON.parse(process.env.TILES) : []),
+    ] as [number, number][])
       for (let f = 0; f < 6; f++) n += water.source.forTile(tileKey(f as 0, 6, x, y), 2400).length;
     console.log(
       `stream cells ${cells}; 24 tiles: ${n} segments, ${st.stats.links} links, ${st.stats.segments} built, ${(performance.now() - t0).toFixed(0)} ms`,
     );
+    const beaver = [...st.dams.values()].flat();
+    console.log(
+      `fans of streams ${st.fans.length}; beaver dams in those tiles ${beaver.length} on ${st.dams.size} links`,
+    );
+    for (const [c, marks] of [...st.dams].slice(0, 5)) {
+      const o = st.link(c)[0] * 12;
+      const s = water.source.segments.data;
+      console.log(
+        `    ${((Math.asin(s[o + 1]!) * 180) / Math.PI).toFixed(3)},${((Math.atan2(s[o]!, s[o + 2]!) * 180) / Math.PI).toFixed(3)} ${marks.map((m) => `h ${m.height.toFixed(1)} length ${m.length.toFixed(0)} width ${m.width.toFixed(0)}`).join('; ')}`,
+      );
+    }
   }
   // What there is to find: counts, sizes and the tallest of each kind.
   const kinds = new Map<string, typeof plan.features>();

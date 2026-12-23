@@ -45,8 +45,10 @@ export interface WaterFeature {
   rock?: number;
   /** Depth of a fall's plunge pool or of a lake (m); a rapid's highest single drop (m). */
   depth?: number;
-  /** A rapid's length along the river (m). */
+  /** Length along the river (m): of a run of rapids, of the water behind a dam. */
   length?: number;
   /** A delta's form, a dam's or lake's origin. */
   form?: string;
+  /** What the caller named it: a built dam's `tag`. */
+  tag?: string;
 }

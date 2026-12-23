@@ -29,6 +29,10 @@ import { chooseFalls, hangingFall, placeFalls, rockFalls, stepRapids } from './f
 import type { FallMark, FallSite, RapidMark } from './falls';
 import type { WaterFeature } from './features';
 import { Coast } from './coast';
+import { Vec3d } from '../../core/vec3d';
+import { DAM_TUNING, landslides, moraine, placeDam } from './dams';
+import type { BuiltDam, DamKind } from './dams';
+import { hash3 } from './hash';
 import { placeFans } from './fans';
 import type { Fan, WaterForm } from './forms';
 import { shapeMouth } from './mouths';
@@ -49,6 +53,8 @@ export interface WaterPlanInput extends WaterFieldsInput {
   rivers: Rivers;
   geology?: GeologyRecord;
   channels?: Channels;
+  /** Dams the history has built (`dams.ts`): the plan makes the water behind them. */
+  dams?: readonly BuiltDam[];
 }
 
 export interface WaterPlan {
@@ -395,6 +401,7 @@ export function planWater(input: WaterPlanInput): WaterPlan {
   const features: WaterFeature[] = [];
   const forms: WaterForm[] = [];
   const armLines: { river: number; line: Float64Array }[] = [];
+  const built = assignDams(input.dams ?? [], lines, radius);
   const coast = new Coast(height, n, radius, input.seed);
   const coarse = (u: number) => Math.max(at(reaches.arid, u), at(reaches.gravel, u));
   const rock = input.geology ? new RockFunction(input.geology) : null;
@@ -436,6 +443,8 @@ export function planWater(input: WaterPlanInput): WaterPlan {
     L = lines[k] = placed.line;
     const rapids = stepRapids(L, salt, k);
     noteFalls(features, k, L, placed.marks, rapids);
+    L = lines[k] = dammed(L, k, built[k] ?? [], salt, features);
+    glacialLakes(L, k, reaches, input, salt, forms, features);
     const m = L.length / LP_FIELDS;
     for (let i = 0; i < m; i++) L[i * LP_FIELDS + LP.step] = L[i * LP_FIELDS + LP.surf]!;
     for (let i = 0; i < m; i++) {
@@ -493,6 +502,109 @@ export function planWater(input: WaterPlanInput): WaterPlan {
     features,
     timings,
   };
+}
+
+/** Each built dam to the nearest point of the rivers, as `[station, dam]` per river. */
+function assignDams(
+  dams: readonly BuiltDam[],
+  lines: readonly Float64Array[],
+  radius: number,
+): Record<number, [number, BuiltDam][]> {
+  const out: Record<number, [number, BuiltDam][]> = {};
+  for (const dam of dams) {
+    let best = 3000 / radius;
+    let river = -1;
+    let s = 0;
+    lines.forEach((L, k) => {
+      for (let o = 0; o < L.length; o += LP_FIELDS) {
+        const d = Math.hypot(L[o]! - dam.at.x, L[o + 1]! - dam.at.y, L[o + 2]! - dam.at.z);
+        if (d < best) {
+          best = d;
+          river = k;
+          s = L[o + LP.station]!;
+        }
+      }
+    });
+    if (river >= 0) (out[river] ??= []).push([s, dam]);
+  }
+  return out;
+}
+
+/** A line with its landslides' and builders' dams, each noted among the features. */
+function dammed(
+  L: Float64Array,
+  river: number,
+  built: readonly [number, BuiltDam][],
+  salt: number,
+  features: WaterFeature[],
+): Float64Array {
+  const put = (s: number, height: number, kind: DamKind, face: number, tag?: string) => {
+    const made = placeDam(L, s, height, kind, face, tag);
+    if (!made) return;
+    L = made.line;
+    let i = 0;
+    while (i < L.length / LP_FIELDS - 1 && L[i * LP_FIELDS + LP.station]! < s) i++;
+    const o = i * LP_FIELDS;
+    features.push({
+      kind: 'dam',
+      x: L[o]!,
+      y: L[o + 1]!,
+      z: L[o + 2]!,
+      height: L[o + LP.surf]!,
+      river,
+      size: height,
+      width: made.mark.width,
+      flood: L[o + LP.qbf]!,
+      length: made.mark.length,
+      form: kind,
+      ...(tag === undefined ? {} : { tag }),
+    });
+  };
+  for (const [s, dam] of built)
+    put(s, Math.min(dam.height, DAM_TUNING.tallest), 'built', 0.25 * dam.height + 2, dam.tag);
+  for (const f of landslides(L, salt, river))
+    put(f.s, f.height, 'landslide', DAM_TUNING.landslide.face * f.height);
+  return L;
+}
+
+/** The moraines at the lower ends of the lakes ice has dug, where river `river` leaves them. */
+function glacialLakes(
+  L: Float64Array,
+  river: number,
+  reaches: Reaches,
+  input: WaterPlanInput,
+  salt: number,
+  forms: WaterForm[],
+  features: WaterFeature[],
+): void {
+  const m = L.length / LP_FIELDS;
+  for (let i = 1; i < m - 2; i++) {
+    const o = i * LP_FIELDS;
+    const was = (L[o - LP_FIELDS + LP.type]! & EX_FLAGS.drowned) !== 0;
+    if (!was || (L[o + LP.type]! & EX_FLAGS.drowned) !== 0) continue;
+    const u = Math.floor(L[o + LP.u]!);
+    if (reaches.ice[u]! < 0.55 || L[o + LP.surf]! < 5) continue;
+    if (hash3(river, i, salt ^ 0x71c) > 0.7) continue;
+    const at = new Vec3d(L[o]!, L[o + 1]!, L[o + 2]!);
+    const e = Math.min(m - 1, i + 2) * LP_FIELDS;
+    const along = new Vec3d(L[e]! - at.x, L[e + 1]! - at.y, L[e + 2]! - at.z);
+    along.addScaled(at, -along.dot(at)).normalize();
+    const height = 5 + 10 * hash3(river, i, salt ^ 0x72d);
+    const half = 380 + 420 * hash3(river, i, salt ^ 0x73e);
+    forms.push(...moraine(at, along, L[o + LP.surf]!, height, half, input.radius, river + i, salt));
+    features.push({
+      kind: 'dam',
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      height: L[o + LP.surf]!,
+      river,
+      size: height,
+      width: 2 * half,
+      flood: L[o + LP.qbf]!,
+      form: 'moraine',
+    });
+  }
 }
 
 /** The fall by which a river's valley drops onto the floor of the deeper one it joins. */
