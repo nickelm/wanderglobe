@@ -31,7 +31,7 @@ export class PlannedByHand {
       if (this.waiting) {
         const w = this.waiting;
         this.waiting = null;
-        this.push(w, 4, ChannelType.Cascade | EX_FLAGS.stream);
+        this.push(w, 4, ChannelType.Cascade | EX_FLAGS.stream, { whiteA: 1, whiteB: 1 });
       }
       return this.near(k, margin, this.source.segments.count);
     },

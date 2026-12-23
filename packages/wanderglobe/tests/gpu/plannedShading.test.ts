@@ -19,7 +19,7 @@ import { PlannedShading } from '../../src/render/common/water/plannedShading';
 import type { PlannedWater } from '../../src/render/common/water/plannedShading';
 import { RiverStyle } from '../../src/render/common/water/riverShading';
 import { WaterTables } from '../../src/render/common/water/waterTables';
-import { sectionsAt, threadDepth } from '../../src/world/water/channelSection';
+import { sectionsAt } from '../../src/world/water/channelSection';
 import { ChannelType, EX_FLAGS } from '../../src/world/water/types';
 import { curve, PlannedByHand } from '../plannedRivers';
 import { testGpu } from './device';
@@ -178,18 +178,31 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
       p.y += ((11 - i) * 40) / R;
       return p.normalize();
     });
-    const rivers = new PlannedByHand(brook).river(line, 500, ChannelType.Anastomosing, {
-      braid: 1,
-    });
-    const out = await probe(
-      rivers,
-      10,
-      start,
-      { points: brook.slice(0, 11), footprint: 0.2 },
-      (w) => [w.cover, w.sediment, w.depth, w.silt],
-    );
-    for (let i = 0; i < 11; i++) expect(out[i * 4], `point ${i}`).toBeGreaterThan(0.99);
-    expect(threadDepth(0, 0, 0)).toBeGreaterThanOrEqual(-1);
+    const draw = (waiting: Vec3d[] | null) =>
+      probe(
+        new PlannedByHand(waiting).river(line, 500, ChannelType.Anastomosing, { braid: 1 }),
+        10,
+        start,
+        { points: brook.slice(0, 11), footprint: 0.2 },
+        (w) => [w.cover, w.white, w.depth, w.sediment],
+      );
+    const out = await draw([...brook]);
+    const belt = await draw(null);
+    let [threads, bars] = [0, 0];
+    for (let i = 0; i < 11; i++) {
+      expect(out[i * 4], `point ${i}`).toBeGreaterThan(0.99);
+      if (belt[i * 4]! > 0.99) {
+        // In a thread the water is the belt's: its depth, and none of the brook's foam.
+        threads++;
+        expect(out[i * 4 + 2], `depth at ${i}`).toBeCloseTo(belt[i * 4 + 2]!, 4);
+        expect(out[i * 4 + 1], `foam at ${i}`).toBeCloseTo(belt[i * 4 + 1]!, 4);
+      } else if (belt[i * 4]! < 0.01) {
+        bars++;
+        expect(out[i * 4 + 1], `foam at ${i}`).toBeGreaterThan(0.5);
+      }
+    }
+    expect(threads).toBeGreaterThan(0);
+    expect(bars).toBeGreaterThan(0);
   });
 
   it('paints a dry wash as ground, and fades a brook where a pixel swallows it', async () => {
