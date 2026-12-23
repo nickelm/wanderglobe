@@ -32,6 +32,8 @@ export const PUT_WAIT = 12;
 const PUT_REACH = 0.5;
 /** Where a body asked to stand clear looks for room: rings round the place, this far out (m). */
 const CLEAR_RINGS = [8, 11, 14, 18, 22, 26, 5] as const;
+/** Put down late, it is moved out of what stands there only while within this of the place (m). */
+const LATE_REACH = 3;
 /** The room it wants about it (m), on ground no steeper than this (rise over run), and dry. */
 const CLEAR = { radius: 1.2, height: 2.2, stand: 0.4, wade: 0.05 } as const;
 
@@ -60,6 +62,7 @@ export class WalkGround {
     feet: number;
     clear: boolean;
     since: number | null;
+    late?: boolean;
   } | null = null;
   private followed: FollowedBody | null = null;
 
@@ -157,10 +160,18 @@ export class WalkGround {
     if (!p) return false;
     p.since ??= now;
     const ready = this.ready(p.dir);
+    if (p.late) {
+      // Down without knowing what stands here: out of it once that is known, if it has not left.
+      if (!ready) return false;
+      if (body.spot.distanceTo(p.dir) * this.query!.radius < LATE_REACH) this.set(body, true);
+      this.pending = null;
+      return false;
+    }
     if (!ready && now - p.since < PUT_WAIT) return true;
     if (!ready) console.warn(`The ground was not ready after ${PUT_WAIT} s: put down as it is.`);
     this.set(body, ready);
-    this.pending = null;
+    if (p.clear && !ready) p.late = true;
+    else this.pending = null;
     return false;
   }
 

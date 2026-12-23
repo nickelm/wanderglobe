@@ -93,6 +93,17 @@ describe('the walk is put down', () => {
     expect(out).toBeGreaterThan(3.2);
     expect(out).toBeLessThan(12);
     expect(s.c.spot.distanceTo(house) * R).toBeGreaterThan(6.2);
+    // What stands there comes late: down in it after the wait, and out of it once it is known.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    s.around.in = false;
+    s.walk.put(s.body, spot, 1, Infinity, true);
+    expect(s.walk.waiting(s.body, 0)).toBe(true);
+    expect(s.walk.waiting(s.body, 100)).toBe(false);
+    expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
+    s.around.in = true;
+    expect(s.walk.waiting(s.body, 101)).toBe(false);
+    expect(s.c.spot.distanceTo(spot) * R).toBeGreaterThan(3.2);
+    warn.mockRestore();
   });
 
   it('after a while without them all the same', () => {
