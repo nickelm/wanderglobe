@@ -296,6 +296,8 @@ Quest templates with slots filled by queries over the world graph and the histor
 
 The toponymy generator gains roots and affixes so a culture's names share meaning as well as sound, with a few flavors per world chosen by the history layer (D-046). P-013.
 
+Extended by D-973 (2026-12-23): generated languages with lexicons and families; P-053.
+
 ### D-063 · 2026-11-26 · holds · Encounters from mob families, templates and road distance
 
 Mob families per biome and god aspect with a level range per zone; encounter templates (camp, lair, patrol, boss at a landmark) placed against the graph and the terrain; density that grows with distance from roads and settlements. P-014.
@@ -1630,6 +1632,8 @@ Refined by D-166 (2026-12-01): the default "in danger" and "died" events belong 
 ### D-165 · 2026-12-01 · holds · A headless population prototype first
 
 **Decision** (Niklas, 2026-12-01). An early work package builds a headless prototype for one region with the population field, the deterministic sampler, accounting, release and re-search, and seen-hero records, with automated checks that heroes stay consistent across many searches and simulated days and that the field's counts stay balanced. Later work packages depend on this prototype passing. **Consequences** (P-027, section 14, package 1). It is the first package of phase 3, in `src/game/population/` with stand-in cells, factions and bands from one region of a real seed, before the factions exist; its checks cover determinism, accounting, field balance, hero consistency and agreement between projections and the field. Niklas confirmed phase 3 the same day.
+
+Amended by D-978 (2026-12-23): the naming packages come first in phase 3 and the prototype follows them; it still precedes all other adventurer work.
 
 ### D-166 · 2026-12-01 · holds · Follow: the player's mark, and how heroes persist
 
@@ -6371,3 +6375,119 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 ### D-959 · 2026-12-23 · holds · Organic means natural or larger than life, and the terrain is epic
 
 **Decided** 2026-12-23, at WP-2.15a's sign-off (Niklas: "Terrain looks good: organic means it should look natural (or larger than life). Remember to go for epic and spectacular terrain with high interest per square unit."). This reads his earlier rule ("all needs to be smooth and organic", 2026-12-19): smooth and organic asks for natural forms without ragged or gridded detail; it does not ask for gentle or low ones. Every terrain package from here on is judged by three things: the forms look natural, they are bold enough to be seen from afar, and a walker meets them often. Where a size or a density is a free choice, the larger one that still looks natural is the default, within the frame's budget.
+
+## Decisions on P-053, the naming system
+
+Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs/proposals/naming.md`). The brief decided D-972 to D-978; Niklas accepted the recommendations on the rest, D-979 to D-992, the same day. No code has changed.
+
+### D-972 · 2026-12-23 · holds · Every generated name has provenance
+
+**Decision** (Niklas, 2026-12-23). Every generated name has provenance: a language, an era, a meaning, and the entity it names. Names are never random syllables. The naming system is the foundation for places, people, factions, items and mobs. **Consequences** (P-053). A gloss is licensed by a fact of the world or an event of the record when the name is given, and a build check holds it. The syllable generators (`world/names/` in the engine, `phonemeNameSource` in Nornir) name nothing in the finished game; what happens to the engine's defaults is D-980.
+
+### D-973 · 2026-12-23 · holds · Names come from generated languages that descend from common ancestors
+
+**Decision** (Niklas, 2026-12-23). Each language has a sound inventory, syllable rules, stress, spelling conventions and a lexicon of morphemes with meanings; a grammar of compounds and modifiers, so that a name decomposes into its gloss ("Kessmoor" = stone + marsh); and a place in a family. The historian splits languages from a common ancestor and applies sound changes over time, so neighboring cultures sound related and old ruins carry archaic forms. **Consequences** (P-053, Section 1). Extends D-062, whose roots and affixes become a lexicon and whose "few flavors per world" become families (their number is D-990). No language model takes part (D-056).
+
+### D-974 · 2026-12-23 · holds · Mythic palettes describe sound and theme, never gods, heroes or stories
+
+**Decision** (Niklas, 2026-12-23). Cultures draw on palettes of themes, motifs and sound patterns: Norse as the core of the home continent; related northern and old European traditions (Finnish, Celtic, Slavic, Baltic) for its neighbors; broader inspirations for distant continents, with strangeness growing with distance. A palette never copies a god, hero or story, and living traditions are drawn on through landscape and general themes, not sacred figures. **Consequences** (P-053, Section 2). The tone rule holds: names rhyme with Earth and never quote it. Each palette's file names its sources and its exclusions, which the filters read. How distance is measured is D-981.
+
+### D-975 · 2026-12-23 · holds · Name types and their patterns
+
+**Decision** (Niklas, 2026-12-23). Places are named by feature type (settlements, rivers, mountains, passes, forests, ruins), with English glosses for zones and landmarks ("the Ashen Ford"). People have given names, patronymics or matronymics where the culture uses them, clan and dynasty names, and epithets earned from chronicle events. Factions, realms, religions, ships and buildings have patterns of their own. Items scale by rarity, from plain descriptions to artifact names tied to chronicle events and makers. Wildlife is named by type and biome ("frost-maned wolf"), and rare named mobs come from chronicle events. **Consequences** (P-053, Section 3). The rarity patterns of `itemName` (P-051) stay; their proper names become references to recorded makers, places and deeds.
+
+### D-976 · 2026-12-23 · holds · Every name passes filters
+
+**Decision** (Niklas, 2026-12-23). Names pass checks of pronounceability and length and are unique within a region. An offensive-word filter covers several real languages, near-misses included. No name is a real person's name, a trademark, or the name of an existing game, a franchise or one of its characters. **Consequences** (P-053, Section 4). Filters run on roots, on words, on the full text and after each sound law. The filter lowers the risk and gives no legal clearance; names Niklas publishes under need a search by a person. Strictness on given names is D-986, the lists' sources D-988.
+
+### D-977 · 2026-12-23 · holds · One deterministic naming service, with provenance stored for every name
+
+**Decision** (Niklas, 2026-12-23). The historian, the director and the generators ask one deterministic service for a name, giving the entity, its culture, era and type and optionally a meaning, and receive the name with its gloss, language, morphemes and provenance. Names are stored with their provenance, so that any name can be inspected in the game. A name viewer and automated checks (distinctness between cultures, filter coverage, determinism) verify it. **Consequences** (P-053, Sections 5 and 6). Two calls: `coin` registers a name and holds its uniqueness; `derive` is a pure function of the entity's key, because an unseen adventurer's name may not depend on who was searched before (D-161).
+
+### D-978 · 2026-12-23 · holds · The naming packages open phase 3, before the culture layer
+
+**Decision** (Niklas, 2026-12-23). The naming system's work packages stand at the start of phase 3, before the historian's culture layer. **Consequences** (P-053). P-053.1 to P-053.6 run on the game track in order, and P-053.7 on the world track beside them (D-812); they take `WP-3.<n>` ids when the phase opens (D-157). Until the culture layer exists they run on a stand-in history over a real seed. Amends D-165, which calls the population prototype the first package of phase 3: it follows the naming packages and still precedes all other adventurer work.
+
+### D-979 · 2026-12-23 · holds · Where the naming system lives
+
+**Question.** Which workspace and which layer? **Today.** The engine has a syllable generator inside `world`; Nornir has a second one in `game/items/`; `history` is empty. **Options.** (a) A layer of its own in Nornir, `apps/nornir/src/naming/`, headless, below `history`, importing only `@nickelm/wanderglobe/core`. (b) Inside `history`, where `game` may import it too. (c) In the engine, for any game on this world. **Recommendation.** (a). The palettes are this game's taste, which fails the test for the engine (Rule 16), and items and mobs need names without needing the history. It adds one lint block and one line to `CLAUDE.md`'s layer stack.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-980 · 2026-12-23 · holds · The engine's default names stay, and the game's names lie over them
+
+**Question.** The world's names sit in the frozen graph (D-601, D-680), are made of syllables, and often end in real morphemes: 5,147 of seed 1983's 14,811 settlements end in _-by_, _-stad_, _-dal_, _-ness_, _-berg_ or the like. What does the game do with them? **Options.** (a) The historian names every named thing, and the map, the HUD, the places list and the settlement planner read an overlay by entity with the engine's name as the fallback; the graph and its digests do not move. (b) The historian writes into the graph's name arrays. (c) The engine's generator gains languages. **Recommendation.** (a), as the world-track package P-053.7. (b) mutates the contract's data; (c) puts the game's palettes into the engine. Whether the engine's own endings should be cleaned up is a separate, later change to the contract.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-981 · 2026-12-23 · holds · Home is a seat, and strangeness grows with travel from it
+
+**Question.** D-974 keys palettes to the home continent, its neighbors and distant continents. On seeds 1983 and 7 one landmass holds about 99% and 93% of the land, so nearly the whole world would be Norse; and the start is chosen by the director in phase 4, after the culture layer needs to know what home is. **Options.** (a) By continent, as worded. (b) Rings by travel distance from a home seat over roads and sea lanes, cut by share of the world's people (30, 30, 25 and 15%), a sea crossing moving a people out one ring; the seat picked by a seeded rule when history opens, and the director prefers a start in ring 0. (c) No gradient. **Recommendation.** (b): every seed then has a Norse core, neighbors and a far end, and where there are several continents it agrees with (a).
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-982 · 2026-12-23 · holds · Echo morphemes on the home continent
+
+**Question.** Should any morpheme resemble a real word, as _-moor_ in "Kessmoor" does? **Options.** (a) All roots coined. (b) About 30 hand-written landscape and settlement morphemes in the home languages that rhyme with Germanic words without copying them, fading out by ring 2, each reviewed by Niklas. (c) Real morphemes, as today's flavors use. **Recommendation.** (b): a player can guess at a meaning where the game begins, and learns to do without where it grows strange. (c) breaks the tone rule.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-983 · 2026-12-23 · holds · How much of the languages the player sees
+
+**Question.** What reaches the player beyond the names? **Options.** (a) Nothing. (b) A gloss and the provenance on inspection. (c) A glossary that fills as the player meets a morpheme again and again. (d) Languages as a skill with effects in the game. **Recommendation.** (b) from the start and (c) in phase 6; (d) needs a proposal of its own.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-984 · 2026-12-23 · holds · How translated and native names are shown together
+
+**Question.** "The Ashen Ford" and "Askress" are one place. Which does the map show? **Options.** (a) One label at a time, chosen by type: native for settlements, people, rivers and ruins, English for zones, landmarks, passes on main roads and legendary deeds; the other on inspection, and both once, large and small, on a first visit. (b) Both always. (c) Native everywhere, with a toggle. **Recommendation.** (a): labels stay short, and the split tells the player which names are places to go and which are places people live.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-985 · 2026-12-23 · holds · ASCII spelling first
+
+**Question.** Do languages use letters with diacritics? **Today.** The label atlas holds printable ASCII and three symbols (`CHARSET`, `fontAtlas.ts`), and `flavors.ts` keeps names to ASCII for that reason. **Recommendation.** ASCII first. Spelling is a map of its own in each language, so an accented form can follow with a larger atlas, a search that ignores accents, and no change to any language.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-986 · 2026-12-23 · holds · How strict "no real person names" is
+
+**Question.** D-976 bars real-world person names. Taken literally that rejects most short, pleasant names, among them _Maren_, which P-027 uses as an example. **Options.** (a) Every given name and surname on the lists of the major languages. (b) Common names only. (c) Famous people's full names only. **Recommendation.** (a), with the cost measured in P-053.2; where a language loses more than half of its short names, (b) for that language.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-987 · 2026-12-23 · holds · Scopes of uniqueness
+
+**Question.** Within what region is a name unique (D-976)? **Recommendation.** By type: the world for continents, oceans, realms, cities and legendary items; the continent and its neighbors by sea for zones, towns, ranges and rivers; 100 km for villages and hamlets (about 500 settlements on seed 1983), which also differ by two letters or more within one zone; the realm for rulers. Other people may share a name, and patronymics tell them apart. A colliding village takes a qualifier (Upper, Old, a river's name).
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-988 · 2026-12-23 · holds · The filter lists' sources and licenses
+
+**Question.** Where do the lists come from? D-698 allows Nornir CC0 assets. **Recommendation.** For offensive words, the _List of Dirty, Naughty, Obscene, and Otherwise Bad Words_ (28 languages, CC BY 4.0), extended by hand, as a named exception to D-698 with its attribution in a provenance file. For places, given names, surnames, figures of myth, games, franchises and characters, a dated snapshot of Wikidata (CC0), built once by a tool and never fetched at run time. Brands by hand. All lists are stored encoded. Cloud sessions cannot reach Wikidata under today's network policy, so the snapshot is made on Niklas's machine or after he allows the host.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-989 · 2026-12-23 · holds · What happens to a name when its place changes hands
+
+**Question.** D-973 has languages change; what do names do? **Recommendation.** A living name wears down with its language, and a name on an abandoned place stops at the day it was left. A takeover adopts, translates, reinterprets or replaces the name, weighted by how it happened (trade, a bilingual period, conquest); rivers and mountains keep theirs longest. A sound law that would make a name offensive replaces the word instead, recorded as taboo avoidance. Every earlier name stays in the entity's history.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-990 · 2026-12-23 · holds · How many languages a world has
+
+**Question.** D-062 has a few flavors per world; families and rings need more. **Recommendation.** Three to five families with eight to fourteen living languages, plus the dead stages that ruins need; tuned on P-053.3's distinctness check, since more languages are worth having only while a listener can tell them apart.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-991 · 2026-12-23 · holds · The far rings' inspirations
+
+**Question** (P-053, open question 5). D-974 leaves the broader inspirations open. What do rings 2 and 3 of D-981 draw on? **Recommendation.** Ring 2 on cultures of the ancient Mediterranean, Anatolia and the steppe; ring 3 on typology alone, with no single tradition behind it. D-974's limits hold for both: sound and theme, never gods, heroes or stories. The palettes themselves are read by Niklas in P-053.3.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-992 · 2026-12-23 · holds · Names stand still during play and shift in a new age
+
+**Question** (P-053, open questions 9 and 10). Do languages keep changing while the player plays, and do cultures have scripts of their own? **Recommendation.** Sound laws do not run within a game; a new age (D-212) runs them again over its centuries. A place may still be renamed by an event in play. Scripts on gates and gravestones are a visual question and stay parked.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.

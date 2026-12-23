@@ -1,6 +1,6 @@
 # Nornir Design Document
 
-Title: Nornir. Status: living document, version 0.9 (2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Nornir. Status: living document, version 0.10 (2026-12-23: the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -63,6 +63,8 @@ The tone of this history aims for the depth and weight of works such as the Mala
 
 The shards organize this history. Peoples gather round them as worshippers, wardens or exiles, and the factions of the present are the blocs that formed round the shards, so where the shards land decides each world's factions (D-205, Section 20). Empires and dynasties rise, cities grow and fall, and the record keeps their ruins. Technology stays modest and pre-industrial: mills, forges and kilns, a few early firearms that a good bow matches, and magic (D-209). The simulation may take a long time to run; that is acceptable (D-208).
 
+**Names and languages** (P-053, D-972). Every generated name has provenance: a language, an era, a meaning, and the entity it names. Each culture has a generated language whose words are built from parts with meanings, so _Kessmoor_ is stone and marsh, and there is a marsh. Languages descend from common ancestors and change by regular sound laws over the centuries: neighbors sound related, and old ruins carry archaic forms. The heart of the home continent sounds Norse, its neighbors draw on other northern and old European traditions, and the sound grows stranger with travel; only sound and theme are drawn on, never gods, heroes or stories. Settlements, people, rivers and ruins show their native names, zones and landmarks an English one ("the Ashen Ford"), and the player can inspect any name for its meaning and origin.
+
 Corruption works on peoples, not on persons. Over centuries a shard's influence drifts the culture of the faction that serves it: a fire faction grows zealous, an ice faction insular. Drift breeds schisms, cults and collapse, and that drives the rise and fall of empires (D-206). In the present, corruption shows in the land as glassed sand, frozen forests and poisoned marshes, where elemental spawns roam; the director uses these scarred lands as high-level zones (D-207).
 
 ## 6. The Sundered God
@@ -113,7 +115,7 @@ Ordinary quests repeat for each adventurer, as in an MMO: every adventurer who p
 
 ## 12. Characters, Classes and Gear
 
-Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history. Each hero has one mana bar, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). Class design, ability systems and itemization each need their own proposal.
+Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history, from plain descriptions to artifacts named after their makers and deeds (P-053). Each hero has one mana bar, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). Class design, ability systems and itemization each need their own proposal.
 
 ## 13. Combat and Tone
 

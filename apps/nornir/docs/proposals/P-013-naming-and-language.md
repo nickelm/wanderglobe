@@ -26,3 +26,5 @@ The first in phase 3; the third is the one that makes a world's names feel like 
 ## Decision
 
 2026-11-26, Niklas: morphology, in a few flavors per world. Decision log D-062.
+
+2026-12-23: absorbed by P-053 (`naming.md`), which specifies the languages, the palettes and the naming service. The specialist becomes the director's use of that service.
