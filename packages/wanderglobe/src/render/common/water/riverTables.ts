@@ -35,6 +35,8 @@ import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import type { RiverSegments } from '../../../world/riverIndex';
+import { chordEnd } from './chords';
+import type { ChordLimits } from './chords';
 
 export const FINE_LEVEL = 6;
 export const COARSE_LEVEL = 3;
@@ -98,6 +100,11 @@ export interface SegmentTableOptions {
    */
   encodeGradient?: boolean;
   coarseMargin?: number;
+  /**
+   * Merges a chord's segments by how far it leaves them, not by `coarseMerge`: the water plan's
+   * segments are short and bend within a river's own width (`chords.ts`).
+   */
+  chord?: ChordLimits;
   /** Build the fine lists (default true); the world map draws no level-6 tiles. */
   fineLists?: boolean;
 }
@@ -176,6 +183,7 @@ export class RiverTables {
     const coarseMargin = options.coarseMargin ?? COARSE_MARGIN;
     const fineLists = options.fineLists ?? true;
     this.fineLevels = fineLists ? SEGMENT_LIST_LEVELS.fine : [];
+    const { chord } = options;
     const n = index.segments.count;
     const fineSrc = index.segments.data;
     const F = index.segments.fields ?? 8;
@@ -201,7 +209,12 @@ export class RiverTables {
       let e = s;
       let width = Math.max(fineSrc[s * F + 6]!, fineSrc[s * F + 7]!);
       const sign = Math.sign(fineSrc[s * F + 6]!) || 1;
-      while (e + 1 < n && e + 1 - s < coarseMerge) {
+      if (chord) {
+        e = chordEnd(fineSrc, F, s, n, radius, chord);
+        for (let k = s + 1; k <= e; k++)
+          width = Math.max(width, fineSrc[k * F + 6]!, fineSrc[k * F + 7]!);
+      }
+      while (!chord && e + 1 < n && e + 1 - s < coarseMerge) {
         const o = e * F;
         const q = (e + 1) * F;
         const gap = Math.hypot(
