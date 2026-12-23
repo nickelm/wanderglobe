@@ -651,7 +651,7 @@ async function cost(
           const t0 = performance.now();
           await kernels[s]!.build(
             t,
-            { dataKey: data.key, dataSlot: k, parentPage: null },
+            { dataKey: data.key, dataSlot: k, parentPage: null, data },
             target,
             0,
           );

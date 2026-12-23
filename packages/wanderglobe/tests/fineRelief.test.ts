@@ -10,7 +10,13 @@ import { rng } from '../src/core/rng';
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS, tileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { Biome, TileCover } from '../src/world/biomes';
-import { FINE_KINDS, FineRelief } from '../src/world/fineRelief';
+import {
+  FINE_KINDS,
+  FINE_SCALE_ONE,
+  FineRelief,
+  fineReliefWgsl,
+  parseFineScales,
+} from '../src/world/fineRelief';
 import type { CalmSite, FineData, FineKind } from '../src/world/fineRelief';
 import { RockKind } from '../src/world/geology/rocks';
 import type { GeologyRecord } from '../src/world/geology/record';
@@ -177,6 +183,17 @@ const CASES: { kind: FineKind; rock: number; ground: Parameters<typeof ground>[0
 ];
 
 describe('the fine relief', () => {
+  it('tells the unit of a wall a fan’s rubble comes from', () => {
+    const w = world(RockKind.Sandstone);
+    // One column of 20 km over the basement; a code past the domains, an intrusion and none.
+    expect(w.rockOf(encodeStrata(-200, 1))).toBe(1);
+    expect(w.rockOf(encodeStrata(30, 1))).toBe(1);
+    expect(w.rockOf(encodeStrata(-20_100, 1))).toBe(1 | (1 << 16));
+    expect(w.rockOf(encodeStrata(-200, 700))).toBe(700);
+    expect(w.rockOf(encodeStrata(-200, STRATA_INTRUSION + 3))).toBe(STRATA_INTRUSION + 3);
+    expect(w.rockOf(0)).toBe(0);
+  });
+
   it.each(CASES)('shapes $kind smoothly, with its gradient in closed form', (c) => {
     const r = patch(world(c.rock), ground(c.ground));
     const k = FINE_KINDS.indexOf(c.kind);
@@ -240,6 +257,49 @@ describe('the fine relief', () => {
     const fields = patch(world(RockKind.Gneiss, [site(-200, 3000)]), g);
     expect(fields.most).toBeGreaterThan(0);
     expect(fields.rms).toBeLessThan(0.2 * patch(w, g).rms);
+  });
+
+  it('scales as a whole and by kind, and by 1 not at all (D-895)', () => {
+    const w = world(RockKind.Limestone);
+    const g = ground({ slope: 0.05, biome: Biome.TemperateGrassland, code: 1 });
+    const { at } = reader(w, g);
+    const line = () => Array.from({ length: 60 }, (_, i) => at(100 + i * 0.31, 90 + i * 0.17).h);
+    const text = () => fineReliefWgsl(0, w.domainCount, w.heights);
+    const one = line();
+    const wgsl = text();
+    expect(wgsl).toBe(fineReliefWgsl(0, w.domainCount));
+    expect(w.setScales(FINE_SCALE_ONE)).toBe(false);
+    expect(w.version).toBe(0);
+
+    expect(w.setScales({ all: 2 })).toBe(true);
+    expect(w.version).toBe(1);
+    line().forEach((h, i) => expect(h).toBeCloseTo(2 * one[i]!, 9));
+    expect(text()).not.toBe(wgsl);
+
+    // Limestone is its pits and clints over the soil's swell: the two scale apart and add up.
+    w.setScales({ all: 1, soil: 0 });
+    const pits = line();
+    w.setScales({ soil: 1, limestone: 0 });
+    const soil = line();
+    w.setScales({ limestone: 1.5 });
+    line().forEach((h, i) => expect(h).toBeCloseTo(1.5 * pits[i]! + soil[i]!, 9));
+    // Another ground's scale is nothing to it, and back at 1 it is what it was.
+    w.setScales({ limestone: 1, moor: 3 });
+    expect(line()).toEqual(one);
+    w.setScales({ moor: 1 });
+    expect(text()).toBe(wgsl);
+    w.setScales({ all: 9 });
+    expect(w.scales.all).toBe(3);
+  });
+
+  it('reads the scales switch', () => {
+    expect(parseFineScales(null)).toEqual({ scales: {}, unknown: [] });
+    expect(parseFineScales('1.5').scales).toEqual({ all: 1.5 });
+    expect(parseFineScales('limestone:2, scree:7,all:0')).toEqual({
+      scales: { limestone: 2, scree: 3, all: 0 },
+      unknown: [],
+    });
+    expect(parseFineScales('gravel:2,moor:,x').unknown).toEqual(['gravel:2', 'moor:', 'x']);
   });
 
   it('draws only what the vertices carry', () => {

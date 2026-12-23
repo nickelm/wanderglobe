@@ -7,8 +7,8 @@ import type { RenderScaleSetting } from '@nickelm/wanderglobe/render';
 import { WEATHER_PRESETS } from '@nickelm/wanderglobe/weather';
 import type { WeatherPreset } from '@nickelm/wanderglobe/weather';
 import GUI from 'lil-gui';
-import type { AtmosphereGuiParams } from '@nickelm/wanderglobe/dev';
-import { GRASS_MODES } from '@nickelm/wanderglobe/dev';
+import type { AtmosphereGuiParams, FineScales } from '@nickelm/wanderglobe/dev';
+import { FINE_SCALE_KINDS, FINE_SCALE_MAX, GRASS_MODES } from '@nickelm/wanderglobe/dev';
 import type { GrassMode } from '@nickelm/wanderglobe/render';
 
 export interface WorldGuiParams {
@@ -449,6 +449,19 @@ export class DebugGui {
     ];
     for (const [key, name] of infraLayers) infra.add(map, key).name(name).onChange(apply);
     f.close();
+  }
+
+  /** The fine relief's scales (WP-2.15a, D-895): the band's as a whole, then each kind's. */
+  addFineReliefControls(
+    start: Partial<FineScales>,
+    changed: (s: Partial<FineScales>) => void,
+  ): void {
+    const f = this.folderBeforeStatus('Fine relief (× height)');
+    const scales = Object.fromEntries(FINE_SCALE_KINDS.map((k) => [k, start[k] ?? 1]));
+    for (const k of FINE_SCALE_KINDS)
+      f.add(scales, k, 0, FINE_SCALE_MAX, 0.05)
+        .name(k === 'all' ? 'Whole band' : k)
+        .onFinishChange((v: number) => changed({ [k]: v }));
   }
 
   addLightingControls(light: LightingGuiParams, changed: (l: LightingGuiParams) => void): void {

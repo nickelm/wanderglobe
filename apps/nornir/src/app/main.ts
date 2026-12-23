@@ -102,6 +102,7 @@ import {
   PAINT_COVER_PARTS,
   parseCoverPaint,
   parseDetailProbes,
+  parseFineScales,
   parseForestPaint,
   parseObjectPaint,
   parseSoftForms,
@@ -471,6 +472,10 @@ async function main(): Promise<void> {
       console.warn(err);
     }
   }
+  // ?fineScale=1.5, ?fineScale=limestone:2,scree:1.5: the fine relief's heights (D-895).
+  const fine = parseFineScales(query.get('fineScale'));
+  if (fine.unknown.length) console.warn(`?fineScale: not read: ${fine.unknown.join(', ')}`);
+  globe.settings.fineScales = fine.scales;
   if (query.get('lists') === 'old') globe.settings.segmentLists = 'old';
   const audio = new WeatherAudio();
   audio.attach();
@@ -1498,6 +1503,7 @@ async function main(): Promise<void> {
     },
   });
   gui.status.backend = `WebGPU on ${describeAdapter(probe.adapter)}`;
+  gui.addFineReliefControls(fine.scales, (s) => (globe.settings.fineScales = s));
   gui.addTimeControls(timeParams, daysPerYear(orbitParams), {
     rateChanged: (r) => (timeParams.rate = r),
     dayChanged: (d) => {

@@ -123,6 +123,10 @@ export interface LandInputs {
   forest?: F;
   /** Landform masks: aridity and glaciation, 0..1, and farmable biome, 0..1. */
   landform?: V3;
+  /** How far the ground lies in a hollow, −1 (a rib) to 1 (WP-2.15a, `SNOW_HOLLOW`); 0 without. */
+  hollow?: F;
+  /** The talus fans' share of the ground, 0 to 1 (WP-2.15a, `FAN_RUBBLE`); 0 without. Its tone is `albedo`. */
+  fan?: F;
   /** The world graph's habitability, 0..1: farmland lies on settled land. */
   settled?: F;
   /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
@@ -160,6 +164,8 @@ export interface SnowDepthInputs {
   wrapped: V3;
   /** The climate texture's sample at `dir`. */
   climate: V4;
+  /** How far the ground lies in a hollow, −1 to 1 (WP-2.15a); 0 without. */
+  hollow?: F;
   /** The world graph's habitability at `dir`, 0..1: no depth on settled land. */
   settled: F;
   /** Meters from the point to the nearest road's edge (`RoadShading.gap`), if roads are drawn. */
@@ -337,6 +343,43 @@ export const SNOW_LIP = {
   shadowColor: [0.5, 0.62, 0.9],
   shadowStrength: 0.7,
 } as const;
+
+/**
+ * The snow and the ground's hollows (WP-2.15a, D-248; `GROUND_HOLLOW`, world/groundHollow.ts): in
+ * a whole hollow the snow's decision reads the air `cold` °C colder, so gullies hold snow below
+ * the snow line, and the ground `hold` (a share) less steep; on a rib it reads it warmer by as
+ * much, and the wind takes up to `scour` of the decision on slopes from `steep[0]` to `steep[1]`.
+ * A gully's walls shade its bed, so a whole hollow keeps only 1 − `shade` of its slope's exposure
+ * (WP-2.80): the snow fills the gully rather than the one flank turned from the sun.
+ * The value is the place's at every level of detail, so nothing moves as the levels change.
+ */
+export const SNOW_HOLLOW = {
+  cold: 5,
+  hold: 0.5,
+  shade: 0.8,
+  scour: 0.95,
+  steep: [0.1, 0.4],
+} as const;
+
+/**
+ * A talus fan's ground (WP-2.15a; `FAN_PAINT`, world/fineStamps.ts): the rubble of the wall it
+ * lies under in one tone, its wall's own bed's (`RockPaint.rubble`), lighter by the first `lift`
+ * where that is dark and by the second where it is light (between the luminances `light`), with
+ * `mottle` of the detail noise and nothing of the rock and soil that show or not by the slope
+ * round it. Along its edge the vertices' ground color goes over to the tone while the fan's share
+ * is in `tone` (`cutInputs`), and the rock is covered over `cover`, after it: so the soil fades
+ * into the rubble, and none of it shows between rubble and wall.
+ */
+export const FAN_RUBBLE = {
+  lift: [1.6, 1.15],
+  light: [0.04, 0.3],
+  mottle: 0.06,
+  tone: [0, 0.35],
+  cover: [0.35, 0.9],
+} as const;
+
+/** What a hollow keeps of its slope's exposure to the sun. */
+const openToSun = (hollow: F): F => float(1).sub(max(hollow, 0).mul(SNOW_HOLLOW.shade)) as F;
 
 /**
  * Snow's depth near the camera (WP-2.45, D-249): the drawn surface rises where snow lies, in the
@@ -893,8 +936,9 @@ export class LandShading {
     patch: F = float(0) as F,
     edge: CoverEdge = PLAIN_EDGE,
     icy: F = float(0) as F,
+    hollow?: F,
   ): F {
-    const x = this.snowSmooth(t, steep, moisture, icy).add(patch).add(edge.rag) as F;
+    const x = this.snowSmooth(t, steep, moisture, icy, hollow).add(patch).add(edge.rag) as F;
     return this.softEdge(x, 0.5, SOFT_EDGE.thin, edge);
   }
 
@@ -903,24 +947,32 @@ export class LandShading {
    * `snowLineShift` in world/snowLine.ts): the slope's exposure and the low-frequency noise;
    * without a slope (a tree's crown), the noise alone.
    */
-  snowLineShift(i: { up: V3; slope?: V3 | null; fieldPoint?: V3 }): F {
+  snowLineShift(i: { up: V3; slope?: V3 | null; fieldPoint?: V3; hollow?: F }): F {
+    const open = i.hollow ? openToSun(i.hollow) : float(1);
     return snowLineShiftNode(
       (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
       i.up,
-      i.slope ?? null,
+      i.slope ? (i.slope.mul(open) as V3) : null,
       this.fieldSeed as unknown as Node<'uint'>,
     );
   }
 
   /** Snow's smooth cover 0..1 (`snowCover`'s decision without its patches or edge). */
-  snowSmooth(t: F, steep: F, moisture: F, icy: F = float(0) as F): F {
+  snowSmooth(t0: F, steep0: F, moisture: F, icy: F = float(0) as F, hollow?: F): F {
+    // Hollows hold snow and ribs lose it (`SNOW_HOLLOW`); the ice sheet's firn lies over both.
+    const H = hollow ? hollow.mul(float(1).sub(icy)) : null;
+    const t = H ? t0.sub(H.mul(SNOW_HOLLOW.cold)) : t0;
+    const steep = H ? steep0.mul(float(1).sub(max(H, 0).mul(SNOW_HOLLOW.hold))) : steep0;
     const cold = smoothstep(0, -5, t);
     // Snow slides off faces steeper than about 30–45°: high ranges show rock.
     const sticks = float(1).sub(smoothstep(0.55, 1.0, steep));
     // A desert's ground stays bare, but the ice sheet is snow however dry its air: firn over
     // the ice, which never melts (WP-2.44, D-247).
     const wetEnough = max(smoothstep(0.03, 0.2, moisture), icy);
-    return cold.mul(sticks).mul(wetEnough) as F;
+    const x = cold.mul(sticks).mul(wetEnough);
+    if (!H) return x as F;
+    const wind = smoothstep(SNOW_HOLLOW.steep[0], SNOW_HOLLOW.steep[1], steep0);
+    return x.sub(min(H, 0).negate().mul(SNOW_HOLLOW.scour).mul(wind)) as F;
   }
 
   /**
@@ -1102,11 +1154,12 @@ export class LandShading {
       const t0 = this.surfaceTemperature(i.climate, i.height, up).toVar();
       // Snow needs the temperature under 0 °C after the noise's ±1.5 °C: skip the rest where it
       // cannot be (most of the world, and three evaluations a vertex).
-      If(t0.lessThan(this.detail.mul(1.5).add(SNOW_LINE_REACH)), () => {
+      const reach = SNOW_LINE_REACH + (i.hollow ? SNOW_HOLLOW.cold : 0);
+      If(t0.lessThan(this.detail.mul(1.5).add(reach)), () => {
         // The detail noise unfaded: within the depth's range its cells span many pixels.
         const noise = this.detailNoise(i.wrapped, float(1) as F).mul(this.detail);
         // The snow line's shape (WP-2.80), from the drawn normal as the fragment's from its slope.
-        const gradient = up.sub(i.normal.div(cosUp));
+        const gradient = up.sub(i.normal.div(cosUp)).mul(i.hollow ? openToSun(i.hollow) : 1);
         const shift = snowLineShiftNode(
           up.mul(this.radius) as V3,
           up as V3,
@@ -1117,9 +1170,13 @@ export class LandShading {
         const near = this.fineSnow.mul(
           smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance),
         );
-        const x = this.snowSmooth(t as F, steep as F, i.climate.z as F, this.icyOf(i.albedo)).add(
-          noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))),
-        );
+        const x = this.snowSmooth(
+          t as F,
+          steep as F,
+          i.climate.z as F,
+          this.icyOf(i.albedo),
+          i.hollow,
+        ).add(noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))));
         const cover = smoothstep(SNOW_DEPTH.taper[0], SNOW_DEPTH.taper[1], x);
         If(cover.greaterThan(0), () => {
           const gentle = smoothstep(SNOW_DEPTH.gentle[0], SNOW_DEPTH.gentle[1], steep);
@@ -1452,7 +1509,11 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance))
       .mul(this.enabled)
       .toVar();
-    const coldWet = smoothstep(1, -3, tSnow)
+    // Colder in a hollow for the fine terms and the drifts too (`snowSmooth` shifts its own).
+    const tHere = i.hollow
+      ? (tSnow.sub(i.hollow.mul(SNOW_HOLLOW.cold).mul(float(1).sub(icy))) as unknown as F)
+      : (tSnow as unknown as F);
+    const coldWet = smoothstep(1, -3, tHere)
       .mul(max(smoothstep(0.03, 0.2, moisture), icy))
       .toVar();
     const fine = this.snowFineTerms(
@@ -1468,7 +1529,7 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.leeSteep[0], SNOW_FINE.leeSteep[1], steep))
       .mul(coldWet)
       .mul(near.mul(SNOW_FINE.lee));
-    const smooth = this.snowSmooth(tSnow, steep as unknown as F, moisture, icy as F);
+    const smooth = this.snowSmooth(tSnow, steep as unknown as F, moisture, icy as F, i.hollow);
     const patch = noise
       .mul(SNOW_PATCH)
       .mul(float(1).sub(near.mul(SNOW_FINE.coarseCut)))
@@ -1505,11 +1566,17 @@ export class LandShading {
     });
     const hollow = float(0).toVar();
     const drift = vec3(0).toVar();
-    If(tSnow.lessThan(0.5).or(icy.greaterThan(0)), () => {
+    If(tHere.lessThan(0.5).or(icy.greaterThan(0)), () => {
       const d = this.driftField(i.wrapped, meters as unknown as F);
       hollow.assign(d.height.mul(soft));
       drift.assign(d.gradient);
     });
+    // A talus fan's share (WP-2.15a): its rubble lies over the rock and the soil.
+    const fan = (
+      i.fan
+        ? smoothstep(FAN_RUBBLE.cover[0], FAN_RUBBLE.cover[1], i.fan).mul(float(1).sub(cover))
+        : float(0)
+    ).toVar();
     // The knobs bare rock inside the snow (WP-2.45), drawn over it rather than cut from its
     // decision, so they add no edge, ring or lip of the snow's own (a cut drew thin slivers).
     const knobRock = fine.knob.mul(smoothstep(0.5, 0.7, snowDecision)).toVar();
@@ -1546,7 +1613,7 @@ export class LandShading {
       .mul(float(1).sub(face))
       .mul(smoothstep(ROCK_FACE.patchNoise[0], ROCK_FACE.patchNoise[1], noise))
       .mul(ROCK_FACE.patches);
-    const rock = max(
+    const stone = max(
       this.rockCover(
         steep as unknown as F,
         noise as unknown as F,
@@ -1565,6 +1632,9 @@ export class LandShading {
       // A cut's face under its rockhead is bare rock, whatever the climate (WP-2.95b).
       max(knobRock, ex ? ex.rock : float(0)),
     ).toVar();
+    // Of it, what no rubble covers: the color takes the rubble over the whole of it, or the soil
+    // would show in a strip along the fan's edge.
+    const rock = stone.mul(float(1).sub(fan)).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
     const ice = icy.mul(float(1).sub(rock)).toVar();
     const softGray = float(1).sub(
@@ -1602,7 +1672,7 @@ export class LandShading {
       // the codes interpolated over it, moved by the detail noise, not the triangles' edges.
       const c =
         i.contact && !rooted ? this.rockContact(strata, i.contact, noise as F, meters as F) : null;
-      If(rock.add(talus).greaterThan(0.002), () => {
+      If(stone.add(talus).greaterThan(0.002), () => {
         const r = this.rockPaint.sample({
           strata: c ? (vec2(strata.x, c.code) as unknown as Node<'vec2'>) : strata,
           contact: c ? { other: c.other, share: c.share } : undefined,
@@ -1634,7 +1704,8 @@ export class LandShading {
         ex.fill.mul(ex.rubble).mul(EXPOSURE.rubble).mul(float(1).sub(rock)),
       ) as V3;
     }
-    a = mix(a, rockAlbedo.mul(rockTone), rock) as V3;
+    a = mix(a, rockAlbedo.mul(rockTone), stone) as V3;
+    a = mix(a, i.albedo.mul(noise.mul(FAN_RUBBLE.mottle).add(1)), fan) as V3;
     if (ex) {
       // The banks' tone (docs/visual-style.md): fill a little lighter, cut a little darker than
       // the ground beside them, fading as the road ages.
@@ -1658,6 +1729,7 @@ export class LandShading {
       patch as unknown as F,
       snowEdge,
       icy as unknown as F,
+      i.hollow,
     )
       .mul(float(1).sub(evergreen.mul(0.6)))
       .mul(float(1).sub(knobRock))

@@ -6323,3 +6323,49 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.125's split). WP-2.125b and WP-2.128 on the game track need WP-2.123 and WP-2.124, which stood behind WP-2.151, WP-2.15b and WP-2.32 on the world track. **Recommendation.** Move both up to right after WP-2.15a; WP-2.151, WP-2.15b and WP-2.32 follow them, which amends D-940's place for WP-2.151.
 
 **Decided** 2026-12-23 (Niklas: "Yes, move WP-2.123 and WP-2.124 up"). Holds as recommended.
+
+### D-952 · 2026-12-23 · holds · The fine relief keeps its scale of 1 until the G14 shows it
+
+**Question** (WP-2.15a). WP-2.145's limestone, scree and terracettes stay weak even at twice their height. **Recommendation.** Keep the default scale at 1, look at 2 and 3 on the G14, and if they are still weak there, change their shapes or the light rather than their height.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-953 · 2026-12-23 · holds · A talus fan takes its wall's tone
+
+**Question** (WP-2.15a). A fan's rubble is painted as the bed its wall shows there, up to 1.6 times lighter where the rock is dark, so a dark fan under a dark wall reads by its outline. **Recommendation.** As built.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-954 · 2026-12-23 · holds · Hard rock keeps 0.3 of the gullies
+
+**Question** (WP-2.15a). Gullies belong to soft rock and deep soil; how many stand on hard rock? **Recommendation.** 0.3 of the density, as built; bare hard slopes would otherwise look unfinished.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-955 · 2026-12-23 · holds · The gullies' and fans' sizes and densities
+
+**Question** (WP-2.15a). Gullies are 125 to 530 m long and 3.6 to 10.3 m deep (10th to 90th percentile), about 2 per square kilometer of their ground's tiles; fans reach 118 to 350 m, about 1 per square kilometer. **Recommendation.** As built (`FINE_STAMPS`); `?fineScale=gullies:…,fans:…` tries others.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-956 · 2026-12-23 · holds · Stamps are decided on the main thread until a hitch shows
+
+**Question** (WP-2.15a). A data tile's stamps take about 170 ms on the main thread, in 64 parts. **Recommendation.** Keep it until the G14 shows a hitch, then move it to the tile worker.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-957 · 2026-12-23 · holds · The snow lip's stray pixels get a package of their own
+
+**Question** (WP-2.15a). Near the eye a soft snow edge shows single stray pixels, older than WP-2.15a (WP-2.45's lip), and gullies bring more such edges close to the player. **Recommendation.** WP-2.154, a small package after WP-2.124.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-958 · 2026-12-23 · holds · A phone and tablet package comes before the walkability field
+
+**Question** (Niklas's device tests). The app reset on his iPhone after the full world generation, while the proving ground runs well there. When is it fixed? **Recommendation.** WP-2.153, right after WP-2.15a and before WP-2.123: save the world before its scenes are built, smaller caches and a lower starting resolution on touch devices, and the last step reached kept across a reset. It edits both workspaces, an exception to D-812 for this package.
+
+**Decided** 2026-12-23 (Niklas: "let's do the phone package"). Holds as recommended.
+
+### D-959 · 2026-12-23 · holds · Organic means natural or larger than life, and the terrain is epic
+
+**Decided** 2026-12-23, at WP-2.15a's sign-off (Niklas: "Terrain looks good: organic means it should look natural (or larger than life). Remember to go for epic and spectacular terrain with high interest per square unit."). This reads his earlier rule ("all needs to be smooth and organic", 2026-12-19): smooth and organic asks for natural forms without ragged or gridded detail; it does not ask for gentle or low ones. Every terrain package from here on is judged by three things: the forms look natural, they are bold enough to be seen from afar, and a walker meets them often. Where a size or a density is a free choice, the larger one that still looks natural is the default, within the frame's budget.
