@@ -23,7 +23,7 @@ import type { WaterFields } from './fields';
 import { bicubicMapSampler } from './ground';
 import { waterSalt } from './hash';
 import { flowSpeed, smoothstep } from './hydraulics';
-import { migrateRiver } from './meanders';
+import { meanderRate, migrateRiver, riverRooms } from './meanders';
 import { RockFunction } from '../geology/rockAt';
 import { chooseFalls, hangingFall, placeFalls, rockFalls, stepRapids } from './falls';
 import type { FallMark, FallSite, RapidMark } from './falls';
@@ -81,11 +81,13 @@ export interface WaterPlan {
 
 export const PLAN_TUNING = {
   /** A point is kept where the line strays this share of the width from its chord, and at most (m). */
-  chord: 0.05,
-  chordRange: [0.4, 5] as [number, number],
+  chord: 0.03,
+  chordRange: [0.8, 5] as [number, number],
   /** ...or its surface strays this far (m), or its other lengths this share. */
   surface: 0.12,
   share: 0.12,
+  /** The share of meandering of a river with many stable threads. */
+  threadsWind: 0.5,
   /** Longest segment (m). */
   longest: 400,
   /** How far a river without meanders winds between spurs (m): in a gorge, and with room. */
@@ -263,35 +265,44 @@ export function planWater(input: WaterPlanInput): WaterPlan {
     axis.points.forEach((p, i) => (p[5] = i));
   }
   lap('axes');
+  // A belt of many threads winds as well, if less.
+  const winding = (u: number) =>
+    Math.max(at(reaches.meander, u), PLAN_TUNING.threadsWind * at(reaches.multi, u));
+  const rooms = riverRooms(axes, radius, (u) => meanderRate(winding(u), at(reaches.slope, u)));
   for (let k = 0; k < rivers.count; k++) {
     const axis = axes[k]!;
     const m = migrateRiver(axis.points, k, {
       radius,
       salt,
-      meander: (u) => at(reaches.meander, u),
+      meander: winding,
+      slope: (u) => at(reaches.slope, u),
       wet: (u) => lakeDepth[rivers.cells[Math.round(u)]!]! > 0.5,
-      left: axis.left,
-      right: axis.right,
+      left: rooms[k]!.left,
+      right: rooms[k]!.right,
+      floorLeft: axis.left,
+      floorRight: axis.right,
     });
     for (const line of m.oxbows) oxbowLines.push({ river: k, line });
     planforms[k] = resampleCurve(
       m.line,
       k,
       radius,
-      (w) => Math.min(120, Math.max(18, 0.9 * w)),
+      (w) => Math.min(120, Math.max(12, 0.45 * w)),
       (p) => {
         const u = p[4]!;
         const a = Math.round(p[5]!);
         const room = Math.min(axis.left[a]!, axis.right[a]!);
         const free = 0.9 * p[3]! * (1 - 0.6 * smoothstep(0.01, 0.05, at(reaches.slope, u)));
-        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * (1 - 0.7 * at(reaches.meander, u));
+        // Migration bends a meandering reach on its own, and its necks have no room for more.
+        const still = Math.max(0, 1 - 2 * winding(u));
+        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * still;
       },
       salt,
       (p) => {
         const a = Math.round(p[5]!);
         const room = Math.min(axis.left[a]!, axis.right[a]!);
         const [least, most] = PLAN_TUNING.wander;
-        return Math.min(most, least + 0.5 * room) * (1 - at(reaches.meander, p[4]!));
+        return Math.min(most, least + 0.5 * room) * Math.max(0, 1 - 2 * winding(p[4]!));
       },
     );
   }

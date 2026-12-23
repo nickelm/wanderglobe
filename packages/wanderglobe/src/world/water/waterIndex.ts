@@ -8,6 +8,7 @@ import { RiverIndex } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
 import type { GlobalWorld } from '../globalPipeline';
 import type { PlanetParams } from '../params';
+import type { BuiltDam } from './dams';
 import { planWater } from './plan';
 import type { WaterPlan, WaterPlanInput } from './plan';
 import { WaterPools } from './pools';
@@ -52,6 +53,8 @@ export interface WaterIndexOptions {
   pools?: boolean;
   /** Villages, towns and cities with their built-up radius (m), as `tileSettlements` gives them: no crater or hot spring stands in their folds. */
   settlements?: readonly KeepOut[];
+  /** Dams the world's peoples have built (`dams.ts`). */
+  dams?: readonly BuiltDam[];
 }
 
 export class WaterIndex extends RiverIndex {
@@ -133,6 +136,7 @@ export function waterIndexOf(
       uplift: global.uplift,
       geology: global.geology,
       channels: f.channels,
+      dams: options.dams,
     },
     options,
   );
