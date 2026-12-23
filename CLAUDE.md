@@ -6,7 +6,7 @@ The working guide for anyone, human or agent, who changes this repository. `apps
 
 Nornir is a fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest, played by one human in a world full of simulated adventurers. Every world is generated from a seed and is unique: terrain, climate, peoples, religions, history, place names, zones, quests and the main storyline all come from generation and simulation. The player creates an adventurer, starts in a cozy village and travels outward through a world that grows more dangerous with distance, toward a final confrontation with a sundered god. Thousands of other adventurers, most of them counts in a population field until the player looks, live in the same timeline; the player may take over their own faction's adventurers within reach of a rally flag, or any they follow, and jump between them, and the rest carry on alone (P-027). The game is a theme park built on a sandbox: the world exists as a complete simulated globe, and a game director arranges it into a legible progression.
 
-The code today is the **physical layer** of that game: a deterministic world generator (plates, erosion, climate, rivers, forests, settlements, roads, named geography, weather) and a flat-shaded, stylized WebGPU renderer of that world from standing height to orbit, plus an illustrated map of the globe, with a small shell (`apps/nornir/src/app/`) in which a blocky walker stands on the ground. The history simulation, the director, the adventurers and their simulation, combat and quests do not exist yet; `docs/build-order.md` says in which order they arrive. Everything is generated in code; nothing is modeled by hand or loaded as a photographic asset. Every figure in the code (speeds, sizes, densities) is a tuning value chosen for look and feel.
+The code today is the **physical layer** of that game: a deterministic world generator (plates, erosion, climate, rivers, forests, settlements, roads, named geography, weather) and a flat-shaded, stylized WebGPU renderer of that world from standing height to orbit, plus an illustrated map of the globe, with a small shell (`apps/nornir/src/app/`) in which the player's animated character, made in a creator screen, walks the ground (P-051). The history simulation, the director, the adventurers and their simulation, combat and quests do not exist yet; `docs/build-order.md` says in which order they arrive. Everything is generated in code; nothing is modeled by hand or loaded as a photographic asset. Every figure in the code (speeds, sizes, densities) is a tuning value chosen for look and feel.
 
 The code lives in two npm workspaces of one repository (P-047, D-676): **Wanderglobe**, the world engine (`packages/wanderglobe`: the generator, the renderer, their tests and tools), and **Nornir**, the game (`apps/nornir`: the shell, the site, and the history and game layers as they arrive). The test for a borderline case: would a different game set on this same world need it? If yes, it is Wanderglobe's. Nornir imports Wanderglobe; Wanderglobe never imports Nornir (Rule 16).
 
@@ -167,11 +167,15 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
   src/app/     the shell that becomes the game: main.ts, startScreen.ts, buildScreen.ts, debugGui.ts, timeControls.ts,
                weatherLine.ts, hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts,
                freeCamera.ts, placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
-               input layer: actions, the intent, the fixed step), proving/ (the proving ground's page)
+               input layer: actions, the intent, the fixed step), character/ (the drawn character, its worker, the player's figure
+               and the creator, P-051), proving/ (the proving ground's page)
   src/pages/   the entries of the engine's dev pages
   src/history/ the history simulation (phase 3): peoples, cultures, wars, ruins, the history record. Empty but for index.ts.
   src/game/    the game (phases 4–9): the director, characters, combat, quests. So far character/ (the character
-               controller on the engine's kinematic body) and proving/ (the proving ground's layout and ground).
+               controller on the engine's kinematic body, the character's record, peoples and faces), animation/ (the pose core
+               and the state machine), items/ (equipment and generated gear), combat/, wolves/ and proving/ (the proving
+               ground's layout and ground).
+  assets/      CC0 assets, with PROVENANCE.md; characters/ is written by tools/characters (its README has the commands)
   tests/       Vitest (Node)
 ```
 

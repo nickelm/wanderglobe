@@ -202,7 +202,7 @@ A sighting older than 20 minutes stays known and fades to a dimmer "seen" tone; 
 | Exploration memory (the viewshed runs in a worker)                                        | 0.1 ms                                                  |
 | Interface (DOM writes only on change)                                                     | 0.3 ms                                                  |
 | Actors' draws                                                                             | 1.0 ms GPU                                              |
-| Nornir's own assets (character, wolf, clips)                                              | under 10 MB                                             |
+| Nornir's own assets (character, wolf, clips)                                              | no cap on the total; loaded as needed (D-926)           |
 | The walkability field of a challenge region                                               | built in a worker at world build, cached; no frame cost |
 
 Everything else stays the world's budget as the bench measures it today. The browser bench (`npm run bench`) gains a `nornir` path along the test route with three packs pinned by a debug switch.

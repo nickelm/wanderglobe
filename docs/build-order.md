@@ -2573,7 +2573,9 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 - **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save. **Built** 2026-12-23. Open: D-912 to D-917, D-919, D-920, D-923, D-925. Seen in Chromium on the software driver; not on a GPU or a phone.
 - **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller. **Built** 2026-12-23. Open: D-918, D-921, D-922, D-924. The world view was judged on Dawn, not in a browser; the smoke test stops at the walk on the machine without a GPU, as it does with the code before this package.
 - **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes.
-- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks.
+- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926).
+
+WP-2.146 to WP-2.148 merged into `main` on 2026-12-23 at Niklas's word ("Looks great. [...] I need it merged to main"), for the test on the G14 and the iPhone; their open decisions still wait for a ruling.
 
 ### WP-2.121 Controls and camera
 

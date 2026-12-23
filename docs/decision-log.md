@@ -4830,6 +4830,8 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. In Nornir 60 fps is a requirement in play, met first by the render scale down to 75% and then by named quality steps; D-134 is amended for Nornir and holds for the engine's explorer. Nornir's main-thread build budget is 4 ms a frame while the body moves (8 ms today), since 3.2 ms of game, 2.7–4.1 ms of world and 8 ms of building leave nothing of 16.7 ms. The `nornir` bench path lives in Nornir (D-678). The budgets otherwise hold as recommended.
 
+**Amended** 2026-12-23 by D-926: the line "assets under 10 MB" no longer holds; the other budgets do.
+
 ### D-715 · 2026-12-17 · holds · The trouble log: terrain problems as gameplay problems
 
 **Recommendation.** The development build logs stuck movement (forward held 3 s for under 0.5 m), a slide starting on a path, a block where the ground draws walkable, a fall through and a lift over 0.5 m, each with a place and a `?goto=` link, exported to the review places, so gameplay's findings reach the terrain packages in the form they already read. Expected first finds: road cut banks steeper than the slide limit that wall a road off from its slopes, and path marks on unwalkable micro-relief.
@@ -6070,9 +6072,11 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decision** (Niklas, 2026-12-22, the brief of the player character system: "record each asset with source, license and version in THIRD_PARTY.md"). The root's `THIRD_PARTY.md` has one row per source, with edition and license. `apps/nornir/assets/PROVENANCE.md` (D-698) says which files came from where and how they were changed. Raw downloads stay out of git.
 
-### D-902 · 2026-12-22 · open · The budget of the character's assets is 7.9 MB
+### D-902 · 2026-12-22 · superseded · The budget of the character's assets is 7.9 MB
 
 **Question** (P-051; the brief asks for a proposed budget). D-714 gives all of Nornir's assets 10 MB. The characters take 7.7 MB and the wolf 1.9 MB, so 0.4 MB is left: about one texture set or five garments. A test holds both limits. **Recommendation.** Keep 10 MB for the slice. When it runs out, save 0.7 MB of JSON in `clips.glb` and 1 MB of the wolf first, then raise the limit by a decision.
+
+**Superseded** 2026-12-23 by D-926: the total is not capped; assets load as they are needed.
 
 ### D-903 · 2026-12-22 · open · Clips play in place; the controller moves the body
 
@@ -6165,6 +6169,10 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 ### D-925 · 2026-12-23 · open · How a player sees the character on a moonless night
 
 **Question** (WP-2.147). Without a moon the ground, the rocks and the character are black alike. That is the engine's light. **Recommendation.** A lantern at the belt, or a faint light round the player, decided together with the engine's night.
+
+### D-926 · 2026-12-23 · holds · Nornir's assets have no cap on their total; they load as they are needed
+
+**Decision** (Niklas, 2026-12-23: "As for the asset budget, we should not be restricted. Surely we can load assets as they are needed? And this is all needed."). The 10 MB of D-714 and the 7.9 MB of D-902 no longer limit what the repository holds. What counts is what a page fetches before it can show something, and what it keeps on the GPU. **Today** the first character on a page fetches all of `apps/nornir/assets/characters/` (7.6 MB) at once: both bodies, every garment, clip and texture set. The page's start does not wait for it. **To build** (WP-2.150): the garments, texture sets and clips split into files that load when a character first wears or plays them, with the manifest, the bodies and the locomotion clips first. Until that is in, the two limits in `tests/characterAssets.test.ts` stay as a guard on the single download; they go in the commit that brings the loader, which measures the first download and the GPU memory instead.
 
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 
