@@ -6,6 +6,8 @@
  */
 import { deformFace } from '../../game/character/face';
 import type { LibraryMesh, MeshLibrary } from './library';
+import { STRING_MIDDLE } from './bow';
+import { SWING_ENTRIES, swingShare } from './cloak';
 import { LEVELS } from './plan';
 import type { BuiltCharacter, BuiltLevel, MeshPiece, MeshPlan } from './plan';
 
@@ -20,6 +22,13 @@ interface Part {
 
 const seen = (p: MeshPiece, m: LibraryMesh, triangle: number): boolean =>
   !m.region || p.hide === 0 || ((p.hide >> m.region[triangle]) & 1) === 0;
+
+/** The triangles of a piece that are drawn, in the merged mesh's order. */
+export function shownTriangles(p: MeshPiece, m: LibraryMesh): number[] {
+  const out: number[] = [];
+  for (let t = 0; t * 3 < m.index.length; t++) if (seen(p, m, t)) out.push(t);
+  return out;
+}
 
 export function buildCharacter(plan: MeshPlan, library: MeshLibrary): BuiltCharacter {
   const t0 = performance.now();
@@ -66,8 +75,9 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
   let at = 0;
   parts.forEach(({ piece, mesh, map, vertices: count }, row) => {
     const { build } = mesh;
-    const share = build ? piece.build : 0;
+    const heavy = build ? piece.build : 0;
     const m = piece.rigid?.matrix;
+    const { entry = 0, middle = entry } = piece.rigid ?? {};
     for (let i = 0; i < mesh.vertices; i++) {
       if (map[i] < 0) continue;
       const v = base + map[i];
@@ -77,13 +87,13 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
       let nx = mesh.normal[i * 3];
       let ny = mesh.normal[i * 3 + 1];
       let nz = mesh.normal[i * 3 + 2];
-      if (build && share !== 0) {
-        x += share * build.position[i * 3];
-        y += share * build.position[i * 3 + 1];
-        z += share * build.position[i * 3 + 2];
-        nx += share * build.normal[i * 3];
-        ny += share * build.normal[i * 3 + 1];
-        nz += share * build.normal[i * 3 + 2];
+      if (build && heavy !== 0) {
+        x += heavy * build.position[i * 3];
+        y += heavy * build.position[i * 3 + 1];
+        z += heavy * build.position[i * 3 + 2];
+        nx += heavy * build.normal[i * 3];
+        ny += heavy * build.normal[i * 3 + 1];
+        nz += heavy * build.normal[i * 3 + 2];
       }
       if (m) {
         // Turned and moved, never scaled: the normal takes the same turn.
@@ -106,16 +116,14 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
       normal[v * 3 + 2] = nz;
       out.uv[v * 2] = mesh.uv[i * 2];
       out.uv[v * 2 + 1] = mesh.uv[i * 2 + 1];
+      const own = Math.abs(mesh.position[i * 3 + 1]) < STRING_MIDDLE ? middle : entry;
       for (let k = 0; k < 4; k++) {
-        out.joints[v * 4 + k] = piece.rigid
-          ? k === 0
-            ? piece.rigid.entry
-            : 0
-          : mesh.joints![i * 4 + k];
+        out.joints[v * 4 + k] = piece.rigid ? (k === 0 ? own : 0) : mesh.joints![i * 4 + k];
         out.weights[v * 4 + k] = piece.rigid ? (k === 0 ? 255 : 0) : mesh.weights![i * 4 + k];
       }
+      if (piece.swing !== undefined) hangOn(piece.swing, mesh, i, out, v * 4);
       out.piece[v * 4] = row;
-      out.piece[v * 4 + 1] = piece.layer;
+      out.piece[v * 4 + 1] = mesh.ring?.[i] ?? 0;
       out.piece[v * 4 + 2] = piece.rigid ? 255 : mesh.edge[i];
       out.piece[v * 4 + 3] = piece.rank;
     }
@@ -141,6 +149,36 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
   }
   return out;
 }
+
+const share = new Array<number>(SWING_ENTRIES).fill(0);
+const kept = new Float64Array(256);
+
+/** Gives a cloak's vertex to the entries it swings on, by its place in the bind pose. */
+function hangOn(entry: number, m: LibraryMesh, i: number, out: BuiltLevel, o: number): void {
+  const swung = swingShare(m.position[i * 3], m.position[i * 3 + 1], share);
+  if (swung === 0) return;
+  kept.fill(0);
+  for (let k = i * 4; k < i * 4 + 4; k++) kept[m.joints![k]] += ((1 - swung) * m.weights![k]) / 255;
+  for (let k = 0; k < SWING_ENTRIES; k++) kept[entry + k] = share[k];
+  // The four that count for most, as bytes that sum to 255.
+  let left = 255;
+  let sum = 0;
+  for (let k = 0; k < 4; k++) {
+    let best = 0;
+    for (let b = 1; b < kept.length; b++) if (kept[b] > kept[best]) best = b;
+    out.joints[o + k] = best;
+    top[k] = kept[best];
+    sum += top[k];
+    kept[best] = 0;
+  }
+  for (let k = 3; k > 0; k--) {
+    const w = Math.round((255 * top[k]) / sum);
+    out.weights[o + k] = w;
+    left -= w;
+  }
+  out.weights[o] = left;
+}
+const top = [0, 0, 0, 0];
 
 /** The buffers of a built character, for handing over to another thread. */
 export function buffersOf(b: BuiltCharacter): ArrayBuffer[] {

@@ -19,6 +19,9 @@
  * click or a tap selects one, Escape (or the target frame's ×) clears; 1, 2 and 3 (or the bar's
  * buttons) use _Strike_, _Hamstring cut_ and _Second wind_. The sparring dummy hits back.
  *
+ * The figure (P-051): Y opens the menu of emotes and rests, Z draws the weapon or puts it away;
+ * the panel's rows _Fight_ and _Do_ show what no rule asks for yet (`actions.ts`).
+ *
  * The wolves (WP-2.127): the panel's buttons start a pack of 2, 3 or 4 resting at the den north
  * of the ramps (× takes it away); walk within 18 m in its sight and it comes. Tab, a click or a
  * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
@@ -65,6 +68,11 @@ import { PLAYER, ProvingFight } from './fight';
 import { ProvingHero } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
+import { actionRows } from './actions';
+import { startingChoiceOf } from '../../game/items';
+import { ActionMenu } from '../character/actionMenu';
+import { loadCharacterAssets } from '../character/assets';
+import { ARMORY, armedWith, nextArms } from './armory';
 import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
@@ -80,7 +88,7 @@ import { ProvingSaves } from './saves';
 import { ProvingSession } from './session';
 
 const HELP_KEYS =
-  'W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
+  'W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities · Y emotes, sit · Z draw weapon';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH =
@@ -262,6 +270,14 @@ async function start(): Promise<void> {
   wolfButton('×', 'No wolves', () => wolves.clear());
   panel.addRow(wolfRow);
   // The character's buttons: the next people, clothes or weapon, on this page only.
+  let arms = query.get('weapon');
+  const complain = (e: unknown) => console.warn('No arms:', e);
+  // `?weapon=` of the armory waits for the parts' catalog.
+  if (arms && (ARMORY as readonly string[]).includes(arms))
+    void loadCharacterAssets().then(({ catalog }) => {
+      const c = armedWith(currentCharacter(), arms!, catalog);
+      if (c) setCurrentCharacter(c);
+    }, complain);
   const gearRow = document.createElement('div');
   gearRow.className = 'pg-wolves';
   const gearLabel = document.createElement('span');
@@ -275,12 +291,24 @@ async function start(): Promise<void> {
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const now = currentCharacter();
-      setCurrentCharacter(changed(now, next(now, what)));
+      if (what !== 'weapon') {
+        const now = currentCharacter();
+        setCurrentCharacter(changed(now, next(now, what)));
+      } else
+        void loadCharacterAssets().then(({ catalog }) => {
+          // It may have changed while the files were on their way.
+          const now = currentCharacter();
+          const on = nextArms(now, arms ?? startingChoiceOf(now.equipment)?.arms ?? '', catalog);
+          arms = on.id;
+          setCurrentCharacter(on.character);
+        }, complain);
     });
     gearRow.appendChild(b);
   }
   panel.addRow(gearRow);
+  const notNow = (text: string) => fight?.refuse(text);
+  const menu = new ActionMenu(hero.player, notNow);
+  for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;
@@ -452,6 +480,9 @@ async function start(): Promise<void> {
     );
     const t = touch.take();
     if (t.reset) reset();
+    if (t.actions || intent.pressed.has('actionMenu')) menu.toggle();
+    if (intent.pressed.has('drawWeapon')) hero.player.toggleWeapon();
+    if (cameras.detached || fight.playerDead) menu.open = false;
     if (intent.pressed.has('freeCamera') && cameras.mode !== 'returning') {
       cameras.toggle();
       // The free camera looks on the right button alone (D-097).

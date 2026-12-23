@@ -17,6 +17,7 @@ import {
   attribute,
   cameraPosition,
   cameraViewMatrix,
+  cos,
   cross,
   dFdx,
   dFdy,
@@ -48,7 +49,9 @@ import {
   saturate,
   screenCoordinate,
   select,
+  sin,
   smoothstep,
+  step,
   texture,
   textureLoad,
   uniform,
@@ -59,9 +62,9 @@ import {
   vec4,
 } from 'three/tsl';
 import type { CharacterAssets } from './assets';
-import { DyeTable, KINDS, TEXELS } from './dyes';
-import { EDGE_REACH } from './library';
-import { HANGS, HELD_RANK } from './plan';
+import { DyeTable, KIND_STEP, KINDS, TEXELS } from './dyes';
+import { ARM, ARM_Y, EDGE_REACH, LEG_X, RING_LEG, RING_STEP } from './rim';
+import { HANGS, HELD_RANK, RANK } from './plan';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -86,8 +89,13 @@ export const SURFACE_TUNING = {
    * the line of sight an outer one stays where it is on the screen and hides what pokes through.
    */
   layer: 0.008,
-  /** The same for a skirt and a cloak below the hips, over the legs that stride through them (m). */
-  skirt: 0.055,
+  /**
+   * The same for a skirt below the hips, over the legs that stride through it, and for a cloak over
+   * both (m); it grows from none at the upper of the two heights of the bind pose to the lower.
+   */
+  skirt: 0.06,
+  cloak: 0.1,
+  skirtEnds: [0.68, 0.94],
   /** A tail lower than this over the ground settles on it (m). */
   tailRoom: 0.2,
   /** How deep the packs' relief is drawn: soft, as if painted. */
@@ -119,8 +127,10 @@ export const SURFACE_TUNING = {
    * without it the back of a figure in the sun is black.
    */
   bounce: { sky: 1.1, sun: 0.2, tint: [1.1, 1, 0.74] },
+  /** The widest edge on metal and round a wrist or an ankle, where no figures go (m). */
+  gilt: 0.012,
   /** What a metal sees of the sky, of the ground, and its highlight. */
-  metal: { sky: 1.75, ground: 0.42, glint: 2.6 },
+  metal: { sky: 1.4, ground: 0.34, glint: 2.2 },
 } as const;
 
 /** A material for all characters of one host, and the table of their dyes. */
@@ -142,6 +152,7 @@ export function sceneSurface(assets: CharacterAssets, sun: DirectionalLight): Ch
   const n = surfaceNodes(assets, dyes, toSun as unknown as V3, SURFACE_TUNING.skin.pale.scene);
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   material.positionNode = n.position;
+  material.castShadowPositionNode = n.cast;
   material.colorNode = n.albedo;
   // The normal is turned to the eye already, and three turns a back face's once more.
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(n.normal, 0)).xyz).mul(faceDirection);
@@ -165,6 +176,8 @@ export function surfaceOf(material: Material, dyes: DyeTable): CharacterSurface 
 interface SurfaceNodes {
   /** In the mesh's frame, after the skin's matrices. */
   position: V3;
+  /** The same without the layers' way toward the eye: what casts its shadow, or its hems darken themselves. */
+  cast: V3;
   albedo: V3;
   /** Unit, in the world's axes, toward the eye's side of the sheet. */
   normal: V3;
@@ -190,23 +203,26 @@ export function surfaceNodes(
 
   // The row and the layer are the same at a triangle's three corners; the edge's distance is not.
   const piece = varying(vec4(attribute('piece', 'vec4')), 'vPiece') as unknown as V4;
+  const ring = varying(attribute('piece', 'vec4').y, 'vRing').setInterpolation(
+    'flat',
+  ) as unknown as F;
   const bind = varying(positionGeometry, 'vBind') as unknown as V3;
   const bindNormal = varying(normalGeometry, 'vBindNormal') as unknown as V3;
   const at = int(piece.x.add(0.5)).mul(TEXELS).toVar();
   const row = int(who.x.add(0.5));
   const texel = (k: number) => textureLoad(dyes.texture, ivec2(at.add(k), row)) as unknown as V4;
-  const layer = int(piece.y.add(0.5));
+  const rest = texel(6).toVar();
+  const layer = int(rest.y.div(KIND_STEP));
+  const kind = rest.y.sub(float(layer).mul(KIND_STEP)).toVar();
   const mask = texture(assets.textures.mask, uv()).depth(layer).toVar() as unknown as V4;
   const relief = texture(assets.textures.surface, uv()).depth(layer).toVar() as unknown as V4;
 
-  const rest = texel(6).toVar();
-  const kind = rest.y;
   const isGear = kind.greaterThan(KINDS.gear - 0.5);
   const isHair = kind.greaterThan(KINDS.hair - 0.5).and(isGear.not());
   const isEye = kind.greaterThan(KINDS.eye - 0.5).and(kind.lessThan(KINDS.eye + 0.5));
 
   /** Whether a place of the bind pose is on an arm: they are held out, the rest of it upright. */
-  const isArm = bind.x.abs().greaterThan(0.24).and(bind.y.greaterThan(1.1));
+  const isArm = bind.x.abs().greaterThan(ARM[0]).and(bind.y.greaterThan(ARM[1]));
 
   // What of a troll is bark, by its place on the body in the bind pose, so that nothing swims.
   const growth = texel(7).toVar();
@@ -300,24 +316,86 @@ export function surfaceNodes(
       .mul(vec3(...T.skin.tint));
     color.assign(select(isSkin.and(growth.x.lessThan(0.5)), warm, color));
 
-    // The trimmed edge: a band, stitches or studs along the piece's open rim.
+    // The trimmed edge: a band, or figures in a row along the piece's open rim.
     const trim = texel(5);
-    const width = trim.w;
-    const edge = piece.z.mul(EDGE_REACH);
-    const round = select(
-      isArm,
-      atan(bind.y.sub(1.42), bind.z).mul(0.055),
-      atan(bind.x, bind.z).mul(0.17).add(bind.y),
-    );
     const repeat = rest.z;
-    const beat = fract(round.div(repeat.max(1e-3)));
-    const inBand = float(1).sub(smoothstep(width.mul(0.75), width.mul(1.1).add(1e-5), edge));
-    const broken = select(
-      repeat.greaterThan(1e-3),
-      smoothstep(0.2, 0.3, beat.sub(0.5).abs().mul(2)),
-      float(1),
+    const edge = piece.z.mul(EDGE_REACH / 255).toVar();
+    // The way along it: round the limb at the hem's own radius, or up and down a side.
+    const isLeg = ring.greaterThan(RING_LEG - 0.5);
+    const radius = ring
+      .sub(select(isLeg, float(RING_LEG), float(0)))
+      .mul(RING_STEP)
+      .toVar();
+    const turn = select(
+      isArm,
+      atan(bind.y.sub(ARM_Y), bind.z),
+      atan(select(isLeg, bind.x.abs().sub(LEG_X), bind.x), bind.z),
     );
-    const hem = select(width.greaterThan(1e-4), inBand.mul(broken), float(0)).toVar();
+    const [bx, by] = [dFdx(bind), dFdy(bind)] as unknown as [V3, V3];
+    const tangent = bx
+      .mul(dFdy(edge))
+      .sub(by.mul(dFdx(edge)))
+      .toVar();
+    const upright = tangent.y.abs().greaterThan(tangent.xz.length().mul(1.5)).and(isArm.not());
+    // As many figures as fit round it whole.
+    const girth = radius.mul(2 * Math.PI);
+    const pace = girth.div(max(girth.div(repeat.max(1e-3)).round(), 1)).toVar();
+    const round = select(upright, bind.y, turn.mul(radius)).toVar();
+    // Round a wrist or an ankle there is only room for a plain edge, and plates are gilt.
+    const narrow = radius.lessThan(0.09).and(upright.not()).or(metalness.greaterThan(0.5));
+    const width = select(narrow, trim.w.min(T.gilt), trim.w).toVar();
+    const across = edge.sub(select(narrow, float(0), growth.w)).toVar();
+    const span = max(dFdx(bind).length(), dFdy(bind).length()).toVar();
+    const hem = Fn(() => {
+      const out = float(0).toVar();
+      If(width.greaterThan(1e-4).and(across.lessThan(width.mul(1.2))), () => {
+        const fig = select(narrow, float(0), growth.z);
+        const inBand = smoothstep(-0.0015, 0.0005, across).mul(
+          float(1).sub(smoothstep(width.sub(0.001), width.add(0.001), across)),
+        );
+        const cell = round.div(pace).toVar();
+        // From the middle of its cell and of the band (m).
+        const x = fract(cell).sub(0.5).mul(pace).toVar();
+        const y = across.sub(width.mul(0.5)).toVar();
+        const line = (away: F, half: number) =>
+          float(1).sub(smoothstep(half * 0.65, half * 1.35, away.abs()));
+        const dash = float(1).sub(smoothstep(repeat.mul(0.27), repeat.mul(0.33), x.abs()));
+        const dot_ = float(1).sub(smoothstep(0.0095, 0.012, vec2(x, y).length()));
+        const swing = cos(cell.mul(2 * Math.PI)).mul(width.mul(0.3));
+        const leaf = float(1).sub(
+          smoothstep(0.007, 0.0095, vec2(x.abs().sub(repeat.mul(0.25)), y).length()),
+        );
+        const wave = max(
+          max(line(y.sub(swing) as unknown as F, 0.0042), leaf),
+          line(across, 0.004),
+        );
+        // A staff and an arm or two, other ones in each cell.
+        const pick = fract(sin(cell.floor().mul(12.9898)).mul(43758.5453)).toVar();
+        const lean = pick.sub(0.5).mul(0.9);
+        const arm = select(pick.greaterThan(0.5), float(1), float(-1));
+        const staff = line(x.add(0.007), 0.0038);
+        const first = line(x.sub(0.006).add(y.mul(lean)), 0.0036).mul(
+          step(pick.mul(0.018).sub(0.015), y.mul(arm)),
+        );
+        const second = line(y.sub(lean.mul(0.018)).sub(x.mul(arm).mul(0.8)), 0.0036)
+          .mul(step(-0.009, x))
+          .mul(step(x, 0.013));
+        const rune = max(max(staff, first), second);
+        const figure = select(
+          fig.lessThan(0.5),
+          float(1),
+          select(
+            fig.lessThan(1.5),
+            dash,
+            select(fig.lessThan(2.5), dot_, select(fig.lessThan(3.5), wave, rune)),
+          ),
+        );
+        // From afar the figures melt into an even, fainter tone.
+        const mean = select(fig.lessThan(0.5), float(1), float(0.42));
+        out.assign(inBand.mul(mix(figure, mean, smoothstep(0.005, 0.012, span))));
+      });
+      return out;
+    })().toVar();
     color.assign(mix(color, trim.rgb, hem));
     metalness.assign(mix(metalness, rest.w, hem));
 
@@ -328,7 +406,7 @@ export function surfaceNodes(
       float(T.value.gear),
       select(isHair, float(T.value.hair), float(T.value.skin)),
     );
-    const value = pow(painted, power).min(2.2).toVar();
+    const value = pow(painted, power).min(1.55).toVar();
     const cavity = mix(float(1), relief.b, float(T.occlusion)).toVar();
 
     // Wear: rubbed pale or bright where the paint is light, grime in what lies deep.
@@ -400,8 +478,8 @@ export function surfaceNodes(
   const skirt = select(
     hangs,
     float(1)
-      .sub(smoothstep(0.62, 0.88, positionGeometry.y))
-      .mul(T.skirt),
+      .sub(smoothstep(...T.skirtEnds, positionGeometry.y))
+      .mul(select(worn.greaterThan(RANK.cloak - 0.5), float(T.cloak), float(T.skirt))),
     float(0),
   );
   const rank = select(worn.greaterThan(HELD_RANK - 0.5), who.w, worn);
@@ -416,6 +494,7 @@ export function surfaceNodes(
   const place = vec3(positionLocal.x, select(low, lies, positionLocal.y), positionLocal.z);
   return {
     position: place.add(nearer) as unknown as V3,
+    cast: place as unknown as V3,
     albedo: shaded.rgb as V3,
     normal,
     // Skin and hair let a little light round the edge; metal turns sharply.

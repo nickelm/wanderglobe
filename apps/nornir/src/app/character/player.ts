@@ -16,8 +16,8 @@
  */
 import type { Object3D } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
-import { ControllerDrive, createDrive } from '../../game/animation';
-import type { ActorDrive, ControllerState, DrawnPose } from '../../game/animation';
+import { Acts, ControllerDrive, createDrive, isUp, wrapAngle } from '../../game/animation';
+import type { Act, ActOptions, ActorDrive, ControllerState, DrawnPose } from '../../game/animation';
 import type { PlayerCharacter } from '../../game/character/player';
 import { loadCharacterAssets } from './assets';
 import type { CharacterAssets } from './assets';
@@ -44,6 +44,8 @@ export interface PlayerHost {
     up: Readonly<Vec3d>,
     forward: Readonly<Vec3d>,
   ): void;
+  /** Turns the body to a compass heading (rad); without it no action turns to its place. */
+  turn?(heading: number): void;
 }
 
 /** What the player looks from and at. */
@@ -77,6 +79,14 @@ export const PLAYER_TUNING = {
   gone: 0.55,
   /** How much of the camera's up and down the head follows. */
   lookPitch: 0.5,
+  /** How fast the body turns to what it does something at (rad/s), and how near is enough. */
+  turnRate: 4.5,
+  facing: 0.12,
+  /** A seat: how far behind the feet, and between which heights over them (m, for 1.8 m). */
+  seat: { behind: 0.42, from: 0.24, to: 0.72 },
+  /** The fallen lies until then and is gone so long after (s), as a wolf does. */
+  lies: 2.4,
+  fades: 1.4,
   /** Seconds before a failed load is tried again when it is asked for. */
   again: 20,
 } as const;
@@ -103,6 +113,7 @@ export class PlayerFigure {
   private lastHeight = 0;
   private wasOnGround = false;
   private readonly look = { x: 0, y: 0, z: 1 };
+  private readonly acts = new Acts();
   private readonly at = new Vec3d();
   private readonly east = new Vec3d();
   private readonly north = new Vec3d();
@@ -127,7 +138,7 @@ export class PlayerFigure {
   }
 
   set visible(v: boolean) {
-    if (v && !this.shown) this.snap();
+    if (v !== this.shown) this.snap();
     this.shown = v;
     this.show();
   }
@@ -149,6 +160,7 @@ export class PlayerFigure {
 
   private async fetch(): Promise<void> {
     const assets = await (this.options.load ?? loadCharacterAssets)();
+    if (this.gone) return;
     const surface = (this.surface ??= this.host.surface(assets));
     const figure = new CharacterFigure(assets, surface, this.character);
     try {
@@ -158,11 +170,7 @@ export class PlayerFigure {
       figure.dispose();
       throw e;
     }
-    if (this.gone) {
-      figure.dispose();
-      surface.dispose();
-      return;
-    }
+    if (this.gone) return figure.dispose();
     this.host.add(figure);
     // What happened meanwhile is known: a fight that began, a weapon that was drawn.
     const { stance, drawn } = this.waiting;
@@ -202,6 +210,46 @@ export class PlayerFigure {
       this.onBody?.(this.body);
   }
 
+  /** What it is doing beside walking and fighting, or null. */
+  get acting(): Act | null {
+    return this.acts.now;
+  }
+
+  /**
+   * Does something: `player.act('gather', { at, touch, then })`. The weapon is put away first and
+   * the body turns to `at`, planet-centered (m), and looks there; `touch` tells when the hand is
+   * there, `then` when it is over (true) or was broken off (false). Any movement, a blow or a
+   * fight breaks it off, so what it gives is given in `touch` or `then`, by the game. False where
+   * it cannot be done now, or there is no figure to do it.
+   */
+  act(what: Act, options: ActOptions = {}): boolean {
+    const f = this.figure;
+    if (!f || !this.shown || !isUp(f.animator.state.base)) return false;
+    const { at, seat } = options;
+    return this.acts.start(what, f.drive, {
+      ...options,
+      ...(at ? { at: { x: at.x, y: at.y, z: at.z } } : {}),
+      ...(what === 'sit' && seat === undefined ? { seat: this.seatBehind() } : {}),
+    });
+  }
+
+  /** Ends what it is doing, by getting up where it sits or kneels. */
+  stopAct(): void {
+    if (this.figure) this.acts.stop(this.figure.drive);
+  }
+
+  /** Draws the weapon or puts it away outside a fight; false where the fight decides that. */
+  toggleWeapon(): boolean {
+    const f = this.figure;
+    if (!f || !isUp(f.animator.state.base)) return false;
+    const d = f.drive;
+    if (d.stance === 'combat' || d.weaponClass === 'unarmed' || d.swimming) return false;
+    this.acts.drop(d);
+    d.drawn = !d.drawn;
+    d.events.push({ type: d.drawn ? 'draw' : 'sheathe' });
+    return true;
+  }
+
   /** After a teleport: nothing is read as a motion, and no pose is carried over. */
   snap(): void {
     this.drive.reset();
@@ -216,6 +264,8 @@ export class PlayerFigure {
     const f = this.figure;
     if (!f || !this.shown) {
       this.waiting.events.length = 0;
+      // Out of sight what happens still happens, or a fight's end would be shown late.
+      f?.update(dt, UNSEEN);
       return;
     }
     const { drive } = f;
@@ -235,23 +285,29 @@ export class PlayerFigure {
       .addScaled(this.east, Math.sin(drawn.heading));
     this.at.copy(spot).scale(drawn.radius + height);
     this.feet.place(spot, drawn.heading, height, dt);
+    if (this.acts.now) this.acts.update(drive, f.animator, this.faces(drawn.heading, dt), dt);
+    // Whoever was told of its end may have done away with the figure.
+    if (this.figure !== f) return;
     drive.waterline = this.body.tuning.swimDepth;
     drive.lookAt = this.gazeAt(spot, view);
     this.host.place(f, this.at, spot, this.ahead);
-    this.thin(f, view.eye, spot);
+    this.thin(f, view.eye, spot, this.fading(f));
     f.update(dt, NEAR);
   }
 
   dispose(): void {
+    if (this.gone) return;
     this.gone = true;
     this.unlisten();
-    if (!this.figure) return;
-    this.figure.dispose();
+    this.letGo();
+    this.figure?.dispose();
     this.figure = null;
     this.surface?.dispose();
+    this.surface = null;
   }
 
   private letGo(): void {
+    if (this.figure) this.acts.drop(this.figure.drive);
     this.feet.reset();
     this.figure?.animator.snap();
     this.lift = 0;
@@ -275,13 +331,49 @@ export class PlayerFigure {
     this.wasOnGround = onGround;
   }
 
+  /** Turns the body to what it does something at; whether it faces it. */
+  private faces(heading: number, dt: number): boolean {
+    const T = PLAYER_TUNING;
+    const { gaze, host } = this;
+    const { place } = this.acts;
+    if (!place || !host.turn) return true;
+    gaze.set(place.x, place.y, place.z).sub(this.at);
+    const off = wrapAngle(Math.atan2(gaze.dot(this.east), gaze.dot(this.north)) - heading);
+    if (Math.abs(off) < T.facing) return true;
+    const most = T.turnRate * dt;
+    host.turn(heading + Math.max(-most, Math.min(most, off)));
+    return false;
+  }
+
+  /** How high the seat behind the body is over its feet, or null where there is none. */
+  private seatBehind(): number | null {
+    const { behind, from, to } = PLAYER_TUNING.seat;
+    const { size } = this.body;
+    const { gaze, at } = this;
+    gaze.copy(at).addScaled(this.ahead, -behind * size);
+    const feet = at.length();
+    // Not placed yet.
+    if (feet === 0) return null;
+    const top = this.host.floorAt(gaze.normalize(), feet - this.host.radius, to * size);
+    const seat = top === null ? 0 : top - (feet - this.host.radius);
+    return seat > from * size && seat < to * size ? seat : null;
+  }
+
+  /** How far the fallen is gone, 0 to 1: it topples, lies a while and dissolves. */
+  private fading(f: CharacterFigure): number {
+    const { base, baseTime } = f.animator.state;
+    if (base !== 'dead') return 0;
+    return Math.max(0, Math.min(1, (baseTime - PLAYER_TUNING.lies) / PLAYER_TUNING.fades));
+  }
+
   /** Where to look, in the figure's own frame. */
   private gazeAt(spot: Readonly<Vec3d>, view: PlayerView): ActorDrive['lookAt'] {
     const { gaze, look } = this;
     let pitch = 1;
-    if (view.target)
+    const to = view.target ?? this.acts.place;
+    if (to)
       gaze
-        .copy(view.target)
+        .set(to.x, to.y, to.z)
         .sub(this.at)
         .addScaled(spot, -0.93 * this.body.height);
     else if (view.follows) {
@@ -299,19 +391,24 @@ export class PlayerFigure {
   }
 
   /** Thins the figure out where the camera comes too near to its axis. */
-  private thin(f: CharacterFigure, eye: Readonly<Vec3d>, up: Readonly<Vec3d>): void {
+  private thin(
+    f: CharacterFigure,
+    eye: Readonly<Vec3d>,
+    up: Readonly<Vec3d>,
+    fallen: number,
+  ): void {
     const T = PLAYER_TUNING;
     const { size, height } = this.body;
     const { gaze } = this;
     gaze.copy(eye).sub(this.at);
     const along = Math.max(0, Math.min(height, gaze.dot(up)));
     const off = gaze.addScaled(up, -along).length() / Math.max(1, size);
-    const gone = Math.max(0, Math.min(1, (T.whole - off) / (T.whole - T.gone)));
-    if (gone !== f.dissolve) {
-      f.dissolve = gone;
-      // Its shadow stays: only the camera is in the way.
-      f.castShadows = true;
-    }
+    const near = Math.max(0, Math.min(1, (T.whole - off) / (T.whole - T.gone)));
+    const gone = Math.max(near, fallen);
+    if (gone !== f.dissolve) f.dissolve = gone;
+    // Its shadow stays while only the camera is in the way.
+    const casts = fallen < 0.5;
+    if (casts !== f.castShadows) f.castShadows = casts;
   }
 
   private show(): void {
@@ -322,4 +419,5 @@ export class PlayerFigure {
 }
 
 const NEAR = { distance: 0, visible: true };
+const UNSEEN = { distance: 0, visible: false };
 const complain = (e: unknown) => console.warn('The character could not be changed.', e);

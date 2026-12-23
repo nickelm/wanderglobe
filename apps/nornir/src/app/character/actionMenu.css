@@ -1,0 +1,70 @@
+/* The menu of actions and emotes, in the shell's panel style (visual-style.md, User Interface). */
+.nornir-actions {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right));
+  top: calc(96px + env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px;
+  padding: 8px;
+  background: rgb(0 0 0 / 0.62);
+  z-index: 30;
+}
+
+.nornir-actions[hidden] {
+  display: none;
+}
+
+.nornir-actions button {
+  min-width: 104px;
+  min-height: 32px;
+  padding: 0 10px 0 6px;
+  text-align: left;
+  font:
+    12px/1.4 ui-monospace,
+    'JetBrains Mono',
+    Consolas,
+    monospace;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.nornir-actions button:hover,
+.nornir-actions button:focus-visible,
+.nornir-actions button:active {
+  color: #ffb347;
+  border-color: #ffb347;
+  outline: none;
+}
+
+.nornir-actions kbd {
+  display: inline-block;
+  width: 1.4em;
+  font: inherit;
+  color: #b9c0c8;
+}
+
+@media (pointer: coarse) {
+  .nornir-actions button {
+    min-height: 44px;
+  }
+
+  .nornir-actions kbd {
+    display: none;
+  }
+}
+
+/* A telephone held sideways: two rows, clear of the stick and the buttons. */
+@media (max-height: 480px) {
+  .nornir-actions {
+    top: calc(8px + env(safe-area-inset-top));
+    grid-template-columns: repeat(5, auto);
+  }
+
+  .nornir-actions button {
+    min-width: 0;
+  }
+}

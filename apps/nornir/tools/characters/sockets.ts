@@ -248,6 +248,7 @@ function hungSockets(rig: Rig, body: Extents): Record<string, SocketFrame> {
   const waist = heightOf('pelvis') + 0.1;
   const shoulder = heightOf('upperarm_l');
   const chest = heightOf('spine_03');
+  const beltLine = heightOf('spine_01') + 0.08;
   const hung = (bone: string, origin: Vec3, y: Vec3, z: Vec3) =>
     socketAt(rig, bone, rig.restModelT, rig.restModelR, origin, y, z);
   const hip = Math.max(body.side(waist), body.side(waist - 0.1));
@@ -319,6 +320,13 @@ function hungSockets(rig: Rig, body: Extents): Record<string, SocketFrame> {
       [0, 0.36, 0.93],
     ),
     buckle: hung('pelvis', [0, waist, body.front(waist) + 0.008], [0, 1, 0], [0, 0, 1]),
+    // The leather belt lies higher than the war belt.
+    'buckle.belt': hung(
+      'spine_01',
+      [0, beltLine, body.front(beltLine) + 0.004],
+      [0, 1, 0],
+      [0, 0, 1],
+    ),
     pouch: hung('pelvis', [-(hip - 0.03), waist - 0.01, 0.075], [0, 1, 0], [-0.8, 0, 0.6]),
   };
 }

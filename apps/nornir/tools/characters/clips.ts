@@ -19,6 +19,8 @@ import { glb } from './glbFile';
 export const KEY_ERROR = { degrees: 0.1, meters: 0.0005 } as const;
 /** The same for a finger (degrees): it carries nothing but its own tip. */
 const FINGER_ERROR = 0.5;
+/** A finger that moves no more than this through a whole clip is held still (degrees). */
+const FINGER_STILL = 2.5;
 const isFinger = (name: string): boolean => /^(thumb|index|middle|ring|pinky)_/.test(name);
 
 /** Library clips that go in as they are, by what they are for. */
@@ -30,7 +32,6 @@ const TAKEN = [
   'Sprint_Loop',
   'Crouch_Idle_Loop',
   'Crouch_Fwd_Loop',
-  'Walk_Carry_Loop',
   'Swim_Idle_Loop',
   'Swim_Fwd_Loop',
   'Jump_Loop',
@@ -39,10 +40,8 @@ const TAKEN = [
   'Roll',
   // Fighting.
   'Sword_Idle',
-  'Sword_Attack',
   'Punch_Jab',
   'Punch_Cross',
-  'Idle_Shield_Loop',
   'Spell_Simple_Enter',
   'Spell_Simple_Idle_Loop',
   // Living.
@@ -52,22 +51,15 @@ const TAKEN = [
   'Sitting_Exit',
   'Idle_Talking_Loop',
   'Idle_FoldArms_Loop',
-  'Idle_Torch_Loop',
   'Fixing_Kneeling',
-  'Farm_Harvest',
   'Farm_PlantSeed',
-  'TreeChopping_Loop',
   'Chest_Open',
   'Interact',
-  'Consume',
   'Dance_Loop',
-  // A troll's.
-  'Zombie_Idle_Loop',
-  'Zombie_Walk_Fwd_Loop',
 ] as const;
 
 /** Clips that loop and whose names do not say so. */
-const LOOPS = new Set(['Farm_Harvest', 'Fixing_Kneeling']);
+const LOOPS = new Set<string>();
 
 /** Everything `clips.glb` holds, on the library's rig, in the file's order. */
 export function collectClips(lib: Library): DenseClip[] {
@@ -88,16 +80,7 @@ export function collectClips(lib: Library): DenseClip[] {
   out.push({ ...cut(rig, get('Jump_Start'), 1, get('Jump_Start').frames - 1), name: 'Jump_Start' });
   const named = (c: DenseClip, name: string): DenseClip => ({ ...c, name });
   out.push(
-    named(join(rig, get('Sword_Regular_A'), get('Sword_Regular_A_Rec')), 'Sword_Slash_A'),
-    named(
-      join(
-        rig,
-        leadIn(rig, get('Sword_Idle'), 0, get('Sword_Regular_B'), 7),
-        get('Sword_Regular_B_Rec'),
-      ),
-      'Sword_Slash_B',
-    ),
-    named(join(rig, get('Melee_Hook'), get('Melee_Hook_Rec')), 'Punch_Hook'),
+    { ...named(get('Idle_No_Loop'), 'No'), loop: false },
     named(join(rig, get('Spell_Simple_Shoot'), get('Spell_Simple_Exit')), 'Spell_Release'),
   );
   // A flinch is added as its difference from its first frame, so it starts from standing still.
@@ -369,7 +352,6 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
     length += whole.length;
     return at;
   };
-  // One view for all values of a kind in a clip: its channels lie in it one after the other.
   const view = (bytes: Uint8Array, stride: number): number => {
     const count = bytes.length / stride;
     const packed = MeshoptEncoder.encodeGltfBuffer(bytes, count, stride, 'ATTRIBUTES');
@@ -409,6 +391,11 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
     times.set(key, accessors.length - 1);
     return accessors.length - 1;
   };
+  // One view for all values of a kind: with one to a clip their list alone took 50 kB.
+  const moving = {
+    4: { values: [] as number[], of: [] as Record<string, unknown>[] },
+    3: { values: [] as number[], of: [] as Record<string, unknown>[] },
+  };
   /** Poses held through a clip: one key each, shared by all clips that hold the same. */
   const held: { bone: number; size: 3 | 4; values: number[] }[] = [];
   const still = new Map<string, number>();
@@ -420,28 +407,32 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
     keys.set(clip.name, [row.length, clip.frames]);
     const spread = channels.map((c) => {
       const first = Array.from(c.data.subarray(0, c.size));
+      const most = c.size === 4 && isFinger(rig.names[c.bone]) ? FINGER_STILL * DEG : c.error / 2;
       let still = true;
-      for (let f = 1; f < clip.frames && still; f++) still = stray(c, f, first) <= c.error / 2;
+      for (let f = 1; f < clip.frames && still; f++) still = stray(c, f, first) <= most;
       return still ? [0] : row;
     });
     // The clip's length is its last key's time, so one channel always runs to the end.
     if (spread.every((s) => s.length === 1)) spread[0] = [0, clip.frames - 1];
     const samplers: object[] = [];
     const targets: object[] = [];
+    // Bones held at the same turn share a sampler: a third of the file was their lists.
+    const known = new Map<string, number>();
     const drive = (bone: number, size: 3 | 4, input: number, output: number) => {
+      const key = `${input}/${output}`;
+      const sampler = known.get(key) ?? samplers.length;
+      if (sampler === samplers.length) samplers.push({ input, output });
+      known.set(key, sampler);
       targets.push({
-        sampler: samplers.length,
+        sampler,
         target: { node: bone, path: size === 4 ? 'rotation' : 'translation' },
       });
-      samplers.push({ input, output });
     };
     for (const size of [4, 3] as const) {
       const kind =
         size === 4
           ? { componentType: 5122, normalized: true, type: 'VEC4' }
           : { componentType: 5126, type: 'VEC3' };
-      const write = (values: Int16Array | Float32Array): number =>
-        view(new Uint8Array(values.buffer), size === 4 ? 8 : 12);
       const rows: { bone: number; count: number; values: number[] }[] = [];
       channels.forEach((c, i) => {
         if (c.size !== size) return;
@@ -457,17 +448,29 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
         else held.push({ bone: c.bone, size, values });
       });
       if (rows.length === 0) continue;
-      const all = rows.flatMap((r) => r.values);
-      const bufferView = write(size === 4 ? Int16Array.from(all) : Float32Array.from(all));
-      let at = 0;
+      const { values: all, of } = moving[size];
       for (const { bone, count, values } of rows) {
         const input = timesOf(count === row.length ? row : [0, clip.frames - 1]);
-        accessors.push({ bufferView, byteOffset: at, count, ...kind });
-        at += values.length * (size === 4 ? 2 : 4);
+        const at = all.length * (size === 4 ? 2 : 4);
+        const accessor: Record<string, unknown> = {
+          ...(at > 0 ? { byteOffset: at } : {}),
+          count,
+          ...kind,
+        };
+        accessors.push(accessor);
+        of.push(accessor);
+        for (const v of values) all.push(v);
         drive(bone, size, input, accessors.length - 1);
       }
     }
     for (const { bone, size, values } of held.splice(0)) {
+      // What has no track keeps the rest pose.
+      const rest = size === 4 ? rig.restR : rig.restT;
+      const unit = size === 4 ? 32767 : 1;
+      const near = size === 4 ? 4 * STEP_R : STEP_T;
+      const turned = size === 4 && values[3] * rest[bone * 4 + 3] < 0 ? -1 : 1;
+      if (values.every((v, k) => Math.abs(v * turned - rest[bone * size + k] * unit) <= near))
+        continue;
       const key = values.join();
       let known = still.get(key);
       if (known === undefined) {
@@ -479,6 +482,13 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
       drive(bone, size, timesOf([0]), known);
     }
     animations.push({ name: clip.name, channels: targets, samplers });
+  }
+  for (const size of [4, 3] as const) {
+    const { values, of } = moving[size];
+    if (of.length === 0) continue;
+    const packed = size === 4 ? Int16Array.from(values) : Float32Array.from(values);
+    const bufferView = view(new Uint8Array(packed.buffer), size === 4 ? 8 : 12);
+    for (const a of of) a.bufferView = bufferView;
   }
   for (const size of [4, 3] as const) {
     const mine = [...still.values()].filter(

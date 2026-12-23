@@ -58,7 +58,8 @@
             "from": 3.3,
             "leg": 0.95,
             "calf": 0,
-            "within": 0.16
+            "within": 0.16,
+            "split": 0.05
           }
         },
         "hang": 3.6
@@ -119,7 +120,8 @@
             "from": 3.3,
             "leg": 0.95,
             "calf": 0,
-            "within": 0.16
+            "within": 0.16,
+            "split": 0.05
           }
         },
         "hang": 3.6
@@ -137,7 +139,8 @@
         "sides": 18,
         "ends": ["none", "hem"]
       }
-    ]
+    ],
+    "hides": ["hips"]
   },
   {
     "id": "nornir.coif",

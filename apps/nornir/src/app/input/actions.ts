@@ -28,6 +28,8 @@ export type Action =
   | 'teleport'
   | 'copyView'
   | 'collision'
+  | 'actionMenu'
+  | 'drawWeapon'
   | CombatKey
   | BookmarkAction;
 
@@ -77,6 +79,10 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   teleport: [{ key: 'KeyT' }],
   copyView: [{ key: 'KeyP' }],
   collision: [{ key: 'KeyG' }],
+  // The character's emotes and its rest, and its weapon outside a fight (P-051): keys P-019
+  // leaves free.
+  actionMenu: [{ key: 'KeyY' }],
+  drawWeapon: [{ key: 'KeyZ' }],
   targetNext: [{ key: 'Tab' }],
   clearTarget: [{ key: 'Escape' }],
   ability1: [{ key: 'Digit1' }, { key: 'Numpad1' }],
@@ -112,7 +118,18 @@ const COMBAT_KEYS: readonly CombatKey[] = [
 
 /** The actions live in each context; the rest read as released there. */
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {
-  ground: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'freeCamera', 'map', 'places', 'hud', 'copyView'],
+  ground: [
+    ...MOVEMENT,
+    ...COMBAT_KEYS,
+    'jump',
+    'freeCamera',
+    'map',
+    'places',
+    'hud',
+    'copyView',
+    'actionMenu',
+    'drawWeapon',
+  ],
   air: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
   swim: [
     ...MOVEMENT,

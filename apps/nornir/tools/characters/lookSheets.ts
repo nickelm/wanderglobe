@@ -82,7 +82,7 @@ const HARD = [
   'Walk_Loop',
   'Sprint_Loop',
   'Crouch_Fwd_Loop',
-  'Sword_Attack',
+  'Sword_Cut',
   'Sitting_Idle_Loop',
   'Bow_Shot',
   'TwoHanded_Chop',
@@ -172,7 +172,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
         ...[0, 0.7, 1.57, 3.14].map((yaw) => ({ yaw, clip: 'Idle_Loop' })),
         { yaw: 0.6, clip: 'Walk_Loop', at: 0.25 },
         { yaw: 0.6, clip: 'Sitting_Idle_Loop', at: 0 },
-        { yaw: 0.5, clip: 'Sword_Attack', at: 0.4 },
+        { yaw: 0.5, clip: 'Sword_Cut', at: 0.4 },
         { yaw: 2.5, clip: 'Walk_Loop', at: 0.7 },
         ...[0.1, 0.8, 2.5].map((yaw, i) => ({
           yaw,
@@ -190,7 +190,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
         })),
         {
           yaw: 1.2,
-          clip: 'Sword_Attack',
+          clip: 'Sword_Cut',
           at: 0.35,
           equipment: setDrawn(outfit(look, 'troll0', 'leather', 'oneHanded', 'troll'), true),
         },

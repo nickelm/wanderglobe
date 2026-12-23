@@ -4,21 +4,28 @@
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { BufferGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
 import type { EventDispatcher, SkinnedMesh } from 'three/webgpu';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
 import { assembleAssets } from '../src/app/character/assets';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { bodyProportions, carriageOf } from '../src/app/character/carriage';
 import { DyeTable, linear, ROWS, TEXELS } from '../src/app/character/dyes';
 import { CharacterFigure, FIGURE_TUNING } from '../src/app/character/figure';
-import { EDGE_REACH, edgeDistance } from '../src/app/character/library';
+import { EDGE_REACH, rimOf } from '../src/app/character/rim';
 import type { MeshLibrary } from '../src/app/character/library';
 import { loadFiles } from '../src/app/character/load';
 import type { CharacterSurface } from '../src/app/character/material';
 import { buildCharacter } from '../src/app/character/merge';
-import { AT_REST_RANK, HELD_RANK, HELD_SLOTS, LEVELS, MAX_PIECES } from '../src/app/character/plan';
+import {
+  AT_REST_RANK,
+  HELD_ENTRIES,
+  HELD_RANK,
+  HELD_SLOTS,
+  LEVELS,
+  MAX_PIECES,
+} from '../src/app/character/plan';
 import type { BuiltLevel, CharacterPlan } from '../src/app/character/plan';
 import { CharacterAnimator, createDrive } from '../src/game/animation';
 import { randomAppearance } from '../src/game/character/appearance';
@@ -180,7 +187,7 @@ describe('the merged mesh', () => {
     for (const people of PEOPLES)
       for (const frame of BODY_FRAMES) {
         const p = plan(someone(people.id, frame), outfit(people.id, 'oneHanded', 'mail'));
-        const entries = assets.frames[frame].rig.count + HELD_SLOTS.length;
+        const entries = assets.frames[frame].rig.count + HELD_ENTRIES;
         const { levels } = buildCharacter(p.mesh, library);
         expect(levels).toHaveLength(LEVELS);
         for (const l of levels) {
@@ -233,16 +240,16 @@ describe('the merged mesh', () => {
     const quad = (a: number, b: number) => [a, b, a + 5, b, b + 5, a + 5];
     const index = Uint16Array.from([...quad(0, 1), ...quad(2, 3), ...quad(3, 4)]);
     // Every vertex of the strip is on its rim.
-    expect([...edgeDistance(position, index)]).toEqual(new Array(10).fill(0));
+    expect([...rimOf(position, index).edge]).toEqual(new Array(10).fill(0));
     // A closed tetrahedron has no rim.
     const solid = Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
     const faces = Uint16Array.from([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]);
-    expect([...edgeDistance(solid, faces)]).toEqual([255, 255, 255, 255]);
+    expect([...rimOf(solid, faces).edge]).toEqual([255, 255, 255, 255]);
     // A fan's hub is as far in as its spokes are long.
     const r = EDGE_REACH / 2;
     const fan = Float32Array.from([0, 0, 0, r, 0, 0, 0, r, 0, -r, 0, 0, 0, -r, 0]);
     const spokes = Uint16Array.from([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
-    expect(edgeDistance(fan, spokes)[0]).toBeCloseTo(127.5, -0.5);
+    expect(rimOf(fan, spokes).edge[0]).toBeCloseTo(127.5, -0.5);
   });
 });
 
@@ -381,6 +388,35 @@ describe('the figure', () => {
     f.dispose();
     expect(told).toBe(1);
   });
+
+  it('leaves nothing behind after a hundred changes of gear, nor after as many characters', async () => {
+    const freed = vi.spyOn(BufferGeometry.prototype, 'dispose');
+    try {
+      const s = surface();
+      builds = 0;
+      const f = new CharacterFigure(assets, s, { appearance: someone('hill', 'masculine') });
+      const gear = Array.from({ length: 8 }, (_, k) => outfit('hill', 'oneHanded', 'mail', `${k}`));
+      for (let k = 0; k < 120; k++) {
+        await f.setEquipment(gear[k % gear.length]);
+        f.update(1 / 60);
+      }
+      expect(builds).toBeGreaterThan(100);
+      // Only what it shows is still there.
+      expect(new Set(freed.mock.contexts).size).toBe((builds - 1) * LEVELS);
+      f.dispose();
+      expect(new Set(freed.mock.contexts).size).toBe(builds * LEVELS);
+      // More than the color table has rows, one after the other; some go before they are built.
+      for (let k = 0; k < ROWS + 20; k++) {
+        const g = new CharacterFigure(assets, s, { appearance: someone('hill', 'masculine') });
+        if (k % 8 === 0) await g.ready;
+        g.dispose();
+        await g.ready;
+      }
+      expect(spare(s)).toBe(0);
+    } finally {
+      freed.mockRestore();
+    }
+  }, 60_000);
 
   it('loses no wish made in the moment another one is done', async () => {
     const f = new CharacterFigure(assets, surface(), {

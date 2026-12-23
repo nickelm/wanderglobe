@@ -344,22 +344,44 @@ describe('the stand-in', () => {
     f.dispose();
   });
 
-  it('gives everything back when it goes while its files are still coming', async () => {
-    let come = (_: CharacterAssets) => {};
-    let added = 0;
-    let left = 0;
-    const plain = host(() => added++);
-    const f = new PlayerFigure(
-      { ...plain, surface: () => ({ ...plain.surface(), dispose: () => left++ }) },
-      { character: defaultPlayer(), load: () => new Promise((done) => (come = done)) },
-    );
-    f.load();
-    f.dispose();
-    come(assets);
-    for (let i = 0; i < 400 && left === 0; i++) await new Promise((r) => setTimeout(r, 5));
-    expect(left).toBe(1);
-    expect(added).toBe(0);
-    expect(f.figure).toBeNull();
+  it('gives everything back when it goes while its files or its mesh are still coming', async () => {
+    const { warn } = console;
+    console.warn = () => {};
+    const wait = () => new Promise((r) => setTimeout(r, 20));
+    for (const when of ['files', 'mesh', 'no mesh'] as const) {
+      let come = (_: CharacterAssets) => {};
+      let built = () => {};
+      const slow = {
+        ...assets,
+        build: (plan: Parameters<CharacterAssets['build']>[0]) =>
+          new Promise<void>((done) => (built = done)).then(() => {
+            if (when === 'no mesh') throw new Error('none');
+            return assets.build(plan);
+          }),
+      };
+      let [added, taken, left] = [0, 0, 0];
+      const plain = host(() => added++);
+      const surface = () => {
+        taken++;
+        return { ...plain.surface(), dispose: () => left++ };
+      };
+      const f = new PlayerFigure(
+        { ...plain, surface },
+        { character: defaultPlayer(), load: () => new Promise((done) => (come = done)) },
+      );
+      f.load();
+      if (when === 'files') f.dispose();
+      come(slow);
+      await wait();
+      if (when === 'mesh') f.dispose();
+      built();
+      await wait();
+      if (when === 'no mesh') f.dispose();
+      const surfaces = when === 'files' ? 0 : 1;
+      expect([added, taken, left], when).toEqual([0, surfaces, surfaces]);
+      expect(f.figure).toBeNull();
+    }
+    console.warn = warn;
   });
 
   it('stays if the files never come', async () => {

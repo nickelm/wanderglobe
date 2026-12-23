@@ -57,9 +57,10 @@ export type Weights =
   /**
    * A skirt: the skin's own above `from`, then the pelvis and more and more the thighs, left and
    * right by where the cloth hangs, and the calves below the knee. `leg` and `calf` are the most
-   * each gets; `within` is how soon below `from` the thighs have theirs (m).
+   * each gets; `within` is how soon below `from` the thighs have theirs, and `split` how far from
+   * the middle a leg has its side to itself (m).
    */
-  | { skirt: { from: number; leg: number; calf: number; within?: number } };
+  | { skirt: { from: number; leg: number; calf: number; within?: number; split?: number } };
 
 export interface Wrap extends Painted {
   type: 'wrap';

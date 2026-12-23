@@ -74,13 +74,7 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
     expect(set.report.missing).toEqual([]);
     expect(set.report.unknown).toEqual([]);
     // What borrows another role's clip is known, and nothing else does.
-    expect(set.report.fallenBack.map((f) => `${f.role} <- ${f.to}`).sort()).toEqual([
-      'attack.bow.2 <- attack.bow.1',
-      'attack.bow.3 <- attack.bow.1',
-      'attack.staff.3 <- attack.staff.2',
-      'block.bow <- block.unarmed',
-      'fall <- jump.loop',
-    ]);
+    expect(set.report.fallenBack.map((f) => `${f.role} <- ${f.to}`)).toEqual(['fall <- jump.loop']);
     for (const { role, loop } of CLIP_ROLES) {
       const c = set.get(role);
       if (c && loop) expect(c.loop, role).toBe(true);

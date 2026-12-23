@@ -20,12 +20,23 @@ import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
 import { peopleById } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
-import { emptyEquipment } from '../../game/items';
+import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
+import { endsOf, layOnGround } from './aground';
 import type { CharacterAssets } from './assets';
+import { BowPull } from './bow';
+import { CloakSwing } from './cloak';
 import { bodyProportions, carriageOf, sizeOf } from './carriage';
 import type { CharacterSurface, DrawnCharacter } from './material';
-import { AT_REST_RANK, HELD_SLOTS, LEVELS, socketMatrix } from './plan';
+import {
+  AT_REST_RANK,
+  HELD_ENTRIES,
+  HELD_SLOTS,
+  LEVELS,
+  socketMatrix,
+  STRING_ENTRY,
+  SWING_ENTRY,
+} from './plan';
 import type { BuiltCharacter, BuiltLevel, CharacterPlan } from './plan';
 
 export interface FigureOptions {
@@ -122,6 +133,17 @@ export class CharacterFigure {
   private readonly skeleton: EntitySkeleton;
   private readonly drawn: DrawnCharacter;
   private holds: Hold[] = [];
+  /** The outermost points of what each of `HELD_SLOTS` holds. */
+  private ends: readonly Float32Array[] = HELD_SLOTS.map(() => new Float32Array(0));
+  private readonly bow = new BowPull();
+  /** The palette entry of a bow: it is in the main hand's slot. */
+  private get strung(): number {
+    return this.body.rig.count + HELD_SLOTS.indexOf('mainHand');
+  }
+  private readonly cloak = new CloakSwing();
+  private cloaked = false;
+  /** Since the last pose (s). */
+  private waited = 0;
   private handRank = 0;
   private shown: Shown | null = null;
   /** What is asked for and not yet drawn; the running work takes the newest. */
@@ -148,7 +170,7 @@ export class CharacterFigure {
     this.frame = this.look.body.frame;
     this.body = this.animate(this.look);
     this.drawn = { row: surface.dyes.take(), dissolve: 0, flash: 0, hold: 0 };
-    this.skeleton = new EntitySkeleton(this.body.rig.count + HELD_SLOTS.length);
+    this.skeleton = new EntitySkeleton(this.body.rig.count + HELD_ENTRIES);
     this.mesh = new SkinnedMesh(new BufferGeometry(), surface.material);
     this.mesh.name = 'character';
     this.mesh.userData.character = this.drawn;
@@ -270,6 +292,8 @@ export class CharacterFigure {
     if (body.footfallR) this.step(1, drive);
     if (body.impact) events.push(IMPACT);
     if (body.released) events.push(RELEASE);
+    this.bow.wait(dt);
+    this.waited += dt;
     if (!moved && !this.rehang) return;
     this.rehang = false;
     const { palette } = this.skeleton;
@@ -278,7 +302,19 @@ export class CharacterFigure {
     for (let i = 0; i < this.holds.length; i++) {
       const h = this.holds[i];
       this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
+      if (drive.onGround && !drive.swimming)
+        layOnGround(palette, h.entry * 16, this.ends[h.entry - body.rig.count]);
     }
+    if (this.bow.rest) {
+      const { count } = body.rig;
+      this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
+    }
+    if (this.cloaked) {
+      const { forward, right } = drive.velocity;
+      const first = body.rig.count + SWING_ENTRY;
+      this.cloak.update(body, this.waited, forward, right, palette, first);
+    }
+    this.waited = 0;
     this.skeleton.commit();
   }
 
@@ -301,7 +337,11 @@ export class CharacterFigure {
 
   /** The weapon the animator's stances and swings go by, on the figure's own drive. */
   private arm(): void {
-    this.drive.weaponClass = this.gear.items.mainHand?.weaponClass ?? 'unarmed';
+    const { mainHand, offHand } = this.gear.items;
+    this.drive.weaponClass = mainHand?.weaponClass ?? 'unarmed';
+    const other = offHand && itemType(offHand.type)?.offHandClass;
+    // A second blade hangs beside the first: it has no pose of its own.
+    this.drive.offHand = other === 'shield' || other === 'focus' ? other : 'none';
     this.drive.drawn = this.gear.drawn;
   }
 
@@ -354,6 +394,8 @@ export class CharacterFigure {
     const old = this.shown;
     this.shown = { key: built.key, built, geometries: built.levels.map(geometryOf) };
     this.stats.buildMs = built.ms;
+    this.ends = HELD_SLOTS.map((_, k) => endsOf(built.levels[0], this.body.rig.count + k));
+    this.bow.rest = middleOf(built.levels[0], this.body.rig.count + STRING_ENTRY);
     this.show(Math.max(0, this.stats.level));
     this.mesh.visible = true;
     old?.geometries.forEach((g) => g.dispose());
@@ -393,6 +435,8 @@ export class CharacterFigure {
       return { bone, at, matrix };
     };
     this.handRank = plan.handRank;
+    this.cloaked = plan.mesh.pieces.some((p) => p.swing !== undefined);
+    this.cloak.settle(plan.robed);
     this.rehang = true;
     this.holds = plan.held.map((h) => ({
       entry: rig.count + HELD_SLOTS.indexOf(h.slot),
@@ -491,6 +535,18 @@ export class CharacterFigure {
         matrices[b + 12 + r];
     out[o + 15] = 1;
   }
+}
+
+/** The middle of the vertices bound to `entry`, null where there are none. */
+function middleOf(l: BuiltLevel, entry: number): number[] | null {
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let v = 0; v * 4 < l.joints.length; v++)
+    if (l.joints[v * 4] === entry && l.weights[v * 4] === 255) {
+      for (let k = 0; k < 3; k++) sum[k] += l.position[v * 3 + k];
+      n++;
+    }
+  return n > 0 ? sum.map((s) => s / n) : null;
 }
 
 const NOTHING: UpdateOptions = {};
