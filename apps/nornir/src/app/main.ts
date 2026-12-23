@@ -201,6 +201,8 @@ interface SavedPlace {
   heading: number;
   time: WorldTime;
   feet: number;
+  /** Put where there is room about the body, near the place: a village's middle may be its well. */
+  clear?: boolean;
   /** A save's health and challenge (WP-2.125a); a walk afresh without it. */
   game?: GameState;
 }
@@ -751,7 +753,7 @@ async function main(): Promise<void> {
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet);
+    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet, at?.clear);
     walk.events?.jump(gameTime, eventPlace());
     walked = true;
     if (viewParams.mode === 'walk') {
@@ -786,8 +788,8 @@ async function main(): Promise<void> {
     feet: walker.body.height,
   });
   /** Puts the character down once the ground there is ready (WP-2.122); the log starts over. */
-  const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number) => {
-    walk.put(walker, dir, heading, feet);
+  const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number, clear?: boolean) => {
+    walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
   /** Where the world's events are watched from: the character's eyes. */
@@ -1106,7 +1108,7 @@ async function main(): Promise<void> {
     },
     put: (spot, heading, time = gameTime) => {
       timeParams.rate = 1;
-      startWalk(spot, { heading, time, feet: Infinity });
+      startWalk(spot, { heading, time, feet: Infinity, clear: true });
       writeUrl();
     },
     save: () => void saveGame(undefined, true),

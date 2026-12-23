@@ -19,6 +19,7 @@
 import { MAX_TILE_LEVEL } from '@nickelm/wanderglobe/core';
 import type { OrbitParams, Vec3d, WorldCalendar } from '@nickelm/wanderglobe/core';
 import type { BodyGround } from '@nickelm/wanderglobe/body';
+import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { WorldEvents, WorldQuery } from '@nickelm/wanderglobe/query';
 import type { FollowedBody, ObstacleField, WorldEventsOptions } from '@nickelm/wanderglobe/query';
 import { drawnGround } from '@nickelm/wanderglobe/render';
@@ -29,6 +30,10 @@ import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 export const PUT_WAIT = 12;
 /** A body put at a height is put on the highest floor up to this far over it (m). */
 const PUT_REACH = 0.5;
+/** Where a body asked to stand clear looks for room: rings round the place, this far out (m). */
+const CLEAR_RINGS = [8, 11, 14, 18, 22, 26, 5] as const;
+/** The room it wants about it (m), on ground no steeper than this (rise over run), and dry. */
+const CLEAR = { radius: 1.2, height: 2.2, stand: 0.4, wade: 0.05 } as const;
 
 /** The view's parts it reads (`WorldScene`). */
 export interface WalkView {
@@ -49,8 +54,13 @@ export class WalkGround {
   readonly ground: BodyGround;
   private bodyGround: BodyGround | null = null;
   private grid: ((d: Readonly<Vec3d>) => number | null) | null = null;
-  private pending: { dir: Vec3d; heading: number; feet: number; since: number | null } | null =
-    null;
+  private pending: {
+    dir: Vec3d;
+    heading: number;
+    feet: number;
+    clear: boolean;
+    since: number | null;
+  } | null = null;
   private followed: FollowedBody | null = null;
 
   constructor(
@@ -129,11 +139,16 @@ export class WalkGround {
     return false;
   }
 
-  /** Puts `body` over `dir`: at once where the ground is ready, else as `waiting` finds it ready. */
-  put(body: PutBody, dir: Readonly<Vec3d>, heading: number, feet = Infinity): void {
-    this.pending = { dir: dir.clone(), heading, feet, since: null };
-    this.set(body);
-    if (this.ready(dir)) this.pending = null;
+  /**
+   * Puts `body` over `dir`: at once where the ground is ready, else as `waiting` finds it ready.
+   * `clear` moves it to the nearest place with room about it once it is: a hamlet's middle may be
+   * its well (WP-2.125a).
+   */
+  put(body: PutBody, dir: Readonly<Vec3d>, heading: number, feet = Infinity, clear = false): void {
+    this.pending = { dir: dir.clone(), heading, feet, clear, since: null };
+    const ready = this.ready(dir);
+    this.set(body, ready);
+    if (ready) this.pending = null;
   }
 
   /** Whether the body put last still waits at `now` (s): the host steps it only when it does not. */
@@ -144,15 +159,28 @@ export class WalkGround {
     const ready = this.ready(p.dir);
     if (!ready && now - p.since < PUT_WAIT) return true;
     if (!ready) console.warn(`The ground was not ready after ${PUT_WAIT} s: put down as it is.`);
-    this.set(body);
+    this.set(body, ready);
     this.pending = null;
     return false;
   }
 
   /** On the highest floor at `feet`; on the top ground where there is none (an older save's). */
-  private set(body: PutBody): void {
-    const { dir, heading, feet } = this.pending!;
+  private set(body: PutBody, ready: boolean): void {
+    const { heading, feet, clear } = this.pending!;
+    const dir = clear && ready ? this.clearPlace(this.pending!.dir, heading) : this.pending!.dir;
     const known = feet === Infinity ? null : this.query?.floorAt(dir, feet + PUT_REACH);
     body.setPlace(dir, heading, known && known.floor > -Infinity ? feet + PUT_REACH : Infinity);
+  }
+
+  /** `dir` where a body has room there, else the first place round it that has, ahead first. */
+  private clearPlace(dir: Vec3d, heading: number): Vec3d {
+    const { query } = this;
+    if (!query || query.walkable(dir, CLEAR)?.ok) return dir;
+    for (const out of CLEAR_RINGS)
+      for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+        const at = offsetPoint(dir, heading + (turn * Math.PI) / 4, out, 0, query.radius);
+        if (query.walkable(at, CLEAR)?.ok) return at;
+      }
+    return dir;
   }
 }
