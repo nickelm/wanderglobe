@@ -2084,6 +2084,8 @@ export class TerrainRenderer {
       world?.rivers && !this.planned
         ? new RiverTables(world.rivers, world.radius, { encodeGradient: true })
         : null;
+    // The meshes carry the channels where the edit stack carves their sections.
+    this.riverStyle.carved.value = this.planned && world?.edits?.stack.sections ? 1 : 0;
     this.roads = world?.infra
       ? new RiverTables(world.infra, world.radius, { coarseMinWidth: 0, coarseCap: 300 })
       : null;

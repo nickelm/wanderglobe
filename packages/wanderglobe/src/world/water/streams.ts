@@ -35,6 +35,7 @@ import { bicubicMapSampler } from './ground';
 import { hash3, noise1 } from './hash';
 import { bankfullDepth, bankfullDischarge, bankHeight, flowSpeed, smoothstep } from './hydraulics';
 import { NEIGHBOR_OFFSETS } from '../../core/cubeGrid';
+import { neighbors8 } from '../drainage';
 import type { SegmentPool } from './pool';
 import { channelForm, formWidth, typeOfForm } from './reaches';
 import type { SegmentBins } from './segmentBins';
