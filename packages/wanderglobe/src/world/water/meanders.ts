@@ -424,7 +424,7 @@ function step(l: Line, b: Belt, inflow: number): boolean {
     const cl = Math.max(1e-6, Math.sqrt(cx * cx + cy * cy));
     const bend = (2 * w * (ux * vy - uy * vx)) / (ul * vl * cl);
     const r0 = bend / Math.sqrt(1 + bend * bend * sharp);
-    // e^−q by its series: within 1% up to three decay lengths.
+    // e^−q by its series: off by 0.001 at the usual q of 0.85, by 0.011 at q = 3.
     const q = ul / (lag[j]! + (lag[j + 1]! - lag[j]!) * f);
     const decay = 1 / (1 + q * (1 + q * (0.5 + q * (0.1667 + q * 0.0417))));
     // The integral over the span of a line from `before` to `r0`.

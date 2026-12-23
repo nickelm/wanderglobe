@@ -5,7 +5,8 @@
  *
  * A point is [x, y, z, width (m), u, a]: `u` is its place among the points of `Rivers`, through
  * which every attribute planned per cell is read back, and `a` its place among its axis' sections
- * (`axis.ts`), for the ground and the room there.
+ * (`axis.ts`), for the ground and the room there. A line that has migrated holds a seventh field,
+ * the ground it lately crossed (`MeanderResult`).
  */
 import { chaikin, smoothPlanform } from '../riverIndex';
 import type { Rivers } from '../rivers';
