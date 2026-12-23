@@ -21,7 +21,6 @@ import { tileForDirection } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
-import { neighbors8 } from '../drainage';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { WaterPlanInput } from './plan';
 import { beaverDams, placeDam } from './dams';
@@ -314,7 +313,7 @@ export class StreamNetwork {
       (this.springs(c) ? 0.15 : 1);
     v.canyon *= 0.5;
     v.trough = 0;
-    v.wall = Math.min(v.wall, 0.16 + 0.42 * v.wall);
+    v.wall = Math.min(v.wall, 0.11 + 0.17 * v.wall);
     return v;
   }
 
@@ -323,7 +322,7 @@ export class StreamNetwork {
   }
 
   /** Whether no other stream runs into cell `c`: its hollow only begins there. */
-  private springs(c: number): boolean {
+  springs(c: number): boolean {
     const d = this.donor[c]!;
     return d < 0 || !this.holds[d];
   }
@@ -469,7 +468,7 @@ export class StreamNetwork {
     const form = channelForm(Math.sqrt(qa * qb), bed, gravel[c]!, 0);
     // Streams swing by their slope: a hundred meters on flats, half that between spurs.
     const lazy = 1 - smoothstep(0.004, 0.03, bed);
-    const swing = Math.min(0.12 * len, 48 + 70 * lazy);
+    const swing = Math.min(0.14 * len, 75 + 60 * lazy);
     const L = new Float64Array((n + 1) * LP_FIELDS);
     const p = new Vec3d();
     const v = this.valleyAt(c);
@@ -666,7 +665,7 @@ export class StreamNetwork {
    */
   linksAt(p: Readonly<Vec3d>, reach: number): { cell: number; distance: number }[] {
     const out: { cell: number; distance: number }[] = [];
-    const { receiver } = this.input.drainage;
+    const { receiver } = this;
     const ends = new Float64Array(6);
     const a = new Vec3d();
     for (const cell of this.cellsNear(tileForDirection(p, 12), reach)) {
@@ -682,7 +681,7 @@ export class StreamNetwork {
 
   /** Stream cell `c` and all the stream cells that drain into it; null for more than `most`. */
   upstream(c: number, most: number): number[] | null {
-    const { receiver } = this.input.drainage;
+    const { receiver } = this;
     const out = [c];
     const nb = new Int32Array(8);
     for (let i = 0; i < out.length; i++) {

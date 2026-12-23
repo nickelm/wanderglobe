@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { riverInvariants, median } from '../src/world/channels/invariants';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
 import { bankStats, bendLengths, percentiles, reaches, stations } from './waterStats';
 import { waterWorld } from './waterWorld';
 
@@ -31,6 +32,14 @@ it('measures the water', async () => {
     rs.filter((r) => r.width >= x).reduce((a, r) => a + r.length, 0) / 1000;
   const low = rs.filter((r) => r.gradient < 0.002 && r.length > 10 * r.width);
   const steep = rs.filter((r) => r.gradient > 0.02);
+  // A river's line through a lake is not drawn: the lowland reaches outside them.
+  const extra = w.water?.plan.pool.extra;
+  const open = low.filter((r) => {
+    let drowned = 0;
+    for (let s = r.from; s < r.to && extra; s++)
+      if ((extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) !== 0) drowned++;
+    return 2 * drowned < r.to - r.from;
+  });
   const inv = riverInvariants(w.index, w.global.finish.rivers.downstream, {
     radius: w.params.radius,
     cellSize: ((Math.PI / 2) * w.params.radius) / w.global.n,
@@ -60,6 +69,10 @@ it('measures the water', async () => {
     sinuosity: {
       lowland: percentiles(
         low.map((r) => [r.sinuosity, r.length]),
+        [0.1, 0.5, 0.9],
+      ).map(r2),
+      lowlandOutsideLakes: percentiles(
+        open.map((r) => [r.sinuosity, r.length]),
         [0.1, 0.5, 0.9],
       ).map(r2),
       steep: percentiles(

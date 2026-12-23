@@ -51,6 +51,8 @@ export const CHANNEL_SECTION = {
   hold: [22, 0.4] as [number, number],
   /** Where a bank past a segment's end fades: the sine of the angle from its normal. */
   ends: [0.55, 0.85] as [number, number],
+  /** The steepest reach (m/m) whose bank's level runs on past its ends. */
+  runOn: 0.7,
   /** Slope down from the held strip to lower ground (m/m). */
   apron: 0.12,
   /** Least slope of the ground let stand beyond the ledge, and a canyon's. */
@@ -280,7 +282,10 @@ function sectionLine(
       Math.max(0.3, bank) *
       (q > 0 ? s.run[0] + (s.run[1] - s.run[0]) * q : s.run[0] + (s.run[0] - s.run[2]) * q);
     const r = Math.min(1, b / run);
-    const top = w + bank * 0.5 * (r + r * r * (3 - 2 * r));
+    // Round a bend the bank's level runs on past the reach's end, but not over a fall.
+    const drop = d[o + 11]! - d[o + 10]!;
+    const on = Math.abs(drop) < s.runOn * Math.sqrt(len2) * radius ? drop * (along - t) : 0;
+    const top = w + on + bank * 0.5 * (r + r * r * (3 - 2 * r));
     const levee = e[x0 + EX.levee]! * r * (1 - smooth(run, run + 30 + 1.2 * half, b));
     const floor = mix(
       Math.min(e[x0 + EX.floorA]!, e[x0 + EX.rightFloorA]!),
@@ -565,7 +570,9 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
     let q = k * side;
     let run = max(0.3, bank) * select(${f(S.run[0])} + ${f(S.run[0] - S.run[2])} * q, ${f(S.run[0])} + ${f(S.run[1] - S.run[0])} * q, q > 0.0);
     let s = min(1.0, b / run);
-    let top = w + bank * 0.5 * (s + s * s * (3.0 - 2.0 * s));
+    let drop = jf(r + 12u) - jf(r + 11u);
+    let on = select(0.0, drop * (along - t), abs(drop) < ${f(S.runOn)} * sqrt(len2));
+    let top = w + on + bank * 0.5 * (s + s * s * (3.0 - 2.0 * s));
     let levee = jf(r + 26u) * s * (1.0 - eSmooth(run, run + 30.0 + 1.2 * half, b));
     let ledge = min(jf(r + 27u) + (jf(r + 28u) - jf(r + 27u)) * t, 12.0 + 0.6 * half);
     let wall = jf(r + 29u) + (${f(S.canyonWall)} - jf(r + 29u)) * canyon;

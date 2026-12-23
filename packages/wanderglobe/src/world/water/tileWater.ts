@@ -36,6 +36,7 @@ export const WR = {
   trough: 18,
   canyon: 19,
   terrace: 20,
+  /** A river's levee (m); 1 where a stream begins; how fertile a strip is. */
   levee: 21,
   cut: 22,
   reach: 23,
@@ -138,9 +139,14 @@ function pushRecord(d: Float64Array, e: Float32Array, i: number, j: number, out:
   const half = 0.5 * Math.max(d[a + 6]!, d[b + 7]!);
   const rise = (stream ? t.streamWallRise : t.wallRise) + 3 * cut;
   // The floor's edge wanders by up to a third (tileWaterWgsl).
+  // A stream's hollow draws the ground's own relief down over its whole reach.
   const reach = Math.min(
     stream ? t.streamReach : t.reach,
-    half + 1.34 * floor + 80 + (oxbow ? 60 : rise / Math.max(wall, 0.04)),
+    (stream ? 0.4 * t.streamReach : 0) +
+      half +
+      1.34 * floor +
+      80 +
+      (oxbow ? 60 : rise / Math.max(wall, 0.04)),
   );
   out.push(
     d[a]!,
@@ -211,6 +217,8 @@ interface LevelRecords {
 export interface StreamLinks {
   cellsNear(k: TileKey, margin: number): number[];
   link(c: number): [number, number];
+  /** Whether the stream of cell `c` begins there. */
+  springs(c: number): boolean;
   /** The fans of the streams. */
   readonly fans: readonly Fan[];
 }
@@ -277,6 +285,7 @@ export class TileWater {
           const out: number[] = [];
           lineRecords(this.plan.pool, from, to, texelSizeAtLevel(6, R), R, out);
           recs = Float32Array.from(out);
+          if (recs.length > 0 && this.streams.springs(c)) recs[WR.levee] = 1;
           this.links.set(c, recs);
         }
         for (let i = 0; i < recs.length / WATER_RECORD; i++) take(recs, i);
