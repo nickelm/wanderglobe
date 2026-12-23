@@ -34,9 +34,12 @@ export interface MeanderContext {
   slope: (u: number) => number;
   /** True in a lake. */
   wet: (u: number) => boolean;
-  /** Room (m) to either side of the axis at its section `a`. */
+  /** Room (m) to either side of the axis by its points, one per section (`riverRooms`). */
   left: Float32Array;
   right: Float32Array;
+  /** The valley floor's own reach (m) to either side there: oxbow lakes lie on it. */
+  floorLeft: Float32Array;
+  floorRight: Float32Array;
 }
 
 export interface MeanderResult {
@@ -52,18 +55,18 @@ export interface MeanderResult {
 
 export const MEANDER_TUNING = {
   /** Spacing of the points in widths, and at least (m). */
-  spacing: 0.9,
+  spacing: 1.15,
   minSpacing: 15,
   /** Iterations where a river meanders fully; a river that never does so takes `few` of them. */
-  iterations: 400,
+  iterations: 350,
   few: 0.4,
   /** Move per iteration = rate · R1 · W, at most `maxStep` widths. */
-  rate: 0.2,
+  rate: 0.3,
   maxStep: 0.12,
   omega: -1,
   gamma: 2.5,
   /** Decay length ℓ of the water upstream (widths), and how much it varies along the river. */
-  lag: 1.3,
+  lag: 1.35,
   lagRange: 0.4,
   /** The bend, W · C, past which a sharper one erodes no faster. */
   sharpest: 0.55,
@@ -75,16 +78,18 @@ export const MEANDER_TUNING = {
   /** The first irregular bends (widths). */
   start: 0.35,
   /** The rate grows with the share of meandering to this power. */
-  sharePower: 1.5,
+  sharePower: 1.1,
   /** The share of the rate left on a slope this steep (m/m). */
   steep: [0.0006, 0.006] as [number, number],
-  steepRate: 0.35,
+  steepRate: 0.4,
   /** Erodibility: sizes of its two scales and of the resistant patches (widths). */
   patches: [7.5, 2.7, 4.6] as [number, number, number],
   /** ...the strength of the two scales, and where a patch begins and how much of the rate it leaves. */
   variation: [1.1, 0.4] as [number, number],
-  plug: [0.32, 0.5] as [number, number],
-  plugRate: 0.15,
+  plug: [0.35, 0.55] as [number, number],
+  plugRate: 0.3,
+  /** What is left after an iteration of the ground crossed before (`swept`). */
+  memory: 0.985,
   /** Stretches slower than this, or shorter (widths), keep to the axis. */
   leastRate: 0.02,
   shortest: 8,
@@ -94,7 +99,7 @@ export const MEANDER_TUNING = {
    * The room (widths) a river takes even from higher ground, where it hardly meanders and where it
    * does so fully, and the most it uses.
    */
-  minRoom: [1.5, 5] as [number, number],
+  minRoom: [1.5, 6.5] as [number, number],
   maxRoom: 9,
   /** Distance (widths) from the room's side over which a bend slows. */
   brake: 1.8,
@@ -110,9 +115,16 @@ export const MEANDER_TUNING = {
   chuteLoop: [7, 15] as [number, number],
   chuteRatio: [1.8, 3.2] as [number, number],
   chuteChance: 0.004,
-  /** Oxbows from the last share of the iterations stay lakes, at least this long (widths). */
+  /** How far the chute bows toward the loop it cuts, over its length. */
+  chuteBow: 0.14,
+  /**
+   * Oxbows from the last share of the iterations may still be lakes, fewer the older they are, where
+   * at least this much of them (widths) is clear of the river.
+   */
   lasting: 0.6,
-  minOxbow: 5,
+  minOxbow: 9,
+  /** How far (widths) past the edge of the valley floor an oxbow may lie. */
+  offFloor: 0.8,
 };
 
 /** A river's room by section of its axis, in the plane. */
@@ -276,12 +288,11 @@ function beltOf(axis: readonly PlanPoint[], id: number, c: MeanderContext, plane
     const dry = !wet[Math.max(0, i - 1)] && !wet[i] && !wet[Math.min(n - 1, i + 1)];
     b.rate[i] = dry ? meanderRate(c.meander(p[4]!), c.slope(p[4]!)) : 0;
     b.lag[i] = t.lag * w * (1 + t.lagRange * 1.6 * noise1(along / 17, id, c.salt ^ 0x3a7));
-    const a = Math.round(p[5]!);
     // The belt's edge wavers, so bends in an even valley do not end on one line.
     const side = (room: number, key: number) =>
       Math.min(room, t.maxRoom * w * (1 + 0.55 * noise1(along / 11, id, c.salt ^ key)));
-    b.left[i] = side(c.left[a]!, 0x71);
-    b.right[i] = side(c.right[a]!, 0x72);
+    b.left[i] = side(c.left[i]!, 0x71);
+    b.right[i] = side(c.right[i]!, 0x72);
   }
   blur(b.left, 2);
   blur(b.right, 2);
@@ -304,7 +315,7 @@ function noise2(x: number, y: number, salt: number): number {
   return 2 * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) - 1;
 }
 
-/** How readily the ground gives at a point, about 0.05 to 2.5. */
+/** How readily the ground gives at a point, about 0.05 to 1.9. */
 function erodibility(x: number, y: number, width: number, salt: number): number {
   const t = MEANDER_TUNING;
   const [p0, p1, p2] = t.patches;
@@ -316,7 +327,7 @@ function erodibility(x: number, y: number, width: number, salt: number): number 
     t.plug[1],
     noise2(x / (p2 * width), y / (p2 * width), salt ^ 0x5d1),
   );
-  return Math.min(2.5, Math.exp(v)) * (1 - (1 - t.plugRate) * plug);
+  return Math.min(1.9, Math.exp(v)) * (1 - (1 - t.plugRate) * plug);
 }
 
 /** The axis from section `from` to `to` as a smooth curve at the points' spacing, a little bent. */
@@ -366,92 +377,91 @@ function spacingAt(width: number): number {
   return Math.max(MEANDER_TUNING.minSpacing, MEANDER_TUNING.spacing * width);
 }
 
-/** One iteration: every point but the ends moves toward its outer bank. */
-function step(l: Line, b: Belt, inflow: number): void {
+/**
+ * One iteration: every point but the ends moves toward its outer bank. True where the river flows
+ * across its valley or back up it somewhere, without which it has no necks.
+ */
+function step(l: Line, b: Belt, inflow: number): boolean {
   const t = MEANDER_TUNING;
+  const { rate: speed, maxStep, omega, gamma, stiff, brake, ends: taper } = t;
   const { x, y, a, e, m, n } = l;
+  const { x: bx, y: by, tx, ty, length, width, left, right, rate, lag, s } = b;
   const last = b.n - 2;
-  const end = b.s[a[n - 1]!]!;
+  const start = s[a[0]!]!;
+  const end = s[a[n - 1]!]!;
   const sharp = 1 / (t.sharpest * t.sharpest);
-  let ox = x[0]!;
-  let oy = y[0]!;
-  let ux = x[1]! - ox;
-  let uy = y[1]! - oy;
+  let ux = x[1]! - x[0]!;
+  let uy = y[1]! - y[0]!;
   let ul = Math.max(1e-6, Math.sqrt(ux * ux + uy * uy));
   let conv = inflow;
   let before = 0;
-  const start = b.s[a[0]!]!;
+  let across = false;
   for (let i = 1; i + 1 < n; i++) {
     const hx = x[i]!;
     const hy = y[i]!;
     const vx = x[i + 1]! - hx;
     const vy = y[i + 1]! - hy;
     const vl = Math.max(1e-6, Math.sqrt(vx * vx + vy * vy));
-    // Where on the axis: from the section it was at, a few spans at most.
+    // Where on the axis: up or down it from the section it was at.
     let j = Math.min(last, a[i]! | 0);
-    let along = 0;
-    for (let k = 0; k < 4; k++) {
-      along = (hx - b.x[j]!) * b.tx[j]! + (hy - b.y[j]!) * b.ty[j]!;
-      if (along < 0 && j > 0) {
-        if (k > 0 && along > -b.length[j]! * 0.5 && a[i]! < j) break;
+    let along = (hx - bx[j]!) * tx[j]! + (hy - by[j]!) * ty[j]!;
+    if (along < 0)
+      while (along < 0 && j > 0) {
         j--;
-      } else if (along > b.length[j]! && j < last) j++;
-      else break;
-    }
-    const f = Math.min(1, Math.max(0, along / b.length[j]!));
+        along = (hx - bx[j]!) * tx[j]! + (hy - by[j]!) * ty[j]!;
+      }
+    else
+      while (along > length[j]! && j < last) {
+        j++;
+        along = (hx - bx[j]!) * tx[j]! + (hy - by[j]!) * ty[j]!;
+      }
+    const f = Math.min(1, Math.max(0, along / length[j]!));
     a[i] = j + f;
-    const w = b.width[j]! + (b.width[j + 1]! - b.width[j]!) * f;
+    const w = width[j]! + (width[j + 1]! - width[j]!) * f;
     // The turn (positive to the left) and the water upstream.
     const cx = ux + vx;
     const cy = uy + vy;
     const cl = Math.max(1e-6, Math.sqrt(cx * cx + cy * cy));
     const bend = (2 * w * (ux * vy - uy * vx)) / (ul * vl * cl);
     const r0 = bend / Math.sqrt(1 + bend * bend * sharp);
-    const q = ul / (b.lag[j]! + (b.lag[j + 1]! - b.lag[j]!) * f);
+    // e^−q by its series: within 1% up to three decay lengths.
+    const q = ul / (lag[j]! + (lag[j + 1]! - lag[j]!) * f);
     const decay = 1 / (1 + q * (1 + q * (0.5 + q * (0.1667 + q * 0.0417))));
     // The integral over the span of a line from `before` to `r0`.
     const share = (1 - decay) / q;
     conv = conv * decay + r0 * (1 - share) + before * (share - decay);
     before = r0;
-    const rate = b.rate[j]! + (b.rate[j + 1]! - b.rate[j]!) * f;
-    let nx = hx;
-    let ny = hy;
     let moved = 0;
-    if (rate > 0) {
-      const s = b.s[j]! + f * b.length[j]!;
-      const ends = Math.min(s - start, end - s) / (t.ends * w);
-      const fade = ends < 1 ? Math.max(0, ends * ends * (3 - 2 * ends)) : 1;
-      const k = t.rate * rate * fade;
+    const r = rate[j]! + (rate[j + 1]! - rate[j]!) * f;
+    if (r > 0) {
+      const lx = -ty[j]!;
+      const ly = tx[j]!;
+      if (cx * ly - cy * lx < 0.3 * cl) across = true;
+      const at = s[j]! + f * length[j]!;
+      const ends = Math.min(at - start, end - at) / (taper * w);
+      const k = speed * r * (ends < 1 ? Math.max(0, ends * ends * (3 - 2 * ends)) : 1);
       // What the water drives: against the side of the room it stalls. To the right of the flow is
       // toward the outer bank of a turn to the left.
-      let drive = k * e[i]! * t.gamma * conv;
-      const lx = -b.ty[j]!;
-      const ly = b.tx[j]!;
-      const off = (hx - b.x[j]!) * lx + (hy - b.y[j]!) * ly;
-      const out = (drive * (cy * lx - cx * ly)) / cl;
+      let drive = k * e[i]! * gamma * conv;
+      const off = (hx - bx[j]!) * lx + (hy - by[j]!) * ly;
       const room =
-        out > 0
-          ? b.left[j]! + (b.left[j + 1]! - b.left[j]!) * f - off
-          : b.right[j]! + (b.right[j + 1]! - b.right[j]!) * f + off;
-      if (room < t.brake * w) drive *= Math.max(0, room / (t.brake * w));
+        drive * (cy * lx - cx * ly) > 0
+          ? left[j]! + (left[j + 1]! - left[j]!) * f - off
+          : right[j]! + (right[j + 1]! - right[j]!) * f + off;
+      if (room < brake * w) drive *= Math.max(0, room / (brake * w));
       const d =
-        Math.min(
-          t.maxStep,
-          Math.max(-t.maxStep, drive + k * Math.max(e[i]!, t.stiff) * t.omega * bend),
-        ) * w;
-      nx += (d * cy) / cl;
-      ny -= (d * cx) / cl;
+        Math.min(maxStep, Math.max(-maxStep, drive + k * Math.max(e[i]!, stiff) * omega * bend)) *
+        w;
+      x[i] = hx + (d * cy) / cl;
+      y[i] = hy - (d * cx) / cl;
       moved = -d;
     }
-    m[i] = m[i]! * 0.985 + moved;
-    x[i] = nx;
-    y[i] = ny;
-    ox = hx;
-    oy = hy;
+    m[i] = m[i]! * t.memory + moved;
     ux = vx;
     uy = vy;
     ul = vl;
   }
+  return across;
 }
 
 /** Even spacing: long spans get a point on the curve through their neighbors, short ones lose one. */
@@ -509,10 +519,14 @@ function regrid(l: Line, b: Belt, spare: Line): [Line, Line] {
   return [out, l];
 }
 
-/** A part of the line taken out: points between `from` and `to`, joined by a straight channel. */
+/**
+ * A part of the line taken out: the points between `from` and `to`, joined by a channel that bows
+ * to its left by `bow` of its length.
+ */
 interface Cut {
   from: number;
   to: number;
+  bow: number;
 }
 
 /** A loop cut off with the share `left` of the iterations still to come. */
@@ -564,7 +578,14 @@ function cutOut(l: Line, b: Belt, spare: Line, cuts: readonly Cut[]): [Line, Lin
     const n = Math.max(1, Math.round(Math.sqrt(dx * dx + dy * dy) / ds));
     for (let q = 1; q < n; q++) {
       const f = q / n;
-      put(l.x[i]! + dx * f, l.y[i]! + dy * f, l.a[i]! + (l.a[j]! - l.a[i]!) * f, 1, 0);
+      const y = 4 * f * (1 - f) * cuts[c - 1]!.bow;
+      put(
+        l.x[i]! + dx * f - dy * y,
+        l.y[i]! + dy * f + dx * y,
+        l.a[i]! + (l.a[j]! - l.a[i]!) * f,
+        1,
+        0,
+      );
     }
     joints.push([start, k]);
     i = j - 1;
@@ -656,7 +677,9 @@ class Near {
   }
 }
 
+/** Scratch for the searches: a river at a time uses it. */
 const NEAR = new Near();
+const ALONG = { s: new Float64Array(1 << 12), kept: new Int32Array(1 << 12) };
 
 /** The line's necks: where it comes back to itself, from upstream down, with the loops cut there. */
 function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
@@ -665,32 +688,41 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
   const near = NEAR;
   near.reset(n, t.neck * b.maxWidth);
   // Distance along the line as cut so far; infinite for the points cut off.
-  const s = new Float64Array(n);
-  const kept: number[] = [];
+  if (ALONG.s.length < n) {
+    ALONG.s = new Float64Array(2 * n);
+    ALONG.kept = new Int32Array(2 * n);
+  }
+  const { s, kept } = ALONG;
+  let count = 0;
+  s[0] = 0;
   const cuts: Cut[] = [];
   for (let i = 0; i < n; i++) {
-    const p = kept.length > 0 ? kept[kept.length - 1]! : i;
-    s[i] = s[p]! + Math.sqrt((x[i]! - x[p]!) ** 2 + (y[i]! - y[p]!) ** 2);
+    if (i > 0) {
+      const p = kept[count - 1]!;
+      const dx = x[i]! - x[p]!;
+      const dy = y[i]! - y[p]!;
+      s[i] = s[p]! + Math.sqrt(dx * dx + dy * dy);
+    }
     const k = Math.min(b.n - 1, (a[i]! + 0.5) | 0);
     if (b.rate[k]! > 0) {
       const w = b.width[k]!;
       const j = near.find(x, y, x[i]!, y[i]!, t.neck * w, s, s[i]! - t.minLoop * w);
       if (j >= 0) {
         const loop = [i];
-        while (kept[kept.length - 1]! !== j) {
-          const q = kept.pop()!;
+        while (kept[count - 1]! !== j) {
+          const q = kept[--count]!;
           s[q] = Infinity;
           loop.push(q);
         }
         loop.push(j);
         loops.push(loopOf(l, loop.reverse(), left));
         while (cuts.length > 0 && cuts[cuts.length - 1]!.from >= j) cuts.pop();
-        cuts.push({ from: j, to: i });
+        cuts.push({ from: j, to: i, bow: 0 });
         s[i] = s[j]! + Math.sqrt((x[i]! - x[j]!) ** 2 + (y[i]! - y[j]!) ** 2);
       }
     }
     near.add(i, x[i]!, y[i]!);
-    kept.push(i);
+    kept[count++] = i;
   }
   return cuts;
 }
@@ -736,7 +768,7 @@ function chutes(
       else if (c !== side) single = false;
     }
     if (!single) continue;
-    cuts.push({ from: i, to });
+    cuts.push({ from: i, to, bow: side * t.chuteBow });
     loops.push(
       loopOf(
         l,
@@ -773,7 +805,7 @@ function crossings(l: Line): Cut[] {
           if (cross(x, y, i, j)) hit = j;
         }
     if (hit >= 0) {
-      cuts.push({ from: hit, to: i + 1 });
+      cuts.push({ from: hit, to: i + 1, bow: 0 });
       floor = i + 1;
     }
     const k = key(cx, cy);
@@ -821,10 +853,10 @@ function migrated(
       for (let i = 0; i < n; i++)
         e[i] = erodibility(x[i]!, y[i]!, b.width[(a[i]! + 0.5) | 0]!, ground);
     }
-    step(l, b, t.inflow * noise1(it / t.inflowTurn, id, salt ^ 0x2f1));
+    const across = step(l, b, t.inflow * noise1(it / t.inflowTurn, id, salt ^ 0x2f1));
     if (it % 2 === 1) [l, spare] = regrid(l, b, spare);
     const left = 1 - it / iterations;
-    if (it % t.neckEvery === t.neckEvery - 1) cut(necks(l, b, left, loops));
+    if (across && it % t.neckEvery === t.neckEvery - 1) cut(necks(l, b, left, loops));
     if (it % t.chuteEvery === t.chuteEvery - 1) cut(chutes(l, b, id, salt, it, left, loops));
   }
   [l, spare] = regrid(l, b, spare);
@@ -877,7 +909,7 @@ export function migrateRiver(axis: PlanPoint[], id: number, c: MeanderContext): 
     if (cuts.length === 0) break;
     [l] = cutOut(l, b, lineOf(l.n), cuts);
   }
-  return { line: finished(l, b, axis, plane), oxbows: lakes(l, b, loops, axis, plane) };
+  return { line: finished(l, b, axis, plane), oxbows: lakes(l, b, loops, axis, plane, c) };
 }
 
 /** The fields of the axis at section `a`: width and place among the network's points. */
@@ -905,11 +937,14 @@ function finished(l: Line, b: Belt, axis: readonly PlanPoint[], plane: Plane): P
   // Even out the steps: a mean over a window that shrinks at the ends keeps the order.
   const sum = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) sum[i + 1] = sum[i]! + place[i]!;
+  // The points of the cubic B-spline over the line: round bends for the curve drawn through them.
+  const round = (v: Float64Array, i: number) =>
+    i === 0 || i === n - 1 ? v[i]! : (v[i - 1]! + 4 * v[i]! + v[i + 1]!) / 6;
   const out: PlanPoint[] = [];
   for (let i = 0; i < n; i++) {
     const h = Math.min(6, i, n - 1 - i);
     const a = Math.min(b.n - 1, (sum[i + h + 1]! - sum[i - h]!) / (2 * h + 1));
-    out.push([...plane.from(l.x[i]!, l.y[i]!), ...attributes(axis, a), l.m[i]!]);
+    out.push([...plane.from(round(l.x, i), round(l.y, i)), ...attributes(axis, a), l.m[i]!]);
   }
   out[0] = [...axis[0]!.slice(0, 6), 0];
   out[n - 1] = [...axis[axis.length - 1]!.slice(0, 6), 0];
@@ -923,6 +958,7 @@ function lakes(
   loops: Loop[],
   axis: readonly PlanPoint[],
   plane: Plane,
+  c: MeanderContext,
 ): PlanPoint[][] {
   const t = MEANDER_TUNING;
   const out: PlanPoint[][] = [];
@@ -934,13 +970,25 @@ function lakes(
   loops.sort((p, q) => p.left - q.left);
   for (const o of loops) {
     if (o.left > t.lasting) break;
-    // The longest part that is clear.
+    // They silt up one by one.
+    if (hash3(Math.round(o.x[0]!), Math.round(o.y[0]!), 0x5e1) < o.left / t.lasting) continue;
+    // The longest part that is clear, on the valley's floor.
     let from = 0;
     let to = -1;
     let start = 0;
     for (let i = 0; i <= o.x.length; i++) {
-      const w = i < o.x.length ? b.width[Math.min(b.n - 1, Math.round(o.a[i]!))]! : 0;
-      if (i < o.x.length && near.find(x, y, o.x[i]!, o.y[i]!, 1.2 * w, null, 0) < 0) continue;
+      if (i < o.x.length) {
+        const k = Math.min(b.n - 2, Math.floor(o.a[i]!));
+        const w = b.width[k]!;
+        const off = (o.y[i]! - b.y[k]!) * b.tx[k]! - (o.x[i]! - b.x[k]!) * b.ty[k]!;
+        const side = off > 0 ? c.floorLeft : c.floorRight;
+        const floor = Math.max(side[k]!, side[k + 1]!);
+        if (
+          Math.abs(off) < floor + t.offFloor * w &&
+          near.find(x, y, o.x[i]!, o.y[i]!, 1.2 * w, null, 0) < 0
+        )
+          continue;
+      }
       if (i - 1 - start > to - from) {
         from = start;
         to = i - 1;

@@ -109,7 +109,8 @@ export function resampleCurve(
           m2 * kb * (i + 2 >= n ? p2[d]! - p1[d]! : p3[d]! - p1[d]!);
       q[3] = p1[3]! + (p2[3]! - p1[3]!) * t;
       q[4] = p1[4]! + (p2[4]! - p1[4]!) * t;
-      q[5] = p1[5]! + (p2[5]! - p1[5]!) * t;
+      // The section and, where the line has it, the ground lately crossed (`meanders.ts`).
+      for (let d = 5; d < p1.length; d++) q[d] = p1[d]! + (p2[d]! - p1[d]!) * t;
       const l = Math.hypot(q[0]!, q[1]!, q[2]!);
       q[0]! /= l;
       q[1]! /= l;

@@ -94,8 +94,8 @@ export interface WaterPlan {
 
 export const PLAN_TUNING = {
   /** A point is kept where the line strays this share of the width from its chord, and at most (m). */
-  chord: 0.05,
-  chordRange: [0.4, 5] as [number, number],
+  chord: 0.02,
+  chordRange: [0.8, 5] as [number, number],
   /** ...or its surface strays this far (m), or its other lengths this share. */
   surface: 0.12,
   share: 0.12,
@@ -287,6 +287,8 @@ export function planWater(input: WaterPlanInput): WaterPlan {
       wet: (u) => lakeDepth[rivers.cells[Math.round(u)]!]! > 0.5,
       left: rooms[k]!.left,
       right: rooms[k]!.right,
+      floorLeft: axis.left,
+      floorRight: axis.right,
     });
     for (const line of m.oxbows) oxbowLines.push({ river: k, line });
     planforms[k] = resampleCurve(
@@ -299,7 +301,9 @@ export function planWater(input: WaterPlanInput): WaterPlan {
         const a = Math.round(p[5]!);
         const room = Math.min(axis.left[a]!, axis.right[a]!);
         const free = 0.9 * p[3]! * (1 - 0.6 * smoothstep(0.01, 0.05, at(reaches.slope, u)));
-        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * (1 - at(reaches.meander, u));
+        // Migration bends a meandering reach on its own, and its necks have no room for more.
+        const still = Math.max(0, 1 - 2 * at(reaches.meander, u));
+        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * still;
       },
       salt,
     );
