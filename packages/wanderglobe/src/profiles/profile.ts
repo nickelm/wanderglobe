@@ -62,6 +62,12 @@ export interface MemoryBudget {
   readonly mapMeshMiB: number;
   /** The map's town texture: texels a side of each cube face. */
   readonly mapTownTexels: number;
+  /**
+   * The most workers that align roads and trace seams at once while a world is built, each with
+   * copies of its links' tiles (up to 14 MB a link, two links a worker). The roads are the same
+   * whatever their number. A host passes it to `openWorld` (`switches.alignWorkers`).
+   */
+  readonly buildWorkers: number;
 }
 
 /** A profile's runtime budgets: how much the engine computes, and how far. */

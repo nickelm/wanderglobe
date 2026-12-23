@@ -23,6 +23,8 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       mapDataMiB: 32,
       mapMeshMiB: 48,
       mapTownTexels: 1024,
+      // The one GPU's tile synthesis sets the roads' pace, not the workers (D-085).
+      buildWorkers: 2,
     },
   },
 });

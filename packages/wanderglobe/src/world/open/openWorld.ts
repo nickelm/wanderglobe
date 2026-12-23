@@ -84,7 +84,7 @@ import type { WorldgenClient } from '../../workers/worldgenClient';
 export interface WorldSwitches {
   /** `?align=0`: no roads aligned (the coarse roads, no corridors). */
   align: boolean;
-  /** `?alignWorkers=n`: the alignment pool's size (at most 64), for measuring; null the default (D-085). */
+  /** `?alignWorkers=n`: the size of the alignment's and the seams' pools (at most 64); null the default (D-085). */
   alignWorkers: number | null;
   /** The organic roads' parts (WP-2.104a, D-726): `?organic=`, `?roadWobble=`, `?roadUndulation=`, `?roadCamber=`, `?roadWidth=`. */
   organic: OrganicSwitches;
@@ -702,7 +702,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       phaseDone(phase, `${seams.length} stored with the world`);
     } else {
       step('seams');
-      const pool = new AlignmentPool(R, params.seed);
+      const pool = new AlignmentPool(R, params.seed, sw.alignWorkers ?? undefined);
       try {
         const got = await bakeSeams({
           records,

@@ -297,6 +297,7 @@ async function main(): Promise<void> {
   // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
   const onDevice = deviceBudget(query.get('device'), thisDevice());
   const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
+  if (onDevice) switches.alignWorkers ??= profile.budgets.memory.buildWorkers;
 
   const container = document.getElementById('app')!;
   /** Ends the frame loop, once there is one. */

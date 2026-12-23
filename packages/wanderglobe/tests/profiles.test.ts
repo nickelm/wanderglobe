@@ -117,6 +117,7 @@ describe('the memory budget (WP-2.153)', () => {
       mapDataMiB: 80,
       mapMeshMiB: 120,
       mapTownTexels: 2048,
+      buildWorkers: 8,
     });
     expect(SHADOW_SIZE).toBe(2048);
     expect(URBAN_TEXTURE_SIZE).toBe(2048);
