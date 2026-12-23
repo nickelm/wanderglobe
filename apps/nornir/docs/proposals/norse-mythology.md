@@ -102,7 +102,7 @@ Main sources: _Völuspá_, _Vafþrúðnismál_ and _Fáfnismál_; Snorri's _Gylf
 
 2026-12-23, Niklas, on five questions: "1. Yes. We can borrow from other mythologies; make them pure and not the only Tolkien bestiary. 2. Yes. 3. Yes. 4. Okay. 5. Yes exception."
 
-1. The kinds of beings are the same in every world, and persons, places and gods are generated. Other mythologies may fill the lands the Norse sources leave empty; each being stays true to its own source, none is blended with another, and the stock of ordinary fantasy (orcs, goblins and the rest of Tolkien's heirs) stays out.
+1. The kinds of beings are the same in every world, and persons, places and gods are generated. Other mythologies may fill the lands the Norse sources leave empty; each being stays true to its own source, none is blended with another, and the stock of ordinary fantasy (orcs, goblins and the rest of Tolkien's heirs) stays out. Which ones is `far-lands-bestiary.md`'s question.
 2. Each world has a sundered god of its own. The last quest binds it with an impossible fetter, at a price.
 3. The monsters' list holds; the bärsärk, draug, jättevarg and bjära come first.
 4. Humans are called människa, människor.
