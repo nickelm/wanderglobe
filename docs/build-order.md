@@ -2898,6 +2898,24 @@ The orange box also says more. In the scenes it names the part (roads, terrain, 
 
 **The fix merged for the test, not signed off** (2026-12-23, Niklas: "Yes, please merge both!").
 
+**The second test on the phone** (2026-12-23, iPhone 18 Pro in Chrome). The map works: "saw the globe and could spin it with good fps". The walk drew the character and the ground cover, the screen flashed white after about 20 s and the page reset. The start screen said: 48 frames, 529 MiB of graphics memory (at most 531), and "Its first error: setPipeline: invalid RenderPipeline". The dialogs did not scroll and did not fit.
+
+**Finding.** WGSL guarantees a shader stage 8,192 bytes of private variables, and as many to each function. Safari refuses a shader over it; Chromium does not check. three.js declares a private variable for every value it names. Counted in the shaders of a walk on seed 1983, with a vector of three as three numbers and as four:
+
+| Shader                         | Private bytes, as three | As four | After: private | After: the entry point's |
+| ------------------------------ | ----------------------- | ------- | -------------- | ------------------------ |
+| Ground, fragment               | 10,940                  | 12,816  | 3,828          | 3,732                    |
+| Ground's second pass, vertex   | 8,632                   | 10,620  | 2,164          | 2,060                    |
+| Ground's second pass, fragment | 6,844                   | 8,524   | 2,544          | 2,428                    |
+| Ground, vertex                 | 6,504                   | 7,924   | 1,604          | 1,504                    |
+| Volumetrics, fragment          | 6,292                   | 7,568   | 2,684          | 2,708                    |
+
+So the ground's shader could not compile on the phone, which agrees with what Niklas saw. The proving ground draws a simpler ground. That the reset itself follows from the refused shader is likely and not proven: memory may be a second cause.
+
+**The fix.** `src/render/common/shaderVariables.ts` rewrites a generated shader before it compiles: a variable written once, and read only after that and inside the same block, becomes a `let`, which counts for nothing; half of what is left moves into the entry point, which has a budget of its own. The arithmetic stays the same. `requestRendererDevice` applies it on WebKit only, so every page has it and the G14's shaders do not change. In the headless tools `LEAN_SHADERS=1` applies it too, and refuses a shader over the limit as Safari does. The start screen now also keeps the renderer's own reason for a failed pipeline, with the material's name, in place of the error that follows from it.
+
+**The dialogs.** The start screen, the places panel and the challenge's cards end inside the window and scroll by finger. The character creator scrolled already but had little room: its list has 259 px instead of 217 px upright on a 402 × 700 window and 193 px instead of 93 px sideways. Text fields have 16 px on touch screens, since iOS zooms the page into smaller ones. Checked in Chromium with touch at 402 × 700 and 760 × 330.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.

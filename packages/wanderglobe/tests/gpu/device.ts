@@ -6,12 +6,30 @@
  * On a machine with two GPUs (the G14 of D-077), `GPU_POWER=low-power` asks Dawn for the
  * low-power adapter instead of the high-performance one, and `GPU_ADAPTER=<part of its name>`
  * picks an adapter by name (Dawn's `adapter=` option; a name that matches none makes Dawn list
- * them). Neither is set by default (WP-2.29).
+ * them). Neither is set by default (WP-2.29). `LEAN_SHADERS=1` compiles the shaders as WebKit gets
+ * them and refuses one over the limit WebKit holds them to (WP-2.153).
  */
+import {
+  PRIVATE_BYTES_MOST,
+  leanShaders,
+  variableBytes,
+} from '../../src/render/common/shaderVariables';
 import { GpuContext } from '../../src/world/gpu/gpuContext';
 
 let cached: Promise<GpuContext | null> | null = null;
 let instance: GPU | null = null;
+
+/** A device that refuses a shader with too many variables, as WebKit's does and Dawn's does not. */
+function refusing(device: GPUDevice): GPUDevice {
+  const create = device.createShaderModule.bind(device);
+  device.createShaderModule = (d) => {
+    const bytes = variableBytes(d.code);
+    if (Math.max(bytes.private, bytes.function) > PRIVATE_BYTES_MOST)
+      throw new Error(`${d.label ?? 'A shader'} holds ${JSON.stringify(bytes)} bytes of variables`);
+    return create(d);
+  };
+  return device;
+}
 
 export function testGpu(): Promise<GpuContext | null> {
   cached ??= (async () => {
@@ -33,7 +51,7 @@ export function testGpu(): Promise<GpuContext | null> {
           maxComputeWorkgroupsPerDimension: adapter.limits.maxComputeWorkgroupsPerDimension,
         },
       });
-      return new GpuContext(device);
+      return new GpuContext(env.LEAN_SHADERS === '1' ? leanShaders(refusing(device)) : device);
     } catch (err) {
       console.warn('No WebGPU for tests:', err);
       return null;

@@ -25,7 +25,7 @@
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
-import { Vector2 } from 'three/webgpu';
+import { Vector2, setConsoleFunction } from 'three/webgpu';
 import { Engine } from '@nickelm/wanderglobe';
 import { DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
 import {
@@ -307,6 +307,11 @@ async function main(): Promise<void> {
   visit.follow(window, document);
   window.addEventListener('error', (e) => visit.fail(e.message));
   window.addEventListener('unhandledrejection', (e) => visit.fail(String(e.reason)));
+  // The renderer tells why a pipeline failed on the console alone, which a phone does not show.
+  setConsoleFunction((type, message, ...rest) => {
+    console[type](message, ...rest);
+    if (type === 'error') visit.fail(String(message), true);
+  });
   // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
   const onDevice = deviceBudget(query.get('device'), thisDevice());
   const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
