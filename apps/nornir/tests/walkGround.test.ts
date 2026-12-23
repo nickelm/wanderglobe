@@ -104,6 +104,21 @@ describe('the walk is put down', () => {
     expect(s.walk.waiting(s.body, 101)).toBe(false);
     expect(s.c.spot.distanceTo(spot) * R).toBeGreaterThan(3.2);
     warn.mockRestore();
+    // Known, but with nothing there until the village is planned.
+    const village = s.walk.query!.obstacles;
+    s.walk.query!.obstacles = { push: () => 0 } as unknown as WorldQuery['obstacles'];
+    s.walk.put(s.body, spot, 1, Infinity, true);
+    expect(s.walk.waiting(s.body, 200)).toBe(false);
+    expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
+    s.walk.query!.obstacles = village;
+    expect(s.walk.waiting(s.body, 201)).toBe(false);
+    const at = s.c.spot.clone();
+    expect(at.distanceTo(spot) * R).toBeGreaterThan(3.2);
+    // It has left the place: put where it likes from then on.
+    expect(s.walk.waiting(s.body, 202)).toBe(false);
+    s.c.place(spot, 0);
+    expect(s.walk.waiting(s.body, 203)).toBe(false);
+    expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
   });
 
   it('after a while without them all the same', () => {

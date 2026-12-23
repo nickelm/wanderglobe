@@ -32,7 +32,7 @@ export const PUT_WAIT = 12;
 const PUT_REACH = 0.5;
 /** Where a body asked to stand clear looks for room: rings round the place, this far out (m). */
 const CLEAR_RINGS = [8, 11, 14, 18, 22, 26, 5] as const;
-/** Put down late, it is moved out of what stands there only while within this of the place (m). */
+/** Down, it is moved out of what comes to stand there only while within this of the place (m). */
 const LATE_REACH = 3;
 /** The room it wants about it (m), on ground no steeper than this (rise over run), and dry. */
 const CLEAR = { radius: 1.2, height: 2.2, stand: 0.4, wade: 0.05 } as const;
@@ -62,7 +62,8 @@ export class WalkGround {
     feet: number;
     clear: boolean;
     since: number | null;
-    late?: boolean;
+    /** Down already, and watched for what comes to stand there. */
+    down?: boolean;
   } | null = null;
   private followed: FollowedBody | null = null;
 
@@ -144,14 +145,21 @@ export class WalkGround {
 
   /**
    * Puts `body` over `dir`: at once where the ground is ready, else as `waiting` finds it ready.
-   * `clear` moves it to the nearest place with room about it once it is: a hamlet's middle may be
-   * its well (WP-2.125a).
+   * `clear` puts it at the nearest place with room about it: a hamlet's middle may be its well
+   * (WP-2.125a). The obstacles count as known before the view has planned the village, so such a
+   * body is watched until it leaves the place, and moved when something comes to stand in it.
    */
   put(body: PutBody, dir: Readonly<Vec3d>, heading: number, feet = Infinity, clear = false): void {
     this.pending = { dir: dir.clone(), heading, feet, clear, since: null };
     const ready = this.ready(dir);
     this.set(body, ready);
-    if (ready) this.pending = null;
+    if (ready) this.settled();
+  }
+
+  /** The body is down: done with, or watched where it asked to stand clear. */
+  private settled(): void {
+    if (this.pending!.clear) this.pending!.down = true;
+    else this.pending = null;
   }
 
   /** Whether the body put last still waits at `now` (s): the host steps it only when it does not. */
@@ -159,19 +167,19 @@ export class WalkGround {
     const p = this.pending;
     if (!p) return false;
     p.since ??= now;
-    const ready = this.ready(p.dir);
-    if (p.late) {
-      // Down without knowing what stands here: out of it once that is known, if it has not left.
-      if (!ready) return false;
-      if (body.spot.distanceTo(p.dir) * this.query!.radius < LATE_REACH) this.set(body, true);
-      this.pending = null;
+    if (p.down) {
+      const { query } = this;
+      if (!query) return false;
+      if (body.spot.distanceTo(p.dir) * query.radius > LATE_REACH) this.pending = null;
+      else if (this.ready(p.dir) && this.clearPlace(p.dir, p.heading) !== p.dir)
+        this.set(body, true);
       return false;
     }
+    const ready = this.ready(p.dir);
     if (!ready && now - p.since < PUT_WAIT) return true;
     if (!ready) console.warn(`The ground was not ready after ${PUT_WAIT} s: put down as it is.`);
     this.set(body, ready);
-    if (p.clear && !ready) p.late = true;
-    else this.pending = null;
+    this.settled();
     return false;
   }
 
