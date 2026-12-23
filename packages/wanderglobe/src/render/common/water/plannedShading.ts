@@ -165,8 +165,8 @@ export interface PlannedWater {
   /** The dark, wet edge just outside the water. */
   bank: F;
   /**
-   * 1 where standing water in the mesh is a river's or a stream's and not a lake's: `cover` alone
-   * says how much of the pixel is water there.
+   * 1 where standing water in the mesh is a river's or a stream's, in or by its carved channel and
+   * not in a lake: `cover` alone says how much of the pixel is water there.
    */
   channel: F;
   /** Depth of the water (m), and its suspended sediment (mg/l). */
@@ -212,10 +212,7 @@ export class PlannedShading {
       sedimentColor: vec3(...SEDIMENT.sand).toVar(),
     };
     const { style } = this;
-    // What stands on such a mesh with no lake or sea there is a channel's, on whatever reach: a
-    // vertex can fall into a stream too narrow for the mesh, or left out of a coarser tile's list.
     const mesh = style.carved.mul(step(0.5, i.spacing)).toVar();
-    out.channel.assign(mesh.mul(float(1).sub(smoothstep(LAKE_SHORE[0], LAKE_SHORE[1], i.shore))));
     const word = (id: Node<'int'>, k: number) =>
       this.records.element(id.mul(WATER_VEC4S).add(k)) as V4;
     const fp = max(i.footprint, 0.02).toVar();
@@ -338,11 +335,20 @@ export class PlannedShading {
       const carried = mesh
         .mul(smoothstep(CARRIED[0], CARRIED[1], channelWidth.div(max(i.spacing, 0.5))))
         .toVar();
-      // The mesh's water runs up to a vertex past the bank.
-      const lap = min(i.spacing, 48).add(20);
+      // The mesh's water runs up to a vertex past the bank, and a wide river's over low ground
+      // beside it. Farther out it is another's: a marsh's pool or a pond.
+      const lap = min(i.spacing, 48)
+        .mul(1.5)
+        .add(mix(float(3), float(20), carried));
       const by = float(1)
         .sub(smoothstep(half.add(lap.mul(0.6)), half.add(lap), x))
         .toVar();
+      out.channel.assign(
+        max(
+          out.channel,
+          by.mul(mesh).mul(float(1).sub(smoothstep(LAKE_SHORE[0], LAKE_SHORE[1], i.shore))),
+        ),
+      );
       const shore = smoothstep(i.lakeWidth.negate(), i.lakeWidth, i.lake);
       const shape = mix(inside.mul(wetShare), shore.mul(by), carried)
         .mul(float(1).sub(dry))
