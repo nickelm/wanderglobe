@@ -240,6 +240,6 @@
       "heading": 0,
       "strikesBack": true
     },
-    { "kind": "den", "label": "Wolf den", "x": 30, "y": 60, "radius": 30 }
+    { "kind": "den", "label": "Varg den", "x": 30, "y": 60, "radius": 30 }
   ]
 }

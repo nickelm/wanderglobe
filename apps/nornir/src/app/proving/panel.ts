@@ -96,7 +96,7 @@ export class ProvingPanel {
       `feet    ${(c.height - this.base).toFixed(2)} m`,
       `frame   ${stats.fps.toFixed(0)} fps, ${(stats.triangles / 1000).toFixed(1)}k tris, ×${stats.pixelRatio.toFixed(2)}`,
     ];
-    if (stats.wolves) lines.push(`wolves  ${stats.wolves}`);
+    if (stats.wolves) lines.push(`vargar  ${stats.wolves}`);
     this.body.textContent = lines.join('\n');
   }
 }

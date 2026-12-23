@@ -57,7 +57,7 @@ export function fightState(combat: Combat, player: string, wolves?: Wolves | nul
 export function saveRefusal(f: FightState): string | null {
   if (f.fallen) return 'You have fallen: this attempt is over';
   if (f.inCombat) return 'You cannot save in a fight';
-  if (f.hunted > 0) return 'You cannot save while wolves hunt you';
+  if (f.hunted > 0) return 'You cannot save while vargar hunt you';
   return null;
 }
 
