@@ -18,9 +18,11 @@ import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
+  dot,
   max,
   min,
   select,
+  smoothstep,
   float,
   If,
   instanceIndex,
@@ -42,11 +44,22 @@ import {
   wgslFn,
 } from 'three/tsl';
 import {
+  fanNode,
+  fanParentNode,
+  fanUnitNode,
+  hollowNode,
+  landformNode,
+} from '../../common/groundBitsNode';
+import {
   CUT_CANON_WGSL,
   CUT_DIR_WGSL,
   CUT_EDGE,
+  CUT_GROUND,
   CUT_LAYOUT,
   CUT_NORMAL_WGSL,
+  CUT_SLOPE_GAP_WGSL,
+  CUT_SLOPE_WGSL,
+  CUT_SLOPE_WORD,
   CUT_NORMALS,
   CUT_PLACES,
   CUT_STRATA,
@@ -56,6 +69,7 @@ import {
 } from '../../common/terrain/cutGrid';
 import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
 import { STRATA_S_BITS, STRATA_SCALE } from '../../../world/gpu/tileSynth';
+import { FAN_RUBBLE } from './landShading';
 
 const STRATA_S_MASK = 2 ** STRATA_S_BITS - 1;
 const STRATA_S_HALF = 2 ** (STRATA_S_BITS - 1);
@@ -81,6 +95,10 @@ export interface TerrainInputs {
   normal: V3;
   color: V3;
   landform: V3;
+  /** How far the ground lies in a hollow, −1 (a rib) to 1 (groundHollow.ts, WP-2.15a). */
+  hollow: F;
+  /** The talus fans' share of the ground, 0 to 1 (fineStamps.ts, `FAN_PAINT`). */
+  fan: F;
   /**
    * The rock at the drawn surface (WP-2.74, D-419): the stratigraphic coordinate s (m, smooth;
    * morphed with the position) and the rock code (flat: 0 none, the domain + 1, or
@@ -124,6 +142,8 @@ export interface LiftPoint {
   normal: V3;
   color: V3;
   wrapped: V3;
+  /** How far it lies in a hollow, −1 to 1 (WP-2.15a). */
+  hollow: F;
   roadStart: F;
   roadCount: F;
   /** The level the point's vertex is drawn at: the tile's, or its parent's while it morphs. */
@@ -176,6 +196,9 @@ export function meshInputs(prefix: string): TerrainInputs {
     normal: up.sub(slope).normalize() as V3,
     color: attribute('color', 'vec3') as V3,
     landform: attribute('landform', 'vec3') as V3,
+    // A mesh per tile (CDLOD=0) draws the snow without the hollows, and the fans unpainted.
+    hollow: float(0) as F,
+    fan: float(0) as F,
     strata: vec2(
       attribute('strata', 'vec2').x,
       varying(attribute('strata', 'vec2').y, `${prefix}Code`).setInterpolation(
@@ -242,6 +265,8 @@ const cutSources = wgslFn(CUT_SOURCES_WGSL);
 
 const cutCanon = wgslFn(CUT_CANON_WGSL);
 const cutNormal = wgslFn(CUT_NORMAL_WGSL);
+const cutSlopeGap = wgslFn(CUT_SLOPE_GAP_WGSL);
+const cutSlope = wgslFn(CUT_SLOPE_WGSL);
 const cutDir = wgslFn(CUT_DIR_WGSL);
 const cutLocalFn = (radius: number) => wgslFn(cutLocalWgsl(radius));
 
@@ -260,13 +285,15 @@ export interface CutBuffers {
  * drawn surface rises by it (WP-2.45: the snow's depth): evaluated at the vertex with its own
  * height and normal and, while it morphs, at the two vertices its morph target lies between with
  * the parent's, and morphed as the heights are, so tiles that share a vertex agree on it as they
- * do on the heights. `wrapped` stays on the unlifted ground.
+ * do on the heights. `wrapped` stays on the unlifted ground. With `rubble`, the ground's color goes
+ * over to a talus fan's tone (`RockPaint.rubble`) where one lies.
  */
 export function cutInputs(
   prefix: string,
   b: CutBuffers,
   radius: number,
   lift?: SurfaceLift,
+  rubble?: (code: F, unit: F, aridity: F) => V3,
 ): TerrainInputs {
   const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
   const frames = storage(b.frames, 'vec4', b.frames.count).toReadOnly();
@@ -308,7 +335,6 @@ export function cutInputs(
     const local = cutLocal(c.x, c.y, c.z, n, vec2(anchor.x, anchor.y)) as unknown as V3;
     return { at: rel.xyz.add(local) as V3, dir: cutDir(c.x, c.y, c.z, n) as unknown as V3 };
   };
-  const up = varying(point(i, j).dir, `${prefix}Up`) as V3;
   const wrapped = varyingProperty('vec3', `${prefix}Wrapped`) as V3;
   const vec = (k: number) => vec3(here(k), here(k + 1), here(k + 2));
   // The smooth normals (CUT_NORMALS; WP-2.42): the vertex's own, morphed toward the parent
@@ -323,16 +349,49 @@ export function cutInputs(
   const target = normalOf(sources.y.mul(CUT_EDGE).add(sources.x), 1)
     .add(normalOf(sources.w.mul(CUT_EDGE).add(sources.z), 1))
     .normalize();
-  const normal = varying(
-    mix(target, normalOf(vid, 0), morphAt).normalize(),
+  // How far the ground lies in a hollow (groundHollow.ts) and the talus fans' share of it
+  // (fineStamps.ts), from the ground's bits (CUT_GROUND). Both morph as the heights do.
+  const morphed = (of: (v: I, parent: number) => F) =>
+    mix(
+      of(sources.y.mul(CUT_EDGE).add(sources.x) as I, 1)
+        .add(of(sources.w.mul(CUT_EDGE).add(sources.z) as I, 1))
+        .mul(0.5),
+      of(vid, 0),
+      morphAt,
+    );
+  const hollowOf = (v: I, parent: number): F =>
+    hollowNode(word(v, CUT_GROUND.word) as Node<'uint'>, parent === 1);
+  const fanOf = (v: I, parent: number): F =>
+    parent === 1
+      ? fanParentNode(
+          word(v, CUT_GROUND.word) as Node<'uint'>,
+          word(v, CUT_GROUND.half) as Node<'uint'>,
+        )
+      : fanNode(word(v, CUT_GROUND.word) as Node<'uint'>);
+  const hollowMorphed = morphed(hollowOf);
+  const fanMorphed = morphed(fanOf);
+  const normalFan = varying(
+    vec4(mix(target, normalOf(vid, 0), morphAt).normalize(), fanMorphed),
     `${prefix}Normal`,
-  ) as V3;
+  ) as V4;
+  const upHollow = varying(vec4(point(i, j).dir, hollowMorphed), `${prefix}Up`) as V4;
+  const up = upHollow.xyz as V3;
+  // The slope morphs as the heights do too (CUT_SLOPE_GAP), so the rock's edge it decides does.
+  const pairAt = (v: I) =>
+    vec2(datum(v, CUT_LAYOUT.slope), datum(v, CUT_LAYOUT.slope + 1)) as unknown as Node<'vec2'>;
+  const parentPairAt = (v: I) =>
+    pairAt(v).add(cutSlopeGap(word(v, CUT_SLOPE_WORD)) as unknown as Node<'vec2'>);
+  const slopePairMorphed = mix(
+    parentPairAt(sources.y.mul(CUT_EDGE).add(sources.x) as I)
+      .add(parentPairAt(sources.w.mul(CUT_EDGE).add(sources.z) as I))
+      .mul(0.5),
+    pairAt(vid),
+    morphAt,
+  );
   // The slope and the canopy's edge in one varying: a pipeline has 16 locations between stages.
   const slopeEdge = varying(
     vec4(
-      here(CUT_LAYOUT.slope),
-      here(CUT_LAYOUT.slope + 1),
-      here(CUT_LAYOUT.slope + 2),
+      cutSlope(face, slopePairMorphed, point(i, j).dir) as unknown as V3,
       here(CUT_LAYOUT.canopyEdge),
     ),
     `${prefix}SlopeEdge`,
@@ -357,7 +416,10 @@ export function cutInputs(
     morphAt,
   );
   // One varying with the landform masks, one flat with the morph: 16 locations between stages.
-  const landformS = varying(vec4(vec(CUT_LAYOUT.landform), sMorphed), `${prefix}Landform`) as V4;
+  const landformS = varying(
+    vec4(landformNode(word(vid, CUT_GROUND.half) as Node<'uint'>), sMorphed),
+    `${prefix}Landform`,
+  ) as V4;
   // The rock code, and the other code among the eight grid neighbors (WP-2.88, D-450): the
   // highest that differs, else the lowest, else its own. A triangle's vertices are all
   // neighbors of its first, so a triangle of two codes holds the first's code and this one.
@@ -388,7 +450,20 @@ export function cutInputs(
   }
   const otherCode = select(hi.greaterThan(ownCode), hi, lo);
   const morphCode = flat(vec3(meta.y, ownCode, otherCode), 'MorphCode') as unknown as V3;
-  const colorCode = varying(vec4(vec(CUT_LAYOUT.color), ownCode), `${prefix}Color`) as V4;
+  // A talus fan's rubble in the ground color's place (`FAN_RUBBLE`).
+  const beside = word(vid, CUT_GROUND.half) as Node<'uint'>;
+  const ground = vec(CUT_LAYOUT.color) as V3;
+  let color: V3 = ground;
+  if (rubble) {
+    const bed = rubble(ownCode as F, fanUnitNode(beside), landformNode(beside).x as F);
+    const { lift: gain, light, tone } = FAN_RUBBLE;
+    const lum = dot(bed, vec3(0.2126, 0.7152, 0.0722));
+    const lifted = bed.mul(
+      mix(float(gain[0]), float(gain[1]), smoothstep(light[0], light[1], lum)),
+    );
+    color = mix(ground, lifted, smoothstep(tone[0], tone[1], fanMorphed)) as V3;
+  }
+  const colorCode = varying(vec4(color, ownCode), `${prefix}Color`) as V4;
   return {
     position: (exaggeration) => {
       const frame = face.mul(FRAME_VEC4S);
@@ -423,6 +498,7 @@ export function cutInputs(
           normal: normalOf(v, parent) as V3,
           color: colorAt(v),
           wrapped: origin.add(at.sub(rel)) as V3,
+          hollow: hollowOf(v, parent),
           roadStart: ranges.z as F,
           roadCount: ranges.w as F,
           level: (parent ? level.sub(1) : level) as Node<'int'>,
@@ -446,10 +522,12 @@ export function cutInputs(
     surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`) as V4,
     canopyEdge: slopeEdge.w as F,
     slope: slopeEdge.xyz as V3,
-    normal,
+    normal: normalFan.xyz as V3,
     // The color with the vertex's rock code (one location; WP-2.88).
     color: colorCode.xyz as V3,
     landform: landformS.xyz as V3,
+    hollow: upHollow.w as F,
+    fan: normalFan.w as F,
     strata: vec2(landformS.w, morphCode.y) as unknown as Node<'vec2'>,
     contact: vec2(morphCode.z, colorCode.w) as unknown as Node<'vec2'>,
     tile: flat(key, 'Tile'),

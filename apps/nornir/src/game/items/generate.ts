@@ -11,7 +11,7 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { canMake, ITEM_TYPES, itemType, partGoesOn, slotFitsPeople } from './catalog';
 import type { ItemType, Part, PartCatalog, Wearer } from './catalog';
 import { emptyEquipment, equip } from './equipment';
-import { FITTING_METALS, materialsOf } from './materials';
+import { CLOTHS, DYE_MATERIALS, FITTING_METALS, materialsOf, TRIMS } from './materials';
 import type { GearStyle } from './materials';
 import { itemName } from './names';
 import type { NameSource } from './names';
@@ -31,6 +31,7 @@ import type {
   Equipment,
   Item,
   ItemMaterials,
+  MaterialKind,
   OffHandClass,
   Rarity,
   Slot,
@@ -62,10 +63,12 @@ export interface ItemRequest {
 const LOOK = {
   /** The chance that a channel takes a material outside the style's palette. */
   offPalette: 0.25,
-  /** The same in an outfit, whose pieces should match. */
-  offPaletteOutfit: 0.05,
   /** The chance that a trimmed item wears the style's own trim. */
-  styleTrim: 0.75,
+  styleTrim: 0.8,
+  /** The chance that a wearer swaps the color of the trousers for the light one. */
+  lightLegs: 0.25,
+  /** The chance that an outfit takes the style's second leather. */
+  secondLeather: 0.35,
 };
 
 /** Draws an index by weight; the weights need not sum to 1 and must not all be 0. */
@@ -131,49 +134,151 @@ function placeholderStats(type: ItemType, level: number, rarity: Rarity): StatBl
   return stats;
 }
 
-/** The stuffs of an item: the style's signature first, the rest of its palette, seldom others. */
+type Cloth = (typeof CLOTHS)[number];
+
+/** What the pieces of one outfit agree on, so that they belong together. */
+interface Scheme {
+  /** The cloth of each slot's main stuff. */
+  cloth: Readonly<Record<Slot, Cloth>>;
+  /** Which of the style's leathers is the main one, 0 or 1. */
+  leather: number;
+}
+
+/**
+ * The style's own color is on what shows most: the cloak or the mantle where one is worn, over a
+ * light tunic, else the chest; the legs are dark.
+ */
+function schemeOf(r: Rng, over: Slot | null): Scheme {
+  return {
+    cloth: {
+      head: 'main',
+      shoulders: over === 'cloak' ? 'accent' : 'main',
+      chest: over ? 'light' : 'main',
+      hands: 'dark',
+      legs: over || !r.fork('legs').chance(LOOK.lightLegs) ? 'dark' : 'light',
+      feet: 'dark',
+      cloak: 'main',
+      belt: over ? 'main' : 'accent',
+      mainHand: 'accent',
+      offHand: 'main',
+      back: 'dark',
+    },
+    leather: r.fork('leather').chance(LOOK.secondLeather) ? 1 : 0,
+  };
+}
+
+/** What a second stuff on a cloth is, so that a hem or a lining tells apart from it. */
+const ON: Readonly<Record<Cloth, Cloth>> = {
+  main: 'light',
+  light: 'main',
+  dark: 'accent',
+  accent: 'dark',
+};
+
+/**
+ * Which of a kind's materials a channel takes by the style and the scheme. The rarity shows here:
+ * a common piece is of plain iron and bronze, an uncommon one of the style's metal, and only from
+ * rare on do precious fittings and stones come in.
+ */
+function styled(
+  kind: MaterialKind,
+  channel: DyeChannel,
+  slot: Slot,
+  rarity: Rarity,
+  { palette }: GearStyle,
+  scheme: Scheme,
+): string {
+  const of = palette[kind];
+  const second = channel !== 'primary';
+  switch (kind) {
+    case 'cloth': {
+      const own = scheme.cloth[slot];
+      const c = channel === 'accent' ? 'accent' : second ? ON[own] : own;
+      return of[CLOTHS.indexOf(c) % of.length];
+    }
+    case 'leather':
+      return of[(scheme.leather + (second ? 1 : 0)) % of.length];
+    case 'metal': {
+      const work = of.find((m) => !FITTING_METALS.includes(m)) ?? 'metal.iron';
+      const plain = work === 'metal.steel' ? 'metal.iron' : work;
+      if (rarity === 'common') return plain;
+      if (!second) return work;
+      const fitting = of.find((m) => m !== work) ?? work;
+      if (rarity !== 'uncommon') return fitting;
+      return FITTING_METALS.includes(fitting) ? 'metal.bronze' : fitting;
+    }
+    default:
+      return of[0];
+  }
+}
+
+/** The stuffs of an item: the style's in the scheme's places, seldom others. */
 function drawMaterials(
   r: Rng,
   type: ItemType,
   parts: readonly Part[],
   rarity: Rarity,
   style: GearStyle,
+  scheme: Scheme,
   offPalette: number,
 ): ItemMaterials {
   const out: ItemMaterials = {};
   const uses = (c: DyeChannel): boolean =>
     // The name reads the primary, so it is always there.
     c === 'primary' || parts.some((p) => p.channels.includes(c));
+  const fine = RARITIES.indexOf(rarity) >= RARITIES.indexOf('rare');
   for (const c of DYE_CHANNELS) {
     const may = type.channels[c];
     if (!may || !uses(c)) continue;
-    // A common piece carries no gem where anything else will do.
-    const plain = may.filter((k) => k !== 'gem');
-    const kinds = rarity === 'common' && plain.length > 0 ? plain : may;
     const d = r.fork(c);
-    const kind = d.pick(kinds);
-    const carries = (id: string): boolean =>
-      !(c === 'primary' && kind === 'metal' && FITTING_METALS.includes(id));
-    const all = materialsOf(kind).filter(carries);
-    const own = style.palette[kind].filter((id) => all.includes(id));
-    const pool = own.length === 0 || d.chance(offPalette) ? all : own;
-    // Two channels of one stuff should tell apart where the pool allows it.
-    const fresh = pool.filter((id) => !Object.values(out).includes(id));
-    const from = fresh.length > 0 ? fresh : pool;
-    out[c] = pool === own ? weighted(d, from, (id) => 1 / (1 + from.indexOf(id))) : d.pick(from);
+    // Stones go on fine pieces, and there they come first.
+    const plain = may.filter((k) => k !== 'gem');
+    const stones = c !== 'primary' && may.includes('gem');
+    const kinds = stones && fine ? (['gem'] as const) : plain.length > 0 ? plain : may;
+    // A hem of the same stuff as the piece where it can be: leather on leather, cloth on cloth.
+    const primary = DYE_MATERIALS[out.primary ?? '']?.kind;
+    const kind = c === 'secondary' && primary && kinds.includes(primary) ? primary : d.pick(kinds);
+    const own = styled(kind, c, type.slot, rarity, style, scheme);
+    // Fittings and stones stay the style's; a stray dye is what a traveler picks up.
+    const strays = kind !== 'metal' && kind !== 'gem' && d.chance(offPalette);
+    const others = materialsOf(kind).filter((id) => id !== own && id !== out.primary);
+    out[c] = strays ? d.pick(others) : own;
+  }
+  // Two channels of one stuff should tell apart; only a style with one such stuff cannot.
+  if (out.primary && out.secondary === out.primary) {
+    const { kind } = DYE_MATERIALS[out.primary];
+    const other = style.palette[kind].find(
+      (id) => id !== out.primary && !(kind === 'metal' && FITTING_METALS.includes(id)),
+    );
+    if (other) out.secondary = other;
   }
   return out;
 }
 
+/** Thread and a colored band anyone can sew on; engraving and runes are work for a master. */
+const TRIM_GRADE: Readonly<Record<Rarity, readonly TrimId[]>> = {
+  common: ['stitched'],
+  uncommon: ['stitched', 'banded', 'studded'],
+  rare: ['banded', 'studded', 'filigree', 'runed'],
+  epic: ['filigree', 'runed'],
+  legendary: ['filigree', 'runed'],
+};
+
 /** The trims an item can show: the edge's channel must have a material. */
-function drawTrim(r: Rng, rarity: Rarity, style: GearStyle, materials: ItemMaterials): TrimId {
+function drawTrim(
+  r: Rng,
+  type: ItemType,
+  rarity: Rarity,
+  style: GearStyle,
+  materials: ItemMaterials,
+): TrimId {
   if (!r.chance(RARITY[rarity].trim)) return 'none';
-  const can: TrimId[] = [];
-  if (materials.secondary) can.push('stitched', 'banded');
-  if (materials.metal) can.push('studded', 'filigree');
-  if (materials.accent) can.push('runed');
-  if (can.includes(style.trim) && r.chance(LOOK.styleTrim)) return style.trim;
-  return can.length > 0 ? r.pick(can) : 'none';
+  const has = (grade: Rarity) =>
+    type.trims.filter((t) => materials[TRIMS[t].channel!] && TRIM_GRADE[grade].includes(t));
+  // A type without the finest kinds takes the best it can.
+  const best = RARITY[rarity].trim === 1 && has(rarity).length === 0 ? has('rare') : has(rarity);
+  if (best.includes(style.trim) && r.chance(LOOK.styleTrim)) return style.trim;
+  return best.length > 0 ? r.pick(best) : 'none';
 }
 
 function makeItem(
@@ -181,6 +286,7 @@ function makeItem(
   type: ItemType,
   catalog: PartCatalog,
   names: NameSource,
+  scheme: Scheme,
   offPalette: number,
 ): Item {
   const { stream, style, people } = request;
@@ -194,11 +300,16 @@ function makeItem(
     const fit = catalog.fitting(type, s.id, people).filter((p) => partGoesOn(p, have));
     if (fit.length > 0 && (s.required || r.chance(tier.ornament))) parts.push(r.pick(fit));
   }
-  const materials = drawMaterials(stream.fork('materials'), type, parts, rarity, style, offPalette);
+  const m = stream.fork('materials');
+  const materials = drawMaterials(m, type, parts, rarity, style, scheme, offPalette);
+  // An edge may be worked in a stuff that nothing else on the piece shows.
+  for (const c of ['secondary', 'metal', 'accent'] as const)
+    if (!materials[c] && type.trims.some((t) => TRIMS[t].channel === c))
+      materials[c] = styled(type.channels[c]![0], c, type.slot, rarity, style, scheme);
   // The bias is a share of the tier's range, or it would pin the high tiers to an end of theirs.
   const share = Math.max(0, Math.min(1, stream.fork('wear').nextFloat() + style.wearBias));
   const wear = Math.round(share * tier.maxWear * 100) / 100;
-  const trim = drawTrim(stream.fork('trim'), rarity, style, materials);
+  const trim = drawTrim(stream.fork('trim'), type, rarity, style, materials);
   const seed = `${stream.seed}:${stream.path}`;
   const id = hashString64([seed, type.id, level, rarity, style.id, people?.id ?? ''].join('|'));
   return {
@@ -220,6 +331,9 @@ function makeItem(
   };
 }
 
+/** A piece found by itself is of the style's own color. */
+const alone = (stream: Rng): Scheme => schemeOf(stream.fork('scheme'), null);
+
 /**
  * One item. Null where the catalog has no parts for what was asked: a slot this people cannot
  * wear, a type whose assets are not there yet.
@@ -234,7 +348,7 @@ export function generateItem(
     const type = itemType(request.type);
     if (!type || (request.slot && request.slot !== type.slot) || !canMake(catalog, type, people))
       return null;
-    return makeItem(request, type, catalog, names, LOOK.offPalette);
+    return makeItem(request, type, catalog, names, alone(stream), LOOK.offPalette);
   }
   const makeable = ITEM_TYPES.filter((t) => canMake(catalog, t, people));
   const slots = SLOTS.filter((s) => makeable.some((t) => t.slot === s));
@@ -245,7 +359,7 @@ export function generateItem(
   const favor = (t: ItemType): number =>
     t.armorWeight ? Math.max(1e-3, style.weights[t.armorWeight]) : 1;
   const type = weighted(stream.fork('type'), types, favor);
-  return makeItem(request, type, catalog, names, LOOK.offPalette);
+  return makeItem(request, type, catalog, names, alone(stream), LOOK.offPalette);
 }
 
 export interface OutfitRequest {
@@ -304,6 +418,12 @@ export function generateOutfit(
         weighted(stream.fork('offHand'), offHands, (o) =>
           o === 'shield' ? 4 : o === 'none' ? 2 : 1,
         ));
+  const has = (slot: Slot): boolean =>
+    slotFitsPeople(slot, people) && stream.fork(`has/${slot}`).chance(OUTFIT_CHANCE[slot] ?? 1);
+  // Under plate and mail a tunic does not show, and shoulder plates are no cloth.
+  const mantled = weight === 'cloth' && has('shoulders');
+  const over = has('cloak') ? 'cloak' : mantled ? 'shoulders' : null;
+  const scheme = schemeOf(stream.fork('scheme'), over);
   let equipment = emptyEquipment();
   const missing: Slot[] = [];
 
@@ -320,7 +440,8 @@ export function generateOutfit(
       type,
       catalog,
       names,
-      LOOK.offPaletteOutfit,
+      scheme,
+      0,
     );
     const put = equip(equipment, item, { slot, people, catalog });
     if (put.ok) equipment = put.equipment;
@@ -337,7 +458,10 @@ export function generateOutfit(
     } else if (stream.fork(`has/${slot}`).chance(OUTFIT_CHANCE[slot] ?? 1)) {
       wear(
         slot,
-        slot === 'back' ? [itemType('pack')!] : nearestWeight(slot, weight, catalog, people),
+        slot === 'back'
+          ? [itemType('pack')!]
+          : // A cloak carries the style's color, whatever is worn under it.
+            nearestWeight(slot, slot === 'cloak' ? 'cloth' : weight, catalog, people),
       );
     }
   }

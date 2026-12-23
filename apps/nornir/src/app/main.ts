@@ -104,6 +104,7 @@ import {
   PAINT_COVER_PARTS,
   parseCoverPaint,
   parseDetailProbes,
+  parseFineScales,
   parseForestPaint,
   parseObjectPaint,
   parseSoftForms,
@@ -146,6 +147,7 @@ import {
   rememberCharacter,
   setCurrentCharacter,
 } from './character/current';
+import { ActionMenu } from './character/actionMenu';
 import { PlayerFigure } from './character/player';
 import { rigFor } from './character/playerBody';
 import type { PlayerBody } from './character/playerBody';
@@ -481,6 +483,10 @@ async function main(): Promise<void> {
       console.warn(err);
     }
   }
+  // ?fineScale=1.5, ?fineScale=limestone:2,scree:1.5: the fine relief's heights (D-895).
+  const fine = parseFineScales(query.get('fineScale'));
+  if (fine.unknown.length) console.warn(`?fineScale: not read: ${fine.unknown.join(', ')}`);
+  globe.settings.fineScales = fine.scales;
   if (query.get('lists') === 'old') globe.settings.segmentLists = 'old';
   const audio = new WeatherAudio();
   audio.attach();
@@ -519,6 +525,7 @@ async function main(): Promise<void> {
       surface: (assets) => worldSurface(assets, globe.lighting),
       add: (f) => void f.addTo(globe.entities),
       place: (f, feet, up, forward) => f.place(feet, up, forward),
+      turn: (heading) => void (walker.body.heading = heading),
     },
     { standIn: figure.group },
   );
@@ -528,6 +535,8 @@ async function main(): Promise<void> {
     forward: globe.chase.forward,
     follows: true,
   };
+  /** Emotes, sitting and lying down, on Y. */
+  const actionMenu = new ActionMenu(hero, (text) => notice(text));
   /** The time the walk was stepped through in this frame (s). */
   let walkedTime = 0;
   const loadHero = () => {
@@ -673,7 +682,7 @@ async function main(): Promise<void> {
         hero.visible = true;
         loadHero();
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -1610,6 +1619,7 @@ async function main(): Promise<void> {
     },
   });
   gui.status.backend = `WebGPU on ${describeAdapter(probe.adapter)}`;
+  gui.addFineReliefControls(fine.scales, (s) => (globe.settings.fineScales = s));
   gui.addTimeControls(timeParams, daysPerYear(orbitParams), {
     rateChanged: (r) => (timeParams.rate = r),
     dayChanged: (d) => {
@@ -2044,6 +2054,9 @@ async function main(): Promise<void> {
       } else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
     } else if (intent.pressed.has('map')) setMode('map');
     if (intent.pressed.has('places') && !fair()) panel.toggle();
+    if (viewParams.mode !== 'walk') actionMenu.open = false;
+    else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
+    else if (intent.pressed.has('drawWeapon')) hero.toggleWeapon();
     // The orientation HUD (WP-2.100): H toggles it in both the walk and the free camera;
     // P copies the view block everywhere (below, in each mode's branch).
     if (intent.pressed.has('hud')) hud.toggle();

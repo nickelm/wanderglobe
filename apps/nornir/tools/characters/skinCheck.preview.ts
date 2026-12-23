@@ -42,7 +42,7 @@ const POSES: Record<string, readonly [string, number]> = {
   kneel: ['Fixing_Kneeling', 0.5],
   sit: ['Sitting_Idle_Loop', 0.5],
   roll: ['Roll', 0.45],
-  slash: ['Sword_Slash_A', 0.5],
+  slash: ['Sword_Cut', 0.5],
   chop: ['TwoHanded_Chop', 0.35],
   cheer: ['Cheer', 0.5],
   bow: ['Bow_Shot', 0.4],

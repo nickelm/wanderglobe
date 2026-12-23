@@ -10,7 +10,7 @@
  *   think that we don't need the strafe in touch mode and instead use the joystick to turn. And
  *   the finger drag on the screen turns the camera?"); A and D still sidestep on the keys.
  * - **Jump** (bottom right, the largest button), **Walk/Run** (toggles, amber while walking)
- *   and **Reset** (back to the start) above it.
+ *   **Reset** (back to the start) and **Emote** (the menu of actions) above it.
  * - **The view** (the input layer's `ViewGestures`): one finger dragged on the view orbits the
  *   camera round the character, sideways and up and down, without turning it, as the left mouse
  *   button does; once the character moves or turns, the camera eases back behind it. Two fingers
@@ -32,6 +32,7 @@ import { stickValue } from '../touchControls';
 /** What the controls hand the page each frame: the chase controls' part, and Reset. */
 export interface TouchIntent extends TouchSteer {
   reset: boolean;
+  actions: boolean;
   taps: { x: number; y: number }[];
 }
 
@@ -47,6 +48,7 @@ export class ProvingTouch {
     zoom: 0,
     jump: false,
     reset: false,
+    actions: false,
     run: true,
     orbiting: false,
     taps: [],
@@ -87,7 +89,8 @@ export class ProvingTouch {
       this.runButton.classList.toggle('active', !this.intent.run);
     });
     const jump = button('Jump', 'pg-jump', () => (this.intent.jump = true));
-    buttons.append(reset, this.runButton, jump);
+    const actions = button('Emote', 'pg-small', () => (this.intent.actions = true));
+    buttons.append(actions, reset, this.runButton, jump);
     this.el.append(stick, buttons);
     parent.appendChild(this.el);
 
@@ -161,7 +164,7 @@ export class ProvingTouch {
   take(): TouchIntent {
     const g = this.gestures.take();
     const out: TouchIntent = { ...this.intent, ...g, orbiting: this.gestures.orbiting };
-    this.intent.jump = this.intent.reset = false;
+    this.intent.jump = this.intent.reset = this.intent.actions = false;
     return out;
   }
 }

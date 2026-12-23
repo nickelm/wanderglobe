@@ -21,7 +21,7 @@ import { Vec3d } from '../../core/vec3d';
 import { highBandWeight } from '../edits/stack';
 import type { EditFn, TerrainEdits } from '../edits/terrainEdits';
 import { fineHigh } from '../fineRelief';
-import type { FineRelief, FineSampler } from '../fineRelief';
+import type { FineRelief, GroundBand } from '../fineRelief';
 import { capSpill } from '../gpu/tilePages';
 import type { TileData } from '../gpu/tileSynth';
 import { NO_LAKE_BELOW, PROFILE_GROUND_LEVEL, renderDetailNoise } from '../networks/fineGround';
@@ -250,20 +250,20 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const from: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const source = new Vec3d();
-  const cache = new FacetCache<{ data: TileData; facets: FacetTile }>();
+  const cache = new FacetCache<{ data: TileData; facets: FacetTile; band: number }>();
   const at: FacetVertex = { bed: 0, surface: 0 };
   const relief = opts.fineRelief ?? null;
   const spacing = ((Math.PI / 2) * R) / ((1 << MAX_TILE_LEVEL) * FACETS);
   const place: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const rise = { x: 0, y: 0 };
-  const sample0 = { h: 0, du: 0, dv: 0 };
+  const sample0 = { h: 0, du: 0, dv: 0, low: 0, lowU: 0, lowV: 0 };
 
   /** The unedited ground (layer 0's move taken) and the edits over it at `d`. */
   const height = (
     data: TileData,
     d: Readonly<Vec3d>,
     grade: EditFn | null,
-    band: FineSampler | null = null,
+    band: GroundBand | null = null,
   ): number => {
     edits?.source(d, source);
     const s = edits ? source : d;
@@ -273,6 +273,7 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
     const fine = data.key.level === PROFILE_GROUND_LEVEL;
     let h = drawnBaseHeightAt(data, own, s, R, fine ? octaves : none, noise);
     let b = 0;
+    let low = 0;
     if (band && h > 0) {
       // The band as the meshes' sampler reads it: the data where layer 0 moved the ground from,
       // the calm and the wind at the place itself.
@@ -282,12 +283,13 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
       dataGradient(data, fx, fy, rise);
       directionToCubeFace(d, place);
       const h0 = dataHeight(data, fx, fy);
-      b = band.at(fx, fy, s, h0, rise.x, rise.y, place.u, place.v, spacing, sample0).h;
+      b = band.at(fx, fy, s, h0, rise.x, rise.y, place.u, place.v, sample0).h;
+      low = sample0.low;
     }
-    h += b;
+    h += b + low;
     if (!grade) return h;
     let hi = fineHigh(b);
-    if (fine && h - b > 0 && high.length > 0) {
+    if (fine && h - b - low > 0 && high.length > 0) {
       const base = drawnBaseHeightAt(data, own, s, R, none, noise);
       for (const o of high)
         hi += o.weight * (drawnBaseHeightAt(data, own, s, R, o.octave, noise) - base);
@@ -317,18 +319,20 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
   const facetsOf = (data: TileData): FacetTile => {
     const t = keyAt(MAX_TILE_LEVEL);
     const k = FacetCache.key(t.face, t.x, t.y);
-    const e = cache.get(k, (c) => c.data === data);
+    // The band's scales may have changed since (D-895).
+    const version = relief?.version ?? 0;
+    const e = cache.get(k, (c) => c.data === data && c.band === version);
     if (e) return e.facets;
     const grade = edits?.forTile(t) ?? null;
     const scale = 2 ** (data.key.level - t.level);
     const ox = t.x * TILE_TEXELS * scale - data.key.x * TILE_TEXELS;
     const oy = t.y * TILE_TEXELS * scale - data.key.y * TILE_TEXELS;
-    const band = relief?.sampler(data, t) ?? null;
+    const band = relief?.reader(data, t, MAX_TILE_LEVEL, spacing) ?? null;
     const facets = new FacetTile(t, (d, sx, sy, out) => {
       out.bed = height(data, d, grade, band);
       out.surface = Math.max(0, out.bed, lakeAt(data, ox + sx * scale, oy + sy * scale) ?? 0);
     });
-    return cache.set(k, { data, facets }).facets;
+    return cache.set(k, { data, facets, band: version }).facets;
   };
 
   return {

@@ -9,6 +9,7 @@ Nornir owns the deployed site (D-684): `index.html` (the shell), `viewer.html` a
 ```
 index.html viewer.html effects.html   the site's pages
 proving.html                          the proving ground's page (no world)
+gallery.html                          the character gallery and the crowd bench (no world, P-051)
 vite.config.ts                        the site's build at /wanderglobe/, and this workspace's tests
 src/app/                              the shell: main, the walk's ground (walkGround.ts), the trouble log's file (troubleReport.ts), start and build screens, HUD, weather line, time and
                                       touch controls, debug panel, input, the free camera, the places panel;

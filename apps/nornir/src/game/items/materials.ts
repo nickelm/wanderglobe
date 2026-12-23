@@ -39,41 +39,41 @@ const TABLE: Readonly<
   Record<MaterialKind, readonly (readonly [string, string, string, string])[]>
 > = {
   cloth: [
-    ['undyed', 'Undyed', 'Linen', '#c9bda3'],
-    ['chalk', 'Chalk', 'Linen', '#dad3c3'],
-    ['madder', 'Madder', 'Wool', '#97493f'],
-    ['rust', 'Rust', 'Wool', '#a5674a'],
-    ['ochre', 'Ochre', 'Wool', '#b8955a'],
-    ['moss', 'Moss', 'Wool', '#6f7a4c'],
-    ['pine', 'Pine', 'Wool', '#47604f'],
-    ['woad', 'Woad', 'Wool', '#4d6a86'],
-    ['dusk', 'Dusk', 'Linen', '#5f5a7d'],
-    ['heather', 'Heather', 'Wool', '#866a85'],
-    ['slate', 'Slate', 'Wool', '#626b73'],
-    ['soot', 'Soot', 'Wool', '#413f42'],
+    ['undyed', 'Undyed', 'Linen', '#c0ae8b'],
+    ['chalk', 'Chalk', 'Linen', '#d6c9ae'],
+    ['madder', 'Madder', 'Wool', '#8c372d'],
+    ['rust', 'Rust', 'Wool', '#9a5532'],
+    ['ochre', 'Ochre', 'Wool', '#ad8745'],
+    ['moss', 'Moss', 'Wool', '#626d3b'],
+    ['pine', 'Pine', 'Wool', '#365443'],
+    ['woad', 'Woad', 'Wool', '#355c82'],
+    ['dusk', 'Dusk', 'Linen', '#4e4a77'],
+    ['heather', 'Heather', 'Wool', '#785179'],
+    ['slate', 'Slate', 'Wool', '#55606a'],
+    ['soot', 'Soot', 'Wool', '#383639'],
   ],
   leather: [
-    ['tan', 'Tan', 'Leather', '#a27c56'],
-    ['chestnut', 'Chestnut', 'Leather', '#7b5038'],
-    ['umber', 'Umber', 'Leather', '#5b4535'],
-    ['grey', 'Grey', 'Leather', '#77716a'],
-    ['black', 'Black', 'Leather', '#3d3936'],
-    ['oxblood', 'Oxblood', 'Leather', '#6b3e38'],
+    ['tan', 'Tan', 'Leather', '#96693f'],
+    ['chestnut', 'Chestnut', 'Leather', '#6f432c'],
+    ['umber', 'Umber', 'Leather', '#523b2c'],
+    ['grey', 'Grey', 'Leather', '#6b655d'],
+    ['black', 'Black', 'Leather', '#35312f'],
+    ['oxblood', 'Oxblood', 'Leather', '#63312b'],
   ],
   metal: [
-    ['iron', 'Iron', 'Iron', '#7d7f82'],
-    ['steel', 'Steel', 'Steel', '#a3a9ae'],
-    ['darkIron', 'Dark Iron', 'Iron', '#55575c'],
-    ['bronze', 'Bronze', 'Bronze', '#94744c'],
-    ['copper', 'Copper', 'Copper', '#a5714f'],
-    ['silver', 'Silver', 'Silver', '#c2c4c1'],
-    ['gold', 'Gold', 'Gold', '#c0a05c'],
+    ['iron', 'Iron', 'Iron', '#6c6d6f'],
+    ['steel', 'Steel', 'Steel', '#8e959b'],
+    ['darkIron', 'Dark Iron', 'Iron', '#48494e'],
+    ['bronze', 'Bronze', 'Bronze', '#8c683c'],
+    ['copper', 'Copper', 'Copper', '#87502f'],
+    ['silver', 'Silver', 'Silver', '#b3b6b5'],
+    ['gold', 'Gold', 'Gold', '#b08d4a'],
   ],
   wood: [
-    ['oak', 'Oak', 'Oak', '#8f7150'],
-    ['ash', 'Ash', 'Ash', '#b7a07c'],
-    ['yew', 'Yew', 'Yew', '#9a6447'],
-    ['pine', 'Pine', 'Pine', '#ab8a5f'],
+    ['oak', 'Oak', 'Oak', '#7e5f3e'],
+    ['ash', 'Ash', 'Ash', '#957d56'],
+    ['yew', 'Yew', 'Yew', '#7d5131'],
+    ['pine', 'Pine', 'Pine', '#957347'],
     ['bogOak', 'Bog Oak', 'Oak', '#4d4138'],
   ],
   bone: [
@@ -135,9 +135,9 @@ export function mixHex(a: string, b: string, t: number): string {
 export const WEAR_TREATMENT: Readonly<
   Record<MaterialKind, { toward: string; amount: number; roughen: number }>
 > = {
-  // Cloth fades to dust, leather greys, metal browns with rust, wood silvers, bone yellows.
-  cloth: { toward: '#a59d8c', amount: 0.45, roughen: 0.05 },
-  leather: { toward: '#8f8373', amount: 0.4, roughen: 0.15 },
+  // Cloth and leather take the color of the road (a red that only paled would be pink), metal browns with rust, wood silvers, bone yellows.
+  cloth: { toward: '#6f6450', amount: 0.42, roughen: 0.05 },
+  leather: { toward: '#6d5f4d', amount: 0.4, roughen: 0.15 },
   metal: { toward: '#6f5846', amount: 0.5, roughen: 0.35 },
   wood: { toward: '#8d8779', amount: 0.45, roughen: 0.1 },
   bone: { toward: '#a08e69', amount: 0.35, roughen: 0.15 },
@@ -150,22 +150,32 @@ export interface TrimTreatment {
   channel: DyeChannel | null;
   /** How far the edge goes from the primary color to the channel's (0..1). */
   strength: number;
-  /** The edge's width on the piece (m). */
+  /** Where it begins, from the edge, and how wide it is (m). */
+  inset: number;
   width: number;
   /** How often the pattern repeats along the edge (m); 0 for an unbroken band. */
   repeat: number;
+  /** What is drawn at each repeat. */
+  figure: 'band' | 'dash' | 'dot' | 'wave' | 'rune';
   /** The word a name uses. */
   word: string;
 }
 
+const trim = (
+  word: string,
+  figure: TrimTreatment['figure'],
+  channel: DyeChannel | null,
+  [strength, inset, width, repeat]: readonly [number, number, number, number],
+): TrimTreatment => ({ word, figure, channel, strength, inset, width, repeat });
+
 /** The trims, plainest first. */
 export const TRIMS: Readonly<Record<TrimId, TrimTreatment>> = {
-  none: { channel: null, strength: 0, width: 0, repeat: 0, word: '' },
-  stitched: { channel: 'secondary', strength: 0.7, width: 0.008, repeat: 0.02, word: 'Stitched' },
-  banded: { channel: 'secondary', strength: 0.9, width: 0.025, repeat: 0, word: 'Banded' },
-  studded: { channel: 'metal', strength: 1, width: 0.012, repeat: 0.04, word: 'Studded' },
-  filigree: { channel: 'metal', strength: 1, width: 0.02, repeat: 0.09, word: 'Chased' },
-  runed: { channel: 'accent', strength: 1, width: 0.03, repeat: 0.06, word: 'Runed' },
+  none: trim('', 'band', null, [0, 0, 0, 0]),
+  stitched: trim('Stitched', 'dash', 'accent', [0.9, 0.012, 0.011, 0.04]),
+  banded: trim('Banded', 'band', 'accent', [0.95, 0, 0.026, 0]),
+  studded: trim('Studded', 'dot', 'metal', [1, 0.006, 0.026, 0.055]),
+  filigree: trim('Chased', 'wave', 'metal', [1, 0.004, 0.044, 0.1]),
+  runed: trim('Runed', 'rune', 'accent', [1, 0.006, 0.044, 0.046]),
 };
 
 /** A color ready to draw. */
@@ -218,8 +228,14 @@ export function itemPalette(item: Pick<Item, 'materials' | 'wear' | 'trim'>): It
   };
 }
 
-/** The materials a style prefers, by stuff: the first of each is its signature. */
+/**
+ * The materials a style prefers, by stuff, each in a place of its own: the cloths are `CLOTHS`
+ * (its color, a light one, a dark one and one that stands against them), the leathers its main
+ * and its second, the metals the one it forges and the one it fits. Of the others the first is
+ * its signature.
+ */
 export type StylePalette = Record<MaterialKind, string[]>;
+export const CLOTHS = ['main', 'light', 'dark', 'accent'] as const;
 
 /**
  * How a people's or a faction's gear looks. A culture gives cut and habit, a faction its colors;
@@ -242,7 +258,7 @@ export interface GearStyle {
 export type CultureStyle = GearStyle & { kind: 'culture' };
 export type FactionStyle = GearStyle & { kind: 'faction' };
 
-/** Two or three distinct picks of a list. */
+/** Distinct picks of a list. */
 function pickSome(r: Rng, from: readonly string[], n: number): string[] {
   const left = [...from];
   const out: string[] = [];
@@ -250,7 +266,34 @@ function pickSome(r: Rng, from: readonly string[], n: number): string[] {
   return out;
 }
 
-/** A style invented from the world's seed and an id: a stub until the history writes them. */
+/**
+ * Cloths that look well together, in the order of `CLOTHS`. A draw of four would seldom: what makes
+ * a people's dress its own is one color worn in the same place by all of them.
+ */
+const SCHEMES: readonly string[] = [
+  'madder undyed soot ochre',
+  'madder chalk slate woad',
+  'rust undyed pine ochre',
+  'rust chalk soot woad',
+  'ochre undyed soot madder',
+  'ochre chalk pine rust',
+  'moss undyed soot rust',
+  'moss chalk slate ochre',
+  'pine undyed soot ochre',
+  'pine chalk slate madder',
+  'woad undyed soot ochre',
+  'woad chalk slate rust',
+  'dusk undyed soot ochre',
+  'dusk chalk slate heather',
+  'heather undyed slate moss',
+  'heather chalk soot ochre',
+  'slate chalk soot madder',
+  'soot undyed slate madder',
+];
+/** The metals a suit and a blade are forged of, and those its fittings may be of. */
+const FORGED = ['metal.iron', 'metal.steel', 'metal.darkIron', 'metal.bronze'] as const;
+const FITTED = ['metal.bronze', 'metal.copper', 'metal.silver', 'metal.gold'] as const;
+
 export function deriveStyle(seed: WorldSeed, id: string, kind?: 'culture'): CultureStyle;
 export function deriveStyle(seed: WorldSeed, id: string, kind: 'faction'): FactionStyle;
 export function deriveStyle(
@@ -259,14 +302,21 @@ export function deriveStyle(
   kind: 'culture' | 'faction' = 'culture',
 ): GearStyle {
   const r = rng(seed, 'nornir-gear').fork(`style/${kind}/${id}`);
-  const palette = Object.fromEntries(
-    MATERIAL_KINDS.map((k) => [
-      k,
-      pickSome(r.fork(`palette/${k}`), materialsOf(k), k === 'cloth' ? 3 : 2),
-    ]),
-  ) as StylePalette;
-  // A suit needs one metal that can carry it, whatever the fittings are.
-  if (palette.metal.every((m) => FITTING_METALS.includes(m))) palette.metal.push('metal.iron');
+  const two = (k: MaterialKind) => pickSome(r.fork(`palette/${k}`), materialsOf(k), 2);
+  const m = r.fork('palette/metal');
+  const forged = m.pick(FORGED);
+  const palette: StylePalette = {
+    cloth: r
+      .fork('palette/cloth')
+      .pick(SCHEMES)
+      .split(' ')
+      .map((c) => `cloth.${c}`),
+    leather: two('leather'),
+    metal: [forged, m.pick(FITTED.filter((x) => x !== forged))],
+    wood: two('wood'),
+    bone: two('bone'),
+    gem: two('gem'),
+  };
   const w = r.fork('weights');
   return {
     v: STYLE_VERSION,

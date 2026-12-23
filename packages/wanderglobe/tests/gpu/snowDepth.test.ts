@@ -28,6 +28,8 @@ type V4 = Node<'vec4'>;
 /** Sample points: four vec4s each (dir + distance, normal + height, wrapped + settled, climate) and the albedo + road gap. */
 function samples(n: number): SnowDepthPoint[] {
   const r = rng(1983, 'snow-depth-test');
+  // The hollows (WP-2.15a) from a stream of their own, so the other samples stay as they were.
+  const lie = rng(1983, 'snow-depth-hollows');
   const out: SnowDepthPoint[] = [];
   for (let k = 0; k < n; k++) {
     // A direction anywhere, mostly at high latitudes where it is cold.
@@ -70,6 +72,7 @@ function samples(n: number): SnowDepthPoint[] {
         r.nextFloat() * 1500,
       ],
       settled,
+      hollow: lie.nextFloat() * 2 - 1,
       roadGap: () => gap,
     });
   }
@@ -112,7 +115,7 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
       data.set([p.dir.x, p.dir.y, p.dir.z, p.height], o + 4);
       data.set([p.normal.x, p.normal.y, p.normal.z, p.settled], o + 8);
       data.set([p.wrapped[0]!, p.wrapped[1]!, p.wrapped[2]!, p.roadGap!()], o + 12);
-      data.set([p.albedo[0]!, p.albedo[1]!, p.albedo[2]!, 0], o + 16);
+      data.set([p.albedo[0]!, p.albedo[1]!, p.albedo[2]!, p.hollow!], o + 16);
     });
     const climate = new Float32Array(n * 4);
     pts.forEach((p, k) => climate.set(Array.from(p.climate), k * 4));
@@ -137,6 +140,7 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
           wrapped: w.xyz as V3,
           climate: clim.element(instanceIndex) as unknown as V4,
           settled: c.w as F,
+          hollow: e.w as F,
           roadGap: () => w.w as F,
         }),
       );
@@ -158,6 +162,7 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
         distance: Math.hypot(f(p.distance * 0.6), f(p.distance * 0.8)),
         height: f(p.height),
         settled: f(p.settled),
+        hollow: f(p.hollow!),
         dir: { x: f(p.dir.x), y: f(p.dir.y), z: f(p.dir.z) },
         normal: { x: f(p.normal.x), y: f(p.normal.y), z: f(p.normal.z) },
         wrapped: Array.from(p.wrapped, f),

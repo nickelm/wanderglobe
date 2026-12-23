@@ -50,6 +50,8 @@ export const LOCOMOTION_TUNING = {
   /** Between a walk's own speed and a run's, the share of the way where the body breaks into one. */
   breakFrom: 0.42,
   breakTo: 0.58,
+  /** How much sooner it does so going sideways, where a quick walk crosses the feet. */
+  breakSideways: 0.12,
   /** Turning on the spot starts to step at this rate (rad/s). */
   turnFrom: 0.35,
   /** How much of a walk a turn without its own clip borrows, at most. */
@@ -148,14 +150,21 @@ export class Locomotion {
   moving = 0;
   /** Whether the clips play backward; a change is a jump the caller smooths. */
   reversed = false;
+  /** The share of the blend that went over to other clips in the last `solve`, 0 to 1. */
+  changed = 0;
   /** Whether a footfall fell in the last `advance`. */
   leftFootfall = false;
   rightFootfall = false;
   private readonly slots: (GaitSlots | null)[];
   /** Whether any gait has a clip. */
   private readonly steps: boolean;
+  /** The slowest gait's steps ahead: what a turn on the spot plays without clips of its own. */
+  private readonly onSpot: AnimClip | undefined;
   /** The one direction slot a hard edge holds on to, so it does not flutter. */
   private held = 0;
+  /** The blend before the last `solve`; the first `had` are live. */
+  private readonly before: BlendEntry[];
+  private had = 0;
 
   constructor(
     readonly clips: LocomotionClips,
@@ -164,13 +173,17 @@ export class Locomotion {
   ) {
     this.slots = layOut(clips);
     this.steps = this.slots.some((s) => s !== null);
-    this.entries = Array.from({ length: 8 }, () => ({
-      clip: clips.idle,
-      weight: 0,
-      reverse: false,
-      yaw: 0,
-      clock: 'idle' as const,
-    }));
+    this.onSpot = this.slots.find((s) => s !== null)?.[0].clip;
+    const eight = (): BlendEntry[] =>
+      Array.from({ length: 8 }, () => ({
+        clip: clips.idle,
+        weight: 0,
+        reverse: false,
+        yaw: 0,
+        clock: 'idle',
+      }));
+    this.entries = eight();
+    this.before = eight();
   }
 
   /** The speed of a gait toward `angle` (rad, clockwise from forward), or 0 without the gait. */
@@ -188,6 +201,24 @@ export class Locomotion {
    * weights add up to 1.
    */
   solve(forward: number, right: number, turnRate = 0): void {
+    for (let k = 0; k < this.count; k++) Object.assign(this.before[k], this.entries[k]);
+    this.had = this.count;
+    this.blend(forward, right, turnRate);
+    // What each clip has now and had not before.
+    let gained = 0;
+    for (let k = 0; k < this.count; k++) {
+      const e = this.entries[k];
+      let was = 0;
+      for (let n = 0; n < this.had; n++) {
+        const b = this.before[n];
+        if (b.clip === e.clip && b.reverse === e.reverse && b.clock === e.clock) was += b.weight;
+      }
+      gained += Math.max(0, e.weight - was);
+    }
+    this.changed = this.had > 0 ? gained : 0;
+  }
+
+  private blend(forward: number, right: number, turnRate: number): void {
     const T = LOCOMOTION_TUNING;
     this.count = 0;
     const speed = flatLength(forward, right);
@@ -217,7 +248,10 @@ export class Locomotion {
     let up = hi >= 0 && speed > vLo ? (speed - vLo) / (vHi - vLo) : 0;
     // A walk mixed with a run has no footfall of its own: a body whose pace lies between them,
     // one with short legs, does the nearer one faster or slower.
-    if (lo < RUNS && hi >= RUNS) up = smoothstep(T.breakFrom, T.breakTo, up);
+    if (lo < RUNS && hi >= RUNS) {
+      const sooner = T.breakSideways * Math.abs(right / speed);
+      up = smoothstep(T.breakFrom - sooner, T.breakTo - sooner, up);
+    }
     // Under the slowest gait at its slowest rate, the idle takes the rest of the stride away.
     const step = Math.min(1, speed / (vLo * T.minRate));
     this.moving = step;
@@ -272,8 +306,7 @@ export class Locomotion {
     let w = 0;
     if (turn > T.turnFrom) {
       const own = turnRate > 0 ? this.clips.turnRight : this.clips.turnLeft;
-      const walk = this.slots.find((s) => s !== null)?.[0].clip;
-      const clip = own ?? walk;
+      const clip = own ?? this.onSpot;
       if (clip) {
         w = clamp((turn - T.turnFrom) / 1, 0, 1) * (own ? 1 : T.turnStep);
         this.moving = w;

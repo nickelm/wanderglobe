@@ -105,7 +105,7 @@ export const STARTING_SETS: readonly StartingSet[] = [
       {
         type: 'cloak',
         parts: ['nornir.cloak', 'clasp.toggle'],
-        dyes: { primary: 'second', secondary: 'main', accent: 'bone.antler' },
+        dyes: { primary: 'second', secondary: 'main', accent: 'cloth.undyed' },
       },
     ],
   },

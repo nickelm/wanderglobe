@@ -87,6 +87,11 @@ body {
   min-height: 28px;
 }
 
+.pg-wolves button.active {
+  color: #ffb347;
+  border-color: #ffb347;
+}
+
 .pg-wolves button:active {
   background: rgb(255 179 71 / 0.35);
 }

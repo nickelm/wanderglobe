@@ -24,7 +24,7 @@ it('draws the authored clips', async () => {
     if (/TwoHanded|_Back$/.test(name) && !/Walk|Run|Hit/.test(name))
       return [held('greatsword', grip.r)];
     if (/Staff/.test(name)) return [held('staff', grip.r)];
-    if (/_Hip|Sword/.test(name)) return [held('sword', grip.r)];
+    if (/_Hip|Sword|Shield|Focus/.test(name)) return [held('sword', grip.r)];
     if (/Bow/.test(name) && name !== 'Bow_Emote') return [held('bow', grip.l)];
     return [];
   };

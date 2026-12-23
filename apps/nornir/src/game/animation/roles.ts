@@ -5,7 +5,7 @@
  */
 import { DIRECTIONS, GAITS } from './blendspace';
 import type { Direction, Gait, LocomotionClips } from './blendspace';
-import { restClip } from './clip';
+import { partOf, restClip } from './clip';
 import type { AnimClip, GroundVelocity } from './clip';
 import type { Rig } from './rig';
 
@@ -13,18 +13,29 @@ export const WEAPON_CLASSES = ['unarmed', 'oneHanded', 'twoHanded', 'bow', 'staf
 /** How a weapon is held, as far as the clips care. */
 export type AnimWeaponClass = (typeof WEAPON_CLASSES)[number];
 
-export const EMOTES = ['wave', 'cheer', 'bow', 'dance', 'point'] as const;
+/** What the left hand has beside a one-handed weapon: a shield on the arm, or a tome or an orb. */
+export const OFF_HANDS = ['none', 'shield', 'focus'] as const;
+export type AnimOffHand = (typeof OFF_HANDS)[number];
+
+export const EMOTES = ['wave', 'cheer', 'bow', 'dance', 'point', 'shrug', 'no', 'laugh'] as const;
 export type Emote = (typeof EMOTES)[number];
 
-/** What a character does with its hands and body outside a fight. */
-export const LIFE_ACTIONS = ['rest', 'gather', 'loot', 'open', 'talk1', 'talk2'] as const;
+/** What a character does with its hands and body outside a fight; `open` a chest's lid. */
+export const LIFE_ACTIONS = ['gather', 'loot', 'open', 'door', 'talk1', 'talk2'] as const;
 export type LifeAction = (typeof LIFE_ACTIONS)[number];
+
+/** How a character takes its rest: `sit` on a seat, on the ground, or laid down on its back. */
+export const POSTURES = ['sit', 'ground', 'lying'] as const;
+export type Posture = (typeof POSTURES)[number];
 
 export const HIT_SIDES = ['front', 'back', 'left', 'right'] as const;
 /** Where a blow came from. */
 export type HitSide = (typeof HIT_SIDES)[number];
 
 export type AttackVariant = 1 | 2 | 3;
+export type CastPhase = 'start' | 'loop' | 'release';
+/** What casts another way than with the empty left hand. */
+export type CastHold = 'staff' | 'blade' | 'bow';
 
 export type ClipRole =
   | 'locomotion.idle'
@@ -39,17 +50,15 @@ export type ClipRole =
   | 'swim.forward'
   | 'slide'
   | `${'ready' | 'block' | 'draw' | 'sheathe'}.${AnimWeaponClass}`
+  | `${'ready' | 'block'}.${Exclude<AnimOffHand, 'none'>}`
   | `attack.${AnimWeaponClass}.${AttackVariant}`
-  | 'cast.start'
-  | 'cast.loop'
-  | 'cast.release'
+  | `cast.${CastPhase}`
+  | `cast.${CastHold}.${CastPhase}`
   | `hit.${HitSide}`
   | 'stun'
   | 'death'
   | 'revive'
-  | 'sit.down'
-  | 'sit.loop'
-  | 'sit.up'
+  | `${Posture}.${'down' | 'loop' | 'up'}`
   | `life.${LifeAction}`
   | `emote.${Emote}`;
 
@@ -112,9 +121,21 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
       spec(`sheathe.${w}`, false, other('sheathe'), true),
     ];
   }),
+  // With a shield or a focus the left arm has a pose of its own; the rest is the weapon's.
+  spec('ready.shield', true, ['ready.oneHanded']),
+  spec('ready.focus', true, ['ready.oneHanded']),
+  spec('block.shield', true, ['block.oneHanded'], true),
+  spec('block.focus', true, ['block.oneHanded'], true),
+  // A spell leaves the empty left hand. One that has a bow, a shield or half a haft in it
+  // leaves it to the right one, or to the blade there; a staff throws it from its end.
   spec('cast.start', false, ['cast.loop']),
   spec('cast.loop', true, ['ready.staff']),
   spec('cast.release', false, ['attack.unarmed.1']),
+  ...(['staff', 'blade', 'bow'] as const).flatMap((h): RoleSpec[] => [
+    spec(`cast.${h}.start`, false, ['cast.start']),
+    spec(`cast.${h}.loop`, true, ['cast.loop']),
+    spec(`cast.${h}.release`, false, ['cast.release']),
+  ]),
   spec('hit.front', false, [], true),
   spec('hit.back', false, ['hit.front'], true),
   spec('hit.left', false, ['hit.front'], true),
@@ -122,13 +143,15 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
   spec('stun', true, [idle]),
   spec('death', false),
   spec('revive', false, ['sit.up'], true),
-  spec('sit.down', false, ['sit.loop']),
-  spec('sit.loop', true, [idle]),
-  spec('sit.up', false, [], true),
-  spec('life.rest', true, ['sit.loop']),
-  spec('life.gather', true, ['life.loot']),
+  ...POSTURES.flatMap((p): RoleSpec[] => [
+    spec(`${p}.down`, false, [`${p}.loop`]),
+    spec(`${p}.loop`, true, p === 'sit' ? [idle] : ['sit.loop']),
+    spec(`${p}.up`, false, [], true),
+  ]),
+  spec('life.gather', false, ['life.loot']),
   spec('life.loot', false, ['life.open', 'life.gather']),
   spec('life.open', false, ['attack.unarmed.1']),
+  spec('life.door', false, ['life.open']),
   spec('life.talk1', true, [idle]),
   spec('life.talk2', true, ['life.talk1']),
   spec('emote.wave', false, ['emote.point'], true),
@@ -136,6 +159,9 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
   spec('emote.bow', false, ['emote.wave'], true),
   spec('emote.dance', true, ['emote.cheer'], true),
   spec('emote.point', false, ['emote.wave'], true),
+  spec('emote.shrug', false, ['emote.no'], true),
+  spec('emote.no', false, [], true),
+  spec('emote.laugh', false, ['emote.cheer'], true),
 ];
 
 const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));
@@ -146,6 +172,13 @@ export interface ClipMapping {
   /** Seconds into the clip. */
   impact?: number;
   release?: number;
+  pick?: number;
+  nock?: number;
+  hold?: [number, number];
+  /** Only this part of the clip (s), and backward; the moments above are in the part. */
+  from?: number;
+  to?: number;
+  reverse?: boolean;
   /** m/s in model space, where the import could not read it. */
   speed?: GroundVelocity;
 }
@@ -229,18 +262,25 @@ export class ClipSet {
   }
 }
 
-function withFacts(clip: AnimClip, m: ClipMapping, loop: boolean): AnimClip {
+function withFacts(whole: AnimClip, m: ClipMapping, loop: boolean): AnimClip {
+  const part = m.from !== undefined || m.to !== undefined || m.reverse === true;
+  const clip = part ? partOf(whole, m) : whole;
   // A loop in a one-shot's role plays once: a death must not start over.
   const once = clip.loop && !loop;
-  if (!once && m.impact === undefined && m.release === undefined && !m.speed) return clip;
+  const { impact, release, pick, nock, hold } = m;
+  const told = [impact, release, pick, nock, hold].some((v) => v !== undefined);
+  if (!once && !told && !m.speed) return clip;
   return {
     ...clip,
     loop: clip.loop && loop,
     speed: m.speed ?? clip.speed,
     markers: {
       ...clip.markers,
-      impact: m.impact ?? clip.markers.impact,
-      release: m.release ?? clip.markers.release,
+      impact: impact ?? clip.markers.impact,
+      release: release ?? clip.markers.release,
+      ...(pick === undefined ? {} : { pick }),
+      ...(nock === undefined ? {} : { nock }),
+      ...(hold ? { hold } : {}),
     },
   };
 }

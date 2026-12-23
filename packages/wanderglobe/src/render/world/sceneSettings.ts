@@ -27,10 +27,16 @@ import { GROUND_PROFILE } from '../../profiles/ground';
 import type { EngineProfile } from '../../profiles/profile';
 import { CROWN_SPACING, OPEN_SPACING } from './forest/forestLayer';
 import type { SceneLayers } from './sceneLayers';
+import { FINE_SCALE_ONE } from '../../world/fineRelief';
+import type { FineRelief, FineScales } from '../../world/fineRelief';
 
 /** The scene's parts the settings reach. */
 interface SettingsHost {
-  readonly terrain: { readonly land: { readonly forestFloor: { value: number } } };
+  readonly terrain: {
+    readonly land: { readonly forestFloor: { value: number } };
+    scaleFineRelief(s: Partial<FineScales>): boolean;
+    readonly currentWorld: { readonly fineRelief?: FineRelief } | null;
+  };
   readonly objectShadows: ObjectShadow;
 }
 
@@ -103,6 +109,18 @@ export class WorldSceneSettings {
    */
   set objectShadows(spec: string | null) {
     setObjectShadows(this.host.objectShadows, spec);
+  }
+
+  /**
+   * The fine relief's scales (WP-2.15a, D-895; `?fineScale=`): the whole band's and each kind's,
+   * 0 to 3, 1 as tuned; a set of some leaves the others. They scale the world's ground, drawn or
+   * walked on; the meshes and all that stands on them build again.
+   */
+  get fineScales(): FineScales {
+    return this.host.terrain.currentWorld?.fineRelief?.scales ?? FINE_SCALE_ONE;
+  }
+  set fineScales(s: Partial<FineScales>) {
+    if (this.host.terrain.scaleFineRelief(s)) this.sceneLayers?.regrow();
   }
 
   /** The finest level the render detail's octaves reach (D-175; 9 by default, 12 down to 6 m). */

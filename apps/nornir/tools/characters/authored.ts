@@ -1,6 +1,6 @@
 /**
  * The clips the free libraries do not have, made in code (P-051): bow, staff and two-handed
- * fighting, drawing and sheathing, blocks, a stun, sideways and backward steps, turning on the
+ * fighting, drawing, blocks, a staff's spells, a stun, sideways and backward steps, turning on the
  * spot, and a few emotes. Poses are given as a person would describe them (authoredPose.ts).
  *
  * What is held where: a sword, a two-handed weapon and a staff hang in the right hand by its
@@ -38,10 +38,11 @@ const TWO: Stance = {
   hipsTurn: [-14, 4, 0],
   chest: [-8, 6, 0],
   head: [0, 4, 0],
-  grip: [-0.08, 1.04, 0.35],
-  haft: [0.06, 0.92, 0.38],
-  elbowR: [-0.8, -0.7, -0.4],
-  elbowL: [0.8, -0.8, -0.1],
+  // The head of it over the right shoulder, clear of the face however large it is.
+  grip: [-0.16, 1.03, 0.31],
+  haft: [-0.52, 0.84, 0.1],
+  elbowR: [-0.9, -0.6, -0.5],
+  elbowL: [0.7, -0.8, 0.1],
 };
 
 const STAFF: Stance = {
@@ -465,6 +466,72 @@ export function authorClips(lib: Library): Authored {
       home(1.2),
     ]),
   });
+  // The lower end swung up and forward, the left hand leading.
+  make({
+    name: 'Staff_Rise',
+    seconds: 1.2,
+    base: idle,
+    impact: 0.52,
+    tracks: swing(STAFF, OFFHAND.staff, [
+      home(0),
+      {
+        t: 0.34,
+        hips: [0.02, -0.13, -0.05],
+        hipsTurn: [6, 6, 0],
+        chest: [16, 10, 2],
+        grip: [-0.16, 1.22, 0.46],
+        haft: [-0.42, 0.72, 0.55],
+        elbowR: [-1, -0.4, 0],
+        elbowL: [0.9, -0.2, -0.8],
+      },
+      {
+        t: 0.46,
+        hips: [0, -0.12, 0.05],
+        hipsTurn: [-10, 4, 0],
+        chest: [-6, 6, 0],
+        grip: [-0.2, 1.24, 0.36],
+        haft: [-0.3, 0.95, -0.1],
+        elbowR: [-1, -0.2, -0.3],
+        elbowL: [0.9, -0.6, 0],
+        footL: [0.01, 0.03, 0.08],
+      },
+      {
+        t: 0.52,
+        hips: [-0.01, -0.1, 0.08],
+        hipsTurn: [-24, 2, 0],
+        chest: [-24, 2, -2],
+        grip: [-0.22, 1.3, 0.24],
+        haft: [-0.24, 0.42, -0.86],
+        elbowR: [-1, 0, -0.5],
+        elbowL: [0.8, -0.7, 0.2],
+        footL: [0.02, 0, 0.13],
+      },
+      {
+        t: 0.62,
+        hips: [-0.01, -0.09, 0.08],
+        hipsTurn: [-30, 0, 0],
+        chest: [-32, -4, -3],
+        grip: [-0.22, 1.36, 0.2],
+        haft: [-0.24, 0.05, -0.95],
+        elbowR: [-1, 0.1, -0.5],
+        elbowL: [0.8, -0.8, 0.2],
+        footL: [0.02, 0, 0.13],
+      },
+      {
+        t: 0.8,
+        hips: [-0.01, -0.08, 0.06],
+        hipsTurn: [-27, 1, 0],
+        chest: [-26, -1, -2],
+        grip: [-0.22, 1.33, 0.24],
+        haft: [-0.3, 0.4, -0.8],
+        elbowR: [-1, 0, -0.5],
+        elbowL: [0.8, -0.8, 0.1],
+        footL: [0.02, 0, 0.13],
+      },
+      { t: 1.06, footL: [0.01, 0.04, 0.05] },
+      home(1.2),
+    ]),
+  });
   ready(
     'Staff_Block',
     swing({ ...STAFF, chest: [4, -2, 0], hips: [0, -0.12, -0.03], hipsTurn: [-8, 0, 0] }, -0.44, [
@@ -479,19 +546,20 @@ export function authorClips(lib: Library): Authored {
   );
 
   // --- Bow ----------------------------------------------------------------------------------
+  // An arrow lies on the string and two fingers of the right hand with it.
   const bowHome = {
-    hips: [0, -0.04, 0],
-    hipsTurn: [-24, 2, 0],
-    chest: [-14, 3, 0],
-    head: [4, 3, 0],
-    gripL: [0.2, 1.08, 0.38],
-    haftL: [-0.62, 0.74, 0.25],
-    palmL: [-0.2, -0.3, 1],
-    elbowL: [1, -0.5, -0.4],
-    gripR: [-0.08, 1.08, 0.2],
-    haftR: [0.35, 0.85, 0.35],
-    elbowR: [-0.9, -0.7, -0.5],
-    fistR: [0.75],
+    hips: [0, -0.05, 0],
+    hipsTurn: [-26, 2, 0],
+    chest: [-16, 4, 0],
+    head: [2, 2, 0],
+    gripL: [0.12, 1.1, 0.46],
+    haftL: [0.42, 0.9, 0.08],
+    palmL: [-0.1, -0.15, 1],
+    elbowL: [1, -0.6, -0.3],
+    gripR: [-0.02, 1.1, 0.26],
+    haftR: [0.5, 0.85, 0.1],
+    elbowR: [-0.9, -0.6, -0.5],
+    fistR: [0.85],
   };
   type Bow = { [K in keyof typeof bowHome]: number[] };
   const bow = (moments: readonly (Partial<Bow> & { t: number })[]): Tracks => {
@@ -500,64 +568,166 @@ export function authorClips(lib: Library): Authored {
       out[c] = moments.map((m) => [m.t, ...(m[c] ?? bowHome[c])] as Key);
     return out;
   };
-  const drawn: Partial<Bow> = {
-    hips: [-0.01, -0.05, -0.01],
-    hipsTurn: [-48, 0, 0],
-    chest: [-34, -2, 0],
-    head: [0, 0, -6],
-    gripL: [0.06, 1.45, 0.655],
-    haftL: [-0.12, 0.99, 0],
-    palmL: [0, 0, 1],
-    elbowL: [0.7, -0.7, 0],
-    gripR: [-0.07, 1.47, 0.12],
-    haftR: [0.25, 0.95, 0.1],
-    elbowR: [-0.55, 0.1, -1],
-    fistR: [0.8],
-  };
   ready('Bow_Ready', bow([{ t: 0 }]));
-  // To the quiver, an arrow to the string, the draw to the cheek, and the string let go.
-  make({
-    name: 'Bow_Shot',
-    seconds: 2,
-    base: idle,
-    impact: 1.25,
-    release: 1.25,
-    tracks: bow([
-      { t: 0 },
+  // The draw, the string let go, a hand to the quiver and the next arrow to the string. The shot
+  // comes first: a wind-up is a draw, and what follows it has the time until the next.
+  const shot = (name: string, aim: Partial<Bow>, loose: Partial<Bow>) =>
+    make({
+      name,
+      seconds: 2,
+      base: idle,
+      impact: 0.6,
+      release: 0.6,
+      tracks: bow([
+        { t: 0 },
+        { t: 0.42, ...aim },
+        { t: 0.6, ...aim },
+        { t: 0.68, ...aim, ...loose, fistR: [0.2] },
+        { t: 0.86, ...aim, ...loose, fistR: [0.2] },
+        {
+          t: 1.16,
+          hipsTurn: [-32, 0, 0],
+          chest: [-20, -3, 0],
+          gripL: [0.12, 1.2, 0.5],
+          haftL: [0.2, 0.95, 0.05],
+          gripR: [-0.22, 1.63, -0.12],
+          haftR: [0.5, -0.8, 0.2],
+          elbowR: [-0.8, 0.5, 0.5],
+          fistR: [0.6],
+        },
+        {
+          t: 1.42,
+          hipsTurn: [-30, 0, 0],
+          chest: [-16, 2, 0],
+          gripL: [0.12, 1.16, 0.5],
+          haftL: [0.3, 0.92, 0.05],
+          gripR: [-0.16, 1.4, 0.24],
+          haftR: [0.5, 0.4, 0.4],
+          elbowR: [-1, 0, 0.1],
+          fistR: [0.85],
+        },
+        { t: 1.68 },
+        { t: 2 },
+      ]),
+    });
+  shot(
+    'Bow_Shot',
+    {
+      hips: [-0.01, -0.05, -0.01],
+      hipsTurn: [-48, 0, 0],
+      chest: [-34, -2, 0],
+      head: [0, 0, -6],
+      gripL: [0.06, 1.45, 0.655],
+      haftL: [-0.12, 0.99, 0],
+      palmL: [0, 0, 1],
+      elbowL: [0.7, -0.7, 0],
+      gripR: [-0.07, 1.47, 0.11],
+      haftR: [0.25, 0.95, 0.1],
+      elbowR: [-0.55, 0.1, -1],
+    },
+    { gripL: [0.07, 1.43, 0.66], gripR: [-0.19, 1.47, -0.03] },
+  );
+  // From the hip, the bow canted: quick, and loosed low.
+  shot(
+    'Bow_Snap',
+    {
+      hips: [0, -0.12, 0.02],
+      hipsTurn: [-40, 4, 0],
+      chest: [-32, 6, -4],
+      head: [0, 0, -4],
+      gripL: [0.06, 1.25, 0.65],
+      haftL: [-0.62, 0.78, 0],
+      palmL: [0, 0, 1],
+      elbowL: [0.8, -0.5, 0],
+      gripR: [-0.13, 1.25, 0.12],
+      haftR: [-0.3, 0.95, 0.1],
+      elbowR: [-0.7, -0.1, -1],
+    },
+    { gripL: [0.07, 1.24, 0.66], gripR: [-0.26, 1.22, 0.0] },
+  );
+  // Up on a long front leg, the draw to the ear.
+  shot(
+    'Bow_High',
+    {
+      hips: [-0.03, -0.11, -0.07],
+      hipsTurn: [-52, -4, 0],
+      chest: [-32, -9, 4],
+      head: [0, -4, -6],
+      gripL: [0.06, 1.58, 0.58],
+      haftL: [-0.05, 0.96, -0.24],
+      palmL: [0, 0.24, 0.96],
+      elbowL: [0.7, -0.7, 0],
+      gripR: [-0.08, 1.46, 0.05],
+      haftR: [0.2, 0.95, -0.15],
+      elbowR: [-0.6, 0, -1],
+    },
+    { gripL: [0.07, 1.57, 0.6], gripR: [-0.2, 1.43, -0.08] },
+  );
+  // The bow across the way, the right hand on the string behind it.
+  ready(
+    'Bow_Block',
+    bow([
       {
-        t: 0.28,
-        hipsTurn: [-30, 0, 0],
-        chest: [-20, -3, 0],
-        gripR: [-0.22, 1.63, -0.12],
-        haftR: [0.5, -0.8, 0.2],
-        elbowR: [-0.8, 0.5, 0.5],
-        fistR: [0.6],
+        t: 0,
+        hips: [0, -0.13, -0.05],
+        hipsTurn: [-20, 0, 0],
+        chest: [-6, -2, 0],
+        gripL: [0.08, 1.2, 0.5],
+        haftL: [-0.93, 0.36, 0],
+        palmL: [0, 0.1, 1],
+        elbowL: [0.9, -0.6, 0],
+        gripR: [-0.18, 1.12, 0.3],
+        haftR: [0.5, 0.8, 0.2],
       },
-      {
-        t: 0.6,
-        hipsTurn: [-34, 0, 0],
-        chest: [-12, 2, 0],
-        gripL: [0.12, 1.28, 0.55],
-        haftL: [-0.3, 0.95, 0.05],
-        palmL: [0, 0, 1],
-        gripR: [0.05, 1.3, 0.38],
-        haftR: [0.2, 0.95, 0.2],
-        elbowR: [-1, -0.4, -0.2],
-        fistR: [0.8],
-      },
-      { t: 1.02, ...drawn },
-      { t: 1.25, ...drawn, gripR: [-0.075, 1.47, 0.1] },
-      {
-        t: 1.33,
-        ...drawn,
-        gripL: [0.07, 1.44, 0.66],
-        gripR: [-0.17, 1.47, -0.02],
-        fistR: [0.2],
-      },
-      { t: 1.55, ...drawn, gripL: [0.07, 1.42, 0.65], gripR: [-0.2, 1.45, -0.04], fistR: [0.2] },
-      { t: 2 },
     ]),
-  });
+  );
+  // A spell from the open right hand, the bow held low out of its way.
+  {
+    const aside: Partial<Bow> = {
+      gripL: [0.34, 0.98, 0.26],
+      haftL: [0.25, 0.93, 0.26],
+      palmL: [0.5, -0.1, 0.85],
+    };
+    const open: Partial<Bow> = {
+      ...aside,
+      hipsTurn: [-6, 0, 0],
+      chest: [8, 0, 0],
+      gripR: [-0.24, 1.36, 0.5],
+      haftR: [-0.75, 0.5, 0.1],
+      elbowR: [-0.9, -0.7, 0],
+      fistR: [0],
+    };
+    const cast = (name: string, seconds: number, moments: (Partial<Bow> & { t: number })[]) =>
+      make({
+        name,
+        seconds,
+        loop: name === 'Bow_Cast_Loop',
+        base: idle,
+        ...(name === 'Bow_Cast_Release' ? { release: 0.12 } : {}),
+        tracks: { ...bow(moments), palmR: [at(0, 0.1, 0.6, 0.8)] },
+      });
+    cast('Bow_Cast_Enter', 0.45, [{ t: 0 }, { t: 0.45, ...open }]);
+    cast('Bow_Cast_Loop', 2, [
+      { t: 0, ...open },
+      { t: 0.5, ...open, gripR: [-0.22, 1.385, 0.51], haftR: [-0.7, 0.58, 0.1] },
+      { t: 1, ...open, gripR: [-0.24, 1.37, 0.52] },
+      { t: 1.5, ...open, gripR: [-0.26, 1.345, 0.5], haftR: [-0.8, 0.42, 0.1] },
+      { t: 2, ...open },
+    ]);
+    const thrown: Partial<Bow> = {
+      ...open,
+      hips: [0.01, -0.08, 0.05],
+      hipsTurn: [4, 3, 0],
+      chest: [24, 6, 0],
+      gripR: [-0.16, 1.38, 0.66],
+    };
+    cast('Bow_Cast_Release', 0.95, [
+      { t: 0, ...open },
+      { t: 0.12, ...thrown },
+      { t: 0.45, ...thrown, gripR: [-0.17, 1.36, 0.63] },
+      { t: 0.95 },
+    ]);
+  }
 
   // --- Drawing and putting away -------------------------------------------------------------
   const down = { r: puppet.gripOf(idle, 0, 'r'), l: puppet.gripOf(idle, 0, 'l') };
@@ -569,64 +739,45 @@ export function authorClips(lib: Library): Authored {
     chest: [0, 0, 0],
     head: [0, 0, 0],
   };
-  const reversed = (c: MadeClip, name: string): MadeClip => {
-    const out = { ...emptyClip(rig, name, c.frames, false, c.source), report: c.report };
-    const n = rig.count * 4;
-    for (let f = 0; f < c.frames; f++) {
-      const g = c.frames - 1 - f;
-      out.r.set(c.r.subarray(g * n, g * n + n), f * n);
-      out.root.set(c.root.subarray(g * 3, g * 3 + 3), f * 3);
-      out.pelvis.set(c.pelvis.subarray(g * 3, g * 3 + 3), f * 3);
-    }
-    if (c.haft) out.haft = true;
-    return { ...out, release: (c.frames - 1) / 30 - c.release! };
-  };
-  const both = (draw: Recipe, away: string) => {
-    make(draw);
-    made.push(reversed(made[made.length - 1], away));
-  };
   // Across to the left hip and out forward and up.
-  both(
-    {
-      name: 'Draw_Hip',
-      seconds: 0.9,
-      base: idle,
-      release: 0.3,
-      easeIn: 0.2,
-      tracks: {
-        hips: [at(0, 0, 0, 0), at(0.3, 0.01, -0.03, 0), at(0.9, 0.04, -0.14, -0.02)],
-        hipsTurn: [at(0, 0, 0, 0), at(0.3, 8, 3, 0), at(0.55, -8, 2, 0), at(0.9, 0, 0, 0)],
-        chest: [at(0, 0, 0, 0), at(0.3, 22, 8, 3), at(0.55, -12, 2, 0), at(0.9, -10, 6, 0)],
-        head: [at(0, 0, 0, 0), at(0.3, 14, 12, 0), at(0.6, 0, 2, 0)],
-        gripR: [
-          at(0, down.r.at),
-          at(0.24, 0.2, 1.0, 0.2),
-          at(0.3, 0.2, 1.0, 0.2),
-          at(0.44, 0.05, 1.22, 0.42),
-          at(0.58, -0.25, 1.3, 0.4),
-          at(0.9, swordHome.at),
-        ],
-        haftR: [
-          at(0, down.r.haft),
-          at(0.24, 0.12, -0.55, -0.82),
-          at(0.36, 0.12, -0.5, -0.85),
-          at(0.46, 0.75, 0.1, 0.1),
-          at(0.58, 0.1, 0.8, 0.6),
-          at(0.9, swordHome.haft),
-        ],
-        elbowR: [
-          at(0, -0.5, -0.6, -0.6),
-          at(0.3, -0.7, -0.3, 0.6),
-          at(0.58, -1, -0.4, -0.2),
-          at(0.9, -0.6, -0.4, -0.6),
-        ],
-        fistR: [at(0, 1), at(0.14, 0.35), at(0.26, 1)],
-      },
+  make({
+    name: 'Draw_Hip',
+    seconds: 0.9,
+    base: idle,
+    release: 0.3,
+    easeIn: 0.2,
+    tracks: {
+      hips: [at(0, 0, 0, 0), at(0.3, 0.01, -0.03, 0), at(0.9, 0.04, -0.14, -0.02)],
+      hipsTurn: [at(0, 0, 0, 0), at(0.3, 8, 3, 0), at(0.55, -8, 2, 0), at(0.9, 0, 0, 0)],
+      chest: [at(0, 0, 0, 0), at(0.3, 22, 8, 3), at(0.55, -12, 2, 0), at(0.9, -10, 6, 0)],
+      head: [at(0, 0, 0, 0), at(0.3, 14, 12, 0), at(0.6, 0, 2, 0)],
+      gripR: [
+        at(0, down.r.at),
+        at(0.24, 0.2, 1.0, 0.2),
+        at(0.3, 0.2, 1.0, 0.2),
+        at(0.44, 0.05, 1.22, 0.42),
+        at(0.58, -0.25, 1.3, 0.4),
+        at(0.9, swordHome.at),
+      ],
+      haftR: [
+        at(0, down.r.haft),
+        at(0.24, 0.12, -0.55, -0.82),
+        at(0.36, 0.12, -0.5, -0.85),
+        at(0.46, 0.75, 0.1, 0.1),
+        at(0.58, 0.1, 0.8, 0.6),
+        at(0.9, swordHome.haft),
+      ],
+      elbowR: [
+        at(0, -0.5, -0.6, -0.6),
+        at(0.3, -0.7, -0.3, 0.6),
+        at(0.58, -1, -0.4, -0.2),
+        at(0.9, -0.6, -0.4, -0.6),
+      ],
+      fistR: [at(0, 1), at(0.14, 0.35), at(0.26, 1)],
     },
-    'Sheathe_Hip',
-  );
+  });
   // Over the shoulder: up behind the neck, out over the head and down into the stance.
-  const over = (stance: Stance, offhand: number, name: string, away: string) => {
+  const over = (stance: Stance, offhand: number, name: string) => {
     const end = 1.1;
     const t = swing(stance, offhand, [
       none,
@@ -634,51 +785,48 @@ export function authorClips(lib: Library): Authored {
       { t: end },
     ]);
     const l0 = down.l;
-    both(
-      {
-        name,
-        seconds: end,
-        base: idle,
-        release: 0.38,
-        easeIn: 0.2,
-        tracks: {
-          ...t,
-          gripR: [
-            at(0, down.r.at),
-            at(0.18, -0.36, 1.45, 0.22),
-            at(0.32, -0.2, 1.66, -0.12),
-            at(0.38, -0.2, 1.66, -0.12),
-            at(0.56, -0.28, 1.88, 0.02),
-            at(0.74, -0.2, 1.52, 0.34),
-            at(end, stance.grip),
-          ],
-          haftR: [
-            at(0, down.r.haft),
-            at(0.32, 0.42, -0.88, -0.2),
-            at(0.44, 0.42, -0.85, -0.3),
-            at(0.56, 0.1, -0.4, -0.9),
-            at(0.68, -0.3, 0.75, -0.45),
-            at(0.8, -0.05, 0.95, 0.2),
-            at(end, stance.haft),
-          ],
-          elbowR: [
-            at(0, -0.5, -0.6, -0.6),
-            at(0.32, -0.8, 0.7, 0.6),
-            at(0.56, -0.9, 0.2, 0.6),
-            at(end, stance.elbowR),
-          ],
-          fistR: [at(0, 1), at(0.12, 0.2), at(0.26, 0.4), at(0.36, 1)],
-          gripL: [at(0, l0.at), at(0.4, 0.3, 1.05, 0.22), at(0.7, 0.2, 1.15, 0.36)],
-          haftL: [at(0, l0.haft), at(0.4, 0.1, 0.7, 0.7), at(0.7, 0, 0.9, 0.4)],
-          fistL: [at(0, 1), at(0.4, 0.3), at(0.75, 0.3), at(0.92, 1)],
-          offhand: [at(0, offhand, 0), at(0.62, offhand, 0), at(0.92, offhand, 1)],
-        },
+    make({
+      name,
+      seconds: end,
+      base: idle,
+      release: 0.38,
+      easeIn: 0.2,
+      tracks: {
+        ...t,
+        gripR: [
+          at(0, down.r.at),
+          at(0.18, -0.36, 1.45, 0.22),
+          at(0.32, -0.2, 1.66, -0.12),
+          at(0.38, -0.2, 1.66, -0.12),
+          at(0.56, -0.28, 1.88, 0.02),
+          at(0.74, -0.2, 1.52, 0.34),
+          at(end, stance.grip),
+        ],
+        haftR: [
+          at(0, down.r.haft),
+          at(0.32, 0.42, -0.88, -0.2),
+          at(0.44, 0.42, -0.85, -0.3),
+          at(0.56, 0.1, -0.4, -0.9),
+          at(0.68, -0.3, 0.75, -0.45),
+          at(0.8, -0.05, 0.95, 0.2),
+          at(end, stance.haft),
+        ],
+        elbowR: [
+          at(0, -0.5, -0.6, -0.6),
+          at(0.32, -0.8, 0.7, 0.6),
+          at(0.56, -0.9, 0.2, 0.6),
+          at(end, stance.elbowR),
+        ],
+        fistR: [at(0, 1), at(0.12, 0.2), at(0.26, 0.4), at(0.36, 1)],
+        gripL: [at(0, l0.at), at(0.4, 0.3, 1.05, 0.22), at(0.7, 0.2, 1.15, 0.36)],
+        haftL: [at(0, l0.haft), at(0.4, 0.1, 0.7, 0.7), at(0.7, 0, 0.9, 0.4)],
+        fistL: [at(0, 1), at(0.4, 0.3), at(0.75, 0.3), at(0.92, 1)],
+        offhand: [at(0, offhand, 0), at(0.62, offhand, 0), at(0.92, offhand, 1)],
       },
-      away,
-    );
+    });
   };
-  over(TWO, OFFHAND.twoHanded, 'Draw_Back', 'Sheathe_Back');
-  over(STAFF, OFFHAND.staff, 'Draw_Staff', 'Sheathe_Staff');
+  over(TWO, OFFHAND.twoHanded, 'Draw_Back');
+  over(STAFF, OFFHAND.staff, 'Draw_Staff');
   // The bow comes over the left shoulder in the left hand.
   {
     const end = 1.1;
@@ -687,46 +835,43 @@ export function authorClips(lib: Library): Authored {
       { t: 0.32, hips: [0, -0.02, 0], hipsTurn: [4, 0, 0], chest: [14, -6, 5], head: [8, 4, 0] },
       { t: end },
     ]);
-    both(
-      {
-        name: 'Draw_Bow',
-        seconds: end,
-        base: idle,
-        release: 0.38,
-        easeIn: 0.2,
-        tracks: {
-          ...t,
-          palmL: undefined,
-          gripL: [
-            at(0, down.l.at),
-            at(0.18, 0.38, 1.45, 0.22),
-            at(0.32, 0.22, 1.64, -0.12),
-            at(0.38, 0.22, 1.64, -0.12),
-            at(0.56, 0.3, 1.84, 0.04),
-            at(0.76, 0.26, 1.4, 0.42),
-            at(end, bowHome.gripL as unknown as V3),
-          ],
-          haftL: [
-            at(0, down.l.haft),
-            at(0.32, -0.42, -0.88, -0.2),
-            at(0.44, -0.42, -0.85, -0.3),
-            at(0.56, -0.2, -0.4, -0.9),
-            at(0.68, 0.1, 0.8, -0.45),
-            at(end, bowHome.haftL as unknown as V3),
-          ],
-          elbowL: [
-            at(0, 0.5, -0.6, -0.6),
-            at(0.32, 0.8, 0.7, 0.6),
-            at(0.56, 0.9, 0.2, 0.6),
-            at(end, bowHome.elbowL as unknown as V3),
-          ],
-          fistL: [at(0, 1), at(0.12, 0.2), at(0.26, 0.4), at(0.36, 1)],
-          gripR: [at(0, down.r.at), at(end, bowHome.gripR as unknown as V3)],
-          haftR: [at(0, down.r.haft), at(end, bowHome.haftR as unknown as V3)],
-        },
+    make({
+      name: 'Draw_Bow',
+      seconds: end,
+      base: idle,
+      release: 0.38,
+      easeIn: 0.2,
+      tracks: {
+        ...t,
+        palmL: undefined,
+        gripL: [
+          at(0, down.l.at),
+          at(0.18, 0.38, 1.45, 0.22),
+          at(0.32, 0.22, 1.64, -0.12),
+          at(0.38, 0.22, 1.64, -0.12),
+          at(0.56, 0.3, 1.84, 0.04),
+          at(0.76, 0.26, 1.4, 0.42),
+          at(end, bowHome.gripL as unknown as V3),
+        ],
+        haftL: [
+          at(0, down.l.haft),
+          at(0.32, -0.42, -0.88, -0.2),
+          at(0.44, -0.42, -0.85, -0.3),
+          at(0.56, -0.2, -0.4, -0.9),
+          at(0.68, 0.1, 0.8, -0.45),
+          at(end, bowHome.haftL as unknown as V3),
+        ],
+        elbowL: [
+          at(0, 0.5, -0.6, -0.6),
+          at(0.32, 0.8, 0.7, 0.6),
+          at(0.56, 0.9, 0.2, 0.6),
+          at(end, bowHome.elbowL as unknown as V3),
+        ],
+        fistL: [at(0, 1), at(0.12, 0.2), at(0.26, 0.4), at(0.36, 1)],
+        gripR: [at(0, down.r.at), at(end, bowHome.gripR as unknown as V3)],
+        haftR: [at(0, down.r.haft), at(end, bowHome.haftR as unknown as V3)],
       },
-      'Sheathe_Bow',
-    );
+    });
   }
 
   // --- Unarmed ------------------------------------------------------------------------------
@@ -746,7 +891,22 @@ export function authorClips(lib: Library): Authored {
       at(2.4, 0, 0, 0),
     ],
   };
-  make({ name: 'Fists_Ready', seconds: 2.4, loop: true, base: guard, tracks: sway });
+  // Fists before the chest, forearms well forward: held high, a troll's long arms hide its eyes.
+  const fists: Tracks = {
+    gripR: [at(0, -0.17, 1.33, 0.26)],
+    haftR: [at(0, 0.5, 0.75, -0.45)],
+    elbowR: [at(0, -0.4, -1, -0.2)],
+    gripL: [at(0, 0.13, 1.36, 0.38)],
+    haftL: [at(0, -0.5, 0.75, -0.45)],
+    elbowL: [at(0, 0.35, -1, 0)],
+  };
+  make({
+    name: 'Fists_Ready',
+    seconds: 2.4,
+    loop: true,
+    base: guard,
+    tracks: { ...sway, ...fists },
+  });
   make({
     name: 'Fists_Block',
     seconds: 2.4,
@@ -757,14 +917,649 @@ export function authorClips(lib: Library): Authored {
       hips: sway.hips!.map((k) => at(k[0], k[1], k[2] - 0.05, k[3] - 0.02)),
       chest: sway.chest!.map((k) => at(k[0], k[1] + 6, k[2] + 14, k[3])),
       head: [at(0, 0, 14, 0)],
-      gripR: [at(0, -0.07, 1.47, 0.32)],
+      gripR: [at(0, -0.09, 1.43, 0.33)],
       haftR: [at(0, -0.8, 0, -0.6)],
       palmR: [at(0, 0.15, 1, 0.1)],
       elbowR: [at(0, -0.5, -1, 0.2)],
-      gripL: [at(0, 0.1, 1.49, 0.34)],
+      gripL: [at(0, 0.12, 1.45, 0.35)],
       haftL: [at(0, 0.8, 0, -0.6)],
       palmL: [at(0, -0.15, 1, 0.1)],
       elbowL: [at(0, 0.5, -1, 0.2)],
+    },
+  });
+
+  // A round blow of the right hand off a planted foot. The library's throws the whole body down.
+  {
+    const [home, haft, palm]: V3[] = [
+      [-0.17, 1.33, 0.26],
+      [0.5, 0.75, -0.45],
+      [0.35, 0.2, 0.9],
+    ];
+    make({
+      name: 'Fists_Hook',
+      seconds: 0.95,
+      base: guard,
+      impact: 0.31,
+      tracks: {
+        ...fists,
+        hips: [
+          at(0, 0, 0, 0),
+          at(0.17, -0.03, -0.05, -0.03),
+          at(0.31, 0.02, -0.05, 0.06),
+          at(0.55, 0.02, -0.04, 0.05),
+          at(0.95, 0, 0, 0),
+        ],
+        hipsTurn: [
+          at(0, 0, 0, 0),
+          at(0.17, -16, 2, 0),
+          at(0.31, 14, 5, 0),
+          at(0.42, 20, 5, 0),
+          at(0.55, 18, 5, 0),
+          at(0.95, 0, 0, 0),
+        ],
+        chest: [
+          at(0, 0, 0, 0),
+          at(0.17, -26, 3, -5),
+          at(0.31, 24, 8, 0),
+          at(0.42, 38, 9, 4),
+          at(0.55, 34, 8, 3),
+          at(0.95, 0, 0, 0),
+        ],
+        head: [at(0, 0, 5, 0)],
+        gripR: [
+          at(0, home),
+          at(0.17, -0.4, 1.3, 0.12),
+          at(0.25, -0.42, 1.4, 0.4),
+          at(0.31, -0.1, 1.44, 0.6),
+          at(0.42, 0.16, 1.42, 0.44),
+          at(0.55, 0.14, 1.41, 0.42),
+          at(0.95, home),
+        ],
+        haftR: [
+          at(0, haft),
+          at(0.17, 0.1, 0.9, 0.3),
+          at(0.31, 0, 1, 0.1),
+          at(0.55, -0.1, 1, 0.1),
+          at(0.95, haft),
+        ],
+        palmR: [
+          at(0, palm),
+          at(0.17, 0.2, 0, 1),
+          at(0.31, 0.75, 0, 0.65),
+          at(0.42, 1, 0, 0),
+          at(0.55, 1, 0, 0.1),
+          at(0.95, palm),
+        ],
+        elbowR: [
+          at(0, -0.4, -1, -0.2),
+          at(0.17, -1, -0.4, -0.4),
+          at(0.31, -1, 0, 0),
+          at(0.55, -1, -0.1, 0.4),
+          at(0.95, -0.4, -1, -0.2),
+        ],
+        footR: [
+          at(0, 0, 0, 0, 0, 0),
+          at(0.31, 0, 0, 0.02, 14, 22),
+          at(0.55, 0, 0, 0.02, 14, 20),
+          at(0.95, 0, 0, 0, 0, 0),
+        ],
+        footL: [at(0, 0, 0, 0, 0, 0)],
+      },
+    });
+  }
+
+  // --- One-handed, and what the other hand has ----------------------------------------------
+  const shield = puppet.gripOf(get('Idle_Shield_Loop'), 0, 'l');
+  // The sword's stance with the shield before the left side rather than out behind the arm.
+  make({
+    name: 'Shield_Ready',
+    seconds: (sword.frames - 1) / 30,
+    loop: true,
+    base: sword,
+    plays: true,
+    tracks: {
+      chest: [at(0, -10, 0, 0)],
+      gripL: [at(0, 0.12, 1.12, 0.38)],
+      haftL: [at(0, shield.haft)],
+      palmL: [at(0, shield.palm)],
+      elbowL: [at(0, 1, -0.4, 0.2)],
+      fistL: [at(0, 1)],
+    },
+  });
+  // Behind the shield, the blade ready beside it.
+  make({
+    name: 'Shield_Block',
+    seconds: 2.4,
+    loop: true,
+    base: sword,
+    tracks: {
+      ...sway,
+      hips: sway.hips!.map((k) => at(k[0], k[1], k[2] - 0.05, k[3] - 0.04)),
+      hipsTurn: [at(0, -14, 4, 0)],
+      chest: sway.chest!.map((k) => at(k[0], k[1] - 14, k[2] + 10, k[3])),
+      gripL: [at(0, 0.06, 1.34, 0.42)],
+      haftL: [at(0, shield.haft)],
+      palmL: [at(0, shield.palm)],
+      elbowL: [at(0, 1, -0.5, 0.2)],
+      fistL: [at(0, 1)],
+    },
+  });
+  // The library's sword cuts leap a meter and more, which a body the rules hold in place has to
+  // slide over. These stand on the back foot and step with the front one; the left arm stays
+  // before the body, for a shield or a book to be where it belongs.
+  type Cut = {
+    t: number;
+    hips?: V3;
+    hipsTurn?: V3;
+    chest?: V3;
+    head?: V3;
+    grip?: V3;
+    haft?: V3;
+    elbow?: V3;
+    left?: V3;
+    step?: V3;
+  };
+  const cut = (name: string, seconds: number, impact: number, moments: readonly Cut[]) => {
+    const rows = [{ t: 0 }, ...moments, { t: seconds }] as readonly Cut[];
+    const key = (c: Exclude<keyof Cut, 't'>, rest: V3) => rows.map((m) => at(m.t, m[c] ?? rest));
+    make({
+      name,
+      seconds,
+      base: sword,
+      impact,
+      tracks: {
+        hips: key('hips', [0, 0, 0]),
+        hipsTurn: key('hipsTurn', [0, 0, 0]),
+        chest: key('chest', [-6, 0, 0]),
+        head: key('head', [0, 3, 0]),
+        gripR: key('grip', swordHome.at),
+        haftR: key('haft', swordHome.haft),
+        elbowR: key('elbow', [-0.7, -0.5, -0.5]),
+        fistR: [at(0, 1)],
+        gripL: key('left', [0.18, 1.1, 0.4]),
+        haftL: [at(0, shield.haft)],
+        palmL: [at(0, shield.palm)],
+        elbowL: [at(0, 1, -0.4, 0.2)],
+        fistL: [at(0, 1)],
+        footL: rows.map((m) => at(m.t, m.step ?? [0, 0, 0], 0, (m.step?.[1] ?? 0) * 120)),
+        footR: [at(0, 0, 0, 0, 0, 0)],
+      },
+    });
+  };
+  // From over the right shoulder down across to the left hip.
+  cut('Sword_Cut', 1.05, 0.43, [
+    {
+      t: 0.12,
+      hipsTurn: [-8, 0, 0],
+      chest: [-18, -2, -2],
+      grip: [-0.5, 1.32, 0.2],
+      haft: [-0.35, 0.92, -0.05],
+      elbow: [-0.8, -0.7, -0.2],
+    },
+    {
+      t: 0.26,
+      hips: [-0.03, 0.02, -0.06],
+      hipsTurn: [-20, 0, 0],
+      chest: [-30, -5, -5],
+      grip: [-0.42, 1.58, 0],
+      haft: [0, 0.55, -0.84],
+      elbow: [-1, -0.2, 0],
+      step: [0, 0.03, 0.03],
+    },
+    {
+      t: 0.37,
+      hips: [-0.01, -0.02, 0.04],
+      hipsTurn: [-4, 4, 0],
+      chest: [2, 8, 0],
+      grip: [-0.34, 1.5, 0.4],
+      haft: [-0.25, 0.92, 0.22],
+      elbow: [-1, -0.5, 0],
+      step: [0.01, 0.05, 0.12],
+    },
+    {
+      t: 0.43,
+      hips: [0.01, -0.07, 0.09],
+      hipsTurn: [9, 6, 0],
+      chest: [20, 13, 1],
+      grip: [-0.15, 1.24, 0.6],
+      left: [0.34, 1.08, 0.4],
+      haft: [0.12, 0.55, 0.83],
+      elbow: [-0.9, -0.6, 0],
+      step: [0.01, 0, 0.16],
+    },
+    {
+      t: 0.52,
+      hips: [0.03, -0.1, 0.1],
+      hipsTurn: [18, 7, 0],
+      chest: [36, 17, 4],
+      grip: [0.1, 0.98, 0.5],
+      left: [0.42, 0.94, 0.26],
+      haft: [0.38, 0.05, 0.92],
+      elbow: [-1, -0.2, 0.2],
+      step: [0.01, 0, 0.16],
+    },
+    {
+      t: 0.6,
+      hips: [0.03, -0.1, 0.1],
+      hipsTurn: [18, 7, 0],
+      chest: [38, 17, 4],
+      grip: [0.17, 0.92, 0.42],
+      left: [0.43, 0.92, 0.22],
+      haft: [0.6, -0.22, 0.77],
+      elbow: [-1, -0.1, 0.2],
+      step: [0.01, 0, 0.16],
+    },
+    {
+      t: 0.74,
+      hips: [0.03, -0.09, 0.09],
+      hipsTurn: [16, 7, 0],
+      chest: [34, 16, 4],
+      grip: [0.15, 0.93, 0.42],
+      left: [0.42, 0.93, 0.24],
+      haft: [0.58, -0.18, 0.79],
+      elbow: [-1, -0.1, 0.2],
+      step: [0.01, 0, 0.16],
+    },
+    {
+      t: 0.9,
+      hipsTurn: [4, 2, 0],
+      chest: [6, 4, 0],
+      grip: [-0.26, 1.06, 0.42],
+      haft: [-0.2, 0.55, 0.8],
+      elbow: [-0.8, -0.6, 0],
+      step: [0, 0.04, 0.07],
+    },
+  ]);
+  // Low, from the left hip out to the right.
+  cut('Sword_Backhand', 1.05, 0.43, [
+    {
+      t: 0.1,
+      hipsTurn: [5, 1, 0],
+      chest: [8, 2, 0],
+      grip: [-0.3, 1.16, 0.42],
+      haft: [-0.2, 0.95, 0.35],
+      elbow: [-0.9, -0.6, 0],
+    },
+    {
+      t: 0.26,
+      hips: [0.02, -0.05, -0.04],
+      hipsTurn: [16, 5, 0],
+      chest: [38, 10, 4],
+      grip: [0.12, 1.16, 0.36],
+      haft: [0.62, 0.75, -0.2],
+      elbow: [-0.7, -0.6, 0.5],
+      left: [0.28, 1.16, 0.34],
+    },
+    {
+      t: 0.37,
+      hips: [0.01, -0.09, 0.05],
+      hipsTurn: [6, 7, 0],
+      chest: [20, 14, 0],
+      grip: [0.06, 1.04, 0.5],
+      haft: [0.85, 0.35, 0.4],
+      elbow: [-0.9, -0.5, 0.2],
+      left: [0.3, 1.12, 0.36],
+      step: [0, 0.04, 0.08],
+    },
+    {
+      t: 0.43,
+      hips: [-0.01, -0.12, 0.08],
+      hipsTurn: [-6, 8, 0],
+      chest: [-4, 14, 0],
+      grip: [-0.18, 1, 0.55],
+      haft: [0.3, 0.25, 0.92],
+      elbow: [-1, -0.5, 0],
+      left: [0.3, 1.08, 0.38],
+      step: [0, 0, 0.12],
+    },
+    {
+      t: 0.52,
+      hips: [-0.03, -0.11, 0.07],
+      hipsTurn: [-18, 6, 0],
+      chest: [-28, 9, -3],
+      grip: [-0.5, 1.12, 0.32],
+      haft: [-0.75, 0.55, 0.35],
+      elbow: [-0.6, -0.8, -0.4],
+      left: [0.28, 1.08, 0.38],
+      step: [0, 0, 0.12],
+    },
+    {
+      t: 0.72,
+      hips: [-0.03, -0.09, 0.05],
+      hipsTurn: [-17, 5, 0],
+      chest: [-28, 7, -3],
+      grip: [-0.52, 1.14, 0.22],
+      haft: [-0.7, 0.7, 0.05],
+      elbow: [-0.6, -0.8, -0.4],
+      left: [0.26, 1.08, 0.38],
+      step: [0, 0, 0.12],
+    },
+    { t: 0.9, step: [0, 0.04, 0.05] },
+  ]);
+  // Up over the head and straight down with the weight behind it: the heavy one.
+  cut('Sword_Chop', 1.25, 0.5, [
+    {
+      t: 0.14,
+      hipsTurn: [-6, -1, 0],
+      chest: [-14, -3, -2],
+      grip: [-0.48, 1.38, 0.22],
+      haft: [-0.3, 0.94, -0.05],
+      elbow: [-0.8, -0.7, -0.2],
+    },
+    {
+      t: 0.33,
+      hips: [-0.01, 0.05, -0.07],
+      hipsTurn: [-14, -5, 0],
+      chest: [-16, -13, -3],
+      grip: [-0.3, 1.66, 0.1],
+      haft: [0, 0.45, -0.89],
+      elbow: [-1, 0, 0.3],
+      left: [0.28, 1.22, 0.36],
+      step: [0, 0.04, 0.05],
+    },
+    {
+      t: 0.44,
+      hips: [0, 0.0, 0.07],
+      hipsTurn: [-4, 5, 0],
+      chest: [0, 6, 0],
+      grip: [-0.26, 1.58, 0.36],
+      haft: [-0.04, 0.97, 0.1],
+      elbow: [-1, -0.3, 0.2],
+      step: [0.01, 0.06, 0.18],
+    },
+    {
+      t: 0.5,
+      hips: [0.01, -0.09, 0.13],
+      hipsTurn: [5, 8, 0],
+      chest: [10, 18, 0],
+      head: [0, 8, 0],
+      grip: [-0.16, 1.18, 0.64],
+      haft: [0, 0.55, 0.84],
+      elbow: [-0.9, -0.6, 0],
+      left: [0.34, 1.12, 0.38],
+      step: [0.01, 0, 0.22],
+    },
+    {
+      t: 0.59,
+      hips: [0.01, -0.16, 0.13],
+      hipsTurn: [8, 10, 0],
+      chest: [15, 23, 0],
+      head: [0, 10, 0],
+      grip: [-0.1, 0.84, 0.5],
+      haft: [0.1, 0.05, 0.99],
+      elbow: [-0.9, -0.5, -0.2],
+      left: [0.4, 1.0, 0.34],
+      step: [0.01, 0, 0.22],
+    },
+    {
+      t: 0.84,
+      hips: [0.01, -0.14, 0.12],
+      hipsTurn: [7, 9, 0],
+      chest: [13, 21, 0],
+      head: [0, 9, 0],
+      grip: [-0.1, 0.88, 0.48],
+      haft: [0.1, 0.12, 0.99],
+      elbow: [-0.9, -0.5, -0.2],
+      left: [0.38, 1.02, 0.36],
+      step: [0.01, 0, 0.22],
+    },
+    {
+      t: 1.06,
+      hipsTurn: [0, 3, 0],
+      chest: [-2, 6, 0],
+      grip: [-0.36, 1.08, 0.36],
+      haft: [-0.3, 0.45, 0.84],
+      elbow: [-0.8, -0.6, 0],
+      step: [0.01, 0.05, 0.1],
+    },
+  ]);
+  // The blade across the body, both ways out of the block's own frame.
+  make({
+    name: 'Sword_Guard',
+    seconds: 2.4,
+    loop: true,
+    base: get('Sword_Block'),
+    baseFrame: 13,
+    tracks: sway,
+  });
+  // A spell from the blade, for one whose left hand is full: it is raised upright beside the head, and
+  // points at whom the spell is for.
+  {
+    const behind: Tracks = {
+      gripL: [at(0, 0.18, 1.1, 0.34)],
+      haftL: [at(0, shield.haft)],
+      palmL: [at(0, shield.palm)],
+      elbowL: [at(0, 1, -0.4, 0.2)],
+      fistL: [at(0, 1)],
+      fistR: [at(0, 1)],
+    };
+    const up = {
+      hipsTurn: [-10, 0, 0] as V3,
+      chest: [-16, -4, -2] as V3,
+      gripR: [-0.46, 1.34, 0.24] as V3,
+      haftR: [-0.12, 0.97, 0.1] as V3,
+      elbowR: [-0.8, -0.8, -0.1] as V3,
+    };
+    const rest = {
+      hipsTurn: [0, 0, 0] as V3,
+      chest: [-10, 0, 0] as V3,
+      gripR: swordHome.at,
+      haftR: swordHome.haft,
+      elbowR: [-0.7, -0.5, -0.5] as V3,
+    };
+    type Limb = keyof typeof up;
+    const limbs = Object.keys(up) as Limb[];
+    const raised = (f: (k: Limb) => Key[]): Tracks =>
+      Object.fromEntries(limbs.map((k) => [k, f(k)]));
+    make({
+      name: 'Sword_Cast_Enter',
+      seconds: 0.45,
+      base: sword,
+      tracks: { ...behind, ...raised((k) => [at(0, rest[k]), at(0.45, up[k])]) },
+    });
+    make({
+      name: 'Sword_Cast_Loop',
+      seconds: 2,
+      loop: true,
+      base: sword,
+      tracks: {
+        ...behind,
+        ...raised((k) => [at(0, up[k])]),
+        gripR: [
+          at(0, up.gripR),
+          at(0.5, -0.45, 1.36, 0.24),
+          at(1, -0.46, 1.345, 0.25),
+          at(1.5, -0.47, 1.32, 0.24),
+          at(2, up.gripR),
+        ],
+      },
+    });
+    const out: Record<Limb, V3> = {
+      hipsTurn: [8, 3, 0],
+      chest: [16, 7, 0],
+      gripR: [-0.22, 1.24, 0.56],
+      haftR: [0.02, 0.42, 0.9],
+      elbowR: [-0.9, -0.7, 0],
+    };
+    make({
+      name: 'Sword_Cast_Release',
+      seconds: 0.95,
+      base: sword,
+      release: 0.14,
+      tracks: {
+        ...behind,
+        ...raised((k) => [at(0, up[k]), at(0.14, out[k]), at(0.45, out[k]), at(0.95, rest[k])]),
+        footL: [
+          at(0, 0, 0, 0, 0, 0),
+          at(0.07, 0, 0.03, 0.05, 0, 4),
+          at(0.14, 0, 0, 0.1, 0, 0),
+          at(0.5, 0, 0, 0.1, 0, 0),
+          at(0.7, 0, 0.03, 0.05, 0, 4),
+          at(0.95, 0, 0, 0, 0, 0),
+        ],
+        footR: [at(0, 0, 0, 0, 0, 0)],
+      },
+    });
+  }
+  // The left hand before the chest, open upward: an orb floats on it, a book lies in it.
+  const bearing = { palmL: [at(0, -0.45, 0.12, 0.88)], fistL: [at(0, 0.35)] };
+  make({
+    name: 'Focus_Ready',
+    seconds: (sword.frames - 1) / 30,
+    loop: true,
+    base: sword,
+    plays: true,
+    tracks: {
+      chest: [at(0, 6, 0, 0)],
+      gripL: [at(0, 0.24, 1.24, 0.36)],
+      haftL: [at(0, 0.85, 0.2, 0.4)],
+      elbowL: [at(0, 0.8, -0.9, -0.3)],
+      ...bearing,
+    },
+  });
+  make({
+    name: 'Focus_Block',
+    seconds: 2.4,
+    loop: true,
+    base: get('Sword_Block'),
+    baseFrame: 13,
+    tracks: {
+      ...sway,
+      gripL: [at(0, 0.14, 1.32, 0.52)],
+      haftL: [at(0, 0.9, 0.3, 0.1)],
+      elbowL: [at(0, 0.9, -0.7, 0)],
+      ...bearing,
+    },
+  });
+
+  // --- Spells from a staff -----------------------------------------------------------------
+  // Upright before the body in the right hand, the left before it with the fingers spread.
+  const casting = {
+    hips: [0, -0.05, 0] as V3,
+    hipsTurn: [-12, 0, 0] as V3,
+    chest: [-4, -4, 0] as V3,
+    gripR: [-0.38, 1.32, 0.3] as V3,
+    haftR: [-0.08, 0.99, 0.1] as V3,
+    elbowR: [-1, -0.6, -0.1] as V3,
+    gripL: [0.2, 1.36, 0.44] as V3,
+    haftL: [0.75, 0.5, 0.1] as V3,
+    palmL: [-0.1, 0.6, 0.8] as V3,
+    elbowL: [0.9, -0.7, 0] as V3,
+  };
+  const lower = (c: 'l' | 'r') => {
+    const s = c === 'r' ? 0 : OFFHAND.staff;
+    const h = Math.hypot(...STAFF.haft);
+    return STAFF.grip.map((v, k) => v + (STAFF.haft[k] / h) * s) as unknown as V3;
+  };
+  make({
+    name: 'Staff_Cast_Enter',
+    seconds: 0.5,
+    base: idle,
+    tracks: {
+      hips: [at(0, STAFF.hips), at(0.5, casting.hips)],
+      hipsTurn: [at(0, STAFF.hipsTurn), at(0.5, casting.hipsTurn)],
+      chest: [at(0, STAFF.chest), at(0.5, casting.chest)],
+      gripR: [at(0, lower('r')), at(0.24, -0.3, 1.38, 0.34), at(0.5, casting.gripR)],
+      haftR: [at(0, STAFF.haft), at(0.5, casting.haftR)],
+      elbowR: [at(0, STAFF.elbowR), at(0.5, casting.elbowR)],
+      gripL: [at(0, lower('l')), at(0.5, casting.gripL)],
+      haftL: [at(0, STAFF.haft), at(0.5, casting.haftL)],
+      palmL: [at(0, 0, 0.3, 1), at(0.5, casting.palmL)],
+      elbowL: [at(0, STAFF.elbowL), at(0.5, casting.elbowL)],
+      fistR: [at(0, 1)],
+      fistL: [at(0, 1), at(0.25, 0)],
+    },
+  });
+  const rounds = (f: (a: number) => number[]): Key[] =>
+    Array.from({ length: 9 }, (_, i) => at(i * 0.25, ...f((i / 8) * 2 * Math.PI)));
+  const about = (v: V3, a: number, r: V3): number[] => [
+    v[0] + r[0] * Math.cos(a),
+    v[1] + r[1] * Math.sin(a),
+    v[2] + r[2] * Math.cos(a),
+  ];
+  make({
+    name: 'Staff_Cast_Loop',
+    seconds: 2,
+    loop: true,
+    base: idle,
+    tracks: {
+      hips: [at(0, casting.hips)],
+      hipsTurn: [at(0, casting.hipsTurn)],
+      chest: rounds((a) => about(casting.chest, a, [2.5, 2, 0])),
+      gripR: rounds((a) => about(casting.gripR, a, [0, 0.025, 0.012])),
+      haftR: [at(0, casting.haftR)],
+      elbowR: [at(0, casting.elbowR)],
+      gripL: rounds((a) => about(casting.gripL, a, [0.05, 0.05, 0.02])),
+      haftL: rounds((a) => about(casting.haftL, a, [0.1, 0.12, 0])),
+      palmL: [at(0, casting.palmL)],
+      elbowL: [at(0, casting.elbowL)],
+      fistR: [at(0, 1)],
+      fistL: [at(0, 0)],
+    },
+  });
+  // The head of the staff thrown forward at whom it is for, and back into the stance.
+  make({
+    name: 'Staff_Cast_Release',
+    seconds: 1,
+    base: idle,
+    release: 0.2,
+    tracks: {
+      hips: [
+        at(0, casting.hips),
+        at(0.2, 0.01, -0.12, 0.09),
+        at(0.5, 0.01, -0.11, 0.08),
+        at(1, STAFF.hips),
+      ],
+      hipsTurn: [
+        at(0, casting.hipsTurn),
+        at(0.2, 6, 4, 0),
+        at(0.5, 5, 4, 0),
+        at(1, STAFF.hipsTurn),
+      ],
+      chest: [at(0, casting.chest), at(0.2, 14, 10, 0), at(0.5, 13, 9, 0), at(1, STAFF.chest)],
+      gripR: [
+        at(0, casting.gripR),
+        at(0.2, -0.12, 1.3, 0.62),
+        at(0.5, -0.12, 1.28, 0.6),
+        at(1, lower('r')),
+      ],
+      haftR: [
+        at(0, casting.haftR),
+        at(0.2, 0, 0.55, 0.85),
+        at(0.5, 0, 0.6, 0.8),
+        at(1, STAFF.haft),
+      ],
+      elbowR: [
+        at(0, casting.elbowR),
+        at(0.2, -1, -0.5, 0),
+        at(0.5, -1, -0.5, 0),
+        at(1, STAFF.elbowR),
+      ],
+      gripL: [
+        at(0, casting.gripL),
+        at(0.2, 0.42, 1.12, 0.1),
+        at(0.5, 0.4, 1.1, 0.12),
+        at(1, lower('l')),
+      ],
+      haftL: [
+        at(0, casting.haftL),
+        at(0.2, -0.1, 0.95, 0.2),
+        at(0.5, -0.1, 0.95, 0.25),
+        at(1, STAFF.haft),
+      ],
+      palmL: [at(0, casting.palmL), at(0.2, 0.8, 0.1, 0.5), at(0.5, 0.7, 0, 0.6), at(1, 0, 0.3, 1)],
+      elbowL: [at(0, casting.elbowL), at(0.2, 0.9, -0.3, -0.6), at(1, STAFF.elbowL)],
+      fistR: [at(0, 1)],
+      fistL: [at(0, 0), at(0.55, 0.1), at(0.95, 1)],
+      footL: [
+        at(0, 0, 0, 0, 0, 0),
+        at(0.1, 0, 0.04, 0.08, 0, 4),
+        at(0.2, 0, 0, 0.14, 0, 0),
+        at(0.6, 0, 0, 0.14, 0, 0),
+        at(0.8, 0, 0.04, 0.06, 0, 4),
+        at(1, 0, 0, 0, 0, 0),
+      ],
+      footR: [at(0, 0, 0, 0, 0, 0)],
     },
   });
 
@@ -815,8 +1610,23 @@ export function authorClips(lib: Library): Authored {
         (a) => [12 * Math.sin(a - 1.2), 30 + 9 * Math.cos(a - 1.2), 16 * Math.sin(a - 1.2)],
         2.4,
       ),
-      fistR: [at(0, 0.35)],
-      fistL: [at(0, 0.35)],
+      // The arms hang clear and follow the sway, and what they hold points ahead, off the legs.
+      gripR: ring(
+        12,
+        (a) => [-0.37 + 0.04 * Math.sin(a - 0.9), 0.82, 0.1 + 0.03 * Math.cos(a)],
+        2.4,
+      ),
+      haftR: [at(0, -0.4, -0.1, 0.9)],
+      elbowR: [at(0, -0.5, -0.2, -0.9)],
+      gripL: ring(
+        12,
+        (a) => [0.37 + 0.04 * Math.sin(a - 0.9), 0.82, 0.1 + 0.03 * Math.cos(a)],
+        2.4,
+      ),
+      haftL: [at(0, 0.4, -0.1, 0.9)],
+      elbowL: [at(0, 0.5, -0.2, -0.9)],
+      fistR: [at(0, 0.7)],
+      fistL: [at(0, 0.5)],
     },
   });
 
@@ -1011,6 +1821,107 @@ export function authorClips(lib: Library): Authored {
         at(1.9, 0, 0, 0),
       ],
       head: [at(0, 0, 0, 0), at(0.46, 0, -14, 0), at(1.34, 0, -14, 0), at(1.9, 0, 0, 0)],
+    },
+  });
+  // Palms up beside the shoulders, and the head to one side.
+  const shrug = (s: number): Tracks => {
+    const S = s > 0 ? 'L' : 'R';
+    const d = s > 0 ? down.l : down.r;
+    const up = (t: number) => at(t, s * 0.4, 1.2, 0.28);
+    return {
+      [`grip${S}`]: [at(0, d.at), up(0.38), at(0.6, s * 0.41, 1.23, 0.28), up(1.05), at(1.6, d.at)],
+      [`haft${S}`]: [
+        at(0, d.haft),
+        at(0.38, s * 0.3, 0.1, -0.9),
+        at(1.05, s * 0.3, 0.1, -0.9),
+        at(1.6, d.haft),
+      ],
+      [`palm${S}`]: [
+        at(0, d.palm),
+        at(0.38, s * 0.8, 0.45, 0.3),
+        at(1.05, s * 0.8, 0.45, 0.3),
+        at(1.6, d.palm),
+      ],
+      [`elbow${S}`]: [
+        at(0, s * 0.6, -0.7, -0.4),
+        at(0.38, s * 0.5, -1, -0.2),
+        at(1.05, s * 0.5, -1, -0.2),
+        at(1.6, s * 0.6, -0.7, -0.4),
+      ],
+      [`fist${S}`]: [at(0, 1), at(0.3, 0), at(1.1, 0), at(1.6, 1)],
+    };
+  };
+  make({
+    name: 'Shrug',
+    seconds: 1.6,
+    base: idle,
+    easeIn: 0.2,
+    easeOut: 0.3,
+    tracks: {
+      ...shrug(1),
+      ...shrug(-1),
+      chest: [at(0, 0, 0, 0), at(0.4, 0, -5, 0), at(1.05, 0, -5, 0), at(1.6, 0, 0, 0)],
+      head: [at(0, 0, 0, 0), at(0.4, 0, 2, 14), at(1.05, 0, 2, 14), at(1.6, 0, 0, 0)],
+    },
+  });
+  // The hands on the belly, the head back, then bent over with it.
+  const shakes = Array.from({ length: 12 }, (_, i) => 0.4 + i * 0.13);
+  const belly = (s: number): Tracks => {
+    const S = s > 0 ? 'L' : 'R';
+    const d = s > 0 ? down.l : down.r;
+    const y = s > 0 ? 1.1 : 1.02;
+    const on = (t: number, dy = 0) => at(t, s * 0.1, y + dy, 0.25);
+    return {
+      [`grip${S}`]: [at(0, d.at), ...shakes.map((t, i) => on(t, i % 2 ? 0.018 : 0)), at(2.4, d.at)],
+      [`haft${S}`]: [at(0, d.haft), at(0.4, 0, 0.9, 0.3), at(1.9, 0, 0.9, 0.3), at(2.4, d.haft)],
+      [`palm${S}`]: [at(0, d.palm), at(0.4, -s, 0, 0.1), at(1.9, -s, 0, 0.1), at(2.4, d.palm)],
+      [`elbow${S}`]: [
+        at(0, s * 0.6, -0.7, -0.4),
+        at(0.4, s, -0.5, 0),
+        at(1.9, s, -0.5, 0),
+        at(2.4, s * 0.6, -0.7, -0.4),
+      ],
+      [`fist${S}`]: [at(0, 1), at(0.35, 0.25), at(1.95, 0.25), at(2.4, 1)],
+    };
+  };
+  make({
+    name: 'Laugh',
+    seconds: 2.4,
+    base: idle,
+    easeIn: 0.25,
+    easeOut: 0.35,
+    tracks: {
+      ...belly(1),
+      ...belly(-1),
+      hips: [
+        at(0, 0, 0, 0),
+        at(0.4, 0, 0, 0.02),
+        at(1.1, 0, -0.05, -0.05),
+        at(1.9, 0, -0.04, -0.04),
+        at(2.4, 0, 0, 0),
+      ],
+      chest: [
+        at(0, 0, 0, 0),
+        ...shakes.map((t, i) => at(t, 0, (i < 5 ? -13 : 16) + (i % 2 ? 4 : -3), 0)),
+        at(2.4, 0, 0, 0),
+      ],
+      head: [
+        at(0, 0, 0, 0),
+        ...shakes.map((t, i) => at(t, 0, (i < 5 ? -24 : 22) + (i % 2 ? 4 : 0), i < 5 ? 5 : -4)),
+        at(2.4, 0, 0, 0),
+      ],
+    },
+  });
+  // Laid down on the back, as the get-up clip begins.
+  make({
+    name: 'Rest_Lying',
+    seconds: 4,
+    loop: true,
+    base: get('LayToIdle'),
+    baseFrame: 0,
+    tracks: {
+      hips: [at(0, 0, 0.04, 0)],
+      chest: [at(0, 0, 0, 0), at(1.8, 0, -2.5, 0), at(4, 0, 0, 0)],
     },
   });
   // On the ground, leaning back on the hands, as the get-up clip passes through it.

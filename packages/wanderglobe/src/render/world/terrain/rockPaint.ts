@@ -64,6 +64,7 @@ import {
   mix,
   select,
   smoothstep,
+  step,
   textureLoad,
   uniform,
   vec3,
@@ -620,6 +621,39 @@ export class RockPaint {
       });
     });
     return kind as unknown as F;
+  }
+
+  /**
+   * The rubble a wall sheds (WP-2.15a's talus fans), for the vertex stage: the color of unit `unit`
+   * of code `code`'s column, unbanded and spread from the column's mean on dry land as the wall's
+   * (`sample`), or an intrusion's rock; `plain` where the record knows none.
+   */
+  rubble(code: F, unit: F, aridity: F, plain: V3): V3 {
+    const P = ROCK_PAINT;
+    const entry = (k: Node<'int'>) =>
+      textureLoad(this.table, ivec2(k.mod(TABLE_WIDTH), k.div(TABLE_WIDTH))) as unknown as V4;
+    const c = floor(code.add(0.5));
+    const domain = int(clamp(c, 1, MAX_DOMAINS)).sub(1);
+    const column = entry(domain.add(DOMAINS_AT) as unknown as Node<'int'>);
+    const mean = entry(domain.add(DOMAIN_MEANS_AT) as unknown as Node<'int'>).xyz;
+    const look = entry(
+      int(column.x.add(unit)).mul(UNIT_ENTRIES).add(UNITS_AT).add(1) as unknown as Node<'int'>,
+    );
+    const keep = mix(float(P.unitKeep[0]), float(P.unitKeep[1]), step(0.5, look.w));
+    const dry = smoothstep(0.35, 0.8, aridity).mul(P.arid.share);
+    const spread = keep.add(float(1).sub(keep).mul(dry)).div(keep);
+    const bed = max(mean.add(look.xyz.sub(mean).mul(spread)), vec3(0));
+    const massive = entry(
+      int(max(c.sub(STRATA_INTRUSION), 0))
+        .mul(TINTS * SHADE_ENTRIES)
+        .add(4) as unknown as Node<'int'>,
+    ).xyz;
+    const intrusion = c.greaterThanEqual(STRATA_INTRUSION);
+    const known = c
+      .greaterThan(0.5)
+      .and(this.enabled.greaterThan(0.5))
+      .and(intrusion.or(column.y.greaterThan(0)));
+    return select(known, select(intrusion, massive, bed), plain) as unknown as V3;
   }
 
   /**

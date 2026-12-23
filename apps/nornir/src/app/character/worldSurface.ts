@@ -34,6 +34,7 @@ export function worldSurface(assets: CharacterAssets, lighting: PlanetLighting):
     side: DoubleSide,
   });
   material.positionNode = n.position;
+  material.castShadowPositionNode = n.cast;
   const { sky, sun, tint } = SURFACE_TUNING.bounce;
   // Worked out at the corners: it hardly changes over a figure.
   const light = lighting.atVertex(positionWorld as unknown as V3);

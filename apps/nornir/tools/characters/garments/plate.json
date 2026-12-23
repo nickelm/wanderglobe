@@ -113,7 +113,8 @@
             "from": 3.15,
             "leg": 0.95,
             "calf": 0,
-            "within": 0.16
+            "within": 0.16,
+            "split": 0.05
           }
         },
         "hang": 3.3
@@ -278,7 +279,8 @@
         ],
         "over": ["this"]
       }
-    ]
+    ],
+    "hides": ["hips"]
   },
   {
     "id": "nornir.pauldrons",

@@ -342,6 +342,11 @@
         "position": [0, 0.13602, 0.12701],
         "rotation": [-0.12584, 0, 0, 0.99205]
       },
+      "buckle.belt": {
+        "bone": "spine_01",
+        "position": [0, 0.09673, 0.13056],
+        "rotation": [-0.06139, 0, 0, 0.99811]
+      },
       "pouch": {
         "bone": "pelvis",
         "position": [-0.15722, 0.10946, 0.06407],
@@ -453,6 +458,11 @@
         "bone": "pelvis",
         "position": [0, 0.13551, 0.12502],
         "rotation": [-0.12584, 0, 0, 0.99205]
+      },
+      "buckle.belt": {
+        "bone": "spine_01",
+        "position": [0, 0.0956, 0.1214],
+        "rotation": [-0.06139, 0, 0, 0.99811]
       },
       "pouch": {
         "bone": "pelvis",
@@ -2668,12 +2678,6 @@
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
     {
-      "name": "Walk_Carry_Loop",
-      "loop": true,
-      "speed": { "x": 0, "z": 0.653 },
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
-    },
-    {
       "name": "Swim_Idle_Loop",
       "loop": true,
       "speed": { "x": 0, "z": 0 },
@@ -2710,11 +2714,6 @@
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
     {
-      "name": "Sword_Attack",
-      "loop": false,
-      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
-    },
-    {
       "name": "Punch_Jab",
       "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
@@ -2723,12 +2722,6 @@
       "name": "Punch_Cross",
       "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
-    },
-    {
-      "name": "Idle_Shield_Loop",
-      "loop": true,
-      "speed": { "x": 0, "z": 0 },
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
     },
     {
       "name": "Spell_Simple_Enter",
@@ -2776,32 +2769,13 @@
       "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
     },
     {
-      "name": "Idle_Torch_Loop",
-      "loop": true,
-      "speed": { "x": 0, "z": 0 },
-      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
-    },
-    {
       "name": "Fixing_Kneeling",
-      "loop": true,
-      "speed": { "x": 0, "z": 0 },
+      "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
-    },
-    {
-      "name": "Farm_Harvest",
-      "loop": true,
-      "speed": { "x": 0, "z": 0 },
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
     },
     {
       "name": "Farm_PlantSeed",
       "loop": false,
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
-    },
-    {
-      "name": "TreeChopping_Loop",
-      "loop": true,
-      "speed": { "x": 0, "z": 0 },
       "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
     },
     {
@@ -2814,7 +2788,6 @@
       "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
-    { "name": "Consume", "loop": false, "source": { "pack": "ual2", "file": "UAL2_Standard.glb" } },
     {
       "name": "Dance_Loop",
       "loop": true,
@@ -2822,35 +2795,14 @@
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
     {
-      "name": "Zombie_Idle_Loop",
-      "loop": true,
-      "speed": { "x": 0, "z": 0 },
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
-    },
-    {
-      "name": "Zombie_Walk_Fwd_Loop",
-      "loop": true,
-      "speed": { "x": 0, "z": 0.979 },
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
-    },
-    {
       "name": "Jump_Start",
       "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
     {
-      "name": "Sword_Slash_A",
+      "name": "No",
       "loop": false,
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
-    },
-    {
-      "name": "Sword_Slash_B",
-      "loop": false,
-      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
-    },
-    {
-      "name": "Punch_Hook",
-      "loop": false,
+      "speed": { "x": 0, "z": 0 },
       "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
     },
     {
@@ -2926,6 +2878,12 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
+      "name": "Staff_Rise",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
       "name": "Staff_Block",
       "loop": true,
       "speed": { "x": 0, "z": 0 },
@@ -2944,23 +2902,44 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
+      "name": "Bow_Snap",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_High",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Cast_Enter",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Cast_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Cast_Release",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
       "name": "Draw_Hip",
       "loop": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
-      "name": "Sheathe_Hip",
-      "loop": false,
-      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
-    },
-    {
       "name": "Draw_Back",
-      "loop": false,
-      "haft": true,
-      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
-    },
-    {
-      "name": "Sheathe_Back",
       "loop": false,
       "haft": true,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
@@ -2972,18 +2951,7 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
-      "name": "Sheathe_Staff",
-      "loop": false,
-      "haft": true,
-      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
-    },
-    {
       "name": "Draw_Bow",
-      "loop": false,
-      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
-    },
-    {
-      "name": "Sheathe_Bow",
       "loop": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
@@ -2997,6 +2965,88 @@
       "name": "Fists_Block",
       "loop": true,
       "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Fists_Hook",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Shield_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Shield_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Cut",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Backhand",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Chop",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Guard",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Cast_Enter",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Cast_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sword_Cast_Release",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Focus_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Focus_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Cast_Enter",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Cast_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Cast_Release",
+      "loop": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
@@ -3038,6 +3088,22 @@
     {
       "name": "Cheer",
       "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Shrug",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Laugh",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Rest_Lying",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
@@ -3166,35 +3232,70 @@
     "ready.unarmed": { "clip": "Fists_Ready" },
     "attack.unarmed.1": { "clip": "Punch_Jab", "impact": 0.2 },
     "attack.unarmed.2": { "clip": "Punch_Cross", "impact": 0.267 },
-    "attack.unarmed.3": { "clip": "Punch_Hook", "impact": 0.267 },
+    "attack.unarmed.3": { "clip": "Fists_Hook", "impact": 0.31 },
     "block.unarmed": { "clip": "Fists_Block" },
     "ready.oneHanded": { "clip": "Sword_Idle" },
-    "attack.oneHanded.1": { "clip": "Sword_Attack", "impact": 0.433 },
-    "attack.oneHanded.2": { "clip": "Sword_Slash_A", "impact": 0.25 },
-    "attack.oneHanded.3": { "clip": "Sword_Slash_B", "impact": 0.483 },
-    "block.oneHanded": { "clip": "Idle_Shield_Loop" },
+    "attack.oneHanded.1": { "clip": "Sword_Cut", "impact": 0.43 },
+    "attack.oneHanded.2": { "clip": "Sword_Backhand", "impact": 0.43 },
+    "attack.oneHanded.3": { "clip": "Sword_Chop", "impact": 0.5 },
+    "block.oneHanded": { "clip": "Sword_Guard" },
     "draw.oneHanded": { "clip": "Draw_Hip", "release": 0.3 },
-    "sheathe.oneHanded": { "clip": "Sheathe_Hip", "release": 0.6 },
+    "sheathe.oneHanded": { "clip": "Draw_Hip", "reverse": true, "release": 0.6 },
+    "ready.shield": { "clip": "Shield_Ready" },
+    "block.shield": { "clip": "Shield_Block" },
+    "ready.focus": { "clip": "Focus_Ready" },
+    "block.focus": { "clip": "Focus_Block" },
     "ready.twoHanded": { "clip": "TwoHanded_Ready" },
     "attack.twoHanded.1": { "clip": "TwoHanded_Cut", "impact": 0.6 },
     "attack.twoHanded.2": { "clip": "TwoHanded_Sweep", "impact": 0.6 },
     "attack.twoHanded.3": { "clip": "TwoHanded_Chop", "impact": 0.68 },
     "block.twoHanded": { "clip": "TwoHanded_Block" },
     "draw.twoHanded": { "clip": "Draw_Back", "release": 0.38 },
-    "sheathe.twoHanded": { "clip": "Sheathe_Back", "release": 0.72 },
+    "sheathe.twoHanded": { "clip": "Draw_Back", "reverse": true, "release": 0.72 },
     "ready.staff": { "clip": "Staff_Ready" },
     "attack.staff.1": { "clip": "Staff_Swing", "impact": 0.56 },
     "attack.staff.2": { "clip": "Staff_Thrust", "impact": 0.5 },
+    "attack.staff.3": { "clip": "Staff_Rise", "impact": 0.52 },
     "block.staff": { "clip": "Staff_Block" },
     "draw.staff": { "clip": "Draw_Staff", "release": 0.38 },
-    "sheathe.staff": { "clip": "Sheathe_Staff", "release": 0.72 },
+    "sheathe.staff": { "clip": "Draw_Staff", "reverse": true, "release": 0.72 },
     "ready.bow": { "clip": "Bow_Ready" },
-    "attack.bow.1": { "clip": "Bow_Shot", "impact": 1.25, "release": 1.25 },
+    "attack.bow.1": {
+      "clip": "Bow_Shot",
+      "pick": 1.18,
+      "nock": 1.62,
+      "impact": 0.6,
+      "release": 0.6
+    },
+    "attack.bow.2": {
+      "clip": "Bow_Snap",
+      "pick": 1.18,
+      "nock": 1.62,
+      "impact": 0.6,
+      "release": 0.6
+    },
+    "attack.bow.3": {
+      "clip": "Bow_High",
+      "pick": 1.18,
+      "nock": 1.62,
+      "impact": 0.6,
+      "release": 0.6
+    },
+    "block.bow": { "clip": "Bow_Block" },
     "draw.bow": { "clip": "Draw_Bow", "release": 0.38 },
-    "sheathe.bow": { "clip": "Sheathe_Bow", "release": 0.72 },
+    "sheathe.bow": { "clip": "Draw_Bow", "reverse": true, "release": 0.72 },
     "cast.start": { "clip": "Spell_Simple_Enter" },
     "cast.loop": { "clip": "Spell_Simple_Idle_Loop" },
     "cast.release": { "clip": "Spell_Release", "release": 0.033 },
+    "cast.staff.start": { "clip": "Staff_Cast_Enter" },
+    "cast.staff.loop": { "clip": "Staff_Cast_Loop" },
+    "cast.staff.release": { "clip": "Staff_Cast_Release", "release": 0.2 },
+    "cast.blade.start": { "clip": "Sword_Cast_Enter" },
+    "cast.blade.loop": { "clip": "Sword_Cast_Loop" },
+    "cast.blade.release": { "clip": "Sword_Cast_Release", "release": 0.14 },
+    "cast.bow.start": { "clip": "Bow_Cast_Enter" },
+    "cast.bow.loop": { "clip": "Bow_Cast_Loop" },
+    "cast.bow.release": { "clip": "Bow_Cast_Release", "release": 0.12 },
     "hit.front": { "clip": "Hit_Chest" },
     "hit.back": { "clip": "Hit_Back" },
     "hit.left": { "clip": "Hit_Left" },
@@ -3205,17 +3306,26 @@
     "sit.down": { "clip": "Sitting_Enter" },
     "sit.loop": { "clip": "Sitting_Idle_Loop" },
     "sit.up": { "clip": "Sitting_Exit" },
-    "life.rest": { "clip": "Rest_Ground" },
-    "life.gather": { "clip": "Farm_Harvest" },
-    "life.loot": { "clip": "Farm_PlantSeed" },
-    "life.open": { "clip": "Chest_Open" },
+    "ground.down": { "clip": "LayToIdle", "from": 0.467, "reverse": true },
+    "ground.loop": { "clip": "Rest_Ground" },
+    "ground.up": { "clip": "LayToIdle", "from": 0.467 },
+    "lying.down": { "clip": "LayToIdle", "reverse": true },
+    "lying.loop": { "clip": "Rest_Lying" },
+    "lying.up": { "clip": "LayToIdle" },
+    "life.gather": { "clip": "Fixing_Kneeling", "impact": 1.1, "hold": [1.5, 3.7] },
+    "life.loot": { "clip": "Farm_PlantSeed", "impact": 1.3 },
+    "life.open": { "clip": "Chest_Open", "impact": 0.55 },
+    "life.door": { "clip": "Interact", "impact": 0.75 },
     "life.talk1": { "clip": "Idle_Talking_Loop" },
     "life.talk2": { "clip": "Idle_FoldArms_Loop" },
     "emote.wave": { "clip": "Wave" },
     "emote.cheer": { "clip": "Cheer" },
     "emote.bow": { "clip": "Bow_Emote" },
     "emote.dance": { "clip": "Dance_Loop" },
-    "emote.point": { "clip": "Point" }
+    "emote.point": { "clip": "Point" },
+    "emote.shrug": { "clip": "Shrug" },
+    "emote.no": { "clip": "No" },
+    "emote.laugh": { "clip": "Laugh" }
   },
   "parts": [
     {
@@ -3525,7 +3635,7 @@
       "id": "nornir.cuirass",
       "slot": "base",
       "types": ["cuirass"],
-      "covers": ["shoulders", "torso", "upperArms", "forearms"],
+      "covers": ["shoulders", "torso", "upperArms", "forearms", "hips"],
       "channels": ["primary", "secondary", "metal"],
       "weight": "plate"
     },
@@ -3549,7 +3659,7 @@
       "id": "nornir.hauberk",
       "slot": "base",
       "types": ["hauberk"],
-      "covers": ["shoulders", "torso", "upperArms"],
+      "covers": ["shoulders", "torso", "upperArms", "hips"],
       "channels": ["primary", "secondary"],
       "weight": "mail"
     },
@@ -3629,7 +3739,7 @@
       "id": "nornir.robe",
       "slot": "base",
       "types": ["robe"],
-      "covers": ["shoulders", "torso", "upperArms", "hips"],
+      "covers": ["shoulders", "torso", "upperArms", "hips", "thighs"],
       "channels": ["primary", "secondary"],
       "weight": "cloth"
     },

@@ -39,6 +39,7 @@ export function provingFloor(ground: ProvingGround, obstacles: ObstacleField): F
 export class ProvingHero implements SceneExtra {
   readonly player: PlayerFigure;
   private readonly acts: CombatDrive;
+  private body: ProvingPlayer | null = null;
   private readonly feet = new Vec3d();
   private readonly basis = new Matrix4();
   private readonly side = new Vector3();
@@ -69,6 +70,9 @@ export class ProvingHero implements SceneExtra {
         surface: (assets) => sceneSurface(assets, scene.sun),
         add: (f) => void scene.scene.add(f.object),
         place: (f, feet, up, forward) => this.stand(f, feet, up, forward),
+        turn: (heading) => {
+          if (this.body) this.body.controller.heading = heading;
+        },
       },
       { standIn: scene.figure, ...options },
     );
@@ -78,7 +82,8 @@ export class ProvingHero implements SceneExtra {
   }
 
   /** One of the frame's combat events. */
-  readonly take = (e: Readonly<CombatEvent>): void => this.acts.take(e, this.player.actor);
+  readonly take = (e: Readonly<CombatEvent>): void =>
+    this.acts.take(e, this.player.actor, this.combat.time);
 
   /** One frame, once the player is posed and the camera has its place. */
   frame(
@@ -89,6 +94,7 @@ export class ProvingHero implements SceneExtra {
     dt: number,
   ): void {
     const { pose, view } = this;
+    this.body = p;
     pose.spot.copy(p.renderSpot);
     pose.heading = p.renderHeading;
     pose.height = p.renderHeight;

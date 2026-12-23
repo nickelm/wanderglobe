@@ -17,6 +17,7 @@
  */
 import { contactAt, Locomotion, LOCOMOTION_TUNING } from './blendspace';
 import type { AnimClip } from './clip';
+import { HaftHold } from './haft';
 import { FootIK, IK_TUNING, Lean, LookAt } from './ik';
 import type { BodyMotion, GroundHit, GroundProbe } from './ik';
 import { Inertializer } from './inertialize';
@@ -50,15 +51,18 @@ import {
 } from './pose';
 import type { BoneMask, ModelPose, ModelTurns, Pose, Proportions } from './pose';
 import type { Rig } from './rig';
-import { HIT_SIDES } from './roles';
+import { HIT_SIDES, WEAPON_CLASSES } from './roles';
 import type {
+  AnimOffHand,
   AnimWeaponClass,
   AttackVariant,
   ClipRole,
   ClipSet,
   Emote,
+  CastPhase,
   HitSide,
   LifeAction,
+  Posture,
 } from './roles';
 import { Spring } from './spring';
 
@@ -67,11 +71,11 @@ export type DriveEvent =
   | { type: 'jump' }
   /** `speed`: how fast it came down (m/s, positive). */
   | { type: 'land'; speed: number }
-  /** `windup`: seconds until the blow lands. A variant is picked in turn where left out. */
+  /** `windup`: seconds until the blow lands. A variant is picked, never the last one, if left out. */
   | { type: 'attack'; windup: number; variant?: AttackVariant }
   | { type: 'castStart' }
   | { type: 'castRelease' }
-  /** Ends an attack or a cast under way. */
+  /** Ends an attack, a cast, an emote or a life action under way. */
   | { type: 'interrupt' }
   | { type: 'block'; on: boolean }
   /** `x`, `z`: toward where the blow came from, in model space; `severity` 0 to 1. */
@@ -82,7 +86,7 @@ export type DriveEvent =
   | { type: 'draw' }
   | { type: 'sheathe' }
   | { type: 'emote'; emote: Emote }
-  /** `on` false ends a life action that loops. */
+  /** `on` false ends a life action that goes on, by its way out where the clip has one. */
   | { type: 'life'; action: LifeAction; on: boolean };
 
 /** What the character does now. The host fills one and keeps it. */
@@ -97,9 +101,14 @@ export interface ActorDrive {
   waterline: number;
   /** On ground too steep to stand on, going down it. */
   sliding: boolean;
+  /** Off its feet, in `posture`; `seat` is how high the seat is over the feet's ground (m). */
   sitting: boolean;
+  posture: Posture;
+  seat: number | null;
   stance: 'relaxed' | 'combat';
   weaponClass: AnimWeaponClass;
+  /** Beside a one-handed weapon. */
+  offHand: AnimOffHand;
   /** Whether the rules have the weapon out. */
   drawn: boolean;
   /** Where to look, in model space, or null. */
@@ -119,8 +128,11 @@ export function createDrive(): ActorDrive {
     waterline: 0,
     sliding: false,
     sitting: false,
+    posture: 'sit',
+    seat: null,
     stance: 'relaxed',
     weaponClass: 'unarmed',
+    offHand: 'none',
     drawn: false,
     lookAt: null,
     probe: null,
@@ -229,6 +241,13 @@ const UPRIGHT: Readonly<Record<BaseState, boolean>> = {
   rise: false,
 };
 
+/** The base states of one who is off its feet, or on the way there or back. */
+const SITS: Readonly<Partial<Record<BaseState, boolean>>> = {
+  sitDown: true,
+  sit: true,
+  sitUp: true,
+};
+
 export const ANIMATOR_TUNING = {
   /** Half the way from one clip to the next, in s, by the base state entered. */
   enter: {
@@ -253,6 +272,8 @@ export const ANIMATOR_TUNING = {
   maxWindupRate: 3,
   /** Where a clip without a marker lands its blow, or changes the weapon's place (share). */
   impactAt: 0.4,
+  /** Blows that land closer than this show as one (s). */
+  blowApart: 0.1,
   /** A spell leaves the hand this soon after its release (s). */
   releaseLead: 0.08,
   /** Off the ground this long without a jump counts as falling off something (s). */
@@ -294,6 +315,8 @@ export const ANIMATOR_TUNING = {
   recline: 0.85,
   /** How soon a body that swims or slides has turned into its motion (s, half the way). */
   bodyTurnHalflife: 0.12,
+  /** The hips' joint over what the body sits on (m). */
+  seatFlesh: 0.1,
   /** The breath: the chest's lift at rest and out of breath (rad), breaths a second. */
   breath: { calm: 0.008, hard: 0.024, rate: 0.24, hardRate: 0.55 },
 };
@@ -311,6 +334,8 @@ export interface AnimatorState {
   whole: number;
   /** Flinches playing. */
   flinches: number;
+  /** The life action or emote that plays. */
+  doing: LifeAction | Emote | null;
   /** The clips the base (null: the locomotion blend) and the action play, and where (s). */
   baseClip: string | null;
   baseTime: number;
@@ -340,11 +365,55 @@ interface Flinch {
   weight: number;
 }
 
+/** What an `interrupt` ends. */
+const BREAKS: Partial<Record<ActionState, true>> = {
+  attack: true,
+  castStart: true,
+  castLoop: true,
+  castRelease: true,
+  emote: true,
+  life: true,
+};
 /** What may be done while walking. */
-const WHILE_WALKING: ReadonlySet<string> = new Set(['talk1', 'talk2', 'wave', 'cheer', 'point']);
-/** What goes on until it is stopped. */
-const GOES_ON: ReadonlySet<string> = new Set(['rest', 'gather', 'talk1', 'talk2', 'dance']);
+export const WHILE_WALKING: ReadonlySet<LifeAction | Emote> = new Set<LifeAction | Emote>([
+  'talk1',
+  'talk2',
+  'wave',
+  'cheer',
+  'point',
+  'shrug',
+  'no',
+  'laugh',
+]);
+/** What goes round until it is stopped. */
+const GOES_ON: ReadonlySet<LifeAction | Emote | null> = new Set<LifeAction | Emote | null>([
+  'talk1',
+  'talk2',
+  'dance',
+]);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
+
+/** Each class's blows that are not another one's clip. */
+function ownBlows(clips: ClipSet): Record<AnimWeaponClass, readonly AttackVariant[]> {
+  const of = (w: AnimWeaponClass): AttackVariant[] => {
+    const seen = new Set<string>();
+    return ([1, 2, 3] as const).filter((v) => {
+      const name = clips.get(`attack.${w}.${v}`)?.name;
+      return name !== undefined && !seen.has(name) && !!seen.add(name);
+    });
+  };
+  const [unarmed, oneHanded, twoHanded, bow, staff] = WEAPON_CLASSES.map(of);
+  return { unarmed, oneHanded, twoHanded, bow, staff };
+}
+
+/** How high the seat is that a clip sits on (m): under the hips' joint by the flesh there. */
+function seatOf(rig: Rig, clip: AnimClip): number {
+  const pose = createPose(rig);
+  const model = createModelPose(rig);
+  sampleClip(clip, rig, 0, pose);
+  forwardKinematics(rig, pose, createProportions(rig), model);
+  return Math.max(0, model.t[rig.role.pelvis * 3 + 1] - ANIMATOR_TUNING.seatFlesh);
+}
 
 function legBones(rig: Rig): number[] {
   const on = new Set<number>();
@@ -373,6 +442,7 @@ export class CharacterAnimator {
     ready: 0,
     whole: 1,
     flinches: 0,
+    doing: null,
     baseClip: null,
     baseTime: 0,
     actionClip: null,
@@ -381,11 +451,15 @@ export class CharacterAnimator {
   /** Whether an attack's blow, or a cast's or arrow's release, fell in the last update. */
   impact = false;
   released = false;
+  /** Whether the hand got to what a life action is about: the lid, the herb, the latch. */
+  touched = false;
   /** Whether a foot came down in the last update, for sound and dust. */
   footfallL = false;
   footfallR = false;
   /** Whether the weapon hangs in the hand rather than on the back. */
   weaponInHand = false;
+  /** Where a bow's arrow is: nowhere, in the drawing hand, or on the string with the hand. */
+  arrow: 'none' | 'hand' | 'string' = 'none';
   detail: DetailLevel = 0;
   private divisor = 1;
   private updates: number;
@@ -440,7 +514,6 @@ export class CharacterAnimator {
   private stunned = false;
   private lastYaw = 0;
   private lastReversed = false;
-  private lastMoving = 0;
 
   private actionClip: AnimClip | null = null;
   private actionTime = 0;
@@ -451,16 +524,30 @@ export class CharacterAnimator {
   private marker = 0;
   private lead = 1;
   private marked = false;
-  private actionName: string | null = null;
+  private actionName: LifeAction | Emote | null = null;
+  /** Whether a life action keeps going round in the middle of its clip. */
+  private holding = false;
   private blocking = false;
-  private turnOfAttack = 0;
+  /** The blows of each class that have a clip of their own, the last one struck, and the dice. */
+  private readonly blows: Record<AnimWeaponClass, readonly AttackVariant[]>;
+  private lastBlow = 0;
+  /** A blow that waits for the one on its way to land: until its own impact (s, −1: none). */
+  private nextIn = -1;
+  private nextVariant: AttackVariant | 0 = 0;
+  private dice: number;
   private readyClip: AnimClip | null = null;
   private readyTime = 0;
   private breathPhase = 0;
-  /** The weapon's class as the drive last had it. */
+  /** The weapon's class as the drive last had it, and what the other hand has. */
   private held: AnimWeaponClass = 'unarmed';
+  private other: AnimOffHand = 'none';
+  private posture: Posture = 'sit';
+  /** How far a seat is under the one the clip sits on (m). */
+  private readonly seated = new Spring();
+  private readonly seatHeight: number;
+  private readonly haft: HaftHold;
   /** The ready stances by class, looked up once: a frame builds no names. */
-  private readonly readyClips: Record<AnimWeaponClass, AnimClip | null>;
+  private readonly readyClips: Record<AnimWeaponClass | 'shield' | 'focus', AnimClip | null>;
   private readonly swimSpeed: number;
   private readonly flinches: Flinch[] = [
     { clip: null, time: 0, weight: 0 },
@@ -492,7 +579,14 @@ export class CharacterAnimator {
       twoHanded: clips.get('ready.twoHanded'),
       bow: clips.get('ready.bow'),
       staff: clips.get('ready.staff'),
+      shield: clips.get('ready.shield'),
+      focus: clips.get('ready.focus'),
     };
+    this.blows = ownBlows(clips);
+    this.dice = 1 + (options.stagger ?? 0) * 7919;
+    this.haft = new HaftHold(rig, this.proportions);
+    const seat = clips.get('sit.loop');
+    this.seatHeight = seat ? seatOf(rig, seat) : 0;
     const swim = clips.get('swim.forward')?.speed;
     const own = swim ? flatLength(swim.x, swim.z) : 0;
     this.swimSpeed = own > 0.2 ? own : 1.2;
@@ -533,8 +627,10 @@ export class CharacterAnimator {
     this.feet.reset();
   }
 
-  /** After a teleport: nothing of the last pose is carried over. */
+  /** After a teleport: nothing of the last pose is carried over, and no seat came along. */
   snap(): void {
+    if (SITS[this.state.base]) this.go('locomotion', null);
+    this.seated.reset();
     this.inertia.reset();
     this.feet.reset();
     this.lean.reset();
@@ -552,7 +648,7 @@ export class CharacterAnimator {
    */
   update(drive: ActorDrive, dt: number): boolean {
     const h = Number.isFinite(dt) && dt > 0 ? dt : 0;
-    this.impact = this.released = false;
+    this.impact = this.released = this.touched = false;
     this.advance(drive, h);
     for (let i = 0; i < drive.events.length; i++) this.take(drive.events[i], drive);
     drive.events.length = 0;
@@ -586,15 +682,21 @@ export class CharacterAnimator {
     return true;
   }
 
-  private act(to: ActionState, clip: AnimClip | null, name: string | null = null): boolean {
+  private act(
+    to: ActionState,
+    clip: AnimClip | null,
+    name: LifeAction | Emote | null = null,
+  ): boolean {
     const from = this.state.action;
     if (!ACTS[this.state.base] || !clip) return false;
     if (!ACTION_TRANSITIONS[from].includes(to)) return false;
     this.state.action = to;
     this.actionClip = clip;
     this.actionName = name;
+    this.holding = to === 'life' && clip.markers.hold !== undefined;
     this.actionAge = this.actionTime = this.startAt = 0;
     this.windup = this.marker = 0;
+    this.nextIn = -1;
     this.lead = 1;
     this.marked = false;
     this.inertia.request(ANIMATOR_TUNING.actionIn);
@@ -606,19 +708,47 @@ export class CharacterAnimator {
     this.state.action = 'none';
     this.actionClip = null;
     this.actionName = null;
+    this.nextIn = -1;
     this.inertia.request(ANIMATOR_TUNING.actionOut);
   }
 
   /** An action ran out: back to the block that is still held, or to nothing. */
   private finishAction(): void {
-    if (this.state.action === 'castStart' && this.act('castLoop', this.clips.get('cast.loop')))
-      return;
+    if (this.state.action === 'castStart' && this.act('castLoop', this.cast('loop'))) return;
     this.stopAction();
     if (this.blocking) this.raise();
   }
 
   private raise(): boolean {
-    return this.act('block', this.clips.get(`block.${this.hand()}`));
+    const { clips } = this;
+    const own = this.guard();
+    const clip = own === null ? null : clips.get(`block.${own}`);
+    return this.act('block', clip ?? clips.get(`block.${this.hand()}`));
+  }
+
+  /** The off hand's own set, or null: a shield and a focus go with a one-handed weapon. */
+  private guard(): 'shield' | 'focus' | null {
+    if (!this.weaponInHand || this.other === 'none') return null;
+    return this.held === 'oneHanded' || this.held === 'unarmed' ? this.other : null;
+  }
+
+  private cast(phase: CastPhase): AnimClip | null {
+    const { clips } = this;
+    const held = this.hand();
+    if (this.guard() === 'shield' || held === 'twoHanded') return clips.get(`cast.blade.${phase}`);
+    return clips.get(
+      held === 'staff' || held === 'bow' ? `cast.${held}.${phase}` : `cast.${phase}`,
+    );
+  }
+
+  /** Another blow than the last one, of those the class has. */
+  private nextBlow(of: AnimWeaponClass): AttackVariant {
+    const own = this.blows[of];
+    if (own.length < 2) return own[0] ?? 1;
+    this.dice = (Math.imul(this.dice, 48271) >>> 0) % 2147483647 || 1;
+    const last = own.indexOf(this.lastBlow as AttackVariant);
+    if (last < 0) return own[this.dice % own.length];
+    return own[(last + 1 + (this.dice % (own.length - 1))) % own.length];
   }
 
   /** A fight breaks off getting up and sitting down: the rules do not wait for either. */
@@ -636,6 +766,11 @@ export class CharacterAnimator {
       f.time += dt;
       if (f.time >= f.clip.duration) f.clip = null;
     }
+    if (this.nextIn >= 0) {
+      // The next blow begins the frame after the one before it landed.
+      this.nextIn = Math.max(0, this.nextIn - dt);
+      if (this.marked) this.strike(drive, this.nextVariant, this.nextIn);
+    }
     const clip = this.actionClip;
     if (!clip) return;
     // To the marker at the rate that meets it, and on from there as recorded.
@@ -644,13 +779,25 @@ export class CharacterAnimator {
         ? this.startAt + this.actionAge * this.lead
         : this.marker + (this.actionAge - this.windup);
     const { action } = this.state;
+    if (action === 'life') this.goRound(clip, dt);
     if (!this.marked && this.actionAge >= this.windup - 1e-6) this.mark(action, drive);
     // A block and a held spell go on until told to stop, on a one-shot's last frame if need be.
     const goesOn =
-      action === 'block' ||
-      action === 'castLoop' ||
-      (clip.loop && this.actionName !== null && GOES_ON.has(this.actionName));
+      action === 'block' || action === 'castLoop' || (clip.loop && GOES_ON.has(this.actionName));
     if (!goesOn && this.actionTime >= clip.duration) this.finishAction();
+  }
+
+  /** A life action tells when the hand is there, and goes round between its way in and out. */
+  private goRound(clip: AnimClip, dt: number): void {
+    const { impact, release, hold } = clip.markers;
+    const at = impact ?? release ?? clip.duration * ANIMATOR_TUNING.impactAt;
+    if (this.actionTime >= at && this.actionTime - dt < at) this.touched = true;
+    if (!this.holding || !hold || this.actionTime < hold[1]) return;
+    this.marker -= hold[1] - hold[0];
+    this.actionTime -= hold[1] - hold[0];
+    // The hand stays at the thing: where it came there on the way in, each round tells again.
+    if (at < hold[0]) this.touched = true;
+    this.inertia.request(0.12);
   }
 
   private mark(action: ActionState, drive: ActorDrive): void {
@@ -662,6 +809,19 @@ export class CharacterAnimator {
       this.marked = true;
       this.weaponInHand = action === 'draw';
     }
+  }
+
+  /** Swings at once: the blow of a variant, or of 0 for another than the last. */
+  private strike(drive: ActorDrive, variant: AttackVariant | 0, windup: number): void {
+    const v = variant === 0 ? this.nextBlow(drive.weaponClass) : variant;
+    const clip = this.clips.get(`attack.${drive.weaponClass}.${v}`);
+    this.rouse();
+    if (!this.act('attack', clip) || !clip) return;
+    this.lastBlow = v;
+    const m = clip.markers;
+    const at = m.impact ?? m.release ?? clip.duration * ANIMATOR_TUNING.impactAt;
+    this.aimAt(clip, at, windup);
+    if (this.windup === 0) this.mark('attack', drive);
   }
 
   /** Meets the clip's marker `windup` s from now. */
@@ -682,6 +842,7 @@ export class CharacterAnimator {
     const T = ANIMATOR_TUNING;
     const { clips } = this;
     this.held = drive.weaponClass;
+    this.other = drive.offHand;
     switch (e.type) {
       case 'jump':
         this.go('jump', 'jump.start');
@@ -692,23 +853,26 @@ export class CharacterAnimator {
         this.land(real(e.speed));
         break;
       case 'attack': {
-        const v = e.variant ?? (((this.turnOfAttack % 3) + 1) as AttackVariant);
-        const clip = clips.get(`attack.${drive.weaponClass}.${v}`);
-        this.rouse();
-        if (!this.act('attack', clip) || !clip) break;
-        this.turnOfAttack++;
-        const m = clip.markers;
-        this.aimAt(clip, m.impact ?? m.release ?? clip.duration * T.impactAt, real(e.windup));
-        if (this.windup === 0) this.mark('attack', drive);
+        const windup = real(e.windup);
+        if (this.state.action === 'attack' && !this.marked) {
+          // One is on its way: it lands first, or shows both where they land together.
+          const after = windup - (this.windup - this.actionAge);
+          if (after > T.blowApart) {
+            this.nextIn = windup;
+            this.nextVariant = e.variant ?? 0;
+            break;
+          }
+          if (e.variant === undefined) break;
+        }
+        this.strike(drive, e.variant ?? 0, windup);
         break;
       }
       case 'castStart':
         this.rouse();
-        if (!this.act('castStart', clips.get('cast.start')))
-          this.act('castStart', clips.get('cast.loop'));
+        if (!this.act('castStart', this.cast('start'))) this.act('castStart', this.cast('loop'));
         break;
       case 'castRelease': {
-        const clip = clips.get('cast.release');
+        const clip = this.cast('release');
         this.rouse();
         if (!this.act('castRelease', clip) || !clip) {
           if (this.state.action === 'castStart' || this.state.action === 'castLoop')
@@ -721,7 +885,7 @@ export class CharacterAnimator {
         break;
       }
       case 'interrupt':
-        if (this.state.action === 'attack' || this.state.action.startsWith('cast')) {
+        if (BREAKS[this.state.action]) {
           this.stopAction();
           if (this.blocking) this.finishAction();
         }
@@ -760,9 +924,23 @@ export class CharacterAnimator {
         break;
       case 'life':
         if (e.on) this.act('life', clips.get(`life.${e.action}`), e.action);
-        else if (this.state.action === 'life' && this.actionName === e.action) this.stopAction();
+        else if (this.state.action === 'life' && this.actionName === e.action) this.leave();
         break;
     }
+  }
+
+  /** Ends a life action: by the clip's way out, or at once where it has none. */
+  private leave(): void {
+    const out = this.holding ? this.actionClip?.markers.hold?.[1] : undefined;
+    this.holding = false;
+    if (out === undefined) {
+      this.stopAction();
+      return;
+    }
+    if (this.actionTime >= out) return;
+    this.marker += out - this.actionTime;
+    this.actionTime = out;
+    this.inertia.request(0.15);
   }
 
   private land(speed: number): void {
@@ -787,10 +965,12 @@ export class CharacterAnimator {
     const up = real(drive.velocity.up);
     const speed = flatLength(motion.forward, motion.right);
     this.held = drive.weaponClass;
+    this.other = drive.offHand;
     this.slideTime = drive.sliding ? this.slideTime + dt : 0;
     this.slideSince = drive.sliding ? 0 : this.slideSince + dt;
-    if (state.action !== 'draw' && state.action !== 'sheathe') this.weaponInHand = drive.drawn;
+    // The fallen keeps in its hand what it fell with, whatever the fight's end says.
     if (state.base === 'dead') return;
+    if (state.action !== 'draw' && state.action !== 'sheathe') this.weaponInHand = drive.drawn;
     if (this.stunned) {
       this.go('stunned', 'stun');
       return;
@@ -824,7 +1004,9 @@ export class CharacterAnimator {
       this.go('slide', 'slide');
       return;
     }
-    const wantsSit = drive.sitting && speed < T.standSpeed;
+    // Another posture is taken from standing.
+    const other = state.base !== 'locomotion' && drive.posture !== this.posture;
+    const wantsSit = drive.sitting && speed < T.standSpeed && !other;
     // Nobody sits down in the middle of a blow.
     const fights = FIGHT.includes(state.action) || state.action === 'castLoop';
     switch (state.base) {
@@ -835,7 +1017,10 @@ export class CharacterAnimator {
         if (this.slideSince > T.slideUntil) this.go('locomotion', null, 0.13);
         break;
       case 'locomotion':
-        if (wantsSit && !fights) this.go('sitDown', 'sit.down');
+        if (drive.sitting && speed < T.standSpeed && !fights) {
+          this.posture = drive.posture;
+          this.go('sitDown', `${this.posture}.down`);
+        }
         break;
       case 'land':
       case 'rise':
@@ -844,12 +1029,13 @@ export class CharacterAnimator {
       case 'sitDown':
       case 'sit':
         if (!wantsSit) {
-          if (speed > T.standSpeed || !this.clips.get('sit.up')) this.go('locomotion', null, 0.14);
-          else this.go('sitUp', 'sit.up');
-        } else if (state.base === 'sitDown' && ended) this.go('sit', 'sit.loop');
+          const up = `${this.posture}.up` as const;
+          if (speed > T.standSpeed || !this.clips.get(up)) this.go('locomotion', null, 0.14);
+          else this.go('sitUp', up);
+        } else if (state.base === 'sitDown' && ended) this.go('sit', `${this.posture}.loop`);
         break;
       case 'sitUp':
-        if (wantsSit && !fights) this.go('sitDown', 'sit.down');
+        if (wantsSit && !fights) this.go('sitDown', `${this.posture}.down`);
         else if (ended || speed > T.standSpeed) this.go('locomotion', null, 0.14);
         break;
     }
@@ -866,7 +1052,7 @@ export class CharacterAnimator {
     if (speed > T.standSpeed)
       if (
         (state.action === 'life' || state.action === 'emote') &&
-        !WHILE_WALKING.has(this.actionName ?? '')
+        !(this.actionName && WHILE_WALKING.has(this.actionName))
       )
         this.stopAction();
     const walks = state.base === 'locomotion';
@@ -879,19 +1065,18 @@ export class CharacterAnimator {
       walks &&
       (locomotion.reversed !== this.lastReversed ||
         Math.abs(locomotion.yaw - this.lastYaw) > 1 ||
-        Math.abs(locomotion.moving - this.lastMoving) > 0.25)
+        locomotion.changed > 0.2)
     )
       this.inertia.request(0.08);
     this.lastReversed = locomotion.reversed;
     this.lastYaw = locomotion.yaw;
-    this.lastMoving = locomotion.moving;
 
     const stands =
       (walks || state.base === 'land') &&
       speed < T.standSpeed &&
       Math.abs(motion.turnRate) < LOCOMOTION_TUNING.turnFrom;
     this.whole.to(stands ? 1 : 0, 0.07, dt);
-    const clip = this.readyClips[this.hand()];
+    const clip = this.readyClips[this.guard() ?? this.hand()];
     if (clip !== this.readyClip) {
       if (this.ready.value > 0.05) this.inertia.request(0.1);
       this.readyClip = clip;
@@ -938,10 +1123,24 @@ export class CharacterAnimator {
     state.whole = this.whole.value;
     state.flinches = 0;
     for (const f of this.flinches) if (f.clip) state.flinches++;
+    state.doing = this.actionName;
+    this.arrow = this.arrowNow();
     state.baseClip = this.baseClip?.name ?? null;
     state.baseTime = this.baseTime;
     state.actionClip = this.actionClip?.name ?? null;
     state.actionTime = this.actionClip ? this.actionTime : 0;
+  }
+
+  /** On the string in the ready stance and until it flies; then in the hand from the quiver. */
+  private arrowNow(): 'none' | 'hand' | 'string' {
+    if (this.hand() !== 'bow') return 'none';
+    const { action } = this.state;
+    if (action === 'none') return this.ready.value > 0.6 ? 'string' : 'none';
+    if (action !== 'attack' || !this.actionClip) return 'none';
+    const { release = 0, pick = Infinity, nock = Infinity } = this.actionClip.markers;
+    const t = this.actionTime;
+    if (t < release || t >= nock) return 'string';
+    return t >= pick ? 'hand' : 'none';
   }
 
   // --- Pose --------------------------------------------------------------------------------
@@ -1007,10 +1206,18 @@ export class CharacterAnimator {
     );
     if (Math.abs(up) > 1e-4)
       for (let i = 0; i < rig.count; i++) if (i !== rig.role.root) model.t[i * 3 + 1] += up;
-    const stands = state.base === 'locomotion' || state.base === 'land' || state.base === 'stunned';
-    const planted = stands && drive.onGround && this.actionName !== 'rest';
+    const onSeat = this.posture === 'sit' && SITS[state.base] === true;
+    const stands =
+      state.base === 'locomotion' ||
+      state.base === 'land' ||
+      state.base === 'stunned' ||
+      (onSeat && drive.seat !== null);
+    const planted = stands && drive.onGround;
     const weight = this.grounded.to(planted ? 1 : 0, planted ? 0.04 : 0.03, dt);
     const dip = Math.max(0, this.dip.to(0, ANIMATOR_TUNING.dipHalflife, dt));
+    const own = this.seatHeight * proportions.scale * proportions.pelvis;
+    const under = onSeat && state.base !== 'sitUp' && drive.seat !== null ? own - drive.seat : 0;
+    const lower = this.seated.to(under, 0.12, dt);
     if (this.detail === 0 && weight > 2e-3)
       this.feet.solve(
         pose,
@@ -1020,11 +1227,14 @@ export class CharacterAnimator {
         this.stand('L', whole, ready),
         this.stand('R', whole, ready),
         weight > 0.998 ? 1 : clamp(weight, 0, 1),
-        Math.min(dip, 0.35) * proportions.scale,
+        Math.min(dip, 0.35) * proportions.scale + lower,
         dt,
       );
     else if (this.feet.drop !== 0 || this.feet.feet.L.planted || this.feet.feet.R.planted)
       this.feet.reset();
+    // A larger body's hands lie further apart than on the rig the clip was made for.
+    const holds = this.weaponInHand && (this.actionClip ?? this.readyClip)?.haft === true;
+    if (this.detail < 2) this.haft.solve(pose, model, holds, dt);
     modelMatrices(model, proportions, this.matrices);
     skinningPalette(rig, this.matrices, this.palette);
   }
@@ -1087,7 +1297,10 @@ export class CharacterAnimator {
     turns.on[root] = this.lean.update(this.motion, leans, dt, scratch) ? 1 : 0;
     for (let k = 0; k < 4; k++) q[root * 4 + k] = scratch[k];
     this.turnRoot(drive, dt);
-    const lie = this.lie.to(state.base === 'dead' && drive.onGround ? 1 : 0, 0.15, dt);
+    const lies =
+      state.base === 'dead' ||
+      (SITS[state.base] === true && this.posture !== 'sit' && state.base !== 'sitUp');
+    const lie = this.lie.to(lies && drive.onGround ? 1 : 0, 0.15, dt);
     if (lie > 1e-3 && drive.probe && this.detail === 0) {
       const { hit } = this;
       if (drive.probe(0, 0, hit)) {
@@ -1132,8 +1345,8 @@ export class CharacterAnimator {
       }
     }
     if (this.detail < 2) {
-      const awake = ACTS[state.base] || state.base === 'rise';
-      const w = !awake || this.actionName === 'rest' ? 0 : state.action === 'attack' ? 0.5 : 1;
+      const awake = (ACTS[state.base] || state.base === 'rise') && !this.asleep();
+      const w = !awake || this.actionName === 'dance' ? 0 : state.action === 'attack' ? 0.5 : 1;
       // A body turned into its motion looks where it goes.
       const ahead = 1 - clamp(Math.abs(this.aimed.value) / 0.6, 0, 1);
       const to = this.detail === 0 && w * ahead > 0.02 ? drive.lookAt : null;
@@ -1141,6 +1354,10 @@ export class CharacterAnimator {
       const up = upright ? -IK_TUNING.headUp * w * clamp(look.bowed(model), -0.7, 0.2) : 0;
       look.update(to, w * ahead, dt, turns, up);
     } else turns.on[rig.role.neck] = turns.on[rig.role.head] = 0;
+  }
+
+  private asleep(): boolean {
+    return this.posture === 'lying' && SITS[this.state.base] === true;
   }
 
   /** The sine of the body's tilt on the ground that falls toward `way` (rad, clockwise). */

@@ -6174,6 +6174,60 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decision** (Niklas, 2026-12-23: "As for the asset budget, we should not be restricted. Surely we can load assets as they are needed? And this is all needed."). The 10 MB of D-714 and the 7.9 MB of D-902 no longer limit what the repository holds. What counts is what a page fetches before it can show something, and what it keeps on the GPU. **Today** the first character on a page fetches all of `apps/nornir/assets/characters/` (7.6 MB) at once: both bodies, every garment, clip and texture set. The page's start does not wait for it. **To build** (WP-2.150): the garments, texture sets and clips split into files that load when a character first wears or plays them, with the manifest, the bodies and the locomotion clips first. Until that is in, the two limits in `tests/characterAssets.test.ts` stay as a guard on the single download; they go in the commit that brings the loader, which measures the first download and the GPU memory instead.
 
+### D-927 · 2026-12-23 · holds · Cloaks swing on six helper bones, without a cloth simulation
+
+**Question** (WP-2.149). At a run the legs passed through a long cloak. Six extra entries of the bone palette, three across and two down, swing as pendulums that the body's speed drags and the calves push out. It costs about 0.0015 ms a character and changes no file. A robe's skirt still follows the thighs only. **Recommendation.** Keep; do the same for the robe if it disturbs in play.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-928 · 2026-12-23 · holds · A garment leaves out what an outer one covers
+
+**Question** (WP-2.149). As the skin already does, an inner garment is not drawn where an outer one covers it whole; capes and mantles cover nothing, because a jump lifts them. Metal and leather shoulder pieces lie over a cloak. In a mean pose 26 cm² of what lies beneath shows through an outfit. It was 108 cm² under slightly different rules of measurement, so the two compare only roughly. The worst place left is the troll's thighs through its kilt when it bends. **Recommendation.** Keep, as the rule for new garments.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-929 · 2026-12-23 · holds · Trims follow the hem and grow with rarity; an armor's accent is cloth
+
+**Question** (WP-2.149). Each item type names the trims it can show; runes and filigree belong to the high rarities, and metal gets a plain gilt edge. Generated names pass a short, encoded list of ugly words and well-known real names. **Recommendation.** Keep, and grow the list when phase 3 brings real name data.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-930 · 2026-12-23 · holds · Blows and casts of our own, played on a body that the rules hold still
+
+**Question** (WP-2.149). The library's one-handed attacks lunge, so on a standing body the feet slid up to 1.66 m. A cut, a backhand, a chop and a hook made in code replace them (15 mm a step on average). A cast follows what the hands hold: free hand, staff, blade or shield, bow. Where two wind-ups overlap, the later swing waits for the first to land, or both show as one within 0.1 s. The rules of combat are unchanged. **Recommendation.** Keep.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-931 · 2026-12-23 · holds · Whatever moves or strikes the body breaks off an action, and the caller hears of it once
+
+**Question** (WP-2.149). Sit, lie, gather, loot, open, door, talk and the emotes run by `player.act(...)`. Walking, a jump, a blow, a hit, a stun or a fall ends them, and `then(done)` says whether the action finished. The game grants what an action gives there and never from the clip. **Recommendation.** Keep, as the rule for quests.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-932 · 2026-12-23 · holds · Long things in the hand or on the back turn up onto the ground
+
+**Question** (WP-2.149). Staffs, greatswords and bows went up to 60 cm into the ground when a figure sat, lay or fell. They turn until they lie on it, about 1 cm deep at most for the human-like peoples. The fallen keeps its weapon until it gets up. **Recommendation.** Keep, in place of physics.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-933 · 2026-12-23 · holds · When the crowd bench passes
+
+**Question** (WP-2.150; the brief's budget is 60 FPS with the player and 30 equipped characters). `gallery.html?bench=31` passes when the middle frame takes at most 16.7 ms, with 1.2 ms of slack for the timer, and 95% of the frames at most 25 ms. It gives no verdict on a software driver. **Today** no graphics card has run it. **Recommendation.** Keep, and log the runs on the G14 and the iPhone here.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. The runs are still to come.
+
+### D-934 · 2026-12-23 · holds · Baked crowds stay a plan
+
+**Question** (WP-2.150; P-051, section 8). A bake of 3 × 4 matrices in half floats for nine bodies, live figures to 28 m and at most 40 of them, baked ones beyond; a thousand people cost about 0.95 million triangles and 5.4 MB of poses by calculation. It needs three hooks in the engine. **Recommendation.** Build it when a place needs more than about sixty people within 60 m, or when D-933's bench fails because of poses or draws.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. Nothing is built until then.
+
+### D-935 · 2026-12-23 · holds · The chase camera keeps standing height when the character sits or lies
+
+**Question** (WP-2.149). A sitting or fallen figure is partly below the picture's edge. The camera is signed off, so it is unchanged. **Recommendation.** Ease its pivot down with the hips while the figure sits, lies or has fallen.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. To build: the pivot goes down with the hips.
+
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 
 **Question** (WP-2.119). Rope bridges' landings stand up to more than 5 m over the bank and nothing drawn leads up to them; the body climbs a ramp along the path that is not drawn. **Recommendation.** Accept it now, and draw steps along the same line in a small follow-up (WP-2.152).
@@ -6263,3 +6317,55 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.122). A fall costs health through the combat's numbers. Does it start a fight, or keep one going? **Recommendation.** Neither, and saving stays allowed.
 
 **Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-951 · 2026-12-23 · holds · The walkability field and the paths up the slopes come right after WP-2.15a
+
+**Question** (WP-2.125's split). WP-2.125b and WP-2.128 on the game track need WP-2.123 and WP-2.124, which stood behind WP-2.151, WP-2.15b and WP-2.32 on the world track. **Recommendation.** Move both up to right after WP-2.15a; WP-2.151, WP-2.15b and WP-2.32 follow them, which amends D-940's place for WP-2.151.
+
+**Decided** 2026-12-23 (Niklas: "Yes, move WP-2.123 and WP-2.124 up"). Holds as recommended.
+
+### D-952 · 2026-12-23 · holds · The fine relief keeps its scale of 1 until the G14 shows it
+
+**Question** (WP-2.15a). WP-2.145's limestone, scree and terracettes stay weak even at twice their height. **Recommendation.** Keep the default scale at 1, look at 2 and 3 on the G14, and if they are still weak there, change their shapes or the light rather than their height.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-953 · 2026-12-23 · holds · A talus fan takes its wall's tone
+
+**Question** (WP-2.15a). A fan's rubble is painted as the bed its wall shows there, up to 1.6 times lighter where the rock is dark, so a dark fan under a dark wall reads by its outline. **Recommendation.** As built.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-954 · 2026-12-23 · holds · Hard rock keeps 0.3 of the gullies
+
+**Question** (WP-2.15a). Gullies belong to soft rock and deep soil; how many stand on hard rock? **Recommendation.** 0.3 of the density, as built; bare hard slopes would otherwise look unfinished.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-955 · 2026-12-23 · holds · The gullies' and fans' sizes and densities
+
+**Question** (WP-2.15a). Gullies are 125 to 530 m long and 3.6 to 10.3 m deep (10th to 90th percentile), about 2 per square kilometer of their ground's tiles; fans reach 118 to 350 m, about 1 per square kilometer. **Recommendation.** As built (`FINE_STAMPS`); `?fineScale=gullies:…,fans:…` tries others.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-956 · 2026-12-23 · holds · Stamps are decided on the main thread until a hitch shows
+
+**Question** (WP-2.15a). A data tile's stamps take about 170 ms on the main thread, in 64 parts. **Recommendation.** Keep it until the G14 shows a hitch, then move it to the tile worker.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-957 · 2026-12-23 · holds · The snow lip's stray pixels get a package of their own
+
+**Question** (WP-2.15a). Near the eye a soft snow edge shows single stray pixels, older than WP-2.15a (WP-2.45's lip), and gullies bring more such edges close to the player. **Recommendation.** WP-2.154, a small package after WP-2.124.
+
+**Decided** 2026-12-23 (Niklas: "Yes, let's do it. Signing off and let's do the phone package."). Holds as recommended.
+
+### D-958 · 2026-12-23 · holds · A phone and tablet package comes before the walkability field
+
+**Question** (Niklas's device tests). The app reset on his iPhone after the full world generation, while the proving ground runs well there. When is it fixed? **Recommendation.** WP-2.153, right after WP-2.15a and before WP-2.123: save the world before its scenes are built, smaller caches and a lower starting resolution on touch devices, and the last step reached kept across a reset. It edits both workspaces, an exception to D-812 for this package.
+
+**Decided** 2026-12-23 (Niklas: "let's do the phone package"). Holds as recommended.
+
+### D-959 · 2026-12-23 · holds · Organic means natural or larger than life, and the terrain is epic
+
+**Decided** 2026-12-23, at WP-2.15a's sign-off (Niklas: "Terrain looks good: organic means it should look natural (or larger than life). Remember to go for epic and spectacular terrain with high interest per square unit."). This reads his earlier rule ("all needs to be smooth and organic", 2026-12-19): smooth and organic asks for natural forms without ragged or gridded detail; it does not ask for gentle or low ones. Every terrain package from here on is judged by three things: the forms look natural, they are bold enough to be seen from afar, and a walker meets them often. Where a size or a density is a free choice, the larger one that still looks natural is the default, within the frame's budget.

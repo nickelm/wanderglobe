@@ -3,8 +3,13 @@
  * on the proving ground, its figure as the page draws it, seen from the side at even steps of
  * time. One PNG a movement into `tools/out/motion/`, and the figures of its feet on the console.
  *
- * Env: MOVES=walk,run,… for some (all by default); PEOPLE, FRAME, WEAPON the character; W and H a
- * frame's size. EYE=<degrees from the front>,<height>,<distance> looks from elsewhere.
+ * `set` runs a weapon class's whole set through (WEAPON: ready, three blows, the block, a spell,
+ * blows taken, a stun, sheathing), `life` and `emotes` what there is outside a fight.
+ *
+ * Env: MOVES=walk,run,… for some (the walks and swings by default); PEOPLE, FRAME, WEAPON, OFF
+ * (shield, focus), KEY another lot,
+ * WEIGHT (cloth, leather, mail, plate) the character; W and H a frame's size;
+ * TAG names the files. EYE=<degrees from the front>,<height>,<distance> looks from elsewhere.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,10 +37,11 @@ import { PlayerFigure } from '../../src/app/character/player';
 import { provingFloor } from '../../src/app/proving/hero';
 import { provingGeometry, waterSurface } from '../../src/app/proving/meshes';
 import { ProvingPlayer } from '../../src/app/proving/player';
-import { CombatDrive } from '../../src/game/animation';
+import { CombatDrive, wrapAngle } from '../../src/game/animation';
+import type { ActorDrive, DriveEvent } from '../../src/game/animation';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import type { CombatEvent } from '../../src/game/combat';
-import type { WeaponClass } from '../../src/game/items';
+import type { ArmorWeight, OffHandClass, WeaponClass } from '../../src/game/items';
 import { ProvingGround, provingObstacles } from '../../src/game/proving';
 import type { PoolPiece } from '../../src/game/proving';
 import { cast, openAssets, openStage } from './figureStage';
@@ -63,8 +69,14 @@ interface Move {
   frames?: number;
   /** Where the eye stands round the figure: degrees clockwise from its front, height and distance. */
   eye?: readonly [number, number, number];
+  /** It fights something this far ahead of its start (m), and is turned to it all the time. */
+  about?: number;
   /** The combat's events, by their time. */
   events?: readonly [number, Partial<CombatEvent> & { type: string }][];
+  /** What is told the figure itself, by its time: an event of its drive, or a change to it. */
+  told?: readonly (readonly [number, DriveEvent | ((d: ActorDrive, p: PlayerFigure) => void)])[];
+  /** The frames' times (s), in place of `from` and `every`. */
+  shots?: readonly number[];
 }
 
 const go = (forward: number, sidestep = 0, run = true) => ({
@@ -79,7 +91,148 @@ const swing = (time: number, windup: number): [number, Partial<CombatEvent> & { 
 ];
 
 const FLAT = [-30, -40, 90] as const;
+
+/** A row of things told one after the other, each filmed at some times after it. */
+type Told = DriveEvent | ((d: ActorDrive, p: PlayerFigure) => void);
+function scene(
+  eye: readonly [number, number, number],
+  parts: readonly { tell?: Told; shots: readonly number[]; lasts: number }[],
+): Move {
+  const told: [number, Told][] = [];
+  const shots: number[] = [];
+  let t = 0.4;
+  for (const p of parts) {
+    if (p.tell) told.push([t, p.tell]);
+    shots.push(...p.shots.map((s) => t + s));
+    t += p.lasts;
+  }
+  return { at: FLAT, keys: () => ({}), from: 0, every: 0, frames: shots.length, eye, told, shots };
+}
+const blow = (variant: 1 | 2 | 3) => ({
+  tell: { type: 'attack', windup: 0.35, variant } as const,
+  shots: [0.12, 0.25, 0.35, 0.45, 0.65, 1],
+  lasts: 1.9,
+});
+const struck = (x: number, z: number) => ({
+  tell: { type: 'hit', x, z, severity: 0.9 } as const,
+  shots: [0.1],
+  lasts: 0.8,
+});
+const doing = (action: 'gather' | 'loot' | 'open' | 'door' | 'talk1' | 'talk2', on = true) =>
+  ({ type: 'life', action, on }) as const;
+const rests = (posture: 'sit' | 'ground' | 'lying', seat: number | null = null) => [
+  {
+    tell: (d: ActorDrive) => void Object.assign(d, { sitting: true, posture, seat }),
+    shots: [0.25, 0.6, 0.9, 1.3, 2.4],
+    lasts: 3,
+  },
+  { tell: (d: ActorDrive) => void (d.sitting = false), shots: [0.4, 0.8, 1.2], lasts: 2 },
+];
+const emote = (e: 'wave' | 'cheer' | 'bow' | 'dance' | 'point' | 'shrug' | 'no' | 'laugh') => ({
+  tell: { type: 'emote', emote: e } as const,
+  shots: [0.35, 0.8, 1.2],
+  lasts: 3,
+});
 const MOVES: Record<string, Move> = {
+  set: scene(
+    [35, 1.35, 4.4],
+    [
+      {
+        tell: (d) => {
+          d.stance = 'combat';
+          d.drawn = true;
+          d.events.push({ type: 'draw' });
+        },
+        shots: [0.2, 0.36, 0.55, 0.8, 1.1, 1.8],
+        lasts: 2.2,
+      },
+      blow(1),
+      blow(2),
+      blow(3),
+      { tell: { type: 'block', on: true }, shots: [0.12, 0.5], lasts: 0.8 },
+      { tell: { type: 'block', on: false }, shots: [], lasts: 0.6 },
+      { tell: { type: 'castStart' }, shots: [0.25, 0.7, 1.3], lasts: 1.5 },
+      { tell: { type: 'castRelease' }, shots: [0.08, 0.3, 0.7], lasts: 1.2 },
+      struck(0, 1),
+      struck(1, 0),
+      struck(-1, 0),
+      struck(0, -1),
+      { tell: { type: 'stun', on: true }, shots: [0.5, 1.4], lasts: 2 },
+      { tell: { type: 'stun', on: false }, shots: [], lasts: 0.7 },
+      {
+        tell: (d) => {
+          d.stance = 'relaxed';
+          d.drawn = false;
+          d.events.push({ type: 'sheathe' });
+        },
+        shots: [0.3, 0.6, 0.9, 1.3],
+        lasts: 1.6,
+      },
+    ],
+  ),
+  // Before the half-meter box, its edge at the heels.
+  bench: {
+    ...scene(
+      [75, 1.1, 4],
+      [
+        { tell: (_, p) => void p.act('sit'), shots: [0.3, 0.6, 0.9, 1.2, 2.5], lasts: 3 },
+        { tell: (_, p) => p.stopAct(), shots: [0.4, 0.8, 1.2], lasts: 2 },
+      ],
+    ),
+    at: [44, -20.25, 0],
+  },
+  shots: scene(
+    [-60, 1.4, 3.2],
+    [
+      {
+        tell: (d) => {
+          d.stance = 'combat';
+          d.drawn = true;
+          d.events.push({ type: 'draw' });
+        },
+        shots: [1.9],
+        lasts: 2.2,
+      },
+      ...([1, 2, 3] as const).map((v) => ({
+        ...blow(v),
+        shots: [0.15, 0.33, 0.38, 0.75, 0.9, 1, 1.1, 1.25, 1.6],
+        lasts: 2,
+      })),
+    ],
+  ),
+  life: scene(
+    [50, 1.3, 4.4],
+    [
+      { tell: doing('gather'), shots: [0.4, 0.9, 1.6, 2.6, 4.2], lasts: 5 },
+      { tell: doing('gather', false), shots: [0.4, 0.8, 1.2], lasts: 2 },
+      { tell: doing('loot'), shots: [0.4, 0.9, 1.4, 2.1], lasts: 3.2 },
+      { tell: doing('open'), shots: [0.3, 0.6, 0.9], lasts: 1.8 },
+      { tell: doing('door'), shots: [0.4, 0.8, 1.2], lasts: 2.4 },
+      { tell: doing('talk1'), shots: [0.5, 1.2, 2], lasts: 2.5 },
+      { tell: doing('talk2'), shots: [0.5, 1.2, 2], lasts: 2.5 },
+    ],
+  ),
+  rests: scene([60, 1.2, 4.4], [...rests('ground'), ...rests('lying'), ...rests('sit', 0.45)]),
+  emotes: scene(
+    [20, 1.3, 4.4],
+    [
+      emote('wave'),
+      emote('cheer'),
+      emote('bow'),
+      emote('dance'),
+      { ...emote('point'), tell: { type: 'emote', emote: 'point' } },
+      emote('shrug'),
+      emote('no'),
+      emote('laugh'),
+    ],
+  ),
+  dies: scene(
+    [50, 1.3, 5],
+    [
+      { tell: { type: 'death' }, shots: [0.2, 0.5, 0.8, 1.2, 2.4], lasts: 3 },
+      { tell: { type: 'revive' }, shots: [0.3, 0.7, 1.1, 1.6], lasts: 2 },
+    ],
+  ),
   idle: { at: FLAT, keys: () => ({}), from: 1, every: 0.4 },
   walk: { at: FLAT, keys: () => go(1, 0, false), from: 1.5, every: 0.08 },
   run: { at: FLAT, keys: () => go(1), from: 1.5, every: 0.06 },
@@ -99,6 +252,16 @@ const MOVES: Record<string, Move> = {
   backRight: { at: FLAT, keys: () => go(-1, 1), from: 1.5, every: 0.07 },
   turn: { at: FLAT, keys: () => ({ turn: 1 }), from: 0.5, every: 0.1, eye: [0, 1.3, 4.6] },
   circle: { at: FLAT, keys: () => ({ ...go(1), turn: 0.7 }), from: 1.5, every: 0.07 },
+  // Round a target 2.2 m ahead, facing it, as in a fight.
+  round: {
+    at: FLAT,
+    keys: () => go(0, 1, false),
+    from: 1.5,
+    every: 0.09,
+    frames: 18,
+    eye: [40, 1.3, 4.6],
+    about: 2.2,
+  },
   jump: { at: FLAT, keys: (t) => ({ jump: t > 0.5 && t < 0.52 }), from: 0.45, every: 0.12 },
   leap: { at: FLAT, keys: (t) => ({ ...go(1), jump: t > 1 && t < 1.02 }), from: 0.95, every: 0.11 },
   up20: { at: [-24, -8, 0], keys: () => go(1, 0, false), from: 1.7, every: 0.1 },
@@ -211,15 +374,18 @@ it('films the player', async () => {
     {
       people: env.PEOPLE ?? 'lowland',
       frame: (env.FRAME ?? 'masculine') as BodyFrame,
-      weight: 'leather',
+      weight: (env.WEIGHT ?? 'leather') as ArmorWeight,
+      offHand: (env.OFF ?? 'none') as OffHandClass | 'none',
       weapon: (env.WEAPON ?? 'oneHanded') as WeaponClass,
-      key: 'motion',
+      key: env.KEY ?? 'motion',
     },
     3,
   );
+  console.log(`${person.equipment.items.mainHand?.type ?? 'nothing'} in the hand`);
   const floorAt = provingFloor(ground, obstacles);
 
-  const only = env.MOVES?.split(',') ?? Object.keys(MOVES);
+  const whole = Object.keys(MOVES).filter((m) => !MOVES[m].shots);
+  const only = env.MOVES?.split(',') ?? whole;
   for (const name of only) {
     const m = MOVES[name];
     if (!m) throw new Error(`no movement "${name}": ${Object.keys(MOVES).join(', ')}`);
@@ -251,10 +417,20 @@ it('films the player', async () => {
     const h0 = m.at[2] * DEG;
     player.place(m.at[0], m.at[1], h0, m.at[3] ?? Infinity);
     figure.snap();
+    let foe: Vec3d | null = null;
+    if (m.about) {
+      const spot = ground.direction(
+        m.at[0] + Math.sin(h0) * m.about,
+        m.at[1] + Math.cos(h0) * m.about,
+      );
+      foe = new Vec3d().copy(spot).scale(ground.radius + ground.elevation + 1);
+      Object.assign(figure.actor, { stance: 'combat', drawn: true });
+    }
     const frames = m.frames ?? 10;
     const tiles: Buffer[] = [];
     const c = player.controller;
     const told = [...(m.events ?? [])];
+    const own = [...(m.told ?? [])];
     const feet = new FeetWatch();
     const states = new Set<string>();
     for (let t = 0, shot = 0; shot < frames; t += DT) {
@@ -266,6 +442,16 @@ it('films the player', async () => {
       if (k.jump) c.input.jump = true;
       while (told.length > 0 && told[0][0] <= t)
         fight.take(told.shift()![1] as CombatEvent, figure.actor);
+      while (own.length > 0 && own[0][0] <= t) {
+        const [, what] = own.shift()!;
+        if (typeof what === 'function') what(figure.actor, figure);
+        else figure.actor.events.push(what);
+      }
+      if (foe) {
+        const f = localFrame(player.controller.spot);
+        const to = Math.atan2(foe.dot(f.east), foe.dot(f.north));
+        player.controller.turn(wrapAngle(to - player.controller.heading));
+      }
       player.advance(DT);
       player.pose(target);
       player.feet(at);
@@ -285,10 +471,10 @@ it('films the player', async () => {
         height: player.renderHeight,
         radius: ground.radius,
       };
-      figure.update(c, drawn, { eye, forward: ahead, follows: true }, DT);
+      figure.update(c, drawn, { eye, forward: ahead, follows: true, target: foe }, DT);
       states.add(figure.figure.animator.state.base);
       if (t > 0.5) feet.see(figure, player, ground);
-      if (t + 1e-6 < m.from + shot * m.every) continue;
+      if (t + 1e-6 < (m.shots?.[shot] ?? m.from + shot * m.every)) continue;
       shot++;
       placeCameraRelative(world, ground.anchor, eye);
       const lookAt = at
@@ -303,11 +489,11 @@ it('films the player', async () => {
       sun.target.updateMatrixWorld();
       stage.renderer.render(scene, camera);
       await stage.finish();
-      const file = join(OUT, `.frame-${name}.png`);
+      const file = join(OUT, `.frame-${process.pid}.png`);
       await stage.save(file);
       tiles.push(await sharp(file).toBuffer());
     }
-    const wide = Math.min(frames, 6);
+    const wide = Math.min(frames, Number(env.COLS ?? (m.shots ? 9 : 6)));
     const rows = Math.ceil(frames / wide);
     await sharp({
       create: { width: wide * W, height: rows * H, channels: 3, background: '#000' },
@@ -316,7 +502,7 @@ it('films the player', async () => {
         tiles.map((input, i) => ({ input, left: (i % wide) * W, top: Math.floor(i / wide) * H })),
       )
       .png()
-      .toFile(join(OUT, `${name}.png`));
+      .toFile(join(OUT, `${env.TAG ?? ''}${name}.png`));
     console.log(
       `${name.padEnd(11)} ${c.speed.toFixed(2)} m/s, ${[...states].join(' ')}; ${feet.report()}`,
     );

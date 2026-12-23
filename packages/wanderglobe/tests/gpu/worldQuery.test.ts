@@ -254,7 +254,8 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
       const data = dataTileFor(t);
       await synth.synthesize([{ key: data, page: null, cpu: false, samples: 0 }], pages, samples);
       const out = g.grid.gpu.storage(SLOT_BYTES, 'test.slot');
-      await kernel.build(t, { dataKey: data, dataSlot: 0, parentPage: null }, out, 0, null);
+      const src = { dataKey: data, dataSlot: 0, parentPage: null };
+      await kernel.build(t, { ...src, data: tiles.get(tileKeyString(data))! }, out, 0, null);
       const words = new Uint32Array(await g.grid.gpu.read(out));
       out.destroy();
       const own = new Float64Array(CUT_EDGE * CUT_EDGE);

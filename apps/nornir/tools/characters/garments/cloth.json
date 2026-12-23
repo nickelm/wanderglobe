@@ -161,7 +161,7 @@
           "skirt": {
             "from": 3.7,
             "leg": 1,
-            "calf": 0.6
+            "calf": 0.75
           }
         },
         "hang": 4
@@ -231,7 +231,7 @@
         "over": ["this"]
       }
     ],
-    "hides": ["hips"]
+    "hides": ["hips", "thighs"]
   },
   {
     "id": "nornir.cloak",
