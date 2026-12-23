@@ -559,6 +559,27 @@ describe('what comes between', () => {
     }
   });
 
+  it('a blow while the weapon is put away finds it in the hand', async () => {
+    const { p, step, state } = await player();
+    const drive = new CombatDrive({ id: 'player' });
+    const tell = (e: object) => drive.take({ time: 0, id: 'player', ...e } as CombatEvent, p.actor);
+    tell({ type: 'combat', on: true });
+    step(1.5);
+    for (const wait of [0.1, 0.3, 0.5]) {
+      tell({ type: 'combat', on: false });
+      step(wait);
+      expect(state().action, `${wait}`).toBe('sheathe');
+      tell({ type: 'windup', ability: 'attack', duration: 0.4 });
+      step(DT);
+      step(0.3, () => {
+        expect(state().action, `${wait}`).toBe('attack');
+        expect(p.figure!.animator.weaponInHand, `${wait}`).toBe(true);
+      });
+      step(1.5);
+    }
+    p.dispose();
+  });
+
   it('a teleport, or the map, ends it for the clip as well', async () => {
     for (const act of ['gather', 'talk', 'sit'] as const)
       for (const how of ['teleport', 'map']) {
@@ -765,6 +786,32 @@ describe('rests', () => {
       expect(done).toBe(true);
       expect(state().base).toBe('locomotion');
       expect(Math.abs(hips() - stood)).toBeLessThan(0.05);
+      p.dispose();
+    }
+  });
+
+  it('takes the camera down with the hips, and up again', async () => {
+    for (const act of ['sit', 'lie', 'fall'] as const) {
+      const { p, step } = await player();
+      const stood = p.eye;
+      expect(stood).toBe(p.body.eye);
+      let before = stood;
+      let most = 0;
+      const watch = () => {
+        most = Math.max(most, Math.abs(p.eye - before));
+        before = p.eye;
+      };
+      if (act === 'fall') p.actor.events.push({ type: 'death' });
+      else p.act(act);
+      step(3.5, watch);
+      expect(stood - p.eye, act).toBeGreaterThan(0.5);
+      expect(p.eye, act).toBeGreaterThan(0.5);
+      if (act === 'fall') p.actor.events.push({ type: 'revive' });
+      else p.stopAct();
+      step(3.5, watch);
+      expect(p.eye, act).toBeCloseTo(stood, 2);
+      // It goes there; it does not jump.
+      expect(most, act).toBeLessThan(0.05);
       p.dispose();
     }
   });

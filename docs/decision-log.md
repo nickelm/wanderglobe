@@ -6174,6 +6174,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decision** (Niklas, 2026-12-23: "As for the asset budget, we should not be restricted. Surely we can load assets as they are needed? And this is all needed."). The 10 MB of D-714 and the 7.9 MB of D-902 no longer limit what the repository holds. What counts is what a page fetches before it can show something, and what it keeps on the GPU. **Today** the first character on a page fetches all of `apps/nornir/assets/characters/` (7.6 MB) at once: both bodies, every garment, clip and texture set. The page's start does not wait for it. **To build** (WP-2.150): the garments, texture sets and clips split into files that load when a character first wears or plays them, with the manifest, the bodies and the locomotion clips first. Until that is in, the two limits in `tests/characterAssets.test.ts` stay as a guard on the single download; they go in the commit that brings the loader, which measures the first download and the GPU memory instead.
 
+**Built** 2026-12-23 (WP-2.150's handover): a first character fetches 1.6 MB, and each further piece comes when it is worn or played. The two limits are gone; tests hold the first download under 1.65 MB and the textures under 42 MB for one character and 70 for 31.
+
 ### D-927 · 2026-12-23 · holds · Cloaks swing on six helper bones, without a cloth simulation
 
 **Question** (WP-2.149). At a run the legs passed through a long cloak. Six extra entries of the bone palette, three across and two down, swing as pendulums that the body's speed drags and the calves push out. It costs about 0.0015 ms a character and changes no file. A robe's skirt still follows the thighs only. **Recommendation.** Keep; do the same for the robe if it disturbs in play.
@@ -6226,7 +6228,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Question** (WP-2.149). A sitting or fallen figure is partly below the picture's edge. The camera is signed off, so it is unchanged. **Recommendation.** Ease its pivot down with the hips while the figure sits, lies or has fallen.
 
-**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. To build: the pivot goes down with the hips.
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. **Built** 2026-12-23: `PlayerFigure.eye`, for both views.
 
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 

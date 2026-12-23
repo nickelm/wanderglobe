@@ -26,12 +26,14 @@ import {
   fightRoles,
   isUp,
   mayAct,
+  Spring,
   wrapAngle,
 } from '../../game/animation';
 import type {
   Act,
   ActOptions,
   ActorDrive,
+  BaseState,
   ClipRole,
   ControllerState,
   DrawnPose,
@@ -105,6 +107,8 @@ export const PLAYER_TUNING = {
   /** The fallen lies until then and is gone so long after (s), as a wolf does. */
   lies: 2.4,
   fades: 1.4,
+  /** How fast the camera's pivot follows the hips of a body that sits, lies or falls (s). */
+  lowHalflife: 0.2,
   /** Seconds before a failed load is tried again: doubled each time, up to `most`. */
   again: { first: 20, most: 300 },
 } as const;
@@ -114,6 +118,15 @@ const AHEAD: readonly ClipRole[] = [
   ...fightRoles('unarmed'),
   ...(['sit', 'gather', 'talk'] as const).flatMap(actRoles),
 ];
+
+/** Where a body leaves its feet, and until it is on them again. */
+const DOWN: ReadonlySet<BaseState> = new Set<BaseState>([
+  'sitDown',
+  'sit',
+  'sitUp',
+  'dead',
+  'rise',
+]);
 
 export class PlayerFigure {
   /** Null until the assets are there. */
@@ -145,6 +158,8 @@ export class PlayerFigure {
   private wasOnGround = false;
   private readonly look = { x: 0, y: 0, z: 1 };
   private readonly acts = new Acts();
+  /** How far the camera's pivot is under the standing head (m). */
+  private readonly low = new Spring();
   private readonly at = new Vec3d();
   private readonly east = new Vec3d();
   private readonly north = new Vec3d();
@@ -246,6 +261,14 @@ export class PlayerFigure {
     const keys = clipKeys(body.frame, roles, people);
     for (const k of keys) if (!files.has(k)) void files.want(k, ahead);
     return keys.every((k) => files.has(k));
+  }
+
+  /**
+   * What the chase camera turns about, over the feet (m): the standing head's center, and lower by
+   * what the hips have come down where the body sits, lies or has fallen (D-935).
+   */
+  get eye(): number {
+    return this.body.eye - this.low.value;
   }
 
   /** What the combat's events are written into (`CombatDrive.take`). */
@@ -391,6 +414,17 @@ export class PlayerFigure {
     this.host.place(f, this.at, spot, this.ahead);
     this.thin(f, view.eye, spot, this.fading(f));
     f.update(dt, NEAR);
+    this.low.to(this.sunk(f), PLAYER_TUNING.lowHalflife, dt);
+  }
+
+  /** How far the hips of a body off its feet are under where they are when it stands (m). */
+  private sunk(f: CharacterFigure): number {
+    const { rig, model, proportions, state } = f.animator;
+    if (!DOWN.has(state.base)) return 0;
+    const y = rig.role.pelvis * 3 + 1;
+    const stood = rig.restModelT[y] * proportions.scale * proportions.pelvis;
+    // A swimmer who falls floats up: the camera stays.
+    return Math.max(0, stood - model.t[y]);
   }
 
   dispose(): void {
@@ -412,6 +446,7 @@ export class PlayerFigure {
     this.feet.reset();
     this.figure?.animator.snap();
     this.lift = 0;
+    this.low.reset();
     this.wasOnGround = false;
   }
 

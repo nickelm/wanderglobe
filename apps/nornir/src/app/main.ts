@@ -538,9 +538,8 @@ async function main(): Promise<void> {
   };
   hero.onBody = fitBody;
   fitBody(hero.body);
-  /** The camera's target is over a man's feet; another stature has its head elsewhere. */
-  const raiseTarget = () =>
-    globe.chase.target.pos.addScaled(walker.renderSpot, hero.body.eye - EYE_REF);
+  /** The camera's target is over a man's feet; another stature, or who sits, has its head elsewhere. */
+  const raiseTarget = () => globe.chase.target.pos.addScaled(walker.renderSpot, hero.eye - EYE_REF);
   const standWalker = () => {
     walker.update(0, globe.chase.target);
     raiseTarget();

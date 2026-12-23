@@ -198,7 +198,6 @@ async function start(): Promise<void> {
   fight.onEvent = hero.take;
   const fitBody = (b: PlayerBody) => {
     player.controller.tuning = b.tuning;
-    player.eye = b.eye;
     chase.rig = rigFor(PROVING_RIG, b);
   };
   hero.player.onBody = fitBody;
@@ -531,6 +530,7 @@ async function start(): Promise<void> {
     lean += (bodyLean(c) - lean) * Math.min(1, dt * 8);
     // The autosave, and the saves at a fight survived and at the fall (WP-2.130).
     if (session) void session.frame(dt);
+    player.eye = hero.player.eye;
     player.pose(chase.target);
     chase.update(dt);
     if (cameras.detached) {
