@@ -372,8 +372,8 @@
           [10, 0.01],
           [20, 0.01],
           [35, 0.01],
-          [48, 0.01],
-          [60, 0.01]
+          [48, 0.009],
+          [57, 0.004]
         ],
         "over": ["peasant.tunic", "ranger.jerkin", "nornir.robe"],
         "sides": 28,
@@ -395,12 +395,12 @@
         "look": "cloth",
         "dye": "secondary",
         "profile": [
-          [54, 0.01],
-          [62, 0.012],
+          [53, 0.012],
+          [62, 0.013],
           [68, 0.015]
         ],
-        "over": ["this"],
-        "sides": 22,
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.robe", "this"],
+        "sides": 28,
         "ends": ["hem", "hem"],
         "thick": 0.006
       }

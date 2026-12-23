@@ -202,9 +202,9 @@ describe('the character sub-record', () => {
     const lost = read({ ...appearance, people: 'gone' });
     expect(characterOf(lost.game).appearance).toMatchObject({ name: 'Moss', people: 'lowland' });
     expect(lost.notes).toHaveLength(1);
-    const later = read({ ...appearance, version: 2 });
+    const later = read({ ...appearance, version: 3 });
     expect(characterOf(later.game)).toEqual({ ...defaultCharacter(), equipment });
-    expect(later.notes[0]).toMatch(/looks are of another version \(2\)/);
+    expect(later.notes[0]).toMatch(/looks are of another version \(3\)/);
     // The equipment's own reader is the host's.
     const hooked = readGameState(
       { version: 1, character: { v: 1, appearance: defaultAppearance(), equipment } },

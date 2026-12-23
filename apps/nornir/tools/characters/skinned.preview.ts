@@ -17,6 +17,7 @@ import type { AssetSource, SkinnedMesh } from '../../src/game/character/manifest
 import { BODY_REGIONS } from '../../src/game/items';
 import type { BodyRegion } from '../../src/game/items';
 import { growRegion } from './fitOver';
+import { makeBeard } from './beard';
 import { makeGarments } from './garmentParts';
 import { readGarments } from './garmentSpec';
 import { ownMeshes, readOwnModels } from './ownModels';
@@ -31,6 +32,8 @@ import { writeSkinnedGlb } from './skinGlb';
 import type { NamedMesh } from './skinGlb';
 import { triangleCount } from './skinMesh';
 import type { MeshData } from './skinMesh';
+import type { Images } from './troll/bake';
+import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_VEST, writeTrollImages } from './troll/parts';
 
 const OUT = join(import.meta.dirname, '../out/characters');
 const ASSETS = join(import.meta.dirname, '../../assets/characters');
@@ -62,6 +65,8 @@ const TRIANGLES: Record<string, readonly [number, number, number]> = {
 
 /** How much further out the coarsest hair lies (m). */
 const FAR_HAIR = 0.012;
+/** How much further out the feminine frame's brows lie (m). */
+const BROW_LIFT = 0.0012;
 
 /** What a whole outfit draws, for the report. */
 const DRESSED: readonly [string, readonly string[]][] = ['peasant', 'ranger'].map((set) => [
@@ -157,6 +162,14 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
         levels.push(...(await levelsOf(f.fingerless(l.mesh), [specs[i]])));
     else levels.push(...(await levelsOf(m, specs)));
     if (part === 'body') bodies = levels;
+    // The feminine brows lie so close that the skin comes through them.
+    if (part === 'brows' && frame === 'feminine')
+      for (const l of levels)
+        l.mesh = growRegion(
+          l.mesh,
+          () => true,
+          () => BROW_LIFT,
+        );
     // The last level of a head of hair is so coarse that the scalp comes through it.
     if (kind === 'hair')
       levels[2].mesh = growRegion(
@@ -182,6 +195,20 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
         (covers.has(part) ? `; covers ${covers.get(part)!.join(', ') || 'nothing whole'}` : ''),
     );
   }
+  // ---- What is modeled in code: the great beard, and the troll on its one frame ----
+  const grown = makeBeard(rig, frame);
+  meshes.push(grown.mesh);
+  records.push(grown.record);
+  let images: Images | null = null;
+  if (frame === TROLL_FRAME) {
+    const eyes = meshes.find((m) => m.id === `eyes.${frame}`)!.levels[0];
+    const troll = await makeTroll(rig, eyes, of('body'), (line) => lines.push(`  ${line}`));
+    meshes.push(...troll.meshes);
+    records.push(...troll.records);
+    images = troll.images;
+  }
+  for (const r of records.slice(all.length))
+    lines.push(`  ${r.id}: ${r.triangles.join(', ')} triangles`);
   const glb = await writeSkinnedGlb(rig, meshes);
   writeFileSync(join(ASSETS, `${frame}.glb`), glb);
   if (process.env.PLAIN)
@@ -206,7 +233,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
     lines.push(`  dressed as ${name}: ${levels.join(', ')} triangles`);
   }
   lines.push(`  ${(glb.length / 1024).toFixed(0)} KB`);
-  return { records, covers, lines };
+  return { records, covers, lines, images };
 }
 
 it('writes the skinned meshes', async () => {
@@ -239,9 +266,12 @@ it('writes the skinned meshes', async () => {
       ...(peoples && { peoples }),
     };
   });
+  parts.push({ ...TROLL_VEST, covers: [...TROLL_VEST.covers] });
+  for (const { images } of frames) if (images) await writeTrollImages(images, ASSETS);
+  const skinned = frames.flatMap((f) => f.records);
   writeFileSync(
     join(OUT, 'skinned.json'),
-    JSON.stringify({ skinned: frames.flatMap((f) => f.records), parts }, null, 2) + '\n',
+    JSON.stringify({ skinned, parts, textures: [TROLL_TEXTURE] }, null, 2) + '\n',
   );
   console.log(frames.flatMap((f) => f.lines).join('\n'));
 });

@@ -5,11 +5,16 @@
 import { describe, expect, it } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
 import {
+  APPEARANCE_VERSION,
   appearanceChoices,
   bodyCapsule,
+  buildShare,
   clampAppearance,
   DEFAULT_NAME,
   defaultAppearance,
+  FACE_SLIDERS,
+  faceOf,
+  lookParts,
   NAME_LENGTH,
   NONE,
   randomAppearance,
@@ -18,6 +23,7 @@ import {
   STANDARD_PARTS,
   statureOf,
   toBoneProportions,
+  upgradeAppearance,
   validateAppearance,
 } from '../src/game/character/appearance';
 import type { AvailableParts, BodyMeasures } from '../src/game/character/appearance';
@@ -78,21 +84,66 @@ describe('the peoples', () => {
     }
   });
 
-  it('has a troll: huge, slow, of long strides, long-armed, stooped on level feet', () => {
+  it('has a troll: huge, slow, of long strides, long-armed, stooped', () => {
     expect([troll.height.min, troll.height.max]).toEqual([2.6, 3.2]);
     expect(troll.surface.kind).toBe('bark');
     expect(troll.surface.moss).toBeGreaterThan(0);
     expect(troll.gait.speed).toBeLessThan(1);
     expect(strideFactor(troll)).toBeGreaterThan(1.3);
-    expect(troll.eyeScale).toBeLessThan(1);
     expect(troll.posture.spine![0]).toBeGreaterThan(0);
-    const legs = (['thigh', 'calf', 'foot'] as const).map((r) => troll.posture[r]!);
-    for (const axis of [0, 1, 2])
-      expect(legs.reduce((sum, e) => sum + e[axis], 0)).toBeCloseTo(0, 12);
+    // The clips' legs are left alone, so its feet stay where they set them.
+    for (const role of ['pelvis', 'thigh', 'calf', 'foot'] as const)
+      expect(troll.posture[role]).toBeUndefined();
     // Against a lowland body of the same stature, its arms are longer and its hands larger.
     const h = (p: People) => toBoneProportions({ ...defaultAppearance(p), height: 2.9 }, p);
     expect(h(troll).lowerArm.length).toBeGreaterThan(1.2 * h(lowland).lowerArm.length);
     expect(h(troll).hand.length).toBeGreaterThan(1.3 * h(lowland).hand.length);
+  });
+});
+
+describe('what is drawn', () => {
+  it('is a human-like head and body, or what a people has in their place', () => {
+    const a = { ...defaultAppearance(lowland), facialHair: 'beard' };
+    expect(lookParts(a, lowland).map((l) => l.part)).toEqual([
+      'body',
+      'eyes',
+      'brows',
+      'parted',
+      'beard',
+    ]);
+    expect(lookParts(a, lowland).filter((l) => l.body)).toHaveLength(1);
+    const own = lookParts(defaultAppearance(troll), troll);
+    expect(own.every((l) => l.part.startsWith('troll.'))).toBe(true);
+    expect(own.filter((l) => l.body).map((l) => l.part)).toEqual(['troll.body']);
+    // Always decent: the kilt is no choice.
+    expect(own.map((l) => l.part)).toContain('troll.kilt');
+    const more = lookParts({ ...defaultAppearance(troll), extras: ['troll.beard'] }, troll);
+    expect(more.map((l) => l.part)).toContain('troll.beard');
+  });
+
+  it('has the build of the people from one end of the slider to the other', () => {
+    const at = (build: number) => {
+      const a = defaultAppearance(people('hill'));
+      return buildShare({ proportions: { ...a.proportions, build } }, people('hill'));
+    };
+    expect(at(-1)).toBeCloseTo(people('hill').build.min, 12);
+    expect(at(1)).toBeCloseTo(people('hill').build.max, 12);
+  });
+
+  it('has a face of the shape, the people and the sliders', () => {
+    const a = defaultAppearance(lowland);
+    const keen = { ...a, face: 'keen' };
+    expect(faceOf(keen, lowland)).not.toEqual(faceOf(a, lowland));
+    expect(faceOf(keen, people('hill')).noseWidth).toBeGreaterThan(
+      faceOf(keen, lowland).noseWidth!,
+    );
+    const long = { ...keen, features: { ...a.features, nose: 1 } };
+    expect(faceOf(long, lowland).nose).toBeGreaterThan(faceOf(keen, lowland).nose!);
+    // A slider stays within what a face may do.
+    const most = { ...a, face: 'hawk', features: { ...a.features, nose: 1 } };
+    expect(faceOf(most, lowland).nose).toBe(1);
+    expect(faceOf(a, troll).head).toBe('troll');
+    expect(faceOf(a, lowland).head).toBeUndefined();
   });
 });
 
@@ -109,21 +160,23 @@ describe('the clamp and the validation', () => {
     const a = {
       ...defaultAppearance(troll),
       name: '  \u0007' + 'x'.repeat(60),
-      body: { base: 'teen', frame: 'feminine' },
+      body: { frame: 'feminine' },
       height: 9,
       proportions: { ...defaultAppearance(troll).proportions, arms: -1, legs: NaN },
       skin: { index: 99, light: -3, warm: 0 },
       hair: { style: 'buns', color: '#ff00ff' },
       facialHair: 'braids',
       eyes: 'green',
-      extras: ['troll.tail', 'wings'],
+      features: { ...defaultAppearance(troll).features, nose: 4 },
+      extras: ['troll.tusks', 'wings'],
     };
     expect(validateAppearance(a, troll, STANDARD_PARTS).sort()).toEqual(
       [
-        'body.base',
+        'body.frame',
         'extras',
         'eyes',
         'facialHair',
+        'features.nose',
         'hair.color',
         'hair.style',
         'height',
@@ -137,16 +190,17 @@ describe('the clamp and the validation', () => {
     const c = clampAppearance(a, troll, STANDARD_PARTS);
     expect(validateAppearance(c, troll, STANDARD_PARTS)).toEqual([]);
     expect(c.name).toBe('x'.repeat(NAME_LENGTH));
-    // The frame is kept, the base is one the people has.
-    expect(c.body).toEqual({ base: 'regular', frame: 'feminine' });
+    // The troll's body is modeled once.
+    expect(c.body).toEqual({ frame: 'masculine' });
+    expect(c.features.nose).toBe(1);
     expect(c.height).toBe(3.2);
     expect(c.proportions.arms).toBe(-0.3);
     expect(c.proportions.legs).toBe(0);
     expect(c.skin).toEqual({ index: troll.skin.length - 1, light: -1, warm: 0 });
-    expect(c.hair.style).toBe('parted');
+    expect(c.hair.style).toBe(NONE);
     expect(troll.hairColors).toContain(c.hair.color);
     expect(c.facialHair).toBe('none');
-    expect(c.extras).toEqual(['troll.tail']);
+    expect(c.extras).toEqual(['troll.tusks']);
   });
 
   it('cleans a name in one pass, so the clamped name is valid', () => {
@@ -165,7 +219,7 @@ describe('the clamp and the validation', () => {
 
   it('holds to the parts there are, and keeps unknown ids when no list is given', () => {
     const few: AvailableParts = {
-      bodies: [{ base: 'superhero', frame: 'feminine' }],
+      bodies: [{ frame: 'feminine' }],
       hair: ['curls'],
       facialHair: [],
       faces: ['only'],
@@ -173,17 +227,33 @@ describe('the clamp and the validation', () => {
     const a = { ...defaultAppearance(lowland), hair: { style: 'topknot', color: '#17120f' } };
     expect(clampAppearance(a, lowland).hair.style).toBe('topknot');
     expect(clampAppearance(a, lowland, few)).toMatchObject({
-      body: { base: 'superhero', frame: 'feminine' },
+      body: { frame: 'feminine' },
       hair: { style: 'curls' },
       facialHair: 'none',
       face: 'only',
     });
     // The people's rules hold with or without the list.
-    expect(clampAppearance(a, troll).hair.style).toBe('parted');
+    expect(clampAppearance(a, troll).hair.style).toBe(NONE);
     expect(clampAppearance({ facialHair: 'braids' }, troll).facialHair).toBe('none');
     // Parts that share no body with the people still give one that can be drawn.
-    const teen: AvailableParts = { ...few, bodies: [{ base: 'teen', frame: 'masculine' }] };
-    expect(appearanceChoices(troll, teen).bodies).toEqual(teen.bodies);
+    expect(appearanceChoices(troll, few).bodies).toEqual([{ frame: 'masculine' }]);
+  });
+
+  it('takes a record of version 1 over, with its hair, colors and height', () => {
+    const now = { ...defaultAppearance(lowland), height: 1.83, face: 'hawk', name: 'Old' };
+    const { features: _none, ...rest } = now;
+    const old = { ...rest, version: 1, body: { base: 'superhero', frame: 'feminine' } };
+    const up = upgradeAppearance(old);
+    expect(clampAppearance(up, lowland)).toEqual({ ...now, body: { frame: 'feminine' } });
+    expect(validateAppearance(up, lowland)).toEqual([]);
+    expect(upgradeAppearance(now)).toBe(now);
+    expect(upgradeAppearance(null)).toBeNull();
+    // And through the saved record, without a word to the player.
+    const notes: string[] = [];
+    const read = readCharacter({ ...defaultCharacter(), appearance: old }, notes);
+    expect(read?.appearance.version).toBe(APPEARANCE_VERSION);
+    expect(read?.appearance.height).toBe(1.83);
+    expect(notes).toEqual([]);
   });
 
   it('takes anything without throwing', () => {
@@ -227,7 +297,8 @@ describe('random appearances and the bones', () => {
           SLIDERS.every(
             (s) => a.proportions[s] >= p.limits[s].min && a.proportions[s] <= p.limits[s].max,
           ) &&
-          p.bases.includes(a.body.base) &&
+          p.frames.includes(a.body.frame) &&
+          FACE_SLIDERS.every((f) => Math.abs(a.features[f]) <= 1) &&
           p.skin[a.skin.index] !== undefined &&
           Math.max(Math.abs(a.skin.light), Math.abs(a.skin.warm)) <= 1 &&
           p.hairColors.includes(a.hair.color) &&

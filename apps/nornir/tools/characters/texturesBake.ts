@@ -230,12 +230,16 @@ export function meanColors(
 }
 
 /**
- * The mask is near lossless: lossy WebP halves the resolution of what it takes for color, and the
- * dyes' borders would run. The surface is lossy; its error is a degree or two.
+ * All lossy, for half the bytes. WebP halves the resolution of what it takes for color, where the
+ * mask has its dyes: with `smartSubsample` a dye is off by over an eighth on less than one texel in
+ * a hundred, along the borders. The surface's error is a degree or two.
  */
 const ENCODING = {
-  mask: { nearLossless: true, quality: 20, effort: 6 },
+  mask: { quality: 92, effort: 6, smartSubsample: true },
   surface: { quality: 92, effort: 6, smartSubsample: true },
+  // What we paint ourselves is soft enough for less.
+  painted: { quality: 86, effort: 6, smartSubsample: true },
+  relief: { quality: 80, effort: 6, smartSubsample: true },
 } as const;
 
 export async function writeWebp(

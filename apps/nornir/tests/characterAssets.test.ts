@@ -20,7 +20,12 @@ import sharp from 'sharp';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildClip, ClipSet, createRig } from '../src/game/animation';
-import { appearanceChoices, NONE } from '../src/game/character/appearance';
+import {
+  appearanceChoices,
+  defaultAppearance,
+  lookParts,
+  NONE,
+} from '../src/game/character/appearance';
 import type { BoneProportions } from '../src/game/character/appearance';
 import {
   assembleItem,
@@ -79,6 +84,17 @@ const TRIANGLES: Record<string, readonly number[]> = {
   gear: [4600, 1600, 520],
   extra: [1500, 600, 200],
 };
+/** A people's own body, hair and growth stand in for a whole figure's: they have more. */
+const OWN_TRIANGLES: Record<string, readonly number[]> = {
+  'troll.body': [7500, 2600, 900],
+  'troll.hair': [5500, 1000, 200],
+  'troll.garden': [2300, 900, 300],
+};
+/** The frames of the peoples that a part is for. */
+const framesFor = (peoples: readonly string[] | null | undefined): BodyFrame[] =>
+  BODY_FRAMES.filter((f) =>
+    PEOPLES.some((p) => (!peoples || peoples.includes(p.id)) && p.frames.includes(f)),
+  );
 
 const filesIn = (folder: string): string[] =>
   readdirSync(folder, { recursive: true })
@@ -265,7 +281,7 @@ describe.each(BODY_FRAMES)('the skins of the %s frame', (frame) => {
 
   it('keep to the triangle budgets', () => {
     for (const r of records) {
-      const most = TRIANGLES[r.kind];
+      const most = OWN_TRIANGLES[r.part] ?? TRIANGLES[r.kind];
       expect(r.triangles).toHaveLength(3);
       r.triangles.forEach((n, i) => expect(n, `${r.id} level ${i}`).toBeLessThanOrEqual(most[i]));
     }
@@ -273,13 +289,11 @@ describe.each(BODY_FRAMES)('the skins of the %s frame', (frame) => {
 });
 
 describe('the parts', () => {
-  it('have a mesh each, in both frames where it is skinned', () => {
+  it('have a mesh each, in the frames of those it is for where it is skinned', () => {
     for (const p of manifest.parts) {
       const frames = manifest.skinned.filter((m) => m.part === p.id).map((m) => m.frame);
       const rigid = manifest.rigid.some((m) => m.part === p.id);
-      expect(rigid ? BODY_FRAMES : frames.sort(), p.id).toEqual(
-        rigid ? BODY_FRAMES : [...BODY_FRAMES].sort(),
-      );
+      if (!rigid) expect(frames.sort(), p.id).toEqual(framesFor(p.peoples).sort());
     }
     const known = new Set(manifest.parts.map((p) => p.id));
     for (const m of [...manifest.rigid, ...manifest.skinned.filter((s) => s.kind === 'gear')])
@@ -317,10 +331,25 @@ describe('what a character may ask for', () => {
   it('gives every people a body, its hair and its beards', () => {
     for (const p of PEOPLES) {
       const choices = appearanceChoices(p);
+      const all = { ...defaultAppearance(p), extras: p.extras.map((e) => e.id) };
+      const own = lookParts(all, p).map((l) => l.part);
       for (const { frame } of choices.bodies)
-        for (const id of ['body', 'eyes', 'brows', ...choices.hair, ...choices.facialHair])
+        for (const id of [...own, ...choices.hair, ...choices.facialHair])
           if (id !== NONE) expect(look(id, frame), `${id} for ${p.id}, ${frame}`).toBe(true);
     }
+  });
+
+  it('has no garment of a human-like body on the troll, and its vest on no one else', () => {
+    // The troll's body has other shoulders, arms and hips than a garment was fitted to.
+    const troll = PEOPLES.find((p) => p.id === 'troll')!;
+    const worn = manifest.parts.filter((p) => manifest.skinned.some((m) => m.part === p.id));
+    const fits = (p: Part, people: (typeof PEOPLES)[number]) =>
+      (!p.peoples || p.peoples.includes(people.id)) &&
+      !people.forbidden.parts.includes(p.id) &&
+      p.types.some((t) => slotFitsPeople(itemType(t)!.slot, people));
+    expect(worn.filter((p) => fits(p, troll)).map((p) => p.id)).toEqual(['troll.vest']);
+    const vest = worn.find((p) => p.id === 'troll.vest')!;
+    expect(PEOPLES.filter((p) => fits(vest, p))).toEqual([troll]);
   });
 
   it.each(PEOPLES.map((p) => p.id))('dresses the %s in every slot they may fill', (id) => {

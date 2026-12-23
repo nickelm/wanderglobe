@@ -20,6 +20,9 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
   'locomotion.walk.right': 'Walk_Right',
   'locomotion.walk.backLeft': 'Walk_BackLeft',
   'locomotion.walk.backRight': 'Walk_BackRight',
+  'locomotion.brisk.forward': 'Walk_Brisk',
+  'locomotion.brisk.left': 'Walk_BriskLeft',
+  'locomotion.brisk.right': 'Walk_BriskRight',
   'locomotion.run.forward': 'Jog_Fwd_Loop',
   'locomotion.run.back': 'Run_Back',
   'locomotion.run.left': 'Run_Left',
@@ -34,6 +37,7 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
   'jump.land': 'Jump_Land',
   'swim.idle': 'Swim_Idle_Loop',
   'swim.forward': 'Swim_Fwd_Loop',
+  slide: 'Slide_Loop',
 
   'ready.unarmed': 'Fists_Ready',
   'attack.unarmed.1': { clip: 'Punch_Jab', impact: frame(6) },

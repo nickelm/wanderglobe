@@ -2,6 +2,7 @@
 import { rng } from '@nickelm/wanderglobe/core';
 import { randomAppearance } from '../../src/game/character/appearance';
 import type { Appearance } from '../../src/game/character/appearance';
+import { FACE_LANDMARKS, FACE_SHAPES } from '../../src/game/character/face';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import {
@@ -25,15 +26,16 @@ const names = phonemeNameSource(SEED, 'look');
 /** Someone of a people, the same at every run. */
 function someone(people: string, frame: BodyFrame, key = ''): Figure & { appearance: Appearance } {
   const p = PEOPLES.find((q) => q.id === people)!;
+  // A people of one frame has that one, whichever the sheet asks for.
+  const own = p.frames.includes(frame) ? frame : p.frames[0];
   const drawn = randomAppearance(rng(SEED, `look/${people}/${frame}${key}`), p);
-  const appearance = { ...drawn, body: { ...drawn.body, frame } };
+  const appearance = { ...drawn, body: { frame: own } };
   return {
-    frame,
+    frame: own,
     appearance,
-    build: 0.5 + 0.5 * appearance.proportions.build,
     hair: appearance.hair.style === 'none' ? null : appearance.hair.style,
     beard:
-      drawn.body.frame !== frame || appearance.facialHair === 'none' ? null : appearance.facialHair,
+      drawn.body.frame !== own || appearance.facialHair === 'none' ? null : appearance.facialHair,
     skin: p.skin[Math.min(p.skin.length - 1, appearance.skin.index)],
   };
 }
@@ -43,11 +45,13 @@ function outfit(
   key: string,
   weight?: ArmorWeight,
   weapon: WeaponClass | 'none' = 'none',
+  wearer = 'lowland',
 ) {
   const style = deriveStyle(SEED, `look/${key}`);
   const stream = rng(SEED, `look/outfit/${key}`);
-  return generateOutfit({ stream, level: 40, style, weight, weapon }, look.catalog(), names)
-    .equipment;
+  const people = PEOPLES.find((p) => p.id === wearer);
+  const request = { stream, level: 40, style, weight, weapon, people };
+  return generateOutfit(request, look.catalog(), names).equipment;
 }
 
 /** One item of a type in the hand it belongs to. */
@@ -114,25 +118,90 @@ export function namedSheets(look: Look): Record<string, Sheet> {
           center: [0, 1.4, 0] as const,
         })),
       ),
-      220,
+      280,
       440,
     ),
-    faces: sheet(
-      8,
-      BODY_FRAMES.flatMap((frame) =>
-        PEOPLES.slice(0, 8).map((p, i) => ({
-          ...someone(p.id, frame, '/face'),
-          appearance: undefined,
-          hair: ['parted', 'long', 'buns', 'buzzed'][i % 4],
-          beard: frame === 'masculine' && i % 3 === 0 ? 'beard' : null,
-          hairColor: p.hairColors[i % p.hairColors.length],
-          yaw: 0.5,
-          center: [0, frame === 'masculine' ? 1.66 : 1.6, 0] as const,
-          size: 0.42,
-        })),
+    // Every face shape from three sides, a row a side.
+    ...Object.fromEntries(
+      BODY_FRAMES.map((frame) => [
+        `faces.${frame}`,
+        sheet(
+          FACE_SHAPES.length,
+          [0, 0.75, 1.57].flatMap((yaw) =>
+            FACE_SHAPES.map((f, i) => ({
+              frame,
+              face: f.face,
+              skin: PEOPLES[0].skin[(i * 5 + 3) % PEOPLES[0].skin.length],
+              hair: ['buzzed', 'parted', 'buns'][i % 3],
+              hairColor: PEOPLES[0].hairColors[i % PEOPLES[0].hairColors.length],
+              yaw,
+              center: [
+                0,
+                FACE_LANDMARKS[frame].noseTip[1] + 0.01,
+                FACE_LANDMARKS[frame].skull[2] + 0.01,
+              ] as const,
+              size: 0.4,
+            })),
+          ),
+          200,
+          240,
+        ),
+      ]),
+    ),
+    // The peoples' own heads, two of each.
+    heads: sheet(
+      PEOPLES.length,
+      [0, 1, 2].flatMap((k) =>
+        PEOPLES.map((p) => {
+          const who = someone(p.id, BODY_FRAMES[k % 2], `/head${k}`);
+          return {
+            ...who,
+            bone: 'Head',
+            center: [0, 0.07 * (p.head ? 0 : 1), p.head ? 0.3 : 0.03] as const,
+            size: p.head ? 1.25 : 0.42 * (who.appearance.height / 1.75) ** 0.5,
+            yaw: k === 1 ? 0.1 : 0.6,
+          };
+        }),
       ),
-      240,
+      260,
       300,
+    ),
+    troll: sheet(
+      4,
+      [
+        ...[0, 0.7, 1.57, 3.14].map((yaw) => ({ yaw, clip: 'Idle_Loop' })),
+        { yaw: 0.6, clip: 'Walk_Loop', at: 0.25 },
+        { yaw: 0.6, clip: 'Sitting_Idle_Loop', at: 0 },
+        { yaw: 0.5, clip: 'Sword_Attack', at: 0.4 },
+        { yaw: 2.5, clip: 'Walk_Loop', at: 0.7 },
+        ...[0.1, 0.8, 2.5].map((yaw, i) => ({
+          yaw,
+          clip: ['Idle_Loop', 'TwoHanded_Ready', 'Walk_Loop'][i],
+          equipment: setDrawn(
+            outfit(
+              look,
+              `troll${i}`,
+              'leather',
+              (['oneHanded', 'twoHanded', 'oneHanded'] as const)[i],
+              'troll',
+            ),
+            i < 2,
+          ),
+        })),
+        {
+          yaw: 1.2,
+          clip: 'Sword_Attack',
+          at: 0.35,
+          equipment: setDrawn(outfit(look, 'troll0', 'leather', 'oneHanded', 'troll'), true),
+        },
+      ].map((c, i) => ({
+        ...someone('troll', 'masculine', `/troll${i < 8 ? 0 : i}`),
+        size: 3.7,
+        center: [0, 1.45, 0] as const,
+        ...c,
+      })),
+      420,
+      440,
     ),
     outfits: sheet(
       8,
@@ -154,14 +223,14 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       BODY_FRAMES.flatMap((f) =>
         PEOPLES.map((p, i) => ({
           ...someone(p.id, f),
-          equipment: outfit(look, `${p.id}${f}`, ARMOR_WEIGHTS[i % 4]),
+          equipment: outfit(look, `${p.id}${f}`, ARMOR_WEIGHTS[i % 4], 'none', p.id),
           clip: 'Walk_Loop',
           at: 0.2,
           size: 3.3,
           center: [0, 1.4, 0] as const,
         })),
       ),
-      220,
+      280,
       440,
     ),
     garments: sheet(

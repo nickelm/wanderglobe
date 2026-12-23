@@ -65,6 +65,12 @@
       "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
+    {
+      "name": "Slide_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 4.5 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
     { "name": "Roll", "loop": false, "source": { "pack": "ual1", "file": "UAL1_Standard.glb" } },
     {
       "name": "Sword_Idle",
@@ -434,6 +440,24 @@
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
     {
+      "name": "Walk_Brisk",
+      "loop": true,
+      "speed": { "x": 0, "z": 2.211 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BriskLeft",
+      "loop": true,
+      "speed": { "x": 1.789, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BriskRight",
+      "loop": true,
+      "speed": { "x": -1.789, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
       "name": "Walk_Back",
       "loop": true,
       "speed": { "x": 0, "z": -0.864 },
@@ -490,6 +514,9 @@
     "locomotion.walk.right": { "clip": "Walk_Right" },
     "locomotion.walk.backLeft": { "clip": "Walk_BackLeft" },
     "locomotion.walk.backRight": { "clip": "Walk_BackRight" },
+    "locomotion.brisk.forward": { "clip": "Walk_Brisk" },
+    "locomotion.brisk.left": { "clip": "Walk_BriskLeft" },
+    "locomotion.brisk.right": { "clip": "Walk_BriskRight" },
     "locomotion.run.forward": { "clip": "Jog_Fwd_Loop" },
     "locomotion.run.back": { "clip": "Run_Back" },
     "locomotion.run.left": { "clip": "Run_Left" },
@@ -504,6 +531,7 @@
     "jump.land": { "clip": "Jump_Land" },
     "swim.idle": { "clip": "Swim_Idle_Loop" },
     "swim.forward": { "clip": "Swim_Fwd_Loop" },
+    "slide": { "clip": "Slide_Loop" },
     "ready.unarmed": { "clip": "Fists_Ready" },
     "attack.unarmed.1": { "clip": "Punch_Jab", "impact": 0.2 },
     "attack.unarmed.2": { "clip": "Punch_Cross", "impact": 0.267 },

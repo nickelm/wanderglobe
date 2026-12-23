@@ -9,6 +9,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
+import ts from 'typescript';
 import {
   buildClip,
   createModelPose,
@@ -27,9 +28,23 @@ import {
   rigProportions,
   socketFor,
 } from '../../src/game/character/assembly';
-import { toBoneProportions } from '../../src/game/character/appearance';
+import {
+  buildShare,
+  faceOf,
+  lookParts,
+  NONE,
+  skinColor,
+  toBoneProportions,
+} from '../../src/game/character/appearance';
 import type { Appearance } from '../../src/game/character/appearance';
-import type { CharacterManifest, RigidMesh, SkinnedMesh } from '../../src/game/character/manifest';
+import type {
+  CharacterManifest,
+  RigidMesh,
+  SkinnedMesh,
+  TextureSet,
+} from '../../src/game/character/manifest';
+import { FACE_LANDMARKS } from '../../src/game/character/face';
+import type { Face } from '../../src/game/character/face';
 import { peopleById } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import {
@@ -40,10 +55,16 @@ import {
   socketedItems,
 } from '../../src/game/items';
 import type { DyeChannel, Equipment, Item, Part } from '../../src/game/items';
+import { addPosture, layPosture } from '../../src/game/character/posture';
 import { readClipFile } from './clipsRead';
 
 export const ASSETS = join(import.meta.dirname, '../../assets/characters');
 export const OUT = join(import.meta.dirname, '../out/characters');
+/** What drafts there may be: the records' file and the meshes' name. */
+const DRAFTS = [
+  ['garments.json', 'garments'],
+  ['drafts.json', 'draft'],
+] as const;
 const MODULES = join(import.meta.dirname, '../../../../node_modules');
 
 interface Dye {
@@ -55,10 +76,11 @@ interface Dye {
 /** What a cell shows. Parts may be named outright, or worn as items. */
 export interface Figure {
   frame: BodyFrame;
-  /** The heavy build's share. */
+  /** The heavy build's share; the appearance's own where left out. */
   build?: number;
-  /** For the bones' proportions. */
+  /** A whole character: its proportions, parts, colors and face. What else is given overrides it. */
   appearance?: Appearance;
+  face?: Face;
   skin?: string;
   eyes?: string;
   hair?: string | null;
@@ -67,6 +89,8 @@ export interface Figure {
   /** Parts by id, with their dyes by channel (sRGB hex); the author's own where left out. */
   parts?: Record<string, Partial<Record<DyeChannel, string>>>;
   equipment?: Equipment;
+  /** Without its people's posture. */
+  upright?: boolean;
   clip?: string;
   /** Share of the clip's length. */
   at?: number;
@@ -108,6 +132,7 @@ export class Look {
     private readonly clipRig: Rig,
     private readonly clips: ReadonlyMap<string, ClipSource>,
     private readonly glbOf: (m: SkinnedMesh) => string,
+    private readonly folderOf: (t: TextureSet) => string,
   ) {
     this.rigs = {
       masculine: createRig(manifest.rigs.masculine),
@@ -116,30 +141,37 @@ export class Look {
     this.parts = new Map(manifest.parts.map((p) => [p.id, p]));
   }
 
-  /** `draft` puts the garments of `garments.preview.ts` in the place of the committed ones. */
+  /** `draft` puts what the last trial runs made in the place of the committed parts. */
   static async open(draft = false): Promise<Look> {
     const manifest = JSON.parse(
       readFileSync(join(ASSETS, 'manifest.json'), 'utf8'),
     ) as CharacterManifest;
     const file = await readClipFile(join(ASSETS, manifest.files.clips), manifest.clips);
-    const drafts = new Set<string>();
-    if (draft) {
-      const made = JSON.parse(readFileSync(join(OUT, 'garments.json'), 'utf8')) as {
+    const drafts = new Map<string, string>();
+    const add = <T extends { id: string }>(list: readonly T[], more: readonly T[] = []) => [
+      ...list.filter((x) => !more.some((y) => y.id === x.id)),
+      ...more,
+    ];
+    // Our own garments of `garments.preview.ts`, the troll of `troll.preview.ts`.
+    for (const [name, glb] of draft ? DRAFTS : []) {
+      if (!existsSync(join(OUT, name))) continue;
+      const made = JSON.parse(readFileSync(join(OUT, name), 'utf8')) as {
         skinned: SkinnedMesh[];
         parts: Part[];
+        textures?: TextureSet[];
       };
-      const add = <T extends { id: string }>(list: readonly T[], more: readonly T[]) => [
-        ...list.filter((x) => !more.some((y) => y.id === x.id)),
-        ...more,
-      ];
       manifest.skinned = add(manifest.skinned, made.skinned);
       manifest.parts = add(manifest.parts, made.parts);
-      for (const m of made.skinned) drafts.add(m.id);
+      manifest.textures = add(manifest.textures, made.textures);
+      for (const m of made.skinned) drafts.set(m.id, `out/${glb}-${m.frame}.glb`);
+      for (const t of made.textures ?? []) drafts.set(t.id, 'out/');
     }
-    return new Look(manifest, file.rig, file.clips, (m) =>
-      drafts.has(m.id)
-        ? `out/garments-${m.frame}.glb`
-        : `assets/${manifest.files.skinned[m.frame]}`,
+    return new Look(
+      manifest,
+      file.rig,
+      file.clips,
+      (m) => drafts.get(m.id) ?? `assets/${manifest.files.skinned[m.frame]}`,
+      (t) => drafts.get(t.id) ?? 'assets/',
     );
   }
 
@@ -155,7 +187,10 @@ export class Look {
     const set = this.manifest.textures.find((t) => t.id === texture)!;
     const file = basename(source.file, extname(source.file));
     const colors = { ...set.colors, ...set.partColors?.[file] };
-    const paths = { mask: `assets/${set.mask}`, surface: `assets/${set.surface}` };
+    const paths = {
+      mask: this.folderOf(set) + set.mask,
+      surface: this.folderOf(set) + set.surface,
+    };
     const dyes = DYE_CHANNELS.map(
       (c) =>
         own[c] ?? {
@@ -183,6 +218,7 @@ export class Look {
       const clip = buildClip(rig, source, { from: this.clipRig });
       sampleClip(clip, rig, (c.at ?? 0) * clip.duration * (1 - 1e-6), pose);
     }
+    if (people) addPosture(rig, layPosture(rig, people.posture), pose, c.upright ? 0 : 1);
     const model = createModelPose(rig);
     forwardKinematics(rig, pose, body, model);
     const matrices = new Float32Array(rig.count * 16);
@@ -214,11 +250,15 @@ export class Look {
     const covered = new Set(worn.flatMap((w) => w.part.covers));
     const hide = [...covered].map((r) => BODY_REGIONS.indexOf(r));
 
+    const a = c.appearance;
+    const face = c.face ?? (a && people ? faceOf(a, people) : {});
+    const build = c.build ?? (a && people ? buildShare(a, people) : 0);
     const pieces: object[] = [];
     const skinned = (
       part: string,
       dyes: Partial<Record<DyeChannel, Dye>>,
       feel: Omit<Dye, 'color'>,
+      body = false,
     ): boolean => {
       const mesh = m.skinned.find((s) => s.part === part && s.frame === c.frame);
       if (!mesh) return false;
@@ -226,43 +266,69 @@ export class Look {
         glb: this.glbOf(mesh),
         node: mesh.id + level,
         ...this.dyes(mesh, dyes, feel),
-        hide: part === 'body' ? hide : [],
-        build: mesh.build ? (c.build ?? 0) : 0,
+        hide: body ? hide : [],
+        build: mesh.build ? build : 0,
         double: mesh.doubleSided,
       });
       return true;
     };
-    const a = c.appearance;
     const painted = m.textures.find((t) => t.id === `body.${c.frame}`)!.colors;
-    const skin = c.skin ?? painted.primary!;
-    skinned(
-      'body',
-      {
-        primary: { color: skin, ...FEEL.skin },
-        accent: { color: lipColor(skin, painted), ...FEEL.skin },
-      },
-      FEEL.cloth,
-    );
-    const hairColor = {
-      primary: { color: c.hairColor ?? a?.hair.color ?? '#46301f', ...FEEL.hair },
-    };
+    const skin = c.skin ?? (a && people ? skinColor(a, people) : painted.primary!);
     for (const id of [c.hair, c.beard])
       if (id && !m.skinned.some((s) => s.part === id)) throw new Error(`look: no hair ${id}`);
-    skinned('eyes', { primary: { color: c.eyes ?? a?.eyes ?? '#5a3a1f', ...FEEL.eye } }, FEEL.eye);
-    skinned('brows', hairColor, FEEL.hair);
-    if (c.hair && !covered.has('hair')) skinned(c.hair, hairColor, FEEL.hair);
-    if (c.beard) skinned(c.beard, hairColor, FEEL.hair);
+    const primary = {
+      skin: { color: skin, ...FEEL.skin },
+      hair: { color: c.hairColor ?? a?.hair.color ?? '#46301f', ...FEEL.hair },
+      eyes: { color: c.eyes ?? a?.eyes ?? '#5a3a1f', ...FEEL.eye },
+    };
+    const accent = { color: lipColor(skin, painted), ...FEEL.skin };
+    const feel = { skin: FEEL.cloth, hair: FEEL.hair, eyes: FEEL.eye, own: FEEL.cloth };
+    const shown =
+      a && people
+        ? lookParts(
+            {
+              ...a,
+              hair: { ...a.hair, style: c.hair === undefined ? a.hair.style : (c.hair ?? NONE) },
+              facialHair: c.beard === undefined ? a.facialHair : (c.beard ?? NONE),
+            },
+            people,
+          )
+        : [
+            { part: 'body', dye: 'skin' as const, body: true },
+            { part: 'eyes', dye: 'eyes' as const, body: false },
+            ...['brows', c.hair, c.beard].flatMap((part) =>
+              part ? [{ part, dye: 'hair' as const, body: false }] : [],
+            ),
+          ];
+    for (const { part, dye, body } of shown) {
+      if (part === (c.hair ?? a?.hair.style) && covered.has('hair')) continue;
+      const own =
+        dye === 'skin'
+          ? { primary: primary.skin, accent }
+          : dye === 'own'
+            ? {}
+            : { primary: primary[dye] };
+      if (!skinned(part, own, feel[dye], body) && part !== NONE)
+        console.warn(`look: no ${part}, ${c.frame}`);
+    }
 
     const rigid = (
       parts: readonly Part[],
       dyes: Partial<Record<DyeChannel, Dye>>,
       socket: string,
       type?: string,
+      held = { size: 1, reach: 1 },
     ) => {
       const frame = socketFor(m.sockets[c.frame], socket, type);
       if (!frame) throw new Error(`look: no socket ${socket}`);
       const at = rig.index(frame.bone) * 16;
-      const place = times(matrices.subarray(at, at + 16), ofPose(frame.position, frame.rotation));
+      const place = times(
+        matrices.subarray(at, at + 16),
+        ofPose(
+          frame.position.map((v) => v * held.reach),
+          frame.rotation,
+        ),
+      );
       for (const { mesh, offset } of assembleItem(parts, m.rigid)) {
         const own = Object.fromEntries(
           DYE_CHANNELS.map((ch) => [ch, dyes[mesh.dyes?.[ch] ?? ch]] as const).filter((d) => d[1]),
@@ -271,20 +337,33 @@ export class Look {
           glb: `assets/${m.files.rigid}`,
           node: mesh.id + (c.lod ? '.lod1' : ''),
           ...this.dyes(mesh, own, FEEL.cloth),
-          matrix: times(place, ofPose(offset, [0, 0, 0, 1])),
+          matrix: times(
+            place,
+            ofPose(
+              offset.map((v) => v * held.size),
+              [0, 0, 0, 1],
+            ).map((v, i) => (i % 5 === 0 && i < 15 ? v * held.size : v)),
+          ),
           double: false,
         });
       }
     };
     for (const { part, dyes } of worn)
       if (!skinned(part.id, dyes, FEEL.cloth)) rigid([part], dyes, part.slot);
-    for (const { item, socket } of held)
-      rigid(partsOf(item, this.parts), itemPalette(item).channels, socket, item.type);
+    for (const { item, socket } of held) {
+      const { size, hand, trunk } = people?.held ?? { size: 1, hand: 1, trunk: 1 };
+      const reach = socket.startsWith('hand') ? hand : trunk;
+      rigid(partsOf(item, this.parts), itemPalette(item).channels, socket, item.type, {
+        size,
+        reach,
+      });
+    }
     const from = c.bone ? rig.index(c.bone) * 16 + 12 : -1;
     const center = c.center ?? (c.bone ? [0, 0, 0] : [0, 0.95, 0]);
     return {
       pieces,
       palette: Array.from(palette),
+      face: { marks: FACE_LANDMARKS[face.head ?? c.frame], features: face },
       yaw: c.yaw ?? 0.4,
       pitch: c.pitch ?? 0,
       center: center.map((v, k) => v + (from < 0 ? 0 : matrices[from + k])),
@@ -327,6 +406,14 @@ function serve(): Promise<Server> {
     const path = root
       ? join(roots[root] ?? '/none', normalize('/' + rest.join('/')))
       : join(import.meta.dirname, 'lookPage.html');
+    if (root === 'face.js') {
+      const source = readFileSync(join(import.meta.dirname, '../../src/game/character/face.ts'));
+      const { outputText } = ts.transpileModule(source.toString(), {
+        compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+      });
+      a.writeHead(200, { 'content-type': 'text/javascript' }).end(outputText);
+      return;
+    }
     if (!existsSync(path)) {
       a.writeHead(404).end();
       return;

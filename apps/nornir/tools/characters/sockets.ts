@@ -314,7 +314,7 @@ function hungSockets(rig: Rig, body: Extents): Record<string, SocketFrame> {
     // Fittings that sit on worn cloth.
     clasp: hung(
       'spine_03',
-      [0, shoulder - 0.005, body.front(shoulder - 0.005) + 0.012],
+      [0, shoulder - 0.005, body.front(shoulder - 0.005) + 0.021],
       [0, 0.93, -0.36],
       [0, 0.36, 0.93],
     ),

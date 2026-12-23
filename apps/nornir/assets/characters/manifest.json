@@ -334,7 +334,7 @@
       },
       "clasp": {
         "bone": "spine_03",
-        "position": [0, 0.10533, 0.12378],
+        "position": [0, 0.10504, 0.13277],
         "rotation": [-0.16767, 0, 0, 0.98584]
       },
       "buckle": {
@@ -446,7 +446,7 @@
       },
       "clasp": {
         "bone": "spine_03",
-        "position": [0, 0.07966, 0.12369],
+        "position": [0, 0.07937, 0.13269],
         "rotation": [-0.16767, 0, 0, 0.98584]
       },
       "buckle": {
@@ -634,6 +634,19 @@
       "source": { "pack": "outfits", "file": "Textures/Ranger/T_Ranger_BaseColor.png" },
       "mask": "textures/ranger.mask.webp",
       "surface": "textures/ranger.surface.webp"
+    },
+    {
+      "id": "troll",
+      "mask": "textures/troll.mask.webp",
+      "surface": "textures/troll.surface.webp",
+      "colors": { "primary": "#6b5b46", "secondary": "#4d5a26", "accent": "#8f5340" },
+      "partColors": {
+        "kilt": { "primary": "#5e4a38", "secondary": "#4a3a2b", "accent": "#9a8560" },
+        "vest": { "primary": "#6d4c33", "secondary": "#7d705a", "accent": "#5b5a3c" },
+        "garden": { "primary": "#4f6630", "secondary": "#c9b998", "accent": "#8f4527" },
+        "tusks": { "primary": "#cdbd98" }
+      },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/paint.ts" }
     }
   ],
   "skinned": [
@@ -963,7 +976,7 @@
       "part": "nornir.mantle",
       "texture": "nornir",
       "build": true,
-      "triangles": [912, 376, 168],
+      "triangles": [1008, 408, 176],
       "doubleSided": true,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
     },
@@ -1098,6 +1111,105 @@
       "triangles": [1072, 460, 132],
       "doubleSided": true,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "greatbeard.masculine",
+      "frame": "masculine",
+      "kind": "facialHair",
+      "part": "greatbeard",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1188, 198, 30],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beard.ts" }
+    },
+    {
+      "id": "troll.body.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.body",
+      "texture": "troll",
+      "build": false,
+      "triangles": [7000, 2400, 850],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/body.ts" }
+    },
+    {
+      "id": "troll.vest.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "troll.vest",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1497, 520, 169],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/vest.ts" }
+    },
+    {
+      "id": "troll.kilt.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.kilt",
+      "texture": "troll",
+      "build": false,
+      "triangles": [900, 320, 110],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/kilt.ts" }
+    },
+    {
+      "id": "troll.eyes.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.eyes",
+      "texture": "eyes",
+      "build": false,
+      "triangles": [360, 120, 40],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Male_FullBody.gltf" }
+    },
+    {
+      "id": "troll.hair.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.hair",
+      "texture": "troll",
+      "build": false,
+      "triangles": [5373, 900, 132],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/hair.ts" }
+    },
+    {
+      "id": "troll.beard.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.beard",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1215, 207, 30],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/hair.ts" }
+    },
+    {
+      "id": "troll.garden.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.garden",
+      "texture": "troll",
+      "build": false,
+      "triangles": [2212, 852, 264],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/garden.ts" }
+    },
+    {
+      "id": "troll.tusks.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.tusks",
+      "texture": "troll",
+      "build": false,
+      "triangles": [60, 40, 6],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/tusks.ts" }
     },
     {
       "id": "body.feminine",
@@ -1425,7 +1537,7 @@
       "part": "nornir.mantle",
       "texture": "nornir",
       "build": true,
-      "triangles": [912, 376, 168],
+      "triangles": [1008, 408, 176],
       "doubleSided": true,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
     },
@@ -1560,6 +1672,17 @@
       "triangles": [1072, 460, 132],
       "doubleSided": true,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "greatbeard.feminine",
+      "frame": "feminine",
+      "kind": "facialHair",
+      "part": "greatbeard",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1188, 198, 30],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beard.ts" }
     }
   ],
   "rigid": [
@@ -2573,6 +2696,12 @@
       "loop": false,
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
+    {
+      "name": "Slide_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 4.5 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
     { "name": "Roll", "loop": false, "source": { "pack": "ual1", "file": "UAL1_Standard.glb" } },
     {
       "name": "Sword_Idle",
@@ -2942,6 +3071,24 @@
       "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
     },
     {
+      "name": "Walk_Brisk",
+      "loop": true,
+      "speed": { "x": 0, "z": 2.211 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BriskLeft",
+      "loop": true,
+      "speed": { "x": 1.789, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BriskRight",
+      "loop": true,
+      "speed": { "x": -1.789, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
       "name": "Walk_Back",
       "loop": true,
       "speed": { "x": 0, "z": -0.864 },
@@ -2998,6 +3145,9 @@
     "locomotion.walk.right": { "clip": "Walk_Right" },
     "locomotion.walk.backLeft": { "clip": "Walk_BackLeft" },
     "locomotion.walk.backRight": { "clip": "Walk_BackRight" },
+    "locomotion.brisk.forward": { "clip": "Walk_Brisk" },
+    "locomotion.brisk.left": { "clip": "Walk_BriskLeft" },
+    "locomotion.brisk.right": { "clip": "Walk_BriskRight" },
     "locomotion.run.forward": { "clip": "Jog_Fwd_Loop" },
     "locomotion.run.back": { "clip": "Run_Back" },
     "locomotion.run.left": { "clip": "Run_Left" },
@@ -3012,6 +3162,7 @@
     "jump.land": { "clip": "Jump_Land" },
     "swim.idle": { "clip": "Swim_Idle_Loop" },
     "swim.forward": { "clip": "Swim_Fwd_Loop" },
+    "slide": { "clip": "Slide_Loop" },
     "ready.unarmed": { "clip": "Fists_Ready" },
     "attack.unarmed.1": { "clip": "Punch_Jab", "impact": 0.2 },
     "attack.unarmed.2": { "clip": "Punch_Cross", "impact": 0.267 },
@@ -3973,6 +4124,15 @@
       "covers": [],
       "channels": ["primary", "metal"]
     },
-    { "id": "tool.torch", "slot": "whole", "types": [], "covers": [], "channels": ["metal"] }
+    { "id": "tool.torch", "slot": "whole", "types": [], "covers": [], "channels": ["metal"] },
+    {
+      "id": "troll.vest",
+      "slot": "base",
+      "types": ["jerkin"],
+      "covers": [],
+      "channels": ["primary", "secondary", "accent"],
+      "weight": "leather",
+      "peoples": ["troll"]
+    }
   ]
 }

@@ -11,6 +11,7 @@ import {
   clampAppearance,
   defaultAppearance,
   defaultPeople,
+  upgradeAppearance,
   validateAppearance,
 } from './appearance';
 import type { Appearance } from './appearance';
@@ -89,10 +90,11 @@ export function readCharacter(
 
 /** The looks held to their people's rules, with a note for whatever that changed. */
 function readAppearance(
-  raw: unknown,
+  stored: unknown,
   notes: string[],
   peopleOf: (id: string) => People | null,
 ): Appearance {
+  const raw = upgradeAppearance(stored);
   if (!isObject(raw) || typeof raw.version !== 'number') {
     notes.push("its character's looks were unreadable; the default ones stand in");
     return defaultAppearance();

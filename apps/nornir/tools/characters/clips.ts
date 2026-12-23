@@ -35,6 +35,7 @@ const TAKEN = [
   'Swim_Fwd_Loop',
   'Jump_Loop',
   'Jump_Land',
+  'Slide_Loop',
   'Roll',
   // Fighting.
   'Sword_Idle',

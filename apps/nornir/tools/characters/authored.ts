@@ -1038,6 +1038,25 @@ export function authorClips(lib: Library): Authored {
   };
   left(walk, 'Walk_', { angle: 90, hips: 34, feet: 40, stride: 0.72, time: 0.8, calm: 0.5 });
   left(jog, 'Run_', { angle: 90, hips: 42, feet: 52, stride: 0.8, time: 0.86, calm: 0.35 });
+  // The game's walk is a brisk one, between the library's stroll and its jog.
+  steps.push(
+    redirect(rig, walk, idle, {
+      name: 'Walk_Brisk',
+      angle: 0,
+      hips: 0,
+      stride: 1.4,
+      time: 0.62,
+      pitch: 4,
+    }),
+  );
+  left(walk, 'Walk_Brisk', {
+    angle: 90,
+    hips: 40,
+    feet: 48,
+    stride: 0.95,
+    time: 0.52,
+    calm: 0.4,
+  });
   steps.push(
     redirect(rig, walk, idle, {
       name: 'Walk_Back',

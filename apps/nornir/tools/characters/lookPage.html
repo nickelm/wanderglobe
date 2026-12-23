@@ -20,6 +20,8 @@
       import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
+      import { deformFace } from '/face.js';
+
       const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       document.body.append(renderer.domElement);
       renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -110,7 +112,7 @@
       }
 
       /** The mesh bent by the palette on the CPU, with the build and without the hidden regions. */
-      function bend(source, piece, palette) {
+      function bend(source, piece, palette, face) {
         const g = source.geometry;
         const count = g.attributes.position.count;
         const [P, N] = [new Float32Array(count * 3), new Float32Array(count * 3)];
@@ -120,12 +122,19 @@
           [0, 0, 0],
           [0, 0, 0],
         ];
-        for (let i = 0; i < count; i++) {
+        const [P0, N0] = [new Float32Array(count * 3), new Float32Array(count * 3)];
+        for (let i = 0; i < count; i++)
           for (let k = 0; k < 3; k++) {
             const at = (a, m) =>
               a.getComponent(i, k) + (m ? piece.build * m.getComponent(i, k) : 0);
-            p[k] = at(g.attributes.position, morph[0]);
-            n[k] = at(g.attributes.normal, morph[1]);
+            P0[i * 3 + k] = at(g.attributes.position, morph[0]);
+            N0[i * 3 + k] = at(g.attributes.normal, morph[1]);
+          }
+        deformFace(P0, N0, face.marks, face.features);
+        for (let i = 0; i < count; i++) {
+          for (let k = 0; k < 3; k++) {
+            p[k] = P0[i * 3 + k];
+            n[k] = N0[i * 3 + k];
           }
           for (let b = 0; b < 4; b++) {
             const w = W.getComponent(i, b);
@@ -172,7 +181,7 @@
               mesh = new THREE.Mesh(source.geometry, m);
               mesh.matrixAutoUpdate = false;
               mesh.matrix.fromArray(piece.matrix).multiply(source.matrixWorld);
-            } else mesh = new THREE.Mesh(bend(source, piece, cell.palette), m);
+            } else mesh = new THREE.Mesh(bend(source, piece, cell.palette, cell.face), m);
             mesh.frustumCulled = false;
             body.add(mesh);
           }

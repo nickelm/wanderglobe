@@ -121,13 +121,15 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
 
   it('keep the standing feet still at their own speed', () => {
     const { rig, set } = built.get(frame)!;
-    for (const gait of ['walk', 'run', 'sprint'] as const)
+    for (const gait of ['walk', 'brisk', 'run', 'sprint'] as const)
       for (const [direction, c] of Object.entries(set.locomotion[gait] ?? {})) {
         const name = `${gait} ${direction}`;
         expect(c.strides, name).toBe(1);
         expect(c.markers.footDownL.length + c.markers.footDownR.length, name).toBe(2);
         // Along the way of a standing foot, its roll from heel to toe included (m).
-        expect(measureFootSlide(c, rig), name).toBeLessThan(0.1);
+        // A quick sidestep's soles stand across the way and roll sideways the most.
+        const most = gait === 'brisk' && direction !== 'forward' ? 0.12 : 0.1;
+        expect(measureFootSlide(c, rig), name).toBeLessThan(most);
       }
     // Steps to the side go to that side, and steps back go back.
     const { walk, run } = set.locomotion;
@@ -230,6 +232,6 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
 });
 
 it('stay small', () => {
-  expect(statSync(GLB).size).toBeLessThan(1_200_000);
+  expect(statSync(GLB).size).toBeLessThan(1_250_000);
   expect(facts.clips.length).toBe(file.clips.size);
 });

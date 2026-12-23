@@ -57,16 +57,22 @@ function shownChannels(m: MeshData, mask: Uint8Array): Set<DyeChannel> {
 }
 
 export async function writeManifest(): Promise<CharacterManifest> {
-  const skinned = read<{ skinned: SkinnedMesh[]; parts: Omit<Part, 'channels'>[] }>(
-    join(OUT, 'skinned.json'),
-  );
+  const skinned = read<{
+    skinned: SkinnedMesh[];
+    parts: Omit<Part, 'channels'>[];
+    textures: TextureSet[];
+  }>(join(OUT, 'skinned.json'));
   const rigid = read<{
     rigid: RigidMesh[];
     parts: Part[];
     sockets: Record<BodyFrame, Record<string, SocketFrame>>;
     textures: TextureSet[];
   }>(join(OUT, 'rigid.json'));
-  const textures = [...read<TextureSet[]>(join(OUT, 'textures.json')), ...rigid.textures];
+  const textures = [
+    ...read<TextureSet[]>(join(OUT, 'textures.json')),
+    ...skinned.textures,
+    ...rigid.textures,
+  ];
   const clips = read<{ clips: ClipRecord[]; clipTable: ClipTable }>(
     join(import.meta.dirname, 'clipsRecords.json'),
   );

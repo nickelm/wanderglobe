@@ -22,6 +22,8 @@ The second draws contact sheets from the committed files to `tools/out/character
 
 Three more tools help with a doubt: `skinCheck.preview.ts` counts where skin comes through the packs' clothes in hard poses, `clipsLook.preview.ts` draws the libraries' clips and `authoredLook.preview.ts` our own.
 
+The drawn character (`src/app/character/`) has its own three: `figure.preview.ts` draws a cast through the engine's world view and a plain scene (`VIEWS=`, into `tools/out/figures/`), `figureBench.preview.ts` times 31 of them, and `motion.preview.ts` films the player's movements on the proving ground (`MOVES=`, `PEOPLE=`, `WEAPON=`, `EYE=`, into `tools/out/motion/`). `VIEWS=shade` and `skins.noon` to `skins.night` are the ones to look at after a change to the material.
+
 ## Add a rigid part
 
 A blade, a shield's face, a buckle: `specs/README.md`. No packs are needed to try one, only to write the files.
@@ -43,6 +45,17 @@ Edges are `roll`, `plate`, `hem` or `cap`. `around` opens a wrap, `lames` cuts i
 4. Run the import from `FROM=skinned`.
 
 Put `this` into `over` for a trim that lies on the garment's earlier pieces. List what will really be worn under it, and no more: each entry pushes it further out.
+
+## Change the troll
+
+The troll is modeled in code, in `troll/`: a new people with a body of its own can be made the same way. `body.ts` puts the body together from rounded forms (`sdf.ts`), each hung on a bone; the surface is taken from their sum, thinned to three levels, weighted by the nearest forms, laid out on the texture (`atlas.ts`), painted (`paint.ts`, `bake.ts`) and brought into the bind pose (`stand.ts`). `hair.ts` and `garden.ts` grow strands, ferns and mushrooms on it, `kilt.ts` and `vest.ts` dress it, `tusks.ts` and `../beard.ts` make what a face may have. `troll/parts.ts` names the parts.
+
+1. `troll.preview.ts` makes it alone in under a minute, from the committed bodies, and writes drafts to `tools/out/characters/`.
+2. `DRAFT=1 SHEETS=troll,heads,peoples … tools/characters/look.preview.ts` draws them: four sides, walking, sitting, striking, dressed, and beside the other peoples.
+3. When a landmark of its face moved, bring `FACE_LANDMARKS.troll` (`src/game/character/face.ts`) after it: `tests/face.test.ts` measures them.
+4. Run the import from `FROM=skinned`.
+
+No garment made for the other bodies fits it. What it may wear is in its record in `src/game/character/peoples.ts` (`forbidden`, `held`), and a test holds every new garment to that: a new one for the chest has to be named there.
 
 ## Add a mesh from Blender
 
@@ -75,8 +88,8 @@ Any glTF or GLB on the universal skeleton can go into `models/`, with an entry i
 `tests/characterAssets.test.ts` reads the committed files:
 
 - The files are exactly those of the manifest; textures are 1024 × 1024.
-- Every skin has the rig's 65 bones in order, weights that sum to 1, three levels within the budget of its kind (gear 4,600, 1,600 and 520 triangles; a weapon put together under 900 and 250).
+- Every skin has the rig's 65 bones in order, weights that sum to 1, three levels within the budget of its kind (gear 4,600, 1,600 and 520 triangles; the troll's body and hair have their own; a weapon put together under 900 and 250).
 - Bodies have every region, and `build` exists where the record says so.
-- Every item type can be made. Every people gets a body, its hair and every slot it may fill; every weapon class can be held and hung up; every clip role is filled.
+- Every item type can be made. Every people gets a body in each frame it has, its hair and every slot it may fill; every weapon class can be held and hung up; every clip role is filled.
 - `THIRD_PARTY.md` and `PROVENANCE.md` name every pack alike.
-- **Size.** `characters/` stays under 7.9 MB and all of `apps/nornir/assets/` under 10 MB (D-714). The wolf takes 1.9 MB. A garment for both frames costs about 0.06 MB, a rigid part 6 kB, a texture set 0.3 MB.
+- **Size.** `characters/` stays under 7.9 MB and all of `apps/nornir/assets/` under 10 MB (D-714). The wolf takes 1.9 MB. A garment for both frames costs about 0.06 MB, a rigid part 6 kB, a texture set 0.15 to 0.35 MB, the troll with its textures 0.75 MB.

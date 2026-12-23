@@ -4,7 +4,7 @@ The assets that the game and the engine ship and that someone else made, or that
 
 ## Nornir: characters
 
-`apps/nornir/assets/characters/` is written by the import in `apps/nornir/tools/characters/` (P-051) from five packs by Quaternius. The packs themselves are not in the repository. `manifest.json` names the pack and the file each mesh, clip and texture came from; the source `nornir` is our own work, made from the specs in `apps/nornir/tools/characters/`. Our own garments are laid on the bodies of the pack `bodies` and take their skin weights. CC0 asks for no credit; it is given all the same.
+`apps/nornir/assets/characters/` is written by the import in `apps/nornir/tools/characters/` (P-051) from five packs by Quaternius. The packs themselves are not in the repository. `manifest.json` names the pack and the file each mesh, clip and texture came from; the source `nornir` is our own work, made from the specs and the code in `apps/nornir/tools/characters/`. Our own garments are laid on the bodies of the pack `bodies` and take their skin weights. CC0 asks for no credit; it is given all the same.
 
 ### `ual1`: Universal Animation Library
 

@@ -7,31 +7,49 @@
  * cannot disagree.
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
-import {
-  BODY_BASES,
-  BODY_FRAMES,
-  BONE_ROLES,
-  DEFAULT_PEOPLE,
-  PEOPLES,
-  peopleById,
-  SLIDERS,
+import { FACE_FEATURES, FACE_SHAPES } from './face';
+import type { Face, FaceFeature } from './face';
+import { BODY_FRAMES, BONE_ROLES, DEFAULT_PEOPLE, PEOPLES, peopleById, SLIDERS } from './peoples';
+import type {
+  BodyFrame,
+  BoneRole,
+  BoneScale,
+  ExtraPart,
+  LookKind,
+  People,
+  Range,
+  Slider,
 } from './peoples';
-import type { BodyBase, BodyFrame, BoneRole, BoneScale, People, Range, Slider } from './peoples';
 
-export const APPEARANCE_VERSION = 1;
+/** 2 added `features` and dropped the body's base (`upgradeAppearance`). */
+export const APPEARANCE_VERSION = 2;
 /** Longest name, in code points. */
 export const NAME_LENGTH = 24;
 export const DEFAULT_NAME = 'Adventurer';
 /** The id of no hair and no facial hair. */
 export const NONE = 'none';
 
+/** The features of a face a player sets on top of its shape, each −1 to 1. */
+export const FACE_SLIDERS = [
+  'jaw',
+  'cheeks',
+  'nose',
+  'noseWidth',
+  'browTilt',
+  'eyeSize',
+  'lips',
+  'ears',
+] as const satisfies readonly FaceFeature[];
+export type FaceSlider = (typeof FACE_SLIDERS)[number];
+/** What a full slider adds to its feature: less than the shapes do, so a shape keeps its character. */
+export const FACE_SLIDER_SHARE = 0.6;
+
 export interface Body {
-  base: BodyBase;
   frame: BodyFrame;
 }
 
 export interface Appearance {
-  version: 1;
+  version: 2;
   name: string;
   /** The people's id. */
   people: string;
@@ -46,8 +64,9 @@ export interface Appearance {
   hair: { style: string; color: string };
   /** A facial hair id; it takes the hair's color. */
   facialHair: string;
-  /** A face variant id. */
+  /** The id of one of FACE_SHAPES. */
   face: string;
+  features: Record<FaceSlider, number>;
   eyes: string;
   /** The people's optional extra parts this character has. */
   extras: string[];
@@ -63,10 +82,10 @@ export interface AvailableParts {
 
 /** The parts assumed when the page gives no list of its own. The first of each is the default. */
 export const STANDARD_PARTS: AvailableParts = {
-  bodies: BODY_BASES.flatMap((base) => BODY_FRAMES.map((frame) => ({ base, frame }))),
+  bodies: BODY_FRAMES.map((frame) => ({ frame })),
   hair: ['parted', 'long', 'buns', 'buzzed'],
-  facialHair: ['beard'],
-  faces: ['face.1', 'face.2', 'face.3', 'face.4'],
+  facialHair: ['beard', 'greatbeard'],
+  faces: FACE_SHAPES.map((f) => f.id),
 };
 
 // ---- What a people allows ----
@@ -78,13 +97,6 @@ const object = (x: unknown): Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
 const isId = (x: unknown): x is string => typeof x === 'string' && /^[\w.-]{1,64}$/.test(x);
 
-/** The bodies open to a people among the parts; all of them if it shares none. */
-function bodiesFor(people: People, parts: AvailableParts): readonly Body[] {
-  const own = parts.bodies.filter((b) => people.bases.includes(b.base));
-  if (own.length > 0) return own;
-  return parts.bodies.length > 0 ? parts.bodies : [{ base: people.bases[0], frame: 'masculine' }];
-}
-
 /** The hair ids open to a people, `none` last. */
 function stylesFor(allowed: readonly string[] | null, there: readonly string[]): string[] {
   return [...there.filter((id) => id !== NONE && (!allowed || allowed.includes(id))), NONE];
@@ -95,11 +107,13 @@ export function appearanceChoices(
   people: People,
   parts: AvailableParts = STANDARD_PARTS,
 ): AvailableParts {
+  const faces = parts.faces.filter((id) => !people.faces || people.faces.includes(id));
+  const bodies = parts.bodies.filter((b) => people.frames.includes(b.frame));
   return {
-    bodies: bodiesFor(people, parts),
+    bodies: bodies.length > 0 ? bodies : people.frames.map((frame) => ({ frame })),
     hair: stylesFor(people.hair, parts.hair),
     facialHair: stylesFor(people.facialHair, parts.facialHair),
-    faces: parts.faces.length > 0 ? parts.faces : STANDARD_PARTS.faces,
+    faces: faces.length > 0 ? faces : (people.faces ?? STANDARD_PARTS.faces),
   };
 }
 
@@ -169,6 +183,7 @@ export function clampAppearance(raw: unknown, people: People, parts?: AvailableP
   const hair = object(a.hair);
   const skin = object(a.skin);
   const sliders = object(a.proportions);
+  const traits = object(a.features);
 
   const pick = (id: unknown, from: readonly string[], allowed: readonly string[] | null) => {
     if (id === NONE && from.includes(NONE)) return NONE;
@@ -176,20 +191,19 @@ export function clampAppearance(raw: unknown, people: People, parts?: AvailableP
     const ok = parts ? from.includes(id) : !allowed || allowed.includes(id);
     return ok ? id : from[0];
   };
-  const bodyOf =
-    choices.bodies.find((b) => b.base === body.base && b.frame === body.frame) ??
-    choices.bodies.find((b) => b.frame === body.frame) ??
-    choices.bodies[0];
+  const bodyOf = choices.bodies.find((b) => b.frame === body.frame) ?? choices.bodies[0];
   const proportions = {} as Record<Slider, number>;
   for (const s of SLIDERS)
     proportions[s] = clamp(finite(sliders[s]) ? sliders[s] : 0, people.limits[s]);
+  const features = {} as Record<FaceSlider, number>;
+  for (const s of FACE_SLIDERS) features[s] = clamp(finite(traits[s]) ? traits[s] : 0, UNIT);
   const worn = Array.isArray(a.extras) ? (a.extras as unknown[]) : [];
 
   return {
     version: APPEARANCE_VERSION,
     name: cleanName(a.name),
     people: people.id,
-    body: { base: bodyOf.base, frame: bodyOf.frame },
+    body: { frame: bodyOf.frame },
     height: clamp(finite(a.height) ? a.height : people.height.mean, people.height),
     proportions,
     skin: {
@@ -208,10 +222,21 @@ export function clampAppearance(raw: unknown, people: People, parts?: AvailableP
     facialHair: isId(a.facialHair)
       ? pick(a.facialHair, [NONE, ...choices.facialHair], people.facialHair)
       : NONE,
-    face: pick(a.face, choices.faces, null),
+    face: pick(a.face, choices.faces, people.faces),
+    features,
     eyes: nearest(people.eyeColors, a.eyes),
     extras: people.extras.filter((e) => e.optional && worn.includes(e.id)).map((e) => e.id),
   };
+}
+
+/**
+ * A record of an earlier version as this one has it, else `raw` itself. Version 1 had no
+ * features, and a body base that was never drawn.
+ */
+export function upgradeAppearance(raw: unknown): unknown {
+  if (object(raw).version !== 1) return raw;
+  const features = Object.fromEntries(FACE_SLIDERS.map((s) => [s, 0]));
+  return { ...object(raw), version: APPEARANCE_VERSION, features };
 }
 
 /** Whether two plain JSON values are equal, the first's further keys aside. */
@@ -246,12 +271,27 @@ export function defaultPeople(): People {
   return peopleById(DEFAULT_PEOPLE) ?? PEOPLES[0];
 }
 
-/** The people's plain adventurer: mean height and proportions, the first of each part. */
+/** The looks a people's plain member has where the player has chosen none. */
+export function typicalLook(
+  people: People,
+  frame: BodyFrame,
+): Pick<Appearance, 'face' | 'hair' | 'facialHair' | 'eyes'> {
+  const t = people.typical;
+  return {
+    face: t.face,
+    hair: { style: t.hair[frame], color: t.hairColor },
+    facialHair: frame === 'masculine' ? t.facialHair : NONE,
+    eyes: t.eyes,
+  };
+}
+
+/** The people's plain adventurer: mean height and proportions, its typical looks. */
 export function defaultAppearance(
   people: People = defaultPeople(),
   parts: AvailableParts = STANDARD_PARTS,
 ): Appearance {
-  return clampAppearance({}, people, parts);
+  const frame = appearanceChoices(people, parts).bodies[0].frame;
+  return clampAppearance({ body: { frame }, ...typicalLook(people, frame) }, people, parts);
 }
 
 const NAME_START = ['Al', 'Bre', 'Da', 'El', 'Fa', 'Hal', 'Il', 'Ka', 'Lo', 'Mi', 'Or', 'Ru', 'Ta'];
@@ -278,6 +318,9 @@ export function randomAppearance(
   const proportions = {} as Record<Slider, number>;
   for (const s of SLIDERS)
     proportions[s] = about(rng, people.limits[s], clamp(0, people.limits[s]));
+  const face = rng.pick(choices.faces);
+  const features = {} as Record<FaceSlider, number>;
+  for (const s of FACE_SLIDERS) features[s] = about(rng, UNIT, 0);
   return clampAppearance(
     {
       name: rng.pick(NAME_START) + rng.pick(NAME_MID) + rng.pick(NAME_END),
@@ -291,13 +334,68 @@ export function randomAppearance(
       },
       hair: { style: rng.pick(choices.hair), color: rng.pick(people.hairColors) },
       facialHair: body.frame === 'masculine' ? rng.pick(choices.facialHair) : NONE,
-      face: rng.pick(choices.faces),
+      face,
+      features,
       eyes: rng.pick(people.eyeColors),
       extras: people.extras.filter((e) => e.optional && rng.chance(0.5)).map((e) => e.id),
     },
     people,
     parts,
   );
+}
+
+// ---- What is drawn ----
+
+export interface LookPart {
+  /** The skinned mesh's `part` in the manifest. */
+  part: string;
+  /** What color its primary dye takes (`ExtraPart.dye`). */
+  dye: ExtraPart['dye'];
+  /**
+   * Whether it is the body: the triangles whose `_REGION` is under a worn piece are left out. A
+   * hair part goes whole when the `hair` region is covered.
+   */
+  body: boolean;
+}
+
+/**
+ * The skinned parts of a character without its gear, in the order to draw them: the body, eyes,
+ * brows, hair and beard, or what its people has in their place. All of them take the face
+ * (`deformFace` with `faceOf`) and, where the mesh has the morph, the build (`buildShare`).
+ */
+export function lookParts(a: Appearance, people: People): LookPart[] {
+  const extras = people.extras.filter((e) => !e.optional || a.extras.includes(e.id));
+  const own = (kind: LookKind) => !extras.some((e) => e.replaces.includes(kind));
+  const out: LookPart[] = [];
+  const add = (part: string, dye: LookPart['dye'], body = false) => out.push({ part, dye, body });
+  if (own('body')) add('body', 'skin', true);
+  if (own('eyes')) add('eyes', 'eyes');
+  if (own('brows')) add('brows', 'hair');
+  if (own('hair') && a.hair.style !== NONE) add(a.hair.style, 'hair');
+  if (own('facialHair') && a.facialHair !== NONE) add(a.facialHair, 'hair');
+  for (const e of extras) add(e.id, e.dye, e.replaces.includes('body'));
+  return out;
+}
+
+/** The share of the `build` morph (0 to 1): the build slider over the people's range. */
+export function buildShare(a: Pick<Appearance, 'proportions'>, people: People): number {
+  const { min, max } = people.build;
+  return min + (max - min) * (0.5 + 0.5 * a.proportions.build);
+}
+
+/** The features of a character's face, for `deformFace`: its shape, its people's own, its sliders. */
+export function faceOf(a: Pick<Appearance, 'face' | 'features'>, people: People): Face {
+  const shape = (FACE_SHAPES.find((f) => f.id === a.face) ?? FACE_SHAPES[0]).face;
+  const out: Face = people.head ? { head: people.head } : {};
+  for (const k of FACE_FEATURES) {
+    const own = people.face[k] ?? 0;
+    const slider = FACE_SLIDER_SHARE * (a.features[k as FaceSlider] ?? 0);
+    // The people's own may lie outside the range; what is added to it may not.
+    const v = own + clamp((shape[k] ?? 0) + slider, UNIT);
+    if (v !== 0)
+      out[k] = own === 0 ? v : clamp(v, { min: Math.min(-1, own), max: Math.max(1, own) });
+  }
+  return out;
 }
 
 // ---- The bones ----
