@@ -181,6 +181,8 @@ Amended 2026-12-23 (D-951), after WP-2.125's split. **World track:** WP-2.15a, W
 
 Amended 2026-12-23 (D-957, D-958), after WP-2.15a's sign-off. **World track:** WP-2.153, the app on phones and tablets, then WP-2.123, WP-2.124, WP-2.154, WP-2.151, WP-2.15b, WP-2.32 (with the G14) and on as above.
 
+Amended 2026-12-23 (P-052, D-962). **World track:** WP-2.153, WP-2.123, WP-2.124, WP-2.154, then the epic terrain, WP-2.155, WP-2.156 and WP-2.72, then WP-2.151, WP-2.15b, WP-2.73, WP-2.157, WP-2.38, WP-2.32 (with the G14) and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -1079,7 +1081,7 @@ P-025, package 3 (D-113): one bounded field per cave, meshed into facets by surf
 
 ### WP-2.38 Natural landmarks: fewer, varied, in place
 
-From P-026, section 10 (D-130, 2026-11-30); in the run order after WP-2.17, local variation, and WP-2.37, natural caves, which P-025 placed there first. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
+From P-026, section 10 (D-130, 2026-11-30); after WP-2.157 since P-052 (D-962), which also asks that a road, a path or a village sees every wonder. The landform props it names are gone (D-414): its fields are WP-2.155's countries of big forms. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
 
 **Done when:** no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind keep, rework or drop on the review sheet, and the drops are gone.
 
@@ -1814,9 +1816,13 @@ Tests: `tests/finalRelief.test.ts` (seed 1983's coarse graph over a stand-in fin
 
 ### WP-2.72 Rock signatures: fields and stamp kinds
 
+**Rescoped** 2026-12-23 (P-052, D-960 to D-965), after WP-2.156 and on WP-2.155's frame: granite domes, walls and fins along their ridges, 150 to 600 m, then dolomite towers and needles and conglomerate towers. The slate crests, badlands, tuff gorges and serpentine hills follow as a second part. **Done when,** besides the text below: in granite country WP-2.155's boldness targets hold, no dome reads as placed, and Niklas signs off three frames of one country before the other seeds.
+
 After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the tile kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves (D-322). **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71's remap and these fields within 15% per level-6 tile on lavapipe.
 
 ### WP-2.73 Karst
+
+After WP-2.15b, on WP-2.155's frame (P-052, D-962).
 
 Dolines and collapse dolines (from P-039's catalog), cones and tower karst as stamps in the height field (D-318: walls up to about 80°, no overhangs); dry valleys, pavements, poljes and gorges in the kernel; drowned karst and the karst bay wonder recast; potential caves for karst systems in the world graph, for the historian and the director to pick (D-322, D-115, P-021). **Done when:** P-040's karst check passes; renders of a plateau with a gorge, a doline field, a cone karst and a tower karst at walking height, 300 m and 3 km, on Niklas's review sheet.
 
@@ -2776,7 +2782,7 @@ The first row is the slice's case. WP-2.119 measured 0.22 to 0.24 for its 13 bar
 
 ### WP-2.151 The ground over the tunnel mouths' paving
 
-World track, after WP-2.124 (D-940, moved by D-951). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
+World track, after WP-2.72 (D-940, moved by D-951 and D-962). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
 
 **Done when:** the count is zero on the three seeds, before and after handed over; the worst mouths render before and after, with a body on the paving; no gap opens between the paving and the ground; roads and portals keep their shape.
 
@@ -2803,6 +2809,24 @@ The app's edits (`apps/nornir/src/app/`) stay small, since the game track works 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
 
 **Done when:** seed 4's `snow-0-eye` view of WP-2.15a has no stray pixel; ordinary snow edges on two seeds keep their lip, before and after; the shading's cost does not rise.
+
+### WP-2.155 Big forms: the frame, and mesa country
+
+World track, after WP-2.154 (P-052, D-960 to D-965). The rule is D-960's: the rock decides where a form stands, drama decides how large, under P-052's five conditions (a cause in sight, company, no twins, a foot, room). The boldness reading joins `tools/interest.preview.ts`. A record per form in the world graph (kind, place, outline, height, rock, country), its coarse shape in the tile kernel and its sharp one in the detail kernel with the CPU twin, placement by country. Kinds: mesa, butte, fin. The package starts with three frames of one country on one seed and stops there for Niklas's eye before the other seeds.
+
+**Done when:** in mesa country a wall stands within 1 km of at least 25% of the road samples and the skyline reaches 10° on at least 30%; roads and villages keep clear of every wall; about one mesa in three has a way up that a body can walk; the detail kernel's cost per tile rises by at most a tenth; frames from standing height, 300 m and 3 km on three seeds; Niklas signs off the look. `GENERATOR_VERSION` rises, and the contract's height and graph digests come to Niklas with before and after (D-964).
+
+### WP-2.156 Openings in the forest
+
+World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.
+
+**Done when:** coverage on the wooded zones P-052 measured at least doubles, no opening reads as a strip or a clearing cut to a line, and the forest's share of the land falls by less than a point.
+
+### WP-2.157 Rock pieces
+
+World track, after WP-2.73 (P-052, D-963). Meshes a height field cannot hold, each with its foot sunk several meters into the ground, rubble banked round it, the ground's paint on it and WP-2.119's obstacle records for its collision. Three kinds: a natural arch in fin country, sea stacks off hard cliffs, and capped hoodoos in tuff and sandstone.
+
+**Done when:** a body walks under an arch and round a stack without a snag, no gap or flicker shows at any foot, and the pieces hold a budget of 0.5 ms on the G14.
 
 ### WP-2.123 The walkability field and the reachability query
 
@@ -3018,7 +3042,19 @@ The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. T
 
 ## Phase 3: History simulation — next
 
-Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-025 (D-115): the record lists underground traces (mines, crypts, barrows, the halls of digging peoples, cisterns) with an anchor and a kind. From P-026 (D-123 to D-129), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record. From P-027 (D-153, D-157, D-160 to D-165), four packages in order: first the population prototype, headless, for one region (the field, the deterministic sampler, accounting, release and re-search, seen-hero records, with automated checks of consistency and balance), which every later adventurer package depends on (D-165); then the factions derived from the record (three to five, their capitals, sanctuaries, attitudes and territories); the live record, which accepts events, claimable deeds and world-state edits during play; and the population field at world scale, advanced by the historian's tick during play. From P-030 and P-031 (D-200 to D-218, 2026-12-02): the sundering places the shards with their schools of magic and the schools' fields and hybrids, which moves shard placement here from phase 9, since factions form round the shards (D-202, D-205); schools and spell resonance in the population prototype, after it passes; factions round the shards, which replaces P-027's factions from the record; cultural drift under corruption, schisms, cults and collapses, empires, dynasties and a modest technology, in a history that may run long (D-208). WP-2.110d (the frozen data contract with the world, D-601) is done before it opens, and the art convergence loop (WP-2.110) runs beside it as a parallel track (D-595).
+Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-053). The phase opens with the naming system (below, D-978), then the packages of this paragraph. The sundering is history's first event (Section 6; P-005). From P-025 (D-115): the record lists underground traces (mines, crypts, barrows, the halls of digging peoples, cisterns) with an anchor and a kind. From P-026 (D-123 to D-129), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record. From P-027 (D-153, D-157, D-160 to D-165), four packages in order, after the naming system: first the population prototype, headless, for one region (the field, the deterministic sampler, accounting, release and re-search, seen-hero records, with automated checks of consistency and balance), which every later adventurer package depends on (D-165); then the factions derived from the record (three to five, their capitals, sanctuaries, attitudes and territories); the live record, which accepts events, claimable deeds and world-state edits during play; and the population field at world scale, advanced by the historian's tick during play. From P-030 and P-031 (D-200 to D-218, 2026-12-02): the sundering places the shards with their schools of magic and the schools' fields and hybrids, which moves shard placement here from phase 9, since factions form round the shards (D-202, D-205); schools and spell resonance in the population prototype, after it passes; factions round the shards, which replaces P-027's factions from the record; cultural drift under corruption, schisms, cults and collapses, empires, dynasties and a modest technology, in a history that may run long (D-208). WP-2.110d (the frozen data contract with the world, D-601) is done before it opens, and the art convergence loop (WP-2.110) runs beside it as a parallel track (D-595).
+
+### The naming system (P-053) — first
+
+From P-053 (`apps/nornir/docs/proposals/naming.md`, Niklas, 2026-12-23, accepted the same day; D-972 to D-992). Every generated name has provenance: a language, an era, a meaning, and the entity it names (D-972). These packages stand before the historian's culture layer, which calls their service (D-978). P-053.1 to P-053.6 run on the game track in order, P-053.7 on the world track beside them. They take `WP-3.<n>` ids when the phase opens (D-157). Until cultures exist they run on a stand-in history over a real seed.
+
+- **P-053.1 The language core.** The `naming` layer with its lint rules (D-979); the concept table; sounds, syllables, stress, spelling, lexicon, compounds and glosses for one language; `coin` and `derive` on a registry in memory; `nameCheck.ts` moved in. _Files:_ `apps/nornir/src/naming/`, `eslint.config.js`, `CLAUDE.md` (the layer stack). _Done when:_ on three seeds a generated language names 1,000 test entities, each gloss recomputes from its morphemes, the determinism and pronounceability checks pass, and a headless report shows the lexicon and 50 names.
+- **P-053.2 Filters and lists.** Offensive words, real places, real people, myth, games and brands, and common words, with sources and licenses; the near-miss matcher; four filter points; scopes of uniqueness. _Files:_ `apps/nornir/src/naming/`, `apps/nornir/tools/naming/`, the lists' provenance file. _Needs:_ P-053.1, D-986, D-987, D-988. _Done when:_ every listed word and every variant derived from it is rejected, and a soak of a million names has no hit under an independent matcher.
+- **P-053.3 Families and palettes.** The palette format; the Norse palette, the four neighbors and three for the farther rings; splits, sound laws, loans, archaic forms, taboo avoidance. _Files:_ `apps/nornir/src/naming/`. _Needs:_ P-053.1, P-053.2; D-981, D-982, D-990, D-991. _Done when:_ the distinctness, relatedness, strangeness and filter-pressure checks pass on ten seeds, and Niklas has read a page of samples per palette.
+- **P-053.4 Name types and patterns.** Places, people, factions, realms, religions, ships, buildings, items and mobs, with conditions on facts; epithets from events; `itemName` on recorded makers, places and deeds, `phonemeNameSource` retired. _Files:_ `apps/nornir/src/naming/`, `apps/nornir/src/game/items/`. _Needs:_ P-053.3. _Done when:_ every place name's gloss is licensed by a fact and every epithet by an event on the stand-in history, and the gear tests pass on the new source.
+- **P-053.5 The service and the record.** The registry with provenance, renaming and a name's form at an era; storage and `NAMING_VERSION`; what a takeover does to names; every named thing in the graph named. _Files:_ `apps/nornir/src/naming/`, `apps/nornir/src/history/`. _Needs:_ P-053.4, D-989. _Done when:_ no name lacks provenance, no default name of the engine is left, and a record written, cleared and regenerated is identical.
+- **P-053.6 The name viewer.** `names.html` and a headless twin: family trees, a language's card, samples per culture and type with glosses, one gloss across languages, the filter's report. _Files:_ `apps/nornir/names.html`, `apps/nornir/src/app/`, `apps/nornir/tools/naming/`. _Needs:_ P-053.5. _Done when:_ Niklas can open a seed on a phone or a desktop, follow a word from the ancestor to its daughters and inspect any name.
+- **P-053.7 Names from the game on the map** (world track). A name overlay by entity in the map's labels, the HUD's facts, the places list and the settlement planner's landmark names; the graph and its digests stay as they are. _Files:_ `packages/wanderglobe/src/render/map/labels/`, `src/render/showWorld.ts`, `src/world/settlements/`, `src/dev/`, the surface list. _Needs:_ D-980. _Done when:_ a test overlay renames a range, a town and its market on the map and in the world view, and without an overlay nothing changes.
 
 ## Phase 4: Director and zones — later
 
@@ -3050,29 +3086,31 @@ Simulated playthroughs, pacing checks, audio, effects and balancing. From P-027:
 
 ## Dependencies of the later packages
 
-Packages of phases 3 to 10 take `WP-<phase>.<n>` ids when their phase opens (D-157); until then they go by their proposal and number, P-027.1 for P-027's package 1. The table lists the packages the brainstorm of 2026-12-02 added or changed (D-192 to D-218), with what each needs; every adventurer package also needs P-027.1 to pass (D-165). Nothing in it can start before phase 2 closes.
+Packages of phases 3 to 10 take `WP-<phase>.<n>` ids when their phase opens (D-157); until then they go by their proposal and number, P-027.1 for P-027's package 1. The table lists the packages the brainstorm of 2026-12-02 added or changed (D-192 to D-218) and the naming system's (D-978), with what each needs; every adventurer package also needs P-027.1 to pass (D-165). Nothing in it can start before phase 2 closes.
 
-| Package  | Phase | Title                                         | Needs                                                                                     |
-| -------- | ----- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| P-027.1  | 3     | The population prototype                      | The world graph (exists); now with the four orders, the faction filter and the level gate |
-| P-030.1  | 3     | Schools and resonance in the prototype        | P-027.1                                                                                   |
-| P-030.2  | 3     | The sundering and the schools                 | The history's first package (peoples, the record's skeleton); the world graph             |
-| P-031.1  | 3     | Factions round the shards (was P-027.2)       | P-030.2; the history's polities                                                           |
-| P-031.2  | 3     | Drift, crises, empires and technology         | P-030.2; the history's peoples, polities and wars                                         |
-| P-027.4  | 3     | The field at world scale                      | P-027.1, P-031.1; now with spell use for resonance                                        |
-| P-031.3  | 4     | Scarred lands and elemental spawns            | P-031.2, WP-2.5, zones in the graph, P-014                                                |
-| P-027.5  | 4     | Faction starts and contested zones            | P-031.1, P-027.4                                                                          |
-| P-031.4  | 4     | Borderlands and border keeps                  | P-031.1, P-027.5, P-026's thresholds package                                              |
-| P-030.3  | 5     | Mana and generated spells                     | P-030.2, P-027.6, P-027.8, P-003, P-004                                                   |
-| P-030.4  | 5     | Resonance in play                             | P-030.1, P-030.3, P-027.4                                                                 |
-| P-027.11 | 5     | Control, switching and reach                  | P-027.10; now with the four orders, retirement and unretiring, the level gate             |
-| P-027.21 | 5     | Groups                                        | P-027.7, P-027.10, P-027.11, P-003                                                        |
-| P-027.22 | 5     | Routines near the camera                      | P-027.10, WP-2.4 (places, exists), the underground sites (P-025, phase 4)                 |
-| P-027.15 | 6     | Quests for everyone                           | P-012; now with quests from retired heroes and graves' journals                           |
-| P-031.5  | 6     | Conflicting quests                            | P-031.4, P-012, P-027.15                                                                  |
-| P-027.17 | 7     | Gear, heirlooms, kin, graves                  | The item generator; now with graves that hold gear and journals                           |
-| P-027.23 | 7     | Rivals for rare monsters                      | P-027.4, P-027.10, P-027.17, P-014                                                        |
-| P-030.5  | 9     | The race paced to the player; shards as raids | P-030.2, P-027.19, P-027.21, the director                                                 |
-| P-031.6  | 9     | Shard forts                                   | P-031.4, P-030.4, P-027.13, P-027.19                                                      |
-| P-030.6  | 9     | The final battle and the ending               | P-030.5, the main quest line                                                              |
-| P-030.7  | 9     | A new age                                     | P-030.6, P-027.3, P-031.2                                                                 |
+| Package    | Phase | Title                                         | Needs                                                                                                                |
+| ---------- | ----- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| P-053.1–.6 | 3     | The naming system                             | Nothing of phase 3: a stand-in history until the culture layer                                                       |
+| P-053.7    | 3     | Names from the game on the map                | The world track; D-980                                                                                               |
+| P-027.1    | 3     | The population prototype                      | P-053.1 for names (D-978), the world graph (exists); now with the four orders, the faction filter and the level gate |
+| P-030.1    | 3     | Schools and resonance in the prototype        | P-027.1                                                                                                              |
+| P-030.2    | 3     | The sundering and the schools                 | The history's first package (peoples, the record's skeleton); the world graph                                        |
+| P-031.1    | 3     | Factions round the shards (was P-027.2)       | P-030.2; the history's polities                                                                                      |
+| P-031.2    | 3     | Drift, crises, empires and technology         | P-030.2; the history's peoples, polities and wars                                                                    |
+| P-027.4    | 3     | The field at world scale                      | P-027.1, P-031.1; now with spell use for resonance                                                                   |
+| P-031.3    | 4     | Scarred lands and elemental spawns            | P-031.2, WP-2.5, zones in the graph, P-014                                                                           |
+| P-027.5    | 4     | Faction starts and contested zones            | P-031.1, P-027.4                                                                                                     |
+| P-031.4    | 4     | Borderlands and border keeps                  | P-031.1, P-027.5, P-026's thresholds package                                                                         |
+| P-030.3    | 5     | Mana and generated spells                     | P-030.2, P-027.6, P-027.8, P-003, P-004                                                                              |
+| P-030.4    | 5     | Resonance in play                             | P-030.1, P-030.3, P-027.4                                                                                            |
+| P-027.11   | 5     | Control, switching and reach                  | P-027.10; now with the four orders, retirement and unretiring, the level gate                                        |
+| P-027.21   | 5     | Groups                                        | P-027.7, P-027.10, P-027.11, P-003                                                                                   |
+| P-027.22   | 5     | Routines near the camera                      | P-027.10, WP-2.4 (places, exists), the underground sites (P-025, phase 4)                                            |
+| P-027.15   | 6     | Quests for everyone                           | P-012; now with quests from retired heroes and graves' journals                                                      |
+| P-031.5    | 6     | Conflicting quests                            | P-031.4, P-012, P-027.15                                                                                             |
+| P-027.17   | 7     | Gear, heirlooms, kin, graves                  | The item generator; now with graves that hold gear and journals                                                      |
+| P-027.23   | 7     | Rivals for rare monsters                      | P-027.4, P-027.10, P-027.17, P-014                                                                                   |
+| P-030.5    | 9     | The race paced to the player; shards as raids | P-030.2, P-027.19, P-027.21, the director                                                                            |
+| P-031.6    | 9     | Shard forts                                   | P-031.4, P-030.4, P-027.13, P-027.19                                                                                 |
+| P-030.6    | 9     | The final battle and the ending               | P-030.5, the main quest line                                                                                         |
+| P-030.7    | 9     | A new age                                     | P-030.6, P-027.3, P-031.2                                                                                            |

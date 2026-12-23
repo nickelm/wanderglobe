@@ -5,7 +5,7 @@ Date: 2026-12-23
 Origin: Niklas, 2026-12-23: "We are going for Norse mythology. Hill people should be dvärg and dvärgar, elves are alv and Alves (plural), troll is correct (no orc in Norse, just trolls), and vätte/vättar (gnomes). Monsters should be Norse too."
 Phase: 2 (names), 3 (the sundering, religions), 5 (monsters), 9 (the ending)
 
-This file has no number yet: P-052 is reserved by another session. It takes the next free one when it is accepted.
+This file has no number yet; it takes the next free one when it is accepted.
 
 ## Question
 
@@ -69,14 +69,22 @@ No Norse myth of a god broken into shards was found, so the premise stays Nornir
 
 The god stays unnamed as a Norse figure and gets a generated name in each world.
 
-### 5. What stays out
+### 5. Beside the naming system (P-053)
+
+P-053 was accepted on the same day and governs generated names. Three of its decisions touch this proposal:
+
+- **D-974** draws on Norse sound and theme, "never gods, heroes or stories". Section 1 keeps to that for gods and heroes. The kinds of beings, and the motifs that come with them, are drawn from the sources directly, so they need an exception of their own, as D-916 is for the peoples.
+- **D-985** spells generated names in ASCII at first, because the map's labels hold no other letters. The names of peoples and monsters appear in the game's own interface, which shows å, ä and ö. A place named after one of them would be spelled without the marks until the atlas grows.
+- **D-981** makes the core of the home continent Norse and lets the sound grow stranger with travel. The stock here is the same in every region. A far culture may have a word of its own for the draug; the being stays the same.
+
+### 6. What stays out
 
 - **Signs.** Extremist groups use several runes and symbols. No emblem, banner or item shows the swastika, the black sun, the Tyr, Odal, Sig or Algiz runes, or the wolf's hook; the emblem generator blocks them in every turn and mirror. Writing in the world uses an invented script that resembles runes. The valknut, ring cross and Thor's hammer need care.
 - **The Sámi.** Their religion, dress, drums and beings are a living people's, and no monster or villain draws on them.
 - **Cruel motifs.** Changelings and the ghosts of killed infants.
 - **Others' inventions.** No being from a modern author or game. John Bauer's trolls are a mood, not a model.
 
-### 6. What to build first
+### 7. What to build first
 
 Four monsters reuse what is there: the **bärsärk** and the **draug** are characters on the present rig with the present gear, the **jättevarg** is the wolf made larger with its own coat, and the **bjära** is a small model of our own. Together with the wolf they carry a first zone from village to ruin. They belong to the game track, after the slice's open packages.
 
@@ -92,8 +100,9 @@ Four monsters reuse what is there: the **bärsärk** and the **draug** are chara
 
 1. Is a fixed Norse stock with generated individuals right, with no named gods (section 1)?
 2. Does the god stay each world's own, with the fetter and the price as the last quest (section 4)?
-3. Does the list of monsters stand (section 3), and the first four (section 6)?
+3. Does the list of monsters stand (section 3), and the first four (section 7)?
 4. "Humans", or _människa, människor_, beside the Swedish names? Recommended: _människa, människor_, since the other names are Swedish.
+5. May the kinds of beings be an exception to D-974, everywhere in the world (section 5)? Recommended: yes.
 
 ## How far this is checked
 
