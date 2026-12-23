@@ -2,7 +2,7 @@
  * A cached world with everything the water tools ask of it: the river index, the tile
  * synthesizer, the edits and their CPU twin, set up as the app sets them up (openWorld.ts),
  * without roads. `WATER=0` leaves the water stage out, so a tool can measure and draw the ground
- * as it was before it.
+ * as it was before it; `POOLS=0` its ponds, crater lakes and hot springs (the old kettles then).
  */
 import { buildWorld } from '../src/world/worldBuild';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
@@ -52,7 +52,13 @@ export async function waterWorld(
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
   const f = global.finish;
-  const water = process.env.WATER === '0' ? null : waterIndexOf(global, params);
+  const water =
+    process.env.WATER === '0'
+      ? null
+      : waterIndexOf(global, params, {
+          settlements: tileSettlements(built.graph.settlements),
+          pools: process.env.POOLS !== '0',
+        });
   const index =
     water ??
     new RiverIndex(f.rivers, {

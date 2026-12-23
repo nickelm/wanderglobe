@@ -10,6 +10,8 @@ import type { GlobalWorld } from '../globalPipeline';
 import type { PlanetParams } from '../params';
 import { planWater } from './plan';
 import type { WaterPlan, WaterPlanInput } from './plan';
+import { WaterPools } from './pools';
+import type { KeepOut } from './poolSites';
 import { SegmentBins } from './segmentBins';
 import { StreamNetwork } from './streams';
 import { TileWater } from './tileWater';
@@ -43,14 +45,25 @@ export class WaterSource {
   }
 }
 
+export interface WaterIndexOptions {
+  /** False leaves the small streams out. */
+  streams?: boolean;
+  /** False leaves the ponds, crater lakes and hot springs out. */
+  pools?: boolean;
+  /** Villages, towns and cities with their built-up radius (m), as `tileSettlements` gives them: no crater or hot spring stands in their folds. */
+  settlements?: readonly KeepOut[];
+}
+
 export class WaterIndex extends RiverIndex {
   readonly plan: WaterPlan;
   readonly source: WaterSource;
   /** The reaches as the tile kernel reads them. */
   readonly tiles: TileWater;
+  /** The ponds, crater lakes and hot springs: the world's list is `pools.features`. */
+  readonly pools: WaterPools | null;
   private readonly bins: SegmentBins;
 
-  constructor(input: WaterPlanInput, options: { streams?: boolean } = {}) {
+  constructor(input: WaterPlanInput, options: WaterIndexOptions = {}) {
     const plan = planWater(input);
     const segments = plan.pool.view();
     super(input.rivers, {
@@ -73,8 +86,24 @@ export class WaterIndex extends RiverIndex {
         : new StreamNetwork(input, plan.fields, plan.pool, this.bins, plan.salt);
     this.source = new WaterSource(plan, this.bins, streams);
     this.tiles = new TileWater(plan, streams, input.radius);
+    const t2 = performance.now();
+    this.pools =
+      options.pools === false
+        ? null
+        : new WaterPools(
+            input,
+            plan.fields,
+            plan.pool,
+            this.bins,
+            streams,
+            options.settlements ?? [],
+            plan.salt,
+          );
+    this.pools?.useReaches((k) => this.tiles.records(k));
+    this.tiles.pools = this.pools;
     plan.timings.push({ stage: 'bins', ms: t1 - t0 });
-    plan.timings.push({ stage: 'stream nodes', ms: performance.now() - t1 });
+    plan.timings.push({ stage: 'stream nodes', ms: t2 - t1 });
+    plan.timings.push({ stage: 'pools', ms: performance.now() - t2 });
   }
 
   override forTile(k: TileKey, marginM: number, _radius: number): number[] {
@@ -86,20 +115,25 @@ export class WaterIndex extends RiverIndex {
 export function waterIndexOf(
   global: GlobalWorld,
   params: Pick<PlanetParams, 'seed' | 'radius'>,
+  options: WaterIndexOptions = {},
 ): WaterIndex {
   const f = global.finish;
-  return new WaterIndex({
-    seed: params.seed,
-    n: global.n,
-    radius: params.radius,
-    height: global.height,
-    rivers: f.rivers,
-    drainage: f.drainage,
-    biome: f.biome,
-    treeline: f.treeline,
-    lithology: f.lithology,
-    province: f.province,
-    geology: global.geology,
-    channels: f.channels,
-  });
+  return new WaterIndex(
+    {
+      seed: params.seed,
+      n: global.n,
+      radius: params.radius,
+      height: global.height,
+      rivers: f.rivers,
+      drainage: f.drainage,
+      biome: f.biome,
+      treeline: f.treeline,
+      lithology: f.lithology,
+      province: f.province,
+      uplift: global.uplift,
+      geology: global.geology,
+      channels: f.channels,
+    },
+    options,
+  );
 }

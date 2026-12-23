@@ -73,6 +73,7 @@ import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { emptyWaterBlock } from '../water/tileWater';
 import type { TileWater } from '../water/tileWater';
+import { poolsWgsl } from '../water/poolsWgsl';
 import { tileWaterWgsl } from '../water/tileWaterWgsl';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
 import { canopySeed } from '../canopy';
@@ -1070,6 +1071,9 @@ export class TileSynthesizer {
     // WebGPU's default allows eight storage buffers in a stage and the kernel binds eight.
     const geology = t.layeredRemap > 0 ? opts.geology : undefined;
     const water = opts.water ?? null;
+    // The plan's ponds, crater lakes and hot springs (`water/pools.ts`), in place of the stamps'
+    // kettles.
+    const pools = water?.pools ?? null;
     this.geology = geology ?? null;
     const noises = [new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))];
     if (geology) noises.push(layeredRockNoise(geology));
@@ -1120,9 +1124,11 @@ export class TileSynthesizer {
           lithology: opts.lithology,
           province: opts.province,
           settlements: this.settlements,
+          iceSheetKettles: pools !== null,
         })
       : null;
     this.stampGates = gates;
+    if (pools && gates) pools.useStamps(stampLayout(opts.seed, grid.n, R), gates);
     // The prevailing wind per global cell (WP-2.108, D-559), as east and north half
     // floats in the field's relative scale (0..1) in word 4: each global cell reads the
     // tectonic cell its center falls in, the same box mapping the valley floor's
@@ -1177,8 +1183,9 @@ export class TileSynthesizer {
     const code = /* wgsl */ `${grid.wgsl}
 struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u32, octaves: u32,
   deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32,
-  // The water plan's block (water/tileWater.ts): its first word in segs.
-  water: u32 };
+  // The water plan's block (water/tileWater.ts) and its pools' (water/pools.ts): their first words
+  // in segs.
+  water: u32, pools: u32 };
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
@@ -1400,6 +1407,7 @@ fn stampAnchor(c: vec3f) -> f32 {
 ${layeredWgsl}
 
 ${water ? tileWaterWgsl({ stride: TILE_STRIDE, border: TILE_BORDER }) : ''}
+${pools ? poolsWgsl(stamps ? 'stampAnchor' : null) : ''}
 // River channels: every segment within reach cuts the ground down to
 // its channel, whose water surface comes from the river index's profile and never
 // rises downstream. Each segment lowers h by its own share, so where channels meet
@@ -1505,7 +1513,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var globalSlope = 0.0;
   ${water ? 'var reaches = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0u, 0u, 0u);\n  ' : ''}// The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
   var strataWord = 0u;${
-    stamps
+    pools
+      ? `
+  // The ground without its relief under 900 m, which the ponds' banks settle to.
+  var smoothGround = base;`
+      : ''
+  }${
+    stamps && !pools
       ? `
   // A kettle pond's water level here (WP-2.63), or NO_STAMP_WATER.
   var lsWater = NO_STAMP_WATER;`
@@ -1643,7 +1657,12 @@ ${
       let ridge = 0.45 - 2.0 * softAbs(n, crestEps(lambda, sampleSpacing, crestAge));
       detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * mix(n, ridge, mountain)
         * resolved(lambda, sampleSpacing)${micro ? ' * (1.0 + mrGain * microBand(lambda))' : ''};
-      lambda *= 0.5;
+      lambda *= 0.5;${
+        pools
+          ? `
+      if (lambda * 2.0 >= ${f(t.stampAnchorWavelength)}) { smoothGround = base + detail * fade * dryBed; }`
+          : ''
+      }
     }
 
     // Erosion filter: gullies across the slope, so they run downhill,
@@ -1723,8 +1742,14 @@ ${
     if (hillCalm > 0.0) {
       let fold = settlementFold(d, tile);
       if (fold < 1.0) {
-        h += ${f(t.hillRelief)} * hillCalm * (1.0 - fold)
-          * hillCountry(d, masks, landformMasks2(d), up, mountain, grad, sampleSpacing);
+        ${pools ? 'let hills =' : 'h +='} ${f(t.hillRelief)} * hillCalm * (1.0 - fold)
+          * hillCountry(d, masks, landformMasks2(d), up, mountain, grad, sampleSpacing);${
+            pools
+              ? `
+        h += hills;
+        smoothGround += hills;`
+              : ''
+          }
       }
     }
 `
@@ -1773,7 +1798,7 @@ ${
       };
       if (depth > 0.0) { h += microHollows(d, fall, depth, sampleSpacing); }
     }${
-      stamps
+      stamps && !pools
         ? `
     // Kettle ponds (WP-2.63): bowls with their banks, after the hollows so none crosses a pond.
     if (lsCalm > 0.0 && (lsNear & 4u) != 0u) {
@@ -2214,16 +2239,31 @@ ${
     }
   }
 ${
-  stamps
-    ? `  // A kettle's pond (WP-2.63): water at its level over the bowl, after the marshes, which
+  pools
+    ? `  // Ponds, crater lakes and hot springs (water/poolsWgsl.ts), after the marshes: no site touches a
+  // valley, a lake or the shore.
+  if (base > 0.0 && segs[tile.pools] > 0.0) {
+    let pool = poolsAt(d, h, base, smoothGround, reaches.hill, sampleSpacing, tile);
+    // The bed plane stays where it is: the sample's height over it moves with the ground.
+    if (strataWord != 0u) { strataWord = encodeStrata(strataS(strataWord) + pool.h - h, strataCode(strataWord)); }
+    h = pool.h;
+    if (pool.level > NO_LAKE * 0.5) { lakeOut = pool.level; }
+    forest *= pool.forest;
+    if (pool.cover != 0u) { biomeOut = pool.cover; }
+  }
+`
+    : ''
+}${
+      stamps && !pools
+        ? `  // A kettle's pond (WP-2.63): water at its level over the bowl, after the marshes, which
   // would level it; not where the skerries or a river reshaped the ground.
   if (lsWater > NO_STAMP_WATER * 0.5 && h < lsWater && skerry <= 0.0 && riverCover <= 0.0) {
     lakeOut = max(lakeOut, lsWater);
     forest = 0.0;
   }
 `
-    : ''
-}  // River banks: ground just outside a channel and within about a
+        : ''
+    }  // River banks: ground just outside a channel and within about a
   // meter and a half of its water is a bar, sand on lowland rivers and gravel on steep
   // or glacial ones, in patches that alternate along and across the river (point
   // bars, shoals). Not in marshes, under lakes or in towns' ground (none here yet).
@@ -2379,7 +2419,7 @@ ${
     const gpu = this.grid.gpu;
     const t = this.tuning;
     const water = this.opts.water ?? null;
-    const TILE_WORDS = 12;
+    const TILE_WORDS = 13;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     // Each tile's river segments, simplified to its texel (a migrated river's fine
     // segments would otherwise cost a coarse tile a thousand per sample).
@@ -2438,8 +2478,17 @@ ${
           return block;
         })
       : [];
+    const pools = water?.pools
+      ? keys.map((k, slot) => {
+          const block = water.pools!.block(k);
+          tileWords[slot * TILE_WORDS + 12] = words;
+          words += block.length;
+          return block;
+        })
+      : [];
     const segData = new Float32Array(words);
     blocks.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 11]!));
+    pools.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 12]!));
     let segAt = 0;
     for (const recs of segRecords) {
       segData.set(recs, segAt);
