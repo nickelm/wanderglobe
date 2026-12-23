@@ -10,8 +10,7 @@
  *   think that we don't need the strafe in touch mode and instead use the joystick to turn. And
  *   the finger drag on the screen turns the camera?"); A and D still sidestep on the keys.
  * - **Jump** (bottom right, the largest button), **Walk/Run** (toggles, amber while walking)
- *   and **Reset** (back to the start) above it. The shell's walk uses the same controls, with
- *   **Map** in Reset's place (WP-2.125a).
+ *   and **Reset** (back to the start) above it.
  * - **The view** (the input layer's `ViewGestures`): one finger dragged on the view orbits the
  *   camera round the character, sideways and up and down, without turning it, as the left mouse
  *   button does; once the character moves or turns, the camera eases back behind it. Two fingers
@@ -22,7 +21,8 @@
  *
  * Each control captures its own pointer, so both thumbs work at once; touches on the controls
  * never reach the view. Panels follow the visual style's _User Interface_: dark translucent,
- * square corners, amber when active.
+ * square corners, amber when active. The shell's walk uses the same controls, with **Map** in
+ * Reset's place (WP-2.125a).
  */
 import './touch.css';
 import type { TouchSteer } from '../input/chaseControls';

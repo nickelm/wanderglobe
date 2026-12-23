@@ -4,7 +4,7 @@
  * are the record's own).
  *
  * The field is a set of optional sub-records, each with its own version (`v`), so a package that
- * adds one (the challenge's state with WP-2.125, the exploration chunks with WP-2.129, the
+ * adds one (as WP-2.125a the challenge's state; the exploration chunks with WP-2.129, the
  * director's clocks with WP-2.128) adds a key beside the others and migrates nothing already
  * written: a save without it reads as that sub-record's default. A sub-record whose own shape
  * changes bumps its `v`, and its reader brings the older ones up or drops them with a note. The
