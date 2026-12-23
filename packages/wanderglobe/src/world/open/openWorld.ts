@@ -24,7 +24,8 @@ import {
   tileSettlements,
 } from '../gpu/tileSynth';
 import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
-import { RiverIndex } from '../riverIndex';
+import type { RiverIndex } from '../riverIndex';
+import { worldRivers } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import { zoneSettlements } from '../zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
@@ -86,6 +87,11 @@ export interface WorldSwitches {
   align: boolean;
   /** `?alignWorkers=n`: the size of the alignment's and the seams' pools (at most 64); null the default (D-085). */
   alignWorkers: number | null;
+  /**
+   * `?water=0`: the rivers of before the water plan (`world/water/`), without streams and carved
+   * valleys. The roads are aligned on the rivers drawn, so the switch aligns a stored world anew.
+   */
+  water: boolean;
   /** The organic roads' parts (WP-2.104a, D-726): `?organic=`, `?roadWobble=`, `?roadUndulation=`, `?roadCamber=`, `?roadWidth=`. */
   organic: OrganicSwitches;
   /** `?terraces=0`: no terraces planned (WP-2.64b). */
@@ -128,6 +134,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
   return {
     align: get('align') !== '0',
     alignWorkers: wanted >= 1 ? Math.min(wanted, 64) : null,
+    water: get('water') !== '0',
     organic: organicSwitches((k) =>
       get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
     ),
@@ -271,7 +278,13 @@ function tileTuningOff(off: readonly string[]) {
   };
 }
 
-type Terrain = { riverIndex: RiverIndex; synth: TileSynthesizer; wonders: SitedWonder[] };
+type Terrain = {
+  riverIndex: RiverIndex;
+  /** The rivers' version (`WorldRivers`), which a stored alignment must match. */
+  water: number;
+  synth: TileSynthesizer;
+  wonders: SitedWonder[];
+};
 
 /**
  * Builds or loads the world of `options.params`: from the cache when it holds it, else generated.
@@ -382,12 +395,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     gw: GraphWorld,
     tectonic: World,
   ): Terrain => {
-    const riverIndex = new RiverIndex(global.finish.rivers, {
-      height: global.height,
-      radius: params.radius,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      channels: global.finish.channels,
-    });
+    const rivers = worldRivers(global, params, sw.water);
+    const riverIndex = rivers.index;
     const wonders = sitedWonders(
       gw.graph,
       params.radius,
@@ -414,6 +423,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,
       index: riverIndex,
+      water: rivers.tiles,
       wonders: tileWonders(wonders),
       settlements: tileSettlements(gw.graph.settlements),
       // The benchmark's ?benchOff=microRelief (WP-2.62): the tiles without the relief at 50
@@ -421,7 +431,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
       tuning: tileTuningOff(sw.tileOff),
     });
-    return { riverIndex, synth: tiles, wonders };
+    return { riverIndex, water: rivers.version, synth: tiles, wonders };
   };
   /**
    * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112), every path
@@ -497,6 +507,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       alignService.profileMs = pool.profileMs;
       alignService.slowestMs = pool.slowestMs;
       al.wobble = pool.wobble;
+      al.water = terrain.water;
       const m = matchBridges(al, { road: gw.graph.bridges });
       const s = alignmentStats(al);
       console.info(
@@ -819,7 +830,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     );
     const current =
       stored.alignments?.version === ALIGNMENT_VERSION &&
-      (stored.alignments.wobble ?? false) === organic.wobble
+      (stored.alignments.wobble ?? false) === organic.wobble &&
+      (stored.alignments.water ?? 0) === terrain.water
         ? stored.alignments
         : undefined;
     if (current) phaseDone(1, 'stored with the world');

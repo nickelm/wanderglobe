@@ -101,12 +101,14 @@ import {
   MAJOR_MIN_WIDTH,
   MapRiverShading,
   nearerRiver,
+  PLANNED_MAP_RIVERS,
   REGIONAL_MIN_WIDTH,
   riverCoverage,
   riverWideness,
 } from './mapRivers';
 import { RiverTables } from '../common/water/riverTables';
 import type { RiverSegments } from '../../world/riverIndex';
+import { plannedSource } from '../../world/water/plannedWater';
 import {
   crackNode,
   duneNode,
@@ -689,20 +691,23 @@ export class MapRelief {
       this.coastPending = false;
       const w = this.world;
       this.coastDistance.setHeights(w.height, w.biomeResolution, w.radius);
+      const planned = w.rivers && plannedSource(w.rivers) ? PLANNED_MAP_RIVERS : null;
       this.majorRivers = w.rivers
         ? new RiverTables(w.rivers, w.radius, {
             coarseLevel: 0,
             coarseMerge: 64,
             coarseMargin: 20_000,
-            coarseMinWidth: MAJOR_MIN_WIDTH,
+            coarseMinWidth: planned?.majorWidth ?? MAJOR_MIN_WIDTH,
             coarseCap: 400,
+            chord: planned?.major,
             fineLists: false,
           })
         : null;
       this.regionalRivers = w.rivers
         ? new RiverTables(w.rivers, w.radius, {
-            coarseMinWidth: REGIONAL_MIN_WIDTH,
+            coarseMinWidth: planned?.regionalWidth ?? REGIONAL_MIN_WIDTH,
             coarseCap: 300,
+            chord: planned?.regional,
             fineLists: false,
           })
         : null;

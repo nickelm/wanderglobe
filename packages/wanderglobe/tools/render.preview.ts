@@ -146,7 +146,7 @@
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
  *          their own times (-noon and -low in the names; the golden variants dropped),
- *        SCENE=map draws the map view (WorldMapScene) instead,
+ *        SCENE=map draws the map view (WorldMapScene) instead (MAP_AT=lat,lon centers its views),
  *          from MAP_PREVIEW_VIEWS (globe, night, continent, region, floor, cities, capital, front, winter,
  *          and sharp at 1920 × 1080; with clouds, tile counts and frame times per view;
  *          CVD=1 also writes each image as seen with protanopia, deuteranopia, tritanopia;
@@ -6343,6 +6343,12 @@ it('renders preview views', async () => {
           `  ${v.name}: meshes ${ts.gpuMeshes} from pages and ${ts.cpuMeshes} on the CPU so far; ` +
             `tiles ${ts.pagedOnly} paged only and ${ts.readBack} read back; ${ts.pages} pages resident`,
         );
+        const wl = scene.terrain.waterLists;
+        if (wl)
+          console.log(
+            `  water: ${wl.lists} lists of ${wl.records} records, ${wl.built} made in ${wl.ms.toFixed(0)} ms, ` +
+              `${wl.evicted} given up, ${wl.refused} refused; a visible tile draws ${ts.lists.riverMean.toFixed(0)} at the mean, ${ts.lists.riverMax} at most`,
+          );
       }
       if (v.study) studyTiles[v.study.row]![v.study.col] = rgb.slice();
       // FRAMES=n: n more frames with the clocks running (FRAME_DT real seconds each, default
@@ -6637,6 +6643,9 @@ async function renderMap(
           cam.lon = Math.atan2(s.points[big * 3]!, s.points[big * 3 + 2]!) + v.dLon;
         }
       }
+      // MAP_AT=lat,lon (deg): the views' center.
+      const mapAt = process.env.MAP_AT?.split(',').map((x) => Number(x) * DEG);
+      if (mapAt) [cam.lat, cam.lon] = [mapAt[0]!, mapAt[1]!];
       cam.altitude = cam.targetAltitude = v.altitude;
       cam.heading = v.heading;
       // The sun, season and weather at the view's local time and day.

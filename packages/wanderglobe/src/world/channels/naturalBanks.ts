@@ -11,6 +11,7 @@
  * radius plus the ground's height.
  */
 import type { Vec3d } from '../../core/vec3d';
+import { EDGE_REACH, edgeFactor } from '../water/plannedWater';
 
 /**
  * Bank noise: amplitudes as shares of the half-width, wavelengths in
@@ -118,6 +119,8 @@ export interface WaterStretch {
   a: Vec3d;
   b: Vec3d;
   width: number;
+  /** A planned channel's pattern clock at its ends and its phase: its own ragged edge (`edgeFactor`). */
+  edge?: { turnsA: number; turnsB: number; phase: number };
 }
 
 /**
@@ -140,6 +143,7 @@ export function waterDistance(
   let best = Infinity;
   let signed = 0;
   let half = 0;
+  let planned = false;
   for (const s of stretches) {
     const abx = s.b.x - s.a.x;
     const aby = s.b.y - s.a.y;
@@ -153,7 +157,9 @@ export function waterDistance(
     const oy = py - t * aby;
     const oz = pz - t * abz;
     const d = Math.sqrt(ox * ox + oy * oy + oz * oz) * radius;
-    const hw = s.width / 2;
+    let hw = s.width / 2;
+    if (s.edge && d - hw * (1 + EDGE_REACH) < best)
+      hw *= edgeFactor(s.edge.turnsA + (s.edge.turnsB - s.edge.turnsA) * t, s.edge.phase);
     if (d - hw >= best) continue;
     best = d - hw;
     // The side: the offset against the segment's sideways direction ua × ab.
@@ -162,8 +168,10 @@ export function waterDistance(
     const cz = s.a.x * aby - s.a.y * abx;
     signed = ox * cx + oy * cy + oz * cz >= 0 ? d : -d;
     half = hw;
+    planned = s.edge !== undefined;
   }
   if (best === Infinity) return Infinity;
+  if (planned) return best;
   // Farther from the smooth bank than the noise can move it (its bands stay within
   // about ±0.6): no need to evaluate it.
   const N = NATURAL_BANKS;

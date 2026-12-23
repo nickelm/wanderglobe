@@ -96,6 +96,10 @@ export function hasSection(extra: Float32Array, id: number): boolean {
   return (extra[id * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) === 0;
 }
 
+/** Whether segment `id` is a small stream. */
+const isStream = (extra: Float32Array, id: number): boolean =>
+  (extra[id * EXTRA_FIELDS + EX.type]! & EX_FLAGS.stream) !== 0;
+
 /** The farthest a segment's section reaches from its chord (m). */
 export function segmentReach(src: SectionSource, id: number): number {
   const o = id * RIVER_SEGMENT_FIELDS;
@@ -112,7 +116,11 @@ export function segmentReach(src: SectionSource, id: number): number {
   return Math.max(at(6, EX.leftA, EX.rightA), at(7, EX.leftB, EX.rightB));
 }
 
-/** The segments whose sections reach tile `t`; none at levels coarser than `CHANNEL_SECTION.minLevel`. */
+/**
+ * The segments whose sections reach tile `t`; none at levels coarser than `CHANNEL_SECTION.minLevel`,
+ * and no streams at it: its vertices lie 96 m apart, and one that falls into a stream would lift a
+ * pond to the stream's level round itself.
+ */
 export function sectionsForTile(src: SectionSource, t: TileKey, radius: number): number[] {
   if (t.level < CHANNEL_SECTION.minLevel) return [];
   const ids = src.forTile(t, CHANNEL_SECTION.widest + CHANNEL_SECTION.margin, radius);
@@ -122,6 +130,7 @@ export function sectionsForTile(src: SectionSource, t: TileKey, radius: number):
   return ids.filter(
     (id) =>
       hasSection(src.extra, id) &&
+      (t.level > CHANNEL_SECTION.minLevel || !isStream(src.extra, id)) &&
       segmentDistance(d, id, cap.center, radius) <= r + segmentReach(src, id),
   );
 }

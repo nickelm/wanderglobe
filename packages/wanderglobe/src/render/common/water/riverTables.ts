@@ -35,6 +35,8 @@ import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import type { RiverSegments } from '../../../world/riverIndex';
+import { chordEnd } from './chords';
+import type { ChordLimits } from './chords';
 
 export const FINE_LEVEL = 6;
 export const COARSE_LEVEL = 3;
@@ -98,6 +100,11 @@ export interface SegmentTableOptions {
    */
   encodeGradient?: boolean;
   coarseMargin?: number;
+  /**
+   * Merges a chord's segments by how far it leaves them, not by `coarseMerge`: the water plan's
+   * segments are short and bend within a river's own width (`chords.ts`).
+   */
+  chord?: ChordLimits;
   /** Build the fine lists (default true); the world map draws no level-6 tiles. */
   fineLists?: boolean;
 }
@@ -105,6 +112,52 @@ export interface SegmentTableOptions {
 export interface RiverRange {
   start: number;
   count: number;
+}
+
+/**
+ * Adds the keys of the level-`level` tiles that the reach of the segment from `a` to `b` (unit
+ * directions) overlaps: points along it no further apart than half a tile (chords at levels 4 and
+ * 5 can be longer than the tile) nor than half the reach, each with its reach in eight
+ * directions. Spaced by the tile alone, a long segment that crossed a tile's corner between two
+ * points, farther than its reach from both, missed that tile's list, and the tile's mesh drew no
+ * road there (WP-2.30: a 1.1 km dirt road on seed 1983 vanished from the walker's level-9 mesh).
+ */
+export function tilesAround(
+  a: Readonly<Vec3d>,
+  b: Readonly<Vec3d>,
+  level: number,
+  reach: number,
+  radius: number,
+  out: Set<string>,
+): void {
+  const p = new Vec3d();
+  const east = new Vec3d();
+  const north = new Vec3d();
+  const q = new Vec3d();
+  const tile = ((Math.PI / 2) * radius) / 2 ** level;
+  const spacing = Math.min(tile / 2, reach / 2);
+  const steps = Math.max(1, Math.ceil((a.distanceTo(b) * radius) / spacing));
+  for (let i = 0; i <= steps; i++) {
+    p.copy(a)
+      .scale(1 - i / steps)
+      .addScaled(b, i / steps)
+      .normalize();
+    east.set(0, 1, 0).cross(p);
+    if (east.length() < 1e-9) east.set(1, 0, 0);
+    east.normalize();
+    north.copy(p).cross(east);
+    const r = reach / radius;
+    for (let k = -1; k < 8; k++) {
+      q.copy(p);
+      if (k >= 0) {
+        const ang = (k / 8) * 2 * Math.PI;
+        q.addScaled(east, r * Math.cos(ang))
+          .addScaled(north, r * Math.sin(ang))
+          .normalize();
+      }
+      out.add(tileKeyString(tileForDirection(q, level)));
+    }
+  }
 }
 
 export class RiverTables {
@@ -130,6 +183,7 @@ export class RiverTables {
     const coarseMargin = options.coarseMargin ?? COARSE_MARGIN;
     const fineLists = options.fineLists ?? true;
     this.fineLevels = fineLists ? SEGMENT_LIST_LEVELS.fine : [];
+    const { chord } = options;
     const n = index.segments.count;
     const fineSrc = index.segments.data;
     const F = index.segments.fields ?? 8;
@@ -155,7 +209,12 @@ export class RiverTables {
       let e = s;
       let width = Math.max(fineSrc[s * F + 6]!, fineSrc[s * F + 7]!);
       const sign = Math.sign(fineSrc[s * F + 6]!) || 1;
-      while (e + 1 < n && e + 1 - s < coarseMerge) {
+      if (chord) {
+        e = chordEnd(fineSrc, F, s, n, radius, chord);
+        for (let k = s + 1; k <= e; k++)
+          width = Math.max(width, fineSrc[k * F + 6]!, fineSrc[k * F + 7]!);
+      }
+      while (!chord && e + 1 < n && e + 1 - s < coarseMerge) {
         const o = e * F;
         const q = (e + 1) * F;
         const gap = Math.hypot(
@@ -186,17 +245,19 @@ export class RiverTables {
     }
     const chordCount = chords.length / 8;
     // Fine segments first, then chords, in one table (the first 8 fields of RiverIndex's layout).
-    const src = new Float64Array((n + chordCount) * 8);
-    for (let s = 0; s < n; s++) src.set(fineSrc.subarray(s * F, s * F + 8), s * 8);
-    src.set(chords, n * 8);
-    const total = n + chordCount;
+    // The plan's segments are many: a table of its chords alone leaves them out.
+    const kept = chord && !fineLists ? 0 : n;
+    const src = new Float64Array((kept + chordCount) * 8);
+    for (let s = 0; s < kept; s++) src.set(fineSrc.subarray(s * F, s * F + 8), s * 8);
+    src.set(chords, kept * 8);
+    const total = kept + chordCount;
     this.segments = new Float32Array(Math.max(1, total) * 8);
     // Gradient per fine segment from its water surface (12-field river segments only),
     // and per chord the steepest of the segments it merges.
     const gradient = new Float64Array(total);
     if (options.encodeGradient) {
-      for (let k = 0; k < n; k++) gradient[k] = segGradient(k);
-      for (let c = 0; c < chordCount; c++) gradient[n + c] = chordGradient[c]!;
+      for (let k = 0; k < kept; k++) gradient[k] = segGradient(k);
+      for (let c = 0; c < chordCount; c++) gradient[kept + c] = chordGradient[c]!;
     }
     // Half-widths, with the segment's code packed above SEGMENT_CODE_STRIDE.
     const packed = (w: number, c: number) =>
@@ -204,7 +265,7 @@ export class RiverTables {
     for (let s = 0; s < total; s++) {
       const o = s * 8;
       const k = 1 + gradient[s]!;
-      const c = s < n ? code(s) : chordCodes[s - n]!;
+      const c = s < kept ? code(s) : chordCodes[s - kept]!;
       this.segments.set([src[o]! * k, src[o + 1]! * k, src[o + 2]! * k, packed(src[o + 6]!, c)], o);
       this.segments.set(
         [src[o + 3]! * k, src[o + 4]! * k, src[o + 5]! * k, packed(src[o + 7]!, c)],
@@ -214,48 +275,15 @@ export class RiverTables {
 
     const fine = new Map<string, number[]>();
     const coarse = new Map<string, { ids: number[]; widths: number[] }>();
-    const p = new Vec3d();
-    const east = new Vec3d();
-    const north = new Vec3d();
-    const q = new Vec3d();
     const a0 = new Vec3d();
     const a1 = new Vec3d();
-    // The tiles a segment's reach overlaps: points along it no further apart than half a
-    // tile (chords at levels 4 and 5 can be longer than the tile) nor than half the reach,
-    // each with its reach in eight directions. Spaced by the tile alone, a long segment that
-    // crossed a tile's corner between two points, farther than its reach from both, missed
-    // that tile's list, and the tile's mesh drew no road there (WP-2.30: a 1.1 km dirt
-    // road on seed 1983 vanished from the walker's level-9 mesh).
     const keysAround = (level: number, reach: number, s: number, out: Set<string>) => {
       a0.set(src[s * 8]!, src[s * 8 + 1]!, src[s * 8 + 2]!);
       a1.set(src[s * 8 + 3]!, src[s * 8 + 4]!, src[s * 8 + 5]!);
-      const tile = ((Math.PI / 2) * radius) / 2 ** level;
-      const spacing = Math.min(tile / 2, reach / 2);
-      const steps = Math.max(1, Math.ceil((a0.distanceTo(a1) * radius) / spacing));
-      for (let i = 0; i <= steps; i++) {
-        p.copy(a0)
-          .scale(1 - i / steps)
-          .addScaled(a1, i / steps)
-          .normalize();
-        east.set(0, 1, 0).cross(p);
-        if (east.length() < 1e-9) east.set(1, 0, 0);
-        east.normalize();
-        north.copy(p).cross(east);
-        const a = reach / radius;
-        for (let k = -1; k < 8; k++) {
-          q.copy(p);
-          if (k >= 0) {
-            const ang = (k / 8) * 2 * Math.PI;
-            q.addScaled(east, a * Math.cos(ang))
-              .addScaled(north, a * Math.sin(ang))
-              .normalize();
-          }
-          out.add(tileKeyString(tileForDirection(q, level)));
-        }
-      }
+      tilesAround(a0, a1, level, reach, radius, out);
     };
     const keys = new Set<string>();
-    for (let s = 0; fineLists && s < n; s++) {
+    for (let s = 0; fineLists && s < kept; s++) {
       const w = Math.max(Math.abs(src[s * 8 + 6]!), Math.abs(src[s * 8 + 7]!));
       for (const level of this.fineLevels) {
         keys.clear();
@@ -267,7 +295,7 @@ export class RiverTables {
         }
       }
     }
-    for (let s = n; s < total; s++) {
+    for (let s = kept; s < total; s++) {
       const w = src[s * 8 + 6]!;
       if (w >= coarseMinWidth) {
         for (const level of coarseLevels) {
