@@ -135,6 +135,8 @@
   wrapCell
 @nickelm/wanderglobe/world
   type Alignments
+  BUILD_STEPS
+  type BuildStep
   type BuiltWorld
   CITY_POPULATION
   COARSE_RESOLUTION
@@ -436,6 +438,7 @@
   tileGround
   weatherState
 @nickelm/wanderglobe/profiles
+  DEVICE_PROFILE
   ENGINE_MODULES
   type EngineBudgets
   type EngineProfile
@@ -448,6 +451,7 @@
   type LayerPatch
   type LodBudget
   MODULE_IDS
+  type MemoryBudget
   type ModuleId
   type ModuleInfo
   type PrefetchBudget
@@ -587,9 +591,11 @@
   GOVERNOR_STEPS
   GPU_SELF_TESTS
   GRASS_MODES
+  GpuMemoryMeter
   type GpuSelfTest
   INFRA_LAYERS
   LANDFORM_VIEW
+  type MemoryPart
   OBJECT_PAINT_PARTS
   PAINT_COVER_PARTS
   PATH_LAYERS
@@ -636,6 +642,7 @@
   landformDescription
   loadBrowserBench
   mean
+  meterGpuMemory
   nearestPlace
   parseCoverPaint
   parseDetailProbes
@@ -672,6 +679,7 @@
   switchOn
   timeMethod
   timeSections
+  typedArrayParts
   viewPose
   worldPlaces
 @nickelm/wanderglobe/dev/viewer

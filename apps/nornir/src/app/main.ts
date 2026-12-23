@@ -18,12 +18,15 @@
  * wood), ?light=lambert (today's light before WP-2.51's painted ramp, for comparison),
  * ?paintObjects=off (the built world's material textures before WP-2.55a), ?softForms=off (the
  * objects' flat facets and per-face colors before WP-2.55b), ?creator (the character creator
- * alone, P-051).
+ * alone, P-051), ?device=1|0 (the device budget, WP-2.153: smaller pools and targets, on by
+ * itself on a phone or a tablet, `deviceBudget.ts`), ?memory (what the page has asked of the GPU,
+ * in a corner).
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
 import { Vector2 } from 'three/webgpu';
 import { Engine } from '@nickelm/wanderglobe';
+import { DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
 import {
   daysPerYear,
   defaultEpoch,
@@ -71,6 +74,7 @@ import {
   endAlignmentWorkers,
   GENERATOR_VERSION,
   WorldgenClient,
+  worldKey,
   WorldStore,
   worldSwitches,
 } from '@nickelm/wanderglobe/world';
@@ -98,6 +102,7 @@ import {
   GRASS_MODES,
   INFRA_LAYERS,
   loadBrowserBench,
+  meterGpuMemory,
   nearestPlace,
   PAINT_COVER_PARTS,
   parseCoverPaint,
@@ -117,6 +122,7 @@ import {
   SIGHT_KINDS,
   switchOff,
   switchOn,
+  typedArrayParts,
   VIEW_MODES,
   worldPlaces,
 } from '@nickelm/wanderglobe/dev';
@@ -183,6 +189,9 @@ import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/char
 import { downloadJson, troubleReview } from './troubleReport';
 import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
+import { deviceBudget, showMemory, thisDevice } from './deviceBudget';
+import { showDeviceLost } from './deviceLost';
+import { showLastVisit, VisitLog, visitStorage } from './lastVisit';
 import { onPageClose } from './pageClose';
 
 declare global {
@@ -280,13 +289,31 @@ async function main(): Promise<void> {
   const benchModule = benchParam !== null ? await loadBrowserBench() : null;
   const benchPaths = benchModule ? await benchModule.loadBenchPaths(benchParam!) : null;
 
+  // The last step reached, kept across a reset (WP-2.153): `visit.last` says where the last
+  // visit ended if it did not close in the ordinary way.
+  const visit = new VisitLog(await visitStorage());
+  visit.reach('starting', query.get('seed') ?? String(DEFAULT_PLANET_PARAMS.seed));
+  visit.follow(window, document);
+  // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
+  const onDevice = deviceBudget(query.get('device'), thisDevice());
+  const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
+  if (onDevice) switches.alignWorkers ??= profile.budgets.memory.buildWorkers;
+
   const container = document.getElementById('app')!;
+  /** Ends the frame loop, once there is one. */
+  let stopDrawing = () => {};
   // The engine (WP-2.136): the renderer on the probed adapter's device, its canvas in the page,
   // after the backend check (Rule 7); GPU time by pass for the benchmark where the adapter has
   // timestamp queries.
   const engine = await Engine.create({
     ...probe,
     container,
+    profile,
+    onDeviceLost: (info) => {
+      visit.lose();
+      stopDrawing();
+      showDeviceLost(`${info.reason}: ${info.message || 'no message'}`);
+    },
     trackTimestamp: benchModule !== null && query.get('timestamps') !== '0',
   });
   if ('problem' in engine) {
@@ -294,11 +321,15 @@ async function main(): Promise<void> {
     return;
   }
   const renderer = engine.renderer;
+  stopDrawing = () => engine.stop();
+  const meter = onDevice || query.has('memory') ? meterGpuMemory(engine.gpu.device) : null;
+  if (meter) visit.memory = () => ({ bytes: meter.bytes, peak: meter.peak });
+  if (meter && query.has('memory')) showMemory(meter, profile.id);
   // Adaptive resolution: the canvas backing store follows the frame time.
   const renderScale = new RenderScaleController();
   const applyRenderScale = (scale: number, now: number) => {
     renderScale.set(scale, now);
-    renderer.setPixelRatio(window.devicePixelRatio * renderScale.scale);
+    renderer.setPixelRatio(engine.pixelRatio * renderScale.scale);
     onResize();
   };
 
@@ -322,7 +353,7 @@ async function main(): Promise<void> {
     moistureScale: DEFAULT_PLANET_PARAMS.moistureScale,
     erosionStrength: DEFAULT_PLANET_PARAMS.erosionStrength,
   };
-  const sceneDefaults = worldSceneDefaults();
+  const sceneDefaults = worldSceneDefaults(profile);
   const viewParams: ViewGuiParams = {
     mode: 'map',
     color: 'biome',
@@ -613,6 +644,7 @@ async function main(): Promise<void> {
     const was = viewParams.mode;
     if (mode === was) return;
     viewParams.mode = mode;
+    if (shown) visit.reach(mode);
     if (mode === 'map') {
       // The place left behind, for a save made from the map.
       lastPlace = walkerPlace();
@@ -1169,6 +1201,8 @@ async function main(): Promise<void> {
   // The world cache, which creates the saves' store with it in a new database (WP-2.116).
   const store = new WorldStore(indexedDB, [SAVE_STORE]);
   const buildScreen = new BuildScreen();
+  /** The start screen's word on the last visit, until a world is built. */
+  let lastVisit: HTMLElement | null = null;
   /** Whether any world has reached the scenes; until then the frame loop draws nothing. */
   let worldShown = false;
   /** Stops the build in progress; the start screen (and its saves) shows again. */
@@ -1179,6 +1213,7 @@ async function main(): Promise<void> {
     pendingWalk = null;
     gui.status.generation = 'cancelled';
     start.setStatus('Generation cancelled: generate again, or load a save.');
+    visit.end();
   };
   buildScreen.onCancel = cancelBuild;
   /** The last build's checks (WP-2.99), for the debug panel's Build checks. */
@@ -1198,6 +1233,7 @@ async function main(): Promise<void> {
     save: { id: string; name: string };
   }) => {
     const token = ++generation;
+    lastVisit?.remove();
     pendingWalk = from?.walk ?? (pendingWalk?.at ? null : pendingWalk);
     shown = null;
     walked = false;
@@ -1215,6 +1251,7 @@ async function main(): Promise<void> {
       erosionStrength: worldParams.erosionStrength,
     };
     const resolution = worldParams.resolution;
+    const key = worldKey(params, resolution, worldParams.globalResolution);
     globe.terrainReady = false;
     heights = null;
     walk.close();
@@ -1232,7 +1269,8 @@ async function main(): Promise<void> {
     };
     const showTectonic = (world: World) => {
       worldShown = true;
-      if (!query.has('bench')) loadHero();
+      // Under the device budget the figure loads with the first walk, not beside the build.
+      if (!query.has('bench') && !onDevice) loadHero();
       engine.showCoarse(world, worldParams.seed, resolution);
       calendar = defaultEpoch(new Vec3d(...world.info.mainContinent), orbitParams);
       globe.calendar = calendar;
@@ -1375,6 +1413,9 @@ async function main(): Promise<void> {
         switches,
         label: `World ${worldParams.seed}`,
         cancelled: () => token !== generation,
+        onStep: (step) => {
+          if (token === generation) visit.reach(step, String(params.seed), key);
+        },
         onBegin: (title, phases) => buildScreen.begin(title, phases),
         onProgress: status,
         onPhaseDone: (phase, note) => buildScreen.done(phase, note),
@@ -1382,6 +1423,7 @@ async function main(): Promise<void> {
         shown: showGlobal,
         onChecks: (report) => (lastChecks = report),
         onDone: ({ fromCache, ms }) => {
+          visit.reach(viewParams.mode);
           buildScreen.finish();
           gui.status.generation = fromCache
             ? `cached (${(ms / 1000).toFixed(1)} s)`
@@ -1392,6 +1434,7 @@ async function main(): Promise<void> {
     } catch (err) {
       if (token !== generation) return;
       buildScreen.finish();
+      visit.end();
       if (buildCancelled(err)) {
         gui.status.generation = 'cancelled';
         start.setStatus('Generation cancelled.');
@@ -1710,7 +1753,7 @@ async function main(): Promise<void> {
     globe.resize(window.innerWidth, window.innerHeight);
     map.resize(window.innerWidth, window.innerHeight);
     const size = renderer.getDrawingBufferSize(new Vector2());
-    gui.status.resolution = `${size.x}×${size.y} (${Math.round(renderScale.scale * 100)}% of ${window.devicePixelRatio}×)`;
+    gui.status.resolution = `${size.x}×${size.y} (${Math.round(renderScale.scale * 100)}% of ${engine.pixelRatio}×)`;
   };
   window.addEventListener('resize', onResize);
   onResize();
@@ -1745,6 +1788,13 @@ async function main(): Promise<void> {
       loadSave,
       time: () => gameTime,
       rate: () => timeParams.rate,
+      memory: () =>
+        meter && {
+          bytes: meter.bytes,
+          peak: meter.peak,
+          parts: meter.parts(),
+          arrays: typedArrayParts({ globe, map, hero, world: globalWorld }),
+        },
     };
   }
   // The scene keeps its layers' own defaults until a View control changes; apply ours once.
@@ -1761,7 +1811,19 @@ async function main(): Promise<void> {
     }
   }
   void refreshSaves();
-  void regenerate();
+  // A visit that ended without closing is told on the start screen, and its world waits for a
+  // click: a page that resets as it loads must not load itself into the same reset (WP-2.153).
+  if (visit.last && !benchPaths) {
+    const last = visit.last;
+    const held = last.seed === worldParams.seed;
+    const cached =
+      last.key !== null &&
+      (await store.keys().catch((): string[] => [])).includes(last.key) &&
+      held;
+    lastVisit = showLastVisit(start.el, last, held ? cached : null, () => void regenerate());
+    if (held) start.setStatus(`World ${worldParams.seed} is not loaded yet.`);
+    else void regenerate();
+  } else void regenerate();
 
   // ---- The terrain benchmark
   const bench =

@@ -22,8 +22,15 @@ export { GameStore, GENERATOR_VERSION, WorldStore, worldKey } from './worldStore
 export type { GameStoreSpec, StoredWorld } from './worldStore';
 export { GenerationCancelled, WorldgenClient } from '../workers/worldgenClient';
 export type { GeneratedWorld } from '../workers/worldgenClient';
-export { buildCancelled, endAlignmentWorkers, openWorld, worldSwitches } from './open/openWorld';
+export {
+  BUILD_STEPS,
+  buildCancelled,
+  endAlignmentWorkers,
+  openWorld,
+  worldSwitches,
+} from './open/openWorld';
 export type {
+  BuildStep,
   OpenedWorld,
   OpenWorldOptions,
   SettleInput,

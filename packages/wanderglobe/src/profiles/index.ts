@@ -5,6 +5,7 @@
  * published one. Renderer-free: it imports nothing of the engine, and `core` and `world` never
  * import it (lint), so no profile can change a world record.
  */
+export { DEVICE_PROFILE } from './device';
 export { GROUND_PROFILE } from './ground';
 export { LAYER_ALIASES, LAYER_NAMES, isLayerName, layerNamed, parseLayerList } from './layers';
 export type { LayerBudget, LayerName, LayerPatch, ProfileLayers } from './layers';
@@ -14,6 +15,7 @@ export type {
   EngineProfile,
   GovernorStep,
   LodBudget,
+  MemoryBudget,
   PrefetchBudget,
   ProfileDefaults,
   ProfilePatch,

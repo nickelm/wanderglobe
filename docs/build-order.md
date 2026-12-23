@@ -2804,6 +2804,76 @@ The app's edits (`apps/nornir/src/app/`) stay small, since the game track works 
 
 **Done when:** a build interrupted while its scenes are built loads from the cache on the next visit, by test; the estimated GPU and CPU memory after generation and after loading is listed by part, before and after, on the device budget and without it; frames of the world view and the map at a phone's size under the device budget show no holes; a forced reset at each build step shows the right step on the start screen; Niklas loads seed 1983 on the iPhone and on the Galaxy Tab, after a merge for the test, since a phone reaches only what `main` deploys.
 
+**Handover** (2026-12-23, `claude/vigilant-bohr-26kl2c`, from 1adc4c5; world track; no new decision ids; `GENERATOR_VERSION` stays 38 and no digest moved). **The cause of the reset is still not shown.** No WebKit runs here, and nothing below was seen on a phone. What the numbers say: the generation asks the GPU for at most 198 MiB, the scenes for 564 MiB on top of about 490 MiB of arrays, and until now the world was written to the cache after its scenes stood, a copy that takes the browser another 220 MiB for about a second. So the most memory of a visit was asked for just after a full generation, which is when the iPhone resets, and the world was not yet saved. That fits the memory suspicion and does not prove it; the test at the end can.
+
+**Built.** (1) _Save first._ `openWorld` writes the world before `show` and waits for the write (`src/world/open/saveFirst.ts`): once after the global pass, without its roads, and once more with the roads and the seams. A write that fails says so in the console and the build goes on; one that never answers holds it up for 15 s at most. The generation's worker ends after the global pass, before the roads and the scenes. (2) _The device budget_, `DEVICE_PROFILE` (`src/profiles/device.ts`), made with `defineProfile` from the ground profile: `budgets.memory` names what the engine reserves whatever it draws. The app takes it where the first pointer is a finger; `?device=1` and `?device=0` force it. Under it the drawn character loads with the first walk. (3) _The last step reached_ (`apps/nornir/src/app/lastVisit.ts`), in `localStorage`, cleared when the page closes or goes to the background. After a reset the start screen says where the visit stopped and the world waits for a click, so a page that resets as it loads does not load itself again. A lost graphics device covers the page with a message and a Reload button (`deviceLost.ts`). (4) _The inventory:_ `?memory` in the app shows what is asked of the GPU, now and at most, in a corner; `tools/browser.memory.mjs`, `tools/memory.preview.ts`, `tools/memoryBuild.preview.ts`, `tools/browser.save.mjs` and `tools/browser.reset.mjs` made the tables and the checks below.
+
+| Budget                                   | Ground (desktop) | Device        |
+| ---------------------------------------- | ---------------- | ------------- |
+| Pixels per CSS pixel, at most            | the screen's     | 1.5           |
+| Terrain slots, pages, samples            | 744, 512, 24     | 560, 192, 16  |
+| Terrain tile memory                      | 600 MiB          | 240 MiB       |
+| Object shadow map                        | 2,048²           | 1,024²        |
+| Map data, map meshes                     | 80, 120 MiB      | 32, 48 MiB    |
+| Map town texture                         | 2,048² a face    | 1,024² a face |
+| Workers that align roads and trace seams | up to 8          | 2             |
+
+**The app at the iPhone's size** (402 × 874 at 3), seed 1983 from the cache, on the map, in Chromium: what the page asks for, in MiB. "Before" is 1adc4c5. No roads were aligned in this world, so the roads' own arrays are missing from both columns.
+
+| Part                                                                             | Before  | Device budget |
+| -------------------------------------------------------------------------------- | ------- | ------------- |
+| Frame targets                                                                    | 157     | 39            |
+| Terrain slots                                                                    | 144     | 108           |
+| Terrain pages with strata                                                        | 74      | 28            |
+| Terrain samples                                                                  | 25      | 17            |
+| World maps for the tile kernels                                                  | 69      | 72            |
+| Map town texture                                                                 | 48      | 12            |
+| Other textures                                                                   | 33      | 15            |
+| Cloud coverage                                                                   | 12      | 12            |
+| Other buffers                                                                    | 30      | 35            |
+| **GPU in all, on the map**                                                       | **592** | **338**       |
+| GPU just after loading, the most of the device run                               | 564     | 360           |
+| Array buffers, main thread (map data and town texture smaller, no character yet) | 483     | 428           |
+| Script heap                                                                      | 51      | 50            |
+
+**The world view, standing and walking** (`tools/memory.preview.ts`, the real tile kernels, no clouds, no terraces, no map beside it): the ground profile at 3 pixels a CSS pixel asks for 615 MiB of GPU memory, the device budget at 1.5 for 398 MiB; arrays 366 MiB in both. In the app the map's own part stays beside it, so a walk on the phone asks for more than 398 MiB; `?memory` shows how much. Frame targets are 145 and 36 MiB of these, and 99 to 125 MiB are textures the budget leaves alone (trees, materials, effects).
+
+**While a world is made** (`tools/memoryBuild.preview.ts`; GPU and main-thread arrays at most, MiB):
+
+| Step                                 | GPU          | Arrays       |
+| ------------------------------------ | ------------ | ------------ |
+| Planet and its graph                 | 0            | 35           |
+| Terrain: detail                      | 180          | 60           |
+| Terrain: erosion                     | 198          | 51           |
+| Terrain: rivers, biomes              | 66           | 189          |
+| River index, tile kernel             | 110          | 304          |
+| Roads                                | 72           | 354          |
+| Scenes, on the map (the table above) | 592, now 338 | 483, now 428 |
+
+The generation is not the peak, so a lower global resolution, which would change the world, is not needed for the graphics memory. In the roads step each worker also holds a copy of its links' tiles, up to 14 MiB a link and two links a worker: up to 227 MiB with 8 workers and 57 with 2. This table erodes with 24 iterations for the full 1,200 and aligns 48 of 7,343 links; the buffers are the same. A full generation at the app's 512² could not be run in Chromium here (the software driver was a quarter through the erosion after 70 minutes), so "after generation" is this table and the scenes' own, not one measured visit.
+
+**The save's cost** (`tools/browser.save.mjs`, 68 MiB, five saves on a loaded machine): the page's thread is held 0.5 to 0.65 s, the write is done after 0.7 to 1.3 s, and the browser's processes take 217 to 225 MiB more until then. The thread's half second was spent before too, after the scenes. A new world waits for two saves, about 1.5 to 2.5 s here, on a build of minutes; a cached one with its roads waits for none.
+
+**Done when.** _A build interrupted in its scenes loads from the cache:_ met, by `tests/gpu/openWorldSave.test.ts` (it ends the build inside `show`; the next visit loads and generates nothing, and what it gets back equals what the scenes were handed), and in Chromium with the page's process killed at `scenes`. _Memory by part, before and after:_ met for loading; for generation by step in Node, as said above. _Frames at a phone's size:_ met, no hole seen (below); the terrain bench's own crack check under the device profile is clean: walking the benchmark's 860 m on settled ground (20 checked frames, level 12 under the feet throughout) finds no coplanar faces and no open junction, and one stray pixel in one frame, the same pixel count the ground profile gives on the same run. _A forced reset at each step:_ met in Chromium at the iPhone's size for `planet`, `terrain`, `reading`, `roads`, `terraces`, `scenes` and the map, and at a tablet's (1280 × 800 at 2) for `planet` and `terrain`; `seams`, `saving` and `checks` need every road aligned, which the software driver cannot do here in time, so their sentences are only unit-tested (`apps/nornir/tests/lastVisit.test.ts`), as is a reset while walking. _Niklas loads seed 1983 on the iPhone and the Galaxy Tab:_ open.
+
+**The smaller terrain pool.** The first guess, 384 slots, was wrong, and the test found it: a walker's cut has 386 nodes on the benchmark's walk and 420 to 540 on rough synthetic ground, and a pool below that built the same eight tiles every frame and dropped them again. The budget has 560. Where a cut still outgrows the pool, the selection now coarsens (`fitSelection`, `terrainYields`, off in the ground profile), and tiles that wait for their siblings stay. `tests/deviceBudget.test.ts` holds this at a phone's and a tablet's size: standing, once round and 150 m at a run every wanted tile is built and none twice in a still view; a pool of 96 draws coarser and leaves no gap. With the real kernels the walk made 7 tiles in 20 s, no leaf waited, and the level under the feet stayed 12.
+
+**The desktop, budget off.** The pools, targets and selection are the ground profile's numbers, pinned by `tests/profiles.test.ts`. Headless stills from 1adc4c5 and from this branch: the mountain valley from on high (640 × 320) and the map's region and cities are the same byte for byte. The valley from its floor is not repeatable: the older build gives 337 differing pixels of 204,800 against itself, this branch 974 against itself, and the two against each other 369 to 704, all along one line of distant trees.
+
+**Frames** (`packages/wanderglobe/tools/out/wp2153/`, not committed). `render-1983-valley-floor.png`, `-valley-wall.png`, `-valley-far.png`: the world view at 384 × 832 under the device budget; look along the ridges and at the ground's near edge for holes or steps. `render-1983-map-globe.png`, `-map-region.png`, `-map-cities.png`: the map; look at the relief's tile edges and the towns' tint. `reset-iphone-world-scenes.png` and `reset-tablet-lost.png`: the start screen after a reset, and the lost device.
+
+**Checks.** `npm run typecheck`, `npm run lint`, `npm run build`: clean. Unit tests of both workspaces: 2,159 of 2,160 pass in a full run on a loaded machine; the one is in `apps/nornir/tests/characterLoading.test.ts` (the game track's, untouched), which waits a fixed 150 ms, failed on a different case in each of two loaded runs here, and passes all 21 once the machine is quieter and in CI. GPU tests over lavapipe: 174 of 175 in a full run; `tests/gpu/terrainRenderer.test.ts` ran into its 300 s limit under load and passes by itself in 168 s, as it does on 1adc4c5 (169 s). The contract, surface and scrub tests pass.
+
+**Not verified, and limits.** WebKit, on any point: how it ends and reloads a page, what it counts against a page, whether it answers a save in time. The byte counts are what the page asks for; drivers add padding and compiled kernels. In Chromium on the software driver both the build before this package and this one lost the graphics device after some minutes on the map; the memory asked for was flat until then, so this is taken for the driver's fault, and it kept the walk from being measured in the browser. Tiles there come from a stand-in for the tile kernel. A reset in the background is not told, since a browser may end a hidden page at will.
+
+**The test on the phone,** after a merge, on the iPhone and then the Galaxy Tab. The corner shows the budget's name and the memory; note the numbers.
+
+1. Open https://nickelm.github.io/wanderglobe/?seed=1983&memory and let the world build. If the map comes up, tap a spot, _Walk here_, and walk a minute.
+2. If the page resets, open the same address again and read the sentence in the orange box. "Planet" or "terrain": the generation itself, and this package's budget does not reach it. "Aligning roads" or "seams": the workers and arrays; try `&alignWorkers=1`. "Building the scenes" or the map: the scenes are still too much; the box has _Load the saved world_, which shows whether loading without a generation gets through. The page that says the graphics device was lost: the graphics memory or driver, not the page's limit.
+3. If step 1 worked, open https://nickelm.github.io/wanderglobe/?seed=1983&device=0&memory (the desktop's budget; the world comes from the cache). If this resets and step 1 does not, twice each, memory is the cause. If both work, the save before the scenes, or the lighter peak right after the generation, was enough.
+
+**Open questions.** (a) _Pixel ratio on the phone._ 1.5 is soft on a screen of 3. Recommendation: keep it until the phone has walked, then try 2, for about 30 MiB more. (b) _If the phone still resets in the scenes:_ build the world view's pools and atlases (about 150 MiB of the device budget's 338) with the first walk and not beside the map. Recommendation: a package of its own, only if needed; it delays the first walk. (c) _If it resets while the terrain is generated:_ a lower global resolution on phones would give a phone another world than a desktop for the same seed. Recommendation: do not; free the erosion's rock buffers (72 MiB) earlier first.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.

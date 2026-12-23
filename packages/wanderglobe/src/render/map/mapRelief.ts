@@ -64,6 +64,7 @@ import type { WorldSeed } from '../../core/rng';
 import { parentTile, TILE_STRIDE } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
+import { GROUND_PROFILE } from '../../profiles/ground';
 import type { TileData, TileSynthesizer } from '../../world/gpu/tileSynth';
 import { MAX_BAKED_LEVEL } from '../../world/gpu/tileSynth';
 import { placeCameraRelative } from '../common/cameraRelative';
@@ -133,9 +134,8 @@ import type { TileViewMode } from '../common/terrain/tileMesh';
 export const MAP_MAX_LEVEL = 5;
 /** Default relief exaggeration on the map (Part II, Base Map; tunable). */
 export const MAP_EXAGGERATION = 4;
-/** Tile memory for the map's caches (MiB): data and meshes. */
-const DATA_BUDGET_MIB = 80;
-const MESH_BUDGET_MIB = 120;
+/** Tile memory for the map's caches (MiB): the ground profile's data and meshes. */
+const { mapDataMiB: DATA_BUDGET_MIB, mapMeshMiB: MESH_BUDGET_MIB } = GROUND_PROFILE.budgets.memory;
 
 const DATA_BYTES = TILE_STRIDE * TILE_STRIDE * 8;
 /** position, up, parentBase, parentDisp, slope, color (vec3) + surface (vec4), float32. */

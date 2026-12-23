@@ -93,6 +93,8 @@ export interface CutResult {
   drawPrevious: CutLeaf[];
   /** Tiles to make ready, with priorities (screen-space error, higher first). */
   wanted: { tile: TileKey; priority: number }[];
+  /** Ready children of leaves that want to split: they wait for siblings or for a neighbor. */
+  held: TileKey[];
   /** Every node of the cut, leaves and split nodes, whose meshes must stay. */
   keep: TileKey[];
   /** Nodes visited. */
@@ -244,6 +246,7 @@ export class LodCut {
       draw: [],
       drawPrevious: [],
       wanted: [],
+      held: [],
       keep: [],
       visited: 0,
       settling: 0,
@@ -339,6 +342,7 @@ export class LodCut {
       if (n.split || !wantsSplit(n)) continue;
       const kids = childTiles(n.tile);
       const missing = kids.filter((c) => !ready(c));
+      if (missing.length < 4) for (const c of kids) if (!missing.includes(c)) out.held.push(c);
       if (missing.length > 0) {
         for (const c of missing) out.wanted.push({ tile: c, priority: Math.max(n.sse, tau) });
         if (n.visible) out.settling++;

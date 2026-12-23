@@ -12,6 +12,8 @@ import type { WorldCalendar } from '../src/core/calendar';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { DAY, HOUR } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { GROUND_PROFILE } from '../src/profiles';
+import type { EngineProfile } from '../src/profiles';
 import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { recordsOf } from '../src/render/world/city/cityLayer';
@@ -74,6 +76,8 @@ export interface BenchSceneOptions {
    * them the roads lie on the graph's lines and there are no tunnels.
    */
   alignments?: Alignments | null;
+  /** The view's profile (the ground profile by default). */
+  profile?: EngineProfile;
 }
 
 export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise<BenchScene> {
@@ -93,12 +97,14 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     radius: params.radius,
     grid: new CubeGrid(COARSE_RESOLUTION),
     input: false,
+    profile: o.profile,
   });
   scene.resize(o.width, o.height);
   scene.globe.setWorld(world);
   scene.climate.setWorld(world);
   scene.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
-  scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
+  // The app's default (GUI → Tile memory).
+  scene.terrain.budgetMiB = (o.profile ?? GROUND_PROFILE).budgets.tileMemoryMiB;
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
     radius: params.radius,

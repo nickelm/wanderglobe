@@ -102,6 +102,13 @@ export class WorldgenClient {
     p.reject(new GenerationCancelled());
   }
 
+  /** Ends an idle worker, and its heap with it (WP-2.153); the next request starts another. */
+  rest(): void {
+    if (this.pending) return;
+    this.worker?.terminate();
+    this.worker = null;
+  }
+
   dispose(): void {
     this.cancel();
     this.worker?.terminate();
