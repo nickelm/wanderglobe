@@ -12,7 +12,7 @@ import {
 } from '../../../game/character/appearance';
 import type { Appearance, AvailableParts } from '../../../game/character/appearance';
 import type { AnimOffHand } from '../../../game/animation';
-import { BODY_FRAMES, peopleById, PEOPLES } from '../../../game/character/peoples';
+import { BODY_FRAMES, peopleById, peopleIdNow, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame, People } from '../../../game/character/peoples';
 import {
   ARMOR_WEIGHTS,
@@ -123,7 +123,10 @@ const isClass = (id: string): id is WeaponClass =>
 
 /** The peoples of a list in the address; all of them where it names none. */
 export function peopleOf(text: string | null | undefined): string[] {
-  const ids = (text ?? '').split(',').filter((id) => peopleById(id));
+  const ids = (text ?? '')
+    .split(',')
+    .map(peopleIdNow)
+    .filter((id) => peopleById(id));
   return ids.length ? ids : PEOPLES.map((p) => p.id);
 }
 
@@ -181,13 +184,12 @@ function member(
     at,
     wish.offHand,
   );
-  const who = people.name.replace(/ people$/, '');
   const size = build === 0 ? 'regular' : build < 0 ? 'slight' : 'heavy';
   return {
     label:
       wish.people.length === 1 && wish.builds.length > 1
         ? size
-        : `${who}${build === 0 ? '' : `, ${size}`}`,
+        : `${people.name}${build === 0 ? '' : `, ${size}`}`,
     people,
     appearance,
     equipment: setDrawn(worn, wish.drawn),

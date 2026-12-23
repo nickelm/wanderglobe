@@ -16,9 +16,9 @@ import {
   quatNormalize,
   rotate,
 } from '../../src/game/animation/math';
-import type { SocketFrame } from '../../src/game/character/manifest';
+import type { AssetSource, SocketFrame } from '../../src/game/character/manifest';
 import { Body, emptyClip } from './clipsLib';
-import type { DenseClip } from './clipsLib';
+import type { BodyShape, DenseClip } from './clipsLib';
 import { fistOf } from './sockets';
 import { add, cross, dot, sub } from './vec';
 import type { V3 } from './vec';
@@ -264,16 +264,18 @@ export class Puppet {
   constructor(
     readonly rig: Rig,
     readonly hands: Hands,
+    private readonly shape?: BodyShape,
+    private readonly source: AssetSource = SOURCE,
   ) {
-    this.body = new Body(rig);
-    this.base = new Body(rig);
-    this.start = new Body(rig);
+    this.body = new Body(rig, shape);
+    this.base = new Body(rig, shape);
+    this.start = new Body(rig, shape);
   }
 
   make(recipe: Recipe): MadeClip {
     const frames = Math.round(recipe.seconds * 30) + 1;
     const { name, loop = false, base, baseFrame = 0, plays = false, impact, release } = recipe;
-    const clip = emptyClip(this.rig, name, frames, loop, SOURCE);
+    const clip = emptyClip(this.rig, name, frames, loop, this.source);
     const report: MakeReport = {
       handMiss: 0,
       footMiss: 0,
@@ -314,7 +316,7 @@ export class Puppet {
 
   /** Where a hand of a posed library frame holds a haft: for keys that start from it. */
   gripOf(clip: DenseClip, frame: number, side: SideLetter): { at: V3; haft: V3; palm: V3 } {
-    const b = new Body(this.rig).load(clip, frame);
+    const b = new Body(this.rig, this.shape).load(clip, frame);
     const g = this.hands.grip[side];
     const q = b.quat(g.bone);
     const r = mul(q, g.rotation);
@@ -338,12 +340,7 @@ export class Puppet {
 
   private solve(v: Partial<Record<Channel, number[]>>, report: MakeReport): void {
     const { body, base, start } = this;
-    if (v.hips) {
-      const p = this.rig.role.pelvis * 3;
-      const d = turn(inv(body.quat('root')), v.hips as unknown as V3);
-      for (let k = 0; k < 3; k++) body.pose.t[p + k] += d[k];
-      body.solve();
-    }
+    if (v.hips) body.moveHips(v.hips as unknown as V3);
     if (v.hipsTurn) body.turnModel('pelvis', euler(v.hipsTurn[0], v.hipsTurn[1], v.hipsTurn[2]));
     if (v.chest) {
       const q = euler(v.chest[0] / 3, v.chest[1] / 3, v.chest[2] / 3);

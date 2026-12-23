@@ -37,6 +37,8 @@ import {
   rememberCharacter,
   setCurrentCharacter,
 } from './current';
+import { RETRY } from './fetches';
+import { fetchAhead } from './figure';
 
 export interface CreatorOptions {
   /** Whom to start from. */
@@ -89,6 +91,8 @@ class Creator {
   /** What had the focus before it opened. */
   private before: Element | null = null;
   private loading: Promise<void> | null = null;
+  /** The next try after files that did not come. */
+  private again: ReturnType<typeof setTimeout> | undefined;
   /** Whether the preview shares the GPU with a game, which wants its memory back. */
   private overGame = false;
 
@@ -225,18 +229,24 @@ class Creator {
     this.accept.focus();
     this.overGame = o.device !== undefined;
     const closed = new Promise<PlayerCharacter | null>((resolve) => (this.finish = resolve));
+    this.fetch(o.device);
+    return closed;
+  }
+
+  private fetch(device?: GPUDevice): void {
+    clearTimeout(this.again);
     // One that still runs from the last opening goes on for this one.
-    this.loading ??= this.load(o.device).finally(() => {
+    this.loading ??= this.load(device).finally(() => {
       this.loading = null;
       if (!this.finish) this.release();
     });
-    return closed;
   }
 
   private close(c: PlayerCharacter | null): void {
     const { finish } = this;
     if (!finish) return;
     this.finish = null;
+    clearTimeout(this.again);
     this.stage?.stop();
     this.el.remove();
     window.removeEventListener('keydown', this.stray, true);
@@ -275,6 +285,7 @@ class Creator {
       // Kept even if the files fail: a canvas takes one renderer.
       const stage = (this.stage ??= await CreatorStage.create(this.canvas, device));
       stage.onProblem = (text) => this.say(text);
+      stage.onWaiting = (waits) => this.say(waits ? 'Something did not load; it follows.' : '');
       const assets = (this.assets = await fetched);
       this.state.setAssets(assets.available, assets.catalog);
       this.focus();
@@ -285,7 +296,10 @@ class Creator {
       this.say('');
     } catch (e) {
       console.error('The character creator has no preview', e);
-      this.say('No preview: ' + (e instanceof Error ? e.message : String(e)));
+      if (!this.stage)
+        return this.say('No preview: ' + (e instanceof Error ? e.message : String(e)));
+      this.say('No preview: the character did not load. It is tried again in a moment.');
+      if (this.finish) this.again = setTimeout(() => this.fetch(device), RETRY.first * 1000);
     }
   }
 
@@ -326,6 +340,13 @@ class Creator {
   private act(f: () => void): void {
     f();
     this.changed();
+  }
+
+  /** Fetches what a change would show, while it is only pointed at. */
+  private near(f: () => void): void {
+    if (!this.assets) return;
+    const { appearance, equipment } = this.state.tried(f);
+    fetchAhead(this.assets, appearance, equipment);
   }
 
   // ---- The pages
@@ -376,6 +397,7 @@ class Creator {
         })),
         get: () => this.state.appearance.people,
         set: (id) => this.act(() => this.state.setPeople(id)),
+        near: (id) => this.near(() => this.state.setPeople(id)),
       }),
     ];
   }
@@ -392,6 +414,7 @@ class Creator {
           options: choices.bodies.map((b) => ({ value: b.frame, label: FRAME_WORDS[b.frame] })),
           get: () => state.appearance.body.frame,
           set: (f) => this.act(() => state.setFrame(f as BodyFrame)),
+          near: (f) => this.near(() => state.setFrame(f as BodyFrame)),
         }),
       );
     out.push(
@@ -499,16 +522,16 @@ class Creator {
     const parts = (label: string, ids: readonly string[], key: 'hair' | 'facialHair') => {
       // Only `none` is no choice.
       if (ids.length < 2) return;
+      const pick = (id: string) =>
+        state.edit(key === 'hair' ? { hair: { style: id } } : { facialHair: id });
       out.push(
         choice({
           label,
           kind: 'words',
           options: ids.map((id) => ({ value: id, label: partWord(id) })),
           get: () => (key === 'hair' ? state.appearance.hair.style : state.appearance.facialHair),
-          set: (id) =>
-            this.act(() =>
-              state.edit(key === 'hair' ? { hair: { style: id } } : { facialHair: id }),
-            ),
+          set: (id) => this.act(() => pick(id)),
+          near: (id) => this.near(() => pick(id)),
         }),
       );
     };
@@ -573,6 +596,9 @@ class Creator {
         set: (set) => {
           if (set !== OWN) this.act(() => state.setStart({ set }));
         },
+        near: (set) => {
+          if (set !== OWN) this.near(() => state.setStart({ set }));
+        },
       }),
     ];
     if (!state.start) return out;
@@ -607,6 +633,7 @@ class Creator {
         ],
         get: () => start().arms,
         set: (arms) => this.act(() => state.setStart({ arms })),
+        near: (arms) => this.near(() => state.setStart({ arms })),
       }),
     );
     return out;

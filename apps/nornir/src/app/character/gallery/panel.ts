@@ -95,7 +95,7 @@ export class GalleryPanel {
       this.refresh.push((a) => {
         const v = get(a) ?? '';
         s.value = v;
-        // A list of the address's own, as `people=hill,troll`.
+        // A list of the address's own, as `people=dvarg,troll`.
         if (s.value !== v) {
           s.append(option(v, v));
           s.value = v;

@@ -3,10 +3,7 @@
  * animators on the committed files, its address, and the crowd bench's verdict. A state, a role
  * or a change of state added to the animator without a way to show it fails here.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { assembleAssets } from '../src/app/character/assets';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { readAddress, START, writeAddress } from '../src/app/character/gallery/address';
 import { anyone, castRow, outfitChoices, peopleOf } from '../src/app/character/gallery/cast';
@@ -25,6 +22,7 @@ import {
 import type { Program } from '../src/app/character/gallery/program';
 import { differing, shotCount } from '../src/app/character/gallery/reel';
 import { viewGroups, viewOf } from '../src/app/character/gallery/views';
+import type { AnimClip } from '../src/game/animation';
 import type { Shelf, View } from '../src/app/character/gallery/views';
 import {
   floorAt,
@@ -34,8 +32,6 @@ import {
   YARD,
   yardMesh,
 } from '../src/app/character/gallery/yard';
-import { loadFiles } from '../src/app/character/load';
-import { buildCharacter } from '../src/app/character/merge';
 import { playerBody } from '../src/app/character/playerBody';
 import {
   ACTION_TRANSITIONS,
@@ -46,28 +42,22 @@ import {
 } from '../src/game/animation';
 import { defaultAppearance } from '../src/game/character/appearance';
 import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
+import { loadForChecks } from '../tools/characters/checksLoad';
 
-const FILES = join(import.meta.dirname, '../assets/characters');
 const DT = 1 / 60;
 
 let assets: CharacterAssets;
 let shelf: Shelf;
 beforeAll(async () => {
-  const files = await loadFiles(
-    {
-      async read(path) {
-        return Uint8Array.from(await readFile(join(FILES, path))).buffer;
-      },
-      decode: (_file, size) => Promise.resolve(new Uint8Array(size * size * 4)),
-    },
-    { mask: 4, surface: 4 },
-  );
-  assets = assembleAssets(files.loaded, 0, (plan) =>
-    Promise.resolve(buildCharacter(plan, files.library)),
-  );
+  ({ assets } = await loadForChecks());
   const { masculine, feminine } = assets.frames;
+  const { clips, peopleClips } = assets.manifest;
+  const of = (library: readonly AnimClip[], records: readonly { name: string }[]) =>
+    records.map((r) => library.find((c) => c.name === r.name)!);
+  const troll = of(masculine.library, peopleClips.troll.clips);
   shelf = {
-    clips: { masculine: masculine.library, feminine: feminine.library },
+    clips: { masculine: of(masculine.library, clips), feminine: of(feminine.library, clips) },
+    own: [{ people: 'troll', clips: troll, set: masculine.own.troll }],
     sets: { masculine: masculine.clips, feminine: feminine.clips },
   };
 }, 60_000);
@@ -84,8 +74,12 @@ interface Seen {
 }
 
 /** Plays a program once through on a body without a mesh. */
-function play(program: Program, from?: { until(c: string, beat: string): boolean }): Seen {
-  const animator = new CharacterAnimator(assets.frames.masculine.clips);
+function play(
+  program: Program,
+  from?: { until(c: string, beat: string): boolean },
+  clips = assets.frames.masculine.clips,
+): Seen {
+  const animator = new CharacterAnimator(clips);
   const drive = createDrive();
   drive.weaponClass = program.weapon ?? 'unarmed';
   drive.offHand = program.offHand ?? 'none';
@@ -224,6 +218,15 @@ describe('the programs', () => {
     }
   });
 
+  it('show what a single people has of its own on one of that people', () => {
+    for (const { name } of shelf.own[0].clips) {
+      const view = viewOf(`clip:${name}`, shelf)!;
+      expect(view.cast.people).toEqual(['troll']);
+      const { clips } = play(view.program('masculine'), undefined, shelf.own[0].set);
+      if (!/_Ready$/.test(name)) expect([...clips]).toContain(name);
+    }
+  });
+
   it('show each role by its own clip', () => {
     // Locomotion, swimming and stances are blends, and a flinch lies over the pose.
     const blends = /^(locomotion|swim|ready|hit)\./;
@@ -289,7 +292,7 @@ describe('the address', () => {
     const a = {
       ...START,
       view: 'change:sit>sitUp',
-      people: 'hill,troll',
+      people: 'dvarg,troll',
       frame: 'both' as const,
       builds: [-1, 0.5],
       outfit: 'random.2',

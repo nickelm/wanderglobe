@@ -1,12 +1,11 @@
 /**
- * The character meshes as the merge takes them (P-051): every level of every part, decoded once
- * and kept in plain arrays. It lives in the worker; the page never sees it.
+ * The character meshes as the merge takes them (P-051): every level of the parts in use, in plain
+ * arrays, a file at a time. Past a number of bytes the files used longest ago go. It lives in the
+ * worker; the page never sees it.
  */
-import type { CharacterManifest } from '../../game/character/manifest';
-import { BODY_FRAMES } from '../../game/character/peoples';
-import type { BodyFrame } from '../../game/character/peoples';
+import type { BodyLines } from '../../game/character/manifest';
 import { BODY_REGIONS } from '../../game/items';
-import type { BodyRegion } from '../../game/items';
+import { regionAt } from './bodyLines';
 import { ARROW_MESH, arrowOf, cutString, isStrung } from './bow';
 import { Glb } from './glb';
 import { rimOf } from './rim';
@@ -35,13 +34,40 @@ export class MeshLibrary {
   /** By id and level: `sword.blade.arming`, `body.masculine.lod1`. */
   readonly meshes = new Map<string, LibraryMesh>();
   bytes = 0;
+  /** What came from each file, the one used last at the end. */
+  private readonly files = new Map<string, { ids: string[]; bytes: number }>();
 
-  /** `files` are the GLBs the manifest names, in the order masculine, feminine, rigid. */
-  static async read(files: readonly ArrayBuffer[]): Promise<MeshLibrary> {
-    const out = new MeshLibrary();
-    for (const file of files) out.add(await Glb.open(file));
-    for (const frame of BODY_FRAMES) out.placeClothes(frame);
-    return out;
+  constructor(private readonly limit = Infinity) {}
+
+  /** Whether a file's meshes are here; it counts as used. */
+  use(file: string): boolean {
+    const f = this.files.get(file);
+    if (!f) return false;
+    this.files.delete(file);
+    this.files.set(file, f);
+    return true;
+  }
+
+  /**
+   * Takes in a file. `lines` are those of the frame its garments are made for: they get the
+   * regions of its body, so that what lies whole beneath another garment is left out like skin is.
+   */
+  add(file: string, glb: Glb, lines: BodyLines | null): void {
+    const before = this.bytes;
+    const at = lines && regionAt(lines);
+    const ids = this.read(glb, at);
+    this.files.set(file, { ids, bytes: this.bytes - before });
+  }
+
+  /** Lets go of the files used longest ago until the rest is under the limit; `kept` stay. */
+  trim(kept: ReadonlySet<string>): void {
+    for (const [file, { ids, bytes }] of this.files) {
+      if (this.bytes <= this.limit) return;
+      if (kept.has(file)) continue;
+      for (const id of ids) this.meshes.delete(id);
+      this.files.delete(file);
+      this.bytes -= bytes;
+    }
   }
 
   /** The finest level there is at or below `level`: a rigid part has two. */
@@ -53,32 +79,15 @@ export class MeshLibrary {
     return this.meshes.get(id);
   }
 
-  /**
-   * Gives a frame's garments the regions of its body, by the planes the body is cut along, so that
-   * what lies whole beneath another garment is left out like skin is. A triangle that reaches over
-   * a line goes with the region that is seen more: the one nearer the hands, the feet or the head.
-   */
-  private placeClothes(frame: BodyFrame): void {
-    const body = this.meshes.get(`body.${frame}`);
-    if (!body?.region) return;
-    const at = linesOf(body, body.region);
-    for (const [id, m] of this.meshes) {
-      if (m.region || !m.joints || !id.includes(`.${frame}`)) continue;
-      m.region = Uint8Array.from({ length: m.index.length / 3 }, (_, t) => {
-        let best = 0;
-        let rank = -1;
-        for (let k = t * 3; k < t * 3 + 3; k++) {
-          const v = m.index[k] * 3;
-          const r = at(m.position[v], m.position[v + 1]);
-          if (OUTWARD[r] > rank) [best, rank] = [r, OUTWARD[r]];
-        }
-        return best;
-      });
-      this.bytes += m.region.byteLength;
-    }
-  }
-
-  private add(glb: Glb): void {
+  private read(glb: Glb, over: ((x: number, y: number) => number) | null): string[] {
+    const ids: string[] = [];
+    const take = (id: string, m: LibraryMesh) => {
+      this.meshes.set(id, m);
+      ids.push(id);
+      for (const a of [m.position, m.normal, m.uv, m.index, m.joints, m.weights, m.region, m.edge])
+        this.bytes += a?.byteLength ?? 0;
+      if (m.build) this.bytes += 2 * m.position.byteLength;
+    };
     for (const node of glb.json.nodes) {
       if (node.mesh === undefined) continue;
       const [p] = glb.json.meshes![node.mesh].primitives;
@@ -107,18 +116,16 @@ export class MeshLibrary {
           : rimOf(position, index)),
       };
       if (isStrung(node.name)) {
-        if (!this.meshes.has(ARROW_MESH)) this.meshes.set(ARROW_MESH, arrowOf(m));
+        if (!this.meshes.has(ARROW_MESH)) take(ARROW_MESH, arrowOf(m));
         m = cutString(m);
       }
-      this.meshes.set(node.name, m);
-      for (const a of [m.position, m.normal, m.uv, m.index, m.joints, m.weights, m.region, m.edge])
-        this.bytes += a?.byteLength ?? 0;
-      if (m.build) this.bytes += 2 * m.position.byteLength;
+      if (over && m.joints && !m.region) m.region = regionsOf(m, over);
+      take(node.name, m);
     }
+    return ids;
   }
 }
 
-const at = (r: BodyRegion) => BODY_REGIONS.indexOf(r);
 /** Of two regions the further one from the middle of the body has the higher number. */
 const OUTWARD = BODY_REGIONS.map((r) =>
   (
@@ -126,25 +133,21 @@ const OUTWARD = BODY_REGIONS.map((r) =>
   ).indexOf(r as 'torso'),
 ).map((i, r) => (i < 0 ? 8 + r : i));
 
-/** Reads off a body where its regions meet and says which one a place of the bind pose is over. */
-function linesOf(m: LibraryMesh, region: Uint8Array): (x: number, y: number) => number {
-  const side = new Float32Array(BODY_REGIONS.length).fill(Infinity);
-  const low = new Float32Array(BODY_REGIONS.length).fill(Infinity);
-  for (let i = 0; i < m.index.length; i++) {
-    const [r, v] = [region[(i / 3) | 0], m.index[i] * 3];
-    side[r] = Math.min(side[r], Math.abs(m.position[v]));
-    low[r] = Math.min(low[r], m.position[v + 1]);
-  }
-  const outward = (['hands', 'forearms', 'upperArms', 'shoulders'] as const).map(at);
-  const down = (['neck', 'torso', 'hips', 'thighs', 'shins'] as const).map(at);
-  // The neck's line is slanted, low in front: collars count from a little over its lowest point.
-  low[at('neck')] += 0.03;
-  return (x, y) => {
-    const out = Math.abs(x);
-    if (y > low[at('shoulders')]) for (const r of outward) if (out > side[r] - 1e-4) return r;
-    for (const r of down) if (y > low[r] - 1e-4) return r;
-    return at('feet');
-  };
+/**
+ * The region each triangle of a garment lies over. One that reaches over a line goes with the
+ * region that is seen more: the one nearer the hands, the feet or the head.
+ */
+function regionsOf(m: LibraryMesh, at: (x: number, y: number) => number): Uint8Array {
+  return Uint8Array.from({ length: m.index.length / 3 }, (_, t) => {
+    let best = 0;
+    let rank = -1;
+    for (let k = t * 3; k < t * 3 + 3; k++) {
+      const v = m.index[k] * 3;
+      const r = at(m.position[v], m.position[v + 1]);
+      if (OUTWARD[r] > rank) [best, rank] = [r, OUTWARD[r]];
+    }
+    return best;
+  });
 }
 
 /** Weights as bytes whose sum is 255, so that a vertex is not scaled by a rounding. */
@@ -161,9 +164,3 @@ function wholeWeights(w: Float32Array): Uint8Array {
   }
   return out;
 }
-
-export const fileList = (m: CharacterManifest): string[] => [
-  m.files.skinned.masculine,
-  m.files.skinned.feminine,
-  m.files.rigid,
-];

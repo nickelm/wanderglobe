@@ -47,6 +47,8 @@ export interface Shelf {
   /** Every clip of the library. */
   clips: Readonly<Record<BodyFrame, readonly AnimClip[]>>;
   sets: Readonly<Record<BodyFrame, ClipSet>>;
+  /** What single peoples have in the place of these. */
+  own: readonly { people: string; clips: readonly AnimClip[]; set: ClipSet }[];
 }
 
 export interface View {
@@ -82,7 +84,7 @@ export function viewGroups(shelf: Shelf): ViewGroup[] {
       title: 'Clips',
       views: ids(
         'clip',
-        shelf.clips.masculine.map((c) => c.name),
+        [shelf.clips.masculine, ...shelf.own.map((o) => o.clips)].flat().map((c) => c.name),
       ),
     },
     { id: 'fights', title: 'Weapon classes', views: ids('fight', WEAPON_CLASSES) },
@@ -169,6 +171,14 @@ export function viewOf(id: string, shelf: Shelf): View | null {
   const { sets, clips } = shelf;
   switch (kind) {
     case 'clip': {
+      for (const { people, clips: theirs, set } of shelf.own) {
+        const clip = theirs.find((c) => c.name === what);
+        if (!clip) continue;
+        const program = clipProgram(clip, set);
+        return view(what, `${people}: ${rolesOf(what, set).join(', ')}`, () => program, {
+          people: [people],
+        });
+      }
       const name = findClip(
         what,
         clips.masculine.map((c) => c.name),

@@ -11,7 +11,7 @@ PACKS=<that folder> npx vitest run --config apps/nornir/vitest.tools.config.ts \
   tools/characters/import.preview.ts
 ```
 
-It takes five to seven minutes and gives the same bytes every time. `FROM=skinned` starts at a step and keeps what is before it: `textures`, `rigCheck`, `clips`, `skinned`, `rigid`, `manifest`. After it:
+It takes five to eight minutes and gives the same bytes every time. `FROM=skinned` starts at a step and keeps what is before it: `textures`, `rigCheck`, `clips`, `skinned`, `rigid`, `manifest`. After it:
 
 ```
 npx vitest run apps/nornir/tests/characterAssets.test.ts
@@ -22,11 +22,30 @@ The second draws contact sheets from the committed files to `tools/out/character
 
 Three more tools help with a doubt: `skinCheck.preview.ts` counts where skin comes through the packs' clothes in hard poses, `clipsLook.preview.ts` draws the libraries' clips and `authoredLook.preview.ts` our own.
 
-The drawn character (`src/app/character/`) has its own three: `figure.preview.ts` draws a cast through the engine's world view and a plain scene (`VIEWS=`, into `tools/out/figures/`), `figureBench.preview.ts` times 31 of them, and `motion.preview.ts` films the player's movements on the proving ground (`MOVES=`, `PEOPLE=`, `WEAPON=`, `EYE=`, into `tools/out/motion/`). `MOVES=set,shots,life,rests,bench,emotes,dies,round` are the weapons' sets, the bow's shots, the acts, the emotes, the death and circling a foe; `OFF=shield|focus`, `WEIGHT=`, `FRAME=` and `KEY=` choose the rest of the outfit. `MOVES=set` and `dies` of the troll and the hill people show first where a weapon goes through a body or the ground. `VIEWS=shade` and `skins.noon` to `skins.night` are the ones to look at after a change to the material.
+The drawn character (`src/app/character/`) has its own three: `figure.preview.ts` draws a cast through the engine's world view and a plain scene (`VIEWS=`, into `tools/out/figures/`), `figureBench.preview.ts` times 31 of them, and `motion.preview.ts` films the player's movements on the proving ground (`MOVES=`, `PEOPLE=`, `WEAPON=`, `EYE=`, into `tools/out/motion/`). `MOVES=set,shots,life,rests,bench,emotes,dies,round` are the weapons' sets, the bow's shots, the acts, the emotes, the death and circling a foe; `OFF=shield|focus`, `WEIGHT=`, `FRAME=` and `KEY=` choose the rest of the outfit. `MOVES=set` and `dies` of the troll and the dvärgar show first where a weapon goes through a body or the ground. `VIEWS=shade` and `skins.noon` to `skins.night` are the ones to look at after a change to the material.
 
-Two tools look at the clothes. `gear.preview.ts` draws sixty generated outfits as sheets into `tools/out/gear/` (`SHEETS=culture.0,culture.1,culture.2,faction,trolls,rarity,wear,far,hung`): what a culture and a faction look like as a set, what each rarity adds, wear and trims near and far, and everything that hangs, from behind. `names.txt` beside them lists what the pieces are called. `checks.preview.ts` measures and writes `tools/out/characters/checks.md`: the skeleton of every file and clip, how far feet slide, how much shows through what lies over it, the clips each state lacks, triangles, sizes and time (`CHECKS=skeletons,feet,outfits,pairs,states,costs` for some, `TAG=before` into a folder of its own to compare with). After a change to a garment, its weights or a rank, run `CHECKS=outfits` (three minutes) before and after. `tests/characterChecks.test.ts` holds short versions with bounds.
+Two tools look at the clothes. `gear.preview.ts` draws sixty generated outfits as sheets into `tools/out/gear/` (`SHEETS=culture.0,culture.1,culture.2,faction,trolls,rarity,wear,far,hung`): what a culture and a faction look like as a set, what each rarity adds, wear and trims near and far, and everything that hangs, from behind. `names.txt` beside them lists what the pieces are called. `checks.preview.ts` measures and writes `tools/out/characters/checks.md`: the skeleton of every file and clip, how far feet slide, how deep what is held goes into who holds it, how much shows through what lies over it, the clips each state lacks, triangles, sizes and time (`CHECKS=skeletons,feet,held,outfits,pairs,states,costs` for some, `TAG=before` into a folder of its own to compare with). After a change to a garment, its weights or a rank, run `CHECKS=outfits` (three minutes) before and after. `tests/characterChecks.test.ts` holds short versions with bounds.
 
 The page `gallery.html` shows every clip, change of state, weapon class and outfit on all five peoples, on uneven ground, and measures a crowd (`?bench=31`). `node apps/nornir/tools/characters/gallery.shots.mjs [clips|fights|armor|items|peoples|body|actions]`, after `npm run build`, lays all of it out on contact sheets in `tools/out/gallery/`, with an `index.html`, and fails on an error, a missing clip or an empty picture; `BENCH=31` runs the bench. Both read what there is from the manifest and the role table, so a new clip, state or item type needs no entry there; a new state needs a cue in `src/app/character/gallery/program.ts`, and a test says so.
+
+## The files, and how they load
+
+A page fetches what its characters wear, hold and do, and no more. `files.ts` says which file holds what:
+
+| Folder      | A file for each                                                                                                                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skins/`    | body with its eyes and brows, people's own body, head of hair, beard and garment, for each frame                                                                                                                            |
+| `rigid/`    | family: the first word of a part's id (`sword`, `shield`, `buckle`)                                                                                                                                                         |
+| `clips/`    | `base` (all that anybody on foot needs, bare fists included), weapon class, `cast`, `life` (sitting, gathering, talking), `emotes`, and `spare`, which only the gallery shows; `troll.` and one of these is the troll's own |
+| `textures/` | image of a texture set                                                                                                                                                                                                      |
+
+- **Names.** Each file has a digest of its content in its name and never changes under it. `manifest.json` lists the names and is asked for anew at every start, so a page never mixes two editions. A page left open over a deploy may miss files it has not fetched yet; they count as missing until it is loaded again.
+- **Packing.** A `.glbz` is a gzipped GLB: GitHub Pages packs JSON and scripts on the way, but no GLB. `readPacked` in `files.ts` opens one, `zcat` as well.
+- **Order.** `src/app/character/figure.ts` fetches the body, what is worn and `clips/base` first and shows the character with them, then the clips of its weapon. When the page is idle, `player.ts` fetches spells and `life`, but not on a touch screen or a link with Save-Data. The emotes come when the menu opens. The creator fetches a choice while it is pointed at.
+- **Stand-ins.** A clip that is not there is stood in for by the role table's fallbacks (`src/game/animation/roles.ts`); all of them end in `clips/base`, so a new role needs one that does.
+- **Missing files.** A piece whose mesh or texture does not come is left out before the plan is made, so what it would hide stays. It is asked for again after 20 s, then after twice as long each time up to five minutes, and put on when it comes (`fetches.ts`). A connection that breaks is tried once more after a moment, before anybody is told, and a file that was no good (a server's own page, a picture cut off) is asked for past the browser's cache. Without the body, or a people's own one, the old look stays, and before there is one the plain figure; the page tries again by itself.
+- **A worker that dies** is replaced by another with the same manifest, which gets the open questions once more (`workerLink.ts`).
+- **Memory.** The worker keeps the packed files and up to 16 MB of decoded meshes (8 on a touch screen). The texture arrays on the GPU grow with the sets in use, 7 MB each or 2.8 on a touch screen (`textures.ts`).
 
 ## Add a rigid part
 
@@ -89,6 +108,12 @@ Any glTF or GLB on the universal skeleton can go into `models/`, with an entry i
 
 `tests/characterModels.test.ts` runs both ways through a small mesh.
 
+## A people's own clips
+
+A person's blows do not fit a body with a belly in the way of the hands. The troll therefore has clips of its own, made in `authoredTroll.ts` on the clips' skeleton with the troll's proportions and carriage: every stance, blow, block and spell with a weapon. They are listed under `peopleClips` in the manifest with a table that goes before everyone's, and lie in files of their own (`clips/troll.staff`), which only a troll loads. The moments of a blow are the same in all classes, so one change makes it heavier in all of them. After a change run `CHECKS=held PEOPLE=troll` and look at the film (`motion.preview.ts`, `PEOPLE=troll`).
+
+Everyone stands at ease on `Idle_Calm`, and now and then on `Idle_Calm_Shift`, with the weight on the other leg; both are ours, with the feet in the same places, so that one goes over into the other. The library's `Idle_Loop` is a guard with fists: it is the role `locomotion.alert`, for a fight whose weapon has no stance yet.
+
 ## What the checks require
 
 `tests/characterAssets.test.ts` reads the committed files:
@@ -98,4 +123,4 @@ Any glTF or GLB on the universal skeleton can go into `models/`, with an entry i
 - Bodies have every region, and `build` exists where the record says so.
 - Every item type can be made. Every people gets a body in each frame it has, its hair and every slot it may fill; every weapon class can be held and hung up; every clip role is filled.
 - `THIRD_PARTY.md` and `PROVENANCE.md` name every pack alike.
-- **Size.** `characters/` stays under 7.9 MB and all of `apps/nornir/assets/` under 10 MB (D-714). The wolf takes 1.9 MB. A garment for both frames costs about 0.06 MB, a rigid part 6 kB, a texture set 0.15 to 0.35 MB, the troll with its textures 0.75 MB.
+- **Size.** What counts is what a player waits for, not the folder's sum. Each file has a limit by its kind (a garment 80 KB, an image of a texture set 300 KB, `clips/base` 150 KB). `tests/characterLoading.test.ts` holds the rest: the default character's first download under 1.65 MB in fewer than 26 requests, 1.8 MB with everything a fight on the proving ground needs, the textures on the GPU under 42 MB for one character and 70 for 31 (17 and 28 on a touch screen). A texture set is most of a new look's download: put a garment on one there is where you can.

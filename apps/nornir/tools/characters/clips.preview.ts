@@ -1,15 +1,18 @@
 /**
- * Builds `assets/characters/clips.glb` (P-051) from the animation libraries and the clips made in
- * code, and reports its size, its keys and what each role is filled with.
+ * Builds the clips' files (P-051; `files.ts` says which holds what) from the animation libraries
+ * and the clips made in code, and reports their sizes, their keys and what each role is filled with.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
+import { trollClips } from './authoredTroll';
 import { clipTable } from './clipTable';
 import { collectClips, writeClips } from './clips';
 import { readLibrary } from './clipsLib';
-import { readClipFile } from './clipsRead';
+import type { DenseClip } from './clipsLib';
+import { readClipFiles } from './clipsRead';
 import type { ClipFile } from './clipsRead';
+import { clipFiles, emptyWork, workFile } from './files';
 import { keptRigs, packsFolder } from './rig';
 import {
   buildClip,
@@ -20,26 +23,61 @@ import {
   measureFootSlide,
 } from '../../src/game/animation';
 import { writeJson } from './writeJson';
-import type { ClipTable } from '../../src/game/animation';
+import type { ClipTable, Rig } from '../../src/game/animation';
 
-it('builds clips.glb', async () => {
-  const lib = await readLibrary(packsFolder());
+it('builds the clips', async () => {
+  const packs = packsFolder();
+  const lib = await readLibrary(packs);
   const clips = collectClips(lib);
-  const { glb, records, keys } = await writeClips(lib.rig, clips);
-  const folder = join(import.meta.dirname, '../../assets/characters');
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, 'clips.glb'), glb);
-  const facts = { clips: records, clipTable: clipTable(clips) };
+  const table = clipTable(clips);
+  emptyWork('clips');
+  const own = await trollClips(lib, clips, createRig(keptRigs().masculine), packs);
+  const ownTable = clipTable(own.clips, own.table);
+  const { records, paths } = await writeFiles(lib.rig, clips, table);
+  const troll = await writeFiles(own.rig, own.clips, ownTable, 'troll');
   // What the manifest says of the clips, kept for its writer and for the tests.
-  await writeJson(join(import.meta.dirname, 'clipsRecords.json'), facts);
-  const json = new DataView(glb.buffer).getUint32(12, true);
-  let [kept, all] = [0, 0];
-  for (const [k, n] of keys.values()) [kept, all] = [kept + k, all + n];
-  report(await readClipFile(join(folder, 'clips.glb'), records), facts.clipTable);
-  console.log(
-    `${glb.length} bytes, ${json} of them JSON; ${records.length} clips, ${kept} of ${all} frames kept`,
-  );
+  await writeJson(join(import.meta.dirname, 'clipsRecords.json'), {
+    clips: records,
+    clipTable: table,
+    peopleClips: { troll: { clips: troll.records, table: ownTable } },
+  });
+  report(await readClipFiles(paths, records), table);
 });
+
+type Records = Awaited<ReturnType<typeof writeClips>>['records'];
+
+/** Writes the clips made on one rig, each group into its file. */
+async function writeFiles(
+  rig: Rig,
+  clips: readonly DenseClip[],
+  table: ClipTable,
+  people?: string,
+): Promise<{ records: Records; paths: string[] }> {
+  const fileOf = clipFiles(
+    clips.map((c) => c.name),
+    table,
+    people,
+  );
+  const paths: string[] = [];
+  const records: Records = [];
+  for (const file of [...new Set(fileOf.values())].sort()) {
+    const mine = clips.filter((c) => fileOf.get(c.name) === file);
+    const { glb, records: own, keys } = await writeClips(rig, mine);
+    const path = workFile(`clips/${file.replace('clips.', '')}.glb`);
+    writeFileSync(path, glb);
+    paths.push(path);
+    records.push(...own);
+    let [kept, all] = [0, 0];
+    for (const [k, n] of keys.values()) [kept, all] = [kept + k, all + n];
+    console.log(
+      `${file}: ${glb.length} bytes, ${own.length} clips, ${kept} of ${all} frames kept: ${own.map((r) => r.name).join(', ')}`,
+    );
+  }
+  // As they were collected: a table of 101 lines stays as it was when a clip changes its file.
+  const order = new Map(clips.map((c, i) => [c.name, i]));
+  records.sort((a, b) => order.get(a.name)! - order.get(b.name)!);
+  return { records, paths };
+}
 
 /** What fills each role on both canonical rigs, and how far the standing feet slide in a step. */
 function report(file: ClipFile, table: ClipTable): void {

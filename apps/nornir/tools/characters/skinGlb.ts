@@ -1,15 +1,18 @@
 /**
- * Writes the skinned meshes of one frame as a GLB: one skin, no textures, meshopt-compressed.
+ * Writes skinned meshes of one frame as a GLB: one skin, no textures, meshopt-compressed.
  *
  * Positions are floats on a fixed step: a skin has one bind pose for all its meshes, so no mesh
  * may carry a scale of its own, which integer positions would need. All meshes share a few packed
- * streams, as in `rigidMesh.ts`: a view for each accessor would add 300 kB of header to a frame.
+ * streams, as in `rigidMesh.ts`: a view for each accessor would add 4 kB of header to each of them.
  */
 import { NodeIO } from '@gltf-transform/core';
 import type { Accessor, Document } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import type { Rig } from '../../src/game/animation';
+import type { CharacterManifest } from '../../src/game/character/manifest';
+import type { BodyFrame } from '../../src/game/character/peoples';
+import { assetFile, readPacked } from './files';
 import { glb } from './glbFile';
 import type { MeshData } from './skinMesh';
 import { boxOf } from './vec';
@@ -249,7 +252,19 @@ export async function readSkinnedGlb(path: string): Promise<Document> {
   return new NodeIO()
     .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
-    .read(path);
+    .readBinary(readPacked(path));
+}
+
+/** The skinned meshes of a frame by name, from all files the manifest names for it. */
+export async function readFrame(
+  m: CharacterManifest,
+  frame: BodyFrame,
+): Promise<Map<string, MeshData>> {
+  const files = new Set(m.skinned.filter((s) => s.frame === frame).map((s) => s.file));
+  const out = new Map<string, MeshData>();
+  for (const f of files)
+    for (const [id, mesh] of meshesOf(await readSkinnedGlb(assetFile(m, f)))) out.set(id, mesh);
+  return out;
 }
 
 /** The meshes of such a document by name, levels as `<id>.lod1` and `<id>.lod2`. */

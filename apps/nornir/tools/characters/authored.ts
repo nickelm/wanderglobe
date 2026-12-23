@@ -9,7 +9,7 @@
  */
 import { LOCOMOTION_TUNING } from '../../src/game/animation';
 import type { Rig } from '../../src/game/animation';
-import { mirrored, Puppet, readHands } from './authoredPose';
+import { mirrored, Puppet, readHands, valueAt } from './authoredPose';
 import type { Key, MadeClip, Recipe, Tracks } from './authoredPose';
 import type { V3 } from './vec';
 import { redirect, turningFeet } from './authoredGait';
@@ -19,10 +19,13 @@ import type { DenseClip, Library } from './clipsLib';
 /** Where the left hand holds a two-handed haft, from the right one along it (m). */
 export const OFFHAND = { twoHanded: -0.2, staff: -0.4 } as const;
 
-const at = (t: number, ...v: readonly (number | V3)[]): Key => [t, ...v.flat()] as Key;
+/** How far the fingers of a hand at rest are closed, 0 to 1. */
+const SLACK = 0.18;
+
+export const at = (t: number, ...v: readonly (number | V3)[]): Key => [t, ...v.flat()] as Key;
 
 /** A pose of both arms on one haft, with the body under it. */
-interface Stance {
+export interface Stance {
   hips: V3;
   hipsTurn: V3;
   chest: V3;
@@ -57,10 +60,10 @@ const STAFF: Stance = {
 };
 
 /** A moment of a swing: what differs from the stance. */
-type Moment = Partial<Stance> & { t: number; footL?: V3; footR?: V3 };
+export type Moment = Partial<Stance> & { t: number; footL?: V3; footR?: V3 };
 
 /** Keys for the arms and the trunk through a row of moments, each filled up from the stance. */
-function swing(stance: Stance, offhand: number, moments: readonly Moment[]): Tracks {
+export function swing(stance: Stance, offhand: number, moments: readonly Moment[]): Tracks {
   const key = (c: keyof Stance) => moments.map((m) => at(m.t, m[c] ?? stance[c]));
   const foot = (c: 'footL' | 'footR') =>
     moments.map((m) => at(m.t, m[c] ?? [0, 0, 0], 0, (m[c]?.[1] ?? 0) * 120));
@@ -1630,6 +1633,63 @@ export function authorClips(lib: Library): Authored {
     },
   });
 
+  // --- At ease -------------------------------------------------------------------------------
+  // The library's idle stands wide on bent knees with its fists closed, ready for anything: the
+  // stance under a drawn weapon. Out of a fight the feet are under the hips, the knees nearly
+  // straight and the hands open; the weight goes from one leg to the other and back. Both clips
+  // stand on the same spots, so that one goes over into the other.
+  const eased = (name: string, breaths: number, tracks: Tracks) => {
+    const seconds = breath * breaths;
+    const air = Array.from({ length: breaths * 2 + 1 }, (_, k) => k % 2);
+    make({
+      name,
+      seconds,
+      loop: true,
+      base: idle,
+      tracks: {
+        ...tracks,
+        chest: air.map((full, k) => {
+          const t = (k / (breaths * 2)) * seconds;
+          const [yaw, pitch, roll] = valueAt(tracks.chest!, t);
+          return at(t, yaw, pitch - 1.6 * full, roll);
+        }),
+        footL: [at(0, -0.04, 0, -0.205, 17, 0)],
+        footR: [at(0, 0.12, 0, 0.12, 27, 0)],
+        elbowR: [at(0, -0.55, -0.3, -0.9)],
+        elbowL: [at(0, 0.55, -0.3, -0.9)],
+        haftR: [at(0, 0.12, 0.12, 1)],
+        haftL: [at(0, -0.12, 0.12, 1)],
+        fistR: [at(0, SLACK)],
+        fistL: [at(0, SLACK)],
+      },
+    });
+  };
+  eased('Idle_Calm', 4, {
+    hips: [at(0, 0.02, 0.024, 0.05), at(5.2, 0.026, 0.022, 0.048), at(8, 0.004, 0.026, 0.052)],
+    hipsTurn: [at(0, 14, 0, -1.5), at(5.2, 12, 0, -2), at(8, 15, 0, 0)],
+    chest: [at(0, 6, -1, 1.5), at(5.2, 8, -1, 2), at(8, 5, -1, 0)],
+    head: [at(0, 2, 1, 0), at(3, -3, 2, 0), at(6, 3, 0, 0), at(8.6, 2, 1, 0)],
+    gripR: [at(0, -0.262, 0.79, 0.0)],
+    gripL: [at(0, 0.272, 0.782, 0.03), at(5.2, 0.277, 0.778, 0.03)],
+  });
+  // The weight on the other leg, and a look round.
+  eased('Idle_Calm_Shift', 4, {
+    hips: [at(0, -0.022, 0.022, 0.048), at(4, -0.03, 0.02, 0.044), at(7.4, -0.012, 0.025, 0.05)],
+    hipsTurn: [at(0, 17, 0, 2), at(4, 19, 0, 2.5), at(7.4, 16, 0, 1)],
+    chest: [at(0, 1, -1, -2), at(4, -2, 0, -2.5), at(7.4, 2, -1, -1)],
+    head: [
+      at(0, -2, 1, 0),
+      at(2.4, -16, 1, 0),
+      at(4.4, -17, 2, 0),
+      at(6.4, 13, 0, 0),
+      at(8.2, 11, 1, 0),
+    ],
+    gripR: [at(0, -0.272, 0.782, 0.02), at(4, -0.276, 0.778, 0.02)],
+    gripL: [at(0, 0.262, 0.788, 0.05)],
+  });
+  const calm = made.find((c) => c.name === 'Idle_Calm')!;
+  const loose = { r: puppet.gripOf(calm, 0, 'r'), l: puppet.gripOf(calm, 0, 'l') };
+
   // --- Emotes -------------------------------------------------------------------------------
   const waving = [0.45, 0.67, 0.89, 1.11, 1.33, 1.55].map((t, i) => {
     const s = i % 2 === 0 ? 1 : -1;
@@ -1638,7 +1698,7 @@ export function authorClips(lib: Library): Authored {
   make({
     name: 'Wave',
     seconds: 2.1,
-    base: idle,
+    base: calm,
     easeIn: 0.25,
     easeOut: 0.3,
     tracks: {
@@ -1646,21 +1706,21 @@ export function authorClips(lib: Library): Authored {
       chest: [at(0, 0, 0, 0), at(0.4, 0, -3, 5), at(1.6, 0, -3, 5), at(2.1, 0, 0, 0)],
       head: [at(0, 0, 0, 0), at(0.4, 0, -4, -4), at(1.6, 0, -4, -4), at(2.1, 0, 0, 0)],
       gripR: [
-        at(0, down.r.at),
+        at(0, loose.r.at),
         at(0.24, -0.4, 1.35, 0.2),
         ...waving.map((w) => at(w.t, -0.42 + w.x, 1.72, 0.16)),
         at(1.8, -0.4, 1.3, 0.18),
-        at(2.1, down.r.at),
+        at(2.1, loose.r.at),
       ],
       haftR: [
-        at(0, down.r.haft),
+        at(0, loose.r.haft),
         ...waving.map((w) => at(w.t, 1, -w.tilt, 0.1)),
-        at(2.1, down.r.haft),
+        at(2.1, loose.r.haft),
       ],
       palmR: [
-        at(0, down.r.palm),
+        at(0, loose.r.palm),
         ...waving.map((w) => at(w.t, w.tilt, 1, 0.1)),
-        at(2.1, down.r.palm),
+        at(2.1, loose.r.palm),
       ],
       elbowR: [
         at(0, -0.6, -0.7, -0.4),
@@ -1668,13 +1728,13 @@ export function authorClips(lib: Library): Authored {
         at(1.6, -0.8, -0.8, 0.1),
         at(2.1, -0.6, -0.7, -0.4),
       ],
-      fistR: [at(0, 1), at(0.3, 0), at(1.7, 0), at(2.1, 1)],
+      fistR: [at(0, SLACK), at(0.3, 0), at(1.7, 0), at(2.1, SLACK)],
     },
   });
   make({
     name: 'Point',
     seconds: 1.9,
-    base: idle,
+    base: calm,
     easeIn: 0.25,
     easeOut: 0.3,
     tracks: {
@@ -1682,20 +1742,20 @@ export function authorClips(lib: Library): Authored {
       chest: [at(0, 0, 0, 0), at(0.4, 16, 4, 0), at(1.3, 16, 4, 0), at(1.9, 0, 0, 0)],
       head: [at(0, 0, 0, 0), at(0.4, 0, 0, 0), at(1.9, 0, 0, 0)],
       gripR: [
-        at(0, down.r.at),
+        at(0, loose.r.at),
         at(0.2, -0.26, 1.2, 0.25),
         at(0.42, -0.1, 1.48, 0.7),
         at(0.55, -0.1, 1.47, 0.67),
         at(1.3, -0.1, 1.47, 0.67),
-        at(1.9, down.r.at),
+        at(1.9, loose.r.at),
       ],
       haftR: [
-        at(0, down.r.haft),
+        at(0, loose.r.haft),
         at(0.42, 0.75, 0.65, 0),
         at(1.3, 0.75, 0.65, 0),
-        at(1.9, down.r.haft),
+        at(1.9, loose.r.haft),
       ],
-      palmR: [at(0, down.r.palm), at(0.42, 0, 0, 1), at(1.3, 0, 0, 1), at(1.9, down.r.palm)],
+      palmR: [at(0, loose.r.palm), at(0.42, 0, 0, 1), at(1.3, 0, 0, 1), at(1.9, loose.r.palm)],
       elbowR: [
         at(0, -0.6, -0.7, -0.4),
         at(0.42, -0.8, -0.8, 0),
@@ -1709,7 +1769,7 @@ export function authorClips(lib: Library): Authored {
   make({
     name: 'Bow_Emote',
     seconds: 2.4,
-    base: idle,
+    base: calm,
     easeIn: 0.25,
     easeOut: 0.3,
     tracks: {
@@ -1723,44 +1783,44 @@ export function authorClips(lib: Library): Authored {
       chest: [at(0, 0, 0, 0), at(0.8, 0, 30, 0), at(1.4, 0, 30, 0), at(2.25, 0, 0, 0)],
       head: [at(0, 0, 0, 0), at(0.8, 0, 58, 0), at(1.4, 0, 58, 0), at(2.2, 0, 0, 0)],
       gripR: [
-        at(0, down.r.at),
+        at(0, loose.r.at),
         at(0.3, -0.18, 1.12, 0.26),
         at(0.75, 0.02, 1.02, 0.36),
         at(1.4, 0.02, 1.02, 0.36),
-        at(2.4, down.r.at),
+        at(2.4, loose.r.at),
       ],
       haftR: [
-        at(0, down.r.haft),
+        at(0, loose.r.haft),
         at(0.75, 0, 0.9, 0.45),
         at(1.4, 0, 0.9, 0.45),
-        at(2.4, down.r.haft),
+        at(2.4, loose.r.haft),
       ],
-      palmR: [at(0, down.r.palm), at(0.75, 1, 0, 0.1), at(1.4, 1, 0, 0.1), at(2.4, down.r.palm)],
+      palmR: [at(0, loose.r.palm), at(0.75, 1, 0, 0.1), at(1.4, 1, 0, 0.1), at(2.4, loose.r.palm)],
       elbowR: [
         at(0, -0.6, -0.7, -0.4),
         at(0.75, -1, -0.3, 0),
         at(1.4, -1, -0.3, 0),
         at(2.4, -0.6, -0.7, -0.4),
       ],
-      fistR: [at(0, 1), at(0.4, 0.1), at(1.9, 0.1), at(2.4, 1)],
+      fistR: [at(0, SLACK), at(0.4, 0.1), at(1.9, 0.1), at(2.4, SLACK)],
       gripL: [
-        at(0, down.l.at),
+        at(0, loose.l.at),
         at(0.75, 0.42, 0.98, -0.18),
         at(1.4, 0.42, 0.98, -0.18),
-        at(2.4, down.l.at),
+        at(2.4, loose.l.at),
       ],
       haftL: [
-        at(0, down.l.haft),
+        at(0, loose.l.haft),
         at(0.75, -0.2, -0.3, 1),
         at(1.4, -0.2, -0.3, 1),
-        at(2.4, down.l.haft),
+        at(2.4, loose.l.haft),
       ],
-      fistL: [at(0, 1), at(0.5, 0.2), at(1.9, 0.2), at(2.4, 1)],
+      fistL: [at(0, SLACK), at(0.5, 0.2), at(1.9, 0.2), at(2.4, SLACK)],
     },
   });
   const cheer = (s: number): Tracks => {
     const S = s > 0 ? 'L' : 'R';
-    const d = s > 0 ? down.l : down.r;
+    const d = s > 0 ? loose.l : loose.r;
     const high = (t: number, y: number) => at(t, s * 0.34, y, 0.12);
     return {
       [`grip${S}`]: [
@@ -1797,7 +1857,7 @@ export function authorClips(lib: Library): Authored {
   make({
     name: 'Cheer',
     seconds: 1.9,
-    base: idle,
+    base: calm,
     easeIn: 0.25,
     easeOut: 0.3,
     tracks: {
@@ -1826,7 +1886,7 @@ export function authorClips(lib: Library): Authored {
   // Palms up beside the shoulders, and the head to one side.
   const shrug = (s: number): Tracks => {
     const S = s > 0 ? 'L' : 'R';
-    const d = s > 0 ? down.l : down.r;
+    const d = s > 0 ? loose.l : loose.r;
     const up = (t: number) => at(t, s * 0.4, 1.2, 0.28);
     return {
       [`grip${S}`]: [at(0, d.at), up(0.38), at(0.6, s * 0.41, 1.23, 0.28), up(1.05), at(1.6, d.at)],
@@ -1848,13 +1908,13 @@ export function authorClips(lib: Library): Authored {
         at(1.05, s * 0.5, -1, -0.2),
         at(1.6, s * 0.6, -0.7, -0.4),
       ],
-      [`fist${S}`]: [at(0, 1), at(0.3, 0), at(1.1, 0), at(1.6, 1)],
+      [`fist${S}`]: [at(0, SLACK), at(0.3, 0), at(1.1, 0), at(1.6, SLACK)],
     };
   };
   make({
     name: 'Shrug',
     seconds: 1.6,
-    base: idle,
+    base: calm,
     easeIn: 0.2,
     easeOut: 0.3,
     tracks: {
@@ -1868,7 +1928,7 @@ export function authorClips(lib: Library): Authored {
   const shakes = Array.from({ length: 12 }, (_, i) => 0.4 + i * 0.13);
   const belly = (s: number): Tracks => {
     const S = s > 0 ? 'L' : 'R';
-    const d = s > 0 ? down.l : down.r;
+    const d = s > 0 ? loose.l : loose.r;
     const y = s > 0 ? 1.1 : 1.02;
     const on = (t: number, dy = 0) => at(t, s * 0.1, y + dy, 0.25);
     return {
@@ -1881,13 +1941,13 @@ export function authorClips(lib: Library): Authored {
         at(1.9, s, -0.5, 0),
         at(2.4, s * 0.6, -0.7, -0.4),
       ],
-      [`fist${S}`]: [at(0, 1), at(0.35, 0.25), at(1.95, 0.25), at(2.4, 1)],
+      [`fist${S}`]: [at(0, SLACK), at(0.35, 0.25), at(1.95, 0.25), at(2.4, SLACK)],
     };
   };
   make({
     name: 'Laugh',
     seconds: 2.4,
-    base: idle,
+    base: calm,
     easeIn: 0.25,
     easeOut: 0.35,
     tracks: {

@@ -64,7 +64,8 @@ const flat: GroundProbe = (_x, _z, out) => {
 export function moveSlides(assets: CharacterAssets, seconds = 4): MoveSlide[] {
   return PEOPLES.flatMap((people) => {
     const a = defaultAppearance(people, assets.available);
-    const { rig, clips, measures } = assets.frames[a.body.frame];
+    const { rig, clips: plain, own, measures } = assets.frames[a.body.frame];
+    const clips = own[people.id] ?? plain;
     const proportions = bodyProportions(rig, a, people, measures);
     const carriage = carriageOf(rig, people) ?? undefined;
     return MOVES.map(([move, forward, right]): MoveSlide => {

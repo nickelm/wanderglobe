@@ -113,7 +113,7 @@ function readAppearance(
   }
   if (!people) {
     const instead = defaultPeople();
-    notes.push(`its character's people is not known; it is of the ${instead.name} now`);
+    notes.push(`its character's people is not known; it is one of the ${instead.plural} now`);
     return clampAppearance(raw, instead);
   }
   const bad = validateAppearance(raw, people);

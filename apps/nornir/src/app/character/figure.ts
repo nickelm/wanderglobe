@@ -2,9 +2,12 @@
  * A character on the screen (P-051): one skinned mesh from an appearance and what it wears and
  * holds, posed by an animator of its own. One draw, and one more in the shadow pass.
  *
- * A change of looks or gear is worked out here, built in the worker (`assets.build`) and swapped
- * in between two frames; until then the old mesh stays. A change of colors or of the height needs
- * no mesh, and a weapon drawn or sheathed only takes another matrix.
+ * A change of looks or gear is worked out here, what it needs is fetched, built in the worker
+ * (`assets.build`) and swapped in between two frames; until then the old mesh stays. A change of
+ * colors or of the height needs no mesh, and a weapon drawn or sheathed only takes another matrix.
+ *
+ * A piece whose file does not come is left out, and put on when it comes after all. What the
+ * weapon plays is fetched once the figure stands, and stood in for until then (`roles.ts`).
  *
  * In the world the engine's entity layer places it (`addTo`, `place`); in a plain scene its
  * `object` is added like any other.
@@ -14,8 +17,8 @@ import type { EventDispatcher } from 'three/webgpu';
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { EntitySkeleton } from '@nickelm/wanderglobe/render';
 import type { Entity, EntityLayer } from '@nickelm/wanderglobe/render';
-import { boneMatrix, CharacterAnimator, createDrive } from '../../game/animation';
-import type { ActorDrive } from '../../game/animation';
+import { boneMatrix, CharacterAnimator, createDrive, fightRoles } from '../../game/animation';
+import type { ActorDrive, ClipSet } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
 import { peopleById } from '../../game/character/peoples';
@@ -23,7 +26,8 @@ import type { BodyFrame } from '../../game/character/peoples';
 import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
 import { endsOf, layOnGround } from './aground';
-import type { CharacterAssets } from './assets';
+import { BASE_ROLES } from './assets';
+import type { CharacterAssets, CharacterFrame } from './assets';
 import { BowPull } from './bow';
 import { CloakSwing } from './cloak';
 import { bodyProportions, carriageOf, sizeOf } from './carriage';
@@ -38,6 +42,7 @@ import {
   SWING_ENTRY,
 } from './plan';
 import type { BuiltCharacter, BuiltLevel, CharacterPlan } from './plan';
+import type { HeldSets } from './textures';
 
 export interface FigureOptions {
   appearance: Appearance;
@@ -112,6 +117,22 @@ interface Shown {
   built: BuiltCharacter;
 }
 
+interface Wish {
+  look: Appearance;
+  gear: Equipment;
+}
+
+/**
+ * Fetches what a character would be drawn from, where nothing waits for it yet: the creator's,
+ * for a choice that is only pointed at.
+ */
+export function fetchAhead(assets: CharacterAssets, look: Appearance, gear: Equipment): void {
+  const { files, wardrobe } = assets;
+  const { mesh, needs } = wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
+  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, look.people)])
+    if (!files.has(key)) void files.want(key, true);
+}
+
 export class CharacterFigure {
   /** +z forward, +y up, +x to its left, the origin between the feet, as glTF has it. */
   readonly object = new Group();
@@ -147,7 +168,14 @@ export class CharacterFigure {
   private handRank = 0;
   private shown: Shown | null = null;
   /** What is asked for and not yet drawn; the running work takes the newest. */
-  private wanted: { plan: CharacterPlan; look: Appearance } | null = null;
+  private wanted: Wish | null = null;
+  /** Tells the running work that something newer is wanted. */
+  private hurry: () => void = () => {};
+  /** The texture sets of what is shown. */
+  private held: HeldSets | null = null;
+  /** What ends the waits for the pieces and for the clips that did not come. */
+  private pieces: (() => void)[] = [];
+  private moves: (() => void)[] = [];
   private busy = false;
   private working: Promise<void> = Promise.resolve();
   /** What it holds changed since the last pose. */
@@ -196,6 +224,11 @@ export class CharacterFigure {
 
   get equipment(): Equipment {
     return this.gear;
+  }
+
+  /** Whether it goes without something whose file did not come, and puts it on when it does. */
+  get waits(): boolean {
+    return this.pieces.length > 0;
   }
 
   /** Its place in the engine's layer, once `addTo` put it there. */
@@ -331,6 +364,10 @@ export class CharacterFigure {
     this.shown?.geometries.forEach((g) => g.dispose());
     this.skeleton.dispose();
     this.surface.dyes.release(this.drawn.row);
+    this.held?.release();
+    this.held = null;
+    for (const end of [...this.pieces, ...this.moves]) end();
+    this.hurry();
   }
 
   // --- What is drawn -------------------------------------------------------------------------
@@ -343,18 +380,42 @@ export class CharacterFigure {
     // A second blade hangs beside the first: it has no pose of its own.
     this.drive.offHand = other === 'shield' || other === 'focus' ? other : 'none';
     this.drive.drawn = this.gear.drawn;
+    this.learn();
+  }
+
+  /** Fetches the clips of what it holds, once it stands: the body and the clothes come first. */
+  private learn(): void {
+    if (!this.shown || this.gone) return;
+    const { files } = this.assets;
+    const { weaponClass, offHand } = this.drive;
+    const { people } = this.look;
+    const keys = this.assets.clipKeys(this.frame, fightRoles(weaponClass, offHand), people);
+    for (const end of this.moves.splice(0)) end();
+    for (const key of keys)
+      if (!files.has(key))
+        void files.want(key).then((came) => {
+          if (!came && !this.gone) this.moves.push(files.whenHere(key, () => {}));
+        });
+  }
+
+  private planOf({ look, gear }: Wish): CharacterPlan {
+    const { wardrobe, files } = this.assets;
+    return wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
   }
 
   private renew(): Promise<void> {
     if (this.gone) return Promise.resolve();
-    const { look } = this;
-    const people = peopleById(look.people)!;
-    const plan = this.assets.wardrobe.plan(look, people, this.gear);
-    if (!this.busy && this.shown?.key === plan.mesh.key) {
-      this.wear(plan, look);
-      return Promise.resolve();
+    const wish: Wish = { look: this.look, gear: this.gear };
+    if (!this.busy && this.shown) {
+      const plan = this.planOf(wish);
+      if (this.shown.key === plan.mesh.key) {
+        this.wear(plan, wish.look);
+        this.waitFor(plan.lacks);
+        return Promise.resolve();
+      }
     }
-    this.wanted = { plan, look };
+    this.wanted = wish;
+    this.hurry();
     if (!this.busy) {
       this.busy = true;
       this.working = this.work();
@@ -366,27 +427,72 @@ export class CharacterFigure {
   private async work(): Promise<void> {
     try {
       while (this.wanted) {
-        const { plan, look } = this.wanted;
+        const wish = this.wanted;
         this.wanted = null;
-        const same = this.shown?.key === plan.mesh.key;
-        let built = this.shown?.built;
-        if (!same || !built)
-          try {
-            built = await this.assets.build(plan.mesh);
-          } catch (e) {
-            // What was asked for since may still be built.
-            if (this.wanted) continue;
-            throw e;
-          }
-        if (this.gone) return;
+        let plan: CharacterPlan | null;
+        let held: HeldSets | null = null;
+        let built: BuiltCharacter;
+        try {
+          plan = await this.fetch(wish);
+          if (!plan) continue;
+          held = this.surface.textures.hold(plan.sets);
+          [built] = await Promise.all([
+            this.shown?.key === plan.mesh.key ? this.shown.built : this.assets.build(plan.mesh),
+            held.ready,
+          ]);
+        } catch (e) {
+          held?.release();
+          // What was asked for since may still be built.
+          if (this.wanted) continue;
+          throw e;
+        }
+        if (this.gone) return held.release();
         const t0 = performance.now();
-        if (!same) this.stand(built);
-        this.wear(plan, look);
+        if (this.shown?.key !== built.key) this.stand(built);
+        this.wear(plan, wish.look);
+        this.held?.release();
+        this.held = held;
         this.stats.swapMs = performance.now() - t0;
+        this.waitFor(plan.lacks);
+        this.learn();
       }
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Fetches what a wish is drawn from and says how: without the pieces that do not come, and
+   * null where another wish came first. It rejects if the body itself or its first clips are not
+   * to be had.
+   */
+  private async fetch(wish: Wish): Promise<CharacterPlan | null> {
+    const { assets } = this;
+    const { files } = assets;
+    const newer = new Promise<void>((resolve) => (this.hurry = resolve));
+    const asked = new Set<string>();
+    for (;;) {
+      const plan = this.planOf(wish);
+      const base = assets.clipKeys(plan.mesh.frame, BASE_ROLES, wish.look.people);
+      const coming = [...plan.needs, ...base].filter((k) => !files.has(k));
+      if (coming.length === 0) return plan;
+      // It was asked for and did not come, and the plan made since cannot do without it.
+      const lost = coming.filter((k) => asked.has(k));
+      if (lost.length > 0) {
+        this.waitFor(lost);
+        throw new Error(`There is no body without ${lost.join(', ')}`);
+      }
+      for (const k of coming) asked.add(k);
+      await Promise.race([Promise.all(coming.map((k) => files.want(k))), newer]);
+      if (this.gone || this.wanted) return null;
+    }
+  }
+
+  /** Puts on what is missing as soon as its file is there after all. */
+  private waitFor(keys: readonly string[]): void {
+    for (const end of this.pieces) end();
+    const again = () => void this.renew().catch(() => {});
+    this.pieces = keys.map((k) => this.assets.files.whenHere(k, again));
   }
 
   /** Takes a new mesh in the old one's place. */
@@ -403,12 +509,13 @@ export class CharacterFigure {
 
   /** What needs no mesh: the colors, the body's size, and what hangs where. */
   private wear(plan: CharacterPlan, look: Appearance): void {
-    this.surface.dyes.write(this.drawn.row, plan.dyes);
-    if (plan.mesh.frame !== this.frame) {
+    this.surface.dyes.write(this.drawn.row, plan.dyes, this.surface.textures.layerOf);
+    const frame = this.assets.frames[plan.mesh.frame];
+    if (this.body.clips !== clipsFor(frame, look)) {
       this.frame = plan.mesh.frame;
       this.body = this.animate(look);
     } else {
-      const { rig, measures } = this.assets.frames[this.frame];
+      const { rig, measures } = frame;
       const people = peopleById(look.people)!;
       this.body.setProportions(bodyProportions(rig, look, people, measures));
       this.body.carriage = carriageOf(rig, people);
@@ -451,10 +558,11 @@ export class CharacterFigure {
   }
 
   private animate(look: Appearance): CharacterAnimator {
-    const { rig, clips, measures } = this.assets.frames[this.frame];
+    const frame = this.assets.frames[this.frame];
+    const { rig, measures } = frame;
     const people = peopleById(look.people)!;
     const carriage = carriageOf(rig, people);
-    return new CharacterAnimator(clips, {
+    return new CharacterAnimator(clipsFor(frame, look), {
       proportions: bodyProportions(rig, look, people, measures),
       stagger: this.options.stagger ?? 0,
       ...(carriage ? { carriage } : {}),
@@ -536,6 +644,9 @@ export class CharacterFigure {
     out[o + 15] = 1;
   }
 }
+
+/** The clips a body plays: its people's own where it has some. */
+const clipsFor = (f: CharacterFrame, look: Appearance): ClipSet => f.own[look.people] ?? f.clips;
 
 /** The middle of the vertices bound to `entry`, null where there are none. */
 function middleOf(l: BuiltLevel, entry: number): number[] | null {

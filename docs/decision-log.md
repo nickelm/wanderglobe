@@ -296,6 +296,8 @@ Quest templates with slots filled by queries over the world graph and the histor
 
 The toponymy generator gains roots and affixes so a culture's names share meaning as well as sound, with a few flavors per world chosen by the history layer (D-046). P-013.
 
+Extended by D-973 (2026-12-23): generated languages with lexicons and families; P-053.
+
 ### D-063 · 2026-11-26 · holds · Encounters from mob families, templates and road distance
 
 Mob families per biome and god aspect with a level range per zone; encounter templates (camp, lair, patrol, boss at a landmark) placed against the graph and the terrain; density that grows with distance from roads and settlements. P-014.
@@ -1631,6 +1633,8 @@ Refined by D-166 (2026-12-01): the default "in danger" and "died" events belong 
 
 **Decision** (Niklas, 2026-12-01). An early work package builds a headless prototype for one region with the population field, the deterministic sampler, accounting, release and re-search, and seen-hero records, with automated checks that heroes stay consistent across many searches and simulated days and that the field's counts stay balanced. Later work packages depend on this prototype passing. **Consequences** (P-027, section 14, package 1). It is the first package of phase 3, in `src/game/population/` with stand-in cells, factions and bands from one region of a real seed, before the factions exist; its checks cover determinism, accounting, field balance, hero consistency and agreement between projections and the field. Niklas confirmed phase 3 the same day.
 
+Amended by D-978 (2026-12-23): the naming packages come first in phase 3 and the prototype follows them; it still precedes all other adventurer work.
+
 ### D-166 · 2026-12-01 · holds · Follow: the player's mark, and how heroes persist
 
 **Question.** D-161 made bookmarked, played and met heroes persistent, and P-027 asked what "met" means. **Decision** (Niklas, 2026-12-01). Persistent heroes are those the player marks to follow (a star); playing a hero once does not make them persistent, since the player has to mark that they want to follow them. _Follow_ is the word for subscribing to a hero. Meeting a hero means interacting with them. **Consequences** (P-027, sections 1, 5 and 10). Follow replaces both bookmarks and subscriptions to single heroes; the observer camera's button becomes _Watch_; following subscribes the player to the hero's "in danger" and "died" events, and the desperate state belongs to followed heroes of the player's faction. A hero the player plays or meets and does not follow returns to the field with a seen record. Whether the rally flag should offer Follow ticked for the hero being left is P-027's question 8.
@@ -1892,6 +1896,8 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 **Decision** (Niklas, 2026-12-06, in P-039's brief). Out of scope for now: rock outcrops as meshes, cliff meshes beside the heightfield, overhangs and arches. The terrain stays a heightfield with landform stamps, edits and props; caves stay with P-025 (WP-2.37), natural landmarks with P-026 (WP-2.38). A later proposal would settle how such a mesh meets the heightfield without seams or z-fighting, how bodies collide with it through the layered ground (D-264), how it holds at distance and what places it. P-039, section 6. Confirmed at the proposal's review (Niklas, 2026-12-06): "We can save outcroppings and overhang until later; we want a good base heightfield."
 
+**Amended** 2026-12-23 (D-963): arches, sea stacks and hoodoos come as meshes in WP-2.157, after the forms in the height field.
+
 ### D-309 · 2026-12-06 · holds · The interest metric and its targets
 
 **Question.** How is D-307's target measured? **Today** nothing measures the ground beyond 20 m of the walker (P-022's pane and passing rate). **Proposed** (P-039, section 1): a traveler at the run speed (5.5 m/s) with the chase camera's eye looks along the route, sampled every 5 m; a feature (a record from the stamps, the graph or the zone tier, or a form detected on the drawn surface) is in view within ±36° of the heading, in line of sight, at a legibility of at least 24 effective pixels (P-026's measure); its first sample in view is a beat, a kind counting again only after 30 s unless its size class differs; a reveal (the sight distance growing threefold to over 1 km within 50 m) is a beat. Targets on roads and paths: median gap at most 12 s, 90th percentile at most 20 s, longest 45 s, at most 15% of travel time in gaps over 20 s, a feature in view on at least 90% of samples; one quiet stretch per 10 km of route, up to 90 s, on flat land that ends in a reveal or a landmark. **Options.** (a) As proposed. (b) Records only, no detector: cheaper, but it measures intentions. (c) The walk speed instead of the run: five times the features for the same gaps. **Recommendation.** (a).
@@ -2078,6 +2084,8 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 **Decision.** Where realism and drama pull apart in the physical layer, choose drama: higher relief contrast, bolder cliffs and rock bands, varied landforms and both tall and low coasts. Overhangs stay out for now. Generation time is no constraint (D-391); the runtime budget still binds.
 
 **Rationale.** Niklas, 2026-12-09: "my goal is for varied, diverse, and spectacular terrain. I am prefer this over realism. No overhangs or anything right now, but I do really want epic and amazing terrain." It serves pillar 3 (majestic, epic and cozy) and guides WP-2.71, WP-2.74 and P-039's packages.
+
+**Amended** 2026-12-23 (D-963): arches, sea stacks and hoodoos come as meshes in WP-2.157, after the forms in the height field.
 
 ### D-407 · 2026-12-09 · holds · Tors and round granite domes out
 
@@ -6078,101 +6086,149 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Superseded** 2026-12-23 by D-926: the total is not capped; assets load as they are needed.
 
-### D-903 · 2026-12-22 · open · Clips play in place; the controller moves the body
+### D-903 · 2026-12-22 · holds · Clips play in place; the controller moves the body
 
 **Question** (P-051, section 4; the brief asks for an explicit choice between root motion and in place). In tab-target combat the rules place a fighter, and a lunge that moved its body would change who is in reach. The import strips horizontal travel and stores each clip's own speed, from which the playback rate follows. The price is foot sliding, which a test measures for each clip (limit 100 mm a step). **Recommendation.** In place.
 
-### D-904 · 2026-12-22 · open · Nornir poses its characters with its own headless code
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-904 · 2026-12-22 · holds · Nornir poses its characters with its own headless code
 
 **Question** (P-051, section 3). three's `AnimationMixer` has no phase-synced blend space, no inertialized entry and no IK, and Rule 6 keeps three out of `game`. The pose core is about a dozen small modules on flat arrays, tested in Node; its poses match the mixer's within 0.5 mm. **Recommendation.** Keep it.
 
-### D-905 · 2026-12-22 · open · The engine draws a game's meshes through `EntityLayer` and `entityMaterial`
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-905 · 2026-12-22 · holds · The engine draws a game's meshes through `EntityLayer` and `entityMaterial`
 
 **Question** (P-051; P-047's `EntityLayer`). The hook puts rigid and skinned meshes in the world's sun, sky, shadows, tunnels and fog, through `@nickelm/wanderglobe/render`. It touches shared material code in one place: the light inside a tunnel (`indoorDiffuse`) moved from the tunnel layer into a function both call, with the shader's output unchanged to the byte. **Recommendation.** Keep; the art loop's materials are otherwise as they were.
 
-### D-906 · 2026-12-22 · open · The packs' athletic bodies are slimmed to a regular build
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-906 · 2026-12-22 · holds · The packs' athletic bodies are slimmed to a regular build
 
 **Question** (WP-2.146). The free edition has two muscular bodies, and the pack's outfits do not fit them: skin shows through. The import slims each body until it lies under the clothes and keeps the heavy shape as the far end of one morph, `build`, which the clothes share. **Recommendation.** Keep. A paid edition with regular and teen bodies would replace this step without changing the format.
 
-### D-907 · 2026-12-22 · open · One bind pose per body frame, and clips laid on it at load
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-907 · 2026-12-22 · holds · One bind pose per body frame, and clips laid on it at load
 
 **Question** (WP-2.146). The packs share one skeleton but five rest poses, up to 18° apart. Every mesh is bound again to one pose per frame (masculine, feminine). Clips stay on the library's rig in the file; at load the hips and steps scale with the leg and the legs and two-handed grips are solved again. Copying rotations alone slid a standing foot by up to 157 mm a step. **Recommendation.** Keep.
 
-### D-908 · 2026-12-22 · open · Dyes are read from a mask of four corners
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-908 · 2026-12-22 · holds · Dyes are read from a mask of four corners
 
 **Question** (WP-2.146). A texel's green and blue channels name one of four dyes (primary, secondary, metal, accent) and its red channel the painted light and shade over it. All sets are 1024 × 1024, so they stack in one array and a character draws in one call. It replaces P-051's first idea, dye indices per vertex, because the packs' painting changes dye inside a triangle. **Recommendation.** Keep. Roughness is not stored; the metal dye gets its own response in the shader.
 
-### D-909 · 2026-12-22 · open · The parts no pack has are Nornir's own, from specs
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-909 · 2026-12-22 · holds · The parts no pack has are Nornir's own, from specs
 
 **Question** (P-051, section 7; Niklas, 2026-12-22: "we may need to extend them ourselves. New weapons, parts, etc."). 78 rigid parts of weapons and shields and 21 garments (plate, mail, robe, cloak and others) are built from JSON specs, the garments as wraps on the fitted body with its bone weights. A glTF file on the universal skeleton is a third way in. **Recommendation.** Keep, and judge the garments beside the packs' in the gallery.
 
-### D-910 · 2026-12-22 · open · The missing clips are posed in code
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-910 · 2026-12-22 · holds · The missing clips are posed in code
 
 **Question** (WP-2.146). The free libraries have no sidestep, backpedal, turn in place, bow, staff, two-handed stance, stun, draw or sheathe. The sidesteps and backpedal are derived from the forward clips; the others are keyed poses in `authored.ts`. No role is empty; five borrow another's clip. **Recommendation.** Ship them, and replace a clip when a CC0 one on this rig turns up.
 
-### D-911 · 2026-12-22 · open · Cloaks and robes are skinned, not simulated
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-911 · 2026-12-22 · holds · Cloaks and robes are skinned, not simulated
 
 **Question** (WP-2.146). Cloth follows the thighs by weights. In a sprint a calf passes through a cloak, and on a lying figure the cloth stands stiff. **Recommendation.** Accept it for the slice. The next step, if it disturbs in play, is a few helper bones swung by springs, not cloth.
 
-### D-912 · 2026-12-23 · open · A character is one merged mesh with one shared material
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-912 · 2026-12-23 · holds · A character is one merged mesh with one shared material
 
 **Question** (WP-2.147). Body, hair, clothes and held items merge into one skinned mesh per level of detail, in a worker (about 8 to 13 ms). Held items ride on extra entries of the bone palette, so drawing and sheathing moves a matrix. A character costs one draw and one in the shadow pass; a dye change rebuilds nothing. In Node 31 equipped characters take about 0.9 ms of CPU a frame. **Recommendation.** Keep.
 
-### D-913 · 2026-12-23 · open · Where garments poke through each other, the outer one is drawn
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-913 · 2026-12-23 · holds · Where garments poke through each other, the outer one is drawn
 
 **Question** (WP-2.147). Garments of different sets were not cut for each other. Each piece has a rank and the material draws it 8 mm per rank nearer to the eye, so an outer piece hides what pokes through it. The meshes still cross. **Recommendation.** Keep, and recut a garment only where this falls short in play.
 
-### D-914 · 2026-12-23 · open · A touch screen loads the textures at half size
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-914 · 2026-12-23 · holds · A touch screen loads the textures at half size
 
 **Question** (WP-2.147). The ten texture sets take 70 MB on the GPU on a desktop. On a touch screen the masks load at 512² and the sets take 28 MB, by calculation. The decoded pixels stay in the page's memory too (52 and 21 MB). **Recommendation.** Keep, measure on the iPhone, and release the decoded pixels if memory is tight there.
 
-### D-915 · 2026-12-23 · open · Face variants are one smooth field over the head
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-915 · 2026-12-23 · holds · Face variants are one smooth field over the head
 
 **Question** (WP-2.147). The free packs have one face per body. Nine shapes and a set of sliders displace the head by one bounded field, which also moves eyes, brows, hair, beard and headgear, so they stay together and nothing is downloaded. **Recommendation.** Keep.
 
-### D-916 · 2026-12-23 · open · Four human-like peoples and the troll stand in until the history makes its own
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-916 · 2026-12-23 · holds · Four human-like peoples and the troll stand in until the history makes its own
 
 **Question** (WP-2.147). Lowland (1.50 to 2.00 m), Hill (1.20 to 1.50 m, broad), Forest (1.85 to 2.25 m, slender), River (0.95 to 1.25 m, with grown proportions and faces). Each has typical hair, face and eyes, never a skin color; every skin palette spans the whole range. The names are placeholders. **Recommendation.** Keep them as data until phase 3 writes peoples; Niklas confirms the statures.
 
-### D-917 · 2026-12-23 · open · The troll has a body of its own and wears one vest
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended, and the peoples get names. (Niklas, the same day: "We are going for Norse mythology. Hill people should be dvärg and dvärgar, elves are alv and Alves (plural), troll is correct (no orc in Norse, just trolls), and vätte/vättar (gnomes). Monsters should be Norse too.") The hill people are dvärgar, the forest people alver, the river people vättar and the troll stays; the plural of alv is written alver, as Swedish has it beside dvärgar and vättar. The lowland people, which he did not name, are called humans until he says otherwise. The ids are `human`, `dvarg`, `alv`, `vatte` and `troll`; a character kept under a former id is taken over. There are no orcs. What the turn to Norse mythology means for the monsters, the story and the design document is in `apps/nornir/docs/proposals/norse-mythology.md`.
+
+### D-917 · 2026-12-23 · holds · The troll has a body of its own and wears one vest
 
 **Question** (WP-2.147; the brief asks for a folklore-inspired troll in the spirit of John Bauer). A stretched human body did not read as a troll, so its body, hair, kilt, moss, ferns and tail are modeled in code, on the masculine rig only; no picture was copied. It holds weapons at 1.6 times their size and wears a vest cut for it; every other garment is closed to it. **Recommendation.** Keep; more garments for it later, within D-902's budget.
 
-### D-918 · 2026-12-23 · open · A troll moves at 0.8 of a man's speed; the small peoples keep his
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-918 · 2026-12-23 · holds · A troll moves at 0.8 of a man's speed; the small peoples keep his
 
 **Question** (WP-2.148). The brief asks for a slow troll. It walks at 2.0 and runs at 7.2 m/s, starts and stops more slowly, jumps lower and steps higher, with a capsule and a camera of its size. The hill people keep 2.5 and 9 m/s, and the river people 0.95 of them, so that a small people is no handicap. A body of a man's size keeps WP-2.122's numbers exactly. **Recommendation.** Keep, and judge it in play.
 
-### D-919 · 2026-12-23 · open · The first walk goes through the creator, and C reopens it
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-919 · 2026-12-23 · holds · The first walk goes through the creator, and C reopens it
 
 **Question** (WP-2.147). One click takes the default adventurer. The player has one current character, kept beside the saves, and every save holds a copy; loading a save makes its character the current one. `?dev`, `?goto` and `?bench` go straight in. **Recommendation.** Keep for the shell. Once there is a game, C should change looks at a chosen place only, with the people fixed.
 
-### D-920 · 2026-12-23 · open · Starting clothes are fixed sets in the player's dyes
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-920 · 2026-12-23 · holds · Starting clothes are fixed sets in the player's dyes
 
 **Question** (WP-2.147). Traveling clothes, long cloak, work clothes, hunting leathers, robe, old mail, and a vest for the troll, not draws of the gear generator. The default wears a short mantle, because a long cloak hides the legs from the camera. **Recommendation.** Keep; generated gear is for finds.
 
-### D-921 · 2026-12-23 · open · Between a walk and a run the nearer clip plays faster or slower
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-921 · 2026-12-23 · holds · Between a walk and a run the nearer clip plays faster or slower
 
 **Question** (WP-2.148). The game walks at 2.5 m/s, between the library's walk (1.1) and jog (6.5). A mix of the two has no steady footfall and looks like a crouch. A brisk walk made in code fills the gap, and in between the nearer clip changes its rate. The head is held up at run time, since the clips look 13 to 28° down. A man's foot slides 7 mm a step at a walk and 21 mm at a run. **Recommendation.** Keep.
 
-### D-922 · 2026-12-23 · open · The chase camera aims 0.3 m lower for the player's figure
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-922 · 2026-12-23 · holds · The chase camera aims 0.3 m lower for the player's figure
 
 **Question** (WP-2.148). With the engine's walker rig the feet were off the screen. The figure's rig aims 0.3 m lower; the engine's rig is unchanged. It alters a framing that Niklas signed off. **Recommendation.** Keep; `AIM_DOWN` in `apps/nornir/src/app/character/playerBody.ts` undoes it.
 
-### D-923 · 2026-12-23 · open · The character's material adds the light the ground throws back
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-923 · 2026-12-23 · holds · The character's material adds the light the ground throws back
 
 **Question** (WP-2.147). In the engine's light for figures a character seen against the sun is a black silhouette. The character's material, in Nornir, adds light from the ground that dims with the sky and stays out of tunnels. The art loop's code is untouched. **Recommendation.** Keep, and offer it to the art loop for the engine's figures.
 
-### D-924 · 2026-12-23 · open · Nornir's tools need the engine's world scene to film the game
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-924 · 2026-12-23 · holds · Nornir's tools need the engine's world scene to film the game
 
 **Question** (WP-2.148). The world view does not draw in Chromium on a machine without a GPU: its GPU process grows past 9 GB. The game was filmed on Dawn with a tool that imports the engine's bench scene by path, which Rule 16 refuses, so it is not in the repository. **Recommendation.** A small package on the world track: a testing entry that opens a world headless, and `--disable-gpu-watchdog` in `launch.mjs` for the software driver.
 
-### D-925 · 2026-12-23 · open · How a player sees the character on a moonless night
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-925 · 2026-12-23 · holds · How a player sees the character on a moonless night
 
 **Question** (WP-2.147). Without a moon the ground, the rocks and the character are black alike. That is the engine's light. **Recommendation.** A lantern at the belt, or a faint light round the player, decided together with the engine's night.
+
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
 
 ### D-926 · 2026-12-23 · holds · Nornir's assets have no cap on their total; they load as they are needed
 
 **Decision** (Niklas, 2026-12-23: "As for the asset budget, we should not be restricted. Surely we can load assets as they are needed? And this is all needed."). The 10 MB of D-714 and the 7.9 MB of D-902 no longer limit what the repository holds. What counts is what a page fetches before it can show something, and what it keeps on the GPU. **Today** the first character on a page fetches all of `apps/nornir/assets/characters/` (7.6 MB) at once: both bodies, every garment, clip and texture set. The page's start does not wait for it. **To build** (WP-2.150): the garments, texture sets and clips split into files that load when a character first wears or plays them, with the manifest, the bodies and the locomotion clips first. Until that is in, the two limits in `tests/characterAssets.test.ts` stay as a guard on the single download; they go in the commit that brings the loader, which measures the first download and the GPU memory instead.
+
+**Built** 2026-12-23 (WP-2.150's handover): a first character fetches 1.6 MB, and each further piece comes when it is worn or played. The two limits are gone; tests hold the first download under 1.65 MB and the textures under 42 MB for one character and 70 for 31.
 
 ### D-927 · 2026-12-23 · holds · Cloaks swing on six helper bones, without a cloth simulation
 
@@ -6226,7 +6282,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Question** (WP-2.149). A sitting or fallen figure is partly below the picture's edge. The camera is signed off, so it is unchanged. **Recommendation.** Ease its pivot down with the hips while the figure sits, lies or has fallen.
 
-**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. To build: the pivot goes down with the hips.
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. **Built** 2026-12-23: `PlayerFigure.eye`, for both views.
 
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 
@@ -6369,3 +6425,161 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 ### D-959 · 2026-12-23 · holds · Organic means natural or larger than life, and the terrain is epic
 
 **Decided** 2026-12-23, at WP-2.15a's sign-off (Niklas: "Terrain looks good: organic means it should look natural (or larger than life). Remember to go for epic and spectacular terrain with high interest per square unit."). This reads his earlier rule ("all needs to be smooth and organic", 2026-12-19): smooth and organic asks for natural forms without ragged or gridded detail; it does not ask for gentle or low ones. Every terrain package from here on is judged by three things: the forms look natural, they are bold enough to be seen from afar, and a walker meets them often. Where a size or a density is a free choice, the larger one that still looks natural is the default, within the frame's budget.
+
+## Decisions on P-053, the naming system
+
+Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs/proposals/naming.md`). The brief decided D-972 to D-978; Niklas accepted the recommendations on the rest, D-979 to D-992, the same day. No code has changed.
+
+### D-972 · 2026-12-23 · holds · Every generated name has provenance
+
+**Decision** (Niklas, 2026-12-23). Every generated name has provenance: a language, an era, a meaning, and the entity it names. Names are never random syllables. The naming system is the foundation for places, people, factions, items and mobs. **Consequences** (P-053). A gloss is licensed by a fact of the world or an event of the record when the name is given, and a build check holds it. The syllable generators (`world/names/` in the engine, `phonemeNameSource` in Nornir) name nothing in the finished game; what happens to the engine's defaults is D-980.
+
+### D-973 · 2026-12-23 · holds · Names come from generated languages that descend from common ancestors
+
+**Decision** (Niklas, 2026-12-23). Each language has a sound inventory, syllable rules, stress, spelling conventions and a lexicon of morphemes with meanings; a grammar of compounds and modifiers, so that a name decomposes into its gloss ("Kessmoor" = stone + marsh); and a place in a family. The historian splits languages from a common ancestor and applies sound changes over time, so neighboring cultures sound related and old ruins carry archaic forms. **Consequences** (P-053, Section 1). Extends D-062, whose roots and affixes become a lexicon and whose "few flavors per world" become families (their number is D-990). No language model takes part (D-056).
+
+### D-974 · 2026-12-23 · holds · Mythic palettes describe sound and theme, never gods, heroes or stories
+
+**Decision** (Niklas, 2026-12-23). Cultures draw on palettes of themes, motifs and sound patterns: Norse as the core of the home continent; related northern and old European traditions (Finnish, Celtic, Slavic, Baltic) for its neighbors; broader inspirations for distant continents, with strangeness growing with distance. A palette never copies a god, hero or story, and living traditions are drawn on through landscape and general themes, not sacred figures. **Consequences** (P-053, Section 2). The tone rule holds: names rhyme with Earth and never quote it. Each palette's file names its sources and its exclusions, which the filters read. How distance is measured is D-981.
+
+### D-975 · 2026-12-23 · holds · Name types and their patterns
+
+**Decision** (Niklas, 2026-12-23). Places are named by feature type (settlements, rivers, mountains, passes, forests, ruins), with English glosses for zones and landmarks ("the Ashen Ford"). People have given names, patronymics or matronymics where the culture uses them, clan and dynasty names, and epithets earned from chronicle events. Factions, realms, religions, ships and buildings have patterns of their own. Items scale by rarity, from plain descriptions to artifact names tied to chronicle events and makers. Wildlife is named by type and biome ("frost-maned wolf"), and rare named mobs come from chronicle events. **Consequences** (P-053, Section 3). The rarity patterns of `itemName` (P-051) stay; their proper names become references to recorded makers, places and deeds.
+
+### D-976 · 2026-12-23 · holds · Every name passes filters
+
+**Decision** (Niklas, 2026-12-23). Names pass checks of pronounceability and length and are unique within a region. An offensive-word filter covers several real languages, near-misses included. No name is a real person's name, a trademark, or the name of an existing game, a franchise or one of its characters. **Consequences** (P-053, Section 4). Filters run on roots, on words, on the full text and after each sound law. The filter lowers the risk and gives no legal clearance; names Niklas publishes under need a search by a person. Strictness on given names is D-986, the lists' sources D-988.
+
+### D-977 · 2026-12-23 · holds · One deterministic naming service, with provenance stored for every name
+
+**Decision** (Niklas, 2026-12-23). The historian, the director and the generators ask one deterministic service for a name, giving the entity, its culture, era and type and optionally a meaning, and receive the name with its gloss, language, morphemes and provenance. Names are stored with their provenance, so that any name can be inspected in the game. A name viewer and automated checks (distinctness between cultures, filter coverage, determinism) verify it. **Consequences** (P-053, Sections 5 and 6). Two calls: `coin` registers a name and holds its uniqueness; `derive` is a pure function of the entity's key, because an unseen adventurer's name may not depend on who was searched before (D-161).
+
+### D-978 · 2026-12-23 · holds · The naming packages open phase 3, before the culture layer
+
+**Decision** (Niklas, 2026-12-23). The naming system's work packages stand at the start of phase 3, before the historian's culture layer. **Consequences** (P-053). P-053.1 to P-053.6 run on the game track in order, and P-053.7 on the world track beside them (D-812); they take `WP-3.<n>` ids when the phase opens (D-157). Until the culture layer exists they run on a stand-in history over a real seed. Amends D-165, which calls the population prototype the first package of phase 3: it follows the naming packages and still precedes all other adventurer work.
+
+### D-979 · 2026-12-23 · holds · Where the naming system lives
+
+**Question.** Which workspace and which layer? **Today.** The engine has a syllable generator inside `world`; Nornir has a second one in `game/items/`; `history` is empty. **Options.** (a) A layer of its own in Nornir, `apps/nornir/src/naming/`, headless, below `history`, importing only `@nickelm/wanderglobe/core`. (b) Inside `history`, where `game` may import it too. (c) In the engine, for any game on this world. **Recommendation.** (a). The palettes are this game's taste, which fails the test for the engine (Rule 16), and items and mobs need names without needing the history. It adds one lint block and one line to `CLAUDE.md`'s layer stack.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-980 · 2026-12-23 · holds · The engine's default names stay, and the game's names lie over them
+
+**Question.** The world's names sit in the frozen graph (D-601, D-680), are made of syllables, and often end in real morphemes: 5,147 of seed 1983's 14,811 settlements end in _-by_, _-stad_, _-dal_, _-ness_, _-berg_ or the like. What does the game do with them? **Options.** (a) The historian names every named thing, and the map, the HUD, the places list and the settlement planner read an overlay by entity with the engine's name as the fallback; the graph and its digests do not move. (b) The historian writes into the graph's name arrays. (c) The engine's generator gains languages. **Recommendation.** (a), as the world-track package P-053.7. (b) mutates the contract's data; (c) puts the game's palettes into the engine. Whether the engine's own endings should be cleaned up is a separate, later change to the contract.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-981 · 2026-12-23 · holds · Home is a seat, and strangeness grows with travel from it
+
+**Question.** D-974 keys palettes to the home continent, its neighbors and distant continents. On seeds 1983 and 7 one landmass holds about 99% and 93% of the land, so nearly the whole world would be Norse; and the start is chosen by the director in phase 4, after the culture layer needs to know what home is. **Options.** (a) By continent, as worded. (b) Rings by travel distance from a home seat over roads and sea lanes, cut by share of the world's people (30, 30, 25 and 15%), a sea crossing moving a people out one ring; the seat picked by a seeded rule when history opens, and the director prefers a start in ring 0. (c) No gradient. **Recommendation.** (b): every seed then has a Norse core, neighbors and a far end, and where there are several continents it agrees with (a).
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-982 · 2026-12-23 · holds · Echo morphemes on the home continent
+
+**Question.** Should any morpheme resemble a real word, as _-moor_ in "Kessmoor" does? **Options.** (a) All roots coined. (b) About 30 hand-written landscape and settlement morphemes in the home languages that rhyme with Germanic words without copying them, fading out by ring 2, each reviewed by Niklas. (c) Real morphemes, as today's flavors use. **Recommendation.** (b): a player can guess at a meaning where the game begins, and learns to do without where it grows strange. (c) breaks the tone rule.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-983 · 2026-12-23 · holds · How much of the languages the player sees
+
+**Question.** What reaches the player beyond the names? **Options.** (a) Nothing. (b) A gloss and the provenance on inspection. (c) A glossary that fills as the player meets a morpheme again and again. (d) Languages as a skill with effects in the game. **Recommendation.** (b) from the start and (c) in phase 6; (d) needs a proposal of its own.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-984 · 2026-12-23 · holds · How translated and native names are shown together
+
+**Question.** "The Ashen Ford" and "Askress" are one place. Which does the map show? **Options.** (a) One label at a time, chosen by type: native for settlements, people, rivers and ruins, English for zones, landmarks, passes on main roads and legendary deeds; the other on inspection, and both once, large and small, on a first visit. (b) Both always. (c) Native everywhere, with a toggle. **Recommendation.** (a): labels stay short, and the split tells the player which names are places to go and which are places people live.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-985 · 2026-12-23 · holds · ASCII spelling first
+
+**Question.** Do languages use letters with diacritics? **Today.** The label atlas holds printable ASCII and three symbols (`CHARSET`, `fontAtlas.ts`), and `flavors.ts` keeps names to ASCII for that reason. **Recommendation.** ASCII first. Spelling is a map of its own in each language, so an accented form can follow with a larger atlas, a search that ignores accents, and no change to any language.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-986 · 2026-12-23 · holds · How strict "no real person names" is
+
+**Question.** D-976 bars real-world person names. Taken literally that rejects most short, pleasant names, among them _Maren_, which P-027 uses as an example. **Options.** (a) Every given name and surname on the lists of the major languages. (b) Common names only. (c) Famous people's full names only. **Recommendation.** (a), with the cost measured in P-053.2; where a language loses more than half of its short names, (b) for that language.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-987 · 2026-12-23 · holds · Scopes of uniqueness
+
+**Question.** Within what region is a name unique (D-976)? **Recommendation.** By type: the world for continents, oceans, realms, cities and legendary items; the continent and its neighbors by sea for zones, towns, ranges and rivers; 100 km for villages and hamlets (about 500 settlements on seed 1983), which also differ by two letters or more within one zone; the realm for rulers. Other people may share a name, and patronymics tell them apart. A colliding village takes a qualifier (Upper, Old, a river's name).
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-988 · 2026-12-23 · holds · The filter lists' sources and licenses
+
+**Question.** Where do the lists come from? D-698 allows Nornir CC0 assets. **Recommendation.** For offensive words, the _List of Dirty, Naughty, Obscene, and Otherwise Bad Words_ (28 languages, CC BY 4.0), extended by hand, as a named exception to D-698 with its attribution in a provenance file. For places, given names, surnames, figures of myth, games, franchises and characters, a dated snapshot of Wikidata (CC0), built once by a tool and never fetched at run time. Brands by hand. All lists are stored encoded. Cloud sessions cannot reach Wikidata under today's network policy, so the snapshot is made on Niklas's machine or after he allows the host.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-989 · 2026-12-23 · holds · What happens to a name when its place changes hands
+
+**Question.** D-973 has languages change; what do names do? **Recommendation.** A living name wears down with its language, and a name on an abandoned place stops at the day it was left. A takeover adopts, translates, reinterprets or replaces the name, weighted by how it happened (trade, a bilingual period, conquest); rivers and mountains keep theirs longest. A sound law that would make a name offensive replaces the word instead, recorded as taboo avoidance. Every earlier name stays in the entity's history.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-990 · 2026-12-23 · holds · How many languages a world has
+
+**Question.** D-062 has a few flavors per world; families and rings need more. **Recommendation.** Three to five families with eight to fourteen living languages, plus the dead stages that ruins need; tuned on P-053.3's distinctness check, since more languages are worth having only while a listener can tell them apart.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-991 · 2026-12-23 · holds · The far rings' inspirations
+
+**Question** (P-053, open question 5). D-974 leaves the broader inspirations open. What do rings 2 and 3 of D-981 draw on? **Recommendation.** Ring 2 on cultures of the ancient Mediterranean, Anatolia and the steppe; ring 3 on typology alone, with no single tradition behind it. D-974's limits hold for both: sound and theme, never gods, heroes or stories. The palettes themselves are read by Niklas in P-053.3.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-992 · 2026-12-23 · holds · Names stand still during play and shift in a new age
+
+**Question** (P-053, open questions 9 and 10). Do languages keep changing while the player plays, and do cultures have scripts of their own? **Recommendation.** Sound laws do not run within a game; a new age (D-212) runs them again over its centuries. A place may still be renamed by an event in play. Scripts on gates and gravestones are a visual question and stay parked.
+
+**Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-960 · 2026-12-23 · holds · The rock decides where a big form stands, drama decides how large
+
+**Question** (P-052). D-415 asks for no thumb on the scale; D-406 and D-959 ask for drama. How do both hold? **Recommendation.** A form stands only where its rock, climate and relief would make one; once it stands, its size is the largest that still looks natural. Five conditions keep it from reading as a placed object: a cause in sight, company (countries of forms 5 to 20 km across, none outside), no twins, a foot of rubble, and calm room between the countries.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-961 · 2026-12-23 · holds · Boldness is measured beside interest
+
+**Question** (P-052). The interest metric counts how often something comes into view and not how large it is. **Recommendation.** A second reading along the same roads: the skyline's angle within 3 km, the relief within 1 and 3 km, and slopes and walls within 1 km. Today, over 40 zones on five seeds, a wall is near in 0.1% of places. WP-2.155's targets hold inside a country of forms; there is none outside one.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-962 · 2026-12-23 · holds · The epic terrain comes right after the paths up the slopes
+
+**Question** (P-052). Where do the big forms go in the world track's order? **Recommendation.** WP-2.155, WP-2.156 and WP-2.72 after WP-2.124 and the small WP-2.154, ahead of WP-2.151 and WP-2.15b; then WP-2.73, WP-2.157 and WP-2.38. WP-2.123 and WP-2.124 keep their place for the game track. The route WP-2.125b freezes must be laid out again by its tool when the ground changes.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-963 · 2026-12-23 · holds · Arches, sea stacks and hoodoos as meshes, after the forms in the ground
+
+**Question** (P-052). D-308 parked rock meshes, and D-406 kept overhangs out for now. **Recommendation.** Reopen them for three kinds in WP-2.157, with the foot sunk into the ground instead of stitched to it (the practical-first rule). Amends D-308 and D-406.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-964 · 2026-12-23 · holds · Big forms stand in the level-6 data, and each package brings its digests
+
+**Question** (P-052). Forms the roads and villages do not know would block them; forms in the data move the contract's height and graph digests. **Recommendation.** In the data, drawn again with true walls by the detail kernel. Each package that adds a kind bumps `GENERATOR_VERSION` and brings the digests to Niklas with before and after; none moves without his approval.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-965 · 2026-12-23 · holds · About one large form in three can be climbed on foot
+
+**Question** (P-052). Walls of 60 to 80° stop a walking body. Are the tops reachable? **Recommendation.** About one in three has a way up that a body can walk.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-966 · 2026-12-23 · holds · The forest opens toward big forms
+
+**Question** (P-052). In the 17 measured zones named forest, woods or jungle, something is in view 9 to 32% of the time. Is an opening a rule of the world or a later tool of the director? **Recommendation.** A rule of the world: along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range (WP-2.156).
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.

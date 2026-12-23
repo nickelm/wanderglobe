@@ -5,16 +5,19 @@
  *     PACKS=<folder of the unpacked packs> npx vitest run \
  *       --config apps/nornir/vitest.tools.config.ts tools/characters/rigid.preview.ts
  *
- * Writes assets/characters/rigid.glb, assets/characters/textures/nornir.{mask,surface}.webp and
- * tools/out/characters/rigid.json (the manifest's rigid meshes, parts, sockets and texture set).
+ * Writes a GLB for each family of parts and the texture set `nornir`, for `manifestWrite.ts` to put
+ * into the assets, and tools/out/characters/rigid.json (the manifest's rigid meshes, parts, sockets
+ * and texture set).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DYE_CHANNELS, ITEM_TYPES } from '../../src/game/items';
 import type { Part } from '../../src/game/items';
-import type { RigidMesh, TextureSet } from '../../src/game/character/manifest';
+import type { TextureSet } from '../../src/game/character/manifest';
 import { assembleItem } from '../../src/game/character/assembly';
+import { emptyWork, OUT, rigidFile, workFile } from './files';
+import type { RigidRecord } from './files';
 import { packRigids } from './rigidProps';
 import { boundsOf, triangleCount, writeRigidGlb } from './rigidMesh';
 import type { RigidGeometry } from './rigidMesh';
@@ -24,12 +27,10 @@ import { readSpecs } from './spec';
 import { buildPart, channelsOf, jointsOf } from './specBuild';
 import { paintSheet, writeSheet } from './specTexture';
 
-const root = join(import.meta.dirname, '..', '..');
-const assets = join(root, 'assets', 'characters');
-const out = join(root, 'tools', 'out', 'characters', 'rigid.json');
+const out = join(OUT, 'rigid.json');
 
 /** The parts a part made for some outlines alone goes with; undefined where it goes with all. */
-function facesOf(p: Part, parts: readonly Part[], rigid: readonly RigidMesh[]) {
+function facesOf(p: Part, parts: readonly Part[], rigid: readonly RigidRecord[]) {
   const shapes = rigid.filter((m) => m.part === p.id).map((m) => m.shape);
   if (shapes.includes(undefined)) return undefined;
   const under = parts
@@ -44,10 +45,13 @@ describe('rigid parts', () => {
   it('builds the parts, the sheet and the sockets', async () => {
     const packs = packsFolder();
     const library = readSpecs();
-    const rigid: RigidMesh[] = [];
+    const rigid: RigidRecord[] = [];
     const parts: Part[] = [];
     const meshes: { name: string; geometry: RigidGeometry }[] = [];
-    const add = (record: Omit<RigidMesh, 'triangles' | 'min' | 'max'>, levels: RigidGeometry[]) => {
+    const add = (
+      record: Omit<RigidRecord, 'triangles' | 'min' | 'max'>,
+      levels: RigidGeometry[],
+    ) => {
       rigid.push({ ...record, triangles: levels.map(triangleCount), ...boundsOf(levels[0]) });
       levels.forEach((geometry, i) =>
         meshes.push({ name: i === 0 ? record.id : `${record.id}.lod${i}`, geometry }),
@@ -76,7 +80,7 @@ describe('rigid parts', () => {
           [buildPart(spec, library, 0, shape), buildPart(spec, library, 1, shape)],
         );
     }
-    for (const p of await packRigids(packs, assets)) {
+    for (const p of await packRigids(packs)) {
       parts.push(p.part);
       add(p.mesh, p.levels);
     }
@@ -89,21 +93,21 @@ describe('rigid parts', () => {
       colors: { primary: '#a3a9ae', secondary: '#7b5038', metal: '#94744c', accent: '#c08d47' },
       source: { pack: 'nornir', file: 'apps/nornir/tools/characters/specTexture.ts' },
     };
-    mkdirSync(join(assets, 'textures'), { recursive: true });
-    mkdirSync(dirname(out), { recursive: true });
-    const glb = await writeRigidGlb(meshes);
-    writeFileSync(join(assets, 'rigid.glb'), glb);
-    await writeSheet(paintSheet(), join(assets, texture.mask), join(assets, texture.surface));
+    emptyWork('rigid');
+    let bytes = 0;
+    for (const file of new Set(rigid.map(rigidFile))) {
+      const glb = await writeRigidGlb(meshes.filter((m) => rigidFile({ id: m.name }) === file));
+      writeFileSync(workFile(`rigid/${file.replace('rigid.', '')}.glb`), glb);
+      bytes += glb.length;
+    }
+    await writeSheet(paintSheet(), workFile(texture.mask), workFile(texture.surface));
     writeFileSync(
       out,
       JSON.stringify({ rigid, parts, sockets, textures: [texture] }, null, 1) + '\n',
     );
 
     for (const m of rigid) console.log(m.id.padEnd(30), m.triangles.join(' / '));
-    console.log(
-      `${rigid.length} meshes, ${parts.length} parts, ${(glb.length / 1024).toFixed(0)} KB`,
-    );
-    expect(glb.length).toBeLessThan(0.6e6);
+    console.log(`${rigid.length} meshes, ${parts.length} parts, ${(bytes / 1024).toFixed(0)} KB`);
     for (const type of ITEM_TYPES.filter((t) => t.weaponClass || t.offHandClass)) {
       let ways: Part[][] = [[]];
       for (const slot of type.parts) {

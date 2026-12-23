@@ -6,11 +6,10 @@
  * Env: FRAMES (600 by default), CROWD (30).
  */
 import { it } from 'vitest';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { DyeTable } from '../../src/app/character/dyes';
 import { CharacterFigure } from '../../src/app/character/figure';
 import type { GroundProbe } from '../../src/game/animation';
 import { PEOPLES } from '../../src/game/character/peoples';
+import { bareSurface } from './checksLoad';
 import { cast, openAssets } from './figureStage';
 import type { Cast } from './figureStage';
 
@@ -34,7 +33,7 @@ const ms = (v: number) => v.toFixed(3);
 
 it('times the crowd', async () => {
   const assets = await openAssets('touch');
-  const surface = { material: new MeshBasicNodeMaterial(), dyes: new DyeTable(), dispose() {} };
+  const surface = bareSurface(assets);
   const people = Array.from({ length: CROWD + 1 }, (_, i): Cast => ({
     people: PEOPLES[i % PEOPLES.length].id,
     frame: i % 2 ? 'feminine' : 'masculine',

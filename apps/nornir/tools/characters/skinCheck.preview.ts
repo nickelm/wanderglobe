@@ -22,15 +22,15 @@ import {
 import { BODY_FRAMES } from '../../src/game/character/peoples';
 import { BODY_REGIONS } from '../../src/game/items';
 import type { BodyRegion } from '../../src/game/items';
-import { readClipFile } from './clipsRead';
+import { readAllClips } from './clipsRead';
+import { readManifest } from './files';
 import { TriangleTree } from './fitGeometry';
 import { canonicalRigs, packsFolder } from './rig';
-import { meshesOf, readSkinnedGlb } from './skinGlb';
+import { readFrame } from './skinGlb';
 import { positionsAt, skinMesh, smoothNormals, subMesh, triangleCount, weld } from './skinMesh';
 import type { MeshData } from './skinMesh';
 
 const OUT = join(import.meta.dirname, '../out/characters');
-const ASSETS = join(import.meta.dirname, '../../assets/characters');
 
 /** Clip and share of its length. */
 const POSES: Record<string, readonly [string, number]> = {
@@ -122,10 +122,8 @@ function through(lower: MeshData, upper: MeshData, build: number, matrices: Floa
 
 it('counts what comes through', async () => {
   const rigs = await canonicalRigs(packsFolder());
-  const { clips: records } = JSON.parse(
-    readFileSync(join(import.meta.dirname, 'clipsRecords.json'), 'utf8'),
-  );
-  const file = await readClipFile(join(ASSETS, 'clips.glb'), records);
+  const manifest = readManifest();
+  const file = await readAllClips(manifest);
   const { parts } = JSON.parse(readFileSync(join(OUT, 'skinned.json'), 'utf8')) as {
     parts: { id: string; covers: BodyRegion[] }[];
   };
@@ -133,7 +131,7 @@ it('counts what comes through', async () => {
   const lines: string[] = [];
   for (const frame of BODY_FRAMES) {
     const rig = createRig(rigs[frame]);
-    const meshes = meshesOf(await readSkinnedGlb(join(ASSETS, `${frame}.glb`)));
+    const meshes = await readFrame(manifest, frame);
     const poses = new Map<string, Float64Array>();
     palettes[frame] = {};
     for (const [name, [clip, share]] of Object.entries(POSES)) {

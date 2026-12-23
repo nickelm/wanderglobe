@@ -9,7 +9,15 @@
 import type { Rng } from '@nickelm/wanderglobe/core';
 import { FACE_FEATURES, FACE_SHAPES } from './face';
 import type { Face, FaceFeature } from './face';
-import { BODY_FRAMES, BONE_ROLES, DEFAULT_PEOPLE, PEOPLES, peopleById, SLIDERS } from './peoples';
+import {
+  BODY_FRAMES,
+  BONE_ROLES,
+  DEFAULT_PEOPLE,
+  PEOPLES,
+  peopleById,
+  peopleIdNow,
+  SLIDERS,
+} from './peoples';
 import type {
   BodyFrame,
   BoneRole,
@@ -234,6 +242,10 @@ export function clampAppearance(raw: unknown, people: People, parts?: AvailableP
  * features, and a body base that was never drawn.
  */
 export function upgradeAppearance(raw: unknown): unknown {
+  const { people } = object(raw);
+  // The peoples had placeholders for names once (D-916).
+  if (typeof people === 'string' && peopleIdNow(people) !== people)
+    return upgradeAppearance({ ...object(raw), people: peopleIdNow(people) });
   if (object(raw).version !== 1) return raw;
   const features = Object.fromEntries(FACE_SLIDERS.map((s) => [s, 0]));
   return { ...object(raw), version: APPEARANCE_VERSION, features };

@@ -3,6 +3,7 @@
  * what an item or an appearance may ask for, and where everything came from. The packs are not
  * needed. `tools/characters/README.md` says what each check wants.
  */
+import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempSync,
@@ -56,7 +57,9 @@ import {
   WEAPON_CLASSES,
 } from '../src/game/items';
 import type { Part, Slot } from '../src/game/items';
-import { readClipFile } from '../tools/characters/clipsRead';
+import { clipRecords } from '../src/app/character/clipFile';
+import { readAllClips } from '../tools/characters/clipsRead';
+import { assetFile, readPacked } from '../tools/characters/files';
 import packs from '../tools/characters/packs.json';
 import { packProblems } from '../tools/characters/rig';
 import { meshesOf, readSkinnedGlb } from '../tools/characters/skinGlb';
@@ -71,9 +74,17 @@ const manifest = JSON.parse(
 ) as CharacterManifest;
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-/** Budgets (bytes). All of Nornir's assets stay under 10 MB (D-714). */
-const MB = 1e6;
-const BUDGET = { characters: 7.9 * MB, assets: 10 * MB };
+/** The most a file may weigh (KB): what a character waits for, piece by piece. */
+const MOST: readonly (readonly [RegExp, number])[] = [
+  [/^skins\/body\./, 140],
+  [/^skins\/troll\.masculine/, 230],
+  [/^skins\//, 80],
+  [/^rigid\//, 70],
+  [/^clips\/base/, 150],
+  [/^clips\//, 80],
+  [/^textures\//, 300],
+  [/^manifest/, 200],
+];
 /** The most triangles of a mesh at its levels, by kind. */
 const TRIANGLES: Record<string, readonly number[]> = {
   body: [7500, 2600, 900],
@@ -102,8 +113,6 @@ const filesIn = (folder: string): string[] =>
     .filter((f) => statSync(join(folder, f)).isFile())
     .map((f) => f.replaceAll('\\', '/'))
     .sort();
-const bytesIn = (folder: string) =>
-  filesIn(folder).reduce((sum, f) => sum + statSync(join(folder, f)).size, 0);
 
 interface Skins {
   meshes: Map<string, MeshData>;
@@ -112,12 +121,16 @@ interface Skins {
 const skins = {} as Record<BodyFrame, Skins>;
 beforeAll(async () => {
   for (const frame of BODY_FRAMES) {
-    const doc = await readSkinnedGlb(join(FOLDER, manifest.files.skinned[frame]));
-    const root = doc.getRoot();
-    skins[frame] = {
-      meshes: meshesOf(doc),
-      joints: root.listSkins().map((s) => s.listJoints().map((j) => j.getName())),
-    };
+    const own: Skins = { meshes: new Map(), joints: [] };
+    for (const file of new Set(
+      manifest.skinned.filter((m) => m.frame === frame).map((m) => m.file),
+    )) {
+      const doc = await readSkinnedGlb(assetFile(manifest, file));
+      for (const [id, mesh] of meshesOf(doc)) own.meshes.set(id, mesh);
+      for (const s of doc.getRoot().listSkins())
+        own.joints.push(s.listJoints().map((j) => j.getName()));
+    }
+    skins[frame] = own;
   }
 }, 60_000);
 
@@ -162,17 +175,37 @@ describe('the files', () => {
   it('are those the manifest names, and no others', () => {
     const named = [
       'manifest.json',
-      ...Object.values(manifest.files.skinned),
-      manifest.files.rigid,
-      manifest.files.clips,
+      ...Object.values(manifest.files),
       ...manifest.textures.flatMap((t) => [t.mask, t.surface]),
     ];
     expect(filesIn(FOLDER)).toEqual([...named].sort());
   });
 
-  it('stay within their budgets', () => {
-    expect(bytesIn(FOLDER)).toBeLessThan(BUDGET.characters);
-    expect(bytesIn(ASSETS)).toBeLessThan(BUDGET.assets);
+  it('are small enough each to wait for', () => {
+    for (const f of filesIn(FOLDER)) {
+      const most = MOST.find(([kind]) => kind.test(f))![1];
+      expect(statSync(join(FOLDER, f)).size, f).toBeLessThan(most * 1024);
+    }
+  });
+
+  it('are named by what is in them, so that a browser never keeps an old one', () => {
+    for (const f of filesIn(FOLDER)) {
+      if (f === 'manifest.json') continue;
+      // Of the bytes before they are packed: another gzip packs the same bytes otherwise.
+      const digest = createHash('sha256')
+        .update(readPacked(join(FOLDER, f)))
+        .digest('hex');
+      const own = /\.([0-9a-f]{8,})\./.exec(f)?.[1];
+      expect(own, f).toBeDefined();
+      expect(digest.startsWith(own!), f).toBe(true);
+    }
+  });
+
+  it('say which file holds what', () => {
+    const used = new Set(
+      [...manifest.skinned, ...manifest.rigid, ...clipRecords(manifest)].map((m) => m.file),
+    );
+    expect([...used].sort()).toEqual(Object.keys(manifest.files).sort());
   });
 
   it('have every id once', () => {
@@ -180,7 +213,9 @@ describe('the files', () => {
       const ids = list.map((x) => x.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
-    expect(new Set(manifest.clips.map((c) => c.name)).size).toBe(manifest.clips.length);
+    expect(new Set(clipRecords(manifest).map((c) => c.name)).size).toBe(
+      clipRecords(manifest).length,
+    );
   });
 
   it('hold textures of one size', async () => {
@@ -194,11 +229,14 @@ describe('the files', () => {
   });
 
   it('hold the rigid meshes and their far levels', async () => {
-    const doc = await readSkinnedGlb(join(FOLDER, manifest.files.rigid));
+    const docs = await Promise.all(
+      [...new Set(manifest.rigid.map((m) => m.file))].map((f) =>
+        readSkinnedGlb(assetFile(manifest, f)),
+      ),
+    );
     const triangles = new Map(
-      doc
-        .getRoot()
-        .listNodes()
+      docs
+        .flatMap((doc) => doc.getRoot().listNodes())
         .filter((n) => n.getMesh())
         .map((n) => [
           n.getName(),
@@ -257,7 +295,7 @@ describe.each(BODY_FRAMES)('the skins of the %s frame', (frame) => {
   });
 
   it('have names that three keeps apart, and regions that WebGPU can read', async () => {
-    const doc = await readSkinnedGlb(join(FOLDER, manifest.files.skinned[frame]));
+    const doc = await readSkinnedGlb(assetFile(manifest, `body.${frame}`));
     const nodes = doc.getRoot().listNodes();
     // `GLTFLoader` takes these out of a name.
     const short = nodes.map((n) => n.getName().replace(/[\s[\].:/]/g, ''));
@@ -425,16 +463,19 @@ describe('what a character may ask for', () => {
   });
 
   it('fills every clip role that must be filled', async () => {
-    const file = await readClipFile(join(FOLDER, manifest.files.clips), manifest.clips);
-    expect([...file.clips.keys()].sort()).toEqual(manifest.clips.map((c) => c.name).sort());
+    const file = await readAllClips(manifest);
+    const records = clipRecords(manifest);
+    expect([...file.clips.keys()].sort()).toEqual(records.map((c) => c.name).sort());
     for (const frame of BODY_FRAMES) {
       const rig = createRig(manifest.rigs[frame]);
       const clips = new Map(
         [...file.clips].map(([n, c]) => [n, buildClip(rig, c, { from: file.rig })] as const),
       );
-      const { report } = new ClipSet(rig, clips, manifest.clipTable);
-      expect(report.missing).toEqual([]);
-      expect(report.unknown).toEqual([]);
+      for (const { table } of [{ table: {} }, ...Object.values(manifest.peopleClips)]) {
+        const { report } = new ClipSet(rig, clips, { ...manifest.clipTable, ...table });
+        expect(report.missing).toEqual([]);
+        expect(report.unknown).toEqual([]);
+      }
     }
   });
 
@@ -518,7 +559,7 @@ describe('where it came from', () => {
   });
 
   const used = new Set(
-    [...manifest.textures, ...manifest.skinned, ...manifest.rigid, ...manifest.clips].map(
+    [...manifest.textures, ...manifest.skinned, ...manifest.rigid, ...clipRecords(manifest)].map(
       (x) => x.source.pack,
     ),
   );

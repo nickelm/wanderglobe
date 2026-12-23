@@ -9,7 +9,7 @@
  * arrows change the view.
  *
  * URL switches (`address.ts`): `?view=clip:Walk_Loop` (or `role:`, `state:`, `change:sit>sitUp`,
- * `fight:bow`, `armor:medium.2`, `item:cloak`, `people:troll`); `?people=hill,troll`,
+ * `fight:bow`, `armor:medium.2`, `item:cloak`, `people:troll`); `?people=dvarg,troll`,
  * `?frame=masculine|feminine|both|mixed`, `?build=-1,0,1`, `?outfit=`, `?weapon=`, `?drawn=1`,
  * `?ground=stairs`; `?t=1.5` and `?pause` for a moment, the same at every visit; `?speed=`,
  * `?level=0|1|2`, `?bones`, `?sockets`, `?cam=yaw,pitch,zoom`, `?cycle`. `?bench=31` measures a
@@ -18,8 +18,9 @@
  */
 import './gallery.css';
 import { showFatalError, showWebGpuRequired } from '@nickelm/wanderglobe/render';
-import { loadCharacterAssets } from '../assets';
+import { everyClip, loadCharacterAssets } from '../assets';
 import type { CharacterAssets } from '../assets';
+import type { AnimClip } from '../../../game/animation';
 import { castRow, peopleOf, PLAIN } from './cast';
 import type { CastWish } from './cast';
 import { readAddress, writeAddress } from './address';
@@ -77,8 +78,17 @@ class Gallery {
     private readonly canvas: HTMLCanvasElement,
   ) {
     const { masculine, feminine } = assets.frames;
+    // They came in any order.
+    const { clips, peopleClips } = assets.manifest;
+    const sorted = (library: readonly AnimClip[], records: readonly { name: string }[] = clips) =>
+      records.flatMap((r) => library.find((c) => c.name === r.name) ?? []);
     this.shelf = {
-      clips: { masculine: masculine.library, feminine: feminine.library },
+      own: Object.entries(masculine.own).map(([people, set]) => ({
+        people,
+        set,
+        clips: sorted(masculine.library, peopleClips[people].clips),
+      })),
+      clips: { masculine: sorted(masculine.library), feminine: sorted(feminine.library) },
       sets: { masculine: masculine.clips, feminine: feminine.clips },
     };
     this.groups = viewGroups(this.shelf);
@@ -491,6 +501,8 @@ async function start(): Promise<void> {
     return;
   }
   const assets = await loadCharacterAssets();
+  // Its lists and its views are made from all of them; meshes and textures come with who is shown.
+  await everyClip(assets);
   words.remove();
   const gallery = new Gallery(stage, assets, canvas);
   if (query.has('dev')) {

@@ -1,8 +1,14 @@
-/** The clips of `clips.glb` laid on both rigs (P-051): the slowest part of loading, so a worker's. */
+/** The clips of a file laid on a rig (P-051): the slowest part of loading, so a worker's. */
 import { buildClip, createRig } from '../../game/animation';
 import type { AnimClip, ClipSource, KeyTrack, Rig } from '../../game/animation';
-import type { ClipRecord } from '../../game/character/manifest';
+import type { CharacterManifest, ClipRecord } from '../../game/character/manifest';
 import type { Glb } from './glb';
+
+/** All clips there are, those of single peoples as well. */
+export const clipRecords = (m: CharacterManifest): ClipRecord[] => [
+  ...m.clips,
+  ...Object.values(m.peopleClips).flatMap((p) => p.clips),
+];
 
 export interface ClipFile {
   /** The rig the clips were made on. */

@@ -40,7 +40,7 @@ function wearing(ids: readonly string[]): Equipment {
   return { ...emptyEquipment(), items };
 }
 const plan = (...ids: string[]): CharacterPlan => {
-  const people = peopleById('lowland')!;
+  const people = peopleById('human')!;
   const a = defaultAppearance(people, { ...assets.available, bodies: [{ frame: 'masculine' }] });
   return assets.wardrobe.plan(a, people, wearing(ids));
 };

@@ -3,19 +3,12 @@
  * two hands on a haft on every body, a bow's string and arrow, blows that change, seats and rests,
  * and the order in which an action is done and broken off.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEG, Vec3d, rng } from '@nickelm/wanderglobe/core';
-import { assembleAssets } from '../src/app/character/assets';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { ARROW_MESH } from '../src/app/character/bow';
-import { DyeTable } from '../src/app/character/dyes';
 import { CharacterFigure } from '../src/app/character/figure';
 import type { MeshLibrary } from '../src/app/character/library';
-import { loadFiles } from '../src/app/character/load';
-import { buildCharacter } from '../src/app/character/merge';
 import { ARROW_ENTRY, STRING_ENTRY } from '../src/app/character/plan';
 import { PLAYER_TUNING, PlayerFigure } from '../src/app/character/player';
 import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from '../src/app/input/actions';
@@ -34,8 +27,8 @@ import { defaultPlayer } from '../src/game/character/player';
 import { deriveStyle, generateOutfit, phonemeNameSource, setDrawn } from '../src/game/items';
 import type { Equipment, OffHandClass, WeaponClass } from '../src/game/items';
 import { addProvingDummies, ProvingGround, provingObstacles } from '../src/game/proving';
+import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
-const FILES = join(import.meta.dirname, '../assets/characters');
 const SEED = 1983;
 const DT = 1 / 60;
 const ground = new ProvingGround();
@@ -44,26 +37,10 @@ let assets: CharacterAssets;
 let library: MeshLibrary;
 
 beforeAll(async () => {
-  const files = await loadFiles(
-    {
-      async read(path) {
-        return Uint8Array.from(await readFile(join(FILES, path))).buffer;
-      },
-      decode: (_file, size) => Promise.resolve(new Uint8Array(size * size * 4)),
-    },
-    { mask: 4, surface: 4 },
-  );
-  library = files.library;
-  assets = assembleAssets(files.loaded, 0, (plan) =>
-    Promise.resolve(buildCharacter(plan, library)),
-  );
+  ({ assets, library } = await loadForChecks());
 }, 60_000);
 
-const surface = () => ({
-  material: new MeshBasicNodeMaterial(),
-  dyes: new DyeTable(),
-  dispose() {},
-});
+const surface = () => bareSurface(assets);
 
 async function armed(
   people: string,
@@ -133,7 +110,11 @@ describe('two hands on a haft', () => {
         const f = await armed(id, weapon);
         run(f, 1.5);
         const [l, r] = [palm(f, 'L'), palm(f, 'R')];
-        apart[weapon].push(Math.hypot(...l.map((v, k) => v - r[k])) / f.animator.proportions.scale);
+        // The troll's own clips have the hands where its weapons' grips are.
+        if (!assets.manifest.peopleClips[id])
+          apart[weapon].push(
+            Math.hypot(...l.map((v, k) => v - r[k])) / f.animator.proportions.scale,
+          );
         // As far from the haft's middle as the right hand's own grip has it, which a thick palm
         // holds further out.
         const near = 0.02 + offHaft(f, palm(f, 'R'));
@@ -176,7 +157,7 @@ describe('a bow', () => {
   });
 
   it('is drawn by the hand, let go on the blow, and strung again before the next', async () => {
-    const f = await armed('lowland', 'bow');
+    const f = await armed('human', 'bow');
     run(f, 1.5);
     const count = f.animator.rig.count;
     const at = (entry: number) => (count + entry) * 16;
@@ -249,7 +230,7 @@ describe('a bow', () => {
 
 describe('blows', () => {
   it('never come twice the same way, and an ability has its own', async () => {
-    const f = await armed('lowland', 'oneHanded');
+    const f = await armed('human', 'oneHanded');
     run(f, 0.5);
     const seen: string[] = [];
     for (let i = 0; i < 12; i++) {
@@ -273,7 +254,7 @@ describe('blows', () => {
   });
 
   it('are felt on the side they come from', async () => {
-    const f = await armed('lowland', 'oneHanded');
+    const f = await armed('human', 'oneHanded');
     const from = { front: [0, 1], back: [0, -1], left: [1, 0.2], right: [-1, 0.2] } as const;
     for (const [side, [x, z]] of Object.entries(from)) {
       f.drive.events.push({ type: 'hit', x, z, severity: 1 });
@@ -294,7 +275,7 @@ describe('blows', () => {
     const clip = (f: CharacterFigure) => f.animator.state.actionClip;
     const names = new Set<string | null>();
     for (const off of ['shield', 'focus'] as const) {
-      const f = await armed('lowland', 'oneHanded', 'b', off);
+      const f = await armed('human', 'oneHanded', 'b', off);
       expect(f.drive.offHand).toBe(off);
       run(f, 0.6);
       f.drive.events.push({ type: 'block', on: true });
@@ -309,7 +290,7 @@ describe('blows', () => {
 describe('the real rules', () => {
   it('land a blow in the frame the clip does, at any frame rate', async () => {
     for (const rate of [20, 45, 60, 144]) {
-      const f = await armed('lowland', 'twoHanded');
+      const f = await armed('human', 'twoHanded');
       f.drive.stance = 'relaxed';
       f.drive.drawn = false;
       const combat = new Combat({ seed: SEED, attempt: 1 });
@@ -578,6 +559,27 @@ describe('what comes between', () => {
     }
   });
 
+  it('a blow while the weapon is put away finds it in the hand', async () => {
+    const { p, step, state } = await player();
+    const drive = new CombatDrive({ id: 'player' });
+    const tell = (e: object) => drive.take({ time: 0, id: 'player', ...e } as CombatEvent, p.actor);
+    tell({ type: 'combat', on: true });
+    step(1.5);
+    for (const wait of [0.1, 0.3, 0.5]) {
+      tell({ type: 'combat', on: false });
+      step(wait);
+      expect(state().action, `${wait}`).toBe('sheathe');
+      tell({ type: 'windup', ability: 'attack', duration: 0.4 });
+      step(DT);
+      step(0.3, () => {
+        expect(state().action, `${wait}`).toBe('attack');
+        expect(p.figure!.animator.weaponInHand, `${wait}`).toBe(true);
+      });
+      step(1.5);
+    }
+    p.dispose();
+  });
+
   it('a teleport, or the map, ends it for the clip as well', async () => {
     for (const act of ['gather', 'talk', 'sit'] as const)
       for (const how of ['teleport', 'map']) {
@@ -702,7 +704,7 @@ describe('what comes between', () => {
       ['staff', undefined],
       ['none', undefined],
     ] as const) {
-      const f = await armed('lowland', w as WeaponClass, 'fuzz', off);
+      const f = await armed('human', w as WeaponClass, 'fuzz', off);
       outfits.push(f.equipment);
       f.dispose();
     }
@@ -784,6 +786,32 @@ describe('rests', () => {
       expect(done).toBe(true);
       expect(state().base).toBe('locomotion');
       expect(Math.abs(hips() - stood)).toBeLessThan(0.05);
+      p.dispose();
+    }
+  });
+
+  it('takes the camera down with the hips, and up again', async () => {
+    for (const act of ['sit', 'lie', 'fall'] as const) {
+      const { p, step } = await player();
+      const stood = p.eye;
+      expect(stood).toBe(p.body.eye);
+      let before = stood;
+      let most = 0;
+      const watch = () => {
+        most = Math.max(most, Math.abs(p.eye - before));
+        before = p.eye;
+      };
+      if (act === 'fall') p.actor.events.push({ type: 'death' });
+      else p.act(act);
+      step(3.5, watch);
+      expect(stood - p.eye, act).toBeGreaterThan(0.5);
+      expect(p.eye, act).toBeGreaterThan(0.5);
+      if (act === 'fall') p.actor.events.push({ type: 'revive' });
+      else p.stopAct();
+      step(3.5, watch);
+      expect(p.eye, act).toBeCloseTo(stood, 2);
+      // It goes there; it does not jump.
+      expect(most, act).toBeLessThan(0.05);
       p.dispose();
     }
   });

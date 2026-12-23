@@ -42,7 +42,7 @@ const people = (id: string): People => {
   if (!p) throw new Error(id);
   return p;
 };
-const lowland = people('lowland');
+const human = people('human');
 const troll = people('troll');
 const HEX = /^#[0-9a-f]{6}$/;
 const json = (x: unknown): unknown => JSON.parse(JSON.stringify(x));
@@ -94,24 +94,24 @@ describe('the peoples', () => {
     // The clips' legs are left alone, so its feet stay where they set them.
     for (const role of ['pelvis', 'thigh', 'calf', 'foot'] as const)
       expect(troll.posture[role]).toBeUndefined();
-    // Against a lowland body of the same stature, its arms are longer and its hands larger.
+    // Against a human body of the same stature, its arms are longer and its hands larger.
     const h = (p: People) => toBoneProportions({ ...defaultAppearance(p), height: 2.9 }, p);
-    expect(h(troll).lowerArm.length).toBeGreaterThan(1.2 * h(lowland).lowerArm.length);
-    expect(h(troll).hand.length).toBeGreaterThan(1.3 * h(lowland).hand.length);
+    expect(h(troll).lowerArm.length).toBeGreaterThan(1.2 * h(human).lowerArm.length);
+    expect(h(troll).hand.length).toBeGreaterThan(1.3 * h(human).hand.length);
   });
 });
 
 describe('what is drawn', () => {
   it('is a human-like head and body, or what a people has in their place', () => {
-    const a = { ...defaultAppearance(lowland), facialHair: 'beard' };
-    expect(lookParts(a, lowland).map((l) => l.part)).toEqual([
+    const a = { ...defaultAppearance(human), facialHair: 'beard' };
+    expect(lookParts(a, human).map((l) => l.part)).toEqual([
       'body',
       'eyes',
       'brows',
       'parted',
       'beard',
     ]);
-    expect(lookParts(a, lowland).filter((l) => l.body)).toHaveLength(1);
+    expect(lookParts(a, human).filter((l) => l.body)).toHaveLength(1);
     const own = lookParts(defaultAppearance(troll), troll);
     expect(own.every((l) => l.part.startsWith('troll.'))).toBe(true);
     expect(own.filter((l) => l.body).map((l) => l.part)).toEqual(['troll.body']);
@@ -123,27 +123,25 @@ describe('what is drawn', () => {
 
   it('has the build of the people from one end of the slider to the other', () => {
     const at = (build: number) => {
-      const a = defaultAppearance(people('hill'));
-      return buildShare({ proportions: { ...a.proportions, build } }, people('hill'));
+      const a = defaultAppearance(people('dvarg'));
+      return buildShare({ proportions: { ...a.proportions, build } }, people('dvarg'));
     };
-    expect(at(-1)).toBeCloseTo(people('hill').build.min, 12);
-    expect(at(1)).toBeCloseTo(people('hill').build.max, 12);
+    expect(at(-1)).toBeCloseTo(people('dvarg').build.min, 12);
+    expect(at(1)).toBeCloseTo(people('dvarg').build.max, 12);
   });
 
   it('has a face of the shape, the people and the sliders', () => {
-    const a = defaultAppearance(lowland);
+    const a = defaultAppearance(human);
     const keen = { ...a, face: 'keen' };
-    expect(faceOf(keen, lowland)).not.toEqual(faceOf(a, lowland));
-    expect(faceOf(keen, people('hill')).noseWidth).toBeGreaterThan(
-      faceOf(keen, lowland).noseWidth!,
-    );
+    expect(faceOf(keen, human)).not.toEqual(faceOf(a, human));
+    expect(faceOf(keen, people('dvarg')).noseWidth).toBeGreaterThan(faceOf(keen, human).noseWidth!);
     const long = { ...keen, features: { ...a.features, nose: 1 } };
-    expect(faceOf(long, lowland).nose).toBeGreaterThan(faceOf(keen, lowland).nose!);
+    expect(faceOf(long, human).nose).toBeGreaterThan(faceOf(keen, human).nose!);
     // A slider stays within what a face may do.
     const most = { ...a, face: 'hawk', features: { ...a.features, nose: 1 } };
-    expect(faceOf(most, lowland).nose).toBe(1);
+    expect(faceOf(most, human).nose).toBe(1);
     expect(faceOf(a, troll).head).toBe('troll');
-    expect(faceOf(a, lowland).head).toBeUndefined();
+    expect(faceOf(a, human).head).toBeUndefined();
   });
 });
 
@@ -211,9 +209,9 @@ describe('the clamp and the validation', () => {
       ['\u200b \u200b', DEFAULT_NAME],
       ['x'.repeat(NAME_LENGTH - 1) + ' y', 'x'.repeat(NAME_LENGTH - 1)],
     ]) {
-      const c = clampAppearance({ name: raw }, lowland);
+      const c = clampAppearance({ name: raw }, human);
       expect(c.name).toBe(name);
-      expect(validateAppearance(c, lowland)).toEqual([]);
+      expect(validateAppearance(c, human)).toEqual([]);
     }
   });
 
@@ -224,9 +222,9 @@ describe('the clamp and the validation', () => {
       facialHair: [],
       faces: ['only'],
     };
-    const a = { ...defaultAppearance(lowland), hair: { style: 'topknot', color: '#17120f' } };
-    expect(clampAppearance(a, lowland).hair.style).toBe('topknot');
-    expect(clampAppearance(a, lowland, few)).toMatchObject({
+    const a = { ...defaultAppearance(human), hair: { style: 'topknot', color: '#17120f' } };
+    expect(clampAppearance(a, human).hair.style).toBe('topknot');
+    expect(clampAppearance(a, human, few)).toMatchObject({
       body: { frame: 'feminine' },
       hair: { style: 'curls' },
       facialHair: 'none',
@@ -239,13 +237,32 @@ describe('the clamp and the validation', () => {
     expect(appearanceChoices(troll, few).bodies).toEqual([{ frame: 'masculine' }]);
   });
 
+  it('takes a character over from the peoples’ placeholder names, without a word', () => {
+    for (const [before, now, name, plural] of [
+      ['lowland', 'human', 'Human', 'Humans'],
+      ['hill', 'dvarg', 'Dvärg', 'Dvärgar'],
+      ['forest', 'alv', 'Alv', 'Alver'],
+      ['river', 'vatte', 'Vätte', 'Vättar'],
+    ] as const) {
+      const p = people(now);
+      expect(p).toMatchObject({ name, plural });
+      expect(peopleById(before)).toBe(p);
+      const a = randomAppearance(rng(1983, `appearance/former/${now}`), p);
+      const kept = writeCharacter(a, null);
+      const notes: string[] = [];
+      const old = { ...kept, appearance: { ...kept.appearance, people: before } };
+      expect(readCharacter(old, notes)?.appearance).toEqual(a);
+      expect(notes).toEqual([]);
+    }
+  });
+
   it('takes a record of version 1 over, with its hair, colors and height', () => {
-    const now = { ...defaultAppearance(lowland), height: 1.83, face: 'hawk', name: 'Old' };
+    const now = { ...defaultAppearance(human), height: 1.83, face: 'hawk', name: 'Old' };
     const { features: _none, ...rest } = now;
     const old = { ...rest, version: 1, body: { base: 'superhero', frame: 'feminine' } };
     const up = upgradeAppearance(old);
-    expect(clampAppearance(up, lowland)).toEqual({ ...now, body: { frame: 'feminine' } });
-    expect(validateAppearance(up, lowland)).toEqual([]);
+    expect(clampAppearance(up, human)).toEqual({ ...now, body: { frame: 'feminine' } });
+    expect(validateAppearance(up, human)).toEqual([]);
     expect(upgradeAppearance(now)).toBe(now);
     expect(upgradeAppearance(null)).toBeNull();
     // And through the saved record, without a word to the player.
@@ -258,10 +275,10 @@ describe('the clamp and the validation', () => {
 
   it('takes anything without throwing', () => {
     for (const x of [null, undefined, 7, 'a', [], { body: 3, extras: 'tail', hair: [] }]) {
-      const c = clampAppearance(x, lowland, STANDARD_PARTS);
-      expect(validateAppearance(c, lowland, STANDARD_PARTS)).toEqual([]);
+      const c = clampAppearance(x, human, STANDARD_PARTS);
+      expect(validateAppearance(c, human, STANDARD_PARTS)).toEqual([]);
       expect(c.name).toBe(DEFAULT_NAME);
-      expect(validateAppearance(x, lowland).length).toBeGreaterThan(0);
+      expect(validateAppearance(x, human).length).toBeGreaterThan(0);
     }
   });
 });
@@ -337,20 +354,20 @@ describe('random appearances and the bones', () => {
     expect(draw()).toEqual(draw());
   });
 
-  it('sums by hand to the height, for a mean lowland body', () => {
-    const a = { ...defaultAppearance(lowland), height: 1.8 };
+  it('sums by hand to the height, for a mean human body', () => {
+    const a = { ...defaultAppearance(human), height: 1.8 };
     const sum = Object.values(REFERENCE_MEASURES).reduce((x, y) => x + y, 0);
     expect(sum).toBeCloseTo(1.8, 12);
     for (const role of BONE_ROLES) {
-      expect(toBoneProportions(a, lowland)[role].length).toBeCloseTo(1, 12);
-      expect(toBoneProportions(a, lowland)[role].thickness).toBeCloseTo(1, 12);
+      expect(toBoneProportions(a, human)[role].length).toBeCloseTo(1, 12);
+      expect(toBoneProportions(a, human)[role].thickness).toBeCloseTo(1, 12);
     }
   });
 
   it('moves the proportion a slider names, the height unchanged', () => {
-    const plain = defaultAppearance(lowland);
+    const plain = defaultAppearance(human);
     const at = (s: Partial<typeof plain.proportions>) =>
-      toBoneProportions({ ...plain, proportions: { ...plain.proportions, ...s } }, lowland);
+      toBoneProportions({ ...plain, proportions: { ...plain.proportions, ...s } }, human);
     const mean = at({});
     expect(at({ build: 1 }).spine.thickness).toBeGreaterThan(mean.spine.thickness);
     expect(at({ shoulders: 1 }).clavicle.length).toBeGreaterThan(mean.clavicle.length);
@@ -415,8 +432,8 @@ describe('the character record', () => {
   it('notes a people it does not know, on writing as on reading', () => {
     const notes: string[] = [];
     const rec = writeCharacter({ ...defaultAppearance(), people: 'gone' }, null, notes);
-    expect(rec.appearance.people).toBe('lowland');
-    expect(notes).toEqual(["its character's people is not known; it is of the Lowland people now"]);
+    expect(rec.appearance.people).toBe('human');
+    expect(notes).toEqual(["its character's people is not known; it is one of the Humans now"]);
   });
 
   it('writes a valid record of looks that are none, or of a lookup that throws', () => {

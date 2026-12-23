@@ -50,7 +50,8 @@ export class DyeTable {
     this.free.push(row);
   }
 
-  write(row: number, pieces: readonly PieceDyes[]): void {
+  /** `layerOf` says where a texture set lies in the arrays. */
+  write(row: number, pieces: readonly PieceDyes[], layerOf: (set: string) => number): void {
     let o = row * MAX_PIECES * TEXELS * 4;
     const put = (...v: number[]) => {
       for (const x of v) this.data[o++] = DataUtils.toHalfFloat(x);
@@ -62,7 +63,7 @@ export class DyeTable {
       put(...(trim ? linear(trim.color) : [0, 0, 0]), trim?.treatment.width ?? 0);
       put(
         p.wear,
-        KINDS[p.kind] + KIND_STEP * p.layer,
+        KINDS[p.kind] + KIND_STEP * layerOf(p.set),
         trim?.treatment.repeat ?? 0,
         trim?.metalness ?? 0,
       );

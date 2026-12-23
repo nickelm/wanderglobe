@@ -234,6 +234,8 @@ const MOVES: Record<string, Move> = {
     ],
   ),
   idle: { at: FLAT, keys: () => ({}), from: 1, every: 0.4 },
+  // Long enough for the weight to go to the other leg and back.
+  ease: { at: FLAT, keys: () => ({}), from: 2, every: 3.4, frames: 9, eye: [20, 1.2, 3.4] },
   walk: { at: FLAT, keys: () => go(1, 0, false), from: 1.5, every: 0.08 },
   run: { at: FLAT, keys: () => go(1), from: 1.5, every: 0.06 },
   start: { at: FLAT, keys: (t) => (t > 1 ? go(1) : {}), from: 0.95, every: 0.06 },
@@ -268,10 +270,21 @@ const MOVES: Record<string, Move> = {
   up40: { at: [0, -5, 0], keys: () => go(1, 0, false), from: 1.4, every: 0.12 },
   down40: { at: [0, 6, 180], keys: () => go(1, 0, false), from: 1.4, every: 0.12 },
   stand40: { at: [0, 2.5, 30], keys: () => ({}), from: 1, every: 0.3, frames: 4 },
+  standUp: { at: [0, 2.5, 0], keys: () => ({}), from: 1, every: 0.3, frames: 2 },
+  standAcross: { at: [0, 2.5, 90], keys: () => ({}), from: 1, every: 0.3, frames: 2 },
   across30: { at: [-14.5, 3, 90], keys: () => go(1, 0, false), from: 0.8, every: 0.1 },
   step: { at: [40, -14, 90], keys: () => go(1, 0, false), from: 0.45, every: 0.08 },
   slide: { at: [24, 5, 180], keys: (t) => (t < 0.55 ? go(1) : {}), from: 0.35, every: 0.09 },
   slideBack: { at: [24, 5, 0], keys: (t) => (t < 0.8 ? go(-1) : {}), from: 0.5, every: 0.09 },
+  drown: {
+    at: [40, -55, 90],
+    keys: () => ({}),
+    from: 1.4,
+    every: 0.55,
+    frames: 9,
+    eye: [80, 2.3, 4.6],
+    told: [[1.5, { type: 'death' }]],
+  },
   tread: { at: [40, -55, 90], keys: () => ({}), from: 1.5, every: 0.3, eye: [80, 2.3, 4.6] },
   swim: { at: [42, -55, 270], keys: () => go(1), from: 1.2, every: 0.1, eye: [80, 2.3, 4.6] },
   swimSide: { at: [36, -58, 0], keys: () => go(0, 1), from: 0.7, every: 0.08, eye: [20, 2.3, 4.6] },
@@ -365,14 +378,14 @@ it('films the player', async () => {
     .addScaled(north, -0.5)
     .addScaled(east, -0.4);
   const camera = new PerspectiveCamera(38, W / H, 0.1, 1000);
-  const surface = sceneSurface(assets, sun);
+  const surface = sceneSurface(assets, sun, stage.renderer);
   const basis = new Matrix4();
   const eye = new Vec3d();
   const at = new Vec3d();
   const person = cast(
     assets,
     {
-      people: env.PEOPLE ?? 'lowland',
+      people: env.PEOPLE ?? 'human',
       frame: (env.FRAME ?? 'masculine') as BodyFrame,
       weight: (env.WEIGHT ?? 'leather') as ArmorWeight,
       offHand: (env.OFF ?? 'none') as OffHandClass | 'none',

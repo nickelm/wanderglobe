@@ -20,7 +20,9 @@ const NEXT_ARROW = { pick: 1.18, nock: 1.62 } as const;
 const SITTING = frame(14);
 
 const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
-  'locomotion.idle': 'Idle_Loop',
+  'locomotion.idle': 'Idle_Calm',
+  'locomotion.idleShift': 'Idle_Calm_Shift',
+  'locomotion.alert': 'Idle_Loop',
   'locomotion.walk.forward': 'Walk_Loop',
   'locomotion.walk.back': 'Walk_Back',
   'locomotion.walk.left': 'Walk_Left',
@@ -139,9 +141,9 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
 };
 
 /** The table for a set of clips, the made ones' moments filled in. */
-export function clipTable(clips: readonly DenseClip[]): ClipTable {
+export function clipTable(clips: readonly DenseClip[], table: ClipTable = TABLE): ClipTable {
   const out: ClipTable = {};
-  for (const [role, entry] of Object.entries(TABLE) as [ClipRole, string | ClipMapping][]) {
+  for (const [role, entry] of Object.entries(table) as [ClipRole, string | ClipMapping][]) {
     const m: ClipMapping = typeof entry === 'string' ? { clip: entry } : { ...entry };
     const clip = clips.find((c) => c.name === m.clip) as Partial<MadeClip> | undefined;
     if (!clip) throw new Error(`clipTable: no clip "${m.clip}" for ${role}`);

@@ -13,7 +13,7 @@ import type { CharacterManifest } from '../src/game/character/manifest';
 import { BODY_REGIONS } from '../src/game/items';
 import manifestJson from '../assets/characters/manifest.json';
 import { ownMeshes, readAnyMesh } from '../tools/characters/ownModels';
-import { meshesOf, readSkinnedGlb } from '../tools/characters/skinGlb';
+import { readFrame } from '../tools/characters/skinGlb';
 import { subMesh, vertexCount } from '../tools/characters/skinMesh';
 import type { MeshData } from '../tools/characters/skinMesh';
 
@@ -26,8 +26,7 @@ let body: MeshData;
 let glove: MeshData;
 beforeAll(async () => {
   rig = createRig(manifest.rigs.masculine);
-  const file = join(import.meta.dirname, '../assets/characters', manifest.files.skinned.masculine);
-  body = meshesOf(await readSkinnedGlb(file)).get('body.masculine')!;
+  body = (await readFrame(manifest, 'masculine')).get('body.masculine')!;
   const hands = BODY_REGIONS.indexOf('hands');
   const { position, normal, uv, joints, weights, index } = subMesh(
     body,

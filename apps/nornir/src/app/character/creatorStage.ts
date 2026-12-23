@@ -61,6 +61,8 @@ const BACK = { middle: '#77858c', edge: '#262c31', ground: '#5c6349' } as const;
 export class CreatorStage {
   /** Calls back when the renderer or the character fails, with the reason in words. */
   onProblem: (text: string) => void = () => {};
+  /** Told when the figure goes without a piece that did not come, and when it has it. */
+  onWaiting: (waits: boolean) => void = () => {};
 
   private readonly scene = new Scene();
   private readonly camera: PerspectiveCamera;
@@ -88,6 +90,7 @@ export class CreatorStage {
   private readonly toEye = { x: 0, y: 0.16, z: 1 };
   private wanted: PlayerCharacter | null = null;
   private shown: PlayerCharacter | null = null;
+  private waits = false;
   /** The gear without the hat, which would hide the hair and the ears being picked. */
   private hatless: { of: Equipment; gear: Equipment } | null = null;
   private readonly sizes: ResizeObserver;
@@ -150,10 +153,15 @@ export class CreatorStage {
     if (this.figure) this.bounds(c.appearance.height);
   }
 
-  /** The figure once the assets are there. Resolves when it is on screen. */
+  /** The figure once the assets are there. Resolves when it is on screen; may be called again. */
   async setAssets(assets: CharacterAssets, c: PlayerCharacter): Promise<void> {
-    if (this.figure) return this.show(c);
-    this.surface = sceneSurface(assets, this.key);
+    if (this.figure) {
+      this.show(c);
+      // One that waits for its body, or had it meanwhile.
+      if (!this.ready) await this.figure.setAppearance(c.appearance);
+      return;
+    }
+    this.surface = sceneSurface(assets, this.key, this.renderer);
     const figure = new CharacterFigure(assets, this.surface, {
       appearance: c.appearance,
       equipment: c.equipment,
@@ -161,7 +169,10 @@ export class CreatorStage {
     this.figure = figure;
     this.scene.add(figure.object);
     this.bounds(c.appearance.height);
+    // Left so where its body does not come: `onWaiting` tells when it did after all.
+    this.waits = true;
     await figure.ready;
+    this.waits = false;
     this.settled = false;
   }
 
@@ -390,6 +401,7 @@ export class CreatorStage {
     eyes.lookAt = away < STAGE_TUNING.meets ? this.toEye : null;
     this.gesture(dt);
     figure.update(dt, FINEST);
+    if (figure.waits !== this.waits && this.ready) this.onWaiting((this.waits = figure.waits));
     this.follow(dt);
     this.renderer.render(this.scene, camera);
     this.frames++;

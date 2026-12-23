@@ -1,6 +1,7 @@
 /**
- * Writes the skinned meshes of both body frames (P-051): `assets/characters/<frame>.glb` and the
- * records the manifest takes, `tools/out/characters/skinned.json`.
+ * Writes the skinned meshes of both body frames (P-051), a GLB for each file of `files.ts`, for
+ * `manifestWrite.ts` to put into the assets, and the records the manifest takes,
+ * `tools/out/characters/skinned.json`.
  *
  *   PACKS=<folder> npx vitest run --config apps/nornir/vitest.tools.config.ts \
  *     tools/characters/skinned.preview.ts
@@ -13,9 +14,11 @@ import { it } from 'vitest';
 import { createRig } from '../../src/game/animation';
 import { BODY_FRAMES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
-import type { AssetSource, SkinnedMesh } from '../../src/game/character/manifest';
+import type { AssetSource } from '../../src/game/character/manifest';
 import { BODY_REGIONS } from '../../src/game/items';
 import type { BodyRegion } from '../../src/game/items';
+import { emptyWork, OUT, skinFile, WORK, workFile } from './files';
+import type { SkinnedRecord } from './files';
 import { growRegion } from './fitOver';
 import { makeBeard } from './beard';
 import { makeGarments } from './garmentParts';
@@ -34,9 +37,6 @@ import { triangleCount } from './skinMesh';
 import type { MeshData } from './skinMesh';
 import type { Images } from './troll/bake';
 import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_VEST, writeTrollImages } from './troll/parts';
-
-const OUT = join(import.meta.dirname, '../out/characters');
-const ASSETS = join(import.meta.dirname, '../../assets/characters');
 
 /** Triangles of each mesh at the three levels. */
 const TRIANGLES: Record<string, readonly [number, number, number]> = {
@@ -94,7 +94,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
   const of = (key: SourceKey) => partSource(packs, frame, key);
   const all: {
     part: string;
-    kind: SkinnedMesh['kind'];
+    kind: SkinnedRecord['kind'];
     texture: string;
     source: AssetSource;
     m: MeshData;
@@ -147,7 +147,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
   ];
   let bodies: Level[] = [];
   const meshes: NamedMesh[] = [];
-  const records: SkinnedMesh[] = [];
+  const records: SkinnedRecord[] = [];
   const lines = [frame, ...f.notes.map((n) => `  ${n}`)];
   for (const { part, kind, texture, source, m, triangles, levels: made, doubleSided } of all) {
     const specs = (triangles ?? TRIANGLES[part] ?? []).map((n, i) => ({
@@ -209,8 +209,16 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
   }
   for (const r of records.slice(all.length))
     lines.push(`  ${r.id}: ${r.triangles.join(', ')} triangles`);
-  const glb = await writeSkinnedGlb(rig, meshes);
-  writeFileSync(join(ASSETS, `${frame}.glb`), glb);
+  let bytes = 0;
+  for (const file of new Set(records.map(skinFile))) {
+    const own = new Set(records.filter((r) => skinFile(r) === file).map((r) => r.id));
+    const glb = await writeSkinnedGlb(
+      rig,
+      meshes.filter((m) => own.has(m.id)),
+    );
+    writeFileSync(workFile(`skins/${file}.glb`), glb);
+    bytes += glb.length;
+  }
   if (process.env.PLAIN)
     writeFileSync(
       join(OUT, `plain-${frame}.glb`),
@@ -232,7 +240,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
     });
     lines.push(`  dressed as ${name}: ${levels.join(', ')} triangles`);
   }
-  lines.push(`  ${(glb.length / 1024).toFixed(0)} KB`);
+  lines.push(`  ${(bytes / 1024).toFixed(0)} KB`);
   return { records, covers, lines, images };
 }
 
@@ -240,7 +248,7 @@ it('writes the skinned meshes', async () => {
   const packs = packsFolder();
   const rigs = await canonicalRigs(packs);
   mkdirSync(OUT, { recursive: true });
-  mkdirSync(ASSETS, { recursive: true });
+  emptyWork('skins');
   const frames: Awaited<ReturnType<typeof writeFrame>>[] = [];
   for (const frame of BODY_FRAMES)
     frames.push(await writeFrame(packs, frame, createRig(rigs[frame])));
@@ -267,7 +275,7 @@ it('writes the skinned meshes', async () => {
     };
   });
   parts.push({ ...TROLL_VEST, covers: [...TROLL_VEST.covers] });
-  for (const { images } of frames) if (images) await writeTrollImages(images, ASSETS);
+  for (const { images } of frames) if (images) await writeTrollImages(images, WORK);
   const skinned = frames.flatMap((f) => f.records);
   writeFileSync(
     join(OUT, 'skinned.json'),

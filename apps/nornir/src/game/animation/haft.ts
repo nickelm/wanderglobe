@@ -1,12 +1,12 @@
 /**
  * Two hands on one haft on a body of any shape (P-051). A clip's turns put the left hand where it
- * lies on the rig the clip was made for; longer arms and larger hands take it off the haft. So
- * the way from the right grip to the left is read on the plain rig, laid out from the right hand
+ * lies on the body the clip was made for; longer arms and larger hands take it off the haft. So
+ * the way from the right grip to the left is read on that body, laid out from the right hand
  * as the body has it, and the left arm is bent to it. The hands keep their turns.
  */
 import { createTwoBoneResult, solveTwoBone } from './ik';
 import { clamp, quatMul, smoothstep } from './math';
-import { createModelPose, createProportions, placeBone } from './pose';
+import { createModelPose, placeBone } from './pose';
 import type { ModelPose, Pose, Proportions } from './pose';
 import { REFIT_TUNING } from './refit';
 import type { Rig } from './rig';
@@ -17,7 +17,6 @@ export class HaftHold {
   private readonly arms: readonly number[];
   private readonly left: readonly number[];
   private readonly able: boolean;
-  private readonly plain: Proportions;
   private readonly flat: ModelPose;
   private readonly weight = new Spring();
   private readonly solved = createTwoBoneResult();
@@ -27,6 +26,8 @@ export class HaftHold {
   constructor(
     readonly rig: Rig,
     readonly body: Proportions,
+    /** The body the clips were made on (`ClipSet.body`). */
+    private readonly plain: Proportions,
   ) {
     const r = rig.role;
     const under = (top: number): number[] => {
@@ -37,7 +38,6 @@ export class HaftHold {
     this.arms = [...under(r.clavicleL), ...under(r.clavicleR)];
     this.left = under(r.upperArmL);
     this.able = [r.middle1L, r.middle3L, r.middle1R, r.middle3R].every((i) => i >= 0);
-    this.plain = createProportions(rig);
     this.flat = createModelPose(rig);
   }
 
@@ -47,19 +47,23 @@ export class HaftHold {
     const w = clamp(this.weight.to(holds && this.able ? 1 : 0, 0.05, dt), 0, 1);
     if (w < 1e-3 || !this.able) return;
     const r = rig.role;
-    // Both arms on the plain rig, from the chest's turn as it is.
+    // Both arms on the clip's body, from the chest's turn as it is.
     const chest = rig.parent[r.clavicleL];
     for (let k = 0; k < 4; k++) flat.r[chest * 4 + k] = model.r[chest * 4 + k];
     for (let i = 0; i < this.arms.length; i++) placeBone(rig, pose, this.plain, flat, this.arms[i]);
+    const larger = this.body.scale / this.plain.scale;
     let far = 0;
     for (let k = 0; k < 3; k++) {
       const d = grip(flat, r.middle1L, r.middle3L, k) - grip(flat, r.middle1R, r.middle3R, k);
       far += d * d;
       const right = grip(model, r.middle1R, r.middle3R, k);
       const own = grip(model, r.middle1L, r.middle3L, k) - model.t[r.handL * 3 + k];
-      target[k] = right + d * this.body.scale - own;
+      target[k] = right + d * larger - own;
     }
-    const on = w * (1 - smoothstep(REFIT_TUNING.onHaft, REFIT_TUNING.offHaft, Math.sqrt(far)));
+    const on =
+      w *
+      (1 -
+        smoothstep(REFIT_TUNING.onHaft, REFIT_TUNING.offHaft, Math.sqrt(far) / this.plain.scale));
     if (on < 1e-3) return;
     const { t, r: q } = model;
     for (let k = 0; k < 3; k++) {
