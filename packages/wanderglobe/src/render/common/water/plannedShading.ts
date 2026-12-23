@@ -359,7 +359,14 @@ export class PlannedShading {
         .mul(float(1).sub(dry))
         .toVar();
       const cover = shape.mul(mix(strength, float(1), carried)).toVar();
-      const wins = cover.greaterThan(out.cover).toVar();
+      // A brook that runs into a belt's thread ends there: the thread's depth, and none of its foam.
+      const wins = cover
+        .greaterThan(out.cover)
+        .or(belted.and(cover.greaterThan(0.5)))
+        .toVar();
+      If(belted, () => {
+        out.white.mulAssign(float(1).sub(shape));
+      });
       out.cover.assign(max(out.cover, cover));
       out.physical.assign(max(out.physical, shape.mul(mix(fraction, float(1), carried))));
       // The depth: the mesh's own, or the section's profile, its mean where that is too narrow.
