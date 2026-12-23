@@ -1,0 +1,78 @@
+/**
+ * What the body of the player's people changes in the walk (P-051): the controller's numbers and
+ * the chase camera's. Headless.
+ *
+ * The controls and the speeds are those of a man, and stay so for every people that goes at a
+ * man's pace and fits where he fits. A people of its own size gets its own capsule, height and
+ * water depth; one with a gait of its own (`People.gait.speed`) its own speeds.
+ */
+import type { ChaseRig } from '@nickelm/wanderglobe/render';
+import { CHARACTER_TUNING } from '../../game/character/controller';
+import type { CharacterTuning } from '../../game/character/controller';
+import { bodyCapsule } from '../../game/character/appearance';
+import type { Appearance } from '../../game/character/appearance';
+import { peopleById } from '../../game/character/peoples';
+
+/** The stature that has the camera as it was made (m): a plain man's. */
+export const STATURE = 1.75;
+/** The camera's reference point over a man's feet (m): the head's center. */
+const EYE = 1.62;
+
+/** Men come in these statures (m); within them a body moves as a man's. */
+const MEN = { from: 1.5, to: 2 };
+
+export interface PlayerBody {
+  /** Stature (m), and against a man's. */
+  height: number;
+  size: number;
+  /** The head's center over the feet (m): what the chase camera turns about. */
+  eye: number;
+  tuning: CharacterTuning;
+}
+
+export function playerBody(a: Appearance): PlayerBody {
+  const people = peopleById(a.people);
+  const { height } = a;
+  const size = height / STATURE;
+  const body = { height, size, eye: EYE * size };
+  const pace = people?.gait.speed ?? 1;
+  if (!people || (pace === 1 && height >= MEN.from && height <= MEN.to))
+    return { ...body, tuning: CHARACTER_TUNING };
+  const T = CHARACTER_TUNING;
+  const capsule = bodyCapsule(a, people);
+  // Who is slower for being heavy also gets going, stops and leaps like it.
+  const heavy = size > 1.3 ? size : 1;
+  return {
+    ...body,
+    tuning: {
+      ...T,
+      walk: T.walk * pace,
+      run: T.run * pace,
+      swim: T.swim * pace,
+      accel: T.accel / heavy,
+      jumpHeight: T.jumpHeight / Math.sqrt(heavy),
+      stepHeight: T.stepHeight * Math.max(1, Math.min(1.6, size)),
+      swimDepth: T.swimDepth * size,
+      bodyHeight: capsule.height,
+      // Nobody is put through a gap a man has to walk round.
+      radius: Math.max(T.radius, capsule.radius),
+    },
+  };
+}
+
+/** How much lower than the rig the camera looks (m over a man): the feet come into the frame. */
+const AIM_DOWN = 0.3;
+
+/** A chase rig for a body: as far off and as high over it as the rig is over a man. */
+export function rigFor(rig: Readonly<ChaseRig>, body: Readonly<PlayerBody>): ChaseRig {
+  const k = body.size;
+  return {
+    ...rig,
+    distance: rig.distance * k,
+    height: rig.height * k,
+    groundDistance: rig.groundDistance * k,
+    groundHeight: rig.groundHeight * k,
+    aimUp: (rig.aimUp - AIM_DOWN) * k,
+    ...(rig.minDistance === undefined ? {} : { minDistance: rig.minDistance * Math.max(0.6, k) }),
+  };
+}

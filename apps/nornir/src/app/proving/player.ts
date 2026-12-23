@@ -13,7 +13,7 @@ import { CharacterController } from '../../game/character/controller';
 import type { ProvingGround } from '../../game/proving';
 import { FixedStep } from '../input/fixedStep';
 
-/** The camera's reference point over the feet (m): the head's center, as the shell's walker has it. */
+/** The camera's reference point over a man's feet (m): the head's center, as the shell's walker has it. */
 export const EYE_REF = 1.62;
 
 export class ProvingPlayer {
@@ -23,6 +23,8 @@ export class ProvingPlayer {
   readonly renderSpot = new Vec3d(0, 0, 1);
   renderHeading = 0;
   renderHeight = 0;
+  /** The camera's reference point over the feet (m), by the body's stature. */
+  eye = EYE_REF;
   private readonly prevSpot = new Vec3d(0, 0, 1);
   private prevHeading = 0;
   private prevHeight = 0;
@@ -86,7 +88,7 @@ export class ProvingPlayer {
     target.pos
       .copy(this.renderSpot)
       .scale(this.ground.radius + this.renderHeight)
-      .addScaled(this.renderSpot, EYE_REF);
+      .addScaled(this.renderSpot, this.eye);
     target.velocity.copy(target.forward).scale(c.speed);
     target.onGround = c.onGround;
   }

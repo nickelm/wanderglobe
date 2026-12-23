@@ -1,0 +1,76 @@
+/**
+ * The player's character on the page (P-051): one record that the creator sets, a save brings
+ * along, and whatever draws the player reads. Setting it tells the listeners.
+ *
+ * `rememberCharacter` keeps it in the saves' store under a profile of its own, so that a new walk,
+ * a reload and the proving ground start with it. It is there from the first line of the page on
+ * as the default adventurer; `recallCharacter` puts the kept one in its place.
+ */
+import { defaultPlayer, playerOf, recordOf } from '../../game/character/player';
+import type { PlayerCharacter } from '../../game/character/player';
+import { defaultGameState } from '../../game/save';
+import { migrateSave, SAVE_FORMAT } from '../saves';
+import type { SaveStore } from '../saves';
+
+export type { PlayerCharacter } from '../../game/character/player';
+
+/** The profile and id of the record that keeps the player's character; no list shows it. */
+export const CHARACTER_PROFILE = 'character';
+export const CHARACTER_SAVE_ID = 'character-player';
+
+let current: PlayerCharacter = defaultPlayer();
+let made = false;
+const listeners = new Set<(c: PlayerCharacter) => void>();
+
+/** The character now. Take it as read-only: a change goes through `setCurrentCharacter`. */
+export function currentCharacter(): PlayerCharacter {
+  return current;
+}
+
+/** Whether the player has made one, or a save brought one; false for the default adventurer. */
+export function characterIsMade(): boolean {
+  return made;
+}
+
+export function setCurrentCharacter(c: PlayerCharacter): void {
+  current = c;
+  made = true;
+  for (const f of [...listeners]) f(c);
+}
+
+/** Calls `f` at every change from now on; returns what ends it. */
+export function onCharacterChange(f: (c: PlayerCharacter) => void): () => void {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+
+/** Keeps the character for the next visit. Rejects if the store cannot be written. */
+export async function rememberCharacter(
+  store: SaveStore,
+  c: PlayerCharacter = current,
+): Promise<void> {
+  await store.put({
+    id: CHARACTER_SAVE_ID,
+    format: SAVE_FORMAT,
+    name: c.appearance.name,
+    profile: CHARACTER_PROFILE,
+    savedAt: Date.now() / 1000,
+    game: { ...defaultGameState(), character: recordOf(c) },
+  });
+}
+
+/** Takes up the character kept by an earlier visit, if there is one. Never rejects. */
+export async function recallCharacter(store: SaveStore): Promise<void> {
+  try {
+    const read = await store.read(CHARACTER_SAVE_ID, migrateSave);
+    if (!read) return;
+    if (!read.ok) return console.warn(`The player's character: ${read.reason}`);
+    const notes = [...read.notes];
+    const record = read.save.game.character;
+    // A choice made while this was read stands.
+    if (record && !made) setCurrentCharacter(playerOf(record, notes));
+    if (notes.length) console.info(`The player's character: ${notes.join('; ')}.`);
+  } catch (e) {
+    console.warn("The player's character could not be read", e);
+  }
+}

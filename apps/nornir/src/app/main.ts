@@ -17,7 +17,8 @@
  * cover, bushes and rocks before WP-2.54b; or a list of the parts on: roots, up, bushes, more, rocks,
  * wood), ?light=lambert (today's light before WP-2.51's painted ramp, for comparison),
  * ?paintObjects=off (the built world's material textures before WP-2.55a), ?softForms=off (the
- * objects' flat facets and per-face colors before WP-2.55b).
+ * objects' flat facets and per-face colors before WP-2.55b), ?creator (the character creator
+ * alone, P-051).
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
@@ -131,6 +132,21 @@ import {
 } from './saves';
 import type { SaveEntry, SaveRecord } from './saves';
 import { defaultGameState } from '../game/save';
+import { playerOf, recordOf } from '../game/character/player';
+import { peopleById } from '../game/character/peoples';
+import {
+  characterIsMade,
+  currentCharacter,
+  onCharacterChange,
+  recallCharacter,
+  rememberCharacter,
+  setCurrentCharacter,
+} from './character/current';
+import { PlayerFigure } from './character/player';
+import { rigFor } from './character/playerBody';
+import type { PlayerBody } from './character/playerBody';
+import { changed, wardrobeOf } from './character/wardrobe';
+import { worldSurface } from './character/worldSurface';
 import { BuildScreen } from './buildScreen';
 import { BuildStamp } from './buildStamp';
 import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS, TIME_RATES } from './debugGui';
@@ -231,6 +247,12 @@ async function logAdapters(adapter: GPUAdapter): Promise<void> {
 async function main(): Promise<void> {
   // First, so the deployed version shows even if WebGPU is missing.
   new BuildStamp(__BUILD_COMMIT__, __BUILD_TIME__);
+  // ?creator (or ?creator=<seed>): the character creator alone, without a world.
+  const creatorSeed = new URLSearchParams(location.search).get('creator');
+  if (creatorSeed !== null) {
+    const { creatorPage } = await import('./character/creator');
+    return creatorPage(new SaveStore(), creatorSeed);
+  }
   const probe = await Engine.probe();
   if ('problem' in probe) {
     showWebGpuRequired(probe.problem);
@@ -474,9 +496,47 @@ async function main(): Promise<void> {
   /** Where the ground troubles the walk, in development builds (D-715). */
   let trouble: TroubleLog | null = null;
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
-  figure.group.visible = false;
   globe.actors.add(figure.group);
-  globe.chase.rig = WALKER_RIG;
+  // The player's character (P-051), in the scene's entity layer; the plain figure walks until it
+  // is there. `?figure=plain` keeps that one; `?people=`, `?weapon=` and `?armor=` change it.
+  const dressed = changed(currentCharacter(), wardrobeOf(query));
+  if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
+  const hero = new PlayerFigure(
+    {
+      radius,
+      floorAt: (d, feet, reach) => walk.query?.floorAt(d, feet, reach)?.floor ?? null,
+      surface: (assets) => worldSurface(assets, globe.lighting),
+      add: (f) => void f.addTo(globe.entities),
+      place: (f, feet, up, forward) => f.place(feet, up, forward),
+    },
+    { standIn: figure.group },
+  );
+  const heroPose = { spot: walker.renderSpot, heading: 0, height: 0, radius };
+  const heroView = {
+    eye: globe.chase.eye as Readonly<Vec3d>,
+    forward: globe.chase.forward,
+    follows: true,
+  };
+  /** The time the walk was stepped through in this frame (s). */
+  let walkedTime = 0;
+  const loadHero = () => {
+    if (query.get('figure') !== 'plain') hero.load();
+  };
+  // The camera and the walk's numbers follow the body's size.
+  const fitBody = (b: PlayerBody) => {
+    walker.body.tuning = b.tuning;
+    globe.chase.rig = rigFor(WALKER_RIG, b);
+  };
+  hero.onBody = fitBody;
+  fitBody(hero.body);
+  /** The camera's target is over a man's feet; another stature has its head elsewhere. */
+  const raiseTarget = () =>
+    globe.chase.target.pos.addScaled(walker.renderSpot, hero.body.eye - EYE_REF);
+  const standWalker = () => {
+    walker.update(0, globe.chase.target);
+    raiseTarget();
+    hero.snap();
+  };
   globe.chase.stickyLook = true;
   /** The one height function away from the drawn tiles: the benchmark's and a save's from the map. */
   let heights: HeightService | null = null;
@@ -527,7 +587,7 @@ async function main(): Promise<void> {
       // The character moved: its camera starts behind it as on a new walk.
       ch.resetView();
       ch.reset();
-      walker.update(0, ch.target);
+      standWalker();
       ch.update(0);
       teleported = false;
     }
@@ -556,7 +616,7 @@ async function main(): Promise<void> {
       globe.pipeline?.release();
       audio.cancelThunder();
       input.enabled = false;
-      figure.group.visible = false;
+      hero.visible = false;
       // The map opens centered on the view's place, else over the camera.
       const from = was === 'fly' ? globe.observer : globe.chase;
       map.orbit.lat = here ? Math.asin(Math.max(-1, Math.min(1, here.dir.y))) : from.lat;
@@ -588,17 +648,19 @@ async function main(): Promise<void> {
         if (was !== 'fly') {
           globe.chase.resetView();
           globe.chase.reset();
-          walker.update(0, globe.chase.target);
+          standWalker();
         }
         walkSteps.reset();
         input.enabled = true;
-        figure.group.visible = true;
+        hero.visible = true;
+        loadHero();
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
-        figure.group.visible = true;
+        hero.visible = true;
+        loadHero();
         // The character stops where it stands.
         const w = walker.input;
         w.forward = w.right = w.turn = 0;
@@ -698,7 +760,7 @@ async function main(): Promise<void> {
   /** Where the world's events are watched from: the character's eyes. */
   const eventPlace = () => ({
     dir: walker.spot,
-    height: Math.max(0, walker.body.height) + EYE_REF,
+    height: Math.max(0, walker.body.height) + hero.body.eye,
   });
   /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
   let mapFrom: 'fly' | 'walk' | null = null;
@@ -799,7 +861,10 @@ async function main(): Promise<void> {
       weather: weatherFeed.preset,
       savedAt: now,
       // The shell has no combat (WP-2.130): health and vigor in full, no attempt.
-      game: defaultGameState(),
+      game: {
+        ...defaultGameState(),
+        ...(characterIsMade() ? { character: recordOf(currentCharacter()) } : {}),
+      },
     };
     try {
       await saves.put(rec);
@@ -827,6 +892,11 @@ async function main(): Promise<void> {
       return;
     }
     const sv = read.save;
+    // Its character comes along; one from before there were any keeps the player's.
+    if (sv.game.character) {
+      setCurrentCharacter(playerOf(sv.game.character, read.notes));
+      void rememberCharacter(saves).catch(() => {});
+    }
     if (read.notes.length) console.info(`Save “${sv.name}”: ${read.notes.join('; ')}.`);
     const position = new Vec3d(...sv.character.position);
     const at: SavedPlace = {
@@ -857,6 +927,47 @@ async function main(): Promise<void> {
     await regenerate({ params: p, walk: { dir, at }, save: { id: sv.id, name: sv.name } });
   };
 
+  // ---- The character (P-051): made or changed in the creator, over the page
+  /** Whether the creator is open: the world and the map rest, and draw nothing. */
+  let creatorOpen = false;
+  const changeCharacter = async (accept: string): Promise<'taken' | 'back' | 'failed'> => {
+    if (creatorOpen || buildScreen.active) return 'back';
+    creatorOpen = true;
+    const listening = input.enabled;
+    // A key held down now is let go in the creator, where the input layer does not hear it.
+    input.releaseAll();
+    input.enabled = false;
+    try {
+      const creator = await import('./character/creator');
+      const c = await creator.changeCharacter(saves, { accept, device: gpu.device });
+      if (c && currentSave)
+        await saves.setCharacter(currentSave.id, recordOf(c)).catch((err: unknown) => {
+          console.warn('The save keeps its old character', err);
+          notify('The save keeps its old character: it could not be written.');
+        });
+      return c ? 'taken' : 'back';
+    } catch (err) {
+      console.warn('The character creator', err);
+      notify('The character creator did not open (see the console).');
+      return 'failed';
+    } finally {
+      creatorOpen = false;
+      input.enabled = listening;
+    }
+  };
+  const recalled = recallCharacter(saves);
+  /**
+   * A walk from the start screen: whoever has no character makes one first (not under ?dev). If
+   * the creator does not open, the default adventurer walks.
+   */
+  const withCharacter = async (enter: () => void) => {
+    if (!query.has('dev')) {
+      await recalled;
+      if (!characterIsMade() && (await changeCharacter('Enter the world')) === 'back') return;
+    }
+    enter();
+  };
+
   // ---- The start screen and the help line
   const start = new StartScreen(
     {
@@ -878,11 +989,16 @@ async function main(): Promise<void> {
           });
       },
       walk: () => {
-        if (picked && globe.terrainReady) enterWalk(picked);
+        void withCharacter(() => {
+          if (picked && globe.terrainReady) enterWalk(picked);
+        });
       },
       walkAt: (place) => {
-        if (globe.terrainReady) enterWalk(place.walk.spot, undefined, place.walk.heading);
+        void withCharacter(() => {
+          if (globe.terrainReady) enterWalk(place.walk.spot, undefined, place.walk.heading);
+        });
       },
+      character: () => void changeCharacter('Keep'),
       weatherChanged: (preset) => {
         weatherFeed.preset = preset;
         atmosphere.weather = preset;
@@ -890,6 +1006,12 @@ async function main(): Promise<void> {
     },
     worldParams.seed,
   );
+  const nameCharacter = () => {
+    const { name, people } = currentCharacter().appearance;
+    start.setCharacter(`${name} · ${peopleById(people)?.name ?? people}`);
+  };
+  onCharacterChange(nameCharacter);
+  if (characterIsMade()) nameCharacter();
   start.options.weather = weatherPreset;
   if (query.has('tod')) start.options.timeOfDay = Number(query.get('tod'));
   const help = document.createElement('div');
@@ -947,6 +1069,10 @@ async function main(): Promise<void> {
     }
     if (!typing(e) && (e.code === 'Comma' || e.code === 'Period') && !e.ctrlKey && !e.metaKey) {
       stepRate(e.code === 'Period' ? 1 : -1);
+      return;
+    }
+    if (!typing(e) && e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.repeat) {
+      void changeCharacter('Keep');
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
@@ -1098,6 +1224,7 @@ async function main(): Promise<void> {
     };
     const showTectonic = (world: World) => {
       worldShown = true;
+      if (!query.has('bench')) loadHero();
       engine.showCoarse(world, worldParams.seed, resolution);
       calendar = defaultEpoch(new Vec3d(...world.info.mainContinent), orbitParams);
       globe.calendar = calendar;
@@ -1595,6 +1722,7 @@ async function main(): Promise<void> {
       map,
       walker,
       walk,
+      hero,
       weatherFeed,
       renderScale,
       governor,
@@ -1650,7 +1778,7 @@ async function main(): Promise<void> {
               // The benchmark drives the observer itself, at the observer's own pace and floor.
               leaveFree();
               input.enabled = false;
-              figure.group.visible = false;
+              hero.visible = false;
               globe.inputEnabled = false;
               globe.resetAtmosphere();
               return gameTime;
@@ -1735,7 +1863,7 @@ async function main(): Promise<void> {
     const frameMs = now - last;
     last = now;
     // Nothing to draw before the first world: the map without one loses the device on lavapipe.
-    if (buildScreen.active || !worldShown) return;
+    if (creatorOpen || buildScreen.active || !worldShown) return;
     overlay.record(frameMs, now);
     if (viewParams.renderScale === 'auto') {
       const scale = renderScale.record(frameMs, now);
@@ -1804,13 +1932,14 @@ async function main(): Promise<void> {
         if (ev.teleport) {
           // On the highest floor under the camera: a tunnel's from inside its bore.
           putWalker(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
-          walker.update(0, globe.chase.target);
+          standWalker();
           teleported = true;
         }
         if (ev.copy) copyTheView();
       }
       freeLine.textContent = free.status();
     }
+    walkedTime = Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
     if (viewParams.mode === 'walk') {
       const w = walker.input;
       // The camera's follow is the debug panel's and F8's (D-097), kept in the browser.
@@ -1836,16 +1965,30 @@ async function main(): Promise<void> {
             : 'Camera snapback on: it swings back behind as you move',
         );
       }
-      if (walk.waiting(walker, now / 1000)) walkSteps.reset();
-      else
+      if (walk.waiting(walker, now / 1000)) {
+        walkSteps.reset();
+        walkedTime = 0;
+        hero.snap();
+      } else
         for (let n = walkSteps.advance(dt); n > 0; n--) {
           walker.step(walkSteps.dt);
           trouble?.watch(walker.body, walkSteps.dt, gameTime);
         }
       walker.pose(walkSteps.alpha, globe.chase.target);
+      raiseTarget();
     }
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => {
+        heroPose.heading = walker.renderHeading;
+        heroPose.height = walker.renderGround;
+        heroView.eye = eye;
+        heroView.forward = globe.chase.forward;
+        heroView.follows = viewParams.mode === 'walk';
+        hero.update(walker.body, heroPose, heroView, walkedTime);
+        if (hero.figure) {
+          editsView?.update(eye, now);
+          return;
+        }
         figure.place(walker, eye);
         // A swimmer at sea hangs in the water; the walker's figure stands on the sea's level.
         const under = walker.renderGround;

@@ -1,0 +1,375 @@
+/*
+ * The character creator (creator.ts): the preview with the panel at its right, in the shell's
+ * panel style; on a narrow or upright screen the panel lies under it.
+ */
+.nc-creator {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: 100% / minmax(0, 1fr) min(29rem, 42vw);
+  background: #262c31;
+  color-scheme: dark;
+  /* Over the shell's panels (20), under the build screen and lil-gui. */
+  z-index: 40;
+}
+
+.nc-view {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.nc-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.nc-view canvas:active {
+  cursor: grabbing;
+}
+
+.nc-status {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  padding: 6px 12px;
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 0.55);
+  font:
+    13px/1.45 'JetBrains Mono',
+    ui-monospace,
+    Consolas,
+    monospace;
+  pointer-events: none;
+}
+
+.nc-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.nc-tools .nc-turn,
+.nc-tools .nc-weapon {
+  position: static;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.nc-turn button {
+  min-width: 2.4em;
+}
+
+.nc-creator .nc-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  background: #14181b;
+  z-index: auto;
+}
+
+.nc-panel header,
+.nc-panel footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nc-panel h1 {
+  margin: 0;
+}
+
+.nc-name input {
+  width: 13rem;
+}
+
+.nc-name input::placeholder {
+  color: #8a929a;
+}
+
+.nc-ends {
+  margin-left: auto;
+}
+
+.nc-tabs {
+  display: flex;
+  border-bottom: 1px solid rgb(255 255 255 / 0.3);
+}
+
+.nc-panel .nc-tabs button {
+  flex: 1 1 auto;
+  border-color: transparent;
+  background: none;
+  padding: 7px 4px;
+}
+
+.nc-panel .nc-tabs button[aria-selected='true'] {
+  border-bottom-color: #ffb347;
+  color: #ffb347;
+}
+
+.nc-pages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* Room for the focus frames, and for the scroll bar beside the controls. */
+  margin: 0 -6px;
+  padding: 2px 6px;
+}
+
+.nc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nc-page[hidden],
+.nc-page [hidden],
+.nc-tools [hidden],
+.nc-status[hidden] {
+  display: none;
+}
+
+/* A slider under its name, with its place in words at the right. */
+.nc-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.nc-slider output,
+.nc-said {
+  color: #b9c0c8;
+  font-size: 12px;
+}
+
+.nc-panel .nc-slider input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  /* A slider in a list that scrolls: up and down is the list's. */
+  touch-action: pan-y;
+}
+
+.nc-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.nc-choice legend {
+  padding: 0;
+  margin-bottom: 5px;
+}
+
+.nc-said {
+  margin-left: 10px;
+}
+
+.nc-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nc-option {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The radio itself lies unseen over its patch, so touch, keys and readers find it. */
+.nc-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nc-word {
+  display: block;
+  padding: 4px 10px;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+}
+
+.nc-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+}
+
+.nc-option:hover > span {
+  border-color: #ffb347;
+}
+
+.nc-option input:checked + .nc-word {
+  border-color: #ffb347;
+  color: #ffb347;
+}
+
+.nc-option input:checked + .nc-swatch {
+  border-color: #14181b;
+  outline: 2px solid #ffb347;
+}
+
+.nc-list .nc-options {
+  flex-direction: column;
+}
+
+.nc-list .nc-word {
+  padding: 8px 12px;
+}
+
+.nc-aside {
+  float: right;
+  color: #b9c0c8;
+  font-size: 12px;
+}
+
+.nc-list .nc-note {
+  display: block;
+  color: #b9c0c8;
+  font-size: 12px;
+}
+
+.nc-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+  margin-right: 14px;
+}
+
+.nc-check input {
+  accent-color: #ffb347;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.nc-creator :focus-visible,
+.nc-option input:focus-visible + span {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.nc-view canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+/* A phone, or any upright window: the character above, the controls below it. */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .nc-creator {
+    grid-template: minmax(0, 42fr) minmax(0, 58fr) / 100%;
+  }
+
+  .nc-creator .nc-panel {
+    gap: 8px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  }
+
+  /* Clear of the figure: the turning at one side, the weapon in the other corner. */
+  .nc-tools {
+    inset: 0;
+    transform: none;
+    pointer-events: none;
+  }
+
+  .nc-tools > * {
+    pointer-events: auto;
+  }
+
+  .nc-tools .nc-turn {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    padding: 6px;
+  }
+
+  .nc-tools .nc-weapon {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    white-space: normal;
+    width: 7.5rem;
+  }
+
+  .nc-list .nc-options {
+    gap: 4px;
+  }
+
+  .nc-list .nc-word {
+    padding: 5px 10px;
+  }
+
+  .nc-panel h1 {
+    display: none;
+  }
+
+  .nc-name {
+    flex: 1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .nc-name input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .nc-panel footer {
+    gap: 6px;
+  }
+
+  .nc-panel footer .wg-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+}
+
+/* Fingers need larger targets. */
+@media (pointer: coarse) {
+  .nc-swatch {
+    width: 34px;
+    height: 34px;
+  }
+
+  .nc-word {
+    padding: 8px 12px;
+  }
+
+  .nc-panel .nc-slider input[type='range'] {
+    height: 30px;
+  }
+
+  .nc-panel footer button,
+  .nc-tools button {
+    min-height: 36px;
+  }
+}

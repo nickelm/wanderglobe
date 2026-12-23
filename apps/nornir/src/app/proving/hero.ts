@@ -1,0 +1,136 @@
+/**
+ * The player's character on the proving ground (P-051): the host of `PlayerFigure` in the page's
+ * plain scene, and the combat's events told to its animator.
+ *
+ * - **Floors.** The feet find the ground the body stands on: the patch, its pieces, and the tops
+ *   of what stands on it.
+ * - **Light.** The scene's own sun and its shadow map.
+ * - **The fight.** A wind-up swings, a blow taken flinches, a fight draws the weapon and its end
+ *   puts it away; the head follows the target.
+ */
+import { Matrix4, Vector3 } from 'three/webgpu';
+import { Vec3d } from '@nickelm/wanderglobe/core';
+import type { ObstacleField } from '@nickelm/wanderglobe/query';
+import { placeCameraRelative } from '@nickelm/wanderglobe/render';
+import type { Combat, CombatEvent } from '../../game/combat';
+import { CombatDrive } from '../../game/animation';
+import type { ProvingGround } from '../../game/proving';
+import type { CharacterFigure } from '../character/figure';
+import { sceneSurface } from '../character/material';
+import { PlayerFigure } from '../character/player';
+import type { PlayerOptions } from '../character/player';
+import type { FloorAt } from '../character/playerGround';
+import type { ProvingPlayer } from './player';
+import type { ProvingScene, SceneExtra } from './scene';
+
+/** The floors of the proving ground and of what stands on it. */
+export function provingFloor(ground: ProvingGround, obstacles: ObstacleField): FloorAt {
+  const support = { floor: 0, slope: 0, ceiling: 0 };
+  const shape = { radius: 0, height: 0, step: 0 };
+  return (d, feet, reach) => {
+    const c = ground.layers(d, feet, reach);
+    shape.step = reach;
+    obstacles.support(d, feet, shape, support);
+    const floor = Math.max(c?.floor ?? -Infinity, support.floor);
+    return floor === -Infinity ? null : floor;
+  };
+}
+
+export class ProvingHero implements SceneExtra {
+  readonly player: PlayerFigure;
+  private readonly acts: CombatDrive;
+  private readonly feet = new Vec3d();
+  private readonly basis = new Matrix4();
+  private readonly side = new Vector3();
+  private readonly up = new Vector3();
+  private readonly ahead = new Vector3();
+  private readonly view = {
+    eye: new Vec3d(),
+    forward: new Vec3d(),
+    follows: true,
+    target: null as Vec3d | null,
+  };
+  private readonly aim = new Vec3d();
+  private readonly pose = { spot: new Vec3d(), heading: 0, height: 0, radius: 0 };
+
+  constructor(
+    scene: ProvingScene,
+    private readonly combat: Combat,
+    obstacles: ObstacleField,
+    private readonly me: string,
+    options: PlayerOptions = {},
+  ) {
+    const { ground } = scene;
+    this.pose.radius = ground.radius;
+    this.player = new PlayerFigure(
+      {
+        radius: ground.radius,
+        floorAt: provingFloor(ground, obstacles),
+        surface: (assets) => sceneSurface(assets, scene.sun),
+        add: (f) => void scene.scene.add(f.object),
+        place: (f, feet, up, forward) => this.stand(f, feet, up, forward),
+      },
+      { standIn: scene.figure, ...options },
+    );
+    this.acts = new CombatDrive({ id: me, toward: this.toward });
+    scene.extras.push(this);
+    this.player.visible = true;
+  }
+
+  /** One of the frame's combat events. */
+  readonly take = (e: Readonly<CombatEvent>): void => this.acts.take(e, this.player.actor);
+
+  /** One frame, once the player is posed and the camera has its place. */
+  frame(
+    p: ProvingPlayer,
+    eye: Readonly<Vec3d>,
+    forward: Readonly<Vec3d>,
+    follows: boolean,
+    dt: number,
+  ): void {
+    const { pose, view } = this;
+    pose.spot.copy(p.renderSpot);
+    pose.heading = p.renderHeading;
+    pose.height = p.renderHeight;
+    view.eye.copy(eye);
+    view.forward.copy(forward);
+    view.follows = follows;
+    const { target } = this.combat.get(this.me);
+    const t = target === null ? undefined : this.combat.fighters.get(target);
+    view.target = t && !t.dead ? this.aim.copy(t.feet).addScaled(t.up, 0.75 * t.spec.height) : null;
+    this.player.update(p.controller, pose, view, dt);
+  }
+
+  /** The scene's call before each frame is drawn. */
+  place(eye: Readonly<Vec3d>): void {
+    const f = this.player.figure;
+    if (f) placeCameraRelative(f.object, this.feet, eye);
+  }
+
+  private stand(
+    f: CharacterFigure,
+    feet: Readonly<Vec3d>,
+    up: Readonly<Vec3d>,
+    forward: Readonly<Vec3d>,
+  ): void {
+    this.feet.copy(feet);
+    this.up.set(up.x, up.y, up.z);
+    this.ahead.set(forward.x, forward.y, forward.z);
+    // The model's frame: +x to its left, +y up, +z forward.
+    this.side.crossVectors(this.up, this.ahead);
+    f.object.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.side, this.up, this.ahead));
+  }
+
+  /** Where another fighter stands, in the figure's own frame. */
+  private readonly toward = (id: string, out: { x: number; z: number }): boolean => {
+    const o = this.combat.fighters.get(id);
+    if (!o) return false;
+    const { feet, side, ahead } = this;
+    const x = o.feet.x - feet.x;
+    const y = o.feet.y - feet.y;
+    const z = o.feet.z - feet.z;
+    out.x = x * side.x + y * side.y + z * side.z;
+    out.z = x * ahead.x + y * ahead.y + z * ahead.z;
+    return true;
+  };
+}

@@ -1,5 +1,5 @@
 /**
- * The proving ground's view (WP-2.143): the layout's meshes, the reference figure, a sun with
+ * The proving ground's view (WP-2.143): the layout's meshes, the plain figure, a sun with
  * one shadow map, the sky's light, a sky dome and fog, drawn by three's WebGPU renderer (Rule 7)
  * with the camera at the origin (Rule 4).
  *
@@ -80,13 +80,14 @@ export class ProvingScene {
   /** Triangles in the scene's meshes (the figure's and the dome's included). */
   readonly triangles: number;
   private readonly world = new Group();
-  private readonly figure = new Group();
+  /** The plain figure, until the player's character is there (`hero.ts`). */
+  readonly figure = new Group();
   /** The figure's body under its root, turned about the feet to lean it. */
   private readonly figureLean = new Group();
   /** Drawn with the scene: placed relative to the eye each frame (the training dummies). */
   readonly extras: SceneExtra[] = [];
   private readonly sky: Mesh;
-  private readonly sun = new DirectionalLight(0xfff1dc, 2.6);
+  readonly sun = new DirectionalLight(0xfff1dc, 2.6);
   private readonly sunDir = new Vec3d();
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();

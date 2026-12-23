@@ -1,0 +1,649 @@
+/**
+ * The character creator (P-051): the character in a live preview beside its controls. It covers
+ * the page while it is open and hands back the character, or null when the player goes back.
+ *
+ * `openCreator` opens it over the shell; `?creator` opens it alone (`creatorPage`), and
+ * `?creator=<seed>` with the same random draws at every visit. The rules of a change are
+ * `creatorState.ts`, the picture `creatorStage.ts`.
+ */
+import '../app.css';
+import './creator.css';
+import { DEFAULT_NAME, FACE_SLIDERS, NAME_LENGTH } from '../../game/character/appearance';
+import { FACE_SHAPES } from '../../game/character/face';
+import { PEOPLES, SLIDERS } from '../../game/character/peoples';
+import type { BodyFrame } from '../../game/character/peoples';
+import type { PlayerCharacter } from '../../game/character/player';
+import { DYE_MATERIALS, NOTHING, startingMaterials } from '../../game/items';
+import type { StartingDye } from '../../game/items';
+import type { SaveStore } from '../saves';
+import { loadCharacterAssets } from './assets';
+import type { CharacterAssets } from './assets';
+import { button, check, choice, element, slider, tabs } from './creatorControls';
+import type { Control } from './creatorControls';
+import { CreatorStage } from './creatorStage';
+import { CreatorState } from './creatorState';
+import {
+  colorWord,
+  FACE_WORDS,
+  FRAME_WORDS,
+  partWord,
+  PEOPLE_WORDS,
+  placeWord,
+  SLIDER_WORDS,
+} from './creatorWords';
+import {
+  currentCharacter,
+  recallCharacter,
+  rememberCharacter,
+  setCurrentCharacter,
+} from './current';
+
+export interface CreatorOptions {
+  /** Whom to start from. */
+  character: PlayerCharacter;
+  /** What the button that takes the character says. */
+  accept: string;
+  /** Of the random draws; another one at every opening by default. */
+  seed?: string;
+  /** The page's GPU device, if it has one. */
+  device?: GPUDevice;
+}
+
+const PAGES = [
+  { id: 'people', name: 'People' },
+  { id: 'body', name: 'Body' },
+  { id: 'face', name: 'Face' },
+  { id: 'hair', name: 'Hair' },
+  { id: 'clothes', name: 'Clothes' },
+] as const;
+type PageId = (typeof PAGES)[number]['id'];
+
+/** The dyes' names in the clothes page. */
+const DYE_WORDS: Readonly<Record<StartingDye, string>> = {
+  main: 'Main cloth',
+  second: 'Second cloth',
+  leather: 'Leather',
+};
+
+class Creator {
+  readonly el = element('div', 'nc-creator');
+  stage: CreatorStage | null = null;
+  state!: CreatorState;
+  private assets: CharacterAssets | null = null;
+  private readonly pages: Record<PageId, HTMLElement>;
+  private readonly bar: ReturnType<typeof tabs>;
+  private controls: Partial<Record<PageId, Control[]>> = {};
+  /** What the pages were built for: another people or other lists need other controls. */
+  private builtFor = '';
+  private page: PageId = 'people';
+  private readonly canvas = element('canvas');
+  private readonly status = element('div', 'nc-status');
+  private readonly name = element('input');
+  private readonly undo: HTMLButtonElement;
+  private readonly redo: HTMLButtonElement;
+  private readonly accept: HTMLButtonElement;
+  private readonly weapon: Control;
+  private weaponOut = false;
+  private finish: ((c: PlayerCharacter | null) => void) | null = null;
+  private quieted: HTMLElement[] = [];
+  /** What had the focus before it opened. */
+  private before: Element | null = null;
+  private loading: Promise<void> | null = null;
+  /** Whether the preview shares the GPU with a game, which wants its memory back. */
+  private overGame = false;
+
+  constructor() {
+    const { el, canvas } = this;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'nc-title');
+
+    const view = element('div', 'nc-view');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute(
+      'aria-label',
+      'The character. Arrow keys turn it, plus and minus bring it nearer or further.',
+    );
+    canvas.addEventListener('keydown', (e) => {
+      const s = this.stage;
+      const act = {
+        ArrowLeft: () => s?.turnBy(-0.2),
+        ArrowRight: () => s?.turnBy(0.2),
+        ArrowUp: () => s?.zoomBy(1),
+        ArrowDown: () => s?.zoomBy(-1),
+        '+': () => s?.zoomBy(1),
+        '-': () => s?.zoomBy(-1),
+        Home: () => s?.resetView(),
+      }[e.key];
+      if (!act) return;
+      e.preventDefault();
+      act();
+    });
+    this.status.setAttribute('role', 'status');
+    this.weapon = check(
+      'Weapon in hand',
+      () => this.weaponOut,
+      (on) => {
+        this.weaponOut = on;
+        this.stage?.setWeaponOut(on);
+      },
+    );
+    const tools = element('div', 'nc-tools');
+    const turn = element('div', 'wg-panel nc-turn');
+    turn.append(
+      button('⟲', () => this.stage?.turnBy(-0.5), 'Turn left'),
+      button('⟳', () => this.stage?.turnBy(0.5), 'Turn right'),
+      button('+', () => this.stage?.zoomBy(2), 'Nearer'),
+      button('−', () => this.stage?.zoomBy(-2), 'Further'),
+    );
+    this.weapon.el.classList.add('wg-panel', 'nc-weapon');
+    tools.append(turn, this.weapon.el);
+    view.append(canvas, this.status, tools);
+
+    const panel = element('div', 'wg-panel nc-panel');
+    const head = element('header');
+    const title = element('h1', '', 'Your character');
+    title.id = 'nc-title';
+    const named = element('label', 'nc-name', 'Name ');
+    Object.assign(this.name, { type: 'text', maxLength: NAME_LENGTH, spellcheck: false });
+    this.name.autocomplete = 'off';
+    this.name.addEventListener('input', () => this.state.edit({ name: this.name.value }, 'name'));
+    this.name.addEventListener('change', () => {
+      this.state.endGesture();
+      this.changed();
+    });
+    this.name.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.take();
+    });
+    named.append(this.name);
+    head.append(title, named);
+
+    const page = () => element('div', 'nc-page');
+    this.pages = { people: page(), body: page(), face: page(), hair: page(), clothes: page() };
+    this.bar = tabs(
+      'What to change',
+      PAGES.map((p) => ({ ...p, page: this.pages[p.id] })),
+      (id) => {
+        this.page = id as PageId;
+        this.focus();
+      },
+    );
+    const body = element('div', 'nc-pages');
+    body.append(...PAGES.map((p) => this.pages[p.id]));
+
+    this.undo = button('Undo', () => this.act(() => this.state.undo()), 'Undo (Ctrl Z)');
+    this.redo = button('Redo', () => this.act(() => this.state.redo()), 'Redo (Ctrl Y)');
+    this.accept = button('', () => this.take(), '', 'wg-primary');
+    const foot = element('footer');
+    const tries = element('div', 'wg-row');
+    tries.append(
+      button(
+        'Random',
+        () => this.act(() => this.state.randomize()),
+        'Somebody else of this people (R)',
+      ),
+      this.undo,
+      this.redo,
+      button('Reset', () => this.act(() => this.state.reset()), 'As it was at the start'),
+    );
+    const ends = element('div', 'wg-row nc-ends');
+    ends.append(
+      button('Back', () => this.close(null), 'Back without a change (Esc)'),
+      this.accept,
+    );
+    foot.append(tries, ends);
+    panel.append(head, this.bar.bar, body, foot);
+    el.append(view, panel);
+
+    // The game's own keys rest while it is open.
+    for (const type of ['keydown', 'keyup'] as const)
+      el.addEventListener(type, (e) => e.stopPropagation());
+    el.addEventListener('keydown', (e) => this.keys(e));
+  }
+
+  open(o: CreatorOptions): Promise<PlayerCharacter | null> {
+    this.close(null);
+    const seed = o.seed ?? Date.now().toString(36);
+    this.state = new CreatorState(o.character, seed, this.assets?.available, this.assets?.catalog);
+    this.accept.textContent = o.accept;
+    this.builtFor = '';
+    this.weaponOut = false;
+    this.stage?.setWeaponOut(false);
+    for (const c of document.body.children)
+      if (c instanceof HTMLElement && c !== this.el && !c.inert) {
+        c.inert = true;
+        this.quieted.push(c);
+      }
+    this.before = document.activeElement;
+    window.addEventListener('keydown', this.stray, true);
+    document.body.append(this.el);
+    this.changed();
+    this.bar.select('people');
+    this.stage?.resetView();
+    this.stage?.start();
+    this.accept.focus();
+    this.overGame = o.device !== undefined;
+    const closed = new Promise<PlayerCharacter | null>((resolve) => (this.finish = resolve));
+    // One that still runs from the last opening goes on for this one.
+    this.loading ??= this.load(o.device).finally(() => {
+      this.loading = null;
+      if (!this.finish) this.release();
+    });
+    return closed;
+  }
+
+  private close(c: PlayerCharacter | null): void {
+    const { finish } = this;
+    if (!finish) return;
+    this.finish = null;
+    this.stage?.stop();
+    this.el.remove();
+    window.removeEventListener('keydown', this.stray, true);
+    for (const e of this.quieted) e.inert = false;
+    this.quieted = [];
+    if (this.before instanceof HTMLElement) this.before.focus();
+    this.before = null;
+    if (!this.loading) this.release();
+    finish(c);
+  }
+
+  private release(): void {
+    if (!this.overGame) return;
+    this.stage?.dispose();
+    this.stage = null;
+  }
+
+  /** Keys while no control has the focus, after a click beside them: they are not the page's. */
+  private readonly stray = (e: KeyboardEvent): void => {
+    if (e.target instanceof Node && this.el.contains(e.target)) return;
+    e.stopImmediatePropagation();
+    this.keys(e);
+  };
+
+  private take(): void {
+    this.close(this.state.character);
+  }
+
+  /** The preview and the asset table; without them the controls work all the same. */
+  private async load(device?: GPUDevice): Promise<void> {
+    if (this.stage?.ready) return this.say('');
+    this.say('The character is being fetched …');
+    try {
+      const fetched = loadCharacterAssets();
+      fetched.catch(() => {});
+      // Kept even if the files fail: a canvas takes one renderer.
+      const stage = (this.stage ??= await CreatorStage.create(this.canvas, device));
+      stage.onProblem = (text) => this.say(text);
+      const assets = (this.assets = await fetched);
+      this.state.setAssets(assets.available, assets.catalog);
+      this.focus();
+      if (this.finish) stage.start();
+      this.changed();
+      await stage.setAssets(assets, this.state.character);
+      stage.show(this.state.character);
+      this.say('');
+    } catch (e) {
+      console.error('The character creator has no preview', e);
+      this.say('No preview: ' + (e instanceof Error ? e.message : String(e)));
+    }
+  }
+
+  private focus(): void {
+    this.stage?.setFocus(this.page === 'face' || this.page === 'hair' ? 'face' : 'body');
+  }
+
+  private say(text: string): void {
+    this.status.textContent = text;
+    this.status.hidden = text === '';
+  }
+
+  private keys(e: KeyboardEvent): void {
+    const typing = e.target === this.name;
+    const command = e.ctrlKey || e.metaKey;
+    if (e.key === 'Escape') this.close(null);
+    else if (command && !typing && e.code === 'KeyZ')
+      this.act(() => (e.shiftKey ? this.state.redo() : this.state.undo()));
+    else if (command && !typing && e.code === 'KeyY') this.act(() => this.state.redo());
+    else if (!command && !e.altKey && !typing && e.code === 'KeyR')
+      this.act(() => this.state.randomize());
+    else if (e.key === 'Tab') return this.keepFocus(e);
+    else return;
+    e.preventDefault();
+  }
+
+  /** Tab goes round inside: the page behind is not to be reached. */
+  private keepFocus(e: KeyboardEvent): void {
+    const all = [
+      ...this.el.querySelectorAll<HTMLElement>('canvas, button:not(:disabled), input'),
+    ].filter((x) => x.tabIndex >= 0 && x.offsetParent !== null);
+    const [first, last] = [all[0], all[all.length - 1]];
+    if (e.shiftKey ? document.activeElement !== first : document.activeElement !== last) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+
+  private act(f: () => void): void {
+    f();
+    this.changed();
+  }
+
+  // ---- The pages
+
+  /** After a change: the preview, the controls' values, and other controls for another people. */
+  private changed(): void {
+    const { state } = this;
+    this.stage?.show(state.character);
+    this.undo.disabled = !state.canUndo;
+    this.redo.disabled = !state.canRedo;
+    this.weapon.el.hidden = !state.equipment.items.mainHand;
+    if (document.activeElement !== this.name)
+      this.name.value = state.appearance.name === DEFAULT_NAME ? '' : state.appearance.name;
+    this.name.placeholder = DEFAULT_NAME;
+    const lists = `${state.people.id} ${this.assets ? 1 : 0} ${state.start ? 1 : 0}`;
+    if (lists !== this.builtFor) {
+      this.builtFor = lists;
+      this.build();
+    }
+    for (const page of Object.values(this.controls)) for (const c of page) c.sync();
+  }
+
+  private build(): void {
+    const made: Record<PageId, Control[]> = {
+      // Kept as it is: the people's own choice may hold the focus.
+      people: this.controls.people ?? this.peoplePage(),
+      body: this.bodyPage(),
+      face: this.facePage(),
+      hair: this.hairPage(),
+      clothes: this.clothesPage(),
+    };
+    for (const { id } of PAGES)
+      if (made[id] !== this.controls[id])
+        this.pages[id].replaceChildren(...made[id].map((c) => c.el));
+    this.controls = made;
+  }
+
+  private peoplePage(): Control[] {
+    return [
+      choice({
+        label: 'People',
+        kind: 'list',
+        options: PEOPLES.map((p) => ({
+          value: p.id,
+          label: p.name,
+          aside: `${p.height.min.toFixed(2)} to ${meters(p.height.max)}`,
+          note: PEOPLE_WORDS[p.id],
+        })),
+        get: () => this.state.appearance.people,
+        set: (id) => this.act(() => this.state.setPeople(id)),
+      }),
+    ];
+  }
+
+  private bodyPage(): Control[] {
+    const { state } = this;
+    const { people, choices } = state;
+    const out: Control[] = [];
+    if (choices.bodies.length > 1)
+      out.push(
+        choice({
+          label: 'Body',
+          kind: 'words',
+          options: choices.bodies.map((b) => ({ value: b.frame, label: FRAME_WORDS[b.frame] })),
+          get: () => state.appearance.body.frame,
+          set: (f) => this.act(() => state.setFrame(f as BodyFrame)),
+        }),
+      );
+    out.push(
+      slider({
+        label: 'Height',
+        ...people.height,
+        step: 0.01,
+        get: () => state.appearance.height,
+        set: (height) => this.act(() => state.edit({ height }, 'height')),
+        done: () => state.endGesture(),
+        say: meters,
+      }),
+    );
+    for (const s of SLIDERS)
+      out.push(
+        slider({
+          label: SLIDER_WORDS[s][0],
+          ...people.limits[s],
+          step: 0.02,
+          get: () => state.appearance.proportions[s],
+          set: (v) => this.act(() => state.edit({ proportions: { [s]: v } }, s)),
+          done: () => state.endGesture(),
+          say: (v) => placeWord(v, SLIDER_WORDS[s]),
+        }),
+      );
+    out.push(...this.skin());
+    return out;
+  }
+
+  private skin(): Control[] {
+    const { state } = this;
+    const bark = state.people.surface.kind === 'bark';
+    const label = bark ? 'Bark' : 'Skin';
+    const tone = (key: 'light' | 'warm', words: readonly [string, string, string]) =>
+      slider({
+        label: words[0],
+        min: -1,
+        max: 1,
+        step: 0.02,
+        get: () => state.appearance.skin[key],
+        set: (v) => this.act(() => state.edit({ skin: { [key]: v } }, `skin ${key}`)),
+        done: () => state.endGesture(),
+        say: (v) => placeWord(v, words),
+      });
+    return [
+      choice({
+        label,
+        kind: 'swatches',
+        options: state.people.skin.map((color, i) => ({
+          value: String(i),
+          color,
+          label: `${i + 1} of ${state.people.skin.length}, ${colorWord(color)}`,
+        })),
+        get: () => String(state.appearance.skin.index),
+        set: (i) => this.act(() => state.edit({ skin: { index: Number(i) } })),
+      }),
+      tone('light', [`${label} lightness`, 'dark', 'light']),
+      tone('warm', [`${label} warmth`, 'cool', 'warm']),
+    ];
+  }
+
+  private facePage(): Control[] {
+    const { state } = this;
+    const { choices, people } = state;
+    const out: Control[] = [
+      choice({
+        label: 'Face',
+        kind: 'words',
+        options: choices.faces.map((id) => ({
+          value: id,
+          label: FACE_SHAPES.find((f) => f.id === id)?.name ?? partWord(id),
+        })),
+        get: () => state.appearance.face,
+        set: (face) => this.act(() => state.edit({ face })),
+      }),
+    ];
+    for (const s of FACE_SLIDERS)
+      out.push(
+        slider({
+          label: FACE_WORDS[s][0],
+          min: -1,
+          max: 1,
+          step: 0.02,
+          get: () => state.appearance.features[s],
+          set: (v) => this.act(() => state.edit({ features: { [s]: v } }, s)),
+          done: () => state.endGesture(),
+          say: (v) => placeWord(v, FACE_WORDS[s]),
+        }),
+      );
+    out.push(
+      this.colors(
+        'Eye color',
+        people.eyeColors,
+        () => state.appearance.eyes,
+        (eyes) => state.edit({ eyes }),
+      ),
+    );
+    return out;
+  }
+
+  private hairPage(): Control[] {
+    const { state } = this;
+    const { choices, people } = state;
+    const out: Control[] = [];
+    const parts = (label: string, ids: readonly string[], key: 'hair' | 'facialHair') => {
+      // Only `none` is no choice.
+      if (ids.length < 2) return;
+      out.push(
+        choice({
+          label,
+          kind: 'words',
+          options: ids.map((id) => ({ value: id, label: partWord(id) })),
+          get: () => (key === 'hair' ? state.appearance.hair.style : state.appearance.facialHair),
+          set: (id) =>
+            this.act(() =>
+              state.edit(key === 'hair' ? { hair: { style: id } } : { facialHair: id }),
+            ),
+        }),
+      );
+    };
+    parts('Hair', choices.hair, 'hair');
+    parts('Beard', choices.facialHair, 'facialHair');
+    const extras = people.extras.filter((e) => e.optional);
+    if (extras.length > 0) {
+      const el = element('fieldset', 'nc-choice');
+      el.append(element('legend', '', 'Also'));
+      const has = extras.map((e) =>
+        check(
+          e.name,
+          () => state.appearance.extras.includes(e.id),
+          (on) =>
+            this.act(() => {
+              const others = state.appearance.extras.filter((id) => id !== e.id);
+              state.edit({ extras: on ? [...others, e.id] : others });
+            }),
+        ),
+      );
+      el.append(...has.map((c) => c.el));
+      out.push({ el, sync: () => has.forEach((c) => c.sync()) });
+    }
+    out.push(
+      this.colors(
+        'Hair color',
+        people.hairColors,
+        () => state.appearance.hair.color,
+        (color) => state.edit({ hair: { color } }),
+      ),
+    );
+    return out;
+  }
+
+  private colors(
+    label: string,
+    palette: readonly string[],
+    get: () => string,
+    set: (color: string) => void,
+  ): Control {
+    return choice({
+      label,
+      kind: 'swatches',
+      options: palette.map((color) => ({ value: color, color, label: colorWord(color) })),
+      get,
+      set: (c) => this.act(() => set(c)),
+    });
+  }
+
+  private clothesPage(): Control[] {
+    const { state } = this;
+    const none = { value: NOTHING, label: 'Underclothes' };
+    const OWN = 'own';
+    const options = [...state.sets.map((s) => ({ value: s.id, label: s.name })), none];
+    const out: Control[] = [
+      choice({
+        label: 'Clothes',
+        kind: 'words',
+        // Gear found on the way stays until something else is picked.
+        options: state.start ? options : [{ value: OWN, label: 'What it wears now' }, ...options],
+        get: () => state.start?.set ?? OWN,
+        set: (set) => {
+          if (set !== OWN) this.act(() => state.setStart({ set }));
+        },
+      }),
+    ];
+    if (!state.start) return out;
+    const start = () => state.start!;
+    for (const d of ['main', 'second', 'leather'] as const) {
+      const c = choice({
+        label: DYE_WORDS[d],
+        kind: 'swatches',
+        options: startingMaterials(d).map((id) => ({
+          value: id,
+          color: DYE_MATERIALS[id].color,
+          label: DYE_MATERIALS[id].label,
+        })),
+        get: () => start().dyes[d],
+        set: (id) => this.act(() => state.setStart({ dyes: { [d]: id } })),
+      });
+      out.push({
+        el: c.el,
+        sync: () => {
+          c.sync();
+          c.el.hidden = !state.dyesUsed.includes(d);
+        },
+      });
+    }
+    out.push(
+      choice({
+        label: 'Carries',
+        kind: 'words',
+        options: [
+          ...state.arms.map((a) => ({ value: a.id, label: a.name })),
+          { value: NOTHING, label: 'Nothing' },
+        ],
+        get: () => start().arms,
+        set: (arms) => this.act(() => state.setStart({ arms })),
+      }),
+    );
+    return out;
+  }
+}
+
+const meters = (h: number): string => `${h.toFixed(2)} m`;
+
+let creator: Creator | null = null;
+
+/** Opens the creator; resolves with the character taken, or null for none. */
+export function openCreator(options: CreatorOptions): Promise<PlayerCharacter | null> {
+  creator ??= new Creator();
+  return creator.open(options);
+}
+
+/**
+ * Lets the player change the current character: opens the creator on it, and once it is taken
+ * makes it the current one and keeps it. Null when the player went back.
+ */
+export async function changeCharacter(
+  store: SaveStore,
+  options: Omit<CreatorOptions, 'character'>,
+): Promise<PlayerCharacter | null> {
+  const c = await openCreator({ ...options, character: currentCharacter() });
+  if (!c) return null;
+  setCurrentCharacter(c);
+  await rememberCharacter(store, c).catch((e: unknown) =>
+    console.warn('The character could not be kept', e),
+  );
+  return c;
+}
+
+/** The creator alone in the page (`?creator`): it keeps the character and opens again. */
+export async function creatorPage(store: SaveStore, seed: string): Promise<void> {
+  await recallCharacter(store);
+  creator = new Creator();
+  Object.assign(window, { creator });
+  for (;;) await changeCharacter(store, { accept: 'Keep', ...(seed ? { seed } : {}) });
+}

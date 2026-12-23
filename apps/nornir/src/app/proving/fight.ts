@@ -19,7 +19,7 @@ import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import { Combat } from '../../game/combat';
-import type { AbilityId } from '../../game/combat';
+import type { AbilityId, CombatEvent } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
@@ -51,6 +51,8 @@ export class ProvingFight {
   readonly hud: FightHud;
   /** The wolves (WP-2.127), stepped with the fight once the page hands them over. */
   wolves: ProvingWolves | null = null;
+  /** Told each of the frame's events: the player's figure acts them. */
+  onEvent: ((e: Readonly<CombatEvent>) => void) | null = null;
   /** The eye of the last frame drawn, planet-centered (m), for the projection. */
   readonly eye = new Vec3d();
   /** The page's clock (s), for the interface's fades. */
@@ -126,6 +128,7 @@ export class ProvingFight {
     this.combat.step(dt);
     const events = this.combat.drain();
     this.wolves?.frame(dt, events);
+    if (this.onEvent) for (const e of events) this.onEvent(e);
     this.view.apply(events, PLAYER);
     this.hud.events(events, this.now);
     this.view.update(dt, PLAYER);
