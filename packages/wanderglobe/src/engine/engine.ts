@@ -41,6 +41,7 @@ import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
+import { GROUND_PROFILE } from '../profiles/ground';
 import type { EngineProfile } from '../profiles/profile';
 
 /** What `Engine.create` needs: the probed adapter and its limits, and where the canvas goes. */
@@ -49,6 +50,17 @@ export interface EngineOptions {
   limits: RequiredLimits;
   /** The element the renderer's canvas is appended to. */
   container: HTMLElement;
+  /**
+   * The profile the canvas, the view and the map take their budgets from (the ground profile by
+   * default; `DEVICE_PROFILE` on a phone or a tablet, WP-2.153).
+   */
+  profile?: EngineProfile;
+  /**
+   * The device is lost (a driver reset, the browser took it back, out of memory): nothing draws
+   * again until the page loads anew, so the host says so on the page. The reason is in the
+   * console either way.
+   */
+  onDeviceLost?: (info: GPUDeviceLostInfo) => void;
   /** GPU timestamps by pass, where the adapter has timestamp queries (the benchmark's). */
   trackTimestamp?: boolean;
 }
@@ -75,6 +87,9 @@ export interface EngineOpenOptions extends Omit<
   shown?: (world: OpenedWorld, shown: ShownWorld) => void;
 }
 
+const pixelRatioOf = (p: EngineProfile) =>
+  Math.min(window.devicePixelRatio, p.budgets.memory.pixelRatioMax);
+
 export class Engine {
   /** Whether WebGPU is usable here: the adapter and the limits to ask for, or why not. */
   static probe(): Promise<{ adapter: GPUAdapter; limits: RequiredLimits } | EngineFailure> {
@@ -91,16 +106,18 @@ export class Engine {
     const device = await requestRendererDevice(options.adapter, options.limits);
     // A lost device (driver reset, GPU process crash, out of memory) otherwise shows only as
     // the next readback's AbortError; log the reason the browser gives.
-    void device.lost.then((info) =>
-      console.error(`WebGPU device lost (${info.reason}): ${info.message || 'no message'}`),
-    );
+    void device.lost.then((info) => {
+      console.error(`WebGPU device lost (${info.reason}): ${info.message || 'no message'}`);
+      options.onDeviceLost?.(info);
+    });
+    const profile = options.profile ?? GROUND_PROFILE;
     const renderer = new WebGPURenderer({
       antialias: true,
       device,
       reversedDepthBuffer: true,
       trackTimestamp: options.trackTimestamp ?? false,
     });
-    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setPixelRatio(pixelRatioOf(profile));
     options.container.appendChild(renderer.domElement);
     await renderer.init();
     if (!isOnWebGpuBackend(renderer)) {
@@ -108,7 +125,7 @@ export class Engine {
       renderer.domElement.remove();
       return { problem: 'The renderer could not start a WebGPU device and fell back to WebGL 2.' };
     }
-    return new Engine(renderer, options.adapter);
+    return new Engine(renderer, options.adapter, profile);
   }
 
   /** The planet's radius (m). */
@@ -126,7 +143,14 @@ export class Engine {
   private constructor(
     readonly renderer: WebGPURenderer,
     readonly adapter: GPUAdapter,
+    /** The profile the view and the map take their budgets from unless `createView` names one. */
+    readonly profile: EngineProfile,
   ) {}
+
+  /** Physical pixels per CSS pixel at full scale: the screen's, up to the profile's most. */
+  get pixelRatio(): number {
+    return pixelRatioOf(this.profile);
+  }
 
   /** The world view (`createView`). */
   get view(): WorldScene {
@@ -166,7 +190,7 @@ export class Engine {
       radius: this.radius,
       grid: this.grid,
       input: options.input ?? false,
-      profile: options.profile,
+      profile: options.profile ?? this.profile,
     });
     return this.viewScene;
   }
@@ -178,6 +202,7 @@ export class Engine {
       grid: this.grid,
       input: options.input ?? false,
       weather: this.view.clouds,
+      memory: this.view.profile.budgets.memory,
     });
     return this.mapScene;
   }

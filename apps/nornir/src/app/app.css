@@ -276,3 +276,52 @@
 .wg-places .wg-place-rows {
   max-height: min(50vh, 28rem);
 }
+
+/* Where the last visit ended (WP-2.153), over the start screen's first row. */
+.wg-last-visit {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-left: 3px solid #ffb347;
+  background: rgb(255 179 71 / 0.12);
+}
+
+.wg-last-visit button {
+  margin-top: 8px;
+}
+
+/* ?memory: what the page has asked of the GPU. */
+.wg-memory {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  max-width: 100vw;
+  margin: 0;
+  padding: 4px 8px;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.66);
+  color: #f2f2f2;
+  font:
+    10px/1.35 ui-monospace,
+    Consolas,
+    monospace;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* The graphics device is gone: over every panel and the dead canvas. */
+.wg-device-lost {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: safe center;
+  overflow-y: auto;
+  padding: 16px;
+  background: #05070b;
+  z-index: 1000;
+}
+
+.wg-device-lost .wg-panel {
+  position: static;
+  max-width: 36rem;
+  font-size: 15px;
+}

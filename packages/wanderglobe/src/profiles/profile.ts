@@ -35,6 +35,41 @@ export interface PrefetchBudget {
   readonly aheadSeconds: number;
 }
 
+/**
+ * What the engine reserves whatever it draws (WP-2.153): the pools and targets a device with
+ * little memory pays for before the first frame. A smaller terrain pool draws coarser ground
+ * where the cut outgrows it, never a hole: a tile without a slot is drawn by its parent.
+ */
+export interface MemoryBudget {
+  /** The most physical pixels per CSS pixel the canvas and its frame targets have. */
+  readonly pixelRatioMax: number;
+  /** Tiles in the shared grid's pool, 203 KB each. */
+  readonly terrainSlots: number;
+  /**
+   * Whether the terrain's selection coarsens where its cut outgrows the pool (`fitSelection`).
+   * False where the pool is larger than any cut.
+   */
+  readonly terrainYields: boolean;
+  /** Baked tiles' pages on the GPU, 152 KB each with their strata. */
+  readonly terrainPages: number;
+  /** Tiles whose full samples stay on the GPU for the detail kernel, 1.1 MB each. */
+  readonly terrainSamples: number;
+  /** The object shadow map's texels a side. */
+  readonly objectShadowTexels: number;
+  /** The map's tile data (MiB), on the CPU. */
+  readonly mapDataMiB: number;
+  /** The map's tile meshes (MiB), on the GPU and once more on the CPU. */
+  readonly mapMeshMiB: number;
+  /** The map's town texture: texels a side of each cube face. */
+  readonly mapTownTexels: number;
+  /**
+   * The most workers that align roads and trace seams at once while a world is built, each with
+   * copies of its links' tiles (up to 14 MB a link, two links a worker). The roads are the same
+   * whatever their number. A host passes it to `openWorld` (`switches.alignWorkers`).
+   */
+  readonly buildWorkers: number;
+}
+
 /** A profile's runtime budgets: how much the engine computes, and how far. */
 export interface EngineBudgets {
   /** The lowest the observer's eye goes over the ground (m). */
@@ -45,6 +80,8 @@ export interface EngineBudgets {
   readonly renderDetailLevel: number;
   /** Tile memory for the terrain's data and meshes (MiB). */
   readonly tileMemoryMiB: number;
+  /** The pools and targets reserved whatever is drawn. */
+  readonly memory: MemoryBudget;
   /** The world view's main-thread build budget per frame, shared by its layers (ms; D-094). */
   readonly buildBudgetMs: number;
   /** The terrain's weight in the shared build budget, beside the layers' shares. */
@@ -86,8 +123,9 @@ export interface EngineProfile {
 export interface ProfilePatch {
   readonly modules?: readonly ModuleId[];
   readonly budgets?: Partial<
-    Omit<EngineBudgets, 'lod' | 'prefetch'> & {
+    Omit<EngineBudgets, 'lod' | 'memory' | 'prefetch'> & {
       lod: Partial<LodBudget>;
+      memory: Partial<MemoryBudget>;
       prefetch: Partial<PrefetchBudget>;
     }
   >;
@@ -127,6 +165,7 @@ export function defineProfile(
       ...base.budgets,
       ...b,
       lod: { ...base.budgets.lod, ...b.lod },
+      memory: { ...base.budgets.memory, ...b.memory },
       prefetch: { ...base.budgets.prefetch, ...b.prefetch },
       governor: [...(b.governor ?? base.budgets.governor)],
     },
