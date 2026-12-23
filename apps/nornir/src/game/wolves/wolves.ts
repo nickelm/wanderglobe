@@ -269,7 +269,7 @@ export class Wolves {
       const wid = `wolf-${id}-${i}`;
       const spec: FighterSpec = {
         id: wid,
-        name: 'Wolf',
+        name: 'Varg',
         side: 'hostile',
         health: n.health,
         radius: n.radius,

@@ -190,8 +190,8 @@ export const DEFAULT_PEOPLE = 'human';
 export const PEOPLES: readonly People[] = [
   {
     id: 'human',
-    name: 'Human',
-    plural: 'Humans',
+    name: 'Människa',
+    plural: 'Människor',
     frames: BODY_FRAMES,
     build: { min: 0, max: 1 },
     height: { min: 1.5, max: 2, mean: 1.75 },
