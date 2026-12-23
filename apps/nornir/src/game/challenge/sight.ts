@@ -40,8 +40,8 @@ export interface Sighting {
   angle: number;
   overHorizon: number;
   /**
-   * Whether the ground before the mountain leaves the top's last `under` m free to the eye, and its
-   * own flank the top: a gentle hill hides what lies just under its top.
+   * Whether the ground before the mountain leaves the top's last `under` m free to the eye, and the
+   * mountain's own flank hides no more than that: a rounded top lies a little behind its shoulder.
    */
   inSight: boolean;
 }
@@ -59,6 +59,7 @@ export function sightTop(
   const eye = ground(from) + S.eye;
   const angle = angleTo(eye, height, way.length, radius);
   const under = angleTo(eye, height - S.under, way.length, radius);
+  const over = angleTo(eye, height + S.under, way.length, radius);
   const p = new Vec3d();
   let near = -Math.PI / 2;
   let before = -Math.PI / 2;
@@ -72,7 +73,7 @@ export function sightTop(
   return {
     angle,
     overHorizon: angle - Math.max(near, 0),
-    inSight: under >= before && angle >= most,
+    inSight: under >= before && over >= most,
   };
 }
 

@@ -21,7 +21,7 @@ import {
   villageEye,
 } from '../src/game/challenge';
 import type { Challenge, ChallengeRecord, ChallengeWorld } from '../src/game/challenge';
-import { drawnTop, prominentTops } from '../src/game/challenge/heights';
+import { drawnTop, prominentTops, summitBy } from '../src/game/challenge/heights';
 import { defaultGameState, readGameState } from '../src/game/save';
 
 const R = 500_000;
@@ -218,6 +218,14 @@ describe('heights', () => {
     // The two cones meet half way: the lower stands over the saddle only.
     expect(tops[1]!.prominence).toBeLessThan(tops[0]!.prominence);
     expect(prominentTops(h, n, 250).map((t) => t.at)).toEqual([10 * n + 6]);
+  });
+
+  it('goes up from a peak’s place to the mountain’s top, but not to the next mountain’s', () => {
+    const top = from(45, 400);
+    const other = from(45, 1500);
+    const cone = (d: Readonly<Vec3d>, c: Vec3d, h: number) => h - d.distanceTo(c) * R * 0.5;
+    const ground = (d: Readonly<Vec3d>) => Math.max(cone(d, top, 800), cone(d, other, 1100));
+    expect(summitBy(HOME, ground, 600, R).distanceTo(top) * R).toBeLessThan(17);
   });
 
   it('moves to the drawn top where the peak’s place lies beside it', () => {

@@ -65,6 +65,8 @@ export const CHALLENGE = {
     prominence: 150,
     /** Unnamed heights are looked for on a grid of this step (m). */
     step: 200,
+    /** The mountain's top is looked for within this of the peak's place (m). */
+    top: 600,
   },
   sight: {
     /** The eye over the ground in the village (m). */

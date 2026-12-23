@@ -65,6 +65,34 @@ export function prominentTops(
   return out.sort((a, b) => h[b.at]! - h[a.at]! || a.at - b.at);
 }
 
+/**
+ * The top of the mountain a place is on: up from place to place of the fine ground until none about
+ * it is higher, at most `reach` m away. A peak's place in the graph, and an unnamed height's on its
+ * grid, lie beside the real top.
+ */
+export function summitBy(
+  from: Readonly<Vec3d>,
+  ground: HeightAt,
+  reach: number,
+  radius: number,
+): Vec3d {
+  let at = new Vec3d().copy(from);
+  let height = ground(at);
+  for (const step of [CHALLENGE.sight.step, CHALLENGE.sight.step / 3])
+    for (;;) {
+      let next = at;
+      for (const p of patchOf(at, 1, step, radius)) {
+        const h = ground(p);
+        if (h <= height || p.distanceTo(from) * radius > reach) continue;
+        height = h;
+        next = p;
+      }
+      if (next === at) break;
+      at = next;
+    }
+  return at;
+}
+
 /** The mean slope (rad) of the ground within `CHALLENGE.village.slopeReach` of `c`. */
 export function meanSlope(c: Readonly<Vec3d>, ground: HeightAt, radius: number): number {
   const { slopeReach: reach, slopeStep: step } = CHALLENGE.village;

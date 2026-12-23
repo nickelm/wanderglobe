@@ -155,14 +155,14 @@ function stonePaint(): V3 {
   const mottle = mx_fractal_noise_float(p.mul(5), 3, 2, 0.5, 1) as unknown as F;
   const grain = mx_noise_float(p.mul(46), 1, 0) as unknown as F;
   const crack = smoothstep(0.0, 0.07, mx_noise_float(p.mul(4.3).add(17), 1, 0).abs()) as F;
-  const base = mix(color('#6f6a62'), color('#a09a8d'), clamp(mottle.mul(0.7).add(0.5), 0, 1)) as V3;
+  const base = mix(color('#827c72'), color('#b3ac9d'), clamp(mottle.mul(0.7).add(0.5), 0, 1)) as V3;
   // Dirt and shade gather low on each stone, where it lies on the next.
   const low = smoothstep(-0.95, -0.1, own.z) as F;
   const stone = base
     .mul(own.x)
     .mul(float(1).add(grain.mul(0.16)))
     .mul(mix(0.72, 1, crack))
-    .mul(mix(0.42, 1, low)) as V3;
+    .mul(mix(0.58, 1, low)) as V3;
   const spots = mx_noise_float(p.mul(7.5).add(5), 1, 0) as unknown as F;
   const sky = smoothstep(0.1, 0.8, normalLocal.y) as F;
   const lichen = smoothstep(0.22, 0.4, spots).mul(sky.mul(0.6).add(0.12)) as F;

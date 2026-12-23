@@ -24,6 +24,7 @@ import {
   meanSlope,
   patchOf,
   prominentTops,
+  summitBy,
   topPlaces,
 } from './heights';
 import { CHALLENGE } from './numbers';
@@ -208,10 +209,14 @@ interface Measured {
   skyline(): Promise<boolean>;
 }
 
-async function measure(w: ChallengeWorld, pair: Pair, highest: number): Promise<Measured> {
+async function measure(w: ChallengeWorld, rough: Pair, highest: number): Promise<Measured> {
   const { radius } = w;
-  const { village, top } = pair;
   const { step, eye: tall } = CHALLENGE.sight;
+  const reach = CHALLENGE.peak.top;
+  const mountain = await w.fine(patchOf(rough.top.at, 1, reach + step, radius));
+  const top = { ...rough.top, at: summitBy(rough.top.at, mountain, reach, radius) };
+  const { village } = rough;
+  const pair = { ...rough, top };
   const way = greatWay(village.at, top.at, radius);
   const n = Math.max(1, Math.ceil(way.length / step));
   const line = Array.from({ length: n + 1 }, (_, i) => way.at((i / n) * way.length));
