@@ -130,11 +130,11 @@ describe('the game field and its versions', () => {
   });
 
   it('reads a field without the sub-records still to come, and ignores keys it does not know', () => {
-    // A later package adds `challenge`; this build reads the rest as written.
+    // A later package adds `exploration`; this build reads the rest as written.
     const r = readGameState({
       version: 1,
       vitals: { v: 1, health: 80, vigor: 20 },
-      challenge: { v: 1, goal: 'tower' },
+      exploration: { v: 1, chunks: [] },
     });
     expect(r.notes).toEqual([]);
     expect(r.game).toEqual({ version: 1, vitals: { v: 1, health: 80, vigor: 20 } });
