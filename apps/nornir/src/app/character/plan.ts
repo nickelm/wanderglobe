@@ -9,6 +9,9 @@
  */
 import { createRig } from '../../game/animation';
 import type { Rig } from '../../game/animation';
+import { ARROW_MESH, isStrung } from './bow';
+import { SWING_ENTRIES } from './cloak';
+import { depths, stowed } from './stow';
 import type { Appearance, BodyMeasures } from '../../game/character/appearance';
 import { buildShare, faceOf, lookParts, skinColor } from '../../game/character/appearance';
 import { assembleItem, lipColor, socketFor } from '../../game/character/assembly';
@@ -29,6 +32,7 @@ import {
   SLOTS,
 } from '../../game/items';
 import type {
+  BodyRegion,
   DyeChannel,
   Equipment,
   Item,
@@ -44,6 +48,13 @@ export const MAX_PIECES = 48;
 /** The items that move between two sockets as they are drawn: each has a matrix of its own. */
 export const HELD_SLOTS = ['mainHand', 'offHand'] as const satisfies readonly Slot[];
 export type HeldSlot = (typeof HELD_SLOTS)[number];
+/** After theirs: a bow's string at its middle, and the arrow (`bow.ts`). */
+export const STRING_ENTRY = HELD_SLOTS.length;
+export const ARROW_ENTRY = STRING_ENTRY + 1;
+/** After those the cloak's (`cloak.ts`). */
+export const SWING_ENTRY = ARROW_ENTRY + 1;
+/** The palette's entries beyond the bones. */
+export const HELD_ENTRIES = SWING_ENTRY + SWING_ENTRIES;
 export const LEVELS = 3;
 
 /** What a surface is, where the color alone does not say it. */
@@ -61,6 +72,8 @@ export interface Dye {
 
 export interface PieceDyes {
   kind: PieceKind;
+  /** Its set's layer in the texture arrays. */
+  layer: number;
   channels: readonly [Dye, Dye, Dye, Dye];
   wear: number;
   /** The edge's color and how it is worked; null for a plain edge. */
@@ -74,8 +87,6 @@ export interface PieceDyes {
 export interface MeshPiece {
   /** The library's name for it, without the level. */
   mesh: string;
-  /** Its set's layer in the texture arrays. */
-  layer: number;
   /** The heavy build's share. */
   build: number;
   /** A bit for each of BODY_REGIONS that is left out. */
@@ -84,9 +95,12 @@ export interface MeshPiece {
   rank: number;
   /**
    * A rigid mesh: the palette entry that carries it whole, and the matrix (column-major) that
-   * takes its frame into that entry's: the bind pose for a bone, the grip for a held item.
+   * takes its frame into that entry's: the bind pose for a bone, the grip for a held item. The
+   * middle of a bow's string goes with the entry `middle`.
    */
-  rigid: { entry: number; matrix: number[] } | null;
+  rigid: { entry: number; matrix: number[]; middle?: number } | null;
+  /** A cloak: the first of the entries its lower half hangs on. */
+  swing?: number;
 }
 
 export interface MeshPlan {
@@ -113,6 +127,8 @@ export interface CharacterPlan {
   held: readonly HeldItem[];
   /** The rank of the hands, bare or gloved. */
   handRank: number;
+  /** Whether a robe hangs under the cloak, which then keeps more room. */
+  robed: boolean;
 }
 
 /** One level of a character's mesh, ready for a GPU. */
@@ -123,7 +139,7 @@ export interface BuiltLevel {
   uv: Float32Array;
   joints: Uint8Array;
   weights: Uint8Array;
-  /** Four a vertex: the dye row, the texture layer, the distance to the piece's edge, the rank. */
+  /** Four a vertex: the dye row, the way round its hem and the distance to it (`rim.ts`), the rank. */
   piece: Uint8Array;
   index: Uint16Array | Uint32Array;
 }
@@ -136,17 +152,17 @@ export interface BuiltCharacter {
 }
 
 /** How far out what a slot holds is worn, over the bare body's 0; a second layer is one more. */
-const RANK: Readonly<Record<Slot, number>> = {
+export const RANK: Readonly<Record<Slot, number>> = {
   legs: 1,
   chest: 2,
   feet: 2,
   hands: 3,
   belt: 3,
-  shoulders: 4,
+  shoulders: 5,
   // A coif's collar goes under what lies on the shoulders.
   head: 2,
-  cloak: 5,
-  back: 6,
+  cloak: 6,
+  back: 9,
   mainHand: 15,
   offHand: 15,
 };
@@ -158,9 +174,27 @@ export const AT_REST_RANK = RANK.back;
  * knee and a calf that a stride pushes through it.
  */
 export const HANGS = 32;
-const HANGING: ReadonlySet<Slot> = new Set<Slot>(['chest', 'cloak']);
+/** What is worn for a blow goes over a cloak's cape, and shows. */
+const OVER_CLOAK = RANK.cloak + 2;
+/** A people with a body of its own is larger, and so is what its skin comes through by. */
+const OWN_BODY = 5;
+const rankOf = (slot: Slot, item: Item): number =>
+  slot === 'shoulders' && item.armorWeight !== 'cloth' ? OVER_CLOAK : RANK[slot];
+const HANGING: ReadonlySet<Slot> = new Set<Slot>(['chest', 'belt', 'cloak']);
 const OVER = new Set(['layer', 'cuff', 'knee']);
 const HAIR_RANK = 1;
+/** The long hair of a people with a body of its own falls over what it wears. */
+const HAIR_OVER = RANK.chest + 6;
+
+/** Sleeves end where the hands begin, some over the glove: none is cut there. */
+const HANDS = 1 << BODY_REGIONS.indexOf('hands');
+
+/** A bit for each of the regions. */
+function bitsOf(regions: Iterable<BodyRegion>): number {
+  let bits = 0;
+  for (const r of regions) bits |= 1 << BODY_REGIONS.indexOf(r);
+  return bits;
+}
 
 const FEEL = {
   skin: { roughness: 0.6, metalness: 0 },
@@ -218,6 +252,7 @@ export class Wardrobe {
   private readonly layers = new Map<string, number>();
   private readonly skinned = new Map<string, SkinnedMesh>();
   private readonly rigid: readonly RigidMesh[];
+  private readonly depthOf: (part: string) => number;
 
   constructor(
     readonly manifest: CharacterManifest,
@@ -226,6 +261,7 @@ export class Wardrobe {
     manifest.textures.forEach((t, i) => this.layers.set(t.id, i));
     for (const m of manifest.skinned) this.skinned.set(`${m.part}/${m.frame}`, m);
     this.rigid = manifest.rigid;
+    this.depthOf = depths(manifest.rigid);
     this.rigs = {
       masculine: createRig(manifest.rigs.masculine),
       feminine: createRig(manifest.rigs.feminine),
@@ -238,6 +274,7 @@ export class Wardrobe {
     const rig = this.rigs[frame];
     const sockets = manifest.sockets[frame];
     const build = buildShare(a, people);
+    const larger = people.held.size !== 1 ? OWN_BODY : 0;
     const pieces: MeshPiece[] = [];
     const dyes: PieceDyes[] = [];
     const add = (
@@ -251,15 +288,15 @@ export class Wardrobe {
       if (pieces.length >= MAX_PIECES) return;
       pieces.push({
         mesh: mesh.id,
-        layer: this.layers.get(mesh.texture) ?? 0,
         build: 'build' in mesh && mesh.build ? build : 0,
         hide: 0,
-        rank: kind === 'hair' ? HAIR_RANK : 0,
+        rank: kind === 'hair' ? (larger ? HAIR_OVER : HAIR_RANK) : 0,
         rigid: null,
         ...more,
       });
       dyes.push({
         kind,
+        layer: this.layers.get(mesh.texture) ?? 0,
         channels: this.channels(mesh, own, kind),
         ...worn,
         bark: rough ? 1 : 0,
@@ -270,8 +307,7 @@ export class Wardrobe {
 
     // ---- The body and what grows on it ----
     const covered = coveredRegions(equipment, catalog);
-    let hide = 0;
-    for (const r of covered) hide |= 1 << BODY_REGIONS.indexOf(r);
+    const hide = bitsOf(covered);
     const skin = skinColor(a, people);
     const painted = manifest.textures.find((t) => t.id === `body.${frame}`)?.colors ?? {};
     const skinDyes = {
@@ -301,11 +337,22 @@ export class Wardrobe {
       const [kind, colors] = looks[dye];
       add(m, kind, m.kind === 'brows' ? brows : colors, {
         hide: body ? hide : 0,
-        ...(dye === 'own' ? { rank: RANK.legs } : {}),
+        ...(dye === 'own' ? { rank: RANK.legs + larger + HANGS } : {}),
       });
     }
 
     // ---- What is worn ----
+    // A garment leaves out what lies beneath one further out, as the skin does. A cape covers
+    // nothing whole: it lifts with the arms.
+    const coats = SLOTS.flatMap((slot) => {
+      const item = equipment.items[slot];
+      const over = item?.parts.flatMap((id) => catalog.get(id)?.covers ?? []) ?? [];
+      return item && over.length > 0
+        ? { rank: rankOf(slot, item) + larger, hide: bitsOf(over) & ~HANDS }
+        : [];
+    });
+    const beneath = (rank: number) =>
+      coats.reduce((bits, c) => (c.rank > rank ? bits | c.hide : bits), 0);
     const hung = new Set(socketedItems(equipment).map((h) => h.item));
     for (const slot of SLOTS) {
       const item = equipment.items[slot];
@@ -316,12 +363,16 @@ export class Wardrobe {
         const m = skinned(id);
         const part = catalog.get(id);
         const rank =
-          RANK[slot] + (OVER.has(part?.slot ?? '') ? 1 : 0) + (HANGING.has(slot) ? HANGS : 0);
+          rankOf(slot, item) +
+          larger +
+          (OVER.has(part?.slot ?? '') ? 1 : 0) +
+          (HANGING.has(slot) ? HANGS : 0);
         if (m) {
-          add(m, 'gear', p.channels, { rank }, worn);
+          const swing = slot === 'cloak' ? { swing: rig.count + SWING_ENTRY } : {};
+          add(m, 'gear', p.channels, { rank, hide: beneath(rank % HANGS), ...swing }, worn);
           continue;
         }
-        const socket = part && socketFor(sockets, part.slot);
+        const socket = part && socketFor(sockets, part.slot, item.type);
         if (part && socket) this.hang(add, [part], p, item, rig, socket);
       }
     }
@@ -332,8 +383,11 @@ export class Wardrobe {
     ends[0].forEach(({ slot, item, socket }, i) => {
       const parts = item.parts.flatMap((id) => catalog.get(id) ?? []);
       const p = itemPalette(item);
-      const drawn = socketFor(sockets, socket, item.type);
-      const sheathed = socketFor(sockets, ends[1][i].socket, item.type);
+      const at = [socket, ends[1][i].socket].map((place) => {
+        const s = socketFor(sockets, place, item.type);
+        return s && stowed(rig, s, place, item, equipment.items, this.depthOf);
+      });
+      const [drawn, sheathed] = at;
       if (!drawn || !sheathed) return;
       const k = (HELD_SLOTS as readonly Slot[]).indexOf(slot);
       if (k < 0) this.hang(add, parts, p, item, rig, drawn);
@@ -349,6 +403,7 @@ export class Wardrobe {
       dyes,
       held,
       handRank: equipment.items.hands ? RANK.hands : 0,
+      robed: equipment.items.chest?.type === 'robe',
     };
   }
 
@@ -379,8 +434,24 @@ export class Wardrobe {
         mesh,
         'gear',
         own,
-        { rank, rigid: { entry: bone, matrix: times(base, at) } },
+        {
+          rank,
+          rigid: {
+            entry: bone,
+            matrix: times(base, at),
+            ...(isStrung(mesh.id) ? { middle: rig.count + STRING_ENTRY } : {}),
+          },
+        },
         // A trim follows the open edges of cloth; a blade has none.
+        { wear: item.wear, trim: null },
+      );
+      if (!isStrung(mesh.id)) continue;
+      const rigid = { entry: rig.count + ARROW_ENTRY, matrix: [...IDENTITY] };
+      add(
+        { ...mesh, id: ARROW_MESH },
+        'gear',
+        own,
+        { rank, rigid },
         { wear: item.wear, trim: null },
       );
     }

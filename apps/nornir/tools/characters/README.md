@@ -11,7 +11,7 @@ PACKS=<that folder> npx vitest run --config apps/nornir/vitest.tools.config.ts \
   tools/characters/import.preview.ts
 ```
 
-It takes about five minutes and gives the same bytes every time. `FROM=skinned` starts at a step and keeps what is before it: `textures`, `rigCheck`, `clips`, `skinned`, `rigid`, `manifest`. After it:
+It takes five to seven minutes and gives the same bytes every time. `FROM=skinned` starts at a step and keeps what is before it: `textures`, `rigCheck`, `clips`, `skinned`, `rigid`, `manifest`. After it:
 
 ```
 npx vitest run apps/nornir/tests/characterAssets.test.ts
@@ -22,7 +22,11 @@ The second draws contact sheets from the committed files to `tools/out/character
 
 Three more tools help with a doubt: `skinCheck.preview.ts` counts where skin comes through the packs' clothes in hard poses, `clipsLook.preview.ts` draws the libraries' clips and `authoredLook.preview.ts` our own.
 
-The drawn character (`src/app/character/`) has its own three: `figure.preview.ts` draws a cast through the engine's world view and a plain scene (`VIEWS=`, into `tools/out/figures/`), `figureBench.preview.ts` times 31 of them, and `motion.preview.ts` films the player's movements on the proving ground (`MOVES=`, `PEOPLE=`, `WEAPON=`, `EYE=`, into `tools/out/motion/`). `VIEWS=shade` and `skins.noon` to `skins.night` are the ones to look at after a change to the material.
+The drawn character (`src/app/character/`) has its own three: `figure.preview.ts` draws a cast through the engine's world view and a plain scene (`VIEWS=`, into `tools/out/figures/`), `figureBench.preview.ts` times 31 of them, and `motion.preview.ts` films the player's movements on the proving ground (`MOVES=`, `PEOPLE=`, `WEAPON=`, `EYE=`, into `tools/out/motion/`). `MOVES=set,shots,life,rests,bench,emotes,dies,round` are the weapons' sets, the bow's shots, the acts, the emotes, the death and circling a foe; `OFF=shield|focus`, `WEIGHT=`, `FRAME=` and `KEY=` choose the rest of the outfit. `MOVES=set` and `dies` of the troll and the hill people show first where a weapon goes through a body or the ground. `VIEWS=shade` and `skins.noon` to `skins.night` are the ones to look at after a change to the material.
+
+Two tools look at the clothes. `gear.preview.ts` draws sixty generated outfits as sheets into `tools/out/gear/` (`SHEETS=culture.0,culture.1,culture.2,faction,trolls,rarity,wear,far,hung`): what a culture and a faction look like as a set, what each rarity adds, wear and trims near and far, and everything that hangs, from behind. `names.txt` beside them lists what the pieces are called. `checks.preview.ts` measures and writes `tools/out/characters/checks.md`: the skeleton of every file and clip, how far feet slide, how much shows through what lies over it, the clips each state lacks, triangles, sizes and time (`CHECKS=skeletons,feet,outfits,pairs,states,costs` for some, `TAG=before` into a folder of its own to compare with). After a change to a garment, its weights or a rank, run `CHECKS=outfits` (three minutes) before and after. `tests/characterChecks.test.ts` holds short versions with bounds.
+
+The page `gallery.html` shows every clip, change of state, weapon class and outfit on all five peoples, on uneven ground, and measures a crowd (`?bench=31`). `node apps/nornir/tools/characters/gallery.shots.mjs [clips|fights|armor|items|peoples|body|actions]`, after `npm run build`, lays all of it out on contact sheets in `tools/out/gallery/`, with an `index.html`, and fails on an error, a missing clip or an empty picture; `BENCH=31` runs the bench. Both read what there is from the manifest and the role table, so a new clip, state or item type needs no entry there; a new state needs a cue in `src/app/character/gallery/program.ts`, and a test says so.
 
 ## Add a rigid part
 
@@ -37,7 +41,9 @@ Garments lie in `garments/*.json`. A garment is a list of pieces; `garmentSpec.t
 - `shoe`: a sole and an upper for each foot (`garmentShoe.ts`).
 - `studs`: rivets.
 
-Edges are `roll`, `plate`, `hem` or `cap`. `around` opens a wrap, `lames` cuts it into overlapping plates, `folds` and `hang` make a skirt, `bands` add trims. `weights` says what bends it: the skin's own, a whole ring or plate at once, named bones, or a skirt that follows the thighs (`within` says how soon; a small one keeps thigh plates inside).
+What a garment covers whole is left out of the body and of the garments beneath it: that is measured, and `hides` adds a region of which a little could be seen. Never give `hides` to a cape: it lifts with the arms, and there is a hole under it.
+
+Edges are `roll`, `plate`, `hem` or `cap`. `around` opens a wrap, `lames` cuts it into overlapping plates, `folds` and `hang` make a skirt, `bands` add trims. `weights` says what bends it: the skin's own, a whole ring or plate at once, named bones, or a skirt that follows the thighs (`within` says how soon; a small one keeps thigh plates inside; `split` parts the two halves in front, for mail and plate). A cloak needs no more than the skin's own weights: below the waist `src/app/character/cloak.ts` swings it.
 
 1. Copy the garment closest to it and give it a new `id`. `types` and `slot` are those of the item catalog; the item generator picks it up by them.
 2. Once: `PLAIN=1 PACKS=… … tools/characters/skinned.preview.ts` leaves the bodies and packs' clothes for step 3.

@@ -54,7 +54,13 @@ import {
   setDrawn,
   startingEquipment,
 } from '../../src/game/items';
-import type { ArmorWeight, Equipment, StartingDyes, WeaponClass } from '../../src/game/items';
+import type {
+  ArmorWeight,
+  Equipment,
+  OffHandClass,
+  StartingDyes,
+  WeaponClass,
+} from '../../src/game/items';
 
 const ASSETS = join(import.meta.dirname, '../../assets/characters');
 export const SEED = 1983;
@@ -85,6 +91,8 @@ export interface Cast {
   frame: BodyFrame;
   weight?: ArmorWeight;
   weapon?: WeaponClass | 'none';
+  /** Beside a one-handed weapon; drawn by lot where left out. */
+  offHand?: OffHandClass | 'none';
   /** The weapon in the hand; at rest on the body by default. */
   drawn?: boolean;
   /** In underwear. */
@@ -128,6 +136,7 @@ export function cast(
       level: 20 + ((i * 17) % 40),
       style: deriveStyle(SEED, `figure/${key}`),
       weapon: c.weapon ?? 'none',
+      ...(c.offHand ? { offHand: c.offHand } : {}),
       ...(c.weight ? { weight: c.weight } : {}),
       people,
     },

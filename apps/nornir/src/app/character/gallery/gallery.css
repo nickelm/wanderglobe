@@ -1,0 +1,280 @@
+/*
+ * The character gallery's page (P-051): the view fills the screen; the panel stands at the left,
+ * or on a narrow screen along the bottom, clear of the notch and the home bar. The shell's panel
+ * style (visual-style.md, Part I, User Interface): black, white monospaced text, amber when
+ * active, square corners, no shadows.
+ */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #aebfca;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+.cg-view {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+}
+
+.cg-panel,
+.cg-say,
+.cg-bench,
+.cg-name {
+  color: #f2f2f2;
+  font:
+    12px/1.4 ui-monospace,
+    'JetBrains Mono',
+    Consolas,
+    monospace;
+}
+
+.cg-panel {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  width: 268px;
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: rgb(16 18 20);
+  padding: 8px 10px 10px;
+  box-sizing: border-box;
+  z-index: 20;
+}
+
+.cg-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cg-panel button,
+.cg-panel select,
+.cg-bench button {
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  padding: 0 8px;
+  min-height: 28px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cg-panel select {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.cg-panel option,
+.cg-panel optgroup {
+  color: #f2f2f2;
+  background: rgb(16 18 20);
+}
+
+.cg-panel button[aria-pressed='true'],
+.cg-panel button:active,
+.cg-bench button:active {
+  background: rgb(255 179 71 / 0.35);
+  border-color: #ffb347;
+}
+
+.cg-panel :focus-visible,
+.cg-bench :focus-visible {
+  outline: 2px solid #ffb347;
+  outline-offset: 1px;
+}
+
+.cg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cg-row > span {
+  width: 58px;
+  color: #b9c0c8;
+}
+
+.cg-row > button {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.cg-row > button.cg-step {
+  flex: 0 0 36px;
+}
+
+.cg-more[hidden] {
+  display: none;
+}
+
+/* What is on show and what the first of the row is at. */
+.cg-say {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  background: rgb(0 0 0 / 0.62);
+  padding: 5px 12px;
+  z-index: 10;
+  text-align: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-say b {
+  color: #ffb347;
+}
+
+.cg-say[hidden] {
+  display: none;
+}
+
+.cg-name {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  padding: 1px 5px;
+  background: rgb(0 0 0 / 0.45);
+  font-size: 11px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* The crowd bench. */
+.cg-bench {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  max-width: min(560px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  box-sizing: border-box;
+  background: rgb(16 18 20 / 0.92);
+  padding: 10px 12px;
+  z-index: 30;
+}
+
+.cg-bench h1 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cg-bench p {
+  margin: 4px 0;
+}
+
+.cg-bench .cg-verdict {
+  font-size: 15px;
+  line-height: 1.35;
+  padding: 6px 10px;
+  border-left: 6px solid #ffb347;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.cg-bench .cg-verdict[data-outcome='pass'] {
+  border-color: #7fc97a;
+}
+
+.cg-bench .cg-verdict[data-outcome='fail'] {
+  border-color: #e0614f;
+}
+
+.cg-bench pre {
+  margin: 8px 0;
+  font: inherit;
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+
+.cg-bar {
+  height: 6px;
+  margin: 8px 0;
+  background: rgb(255 255 255 / 0.15);
+}
+
+.cg-bar > i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #ffb347;
+}
+
+.cg-bench .cg-row {
+  flex-wrap: wrap;
+}
+
+.cg-bench [hidden] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .cg-panel button,
+  .cg-panel select,
+  .cg-bench button {
+    min-height: 40px;
+    /* Smaller than this, and iOS zooms into a list as it opens. */
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cg-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 48dvh;
+    padding: 8px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left));
+  }
+
+  .cg-say {
+    bottom: auto;
+    top: calc(8px + env(safe-area-inset-top));
+    width: max-content;
+  }
+
+  .cg-bench pre {
+    font-size: 10px;
+  }
+}
+
+#fatal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  padding: 24px;
+  background: rgb(16 18 20);
+  color: #f2f2f2;
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+}
+
+#fatal[hidden] {
+  display: none;
+}

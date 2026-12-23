@@ -709,6 +709,19 @@ describe('locomotion', () => {
     expect(l.yaw).toBeCloseTo(Math.PI / 2, 5);
   });
 
+  it('steps on the spot as it turns, with clips of its own or without', () => {
+    const turnLeft = { ...walk, name: 'turnLeft' };
+    for (const own of [undefined, turnLeft]) {
+      const l = new Locomotion({ ...clips.locomotion, turnLeft: own, turnRight: undefined });
+      l.solve(0, 0, -2);
+      expect(l.moving).toBeGreaterThan(0.2);
+      expect(l.strideRate).toBeGreaterThan(0);
+      expect(l.entries[0].clip.name).toBe(own ? 'turnLeft' : walk.name);
+      l.solve(0, 0, 0);
+      expect(l.moving).toBe(0);
+    }
+  });
+
   it('strides as far as it moves, and never skips a footfall from walk to run', () => {
     const l = new Locomotion(clips.locomotion);
     const falls: string[] = [];
@@ -766,7 +779,7 @@ describe('the animator', () => {
       const a = new Actor().run(0.5);
       a.drive.weaponClass = 'oneHanded';
       a.drive.drawn = true;
-      a.step(DT, { type: 'attack', windup });
+      a.step(DT, { type: 'attack', windup, variant: 1 });
       let t = 0;
       while (!a.animator.impact && t < 3) {
         a.step();
@@ -1229,6 +1242,20 @@ describe('from the rules', () => {
     c.take({ type: 'combat', time: 9, id: 'player', on: false }, a.drive);
     expect(a.drive).toMatchObject({ stance: 'relaxed', drawn: false });
     expect(a.drive.events.at(-1)).toEqual({ type: 'sheathe' });
+  });
+
+  it('stops a blow that is broken off, and lets one that meets nobody swing on', () => {
+    for (const reason of ['interrupted', 'evaded', 'targetDead'] as const) {
+      const a = new Actor(new CharacterAnimator(clips));
+      const c = new CombatDrive({ id: 'player' });
+      const blow = { time: 0, id: 'player', target: 'w', ability: 'auto' } as const;
+      c.take({ ...blow, type: 'windup', duration: 0.4 }, a.drive);
+      a.step(0.2);
+      c.take({ ...blow, type: 'miss', reason }, a.drive);
+      a.step(DT);
+      const swings = reason === 'interrupted' ? 'none' : 'attack';
+      expect(a.animator.state.action, reason).toBe(swings);
+    }
   });
 
   it('reads the turn, the jump and the landing off the controller', () => {

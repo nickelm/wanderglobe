@@ -15,6 +15,7 @@ import type {
   MaterialKind,
   OffHandClass,
   Slot,
+  TrimId,
   WeaponClass,
 } from './types';
 import { DYE_MATERIALS } from './materials';
@@ -40,6 +41,8 @@ export interface ItemType {
   offHandClass?: OffHandClass;
   parts: readonly PartSlot[];
   channels: ChannelKinds;
+  /** The trims its pieces can show. */
+  trims: readonly TrimId[];
 }
 
 /** A part of the asset catalog: one mesh, or one that a manifest will name. */
@@ -134,26 +137,37 @@ const ARMOR_CHANNELS: Readonly<Record<ArmorWeight, ChannelKinds>> = {
     primary: ['cloth'],
     secondary: ['cloth'],
     metal: ['metal'],
-    accent: ['cloth', 'bone', 'gem'],
+    accent: ['cloth'],
   },
   leather: {
     primary: ['leather'],
     secondary: ['cloth', 'leather'],
     metal: ['metal'],
-    accent: ['cloth', 'bone'],
+    accent: ['cloth'],
   },
   mail: {
     primary: ['metal'],
     secondary: ['leather', 'cloth'],
     metal: ['metal'],
-    accent: ['cloth', 'leather'],
+    accent: ['cloth'],
   },
   plate: {
     primary: ['metal'],
     secondary: ['leather', 'cloth'],
     metal: ['metal'],
-    accent: ['cloth', 'gem'],
+    accent: ['cloth'],
   },
+};
+
+/**
+ * How armor of each weight is worked along its edges: thread goes through cloth and leather, a
+ * graver into plate. What is held or carried has no edge that a trim could follow.
+ */
+const ARMOR_TRIMS: Readonly<Record<ArmorWeight, readonly TrimId[]>> = {
+  cloth: ['stitched', 'banded', 'runed'],
+  leather: ['stitched', 'banded', 'studded', 'runed'],
+  mail: ['banded', 'studded'],
+  plate: ['banded', 'studded', 'filigree', 'runed'],
 };
 
 const BLADED: ChannelKinds = {
@@ -188,7 +202,8 @@ function armor(
   nouns: readonly string[],
   parts: readonly PartSlot[],
 ): ItemType {
-  return { id, slot, nouns, armorWeight, parts, channels: ARMOR_CHANNELS[armorWeight] };
+  const [channels, trims] = [ARMOR_CHANNELS[armorWeight], ARMOR_TRIMS[armorWeight]];
+  return { id, slot, nouns, armorWeight, parts, channels, trims };
 }
 
 function weapon(
@@ -198,7 +213,7 @@ function weapon(
   channels: ChannelKinds,
   parts: readonly PartSlot[],
 ): ItemType {
-  return { id, slot: 'mainHand', nouns, weaponClass, parts, channels };
+  return { id, slot: 'mainHand', nouns, weaponClass, parts, channels, trims: [] };
 }
 
 const HEADWEAR = [need('base'), may('crest'), may('brow')];
@@ -260,11 +275,11 @@ export const ITEM_TYPES: readonly ItemType[] = [
   weapon('sword', 'oneHanded', ['Sword', 'Blade'], BLADED, SWORD),
   weapon('dagger', 'oneHanded', ['Dagger', 'Knife'], BLADED, SWORD),
   weapon('axe', 'oneHanded', ['Axe', 'Hatchet'], HAFTED, HAFT),
-  weapon('mace', 'oneHanded', ['Mace', 'Hammer'], HAFTED, HAFT),
+  weapon('mace', 'oneHanded', ['Mace', 'War Mace'], HAFTED, HAFT),
   weapon('greatsword', 'twoHanded', ['Greatsword', 'Longblade'], BLADED, SWORD),
   weapon('greataxe', 'twoHanded', ['Greataxe', 'Broadaxe'], HAFTED, HAFT),
   weapon('maul', 'twoHanded', ['Maul', 'Great Hammer'], HAFTED, HAFT),
-  weapon('bow', 'bow', ['Bow', 'Longbow'], WOODEN, [need('limbs'), need('grip'), may('charm')]),
+  weapon('bow', 'bow', ['Bow', 'Hunting Bow'], WOODEN, [need('limbs'), need('grip'), may('charm')]),
   weapon('staff', 'staff', ['Staff', 'Stave'], WOODEN, [
     need('shaft'),
     need('head'),
@@ -275,7 +290,7 @@ export const ITEM_TYPES: readonly ItemType[] = [
   {
     id: 'shield',
     slot: 'offHand',
-    nouns: ['Shield', 'Buckler'],
+    nouns: ['Shield'],
     offHandClass: 'shield',
     parts: [need('face'), may('boss'), may('rim')],
     channels: {
@@ -284,6 +299,7 @@ export const ITEM_TYPES: readonly ItemType[] = [
       metal: ['metal'],
       accent: ['cloth'],
     },
+    trims: [],
   },
   {
     id: 'tome',
@@ -297,22 +313,25 @@ export const ITEM_TYPES: readonly ItemType[] = [
       metal: ['metal'],
       accent: ['gem', 'bone'],
     },
+    trims: [],
   },
   {
     id: 'orb',
     slot: 'offHand',
-    nouns: ['Orb', 'Sphere'],
+    nouns: ['Orb', 'Seeing Orb'],
     offHandClass: 'focus',
     parts: [need('core'), may('mount')],
     channels: { primary: ['gem', 'bone'], secondary: ['leather', 'wood'], metal: ['metal'] },
+    trims: [],
   },
 
   {
     id: 'pack',
     slot: 'back',
-    nouns: ['Pack', 'Satchel'],
+    nouns: ['Pack', 'Travel Pack'],
     parts: [need('base'), may('bedroll')],
     channels: CARRIED,
+    trims: [],
   },
   {
     id: 'quiver',
@@ -320,6 +339,7 @@ export const ITEM_TYPES: readonly ItemType[] = [
     nouns: ['Quiver', 'Arrow Case'],
     parts: [need('base'), may('charm')],
     channels: CARRIED,
+    trims: [],
   },
 ];
 
@@ -377,6 +397,8 @@ export function itemProblems(item: Item, catalog: PartCatalog, people?: Wearer):
   }
   if (!(item.wear >= 0 && item.wear <= 1)) out.push('wear is outside 0..1');
   if (!TRIM_IDS.includes(item.trim)) out.push('unknown trim');
+  else if (item.trim !== 'none' && !type.trims.includes(item.trim))
+    out.push(`a ${type.id} cannot be ${item.trim}`);
   if (!Object.hasOwn(RARITY, item.rarity)) out.push('unknown rarity');
   if (!item.name) out.push('no name');
   if (!Number.isInteger(item.level) || item.level < 1 || item.level > MAX_ITEM_LEVEL)

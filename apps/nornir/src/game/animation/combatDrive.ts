@@ -3,7 +3,9 @@
  * `ActorDrive`. One way only: the animator never answers.
  */
 import type { CombatEvent } from '../combat/events';
+import type { AttackId } from '../combat/numbers';
 import { clamp } from './math';
+import type { AttackVariant } from './roles';
 import type { ActorDrive } from './stateMachine';
 
 export interface CombatDriveOptions {
@@ -20,14 +22,20 @@ export interface CombatDriveOptions {
   drawsWeapon?: boolean;
 }
 
+/** An ability has its own blow, and the plain ones change about. */
+const BLOWS: Readonly<Partial<Record<AttackId, AttackVariant>>> = { strike: 3, hamstring: 2 };
+
 /** Turns the combat's events into one character's. */
 export class CombatDrive {
   private readonly from = { x: 0, z: 1 };
 
   constructor(readonly options: CombatDriveOptions) {}
 
-  /** Takes one event; events about others are left alone. */
-  take(e: Readonly<CombatEvent>, drive: ActorDrive): void {
+  /**
+   * Takes one event; events about others are left alone. `now` is the rules' clock as the frame
+   * ends (s): of a wind-up told since, that much is over, and the clip lands with the blow.
+   */
+  take(e: Readonly<CombatEvent>, drive: ActorDrive, now = e.time): void {
     const { id, toward, fullBlow = 40, drawsWeapon = true } = this.options;
     if (e.type === 'hit') {
       if (e.target !== id || e.amount <= 0) return;
@@ -47,7 +55,11 @@ export class CombatDrive {
         // which is in the hand at once.
         drive.stance = 'combat';
         if (drawsWeapon) drive.drawn = true;
-        drive.events.push({ type: 'attack', windup: e.duration });
+        drive.events.push({
+          type: 'attack',
+          windup: Math.max(0, e.duration - (now - e.time)),
+          variant: BLOWS[e.ability],
+        });
         break;
       case 'miss':
         // A blow that is stepped out of still swings; one broken off stops.

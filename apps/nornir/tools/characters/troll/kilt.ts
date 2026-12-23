@@ -45,7 +45,7 @@ export function kiltForms(s: Stand): Form[] {
   const skirt = (x: number, y: number, zz: number) => {
     const [h, z] = [y - py, zz - pz - 0.03];
     const out = side(x, y, zz);
-    // Torn at the edge only: what fills it is one dark lining, a little higher.
+    // Torn at the edge only: what fills it is one lining, a little higher.
     const low = mix(-0.4, hem(x, z), smooth(-0.07, -0.02, out));
     return Math.max(out, 0.9 * (h - top(z)), 0.5 * (low - h)) - 0.01;
   };
@@ -78,7 +78,8 @@ export function kiltPaint(s: Stand): Painter {
     const rope = smooth(0.4, 0.7, share('rope'));
     const h = y - py;
     const a = Math.atan2(x, z - pz);
-    // Its lining is dark, and the end of its fall is dirty.
+    // Its lining is the hide's bare side, seen when it sits or falls: a dark one is a hole.
+    // The end of its fall is dirty.
     const inside = smooth(-0.03, -0.06, side(x, y, z));
     const low = smooth(0.12, 0.0, h - hem(x, z - pz - 0.03));
     // Hair of the hide, down its fall; bare and stained in patches.
@@ -98,7 +99,8 @@ export function kiltPaint(s: Stand): Painter {
     const twist = Math.abs(((((a * 14 + y * 30) % 1) + 1) % 1) - 0.5) * 2;
     tone = mix(tone, 0.42 + 0.24 * twist, rope);
     height = mix(height, 0.008 * twist, rope);
-    tone = mix(tone, 0.3, inside);
-    return { tone, g: Math.max(rope, 0.85 * low, stitch), b: Math.max(stitch, 0), height };
+    tone = mix(tone, 0.45 + 0.12 * (patch - 0.5), inside);
+    const g = Math.max(rope, 0.85 * low * (1 - inside), stitch * (1 - inside));
+    return { tone, g, b: stitch * (1 - inside), height, light: 0.85 * inside };
   };
 }

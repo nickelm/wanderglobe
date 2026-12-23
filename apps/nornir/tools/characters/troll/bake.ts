@@ -15,6 +15,8 @@ export interface Spot {
   g: number;
   b: number;
   height: number;
+  /** The least light that reaches it, where what closes it in moves away (1: all). */
+  light?: number;
 }
 /** `share` gives how much of a point belongs to the forms of a name. */
 export type Painter = (p: V3, n: V3, share: (name: string) => number) => Spot;
@@ -119,7 +121,8 @@ export function bakeSheet(out: Images, m: MeshData, forms: readonly Form[], pain
           const [e, f] = [i & 1 ? 0.5 : -0.5, i & 2 ? 0.5 : -0.5];
           return paint([0, 1, 2].map((k) => p[k] + e * T0[k] + f * B0[k]) as unknown as V3, g, of);
         });
-        const mean = (k: keyof Spot) => (s4[0][k] + s4[1][k] + s4[2][k] + s4[3][k]) / 4;
+        const mean = (k: 'tone' | 'g' | 'b' | 'height') =>
+          (s4[0][k] + s4[1][k] + s4[2][k] + s4[3][k]) / 4;
         const spot: Spot = { tone: mean('tone'), g: mean('g'), b: mean('b'), height: 0 };
         const du = (s4[1].height + s4[3].height - s4[0].height - s4[2].height) / 2 / d3(T0, T0);
         const dv = (s4[2].height + s4[3].height - s4[0].height - s4[1].height) / 2 / d3(B0, B0);
@@ -143,7 +146,7 @@ export function bakeSheet(out: Images, m: MeshData, forms: readonly Form[], pain
           const free = figureAt(forms, own, field, p, g, far);
           dark += w * Math.max(0, 1 - free / far);
         }
-        const ao = clamp01(1 - 0.3 * dark);
+        const ao = Math.max(s4[0].light ?? 0, clamp01(1 - 0.3 * dark));
         put(out, x, y, { ...spot, tone: spot.tone * (0.62 + 0.38 * ao) }, rx / l, ry / l, ao);
       }
   }

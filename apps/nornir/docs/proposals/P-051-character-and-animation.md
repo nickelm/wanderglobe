@@ -57,11 +57,13 @@ Actions enter by inertialization: the new clip plays at once and the difference 
 
 ### 4. In place, not root motion
 
-The controller moves the body and the clip never does. In tab-target combat the rules place a fighter; a lunge that moved its body would change who is in reach. The import strips horizontal root travel and stores each locomotion clip's own speed, from which the playback rate follows. The price is foot sliding whenever the two disagree, so a check measures it for each clip.
+The controller moves the body and the clip never does. In tab-target combat the rules place a fighter; a lunge that moved its body would change who is in reach. The import strips horizontal root travel and stores each locomotion clip's own speed, from which the playback rate follows. The price is foot sliding whenever the two disagree, so a check measures it for each clip. The library's sword blows and hook lunge up to 1.7 m, so the one-handed cuts and the hook are our own, struck from planted feet.
 
 ### 5. Rules to clips
 
-Combat and movement events pick clips; no input waits for one. An attack's `impact` marker is placed on the rules' wind-up end by its playback rate. Clips are named by **role** (`attack.oneHanded.1`), and one table maps roles to library clips, so a missing clip shows in a check rather than in play.
+Combat and movement events pick clips; no input waits for one. An attack's `impact` marker is placed on the rules' wind-up end by its playback rate. Clips are named by **role** (`attack.oneHanded.1`), and one table maps roles to library clips, so a missing clip shows in a check rather than in play. A blow told while another is on its way waits for that one to land; two that land within 0.1 s show as one. A spell goes with what the hands hold: a free left hand, a staff, a raised blade beside a shield or on a two-handed weapon, or the free right hand of an archer.
+
+A long thing in the hand or on the back lies on the ground where it would go into it, when its bearer sits or falls (`aground.ts`).
 
 ### 6. Level of detail
 
@@ -76,6 +78,53 @@ The packs are a starting stock. Nornir will need weapons, armor, hair, faces and
 3. **Skinned parts from a file**: anything modeled in Blender by Niklas or another author. The importer accepts any glTF on the universal skeleton; where a mesh has no weights, it copies them from the nearest point of the body.
 
 Every part, ours included, passes the same checks: skeleton, weights that sum to one, region cover, triangle budget and clipping. The troll is the first test of sources 1 and 2: its nose, moss, tusks and tail are in no pack.
+
+### 8. Crowds: the plan for baked figures (not built)
+
+**When.** The live figures carry the player and thirty others (`gallery.html?bench=31` measures them). A market, a pilgrimage or a siege in phase 5 needs hundreds. Build this when a place in the game wants more than about sixty people within 60 m, or when the bench fails its 16.7 ms on the player's machine with the pose or the draws to blame; not before, and not for looks.
+
+**Why baked.** Each live figure costs the page a pose and the GPU two draws, one of them for the shadow. A pose takes about 0.17 ms (measured in the cloud's Chromium, on a shared processor). A thousand people at one pose in six frames would take 1000 / 6 × 0.17 = 28 ms a frame and 2,000 draws. A baked figure costs the page 32 bytes a frame and no draw of its own.
+
+**What is baked.** The clips a crowd does: idle, walk, run, sit, rest on the ground, two ways of talking, gather and cheer. At the clips' own 30 frames a second these are 76 + 41 + 29 + 51 + 97 + 89 + 76 + 157 + 58 = 674 rows. A row holds the skin's matrices, bind pose worked in, of one body. The rig has 65 bones; the 30 of the fingers follow the hand at that distance, which leaves 35, and the two things a hand holds make 37.
+
+| Form                         | A bone   | A row | 674 rows | Nine bodies |
+| ---------------------------- | -------- | ----- | -------- | ----------- |
+| 3 × 4 matrix, half floats    | 24 bytes | 888 B | 0.60 MB  | 5.4 MB      |
+| Dual quaternion, half floats | 16 bytes | 592 B | 0.40 MB  | 3.6 MB      |
+
+The matrices win: a people's proportions stretch its bones, which a dual quaternion cannot hold, and 1.8 MB is not worth a second kind of skinning. Half floats step by 1 mm between 1 and 2 m from the middle and by 2 mm up to 4 m, a troll's size. Nine bodies are the four human-like peoples in two frames and the troll in one, each at its regular build. Heights differ by a scale per person, builds not at all. The texture is an array of nine layers, 111 texels (37 bones × 3) by 674 rows, `rgba16float`. The page's worker bakes it with the pose core that is there: 9 × 674 × 0.17 ms is about a second, once, in the background; nothing is added to the download.
+
+**The vertex shader.** An instance is 32 bytes: the place from the camera (3 floats) and the heading; the clip's first row and length, its rate and the instance's phase; the dye row, the body's layer, the size and the dissolve. The row is `first + floor(fract(phase + time × rate) × length)`, so a person who goes on doing the same thing needs no word from the page. There is no blend between rows: at 30 rows a second and 28 m nobody sees a step. Two bones a vertex are enough there (80% of the far meshes' vertices have no more today), so a vertex reads 2 × 3 = 6 texels in place of the 12 of four bones. The rest of the material is the live figure's.
+
+**How looks vary.** Whole outfits merged ahead of time, by the worker that merges the live ones: for each body four outfits of the culture (two of common clothes, one of the watch, one of the well-off), so 9 × 4 = 36 meshes a culture. Hair and skin come with the dyes: an instance names a row of the dye table, which holds 128 characters today and at 1,024 rows of 8 texels takes 131 KB. Two hundred rows a culture, and a street has no twins next to each other. The far mesh of a figure has on average 1,750 triangles and 2,035 vertices (36 bytes each); a fourth level of about 500 triangles and 700 vertices is new work for the import. Together 2,735 × 36 + 2,250 × 3 × 2 bytes are 112 KB an outfit, 4 MB a culture, 12 MB for three.
+
+**Near and far.**
+
+| From the camera           | Drawn as                                                    |
+| ------------------------- | ----------------------------------------------------------- |
+| to 28 m (16 body heights) | live, at most 40; the live levels of detail as today        |
+| 28 to 60 m                | baked, the far mesh, with a shadow                          |
+| 60 to 250 m               | baked, the fourth level, no shadow; 17 pixels tall at 120 m |
+| beyond                    | not drawn: 8 pixels at 250 m and 1080 lines                 |
+
+The border lies at 16 body heights because the live figure takes the far mesh there itself: both draw the same triangles.
+
+**Going over and back.** Walk and run are baked from left footfall to left footfall, and the live blend runs on the same phase, so a walker goes over by handing on its phase, its speed and its place, in one frame. Whoever does something without a row stays live until it is over; a fight is live to its end, within the 40. Where the poses differ (a talk that began with a turned head), both are drawn for 0.2 s and exchange pixels through the dissolve the material has. Back again: the live figure is asked for at 32 m, takes 27 ms in the worker and is made at two a frame; its animator starts at the instance's phase with `snap`, and takes over at 28 m or when it is ready. A border is crossed again only 10% further on. Baked feet do not find the ground: on a slope of 20° a stride of 0.35 m is off by up to 13 cm, which is 5 pixels at 28 m and the price of the plan.
+
+**Cost of a thousand** (150 of them between 28 and 60 m, 850 beyond, and the 40 live ones as today), counted, not measured:
+
+| What                  | Sum                                                                     |
+| --------------------- | ----------------------------------------------------------------------- |
+| Triangles             | 150 × 1,750 × 2 (shadow) + 850 × 500 = 0.95 million; 31 live ones: 0.31 |
+| Vertices, texels read | 150 × 2,035 × 2 + 850 × 700 = 1.2 million, 7.2 million texels           |
+| Draws                 | one per outfit and level in the picture: 36 × 2 + 36 for shadows = 108  |
+| Sent to the GPU       | 1,000 × 32 bytes = 32 KB a frame, where people move                     |
+| The page's work       | culling and sorting 1,000 places into 72 lists: under 0.5 ms            |
+| Memory                | 5.4 MB of poses, 4 to 12 MB of meshes, 0.1 MB of dyes                   |
+
+That should be one to two milliseconds on a laptop's GPU and three to four on a phone's, where 400 is the better number. These two are guesses from the vertex count until the bench says otherwise; it takes `?bench=` for baked figures as its first test.
+
+**What the engine would need.** `entityMaterial` draws an `InstancedMesh` already, in the world's light. Three things are missing, all on the world track: an entity that stands for many places (`EntityLayer` keeps one float64 place, one sphere to cull by and one light under the rock per entity; a batch needs them per instance, and the place written camera-relative each frame), the objects' shadow pass for such a batch with its own count of instances, and a position and normal from the game's vertex shader in both passes, as the live figures hand in theirs. The game keeps the rest: who stands where, which clip, which outfit.
 
 ## Decision
 

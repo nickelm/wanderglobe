@@ -177,6 +177,8 @@ Amended 2026-12-22 (D-892, D-893), after WP-2.118's sign-off. The game of flight
 
 Amended 2026-12-22 (D-936, D-940), after WP-2.119's sign-off. **World track:** WP-2.15a, WP-2.151, WP-2.15b, then as above; WP-2.152 when it fits. **Game track:** WP-2.122 in build. Another session builds the player character system on `claude/dazzling-bohr-upjos0` under the ids it reserved.
 
+Amended 2026-12-23 (D-951), after WP-2.125's split. **World track:** WP-2.15a, WP-2.123, WP-2.124, WP-2.151, WP-2.15b, WP-2.32 (with the G14), the engine half of WP-2.120, then WP-2.138b, WP-2.144 and WP-2.139 to WP-2.141; WP-2.152 when it fits. **Game track:** WP-2.125a in build, then WP-2.125b once WP-2.123 and WP-2.124 are on `main`, then onward in P-048's order.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -2634,8 +2636,8 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 - **WP-2.146 Assets and pipeline.** The five packs through one offline import (`apps/nornir/tools/characters/import.preview.ts`): rig, clips, fitted bodies and outfits, dye masks, our own weapons and garments, a manifest, licenses. **Built** 2026-12-22: 127 parts, 87 clips, 7.7 MB; two imports give the same bytes. Open: D-902 to D-911. Judged from contact sheets, not yet in the engine's light.
 - **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save. **Built** 2026-12-23. Open: D-912 to D-917, D-919, D-920, D-923, D-925. Seen in Chromium on the software driver; not on a GPU or a phone.
 - **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller. **Built** 2026-12-23. Open: D-918, D-921, D-922, D-924. The world view was judged on Dawn, not in a browser; the smoke test stops at the walk on the machine without a GPU, as it does with the code before this package.
-- **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes.
-- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926).
+- **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes. **Built** 2026-12-23. D-927 to D-932 and D-935 hold (Niklas, 2026-12-23); the camera of D-935 is still to build. The slice's rules have no block, stun or cast and give a bow a melee reach, so those clips play from the proving ground's panel. Known: the troll's staff passes through its belly; sleeves push through a mantle when an arm is raised; the small peoples' feet slide 9 to 13 cm at a sidestep at a run.
+- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926). **Built** 2026-12-23 but for the loading: `gallery.html`, `tools/characters/gallery.shots.mjs` and `checks.preview.ts`. D-933 and D-934 hold (Niklas, 2026-12-23). No graphics card has run the bench. WP-2.149 and WP-2.150 as built merged into `main` on 2026-12-23 at Niklas's word ("Yes, go ahead and merge").
 
 WP-2.146 to WP-2.148 merged into `main` on 2026-12-23 at Niklas's word ("Looks great. [...] I need it merged to main"), for the test on the G14 and the iPhone; their open decisions still wait for a ruling.
 
@@ -2757,7 +2759,7 @@ The first row is the slice's case. WP-2.119 measured 0.22 to 0.24 for its 13 bar
 
 ### WP-2.151 The ground over the tunnel mouths' paving
 
-World track, right after WP-2.15a (D-940). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
+World track, after WP-2.124 (D-940, moved by D-951). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
 
 **Done when:** the count is zero on the three seeds, before and after handed over; the worst mouths render before and after, with a body on the paving; no gap opens between the paving and the ground; roads and portals keep their shape.
 

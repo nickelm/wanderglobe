@@ -20,6 +20,12 @@ export const TEXELS = 8;
 export const ROWS = 128;
 export const KINDS: Readonly<Record<PieceKind, number>> = { skin: 0, eye: 1, hair: 2, gear: 3 };
 
+/** A piece's kind and, in steps of this, its layer of the texture arrays go in one number. */
+export const KIND_STEP = 4;
+
+/** The figures of a trim, by their number in the table. */
+export const FIGURES = ['band', 'dash', 'dot', 'wave', 'rune'] as const;
+
 export class DyeTable {
   readonly texture: DataTexture;
   private readonly data = new Uint16Array(ROWS * MAX_PIECES * TEXELS * 4);
@@ -54,8 +60,18 @@ export class DyeTable {
       put(...p.channels.map((c) => c.metalness));
       const { trim } = p;
       put(...(trim ? linear(trim.color) : [0, 0, 0]), trim?.treatment.width ?? 0);
-      put(p.wear, KINDS[p.kind], trim?.treatment.repeat ?? 0, trim?.metalness ?? 0);
-      put(p.bark, p.moss, 0, 0);
+      put(
+        p.wear,
+        KINDS[p.kind] + KIND_STEP * p.layer,
+        trim?.treatment.repeat ?? 0,
+        trim?.metalness ?? 0,
+      );
+      put(
+        p.bark,
+        p.moss,
+        FIGURES.indexOf(trim?.treatment.figure ?? 'band'),
+        trim?.treatment.inset ?? 0,
+      );
     }
     this.texture.needsUpdate = true;
   }

@@ -4,7 +4,7 @@
  * whoever asked; the page goes on without characters, and the next call tries again.
  */
 import { ClipSet, createRig } from '../../game/animation';
-import type { Rig } from '../../game/animation';
+import type { AnimClip, Rig } from '../../game/animation';
 import { STANDARD_PARTS } from '../../game/character/appearance';
 import type { AvailableParts, BodyMeasures } from '../../game/character/appearance';
 import { FACE_SHAPES } from '../../game/character/face';
@@ -27,6 +27,8 @@ export const CHARACTER_PATH = 'characters/';
 export interface CharacterFrame {
   readonly rig: Rig;
   readonly clips: ClipSet;
+  /** Every clip of the library, those that fill no role as well (the gallery). */
+  readonly library: readonly AnimClip[];
   /** The base body's heights, for `toBoneProportions`. */
   readonly measures: BodyMeasures;
   readonly sockets: Readonly<Record<string, SocketFrame>>;
@@ -135,6 +137,7 @@ export function assembleAssets(
     frames[f] = {
       rig,
       clips: new ClipSet(rig, loaded.clips[f], manifest.clipTable),
+      library: loaded.clips[f],
       measures: measureBody(rig, loaded.crowns[f]),
       sockets: manifest.sockets[f],
     };

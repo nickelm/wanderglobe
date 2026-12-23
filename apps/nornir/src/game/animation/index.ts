@@ -3,6 +3,8 @@
  * that turns what a character does into its skin's matrices. Headless plain numbers; the app
  * loads the skeletons and clips and draws what comes out.
  */
+export { Acts, ACTS, ACTS_TUNING, isUp } from './acts';
+export type { Act, ActOptions } from './acts';
 export { DIRECTIONS, GAITS, Locomotion, LOCOMOTION_TUNING, contactAt } from './blendspace';
 export type { BlendEntry, Direction, Gait, LocomotionClips } from './blendspace';
 export {
@@ -12,6 +14,7 @@ export {
   guessImpact,
   makeInPlace,
   measureFootSlide,
+  partOf,
   restClip,
 } from './clip';
 export type {
@@ -36,7 +39,9 @@ export {
   solveTwoBone,
 } from './ik';
 export type { BodyMotion, FootState, GroundHit, GroundProbe, TwoBoneResult } from './ik';
+export { HaftHold } from './haft';
 export { Inertializer } from './inertialize';
+export { wrapAngle } from './math';
 export {
   addAdditive,
   addClip,
@@ -76,11 +81,15 @@ export {
   EMOTES,
   HIT_SIDES,
   LIFE_ACTIONS,
+  OFF_HANDS,
+  POSTURES,
   WEAPON_CLASSES,
 } from './roles';
 export type {
+  AnimOffHand,
   AnimWeaponClass,
   AttackVariant,
+  CastPhase,
   ClipMapping,
   ClipReport,
   ClipRole,
@@ -88,6 +97,7 @@ export type {
   Emote,
   HitSide,
   LifeAction,
+  Posture,
   RoleSpec,
 } from './roles';
 export { Spring, springRate } from './spring';
@@ -97,6 +107,7 @@ export {
   BASE_TRANSITIONS,
   CharacterAnimator,
   createDrive,
+  WHILE_WALKING,
 } from './stateMachine';
 export type {
   ActionState,
