@@ -63,10 +63,9 @@ export function visitSentence(r: VisitRecord, now: number): string {
   const what = r.lost
     ? 'The last visit lost the graphics device'
     : 'The last visit ended without closing';
-  const memory =
-    r.gpuMiB === null
-      ? ''
-      : `, with ${Math.round(r.gpuMiB)} MiB of graphics memory in use (at most ${Math.round(r.gpuPeakMiB ?? r.gpuMiB)})`;
+  const memory = !r.gpuMiB
+    ? ''
+    : `, with ${Math.round(r.gpuMiB)} MiB of graphics memory in use (at most ${Math.round(r.gpuPeakMiB ?? r.gpuMiB)})`;
   return `${what} ${ago(now - r.at)}, ${DOING[r.step]} (world ${r.seed})${memory}.`;
 }
 

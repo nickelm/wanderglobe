@@ -307,3 +307,21 @@
   pointer-events: none;
   z-index: 40;
 }
+
+/* The graphics device is gone: over every panel and the dead canvas. */
+.wg-device-lost {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: safe center;
+  overflow-y: auto;
+  padding: 16px;
+  background: #05070b;
+  z-index: 1000;
+}
+
+.wg-device-lost .wg-panel {
+  position: static;
+  max-width: 36rem;
+  font-size: 15px;
+}
