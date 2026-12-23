@@ -81,7 +81,7 @@ export async function planView(
   const R = w.params.radius;
   // Points a few to a data tile (12 km), the square's far edge among them.
   const half = width / 2 + 200;
-  await w.twin.load(squareAround(c, half, R, (2 * half) / Math.ceil((2 * half) / 4000)));
+  await w.twin.load(squareAround(c, half, R, (2 * half) / Math.ceil((2 * half) / 500)));
   const up = new Vec3d(c.x, c.y, c.z);
   const e = new Vec3d(0, 1, 0).cross(up).normalize();
   const n = up.clone().cross(e);

@@ -1,0 +1,196 @@
+{
+  "shots": [
+    {
+      "id": "a1-mountain-stream",
+      "title": "River A: a mountain stream near the source",
+      "at": [20.52, -50.02],
+      "flow": true,
+      "heading": 180,
+      "distance": 450,
+      "height": 90
+    },
+    {
+      "id": "a2-waterfall",
+      "title": "River A: the wide waterfall",
+      "at": [22.877, -49.551],
+      "flow": true,
+      "heading": 180,
+      "distance": 420,
+      "height": 40
+    },
+    {
+      "id": "a3-gorge",
+      "title": "River A: the gorge",
+      "at": [24.3, -48.52],
+      "flow": true,
+      "heading": 180,
+      "distance": 900,
+      "height": 260
+    },
+    {
+      "id": "a4-valley",
+      "title": "River A: the valley below the mountains",
+      "at": [28.6, -48.2],
+      "flow": true,
+      "heading": 0,
+      "distance": 1500,
+      "height": 420
+    },
+    {
+      "id": "a5-meanders",
+      "title": "River A: lowland meanders",
+      "at": [31.38, -48.11],
+      "flow": true,
+      "heading": 0,
+      "distance": 3200,
+      "height": 1300
+    },
+    {
+      "id": "a6-delta",
+      "title": "River A: the bird's-foot delta",
+      "at": [33.72, -45.55],
+      "flow": true,
+      "heading": 0,
+      "distance": 6000,
+      "height": 3000
+    },
+    {
+      "id": "b1-mountain-stream",
+      "title": "River B: the headwater stream",
+      "at": [22.75, -76.71],
+      "flow": true,
+      "heading": 180,
+      "distance": 350,
+      "height": 70
+    },
+    {
+      "id": "b2-waterfall",
+      "title": "River B: a waterfall of the gorge",
+      "at": [22.915, -76.697],
+      "flow": true,
+      "heading": 180,
+      "distance": 260,
+      "height": 30
+    },
+    {
+      "id": "b3-gravel-reach",
+      "title": "River B: the braided reach at the mountain front",
+      "at": [24.35, -78.5],
+      "flow": true,
+      "heading": 0,
+      "distance": 2200,
+      "height": 800
+    },
+    {
+      "id": "b4-meanders",
+      "title": "River B: meanders between bluffs",
+      "at": [28.071, -77.809],
+      "flow": true,
+      "heading": 0,
+      "distance": 4200,
+      "height": 1700
+    },
+    {
+      "id": "b5-delta",
+      "title": "River B: the tidal delta",
+      "at": [33.72, -79.42],
+      "flow": true,
+      "heading": 0,
+      "distance": 5500,
+      "height": 2800
+    },
+    {
+      "id": "c1-outwash",
+      "title": "River C: glacial outwash",
+      "at": [-50.9, -178.75],
+      "flow": true,
+      "heading": 0,
+      "distance": 2200,
+      "height": 700,
+      "day": 10
+    },
+    {
+      "id": "c2-great-fall",
+      "title": "River C: the great fall",
+      "at": [-50.04, -179.518],
+      "flow": true,
+      "heading": 165,
+      "distance": 620,
+      "height": 60,
+      "day": 10
+    },
+    {
+      "id": "c3-estuary",
+      "title": "River C: the estuary",
+      "at": [-47.959, 178.401],
+      "flow": true,
+      "heading": 0,
+      "distance": 6000,
+      "height": 2600,
+      "day": 10
+    },
+    {
+      "id": "d1-braided",
+      "title": "A braided river on a gravel plain",
+      "at": [-62.663, -138.938],
+      "flow": true,
+      "heading": 0,
+      "distance": 2200,
+      "height": 900,
+      "day": 10
+    },
+    {
+      "id": "d2-lakes",
+      "title": "A lake district",
+      "at": [-51.6, 175.75],
+      "heading": 20,
+      "distance": 9000,
+      "height": 4200,
+      "day": 10
+    },
+    {
+      "id": "d3-wash",
+      "title": "A desert wash",
+      "at": [-22.096, 109.424],
+      "flow": true,
+      "heading": 0,
+      "distance": 700,
+      "height": 220,
+      "day": 10
+    },
+    {
+      "id": "d4-wetland",
+      "title": "A river of many channels in a wetland",
+      "at": [8.812, 71.723],
+      "flow": true,
+      "heading": 0,
+      "distance": 3600,
+      "height": 1500
+    },
+    {
+      "id": "e1-crater-lake",
+      "title": "A crater lake",
+      "at": [19.804, -34.632],
+      "heading": 30,
+      "distance": 700,
+      "height": 330
+    },
+    {
+      "id": "e2-old-pools",
+      "title": "Volcanic pools (as they were) and what replaced them",
+      "at": [51.227, -114.686],
+      "heading": 0,
+      "distance": 420,
+      "height": 170
+    },
+    {
+      "id": "e3-landslide-lake",
+      "title": "A lake behind a landslide",
+      "at": [24.014, -59.902],
+      "flow": true,
+      "heading": 180,
+      "distance": 900,
+      "height": 300
+    }
+  ]
+}

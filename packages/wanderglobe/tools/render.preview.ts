@@ -269,7 +269,9 @@ import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
-import { worldRivers } from '../src/world/water/worldRivers';
+import type { RiverIndex } from '../src/world/riverIndex';
+import { riverTerrain } from '../src/world/water/worldRivers';
+import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
@@ -3291,8 +3293,6 @@ it('renders preview views', async () => {
   if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
   scene.terrain.budgetMiB = BUDGET.budgets.tileMemoryMiB; // the app's (GUI → Tile memory)
   // WATER=0: the rivers of before the water plan, as ?water=0 in the app.
-  const rivers = worldRivers(global, params, process.env.WATER !== '0');
-  const riverIndex = rivers.index;
   const wonders = sitedWonders(
     built.graph,
     params.radius,
@@ -3303,32 +3303,38 @@ it('renders preview views', async () => {
     console.log(
       `wonder ${w.feature}: sited ${(w.moved / 1000).toFixed(0)} km from its anchor, on ${w.base.toFixed(0)} m, ground ±${w.uneven.toFixed(0)} m`,
     );
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: global.finish.biome,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    height: global.height,
-    forest: global.finish.forest,
-    treeline: global.finish.treeline,
-    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    valleyFloor: global.finish.display.valleyFloor,
-    lithology: global.finish.lithology,
-    geology: global.geology,
-    province: global.finish.province,
-    basinCell: global.finish.drainage.basinCell,
-    basinLevel: global.finish.drainage.basinLevel,
-    index: riverIndex,
-    water: rivers.tiles,
-    // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
-    wonders: tileWonders(wonders),
+  const makeSynth = (index: RiverIndex, water: 'planned' | undefined) =>
+    new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+      water,
+      // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
+      wonders: tileWonders(wonders),
+      settlements: tileSettlements(built.graph.settlements),
+      // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning; generator10 and
+      // generator11 draw those generators' tiles (tools/tileTuning.ts).
+      tuning: tileTuningFromEnv(),
+    });
+  const { index: riverIndex, synth } = await riverTerrain(global, params, makeSynth, {
+    planned: process.env.WATER !== '0',
     settlements: tileSettlements(built.graph.settlements),
-    // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning; generator10 and
-    // generator11 draw those generators' tiles (tools/tileTuning.ts).
-    tuning: tileTuningFromEnv(),
+    ...keptGround(params.seed, global.n),
   });
   // The Places list's summit and landforms (VIEWS=places, WP-2.85), as the app finds them.
   let placesCache: Place[] | null = null;
@@ -6521,39 +6527,43 @@ async function renderMap(
     info: { ...world.info, maxHeight },
   };
   // WATER=0: the rivers of before the water plan, as ?water=0 in the app.
-  const rivers = worldRivers(global, params, process.env.WATER !== '0');
-  const riverIndex = rivers.index;
   // The relief mesh from the same synthesizer as the terrain.
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: global.finish.biome,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    height: global.height,
-    forest: global.finish.forest,
-    treeline: global.finish.treeline,
-    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    valleyFloor: global.finish.display.valleyFloor,
-    lithology: global.finish.lithology,
-    geology: global.geology,
-    province: global.finish.province,
-    basinCell: global.finish.drainage.basinCell,
-    basinLevel: global.finish.drainage.basinLevel,
-    index: riverIndex,
-    water: rivers.tiles,
-    // The chosen wonders shaped in the tiles, as the app's synthesizer does.
-    wonders: tileWonders(
-      sitedWonders(
-        built.graph,
-        params.radius,
-        globalMapSampler(global.height, global.n),
-        wonderWet(global),
+  const makeSynth = (index: RiverIndex, water: 'planned' | undefined) =>
+    new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+      water,
+      // The chosen wonders shaped in the tiles, as the app's synthesizer does.
+      wonders: tileWonders(
+        sitedWonders(
+          built.graph,
+          params.radius,
+          globalMapSampler(global.height, global.n),
+          wonderWet(global),
+        ),
       ),
-    ),
+      settlements: tileSettlements(built.graph.settlements),
+    });
+  const { index: riverIndex, synth } = await riverTerrain(global, params, makeSynth, {
+    planned: process.env.WATER !== '0',
     settlements: tileSettlements(built.graph.settlements),
+    ...keptGround(params.seed, global.n),
   });
   // The named peaks' tops as the tiles draw them (WP-2.87), for their labels.
   await peaksOnTiles(built.graph, synth, params.radius);
