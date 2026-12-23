@@ -245,17 +245,19 @@ export class RiverTables {
     }
     const chordCount = chords.length / 8;
     // Fine segments first, then chords, in one table (the first 8 fields of RiverIndex's layout).
-    const src = new Float64Array((n + chordCount) * 8);
-    for (let s = 0; s < n; s++) src.set(fineSrc.subarray(s * F, s * F + 8), s * 8);
-    src.set(chords, n * 8);
-    const total = n + chordCount;
+    // The plan's segments are many: a table of its chords alone leaves them out.
+    const kept = chord && !fineLists ? 0 : n;
+    const src = new Float64Array((kept + chordCount) * 8);
+    for (let s = 0; s < kept; s++) src.set(fineSrc.subarray(s * F, s * F + 8), s * 8);
+    src.set(chords, kept * 8);
+    const total = kept + chordCount;
     this.segments = new Float32Array(Math.max(1, total) * 8);
     // Gradient per fine segment from its water surface (12-field river segments only),
     // and per chord the steepest of the segments it merges.
     const gradient = new Float64Array(total);
     if (options.encodeGradient) {
-      for (let k = 0; k < n; k++) gradient[k] = segGradient(k);
-      for (let c = 0; c < chordCount; c++) gradient[n + c] = chordGradient[c]!;
+      for (let k = 0; k < kept; k++) gradient[k] = segGradient(k);
+      for (let c = 0; c < chordCount; c++) gradient[kept + c] = chordGradient[c]!;
     }
     // Half-widths, with the segment's code packed above SEGMENT_CODE_STRIDE.
     const packed = (w: number, c: number) =>
@@ -263,7 +265,7 @@ export class RiverTables {
     for (let s = 0; s < total; s++) {
       const o = s * 8;
       const k = 1 + gradient[s]!;
-      const c = s < n ? code(s) : chordCodes[s - n]!;
+      const c = s < kept ? code(s) : chordCodes[s - kept]!;
       this.segments.set([src[o]! * k, src[o + 1]! * k, src[o + 2]! * k, packed(src[o + 6]!, c)], o);
       this.segments.set(
         [src[o + 3]! * k, src[o + 4]! * k, src[o + 5]! * k, packed(src[o + 7]!, c)],
@@ -281,7 +283,7 @@ export class RiverTables {
       tilesAround(a0, a1, level, reach, radius, out);
     };
     const keys = new Set<string>();
-    for (let s = 0; fineLists && s < n; s++) {
+    for (let s = 0; fineLists && s < kept; s++) {
       const w = Math.max(Math.abs(src[s * 8 + 6]!), Math.abs(src[s * 8 + 7]!));
       for (const level of this.fineLevels) {
         keys.clear();
@@ -293,7 +295,7 @@ export class RiverTables {
         }
       }
     }
-    for (let s = n; s < total; s++) {
+    for (let s = kept; s < total; s++) {
       const w = src[s * 8 + 6]!;
       if (w >= coarseMinWidth) {
         for (const level of coarseLevels) {
