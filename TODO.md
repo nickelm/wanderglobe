@@ -183,6 +183,8 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 ## Decisions Needed
 
+- [ ] **Norse mythology** (Niklas, 2026-12-23): the peoples are named (D-916); the monsters, the sundered god and the words for `design.md` wait on `apps/nornir/docs/proposals/norse-mythology.md`, four questions.
+
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [x] **P-049, D-782 to D-797** the engine's publishing to npm and its profiles: D-782 to D-787 decided in Niklas's request of 2026-12-20; D-788 to D-797 accepted as recommended the same day ("Accept and merge"): the internal surface to zero through `Engine` and `openWorld`, the scope `@nickelm` (npm account to confirm), MIT, the packages before the slice. WP-2.136 to WP-2.141 follow WP-2.116.
