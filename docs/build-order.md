@@ -2874,6 +2874,8 @@ The generation is not the peak, so a lower global resolution, which would change
 
 **Open questions.** (a) _Pixel ratio on the phone._ 1.5 is soft on a screen of 3. Recommendation: keep it until the phone has walked, then try 2, for about 30 MiB more. (b) _If the phone still resets in the scenes:_ build the world view's pools and atlases (about 150 MiB of the device budget's 338) with the first walk and not beside the map. Recommendation: a package of its own, only if needed; it delays the first walk. (c) _If it resets while the terrain is generated:_ a lower global resolution on phones would give a phone another world than a desktop for the same seed. Recommendation: do not; free the erosion's rock buffers (72 MiB) earlier first.
 
+**Merged for the test, not signed off** (2026-12-23, Niklas: "Yes, merge the phone package so I can test it"): a phone reaches only what `main` deploys. The sign-off and the open questions wait for the iPhone's and the Galaxy Tab's results.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
