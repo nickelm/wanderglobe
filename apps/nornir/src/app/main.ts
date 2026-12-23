@@ -1938,6 +1938,8 @@ async function main(): Promise<void> {
       : null;
 
   // ---- The orientation HUD (WP-2.100): the compass, the readouts, the moving map inset.
+  /** Whether the HUD shares the walk's screen with the touch controls: asked for by `?hud` or H. */
+  let hudOnTouch = query.has('hud');
   const hud = new OrientationHud({
     root: document.body,
     renderer,
@@ -2059,7 +2061,13 @@ async function main(): Promise<void> {
     else if (intent.pressed.has('drawWeapon')) hero.toggleWeapon();
     // The orientation HUD (WP-2.100): H toggles it in both the walk and the free camera;
     // P copies the view block everywhere (below, in each mode's branch).
-    if (intent.pressed.has('hud')) hud.toggle();
+    if (intent.pressed.has('hud')) {
+      if (touch && hud.resting && !hudOnTouch) hudOnTouch = true;
+      else hud.toggle();
+    }
+    // Under a card, and where the walk's touch controls stand, the HUD rests (WP-2.125a).
+    hud.resting =
+      viewParams.mode === 'walk' && (challenge.play.holding || (touch !== null && !hudOnTouch));
     if (viewParams.mode === 'fly' && !bench) {
       if (free.returning) {
         if (free.updateGlide(dt)) setMode('walk');
