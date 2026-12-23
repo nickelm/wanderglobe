@@ -6589,3 +6589,17 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 **Question** (P-052). In the 17 measured zones named forest, woods or jungle, something is in view 9 to 32% of the time. Is an opening a rule of the world or a later tool of the director? **Recommendation.** A rule of the world: along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range (WP-2.156).
 
 **Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+## The overnight water session (2026-12-23)
+
+Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the terrain naturally; choose where the brief is ambiguous, record it here and continue. The entries D-993 onward in this section are the session's choices. They hold on the branch `ccr-53dac411-bt2g4y` and **await Niklas's review**. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the branch renumbers at the merge if another session took them. `docs/water/overnight-report.md` lists them with the results.
+
+### D-993 · 2026-12-23 · holds (awaits review) · The water stage works on top of the stored world
+
+**Decision.** The coarse pass, the global grid, the drainage, the world graph, `rivers.ts` and `GENERATOR_VERSION` (38) stay as they are. A new stage, `packages/wanderglobe/src/world/water/`, derives a water plan from the stored fields and gives it to the river index, the tile kernel and the edit stack. It has its own `WATER_VERSION`. Without a plan, every reader behaves as before.
+
+**Rationale.** The contract's digests move only with Niklas's approval (D-601), and Niklas is asleep. The global network is sound; its widths, forms and banks are not. The cost: the graph still believes the narrow widths (`GraphRiver.width`), so its bridge records understate the spans until a generator bump lets it read the plan.
+
+### D-994 · 2026-12-23 · holds (awaits review) · "The small volcanic pools" are the kettle ponds
+
+**Question.** The brief names small volcanic pools that look wrong. No feature has that name. **Decision.** Read them as the kettle ponds (WP-2.63), which stand on volcanic tuff in cold mountains and look like craters: perfect circles in cones and funnels. The caldera's crater lake is the second candidate. Stage 7 replaces both forms. **Rationale.** `docs/water/audit.md`, section 3.

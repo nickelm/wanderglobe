@@ -14,7 +14,12 @@ import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { TerrainEdits } from '../src/world/edits/terrainEdits';
 import type { TileData, TileSynthesizer } from '../src/world/gpu/tileSynth';
-import { dataTileFor, facetSampler, surfaceSampler } from '../src/render/common/terrain/tileMesh';
+import {
+  dataTileFor,
+  facetSampler,
+  lakeSampler,
+  surfaceSampler,
+} from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions, SurfaceSampler } from '../src/render/common/terrain/tileMesh';
 import type { EditSurfaces } from '../src/world/edits/checks';
 
@@ -24,6 +29,7 @@ export const TWIN_LEVEL = 12;
 export class EditsTwin implements EditSurfaces {
   private readonly data = new Map<string, TileData>();
   private readonly bases = new Map<string, SurfaceSampler>();
+  private readonly lakes = new Map<string, (sx: number, sy: number) => number>();
   private readonly facets = new Map<string, (d: Readonly<Vec3d>) => number>();
   private readonly opts: MeshOptions;
   private readonly plain: MeshOptions;
@@ -61,6 +67,7 @@ export class EditsTwin implements EditSurfaces {
     }
     if (this.bases.size > 4096) this.bases.clear();
     if (this.facets.size > 4096) this.facets.clear();
+    if (this.lakes.size > 4096) this.lakes.clear();
   }
 
   /** Data tiles held. */
@@ -98,6 +105,17 @@ export class EditsTwin implements EditSurfaces {
   final(dir: Readonly<Vec3d>): number {
     const h = this.base(dir);
     return this.edits.apply(dir, h, this.lastHigh);
+  }
+
+  /** The lake level at `dir` (NO_LAKE where none stands), as the finest tiles read it. */
+  lake(dir: Readonly<Vec3d>): number {
+    const t = tileForDirection(dir, TWIN_LEVEL);
+    const key = tileKeyString(t);
+    let s = this.lakes.get(key);
+    if (!s) this.lakes.set(key, (s = lakeSampler(t, this.dataFor(t))));
+    directionToCubeFace(dir, this.uv);
+    const n = TILE_TEXELS * (1 << TWIN_LEVEL);
+    return s(this.uv.u * n - t.x * TILE_TEXELS, this.uv.v * n - t.y * TILE_TEXELS);
   }
 
   /** The surface level `level`'s mesh draws at morph 1, with the edits (physical m; sea at 0). */
