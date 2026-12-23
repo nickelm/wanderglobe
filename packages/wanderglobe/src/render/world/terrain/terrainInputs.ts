@@ -18,9 +18,11 @@ import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
+  dot,
   max,
   min,
   select,
+  smoothstep,
   float,
   If,
   instanceIndex,
@@ -41,7 +43,13 @@ import {
   vertexIndex,
   wgslFn,
 } from 'three/tsl';
-import { fanNode, fanParentNode, hollowNode, landformNode } from '../../common/groundBitsNode';
+import {
+  fanNode,
+  fanParentNode,
+  fanUnitNode,
+  hollowNode,
+  landformNode,
+} from '../../common/groundBitsNode';
 import {
   CUT_CANON_WGSL,
   CUT_DIR_WGSL,
@@ -61,6 +69,7 @@ import {
 } from '../../common/terrain/cutGrid';
 import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
 import { STRATA_S_BITS, STRATA_SCALE } from '../../../world/gpu/tileSynth';
+import { FAN_RUBBLE } from './landShading';
 
 const STRATA_S_MASK = 2 ** STRATA_S_BITS - 1;
 const STRATA_S_HALF = 2 ** (STRATA_S_BITS - 1);
@@ -276,13 +285,15 @@ export interface CutBuffers {
  * drawn surface rises by it (WP-2.45: the snow's depth): evaluated at the vertex with its own
  * height and normal and, while it morphs, at the two vertices its morph target lies between with
  * the parent's, and morphed as the heights are, so tiles that share a vertex agree on it as they
- * do on the heights. `wrapped` stays on the unlifted ground.
+ * do on the heights. `wrapped` stays on the unlifted ground. With `rubble`, the ground's color goes
+ * over to a talus fan's tone (`RockPaint.rubble`) where one lies.
  */
 export function cutInputs(
   prefix: string,
   b: CutBuffers,
   radius: number,
   lift?: SurfaceLift,
+  rubble?: (code: F, unit: F, aridity: F) => V3,
 ): TerrainInputs {
   const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
   const frames = storage(b.frames, 'vec4', b.frames.count).toReadOnly();
@@ -352,11 +363,15 @@ export function cutInputs(
     hollowNode(word(v, CUT_GROUND.word) as Node<'uint'>, parent === 1);
   const fanOf = (v: I, parent: number): F =>
     parent === 1
-      ? fanParentNode(word(v, CUT_GROUND.half) as Node<'uint'>)
+      ? fanParentNode(
+          word(v, CUT_GROUND.word) as Node<'uint'>,
+          word(v, CUT_GROUND.half) as Node<'uint'>,
+        )
       : fanNode(word(v, CUT_GROUND.word) as Node<'uint'>);
   const hollowMorphed = morphed(hollowOf);
+  const fanMorphed = morphed(fanOf);
   const normalFan = varying(
-    vec4(mix(target, normalOf(vid, 0), morphAt).normalize(), morphed(fanOf)),
+    vec4(mix(target, normalOf(vid, 0), morphAt).normalize(), fanMorphed),
     `${prefix}Normal`,
   ) as V4;
   const upHollow = varying(vec4(point(i, j).dir, hollowMorphed), `${prefix}Up`) as V4;
@@ -435,7 +450,20 @@ export function cutInputs(
   }
   const otherCode = select(hi.greaterThan(ownCode), hi, lo);
   const morphCode = flat(vec3(meta.y, ownCode, otherCode), 'MorphCode') as unknown as V3;
-  const colorCode = varying(vec4(vec(CUT_LAYOUT.color), ownCode), `${prefix}Color`) as V4;
+  // A talus fan's rubble in the ground color's place (`FAN_RUBBLE`).
+  const beside = word(vid, CUT_GROUND.half) as Node<'uint'>;
+  const ground = vec(CUT_LAYOUT.color) as V3;
+  let color: V3 = ground;
+  if (rubble) {
+    const bed = rubble(ownCode as F, fanUnitNode(beside), landformNode(beside).x as F);
+    const { lift: gain, light, tone } = FAN_RUBBLE;
+    const lum = dot(bed, vec3(0.2126, 0.7152, 0.0722));
+    const lifted = bed.mul(
+      mix(float(gain[0]), float(gain[1]), smoothstep(light[0], light[1], lum)),
+    );
+    color = mix(ground, lifted, smoothstep(tone[0], tone[1], fanMorphed)) as V3;
+  }
+  const colorCode = varying(vec4(color, ownCode), `${prefix}Color`) as V4;
   return {
     position: (exaggeration) => {
       const frame = face.mul(FRAME_VEC4S);

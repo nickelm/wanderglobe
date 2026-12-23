@@ -54,7 +54,7 @@ import { BASEMENT } from './geology/record';
 import { VILLAGE_MIN_POPULATION } from './graph/graph';
 import type { SettlementList } from './graph/graph';
 import { builtUpRadius } from './graph/urban';
-import { NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
+import { decodeStrata, NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
 import { bandUnder, FINE_STAMPS, FineStamps, noStamp, stampsAt } from './fineStamps';
 import type { StampList, StampSample } from './fineStamps';
 
@@ -334,6 +334,7 @@ export class FineRelief {
   private readonly far: number[] = [];
   /** The gullies and talus fans (WP-2.15a). */
   readonly stamps: FineStamps | null;
+  private readonly geology: GeologyRecord | null;
   private readonly errors = new WeakMap<Float32Array, Map<string, number>>();
   private scaled: FineScales = FINE_SCALE_ONE;
   private tuned: FineHeights = fineHeights(FINE_SCALE_ONE);
@@ -345,6 +346,7 @@ export class FineRelief {
     this.wind = o.wind ?? null;
     this.calm = o.calm ?? [];
     const g = o.geology ?? null;
+    this.geology = g;
     this.domains = g?.domainCount ?? 0;
     this.table = buildTable(g);
     this.stamps = o.seed === undefined ? null : new FineStamps(this, o.seed);
@@ -540,6 +542,21 @@ export class FineRelief {
     if (e === undefined)
       kept.set(key, (e = this.stamps.error(data, t, spacing, this.heights.stamps)));
     return e;
+  }
+
+  /** A strata word's rock as a fan keeps it (`Fan.rock`): its code, and its column's unit 16 bits up. */
+  rockOf(word: number): number {
+    const { s, code } = decodeStrata(word);
+    const g = this.geology;
+    if (code === 0 || !g || code > g.domainCount || code >= STRATA_INTRUSION) return code;
+    const c = g.domainColumn[code - 1]!;
+    const start = g.columnStart[c]!;
+    // The unit that holds the depth −s under the column's top, as the paint finds it (rockPaint.ts).
+    let unit = 0;
+    let base = g.unitThickness[start]!;
+    while (unit < Math.min(g.columnLength[c]!, 16) - 1 && -s >= base)
+      base += g.unitThickness[start + ++unit]!;
+    return code | (unit << 16);
   }
 
   /** The stamps alone over tile `t` (`reader` without the band); null where there are none. */

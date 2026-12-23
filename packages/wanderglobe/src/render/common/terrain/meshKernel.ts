@@ -267,7 +267,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       color.y,
       color.z,
     ));
-    storeGround(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, packGround(mat, farm, vec2f(0.0), vec2f(0.0)));
+    storeGround(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, packGround(mat, farm, vec2f(0.0), vec2f(0.0), 0u));
     // The smooth normals: the page's own, and the parent page's at an even vertex.
     let up = vertexDir(i, j);
     let own = pageNormal(job.page, i, j, up);

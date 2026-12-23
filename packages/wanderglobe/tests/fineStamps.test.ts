@@ -277,11 +277,11 @@ describe('the fine relief’s gullies and talus fans', () => {
 
   it('keep the gullies off the fans, and give the rubble one share at every level', () => {
     const d = ground((x, y) => cliffs(x) + 60 * Math.sin(y / 5) * Math.sin(x / 11));
-    d.strata!.fill(encodeStrata(-40, 7));
+    d.strata!.fill(encodeStrata(-40, 307));
     const w = relief().stamps!;
     const l = w.all(d);
     expect(l.fans.length).toBeGreaterThan(10);
-    expect(l.fans.every((f) => f.rock === 7)).toBe(true);
+    expect(l.fans.every((f) => f.rock === 307)).toBe(true);
     const out = sample();
     let both = 0;
     let covered = 0;

@@ -1028,6 +1028,15 @@ export class TerrainRenderer {
             shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
             radius,
             lift,
+            shell
+              ? undefined
+              : (code, unit, aridity) =>
+                  this.land.rockPaint.rubble(
+                    code,
+                    unit,
+                    aridity,
+                    this.land.rockColor as unknown as TslNode<'vec3'>,
+                  ),
           )
         : meshInputs(prefix);
     const inputs = inputsFor('vTerrain');

@@ -363,6 +363,7 @@ export function packCutVertices(m: TileMeshData): Uint32Array {
         hollowParent: m.hollow[v * 2 + 1]!,
         fan: m.fan[v * 2]!,
         fanParent: m.fan[v * 2 + 1]!,
+        unit: m.fanUnit[v]!,
       },
       out,
       v * CUT_VERTEX_WORDS,

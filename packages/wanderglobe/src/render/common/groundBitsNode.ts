@@ -20,9 +20,13 @@ const share8 = (w: U): F => float(w.bitAnd(uint(FAN_STEPS))).div(FAN_STEPS) as F
 export const hollowNode = (word: U, parent = false): F =>
   hollow12(parent ? word.shiftRight(uint(12)) : word) as unknown as F;
 
-/** The fans' share: its own from the word, its parent's from the word whose high half goes with it. */
+/** The fans' share: its own from the word; its parent's too where the word beside it says so. */
 export const fanNode = (word: U): F => share8(word.shiftRight(uint(24)) as U);
-export const fanParentNode = (beside: U): F => share8(beside.shiftRight(uint(16)) as U);
+export const fanParentNode = (word: U, beside: U): F =>
+  fanNode(word).mul(float(beside.shiftRight(uint(16)).bitAnd(uint(1)))) as F;
+/** The unit of its wall's column a fan is of. */
+export const fanUnitNode = (beside: U): F =>
+  float(beside.shiftRight(uint(17)).bitAnd(uint(15))) as F;
 
 /** Aridity, glaciation and the farmable bit, from the word whose high half holds them. */
 export const landformNode = (beside: U): Node<'vec3'> =>

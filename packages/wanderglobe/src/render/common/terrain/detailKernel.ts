@@ -968,7 +968,7 @@ fn withFine(d: vec2f, b: f32, low: f32) -> vec2f {
 // The gullies' depth as the snow finds it at the vertex, and for its parent (none where the
 // parent's level draws no stamps).
 var<private> dugHere: vec2f = vec2f(0.0);
-// The talus fans' share of the vertex and of its parent, and their rock's code (0 none).
+// The talus fans' share of the vertex and of its parent, and their rock (Fan.rock, 0 none).
 var<private> fanHere: vec2f = vec2f(0.0);
 var<private> fanRock: u32 = 0u;
 // The stamps (world/fineStamps.ts, WP-2.15a) at a vertex, for its spacing and its parent's: their
@@ -1458,7 +1458,7 @@ ${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;\n  fans *= 1.0 - co
     pair.x, pair.y, 0.0,
     color.x, color.y, color.z,
   ));
-  storeGround(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, packGround(look, farm, hollows, fans));
+  storeGround(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, packGround(look, farm, hollows, fans, ${fine ? 'fanRock >> 16u' : '0u'}));
   storeSlopeGap(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, slopePair(face, gap));
   storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);
   // The strata: the bed plane's rise per data sample from the domain's dip and folds.
@@ -1474,7 +1474,7 @@ ${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;\n  fans *= 1.0 - co
 ${
   fine
     ? `  // Under a talus fan the rock is the wall's the rubble fell from.
-  if (fans.x > ${FAN_PAINT.rock} && fanRock > 0u) { strataWord = encodeStrata(strataS(strataWord), fanRock); }`
+  if (fans.x > ${FAN_PAINT.rock} && fanRock > 0u) { strataWord = encodeStrata(strataS(strataWord), fanRock & 0xffffu); }`
     : ''
 }
   out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataWord;

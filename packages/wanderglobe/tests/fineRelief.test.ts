@@ -183,6 +183,17 @@ const CASES: { kind: FineKind; rock: number; ground: Parameters<typeof ground>[0
 ];
 
 describe('the fine relief', () => {
+  it('tells the unit of a wall a fan’s rubble comes from', () => {
+    const w = world(RockKind.Sandstone);
+    // One column of 20 km over the basement; a code past the domains, an intrusion and none.
+    expect(w.rockOf(encodeStrata(-200, 1))).toBe(1);
+    expect(w.rockOf(encodeStrata(30, 1))).toBe(1);
+    expect(w.rockOf(encodeStrata(-20_100, 1))).toBe(1 | (1 << 16));
+    expect(w.rockOf(encodeStrata(-200, 700))).toBe(700);
+    expect(w.rockOf(encodeStrata(-200, STRATA_INTRUSION + 3))).toBe(STRATA_INTRUSION + 3);
+    expect(w.rockOf(0)).toBe(0);
+  });
+
   it.each(CASES)('shapes $kind smoothly, with its gradient in closed form', (c) => {
     const r = patch(world(c.rock), ground(c.ground));
     const k = FINE_KINDS.indexOf(c.kind);

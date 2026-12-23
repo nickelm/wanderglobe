@@ -39,7 +39,7 @@ import type { TileKey } from '../core/tiles';
 import { Vec3d } from '../core/vec3d';
 import { DEFORM } from './edits/deform';
 import type { CalmSite, FineData, FineRelief } from './fineRelief';
-import { decodeStrata, NO_LAKE } from './gpu/tileSynth';
+import { NO_LAKE } from './gpu/tileSynth';
 import { stampHash } from './graph/landforms';
 import { dataGradient, dataHeight } from './tileSurface';
 
@@ -147,7 +147,10 @@ export interface Fan {
   flat: number;
   /** Half its width where it is thickest (m), which the vertices must carry. */
   half: number;
-  /** The code of its wall's rock, at its top (tileSynth.ts, `encodeStrata`), 0 where there is none. */
+  /**
+   * Its wall's rock at its top: the code (tileSynth.ts, `encodeStrata`) and, 16 bits up, the
+   * unit of the code's column (`FineRelief.rockOf`); 0 where there is none.
+   */
   rock: number;
 }
 
@@ -166,13 +169,13 @@ export const STAMP_COVER = { depth: 2.5, left: 0.35 } as const;
 
 /**
  * The rubble's paint: a fan covers the ground as its cone rises from the first height (m, under
- * the ground) to the second, a soft edge of 5 to 15 m that ends where the cone begins to lift the
- * ground (`fan.blend`), so the foot of its wall, which the cone rounds, shows no strip of soil
- * between rock and rubble. Where it covers more than `rock`, the ground takes the code of the
- * wall's rock and keeps its own place in the beds, or a line would show where it changed. The
- * share is the place's at every level.
+ * the ground) to the second, over 10 m and more of ground, and wholly where it begins to lift it
+ * (`fan.blend`), so the foot of its wall, which the cone rounds, shows no strip of soil between
+ * rock and rubble. Where it covers more than `rock`, the ground takes the code of the wall's rock,
+ * whose unit the rubble's tone is of (`Fan.rock`), and keeps its own place in the beds, or a line
+ * would show where it changed. The share is the place's at every level.
  */
-export const FAN_PAINT = { edge: [-9, -4], rock: 0.02 } as const;
+export const FAN_PAINT = { edge: [-11, -4], rock: 0.02 } as const;
 
 /** The stamps a tile's points read, in an order every tile agrees on. */
 export interface StampList {
@@ -194,7 +197,7 @@ export interface StampSample {
    * its vertices carry, and running out `FINE_STAMPS.gully.lip` past the walls.
    */
   hollow: number;
-  /** The fans' share of the ground, 0 to 1 (`FAN_PAINT`), and their wall's rock code. */
+  /** The fans' share of the ground, 0 to 1 (`FAN_PAINT`), and their wall's rock (`Fan.rock`). */
   fan: number;
   rock: number;
 }
@@ -868,7 +871,7 @@ class Tracer {
           reach: far,
           flat,
           half: Math.min(0.4 * far, Math.sqrt((2 * reach(i, at) * want) / rest)),
-          rock: decodeStrata(this.data.strata?.[this.sample(bx, by)] ?? 0).code,
+          rock: this.world.rockOf(this.data.strata?.[this.sample(bx, by)] ?? 0),
           box: [bx - room, by - room, bx + room, by + room],
         };
         // Beside a spur or over a drop the cone would stand far off the ground: a smaller one.

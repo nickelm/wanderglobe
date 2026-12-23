@@ -8,6 +8,7 @@ import { Fn, instanceIndex, instancedArray, vec4 } from 'three/tsl';
 import {
   fanNode,
   fanParentNode,
+  fanUnitNode,
   hollowNode,
   landformNode,
   rootNode,
@@ -31,7 +32,8 @@ describe.skipIf(!gpu)("the ground's bits in the shaders (TSL on Dawn)", () => {
         hollow: (2 * k) / (n - 1) - 1,
         hollowParent: 1 - (2 * k) / (n - 1),
         fan: k / (n - 1),
-        fanParent: 1 - k / (n - 1),
+        fanParent: k % 3 ? k / (n - 1) : 0,
+        unit: (k * 7) % 16,
       };
       const [word, half] = packGround(g);
       words.set([word, ((half << 16) | 0x3c00) >>> 0], k * 2);
@@ -48,8 +50,8 @@ describe.skipIf(!gpu)("the ground's bits in the shaders (TSL on Dawn)", () => {
       const r = rootNode(rootIn.element(instanceIndex) as unknown as Node<'float'>);
       outs[0]!
         .element(instanceIndex)
-        .assign(vec4(hollowNode(w), hollowNode(w, true), fanNode(w), fanParentNode(b)));
-      outs[1]!.element(instanceIndex).assign(vec4(landformNode(b), 0));
+        .assign(vec4(hollowNode(w), hollowNode(w, true), fanNode(w), fanParentNode(w, b)));
+      outs[1]!.element(instanceIndex).assign(vec4(landformNode(b), fanUnitNode(b)));
       outs[2]!.element(instanceIndex).assign(vec4(r.farm, r.hollow, r.fan, 0));
     })().compute(n);
     await head.renderer.computeAsync(kernel);
@@ -65,6 +67,7 @@ describe.skipIf(!gpu)("the ground's bits in the shaders (TSL on Dawn)", () => {
       near(l![k * 4]!, u.aridity);
       near(l![k * 4 + 1]!, u.glaciation);
       near(l![k * 4 + 2]!, u.farm);
+      near(l![k * 4 + 3]!, u.unit);
       near(r![k * 4]!, u.farm);
       near(r![k * 4 + 1]!, u.hollow);
       near(r![k * 4 + 2]!, u.fan);

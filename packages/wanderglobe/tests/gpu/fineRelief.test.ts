@@ -220,6 +220,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       // What the snow keeps to, and what the rubble covers.
       const [ha, hb] = [unpackCutGround(cpu, o), unpackCutGround(gpuWords, o)];
       expect([hb.farm, hb.aridity, hb.glaciation]).toEqual([ha.farm, ha.aridity, ha.glaciation]);
+      if (ha.fan > 0.02 && hb.fan > 0.02) expect(hb.unit, 'unit').toBe(ha.unit);
       for (const [k, seen] of [
         ['hollow', hollows],
         ['hollowParent', hollows],

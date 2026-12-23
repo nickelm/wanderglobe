@@ -140,6 +140,8 @@ export interface TileMeshData {
   hollow: Float32Array;
   /** Per vertex the talus fans' share of the ground, 0 to 1, and its parent's (fineStamps.ts). */
   fan: Float32Array;
+  /** Per vertex the unit of its wall's column a fan there is of (`Fan.rock`). */
+  fanUnit: Uint8Array;
   /**
    * The strata word per vertex (tileSynth.ts, `encodeStrata`; WP-2.74): the stratigraphic
    * coordinate at the drawn surface (`strataAt`) and the nearest sample's rock code.
@@ -998,6 +1000,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
   const hollow = new Float32Array(TILE_VERTEX_COUNT * 2);
   const fan = new Float32Array(TILE_VERTEX_COUNT * 2);
+  const fanUnit = new Uint8Array(TILE_VERTEX_COUNT);
   const slopeGap = new Float32Array(n3);
   const strata = new Uint32Array(TILE_VERTEX_COUNT);
   const shown = new Float32Array(TILE_VERTEX_COUNT);
@@ -1334,8 +1337,10 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           fan[v * 2] = laid * bare;
           fan[v * 2 + 1] = (parentSurface.stamp?.fan ?? 0) * bare;
           // Under a talus fan the rock is the wall's the rubble fell from.
-          if (fan[v * 2]! > FAN_PAINT.rock && own.stamp!.rock > 0)
-            strata[v] = encodeStrata(decodeStrata(strata[v]!).s, own.stamp!.rock);
+          const rock = own.stamp!.rock;
+          fanUnit[v] = rock >>> 16;
+          if (fan[v * 2]! > FAN_PAINT.rock && rock > 0)
+            strata[v] = encodeStrata(decodeStrata(strata[v]!).s, rock & 0xffff);
         }
       }
       landform[v * 3] = ((look >>> 17) & 15) / 15;
@@ -1432,6 +1437,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     landform,
     hollow,
     fan,
+    fanUnit,
     strata,
     shown,
     parentShown,

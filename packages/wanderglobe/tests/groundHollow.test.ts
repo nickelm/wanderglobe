@@ -96,12 +96,18 @@ describe('the ground’s hollows (WP-2.15a)', () => {
         hollow: k / 200 - 1,
         hollowParent: 1 - k / 200,
         fan: k / 400,
-        fanParent: 1 - k / 400,
+        fanParent: k % 3 ? k / 400 : 0,
+        unit: k % 16,
       };
       const [word, half] = packGround(g);
       expect(half).toBeLessThan(65536);
       const u = unpackGround(word, half);
-      expect([u.aridity, u.glaciation, u.farm]).toEqual([g.aridity, g.glaciation, g.farm]);
+      expect([u.aridity, u.glaciation, u.farm, u.unit]).toEqual([
+        g.aridity,
+        g.glaciation,
+        g.farm,
+        g.unit,
+      ]);
       most = Math.max(
         most,
         Math.abs(u.hollow - g.hollow),
