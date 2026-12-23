@@ -14,7 +14,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
+import { tileForDirection } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
+import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { segmentDistance } from '../src/world/water/segmentBins';
 import { waterWorld } from './waterWorld';
 
 interface Target {
@@ -23,6 +26,8 @@ interface Target {
   at: [number, number];
   /** Compass heading of the look (degrees). */
   heading: number;
+  /** The heading is taken from the flow of the nearest river: 0 looks downstream, 180 upstream. */
+  flow?: boolean;
   /** Distance from the eye to the target along the ground, and the eye's height over the target (m). */
   distance: number;
   height: number;
@@ -51,9 +56,37 @@ it('lays out the shots', async () => {
       continue;
     }
     const c = latLonToDirection(t.at[0] * DEG, t.at[1] * DEG);
+    let turn = 0;
+    if (t.flow && w.water) {
+      // Onto the nearest river, along its flow.
+      const src = w.water.source;
+      const key = tileForDirection(c, 6);
+      let best = Infinity;
+      let at = -1;
+      for (const id of src.forTile(key, 1500, R)) {
+        const x = segmentDistance(src.segments.data, id, c, R);
+        if (x < best) {
+          best = x;
+          at = id;
+        }
+      }
+      if (at >= 0) {
+        const d = src.segments.data;
+        const o = at * RIVER_SEGMENT_FIELDS;
+        const a = new Vec3d(d[o]!, d[o + 1]!, d[o + 2]!);
+        const u = new Vec3d(d[o + 3]!, d[o + 4]!, d[o + 5]!).addScaled(a, -1);
+        const s = Math.min(1, Math.max(0, c.clone().addScaled(a, -1).dot(u) / u.dot(u)));
+        const p = a.addScaled(u, s).normalize();
+        c.x = p.x;
+        c.y = p.y;
+        c.z = p.z;
+        const e = new Vec3d(0, 1, 0).cross(c).normalize();
+        turn = Math.atan2(u.dot(e), u.dot(c.clone().cross(e)));
+      }
+    }
     const east = new Vec3d(0, 1, 0).cross(c).normalize();
     const north = c.clone().cross(east);
-    const h = t.heading * DEG;
+    const h = turn + t.heading * DEG;
     const fwd = north
       .clone()
       .addScaled(north, Math.cos(h) - 1)

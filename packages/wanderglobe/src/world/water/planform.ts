@@ -64,8 +64,9 @@ export function smoothLine(
 
 /**
  * A line resampled along a Catmull–Rom curve through its points at about `step(width)` meters,
- * with a finer wander of its own: up to `swing(p)` m sideways at 9 and 4 widths' wavelength. The
- * ends keep their places.
+ * with a finer wander of its own: up to `swing(p)` m sideways at 9 and 4 widths' wavelength, and up
+ * to `wander(p)` m over half a kilometer and less, whatever the width, so a valley winds between
+ * spurs. The ends keep their places.
  */
 export function resampleCurve(
   line: readonly PlanPoint[],
@@ -74,6 +75,7 @@ export function resampleCurve(
   step: (width: number) => number,
   swing: (p: PlanPoint) => number,
   salt: number,
+  wander: ((p: PlanPoint) => number) | null = null,
 ): PlanPoint[] {
   const n = line.length;
   if (n < 2) return line.map((p) => [...p]);
@@ -118,7 +120,8 @@ export function resampleCurve(
       const at = s + t * len;
       const ends = Math.min(at, total - at);
       const amount = swing(q) * Math.min(1, Math.max(0, ends) / (8 * w));
-      if (amount > 0 && ends > 0) {
+      const broad = wander ? wander(q) * Math.min(1, Math.max(0, ends) / 700) : 0;
+      if ((amount > 0 || broad > 0) && ends > 0) {
         // Sideways: across the span, in the tangent plane.
         const tx = p2[0]! - p1[0]!;
         const ty = p2[1]! - p1[1]!;
@@ -132,7 +135,9 @@ export function resampleCurve(
         nz /= nl;
         const y =
           (amount *
-            (noise1(at / (9 * w), id, salt) + 0.45 * noise1(at / (4 * w), id, salt ^ 0x51ed))) /
+            (noise1(at / (9 * w), id, salt) + 0.45 * noise1(at / (4 * w), id, salt ^ 0x51ed)) +
+            broad *
+              (noise1(at / 560, id, salt ^ 0x2c9) + 0.5 * noise1(at / 240, id, salt ^ 0x6b3))) /
           radius;
         q[0]! += y * nx;
         q[1]! += y * ny;

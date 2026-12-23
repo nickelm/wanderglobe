@@ -63,6 +63,7 @@ import { PAGE_EDGE, SAMPLE_TILE_BYTES, SPILL_WGSL } from '../../../world/gpu/til
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
 import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
 import { GROUND_BITS_WGSL } from '../../../world/groundBits';
+import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { GROUND_HOLLOW, GROUND_HOLLOW_WGSL } from '../../../world/groundHollow';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
 import type { FineData, FineHeights, FineRelief } from '../../../world/fineRelief';
@@ -108,7 +109,7 @@ export const MAX_DETAIL_OCTAVES = 5;
 /** Words per anchor record: face, u, v, the anchor's two tangents (D-432), the octaves' bases, the edit lists. */
 // The anchor's face and cell, its tangents, the octaves' arguments, its ten edit-list words,
 // its ground g0 (D-675) and its deformation list's word (0: none; WP-2.101a).
-const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 10 + 2;
+const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 10 + 2 + 2;
 /** Words of a job's header (see `detailJob`). */
 const HEADER_WORDS = 32;
 /** Words of the clearings' mask, a bit per grid vertex. */
@@ -237,6 +238,7 @@ const GRADED_WGSL = /* wgsl */ `
 // the unedited height hv.x whose high band is hv.y (detailed, WP-2.102).
 fn graded(p: vec3f, hv: vec2f, a: u32, r: f32) -> f32 {
   let h = hv.x;
+  eWater = NO_LAKE;
   if (job[H_EDITS] == 0u || h <= 0.0) { return h; }
   return editHeight(p, h, hv.y, editsOf(a)) + r;
 }
@@ -245,7 +247,7 @@ fn graded(p: vec3f, hv: vec2f, a: u32, r: f32) -> f32 {
 // and the render detail read where layer 0 moved the ground from (w: warpAt), the edits and
 // the lake where it is drawn.
 fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f32) -> f32 {
-  let h = graded(pa, detailed(bil(w.q.x, w.q.y), relief, octaves, a, pa + w.m), a, r);
+  let h = wet(graded(pa, detailed(bil(w.q.x, w.q.y), relief, octaves, a, pa + w.m), a, r));
   return max(max(0.0, h), lakeAt(q.x, q.y));
 }
 `;
@@ -257,7 +259,8 @@ fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f
  */
 const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
   let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, pm), a, rv);
-  let lake = lakeAt(xy.x, xy.y);
+  let still = lakeAt(xy.x, xy.y);
+  let lake = max(still, eWater);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
   var parentShown = 0.0;
@@ -271,8 +274,10 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
       parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
+      eBare = level == ${CHANNEL_SECTION.minLevel};
       let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), a, rv);
-      parentShown = max(max(0.0, hp), lake);
+      parentShown = max(max(0.0, hp), max(still, eWater));
+      eBare = false;
     }
   }
 
@@ -309,7 +314,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     raw[k] = r;
     var g = r;
     if (job[H_EDITS] != 0u) {
-      g = editHeight(pk, r, 0.0, editsOf(ja));
+      g = wet(editHeight(pk, r, 0.0, editsOf(ja)));
       if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
@@ -351,6 +356,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       }
       octaves = job[H_PARENT_OCTAVES];
     }
+    eBare = w == 1 && level == ${CHANNEL_SECTION.minLevel};
     var hs = array<f32, 4>();
     for (var k = 0; k < 4; k++) {
       let ox = select(select(0, d, k == 1), -d, k == 0);
@@ -363,6 +369,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     let nn = normalize(up - g);
     if (w == 0) { nOwn = nn; } else { nParent = nn; }
   }
+  eBare = false;
 
 `;
 
@@ -414,7 +421,8 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
   }
   let rv = resAt(c.x, c.y, c.z, n);
   let h = graded(p, withFine(detailed(h0, relief, job[H_OCTAVES], a, pm), fine.own.x, low.own.x), a, rv);
-  let lake = lakeAt(xy.x, xy.y);
+  let still = lakeAt(xy.x, xy.y);
+  let lake = max(still, eWater);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
   var parentShown = 0.0;
@@ -428,8 +436,10 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
       parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
+      eBare = level == ${CHANNEL_SECTION.minLevel};
       let hp = graded(p, withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x, low.par.x), a, rv);
-      parentShown = max(max(0.0, hp), lake);
+      parentShown = max(max(0.0, hp), max(still, eWater));
+      eBare = false;
     }
   }
 
@@ -453,7 +463,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
     if (r > 0.0) { g += low.own.x + ${FINE_STAMPS.painted} * (low.own.y * f32(ox) * du + low.own.z * f32(oy) * dv); }
     let gs = g;
     if (job[H_EDITS] != 0u) {
-      g = editHeight(pk, gs, 0.0, editsOf(ja));
+      g = wet(editHeight(pk, gs, 0.0, editsOf(ja)));
       if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
@@ -498,6 +508,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       band = fine.par;
       stamp = low.par;
     }
+    eBare = w == 1 && level == ${CHANNEL_SECTION.minLevel};
     var hs = array<f32, 4>();
     for (var k = 0; k < 4; k++) {
       let ox = select(select(0, d, k == 1), -d, k == 0);
@@ -510,12 +521,13 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       if (w == 1) { hd = bil(wk.q.x, wk.q.y); }
       let e = band.x + band.y * f32(ox) * du + band.z * f32(oy) * dv;
       let hk = graded(pk, withFine(detailed(hd, relief, octaves, ja, pk + wk.m), e, stamp.x + stamp.y * f32(ox) * du + stamp.z * f32(oy) * dv), ja, resAt(face, gxs + ox, gys + oy, ns));
-      hs[k] = max(max(0.0, hk), lakeAt(q.x, q.y));
+      hs[k] = max(max(0.0, wet(hk)), lakeAt(q.x, q.y));
     }
     let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
     let nn = normalize(up - g);
     if (w == 0) { nOwn = nn; } else { nParent = nn; }
   }
+  eBare = false;
 
 `;
 
@@ -528,7 +540,8 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
  * parent normal's (two samples away), 14 the cover. The same arithmetic in the same order.
  */
 const FLAT_SURFACE_WGSL = /* wgsl */ `
-  let lake = lakeAt(xy.x, xy.y);
+  let still = lakeAt(xy.x, xy.y);
+  var lake = still;
   let even = (i & 1) == 0 && (j & 1) == 0;
   let mode = job[H_PARENT_MODE];
   let edits = job[H_EDITS] != 0u;
@@ -628,11 +641,16 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
     var res = hin;
     if (asked && edits && (cover || !(hin <= 0.0))) {
-      res = editWalk(pt, hin, hiq, editsOf(an), cover);
+      // The parent of the first level with the channels' sections draws none.
+      eBare = level == ${CHANNEL_SECTION.minLevel} && (q == 1u || q >= 10u);
+      let e = editsOf(an);
+      res = editWalk(pt, hin, hiq, e, cover);
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
         else { res += resAt(face, gxs + ox, gys + oy, ns); }
       }
+      if (q == 0u) { lake = max(still, eWater); }
+      else if (!cover) { res = wet(res); }
     }
     let m = vec4<bool>(k == 0, k == 1, k == 2, k == 3);
     if (q == 0u) { hOwn = res; }
@@ -652,7 +670,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     } else if (mode == ${PARENT_FROM_PAGE}u) {
       parentShown = max(max(0.0, hPar), bitcast<f32>(pe.y));
     } else {
-      parentShown = max(max(0.0, hPar), lake);
+      parentShown = max(max(0.0, hPar), still);
     }
   }
   // The displayed surface one tile sample away, the edits included, the render detail not.
@@ -698,7 +716,8 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
 
 /** The flat walk with the fine relief (FINE_SURFACE_WGSL). */
 const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
-  let lake = lakeAt(xy.x, xy.y);
+  let still = lakeAt(xy.x, xy.y);
+  var lake = still;
   let even = (i & 1) == 0 && (j & 1) == 0;
   let mode = job[H_PARENT_MODE];
   let edits = job[H_EDITS] != 0u;
@@ -829,11 +848,16 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
     // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
     var res = hin + lift;
     if (asked && edits && (cover || !(hin <= 0.0))) {
-      res = editWalk(pt, hin + lift, hiq, editsOf(an), cover);
+      // The parent of the first level with the channels' sections draws none.
+      eBare = level == ${CHANNEL_SECTION.minLevel} && (q == 1u || q >= 10u);
+      let e = editsOf(an);
+      res = editWalk(pt, hin + lift, hiq, e, cover);
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
         else { res += resAt(face, gxs + ox, gys + oy, ns); }
       }
+      if (q == 0u) { lake = max(still, eWater); }
+      else if (!cover) { res = wet(res); }
     }
     let m = vec4<bool>(k == 0, k == 1, k == 2, k == 3);
     if (q == 0u) { hOwn = res; }
@@ -853,7 +877,7 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
     } else if (mode == ${PARENT_FROM_PAGE}u) {
       parentShown = max(max(0.0, hPar), bitcast<f32>(pe.y));
     } else {
-      parentShown = max(max(0.0, hPar), lake);
+      parentShown = max(max(0.0, hPar), still);
     }
   }
   // The displayed surface one tile sample away, the edits included, the render detail not.
@@ -1077,7 +1101,7 @@ fn editsOf(a: u32) -> EditLists {
   let o = a + 5u + 3u * MAX_OCT;
   return EditLists(
     job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u], job[o + 6u],
-    job[o + 7u], job[o + 8u], job[o + 9u], jf(o + 10u),
+    job[o + 7u], job[o + 8u], job[o + 9u], jf(o + 10u), job[o + 12u], job[o + 13u],
   );
 }
 
@@ -1388,7 +1412,7 @@ ${surfaceWgsl(flat, fine !== null)}
   let rV = (raw[3] - raw[2]) / (2.0 * dv);
   var shore = clamp(-h0 / max(length(vec2f(rU, rV)), 1e-6), -SHORE_CLAMP, SHORE_CLAMP);
   let mat = materialAt(xy.x, xy.y);
-  if (lake > NO_LAKE * 0.5) {
+  if (still > NO_LAKE * 0.5) {
     let d = depthAt(xy.x, xy.y);
     let lU = (depthAt(xy.x + scale, xy.y) - depthAt(xy.x - scale, xy.y)) / (2.0 * du);
     let lV = (depthAt(xy.x, xy.y + scale) - depthAt(xy.x, xy.y - scale)) / (2.0 * dv);
@@ -1892,6 +1916,7 @@ export function detailJobWork(
         ],
         lo,
       );
+    if (e) words.set([editsAt + e.sectionAt, e.sections], lo + 12);
     // The anchor's ground (D-675): the zero its records' elevations are packed at, and the
     // float32 the walk adds back at its return.
     fl[lo + 10] = grounds[k]!;

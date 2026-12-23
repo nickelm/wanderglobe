@@ -110,6 +110,10 @@ export const EX_FLAGS = {
   stream: 32,
   /** The reach lies in a lake or the sea: no channel is cut. */
   drowned: 64,
+  /** The face of a waterfall: the segment runs from its lip to its foot. */
+  fall: 128,
+  /** The plunge pool below a fall: nothing of it reaches up past the face. */
+  foot: 256,
 } as const;
 
 /** The channel type of a packed type word. */

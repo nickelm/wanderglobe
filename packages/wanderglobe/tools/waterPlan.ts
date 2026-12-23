@@ -103,6 +103,7 @@ export async function planView(
         .normalize();
       const q = j * (px + 1) + i;
       const g = w.twin.final(d);
+      const river = w.twin.river;
       const lake = w.twin.lake(d);
       const p = past(d);
       let z = g;
@@ -112,7 +113,10 @@ export async function planView(
       } else if (lake > g) {
         water[q] = 2;
         z = lake;
-      } else if (p < Math.max(0, 0.6 * step - 0)) water[q] = 3;
+      } else if (w.water && river > g) {
+        water[q] = 3;
+        z = river;
+      } else if (w.water ? p < 0 && step > 6 : p < 0.6 * step) water[q] = 3;
       h[q] = z;
       const b = f.biome[cellOf(d, gn)]!;
       const t = TINT[b] ?? [150, 150, 130];

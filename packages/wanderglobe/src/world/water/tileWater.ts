@@ -11,8 +11,11 @@ import { texelSizeAtLevel, tileSampleDirection, TILE_TEXELS } from '../../core/t
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import { FORM_FAN, FORM_STRIP } from './forms';
+import type { Fan, WaterForm } from './forms';
 import type { SegmentPool } from './pool';
 import type { WaterPlan } from './plan';
+import type { WaterPools } from './pools';
 import { segmentDistance, SegmentBins, tileCap } from './segmentBins';
 import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 
@@ -36,7 +39,7 @@ export const WR = {
   levee: 21,
   cut: 22,
   reach: 23,
-  /** 0 a river, 1 a stream, 2 a still oxbow. */
+  /** 0 a river, 1 a stream, 2 a still oxbow; from 3 on a form (`forms.ts`). */
   kind: 24,
   phase: 25,
   braid: 26,
@@ -171,6 +174,34 @@ function pushRecord(d: Float64Array, e: Float32Array, i: number, j: number, out:
   );
 }
 
+/** Appends a form's record (`forms.ts`): the words it needs of a reach's. */
+export function formRecord(f: WaterForm, phase: number, radius: number, out: number[]): void {
+  const r = new Array<number>(WATER_RECORD).fill(0);
+  r.splice(0, 6, f.a.x, f.a.y, f.a.z, f.b.x, f.b.y, f.b.z);
+  r[WR.surfA] = f.levelA;
+  r[WR.surfB] = f.levelB;
+  r[WR.phase] = phase;
+  if (f.kind === 'strip') {
+    r[WR.kind] = FORM_STRIP;
+    r[WR.halfA] = f.halfA;
+    r[WR.halfB] = f.halfB;
+    r[WR.wallA] = f.slope;
+    r[WR.levee] = f.fertile;
+    r[WR.reach] = Math.min(
+      TILE_WATER.reach,
+      1.35 * Math.max(f.halfA, f.halfB) +
+        40 +
+        (Math.max(f.levelA, f.levelB, 0) + 45) / Math.max(0.01, f.slope),
+    );
+  } else {
+    r[WR.kind] = FORM_FAN;
+    const l = f.a.distanceTo(f.b) * radius;
+    r[WR.halfA] = l;
+    r[WR.reach] = Math.min(TILE_WATER.reach, 1.9 * l);
+  }
+  out.push(...r);
+}
+
 interface LevelRecords {
   data: Float32Array;
   bins: SegmentBins;
@@ -180,6 +211,8 @@ interface LevelRecords {
 export interface StreamLinks {
   cellsNear(k: TileKey, margin: number): number[];
   link(c: number): [number, number];
+  /** The fans of the streams. */
+  readonly fans: readonly Fan[];
 }
 
 export class TileWater {
@@ -187,6 +220,8 @@ export class TileWater {
   private readonly links = new Map<number, Float32Array>();
   /** Times of the parts, summed (ms), and the records given out. */
   readonly stats = { ms: 0, tiles: 0, records: 0 };
+  /** The ponds, crater lakes and hot springs (`pools.ts`), or null for none. */
+  pools: WaterPools | null = null;
 
   constructor(
     private readonly plan: WaterPlan,
@@ -200,9 +235,11 @@ export class TileWater {
     const { plan, radius } = this;
     const texel = texelSizeAtLevel(level, radius);
     const out: number[] = [];
-    for (const starts of [plan.lines, plan.oxbows])
+    for (const starts of [plan.lines, plan.oxbows, plan.arms])
       for (let k = 0; k + 1 < starts.length; k++)
         lineRecords(plan.pool, starts[k]!, starts[k + 1]!, texel, radius, out);
+    plan.forms.forEach((f, i) => formRecord(f, (i * 0.37) % 1, radius, out));
+    this.streams?.fans.forEach((f, i) => formRecord(f, (i * 0.61) % 1, radius, out));
     const data = Float32Array.from(out);
     const made = {
       data,

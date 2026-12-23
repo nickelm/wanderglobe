@@ -10,6 +10,7 @@
  * stay and no wall is a ruled surface. The lowest of all reaches' upper lines wins, after the
  * highest of the lower ones: a valley always opens into the one it joins.
  */
+import { FORM_FAN, FORM_STRIP } from './forms';
 import { TILE_WATER, WATER_RECORD, WR } from './tileWater';
 
 export interface TileWaterTuning {
@@ -88,10 +89,10 @@ fn waterNear(d: vec3f, tile: Tile, sx: i32, sy: i32, spacing: f32) -> WaterNear 
     let o = bin.z + u32(segs[i]) * ${WATER_RECORD}u;
     let at = reachAt(o, d);
     let reach = segs[o + ${WR.reach}u];
-    if (at.dist >= reach) { continue; }
+    let kind = segs[o + ${WR.kind}u];
+    if (at.dist >= reach || kind >= ${f(FORM_STRIP)}) { continue; }
     let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
     let floor = reachFloor(o, at, half, 1.0);
-    let kind = segs[o + ${WR.kind}u];
     let inner = half + 0.5 * floor;
     // Everything a reach does ends at its reach.
     let outer = min(reach, half + floor + select(260.0, 170.0, kind == 1.0));
@@ -117,6 +118,50 @@ fn benched(r: f32, s: f32, tread: f32) -> f32 {
   return s * (floor(x) + smoothstep(tread, 1.0, fract(x)));
 }
 
+// The ground h with the land the water built (forms.ts) in x, and in y how wet and fertile it is.
+fn raiseForms(d: vec3f, h: f32, w: WaterNear) -> vec2f {
+  var out = vec2f(h, 0.0);
+  var built = false;
+  for (var i = w.first; i < w.last; i++) {
+    if (segs[w.recs + u32(segs[i]) * ${WATER_RECORD}u + ${WR.kind}u] >= ${f(FORM_STRIP)}) { built = true; break; }
+  }
+  if (!built) { return out; }
+  let n1 = noise3(d * (R / 1100.0) + vec3f(1.3, 6.1, 2.7), 512u);
+  let n2 = noise3(d * (R / 340.0) + vec3f(5.2, 0.8, 9.4), 512u);
+  for (var i = w.first; i < w.last; i++) {
+    let o = w.recs + u32(segs[i]) * ${WATER_RECORD}u;
+    let kind = segs[o + ${WR.kind}u];
+    if (kind < ${f(FORM_STRIP)}) { continue; }
+    let at = reachAt(o, d);
+    let reach = segs[o + ${WR.reach}u];
+    if (at.dist >= reach) { continue; }
+    let za = segs[o + ${WR.surfA}u];
+    let zb = segs[o + ${WR.surfB}u];
+    if (kind == ${f(FORM_FAN)}) {
+      let a = vec3f(segs[o], segs[o + 1u], segs[o + 2u]);
+      let axis = vec3f(segs[o + 3u], segs[o + 4u], segs[o + 5u]) - a;
+      let v = d - a;
+      let r = length(v) * R;
+      let l = segs[o + ${WR.halfA}u];
+      let x = r / l;
+      let ahead = dot(v, axis) * R / max(length(axis) * r, 1e-6);
+      let z = za - (za - zb) * x * (1.25 - 0.25 * min(x, 2.0)) - 0.12 * max(0.0, r - 1.15 * l)
+        + min(1.6, 0.03 * r) * (n2 + 0.6 * n1);
+      let sector = smoothstep(-0.35, 0.2, ahead + 0.12 * n1) * (1.0 - smoothstep(1.3 * l, 1.9 * l, r));
+      out.x = max(out.x, h + sector * max(0.0, z - h));
+    } else {
+      let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t) * (1.0 + clamp(0.4 * n1 + 0.28 * n2, -0.33, 0.33));
+      let e = max(0.0, at.dist - half);
+      let level = mix(za, zb, at.t);
+      let z = level + min(0.3, 0.3 * abs(level)) * n2 - segs[o + ${WR.wallA}u] * e * e / (e + 25.0);
+      let hold = 1.0 - smoothstep(0.8 * reach, reach, at.dist);
+      out.x = max(out.x, h + hold * max(0.0, z - h));
+      out.y = max(out.y, segs[o + ${WR.levee}u] * hold * (1.0 - smoothstep(0.0, 120.0, e)));
+    }
+  }
+  return out;
+}
+
 // The ground h with the valleys carved. 'own' is the ground's own relief over the global grid's.
 fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
   if (w.first == w.last) { return h; }
@@ -130,7 +175,7 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
     let o = w.recs + u32(segs[i]) * ${WATER_RECORD}u;
     let at = reachAt(o, d);
     let reach = segs[o + ${WR.reach}u];
-    if (at.dist >= reach) { continue; }
+    if (at.dist >= reach || segs[o + ${WR.kind}u] >= ${f(FORM_STRIP)}) { continue; }
     let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
     let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t)
       + mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t);
@@ -147,7 +192,7 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
     let o = w.recs + u32(segs[i]) * ${WATER_RECORD}u;
     let at = reachAt(o, d);
     let reach = segs[o + ${WR.reach}u];
-    if (at.dist >= reach) { continue; }
+    if (at.dist >= reach || segs[o + ${WR.kind}u] >= ${f(FORM_STRIP)}) { continue; }
     let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
     let bank = mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t);
     let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t) + bank;
@@ -155,8 +200,9 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
     let wall = mix(segs[o + ${WR.wallA}u], segs[o + ${WR.wallB}u], at.t);
     let trough = segs[o + ${WR.trough}u];
     let e = max(0.0, at.dist - half - floor) * bend;
-    // The foot's curve: a few meters for a river's cut, hundreds for a glacier's.
-    let foot = mix(9.0, 320.0, trough);
+    // The foot's curve: tens of meters, so a sample holds it, a few in a canyon, hundreds in a
+    // glacier's trough. A stream leaves a swale here; its own cut is the edit stack's.
+    let foot = mix(mix(select(34.0, min(70.0, 14.0 + 7.0 * segs[o + ${WR.cut}u]), segs[o + ${WR.kind}u] == 1.0), 9.0, segs[o + ${WR.canyon}u]), 320.0, trough);
     var rise = wall * e * e / (e + foot);
     let terrace = segs[o + ${WR.terrace}u];
     if (terrace > 0.0) {
@@ -173,7 +219,11 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
     let keep = smoothstep(0.0, 240.0, e) * 0.75;
     let upper = level + max(swale, -0.2) * min(1.0, 0.3 * bank + 0.2) + rise + keep * own;
     let hold = 1.0 - smoothstep(0.6 * reach, reach, at.dist);
-    cut = max(cut, hold * max(0.0, g - upper));
+    // The crest rounds off over half a sample's rise, which a sample can hold.
+    let round = (4.0 + wall * 26.0) * smoothstep(0.0, 70.0, e);
+    let over = g - upper;
+    let taken = select(max(0.0, over), (over + round) * (over + round) / max(4.0 * round, 1e-3), abs(over) < round);
+    cut = max(cut, hold * taken);
   }
   return g - cut;
 }

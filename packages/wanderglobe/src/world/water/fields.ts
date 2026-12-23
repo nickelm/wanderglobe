@@ -66,6 +66,8 @@ export interface WaterFieldsInput {
   treeline: Float32Array;
   lithology?: Uint8Array;
   province?: Uint8Array;
+  /** Boundary uplift (reference m): how much relief of its own the ground carries. */
+  uplift?: Float32Array;
 }
 
 export interface WaterFields {

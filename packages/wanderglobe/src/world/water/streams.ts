@@ -17,16 +17,26 @@
  */
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
+import { tileForDirection } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
+import { neighbors8 } from '../drainage';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { WaterPlanInput } from './plan';
-import { bends, LP, LP_FIELDS, pushLine } from './plan';
+import { beaverDams, placeDam } from './dams';
+import type { DamMark } from './dams';
+import { FAN_TUNING } from './fans';
+import { fanFall } from './forms';
+import type { Fan } from './forms';
+import { LP, LP_FIELDS } from './lines';
+import { bends, pushLine } from './plan';
 import type { WaterFields } from './fields';
 import { bicubicMapSampler } from './ground';
 import { hash3, noise1 } from './hash';
 import { bankfullDepth, bankfullDischarge, bankHeight, flowSpeed, smoothstep } from './hydraulics';
+import { NEIGHBOR_OFFSETS } from '../../core/cubeGrid';
+import { neighbors8 } from '../drainage';
 import type { SegmentPool } from './pool';
 import { channelForm, formWidth, typeOfForm } from './reaches';
 import type { SegmentBins } from './segmentBins';
@@ -48,7 +58,7 @@ export const STREAM_TUNING = {
   /** A desert stream above this mean discharge keeps its water all year. */
   washPerennial: 2.5,
   /** Points along a link. */
-  points: 22,
+  points: 64,
   /** The farthest a stream's valley reaches past its channel (m). */
   reach: 640,
   /** The least fall of a stream (m/m). */
@@ -73,8 +83,17 @@ export class StreamNetwork {
   private readonly donor: Int32Array;
   private readonly riverLine: Map<number, number>;
   private readonly ground: (d: Readonly<Vec3d>) => number;
+  /** Where each cell's stream runs, its mean discharge (m³/s) and its catchment (km²). */
+  private readonly receiver: Int32Array;
+  private readonly flow: Float32Array;
+  private readonly area: Float32Array;
   /** Per built link: its first segment and the one after its last. */
   private readonly built = new Map<number, [number, number]>();
+  /** The fans streams have built at the foot of steep ground, and the links that run on them. */
+  readonly fans: Fan[] = [];
+  private readonly fanCells = new Set<number>();
+  /** The beaver dams of the links built so far. */
+  readonly dams = new Map<number, DamMark[]>();
   private readonly n: number;
   private readonly radius: number;
   private readonly cell: number;
@@ -87,7 +106,7 @@ export class StreamNetwork {
     private readonly salt: number,
   ) {
     const { height, drainage } = input;
-    const { receiver, discharge, lakeDepth } = drainage;
+    const { lakeDepth } = drainage;
     this.n = input.n;
     this.radius = input.radius;
     this.cell = ((Math.PI / 2) * input.radius) / input.n;
@@ -102,7 +121,11 @@ export class StreamNetwork {
     for (let k = 0; k < rv.count; k++)
       for (let p = rv.offsets[k]!; p < rv.offsets[k + 1]! - 1; p++)
         this.riverLine.set(rv.cells[p]!, k);
-    const { order, area, arid } = fields;
+    const { order, arid } = fields;
+    const { receiver, flow: discharge, area } = this.capture();
+    this.receiver = receiver;
+    this.flow = discharge;
+    this.area = area;
     for (let i = 0; i < order.length; i++) {
       const c = order[i]!;
       const r = receiver[c]!;
@@ -143,21 +166,118 @@ export class StreamNetwork {
       const floor = this.holds[r] ? L[r]! : lakeDepth[r]! > 0 ? height[r]! + lakeDepth[r]! : 0;
       L[c] = Math.max(L[c]!, floor + t.fall * this.cell);
     }
+    this.findFans();
+  }
+
+  /** A fan stands where a stream's link runs on from steep ground over a hollow to flatter ground. */
+  private findFans(): void {
+    const t = FAN_TUNING;
+    const L = this.level;
+    const { receiver } = this;
+    const { order, arid, gravel, ice } = this.fields;
+    const mid = new Vec3d();
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      const d = this.donor[c]!;
+      const r = receiver[c]!;
+      if (!this.holds[c] || r < 0 || d < 0 || !this.holds[r] || !this.holds[d]) continue;
+      if (Math.max(arid[c]!, gravel[c]!) < t.coarse || ice[c]! > 0.8) continue;
+      const above = (L[d]! - L[c]!) / this.cell;
+      const own = (L[c]! - L[r]!) / this.cell;
+      if (above < 2 * t.steep || own > t.ease * above || own < 0.01 || own > t.slope[1]) continue;
+      const a = this.nodeOf(c, new Vec3d());
+      const b = this.nodeOf(r, new Vec3d());
+      mid.copy(a).add(b).normalize();
+      const drop = L[c]! - L[r]!;
+      if (L[c]! - drop * fanFall(0.5) - this.ground(mid) < t.lift) continue;
+      const bank = bankHeight(this.floodOf(c));
+      this.fanCells.add(c);
+      this.fans.push({ kind: 'fan', a, b, levelA: L[c]! + bank, levelB: L[r]! + 0.5 * bank });
+    }
+  }
+
+  /**
+   * The streams' own network. On an even slope the grid drains every row of cells to the next, and
+   * its streams would run down side by side. Streams capture each other instead: a cell drains to a
+   * lower neighbor that draws it more, by the neighbor's water and its luck, unless the two paths
+   * would cross. The rivers and lakes keep their cells' receivers.
+   */
+  private capture(): { receiver: Int32Array; flow: Float32Array; area: Float32Array } {
+    const { height, drainage } = this.input;
+    const { discharge, lakeDepth } = drainage;
+    const { order } = this.fields;
+    const count = height.length;
+    const receiver = Int32Array.from(drainage.receiver);
+    const place = new Int32Array(count).fill(-1);
+    for (let i = 0; i < order.length; i++) place[order[i]!] = i;
+    const free = (c: number) => lakeDepth[c]! <= 0 && height[c]! > 0.5;
+    const draw = (c: number) => discharge[c]! * (0.55 + 0.9 * hash3(c, 17, this.salt));
+    const nb = new Int32Array(8);
+    const diagonal: [number, number, number][] = [];
+    NEIGHBOR_OFFSETS.forEach(([di, dj], k) => {
+      if (di === 0 || dj === 0) return;
+      const at = (x: number, y: number) =>
+        NEIGHBOR_OFFSETS.findIndex(([a, b]) => a === x && b === y);
+      diagonal.push([k, at(di, 0), at(0, dj)]);
+    });
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      const r = receiver[c]!;
+      if (r < 0 || !free(c) || this.riverLine.has(c) || this.riverLine.has(r) || !free(r)) continue;
+      neighbors8(this.n, c, nb);
+      let best = r;
+      let most = 1.15 * draw(r);
+      for (let k = 0; k < 8; k++) {
+        const o = nb[k]!;
+        if (o < 0 || o === r || place[o]! <= i || height[o]! > height[c]! - 0.5 || !free(o))
+          continue;
+        const v = draw(o);
+        if (v <= most) continue;
+        const corner = diagonal.find((e) => e[0] === k);
+        if (corner) {
+          const a = nb[corner[1]]!;
+          const b = nb[corner[2]]!;
+          if (a < 0 || b < 0 || receiver[a] === b || receiver[b] === a) continue;
+        }
+        most = v;
+        best = o;
+      }
+      receiver[c] = best;
+    }
+    // Each cell's own runoff, summed again down the new paths.
+    const flow = Float32Array.from(discharge);
+    const area = Float32Array.from(this.fields.area);
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      const r = drainage.receiver[c]!;
+      if (r < 0 || place[r]! < 0) continue;
+      flow[r]! -= discharge[c]!;
+      area[r]! -= this.fields.area[c]!;
+    }
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      flow[c] = Math.max(flow[c]!, 0);
+      area[c] = Math.max(area[c]!, 0);
+      const r = receiver[c]!;
+      if (r < 0 || place[r]! < 0) continue;
+      flow[r]! += flow[c]!;
+      area[r]! += area[c]!;
+    }
+    return { receiver, flow, area };
   }
 
   /** The dry flag's test: a desert bed without water of its own. */
   private isWash(c: number): boolean {
     return (
-      this.fields.arid[c]! >= STREAM_TUNING.washArid &&
-      this.input.drainage.discharge[c]! < STREAM_TUNING.washPerennial
+      this.fields.arid[c]! >= STREAM_TUNING.washArid && this.flow[c]! < STREAM_TUNING.washPerennial
     );
   }
 
   private floodOf(c: number): number {
     const t = STREAM_TUNING;
     return this.isWash(c)
-      ? t.washFlood * this.fields.area[c]! ** t.washFloodExponent
-      : bankfullDischarge(this.input.drainage.discharge[c]!, this.fields.arid[c]!);
+      ? t.washFlood * this.area[c]! ** t.washFloodExponent
+      : bankfullDischarge(this.flow[c]!, this.fields.arid[c]!);
   }
 
   /** The valley at a cell, and its cut below the ground with the banks. */
@@ -189,9 +309,13 @@ export class StreamNetwork {
       this.valley,
     );
     // A stream's hollow is small: it carves no canyon and no trough of its own.
-    v.incision = Math.min(v.incision, 3 + 5 * qbf ** 0.35);
+    v.incision =
+      Math.min(v.incision, 2 + 3.6 * qbf ** 0.35) *
+      (0.5 + 0.8 * hash3(c, 19, this.salt)) *
+      (this.springs(c) ? 0.15 : 1);
     v.canyon *= 0.5;
     v.trough = 0;
+    v.wall = Math.min(v.wall, 0.16 + 0.42 * v.wall);
     return v;
   }
 
@@ -199,9 +323,16 @@ export class StreamNetwork {
     return bankHeight(this.floodOf(c)) + this.valleyAt(c).incision;
   }
 
+  /** Whether no other stream runs into cell `c`: its hollow only begins there. */
+  private springs(c: number): boolean {
+    const d = this.donor[c]!;
+    return d < 0 || !this.holds[d];
+  }
+
   /** The node of cell `c`: its center drawn toward its neighbors along the stream, and jittered. */
   private nodeOf(c: number, out: Vec3d): Vec3d {
-    const { receiver, lakeDepth } = this.input.drainage;
+    const { receiver } = this;
+    const { lakeDepth } = this.input.drainage;
     this.center(c, out);
     if (!this.holds[c]) return out;
     const r = receiver[c]!;
@@ -293,7 +424,8 @@ export class StreamNetwork {
 
   private build(c: number): void {
     const { drainage, height } = this.input;
-    const { receiver, lakeDepth, discharge } = drainage;
+    const { lakeDepth } = drainage;
+    const { receiver, flow: discharge } = this;
     const { arid, gravel, slope: fall, sediment } = this.fields;
     const t = STREAM_TUNING;
     const R = this.radius;
@@ -336,14 +468,19 @@ export class StreamNetwork {
     const n = Math.max(6, Math.ceil((len / (1.05 * this.cell)) * t.points));
     const bed = Math.max(0, this.level[c]! - endLevel) / len;
     const form = channelForm(Math.sqrt(qa * qb), bed, gravel[c]!, 0);
-    // Streams swing by their slope: loops of tens of meters on flats, a few in the mountains.
+    // Streams swing by their slope: a hundred meters on flats, half that between spurs.
     const lazy = 1 - smoothstep(0.004, 0.03, bed);
-    const swing = Math.min(0.09 * len, 18 + 90 * lazy);
+    const swing = Math.min(0.12 * len, 48 + 70 * lazy);
     const L = new Float64Array((n + 1) * LP_FIELDS);
     const p = new Vec3d();
     const v = this.valleyAt(c);
     const valley = { ...v };
+    // On its fan a stream runs over the ground it built, in threads.
+    const fan = this.fanCells.has(c);
+    if (fan) Object.assign(valley, { wall: 0.05, canyon: 0, floor: 60 });
     const headwater = !before;
+    // The hollow deepens or shallows toward the next cell's.
+    const cutTo = this.holds[r] ? this.valleyAt(r).incision : valley.incision;
     const first = this.level[c]!;
     let level = first;
     let m = 0;
@@ -366,20 +503,23 @@ export class StreamNetwork {
         swing *
         taper *
         (noise1(x / 420, c, this.salt) +
-          0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.35 + lazy) +
-          0.3 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
+          0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.75 + lazy) +
+          0.22 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
       p.addScaled(side, y / R).normalize();
       const q = qa * (qb / qa) ** s;
       const o = m * LP_FIELDS;
       const grown = headwater ? 0.35 + 0.65 * smoothstep(0, 0.5, s) : 1;
-      const width = wash
+      let width = wash
         ? 2.2 * 5 * Math.sqrt(q) * 0.75
         : Math.max(1.1, formWidth(q, bed, form) * grown);
+      if (fan) width *= 1 + 0.8 * Math.min(1, 5 * s);
       const bank = Math.max(0.2, bankHeight(q) * (wash ? 0.8 : 1));
       // The water keeps under the ground it crosses, falls all the way, and ends on its receiver.
-      const g = Math.max(0, this.ground(p)) - bank - valley.incision;
+      const cut = fan ? 0 : valley.incision + (cutTo - valley.incision) * s;
+      const g = Math.max(0, this.ground(p)) - bank - cut;
       const chordLevel = first + (endLevel - first) * s;
-      let w = Math.min(level, Math.max(endLevel, Math.min(g, chordLevel + 0.5 * valley.incision)));
+      let w = Math.min(level, Math.max(endLevel, Math.min(g, chordLevel + 0.5 * cut)));
+      if (fan) w = Math.min(level, first + (endLevel - first) * fanFall(s));
       if (i === 0) w = first;
       if (i === n) w = Math.min(level, endLevel);
       // A river crossed on the way is where the stream ends.
@@ -399,10 +539,10 @@ export class StreamNetwork {
       L[o + LP.depth] = Math.max(0.12, bankfullDepth(q)) * (wash ? 0.5 : 1);
       L[o + LP.left] = L[o + LP.right] = bank;
       L[o + LP.floor] = L[o + LP.floorRight] = Math.min(valley.floor, 4 * width + 6);
-      L[o + LP.cut] = valley.incision;
+      L[o + LP.cut] = cut;
       L[o + LP.wall] = valley.wall;
       L[o + LP.canyon] = valley.canyon;
-      L[o + LP.braid] = wash ? 0.55 : form.braid;
+      L[o + LP.braid] = wash ? 0.55 : fan ? 0.7 : form.braid;
       L[o + LP.bar] = 0.25 + 0.2 * bank;
       L[o + LP.station] = x;
       L[o + LP.silt] = silt;
@@ -415,7 +555,15 @@ export class StreamNetwork {
       }
     }
     if (m < 2) return;
-    const line = L.subarray(0, m * LP_FIELDS);
+    let line: Float64Array = L.subarray(0, m * LP_FIELDS);
+    if (!wash && !fan)
+      for (const f of beaverDams(line, this.input.biome[c]!, bed, this.salt, c)) {
+        const made = placeDam(line, f.s, f.height, 'beaver', 2);
+        if (!made) continue;
+        line = made.line;
+        this.dams.set(c, [...(this.dams.get(c) ?? []), made.mark]);
+      }
+    m = line.length / LP_FIELDS;
     for (let i = 0; i < m; i++) {
       const o = i * LP_FIELDS;
       const i0 = Math.max(0, i - 1) * LP_FIELDS;
@@ -511,6 +659,45 @@ export class StreamNetwork {
         if (this.holds[cell]) found.add(cell);
       }
     return [...found].sort((a, b) => a - b);
+  }
+
+  /**
+   * The cells whose links pass within `reach` m of `p` as straight lines between their nodes, before
+   * any of them is built: a crater picks its place by them (`poolSites.ts`).
+   */
+  linksAt(p: Readonly<Vec3d>, reach: number): { cell: number; distance: number }[] {
+    const out: { cell: number; distance: number }[] = [];
+    const { receiver } = this.input.drainage;
+    const ends = new Float64Array(6);
+    const a = new Vec3d();
+    for (const cell of this.cellsNear(tileForDirection(p, 12), reach)) {
+      this.nodeOf(cell, a);
+      ends.set([a.x, a.y, a.z]);
+      this.nodeOf(receiver[cell]!, a);
+      ends.set([a.x, a.y, a.z], 3);
+      const distance = segmentDistance(ends, 0, p, this.radius);
+      if (distance <= reach) out.push({ cell, distance });
+    }
+    return out;
+  }
+
+  /** Stream cell `c` and all the stream cells that drain into it; null for more than `most`. */
+  upstream(c: number, most: number): number[] | null {
+    const { receiver } = this.input.drainage;
+    const out = [c];
+    const nb = new Int32Array(8);
+    for (let i = 0; i < out.length; i++) {
+      neighbors8(this.n, out[i]!, nb);
+      for (const q of nb) if (q >= 0 && this.holds[q] && receiver[q] === out[i]) out.push(q);
+      if (out.length > most) return null;
+    }
+    return out;
+  }
+
+  /** Leaves out the links of these cells. To be called before any link is built. */
+  drop(cells: readonly number[]): void {
+    if (this.built.size > 0) throw new Error('Streams are dropped before the first link is built');
+    for (const c of cells) this.holds[c] = 0;
   }
 
   /** The segments of the links that come within `margin` m of tile `k`. */
