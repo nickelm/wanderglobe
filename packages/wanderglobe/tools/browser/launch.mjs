@@ -120,7 +120,8 @@ export function lavapipeChromium(chromium) {
  * done. Options: `mode` (see the file comment; default `defaultMode()`), `profile` (the
  * browser profile's directory; default one per mode in the OS temp directory), `width` and
  * `height` of the viewport, `fullScreen` (a headed window over the whole screen at its own
- * pixel ratio; width and height are then ignored), `headed`, `args` (more Chromium switches).
+ * pixel ratio; width and height are then ignored), `deviceScaleFactor` (1) and `hasTouch` (false)
+ * to stand in for a phone or a tablet, `headed`, `args` (more Chromium switches).
  */
 export async function launch(options = {}) {
   const { chromium } = loadPlaywright();
@@ -137,7 +138,8 @@ export async function launch(options = {}) {
     : {
         headless,
         viewport: { width: options.width ?? 640, height: options.height ?? 360 },
-        deviceScaleFactor: 1,
+        deviceScaleFactor: options.deviceScaleFactor ?? 1,
+        hasTouch: options.hasTouch ?? false,
       };
   if (fullScreen) args.push('--start-fullscreen');
   if (mode === 'lavapipe') {

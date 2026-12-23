@@ -1,0 +1,30 @@
+/**
+ * The device profile (WP-2.153, D-958): the ground profile on a phone or a tablet, whose browser
+ * ends a page that asks for much memory. It draws the same world with smaller pools and targets;
+ * the ranges of the ground's layers stay the ground profile's.
+ */
+import { GROUND_PROFILE } from './ground';
+import { defineProfile } from './profile';
+
+export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
+  budgets: {
+    tileMemoryMiB: 240,
+    memory: {
+      // Multisampled frame targets take about 56 bytes a pixel: a 402 x 874 screen at 3 asks for
+      // 177 MB, at 1.5 for 44 MB.
+      pixelRatioMax: 1.5,
+      // A walker's cut has about 40 tiles a level whatever the error allowed, 420 to 520 in all
+      // (tests/deviceBudget.test.ts): fewer slots than that leave it unfinished.
+      terrainSlots: 560,
+      terrainYields: true,
+      terrainPages: 192,
+      terrainSamples: 16,
+      objectShadowTexels: 1024,
+      mapDataMiB: 32,
+      mapMeshMiB: 48,
+      mapTownTexels: 1024,
+      // The one GPU's tile synthesis sets the roads' pace, not the workers (D-085).
+      buildWorkers: 2,
+    },
+  },
+});

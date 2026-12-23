@@ -1,0 +1,238 @@
+/**
+ * The last step a visit reached, kept across a reset (WP-2.153, D-958). A browser that runs out of
+ * memory reloads the page without an error, and a phone shows no console: so the page keeps one
+ * small record in `localStorage` (the build's step or what the player was doing, the seed, the
+ * memory it had asked for), and clears it when it closes in the ordinary way. A record still there
+ * at the next start says where the last visit ended.
+ *
+ * What it cannot tell: why the visit ended. A crash, a tab ended by the browser and a phone
+ * whose battery died leave the same record.
+ */
+import type { BuildStep } from '@nickelm/wanderglobe/world';
+
+/** Where a visit is: the app's start, a step of the build, or a mode of play. */
+export type VisitStep = 'starting' | BuildStep | 'map' | 'walk' | 'fly';
+
+export interface VisitRecord {
+  step: VisitStep;
+  seed: string;
+  /** The world's key in the browser's cache, once the build has named it. */
+  key: string | null;
+  /** When the visit began, and when the record was last written (ms since 1970). */
+  began: number;
+  at: number;
+  /** GPU memory asked for at the last write, and the most so far (MiB); null when not metered. */
+  gpuMiB: number | null;
+  gpuPeakMiB: number | null;
+  /** The page was in the background: browsers end such pages in the ordinary way. */
+  hidden: boolean;
+  /** The graphics device was lost: nothing was drawn any more. */
+  lost: boolean;
+}
+
+/** `localStorage`, or a stand-in in tests. */
+export type VisitStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** The window and document's events read here, or stand-ins in tests. */
+export interface VisitPage {
+  addEventListener(type: string, listener: () => void): void;
+}
+
+export const VISIT_KEY = 'nornir.visit';
+/** How often the memory is written down while nothing else changes (ms). */
+export const VISIT_BEAT_MS = 2000;
+
+const DOING: Record<VisitStep, string> = {
+  starting: 'while it was starting',
+  reading: 'while it was reading the saved world',
+  planet: 'while it was shaping the planet',
+  terrain: 'while it was eroding the terrain',
+  roads: 'while it was laying the roads',
+  terraces: 'while it was cutting the terraces',
+  seams: 'while it was fitting the tunnels into the hills',
+  saving: 'while it was saving the world',
+  scenes: 'while it was building the scenes',
+  checks: 'while it was checking the finished world',
+  map: 'while the map was open',
+  walk: 'while you were walking',
+  fly: 'while the free camera was flying',
+};
+
+/** One plain sentence: where the last visit ended, when, and the memory it had asked for. */
+export function visitSentence(r: VisitRecord, now: number): string {
+  const what = r.lost
+    ? 'The last visit lost the graphics device'
+    : 'The last visit ended without closing';
+  const memory = !r.gpuMiB
+    ? ''
+    : `, with ${Math.round(r.gpuMiB)} MiB of graphics memory in use (at most ${Math.round(r.gpuPeakMiB ?? r.gpuMiB)})`;
+  return `${what} ${ago(now - r.at)}, ${DOING[r.step]} (world ${r.seed})${memory}.`;
+}
+
+function ago(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} minute${min === 1 ? '' : 's'} ago`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+/** Reads a record; null for none, for a hidden page's (an ordinary end) and for one that is no record. */
+function read(storage: VisitStorage): VisitRecord | null {
+  try {
+    const r = JSON.parse(storage.getItem(VISIT_KEY) ?? 'null') as VisitRecord | null;
+    if (!r || typeof r.seed !== 'string' || !(r.step in DOING) || r.hidden) return null;
+    return r;
+  } catch {
+    return null;
+  }
+}
+
+export class VisitLog {
+  /** Where the last visit ended, if it did not close in the ordinary way. */
+  readonly last: VisitRecord | null;
+  /** The memory's meter (bytes now and at most), once there is one. */
+  memory: (() => { bytes: number; peak: number }) | null = null;
+  private record: VisitRecord | null = null;
+
+  /**
+   * `storage` null where the browser gives none: the log then keeps nothing and says nothing.
+   */
+  constructor(
+    private readonly storage: VisitStorage | null,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.last = storage && read(storage);
+  }
+
+  /** A visit reaches a step: written at once, so a page that ends in it leaves its name. */
+  reach(step: VisitStep, seed?: string, key?: string | null): void {
+    const was = this.record;
+    this.record = {
+      step,
+      seed: seed ?? was?.seed ?? '',
+      key: key === undefined ? (was?.key ?? null) : key,
+      began: was?.began ?? this.now(),
+      at: 0,
+      gpuMiB: null,
+      gpuPeakMiB: null,
+      hidden: was?.hidden ?? false,
+      lost: was?.lost ?? false,
+    };
+    this.write();
+  }
+
+  /** The graphics device is lost. */
+  lose(): void {
+    if (this.record) this.record.lost = true;
+    this.write();
+  }
+
+  /** Writes the time and the memory down again. */
+  beat(): void {
+    this.write();
+  }
+
+  /** The visit ends in the ordinary way, or its build was stopped: nothing to say next time. */
+  end(): void {
+    this.record = null;
+    try {
+      this.storage?.removeItem(VISIT_KEY);
+    } catch {
+      // Storage taken away meanwhile: the next visit then reads nothing.
+    }
+  }
+
+  /**
+   * Follows the page: the ordinary end on `pagehide` (a page kept in the back-forward cache
+   * writes its record again when it returns), the background on `visibilitychange`, and a beat.
+   */
+  follow(win: VisitPage, doc: VisitPage & { readonly hidden: boolean }): void {
+    let kept: VisitRecord | null = null;
+    win.addEventListener('pagehide', () => {
+      kept = this.record;
+      this.end();
+    });
+    win.addEventListener('pageshow', () => {
+      if (!kept || this.record) return;
+      this.record = kept;
+      this.write();
+    });
+    doc.addEventListener('visibilitychange', () => {
+      if (!this.record) return;
+      this.record.hidden = doc.hidden;
+      this.write();
+    });
+    setInterval(() => this.beat(), VISIT_BEAT_MS);
+  }
+
+  private write(): void {
+    const r = this.record;
+    if (!r || !this.storage) return;
+    r.at = this.now();
+    const m = this.memory?.();
+    if (m) {
+      r.gpuMiB = Math.round(m.bytes / 2 ** 20);
+      r.gpuPeakMiB = Math.round(m.peak / 2 ** 20);
+    }
+    try {
+      this.storage.setItem(VISIT_KEY, JSON.stringify(r));
+    } catch {
+      // No room or no permission: the visit goes on without its record.
+    }
+  }
+}
+
+/**
+ * The browser's storage for the log, or null: where it gives none (reading `localStorage` throws
+ * with cookies blocked), and where another tab of the app is open, whose record this visit would
+ * read as an ended one and overwrite. A lock says so: the browser lets it go with its page.
+ */
+export async function visitStorage(): Promise<VisitStorage | null> {
+  let storage: Storage;
+  try {
+    storage = window.localStorage;
+    storage.getItem(VISIT_KEY);
+  } catch {
+    return null;
+  }
+  const locks = (navigator as { locks?: LockManager }).locks;
+  if (!locks) return storage;
+  const alone = await new Promise<boolean>((resolve) => {
+    locks
+      .request(VISIT_KEY, { ifAvailable: true }, (lock) => {
+        resolve(lock !== null);
+        // Held until the page is gone.
+        return lock ? new Promise<void>(() => {}) : undefined;
+      })
+      .catch(() => resolve(true));
+  });
+  return alone ? storage : null;
+}
+
+/**
+ * The start screen's word on the last visit, under its Generate row: the sentence, and a button
+ * that loads the world from the browser's cache (`cached`) or builds it again. `cached` null: the
+ * world on its way is another one, and the sentence stands alone.
+ */
+export function showLastVisit(
+  screen: HTMLElement,
+  last: VisitRecord,
+  cached: boolean | null,
+  load: () => void,
+): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'wg-last-visit';
+  const text = el.appendChild(document.createElement('div'));
+  text.textContent = visitSentence(last, Date.now());
+  if (cached !== null) {
+    const button = el.appendChild(document.createElement('button'));
+    button.className = 'wg-primary';
+    button.textContent = cached ? 'Load the saved world' : 'Build the world again';
+    button.addEventListener('click', load);
+  }
+  const row = screen.querySelector('.wg-row');
+  screen.insertBefore(el, row);
+  return el;
+}

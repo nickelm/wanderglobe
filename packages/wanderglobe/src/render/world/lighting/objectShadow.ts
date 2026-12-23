@@ -99,6 +99,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { DEG } from '../../../core/units';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 import { Vec3d } from '../../../core/vec3d';
 
 type F = Node<'float'>;
@@ -134,7 +135,7 @@ export function castShadows(mesh: Object3D, kind: ShadowCaster): void {
 /** Half the square's side (m): the map reaches about this far from its center. */
 export const SHADOW_REACH = 120;
 /** The map's texels on a side. */
-export const SHADOW_SIZE = 2048;
+export const SHADOW_SIZE = GROUND_PROFILE.budgets.memory.objectShadowTexels;
 /** The sun's least elevation at the camera for the map to draw (rad). */
 export const MIN_SUN_ELEVATION = 1 * DEG;
 /** The camera's greatest height over the ground for the map to draw (m). */

@@ -26,6 +26,7 @@ import { uniform } from 'three/tsl';
 import type { CubeGrid } from '../../core/cubeGrid';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
+import type { MemoryBudget } from '../../profiles/profile';
 import type { World } from '../../world/pipeline';
 import type { Point, WorldGraph } from '../../world/graph/graph';
 import { placePlanetCentered } from '../common/cameraRelative';
@@ -64,6 +65,8 @@ export interface WorldMapSceneOptions {
   grid: CubeGrid;
   /** Attach mouse and keyboard input to the canvas (default true; off for headless renders). */
   input?: boolean;
+  /** The caches' and the town texture's sizes (the ground profile's by default, WP-2.153). */
+  memory?: MemoryBudget;
   /** The live cloud field for the map's weather; none when absent. */
   weather?: WeatherField;
 }
@@ -155,6 +158,10 @@ export class WorldMapScene {
     this.camera = new PerspectiveCamera(45, 1, 1, 2);
     this.weather = options.weather ?? null;
     this.relief = new MapRelief(this.weather);
+    if (options.memory) {
+      this.relief.setBudgets(options.memory.mapMeshMiB, options.memory.mapDataMiB);
+      this.relief.urban.size = options.memory.mapTownTexels;
+    }
     this.orbit = new MapCamera(options.radius);
     this.bands = new ZoomBands(this.orbit.altitude);
     for (const b of ZOOM_BANDS) this.bandFade[b].value = this.bands.fade(b);
