@@ -6174,41 +6174,59 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decision** (Niklas, 2026-12-23: "As for the asset budget, we should not be restricted. Surely we can load assets as they are needed? And this is all needed."). The 10 MB of D-714 and the 7.9 MB of D-902 no longer limit what the repository holds. What counts is what a page fetches before it can show something, and what it keeps on the GPU. **Today** the first character on a page fetches all of `apps/nornir/assets/characters/` (7.6 MB) at once: both bodies, every garment, clip and texture set. The page's start does not wait for it. **To build** (WP-2.150): the garments, texture sets and clips split into files that load when a character first wears or plays them, with the manifest, the bodies and the locomotion clips first. Until that is in, the two limits in `tests/characterAssets.test.ts` stay as a guard on the single download; they go in the commit that brings the loader, which measures the first download and the GPU memory instead.
 
-### D-927 · 2026-12-23 · open · Cloaks swing on six helper bones, without a cloth simulation
+### D-927 · 2026-12-23 · holds · Cloaks swing on six helper bones, without a cloth simulation
 
 **Question** (WP-2.149). At a run the legs passed through a long cloak. Six extra entries of the bone palette, three across and two down, swing as pendulums that the body's speed drags and the calves push out. It costs about 0.0015 ms a character and changes no file. A robe's skirt still follows the thighs only. **Recommendation.** Keep; do the same for the robe if it disturbs in play.
 
-### D-928 · 2026-12-23 · open · A garment leaves out what an outer one covers
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-928 · 2026-12-23 · holds · A garment leaves out what an outer one covers
 
 **Question** (WP-2.149). As the skin already does, an inner garment is not drawn where an outer one covers it whole; capes and mantles cover nothing, because a jump lifts them. Metal and leather shoulder pieces lie over a cloak. In a mean pose 26 cm² of what lies beneath shows through an outfit. It was 108 cm² under slightly different rules of measurement, so the two compare only roughly. The worst place left is the troll's thighs through its kilt when it bends. **Recommendation.** Keep, as the rule for new garments.
 
-### D-929 · 2026-12-23 · open · Trims follow the hem and grow with rarity; an armor's accent is cloth
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-929 · 2026-12-23 · holds · Trims follow the hem and grow with rarity; an armor's accent is cloth
 
 **Question** (WP-2.149). Each item type names the trims it can show; runes and filigree belong to the high rarities, and metal gets a plain gilt edge. Generated names pass a short, encoded list of ugly words and well-known real names. **Recommendation.** Keep, and grow the list when phase 3 brings real name data.
 
-### D-930 · 2026-12-23 · open · Blows and casts of our own, played on a body that the rules hold still
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-930 · 2026-12-23 · holds · Blows and casts of our own, played on a body that the rules hold still
 
 **Question** (WP-2.149). The library's one-handed attacks lunge, so on a standing body the feet slid up to 1.66 m. A cut, a backhand, a chop and a hook made in code replace them (15 mm a step on average). A cast follows what the hands hold: free hand, staff, blade or shield, bow. Where two wind-ups overlap, the later swing waits for the first to land, or both show as one within 0.1 s. The rules of combat are unchanged. **Recommendation.** Keep.
 
-### D-931 · 2026-12-23 · open · Whatever moves or strikes the body breaks off an action, and the caller hears of it once
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-931 · 2026-12-23 · holds · Whatever moves or strikes the body breaks off an action, and the caller hears of it once
 
 **Question** (WP-2.149). Sit, lie, gather, loot, open, door, talk and the emotes run by `player.act(...)`. Walking, a jump, a blow, a hit, a stun or a fall ends them, and `then(done)` says whether the action finished. The game grants what an action gives there and never from the clip. **Recommendation.** Keep, as the rule for quests.
 
-### D-932 · 2026-12-23 · open · Long things in the hand or on the back turn up onto the ground
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-932 · 2026-12-23 · holds · Long things in the hand or on the back turn up onto the ground
 
 **Question** (WP-2.149). Staffs, greatswords and bows went up to 60 cm into the ground when a figure sat, lay or fell. They turn until they lie on it, about 1 cm deep at most for the human-like peoples. The fallen keeps its weapon until it gets up. **Recommendation.** Keep, in place of physics.
 
-### D-933 · 2026-12-23 · open · When the crowd bench passes
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended.
+
+### D-933 · 2026-12-23 · holds · When the crowd bench passes
 
 **Question** (WP-2.150; the brief's budget is 60 FPS with the player and 30 equipped characters). `gallery.html?bench=31` passes when the middle frame takes at most 16.7 ms, with 1.2 ms of slack for the timer, and 95% of the frames at most 25 ms. It gives no verdict on a software driver. **Today** no graphics card has run it. **Recommendation.** Keep, and log the runs on the G14 and the iPhone here.
 
-### D-934 · 2026-12-23 · open · Baked crowds stay a plan
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. The runs are still to come.
+
+### D-934 · 2026-12-23 · holds · Baked crowds stay a plan
 
 **Question** (WP-2.150; P-051, section 8). A bake of 3 × 4 matrices in half floats for nine bodies, live figures to 28 m and at most 40 of them, baked ones beyond; a thousand people cost about 0.95 million triangles and 5.4 MB of poses by calculation. It needs three hooks in the engine. **Recommendation.** Build it when a place needs more than about sixty people within 60 m, or when D-933's bench fails because of poses or draws.
 
-### D-935 · 2026-12-23 · open · The chase camera keeps standing height when the character sits or lies
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. Nothing is built until then.
+
+### D-935 · 2026-12-23 · holds · The chase camera keeps standing height when the character sits or lies
 
 **Question** (WP-2.149). A sitting or fallen figure is partly below the picture's edge. The camera is signed off, so it is unchanged. **Recommendation.** Ease its pivot down with the hips while the figure sits, lies or has fallen.
+
+**Decided** 2026-12-23 (Niklas: "recommendations look good"): as recommended. To build: the pivot goes down with the hips.
 
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 
