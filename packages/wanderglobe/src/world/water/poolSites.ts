@@ -64,7 +64,9 @@ export const POOL_SITES = {
   /** The most the ground may rise across a maar, a cone and a spring field (m/m). */
   maarSlope: 0.13,
   coneSlope: 0.2,
-  springSlope: [0.012, 0.085] as [number, number],
+  springSlope: [0.012, 0.075] as [number, number],
+  /** The most uplift (m) under a spring field: its apron needs ground without a range's own relief. */
+  springUplift: 1700,
   /** Least height over the sea of the ground a site stands on (m). */
   above: 12,
   /** The largest catchment (km²) of a stream a crater may take in. */
@@ -72,7 +74,7 @@ export const POOL_SITES = {
   /** How far a stream may stray from the straight line between its nodes (m). */
   stray: 130,
   /** Radius (m) of a hot-spring pool, and the dry ground kept between two of them. */
-  springRadius: [40, 60] as [number, number],
+  springRadius: [38, 62] as [number, number],
   springGap: 76,
 };
 
@@ -579,6 +581,7 @@ export class PoolSiter {
     const u = (k: number) => hash3(id, k, salt);
     const c = this.cellOf(p);
     if (!this.volcanicAt(c) || this.wet[c]) return null;
+    if ((this.input.uplift?.[c] ?? 0) > t.springUplift) return null;
     if (apart > 0 && this.near(this.springs, p, apart)) return null;
     const e = new Vec3d();
     const n = new Vec3d();
@@ -602,11 +605,16 @@ export class PoolSiter {
       const r1 = lerp(t.springRadius, u(30 + i));
       const r2 = lerp(t.springRadius, u(40 + i));
       const big = two ? Math.max(r1, r2) : r1;
-      if (i > 0) a += was + big + t.springGap;
-      const sway = 60 * (u(50 + i) - 0.5);
+      if (i > 0) a += was + big + t.springGap + 14;
+      const sway = 110 * (u(50 + i) - 0.5);
       if (two) {
         const apartB = 0.5 * (r1 + r2 + t.springGap + 16 * u(60 + i));
-        pools.push({ a, b: sway - apartB, r: r1 }, { a: a + 10, b: sway + apartB, r: r2 });
+        // One of the two stands a little farther down the slope.
+        const lead = 50 * (u(65 + i) - 0.5);
+        pools.push(
+          { a: a - lead, b: sway - apartB, r: r1 },
+          { a: a + lead, b: sway + apartB, r: r2 },
+        );
         half = Math.max(half, apartB + big + 30);
       } else {
         pools.push({ a, b: sway, r: r1 });
@@ -618,11 +626,13 @@ export class PoolSiter {
     const mid = a / 2;
     const length = a / 2 + 60 + 110;
     const width = half + 90;
-    const reach = Math.max(length, width) * 1.25;
-    if (!this.clear(p, reach)) return null;
+    const own = 1.25 * Math.max(length, width);
+    // The slope settles to the apron's plane from farther out, less where a valley passes.
+    const reach = Math.max(length, width) + 330;
+    if (!this.clear(p, own)) return null;
     if (
       this.streams &&
-      this.streams.linksAt(p, reach + t.stray).some((s) => !this.dropped.has(s.cell))
+      this.streams.linksAt(p, own + t.stray).some((s) => !this.dropped.has(s.cell))
     )
       return null;
     const z0 = this.ground(p) + 1.2;
@@ -665,7 +675,7 @@ export class PoolSiter {
       made.push({ point: [at.x, at.y, at.z], level, radius: q.r });
     });
     made.sort((a, b) => b.level - a.level);
-    this.springs.push({ p, reach });
+    this.springs.push({ p, reach: own });
     this.sites.push({
       feature: {
         kind: 'hot-spring',

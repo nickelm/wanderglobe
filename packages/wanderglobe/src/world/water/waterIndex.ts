@@ -130,6 +130,7 @@ export function waterIndexOf(
       treeline: f.treeline,
       lithology: f.lithology,
       province: f.province,
+      uplift: global.uplift,
       geology: global.geology,
       channels: f.channels,
     },

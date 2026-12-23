@@ -15,9 +15,10 @@ import { CUBE_FACES } from '../../core/coords';
 import type { TileKey } from '../../core/tiles';
 import { texelSizeAtLevel, tileForDirection, tileKeyString } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
-import { candidateCenter, LandformKind, stampCandidate } from '../graph/landforms';
+import { candidateCenter, eastNorth, LandformKind, stampCandidate } from '../graph/landforms';
 import type { StampCandidate, StampLayout } from '../graph/landforms';
 import type { WaterFields } from './fields';
+import { bicubicMapSampler } from './ground';
 import { hash3 } from './hash';
 import type { WaterPlanInput } from './plan';
 import type { SegmentPool } from './pool';
@@ -43,8 +44,17 @@ export const KETTLES = {
   apart: 130,
   /** How far past its water a kettle's banks reach (m). */
   banks: 230,
+  /** The steepest the global ground may stand under one (m/m): a kettle holds no water on a slope. */
+  slope: 0.05,
   /** The finest tiles only: coarser ones do not resolve them. */
   level: 5,
+};
+
+/** The order the kernel takes the sites' records in, by kind. */
+const ORDER: Record<number, number> = {
+  [PoolKind.SpringField]: 0,
+  [PoolKind.Crater]: 1,
+  [PoolKind.SpringPool]: 2,
 };
 
 /** What a kettle of the lattice is made of. */
@@ -66,6 +76,7 @@ export class WaterPools {
   private reaches: ((k: TileKey) => Float32Array) | null = null;
   private readonly near6 = new Map<string, Float32Array>();
   private readonly radius: number;
+  private readonly ground: (d: Readonly<Vec3d>) => number;
   readonly stats = { ms: 0, tiles: 0, records: 0 };
 
   constructor(
@@ -82,6 +93,27 @@ export class WaterPools {
     this.features = siter.sites.map((s) => s.feature);
     this.volcanicKm2 = siter.volcanicKm2;
     this.radius = input.radius;
+    this.ground = bicubicMapSampler(input.height, input.n);
+  }
+
+  /** Whether the global ground within `m` of `p` rises by less than `KETTLES.slope`. */
+  private level(p: Readonly<Vec3d>, m: number): boolean {
+    const e = new Vec3d();
+    const n = new Vec3d();
+    eastNorth(p, e, n);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI / 4) * i;
+      const q = new Vec3d(p.x, p.y, p.z)
+        .addScaled(e, (m * Math.cos(a)) / this.radius)
+        .addScaled(n, (m * Math.sin(a)) / this.radius)
+        .normalize();
+      const h = this.ground(q);
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    return hi - lo < 2 * m * KETTLES.slope;
   }
 
   /**
@@ -231,6 +263,7 @@ export class WaterPools {
             if (
               Math.min(i, j, nm - 1 - i, nm - 1 - j) * 0.7 * cellM < edge ||
               !stands ||
+              !this.level(k.center, k.extent + 120) ||
               this.opened(k.center, k.extent)
             )
               continue;
@@ -260,7 +293,10 @@ export class WaterPools {
     return out.sort((a, b) => dot(b.point) - dot(a.point));
   }
 
-  /** The records that reach tile `k`, a field's before its pools'. */
+  /**
+   * The records that reach tile `k`: the forms with outskirts first, so that what they do to the
+   * ground is done when a pool beside them sets its rim.
+   */
   records(k: TileKey): number[][] {
     const R = this.radius;
     const cap = tileCap(k);
@@ -276,6 +312,7 @@ export class WaterPools {
       const across = 2 * (s.feature.kind === 'crater-lake' ? s.feature.radius : 100);
       if (across > texel) out.push(...s.records);
     }
+    out.sort((a, b) => ORDER[a[PR.kind]!]! - ORDER[b[PR.kind]!]!);
     if (k.level >= KETTLES.level)
       for (const q of this.kettles(cap.center, span + 2.4 * KETTLES.radius[1] + KETTLES.banks))
         if (2 * q.record[PR.r]! > texel) out.push(q.record);

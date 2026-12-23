@@ -2223,7 +2223,7 @@ ${
     ? `  // Ponds, crater lakes and hot springs (water/poolsWgsl.ts), after the marshes: no site touches a
   // valley, a lake or the shore.
   if (base > 0.0 && segs[tile.pools] > 0.0) {
-    let pool = poolsAt(d, h, base, smoothGround, sampleSpacing, tile);
+    let pool = poolsAt(d, h, base, smoothGround, reaches.hill, sampleSpacing, tile);
     // The bed plane stays where it is: the sample's height over it moves with the ground.
     if (strataWord != 0u) { strataWord = encodeStrata(strataS(strataWord) + pool.h - h, strataCode(strataWord)); }
     h = pool.h;

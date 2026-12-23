@@ -8,7 +8,7 @@
  * - **Kettles**: within 160 m of the water the ground gives up its finest relief for the smooth
  *   ground it stands on (the global grid, the coarse detail and the hills), held between a shelf
  *   that rises gently from the shore, steeper farther out, and a low fill. The level is the lowest
- *   of that ground at the center and on three sides, less the record's drop, so banks are cut and
+ *   of that ground at the center and on six sides, less the record's drop, so banks are cut and
  *   next to nothing is filled.
  * - **Craters**: an inner wall, then a ring of tuff laid over the ground, thinning outward, or a
  *   cone's flank. Toward the outlet the rim is notched and a valley of an even fall runs out.
@@ -61,7 +61,8 @@ fn poolNoise(p: vec2f, size: f32, phase: f32) -> f32 {
   return noise3(vec3f(p / size, phase), 512u) + 0.5 * noise3(vec3f(p * 2.3 / size, phase + 31.7), 512u);
 }
 
-fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, spacing: f32, tile: Tile) -> PoolsAt {
+// 'clearOf' is 0 in a valley and 1 away from it: the forms' outskirts leave the valleys be.
+fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, clearOf: f32, spacing: f32, tile: Tile) -> PoolsAt {
   var out = PoolsAt(hIn, NO_LAKE, 1.0, 0u);
   let count = u32(segs[tile.pools]);
   // The least height the rims round the pools ask for here, and whether a pool holds the sample.
@@ -85,9 +86,12 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, spacing: f32, tile:
       // The apron: the slope's own plane, a hand higher in the middle, ragged at its edge.
       let q = vec2f(p.x * ${w(PR.dirX)} + p.y * ${w(PR.dirY)}, p.y * ${w(PR.dirX)} - p.x * ${w(PR.dirY)});
       let m = length(q / vec2f(${w(PR.length)}, ${w(PR.width)})) * (1.0 + 0.16 * poolNoise(p, 170.0, phase));
-      let a = (1.0 - smoothstep(0.62, 1.15, m)) * (1.0 - smoothstep(0.85 * reach, reach, far));
+      let a = 1.0 - smoothstep(0.62, 1.15, m);
+      // The slope settles to the plane from well outside it, so the apron lies in the land.
+      let lie = 1.0 - smoothstep(0.0, 1.0, (m - 0.75) * min(${w(PR.length)}, ${w(PR.width)}) / 330.0);
+      let edge = 1.0 - smoothstep(0.85 * reach, reach, far);
       let plane = ${w(PR.z0)} + ${w(PR.gx)} * p.x + ${w(PR.gy)} * p.y + 0.8 * (1.0 - min(m, 1.0));
-      out.h = mix(out.h, plane, smoothstep(0.0, 0.8, a));
+      out.h = mix(out.h, plane, lie * edge * clearOf);
       // Pale sinter, white where the water runs and sandy at the edges; nothing grows on it.
       out.forest *= 1.0 - smoothstep(0.05, 0.35, a);
       let crust = a + 0.22 * poolNoise(p + vec2f(70.0, 20.0), 120.0, phase + 7.0);
@@ -101,8 +105,10 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, spacing: f32, tile:
       let s = far - r + 0.14 * r * poolNoise(p, 1.6 * r, phase);
       if (s >= 130.0) { continue; }
       // A basin with a flat rim at one height, a bank above it and a terrace's front below.
-      let rim = level + clamp(0.03 * s, -${w(PR.depth)}, 0.45);
-      let bank = level + 0.45 + 0.3 * max(s - 34.0, 0.0);
+      // The ground passes through the waterline at an even slope, so samples 48 m apart still draw
+      // a round shore.
+      let rim = level + max(0.014 * s * (1.0 - s / 18.0), -${w(PR.depth)});
+      let bank = level + min(0.014 * s, 0.5) + 0.3 * max(s - 36.0, 0.0);
       let hold = 1.0 - smoothstep(70.0, 130.0, s);
       if (s < 0.0) {
         out.h = rim;
@@ -111,7 +117,7 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, spacing: f32, tile:
         inside = true;
       } else {
         out.h = mix(out.h, min(out.h, bank), hold);
-        low = max(low, level + 0.3 - 0.32 * max(s - near, 0.0));
+        low = max(low, level + min(0.014 * s, 0.4) - 0.3 * max(s - near, 0.0));
       }
       continue;
     }
@@ -129,7 +135,7 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, spacing: f32, tile:
       // Ash mantles the older ground: its relief comes back past the crest.
       let calm = 1.0 - smoothstep(0.0, ${w(PR.apron)}, past - 20.0);
       let edge = 1.0 - smoothstep(reach - 60.0, reach, far);
-      let ground = mix(out.h, base, calm * edge);
+      let ground = mix(out.h, base, calm * edge * clearOf);
       // The crest's height wanders along the rim.
       let rough = 1.0 + 0.55 * noise3(vec3f(1.7 * turn, phase + 11.0), 512u)
         + 0.2 * noise3(vec3f(4.1 * turn, phase + 23.0), 512u);
@@ -189,15 +195,15 @@ ${
     let edge = 1.0 - smoothstep(140.0, 230.0, s);
     let spread = 1.2 * (reach - 230.0);
     var ground = ${anchor}(c);
-    for (var k = 0; k < 3; k++) {
-      let a = 0.0628 * phase + 2.0943951 * f32(k);
+    for (var k = 0; k < 6; k++) {
+      let a = 0.0628 * phase + 1.0471976 * f32(k);
       ground = min(ground, ${anchor}(normalize(c + spread / R * (cos(a) * e + sin(a) * n))));
     }
     let level = ground - ${w(PR.level)};
     let depth = ${w(PR.depth)};
     let pond = res >= 0.5;
     if (s < 0.0) {
-      var g = level + 0.3 - (depth + 0.3) * (1.0 - exp((0.055 * s - 0.02) / depth));
+      var g = level - depth * (1.0 - exp((0.055 * s - 0.01) / depth));
       if (kind == ${PoolKind.DryHollow}u) {
         out.forest *= 0.7;
       } else if (kind == ${PoolKind.Bog}u) {
@@ -217,11 +223,11 @@ ${
     } else {
       // The shelf: gentle at the shore, steeper out, and steeper on one side than the other.
       let side = ${w(PR.bank)} * (1.0 + 0.5 * noise3(vec3f(1.3 * p / max(far, 1.0), phase + 17.0), 512u));
-      let shelf = level + 0.35 + side * (0.045 * s + 0.0012 * s * s);
+      let shelf = level + 0.02 + side * (0.05 * s + 0.0012 * s * s);
       let own = mix(out.h, smoothGround, 1.0 - smoothstep(20.0, 170.0, s));
       out.h = mix(out.h, min(own, shelf), edge * select(res, 1.0, pond));
       if (pond && kind != ${PoolKind.DryHollow}u) {
-        low = max(low, level + 0.35 - 0.1 * max(s - near, 0.0));
+        low = max(low, level + min(0.02 + 0.03 * s, 0.35) - 0.2 * max(s - near, 0.0));
         if (kind == ${PoolKind.Pond}u && s < 14.0) { out.cover = ${TileCover.Marsh}u; out.forest *= 0.4; }
       }
     }
