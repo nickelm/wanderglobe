@@ -23,7 +23,7 @@ import type { WaterFields } from './fields';
 import { bicubicMapSampler } from './ground';
 import { waterSalt } from './hash';
 import { flowSpeed, smoothstep } from './hydraulics';
-import { migrateRiver } from './meanders';
+import { meanderRate, migrateRiver, riverRooms } from './meanders';
 import { fitAxis } from './axis';
 import type { ValleyAxis } from './axis';
 import { networkSpacing, resampleCurve, riverPhase, smoothLine, stationsOf } from './planform';
@@ -274,28 +274,32 @@ export function planWater(input: WaterPlanInput): WaterPlan {
     axis.points.forEach((p, i) => (p[5] = i));
   }
   lap('axes');
+  const rooms = riverRooms(axes, radius, (u) =>
+    meanderRate(at(reaches.meander, u), at(reaches.slope, u)),
+  );
   for (let k = 0; k < rivers.count; k++) {
     const axis = axes[k]!;
     const m = migrateRiver(axis.points, k, {
       radius,
       salt,
       meander: (u) => at(reaches.meander, u),
+      slope: (u) => at(reaches.slope, u),
       wet: (u) => lakeDepth[rivers.cells[Math.round(u)]!]! > 0.5,
-      left: axis.left,
-      right: axis.right,
+      left: rooms[k]!.left,
+      right: rooms[k]!.right,
     });
     for (const line of m.oxbows) oxbowLines.push({ river: k, line });
     planforms[k] = resampleCurve(
       m.line,
       k,
       radius,
-      (w) => Math.min(120, Math.max(18, 0.9 * w)),
+      (w) => Math.min(120, Math.max(12, 0.45 * w)),
       (p) => {
         const u = p[4]!;
         const a = Math.round(p[5]!);
         const room = Math.min(axis.left[a]!, axis.right[a]!);
         const free = 0.9 * p[3]! * (1 - 0.6 * smoothstep(0.01, 0.05, at(reaches.slope, u)));
-        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * (1 - 0.7 * at(reaches.meander, u));
+        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * (1 - at(reaches.meander, u));
       },
       salt,
     );
