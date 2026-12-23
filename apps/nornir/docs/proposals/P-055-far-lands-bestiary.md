@@ -1,15 +1,13 @@
-# Beings of the far lands: monsters from other mythologies
+# P-055: Beings of the far lands: monsters from other mythologies
 
 Status: prioritized (accepted by Niklas on 2026-12-23)
 Date: 2026-12-23
 Origin: Niklas, 2026-12-23, on the Norse proposal: "We can borrow from other mythologies; make them pure and not the only Tolkien bestiary."
 Phase: 5 (monsters)
 
-This file has no number yet; it takes the next free one when the ids are reserved.
-
 ## Question
 
-The Norse stock (`norse-mythology.md`, D-916) has nothing for jungle and little for desert, steppe and savanna. Which beings from other mythologies stand there, and by what rules does the game borrow?
+The Norse stock (`P-054-norse-mythology.md`, D-916) has nothing for jungle and little for desert, steppe and savanna. Which beings from other mythologies stand there, and by what rules does the game borrow?
 
 "Pure" is read here as: each being follows one source and is never blended with another. The rest is read as: leave out the bestiary that fantasy games share since Tolkien.
 
