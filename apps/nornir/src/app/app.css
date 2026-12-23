@@ -22,6 +22,29 @@
   display: none;
 }
 
+/*
+ * A panel taller than the window scrolls inside it, by finger too: the canvas under it takes no
+ * touch gesture of the browser's. `--wg-top` is where the panel begins. `dvh` is what a phone's
+ * browser leaves between its bars.
+ */
+.wg-start,
+.wg-places {
+  --wg-top: calc(16px + env(safe-area-inset-top));
+  top: var(--wg-top);
+  max-height: calc(100vh - var(--wg-top) - 16px);
+  max-height: calc(100dvh - var(--wg-top) - 16px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+
+/* A scrolling column keeps its parts' own heights. */
+.wg-start > *,
+.wg-places > * {
+  flex-shrink: 0;
+}
+
 .wg-panel h1,
 .wg-panel h2 {
   margin: 0 0 8px;
@@ -78,9 +101,16 @@
   font-weight: 600;
 }
 
+/* A phone zooms the page into a field whose text is smaller than 16 px, and stays there. */
+@media (pointer: coarse) {
+  .wg-panel select,
+  .wg-panel input[type='text'] {
+    font-size: 16px;
+  }
+}
+
 /* The start screen: a column on the right, over the map. */
 .wg-start {
-  top: 16px;
   right: 16px;
   width: min(30rem, calc(100vw - 32px));
   display: flex;
@@ -99,7 +129,7 @@
 
 @media (max-width: 640px) {
   .wg-debug .wg-start {
-    top: 48px;
+    --wg-top: calc(48px + env(safe-area-inset-top));
     right: 16px;
     width: calc(100vw - 32px);
   }
@@ -265,7 +295,6 @@
 
 /* The world view's places panel: a column on the left. */
 .wg-places {
-  top: 16px;
   left: 16px;
   width: min(26rem, calc(100vw - 32px));
   display: flex;

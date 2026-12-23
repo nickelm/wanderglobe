@@ -1037,6 +1037,7 @@ export class TerrainRenderer {
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
     const material = new MeshBasicNodeMaterial({ side: this.sideFor(holes) });
+    material.name = 'ground';
     // Exaggeration and geomorphing in the vertex shader (see TileMeshData):
     // changing the exaggeration is a uniform update, not a rebuild.
     const exaggeration = this.exaggerationUniform;
@@ -1102,6 +1103,7 @@ export class TerrainRenderer {
     // The pre-pass: the same surface, depth only, pushed PREPASS_PUSH of its distance
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
     const depth = new MeshBasicNodeMaterial({ side: this.sideFor(holes) });
+    depth.name = 'ground depth';
     depth.colorWrite = false;
     // Pushed back further where the triangle is seen edge-on (PREPASS_SLOPE): positive is away
     // from the camera, and three flips the sign for the reversed depth buffer.

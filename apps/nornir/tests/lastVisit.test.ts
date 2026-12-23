@@ -81,6 +81,17 @@ describe('the last step reached (WP-2.153)', () => {
     expect(said()).toContain('while the map was open (world 7)');
   });
 
+  it('puts the reasons a pipeline failed in the place of the errors that followed', () => {
+    const storage = memoryStorage();
+    const log = new VisitLog(storage);
+    log.reach('walk', '1983');
+    log.fail('setPipeline: invalid RenderPipeline');
+    for (const r of ['ground: too many variables', 'ground: too many variables', 'b', 'c', 'd'])
+      log.fail(r, true);
+    log.fail('setPipeline: invalid RenderPipeline');
+    expect(new VisitLog(storage).last!.error).toBe('ground: too many variables | b | c');
+  });
+
   it('keeps the first error of a visit through its steps', () => {
     const storage = memoryStorage();
     const log = new VisitLog(storage, () => T0);

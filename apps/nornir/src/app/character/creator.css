@@ -284,7 +284,7 @@
 /* A phone, or any upright window: the character above, the controls below it. */
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
   .nc-creator {
-    grid-template: minmax(0, 42fr) minmax(0, 58fr) / 100%;
+    grid-template: minmax(0, 36fr) minmax(0, 64fr) / 100%;
   }
 
   .nc-creator .nc-panel {
@@ -350,6 +350,40 @@
   .nc-panel footer .wg-row {
     flex-wrap: nowrap;
     gap: 6px;
+  }
+}
+
+/* A phone on its side: the list gets the height, the title and the buttons' second row give way. */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .nc-creator {
+    grid-template: 100% / minmax(0, 1fr) minmax(0, 27.5rem);
+  }
+
+  .nc-creator .nc-panel {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .nc-panel h1 {
+    display: none;
+  }
+
+  .nc-panel footer {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .nc-panel footer .wg-row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .nc-panel footer button {
+    padding: 3px 7px;
+  }
+
+  .nc-creator .nc-panel footer button.wg-primary {
+    padding: 3px 12px;
   }
 }
 
