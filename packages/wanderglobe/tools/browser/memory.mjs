@@ -18,7 +18,8 @@ export function countGpu() {
     peakStep: '',
     parts: new Map(),
     step: '',
-    swap: null,
+    /** When the device was lost (ms since the page began): the count stands still from then. */
+    lost: 0,
   });
   const BYTES = {
     r8unorm: 1,
@@ -58,6 +59,7 @@ export function countGpu() {
     return names.join(' < ');
   };
   const add = (key, n) => {
+    if (g.lost) return;
     const p = g.parts.get(key) ?? { bytes: 0, count: 0, made: 0 };
     p.bytes += n;
     p.count += Math.sign(n);
@@ -71,14 +73,14 @@ export function countGpu() {
   };
   const track = (o, kind, bytes, name) => {
     const key = `${kind} ${name.replace(/\d+/g, '#')} | ${who()}`;
-    g[kind === 'buffer' ? 'buffers' : 'textures'] += bytes;
+    if (!g.lost) g[kind === 'buffer' ? 'buffers' : 'textures'] += bytes;
     add(key, bytes);
     const destroy = o.destroy;
     let live = true;
     o.destroy = function () {
       if (live) {
         live = false;
-        g[kind === 'buffer' ? 'buffers' : 'textures'] -= bytes;
+        if (!g.lost) g[kind === 'buffer' ? 'buffers' : 'textures'] -= bytes;
         add(key, -bytes);
       }
       return destroy.call(this);
@@ -86,6 +88,14 @@ export function countGpu() {
     return o;
   };
   const D = GPUDevice.prototype;
+  const request = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (...a) {
+    const device = await request.apply(this, a);
+    void device.lost.then((i) => {
+      if (i.reason !== 'destroyed') g.lost ||= performance.now();
+    });
+    return device;
+  };
   const buffer = D.createBuffer;
   D.createBuffer = function (d) {
     return track(buffer.call(this, d), 'buffer', d.size, d.label ?? '');

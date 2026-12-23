@@ -107,6 +107,8 @@ const sample = () => {
 };
 
 const stops = [];
+/** Every ten seconds: the time, what is asked of the GPU and what the processes hold (MiB). */
+const timeline = [];
 const stop = async (label) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
@@ -175,6 +177,23 @@ try {
   };
   await find();
   sampling = setInterval(sample, 100);
+  const look = setInterval(() => {
+    page
+      .evaluate(() => [window.__gpu.buffers + window.__gpu.textures, window.__gpu.lost])
+      .then(([asked, lost]) =>
+        timeline.push(
+          [
+            (Date.now() - t0) / 1000,
+            asked / MIB,
+            rss(pids.page) / MIB,
+            rss(pids.gpu) / MIB,
+            lost,
+          ].map(Math.round),
+        ),
+      )
+      .catch(() => {});
+  }, 10_000);
+  look.unref();
   // The build's step, as its screen names it.
   const watch = setInterval(() => {
     page
@@ -252,9 +271,11 @@ try {
     console.log(
       `  ${s.at.toFixed(0).padStart(6)} s  page ${mib(s.page)}  GPU ${mib(s.gpu)}  ${s.label}`,
     );
+  console.log('\nTime (s), GPU asked, page, GPU process (MiB), lost at (ms):');
+  for (const r of timeline.filter((_, i) => i % 3 === 0)) console.log(`  ${r.join('  ')}`);
   writeFileSync(
     join(OUT, `memory-${tag}.json`),
-    JSON.stringify({ device: name, query: env.QUERY ?? '', steps, stops }, null, 1),
+    JSON.stringify({ device: name, query: env.QUERY ?? '', steps, stops, timeline }, null, 1),
   );
   await context.close();
 }

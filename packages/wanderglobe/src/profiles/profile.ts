@@ -43,7 +43,7 @@ export interface PrefetchBudget {
 export interface MemoryBudget {
   /** The most physical pixels per CSS pixel the canvas and its frame targets have. */
   readonly pixelRatioMax: number;
-  /** Tiles in the shared grid's pool, 194 KB each. */
+  /** Tiles in the shared grid's pool, 203 KB each. */
   readonly terrainSlots: number;
   /**
    * Whether the terrain's selection coarsens where its cut outgrows the pool (`fitSelection`).

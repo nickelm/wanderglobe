@@ -4,10 +4,13 @@
  *   npx vitest run --config vitest.tools.config.ts tools/memory.preview.ts
  *
  * Env: PROFILE (ground, device), PATH_NAME (walk), AT (seconds along it, 0), WALK (seconds
- * walked, 20), STEP (seconds a frame, 0.5), W, H (384 × 832: a phone's CSS pixels), POOLS (`slots=256,pages=96,samples=12`: other pools than
- * the profile's), SCALE (0.34: drawn pixels per CSS pixel, for a software driver; the terrain's
- * selection counts CSS pixels), CLOUDS=1, SHOTS=0, TAG, OUT (tools/out/wp2153). tools/browser.memory.mjs counts the whole
- * page; its tile kernel is a stand-in on a software driver, so what the pools hold is read here.
+ * walked, 20), STEP (seconds a frame, 0.5), W, H (384 × 832: a phone's CSS pixels), POOLS
+ * (`slots=256,pages=96,samples=12`: other pools than the profile's), SCALE (0.34: drawn pixels per
+ * CSS pixel, for a software driver; the terrain's selection counts CSS pixels), CLOUDS=1, SHOTS=0,
+ * TAG, OUT (tools/out/wp2153). The last row draws one frame at the device's own pixels: FULL_W,
+ * FULL_H (402 × 874) and RATIO (3, up to the profile's most); FULL=0 leaves it out.
+ * tools/browser.memory.mjs counts the whole page; its tile kernel is a stand-in on a software
+ * driver, so what the pools hold is read here.
  *
  * Standing, a pool too small shows as tiles still made once nothing is pending (`remade`);
  * walking, as leaves that wait. Both are printed beside what each pool holds.
@@ -178,6 +181,15 @@ it('lists the memory of a standing view and of a walk', async () => {
       largestCut: largest,
       shallowest: least,
     });
+  }
+  // The frame's targets at the device's own pixels, one frame of them.
+  const ratio = Math.min(Number(env.RATIO ?? 3), profile.budgets.memory.pixelRatioMax);
+  if (env.FULL !== '0') {
+    b.head.renderer.setPixelRatio(ratio);
+    s.resize(Number(env.FULL_W ?? 402), Number(env.FULL_H ?? 874));
+    await frame(at0 + walk, 1 / 30);
+    env.SHOTS = '0';
+    await report(`at ${ratio} pixels a CSS pixel`, { ratio });
   }
   for (const p of meter.parts().slice(0, 24))
     console.log(`  ${mib(p.bytes)}  ${String(p.count).padStart(5)}  ${p.name}`);
