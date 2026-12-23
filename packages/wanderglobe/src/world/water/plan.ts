@@ -1,0 +1,772 @@
+/**
+ * The water plan: the global river network with every reach's form, computed once per world from
+ * the stored fields (no GPU, no tiles, no random state beyond the world's seed). The steps:
+ *
+ * 1. `waterFields`: catchment, sediment, gravel, ice and dryness routed down the drainage.
+ * 2. `planReaches`: type, bankfull discharge, width, depth and banks per point of the network.
+ * 3. The planform of each river (`planform.ts`, `meanders.ts`).
+ * 4. The surfaces: from the ground a river runs over, less its banks and its valley's cut, never
+ *    rising downstream and never under a lake it still has to cross.
+ * 5. The segments, with as many points as each bend needs.
+ *
+ * The network's cells and discharges are fixed inputs: the plan shapes rivers and moves no water.
+ */
+import type { WorldSeed } from '../../core/rng';
+import type { Channels } from '../channels/channels';
+import { neighbors8 } from '../drainage';
+import type { GeologyRecord } from '../geology/record';
+import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import type { Rivers } from '../rivers';
+import type { WaterFieldsInput } from './fields';
+import { waterFields } from './fields';
+import type { WaterFields } from './fields';
+import { bicubicMapSampler } from './ground';
+import { waterSalt } from './hash';
+import { flowSpeed, smoothstep } from './hydraulics';
+import { migrateRiver } from './meanders';
+import { fitAxis } from './axis';
+import type { ValleyAxis } from './axis';
+import { networkSpacing, resampleCurve, riverPhase, smoothLine, stationsOf } from './planform';
+import type { PlanPoint } from './planform';
+import { SegmentPool } from './pool';
+import { cellSurface, planReaches } from './reaches';
+import type { Reaches } from './reaches';
+import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS, PATTERN_PERIOD } from './types';
+import { valleyOf } from './valley';
+import type { Valley } from './valley';
+
+export interface WaterPlanInput extends WaterFieldsInput {
+  seed: WorldSeed;
+  rivers: Rivers;
+  geology?: GeologyRecord;
+  channels?: Channels;
+}
+
+/** Values per point of a finished line. */
+export const LP = {
+  x: 0,
+  y: 1,
+  z: 2,
+  width: 3,
+  u: 4,
+  surf: 5,
+  step: 6,
+  depth: 7,
+  left: 8,
+  right: 9,
+  skew: 10,
+  floor: 11,
+  wall: 12,
+  trough: 13,
+  canyon: 14,
+  levee: 15,
+  braid: 16,
+  bar: 17,
+  station: 18,
+  type: 19,
+  white: 20,
+  silt: 21,
+  speed: 22,
+  terrace: 23,
+  qbf: 24,
+  /** Half-width of the valley floor past the right bank (m); `floor` is the left one's. */
+  floorRight: 25,
+  /** The valley's cut below the global ground (m). */
+  cut: 26,
+  /** Distance along the river in its own widths. */
+  turns: 27,
+} as const;
+export const LP_FIELDS = 28;
+
+export interface WaterPlan {
+  pool: SegmentPool;
+  /** Segment range of each polyline of `Rivers`, in its order. */
+  lines: Uint32Array;
+  /** Segment ranges of the oxbow lakes, after the rivers'. */
+  oxbows: Uint32Array;
+  fields: WaterFields;
+  reaches: Reaches;
+  /** A number per river that varies its patterns. */
+  phases: Float32Array;
+  salt: number;
+  timings: { stage: string; ms: number }[];
+}
+
+export const PLAN_TUNING = {
+  /** A point is kept where the line strays this share of the width from its chord, and at most (m). */
+  chord: 0.05,
+  chordRange: [0.4, 5] as [number, number],
+  /** ...or its surface strays this far (m), or its other lengths this share. */
+  surface: 0.12,
+  share: 0.12,
+  /** Longest segment (m). */
+  longest: 400,
+  /** Distances (m) over which a river evens out its fall. */
+  relax: [200, 500, 1200, 2600],
+  /** The most it cuts into a hump doing so: base + perFlood · √Qbf (m). */
+  cut: [5, 1.4] as [number, number],
+  /** How fast a valley's cut may deepen upstream, as a share of the ground's rise. */
+  cutGrowth: 0.6,
+  /** A tributary's steepest fall to the river it joins (m/m). */
+  ramp: 0.02,
+};
+
+function acc(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/**
+ * A valley can be cut only as deep as the river below it lets the water drain: going upstream, the
+ * cut grows by at most `cutGrowth` of the ground's own rise, from nothing at the sea and at lakes.
+ */
+function gradeCuts(input: WaterPlanInput, cut: Float32Array): void {
+  const { rivers, height, drainage } = input;
+  const { lakeDepth } = drainage;
+  const done = new Uint8Array(rivers.count);
+  const surf = (i: number) => cellSurface(height, lakeDepth, rivers.cells[i]!);
+  const run = (k: number) => {
+    const a = rivers.offsets[k]!;
+    const b = rivers.offsets[k + 1]!;
+    const d = rivers.downstream[k]!;
+    let below = d >= 0 ? cut[rivers.offsets[d]!]! : 0;
+    for (let i = b - 1; i >= a; i--) {
+      const rise = i < b - 1 ? Math.max(0, surf(i) - surf(i + 1)) : 0;
+      if (lakeDepth[rivers.cells[i]!]! > 0.5) below = 0;
+      else below = Math.min(cut[i]!, below + 0.4 + PLAN_TUNING.cutGrowth * rise);
+      cut[i] = below;
+    }
+    done[k] = 1;
+  };
+  for (let k = 0; k < rivers.count; k++) {
+    // Down to the first river whose receiver is done, then back up.
+    const chain: number[] = [];
+    for (let j = k; j >= 0 && !done[j]; j = rivers.downstream[j]!) chain.push(j);
+    while (chain.length > 0) run(chain.pop()!);
+  }
+}
+
+/** The range of heights within two cells of each river point (m). */
+function reliefAt(input: WaterPlanInput, cells: Int32Array): Float32Array {
+  const { n, height } = input;
+  const out = new Float32Array(cells.length);
+  const nb = new Int32Array(8);
+  const nb2 = new Int32Array(8);
+  for (let i = 0; i < cells.length; i++) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    const see = (c: number) => {
+      const h = Math.max(0, height[c]!);
+      if (h < lo) lo = h;
+      if (h > hi) hi = h;
+    };
+    see(cells[i]!);
+    neighbors8(n, cells[i]!, nb);
+    for (let k = 0; k < 8; k++) {
+      if (nb[k]! < 0) continue;
+      see(nb[k]!);
+      if (k < 4) {
+        neighbors8(n, nb[k]!, nb2);
+        for (let j = 0; j < 8; j++) if (nb2[j]! >= 0) see(nb2[j]!);
+      }
+    }
+    out[i] = hi - lo;
+  }
+  return out;
+}
+
+export function planWater(input: WaterPlanInput): WaterPlan {
+  const timings: { stage: string; ms: number }[] = [];
+  let t0 = performance.now();
+  const lap = (stage: string) => {
+    const now = performance.now();
+    timings.push({ stage, ms: now - t0 });
+    t0 = now;
+  };
+  const { n, radius, height, rivers, drainage } = input;
+  const { receiver, lakeDepth } = drainage;
+  const cell = ((Math.PI / 2) * radius) / n;
+  const salt = waterSalt(input.seed);
+  const fields = waterFields(input);
+  lap('fields');
+  const reaches = planReaches(rivers, height, drainage, input.biome, fields, cell);
+  const relief = reliefAt(input, rivers.cells);
+  lap('reaches');
+
+  const points = rivers.cells.length;
+  const valley: Valley = {
+    incision: 0,
+    floor: 0,
+    wall: 0,
+    trough: 0,
+    canyon: 0,
+    levee: 0,
+    terrace: 0,
+  };
+  const V = ['incision', 'floor', 'wall', 'trough', 'canyon', 'levee', 'terrace'] as const;
+  const valleys = V.map(() => new Float32Array(points));
+  for (let i = 0; i < points; i++) {
+    const c = rivers.cells[i]!;
+    valleyOf(
+      {
+        qbf: reaches.qbf[i]!,
+        width: reaches.width[i]!,
+        slope: reaches.slope[i]!,
+        relief: relief[i]!,
+        lith: input.lithology?.[c] ?? 0,
+        ice: reaches.ice[i]!,
+        arid: reaches.arid[i]!,
+        meander: reaches.meander[i]!,
+        braid: reaches.braid[i]!,
+      },
+      valley,
+    );
+    V.forEach((k, j) => (valleys[j]![i] = valley[k]));
+  }
+  // Forms fade along a river over a few cells.
+  for (let k = 0; k < rivers.count; k++) {
+    const a = rivers.offsets[k]!;
+    const b = rivers.offsets[k + 1]!;
+    for (const v of valleys)
+      for (let pass = 0; pass < 2; pass++) {
+        let prev = v[a]!;
+        for (let i = a; i < b; i++) {
+          const here = v[i]!;
+          v[i] = 0.25 * prev + 0.5 * here + 0.25 * v[Math.min(b - 1, i + 1)]!;
+          prev = here;
+        }
+      }
+  }
+  gradeCuts(input, valleys[0]!);
+  lap('valleys');
+
+  // The lowest level a river may have at each of its cells: the lakes it still has to cross.
+  const under = new Float32Array(points);
+  {
+    const lakeBelow = new Map<number, number>();
+    const riverCell = new Set<number>();
+    for (let i = 0; i < points; i++) riverCell.add(rivers.cells[i]!);
+    for (let o = fields.order.length - 1; o >= 0; o--) {
+      const c = fields.order[o]!;
+      if (!riverCell.has(c)) continue;
+      const r = receiver[c]!;
+      const below = r >= 0 ? (lakeBelow.get(r) ?? 0) : 0;
+      lakeBelow.set(c, lakeDepth[c]! > 0.5 ? Math.max(below, height[c]! + lakeDepth[c]!) : below);
+    }
+    for (let i = 0; i < points; i++) under[i] = lakeBelow.get(rivers.cells[i]!) ?? 0;
+  }
+
+  // Planform.
+  const spacing = networkSpacing(rivers, radius);
+  const ground = bicubicMapSampler(height, n);
+  const oxbowLines: { river: number; line: PlanPoint[] }[] = [];
+  const at = (v: Float32Array, u: number) => {
+    const i = Math.floor(u);
+    const j = Math.min(v.length - 1, i + 1);
+    return acc(v[i]!, v[j]!, u - i);
+  };
+  const planforms: PlanPoint[][] = new Array(rivers.count);
+  const axes: ValleyAxis[] = new Array(rivers.count);
+  const phases = new Float32Array(rivers.count);
+  for (let k = 0; k < rivers.count; k++) {
+    phases[k] = riverPhase(k, salt);
+    const axis = fitAxis(smoothLine(rivers, reaches.width, k, radius, spacing), radius, ground);
+    axes[k] = axis;
+    axis.points.forEach((p, i) => (p[5] = i));
+  }
+  lap('axes');
+  for (let k = 0; k < rivers.count; k++) {
+    const axis = axes[k]!;
+    const m = migrateRiver(axis.points, k, {
+      radius,
+      salt,
+      meander: (u) => at(reaches.meander, u),
+      wet: (u) => lakeDepth[rivers.cells[Math.round(u)]!]! > 0.5,
+      left: axis.left,
+      right: axis.right,
+    });
+    for (const line of m.oxbows) oxbowLines.push({ river: k, line });
+    planforms[k] = resampleCurve(
+      m.line,
+      k,
+      radius,
+      (w) => Math.min(120, Math.max(18, 0.9 * w)),
+      (p) => {
+        const u = p[4]!;
+        const a = Math.round(p[5]!);
+        const room = Math.min(axis.left[a]!, axis.right[a]!);
+        const free = 0.9 * p[3]! * (1 - 0.6 * smoothstep(0.01, 0.05, at(reaches.slope, u)));
+        return Math.min(free, 0.5 * room + 0.2 * p[3]!) * (1 - 0.7 * at(reaches.meander, u));
+      },
+      salt,
+    );
+  }
+  lap('planform');
+
+  // Surfaces, upstream rivers first.
+  const lines: Float64Array[] = new Array(rivers.count);
+  const donors: number[][] = Array.from({ length: rivers.count }, () => []);
+  for (let k = 0; k < rivers.count; k++) {
+    const d = rivers.downstream[k]!;
+    if (d >= 0) donors[d]!.push(k);
+  }
+  const queue: number[] = [];
+  const pending = donors.map((d) => d.length);
+  for (let k = 0; k < rivers.count; k++) if (pending[k] === 0) queue.push(k);
+  for (let head = 0; head < queue.length; head++) {
+    const k = queue[head]!;
+    const pts = planforms[k]!;
+    const m = pts.length;
+    const L = new Float64Array(m * LP_FIELDS);
+    const s = stationsOf(pts, radius);
+    let start = 0;
+    let top = Infinity;
+    let widest = -1;
+    for (const j of donors[k]!) {
+      const e = lines[j]!;
+      const o = e.length - LP_FIELDS;
+      top = Math.min(top, e[o + LP.surf]!);
+      if (e[o + LP.width]! > widest) {
+        widest = e[o + LP.width]!;
+        start = e[o + LP.station]!;
+      }
+    }
+    const raw = new Float64Array(m);
+    let prev = top;
+    for (let i = 0; i < m; i++) {
+      const p = pts[i]!;
+      const u = p[4]!;
+      const o = i * LP_FIELDS;
+      const c = rivers.cells[Math.round(u)]!;
+      const lake = lakeDepth[c]! > 0.5;
+      const g = at(axes[k]!.ground, p[5]!);
+      const bank = Math.min(at(reaches.bank, u), Math.max(0.15, 0.6 * g));
+      const cut = at(valleys[0]!, u);
+      const floor = at(under, u);
+      let w = lake ? cellSurface(height, lakeDepth, c) : g - bank - cut;
+      w = Math.max(Math.min(w, prev), Math.min(floor, prev), 0);
+      raw[i] = w;
+      prev = w;
+      L[o] = p[0]!;
+      L[o + 1] = p[1]!;
+      L[o + 2] = p[2]!;
+      L[o + LP.width] = at(reaches.width, u);
+      L[o + LP.u] = u;
+      L[o + LP.station] = start + s[i]!;
+      L[o + LP.left] = L[o + LP.right] = bank;
+      L[o + LP.depth] = at(reaches.depth, u);
+      const floorWidth = at(valleys[1]!, u);
+      const off = axisOffset(p, axes[k]!, radius);
+      L[o + LP.floor] = Math.min(floorWidth, roomFor(at(axes[k]!.left, p[5]!) - off, L[o + 3]!));
+      L[o + LP.floorRight] = Math.min(
+        floorWidth,
+        roomFor(at(axes[k]!.right, p[5]!) + off, L[o + 3]!),
+      );
+      L[o + LP.cut] = cut;
+      L[o + LP.wall] = at(valleys[2]!, u);
+      L[o + LP.trough] = at(valleys[3]!, u);
+      L[o + LP.canyon] = at(valleys[4]!, u);
+      L[o + LP.levee] = at(valleys[5]!, u);
+      L[o + LP.terrace] = at(valleys[6]!, u);
+      const braid = at(reaches.braid, u);
+      const multi = at(reaches.multi, u);
+      L[o + LP.braid] = Math.min(1, braid + multi);
+      L[o + LP.bar] = braid >= multi ? 0.25 + 0.3 * bank : bank;
+      L[o + LP.silt] = at(reaches.silt, u);
+      L[o + LP.qbf] = at(reaches.qbf, u);
+      const steep = at(reaches.steep, u);
+      const type =
+        braid > 0.5
+          ? ChannelType.Braided
+          : multi > 0.5
+            ? ChannelType.Anastomosing
+            : steep > 0.5
+              ? ChannelType.Cascade
+              : at(reaches.meander, u) > 0.5
+                ? ChannelType.Meandering
+                : ChannelType.Straight;
+      L[o + LP.type] = type + (lake ? EX_FLAGS.drowned : 0);
+    }
+    relaxProfile(raw, L, s);
+    smoothColumn(L, LP.floor, 3);
+    smoothColumn(L, LP.floorRight, 3);
+    lines[k] = L;
+    const d = rivers.downstream[k]!;
+    if (d >= 0 && --pending[d]! === 0) queue.push(d);
+  }
+  // Back upstream: each river falls to the one it joins on a ramp, not over a step.
+  for (let head = queue.length - 1; head >= 0; head--) {
+    const k = queue[head]!;
+    const L = lines[k]!;
+    const m = L.length / LP_FIELDS;
+    const d = rivers.downstream[k]!;
+    if (d >= 0) {
+      const end = lines[d]![LP.surf]!;
+      const last = L[(m - 1) * LP_FIELDS + LP.station]!;
+      for (let i = m - 1; i >= 0; i--) {
+        const o = i * LP_FIELDS;
+        const ramp = end + PLAN_TUNING.ramp * (last - L[o + LP.station]!);
+        if (L[o + LP.surf]! <= ramp) {
+          if (i < m - 1) break;
+          continue;
+        }
+        L[o + LP.surf] = ramp;
+      }
+    }
+    for (let i = 0; i < m; i++) L[i * LP_FIELDS + LP.step] = L[i * LP_FIELDS + LP.surf]!;
+    for (let i = 0; i < m; i++) {
+      const o = i * LP_FIELDS;
+      const a = Math.max(0, i - 2) * LP_FIELDS;
+      const b = Math.min(m - 1, i + 2) * LP_FIELDS;
+      const g =
+        (L[a + LP.surf]! - L[b + LP.surf]!) / Math.max(1, L[b + LP.station]! - L[a + LP.station]!);
+      L[o + LP.speed] = flowSpeed(L[o + LP.depth]!, g);
+      L[o + LP.white] = smoothstep(0.012, 0.045, g);
+    }
+    bends(L, radius);
+  }
+  lap('surfaces');
+
+  const pool = new SegmentPool(1 << 16);
+  const starts = new Uint32Array(rivers.count + 1);
+  for (let k = 0; k < rivers.count; k++) {
+    starts[k] = pool.all.count;
+    if (lines[k]) pushLine(pool, lines[k]!, radius, phases[k]!);
+  }
+  starts[rivers.count] = pool.all.count;
+  // Oxbow lakes: level water at the river's own surface where the loop was cut off.
+  const oxStarts: number[] = [];
+  for (const { river, line } of oxbowLines) {
+    if (line.length < 3) continue;
+    oxStarts.push(pool.all.count);
+    pushOxbow(pool, line, lines[river]!, radius, riverPhase(oxStarts.length + 5000, salt));
+  }
+  oxStarts.push(pool.all.count);
+  pool.trim(2048);
+  lap('segments');
+  return {
+    pool,
+    lines: starts,
+    oxbows: Uint32Array.from(oxStarts),
+    fields,
+    reaches,
+    phases,
+    salt,
+    timings,
+  };
+}
+
+/** How far left of its axis a line's point lies (m). */
+function axisOffset(p: PlanPoint, axis: ValleyAxis, radius: number): number {
+  const i = Math.min(axis.points.length - 2, Math.max(0, Math.floor(p[5]!)));
+  const a = axis.points[i]!;
+  const b = axis.points[i + 1]!;
+  const tx = b[0]! - a[0]!;
+  const ty = b[1]! - a[1]!;
+  const tz = b[2]! - a[2]!;
+  const nx = a[1]! * tz - a[2]! * ty;
+  const ny = a[2]! * tx - a[0]! * tz;
+  const nz = a[0]! * ty - a[1]! * tx;
+  const l = Math.hypot(nx, ny, nz);
+  if (!(l > 0)) return 0;
+  return (((p[0]! - a[0]!) * nx + (p[1]! - a[1]!) * ny + (p[2]! - a[2]!) * nz) / l) * radius;
+}
+
+/** The floor (m) past a bank with `room` m to the valley's side. */
+function roomFor(room: number, width: number): number {
+  return Math.max(0.35 * width + 6, 0.9 * room - 0.5 * width);
+}
+
+function smoothColumn(L: Float64Array, f: number, passes: number): void {
+  const m = L.length / LP_FIELDS;
+  for (let pass = 0; pass < passes; pass++) {
+    let prev = L[f]!;
+    for (let i = 0; i < m; i++) {
+      const o = i * LP_FIELDS + f;
+      const here = L[o]!;
+      L[o] = 0.25 * prev + 0.5 * here + 0.25 * L[Math.min(m - 1, i + 1) * LP_FIELDS + f]!;
+      prev = here;
+    }
+  }
+}
+
+/**
+ * A river's surface from the level its ground allows, `raw`, which falls in steps: flat where the
+ * ground rises again and steep where it falls away. A river evens such steps out by cutting back
+ * into the humps, so the level at a point is brought down to the mean of the levels a distance
+ * before and after it, over growing distances, as deep as the hump's rock and the river's power
+ * let it. Every operation is a mean or a minimum of falling lines: the result falls too.
+ */
+function relaxProfile(raw: Float64Array, L: Float64Array, s: Float64Array): void {
+  const m = raw.length;
+  const total = s[m - 1]!;
+  let v = Float64Array.from(raw);
+  for (const reach of PLAN_TUNING.relax) {
+    const w = Float64Array.from(v);
+    let lo = 0;
+    let hi = 0;
+    for (let i = 0; i < m; i++) {
+      const o = i * LP_FIELDS;
+      const r = Math.min(reach, s[i]!, total - s[i]!);
+      if (r < 1 || (L[o + LP.type]! & EX_FLAGS.drowned) !== 0) continue;
+      const read = (x: number, from: number): [number, number] => {
+        let j = from;
+        while (j > 0 && s[j]! > x) j--;
+        while (j + 2 < m && s[j + 1]! < x) j++;
+        const f = Math.min(1, Math.max(0, (x - s[j]!) / Math.max(1e-9, s[j + 1]! - s[j]!)));
+        return [v[j]! + (v[j + 1]! - v[j]!) * f, j];
+      };
+      let before: number;
+      let after: number;
+      [before, lo] = read(s[i]! - r, lo);
+      [after, hi] = read(s[i]! + r, hi);
+      const q = L[o + LP.qbf]!;
+      const cap = PLAN_TUNING.cut[0] + PLAN_TUNING.cut[1] * Math.sqrt(q);
+      w[i] = Math.max(raw[i]! - cap, Math.min(v[i]!, 0.5 * (before + after)));
+    }
+    v = w;
+  }
+  let prev = Infinity;
+  for (let i = 0; i < m; i++) {
+    prev = Math.min(prev, v[i]!);
+    L[i * LP_FIELDS + LP.surf] = prev;
+  }
+}
+
+/**
+ * Each point's bend from the line's curvature, smoothed over a width and a half and lagging half
+ * a width, and its patterns' clock.
+ */
+export function bends(L: Float64Array, radius: number): void {
+  const m = L.length / LP_FIELDS;
+  // The patterns' clock runs in widths, modulo their common period.
+  let turns = L[LP.station]! / Math.max(1, L[LP.width]!);
+  turns -= Math.floor(turns / PATTERN_PERIOD) * PATTERN_PERIOD;
+  for (let i = 0; i < m; i++) {
+    const o = i * LP_FIELDS;
+    if (i > 0)
+      turns +=
+        (L[o + LP.station]! - L[o - LP_FIELDS + LP.station]!) /
+        (0.5 * (L[o + LP.width]! + L[o - LP_FIELDS + LP.width]!));
+    L[o + LP.turns] = turns;
+  }
+  if (m < 3) return;
+  const raw = new Float64Array(m);
+  const st = (i: number) => L[i * LP_FIELDS + LP.station]!;
+  for (let i = 1; i + 1 < m; i++) {
+    const a = (i - 1) * LP_FIELDS;
+    const o = i * LP_FIELDS;
+    const b = (i + 1) * LP_FIELDS;
+    const ux = L[o]! - L[a]!;
+    const uy = L[o + 1]! - L[a + 1]!;
+    const uz = L[o + 2]! - L[a + 2]!;
+    const vx = L[b]! - L[o]!;
+    const vy = L[b + 1]! - L[o + 1]!;
+    const vz = L[b + 2]! - L[o + 2]!;
+    // Turning to the left is positive about the outward normal.
+    const turn =
+      (uy * vz - uz * vy) * L[o]! +
+      (uz * vx - ux * vz) * L[o + 1]! +
+      (ux * vy - uy * vx) * L[o + 2]!;
+    const lu = Math.hypot(ux, uy, uz);
+    const lv = Math.hypot(vx, vy, vz);
+    const k = (2 * turn) / Math.max(1e-30, lu * lv * (lu + lv)) / radius;
+    // The outer bank is the right one where the river turns left.
+    raw[i] = -k * L[o + LP.width]! * 2.2;
+  }
+  for (let i = 0; i < m; i++) {
+    const w = L[i * LP_FIELDS + LP.width]!;
+    const c = st(i) - 0.5 * w;
+    let sum = 0;
+    let wt = 0;
+    for (let j = i; j >= 0 && st(j) > c - 1.5 * w; j--) {
+      const q = 1 - Math.abs(st(j) - c) / (1.5 * w);
+      if (q > 0) {
+        sum += q * raw[j]!;
+        wt += q;
+      }
+    }
+    for (let j = i + 1; j < m && st(j) < c + 1.5 * w; j++) {
+      const q = 1 - Math.abs(st(j) - c) / (1.5 * w);
+      if (q > 0) {
+        sum += q * raw[j]!;
+        wt += q;
+      }
+    }
+    L[i * LP_FIELDS + LP.skew] = wt > 0 ? Math.max(-1, Math.min(1, sum / wt)) : 0;
+  }
+}
+
+/** Writes a line's segments, with only the points its shape needs. */
+export function pushLine(
+  pool: SegmentPool,
+  L: Float64Array,
+  radius: number,
+  phase: number,
+  flags = 0,
+): void {
+  const m = L.length / LP_FIELDS;
+  const t = PLAN_TUNING;
+  const keep = new Uint8Array(m);
+  keep[0] = keep[m - 1] = 1;
+  const stack = [0, m - 1];
+  const F = LP_FIELDS;
+  while (stack.length > 0) {
+    const j = stack.pop()!;
+    const i = stack.pop()!;
+    if (j - i < 2) continue;
+    const a = i * F;
+    const b = j * F;
+    const bx = L[b]! - L[a]!;
+    const by = L[b + 1]! - L[a + 1]!;
+    const bz = L[b + 2]! - L[a + 2]!;
+    const bb = Math.max(bx * bx + by * by + bz * bz, 1e-30);
+    let far = -1;
+    let worst = 1;
+    for (let q = i + 1; q < j; q++) {
+      const o = q * F;
+      const dx = L[o]! - L[a]!;
+      const dy = L[o + 1]! - L[a + 1]!;
+      const dz = L[o + 2]! - L[a + 2]!;
+      const f = Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / bb));
+      const w = L[o + LP.width]!;
+      const tol = Math.min(t.chordRange[1], Math.max(t.chordRange[0], t.chord * w));
+      const d = (Math.hypot(dx - f * bx, dy - f * by, dz - f * bz) * radius) / tol;
+      const lerp = (k: number) => L[a + k]! + (L[b + k]! - L[a + k]!) * f;
+      const e = Math.max(
+        d,
+        Math.abs(L[o + LP.surf]! - lerp(LP.surf)) / t.surface,
+        Math.abs(L[o + LP.step]! - lerp(LP.step)) / t.surface,
+        Math.abs(w - lerp(LP.width)) / (t.share * w),
+        Math.abs(L[o + LP.skew]! - lerp(LP.skew)) / 0.3,
+        Math.abs(L[o + LP.white]! - lerp(LP.white)) / 0.3,
+        L[o + LP.type] !== L[a + LP.type] ? 2 - Math.abs(f - 0.5) : 0,
+      );
+      if (e > worst) {
+        worst = e;
+        far = q;
+      }
+    }
+    if (far < 0 && Math.sqrt(bb) * radius > t.longest) far = (i + j) >> 1;
+    if (far < 0) continue;
+    keep[far] = 1;
+    stack.push(i, far, far, j);
+  }
+  let last = 0;
+  for (let q = 1; q < m; q++) {
+    if (!keep[q]) continue;
+    pushSegment(pool, L, last * F, q * F, phase, flags);
+    last = q;
+  }
+}
+
+function pushSegment(
+  pool: SegmentPool,
+  L: Float64Array,
+  a: number,
+  b: number,
+  phase: number,
+  flags: number,
+): void {
+  const id = pool.push();
+  const d = pool.all.data;
+  const o = id * RIVER_SEGMENT_FIELDS;
+  for (let k = 0; k < 3; k++) {
+    d[o + k] = L[a + k]!;
+    d[o + 3 + k] = L[b + k]!;
+  }
+  d[o + 6] = L[a + LP.width]!;
+  d[o + 7] = L[b + LP.width]!;
+  d[o + 8] = L[a + LP.surf]!;
+  d[o + 9] = L[b + LP.surf]!;
+  d[o + 10] = L[a + LP.step]!;
+  d[o + 11] = L[b + LP.step]!;
+  const e = pool.extra;
+  const x = id * EXTRA_FIELDS;
+  const mean = (k: number) => 0.5 * (L[a + k]! + L[b + k]!);
+  e[x + EX.depthA] = L[a + LP.depth]!;
+  e[x + EX.depthB] = L[b + LP.depth]!;
+  e[x + EX.leftA] = L[a + LP.left]!;
+  e[x + EX.leftB] = L[b + LP.left]!;
+  e[x + EX.rightA] = L[a + LP.right]!;
+  e[x + EX.rightB] = L[b + LP.right]!;
+  e[x + EX.skewA] = L[a + LP.skew]!;
+  e[x + EX.skewB] = L[b + LP.skew]!;
+  e[x + EX.floorA] = L[a + LP.floor]!;
+  e[x + EX.floorB] = L[b + LP.floor]!;
+  e[x + EX.wallA] = L[a + LP.wall]!;
+  e[x + EX.wallB] = L[b + LP.wall]!;
+  e[x + EX.trough] = mean(LP.trough);
+  e[x + EX.canyon] = mean(LP.canyon);
+  e[x + EX.levee] = mean(LP.levee);
+  e[x + EX.braid] = mean(LP.braid);
+  e[x + EX.bar] = mean(LP.bar);
+  e[x + EX.stationA] = L[a + LP.station]!;
+  e[x + EX.stationB] = L[b + LP.station]!;
+  e[x + EX.type] = L[a + LP.type]! | flags;
+  e[x + EX.whiteA] = L[a + LP.white]!;
+  e[x + EX.whiteB] = L[b + LP.white]!;
+  e[x + EX.silt] = mean(LP.silt);
+  e[x + EX.speed] = mean(LP.speed);
+  e[x + EX.terrace] = mean(LP.terrace);
+  e[x + EX.phase] = phase;
+  e[x + EX.rightFloorA] = L[a + LP.floorRight]!;
+  e[x + EX.rightFloorB] = L[b + LP.floorRight]!;
+  e[x + EX.flood] = mean(LP.qbf);
+  e[x + EX.cut] = mean(LP.cut);
+  e[x + EX.turnsA] = L[a + LP.turns]!;
+  e[x + EX.turnsB] = L[b + LP.turns]!;
+}
+
+/** An oxbow: the loop's middle part as level, still water, narrowing to its silted ends. */
+function pushOxbow(
+  pool: SegmentPool,
+  line: readonly PlanPoint[],
+  river: Float64Array,
+  radius: number,
+  phase: number,
+): void {
+  // The river's surface at the points nearest the two ends of the loop.
+  let level = NO_SURFACE;
+  let bank = 1;
+  for (const p of [line[0]!, line[line.length - 1]!]) {
+    let best = Infinity;
+    let surf = NO_SURFACE;
+    for (let o = 0; o < river.length; o += LP_FIELDS) {
+      const d =
+        (river[o]! - p[0]!) ** 2 + (river[o + 1]! - p[1]!) ** 2 + (river[o + 2]! - p[2]!) ** 2;
+      if (d < best) {
+        best = d;
+        surf = river[o + LP.surf]!;
+        bank = river[o + LP.left]!;
+      }
+    }
+    level = Math.min(level, surf);
+  }
+  const s = stationsOf(line, radius);
+  const total = s[s.length - 1]!;
+  const w0 = line[line.length >> 1]![3]!;
+  // The loop's ends silt up first: the lake keeps clear of the river by about two widths.
+  const cut = Math.min(2.2 * w0, 0.25 * total);
+  const pts: number[] = [];
+  for (let i = 0; i < line.length; i++) {
+    const e = Math.min(s[i]!, total - s[i]!) - cut;
+    if (e < 0) continue;
+    const p = line[i]!;
+    const q = new Array<number>(LP_FIELDS).fill(0);
+    q[0] = p[0]!;
+    q[1] = p[1]!;
+    q[2] = p[2]!;
+    q[LP.width] = Math.max(0.12, Math.min(1, e / (3 * w0)) ** 0.6) * 0.75 * p[3]!;
+    q[LP.surf] = q[LP.step] = level - 0.15;
+    q[LP.depth] = 1.2;
+    q[LP.left] = q[LP.right] = Math.max(0.3, 0.7 * bank);
+    q[LP.floor] = q[LP.floorRight] = 0.3 * w0;
+    q[LP.wall] = 0.05;
+    q[LP.station] = s[i]!;
+    q[LP.type] = ChannelType.Oxbow;
+    q[LP.silt] = 40;
+    pts.push(...q);
+  }
+  if (pts.length < 2 * LP_FIELDS) return;
+  pushLine(pool, Float64Array.from(pts), radius, phase);
+}

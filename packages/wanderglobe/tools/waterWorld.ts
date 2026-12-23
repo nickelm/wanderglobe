@@ -19,6 +19,8 @@ import type { World } from '../src/world/pipeline';
 import { RiverIndex } from '../src/world/riverIndex';
 import type { Vec3d } from '../src/core/vec3d';
 import { testGpu } from '../tests/gpu/device';
+import { waterIndexOf } from '../src/world/water/waterIndex';
+import type { WaterIndex } from '../src/world/water/waterIndex';
 import { EditsTwin } from './editsTwin';
 import { previewWorld } from './previewWorld';
 
@@ -28,6 +30,8 @@ export interface WaterWorld {
   world: World;
   global: GlobalWorld;
   index: RiverIndex;
+  /** The water plan's index, the same object as `index`; null with `WATER=0`. */
+  water: WaterIndex | null;
   synth: TileSynthesizer;
   edits: TerrainEdits;
   twin: EditsTwin;
@@ -48,12 +52,15 @@ export async function waterWorld(
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
   const f = global.finish;
-  const index = new RiverIndex(f.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: f.drainage.lakeDepth,
-    channels: f.channels,
-  });
+  const water = process.env.WATER === '0' ? null : waterIndexOf(global, params);
+  const index =
+    water ??
+    new RiverIndex(f.rivers, {
+      height: global.height,
+      radius: params.radius,
+      lakeDepth: f.drainage.lakeDepth,
+      channels: f.channels,
+    });
   const wonders = sitedWonders(
     built.graph,
     params.radius,
@@ -78,10 +85,14 @@ export async function waterWorld(
     basinCell: f.drainage.basinCell,
     basinLevel: f.drainage.basinLevel,
     index,
+    water: water?.tiles,
     wonders: tileWonders(wonders),
     settlements: tileSettlements(built.graph.settlements),
   });
-  const edits = terrainEditsFor({ radius: params.radius, channels: index });
+  const edits = terrainEditsFor({
+    radius: params.radius,
+    channels: index,
+  });
   const twin = new EditsTwin(synth, edits, params);
   return {
     gpu,
@@ -89,6 +100,7 @@ export async function waterWorld(
     world,
     global,
     index,
+    water,
     synth,
     edits,
     twin,

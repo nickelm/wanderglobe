@@ -1,0 +1,181 @@
+/**
+ * The tile kernel's water (WGSL): what the rivers and streams in range make of a sample.
+ *
+ * Every reach asks for a valley: a floor a bank's height over its water, as wide as the plan says
+ * on each side, and walls that rise from the floor's edge at the slope their rock holds, sharp at
+ * the foot for a river's cut and rounded for a glacier's. The ground is held between two lines: at
+ * most the valley's (`upper`), at least the floor (`lower`), which only fills hollows beside the
+ * river. The walls keep the ground's own relief, more of it the farther from the floor, and both
+ * the floor's edge and the wall's distance wander with a noise of position, so spurs and hollows
+ * stay and no wall is a ruled surface. The lowest of all reaches' upper lines wins, after the
+ * highest of the lower ones: a valley always opens into the one it joins.
+ */
+import { TILE_WATER, WATER_RECORD, WR } from './tileWater';
+
+export interface TileWaterTuning {
+  /** Texels a river's painted cover spreads to at least, as in the kernel. */
+  terraceStep: number;
+  /** The canyon's beds: height of a bench and its share of cliff. */
+  canyonStep: number;
+}
+
+export const TILE_WATER_TUNING: TileWaterTuning = {
+  terraceStep: 3.2,
+  canyonStep: 34,
+};
+
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+
+/**
+ * `noise` is the kernel's noise function; `stride` and `border` its sample grid. The functions
+ * read `segs` (array<f32>), `tile.water` (the block's first word) and `R`.
+ */
+export function tileWaterWgsl(o: {
+  stride: number;
+  border: number;
+  tuning?: Partial<TileWaterTuning>;
+}): string {
+  const t = { ...TILE_WATER_TUNING, ...o.tuning };
+  return /* wgsl */ `
+struct WaterNear {
+  // Factors that calm the ground's own relief toward the water, 1 far from it.
+  fade: f32, hill: f32, stamp: f32,
+  // The nearest river's distance, half-width and surface; streams do not count.
+  dist: f32, half: f32, surf: f32,
+  // Cover of the drawn rivers.
+  cover: f32,
+  // The bins' first entry and the one after the last.
+  first: u32, last: u32, recs: u32,
+};
+
+fn waterBin(tile: Tile, sx: i32, sy: i32) -> vec3u {
+  let base = tile.water;
+  let bx = clamp((sx + ${o.border}) * ${TILE_WATER.bins} / ${o.stride}, 0, ${TILE_WATER.bins - 1});
+  let by = clamp((sy + ${o.border}) * ${TILE_WATER.bins} / ${o.stride}, 0, ${TILE_WATER.bins - 1});
+  let b = u32(by * ${TILE_WATER.bins} + bx);
+  return vec3u(u32(segs[base + 1u + b]), u32(segs[base + 2u + b]), u32(segs[base]));
+}
+
+struct ReachAt { dist: f32, t: f32, left: f32 };
+
+fn reachAt(o: u32, d: vec3f) -> ReachAt {
+  let a = vec3f(segs[o], segs[o + 1u], segs[o + 2u]);
+  let b = vec3f(segs[o + 3u], segs[o + 4u], segs[o + 5u]);
+  let ab = b - a;
+  let t = clamp(dot(d - a, ab) / max(dot(ab, ab), 1e-20), 0.0, 1.0);
+  let v = d - (a + t * ab);
+  // Left of the flow: the side cross(up, along) points to.
+  return ReachAt(length(v) * R, t, dot(v, cross(d, ab)));
+}
+
+// The floor's half-width at a reach on the sample's side, blended across the line so the two
+// sides meet, with its wandering edge.
+fn reachFloor(o: u32, at: ReachAt, half: f32, edge: f32) -> f32 {
+  let l = mix(segs[o + ${WR.leftA}u], segs[o + ${WR.leftB}u], at.t);
+  let r = mix(segs[o + ${WR.rightA}u], segs[o + ${WR.rightB}u], at.t);
+  let side = clamp(at.left * R / max(length(vec3f(segs[o + 3u] - segs[o], segs[o + 4u] - segs[o + 1u],
+    segs[o + 5u] - segs[o + 2u])), 1e-12) / max(half, 1.0), -1.0, 1.0);
+  return mix(r, l, 0.5 + 0.5 * side) * edge;
+}
+
+fn waterNear(d: vec3f, tile: Tile, sx: i32, sy: i32, spacing: f32) -> WaterNear {
+  var w = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0u, 0u, 0u);
+  let bin = waterBin(tile, sx, sy);
+  w.first = bin.x;
+  w.last = bin.y;
+  w.recs = bin.z;
+  for (var i = bin.x; i < bin.y; i++) {
+    let o = bin.z + u32(segs[i]) * ${WATER_RECORD}u;
+    let at = reachAt(o, d);
+    let reach = segs[o + ${WR.reach}u];
+    if (at.dist >= reach) { continue; }
+    let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
+    let floor = reachFloor(o, at, half, 1.0);
+    let kind = segs[o + ${WR.kind}u];
+    let inner = half + 0.5 * floor;
+    // Everything a reach does ends at its reach.
+    let outer = min(reach, half + floor + select(260.0, 170.0, kind == 1.0));
+    w.fade = min(w.fade, smoothstep(min(inner, 0.9 * outer), outer, at.dist));
+    w.hill = min(w.hill, smoothstep(min(inner, 0.9 * outer), min(reach, outer + select(420.0, 60.0, kind == 1.0)), at.dist));
+    w.stamp = min(w.stamp, smoothstep(min(inner, 0.9 * outer), min(reach, half + floor + select(200.0, 90.0, kind == 1.0)), at.dist));
+    if (kind != 1.0) {
+      let vis = max(half, 1.25 * spacing);
+      w.cover = max(w.cover, 1.0 - smoothstep(vis - 0.75 * spacing, vis + 0.75 * spacing, at.dist));
+      if (at.dist < w.dist) {
+        w.dist = at.dist;
+        w.half = half;
+        w.surf = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t);
+      }
+    }
+  }
+  return w;
+}
+
+// A wall risen r meters above its foot turned into steps of height s, with this share of tread.
+fn benched(r: f32, s: f32, tread: f32) -> f32 {
+  let x = r / s;
+  return s * (floor(x) + smoothstep(tread, 1.0, fract(x)));
+}
+
+// The ground h with the valleys carved. 'own' is the ground's own relief over the global grid's.
+fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
+  if (w.first == w.last) { return h; }
+  let n1 = noise3(d * (R / 760.0) + vec3f(3.7, 1.9, 8.3), 512u);
+  let n2 = noise3(d * (R / 270.0) + vec3f(9.1, 4.4, 0.6), 512u);
+  let edge = 1.0 + clamp(0.42 * n1 + 0.2 * n2, -0.33, 0.33);
+  let bend = max(0.35, 1.0 + 0.5 * n1 + 0.4 * n2);
+  let swale = 0.55 * noise3(d * (R / 210.0) + vec3f(2.2, 7.7, 5.1), 512u);
+  var raise = 0.0;
+  for (var i = w.first; i < w.last; i++) {
+    let o = w.recs + u32(segs[i]) * ${WATER_RECORD}u;
+    let at = reachAt(o, d);
+    let reach = segs[o + ${WR.reach}u];
+    if (at.dist >= reach) { continue; }
+    let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
+    let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t)
+      + mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t);
+    let floor = reachFloor(o, at, half, edge);
+    // The fill: level over the inner floor, then down to the ground beside it.
+    let e = max(0.0, at.dist - half - min(0.6 * floor, 60.0 + half));
+    let lower = level - 0.35 + min(swale, 0.3) - 0.06 * e - 0.0006 * e * e;
+    let hold = 1.0 - smoothstep(0.55 * reach, reach, at.dist);
+    raise = max(raise, hold * max(0.0, lower - h));
+  }
+  let g = h + raise;
+  var cut = 0.0;
+  for (var i = w.first; i < w.last; i++) {
+    let o = w.recs + u32(segs[i]) * ${WATER_RECORD}u;
+    let at = reachAt(o, d);
+    let reach = segs[o + ${WR.reach}u];
+    if (at.dist >= reach) { continue; }
+    let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
+    let bank = mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t);
+    let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t) + bank;
+    let floor = reachFloor(o, at, half, edge);
+    let wall = mix(segs[o + ${WR.wallA}u], segs[o + ${WR.wallB}u], at.t);
+    let trough = segs[o + ${WR.trough}u];
+    let e = max(0.0, at.dist - half - floor) * bend;
+    // The foot's curve: a few meters for a river's cut, hundreds for a glacier's.
+    let foot = mix(9.0, 320.0, trough);
+    var rise = wall * e * e / (e + foot);
+    let terrace = segs[o + ${WR.terrace}u];
+    if (terrace > 0.0) {
+      let s = ${f(t.terraceStep)} * (0.8 + 0.4 * fract(7.3 * segs[o + ${WR.phase}u])) + 0.5 * bank;
+      rise = mix(rise, benched(rise, s, 0.72), terrace * (1.0 - smoothstep(2.0 * s, 3.2 * s, rise)));
+    }
+    let canyon = segs[o + ${WR.canyon}u];
+    if (canyon > 0.0) {
+      // The beds lie level across the canyon: benches at fixed heights, not along the river.
+      let s = ${f(t.canyonStep)} * (1.0 + 0.35 * noise3(d * (R / 5200.0), 512u));
+      let z = level + rise;
+      rise = max(0.0, mix(rise, benched(z, s, 0.45) - level, canyon * smoothstep(4.0, 16.0, rise)));
+    }
+    let keep = smoothstep(0.0, 240.0, e) * 0.75;
+    let upper = level + max(swale, -0.2) * min(1.0, 0.3 * bank + 0.2) + rise + keep * own;
+    let hold = 1.0 - smoothstep(0.6 * reach, reach, at.dist);
+    cut = max(cut, hold * max(0.0, g - upper));
+  }
+  return g - cut;
+}
+`;
+}

@@ -71,6 +71,9 @@ import { NOISE_WGSL, packPermutations } from './noiseWgsl';
 import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
+import { emptyWaterBlock } from '../water/tileWater';
+import type { TileWater } from '../water/tileWater';
+import { tileWaterWgsl } from '../water/tileWaterWgsl';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
 import { canopySeed } from '../canopy';
 import { snowLineWgsl, TREE_LINE } from '../snowLine';
@@ -653,6 +656,11 @@ export interface TileSynthOptions {
   basinLevel?: Float32Array;
   index: RiverIndex;
   /**
+   * The water plan's reaches (`water/tileWater.ts`): the kernel carves their valleys, streams
+   * included, in place of the index's plain channels. Absent: the rivers as before the plan.
+   */
+  water?: TileWater | null;
+  /**
    * The geological record (WP-2.69): the layered rock's remap reads its beds (WP-2.71). Absent:
    * no remap and no stratigraphic coordinate.
    */
@@ -1061,6 +1069,7 @@ export class TileSynthesizer {
     // The noise tables, then the layered rock's warp and its record (WP-2.71): one buffer, since
     // WebGPU's default allows eight storage buffers in a stage and the kernel binds eight.
     const geology = t.layeredRemap > 0 ? opts.geology : undefined;
+    const water = opts.water ?? null;
     this.geology = geology ?? null;
     const noises = [new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))];
     if (geology) noises.push(layeredRockNoise(geology));
@@ -1167,7 +1176,9 @@ export class TileSynthesizer {
 
     const code = /* wgsl */ `${grid.wgsl}
 struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u32, octaves: u32,
-  deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32, pad2: u32 };
+  deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32,
+  // The water plan's block (water/tileWater.ts): its first word in segs.
+  water: u32 };
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
@@ -1388,6 +1399,7 @@ fn stampAnchor(c: vec3f) -> f32 {
 
 ${layeredWgsl}
 
+${water ? tileWaterWgsl({ stride: TILE_STRIDE, border: TILE_BORDER }) : ''}
 // River channels: every segment within reach cuts the ground down to
 // its channel, whose water surface comes from the river index's profile and never
 // rises downstream. Each segment lowers h by its own share, so where channels meet
@@ -1491,7 +1503,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var riverHalf = 0.0;
   var riverSurf = NO_LAKE;
   var globalSlope = 0.0;
-  // The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
+  ${water ? 'var reaches = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0u, 0u, 0u);\n  ' : ''}// The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
   var strataWord = 0u;${
     stamps
       ? `
@@ -1501,7 +1513,21 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
 
   if (base > 0.0) {
-    // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
+${
+  water
+    ? `    // The water plan's reaches: how near the water is, and how calm the ground lies by it.
+    reaches = waterNear(d, tile, sx, sy, sampleSpacing);
+    let hillRiver = reaches.hill;
+    let stampRiver = reaches.stamp;
+    let bestDist = reaches.dist;
+    let bestWidth = 2.0 * reaches.half;
+    riverCover = reaches.cover;
+    riverDist = reaches.dist;
+    riverHalf = reaches.half;
+    riverSurf = reaches.surf;
+    let fade = reaches.fade;
+`
+    : `    // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
     var nearest = 1.0e9;
     var hillRiver = 1.0;
     var stampRiver = 1.0;
@@ -1549,7 +1575,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       }
     }
     let fade = smoothstep(0.0, 1.0, nearest);
-    // A green corridor along rivers through dry land, wider for wider rivers, with a
+`
+}    // A green corridor along rivers through dry land, wider for wider rivers, with a
     // ragged edge (irrigation and gallery woods; the Nile's valley).
     let belt = clamp(${f(t.greenWidths)} * bestWidth, ${f(t.greenMin)}, ${f(t.greenMax)})
       * (1.0 + 0.35 * noise3(d * (R / 1500.0) + vec3f(8.1, 2.2, 6.6), 512u));
@@ -2061,7 +2088,11 @@ ${
   if (base > 0.0 && dryBed > 0.0) {
     // The river index's falls step down 75 m layers (PROFILE_TUNING.strata).
     let stepped = smoothstep(3.0 * ${f(PROFILE_TUNING.strata)}, 1.2 * ${f(PROFILE_TUNING.strata)}, sampleSpacing);
-    h = mix(h, carveRivers(d, h, tile, stepped), dryBed);
+    ${
+      water
+        ? 'h = mix(h, max(carveWater(d, h, h - base, reaches), 0.05), dryBed);'
+        : 'h = mix(h, carveRivers(d, h, tile, stepped), dryBed);'
+    }
   }
   // The chosen natural wonders, after the rivers: a river's valley would
   // cut a shape away, so only its channel keeps its cut, a gorge through a wall or rim.
@@ -2113,7 +2144,11 @@ ${
       // The shore only: the lake itself keeps its bed.
       near = (1.0 - smoothstep(1.0, ${f(t.marshRise)}, h - lakeOut)) * smoothstep(-0.5, 0.0, h - lakeOut);
     } else if (riverSurf > NO_LAKE * 0.5) {
-      let plain = max(${f(t.floodplainMin)}, ${f(t.floodplainWidths)} * 2.0 * riverHalf);
+      let plain = ${
+        water
+          ? 'min(120.0 + 2.0 * riverHalf, 500.0)'
+          : `max(${f(t.floodplainMin)}, ${f(t.floodplainWidths)} * 2.0 * riverHalf)`
+      };
       water = riverSurf + 0.3;
       // A dry levee along the channel, a few samples wide; marsh beyond it.
       near = (1.0 - smoothstep(1.5 * plain, 3.0 * plain, riverDist))
@@ -2323,6 +2358,7 @@ ${
   private dispatchBatch(keys: readonly TileKey[]): GPUBuffer {
     const gpu = this.grid.gpu;
     const t = this.tuning;
+    const water = this.opts.water ?? null;
     const TILE_WORDS = 12;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     // Each tile's river segments, simplified to its texel (a migrated river's fine
@@ -2334,7 +2370,7 @@ ${
     keys.forEach((k, slot) => {
       if (k.level > MAX_BAKED_LEVEL) throw new RangeError(`Level ${k.level} > ${MAX_BAKED_LEVEL}`);
       const ids =
-        k.level >= RIVER_INDEX_LEVEL
+        k.level >= RIVER_INDEX_LEVEL && !water
           ? this.opts.index.forTile(k, t.riverReach, this.opts.radius)
           : [];
       const recs = simplifyTileSegments(
@@ -2371,7 +2407,19 @@ ${
       tileWords[slot * TILE_WORDS + 10] = ids.length;
       settleAt += ids.length;
     });
-    const segData = new Float32Array(Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS);
+    // The water plan's blocks last: a table of bins and the reaches' records, per tile.
+    let words = Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS;
+    const blocks = water
+      ? keys.map((k, slot) => {
+          const block =
+            k.level >= RIVER_INDEX_LEVEL ? water.block(k, words) : emptyWaterBlock(words);
+          tileWords[slot * TILE_WORDS + 11] = words;
+          words += block.length;
+          return block;
+        })
+      : [];
+    const segData = new Float32Array(words);
+    blocks.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 11]!));
     let segAt = 0;
     for (const recs of segRecords) {
       segData.set(recs, segAt);

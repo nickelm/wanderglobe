@@ -1,0 +1,537 @@
+/**
+ * Small streams, built region by region on demand.
+ *
+ * The global rivers start where a catchment is large; everything smaller runs in the same global
+ * drainage, whose cells each name one receiver. A **link** is the stretch from a cell to its
+ * receiver. It belongs to its upstream cell and is a pure function of the global fields there and
+ * of the world's seed, so two regions that share a link build the same one and meet with no seam.
+ * A region asks for the links that can reach it; each is built once and kept in the pool.
+ *
+ * What starts a stream follows the climate: with the runoff routed as discharge, a wet region
+ * reaches the threshold in every cell and a dry one in few. Dry country has washes instead, from
+ * the catchment's area: sandy beds that carry water only after storms.
+ *
+ * The network's nodes are the cells, moved a little toward the line between their neighbors along
+ * the stream so the eight-way staircase does not show. Node levels are set once per world: upstream
+ * cells first, so a stream never rises, then back from the rivers and lakes it runs into.
+ */
+import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
+import type { CubeFace } from '../../core/coords';
+import type { TileKey } from '../../core/tiles';
+import { Vec3d } from '../../core/vec3d';
+import { Biome } from '../biomes';
+import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import type { WaterPlanInput } from './plan';
+import { bends, LP, LP_FIELDS, pushLine } from './plan';
+import type { WaterFields } from './fields';
+import { bicubicMapSampler } from './ground';
+import { hash3, noise1 } from './hash';
+import { bankfullDepth, bankfullDischarge, bankHeight, flowSpeed, smoothstep } from './hydraulics';
+import type { SegmentPool } from './pool';
+import { channelForm, formWidth, typeOfForm } from './reaches';
+import type { SegmentBins } from './segmentBins';
+import { segmentDistance, tileCap } from './segmentBins';
+import { ChannelType, EX_FLAGS } from './types';
+import { valleyOf } from './valley';
+import type { Valley } from './valley';
+
+export const STREAM_TUNING = {
+  /** Mean discharge (m³/s) at which a cell holds a stream, and how much it varies by place. */
+  perennial: 0.055,
+  perennialSpread: 0.5,
+  /** Dryness from which a catchment's washes count, and the catchment (km²) that starts one. */
+  washArid: 0.5,
+  washArea: 11,
+  /** A wash's bankfull flood = a · km²^b (m³/s). */
+  washFlood: 0.55,
+  washFloodExponent: 0.62,
+  /** A desert stream above this mean discharge keeps its water all year. */
+  washPerennial: 2.5,
+  /** Points along a link. */
+  points: 22,
+  /** The farthest a stream's valley reaches past its channel (m). */
+  reach: 640,
+  /** The least fall of a stream (m/m). */
+  fall: 1e-5,
+};
+
+export interface StreamStats {
+  links: number;
+  segments: number;
+  ms: number;
+  /** Links that end where they met a river before their receiver. */
+  cutShort: number;
+}
+
+export class StreamNetwork {
+  readonly stats: StreamStats = { links: 0, segments: 0, ms: 0, cutShort: 0 };
+  /** 1 where a cell starts a link. */
+  readonly holds: Uint8Array;
+  /** The water's level at each stream cell's node (m). */
+  private readonly level: Float32Array;
+  /** The donor with the most water, or −1. */
+  private readonly donor: Int32Array;
+  private readonly riverLine: Map<number, number>;
+  private readonly ground: (d: Readonly<Vec3d>) => number;
+  /** Per built link: its first segment and the one after its last. */
+  private readonly built = new Map<number, [number, number]>();
+  private readonly n: number;
+  private readonly radius: number;
+  private readonly cell: number;
+
+  constructor(
+    private readonly input: WaterPlanInput,
+    private readonly fields: WaterFields,
+    private readonly pool: SegmentPool,
+    private readonly rivers: SegmentBins,
+    private readonly salt: number,
+  ) {
+    const { height, drainage } = input;
+    const { receiver, discharge, lakeDepth } = drainage;
+    this.n = input.n;
+    this.radius = input.radius;
+    this.cell = ((Math.PI / 2) * input.radius) / input.n;
+    this.ground = bicubicMapSampler(height, input.n);
+    const t = STREAM_TUNING;
+    const count = height.length;
+    this.holds = new Uint8Array(count);
+    this.level = new Float32Array(count);
+    this.donor = new Int32Array(count).fill(-1);
+    this.riverLine = new Map();
+    const rv = input.rivers;
+    for (let k = 0; k < rv.count; k++)
+      for (let p = rv.offsets[k]!; p < rv.offsets[k + 1]! - 1; p++)
+        this.riverLine.set(rv.cells[p]!, k);
+    const { order, area, arid } = fields;
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      const r = receiver[c]!;
+      if (r < 0) continue;
+      const q = discharge[c]!;
+      const b = this.donor[r]!;
+      if (b < 0 || q > discharge[b]!) this.donor[r] = c;
+      if (this.riverLine.has(c) || lakeDepth[c]! > 0 || height[c]! <= 0.5) continue;
+      const limit =
+        t.perennial * (1 - t.perennialSpread + 2 * t.perennialSpread * hash3(c, 11, salt));
+      const wash =
+        arid[c]! >= t.washArid && area[c]! >= t.washArea * (0.6 + 0.8 * hash3(c, 12, salt));
+      // Ice holds its water; a stream starts at its snout.
+      const ice = input.biome[c] === Biome.IceSheet;
+      if (!ice && ((q >= limit && arid[c]! < t.washArid) || wash || q >= t.washPerennial))
+        this.holds[c] = 1;
+    }
+    // Levels: each node under its ground by its banks and its valley, never above a donor's.
+    const node = new Vec3d();
+    const L = this.level;
+    L.fill(Infinity);
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      if (!this.holds[c]) continue;
+      this.nodeOf(c, node);
+      const g = Math.max(0, this.ground(node));
+      const own = g - this.cutAt(c);
+      L[c] = Math.max(0, Math.min(L[c]!, own));
+      const r = receiver[c]!;
+      if (r >= 0 && this.holds[r]) L[r] = Math.min(L[r]!, L[c]! - t.fall * this.cell);
+    }
+    // Back from what it runs into: a river's or lake's level under it.
+    for (let i = order.length - 1; i >= 0; i--) {
+      const c = order[i]!;
+      if (!this.holds[c]) continue;
+      const r = receiver[c]!;
+      if (r < 0) continue;
+      const floor = this.holds[r] ? L[r]! : lakeDepth[r]! > 0 ? height[r]! + lakeDepth[r]! : 0;
+      L[c] = Math.max(L[c]!, floor + t.fall * this.cell);
+    }
+  }
+
+  /** The dry flag's test: a desert bed without water of its own. */
+  private isWash(c: number): boolean {
+    return (
+      this.fields.arid[c]! >= STREAM_TUNING.washArid &&
+      this.input.drainage.discharge[c]! < STREAM_TUNING.washPerennial
+    );
+  }
+
+  private floodOf(c: number): number {
+    const t = STREAM_TUNING;
+    return this.isWash(c)
+      ? t.washFlood * this.fields.area[c]! ** t.washFloodExponent
+      : bankfullDischarge(this.input.drainage.discharge[c]!, this.fields.arid[c]!);
+  }
+
+  /** The valley at a cell, and its cut below the ground with the banks. */
+  private readonly valley: Valley = {
+    incision: 0,
+    floor: 0,
+    wall: 0,
+    trough: 0,
+    canyon: 0,
+    levee: 0,
+    terrace: 0,
+  };
+
+  private valleyAt(c: number): Valley {
+    const { arid, ice, slope } = this.fields;
+    const qbf = this.floodOf(c);
+    const v = valleyOf(
+      {
+        qbf,
+        width: 5 * Math.sqrt(qbf),
+        slope: slope[c]!,
+        relief: slope[c]! * 3 * this.cell,
+        lith: this.input.lithology?.[c] ?? 0,
+        ice: ice[c]!,
+        arid: arid[c]!,
+        meander: 0,
+        braid: 0,
+      },
+      this.valley,
+    );
+    // A stream's hollow is small: it carves no canyon and no trough of its own.
+    v.incision = Math.min(v.incision, 3 + 5 * qbf ** 0.35);
+    v.canyon *= 0.5;
+    v.trough = 0;
+    return v;
+  }
+
+  private cutAt(c: number): number {
+    return bankHeight(this.floodOf(c)) + this.valleyAt(c).incision;
+  }
+
+  /** The node of cell `c`: its center drawn toward its neighbors along the stream, and jittered. */
+  private nodeOf(c: number, out: Vec3d): Vec3d {
+    const { receiver, lakeDepth } = this.input.drainage;
+    this.center(c, out);
+    if (!this.holds[c]) return out;
+    const r = receiver[c]!;
+    const d = this.donor[c]!;
+    const e = new Vec3d();
+    let w = 2;
+    out.scale(2);
+    if (r >= 0 && lakeDepth[r]! === 0) {
+      out.add(this.center(r, e));
+      w++;
+    }
+    if (d >= 0) {
+      out.add(this.center(d, e));
+      w++;
+    }
+    out.scale(1 / w);
+    // Up to a sixth of a cell either way.
+    const j = (0.33 * this.cell) / this.radius;
+    const jx = hash3(c, 21, this.salt) - 0.5;
+    const jy = hash3(c, 22, this.salt) - 0.5;
+    e.set(0, 1, 0).cross(out);
+    if (e.length() < 1e-9) e.set(1, 0, 0);
+    e.normalize();
+    const north = out.clone().normalize().cross(e);
+    return out
+      .addScaled(e, j * jx)
+      .addScaled(north, j * jy)
+      .normalize();
+  }
+
+  private center(c: number, out: Vec3d): Vec3d {
+    const n = this.n;
+    const nn = n * n;
+    const face = Math.floor(c / nn);
+    const r = c - face * nn;
+    return cubeFaceUvToDirection(
+      face as CubeFace,
+      ((r % n) + 0.5) / n,
+      (Math.floor(r / n) + 0.5) / n,
+      out,
+    );
+  }
+
+  /** The nearest point on a river to `p`, within `reach` m: its segment and place. */
+  private nearestRiver(p: Readonly<Vec3d>, reach: number, line = -1): RiverPoint | null {
+    const d = this.pool.all.data;
+    let best = Infinity;
+    let at = -1;
+    for (const s of this.rivers.nearPoint(p, reach)) {
+      const x = segmentDistance(d, s, p, this.radius);
+      if (x < best) {
+        best = x;
+        at = s;
+      }
+    }
+    void line;
+    if (at < 0 || best > reach) return null;
+    const o = at * RIVER_SEGMENT_FIELDS;
+    const bx = d[o + 3]! - d[o]!;
+    const by = d[o + 4]! - d[o + 1]!;
+    const bz = d[o + 5]! - d[o + 2]!;
+    const bb = bx * bx + by * by + bz * bz;
+    const t = Math.min(
+      1,
+      Math.max(0, ((p.x - d[o]!) * bx + (p.y - d[o + 1]!) * by + (p.z - d[o + 2]!) * bz) / bb),
+    );
+    return {
+      p: new Vec3d(d[o]! + t * bx, d[o + 1]! + t * by, d[o + 2]! + t * bz).normalize(),
+      level: d[o + 10]! + (d[o + 11]! - d[o + 10]!) * t,
+      width: d[o + 6]! + (d[o + 7]! - d[o + 6]!) * t,
+      distance: best,
+    };
+  }
+
+  /** Builds the link of cell `c` if it is not built yet: its range of segments. */
+  link(c: number): [number, number] {
+    const known = this.built.get(c);
+    if (known) return known;
+    const t0 = performance.now();
+    const from = this.pool.all.count;
+    this.build(c);
+    const range: [number, number] = [from, this.pool.all.count];
+    this.built.set(c, range);
+    this.stats.links++;
+    this.stats.segments += range[1] - range[0];
+    this.stats.ms += performance.now() - t0;
+    return range;
+  }
+
+  private build(c: number): void {
+    const { drainage, height } = this.input;
+    const { receiver, lakeDepth, discharge } = drainage;
+    const { arid, gravel, slope: fall, sediment } = this.fields;
+    const t = STREAM_TUNING;
+    const R = this.radius;
+    const r = receiver[c]!;
+    if (r < 0) return;
+    const a = this.nodeOf(c, new Vec3d());
+    let b = this.nodeOf(r, new Vec3d());
+    let endLevel: number;
+    let joins: RiverPoint | null;
+    if (this.holds[r]) endLevel = this.level[r]!;
+    else if (lakeDepth[r]! > 0) endLevel = height[r]! + lakeDepth[r]!;
+    else if (height[r]! <= 0) endLevel = 0;
+    else {
+      joins = this.nearestRiver(a, 4 * this.cell);
+      if (!joins) return;
+      b = joins.p;
+      endLevel = joins.level;
+    }
+    const wash = this.isWash(c);
+    const qa = this.floodOf(c);
+    const qb = this.holds[r] ? Math.max(qa, Math.min(4 * qa, this.floodOf(r))) : qa;
+    // Tangents: along the stream through both nodes, so links join without a kink.
+    const d = this.donor[c]!;
+    const before = d >= 0 && this.holds[d] ? this.nodeOf(d, new Vec3d()) : null;
+    const next = this.holds[r] ? receiver[r]! : -1;
+    const after = next >= 0 ? this.nodeOf(next, new Vec3d()) : null;
+    const chord = b.clone().addScaled(a, -1);
+    const len = chord.length() * R;
+    if (len < 4) return;
+    const ta = before ? b.clone().addScaled(before, -1).scale(0.5) : chord.clone();
+    const tb = after ? after.clone().addScaled(a, -1).scale(0.5) : chord.clone();
+    const cap = (v: Vec3d) => {
+      const l = v.length() * R;
+      if (l > len) v.scale(len / l);
+      return v;
+    };
+    cap(ta);
+    cap(tb);
+    const side = a.clone().cross(chord).normalize();
+    const n = Math.max(6, Math.ceil((len / (1.05 * this.cell)) * t.points));
+    const bed = Math.max(0, this.level[c]! - endLevel) / len;
+    const form = channelForm(Math.sqrt(qa * qb), bed, gravel[c]!, 0);
+    // Streams swing by their slope: loops of tens of meters on flats, a few in the mountains.
+    const lazy = 1 - smoothstep(0.004, 0.03, bed);
+    const swing = Math.min(0.09 * len, 18 + 90 * lazy);
+    const L = new Float64Array((n + 1) * LP_FIELDS);
+    const p = new Vec3d();
+    const v = this.valleyAt(c);
+    const valley = { ...v };
+    const headwater = !before;
+    const first = this.level[c]!;
+    let level = first;
+    let m = 0;
+    const type = wash ? ChannelType.Wash : typeOfForm(form);
+    const silt = Math.min(3000, sediment[c]! / (31.5 * Math.max(discharge[c]!, 0.02)));
+    const near = this.rivers.nearPoint(a, len + 300);
+    let was: Vec3d | null = null;
+    for (let i = 0; i <= n; i++) {
+      const s = i / n;
+      const s2 = s * s;
+      const s3 = s2 * s;
+      p.copy(a)
+        .scale(2 * s3 - 3 * s2 + 1)
+        .addScaled(ta, s3 - 2 * s2 + s)
+        .addScaled(b, -2 * s3 + 3 * s2)
+        .addScaled(tb, s3 - s2);
+      const taper = Math.min(1, (4 * Math.min(s, 1 - s)) ** 1.0);
+      const x = s * len;
+      const y =
+        swing *
+        taper *
+        (noise1(x / 420, c, this.salt) +
+          0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.35 + lazy) +
+          0.3 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
+      p.addScaled(side, y / R).normalize();
+      const q = qa * (qb / qa) ** s;
+      const o = m * LP_FIELDS;
+      const grown = headwater ? 0.35 + 0.65 * smoothstep(0, 0.5, s) : 1;
+      const width = wash
+        ? 2.2 * 5 * Math.sqrt(q) * 0.75
+        : Math.max(1.1, formWidth(q, bed, form) * grown);
+      const bank = Math.max(0.2, bankHeight(q) * (wash ? 0.8 : 1));
+      // The water keeps under the ground it crosses, falls all the way, and ends on its receiver.
+      const g = Math.max(0, this.ground(p)) - bank - valley.incision;
+      const chordLevel = first + (endLevel - first) * s;
+      let w = Math.min(level, Math.max(endLevel, Math.min(g, chordLevel + 0.5 * valley.incision)));
+      if (i === 0) w = first;
+      if (i === n) w = Math.min(level, endLevel);
+      // A river crossed on the way is where the stream ends.
+      let hit: RiverPoint | null = null;
+      if (was && near.length > 0) hit = this.crossing(was, p, near);
+      if (hit) {
+        p.copy(hit.p);
+        w = Math.min(level, hit.level);
+      }
+      level = w;
+      was = p.clone();
+      L[o] = p.x;
+      L[o + 1] = p.y;
+      L[o + 2] = p.z;
+      L[o + LP.width] = width;
+      L[o + LP.surf] = L[o + LP.step] = w;
+      L[o + LP.depth] = Math.max(0.12, bankfullDepth(q)) * (wash ? 0.5 : 1);
+      L[o + LP.left] = L[o + LP.right] = bank;
+      L[o + LP.floor] = L[o + LP.floorRight] = Math.min(valley.floor, 4 * width + 6);
+      L[o + LP.cut] = valley.incision;
+      L[o + LP.wall] = valley.wall;
+      L[o + LP.canyon] = valley.canyon;
+      L[o + LP.braid] = wash ? 0.55 : form.braid;
+      L[o + LP.bar] = 0.25 + 0.2 * bank;
+      L[o + LP.station] = x;
+      L[o + LP.silt] = silt;
+      L[o + LP.type] = type;
+      L[o + LP.qbf] = q;
+      m++;
+      if (hit) {
+        if (i < n) this.stats.cutShort++;
+        break;
+      }
+    }
+    if (m < 2) return;
+    const line = L.subarray(0, m * LP_FIELDS);
+    for (let i = 0; i < m; i++) {
+      const o = i * LP_FIELDS;
+      const i0 = Math.max(0, i - 1) * LP_FIELDS;
+      const i1 = Math.min(m - 1, i + 1) * LP_FIELDS;
+      const g =
+        (line[i0 + LP.surf]! - line[i1 + LP.surf]!) /
+        Math.max(1, line[i1 + LP.station]! - line[i0 + LP.station]!);
+      line[o + LP.speed] = wash ? 0 : flowSpeed(line[o + LP.depth]!, g);
+      line[o + LP.white] = wash ? 0 : smoothstep(0.03, 0.12, g);
+    }
+    bends(line, R);
+    void fall;
+    void arid;
+    pushLine(
+      this.pool,
+      line,
+      R,
+      hash3(c, 31, this.salt),
+      EX_FLAGS.stream | (wash ? EX_FLAGS.dry : 0),
+    );
+  }
+
+  /** Where the step from `a` to `b` meets a river's bank among `ids`, or null. */
+  private crossing(
+    a: Readonly<Vec3d>,
+    b: Readonly<Vec3d>,
+    ids: readonly number[],
+  ): RiverPoint | null {
+    const d = this.pool.all.data;
+    // In the plane at a: the river's segments against the step.
+    const e = new Vec3d(0, 1, 0).cross(a);
+    if (e.length() < 1e-9) e.set(1, 0, 0);
+    e.normalize();
+    const nn = new Vec3d(a.x, a.y, a.z).cross(e);
+    const px = (x: number, y: number, z: number) =>
+      (x - a.x) * e.x + (y - a.y) * e.y + (z - a.z) * e.z;
+    const py = (x: number, y: number, z: number) =>
+      (x - a.x) * nn.x + (y - a.y) * nn.y + (z - a.z) * nn.z;
+    const bx = px(b.x, b.y, b.z);
+    const by = py(b.x, b.y, b.z);
+    let best = 2;
+    let out: RiverPoint | null = null;
+    for (const s of ids) {
+      const o = s * RIVER_SEGMENT_FIELDS;
+      const cx = px(d[o]!, d[o + 1]!, d[o + 2]!);
+      const cy = py(d[o]!, d[o + 1]!, d[o + 2]!);
+      const dx = px(d[o + 3]!, d[o + 4]!, d[o + 5]!) - cx;
+      const dy = py(d[o + 3]!, d[o + 4]!, d[o + 5]!) - cy;
+      const den = bx * dy - by * dx;
+      if (Math.abs(den) < 1e-30) continue;
+      const t = (cx * dy - cy * dx) / den;
+      const u = (cx * by - cy * bx) / den;
+      if (t < 0 || t > 1 || u < 0 || u > 1 || t >= best) continue;
+      best = t;
+      out = {
+        p: new Vec3d(
+          a.x + (b.x - a.x) * t,
+          a.y + (b.y - a.y) * t,
+          a.z + (b.z - a.z) * t,
+        ).normalize(),
+        level: d[o + 10]! + (d[o + 11]! - d[o + 10]!) * u,
+        width: d[o + 6]!,
+        distance: 0,
+      };
+    }
+    return out;
+  }
+
+  /** The stream cells whose links may come within `margin` m of tile `k`. */
+  cellsNear(k: TileKey, margin: number): number[] {
+    const cap = tileCap(k);
+    const reach = Math.sin(cap.angle) * this.radius + margin + 2.2 * this.cell;
+    const c = cap.center;
+    const e = new Vec3d(0, 1, 0).cross(c);
+    if (e.length() < 1e-9) e.set(1, 0, 0);
+    e.normalize();
+    const nn = c.clone().cross(e);
+    const step = 0.6 * this.cell;
+    const m = Math.ceil(reach / step);
+    const found = new Set<number>();
+    const p = new Vec3d();
+    const n = this.n;
+    for (let j = -m; j <= m; j++)
+      for (let i = -m; i <= m; i++) {
+        if (i * i + j * j > (m + 1) * (m + 1)) continue;
+        p.copy(c)
+          .addScaled(e, (i * step) / this.radius)
+          .addScaled(nn, (j * step) / this.radius);
+        const q = directionToCubeFace(p.normalize());
+        const ci = Math.min(n - 1, Math.max(0, Math.floor(q.u * n)));
+        const cj = Math.min(n - 1, Math.max(0, Math.floor(q.v * n)));
+        const cell = (q.face * n + cj) * n + ci;
+        if (this.holds[cell]) found.add(cell);
+      }
+    return [...found].sort((a, b) => a - b);
+  }
+
+  /** The segments of the links that come within `margin` m of tile `k`. */
+  near(k: TileKey, margin: number): number[] {
+    const m = Math.min(margin, STREAM_TUNING.reach + 60);
+    const cap = tileCap(k);
+    const reach = Math.sin(cap.angle) * this.radius + m;
+    const out: number[] = [];
+    for (const c of this.cellsNear(k, m)) {
+      const [from, to] = this.link(c);
+      const d = this.pool.all.data;
+      for (let s = from; s < to; s++)
+        if (segmentDistance(d, s, cap.center, this.radius) <= reach) out.push(s);
+    }
+    return out;
+  }
+}
+
+interface RiverPoint {
+  p: Vec3d;
+  level: number;
+  width: number;
+  distance: number;
+}

@@ -1,0 +1,463 @@
+/**
+ * The channel's cross-section: the bed, the banks and the strip beside them, at the scale a tile's
+ * finest levels draw (3 to 48 m). It is the first step of the one edit stack (docs/water, D-995):
+ * roads, pads and holds act on the carved ground, and the protection holds them to it.
+ *
+ * Across the flow, from the thalweg out:
+ * - the **bed**, deepest toward the outer bank of a bend and in its pools; a braided or multi-thread
+ *   belt has threads that part and meet, with bars between them;
+ * - the **bank**: steep and near the water on a bend's outside, a long gentle bar on its inside;
+ * - the **strip**: a levee on large lowland rivers, then the floodplain's height held for a little
+ *   way, or in a narrow valley the foot of its wall.
+ *
+ * Each reach gives an upper and a lower line. The ground is first raised to the highest lower line,
+ * then cut to the lowest upper line, so a channel always runs through the banks of another.
+ *
+ * `sectionsAt` (float64) and `SECTION_WGSL` (float32, positions from an anchor) are twins: change
+ * both. They agree within a centimeter (tests/gpu/channelSection.test.ts).
+ */
+import type { TileKey } from '../../core/tiles';
+import type { Vec3d } from '../../core/vec3d';
+import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import type { RiverSegments } from '../riverIndex';
+import { EX, EX_FLAGS, EXTRA_FIELDS, PATTERN_PERIOD } from './types';
+
+/** What the sections need of the water (`WaterSource`). */
+export interface SectionSource {
+  readonly segments: RiverSegments;
+  readonly extra: Float32Array;
+  forTile(k: TileKey, marginM: number, radius?: number): number[];
+}
+
+export const SECTION = {
+  /** The coarsest level that draws the sections: its vertices stand 96 m apart. */
+  minLevel: 7,
+  /** The farthest a section reaches past its half-width (m). */
+  margin: 190,
+  /** The widest channel's half-width (m): the listing's margin. */
+  widest: 460,
+  /** Ragged edges: share of the half-width at two wavelengths, in cycles per pattern period. */
+  edge: [0.1, 0.06] as [number, number],
+  edgeCycles: [9, 23] as [number, number],
+  /** Pools at the bends: extra depth, and how far the deepest line moves to the outside. */
+  pool: 0.35,
+  skew: 0.55,
+  /** The bank's run over its height: straight, a cut bank, a point bar. */
+  run: [1.5, 0.4, 9] as [number, number, number],
+  /** The strip beside the bank: how wide the floodplain's height is held (m + half-widths). */
+  hold: [22, 0.4] as [number, number],
+  /** Slope down from the held strip to lower ground (m/m). */
+  apron: 0.12,
+  /** Least slope of the ground let stand beyond the ledge, and a canyon's. */
+  wall: 0.3,
+  canyonWall: 3.2,
+  /** Threads of a braided belt: count, share of the belt each may sway, its cycles, its width. */
+  threads: 4,
+  sway: 0.3,
+  /** Segments per run of the packed records, each with a bounding sphere. */
+  run8: 8,
+};
+
+/** Floats per packed section. */
+export const SECTION_WORDS = 32;
+/** Floats per run's sphere: center, radius with the section's reach. */
+export const SECTION_RUN_WORDS = 4;
+
+export interface SectionOut {
+  /** The carved ground (m). */
+  h: number;
+  /** The water's level where the channel holds water, else −Infinity. */
+  water: number;
+}
+
+const TAU = 2 * Math.PI;
+
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** The reach (m) of a section from its line. */
+export function sectionReach(half: number, bank: number, cut: number, canyon: number): number {
+  const s = SECTION;
+  const strip = s.run[2] * bank + s.hold[0] + s.hold[1] * half;
+  return half + Math.min(s.margin, strip + 20 + Math.min(60, cut * (1 - 0.6 * canyon) * 1.5));
+}
+
+/** Whether a segment has a section: not in lakes. */
+export function hasSection(extra: Float32Array, id: number): boolean {
+  return (extra[id * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) === 0;
+}
+
+/**
+ * How deep the bed lies at `xi` (−1 the right edge to 1 the left) of a many-threaded belt, 0 to 1,
+ * or below 0 on the bars between the threads, −1 at their middles. `turns` is the pattern's clock.
+ */
+export function threadDepth(xi: number, turns: number, phase: number): number {
+  const s = SECTION;
+  let best = -1;
+  for (let i = 0; i < s.threads; i++) {
+    const a = phase * 7 + i * 0.37;
+    const th = (TAU * turns) / PATTERN_PERIOD;
+    const c =
+      -0.72 +
+      (1.44 * i) / (s.threads - 1) +
+      s.sway *
+        (0.62 * Math.sin(th * (7 + 4 * i) + TAU * a) +
+          0.38 * Math.sin(th * (13 + 6 * i) + TAU * 1.7 * a));
+    const w = 0.15 + 0.07 * Math.sin(th * (5 + 3 * i) + TAU * 2.3 * a) + (i === 1 ? 0.07 : 0);
+    const y = (xi - Math.min(0.84, Math.max(-0.84, c))) / w;
+    best = Math.max(best, 1 - y * y);
+  }
+  return Math.max(-1, best);
+}
+
+/** A reach's section at a point: how much of it holds there, its two lines and its water. */
+interface Line {
+  fade: number;
+  upper: number;
+  lower: number;
+  water: number;
+}
+const LINE: Line = { fade: 0, upper: 0, lower: 0, water: 0 };
+
+/** The section of segment `id` at `dir`; false where it does not reach. */
+function sectionLine(
+  src: SectionSource,
+  id: number,
+  dir: Readonly<Vec3d>,
+  radius: number,
+  out: Line,
+): boolean {
+  const d = src.segments.data;
+  const e = src.extra;
+  const s = SECTION;
+  const o = id * RIVER_SEGMENT_FIELDS;
+  const x0 = id * EXTRA_FIELDS;
+  const ax = d[o]!;
+  const ay = d[o + 1]!;
+  const az = d[o + 2]!;
+  const ux = d[o + 3]! - ax;
+  const uy = d[o + 4]! - ay;
+  const uz = d[o + 5]! - az;
+  const px = dir.x - ax;
+  const py = dir.y - ay;
+  const pz = dir.z - az;
+  const len2 = ux * ux + uy * uy + uz * uz;
+  const t = len2 > 1e-30 ? Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / len2)) : 0;
+  const x = Math.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
+  const mix = (a: number, b: number) => a + (b - a) * t;
+  const hw = mix(0.5 * d[o + 6]!, 0.5 * d[o + 7]!);
+  const bank = mix(
+    0.5 * (e[x0 + EX.leftA]! + e[x0 + EX.rightA]!),
+    0.5 * (e[x0 + EX.leftB]! + e[x0 + EX.rightB]!),
+  );
+  const canyon = e[x0 + EX.canyon]!;
+  const reach = sectionReach(1.16 * hw, bank, e[x0 + EX.cut]!, canyon);
+  if (x >= reach) return false;
+  // Left of the flow is positive: the normal of the chord's plane, up × along.
+  const mx = ay * uz - az * uy;
+  const my = az * ux - ax * uz;
+  const mz = ax * uy - ay * ux;
+  const ml = Math.hypot(mx, my, mz) || 1;
+  const left = ((px * mx + py * my + pz * mz) / ml) * radius;
+  const turns = mix(e[x0 + EX.turnsA]!, e[x0 + EX.turnsB]!);
+  const phase = e[x0 + EX.phase]!;
+  const th = (TAU * turns) / PATTERN_PERIOD;
+  const half =
+    hw *
+    (1 +
+      s.edge[0] * Math.sin(th * s.edgeCycles[0] + TAU * phase) +
+      s.edge[1] * Math.sin(th * s.edgeCycles[1] + TAU * 3.7 * phase));
+  const side = Math.min(1, Math.max(-1, left / (0.3 * half)));
+  const k = mix(e[x0 + EX.skewA]!, e[x0 + EX.skewB]!);
+  const w = mix(d[o + 10]!, d[o + 11]!);
+  const wet = (e[x0 + EX.type]! & EX_FLAGS.dry) === 0;
+  out.water = -Infinity;
+  if (x < half) {
+    const depth = mix(e[x0 + EX.depthA]!, e[x0 + EX.depthB]!) * (1 + s.pool * Math.abs(k));
+    const xi = side * (x / half);
+    let bed = -depth * Math.max(0, (1 - xi * xi) * (1 + s.skew * k * xi));
+    const braid = smooth(0.3, 0.6, e[x0 + EX.braid]!);
+    if (braid > 0) {
+      const c = threadDepth(xi, turns, phase);
+      const belt = c > 0 ? -depth * c : e[x0 + EX.bar]! * smooth(0, 1, -2.2 * c);
+      bed += (belt - bed) * braid;
+    }
+    out.upper = out.lower = w + bed;
+    if (wet) out.water = w;
+  } else {
+    const b = x - half;
+    const q = k * side;
+    const run =
+      Math.max(0.3, bank) *
+      (q > 0 ? s.run[0] + (s.run[1] - s.run[0]) * q : s.run[0] + (s.run[0] - s.run[2]) * q);
+    const r = Math.min(1, b / run);
+    const top = w + bank * 0.5 * (r + r * r * (3 - 2 * r));
+    const levee = e[x0 + EX.levee]! * r * (1 - smooth(run, run + 30 + 1.2 * half, b));
+    const floor = mix(
+      Math.min(e[x0 + EX.floorA]!, e[x0 + EX.rightFloorA]!),
+      Math.min(e[x0 + EX.floorB]!, e[x0 + EX.rightFloorB]!),
+    );
+    const ledge = Math.min(floor, 12 + 0.6 * half);
+    const wall0 = Math.max(s.wall, 0.5 * (e[x0 + EX.wallA]! + e[x0 + EX.wallB]!));
+    const wall = wall0 + (s.canyonWall - wall0) * canyon;
+    out.upper = top + levee + 0.25 * r + wall * Math.max(0, b - run - ledge);
+    out.lower =
+      top + levee - 0.25 * r - s.apron * Math.max(0, b - run - s.hold[0] - s.hold[1] * half);
+    if (wet && b < run + 18) out.water = w;
+  }
+  out.fade = 1 - smooth(0.7 * reach, reach, x);
+  return true;
+}
+
+/** The carved ground and the water at `dir` over the ground `h`, by the sections `ids`. */
+export function sectionsAt(
+  src: SectionSource,
+  ids: readonly number[],
+  dir: Readonly<Vec3d>,
+  h: number,
+  radius: number,
+  out: SectionOut,
+): SectionOut {
+  out.h = h;
+  out.water = -Infinity;
+  if (h <= 0) return out;
+  const l = LINE;
+  let raise = 0;
+  let v = h;
+  for (const id of ids) {
+    if (!sectionLine(src, id, dir, radius, l)) continue;
+    out.water = Math.max(out.water, l.water);
+    raise = Math.max(raise, l.fade * (l.lower - h));
+    v = Math.min(v, h - l.fade * Math.max(0, h - l.upper));
+  }
+  if (raise > 0) {
+    // The cuts again, from the raised ground.
+    const g = h + raise;
+    v = g;
+    for (const id of ids)
+      if (sectionLine(src, id, dir, radius, l))
+        v = Math.min(v, g - l.fade * Math.max(0, g - l.upper));
+  }
+  out.h = v;
+  return out;
+}
+
+/**
+ * Appends the sections `ids` near anchor `a` (unit direction) to `out`: their records, positions
+ * in meters from the anchor and heights over its ground `z`, then a sphere per run of `run8`.
+ */
+export function packSections(
+  src: SectionSource,
+  ids: readonly number[],
+  a: Readonly<Vec3d>,
+  z: number,
+  radius: number,
+  out: number[],
+): void {
+  const d = src.segments.data;
+  const e = src.extra;
+  const R = radius;
+  const spheres: number[] = [];
+  for (let from = 0; from < ids.length; from += SECTION.run8) {
+    const run = ids.slice(from, from + SECTION.run8);
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (const id of run) {
+      const o = id * RIVER_SEGMENT_FIELDS;
+      cx += (d[o]! + d[o + 3]!) / (2 * run.length);
+      cy += (d[o + 1]! + d[o + 4]!) / (2 * run.length);
+      cz += (d[o + 2]! + d[o + 5]!) / (2 * run.length);
+    }
+    let r = 0;
+    for (const id of run) {
+      const o = id * RIVER_SEGMENT_FIELDS;
+      const x = id * EXTRA_FIELDS;
+      const bank = [
+        0.5 * (e[x + EX.leftA]! + e[x + EX.rightA]!),
+        0.5 * (e[x + EX.leftB]! + e[x + EX.rightB]!),
+      ];
+      const reach = Math.max(
+        sectionReach(0.58 * d[o + 6]!, bank[0]!, e[x + EX.cut]!, e[x + EX.canyon]!),
+        sectionReach(0.58 * d[o + 7]!, bank[1]!, e[x + EX.cut]!, e[x + EX.canyon]!),
+      );
+      for (const k of [0, 3])
+        r = Math.max(
+          r,
+          Math.hypot(d[o + k]! - cx, d[o + k + 1]! - cy, d[o + k + 2]! - cz) * R + reach,
+        );
+      const ux = d[o + 3]! - d[o]!;
+      const uy = d[o + 4]! - d[o + 1]!;
+      const uz = d[o + 5]! - d[o + 2]!;
+      const mx = d[o + 1]! * uz - d[o + 2]! * uy;
+      const my = d[o + 2]! * ux - d[o]! * uz;
+      const mz = d[o]! * uy - d[o + 1]! * ux;
+      const ml = Math.hypot(mx, my, mz) || 1;
+      out.push(
+        (d[o]! - a.x) * R,
+        (d[o + 1]! - a.y) * R,
+        (d[o + 2]! - a.z) * R,
+        (d[o + 3]! - a.x) * R,
+        (d[o + 4]! - a.y) * R,
+        (d[o + 5]! - a.z) * R,
+        mx / ml,
+        my / ml,
+        mz / ml,
+        0.5 * d[o + 6]!,
+        0.5 * d[o + 7]!,
+        d[o + 10]! - z,
+        d[o + 11]! - z,
+        e[x + EX.depthA]!,
+        e[x + EX.depthB]!,
+        bank[0]!,
+        bank[1]!,
+        e[x + EX.skewA]!,
+        e[x + EX.skewB]!,
+        e[x + EX.turnsA]!,
+        e[x + EX.turnsB]!,
+        e[x + EX.cut]!,
+        e[x + EX.canyon]!,
+        e[x + EX.phase]!,
+        smooth(0.3, 0.6, e[x + EX.braid]!),
+        e[x + EX.bar]!,
+        e[x + EX.levee]!,
+        Math.min(e[x + EX.floorA]!, e[x + EX.rightFloorA]!),
+        Math.min(e[x + EX.floorB]!, e[x + EX.rightFloorB]!),
+        Math.max(SECTION.wall, 0.5 * (e[x + EX.wallA]! + e[x + EX.wallB]!)),
+        (e[x + EX.type]! & EX_FLAGS.dry) !== 0 ? 1 : 0,
+        0,
+      );
+    }
+    spheres.push((cx - a.x) * R, (cy - a.y) * R, (cz - a.z) * R, r + 1);
+  }
+  out.push(...spheres);
+}
+
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+const S = SECTION;
+
+/** WGSL of `threadDepth`: `xi` −1 to 1 across the belt from right to left, the clock in widths. */
+export const THREADS_WGSL = /* wgsl */ `
+fn threadDepth(xi: f32, turns: f32, phase: f32) -> f32 {
+  var best = -1.0;
+  let th = ${f(TAU / PATTERN_PERIOD)} * turns;
+  for (var i = 0; i < ${S.threads}; i++) {
+    let fi = f32(i);
+    let a = phase * 7.0 + fi * 0.37;
+    let c = -0.72 + 1.44 * fi / ${f(S.threads - 1)} + ${f(S.sway)}
+      * (0.62 * sin(th * (7.0 + 4.0 * fi) + ${f(TAU)} * a) + 0.38 * sin(th * (13.0 + 6.0 * fi) + ${f(TAU * 1.7)} * a));
+    let w = 0.15 + 0.07 * sin(th * (5.0 + 3.0 * fi) + ${f(TAU * 2.3)} * a) + select(0.0, 0.07, i == 1);
+    let y = (xi - clamp(c, -0.84, 0.84)) / w;
+    best = max(best, 1.0 - y * y);
+  }
+  return max(-1.0, best);
+}
+`;
+
+/**
+ * WGSL of `sectionsAt`. The including kernel gives `jf(i)`, `eVec(i)`, `eSmooth(a, b, x)` and
+ * `eTally(n)` (gpuEdits.ts). `eSections(p, h, at, count)`: `p` in meters from the anchor, `h` and
+ * the result over the anchor's ground; the water's level goes to `eWater`, -1e9 where there is none.
+ */
+export const SECTION_WGSL = /* wgsl */ `
+${THREADS_WGSL}
+var<private> eWater: f32 = -1.0e9;
+struct SectionLine { fade: f32, upper: f32, lower: f32, water: f32 };
+fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
+  let a = eVec(r);
+  let u = eVec(r + 3u) - a;
+  let q0 = p - a;
+  let len2 = dot(u, u);
+  var t = 0.0;
+  if (len2 > 1e-12) { t = clamp(dot(q0, u) / len2, 0.0, 1.0); }
+  let x = length(q0 - t * u);
+  let hw = jf(r + 9u) + (jf(r + 10u) - jf(r + 9u)) * t;
+  let bank = jf(r + 15u) + (jf(r + 16u) - jf(r + 15u)) * t;
+  let canyon = jf(r + 22u);
+  let wide = 1.16 * hw;
+  let strip = ${f(S.run[2])} * bank + ${f(S.hold[0])} + ${f(S.hold[1])} * wide;
+  let reach = wide + min(${f(S.margin)}, strip + 20.0 + min(60.0, jf(r + 21u) * (1.0 - 0.6 * canyon) * 1.5));
+  if (x >= reach) { return SectionLine(0.0, 0.0, 0.0, -1.0e9); }
+  let left = dot(q0, eVec(r + 6u));
+  let turns = jf(r + 19u) + (jf(r + 20u) - jf(r + 19u)) * t;
+  let phase = jf(r + 23u);
+  let th = ${f(TAU / PATTERN_PERIOD)} * turns;
+  let half = hw * (1.0 + ${f(S.edge[0])} * sin(th * ${f(S.edgeCycles[0])} + ${f(TAU)} * phase)
+    + ${f(S.edge[1])} * sin(th * ${f(S.edgeCycles[1])} + ${f(TAU * 3.7)} * phase));
+  let side = clamp(left / (0.3 * half), -1.0, 1.0);
+  let k = jf(r + 17u) + (jf(r + 18u) - jf(r + 17u)) * t;
+  let w = jf(r + 11u) + (jf(r + 12u) - jf(r + 11u)) * t;
+  let wet = jf(r + 30u) < 0.5;
+  var o = SectionLine(1.0 - eSmooth(0.7 * reach, reach, x), 0.0, 0.0, -1.0e9);
+  if (x < half) {
+    let depth = (jf(r + 13u) + (jf(r + 14u) - jf(r + 13u)) * t) * (1.0 + ${f(S.pool)} * abs(k));
+    let xi = side * (x / half);
+    var bed = -depth * max(0.0, (1.0 - xi * xi) * (1.0 + ${f(S.skew)} * k * xi));
+    let braid = jf(r + 24u);
+    if (braid > 0.0) {
+      let c = threadDepth(xi, turns, phase);
+      let belt = select(jf(r + 25u) * eSmooth(0.0, 1.0, -2.2 * c), -depth * c, c > 0.0);
+      bed += (belt - bed) * braid;
+    }
+    o.upper = w + bed;
+    o.lower = o.upper;
+    if (wet) { o.water = w; }
+  } else {
+    let b = x - half;
+    let q = k * side;
+    let run = max(0.3, bank) * select(${f(S.run[0])} + ${f(S.run[0] - S.run[2])} * q, ${f(S.run[0])} + ${f(S.run[1] - S.run[0])} * q, q > 0.0);
+    let s = min(1.0, b / run);
+    let top = w + bank * 0.5 * (s + s * s * (3.0 - 2.0 * s));
+    let levee = jf(r + 26u) * s * (1.0 - eSmooth(run, run + 30.0 + 1.2 * half, b));
+    let ledge = min(jf(r + 27u) + (jf(r + 28u) - jf(r + 27u)) * t, 12.0 + 0.6 * half);
+    let wall = jf(r + 29u) + (${f(S.canyonWall)} - jf(r + 29u)) * canyon;
+    o.upper = top + levee + 0.25 * s + wall * max(0.0, b - run - ledge);
+    o.lower = top + levee - 0.25 * s - ${f(S.apron)} * max(0.0, b - run - ${f(S.hold[0])} - ${f(S.hold[1])} * half);
+    if (wet && b < run + 18.0) { o.water = w; }
+  }
+  return o;
+}
+fn eSections(p: vec3f, h: f32, at: u32, count: u32) -> f32 {
+  let spheres = at + count * ${SECTION_WORDS}u;
+  var raise = 0.0;
+  var v = h;
+  var water = -1.0e9;
+  var near = false;
+  for (var s = 0u; s < count; s++) {
+    if (s % ${S.run8}u == 0u) {
+      let c = spheres + s / ${S.run8}u * ${SECTION_RUN_WORDS}u;
+      eTally(1u);
+      near = length(p - eVec(c)) < jf(c + 3u);
+    }
+    if (near) {
+      eTally(1u);
+      let l = eSectionLine(p, at + s * ${SECTION_WORDS}u);
+      if (l.fade > 0.0) {
+        water = max(water, l.water);
+        raise = max(raise, l.fade * (l.lower - h));
+        v = min(v, h - l.fade * max(0.0, h - l.upper));
+      }
+    }
+  }
+  if (raise > 0.0) {
+    let g = h + raise;
+    v = g;
+    for (var s = 0u; s < count; s++) {
+      if (s % ${S.run8}u == 0u) {
+        let c = spheres + s / ${S.run8}u * ${SECTION_RUN_WORDS}u;
+        eTally(1u);
+        near = length(p - eVec(c)) < jf(c + 3u);
+      }
+      if (near) {
+        eTally(1u);
+        let l = eSectionLine(p, at + s * ${SECTION_WORDS}u);
+        if (l.fade > 0.0) { v = min(v, g - l.fade * max(0.0, g - l.upper)); }
+      }
+    }
+  }
+  eWater = water;
+  return v;
+}
+`;

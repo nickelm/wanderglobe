@@ -46,12 +46,13 @@ export function cellOf(d: Readonly<Vec3d>, n: number): number {
 export function riverPast(w: WaterWorld): (d: Readonly<Vec3d>) => number {
   const cache = new Map<string, number[]>();
   const R = w.params.radius;
-  const data = w.index.segments.data;
+  const source = w.water?.source ?? w.index;
   return (d) => {
     const t = tileForDirection(d, 9);
     const key = tileKeyString(t);
     let ids = cache.get(key);
-    if (!ids) cache.set(key, (ids = w.index.forTile(t, 700, R)));
+    if (!ids) cache.set(key, (ids = source.forTile(t, 700, R)));
+    const data = source.segments.data;
     let best = 1e9;
     for (const s of ids) {
       const o = s * RIVER_SEGMENT_FIELDS;
