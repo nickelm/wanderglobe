@@ -2876,6 +2876,26 @@ The generation is not the peak, so a lower global resolution, which would change
 
 **Merged for the test, not signed off** (2026-12-23, Niklas: "Yes, merge the phone package so I can test it"): a phone reaches only what `main` deploys. The sign-off and the open questions wait for the iPhone's and the Galaxy Tab's results.
 
+**The first test on the iPhone** (2026-12-23, build 58029eb, seed 1983): the world was saved, and the page reset as the map opened. The orange box said "while the map was open", with 256 MiB of graphics memory, which is what Chromium asks for after the scenes stand and before the map's first frame. Loading the saved world took 40.9 s, 25.7 s of it in the scenes, and the page reset at the same place. The phone keeps no crash report from the day.
+
+**What was found.** The graphics memory is modest at that moment; the script's is not. The scenes' build, timed alone in Bun, whose JavaScriptCore is Safari's script engine, made about 60 GB of objects that lived for a moment, and the process grew from 1.2 GiB to 4.6 GiB, the most as the map took its terrain and drew its first frame. V8, the engine in Chrome on a desktop, held the same build at 1.9 GiB, so no measurement in Chromium showed it. Half came from naming each tile round every road, path and river segment by a fresh string (`RiverTables`). Another 5 million small objects stayed for good: the clearings that keep trees off roads and paths.
+
+**What changed.** A tile in these tables is a number (`src/core/tileNumber.ts`), and a segment well inside its tile is listed without looking round it. A clearing on a road, a path or a bank is an index into the segments' own arrays; bridges, mouths, towns and sites stay objects. The map's biome colors are filled one cube face at a time. Measured on seed 1983 with its 7,343 aligned links, on the loaded test machine:
+
+| The scenes' build in JavaScriptCore (Bun)   | Before         | After        |
+| ------------------------------------------- | -------------- | ------------ |
+| Process at most, with the map's first frame | 4,627 MiB      | 2,516 MiB    |
+| Roads' scene (`InfraScene`)                 | 9.4 to 14.7 s  | 1.6 to 4.2 s |
+| Terrain's tables (`terrain.setWorld`)       | 24.9 to 27.6 s | 4.0 to 4.6 s |
+
+The results are the same: the bytes written to the GPU, the rivers', roads' and paths' tables, the segments and the built-up tiles are equal over the whole world, as are 858,000 answers on where a tree, a tuft or a building may stand. No digest moved and `GENERATOR_VERSION` stays 38.
+
+The orange box also says more. In the scenes it names the part (roads, terrain, settlements, bridges, map relief, map lines); on the map and in a walk that ended early it says how many frames were drawn, or that none was; below stands the visit's first uncaught error, if there was one.
+
+**Checks of the fix.** Typecheck, lint and build are clean, and CI passes. Unit tests: 2,163 of 2,164 in a full run on the loaded machine; `characterLoading.test.ts` failed there on its fixed wait and passes alone. The 12 GPU test files that read these tables: 38 of 40 tests on the loaded machine; the two that ran into their 60 s limit (`tileSynth.test.ts`) pass on a quiet one. The rest of the GPU tests were not run again. The map's globe, region and cities at 384 × 832 under the device budget have no differing pixel from before. In Chromium at the iPhone's size the page, ended in the scenes and on the map, names both places on its next start; the map was not seen drawn there, since the software driver was too slow.
+
+**Not proven.** That this memory is what ends the page on the phone. Bun is not WebKit: it runs on a machine with 16 GB, and its collector lets a process grow further than a phone's would. The phone's next visit decides it.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.

@@ -29,16 +29,21 @@ export interface ShownWorld {
   heights: HeightService;
 }
 
-/** Shows `w` in `view` and `map`; the weather's grid takes the world's mean ground. */
+/**
+ * Shows `w` in `view` and `map`; the weather's grid takes the world's mean ground. `onPart` is told
+ * each part as it starts, so a page that dies in one can say which (WP-2.153).
+ */
 export function showWorld(
   view: WorldScene,
   map: WorldMapScene,
   w: OpenedWorld,
   weatherGrid: WeatherGrid,
+  onPart?: (part: string) => void,
 ): ShownWorld {
   const { params, global, alignments, seams, riverIndex, synth, edits } = w;
   const world = w.tectonic;
   const gw = w.graphWorld;
+  onPart?.('roads');
   const infra = new InfraScene(
     gw.graph,
     params.radius,
@@ -50,6 +55,7 @@ export function showWorld(
     infra.setExposure(roadExposure(alignments.design.length, edits.corridors, params.radius));
   // The one height function, its residual settled at load (`settle`).
   const heights = new HeightService(params.radius, global.height, global.n, edits);
+  onPart?.('terrain');
   view.terrain.setWorld({
     synth,
     seed: params.seed,
@@ -83,6 +89,7 @@ export function showWorld(
   });
   view.shadows.setHeights(global.height, global.n);
   view.weather.setGround(meanGround(weatherGrid, globalMapSampler(global.height, global.n)));
+  onPart?.('settlements');
   view.setInfrastructure(infra);
   view.cities.setWorld({
     graph: gw.graph,
@@ -109,12 +116,14 @@ export function showWorld(
       (i) => gw.graph.settlements.population[i]! >= CITY_POPULATION,
     ),
   );
+  onPart?.('bridges');
   view.tunnels.setAlignments(alignments, params.seed, seams);
   view.bridges.setAlignments(alignments, {
     road: gw.graph.bridges,
     arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],
   });
   view.terrainReady = true;
+  onPart?.('map relief');
   view.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
   map.setValleyFloor(global.finish.display.valleyFloor ?? null);
   map.setZones(global.finish.zones?.records ?? null);
@@ -128,6 +137,7 @@ export function showWorld(
     height: global.height,
     rivers: riverIndex,
   });
+  onPart?.('map lines');
   const d = global.finish.display;
   let maxHeight = -Infinity;
   for (const h of d.height) maxHeight = Math.max(maxHeight, h);
