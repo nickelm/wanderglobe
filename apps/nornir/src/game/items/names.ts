@@ -11,7 +11,8 @@ import { rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import type { ItemType } from './catalog';
 import { DYE_MATERIALS, TRIMS } from './materials';
-import type { ItemMaterials, Rarity, TrimId } from './types';
+import { nameWillDo } from './nameCheck';
+import type { ItemMaterials, MaterialKind, Rarity, TrimId } from './types';
 
 /** Where proper names come from. Both draw from the stream they are given and keep no state. */
 export interface NameSource {
@@ -21,10 +22,17 @@ export interface NameSource {
   epithet(r: Rng): string;
 }
 
-const ONSETS = 'b br d dr f g gl h hr j k l m n p r s sk sv t th tr v w y'.split(' ');
-const VOWELS = 'a e i o u ae ei oa au ia ue'.split(' ');
-const CODAS = 'n r l s k th rn st m nd ld v sh g'.split(' ');
-const ENDINGS = 'a en is or eth un ael ir om ey und as'.split(' ');
+const words = (s: string): readonly string[] => s.split(' ');
+/** The sounds a tongue chooses from: how a syllable begins, goes on and ends. */
+const ONSETS = words('b br c d dr f g gr h j k l m n p r s st t th tr v w y');
+const VOWELS = words('a e i o u');
+/** Long vowels, one to a name at most. */
+const LONG = words('ae ai ea ei ia oe au');
+const MIDDLES = words('l r n m v d th ld lm nd nn rd rl rn rr rv sk ss st');
+/** What joins a third syllable. */
+const LIGHT = words('l r n m v d th');
+/** What a name goes out on. */
+const ENDINGS = words('a e an ar as ek el en er eth il in ir is om on or oth ul und wen');
 
 const EPITHET_ADJECTIVES = [
   'Last',
@@ -78,15 +86,27 @@ function some(r: Rng, from: readonly string[], n: number): string[] {
 export function phonemeNameSource(seed: WorldSeed, cultureId: string): NameSource {
   const r = rng(seed, 'nornir-gear').fork(`tongue/${cultureId}`);
   const onsets = some(r.fork('onsets'), ONSETS, 10);
-  const vowels = some(r.fork('vowels'), VOWELS, 5);
-  const codas = some(r.fork('codas'), CODAS, 6);
-  const endings = some(r.fork('endings'), ENDINGS, 5);
+  const vowels = some(r.fork('vowels'), VOWELS, 4);
+  const long = some(r.fork('long'), LONG, 2);
+  const middles = some(r.fork('middles'), MIDDLES, 7);
+  const endings = some(r.fork('endings'), ENDINGS, 6);
+  // How often a name has a third syllable, and how often it begins on a vowel.
+  const third = r.fork('third').range(0.1, 0.4);
+  const open = r.fork('open').range(0.05, 0.25);
+  const say = (d: Rng): string => {
+    // Consonants and vowels take turns, so a name can be said: O-r-v-eth, D-a-ld-en.
+    let s = d.chance(open) ? '' : d.pick(onsets);
+    s += d.chance(0.2) ? d.pick(long) : d.pick(vowels);
+    s += d.pick(middles);
+    if (d.chance(third)) s += d.pick(vowels) + d.pick(LIGHT);
+    s += d.pick(endings);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
   return {
     proper(d) {
-      let s = d.pick(onsets) + d.pick(vowels) + d.pick(codas);
-      if (d.chance(0.35)) s += d.pick(vowels) + d.pick(codas);
-      s += d.pick(endings);
-      return s.charAt(0).toUpperCase() + s.slice(1);
+      let name = say(d.fork('try/0'));
+      for (let i = 1; i < 12 && !nameWillDo(name); i++) name = say(d.fork(`try/${i}`));
+      return name;
     },
     epithet(d) {
       const noun = d.pick(EPITHET_NOUNS);
@@ -97,18 +117,60 @@ export function phonemeNameSource(seed: WorldSeed, cultureId: string): NameSourc
   };
 }
 
-/** State words by wear, from new to worn out. */
-const STATE_WORDS: readonly { below: number; words: readonly string[] }[] = [
-  { below: 0.15, words: ['Plain', 'New', 'Simple'] },
-  { below: 0.45, words: ['Plain', 'Used', 'Homespun'] },
-  { below: 0.7, words: ['Worn', 'Scuffed', 'Patched'] },
-  { below: Infinity, words: ['Battered', 'Ragged', 'Threadbare'] },
-];
-/** Words that only suit cloth and leather. */
-const SOFT_WORDS: ReadonlySet<string> = new Set(['Homespun', 'Patched', 'Ragged', 'Threadbare']);
+type Stuff = MaterialKind | 'edge' | 'any';
 
-const QUALITY_WORDS = ['Sturdy', 'Fine', 'Trusty', 'Handsome', 'Stout', 'Neat', 'Good', 'Careful'];
-const RARE_WORDS = ['Masterly', 'Keen', 'Noble', 'Gleaming', 'Storied', 'Wayworn', 'Proud'];
+/** State words by wear, from new to worn out, and what they are said of. */
+const STATE_WORDS: readonly { below: number; words: Partial<Record<Stuff, readonly string[]>> }[] =
+  [
+    { below: 0.15, words: { any: ['Plain', 'New', 'Simple'] } },
+    { below: 0.45, words: { any: ['Plain', 'Used', 'Simple'], cloth: ['Homespun'] } },
+    {
+      below: 0.7,
+      words: {
+        any: ['Worn', 'Old'],
+        cloth: ['Patched', 'Faded'],
+        leather: ['Scuffed', 'Creased'],
+        metal: ['Dented', 'Dull'],
+        edge: ['Nicked', 'Dull'],
+        wood: ['Nicked', 'Weathered'],
+      },
+    },
+    {
+      below: Infinity,
+      words: {
+        any: ['Battered'],
+        cloth: ['Ragged', 'Threadbare'],
+        leather: ['Cracked', 'Mended'],
+        metal: ['Rusty', 'Dented'],
+        edge: ['Rusty', 'Notched'],
+        wood: ['Split', 'Mended'],
+      },
+    },
+  ];
+
+const QUALITY_WORDS: Partial<Record<Stuff, readonly string[]>> = {
+  any: ['Fine', 'Sturdy', 'Trusty', 'Handsome', 'Good', 'Stout'],
+  cloth: ['Soft', 'Warm', 'Close-Woven'],
+  leather: ['Supple', 'Oiled'],
+  metal: ['Bright', 'Well-Forged'],
+  edge: ['Sharp', 'Bright', 'Well-Forged'],
+  wood: ['Smooth', 'Seasoned'],
+  gem: ['Clear', 'Smooth'],
+};
+const RARE_WORDS: Partial<Record<Stuff, readonly string[]>> = {
+  any: ['Masterly', 'Noble', 'Storied', 'Proud', 'Peerless'],
+  metal: ['Gleaming'],
+  edge: ['Keen', 'Gleaming'],
+  cloth: ['Rich', 'Wayworn'],
+  leather: ['Wayworn'],
+  gem: ['Shining'],
+};
+
+/** What may be said of a stuff: its own words and those of any. */
+const said = (of: Partial<Record<Stuff, readonly string[]>>, stuff: Stuff): readonly string[] => [
+  ...(of.any ?? []),
+  ...(of[stuff] ?? []),
+];
 
 /** What a name is made from. */
 export interface NamedPiece {
@@ -119,28 +181,35 @@ export interface NamedPiece {
   trim: TrimId;
 }
 
+/** The types that cut. */
+const EDGED: ReadonlySet<string> = new Set(['sword', 'dagger', 'axe', 'greatsword', 'greataxe']);
+
 /** Names a piece from its own stream. */
 export function itemName(r: Rng, piece: NamedPiece, names: NameSource): string {
   const noun = r.fork('noun').pick(piece.type.nouns);
   const primary = DYE_MATERIALS[piece.materials.primary ?? ''];
   const words = r.fork('words');
   const join = (...parts: string[]): string => parts.filter((p) => p).join(' ');
+  const kind = primary?.kind ?? 'cloth';
+  const stuff: Stuff = kind === 'metal' && EDGED.has(piece.type.id) ? 'edge' : kind;
   switch (piece.rarity) {
     case 'common': {
-      const soft = primary?.kind === 'cloth' || primary?.kind === 'leather';
-      const state = STATE_WORDS.find((s) => piece.wear < s.below)!.words;
-      const fit = soft ? state : state.filter((w) => !SOFT_WORDS.has(w));
-      return join(words.pick(fit), primary?.stuff ?? '', noun);
+      const { words: state } = STATE_WORDS.find((s) => piece.wear < s.below)!;
+      return join(words.pick(said(state, stuff)), primary?.stuff ?? '', noun);
     }
     case 'uncommon':
-      return join(TRIMS[piece.trim].word || words.pick(QUALITY_WORDS), primary?.label ?? '', noun);
+      return join(
+        TRIMS[piece.trim].word || words.pick(said(QUALITY_WORDS, stuff)),
+        primary?.label ?? '',
+        noun,
+      );
     case 'rare':
-      return join(words.pick(RARE_WORDS), noun, 'of', names.proper(r.fork('proper')));
+      return join(words.pick(said(RARE_WORDS, stuff)), noun, 'of', names.proper(r.fork('proper')));
     case 'epic': {
       const owner = names.proper(r.fork('proper'));
       return join(
         `${owner}${owner.endsWith('s') ? '’' : '’s'}`,
-        words.pick([...RARE_WORDS, primary?.label ?? '']),
+        words.pick([...said(RARE_WORDS, stuff), primary?.label ?? '']),
         noun,
       );
     }
