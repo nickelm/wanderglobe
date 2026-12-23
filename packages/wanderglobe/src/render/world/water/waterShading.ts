@@ -90,6 +90,10 @@ export function shallowDepth(physical: F, reliefScale: F): F {
 
 /** Nominal river depth (reference m) for color: deep enough to read as water, not land. */
 const RIVER_DEPTH = 30;
+/** Shallowest a planned river is colored as (physical m): its edges show the bed. */
+const RIVER_SHALLOWEST = 0.15;
+/** Suspended sediment (mg/l) from which a planned river's water turns cloudy, and is opaque. */
+const CLOUDY: [number, number] = [50, 700];
 /** Wave field period (m): every wave vector is an integer multiple of 2π/WAVE_PERIOD. */
 export const WAVE_PERIOD = 4096;
 const GRAVITY = 9.81;
@@ -215,6 +219,15 @@ export interface WaterInputs {
    * sky, so rivers widened for legibility do not glitter.
    */
   riverReflect?: F;
+  /**
+   * The planned rivers' share of the mesh's standing water (0..1): there `river` alone is the
+   * water, and none of it is a lake's.
+   */
+  channel?: F;
+  /** The river's depth (m), its bed's color and its suspended sediment (mg/l), where planned. */
+  riverDepth?: F;
+  riverBed?: V3;
+  silt?: F;
   /** Signed coast distance (m), positive at sea. */
   shore: F;
   /** Unit radial direction at the fragment. */
@@ -272,6 +285,8 @@ export class WaterShading {
   /** Silt in warm rivers: color (linear) and strength at full warmth. */
   readonly siltColor = uniform(new Color(0.16, 0.095, 0.04));
   readonly siltStrength = uniform(0.85);
+  /** The rock flour in cold rivers with a water plan (linear). */
+  readonly flourColor = uniform(new Color(0.12, 0.2, 0.2));
   /** Water body color near the coast (linear): greener with silt and plankton. */
   readonly coastalColor = uniform(new Color(0.012, 0.05, 0.055));
 
@@ -324,7 +339,8 @@ export class WaterShading {
         .mul(this.enabled)
         .toVar();
       const lfw = max(fwidth(i.lake), 1e-3);
-      const lake = smoothstep(lfw.negate(), lfw, i.lake).mul(this.enabled).toVar();
+      const pooled = smoothstep(lfw.negate(), lfw, i.lake).mul(this.enabled);
+      const lake = (i.channel ? pooled.mul(float(1).sub(i.channel)) : pooled).toVar();
       const river = i.river.mul(this.enabled).mul(float(1).sub(sea)).toVar();
       const wet = max(max(sea, lake), river).toVar();
       const footprint = max(length(fwidth(i.wavePosition)), 1e-4).toVar();
@@ -337,7 +353,9 @@ export class WaterShading {
         const standing = mix(max(i.lake, 0), max(i.height.negate(), 0), sea);
         const waterDepth = mix(
           standing,
-          float(RIVER_DEPTH).mul(this.reliefScale),
+          i.riverDepth
+            ? max(i.riverDepth, RIVER_SHALLOWEST)
+            : float(RIVER_DEPTH).mul(this.reliefScale),
           river.mul(float(1).sub(lake)),
         );
         // Shallows read at Earth depth: reefs, lagoons, sandbanks and
@@ -373,11 +391,18 @@ export class WaterShading {
           const coastal = float(1).sub(smoothstep(250, 3000, max(i.shore, 0)));
           deep = mix(deep, mix(tinted, this.coastalColor, coastal.mul(0.4)), sea) as V3;
         }
-        const clear = mix(deep, i.bed, bedVisible) as V3;
-        // Warm rivers carry silt: the Amazon's and the Nile's brown.
         const riverShare = clamp(river.div(max(wet, 1e-4)), 0, 1).mul(float(1).sub(max(sea, lake)));
-        const turbid = riverShare.mul(smoothstep(10, 22, i.temperature)).mul(this.siltStrength);
-        const body = mix(clear, this.siltColor, turbid) as V3;
+        const bed = i.riverBed ? mix(i.bed, i.riverBed, riverShare) : i.bed;
+        const clear = mix(deep, bed, bedVisible) as V3;
+        // Warm rivers carry silt: the Amazon's and the Nile's brown. A planned river's comes from
+        // its own load, and in the cold it is the pale rock flour of glaciers.
+        const turbid = i.silt
+          ? riverShare.mul(smoothstep(CLOUDY[0], CLOUDY[1], i.silt)).mul(this.siltStrength)
+          : riverShare.mul(smoothstep(10, 22, i.temperature)).mul(this.siltStrength);
+        const cloud = i.silt
+          ? mix(this.flourColor, this.siltColor, smoothstep(1, 9, i.temperature))
+          : this.siltColor;
+        const body = mix(clear, cloud, turbid) as V3;
 
         // Waves: tangent-plane slope from resolved waves, variance from the rest.
         // The wave field tiles every WAVE_PERIOD; from altitude that showed as a
