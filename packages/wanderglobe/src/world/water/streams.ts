@@ -17,9 +17,11 @@
  */
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
+import { tileForDirection } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
+import { neighbors8 } from '../drainage';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { WaterPlanInput } from './plan';
 import { bends, LP, LP_FIELDS, pushLine } from './plan';
@@ -511,6 +513,45 @@ export class StreamNetwork {
         if (this.holds[cell]) found.add(cell);
       }
     return [...found].sort((a, b) => a - b);
+  }
+
+  /**
+   * The cells whose links pass within `reach` m of `p` as straight lines between their nodes, before
+   * any of them is built: a crater picks its place by them (`poolSites.ts`).
+   */
+  linksAt(p: Readonly<Vec3d>, reach: number): { cell: number; distance: number }[] {
+    const out: { cell: number; distance: number }[] = [];
+    const { receiver } = this.input.drainage;
+    const ends = new Float64Array(6);
+    const a = new Vec3d();
+    for (const cell of this.cellsNear(tileForDirection(p, 12), reach)) {
+      this.nodeOf(cell, a);
+      ends.set([a.x, a.y, a.z]);
+      this.nodeOf(receiver[cell]!, a);
+      ends.set([a.x, a.y, a.z], 3);
+      const distance = segmentDistance(ends, 0, p, this.radius);
+      if (distance <= reach) out.push({ cell, distance });
+    }
+    return out;
+  }
+
+  /** Stream cell `c` and all the stream cells that drain into it; null for more than `most`. */
+  upstream(c: number, most: number): number[] | null {
+    const { receiver } = this.input.drainage;
+    const out = [c];
+    const nb = new Int32Array(8);
+    for (let i = 0; i < out.length; i++) {
+      neighbors8(this.n, out[i]!, nb);
+      for (const q of nb) if (q >= 0 && this.holds[q] && receiver[q] === out[i]) out.push(q);
+      if (out.length > most) return null;
+    }
+    return out;
+  }
+
+  /** Leaves out the links of these cells. To be called before any link is built. */
+  drop(cells: readonly number[]): void {
+    if (this.built.size > 0) throw new Error('Streams are dropped before the first link is built');
+    for (const c of cells) this.holds[c] = 0;
   }
 
   /** The segments of the links that come within `margin` m of tile `k`. */

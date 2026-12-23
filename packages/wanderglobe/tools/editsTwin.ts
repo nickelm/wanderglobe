@@ -9,7 +9,7 @@ import type { CubeFaceUv } from '../src/core/coords';
 import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import type { WorldSeed } from '../src/core/rng';
-import { tileForDirection, tileKeyString, TILE_TEXELS } from '../src/core/tiles';
+import { tileForDirection, tileKeyString, tileSampleIndex, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { TerrainEdits } from '../src/world/edits/terrainEdits';
@@ -116,6 +116,16 @@ export class EditsTwin implements EditSurfaces {
     directionToCubeFace(dir, this.uv);
     const n = TILE_TEXELS * (1 << TWIN_LEVEL);
     return s(this.uv.u * n - t.x * TILE_TEXELS, this.uv.v * n - t.y * TILE_TEXELS);
+  }
+
+  /** The packed material of the data sample nearest `dir` (tileSynth.ts): its cover and forest. */
+  material(dir: Readonly<Vec3d>): number {
+    const d = this.dataFor(tileForDirection(dir, TWIN_LEVEL));
+    directionToCubeFace(dir, this.uv);
+    const n = TILE_TEXELS * (1 << d.key.level);
+    const x = Math.round(this.uv.u * n - d.key.x * TILE_TEXELS);
+    const y = Math.round(this.uv.v * n - d.key.y * TILE_TEXELS);
+    return d.material[tileSampleIndex(x, y)]!;
   }
 
   /** The surface level `level`'s mesh draws at morph 1, with the edits (physical m; sea at 0). */

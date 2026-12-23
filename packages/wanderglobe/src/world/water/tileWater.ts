@@ -13,6 +13,7 @@ import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { SegmentPool } from './pool';
 import type { WaterPlan } from './plan';
+import type { WaterPools } from './pools';
 import { segmentDistance, SegmentBins, tileCap } from './segmentBins';
 import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 
@@ -187,6 +188,8 @@ export class TileWater {
   private readonly links = new Map<number, Float32Array>();
   /** Times of the parts, summed (ms), and the records given out. */
   readonly stats = { ms: 0, tiles: 0, records: 0 };
+  /** The ponds, crater lakes and hot springs (`pools.ts`), or null for none. */
+  pools: WaterPools | null = null;
 
   constructor(
     private readonly plan: WaterPlan,
