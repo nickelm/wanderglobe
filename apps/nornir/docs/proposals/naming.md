@@ -5,7 +5,7 @@ Date: 2026-12-23
 Origin: Niklas, 2026-12-23; expands P-013 (D-062)
 Phase: 3, first, before the historian's culture layer; read by phases 4 to 9
 
-Niklas named the path `docs/proposals/naming.md`. The proposal changes the game, so it lives in Nornir's `docs/proposals/` (D-681) and keeps the file name he gave it, as P-048 and P-049 do. Decisions D-972 to D-990 record its parts: D-972 to D-978 are Niklas's brief and hold; D-979 to D-990 are open, each with a recommendation. Nothing here is built. Every number is a starting value for tuning.
+Niklas named the path `docs/proposals/naming.md`. The proposal changes the game, so it lives in Nornir's `docs/proposals/` (D-681) and keeps the file name he gave it, as P-048 and P-049 do. Decisions D-972 to D-992 record its parts: D-972 to D-978 are Niklas's brief, D-979 to D-992 the recommendations he accepted the same day. Nothing here is built. Every number is a starting value for tuning.
 
 ## Question
 
@@ -101,7 +101,7 @@ Because a law applies to every word without exception, sister languages correspo
 
 Daughter A turned _st_ into _ss_, dropped short vowels at the end of each morpheme and eased heavy clusters. Daughter B turned _st_ into _sh_, _ō_ into _u_ and _k_ into _ch_ before _e_ and _i_, and dropped only the last vowel of a word. The player who has walked through _Kessmoor_ and finds _Kestamora_ carved over a gate knows, without a tooltip, that the ruin is old and that its builders were the villagers' ancestors.
 
-**What happens to names in history** (D-989, open). A living name wears down with its language. A name on an abandoned place stops changing the day the last speaker leaves, which is how ruins come to carry archaic forms. When one people takes a place from another, the new speakers do one of four things, weighted by how the takeover happened:
+**What happens to names in history** (D-989). A living name wears down with its language. A name on an abandoned place stops changing the day the last speaker leaves, which is how ruins come to carry archaic forms. When one people takes a place from another, the new speakers do one of four things, weighted by how the takeover happened:
 
 - **adopt** the name and fit it to their sounds (peaceful mixing, trade);
 - **translate** it (a long bilingual period);
@@ -121,20 +121,20 @@ A **palette** is a data file that steers a proto-language and its culture's tast
 
 A palette never holds a god, hero, story or sacred term. Its file lists what it must not produce, and the filters read that list (Section 4).
 
-**Rings of strangeness.** The home continent's core is Norse in spirit, its neighbors draw on related northern and old European traditions, and distant lands draw on broader inspirations. The seeds complicate one part of the brief: on seeds 1983 and 7, one landmass holds over 90% of the land, so a rule keyed to continents would make nearly the whole world Norse. I recommend measuring distance by **travel** from a home seat, over roads and sea lanes, and dividing the world by share of its people, so that every seed gets every ring (D-981, open).
+**Rings of strangeness.** The home continent's core is Norse in spirit, its neighbors draw on related northern and old European traditions, and distant lands draw on broader inspirations. The seeds complicate one part of the brief: on seeds 1983 and 7, one landmass holds over 90% of the land, so a rule keyed to continents would make nearly the whole world Norse. I recommend measuring distance by **travel** from a home seat, over roads and sea lanes, and dividing the world by share of its people, so that every seed gets every ring (D-981).
 
-| Ring        | People nearest first | Palettes                                                  | Character of the sound and grammar                                                                                                                     |
-| ----------- | -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0 Home      | 30%                  | Norse                                                     | stress first, consonant-rich, modifier-first compounds; sea, winter, iron, oath, kin                                                                   |
-| 1 Neighbors | 30%                  | Finnish, Celtic, Slavic, Baltic: two or three per world   | vowel harmony and long sounds; head-first names and soft consonants; palatals and adjectives; short case-like endings; lake, birch, mist, honey, amber |
-| 2 Far       | 25%                  | broader inspirations, chosen by landscape                 | rhythms and orders the home languages do not use                                                                                                       |
-| 3 Farthest  | 15%                  | built from typology, with no single tradition behind them | the longest reach from the home sound                                                                                                                  |
+| Ring        | People nearest first | Palettes                                                                 | Character of the sound and grammar                                                                                                                     |
+| ----------- | -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0 Home      | 30%                  | Norse                                                                    | stress first, consonant-rich, modifier-first compounds; sea, winter, iron, oath, kin                                                                   |
+| 1 Neighbors | 30%                  | Finnish, Celtic, Slavic, Baltic: two or three per world                  | vowel harmony and long sounds; head-first names and soft consonants; palatals and adjectives; short case-like endings; lake, birch, mist, honey, amber |
+| 2 Far       | 25%                  | ancient Mediterranean, Anatolia, the steppe (D-991), chosen by landscape | rhythms and orders the home languages do not use                                                                                                       |
+| 3 Farthest  | 15%                  | built from typology, with no single tradition behind them                | the longest reach from the home sound                                                                                                                  |
 
 A sea crossing moves a people out by one ring. Palettes attach to founding peoples at the start of history, by the place where each begins. Peoples then migrate and take their languages along, so the gradient at the present day is blurred, with islands of strangeness close to home that have a story behind them.
 
 **Strangeness is a number.** It rises with the ring and pulls five levers: the distance of the sound inventory from the home language, the share of echo morphemes (high at home, none at ring 2), grammar order, name length, and how often the game leads with a translation.
 
-**Echo morphemes** (D-982, open). _Moor_ in _Kessmoor_ is close to English, and that closeness lets a player guess at wetlands. I recommend a short hand-written set for ring 0, about 30 landscape and settlement words that rhyme with Germanic ones without copying them, each reviewed by Niklas. Everything else is coined. The existing endings that are real morphemes (_-by_, _-stad_, _-ness_) leave Nornir with the syllable generator.
+**Echo morphemes** (D-982). _Moor_ in _Kessmoor_ is close to English, and that closeness lets a player guess at wetlands. I recommend a short hand-written set for ring 0, about 30 landscape and settlement words that rhyme with Germanic ones without copying them, each reviewed by Niklas. Everything else is coined. The existing endings that are real morphemes (_-by_, _-stad_, _-ness_) leave Nornir with the syllable generator.
 
 **Living traditions.** Finnish, Celtic, Slavic and Baltic cultures are alive, and so are many that rings 2 and 3 might draw on. For these the palette uses landscape and general themes only. Two rules make this checkable: every palette names its sources and exclusions in its file, and where a tradition is living, its sacred vocabulary goes on the exclusion list before the palette is used. For ring 3, I prefer typology to a tradition: "open syllables, vowel-heavy, reduplication" describes a sound and borrows from nobody in particular.
 
@@ -206,7 +206,7 @@ The last case has a twist. A law can turn a harmless old name into an ugly one, 
 
 ### 5. API and data
 
-**Where it lives** (D-979, open). A new layer, `apps/nornir/src/naming/`, headless and below `history`: it imports only `@nickelm/wanderglobe/core`, and `history`, `game` and the app import it. It belongs to Nornir because its palettes are this game's taste. A different game on the same world would want its own; the engine keeps its syllable names as neutral defaults for such a game (D-980).
+**Where it lives** (D-979). A new layer, `apps/nornir/src/naming/`, headless and below `history`: it imports only `@nickelm/wanderglobe/core`, and `history`, `game` and the app import it. It belongs to Nornir because its palettes are this game's taste. A different game on the same world would want its own; the engine keeps its syllable names as neutral defaults for such a game (D-980).
 
 **Two ways to ask.**
 
@@ -258,7 +258,7 @@ interface NamingService {
 
 **Storage.** Languages, laws and the registry of coined names are part of the history record, cached with the world. The registry keeps one entry per name: entity, language, era, pattern, morpheme ids, attempt, provenance and text. At about 100 bytes each, 60,000 names (settlements, features, zones, rulers, works) take about 6 MB. Saves hold only names made in play: a hero who has been met, an item found, a hamlet refounded. A derived name moves into the save the first time the player sees it.
 
-**The world's default names** (D-980, open). The historian coins a name for every named thing in the graph. The graph itself stays untouched, digests included, and the map, the HUD and the settlement planner read names through an overlay keyed by entity: a game's name where there is one, the engine's default otherwise. That overlay is an engine change and so a world-track package (P-053.7).
+**The world's default names** (D-980). The historian coins a name for every named thing in the graph. The graph itself stays untouched, digests included, and the map, the HUD and the settlement planner read names through an overlay keyed by entity: a game's name where there is one, the engine's default otherwise. That overlay is an engine change and so a world-track package (P-053.7).
 
 **Inspection.** Any name on screen can answer what it means, who gave it and when, and what it was called before. The panel is phase 6 work, or earlier; the data is complete from the first package.
 
@@ -306,21 +306,25 @@ The historian's culture layer then replaces the stand-in history with real peopl
 
 **Where this moves earlier decisions.** D-165 calls the population prototype the first package of phase 3. It now follows the naming packages. Its purpose is untouched: it still precedes all other adventurer work, and its heroes get their names from `derive` rather than from a stand-in. P-026's four packages, which edit mostly the engine, may run on the world track after P-053.7.
 
-**The design document.** I have not edited it. If Niklas accepts this proposal, Section 5 gains a paragraph on languages and provenance, Section 12's sentence on gear names points here, and Section 17 gains the open question on what the player sees. P-013 is absorbed: its "naming and language specialist" becomes the director's use of this service.
+**The design document** (version 0.10). Section 5 gains a paragraph on languages and provenance, and Section 12's sentence on gear names points to it. P-013 is absorbed: its "naming and language specialist" becomes the director's use of this service.
 
 ## Open questions
+
+Answered 2026-12-23: Niklas accepted every recommendation below.
 
 1. **How much of the languages does the player see?** (D-983) (a) Nothing beyond the names. (b) A gloss on inspection. (c) A glossary that fills as the player travels: after the third _-moor_, the word "marsh" appears in it. (d) Languages as a skill with game effects, such as reading an inscription. Recommended: (b) from the start and (c) in phase 6, since (c) turns the naming system into discovery (Pillar 4). (d) needs a proposal of its own.
 2. **How do translated and native names appear together?** (D-984) Recommended: one label at a time. Settlements, people, rivers and ruins show the native name; zones, landmarks, passes on main roads and legendary deeds show English; the other form appears on inspection. A first visit may show both, large and small: "The Ashen Ford", with _Askress_ beneath it. A map toggle is cheap once the data exists.
 3. **What is home, and when is it chosen?** (D-981) The culture layer needs a home seat before the director exists, and each faction has its own start (Section 8 of the design). Recommended: a seeded rule at the opening of history picks the seat from the coldest temperate, well-peopled region of the largest landmass, and the director later prefers a start in ring 0. A player who picks a faction from ring 2 then starts among strange names, which I think is right.
 4. **Echo morphemes or pure coinage?** (D-982) Recommended: about 30 echoes in ring 0, none beyond ring 1.
-5. **Which inspirations for the far rings?** The brief leaves them open. Recommended: ring 2 from cultures of the ancient Mediterranean, Anatolia and the steppe, ring 3 from typology alone. Niklas should pick the list; it sets the tone of half the world.
+5. **Which inspirations for the far rings?** (D-991) The brief leaves them open. Recommended: ring 2 from cultures of the ancient Mediterranean, Anatolia and the steppe, ring 3 from typology alone. The choice sets the tone for about 40% of the world's people.
 6. **Diacritics?** (D-985) Letters such as _ø_, _š_ and _ä_ would give each language a face of its own. The label atlas has none, and many players cannot type them in a search. Recommended: ASCII first, with the spelling map ready for a second, accented form.
 7. **How strict is "no real person names"?** (D-986) Taken literally it rejects _Maren_, which P-027 uses as an example, and most short, pleasant names. Recommended: reject every given name and surname on the lists for major languages, and measure the cost in P-053.2; if a language loses more than half of its short names, limit the list to common names.
 8. **How many languages does a world have?** (D-990) D-062 says a few flavors. Families need more. Recommended: three to five families and eight to fourteen living languages, plus the dead stages that ruins need.
-9. **Do names keep changing during play?** A new age (D-212) adds centuries, so languages should shift again. Within one game, recommended: no.
-10. **Script.** Do cultures have writing of their own on gates and gravestones? It would suit the ruins. It is a visual question, and I would park it.
+9. **Do names keep changing during play?** (D-992) A new age (D-212) adds centuries, so languages should shift again. Within one game, recommended: no.
+10. **Script.** (D-992) Do cultures have writing of their own on gates and gravestones? It would suit the ruins. It is a visual question, and I would park it.
 
 ## Decision
 
-2026-12-23, Niklas, in the brief: the principle (D-972), generated languages with families (D-973), mythic palettes (D-974), name types and patterns (D-975), filters (D-976), a deterministic service with stored provenance (D-977), and the packages at the start of phase 3 before the culture layer (D-978). Open, with recommendations: D-979 to D-990.
+2026-12-23, Niklas, in the brief: the principle (D-972), generated languages with families (D-973), mythic palettes (D-974), name types and patterns (D-975), filters (D-976), a deterministic service with stored provenance (D-977), and the packages at the start of phase 3 before the culture layer (D-978).
+
+The same day Niklas accepted the recommendations ("Accept your recommendations and merge to main"): D-979 to D-992.
