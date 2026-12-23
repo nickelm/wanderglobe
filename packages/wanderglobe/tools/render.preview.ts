@@ -11,6 +11,7 @@
  *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
+ *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -206,6 +207,7 @@ import { CubeGrid } from '../src/core/cubeGrid';
 import { DAY, DEG, HOUR, KM, PLANET_SCALE } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
+import { DEVICE_PROFILE, GROUND_PROFILE } from '../src/profiles';
 import { WorldScene } from '../src/render/world/worldScene';
 import { DEFAULT_GRASS, GRASS_MODES, TIP_CONTRAST } from '../src/render/world/ground/grassLayer';
 import type { GrassMode } from '../src/render/world/ground/grassLayer';
@@ -2849,6 +2851,8 @@ function drawStats(scene: WorldScene): string {
   return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
 }
 
+/** BUDGET=device draws under the device profile (WP-2.153). */
+const BUDGET = process.env.BUDGET === 'device' ? DEVICE_PROFILE : GROUND_PROFILE;
 const env = (k: string, d: string) => process.env[k] ?? d;
 // The retaining walls over the mouths (WP-2.134, off by default, D-745): RETAINING_WALLS=1 builds them.
 RETAIN.enabled = process.env.RETAINING_WALLS === '1';
@@ -3204,6 +3208,7 @@ it('renders preview views', async () => {
     radius: params.radius,
     grid: new CubeGrid(tres),
     input: false,
+    profile: BUDGET,
   });
   scene.resize(width, height);
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
@@ -3284,7 +3289,7 @@ it('renders preview views', async () => {
   // SYNTH='{"gullies":0}': numbers of the tile kernel's tuning (TILE_SYNTH_TUNING), before the
   // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
   if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
-  scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
+  scene.terrain.budgetMiB = BUDGET.budgets.tileMemoryMiB; // the app's (GUI → Tile memory)
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
     radius: params.radius,
@@ -6598,6 +6603,7 @@ async function renderMap(
       grid: new CubeGrid(world.info.resolution),
       input: false,
       weather: clouds,
+      memory: BUDGET.budgets.memory,
     });
     scene.resize(width, height);
     scene.setWorld(displayWorld);

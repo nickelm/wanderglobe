@@ -4,9 +4,9 @@
  *   npx vitest run --config vitest.tools.config.ts tools/memory.preview.ts
  *
  * Env: PROFILE (ground, device), PATH_NAME (walk), AT (seconds along it, 0), WALK (seconds
- * walked, 20), STEP (seconds a frame, 0.25), W, H (384 × 832: a phone's CSS pixels, so the
- * terrain's selection is the phone's), POOLS (`slots=256,pages=96,samples=12`: other pools than
- * the profile's), SHOTS=0, TAG, OUT (tools/out/wp2153). tools/browser.memory.mjs counts the whole
+ * walked, 20), STEP (seconds a frame, 0.5), W, H (384 × 832: a phone's CSS pixels), POOLS (`slots=256,pages=96,samples=12`: other pools than
+ * the profile's), SCALE (0.34: drawn pixels per CSS pixel, for a software driver; the terrain's
+ * selection counts CSS pixels), CLOUDS=1, SHOTS=0, TAG, OUT (tools/out/wp2153). tools/browser.memory.mjs counts the whole
  * page; its tile kernel is a stand-in on a software driver, so what the pools hold is read here.
  *
  * Standing, a pool too small shows as tiles still made once nothing is pending (`remade`);
@@ -45,6 +45,7 @@ it('lists the memory of a standing view and of a walk', async () => {
   });
   const width = Number(env.W ?? 384);
   const height = Number(env.H ?? 832);
+  const scale = Number(env.SCALE ?? 0.34);
   const out = env.OUT ?? join(import.meta.dirname, 'out', 'wp2153');
   const tag = env.TAG ?? profile.id;
   mkdirSync(out, { recursive: true });
@@ -55,14 +56,20 @@ it('lists the memory of a standing view and of a walk', async () => {
     ),
   ) as BenchPath;
   const meter = meterGpuMemory(gpu.device);
+  // Rows of a readback are 256-byte aligned: a width of 64 pixels at least.
+  const drawnW = Math.max(64, Math.round((width * scale) / 64) * 64);
+  const drawnH = Math.round((height * drawnW) / width);
   const b = await benchScene(gpu, {
     seed: path.seed,
-    width,
-    height,
+    width: drawnW,
+    height: drawnH,
     globalResolution: path.globalResolution,
     profile,
   });
   const s = b.scene;
+  b.head.renderer.setPixelRatio(drawnW / width);
+  s.resize(width, height);
+  if (env.CLOUDS !== '1') s.volumetrics.cloudsEnabled = false;
   s.cameraMode = 'observer';
   s.volumetrics.skipWarmUp();
   const t0 = benchTime(b, path.keys[0]!.lon, path.hour ?? 11);
@@ -75,7 +82,7 @@ it('lists the memory of a standing view and of a walk', async () => {
     await gpu.finish();
     await new Promise((r) => setTimeout(r, 2));
   };
-  const settle = async (at: number, most = 400) => {
+  const settle = async (at: number, most = Number(env.FRAMES ?? 160)) => {
     let f = 0;
     for (let still = 0; f < most && still < 4; f++) {
       await frame(at, 1 / 30);
@@ -98,7 +105,7 @@ it('lists the memory of a standing view and of a walk', async () => {
     if (env.SHOTS === '0') return;
     writeFileSync(
       join(out, `memory-node-${tag}-${name}.png`),
-      encodePng(width, height, await b.head.readRgb()),
+      encodePng(drawnW, drawnH, await b.head.readRgb()),
     );
   };
   const results: Record<string, unknown>[] = [];
@@ -133,11 +140,11 @@ it('lists the memory of a standing view and of a walk', async () => {
   };
   const frames = await settle(at0);
   const before = made();
-  for (let f = 0; f < 30; f++) await frame(at0, 1 / 30);
+  for (let f = 0; f < 10; f++) await frame(at0, 1 / 30);
   await report('standing', { settled: frames, remade: made() - before });
   const walk = Number(env.WALK ?? 20);
   if (walk > 0) {
-    const step = Number(env.STEP ?? 0.25);
+    const step = Number(env.STEP ?? 0.5);
     let waiting = 0;
     let worst = 0;
     let least = Infinity;

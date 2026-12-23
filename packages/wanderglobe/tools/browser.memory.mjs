@@ -96,6 +96,7 @@ let pids = {};
 let sampling = null;
 const begin = (label) => {
   if (step?.label === label) return;
+  if (step) log(`${step.label}: page ${mib(step.page)} MiB, GPU process ${mib(step.gpu)}`);
   step = { label, at: (Date.now() - t0) / 1000, page: 0, gpu: 0 };
   steps.push(step);
 };
