@@ -323,7 +323,10 @@ export class WorldScene {
     this.shadows = new TerrainShadow(this.lighting.sunDirection, options.radius);
     this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
     // And the objects' shadow map, read at the camera-relative point.
-    this.objectShadows = new ObjectShadow(renderer.reversedDepthBuffer);
+    this.objectShadows = new ObjectShadow(
+      renderer.reversedDepthBuffer,
+      (options.profile ?? GROUND_PROFILE).budgets.memory.objectShadowTexels,
+    );
     this.lighting.objectShadow = (relative, normal, receive, own) =>
       this.objectShadows.visibility(relative, normal, receive, own);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
@@ -432,6 +435,7 @@ export class WorldScene {
     // The terrain's caches start at the ground profile's tile memory; another is set here (the
     // setter's product may differ from the caches' first in the last bit).
     if (b.tileMemoryMiB !== DEFAULT_TILE_MEMORY_MIB) this.terrain.budgetMiB = b.tileMemoryMiB;
+    this.terrain.pools = b.memory;
     this.terrain.prefetch.bubble = b.prefetch.bubble;
     this.terrain.prefetch.aheadSeconds = b.prefetch.aheadSeconds;
     this.builds.budgetMs = b.buildBudgetMs;

@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  DEVICE_PROFILE,
   ENGINE_MODULES,
   GROUND_PROFILE,
   LAYER_NAMES,
@@ -30,6 +31,8 @@ import { FOREST_TIERS } from '../src/render/world/forest/impostorMaterial';
 import { COVER_RANGE } from '../src/render/world/ground/groundCoverLayer';
 import { GRASS_TREATMENTS } from '../src/render/world/ground/grassLayer';
 import { PAINT_RANGE } from '../src/render/world/terrain/paintedGround';
+import { SHADOW_SIZE } from '../src/render/world/lighting/objectShadow';
+import { URBAN_TEXTURE_SIZE } from '../src/render/map/infra/urbanTexture';
 import { PROFILE_RANGE } from '../src/render/world/infra/roadProfile';
 import { GOVERNOR_STEPS, governed } from '../src/dev/atmosphereSettings';
 import { sceneLayers } from '../src/render/world/sceneLayers';
@@ -99,6 +102,34 @@ describe('the ground profile', () => {
     expect(GROUND_PROFILE.modules).toEqual(['ground']);
     expect(ENGINE_MODULES.ground.built).toBe(true);
     expect(Object.isFrozen(GROUND_PROFILE.layers.trees.range)).toBe(true);
+  });
+});
+
+describe('the memory budget (WP-2.153)', () => {
+  it('holds what the modules reserved before it', () => {
+    expect(GROUND_PROFILE.budgets.memory).toEqual({
+      pixelRatioMax: Infinity,
+      terrainSlots: 744,
+      terrainPages: 512,
+      terrainSamples: 24,
+      objectShadowTexels: 2048,
+      mapDataMiB: 80,
+      mapMeshMiB: 120,
+      mapTownTexels: 2048,
+    });
+    expect(SHADOW_SIZE).toBe(2048);
+    expect(URBAN_TEXTURE_SIZE).toBe(2048);
+  });
+
+  it('is smaller in every part under the device profile, which changes nothing else', () => {
+    const { memory, tileMemoryMiB, ...rest } = DEVICE_PROFILE.budgets;
+    const { memory: ground, tileMemoryMiB: groundTiles, ...groundRest } = GROUND_PROFILE.budgets;
+    for (const k of Object.keys(ground) as (keyof typeof ground)[])
+      expect(memory[k], k).toBeLessThan(ground[k]);
+    expect(tileMemoryMiB).toBeLessThan(groundTiles);
+    expect(rest).toEqual(groundRest);
+    expect(DEVICE_PROFILE.layers).toEqual(GROUND_PROFILE.layers);
+    expect(DEVICE_PROFILE.modules).toEqual(GROUND_PROFILE.modules);
   });
 });
 

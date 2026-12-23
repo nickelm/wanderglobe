@@ -28,6 +28,20 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
     // 9 by default, 48 m; 12 takes the octaves down to the finest level's 6 m (D-175).
     renderDetailLevel: 9,
     tileMemoryMiB: 600,
+    memory: {
+      // The screen's own.
+      pixelRatioMax: Infinity,
+      // 138 MiB (WP-2.40b), or what one binding holds.
+      terrainSlots: 744,
+      // A drawn view reads a few dozen; the rest keeps ground lately drawn for the camera's return.
+      terrainPages: 512,
+      // The tiles under the finest leaves stay; a tile with edits is read once (WP-2.14b).
+      terrainSamples: 24,
+      objectShadowTexels: 2048,
+      mapDataMiB: 80,
+      mapMeshMiB: 120,
+      mapTownTexels: 2048,
+    },
     // One main-thread budget for every layer's builds (D-094).
     buildBudgetMs: 8,
     terrainShare: 1,

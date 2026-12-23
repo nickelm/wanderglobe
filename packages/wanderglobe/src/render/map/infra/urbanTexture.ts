@@ -26,6 +26,7 @@ import { int, texture } from 'three/tsl';
 import { directionToFace, projectToCubeFace } from '../../../core/coords';
 import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
+import { GROUND_PROFILE } from '../../../profiles/ground';
 import { URBAN_VERTICES } from '../../../world/graph/graph';
 import type { UrbanExtents } from '../../../world/graph/graph';
 import { cubeFaceUv } from '../../common/climateTexture';
@@ -102,7 +103,7 @@ function rasterize(
 type V3 = Node<'vec3'>;
 
 /** Texels per face edge: about 0.8 km on a 1,000 km planet. */
-export const URBAN_TEXTURE_SIZE = 2048;
+export const URBAN_TEXTURE_SIZE = GROUND_PROFILE.budgets.memory.mapTownTexels;
 const SAMPLES = 4;
 /** Scale of urban polygons on the map, about their centers. */
 export const URBAN_MAP_SCALE = 1.6;
@@ -213,6 +214,9 @@ export class UrbanTexture {
   /** RG texels: coverage, industrial share. */
   private data: Uint8Array = new Uint8Array(12);
 
+  /** Texels a side of each face for the next extents (the profile's, WP-2.153). */
+  size = URBAN_TEXTURE_SIZE;
+
   constructor() {
     const t = new DataArrayTexture(new Uint8Array(12), 1, 1, 6);
     t.format = RGFormat;
@@ -227,7 +231,7 @@ export class UrbanTexture {
   }
 
   /** Replaces the extents in place (null clears them), keeping materials valid. */
-  set(urban: UrbanExtents | null, n = URBAN_TEXTURE_SIZE): void {
+  set(urban: UrbanExtents | null, n = this.size): void {
     const size = urban ? n : 1;
     const r = urban ? urbanTexels(urban, n) : new Uint8Array(6);
     const data = new Uint8Array(r.length * 2);

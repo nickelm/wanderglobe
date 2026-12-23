@@ -87,6 +87,8 @@ import {
 } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
+import { GROUND_PROFILE } from '../../../profiles/ground';
+import type { MemoryBudget } from '../../../profiles/profile';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
 import type { TileData, TileRequest, TileSynthesizer } from '../../../world/gpu/tileSynth';
 import {
@@ -283,19 +285,13 @@ interface PageEntry {
   summary: PageSummary;
 }
 
-/**
- * Pages in the pool: 135 KB each, 69 MB in all. A drawn view holds a few dozen meshes and their
- * parents; the rest keeps recently drawn ground for the camera's return.
- */
-export const PAGE_CAPACITY = 512;
 /** Tiles per synthesis batch. */
 const BATCH = 8;
 /**
- * Tiles whose full-resolution samples stay on the GPU for the detail kernel (WP-2.14b): 1.1 MB
- * each, 26 MB in all. The level-6 tiles under the camera's finest leaves are read by many leaves
- * and stay; a tile with edits is read once, when its slot is written.
+ * The terrain's pools on the GPU, from the profile (`MemoryBudget`, WP-2.153): the shared grid's
+ * slots, the baked tiles' pages and the tiles' full samples for the detail kernel.
  */
-export const SAMPLE_CAPACITY = 24;
+export type TerrainPools = Pick<MemoryBudget, 'terrainSlots' | 'terrainPages' | 'terrainSamples'>;
 
 /** A frame's view for the terrain, with the camera's velocity for the look-ahead. */
 export type TerrainView = Omit<LodView, 'exaggeration'> & {
@@ -332,11 +328,6 @@ interface CutState {
   shellBuffers: CutBuffers;
 }
 
-/**
- * Slots in the shared grid's pool: 186 KB each with the 11-word vertex (WP-2.40b, D-177), at
- * most 138 MB as the 512 slots of 270 KB before it, or what one binding holds.
- */
-export const CUT_SLOTS = 744;
 /** Instances one draw of the shared grid holds. */
 const MAX_INSTANCES = 1024;
 
@@ -666,16 +657,11 @@ export class TerrainRenderer {
   readonly debugCover = uniform(0);
   private readonly data = new TileCache<TileData>(DATA_SHARE * DEFAULT_TILE_MEMORY_MIB * 2 ** 20);
   /** Pages on the GPU; evicting one frees its slot. Two batches' worth stay free. */
-  private readonly pages = new TileCache<PageEntry>((PAGE_CAPACITY - 2 * BATCH) * PAGE_BYTES, (e) =>
-    this.freePages.push(e.value.page),
-  );
+  private readonly pages = new TileCache<PageEntry>(0, (e) => this.freePages.push(e.value.page));
   private freePages: number[] = [];
   private readonly pageQueue = new TileRequestQueue();
   /** Tiles' full-resolution samples on the GPU, by their entry in the sample pool (WP-2.14b). */
-  private readonly sampleTiles = new TileCache<number>(
-    (SAMPLE_CAPACITY - BATCH) * SAMPLE_TILE_BYTES,
-    (e) => this.freeSamples.push(e.value),
-  );
+  private readonly sampleTiles = new TileCache<number>(0, (e) => this.freeSamples.push(e.value));
   private freeSamples: number[] = [];
   private readonly sampleQueue = new TileRequestQueue();
   /** Whether a tile's mesh comes from pages, by tile (edits are looked up once). */
@@ -728,6 +714,8 @@ export class TerrainRenderer {
   private cut: CutState | null = null;
   /** The cut through the quadtree (lodCut.ts), kept from frame to frame. */
   readonly lodCut = new LodCut();
+  /** The pools' sizes; apply at setWorld. */
+  pools: TerrainPools = GROUND_PROFILE.budgets.memory;
   private readonly slots = new TileCache<SlotEntry>(0, (e) => this.cut?.free.push(e.value.slot));
   /** The shared grid's draws: the terrain, the canopy shell and the depth pre-pass. */
   private readonly cutIndexAttr = new BufferAttribute(cutIndex(), 1);
@@ -2130,7 +2118,7 @@ export class TerrainRenderer {
     // The zones' shift must be known to the GPU too, or the meshes stay on the CPU.
     const zoneTable = world?.zoneShift ? (world.zoneShift.table ?? null) : null;
     if (world && this.adoptBuffer && this.usePages && (!world.zoneShift || zoneTable)) {
-      this.pool = new TilePagePool(world.synth.gpu, PAGE_CAPACITY, world.radius);
+      this.pool = new TilePagePool(world.synth.gpu, this.pools.terrainPages, world.radius);
       this.kernel = new TileMeshKernel(world.synth.gpu, this.pool, {
         radius: world.radius,
         reliefScale: world.reliefScale,
@@ -2139,17 +2127,20 @@ export class TerrainRenderer {
       });
       // The finest tiles and those with edits on the GPU, into the shared grid's slots (WP-2.14b).
       if (this.cut && this.useDetailKernel) {
-        this.samplePool = new TileSamplePool(world.synth.gpu, SAMPLE_CAPACITY);
+        this.samplePool = new TileSamplePool(world.synth.gpu, this.pools.terrainSamples);
         this.createDetailKernel();
       }
     }
+    const { terrainPages, terrainSamples } = this.pools;
+    this.pages.budgetBytes = (terrainPages - 2 * BATCH) * PAGE_BYTES;
+    this.sampleTiles.budgetBytes = (terrainSamples - BATCH) * SAMPLE_TILE_BYTES;
     this.freePages = Array.from(
-      { length: this.pool ? PAGE_CAPACITY : 0 },
-      (_, i) => PAGE_CAPACITY - 1 - i,
+      { length: this.pool ? terrainPages : 0 },
+      (_, i) => terrainPages - 1 - i,
     );
     this.freeSamples = Array.from(
-      { length: this.samplePool ? SAMPLE_CAPACITY : 0 },
-      (_, i) => SAMPLE_CAPACITY - 1 - i,
+      { length: this.samplePool ? terrainSamples : 0 },
+      (_, i) => terrainSamples - 1 - i,
     );
     this.visible.clear();
     this.shellsShown.clear();
@@ -3123,7 +3114,10 @@ export class TerrainRenderer {
     const device = world.synth.gpu.device;
     const capacity = Math.max(
       64,
-      Math.min(CUT_SLOTS, Math.floor(device.limits.maxStorageBufferBindingSize / SLOT_BYTES)),
+      Math.min(
+        this.pools.terrainSlots,
+        Math.floor(device.limits.maxStorageBufferBindingSize / SLOT_BYTES),
+      ),
     );
     const pool = device.createBuffer({
       label: 'terrain.slots',
