@@ -183,10 +183,9 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 ## Decisions Needed
 
-- [ ] **Norse mythology** (Niklas, 2026-12-23): the peoples are named (D-916); the monsters, the sundered god and the words for `design.md` wait on `apps/nornir/docs/proposals/norse-mythology.md`, four questions.
-
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **Norse mythology** (Niklas, 2026-12-23): the peoples are named (D-916); the monsters, the sundered god and the words for `design.md` wait on `apps/nornir/docs/proposals/norse-mythology.md`, four questions.
 - [x] **P-049, D-782 to D-797** the engine's publishing to npm and its profiles: D-782 to D-787 decided in Niklas's request of 2026-12-20; D-788 to D-797 accepted as recommended the same day ("Accept and merge"): the internal surface to zero through `Engine` and `openWorld`, the scope `@nickelm` (npm account to confirm), MIT, the packages before the slice. WP-2.136 to WP-2.141 follow WP-2.116.
 - [ ] **D-762** to **D-765** fields and ridge-and-furrow (WP-2.64a, 2026-12-18): the ridges as a lift of the finest drawn level with its twin in the facets, not an edit-stack operator, until the meso band (D-762); the field systems' traditions per interim style and the coarse-slope thresholds (D-763); the lines that split a furlong, their clearances and at most two per cell (D-764); the furlong table's 2.4 km reach and its place in the towns' ground buffer, the terrain's fragment stage being at 16 textures and 8 storage buffers (D-765).
 - [ ] **D-736** to **D-739** the torn mouths (WP-2.133, 2026-12-18): a catch hold let go over its gap and a free end's say only where it is nearest (D-736); the bores' roof, the crown and 2 m from 6 m in (D-737); seed 4's portal beside a hairpin's upper leg, not fixed, options with a retaining wall recommended (D-738); the front kerb a block (D-739). Recommended: as built; D-738 (b) as a small package. The contract's version pin moves to 35 with Niklas's approval (its digests do not move).
