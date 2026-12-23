@@ -23,6 +23,11 @@ export interface ClipMarkers {
   impact?: number;
   /** When an arrow, a spell or a drawn weapon leaves (s). */
   release?: number;
+  /** When a hand takes the next arrow out of the quiver, and when it lies on the string (s). */
+  pick?: number;
+  nock?: number;
+  /** The part that goes round while the action goes on (s): the way in before it, out after it. */
+  hold?: readonly [number, number];
   /** When each foot comes down and leaves the ground (s), in order. */
   footDownL: readonly number[];
   footDownR: readonly number[];
@@ -460,6 +465,60 @@ export function guessImpact(clip: AnimClip, rig: Rig, role: BoneRole = 'handR'):
     z = model.t[bone + 2];
   }
   return at;
+}
+
+/**
+ * Part of a clip as one of its own (s), backward where `reverse` is on: a weapon goes back the way
+ * it came, and one who lies down does what one who gets up did.
+ */
+export function partOf(
+  clip: AnimClip,
+  {
+    from = 0,
+    to = clip.duration,
+    reverse = false,
+  }: { from?: number; to?: number; reverse?: boolean },
+): AnimClip {
+  const first = clamp(Math.round(from * clip.fps), 0, clip.frames - 2);
+  const last = clamp(Math.round(to * clip.fps), first + 1, clip.frames - 1);
+  const frames = last - first + 1;
+  const take = <A extends Float32Array | Uint8Array>(a: A, n: number): A => {
+    const out = a.slice(first * n, (last + 1) * n) as A;
+    if (reverse)
+      for (let f = 0; f < frames; f++)
+        out.set(a.subarray((last - f) * n, (last - f + 1) * n), f * n);
+    return out;
+  };
+  const t0 = first / clip.fps;
+  const duration = (frames - 1) / clip.fps;
+  const when = (t: number) => (reverse ? duration - (t - t0) : t - t0);
+  const at = (t: number | undefined) => (t === undefined ? undefined : clamp(when(t), 0, duration));
+  const within = (ts: readonly number[]) =>
+    ts
+      .map(when)
+      .filter((t) => t >= 0 && t <= duration)
+      .sort((a, b) => a - b);
+  const m = clip.markers;
+  return {
+    ...clip,
+    name: `${clip.name}${reverse ? ' reversed' : ''}${frames < clip.frames ? ` ${first}-${last}` : ''}`,
+    duration,
+    frames,
+    loop: false,
+    rotations: take(clip.rotations, clip.bones * 4),
+    rootT: take(clip.rootT, 3),
+    pelvisT: take(clip.pelvisT, 3),
+    contactL: take(clip.contactL, 1),
+    contactR: take(clip.contactR, 1),
+    markers: {
+      impact: at(m.impact),
+      release: at(m.release),
+      footDownL: within(reverse ? m.footUpL : m.footDownL),
+      footDownR: within(reverse ? m.footUpR : m.footDownR),
+      footUpL: within(reverse ? m.footDownL : m.footUpL),
+      footUpR: within(reverse ? m.footDownR : m.footUpR),
+    },
+  };
 }
 
 /** The rest pose as a clip, for a role no clip fills. */
