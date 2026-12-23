@@ -11,7 +11,7 @@
  * from the dye table, so all of them share one pipeline.
  */
 import { DoubleSide, MeshLambertNodeMaterial, Vector4 } from 'three/webgpu';
-import type { DirectionalLight, Material, Node } from 'three/webgpu';
+import type { DirectionalLight, Material, Node, WebGPURenderer } from 'three/webgpu';
 import {
   atan,
   attribute,
@@ -65,6 +65,7 @@ import type { CharacterAssets } from './assets';
 import { DyeTable, KIND_STEP, KINDS, TEXELS } from './dyes';
 import { ARM, ARM_Y, EDGE_REACH, LEG_X, RING_LEG, RING_STEP } from './rim';
 import { HANGS, HELD_RANK, RANK } from './plan';
+import { CharacterTextures } from './textures';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -95,6 +96,14 @@ export const SURFACE_TUNING = {
    */
   skirt: 0.06,
   cloak: 0.1,
+  /**
+   * The same for what lies on the shoulders, over the sleeves that push up through it with a raised
+   * arm (m). In front it grows from none at the nearer of the two distances from the middle of the
+   * bind pose, so that no collar is drawn over a chin; behind, over the depth of `capeBack`.
+   */
+  cape: 0.034,
+  capeEnds: [0.07, 0.15] as readonly [number, number],
+  capeBack: [-0.01, 0.04] as readonly [number, number],
   skirtEnds: [0.68, 0.94],
   /** A tail lower than this over the ground settles on it (m). */
   tailRoom: 0.2,
@@ -133,23 +142,30 @@ export const SURFACE_TUNING = {
   metal: { sky: 1.4, ground: 0.34, glint: 2.2 },
 } as const;
 
-/** A material for all characters of one host, and the table of their dyes. */
+/** A material for all characters of one host, the table of their dyes and their textures. */
 export interface CharacterSurface {
   readonly material: Material;
   readonly dyes: DyeTable;
+  readonly textures: CharacterTextures;
   dispose(): void;
 }
 
 /**
  * In a plain scene with three's lights (the creator, the proving ground): `sun` is the light that
- * makes the highlights, wherever it is moved to.
+ * makes the highlights, wherever it is moved to. The textures lie with `renderer`; without one
+ * nothing can be drawn (a test).
  */
-export function sceneSurface(assets: CharacterAssets, sun: DirectionalLight): CharacterSurface {
+export function sceneSurface(
+  assets: CharacterAssets,
+  sun: DirectionalLight,
+  renderer: WebGPURenderer | null,
+): CharacterSurface {
   const dyes = new DyeTable();
+  const textures = new CharacterTextures(assets, renderer);
   const toSun = uniform(sun.position.clone().normalize()).onRenderUpdate((_, u) => {
     u.value.copy(sun.position).sub(sun.target.position).normalize();
   });
-  const n = surfaceNodes(assets, dyes, toSun as unknown as V3, SURFACE_TUNING.skin.pale.scene);
+  const n = surfaceNodes(textures, dyes, toSun as unknown as V3, SURFACE_TUNING.skin.pale.scene);
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   material.positionNode = n.position;
   material.castShadowPositionNode = n.cast;
@@ -157,18 +173,24 @@ export function sceneSurface(assets: CharacterAssets, sun: DirectionalLight): Ch
   // The normal is turned to the eye already, and three turns a back face's once more.
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(n.normal, 0)).xyz).mul(faceDirection);
   material.maskNode = n.opacity.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
-  return surfaceOf(material, dyes);
+  return surfaceOf(material, dyes, textures);
 }
 
-/** A surface of a host's material: named, and given back with its dyes. */
-export function surfaceOf(material: Material, dyes: DyeTable): CharacterSurface {
+/** A surface of a host's material: named, and given back with its dyes and textures. */
+export function surfaceOf(
+  material: Material,
+  dyes: DyeTable,
+  textures: CharacterTextures,
+): CharacterSurface {
   material.name = 'Character';
   return {
     material,
     dyes,
+    textures,
     dispose() {
       material.dispose();
       dyes.dispose();
+      textures.dispose();
     },
   };
 }
@@ -190,7 +212,7 @@ const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, flash: 0, hold: 0 };
 
 /** What a character looks like at a point, before the host's light. `toSun` is a unit vector. */
 export function surfaceNodes(
-  assets: CharacterAssets,
+  textures: CharacterTextures,
   dyes: DyeTable,
   toSun: V3,
   pale: number,
@@ -214,8 +236,8 @@ export function surfaceNodes(
   const rest = texel(6).toVar();
   const layer = int(rest.y.div(KIND_STEP));
   const kind = rest.y.sub(float(layer).mul(KIND_STEP)).toVar();
-  const mask = texture(assets.textures.mask, uv()).depth(layer).toVar() as unknown as V4;
-  const relief = texture(assets.textures.surface, uv()).depth(layer).toVar() as unknown as V4;
+  const mask = texture(textures.mask, uv()).depth(layer).toVar() as unknown as V4;
+  const relief = texture(textures.surface, uv()).depth(layer).toVar() as unknown as V4;
 
   const isGear = kind.greaterThan(KINDS.gear - 0.5);
   const isHair = kind.greaterThan(KINDS.hair - 0.5).and(isGear.not());
@@ -482,8 +504,16 @@ export function surfaceNodes(
       .mul(select(worn.greaterThan(RANK.cloak - 0.5), float(T.cloak), float(T.skirt))),
     float(0),
   );
+  const cape = select(
+    worn.greaterThan(RANK.shoulders - 0.5).and(worn.lessThan(RANK.back + 0.5)),
+    max(
+      smoothstep(...T.capeEnds, positionGeometry.x.abs()),
+      smoothstep(...T.capeBack, positionGeometry.z.negate()),
+    ).mul(T.cape),
+    float(0),
+  );
   const rank = select(worn.greaterThan(HELD_RANK - 0.5), who.w, worn);
-  const nearer = normalize(eye.sub(positionLocal)).mul(rank.mul(T.layer).add(skirt));
+  const nearer = normalize(eye.sub(positionLocal)).mul(rank.mul(T.layer).add(skirt).add(cape));
   // A tail and a cloak's hem go with the hips and know no ground: where they bend low they lie on it.
   const tail = positionGeometry.z.lessThan(-0.25).and(positionGeometry.y.lessThan(0.95));
   const low = positionLocal.y

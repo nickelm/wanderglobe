@@ -183,7 +183,13 @@ export const ACTION_CUES: Readonly<Record<string, Cue>> = {
     },
     within: 4,
   },
-  attack: { begin: (p) => tell(p, { type: 'attack', windup: 0.5 }) },
+  attack: {
+    begin(p, from) {
+      // A blow finds the weapon in the hand, as the rules have it (`CombatDrive`).
+      if (from === 'sheathe') p.puppet.drive.drawn = true;
+      tell(p, { type: 'attack', windup: 0.5 });
+    },
+  },
   castStart: { begin: (p) => tell(p, { type: 'castStart' }) },
   castLoop: { through: 'castStart', begin() {}, within: 3 },
   castRelease: { begin: (p) => tell(p, { type: 'castRelease' }) },

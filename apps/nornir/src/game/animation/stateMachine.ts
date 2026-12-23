@@ -313,6 +313,11 @@ export const ANIMATOR_TUNING = {
   swimRate: { min: 0.8, max: 1.6 },
   astern: 1.8,
   recline: 0.85,
+  /**
+   * A swimmer who falls turns on the back (rad) and drifts, its limbs slow, a little deeper (m).
+   * `limp` is how far the arms hang as when it stands: treading water they would reach for the sky.
+   */
+  drift: { recline: 1.4, halflife: 0.38, rate: 0.3, sink: 0.26, limp: 0.7 },
   /** How soon a body that swims or slides has turned into its motion (s, half the way). */
   bodyTurnHalflife: 0.12,
   /** The hips' joint over what the body sits on (m). */
@@ -393,6 +398,18 @@ const GOES_ON: ReadonlySet<LifeAction | Emote | null> = new Set<LifeAction | Emo
 ]);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
 
+const readyClips = (
+  clips: ClipSet,
+): Record<AnimWeaponClass | 'shield' | 'focus', AnimClip | null> => ({
+  unarmed: clips.get('ready.unarmed'),
+  oneHanded: clips.get('ready.oneHanded'),
+  twoHanded: clips.get('ready.twoHanded'),
+  bow: clips.get('ready.bow'),
+  staff: clips.get('ready.staff'),
+  shield: clips.get('ready.shield'),
+  focus: clips.get('ready.focus'),
+});
+
 /** Each class's blows that are not another one's clip. */
 function ownBlows(clips: ClipSet): Record<AnimWeaponClass, readonly AttackVariant[]> {
   const of = (w: AnimWeaponClass): AttackVariant[] => {
@@ -432,7 +449,7 @@ export class CharacterAnimator {
   readonly matrices: Float32Array;
   /** The skin's matrices: `matrices` times the inverse bind matrices. */
   readonly palette: Float32Array;
-  readonly locomotion: Locomotion;
+  locomotion: Locomotion;
   readonly feet: FootIK;
   readonly look: LookAt;
   readonly lean = new Lean();
@@ -502,6 +519,7 @@ export class CharacterAnimator {
   private readonly legs: readonly number[];
 
   private baseClip: AnimClip | null = null;
+  private baseRole: ClipRole | null = null;
   private baseTime = 0;
   private swimTime = 0;
   private swimShare = 0;
@@ -510,6 +528,8 @@ export class CharacterAnimator {
   private slideTime = 0;
   private slideSince = 1;
   private astern = false;
+  /** Fallen in the water: it drifts on it. */
+  private drifts = false;
   private fastest = 0;
   private stunned = false;
   private lastYaw = 0;
@@ -529,7 +549,7 @@ export class CharacterAnimator {
   private holding = false;
   private blocking = false;
   /** The blows of each class that have a clip of their own, the last one struck, and the dice. */
-  private readonly blows: Record<AnimWeaponClass, readonly AttackVariant[]>;
+  private blows: Record<AnimWeaponClass, readonly AttackVariant[]>;
   private lastBlow = 0;
   /** A blow that waits for the one on its way to land: until its own impact (s, −1: none). */
   private nextIn = -1;
@@ -544,11 +564,14 @@ export class CharacterAnimator {
   private posture: Posture = 'sit';
   /** How far a seat is under the one the clip sits on (m). */
   private readonly seated = new Spring();
-  private readonly seatHeight: number;
+  private seatHeight = 0;
   private readonly haft: HaftHold;
   /** The ready stances by class, looked up once: a frame builds no names. */
-  private readonly readyClips: Record<AnimWeaponClass | 'shield' | 'focus', AnimClip | null>;
-  private readonly swimSpeed: number;
+  private readyClips: Record<AnimWeaponClass | 'shield' | 'focus', AnimClip | null>;
+  private swimSpeed = 1.2;
+  /** The clips' version all of that was looked up in, and what the body sits by. */
+  private known: number;
+  private seat: AnimClip | null = null;
   private readonly flinches: Flinch[] = [
     { clip: null, time: 0, weight: 0 },
     { clip: null, time: 0, weight: 0 },
@@ -572,24 +595,15 @@ export class CharacterAnimator {
       clips.locomotion,
       this.proportions.scale * this.proportions.pelvis,
     );
+    // Those who stand side by side do not shift their weight at once.
+    this.locomotion.idleTime = this.updates * 7.3;
     this.feet = new FootIK(rig, this.proportions);
-    this.readyClips = {
-      unarmed: clips.get('ready.unarmed'),
-      oneHanded: clips.get('ready.oneHanded'),
-      twoHanded: clips.get('ready.twoHanded'),
-      bow: clips.get('ready.bow'),
-      staff: clips.get('ready.staff'),
-      shield: clips.get('ready.shield'),
-      focus: clips.get('ready.focus'),
-    };
+    this.readyClips = readyClips(clips);
     this.blows = ownBlows(clips);
+    this.known = clips.version;
+    this.measure();
     this.dice = 1 + (options.stagger ?? 0) * 7919;
-    this.haft = new HaftHold(rig, this.proportions);
-    const seat = clips.get('sit.loop');
-    this.seatHeight = seat ? seatOf(rig, seat) : 0;
-    const swim = clips.get('swim.forward')?.speed;
-    const own = swim ? flatLength(swim.x, swim.z) : 0;
-    this.swimSpeed = own > 0.2 ? own : 1.2;
+    this.haft = new HaftHold(rig, this.proportions, clips.body);
     this.look = new LookAt(rig);
     this.pose = createPose(rig);
     this.layer = createPose(rig);
@@ -606,6 +620,39 @@ export class CharacterAnimator {
       thighR: 0,
     });
     this.arms = createMask(rig, { root: 0, clavicleL: 1, clavicleR: 1 });
+  }
+
+  /** What is read off the clips themselves. */
+  private measure(): void {
+    const { clips, rig } = this;
+    const seat = clips.get('sit.loop');
+    if (seat !== this.seat) this.seatHeight = seat ? seatOf(rig, seat) : 0;
+    this.seat = seat;
+    const swim = clips.get('swim.forward')?.speed;
+    const own = swim ? flatLength(swim.x, swim.z) : 0;
+    this.swimSpeed = own > 0.2 ? own : 1.2;
+  }
+
+  /** Looks everything up again after more clips came. What plays goes on to its end. */
+  private refresh(): void {
+    const { clips, proportions } = this;
+    this.known = clips.version;
+    this.readyClips = readyClips(clips);
+    this.blows = ownBlows(clips);
+    this.measure();
+    const old = this.locomotion.clips;
+    if (old !== clips.locomotion) {
+      this.locomotion = new Locomotion(clips.locomotion, proportions.scale * proportions.pelvis);
+      // Out of the rest pose nothing moves: whoever had no clip at all was not on the screen.
+      if (old.idle === clips.rest) this.inertia.reset();
+      else this.inertia.request(ANIMATOR_TUNING.enter.locomotion);
+    }
+    // One that sits without a clip for it stood until now.
+    if (this.state.base === 'sit' && this.baseRole) {
+      const clip = clips.get(this.baseRole);
+      if (clip !== this.baseClip) this.inertia.request(ANIMATOR_TUNING.enter.sit);
+      this.baseClip = clip;
+    }
   }
 
   /** Sets the level of detail; the pose is evaluated every `divisor` updates. */
@@ -648,6 +695,7 @@ export class CharacterAnimator {
    */
   update(drive: ActorDrive, dt: number): boolean {
     const h = Number.isFinite(dt) && dt > 0 ? dt : 0;
+    if (this.clips.version !== this.known) this.refresh();
     this.impact = this.released = this.touched = false;
     this.advance(drive, h);
     for (let i = 0; i < drive.events.length; i++) this.take(drive.events[i], drive);
@@ -672,6 +720,7 @@ export class CharacterAnimator {
     const from = this.state.base;
     if (from === to || !BASE_TRANSITIONS[from].includes(to)) return false;
     this.state.base = to;
+    this.baseRole = role;
     this.baseClip = role === null ? null : this.clips.get(role);
     this.baseTime = 0;
     this.inertia.request(halflife ?? ANIMATOR_TUNING.enter[to]);
@@ -834,6 +883,12 @@ export class CharacterAnimator {
     this.actionTime = this.windup > 0 ? this.startAt : this.marker;
   }
 
+  /** What cuts a drawing or sheathing short finds in the hands what they will have after it. */
+  private haste(drive: ActorDrive): void {
+    if (this.state.action === 'draw' || this.state.action === 'sheathe')
+      this.weaponInHand = drive.drawn;
+  }
+
   private hand(): AnimWeaponClass {
     return this.weaponInHand ? this.held : 'unarmed';
   }
@@ -869,9 +924,11 @@ export class CharacterAnimator {
       }
       case 'castStart':
         this.rouse();
+        this.haste(drive);
         if (!this.act('castStart', this.cast('start'))) this.act('castStart', this.cast('loop'));
         break;
       case 'castRelease': {
+        this.haste(drive);
         const clip = this.cast('release');
         this.rouse();
         if (!this.act('castRelease', clip) || !clip) {
@@ -894,6 +951,7 @@ export class CharacterAnimator {
         this.blocking = e.on && this.state.base !== 'dead';
         if (e.on) {
           this.rouse();
+          this.haste(drive);
           if (this.state.action !== 'attack' && this.state.action !== 'block') this.raise();
         } else if (this.state.action === 'block') this.stopAction();
         break;
@@ -905,7 +963,8 @@ export class CharacterAnimator {
         break;
       case 'death':
         this.stunned = false;
-        this.go('dead', 'death');
+        if (this.state.base !== 'dead') this.drifts = drive.swimming;
+        this.go('dead', this.drifts ? null : 'death', this.drifts ? 0.25 : undefined);
         break;
       case 'revive':
         if (this.state.base === 'dead') this.go('rise', 'revive');
@@ -1149,7 +1208,13 @@ export class CharacterAnimator {
     const { rig, pose, layer, model, state, proportions, inertia } = this;
     // 1. The base.
     beginBlend(pose, rig);
-    if (state.base === 'swim') {
+    const drifts = this.drifts && state.base === 'dead';
+    if (drifts) {
+      const still = this.clips.get('swim.idle') ?? this.clips.rest;
+      const { rate, limp } = ANIMATOR_TUNING.drift;
+      addClip(pose, rig, still, this.baseTime * rate, 1 - limp);
+      addClip(pose, rig, this.clips.locomotion.idle, this.baseTime, limp);
+    } else if (state.base === 'swim') {
       const still = this.clips.get('swim.idle') ?? this.clips.rest;
       const ahead = this.clips.get('swim.forward') ?? still;
       if (this.swimShare < 1) addClip(pose, rig, still, this.baseTime, 1 - this.swimShare);
@@ -1194,10 +1259,11 @@ export class CharacterAnimator {
       const rise = low - this.lowest();
       for (let i = 0; i < rig.count; i++) if (i !== rig.role.root) model.t[i * 3 + 1] += rise;
     }
-    const held = state.base === 'swim';
+    const held = state.base === 'swim' || drifts;
+    const deep = ANIMATOR_TUNING.floatAt + (drifts ? ANIMATOR_TUNING.drift.sink : 0);
     const up = this.afloat.to(
       held
-        ? Math.max(0, drive.waterline - ANIMATOR_TUNING.floatAt * proportions.scale)
+        ? Math.max(0, drive.waterline - deep * proportions.scale)
         : state.base === 'slide'
           ? ANIMATOR_TUNING.slideLift * proportions.scale
           : 0,
@@ -1218,6 +1284,7 @@ export class CharacterAnimator {
     const own = this.seatHeight * proportions.scale * proportions.pelvis;
     const under = onSeat && state.base !== 'sitUp' && drive.seat !== null ? own - drive.seat : 0;
     const lower = this.seated.to(under, 0.12, dt);
+    this.feet.warp = state.base === 'locomotion' ? this.locomotion.warp : 1;
     if (this.detail === 0 && weight > 2e-3)
       this.feet.solve(
         pose,
@@ -1298,7 +1365,7 @@ export class CharacterAnimator {
     for (let k = 0; k < 4; k++) q[root * 4 + k] = scratch[k];
     this.turnRoot(drive, dt);
     const lies =
-      state.base === 'dead' ||
+      (state.base === 'dead' && !this.drifts) ||
       (SITS[state.base] === true && this.posture !== 'sit' && state.base !== 'sitUp');
     const lie = this.lie.to(lies && drive.onGround ? 1 : 0, 0.15, dt);
     if (lie > 1e-3 && drive.probe && this.detail === 0) {
@@ -1385,7 +1452,10 @@ export class CharacterAnimator {
     const want = turned && goes ? Math.atan2(motion.right, motion.forward) : 0;
     if (!(turned && !goes && slides))
       aimed.to(aimed.value + wrapAngle(want - aimed.value), T.bodyTurnHalflife, dt);
-    const back = this.reclined.to(this.astern ? T.recline : 0, 0.2, dt);
+    const drifts = this.drifts && state.base === 'dead';
+    const back = drifts
+      ? this.reclined.to(T.drift.recline, T.drift.halflife, dt)
+      : this.reclined.to(this.astern ? T.recline : 0, 0.2, dt);
     // Down the way it slides: from under the hips to under the feet.
     const fall = slides && goes ? this.fallAhead(drive, want) : 0;
     const nx = this.slopeX.to(-Math.sin(want) * fall, 0.07, dt);

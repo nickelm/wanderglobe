@@ -1,6 +1,6 @@
 /**
  * The one file of clips (P-051): the library's clips Nornir uses, cut, joined and closed, and
- * those made in code, with their keys thinned and written as `clips.glb` without a mesh. The
+ * those made in code, with their keys thinned and written as GLBs without a mesh. The
  * file's nodes are the animation library's own skeleton in its rest pose, which `buildClip`
  * needs (`from`) to lay the clips on another rig.
  */
@@ -61,7 +61,7 @@ const TAKEN = [
 /** Clips that loop and whose names do not say so. */
 const LOOPS = new Set<string>();
 
-/** Everything `clips.glb` holds, on the library's rig, in the file's order. */
+/** Every clip, on the library's rig, in the file's order. */
 export function collectClips(lib: Library): DenseClip[] {
   const { rig } = lib;
   const get = (name: string): DenseClip => {
@@ -326,7 +326,7 @@ const STEP_T = 1 / 16384;
 
 export interface BuiltClips {
   glb: Uint8Array;
-  records: ClipRecord[];
+  records: Omit<ClipRecord, 'file'>[];
   /** Keys kept and frames there were, by clip. */
   keys: Map<string, readonly [number, number]>;
 }

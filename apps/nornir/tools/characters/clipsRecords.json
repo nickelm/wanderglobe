@@ -430,6 +430,18 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
+      "name": "Idle_Calm",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Idle_Calm_Shift",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
       "name": "Wave",
       "loop": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
@@ -563,7 +575,9 @@
     }
   ],
   "clipTable": {
-    "locomotion.idle": { "clip": "Idle_Loop" },
+    "locomotion.idle": { "clip": "Idle_Calm" },
+    "locomotion.idleShift": { "clip": "Idle_Calm_Shift" },
+    "locomotion.alert": { "clip": "Idle_Loop" },
     "locomotion.walk.forward": { "clip": "Walk_Loop" },
     "locomotion.walk.back": { "clip": "Walk_Back" },
     "locomotion.walk.left": { "clip": "Walk_Left" },
@@ -685,5 +699,185 @@
     "emote.shrug": { "clip": "Shrug" },
     "emote.no": { "clip": "No" },
     "emote.laugh": { "clip": "Laugh" }
+  },
+  "peopleClips": {
+    "troll": {
+      "clips": [
+        {
+          "name": "Troll_TwoHanded_Ready",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_TwoHanded_Cut",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Sword_Cut",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_TwoHanded_Sweep",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Sword_Sweep",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_TwoHanded_Chop",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Sword_Chop",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_TwoHanded_Block",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Ready",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Swing",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Shove",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Fell",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Block",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Cast_Enter",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Cast_Loop",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Staff_Cast_Release",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Sword_Cast_Enter",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Sword_Cast_Loop",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Sword_Cast_Release",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Bow_Cast_Enter",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Bow_Cast_Loop",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Bow_Cast_Release",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Draw_Back",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Draw_Staff",
+          "loop": false,
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Draw_Hip",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        }
+      ],
+      "table": {
+        "attack.oneHanded.1": { "clip": "Troll_Sword_Cut", "impact": 0.8 },
+        "attack.oneHanded.2": { "clip": "Troll_Sword_Sweep", "impact": 0.8 },
+        "attack.oneHanded.3": { "clip": "Troll_Sword_Chop", "impact": 0.85 },
+        "draw.oneHanded": { "clip": "Troll_Draw_Hip", "release": 0.45 },
+        "sheathe.oneHanded": { "clip": "Troll_Draw_Hip", "reverse": true, "release": 1.05 },
+        "cast.bow.start": { "clip": "Troll_Bow_Cast_Enter" },
+        "cast.bow.loop": { "clip": "Troll_Bow_Cast_Loop" },
+        "cast.bow.release": { "clip": "Troll_Bow_Cast_Release", "release": 0.2 },
+        "ready.twoHanded": { "clip": "Troll_TwoHanded_Ready" },
+        "attack.twoHanded.1": { "clip": "Troll_TwoHanded_Cut", "impact": 0.8 },
+        "attack.twoHanded.2": { "clip": "Troll_TwoHanded_Sweep", "impact": 0.8 },
+        "attack.twoHanded.3": { "clip": "Troll_TwoHanded_Chop", "impact": 0.85 },
+        "block.twoHanded": { "clip": "Troll_TwoHanded_Block" },
+        "draw.twoHanded": { "clip": "Troll_Draw_Back", "release": 0.55 },
+        "sheathe.twoHanded": { "clip": "Troll_Draw_Back", "reverse": true, "release": 1.15 },
+        "ready.staff": { "clip": "Troll_Staff_Ready" },
+        "attack.staff.1": { "clip": "Troll_Staff_Swing", "impact": 0.78 },
+        "attack.staff.2": { "clip": "Troll_Staff_Shove", "impact": 0.74 },
+        "attack.staff.3": { "clip": "Troll_Staff_Fell", "impact": 0.84 },
+        "block.staff": { "clip": "Troll_Staff_Block" },
+        "draw.staff": { "clip": "Troll_Draw_Staff", "release": 0.55 },
+        "sheathe.staff": { "clip": "Troll_Draw_Staff", "reverse": true, "release": 1.15 },
+        "cast.staff.start": { "clip": "Troll_Staff_Cast_Enter" },
+        "cast.staff.loop": { "clip": "Troll_Staff_Cast_Loop" },
+        "cast.staff.release": { "clip": "Troll_Staff_Cast_Release", "release": 0.2 },
+        "cast.blade.start": { "clip": "Troll_Sword_Cast_Enter" },
+        "cast.blade.loop": { "clip": "Troll_Sword_Cast_Loop" },
+        "cast.blade.release": { "clip": "Troll_Sword_Cast_Release", "release": 0.2 }
+      }
+    }
   }
 }

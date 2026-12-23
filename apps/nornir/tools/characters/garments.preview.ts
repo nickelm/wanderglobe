@@ -11,11 +11,11 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { createRig } from '../../src/game/animation';
 import { BODY_FRAMES } from '../../src/game/character/peoples';
-import type { SkinnedMesh } from '../../src/game/character/manifest';
 import type { Part } from '../../src/game/items';
 import { makeGarments } from './garmentParts';
 import { channelsOfGarment } from './garmentSpec';
 import { keptRigs } from './rig';
+import type { SkinnedRecord } from './files';
 import { meshesOf, readSkinnedGlb, writeSkinnedGlb } from './skinGlb';
 import { triangleCount } from './skinMesh';
 
@@ -24,7 +24,7 @@ const OUT = join(import.meta.dirname, '../out/characters');
 it('makes the garments', async () => {
   const rigs = keptRigs();
   const only = process.env.ONLY?.split(',');
-  const skinned: SkinnedMesh[] = [];
+  const skinned: SkinnedRecord[] = [];
   const parts: Part[] = [];
   for (const frame of BODY_FRAMES) {
     const rig = createRig(rigs[frame]);

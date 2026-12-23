@@ -213,6 +213,16 @@ export function checkClipping(
     const most = rank[t] >= RANK.cloak ? T.cloak : T.skirt;
     return most * (1 - smooth(T.skirtEnds[0], T.skirtEnds[1], heightOf(t)));
   };
+  const capeOf = (t: number) => {
+    if (rank[t] < RANK.shoulders || rank[t] > RANK.back) return 0;
+    let out = 0;
+    let behind = 0;
+    for (let k = 0; k < 3; k++) {
+      out += Math.abs(built.position[index[t * 3 + k] * 3]) / 3;
+      behind -= built.position[index[t * 3 + k] * 3 + 2] / 3;
+    }
+    return T.cape * Math.max(smooth(...T.capeEnds, out), smooth(...T.capeBack, behind));
+  };
   // Past the rig's own bones lie the entries a cloak swings on.
   const boneOf = (t: number) => (rig.names[strongest[index[t * 3]]] ?? 'thigh').toLowerCase();
   const from: number[] = [];
@@ -280,7 +290,8 @@ export function checkClipping(
       shares.push(a, b, c);
       cover.push(row[o]);
       loose.push(freely[o]);
-      hidden.push((rank[o] - rank[t]) * T.layer + Math.max(0, skirtOf(o) - skirtOf(t)));
+      const cape = Math.max(0, capeOf(o) - capeOf(t));
+      hidden.push((rank[o] - rank[t]) * T.layer + Math.max(0, skirtOf(o) - skirtOf(t)) + cape);
       area.push(extent / places.length);
     }
   }

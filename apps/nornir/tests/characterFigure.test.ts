@@ -2,20 +2,16 @@
  * The drawn character without a GPU (P-051): the plan, the merged mesh and the figure's life,
  * on the committed files.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { BufferGeometry, MeshBasicNodeMaterial } from 'three/webgpu';
+import { BufferGeometry } from 'three/webgpu';
 import type { EventDispatcher, SkinnedMesh } from 'three/webgpu';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
-import { assembleAssets } from '../src/app/character/assets';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { bodyProportions, carriageOf } from '../src/app/character/carriage';
 import { DyeTable, linear, ROWS, TEXELS } from '../src/app/character/dyes';
 import { CharacterFigure, FIGURE_TUNING } from '../src/app/character/figure';
 import { EDGE_REACH, rimOf } from '../src/app/character/rim';
 import type { MeshLibrary } from '../src/app/character/library';
-import { loadFiles } from '../src/app/character/load';
 import type { CharacterSurface } from '../src/app/character/material';
 import { buildCharacter } from '../src/app/character/merge';
 import {
@@ -41,8 +37,8 @@ import {
   setDrawn,
 } from '../src/game/items';
 import type { ArmorWeight, Equipment, WeaponClass } from '../src/game/items';
+import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
-const FILES = join(import.meta.dirname, '../assets/characters');
 const SEED = 1983;
 
 let assets: CharacterAssets;
@@ -50,21 +46,15 @@ let library: MeshLibrary;
 let builds = 0;
 
 beforeAll(async () => {
-  const files = await loadFiles(
-    {
-      async read(path) {
-        return Uint8Array.from(await readFile(join(FILES, path))).buffer;
-      },
-      // The textures are looked at in the renders; here they are only counted.
-      decode: (_file, size) => Promise.resolve(new Uint8Array(size * size * 4)),
+  const open = await loadForChecks();
+  library = open.library;
+  assets = {
+    ...open.assets,
+    build(plan) {
+      builds++;
+      return open.assets.build(plan);
     },
-    { mask: 4, surface: 4 },
-  );
-  library = files.library;
-  assets = assembleAssets(files.loaded, 0, (plan) => {
-    builds++;
-    return Promise.resolve(buildCharacter(plan, library));
-  });
+  };
 }, 60_000);
 
 function someone(people: string, frame: 'masculine' | 'feminine', key = 'a'): Appearance {
@@ -271,7 +261,7 @@ describe('the color table', () => {
   it('writes one row and leaves its neighbors alone', () => {
     const t = new DyeTable();
     const { dyes } = plan(someone('hill', 'masculine'));
-    t.write(3, dyes);
+    t.write(3, dyes, () => 0);
     const data = t.texture.image.data as Uint16Array;
     const row = MAX_PIECES * TEXELS * 4;
     expect(data.subarray(0, 3 * row).every((v) => v === 0)).toBe(true);
@@ -283,11 +273,7 @@ describe('the color table', () => {
 });
 
 describe('the figure', () => {
-  const surface = (): CharacterSurface => ({
-    material: new MeshBasicNodeMaterial(),
-    dyes: new DyeTable(),
-    dispose() {},
-  });
+  const surface = () => bareSurface(assets);
   const meshOf = (f: CharacterFigure) => f.object.children[0] as SkinnedMesh;
   const spare = (s: CharacterSurface) => {
     const row = s.dyes.take();

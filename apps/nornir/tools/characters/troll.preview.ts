@@ -10,7 +10,7 @@ import { createRig } from '../../src/game/animation';
 import type { CharacterManifest } from '../../src/game/character/manifest';
 import { BODY_FRAMES } from '../../src/game/character/peoples';
 import { makeBeard } from './beard';
-import { meshesOf, readSkinnedGlb, writeSkinnedGlb } from './skinGlb';
+import { readFrame, writeSkinnedGlb } from './skinGlb';
 import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_VEST, writeTrollImages } from './troll/parts';
 
 const OUT = join(import.meta.dirname, '../out/characters');
@@ -21,7 +21,7 @@ it('makes the troll', async () => {
   const manifest = JSON.parse(
     readFileSync(join(ASSETS, 'manifest.json'), 'utf8'),
   ) as CharacterManifest;
-  const packed = meshesOf(await readSkinnedGlb(join(ASSETS, manifest.files.skinned[TROLL_FRAME])));
+  const packed = await readFrame(manifest, TROLL_FRAME);
   const { source } = manifest.skinned.find((m) => m.id === `eyes.${TROLL_FRAME}`)!;
   const rig = createRig(manifest.rigs[TROLL_FRAME]);
   const troll = await makeTroll(rig, packed.get(`eyes.${TROLL_FRAME}`)!, source, console.log);

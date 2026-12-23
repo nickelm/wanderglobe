@@ -3,10 +3,10 @@
  * Writes `tools/out/characters/checks.md`, a JSON of each part beside it, and pictures of the
  * worst places. `tests/characterChecks.test.ts` runs short versions with bounds.
  *
- * Env: CHECKS=skeletons,feet,outfits,pairs,states,costs for some; the report keeps what earlier
+ * Env: CHECKS=skeletons,feet,held,outfits,pairs,states,costs for some; the report keeps what earlier
  * runs left. OUTFITS (48), POSES a clip (2), SHARE of the poses each outfit takes (0.5),
- * PICTURES (6; 0 for none, which needs no GPU), TAG for
- * another folder.
+ * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, TAG for another
+ * folder.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
@@ -15,12 +15,13 @@ import { beforeAll, describe, it } from 'vitest';
 import type { CharacterAssets } from '../../src/app/character/assets';
 import type { MeshLibrary } from '../../src/app/character/library';
 import { CLIP_ROLES } from '../../src/game/animation';
-import { BODY_FRAMES } from '../../src/game/character/peoples';
+import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
 import { checkClothes, posesOf } from './checksClothes';
 import type { ClothesCheck } from './checksClothes';
-import { timeCosts, triangleCosts } from './checksCost';
+import { textureCosts, timeCosts, triangleCosts } from './checksCost';
 import { drawShots } from './checksDraw';
 import { clipSlides, moveSlides } from './checksFeet';
+import { allHeld } from './checksHeld';
 import { assetSizes, checkSkeletons } from './checksFiles';
 import { loadForChecks } from './checksLoad';
 import { touchingPairs, wholeOutfits } from './checksOutfits';
@@ -31,7 +32,7 @@ import { openAssets } from './figureStage';
 
 const env = process.env;
 const OUT = join(import.meta.dirname, '../out/characters', env.TAG ?? '');
-const PARTS = ['skeletons', 'feet', 'outfits', 'pairs', 'states', 'costs'] as const;
+const PARTS = ['skeletons', 'feet', 'held', 'outfits', 'pairs', 'states', 'costs'] as const;
 const PICTURES = Number(env.PICTURES ?? 6);
 const wanted = new Set(env.CHECKS?.split(',') ?? PARTS);
 const file = (part: string) => join(OUT, `checks-${part}.json`);
@@ -81,6 +82,10 @@ describe('the characters', () => {
   it.runIf(wanted.has('feet'))('feet', () => {
     save('feet', { clips: clipSlides(assets), moves: moveSlides(assets) });
   });
+  it.runIf(wanted.has('held'))('held', async () => {
+    const peoples = PEOPLES.filter((p) => env.PEOPLE?.split(',').includes(p.id) ?? true);
+    save('held', await allHeld(assets, library, peoples));
+  });
   it.runIf(wanted.has('states'))('states', () => {
     save(
       'states',
@@ -93,14 +98,11 @@ describe('the characters', () => {
   });
   it.runIf(wanted.has('costs'))('costs', async () => {
     const outfits = wholeOutfits(60, assets.catalog, assets.available);
-    const sets = assets.wardrobe.manifest.textures.length;
-    // Four bytes a texel and a third more for the smaller copies.
-    const bytes = (size: number) => (sets * 2 * size * size * 4 * 4) / 3;
     save('costs', {
       triangles: triangleCosts(assets, library, outfits),
       time: await timeCosts(assets, outfits.slice(0, 31)),
       sizes: await assetSizes(),
-      textures: { sets, bytes: { 'at 512 px': bytes(512), 'at 1024 px': bytes(1024) } },
+      textures: textureCosts(assets, outfits.slice(0, 31)),
     });
   });
   it.runIf(wanted.has('outfits'))('outfits', async () => {

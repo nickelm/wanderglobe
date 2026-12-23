@@ -181,6 +181,23 @@ export class CreatorState {
     this.take({ ...this.now, look }, gesture);
   }
 
+  /** The character as a change of the state would leave it; the state stays as it is. */
+  tried(change: () => void): PlayerCharacter {
+    const { now, gesture, picked, pickedSet } = this;
+    const [back, ahead, untouched] = [[...this.back], [...this.ahead], [...this.untouched]];
+    this.picked = { ...picked };
+    try {
+      change();
+      return this.character;
+    } finally {
+      Object.assign(this, { now, gesture, picked, pickedSet });
+      this.back.splice(0, Infinity, ...back);
+      this.ahead.splice(0, Infinity, ...ahead);
+      this.untouched.clear();
+      for (const key of untouched) this.untouched.add(key);
+    }
+  }
+
   /** The other body, without the beard; it is back on the way back. */
   setFrame(frame: BodyFrame): void {
     this.change(

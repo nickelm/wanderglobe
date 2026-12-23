@@ -1,6 +1,6 @@
 # P-052: Epic terrain: big forms with a cause
 
-Status: open
+Status: in build order (accepted 2026-12-23, D-960 to D-966; WP-2.155 to WP-2.157, WP-2.72, WP-2.73, WP-2.38)
 Date: 2026-12-23
 Origin: Niklas, at WP-2.15a's sign-off, 2026-12-23: "organic means it should look natural (or larger than life). Remember to go for epic and spectacular terrain with high interest per square unit" (D-959); before it, D-406, "spectacular over realistic"
 Phase: 2, closing, on the world track
@@ -154,4 +154,4 @@ Along the roads, by seed:
 
 ## Decision
 
-Open.
+Accepted 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Decisions a to g hold as D-960 to D-966.

@@ -3,7 +3,11 @@
  * (`tools/characters/`) writes and the page loads. Plain data, headless. After this file nothing
  * asks whether a part came from a pack, from a spec in code or from someone's own model.
  *
- * Files. `rig` and the skinned meshes come once per body frame, all in one bind pose: the
+ * Files. Each mesh and clip says which of `files` holds it, so that a page fetches what it shows
+ * (`tools/characters/files.ts` splits them up). They are GLBs, gzipped (`.glbz`), and their names
+ * and the textures' carry a digest of what is in them: another content is another file.
+ *
+ * `rigs` and the skinned meshes come once per body frame, all in one bind pose: the
  * animation library's own rest rotations with the frame's bone lengths, +y up, +z forward, +x to
  * the character's left, meters. A mesh is a node of its GLB named by its id, its coarser levels
  * `<id>.lod1` and `<id>.lod2`. Skinned vertices carry POSITION, NORMAL, TEXCOORD_0, JOINTS_0 and
@@ -28,7 +32,7 @@ import type { Part, DyeChannel } from '../items';
 import type { ClipTable, RigData } from '../animation';
 import type { BodyFrame } from './peoples';
 
-export const MANIFEST_VERSION = 1;
+export const MANIFEST_VERSION = 2;
 
 /** Where a mesh, a clip or a texture came from: a pack of THIRD_PARTY.md, or our own work. */
 export interface AssetSource {
@@ -57,6 +61,8 @@ export interface TextureSet {
 export interface SkinnedMesh {
   id: string;
   frame: BodyFrame;
+  /** Its file, a key of `CharacterManifest.files`; the same on a rigid mesh and a clip. */
+  file: string;
   /** `body`, `eyes`, `brows`, `hair`, `facialHair`, `gear` or `extra` (a people's own part). */
   kind: 'body' | 'eyes' | 'brows' | 'hair' | 'facialHair' | 'gear' | 'extra';
   /** What an item or an appearance calls it: the catalog part's id or the hair style's id. */
@@ -78,6 +84,7 @@ export interface SkinnedMesh {
  */
 export interface RigidMesh {
   id: string;
+  file: string;
   part: string;
   texture: string;
   triangles: readonly number[];
@@ -106,6 +113,7 @@ export interface SocketFrame {
 
 export interface ClipRecord {
   name: string;
+  file: string;
   loop: boolean;
   /** Speed over the ground where the source says it (m/s), x left and z forward. */
   speed?: { x: number; z: number };
@@ -114,10 +122,30 @@ export interface ClipRecord {
   source: AssetSource;
 }
 
+/** What one people plays in the place of `clipTable`'s: its body is too far from a person's. */
+export interface PeopleClips {
+  /** Made on the people's own body, on the rig of its frame. */
+  clips: readonly ClipRecord[];
+  table: ClipTable;
+}
+
+/**
+ * What is read off a frame's bare body in the bind pose, so that a garment can be laid on it and a
+ * figure measured before the body itself is there.
+ */
+export interface BodyLines {
+  /** The top of the head (m). */
+  crown: number;
+  /** By BODY_REGIONS: how far from the middle and how low each region begins (m). */
+  side: readonly number[];
+  low: readonly number[];
+}
+
 export interface CharacterManifest {
   v: typeof MANIFEST_VERSION;
-  /** GLB paths under the assets folder. */
-  files: { skinned: Record<BodyFrame, string>; rigid: string; clips: string };
+  /** The meshes' and the clips' files by name: paths under the assets folder. */
+  files: Readonly<Record<string, string>>;
+  bodies: Record<BodyFrame, BodyLines>;
   rigs: Record<BodyFrame, RigData>;
   sockets: Record<BodyFrame, Record<string, SocketFrame>>;
   textures: readonly TextureSet[];
@@ -125,6 +153,8 @@ export interface CharacterManifest {
   rigid: readonly RigidMesh[];
   clips: readonly ClipRecord[];
   clipTable: ClipTable;
+  /** By a people's id. */
+  peopleClips: Readonly<Record<string, PeopleClips>>;
   /** The item catalog's parts (`partCatalog`). */
   parts: readonly Part[];
 }

@@ -1,0 +1,236 @@
+/**
+ * How bodies that are not the clips' own stand and move (P-051), on the committed files: the troll
+ * with its long weapons, short legs on a slope, everyone at ease, and who falls in the water.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { CharacterAssets, CharacterFrame } from '../src/app/character/assets';
+import { bodyProportions, carriageOf } from '../src/app/character/carriage';
+import type { MeshLibrary } from '../src/app/character/library';
+import { CharacterAnimator, createDrive } from '../src/game/animation';
+import type { ActorDrive, ClipSet } from '../src/game/animation';
+import { defaultAppearance } from '../src/game/character/appearance';
+import type { Appearance } from '../src/game/character/appearance';
+import { PEOPLES, peopleById } from '../src/game/character/peoples';
+import type { People } from '../src/game/character/peoples';
+import { checkClothes } from '../tools/characters/checksClothes';
+import { heldDepths } from '../tools/characters/checksHeld';
+import { loadForChecks } from '../tools/characters/checksLoad';
+import { touchingPairs } from '../tools/characters/checksOutfits';
+
+const DT = 1 / 60;
+/** The clips a body plays: its people's own, or everyone's. */
+const clipsFor = (f: CharacterFrame, a: Appearance): ClipSet => f.own[a.people] ?? f.clips;
+let assets: CharacterAssets;
+let library: MeshLibrary;
+beforeAll(async () => {
+  ({ assets, library } = await loadForChecks());
+}, 60_000);
+
+/** A people's body on ground that rises by these much a meter to its left and ahead. */
+function body(people: People, slope: readonly [number, number] = [0, 0]) {
+  const a = defaultAppearance(people, assets.available);
+  const frame = assets.frames[a.body.frame];
+  const set = clipsFor(frame, a);
+  const actor = new CharacterAnimator(set, {
+    proportions: bodyProportions(frame.rig, a, people, frame.measures),
+    carriage: carriageOf(frame.rig, people) ?? undefined,
+  });
+  const drive = createDrive();
+  const [x0, z0] = slope;
+  const l = Math.hypot(1, x0, z0);
+  drive.probe = (x, z, o) => {
+    o.height = x * x0 + z * z0;
+    [o.nx, o.ny, o.nz] = [-x0 / l, 1 / l, -z0 / l];
+    return true;
+  };
+  const run = (s: number, each?: () => void) => {
+    for (let k = 0; k < Math.round(s / DT); k++) {
+      actor.update(drive, DT);
+      each?.();
+    }
+  };
+  return { actor, drive, run };
+}
+
+const at = (a: CharacterAnimator, bone: number): number[] =>
+  [0, 1, 2].map((k) => a.model.t[bone * 3 + k]);
+const angle = (a: number[], b: number[], c: number[]): number => {
+  const [u, v] = [b.map((x, k) => x - a[k]), c.map((x, k) => x - b[k])];
+  const dot = u.reduce((s, x, k) => s + x * v[k], 0);
+  return (Math.acos(dot / Math.hypot(...u) / Math.hypot(...v)) * 180) / Math.PI;
+};
+/** How far each knee is bent (degrees). */
+const knees = (a: CharacterAnimator): number[] =>
+  (['L', 'R'] as const).map((s) => {
+    const { thigh, calf, foot } = a.rig.legs[s];
+    return angle(at(a, thigh), at(a, calf), at(a, foot));
+  });
+
+describe('a troll', () => {
+  it('keeps a long haft and a long blade out of its belly', async () => {
+    const troll = peopleById('troll')!;
+    for (const weapon of ['staff', 'twoHanded'] as const)
+      for (const h of await heldDepths(assets, library, troll, weapon))
+        expect(h.depth, `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`).toBeLessThan(
+          0.045,
+        );
+  }, 120_000);
+
+  it('has blows of its own, which take longer to end than a person’s', () => {
+    const own = (id: string) => {
+      const a = defaultAppearance(peopleById(id)!, assets.available);
+      return clipsFor(assets.frames[a.body.frame], a);
+    };
+    for (const role of ['attack.twoHanded.1', 'attack.staff.1', 'attack.oneHanded.1'] as const) {
+      const [mine, theirs] = [own('troll').get(role)!, own('hill').get(role)!];
+      expect(mine.name).toMatch(/^Troll_/);
+      expect(theirs.name).not.toMatch(/^Troll_/);
+      const after = (c: typeof mine) => c.duration - (c.markers.impact ?? 0);
+      expect(after(mine), role).toBeGreaterThan(1.15 * after(theirs));
+      // Another blow follows in 2.4 s at the soonest, 0.35 s of them its wind-up.
+      expect(after(mine), role).toBeLessThan(2.05);
+    }
+  });
+});
+
+describe('at ease', () => {
+  const fist = (a: CharacterAnimator): number => {
+    const [hand, tip] = ['hand_l', 'middle_03_l'].map((n) => a.rig.names.indexOf(n));
+    const d = at(a, tip).map((v, k) => v - at(a, hand)[k]);
+    return Math.hypot(...d);
+  };
+  const apart = (a: CharacterAnimator): number => {
+    const [l, r] = [at(a, a.rig.legs.L.foot), at(a, a.rig.legs.R.foot)];
+    return Math.hypot(l[0] - r[0], l[2] - r[2]);
+  };
+
+  it('stands with open hands and its feet under it, and on guard in a fight', () => {
+    for (const p of PEOPLES) {
+      const { actor, drive, run } = body(p);
+      run(3);
+      const [open, near] = [fist(actor), apart(actor)];
+      drive.stance = 'combat';
+      run(3);
+      expect(open, p.id).toBeGreaterThan(1.12 * fist(actor));
+      expect(near, p.id).toBeLessThan(0.8 * apart(actor));
+      drive.stance = 'relaxed' as ActorDrive['stance'];
+      run(4);
+      expect(apart(actor), p.id).toBeLessThan(1.15 * near);
+    }
+  });
+
+  it('puts its weight on the other leg now and then, slowly, with its feet where they are', () => {
+    const { actor, run } = body(PEOPLES[0]);
+    run(1);
+    const pelvis = actor.rig.role.pelvis;
+    const feet = [actor.rig.legs.L.foot, actor.rig.legs.R.foot];
+    const [first, was] = [feet.map((f) => at(actor, f)), at(actor, pelvis)];
+    const side: number[] = [];
+    let quick = 0;
+    run(60, () => {
+      const now = at(actor, pelvis);
+      quick = Math.max(quick, Math.hypot(...now.map((v, k) => v - was[k])) / DT);
+      now.forEach((v, k) => (was[k] = v));
+      side.push(now[0]);
+      feet.forEach((f, k) =>
+        expect(Math.hypot(...at(actor, f).map((v, c) => v - first[k][c]))).toBeLessThan(0.02),
+      );
+    });
+    expect(Math.max(...side) - Math.min(...side)).toBeGreaterThan(0.05);
+    expect(quick).toBeLessThan(0.16);
+    // Over and back more than once in a minute.
+    const mid = (Math.max(...side) + Math.min(...side)) / 2;
+    let over = 0;
+    side.forEach((x, k) => (over += k > 0 && x > mid !== side[k - 1] > mid ? 1 : 0));
+    expect(over).toBeGreaterThanOrEqual(3);
+    expect(over).toBeLessThan(12);
+  });
+
+  it('steps from one stance into the other, a foot at a time', () => {
+    const { actor, drive, run } = body(PEOPLES[0]);
+    run(1);
+    drive.stance = 'combat';
+    const { L, R } = actor.rig.legs;
+    const low = [L.foot, R.foot].map((f) => at(actor, f)[1]);
+    const last = [L.foot, R.foot].map((f) => at(actor, f));
+    let dragged = 0;
+    run(3, () =>
+      [L.foot, R.foot].forEach((f, k) => {
+        const now = at(actor, f);
+        const way = Math.hypot(now[0] - last[k][0], now[2] - last[k][2]);
+        if (now[1] < low[k] + 0.004) dragged += way;
+        last[k] = now;
+      }),
+    );
+    // Dragged all the way it is 0.31 m.
+    expect(dragged).toBeLessThan(0.12);
+  });
+});
+
+describe('short legs', () => {
+  it('stand on a slope without a deep crouch', () => {
+    for (const id of ['lowland', 'hill', 'forest', 'river', 'troll'])
+      for (const slope of [
+        [0, 0.47],
+        [0, 0.84],
+        [0.84, 0],
+        [-0.84, 0],
+      ] as const) {
+        const { actor, run } = body(peopleById(id)!, slope);
+        run(3);
+        expect(Math.max(...knees(actor)), `${id} on ${slope.join()}`).toBeLessThan(80);
+        // And stand they do: each sole is on the ground under it.
+        for (const s of ['L', 'R'] as const) {
+          const [x, y, z] = at(actor, actor.rig.legs[s].ball);
+          expect(y - x * slope[0] - z * slope[1], `${id}, ${s}`).toBeLessThan(0.09);
+        }
+      }
+  });
+});
+
+describe('who falls in the water', () => {
+  it('turns on the back and floats, whatever the size', () => {
+    for (const p of PEOPLES) {
+      const { actor, drive, run } = body(p);
+      drive.swimming = true;
+      drive.onGround = false;
+      drive.waterline = 1.3 * (p.id === 'troll' ? 1.6 : 1);
+      run(1.5);
+      drive.events.push({ type: 'death' });
+      run(2.2);
+      expect(actor.state.base).toBe('dead');
+      const { head, pelvis } = actor.rig.role;
+      const [h, hips] = [at(actor, head), at(actor, pelvis)];
+      const foot = at(actor, actor.rig.legs.L.foot);
+      // Level, and near the surface, not on the bed.
+      expect(Math.abs(h[1] - hips[1]), p.id).toBeLessThan(0.4 * Math.abs(h[2] - hips[2]));
+      for (const y of [h[1], hips[1], foot[1]]) {
+        expect(y, p.id).toBeGreaterThan(0.6 * drive.waterline);
+        expect(y, p.id).toBeLessThan(1.25 * drive.waterline);
+      }
+      // On land it falls as before, though it swam before that.
+      drive.events.push({ type: 'revive' });
+      drive.swimming = false;
+      drive.onGround = true;
+      run(4);
+      drive.events.push({ type: 'death' });
+      run(3);
+      expect(at(actor, pelvis)[1], p.id).toBeLessThan(0.35 * (p.id === 'troll' ? 1.8 : 1));
+    }
+  });
+});
+
+describe('a mantle', () => {
+  it('hides the coat under it, with an arm raised too', () => {
+    const over = touchingPairs(assets.catalog.parts, assets.available, 'masculine', 1).filter((o) =>
+      /(cuirass|robe|tunic|jerkin|hauberk) \+ nornir\.mantle/.test(o.key),
+    );
+    expect(over).toHaveLength(5);
+    const { outfits } = checkClothes(assets, library, over, { most: 1, share: 1 / 4 });
+    // Square meters over a mean pose, and in the worst.
+    for (const o of outfits) {
+      expect(o.mean, o.key).toBeLessThan(0.0015);
+      expect(o.worst, `${o.key}, ${o.clip}`).toBeLessThan(0.015);
+    }
+  }, 60_000);
+});

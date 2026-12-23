@@ -31,7 +31,7 @@ const parts: Part[] = library.parts.map((p) => {
     channels: DYE_CHANNELS.filter((c) => own.has(c)),
   };
 });
-const rigid: RigidMesh[] = built.map((b) => ({
+const rigid: Omit<RigidMesh, 'file'>[] = built.map((b) => ({
   id: b.id,
   part: b.spec.id,
   texture: 'nornir',

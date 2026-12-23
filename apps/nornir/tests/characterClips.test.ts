@@ -1,8 +1,8 @@
 /**
- * The committed `clips.glb` as the pose core plays it (P-051), on both canonical rigs: every role
+ * The committed clips as the pose core plays it (P-051), on both canonical rigs: every role
  * filled, loops that close, feet that stand, and hands that stay on a haft.
  */
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -23,15 +23,16 @@ import type { AnimClip, ClipTable, ModelPose, Rig } from '../src/game/animation'
 import { rotate } from '../src/game/animation/math';
 import type { CharacterManifest, ClipRecord } from '../src/game/character/manifest';
 import type { BodyFrame } from '../src/game/character/peoples';
-import { readClipFile } from '../tools/characters/clipsRead';
+import { readAllClips } from '../tools/characters/clipsRead';
 import type { ClipFile } from '../tools/characters/clipsRead';
+import { readManifest } from '../tools/characters/files';
 
 const root = join(import.meta.dirname, '..');
 const json = (path: string): unknown => JSON.parse(readFileSync(join(root, path), 'utf8'));
-const GLB = join(root, 'assets/characters/clips.glb');
 const facts = json('tools/characters/clipsRecords.json') as {
   clips: ClipRecord[];
   clipTable: ClipTable;
+  peopleClips: Record<string, { clips: ClipRecord[] }>;
 };
 const manifest = json('assets/characters/manifest.json') as CharacterManifest;
 const rigs = manifest.rigs;
@@ -40,7 +41,7 @@ let file: ClipFile;
 const built = new Map<string, { rig: Rig; clips: Map<string, AnimClip>; set: ClipSet }>();
 
 beforeAll(async () => {
-  file = await readClipFile(GLB, facts.clips);
+  file = await readAllClips(readManifest());
   for (const [frame, data] of Object.entries(rigs)) {
     const rig = createRig(data);
     const clips = new Map(
@@ -225,7 +226,6 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
   });
 });
 
-it('stay small', () => {
-  expect(statSync(GLB).size).toBeLessThan(1_250_000);
-  expect(facts.clips.length).toBe(file.clips.size);
+it('are all in the files', () => {
+  expect(file.clips.size).toBe(facts.clips.length + facts.peopleClips.troll.clips.length);
 });

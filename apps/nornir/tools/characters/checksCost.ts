@@ -1,11 +1,11 @@
 /** (e) What dressed characters cost (P-051): triangles, draws and the main thread's time. */
-import { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { CharacterAssets } from '../../src/app/character/assets';
-import { DyeTable } from '../../src/app/character/dyes';
 import { CharacterFigure } from '../../src/app/character/figure';
 import type { MeshLibrary } from '../../src/app/character/library';
 import { buildLevel } from '../../src/app/character/merge';
 import { LEVELS } from '../../src/app/character/plan';
+import { setBytes, TEXTURE_SIZES } from '../../src/app/character/textures';
+import { bareSurface } from './checksLoad';
 import type { Outfit } from './checksOutfits';
 import { peopleOf } from './checksOutfits';
 
@@ -34,6 +34,27 @@ export function triangleCosts(
   });
 }
 
+export interface TextureCost {
+  /** Texture sets on the character that has the most, and on all of them. */
+  most: number;
+  all: number;
+  /** What one takes on the GPU (bytes). */
+  full: number;
+  touch: number;
+}
+
+export function textureCosts(assets: CharacterAssets, outfits: readonly Outfit[]): TextureCost {
+  const sets = outfits.map(
+    (o) => assets.wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets,
+  );
+  return {
+    most: Math.max(...sets.map((s) => s.length)),
+    all: new Set(sets.flat()).size,
+    full: setBytes(TEXTURE_SIZES.full),
+    touch: setBytes(TEXTURE_SIZES.touch),
+  };
+}
+
 export interface TimeCost {
   figures: number;
   /** One character in full detail (ms a frame), and all at the distances of a village square. */
@@ -56,7 +77,7 @@ export async function timeCosts(
   outfits: readonly Outfit[],
   frames = 240,
 ): Promise<TimeCost> {
-  const surface = { material: new MeshBasicNodeMaterial(), dyes: new DyeTable(), dispose() {} };
+  const surface = bareSurface(assets);
   const figures = outfits.map(
     ({ appearance, equipment }, i) =>
       new CharacterFigure(assets, surface, {

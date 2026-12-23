@@ -18,7 +18,7 @@ import type { Face, HeadMarks } from '../src/game/character/face';
 import type { CharacterManifest } from '../src/game/character/manifest';
 import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
 import type { BodyFrame } from '../src/game/character/peoples';
-import { meshesOf, readSkinnedGlb } from '../tools/characters/skinGlb';
+import { readFrame } from '../tools/characters/skinGlb';
 import type { MeshData } from '../tools/characters/skinMesh';
 
 const FOLDER = join(import.meta.dirname, '../assets/characters');
@@ -27,8 +27,7 @@ beforeAll(async () => {
   const manifest = JSON.parse(
     readFileSync(join(FOLDER, 'manifest.json'), 'utf8'),
   ) as CharacterManifest;
-  for (const frame of BODY_FRAMES)
-    meshes[frame] = meshesOf(await readSkinnedGlb(join(FOLDER, manifest.files.skinned[frame])));
+  for (const frame of BODY_FRAMES) meshes[frame] = await readFrame(manifest, frame);
 }, 60_000);
 
 type Head = BodyFrame | HeadMarks;

@@ -56,7 +56,8 @@ import {
 } from '../../src/game/items';
 import type { DyeChannel, Equipment, Item, Part } from '../../src/game/items';
 import { addPosture, layPosture } from '../../src/game/character/posture';
-import { readClipFile } from './clipsRead';
+import { readAllClips } from './clipsRead';
+import { readPacked } from './files';
 
 export const ASSETS = join(import.meta.dirname, '../../assets/characters');
 export const OUT = join(import.meta.dirname, '../out/characters');
@@ -146,7 +147,7 @@ export class Look {
     const manifest = JSON.parse(
       readFileSync(join(ASSETS, 'manifest.json'), 'utf8'),
     ) as CharacterManifest;
-    const file = await readClipFile(join(ASSETS, manifest.files.clips), manifest.clips);
+    const file = await readAllClips(manifest);
     const drafts = new Map<string, string>();
     const add = <T extends { id: string }>(list: readonly T[], more: readonly T[] = []) => [
       ...list.filter((x) => !more.some((y) => y.id === x.id)),
@@ -170,7 +171,7 @@ export class Look {
       manifest,
       file.rig,
       file.clips,
-      (m) => drafts.get(m.id) ?? `assets/${manifest.files.skinned[m.frame]}`,
+      (m) => drafts.get(m.id) ?? `assets/${manifest.files[m.file]}`,
       (t) => drafts.get(t.id) ?? 'assets/',
     );
   }
@@ -334,7 +335,7 @@ export class Look {
           DYE_CHANNELS.map((ch) => [ch, dyes[mesh.dyes?.[ch] ?? ch]] as const).filter((d) => d[1]),
         ) as Partial<Record<DyeChannel, Dye>>;
         pieces.push({
-          glb: `assets/${m.files.rigid}`,
+          glb: `assets/${m.files[mesh.file]}`,
           node: mesh.id + (c.lod ? '.lod1' : ''),
           ...this.dyes(mesh, own, FEEL.cloth),
           matrix: times(
@@ -419,7 +420,7 @@ function serve(): Promise<Server> {
       return;
     }
     a.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' });
-    a.end(readFileSync(path));
+    a.end(readPacked(path));
   });
   return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
 }

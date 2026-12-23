@@ -6,11 +6,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import type { RigidMesh } from '../../src/game/character/manifest';
 import { DYE_CHANNELS } from '../../src/game/items';
 import type { DyeChannel, Part } from '../../src/game/items';
 import { PROP_GRIPS } from './grips';
 import type { Axis, PropGrip } from './grips';
+import { workFile } from './files';
+import type { RigidRecord } from './files';
 import { packFile, readGltf } from './rig';
 import { compact, mergeGeometry, nearUv, simplify } from './rigidMesh';
 import type { RigidGeometry } from './rigidMesh';
@@ -28,7 +29,7 @@ interface AtlasCell {
 
 export interface PackRigid {
   part: Part;
-  mesh: Omit<RigidMesh, 'triangles' | 'min' | 'max'>;
+  mesh: Omit<RigidRecord, 'triangles' | 'min' | 'max'>;
   levels: RigidGeometry[];
 }
 
@@ -151,10 +152,10 @@ export function channelsOn(
 }
 
 /** Every prop of `grips.ts` as parts. The texture set `props` must have been written before. */
-export async function packRigids(packs: string, assets: string): Promise<PackRigid[]> {
+export async function packRigids(packs: string): Promise<PackRigid[]> {
   const atlasFile = join(import.meta.dirname, 'propsAtlas.json');
   const atlas = JSON.parse(readFileSync(atlasFile, 'utf8')) as Record<string, AtlasCell>;
-  const maskFile = join(assets, 'textures', 'props.mask.webp');
+  const maskFile = workFile('textures/props.mask.webp');
   if (!existsSync(maskFile)) throw new Error('Run textures.preview.ts first: no props.mask.webp');
   const raw = await sharp(maskFile).raw().toBuffer({ resolveWithObject: true });
   const mask = { data: raw.data, size: raw.info.width, channels: raw.info.channels };
