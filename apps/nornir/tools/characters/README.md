@@ -108,6 +108,16 @@ Any glTF or GLB on the universal skeleton can go into `models/`, with an entry i
 
 `tests/characterModels.test.ts` runs both ways through a small mesh.
 
+**Without a desktop.** Blender comes as a Python module and runs in a cloud session (tried 2026-12-23: a mesh weighted to a rig, animated and written as a GLB). In a folder outside the repository, with a Python of the version the wheel names (3.13 for 5.3.1):
+
+```
+python3 -m venv venv
+venv/bin/pip install --extra-index-url https://download.blender.org/pypi/ "bpy==5.3.1"
+venv/bin/python make.py
+```
+
+`make.py` begins with `import bpy`. It takes 1 GB of disk. The script that makes a model is what goes into the repository, beside the model.
+
 ## A people's own clips
 
 A person's blows do not fit a body with a belly in the way of the hands. The troll therefore has clips of its own, made in `authoredTroll.ts` on the clips' skeleton with the troll's proportions and carriage: every stance, blow, block and spell with a weapon. They are listed under `peopleClips` in the manifest with a table that goes before everyone's, and lie in files of their own (`clips/troll.staff`), which only a troll loads. The moments of a blow are the same in all classes, so one change makes it heavier in all of them. After a change run `CHECKS=held PEOPLE=troll` and look at the film (`motion.preview.ts`, `PEOPLE=troll`).
