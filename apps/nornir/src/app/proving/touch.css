@@ -1,0 +1,96 @@
+/*
+ * The touch controls (touch.ts): the stick and the buttons, on the proving ground and in the
+ * shell's walk.
+ */
+.pg-touch[hidden] {
+  display: none;
+}
+
+.pg-stick {
+  position: fixed;
+  left: calc(20px + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 128px;
+  height: 128px;
+  border: 2px solid rgb(255 255 255 / 0.45);
+  background: rgb(0 0 0 / 0.3);
+  border-radius: 50%;
+  touch-action: none;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pg-knob {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  pointer-events: none;
+}
+
+.pg-buttons {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  gap: 10px;
+  align-items: end;
+  justify-items: end;
+  z-index: 21;
+}
+
+.pg-buttons button {
+  font:
+    600 14px ui-monospace,
+    Consolas,
+    monospace;
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.pg-buttons .pg-small {
+  min-width: 64px;
+  min-height: 44px;
+  grid-row: 1;
+}
+
+.pg-buttons .pg-small.active {
+  color: #ffb347;
+  border-color: #ffb347;
+}
+
+.pg-buttons .pg-jump {
+  grid-row: 2;
+  grid-column: 1 / span 3;
+  width: 96px;
+  height: 96px;
+  font-size: 16px;
+}
+
+.pg-buttons button:active {
+  border-color: #ffb347;
+  color: #ffb347;
+}
+
+/* A short landscape phone. */
+@media (max-height: 480px) {
+  .pg-stick {
+    width: 112px;
+    height: 112px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .pg-buttons {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .pg-buttons .pg-jump {
+    width: 84px;
+    height: 84px;
+  }
+}

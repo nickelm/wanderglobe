@@ -122,6 +122,8 @@ const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 export class OrientationHud {
   /** Whether the HUD shows at all (H toggles; `?hud=` sets the start). */
   visible: boolean;
+  /** Hidden for now, whatever `visible` says: a card or touch controls need its place. */
+  resting = false;
   /** Whether the moving map inset draws (`?hud=data` starts without it). */
   mapOn: boolean;
 
@@ -197,7 +199,7 @@ export class OrientationHud {
     st.eye.copy(s.eye);
     st.forward.copy(s.forward);
     st.url = s.url;
-    if (!this.visible || s.mode === 'map') {
+    if (!this.visible || this.resting || s.mode === 'map') {
       if (this.box.style.display !== 'none') this.box.style.display = 'none';
       return;
     }
