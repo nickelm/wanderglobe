@@ -2892,6 +2892,8 @@ The results are the same: the bytes written to the GPU, the rivers', roads' and 
 
 The orange box also says more. In the scenes it names the part (roads, terrain, settlements, bridges, map relief, map lines); on the map and in a walk that ended early it says how many frames were drawn, or that none was; below stands the visit's first uncaught error, if there was one.
 
+**Checks of the fix.** Typecheck, lint and build are clean, and CI passes. Unit tests: 2,163 of 2,164 in a full run on the loaded machine; `characterLoading.test.ts` failed there on its fixed wait and passes alone. The 12 GPU test files that read these tables: 38 of 40 tests on the loaded machine; the two that ran into their 60 s limit (`tileSynth.test.ts`) pass on a quiet one. The rest of the GPU tests were not run again. The map's globe, region and cities at 384 × 832 under the device budget have no differing pixel from before. In Chromium at the iPhone's size the page, ended in the scenes and on the map, names both places on its next start; the map was not seen drawn there, since the software driver was too slow.
+
 **Not proven.** That this memory is what ends the page on the phone. Bun is not WebKit: it runs on a machine with 16 GB, and its collector lets a process grow further than a phone's would. The phone's next visit decides it.
 
 ### WP-2.154 The snow lip's stray pixels
