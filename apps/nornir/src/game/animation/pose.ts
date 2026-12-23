@@ -276,8 +276,8 @@ export interface Proportions {
 }
 
 /**
- * Lays out proportions. A finger or a bone without a role takes the proportions of the bone it
- * hangs on; the pelvis's height follows the legs' length, so the soles stay on the ground.
+ * Lays out proportions. A finger, the toes or a bone without a role take the proportions of the
+ * bone they hang on; the pelvis's height follows the legs' length, so the soles stay on the ground.
  */
 export function createProportions(rig: Rig, spec: ProportionSpec = {}): Proportions {
   const n = rig.count;
@@ -301,7 +301,8 @@ export function createProportions(rig: Rig, spec: ProportionSpec = {}): Proporti
     const p = rig.parent[i];
     const r = rig.roleOf[i];
     const own = r ? spec.bones?.[r] : undefined;
-    const carries = p >= 0 && (r === null || FINGER_ROLES.includes(r));
+    const carries =
+      p >= 0 && (r === null || r === 'ballL' || r === 'ballR' || FINGER_ROLES.includes(r));
     length[i] = own?.length ?? (carries ? length[p] : 1);
     thickness[i] = own?.thickness ?? (carries ? thickness[p] : 1);
     // The bone's direction on its own axes: to the child that carries on, else away from its parent.
@@ -350,6 +351,14 @@ export function createProportions(rig: Rig, spec: ProportionSpec = {}): Proporti
       R: rest(rig.role.ballR) * thickness[rig.role.footR] * scale,
     },
   };
+}
+
+/** Writes one body's proportions over another's of the same rig, in place. */
+export function copyProportions(from: Proportions, to: Proportions): void {
+  to.stretch.set(from.stretch);
+  to.stretched.set(from.stretched);
+  const { scale, pelvis, ankle, ball } = from;
+  Object.assign(to, { scale, pelvis, ankle: { ...ankle }, ball: { ...ball } });
 }
 
 /** Every bone in model space: position, rotation, and the size its parents hand on. */

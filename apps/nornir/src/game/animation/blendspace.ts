@@ -1,6 +1,6 @@
 /**
- * Locomotion as a blend over the local velocity (P-051, section 3): idle, and walk, run and
- * sprint in eight directions, all on one phase that runs from left footfall to left footfall.
+ * Locomotion as a blend over the local velocity (P-051, section 3): idle, and walk, brisk walk,
+ * run and sprint in eight directions, all on one phase that runs from left footfall to left footfall.
  *
  * The set works with whatever clips there are. A direction without its own clip borrows, in
  * order: a neighbor of the same gait with the hips turned, the slower gait's clip of that
@@ -8,13 +8,15 @@
  * the forward clip with the hips turned to the side.
  */
 import type { AnimClip } from './clip';
-import { clamp, flatLength, frac, wrapAngle } from './math';
+import { clamp, flatLength, frac, smoothstep, wrapAngle } from './math';
 import { addClip } from './pose';
 import type { Pose } from './pose';
 import type { Rig } from './rig';
 
-export const GAITS = ['walk', 'run', 'sprint'] as const;
+export const GAITS = ['walk', 'brisk', 'run', 'sprint'] as const;
 export type Gait = (typeof GAITS)[number];
+/** The first gait with both feet off the ground at once. */
+const RUNS = GAITS.indexOf('run');
 
 /** Clockwise seen from above, as the heading turns. */
 export const DIRECTIONS = [
@@ -32,6 +34,8 @@ export type Direction = (typeof DIRECTIONS)[number];
 export interface LocomotionClips {
   idle: AnimClip;
   walk?: Partial<Record<Direction, AnimClip>>;
+  /** A walk with a long, quick stride: a walk mixed with a run is a crouch. */
+  brisk?: Partial<Record<Direction, AnimClip>>;
   run?: Partial<Record<Direction, AnimClip>>;
   sprint?: Partial<Record<Direction, AnimClip>>;
   /** Turning on the spot, played at the turn's rate. */
@@ -43,6 +47,9 @@ export const LOCOMOTION_TUNING = {
   /** The playback rate's limits; past them the feet slide rather than flutter. */
   minRate: 0.6,
   maxRate: 1.6,
+  /** Between a walk's own speed and a run's, the share of the way where the body breaks into one. */
+  breakFrom: 0.42,
+  breakTo: 0.58,
   /** Turning on the spot starts to step at this rate (rad/s). */
   turnFrom: 0.35,
   /** How much of a walk a turn without its own clip borrows, at most. */
@@ -153,7 +160,7 @@ export class Locomotion {
   constructor(
     readonly clips: LocomotionClips,
     /** The leg length over the rig's own: longer legs take longer strides. */
-    readonly legScale = 1,
+    public legScale = 1,
   ) {
     this.slots = layOut(clips);
     this.steps = this.slots.some((s) => s !== null);
@@ -194,7 +201,7 @@ export class Locomotion {
     let hi = -1;
     let vLo = 0;
     let vHi = 0;
-    for (let g = 0; g < 3; g++) {
+    for (let g = 0; g < GAITS.length; g++) {
       if (!this.slots[g]) continue;
       const v = this.gaitSpeed(GAITS[g], angle);
       // A gait that borrows the slower one's clip here adds nothing to it.
@@ -207,7 +214,10 @@ export class Locomotion {
         vHi = v;
       }
     }
-    const up = hi >= 0 && speed > vLo ? (speed - vLo) / (vHi - vLo) : 0;
+    let up = hi >= 0 && speed > vLo ? (speed - vLo) / (vHi - vLo) : 0;
+    // A walk mixed with a run has no footfall of its own: a body whose pace lies between them,
+    // one with short legs, does the nearer one faster or slower.
+    if (lo < RUNS && hi >= RUNS) up = smoothstep(T.breakFrom, T.breakTo, up);
     // Under the slowest gait at its slowest rate, the idle takes the rest of the stride away.
     const step = Math.min(1, speed / (vLo * T.minRate));
     this.moving = step;
@@ -262,7 +272,7 @@ export class Locomotion {
     let w = 0;
     if (turn > T.turnFrom) {
       const own = turnRate > 0 ? this.clips.turnRight : this.clips.turnLeft;
-      const walk = (this.slots[0] ?? this.slots[1] ?? this.slots[2])?.[0].clip;
+      const walk = this.slots.find((s) => s !== null)?.[0].clip;
       const clip = own ?? walk;
       if (clip) {
         w = clamp((turn - T.turnFrom) / 1, 0, 1) * (own ? 1 : T.turnStep);

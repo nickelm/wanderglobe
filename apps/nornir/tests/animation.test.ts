@@ -328,6 +328,7 @@ const table: ClipTable = {
   'jump.start': 'jump',
   'jump.loop': 'air',
   'jump.land': 'land',
+  slide: 'sit',
   'ready.unarmed': 'ready',
   'ready.oneHanded': 'ready',
   'attack.unarmed.1': { clip: 'stab' },
@@ -609,6 +610,32 @@ describe('the limb solver', () => {
     expect(Math.atan2(side[0], side[2])).toBeCloseTo(IK_TUNING.lookYaw, 3);
     expect(Math.asin(facing(0, 9, 1)[1])).toBeCloseTo(IK_TUNING.lookPitch, 3);
     expect(facing(0.1, 0, -1)[2]).toBeCloseTo(1, 4);
+  });
+
+  it('holds up a head that the clip bows', () => {
+    const look = new LookAt(rig);
+    const turns = createModelTurns(rig);
+    const pose = createPose(rig);
+    const model = createModelPose(rig);
+    // The whole clip leans its spine forward by 25°.
+    const s = rig.role.spine2 * 4;
+    const lean = [0, 0, 0, 1];
+    quatAxis(lean, 0, 1, 0, 0, 25 * DEG);
+    const bowed = [0, 0, 0, 1];
+    const rest = rig.restModelR;
+    const p = rig.parent[rig.role.spine2] * 4;
+    const up = [-rest[p], -rest[p + 1], -rest[p + 2], rest[p + 3]];
+    quatMul(bowed, 0, up, 0, lean, 0);
+    quatMul(bowed, 0, bowed, 0, rest, p);
+    quatMul(pose.r, s, bowed, 0, pose.r, s);
+    let clip = 0;
+    for (let k = 0; k < 120; k++) {
+      clip = look.bowed(model);
+      look.update(null, 0, DT, turns, -0.8 * clip);
+      forwardKinematics(rig, pose, flat, model, turns);
+    }
+    expect(clip).toBeCloseTo(-25 * DEG, 2);
+    expect(look.bowed(model) + look.pitch.value).toBeCloseTo(-5 * DEG, 2);
   });
 });
 
@@ -924,6 +951,57 @@ describe('the animator', () => {
       }
   });
 
+  it('stays up beside a drop, and lifts its feet over a step ahead', () => {
+    // A hole under the left foot, deeper than a leg reaches.
+    const a = new Actor();
+    a.drive.probe = (x, _z, out) => {
+      out.height = x > 0 ? -0.66 : 0;
+      out.nx = out.nz = 0;
+      out.ny = 1;
+      return true;
+    };
+    a.run(1);
+    expect(a.animator.feet.drop).toBeGreaterThan(-0.05);
+
+    const highest = (step: number) => {
+      const b = new Actor();
+      b.drive.probe = (_x, z, out) => {
+        out.height = z > 0.5 ? step : 0;
+        out.nx = out.nz = 0;
+        out.ny = 1;
+        return true;
+      };
+      b.drive.velocity.forward = 1.6;
+      b.run(1);
+      let most = 0;
+      for (let k = 0; k < 120; k++) {
+        b.step();
+        for (const s of ['L', 'R'] as const) {
+          const { sole } = b.animator.feet.feet[s];
+          if (sole[2] < 0.45) most = Math.max(most, sole[1]);
+        }
+      }
+      return most;
+    };
+    expect(highest(0.25)).toBeGreaterThan(highest(0) + 0.1);
+  });
+
+  it('brings nothing of the old ground along when it is snapped to a new place', () => {
+    const a = new Actor();
+    a.drive.probe = (_x, _z, out) => {
+      out.height = -0.2;
+      out.nx = out.nz = 0;
+      out.ny = 1;
+      return true;
+    };
+    a.run(1);
+    expect(a.animator.feet.drop).toBeCloseTo(-0.2, 1);
+    a.drive.probe = null;
+    a.animator.snap();
+    a.step();
+    expect(Math.abs(a.animator.feet.drop)).toBeLessThan(0.01);
+  });
+
   it('holds the pose at the last level of detail, and skips updates by the divisor', () => {
     const a = new Actor();
     a.drive.velocity.forward = 3;
@@ -989,7 +1067,7 @@ describe('the animator', () => {
       });
     watch<BaseState>('base', BASE_TRANSITIONS, a.animator.state.base);
     watch<ActionState>('action', ACTION_TRANSITIONS, a.animator.state.action);
-    for (let k = 0; k < 20000; k++) {
+    for (let k = 0; k < 60000; k++) {
       const d = a.drive;
       if (rnd() < 0.03) {
         d.velocity.forward = rnd() < 0.3 ? 0 : (rnd() - 0.4) * 14;
@@ -999,7 +1077,13 @@ describe('the animator', () => {
       if (rnd() < 0.02) d.onGround = !d.onGround;
       d.velocity.up = d.onGround ? 0 : (rnd() - 0.6) * 20;
       if (rnd() < 0.005) d.swimming = !d.swimming;
-      if (rnd() < 0.01) d.sitting = !d.sitting;
+      if (rnd() < 0.01) d.sliding = rnd() < 0.1;
+      if (rnd() < 0.01) d.waterline = rnd() * 2;
+      if (rnd() < 0.01) {
+        d.sitting = !d.sitting;
+        // Who sits down mostly stands still for it.
+        if (d.sitting && rnd() < 0.7) d.velocity.forward = d.velocity.right = 0;
+      }
       if (rnd() < 0.02) d.stance = pick(['relaxed', 'combat']);
       if (rnd() < 0.02) d.weaponClass = pick(WEAPON_CLASSES);
       if (rnd() < 0.02) d.drawn = !d.drawn;
@@ -1125,6 +1209,26 @@ describe('from the rules', () => {
       { type: 'hit', x: 0, z: -1, severity: 0.5 },
       { type: 'death' },
     ]);
+  });
+
+  it('swings the weapon in the first blow of a fight', () => {
+    const a = new Actor(new CharacterAnimator(clips));
+    a.drive.weaponClass = 'oneHanded';
+    const c = new CombatDrive({ id: 'player' });
+    a.step(DT);
+    c.take(
+      { type: 'windup', time: 0, id: 'player', target: 'w', ability: 'auto', duration: 0.35 },
+      a.drive,
+    );
+    a.step(DT);
+    c.take({ type: 'combat', time: 0, id: 'player', on: true }, a.drive);
+    a.step(DT);
+    expect(a.animator.state.action).toBe('attack');
+    expect(a.animator.weaponInHand).toBe(true);
+    // Its end puts the weapon away.
+    c.take({ type: 'combat', time: 9, id: 'player', on: false }, a.drive);
+    expect(a.drive).toMatchObject({ stance: 'relaxed', drawn: false });
+    expect(a.drive.events.at(-1)).toEqual({ type: 'sheathe' });
   });
 
   it('reads the turn, the jump and the landing off the controller', () => {

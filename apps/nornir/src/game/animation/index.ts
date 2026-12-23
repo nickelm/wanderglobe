@@ -22,8 +22,10 @@ export type {
   GroundVelocity,
   KeyTrack,
 } from './clip';
-export { CombatDrive, ControllerDrive } from './combatDrive';
-export type { CombatDriveOptions, ControllerState } from './combatDrive';
+export { CombatDrive } from './combatDrive';
+export type { CombatDriveOptions } from './combatDrive';
+export { ControllerDrive, DRIVE_TUNING } from './controllerDrive';
+export type { ControllerState, DrawnPose } from './controllerDrive';
 export {
   createTwoBoneResult,
   FootIK,
@@ -43,6 +45,7 @@ export {
   blendPoses,
   boneMatrix,
   copyPose,
+  copyProportions,
   createMask,
   createModelPose,
   createModelTurns,
@@ -101,6 +104,7 @@ export type {
   AnimatorOptions,
   AnimatorState,
   BaseState,
+  Carriage,
   DetailLevel,
   DriveEvent,
 } from './stateMachine';

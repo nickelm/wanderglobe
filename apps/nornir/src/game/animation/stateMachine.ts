@@ -5,7 +5,7 @@
  *
  * The order of a frame:
  *
- * 1. the base: locomotion on one phase, or jump, air, fall, land, swim, sit, stunned, dead;
+ * 1. the base: locomotion on one phase, or jump, air, fall, land, swim, slide, sit, stunned, dead;
  * 2. the upper body: the ready stance, then an action (attack, cast, block, draw, life, emote),
  *    masked at the spine while the body moves and over the whole body while it stands;
  *    a change of clip in 1 or 2 is inertialized;
@@ -28,6 +28,7 @@ import {
   quatMul,
   quatNormalize,
   smoothstep,
+  wrapAngle,
 } from './math';
 import {
   addAdditive,
@@ -36,12 +37,14 @@ import {
   blendMasked,
   createMask,
   createModelPose,
+  copyProportions,
   createModelTurns,
   createPose,
   createProportions,
   endBlend,
   forwardKinematics,
   modelMatrices,
+  placeBone,
   sampleClip,
   skinningPalette,
 } from './pose';
@@ -90,6 +93,10 @@ export interface ActorDrive {
   turnRate: number;
   onGround: boolean;
   swimming: boolean;
+  /** How high the water's surface is over the body's feet (m), read while it swims. */
+  waterline: number;
+  /** On ground too steep to stand on, going down it. */
+  sliding: boolean;
   sitting: boolean;
   stance: 'relaxed' | 'combat';
   weaponClass: AnimWeaponClass;
@@ -109,6 +116,8 @@ export function createDrive(): ActorDrive {
     turnRate: 0,
     onGround: true,
     swimming: false,
+    waterline: 0,
+    sliding: false,
     sitting: false,
     stance: 'relaxed',
     weaponClass: 'unarmed',
@@ -126,6 +135,7 @@ export type BaseState =
   | 'fall'
   | 'land'
   | 'swim'
+  | 'slide'
   | 'sitDown'
   | 'sit'
   | 'sitUp'
@@ -147,12 +157,13 @@ export type ActionState =
 
 /** Where each base state may go. Any change not listed is refused. */
 export const BASE_TRANSITIONS: Readonly<Record<BaseState, readonly BaseState[]>> = {
-  locomotion: ['jump', 'air', 'swim', 'sitDown', 'stunned', 'dead'],
+  locomotion: ['jump', 'air', 'swim', 'slide', 'sitDown', 'stunned', 'dead'],
   jump: ['air', 'fall', 'land', 'locomotion', 'swim', 'stunned', 'dead'],
   air: ['jump', 'fall', 'land', 'locomotion', 'swim', 'stunned', 'dead'],
   fall: ['land', 'locomotion', 'swim', 'stunned', 'dead'],
-  land: ['locomotion', 'jump', 'air', 'swim', 'sitDown', 'stunned', 'dead'],
+  land: ['locomotion', 'jump', 'air', 'swim', 'slide', 'sitDown', 'stunned', 'dead'],
   swim: ['locomotion', 'jump', 'air', 'stunned', 'dead'],
+  slide: ['locomotion', 'jump', 'air', 'swim', 'stunned', 'dead'],
   sitDown: ['sit', 'sitUp', 'locomotion', 'jump', 'air', 'swim', 'stunned', 'dead'],
   sit: ['sitUp', 'locomotion', 'jump', 'air', 'swim', 'stunned', 'dead'],
   sitUp: ['locomotion', 'sitDown', 'jump', 'air', 'swim', 'stunned', 'dead'],
@@ -192,10 +203,28 @@ const ACTS: Readonly<Record<BaseState, boolean>> = {
   fall: true,
   land: true,
   swim: true,
+  slide: true,
   sitDown: false,
   sit: true,
   sitUp: true,
   stunned: false,
+  dead: false,
+  rise: false,
+};
+
+/** The base states in which a body carries itself as its people does. */
+const UPRIGHT: Readonly<Record<BaseState, boolean>> = {
+  locomotion: true,
+  jump: true,
+  air: true,
+  fall: true,
+  land: true,
+  swim: false,
+  slide: false,
+  sitDown: false,
+  sit: false,
+  sitUp: true,
+  stunned: true,
   dead: false,
   rise: false,
 };
@@ -209,6 +238,7 @@ export const ANIMATOR_TUNING = {
     fall: 0.14,
     land: 0.045,
     swim: 0.16,
+    slide: 0.11,
     sitDown: 0.12,
     sit: 0.1,
     sitUp: 0.12,
@@ -244,11 +274,31 @@ export const ANIMATOR_TUNING = {
   /** The flinch without a clip: the chest's turn rate at a full blow (rad/s). */
   knock: 13,
   knockHalflife: 0.07,
+  /**
+   * A slide this long sits the body down, and it gets up this long after the slope lets it go (s):
+   * a few steep centimeters between two strides are run over.
+   */
+  slideFrom: 0.16,
+  slideUntil: 0.12,
+  /** The legs lie on the ground this far ahead (m); the body goes so much of the way with it. */
+  slideReach: 0.5,
+  slideTilt: 0.85,
+  /** How far a slide's clip is held out of the ground (m). */
+  slideLift: 0.1,
+  /** How far under the water's surface the swim clips' ground lies (m), and how soon it is there (s). */
+  floatAt: 0.1,
+  floatHalflife: 0.14,
+  /** The swim clips' rates, and the angle past which one swims astern, on the back (rad). */
+  swimRate: { min: 0.8, max: 1.6 },
+  astern: 1.8,
+  recline: 0.85,
+  /** How soon a body that swims or slides has turned into its motion (s, half the way). */
+  bodyTurnHalflife: 0.12,
   /** The breath: the chest's lift at rest and out of breath (rad), breaths a second. */
   breath: { calm: 0.008, hard: 0.024, rate: 0.24, hardRate: 0.55 },
 };
 
-/** 0: everything. 1: no IK, look-at, or breath. 2: the last pose held. */
+/** 0: everything. 1: no IK, breath, or look but level. 2: the last pose held. */
 export type DetailLevel = 0 | 1 | 2;
 
 /** What each layer is doing. */
@@ -268,8 +318,18 @@ export interface AnimatorState {
   actionTime: number;
 }
 
+/** How a people carries itself, over every pose: a stoop, bent knees, arms off the body. */
+export interface Carriage {
+  /**
+   * Turns the pose's bones: the trunk, head and legs by `body`, the arms by `arms` of the way
+   * (0 to 1). The animator keeps the feet as far off the ground as they were.
+   */
+  lay(pose: Pose, body: number, arms: number): void;
+}
+
 export interface AnimatorOptions {
   proportions?: Proportions;
+  carriage?: Carriage;
   /** Shifts which updates a divisor skips, so a crowd does not evaluate on one frame. */
   stagger?: number;
 }
@@ -286,9 +346,17 @@ const WHILE_WALKING: ReadonlySet<string> = new Set(['talk1', 'talk2', 'wave', 'c
 const GOES_ON: ReadonlySet<string> = new Set(['rest', 'gather', 'talk1', 'talk2', 'dance']);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
 
+function legBones(rig: Rig): number[] {
+  const on = new Set<number>();
+  for (let b of [rig.role.ballL, rig.role.ballR])
+    for (; b >= 0 && !on.has(b); b = rig.parent[b]) on.add(b);
+  return [...on].sort((a, b) => a - b);
+}
+
 export class CharacterAnimator {
   readonly rig: Rig;
   readonly proportions: Proportions;
+  carriage: Carriage | null;
   /** The bones in model space (m). */
   readonly model: ModelPose;
   /** Each bone's model matrix, column-major, 16 a bone, with the body's proportions. */
@@ -343,15 +411,31 @@ export class CharacterAnimator {
   private readonly grounded = new Spring(1);
   private readonly dip = new Spring();
   private readonly lie = new Spring();
+  /** The whole body's turn into its motion, in water and on a slide (rad, clockwise). */
+  private readonly aimed = new Spring();
+  /** Where the slope under a slide points the body's up, across and ahead. */
+  private readonly slopeX = new Spring();
+  private readonly slopeZ = new Spring();
+  /** How far the water holds the body up (m), and how far it lies back (rad). */
+  private readonly afloat = new Spring();
+  private readonly reclined = new Spring();
   private readonly knockForward = new Spring();
   private readonly knockLeft = new Spring();
   private readonly exertion = new Spring();
+  private readonly carried = new Spring(1);
+  private readonly armsCarried = new Spring(1);
+  /** The bones from the root to the feet, parents first. */
+  private readonly legs: readonly number[];
 
   private baseClip: AnimClip | null = null;
   private baseTime = 0;
   private swimTime = 0;
   private swimShare = 0;
   private airTime = 0;
+  /** How long it has slid, and how long ago it last did (s). */
+  private slideTime = 0;
+  private slideSince = 1;
+  private astern = false;
   private fastest = 0;
   private stunned = false;
   private lastYaw = 0;
@@ -389,8 +473,11 @@ export class CharacterAnimator {
     options: AnimatorOptions = {},
   ) {
     const rig = (this.rig = clips.rig);
-    this.proportions = options.proportions ?? createProportions(rig);
+    this.proportions = createProportions(rig);
+    if (options.proportions) copyProportions(options.proportions, this.proportions);
+    this.carriage = options.carriage ?? null;
     this.updates = options.stagger ?? 0;
+    this.legs = legBones(rig);
     this.model = createModelPose(rig);
     this.matrices = new Float32Array(rig.count * 16);
     this.palette = new Float32Array(rig.count * 16);
@@ -439,12 +526,23 @@ export class CharacterAnimator {
     this.divisor = Math.max(1, Math.round(divisor));
   }
 
+  /** Gives the body other proportions where it stands, as a character creator's sliders do. */
+  setProportions(p: Proportions): void {
+    copyProportions(p, this.proportions);
+    this.locomotion.legScale = p.scale * p.pelvis;
+    this.feet.reset();
+  }
+
   /** After a teleport: nothing of the last pose is carried over. */
   snap(): void {
     this.inertia.reset();
     this.feet.reset();
     this.lean.reset();
     this.dip.reset();
+    this.aimed.reset();
+    this.slopeX.reset();
+    this.slopeZ.reset();
+    this.afloat.reset();
     this.evaluated = false;
   }
 
@@ -689,6 +787,8 @@ export class CharacterAnimator {
     const up = real(drive.velocity.up);
     const speed = flatLength(motion.forward, motion.right);
     this.held = drive.weaponClass;
+    this.slideTime = drive.sliding ? this.slideTime + dt : 0;
+    this.slideSince = drive.sliding ? 0 : this.slideSince + dt;
     if (state.action !== 'draw' && state.action !== 'sheathe') this.weaponInHand = drive.drawn;
     if (state.base === 'dead') return;
     if (this.stunned) {
@@ -720,12 +820,19 @@ export class CharacterAnimator {
     )
       this.land(this.fastest);
     this.airTime = this.fastest = 0;
+    if (this.slideTime > T.slideFrom && this.clips.get('slide')) {
+      this.go('slide', 'slide');
+      return;
+    }
     const wantsSit = drive.sitting && speed < T.standSpeed;
     // Nobody sits down in the middle of a blow.
     const fights = FIGHT.includes(state.action) || state.action === 'castLoop';
     switch (state.base) {
       case 'swim':
         this.go('locomotion', null);
+        break;
+      case 'slide':
+        if (this.slideSince > T.slideUntil) this.go('locomotion', null, 0.13);
         break;
       case 'locomotion':
         if (wantsSit && !fights) this.go('sitDown', 'sit.down');
@@ -793,10 +900,15 @@ export class CharacterAnimator {
     this.ready.to(alert && clip !== this.clips.locomotion.idle ? 1 : 0, 0.12, dt);
     this.exertion.to(clamp(speed / 6, 0, 1), 2.5, dt);
     if (state.base === 'swim') {
-      const own = this.swimSpeed;
-      this.swimShare = clamp(flatLength(forward, right) / own, 0, 1);
-      this.swimTime += dt * clamp(flatLength(forward, right) / own, 0.8, 1.6);
-    }
+      const way = flatLength(forward, right);
+      const pace = way / (this.swimSpeed * this.locomotion.legScale);
+      const off = Math.abs(Math.atan2(right, forward));
+      const astern = way > 0.3 && off > T.astern - (this.astern ? 0.3 : 0);
+      if (astern !== this.astern) this.inertia.request(0.2);
+      this.astern = astern;
+      this.swimShare = astern ? 0 : smoothstep(0, 0.8, pace);
+      this.swimTime += dt * clamp(pace, T.swimRate.min, T.swimRate.max);
+    } else this.astern = false;
   }
 
   private flinch(x: number, z: number, severity: number): void {
@@ -875,8 +987,26 @@ export class CharacterAnimator {
     }
 
     // 4. The turns laid on in model space, then the feet.
+    const low = this.carry(dt);
     this.turnBody(drive, dt);
     forwardKinematics(rig, pose, proportions, model, this.turns);
+    if (low !== null) {
+      // Bent knees shorten the legs: the body goes down by what the lower foot came up.
+      const rise = low - this.lowest();
+      for (let i = 0; i < rig.count; i++) if (i !== rig.role.root) model.t[i * 3 + 1] += rise;
+    }
+    const held = state.base === 'swim';
+    const up = this.afloat.to(
+      held
+        ? Math.max(0, drive.waterline - ANIMATOR_TUNING.floatAt * proportions.scale)
+        : state.base === 'slide'
+          ? ANIMATOR_TUNING.slideLift * proportions.scale
+          : 0,
+      held ? ANIMATOR_TUNING.floatHalflife : 0.06,
+      dt,
+    );
+    if (Math.abs(up) > 1e-4)
+      for (let i = 0; i < rig.count; i++) if (i !== rig.role.root) model.t[i * 3 + 1] += up;
     const stands = state.base === 'locomotion' || state.base === 'land' || state.base === 'stunned';
     const planted = stands && drive.onGround && this.actionName !== 'rest';
     const weight = this.grounded.to(planted ? 1 : 0, planted ? 0.04 : 0.03, dt);
@@ -899,6 +1029,39 @@ export class CharacterAnimator {
     skinningPalette(rig, this.matrices, this.palette);
   }
 
+  /**
+   * Lays the carriage on the pose. A body that swims, sits or lies has none, and hands that hold
+   * a haft or act keep to their clip. Returns how high the lower foot was before, or null where
+   * nothing was laid on.
+   */
+  private carry(dt: number): number | null {
+    const { carriage, rig, pose, proportions, model, state } = this;
+    if (!carriage) return null;
+    const stands = UPRIGHT[state.base];
+    const busy =
+      this.actionClip !== null || (this.readyClip?.haft === true && this.ready.value > 0.05);
+    const body = clamp(this.carried.to(stands ? 1 : 0, 0.12, dt), 0, 1);
+    const arms = clamp(this.armsCarried.to(stands && !busy ? 1 : 0, 0.06, dt), 0, 1);
+    if (body < 1e-3 && arms < 1e-3) return null;
+    for (const b of this.legs) placeBone(rig, pose, proportions, model, b);
+    const low = this.lowest();
+    carriage.lay(pose, body, arms);
+    return low;
+  }
+
+  /** How far the lower of the two feet is off flat ground (m); below 0 where it is under it. */
+  private lowest(): number {
+    const { t } = this.model;
+    const { ankle, ball } = this.proportions;
+    const { footL, footR, ballL, ballR } = this.rig.role;
+    return Math.min(
+      t[footL * 3 + 1] - ankle.L,
+      t[footR * 3 + 1] - ankle.R,
+      t[ballL * 3 + 1] - ball.L,
+      t[ballR * 3 + 1] - ball.R,
+    );
+  }
+
   /** How much a foot stands, from the clips that hold the legs. */
   private stand(side: 'L' | 'R', whole: number, ready: number): number {
     let c = this.baseClip
@@ -913,15 +1076,17 @@ export class CharacterAnimator {
   /** Hips toward the motion and chest back, the lean, the knock and the breath, the look. */
   private turnBody(drive: ActorDrive, dt: number): void {
     const T = ANIMATOR_TUNING;
-    const { turns, rig, state } = this;
+    const { turns, rig, state, model } = this;
     const { root, pelvis, spine1, spine2, spine3 } = rig.role;
     const q = turns.q;
     const walks = state.base === 'locomotion';
 
     // The lean turns the whole body about its feet; a fallen body lies along the ground.
     const upright = walks || state.base === 'jump' || state.base === 'air';
-    turns.on[root] = this.lean.update(this.motion, upright ? 1 : 0, dt, scratch) ? 1 : 0;
+    const leans = upright ? 1 : state.base === 'swim' ? 0.7 : 0;
+    turns.on[root] = this.lean.update(this.motion, leans, dt, scratch) ? 1 : 0;
     for (let k = 0; k < 4; k++) q[root * 4 + k] = scratch[k];
+    this.turnRoot(drive, dt);
     const lie = this.lie.to(state.base === 'dead' && drive.onGround ? 1 : 0, 0.15, dt);
     if (lie > 1e-3 && drive.probe && this.detail === 0) {
       const { hit } = this;
@@ -966,11 +1131,69 @@ export class CharacterAnimator {
         quatMul(q, spine3 * 4, tilt, 0, q, spine3 * 4);
       }
     }
-    if (this.detail === 0) {
+    if (this.detail < 2) {
       const awake = ACTS[state.base] || state.base === 'rise';
       const w = !awake || this.actionName === 'rest' ? 0 : state.action === 'attack' ? 0.5 : 1;
-      this.look.update(w > 0 ? drive.lookAt : null, w, dt, turns);
+      // A body turned into its motion looks where it goes.
+      const ahead = 1 - clamp(Math.abs(this.aimed.value) / 0.6, 0, 1);
+      const to = this.detail === 0 && w * ahead > 0.02 ? drive.lookAt : null;
+      const { look } = this;
+      const up = upright ? -IK_TUNING.headUp * w * clamp(look.bowed(model), -0.7, 0.2) : 0;
+      look.update(to, w * ahead, dt, turns, up);
     } else turns.on[rig.role.neck] = turns.on[rig.role.head] = 0;
+  }
+
+  /** The sine of the body's tilt on the ground that falls toward `way` (rad, clockwise). */
+  private fallAhead(drive: ActorDrive, way: number): number {
+    const T = ANIMATOR_TUNING;
+    const { hit } = this;
+    if (!drive.probe?.(0, 0, hit)) return 0;
+    const here = hit.height;
+    const far = T.slideReach * this.proportions.scale;
+    if (!drive.probe(-Math.sin(way) * far, Math.cos(way) * far, hit)) return 0;
+    return Math.sin(T.slideTilt * Math.atan2(here - hit.height, far));
+  }
+
+  /** In water and on a slide the whole body turns into its motion and lies along the slope. */
+  private turnRoot(drive: ActorDrive, dt: number): void {
+    const T = ANIMATOR_TUNING;
+    const { turns, state, motion, aimed } = this;
+    const { root } = this.rig.role;
+    const q = turns.q;
+    const slides = state.base === 'slide';
+    const turned = slides || (state.base === 'swim' && !this.astern);
+    const goes = flatLength(motion.forward, motion.right) > 0.4;
+    // The short way round, from wherever it is.
+    aimed.value = wrapAngle(aimed.value);
+    const want = turned && goes ? Math.atan2(motion.right, motion.forward) : 0;
+    if (!(turned && !goes && slides))
+      aimed.to(aimed.value + wrapAngle(want - aimed.value), T.bodyTurnHalflife, dt);
+    const back = this.reclined.to(this.astern ? T.recline : 0, 0.2, dt);
+    // Down the way it slides: from under the hips to under the feet.
+    const fall = slides && goes ? this.fallAhead(drive, want) : 0;
+    const nx = this.slopeX.to(-Math.sin(want) * fall, 0.07, dt);
+    const nz = this.slopeZ.to(Math.cos(want) * fall, 0.07, dt);
+    const yaws = Math.abs(aimed.value) > 1e-4;
+    const lies = nx * nx + nz * nz > 1e-6;
+    if (!yaws && !lies && back < 1e-3) return;
+    if (turns.on[root] === 0) {
+      q[root * 4] = q[root * 4 + 1] = q[root * 4 + 2] = 0;
+      q[root * 4 + 3] = 1;
+      turns.on[root] = 1;
+    }
+    if (yaws) {
+      quatAxis(tilt, 0, 0, 1, 0, -aimed.value);
+      quatMul(q, root * 4, q, root * 4, tilt, 0);
+    }
+    if (back >= 1e-3) {
+      quatAxis(tilt, 0, 1, 0, 0, -back);
+      quatMul(q, root * 4, q, root * 4, tilt, 0);
+    }
+    if (lies) {
+      quatBetween(tilt, 0, 0, 1, 0, nx, Math.sqrt(Math.max(0.05, 1 - nx * nx - nz * nz)), nz);
+      quatNormalize(tilt, 0);
+      quatMul(q, root * 4, tilt, 0, q, root * 4);
+    }
   }
 }
 

@@ -37,6 +37,7 @@ export type ClipRole =
   | 'fall'
   | 'swim.idle'
   | 'swim.forward'
+  | 'slide'
   | `${'ready' | 'block' | 'draw' | 'sheathe'}.${AnimWeaponClass}`
   | `attack.${AnimWeaponClass}.${AttackVariant}`
   | 'cast.start'
@@ -75,7 +76,7 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
   spec(idle, true),
   ...GAITS.flatMap((g) =>
     DIRECTIONS.map((d) =>
-      spec(`locomotion.${g}.${d}`, true, [], d !== 'forward' || g === 'sprint'),
+      spec(`locomotion.${g}.${d}`, true, [], d !== 'forward' || g === 'brisk' || g === 'sprint'),
     ),
   ),
   spec('locomotion.turnLeft', true, [], true),
@@ -86,6 +87,8 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
   spec('fall', true, ['jump.loop']),
   spec('swim.idle', true, ['swim.forward', idle]),
   spec('swim.forward', true, ['swim.idle']),
+  // Without a clip a slide is stood out.
+  spec('slide', true, [], true),
   ...WEAPON_CLASSES.flatMap((w): RoleSpec[] => {
     // A staff is held like a two-handed weapon, and that like a one-handed one.
     const like: AnimWeaponClass[] =
@@ -213,6 +216,7 @@ export class ClipSet {
       idle: this.get('locomotion.idle') ?? this.rest,
       walk: gait('walk'),
       run: gait('run'),
+      brisk: gait('brisk'),
       sprint: gait('sprint'),
       turnLeft: this.get('locomotion.turnLeft') ?? undefined,
       turnRight: this.get('locomotion.turnRight') ?? undefined,

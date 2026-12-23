@@ -32,8 +32,16 @@ export const IK_TUNING = {
   maxDrop: 0.55,
   maxRise: 0.12,
   pelvisHalflife: 0.09,
+  /**
+   * How far a leg too short for its stride pulls the pelvis down before its foot comes off the
+   * ground (m), and how much more of it where one foot stands lower than the other (share).
+   */
+  maxPull: 0.035,
+  slopePull: 0.5,
   /** The highest step the feet follow (m); ground farther off is treated as this far. */
   maxStep: 0.7,
+  /** Ground farther down than this is an edge: the foot stays level over it (m). */
+  maxDown: 0.62,
   /** A standing foot is let go when the clip pulls it this far from its place (m). */
   maxSlide: 0.2,
   /** A foot stands once it is this near the ground in the blend, until it is this far off (m). */
@@ -43,6 +51,13 @@ export const IK_TUNING = {
   releaseHalflife: 0.05,
   /** A jump of the ground under a lifted foot (a stair) larger than this is smoothed (m). */
   stepJump: 0.06,
+  /**
+   * A lifted foot looks this far ahead of itself for a step up (s of the body's way, and m at
+   * most), and lifts over one higher than the slope it is on by this much (m).
+   */
+  aheadTime: 0.14,
+  aheadMost: 0.45,
+  aheadRise: 0.05,
   /** How much of the slope a lifted foot keeps. */
   swingTilt: 0.35,
   /** How far the head turns from the chest (rad): sideways, up and down. */
@@ -53,6 +68,8 @@ export const IK_TUNING = {
   /** The neck's share of the look. */
   neckShare: 0.4,
   lookHalflife: 0.12,
+  /** How much of a clip's bowed head is held up: the packs' look at the ground before their feet. */
+  headUp: 0.8,
 };
 
 export interface TwoBoneResult {
@@ -274,6 +291,8 @@ interface FootWork extends FootState {
   down: Spring;
   /** What is left of a jump of the ground under it (m). */
   jump: number;
+  /** How far it is lifted over a step ahead (m). */
+  over: Spring;
   known: boolean;
   readonly target: Float32Array;
   readonly turn: Float32Array;
@@ -292,6 +311,7 @@ const foot = (): FootWork => ({
   tilt: new Spring(1),
   down: new Spring(1),
   jump: 0,
+  over: new Spring(),
   known: false,
   target: new Float32Array(3),
   turn: new Float32Array(4),
@@ -333,6 +353,7 @@ export class FootIK {
       w.offX = w.offZ = w.jump = 0;
       w.tilt.reset(1);
       w.down.reset(1);
+      w.over.reset();
     }
   }
 
@@ -363,14 +384,27 @@ export class FootIK {
       const near = over < (w.planted ? T.liftOff : T.touchDown) * body.scale;
       const stand = near ? (k === 0 ? standL : standR) : 0;
       this.place(w, model, leg.foot, leg.ball, motion, stand, dt);
-      this.aim(w, model, leg.foot, body.ankle[s], over, this.sunk(s, model), probe, dt);
+      this.aim(w, model, leg.foot, body.ankle[s], over, this.sunk(s, model), motion, probe, dt);
       if (w.planted) low = Math.min(low, w.ground);
     }
     const goal = low === Infinity ? 0 : clamp(low, -T.maxDrop * body.scale, T.maxRise * body.scale);
     let drop = this.pelvis.to(goal, T.pelvisHalflife, dt) - dip;
     // Both legs reach, the lifted one too: a foot on its way down must not pull the body down in
     // one frame when it lands. The spring goes on from here, so the way back up is eased as well.
-    const most = Math.min(this.reach('L', model), this.reach('R', model));
+    // Only so far: past that the foot behind comes off the ground, as a heel does, and the body
+    // does not sink with every stride.
+    const uneven = Math.abs(this.work.L.ground - this.work.R.ground);
+    const least = goal - T.maxPull * body.scale - T.slopePull * uneven;
+    let most = Infinity;
+    for (const s of SIDES) {
+      const w = this.work[s];
+      const reach = this.reach(s, model);
+      if (reach < least && w.planted) {
+        w.planted = false;
+        w.spent = true;
+      }
+      most = Math.min(most, Math.max(reach, least));
+    }
     if (most < drop) {
       drop = most;
       this.pelvis.reset(drop + dip);
@@ -449,6 +483,7 @@ export class FootIK {
     height: number,
     over: number,
     sunk: number,
+    motion: Readonly<BodyMotion>,
     probe: GroundProbe | null,
     dt: number,
   ): void {
@@ -457,7 +492,8 @@ export class FootIK {
     hit.height = 0;
     hit.nx = hit.nz = 0;
     hit.ny = 1;
-    if (probe && !probe(w.sole[0], w.sole[2], hit)) {
+    const edge = -T.maxDown * this.body.scale;
+    if (probe && (!probe(w.sole[0], w.sole[2], hit) || hit.height < edge)) {
       hit.height = 0;
       hit.nx = hit.nz = 0;
       hit.ny = 1;
@@ -487,11 +523,35 @@ export class FootIK {
     // The clip's lift of the heel stays; what holds the whole foot off the ground goes while it
     // stands, so a clip that floats a finger's width still touches; toes under it come up.
     const heel = Math.max(0, model.t[ankle * 3 + 1] - height + sunk);
-    const lift = heel - over * clamp(down, 0, 1);
+    const rise = w.planted || !probe ? 0 : this.stepAhead(w, motion, probe, ground, step);
+    const hop = Math.max(0, w.over.to(rise, rise > w.over.value ? 0.02 : 0.05, dt));
+    const lift = heel - over * clamp(down, 0, 1) + hop;
     w.target[0] += w.sole[0];
     w.target[1] += ground + w.jump + lift;
     w.target[2] += w.sole[2];
     w.sole[1] = ground + w.jump + lift;
+  }
+
+  /** How much higher the ground is just ahead of a lifted foot than its slope would have it (m). */
+  private stepAhead(
+    w: FootWork,
+    motion: Readonly<BodyMotion>,
+    probe: GroundProbe,
+    ground: number,
+    most: number,
+  ): number {
+    const T = IK_TUNING;
+    const { hit } = this;
+    const speed = flatLength(motion.forward, motion.right);
+    if (speed < 0.5) return 0;
+    const far = Math.min(T.aheadMost * this.body.scale, speed * T.aheadTime);
+    const x = (-motion.right / speed) * far;
+    const z = (motion.forward / speed) * far;
+    const slope = -(hit.nx * x + hit.nz * z) / Math.max(hit.ny, 0.2);
+    if (!probe(w.sole[0] + x, w.sole[2] + z, hit)) return 0;
+    const rise = Math.min(hit.height, most) - ground;
+    // Gentler ground ahead of a steep place is no step, nor is the slope going on.
+    return rise - slope > T.aheadRise && rise > T.aheadRise ? rise : 0;
   }
 
   /** The highest the pelvis may stand for the leg to reach its target (m, from where it is). */
@@ -575,18 +635,43 @@ export class LookAt {
   /** Where the head is turned (rad): left and up are positive. */
   readonly yaw = new Spring();
   readonly pitch = new Spring();
+  /** The way the head looks, in its own bone's frame. */
+  private readonly ahead = new Float32Array(3);
+  private posed = false;
 
-  constructor(readonly rig: Rig) {}
+  constructor(readonly rig: Rig) {
+    const h = rig.role.head * 4;
+    const r = rig.restModelR;
+    whole.set([-r[h], -r[h + 1], -r[h + 2], r[h + 3]]);
+    rotate(this.ahead, 0, whole, 0, 0, 0, 1);
+  }
+
+  /**
+   * How far up the clip itself has the head look (rad), from the pose of the frame before, less
+   * the turn laid on it.
+   */
+  bowed(model: Readonly<ModelPose>): number {
+    // No frame before the first.
+    if (!this.posed) {
+      this.posed = true;
+      return 0;
+    }
+    const a = this.ahead;
+    rotate(v3, 0, model.r, this.rig.role.head * 4, a[0], a[1], a[2]);
+    return Math.asin(clamp(v3[1], -1, 1)) - this.pitch.value;
+  }
 
   /**
    * Eases toward `dir` (model space, any length), or back to straight ahead for null and for
-   * what lies behind; lays the turns onto the neck and the head.
+   * what lies behind; lays the turns onto the neck and the head. `lift` (rad) holds the head up
+   * beside the look.
    */
   update(
     dir: Readonly<{ x: number; y: number; z: number }> | null,
     weight: number,
     dt: number,
     turns: ModelTurns,
+    lift = 0,
   ): void {
     const T = IK_TUNING;
     let yaw = 0;
@@ -600,7 +685,7 @@ export class LookAt {
       }
     }
     this.yaw.to(yaw, T.lookHalflife, dt);
-    this.pitch.to(pitch, T.lookHalflife, dt);
+    this.pitch.to(pitch + lift, T.lookHalflife, dt);
     const { neck, head } = this.rig.role;
     if (Math.abs(this.yaw.value) + Math.abs(this.pitch.value) < 1e-4) {
       turns.on[neck] = turns.on[head] = 0;
