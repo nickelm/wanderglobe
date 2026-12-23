@@ -14,10 +14,10 @@
  * TIMEOUT (minutes a step, 20). On a software driver the tile kernel is a stand-in: the frames
  * are not the app's.
  *
- * Chromium ends the page here, by its own debugging protocol; how WebKit ends and reloads one is
+ * The tool ends the page's process itself; how WebKit ends and reloads one is
  * for the device to show.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser/launch.mjs';
@@ -40,6 +40,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
 mkdirSync(OUT, { recursive: true });
 
+const profile = env.PROFILE ?? join(OUT, `profile-reset-${tag}`);
 const { context, page: first } = await launch({
   mode: env.MODE,
   headed: true,
@@ -47,7 +48,7 @@ const { context, page: first } = await launch({
   height: device.height,
   deviceScaleFactor: device.scale,
   hasTouch: true,
-  profile: env.PROFILE ?? join(OUT, `profile-reset-${tag}`),
+  profile,
   args: ['--disable-gpu-watchdog', '--disable-hang-monitor'],
 });
 const query = new URLSearchParams({ seed: env.SEED ?? '1983', dev: '', software: '' });
@@ -66,24 +67,43 @@ const open = async () => {
   const page = await context.newPage();
   page.setDefaultTimeout(timeout);
   page.on('pageerror', (e) => log('page error:', e.message.slice(0, 200)));
+  // A step that holds the main thread (`scenes`) is over before a poll could see it: the page
+  // stops in the write of the step it is to end at, and says so.
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      set.call(this, k, v);
+      const at = window.__resetAt;
+      if (k !== 'nornir.visit' || !at || JSON.parse(v).step !== at) return;
+      console.info(`[reset] ${v}`);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 60_000);
+    };
+  });
   await page.addInitScript(probe);
   await page.addInitScript(paceFrames);
   if (env.REAL !== '1') await page.addInitScript(standInTiles);
   await page.goto(url);
   return page;
 };
-const record = () => JSON.parse(localStorage.getItem('nornir.visit') ?? 'null');
 const reach = (page, step) =>
   page.waitForFunction(
     (s) => JSON.parse(localStorage.getItem('nornir.visit') ?? 'null')?.step === s,
     step,
     { polling: 50 },
   );
-/** Ends the page's process, as a browser does. */
+/** Ends the page's process where it stands, as a system short of memory does. */
 const crash = async (page) => {
   const gone = new Promise((r) => page.once('crash', r));
-  const cdp = await context.newCDPSession(page);
-  void cdp.send('Page.crash').catch(() => {});
+  for (const pid of readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
+    try {
+      const args = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+      if (args.includes(`--user-data-dir=${profile}`) && args.includes('--type=renderer'))
+        process.kill(Number(pid), 'SIGKILL');
+    } catch {
+      // The process ended between the two reads.
+    }
+  }
   await gone;
   await page.close().catch(() => {});
 };
@@ -100,6 +120,8 @@ try {
   // An earlier run's record would hold the first build.
   await page.waitForFunction(() => document.querySelector('.wg-start') !== null);
   for (const step of steps) {
+    const reached = page.waitForEvent('console', (m) => m.text().startsWith('[reset] '));
+    await page.evaluate((s) => (window.__resetAt = s), step);
     const button = page.locator('.wg-last-visit button');
     if (await button.count()) await button.tap();
     if (step === 'walk') {
@@ -110,10 +132,9 @@ try {
         w.enterWalk(s.point, undefined, s.facing);
       });
     }
-    await reach(page, step);
-    const at = await page.evaluate(record);
+    const at = (await reached).text().slice('[reset] '.length);
     await crash(page);
-    log(`ended the page at "${step}"`, JSON.stringify(at));
+    log(`ended the page at "${step}"`, at);
     page = await open();
     await page.waitForSelector('.wg-last-visit');
     // Long enough for a build that starts on its own to show itself.

@@ -98,6 +98,7 @@ import {
   timeSections,
 } from '../src/dev/bench/benchStats';
 import type { BenchPath } from '../src/dev/bench/path';
+import { DEVICE_PROFILE } from '../src/profiles';
 import type { Alignments } from '../src/world/networks/alignments';
 import { pathDuration, poseAt } from '../src/dev/bench/path';
 import { benchScene, benchTime } from './benchScene';
@@ -323,6 +324,8 @@ it(
         globalResolution: path.globalResolution,
         weather: (env.WEATHER as never) ?? 'fair',
         alignments,
+        // PROFILE=device: under the device profile's pools (WP-2.153).
+        profile: env.PROFILE === 'device' ? DEVICE_PROFILE : undefined,
       });
       const s = b.scene;
       s.cameraMode = 'observer';
