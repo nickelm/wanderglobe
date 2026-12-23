@@ -147,6 +147,45 @@ export function threadDepth(xi: number, turns: number, phase: number): number {
   return Math.max(-1, best);
 }
 
+/** Thirty-two well-mixed bits from a whole number. */
+function mixBits(key: number): number {
+  let v = Math.imul(key ^ (key >>> 16), 0x45d9f3b);
+  v = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
+  return (v ^ (v >>> 16)) >>> 0;
+}
+
+/**
+ * The boulders of a rapid: the bed's height over the water (m) at `xi` across and `turns` along a
+ * channel of half-width `half`, at least `bed`. One boulder at most stands in each cell of half a
+ * width by a quarter; `white` sets how many do.
+ */
+export function rapidRock(
+  xi: number,
+  turns: number,
+  half: number,
+  bed: number,
+  phase: number,
+  white: number,
+): number {
+  const much = smooth(0.2, 0.75, white);
+  if (much <= 0) return bed;
+  const x = Math.min(3.999, Math.max(0, 2 * xi + 2));
+  const y = 2 * turns;
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const v = mixBits((j * 4 + i + Math.floor(phase * 65536) * 512) >>> 0);
+  const a = (v & 1023) / 1023;
+  const b = ((v >>> 10) & 1023) / 1023;
+  const c = ((v >>> 20) & 1023) / 1023;
+  if (c >= 0.8 * much) return bed;
+  const r = Math.min(4.5, 0.25 * half * (0.6 + 0.4 * b));
+  const dx = (x - i - 0.5 - 0.3 * (a - 0.5)) * 0.5 * half;
+  const dy = (y - j - 0.5 - 0.4 * (b - 0.5)) * half;
+  const q = 1 - (dx * dx + dy * dy) / (r * r);
+  if (q <= 0) return bed;
+  return Math.max(bed, bed + ((0.12 + 0.3 * a) * r - bed) * Math.min(1, 1.7 * q));
+}
+
 /** A reach's section at a point: how much of it holds there, its two lines and its water. */
 interface Line {
   fade: number;
@@ -184,6 +223,8 @@ function sectionLine(
   const pz = dir.z - az;
   const len2 = ux * ux + uy * uy + uz * uz;
   const along = len2 > 1e-30 ? (px * ux + py * uy + pz * uz) / len2 : 0;
+  // A plunge pool ends at the face of its fall.
+  if (along < 0 && (e[x0 + EX.type]! & EX_FLAGS.foot) !== 0) return false;
   const t = Math.min(1, Math.max(0, along));
   const x = Math.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
   const mix = (a: number, b: number) => a + (b - a) * t;
@@ -228,6 +269,8 @@ function sectionLine(
       bed += (belt - bed) * braid;
       out.belt = x;
     }
+    const white = 0.5 * (e[x0 + EX.whiteA]! + e[x0 + EX.whiteB]!);
+    bed = rapidRock(xi, turns, hw, bed, phase, white * (1 - braid));
     out.upper = out.lower = w + bed;
     if (wet) out.water = w;
   } else {
@@ -258,10 +301,10 @@ function sectionLine(
   out.fade = 1 - smooth(wide + s.whole * (reach - wide), reach, x);
   // Past its ends a reach shapes no bank but round the bend: down a rapid the next one's stands
   // meters lower.
-  if (x >= half)
+  if (x > 1e-6)
     out.fade *=
       1 - smooth(s.ends[0], s.ends[1], (Math.abs(along - t) * Math.sqrt(len2) * radius) / x);
-  return true;
+  return out.fade > 1e-3;
 }
 
 /** The carved ground and the water at `dir` over the ground `h`, by the sections `ids`. */
@@ -403,7 +446,8 @@ export function packSections(
         Math.min(e[x + EX.floorB]!, e[x + EX.rightFloorB]!),
         Math.max(CHANNEL_SECTION.wall, 0.5 * (e[x + EX.wallA]! + e[x + EX.wallB]!)),
         (e[x + EX.type]! & EX_FLAGS.dry) !== 0 ? 1 : 0,
-        0,
+        ((e[x + EX.type]! & EX_FLAGS.foot) !== 0 ? 2 : 0) +
+          0.5 * (e[x + EX.whiteA]! + e[x + EX.whiteB]!),
       );
     }
     spheres.push((cx - a.x) * R, (cy - a.y) * R, (cz - a.z) * R, r + 1);
@@ -432,6 +476,36 @@ fn threadDepth(xi: f32, turns: f32, phase: f32) -> f32 {
 }
 `;
 
+/** WGSL of `rapidRock`. */
+export const ROCKS_WGSL = /* wgsl */ `
+fn rapidSmooth(a: f32, b: f32, x: f32) -> f32 {
+  let t = clamp((x - a) / (b - a), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+fn rapidRock(xi: f32, turns: f32, half: f32, bed: f32, phase: f32, white: f32) -> f32 {
+  let much = rapidSmooth(0.2, 0.75, white);
+  if (much <= 0.0) { return bed; }
+  let x = clamp(2.0 * xi + 2.0, 0.0, 3.999);
+  let y = 2.0 * turns;
+  let i = floor(x);
+  let j = floor(y);
+  let key = u32(i32(j) * 4 + i32(i)) + u32(floor(phase * 65536.0)) * 512u;
+  var v = (key ^ (key >> 16u)) * 0x45d9f3bu;
+  v = (v ^ (v >> 16u)) * 0x45d9f3bu;
+  v = v ^ (v >> 16u);
+  let a = f32(v & 1023u) / 1023.0;
+  let b = f32((v >> 10u) & 1023u) / 1023.0;
+  let c = f32((v >> 20u) & 1023u) / 1023.0;
+  if (c >= 0.8 * much) { return bed; }
+  let r = min(4.5, 0.25 * half * (0.6 + 0.4 * b));
+  let dx = (x - i - 0.5 - 0.3 * (a - 0.5)) * 0.5 * half;
+  let dy = (y - j - 0.5 - 0.4 * (b - 0.5)) * half;
+  let q = 1.0 - (dx * dx + dy * dy) / (r * r);
+  if (q <= 0.0) { return bed; }
+  return max(bed, bed + ((0.12 + 0.3 * a) * r - bed) * min(1.0, 1.7 * q));
+}
+`;
+
 /**
  * WGSL of `sectionsAt`. The including kernel gives `jf(i)`, `eVec(i)`, `eSmooth(a, b, x)` and
  * `eTally(n)` (gpuEdits.ts). `eSections(p, h, at, count)`: `p` in meters from the anchor, `h` and
@@ -439,6 +513,7 @@ fn threadDepth(xi: f32, turns: f32, phase: f32) -> f32 {
  */
 export const CHANNEL_SECTION_WGSL = /* wgsl */ `
 ${THREADS_WGSL}
+${ROCKS_WGSL}
 var<private> eWater: f32 = -1.0e30;
 struct SectionLine { fade: f32, upper: f32, lower: f32, water: f32, belt: f32, past: f32 };
 fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
@@ -448,6 +523,7 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
   let len2 = dot(u, u);
   var along = 0.0;
   if (len2 > 1e-12) { along = dot(q0, u) / len2; }
+  if (along < 0.0 && jf(r + 31u) >= 2.0) { return SectionLine(0.0, 0.0, 0.0, -1.0e30, -1.0, 0.0); }
   let t = clamp(along, 0.0, 1.0);
   let x = length(q0 - t * u);
   let hw = jf(r + 9u) + (jf(r + 10u) - jf(r + 9u)) * t;
@@ -479,6 +555,8 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
       bed += (belt - bed) * braid;
       o.belt = x;
     }
+    let white = jf(r + 31u) - select(0.0, 2.0, jf(r + 31u) >= 2.0);
+    bed = rapidRock(xi, turns, hw, bed, phase, white * (1.0 - braid));
     o.upper = w + bed;
     o.lower = o.upper;
     if (wet) { o.water = w; }
@@ -495,6 +573,8 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
     o.lower = top + levee - min(0.25, 0.4 * bank) * s - ${f(S.apron)} * max(0.0, b - run - ${f(S.hold[0])} - ${f(S.hold[1])} * half);
     if (wet && b < run + 18.0) { o.water = w; }
     if (jf(r + 24u) > 0.0) { o.belt = -2.0; }
+  }
+  if (x > 1e-6) {
     o.fade *= 1.0 - eSmooth(${f(S.ends[0])}, ${f(S.ends[1])}, abs(along - t) * sqrt(len2) / x);
   }
   return o;
@@ -518,7 +598,7 @@ fn eSections(p: vec3f, h: f32, at: u32, count: u32) -> f32 {
     if (near) {
       eTally(1u);
       let l = eSectionLine(p, at + s * ${CHANNEL_SECTION_WORDS}u);
-      if (l.fade > 0.0) {
+      if (l.fade > 1.0e-3) {
         if (l.past < edge && l.water > -1.0e20) { edge = l.past; water = l.water; }
         if (l.belt >= 0.0) {
           if (l.belt < belt) { belt = l.belt; bed = l.upper; }
@@ -545,7 +625,7 @@ fn eSections(p: vec3f, h: f32, at: u32, count: u32) -> f32 {
       if (near) {
         eTally(1u);
         let l = eSectionLine(p, at + s * ${CHANNEL_SECTION_WORDS}u);
-        if (l.fade > 0.0 && l.belt < 0.0 && (l.belt > -1.5 || !threads)) { v = min(v, g - l.fade * max(0.0, g - l.upper)); }
+        if (l.fade > 1.0e-3 && l.belt < 0.0 && (l.belt > -1.5 || !threads)) { v = min(v, g - l.fade * max(0.0, g - l.upper)); }
       }
     }
   }

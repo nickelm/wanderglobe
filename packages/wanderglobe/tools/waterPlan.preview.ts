@@ -55,6 +55,23 @@ it('plans the water', async () => {
       `stream cells ${cells}; 24 tiles: ${n} segments, ${st.stats.links} links, ${st.stats.segments} built, ${(performance.now() - t0).toFixed(0)} ms`,
     );
   }
+  // What there is to find: counts, sizes and the tallest of each kind.
+  const kinds = new Map<string, typeof plan.features>();
+  for (const f of plan.features) {
+    const k = f.cause ? `${f.kind} (${f.cause})` : f.form ? `${f.kind} (${f.form})` : f.kind;
+    if (!kinds.has(k)) kinds.set(k, []);
+    kinds.get(k)!.push(f);
+  }
+  const deg = (v: number) => ((v * 180) / Math.PI).toFixed(3);
+  for (const [k, list] of [...kinds].sort()) {
+    list.sort((a, b) => b.size - a.size);
+    const mid = list[list.length >> 1]!;
+    console.log(`${k}: ${list.length}, median size ${mid.size.toFixed(1)}, tallest`);
+    for (const f of list.slice(0, Number(process.env.TOP ?? 4)))
+      console.log(
+        `    ${deg(Math.asin(f.y))},${deg(Math.atan2(f.x, f.z))} size ${f.size.toFixed(1)} width ${f.width.toFixed(0)} Q ${f.flood.toFixed(0)} h ${f.height.toFixed(0)} river ${f.river}${f.rock ? ` rock ${f.rock}` : ''}`,
+      );
+  }
   const lines = [...Array(w.global.finish.rivers.count).keys()]
     .map((k) => ({ k, q: Math.max(...qOf(k)) }))
     .sort((a, b) => b.q - a.q)

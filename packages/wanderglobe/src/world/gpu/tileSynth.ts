@@ -1512,6 +1512,17 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       : ''
   }
 
+${
+  water
+    ? `  if (base <= 0.0) {
+    // Over the sea only the land the water built.
+    let bin = waterBin(tile, sx, sy);
+    reaches.first = bin.x;
+    reaches.last = bin.y;
+    reaches.recs = bin.z;
+  }`
+    : ''
+}
   if (base > 0.0) {
 ${
   water
@@ -2083,14 +2094,23 @@ ${
     if (h > 0.0) { biomeOut = ${Biome.HotDesert}u; forest = 0.0; }
   }
 
-  // Rivers cut their channels last, so coastal noise, skerries and
+${
+  water
+    ? `  // The land the water built: delta arms, fans, debris (water/forms.ts).
+  let built = raiseForms(d, h, reaches);
+  h = built.x;
+  fertile = max(fertile, built.y);
+  if (h > 0.0 && built.y > 0.0 && biomeOut <= ${Biome.SeaIce}u) { biomeOut = ${Biome.Wetland}u; }
+`
+    : ''
+}  // Rivers cut their channels last, so coastal noise, skerries and
   // delta fans cannot dam them. Not under lakes: a lake bed has no channel.
   if (base > 0.0 && dryBed > 0.0) {
     // The river index's falls step down 75 m layers (PROFILE_TUNING.strata).
     let stepped = smoothstep(3.0 * ${f(PROFILE_TUNING.strata)}, 1.2 * ${f(PROFILE_TUNING.strata)}, sampleSpacing);
     ${
       water
-        ? 'h = mix(h, max(carveWater(d, h, h - base, reaches), 0.05), dryBed);'
+        ? `if (h > 0.0) { h = mix(h, max(carveWater(d, h, h - base, reaches), 0.05), dryBed); }`
         : 'h = mix(h, carveRivers(d, h, tile, stepped), dryBed);'
     }
   }

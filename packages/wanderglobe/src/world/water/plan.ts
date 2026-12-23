@@ -24,6 +24,14 @@ import { bicubicMapSampler } from './ground';
 import { waterSalt } from './hash';
 import { flowSpeed, smoothstep } from './hydraulics';
 import { migrateRiver } from './meanders';
+import { RockFunction } from '../geology/rockAt';
+import { chooseFalls, hangingFall, placeFalls, rockFalls, stepRapids } from './falls';
+import type { FallMark, FallSite, RapidMark } from './falls';
+import type { WaterFeature } from './features';
+import { Coast } from './coast';
+import { placeFans } from './fans';
+import type { Fan, WaterForm } from './forms';
+import { shapeMouth } from './mouths';
 import { fitAxis } from './axis';
 import type { ValleyAxis } from './axis';
 import { networkSpacing, resampleCurve, riverPhase, smoothLine, stationsOf } from './planform';
@@ -31,6 +39,7 @@ import type { PlanPoint } from './planform';
 import { SegmentPool } from './pool';
 import { cellSurface, planReaches } from './reaches';
 import type { Reaches } from './reaches';
+import { LP, LP_FIELDS } from './lines';
 import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS, PATTERN_PERIOD } from './types';
 import { valleyOf } from './valley';
 import type { Valley } from './valley';
@@ -41,42 +50,6 @@ export interface WaterPlanInput extends WaterFieldsInput {
   geology?: GeologyRecord;
   channels?: Channels;
 }
-
-/** Values per point of a finished line. */
-export const LP = {
-  x: 0,
-  y: 1,
-  z: 2,
-  width: 3,
-  u: 4,
-  surf: 5,
-  step: 6,
-  depth: 7,
-  left: 8,
-  right: 9,
-  skew: 10,
-  floor: 11,
-  wall: 12,
-  trough: 13,
-  canyon: 14,
-  levee: 15,
-  braid: 16,
-  bar: 17,
-  station: 18,
-  type: 19,
-  white: 20,
-  silt: 21,
-  speed: 22,
-  terrace: 23,
-  qbf: 24,
-  /** Half-width of the valley floor past the right bank (m); `floor` is the left one's. */
-  floorRight: 25,
-  /** The valley's cut below the global ground (m). */
-  cut: 26,
-  /** Distance along the river in its own widths. */
-  turns: 27,
-} as const;
-export const LP_FIELDS = 28;
 
 export interface WaterPlan {
   pool: SegmentPool;
@@ -89,6 +62,14 @@ export interface WaterPlan {
   /** A number per river that varies its patterns. */
   phases: Float32Array;
   salt: number;
+  /** Segment ranges of the deltas' arms, after the oxbows'. */
+  arms: Uint32Array;
+  /** The land the water built (`forms.ts`). */
+  forms: WaterForm[];
+  /** The sea at the coasts. */
+  coast: Coast;
+  /** The falls, rapids and other places worth finding (`features.ts`). */
+  features: WaterFeature[];
   timings: { stage: string; ms: number }[];
 }
 
@@ -401,25 +382,61 @@ export function planWater(input: WaterPlanInput): WaterPlan {
     const d = rivers.downstream[k]!;
     if (d >= 0 && --pending[d]! === 0) queue.push(d);
   }
-  // Back upstream: each river falls to the one it joins on a ramp, not over a step.
+  /** A river's load at its last cell over the sea (t/yr). */
+  const loadOf = (k: number): number => {
+    for (let i = rivers.offsets[k + 1]! - 1; i >= rivers.offsets[k]!; i--) {
+      const c = rivers.cells[i]!;
+      if (height[c]! > 0) return fields.sediment[c]!;
+    }
+    return 0;
+  };
+  // Back upstream: each river falls to the one it joins on a ramp, or over a fall where its valley
+  // hangs over a deeper one; then the falls its own rock makes, and its rapids.
+  const features: WaterFeature[] = [];
+  const forms: WaterForm[] = [];
+  const armLines: { river: number; line: Float64Array }[] = [];
+  const coast = new Coast(height, n, radius, input.seed);
+  const coarse = (u: number) => Math.max(at(reaches.arid, u), at(reaches.gravel, u));
+  const rock = input.geology ? new RockFunction(input.geology) : null;
   for (let head = queue.length - 1; head >= 0; head--) {
     const k = queue[head]!;
-    const L = lines[k]!;
-    const m = L.length / LP_FIELDS;
+    let L = lines[k]!;
     const d = rivers.downstream[k]!;
+    const sites: FallSite[] = [];
     if (d >= 0) {
-      const end = lines[d]![LP.surf]!;
+      const main = lines[d]!;
+      const end = main[LP.surf]!;
+      const hang = overhang(L, main);
+      if (hang) sites.push(hang);
+      let m = L.length / LP_FIELDS;
       const last = L[(m - 1) * LP_FIELDS + LP.station]!;
       for (let i = m - 1; i >= 0; i--) {
         const o = i * LP_FIELDS;
         const ramp = end + PLAN_TUNING.ramp * (last - L[o + LP.station]!);
+        if (hang && L[o + LP.station]! < hang.s) break;
         if (L[o + LP.surf]! <= ramp) {
           if (i < m - 1) break;
           continue;
         }
-        L[o + LP.surf] = ramp;
+        if (!hang) L[o + LP.surf] = ramp;
       }
+      m = L.length / LP_FIELDS;
+      L[(m - 1) * LP_FIELDS + LP.surf] = Math.min(L[(m - 1) * LP_FIELDS + LP.surf]!, end);
     }
+    if (d < 0) {
+      const mouth = shapeMouth(L, { radius, salt, coast, load: loadOf(k) / 1e6, river: k });
+      L = mouth.line;
+      for (const line of mouth.arms) armLines.push({ river: k, line });
+      forms.push(...mouth.forms);
+      if (mouth.feature) features.push(mouth.feature);
+    }
+    placeFans(L, coarse, salt, k, forms as Fan[], features);
+    if (rock) sites.push(...rockFalls(L, rock, salt, k));
+    const placed = placeFalls(L, chooseFalls(L, sites));
+    L = lines[k] = placed.line;
+    const rapids = stepRapids(L, salt, k);
+    noteFalls(features, k, L, placed.marks, rapids);
+    const m = L.length / LP_FIELDS;
     for (let i = 0; i < m; i++) L[i * LP_FIELDS + LP.step] = L[i * LP_FIELDS + LP.surf]!;
     for (let i = 0; i < m; i++) {
       const o = i * LP_FIELDS;
@@ -429,6 +446,10 @@ export function planWater(input: WaterPlanInput): WaterPlan {
         (L[a + LP.surf]! - L[b + LP.surf]!) / Math.max(1, L[b + LP.station]! - L[a + LP.station]!);
       L[o + LP.speed] = flowSpeed(L[o + LP.depth]!, g);
       L[o + LP.white] = smoothstep(0.012, 0.045, g);
+      if ((L[o + LP.type]! & (EX_FLAGS.fall | EX_FLAGS.foot)) !== 0) {
+        L[o + LP.white] = 1;
+        L[o + LP.speed] = Math.max(L[o + LP.speed]!, 4);
+      }
     }
     bends(L, radius);
   }
@@ -449,18 +470,83 @@ export function planWater(input: WaterPlanInput): WaterPlan {
     pushOxbow(pool, line, lines[river]!, radius, riverPhase(oxStarts.length + 5000, salt));
   }
   oxStarts.push(pool.all.count);
+  const armStarts: number[] = [];
+  armLines.forEach(({ line }, i) => {
+    armStarts.push(pool.all.count);
+    bends(line, radius);
+    pushLine(pool, line, radius, riverPhase(i + 9000, salt));
+  });
+  armStarts.push(pool.all.count);
   pool.trim(2048);
   lap('segments');
   return {
     pool,
     lines: starts,
     oxbows: Uint32Array.from(oxStarts),
+    arms: Uint32Array.from(armStarts),
+    forms,
+    coast,
     fields,
     reaches,
     phases,
     salt,
+    features,
     timings,
   };
+}
+
+/** The fall by which a river's valley drops onto the floor of the deeper one it joins. */
+function overhang(L: Float64Array, main: Float64Array): FallSite | null {
+  const m = L.length / LP_FIELDS;
+  const o = (m - 1) * LP_FIELDS;
+  const deep = main[LP.trough]! > 0.35 || main[LP.canyon]! > 0.5;
+  const small = L[o + LP.qbf]! < 0.45 * main[LP.qbf]!;
+  const end = main[LP.surf]!;
+  if (small && deep) {
+    // The lip stands on the main valley's wall, past its floor.
+    const reach = 0.5 * main[LP.width]! + Math.min(420, main[LP.floor]!) + 25;
+    const site = hangingFall(L, reach, end, 0);
+    if (site) return site;
+  }
+  const gap = L[o + LP.surf]! - end;
+  if (gap < 5) return null;
+  return hangingFall(L, Math.max(40, main[LP.width]!), end, 0);
+}
+
+function noteFalls(
+  out: WaterFeature[],
+  river: number,
+  L: Float64Array,
+  falls: readonly FallMark[],
+  rapids: readonly RapidMark[],
+): void {
+  const place = (i: number) => {
+    const o = i * LP_FIELDS;
+    return { x: L[o]!, y: L[o + 1]!, z: L[o + 2]!, height: L[o + LP.surf]! };
+  };
+  for (const f of falls)
+    out.push({
+      kind: 'waterfall',
+      ...place(f.point),
+      river,
+      size: f.drop,
+      width: f.width,
+      flood: f.qbf,
+      cause: f.cause,
+      rock: f.rock,
+      depth: f.pool,
+    });
+  for (const r of rapids)
+    out.push({
+      kind: 'rapid',
+      ...place(r.point),
+      river,
+      size: r.drop,
+      width: r.width,
+      flood: r.qbf,
+      length: r.length,
+      depth: r.highest,
+    });
 }
 
 /** How far left of its axis a line's point lies (m). */

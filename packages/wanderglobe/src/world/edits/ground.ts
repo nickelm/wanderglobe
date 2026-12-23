@@ -293,7 +293,8 @@ export class GroundLayers {
     const flushCutting = () => {
       if (cutting < 0 || !near) return;
       const k = this.interiors.cuttings[cutting]!;
-      if (near.lateral + inset < k.halfWidth) out.push({ h: near.floor + k.pave, ceil: Infinity });
+      if (near.lateral + inset < k.halfWidth)
+        out.push({ h: near.floor + k.pave, ceil: Infinity });
     };
     for (const { c, q } of set.cuttings) {
       const k = this.interiors.cuttings[c]!;
@@ -366,7 +367,8 @@ export class LayeredGround {
     this.layers.interiorSurfaces(d, this.inset, list);
     // The terrain, unless an opening discards it there or a bore's void holds it (D-265).
     const carved = list.some((s) => s.carve && g > s.carve[0] && g < s.carve[1]);
-    if (!carved && !this.layers.cutAt(d, g, this.open)) list.push({ h: g, ceil: Infinity });
+    if (!carved && !this.layers.cutAt(d, g, this.open))
+      list.push({ h: g, ceil: Infinity });
     // A bore's column within the body's inset of its wall carves, but holds no floor.
     for (let k = list.length - 1; k >= 0; k--) if (Number.isNaN(list[k]!.h)) list.splice(k, 1);
     list.sort((a, b) => b.h - a.h);

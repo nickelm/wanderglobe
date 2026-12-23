@@ -3,7 +3,7 @@ import { Vec3d } from '../../src/core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../../src/world/riverIndex';
 import type { SectionSource } from '../../src/world/water/channelSection';
 import { SegmentPool } from '../../src/world/water/pool';
-import { ChannelType, EX, EXTRA_FIELDS } from '../../src/world/water/types';
+import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from '../../src/world/water/types';
 
 export const SAMPLE_RADIUS = 500_000;
 
@@ -27,6 +27,9 @@ interface SampleRiver {
   canyon?: number;
   cut?: number;
   skew?: (s: number) => number;
+  /** White water, and a fall: the step whose segment is its face. */
+  white?: number;
+  fall?: number;
 }
 
 export const SAMPLE_RIVERS: SampleRiver[] = [
@@ -74,6 +77,20 @@ export const SAMPLE_RIVERS: SampleRiver[] = [
     canyon: 0.8,
     cut: 60,
   },
+  {
+    // Rapids, a fall of 24 m over 6 m and its plunge pool.
+    at: (s) => [-1300, -2300 + s],
+    length: 1800,
+    step: 6,
+    width: 30,
+    depth: 1.5,
+    bank: 1.4,
+    level: (s) => 310 - s * 0.004 - (s > 900 ? 24 : 0),
+    type: ChannelType.Cascade,
+    cut: 24,
+    white: 0.9,
+    fall: 150,
+  },
 ];
 
 export function sampleChannels(rivers = SAMPLE_RIVERS): {
@@ -109,7 +126,10 @@ export function sampleChannels(rivers = SAMPLE_RIVERS): {
       e[x + EX.turnsA] = s / r.width;
       e[x + EX.turnsB] = (s + r.step) / r.width;
       e[x + EX.phase] = phase;
-      e[x + EX.type] = r.type;
+      const q = Math.round(s / r.step);
+      e[x + EX.whiteA] = e[x + EX.whiteB] = r.white ?? 0;
+      e[x + EX.type] =
+        r.type + (q === r.fall ? EX_FLAGS.fall : q - 1 === r.fall ? EX_FLAGS.foot : 0);
     }
   });
   const ids = Array.from({ length: pool.all.count }, (_, i) => i);

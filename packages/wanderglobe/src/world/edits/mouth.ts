@@ -132,12 +132,7 @@ export function mouthAt(
 }
 
 /** The terraform's cut of an already edited height `h` (the pure `min`, faded at the rim). */
-export function mouthCut(
-  m: PreparedMouth,
-  dir: Readonly<Vec3d>,
-  h: number,
-  radius: number,
-): number {
+export function mouthCut(m: PreparedMouth, dir: Readonly<Vec3d>, h: number, radius: number): number {
   const at = mouthAt(m, dir, radius);
   return at ? h - at.weight * Math.max(0, h - at.cap) : h;
 }
