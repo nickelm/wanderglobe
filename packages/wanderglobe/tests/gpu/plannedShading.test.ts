@@ -241,6 +241,21 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
       read,
     );
     expect(at(inLake, 0, 1)).toBe(0);
+
+    // A mesh too coarse for a brook lifts whole cells where a vertex falls into it: no water is
+    // drawn there but the brook's own, and a pond past the cell's diagonal stays one.
+    const brook = new PlannedByHand().river(line, 8, ChannelType.Meandering | EX_FLAGS.stream);
+    const cells = await probe(
+      brook,
+      10,
+      line[30]!,
+      { points, footprint: 0.5, spacing: 24, lake: points.map(() => 1), carved: true },
+      read,
+    );
+    expect(at(cells, 0, 0)).toBeCloseTo(1, 3);
+    expect(at(cells, 35, 1)).toBeCloseTo(1, 3);
+    expect(at(cells, 35, 0)).toBe(0);
+    expect(at(cells, 60, 1)).toBe(0);
     // Without carved meshes, or on a mesh too coarse, the river is its distance.
     for (const p of [
       { spacing: 6, carved: false },

@@ -335,13 +335,18 @@ export class PlannedShading {
       const carried = mesh
         .mul(smoothstep(CARRIED[0], CARRIED[1], channelWidth.div(max(i.spacing, 0.5))))
         .toVar();
-      // The mesh's water runs up to a vertex past the bank, and a wide river's over low ground
-      // beside it. Farther out it is another's: a marsh's pool or a pond.
-      const lap = min(i.spacing, 48)
-        .mul(1.5)
-        .add(mix(float(3), float(20), carried));
+      // A vertex in the channel lifts the mesh as far as the next ones: water stands up to a cell's
+      // diagonal past the bank, and a wide river's over low ground beside it. Farther out it is
+      // another's, a marsh's pool or a pond.
+      const cell = i.spacing.mul(1.45).toVar();
       const by = float(1)
-        .sub(smoothstep(half.add(lap.mul(0.6)), half.add(lap), x))
+        .sub(
+          smoothstep(
+            half.add(cell).add(mix(float(1), float(8), carried)),
+            half.add(cell.mul(1.25)).add(mix(float(3), float(20), carried)),
+            x,
+          ),
+        )
         .toVar();
       out.channel.assign(
         max(
