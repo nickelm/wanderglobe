@@ -70,6 +70,8 @@ it('lists the memory of a standing view and of a walk', async () => {
   b.head.renderer.setPixelRatio(drawnW / width);
   s.resize(width, height);
   if (env.CLOUDS !== '1') s.volumetrics.cloudsEnabled = false;
+  // A slow machine builds as many tiles a frame as a fast one.
+  s.builds.budgetMs = 10_000;
   s.cameraMode = 'observer';
   s.volumetrics.skipWarmUp();
   const t0 = benchTime(b, path.keys[0]!.lon, path.hour ?? 11);
@@ -85,9 +87,12 @@ it('lists the memory of a standing view and of a walk', async () => {
   const settle = async (at: number, most = Number(env.FRAMES ?? 160)) => {
     let f = 0;
     for (let still = 0; f < most && still < 4; f++) {
-      await frame(at, 1 / 30);
+      // Long steps: the cut splits a level only once the last one's morph is through.
+      await frame(at, 0.5);
       const pending =
         s.terrain.stats.pending +
+        s.terrain.stats.settling +
+        s.terrain.stats.waiting +
         s.forest.stats.pending +
         s.structures.stats.pending +
         s.cities.stats.pending +
@@ -108,6 +113,11 @@ it('lists the memory of a standing view and of a walk', async () => {
       encodePng(drawnW, drawnH, await b.head.readRgb()),
     );
   };
+  /** The nodes the cut keeps, leaves and split nodes: the slots this frame cannot do without. */
+  const cutNodes = () => {
+    const leaves = s.terrain.lodCut.leaves().length;
+    return leaves + (leaves - 6) / 3;
+  };
   const results: Record<string, unknown>[] = [];
   const report = async (name: string, extra: Record<string, number>) => {
     const t = s.terrain.stats;
@@ -118,6 +128,7 @@ it('lists the memory of a standing view and of a walk', async () => {
       gpuPeak: meter.peak,
       arrays: arrays.reduce((a, p) => a + p.bytes, 0),
       drawn: t.drawn,
+      cut: cutNodes(),
       slots: t.meshes,
       pages: t.pages,
       samples: t.samples,
@@ -130,7 +141,7 @@ it('lists the memory of a standing view and of a walk', async () => {
     results.push(r);
     console.log(
       `${tag} ${name}: GPU ${mib(r.gpu)} MiB (most ${mib(r.gpuPeak)}), arrays ${mib(r.arrays)}; ` +
-        `${t.drawn} leaves drawn to level ${t.deepest}, ${t.meshes} slots, ${t.pages} pages, ` +
+        `${t.drawn} leaves drawn to level ${t.deepest}, a cut of ${cutNodes()} in ${t.meshes} slots, ${t.pages} pages, ` +
         `${t.samples} samples, ${t.dataTiles} data tiles; ` +
         Object.entries(extra)
           .map(([k, v]) => `${k} ${v}`)
@@ -147,6 +158,7 @@ it('lists the memory of a standing view and of a walk', async () => {
     const step = Number(env.STEP ?? 0.5);
     let waiting = 0;
     let worst = 0;
+    let largest = 0;
     let least = Infinity;
     const start = made();
     let n = 0;
@@ -155,6 +167,7 @@ it('lists the memory of a standing view and of a walk', async () => {
       const t = s.terrain.stats;
       waiting += t.waiting;
       worst = Math.max(worst, t.waiting);
+      largest = Math.max(largest, cutNodes());
       least = Math.min(least, t.deepest);
     }
     await report('walking', {
@@ -162,6 +175,7 @@ it('lists the memory of a standing view and of a walk', async () => {
       made: made() - start,
       waitingMean: Number((waiting / Math.max(1, n)).toFixed(2)),
       waitingMost: worst,
+      largestCut: largest,
       shallowest: least,
     });
   }

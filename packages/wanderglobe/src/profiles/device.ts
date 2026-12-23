@@ -13,7 +13,10 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       // Multisampled frame targets take about 56 bytes a pixel: a 402 x 874 screen at 3 asks for
       // 177 MB, at 1.5 for 44 MB.
       pixelRatioMax: 1.5,
-      terrainSlots: 384,
+      // A walker's cut has about 40 tiles a level whatever the error allowed, 420 to 520 in all
+      // (tests/deviceBudget.test.ts): fewer slots than that leave it unfinished.
+      terrainSlots: 560,
+      terrainYields: true,
       terrainPages: 192,
       terrainSamples: 16,
       objectShadowTexels: 1024,

@@ -30,6 +30,23 @@ export const DATA_SHARE = 0.45;
  */
 export const DEFAULT_TILE_MEMORY_MIB = GROUND_PROFILE.budgets.tileMemoryMiB;
 
+/** The most `fitSelection` raises the screen-space error by. */
+export const FIT_MOST = 16;
+
+/**
+ * The factor on the selection's screen-space error that keeps the cut within its pool (WP-2.153,
+ * `MemoryBudget.terrainYields`): raised a twentieth a frame while the tiles `needed` (the cut's,
+ * those that wait to join it and those still to build) outgrow the `room`, let down slowly once
+ * they leave a quarter of it, never under 1. A pool smaller than the cut without it built the
+ * same eight tiles every frame and dropped them again before their siblings came, in a view that
+ * stood still.
+ */
+export function fitSelection(factor: number, needed: number, room: number): number {
+  if (needed > room) return Math.min(FIT_MOST, factor * 1.05);
+  if (needed < 0.75 * room) return Math.max(1, factor / 1.01);
+  return factor;
+}
+
 export interface WorkingSet {
   meshes: number;
   data: number;

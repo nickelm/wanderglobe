@@ -33,6 +33,7 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
       pixelRatioMax: Infinity,
       // 138 MiB (WP-2.40b), or what one binding holds.
       terrainSlots: 744,
+      terrainYields: false,
       // A drawn view reads a few dozen; the rest keeps ground lately drawn for the camera's return.
       terrainPages: 512,
       // The tiles under the finest leaves stay; a tile with edits is read once (WP-2.14b).

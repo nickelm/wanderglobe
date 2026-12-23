@@ -38,13 +38,18 @@ export interface PrefetchBudget {
 /**
  * What the engine reserves whatever it draws (WP-2.153): the pools and targets a device with
  * little memory pays for before the first frame. A smaller terrain pool draws coarser ground
- * where it runs out, never a hole: a leaf without a slot is drawn by its parent.
+ * where the cut outgrows it, never a hole: a tile without a slot is drawn by its parent.
  */
 export interface MemoryBudget {
   /** The most physical pixels per CSS pixel the canvas and its frame targets have. */
   readonly pixelRatioMax: number;
   /** Tiles in the shared grid's pool, 194 KB each. */
   readonly terrainSlots: number;
+  /**
+   * Whether the terrain's selection coarsens where its cut outgrows the pool (`fitSelection`).
+   * False where the pool is larger than any cut.
+   */
+  readonly terrainYields: boolean;
   /** Baked tiles' pages on the GPU, 152 KB each with their strata. */
   readonly terrainPages: number;
   /** Tiles whose full samples stay on the GPU for the detail kernel, 1.1 MB each. */

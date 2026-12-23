@@ -110,6 +110,7 @@ describe('the memory budget (WP-2.153)', () => {
     expect(GROUND_PROFILE.budgets.memory).toEqual({
       pixelRatioMax: Infinity,
       terrainSlots: 744,
+      terrainYields: false,
       terrainPages: 512,
       terrainSamples: 24,
       objectShadowTexels: 2048,
@@ -125,7 +126,8 @@ describe('the memory budget (WP-2.153)', () => {
     const { memory, tileMemoryMiB, ...rest } = DEVICE_PROFILE.budgets;
     const { memory: ground, tileMemoryMiB: groundTiles, ...groundRest } = GROUND_PROFILE.budgets;
     for (const k of Object.keys(ground) as (keyof typeof ground)[])
-      expect(memory[k], k).toBeLessThan(ground[k]);
+      if (k !== 'terrainYields') expect(memory[k], k).toBeLessThan(ground[k]);
+    expect(memory.terrainYields).toBe(true);
     expect(tileMemoryMiB).toBeLessThan(groundTiles);
     expect(rest).toEqual(groundRest);
     expect(DEVICE_PROFILE.layers).toEqual(GROUND_PROFILE.layers);

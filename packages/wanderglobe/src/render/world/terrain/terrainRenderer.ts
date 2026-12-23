@@ -163,6 +163,7 @@ import {
   DATA_SHARE,
   DATA_TILE_BYTES,
   DEFAULT_TILE_MEMORY_MIB,
+  fitSelection,
   MESH_TILE_BYTES,
 } from '../../common/terrain/terrainBudget';
 import type { LodOptions, LodView } from '../../common/terrain/quadtree';
@@ -291,7 +292,10 @@ const BATCH = 8;
  * The terrain's pools on the GPU, from the profile (`MemoryBudget`, WP-2.153): the shared grid's
  * slots, the baked tiles' pages and the tiles' full samples for the detail kernel.
  */
-export type TerrainPools = Pick<MemoryBudget, 'terrainSlots' | 'terrainPages' | 'terrainSamples'>;
+export type TerrainPools = Pick<
+  MemoryBudget,
+  'terrainSlots' | 'terrainYields' | 'terrainPages' | 'terrainSamples'
+>;
 
 /** A frame's view for the terrain, with the camera's velocity for the look-ahead. */
 export type TerrainView = Omit<LodView, 'exaggeration'> & {
@@ -714,6 +718,8 @@ export class TerrainRenderer {
   private cut: CutState | null = null;
   /** The cut through the quadtree (lodCut.ts), kept from frame to frame. */
   readonly lodCut = new LodCut();
+  /** The factor on the selection's error under a small pool (`fitSelection`); 1 in a large one. */
+  private fit = 1;
   /** The pools' sizes; apply at setWorld. */
   pools: TerrainPools = GROUND_PROFILE.budgets.memory;
   private readonly slots = new TileCache<SlotEntry>(0, (e) => this.cut?.free.push(e.value.slot));
@@ -3131,6 +3137,7 @@ export class TerrainRenderer {
     const instances = () =>
       new StorageBufferAttribute(new Float32Array(MAX_INSTANCES * INSTANCE_VEC4S * 4), 4);
     this.slots.budgetBytes = (capacity - 2 * BATCH) * SLOT_BYTES;
+    this.fit = 1;
     return {
       device,
       pool,
@@ -3349,7 +3356,9 @@ export class TerrainRenderer {
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;
-    const r = this.lodCut.update(v, this.lod, ready, view.dt ?? 0, heightRange, nodeError);
+    const lod =
+      this.fit > 1 ? { ...this.lod, sseThreshold: this.lod.sseThreshold * this.fit } : this.lod;
+    const r = this.lodCut.update(v, lod, ready, view.dt ?? 0, heightRange, nodeError);
     // Build wanted slots whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     let waiting = 0;
@@ -3365,6 +3374,13 @@ export class TerrainRenderer {
     lease.close();
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
+    if (this.pools.terrainYields) {
+      // A small pool: the tiles that wait for their siblings stay, and the selection coarsens
+      // where the cut outgrows it.
+      for (const h of r.held) this.slots.get(h);
+      const needed = r.keep.length + r.held.length + r.wanted.length;
+      this.fit = fitSelection(this.fit, needed, c.capacity - 2 * BATCH);
+    }
     // The roots' slots, before anything can be drawn.
     for (let f = 0; f < 6; f++) {
       const root = tileKey(f as CubeFace, 0, 0, 0);
