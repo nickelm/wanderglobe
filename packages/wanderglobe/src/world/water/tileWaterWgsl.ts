@@ -155,8 +155,9 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
     let wall = mix(segs[o + ${WR.wallA}u], segs[o + ${WR.wallB}u], at.t);
     let trough = segs[o + ${WR.trough}u];
     let e = max(0.0, at.dist - half - floor) * bend;
-    // The foot's curve: a few meters for a river's cut, hundreds for a glacier's.
-    let foot = mix(9.0, 320.0, trough);
+    // The foot's curve: tens of meters, so a sample holds it, a few in a canyon, hundreds in a
+    // glacier's trough. A stream leaves a swale here; its own cut is the edit stack's.
+    let foot = mix(mix(select(34.0, 70.0, segs[o + ${WR.kind}u] == 1.0), 9.0, segs[o + ${WR.canyon}u]), 320.0, trough);
     var rise = wall * e * e / (e + foot);
     let terrace = segs[o + ${WR.terrace}u];
     if (terrace > 0.0) {
@@ -173,7 +174,11 @@ fn carveWater(d: vec3f, h: f32, own: f32, w: WaterNear) -> f32 {
     let keep = smoothstep(0.0, 240.0, e) * 0.75;
     let upper = level + max(swale, -0.2) * min(1.0, 0.3 * bank + 0.2) + rise + keep * own;
     let hold = 1.0 - smoothstep(0.6 * reach, reach, at.dist);
-    cut = max(cut, hold * max(0.0, g - upper));
+    // The crest rounds off over half a sample's rise, which a sample can hold.
+    let round = (4.0 + wall * 26.0) * smoothstep(0.0, 70.0, e);
+    let over = g - upper;
+    let taken = select(max(0.0, over), (over + round) * (over + round) / max(4.0 * round, 1e-3), abs(over) < round);
+    cut = max(cut, hold * taken);
   }
   return g - cut;
 }

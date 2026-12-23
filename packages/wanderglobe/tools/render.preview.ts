@@ -269,7 +269,7 @@ import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
-import { RiverIndex } from '../src/world/riverIndex';
+import { worldRivers } from '../src/world/water/worldRivers';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
@@ -3290,12 +3290,9 @@ it('renders preview views', async () => {
   // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
   if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
   scene.terrain.budgetMiB = BUDGET.budgets.tileMemoryMiB; // the app's (GUI → Tile memory)
-  const riverIndex = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    channels: global.finish.channels,
-  });
+  // WATER=0: the rivers of before the water plan, as ?water=0 in the app.
+  const rivers = worldRivers(global, params, process.env.WATER !== '0');
+  const riverIndex = rivers.index;
   const wonders = sitedWonders(
     built.graph,
     params.radius,
@@ -3325,6 +3322,7 @@ it('renders preview views', async () => {
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
+    water: rivers.tiles,
     // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
     wonders: tileWonders(wonders),
     settlements: tileSettlements(built.graph.settlements),
@@ -6516,12 +6514,9 @@ async function renderMap(
     },
     info: { ...world.info, maxHeight },
   };
-  const riverIndex = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    channels: global.finish.channels,
-  });
+  // WATER=0: the rivers of before the water plan, as ?water=0 in the app.
+  const rivers = worldRivers(global, params, process.env.WATER !== '0');
+  const riverIndex = rivers.index;
   // The relief mesh from the same synthesizer as the terrain.
   const synth = new TileSynthesizer(global.grid, {
     seed: params.seed,
@@ -6542,6 +6537,7 @@ async function renderMap(
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
+    water: rivers.tiles,
     // The chosen wonders shaped in the tiles, as the app's synthesizer does.
     wonders: tileWonders(
       sitedWonders(

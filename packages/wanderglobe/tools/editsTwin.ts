@@ -107,6 +107,11 @@ export class EditsTwin implements EditSurfaces {
     return this.edits.apply(dir, h, this.lastHigh);
   }
 
+  /** The river's level at the last `final` read; −Infinity where no channel holds water. */
+  get river(): number {
+    return this.edits.water;
+  }
+
   /** The lake level at `dir` (NO_LAKE where none stands), as the finest tiles read it. */
   lake(dir: Readonly<Vec3d>): number {
     const t = tileForDirection(dir, TWIN_LEVEL);

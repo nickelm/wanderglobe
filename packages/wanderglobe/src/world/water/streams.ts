@@ -48,7 +48,7 @@ export const STREAM_TUNING = {
   /** A desert stream above this mean discharge keeps its water all year. */
   washPerennial: 2.5,
   /** Points along a link. */
-  points: 22,
+  points: 64,
   /** The farthest a stream's valley reaches past its channel (m). */
   reach: 640,
   /** The least fall of a stream (m/m). */
@@ -336,9 +336,9 @@ export class StreamNetwork {
     const n = Math.max(6, Math.ceil((len / (1.05 * this.cell)) * t.points));
     const bed = Math.max(0, this.level[c]! - endLevel) / len;
     const form = channelForm(Math.sqrt(qa * qb), bed, gravel[c]!, 0);
-    // Streams swing by their slope: loops of tens of meters on flats, a few in the mountains.
+    // Streams swing by their slope: a hundred meters on flats, half that between spurs.
     const lazy = 1 - smoothstep(0.004, 0.03, bed);
-    const swing = Math.min(0.09 * len, 18 + 90 * lazy);
+    const swing = Math.min(0.12 * len, 48 + 70 * lazy);
     const L = new Float64Array((n + 1) * LP_FIELDS);
     const p = new Vec3d();
     const v = this.valleyAt(c);
@@ -366,8 +366,8 @@ export class StreamNetwork {
         swing *
         taper *
         (noise1(x / 420, c, this.salt) +
-          0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.35 + lazy) +
-          0.3 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
+          0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.75 + lazy) +
+          0.22 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
       p.addScaled(side, y / R).normalize();
       const q = qa * (qb / qa) ** s;
       const o = m * LP_FIELDS;

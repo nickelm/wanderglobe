@@ -101,6 +101,8 @@ export const PLAN_TUNING = {
   share: 0.12,
   /** Longest segment (m). */
   longest: 400,
+  /** How far a river without meanders winds between spurs (m): in a gorge, and with room. */
+  wander: [55, 130] as [number, number],
   /** Distances (m) over which a river evens out its fall. */
   relax: [200, 500, 1200, 2600],
   /** The most it cuts into a hump doing so: base + perFlood · √Qbf (m). */
@@ -298,6 +300,12 @@ export function planWater(input: WaterPlanInput): WaterPlan {
         return Math.min(free, 0.5 * room + 0.2 * p[3]!) * (1 - 0.7 * at(reaches.meander, u));
       },
       salt,
+      (p) => {
+        const a = Math.round(p[5]!);
+        const room = Math.min(axis.left[a]!, axis.right[a]!);
+        const [least, most] = PLAN_TUNING.wander;
+        return Math.min(most, least + 0.5 * room) * (1 - at(reaches.meander, p[4]!));
+      },
     );
   }
   lap('planform');
@@ -713,8 +721,9 @@ function pushSegment(
   e[x + EX.rightFloorB] = L[b + LP.floorRight]!;
   e[x + EX.flood] = mean(LP.qbf);
   e[x + EX.cut] = mean(LP.cut);
-  e[x + EX.turnsA] = L[a + LP.turns]!;
-  e[x + EX.turnsB] = L[b + LP.turns]!;
+  const lap = Math.floor(L[a + LP.turns]! / PATTERN_PERIOD) * PATTERN_PERIOD;
+  e[x + EX.turnsA] = L[a + LP.turns]! - lap;
+  e[x + EX.turnsB] = L[b + LP.turns]! - lap;
 }
 
 /** An oxbow: the loop's middle part as level, still water, narrowing to its silted ends. */
