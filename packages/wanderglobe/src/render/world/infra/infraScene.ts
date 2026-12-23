@@ -19,7 +19,8 @@
  *
  * Nothing here touches the GPU, so tests run it in Node.
  */
-import { tileForDirection, tileKeyString } from '../../../core/tiles';
+import { tileNumber, tileNumberAt, tileNumberWithin } from '../../../core/tileNumber';
+import { parseTileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { chaikin } from '../../../world/riverIndex';
 import type { RiverSegments } from '../../../world/riverIndex';
@@ -41,7 +42,7 @@ import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { BRIDGE_KIT, STONE } from './bridgeKit';
 import { bridgeRecords } from './bridgeRecords';
-import { causewayFill, roadCode, segmentFill } from './causeways';
+import { causewayFill, decodeRoadCode, roadCode, segmentFill } from './causeways';
 import { profileKeepsOff } from './roadProfile';
 import type { CoverClass } from '../../../world/groundCover';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
@@ -193,6 +194,14 @@ export function urbanRadius(population: number): number {
   return builtUpRadius(population);
 }
 
+/**
+ * A clearing that lies on no road or path segment. A road's own clearing keeps the ground cover to
+ * the road profile (`profileKeepsOff`) instead of the whole clearing. A path's has a thinning band
+ * besides (WP-2.6, P-016, PATH_CLEARING): trees stand wholly outside its clearing, and between it
+ * and the band's end every tree of hash above the band's share is removed — thinned, not cleared,
+ * so a path through woods keeps its cover. `thinnedTree` decides by the direction's own hash, so
+ * the same tree always keeps or goes.
+ */
 export interface Clearing {
   /** Circle (a = b) or capsule (segment a–b) with half-width `r` (m). */
   a: Vec3d;
@@ -200,18 +209,6 @@ export interface Clearing {
   r: number;
   /** Roads and pavement (no buildings either), as opposed to built-up areas. */
   paved: boolean;
-  /**
-   * A road's own clearing: its half-width (m) and drawn surface, so the ground cover can keep
-   * to the road profile (`profileKeepsOff`) instead of the whole clearing.
-   */
-  road?: { half: number; surface: RoadSurface };
-  /**
-   * A path's thinning band (WP-2.6, P-016): trees stand wholly outside `r`, and between `r`
-   * and `to` m of the line every tree of hash above `share` is removed — thinned, not
-   * cleared, so a path through woods keeps its cover. `thinnedTree` decides by the
-   * direction's own hash, so the same tree always keeps or goes.
-   */
-  thin?: { to: number; share: number };
   /**
    * A bridge's footprint (WP-2.101b): trees keep off it, the ground cover does not (`keepsOff`
    * with a cover class lets it stand), so grass grows between the piers.
@@ -275,6 +272,13 @@ export function mouthClearings(
   return out;
 }
 
+/** The eight directions a clearing's reach is tried in, counterclockwise from east. */
+const EIGHT_COS = Array.from({ length: 8 }, (_, k) => Math.cos((k / 8) * 2 * Math.PI));
+const EIGHT_SIN = Array.from({ length: 8 }, (_, k) => Math.sin((k / 8) * 2 * Math.PI));
+/** What a clearing's id names: a road's or a path's segment, a road segment's bank, or an object. */
+const CLEARING_KIND = { road: 0, path: 1, bank: 2, other: 3 } as const;
+const CLEAR_SCRATCH = { mid: new Vec3d(), east: new Vec3d(), north: new Vec3d(), q: new Vec3d() };
+
 export class InfraScene {
   readonly segments: RiverSegments;
   /**
@@ -283,9 +287,11 @@ export class InfraScene {
    * corridor), and the corridors' records (EXPOSURE_RECORD_WORDS each); null without an exposure.
    */
   exposure: { segments: Float32Array; records: Float32Array } | null = null;
-  /** The road segments' ends and the alignment's point at each one's first end (−1 for none). */
-  private readonly segEnds: readonly number[];
-  private readonly segPoint: readonly number[];
+  /** The alignment's point at each road segment's first end (−1 for none). */
+  private readonly segPoint: Int32Array;
+  /** Per road segment its road's index, and per road its class: `roadsInTile`'s stretches. */
+  private readonly segRoad: Int32Array;
+  private readonly roadClasses: readonly number[];
   private readonly alignments: Alignments | null;
   /**
    * The paths' paint segments (WP-2.6): the record's footpaths and trails, thinned runs of
@@ -320,10 +326,21 @@ export class InfraScene {
   /** Habitability per coarse cell and that grid's resolution, for the rural glow. */
   readonly habitability: Uint8Array;
   readonly habitabilityResolution: number;
-  private readonly clearings = new Map<string, Clearing[]>();
+  /**
+   * The clearings by level-CLEARING_LEVEL tile (`tileNumberAt`), as ids: 4 times an index plus its
+   * kind (CLEARING_KIND). A world has over a million, one or two a stretch of road or path: a road's,
+   * a path's and a bank's are read from the segments' own arrays, and only the rest are objects
+   * (WP-2.153: as objects they took 300 MB of a phone's page).
+   */
+  private readonly clearings = new Map<number, number[]>();
+  /** The banks' clearing half-widths (m) per road segment, once an exposure is set. */
+  private bankRadius: Float64Array | null = null;
+  /** The clearings that lie on no segment: bridges, tunnel mouths, towns and sites. */
+  private readonly otherClearings: Clearing[] = [];
   /** Towns and industry by level-CLEARING_LEVEL tile, for the canopy shell. */
-  private readonly builtTiles = new Map<string, BuiltSite[]>();
-  private readonly roadTiles = new Map<string, RoadStretch[]>();
+  private readonly builtTiles = new Map<number, BuiltSite[]>();
+  /** The road stretches by level-ROAD_TILE_LEVEL tile, built when first asked for. */
+  private roadTiles: Map<number, RoadStretch[]> | null = null;
 
   constructor(
     graph: WorldGraph,
@@ -375,11 +392,16 @@ export class InfraScene {
           const c = cuttingPoints(alignments, t, end);
           if (c) for (const i of c.inside) inCutting.set(i, c.outer);
         }
+    const segRoad: number[] = [];
+    const roadClasses: number[] = [];
+    const va = new Vec3d();
+    const vb = new Vec3d();
     const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
         const surface = r.surface[k]! as RoadSurface;
         const road = roadIndex++;
+        roadClasses.push(r.roadClass[k]!);
         const link = aligned?.get(k);
         let sm: number[][];
         // Segment i → i + 1 is drawn on the ground unless a bridge or tunnel carries it, its
@@ -424,45 +446,14 @@ export class InfraScene {
         for (let i = 0; i + 1 < sm.length; i++) {
           const a = sm[i]!;
           const b = sm[i + 1]!;
-          const va = new Vec3d(a[0]!, a[1]!, a[2]!);
-          const vb = new Vec3d(b[0]!, b[1]!, b[2]!);
-          const length = va.distanceTo(vb) * radius;
           if (!onGround(i)) continue;
+          va.set(a[0]!, a[1]!, a[2]!);
+          vb.set(b[0]!, b[1]!, b[2]!);
+          this.indexClearing(va, vb, w / 2 + ROAD_CLEARING, CLEARING_KIND.road, segPoint.length);
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
           segPoint.push(pointOf(i));
-          const drawn = cobbled(va, vb) ? RoadSurface.Paved : surface;
-          codes.push(roadCode(drawn, fill(i)));
-          this.clear(va, vb, w / 2 + ROAD_CLEARING, true, { half: w / 2, surface: drawn });
-          const stretch: RoadStretch = {
-            a: va,
-            b: vb,
-            road,
-            roadClass: r.roadClass[k]!,
-          };
-          // The tiles the road reaches: along it, and 40 m to either side, so a stretch
-          // whose road runs along a tile's edge is found from the tile next door too.
-          const keys = new Set<string>();
-          const steps = Math.max(1, Math.ceil(length / 300));
-          const across = va.clone().cross(vb.clone().sub(va)).normalize();
-          for (let q = 0; q <= steps; q++) {
-            const d = va
-              .clone()
-              .scale(1 - q / steps)
-              .addScaled(vb, q / steps)
-              .normalize();
-            for (const side of [-1, 0, 1]) {
-              const e = d
-                .clone()
-                .addScaled(across, (side * 40) / radius)
-                .normalize();
-              keys.add(tileKeyString(tileForDirection(e, ROAD_TILE_LEVEL)));
-            }
-          }
-          for (const key of keys) {
-            let l = this.roadTiles.get(key);
-            if (!l) this.roadTiles.set(key, (l = []));
-            l.push(stretch);
-          }
+          segRoad.push(road);
+          codes.push(roadCode(cobbled(va, vb) ? RoadSurface.Paved : surface, fill(i)));
         }
       }
     };
@@ -509,18 +500,17 @@ export class InfraScene {
             j++;
           }
           alignedPoint(alignments!, k, j, pb);
-          pathSegs.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 2 * half, 2 * half);
-          pathCodes.push(roadCode(surface));
           // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over
           // a ford): the carpet and the buildings heed only the built works' clearings.
-          this.clear(
-            pa.clone(),
-            pb.clone(),
-            half + tune.clear,
-            true,
-            { half, surface },
-            { to: tune.thin.to, share: tune.thin.share },
+          this.indexClearing(
+            pa,
+            pb,
+            Math.max(half + tune.clear, tune.thin.to),
+            CLEARING_KIND.path,
+            pathCodes.length,
           );
+          pathSegs.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 2 * half, 2 * half);
+          pathCodes.push(roadCode(surface));
           i = j;
         }
       }
@@ -551,15 +541,7 @@ export class InfraScene {
               ROPE_CLEARING_HEIGHT
           )
             continue;
-          this.clear(
-            line.points[i]!.clone(),
-            line.points[i + 1]!.clone(),
-            r,
-            false,
-            undefined,
-            undefined,
-            true,
-          );
+          this.clear(line.points[i]!.clone(), line.points[i + 1]!.clone(), r, false, true);
         }
       }
     // Tunnel portals: no trees, cover or buildings on the portal, over its headwall, or on
@@ -581,8 +563,9 @@ export class InfraScene {
       data: Float64Array.from(segs),
       codes: Uint8Array.from(codes),
     };
-    this.segEnds = segs;
-    this.segPoint = segPoint;
+    this.segPoint = Int32Array.from(segPoint);
+    this.segRoad = Int32Array.from(segRoad);
+    this.roadClasses = roadClasses;
 
     const s = graph.settlements;
     const bearings = mainRoadBearings(graph);
@@ -695,11 +678,14 @@ export class InfraScene {
   setExposure(ex: RoadExposure | null): void {
     const al = this.alignments;
     if (this.exposure || !ex || !al) return;
-    const segs = this.segEnds;
+    const segs = this.segments.data;
     const segPoint = this.segPoint;
     const n = segPoint.length;
     const out = new Float32Array(n * EXPOSURE_SEGMENT_WORDS);
     const W = EXPOSURE_SEGMENT_WORDS;
+    const banks = (this.bankRadius = new Float64Array(n));
+    const a = new Vec3d();
+    const b = new Vec3d();
     for (let k = 0; k < n; k++) {
       const p = segPoint[k]!;
       if (p < 0 || !packSegment(ex, p, al.ground, out, k * W)) continue;
@@ -721,42 +707,63 @@ export class InfraScene {
       const bank = Math.max(reach(0), reach(1));
       if (bank <= 0) continue;
       const s = k * 8;
-      const a = new Vec3d(segs[s]!, segs[s + 1]!, segs[s + 2]!);
-      const b = new Vec3d(segs[s + 3]!, segs[s + 4]!, segs[s + 5]!);
-      this.clear(a, b, rec[ro + RECORD_FILL + 2]! + bank + EXPOSURE.crown, false);
+      a.set(segs[s]!, segs[s + 1]!, segs[s + 2]!);
+      b.set(segs[s + 3]!, segs[s + 4]!, segs[s + 5]!);
+      const r = (banks[k] = rec[ro + RECORD_FILL + 2]! + bank + EXPOSURE.crown);
+      this.indexClearing(a, b, r, CLEARING_KIND.bank, k);
     }
     this.exposure = { segments: out, records: ex.records };
   }
 
-  private clear(
-    a: Vec3d,
-    b: Vec3d,
+  /** Adds a clearing that lies on no segment. */
+  private clear(a: Vec3d, b: Vec3d, r: number, paved: boolean, under?: boolean): void {
+    const i = this.otherClearings.length;
+    this.otherClearings.push(under ? { a, b, r, paved, under } : { a, b, r, paved });
+    this.indexClearing(a, b, r, CLEARING_KIND.other, i);
+  }
+
+  /** Lists clearing `i` of `kind` under every tile within `r` m of a, b and their middle. */
+  private indexClearing(
+    a: Readonly<Vec3d>,
+    b: Readonly<Vec3d>,
     r: number,
-    paved: boolean,
-    road?: Clearing['road'],
-    thin?: Clearing['thin'],
-    under?: boolean,
+    kind: number,
+    i: number,
   ): void {
-    const keys = new Set<string>();
-    // The thin band reaches beyond the clearing proper: index by whichever is wider.
-    const reach = Math.max(r, thin?.to ?? 0) / this.radius;
-    for (const p of [a, b, a.clone().add(b).normalize()]) {
-      const { east, north } = localFrame(p);
-      for (let k = -1; k < 8; k++) {
-        const q = p.clone();
-        if (k >= 0) {
-          const ang = (k / 8) * 2 * Math.PI;
-          q.addScaled(east, reach * Math.cos(ang))
-            .addScaled(north, reach * Math.sin(ang))
-            .normalize();
-        }
-        keys.add(tileKeyString(tileForDirection(q, CLEARING_LEVEL)));
+    const reach = r / this.radius;
+    const id = i * 4 + kind;
+    const add = (key: number) => {
+      const l = this.clearings.get(key);
+      // The clearings come one at a time: one already in a tile's list is its last.
+      if (!l) this.clearings.set(key, [id]);
+      else if (l[l.length - 1] !== id) l.push(id);
+    };
+    const { mid, east, north, q } = CLEAR_SCRATCH;
+    mid.copy(a).add(b).normalize();
+    for (let e = 0; e < 3; e++) {
+      const p = e === 0 ? a : e === 1 ? b : mid;
+      // Most lie well inside a tile: the eight directions would name it again.
+      const inside = tileNumberWithin(p, CLEARING_LEVEL, reach);
+      if (inside >= 0) {
+        add(inside);
+        continue;
       }
-    }
-    for (const key of keys) {
-      let l = this.clearings.get(key);
-      if (!l) this.clearings.set(key, (l = []));
-      l.push(road || thin || under ? { a, b, r, paved, road, thin, under } : { a, b, r, paved });
+      east.set(0, 1, 0).cross(p);
+      if (east.length() < 1e-9) east.set(1, 0, 0);
+      east.normalize();
+      north.copy(p).cross(east);
+      let last = -1;
+      for (let k = -1; k < 8; k++) {
+        q.copy(p);
+        if (k >= 0)
+          q.addScaled(east, reach * EIGHT_COS[k]!)
+            .addScaled(north, reach * EIGHT_SIN[k]!)
+            .normalize();
+        const key = tileNumberAt(q, CLEARING_LEVEL);
+        if (key === last) continue;
+        last = key;
+        add(key);
+      }
     }
   }
 
@@ -765,7 +772,7 @@ export class InfraScene {
    * reaches, with room for `isBuiltUp`'s widening up to BUILT_INDEX_REACH − BUILT_REACH radii.
    */
   private indexBuilt(site: BuiltSite): void {
-    const keys = new Set<string>([tileKeyString(tileForDirection(site.point, CLEARING_LEVEL))]);
+    const keys = new Set<number>([tileNumberAt(site.point, CLEARING_LEVEL)]);
     const { east, north } = localFrame(site.point);
     const reach = (BUILT_INDEX_REACH * site.radius) / this.radius;
     for (const ring of [0.25, 0.5, 0.75, 1]) {
@@ -776,7 +783,7 @@ export class InfraScene {
           .addScaled(east, ring * reach * Math.cos(ang))
           .addScaled(north, ring * reach * Math.sin(ang))
           .normalize();
-        keys.add(tileKeyString(tileForDirection(q, CLEARING_LEVEL)));
+        keys.add(tileNumberAt(q, CLEARING_LEVEL));
       }
     }
     for (const key of keys) {
@@ -793,7 +800,7 @@ export class InfraScene {
    * indexed under a neighboring tile (BUILT_INDEX_REACH).
    */
   isBuiltUp(d: Readonly<Vec3d>, extra = 0): boolean {
-    const list = this.builtTiles.get(tileKeyString(tileForDirection(d, CLEARING_LEVEL)));
+    const list = this.builtTiles.get(tileNumberAt(d, CLEARING_LEVEL));
     if (!list) return false;
     for (const s of list) {
       const dist = Math.acos(Math.min(1, s.point.dot(d))) * this.radius;
@@ -804,9 +811,52 @@ export class InfraScene {
     return false;
   }
 
-  /** The road stretches that pass through a level-ROAD_TILE_LEVEL tile (by its key string). */
+  /**
+   * The road stretches that pass through a level-ROAD_TILE_LEVEL tile (by its key string), indexed
+   * at the first call: the previews ask, the app does not.
+   */
   roadsInTile(key: string): readonly RoadStretch[] {
-    return this.roadTiles.get(key) ?? [];
+    this.roadTiles ??= this.indexRoads();
+    return this.roadTiles.get(tileNumber(parseTileKey(key))) ?? [];
+  }
+
+  /**
+   * The stretches by the tiles their road reaches: along it, and 40 m to either side, so a stretch
+   * whose road runs along a tile's edge is found from the tile next door too.
+   */
+  private indexRoads(): Map<number, RoadStretch[]> {
+    const out = new Map<number, RoadStretch[]>();
+    const { data } = this.segments;
+    const across = new Vec3d();
+    const along = new Vec3d();
+    const beside = new Vec3d();
+    for (let k = 0; k < this.segRoad.length; k++) {
+      const o = k * 8;
+      const a = new Vec3d(data[o]!, data[o + 1]!, data[o + 2]!);
+      const b = new Vec3d(data[o + 3]!, data[o + 4]!, data[o + 5]!);
+      const road = this.segRoad[k]!;
+      const stretch: RoadStretch = { a, b, road, roadClass: this.roadClasses[road]! };
+      const steps = Math.max(1, Math.ceil((a.distanceTo(b) * this.radius) / 300));
+      across.copy(a).cross(along.copy(b).sub(a)).normalize();
+      for (let q = 0; q <= steps; q++) {
+        along
+          .copy(a)
+          .scale(1 - q / steps)
+          .addScaled(b, q / steps)
+          .normalize();
+        for (let side = -1; side <= 1; side++) {
+          beside
+            .copy(along)
+            .addScaled(across, (side * 40) / this.radius)
+            .normalize();
+          const key = tileNumberAt(beside, ROAD_TILE_LEVEL);
+          const l = out.get(key);
+          if (!l) out.set(key, [stretch]);
+          else if (l[l.length - 1] !== stretch) l.push(stretch);
+        }
+      }
+    }
+    return out;
   }
 
   /**
@@ -817,11 +867,12 @@ export class InfraScene {
    * the grass verge out, tall cover off the whole clearing widened by `extra`).
    */
   isClear(d: Readonly<Vec3d>, pavedOnly = false, extra = 0, cover?: CoverClass): boolean {
-    const list = this.clearings.get(tileKeyString(tileForDirection(d, CLEARING_LEVEL)));
+    const list = this.clearings.get(tileNumberAt(d, CLEARING_LEVEL));
     if (!list) return false;
-    for (const c of list) {
-      if (pavedOnly && !c.paved) continue;
-      if (this.keepsOff(c, d, extra, cover)) return true;
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i]!;
+      if (pavedOnly && !this.isPaved(id)) continue;
+      if (this.keepsOff(id, d, extra, cover)) return true;
     }
     return false;
   }
@@ -834,16 +885,20 @@ export class InfraScene {
    * keeps or goes, however often the tiles rebuild.
    */
   thinnedTree(d: Readonly<Vec3d>): boolean {
-    const list = this.clearings.get(tileKeyString(tileForDirection(d, CLEARING_LEVEL)));
+    const list = this.clearings.get(tileNumberAt(d, CLEARING_LEVEL));
     if (!list) return false;
     // The direction quantized to cells a few meters across: neighbors decide together,
     // as pockets — a thinned path shows gaps, not a picket line.
     const q = 1 << 20;
     const h = blockHash(Math.round(d.x * q), Math.round(d.y * q), Math.round(d.z * q));
-    for (const c of list) {
-      if (!c.thin) continue;
-      const u2 = this.clearingDistance2(c, d);
-      if (u2 >= c.r * c.r && u2 < c.thin.to * c.thin.to && h < c.thin.share) return true;
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i]!;
+      if ((id & 3) !== CLEARING_KIND.path) continue;
+      const { thin } = this.pathTune(id >> 2);
+      if (h >= thin.share) continue;
+      const u2 = this.clearingDistance2(id, d);
+      const r = this.clearingRadius(id);
+      if (u2 >= r * r && u2 < thin.to * thin.to) return true;
     }
     return false;
   }
@@ -861,7 +916,7 @@ export class InfraScene {
     pavedOnly = false,
     maxExtra = 10,
   ): (d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean {
-    const keys = new Set<string>([tileKeyString(tileForDirection(center, CLEARING_LEVEL))]);
+    const keys = new Set<number>([tileNumberAt(center, CLEARING_LEVEL)]);
     const { east, north } = localFrame(center);
     const angle = reach / this.radius;
     for (let k = 0; k < 8; k++) {
@@ -871,56 +926,154 @@ export class InfraScene {
         .addScaled(east, angle * Math.cos(a))
         .addScaled(north, angle * Math.sin(a))
         .normalize();
-      keys.add(tileKeyString(tileForDirection(q, CLEARING_LEVEL)));
+      keys.add(tileNumberAt(q, CLEARING_LEVEL));
     }
-    const near: Clearing[] = [];
-    const seen = new Set<Clearing>();
+    const near: number[] = [];
+    const seen = new Set<number>();
     for (const key of keys) {
-      for (const c of this.clearings.get(key) ?? []) {
-        if (seen.has(c) || (pavedOnly && !c.paved)) continue;
-        seen.add(c);
-        if (this.inClearing(c, center, reach + maxExtra)) near.push(c);
+      for (const id of this.clearings.get(key) ?? []) {
+        if (pavedOnly && !this.isPaved(id)) continue;
+        if (!this.inClearing(id, center, reach + maxExtra) || seen.has(id)) continue;
+        seen.add(id);
+        near.push(id);
       }
     }
     if (near.length === 0) return () => false;
     return (d, extra = 0, cover) => {
-      for (const c of near) if (this.keepsOff(c, d, extra, cover)) return true;
+      for (const id of near) if (this.keepsOff(id, d, extra, cover)) return true;
       return false;
     };
   }
 
-  /** Whether clearing `c` keeps `d` clear (of `cover` by the road profile where it is a road's). */
-  private keepsOff(c: Clearing, d: Readonly<Vec3d>, extra: number, cover?: CoverClass): boolean {
-    if (cover && c.under) return false;
-    if (!cover || !c.road) return this.inClearing(c, d, extra);
+  /** A path segment's clearing and thinning (PATH_CLEARING), by its surface. */
+  private pathTune(i: number) {
+    return this.pathSegments.codes![i] === RoadSurface.Footpath
+      ? PATH_CLEARING.footpath
+      : PATH_CLEARING.trail;
+  }
+
+  /** Whether clearing `id` is a road's or a path's, or pavement. */
+  private isPaved(id: number): boolean {
+    const kind = id & 3;
+    if (kind === CLEARING_KIND.other) return this.otherClearings[id >> 2]!.paved;
+    return kind !== CLEARING_KIND.bank;
+  }
+
+  /** Clearing `id`'s half-width (m). */
+  private clearingRadius(id: number): number {
+    const i = id >> 2;
+    switch (id & 3) {
+      case CLEARING_KIND.road:
+        return this.segments.data[i * 8 + 6]! / 2 + ROAD_CLEARING;
+      case CLEARING_KIND.path:
+        return this.pathSegments.data[i * 8 + 6]! / 2 + this.pathTune(i).clear;
+      case CLEARING_KIND.bank:
+        return this.bankRadius![i]!;
+      default:
+        return this.otherClearings[i]!.r;
+    }
+  }
+
+  /** Whether clearing `id` keeps `d` clear (of `cover` by the road profile where it is a road's). */
+  private keepsOff(id: number, d: Readonly<Vec3d>, extra: number, cover?: CoverClass): boolean {
+    const kind = id & 3;
+    const i = id >> 2;
+    if (cover && kind === CLEARING_KIND.other && this.otherClearings[i]!.under) return false;
     // Nothing the profile lets stand lies beyond the clearing: test that first.
-    if (!this.inClearing(c, d, extra)) return false;
-    const u = Math.sqrt(this.clearingDistance2(c, d));
-    return profileKeepsOff(cover, u, c.road.half, c.road.surface, c.r + extra);
+    if (!this.inClearing(id, d, extra)) return false;
+    if (!cover || kind === CLEARING_KIND.bank || kind === CLEARING_KIND.other) return true;
+    // A road's or a path's own clearing: the ground cover keeps to its profile.
+    const from = kind === CLEARING_KIND.road ? this.segments : this.pathSegments;
+    const surface = decodeRoadCode(from.codes![i]!).surface as RoadSurface;
+    const u = Math.sqrt(this.clearingDistance2(id, d));
+    const half = from.data[i * 8 + 6]! / 2;
+    return profileKeepsOff(cover, u, half, surface, this.clearingRadius(id) + extra);
   }
 
-  /** Whether unit direction `d` lies within clearing `c`'s width plus `extra` m. */
-  private inClearing(c: Clearing, d: Readonly<Vec3d>, extra: number): boolean {
-    const r = c.r + extra;
-    return this.clearingDistance2(c, d) < r * r;
+  /**
+   * Whether unit direction `d` lies within clearing `id`'s width plus `extra` m. Placement asks this
+   * for every tree and tuft against a tile's thousands of clearings: the kind is looked up once.
+   */
+  private inClearing(id: number, d: Readonly<Vec3d>, extra: number): boolean {
+    const i = id >> 2;
+    const o = i * 8;
+    let p: Float64Array;
+    let r: number;
+    switch (id & 3) {
+      case CLEARING_KIND.road:
+        p = this.segments.data;
+        r = p[o + 6]! / 2 + ROAD_CLEARING + extra;
+        break;
+      case CLEARING_KIND.path:
+        p = this.pathSegments.data;
+        r = p[o + 6]! / 2 + this.pathTune(i).clear + extra;
+        break;
+      case CLEARING_KIND.bank:
+        p = this.segments.data;
+        r = this.bankRadius![i]! + extra;
+        break;
+      default:
+        r = this.otherClearings[i]!.r + extra;
+        return this.clearingDistance2(id, d) < r * r;
+    }
+    const ax = p[o]!;
+    const ay = p[o + 1]!;
+    const az = p[o + 2]!;
+    const abx = p[o + 3]! - ax;
+    const aby = p[o + 4]! - ay;
+    const abz = p[o + 5]! - az;
+    const len2 = abx * abx + aby * aby + abz * abz;
+    const ex = d.x - ax;
+    const ey = d.y - ay;
+    const ez = d.z - az;
+    let t = 0;
+    if (len2 > 0) {
+      t = (ex * abx + ey * aby + ez * abz) / len2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+    }
+    const dx = d.x - (ax + abx * t);
+    const dy = d.y - (ay + aby * t);
+    const dz = d.z - (az + abz * t);
+    return (dx * dx + dy * dy + dz * dz) * this.radius * this.radius < r * r;
   }
 
-  /** The squared distance (m²) from unit direction `d` to clearing `c`'s segment or point. */
-  private clearingDistance2(c: Clearing, d: Readonly<Vec3d>): number {
+  /** The squared distance (m²) from unit direction `d` to clearing `id`'s segment or point. */
+  private clearingDistance2(id: number, d: Readonly<Vec3d>): number {
+    const kind = id & 3;
+    const i = id >> 2;
+    if (kind === CLEARING_KIND.other) {
+      const { a, b } = this.otherClearings[i]!;
+      return this.segmentDistance2(d, a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+    const p = kind === CLEARING_KIND.path ? this.pathSegments.data : this.segments.data;
+    const o = i * 8;
+    return this.segmentDistance2(d, p[o]!, p[o + 1]!, p[o + 2]!, p[o + 3]!, p[o + 4]!, p[o + 5]!);
+  }
+
+  /** The squared distance (m²) from unit direction `d` to the segment a–b. */
+  private segmentDistance2(
+    d: Readonly<Vec3d>,
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+  ): number {
     // Distance to the segment in the tangent approximation (clearings are small).
     const R = this.radius;
-    const abx = c.b.x - c.a.x;
-    const aby = c.b.y - c.a.y;
-    const abz = c.b.z - c.a.z;
+    const abx = bx - ax;
+    const aby = by - ay;
+    const abz = bz - az;
     const len2 = abx * abx + aby * aby + abz * abz;
     let t = 0;
     if (len2 > 0) {
-      t = ((d.x - c.a.x) * abx + (d.y - c.a.y) * aby + (d.z - c.a.z) * abz) / len2;
+      t = ((d.x - ax) * abx + (d.y - ay) * aby + (d.z - az) * abz) / len2;
       t = Math.min(1, Math.max(0, t));
     }
-    const dx = d.x - (c.a.x + abx * t);
-    const dy = d.y - (c.a.y + aby * t);
-    const dz = d.z - (c.a.z + abz * t);
+    const dx = d.x - (ax + abx * t);
+    const dy = d.y - (ay + aby * t);
+    const dz = d.z - (az + abz * t);
     return (dx * dx + dy * dy + dz * dz) * R * R;
   }
 

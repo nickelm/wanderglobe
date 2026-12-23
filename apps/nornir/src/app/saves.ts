@@ -9,8 +9,8 @@
  *
  * **Formats** (WP-2.130, D-712, D-866). Format 1 (WP-1.4) is the world, the character's place and
  * heading, the world time and the weather. Format 2 adds the versioned `game` field
- * (`src/game/save/`): health and vigor today, and the attempt a save is the slot of; the
- * challenge, the exploration chunks and the director's clocks join it later as optional
+ * (`src/game/save/`): health and vigor, the attempt a save is the slot of, and the challenge
+ * (WP-2.125a); the exploration chunks and the director's clocks join it later as optional
  * sub-records with their own versions, without another format. A record is read through
  * `migrateSave`, which brings format 1 up (its `game` field the defaults: health and vigor in
  * full, no attempt) and refuses a format it cannot read with the reason in words; it never
