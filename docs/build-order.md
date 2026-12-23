@@ -179,6 +179,8 @@ Amended 2026-12-22 (D-936, D-940), after WP-2.119's sign-off. **World track:** W
 
 Amended 2026-12-23 (D-951), after WP-2.125's split. **World track:** WP-2.15a, WP-2.123, WP-2.124, WP-2.151, WP-2.15b, WP-2.32 (with the G14), the engine half of WP-2.120, then WP-2.138b, WP-2.144 and WP-2.139 to WP-2.141; WP-2.152 when it fits. **Game track:** WP-2.125a in build, then WP-2.125b once WP-2.123 and WP-2.124 are on `main`, then onward in P-048's order.
 
+Amended 2026-12-23 (D-957, D-958), after WP-2.15a's sign-off. **World track:** WP-2.153, the app on phones and tablets, then WP-2.123, WP-2.124, WP-2.154, WP-2.151, WP-2.15b, WP-2.32 (with the G14) and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -831,7 +833,9 @@ Seed 4's gully and fan views and seed 7's fan views are drawn 18 °C warmer, bef
 
 **Open questions.** (a) **WP-2.145's kinds stay weak even at twice their height.** Recommendation: keep the default scale at 1, look at 2 and 3 on the G14, and if they are still weak there, change their shapes or the light rather than their height. (b) **A fan's tone.** The rubble is its wall's bed, up to 1.6 times lighter where the rock is dark (`FAN_RUBBLE.lift`), so a dark fan under a dark wall reads by its outline and its smoothness more than by its color. Recommendation: as built. (c) **Gullies on hard rock** keep 0.3 of the density. Recommendation: keep it; bare hard slopes would otherwise look unfinished. (d) **Sizes and densities.** Recommendation: as built; `?fineScale=gullies:…,fans:…` tries others. (e) **Deciding stamps on the main thread** (up to 170 ms a data tile, in parts). Recommendation: keep it until the G14 shows a hitch, then move it to the tile worker. (f) **The lip's stray pixels** near the eye, above. Recommendation: fix them in a small package of their own, with frames of ordinary snow edges before and after.
 
-**WP-2.15b, sand and valleys.** Dunes, river terraces, benches on soft rock and gorge rims, the same way. **Done when:** as WP-2.15's.
+**Signed off** 2026-12-23 on headless frames (Niklas: "Yes, let's do it. Signing off and let's do the phone package." "Terrain looks good"); the open questions hold as D-952 to D-957. The G14 run is owed (`TODO.md`, Known Gaps).
+
+**WP-2.15b, sand and valleys.** Dunes, river terraces, benches on soft rock and gorge rims, the same way, under D-959: natural in form and larger than life in size, and enough of them that a walker always has the next one in view in their own ground. **Done when:** as WP-2.15's; and the handover counts, on seeds 1983, 4 and 7, how many landforms of each kind stand per square kilometer of their ground and how far a walker goes between them.
 
 ### WP-2.16 GPU placement and culling
 
@@ -2768,6 +2772,24 @@ World track, after WP-2.124 (D-940, moved by D-951). At some tunnel mouths the d
 World track, when it fits (D-936). Steps or a stair in the bridge kit's timber, along the ramp a body already climbs to a landing that stands over the bank.
 
 **Done when:** every rope bridge of seed 1983 whose landing stands more than a step over the bank has steps drawn within a step's height of the ramp the body climbs.
+
+### WP-2.153 The app on phones and tablets
+
+World track, right after WP-2.15a and before WP-2.123 (D-958). On Niklas's iPhone 18 Pro (Chrome, WebKit) the app resets after the full world generation, while the proving ground runs well. The cause is not known; read from the code, memory is the suspect: a page there has a hard limit and the browser reloads it without an error. Three parts, each useful whatever the cause turns out to be:
+
+1. **The world is saved before its scenes are built,** so a reset costs a reload and not a generation. `openWorld` saves today only after the scenes stand and the checks have run.
+2. **A device budget:** on touch devices, smaller terrain and map caches and slot pools, and a lower starting resolution, as data beside the ground profile (D-794), with a URL switch that forces it on or off on any machine. A desktop draws byte for byte what it drew.
+3. **The last step reached is kept** across a reset, with what the page knows of its memory, so the start screen can say where the last visit stopped and offer to load the saved world; a lost GPU device says so on the page and no longer only in the console.
+
+The app's edits (`apps/nornir/src/app/`) stay small, since the game track works in the same files; the world track makes them by this package's scope (D-812's exception).
+
+**Done when:** a build interrupted while its scenes are built loads from the cache on the next visit, by test; the estimated GPU and CPU memory after generation and after loading is listed by part, before and after, on the device budget and without it; frames of the world view and the map at a phone's size under the device budget show no holes; a forced reset at each build step shows the right step on the start screen; Niklas loads seed 1983 on the iPhone and on the Galaxy Tab, after a merge for the test, since a phone reaches only what `main` deploys.
+
+### WP-2.154 The snow lip's stray pixels
+
+World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
+
+**Done when:** seed 4's `snow-0-eye` view of WP-2.15a has no stray pixel; ordinary snow edges on two seeds keep their lip, before and after; the shading's cost does not rise.
 
 ### WP-2.123 The walkability field and the reachability query
 
