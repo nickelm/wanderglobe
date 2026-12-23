@@ -49,7 +49,8 @@ export const SLOT_BYTES = CUT_VERTICES * CUT_VERTEX_WORDS * 4;
  * A vertex's sixteen values, by index: the `surface` vec4 (raw height, signed lake depth, coast
  * distance, forest density), `canopyEdge`, the displayed height `shown` (the sea flat at 0, a
  * lake at its level), the parent's displayed height at an even vertex `parentShown` (0 at odd
- * ones), `slope`, `color` and `landform`.
+ * ones), `slope` (`slopePair`, two values and a third's room for the parent's, `CUT_SLOPE_GAP`),
+ * `color` and `landform`.
  */
 export const CUT_LAYOUT = {
   surface: 0,
@@ -80,7 +81,7 @@ export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
   [2, -1], // parent's shown
   [5, 0], // slope
   [5, 1],
-  [6, 0],
+  [6, 0], // the parent's slope less the own (CUT_SLOPE_GAP); 0 as a value
   [6, 1], // color
   [7, 0],
   [7, 1],
@@ -88,6 +89,66 @@ export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
   [8, 1],
   [4, 1],
 ];
+
+/**
+ * The slope (WP-2.15a) lies in the ground's tangent plane, so two of its parts give the third: a
+ * slot holds the two across the cube face's normal axis (`slopePair`), and in the third's half
+ * word how much steeper or gentler the parent's level draws the vertex's gullies and fans, at an
+ * even vertex, in 8 bits a part up to `CUT_SLOPE_GAP`. The shading's slope morphs by it as the
+ * heights do: the rock's edge, which it decides, stands still when a tile splits.
+ */
+export const CUT_SLOPE_GAP = 2;
+const GAP_WORD = 6;
+
+/** The two axes a slot's slope is held on, of a cube face (0, 1: ±x; 2, 3: ±y; 4, 5: ±z). */
+const pairAxes = (face: number): readonly [number, number] =>
+  face < 2 ? [1, 2] : face < 4 ? [0, 2] : [0, 1];
+
+/** Writes the parent's slope less the own (axes of `slopePair`) after `packCutVertex`. */
+export function packSlopeGap(a: number, b: number, words: Uint32Array, o: number): void {
+  const q = (x: number) =>
+    Math.floor(0.5 + 127 * Math.min(1, Math.max(-1, x / CUT_SLOPE_GAP))) & 0xff;
+  words[o + GAP_WORD] = ((words[o + GAP_WORD]! & 0xffff0000) | q(a) | (q(b) << 8)) >>> 0;
+}
+
+/** The parent's slope less the own, from a vertex's words at `o`. */
+export function unpackSlopeGap(words: Uint32Array, o: number): [number, number] {
+  const w = words[o + GAP_WORD]!;
+  const x = (q: number) => (Math.max(-127, (q << 24) >> 24) / 127) * CUT_SLOPE_GAP;
+  return [x(w & 0xff), x((w >>> 8) & 0xff)];
+}
+
+/**
+ * WGSL: `slopePair(face, s)`, the two parts of a slope a slot holds; `storeSlopeGap(o, d)` writes
+ * the parent's less the own into the words from `o` of `out` (after `storeCut`).
+ */
+export const CUT_SLOPE_STORE_WGSL = `
+fn slopePair(face: i32, s: vec3f) -> vec2f {
+  if (face < 2) { return s.yz; }
+  if (face < 4) { return s.xz; }
+  return s.xy;
+}
+fn storeSlopeGap(o: u32, d: vec2f) {
+  let bits = pack4x8snorm(vec4f(d / ${CUT_SLOPE_GAP}.0, 0.0, 0.0)) & 0xffffu;
+  out[o + ${GAP_WORD}u] = (out[o + ${GAP_WORD}u] & 0xffff0000u) | bits;
+}
+`;
+
+/**
+ * WGSL: `cutSlopeGap(word)`, the parent's slope less the own from word `CUT_SLOPE_WORD`, and
+ * `cutSlope(face, pair, up)`, the slope in the plane across `up`.
+ */
+export const CUT_SLOPE_WORD = GAP_WORD;
+export const CUT_SLOPE_GAP_WGSL = `
+fn cutSlopeGap(word: u32) -> vec2f {
+  return unpack4x8snorm(word).xy * ${CUT_SLOPE_GAP}.0;
+}`;
+export const CUT_SLOPE_WGSL = `
+fn cutSlope(face: i32, s: vec2f, up: vec3f) -> vec3f {
+  if (face < 2) { return vec3f(-dot(s, up.yz) / up.x, s.x, s.y); }
+  if (face < 4) { return vec3f(s.x, -dot(s, up.xz) / up.y, s.y); }
+  return vec3f(s.x, s.y, -dot(s, up.xy) / up.z);
+}`;
 
 /**
  * The smooth normals' bits (WP-2.42, D-226): the unit normal of the drawn surface at the vertex
@@ -255,6 +316,7 @@ export function fromHalf(h: number): number {
 export function packCutVertices(m: TileMeshData): Uint32Array {
   const out = new Uint32Array(CUT_VERTICES * CUT_VERTEX_WORDS);
   const x = new Float64Array(CUT_VALUES);
+  const [p, q] = pairAxes(m.tile.face);
   for (let v = 0; v < CUT_VERTICES; v++) {
     x[0] = m.height[v]!;
     x[1] = m.water[v]!;
@@ -264,12 +326,14 @@ export function packCutVertices(m: TileMeshData): Uint32Array {
     x[5] = m.shown[v]!;
     x[6] = m.parentShown[v]!;
     for (let c = 0; c < 3; c++) {
-      x[7 + c] = m.slope[v * 3 + c]!;
       x[10 + c] = m.color[v * 3 + c]!;
       x[13 + c] = m.landform[v * 3 + c]!;
     }
+    x[7] = m.slope[v * 3 + p]!;
+    x[8] = m.slope[v * 3 + q]!;
     x[15] = packHollow(x[15]!, hollowSteps(m.hollow[v * 2]!), hollowSteps(m.hollow[v * 2 + 1]!));
     packCutVertex(x, out, v * CUT_VERTEX_WORDS);
+    packSlopeGap(m.slopeGap[v * 3 + p]!, m.slopeGap[v * 3 + q]!, out, v * CUT_VERTEX_WORDS);
     packCutNormals(m.normal, m.parentNormal, out, v * CUT_VERTEX_WORDS, v * 3, v * 3);
     out[v * CUT_VERTEX_WORDS + CUT_STRATA] = m.strata[v]!;
   }

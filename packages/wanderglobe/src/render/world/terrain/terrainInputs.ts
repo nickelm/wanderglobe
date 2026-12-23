@@ -48,6 +48,9 @@ import {
   CUT_EDGE,
   CUT_LAYOUT,
   CUT_NORMAL_WGSL,
+  CUT_SLOPE_GAP_WGSL,
+  CUT_SLOPE_WGSL,
+  CUT_SLOPE_WORD,
   CUT_NORMALS,
   CUT_PLACES,
   CUT_STRATA,
@@ -249,6 +252,8 @@ const cutSources = wgslFn(CUT_SOURCES_WGSL);
 
 const cutCanon = wgslFn(CUT_CANON_WGSL);
 const cutNormal = wgslFn(CUT_NORMAL_WGSL);
+const cutSlopeGap = wgslFn(CUT_SLOPE_GAP_WGSL);
+const cutSlope = wgslFn(CUT_SLOPE_WGSL);
 const cutDir = wgslFn(CUT_DIR_WGSL);
 const cutLocalFn = (radius: number) => wgslFn(cutLocalWgsl(radius));
 
@@ -346,12 +351,22 @@ export function cutInputs(
   );
   const upHollow = varying(vec4(point(i, j).dir, hollowMorphed), `${prefix}Up`) as V4;
   const up = upHollow.xyz as V3;
+  // The slope morphs as the heights do too (CUT_SLOPE_GAP), so the rock's edge it decides does.
+  const pairAt = (v: I) =>
+    vec2(datum(v, CUT_LAYOUT.slope), datum(v, CUT_LAYOUT.slope + 1)) as unknown as Node<'vec2'>;
+  const parentPairAt = (v: I) =>
+    pairAt(v).add(cutSlopeGap(word(v, CUT_SLOPE_WORD)) as unknown as Node<'vec2'>);
+  const slopePairMorphed = mix(
+    parentPairAt(sources.y.mul(CUT_EDGE).add(sources.x) as I)
+      .add(parentPairAt(sources.w.mul(CUT_EDGE).add(sources.z) as I))
+      .mul(0.5),
+    pairAt(vid),
+    morphAt,
+  );
   // The slope and the canopy's edge in one varying: a pipeline has 16 locations between stages.
   const slopeEdge = varying(
     vec4(
-      here(CUT_LAYOUT.slope),
-      here(CUT_LAYOUT.slope + 1),
-      here(CUT_LAYOUT.slope + 2),
+      cutSlope(face, slopePairMorphed, point(i, j).dir) as unknown as V3,
       here(CUT_LAYOUT.canopyEdge),
     ),
     `${prefix}SlopeEdge`,

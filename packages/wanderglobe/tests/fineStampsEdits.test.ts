@@ -1,6 +1,7 @@
 /**
  * The edits over the fine relief's stamps (WP-2.15a, Rule 12): a road's bed and a pad laid across a
- * hillside of gullies stand where they do without them, while the ground beside them is cut.
+ * hillside of gullies stand where they do without them, while the ground beside them is cut; and a
+ * tile that splits starts with the slope its parent drew over them.
  */
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection, CubeFace, directionToCubeFace } from '../src/core/coords';
@@ -21,7 +22,8 @@ import { FineRelief } from '../src/world/fineRelief';
 import type { FineData } from '../src/world/fineRelief';
 import { NO_LAKE } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
-import { surfaceSampler } from '../src/render/common/terrain/tileMesh';
+import { TILE_SEGMENTS } from '../src/render/common/terrain/quadtree';
+import { buildTileMesh, surfaceSampler } from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 
 const R = 500_000;
@@ -116,6 +118,36 @@ describe('the edits over gullies', () => {
       }
     expect(beside).toBeGreaterThan(3);
     expect(bed).toBeLessThan(0.05);
+  });
+
+  it('leave a tile that splits with the slope its parent drew, which decides its rock (CUT_SLOPE_GAP)', () => {
+    const g = cut.stamps!.all(data).gullies.find((q) => q.depth > 6)!;
+    const p = g.at
+      .clone()
+      .addScaled(g.along, (0.5 * g.length) / R)
+      .normalize();
+    const o = opts(cut, new TerrainEdits({ radius: R }));
+    const V = TILE_SEGMENTS + 1;
+    for (const level of [9, 10, 11, 12]) {
+      const t = tileForDirection(p, level);
+      const src = { data, parentData: null };
+      const child = buildTileMesh(t, src, o);
+      const parent = buildTileMesh(tileKey(t.face, level - 1, t.x >> 1, t.y >> 1), src, o);
+      let apart = 0;
+      let gap = 0;
+      for (let j = 0; j < V; j += 2)
+        for (let i = 0; i < V; i += 2) {
+          const v = (j * V + i) * 3;
+          const w = (((t.y & 1) * TILE_SEGMENTS + j) / 2) * V + ((t.x & 1) * TILE_SEGMENTS + i) / 2;
+          for (let k = 0; k < 3; k++) {
+            const d = child.slopeGap[v + k]!;
+            gap = Math.max(gap, Math.abs(d));
+            apart = Math.max(apart, Math.abs(child.slope[v + k]! + d - parent.slope[w * 3 + k]!));
+          }
+        }
+      expect(gap, `level ${level}`).toBeGreaterThan(0.05);
+      expect(apart, `level ${level}`).toBeLessThan(0.01);
+    }
   });
 
   it('keep a pad level where one is cut', () => {

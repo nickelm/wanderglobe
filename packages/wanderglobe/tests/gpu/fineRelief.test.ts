@@ -19,6 +19,7 @@ import {
   SLOT_BYTES,
   unpackCutNormals,
   unpackCutVertex,
+  unpackSlopeGap,
 } from '../../src/render/common/terrain/cutGrid';
 import { detailKernelWgsl, TileDetailKernel } from '../../src/render/common/terrain/detailKernel';
 import type { DetailOptions } from '../../src/render/common/terrain/detailKernel';
@@ -192,6 +193,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
   }
 
   /** The hollows compared, those a step apart and the largest. */
+  let gaps = 0;
   const hollows = { count: 0, apart: 0, most: 0 };
 
   /** The most the two differ: heights (m), the parent's, and the normals (radians). */
@@ -206,8 +208,14 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       height = Math.max(height, Math.abs(a[0]! - b[0]!));
       parent = Math.max(parent, Math.abs(a[6]! - b[6]!));
       // The shading's slope (half floats, by its own size), in the angle's place.
-      const steep = 1 + Math.hypot(a[7]!, a[8]!, a[9]!);
-      for (let k = 7; k < 10; k++) angle = Math.max(angle, Math.abs(a[k]! - b[k]!) / steep);
+      const steep = 1 + Math.hypot(a[7]!, a[8]!);
+      for (let k = 7; k < 9; k++) angle = Math.max(angle, Math.abs(a[k]! - b[k]!) / steep);
+      // What the slope of the parent's level differs by: a step of its 8 bits at most.
+      const [ga, gb] = [unpackSlopeGap(cpu, o), unpackSlopeGap(gpuWords, o)];
+      for (const k of [0, 1] as const) {
+        expect(Math.abs(ga[k] - gb[k]), "the parent's slope").toBeLessThan(0.017);
+        gaps = Math.max(gaps, Math.abs(ga[k]));
+      }
       // What the snow keeps to: float32 may round one of its steps the other way.
       const [ha, hb] = [unpackHollow(a[15]!), unpackHollow(b[15]!)];
       expect(hb.farm).toBe(ha.farm);
@@ -270,6 +278,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       `hollows: ${hollows.apart} of ${hollows.count} a step apart, up to ${hollows.most}`,
     );
     expect(hollows.most).toBeGreaterThan(0.6);
+    expect(gaps).toBeGreaterThan(0.1);
     expect(hollows.apart).toBeLessThan(hollows.count / 200);
     expect(gullies).toBeGreaterThan(1);
     expect(fans).toBeGreaterThan(1);

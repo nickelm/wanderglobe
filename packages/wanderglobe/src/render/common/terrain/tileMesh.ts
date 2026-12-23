@@ -115,6 +115,11 @@ export interface TileMeshData {
   parentDisp: Float32Array;
   /** Surface gradient of the displayed height (before exaggeration), a tangent vector. */
   slope: Float32Array;
+  /**
+   * At even vertices the parent's `slope` less the own, by what the two levels draw of the
+   * gullies and fans (WP-2.15a); 0 elsewhere (`CUT_SLOPE_GAP`).
+   */
+  slopeGap: Float32Array;
   /** Linear RGB albedo: open ground on land, seabed under the sea (or a debug-mode color). */
   color: Float32Array;
   /** Forest density 0..1 in the biome view, 0 in debug views; the shader draws the canopy. */
@@ -982,6 +987,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const forest = new Float32Array(TILE_VERTEX_COUNT);
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
   const hollow = new Float32Array(TILE_VERTEX_COUNT * 2);
+  const slopeGap = new Float32Array(n3);
   const strata = new Uint32Array(TILE_VERTEX_COUNT);
   const shown = new Float32Array(TILE_VERTEX_COUNT);
   const parentShown = new Float32Array(TILE_VERTEX_COUNT);
@@ -1222,6 +1228,19 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       slope[v * 3] = tu.x * sU + tv.x * sV;
       slope[v * 3 + 1] = tu.y * sU + tv.y * sV;
       slope[v * 3 + 2] = tu.z * sU + tv.z * sV;
+      if (parentKey !== null && i % 2 === 0 && j % 2 === 0 && st) {
+        // What the parent's level draws of the stamps less what this one does, none on graded ground.
+        const [ownU, ownV] = [st.lowU, st.lowV];
+        const ps = parentSurface.fine?.(sx, sy, dirOf(v, upDir));
+        const a = (ps?.lowU ?? 0) - ownU;
+        const b = (ps?.lowV ?? 0) - ownV;
+        if (a !== 0 || b !== 0) {
+          const keep = opts.edits?.forTile(t) ? 1 - opts.edits.cover(dirOf(v, upDir)) : 1;
+          slopeGap[v * 3] = (tu.x * a + tv.x * b) * keep;
+          slopeGap[v * 3 + 1] = (tu.y * a + tv.y * b) * keep;
+          slopeGap[v * 3 + 2] = (tu.z * a + tv.z * b) * keep;
+        }
+      }
       // The smooth normals (WP-2.42, D-226): the drawn surface's own and, at an even vertex,
       // its parent's.
       dirOf(v, upDir);
@@ -1382,6 +1401,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     parentBase,
     parentDisp,
     slope,
+    slopeGap,
     color,
     forest,
     forestInner,

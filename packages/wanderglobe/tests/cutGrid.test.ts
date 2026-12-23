@@ -14,9 +14,11 @@ import {
   octEncode12,
   packCutNormals,
   packCutVertex,
+  packSlopeGap,
   seamTable,
   unpackCutNormals,
   unpackCutVertex,
+  unpackSlopeGap,
 } from '../src/render/common/terrain/cutGrid';
 import { rng } from '../src/core/rng';
 import { Vec3d } from '../src/core/vec3d';
@@ -63,7 +65,7 @@ describe('the shared grid', () => {
     }
   });
 
-  it("offsets a vertex from a lattice anchor to a micrometer in float32 through the tangent addition", () => {
+  it('offsets a vertex from a lattice anchor to a micrometer in float32 through the tangent addition', () => {
     // The detail kernel's form (D-432): the same vertices, all within a lattice cell of the
     // anchor (about 3 km) and a stencil step, where the tangent addition replaces the sine.
     const n = 64 * 2 ** 12;
@@ -145,6 +147,26 @@ describe('the shared grid', () => {
     const [a, b] = unpackCutNormals(words, 0);
     expect(a.dot(own)).toBeGreaterThan(Math.cos(0.001));
     expect(b.dot(parent)).toBeGreaterThan(Math.cos(0.001));
+  });
+});
+
+describe("the slot's slope (WP-2.15a)", () => {
+  it("packs the parent's change beside the color without disturbing it", () => {
+    const values = Array.from({ length: CUT_VALUES }, (_, k) => (k === 9 ? 0 : 0.25 * k - 1.5));
+    const words = new Uint32Array(CUT_VERTEX_WORDS);
+    for (const [a, b] of [
+      [0, 0],
+      [0.46, -0.31],
+      [-1.9, 1.3],
+      [-5, 5],
+    ] as const) {
+      packCutVertex(values, words, 0);
+      packSlopeGap(a, b, words, 0);
+      const got = unpackSlopeGap(words, 0);
+      expect(Math.abs(got[0] - Math.max(-2, a))).toBeLessThan(0.008);
+      expect(Math.abs(got[1] - Math.min(2, b))).toBeLessThan(0.008);
+      expect(unpackCutVertex(words, 0)[10]).toBe(1);
+    }
   });
 });
 

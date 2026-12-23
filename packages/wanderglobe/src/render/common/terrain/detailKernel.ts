@@ -80,6 +80,7 @@ import {
   CUT_DIR_WGSL,
   faceArrays,
   CUT_NORMALS_STORE_WGSL,
+  CUT_SLOPE_STORE_WGSL,
   seamDirection,
   CUT_EDGE,
   CUT_PLACES,
@@ -786,7 +787,8 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
         }
       }
     } else if (cover) {
-      asked = edits && hOwn > 0.0 && forestBil(xy.x, xy.y) > 0.0;
+      asked = edits && hOwn > 0.0 &&
+        (forestBil(xy.x, xy.y) > 0.0 || (even && any(low.par.yz != low.own.yz)));
     } else {
       an = ja;
       pt = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
@@ -1163,7 +1165,7 @@ ${bedSlopeWgsl('tables', 'BED_AT', radius)}
 ${DETAIL_COMMON_WGSL}
 ${tally ? TALLY_WGSL : 'fn eTally(n: u32) {}'}
 ${cutStoreWgsl()}
-${CUT_NORMALS_STORE_WGSL}
+${CUT_NORMALS_STORE_WGSL}${CUT_SLOPE_STORE_WGSL}
 ${NOISE_WGSL}
 ${CUT_CANON_WGSL}
 ${CUT_DIR_WGSL}
@@ -1417,7 +1419,11 @@ ${surfaceWgsl(flat, fine !== null)}
     farm = tables[biome].w;
   }
   // No canopy on a road's bed or a pad; it thins over their margins.
-${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - cov; }' : '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }'}
+  // What the parent's level draws of the stamps less what this one does, which edits hide too.
+  var gap = vec3f(0.0);
+${fine ? '  if (even) { gap = tu * (low.par.y - low.own.y) + tv * (low.par.z - low.own.z); }' : ''}
+${!cover ? '' : flat ? '' : '  var cov = 0.0;\n  if (job[H_EDITS] != 0u && (forest > 0.0 || any(gap != vec3f(0.0)))) { cov = editCover(p, editsOf(a)); }'}
+${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;'}
   let color = toLinear(rgb);
   // What the snow keeps to (world/groundHollow.ts), the vertex's and its parent's.
   var hollows = vec2u(0u);
@@ -1430,6 +1436,7 @@ ${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.
     if (level > ${GROUND_HOLLOW.minLevel}) { hollows.y = hollowSteps(base, dug.y); }
   }
 
+  let pair = slopePair(face, slope);
   storeCut(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
     h,
     select(-LAKE_DRY, max(-LAKE_DRY, lake - h), lake > NO_LAKE * 0.5),
@@ -1438,12 +1445,13 @@ ${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.
     0.0,
     shown,
     parentShown,
-    slope.x, slope.y, slope.z,
+    pair.x, pair.y, 0.0,
     color.x, color.y, color.z,
     f32((look >> 17u) & 15u) / 15.0,
     f32((look >> 21u) & 7u) / 7.0,
     packHollow(farm, hollows.x, hollows.y),
   ));
+  storeSlopeGap(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, slopePair(face, gap));
   storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);
   // The strata: the bed plane's rise per data sample from the domain's dip and folds.
   let near = strataNear(xw.x, xw.y);
