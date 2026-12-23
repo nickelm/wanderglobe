@@ -6317,3 +6317,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.122). A fall costs health through the combat's numbers. Does it start a fight, or keep one going? **Recommendation.** Neither, and saving stays allowed.
 
 **Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-951 · 2026-12-23 · holds · The walkability field and the paths up the slopes come right after WP-2.15a
+
+**Question** (WP-2.125's split). WP-2.125b and WP-2.128 on the game track need WP-2.123 and WP-2.124, which stood behind WP-2.151, WP-2.15b and WP-2.32 on the world track. **Recommendation.** Move both up to right after WP-2.15a; WP-2.151, WP-2.15b and WP-2.32 follow them, which amends D-940's place for WP-2.151.
+
+**Decided** 2026-12-23 (Niklas: "Yes, move WP-2.123 and WP-2.124 up"). Holds as recommended.

@@ -177,6 +177,8 @@ Amended 2026-12-22 (D-892, D-893), after WP-2.118's sign-off. The game of flight
 
 Amended 2026-12-22 (D-936, D-940), after WP-2.119's sign-off. **World track:** WP-2.15a, WP-2.151, WP-2.15b, then as above; WP-2.152 when it fits. **Game track:** WP-2.122 in build. Another session builds the player character system on `claude/dazzling-bohr-upjos0` under the ids it reserved.
 
+Amended 2026-12-23 (D-951), after WP-2.125's split. **World track:** WP-2.15a, WP-2.123, WP-2.124, WP-2.151, WP-2.15b, WP-2.32 (with the G14), the engine half of WP-2.120, then WP-2.138b, WP-2.144 and WP-2.139 to WP-2.141; WP-2.152 when it fits. **Game track:** WP-2.125a in build, then WP-2.125b once WP-2.123 and WP-2.124 are on `main`, then onward in P-048's order.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -2695,7 +2697,7 @@ The first row is the slice's case. WP-2.119 measured 0.22 to 0.24 for its 13 bar
 
 ### WP-2.151 The ground over the tunnel mouths' paving
 
-World track, right after WP-2.15a (D-940). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
+World track, after WP-2.124 (D-940, moved by D-951). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
 
 **Done when:** the count is zero on the three seeds, before and after handed over; the worst mouths render before and after, with a body on the paving; no gap opens between the paving and the ground; roads and portals keep their shape.
 
