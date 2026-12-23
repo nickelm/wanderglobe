@@ -16,6 +16,8 @@
  */
 import { defaultCharacter, readCharacter } from '../character/record';
 import type { CharacterReadOptions, CharacterRecord } from '../character/record';
+import { readChallenge } from '../challenge/record';
+import type { ChallengeRecord } from '../challenge/record';
 import { COMBAT } from '../combat/numbers';
 
 /** The field's own version: the container's shape. */
@@ -52,13 +54,15 @@ export interface AttemptRecord {
 
 /**
  * The `game` field. Every sub-record is optional; the ones still to come are named here so their
- * keys are taken: `challenge` (WP-2.125), `exploration` (WP-2.129, compressed chunks) and
+ * keys are taken: `exploration` (WP-2.129, compressed chunks) and
  * `director` (WP-2.128), each `{ v: number, … }`.
  */
 export interface GameState {
   version: 1;
   vitals?: VitalsRecord;
   attempt?: AttemptRecord;
+  /** The challenge, its attempt, the count and the best time (WP-2.125a). */
+  challenge?: ChallengeRecord;
   /** How the player's character looks and what it wears (P-051); absent, `characterOf` answers. */
   character?: CharacterRecord;
 }
@@ -115,6 +119,8 @@ export function readGameState(raw: unknown, character?: CharacterReadOptions): G
   game.vitals = vitals ?? fullVitals();
   const attempt = readAttempt(raw.attempt, notes);
   if (attempt) game.attempt = attempt;
+  const challenge = readChallenge(raw.challenge, notes);
+  if (challenge) game.challenge = challenge;
   const looks = readCharacter(raw.character, notes, character);
   if (looks) game.character = looks;
   return { game, notes };
