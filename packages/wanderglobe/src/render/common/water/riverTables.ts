@@ -107,6 +107,52 @@ export interface RiverRange {
   count: number;
 }
 
+/**
+ * Adds the keys of the level-`level` tiles that the reach of the segment from `a` to `b` (unit
+ * directions) overlaps: points along it no further apart than half a tile (chords at levels 4 and
+ * 5 can be longer than the tile) nor than half the reach, each with its reach in eight
+ * directions. Spaced by the tile alone, a long segment that crossed a tile's corner between two
+ * points, farther than its reach from both, missed that tile's list, and the tile's mesh drew no
+ * road there (WP-2.30: a 1.1 km dirt road on seed 1983 vanished from the walker's level-9 mesh).
+ */
+export function tilesAround(
+  a: Readonly<Vec3d>,
+  b: Readonly<Vec3d>,
+  level: number,
+  reach: number,
+  radius: number,
+  out: Set<string>,
+): void {
+  const p = new Vec3d();
+  const east = new Vec3d();
+  const north = new Vec3d();
+  const q = new Vec3d();
+  const tile = ((Math.PI / 2) * radius) / 2 ** level;
+  const spacing = Math.min(tile / 2, reach / 2);
+  const steps = Math.max(1, Math.ceil((a.distanceTo(b) * radius) / spacing));
+  for (let i = 0; i <= steps; i++) {
+    p.copy(a)
+      .scale(1 - i / steps)
+      .addScaled(b, i / steps)
+      .normalize();
+    east.set(0, 1, 0).cross(p);
+    if (east.length() < 1e-9) east.set(1, 0, 0);
+    east.normalize();
+    north.copy(p).cross(east);
+    const r = reach / radius;
+    for (let k = -1; k < 8; k++) {
+      q.copy(p);
+      if (k >= 0) {
+        const ang = (k / 8) * 2 * Math.PI;
+        q.addScaled(east, r * Math.cos(ang))
+          .addScaled(north, r * Math.sin(ang))
+          .normalize();
+      }
+      out.add(tileKeyString(tileForDirection(q, level)));
+    }
+  }
+}
+
 export class RiverTables {
   /** Two vec4 per segment (see module doc). */
   readonly segments: Float32Array;
@@ -214,45 +260,12 @@ export class RiverTables {
 
     const fine = new Map<string, number[]>();
     const coarse = new Map<string, { ids: number[]; widths: number[] }>();
-    const p = new Vec3d();
-    const east = new Vec3d();
-    const north = new Vec3d();
-    const q = new Vec3d();
     const a0 = new Vec3d();
     const a1 = new Vec3d();
-    // The tiles a segment's reach overlaps: points along it no further apart than half a
-    // tile (chords at levels 4 and 5 can be longer than the tile) nor than half the reach,
-    // each with its reach in eight directions. Spaced by the tile alone, a long segment that
-    // crossed a tile's corner between two points, farther than its reach from both, missed
-    // that tile's list, and the tile's mesh drew no road there (WP-2.30: a 1.1 km dirt
-    // road on seed 1983 vanished from the walker's level-9 mesh).
     const keysAround = (level: number, reach: number, s: number, out: Set<string>) => {
       a0.set(src[s * 8]!, src[s * 8 + 1]!, src[s * 8 + 2]!);
       a1.set(src[s * 8 + 3]!, src[s * 8 + 4]!, src[s * 8 + 5]!);
-      const tile = ((Math.PI / 2) * radius) / 2 ** level;
-      const spacing = Math.min(tile / 2, reach / 2);
-      const steps = Math.max(1, Math.ceil((a0.distanceTo(a1) * radius) / spacing));
-      for (let i = 0; i <= steps; i++) {
-        p.copy(a0)
-          .scale(1 - i / steps)
-          .addScaled(a1, i / steps)
-          .normalize();
-        east.set(0, 1, 0).cross(p);
-        if (east.length() < 1e-9) east.set(1, 0, 0);
-        east.normalize();
-        north.copy(p).cross(east);
-        const a = reach / radius;
-        for (let k = -1; k < 8; k++) {
-          q.copy(p);
-          if (k >= 0) {
-            const ang = (k / 8) * 2 * Math.PI;
-            q.addScaled(east, a * Math.cos(ang))
-              .addScaled(north, a * Math.sin(ang))
-              .normalize();
-          }
-          out.add(tileKeyString(tileForDirection(q, level)));
-        }
-      }
+      tilesAround(a0, a1, level, reach, radius, out);
     };
     const keys = new Set<string>();
     for (let s = 0; fineLists && s < n; s++) {
