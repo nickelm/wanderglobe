@@ -996,11 +996,26 @@ function lakes(
       start = i + 1;
     }
     if (to - from < 2) continue;
+    // Along the B-spline over the loop, three points to a span: a lake is drawn as it is here.
     const line: PlanPoint[] = [];
+    const place = attributes(axis, o.a[from]!);
     let length = 0;
-    for (let i = from; i <= to; i++) {
-      line.push([...plane.from(o.x[i]!, o.y[i]!), ...attributes(axis, o.a[from]!), o.m[i]!]);
-      if (i > from) length += Math.hypot(o.x[i]! - o.x[i - 1]!, o.y[i]! - o.y[i - 1]!);
+    for (let i = 3 * from; i <= 3 * to; i++) {
+      const k = Math.floor(i / 3);
+      const f = i / 3 - k;
+      const g = 1 - f;
+      const f2 = f * f;
+      const f3 = f2 * f;
+      const w0 = (g * g * g) / 6;
+      const w1 = (3 * f3 - 6 * f2 + 4) / 6;
+      const w2 = (-3 * f3 + 3 * f2 + 3 * f + 1) / 6;
+      const w3 = f3 / 6;
+      const at = (v: readonly number[], q: number) => v[Math.min(to, Math.max(from, q))]!;
+      const read = (v: readonly number[]) =>
+        w0 * at(v, k - 1) + w1 * at(v, k) + w2 * at(v, k + 1) + w3 * at(v, k + 2);
+      line.push([...plane.from(read(o.x), read(o.y)), ...place, read(o.m)]);
+      if (i % 3 === 0 && k > from)
+        length += Math.hypot(o.x[k]! - o.x[k - 1]!, o.y[k]! - o.y[k - 1]!);
     }
     if (length < t.minOxbow * line[0]![3]!) continue;
     out.push(line);
