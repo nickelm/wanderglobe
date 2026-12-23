@@ -10,7 +10,8 @@
  *   think that we don't need the strafe in touch mode and instead use the joystick to turn. And
  *   the finger drag on the screen turns the camera?"); A and D still sidestep on the keys.
  * - **Jump** (bottom right, the largest button), **Walk/Run** (toggles, amber while walking)
- *   and **Reset** (back to the start) above it.
+ *   and **Reset** (back to the start) above it. The shell's walk uses the same controls, with
+ *   **Map** in Reset's place (WP-2.125a).
  * - **The view** (the input layer's `ViewGestures`): one finger dragged on the view orbits the
  *   camera round the character, sideways and up and down, without turning it, as the left mouse
  *   button does; once the character moves or turns, the camera eases back behind it. Two fingers
@@ -23,6 +24,7 @@
  * never reach the view. Panels follow the visual style's _User Interface_: dark translucent,
  * square corners, amber when active.
  */
+import './touch.css';
 import type { TouchSteer } from '../input/chaseControls';
 import { ViewGestures } from '../input/gestures';
 import { stickValue } from '../touchControls';
@@ -55,7 +57,7 @@ export class ProvingTouch {
   /** Lets go of the stick (its pointer and knob). */
   private releaseStick: () => void = () => undefined;
 
-  constructor(view: HTMLElement, parent: HTMLElement = document.body) {
+  constructor(view: HTMLElement, parent: HTMLElement = document.body, first = 'Reset') {
     this.el = document.createElement('div');
     this.el.className = 'pg-touch';
 
@@ -78,7 +80,7 @@ export class ProvingTouch {
       });
       return b;
     };
-    const reset = button('Reset', 'pg-small', () => (this.intent.reset = true));
+    const reset = button(first, 'pg-small', () => (this.intent.reset = true));
     this.runButton = button('Run', 'pg-small', () => {
       this.intent.run = !this.intent.run;
       this.runButton.textContent = this.intent.run ? 'Run' : 'Walk';
@@ -127,7 +129,8 @@ export class ProvingTouch {
     // The view: one finger orbits, two pinch. Mouse pointers are the input layer's.
     const g = this.gestures;
     view.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse') return;
+      // Hidden, the view belongs to the map or the free camera.
+      if (e.pointerType === 'mouse' || this.el.hidden) return;
       e.preventDefault();
       view.setPointerCapture(e.pointerId);
       g.down(e.pointerId, e.clientX, e.clientY, e.timeStamp / 1000);
@@ -150,6 +153,7 @@ export class ProvingTouch {
   }
 
   set visible(on: boolean) {
+    if (!on && !this.el.hidden) this.releaseAll();
     this.el.hidden = !on;
   }
 
