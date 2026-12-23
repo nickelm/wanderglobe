@@ -1896,6 +1896,8 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 **Decision** (Niklas, 2026-12-06, in P-039's brief). Out of scope for now: rock outcrops as meshes, cliff meshes beside the heightfield, overhangs and arches. The terrain stays a heightfield with landform stamps, edits and props; caves stay with P-025 (WP-2.37), natural landmarks with P-026 (WP-2.38). A later proposal would settle how such a mesh meets the heightfield without seams or z-fighting, how bodies collide with it through the layered ground (D-264), how it holds at distance and what places it. P-039, section 6. Confirmed at the proposal's review (Niklas, 2026-12-06): "We can save outcroppings and overhang until later; we want a good base heightfield."
 
+**Amended** 2026-12-23 (D-963): arches, sea stacks and hoodoos come as meshes in WP-2.157, after the forms in the height field.
+
 ### D-309 · 2026-12-06 · holds · The interest metric and its targets
 
 **Question.** How is D-307's target measured? **Today** nothing measures the ground beyond 20 m of the walker (P-022's pane and passing rate). **Proposed** (P-039, section 1): a traveler at the run speed (5.5 m/s) with the chase camera's eye looks along the route, sampled every 5 m; a feature (a record from the stamps, the graph or the zone tier, or a form detected on the drawn surface) is in view within ±36° of the heading, in line of sight, at a legibility of at least 24 effective pixels (P-026's measure); its first sample in view is a beat, a kind counting again only after 30 s unless its size class differs; a reveal (the sight distance growing threefold to over 1 km within 50 m) is a beat. Targets on roads and paths: median gap at most 12 s, 90th percentile at most 20 s, longest 45 s, at most 15% of travel time in gaps over 20 s, a feature in view on at least 90% of samples; one quiet stretch per 10 km of route, up to 90 s, on flat land that ends in a reveal or a landmark. **Options.** (a) As proposed. (b) Records only, no detector: cheaper, but it measures intentions. (c) The walk speed instead of the run: five times the features for the same gaps. **Recommendation.** (a).
@@ -2082,6 +2084,8 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 **Decision.** Where realism and drama pull apart in the physical layer, choose drama: higher relief contrast, bolder cliffs and rock bands, varied landforms and both tall and low coasts. Overhangs stay out for now. Generation time is no constraint (D-391); the runtime budget still binds.
 
 **Rationale.** Niklas, 2026-12-09: "my goal is for varied, diverse, and spectacular terrain. I am prefer this over realism. No overhangs or anything right now, but I do really want epic and amazing terrain." It serves pillar 3 (majestic, epic and cozy) and guides WP-2.71, WP-2.74 and P-039's packages.
+
+**Amended** 2026-12-23 (D-963): arches, sea stacks and hoodoos come as meshes in WP-2.157, after the forms in the height field.
 
 ### D-407 · 2026-12-09 · holds · Tors and round granite domes out
 
@@ -6491,3 +6495,45 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 **Question** (P-053, open questions 9 and 10). Do languages keep changing while the player plays, and do cultures have scripts of their own? **Recommendation.** Sound laws do not run within a game; a new age (D-212) runs them again over its centuries. A place may still be renamed by an event in play. Scripts on gates and gravestones are a visual question and stay parked.
 
 **Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
+
+### D-960 · 2026-12-23 · holds · The rock decides where a big form stands, drama decides how large
+
+**Question** (P-052). D-415 asks for no thumb on the scale; D-406 and D-959 ask for drama. How do both hold? **Recommendation.** A form stands only where its rock, climate and relief would make one; once it stands, its size is the largest that still looks natural. Five conditions keep it from reading as a placed object: a cause in sight, company (countries of forms 5 to 20 km across, none outside), no twins, a foot of rubble, and calm room between the countries.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-961 · 2026-12-23 · holds · Boldness is measured beside interest
+
+**Question** (P-052). The interest metric counts how often something comes into view and not how large it is. **Recommendation.** A second reading along the same roads: the skyline's angle within 3 km, the relief within 1 and 3 km, and slopes and walls within 1 km. Today, over 40 zones on five seeds, a wall is near in 0.1% of places. WP-2.155's targets hold inside a country of forms; there is none outside one.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-962 · 2026-12-23 · holds · The epic terrain comes right after the paths up the slopes
+
+**Question** (P-052). Where do the big forms go in the world track's order? **Recommendation.** WP-2.155, WP-2.156 and WP-2.72 after WP-2.124 and the small WP-2.154, ahead of WP-2.151 and WP-2.15b; then WP-2.73, WP-2.157 and WP-2.38. WP-2.123 and WP-2.124 keep their place for the game track. The route WP-2.125b freezes must be laid out again by its tool when the ground changes.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-963 · 2026-12-23 · holds · Arches, sea stacks and hoodoos as meshes, after the forms in the ground
+
+**Question** (P-052). D-308 parked rock meshes, and D-406 kept overhangs out for now. **Recommendation.** Reopen them for three kinds in WP-2.157, with the foot sunk into the ground instead of stitched to it (the practical-first rule). Amends D-308 and D-406.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-964 · 2026-12-23 · holds · Big forms stand in the level-6 data, and each package brings its digests
+
+**Question** (P-052). Forms the roads and villages do not know would block them; forms in the data move the contract's height and graph digests. **Recommendation.** In the data, drawn again with true walls by the detail kernel. Each package that adds a kind bumps `GENERATOR_VERSION` and brings the digests to Niklas with before and after; none moves without his approval.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-965 · 2026-12-23 · holds · About one large form in three can be climbed on foot
+
+**Question** (P-052). Walls of 60 to 80° stop a walking body. Are the tops reachable? **Recommendation.** About one in three has a way up that a body can walk.
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-966 · 2026-12-23 · holds · The forest opens toward big forms
+
+**Question** (P-052). In the 17 measured zones named forest, woods or jungle, something is in view 9 to 32% of the time. Is an opening a rule of the world or a later tool of the director? **Recommendation.** A rule of the world: along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range (WP-2.156).
+
+**Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.

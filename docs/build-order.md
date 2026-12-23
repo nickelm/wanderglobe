@@ -181,6 +181,8 @@ Amended 2026-12-23 (D-951), after WP-2.125's split. **World track:** WP-2.15a, W
 
 Amended 2026-12-23 (D-957, D-958), after WP-2.15a's sign-off. **World track:** WP-2.153, the app on phones and tablets, then WP-2.123, WP-2.124, WP-2.154, WP-2.151, WP-2.15b, WP-2.32 (with the G14) and on as above.
 
+Amended 2026-12-23 (P-052, D-962). **World track:** WP-2.153, WP-2.123, WP-2.124, WP-2.154, then the epic terrain, WP-2.155, WP-2.156 and WP-2.72, then WP-2.151, WP-2.15b, WP-2.73, WP-2.157, WP-2.38, WP-2.32 (with the G14) and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -1079,7 +1081,7 @@ P-025, package 3 (D-113): one bounded field per cave, meshed into facets by surf
 
 ### WP-2.38 Natural landmarks: fewer, varied, in place
 
-From P-026, section 10 (D-130, 2026-11-30); in the run order after WP-2.17, local variation, and WP-2.37, natural caves, which P-025 placed there first. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
+From P-026, section 10 (D-130, 2026-11-30); after WP-2.157 since P-052 (D-962), which also asks that a road, a path or a village sees every wonder. The landform props it names are gone (D-414): its fields are WP-2.155's countries of big forms. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
 
 **Done when:** no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind keep, rework or drop on the review sheet, and the drops are gone.
 
@@ -1814,9 +1816,13 @@ Tests: `tests/finalRelief.test.ts` (seed 1983's coarse graph over a stand-in fin
 
 ### WP-2.72 Rock signatures: fields and stamp kinds
 
+**Rescoped** 2026-12-23 (P-052, D-960 to D-965), after WP-2.156 and on WP-2.155's frame: granite domes, walls and fins along their ridges, 150 to 600 m, then dolomite towers and needles and conglomerate towers. The slate crests, badlands, tuff gorges and serpentine hills follow as a second part. **Done when,** besides the text below: in granite country WP-2.155's boldness targets hold, no dome reads as placed, and Niklas signs off three frames of one country before the other seeds.
+
 After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the tile kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves (D-322). **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71's remap and these fields within 15% per level-6 tile on lavapipe.
 
 ### WP-2.73 Karst
+
+After WP-2.15b, on WP-2.155's frame (P-052, D-962).
 
 Dolines and collapse dolines (from P-039's catalog), cones and tower karst as stamps in the height field (D-318: walls up to about 80°, no overhangs); dry valleys, pavements, poljes and gorges in the kernel; drowned karst and the karst bay wonder recast; potential caves for karst systems in the world graph, for the historian and the director to pick (D-322, D-115, P-021). **Done when:** P-040's karst check passes; renders of a plateau with a gorge, a doline field, a cone karst and a tower karst at walking height, 300 m and 3 km, on Niklas's review sheet.
 
@@ -2775,7 +2781,7 @@ The first row is the slice's case. WP-2.119 measured 0.22 to 0.24 for its 13 bar
 
 ### WP-2.151 The ground over the tunnel mouths' paving
 
-World track, after WP-2.124 (D-940, moved by D-951). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
+World track, after WP-2.72 (D-940, moved by D-951 and D-962). At some tunnel mouths the drawn ground lies over the paving, as grass on the stone, up to 0.55 m over the floor a body stands on. First a count: a tool that walks every mouth of seeds 1983, 4 and 7 and gives, per mouth, how much of the paving the drawn ground covers and by how much. Then the fix, the pragmatic one first (the practical-first rule): hold the ground a little under the paving over its whole outline, with a smooth bank at the kerbs. Beside it, in a commit of its own, the render preview lifts the grass carpet's time budget (D-939).
 
 **Done when:** the count is zero on the three seeds, before and after handed over; the worst mouths render before and after, with a body on the paving; no gap opens between the paving and the ground; roads and portals keep their shape.
 
@@ -2802,6 +2808,24 @@ The app's edits (`apps/nornir/src/app/`) stay small, since the game track works 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
 
 **Done when:** seed 4's `snow-0-eye` view of WP-2.15a has no stray pixel; ordinary snow edges on two seeds keep their lip, before and after; the shading's cost does not rise.
+
+### WP-2.155 Big forms: the frame, and mesa country
+
+World track, after WP-2.154 (P-052, D-960 to D-965). The rule is D-960's: the rock decides where a form stands, drama decides how large, under P-052's five conditions (a cause in sight, company, no twins, a foot, room). The boldness reading joins `tools/interest.preview.ts`. A record per form in the world graph (kind, place, outline, height, rock, country), its coarse shape in the tile kernel and its sharp one in the detail kernel with the CPU twin, placement by country. Kinds: mesa, butte, fin. The package starts with three frames of one country on one seed and stops there for Niklas's eye before the other seeds.
+
+**Done when:** in mesa country a wall stands within 1 km of at least 25% of the road samples and the skyline reaches 10° on at least 30%; roads and villages keep clear of every wall; about one mesa in three has a way up that a body can walk; the detail kernel's cost per tile rises by at most a tenth; frames from standing height, 300 m and 3 km on three seeds; Niklas signs off the look. `GENERATOR_VERSION` rises, and the contract's height and graph digests come to Niklas with before and after (D-964).
+
+### WP-2.156 Openings in the forest
+
+World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.
+
+**Done when:** coverage on the wooded zones P-052 measured at least doubles, no opening reads as a strip or a clearing cut to a line, and the forest's share of the land falls by less than a point.
+
+### WP-2.157 Rock pieces
+
+World track, after WP-2.73 (P-052, D-963). Meshes a height field cannot hold, each with its foot sunk several meters into the ground, rubble banked round it, the ground's paint on it and WP-2.119's obstacle records for its collision. Three kinds: a natural arch in fin country, sea stacks off hard cliffs, and capped hoodoos in tuff and sandstone.
+
+**Done when:** a body walks under an arch and round a stack without a snag, no gap or flicker shows at any foot, and the pieces hold a budget of 0.5 ms on the G14.
 
 ### WP-2.123 The walkability field and the reachability query
 
