@@ -9,7 +9,7 @@
  * arrows change the view.
  *
  * URL switches (`address.ts`): `?view=clip:Walk_Loop` (or `role:`, `state:`, `change:sit>sitUp`,
- * `fight:bow`, `armor:medium.2`, `item:cloak`, `people:troll`); `?people=hill,troll`,
+ * `fight:bow`, `armor:medium.2`, `item:cloak`, `people:troll`); `?people=dvarg,troll`,
  * `?frame=masculine|feminine|both|mixed`, `?build=-1,0,1`, `?outfit=`, `?weapon=`, `?drawn=1`,
  * `?ground=stairs`; `?t=1.5` and `?pause` for a moment, the same at every visit; `?speed=`,
  * `?level=0|1|2`, `?bones`, `?sockets`, `?cam=yaw,pitch,zoom`, `?cycle`. `?bench=31` measures a

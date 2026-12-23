@@ -385,7 +385,7 @@ it('films the player', async () => {
   const person = cast(
     assets,
     {
-      people: env.PEOPLE ?? 'lowland',
+      people: env.PEOPLE ?? 'human',
       frame: (env.FRAME ?? 'masculine') as BodyFrame,
       weight: (env.WEIGHT ?? 'leather') as ArmorWeight,
       offHand: (env.OFF ?? 'none') as OffHandClass | 'none',

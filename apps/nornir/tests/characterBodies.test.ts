@@ -82,7 +82,7 @@ describe('a troll', () => {
       return clipsFor(assets.frames[a.body.frame], a);
     };
     for (const role of ['attack.twoHanded.1', 'attack.staff.1', 'attack.oneHanded.1'] as const) {
-      const [mine, theirs] = [own('troll').get(role)!, own('hill').get(role)!];
+      const [mine, theirs] = [own('troll').get(role)!, own('dvarg').get(role)!];
       expect(mine.name).toMatch(/^Troll_/);
       expect(theirs.name).not.toMatch(/^Troll_/);
       const after = (c: typeof mine) => c.duration - (c.markers.impact ?? 0);
@@ -169,7 +169,7 @@ describe('at ease', () => {
 
 describe('short legs', () => {
   it('stand on a slope without a deep crouch', () => {
-    for (const id of ['lowland', 'hill', 'forest', 'river', 'troll'])
+    for (const id of ['human', 'dvarg', 'alv', 'vatte', 'troll'])
       for (const slope of [
         [0, 0.47],
         [0, 0.84],

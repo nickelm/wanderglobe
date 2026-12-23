@@ -80,7 +80,7 @@ describe('clothes', () => {
 
   it('are found out where a garment does not follow the body', () => {
     const o = wholeOutfits(48, assets.catalog, assets.available).find((x) =>
-      x.key.includes('lowland masculine cloth'),
+      x.key.includes('human masculine cloth'),
     )!;
     const { rig, measures } = assets.frames[o.appearance.body.frame];
     const { stand, poses } = posesOf(assets, o, 1);

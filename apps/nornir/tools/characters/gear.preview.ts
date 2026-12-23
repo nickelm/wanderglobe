@@ -98,7 +98,7 @@ it('draws the gear', async () => {
         RARITIES.map((rarity) => ({
           ...of({
             key: `rarity/${weight}`,
-            people: 'lowland',
+            people: 'human',
             frame: w % 2 ? 'feminine' : 'masculine',
             style: w % 3,
             weight,
@@ -116,7 +116,7 @@ it('draws the gear', async () => {
     (['cloth', 'leather', 'mail', 'plate'] as const).map((weight, w) => {
       const d = of({
         key: `wear/${weight}`,
-        people: 'lowland',
+        people: 'human',
         frame: w % 2 ? 'feminine' : 'masculine',
         style: w % 3,
         weight,
@@ -147,7 +147,7 @@ it('draws the gear', async () => {
   sheets.wear = worn({ eye: [0, 2, -12], at: [0, 1.12, 0], fov: 11.2 });
   sheets.far = worn({ eye: [0, 2, -40], at: [0, 1.12, 0], fov: 11.2 });
   sheets.hung = () =>
-    ['lowland', 'hill', 'forest', 'river'].map((people, p) => ({
+    ['human', 'dvarg', 'alv', 'vatte'].map((people, p) => ({
       label: `${people}: what hangs, from behind`,
       facing: 20,
       cast: (

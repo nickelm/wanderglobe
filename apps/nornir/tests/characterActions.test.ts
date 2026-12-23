@@ -157,7 +157,7 @@ describe('a bow', () => {
   });
 
   it('is drawn by the hand, let go on the blow, and strung again before the next', async () => {
-    const f = await armed('lowland', 'bow');
+    const f = await armed('human', 'bow');
     run(f, 1.5);
     const count = f.animator.rig.count;
     const at = (entry: number) => (count + entry) * 16;
@@ -230,7 +230,7 @@ describe('a bow', () => {
 
 describe('blows', () => {
   it('never come twice the same way, and an ability has its own', async () => {
-    const f = await armed('lowland', 'oneHanded');
+    const f = await armed('human', 'oneHanded');
     run(f, 0.5);
     const seen: string[] = [];
     for (let i = 0; i < 12; i++) {
@@ -254,7 +254,7 @@ describe('blows', () => {
   });
 
   it('are felt on the side they come from', async () => {
-    const f = await armed('lowland', 'oneHanded');
+    const f = await armed('human', 'oneHanded');
     const from = { front: [0, 1], back: [0, -1], left: [1, 0.2], right: [-1, 0.2] } as const;
     for (const [side, [x, z]] of Object.entries(from)) {
       f.drive.events.push({ type: 'hit', x, z, severity: 1 });
@@ -275,7 +275,7 @@ describe('blows', () => {
     const clip = (f: CharacterFigure) => f.animator.state.actionClip;
     const names = new Set<string | null>();
     for (const off of ['shield', 'focus'] as const) {
-      const f = await armed('lowland', 'oneHanded', 'b', off);
+      const f = await armed('human', 'oneHanded', 'b', off);
       expect(f.drive.offHand).toBe(off);
       run(f, 0.6);
       f.drive.events.push({ type: 'block', on: true });
@@ -290,7 +290,7 @@ describe('blows', () => {
 describe('the real rules', () => {
   it('land a blow in the frame the clip does, at any frame rate', async () => {
     for (const rate of [20, 45, 60, 144]) {
-      const f = await armed('lowland', 'twoHanded');
+      const f = await armed('human', 'twoHanded');
       f.drive.stance = 'relaxed';
       f.drive.drawn = false;
       const combat = new Combat({ seed: SEED, attempt: 1 });
@@ -704,7 +704,7 @@ describe('what comes between', () => {
       ['staff', undefined],
       ['none', undefined],
     ] as const) {
-      const f = await armed('lowland', w as WeaponClass, 'fuzz', off);
+      const f = await armed('human', w as WeaponClass, 'fuzz', off);
       outfits.push(f.equipment);
       f.dispose();
     }

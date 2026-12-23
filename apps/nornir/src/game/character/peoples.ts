@@ -1,8 +1,9 @@
 /**
  * The peoples as data (P-051): what a people's bodies are like and what they may be, wear and
  * grow. A record holds plain numbers and ids, so the history simulation can write real ones
- * later (phase 3); the five here are placeholders with neutral names. The troll's idea is
- * folklore's: very large, slow, long-nosed, bark-skinned, with moss on its shoulders.
+ * later (phase 3). The five here are those of Norse myth and Nordic folklore, by their Swedish
+ * names (D-916): humans, dvärgar, alver, vättar and trolls; their ids are plain letters. The
+ * troll is folklore's: very large, slow, long-nosed, bark-skinned, with moss on its shoulders.
  *
  * Every human-like people's skin palette spans the whole range from deep to pale: a people is
  * told by its proportions, never by a skin color.
@@ -70,7 +71,9 @@ export interface ExtraPart {
 
 export interface People {
   id: string;
+  /** What one of them is called, and several. */
   name: string;
+  plural: string;
   /** The bodies it has; one for a people whose own body is modeled once. */
   frames: readonly BodyFrame[];
   /** The build morph's share (0 regular, 1 heavy) at the ends of the build slider. */
@@ -182,12 +185,13 @@ const FULL: Record<Slider, Range> = {
 const bone = (length: number, thickness: number): BoneScale => ({ length, thickness });
 
 /** The people of a character that names none. */
-export const DEFAULT_PEOPLE = 'lowland';
+export const DEFAULT_PEOPLE = 'human';
 
 export const PEOPLES: readonly People[] = [
   {
-    id: 'lowland',
-    name: 'Lowland people',
+    id: 'human',
+    name: 'Human',
+    plural: 'Humans',
     frames: BODY_FRAMES,
     build: { min: 0, max: 1 },
     height: { min: 1.5, max: 2, mean: 1.75 },
@@ -216,8 +220,9 @@ export const PEOPLES: readonly People[] = [
     gait: { speed: 1, rate: 1 },
   },
   {
-    id: 'hill',
-    name: 'Hill people',
+    id: 'dvarg',
+    name: 'Dvärg',
+    plural: 'Dvärgar',
     frames: BODY_FRAMES,
     build: { min: 0.4, max: 1 },
     height: { min: 1.2, max: 1.5, mean: 1.35 },
@@ -272,8 +277,9 @@ export const PEOPLES: readonly People[] = [
     gait: { speed: 1, rate: 1.25 },
   },
   {
-    id: 'forest',
-    name: 'Forest people',
+    id: 'alv',
+    name: 'Alv',
+    plural: 'Alver',
     frames: BODY_FRAMES,
     build: { min: 0, max: 0.35 },
     height: { min: 1.85, max: 2.25, mean: 2.05 },
@@ -327,8 +333,9 @@ export const PEOPLES: readonly People[] = [
     gait: { speed: 1, rate: 0.85 },
   },
   {
-    id: 'river',
-    name: 'River people',
+    id: 'vatte',
+    name: 'Vätte',
+    plural: 'Vättar',
     frames: BODY_FRAMES,
     build: { min: 0, max: 0.6 },
     height: { min: 0.95, max: 1.25, mean: 1.1 },
@@ -383,6 +390,7 @@ export const PEOPLES: readonly People[] = [
   {
     id: 'troll',
     name: 'Troll',
+    plural: 'Trolls',
     frames: ['masculine'],
     build: { min: 0.1, max: 1 },
     height: { min: 2.6, max: 3.2, mean: 2.9 },
@@ -462,9 +470,21 @@ export const PEOPLES: readonly People[] = [
   },
 ];
 
-/** The shipped people of an id; null when there is none. */
+/** The ids of the placeholders, in characters kept before the peoples had their names. */
+const FORMER: ReadonlyMap<string, string> = new Map([
+  ['lowland', 'human'],
+  ['hill', 'dvarg'],
+  ['forest', 'alv'],
+  ['river', 'vatte'],
+]);
+
+/** An id as it is today. */
+export const peopleIdNow = (id: string): string => FORMER.get(id) ?? id;
+
+/** The shipped people of an id, or of the one it had; null when there is none. */
 export function peopleById(id: string): People | null {
-  return PEOPLES.find((p) => p.id === id) ?? null;
+  const now = peopleIdNow(id);
+  return PEOPLES.find((p) => p.id === now) ?? null;
 }
 
 /** The people's stride against the base body's: speed over rate. */

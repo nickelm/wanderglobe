@@ -6078,97 +6078,143 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Superseded** 2026-12-23 by D-926: the total is not capped; assets load as they are needed.
 
-### D-903 · 2026-12-22 · open · Clips play in place; the controller moves the body
+### D-903 · 2026-12-22 · holds · Clips play in place; the controller moves the body
 
 **Question** (P-051, section 4; the brief asks for an explicit choice between root motion and in place). In tab-target combat the rules place a fighter, and a lunge that moved its body would change who is in reach. The import strips horizontal travel and stores each clip's own speed, from which the playback rate follows. The price is foot sliding, which a test measures for each clip (limit 100 mm a step). **Recommendation.** In place.
 
-### D-904 · 2026-12-22 · open · Nornir poses its characters with its own headless code
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-904 · 2026-12-22 · holds · Nornir poses its characters with its own headless code
 
 **Question** (P-051, section 3). three's `AnimationMixer` has no phase-synced blend space, no inertialized entry and no IK, and Rule 6 keeps three out of `game`. The pose core is about a dozen small modules on flat arrays, tested in Node; its poses match the mixer's within 0.5 mm. **Recommendation.** Keep it.
 
-### D-905 · 2026-12-22 · open · The engine draws a game's meshes through `EntityLayer` and `entityMaterial`
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-905 · 2026-12-22 · holds · The engine draws a game's meshes through `EntityLayer` and `entityMaterial`
 
 **Question** (P-051; P-047's `EntityLayer`). The hook puts rigid and skinned meshes in the world's sun, sky, shadows, tunnels and fog, through `@nickelm/wanderglobe/render`. It touches shared material code in one place: the light inside a tunnel (`indoorDiffuse`) moved from the tunnel layer into a function both call, with the shader's output unchanged to the byte. **Recommendation.** Keep; the art loop's materials are otherwise as they were.
 
-### D-906 · 2026-12-22 · open · The packs' athletic bodies are slimmed to a regular build
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-906 · 2026-12-22 · holds · The packs' athletic bodies are slimmed to a regular build
 
 **Question** (WP-2.146). The free edition has two muscular bodies, and the pack's outfits do not fit them: skin shows through. The import slims each body until it lies under the clothes and keeps the heavy shape as the far end of one morph, `build`, which the clothes share. **Recommendation.** Keep. A paid edition with regular and teen bodies would replace this step without changing the format.
 
-### D-907 · 2026-12-22 · open · One bind pose per body frame, and clips laid on it at load
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-907 · 2026-12-22 · holds · One bind pose per body frame, and clips laid on it at load
 
 **Question** (WP-2.146). The packs share one skeleton but five rest poses, up to 18° apart. Every mesh is bound again to one pose per frame (masculine, feminine). Clips stay on the library's rig in the file; at load the hips and steps scale with the leg and the legs and two-handed grips are solved again. Copying rotations alone slid a standing foot by up to 157 mm a step. **Recommendation.** Keep.
 
-### D-908 · 2026-12-22 · open · Dyes are read from a mask of four corners
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-908 · 2026-12-22 · holds · Dyes are read from a mask of four corners
 
 **Question** (WP-2.146). A texel's green and blue channels name one of four dyes (primary, secondary, metal, accent) and its red channel the painted light and shade over it. All sets are 1024 × 1024, so they stack in one array and a character draws in one call. It replaces P-051's first idea, dye indices per vertex, because the packs' painting changes dye inside a triangle. **Recommendation.** Keep. Roughness is not stored; the metal dye gets its own response in the shader.
 
-### D-909 · 2026-12-22 · open · The parts no pack has are Nornir's own, from specs
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-909 · 2026-12-22 · holds · The parts no pack has are Nornir's own, from specs
 
 **Question** (P-051, section 7; Niklas, 2026-12-22: "we may need to extend them ourselves. New weapons, parts, etc."). 78 rigid parts of weapons and shields and 21 garments (plate, mail, robe, cloak and others) are built from JSON specs, the garments as wraps on the fitted body with its bone weights. A glTF file on the universal skeleton is a third way in. **Recommendation.** Keep, and judge the garments beside the packs' in the gallery.
 
-### D-910 · 2026-12-22 · open · The missing clips are posed in code
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-910 · 2026-12-22 · holds · The missing clips are posed in code
 
 **Question** (WP-2.146). The free libraries have no sidestep, backpedal, turn in place, bow, staff, two-handed stance, stun, draw or sheathe. The sidesteps and backpedal are derived from the forward clips; the others are keyed poses in `authored.ts`. No role is empty; five borrow another's clip. **Recommendation.** Ship them, and replace a clip when a CC0 one on this rig turns up.
 
-### D-911 · 2026-12-22 · open · Cloaks and robes are skinned, not simulated
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-911 · 2026-12-22 · holds · Cloaks and robes are skinned, not simulated
 
 **Question** (WP-2.146). Cloth follows the thighs by weights. In a sprint a calf passes through a cloak, and on a lying figure the cloth stands stiff. **Recommendation.** Accept it for the slice. The next step, if it disturbs in play, is a few helper bones swung by springs, not cloth.
 
-### D-912 · 2026-12-23 · open · A character is one merged mesh with one shared material
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-912 · 2026-12-23 · holds · A character is one merged mesh with one shared material
 
 **Question** (WP-2.147). Body, hair, clothes and held items merge into one skinned mesh per level of detail, in a worker (about 8 to 13 ms). Held items ride on extra entries of the bone palette, so drawing and sheathing moves a matrix. A character costs one draw and one in the shadow pass; a dye change rebuilds nothing. In Node 31 equipped characters take about 0.9 ms of CPU a frame. **Recommendation.** Keep.
 
-### D-913 · 2026-12-23 · open · Where garments poke through each other, the outer one is drawn
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-913 · 2026-12-23 · holds · Where garments poke through each other, the outer one is drawn
 
 **Question** (WP-2.147). Garments of different sets were not cut for each other. Each piece has a rank and the material draws it 8 mm per rank nearer to the eye, so an outer piece hides what pokes through it. The meshes still cross. **Recommendation.** Keep, and recut a garment only where this falls short in play.
 
-### D-914 · 2026-12-23 · open · A touch screen loads the textures at half size
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-914 · 2026-12-23 · holds · A touch screen loads the textures at half size
 
 **Question** (WP-2.147). The ten texture sets take 70 MB on the GPU on a desktop. On a touch screen the masks load at 512² and the sets take 28 MB, by calculation. The decoded pixels stay in the page's memory too (52 and 21 MB). **Recommendation.** Keep, measure on the iPhone, and release the decoded pixels if memory is tight there.
 
-### D-915 · 2026-12-23 · open · Face variants are one smooth field over the head
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-915 · 2026-12-23 · holds · Face variants are one smooth field over the head
 
 **Question** (WP-2.147). The free packs have one face per body. Nine shapes and a set of sliders displace the head by one bounded field, which also moves eyes, brows, hair, beard and headgear, so they stay together and nothing is downloaded. **Recommendation.** Keep.
 
-### D-916 · 2026-12-23 · open · Four human-like peoples and the troll stand in until the history makes its own
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-916 · 2026-12-23 · holds · Four human-like peoples and the troll stand in until the history makes its own
 
 **Question** (WP-2.147). Lowland (1.50 to 2.00 m), Hill (1.20 to 1.50 m, broad), Forest (1.85 to 2.25 m, slender), River (0.95 to 1.25 m, with grown proportions and faces). Each has typical hair, face and eyes, never a skin color; every skin palette spans the whole range. The names are placeholders. **Recommendation.** Keep them as data until phase 3 writes peoples; Niklas confirms the statures.
 
-### D-917 · 2026-12-23 · open · The troll has a body of its own and wears one vest
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended, and the peoples get names. (Niklas, the same day: "We are going for Norse mythology. Hill people should be dvärg and dvärgar, elves are alv and Alves (plural), troll is correct (no orc in Norse, just trolls), and vätte/vättar (gnomes). Monsters should be Norse too.") The hill people are dvärgar, the forest people alver, the river people vättar and the troll stays; the plural of alv is written alver, as Swedish has it beside dvärgar and vättar. The lowland people, which he did not name, are called humans until he says otherwise. The ids are `human`, `dvarg`, `alv`, `vatte` and `troll`; a character kept under a former id is taken over. There are no orcs. What the turn to Norse mythology means for the monsters, the story and the design document is in `apps/nornir/docs/proposals/norse-mythology.md`.
+
+### D-917 · 2026-12-23 · holds · The troll has a body of its own and wears one vest
 
 **Question** (WP-2.147; the brief asks for a folklore-inspired troll in the spirit of John Bauer). A stretched human body did not read as a troll, so its body, hair, kilt, moss, ferns and tail are modeled in code, on the masculine rig only; no picture was copied. It holds weapons at 1.6 times their size and wears a vest cut for it; every other garment is closed to it. **Recommendation.** Keep; more garments for it later, within D-902's budget.
 
-### D-918 · 2026-12-23 · open · A troll moves at 0.8 of a man's speed; the small peoples keep his
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-918 · 2026-12-23 · holds · A troll moves at 0.8 of a man's speed; the small peoples keep his
 
 **Question** (WP-2.148). The brief asks for a slow troll. It walks at 2.0 and runs at 7.2 m/s, starts and stops more slowly, jumps lower and steps higher, with a capsule and a camera of its size. The hill people keep 2.5 and 9 m/s, and the river people 0.95 of them, so that a small people is no handicap. A body of a man's size keeps WP-2.122's numbers exactly. **Recommendation.** Keep, and judge it in play.
 
-### D-919 · 2026-12-23 · open · The first walk goes through the creator, and C reopens it
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-919 · 2026-12-23 · holds · The first walk goes through the creator, and C reopens it
 
 **Question** (WP-2.147). One click takes the default adventurer. The player has one current character, kept beside the saves, and every save holds a copy; loading a save makes its character the current one. `?dev`, `?goto` and `?bench` go straight in. **Recommendation.** Keep for the shell. Once there is a game, C should change looks at a chosen place only, with the people fixed.
 
-### D-920 · 2026-12-23 · open · Starting clothes are fixed sets in the player's dyes
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-920 · 2026-12-23 · holds · Starting clothes are fixed sets in the player's dyes
 
 **Question** (WP-2.147). Traveling clothes, long cloak, work clothes, hunting leathers, robe, old mail, and a vest for the troll, not draws of the gear generator. The default wears a short mantle, because a long cloak hides the legs from the camera. **Recommendation.** Keep; generated gear is for finds.
 
-### D-921 · 2026-12-23 · open · Between a walk and a run the nearer clip plays faster or slower
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-921 · 2026-12-23 · holds · Between a walk and a run the nearer clip plays faster or slower
 
 **Question** (WP-2.148). The game walks at 2.5 m/s, between the library's walk (1.1) and jog (6.5). A mix of the two has no steady footfall and looks like a crouch. A brisk walk made in code fills the gap, and in between the nearer clip changes its rate. The head is held up at run time, since the clips look 13 to 28° down. A man's foot slides 7 mm a step at a walk and 21 mm at a run. **Recommendation.** Keep.
 
-### D-922 · 2026-12-23 · open · The chase camera aims 0.3 m lower for the player's figure
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-922 · 2026-12-23 · holds · The chase camera aims 0.3 m lower for the player's figure
 
 **Question** (WP-2.148). With the engine's walker rig the feet were off the screen. The figure's rig aims 0.3 m lower; the engine's rig is unchanged. It alters a framing that Niklas signed off. **Recommendation.** Keep; `AIM_DOWN` in `apps/nornir/src/app/character/playerBody.ts` undoes it.
 
-### D-923 · 2026-12-23 · open · The character's material adds the light the ground throws back
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-923 · 2026-12-23 · holds · The character's material adds the light the ground throws back
 
 **Question** (WP-2.147). In the engine's light for figures a character seen against the sun is a black silhouette. The character's material, in Nornir, adds light from the ground that dims with the sky and stays out of tunnels. The art loop's code is untouched. **Recommendation.** Keep, and offer it to the art loop for the engine's figures.
 
-### D-924 · 2026-12-23 · open · Nornir's tools need the engine's world scene to film the game
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-924 · 2026-12-23 · holds · Nornir's tools need the engine's world scene to film the game
 
 **Question** (WP-2.148). The world view does not draw in Chromium on a machine without a GPU: its GPU process grows past 9 GB. The game was filmed on Dawn with a tool that imports the engine's bench scene by path, which Rule 16 refuses, so it is not in the repository. **Recommendation.** A small package on the world track: a testing entry that opens a world headless, and `--disable-gpu-watchdog` in `launch.mjs` for the software driver.
 
-### D-925 · 2026-12-23 · open · How a player sees the character on a moonless night
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
+
+### D-925 · 2026-12-23 · holds · How a player sees the character on a moonless night
 
 **Question** (WP-2.147). Without a moon the ground, the rocks and the character are black alike. That is the engine's light. **Recommendation.** A lantern at the belt, or a faint light round the player, decided together with the engine's night.
+
+**Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
 
 ### D-926 · 2026-12-23 · holds · Nornir's assets have no cap on their total; they load as they are needed
 

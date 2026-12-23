@@ -292,7 +292,7 @@ describe('the address', () => {
     const a = {
       ...START,
       view: 'change:sit>sitUp',
-      people: 'hill,troll',
+      people: 'dvarg,troll',
       frame: 'both' as const,
       builds: [-1, 0.5],
       outfit: 'random.2',

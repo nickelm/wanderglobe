@@ -72,7 +72,7 @@ describe('the starting clothes', () => {
   });
 
   it('leave out nothing on a people that everything fits', () => {
-    const people = peopleById('lowland')!;
+    const people = peopleById('human')!;
     for (const s of startingSets(people)) {
       const e = startingEquipment({ ...defaultStart(), set: s.id, arms: NOTHING }, people, catalog);
       expect(Object.keys(e.items)).toHaveLength(s.pieces.length);
@@ -85,7 +85,7 @@ describe('the starting clothes', () => {
 
   it('are read back as they were saved, and the choice from them', () => {
     for (const set of [...STARTING_SETS.map((s) => s.id), NOTHING]) {
-      const people = peopleById(set === 'vest' ? 'troll' : 'hill')!;
+      const people = peopleById(set === 'vest' ? 'troll' : 'dvarg')!;
       for (const arms of [...startingArms(people).map((a) => a.id), NOTHING]) {
         const choice = { ...defaultStart(), set, arms };
         const e = startingEquipment(choice, people);
@@ -175,7 +175,7 @@ describe('the creator', () => {
   it('takes no step for a change that changes nothing', () => {
     const c = creator();
     c.edit({ height: c.appearance.height });
-    c.setPeople('lowland');
+    c.setPeople('human');
     c.setStart({ set: c.start!.set });
     expect(c.canUndo).toBe(false);
   });
@@ -189,7 +189,7 @@ describe('the creator', () => {
     expect(c.appearance).toMatchObject({ body: { frame: 'masculine' }, height: 3.2, name: 'Ilna' });
     expect(c.start?.set).toBe('vest');
     expect(c.equipment.items.head).toBeUndefined();
-    c.setPeople('river');
+    c.setPeople('vatte');
     expect(c.appearance).toMatchObject({
       body: { frame: 'feminine' },
       hair: { style: 'buns' },
@@ -203,14 +203,14 @@ describe('the creator', () => {
     const c = creator();
     const own = (id: string, frame: 'masculine' | 'feminine') =>
       typicalLook(peopleById(id)!, frame);
-    c.setPeople('hill');
-    expect(c.appearance).toMatchObject(own('hill', 'masculine'));
+    c.setPeople('dvarg');
+    expect(c.appearance).toMatchObject(own('dvarg', 'masculine'));
     c.setFrame('feminine');
-    expect(c.appearance).toMatchObject(own('hill', 'feminine'));
+    expect(c.appearance).toMatchObject(own('dvarg', 'feminine'));
     c.edit({ hair: { color: '#17120f' }, face: 'hawk' });
     c.setPeople('troll');
-    c.setPeople('forest');
-    const { hair, eyes } = own('forest', 'feminine');
+    c.setPeople('alv');
+    const { hair, eyes } = own('alv', 'feminine');
     expect(c.appearance).toMatchObject({
       face: 'hawk',
       hair: { style: hair.style, color: '#17120f' },

@@ -3,10 +3,10 @@ import type { FaceSlider } from '../../game/character/appearance';
 import type { Slider } from '../../game/character/peoples';
 
 export const PEOPLE_WORDS: Readonly<Record<string, string>> = {
-  lowland: 'Of middle height and every build.',
-  hill: 'Short and broad, heavy of bone.',
-  forest: 'Tall and narrow, with long limbs.',
-  river: 'The smallest, with big ears and quick hands.',
+  human: 'Of middle height and every build.',
+  dvarg: 'Short and broad, heavy of bone.',
+  alv: 'Tall and narrow, with long limbs.',
+  vatte: 'The smallest, with big ears and quick hands.',
   troll: 'Huge and slow, with bark for skin and moss on its back.',
 };
 
