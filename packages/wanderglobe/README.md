@@ -48,7 +48,7 @@ openWorld(options: OpenWorldOptions): Promise<OpenedWorld | null>   // @nickelm/
 interface OpenWorldOptions {
   params: PlanetParams; resolution: number; globalResolution: number
   gpu: GpuContext; store: WorldStore; worldgen: WorldgenClient
-  switches?: Partial<WorldSwitches>   // align, alignWorkers, organic, terraces, carve, berms, retainingWalls,
+  switches?: Partial<WorldSwitches>   // align, alignWorkers, water, organic, terraces, carve, berms, retainingWalls,
                                       // deform, settle, checks, logChecks, tileOff; worldSwitches(get) reads them from a URL
   label?: string; settle?: (input: SettleInput) => Promise<void>; cancelled?: () => boolean
   onBegin?, onProgress?, onPhaseDone?, onCoarse?, show?, onChecks?, onDone?, onTimings?   // the build screen's hooks

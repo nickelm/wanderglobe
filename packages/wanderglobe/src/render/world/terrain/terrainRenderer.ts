@@ -109,6 +109,7 @@ import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import { PlannedShading } from '../../common/water/plannedShading';
 import { WaterTables } from '../../common/water/waterTables';
+import type { WaterTableStats } from '../../common/water/waterTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import { SECTION } from '../../../world/water/channelSection';
@@ -2462,6 +2463,11 @@ export class TerrainRenderer {
       this.shells.set(mesh, shell);
     }
     return mesh;
+  }
+
+  /** The planned water's lists on the GPU (`WaterTables.stats`), null without a water plan. */
+  get waterLists(): Readonly<WaterTableStats> | null {
+    return this.planned?.stats ?? null;
   }
 
   /** The spacing (m) of tile `t`'s vertices where they may carry a planned channel, else 0. */
