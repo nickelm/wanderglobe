@@ -91,8 +91,10 @@ export const CHALLENGE = {
   /** How many pairs are looked at on the fine ground under one rule, and how many that pass are weighed. */
   tries: 40,
   enough: 4,
-  /** How many of the coziest villages are searched for unnamed heights. */
+  /** The coziest villages are searched for unnamed heights this many at a time, */
   cozy: 8,
+  /** and so many times over before the bands widen. */
+  rounds: 4,
   /** The drawn top is looked for within this of the peak's place, on this grid (m). */
   top: { reach: 30, step: 3, fine: 1, moves: 6 },
   /** The clock (D-696). */

@@ -148,11 +148,13 @@ async function around(w: ChallengeWorld, at: Readonly<Vec3d>, reach: number) {
   return { n: 2 * k + 1, places, heights: places.map(fine), fine };
 }
 
-/** The coziest villages with the unnamed heights about them, best first. */
-async function unnamedPairs(w: ChallengeWorld, bands: ChallengeBands): Promise<Pair[]> {
+/**
+ * The villages with high ground about them on the coarse grid, coziest first. The others have no
+ * unnamed height either: looking on the fine ground would only cost time.
+ */
+function hopefulVillages(w: ChallengeWorld, bands: ChallengeBands): Village[] {
   const [least, most] = bands.distance;
-  // Villages without high ground on the coarse grid are passed over: they would only cost time.
-  const hopeful = villagesOf(w, bands).filter((v) => {
+  return villagesOf(w, bands).filter((v) => {
     const base = w.coarse(v.at);
     for (let s = least; s <= most; s += 1000)
       for (let h = 0; h < 24; h++) {
@@ -161,8 +163,17 @@ async function unnamedPairs(w: ChallengeWorld, bands: ChallengeBands): Promise<P
       }
     return false;
   });
+}
+
+/** These villages with the unnamed heights about them, best first. */
+async function unnamedPairs(
+  w: ChallengeWorld,
+  bands: ChallengeBands,
+  villages: readonly Village[],
+): Promise<Pair[]> {
+  const [, most] = bands.distance;
   const out: Pair[] = [];
-  for (const village of hopeful.slice(0, CHALLENGE.cozy)) {
+  for (const village of villages) {
     const { n, places, heights, fine } = await around(w, village.at, most);
     const base = fine(village.at);
     for (const t of prominentTops(heights, n, CHALLENGE.peak.prominence)) {
@@ -321,12 +332,19 @@ export const pickChallenge: ChallengePick = async (w) => {
   const NAMES = ['named', 'wider named', 'widest named'] as const;
   const UNNAMED = ['unnamed', 'wider unnamed', 'widest unnamed'] as const;
   for (const [k, bands] of CHALLENGE.bands.entries()) {
-    for (const [rule, pairs] of [
-      [NAMES[k]!, () => Promise.resolve(namedPairs(w, bands, tops))],
-      [UNNAMED[k]!, () => unnamedPairs(w, bands)],
-    ] as const) {
+    let hopeful: Village[] | null = null;
+    for (let round = 0; round <= CHALLENGE.rounds; round++) {
+      const rule = round === 0 ? NAMES[k]! : UNNAMED[k]!;
+      let pairs: Pair[];
+      if (round === 0) pairs = namedPairs(w, bands, tops);
+      else {
+        hopeful ??= hopefulVillages(w, bands);
+        const from = (round - 1) * CHALLENGE.cozy;
+        if (from >= hopeful.length) break;
+        pairs = await unnamedPairs(w, bands, hopeful.slice(from, from + CHALLENGE.cozy));
+      }
       const good: Measured[] = [];
-      for (const pair of (await pairs()).slice(0, CHALLENGE.tries)) {
+      for (const pair of pairs.slice(0, CHALLENGE.tries)) {
         looked++;
         const m = await measure(w, pair, highest);
         if (!fits(m, bands, k === 0) || !(await m.skyline())) continue;

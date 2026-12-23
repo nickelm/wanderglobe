@@ -4,6 +4,7 @@ import { DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import { defaultEpoch, latLonToDirection, Vec3d } from '@nickelm/wanderglobe/core';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { WorldEvents } from '@nickelm/wanderglobe/query';
+import { CAIRN, cairnGeometry } from '../src/app/challenge/cairn';
 import { ChallengePlay } from '../src/app/challenge/play';
 import {
   cardText,
@@ -232,5 +233,23 @@ describe('the words', () => {
       go: 'Try again the next day',
     });
     expect(offerText(null).go).toBe('Begin the challenge');
+  });
+});
+
+describe('the cairn', () => {
+  it('is one mesh of painted stones, a man high, with its foot under the ground', () => {
+    const g = cairnGeometry();
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    expect(max.y).toBeGreaterThan(CAIRN.height - 0.15);
+    expect(max.y).toBeLessThan(CAIRN.height + 0.15);
+    // On a top that falls off by 35° the lowest stones still stand in the ground.
+    expect(min.y).toBeLessThan(-CAIRN.radius * Math.tan(35 * (Math.PI / 180)));
+    const p = g.getAttribute('position');
+    expect(g.getAttribute('stone').count).toBe(p.count);
+    expect((g.index?.count ?? p.count) / 3).toBeLessThan(40_000);
+    const n = g.getAttribute('normal');
+    for (let i = 0; i < n.count; i += 97)
+      expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 4);
   });
 });
