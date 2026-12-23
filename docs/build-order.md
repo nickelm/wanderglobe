@@ -767,6 +767,56 @@ Split 2026-12-22 before its start, since five kinds of landform and the snow are
 
 **Done when (a):** gullies and fans render in their own ground on seeds 1983, 4 and 7, from standing height and from 300 m, before and after; the GPU and the CPU agree on every stamp of a test region bit for bit and on the ground within D-079's centimeter; snow keeps its place as the level of detail changes; rivers, roads, pads and settlements keep their shape; the kernels' cost per tile rises by no more than a tenth over a tile without stamps; the contract's digests that would move, if any, are listed with before and after and not changed; Niklas signs off the look.
 
+**Handover** (WP-2.15a; 2026-12-23, `claude/vigilant-bohr-26kl2c`, from ec7b310 with `main` at f155db4 (WP-2.119) merged; no new decision ids; of `apps/nornir` only the panel's slider and the URL switch's parsing). **Built, 1: the scale switch** (D-895). `?fineScale=1.5` scales the fine relief as a whole, `?fineScale=limestone:2,scree:1.5` kind by kind, 0 to 3; the debug panel has a slider for each, gullies and fans among them. The kernel, its CPU twin, `drawnGround`, `tileGround` and the walker's ground read the same scales; everything standing on the ground is placed again after a change. At 1 the packed vertices and the heights are those of ec7b310 to the bit (part 1's own test, before the stamps).
+
+**Built, 2: gullies and talus fans**, `src/world/fineStamps.ts`, in the drawn ground of levels 9 to 12, on WP-2.63's frame: a jittered lattice per cube face, an integer hash per cell, the ground's own gates (slope, rock, wetness, calm sites) and a slow noise that gathers them in groups. All tuning values of `FINE_STAMPS`. Measured on seeds 1983 / 4 / 7:
+
+| Kind       | Where                                                                                                                | Per km² of their ground's tiles | Size (10th / 50th / 90th percentile)                                         |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
+| gullies    | slopes of 10 to 38°, on soft rock and deep soil, more where wet; hard rock keeps 0.3 of them, the driest ground 0.55 | 2.09 / 2.29 / 2.44              | length 110 / 220 / 470 m, depth 3.5 / 6.0 / 10.3 m, half-width 9 / 16 / 28 m |
+| talus fans | against the foot of rock faces steeper than about 35°, at a rest of 29 to 34°                                        | 0.77 / 1.03 / 1.34              | reach 118 / 230 / 350 m, 5 to 38 m of rubble, the median draw 15 m           |
+
+A gully is traced down the data's fall line as a B-spline, begins at a rounded head, is whole at half its length and runs out onto the slope; a smaller one near a larger bends to it and ends in its bed. The fans of one wall grow together. No profile has a step or a crease, and each has its gradient in closed form. P-039's sizes were the start; both kinds were raised after the first frames.
+
+**Built, 3: snow that follows the ground** (D-248), `src/world/groundHollow.ts`. A vertex carries how far its place lies in a hollow (1) or on a rib (−1), from the level-6 data's curvature and the gullies' depth, never from the mesh, so every level and both sides of a tile's border hold the same. In a whole hollow the ground counts as 5 °C colder, half as steep and a fifth as open to the sun; a rib as much warmer, and the wind clears its slopes. The CPU's snow twin follows.
+
+**No digest moves, `GENERATOR_VERSION` stays, no road reroutes.** The stamps stand in the drawn ground only, like WP-2.145's band: the level-6 data, the graph, the routers, the plans and `HeightService` never read them. `tests/contract.test.ts` passes unchanged. The price: a road crosses a gully on its own graded bed, not by seeking a way round.
+
+**Two older faults fixed on the way.** (1) `lodCut.ts` asked a coarser neighbor to split at most four times a frame, so a fine tile beside a coarse one could wait forever: ground stuck at level 8 beside the walker (seed 4's `snow-0-eye`, before: rocks hang in the air) and nothing finer than level 9 from 300 m. It now asks as deep as the levels go; `tests/lodCut.test.ts` holds it. This reaches all terrain, not only the stamps, and draws more tiles. (2) A level-10 vertex's parent height missed level 9's own by 3 to 5 cm where WP-2.145's band came in; it is exact now.
+
+**Cost.** The detail kernel's time per tile on lavapipe against ec7b310, 16 tiles a level, median of 7, every dispatch run nine times over:
+
+| Level | Without stamps | With stamps (how many a tile) |
+| ----- | -------------- | ----------------------------- |
+| 7     | ×1.04          |                               |
+| 9     | ×1.04          | ×1.09 (12.3)                  |
+| 10    | ×1.02          | ×1.06 (3.8)                   |
+| 11    | ×1.04          | ×1.06 (4.1)                   |
+| 12    | ×1.02          | ×1.06 (2.4)                   |
+
+The gate is ×1.10 without stamps. The CPU decides a data tile's stamps in 110 to 150 ms, in 64 blocks as they are asked for, on the main thread. The frames draw more tiles than before: in the frames below 125 against 88, 95 against 42, 131 against 90 and 107 against 30, by the stamps' share in a tile's error and the first fix together, not told apart. A vertex reads two more words of its slot for the slope (below), not measured apart.
+
+**The done-whens.** (1) _Gullies and fans on three seeds, from standing height and from 300 m, before and after_: met; the frames are below. (2) _The GPU and the CPU agree_: met. The stamps are decided once and both read the packed records, which a test holds to the bit; the ground is within a centimeter at levels 9 to 12 and the hollows are the same at 236,600 of 236,600 vertices (`tests/gpu/fineRelief.test.ts`). (3) _Snow keeps its place_: met by test (one hollow at every level that draws the gully, and past its walls); not watched in motion with snow. (4) _Rivers, roads, pads and settlements_: a road's bed and a pad laid across gullies over 3 m deep move by less than 5 cm (`tests/fineStampsEdits.test.ts`, on made-up ground); no stamp starts or runs on a river's floor, a lake, the shore, a settlement with its fields or a tunnel's mouth. Not looked at in a frame with real roads. (5) _Cost_: met, above. (6) _Digests_: none moves. (7) _The look_: Niklas's.
+
+**Cracks and pops** (`tools/terrainBench.preview.ts`, `CHECKS=1`, 320 × 176, 0.1 s steps, every fourth frame, objects off; before → after): two paths of 21 checked frames over seed 1983's gullies. No crack, no coplanar pixel and no broken junction, before or after. At walking height, 44 m in 8 s: no pop, before or after. From 300 m, 400 m in 8 s: before none (that version was stuck at level 9 there, and no tile split); after, a first run found up to 1,499 of 56,320 pixels changing as a tile split, because the paint takes rock or soil from a slope that did not morph. It morphs now (`CUT_SLOPE_GAP`, no memory added), and in the window where it happened, every frame checked, two splits change 27 and 5 pixels. The morph itself, a third of a second long, moves up to 349 pixels a frame at the check's 0.1 s steps.
+
+**Frames** (`packages/wanderglobe/tools/out/wp215a/`, not committed, 640 × 360, sun 16° up; `before/`, `after/`, and `pairs/` with the two side by side). A tool (`tools/fineStamps.preview.ts`) chose the views where the light changes most, so they show the kinds at their best, not the average hillside.
+
+- _Gullies_: `1983-gully-2-eye` clear (one gully's shaded wall across a green slope), `1983-gully-2-300` very clear; `4-gully-1-eye` clear (its far wall breaks to rock), `4-gully-2-300` very clear, a branching group; `7-gully-0-eye` clear, `7-gully-0-300` clear.
+- _Fans_: `1983-fan-1-eye` clear, a cone under a chute; `1983-fan-0-300` very clear; `4-fan-0-eye` and `4-fan-0-300` clear; `7-fan-0-eye` clear, `7-fan-3-eye` clear, `7-fan-1-300` moderate (the paint's patches break the cones up), `7-fan-2-300` moderate (a row of soft cones). Seed 7's `fan-1-eye` and `fan-0-300`, the tool's first choices, read weakly and were replaced; they are in `after/`.
+- _Snow_: `1983-snow-0-eye` clear, `1983-snow-2-300` very clear (white gullies on bare slopes); `4-snow-0-eye` clear, `4-snow-1-300` very clear; `7-snow-1-eye` clear, `7-snow-2-300` moderate (the snow marks the hollows, the gullies are few).
+- _The scale switch_ (`scale/m.png`; columns 1, 1.5 and 2; limestone, scree, terracettes; sun 9°): **weak at every scale**. At 2 the limestone's swells hide a figure's feet and the terracettes show on the far slope; scree hardly changes.
+
+Seed 4's gully and fan views and seed 7's fan views are drawn 18 °C warmer, before and after alike, since the ground there is under snow even in summer; `4-snow-0-eye` is 4.8 °C warmer.
+
+**Checks.** Type check and lint clean; both workspaces' tests without the GPU, on the merged tree: 193 files, 1,678 tests, all pass. The GPU tests on lavapipe: 172 of 172, on the merged tree.
+
+**Not verified.** The browser, a real GPU and the frame's time, which the extra tiles raise. Snow and stamps in motion beyond the short checks above. Real roads, mouths and terraces over gullies in a frame (no alignment record was loaded). A character walking through gullies.
+
+**Limits.** Gullies are drawn from level 9 on and the snow's hollows from level 7, so from some kilometers off a mountain shows neither its gullies nor their snow. `?cdlod=0` draws no hollows. A stamp lies wholly inside its 12.3 km data tile, so a thin strip along those tiles' borders holds fewer.
+
+**Open questions.** (a) **WP-2.145's kinds stay weak even at twice their height.** Recommendation: keep the default scale at 1, look at 2 and 3 on the G14, and if they are still weak there, change their shapes or the light rather than their height. (b) **Fans are painted by slope**, and a cone's rest lies right at the threshold where the paint turns to rock, so patches of rock and soil mottle it. Recommendation: a small follow-up that paints a fan as one tone of its wall's rubble. (c) **The extra tiles.** Recommendation: measure the frame on the G14; if it is too dear, lower `FINE_STAMPS.seen` before the first fix is touched. (d) **Gullies on hard rock** keep 0.3 of the density. Recommendation: keep it; bare hard slopes would otherwise look unfinished. (e) **Sizes and densities.** Recommendation: as built; `?fineScale=gullies:…,fans:…` tries others. (f) **Deciding stamps on the main thread** (up to 150 ms a data tile, in parts). Recommendation: keep it until the G14 shows a hitch, then move it to the tile worker.
+
 **WP-2.15b, sand and valleys.** Dunes, river terraces, benches on soft rock and gorge rims, the same way. **Done when:** as WP-2.15's.
 
 ### WP-2.16 GPU placement and culling
