@@ -17,7 +17,9 @@ import {
   packCutVertices,
   SLOT_BYTES,
   unpackCutNormals,
+  unpackCutGround,
   unpackCutVertex,
+  unpackSlopeGap,
 } from '../../src/render/common/terrain/cutGrid';
 import { detailKernelWgsl, TileDetailKernel } from '../../src/render/common/terrain/detailKernel';
 import type { DetailOptions } from '../../src/render/common/terrain/detailKernel';
@@ -30,6 +32,7 @@ import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
 import { Biome } from '../../src/world/biomes';
 import { globalMapSampler, offsetPoint, TerrainEdits } from '../../src/world/edits';
 import { fineReliefOf } from '../../src/world/fineRelief';
+import type { FineScales } from '../../src/world/fineRelief';
 import { finishWorld } from '../../src/world/finishWorld';
 import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
@@ -124,7 +127,12 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     return out;
   }
 
-  async function both(t: TileKey, edits: TerrainEdits | null, town: Vec3d) {
+  async function both(
+    t: TileKey,
+    edits: TerrainEdits | null,
+    town: Vec3d,
+    scales: Partial<FineScales> = {},
+  ) {
     const { world, g, synth, pages, pool } = w!;
     const key = dataTileFor(t);
     const [r] = await synth.synthesize([{ key, page: null, cpu: true, samples: 0 }], null, pool);
@@ -141,6 +149,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
         population: Float32Array.of(60),
       },
     });
+    fine.setScales(scales);
     const opts: MeshOptions = {
       radius: R,
       reliefScale: params.reliefScale,
@@ -166,7 +175,7 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       };
       const kernel = new TileDetailKernel(gpu!, pool, pages, o);
       const out = gpu!.storage(SLOT_BYTES, 'test.fine');
-      await kernel.build(t, { dataKey: key, dataSlot: 0, parentPage: null }, out, 0);
+      await kernel.build(t, { dataKey: key, dataSlot: 0, parentPage: null, data }, out, 0);
       const words = new Uint32Array(await gpu!.read(out));
       out.destroy();
       kernel.dispose();
@@ -178,8 +187,111 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
       flat: await run('flat'),
       mesh,
       without,
+      data,
+      fine,
     };
   }
+
+  /** The hollows compared, the most two differ and the largest; the same of the fans' share. */
+  let gaps = 0;
+  const hollows = { apart: 0, most: 0 };
+  const shares = { apart: 0, most: 0 };
+
+  /** The most the two differ: heights (m), the parent's, and the normals (radians). */
+  function apart(cpu: Uint32Array, gpuWords: Uint32Array): [number, number, number] {
+    let height = 0;
+    let parent = 0;
+    let angle = 0;
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const o = v * CUT_VERTEX_WORDS;
+      const a = unpackCutVertex(cpu, o);
+      const b = unpackCutVertex(gpuWords, o);
+      height = Math.max(height, Math.abs(a[0]! - b[0]!));
+      parent = Math.max(parent, Math.abs(a[6]! - b[6]!));
+      // The shading's slope (half floats, by its own size), in the angle's place.
+      const steep = 1 + Math.hypot(a[7]!, a[8]!);
+      for (let k = 7; k < 9; k++) angle = Math.max(angle, Math.abs(a[k]! - b[k]!) / steep);
+      // What the slope of the parent's level differs by: a step of its 8 bits at most.
+      const [ga, gb] = [unpackSlopeGap(cpu, o), unpackSlopeGap(gpuWords, o)];
+      for (const k of [0, 1] as const) {
+        expect(Math.abs(ga[k] - gb[k]), "the parent's slope").toBeLessThan(0.017);
+        gaps = Math.max(gaps, Math.abs(ga[k]));
+      }
+      // What the snow keeps to, and what the rubble covers.
+      const [ha, hb] = [unpackCutGround(cpu, o), unpackCutGround(gpuWords, o)];
+      expect([hb.farm, hb.aridity, hb.glaciation]).toEqual([ha.farm, ha.aridity, ha.glaciation]);
+      if (ha.fan > 0.02 && hb.fan > 0.02) expect(hb.unit, 'unit').toBe(ha.unit);
+      for (const [k, seen] of [
+        ['hollow', hollows],
+        ['hollowParent', hollows],
+        ['fan', shares],
+        ['fanParent', shares],
+      ] as const) {
+        seen.apart = Math.max(seen.apart, Math.abs(ha[k] - hb[k]));
+        seen.most = Math.max(seen.most, Math.abs(ha[k]));
+      }
+      const [n0, p0] = unpackCutNormals(cpu, o);
+      const [n1, p1] = unpackCutNormals(gpuWords, o);
+      angle = Math.max(
+        angle,
+        Math.acos(Math.min(1, n0.x * n1.x + n0.y * n1.y + n0.z * n1.z)),
+        Math.acos(Math.min(1, p0.x * p1.x + p0.y * p1.y + p0.z * p1.z)),
+      );
+    }
+    return [height, parent, angle];
+  }
+
+  it('cuts the gullies and lays the talus fans alike on both, at levels 9 to 12', async () => {
+    let gullies = 0;
+    let fans = 0;
+    let most = 0;
+    for (const at of spots()) {
+      const far = offsetPoint(at, 0.7, 60_000, 0, R);
+      const first = await both(tileForDirection(at, 12), null, far);
+      const all = first.fine.stamps!.all(first.data);
+      // A gully and a fan of the region, at every level that draws stamps.
+      for (const s of [all.gullies[all.gullies.length >> 1], all.fans[all.fans.length >> 1]]) {
+        if (!s) continue;
+        if ('line' in s) gullies++;
+        else fans++;
+        const p =
+          'line' in s
+            ? s.at
+                .clone()
+                .addScaled(s.along, (0.5 * s.length) / R)
+                .normalize()
+            : s.at;
+        for (const level of [9, 10, 11, 12]) {
+          const t = tileForDirection(p, level);
+          const r = await both(t, null, far);
+          const [height, parent, angle] = apart(r.cpu, r.current);
+          for (let v = 0; v < CUT_VERTICES; v++)
+            most = Math.max(most, Math.abs(r.mesh.height[v]! - r.without.height[v]!));
+          const n = r.fine.stamps!.near(r.data, t, 1);
+          const name = `${'line' in s ? 'gully' : 'fan'}, level ${level}, ${n.gullies.length} + ${n.fans.length} stamps`;
+          console.log(
+            `${name}: ${height.toFixed(4)} m, parent ${parent.toFixed(4)} m, normals ${((angle * 180) / Math.PI).toFixed(2)}°`,
+          );
+          expect.soft(height, name).toBeLessThan(0.01);
+          expect.soft(parent, `${name}, the parent's`).toBeLessThan(0.01);
+          expect.soft(angle, `${name}, the normals`).toBeLessThan((0.5 * Math.PI) / 180);
+          expect.soft(r.flat, `${name}, the flat walk`).toEqual(r.current);
+        }
+      }
+    }
+    console.log(`${gullies} gullies and ${fans} fans, the ground moved up to ${most.toFixed(1)} m`);
+    console.log(
+      `hollows up to ${hollows.most}, ${hollows.apart} apart; fans ${shares.most}, ${shares.apart}`,
+    );
+    expect(hollows.most).toBeGreaterThan(0.6);
+    expect(gaps).toBeGreaterThan(0.1);
+    expect(hollows.apart).toBeLessThan(0.005);
+    expect(shares.most).toBe(1);
+    expect(shares.apart).toBeLessThan(0.01);
+    expect(gullies).toBeGreaterThan(1);
+    expect(fans).toBeGreaterThan(1);
+    expect(most).toBeGreaterThan(3);
+  }, 900_000);
 
   it('holds the kernel and its twin within a centimeter, at levels 10 to 12', async () => {
     let most = 0;
@@ -188,23 +300,10 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
         const t = tileForDirection(at, level);
         const town = offsetPoint(at, 0.7, 640, 0, R);
         const r = await both(t, null, town);
-        let height = 0;
-        let parent = 0;
-        let angle = 0;
+        const [height, parent, angle] = apart(r.cpu, r.current);
         let flat = 0;
         for (let v = 0; v < CUT_VERTICES; v++) {
           const o = v * CUT_VERTEX_WORDS;
-          const a = unpackCutVertex(r.cpu, o);
-          const b = unpackCutVertex(r.current, o);
-          height = Math.max(height, Math.abs(a[0]! - b[0]!));
-          parent = Math.max(parent, Math.abs(a[6]! - b[6]!));
-          const [n0, p0] = unpackCutNormals(r.cpu, o);
-          const [n1, p1] = unpackCutNormals(r.current, o);
-          angle = Math.max(
-            angle,
-            Math.acos(Math.min(1, n0.x * n1.x + n0.y * n1.y + n0.z * n1.z)),
-            Math.acos(Math.min(1, p0.x * p1.x + p0.y * p1.y + p0.z * p1.z)),
-          );
           for (let k = 0; k < CUT_VERTEX_WORDS; k++) if (r.current[o + k] !== r.flat[o + k]) flat++;
           most = Math.max(most, Math.abs(r.mesh.height[v]! - r.without.height[v]!));
         }
@@ -220,6 +319,24 @@ describe.skipIf(!gpu)('the fine relief on the GPU and the CPU (GPU)', async () =
     }
     // The band is there: some vertex moved by decimeters.
     expect(most).toBeGreaterThan(0.5);
+  }, 600_000);
+
+  it('scales alike on both (D-895)', async () => {
+    const t = tileForDirection(spots()[0]!, 12);
+    const town = offsetPoint(spots()[0]!, 0.7, 5000, 0, R);
+    const one = await both(t, null, town);
+    const r = await both(t, null, town, { all: 1.5, rock: 2, scree: 0, gullies: 1.4 });
+    let height = 0;
+    let change = 0;
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const o = v * CUT_VERTEX_WORDS;
+      const cpu = unpackCutVertex(r.cpu, o);
+      const gpu = unpackCutVertex(r.current, o);
+      height = Math.max(height, Math.abs(cpu[0]! - gpu[0]!), Math.abs(cpu[6]! - gpu[6]!));
+      change = Math.max(change, Math.abs(gpu[0]! - unpackCutVertex(one.current, o)[0]!));
+    }
+    expect(height).toBeLessThan(0.01);
+    expect(change).toBeGreaterThan(0.2);
   }, 600_000);
 
   it('leaves the kernel as it was without the band', () => {

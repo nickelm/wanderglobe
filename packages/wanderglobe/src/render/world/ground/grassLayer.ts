@@ -720,7 +720,7 @@ export class GrassLayer {
       const hab = this.infra
         ? habitabilityAt(this.infra.habitability, this.infra.habitabilityResolution, d)
         : 0;
-      const { fx, fy } = groundFacts(
+      const { fx, fy, fan } = groundFacts(
         d,
         h,
         { t, dk: tile.t, data: tile.data, grade: tile.grade },
@@ -733,7 +733,8 @@ export class GrassLayer {
       // What keeps grass off whatever the ground's look: water, roads and paving, a town's
       // streets and buildings; a town's greens and parks grow it whatever the cell's forest or
       // fields, in the green the ground draws there (cityGround.ts).
-      let g = 1;
+      // Bare rubble grows none either (a talus fan).
+      let g = 1 - fan;
       const tw = this.testers?.town ? this.testers.town(d) : 1;
       if (tw >= TOWN_GREEN) slope[k * 4 + 3] = tw >= TOWN_PARK ? 2 : 1;
       else g *= tw;

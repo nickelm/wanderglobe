@@ -54,7 +54,9 @@ import { BASEMENT } from './geology/record';
 import { VILLAGE_MIN_POPULATION } from './graph/graph';
 import type { SettlementList } from './graph/graph';
 import { builtUpRadius } from './graph/urban';
-import { NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
+import { decodeStrata, NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
+import { bandUnder, FINE_STAMPS, FineStamps, noStamp, stampsAt } from './fineStamps';
+import type { StampList, StampSample } from './fineStamps';
 
 /** The band's tuning values: heights in m, slopes as tangents, periods and distances in m. */
 export const FINE_RELIEF = {
@@ -89,6 +91,84 @@ export const FINE_RELIEF = {
   /** The fields' reach (m) round a village and a hamlet (`FIELD_BOUNDARY`), their outer share fading. */
   fields: { village: 1500, hamlet: 700, fade: 0.3 },
 } as const;
+
+/**
+ * The kinds the band's scales name (WP-2.15a, D-895), the URL's and the panel's: the whole band,
+ * then each kind apart.
+ */
+export const FINE_SCALE_KINDS = [
+  'all',
+  'ledges',
+  'rock',
+  'scree',
+  'moraine',
+  'moor',
+  'limestone',
+  'sand',
+  'terracettes',
+  'soil',
+  'gullies',
+  'fans',
+] as const;
+export type FineScaleKind = (typeof FINE_SCALE_KINDS)[number];
+/** What each kind's heights are multiplied by, 0 to `FINE_SCALE_MAX`; `all` multiplies every one. */
+export type FineScales = Readonly<Record<FineScaleKind, number>>;
+export const FINE_SCALE_MAX = 3;
+/** The band as tuned (`FINE_RELIEF`): every scale 1. */
+export const FINE_SCALE_ONE = Object.fromEntries(
+  FINE_SCALE_KINDS.map((k) => [k, 1]),
+) as unknown as FineScales;
+
+/**
+ * Reads a scales switch (`?fineScale=`, FINE_SCALE): a number for the whole band, or a list of
+ * `kind:number` (`limestone:2,scree:1.5`), each held within 0 to 3; the kinds it does not know
+ * come back in `unknown`.
+ */
+export function parseFineScales(text: string | null | undefined): {
+  scales: Partial<Record<FineScaleKind, number>>;
+  unknown: string[];
+} {
+  const scales: Partial<Record<FineScaleKind, number>> = {};
+  const unknown: string[] = [];
+  for (const part of (text ?? '').split(',')) {
+    const item = part.trim();
+    if (item === '') continue;
+    const [name, value] = item.includes(':') ? item.split(':') : ['all', item];
+    const x = value!.trim() === '' ? NaN : Number(value);
+    const kind = FINE_SCALE_KINDS.find((k) => k === name!.trim());
+    if (kind && Number.isFinite(x)) scales[kind] = clampScale(x);
+    else unknown.push(item);
+  }
+  return { scales, unknown };
+}
+const clampScale = (x: number) => Math.min(FINE_SCALE_MAX, Math.max(0, x));
+
+/** The kinds' heights of `FINE_RELIEF` under a set of scales: the same numbers where they are 1. */
+export function fineHeights(s: FineScales) {
+  const t = FINE_RELIEF;
+  const k = (kind: FineScaleKind, x: number) => x * (s.all * s[kind]);
+  return {
+    ledge: { step: k('ledges', t.ledge.step), max: k('ledges', t.ledge.max) },
+    massive: {
+      rib: k('rock', t.massive.rib),
+      knob: k('rock', t.massive.knob),
+      bump: k('rock', t.massive.bump),
+    },
+    scree: { lump: k('scree', t.scree.lump), bump: k('scree', t.scree.bump) },
+    moraine: {
+      hummock: k('moraine', t.moraine.hummock),
+      knoll: k('moraine', t.moraine.knoll),
+    },
+    moor: { tussock: k('moor', t.moor.tussock), hummock: k('moor', t.moor.hummock) },
+    karst: { pit: k('limestone', t.karst.pit), clint: k('limestone', t.karst.clint) },
+    sand: { ridge: k('sand', t.sand.ridge), swell: k('sand', t.sand.swell) },
+    terracette: { height: k('terracettes', t.terracette.height) },
+    swell: { flat: k('soil', t.swell.flat), rise: k('soil', t.swell.rise) },
+    /** What the stamps' depth and thickness are multiplied by (fineStamps.ts). */
+    stamps: { gully: k('gullies', 1), fan: k('fans', 1) },
+  };
+}
+export type FineHeights = ReturnType<typeof fineHeights>;
 
 /**
  * What the band reads of a biome or tile cover, by its byte: sand, moor, soil and bare ground
@@ -190,6 +270,8 @@ export interface FineReliefOptions {
   /** The prevailing wind (east, north) per coarse cell, `n` a face edge. */
   wind?: { east: Float32Array; north: Float32Array; n: number } | null;
   calm?: readonly CalmSite[];
+  /** The world's seed, by which the stamps are drawn (fineStamps.ts, WP-2.15a); none without. */
+  seed?: WorldSeed;
 }
 
 /** The band at a point: its height (m) and rise per meter along the face's u and v, and the kinds. */
@@ -197,6 +279,12 @@ export interface FineSample {
   h: number;
   du: number;
   dv: number;
+}
+/** The band and the stamps at a point (`GroundBand`): the stamps' height and rise apart. */
+export interface BandSample extends FineSample {
+  low: number;
+  lowU: number;
+  lowV: number;
 }
 
 /** The kinds of ground the band tells apart, for the measurement and the tests. */
@@ -244,6 +332,13 @@ export class FineRelief {
   /** Calm sites by cell of a 128 per edge lattice (about 6 km), each listed where it reaches. */
   private readonly buckets = new Map<number, number[]>();
   private readonly far: number[] = [];
+  /** The gullies and talus fans (WP-2.15a). */
+  readonly stamps: FineStamps | null;
+  private readonly geology: GeologyRecord | null;
+  private readonly errors = new WeakMap<Float32Array, Map<string, number>>();
+  private scaled: FineScales = FINE_SCALE_ONE;
+  private tuned: FineHeights = fineHeights(FINE_SCALE_ONE);
+  private changes = 0;
 
   constructor(o: FineReliefOptions) {
     this.radius = o.radius;
@@ -251,8 +346,10 @@ export class FineRelief {
     this.wind = o.wind ?? null;
     this.calm = o.calm ?? [];
     const g = o.geology ?? null;
+    this.geology = g;
     this.domains = g?.domainCount ?? 0;
     this.table = buildTable(g);
+    this.stamps = o.seed === undefined ? null : new FineStamps(this, o.seed);
     this.calm.forEach((c, i) => {
       const reach = Math.max(c.outer, c.fieldOuter);
       if (reach > 3000) {
@@ -265,6 +362,33 @@ export class FineRelief {
         else this.buckets.set(key, [i]);
       }
     });
+  }
+
+  /** The kinds' heights under the scales, which the CPU's reader and the kernel's text take. */
+  get heights(): FineHeights {
+    return this.tuned;
+  }
+  /** What the kinds' heights are multiplied by (D-895); 1 each as tuned. */
+  get scales(): FineScales {
+    return this.scaled;
+  }
+  /** Raised by every change of `scales`: what keeps the band's heights compares it. */
+  get version(): number {
+    return this.changes;
+  }
+  /**
+   * Scales kinds, 0 to 3, the others as they stand; false where nothing changed. The ground every
+   * reader answers with follows at once; the meshes and their kernel are made again by
+   * `WorldSceneSettings.fineScales`.
+   */
+  setScales(s: Partial<FineScales>): boolean {
+    const next = { ...this.scaled };
+    for (const k of FINE_SCALE_KINDS) if (s[k] !== undefined) next[k] = clampScale(s[k]);
+    if (FINE_SCALE_KINDS.every((k) => next[k] === this.scaled[k])) return false;
+    this.scaled = next;
+    this.tuned = fineHeights(next);
+    this.changes++;
+    return true;
   }
 
   private cellOf(d: Readonly<Vec3d>): number {
@@ -366,6 +490,83 @@ export class FineRelief {
     );
   }
 
+  /**
+   * What the stamps' gates read of data sample `k` (0..1 each): its sand, how open the biome
+   * leaves the ground to the band (none under the ice sheet), how hard its rock is and how dry
+   * its climate.
+   */
+  groundOf(
+    data: FineData,
+    k: number,
+    out = { sand: 0, open: 0, hard: 0, arid: 0 },
+  ): { sand: number; open: number; hard: number; arid: number } {
+    const m = data.material[k]!;
+    const o = (m & 63) * 8;
+    const st = data.strata ? data.strata[k]! : 0;
+    const code = st >>> 21;
+    let r = GROUND_CODES * 2;
+    if (code >= STRATA_INTRUSION) r += code - STRATA_INTRUSION;
+    else if (code > 0 && code <= this.domains) {
+      const s = ((st << 11) >> 11) / 32;
+      const q = (GROUND_CODES * 2 + ROCK_KIND_COUNT + code - 1) * 4;
+      r =
+        this.table[q]! +
+        Math.min(COLUMN_BINS - 1, Math.max(0, Math.floor(-s * this.table[q + 1]!)));
+    }
+    out.sand = this.table[o]!;
+    out.open = (m & 255) === Biome.IceSheet ? 0 : this.table[o + 4]!;
+    out.hard = Math.min(1, this.table[r * 4]! + this.table[r * 4 + 1]!);
+    out.arid = ((m >>> 17) & 15) / 15;
+    return out;
+  }
+
+  /**
+   * The ground's reader for tile `t`'s points at `level`'s vertices, `spacing` m apart, over data
+   * tile `data`: the band from level 10 on and the stamps from 9; null where neither draws.
+   */
+  reader(data: FineData, t: TileKey, level: number, spacing: number): GroundBand | null {
+    const band = level >= FINE_RELIEF.minLevel ? this.sampler(data, t) : null;
+    const near =
+      this.stamps && level >= FINE_STAMPS.minLevel ? this.stamps.near(data, t, spacing) : null;
+    const list = near && near.gullies.length + near.fans.length > 0 ? near : null;
+    return band || list ? new GroundBand(this, data, band, list, spacing) : null;
+  }
+
+  /** `FineStamps.error` of tile `t` at the scales asked, kept per data tile. */
+  stampError(data: FineData, t: TileKey, spacing: number): number {
+    if (!this.stamps || t.level < FINE_STAMPS.minLevel) return 0;
+    let kept = this.errors.get(data.height);
+    if (!kept) this.errors.set(data.height, (kept = new Map()));
+    const key = `${t.level}/${t.x}/${t.y}/${this.version}`;
+    let e = kept.get(key);
+    if (e === undefined)
+      kept.set(key, (e = this.stamps.error(data, t, spacing, this.heights.stamps)));
+    return e;
+  }
+
+  /** A strata word's rock as a fan keeps it (`Fan.rock`): its code, and its column's unit 16 bits up. */
+  rockOf(word: number): number {
+    const { s, code } = decodeStrata(word);
+    const g = this.geology;
+    if (code === 0 || !g || code > g.domainCount || code >= STRATA_INTRUSION) return code;
+    const c = g.domainColumn[code - 1]!;
+    const start = g.columnStart[c]!;
+    // The unit that holds the depth −s under the column's top, as the paint finds it (rockPaint.ts).
+    let unit = 0;
+    let base = g.unitThickness[start]!;
+    while (unit < Math.min(g.columnLength[c]!, 16) - 1 && -s >= base)
+      base += g.unitThickness[start + ++unit]!;
+    return code | (unit << 16);
+  }
+
+  /** The stamps alone over tile `t` (`reader` without the band); null where there are none. */
+  stampReader(data: FineData, t: TileKey, spacing: number): GroundBand | null {
+    const l = this.stamps?.near(data, t, spacing);
+    return l && l.gullies.length + l.fans.length > 0
+      ? new GroundBand(this, data, null, l, spacing)
+      : null;
+  }
+
   /** The domains the table names (`fineReliefWgsl`). */
   get domainCount(): number {
     return this.domains;
@@ -394,6 +595,7 @@ export function fineReliefOf(o: {
     geology: o.geology,
     wind: { east: o.maps.windEast, north: o.maps.windNorth, n: o.mapsN },
     calm: [...settlementCalm(o.settlements), ...portalCalm(o.tunnels ?? [])],
+    seed: o.seed,
   });
 }
 
@@ -652,6 +854,7 @@ export class FineSampler {
     out: FineSample,
   ): FineSample {
     out.h = out.du = out.dv = 0;
+    const A = this.world.heights;
     const kinds = this.kinds.fill(0);
     if (h0 <= 0) return out;
     const d = this.data;
@@ -823,21 +1026,21 @@ export class FineSampler {
     kinds[8] = turf * 0.3;
 
     // Each lattice's noise n as a·n + b·n², a mound for b > 0; the pits dig c·max(n, 0)².
-    const a0 = T.moraine.hummock * till + T.sand.swell * dune + T.swell.flat * turf;
-    const b0 = 0.9 * T.moraine.hummock * till;
+    const a0 = A.moraine.hummock * till + A.sand.swell * dune + A.swell.flat * turf;
+    const b0 = 0.9 * A.moraine.hummock * till;
     const a1 =
-      T.massive.knob * crag +
-      T.moraine.knoll * till +
-      T.moor.hummock * heath +
-      0.5 * T.sand.swell * dune +
-      (T.swell.flat * 0.5 + T.swell.rise * Math.min(slope, 0.5)) * turf;
-    const b1 = 0.5 * T.massive.knob * crag + 0.8 * T.moraine.knoll * till + T.moor.hummock * heath;
-    const c1 = T.karst.pit * pits;
+      A.massive.knob * crag +
+      A.moraine.knoll * till +
+      A.moor.hummock * heath +
+      0.5 * A.sand.swell * dune +
+      (A.swell.flat * 0.5 + A.swell.rise * Math.min(slope, 0.5)) * turf;
+    const b1 = 0.5 * A.massive.knob * crag + 0.8 * A.moraine.knoll * till + A.moor.hummock * heath;
+    const c1 = A.karst.pit * pits;
     const a2 =
-      T.massive.bump * crag +
-      T.scree.bump * scree +
-      tuft * (T.moor.tussock * heath + T.karst.clint * pits);
-    const b2 = 1.2 * tuft * T.moor.tussock * heath;
+      A.massive.bump * crag +
+      A.scree.bump * scree +
+      tuft * (A.moor.tussock * heath + A.karst.clint * pits);
+    const b2 = 1.2 * tuft * A.moor.tussock * heath;
     let h = 0;
     let dx = 0;
     let dy = 0;
@@ -896,7 +1099,7 @@ export class FineSampler {
     const ay = (dir.z * Gx - dir.x * Gz) / steep;
     const az = (dir.x * Gy - dir.y * Gx) / steep;
     ridge(
-      T.massive.rib * crag * step3(0.3, 0.5, slope) + T.scree.lump * scree,
+      A.massive.rib * crag * step3(0.3, 0.5, slope) + A.scree.lump * scree,
       T.downslope,
       ax,
       ay,
@@ -905,7 +1108,7 @@ export class FineSampler {
       0.35,
     );
     ridge(
-      T.terracette.height * tread,
+      A.terracette.height * tread,
       T.terracette.period,
       Gx / steep,
       Gy / steep,
@@ -917,7 +1120,7 @@ export class FineSampler {
       const w = this.windV;
       this.windAt(u, v, w);
       const s = 1 / Math.max(1e-3, w.length());
-      ridge(T.sand.ridge * dune, T.sand.period, w.x * s, w.y * s, w.z * s, -T.sand.lee, 0.15);
+      ridge(A.sand.ridge * dune, T.sand.period, w.x * s, w.y * s, w.z * s, -T.sand.lee, 0.15);
     }
 
     // The ledges: the height over the bed plane s stepped at thickness t: −k·t/2π·sin(2πs/t).
@@ -943,7 +1146,7 @@ export class FineSampler {
         const amp =
           kl *
           (e === 0 ? 1 - f : f) *
-          Math.min(T.ledge.max, (T.ledge.step * t) / TAU) *
+          Math.min(A.ledge.max, (A.ledge.step * t) / TAU) *
           level(t / Math.max(rate, 1e-3));
         if (amp <= 0) continue;
         // −b is s at the point (b is taken over h0); each thickness breaks on a phase of its own.
@@ -964,6 +1167,77 @@ export class FineSampler {
   private readonly windV = new Vec3d();
 }
 
+/**
+ * The band with the stamps over it (`FineRelief.reader`), as the detail kernel puts them
+ * together: rubble and a gully hide the small shapes under them, and the stamps' height stays apart, since the
+ * edits' high band takes the band's alone.
+ */
+export class GroundBand {
+  private readonly tu = new Vec3d();
+  private readonly tv = new Vec3d();
+  private readonly G = new Vec3d();
+  /** The stamps at the last point read. */
+  readonly stamp: StampSample = noStamp();
+
+  constructor(
+    private readonly world: FineRelief,
+    private readonly data: FineData,
+    readonly band: FineSampler | null,
+    readonly list: StampList | null,
+    private readonly spacing: number,
+  ) {}
+
+  /** `FineSampler.at`'s arguments, for this reader's spacing. */
+  at(
+    fx: number,
+    fy: number,
+    dir: Readonly<Vec3d>,
+    h0: number,
+    sx: number,
+    sy: number,
+    u: number,
+    v: number,
+    out: BandSample,
+  ): BandSample {
+    out.low = out.lowU = out.lowV = 0;
+    if (this.band) this.band.at(fx, fy, dir, h0, sx, sy, u, v, this.spacing, out);
+    else out.h = out.du = out.dv = 0;
+    if (!this.list || h0 <= 0) return out;
+    // The face's tangents and the ground's gradient on them, as `FineSampler.at` has them.
+    const R = this.world.radius;
+    const n = TILE_TEXELS * (1 << this.data.key.level);
+    const wu = Math.tan((Math.PI / 4) * (2 * u - 1));
+    const wv = Math.tan((Math.PI / 4) * (2 * v - 1));
+    const len = Math.sqrt(1 + wu * wu + wv * wv);
+    const { tu, tv, G, stamp } = this;
+    const face = CUBE_FACES[this.data.key.face]!;
+    tu.copy(face.uAxis).addScaled(dir as Vec3d, -face.uAxis.dot(dir as Vec3d));
+    tv.copy(face.vAxis).addScaled(dir as Vec3d, -face.vAxis.dot(dir as Vec3d));
+    const lu = tu.length();
+    const lv = tv.length();
+    tu.scale(1 / lu);
+    tv.scale(1 / lv);
+    const gu = (sx * n * len) / (lu * (Math.PI / 2) * (1 + wu * wu) * R);
+    const gv = (sy * n * len) / (lv * (Math.PI / 2) * (1 + wv * wv) * R);
+    const cuv = tu.dot(tv);
+    const inv = 1 / (1 - cuv * cuv);
+    G.set(0, 0, 0)
+      .addScaled(tu, (gu - cuv * gv) * inv)
+      .addScaled(tv, (gv - cuv * gu) * inv);
+    stampsAt(this.list, dir, R, h0, G, this.spacing, this.world.heights.stamps, stamp);
+    if (stamp.laid + stamp.dug > 0) {
+      const k = bandUnder(stamp.laid + stamp.dug);
+      out.h *= k;
+      out.du *= k;
+      out.dv *= k;
+    }
+    out.low = stamp.h;
+    out.lowU = stamp.g.dot(tu);
+    out.lowV = stamp.g.dot(tv);
+    return out;
+  }
+}
+
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const v3 = (c: readonly number[]) => `vec3f(${c.map(f).join(', ')})`;
 
@@ -971,9 +1245,14 @@ const v3 = (c: readonly number[]) => `vec3f(${c.map(f).join(', ')})`;
  * The band in WGSL, the twin of `FineSampler.at` for a vertex and its parent at once. The host
  * kernel declares `perm` (the noise's permutation first), `job`, `tables` (vec4f), `sampleAt`,
  * `strataS`, `strataCode`, `TEXELS`, `BORDER` and `NO_LAKE`. `domains` is the record's count and
- * `tableAt` the first vec4 of `FineRelief.table` in `tables`.
+ * `tableAt` the first vec4 of `FineRelief.table` in `tables`; `A` the kinds' heights
+ * (`FineRelief.heights`), written into the text, so a change of scale makes the kernel again.
  */
-export function fineReliefWgsl(tableAt: number, domains: number): string {
+export function fineReliefWgsl(
+  tableAt: number,
+  domains: number,
+  A: FineHeights = fineHeights(FINE_SCALE_ONE),
+): string {
   const [L0, L1, L2] = T.lattice;
   return /* wgsl */ `
 const FINE_AT = ${tableAt}u;
@@ -1175,22 +1454,22 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
 
   // The lattices' mounds and pits.
   var sum = FineSum(vec4f(0.0), vec4f(0.0));
-  let t0 = fTerm(${f(L0)}, n0, ${f(T.moraine.hummock)} * till + ${f(T.sand.swell)} * dune + ${f(T.swell.flat)} * turf, ${f(0.9 * T.moraine.hummock)} * till, 0.0);
+  let t0 = fTerm(${f(L0)}, n0, ${f(A.moraine.hummock)} * till + ${f(A.sand.swell)} * dune + ${f(A.swell.flat)} * turf, ${f(0.9 * A.moraine.hummock)} * till, 0.0);
   sum.own += w0 * t0;
   sum.par += fLevel(${f(L0)}, 2.0 * spacing) * t0;
   if (w1 > 0.0) {
     let t1 = fTerm(${f(L1)}, n1,
-      ${f(T.massive.knob)} * crag + ${f(T.moraine.knoll)} * till + ${f(T.moor.hummock)} * heath + ${f(0.5 * T.sand.swell)} * dune
-        + (${f(T.swell.flat * 0.5)} + ${f(T.swell.rise)} * min(slope, 0.5)) * turf,
-      ${f(0.5 * T.massive.knob)} * crag + ${f(0.8 * T.moraine.knoll)} * till + ${f(T.moor.hummock)} * heath,
-      ${f(T.karst.pit)} * pits);
+      ${f(A.massive.knob)} * crag + ${f(A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath + ${f(0.5 * A.sand.swell)} * dune
+        + (${f(A.swell.flat * 0.5)} + ${f(A.swell.rise)} * min(slope, 0.5)) * turf,
+      ${f(0.5 * A.massive.knob)} * crag + ${f(0.8 * A.moraine.knoll)} * till + ${f(A.moor.hummock)} * heath,
+      ${f(A.karst.pit)} * pits);
     sum.own += w1 * t1;
     sum.par += fLevel(${f(L1)}, 2.0 * spacing) * t1;
   }
   if (w2 > 0.0) {
     let t2 = fTerm(${f(L2)}, n2,
-      ${f(T.massive.bump)} * crag + ${f(T.scree.bump)} * scree + tuft * (${f(T.moor.tussock)} * heath + ${f(T.karst.clint)} * pits),
-      ${f(1.2 * T.moor.tussock)} * tuft * heath, 0.0);
+      ${f(A.massive.bump)} * crag + ${f(A.scree.bump)} * scree + tuft * (${f(A.moor.tussock)} * heath + ${f(A.karst.clint)} * pits),
+      ${f(1.2 * A.moor.tussock)} * tuft * heath, 0.0);
     sum.own += w2 * t2;
     sum.par += fLevel(${f(L2)}, 2.0 * spacing) * t2;
   }
@@ -1198,8 +1477,8 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
   // The waves: ribs and scree down the fall line, terracettes along the contour, sand by the wind.
   let steep = max(slope, 1e-4);
   let wq = o0 + p / ${f(L0)} + ${v3(OFFSET[1])};
-  fRidge(&sum, ${f(T.massive.rib)} * crag * fStep(0.3, 0.5, slope) + ${f(T.scree.lump)} * scree, ${f(T.downslope)}, spacing, cross(up, G) / steep, 0.0, 0.35, n0, wq);
-  fRidge(&sum, ${f(T.terracette.height)} * tread, ${f(T.terracette.period)}, spacing, G / steep, 0.0, 0.0, n0, wq);
+  fRidge(&sum, ${f(A.massive.rib)} * crag * fStep(0.3, 0.5, slope) + ${f(A.scree.lump)} * scree, ${f(T.downslope)}, spacing, cross(up, G) / steep, 0.0, 0.35, n0, wq);
+  fRidge(&sum, ${f(A.terracette.height)} * tread, ${f(T.terracette.period)}, spacing, G / steep, 0.0, 0.0, n0, wq);
   if (dune > 0.0) {
     var wind = vec3f(0.0);
     for (var k = 0u; k < 4u; k++) {
@@ -1207,7 +1486,7 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
       let fw = select(1.0 - ft, ft, vec2<bool>((k & 1u) == 1u, (k >> 1u) == 1u));
       wind += fw.x * fw.y * vec3f(jf(wo), jf(wo + 1u), jf(wo + 2u));
     }
-    fRidge(&sum, ${f(T.sand.ridge)} * dune, ${f(T.sand.period)}, spacing, wind / max(1e-3, length(wind)), ${f(-T.sand.lee)}, 0.15, n0, wq);
+    fRidge(&sum, ${f(A.sand.ridge)} * dune, ${f(T.sand.period)}, spacing, wind / max(1e-3, length(wind)), ${f(-T.sand.lee)}, 0.15, n0, wq);
   }
   var own = vec3f(sum.own.x, dot(sum.own.yzw, tu), dot(sum.own.yzw, tv));
   var par = vec3f(sum.par.x, dot(sum.par.yzw, tu), dot(sum.par.yzw, tv));
@@ -1227,7 +1506,7 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
     let dn = vec2f(dot(n0.yzw, tu), dot(n0.yzw, tv)) / ${f(L0)};
     var th = 3.0 * f32(1u << u32(k0));
     for (var e = 0; e < 2; e++) {
-      let amp = kl * select(1.0 - fr, fr, e == 1) * min(${f(T.ledge.max)}, ${f(T.ledge.step)} * th / FINE_TAU);
+      let amp = kl * select(1.0 - fr, fr, e == 1) * min(${f(A.ledge.max)}, ${f(A.ledge.step)} * th / FINE_TAU);
       let period = th / max(rate, 1e-3);
       let wo = fLevel(period, spacing) * amp;
       if (wo > 0.0) {

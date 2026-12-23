@@ -100,7 +100,8 @@
  *          tools/out/wp2145/views-<seed>.json, laid out by tools/fineRelief.preview.ts with
  *          VIEWS_OUT=1; FINE_ONLY=moor,sand keeps some,
  *          FINE_SUN the sun's height, 9°); FINE_RELIEF=0 builds any view's world
- *          without the band, OFF=fineRelief only leaves it undrawn,
+ *          without the band, OFF=fineRelief only leaves it undrawn, FINE_SCALE=1.5 or
+ *          FINE_SCALE=limestone:2,scree:1.5 scales it (`?fineScale=`, D-895),
  *        VIEWS=deform frames layer 0's sample records over a real tile (WP-2.101b; DEFORM=stress|push|
  *          pinch|page or 0, DEFORM_AT=lat,lon, DEFORM_HEADING, DEFORM_VIEWS=road,near,300,top,
  *          DEFORM_TIMES; render-<seed>-deform-<kind>-<view>-<time>.png),
@@ -124,7 +125,8 @@
  *          detail's octaves down to the finest level's 6 m (D-175; 9, 48 m, by default),
  *        CDLOD=0 draws a mesh per tile, with skirts, instead of the CDLOD cut's shared grid
  *          (WP-2.13c), NODE_ERROR=k sets the share of a tile's error from its data the
- *          selection counts (WP-2.13a, D-144; 0 turns it off),
+ *          selection counts (WP-2.13a, D-144; 0 turns it off), SSE=px its error threshold (2 px;
+ *          0.4 at 640 × 360 draws the levels a screen of 1800 lines does),
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
  *        VEGETATION=off draws the trees and the forest floor before WP-2.54a (as OFF=vegetation),
@@ -262,7 +264,7 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { settleAround } from './settleBake';
-import { fineReliefOf } from '../src/world/fineRelief';
+import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -1174,7 +1176,13 @@ function fineReliefViews(seed: string): PreviewView[] {
   const file =
     process.env.FINE_VIEWS ?? join(import.meta.dirname, 'out', 'wp2145', `views-${seed}.json`);
   const list = JSON.parse(readFileSync(file, 'utf8')) as {
-    shots: { id: string; day: number; morning: boolean; pose: NonNullable<PreviewView['pose']> }[];
+    shots: {
+      id: string;
+      day: number;
+      morning: boolean;
+      tempOffset?: number;
+      pose: NonNullable<PreviewView['pose']>;
+    }[];
   };
   const only = process.env.FINE_ONLY?.split(',');
   return list.shots
@@ -1190,6 +1198,7 @@ function fineReliefViews(seed: string): PreviewView[] {
       weather: 'clear',
       sunElevation: Number(process.env.FINE_SUN ?? 9) * DEG,
       day: s.day,
+      tempOffset: s.tempOffset,
       morning: s.morning,
       noFire: true,
       figures: true,
@@ -3262,6 +3271,8 @@ it('renders preview views', async () => {
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
+  // SSE=px: the selection's error threshold (2), so a small image draws a large one's levels.
+  if (process.env.SSE) scene.terrain.lod.sseThreshold = Number(process.env.SSE);
   // MAX_LEVEL=6: the selection's deepest level (12 since WP-2.14c), as in the benchmark.
   if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
   // CUT_BOXES=1: every cutting box before a portal opens with its plug, as before WP-2.97a.
@@ -3534,6 +3545,7 @@ it('renders preview views', async () => {
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
+  scene.settings.fineScales = parseFineScales(process.env.FINE_SCALE).scales;
   switchOff(scene, process.env.OFF);
   // TERRACE_FACES=1: the terraces' draped stone faces (WP-2.64c), off by default (D-772).
   scene.fieldBoundaries.stoneFaces = process.env.TERRACE_FACES === '1';
@@ -5178,8 +5190,9 @@ it('renders preview views', async () => {
       const altitude =
         v.pose.altitude ??
         (await bakedGround(latLonToDirection(v.pose.lat, v.pose.lon))) + v.pose.ground!;
-      scene.observer.setPose({ ...v.pose, altitude, fov: v.pose.fov ?? OBSERVER_DEFAULT_FOV });
+      // Before the pose: with collision on it would lift the eye over the coarse ground loaded so far.
       scene.observer.collide = false;
+      scene.observer.setPose({ ...v.pose, altitude, fov: v.pose.fov ?? OBSERVER_DEFAULT_FOV });
     }
     scene.beforeDraw = null;
     if (stander) stander.figure.group.visible = false;
@@ -5463,6 +5476,9 @@ it('renders preview views', async () => {
     // Render until the terrain has loaded everything this view wants.
     let stable = 0;
     let last = '';
+    // Frames with nothing in flight but slots still to build: the frame's build budget may go to
+    // the other layers for some frames on a slow machine, so the cut gets some more.
+    let held = 0;
     const t0 = performance.now();
     for (let f = 0; f < 400 && stable < 3; f++) {
       // The camera clamps to 2 km above the highest terrain until the ground under it
@@ -5481,7 +5497,9 @@ it('renders preview views', async () => {
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0);
-      stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
+      const idle = s.pending === 0 && treesPending === 0;
+      if (idle && s.settling > 0) held++;
+      stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
       last = sig;
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's

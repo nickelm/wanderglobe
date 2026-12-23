@@ -299,7 +299,7 @@ export class LodCut {
     };
     // A leaf that would split past a coarser neighbor asks it to split first (to the root of
     // the imbalance: the asked leaf may itself have a coarser neighbor).
-    for (let pass = 0; pass < 4; pass++) {
+    for (let pass = 0; pass < opts.maxLevel; pass++) {
       let asked = 0;
       for (const n of leaves) {
         if (!wantsSplit(n)) continue;

@@ -108,7 +108,8 @@ import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
-import type { FineRelief } from '../../../world/fineRelief';
+import { FINE_STAMPS } from '../../../world/fineStamps';
+import type { FineRelief, FineScaleKind, FineScales } from '../../../world/fineRelief';
 import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
@@ -881,7 +882,12 @@ export class TerrainRenderer {
     const e = this.errors.get(tileKeyString(t)) ?? null;
     // Under the terraces' flights, their rise (WP-2.64b): the steps drawn finely near the eye.
     const terraces = this.world?.edits?.terraceError(t) ?? 0;
-    return terraces > 0 ? Math.max(e ?? 0, terraces) : e;
+    // Where a gully or a fan reaches it, what its vertices miss of them (WP-2.15a).
+    const w = this.bandDrawn && t.level >= FINE_STAMPS.minLevel ? this.world : null;
+    const data = w?.fineRelief?.stamps ? this.data.peek(dataTileFor(t)) : undefined;
+    const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
+    const most = Math.max(terraces, stamps);
+    return most > 0 ? Math.max(e ?? 0, most) : e;
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
@@ -917,8 +923,7 @@ export class TerrainRenderer {
 
   /**
    * What the detail kernel reads for tile t, if resident (marks it used): the data tile's
-   * samples, its parent's page at levels 1 to 6, and the CPU's data where the canopy's
-   * clearings are tested (levels of 50 m spacing or finer, in a world with infrastructure).
+   * samples, its parent's page at levels 1 to 6, and the CPU's data where `readsData` says.
    */
   private detailSources(t: TileKey): {
     dataSlot: number;
@@ -935,7 +940,7 @@ export class TerrainRenderer {
       parentPage = p.page;
     }
     let data: TileData | null = null;
-    if (this.lanesFor(t)) {
+    if (this.readsData(t)) {
       data = this.data.get(d) ?? null;
       if (!data) return null;
     }
@@ -946,6 +951,15 @@ export class TerrainRenderer {
   private lanesFor(t: TileKey): boolean {
     const w = this.world;
     return !!w?.infra && vertexSpacing(t.level, w.radius) <= 50;
+  }
+
+  /**
+   * Whether tile t's slot takes the CPU's data: for the clearings, and for the fine relief's
+   * stamps, which are drawn from it (WP-2.15a).
+   */
+  private readsData(t: TileKey): boolean {
+    const stamps = this.bandDrawn && t.level >= FINE_STAMPS.minLevel;
+    return this.lanesFor(t) || (stamps && !!this.world?.fineRelief?.stamps);
   }
 
   /** The pages tile t's mesh is built from (its own, and its parent's), if resident (marks them used). */
@@ -984,6 +998,7 @@ export class TerrainRenderer {
         normal: q.normal,
         albedo: q.color,
         wrapped: q.wrapped,
+        hollow: q.hollow,
         climate: this.climate.sample(q.dir),
         settled: this.habitability.sample(q.dir),
         roadGap: () => roads.gap(q.dir, q.roadStart, q.roadCount),
@@ -1013,6 +1028,15 @@ export class TerrainRenderer {
             shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
             radius,
             lift,
+            shell
+              ? undefined
+              : (code, unit, aridity) =>
+                  this.land.rockPaint.rubble(
+                    code,
+                    unit,
+                    aridity,
+                    this.land.rockColor as unknown as TslNode<'vec3'>,
+                  ),
           )
         : meshInputs(prefix);
     const inputs = inputsFor('vTerrain');
@@ -1233,6 +1257,8 @@ export class TerrainRenderer {
           wrapped,
           forest: surfaceAttr.w,
           landform: inputs.landform,
+          hollow: inputs.hollow,
+          fan: inputs.fan,
           strata: inputs.strata,
           contact: inputs.contact,
           settled: this.habitability.sample(radial),
@@ -1423,7 +1449,8 @@ export class TerrainRenderer {
           canopy,
           farm: ground.farm,
           crop: ground.crop,
-          base: inputs.color,
+          // Rubble is no grass whatever grew there.
+          base: mix(inputs.color, vec3(0.2), inputs.fan),
           aridity: inputs.landform.x,
           shore: surfaceAttr.z,
           height: rawHeight,
@@ -1906,7 +1933,27 @@ export class TerrainRenderer {
     if (on === this.bandDrawn) return;
     this.bandDrawn = on;
     this.bandShade.value = on && this.world?.fineRelief ? 1 : 0;
-    if (!this.world?.fineRelief) return;
+    if (this.world?.fineRelief) this.rebuildMeshes();
+  }
+
+  /** The fine relief's scales asked for (D-895), which the worlds shown take. */
+  private readonly scalesAsked: Partial<Record<FineScaleKind, number>> = {};
+  /**
+   * Scales the fine relief's kinds (`FineRelief.setScales`), now and in the worlds shown later.
+   * The world's ground changes with the drawn one, so whoever stands on it follows; true where
+   * the ground changed, and then the meshes build again as `drawFineRelief` has them.
+   */
+  scaleFineRelief(s: Partial<FineScales>): boolean {
+    Object.assign(this.scalesAsked, s);
+    const band = this.world?.fineRelief;
+    if (!band?.setScales(s)) return false;
+    this.plainSurfaces.clear();
+    if (this.bandDrawn) this.rebuildMeshes();
+    return true;
+  }
+
+  /** Drops the meshes and makes the detail kernel again; the CPU builds until it is ready. */
+  private rebuildMeshes(): void {
     this.dropMeshes();
     this.detailKernel?.dispose();
     this.detailKernel = null;
@@ -1967,6 +2014,7 @@ export class TerrainRenderer {
   setWorld(world: TerrainWorld | null): void {
     this.world = world;
     this.bandShade.value = this.bandDrawn && world?.fineRelief ? 1 : 0;
+    world?.fineRelief?.setScales(this.scalesAsked);
     if (world) {
       this.water.reliefScale.value = world.reliefScale;
       this.land.reliefScale.value = world.reliefScale;
@@ -2205,7 +2253,7 @@ export class TerrainRenderer {
         // Its own page too, for the error the selection reads (D-144).
         if (!this.pages.has(t)) this.pageQueue.request(t, priority);
       }
-      if (this.lanesFor(t) && !this.data.has(d)) this.queue.request(d, priority);
+      if (this.readsData(t) && !this.data.has(d)) this.queue.request(d, priority);
       return;
     }
     if (this.paged(t)) {
@@ -2594,7 +2642,7 @@ export class TerrainRenderer {
       if (!this.sampleTiles.has(d)) return false;
       if (t.level > 0 && t.level <= MAX_BAKED_LEVEL && !this.pages.has(parentTile(t)!))
         return false;
-      return !this.lanesFor(t) || this.data.has(d);
+      return !this.readsData(t) || this.data.has(d);
     }
     if (this.paged(t))
       return this.pages.has(t) && (t.level === 0 || this.pages.has(parentTile(t)!));
@@ -2790,10 +2838,39 @@ export class TerrainRenderer {
         albedo: this.albedoAt(u, height),
         wrapped: [wrapWave(pos.x), wrapWave(pos.y), wrapWave(pos.z)],
         climate: this.climate.sampleAt(u, this.snowScratch.climate),
+        hollow: this.hollowAt(u),
         settled: infra ? habitabilityAt(infra.habitability, infra.habitabilityResolution, u) : 0,
         roadGap: () => this.roadGapAt(u),
       },
       s,
+    );
+  }
+
+  /** The finest tile's surface `hollowAt` read last. */
+  private hollowOf: { key: string; data: TileData; version: number; at: SurfaceSampler } | null =
+    null;
+
+  /** How far the ground lies in a hollow at a direction, as the finest vertices hold it. */
+  private hollowAt(dir: Readonly<Vec3d>): number {
+    const opts = this.meshOptions();
+    const t = tileForDirection(dir, MAX_TILE_LEVEL);
+    const data = this.data.get(dataTileFor(t));
+    if (!opts || !data) return 0;
+    const key = tileKeyString(t);
+    const o = this.hollowOf;
+    if (!o || o.key !== key || o.data !== data || o.version !== this.liftVersion)
+      this.hollowOf = {
+        key,
+        data,
+        version: this.liftVersion,
+        at: surfaceSampler(t, t.level, data, opts),
+      };
+    const uv = directionToCubeFace(dir);
+    const n = 1 << t.level;
+    return this.hollowOf!.at.hollow(
+      (uv.u * n - t.x) * TILE_TEXELS,
+      (uv.v * n - t.y) * TILE_TEXELS,
+      dir,
     );
   }
 
@@ -2876,10 +2953,11 @@ export class TerrainRenderer {
   private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
   /**
    * Changes when the furlongs' lift does (WP-2.64a): the lift is in the facets, so what keeps them
-   * follows the furlongs' table and the exaggeration.
+   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895).
    */
   get liftVersion(): number {
-    return this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0;
+    const band = (this.world?.fineRelief?.version ?? 0) * 1e12;
+    return band + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
   }
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
@@ -3113,7 +3191,12 @@ export class TerrainRenderer {
         void kernel
           .build(
             t,
-            { dataKey: dataTileFor(t), dataSlot: src.dataSlot, parentPage: src.parentPage },
+            {
+              dataKey: dataTileFor(t),
+              dataSlot: src.dataSlot,
+              parentPage: src.parentPage,
+              data: src.data,
+            },
             c.pool,
             slot * SLOT_WORDS,
             lanes,

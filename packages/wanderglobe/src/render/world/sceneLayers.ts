@@ -42,6 +42,8 @@ export type SceneLayers = { readonly [K in LayerName]: LayerHandle } & {
    * `all`); returns the layers named. Throws a RangeError on a name that is none.
    */
   off(list: string | null | undefined): LayerName[];
+  /** @internal Builds everything placed on the ground again (`WorldSceneSettings.fineScales`). */
+  regrow(): void;
 };
 
 /** The scene's parts the layers reach (`WorldScene`). */
@@ -192,16 +194,20 @@ const WRITERS: Record<LayerName, (s: Host, b: LayerBudget, was: LayerBudget | nu
   // their kernel again, and everything placed on them. How far they draw follows the levels.
   fineRelief: (s, b, was) => {
     s.terrain.drawFineRelief = b.enabled;
-    if (!was || was.enabled === b.enabled) return;
-    s.grass.release();
-    s.groundCover.clear();
-    s.structures.clear();
-    s.forest.clear();
-    s.fieldBoundaries.clear();
-    s.cities.clear();
-    s.bridges.clear();
+    if (was && was.enabled !== b.enabled) regrow(s);
   },
 };
+
+/** Drops everything placed on the ground, which has changed; each layer builds afresh. */
+function regrow(s: Host): void {
+  s.grass.release();
+  s.groundCover.clear();
+  s.structures.clear();
+  s.forest.clear();
+  s.fieldBoundaries.clear();
+  s.cities.clear();
+  s.bridges.clear();
+}
 
 /**
  * The scene's layers, written from `layers` (the profile's) at once: under the ground profile
@@ -221,6 +227,7 @@ export function sceneLayers(host: Host, layers: ProfileLayers): SceneLayers {
     write(name, next, was);
   };
   const out: Record<string, unknown> = {
+    regrow: () => regrow(host),
     current: () => ({ ...state }) as ProfileLayers,
     apply: (patch: LayerPatch) => {
       for (const [name, p] of Object.entries(patch)) {
