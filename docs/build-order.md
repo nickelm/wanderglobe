@@ -2896,6 +2896,8 @@ The orange box also says more. In the scenes it names the part (roads, terrain, 
 
 **Not proven.** That this memory is what ends the page on the phone. Bun is not WebKit: it runs on a machine with 16 GB, and its collector lets a process grow further than a phone's would. The phone's next visit decides it.
 
+**The fix merged for the test, not signed off** (2026-12-23, Niklas: "Yes, please merge both!").
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
@@ -3013,7 +3015,9 @@ In the shell (headed Chromium under Xvfb over lavapipe, build c19a0b4, this pack
 
 **Requests to the world track.** (a) A settlement's biome in the graph: the choice reads it from the coarse maps through the host. (b) `FeatureKind`'s codes exported by the contract: the choice names the peak's code itself (`PEAK = 9` in `pick.ts`). (c) A way for a game to add a solid to the obstacles, for the cairn.
 
-**Open questions** (recommendations): (a) D-712 says one slot an attempt; the shell keeps one slot a challenge, which the next attempt overwrites, since the count and best time live there: keep. (b) The clock's keys, the free camera and the places list rest during an attempt, `?dev` excepted: keep. (c) A named peak in widened bands is taken only after unnamed heights in D-695's bands: keep; the name matters less than the distance and the climb. (d) The shell's default world is 1983, whose top may be out of reach. Until WP-2.125b proves routes, either leave it and try seed 7, or let the choice drop a pair whose top has no way down on finer ground, which would cost several seconds a pair: leave it, since WP-2.123 and WP-2.125b do that properly.
+**Open questions** (recommendations): (a) D-712 says one slot an attempt; the shell keeps one slot a challenge, which the next attempt overwrites, since the count and best time live there: keep. (b) The clock's keys, the free camera and the places list rest during an attempt, `?dev` excepted: keep. (c) A named peak in widened bands is taken only after unnamed heights in D-695's bands: keep; the name matters less than the distance and the climb. (d) The shell's default world is 1983, whose top may be out of reach. Until WP-2.125b proves routes, either leave it and try seed 7, or let the choice drop a pair whose top has no way down on finer ground, which would cost several seconds a pair: leave it, since WP-2.123 and WP-2.125b do that properly. (e) On a touch screen the orientation HUD hides during the walk, because it covered the buttons; `?hud` brings it back: keep.
+
+**Merged for the test, not signed off** (2026-12-23, Niklas: "Yes, please merge both!"). The open questions wait for his test.
 
 #### WP-2.125b The generator and the frozen route
 
