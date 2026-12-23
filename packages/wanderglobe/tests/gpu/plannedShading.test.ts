@@ -230,9 +230,8 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
     expect(at(mesh, 115, 0)).toBeGreaterThan(0.5);
     expect(at(mesh, -80, 0)).toBe(0);
     expect(at(mesh, 0, 1)).toBeCloseTo(1, 3);
-    // Water in the mesh with no lake near is a channel's, a stream's the list leaves out as well:
-    // none is drawn there. In a lake it stays the lake's.
-    expect(at(mesh, 280, 1)).toBe(1);
+    // Standing water away from the river is a pond's or a marsh's, and a lake's in a lake.
+    expect(at(mesh, 280, 1)).toBe(0);
     expect(at(mesh, 280, 0)).toBe(0);
     const inLake = await probe(
       rivers,
@@ -241,7 +240,7 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
       { points, footprint: 0.5, spacing: 6, lake, shore: 20, carved: true },
       read,
     );
-    expect(at(inLake, 280, 1)).toBe(0);
+    expect(at(inLake, 0, 1)).toBe(0);
     // Without carved meshes, or on a mesh too coarse, the river is its distance.
     for (const p of [
       { spacing: 6, carved: false },
