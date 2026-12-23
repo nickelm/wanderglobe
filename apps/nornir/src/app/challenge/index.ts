@@ -129,7 +129,7 @@ export class ChallengeGame {
 
   /**
    * One frame of `dt` s at world time `t`: the rules, the cairn and the screen. `heading` is the
-   * camera's (rad); `walking` whether the character's own view is up.
+   * camera's (rad); `walking` whether the character's own view is up. A card stands alone.
    */
   frame(
     dt: number,
@@ -150,8 +150,9 @@ export class ChallengeGame {
     if (play.card !== (this.words?.card ?? null))
       this.words = play.card && { card: play.card, text: cardText(play.card, attempt, to) };
     this.screen.setCard(this.words?.text ?? null);
+    const shown = walking && !play.holding;
     const line =
-      walking && attempt?.open && to
+      shown && attempt?.open && to
         ? {
             ...goalText(attempt.record.challenge, to),
             turn: to.bearing - heading,
@@ -161,7 +162,7 @@ export class ChallengeGame {
     const hurt = player.health < player.spec.health;
     this.screen.setLine(
       line,
-      walking && (line || hurt) ? { now: player.health, full: player.spec.health } : null,
+      shown && (line || hurt) ? { now: player.health, full: player.spec.health } : null,
     );
   }
 
