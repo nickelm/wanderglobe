@@ -7,14 +7,14 @@ import { TILE_TEXELS, tileSampleDirection } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
-import { SECTION } from './channelSection';
+import { CHANNEL_SECTION } from './channelSection';
 import type { SectionSource } from './channelSection';
 import { EX, EX_FLAGS, EXTRA_FIELDS, PATTERN_PERIOD } from './types';
 
 const TAU = 2 * Math.PI;
 
 /** The most a drawn edge passes the plan's half-width, as a share of it. */
-export const EDGE_REACH = SECTION.edge[0] + SECTION.edge[1];
+export const EDGE_REACH = CHANNEL_SECTION.edge[0] + CHANNEL_SECTION.edge[1];
 
 /** The planned water behind a river index, or null for a world without a plan. */
 export function plannedSource(rivers: object): SectionSource | null {
@@ -25,7 +25,7 @@ export function plannedSource(rivers: object): SectionSource | null {
 /** The half-width's factor at the patterns' clock `turns`: the ragged edge of the sections. */
 export function edgeFactor(turns: number, phase: number): number {
   const th = (TAU * turns) / PATTERN_PERIOD;
-  const { edge, edgeCycles } = SECTION;
+  const { edge, edgeCycles } = CHANNEL_SECTION;
   return (
     1 +
     edge[0] * Math.sin(th * edgeCycles[0] + TAU * phase) +

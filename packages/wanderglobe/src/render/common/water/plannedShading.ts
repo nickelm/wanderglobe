@@ -42,7 +42,7 @@ import {
   storage,
   vec3,
 } from 'three/tsl';
-import { SECTION } from '../../../world/water/channelSection';
+import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { ChannelType, EX_FLAGS, PATTERN_PERIOD } from '../../../world/water/types';
 import { bankNoise } from './riverShading';
 import type { RiverStyle } from './riverShading';
@@ -103,7 +103,7 @@ function recordAttribute(tables: WaterTables): StorageBufferAttribute {
  * `channelSection.ts`, term for term.
  */
 export function threadDepthNode(xi: F, turns: F, phase: F): F {
-  const s = SECTION;
+  const s = CHANNEL_SECTION;
   const th = turns.mul(TAU / PATTERN_PERIOD);
   let best: F = float(-1) as F;
   for (let i = 0; i < s.threads; i++) {
@@ -125,7 +125,7 @@ export function threadDepthNode(xi: F, turns: F, phase: F): F {
 
 /** The half-width's factor at the patterns' clock: `edgeFactor` of `world/water/plannedWater.ts`. */
 export function edgeNode(turns: F, phase: F): F {
-  const { edge, edgeCycles } = SECTION;
+  const { edge, edgeCycles } = CHANNEL_SECTION;
   const th = turns.mul(TAU / PATTERN_PERIOD);
   return sin(th.mul(edgeCycles[0]).add(phase.mul(TAU)))
     .mul(edge[0])
@@ -234,7 +234,7 @@ export class PlannedShading {
     const direct = i.start.greaterThanEqual(this.firstRecord).toVar();
     const first = int(select(direct, i.start.sub(this.firstRecord), i.start)).toVar();
     const end = select(i.gate, int(i.count), int(0));
-    const raggedness = SECTION.edge[0] + SECTION.edge[1];
+    const raggedness = CHANNEL_SECTION.edge[0] + CHANNEL_SECTION.edge[1];
     Loop({ start: int(0), end, type: 'int' }, ({ i: k }) => {
       const r = int(first.add(k)).toVar();
       If(direct.not(), () => {

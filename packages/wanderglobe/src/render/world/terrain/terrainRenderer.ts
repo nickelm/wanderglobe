@@ -112,7 +112,7 @@ import { WaterTables } from '../../common/water/waterTables';
 import type { WaterTableStats } from '../../common/water/waterTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
-import { SECTION } from '../../../world/water/channelSection';
+import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { WaterIndex } from '../../../world/water/waterIndex';
 import type { InfraScene } from '../infra/infraScene';
 import { FINE_STAMPS } from '../../../world/fineStamps';
@@ -2472,7 +2472,7 @@ export class TerrainRenderer {
 
   /** The spacing (m) of tile `t`'s vertices where they may carry a planned channel, else 0. */
   private riverSpacing(t: TileKey): number {
-    return this.planned && t.level >= SECTION.minLevel
+    return this.planned && t.level >= CHANNEL_SECTION.minLevel
       ? vertexSpacing(t.level, this.planned.radius)
       : 0;
   }

@@ -88,7 +88,7 @@ export const WATER_LISTS = {
   /** The coarsest level that draws streams, and a stream's extra reach (m). */
   streamLevel: 8,
   streamMargin: 40,
-  /** How far a drawn edge passes the plan's half-width, as a share of it (`SECTION.edge`). */
+  /** How far a drawn edge passes the plan's half-width, as a share of it (`CHANNEL_SECTION.edge`). */
   edge: 0.16,
 };
 
