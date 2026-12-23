@@ -15,8 +15,8 @@
  * - **Hot springs**: an apron on the slope's own plane, and pools in it whose rims are flat, cut
  *   into the slope above and dammed below.
  *
- * The ground next to any pool stays at least a hand above its water as far as one sample reaches,
- * so no water ends on air.
+ * The ground next to any pool stays above its water as far as one sample reaches (more on a
+ * crater's walls, whose finest relief is rough), so no water ends on air.
  */
 import { Biome, TileCover } from '../biomes';
 import { POOL_RECORD, PoolKind, PR } from './poolSites';
@@ -102,7 +102,7 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, clearOf: f32, spaci
     if (kind == ${PoolKind.SpringPool}u) {
       let r = ${w(PR.r)};
       let level = ${w(PR.level)};
-      let s = far - r + 0.14 * r * poolNoise(p, 1.6 * r, phase);
+      let s = far - r + 0.12 * r * poolNoise(p, 1.6 * r, phase);
       if (s >= 130.0) { continue; }
       // A basin with a flat rim at one height, a bank above it and a terrace's front below.
       // The ground passes through the waterline at an even slope, so samples 48 m apart still draw
@@ -117,7 +117,7 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, clearOf: f32, spaci
         inside = true;
       } else {
         out.h = mix(out.h, min(out.h, bank), hold);
-        low = max(low, level + min(0.014 * s, 0.4) - 0.3 * max(s - near, 0.0));
+        low = max(low, level + 0.15 + min(0.014 * s, 0.35) - 0.3 * max(s - near, 0.0));
       }
       continue;
     }
@@ -176,7 +176,7 @@ fn poolsAt(d: vec3f, hIn: f32, base: f32, smoothGround: f32, clearOf: f32, spaci
           inside = true;
         }
       } else {
-        if (pond) { low = max(low, level + 0.4 - 0.5 * max(s - near, 0.0)); }
+        if (pond) { low = max(low, level + 1.5 - 0.5 * max(s - near, 0.0)); }
         // Young cinders and steep walls carry little.
         out.forest *= 1.0 - calm * select(0.25, 0.65, top > -1e8);
       }

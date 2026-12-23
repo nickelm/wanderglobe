@@ -122,6 +122,11 @@ interface Checked {
   /** Shore points whose dry side lies under the water by more than 0.35 m, and all shore points. */
   perched: number;
   shore: number;
+  /** How far the lowest of them lies under the water, and its distance from the center (m). */
+  worst: number;
+  worstAt: number;
+  /** The steepest ground round the water, over 24 m (m/m). */
+  steepest: number;
 }
 
 /** Floods the drawn water from `p` on a 6 m grid and looks at its level and its shore. */
@@ -156,6 +161,9 @@ async function check(
     deepest: 0,
     perched: 0,
     shore: 0,
+    worst: 0,
+    worstAt: 0,
+    steepest: 0,
   };
   if (l[start]! <= g[start]!) return { ...out, depth: -1 };
   const seen = new Set([start]);
@@ -185,11 +193,22 @@ async function check(
         }
       } else {
         out.shore++;
-        if (g[r]! < l[q]! - 0.35) out.perched++;
+        const under = l[q]! - g[r]!;
+        if (under > 0.35) out.perched++;
+        if (under > out.worst) {
+          out.worst = under;
+          out.worstAt = pts[r]!.distanceTo(c) * w.params.radius;
+        }
       }
     }
   }
   out.spread = hi - lo;
+  for (let q = 0; q + 4 * (m + 1) < g.length; q++)
+    if (l[q]! <= g[q]! && q % (m + 1) <= m - 4)
+      out.steepest = Math.max(
+        out.steepest,
+        Math.hypot(g[q + 4]! - g[q]!, g[q + 4 * (m + 1)]! - g[q]!) / 24,
+      );
   return out;
 }
 
@@ -308,12 +327,16 @@ it('lists, draws and checks the small waters', async () => {
       const max = (k: (c: Checked) => number) => Math.max(0, ...wet.map(k)).toFixed(2);
       console.log(
         `${kind}: ${wet.length} of ${of.length} hold water; level off by at most ${max((c) => (Number.isNaN(c.off) ? 0 : Math.abs(c.off)))} m, ` +
-          `spread at most ${max((c) => c.spread)} m; perched shore ${wet.reduce((a, c) => a + c.perched, 0)} of ${wet.reduce((a, c) => a + c.shore, 0)} points`,
+          `spread at most ${max((c) => c.spread)} m; perched shore ${wet.reduce((a, c) => a + c.perched, 0)} of ${wet.reduce((a, c) => a + c.shore, 0)} points, at worst ${max((c) => c.worst)} m`,
+      );
+      const steep = wet.map((c) => c.steepest).sort((a, b) => a - b);
+      console.log(
+        `  steepest ground round each: p50 ${steep[steep.length >> 1]?.toFixed(2)}, p90 ${steep[Math.floor(0.9 * steep.length)]?.toFixed(2)}, max ${steep.at(-1)?.toFixed(2)} m/m`,
       );
       if (process.env.LIST === '1')
         for (const c of of)
           console.log(
-            `  ${c.at} depth ${c.depth.toFixed(1)} off ${c.off.toFixed(2)} area ${c.area.toFixed(2)} ha spread ${c.spread.toFixed(2)} deepest ${c.deepest.toFixed(1)} perched ${c.perched}/${c.shore}`,
+            `  ${c.at} depth ${c.depth.toFixed(1)} off ${c.off.toFixed(2)} area ${c.area.toFixed(2)} ha spread ${c.spread.toFixed(2)} deepest ${c.deepest.toFixed(1)} perched ${c.perched}/${c.shore}, worst ${c.worst.toFixed(2)} at ${c.worstAt.toFixed(0)} m, steepest ${c.steepest.toFixed(2)}`,
           );
     }
   }

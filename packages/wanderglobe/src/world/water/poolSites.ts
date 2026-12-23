@@ -64,18 +64,28 @@ export const POOL_SITES = {
   /** The most the ground may rise across a maar, a cone and a spring field (m/m). */
   maarSlope: 0.13,
   coneSlope: 0.2,
-  springSlope: [0.012, 0.075] as [number, number],
-  /** The most uplift (m) under a spring field: its apron needs ground without a range's own relief. */
-  springUplift: 1700,
+  springSlope: [0.01, 0.055] as [number, number],
+  /**
+   * The most uplift and height (m) under a spring field: its apron needs ground without a range's
+   * own relief, which the tile kernel grows with both.
+   */
+  springUplift: 1200,
+  springHeight: 800,
+  /** The most uplift and height (m) under a crater: above them the peaks' own relief hides it. */
+  craterUplift: 2200,
+  craterHeight: 1500,
   /** Least height over the sea of the ground a site stands on (m). */
   above: 12,
   /** The largest catchment (km²) of a stream a crater may take in. */
   catchment: 9,
   /** How far a stream may stray from the straight line between its nodes (m). */
   stray: 130,
-  /** Radius (m) of a hot-spring pool, and the dry ground kept between two of them. */
+  /**
+   * Radius (m) of a hot-spring pool, and the dry ground kept between two of them: two of the
+   * tiles' samples, so no drawn cell holds two levels.
+   */
   springRadius: [38, 62] as [number, number],
-  springGap: 76,
+  springGap: 98,
 };
 
 /** A small lake or a field of pools, as the world lists it. */
@@ -428,6 +438,8 @@ export class PoolSiter {
     const u = (k: number) => hash3(id, k, salt);
     const c = this.cellOf(p);
     if (!this.volcanicAt(c) || this.wet[c]) return null;
+    if ((this.input.uplift?.[c] ?? 0) > t.craterUplift) return null;
+    if (this.input.height[c]! > t.craterHeight) return null;
     // Few in the deserts, whose craters stand dry.
     if (DRY.has(this.input.biome[c]!) && u(1) < 0.6) return null;
     if (apart > 0 && this.near(this.craters, p, apart)) return null;
@@ -582,6 +594,7 @@ export class PoolSiter {
     const c = this.cellOf(p);
     if (!this.volcanicAt(c) || this.wet[c]) return null;
     if ((this.input.uplift?.[c] ?? 0) > t.springUplift) return null;
+    if (this.input.height[c]! > t.springHeight) return null;
     if (apart > 0 && this.near(this.springs, p, apart)) return null;
     const e = new Vec3d();
     const n = new Vec3d();
