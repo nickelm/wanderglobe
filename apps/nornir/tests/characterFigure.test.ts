@@ -90,8 +90,8 @@ const triangles = (l: BuiltLevel) => l.index.length / 3;
 
 describe('the plan', () => {
   it('leaves out of the body what the garments cover', () => {
-    const a = someone('lowland', 'feminine');
-    const gear = outfit('lowland', 'none', 'plate');
+    const a = someone('human', 'feminine');
+    const gear = outfit('human', 'none', 'plate');
     const covered = coveredRegions(gear, assets.catalog);
     expect(covered.size).toBeGreaterThan(0);
     const body = plan(a, gear).mesh.pieces.find((p) => p.mesh.startsWith('body.'))!;
@@ -101,11 +101,11 @@ describe('the plan', () => {
 
   it('draws no hair under a helm that covers it', () => {
     const a = {
-      ...someone('lowland', 'masculine'),
+      ...someone('human', 'masculine'),
       hair: { style: assets.available.hair[0], color: '#553311' },
     };
     const hair = (p: CharacterPlan) => p.dyes.filter((d) => d.kind === 'hair').length;
-    const gear = outfit('lowland', 'none', 'plate');
+    const gear = outfit('human', 'none', 'plate');
     const helms = assets.catalog.parts.filter((p) => p.covers?.includes('hair'));
     expect(helms.length).toBeGreaterThan(0);
     const helm = { ...gear.items.chest!, parts: [helms[0].id] };
@@ -116,8 +116,8 @@ describe('the plan', () => {
   });
 
   it('needs no other mesh for a color, a height or a drawn weapon', () => {
-    const a = someone('forest', 'feminine');
-    const gear = outfit('forest', 'oneHanded', 'leather');
+    const a = someone('alv', 'feminine');
+    const gear = outfit('alv', 'oneHanded', 'leather');
     const { key } = plan(a, gear).mesh;
     const taller = {
       ...a,
@@ -131,7 +131,7 @@ describe('the plan', () => {
   });
 
   it('hangs what is held on entries of its own past the bones', () => {
-    const p = plan(someone('lowland', 'masculine'), outfit('lowland', 'oneHanded'));
+    const p = plan(someone('human', 'masculine'), outfit('human', 'oneHanded'));
     const bones = assets.frames.masculine.rig.count;
     expect(p.held.map((h) => h.slot)).toContain('mainHand');
     const entries = p.mesh.pieces.filter((x) => x.rank === HELD_RANK).map((x) => x.rigid!.entry);
@@ -216,8 +216,8 @@ describe('the merged mesh', () => {
   });
 
   it('has fewer triangles where the body is covered', () => {
-    const a = someone('lowland', 'masculine');
-    const { mesh } = plan(a, outfit('lowland', 'none', 'plate'));
+    const a = someone('human', 'masculine');
+    const { mesh } = plan(a, outfit('human', 'none', 'plate'));
     const whole = { ...mesh, pieces: mesh.pieces.map((p) => ({ ...p, hide: 0 })) };
     const count = (m: typeof mesh) => triangles(buildCharacter(m, library).levels[0]);
     expect(count(mesh)).toBeLessThan(count(whole) - 500);
@@ -260,7 +260,7 @@ describe('the color table', () => {
 
   it('writes one row and leaves its neighbors alone', () => {
     const t = new DyeTable();
-    const { dyes } = plan(someone('hill', 'masculine'));
+    const { dyes } = plan(someone('dvarg', 'masculine'));
     t.write(3, dyes, () => 0);
     const data = t.texture.image.data as Uint16Array;
     const row = MAX_PIECES * TEXELS * 4;
@@ -304,8 +304,8 @@ describe('the figure', () => {
     const s = surface();
     const first = spare(s);
     const f = new CharacterFigure(assets, s, {
-      appearance: someone('lowland', 'feminine'),
-      equipment: outfit('lowland', 'oneHanded', 'mail'),
+      appearance: someone('human', 'feminine'),
+      equipment: outfit('human', 'oneHanded', 'mail'),
     });
     expect(meshOf(f).visible).toBe(false);
     await f.ready;
@@ -323,10 +323,10 @@ describe('the figure', () => {
   });
 
   it('builds a mesh only for what changes one, and shows the newest of several wishes', async () => {
-    const a = someone('forest', 'masculine');
+    const a = someone('alv', 'masculine');
     const f = new CharacterFigure(assets, surface(), {
       appearance: a,
-      equipment: outfit('forest', 'bow'),
+      equipment: outfit('alv', 'bow'),
     });
     await f.ready;
     builds = 0;
@@ -335,7 +335,7 @@ describe('the figure', () => {
     await f.setEquipment(setDrawn(f.equipment, true));
     expect(builds).toBe(0);
     expect(meshOf(f).geometry).toBe(before);
-    const wishes = ['1', '2', '3', '4'].map((k) => outfit('forest', 'oneHanded', 'leather', k));
+    const wishes = ['1', '2', '3', '4'].map((k) => outfit('alv', 'oneHanded', 'leather', k));
     await Promise.all(wishes.map((e) => f.setEquipment(e)));
     expect(builds).toBeLessThan(wishes.length);
     const want = buildCharacter(plan(f.appearance, wishes[3]).mesh, library).levels[0];
@@ -345,10 +345,10 @@ describe('the figure', () => {
   });
 
   it('takes the other body for a change of frame', async () => {
-    const f = new CharacterFigure(assets, surface(), { appearance: someone('hill', 'masculine') });
+    const f = new CharacterFigure(assets, surface(), { appearance: someone('dvarg', 'masculine') });
     await f.ready;
     const old = f.animator;
-    await f.setAppearance(someone('hill', 'feminine'));
+    await f.setAppearance(someone('dvarg', 'feminine'));
     expect(f.animator).not.toBe(old);
     expect(f.animator.rig).toBe(assets.frames.feminine.rig);
     f.update(1 / 60);
@@ -357,7 +357,7 @@ describe('the figure', () => {
 
   it('rejects and keeps the page alive when a mesh cannot be built', async () => {
     const broken = { ...assets, build: () => Promise.reject(new Error('no such mesh')) };
-    const f = new CharacterFigure(broken, surface(), { appearance: someone('hill', 'masculine') });
+    const f = new CharacterFigure(broken, surface(), { appearance: someone('dvarg', 'masculine') });
     await expect(f.ready).rejects.toThrow('no such mesh');
     f.update(1 / 60);
     expect(meshOf(f).visible).toBe(false);
@@ -366,7 +366,7 @@ describe('the figure', () => {
 
   it('tells the renderer that its mesh is gone, since the material lives on', async () => {
     // Three keeps what it made for a mesh until the mesh or its material says it is disposed of.
-    const f = new CharacterFigure(assets, surface(), { appearance: someone('hill', 'masculine') });
+    const f = new CharacterFigure(assets, surface(), { appearance: someone('dvarg', 'masculine') });
     await f.ready;
     let told = 0;
     (meshOf(f) as EventDispatcher<{ dispose: object }>).addEventListener('dispose', () => told++);
@@ -380,8 +380,10 @@ describe('the figure', () => {
     try {
       const s = surface();
       builds = 0;
-      const f = new CharacterFigure(assets, s, { appearance: someone('hill', 'masculine') });
-      const gear = Array.from({ length: 8 }, (_, k) => outfit('hill', 'oneHanded', 'mail', `${k}`));
+      const f = new CharacterFigure(assets, s, { appearance: someone('dvarg', 'masculine') });
+      const gear = Array.from({ length: 8 }, (_, k) =>
+        outfit('dvarg', 'oneHanded', 'mail', `${k}`),
+      );
       for (let k = 0; k < 120; k++) {
         await f.setEquipment(gear[k % gear.length]);
         f.update(1 / 60);
@@ -393,7 +395,7 @@ describe('the figure', () => {
       expect(new Set(freed.mock.contexts).size).toBe(builds * LEVELS);
       // More than the color table has rows, one after the other; some go before they are built.
       for (let k = 0; k < ROWS + 20; k++) {
-        const g = new CharacterFigure(assets, s, { appearance: someone('hill', 'masculine') });
+        const g = new CharacterFigure(assets, s, { appearance: someone('dvarg', 'masculine') });
         if (k % 8 === 0) await g.ready;
         g.dispose();
         await g.ready;
@@ -406,11 +408,11 @@ describe('the figure', () => {
 
   it('loses no wish made in the moment another one is done', async () => {
     const f = new CharacterFigure(assets, surface(), {
-      appearance: someone('forest', 'masculine'),
-      equipment: outfit('forest', 'none', 'cloth', '1'),
+      appearance: someone('alv', 'masculine'),
+      equipment: outfit('alv', 'none', 'cloth', '1'),
     });
     await f.ready;
-    const [second, third] = ['2', '3'].map((k) => outfit('forest', 'none', 'leather', k));
+    const [second, third] = ['2', '3'].map((k) => outfit('alv', 'none', 'leather', k));
     const before = meshOf(f).geometry;
     void f.setEquipment(second);
     while (meshOf(f).geometry === before) await null;
@@ -430,11 +432,11 @@ describe('the figure', () => {
       build: (p: CharacterPlan['mesh']) =>
         fail ? Promise.reject(new Error('no such mesh')) : assets.build(p),
     };
-    const f = new CharacterFigure(shaky, surface(), { appearance: someone('hill', 'masculine') });
+    const f = new CharacterFigure(shaky, surface(), { appearance: someone('dvarg', 'masculine') });
     await f.ready;
     fail = true;
-    const first = f.setEquipment(outfit('hill', 'none', 'leather'));
-    const gear = outfit('hill', 'none', 'plate');
+    const first = f.setEquipment(outfit('dvarg', 'none', 'leather'));
+    const gear = outfit('dvarg', 'none', 'plate');
     const newest = f.setEquipment(gear);
     fail = false;
     await Promise.all([first, newest]);
@@ -445,8 +447,8 @@ describe('the figure', () => {
 
   it('hangs new gear at once, on a figure whose pose is held', async () => {
     const f = new CharacterFigure(assets, surface(), {
-      appearance: someone('lowland', 'masculine'),
-      equipment: outfit('lowland', 'none'),
+      appearance: someone('human', 'masculine'),
+      equipment: outfit('human', 'none'),
     });
     await f.ready;
     f.update(1 / 60, { visible: false });
@@ -454,7 +456,7 @@ describe('the figure', () => {
     const { palette } = (f as unknown as { skeleton: { palette: Float32Array } }).skeleton;
     const at = f.animator.rig.count * 16 + 12;
     expect(palette[at + 1]).toBe(0);
-    await f.setEquipment(outfit('lowland', 'oneHanded'));
+    await f.setEquipment(outfit('human', 'oneHanded'));
     f.update(1 / 60, { visible: false });
     expect(palette[at + 1]).toBeGreaterThan(0.3);
     f.dispose();
@@ -462,7 +464,7 @@ describe('the figure', () => {
 
   it('changes level by distance without flickering at a border', async () => {
     const f = new CharacterFigure(assets, surface(), {
-      appearance: someone('lowland', 'masculine'),
+      appearance: someone('human', 'masculine'),
     });
     await f.ready;
     const at = (heights: number) => {
@@ -491,8 +493,8 @@ describe('the figure', () => {
 
   it('moves the weapon from its rest into the hand when it is drawn', async () => {
     const f = new CharacterFigure(assets, surface(), {
-      appearance: someone('lowland', 'masculine'),
-      equipment: outfit('lowland', 'oneHanded'),
+      appearance: someone('human', 'masculine'),
+      equipment: outfit('human', 'oneHanded'),
     });
     await f.ready;
     const drawn = meshOf(f).userData.character as { hold: number };
@@ -561,7 +563,7 @@ describe('how a people carries itself', () => {
       [1.6, 'relaxed'],
       [0, 'combat'],
     ] as const) {
-      const a = body(someone('lowland', 'masculine'), true);
+      const a = body(someone('human', 'masculine'), true);
       const drive = createDrive();
       drive.velocity.forward = speed;
       drive.stance = stance;
@@ -619,11 +621,11 @@ describe('how a people carries itself', () => {
   });
 
   it('takes other proportions as a new body would have them', () => {
-    const [from, to] = [someone('hill', 'masculine'), someone('forest', 'masculine')];
+    const [from, to] = [someone('dvarg', 'masculine'), someone('alv', 'masculine')];
     const { rig, measures } = assets.frames.masculine;
     const changed = body(from, false);
     run(changed, 0, 1);
-    changed.setProportions(bodyProportions(rig, to, peopleById('forest')!, measures));
+    changed.setProportions(bodyProportions(rig, to, peopleById('alv')!, measures));
     const fresh = body(to, false);
     run(fresh, 0, 1);
     run(changed, 0, 1);

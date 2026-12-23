@@ -93,7 +93,7 @@ describe('blows', () => {
 
 describe('a blow that is told while another is on its way', () => {
   it('waits for it, and both land when the rules say', async () => {
-    const f = await figure('lowland', 'oneHanded');
+    const f = await figure('human', 'oneHanded');
     let now = 0;
     const landed: [number, string][] = [];
     const go = (seconds: number) =>
@@ -128,7 +128,7 @@ describe('a blow that is told while another is on its way', () => {
 
 describe('the feet', () => {
   it('do not jump when the way is turned about at a run', async () => {
-    for (const people of ['lowland', 'troll']) {
+    for (const people of ['human', 'troll']) {
       const f = await figure(people, 'oneHanded');
       const { rig, model, proportions } = f.animator;
       const { footL, footR } = rig.role;
@@ -161,7 +161,7 @@ describe('spells', () => {
       ['bow', 'none', 'Bow_Cast'],
     ] as const;
     for (const [weapon, off, name] of sets) {
-      const f = await figure('lowland', weapon, off);
+      const f = await figure('human', weapon, off);
       f.drive.events.push({ type: 'castStart' });
       run(f, 0.1);
       expect(f.animator.state.actionClip, weapon).toMatch(new RegExp(`^${name}`));
@@ -175,7 +175,7 @@ describe('spells', () => {
       [{ type: 'castRelease' }, /^(Troll_)?Sword_Cast/],
       [{ type: 'block', on: true }, /^Shield_Block/],
     ] as const;
-    for (const people of ['lowland', 'troll'])
+    for (const people of ['human', 'troll'])
       for (const [event, name] of events) {
         const f = await figure(people, 'oneHanded', 'shield');
         f.drive.drawn = false;
@@ -212,7 +212,7 @@ describe('long things', () => {
 
   it('do not go into it when their bearer falls', async () => {
     for (const weapon of ['staff', 'bow', 'twoHanded'] as const) {
-      const f = await figure('hill', weapon);
+      const f = await figure('dvarg', weapon);
       const mesh = f.object.children[0] as unknown as {
         geometry: { getAttribute(n: string): { array: ArrayLike<number> } };
         skeleton: { palette: Float32Array };

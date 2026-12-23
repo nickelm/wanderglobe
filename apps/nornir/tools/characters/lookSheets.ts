@@ -45,7 +45,7 @@ function outfit(
   key: string,
   weight?: ArmorWeight,
   weapon: WeaponClass | 'none' = 'none',
-  wearer = 'lowland',
+  wearer = 'human',
 ) {
   const style = deriveStyle(SEED, `look/${key}`);
   const stream = rng(SEED, `look/outfit/${key}`);
@@ -208,7 +208,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       BODY_FRAMES.flatMap((f) =>
         ARMOR_WEIGHTS.flatMap((w) =>
           [0, 1].map((k) => ({
-            ...someone('lowland', f, `/${w}${k}`),
+            ...someone('human', f, `/${w}${k}`),
             appearance: undefined,
             build: k,
             equipment: outfit(look, `${w}${k}${f}`, w),
@@ -249,7 +249,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       9,
       [true, false].flatMap((drawn) =>
         ITEM_TYPES.filter((t) => t.weaponClass).map((t) => ({
-          ...someone('lowland', drawn ? ('masculine' as const) : ('feminine' as const)),
+          ...someone('human', drawn ? ('masculine' as const) : ('feminine' as const)),
           appearance: undefined,
           equipment: holding(look, t.id, drawn),
           clip: drawn ? READY[t.weaponClass!] : 'Idle_Loop',
@@ -266,7 +266,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       [true, false].flatMap((drawn) =>
         ITEM_TYPES.filter((t) => !t.weaponClass && (t.offHandClass || t.slot === 'back')).map(
           (t) => ({
-            ...someone('lowland', 'masculine'),
+            ...someone('human', 'masculine'),
             appearance: undefined,
             equipment: holding(look, t.id, drawn),
             clip: drawn && t.offHandClass === 'shield' ? 'Idle_Shield_Loop' : 'Idle_Loop',
@@ -281,7 +281,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
         HARD.map((clip, k) => {
           const frame = BODY_FRAMES[(i + k) % 2];
           return {
-            ...someone('lowland', frame, `/${w}`),
+            ...someone('human', frame, `/${w}`),
             appearance: undefined,
             build: k % 2,
             equipment: outfit(look, `pose/${w}`, w),
@@ -300,7 +300,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       6,
       ARMOR_WEIGHTS.slice(0, 4).flatMap((w) =>
         [0, 1, 2].map((lod) => ({
-          ...someone('lowland', 'feminine'),
+          ...someone('human', 'feminine'),
           appearance: undefined,
           equipment: outfit(look, `lod/${w}`, w),
           lod,

@@ -417,7 +417,7 @@ describe("the body's size", () => {
   const body = (id: string) => playerBody(defaultAppearance(peopleById(id)!));
 
   it('leaves the walk of men alone', () => {
-    const b = body('lowland');
+    const b = body('human');
     expect(b.tuning).toBe(CHARACTER_TUNING);
     expect(b.eye).toBeCloseTo(1.62, 6);
     const rig = rigFor(PROVING_RIG, b);

@@ -27,17 +27,17 @@ const NOON = [52, 215] as const;
 const LOW = [7, 250] as const;
 
 const TOWN: Cast[] = [
-  { people: 'hill', frame: 'masculine', weight: 'plate', weapon: 'oneHanded', drawn: true },
-  { people: 'lowland', frame: 'feminine', weight: 'leather', weapon: 'bow', drawn: true },
-  { people: 'forest', frame: 'masculine', weight: 'cloth', weapon: 'staff', drawn: true },
-  { people: 'river', frame: 'feminine', weight: 'mail', weapon: 'oneHanded' },
+  { people: 'dvarg', frame: 'masculine', weight: 'plate', weapon: 'oneHanded', drawn: true },
+  { people: 'human', frame: 'feminine', weight: 'leather', weapon: 'bow', drawn: true },
+  { people: 'alv', frame: 'masculine', weight: 'cloth', weapon: 'staff', drawn: true },
+  { people: 'vatte', frame: 'feminine', weight: 'mail', weapon: 'oneHanded' },
   { people: 'troll', frame: 'masculine', weight: 'leather', weapon: 'twoHanded', drawn: true },
-  { people: 'forest', frame: 'feminine', weight: 'plate', weapon: 'twoHanded' },
-  { people: 'hill', frame: 'feminine', weight: 'cloth', weapon: 'staff' },
-  { people: 'lowland', frame: 'masculine', weight: 'mail', weapon: 'twoHanded', drawn: true },
-  { people: 'river', frame: 'masculine', weight: 'leather', weapon: 'oneHanded', drawn: true },
+  { people: 'alv', frame: 'feminine', weight: 'plate', weapon: 'twoHanded' },
+  { people: 'dvarg', frame: 'feminine', weight: 'cloth', weapon: 'staff' },
+  { people: 'human', frame: 'masculine', weight: 'mail', weapon: 'twoHanded', drawn: true },
+  { people: 'vatte', frame: 'masculine', weight: 'leather', weapon: 'oneHanded', drawn: true },
 ];
-const BARE: Cast[] = ['hill', 'lowland', 'river', 'forest', 'troll'].flatMap((people) =>
+const BARE: Cast[] = ['dvarg', 'human', 'vatte', 'alv', 'troll'].flatMap((people) =>
   (['feminine', 'masculine'] as const).map((frame) => ({ people, frame, bare: true })),
 );
 
@@ -45,7 +45,7 @@ const BARE: Cast[] = ['hill', 'lowland', 'river', 'forest', 'troll'].flatMap((pe
 const row = (n: number, i: number, step = 1.35) => (i - (n - 1) / 2) * step;
 
 /** The same three walking: each a little further in its stride than the one before. */
-const WALK: Cast[] = ['hill', 'hill', 'hill', 'troll', 'troll', 'troll', 'forest', 'forest'].map(
+const WALK: Cast[] = ['dvarg', 'dvarg', 'dvarg', 'troll', 'troll', 'troll', 'alv', 'alv'].map(
   (people): Cast => ({ people, frame: 'masculine', weight: 'leather', key: `walk/${people}` }),
 );
 
@@ -55,7 +55,7 @@ const HEADS = (n: number, tone: (i: number) => number, key: string): Cast[] =>
     const frame = i % 2 ? 'feminine' : 'masculine';
     const people = PEOPLES[0];
     return {
-      people: 'lowland',
+      people: 'human',
       frame,
       weight: 'cloth',
       key: `${key}/${i}`,
@@ -91,15 +91,15 @@ const headShots = (sky: string, sun: readonly [number, number]): Record<string, 
 /** The plain members of the peoples, both bodies, as a player first meets them. */
 const PLAIN: Cast[] = (
   [
-    ['river', 'feminine', 'forest', 'staff', 'ochre', 9],
-    ['hill', 'masculine', 'watch', 'axe', 'madder', 7],
-    ['lowland', 'feminine', 'road', 'bow', 'moss', 3],
+    ['vatte', 'feminine', 'forest', 'staff', 'ochre', 9],
+    ['dvarg', 'masculine', 'watch', 'axe', 'madder', 7],
+    ['human', 'feminine', 'road', 'bow', 'moss', 3],
     ['troll', 'masculine', 'vest', 'none', 'woad', 3],
-    ['lowland', 'masculine', 'road', 'sword', 'rust', 8],
-    ['forest', 'feminine', 'study', 'staff', 'woad', 10],
-    ['hill', 'feminine', 'field', 'none', 'ochre', 5],
-    ['forest', 'masculine', 'cloak', 'sword', 'pine', 1],
-    ['river', 'masculine', 'road', 'sword', 'plum', 6],
+    ['human', 'masculine', 'road', 'sword', 'rust', 8],
+    ['alv', 'feminine', 'study', 'staff', 'woad', 10],
+    ['dvarg', 'feminine', 'field', 'none', 'ochre', 5],
+    ['alv', 'masculine', 'cloak', 'sword', 'pine', 1],
+    ['vatte', 'masculine', 'road', 'sword', 'plum', 6],
   ] as const
 ).map(([people, frame, set, arms, dye, tone]) => ({
   people,
@@ -111,7 +111,7 @@ const PLAIN: Cast[] = (
 /** Every weight of gear on both bodies, at a run. */
 const RUN: Cast[] = (['cloth', 'leather', 'mail', 'plate'] as const).flatMap((weight, i) =>
   (['masculine', 'feminine'] as const).map((frame): Cast => ({
-    people: 'lowland',
+    people: 'human',
     frame,
     weight,
     weapon: (['staff', 'bow', 'oneHanded', 'twoHanded'] as const)[i],
@@ -169,10 +169,10 @@ const SHOTS: Record<string, Shot> = {
   close: {
     host: 'world',
     cast: [
-      { people: 'lowland', frame: 'masculine', weight: 'plate', weapon: 'oneHanded', drawn: true },
-      { people: 'river', frame: 'feminine', weight: 'leather', weapon: 'twoHanded' },
-      { people: 'forest', frame: 'feminine', weight: 'mail', weapon: 'bow' },
-      { people: 'lowland', frame: 'feminine', weight: 'cloth', weapon: 'staff' },
+      { people: 'human', frame: 'masculine', weight: 'plate', weapon: 'oneHanded', drawn: true },
+      { people: 'vatte', frame: 'feminine', weight: 'leather', weapon: 'twoHanded' },
+      { people: 'alv', frame: 'feminine', weight: 'mail', weapon: 'bow' },
+      { people: 'human', frame: 'feminine', weight: 'cloth', weapon: 'staff' },
     ],
     view: { eye: [-0.4, 1.5, -3.4], at: [0, 1.12, 0], fov: 26, sun: [38, 225] },
     step: 0.85,
@@ -182,7 +182,7 @@ const SHOTS: Record<string, Shot> = {
     cast: [
       { people: 'troll', frame: 'masculine', bare: true, key: 'troll/a' },
       { people: 'troll', frame: 'feminine', weight: 'cloth', key: 'troll/b' },
-      { people: 'lowland', frame: 'masculine', weight: 'leather', weapon: 'oneHanded' },
+      { people: 'human', frame: 'masculine', weight: 'leather', weapon: 'oneHanded' },
     ],
     view: { ...front(2.1, 8, 28), sun: NOON },
     step: 2.1,
@@ -199,7 +199,7 @@ const SHOTS: Record<string, Shot> = {
   },
   effects: {
     host: 'world',
-    cast: TOWN.slice(1, 6).map((c) => ({ ...c, people: 'lowland' })),
+    cast: TOWN.slice(1, 6).map((c) => ({ ...c, people: 'human' })),
     view: { ...front(1.5, 6, 34), sun: NOON },
     effects: true,
   },

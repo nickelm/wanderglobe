@@ -214,7 +214,7 @@ describe('what is fetched', () => {
       f.dispose();
       return [...files(n)].filter((x) => x.startsWith('clips/')).sort();
     };
-    expect(await dressed(await net(), 'hill')).toEqual([
+    expect(await dressed(await net(), 'dvarg')).toEqual([
       'clips/base.glbz',
       'clips/cast.glbz',
       'clips/oneHanded.glbz',

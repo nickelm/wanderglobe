@@ -200,7 +200,7 @@ describe('the character sub-record', () => {
     expect(characterOf(tall.game).appearance).toEqual({ ...appearance, height: 3.2 });
     expect(tall.notes).toEqual(["its character's looks were brought within its people's (height)"]);
     const lost = read({ ...appearance, people: 'gone' });
-    expect(characterOf(lost.game).appearance).toMatchObject({ name: 'Moss', people: 'lowland' });
+    expect(characterOf(lost.game).appearance).toMatchObject({ name: 'Moss', people: 'human' });
     expect(lost.notes).toHaveLength(1);
     const later = read({ ...appearance, version: 3 });
     expect(characterOf(later.game)).toEqual({ ...defaultCharacter(), equipment });
