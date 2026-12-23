@@ -1,8 +1,9 @@
 /**
  * The proving ground's state panel (WP-2.143): what the controller and its body report, a few
  * times a second, in the shell's panel style (dark translucent, white monospaced text, amber for
- * what needs the eye). Speed, the ground's slope over the footprint, whether the body stands, is
- * in the air or was refused and why, the water's depth, the last landing, and the frame's cost.
+ * what needs the eye). Speed, the ground's slope over the footprint, whether the body is on foot,
+ * sliding, in the air or swimming and what refused or turned it, the water's depth, the last
+ * landing, and the frame's cost.
  */
 import type { CharacterController } from '../../game/character/controller';
 
@@ -72,20 +73,24 @@ export class ProvingPanel {
     const s = c.body.slopeAt(c.spot, c.height);
     const slope = s ? `${((Math.atan(s.slope) * 180) / Math.PI).toFixed(1)}°` : '–';
     const r = c.last;
-    const state = !c.onGround
-      ? 'in the air'
-      : r.blocked
-        ? `refused: ${r.blocked}`
-        : r.standing
-          ? 'standing'
-          : 'on the ground';
-    const water = r.water !== null ? `${r.depth.toFixed(2)} m deep` : 'dry';
+    const doing = {
+      grounded: 'on foot',
+      sliding: 'sliding',
+      airborne: 'in the air',
+      swimming: 'swimming',
+    };
+    const state = r.blocked
+      ? `${doing[c.state]}, refused: ${c.stepRefused ? 'step' : r.blocked}`
+      : r.contact
+        ? `${doing[c.state]}, along a ${r.contact.what}`
+        : doing[c.state];
+    const water = r.water !== null ? `${c.waterDepth.toFixed(2)} m deep` : 'dry';
     const f = c.lastFall;
     const fall = f ? `${f.speed.toFixed(1)} m/s (${f.height.toFixed(1)} m)` : '–';
     const lines = [
       `speed   ${c.speed.toFixed(2)} m/s ${c.input.run ? 'run' : 'walk'}`,
       `slope   ${slope}`,
-      `ground  ${state}`,
+      `body    ${state}`,
       `water   ${water}`,
       `landing ${fall}`,
       `feet    ${(c.height - this.base).toFixed(2)} m`,

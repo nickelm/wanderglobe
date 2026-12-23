@@ -79,6 +79,8 @@ export type CombatEvent =
       duration: number;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /** A landing hurt it (D-701); `health` is what is left. */
+  | { type: 'fall'; time: number; id: string; amount: number; health: number }
   | { type: 'heal'; time: number; id: string; target: string; amount: number; health: number }
   | {
       type: 'refused';

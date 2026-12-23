@@ -208,6 +208,8 @@ export interface DebugGuiCallbacks {
   timings(): void;
   /** Shows the last build's checks (WP-2.99, D-501) on the build screen. */
   checks(): void;
+  /** Saves the trouble log as a file of review places (WP-2.122, D-715). */
+  trouble(): void;
   viewChanged(view: ViewGuiParams): void;
   shapeChanged(view: ViewGuiParams): void;
   /** The view mode changed from the panel. */
@@ -284,6 +286,7 @@ export class DebugGui {
     w.add({ clear: () => callbacks.clearCache() }, 'clear').name('Clear world cache');
     w.add({ timings: () => callbacks.timings() }, 'timings').name('Build timings');
     w.add({ checks: () => callbacks.checks() }, 'checks').name('Build checks');
+    w.add({ trouble: () => callbacks.trouble() }, 'trouble').name('Save trouble log');
     w.add(world, 'resolution', [...RESOLUTIONS])
       .name('Tectonic cells per face')
       .onFinishChange(regen);

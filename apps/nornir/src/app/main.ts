@@ -41,7 +41,6 @@ import {
   Vec3d,
 } from '@nickelm/wanderglobe/core';
 import type { WorldCalendar, OrbitParams, WorldTime } from '@nickelm/wanderglobe/core';
-import { LayeredGround } from '@nickelm/wanderglobe/edits';
 import type { HeightService } from '@nickelm/wanderglobe/edits';
 import {
   describeAdapter,
@@ -155,8 +154,17 @@ import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
-import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '@nickelm/wanderglobe/reference';
+import {
+  EYE_REF,
+  Walker,
+  WalkerFigure,
+  WALKER_INSET,
+  WALKER_RIG,
+} from '@nickelm/wanderglobe/reference';
 import { CharacterController } from '../game/character/controller';
+import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/character/trouble';
+import { downloadJson, troubleReview } from './troubleReport';
+import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
 import { onPageClose } from './pageClose';
 
@@ -166,10 +174,11 @@ declare global {
   }
 }
 
-/** A save's clock and heading, restored on entering the walk. */
+/** A save's clock, heading and feet (m over the sea), restored on entering the walk. */
 interface SavedPlace {
   heading: number;
   time: WorldTime;
+  feet: number;
 }
 
 /** Where the walk starts once the terrain is ready: a URL's spot, or a save's place. */
@@ -449,6 +458,7 @@ async function main(): Promise<void> {
   audio.attach();
   globe.lightning.onThunder = (e) => {
     if (viewParams.mode !== 'map') audio.thunder(e);
+    walk.events?.thunder(e);
   };
   const map = engine.createMap();
   map.setFaceSeed(worldParams.seed);
@@ -461,25 +471,23 @@ async function main(): Promise<void> {
 
   // ---- The walker, its figure and the cameras
   // The engine's walker and figure, moved by the game's controller on the engine's body (WP-2.115).
-  const walker = new Walker(radius, (ground) => new CharacterController(radius, ground));
+  // Its ground is the world queries' (WP-2.122): the drawn surface, the tunnels, the water.
+  const walk = new WalkGround(globe, WALKER_INSET);
+  const walker = new Walker(radius, () => new CharacterController(radius, walk.ground));
+  walker.body.obstacles = globe.obstacles;
+  walk.follow(walker.body);
+  /** Where the ground troubles the walk, in development builds (D-715). */
+  let trouble: TroubleLog | null = null;
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
   figure.group.visible = false;
   globe.actors.add(figure.group);
   globe.chase.rig = WALKER_RIG;
   globe.chase.stickyLook = true;
-  /** The one height function for the walker: the drawn surface, else the height service. */
+  /** The one height function away from the drawn tiles: the benchmark's and a save's from the map. */
   let heights: HeightService | null = null;
   // The edits' debug view (WP-2.91, `?debug=edits`): round the eye, once a world's roads are aligned.
   const editsDebugWanted = query.get('debug') === 'edits';
   let editsView: EditsDebugView | null = null;
-  walker.groundAt = (d) => {
-    const drawn = globe.terrainReady ? globe.terrain.displaySurfaceAt(d) : null;
-    if (drawn !== null) return drawn;
-    return heights
-      ? Math.max(0, heights.height(d)) * globe.terrain.exaggerationUniform.value
-      : null;
-  };
-  walker.waterAt = (d) => (globe.terrainReady ? (globe.terrain.groundAt(d)?.water ?? null) : null);
   // The input layer (P-019, WP-2.20): keys and the mouse as an intent the frame loop samples.
   const input = new InputManager({
     window,
@@ -544,7 +552,7 @@ async function main(): Promise<void> {
     viewParams.mode = mode;
     if (mode === 'map') {
       // The place left behind, for a save made from the map.
-      lastPlace = { dir: walker.spot.clone(), heading: walker.heading };
+      lastPlace = walkerPlace();
       // The view the map marks (WP-2.88): the free camera's or the character's.
       mapFrom = was === 'fly' || was === 'walk' ? was : null;
       const here = viewOnMap();
@@ -653,7 +661,7 @@ async function main(): Promise<void> {
    * Enters the walk at `dir`: the clock set to the chosen local hour there, or to a save's
    * world time and heading (`at`), the weather ready.
    */
-  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number) => {
+  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
     const lon = Math.atan2(dir.x, dir.z);
     gameTime =
       at?.time ??
@@ -667,7 +675,8 @@ async function main(): Promise<void> {
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    walker.setPlace(dir, at?.heading ?? heading ?? 0);
+    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet);
+    walk.events?.jump(gameTime, eventPlace());
     walked = true;
     setMode('walk');
     globe.resetAtmosphere();
@@ -680,7 +689,22 @@ async function main(): Promise<void> {
     null;
   /** Whether this world has been walked, and where the walk was left for the map. */
   let walked = false;
-  let lastPlace: { dir: Vec3d; heading: number } | null = null;
+  let lastPlace: { dir: Vec3d; heading: number; feet: number } | null = null;
+  const walkerPlace = () => ({
+    dir: walker.spot.clone(),
+    heading: walker.heading,
+    feet: walker.body.height,
+  });
+  /** Puts the character down once the ground there is ready (WP-2.122); the log starts over. */
+  const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number) => {
+    walk.put(walker, dir, heading, feet);
+    trouble?.reset();
+  };
+  /** Where the world's events are watched from: the character's eyes. */
+  const eventPlace = () => ({
+    dir: walker.spot,
+    height: Math.max(0, walker.body.height) + EYE_REF,
+  });
   /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
   let mapFrom: 'fly' | 'walk' | null = null;
   /**
@@ -707,11 +731,10 @@ async function main(): Promise<void> {
     return `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
   };
   /** Where the character stands now: the walker, the free camera's ground, or the walk left. */
-  const currentPlace = (): { dir: Vec3d; heading: number } | null => {
+  const currentPlace = (): { dir: Vec3d; heading: number; feet: number } | null => {
     if (!walked || !shown) return null;
     // The free camera leaves the character where it stands.
-    if (viewParams.mode !== 'map') return { dir: walker.spot.clone(), heading: walker.heading };
-    return lastPlace;
+    return viewParams.mode !== 'map' ? walkerPlace() : lastPlace;
   };
   const defaultSaveName = (dir: Readonly<Vec3d>) =>
     `World ${worldParams.seed}, ${formatLocalDate(gameTime, Math.atan2(dir.x, dir.z), orbitParams, calendar)}`;
@@ -761,8 +784,8 @@ async function main(): Promise<void> {
     const place = currentPlace();
     if (!place || !shown) return null;
     const dir = place.dir.clone().normalize();
-    const ground = heights ? Math.max(0, heights.height(dir)) : 0;
-    const position = dir.clone().scale(radius + ground);
+    // The feet, so a tunnel's floor, a deck and the water's depth come back (WP-2.122).
+    const position = dir.clone().scale(radius + place.feet);
     const label = name || currentSave?.name || defaultSaveName(dir);
     const now = Date.now() / 1000;
     const rec: SaveRecord = {
@@ -810,8 +833,13 @@ async function main(): Promise<void> {
     }
     const sv = read.save;
     if (read.notes.length) console.info(`Save “${sv.name}”: ${read.notes.join('; ')}.`);
-    const dir = new Vec3d(...sv.character.position).normalize();
-    const at: SavedPlace = { heading: sv.character.heading, time: sv.worldTime };
+    const position = new Vec3d(...sv.character.position);
+    const at: SavedPlace = {
+      heading: sv.character.heading,
+      time: sv.worldTime,
+      feet: position.length() - radius,
+    };
+    const dir = position.normalize();
     start.setWeather(sv.weather);
     const key = saveWorldKey(sv);
     if (shown?.key === key && globe.terrainReady) {
@@ -886,6 +914,7 @@ async function main(): Promise<void> {
   /** Sets the world clock (a key, a slider or a jump): the sky and weather catch up at once. */
   const jumpTime = (t: WorldTime) => {
     gameTime = t;
+    walk.events?.jump(t, eventPlace());
     globe.resetAtmosphere();
     showClock();
     if (help.hidden) notify(clockText());
@@ -950,6 +979,13 @@ async function main(): Promise<void> {
   /** `?goto=` once the world is ready; the summit and the landforms once they are checked. */
   const jumpPending = () => {
     if (!pendingGoto) return;
+    // `body:lat,lon,heading,feet`: the character itself, as the trouble log writes it (D-715).
+    const body = parseBodyGoto(pendingGoto);
+    if (body) {
+      pendingGoto = null;
+      enterWalk(body.spot, undefined, body.heading, body.feet);
+      return;
+    }
     const p = resolveGoto(pendingGoto, places);
     const sight = (k: string) => SIGHT_KINDS.some((x) => k.toLowerCase().startsWith(x));
     if (sightsPending && (!p || SIGHT_KINDS.includes(p.kind) || sight(pendingGoto))) return;
@@ -1052,6 +1088,8 @@ async function main(): Promise<void> {
     const resolution = worldParams.resolution;
     globe.terrainReady = false;
     heights = null;
+    walk.close();
+    trouble = null;
     picked = null;
     start.setSpot(null, false);
     if (viewParams.mode !== 'map') setMode('map');
@@ -1094,14 +1132,14 @@ async function main(): Promise<void> {
     };
     /**
      * The shell's part of showing a world, after the engine has shown it in the view and the map
-     * (`showWorld`): the walker on the layered ground over the one height function, the edits'
+     * (`showWorld`): the walker's ground, queries and events (`WalkGround`), the edits'
      * debug view, the governor's warm-up, the places and stations, the old world let go, the
      * start screen, and a pending walk or `?goto=`.
      */
     const showGlobal = (w: OpenedWorld, s: ShownWorld) => {
       const old = globalWorld;
       const oldSynth = synth;
-      const { params, alignments, edits } = w;
+      const { params, alignments } = w;
       synth = w.synth;
       benchWorld = {
         graph: w.graphWorld.graph,
@@ -1109,10 +1147,31 @@ async function main(): Promise<void> {
         height: (d) => heights?.height(d) ?? 0,
       };
       heights = s.heights;
-      // The walker on the layered ground over its surface, its center kept off the walls.
-      const ground = new LayeredGround(edits.layers, (d) => walker.groundAt(d), WALKER_INSET);
-      walker.layersAt = edits.layers.empty ? null : (d, feet, reach) => ground.at(d, feet, reach);
-      walker.aboveAt = edits.layers.empty ? null : (d, feet) => ground.above(d, feet);
+      // The world's queries and events, and the character's ground from them.
+      walk.open(
+        w,
+        {
+          orbit: orbitParams,
+          calendar,
+          weather: (d, t) => {
+            const v = weatherFeed.update(t);
+            return v?.ready ? v.report(d, t) : null;
+          },
+        },
+        (d) => (heights ? heights.height(d) * globe.terrain.exaggerationUniform.value : null),
+      );
+      trouble = null;
+      if (dev) {
+        trouble = new TroubleLog(troubleGround(walk.query!, walker.body));
+        trouble.onNew = (t) => {
+          console.info(`[trouble] ${t.kind}: ${t.note}; ?goto=${bodyGoto(t)}`);
+          notice(`Trouble: ${t.kind}, ${t.note}`);
+        };
+        walk.events!.on('phase', (e) => console.info(`[events] ${e.phase}`));
+        walk.events!.on('weather', (e) =>
+          console.info(`[events] ${e.kind} ${e.strength.toFixed(2)}`),
+        );
+      }
       editsView?.dispose();
       editsView =
         editsDebugWanted && alignments
@@ -1248,6 +1307,15 @@ async function main(): Promise<void> {
     checks: () => {
       if (lastChecks) buildScreen.report(lastChecks.title, lastChecks.text);
       else gui.status.generation = 'no build checked yet (?checks=0, or still running)';
+    },
+    trouble: () => {
+      if (!trouble?.entries.length) {
+        gui.status.generation = 'no trouble logged in this world yet';
+        return;
+      }
+      const seed = worldParams.seed;
+      const date = new Date().toISOString().slice(0, 10);
+      downloadJson(`trouble-${seed}.json`, troubleReview(seed, trouble.entries, date));
     },
     viewChanged: (v) => {
       storeFollow(v.cameraFollow);
@@ -1532,6 +1600,7 @@ async function main(): Promise<void> {
       globe,
       map,
       walker,
+      walk,
       weatherFeed,
       renderScale,
       governor,
@@ -1716,8 +1785,15 @@ async function main(): Promise<void> {
     // The input layer's intent: the free camera and the map keys in any view, movement and the
     // mouse in the walk.
     const intent = input.sample(
-      viewParams.mode === 'walk' ? 'ground' : viewParams.mode === 'fly' ? 'freeCamera' : 'ui',
+      viewParams.mode === 'walk'
+        ? walker.body.swimming
+          ? 'swim'
+          : 'ground'
+        : viewParams.mode === 'fly'
+          ? 'freeCamera'
+          : 'ui',
     );
+    if (viewParams.mode !== 'map') walk.events?.update(gameTime, eventPlace());
     if (intent.pressed.has('freeCamera') && globe.terrainReady) {
       if (viewParams.mode === 'walk') setMode('fly');
       else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
@@ -1733,7 +1809,7 @@ async function main(): Promise<void> {
         const ev = free.apply(intent, radPerPixel(), dt);
         if (ev.teleport) {
           // On the highest floor under the camera: a tunnel's from inside its bore.
-          walker.setPlace(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
+          putWalker(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
           walker.update(0, globe.chase.target);
           teleported = true;
         }
@@ -1766,12 +1842,24 @@ async function main(): Promise<void> {
             : 'Camera snapback on: it swings back behind as you move',
         );
       }
-      for (let n = walkSteps.advance(dt); n > 0; n--) walker.step(walkSteps.dt);
+      if (walk.waiting(walker, now / 1000)) walkSteps.reset();
+      else
+        for (let n = walkSteps.advance(dt); n > 0; n--) {
+          walker.step(walkSteps.dt);
+          trouble?.watch(walker.body, walkSteps.dt, gameTime);
+        }
       walker.pose(walkSteps.alpha, globe.chase.target);
     }
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => {
         figure.place(walker, eye);
+        // A swimmer at sea hangs in the water; the walker's figure stands on the sea's level.
+        const under = walker.renderGround;
+        if (under < 0) {
+          const up = walker.renderSpot;
+          const p = figure.group.position;
+          p.set(p.x + up.x * under, p.y + up.y * under, p.z + up.z * under);
+        }
         editsView?.update(eye, now);
       };
     } else globe.beforeDraw = null;

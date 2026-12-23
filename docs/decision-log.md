@@ -5594,11 +5594,13 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.137 and accept your recommendations"). Holds as recommended.
 
-### D-822 · 2026-12-21 · holds · The 0.4 m rise until WP-2.122
+### D-822 · 2026-12-21 · superseded · The 0.4 m rise until WP-2.122
 
 **Question** (WP-2.143, open question (a)). On the proving ground the 0.4 m rise is stepped at a run but refused at a walk, because the sweep's reach grows with the step's length. **Recommendation.** Keep it until WP-2.122 rules on the step (D-700).
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.143 and accept your recommendations"). Holds as recommended.
+
+**Superseded** 2026-12-22 by D-948: WP-2.122 rules on the step, 0.35 m at every speed.
 
 ### D-823 · 2026-12-21 · holds · Wading by the depth over the bed
 
@@ -6091,3 +6093,57 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.119). WP-2.119 adds `src/world/placement/`, `structures/` and `obstacles/` and the tool `tools/obstacles.preview.ts`. **Recommendation.** Name them in the repository structure and the table of commands.
 
 **Decided** 2026-12-22 (Niklas: "Signing off. Looking good. Your recommendations are good. Let's push to main with what you have."). Holds as recommended.
+
+### D-942 · 2026-12-22 · holds · Jump lifts a swimmer out over an edge
+
+**Question** (WP-2.122). The build order gives only the slope rule for leaving the water, and a sheer rim then holds a swimmer for good. Jump lifts it onto an edge within 1 m and up to 0.4 m over the water. **Recommendation.** Keep.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-943 · 2026-12-22 · holds · A move that a slope or a wall refuses goes on along it
+
+**Question** (WP-2.122). A refused move could stop the body or carry it along what refused it. It goes on along the slope or the wall, as along a trunk, and stops only head on. **Recommendation.** Keep.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-944 · 2026-12-22 · holds · Ground level under the feet holds at an edge
+
+**Question** (WP-2.122). Read plainly, a gradient of 46° over the footprint slides a body off every ledge and away from every wall's foot. Ground that is level under the feet holds instead. **Recommendation.** Keep.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-945 · 2026-12-22 · holds · The slide's friction is 0.6, to be judged on the phone
+
+**Question** (WP-2.122). D-700 and P-048 do not give the slide's friction. At 0.6 a slide gains 2.4 m/s² at 43° and 4.7 m/s² at 55°. **Recommendation.** Start at 0.6 and judge it on the phone.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-946 · 2026-12-22 · holds · The slide's cap of 8 m/s is measured along the slope
+
+**Question** (WP-2.122). The cap could be read along the slope or across the map. **Recommendation.** Along the slope.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-947 · 2026-12-22 · holds · Tobler's factor slows the run only
+
+**Question** (WP-2.122). Uphill the run slows by Tobler's factor. Does the walk of 2.5 m/s slow too? **Recommendation.** The run only; the walk keeps its speed.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-948 · 2026-12-22 · holds · The 0.4 m rise is refused at every speed
+
+**Question** (WP-2.122). D-822 kept the 0.4 m rise, stepped at a run and refused at a walk, until WP-2.122 ruled on the step. The step is now 0.35 m at every speed. **Recommendation.** Keep, and close D-822.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-949 · 2026-12-22 · holds · The wolves' chase is played before its speeds change
+
+**Question** (WP-2.122). The player now runs at 9 m/s and a wolf at 11 (D-090), so a pack needs about 13 s to bite a player who runs from 16 m; it closed at 5.5 m/s before and closes at 2 now. **Recommendation.** Play it before changing either speed.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.
+
+### D-950 · 2026-12-22 · holds · A fall is no fight
+
+**Question** (WP-2.122). A fall costs health through the combat's numbers. Does it start a fight, or keep one going? **Recommendation.** Neither, and saving stays allowed.
+
+**Decided** 2026-12-22 (Niklas: "Your recommendations sound good to me though"). Holds as recommended.

@@ -1,13 +1,23 @@
 /**
  * The proving ground (WP-2.143, D-813): its ground answers the engine's `BodyGround` at known
- * heights, and Nornir's character controller, with today's `CHARACTER_TUNING`, climbs the
- * ramps up to its limit, steps the low rises and not the high ones, falls from the ledges at the
- * speed of a free fall, and walks into the pool and onto its bed, the depth reported.
+ * heights, and Nornir's character controller (WP-2.122) climbs the ramps up to its limit, holds on
+ * the 46° one and slides off the 55° one, steps the low rises and not the high ones, pays for the
+ * higher ledges, swims the pool and leaves it by the beach and over the rim, and is stopped by the
+ * trunks, the boulders and the dummies, which hide it too.
  */
 import { describe, expect, it } from 'vitest';
 import { PLANET_RADIUS, Vec3d } from '@nickelm/wanderglobe/core';
-import { CHARACTER_TUNING, CharacterController } from '../src/game/character/controller';
-import { parseLayout, PROVING_LAYOUT, ProvingGround, rampRun } from '../src/game/proving';
+import { CHARACTER_TUNING, CharacterController, fallHarm } from '../src/game/character/controller';
+import { Combat } from '../src/game/combat';
+import {
+  addProvingDummies,
+  parseLayout,
+  PROVING_LAYOUT,
+  ProvingGround,
+  provingObstacles,
+  provingSight,
+  rampRun,
+} from '../src/game/proving';
 import type { BoxPiece, LedgePiece, PoolPiece, RampPiece } from '../src/game/proving';
 
 const DT = 1 / 120;
@@ -131,48 +141,54 @@ function stepUp(label: string, run: boolean) {
   return { on, blocked, stop: +(ground.local(c.spot).x - face).toFixed(3) };
 }
 
-describe("the character controller on the proving ground, today's tuning", () => {
-  it('climbs the 20°, 30°, 40° and 46° ramps and is refused at the 55° one', () => {
-    const limit = (Math.atan(CHARACTER_TUNING.maxSlope) * 180) / Math.PI;
-    expect(limit).toBeCloseTo(50, 6);
+describe('the character controller on the proving ground', () => {
+  it('climbs the 20°, 30° and 40° ramps and is refused at the 46° and 55° ones', () => {
     const out: Record<string, unknown> = {};
     for (const label of ['20°', '30°', '40°', '46°', '55°']) {
       for (const run of [true, false]) {
         const m = climb(label, run);
         out[`${label} ${run ? 'run' : 'walk'}`] = m;
-        if (label === '55°') {
+        if (label === '46°' || label === '55°') {
           // Stopped at the foot: no higher than a step up the slope.
           expect(m.top).toBeLessThan(CHARACTER_TUNING.stepHeight + 0.01);
           expect(m.blocked).toBe('slope');
-        } else {
-          expect(m.top).toBeCloseTo(ramp(label).rise, 6);
-        }
+        } else expect(m.top).toBeCloseTo(ramp(label).rise, 6);
       }
     }
     console.info('ramps', JSON.stringify(out));
   });
 
-  it('steps the 0.2 and 0.3 m rises, the 0.4 m one at a run only, and none of 0.5 m and over', () => {
+  it('stands on the 46° ramp and slides down the 55° one to its foot', () => {
+    const on = (label: string) => {
+      const r = ramp(label);
+      return character(r.x, r.y + rampRun(r) * 0.75, 0);
+    };
+    const c = on('46°');
+    go(c, 2);
+    expect(c.state).toBe('grounded');
+    expect(c.height - E).toBeCloseTo(3, 3);
+    const d = on('55°');
+    const states = new Set<string>();
+    go(d, 3, () => states.add(d.state));
+    expect(states.has('sliding')).toBe(true);
+    expect(d.state).toBe('grounded');
+    expect(d.height).toBeCloseTo(E, 1);
+    expect(d.lastFall === null || fallHarm(d.lastFall) === 0).toBe(true);
+  });
+
+  it('steps the 0.2 and 0.3 m rises and none of 0.4 m and over, at any speed', () => {
     const out: Record<string, unknown> = {};
     for (const label of ['0.2 m', '0.3 m', '0.4 m', '0.5 m', '0.6 m', '0.7 m', '0.8 m']) {
       for (const run of [true, false]) {
         const m = stepUp(label, run);
         out[`${label} ${run ? 'run' : 'walk'}`] = m;
-        const h = box(label).height;
-        if (h <= CHARACTER_TUNING.stepHeight) expect(m.on).toBe(true);
-        // Over the step but within the sweep's reach, step + move × climb: a run's longer move
-        // per step reaches 0.40 m (0.35 + 5.5 m/s / 120 × tan 50° = 0.405 m), a walk's does not.
-        if (h === 0.4) expect(m.on).toBe(run);
-        if (h >= 0.5) {
-          expect(m.on).toBe(false);
-          expect(['wall', 'slope']).toContain(m.blocked);
-        }
+        expect(m.on, label).toBe(box(label).height <= CHARACTER_TUNING.stepHeight);
       }
     }
     console.info('rises', JSON.stringify(out));
   });
 
-  it('falls from the 3, 6 and 12 m ledges at the speed of a free fall', () => {
+  it('falls from the 3, 6 and 12 m ledges at the speed of a free fall, and pays for 6 and 12', () => {
     const out: Record<string, unknown> = {};
     for (const l of ledges) {
       // From the platform's middle, running off its front (heading).
@@ -181,7 +197,9 @@ describe("the character controller on the proving ground, today's tuning", () =>
       c.input.forward = 1;
       go(c, 4);
       const f = c.lastFall!;
-      out[l.label!] = { speed: f.speed, height: f.height, depth: f.depth };
+      out[l.label!] = { speed: f.speed, height: f.height, harm: fallHarm(f) };
+      // Linear in the height from 5 to 22 m.
+      expect(fallHarm(f)).toBeCloseTo(Math.max(0, (l.height - 5) / 17), 1);
       expect(c.onGround).toBe(true);
       expect(c.height).toBeCloseTo(E, 9);
       // v = √(2gh), to within a step's worth of the integration.
@@ -192,38 +210,108 @@ describe("the character controller on the proving ground, today's tuning", () =>
     console.info('ledges', JSON.stringify(out));
   });
 
-  it('walks into the pool down its beach, onto the 2 m bed, and out again', () => {
+  it('swims the pool from its beach and climbs out up the beach again', () => {
     const west = pool.x - pool.length / 2;
     const c = character(west - 3, pool.y, Math.PI / 2);
     c.input.forward = 1;
     let deepest = 0;
-    let wet = 0;
-    go(c, 3, () => {
-      deepest = Math.max(deepest, c.last.depth);
-      if (c.last.water !== null) wet++;
+    go(c, 4, () => {
+      deepest = Math.max(deepest, c.waterDepth);
     });
-    expect(wet).toBeGreaterThan(0);
+    expect(c.state).toBe('swimming');
     expect(c.last.water).toBe(E);
     expect(deepest).toBeCloseTo(pool.depth, 6);
-    expect(c.height).toBeCloseTo(E - pool.depth, 6);
-    // Turn round and walk back up the beach onto dry ground.
+    expect(c.height).toBeCloseTo(E - CHARACTER_TUNING.swimDepth, 6);
+    // Turn round and swim back up the beach onto dry ground, never held.
     c.turn(Math.PI);
-    go(c, 5);
-    expect(c.last.water).toBeNull();
+    let held = 0;
+    go(c, 6, () => {
+      if (c.last.blocked) held++;
+    });
+    expect(held).toBe(0);
+    expect(c.state).toBe('grounded');
+    expect(c.waterDepth).toBe(0);
     expect(c.height).toBeCloseTo(E, 6);
     expect(ground.local(c.spot).x).toBeLessThan(west);
-    console.info('pool walk', JSON.stringify({ deepest, wetSteps: wet }));
   });
 
-  it('falls into the deep end from its rim, the landing in 2 m of water', () => {
+  it('is caught by the deep end, held by its walls and jumps out over the rim', () => {
+    const rim = pool.y - pool.width / 2;
     const c = character(pool.x + 5, pool.y + pool.width / 2 + 2, Math.PI);
     c.input.forward = 1;
-    go(c, 2);
+    let shown = false;
+    go(c, 6, () => {
+      shown = c.atEdge;
+    });
     const f = c.lastFall!;
-    expect(f.depth).toBeCloseTo(pool.depth, 6);
-    expect(f.speed).toBeGreaterThan(Math.sqrt(2 * g * pool.depth) * 0.97);
-    expect(c.last.depth).toBeCloseTo(pool.depth, 6);
-    console.info('pool fall', JSON.stringify(f));
+    expect(f.depth).toBeCloseTo(CHARACTER_TUNING.swimDepth, 6);
+    expect(fallHarm({ ...f, speed: 30 })).toBe(0);
+    // Across the pool, against the far wall.
+    expect(c.state).toBe('swimming');
+    expect(ground.local(c.spot).y).toBeGreaterThan(rim - 0.01);
+    expect(shown).toBe(true);
+    c.input.jump = true;
+    go(c, 1.5);
+    expect(c.state).toBe('grounded');
+    expect(c.height).toBeCloseTo(E, 6);
+    expect(ground.local(c.spot).y).toBeLessThan(rim);
+  });
+
+  it('is stopped by trunks, boulders and standing dummies, and goes round them', () => {
+    let down = false;
+    const field = provingObstacles(ground, () => !down);
+    const meet = (x: number, y: number, off: number) => {
+      const c = character(x + off, y - 5, 0);
+      c.obstacles = field;
+      c.input.forward = 1;
+      let what: string | null = null;
+      go(c, 1.5, () => {
+        what ??= c.last.contact?.what ?? null;
+      });
+      return { what, y: ground.local(c.spot).y - y };
+    };
+    for (const p of pieces) {
+      if (p.kind !== 'trunk' && p.kind !== 'boulder' && p.kind !== 'dummy') continue;
+      const what = { trunk: 'tree', boulder: 'rock', dummy: 'dummy' }[p.kind];
+      const r = p.kind === 'dummy' ? 0.35 : p.radius;
+      const head = meet(p.x, p.y, 0);
+      expect(head.what).toBe(what);
+      // The disc stops a body's radius off; a hair to one side it slides round.
+      if (head.y < 0) expect(head.y).toBeGreaterThan(-r - 0.36);
+      const by = meet(p.x, p.y, 0.7 * r);
+      expect(by.what).toBe(what);
+      expect(by.y).toBeGreaterThan(1);
+    }
+    // A fallen dummy is walked over.
+    down = true;
+    for (let k = 0; k < 40; k++) field.update();
+    const dummy = pieces.find((p) => p.kind === 'dummy')!;
+    expect(meet(dummy.x, dummy.y, 0).what).toBeNull();
+  });
+
+  it('is hidden by a trunk and a boulder, not by a dummy, and seen as it swims', () => {
+    const combat = new Combat({ seed: 1, attempt: 1 });
+    const field = provingObstacles(ground);
+    const sight = provingSight(ground, field);
+    const me = combat.add(combat.playerSpec());
+    const [other] = addProvingDummies(ground, combat).map((d) => combat.get(d.spec.id));
+    const sees = (x: number, y: number, ox: number, oy: number) => {
+      const put = (id: string, px: number, py: number) => {
+        const z = ground.waterAt(px, py) === null ? ground.groundAt(px, py)! : -1.1;
+        combat.pose(id, ground.point(px, py, z), 0);
+      };
+      put('player', x, y);
+      put(other.id, ox, oy);
+      return sight(other, me);
+    };
+    const trunk = pieces.find((p) => p.kind === 'trunk')!;
+    const rock = pieces.find((p) => p.kind === 'boulder')!;
+    expect(sees(trunk.x, trunk.y - 4, trunk.x, trunk.y + 4)).toBe(false);
+    expect(sees(trunk.x + 1, trunk.y - 4, trunk.x + 1, trunk.y + 4)).toBe(true);
+    expect(sees(rock.x, rock.y - 4, rock.x, rock.y + 4)).toBe(false);
+    // Past the other two dummies, and across the pool.
+    expect(sees(0, -26, 0, -34)).toBe(true);
+    expect(sees(pool.x + 5, pool.y, pool.x + 5, pool.y + 12)).toBe(true);
   });
 
   it('jumps against the 3 m wall without getting over it, and onto the 1.2 m block', () => {

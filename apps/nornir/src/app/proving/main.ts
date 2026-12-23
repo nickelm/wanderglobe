@@ -24,6 +24,10 @@
  * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
  * are refuges. R puts the packs back at the den with the character at the start.
  *
+ * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
+ * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
+ * and left by its beach or, at its rim, with the jump.
+ *
  * Saving (WP-2.130, `session.ts`): the panel's _Save_ and _Load_ buttons (and Ctrl S) write and
  * read the attempt's one slot; a save in a fight is refused with the reason where the fight's
  * refusals show; the game saves itself every 60 s of play, at the end of a fight survived and at
@@ -50,6 +54,7 @@ import {
   showFatalError,
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
+import type { CharacterController } from '../../game/character/controller';
 import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
@@ -70,13 +75,20 @@ import { ProvingSaves } from './saves';
 import { ProvingSession } from './session';
 
 const HELP_KEYS =
-  'W S move · A D sidestep · Q E turn · Space jump · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
+  'W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH =
-  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select';
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a wolf to select · Jump leaves the water at an edge';
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
+
+/** How far the figure leans about its feet: back in a slide, forward as it swims (rad). */
+function bodyLean(c: CharacterController): number {
+  if (c.sliding) return -0.45 * Math.sign(c.velocity.forward || 1);
+  if (c.swimming) return 0.5 * Math.min(1, Math.max(0, c.velocity.forward) / 2);
+  return 0;
+}
 
 async function start(): Promise<void> {
   const query = new URLSearchParams(location.search);
@@ -161,6 +173,8 @@ async function start(): Promise<void> {
     { seed: number('seed', 1983), attempt: number('attempt', 1), touch: touchOn },
     reset,
   );
+  player.controller.obstacles = fight.obstacles;
+  player.onLand = (fall) => fight!.land(fall);
   scene.scene.add(fight.view.group);
   scene.extras.push(fight.view);
 
@@ -169,7 +183,7 @@ async function start(): Promise<void> {
   const wolves = new ProvingWolves(
     ground,
     fight.combat,
-    { seed: number('seed', 1983), attempt: number('attempt', 1) },
+    { seed: number('seed', 1983), attempt: number('attempt', 1), obstacles: fight.obstacles },
     () => new BlockyWolf(),
   );
   fight.wolves = wolves;
@@ -261,7 +275,8 @@ async function start(): Promise<void> {
         const p = save.proving;
         cameras.attach();
         input.rightButtonOnly = false;
-        player.place(p.x, p.y, p.heading);
+        // On what it stood on, a boulder's top too; a save in the air comes down under it.
+        player.place(p.x, p.y, p.heading, p.feet + 0.01);
         chase.resetView();
         chase.reset();
         fight!.revive();
@@ -330,7 +345,7 @@ async function start(): Promise<void> {
   });
   /** The free camera's line (speed, place, collision) and the toggles' notices. */
   const line = document.createElement('div');
-  line.className = 'pg-line';
+  line.className = touchOn ? 'pg-line pg-line-touch' : 'pg-line';
   line.hidden = true;
   document.body.appendChild(line);
   let noticeUntil = 0;
@@ -370,6 +385,8 @@ async function start(): Promise<void> {
 
   let last = performance.now();
   let saveShownAt = -Infinity;
+  /** The figure's lean in a slide and in the water, eased. */
+  let lean = 0;
   /**
    * The page's clock against real time: the browser tools slow it to catch a wind-up (`?dev`), or
    * stop it (`?timescale=0`) to read a loaded game before a frame has moved it on.
@@ -382,7 +399,9 @@ async function start(): Promise<void> {
     last = now;
     if (real > 0) fps += (1 / real - fps) * Math.min(1, real * 2);
     const c = player.controller;
-    const intent = input.sample(cameras.detached ? 'freeCamera' : c.onGround ? 'ground' : 'air');
+    const intent = input.sample(
+      cameras.detached ? 'freeCamera' : c.swimming ? 'swim' : c.onGround ? 'ground' : 'air',
+    );
     const t = touch.take();
     if (t.reset) reset();
     if (intent.pressed.has('freeCamera') && cameras.mode !== 'returning') {
@@ -427,6 +446,10 @@ async function start(): Promise<void> {
       fight.frame(dt, player, new Set(), []);
     }
     player.advance(dt);
+    // The way out of the pool over its rim, told where it is open.
+    if (c.swimming && c.atEdge)
+      notice(touchOn ? 'Jump: out over the edge' : 'Space: out over the edge', now);
+    lean += (bodyLean(c) - lean) * Math.min(1, dt * 8);
     // The autosave, and the saves at a fight survived and at the fall (WP-2.130).
     if (session) void session.frame(dt);
     player.pose(chase.target);
@@ -465,7 +488,7 @@ async function start(): Promise<void> {
       heading: player.renderHeading,
       walked: c.walked,
       speed: c.speed,
-      lean: fight.view.playerPose,
+      lean: fight.view.playerPose + lean,
     });
     fight.drawHud(view.eye);
     const pack = wolves.rules.all.filter((w) => !w.removed);
@@ -490,6 +513,7 @@ async function start(): Promise<void> {
   if (query.has('dev'))
     (window as unknown as Record<string, unknown>).proving = {
       ground,
+      scene,
       player,
       chase,
       cameras,

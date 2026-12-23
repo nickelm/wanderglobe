@@ -228,6 +228,10 @@ export class FightView implements SceneExtra {
           }
           break;
         }
+        case 'fall':
+          // Doubled up over the landing.
+          if (e.id === playerId) this.playerLean.v += LUNGE;
+          break;
         case 'death':
           if (e.id === playerId) this.playerWindup = null;
           else {
