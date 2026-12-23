@@ -1,6 +1,7 @@
 /** The troll as the import and the manifest take it (P-051). */
 import { join } from 'node:path';
-import type { SkinnedMesh, TextureSet } from '../../../src/game/character/manifest';
+import type { TextureSet } from '../../../src/game/character/manifest';
+import type { SkinnedRecord } from '../files';
 import { peopleById } from '../../../src/game/character/peoples';
 import type { BodyFrame } from '../../../src/game/character/peoples';
 import type { Part } from '../../../src/game/items';
@@ -55,7 +56,7 @@ export const TROLL_VEST: Omit<Part, 'channels'> = {
 export interface Troll {
   images: Images;
   meshes: NamedMesh[];
-  records: SkinnedMesh[];
+  records: SkinnedRecord[];
 }
 
 /** The troll's one frame. */
@@ -65,7 +66,7 @@ export const TROLL_FRAME: BodyFrame = 'masculine';
 export async function makeTroll(
   rig: Rig,
   eyes: MeshData,
-  eyesSource: SkinnedMesh['source'],
+  eyesSource: SkinnedRecord['source'],
   log?: (line: string) => void,
 ): Promise<Troll> {
   const troll = peopleById('troll');
@@ -77,7 +78,7 @@ export async function makeTroll(
     id: `${p.part}.${frame}`,
     levels: p.levels.map((m) => restand(m, stand, null)),
   }));
-  const records = parts.map((p, i): SkinnedMesh => ({
+  const records = parts.map((p, i): SkinnedRecord => ({
     id: `${p.part}.${frame}`,
     frame,
     kind: p.part === 'troll.vest' ? 'gear' : 'extra',

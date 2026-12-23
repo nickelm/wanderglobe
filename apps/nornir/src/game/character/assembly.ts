@@ -8,8 +8,8 @@ import type { BoneProportions } from './appearance';
 import type { RigidMesh, SocketFrame } from './manifest';
 import type { BoneRole } from './peoples';
 
-export interface PlacedMesh {
-  mesh: RigidMesh;
+export interface PlacedMesh<M = RigidMesh> {
+  mesh: M;
   part: Part;
   /** The mesh's origin in the item's grip frame (m); parts are never turned against each other. */
   offset: readonly [number, number, number];
@@ -22,7 +22,10 @@ export interface PlacedMesh {
  * Parts without a rigid mesh are left out. The rigid parts of a worn item (a buckle, a pouch) do
  * not hang on each other: each goes by itself to the socket named by its part slot.
  */
-export function assembleItem(parts: readonly Part[], rigid: readonly RigidMesh[]): PlacedMesh[] {
+export function assembleItem<M extends Omit<RigidMesh, 'file'>>(
+  parts: readonly Part[],
+  rigid: readonly M[],
+): PlacedMesh<M>[] {
   const own = parts
     .map((part) => ({ part, meshes: rigid.filter((m) => m.part === part.id) }))
     .filter((q) => q.meshes.length > 0);
@@ -30,7 +33,7 @@ export function assembleItem(parts: readonly Part[], rigid: readonly RigidMesh[]
   const root = own.find((q) => !hung.has(q.part.slot)) ?? own[0];
   if (!root) return [];
   const shape = root.meshes[0].shape;
-  const out: PlacedMesh[] = [{ mesh: root.meshes[0], part: root.part, offset: [0, 0, 0] }];
+  const out: PlacedMesh<M>[] = [{ mesh: root.meshes[0], part: root.part, offset: [0, 0, 0] }];
   const left = own.filter((q) => q !== root);
   for (let i = 0; i < out.length; i++) {
     const { mesh, offset } = out[i];

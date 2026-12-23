@@ -5,7 +5,7 @@
 import { rng } from '@nickelm/wanderglobe/core';
 import type { Rig } from '../../src/game/animation';
 import { FACE_LANDMARKS } from '../../src/game/character/face';
-import type { SkinnedMesh } from '../../src/game/character/manifest';
+import type { SkinnedRecord } from './files';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import type { NamedMesh } from './skinGlb';
 import { triangleCount } from './skinMesh';
@@ -74,7 +74,7 @@ function beard(rig: Rig, frame: BodyFrame, level: number): MeshData {
 }
 
 /** The great beard on a frame, with its record. */
-export function makeBeard(rig: Rig, frame: BodyFrame): { mesh: NamedMesh; record: SkinnedMesh } {
+export function makeBeard(rig: Rig, frame: BodyFrame): { mesh: NamedMesh; record: SkinnedRecord } {
   const id = `${PART}.${frame}`;
   const levels = [0, 1, 2].map((k) => beard(rig, frame, k));
   return {

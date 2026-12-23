@@ -12,7 +12,6 @@ import { checkClothes, posesOf } from '../tools/characters/checksClothes';
 import { timeCosts, triangleCosts } from '../tools/characters/checksCost';
 import { clipSlides, moveSlides } from '../tools/characters/checksFeet';
 import {
-  assetSizes,
   checkSkeletons,
   compareRig,
   readManifest,
@@ -20,8 +19,6 @@ import {
 } from '../tools/characters/checksFiles';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { peopleOf, wholeOutfits } from '../tools/characters/checksOutfits';
-
-const MB = 1e6;
 
 let assets: CharacterAssets;
 let library: MeshLibrary;
@@ -33,7 +30,7 @@ describe('the files', () => {
   it('are all on the one skeleton, weights whole and on bones there are', async () => {
     const { problems, read } = await checkSkeletons();
     expect(problems).toEqual([]);
-    expect(read).toHaveLength(3);
+    expect(read).toHaveLength(2);
   });
 
   it('would be refused with a bone out of order, moved, or a weight astray', async () => {
@@ -52,12 +49,6 @@ describe('the files', () => {
     expect(weightProblems([0, 1, 0, 0], [0.5, 0.4, 0, 0], 2)).toHaveLength(1);
     expect(weightProblems([0, 7, 0, 0], [0.5, 0.5, 0, 0], 2)).toHaveLength(1);
   });
-
-  it('stay within the size the page can load', async () => {
-    const { all, characters } = await assetSizes();
-    expect(all).toBeLessThan(10 * MB);
-    expect(characters).toBeLessThan(7.9 * MB);
-  });
 });
 
 describe('the clips', () => {
@@ -65,17 +56,14 @@ describe('the clips', () => {
     for (const frame of BODY_FRAMES) expect(assets.frames[frame].clips.report.missing).toEqual([]);
   });
 
-  it('keep standing feet in place, straight on', () => {
+  it('keep standing feet in place, whichever way and however short the legs', () => {
     // At its own speed no walk or run slides more than a few centimeters.
     const ahead = clipSlides(assets).filter((c) =>
       /fwd|forward|^(walk|jog|sprint|run)/i.test(c.clip),
     );
     expect(ahead.length).toBeGreaterThan(2);
     const moves = moveSlides(assets, 2.5);
-    for (const m of moves.filter((x) => x.move === 'walk' || x.move === 'run'))
-      expect(m.mean, `${m.people}, ${m.move}`).toBeLessThan(0.08);
-    // What is known to slide, short legs sidestepping at speeds they cannot reach, gets no worse.
-    for (const m of moves) expect(m.mean, `${m.people}, ${m.move}`).toBeLessThan(0.2);
+    for (const m of moves) expect(m.mean, `${m.people}, ${m.move}`).toBeLessThan(0.04);
   });
 });
 

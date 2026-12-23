@@ -33,6 +33,8 @@ export type Direction = (typeof DIRECTIONS)[number];
 
 export interface LocomotionClips {
   idle: AnimClip;
+  /** Another way to stand on the same spots, which the body goes over to now and then. */
+  idleShift?: AnimClip;
   walk?: Partial<Record<Direction, AnimClip>>;
   /** A walk with a long, quick stride: a walk mixed with a run is a crouch. */
   brisk?: Partial<Record<Direction, AnimClip>>;
@@ -47,11 +49,16 @@ export const LOCOMOTION_TUNING = {
   /** The playback rate's limits; past them the feet slide rather than flutter. */
   minRate: 0.6,
   maxRate: 1.6,
+  /** Shorter legs may step faster, by this power of their length; and strides be drawn out so far. */
+  shortPower: 0.5,
+  maxWarp: 1.45,
   /** Between a walk's own speed and a run's, the share of the way where the body breaks into one. */
-  breakFrom: 0.42,
-  breakTo: 0.58,
+  breakFrom: 0.46,
+  breakTo: 0.57,
   /** How much sooner it does so going sideways, where a quick walk crosses the feet. */
   breakSideways: 0.12,
+  /** And how much later going backward. */
+  breakBack: 0.1,
   /** Turning on the spot starts to step at this rate (rad/s). */
   turnFrom: 0.35,
   /** How much of a walk a turn without its own clip borrows, at most. */
@@ -61,6 +68,10 @@ export const LOCOMOTION_TUNING = {
   maxTurnRate: 1.6,
   /** Under this speed the body stands (m/s). */
   still: 0.05,
+  /** How long it stands one way and then the other (s), and how long it takes to shift over. */
+  standOne: 17,
+  standOther: 11,
+  shiftTime: 1.7,
 };
 
 const EIGHTH = Math.PI / 4;
@@ -146,6 +157,8 @@ export class Locomotion {
   /** Strides a second, and the playback rate that gives. */
   strideRate = 0;
   rate = 1;
+  /** How much longer than the clips' the steps have to be at that rate (`FootIK.warp`). */
+  warp = 1;
   /** The share of the blend that steps, 0 standing to 1. */
   moving = 0;
   /** Whether the clips play backward; a change is a jump the caller smooths. */
@@ -221,6 +234,7 @@ export class Locomotion {
   private blend(forward: number, right: number, turnRate: number): void {
     const T = LOCOMOTION_TUNING;
     this.count = 0;
+    this.warp = 1;
     const speed = flatLength(forward, right);
     if (speed <= T.still || !this.steps) {
       this.solveStanding(turnRate);
@@ -249,7 +263,8 @@ export class Locomotion {
     // A walk mixed with a run has no footfall of its own: a body whose pace lies between them,
     // one with short legs, does the nearer one faster or slower.
     if (lo < RUNS && hi >= RUNS) {
-      const sooner = T.breakSideways * Math.abs(right / speed);
+      const sooner =
+        T.breakSideways * Math.abs(right / speed) + T.breakBack * Math.min(0, forward / speed);
       up = smoothstep(T.breakFrom - sooner, T.breakTo - sooner, up);
     }
     // Under the slowest gait at its slowest rate, the idle takes the rest of the stride away.
@@ -290,9 +305,12 @@ export class Locomotion {
     this.reversed = reversed > step / 2;
     natural /= step;
     // The stride's length is a sum like the pose; the rate is the speed over it, within limits.
-    this.rate = clamp(speed / Math.max(length, 1e-3) / natural, T.minRate, T.maxRate);
+    const wanted = speed / Math.max(length, 1e-3) / natural;
+    const most = T.maxRate * Math.max(1, this.legScale ** -T.shortPower);
+    this.rate = clamp(wanted, T.minRate, most);
+    this.warp = clamp(wanted / this.rate, 1, T.maxWarp);
     this.strideRate = this.rate * natural;
-    if (step < 1) this.add(this.clips.idle, 1 - step, false, 0, 'idle');
+    if (step < 1) this.stand(1 - step);
   }
 
   private solveStanding(turnRate: number): void {
@@ -315,7 +333,22 @@ export class Locomotion {
         this.add(clip, w, false, 0, 'stride');
       }
     }
-    if (w < 1) this.add(this.clips.idle, 1 - w, false, 0, 'idle');
+    if (w < 1) this.stand(1 - w);
+  }
+
+  /** The idle's share, by its clock on one leg or on the other. */
+  private stand(weight: number): void {
+    const T = LOCOMOTION_TUNING;
+    const { idle, idleShift } = this.clips;
+    let over = 0;
+    if (idleShift) {
+      const t = this.idleTime % (T.standOne + T.standOther);
+      over =
+        smoothstep(T.standOne - T.shiftTime, T.standOne, t) *
+        (1 - smoothstep(-T.shiftTime, 0, t - T.standOne - T.standOther));
+    }
+    if (over < 1) this.add(idle, weight * (1 - over), false, 0, 'idle');
+    if (idleShift && over > 0) this.add(idleShift, weight * over, false, 0, 'idle');
   }
 
   private add(
@@ -342,7 +375,6 @@ export class Locomotion {
   /** Moves the clocks on and notes the footfalls passed. */
   advance(dt: number): void {
     this.idleTime += dt;
-    if (this.idleTime > 1e4) this.idleTime %= this.clips.idle.duration;
     const before = this.phase;
     this.phase += this.strideRate * dt;
     this.leftFootfall = this.moving > 0.2 && Math.floor(this.phase) > Math.floor(before);

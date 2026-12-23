@@ -936,15 +936,20 @@ describe('the animator', () => {
         const planted = { L: 0, R: 0 };
         let steps = 0;
         let held = 0;
+        let flat = 0;
         for (let k = 0; k < 180; k++) {
           a.step();
           for (const s of ['L', 'R'] as const) {
             const f = feet.feet[s];
             const ball = at(model.t, rig.legs[s].ball);
             if (f.planted) {
-              // The sole under the ankle lies on the plane; measured across it, within 1 cm.
+              // The sole under the ankle lies on the plane; measured across it, within 1 cm. At
+              // the end of a step the heel may be up.
               const off = (f.sole[1] - f.sole[2] * rise) / Math.hypot(1, rise);
-              if (planted[s] > 0) expect(Math.abs(off)).toBeLessThan(0.01);
+              if (planted[s] > 0 && f.heel < 0.02) {
+                expect(Math.abs(off)).toBeLessThan(0.01);
+                flat++;
+              }
               // The ball is 2 cm over the ground, as it is at rest.
               const lift = (ball[1] - ball[2] * rise) / Math.hypot(1, rise);
               if (planted[s] > 0) {
@@ -960,6 +965,7 @@ describe('the animator', () => {
           }
         }
         expect(held).toBeGreaterThan(30);
+        expect(flat).toBeGreaterThan(0.6 * held);
         if (speed > 0) expect(steps).toBeGreaterThan(4);
       }
   });

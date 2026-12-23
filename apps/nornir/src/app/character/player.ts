@@ -4,7 +4,9 @@
  * world view and the proving ground are both hosts.
  *
  * The figure's assets are fetched on the side; until they are there, or if they never come, the
- * host's stand-in is shown in its place. Nothing here moves the body or waits for a file.
+ * host's stand-in is shown in its place. Nothing here moves the body or waits for a file. What the
+ * player is likely to do next is fetched ahead once the page is idle; an action asked for before
+ * its clips are there begins when they are.
  *
  * Each frame, after the controller's steps:
  *
@@ -16,8 +18,26 @@
  */
 import type { Object3D } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
-import { Acts, ControllerDrive, createDrive, isUp, wrapAngle } from '../../game/animation';
-import type { Act, ActOptions, ActorDrive, ControllerState, DrawnPose } from '../../game/animation';
+import {
+  actRoles,
+  Acts,
+  ControllerDrive,
+  createDrive,
+  fightRoles,
+  isUp,
+  mayAct,
+  Spring,
+  wrapAngle,
+} from '../../game/animation';
+import type {
+  Act,
+  ActOptions,
+  ActorDrive,
+  BaseState,
+  ClipRole,
+  ControllerState,
+  DrawnPose,
+} from '../../game/animation';
 import type { PlayerCharacter } from '../../game/character/player';
 import { loadCharacterAssets } from './assets';
 import type { CharacterAssets } from './assets';
@@ -87,9 +107,26 @@ export const PLAYER_TUNING = {
   /** The fallen lies until then and is gone so long after (s), as a wolf does. */
   lies: 2.4,
   fades: 1.4,
-  /** Seconds before a failed load is tried again when it is asked for. */
-  again: 20,
+  /** How fast the camera's pivot follows the hips of a body that sits, lies or falls (s). */
+  lowHalflife: 0.2,
+  /** Seconds before a failed load is tried again: doubled each time, up to `most`. */
+  again: { first: 20, most: 300 },
 } as const;
+
+/** What is fetched ahead: the bare hands' spells, and what the world asks for. The rest waits. */
+const AHEAD: readonly ClipRole[] = [
+  ...fightRoles('unarmed'),
+  ...(['sit', 'gather', 'talk'] as const).flatMap(actRoles),
+];
+
+/** Where a body leaves its feet, and until it is on them again. */
+const DOWN: ReadonlySet<BaseState> = new Set<BaseState>([
+  'sitDown',
+  'sit',
+  'sitUp',
+  'dead',
+  'rise',
+]);
 
 export class PlayerFigure {
   /** Null until the assets are there. */
@@ -105,15 +142,24 @@ export class PlayerFigure {
   private readonly waiting = createDrive();
   private character: PlayerCharacter;
   private loading = false;
-  private failedAt = -Infinity;
+  /** Waits to try once more after a failure, and how often there was one. */
+  private retry: ReturnType<typeof setTimeout> | null = null;
+  private failures = 0;
+  /** The figure whose mesh is on its way. */
+  private coming: CharacterFigure | null = null;
   private shown = false;
   private gone = false;
+  private assets: CharacterAssets | null = null;
   private surface: CharacterSurface | null = null;
+  /** An action whose clips are on their way. */
+  private asked: { what: Act; options: ActOptions } | null = null;
   private lift = 0;
   private lastHeight = 0;
   private wasOnGround = false;
   private readonly look = { x: 0, y: 0, z: 1 };
   private readonly acts = new Acts();
+  /** How far the camera's pivot is under the standing head (m). */
+  private readonly low = new Spring();
   private readonly at = new Vec3d();
   private readonly east = new Vec3d();
   private readonly north = new Vec3d();
@@ -143,34 +189,52 @@ export class PlayerFigure {
     this.show();
   }
 
-  /** Fetches the figure, once; a call some time after a failure tries again. */
+  /** Fetches the figure, once. After a failure it tries again by itself. */
   load(): void {
-    if (this.figure || this.loading) return;
-    const now = performance.now() / 1000;
-    if (now - this.failedAt < PLAYER_TUNING.again) return;
+    if (this.figure || this.loading || this.retry || this.gone) return;
     this.loading = true;
     void this.fetch()
       .catch((e: unknown) => {
-        this.failedAt = performance.now() / 1000;
         this.problem = e instanceof Error ? e.message : String(e);
-        console.warn('The character could not be loaded; the plain figure stays.', e);
+        if (this.gone) return;
+        if (this.failures === 0)
+          console.warn('The character could not be loaded; the plain figure stays for now.', e);
+        const { first, most } = PLAYER_TUNING.again;
+        const pause = Math.min(most, first * 2 ** this.failures++);
+        this.retry = setTimeout(this.tryAgain, pause * 1000);
+        if (typeof addEventListener === 'function') addEventListener('online', this.tryAgain);
       })
       .finally(() => (this.loading = false));
+  }
+
+  /** The pause after a failure is over, or the network is back. */
+  private readonly tryAgain = (): void => {
+    this.rest();
+    this.load();
+  };
+
+  private rest(): void {
+    if (this.retry !== null) clearTimeout(this.retry);
+    this.retry = null;
+    if (typeof removeEventListener === 'function') removeEventListener('online', this.tryAgain);
   }
 
   private async fetch(): Promise<void> {
     const assets = await (this.options.load ?? loadCharacterAssets)();
     if (this.gone) return;
+    this.assets = assets;
     const surface = (this.surface ??= this.host.surface(assets));
-    const figure = new CharacterFigure(assets, surface, this.character);
+    const figure = (this.coming = new CharacterFigure(assets, surface, this.character));
     try {
       // Not in the scene before its mesh is there: the stand-in goes when it comes.
       await figure.ready;
     } catch (e) {
       figure.dispose();
       throw e;
+    } finally {
+      this.coming = null;
     }
-    if (this.gone) return figure.dispose();
+    if (this.gone) return;
     this.host.add(figure);
     // What happened meanwhile is known: a fight that began, a weapon that was drawn.
     const { stance, drawn } = this.waiting;
@@ -182,6 +246,29 @@ export class PlayerFigure {
     this.become(this.character);
     this.snap();
     this.show();
+    whenIdle(() => this.fetchAhead());
+  }
+
+  private fetchAhead(): void {
+    if (this.gone || !this.assets || this.assets.sparing) return;
+    this.want(AHEAD, true);
+  }
+
+  /** Asks for the clips of some roles; whether all of them are there already. */
+  private want(roles: readonly ClipRole[], ahead = false): boolean {
+    const { files, clipKeys } = this.assets!;
+    const { body, people } = this.character.appearance;
+    const keys = clipKeys(body.frame, roles, people);
+    for (const k of keys) if (!files.has(k)) void files.want(k, ahead);
+    return keys.every((k) => files.has(k));
+  }
+
+  /**
+   * What the chase camera turns about, over the feet (m): the standing head's center, and lower by
+   * what the hips have come down where the body sits, lies or has fallen (D-935).
+   */
+  get eye(): number {
+    return this.body.eye - this.low.value;
   }
 
   /** What the combat's events are written into (`CombatDrive.take`). */
@@ -192,7 +279,7 @@ export class PlayerFigure {
   /** Another character, or other gear on the same one. */
   become(c: PlayerCharacter): void {
     const { appearance, equipment } = c;
-    const before = this.body;
+    const before = { ...this.body, frame: this.character.appearance.body.frame };
     this.character = c;
     this.body = playerBody(appearance);
     this.feet.size = this.body.size;
@@ -205,6 +292,7 @@ export class PlayerFigure {
         // A weapon that is out in a fight stays out.
         if (f.drive.stance === 'combat') f.drive.drawn = drawn;
       }
+      if (before.frame !== appearance.body.frame) this.fetchAhead();
     }
     if (before.height !== this.body.height || before.tuning !== this.body.tuning)
       this.onBody?.(this.body);
@@ -212,7 +300,12 @@ export class PlayerFigure {
 
   /** What it is doing beside walking and fighting, or null. */
   get acting(): Act | null {
-    return this.acts.now;
+    return this.asked?.what ?? this.acts.now;
+  }
+
+  /** Fetches the clips of some actions, before one of them is chosen. */
+  prepare(acts: readonly Act[]): void {
+    if (this.assets) this.want(acts.flatMap(actRoles));
   }
 
   /**
@@ -220,11 +313,28 @@ export class PlayerFigure {
    * the body turns to `at`, planet-centered (m), and looks there; `touch` tells when the hand is
    * there, `then` when it is over (true) or was broken off (false). Any movement, a blow or a
    * fight breaks it off, so what it gives is given in `touch` or `then`, by the game. False where
-   * it cannot be done now, or there is no figure to do it.
+   * it cannot be done now, or there is no figure to do it. Where its clips are not there yet it
+   * begins when they are, unless the body has gone off meanwhile.
    */
   act(what: Act, options: ActOptions = {}): boolean {
     const f = this.figure;
-    if (!f || !this.shown || !isUp(f.animator.state.base)) return false;
+    if (!f || !this.shown || !isUp(f.animator.state.base) || !mayAct(f.drive, what)) return false;
+    this.forget();
+    if (this.want(actRoles(what))) return this.begin(f, what, options);
+    const asked = (this.asked = { what, options });
+    const { files, clipKeys } = this.assets!;
+    const { body, people } = this.character.appearance;
+    const keys = clipKeys(body.frame, actRoles(what), people);
+    // Those that do not come are stood in for.
+    void Promise.all(keys.map((k) => files.want(k))).then(() => {
+      if (this.asked !== asked) return;
+      this.asked = null;
+      if (this.figure !== f || !this.begin(f, what, options)) options.then?.(false);
+    });
+    return true;
+  }
+
+  private begin(f: CharacterFigure, what: Act, options: ActOptions): boolean {
     const { at, seat } = options;
     return this.acts.start(what, f.drive, {
       ...options,
@@ -233,8 +343,16 @@ export class PlayerFigure {
     });
   }
 
+  /** Gives up an action that waits for its clips. */
+  private forget(): void {
+    const { asked } = this;
+    this.asked = null;
+    asked?.options.then?.(false);
+  }
+
   /** Ends what it is doing, by getting up where it sits or kneels. */
   stopAct(): void {
+    this.forget();
     if (this.figure) this.acts.stop(this.figure.drive);
   }
 
@@ -244,6 +362,7 @@ export class PlayerFigure {
     if (!f || !isUp(f.animator.state.base)) return false;
     const d = f.drive;
     if (d.stance === 'combat' || d.weaponClass === 'unarmed' || d.swimming) return false;
+    this.forget();
     this.acts.drop(d);
     d.drawn = !d.drawn;
     d.events.push({ type: d.drawn ? 'draw' : 'sheathe' });
@@ -285,6 +404,8 @@ export class PlayerFigure {
       .addScaled(this.east, Math.sin(drawn.heading));
     this.at.copy(spot).scale(drawn.radius + height);
     this.feet.place(spot, drawn.heading, height, dt);
+    if (this.asked && !(isUp(f.animator.state.base) && mayAct(drive, this.asked.what)))
+      this.forget();
     if (this.acts.now) this.acts.update(drive, f.animator, this.faces(drawn.heading, dt), dt);
     // Whoever was told of its end may have done away with the figure.
     if (this.figure !== f) return;
@@ -293,13 +414,26 @@ export class PlayerFigure {
     this.host.place(f, this.at, spot, this.ahead);
     this.thin(f, view.eye, spot, this.fading(f));
     f.update(dt, NEAR);
+    this.low.to(this.sunk(f), PLAYER_TUNING.lowHalflife, dt);
+  }
+
+  /** How far the hips of a body off its feet are under where they are when it stands (m). */
+  private sunk(f: CharacterFigure): number {
+    const { rig, model, proportions, state } = f.animator;
+    if (!DOWN.has(state.base)) return 0;
+    const y = rig.role.pelvis * 3 + 1;
+    const stood = rig.restModelT[y] * proportions.scale * proportions.pelvis;
+    // A swimmer who falls floats up: the camera stays.
+    return Math.max(0, stood - model.t[y]);
   }
 
   dispose(): void {
     if (this.gone) return;
     this.gone = true;
+    this.rest();
     this.unlisten();
     this.letGo();
+    this.coming?.dispose();
     this.figure?.dispose();
     this.figure = null;
     this.surface?.dispose();
@@ -307,10 +441,12 @@ export class PlayerFigure {
   }
 
   private letGo(): void {
+    this.forget();
     if (this.figure) this.acts.drop(this.figure.drive);
     this.feet.reset();
     this.figure?.animator.snap();
     this.lift = 0;
+    this.low.reset();
     this.wasOnGround = false;
   }
 
@@ -416,6 +552,12 @@ export class PlayerFigure {
     if (standIn) standIn.visible = this.shown && this.figure === null;
     if (this.figure) this.figure.object.visible = this.shown;
   }
+}
+
+/** Runs `f` when the page has nothing better to do; some browsers cannot tell. */
+function whenIdle(f: () => void): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 5000 });
+  else setTimeout(f, 1500);
 }
 
 const NEAR = { distance: 0, visible: true };

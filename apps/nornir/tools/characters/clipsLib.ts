@@ -10,8 +10,15 @@ import {
   createRig,
 } from '../../src/game/animation';
 import { CLIP_FPS, forwardKinematics } from '../../src/game/animation';
-import type { GroundVelocity, ModelPose, Pose, Proportions, Rig } from '../../src/game/animation';
-import { quatMul, quatNormalize } from '../../src/game/animation/math';
+import type {
+  GroundVelocity,
+  ModelPose,
+  ModelTurns,
+  Pose,
+  Proportions,
+  Rig,
+} from '../../src/game/animation';
+import { quatMul, quatNormalize, rotate } from '../../src/game/animation/math';
 import type { AssetSource } from '../../src/game/character/manifest';
 import { packFile, readGltf, readSkeleton } from './rig';
 
@@ -120,16 +127,33 @@ export async function readLibrary(packsDir: string): Promise<Library> {
   return { rig: rig!, clips, travel };
 }
 
-/** A posed body on a rig, with its joints in model space: what the tools look at and work on. */
+/** A body that is not the rig's own: its proportions, and the carriage the game lays on it. */
+export interface BodyShape {
+  body: Proportions;
+  /** Turns in the model's axes, about its x-axis alone, as the bones up the chain have them too. */
+  turns?: ModelTurns;
+}
+
+/**
+ * A posed body on a rig, with its joints in model space: what the tools look at and work on. What
+ * `shape` turns is in `model` and not in `pose`: the game lays it on by itself.
+ */
 export class Body {
   readonly pose: Pose;
   readonly model: ModelPose;
   private readonly body: Proportions;
+  private readonly turns: ModelTurns | undefined;
+  private readonly shaped: boolean;
 
-  constructor(readonly rig: Rig) {
+  constructor(
+    readonly rig: Rig,
+    shape?: BodyShape,
+  ) {
     this.pose = createPose(rig);
     this.model = createModelPose(rig);
-    this.body = createProportions(rig);
+    this.body = shape?.body ?? createProportions(rig);
+    this.turns = shape?.turns;
+    this.shaped = shape !== undefined;
   }
 
   /** Takes a frame of a clip. */
@@ -153,7 +177,7 @@ export class Body {
   }
 
   solve(): this {
-    forwardKinematics(this.rig, this.pose, this.body, this.model);
+    forwardKinematics(this.rig, this.pose, this.body, this.model, this.turns);
     return this;
   }
 
@@ -187,6 +211,18 @@ export class Body {
     this.pose.r.set(q, this.bone(name) * 4);
   }
 
+  /** Moves the hips in model space (m). */
+  moveHips(d: readonly [number, number, number]): void {
+    const { root, pelvis } = this.rig.role;
+    const r = this.model.r;
+    const o = root * 4;
+    const v = [0, 0, 0];
+    rotate(v, 0, [-r[o], -r[o + 1], -r[o + 2], r[o + 3]], 0, d[0], d[1], d[2]);
+    const size = this.shaped ? this.body.scale * this.body.pelvis : 1;
+    for (let k = 0; k < 3; k++) this.pose.t[pelvis * 3 + k] += v[k] / size;
+    this.solve();
+  }
+
   /** Lays a turn in model space onto a bone and all that hangs on it. */
   turnModel(name: string, q: readonly [number, number, number, number]): void {
     const i = this.bone(name);
@@ -195,6 +231,10 @@ export class Body {
     const at = i * 4;
     const m = [0, 0, 0, 1];
     quatMul(m, 0, q as unknown as number[], 0, r, at);
+    if (this.turns?.on[i] === 1) {
+      const t = this.turns.q;
+      quatMul(m, 0, [-t[at], -t[at + 1], -t[at + 2], t[at + 3]], 0, m, 0);
+    }
     if (p >= 0) quatMul(m, 0, [-r[p * 4], -r[p * 4 + 1], -r[p * 4 + 2], r[p * 4 + 3]], 0, m, 0);
     quatNormalize(m, 0);
     this.pose.r.set(m, at);

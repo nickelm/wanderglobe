@@ -96,6 +96,8 @@ export function choice(o: {
   options: readonly Option[];
   get(): string;
   set(value: string): void;
+  /** The pointer or the keyboard is on an option that is not chosen: it may be soon. */
+  near?(value: string): void;
 }): Control {
   const el = element('fieldset', `nc-choice nc-${o.kind}`);
   const name = `nc-${++ids}`;
@@ -112,6 +114,13 @@ export function choice(o: {
       o.set(x.value);
       say();
     });
+    if (o.near) {
+      const near = () => {
+        if (!input.checked) o.near!(x.value);
+      };
+      label.addEventListener('pointerenter', near);
+      input.addEventListener('focus', near);
+    }
     label.append(input);
     if (x.color) {
       const patch = element('span', 'nc-swatch');

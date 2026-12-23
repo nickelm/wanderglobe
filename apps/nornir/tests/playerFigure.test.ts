@@ -3,16 +3,10 @@
  * scripts on the proving ground, its figure as the pages draw it, on the committed files. The
  * states it passes through, its feet over the ground, and what stands in while it loads.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { Group, MeshBasicNodeMaterial } from 'three/webgpu';
+import { Group } from 'three/webgpu';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
-import { assembleAssets } from '../src/app/character/assets';
 import type { CharacterAssets } from '../src/app/character/assets';
-import { DyeTable } from '../src/app/character/dyes';
-import { loadFiles } from '../src/app/character/load';
-import { buildCharacter } from '../src/app/character/merge';
 import { PlayerFigure } from '../src/app/character/player';
 import { playerBody, rigFor } from '../src/app/character/playerBody';
 import { FOOT_TUNING, FootProbe } from '../src/app/character/playerGround';
@@ -25,8 +19,8 @@ import { CHARACTER_TUNING } from '../src/game/character/controller';
 import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import { defaultPlayer } from '../src/game/character/player';
 import { ProvingGround, provingObstacles } from '../src/game/proving';
+import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
-const FILES = join(import.meta.dirname, '../assets/characters');
 const DT = 1 / 60;
 const ground = new ProvingGround();
 const obstacles = provingObstacles(ground, () => true);
@@ -34,18 +28,7 @@ const floorAt = provingFloor(ground, obstacles);
 
 let assets: CharacterAssets;
 beforeAll(async () => {
-  const files = await loadFiles(
-    {
-      async read(path) {
-        return Uint8Array.from(await readFile(join(FILES, path))).buffer;
-      },
-      decode: (_file, size) => Promise.resolve(new Uint8Array(size * size * 4)),
-    },
-    { mask: 4, surface: 4 },
-  );
-  assets = assembleAssets(files.loaded, 0, (plan) =>
-    Promise.resolve(buildCharacter(plan, files.library)),
-  );
+  ({ assets } = await loadForChecks());
 }, 60_000);
 
 interface Keys {
@@ -60,11 +43,7 @@ function host(add: () => void = () => {}) {
   return {
     radius: ground.radius,
     floorAt,
-    surface: () => ({
-      material: new MeshBasicNodeMaterial(),
-      dyes: new DyeTable(),
-      dispose() {},
-    }),
+    surface: () => bareSurface(assets),
     add,
     place() {},
   };

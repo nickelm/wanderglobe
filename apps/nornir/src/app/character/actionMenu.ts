@@ -25,6 +25,8 @@ export interface Actor {
   readonly acting: Act | null;
   act(what: Act): boolean;
   stopAct(): void;
+  /** Fetches the clips of what may be chosen. */
+  prepare(acts: readonly Act[]): void;
 }
 
 export class ActionMenu {
@@ -79,6 +81,7 @@ export class ActionMenu {
   }
 
   set open(on: boolean) {
+    if (on && this.el.hidden) this.actor.prepare(ITEMS.map(([act]) => act));
     this.el.hidden = !on;
   }
 

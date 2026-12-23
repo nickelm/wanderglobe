@@ -3,8 +3,6 @@
  * dressed people, and the two hosts that draw them on Dawn, the engine's own `WorldScene` over
  * level ground and a plain scene with the proving ground's lights.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import sharp from 'sharp';
 import {
   AgXToneMapping,
@@ -27,14 +25,11 @@ import { CubeGrid, DEG, HOUR, latLonToDirection, rng, Vec3d } from '@nickelm/wan
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { entityMaterial, WeatherFeed, WorldScene } from '@nickelm/wanderglobe/render';
 import { RADIUS, syntheticConfig } from '@nickelm/wanderglobe/testing/weatherWorld';
-import { assembleAssets } from '../../src/app/character/assets';
 import type { CharacterAssets } from '../../src/app/character/assets';
 import type { CharacterFigure } from '../../src/app/character/figure';
-import { loadFiles } from '../../src/app/character/load';
-import type { Reader } from '../../src/app/character/load';
+import type { Reader } from '../../src/app/character/store';
 import { sceneSurface } from '../../src/app/character/material';
 import type { CharacterSurface } from '../../src/app/character/material';
-import { buildCharacter } from '../../src/app/character/merge';
 import { TEXTURE_SIZES } from '../../src/app/character/textures';
 import { worldSurface } from '../../src/app/character/worldSurface';
 import {
@@ -61,29 +56,20 @@ import type {
   StartingDyes,
   WeaponClass,
 } from '../../src/game/items';
+import { loadForChecks, plainReader } from './checksLoad';
 
-const ASSETS = join(import.meta.dirname, '../../assets/characters');
 export const SEED = 1983;
 
-/** Reads from the repository and decodes with sharp, in the worker's place. */
-export const nodeReader: Reader = {
-  async read(path) {
-    const b = await readFile(join(ASSETS, path));
-    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
-  },
+/** Decodes the pictures with sharp, in the worker's place. */
+const drawnReader: Reader = {
+  ...plainReader,
   decode: (file, size) =>
     sharp(Buffer.from(file)).resize(size, size).ensureAlpha().raw().toBuffer(),
 };
 
+/** The assets with every clip there: a tool poses its figures at once. */
 export async function openAssets(size: 'full' | 'touch' = 'full'): Promise<CharacterAssets> {
-  const t0 = performance.now();
-  const { loaded, library } = await loadFiles(nodeReader, TEXTURE_SIZES[size]);
-  // Later, as the worker's answer comes, so that a build does not count as the page's own time.
-  return assembleAssets(
-    loaded,
-    performance.now() - t0,
-    (plan) => new Promise((done) => setImmediate(() => done(buildCharacter(plan, library)))),
-  );
+  return (await loadForChecks(drawnReader, TEXTURE_SIZES[size])).assets;
 }
 
 export interface Cast {
@@ -279,7 +265,7 @@ export function worldHost(stage: Stage, assets: CharacterAssets): Host {
     entityMaterial(scene.lighting, { albedo: vec3(...GROUND) as Node<'vec3'> }),
   );
   scene.entities.add(floor, { radius: 300, castShadows: false }).place(at(0, 0, 0), up, north);
-  const surface = worldSurface(assets, scene.lighting);
+  const surface = worldSurface(assets, scene.lighting, stage.renderer);
   return {
     surface,
     stand(f, e, n, facing) {
@@ -327,7 +313,7 @@ export function plainHost(stage: Stage, assets: CharacterAssets): Host {
   sun.shadow.normalBias = 0.02;
   stage.renderer.shadowMap.enabled = true;
   const camera = new PerspectiveCamera(40, stage.width / stage.height, 0.1, 500);
-  const surface = sceneSurface(assets, sun);
+  const surface = sceneSurface(assets, sun, stage.renderer);
   return {
     surface,
     stand(f, e, n, facing) {

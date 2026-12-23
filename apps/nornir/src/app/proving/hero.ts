@@ -67,7 +67,7 @@ export class ProvingHero implements SceneExtra {
       {
         radius: ground.radius,
         floorAt: provingFloor(ground, obstacles),
-        surface: (assets) => sceneSurface(assets, scene.sun),
+        surface: (assets) => sceneSurface(assets, scene.sun, scene.renderer),
         add: (f) => void scene.scene.add(f.object),
         place: (f, feet, up, forward) => this.stand(f, feet, up, forward),
         turn: (heading) => {

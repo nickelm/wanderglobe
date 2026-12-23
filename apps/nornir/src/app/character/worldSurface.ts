@@ -4,7 +4,7 @@
  * load the engine's light for it.
  */
 import { DoubleSide } from 'three/webgpu';
-import type { Node } from 'three/webgpu';
+import type { Node, WebGPURenderer } from 'three/webgpu';
 import { dot, float, max, positionWorld, uniform, varying, vec3 } from 'three/tsl';
 import { entityMaterial } from '@nickelm/wanderglobe/render';
 import type { PlanetLighting } from '@nickelm/wanderglobe/render';
@@ -12,15 +12,21 @@ import type { CharacterAssets } from './assets';
 import { DyeTable } from './dyes';
 import { SURFACE_TUNING, surfaceNodes, surfaceOf } from './material';
 import type { CharacterSurface } from './material';
+import { CharacterTextures } from './textures';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 
 /** In the world: the engine's light, its shadows and its dissolve. */
-export function worldSurface(assets: CharacterAssets, lighting: PlanetLighting): CharacterSurface {
+export function worldSurface(
+  assets: CharacterAssets,
+  lighting: PlanetLighting,
+  renderer: WebGPURenderer,
+): CharacterSurface {
   const dyes = new DyeTable();
+  const textures = new CharacterTextures(assets, renderer);
   const n = surfaceNodes(
-    assets,
+    textures,
     dyes,
     lighting.sunDirection as unknown as V3,
     SURFACE_TUNING.skin.pale.world,
@@ -54,5 +60,5 @@ export function worldSurface(assets: CharacterAssets, lighting: PlanetLighting):
   const up = varying(light.up, 'vUp') as unknown as V3;
   const down = float(0.5).sub(dot(n.normal, up).mul(0.5));
   material.colorNode = (material.colorNode as V3).add(n.albedo.mul(thrown).mul(down.mul(open)));
-  return surfaceOf(material, dyes);
+  return surfaceOf(material, dyes, textures);
 }

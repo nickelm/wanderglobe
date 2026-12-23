@@ -1,5 +1,5 @@
 /**
- * Writes the texture sets (P-051): `assets/characters/textures/`, their records to
+ * Writes the texture sets (P-051) for `manifestWrite.ts` to put into the assets, their records to
  * `tools/out/characters/textures.json` and comparison sheets beside them.
  * Env: PACKS; SETS=ranger,eyes for some of them (all take a few minutes); SHEETS=0 for no sheets.
  */
@@ -8,14 +8,13 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import type { TextureSet } from '../../src/game/character/manifest';
+import { OUT, workFile } from './files';
 import { packsFolder } from './rig';
 import { makeSet, SET_IDS } from './textures';
 import { SIZE } from './texturesAtlas';
 import { dyed, readBytes, writeWebp } from './texturesBake';
 import { oklab, toSrgb } from './texturesImage';
 
-const ASSETS = join(import.meta.dirname, '../../assets/characters');
-const OUT = join(import.meta.dirname, '../out/characters');
 const LOOK = join(OUT, 'textures');
 const only = process.env.SETS?.split(',');
 const ids = SET_IDS.filter((id) => !only || only.includes(id));
@@ -25,7 +24,6 @@ interface Record_ extends TextureSet {
 }
 
 describe('texture sets', () => {
-  mkdirSync(join(ASSETS, 'textures'), { recursive: true });
   mkdirSync(LOOK, { recursive: true });
   const done: Record_[] = [];
 
@@ -34,12 +32,12 @@ describe('texture sets', () => {
     const mask = `textures/${id}.mask.webp`;
     const surface = `textures/${id}.surface.webp`;
     const bytes =
-      (await writeWebp(baked.mask, join(ASSETS, mask), 'mask')) +
-      (await writeWebp(baked.surface, join(ASSETS, surface), 'surface'));
+      (await writeWebp(baked.mask, workFile(mask), 'mask')) +
+      (await writeWebp(baked.surface, workFile(surface), 'surface'));
 
     // From the written files: what the page will see.
-    const m = await readBytes(join(ASSETS, mask));
-    const s = await readBytes(join(ASSETS, surface));
+    const m = await readBytes(workFile(mask));
+    const s = await readBytes(workFile(surface));
     const wide = 4 * SIZE;
     const sheet = Buffer.alloc(wide * SIZE * 3, 40);
     const put = (column: number, i: number, c: readonly number[]) => {

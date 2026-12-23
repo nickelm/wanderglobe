@@ -1,24 +1,30 @@
 /**
- * The characters' assets on the page (P-051): fetched once, when first asked for, and decoded in
- * a worker, so that neither the page's start nor a frame waits for them. A failure is reported to
- * whoever asked; the page goes on without characters, and the next call tries again.
+ * The characters' assets on the page (P-051): a small manifest that says what there is, and the
+ * files behind it, each fetched when a character first wears, holds or plays what is in it, and
+ * then shared by all. A worker reads and decodes, so neither the page's start nor a frame waits.
+ *
+ * A file that does not come is a piece less, not a failure: whoever asks is told, and may wait for
+ * it (`fetches.ts`). Without the manifest there are no characters; the next call tries again.
  */
 import { ClipSet, createRig } from '../../game/animation';
-import type { AnimClip, Rig } from '../../game/animation';
+import type { AnimClip, ClipRole, Rig } from '../../game/animation';
 import { STANDARD_PARTS } from '../../game/character/appearance';
 import type { AvailableParts, BodyMeasures } from '../../game/character/appearance';
 import { FACE_SHAPES } from '../../game/character/face';
 import type { CharacterManifest, SocketFrame } from '../../game/character/manifest';
-import { BODY_FRAMES } from '../../game/character/peoples';
+import { BODY_FRAMES, PEOPLES } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
 import { partCatalog } from '../../game/items';
 import type { PartCatalog } from '../../game/items';
-import type { WorkerReply, WorkerRequest } from './character.worker';
-import type { LoadedFiles, TextureSizes } from './load';
-import { measureBody, Wardrobe } from './plan';
+import { bodyFor } from './carriage';
+import { clipRecords } from './clipFile';
+import { Fetches } from './fetches';
+import { measureBody, textureKey, Wardrobe } from './plan';
 import type { BuiltCharacter, MeshPlan } from './plan';
-import { characterTextures, TEXTURE_SIZES } from './textures';
-import type { CharacterTextures } from './textures';
+import { MESH_LIMIT } from './store';
+import type { AssetReport, SetPixels, Store, TextureSizes } from './store';
+import { TEXTURE_SIZES } from './textures';
+import { WorkerLink } from './workerLink';
 
 /** The folder under the site's base (Vite's `publicDir` is `apps/nornir/assets`). */
 export const CHARACTER_PATH = 'characters/';
@@ -26,27 +32,15 @@ export const CHARACTER_PATH = 'characters/';
 /** What the bodies of one frame share. */
 export interface CharacterFrame {
   readonly rig: Rig;
+  /** Grows as the clips come. */
   readonly clips: ClipSet;
-  /** Every clip of the library, those that fill no role as well (the gallery). */
+  /** The same for the peoples that have clips of their own, by their ids. */
+  readonly own: Readonly<Record<string, ClipSet>>;
+  /** Every clip that is there, those that fill no role as well (the gallery). */
   readonly library: readonly AnimClip[];
   /** The base body's heights, for `toBoneProportions`. */
   readonly measures: BodyMeasures;
   readonly sockets: Readonly<Record<string, SocketFrame>>;
-}
-
-/** What loading cost. */
-export interface AssetReport {
-  /** Bytes fetched. */
-  bytes: number;
-  /** From the call to the end (ms), and the worker's shares of it. */
-  totalMs: number;
-  decodeMs: number;
-  clipMs: number;
-  textureMs: number;
-  /** Bytes held: the meshes in the worker, the clips on the page, the textures on the GPU. */
-  meshBytes: number;
-  clipBytes: number;
-  textureBytes: number;
 }
 
 export interface CharacterAssets {
@@ -56,11 +50,23 @@ export interface CharacterAssets {
   readonly available: AvailableParts;
   readonly frames: Readonly<Record<BodyFrame, CharacterFrame>>;
   readonly wardrobe: Wardrobe;
-  readonly textures: CharacterTextures;
   readonly report: Readonly<AssetReport>;
+  /** The texture arrays' sizes. */
+  readonly sizes: TextureSizes;
+  /** Whether as little as possible is fetched ahead: a touch screen, or a link that is counted. */
+  readonly sparing: boolean;
+  /** The files: a mesh file by its name, a texture set by `textureKey`, clips by `clipKeys`. */
+  readonly files: Pick<Fetches, 'want' | 'has' | 'lacks' | 'whenHere'>;
+  /** The keys of the files that hold the clips of some roles, for a people of one frame. */
+  clipKeys(frame: BodyFrame, roles: readonly ClipRole[], people?: string): string[];
+  /** A texture set's texels, for a renderer to take over (`textures.ts`). */
+  pixels(set: string): Promise<SetPixels>;
   /** Puts a character's meshes together, off the main thread. */
   build(plan: MeshPlan): Promise<BuiltCharacter>;
 }
+
+/** What every character on its feet plays: it is not shown before these are there. */
+export const BASE_ROLES: readonly ClipRole[] = ['locomotion.idle'];
 
 export interface LoadOptions {
   /** The URL of the characters' folder, with its slash at the end. */
@@ -71,7 +77,7 @@ export interface LoadOptions {
 
 let pending: Promise<CharacterAssets> | null = null;
 
-/** The assets, loaded on the first call; every later one gets the same. */
+/** The assets, opened on the first call; every later one gets the same. */
 export function loadCharacterAssets(options: LoadOptions = {}): Promise<CharacterAssets> {
   pending ??= load(options).catch((e: unknown) => {
     pending = null;
@@ -81,72 +87,86 @@ export function loadCharacterAssets(options: LoadOptions = {}): Promise<Characte
 }
 
 async function load(options: LoadOptions): Promise<CharacterAssets> {
-  const t0 = performance.now();
-  const worker = new Worker(new URL('./character.worker.ts', import.meta.url), { type: 'module' });
-  const waiting = new Map<
-    number,
-    { resolve: (r: WorkerReply) => void; reject: (e: Error) => void }
-  >();
-  const failAll = (e: Error) => {
-    for (const w of waiting.values()) w.reject(e);
-    waiting.clear();
-  };
-  worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-    const w = waiting.get(data.id);
-    waiting.delete(data.id);
-    if ('error' in data) w?.reject(new Error(data.error));
-    else w?.resolve(data);
-  };
-  worker.onerror = (e) => failAll(new Error(`The characters' worker failed: ${e.message}`));
-  let next = 0;
-  const ask = (m: WorkerRequest) =>
-    new Promise<WorkerReply>((resolve, reject) => {
-      waiting.set(m.id, { resolve, reject });
-      worker.postMessage(m);
-    });
   const base =
     options.base ?? new URL(import.meta.env.BASE_URL + CHARACTER_PATH, document.baseURI).href;
-  const touch = matchMedia('(pointer: coarse)').matches;
-  const sizes = options.sizes ?? TEXTURE_SIZES[touch ? 'touch' : 'full'];
+  const kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'full';
+  const sizes = options.sizes ?? TEXTURE_SIZES[kind];
+  const { connection } = navigator as { connection?: { saveData?: boolean } };
+  const link = new WorkerLink(
+    () => new Worker(new URL('./character.worker.ts', import.meta.url), { type: 'module' }),
+    { base, sizes, meshLimit: MESH_LIMIT[kind] },
+  );
   try {
-    const r = await ask({ type: 'load', id: next++, base, sizes });
-    if (!('loaded' in r)) throw new Error('The characters did not load');
-    return assembleAssets(r.loaded, performance.now() - t0, async (plan) => {
-      const b = await ask({ type: 'build', id: next++, plan });
-      if (!('built' in b)) throw new Error('The character was not built');
-      return b.built;
+    const manifest = await link.start();
+    const store: Store = {
+      report: link.report,
+      mesh: async (file, ahead) => void (await link.ask('mesh', { file, ahead })),
+      clips: (file, frame, ahead) => link.ask('clips', { file, frame, ahead }),
+      images: async (set, ahead) => void (await link.ask('images', { set, ahead })),
+      pixels: (set) => link.ask('pixels', { set }),
+      build: (plan) => link.ask('build', { plan }),
+    };
+    const { assets, files } = assembleAssets(manifest, store, {
+      sizes,
+      sparing: kind === 'touch' || connection?.saveData === true,
     });
+    addEventListener('online', () => files.retry());
+    return assets;
   } catch (e) {
-    worker.terminate();
+    link.close();
     throw e;
   }
 }
 
-/** The assets from what `loadFiles` gave and a way to build: the page's worker, or a tool. */
+/** The assets over a store: the page's worker, or one in process for a tool or a test. */
 export function assembleAssets(
-  loaded: LoadedFiles,
-  totalMs: number,
-  build: CharacterAssets['build'],
-): CharacterAssets {
-  const { manifest, cost } = loaded;
+  manifest: CharacterManifest,
+  store: Store,
+  o: { sizes: TextureSizes; sparing?: boolean; fetches?: (get: Get) => Fetches },
+): { assets: CharacterAssets; files: Fetches } {
   const catalog = partCatalog(manifest.parts);
-  const wardrobe = new Wardrobe(manifest, catalog);
-  const frames = {} as Record<BodyFrame, CharacterFrame>;
+  const tables = Object.fromEntries(
+    Object.entries(manifest.peopleClips).map(([id, p]) => [
+      id,
+      { ...manifest.clipTable, ...p.table },
+    ]),
+  );
+  const frames = {} as Record<BodyFrame, CharacterFrame & { library: AnimClip[] }>;
   for (const f of BODY_FRAMES) {
     const rig = createRig(manifest.rigs[f]);
+    const measures = measureBody(rig, manifest.bodies[f].crown);
+    const own: Record<string, ClipSet> = {};
+    for (const p of PEOPLES) {
+      const table = tables[p.id];
+      if (table && p.frames.includes(f))
+        own[p.id] = new ClipSet(rig, [], table, bodyFor(rig, p, measures));
+    }
     frames[f] = {
       rig,
-      clips: new ClipSet(rig, loaded.clips[f], manifest.clipTable),
-      library: loaded.clips[f],
-      measures: measureBody(rig, loaded.crowns[f]),
+      clips: new ClipSet(rig, [], manifest.clipTable),
+      own,
+      library: [],
+      measures,
       sockets: manifest.sockets[f],
     };
   }
-  const textures = characterTextures(loaded.textures);
+  const sets = new Map(manifest.textures.map((t) => [textureKey(t.id), t.id]));
+  const get: Get = async (key, ahead) => {
+    const set = sets.get(key);
+    if (set !== undefined) return store.images(set, ahead);
+    const [file, frame] = key.split('/') as [string, BodyFrame | undefined];
+    if (!frame) return store.mesh(file, ahead);
+    const clips = await store.clips(file, frame, ahead);
+    frames[frame].library.push(...clips);
+    frames[frame].clips.add(clips);
+    for (const set of Object.values(frames[frame].own)) set.add(clips);
+  };
+  const files = o.fetches?.(get) ?? new Fetches(get);
+  const clipFile = new Map(clipRecords(manifest).map((c) => [c.name, c.file]));
   const ids = (kind: string) => [
     ...new Set(manifest.skinned.filter((m) => m.kind === kind).map((m) => m.part)),
   ];
-  return {
+  const assets: CharacterAssets = {
     manifest,
     catalog,
     available: {
@@ -156,18 +176,43 @@ export function assembleAssets(
       faces: FACE_SHAPES.map((f) => f.id),
     },
     frames,
-    wardrobe,
-    textures,
-    report: {
-      bytes: cost.bytes,
-      totalMs,
-      decodeMs: cost.decodeMs,
-      clipMs: cost.clipMs,
-      textureMs: cost.textureMs,
-      meshBytes: cost.meshBytes,
-      clipBytes: cost.clipBytes,
-      textureBytes: textures.bytes,
+    wardrobe: new Wardrobe(manifest, catalog),
+    report: store.report,
+    sizes: o.sizes,
+    sparing: o.sparing ?? false,
+    files,
+    clipKeys(frame, roles, people) {
+      const keys = new Set<string>();
+      const table = (people !== undefined && tables[people]) || manifest.clipTable;
+      for (const role of roles) {
+        const m = table[role];
+        const file = m && clipFile.get(typeof m === 'string' ? m : m.clip);
+        if (file) keys.add(clipKey(file, frame));
+      }
+      return [...keys];
     },
-    build,
+    pixels: (set) => store.pixels(set),
+    build: (plan) => store.build(plan),
   };
+  return { assets, files };
+}
+
+type Get = ConstructorParameters<typeof Fetches>[0];
+
+/** What a file of clips goes by, laid on one frame's rig. */
+export const clipKey = (file: string, frame: BodyFrame): string => `${file}/${frame}`;
+
+/** Fetches every clip there is on some frames, for whoever shows them all. */
+export async function everyClip(
+  assets: CharacterAssets,
+  frames: readonly BodyFrame[] = BODY_FRAMES,
+): Promise<void> {
+  const { clips, peopleClips } = assets.manifest;
+  const keys = frames.flatMap((f) => {
+    const own = Object.keys(assets.frames[f].own).flatMap((p) => peopleClips[p].clips);
+    return [...new Set([...clips, ...own].map((c) => c.file))].map((n) => clipKey(n, f));
+  });
+  const there = await Promise.all(keys.map((k) => assets.files.want(k)));
+  const lost = keys.filter((_, i) => !there[i]);
+  if (lost.length) throw new Error(`The clips ${lost.join(', ')} did not load`);
 }

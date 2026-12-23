@@ -1,8 +1,9 @@
 /** The checks' report (P-051): `checks.md` from the JSON each part of the run left behind. */
 import type { ClothesCheck } from './checksClothes';
-import type { TimeCost, TriangleCost } from './checksCost';
+import type { TextureCost, TimeCost, TriangleCost } from './checksCost';
 import type { ClipSlide, MoveSlide } from './checksFeet';
 import type { SkeletonCheck } from './checksFiles';
+import type { HeldDepth } from './checksHeld';
 import type { ClipReport } from '../../src/game/animation';
 
 export interface StateCheck {
@@ -15,12 +16,13 @@ export interface CostCheck {
   triangles: TriangleCost[];
   time: TimeCost;
   sizes: { all: number; characters: number; files: [string, number][] };
-  textures: { sets: number; bytes: Record<string, number> };
+  textures: TextureCost;
 }
 
 export interface CheckResults {
   skeletons?: SkeletonCheck;
   feet?: { clips: ClipSlide[]; moves: MoveSlide[] };
+  held?: HeldDepth[];
   outfits?: ClothesCheck;
   pairs?: ClothesCheck;
   states?: StateCheck[];
@@ -116,6 +118,26 @@ export function report(r: CheckResults): string {
       ),
     );
   }
+  if (r.held)
+    out.push(
+      '## What is held',
+      'How deep the weapon goes into the bare body, over 2 cm, in the whole set of its class:',
+      table(
+        ['People', 'Weapon', 'Doing', 'Deepest, mm', 'By', 'At, s', 'Clip'],
+        r.held
+          .filter((h) => h.depth > 0.02)
+          .sort((a, b) => b.depth - a.depth)
+          .map((h) => [
+            `${h.people} ${h.frame}`,
+            h.weapon,
+            h.doing,
+            mm(h.depth),
+            h.bone,
+            h.at.toFixed(2),
+            h.clip,
+          ]),
+      ),
+    );
   if (r.outfits) out.push(clothes('Clipping, whole outfits', r.outfits, 20));
   if (r.pairs) out.push(clothes('Clipping, every two garments that touch', r.pairs, 20));
   if (r.states) {
@@ -149,10 +171,9 @@ export function report(r: CheckResults): string {
         `- ${time.figures} characters: ${time.draws} meshes, ${time.triangles} triangles at a square’s distances.`,
         `- CPU: ${time.each.toFixed(3)} ms a character in full detail; all ${time.figures} at a square’s distances ` +
           `${time.crowd.toFixed(2)} ms a frame, 95th percentile ${time.high.toFixed(2)} ms.`,
-        `- Textures: ${textures.sets} sets; ${Object.entries(textures.bytes)
-          .map(([k, v]) => `${k} ${mb(v)} MB on the GPU`)
-          .join(', ')}.`,
-        `- Files: assets ${mb(sizes.all)} MB of 10, characters ${mb(sizes.characters)} MB of 7.9.`,
+        `- Textures: one character wears up to ${textures.most} sets, all of these ${textures.all}; ` +
+          `a set is ${mb(textures.full)} MB on the GPU, ${mb(textures.touch)} on a touch screen.`,
+        `- Files: assets ${mb(sizes.all)} MB, characters ${mb(sizes.characters)} MB, fetched as they are needed.`,
       ].join('\n'),
       table(
         ['File', 'MB'],

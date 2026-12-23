@@ -38,7 +38,8 @@ export function posesOf(
 ): { stand: CheckPose; poses: CheckPose[] } {
   const f = assets.frames[o.appearance.body.frame];
   const people = peopleOf(o);
-  const idle = { clip: f.clips.get('locomotion.idle')!, times: [0] };
+  // Legs and arms apart: what hangs beside them is not told to lie over them.
+  const idle = { clip: f.clips.get('locomotion.alert')!, times: [0] };
   const robed = o.equipment.items.chest?.type === 'robe';
   const [stand] = posesOn(f, [idle], o.appearance, people, robed);
   return { stand, poses: posesOn(f, usedClips(f.clips, most, every), o.appearance, people, robed) };

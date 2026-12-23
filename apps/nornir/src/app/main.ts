@@ -542,7 +542,7 @@ async function main(): Promise<void> {
     {
       radius,
       floorAt: (d, feet, reach) => walk.query?.floorAt(d, feet, reach)?.floor ?? null,
-      surface: (assets) => worldSurface(assets, globe.lighting),
+      surface: (assets) => worldSurface(assets, globe.lighting, renderer),
       add: (f) => void f.addTo(globe.entities),
       place: (f, feet, up, forward) => f.place(feet, up, forward),
       turn: (heading) => void (walker.body.heading = heading),
@@ -569,9 +569,8 @@ async function main(): Promise<void> {
   };
   hero.onBody = fitBody;
   fitBody(hero.body);
-  /** The camera's target is over a man's feet; another stature has its head elsewhere. */
-  const raiseTarget = () =>
-    globe.chase.target.pos.addScaled(walker.renderSpot, hero.body.eye - EYE_REF);
+  /** The camera's target is over a man's feet; another stature, or who sits, has its head elsewhere. */
+  const raiseTarget = () => globe.chase.target.pos.addScaled(walker.renderSpot, hero.eye - EYE_REF);
   const standWalker = () => {
     walker.update(0, globe.chase.target);
     raiseTarget();

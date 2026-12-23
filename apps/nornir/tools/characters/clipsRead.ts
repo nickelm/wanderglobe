@@ -1,8 +1,10 @@
-/** Reads `clips.glb` back as the pose core takes it: the rig its clips were made on, and their keys. */
+/** Reads the clips' files back as the pose core takes them: the rig they were made on, their keys. */
 import { createRig } from '../../src/game/animation';
 import type { ClipSource, KeyTrack, Rig } from '../../src/game/animation';
-import type { ClipRecord } from '../../src/game/character/manifest';
-import { readGltf } from './rig';
+import { clipRecords } from '../../src/app/character/clipFile';
+import type { CharacterManifest, ClipRecord } from '../../src/game/character/manifest';
+import { assetFile, readPacked } from './files';
+import { gltfReader } from './rig';
 
 export interface ClipFile {
   rig: Rig;
@@ -10,11 +12,34 @@ export interface ClipFile {
   clips: Map<string, ClipSource>;
 }
 
-export async function readClipFile(
-  path: string,
-  records: readonly ClipRecord[],
+/** All clips of the committed files, single peoples' too, in the manifest's order. */
+export async function readAllClips(m: CharacterManifest): Promise<ClipFile> {
+  const records = clipRecords(m);
+  const files = [...new Set(records.map((c) => c.file))];
+  return readClipFiles(
+    files.map((f) => assetFile(m, f)),
+    records,
+  );
+}
+
+/** The clips of several files as one, in the records' order. */
+export async function readClipFiles(
+  paths: readonly string[],
+  records: readonly Omit<ClipRecord, 'file'>[],
 ): Promise<ClipFile> {
-  const root = (await readGltf(path)).getRoot();
+  const files = await Promise.all(paths.map((p) => readClipFile(p, records)));
+  const all = new Map(files.flatMap((f) => [...f.clips]));
+  const clips = new Map(
+    records.flatMap(({ name }) => (all.has(name) ? [[name, all.get(name)!] as const] : [])),
+  );
+  return { rig: files[0].rig, clips };
+}
+
+async function readClipFile(
+  path: string,
+  records: readonly Omit<ClipRecord, 'file'>[],
+): Promise<ClipFile> {
+  const root = (await (await gltfReader()).readBinary(readPacked(path))).getRoot();
   const nodes = root.listNodes();
   const rig = createRig({
     names: nodes.map((n) => n.getName()),
@@ -27,7 +52,7 @@ export async function readClipFile(
   for (const a of root.listAnimations()) {
     const name = a.getName();
     const fact = facts.get(name);
-    if (!fact) throw new Error(`clips.glb: no record of "${name}"`);
+    if (!fact) throw new Error(`${path}: no record of "${name}"`);
     const tracks = a.listChannels().map((c): KeyTrack => {
       const s = c.getSampler()!;
       const out = s.getOutput()!;

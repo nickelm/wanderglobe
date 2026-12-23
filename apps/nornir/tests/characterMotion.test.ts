@@ -3,11 +3,9 @@
  * files and without a GPU: blows that slide the feet, fists before the eyes, feet that jump when
  * the way changes, spells with full hands, and long things in the ground.
  */
-import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { layOnGround } from '../src/app/character/aground';
-import { DyeTable } from '../src/app/character/dyes';
 import { CharacterFigure } from '../src/app/character/figure';
 import {
   createModelPose,
@@ -18,7 +16,7 @@ import {
 } from '../src/game/animation';
 import type { AnimClip, ClipRole, ModelPose } from '../src/game/animation';
 import type { OffHandClass, WeaponClass } from '../src/game/items';
-import { loadForChecks } from '../tools/characters/checksLoad';
+import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 import { cast } from '../tools/characters/figureStage';
 
 const DT = 1 / 60;
@@ -50,7 +48,7 @@ async function figure(
   const who = { people, frame: 'masculine', weapon, offHand, drawn: true, weight: 'leather' };
   const f = new CharacterFigure(
     assets,
-    { material: new MeshBasicNodeMaterial(), dyes: new DyeTable(), dispose() {} },
+    bareSurface(assets),
     cast(assets, { ...who, key: 'motion' } as Parameters<typeof cast>[1], 3),
   );
   await f.ready;
@@ -169,6 +167,29 @@ describe('spells', () => {
       expect(f.animator.state.actionClip, weapon).toMatch(new RegExp(`^${name}`));
       f.dispose();
     }
+  });
+
+  it('and a guard that come while the weapon is still being drawn are those of a drawn one', async () => {
+    const events = [
+      [{ type: 'castStart' }, /^(Troll_)?Sword_Cast/],
+      [{ type: 'castRelease' }, /^(Troll_)?Sword_Cast/],
+      [{ type: 'block', on: true }, /^Shield_Block/],
+    ] as const;
+    for (const people of ['lowland', 'troll'])
+      for (const [event, name] of events) {
+        const f = await figure(people, 'oneHanded', 'shield');
+        f.drive.drawn = false;
+        run(f, 0.5);
+        f.drive.drawn = true;
+        f.drive.events.push({ type: 'draw' });
+        run(f, 0.1);
+        expect(f.animator.weaponInHand).toBe(false);
+        f.drive.events.push({ ...event });
+        run(f, 0.05);
+        expect(f.animator.weaponInHand).toBe(true);
+        expect(f.animator.state.actionClip, `${people} ${event.type}`).toMatch(name);
+        f.dispose();
+      }
   });
 });
 

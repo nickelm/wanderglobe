@@ -47,6 +47,30 @@ export const IK_TUNING = {
   /** A foot stands once it is this near the ground in the blend, until it is this far off (m). */
   touchDown: 0.025,
   liftOff: 0.045,
+  /** One that stood keeps its place while the clip still drags it this near the ground (m). */
+  drag: 0.03,
+  /**
+   * A body that has stood this long (s) sets a foot that is this far from its clip (m) over, one
+   * after the other, and lifts it by so much of the way, at most so far (m).
+   */
+  settleAfter: 0.4,
+  settleOff: 0.06,
+  settleLift: 0.45,
+  settleMost: 0.07,
+  settleHalflife: 0.085,
+  /**
+   * On a slope this steep from foot to foot the feet stand so much closer together (share), the
+   * more so the shorter the legs are for the body: from hips at this height over the rig's to
+   * hips at that.
+   */
+  narrowFrom: 0.15,
+  narrowFull: 0.7,
+  narrow: 0.45,
+  longLegs: 1.1,
+  shortLegs: 0.85,
+  /** How far a standing foot goes up on its toes where the leg is too short to stay flat (rad). */
+  maxHeel: 48 * DEG,
+  heelHalflife: 0.035,
   /** How fast a lifted foot takes up what its lock held back (s, half the way). */
   releaseHalflife: 0.05,
   /** A jump of the ground under a lifted foot (a stair) larger than this is smoothed (m). */
@@ -243,6 +267,8 @@ function turnFrame(
   quatNormalize(out, 0);
 }
 const twist = new Float64Array(4);
+/** A foot's roll over its ball. */
+const rolled = new Float64Array(4);
 
 /** The ground under a point: its height over the body's feet (m) and its unit normal. */
 export interface GroundHit {
@@ -278,6 +304,8 @@ export interface FootState {
   offZ: number;
   /** The ground under the sole (m). */
   ground: number;
+  /** How far the heel is up, the foot rolled over its ball (rad). */
+  heel: number;
   reached: boolean;
   /** The middle of the sole, under the ankle, in model space. */
   readonly sole: Float32Array;
@@ -286,6 +314,8 @@ export interface FootState {
 interface FootWork extends FootState {
   /** Whether the lock gave way in this step. */
   spent: boolean;
+  /** Whether it is being set over while the body stands. */
+  sets: boolean;
   tilt: Spring;
   /** 1 while it stands: how far its last lift is taken away. */
   down: Spring;
@@ -301,6 +331,7 @@ interface FootWork extends FootState {
 const foot = (): FootWork => ({
   planted: false,
   spent: false,
+  sets: false,
   lockX: 0,
   lockZ: 0,
   offX: 0,
@@ -312,6 +343,7 @@ const foot = (): FootWork => ({
   down: new Spring(1),
   jump: 0,
   over: new Spring(),
+  heel: 0,
   known: false,
   target: new Float32Array(3),
   turn: new Float32Array(4),
@@ -329,6 +361,13 @@ export class FootIK {
   private readonly work: Record<Side, FootWork>;
   /** How far the pelvis moved in the last solve (m). */
   drop = 0;
+  /** The steps' length over the clip's, for a body too fast for them (`Locomotion.warp`). */
+  warp = 1;
+  private readonly stretch = new Spring(1);
+  /** How much closer together the feet are on a slope. */
+  private readonly closer = new Spring();
+  /** How long the body has stood (s). */
+  private stood = 0;
   private readonly pelvis = new Spring();
   private readonly hit: GroundHit = { height: 0, nx: 0, ny: 1, nz: 0 };
   private readonly ankle = new Float32Array(3);
@@ -347,10 +386,13 @@ export class FootIK {
   reset(): void {
     this.drop = 0;
     this.pelvis.reset();
+    this.stretch.reset(1);
+    this.closer.reset();
+    this.stood = 0;
     for (const s of SIDES) {
       const w = this.work[s];
-      w.planted = w.known = w.spent = false;
-      w.offX = w.offZ = w.jump = 0;
+      w.planted = w.known = w.spent = w.sets = false;
+      w.offX = w.offZ = w.jump = w.heel = 0;
       w.tilt.reset(1);
       w.down.reset(1);
       w.over.reset();
@@ -376,14 +418,28 @@ export class FootIK {
     const T = IK_TUNING;
     const { rig, body } = this;
     let low = Infinity;
+    // Steps drawn out along the way: both feet's paths are longer about the hips.
+    const speed = flatLength(motion.forward, motion.right);
+    const longer = (this.stretch.to(this.warp, 0.08, dt) - 1) / Math.max(speed, 0.1);
+    const still = speed < 0.1 && Math.abs(motion.turnRate) < 0.3;
+    this.stood = still ? this.stood + dt : 0;
+    const closer = this.closer.to(still ? this.narrowing() : 0, 0.15, dt);
     for (let k = 0; k < 2; k++) {
       const s = SIDES[k];
       const w = this.work[s];
       const leg = rig.legs[s];
+      this.settle(w, this.work[SIDES[1 - k]]);
       const over = this.clearance(s, model);
       const near = over < (w.planted ? T.liftOff : T.touchDown) * body.scale;
-      const stand = near ? (k === 0 ? standL : standR) : 0;
-      this.place(w, model, leg.foot, leg.ball, motion, stand, dt);
+      const drags = w.planted && over < T.drag * body.scale;
+      const stand = w.sets ? 0 : drags ? 1 : near ? (k === 0 ? standL : standR) : 0;
+      const { pelvis } = rig.role;
+      const x = model.t[leg.ball * 3] - model.t[pelvis * 3];
+      const z = model.t[leg.ball * 3 + 2] - model.t[pelvis * 3 + 2];
+      const far = ((z * motion.forward - x * motion.right) / Math.max(speed, 0.1)) * longer;
+      const farX = -motion.right * far - x * closer;
+      const farZ = motion.forward * far - z * closer;
+      this.place(w, model, s, motion, stand, farX, farZ, dt);
       this.aim(w, model, leg.foot, body.ankle[s], over, this.sunk(s, model), motion, probe, dt);
       if (w.planted) low = Math.min(low, w.ground);
     }
@@ -395,11 +451,16 @@ export class FootIK {
     // does not sink with every stride.
     const uneven = Math.abs(this.work.L.ground - this.work.R.ground);
     const least = goal - T.maxPull * body.scale - T.slopePull * uneven;
+    const ease = Math.exp((-Math.LN2 * dt) / T.heelHalflife);
     let most = Infinity;
     for (const s of SIDES) {
       const w = this.work[s];
-      const reach = this.reach(s, model);
-      if (reach < least && w.planted) {
+      let reach = this.reach(s, model);
+      const heel = w.planted && reach < least ? this.tiptoe(s, model, least) : 0;
+      w.heel = heel > w.heel ? heel : heel + (w.heel - heel) * ease;
+      this.roll(s, model, w.heel);
+      reach = this.reach(s, model);
+      if (reach < least - 1e-3 && w.planted) {
         w.planted = false;
         w.spent = true;
       }
@@ -413,6 +474,24 @@ export class FootIK {
     this.drop = drop;
     for (let i = 0; i < rig.count; i++) if (i !== rig.role.root) model.t[i * 3 + 1] += drop;
     for (const s of SIDES) this.bend(s, pose, model, weight, drop);
+  }
+
+  /** Whether a foot of a body that stands has to be set over to where the clip has it. */
+  private settle(w: FootWork, other: Readonly<FootWork>): void {
+    const T = IK_TUNING;
+    const off = flatLength(w.offX, w.offZ) / this.body.scale;
+    if (this.stood < T.settleAfter || off < 0.012) w.sets = false;
+    else if (off > T.settleOff && w.planted && !other.sets) w.sets = true;
+  }
+
+  /** How much closer the feet belong on the ground they were on last (share). */
+  private narrowing(): number {
+    const T = IK_TUNING;
+    const { L, R } = this.work;
+    const apart = flatLength(L.sole[0] - R.sole[0], L.sole[2] - R.sole[2]);
+    const steep = Math.abs(L.ground - R.ground) / Math.max(apart, 0.05);
+    const short = 1 - smoothstep(T.shortLegs, T.longLegs, this.body.pelvis);
+    return T.narrow * short * smoothstep(T.narrowFrom, T.narrowFull, steep);
   }
 
   /** How far the whole foot is off flat ground in the clip (m): the lower of heel and ball. */
@@ -431,15 +510,18 @@ export class FootIK {
   private place(
     w: FootWork,
     model: Readonly<ModelPose>,
-    ankle: number,
-    ball: number,
+    side: Side,
     motion: Readonly<BodyMotion>,
     stand: number,
+    /** How far the longer step puts it from its clip (m). */
+    farX: number,
+    farZ: number,
     dt: number,
   ): void {
     const T = IK_TUNING;
-    const bx = model.t[ball * 3];
-    const bz = model.t[ball * 3 + 2];
+    const { foot: ankle, ball } = this.rig.legs[side];
+    const bx = model.t[ball * 3] + farX;
+    const bz = model.t[ball * 3 + 2] + farZ;
     // The body moved and turned; what stands still went the other way in its space.
     const x = w.lockX + motion.right * dt;
     const z = w.lockZ - motion.forward * dt;
@@ -467,12 +549,13 @@ export class FootIK {
       }
     } else {
       w.planted = false;
-      const keep = Math.exp((-Math.LN2 * dt) / T.releaseHalflife);
+      const soon = this.stood > 0 ? T.settleHalflife : T.releaseHalflife;
+      const keep = Math.exp((-Math.LN2 * dt) / soon);
       w.offX *= keep;
       w.offZ *= keep;
     }
-    w.sole[0] = model.t[ankle * 3] + w.offX;
-    w.sole[2] = model.t[ankle * 3 + 2] + w.offZ;
+    w.sole[0] = model.t[ankle * 3] + farX + w.offX;
+    w.sole[2] = model.t[ankle * 3 + 2] + farZ + w.offZ;
   }
 
   /** Finds the ground under the sole and where the ankle goes over it. */
@@ -523,8 +606,14 @@ export class FootIK {
     // The clip's lift of the heel stays; what holds the whole foot off the ground goes while it
     // stands, so a clip that floats a finger's width still touches; toes under it come up.
     const heel = Math.max(0, model.t[ankle * 3 + 1] - height + sunk);
-    const rise = w.planted || !probe ? 0 : this.stepAhead(w, motion, probe, ground, step);
-    const hop = Math.max(0, w.over.to(rise, rise > w.over.value ? 0.02 : 0.05, dt));
+    const most = T.settleMost * this.body.scale;
+    const rise = w.sets
+      ? Math.min(T.settleLift * flatLength(w.offX, w.offZ), most)
+      : w.planted || !probe
+        ? 0
+        : this.stepAhead(w, motion, probe, ground, step);
+    const quick = rise > w.over.value && !w.sets;
+    const hop = Math.max(0, w.over.to(rise, quick ? 0.02 : 0.05, dt));
     const lift = heel - over * clamp(down, 0, 1) + hop;
     w.target[0] += w.sole[0];
     w.target[1] += ground + w.jump + lift;
@@ -552,6 +641,52 @@ export class FootIK {
     const rise = Math.min(hit.height, most) - ground;
     // Gentler ground ahead of a steep place is no step, nor is the slope going on.
     return rise - slope > T.aheadRise && rise > T.aheadRise ? rise : 0;
+  }
+
+  /** The least roll over the ball with which the leg reaches from the pelvis `least` lower (rad). */
+  private tiptoe(s: Side, model: Readonly<ModelPose>, least: number): number {
+    const { target } = this.work[s];
+    const x = target[0];
+    const y = target[1];
+    const z = target[2];
+    let low = 0;
+    let high = IK_TUNING.maxHeel;
+    for (let i = 0; i < 9; i++) {
+      const mid = i === 0 ? high : (low + high) / 2;
+      this.lift(s, model, mid);
+      const reaches = this.reach(s, model) >= least;
+      target[0] = x;
+      target[1] = y;
+      target[2] = z;
+      if (reaches) high = mid;
+      else if (i === 0) return high;
+      else low = mid;
+    }
+    return high;
+  }
+
+  /** Moves the ankle's goal round the ball of the foot by `heel` (rad); the turn is `rolled`. */
+  private lift(s: Side, model: Readonly<ModelPose>, heel: number): void {
+    const { foot: ankle, ball } = this.rig.legs[s];
+    const { t } = model;
+    const w = this.work[s];
+    // From the ankle to the ball as the foot lies on the ground.
+    const dx = t[ball * 3] - t[ankle * 3];
+    const dy = t[ball * 3 + 1] - t[ankle * 3 + 1];
+    const dz = t[ball * 3 + 2] - t[ankle * 3 + 2];
+    rotate(v3, 0, w.turn, 0, dx, dy, dz);
+    const flat = Math.max(1e-4, flatLength(v3[0], v3[2]));
+    quatAxis(rolled, 0, v3[2] / flat, 0, -v3[0] / flat, heel);
+    for (let k = 0; k < 3; k++) w.target[k] += v3[k];
+    rotate(v3, 0, rolled, 0, v3[0], v3[1], v3[2]);
+    for (let k = 0; k < 3; k++) w.target[k] -= v3[k];
+  }
+
+  private roll(s: Side, model: Readonly<ModelPose>, heel: number): void {
+    if (heel < 1e-3) return;
+    this.lift(s, model, heel);
+    const { turn } = this.work[s];
+    quatMul(turn, 0, rolled, 0, turn, 0);
   }
 
   /** The highest the pelvis may stand for the leg to reach its target (m, from where it is). */
@@ -606,10 +741,33 @@ export class FootIK {
       const i = below[k];
       if (i !== calf && i !== end) placeBone(rig, pose, body, model, i);
     }
+    if (w.heel >= 1e-3) this.flatten(s, model, w.heel * weight);
     // The sole as it came out: under the ankle along the foot's own up.
     const height = body.ankle[s];
     rotate(w.sole, 0, turn, 0, 0, -height, 0);
     for (let k = 0; k < 3; k++) w.sole[k] += t[end * 3 + k];
+  }
+
+  /** Keeps the toes along the ground under a heel that is up. */
+  private flatten(s: Side, model: ModelPose, heel: number): void {
+    const { rig } = this;
+    const { ball, below, foot: ankle } = rig.legs[s];
+    const { t, r } = model;
+    const x = t[ball * 3] - t[ankle * 3];
+    const z = t[ball * 3 + 2] - t[ankle * 3 + 2];
+    const flat = Math.max(1e-4, flatLength(x, z));
+    quatAxis(rolled, 0, z / flat, 0, -x / flat, -heel);
+    for (let k = 0; k < below.length; k++) {
+      const i = below[k];
+      if (i !== ball && rig.parent[i] !== ball) continue;
+      quatMul(r, i * 4, rolled, 0, r, i * 4);
+      if (i === ball) continue;
+      const dx = t[i * 3] - t[ball * 3];
+      const dy = t[i * 3 + 1] - t[ball * 3 + 1];
+      const dz = t[i * 3 + 2] - t[ball * 3 + 2];
+      rotate(t, i * 3, rolled, 0, dx, dy, dz);
+      for (let c = 0; c < 3; c++) t[i * 3 + c] += t[ball * 3 + c];
+    }
   }
 }
 
