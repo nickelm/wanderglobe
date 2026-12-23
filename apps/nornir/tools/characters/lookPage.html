@@ -1,0 +1,205 @@
+<!doctype html>
+<!-- The page look.preview.ts drives (P-051): draws cells of characters from the committed assets,
+     with the masks and dyes as src/game/character/manifest.ts says, skinned by given matrices. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Character sheets</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/nm/three/build/three.module.js",
+          "three/addons/": "/nm/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body style="margin: 0">
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+      import { deformFace } from '/face.js';
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      document.body.append(renderer.domElement);
+      renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+      const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const images = new THREE.TextureLoader();
+      const once = new Map();
+      const keep = (key, make) => {
+        if (!once.has(key)) once.set(key, make());
+        return once.get(key);
+      };
+      /** The nodes of a GLB by their own names, which the loader changes. */
+      const nodes = (path) =>
+        keep(path, async () => {
+          const file = await gltf.loadAsync('/' + path);
+          file.scene.updateMatrixWorld(true);
+          const out = new Map();
+          file.scene.traverse((o) => o.isMesh && out.set(o.userData.name ?? o.name, o));
+          return out;
+        });
+      const map = (path) =>
+        keep(path, async () => {
+          const t = await images.loadAsync('/' + path);
+          t.flipY = false;
+          t.colorSpace = THREE.NoColorSpace;
+          t.wrapS = THREE.RepeatWrapping;
+          t.anisotropy = 8;
+          return t;
+        });
+
+      const vertexShader = `
+        varying vec3 vP; varying vec3 vN; varying vec2 vUv;
+        void main() {
+          vec4 p = modelViewMatrix * vec4(position, 1.0);
+          vP = p.xyz; vN = normalMatrix * normal; vUv = uv;
+          gl_Position = projectionMatrix * p;
+        }`;
+      // One sun, a sky above and the ground's light below; plain highlights by roughness.
+      const fragmentShader = `
+        uniform sampler2D mask, surface; uniform vec3 dye[4]; uniform vec2 feel[4];
+        uniform vec3 sun; uniform float plain, holes;
+        varying vec3 vP; varying vec3 vN; varying vec2 vUv;
+        vec3 srgb(vec3 c) { return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+        void main() {
+          if (holes > 0.5 && !gl_FrontFacing) { gl_FragColor = vec4(0.0, 1.0, 0.2, 1.0); return; }
+          vec3 m = texture2D(mask, vUv).rgb; vec3 s = texture2D(surface, vUv).rgb;
+          vec4 w = vec4(1.0 - max(m.g, m.b), max(m.g - m.b, 0.0), max(m.b - m.g, 0.0), min(m.g, m.b));
+          vec3 color = w.x * dye[0] + w.y * dye[1] + w.z * dye[2] + w.w * dye[3];
+          vec2 f = w.x * feel[0] + w.y * feel[1] + w.z * feel[2] + w.w * feel[3];
+          color *= pow(2.0 * m.r, 2.2);
+          if (plain > 0.5) color = vec3(0.4);
+          vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+          vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+          vec3 a = cross(dy, N), b = cross(N, dx);
+          vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y;
+          T *= inversesqrt(max(dot(T, T), 1e-20)); B *= inversesqrt(max(dot(B, B), 1e-20));
+          vec2 n = 2.0 * s.rg - 1.0;
+          // Texture v runs down the image, the normal's y up it.
+          if (plain < 0.5) N = normalize(T * n.x - B * n.y + N * sqrt(max(0.0, 1.0 - dot(n, n))));
+          vec3 L = normalize(sun), V = vec3(0.0, 0.0, 1.0), H = normalize(L + V);
+          float up = 0.5 + 0.5 * (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * N.y;
+          vec3 sky = mix(vec3(0.34, 0.29, 0.24), vec3(0.62, 0.68, 0.76), up) * s.b;
+          float d = max(dot(N, L), 0.0);
+          float shine = 2.0 / max(pow(f.x, 4.0), 0.002) - 2.0;
+          float h = pow(max(dot(N, H), 0.0), shine) * (shine + 8.0) / 25.0;
+          vec3 F = mix(vec3(0.04), color, f.y);
+          vec3 light = color * (1.0 - 0.6 * f.y) * (sky + 2.3 * d * vec3(1.0, 0.95, 0.86));
+          light += F * h * d * 2.0;
+          light += F * f.y * mix(vec3(0.1), vec3(1.0), smoothstep(-0.3, 0.9, reflect(-V, N).y));
+          gl_FragColor = vec4(srgb(clamp(light, 0.0, 1.0)), 1.0);
+        }`;
+
+      async function material(piece, plain, holes) {
+        const color = (hex) => new THREE.Color().setStyle(hex, THREE.SRGBColorSpace);
+        return new THREE.ShaderMaterial({
+          vertexShader,
+          fragmentShader,
+          side: piece.double || holes ? THREE.DoubleSide : THREE.FrontSide,
+          uniforms: {
+            mask: { value: await map(piece.mask) },
+            surface: { value: await map(piece.surface) },
+            dye: { value: piece.dyes.map((d) => new THREE.Vector3(...color(d.color).toArray())) },
+            feel: { value: piece.dyes.map((d) => new THREE.Vector2(d.roughness, d.metalness)) },
+            sun: { value: new THREE.Vector3(0.5, 0.75, 0.75) },
+            plain: { value: plain ? 1 : 0 },
+            holes: { value: holes && !piece.double ? 1 : 0 },
+          },
+        });
+      }
+
+      /** The mesh bent by the palette on the CPU, with the build and without the hidden regions. */
+      function bend(source, piece, palette, face) {
+        const g = source.geometry;
+        const count = g.attributes.position.count;
+        const [P, N] = [new Float32Array(count * 3), new Float32Array(count * 3)];
+        const morph = ['position', 'normal'].map((k) => g.morphAttributes[k]?.[0]);
+        const [J, W] = [g.attributes.skinIndex, g.attributes.skinWeight];
+        const [p, n] = [
+          [0, 0, 0],
+          [0, 0, 0],
+        ];
+        const [P0, N0] = [new Float32Array(count * 3), new Float32Array(count * 3)];
+        for (let i = 0; i < count; i++)
+          for (let k = 0; k < 3; k++) {
+            const at = (a, m) =>
+              a.getComponent(i, k) + (m ? piece.build * m.getComponent(i, k) : 0);
+            P0[i * 3 + k] = at(g.attributes.position, morph[0]);
+            N0[i * 3 + k] = at(g.attributes.normal, morph[1]);
+          }
+        deformFace(P0, N0, face.marks, face.features);
+        for (let i = 0; i < count; i++) {
+          for (let k = 0; k < 3; k++) {
+            p[k] = P0[i * 3 + k];
+            n[k] = N0[i * 3 + k];
+          }
+          for (let b = 0; b < 4; b++) {
+            const w = W.getComponent(i, b);
+            if (w === 0) continue;
+            const o = J.getComponent(i, b) * 16;
+            const m = palette;
+            for (let k = 0; k < 3; k++) {
+              P[i * 3 + k] +=
+                w * (m[o + k] * p[0] + m[o + 4 + k] * p[1] + m[o + 8 + k] * p[2] + m[o + 12 + k]);
+              N[i * 3 + k] += w * (m[o + k] * n[0] + m[o + 4 + k] * n[1] + m[o + 8 + k] * n[2]);
+            }
+          }
+        }
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+        out.setAttribute('uv', g.attributes.uv);
+        const region = g.attributes._region;
+        if (region && piece.hide.length > 0) {
+          const kept = [];
+          for (let i = 0; i < g.index.count; i += 3)
+            if (!piece.hide.includes(region.getX(g.index.getX(i))))
+              kept.push(...[0, 1, 2].map((k) => g.index.getX(i + k)));
+          out.setIndex(kept);
+        } else out.setIndex(g.index);
+        return out;
+      }
+
+      window.draw = async ({ width, height, columns, cells }) => {
+        renderer.setSize(width, height);
+        renderer.setScissorTest(true);
+        const rows = Math.ceil(cells.length / columns);
+        const [w, h] = [width / columns, height / rows];
+        for (const [i, cell] of cells.entries()) {
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0.25, 0.29, 0.34).convertLinearToSRGB();
+          const body = new THREE.Group();
+          for (const piece of cell.pieces) {
+            const source = (await nodes(piece.glb)).get(piece.node);
+            if (!source) throw new Error(`no node ${piece.node} in ${piece.glb}`);
+            const m = await material(piece, cell.plain, cell.holes);
+            let mesh;
+            if (piece.matrix) {
+              mesh = new THREE.Mesh(source.geometry, m);
+              mesh.matrixAutoUpdate = false;
+              mesh.matrix.fromArray(piece.matrix).multiply(source.matrixWorld);
+            } else mesh = new THREE.Mesh(bend(source, piece, cell.palette, cell.face), m);
+            mesh.frustumCulled = false;
+            body.add(mesh);
+          }
+          body.position.set(...cell.center.map((v) => -v));
+          const turn = new THREE.Group();
+          turn.add(body);
+          turn.rotation.set(cell.pitch, cell.yaw, 0, 'XYZ');
+          scene.add(turn);
+          const s = cell.size / 2;
+          const camera = new THREE.OrthographicCamera((-s * w) / h, (s * w) / h, s, -s, 0.01, 40);
+          camera.position.z = 20;
+          const [x, y] = [(i % columns) * w, height - h * (1 + Math.floor(i / columns))];
+          renderer.setViewport(x, y, w, h);
+          renderer.setScissor(x, y, w, h);
+          renderer.render(scene, camera);
+        }
+      };
+      window.ready = true;
+    </script>
+  </body>
+</html>

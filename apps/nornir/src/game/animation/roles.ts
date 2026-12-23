@@ -1,0 +1,272 @@
+/**
+ * What the character needs clips for (P-051, section 5): a role names a use, one table maps
+ * roles to a library's clips, and a role without its own clip falls back along its list. What is
+ * missing or borrowed is reported, so it shows in a check rather than in play.
+ */
+import { DIRECTIONS, GAITS } from './blendspace';
+import type { Direction, Gait, LocomotionClips } from './blendspace';
+import { restClip } from './clip';
+import type { AnimClip, GroundVelocity } from './clip';
+import type { Rig } from './rig';
+
+export const WEAPON_CLASSES = ['unarmed', 'oneHanded', 'twoHanded', 'bow', 'staff'] as const;
+/** How a weapon is held, as far as the clips care. */
+export type AnimWeaponClass = (typeof WEAPON_CLASSES)[number];
+
+export const EMOTES = ['wave', 'cheer', 'bow', 'dance', 'point'] as const;
+export type Emote = (typeof EMOTES)[number];
+
+/** What a character does with its hands and body outside a fight. */
+export const LIFE_ACTIONS = ['rest', 'gather', 'loot', 'open', 'talk1', 'talk2'] as const;
+export type LifeAction = (typeof LIFE_ACTIONS)[number];
+
+export const HIT_SIDES = ['front', 'back', 'left', 'right'] as const;
+/** Where a blow came from. */
+export type HitSide = (typeof HIT_SIDES)[number];
+
+export type AttackVariant = 1 | 2 | 3;
+
+export type ClipRole =
+  | 'locomotion.idle'
+  | `locomotion.${Gait}.${Direction}`
+  | 'locomotion.turnLeft'
+  | 'locomotion.turnRight'
+  | 'jump.start'
+  | 'jump.loop'
+  | 'jump.land'
+  | 'fall'
+  | 'swim.idle'
+  | 'swim.forward'
+  | 'slide'
+  | `${'ready' | 'block' | 'draw' | 'sheathe'}.${AnimWeaponClass}`
+  | `attack.${AnimWeaponClass}.${AttackVariant}`
+  | 'cast.start'
+  | 'cast.loop'
+  | 'cast.release'
+  | `hit.${HitSide}`
+  | 'stun'
+  | 'death'
+  | 'revive'
+  | 'sit.down'
+  | 'sit.loop'
+  | 'sit.up'
+  | `life.${LifeAction}`
+  | `emote.${Emote}`;
+
+export interface RoleSpec {
+  readonly role: ClipRole;
+  readonly loop: boolean;
+  /** The roles that stand in, best first, each with its own list after it. */
+  readonly fallbacks: readonly ClipRole[];
+  /** Whether the animator does without when nothing stands in. */
+  readonly optional: boolean;
+}
+
+const spec = (
+  role: ClipRole,
+  loop: boolean,
+  fallbacks: readonly ClipRole[] = [],
+  optional = false,
+): RoleSpec => ({ role, loop, fallbacks, optional });
+
+const idle: ClipRole = 'locomotion.idle';
+
+/** Every role. The blend space fills the gaits' missing directions itself, so those are optional. */
+export const CLIP_ROLES: readonly RoleSpec[] = [
+  spec(idle, true),
+  ...GAITS.flatMap((g) =>
+    DIRECTIONS.map((d) =>
+      spec(`locomotion.${g}.${d}`, true, [], d !== 'forward' || g === 'brisk' || g === 'sprint'),
+    ),
+  ),
+  spec('locomotion.turnLeft', true, [], true),
+  spec('locomotion.turnRight', true, [], true),
+  spec('jump.start', false, ['jump.loop']),
+  spec('jump.loop', true, ['fall', idle]),
+  spec('jump.land', false, [], true),
+  spec('fall', true, ['jump.loop']),
+  spec('swim.idle', true, ['swim.forward', idle]),
+  spec('swim.forward', true, ['swim.idle']),
+  // Without a clip a slide is stood out.
+  spec('slide', true, [], true),
+  ...WEAPON_CLASSES.flatMap((w): RoleSpec[] => {
+    // A staff is held like a two-handed weapon, and that like a one-handed one.
+    const like: AnimWeaponClass[] =
+      w === 'staff' ? ['twoHanded', 'oneHanded'] : w === 'twoHanded' ? ['oneHanded'] : [];
+    const other = <R extends string>(r: R) => like.map((l) => `${r}.${l}` as const);
+    return [
+      spec(`ready.${w}`, true, [...other('ready'), idle]),
+      spec(`attack.${w}.1`, false, [
+        ...like.map((l): ClipRole => `attack.${l}.1`),
+        ...(w === 'unarmed' ? [] : (['attack.unarmed.1'] as const)),
+      ]),
+      spec(`attack.${w}.2`, false, [`attack.${w}.1`]),
+      spec(`attack.${w}.3`, false, [`attack.${w}.2`]),
+      spec(
+        `block.${w}`,
+        true,
+        [...other('block'), ...(w === 'unarmed' ? [] : (['block.unarmed'] as const))],
+        true,
+      ),
+      spec(`draw.${w}`, false, other('draw'), true),
+      spec(`sheathe.${w}`, false, other('sheathe'), true),
+    ];
+  }),
+  spec('cast.start', false, ['cast.loop']),
+  spec('cast.loop', true, ['ready.staff']),
+  spec('cast.release', false, ['attack.unarmed.1']),
+  spec('hit.front', false, [], true),
+  spec('hit.back', false, ['hit.front'], true),
+  spec('hit.left', false, ['hit.front'], true),
+  spec('hit.right', false, ['hit.front'], true),
+  spec('stun', true, [idle]),
+  spec('death', false),
+  spec('revive', false, ['sit.up'], true),
+  spec('sit.down', false, ['sit.loop']),
+  spec('sit.loop', true, [idle]),
+  spec('sit.up', false, [], true),
+  spec('life.rest', true, ['sit.loop']),
+  spec('life.gather', true, ['life.loot']),
+  spec('life.loot', false, ['life.open', 'life.gather']),
+  spec('life.open', false, ['attack.unarmed.1']),
+  spec('life.talk1', true, [idle]),
+  spec('life.talk2', true, ['life.talk1']),
+  spec('emote.wave', false, ['emote.point'], true),
+  spec('emote.cheer', false, ['emote.wave'], true),
+  spec('emote.bow', false, ['emote.wave'], true),
+  spec('emote.dance', true, ['emote.cheer'], true),
+  spec('emote.point', false, ['emote.wave'], true),
+];
+
+const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));
+
+/** A role's clip in a library, with the facts the clip itself does not carry. */
+export interface ClipMapping {
+  clip: string;
+  /** Seconds into the clip. */
+  impact?: number;
+  release?: number;
+  /** m/s in model space, where the import could not read it. */
+  speed?: GroundVelocity;
+}
+
+/** Which clip fills which role. */
+export type ClipTable = Partial<Record<ClipRole, string | ClipMapping>>;
+
+export interface ClipReport {
+  /** Roles neither their own clip nor a fallback fills. */
+  missing: ClipRole[];
+  /** The same for roles the animator does without. */
+  absent: ClipRole[];
+  /** Roles another role's clip stands in for. */
+  fallenBack: { role: ClipRole; to: ClipRole }[];
+  /** Clips the table names and the library does not have. */
+  unknown: { role: ClipRole; clip: string }[];
+}
+
+/** The clips of one kind of character, by role. */
+export class ClipSet {
+  readonly report: ClipReport = { missing: [], absent: [], fallenBack: [], unknown: [] };
+  readonly locomotion: LocomotionClips;
+  /** The rest pose, for where not even an idle is there. */
+  readonly rest: AnimClip;
+  private readonly found = new Map<ClipRole, AnimClip>();
+
+  constructor(
+    readonly rig: Rig,
+    library: ReadonlyMap<string, AnimClip> | readonly AnimClip[],
+    table: ClipTable,
+  ) {
+    const byName =
+      library instanceof Map
+        ? (library as ReadonlyMap<string, AnimClip>)
+        : new Map((library as readonly AnimClip[]).map((c) => [c.name, c]));
+    const own = new Map<ClipRole, AnimClip>();
+    for (const { role, loop } of CLIP_ROLES) {
+      const entry = table[role];
+      if (entry === undefined) continue;
+      const m: ClipMapping = typeof entry === 'string' ? { clip: entry } : entry;
+      const clip = byName.get(m.clip);
+      if (!clip) {
+        this.report.unknown.push({ role, clip: m.clip });
+        continue;
+      }
+      if (clip.bones !== rig.count)
+        throw new Error(`ClipSet: "${clip.name}" has ${clip.bones} bones, the rig ${rig.count}`);
+      own.set(role, withFacts(clip, m, loop));
+    }
+    for (const { role, optional } of CLIP_ROLES) {
+      const from = resolve(role, own, new Set());
+      if (from === null) (optional ? this.report.absent : this.report.missing).push(role);
+      else {
+        this.found.set(role, own.get(from)!);
+        if (from !== role) this.report.fallenBack.push({ role, to: from });
+      }
+    }
+    this.rest = restClip(rig);
+    const gait = (g: Gait) => {
+      const out: Partial<Record<Direction, AnimClip>> = {};
+      for (const d of DIRECTIONS) {
+        const c = this.get(`locomotion.${g}.${d}`);
+        if (c) out[d] = c;
+      }
+      return out;
+    };
+    this.locomotion = {
+      idle: this.get('locomotion.idle') ?? this.rest,
+      walk: gait('walk'),
+      run: gait('run'),
+      brisk: gait('brisk'),
+      sprint: gait('sprint'),
+      turnLeft: this.get('locomotion.turnLeft') ?? undefined,
+      turnRight: this.get('locomotion.turnRight') ?? undefined,
+    };
+  }
+
+  /** The clip of a role, its own or one that stands in, or null. */
+  get(role: ClipRole): AnimClip | null {
+    return this.found.get(role) ?? null;
+  }
+}
+
+function withFacts(clip: AnimClip, m: ClipMapping, loop: boolean): AnimClip {
+  // A loop in a one-shot's role plays once: a death must not start over.
+  const once = clip.loop && !loop;
+  if (!once && m.impact === undefined && m.release === undefined && !m.speed) return clip;
+  return {
+    ...clip,
+    loop: clip.loop && loop,
+    speed: m.speed ?? clip.speed,
+    markers: {
+      ...clip.markers,
+      impact: m.impact ?? clip.markers.impact,
+      release: m.release ?? clip.markers.release,
+    },
+  };
+}
+
+/** The role whose clip fills `role`, following the fallbacks once each, or null. */
+function resolve(
+  role: ClipRole,
+  own: ReadonlyMap<ClipRole, AnimClip>,
+  tried: Set<ClipRole>,
+): ClipRole | null {
+  if (own.has(role)) return role;
+  tried.add(role);
+  for (const next of SPEC_OF.get(role)?.fallbacks ?? []) {
+    if (tried.has(next)) continue;
+    const found = resolve(next, own, tried);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The report in words, one line a finding. */
+export function describeReport(r: Readonly<ClipReport>): string[] {
+  return [
+    ...r.missing.map((role) => `missing: ${role}`),
+    ...r.unknown.map((u) => `unknown clip: "${u.clip}" for ${u.role}`),
+    ...r.fallenBack.map((f) => `fallen back: ${f.role} -> ${f.to}`),
+    ...r.absent.map((role) => `without: ${role}`),
+  ];
+}

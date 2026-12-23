@@ -2629,6 +2629,16 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 
 **Done when:** the mannequin draws through the `EntityLayer` pixel-identical to today's walker in `tools/models.preview.ts`; a skinned test mesh takes the sun, fog and shadows as a tree beside it does; the provenance file names a CC0 license read from the source for every file; the character walks, runs, sidesteps, backpedals, jumps and lands on seed 1983 without foot skating visible at the chase camera's default distance; the blend between walk and run never skips a foot; headless renders or browser frames of each clip on flat ground and on a 30° slope; the actor costs under 0.2 ms CPU in the browser.
 
+**Taken up 2026-12-22** on `claude/dazzling-bohr-upjos0` after Niklas's brief of the player character system (P-051, D-899), in stages with a report after each:
+
+- **WP-2.146 Assets and pipeline.** The five packs through one offline import (`apps/nornir/tools/characters/import.preview.ts`): rig, clips, fitted bodies and outfits, dye masks, our own weapons and garments, a manifest, licenses. **Built** 2026-12-22: 127 parts, 87 clips, 7.7 MB; two imports give the same bytes. Open: D-902 to D-911. Judged from contact sheets, not yet in the engine's light.
+- **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save. **Built** 2026-12-23. Open: D-912 to D-917, D-919, D-920, D-923, D-925. Seen in Chromium on the software driver; not on a GPU or a phone.
+- **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller. **Built** 2026-12-23. Open: D-918, D-921, D-922, D-924. The world view was judged on Dawn, not in a browser; the smoke test stops at the walk on the machine without a GPU, as it does with the code before this package.
+- **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes.
+- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926).
+
+WP-2.146 to WP-2.148 merged into `main` on 2026-12-23 at Niklas's word ("Looks great. [...] I need it merged to main"), for the test on the G14 and the iPhone; their open decisions still wait for a ruling.
+
 ### WP-2.121 Controls and camera
 
 Nornir, on the reference mannequin (D-717). The controls of P-019 (`apps/nornir/docs/proposals/P-019-controls.md`; named `wow-style-controls.md` before D-839), with A and D strafing (D-090's default), on the input layer of WP-2.20, which the split moves to `apps/nornir/src/app/input/`: movement, turning, the chase camera's orbit, turn and zoom, autorun, jump, and the new combat bindings (Tab, a click on a target, Escape, the ability keys 1 to 3). The free camera (F9, in `wanderglobe/dev` after the split) stays for debugging. D-699.
@@ -2741,7 +2751,9 @@ The first row is the slice's case. WP-2.119 measured 0.22 to 0.24 for its 13 bar
 
 **Open questions** (recommendations). (a) **Out of the water by a jump.** The text gives only the slope rule, and a sheer rim then holds a swimmer for good; Jump lifts it onto an edge within 1 m and up to 0.4 m over the water. Keep. (b) **Along what refuses.** A move that a slope or a wall refuses goes on along it, as along a trunk, and stops only head on. Keep. (c) **The footprint at an edge.** Read plainly, a 46° gradient over the footprint slides a body off every ledge and away from every wall's foot, so ground that is level under the feet holds. Keep. (d) **The slide's friction** is not given: 0.6, which gains 2.4 m/s² at 43° and 4.7 at 55°. Judge it on the phone. (e) **The cap of 8 m/s** is along the slope, not across the map. Keep. (f) **Tobler's factor** slows the run only; the walk keeps 2.5 m/s uphill. Keep. (g) **The 0.4 m rise** (D-822) is refused at every speed now. Keep, and close D-822. (h) **Wolves and the faster run.** At 11 m/s against 9 a pack needs about 13 s to bite a player who runs from 16 m (the howl gives the player a second's start), closing at 2 m/s where it closed at 5.5. Play it before changing D-090 or the wolves. (i) **A fall is no fight**: it neither starts one nor keeps one going, and saving stays allowed. Keep.
 
-**Merged for the phone test** 2026-12-22, before sign-off, because a phone reaches only what `main` deploys (Niklas: "I can't try it without it deploying on main."). The open questions hold as D-942 to D-950 (Niklas: "Your recommendations sound good to me though"). The sign-off waits for Niklas's test; the walk in the browser is owed on the G14 (`TODO.md`, Known Gaps).
+**Merged for the phone test** 2026-12-22, before sign-off, because a phone reaches only what `main` deploys (Niklas: "I can't try it without it deploying on main."). The open questions hold as D-942 to D-950 (Niklas: "Your recommendations sound good to me though"). The walk in the browser is owed on the G14 (`TODO.md`, Known Gaps).
+
+**Signed off** 2026-12-23 after his test of the deployed proving ground (Niklas: "I checked movement: looks great and works well. The fall damage is good."; "Signing off on 2.122").
 
 ### WP-2.151 The ground over the tunnel mouths' paving
 
@@ -2772,6 +2784,18 @@ Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every na
 Nornir, on WP-2.123 and WP-2.124. The challenge generator (`rng(seed, "nornir-challenge")`): the start village by Section 8's rules, screened on the graph (each settlement's biome a new graph fact) and verified on the walkability field for the best three to five, the goal peak by visibility (line of sight on level-6 heights, 1° over the local horizon, on the skyline), reachability and difficulty (4–12 km, 500–2,000 m of climb, the beeline blocked, a detour factor of at least 1.3, a route estimate of at most 34 minutes), with the fallback chain so every seed has a challenge; the summit cairn; the clock (the start time from the route's estimate on the controller's speed model plus the director's expected fight time, × 1.6 + 5 min, clamped to 25–60 min; nightfall at the sun 6° under the apparent horizon at the player's position, from `WorldEvents`; the first day with a civil dusk where the epoch's day has none); success within 15 m and 5 m of the top; failure at nightfall or death; the respawn at the village at the next day's start. Writes and freezes `apps/nornir/bench/route-1983.json` with its five checkpoints. D-695, D-696.
 
 **Done when:** the generator yields a challenge on 20 seeds, reports which rule fired on each, and gives the same challenge twice for the same seed; the frozen route on seed 1983 with frames from its five checkpoints; a scripted walk of the route reaches the summit before nightfall at the run speed, and a scripted beeline fails; success, nightfall and death each end the attempt as specified in the browser.
+
+**Split** 2026-12-23, since WP-2.123 and WP-2.124 are not built and half of the package does not need them.
+
+#### WP-2.125a The attempt
+
+Nornir only, on WP-2.122, WP-2.126 and WP-2.130. The attempt as a state machine, headless: the start in the village, the clock, success, failure, the respawn at the next day's start, the count and the best time, in the save's `challenge` part. The village and the peak come from the rules of D-695 that need no walkability field (a village or hamlet, mild, gentle, near a river; a peak 4 to 12 km off, 500 to 2,000 m up, visible, on the skyline), from `rng(seed, "nornir-challenge")`, behind an interface WP-2.125b's generator replaces. The clock's estimate comes from the straight line on the controller's speed model times a detour factor of 1.3, then D-696's rule. The summit cairn. The shell gets the player's health: falls cost health in the world and can kill. The screen says the goal, its distance, and how an attempt ended, plainly; the compass ribbon and the bars' style are WP-2.131's.
+
+**Done when:** the same seed gives the same village and peak twice, and 20 seeds each give one, with the rule that fired; tests hold the clock (the sun's 6° under the apparent horizon, the first day with a dusk), success within 15 m and 5 m, and each way to fail; an attempt saved, reloaded and ended keeps its count and best time; frames of the start with the peak in view, the cairn, and the success and failure screens.
+
+#### WP-2.125b The generator and the frozen route
+
+On WP-2.123, WP-2.124 and WP-2.125a: the rest of the package as written above (reachability, the blocked beeline, the detour factor, the route's estimate, the fallback chain, `bench/route-1983.json`, the scripted walk and beeline), with its done-when.
 
 ### WP-2.126 Combat, minimal
 

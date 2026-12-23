@@ -38,6 +38,8 @@ export interface StartScreenEvents {
   /** Walk from in front of a place, facing it. */
   walkAt(place: Place): void;
   weatherChanged(preset: WeatherPreset): void;
+  /** Change the character, or make the first one. */
+  character(): void;
   /** Save the walk in progress under this name. */
   save(name: string): void;
   /** Load a save: its world, then the walk where it stood. */
@@ -75,6 +77,11 @@ export class StartScreen {
         <button class="wg-generate">Generate</button>
       </div>
       <div class="wg-status wg-note"></div>
+      <h2>Character</h2>
+      <div class="wg-row">
+        <div class="wg-character wg-save-text"></div>
+        <button class="wg-character-change"></button>
+      </div>
       <h2>Walk</h2>
       <div class="wg-row">
         <label>Time of day <input type="range" class="wg-tod" min="0" max="24" step="0.25"> <span class="wg-tod-label"></span></label>
@@ -92,7 +99,7 @@ export class StartScreen {
       </div>
       <div class="wg-save-note wg-note">Walk first: a save keeps where you stand. <b>Ctrl S</b> saves while walking.</div>
       <div class="wg-note">Walking: <b>W A S D</b> move, mouse looks (click to capture, Esc frees), <b>Shift</b> runs.
-      <b>V</b> toggles the free camera (R/F climb and descend, Q/E turn), <b>M</b> returns to the map.</div>`;
+      <b>V</b> toggles the free camera (R/F climb and descend, Q/E turn), <b>C</b> changes your character, <b>M</b> returns to the map.</div>`;
     const q = <T extends Element>(s: string) => el.querySelector(s) as T;
     this.seedInput = q<HTMLInputElement>('.wg-seed');
     this.seedInput.value = seed;
@@ -112,6 +119,10 @@ export class StartScreen {
       if (e.key === 'Enter') save();
     });
     this.events = events;
+    this.characterLine = q<HTMLDivElement>('.wg-character');
+    this.characterButton = q<HTMLButtonElement>('.wg-character-change');
+    this.characterButton.addEventListener('click', () => events.character());
+    this.setCharacter(null);
     this.setSaves([]);
     const generate = () => events.generate(this.seedInput.value.trim() || '1');
     q<HTMLButtonElement>('.wg-generate').addEventListener('click', generate);
@@ -145,6 +156,15 @@ export class StartScreen {
   }
 
   private readonly events: StartScreenEvents;
+  private readonly characterLine: HTMLDivElement;
+  private readonly characterButton: HTMLButtonElement;
+
+  /** Who walks: a name and a people in words, or null before the player has made anyone. */
+  setCharacter(who: string | null): void {
+    this.characterLine.textContent = who ?? 'You make one before the first walk.';
+    this.characterLine.classList.toggle('wg-note', who === null);
+    this.characterButton.textContent = who === null ? 'Make one now' : 'Change';
+  }
 
   /** The world's places to start at (empty until its roads are aligned). */
   setPlaces(places: readonly Place[]): void {

@@ -10,8 +10,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { rng } from '@nickelm/wanderglobe/core';
 import { GameStore } from '@nickelm/wanderglobe/world';
 import {
+  characterOf,
   defaultGameState,
   fightState,
   GAME_STATE_VERSION,
@@ -23,6 +25,9 @@ import {
 } from '../src/game/save';
 import type { FightState } from '../src/game/save';
 import { COMBAT } from '../src/game/combat';
+import { defaultAppearance, randomAppearance } from '../src/game/character/appearance';
+import { peopleById } from '../src/game/character/peoples';
+import { defaultCharacter, writeCharacter } from '../src/game/character/record';
 import { migrateSave, readWorldSave, SAVE_FORMAT, SAVE_STORE, SaveStore } from '../src/app/saves';
 import {
   KEEP_SLOTS,
@@ -153,6 +158,59 @@ describe('the game field and its versions', () => {
     expect(
       readGameState({ version: 1, vitals: { v: 1, health: 1e9, vigor: -4 } }).game.vitals,
     ).toEqual({ v: 1, health: COMBAT.player.health, vigor: 0 });
+  });
+});
+
+describe('the character sub-record', () => {
+  const troll = peopleById('troll')!;
+
+  it('reads back what was written, and an old save without it as the default with no note', () => {
+    const character = writeCharacter(randomAppearance(rng(3, 'save'), troll), { v: 1, worn: [] });
+    const game = { ...defaultGameState(), character };
+    const r = readGameState(JSON.parse(JSON.stringify(game)));
+    expect(r).toEqual({ game, notes: [] });
+    expect(characterOf(r.game)).toEqual(character);
+    const old = readGameState({ version: 1, vitals: { v: 1, health: 80, vigor: 20 } });
+    expect(old.notes).toEqual([]);
+    expect(old.game.character).toBeUndefined();
+    expect(characterOf(old.game)).toEqual(defaultCharacter());
+  });
+
+  it('is left out with a note when broken or of another version, the rest read', () => {
+    const vitals = { v: 1, health: 80, vigor: 20 };
+    for (const [character, note] of [
+      ['a troll', /^its character was unreadable/],
+      [null, /^its character was unreadable/],
+      [{ v: 2 }, /^its character is of another version \(2\)/],
+    ] as const) {
+      const r = readGameState({ version: 1, vitals, character });
+      expect(r.game).toEqual({ version: 1, vitals });
+      expect(r.notes).toHaveLength(1);
+      expect(r.notes[0]).toMatch(note);
+      expect(characterOf(r.game)).toEqual(defaultCharacter());
+    }
+  });
+
+  it('keeps what can be read of a character in part broken, with a note', () => {
+    const appearance = { ...defaultAppearance(troll), name: 'Moss', height: 40 };
+    const equipment = { v: 1 };
+    const read = (a: unknown) =>
+      readGameState({ version: 1, character: { v: 1, appearance: a, equipment } });
+    const tall = read(appearance);
+    expect(characterOf(tall.game).appearance).toEqual({ ...appearance, height: 3.2 });
+    expect(tall.notes).toEqual(["its character's looks were brought within its people's (height)"]);
+    const lost = read({ ...appearance, people: 'gone' });
+    expect(characterOf(lost.game).appearance).toMatchObject({ name: 'Moss', people: 'lowland' });
+    expect(lost.notes).toHaveLength(1);
+    const later = read({ ...appearance, version: 3 });
+    expect(characterOf(later.game)).toEqual({ ...defaultCharacter(), equipment });
+    expect(later.notes[0]).toMatch(/looks are of another version \(3\)/);
+    // The equipment's own reader is the host's.
+    const hooked = readGameState(
+      { version: 1, character: { v: 1, appearance: defaultAppearance(), equipment } },
+      { equipment: () => ({ v: 1, read: true }) },
+    );
+    expect(characterOf(hooked.game).equipment).toEqual({ v: 1, read: true });
   });
 });
 

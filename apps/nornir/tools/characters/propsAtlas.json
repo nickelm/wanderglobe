@@ -1,0 +1,42 @@
+{
+  "T_Trim_Props_BaseColor.png": {
+    "u0": 0,
+    "v0": 0.0078125,
+    "scaleU": 1,
+    "scaleV": 0.4375,
+    "covers": {
+      "v": [0, 1]
+    },
+    "repeatU": true
+  },
+  "T_Trim_Metal_BaseColor.png": {
+    "u0": 0,
+    "v0": 0.4609375,
+    "scaleU": 1,
+    "scaleV": 0.25,
+    "covers": {
+      "v": [0, 1]
+    },
+    "repeatU": true
+  },
+  "T_Trim_Furniture_BaseColor.png": {
+    "u0": 0,
+    "v0": 0.5546875,
+    "scaleU": 1,
+    "scaleV": 0.3125,
+    "covers": {
+      "v": [0.55, 1]
+    },
+    "repeatU": true
+  },
+  "T_Trim_Cloth_BaseColor.png": {
+    "u0": 0,
+    "v0": 0.6875,
+    "scaleU": 1,
+    "scaleV": 0.390625,
+    "covers": {
+      "v": [0.5, 0.78]
+    },
+    "repeatU": true
+  }
+}

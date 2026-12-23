@@ -12,8 +12,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@nickelm/wanderglobe": "*",
     "lil-gui": "^0.21.0",
-    "three": "~0.187.0",
-    "@nickelm/wanderglobe": "*"
+    "three": "~0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6"
   }
 }

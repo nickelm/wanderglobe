@@ -14,6 +14,8 @@
  * Reading never throws: what cannot be read is left out with a note in words, and the caller
  * loads the rest or refuses the save with the reason.
  */
+import { defaultCharacter, readCharacter } from '../character/record';
+import type { CharacterReadOptions, CharacterRecord } from '../character/record';
 import { COMBAT } from '../combat/numbers';
 
 /** The field's own version: the container's shape. */
@@ -57,6 +59,8 @@ export interface GameState {
   version: 1;
   vitals?: VitalsRecord;
   attempt?: AttemptRecord;
+  /** How the player's character looks and what it wears (P-051); absent, `characterOf` answers. */
+  character?: CharacterRecord;
 }
 
 /** Health and vigor in full: the player's numbers (`COMBAT.player.health`, `COMBAT.vigor.max`). */
@@ -72,6 +76,11 @@ export function defaultGameState(): GameState {
   return { version: GAME_STATE_VERSION, vitals: fullVitals() };
 }
 
+/** The field's character: the default one for a save without it. */
+export function characterOf(game: GameState): CharacterRecord {
+  return game.character ?? defaultCharacter();
+}
+
 /** A read field and what was left out of it, in words. */
 export interface GameStateRead {
   game: GameState;
@@ -85,9 +94,10 @@ const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFi
 /**
  * Reads a stored `game` field. A missing field reads as the default; a field of a newer
  * container version is read for the sub-records this build knows; a sub-record of an unknown
- * version or a broken shape is left out (its default holds) with a note. Never throws.
+ * version or a broken shape is left out (its default holds) with a note. `character` gives the
+ * readers of what the character's record names but does not know. Never throws.
  */
-export function readGameState(raw: unknown): GameStateRead {
+export function readGameState(raw: unknown, character?: CharacterReadOptions): GameStateRead {
   const notes: string[] = [];
   if (raw === undefined) return { game: defaultGameState(), notes };
   if (!isObject(raw)) {
@@ -105,6 +115,8 @@ export function readGameState(raw: unknown): GameStateRead {
   game.vitals = vitals ?? fullVitals();
   const attempt = readAttempt(raw.attempt, notes);
   if (attempt) game.attempt = attempt;
+  const looks = readCharacter(raw.character, notes, character);
+  if (looks) game.character = looks;
   return { game, notes };
 }
 

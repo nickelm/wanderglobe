@@ -10,3 +10,22 @@ Every file under `apps/nornir/assets/` that Nornir loads at run time, with where
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, as stated on the pack's page and in its `License.txt`: "LowPoly Models by @Quaternius … License: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication".
 - **Changed.** The format only: the glTF's embedded base64 buffer packed as the binary chunk of a GLB (1,920,232 bytes from the glTF's 3,175,890); the geometry, the skin, the materials and the clips are byte for byte the same.
 - **Used by.** The proving page's wolves (`src/app/proving/gltfWolf.ts`), scaled to 1.9 m from nose to tail's tip and lit flat-shaded by the page's lights.
+
+## `characters/`
+
+- **What.** The characters of P-051: `masculine.glb` and `feminine.glb` (bodies, eyes, brows, hair and worn gear, skinned to 65 bones), `rigid.glb` (weapons, shields and carried things), `clips.glb` (the animations), nine texture sets under `textures/` and `manifest.json`, which names them all.
+- **Made by.** The import in `tools/characters/` (`README.md` there), which gives the same bytes from the same packs. Nothing here is edited by hand.
+- **Source.** `manifest.json` gives each mesh, clip and texture its pack and file. The packs, all by Quaternius (https://quaternius.com):
+
+| Id        | Pack                                           | Page                                                             | sha256 of the zip                                                  |
+| --------- | ---------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `ual1`    | Universal Animation Library (Standard)         | https://quaternius.com/packs/universalanimationlibrary.html      | `cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724` |
+| `ual2`    | Universal Animation Library 2 (Standard)       | https://quaternius.com/packs/universalanimationlibrary2.html     | `4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68` |
+| `bodies`  | Universal Base Characters (Standard)           | https://quaternius.com/packs/universalbasecharacters.html        | `fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40` |
+| `outfits` | Modular Character Outfits - Fantasy (Standard) | https://quaternius.com/packs/modularcharacteroutfitsfantasy.html | `d7d1196601ddeadedfb7288f8e5624c35ad1a7287fc68de97c223b6e8ce2b926` |
+| `props`   | Fantasy Props MegaKit (Standard)               | https://quaternius.com/packs/fantasypropsmegakit.html            | `8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e` |
+
+- **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, for all five, read 2026-12-22 in each pack's own license file.
+- **Our own.** The source `nornir`: the meshes from the specs in `tools/characters/specs/` and `tools/characters/garments/`, the texture set `nornir`, the clips of `tools/characters/authored.ts`, and the troll with its clothes and the great beard, modeled and painted by `tools/characters/troll/` and `beard.ts` (texture set `troll`). The troll's eyes are those of the pack `bodies`, set into its head.
+- **Changed.** Told pack by pack in `THIRD_PARTY.md` at the repository's root.
+- **Used by.** The characters of the proving ground and the game, once the page draws them.

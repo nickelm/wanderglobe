@@ -1,0 +1,1052 @@
+{
+  "parts": [
+    {
+      "id": "tome.cover.bossed",
+      "slot": "cover",
+      "types": ["tome"],
+      "joints": {
+        "clasp": [0, 0, 0.194]
+      },
+      "pieces": [
+        {
+          "type": "box",
+          "look": "pages",
+          "dye": "secondary",
+          "size": [0.042, 0.25, 0.172],
+          "at": [0, 0, 0.1],
+          "bevel": 0
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "primary",
+          "size": [0.009, 0.272, 0.19],
+          "bevel": 0.003,
+          "at": [0.025, 0, 0.1],
+          "mirror": "x"
+        },
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "primary",
+          "profile": "round",
+          "sides": 8,
+          "crease": 50,
+          "stations": [
+            {
+              "y": -0.136,
+              "w": 0.026,
+              "d": 0.059,
+              "z": 0.006
+            },
+            {
+              "y": 0.136,
+              "w": 0.026,
+              "d": 0.059,
+              "z": 0.006
+            }
+          ]
+        },
+        {
+          "type": "plate",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "edge",
+          "thick": 0.006,
+          "bevel": 0,
+          "at": [0.0305, 0, 0],
+          "mirror": "x",
+          "outline": [
+            [0.198, 0.14],
+            [0.142, 0.14],
+            [0.198, 0.084]
+          ]
+        },
+        {
+          "type": "plate",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "edge",
+          "thick": 0.006,
+          "bevel": 0,
+          "at": [0.0305, 0, 0],
+          "mirror": "x",
+          "outline": [
+            [0.198, -0.14],
+            [0.198, -0.084],
+            [0.142, -0.14]
+          ]
+        },
+        {
+          "type": "rings",
+          "look": "engraved",
+          "dye": "metal",
+          "plane": "edge",
+          "at": [0, 0, 0.105],
+          "mirror": "x",
+          "outline": {
+            "circle": 0.042,
+            "sides": 8
+          },
+          "rings": [
+            [1, 0.028],
+            [1, 0.033],
+            [0.86, 0.0345]
+          ]
+        },
+        {
+          "type": "rings",
+          "look": "gem",
+          "dye": "accent",
+          "plane": "edge",
+          "at": [0, 0, 0.105],
+          "mirror": "x",
+          "outline": {
+            "circle": 0.02,
+            "sides": 6
+          },
+          "rings": [
+            [1, 0.033],
+            [1, 0.037],
+            [0.5, 0.043]
+          ],
+          "crease": 20
+        }
+      ]
+    },
+    {
+      "id": "tome.cover.plain",
+      "slot": "cover",
+      "types": ["tome"],
+      "joints": {
+        "clasp": [0, 0, 0.174]
+      },
+      "pieces": [
+        {
+          "type": "box",
+          "look": "pages",
+          "dye": "secondary",
+          "size": [0.052, 0.21, 0.152],
+          "at": [0, 0, 0.09],
+          "bevel": 0
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "primary",
+          "size": [0.009, 0.23, 0.168],
+          "bevel": 0.003,
+          "at": [0.03, 0, 0.09],
+          "mirror": "x"
+        },
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "primary",
+          "profile": "round",
+          "sides": 8,
+          "crease": 50,
+          "stations": [
+            {
+              "y": -0.115,
+              "w": 0.028,
+              "d": 0.069,
+              "z": 0.006
+            },
+            {
+              "y": 0.115,
+              "w": 0.028,
+              "d": 0.069,
+              "z": 0.006
+            }
+          ]
+        },
+        {
+          "type": "plate",
+          "look": "leather",
+          "dye": "primary",
+          "plane": "edge",
+          "thick": 0.004,
+          "at": [0.035, 0, 0.095],
+          "mirror": "x",
+          "outline": [
+            [-0.05, -0.075],
+            [0.05, -0.075],
+            [0.05, 0.075],
+            [-0.05, 0.075]
+          ],
+          "tone": [0.05, 0.45]
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.072, 0.013, 0.032],
+          "bevel": 0.003,
+          "at": [0, 0.075, 0.005],
+          "mirror": "y"
+        }
+      ]
+    },
+    {
+      "id": "tome.clasp.strap",
+      "slot": "clasp",
+      "types": ["tome"],
+      "pieces": [
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "primary",
+          "size": [0.07, 0.026, 0.008],
+          "bevel": 0.002,
+          "at": [0, 0, 0.002]
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "primary",
+          "size": [0.007, 0.026, 0.05],
+          "bevel": 0.002,
+          "at": [0.0325, 0, -0.02],
+          "mirror": "x"
+        },
+        {
+          "type": "plate",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "thick": 0.008,
+          "bevel": 0.002,
+          "at": [0, 0, 0.008],
+          "outline": [
+            [-0.016, -0.021],
+            [0.016, -0.021],
+            [0.021, 0],
+            [0.016, 0.021],
+            [-0.016, 0.021],
+            [-0.021, 0]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tome.clasp.jewel",
+      "slot": "clasp",
+      "types": ["tome"],
+      "pieces": [
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.072, 0.018, 0.007],
+          "bevel": 0.002,
+          "at": [0, 0.055, 0.002],
+          "mirror": "y"
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.006, 0.018, 0.036],
+          "bevel": 0,
+          "at": [0.0335, 0.055, -0.014],
+          "mirror": "x"
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.006, 0.018, 0.036],
+          "bevel": 0,
+          "at": [0.0335, -0.055, -0.014],
+          "mirror": "x"
+        },
+        {
+          "type": "rings",
+          "look": "gem",
+          "dye": "accent",
+          "plane": "face",
+          "mirror": "y",
+          "at": [0, 0.055, 0.005],
+          "outline": {
+            "circle": 0.011,
+            "sides": 6
+          },
+          "rings": [
+            [1, -0.002],
+            [1, 0.003],
+            [0.5, 0.008]
+          ],
+          "crease": 20,
+          "detail": true
+        }
+      ]
+    },
+    {
+      "id": "orb.core.smooth",
+      "slot": "core",
+      "types": ["orb"],
+      "joints": {
+        "mount": [0, 0.135, 0]
+      },
+      "pieces": [
+        {
+          "type": "ball",
+          "look": "gem",
+          "dye": "primary",
+          "radius": 0.068,
+          "sides": 14,
+          "rows": 9,
+          "at": [0, 0.135, 0],
+          "crease": 60
+        },
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "secondary",
+          "profile": "round",
+          "sides": 7,
+          "stations": [
+            {
+              "y": -0.062,
+              "w": 0.026,
+              "d": 0.026
+            },
+            {
+              "y": 0,
+              "w": 0.034,
+              "d": 0.03
+            },
+            {
+              "y": 0.052,
+              "w": 0.026,
+              "d": 0.026
+            }
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "steel",
+          "dye": "metal",
+          "sides": 8,
+          "points": [
+            [0.012, 0.046],
+            [0.022, 0.05],
+            [0.022, 0.058],
+            [0.016, 0.064],
+            [0.036, 0.08],
+            [0.034, 0.086]
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "steel",
+          "dye": "metal",
+          "sides": 7,
+          "points": [
+            [0, -0.088],
+            [0.014, -0.08],
+            [0.018, -0.068],
+            [0.012, -0.058]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orb.core.faceted",
+      "slot": "core",
+      "types": ["orb"],
+      "joints": {
+        "mount": [0, 0.135, 0]
+      },
+      "pieces": [
+        {
+          "type": "ball",
+          "look": "gem",
+          "dye": "primary",
+          "radius": 0.07,
+          "sides": 8,
+          "rows": 5,
+          "at": [0, 0.135, 0],
+          "crease": 15
+        },
+        {
+          "type": "loft",
+          "look": "wood",
+          "dye": "secondary",
+          "profile": "square",
+          "stations": [
+            {
+              "y": -0.062,
+              "w": 0.024,
+              "d": 0.024
+            },
+            {
+              "y": 0,
+              "w": 0.032,
+              "d": 0.03
+            },
+            {
+              "y": 0.052,
+              "w": 0.026,
+              "d": 0.026
+            }
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "steel",
+          "dye": "metal",
+          "sides": 8,
+          "points": [
+            [0.012, 0.044],
+            [0.022, 0.048],
+            [0.02, 0.06],
+            [0.032, 0.078],
+            [0.028, 0.084]
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "steel",
+          "dye": "metal",
+          "sides": 6,
+          "crease": 25,
+          "points": [
+            [0, -0.1],
+            [0.018, -0.076],
+            [0.018, -0.066],
+            [0.012, -0.058]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orb.mount.claws",
+      "slot": "mount",
+      "types": ["orb"],
+      "pieces": [
+        {
+          "type": "loft",
+          "look": "steel",
+          "dye": "metal",
+          "profile": "round",
+          "smooth": 2,
+          "repeat": {
+            "count": 4,
+            "turn": 90
+          },
+          "stations": [
+            {
+              "y": -0.082,
+              "w": 0.016,
+              "d": 0.022,
+              "z": 0.012
+            },
+            {
+              "y": -0.058,
+              "w": 0.014,
+              "d": 0.02,
+              "z": 0.05
+            },
+            {
+              "y": 0,
+              "w": 0.013,
+              "d": 0.016,
+              "z": 0.076
+            },
+            {
+              "y": 0.05,
+              "w": 0.008,
+              "d": 0.008,
+              "z": 0.056
+            },
+            {
+              "y": 0.062,
+              "w": 0,
+              "d": 0,
+              "z": 0.046
+            }
+          ],
+          "sides": 5
+        }
+      ]
+    },
+    {
+      "id": "orb.mount.rings",
+      "slot": "mount",
+      "types": ["orb"],
+      "pieces": [
+        {
+          "type": "rings",
+          "look": "engraved",
+          "dye": "metal",
+          "plane": "face",
+          "outline": {
+            "circle": 0.082,
+            "sides": 16
+          },
+          "by": "inset",
+          "loop": true,
+          "turn": [90, 0, 0],
+          "at": [0, 0.004, 0],
+          "rings": [
+            [0.012, -0.008],
+            [0, -0.008],
+            [0, 0.008],
+            [0.012, 0.008]
+          ]
+        },
+        {
+          "type": "rings",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "outline": {
+            "circle": 0.08,
+            "sides": 16
+          },
+          "by": "inset",
+          "loop": true,
+          "turn": [0, 35, 0],
+          "rings": [
+            [0.01, -0.005],
+            [0, -0.005],
+            [0, 0.005],
+            [0.01, 0.005]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiver.base.hunter",
+      "slot": "base",
+      "types": ["quiver"],
+      "joints": {
+        "charm": [0.058, 0.14, 0.06]
+      },
+      "pieces": [
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "primary",
+          "profile": "round",
+          "sides": 9,
+          "crease": 50,
+          "stations": [
+            {
+              "y": -0.32,
+              "w": 0.06,
+              "d": 0.074,
+              "z": 0.056
+            },
+            {
+              "y": -0.3,
+              "w": 0.078,
+              "d": 0.092,
+              "z": 0.056
+            },
+            {
+              "y": -0.02,
+              "w": 0.094,
+              "d": 0.112,
+              "z": 0.06
+            },
+            {
+              "y": 0.2,
+              "w": 0.108,
+              "d": 0.128,
+              "z": 0.062
+            },
+            {
+              "y": 0.205,
+              "w": 0.09,
+              "d": 0.108,
+              "z": 0.062
+            },
+            {
+              "y": 0.17,
+              "w": 0.086,
+              "d": 0.104,
+              "z": 0.062
+            }
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "secondary",
+          "profile": "round",
+          "sides": 9,
+          "crease": 40,
+          "stations": [
+            {
+              "y": 0.15,
+              "w": 0.106,
+              "d": 0.126,
+              "z": 0.0615
+            },
+            {
+              "y": 0.154,
+              "w": 0.118,
+              "d": 0.138,
+              "z": 0.0615
+            },
+            {
+              "y": 0.204,
+              "w": 0.122,
+              "d": 0.142,
+              "z": 0.062
+            },
+            {
+              "y": 0.21,
+              "w": 0.108,
+              "d": 0.128,
+              "z": 0.062
+            }
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "secondary",
+          "profile": "round",
+          "sides": 9,
+          "crease": 40,
+          "stations": [
+            {
+              "y": -0.13,
+              "w": 0.088,
+              "d": 0.106,
+              "z": 0.058
+            },
+            {
+              "y": -0.127,
+              "w": 0.098,
+              "d": 0.116,
+              "z": 0.058
+            },
+            {
+              "y": -0.1,
+              "w": 0.099,
+              "d": 0.117,
+              "z": 0.058
+            },
+            {
+              "y": -0.097,
+              "w": 0.089,
+              "d": 0.107,
+              "z": 0.058
+            }
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "steel",
+          "dye": "metal",
+          "sides": 9,
+          "at": [0, -0.3, 0.056],
+          "stretch": [1.15, 1, 0.98],
+          "points": [
+            [0, -0.034],
+            [0.028, -0.026],
+            [0.043, -0.004],
+            [0.043, 0.014],
+            [0.036, 0.018]
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "bone",
+          "dye": "accent",
+          "profile": "round",
+          "sides": 5,
+          "at": [0.02, 0, 0.074],
+          "stations": [
+            {
+              "y": 0.12,
+              "w": 0.008,
+              "d": 0.008
+            },
+            {
+              "y": 0.36,
+              "w": 0.008,
+              "d": 0.008,
+              "z": 0.012,
+              "x": 0.006
+            }
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "bone",
+          "dye": "accent",
+          "profile": "round",
+          "sides": 5,
+          "at": [-0.022, 0, 0.078],
+          "stations": [
+            {
+              "y": 0.12,
+              "w": 0.008,
+              "d": 0.008
+            },
+            {
+              "y": 0.335,
+              "w": 0.008,
+              "d": 0.008,
+              "z": 0.006,
+              "x": -0.012
+            }
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "bone",
+          "dye": "accent",
+          "profile": "round",
+          "sides": 5,
+          "at": [0.002, 0, 0.04],
+          "stations": [
+            {
+              "y": 0.12,
+              "w": 0.008,
+              "d": 0.008
+            },
+            {
+              "y": 0.375,
+              "w": 0.008,
+              "d": 0.008,
+              "z": -0.006,
+              "x": -0.002
+            }
+          ],
+          "detail": true
+        },
+        {
+          "type": "plate",
+          "look": "cloth",
+          "dye": "accent",
+          "plane": "edge",
+          "thick": 0.004,
+          "at": [0.025, 0.355, 0.085],
+          "outline": [
+            [-0.02, -0.012],
+            [0.02, -0.012],
+            [0.02, -0.07],
+            [0, -0.092],
+            [-0.02, -0.07]
+          ],
+          "detail": true
+        },
+        {
+          "type": "plate",
+          "look": "cloth",
+          "dye": "accent",
+          "plane": "face",
+          "thick": 0.004,
+          "at": [0.025, 0.355, 0.085],
+          "outline": [
+            [-0.02, -0.012],
+            [0.02, -0.012],
+            [0.02, -0.07],
+            [0, -0.092],
+            [-0.02, -0.07]
+          ]
+        },
+        {
+          "type": "plate",
+          "look": "cloth",
+          "dye": "accent",
+          "plane": "edge",
+          "thick": 0.004,
+          "at": [-0.033, 0.33, 0.0835],
+          "outline": [
+            [-0.02, -0.012],
+            [0.02, -0.012],
+            [0.02, -0.07],
+            [0, -0.092],
+            [-0.02, -0.07]
+          ],
+          "detail": true
+        },
+        {
+          "type": "plate",
+          "look": "cloth",
+          "dye": "accent",
+          "plane": "face",
+          "thick": 0.004,
+          "at": [-0.033, 0.33, 0.0835],
+          "outline": [
+            [-0.02, -0.012],
+            [0.02, -0.012],
+            [0.02, -0.07],
+            [0, -0.092],
+            [-0.02, -0.07]
+          ]
+        },
+        {
+          "type": "plate",
+          "look": "cloth",
+          "dye": "accent",
+          "plane": "edge",
+          "thick": 0.004,
+          "at": [0, 0.37, 0.0345],
+          "outline": [
+            [-0.02, -0.012],
+            [0.02, -0.012],
+            [0.02, -0.07],
+            [0, -0.092],
+            [-0.02, -0.07]
+          ],
+          "detail": true
+        },
+        {
+          "type": "plate",
+          "look": "cloth",
+          "dye": "accent",
+          "plane": "face",
+          "thick": 0.004,
+          "at": [0, 0.37, 0.0345],
+          "outline": [
+            [-0.02, -0.012],
+            [0.02, -0.012],
+            [0.02, -0.07],
+            [0, -0.092],
+            [-0.02, -0.07]
+          ],
+          "detail": true
+        }
+      ]
+    },
+    {
+      "id": "pack.base.rucksack",
+      "slot": "base",
+      "types": ["pack"],
+      "joints": {
+        "bedroll": [0, 0.2, 0.08]
+      },
+      "pieces": [
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "primary",
+          "profile": "square",
+          "crease": 60,
+          "stations": [
+            {
+              "y": -0.2,
+              "w": 0.13,
+              "d": 0.24,
+              "z": 0.075
+            },
+            {
+              "y": -0.18,
+              "w": 0.165,
+              "d": 0.29,
+              "z": 0.085
+            },
+            {
+              "y": -0.04,
+              "w": 0.18,
+              "d": 0.31,
+              "z": 0.092
+            },
+            {
+              "y": 0.11,
+              "w": 0.165,
+              "d": 0.285,
+              "z": 0.085
+            },
+            {
+              "y": 0.17,
+              "w": 0.12,
+              "d": 0.24,
+              "z": 0.068
+            }
+          ]
+        },
+        {
+          "type": "loft",
+          "look": "leather",
+          "dye": "secondary",
+          "profile": "square",
+          "crease": 60,
+          "level": true,
+          "stations": [
+            {
+              "y": 0.03,
+              "w": 0.02,
+              "d": 0.24,
+              "z": 0.18
+            },
+            {
+              "y": 0.05,
+              "w": 0.05,
+              "d": 0.3,
+              "z": 0.168
+            },
+            {
+              "y": 0.13,
+              "w": 0.2,
+              "d": 0.312,
+              "z": 0.088
+            },
+            {
+              "y": 0.185,
+              "w": 0.15,
+              "d": 0.27,
+              "z": 0.072
+            },
+            {
+              "y": 0.2,
+              "w": 0.1,
+              "d": 0.2,
+              "z": 0.066
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "primary",
+          "size": [0.17, 0.13, 0.05],
+          "bevel": 0.014,
+          "at": [0, -0.11, 0.19]
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "secondary",
+          "size": [0.182, 0.05, 0.058],
+          "bevel": 0.01,
+          "at": [0, -0.052, 0.191]
+        },
+        {
+          "type": "box",
+          "look": "leather",
+          "dye": "secondary",
+          "size": [0.03, 0.15, 0.01],
+          "bevel": 0,
+          "at": [0.085, 0, 0.192],
+          "mirror": "x",
+          "detail": true
+        },
+        {
+          "type": "plate",
+          "look": "steel",
+          "dye": "metal",
+          "plane": "face",
+          "thick": 0.01,
+          "bevel": 0.003,
+          "at": [0.085, -0.02, 0.199],
+          "mirror": "x",
+          "outline": [
+            [-0.021, -0.017],
+            [0.021, -0.017],
+            [0.021, 0.017],
+            [-0.021, 0.017]
+          ]
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.026, 0.026, 0.01],
+          "bevel": 0.003,
+          "at": [0, -0.07, 0.223]
+        }
+      ]
+    },
+    {
+      "id": "pack.bedroll.wool",
+      "slot": "bedroll",
+      "types": ["pack"],
+      "pieces": [
+        {
+          "type": "lathe",
+          "look": "cloth",
+          "dye": "accent",
+          "sides": 10,
+          "turn": [0, 0, 90],
+          "at": [0, 0.05, -0.004],
+          "crease": 50,
+          "points": [
+            [0, -0.19],
+            [0.03, -0.2],
+            [0.044, -0.196],
+            [0.058, -0.18],
+            [0.06, 0],
+            [0.058, 0.18],
+            [0.044, 0.196],
+            [0.03, 0.2],
+            [0, 0.19]
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "leather",
+          "dye": "secondary",
+          "sides": 10,
+          "turn": [0, 0, 90],
+          "at": [0.1, 0.05, -0.004],
+          "mirror": "x",
+          "points": [
+            [0.058, -0.014],
+            [0.065, -0.012],
+            [0.065, 0.012],
+            [0.058, 0.014]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pack.bedroll.hide",
+      "slot": "bedroll",
+      "types": ["pack"],
+      "pieces": [
+        {
+          "type": "lathe",
+          "look": "leather",
+          "dye": "primary",
+          "sides": 9,
+          "turn": [0, 0, 90],
+          "at": [0, 0.05, -0.004],
+          "crease": 50,
+          "points": [
+            [0.012, -0.17],
+            [0.05, -0.18],
+            [0.058, -0.172],
+            [0.063, -0.1],
+            [0.06, 0.02],
+            [0.065, 0.1],
+            [0.058, 0.172],
+            [0.05, 0.18],
+            [0.012, 0.17]
+          ]
+        },
+        {
+          "type": "lathe",
+          "look": "leather",
+          "dye": "secondary",
+          "sides": 9,
+          "turn": [0, 0, 90],
+          "at": [0, 0.05, -0.004],
+          "points": [
+            [0.06, -0.016],
+            [0.07, -0.013],
+            [0.07, 0.013],
+            [0.06, 0.016]
+          ]
+        },
+        {
+          "type": "box",
+          "look": "steel",
+          "dye": "metal",
+          "size": [0.036, 0.03, 0.01],
+          "bevel": 0.003,
+          "at": [0, 0.05, 0.067]
+        }
+      ]
+    }
+  ]
+}

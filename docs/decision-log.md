@@ -4830,6 +4830,8 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. In Nornir 60 fps is a requirement in play, met first by the render scale down to 75% and then by named quality steps; D-134 is amended for Nornir and holds for the engine's explorer. Nornir's main-thread build budget is 4 ms a frame while the body moves (8 ms today), since 3.2 ms of game, 2.7–4.1 ms of world and 8 ms of building leave nothing of 16.7 ms. The `nornir` bench path lives in Nornir (D-678). The budgets otherwise hold as recommended.
 
+**Amended** 2026-12-23 by D-926: the line "assets under 10 MB" no longer holds; the other budgets do.
+
 ### D-715 · 2026-12-17 · holds · The trouble log: terrain problems as gameplay problems
 
 **Recommendation.** The development build logs stuck movement (forward held 3 s for under 0.5 m), a slide starting on a path, a block where the ground draws walkable, a fall through and a lift over 0.5 m, each with a place and a `?goto=` link, exported to the review places, so gameplay's findings reach the terrain packages in the form they already read. Expected first finds: road cut banks steeper than the slide limit that wall a road off from its slopes, and path marks on unwalkable micro-relief.
@@ -6057,6 +6059,120 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.145). D-869 says that the one height function and the contract's heights hold the band and that their digests will move. `HeightService` reads the global grid and the edits; it never held the render detail either, so nothing of the band reaches the contract, no digest moved and `GENERATOR_VERSION` stays at 38. **Recommendation.** Correct D-869 in this point. The band is the world's still: the walker's ground (`TerrainRenderer.displaySurfaceAt`) and WP-2.118's queries hold it whether it is drawn or not, and the drawn ground holds it while the layer `fineRelief` is on.
 
 **Decided** 2026-12-22 (Niklas: "Sign off WP-2.145, accept your recommendations, start WP-2.15"). Holds as recommended; corrects D-869.
+
+### D-899 · 2026-12-22 · holds · The player character comes ahead of its place in the slice
+
+**Decision** (Niklas, 2026-12-22, the brief of the player character system). The character system, WP-2.120 and WP-2.146 to WP-2.150 of P-051, is built now on a branch of its own, beside WP-2.122. **Rationale.** The brief asks for it. It amends D-717, which puts the controls and movement first; those came to `main` on 2026-12-22 and the character plays on them.
+
+### D-900 · 2026-12-22 · holds · The character's assets are the free editions of five Quaternius packs, CC0
+
+**Decision** (Niklas, 2026-12-22, the brief of the player character system: "Verify every license (CC0 expected)"; "No assets taken from other games"). Universal Animation Library 1 and 2, Universal Base Characters, the modular outfits and the fantasy props, in their Standard editions. Each pack's own license file states CC0 1.0. `apps/nornir/tools/characters/packs.json` records page, edition, archive digest and a digest of the contents, which the import checks. **Rationale.** One author, one skeleton of 65 bones, one license.
+
+### D-901 · 2026-12-22 · holds · `THIRD_PARTY.md` lists what the repository ships; `PROVENANCE.md` stays Nornir's detail
+
+**Decision** (Niklas, 2026-12-22, the brief of the player character system: "record each asset with source, license and version in THIRD_PARTY.md"). The root's `THIRD_PARTY.md` has one row per source, with edition and license. `apps/nornir/assets/PROVENANCE.md` (D-698) says which files came from where and how they were changed. Raw downloads stay out of git.
+
+### D-902 · 2026-12-22 · superseded · The budget of the character's assets is 7.9 MB
+
+**Question** (P-051; the brief asks for a proposed budget). D-714 gives all of Nornir's assets 10 MB. The characters take 7.7 MB and the wolf 1.9 MB, so 0.4 MB is left: about one texture set or five garments. A test holds both limits. **Recommendation.** Keep 10 MB for the slice. When it runs out, save 0.7 MB of JSON in `clips.glb` and 1 MB of the wolf first, then raise the limit by a decision.
+
+**Superseded** 2026-12-23 by D-926: the total is not capped; assets load as they are needed.
+
+### D-903 · 2026-12-22 · open · Clips play in place; the controller moves the body
+
+**Question** (P-051, section 4; the brief asks for an explicit choice between root motion and in place). In tab-target combat the rules place a fighter, and a lunge that moved its body would change who is in reach. The import strips horizontal travel and stores each clip's own speed, from which the playback rate follows. The price is foot sliding, which a test measures for each clip (limit 100 mm a step). **Recommendation.** In place.
+
+### D-904 · 2026-12-22 · open · Nornir poses its characters with its own headless code
+
+**Question** (P-051, section 3). three's `AnimationMixer` has no phase-synced blend space, no inertialized entry and no IK, and Rule 6 keeps three out of `game`. The pose core is about a dozen small modules on flat arrays, tested in Node; its poses match the mixer's within 0.5 mm. **Recommendation.** Keep it.
+
+### D-905 · 2026-12-22 · open · The engine draws a game's meshes through `EntityLayer` and `entityMaterial`
+
+**Question** (P-051; P-047's `EntityLayer`). The hook puts rigid and skinned meshes in the world's sun, sky, shadows, tunnels and fog, through `@nickelm/wanderglobe/render`. It touches shared material code in one place: the light inside a tunnel (`indoorDiffuse`) moved from the tunnel layer into a function both call, with the shader's output unchanged to the byte. **Recommendation.** Keep; the art loop's materials are otherwise as they were.
+
+### D-906 · 2026-12-22 · open · The packs' athletic bodies are slimmed to a regular build
+
+**Question** (WP-2.146). The free edition has two muscular bodies, and the pack's outfits do not fit them: skin shows through. The import slims each body until it lies under the clothes and keeps the heavy shape as the far end of one morph, `build`, which the clothes share. **Recommendation.** Keep. A paid edition with regular and teen bodies would replace this step without changing the format.
+
+### D-907 · 2026-12-22 · open · One bind pose per body frame, and clips laid on it at load
+
+**Question** (WP-2.146). The packs share one skeleton but five rest poses, up to 18° apart. Every mesh is bound again to one pose per frame (masculine, feminine). Clips stay on the library's rig in the file; at load the hips and steps scale with the leg and the legs and two-handed grips are solved again. Copying rotations alone slid a standing foot by up to 157 mm a step. **Recommendation.** Keep.
+
+### D-908 · 2026-12-22 · open · Dyes are read from a mask of four corners
+
+**Question** (WP-2.146). A texel's green and blue channels name one of four dyes (primary, secondary, metal, accent) and its red channel the painted light and shade over it. All sets are 1024 × 1024, so they stack in one array and a character draws in one call. It replaces P-051's first idea, dye indices per vertex, because the packs' painting changes dye inside a triangle. **Recommendation.** Keep. Roughness is not stored; the metal dye gets its own response in the shader.
+
+### D-909 · 2026-12-22 · open · The parts no pack has are Nornir's own, from specs
+
+**Question** (P-051, section 7; Niklas, 2026-12-22: "we may need to extend them ourselves. New weapons, parts, etc."). 78 rigid parts of weapons and shields and 21 garments (plate, mail, robe, cloak and others) are built from JSON specs, the garments as wraps on the fitted body with its bone weights. A glTF file on the universal skeleton is a third way in. **Recommendation.** Keep, and judge the garments beside the packs' in the gallery.
+
+### D-910 · 2026-12-22 · open · The missing clips are posed in code
+
+**Question** (WP-2.146). The free libraries have no sidestep, backpedal, turn in place, bow, staff, two-handed stance, stun, draw or sheathe. The sidesteps and backpedal are derived from the forward clips; the others are keyed poses in `authored.ts`. No role is empty; five borrow another's clip. **Recommendation.** Ship them, and replace a clip when a CC0 one on this rig turns up.
+
+### D-911 · 2026-12-22 · open · Cloaks and robes are skinned, not simulated
+
+**Question** (WP-2.146). Cloth follows the thighs by weights. In a sprint a calf passes through a cloak, and on a lying figure the cloth stands stiff. **Recommendation.** Accept it for the slice. The next step, if it disturbs in play, is a few helper bones swung by springs, not cloth.
+
+### D-912 · 2026-12-23 · open · A character is one merged mesh with one shared material
+
+**Question** (WP-2.147). Body, hair, clothes and held items merge into one skinned mesh per level of detail, in a worker (about 8 to 13 ms). Held items ride on extra entries of the bone palette, so drawing and sheathing moves a matrix. A character costs one draw and one in the shadow pass; a dye change rebuilds nothing. In Node 31 equipped characters take about 0.9 ms of CPU a frame. **Recommendation.** Keep.
+
+### D-913 · 2026-12-23 · open · Where garments poke through each other, the outer one is drawn
+
+**Question** (WP-2.147). Garments of different sets were not cut for each other. Each piece has a rank and the material draws it 8 mm per rank nearer to the eye, so an outer piece hides what pokes through it. The meshes still cross. **Recommendation.** Keep, and recut a garment only where this falls short in play.
+
+### D-914 · 2026-12-23 · open · A touch screen loads the textures at half size
+
+**Question** (WP-2.147). The ten texture sets take 70 MB on the GPU on a desktop. On a touch screen the masks load at 512² and the sets take 28 MB, by calculation. The decoded pixels stay in the page's memory too (52 and 21 MB). **Recommendation.** Keep, measure on the iPhone, and release the decoded pixels if memory is tight there.
+
+### D-915 · 2026-12-23 · open · Face variants are one smooth field over the head
+
+**Question** (WP-2.147). The free packs have one face per body. Nine shapes and a set of sliders displace the head by one bounded field, which also moves eyes, brows, hair, beard and headgear, so they stay together and nothing is downloaded. **Recommendation.** Keep.
+
+### D-916 · 2026-12-23 · open · Four human-like peoples and the troll stand in until the history makes its own
+
+**Question** (WP-2.147). Lowland (1.50 to 2.00 m), Hill (1.20 to 1.50 m, broad), Forest (1.85 to 2.25 m, slender), River (0.95 to 1.25 m, with grown proportions and faces). Each has typical hair, face and eyes, never a skin color; every skin palette spans the whole range. The names are placeholders. **Recommendation.** Keep them as data until phase 3 writes peoples; Niklas confirms the statures.
+
+### D-917 · 2026-12-23 · open · The troll has a body of its own and wears one vest
+
+**Question** (WP-2.147; the brief asks for a folklore-inspired troll in the spirit of John Bauer). A stretched human body did not read as a troll, so its body, hair, kilt, moss, ferns and tail are modeled in code, on the masculine rig only; no picture was copied. It holds weapons at 1.6 times their size and wears a vest cut for it; every other garment is closed to it. **Recommendation.** Keep; more garments for it later, within D-902's budget.
+
+### D-918 · 2026-12-23 · open · A troll moves at 0.8 of a man's speed; the small peoples keep his
+
+**Question** (WP-2.148). The brief asks for a slow troll. It walks at 2.0 and runs at 7.2 m/s, starts and stops more slowly, jumps lower and steps higher, with a capsule and a camera of its size. The hill people keep 2.5 and 9 m/s, and the river people 0.95 of them, so that a small people is no handicap. A body of a man's size keeps WP-2.122's numbers exactly. **Recommendation.** Keep, and judge it in play.
+
+### D-919 · 2026-12-23 · open · The first walk goes through the creator, and C reopens it
+
+**Question** (WP-2.147). One click takes the default adventurer. The player has one current character, kept beside the saves, and every save holds a copy; loading a save makes its character the current one. `?dev`, `?goto` and `?bench` go straight in. **Recommendation.** Keep for the shell. Once there is a game, C should change looks at a chosen place only, with the people fixed.
+
+### D-920 · 2026-12-23 · open · Starting clothes are fixed sets in the player's dyes
+
+**Question** (WP-2.147). Traveling clothes, long cloak, work clothes, hunting leathers, robe, old mail, and a vest for the troll, not draws of the gear generator. The default wears a short mantle, because a long cloak hides the legs from the camera. **Recommendation.** Keep; generated gear is for finds.
+
+### D-921 · 2026-12-23 · open · Between a walk and a run the nearer clip plays faster or slower
+
+**Question** (WP-2.148). The game walks at 2.5 m/s, between the library's walk (1.1) and jog (6.5). A mix of the two has no steady footfall and looks like a crouch. A brisk walk made in code fills the gap, and in between the nearer clip changes its rate. The head is held up at run time, since the clips look 13 to 28° down. A man's foot slides 7 mm a step at a walk and 21 mm at a run. **Recommendation.** Keep.
+
+### D-922 · 2026-12-23 · open · The chase camera aims 0.3 m lower for the player's figure
+
+**Question** (WP-2.148). With the engine's walker rig the feet were off the screen. The figure's rig aims 0.3 m lower; the engine's rig is unchanged. It alters a framing that Niklas signed off. **Recommendation.** Keep; `AIM_DOWN` in `apps/nornir/src/app/character/playerBody.ts` undoes it.
+
+### D-923 · 2026-12-23 · open · The character's material adds the light the ground throws back
+
+**Question** (WP-2.147). In the engine's light for figures a character seen against the sun is a black silhouette. The character's material, in Nornir, adds light from the ground that dims with the sky and stays out of tunnels. The art loop's code is untouched. **Recommendation.** Keep, and offer it to the art loop for the engine's figures.
+
+### D-924 · 2026-12-23 · open · Nornir's tools need the engine's world scene to film the game
+
+**Question** (WP-2.148). The world view does not draw in Chromium on a machine without a GPU: its GPU process grows past 9 GB. The game was filmed on Dawn with a tool that imports the engine's bench scene by path, which Rule 16 refuses, so it is not in the repository. **Recommendation.** A small package on the world track: a testing entry that opens a world headless, and `--disable-gpu-watchdog` in `launch.mjs` for the software driver.
+
+### D-925 · 2026-12-23 · open · How a player sees the character on a moonless night
+
+**Question** (WP-2.147). Without a moon the ground, the rocks and the character are black alike. That is the engine's light. **Recommendation.** A lantern at the belt, or a faint light round the player, decided together with the engine's night.
+
+### D-926 · 2026-12-23 · holds · Nornir's assets have no cap on their total; they load as they are needed
+
+**Decision** (Niklas, 2026-12-23: "As for the asset budget, we should not be restricted. Surely we can load assets as they are needed? And this is all needed."). The 10 MB of D-714 and the 7.9 MB of D-902 no longer limit what the repository holds. What counts is what a page fetches before it can show something, and what it keeps on the GPU. **Today** the first character on a page fetches all of `apps/nornir/assets/characters/` (7.6 MB) at once: both bodies, every garment, clip and texture set. The page's start does not wait for it. **To build** (WP-2.150): the garments, texture sets and clips split into files that load when a character first wears or plays them, with the manifest, the bodies and the locomotion clips first. Until that is in, the two limits in `tests/characterAssets.test.ts` stay as a guard on the single download; they go in the commit that brings the loader, which measures the first download and the GPU memory instead.
 
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 

@@ -4,6 +4,7 @@
  */
 export {
   ATTEMPT_VERSION,
+  characterOf,
   defaultGameState,
   fullVitals,
   GAME_STATE_VERSION,

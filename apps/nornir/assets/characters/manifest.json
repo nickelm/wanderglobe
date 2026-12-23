@@ -1,0 +1,4138 @@
+{
+  "v": 1,
+  "files": {
+    "skinned": { "masculine": "masculine.glb", "feminine": "feminine.glb" },
+    "rigid": "rigid.glb",
+    "clips": "clips.glb"
+  },
+  "rigs": {
+    "masculine": {
+      "names": [
+        "root",
+        "pelvis",
+        "spine_01",
+        "spine_02",
+        "spine_03",
+        "neck_01",
+        "Head",
+        "clavicle_l",
+        "upperarm_l",
+        "lowerarm_l",
+        "hand_l",
+        "index_01_l",
+        "index_02_l",
+        "index_03_l",
+        "index_04_leaf_l",
+        "middle_01_l",
+        "middle_02_l",
+        "middle_03_l",
+        "middle_04_leaf_l",
+        "pinky_01_l",
+        "pinky_02_l",
+        "pinky_03_l",
+        "pinky_04_leaf_l",
+        "ring_01_l",
+        "ring_02_l",
+        "ring_03_l",
+        "ring_04_leaf_l",
+        "thumb_01_l",
+        "thumb_02_l",
+        "thumb_03_l",
+        "thumb_04_leaf_l",
+        "clavicle_r",
+        "upperarm_r",
+        "lowerarm_r",
+        "hand_r",
+        "index_01_r",
+        "index_02_r",
+        "index_03_r",
+        "index_04_leaf_r",
+        "middle_01_r",
+        "middle_02_r",
+        "middle_03_r",
+        "middle_04_leaf_r",
+        "pinky_01_r",
+        "pinky_02_r",
+        "pinky_03_r",
+        "pinky_04_leaf_r",
+        "ring_01_r",
+        "ring_02_r",
+        "ring_03_r",
+        "ring_04_leaf_r",
+        "thumb_01_r",
+        "thumb_02_r",
+        "thumb_03_r",
+        "thumb_04_leaf_r",
+        "thigh_l",
+        "calf_l",
+        "foot_l",
+        "ball_l",
+        "ball_leaf_l",
+        "thigh_r",
+        "calf_r",
+        "foot_r",
+        "ball_r",
+        "ball_leaf_r"
+      ],
+      "parent": [
+        -1, 0, 1, 2, 3, 4, 5, 4, 7, 8, 9, 10, 11, 12, 13, 10, 15, 16, 17, 10, 19, 20, 21, 10, 23,
+        24, 25, 10, 27, 28, 29, 4, 31, 32, 33, 34, 35, 36, 37, 34, 39, 40, 41, 34, 43, 44, 45, 34,
+        47, 48, 49, 34, 51, 52, 53, 1, 55, 56, 57, 58, 1, 60, 61, 62, 63
+      ],
+      "restT": [
+        0, 0, 0, 0, 0.014368, 0.969487, 0, 0.113216, -0.016661, 0, 0.104522, -0.016854, 0, 0.133067,
+        0.003152, 0, 0.210597, -0.027354, 0, 0.082406, 0.008589, 0.019392, 0.159895, 0.045942,
+        0.007585, 0.186387, -0.046897, 0, 0.282908, 0, 0, 0.270576, 0, -0.000699, 0.100024,
+        0.035675, 0, 0.044529, 0, 0, 0.02133, 0, 0, 0.024904, 0, -0.000186, 0.099261, 0.007085, 0,
+        0.045634, 0, 0, 0.027362, 0, 0, 0.024596, 0, 0.012031, 0.092094, -0.04033, 0, 0.040174, 0,
+        0, 0.017644, 0, 0, 0.017799, 0, 0.001153, 0.09747, -0.018608, 0, 0.045848, 0, 0, 0.023921,
+        0, 0, 0.019412, 0, 0.017276, 0.007243, 0.028089, 0, 0.056974, 0, 0, 0.042238, 0, 0,
+        0.023272, 0, -0.019392, 0.159895, 0.045942, -0.007585, 0.186387, -0.046897, 0, 0.282908, 0,
+        0, 0.270576, 0, 0.000699, 0.100024, 0.035675, 0, 0.044529, 0, 0, 0.02133, 0, 0, 0.024904, 0,
+        0.000186, 0.099261, 0.007085, 0, 0.045634, 0, 0, 0.027362, 0, 0, 0.024596, 0, -0.012031,
+        0.092094, -0.04033, 0, 0.040174, 0, 0, 0.017644, 0, 0, 0.017799, 0, -0.001153, 0.09747,
+        -0.018608, 0, 0.045848, 0, 0, 0.023921, 0, 0, 0.019412, 0, -0.017276, 0.007243, 0.028089, 0,
+        0.056974, 0, 0, 0.042238, 0, 0, 0.023272, 0, 0.082028, 0.014327, 0.008338, 0, 0.471338, 0,
+        0, 0.437117, 0, -0.000018, 0.129758, -0.017708, 0, 0.090159, 0, -0.082028, 0.014327,
+        0.008338, 0, 0.471338, 0, 0, 0.437117, 0, -0.000018, 0.129758, -0.017708, 0, 0.090159, 0
+      ],
+      "restR": [
+        -0.707107, 0, 0, 0.707107, 0.790469, 0, 0, 0.612503, -0.064703, 0, 0, 0.997905, -0.07728, 0,
+        0, 0.997009, -0.000269, 0, 0, 1, 0.110986, 0, 0, 0.993822, -0.078674, 0, 0, 0.9969,
+        -0.604021, -0.345103, -0.356718, 0.623551, 0.18027, 0.68385, -0.179836, 0.683748, 0.017182,
+        -0.00002, 0, 0.999852, -0.00862, 0, 0, 0.999963, 0, 0.70711, 0, 0.707104, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 1, 0, 0.000004, -0.016702, 0.706912, -0.016703, 0.706907, 0, 0, 0.001514, 0.999999,
+        0, 0, -0.00113, 0.999999, 0, 1, 0, 0.000004, -0.023706, 0.706712, -0.023706, 0.706707, 0, 0,
+        -0.000834, 1, 0, 0, 0.00061, 1, 0, 1, 0, 0.000004, -0.012589, 0.706998, -0.012589, 0.706992,
+        0, 0, 0.000012, 1, 0, 0, -0.001067, 0.999999, 0, 1, 0, 0.000004, 0.247413, 0.945795,
+        0.203441, 0.053584, -0.000136, -0.000074, 0.000048, 1, 0.000248, 0.000081, -0.000535, 1, 0,
+        0.506178, 0, 0.862429, -0.604021, 0.345103, 0.356718, 0.623551, 0.18027, -0.68385, 0.179836,
+        0.683748, 0.017182, 0.00002, 0, 0.999852, -0.00862, 0.000001, 0, 0.999963, 0, -0.70711, 0,
+        0.707104, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0.000004, -0.016702, -0.706912, 0.016703,
+        0.706907, 0, 0, -0.001514, 0.999999, 0, 0, 0.00113, 0.999999, 0, -1, 0, 0.000004, -0.023706,
+        -0.706712, 0.023706, 0.706706, 0, 0, 0.000834, 1, 0, 0, -0.00061, 1, 0, -1, 0, 0.000004,
+        -0.012589, -0.706998, 0.012589, 0.706992, 0, 0, -0.000012, 1, 0, 0, 0.001067, 0.999999, 0,
+        -1, 0, 0.000004, 0.247413, -0.945794, -0.203441, 0.053584, -0.000136, 0.000074, -0.000048,
+        1, 0.000248, -0.000081, 0.000535, 1, 0, -0.506178, 0, 0.862429, 0.992484, 0, 0, 0.122371,
+        0.036586, -0.000131, -0.000005, 0.999331, -0.529072, -0.000328, 0.000343, 0.848577,
+        0.000137, -0.964307, 0.264787, 0.000499, 0, 0, 0, 1, 0.992484, 0, 0, 0.122371, 0.036586,
+        -0.000131, -0.000005, 0.999331, -0.529072, -0.000328, 0.000343, 0.848577, 0.000137,
+        -0.964307, 0.264787, 0.000499, 0, 0, 0, 1
+      ]
+    },
+    "feminine": {
+      "names": [
+        "root",
+        "pelvis",
+        "spine_01",
+        "spine_02",
+        "spine_03",
+        "neck_01",
+        "Head",
+        "clavicle_l",
+        "upperarm_l",
+        "lowerarm_l",
+        "hand_l",
+        "index_01_l",
+        "index_02_l",
+        "index_03_l",
+        "index_04_leaf_l",
+        "middle_01_l",
+        "middle_02_l",
+        "middle_03_l",
+        "middle_04_leaf_l",
+        "pinky_01_l",
+        "pinky_02_l",
+        "pinky_03_l",
+        "pinky_04_leaf_l",
+        "ring_01_l",
+        "ring_02_l",
+        "ring_03_l",
+        "ring_04_leaf_l",
+        "thumb_01_l",
+        "thumb_02_l",
+        "thumb_03_l",
+        "thumb_04_leaf_l",
+        "clavicle_r",
+        "upperarm_r",
+        "lowerarm_r",
+        "hand_r",
+        "index_01_r",
+        "index_02_r",
+        "index_03_r",
+        "index_04_leaf_r",
+        "middle_01_r",
+        "middle_02_r",
+        "middle_03_r",
+        "middle_04_leaf_r",
+        "pinky_01_r",
+        "pinky_02_r",
+        "pinky_03_r",
+        "pinky_04_leaf_r",
+        "ring_01_r",
+        "ring_02_r",
+        "ring_03_r",
+        "ring_04_leaf_r",
+        "thumb_01_r",
+        "thumb_02_r",
+        "thumb_03_r",
+        "thumb_04_leaf_r",
+        "thigh_l",
+        "calf_l",
+        "foot_l",
+        "ball_l",
+        "ball_leaf_l",
+        "thigh_r",
+        "calf_r",
+        "foot_r",
+        "ball_r",
+        "ball_leaf_r"
+      ],
+      "parent": [
+        -1, 0, 1, 2, 3, 4, 5, 4, 7, 8, 9, 10, 11, 12, 13, 10, 15, 16, 17, 10, 19, 20, 21, 10, 23,
+        24, 25, 10, 27, 28, 29, 4, 31, 32, 33, 34, 35, 36, 37, 34, 39, 40, 41, 34, 43, 44, 45, 34,
+        47, 48, 49, 34, 51, 52, 53, 1, 55, 56, 57, 58, 1, 60, 61, 62, 63
+      ],
+      "restT": [
+        0, 0, 0, 0, 0.043, 0.955151, 0, 0.126436, -0.001877, 0, 0.106326, -0.002247, 0, 0.133523,
+        -0.011154, 0, 0.16135, -0.052966, 0, 0.064316, -0.000141, 0.018824, 0.123827, 0.008718,
+        -0.002819, 0.131663, -0.03534, 0, 0.244726, 0, 0, 0.212709, 0, 0.001244, 0.081967, 0.034812,
+        0, 0.041249, 0, 0, 0.018818, 0, 0, 0.022213, 0, 0.001856, 0.080903, 0.010482, 0, 0.041667,
+        0, 0, 0.024408, 0, 0, 0.022938, 0, 0.012821, 0.073154, -0.029565, 0, 0.036531, 0, 0,
+        0.017688, 0, 0, 0.014221, 0, 0.003025, 0.0784, -0.011373, 0, 0.041577, 0, 0, 0.023133, 0, 0,
+        0.016609, 0, 0.014714, 0.011571, 0.030863, 0, 0.040393, 0, 0, 0.031267, 0, 0, 0.031468, 0,
+        -0.018824, 0.123827, 0.008718, 0.002819, 0.131663, -0.03534, 0, 0.244726, 0, 0, 0.212709, 0,
+        -0.001244, 0.081967, 0.034812, 0, 0.041249, 0, 0, 0.018818, 0, 0, 0.022213, 0, -0.001856,
+        0.080903, 0.010482, 0, 0.041667, 0, 0, 0.024408, 0, 0, 0.022938, 0, -0.012821, 0.073154,
+        -0.029565, 0, 0.036531, 0, 0, 0.017688, 0, 0, 0.014221, 0, -0.003025, 0.0784, -0.011373, 0,
+        0.041577, 0, 0, 0.023133, 0, 0, 0.016609, 0, -0.014714, 0.011571, 0.030863, 0, 0.040393, 0,
+        0, 0.031267, 0, 0, 0.031468, 0, 0.081546, 0.058097, -0.007751, 0, 0.444312, 0, 0, 0.508137,
+        0, -0.00002, 0.111007, -0.018999, 0, 0.086953, 0, -0.081546, 0.058097, -0.007751, 0,
+        0.444312, 0, 0, 0.508137, 0, -0.00002, 0.111007, -0.018999, 0, 0.086953, 0
+      ],
+      "restR": [
+        -0.707107, 0, 0, 0.707107, 0.790469, 0, 0, 0.612503, -0.064703, 0, 0, 0.997905, -0.07728, 0,
+        0, 0.997009, -0.000269, 0, 0, 1, 0.110986, 0, 0, 0.993822, -0.078674, 0, 0, 0.9969,
+        -0.604021, -0.345103, -0.356718, 0.623551, 0.18027, 0.68385, -0.179836, 0.683748, 0.017182,
+        -0.00002, 0, 0.999852, -0.00862, 0, 0, 0.999963, 0, 0.70711, 0, 0.707104, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 1, 0, 0.000004, -0.016702, 0.706912, -0.016703, 0.706907, 0, 0, 0.001514, 0.999999,
+        0, 0, -0.00113, 0.999999, 0, 1, 0, 0.000004, -0.023706, 0.706712, -0.023706, 0.706707, 0, 0,
+        -0.000834, 1, 0, 0, 0.00061, 1, 0, 1, 0, 0.000004, -0.012589, 0.706998, -0.012589, 0.706992,
+        0, 0, 0.000012, 1, 0, 0, -0.001067, 0.999999, 0, 1, 0, 0.000004, 0.247413, 0.945795,
+        0.203441, 0.053584, -0.000136, -0.000074, 0.000048, 1, 0.000248, 0.000081, -0.000535, 1, 0,
+        0.506178, 0, 0.862429, -0.604021, 0.345103, 0.356718, 0.623551, 0.18027, -0.68385, 0.179836,
+        0.683748, 0.017182, 0.00002, 0, 0.999852, -0.00862, 0.000001, 0, 0.999963, 0, -0.70711, 0,
+        0.707104, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0.000004, -0.016702, -0.706912, 0.016703,
+        0.706907, 0, 0, -0.001514, 0.999999, 0, 0, 0.00113, 0.999999, 0, -1, 0, 0.000004, -0.023706,
+        -0.706712, 0.023706, 0.706706, 0, 0, 0.000834, 1, 0, 0, -0.00061, 1, 0, -1, 0, 0.000004,
+        -0.012589, -0.706998, 0.012589, 0.706992, 0, 0, -0.000012, 1, 0, 0, 0.001067, 0.999999, 0,
+        -1, 0, 0.000004, 0.247413, -0.945794, -0.203441, 0.053584, -0.000136, 0.000074, -0.000048,
+        1, 0.000248, -0.000081, 0.000535, 1, 0, -0.506178, 0, 0.862429, 0.992484, 0, 0, 0.122371,
+        0.036586, -0.000131, -0.000005, 0.999331, -0.529072, -0.000328, 0.000343, 0.848577,
+        0.000137, -0.964307, 0.264787, 0.000499, 0, 0, 0, 1, 0.992484, 0, 0, 0.122371, 0.036586,
+        -0.000131, -0.000005, 0.999331, -0.529072, -0.000328, 0.000343, 0.848577, 0.000137,
+        -0.964307, 0.264787, 0.000499, 0, 0, 0, 1
+      ]
+    }
+  },
+  "sockets": {
+    "masculine": {
+      "hand_r": {
+        "bone": "hand_r",
+        "position": [-0.0285, 0.09188, -0.00415],
+        "rotation": [0.03018, 0.73777, 0.67231, -0.0528]
+      },
+      "hand_l": {
+        "bone": "hand_l",
+        "position": [0.0285, 0.09188, -0.00415],
+        "rotation": [-0.03018, 0.73777, 0.67231, 0.0528]
+      },
+      "hand_l.shield": {
+        "bone": "hand_l",
+        "position": [0.0285, 0.09188, -0.00415],
+        "rotation": [-0.41034, 0.63463, 0.53341, -0.37991]
+      },
+      "hip_l": {
+        "bone": "pelvis",
+        "position": [0.22222, 0.1738, 0.07329],
+        "rotation": [-0.00968, -0.19409, 0.97972, -0.04886]
+      },
+      "hip_l.axe": {
+        "bone": "pelvis",
+        "position": [0.23222, -0.21663, 0.08102],
+        "rotation": [-0.01486, 0.99768, -0.0664, -0.00099]
+      },
+      "hip_l.mace": {
+        "bone": "pelvis",
+        "position": [0.23222, -0.21663, 0.08102],
+        "rotation": [-0.01486, 0.99768, -0.0664, -0.00099]
+      },
+      "hip_r": {
+        "bone": "pelvis",
+        "position": [-0.22222, 0.1738, 0.07329],
+        "rotation": [0.00968, -0.19409, 0.97972, 0.04886]
+      },
+      "hip_r.axe": {
+        "bone": "pelvis",
+        "position": [-0.23222, -0.21663, 0.08102],
+        "rotation": [0.01486, 0.99768, -0.0664, 0.00099]
+      },
+      "hip_r.mace": {
+        "bone": "pelvis",
+        "position": [-0.23222, -0.21663, 0.08102],
+        "rotation": [0.01486, 0.99768, -0.0664, 0.00099]
+      },
+      "hip_r.tome": {
+        "bone": "pelvis",
+        "position": [-0.23722, 0.11729, -0.02573],
+        "rotation": [0.57136, -0.0487, -0.03399, 0.81855]
+      },
+      "hip_r.orb": {
+        "bone": "pelvis",
+        "position": [-0.24722, 0.09074, -0.00856],
+        "rotation": [-0.0136, 0.1251, 0.98624, 0.1072]
+      },
+      "back": {
+        "bone": "spine_03",
+        "position": [-0.15, 0.17325, -0.20435],
+        "rotation": [0.69586, 0.22293, 0.67105, -0.12562]
+      },
+      "back.greataxe": {
+        "bone": "spine_03",
+        "position": [0.1, -0.44333, -0.13632],
+        "rotation": [0.08801, -0.68207, 0.18651, 0.70161]
+      },
+      "back.maul": {
+        "bone": "spine_03",
+        "position": [0.1, -0.449, -0.17591],
+        "rotation": [0.08801, -0.68207, 0.18651, 0.70161]
+      },
+      "back.staff": {
+        "bone": "spine_03",
+        "position": [0.04, -0.18454, -0.16325],
+        "rotation": [0.04323, -0.69254, 0.14277, 0.70578]
+      },
+      "back.bow": {
+        "bone": "spine_03",
+        "position": [-0.05, -0.08484, -0.17247],
+        "rotation": [0.10374, -0.67771, 0.20178, 0.69946]
+      },
+      "back.shield": {
+        "bone": "spine_03",
+        "position": [0, -0.01837, -0.17188],
+        "rotation": [0, 0.99748, -0.07101, 0]
+      },
+      "back_low": {
+        "bone": "spine_03",
+        "position": [0, -0.04212, -0.12605],
+        "rotation": [0, 0.9987, -0.05106, 0]
+      },
+      "back_low.quiver": {
+        "bone": "spine_03",
+        "position": [-0.045, -0.01299, -0.13426],
+        "rotation": [-0.18316, 0.98052, -0.0698, -0.01304]
+      },
+      "clasp": {
+        "bone": "spine_03",
+        "position": [0, 0.10504, 0.13277],
+        "rotation": [-0.16767, 0, 0, 0.98584]
+      },
+      "buckle": {
+        "bone": "pelvis",
+        "position": [0, 0.13602, 0.12701],
+        "rotation": [-0.12584, 0, 0, 0.99205]
+      },
+      "pouch": {
+        "bone": "pelvis",
+        "position": [-0.15722, 0.10946, 0.06407],
+        "rotation": [-0.11256, -0.44366, 0.05628, 0.88732]
+      }
+    },
+    "feminine": {
+      "hand_r": {
+        "bone": "hand_r",
+        "position": [-0.02802, 0.07344, 0.00084],
+        "rotation": [0.01959, 0.76024, 0.64549, -0.07067]
+      },
+      "hand_l": {
+        "bone": "hand_l",
+        "position": [0.02802, 0.07344, 0.00084],
+        "rotation": [-0.01959, 0.76024, 0.64549, 0.07067]
+      },
+      "hand_l.shield": {
+        "bone": "hand_l",
+        "position": [0.02802, 0.07344, 0.00084],
+        "rotation": [-0.38629, 0.66329, 0.51751, -0.37816]
+      },
+      "hip_l": {
+        "bone": "pelvis",
+        "position": [0.2124, 0.18095, 0.10102],
+        "rotation": [-0.00968, -0.19409, 0.97972, -0.04886]
+      },
+      "hip_l.axe": {
+        "bone": "pelvis",
+        "position": [0.2224, -0.20948, 0.10875],
+        "rotation": [-0.01486, 0.99768, -0.0664, -0.00099]
+      },
+      "hip_l.mace": {
+        "bone": "pelvis",
+        "position": [0.2224, -0.20948, 0.10875],
+        "rotation": [-0.01486, 0.99768, -0.0664, -0.00099]
+      },
+      "hip_r": {
+        "bone": "pelvis",
+        "position": [-0.2124, 0.18095, 0.10102],
+        "rotation": [0.00968, -0.19409, 0.97972, 0.04886]
+      },
+      "hip_r.axe": {
+        "bone": "pelvis",
+        "position": [-0.2224, -0.20948, 0.10875],
+        "rotation": [0.01486, 0.99768, -0.0664, 0.00099]
+      },
+      "hip_r.mace": {
+        "bone": "pelvis",
+        "position": [-0.2224, -0.20948, 0.10875],
+        "rotation": [0.01486, 0.99768, -0.0664, 0.00099]
+      },
+      "hip_r.tome": {
+        "bone": "pelvis",
+        "position": [-0.2274, 0.12444, 0.00199],
+        "rotation": [0.57136, -0.0487, -0.03399, 0.81855]
+      },
+      "hip_r.orb": {
+        "bone": "pelvis",
+        "position": [-0.2374, 0.09789, 0.01917],
+        "rotation": [-0.0136, 0.1251, 0.98624, 0.1072]
+      },
+      "back": {
+        "bone": "spine_03",
+        "position": [-0.15, 0.14857, -0.23526],
+        "rotation": [0.69586, 0.22293, 0.67105, -0.12562]
+      },
+      "back.greataxe": {
+        "bone": "spine_03",
+        "position": [0.1, -0.46801, -0.16723],
+        "rotation": [0.08801, -0.68207, 0.18651, 0.70161]
+      },
+      "back.maul": {
+        "bone": "spine_03",
+        "position": [0.1, -0.47367, -0.20683],
+        "rotation": [0.08801, -0.68207, 0.18651, 0.70161]
+      },
+      "back.staff": {
+        "bone": "spine_03",
+        "position": [0.04, -0.20921, -0.19416],
+        "rotation": [0.04323, -0.69254, 0.14277, 0.70578]
+      },
+      "back.bow": {
+        "bone": "spine_03",
+        "position": [-0.05, -0.10951, -0.20338],
+        "rotation": [0.10374, -0.67771, 0.20178, 0.69946]
+      },
+      "back.shield": {
+        "bone": "spine_03",
+        "position": [0, -0.01764, -0.20643],
+        "rotation": [0, 0.99748, -0.07101, 0]
+      },
+      "back_low": {
+        "bone": "spine_03",
+        "position": [0, -0.04139, -0.1606],
+        "rotation": [0, 0.9987, -0.05106, 0]
+      },
+      "back_low.quiver": {
+        "bone": "spine_03",
+        "position": [-0.045, -0.01226, -0.16881],
+        "rotation": [-0.18316, 0.98052, -0.0698, -0.01304]
+      },
+      "clasp": {
+        "bone": "spine_03",
+        "position": [0, 0.07937, 0.13269],
+        "rotation": [-0.16767, 0, 0, 0.98584]
+      },
+      "buckle": {
+        "bone": "pelvis",
+        "position": [0, 0.13551, 0.12502],
+        "rotation": [-0.12584, 0, 0, 0.99205]
+      },
+      "pouch": {
+        "bone": "pelvis",
+        "position": [-0.1474, 0.11661, 0.09179],
+        "rotation": [-0.11256, -0.44366, 0.05628, 0.88732]
+      }
+    }
+  },
+  "textures": [
+    {
+      "id": "body.feminine",
+      "colors": { "primary": "#ab7853", "secondary": "#383737", "accent": "#b2674a" },
+      "source": {
+        "pack": "bodies",
+        "file": "Base Characters/Godot - UE/T_Superhero_Female_Dark_BaseColor.png"
+      },
+      "mask": "textures/body.feminine.mask.webp",
+      "surface": "textures/body.feminine.surface.webp"
+    },
+    {
+      "id": "body.masculine",
+      "colors": { "primary": "#a87551", "secondary": "#353535", "accent": "#97543f" },
+      "source": {
+        "pack": "bodies",
+        "file": "Base Characters/Godot - UE/T_Superhero_Male_Dark.png"
+      },
+      "mask": "textures/body.masculine.mask.webp",
+      "surface": "textures/body.masculine.surface.webp"
+    },
+    {
+      "id": "eyes",
+      "colors": { "primary": "#472a12", "secondary": "#a5a092", "accent": "#a16056" },
+      "source": { "pack": "bodies", "file": "Base Characters/Godot - UE/T_Eye_Brown.png" },
+      "mask": "textures/eyes.mask.webp",
+      "surface": "textures/eyes.surface.webp"
+    },
+    {
+      "id": "hair.1",
+      "colors": { "primary": "#8d8e8a" },
+      "source": { "pack": "bodies", "file": "Hairstyles/Textures/T_Hair_1_BaseColor.png" },
+      "mask": "textures/hair.1.mask.webp",
+      "surface": "textures/hair.1.surface.webp"
+    },
+    {
+      "id": "hair.2",
+      "colors": { "primary": "#8d8e8a" },
+      "source": { "pack": "bodies", "file": "Hairstyles/Textures/T_Hair_2_BaseColor.png" },
+      "mask": "textures/hair.2.mask.webp",
+      "surface": "textures/hair.2.surface.webp"
+    },
+    {
+      "id": "nornir",
+      "mask": "textures/nornir.mask.webp",
+      "surface": "textures/nornir.surface.webp",
+      "colors": {
+        "primary": "#a3a9ae",
+        "secondary": "#7b5038",
+        "metal": "#94744c",
+        "accent": "#c08d47"
+      },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specTexture.ts" }
+    },
+    {
+      "id": "peasant",
+      "colors": {
+        "primary": "#8f876a",
+        "secondary": "#2e1d0e",
+        "metal": "#a9b8b0",
+        "accent": "#6f6148"
+      },
+      "partColors": {
+        "Female_Peasant_Arms": { "primary": "#311e0d", "metal": "#acbbb3", "accent": "#989071" },
+        "Female_Peasant_Body": {
+          "primary": "#583a17",
+          "secondary": "#1d1108",
+          "metal": "#929191",
+          "accent": "#8d856c"
+        },
+        "Female_Peasant_Feet": { "primary": "#594823", "secondary": "#31200e" },
+        "Female_Peasant_Legs": { "primary": "#25180b" },
+        "Male_Peasant_Arms": { "accent": "#3a2921" },
+        "Male_Peasant_Body": {
+          "primary": "#8f876a",
+          "secondary": "#2e1d0e",
+          "metal": "#a9b8b0",
+          "accent": "#6f6148"
+        },
+        "Male_Peasant_Feet": { "primary": "#594823", "secondary": "#31200e" },
+        "Male_Peasant_Legs": { "primary": "#25180b" }
+      },
+      "source": { "pack": "outfits", "file": "Textures/Peasant/T_Peasant_BaseColor.png" },
+      "mask": "textures/peasant.mask.webp",
+      "surface": "textures/peasant.surface.webp"
+    },
+    {
+      "id": "props",
+      "colors": {
+        "primary": "#7a5a3d",
+        "secondary": "#684431",
+        "metal": "#a8a2ac",
+        "accent": "#debe7f"
+      },
+      "partColors": {
+        "Sword_Bronze": { "secondary": "#2f0d04", "metal": "#91550d" },
+        "Axe_Bronze": { "primary": "#7a5a3d", "metal": "#91550d" },
+        "Pickaxe_Bronze": { "primary": "#7a5a3d", "metal": "#91550d" },
+        "Shield_Wooden": { "primary": "#875832", "secondary": "#684431", "metal": "#494553" },
+        "Table_Knife": { "metal": "#867f87" },
+        "Torch_Metal": { "metal": "#867f87" },
+        "Bag": { "primary": "#8c5b25", "secondary": "#6d5c3f" },
+        "Pouch_Large": { "primary": "#b4b5bf", "secondary": "#684431", "metal": "#867f87" },
+        "Book_5": { "primary": "#0f1923", "secondary": "#bca56b", "accent": "#081126" },
+        "Rope_1": { "secondary": "#6d5c3f" }
+      },
+      "source": { "pack": "props", "file": "Exports/glTF/T_Trim_Props_BaseColor.png" },
+      "mask": "textures/props.mask.webp",
+      "surface": "textures/props.surface.webp"
+    },
+    {
+      "id": "ranger",
+      "colors": {
+        "primary": "#304e1c",
+        "secondary": "#4e301b",
+        "metal": "#8d998d",
+        "accent": "#0e2611"
+      },
+      "partColors": {
+        "Female_Ranger_Acc_Pauldrons": { "secondary": "#563820", "metal": "#8e9a8c" },
+        "Female_Ranger_Arms": { "primary": "#6b4325", "accent": "#0e2611" },
+        "Female_Ranger_Arms_Bracer": {
+          "primary": "#633c21",
+          "secondary": "#442b17",
+          "metal": "#929b90"
+        },
+        "Female_Ranger_Body": { "primary": "#304e1c", "secondary": "#4e301b", "metal": "#8d998d" },
+        "Female_Ranger_Body_Belts": {
+          "primary": "#6a4529",
+          "secondary": "#563820",
+          "metal": "#88978c"
+        },
+        "Female_Ranger_Feet_Boots": {
+          "primary": "#654025",
+          "secondary": "#402816",
+          "metal": "#797f76"
+        },
+        "Female_Ranger_Feet_Kneepads": {
+          "primary": "#633f26",
+          "secondary": "#563820",
+          "metal": "#88978c"
+        },
+        "Female_Ranger_Head_Hood": { "primary": "#314e1c", "secondary": "#0d2410" },
+        "Female_Ranger_Legs": { "primary": "#091d0e", "secondary": "#563820" },
+        "Male_Ranger_Acc_Pauldron": { "secondary": "#563820", "metal": "#8e9a8c" },
+        "Male_Ranger_Arms": { "primary": "#6b4325", "accent": "#0e2611" },
+        "Male_Ranger_Arms_Bracer": {
+          "primary": "#633c21",
+          "secondary": "#442b17",
+          "metal": "#929b90"
+        },
+        "Male_Ranger_Body": { "primary": "#304e1c", "secondary": "#4e301b", "metal": "#8d998d" },
+        "Male_Ranger_Body_Belts": {
+          "primary": "#6a4529",
+          "secondary": "#563820",
+          "metal": "#88978c"
+        },
+        "Male_Ranger_Feet_Boots": {
+          "primary": "#654025",
+          "secondary": "#402816",
+          "metal": "#797f76"
+        },
+        "Male_Ranger_Feet_KneePads": {
+          "primary": "#633f26",
+          "secondary": "#563820",
+          "metal": "#88978c"
+        },
+        "Male_Ranger_Head_Hood": { "primary": "#314e1c", "secondary": "#0d2410" },
+        "Male_Ranger_Legs": { "primary": "#091d0e", "secondary": "#563820" }
+      },
+      "source": { "pack": "outfits", "file": "Textures/Ranger/T_Ranger_BaseColor.png" },
+      "mask": "textures/ranger.mask.webp",
+      "surface": "textures/ranger.surface.webp"
+    },
+    {
+      "id": "troll",
+      "mask": "textures/troll.mask.webp",
+      "surface": "textures/troll.surface.webp",
+      "colors": { "primary": "#6b5b46", "secondary": "#4d5a26", "accent": "#8f5340" },
+      "partColors": {
+        "kilt": { "primary": "#5e4a38", "secondary": "#4a3a2b", "accent": "#9a8560" },
+        "vest": { "primary": "#6d4c33", "secondary": "#7d705a", "accent": "#5b5a3c" },
+        "garden": { "primary": "#4f6630", "secondary": "#c9b998", "accent": "#8f4527" },
+        "tusks": { "primary": "#cdbd98" }
+      },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/paint.ts" }
+    }
+  ],
+  "skinned": [
+    {
+      "id": "body.masculine",
+      "frame": "masculine",
+      "kind": "body",
+      "part": "body",
+      "texture": "body.masculine",
+      "build": true,
+      "triangles": [7000, 2600, 800],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Male_FullBody.gltf" }
+    },
+    {
+      "id": "eyes.masculine",
+      "frame": "masculine",
+      "kind": "eyes",
+      "part": "eyes",
+      "texture": "eyes",
+      "build": false,
+      "triangles": [360, 120, 40],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Male_FullBody.gltf" }
+    },
+    {
+      "id": "brows.masculine",
+      "frame": "masculine",
+      "kind": "brows",
+      "part": "brows",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [240, 80, 19],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Superhero_Male_FullBody.gltf" }
+    },
+    {
+      "id": "parted.masculine",
+      "frame": "masculine",
+      "kind": "hair",
+      "part": "parted",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [1000, 349, 110],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_SimpleParted.gltf" }
+    },
+    {
+      "id": "long.masculine",
+      "frame": "masculine",
+      "kind": "hair",
+      "part": "long",
+      "texture": "hair.2",
+      "build": false,
+      "triangles": [1800, 600, 150],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Long.gltf" }
+    },
+    {
+      "id": "buns.masculine",
+      "frame": "masculine",
+      "kind": "hair",
+      "part": "buns",
+      "texture": "hair.2",
+      "build": false,
+      "triangles": [2000, 650, 159],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Buns.gltf" }
+    },
+    {
+      "id": "buzzed.masculine",
+      "frame": "masculine",
+      "kind": "hair",
+      "part": "buzzed",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [650, 199, 70],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Buzzed.gltf" }
+    },
+    {
+      "id": "beard.masculine",
+      "frame": "masculine",
+      "kind": "facialHair",
+      "part": "beard",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [600, 219, 60],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Beard.gltf" }
+    },
+    {
+      "id": "peasant.tunic.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "peasant.tunic",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [2600, 850, 339],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Peasant_Body.gltf" }
+    },
+    {
+      "id": "peasant.trousers.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "peasant.trousers",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [899, 299, 90],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Peasant_Legs.gltf" }
+    },
+    {
+      "id": "peasant.boots.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "peasant.boots",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [1500, 500, 150],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Peasant_Feet.gltf" }
+    },
+    {
+      "id": "peasant.gloves.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "peasant.gloves",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [1800, 549, 140],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Peasant_Arms.gltf" }
+    },
+    {
+      "id": "ranger.jerkin.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.jerkin",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [2600, 899, 380],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Body.gltf" }
+    },
+    {
+      "id": "ranger.breeches.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.breeches",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [900, 299, 89],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Legs.gltf" }
+    },
+    {
+      "id": "ranger.kneepads.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.kneepads",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [500, 160, 40],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Feet_KneePads.gltf" }
+    },
+    {
+      "id": "ranger.boots.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.boots",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [1896, 644, 172],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Feet_Boots.gltf" }
+    },
+    {
+      "id": "ranger.gloves.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.gloves",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [1524, 699, 130],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Arms.gltf" }
+    },
+    {
+      "id": "ranger.bracers.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.bracers",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [1200, 398, 100],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Arms_Bracer.gltf" }
+    },
+    {
+      "id": "ranger.belt.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.belt",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [600, 180, 49],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Body_Belts.gltf" }
+    },
+    {
+      "id": "ranger.pauldrons.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.pauldrons",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [800, 220, 60],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Acc_Pauldron.gltf" }
+    },
+    {
+      "id": "ranger.hood.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "ranger.hood",
+      "texture": "ranger",
+      "build": false,
+      "triangles": [1300, 420, 120],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Male_Ranger_Head_Hood.gltf" }
+    },
+    {
+      "id": "nornir.shoes.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.shoes",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1456, 462, 170],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.mittens.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.mittens",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1108, 356, 144],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.robe.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.robe",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [3864, 1148, 330],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.legPlates.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.legPlates",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2812, 1004, 253],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.chausses.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.chausses",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1259, 586, 117],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.hauberk.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.hauberk",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2588, 1018, 200],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.cuirass.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.cuirass",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [4400, 1294, 276],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.cloak.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.cloak",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2052, 624, 200],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.mantle.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.mantle",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1008, 408, 176],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.hat.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.hat",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1124, 434, 204],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.sash.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.sash",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [720, 208, 64],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.warBelt.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.warBelt",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [968, 256, 32],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.leatherCap.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.leatherCap",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [816, 321, 141],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/leather.json" }
+    },
+    {
+      "id": "nornir.coif.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.coif",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2256, 1220, 300],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.mailShoulders.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.mailShoulders",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2184, 704, 96],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.mailGloves.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.mailGloves",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1979, 695, 206],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.mailBoots.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.mailBoots",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1792, 590, 194],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.pauldrons.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.pauldrons",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2488, 780, 96],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.gauntlets.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.gauntlets",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [3971, 1347, 230],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.sabatons.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.sabatons",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [3512, 1090, 218],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.helm.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "nornir.helm",
+      "texture": "nornir",
+      "build": false,
+      "triangles": [1072, 460, 132],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "greatbeard.masculine",
+      "frame": "masculine",
+      "kind": "facialHair",
+      "part": "greatbeard",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1188, 198, 30],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beard.ts" }
+    },
+    {
+      "id": "troll.body.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.body",
+      "texture": "troll",
+      "build": false,
+      "triangles": [7000, 2400, 850],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/body.ts" }
+    },
+    {
+      "id": "troll.vest.masculine",
+      "frame": "masculine",
+      "kind": "gear",
+      "part": "troll.vest",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1497, 520, 169],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/vest.ts" }
+    },
+    {
+      "id": "troll.kilt.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.kilt",
+      "texture": "troll",
+      "build": false,
+      "triangles": [900, 320, 110],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/kilt.ts" }
+    },
+    {
+      "id": "troll.eyes.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.eyes",
+      "texture": "eyes",
+      "build": false,
+      "triangles": [360, 120, 40],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Male_FullBody.gltf" }
+    },
+    {
+      "id": "troll.hair.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.hair",
+      "texture": "troll",
+      "build": false,
+      "triangles": [5373, 900, 132],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/hair.ts" }
+    },
+    {
+      "id": "troll.beard.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.beard",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1215, 207, 30],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/hair.ts" }
+    },
+    {
+      "id": "troll.garden.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.garden",
+      "texture": "troll",
+      "build": false,
+      "triangles": [2212, 852, 264],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/garden.ts" }
+    },
+    {
+      "id": "troll.tusks.masculine",
+      "frame": "masculine",
+      "kind": "extra",
+      "part": "troll.tusks",
+      "texture": "troll",
+      "build": false,
+      "triangles": [60, 40, 6],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/tusks.ts" }
+    },
+    {
+      "id": "body.feminine",
+      "frame": "feminine",
+      "kind": "body",
+      "part": "body",
+      "texture": "body.feminine",
+      "build": true,
+      "triangles": [7000, 2600, 800],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Female_FullBody.gltf" }
+    },
+    {
+      "id": "eyes.feminine",
+      "frame": "feminine",
+      "kind": "eyes",
+      "part": "eyes",
+      "texture": "eyes",
+      "build": false,
+      "triangles": [360, 120, 40],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Female_FullBody.gltf" }
+    },
+    {
+      "id": "brows.feminine",
+      "frame": "feminine",
+      "kind": "brows",
+      "part": "brows",
+      "texture": "hair.2",
+      "build": false,
+      "triangles": [240, 80, 20],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Superhero_Female_FullBody.gltf" }
+    },
+    {
+      "id": "parted.feminine",
+      "frame": "feminine",
+      "kind": "hair",
+      "part": "parted",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [999, 349, 110],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_SimpleParted.gltf" }
+    },
+    {
+      "id": "long.feminine",
+      "frame": "feminine",
+      "kind": "hair",
+      "part": "long",
+      "texture": "hair.2",
+      "build": false,
+      "triangles": [1800, 600, 148],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Long.gltf" }
+    },
+    {
+      "id": "buns.feminine",
+      "frame": "feminine",
+      "kind": "hair",
+      "part": "buns",
+      "texture": "hair.2",
+      "build": false,
+      "triangles": [2000, 650, 160],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Buns.gltf" }
+    },
+    {
+      "id": "buzzed.feminine",
+      "frame": "feminine",
+      "kind": "hair",
+      "part": "buzzed",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [649, 200, 69],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_BuzzedFemale.gltf" }
+    },
+    {
+      "id": "beard.feminine",
+      "frame": "feminine",
+      "kind": "facialHair",
+      "part": "beard",
+      "texture": "hair.1",
+      "build": false,
+      "triangles": [599, 220, 60],
+      "doubleSided": true,
+      "source": { "pack": "bodies", "file": "Hair_Beard.gltf" }
+    },
+    {
+      "id": "peasant.tunic.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "peasant.tunic",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [2600, 849, 339],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Peasant_Body.gltf" }
+    },
+    {
+      "id": "peasant.trousers.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "peasant.trousers",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [900, 300, 90],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Peasant_Legs.gltf" }
+    },
+    {
+      "id": "peasant.boots.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "peasant.boots",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [1500, 500, 149],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Peasant_Feet.gltf" }
+    },
+    {
+      "id": "peasant.gloves.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "peasant.gloves",
+      "texture": "peasant",
+      "build": true,
+      "triangles": [1800, 550, 140],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Peasant_Arms.gltf" }
+    },
+    {
+      "id": "ranger.jerkin.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.jerkin",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [2599, 899, 378],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Body.gltf" }
+    },
+    {
+      "id": "ranger.breeches.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.breeches",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [899, 299, 89],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Legs.gltf" }
+    },
+    {
+      "id": "ranger.kneepads.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.kneepads",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [500, 160, 40],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Feet_Kneepads.gltf" }
+    },
+    {
+      "id": "ranger.boots.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.boots",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [1896, 650, 178],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Feet_Boots.gltf" }
+    },
+    {
+      "id": "ranger.gloves.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.gloves",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [1779, 699, 130],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Arms.gltf" }
+    },
+    {
+      "id": "ranger.bracers.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.bracers",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [1199, 399, 90],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Arms_Bracer.gltf" }
+    },
+    {
+      "id": "ranger.belt.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.belt",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [600, 180, 50],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Body_Belts.gltf" }
+    },
+    {
+      "id": "ranger.pauldrons.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.pauldrons",
+      "texture": "ranger",
+      "build": true,
+      "triangles": [800, 220, 60],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Acc_Pauldrons.gltf" }
+    },
+    {
+      "id": "ranger.hood.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "ranger.hood",
+      "texture": "ranger",
+      "build": false,
+      "triangles": [1300, 420, 120],
+      "doubleSided": true,
+      "source": { "pack": "outfits", "file": "Female_Ranger_Head_Hood.gltf" }
+    },
+    {
+      "id": "nornir.shoes.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.shoes",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1456, 462, 170],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.mittens.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.mittens",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1052, 324, 144],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.robe.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.robe",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [3624, 1016, 330],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.legPlates.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.legPlates",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2812, 1003, 253],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.chausses.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.chausses",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1316, 618, 118],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.hauberk.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.hauberk",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2440, 930, 200],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.cuirass.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.cuirass",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [4296, 1294, 276],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.cloak.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.cloak",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1968, 624, 200],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.mantle.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.mantle",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1008, 408, 176],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.hat.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.hat",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1124, 434, 204],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.sash.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.sash",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [696, 192, 64],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.warBelt.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.warBelt",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [916, 256, 32],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/cloth.json" }
+    },
+    {
+      "id": "nornir.leatherCap.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.leatherCap",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [816, 321, 141],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/leather.json" }
+    },
+    {
+      "id": "nornir.coif.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.coif",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2256, 1220, 300],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.mailShoulders.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.mailShoulders",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2096, 656, 96],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.mailGloves.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.mailGloves",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1915, 663, 205],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.mailBoots.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.mailBoots",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [1848, 622, 194],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/mail.json" }
+    },
+    {
+      "id": "nornir.pauldrons.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.pauldrons",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [2488, 780, 96],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.gauntlets.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.gauntlets",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [3971, 1347, 229],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.sabatons.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.sabatons",
+      "texture": "nornir",
+      "build": true,
+      "triangles": [3576, 1170, 218],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "nornir.helm.feminine",
+      "frame": "feminine",
+      "kind": "gear",
+      "part": "nornir.helm",
+      "texture": "nornir",
+      "build": false,
+      "triangles": [1072, 460, 132],
+      "doubleSided": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/garments/plate.json" }
+    },
+    {
+      "id": "greatbeard.feminine",
+      "frame": "feminine",
+      "kind": "facialHair",
+      "part": "greatbeard",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1188, 198, 30],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beard.ts" }
+    }
+  ],
+  "rigid": [
+    {
+      "id": "sword.blade.arming",
+      "part": "sword.blade.arming",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [196, 36],
+      "min": [-0.0088, -0.0145, -0.0366],
+      "max": [0.0089, 0.7895, 0.0367]
+    },
+    {
+      "id": "sword.blade.leaf",
+      "part": "sword.blade.leaf",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [200, 30],
+      "min": [-0.0094, -0.0146, -0.0448],
+      "max": [0.0095, 0.7205, 0.0445]
+    },
+    {
+      "id": "sword.blade.falchion",
+      "part": "sword.blade.falchion",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [154, 26],
+      "min": [-0.0085, -0.0145, -0.0594],
+      "max": [0.0082, 0.7006, 0.0576]
+    },
+    {
+      "id": "dagger.blade.rondel",
+      "part": "dagger.blade.rondel",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [60, 14],
+      "min": [-0.0089, -0.0125, -0.0205],
+      "max": [0.009, 0.31, 0.0195]
+    },
+    {
+      "id": "dagger.blade.broad",
+      "part": "dagger.blade.broad",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [140, 36],
+      "min": [-0.0086, -0.0125, -0.0366],
+      "max": [0.0079, 0.2901, 0.0365]
+    },
+    {
+      "id": "dagger.blade.seax",
+      "part": "dagger.blade.seax",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [56, 10],
+      "min": [-0.0078, -0.0122, -0.0263],
+      "max": [0.0077, 0.3005, 0.0265]
+    },
+    {
+      "id": "greatsword.blade.broad",
+      "part": "greatsword.blade.broad",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [220, 60],
+      "min": [-0.0116, -0.0186, -0.0926],
+      "max": [0.0116, 1.1396, 0.0923]
+    },
+    {
+      "id": "greatsword.blade.wave",
+      "part": "greatsword.blade.wave",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/blades.json" },
+      "triangles": [240, 46],
+      "min": [-0.0115, -0.0185, -0.0516],
+      "max": [0.0109, 1.0606, 0.052]
+    },
+    {
+      "id": "bow.limbs.long",
+      "part": "bow.limbs.long",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/bows.json" },
+      "triangles": [468, 112],
+      "min": [-0.023, -0.8352, -0.1795],
+      "max": [0.0236, 0.8346, 0.0207]
+    },
+    {
+      "id": "bow.limbs.recurve",
+      "part": "bow.limbs.recurve",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/bows.json" },
+      "triangles": [492, 100],
+      "min": [-0.0282, -0.7044, -0.1612],
+      "max": [0.0283, 0.7047, 0.0476]
+    },
+    {
+      "id": "bow.grip.bound",
+      "part": "bow.grip.bound",
+      "texture": "nornir",
+      "joints": { "limbs": [0, 0, 0], "charm": [0, -0.085, -0.014] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/bows.json" },
+      "triangles": [240, 52],
+      "min": [-0.023, -0.0883, -0.0237],
+      "max": [0.0231, 0.0884, 0.0241]
+    },
+    {
+      "id": "bow.grip.carved",
+      "part": "bow.grip.carved",
+      "texture": "nornir",
+      "joints": { "limbs": [0, 0, 0], "charm": [0, -0.1, -0.012] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/bows.json" },
+      "triangles": [296, 56],
+      "min": [-0.0224, -0.1228, -0.0248],
+      "max": [0.0224, 0.1237, 0.0426]
+    },
+    {
+      "id": "tome.cover.bossed",
+      "part": "tome.cover.bossed",
+      "texture": "nornir",
+      "joints": { "clasp": [0, 0, 0.194] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [364, 164],
+      "min": [-0.0435, -0.1402, -0.0056],
+      "max": [0.0434, 0.1405, 0.1985]
+    },
+    {
+      "id": "tome.cover.plain",
+      "part": "tome.cover.plain",
+      "texture": "nornir",
+      "joints": { "clasp": [0, 0, 0.174] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [308, 96],
+      "min": [-0.0371, -0.1155, -0.0115],
+      "max": [0.0375, 0.1155, 0.1745]
+    },
+    {
+      "id": "tome.clasp.strap",
+      "part": "tome.clasp.strap",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [224, 56],
+      "min": [-0.0364, -0.0215, -0.0455],
+      "max": [0.0363, 0.0215, 0.0126]
+    },
+    {
+      "id": "tome.clasp.jewel",
+      "part": "tome.clasp.jewel",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [240, 72],
+      "min": [-0.037, -0.0659, -0.0325],
+      "max": [0.037, 0.0662, 0.0135]
+    },
+    {
+      "id": "orb.core.smooth",
+      "part": "orb.core.smooth",
+      "texture": "nornir",
+      "joints": { "mount": [0, 0.135, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [404, 102],
+      "min": [-0.0675, -0.0877, -0.0653],
+      "max": [0.0669, 0.2028, 0.0657]
+    },
+    {
+      "id": "orb.core.faceted",
+      "part": "orb.core.faceted",
+      "texture": "nornir",
+      "joints": { "mount": [0, 0.135, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [252, 62],
+      "min": [-0.062, -0.1004, -0.0617],
+      "max": [0.0619, 0.2047, 0.062]
+    },
+    {
+      "id": "orb.mount.claws",
+      "part": "orb.mount.claws",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [312, 88],
+      "min": [-0.0807, -0.0883, -0.0813],
+      "max": [0.081, 0.0624, 0.0809]
+    },
+    {
+      "id": "orb.mount.rings",
+      "part": "orb.mount.rings",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [256, 128],
+      "min": [-0.0809, -0.0784, -0.0808],
+      "max": [0.081, 0.079, 0.081]
+    },
+    {
+      "id": "quiver.base.hunter",
+      "part": "quiver.base.hunter",
+      "texture": "nornir",
+      "joints": { "charm": [0.058, 0.14, 0.06] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [468, 202],
+      "min": [-0.0702, -0.3336, 0.0008],
+      "max": [0.0696, 0.3755, 0.1198]
+    },
+    {
+      "id": "pack.base.rucksack",
+      "part": "pack.base.rucksack",
+      "texture": "nornir",
+      "joints": { "bedroll": [0, 0.2, 0.08] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [500, 132],
+      "min": [-0.1565, -0.2293, -0.0118],
+      "max": [0.1565, 0.2004, 0.2285]
+    },
+    {
+      "id": "pack.bedroll.wool",
+      "part": "pack.bedroll.wool",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [300, 82],
+      "min": [-0.2005, -0.0155, -0.0661],
+      "max": [0.2005, 0.1154, 0.0582]
+    },
+    {
+      "id": "pack.bedroll.hide",
+      "part": "pack.bedroll.hide",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/carried.json" },
+      "triangles": [294, 74],
+      "min": [-0.1801, -0.0193, -0.0745],
+      "max": [0.1806, 0.1192, 0.0725]
+    },
+    {
+      "id": "clasp.brooch",
+      "part": "clasp.brooch",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [168, 62],
+      "min": [-0.0289, -0.0294, -0.0066],
+      "max": [0.0291, 0.0294, 0.0145]
+    },
+    {
+      "id": "clasp.fangs",
+      "part": "clasp.fangs",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [204, 56],
+      "min": [-0.0723, -0.0161, -0.0125],
+      "max": [0.0719, 0.0198, 0.0124]
+    },
+    {
+      "id": "clasp.toggle",
+      "part": "clasp.toggle",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [180, 108],
+      "min": [-0.0665, -0.0099, -0.0036],
+      "max": [0.0669, 0.0098, 0.0169]
+    },
+    {
+      "id": "buckle.square",
+      "part": "buckle.square",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [156, 44],
+      "min": [-0.0386, -0.0324, -0.0066],
+      "max": [0.0382, 0.0325, 0.0116]
+    },
+    {
+      "id": "buckle.plate",
+      "part": "buckle.plate",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [108, 62],
+      "min": [-0.055, -0.036, -0.0066],
+      "max": [0.0549, 0.0359, 0.0195]
+    },
+    {
+      "id": "pouch.flap",
+      "part": "pouch.flap",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [242, 86],
+      "min": [-0.0529, -0.1268, -0.0046],
+      "max": [0.0535, 0.0109, 0.0735]
+    },
+    {
+      "id": "pouch.drawstring",
+      "part": "pouch.drawstring",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/fittings.json" },
+      "triangles": [198, 66],
+      "min": [-0.0516, -0.1301, -0.0074],
+      "max": [0.0519, 0.0014, 0.0727]
+    },
+    {
+      "id": "axe.head.bearded",
+      "part": "axe.head.bearded",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [122, 38],
+      "min": [-0.0243, -0.1496, -0.0324],
+      "max": [0.0242, 0.1003, 0.1722]
+    },
+    {
+      "id": "axe.head.crescent",
+      "part": "axe.head.crescent",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [142, 42],
+      "min": [-0.022, -0.1302, -0.1302],
+      "max": [0.0223, 0.1403, 0.1622]
+    },
+    {
+      "id": "axe.haft.straight",
+      "part": "axe.haft.straight",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.36, 0], "charm": [0, 0.29, -0.017] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [272, 48],
+      "min": [-0.0177, -0.1604, -0.0215],
+      "max": [0.0179, 0.4056, 0.0217]
+    },
+    {
+      "id": "axe.haft.bent",
+      "part": "axe.haft.bent",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.36, 0.004], "charm": [0, 0.28, -0.012] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [240, 56],
+      "min": [-0.018, -0.1841, -0.0518],
+      "max": [0.0175, 0.4027, 0.0294]
+    },
+    {
+      "id": "mace.head.flanged",
+      "part": "mace.head.flanged",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [408, 134],
+      "min": [-0.0679, -0.0505, -0.0761],
+      "max": [0.0681, 0.14, 0.0765]
+    },
+    {
+      "id": "mace.head.hammer",
+      "part": "mace.head.hammer",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [276, 76],
+      "min": [-0.0336, -0.0336, -0.1405],
+      "max": [0.0336, 0.0752, 0.1186]
+    },
+    {
+      "id": "mace.head.spiked",
+      "part": "mace.head.spiked",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [278, 82],
+      "min": [-0.0742, -0.0504, -0.0855],
+      "max": [0.0751, 0.1625, 0.0859]
+    },
+    {
+      "id": "greataxe.head.twin",
+      "part": "greataxe.head.twin",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [360, 106],
+      "min": [-0.0285, -0.1906, -0.2239],
+      "max": [0.0283, 0.2005, 0.224]
+    },
+    {
+      "id": "greataxe.head.broad",
+      "part": "greataxe.head.broad",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [190, 54],
+      "min": [-0.0255, -0.24, -0.0701],
+      "max": [0.0254, 0.2054, 0.258]
+    },
+    {
+      "id": "greataxe.haft.ash",
+      "part": "greataxe.haft.ash",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.7, 0], "charm": [0, 0.56, -0.02] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [384, 54],
+      "min": [-0.0234, -0.4296, -0.0391],
+      "max": [0.0234, 0.7306, 0.0244]
+    },
+    {
+      "id": "greataxe.haft.ringed",
+      "part": "greataxe.haft.ringed",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.7, 0], "charm": [0, 0.56, -0.024] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [400, 46],
+      "min": [-0.0274, -0.4753, -0.0244],
+      "max": [0.0274, 0.7306, 0.0246]
+    },
+    {
+      "id": "maul.head.block",
+      "part": "maul.head.block",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [348, 98],
+      "min": [-0.0725, -0.0585, -0.1684],
+      "max": [0.0723, 0.1301, 0.1686]
+    },
+    {
+      "id": "maul.head.drum",
+      "part": "maul.head.drum",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [314, 78],
+      "min": [-0.0763, -0.0632, -0.2455],
+      "max": [0.0763, 0.1035, 0.1483]
+    },
+    {
+      "id": "charm.tooth",
+      "part": "charm.tooth",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [88, 22],
+      "min": [-0.0086, -0.1115, -0.0197],
+      "max": [0.0088, 0.0069, 0.0026]
+    },
+    {
+      "id": "charm.tassel",
+      "part": "charm.tassel",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [100, 14],
+      "min": [-0.0192, -0.1384, -0.0264],
+      "max": [0.0194, 0.0068, 0.0116]
+    },
+    {
+      "id": "charm.drop",
+      "part": "charm.drop",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hafted.json" },
+      "triangles": [88, 34],
+      "min": [-0.0144, -0.1004, -0.0208],
+      "max": [0.0143, 0.0069, 0.0051]
+    },
+    {
+      "id": "sword.guard.cross",
+      "part": "sword.guard.cross",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.016, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [212, 72],
+      "min": [-0.0185, -0.0183, -0.1285],
+      "max": [0.0186, 0.0284, 0.1285]
+    },
+    {
+      "id": "sword.guard.swept",
+      "part": "sword.guard.swept",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.014, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [288, 72],
+      "min": [-0.0236, -0.0153, -0.1226],
+      "max": [0.0233, 0.0637, 0.1225]
+    },
+    {
+      "id": "sword.guard.crescent",
+      "part": "sword.guard.crescent",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.014, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [184, 52],
+      "min": [-0.0196, -0.0224, -0.1164],
+      "max": [0.0195, 0.0505, 0.1162]
+    },
+    {
+      "id": "dagger.guard.disc",
+      "part": "dagger.guard.disc",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.008, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [144, 36],
+      "min": [-0.0468, -0.0146, -0.0466],
+      "max": [0.0468, 0.0105, 0.0464]
+    },
+    {
+      "id": "dagger.guard.short",
+      "part": "dagger.guard.short",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.012, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [192, 24],
+      "min": [-0.0152, -0.0139, -0.0677],
+      "max": [0.0152, 0.0147, 0.067]
+    },
+    {
+      "id": "greatsword.guard.long",
+      "part": "greatsword.guard.long",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.022, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [212, 72],
+      "min": [-0.0225, -0.0266, -0.1871],
+      "max": [0.0225, 0.0445, 0.187]
+    },
+    {
+      "id": "greatsword.guard.horned",
+      "part": "greatsword.guard.horned",
+      "texture": "nornir",
+      "joints": { "blade": [0, 0.021, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [184, 52],
+      "min": [-0.0252, -0.0334, -0.1744],
+      "max": [0.0248, 0.0754, 0.1743]
+    },
+    {
+      "id": "sword.grip.cord",
+      "part": "sword.grip.cord",
+      "texture": "nornir",
+      "joints": { "guard": [0, 0.066, 0], "pommel": [0, -0.064, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [240, 44],
+      "min": [-0.0181, -0.0684, -0.0208],
+      "max": [0.0181, 0.0635, 0.0209]
+    },
+    {
+      "id": "sword.grip.waisted",
+      "part": "sword.grip.waisted",
+      "texture": "nornir",
+      "joints": { "guard": [0, 0.066, 0], "pommel": [0, -0.064, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [272, 32],
+      "min": [-0.0184, -0.0666, -0.0211],
+      "max": [0.0187, 0.0665, 0.0216]
+    },
+    {
+      "id": "greatsword.grip.long",
+      "part": "greatsword.grip.long",
+      "texture": "nornir",
+      "joints": { "guard": [0, 0.078, 0], "pommel": [0, -0.236, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [312, 64],
+      "min": [-0.0204, -0.2406, -0.0234],
+      "max": [0.0205, 0.0784, 0.024]
+    },
+    {
+      "id": "greatsword.grip.banded",
+      "part": "greatsword.grip.banded",
+      "texture": "nornir",
+      "joints": { "guard": [0, 0.078, 0], "pommel": [0, -0.236, 0] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [288, 44],
+      "min": [-0.0195, -0.2402, -0.0236],
+      "max": [0.0199, 0.0784, 0.0233]
+    },
+    {
+      "id": "sword.pommel.wheel",
+      "part": "sword.pommel.wheel",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [128, 36],
+      "min": [-0.0226, -0.0493, -0.0262],
+      "max": [0.0223, 0.0047, 0.0262]
+    },
+    {
+      "id": "sword.pommel.lobed",
+      "part": "sword.pommel.lobed",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [68, 32],
+      "min": [-0.0146, -0.0464, -0.0364],
+      "max": [0.0146, -0.0034, 0.036]
+    },
+    {
+      "id": "sword.pommel.acorn",
+      "part": "sword.pommel.acorn",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [126, 28],
+      "min": [-0.0251, -0.0557, -0.025],
+      "max": [0.0242, 0.0035, 0.0234]
+    },
+    {
+      "id": "greatsword.pommel.wheel",
+      "part": "greatsword.pommel.wheel",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [128, 36],
+      "min": [-0.0292, -0.0665, -0.0352],
+      "max": [0.0292, 0.0064, 0.035]
+    },
+    {
+      "id": "greatsword.pommel.spike",
+      "part": "greatsword.pommel.spike",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/hilts.json" },
+      "triangles": [80, 14],
+      "min": [-0.029, -0.0877, -0.0289],
+      "max": [0.0287, 0.0045, 0.0291]
+    },
+    {
+      "id": "shield.face.planked",
+      "part": "shield.face.planked",
+      "texture": "nornir",
+      "joints": { "boss": [0, 0, 0.105], "rim": [0, 0, 0.022] },
+      "shape": "round",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [436, 56],
+      "min": [-0.2819, -0.2819, -0.0135],
+      "max": [0.2817, 0.282, 0.0971]
+    },
+    {
+      "id": "shield.face.heater",
+      "part": "shield.face.heater",
+      "texture": "nornir",
+      "joints": { "boss": [0, 0.02, 0.092], "rim": [0, 0, 0.024] },
+      "shape": "heater",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [396, 96],
+      "min": [-0.2518, -0.3705, -0.0135],
+      "max": [0.2519, 0.3154, 0.0942]
+    },
+    {
+      "id": "shield.face.kite",
+      "part": "shield.face.kite",
+      "texture": "nornir",
+      "joints": { "boss": [0, 0.04, 0.094], "rim": [0, 0, 0.022] },
+      "shape": "kite",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [404, 116],
+      "min": [-0.2151, -0.5202, -0.0135],
+      "max": [0.2153, 0.3747, 0.089]
+    },
+    {
+      "id": "shield.face.buckler",
+      "part": "shield.face.buckler",
+      "texture": "nornir",
+      "joints": { "boss": [0, 0, 0.08], "rim": [0, 0, 0.028] },
+      "shape": "buckler",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [348, 76],
+      "min": [-0.177, -0.1764, -0.0135],
+      "max": [0.1771, 0.1771, 0.0825]
+    },
+    {
+      "id": "shield.boss.dome",
+      "part": "shield.boss.dome",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [216, 60],
+      "min": [-0.0825, -0.0823, -0.0125],
+      "max": [0.0821, 0.0822, 0.0566]
+    },
+    {
+      "id": "shield.boss.star",
+      "part": "shield.boss.star",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [156, 34],
+      "min": [-0.1275, -0.1278, -0.0166],
+      "max": [0.1278, 0.1272, 0.0904]
+    },
+    {
+      "id": "shield.rim.iron@round",
+      "part": "shield.rim.iron",
+      "texture": "nornir",
+      "shape": "round",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [240, 80],
+      "min": [-0.2959, -0.2954, -0.0126],
+      "max": [0.2957, 0.2956, 0.0252]
+    },
+    {
+      "id": "shield.rim.iron@buckler",
+      "part": "shield.rim.iron",
+      "texture": "nornir",
+      "shape": "buckler",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [192, 64],
+      "min": [-0.1906, -0.1906, -0.0125],
+      "max": [0.191, 0.1907, 0.0246]
+    },
+    {
+      "id": "shield.rim.iron@heater",
+      "part": "shield.rim.iron",
+      "texture": "nornir",
+      "shape": "heater",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [144, 40],
+      "min": [-0.2664, -0.3872, -0.0132],
+      "max": [0.2655, 0.3287, 0.0406]
+    },
+    {
+      "id": "shield.rim.iron@kite",
+      "part": "shield.rim.iron",
+      "texture": "nornir",
+      "shape": "kite",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [168, 40],
+      "min": [-0.2298, -0.5517, -0.0131],
+      "max": [0.2294, 0.3901, 0.0568]
+    },
+    {
+      "id": "shield.rim.hide@round",
+      "part": "shield.rim.hide",
+      "texture": "nornir",
+      "shape": "round",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [240, 80],
+      "min": [-0.2932, -0.2932, -0.0146],
+      "max": [0.2934, 0.2935, 0.0242]
+    },
+    {
+      "id": "shield.rim.hide@buckler",
+      "part": "shield.rim.hide",
+      "texture": "nornir",
+      "shape": "buckler",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [192, 64],
+      "min": [-0.1884, -0.1888, -0.0146],
+      "max": [0.1886, 0.1883, 0.0239]
+    },
+    {
+      "id": "shield.rim.hide@heater",
+      "part": "shield.rim.hide",
+      "texture": "nornir",
+      "shape": "heater",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [144, 40],
+      "min": [-0.264, -0.3853, -0.0145],
+      "max": [0.264, 0.3276, 0.0409]
+    },
+    {
+      "id": "shield.rim.hide@kite",
+      "part": "shield.rim.hide",
+      "texture": "nornir",
+      "shape": "kite",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/shields.json" },
+      "triangles": [168, 40],
+      "min": [-0.2276, -0.5471, -0.0146],
+      "max": [0.2267, 0.3875, 0.0563]
+    },
+    {
+      "id": "staff.shaft.turned",
+      "part": "staff.shaft.turned",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.7, 0], "foot": [0, -0.92, 0], "charm": [0, 0.63, -0.022] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [336, 44],
+      "min": [-0.0264, -0.9202, -0.026],
+      "max": [0.026, 0.7006, 0.0259]
+    },
+    {
+      "id": "staff.shaft.gnarled",
+      "part": "staff.shaft.gnarled",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.7, 0], "foot": [0, -0.92, 0.006], "charm": [0, 0.6, -0.026] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [306, 64],
+      "min": [-0.0304, -0.9208, -0.06],
+      "max": [0.0319, 0.7022, 0.0222]
+    },
+    {
+      "id": "staff.head.crescent",
+      "part": "staff.head.crescent",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [320, 112],
+      "min": [-0.1, -0.0204, -0.0322],
+      "max": [0.1002, 0.2304, 0.0319]
+    },
+    {
+      "id": "staff.head.crook",
+      "part": "staff.head.crook",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [282, 96],
+      "min": [-0.026, -0.0331, -0.0375],
+      "max": [0.0259, 0.2804, 0.157]
+    },
+    {
+      "id": "staff.head.claw",
+      "part": "staff.head.claw",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [336, 124],
+      "min": [-0.0657, -0.0306, -0.0656],
+      "max": [0.0658, 0.2218, 0.0662]
+    },
+    {
+      "id": "staff.foot.ferrule",
+      "part": "staff.foot.ferrule",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [64, 20],
+      "min": [-0.0246, -0.0204, -0.0243],
+      "max": [0.0243, 0.0521, 0.0244]
+    },
+    {
+      "id": "staff.foot.spike",
+      "part": "staff.foot.spike",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/staves.json" },
+      "triangles": [72, 14],
+      "min": [-0.0266, -0.1004, -0.0229],
+      "max": [0.0258, 0.0565, 0.0229]
+    },
+    {
+      "id": "sword.grip.bronze",
+      "part": "sword.grip.bronze",
+      "texture": "props",
+      "joints": { "guard": [0, 0.094, 0], "pommel": [0, -0.084, 0] },
+      "source": { "pack": "props", "file": "Exports/glTF/Sword_Bronze.gltf" },
+      "triangles": [210, 50],
+      "min": [-0.0168, -0.0934, -0.0285],
+      "max": [0.0144, 0.0973, 0.0285]
+    },
+    {
+      "id": "sword.guard.bronze",
+      "part": "sword.guard.bronze",
+      "texture": "props",
+      "joints": { "blade": [0, 0.04, 0] },
+      "source": { "pack": "props", "file": "Exports/glTF/Sword_Bronze.gltf" },
+      "triangles": [190, 60],
+      "min": [-0.0269, -0.0157, -0.1333],
+      "max": [0.0269, 0.0516, 0.1333]
+    },
+    {
+      "id": "sword.blade.bronze",
+      "part": "sword.blade.bronze",
+      "texture": "props",
+      "dyes": { "metal": "primary" },
+      "source": { "pack": "props", "file": "Exports/glTF/Sword_Bronze.gltf" },
+      "triangles": [150, 40],
+      "min": [-0.0091, -0.0131, -0.0494],
+      "max": [0.0091, 0.8061, 0.0494]
+    },
+    {
+      "id": "sword.pommel.bronze",
+      "part": "sword.pommel.bronze",
+      "texture": "props",
+      "source": { "pack": "props", "file": "Exports/glTF/Sword_Bronze.gltf" },
+      "triangles": [120, 30],
+      "min": [-0.0327, -0.1065, -0.0298],
+      "max": [0.0327, -0.0004, 0.0298]
+    },
+    {
+      "id": "axe.haft.bronze",
+      "part": "axe.haft.bronze",
+      "texture": "props",
+      "joints": { "head": [0, 0.45, 0], "charm": [0, 0.36, -0.018] },
+      "dyes": { "primary": "secondary" },
+      "source": { "pack": "props", "file": "Exports/glTF/Axe_Bronze.gltf" },
+      "triangles": [200, 56],
+      "min": [-0.0181, -0.1493, -0.0353],
+      "max": [0.0175, 0.5004, 0.0244]
+    },
+    {
+      "id": "axe.head.bronze",
+      "part": "axe.head.bronze",
+      "texture": "props",
+      "dyes": { "metal": "primary" },
+      "source": { "pack": "props", "file": "Exports/glTF/Axe_Bronze.gltf" },
+      "triangles": [220, 70],
+      "min": [-0.0184, -0.1294, -0.0789],
+      "max": [0.0184, 0.0621, 0.1567]
+    },
+    {
+      "id": "tool.pickaxe",
+      "part": "tool.pickaxe",
+      "texture": "props",
+      "source": { "pack": "props", "file": "Exports/glTF/Pickaxe_Bronze.gltf" },
+      "triangles": [400, 140],
+      "min": [-0.0509, -0.2004, -0.3077],
+      "max": [0.0509, 0.6978, 0.3015]
+    },
+    {
+      "id": "shield.face.oaken",
+      "part": "shield.face.oaken",
+      "texture": "props",
+      "joints": { "boss": [0, 0, 0.112], "rim": [0, 0, 0.022] },
+      "shape": "round",
+      "source": { "pack": "props", "file": "Exports/glTF/Shield_Wooden.gltf" },
+      "triangles": [360, 99],
+      "min": [-0.2826, -0.2818, -0.0188],
+      "max": [0.281, 0.2833, 0.1199]
+    },
+    {
+      "id": "shield.boss.cross",
+      "part": "shield.boss.cross",
+      "texture": "props",
+      "source": { "pack": "props", "file": "Exports/glTF/Shield_Wooden.gltf" },
+      "triangles": [220, 59],
+      "min": [-0.1717, -0.1717, -0.0222],
+      "max": [0.1717, 0.1717, 0.0481]
+    },
+    {
+      "id": "shield.rim.notched",
+      "part": "shield.rim.notched",
+      "texture": "props",
+      "shape": "round",
+      "source": { "pack": "props", "file": "Exports/glTF/Shield_Wooden.gltf" },
+      "triangles": [220, 90],
+      "min": [-0.3073, -0.3104, -0.0216],
+      "max": [0.3073, 0.3104, 0.0313]
+    },
+    {
+      "id": "tool.knife",
+      "part": "tool.knife",
+      "texture": "props",
+      "source": { "pack": "props", "file": "Exports/glTF/Table_Knife.gltf" },
+      "triangles": [54, 30],
+      "min": [-0.0031, -0.0525, -0.0133],
+      "max": [0.0031, 0.2341, 0.0283]
+    },
+    {
+      "id": "tool.torch",
+      "part": "tool.torch",
+      "texture": "props",
+      "source": { "pack": "props", "file": "Exports/glTF/Torch_Metal.gltf" },
+      "triangles": [400, 150],
+      "min": [-0.1004, -0.1499, -0.0736],
+      "max": [0.1004, 0.4335, 0.1271]
+    },
+    {
+      "id": "pack.base.sack",
+      "part": "pack.base.sack",
+      "texture": "props",
+      "joints": { "bedroll": [0, -0.3, 0.085] },
+      "source": { "pack": "props", "file": "Exports/glTF/Bag.gltf" },
+      "triangles": [340, 130],
+      "min": [-0.1715, -0.2087, -0.0048],
+      "max": [0.1692, 0.2068, 0.2783]
+    },
+    {
+      "id": "pouch.satchel",
+      "part": "pouch.satchel",
+      "texture": "props",
+      "source": { "pack": "props", "file": "Exports/glTF/Pouch_Large.gltf" },
+      "triangles": [360, 186],
+      "min": [-0.091, -0.1144, -0.0004],
+      "max": [0.0894, 0.0128, 0.095]
+    },
+    {
+      "id": "tome.cover.embossed",
+      "part": "tome.cover.embossed",
+      "texture": "props",
+      "joints": { "clasp": [0, 0, 0.192] },
+      "source": { "pack": "props", "file": "Exports/glTF/Book_5.gltf" },
+      "triangles": [96, 44],
+      "min": [-0.0302, -0.1364, -0.0095],
+      "max": [0.0302, 0.1364, 0.1927]
+    }
+  ],
+  "clips": [
+    {
+      "name": "Idle_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0.979 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Jog_Fwd_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 5.899 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sprint_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 8.905 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Crouch_Idle_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Crouch_Fwd_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0.717 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_Carry_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0.653 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Swim_Idle_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Swim_Fwd_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 2.175 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Jump_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Jump_Land",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Slide_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 4.5 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    { "name": "Roll", "loop": false, "source": { "pack": "ual1", "file": "UAL1_Standard.glb" } },
+    {
+      "name": "Sword_Idle",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sword_Attack",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Punch_Jab",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Punch_Cross",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Idle_Shield_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Spell_Simple_Enter",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Spell_Simple_Idle_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sitting_Enter",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sitting_Idle_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sitting_Talking_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sitting_Exit",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Idle_Talking_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Idle_FoldArms_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Idle_Torch_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Fixing_Kneeling",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Farm_Harvest",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Farm_PlantSeed",
+      "loop": false,
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "TreeChopping_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Chest_Open",
+      "loop": false,
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Interact",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    { "name": "Consume", "loop": false, "source": { "pack": "ual2", "file": "UAL2_Standard.glb" } },
+    {
+      "name": "Dance_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Zombie_Idle_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Zombie_Walk_Fwd_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0.979 },
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Jump_Start",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Sword_Slash_A",
+      "loop": false,
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Sword_Slash_B",
+      "loop": false,
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Punch_Hook",
+      "loop": false,
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "Spell_Release",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Hit_Chest",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Hit_Head",
+      "loop": false,
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    { "name": "Death01", "loop": false, "source": { "pack": "ual1", "file": "UAL1_Standard.glb" } },
+    {
+      "name": "LayToIdle",
+      "loop": false,
+      "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+    },
+    {
+      "name": "TwoHanded_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "TwoHanded_Cut",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "TwoHanded_Sweep",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "TwoHanded_Chop",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "TwoHanded_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Swing",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Thrust",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Staff_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Shot",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Draw_Hip",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sheathe_Hip",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Draw_Back",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sheathe_Back",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Draw_Staff",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sheathe_Staff",
+      "loop": false,
+      "haft": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Draw_Bow",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Sheathe_Bow",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Fists_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Fists_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Hit_Back",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Hit_Left",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Hit_Right",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Stunned",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Wave",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Point",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Bow_Emote",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Cheer",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Rest_Ground",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Walk_Left",
+      "loop": true,
+      "speed": { "x": 0.881, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_Right",
+      "loop": true,
+      "speed": { "x": -0.881, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Run_Left",
+      "loop": true,
+      "speed": { "x": 5.487, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Run_Right",
+      "loop": true,
+      "speed": { "x": -5.487, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_Brisk",
+      "loop": true,
+      "speed": { "x": 0, "z": 2.211 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BriskLeft",
+      "loop": true,
+      "speed": { "x": 1.789, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BriskRight",
+      "loop": true,
+      "speed": { "x": -1.789, "z": 0 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_Back",
+      "loop": true,
+      "speed": { "x": 0, "z": -0.864 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Run_Back",
+      "loop": true,
+      "speed": { "x": 0, "z": -3.601 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BackLeft",
+      "loop": true,
+      "speed": { "x": 0.611, "z": -0.611 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Walk_BackRight",
+      "loop": true,
+      "speed": { "x": -0.611, "z": -0.611 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Run_BackLeft",
+      "loop": true,
+      "speed": { "x": 2.72, "z": -2.72 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Run_BackRight",
+      "loop": true,
+      "speed": { "x": -2.72, "z": -2.72 },
+      "source": { "pack": "ual1", "file": "UAL1_Standard.glb" }
+    },
+    {
+      "name": "Turn_Left",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Turn_Right",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    }
+  ],
+  "clipTable": {
+    "locomotion.idle": { "clip": "Idle_Loop" },
+    "locomotion.walk.forward": { "clip": "Walk_Loop" },
+    "locomotion.walk.back": { "clip": "Walk_Back" },
+    "locomotion.walk.left": { "clip": "Walk_Left" },
+    "locomotion.walk.right": { "clip": "Walk_Right" },
+    "locomotion.walk.backLeft": { "clip": "Walk_BackLeft" },
+    "locomotion.walk.backRight": { "clip": "Walk_BackRight" },
+    "locomotion.brisk.forward": { "clip": "Walk_Brisk" },
+    "locomotion.brisk.left": { "clip": "Walk_BriskLeft" },
+    "locomotion.brisk.right": { "clip": "Walk_BriskRight" },
+    "locomotion.run.forward": { "clip": "Jog_Fwd_Loop" },
+    "locomotion.run.back": { "clip": "Run_Back" },
+    "locomotion.run.left": { "clip": "Run_Left" },
+    "locomotion.run.right": { "clip": "Run_Right" },
+    "locomotion.run.backLeft": { "clip": "Run_BackLeft" },
+    "locomotion.run.backRight": { "clip": "Run_BackRight" },
+    "locomotion.sprint.forward": { "clip": "Sprint_Loop" },
+    "locomotion.turnLeft": { "clip": "Turn_Left" },
+    "locomotion.turnRight": { "clip": "Turn_Right" },
+    "jump.start": { "clip": "Jump_Start" },
+    "jump.loop": { "clip": "Jump_Loop" },
+    "jump.land": { "clip": "Jump_Land" },
+    "swim.idle": { "clip": "Swim_Idle_Loop" },
+    "swim.forward": { "clip": "Swim_Fwd_Loop" },
+    "slide": { "clip": "Slide_Loop" },
+    "ready.unarmed": { "clip": "Fists_Ready" },
+    "attack.unarmed.1": { "clip": "Punch_Jab", "impact": 0.2 },
+    "attack.unarmed.2": { "clip": "Punch_Cross", "impact": 0.267 },
+    "attack.unarmed.3": { "clip": "Punch_Hook", "impact": 0.267 },
+    "block.unarmed": { "clip": "Fists_Block" },
+    "ready.oneHanded": { "clip": "Sword_Idle" },
+    "attack.oneHanded.1": { "clip": "Sword_Attack", "impact": 0.433 },
+    "attack.oneHanded.2": { "clip": "Sword_Slash_A", "impact": 0.25 },
+    "attack.oneHanded.3": { "clip": "Sword_Slash_B", "impact": 0.483 },
+    "block.oneHanded": { "clip": "Idle_Shield_Loop" },
+    "draw.oneHanded": { "clip": "Draw_Hip", "release": 0.3 },
+    "sheathe.oneHanded": { "clip": "Sheathe_Hip", "release": 0.6 },
+    "ready.twoHanded": { "clip": "TwoHanded_Ready" },
+    "attack.twoHanded.1": { "clip": "TwoHanded_Cut", "impact": 0.6 },
+    "attack.twoHanded.2": { "clip": "TwoHanded_Sweep", "impact": 0.6 },
+    "attack.twoHanded.3": { "clip": "TwoHanded_Chop", "impact": 0.68 },
+    "block.twoHanded": { "clip": "TwoHanded_Block" },
+    "draw.twoHanded": { "clip": "Draw_Back", "release": 0.38 },
+    "sheathe.twoHanded": { "clip": "Sheathe_Back", "release": 0.72 },
+    "ready.staff": { "clip": "Staff_Ready" },
+    "attack.staff.1": { "clip": "Staff_Swing", "impact": 0.56 },
+    "attack.staff.2": { "clip": "Staff_Thrust", "impact": 0.5 },
+    "block.staff": { "clip": "Staff_Block" },
+    "draw.staff": { "clip": "Draw_Staff", "release": 0.38 },
+    "sheathe.staff": { "clip": "Sheathe_Staff", "release": 0.72 },
+    "ready.bow": { "clip": "Bow_Ready" },
+    "attack.bow.1": { "clip": "Bow_Shot", "impact": 1.25, "release": 1.25 },
+    "draw.bow": { "clip": "Draw_Bow", "release": 0.38 },
+    "sheathe.bow": { "clip": "Sheathe_Bow", "release": 0.72 },
+    "cast.start": { "clip": "Spell_Simple_Enter" },
+    "cast.loop": { "clip": "Spell_Simple_Idle_Loop" },
+    "cast.release": { "clip": "Spell_Release", "release": 0.033 },
+    "hit.front": { "clip": "Hit_Chest" },
+    "hit.back": { "clip": "Hit_Back" },
+    "hit.left": { "clip": "Hit_Left" },
+    "hit.right": { "clip": "Hit_Right" },
+    "stun": { "clip": "Stunned" },
+    "death": { "clip": "Death01" },
+    "revive": { "clip": "LayToIdle" },
+    "sit.down": { "clip": "Sitting_Enter" },
+    "sit.loop": { "clip": "Sitting_Idle_Loop" },
+    "sit.up": { "clip": "Sitting_Exit" },
+    "life.rest": { "clip": "Rest_Ground" },
+    "life.gather": { "clip": "Farm_Harvest" },
+    "life.loot": { "clip": "Farm_PlantSeed" },
+    "life.open": { "clip": "Chest_Open" },
+    "life.talk1": { "clip": "Idle_Talking_Loop" },
+    "life.talk2": { "clip": "Idle_FoldArms_Loop" },
+    "emote.wave": { "clip": "Wave" },
+    "emote.cheer": { "clip": "Cheer" },
+    "emote.bow": { "clip": "Bow_Emote" },
+    "emote.dance": { "clip": "Dance_Loop" },
+    "emote.point": { "clip": "Point" }
+  },
+  "parts": [
+    {
+      "id": "axe.haft.bent",
+      "slot": "haft",
+      "types": ["axe", "mace"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "axe.haft.bronze",
+      "slot": "haft",
+      "types": ["axe", "mace"],
+      "covers": [],
+      "channels": ["secondary"]
+    },
+    {
+      "id": "axe.haft.straight",
+      "slot": "haft",
+      "types": ["axe", "mace"],
+      "covers": [],
+      "channels": ["secondary", "accent"]
+    },
+    {
+      "id": "axe.head.bearded",
+      "slot": "head",
+      "types": ["axe"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "axe.head.bronze",
+      "slot": "head",
+      "types": ["axe"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "axe.head.crescent",
+      "slot": "head",
+      "types": ["axe"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "bow.grip.bound",
+      "slot": "grip",
+      "types": ["bow"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "bow.grip.carved",
+      "slot": "grip",
+      "types": ["bow"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal", "accent"]
+    },
+    {
+      "id": "bow.limbs.long",
+      "slot": "limbs",
+      "types": ["bow"],
+      "covers": [],
+      "channels": ["primary", "secondary", "accent"]
+    },
+    {
+      "id": "bow.limbs.recurve",
+      "slot": "limbs",
+      "types": ["bow"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal", "accent"]
+    },
+    {
+      "id": "buckle.plate",
+      "slot": "buckle",
+      "types": ["belt", "warBelt"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "buckle.square",
+      "slot": "buckle",
+      "types": ["belt", "warBelt"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "charm.drop",
+      "slot": "charm",
+      "types": ["bow", "staff"],
+      "covers": [],
+      "channels": ["secondary", "metal", "accent"]
+    },
+    {
+      "id": "charm.tassel",
+      "slot": "charm",
+      "types": ["axe", "mace", "greataxe", "maul", "quiver"],
+      "covers": [],
+      "channels": ["secondary", "accent"]
+    },
+    {
+      "id": "charm.tooth",
+      "slot": "charm",
+      "types": ["axe", "mace", "greataxe", "maul", "bow", "staff", "quiver"],
+      "covers": [],
+      "channels": ["secondary", "accent"]
+    },
+    {
+      "id": "clasp.brooch",
+      "slot": "clasp",
+      "types": ["hideCloak"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "clasp.fangs",
+      "slot": "clasp",
+      "types": ["hideCloak"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "clasp.toggle",
+      "slot": "clasp",
+      "types": ["cloak", "hideCloak"],
+      "covers": [],
+      "channels": ["secondary", "accent"]
+    },
+    {
+      "id": "dagger.blade.broad",
+      "slot": "blade",
+      "types": ["dagger"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "dagger.blade.rondel",
+      "slot": "blade",
+      "types": ["dagger"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "dagger.blade.seax",
+      "slot": "blade",
+      "types": ["dagger"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "dagger.guard.disc",
+      "slot": "guard",
+      "types": ["dagger"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "dagger.guard.short",
+      "slot": "guard",
+      "types": ["dagger"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "greataxe.haft.ash",
+      "slot": "haft",
+      "types": ["greataxe", "maul"],
+      "covers": [],
+      "channels": ["secondary", "metal", "accent"]
+    },
+    {
+      "id": "greataxe.haft.ringed",
+      "slot": "haft",
+      "types": ["greataxe", "maul"],
+      "covers": [],
+      "channels": ["secondary", "metal", "accent"]
+    },
+    {
+      "id": "greataxe.head.broad",
+      "slot": "head",
+      "types": ["greataxe"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "greataxe.head.twin",
+      "slot": "head",
+      "types": ["greataxe"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "greatsword.blade.broad",
+      "slot": "blade",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "greatsword.blade.wave",
+      "slot": "blade",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "greatsword.grip.banded",
+      "slot": "grip",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "greatsword.grip.long",
+      "slot": "grip",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "greatsword.guard.horned",
+      "slot": "guard",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "greatsword.guard.long",
+      "slot": "guard",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "greatsword.pommel.spike",
+      "slot": "pommel",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "greatsword.pommel.wheel",
+      "slot": "pommel",
+      "types": ["greatsword"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "mace.head.flanged",
+      "slot": "head",
+      "types": ["mace"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "mace.head.hammer",
+      "slot": "head",
+      "types": ["mace"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "mace.head.spiked",
+      "slot": "head",
+      "types": ["mace"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "maul.head.block",
+      "slot": "head",
+      "types": ["maul"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "maul.head.drum",
+      "slot": "head",
+      "types": ["maul"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "nornir.chausses",
+      "slot": "base",
+      "types": ["chausses"],
+      "covers": ["hips", "thighs", "shins"],
+      "channels": ["primary", "secondary"],
+      "weight": "mail"
+    },
+    {
+      "id": "nornir.cloak",
+      "slot": "base",
+      "types": ["cloak", "hideCloak"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "nornir.coif",
+      "slot": "base",
+      "types": ["coif"],
+      "covers": ["hair", "ears"],
+      "channels": ["primary", "secondary"],
+      "weight": "mail"
+    },
+    {
+      "id": "nornir.cuirass",
+      "slot": "base",
+      "types": ["cuirass"],
+      "covers": ["shoulders", "torso", "upperArms", "forearms"],
+      "channels": ["primary", "secondary", "metal"],
+      "weight": "plate"
+    },
+    {
+      "id": "nornir.gauntlets",
+      "slot": "base",
+      "types": ["gauntlets"],
+      "covers": ["hands"],
+      "channels": ["primary", "secondary"],
+      "weight": "plate"
+    },
+    {
+      "id": "nornir.hat",
+      "slot": "base",
+      "types": ["hat"],
+      "covers": ["hair", "ears"],
+      "channels": ["primary", "secondary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "nornir.hauberk",
+      "slot": "base",
+      "types": ["hauberk"],
+      "covers": ["shoulders", "torso", "upperArms"],
+      "channels": ["primary", "secondary"],
+      "weight": "mail"
+    },
+    {
+      "id": "nornir.helm",
+      "slot": "base",
+      "types": ["helm"],
+      "covers": ["hair", "ears"],
+      "channels": ["primary", "metal"],
+      "weight": "plate"
+    },
+    {
+      "id": "nornir.leatherCap",
+      "slot": "base",
+      "types": ["leatherCap"],
+      "covers": ["hair", "ears"],
+      "channels": ["primary", "secondary"],
+      "weight": "leather"
+    },
+    {
+      "id": "nornir.legPlates",
+      "slot": "base",
+      "types": ["legPlates"],
+      "covers": ["hips", "thighs", "shins"],
+      "channels": ["primary", "secondary"],
+      "weight": "plate"
+    },
+    {
+      "id": "nornir.mailBoots",
+      "slot": "base",
+      "types": ["mailBoots"],
+      "covers": ["feet"],
+      "channels": ["primary", "secondary"],
+      "weight": "mail"
+    },
+    {
+      "id": "nornir.mailGloves",
+      "slot": "base",
+      "types": ["mailGloves"],
+      "covers": ["hands"],
+      "channels": ["primary", "secondary"],
+      "weight": "mail"
+    },
+    {
+      "id": "nornir.mailShoulders",
+      "slot": "base",
+      "types": ["mailShoulders"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"],
+      "weight": "mail"
+    },
+    {
+      "id": "nornir.mantle",
+      "slot": "base",
+      "types": ["mantle"],
+      "covers": [],
+      "channels": ["primary", "secondary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "nornir.mittens",
+      "slot": "base",
+      "types": ["wraps"],
+      "covers": ["hands"],
+      "channels": ["primary", "secondary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "nornir.pauldrons",
+      "slot": "base",
+      "types": ["pauldrons"],
+      "covers": [],
+      "channels": ["primary"],
+      "weight": "plate"
+    },
+    {
+      "id": "nornir.robe",
+      "slot": "base",
+      "types": ["robe"],
+      "covers": ["shoulders", "torso", "upperArms", "hips"],
+      "channels": ["primary", "secondary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "nornir.sabatons",
+      "slot": "base",
+      "types": ["sabatons"],
+      "covers": ["feet"],
+      "channels": ["primary", "secondary"],
+      "weight": "plate"
+    },
+    {
+      "id": "nornir.sash",
+      "slot": "base",
+      "types": ["sash"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "nornir.shoes",
+      "slot": "base",
+      "types": ["shoes"],
+      "covers": ["feet"],
+      "channels": ["primary", "secondary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "nornir.warBelt",
+      "slot": "base",
+      "types": ["warBelt"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "orb.core.faceted",
+      "slot": "core",
+      "types": ["orb"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    {
+      "id": "orb.core.smooth",
+      "slot": "core",
+      "types": ["orb"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    {
+      "id": "orb.mount.claws",
+      "slot": "mount",
+      "types": ["orb"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "orb.mount.rings",
+      "slot": "mount",
+      "types": ["orb"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "pack.base.rucksack",
+      "slot": "base",
+      "types": ["pack"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    {
+      "id": "pack.base.sack",
+      "slot": "base",
+      "types": ["pack"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "pack.bedroll.hide",
+      "slot": "bedroll",
+      "types": ["pack"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    {
+      "id": "pack.bedroll.wool",
+      "slot": "bedroll",
+      "types": ["pack"],
+      "covers": [],
+      "channels": ["secondary", "accent"]
+    },
+    {
+      "id": "peasant.boots",
+      "slot": "base",
+      "types": ["boots", "shoes"],
+      "covers": ["shins", "feet"],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "peasant.gloves",
+      "slot": "base",
+      "types": ["gloves", "wraps"],
+      "covers": ["hands"],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "peasant.trousers",
+      "slot": "base",
+      "types": ["trousers"],
+      "covers": ["hips", "thighs"],
+      "channels": ["primary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "peasant.tunic",
+      "slot": "base",
+      "types": ["tunic"],
+      "covers": ["shoulders", "torso", "upperArms"],
+      "channels": ["primary", "secondary", "metal", "accent"],
+      "weight": "cloth"
+    },
+    {
+      "id": "pouch.drawstring",
+      "slot": "pouch",
+      "types": ["belt", "sash"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "pouch.flap",
+      "slot": "pouch",
+      "types": ["belt"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    {
+      "id": "pouch.satchel",
+      "slot": "pouch",
+      "types": ["belt"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "quiver.base.hunter",
+      "slot": "base",
+      "types": ["quiver"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal", "accent"]
+    },
+    {
+      "id": "ranger.belt",
+      "slot": "base",
+      "types": ["belt"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.boots",
+      "slot": "base",
+      "types": ["boots"],
+      "covers": ["shins", "feet"],
+      "channels": ["primary", "secondary", "metal"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.bracers",
+      "slot": "cuff",
+      "types": ["gloves"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.breeches",
+      "slot": "base",
+      "types": ["breeches"],
+      "covers": ["hips", "thighs"],
+      "channels": ["primary"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.gloves",
+      "slot": "base",
+      "types": ["gloves"],
+      "covers": [],
+      "channels": ["primary"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.hood",
+      "slot": "base",
+      "types": ["hood"],
+      "covers": ["hair", "ears"],
+      "channels": ["primary", "secondary"],
+      "weight": "cloth"
+    },
+    {
+      "id": "ranger.jerkin",
+      "slot": "base",
+      "types": ["jerkin"],
+      "covers": ["shoulders", "torso", "upperArms", "forearms"],
+      "channels": ["primary", "secondary", "metal", "accent"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.kneepads",
+      "slot": "knee",
+      "types": ["breeches"],
+      "covers": [],
+      "channels": ["primary", "metal"],
+      "weight": "leather"
+    },
+    {
+      "id": "ranger.pauldrons",
+      "slot": "base",
+      "types": ["shoulderPads"],
+      "covers": [],
+      "channels": ["metal"],
+      "weight": "leather"
+    },
+    {
+      "id": "shield.boss.cross",
+      "slot": "boss",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "shield.boss.dome",
+      "slot": "boss",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "shield.boss.star",
+      "slot": "boss",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "shield.face.buckler",
+      "slot": "face",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "shield.face.heater",
+      "slot": "face",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["primary", "secondary", "accent"]
+    },
+    {
+      "id": "shield.face.kite",
+      "slot": "face",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["primary", "secondary", "accent"]
+    },
+    {
+      "id": "shield.face.oaken",
+      "slot": "face",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "shield.face.planked",
+      "slot": "face",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "shield.rim.hide",
+      "slot": "rim",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["secondary"]
+    },
+    {
+      "id": "shield.rim.iron",
+      "slot": "rim",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "shield.rim.notched",
+      "slot": "rim",
+      "types": ["shield"],
+      "covers": [],
+      "channels": ["metal"],
+      "goesWith": ["shield.face.planked", "shield.face.oaken"]
+    },
+    {
+      "id": "staff.foot.ferrule",
+      "slot": "foot",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "staff.foot.spike",
+      "slot": "foot",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "staff.head.claw",
+      "slot": "head",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "staff.head.crescent",
+      "slot": "head",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "staff.head.crook",
+      "slot": "head",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["primary", "metal", "accent"]
+    },
+    {
+      "id": "staff.shaft.gnarled",
+      "slot": "shaft",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["primary", "secondary"]
+    },
+    {
+      "id": "staff.shaft.turned",
+      "slot": "shaft",
+      "types": ["staff"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    {
+      "id": "sword.blade.arming",
+      "slot": "blade",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "sword.blade.bronze",
+      "slot": "blade",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "sword.blade.falchion",
+      "slot": "blade",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "sword.blade.leaf",
+      "slot": "blade",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["primary"]
+    },
+    {
+      "id": "sword.grip.bronze",
+      "slot": "grip",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "sword.grip.cord",
+      "slot": "grip",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "sword.grip.waisted",
+      "slot": "grip",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["secondary", "metal"]
+    },
+    {
+      "id": "sword.guard.bronze",
+      "slot": "guard",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "sword.guard.crescent",
+      "slot": "guard",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "sword.guard.cross",
+      "slot": "guard",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "sword.guard.swept",
+      "slot": "guard",
+      "types": ["sword"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "sword.pommel.acorn",
+      "slot": "pommel",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "sword.pommel.bronze",
+      "slot": "pommel",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "sword.pommel.lobed",
+      "slot": "pommel",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["metal"]
+    },
+    {
+      "id": "sword.pommel.wheel",
+      "slot": "pommel",
+      "types": ["sword", "dagger"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "tome.clasp.jewel",
+      "slot": "clasp",
+      "types": ["tome"],
+      "covers": [],
+      "channels": ["metal", "accent"]
+    },
+    {
+      "id": "tome.clasp.strap",
+      "slot": "clasp",
+      "types": ["tome"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "tome.cover.bossed",
+      "slot": "cover",
+      "types": ["tome"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal", "accent"]
+    },
+    {
+      "id": "tome.cover.embossed",
+      "slot": "cover",
+      "types": ["tome"],
+      "covers": [],
+      "channels": ["primary", "secondary", "accent"]
+    },
+    {
+      "id": "tome.cover.plain",
+      "slot": "cover",
+      "types": ["tome"],
+      "covers": [],
+      "channels": ["primary", "secondary", "metal"]
+    },
+    { "id": "tool.knife", "slot": "whole", "types": [], "covers": [], "channels": ["metal"] },
+    {
+      "id": "tool.pickaxe",
+      "slot": "whole",
+      "types": [],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    { "id": "tool.torch", "slot": "whole", "types": [], "covers": [], "channels": ["metal"] },
+    {
+      "id": "troll.vest",
+      "slot": "base",
+      "types": ["jerkin"],
+      "covers": [],
+      "channels": ["primary", "secondary", "accent"],
+      "weight": "leather",
+      "peoples": ["troll"]
+    }
+  ]
+}

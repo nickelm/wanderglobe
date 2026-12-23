@@ -62,6 +62,7 @@ import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight } from './fight';
+import { ProvingHero } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { ProvingScene } from './scene';
@@ -71,6 +72,10 @@ import type { WolfModel } from './gltfWolf';
 import { ProvingWolves } from './provingWolves';
 import { fightState, SAVE_RULES } from '../../game/save';
 import { SaveStore } from '../saves';
+import { currentCharacter, recallCharacter, setCurrentCharacter } from '../character/current';
+import { rigFor } from '../character/playerBody';
+import type { PlayerBody } from '../character/playerBody';
+import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
 import { ProvingSession } from './session';
 
@@ -83,7 +88,7 @@ const HELP_TOUCH =
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
-/** How far the figure leans about its feet: back in a slide, forward as it swims (rad). */
+/** How far the plain figure leans about its feet: back in a slide, forward as it swims (rad). */
 function bodyLean(c: CharacterController): number {
   if (c.sliding) return -0.45 * Math.sign(c.velocity.forward || 1);
   if (c.swimming) return 0.5 * Math.min(1, Math.max(0, c.velocity.forward) / 2);
@@ -154,6 +159,8 @@ async function start(): Promise<void> {
   const input = new InputManager({ window, element: canvas, document });
   let fight: ProvingFight | null = null;
   let resetWolves = () => {};
+  /** After a teleport the figure starts afresh. */
+  let snap = () => {};
   /** The saves (WP-2.130), once the page has opened its attempt. */
   let session: ProvingSession | null = null;
   const reset = () => {
@@ -163,6 +170,7 @@ async function start(): Promise<void> {
     cameras.attach();
     input.rightButtonOnly = false;
     player.place(spawn.x, spawn.y, spawn.heading);
+    snap();
     chase.resetView();
     chase.reset();
     fight?.revive();
@@ -174,6 +182,20 @@ async function start(): Promise<void> {
     reset,
   );
   player.controller.obstacles = fight.obstacles;
+  // The player's character (P-051); the plain figure walks until it is there. `?figure=plain`
+  // keeps that one.
+  const dressed = changed(currentCharacter(), wardrobeOf(query));
+  if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
+  const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER);
+  fight.onEvent = hero.take;
+  const fitBody = (b: PlayerBody) => {
+    player.controller.tuning = b.tuning;
+    player.eye = b.eye;
+    chase.rig = rigFor(PROVING_RIG, b);
+  };
+  hero.player.onBody = fitBody;
+  fitBody(hero.player.body);
+  if (query.get('figure') !== 'plain') hero.player.load();
   player.onLand = (fall) => fight!.land(fall);
   scene.scene.add(fight.view.group);
   scene.extras.push(fight.view);
@@ -206,6 +228,7 @@ async function start(): Promise<void> {
         console.warn(wolfModelError);
       });
   }
+  snap = () => hero.player.snap();
   reset();
 
   resetWolves = () => wolves.reset();
@@ -238,11 +261,35 @@ async function start(): Promise<void> {
     wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
   wolfButton('×', 'No wolves', () => wolves.clear());
   panel.addRow(wolfRow);
+  // The character's buttons: the next people, clothes or weapon, on this page only.
+  const gearRow = document.createElement('div');
+  gearRow.className = 'pg-wolves';
+  const gearLabel = document.createElement('span');
+  gearLabel.textContent = 'Character';
+  gearRow.appendChild(gearLabel);
+  for (const what of ['people', 'armor', 'weapon'] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = what[0].toUpperCase() + what.slice(1);
+    b.title = `The next ${what}`;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const now = currentCharacter();
+      setCurrentCharacter(changed(now, next(now, what)));
+    });
+    gearRow.appendChild(b);
+  }
+  panel.addRow(gearRow);
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;
   try {
-    if (typeof indexedDB !== 'undefined') store = new ProvingSaves(new SaveStore(indexedDB));
+    if (typeof indexedDB !== 'undefined') {
+      const kept = new SaveStore(indexedDB);
+      store = new ProvingSaves(kept);
+      void recallCharacter(kept);
+    }
   } catch (err) {
     // A browser that bars IndexedDB outright (some private windows): the page plays without saves.
     console.warn('No IndexedDB:', err);
@@ -277,6 +324,7 @@ async function start(): Promise<void> {
         input.rightButtonOnly = false;
         // On what it stood on, a boulder's top too; a save in the air comes down under it.
         player.place(p.x, p.y, p.heading, p.feet + 0.01);
+        snap();
         chase.resetView();
         chase.reset();
         fight!.revive();
@@ -377,7 +425,7 @@ async function start(): Promise<void> {
       Math.max(50 * DEG, 2 * Math.atan(Math.tan(27.5 * DEG) / aspect)),
     );
     // The camera copies the rig's field of view only when made: hand it the new one.
-    chase.fov = PROVING_RIG.fov;
+    chase.rig.fov = chase.fov = PROVING_RIG.fov;
     scene.resize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener('resize', resize);
@@ -462,6 +510,7 @@ async function start(): Promise<void> {
       const ev = cameras.frame(intent, rpp, dt);
       if (ev.teleport) {
         player.place(ev.teleport.x, ev.teleport.y, ev.teleport.heading);
+        snap();
         chase.resetView();
         chase.reset();
         player.pose(chase.target);
@@ -482,6 +531,9 @@ async function start(): Promise<void> {
     } else if (now > noticeUntil) line.hidden = true;
     panel.help = cameras.mode === 'free' ? HELP_FREE : help;
     const view = cameras.view;
+    // The time the body was stepped through: a longer frame drops the rest.
+    const stepped = Math.min(dt, player.steps.dt * player.steps.maxSteps);
+    hero.frame(player, view.eye, view.forward, !cameras.detached, stepped);
     scene.draw(view.eye, view.forward, view.up, view.fov, {
       spot: player.renderSpot,
       height: player.renderHeight,
@@ -520,6 +572,7 @@ async function start(): Promise<void> {
       controls,
       touch,
       input,
+      hero,
       fight,
       combat: fight.combat,
       wolves,

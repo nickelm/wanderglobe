@@ -95,6 +95,7 @@ describe('the objects shadow map', () => {
       buildings: false,
       cover: false,
       walker: true,
+      entities: false,
     });
     setObjectShadows(s, 'on');
     expect(Object.values(s.casters).every(Boolean)).toBe(true);

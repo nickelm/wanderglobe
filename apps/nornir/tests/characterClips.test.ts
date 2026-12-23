@@ -1,0 +1,237 @@
+/**
+ * The committed `clips.glb` as the pose core plays it (P-051), on both canonical rigs: every role
+ * filled, loops that close, feet that stand, and hands that stay on a haft.
+ */
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  buildClip,
+  CharacterAnimator,
+  CLIP_ROLES,
+  ClipSet,
+  createDrive,
+  createModelPose,
+  createPose,
+  createProportions,
+  createRig,
+  forwardKinematics,
+  measureFootSlide,
+  sampleClip,
+} from '../src/game/animation';
+import type { AnimClip, ClipTable, ModelPose, Rig } from '../src/game/animation';
+import { rotate } from '../src/game/animation/math';
+import type { CharacterManifest, ClipRecord } from '../src/game/character/manifest';
+import type { BodyFrame } from '../src/game/character/peoples';
+import { readClipFile } from '../tools/characters/clipsRead';
+import type { ClipFile } from '../tools/characters/clipsRead';
+
+const root = join(import.meta.dirname, '..');
+const json = (path: string): unknown => JSON.parse(readFileSync(join(root, path), 'utf8'));
+const GLB = join(root, 'assets/characters/clips.glb');
+const facts = json('tools/characters/clipsRecords.json') as {
+  clips: ClipRecord[];
+  clipTable: ClipTable;
+};
+const manifest = json('assets/characters/manifest.json') as CharacterManifest;
+const rigs = manifest.rigs;
+
+let file: ClipFile;
+const built = new Map<string, { rig: Rig; clips: Map<string, AnimClip>; set: ClipSet }>();
+
+beforeAll(async () => {
+  file = await readClipFile(GLB, facts.clips);
+  for (const [frame, data] of Object.entries(rigs)) {
+    const rig = createRig(data);
+    const clips = new Map(
+      [...file.clips].map(([n, c]) => [n, buildClip(rig, c, { from: file.rig })] as const),
+    );
+    built.set(frame, { rig, clips, set: new ClipSet(rig, clips, facts.clipTable) });
+  }
+}, 60_000);
+
+/** The body at a frame of a clip, in model space. */
+function posed(rig: Rig, clip: AnimClip, frame: number): ModelPose {
+  const pose = createPose(rig);
+  const model = createModelPose(rig);
+  sampleClip(clip, rig, Math.min(frame / clip.fps, clip.duration * (1 - 1e-7)), pose);
+  forwardKinematics(rig, pose, createProportions(rig), model);
+  return model;
+}
+
+/** How far apart the two closed hands are (m). */
+function apart(rig: Rig, { t }: Readonly<ModelPose>): number {
+  const { middle1L, middle3L, middle1R, middle3R } = rig.role;
+  const palm = (a: number, b: number, k: number) => (t[a * 3 + k] + t[b * 3 + k]) / 2;
+  return Math.hypot(
+    ...[0, 1, 2].map((k) => palm(middle1L, middle3L, k) - palm(middle1R, middle3R, k)),
+  );
+}
+
+describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
+  it('fill every role that must be filled', () => {
+    const { set } = built.get(frame)!;
+    expect(set.report.missing).toEqual([]);
+    expect(set.report.unknown).toEqual([]);
+    // What borrows another role's clip is known, and nothing else does.
+    expect(set.report.fallenBack.map((f) => `${f.role} <- ${f.to}`).sort()).toEqual([
+      'attack.bow.2 <- attack.bow.1',
+      'attack.bow.3 <- attack.bow.1',
+      'attack.staff.3 <- attack.staff.2',
+      'block.bow <- block.unarmed',
+      'fall <- jump.loop',
+    ]);
+    for (const { role, loop } of CLIP_ROLES) {
+      const c = set.get(role);
+      if (c && loop) expect(c.loop, role).toBe(true);
+    }
+  });
+
+  it('say when blows land and things leave the hand', () => {
+    const { set } = built.get(frame)!;
+    for (const { role } of CLIP_ROLES) {
+      const c = set.get(role);
+      if (!c) continue;
+      const { impact, release } = c.markers;
+      if (role.startsWith('attack.')) expect(impact, role).toBeGreaterThan(0.1);
+      if (/^(attack\.bow|draw|sheathe|cast\.release)/.test(role))
+        expect(release, role).toBeGreaterThan(0);
+      for (const t of [impact, release]) if (t !== undefined) expect(t).toBeLessThan(c.duration);
+    }
+  });
+
+  it('last a sensible time and close their loops', () => {
+    const { rig, clips } = built.get(frame)!;
+    for (const c of clips.values()) {
+      expect(c.duration, c.name).toBeGreaterThan(0.3);
+      expect(c.duration, c.name).toBeLessThan(12);
+      expect(c.rotations.every(Number.isFinite), c.name).toBe(true);
+      expect(c.pelvisT.every(Number.isFinite), c.name).toBe(true);
+      if (!c.loop) continue;
+      const last = (c.frames - 1) * rig.count * 4;
+      let worst = 0;
+      for (let i = 0; i < rig.count * 4; i += 4) {
+        let d = 0;
+        for (let k = 0; k < 4; k++) d += c.rotations[i + k] * c.rotations[last + i + k];
+        worst = Math.max(worst, 2 * Math.acos(Math.min(1, Math.abs(d))));
+      }
+      expect((worst * 180) / Math.PI, c.name).toBeLessThan(0.3);
+    }
+  });
+
+  it('keep the standing feet still at their own speed', () => {
+    const { rig, set } = built.get(frame)!;
+    for (const gait of ['walk', 'brisk', 'run', 'sprint'] as const)
+      for (const [direction, c] of Object.entries(set.locomotion[gait] ?? {})) {
+        const name = `${gait} ${direction}`;
+        expect(c.strides, name).toBe(1);
+        expect(c.markers.footDownL.length + c.markers.footDownR.length, name).toBe(2);
+        // Along the way of a standing foot, its roll from heel to toe included (m).
+        // A quick sidestep's soles stand across the way and roll sideways the most.
+        const most = gait === 'brisk' && direction !== 'forward' ? 0.12 : 0.1;
+        expect(measureFootSlide(c, rig), name).toBeLessThan(most);
+      }
+    // Steps to the side go to that side, and steps back go back.
+    const { walk, run } = set.locomotion;
+    for (const g of [walk!, run!]) {
+      expect(g.left!.speed.x).toBeGreaterThan(0.8);
+      expect(g.right!.speed.x).toBeCloseTo(-g.left!.speed.x, 2);
+      expect(g.back!.speed.z).toBeLessThan(-0.8);
+    }
+  });
+
+  it('stand on the ground', () => {
+    const { rig, clips } = built.get(frame)!;
+    for (const name of ['Idle_Loop', 'Sword_Idle', 'TwoHanded_Ready', 'Bow_Ready', 'Walk_Loop']) {
+      const c = clips.get(name)!;
+      for (let f = 0; f < c.frames; f += 4) {
+        const m = posed(rig, c, f);
+        const lift = Math.min(
+          ...[rig.legs.L, rig.legs.R].flatMap((l) =>
+            [l.foot, l.ball].map((b) => m.t[b * 3 + 1] - rig.restModelT[b * 3 + 1]),
+          ),
+        );
+        expect(Math.abs(lift), `${name} ${f}`).toBeLessThan(0.008);
+      }
+    }
+  });
+
+  it('keep both hands on a haft', () => {
+    const { rig, clips } = built.get(frame)!;
+    for (const name of ['TwoHanded_Ready', 'TwoHanded_Cut', 'Staff_Ready', 'Staff_Swing']) {
+      const own = buildClip(file.rig, file.clips.get(name)!);
+      const c = clips.get(name)!;
+      for (let f = 0; f < c.frames; f += 3)
+        expect(
+          Math.abs(apart(rig, posed(rig, c, f)) - apart(file.rig, posed(file.rig, own, f))),
+          `${name} ${f}`,
+        ).toBeLessThan(0.005);
+    }
+  });
+
+  it('keep a haft out of the body', () => {
+    const { rig, clips } = built.get(frame)!;
+    const { position, rotation } = manifest.sockets[frame as BodyFrame].hand_r;
+    for (const [name, end] of [
+      ...['Ready', 'Cut', 'Sweep', 'Chop', 'Block'].map((n) => [`TwoHanded_${n}`, 0.48] as const),
+      ...['Ready', 'Swing', 'Thrust', 'Block'].map((n) => [`Staff_${n}`, 0.92] as const),
+    ]) {
+      const c = clips.get(name)!;
+      let inside = 0;
+      for (let f = 0; f < c.frames; f++) {
+        const m = posed(rig, c, f);
+        const hand = rig.index('hand_r');
+        const place = (v: readonly number[]): number[] => {
+          const o = [0, 0, 0];
+          rotate(o, 0, m.r, hand * 4, v[0], v[1], v[2]);
+          return o.map((x, k) => x + m.t[hand * 3 + k]);
+        };
+        const along = [0, 0, 0];
+        rotate(along, 0, [...rotation], 0, 0, 1, 0);
+        const spine = [rig.role.pelvis, rig.role.spine1, rig.role.spine2, rig.role.spine3];
+        // From the right hand down to the far end of the longest haft.
+        let near = Infinity;
+        for (let u = 0; u <= end; u += 0.03) {
+          const p = place(position.map((x, k) => x - along[k] * u));
+          for (const b of spine)
+            near = Math.min(near, Math.hypot(...p.map((x, k) => x - m.t[b * 3 + k])));
+        }
+        if (near < 0.1) inside++;
+      }
+      // A fast blow may graze the shirt for a frame or two.
+      expect(inside, name).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('keep the feet on the ground and the hands on the haft in the mix of gaits', () => {
+    const { rig, set } = built.get(frame)!;
+    const ready = apart(rig, posed(rig, set.get('ready.twoHanded')!, 0));
+    for (const [forward, right] of [
+      [1.6, 0],
+      [3, 0],
+      [5.5, 0],
+      [3.9, 3.9],
+      [-3, 0],
+      [0, 1.6],
+    ]) {
+      const animator = new CharacterAnimator(set);
+      const drive = createDrive();
+      Object.assign(drive.velocity, { forward, right });
+      Object.assign(drive, { stance: 'combat', weaponClass: 'twoHanded', drawn: true });
+      for (let k = 0; k < 240; k++) {
+        animator.update(drive, 1 / 60);
+        if (k < 120) continue;
+        const name = `${forward}, ${right} at ${k}`;
+        const { t } = animator.model;
+        for (const { ball } of [rig.legs.L, rig.legs.R])
+          expect(t[ball * 3 + 1] - rig.restModelT[ball * 3 + 1], name).toBeGreaterThan(-0.005);
+        expect(Math.abs(apart(rig, animator.model) - ready), name).toBeLessThan(0.01);
+      }
+    }
+  });
+});
+
+it('stay small', () => {
+  expect(statSync(GLB).size).toBeLessThan(1_250_000);
+  expect(facts.clips.length).toBe(file.clips.size);
+});

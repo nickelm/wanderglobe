@@ -23,6 +23,8 @@
 import { GameStore, GENERATOR_VERSION, worldKey } from '@nickelm/wanderglobe/world';
 import type { GameStoreSpec, PlanetParams } from '@nickelm/wanderglobe/world';
 import type { WeatherPreset } from '@nickelm/wanderglobe/weather';
+import { CHARACTER_READERS } from '../game/character/player';
+import type { CharacterRecord } from '../game/character/record';
 import { defaultGameState, readGameState } from '../game/save';
 import type { GameState } from '../game/save';
 
@@ -125,7 +127,7 @@ export function migrateSave(raw: unknown): SaveRead<SaveHeader & Record<string, 
       notes: ['an older save (format 1): health and vigor start full'],
     };
   }
-  const { game, notes } = readGameState(raw.game);
+  const { game, notes } = readGameState(raw.game, CHARACTER_READERS);
   return { ok: true, save: { ...header, game }, notes };
 }
 
@@ -245,6 +247,12 @@ export class SaveStore {
   /** The shell's saves of a profile, newest first, migrated; ones it cannot read are left out. */
   async list(profile = DEFAULT_PROFILE): Promise<SaveRecord[]> {
     return (await this.entries(profile, readWorldSave)).flatMap((e) => (e.ok ? [e.save] : []));
+  }
+
+  /** Puts another character into a save that is there and leaves the rest of it as it was. */
+  async setCharacter(id: string, character: CharacterRecord): Promise<void> {
+    const r = await this.load(id);
+    if (r?.ok) await this.put({ ...r.save, game: { ...r.save.game, character } });
   }
 
   delete(id: string): Promise<void> {

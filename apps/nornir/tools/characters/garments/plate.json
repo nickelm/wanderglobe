@@ -1,0 +1,578 @@
+[
+  {
+    "id": "nornir.legPlates",
+    "types": ["legPlates"],
+    "slot": "base",
+    "weight": "plate",
+    "pieces": [
+      {
+        "type": "skin",
+        "regions": ["hips", "thighs", "shins"],
+        "height": 0.004,
+        "look": "leather",
+        "dye": "secondary",
+        "triangles": [900, 320, 110]
+      },
+      {
+        "type": "wrap",
+        "axis": "leg",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [0.32, 0.011],
+          [0.45, 0.012],
+          [0.8, 0.01]
+        ],
+        "around": [
+          [0.32, -103, 157],
+          [0.35, -110, 160],
+          [0.8, -115, 125]
+        ],
+        "sides": 14,
+        "step": 0.08,
+        "smooth": 0.04,
+        "bumps": [
+          {
+            "at": 0.5,
+            "angle": 0,
+            "long": 0.3,
+            "wide": 12,
+            "rise": 0.006
+          }
+        ],
+        "ends": ["plate", "plate"],
+        "edge": "plate",
+        "weights": "ring"
+      },
+      {
+        "type": "wrap",
+        "axis": "leg",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [0.79, 0.013],
+          [0.9, 0.017],
+          [1, 0.02],
+          [1.1, 0.017],
+          [1.2, 0.013]
+        ],
+        "around": [
+          [0.79, -85, 100],
+          [1, -80, 105],
+          [1.2, -75, 90]
+        ],
+        "sides": 12,
+        "smooth": 0.03,
+        "bumps": [
+          {
+            "at": 0.99,
+            "angle": 0,
+            "long": 0.05,
+            "wide": 38,
+            "rise": 0.014
+          }
+        ],
+        "lames": {
+          "count": 3,
+          "rise": 0.004
+        },
+        "ends": ["plate", "plate"],
+        "edge": "plate",
+        "weights": "skin"
+      }
+    ]
+  },
+  {
+    "id": "nornir.cuirass",
+    "types": ["cuirass"],
+    "slot": "base",
+    "weight": "plate",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "over": ["peasant.trousers", "ranger.breeches", "nornir.legPlates"],
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [3.3, 0.006],
+          [2.68, 0.016]
+        ],
+        "sides": 24,
+        "step": 0.09,
+        "folds": {
+          "count": 15,
+          "depth": [
+            [3.3, 0.004],
+            [2.68, 0.014]
+          ]
+        },
+        "ends": ["none", "hem"],
+        "weights": {
+          "skirt": {
+            "from": 3.15,
+            "leg": 0.95,
+            "calf": 0,
+            "within": 0.16
+          }
+        },
+        "hang": 3.3
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "over": ["peasant.trousers", "ranger.breeches", "nornir.legPlates", "this"],
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [4.1, 0.01],
+          [3.7, 0.014],
+          [3.02, 0.02]
+        ],
+        "sides": 24,
+        "smooth": 0.05,
+        "lames": {
+          "count": 4,
+          "rise": 0.005
+        },
+        "ends": ["none", "roll"],
+        "weights": [
+          [
+            4.1,
+            {
+              "spine_01": 0.6,
+              "spine_02": 0.4
+            }
+          ],
+          [
+            3.7,
+            {
+              "spine_01": 0.6,
+              "pelvis": 0.4
+            }
+          ],
+          [
+            3.02,
+            {
+              "pelvis": 0.6,
+              "thigh_l": 0.2,
+              "thigh_r": 0.2
+            }
+          ]
+        ]
+      },
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "look": "cloth",
+        "dye": "secondary",
+        "profile": [
+          [0.88, 0.004],
+          [1.2, 0.007],
+          [2, 0.007],
+          [2.95, 0.006]
+        ],
+        "sides": 12,
+        "step": 0.07,
+        "ends": ["none", "hem"]
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [3.98, 0.012],
+          [4.4, 0.014],
+          [5.2, 0.012],
+          [6, 0.012],
+          [6.75, 0.012]
+        ],
+        "sides": 28,
+        "step": 0.045,
+        "smooth": 0.05,
+        "bumps": [
+          {
+            "at": 4.9,
+            "angle": 0,
+            "long": 0.2,
+            "wide": 9,
+            "rise": 0.013
+          },
+          {
+            "at": 4.5,
+            "angle": 0,
+            "long": 0.09,
+            "wide": 45,
+            "rise": 0.012
+          }
+        ],
+        "ends": ["roll", "roll"],
+        "roll": 0.006,
+        "weights": [
+          [
+            3.98,
+            {
+              "spine_01": 0.4,
+              "spine_02": 0.6
+            }
+          ],
+          [
+            4.6,
+            {
+              "spine_02": 0.6,
+              "spine_03": 0.4
+            }
+          ],
+          [
+            5.2,
+            {
+              "spine_03": 1
+            }
+          ]
+        ]
+      },
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [0.8, 0.012],
+          [0.9, 0.012]
+        ],
+        "sides": 16,
+        "ends": ["none", "roll"],
+        "roll": 0.006
+      },
+      {
+        "type": "wrap",
+        "axis": "trunk",
+        "look": "steel",
+        "dye": "metal",
+        "profile": [
+          [6.45, 0.003],
+          [7, 0.006],
+          [7.75, 0.012]
+        ],
+        "sides": 20,
+        "lames": {
+          "count": 2,
+          "rise": 0.004
+        },
+        "ends": ["plate", "roll"],
+        "weights": [
+          [
+            6.6,
+            {
+              "spine_03": 1
+            }
+          ],
+          [
+            7.7,
+            {
+              "spine_03": 0.4,
+              "neck_01": 0.6
+            }
+          ]
+        ],
+        "over": ["this"]
+      }
+    ]
+  },
+  {
+    "id": "nornir.pauldrons",
+    "types": ["pauldrons"],
+    "slot": "base",
+    "weight": "plate",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.cuirass"],
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [1.35, 0.008],
+          [1.75, 0.006]
+        ],
+        "around": [-105, 105],
+        "sides": 12,
+        "lames": {
+          "count": 2,
+          "rise": 0.005
+        },
+        "ends": ["none", "plate"],
+        "edge": "plate",
+        "weights": "plate"
+      },
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "over": ["peasant.tunic", "ranger.jerkin", "nornir.cuirass"],
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [0.55, 0.012],
+          [0.8, 0.026],
+          [1.05, 0.028],
+          [1.42, 0.014]
+        ],
+        "around": [
+          [0.55, -66, 70],
+          [0.9, -98, 98],
+          [1.42, -110, 110]
+        ],
+        "sides": 16,
+        "smooth": 0.03,
+        "ends": ["roll", "roll"],
+        "edge": "roll",
+        "weights": [
+          [
+            1,
+            {
+              "clavicle_s": 0.45,
+              "upperarm_s": 0.55
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nornir.gauntlets",
+    "types": ["gauntlets"],
+    "slot": "base",
+    "weight": "plate",
+    "pieces": [
+      {
+        "type": "skin",
+        "regions": ["hands"],
+        "height": 0.0025,
+        "look": "leather",
+        "dye": "secondary",
+        "triangles": [1100, 420, 110]
+      },
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "over": ["ranger.jerkin", "nornir.cuirass"],
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [3.05, 0.006],
+          [2.9, 0.006],
+          [2.65, 0.007],
+          [2.4, 0.013]
+        ],
+        "sides": 14,
+        "smooth": 0.03,
+        "ends": ["roll", "roll"],
+        "weights": "ring"
+      },
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [3.02, 0.007],
+          [4.02, 0.007]
+        ],
+        "around": [
+          [3.02, -85, 85],
+          [4.02, -78, 78]
+        ],
+        "sides": 10,
+        "lames": {
+          "count": 3,
+          "rise": 0.003
+        },
+        "ends": ["none", "plate"],
+        "edge": "plate",
+        "weights": "plate"
+      },
+      {
+        "type": "wrap",
+        "axis": "arm",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [4, 0.006],
+          [4.92, 0.006]
+        ],
+        "around": [-68, 68],
+        "sides": 10,
+        "lames": {
+          "count": 4,
+          "rise": 0.003
+        },
+        "ends": ["none", "plate"],
+        "edge": "plate",
+        "weights": "plate"
+      }
+    ]
+  },
+  {
+    "id": "nornir.sabatons",
+    "types": ["sabatons"],
+    "slot": "base",
+    "weight": "plate",
+    "pieces": [
+      {
+        "type": "shoe",
+        "look": "steel",
+        "dye": "primary",
+        "out": 0.007,
+        "top": 1.92,
+        "sides": 22,
+        "sole": {
+          "look": "leather",
+          "dye": "secondary",
+          "height": 0.013,
+          "out": 0.005
+        },
+        "over": ["nornir.legPlates", "nornir.chausses"]
+      },
+      {
+        "type": "wrap",
+        "axis": "foot",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [0.98, 0.004],
+          [2.2, 0.004]
+        ],
+        "around": [
+          [0.98, -88, 88],
+          [2.2, -92, 92]
+        ],
+        "sides": 12,
+        "lames": {
+          "count": 4,
+          "rise": 0.004
+        },
+        "ends": ["none", "plate"],
+        "edge": "plate",
+        "weights": "plate",
+        "over": ["this"]
+      },
+      {
+        "type": "wrap",
+        "axis": "leg",
+        "over": ["nornir.legPlates", "nornir.chausses"],
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [1.2, 0.008],
+          [1.5, 0.007],
+          [1.8, 0.007],
+          [1.97, 0.009]
+        ],
+        "sides": 16,
+        "smooth": 0.03,
+        "bumps": [
+          {
+            "at": 1.5,
+            "angle": 0,
+            "long": 0.25,
+            "wide": 10,
+            "rise": 0.006
+          }
+        ],
+        "ends": ["roll", "roll"],
+        "weights": "ring"
+      }
+    ]
+  },
+  {
+    "id": "nornir.helm",
+    "types": ["helm"],
+    "slot": "base",
+    "weight": "plate",
+    "bone": "Head",
+    "pieces": [
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [-46, 0.034],
+          [-28, 0.02],
+          [0, 0.013],
+          [18, 0.013]
+        ],
+        "around": [
+          [-46, 75, 285],
+          [-25, 52, 308],
+          [0, 46, 314],
+          [18, 44, 316]
+        ],
+        "sides": 20,
+        "ends": ["roll", "none"],
+        "edge": "roll",
+        "roll": 0.004
+      },
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "steel",
+        "dye": "primary",
+        "profile": [
+          [16, 0.017],
+          [40, 0.018],
+          [70, 0.02],
+          [90, 0.02]
+        ],
+        "sides": 24,
+        "step": 0.03,
+        "bumps": [
+          {
+            "at": 55,
+            "angle": 0,
+            "long": 0.09,
+            "wide": 9,
+            "rise": 0.012
+          },
+          {
+            "at": 55,
+            "angle": 180,
+            "long": 0.09,
+            "wide": 9,
+            "rise": 0.012
+          }
+        ],
+        "bands": [
+          {
+            "on": ["start"],
+            "width": 0.022,
+            "look": "engraved",
+            "dye": "metal",
+            "lift": 0.003
+          }
+        ],
+        "ends": ["plate", "none"]
+      },
+      {
+        "type": "wrap",
+        "axis": "head",
+        "look": "steel",
+        "dye": "metal",
+        "profile": [
+          [23, 0.022],
+          [6, 0.018],
+          [-9, 0.014]
+        ],
+        "around": [
+          [23, -9, 9],
+          [6, -5, 5],
+          [-9, -8, 8]
+        ],
+        "sides": 6,
+        "ends": ["none", "plate"],
+        "edge": "plate"
+      }
+    ]
+  }
+]

@@ -9,8 +9,10 @@
  * the quality governor; the weather feed; the starting budgets (`worldSceneDefaults`) and the
  * types the view's and the map's settings are written in (the view and grass modes, the map's
  * layers, the paint's parts). The debug panel's lists of those modes and its parsers of the URL
- * switches are on `/dev` (WP-2.137, D-810). The `EntityLayer` for rigid and skinned meshes is
- * still to build.
+ * switches are on `/dev` (WP-2.137, D-810). A game's figures, rigid or skinned, draw through the
+ * `EntityLayer` (`WorldScene.entities`) in an `entityMaterial`, posed by an `EntitySkeleton`
+ * (WP-2.120, P-051); the ramp's classes (`RAMP`) and a tunnel's light at a figure (`IndoorLight`)
+ * are here for its materials.
  */
 export { WorldScene } from './world/worldScene';
 export type { WorldCameraMode } from './world/worldScene';
@@ -39,7 +41,9 @@ export {
 export type { RequiredLimits } from './common/webgpuSupport';
 export { placeCameraRelative, placePlanetCentered } from './common/cameraRelative';
 export { libraryModel, litModelMaterial, modelGeometry } from './common/models/threeModel';
-export { indoorModelMaterial } from './world/infra/tunnelLayer';
+export { IndoorLight, indoorModelMaterial } from './world/infra/tunnelLayer';
+export { EntityLayer, EntitySkeleton, entityMaterial } from './world/entities';
+export type { Entity, EntityMaterialOptions, EntityOptions } from './world/entities';
 export { castShadows, SHADOW_CASTERS } from './world/lighting/objectShadow';
 export type { ShadowCaster } from './world/lighting/objectShadow';
 export { ChaseCamera, DEFAULT_RIG } from './world/camera/chaseCamera';
@@ -53,7 +57,8 @@ export { MAP_FLOOR } from './map/mapCamera';
 export { loadLabelFonts } from './map/labels/loadLabelFonts';
 export type { InfraLayer } from './map/infra/infraModel';
 export type { PathLayer } from './map/infra/pathModel';
-export { PlanetLighting } from './world/lighting/planetLighting';
+export { PlanetLighting, RAMP } from './world/lighting/planetLighting';
+export type { RampClass } from './world/lighting/planetLighting';
 export { WeatherFeed } from './weather/weatherFeed';
 export { RENDER_SCALES, RenderScaleController } from './common/renderScale';
 export type { RenderScaleSetting } from './common/renderScale';
