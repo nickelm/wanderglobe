@@ -2570,8 +2570,8 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 **Taken up 2026-12-22** on `claude/dazzling-bohr-upjos0` after Niklas's brief of the player character system (P-051, D-899), in stages with a report after each:
 
 - **WP-2.146 Assets and pipeline.** The five packs through one offline import (`apps/nornir/tools/characters/import.preview.ts`): rig, clips, fitted bodies and outfits, dye masks, our own weapons and garments, a manifest, licenses. **Built** 2026-12-22: 127 parts, 87 clips, 7.7 MB; two imports give the same bytes. Open: D-902 to D-911. Judged from contact sheets, not yet in the engine's light.
-- **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save.
-- **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller.
+- **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save. **Built** 2026-12-23. Open: D-912 to D-917, D-919, D-920, D-923, D-925. Seen in Chromium on the software driver; not on a GPU or a phone.
+- **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller. **Built** 2026-12-23. Open: D-918, D-921, D-922, D-924. The world view was judged on Dawn, not in a browser; the smoke test stops at the walk on the machine without a GPU, as it does with the code before this package.
 - **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes.
 - **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks.
 

@@ -6110,6 +6110,62 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Question** (WP-2.146). Cloth follows the thighs by weights. In a sprint a calf passes through a cloak, and on a lying figure the cloth stands stiff. **Recommendation.** Accept it for the slice. The next step, if it disturbs in play, is a few helper bones swung by springs, not cloth.
 
+### D-912 · 2026-12-23 · open · A character is one merged mesh with one shared material
+
+**Question** (WP-2.147). Body, hair, clothes and held items merge into one skinned mesh per level of detail, in a worker (about 8 to 13 ms). Held items ride on extra entries of the bone palette, so drawing and sheathing moves a matrix. A character costs one draw and one in the shadow pass; a dye change rebuilds nothing. In Node 31 equipped characters take about 0.9 ms of CPU a frame. **Recommendation.** Keep.
+
+### D-913 · 2026-12-23 · open · Where garments poke through each other, the outer one is drawn
+
+**Question** (WP-2.147). Garments of different sets were not cut for each other. Each piece has a rank and the material draws it 8 mm per rank nearer to the eye, so an outer piece hides what pokes through it. The meshes still cross. **Recommendation.** Keep, and recut a garment only where this falls short in play.
+
+### D-914 · 2026-12-23 · open · A touch screen loads the textures at half size
+
+**Question** (WP-2.147). The ten texture sets take 70 MB on the GPU on a desktop. On a touch screen the masks load at 512² and the sets take 28 MB, by calculation. The decoded pixels stay in the page's memory too (52 and 21 MB). **Recommendation.** Keep, measure on the iPhone, and release the decoded pixels if memory is tight there.
+
+### D-915 · 2026-12-23 · open · Face variants are one smooth field over the head
+
+**Question** (WP-2.147). The free packs have one face per body. Nine shapes and a set of sliders displace the head by one bounded field, which also moves eyes, brows, hair, beard and headgear, so they stay together and nothing is downloaded. **Recommendation.** Keep.
+
+### D-916 · 2026-12-23 · open · Four human-like peoples and the troll stand in until the history makes its own
+
+**Question** (WP-2.147). Lowland (1.50 to 2.00 m), Hill (1.20 to 1.50 m, broad), Forest (1.85 to 2.25 m, slender), River (0.95 to 1.25 m, with grown proportions and faces). Each has typical hair, face and eyes, never a skin color; every skin palette spans the whole range. The names are placeholders. **Recommendation.** Keep them as data until phase 3 writes peoples; Niklas confirms the statures.
+
+### D-917 · 2026-12-23 · open · The troll has a body of its own and wears one vest
+
+**Question** (WP-2.147; the brief asks for a folklore-inspired troll in the spirit of John Bauer). A stretched human body did not read as a troll, so its body, hair, kilt, moss, ferns and tail are modeled in code, on the masculine rig only; no picture was copied. It holds weapons at 1.6 times their size and wears a vest cut for it; every other garment is closed to it. **Recommendation.** Keep; more garments for it later, within D-902's budget.
+
+### D-918 · 2026-12-23 · open · A troll moves at 0.8 of a man's speed; the small peoples keep his
+
+**Question** (WP-2.148). The brief asks for a slow troll. It walks at 2.0 and runs at 7.2 m/s, starts and stops more slowly, jumps lower and steps higher, with a capsule and a camera of its size. The hill people keep 2.5 and 9 m/s, and the river people 0.95 of them, so that a small people is no handicap. A body of a man's size keeps WP-2.122's numbers exactly. **Recommendation.** Keep, and judge it in play.
+
+### D-919 · 2026-12-23 · open · The first walk goes through the creator, and C reopens it
+
+**Question** (WP-2.147). One click takes the default adventurer. The player has one current character, kept beside the saves, and every save holds a copy; loading a save makes its character the current one. `?dev`, `?goto` and `?bench` go straight in. **Recommendation.** Keep for the shell. Once there is a game, C should change looks at a chosen place only, with the people fixed.
+
+### D-920 · 2026-12-23 · open · Starting clothes are fixed sets in the player's dyes
+
+**Question** (WP-2.147). Traveling clothes, long cloak, work clothes, hunting leathers, robe, old mail, and a vest for the troll, not draws of the gear generator. The default wears a short mantle, because a long cloak hides the legs from the camera. **Recommendation.** Keep; generated gear is for finds.
+
+### D-921 · 2026-12-23 · open · Between a walk and a run the nearer clip plays faster or slower
+
+**Question** (WP-2.148). The game walks at 2.5 m/s, between the library's walk (1.1) and jog (6.5). A mix of the two has no steady footfall and looks like a crouch. A brisk walk made in code fills the gap, and in between the nearer clip changes its rate. The head is held up at run time, since the clips look 13 to 28° down. A man's foot slides 7 mm a step at a walk and 21 mm at a run. **Recommendation.** Keep.
+
+### D-922 · 2026-12-23 · open · The chase camera aims 0.3 m lower for the player's figure
+
+**Question** (WP-2.148). With the engine's walker rig the feet were off the screen. The figure's rig aims 0.3 m lower; the engine's rig is unchanged. It alters a framing that Niklas signed off. **Recommendation.** Keep; `AIM_DOWN` in `apps/nornir/src/app/character/playerBody.ts` undoes it.
+
+### D-923 · 2026-12-23 · open · The character's material adds the light the ground throws back
+
+**Question** (WP-2.147). In the engine's light for figures a character seen against the sun is a black silhouette. The character's material, in Nornir, adds light from the ground that dims with the sky and stays out of tunnels. The art loop's code is untouched. **Recommendation.** Keep, and offer it to the art loop for the engine's figures.
+
+### D-924 · 2026-12-23 · open · Nornir's tools need the engine's world scene to film the game
+
+**Question** (WP-2.148). The world view does not draw in Chromium on a machine without a GPU: its GPU process grows past 9 GB. The game was filmed on Dawn with a tool that imports the engine's bench scene by path, which Rule 16 refuses, so it is not in the repository. **Recommendation.** A small package on the world track: a testing entry that opens a world headless, and `--disable-gpu-watchdog` in `launch.mjs` for the software driver.
+
+### D-925 · 2026-12-23 · open · How a player sees the character on a moonless night
+
+**Question** (WP-2.147). Without a moon the ground, the rocks and the character are black alike. That is the engine's light. **Recommendation.** A lantern at the belt, or a faint light round the player, decided together with the engine's night.
+
 ### D-936 · 2026-12-22 · holds · A body climbs an undrawn ramp to a rope bridge's landing, until steps are drawn
 
 **Question** (WP-2.119). Rope bridges' landings stand up to more than 5 m over the bank and nothing drawn leads up to them; the body climbs a ramp along the path that is not drawn. **Recommendation.** Accept it now, and draw steps along the same line in a small follow-up (WP-2.152).
