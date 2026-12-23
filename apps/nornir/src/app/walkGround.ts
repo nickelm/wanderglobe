@@ -146,14 +146,14 @@ export class WalkGround {
   /**
    * Puts `body` over `dir`: at once where the ground is ready, else as `waiting` finds it ready.
    * `clear` puts it at the nearest place with room about it: a hamlet's middle may be its well
-   * (WP-2.125a). The obstacles count as known before the view has planned the village, so such a
-   * body is watched until it leaves the place, and moved when something comes to stand in it.
+   * (WP-2.125a). What stands there comes piece by piece (the village once it is planned, then its
+   * trees), so such a body is watched until it leaves the place, and moved when something comes to
+   * stand in it.
    */
   put(body: PutBody, dir: Readonly<Vec3d>, heading: number, feet = Infinity, clear = false): void {
     this.pending = { dir: dir.clone(), heading, feet, clear, since: null };
-    const ready = this.ready(dir);
-    this.set(body, ready);
-    if (ready) this.settled();
+    this.set(body);
+    if (this.ready(dir)) this.settled();
   }
 
   /** The body is down: done with, or watched where it asked to stand clear. */
@@ -171,27 +171,31 @@ export class WalkGround {
       const { query } = this;
       if (!query) return false;
       if (body.spot.distanceTo(p.dir) * query.radius > LATE_REACH) this.pending = null;
-      else if (this.ready(p.dir) && this.clearPlace(p.dir, p.heading) !== p.dir)
-        this.set(body, true);
+      else if (this.clearPlace(p.dir, p.heading) !== p.dir) this.set(body);
       return false;
     }
     const ready = this.ready(p.dir);
     if (!ready && now - p.since < PUT_WAIT) return true;
     if (!ready) console.warn(`The ground was not ready after ${PUT_WAIT} s: put down as it is.`);
-    this.set(body, ready);
+    this.set(body);
     this.settled();
     return false;
   }
 
   /** On the highest floor at `feet`; on the top ground where there is none (an older save's). */
-  private set(body: PutBody, ready: boolean): void {
-    const { heading, feet, clear } = this.pending!;
-    const dir = clear && ready ? this.clearPlace(this.pending!.dir, heading) : this.pending!.dir;
+  private set(body: PutBody): void {
+    const p = this.pending!;
+    const { heading, feet } = p;
+    if (p.clear) p.dir = this.clearPlace(p.dir, heading);
+    const { dir } = p;
     const known = feet === Infinity ? null : this.query?.floorAt(dir, feet + PUT_REACH);
     body.setPlace(dir, heading, known && known.floor > -Infinity ? feet + PUT_REACH : Infinity);
   }
 
-  /** `dir` where a body has room there, else the first place round it that has, ahead first. */
+  /**
+   * `dir` where a body has room there by what is known, else the first place round it that has,
+   * ahead first; `dir` too where none is known to have.
+   */
   private clearPlace(dir: Vec3d, heading: number): Vec3d {
     const { query } = this;
     if (!query || query.walkable(dir, CLEAR)?.ok) return dir;

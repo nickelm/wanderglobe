@@ -93,31 +93,23 @@ describe('the walk is put down', () => {
     expect(out).toBeGreaterThan(3.2);
     expect(out).toBeLessThan(12);
     expect(s.c.spot.distanceTo(house) * R).toBeGreaterThan(6.2);
-    // What stands there comes late: down in it after the wait, and out of it once it is known.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    s.around.in = false;
-    s.walk.put(s.body, spot, 1, Infinity, true);
-    expect(s.walk.waiting(s.body, 0)).toBe(true);
-    expect(s.walk.waiting(s.body, 100)).toBe(false);
-    expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
-    s.around.in = true;
-    expect(s.walk.waiting(s.body, 101)).toBe(false);
-    expect(s.c.spot.distanceTo(spot) * R).toBeGreaterThan(3.2);
-    warn.mockRestore();
-    // Known, but with nothing there until the village is planned.
+    // Down with nothing there until the village is planned, its trees still to come.
     const village = s.walk.query!.obstacles;
     s.walk.query!.obstacles = { push: () => 0 } as unknown as WorldQuery['obstacles'];
     s.walk.put(s.body, spot, 1, Infinity, true);
     expect(s.walk.waiting(s.body, 200)).toBe(false);
     expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
+    s.around.in = false;
     s.walk.query!.obstacles = village;
     expect(s.walk.waiting(s.body, 201)).toBe(false);
     const at = s.c.spot.clone();
     expect(at.distanceTo(spot) * R).toBeGreaterThan(3.2);
-    // It has left the place: put where it likes from then on.
     expect(s.walk.waiting(s.body, 202)).toBe(false);
+    expect(s.c.spot.distanceTo(at) * R).toBeLessThan(0.1);
+    // Gone from there, it stands where it likes.
     s.c.place(spot, 0);
     expect(s.walk.waiting(s.body, 203)).toBe(false);
+    expect(s.walk.waiting(s.body, 204)).toBe(false);
     expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
   });
 
