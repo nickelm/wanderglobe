@@ -21,7 +21,7 @@ import { RiverStyle } from '../../src/render/common/water/riverShading';
 import { WaterTables } from '../../src/render/common/water/waterTables';
 import { sectionsAt, threadDepth } from '../../src/world/water/channelSection';
 import { ChannelType, EX_FLAGS } from '../../src/world/water/types';
-import { curve, PlannedByHand } from '../helpers/plannedRivers';
+import { curve, PlannedByHand } from '../plannedRivers';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 

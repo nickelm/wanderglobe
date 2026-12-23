@@ -17,7 +17,7 @@ import type { RiverIndex } from '../src/world/riverIndex';
 import { sectionsAt } from '../src/world/water/channelSection';
 import { EDGE_REACH, plannedNear, plannedSource } from '../src/world/water/plannedWater';
 import { ChannelType, EX_FLAGS } from '../src/world/water/types';
-import { curve, PlannedByHand } from './helpers/plannedRivers';
+import { curve, PlannedByHand } from './plannedRivers';
 
 const R = PLANET_RADIUS;
 const line = curve(12, 30, 60, 90, 160);

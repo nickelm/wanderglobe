@@ -12,7 +12,7 @@ import {
 } from '../src/render/common/water/waterTables';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
 import { ChannelType, EX_FLAGS } from '../src/world/water/types';
-import { curve, PlannedByHand } from './helpers/plannedRivers';
+import { curve, PlannedByHand } from './plannedRivers';
 
 const R = PLANET_RADIUS;
 const F = RIVER_SEGMENT_FIELDS;

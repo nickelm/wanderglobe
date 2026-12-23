@@ -1,11 +1,11 @@
 /** Rivers and streams with a water plan's records, laid by hand (`PlannedRivers`). */
-import { latLonToDirection } from '../../src/core/coords';
-import { TILE_TEXELS, tileSampleDirection } from '../../src/core/tiles';
-import type { TileKey } from '../../src/core/tiles';
-import { DEG, PLANET_RADIUS } from '../../src/core/units';
-import type { Vec3d } from '../../src/core/vec3d';
-import { RIVER_SEGMENT_FIELDS } from '../../src/world/riverIndex';
-import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from '../../src/world/water/types';
+import { latLonToDirection } from '../src/core/coords';
+import { TILE_TEXELS, tileSampleDirection } from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
+import { DEG, PLANET_RADIUS } from '../src/core/units';
+import type { Vec3d } from '../src/core/vec3d';
+import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
 
 const R = PLANET_RADIUS;
 const F = RIVER_SEGMENT_FIELDS;
