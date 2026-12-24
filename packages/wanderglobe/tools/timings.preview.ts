@@ -16,7 +16,6 @@
  * main thread, not in a browser worker, and the GPU is Dawn's adapter, not the browser's.
  * Nothing is cached: every run generates.
  */
-import { riverTerrain } from '../src/world/water/worldRivers';
 import { linkSides, softHeight } from '../src/world/networks/sides';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { serialize } from 'node:v8';
@@ -63,6 +62,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { riverTerrain } from '../src/world/water/worldRivers';
 
 const env = process.env;
 

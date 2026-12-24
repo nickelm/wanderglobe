@@ -5,8 +5,6 @@
  * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
  * tool's switches; folding the two into one module is a follow-up.
  */
-import { keptGround } from './keptGround';
-import { riverTerrain } from '../src/world/water/worldRivers';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
@@ -46,9 +44,11 @@ import { applyPreset } from '../src/world/weather/presets';
 import type { WeatherPreset } from '../src/world/weather/presets';
 import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
+import { riverTerrain } from '../src/world/water/worldRivers';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { previewWorld } from './previewWorld';
 import { tileTuningFromEnv } from './tileTuning';
+import { keptGround } from './keptGround';
 
 export interface BenchScene {
   scene: WorldScene;

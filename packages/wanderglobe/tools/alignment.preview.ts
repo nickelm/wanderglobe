@@ -21,8 +21,6 @@
  * with the render detail, D-667's variant; 0, the default, without it, D-669), ROUTER_LEVEL5=1 (the roads route over the level-5
  * relief, as generator 32 did, WP-2.112).
  */
-import { keptGround } from './keptGround';
-import { riverTerrain } from '../src/world/water/worldRivers';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
@@ -79,7 +77,9 @@ import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { riverTerrain } from '../src/world/water/worldRivers';
 import { tileTuningFromEnv } from './tileTuning';
+import { keptGround } from './keptGround';
 
 const env = process.env;
 // WP-2.112's study (D-667): the roads' router ground.

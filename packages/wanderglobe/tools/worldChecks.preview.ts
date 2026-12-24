@@ -20,7 +20,7 @@ import { it } from 'vitest';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { RETAIN, terrainEditsFor, WONDER_SITE_RADIUS } from '../src/world/edits';
 import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../src/world/farmland';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { drawnTileOf } from '../src/world/networks/fineGround';
 import { sitedWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { globalMapSampler } from '../src/world/edits/samplers';
@@ -37,10 +37,12 @@ import {
 } from '../src/world/networks/worldChecks';
 import type { CheckRow } from '../src/world/networks/worldChecks';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { RiverIndex } from '../src/world/riverIndex';
+import type { RiverIndex } from '../src/world/riverIndex';
+import { riverTerrain } from '../src/world/water/worldRivers';
 import { buildWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
+import { keptGround } from './keptGround';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
@@ -76,39 +78,41 @@ it('runs the build’s cheap checks on the benchmark seeds', async () => {
           return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
         })()
       : null;
-    // The edits as the app builds them (src/app/main.ts, `editsOf`).
-    const t0 = performance.now();
-    const riverIndex = new RiverIndex(global.finish.rivers, {
-      height: global.height,
-      radius: R,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      channels: global.finish.channels,
+    const make = (index: RiverIndex, water: 'planned' | undefined) =>
+      new TileSynthesizer(global.grid, {
+        water,
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: R,
+        biome: global.finish.biome,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        height: global.height,
+        forest: global.finish.forest,
+        treeline: global.finish.treeline,
+        windEast: world.maps.windEast,
+        windNorth: world.maps.windNorth,
+        valleyFloor: global.finish.display.valleyFloor,
+        lithology: global.finish.lithology,
+        geology: global.geology,
+        province: global.finish.province,
+        basinCell: global.finish.drainage.basinCell,
+        basinLevel: global.finish.drainage.basinLevel,
+        index,
+      });
+    // The rivers the record's roads cross: the water plan's, or those of before it.
+    const { index: riverIndex, synth } = await riverTerrain(global, params, make, {
+      planned: (al.water ?? 0) > 0,
+      settlements: tileSettlements(built.graph.settlements),
+      ...keptGround(params.seed, global.n),
     });
+    // The edits as the app builds them (`openWorld`'s `editsOf`).
+    const t0 = performance.now();
     const records = tunnelRecords(al);
     const geology = global.geology ?? null;
     const corridors = alignmentCorridors(al, params.seed, geology, organicSwitchesFromEnv(env));
     const berms = bermsWanted(env.BERMS) ? alignmentBerms(al, corridors, geology).berms : null;
     // The terraces (WP-2.64b), as the app plans them; TERRACES=0 plans none.
     TERRACE_PLAN.enabled = env.TERRACES !== '0';
-    const synth = new TileSynthesizer(global.grid, {
-      seed: params.seed,
-      reliefScale: params.reliefScale,
-      radius: R,
-      biome: global.finish.biome,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      height: global.height,
-      forest: global.finish.forest,
-      treeline: global.finish.treeline,
-      windEast: world.maps.windEast,
-      windNorth: world.maps.windNorth,
-      valleyFloor: global.finish.display.valleyFloor,
-      lithology: global.finish.lithology,
-      geology: global.geology,
-      province: global.finish.province,
-      basinCell: global.finish.drainage.basinCell,
-      basinLevel: global.finish.drainage.basinLevel,
-      index: riverIndex,
-    });
     const wonders = sitedWonders(
       built.graph,
       R,
