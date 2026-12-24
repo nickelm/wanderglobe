@@ -126,7 +126,7 @@ describe('the operator', () => {
   });
   it('leaves the tunnel seams traced without the flights', () => {
     const got = editsExcerpt(edits, [], [], [tileForDirection(c, 6)]);
-    expect(got).toEqual({ corridors: [], mouths: [], bores: [], walls: [] });
+    expect(got).toEqual({ corridors: [], mouths: [], bores: [], walls: [], dams: [] });
   });
   it('fades out across the outer edge and leaves the ground beyond it', () => {
     for (let n = -150; n <= 150; n += 7) {
