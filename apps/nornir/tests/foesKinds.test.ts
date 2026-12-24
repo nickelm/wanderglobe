@@ -485,7 +485,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       'rovare.alv': ['oneHanded', 'none', 'leather'],
       'rovare.vatte': ['oneHanded', 'none', 'leather'],
       'rovare.troll': ['twoHanded', 'none', 'leather'],
-      barsark: ['oneHanded', 'shield', 'leather'],
+      barsark: ['oneHanded', 'oneHanded', 'leather'],
       draug: ['twoHanded', 'none', 'cloth'],
     };
     for (const k of humanoid)
@@ -547,7 +547,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
         count.set(key, (count.get(key) ?? 0) + 1);
       }
       expect(items.head).toBeUndefined();
-      expect(items.back).toMatchObject({ type: 'hideCloak' });
+      expect(items.cloak).toMatchObject({ type: 'hideCloak' });
     }
     const of = (key: string) => (count.get(key) ?? 0) / N;
     expect([...count.keys()].filter((k) => !/ (axe|sword|mace)$/.test(k))).toEqual([]);

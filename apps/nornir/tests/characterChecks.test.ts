@@ -122,7 +122,8 @@ describe('clothes', () => {
       o.key.includes('troll'),
     );
     expect(own.length).toBeGreaterThan(5);
-    const { outfits, poses } = checkClothes(assets, library, own, { most: 1, share: 1 / 8 });
+    // A fourth of the poses: an eighth is 14, and two or three hard ones among them tell nothing.
+    const { outfits, poses } = checkClothes(assets, library, own, { most: 1, share: 1 / 4 });
     expect(poses).toBeGreaterThan(60);
     // 0.0012 to 0.0036 m² of whatever lies beneath.
     for (const o of outfits) expect(o.mean, o.key).toBeLessThan(0.005);
