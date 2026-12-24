@@ -1,13 +1,14 @@
 /** Puts a beast's meshes together (P-056): the body all share, and one shape's head and coat. */
 import { mergeMeshes, subMesh } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
+import { CUT } from '../../../src/game/character/manifest';
 import { levelsOf } from '../simplify';
 import { SIZE } from '../texturesAtlas';
 import { layOut } from '../troll/atlas';
 import { bakeSheet, blank, bleed, put } from '../troll/bake';
 import type { Images, Spot } from '../troll/bake';
 import { skinOf, without } from '../troll/make';
-import { mix, smooth } from '../troll/sdf';
+import { clamp01, mix, smooth } from '../troll/sdf';
 import type { Form } from '../troll/sdf';
 import type { Stand } from '../troll/stand';
 import { Growth, unit } from '../troll/strand';
@@ -16,9 +17,10 @@ import { cloud } from '../troll/noise';
 import type { V3 } from '../vec';
 import { headSide } from './body';
 import type { BeastBody, Claw } from './body';
-import { lockPaint } from './coat';
+import { groundOf } from './coat';
 import { hide } from './hide';
 import type { HeadPaint } from './hide';
+import { stripAt } from './locks';
 
 /**
  * The image: the body's charts in the upper rows, below them a cell for each shape's head, two by
@@ -54,7 +56,7 @@ export interface BeastHead {
   eyes: (level: number) => MeshData;
 }
 
-const TRIANGLES = { body: [5200, 1900, 640], head: [3800, 1200, 380] } as const;
+const TRIANGLES = { body: [3900, 1700, 600], head: [3800, 1200, 380] } as const;
 
 export interface BeastPart {
   part: string;
@@ -131,10 +133,11 @@ export async function beastSet(
   );
   const images = blank(SIZE);
   if (paint) {
-    const painter = hide(body, head);
+    const painter = hide(body, head, groundOf([skin, skull]));
     bakeSheet(images, skinUv, forms, painter);
     bakeSheet(images, skullUv, forms, painter);
     strips(images);
+    tufts(images);
     bleed(images, 4);
   } else {
     images.mask.fill(128);
@@ -224,7 +227,6 @@ const RIM = 4;
 function strips(out: Images): void {
   const n = out.size;
   const all: [Patch, Stuff, number][] = [
-    [LOCK_PATCH, lockPaint, 240],
     [HORN_PATCH, horn, 240],
     [TOOTH_PATCH, tooth, 0],
     [EYE_PATCH, eye, 0],
@@ -241,8 +243,39 @@ function strips(out: Images): void {
         const nx = -relief * (at(x + 1, y).height - at(x - 1, y).height);
         const ny = relief * (at(x, y + 1).height - at(x, y - 1).height);
         const l = Math.hypot(nx, ny, 1);
-        const light = paint === lockPaint ? 0.74 + 0.26 * smooth(0, 0.5, (y - y0) / (y1 - y0)) : 1;
-        put(out, x, y, at(x, y), nx / l, ny / l, light);
+        put(out, x, y, at(x, y), nx / l, ny / l, 1);
       }
   }
 }
+
+/** Points of a texel, along each side, that say how much of it a tuft covers. */
+const FINE = 4;
+
+/** The tufts, with their alpha: each texel the mean of its points, and of those that are there. */
+function tufts(out: Images): void {
+  const n = out.size;
+  const [x0, y0, x1, y1] = LOCK_PATCH.map((v) => Math.round(v * n));
+  const alpha = new Uint8Array(n * n).fill(255);
+  const at = (x: number, y: number) =>
+    stripAt(clamp01((x - x0) / (x1 - x0)), clamp01((y - y0) / (y1 - y0)));
+  for (let y = y0 - RIM; y < Math.min(n, y1 + RIM); y++)
+    for (let x = x0 - RIM; x < x1 + RIM; x++) {
+      const spots = Array.from({ length: FINE * FINE }, (_, i) =>
+        at(x + ((i % FINE) + 0.5) / FINE, y + (Math.floor(i / FINE) + 0.5) / FINE),
+      );
+      const some = spots.filter((s) => s.there);
+      const of = some.length > 0 ? some : spots;
+      const mean = (k: 'tone' | 'g' | 'height') => of.reduce((s, p) => s + p[k], 0) / of.length;
+      const slope = (dx: number, dy: number) => {
+        const [a, b] = [at(x + 0.5 + dx, y + 0.5 + dy), at(x + 0.5 - dx, y + 0.5 - dy)];
+        return a.there && b.there ? (a.height - b.height) * TUFT_RELIEF : 0;
+      };
+      const [nx, ny] = [-slope(1, 0), slope(0, 1)];
+      const l = Math.hypot(nx, ny, 1);
+      const light = 0.8 + 0.2 * smooth(0, 0.4, (y - y0) / (y1 - y0));
+      put(out, x, y, { tone: mean('tone'), g: mean('g'), b: 0, height: 0 }, nx / l, ny / l, light);
+      alpha[y * n + x] = Math.round(255 * mix(CUT, 1, some.length / spots.length));
+    }
+  out.alpha = alpha;
+}
+const TUFT_RELIEF = 6;

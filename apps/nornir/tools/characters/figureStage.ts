@@ -3,6 +3,8 @@
  * dressed people, and the two hosts that draw them on Dawn, the engine's own `WorldScene` over
  * level ground and a plain scene with the proving ground's lights.
  */
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import {
   AgXToneMapping,
@@ -38,6 +40,7 @@ import {
   typicalLook,
 } from '../../src/game/character/appearance';
 import type { Appearance } from '../../src/game/character/appearance';
+import type { CharacterManifest, SkinnedMesh, TextureSet } from '../../src/game/character/manifest';
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import type { FigureShape } from '../../src/game/character/shapes';
@@ -63,9 +66,36 @@ import { loadForChecks, plainReader } from './checksLoad';
 
 export const SEED = 1983;
 
+const DRAFTS = join(import.meta.dirname, '../out/characters');
+
+/** With DRAFT=1 what `beasts.preview.ts` or `troll.preview.ts` made last, in the place of the committed. */
+async function readDrafted(path: string): Promise<ArrayBuffer> {
+  if (path.startsWith('draft/'))
+    return Uint8Array.from(await readFile(join(DRAFTS, path.slice(6)))).buffer;
+  const file = await plainReader.read(path);
+  if (path !== 'manifest.json') return file;
+  const m = JSON.parse(new TextDecoder().decode(file)) as CharacterManifest;
+  const made = JSON.parse(await readFile(join(DRAFTS, 'drafts.json'), 'utf8')) as {
+    skinned: SkinnedMesh[];
+    textures: TextureSet[];
+  };
+  const drafted = new Map(made.skinned.map((s) => [s.id, s]));
+  m.skinned = m.skinned.map((s) => {
+    const d = drafted.get(s.id);
+    return d ? { ...d, file: `draft.${d.frame}` } : s;
+  });
+  const files = made.skinned.map(({ frame }) => [`draft.${frame}`, `draft/draft-${frame}.glb`]);
+  m.files = { ...m.files, ...Object.fromEntries(files) };
+  m.textures = m.textures.map((t) => {
+    const d = made.textures.find((x) => x.id === t.id);
+    return d ? { ...d, mask: `draft/${d.mask}`, surface: `draft/${d.surface}` } : t;
+  });
+  return Uint8Array.from(new TextEncoder().encode(JSON.stringify(m))).buffer;
+}
+
 /** Decodes the pictures with sharp, in the worker's place. */
 const drawnReader: Reader = {
-  ...plainReader,
+  read: process.env.DRAFT === '1' ? readDrafted : plainReader.read,
   decode: (file, size) =>
     sharp(Buffer.from(file)).resize(size, size).ensureAlpha().raw().toBuffer(),
 };

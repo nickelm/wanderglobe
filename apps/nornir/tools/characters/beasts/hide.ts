@@ -6,6 +6,7 @@ import type { V3 } from '../vec';
 import type { BeastBody } from './body';
 import { unit } from '../troll/strand';
 import { comb } from './coat';
+import type { Ground } from './coat';
 
 /** What a shape's own head adds: how the fur lies there and what is bare or pale. */
 export type HeadPaint = (p: V3, n: V3, share: (name: string) => number, fur: Spot) => Spot;
@@ -13,6 +14,7 @@ export type HeadPaint = (p: V3, n: V3, share: (name: string) => number, fur: Spo
 export function hide(
   b: BeastBody,
   head: { at: V3; lie: (p: V3) => V3; paint: HeadPaint },
+  ground: Ground,
 ): Painter {
   const reach = b.shoulder[0];
   return (p, n, share) => {
@@ -34,17 +36,25 @@ export function hide(
     const { hair, lock } = comb(p, flow, 21, mix(1, 1.5, Math.max(paw, crown)));
     const deep = mix(1, 0.55, Math.max(paw, crown));
     let tone = 0.43 + 0.24 * (hair - 0.5) + deep * 0.2 * (lock - 0.5);
+    let height = deep * 0.004 * lock + 0.0016 * hair;
+    // Where the coat is long its tufts are painted as they lie over it; paws and face are short.
+    const face = crown * smooth(head.at[2] - 0.02, head.at[2] + 0.08, z);
+    const long = 1 - clamp01(Math.max(paw, face));
+    const tuft = long > 0 ? ground.at(p, n, flow, mix(1, 0.6, crown)) : null;
+    if (tuft) {
+      tone = mix(tone, tuft.tone - 0.03 + 0.16 * (hair - 0.5), long);
+      height = mix(height, 0.09 * tuft.height + 0.0012 * hair, long);
+    } else tone -= 0.05 * long;
     // ---- Its shades: dark in the limbs, light on the belly and where the sun bleaches the back ----
     const legs = share('leg') * smooth(b.hip[1] - 0.05, b.hip[1] - 0.5, y);
     const arms = out * smooth(b.shoulder[0], b.wrist[0], lx);
-    tone -= 0.12 * Math.max(legs, arms, paw);
+    tone -= Math.max(0.07 * Math.max(legs, arms), 0.1 * paw);
     const belly = smooth(0.2, 0.85, n[2]) * smooth(0.36, 0.12, lx) * share('trunk');
     const sun = smooth(0, 0.8, n[1]) * smooth(b.hip[1], b.neck[1], y);
     tone += 0.06 * belly + 0.05 * sun;
     // Of the pale fur nothing: the tufts have none, and on a black coat it would be spots.
     let g = 0;
     let bare = 0;
-    let height = deep * 0.004 * lock + 0.0016 * hair;
 
     // ---- Pads: a palm's looks down in the stand, and a sole ----
     const down = smooth(0.62, 0.9, -n[1]);

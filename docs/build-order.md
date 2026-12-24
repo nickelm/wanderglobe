@@ -3254,7 +3254,7 @@ Nornir, after WP-2.163 and ahead of WP-2.132 (D-1014; first ordered after it), o
 
 ### WP-2.164 Fighting with two weapons
 
-Nornir, after WP-2.161 (D-1028; Niklas, 2026-12-24). A weapon set `dual` made in the tools from the present clips and their mirror images: the stance, three blows (right, left, both), the crossed guard, drawing and sheathing both, on every people's rig, the troll's among them; the state machine, the figure and the trails follow the hand that strikes. The bärsärk bears two one-handed weapons; its shield bite goes, clip and rule, and a roar tells its rage ahead. _Files:_ `apps/nornir/tools/characters/authored*.ts`, `apps/nornir/src/game/animation/`, `src/game/foes/`, `src/app/character/figure.ts`, `src/app/proving/foeFigure.ts`.
+Nornir, after WP-2.161 (D-1028; Niklas, 2026-12-24). A weapon set `dual` made in the tools from the present clips and their mirror images: the stance, three blows (right, left, both), the crossed guard, drawing and sheathing both, on every people's rig, the troll's among them; the state machine and the figure follow the hand that strikes (the traces are WP-2.166). The bärsärk bears two one-handed weapons; its shield bite goes, clip and rule, and a roar tells its rage ahead. _Files:_ `apps/nornir/tools/characters/authored*.ts`, `apps/nornir/src/game/animation/`, `src/game/foes/`, `src/app/character/figure.ts`, `src/app/proving/foeFigure.ts`.
 
 **Done when:** the player with two one-handed weapons of any type strikes with both hands in turn; the held check keeps its bounds for both weapons and neither goes through the other; films of the set on each people; tests; `npm run check` passes.
 

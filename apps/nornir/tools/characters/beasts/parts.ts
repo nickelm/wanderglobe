@@ -48,7 +48,10 @@ export async function makeBeasts(
   const { frame } = shape;
   const meshes = parts.map((p) => ({
     id: `${p.part}.${frame}`,
-    levels: p.levels.map((m) => restand(m, stand, null)),
+    levels: p.levels.map((m) => {
+      const stood = restand(m, stand, null);
+      return /coat|ruff/.test(p.part) ? { ...stood, position: rounded(stood.position) } : stood;
+    }),
   }));
   const records = parts.map((p, i): SkinnedRecord => ({
     id: `${p.part}.${frame}`,
@@ -64,10 +67,22 @@ export async function makeBeasts(
   return { images, meshes, records };
 }
 
+/** Hair needs no tenth of a millimeter: a quarter of the coat's bytes. */
+const FINE = 1 / 1024;
+const rounded = (p: Float32Array) => p.map((v) => Math.round(v / FINE) * FINE);
+
 /** Writes the set's two images under a folder; gives their bytes. */
 export async function writeBeastImages(images: Images, folder: string): Promise<number> {
   return (
-    (await writeWebp(images.mask, join(folder, BEAST_TEXTURE.mask), 'painted')) +
+    (await writeWebp(withAlpha(images), join(folder, BEAST_TEXTURE.mask), 'painted')) +
     (await writeWebp(images.surface, join(folder, BEAST_TEXTURE.surface), 'relief'))
+  );
+}
+
+/** The mask with its alpha as a fourth channel. */
+function withAlpha({ mask, alpha }: Images): Uint8Array {
+  if (!alpha) return mask;
+  return Uint8Array.from({ length: alpha.length * 4 }, (_, i) =>
+    i % 4 === 3 ? alpha[i >> 2] : mask[(i >> 2) * 3 + (i % 4)],
   );
 }

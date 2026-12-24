@@ -19,6 +19,7 @@ import { provingFloor, sharedSurface } from '../src/app/proving/hero';
 import { dozenAsks, foesOf, ProvingFoes, spotOf, startFoes } from '../src/app/proving/provingFoes';
 import { ProvingWolves } from '../src/app/proving/provingWolves';
 import { asksFresh } from '../src/app/proving/session';
+import { SWIRL } from '../src/app/proving/shapeSwirl';
 import { Combat } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
 import { foeKind, FOES } from '../src/game/foes';
@@ -30,7 +31,7 @@ import {
   ProvingGround,
   provingObstacles,
 } from '../src/game/proving';
-import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
+import { bareSurface, loadForChecks, openForChecks } from '../tools/characters/checksLoad';
 
 const DT = 1 / 60;
 const PLAYER = 'player';
@@ -681,8 +682,11 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.tick();
       // Drawn with nothing of it to be seen, for its first frames only.
       expect(bear.dissolve).toBe(1);
+      // In the shadow pass too.
+      expect(bear.castShadows).toBe(true);
       p.run(0.2);
       expect(bear.object.visible).toBe(false);
+      expect(bear.castShadows).toBe(false);
       expect(twin.swirl.object.visible).toBe(false);
       expect(view.figure!.object.visible).toBe(true);
       expect(view.triangles).toBe(view.figure!.stats.triangles);
@@ -742,6 +746,61 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect(view.figure!.animator.state.base).toBe('dead');
       p.run(f.n.gone);
       expect(p.foes.entries.has(f.id)).toBe(false);
+    }, 60_000);
+
+    it('has a bear that roars, whichever frame the person has, with files that come as asked', async () => {
+      for (const frame of ['feminine', 'masculine'] as const) {
+        const own = await openForChecks();
+        const p = page(own.assets);
+        // Another one in its place until it has that frame, before its files are asked for.
+        const one = () => p.foes.rules.all.find((x) => !x.removed)!;
+        for (let i = 0; i < 40 && one()?.appearance!.body.frame !== frame; i++)
+          p.foes.put({ kind: 'barsark', count: 1 });
+        const f = one();
+        expect(f.appearance!.body.frame).toBe(frame);
+        await dressed(p);
+        const view = p.view(f) as FoeFigure;
+        await shaped(view);
+        for (const { animator } of [view.figure!, view.twin!.figure])
+          expect(animator.clips.get('frenzy.roar')?.name, frame).toBe('Rage_Roar');
+        // The person's clips stay on the person's own rig.
+        expect(own.files.has('clips.frenzy/feminine')).toBe(frame === 'feminine');
+        p.foes.clear();
+      }
+    }, 60_000);
+
+    it('lets the swirl settle where the change it was stirred for never comes', async () => {
+      const { p, f, view, twin } = await berserk();
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the swirl', () => twin.swirl.running, 6);
+      p.run(0.2);
+      expect(twin.blend).toBe(0);
+      p.strike(f, 999);
+      p.run(SWIRL.calms + 0.05);
+      expect(twin.swirl.running).toBe(false);
+      expect(twin.swirl.object.visible).toBe(false);
+      expect(twin.blend).toBe(0);
+      expect(view.figure!.object.visible).toBe(true);
+    }, 60_000);
+
+    it('gathers the dust again where it falls soon after the change, and none of it vanishes', async () => {
+      const { p, f, twin } = await berserk();
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the bear', () => twin.blend === 1, 8);
+      p.run(0.25);
+      const { swirl } = twin;
+      expect(swirl.time).toBeGreaterThan(SWIRL.thin);
+      p.strike(f, 999);
+      for (let i = 0, last = swirl.time; i < 2 / DT && swirl.running; i++) {
+        p.tick();
+        expect(Math.abs(swirl.time - last)).toBeLessThan(1.01 * SWIRL.back * DT);
+        last = swirl.time;
+        if (twin.blend > 0 && twin.blend < 1) expect(swirl.time).toBeLessThan(SWIRL.thin + 0.02);
+      }
+      expect(twin.blend).toBe(0);
+      expect(swirl.running).toBe(false);
     }, 60_000);
 
     it('rages as the person, faintly lit, while there is no bear to be had', async () => {

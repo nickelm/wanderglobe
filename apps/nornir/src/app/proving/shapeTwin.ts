@@ -10,13 +10,13 @@
  *   thins inside it in the second; going, the other way round. One of the two is always whole, so
  *   no body is ever seen through. The swirl (`shapeSwirl.ts`) covers it.
  * - **Drawn beforehand.** A mesh costs its first frame the most. The beast's is drawn for a frame
- *   with nothing of it to be seen, as soon as it is there and whenever its level of detail is
- *   another, and the swirl with it.
+ *   with nothing of it to be seen, its shadow included, as soon as it is there and whenever its
+ *   level of detail is another, and the swirl with it.
  */
 import type { Group, Matrix4 } from 'three/webgpu';
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
-import type { ActorDrive } from '../../game/animation';
+import type { ActorDrive, ClipRole } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import { shapeById } from '../../game/character/shapes';
 import type { FigureShape } from '../../game/character/shapes';
@@ -47,6 +47,8 @@ export class ShapeTwin {
     group: Group,
     shape: FigureShape,
     person: { appearance: Appearance; equipment: Equipment; stagger: number },
+    /** What the person plays beside its weapon's clips: the beast is not there before it can too. */
+    plays: readonly ClipRole[],
     /** Where the person is by then: called once, before the beast is first posed. */
     joins: (drive: ActorDrive) => void,
   ) {
@@ -57,7 +59,8 @@ export class ShapeTwin {
       person.appearance.height,
       beast.furs.find((f) => f.id === shape.fur) ?? beast.furs[0],
     );
-    this.figure.ready.then(
+    const clips = this.figure.clipKeys(plays).map((k) => assets.files.want(k));
+    Promise.all([this.figure.ready, ...clips]).then(
       () => {
         if (this.gone) return;
         joins(this.figure.drive);
@@ -88,6 +91,11 @@ export class ShapeTwin {
   /** Begins the swirl ahead of a change that is coming. */
   stir(): void {
     if (this.ready) this.swirl.start();
+  }
+
+  /** Lets a swirl that was stirred for a change that does not come settle at once. */
+  calm(): void {
+    if (this.goal === 0 && this.blend === 0) this.swirl.calm();
   }
 
   /**
@@ -124,8 +132,11 @@ export class ShapeTwin {
       this.warm = WARM;
     }
     f.object.visible = this.beast || this.warm > 0;
-    if (this.warm > 0) swirl.object.visible = true;
-    else swirl.object.visible = swirl.running;
+    if (this.warm > 0) {
+      swirl.object.visible = true;
+      // Into the shadow pass as well, where nothing of it is seen either.
+      f.castShadows = true;
+    } else swirl.object.visible = swirl.running;
   }
 
   /** Before each frame is drawn. */

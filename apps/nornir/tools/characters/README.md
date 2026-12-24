@@ -180,7 +180,7 @@ A person's blows do not fit a body with a belly in the way of the hands. The tro
 
 - **One fighter, not two arms.** The trunk turns for the hand that strikes, and that turn carries the other weapon back over its shoulder, from where the next blow comes. Blow 1 is the right hand's, 2 the left's, 3 both; after 1 always comes 2, after 2 either of the others.
 - **Which hand.** A clip's marks say it: `strikes` is `right`, `left` or `both`, and `second` is when the left hand lands, draws or puts away by itself. The figure's `impact` event carries the hand.
-- **Clear of each other.** In the guard and the roar the left weapon crosses outside the right one, 0.16 m further out on a person. `CHECKS=held HELD=axes,swords` measures both weapons in the body, the arm that does not hold them included, and against each other: how long they are in each other and how often one passes through the other. All were 0 on 2026-12-24.
+- **Clear of each other.** In the guard and the roar the left weapon crosses outside the right one, 0.2 m further out on a person. `CHECKS=held HELD=axes,swords` measures both weapons in the body, the arm that does not hold them included, and against each other: how long they are in each other and how often one passes through the other. On 2026-12-24 the longest graze was three frames, in the roar of an alv woman, and none went through the other, on every people and frame. The hand that rests is held out before the shoulder, not folded over it: the butt of its weapon would go into an arm as thick as the bear's.
 
 ## A foe's own clips
 

@@ -1,8 +1,6 @@
 /** What grows on the bear (P-056): its coat, the ruff and cheeks, its teeth and eyes, and its paint. */
 import { mergeMeshes } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
-import { grow } from '../troll/hair';
-import type { Lock } from '../troll/hair';
 import { clamp01, mix, smooth } from '../troll/sdf';
 import type { Form } from '../troll/sdf';
 import type { Stand } from '../troll/stand';
@@ -11,8 +9,10 @@ import { cross } from '../vec';
 import type { V3 } from '../vec';
 import { bearForms, bearMarks, lipLine } from './bear';
 import type { BeastBody } from './body';
-import { sow, TUFT_LEVELS, tuftTaper } from './coat';
+import { sow } from './coat';
 import type { HeadPaint } from './hide';
+import { layCards } from './locks';
+import type { Card, CardLevel } from './locks';
 import { EYE_PATCH, LOCK_PATCH, TOOTH_PATCH } from './make';
 import type { BeastHead } from './make';
 
@@ -40,7 +40,11 @@ export function bearHead(s: Stand, body: BeastBody): BeastHead {
   };
 }
 
-const COAT = { patch: LOCK_PATCH, levels: TUFT_LEVELS, soft: 0.75, taper: tuftTaper };
+const COAT: readonly CardLevel[] = [
+  { rings: 4, keep: 1, wide: 1, long: 1 },
+  { rings: 3, keep: 0.45, wide: 1.6, long: 1.15 },
+  { rings: 2, keep: 0.17, wide: 2.5, long: 1.35 },
+];
 /** Forms that a tuft lies over; the small ones of the face it would only stumble on. */
 const FACE = new Set(['mouth', 'nostril', 'earCup', 'socket', 'lid', 'sole']);
 
@@ -50,33 +54,37 @@ function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, lev
   const [, py] = b.hip;
   const [, ny] = b.neck;
   const [reach, end] = [b.shoulder[0], b.wrist[0]];
-  const locks = sow(skin, 0.078, 'bear/coat', (p, n) => {
+  const sy = b.shoulder[1];
+  const locks = sow(skin, 0.05, 'bear/coat', (p, n) => {
     const [x, y] = p;
     const lx = Math.abs(x);
     const side = Math.sign(x) || 1;
-    if (lx > reach + 0.05) {
+    // The flank is as far out as the shoulder, under it.
+    if (lx > reach + 0.05 && (y > sy - 0.2 || lx > reach + 0.16)) {
       // The arm hangs down: what is its underside in the stand is its inner side then.
       const t = (lx - reach) / (end - reach);
       if (t > 1.0 || n[1] < -0.75) return null;
       const elbow = Math.exp(-(((t - 0.62) / 0.22) ** 2));
       const behind = smooth(0.1, -0.6, n[2]);
       return {
-        keep: 0.4 + 0.6 * Math.max(elbow, behind, smooth(0.35, 0, t)),
-        long: 0.13 + 0.07 * elbow + 0.04 * behind - 0.03 * smooth(0.75, 1, t),
-        wide: 0.034,
+        keep: 0.6 + 0.4 * Math.max(elbow, behind, smooth(0.35, 0, t)),
+        long: 0.16 + 0.08 * elbow + 0.04 * behind - 0.05 * smooth(0.75, 1, t),
+        wide: 0.038,
+        short: true,
         lie: [side, 0, -0.35],
         lift: 0.12,
         hang: 0,
       };
     }
-    if (y < 0.24) return null;
+    if (y < 0.2) return null;
     if (y < py - 0.12) {
       const back = smooth(0.2, -0.6, n[2]);
       const outer = n[0] * side > 0 ? smooth(0.35, 0.8, Math.abs(n[0])) : 0;
       return {
-        keep: 0.2 + 0.7 * Math.max(back, outer),
-        long: 0.13 + 0.04 * back,
-        wide: 0.034,
+        keep: 0.75 + 0.25 * Math.max(back, outer),
+        long: 0.15 + 0.05 * smooth(0.2, 0.4, y),
+        wide: 0.038,
+        short: true,
         lie: [0, -1, -0.15],
         lift: 0.08,
       };
@@ -86,14 +94,14 @@ function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, lev
     const high = smooth(ny - 0.42, ny - 0.1, y);
     const belly = (1 - flank) * (1 - back);
     return {
-      keep: clamp01(0.3 + 0.5 * flank + 0.4 * back + 0.5 * high) * (1 - 0.5 * belly * (1 - high)),
-      long: 0.13 + 0.05 * flank + 0.05 * high * (1 - 0.4 * belly) + 0.03 * back,
-      wide: 0.036 + 0.007 * high,
+      keep: clamp01(0.55 + 0.4 * flank + 0.4 * back + 0.4 * high),
+      long: 0.17 + 0.05 * flank + 0.06 * high * (1 - 0.4 * belly) + 0.03 * back,
+      wide: 0.044 + 0.008 * high,
       lie: [0.25 * side * high, -1, -0.12 * (1 - belly)],
       lift: 0.08 + 0.06 * high,
     };
   });
-  return grow(s, forms, locks, level, 'bear/coat', COAT);
+  return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'bear/coat');
 }
 
 /** From the nose back over the face, and down where it comes to the cheeks and the neck. */
@@ -120,7 +128,7 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     const v = Math.sin(i * 12.9898) * 43758.5453;
     return v - Math.floor(v);
   };
-  const locks: Lock[] = sow(skull, 0.043, 'bear/ruff', (p) => {
+  const locks: Card[] = sow(skull, 0.036, 'bear/ruff', (p) => {
     const lx = Math.abs(p[0]);
     // How far behind the face, whose fur is short: the cheeks stand out, the crown lies flat.
     const top = smooth(hy - 0.02, hy + 0.1, p[1]);
@@ -133,14 +141,16 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     if (Math.hypot(lx - m.ear[0], p[1] - m.ear[1], p[2] - m.ear[2]) < 0.095) return null;
     return {
       keep: 0.5 + 0.5 * behind,
-      long: 0.075 + 0.095 * behind - 0.02 * top,
-      wide: 0.02 + 0.017 * behind,
+      long: 0.09 + 0.115 * behind - 0.05 * top,
+      wide: 0.028 + 0.018 * behind,
+      short: top > 0.3,
       lie: lie(p),
-      lift: mix(0.2 + 0.1 * behind, 0.04, top),
+      lift: mix(0.2 + 0.1 * behind, 0, top),
+      flat: top,
       hang: mix(0.35, 0.5, top),
     };
   });
-  const put = (from: V3, to: V3, lock: Omit<Lock, 'root'>) => {
+  const put = (from: V3, to: V3, lock: Omit<Card, 'root'>) => {
     // From the middle out to the skin along a ray.
     const d = unit(to);
     let [lo, hi] = [0, 0.6];
@@ -168,11 +178,13 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
       start: [0.7 * r * Math.cos(a), -0.15 + r * Math.sin(a), -0.75],
       fall: [0, -0.9, 0.1],
       length: 0.13 + 0.04 * rand(k++),
-      wide: 0.032,
+      wide: 0.04,
       off: 0.015 + 0.03 * rand(k++),
+      short: false,
+      roll: rand(k++) - 0.5,
     });
   }
-  return grow(s, forms, locks, level, 'bear/ruff', COAT);
+  return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'bear/ruff');
 }
 
 /** Two pairs of fangs and the small teeth between them. */

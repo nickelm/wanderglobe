@@ -33,6 +33,9 @@ export const SWIRL = {
   wide: 0.42,
   /** How fast it goes round (rad/s). */
   turn: 5,
+  /** Called off, it is gone so soon (s); wanted again while it thins, it draws in so many times as fast. */
+  calms: 0.25,
+  back: 3,
 } as const;
 
 /** The dust of a trodden path (sRGB). */
@@ -57,6 +60,11 @@ export class ShapeSwirl {
   readonly object = new Group();
   /** Since it began (s); at `SWIRL.lasts` it is over. */
   time: number = SWIRL.lasts;
+  /** It draws in again, to where it is thick, for another change. */
+  private returns = false;
+  /** Called off: how much of it is left, 0 to 1. */
+  private calming = false;
+  private left = 1;
   private readonly density = uniform(0);
   private readonly dust: InstancedMesh;
   private readonly tufts: InstancedMesh;
@@ -95,16 +103,34 @@ export class ShapeSwirl {
 
   /** Whether it hides enough for a body to change in it, or has done so already. */
   get covers(): boolean {
-    return this.time >= SWIRL.thick;
+    return !this.returns && this.time >= SWIRL.thick;
   }
 
+  /** From the beginning, or from where it is: nothing that is in the air vanishes at once. */
   start(): void {
-    this.time = 0;
+    this.calming = false;
+    if (this.running) this.returns = this.time > SWIRL.thick;
+    else {
+      this.time = 0;
+      this.left = 1;
+    }
+  }
+
+  /** Calls it off. */
+  calm(): void {
+    this.calming = this.running;
   }
 
   update(dt: number): void {
     if (!this.running) return;
-    this.time = Math.min(SWIRL.lasts, this.time + dt);
+    const { lasts, thick, back, calms } = SWIRL;
+    if (this.returns) {
+      this.time = Math.max(thick, this.time - back * dt);
+      this.returns = this.time > thick;
+    } else this.time = Math.min(lasts, this.time + dt);
+    const by = dt / calms;
+    this.left = this.calming ? Math.max(0, this.left - by) : Math.min(1, this.left + by);
+    if (this.left === 0) this.time = lasts;
     this.lay();
     this.object.visible = this.running;
   }
@@ -144,11 +170,11 @@ export class ShapeSwirl {
       at.set(Math.cos(a) * out, Math.max(0.03, rise), Math.sin(a) * out);
       axis.set(Math.cos(i), 0.4, Math.sin(i)).normalize();
       spin.setFromAxisAngle(axis, 1.2 + 6 * t + i);
-      const k = (h / LOCK_FOR) * Math.min(1, 1.6 * puff(q));
+      const k = this.left * (h / LOCK_FOR) * Math.min(1, 1.6 * puff(q));
       this.tufts.setMatrixAt(i, m.compose(at, spin, size.setScalar(k)));
     }
     // Thick at the change, and thinning as it spreads.
-    this.density.value = SWIRL.dense * Math.min(1, 1.6 * puff(t));
+    this.density.value = this.left * SWIRL.dense * Math.min(1, 1.6 * puff(t));
     this.dust.instanceMatrix.needsUpdate = this.tufts.instanceMatrix.needsUpdate = true;
   }
 }

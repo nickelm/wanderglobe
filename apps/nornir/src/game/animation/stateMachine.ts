@@ -1570,7 +1570,7 @@ export class CharacterAnimator {
     }
     if (this.detail < 2) {
       const awake = (ACTS[state.base] || state.base === 'rise') && !this.asleep();
-      // With the rim in its teeth the head goes with the shield, and in a roar it is thrown back.
+      // In a roar the head is thrown back.
       const own = this.actionName === 'dance' || state.action === 'frenzy';
       const w = !awake || own ? 0 : state.action === 'attack' ? 0.5 : 1;
       // A body turned into its motion looks where it goes.

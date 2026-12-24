@@ -18,7 +18,7 @@ import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { EntitySkeleton } from '@nickelm/wanderglobe/render';
 import type { Entity, EntityLayer } from '@nickelm/wanderglobe/render';
 import { boneMatrix, CharacterAnimator, createDrive, fightRoles } from '../../game/animation';
-import type { ActorDrive, ClipSet, DriveEvent } from '../../game/animation';
+import type { ActorDrive, ClipRole, ClipSet, DriveEvent } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
 import type { BodyFrame } from '../../game/character/peoples';
@@ -374,6 +374,12 @@ export class CharacterFigure {
     return this.renew();
   }
 
+  /** The files with the clips it would play in these roles, in the body it is to be drawn in. */
+  clipKeys(roles: readonly ClipRole[]): string[] {
+    const { look } = this.wish();
+    return this.assets.clipKeys(look.body.frame, roles, this.movesOf(look));
+  }
+
   /** Puts the figure in the world. Not drawn until it is placed. */
   addTo(layer: EntityLayer, options: { range?: number } = {}): Entity {
     const { castShadows } = this;
@@ -554,11 +560,7 @@ export class CharacterFigure {
     if (!this.shown || this.gone) return;
     const { files } = this.assets;
     const { weaponClass, offHand } = this.drive;
-    const keys = this.assets.clipKeys(
-      this.frame,
-      fightRoles(weaponClass, offHand),
-      this.movesOf(this.wish().look),
-    );
+    const keys = this.clipKeys(fightRoles(weaponClass, offHand));
     for (const end of this.moves.splice(0)) end();
     for (const key of keys)
       if (!files.has(key))
