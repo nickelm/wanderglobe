@@ -2,7 +2,7 @@
  * The walkability field of a region of a world (WP-2.123): builds it with the app's own workers,
  * packs it and reads it back, holds it against the body's rules, seeks ways from villages to the
  * named peaks near them, walks the first with a body, times the way round what holds a body, and
- * draws the region. Env: `SEED` (1983), `PAIR` (which village and peak, 0 the highest peak and the village nearest it, or names: `Brostak>Mount Lan`; `towns` for the two most peopled places within 15 km of each other),
+ * draws the region. Env: `SEED` (1983), `PAIR` (which village and peak, 0 the highest peak and the village nearest it, or names: `Brostak>Mount Lan`), `AT` (x,y,z, a direction: the region about it and its two most peopled places instead),
  * `SIDE` (40000 m), `WORKERS` (3), `WAYS` (how many pairs are sought, 8), `DRAWN` (how many ways between places drawn at random, 4 to 10 km apart, 0), `FRESH=1` builds the field
  * although one is kept. Writes `tools/out/wp2123/`: `<seed>.json`, `<seed>-region.png`,
  * `<seed>-way.png` and the packed field.
@@ -44,11 +44,11 @@ import { nodeWalkWorkers } from './walkWorkers';
 
 const SEED = process.env.SEED ?? '1983';
 const SIDE = Number(process.env.SIDE ?? 40_000);
-const TOWNS = process.env.PAIR === 'towns';
+const AT = process.env.AT?.split(',').map(Number);
 const NAMED = process.env.PAIR?.includes('>') ? process.env.PAIR.split('>') : null;
 const OUT = join(import.meta.dirname, 'out/wp2123');
 /** What the files are called: a named pair's keep apart. */
-const TAG = TOWNS ? `${SEED}-towns` : NAMED ? `${SEED}-${NAMED[0]}` : SEED;
+const TAG = AT ? `${SEED}-at` : NAMED ? `${SEED}-${NAMED[0]}` : SEED;
 const num = (v: number, d = 1) => Number(v.toFixed(d));
 
 /** The game's numbers (Nornir's `movement.ts`, D-700): the field's limits and the body's. */
@@ -96,15 +96,7 @@ it('the walkability field', async () => {
   for (let i = 0; i < s.population.length; i++) {
     if (NAMED ? s.names[i] !== NAMED[0] : s.population[i]! < VILLAGE_MIN_POPULATION) continue;
     const from = new Vec3d(s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!);
-    // Two places: the peak's height stands for the smaller one's people.
-    for (let k = 0; TOWNS && k < s.population.length; k++) {
-      if (s.population[k]! >= s.population[i]! || s.population[k]! < 1000) continue;
-      const to = new Vec3d(s.points[k * 3]!, s.points[k * 3 + 1]!, s.points[k * 3 + 2]!);
-      const d = 2 * R * Math.asin(from.distanceTo(to) / 2);
-      if (d >= 4000 && d <= 15_000)
-        pairs.push({ from, to, d, h: s.population[k]!, name: `${s.names[i]} to ${s.names[k]}` });
-    }
-    for (const p of TOWNS ? [] : peaks) {
+    for (const p of AT ? [] : peaks) {
       if (NAMED && f.names[p] !== NAMED[1]) continue;
       const to = new Vec3d(
         f.anchor[p * 3]!,
@@ -122,10 +114,34 @@ it('the walkability field', async () => {
         });
     }
   }
+  let middle: Vec3d | null = null;
+  if (AT) {
+    // The two most peopled places within 9 km.
+    const list = (P: Float64Array) =>
+      Array.from(
+        { length: P.length / 3 },
+        (_, i) => new Vec3d(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]),
+      );
+    const near = (a: Vec3d, b: Vec3d, m: number) => a.distanceTo(b) * R < m;
+    middle = new Vec3d(AT[0], AT[1], AT[2]).normalize();
+    const at = middle;
+    const [from, to] = list(s.points)
+      .map((at, i) => ({ at, i }))
+      .filter((v) => near(v.at, at, 9000))
+      .sort((x, y) => s.population[y.i]! - s.population[x.i]!);
+    const d = from!.at.distanceTo(to!.at) * R;
+    pairs.push({
+      from: from!.at,
+      to: to!.at,
+      d,
+      h: 0,
+      name: `${s.names[from!.i]} to ${s.names[to!.i]}`,
+    });
+  }
   pairs.sort((a, b) => b.h - a.h || a.d - b.d);
-  const pair = pairs[NAMED ? 0 : Number(process.env.PAIR ?? 0)]!;
+  const pair = pairs[NAMED || AT ? 0 : Number(process.env.PAIR ?? 0)]!;
   say('pairs', pairs.length);
-  const center = new Vec3d().copy(pair.from).addScaled(pair.to, 1).normalize();
+  const center = middle ?? new Vec3d().copy(pair.from).addScaled(pair.to, 1).normalize();
   const opened = await w.open(center, (SIDE / 2) * 1.5);
   say('openS', lap());
   say('roads', { lines: opened.alignments?.count, edits: opened.edits.stack.operatorCount });
@@ -181,7 +197,6 @@ it('the walkability field', async () => {
   expect(Buffer.compare(again!.rise, field.rise)).toBe(0);
   const links = { tunnel: 0, bridge: 0, ford: 0 };
   for (const l of field.links) links[l.kind]++;
-  say('links', links);
 
   // The shares by class: the land, and what lies high.
   const F = new WalkField(field);
@@ -332,6 +347,39 @@ it('the walkability field', async () => {
     jobMs: Math.round(a.jobMs),
     gpuMs: Math.round(a.gpuMs),
   }));
+
+  // The links: whether a walker who does not swim goes from end to end, and by the link; and a body
+  // through the tunnels, whose floors are the ground's.
+  const over: Record<string, number> = {};
+  const count = (what: string) => (over[what] = (over[what] ?? 0) + 1);
+  for (const l of field.links.slice(0, 40)) {
+    const a = await findWalk(field, {
+      from: F.direction(l.a, new Vec3d()),
+      to: F.direction(l.b, new Vec3d()),
+      gait: { ...GAIT, swim: 0 },
+      runner,
+      host,
+    });
+    const middle = l.points.slice(3, 6).join();
+    const at3 = (i: number) => a.line.points.slice(i * 3, i * 3 + 3).join() === middle;
+    const by = a.found && a.line.heights.some((_, i) => at3(i));
+    count(`${l.kind} ${!a.found ? `no way (${a.reason})` : by ? 'taken' : 'gone round'}`);
+    if (l.kind !== 'tunnel') continue;
+    data.clear();
+    const Q = Array.from(
+      l.heights,
+      (_, i) => new Vec3d(l.points[i * 3], l.points[i * 3 + 1], l.points[i * 3 + 2]),
+    );
+    for (const p of Q) {
+      const [x, y] = F.frame.toPlane(p.x, p.y, p.z);
+      await need(x, y, x, y);
+    }
+    body.place(Q[0]!);
+    const ends = Q.slice(1).every((p) => walkTo(body, R, p, 200) < 0.5);
+    const off = Math.abs(body.height - l.heights[l.heights.length - 1]!);
+    count(ends && off < 2 ? 'tunnel walked by a body' : 'tunnel that held a body');
+  }
+  say('links', { ...links, ...over });
 
   // Ways between places drawn at random, on land a body stands on.
   const drawn = Number(process.env.DRAWN ?? 0);
