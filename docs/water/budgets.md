@@ -16,52 +16,56 @@ The checks look at the whole plan (every river, oxbow and delta arm), 2500 small
 
 ## The rules on seed 1983
 
-| Rule                                                                 | Found                                                   | Holds when   |
-| -------------------------------------------------------------------- | ------------------------------------------------------- | ------------ |
-| No water climbs along rivers, oxbows and arms                        | 0 of 461,298 segments (23,317 km)                       | 0            |
-| No gap along a line; tributaries end on their river's level          | 0; 0 of 342 junctions                                   | 0            |
-| No water climbs along the small streams, nor steps between them      | 0 of 96,051 segments; 0 of 2501 links                   | 0            |
-| Every stream ends in a stream, a river, a lake or the sea            | 0 of 2501 end nowhere                                   | 0            |
-| A stream ends on the level of the water it joins                     | 6 of 2501 (0.2%) end under it, by 3.3 m at most         | at most 1%   |
-| No water lies buried                                                 | 0 of 466 stations                                       | 0            |
-| No water floats by over 0.3 m within 10 m of its bank                | 3 of 466 stations (0.6%), all streams, by 2.5 m at most | at most 1%   |
-| Neighboring data tiles share their edge heights and lake levels      | 0 of 9252 samples differ                                | 0 m          |
-| Neighboring mesh tiles, levels 7 to 12, share edges and river levels | 0 of 31,200 samples differ                              | at most 1 mm |
+| Rule                                                                 | Found                                           | Holds when   |
+| -------------------------------------------------------------------- | ----------------------------------------------- | ------------ |
+| No water climbs along rivers, oxbows and arms                        | 0 of 458,742 segments (23,216 km)               | 0            |
+| No gap along a line; tributaries end on their river's level          | 0; 0 of 342 junctions                           | 0            |
+| No river drops more than 4 m at over 1 in 2 but by a waterfall       | 0                                               | 0            |
+| No water climbs along the small streams, nor steps between them      | 0 of 95,252 segments; 0 of 2421 links           | 0            |
+| Every stream ends in a stream, a river, a lake or the sea            | 0 of 2421 end nowhere                           | 0            |
+| A stream ends on the level of the water it joins                     | 6 of 2421 (0.2%) end under it, by 3.3 m at most | at most 1%   |
+| No water lies buried                                                 | 0 of 456 stations                               | 0            |
+| No water floats by over 0.3 m within 10 m of its bank                | 1 of 456 stations (0.2%), a stream, by 2.5 m    | at most 1%   |
+| A river left to a lake is under that lake's water                    | 0.9 of 199 km (0.5%) are not, in 30 regions     | at most 1%   |
+| Neighboring data tiles share their edge heights and lake levels      | 0 of 9252 samples differ                        | 0 m          |
+| Neighboring mesh tiles, levels 7 to 12, share edges and river levels | 0 of 29,640 samples differ                      | at most 1 mm |
 
 Counted, without a limit:
 
-- **Lines that cross.** Five rivers cross themselves, each a kink of two segments in a river 19 to 36 m wide. Rivers cross one another in 24 places: most just above their junction or in a lake, six where two mountain rivers share a valley (−13.0, 153.5). Delta arms cross the arms or the course of another river in 37.
-- **Perched water.** At 33% of the stream stations and one of 130 river stations the ground 40 m past a bank lies more than 0.3 m under the water. Part of this is real: streams run along slopes, and fans stand over their plain. The rest is the next entry.
-- **Raised ground.** At 14% of the stream stations and 4% of the river stations the tile kernel raised the ground by more than 5 m to carry the water. The plan reads the bare ground every 384 m (`DRAWN_GROUND`, level 3) and the tiles draw it every 48 m, so a level set by the one can stand over the other. At the streams the finer ground lies 1.2 m under the plan's in the median and 17 m at the tenth percentile, most in glacial and steep country. A plan that reads level 4 would halve the step for four times the tiles; the share is a measure of what that would gain.
+- **Lines that cross.** Five rivers cross themselves, each a kink of two segments in a river 19 to 36 m wide. Rivers cross one another in 25 places: most just above their junction or in a lake, six where two mountain rivers share a valley (−13.0, 153.5). Delta arms cross the arms or the course of another river in 53.
+- **Steep streams.** 97 of 95,252 segments of the small streams drop more than 4 m at over 45°, by 96 m at most: brooks that come over the edge of a canyon or a trough. They are drawn as steep water and are no entries in the list of falls.
+- **Perched water.** At 29% of the stream stations and three of 120 river stations the ground 40 m past a bank lies more than 0.3 m under the water. Part of this is real: streams run along slopes, and fans stand over their plain. The rest is the next entry.
+- **Raised ground.** At 13% of the stream stations and 3% of the river stations the tile kernel raised the ground by more than 5 m to carry the water. The plan reads the bare ground every 384 m (`DRAWN_GROUND`, level 3) and the tiles draw it every 48 m, so a level set by the one can stand over the other. At the streams the finer ground lies 1.2 m under the plan's in the median and 17 m at the tenth percentile, most in glacial and steep country. A plan that reads level 4 would halve the step for four times the tiles; the share is a measure of what that would gain.
+- **Lakes against lakes.** In about 20 places two stored lakes touch at levels that differ by 18 to 127 m, and the terrain draws a wall of water between them, as it did before the stage. The lakes are the stored world's.
 
 ## The budget
 
-Measured on the cloud machine of this session (4 cores of a 2.1 GHz Xeon, tiles on the software GPU) while other work kept its load near 10. The regions' times are of the CPU's own work, so waiting for a core does not count, though a busy machine still slows it.
+Measured on the cloud machine of this session (4 cores of a 2.1 GHz Xeon, tiles on the software GPU) while other work kept its load near 5; the first runs of the night, at a load of 10 and before the plan was made faster, took up to three times as long. The regions' times are of the CPU's own work, so waiting for a core does not count, though a busy machine still slows it.
 
-Per region, a level-6 tile, once when the camera first comes near; medians of two runs of 18 regions, and the slowest region of both:
+Per region, a level-6 tile, once when the camera first comes near; medians of three runs of 18 regions, and the slowest region of all:
 
 | Work                                                        | Median        | Slowest | Budget (median) |
 | ----------------------------------------------------------- | ------------- | ------- | --------------- |
-| The links of its small streams, about 120                   | 188 to 193 ms | 545 ms  | 200 ms          |
-| Its block of reaches and forms for the tile kernel          | 9 to 14 ms    | 45 ms   | 15 ms           |
-| Its ponds, crater lakes and hot springs                     | 0.3 ms        | 216 ms  | 5 ms            |
-| The section lists of its 64 level-9 tiles                   | 10 to 14 ms   | 85 ms   | 25 ms           |
-| One data tile on the software GPU, by the clock (no budget) | 468 to 598 ms | 870 ms  |                 |
+| The links of its small streams, about 120                   | 52 to 60 ms   | 314 ms  | 200 ms          |
+| Its block of reaches and forms for the tile kernel          | 9 to 10 ms    | 32 ms   | 15 ms           |
+| Its ponds, crater lakes and hot springs                     | 0.2 ms        | 109 ms  | 5 ms            |
+| The section lists of its 64 level-9 tiles                   | 7 to 9 ms     | 49 ms   | 25 ms           |
+| One data tile on the software GPU, by the clock (no budget) | 206 to 228 ms | 424 ms  |                 |
 
-The streams are nearly all of it, a little over 1 ms a link. They are built the first time a tile asks for them and kept. On the thread that draws, a region's streams are a visible stall: build them in a worker, or a few links a frame ahead of the camera.
+The streams are nearly all of it. They are built the first time a tile asks for them and kept. The renderer builds them a few links at a time, at most 5 ms a frame (`TerrainRenderer.streamBudget`, D-1006); a tile whose streams are not ready is drawn a little later.
 
-Once per world, in `planWater` and the index over it, by the clock at a load of 10:
+Once per world, in `planWater` and the index over it, by the clock, through Vitest:
 
 | Stage                         | Time       |
 | ----------------------------- | ---------- |
-| Fields, reaches, valleys      | 0.9 s      |
-| Axes                          | 1.0 s      |
-| Planform (meander migration)  | 7.7 s      |
-| Surfaces, mouths, falls, dams | 7.5 s      |
-| Segments                      | 4.7 s      |
-| Bins                          | 0.3 s      |
-| Stream nodes                  | 3.5 s      |
-| Ponds and springs             | 0.9 s      |
-| **All**                       | **26.5 s** |
+| Fields, reaches, valleys      | 0.6 s      |
+| Axes                          | 0.8 s      |
+| Planform (meander migration)  | 6.2 s      |
+| Surfaces, mouths, falls, dams | 5.5 s      |
+| Segments                      | 1.5 s      |
+| Bins                          | 0.1 s      |
+| Stream nodes                  | 3.1 s      |
+| Ponds and springs             | 0.5 s      |
+| **All**                       | **18.3 s** |
 
-At a load of 4 the planform, the surfaces and the segments took 5.6, 4.3 and 3.0 s. The budget is 30 s on this machine under such load, off the thread that draws. The bare ground the plan reads (`drawnGround`) comes on top and depends on the GPU.
+The budget is 30 s on this machine. Bundled for the browser the same code takes 8 to 12 s of one core in Node, and 14 to 16 s in a Chromium worker while three other programs ran. It runs in a worker (D-1010): the page's own thread gives it 0.1 to 0.3 s to copy the request and about 30 ms to take the plan over. The bare ground the plan reads (`drawnGround`) comes on top and depends on the GPU: 40 s on the software GPU, unmeasured on a real one.

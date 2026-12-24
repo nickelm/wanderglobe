@@ -3084,7 +3084,7 @@ Nornir, after WP-2.132, on WP-2.126's combat and WP-2.127's packs (P-054, D-916)
 
 ### WP-2.162 The water stage: rivers, streams, lakes and coasts that carve
 
-Wanderglobe, built in one overnight session on 2026-12-23 from Niklas's brief, on `ccr-53dac411-bt2g4y`; it **awaits review**. The global drainage says where rivers run and how much water they carry; a new stage over it, `packages/wanderglobe/src/world/water/`, gives them their width, form, valley, banks, falls, mouths, lakes and dams (`packages/wanderglobe/docs/world-design.md`, _Water_; D-993 to D-1010). It takes in the scope of WP-2.65 (streams) and answers most of WP-2.106 (valleys and meanders by deformation). The contract, the graph and `GENERATOR_VERSION` do not move.
+Wanderglobe, built in one overnight session on 2026-12-23 from Niklas's brief, on `ccr-53dac411-bt2g4y`; it **awaits review**. The global drainage says where rivers run and how much water they carry; a new stage over it, `packages/wanderglobe/src/world/water/`, gives them their width, form, valley, banks, falls, mouths, lakes and dams (`packages/wanderglobe/docs/world-design.md`, _Water_; D-993 to D-1012). It takes in the scope of WP-2.65 (streams) and answers most of WP-2.106 (valleys and meanders by deformation). The contract, the graph and `GENERATOR_VERSION` do not move.
 
 1. Audit (`docs/water/audit.md`). 2. Hierarchy and width. 3. Valleys and banks. 4. Meanders. 5. Falls and rapids. 6. Mouths and fans. 7. Lakes and dams. 8. Water data for a renderer (`docs/water/water-data.md`). 9. The water's surface, behind a flag (`docs/water/water-surface.md`).
 
