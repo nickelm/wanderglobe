@@ -25,7 +25,8 @@
  * The wolves (WP-2.127): the panel's buttons start a pack of 2, 3 or 4 resting at the den north
  * of the ramps (× takes it away); walk within 18 m in its sight and it comes. Tab, a click or a
  * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
- * are refuges. R puts the packs back at the den with the character at the start.
+ * are refuges. R puts the packs back at the den with the character at the start. The J button
+ * starts a pack of three under a jättevarg (WP-2.161), which howls for it and holds back at first.
  *
  * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
  * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
@@ -36,13 +37,17 @@
  * refusals show; the game saves itself every 60 s of play, at the end of a fight survived and at
  * the fall, which closes the attempt; a load (or the page reopened, which resumes the newest open
  * attempt) puts back the place, heading, health, vigor and the pack at the den, and the wolves
- * take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt.
+ * take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt. The slot
+ * holds the character too: the people, looks and gear it was saved with come back, unless the
+ * creator has kept another since; the page never writes its character to what the creator keeps.
  *
  * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
  * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
- * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den;
- * `?fresh` begins a new attempt instead of resuming the last (so do `?at=` and `?wolves=`);
+ * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
+ * a `j` after the number (`?wolves=3j`) under a jättevarg;
+ * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=` and the
+ * wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume would undo);
  * `?timescale=k` runs the page's clock at k times real time (0 stops it);
  * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
  * tools a handle (`window.proving`).
@@ -77,7 +82,8 @@ import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
-import { ProvingWolves } from './provingWolves';
+import { packOf, ProvingWolves } from './provingWolves';
+import { playerOf, recordOf } from '../../game/character/player';
 import { fightState, SAVE_RULES } from '../../game/save';
 import { SaveStore } from '../saves';
 import { currentCharacter, recallCharacter, setCurrentCharacter } from '../character/current';
@@ -85,7 +91,7 @@ import { rigFor } from '../character/playerBody';
 import type { PlayerBody } from '../character/playerBody';
 import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
-import { ProvingSession } from './session';
+import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
 const HELP_KEYS =
   'W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities · Y emotes, sit · Z draw weapon';
@@ -266,15 +272,20 @@ async function start(): Promise<void> {
   };
   for (const n of [2, 3, 4])
     wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
+  wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.spawn(3, { leader: true }));
   wolfButton('×', 'No vargar', () => wolves.clear());
   panel.addRow(wolfRow);
-  // The character's buttons: the next people, clothes or weapon, on this page only.
+  // The character's buttons: the next people, clothes or weapon. The choice is saved with the
+  // attempt and not kept for other pages (the creator's character is).
   let arms = query.get('weapon');
   const complain = (e: unknown) => console.warn('No arms:', e);
   // `?weapon=` of the armory waits for the parts' catalog.
-  if (arms && (ARMORY as readonly string[]).includes(arms))
+  const asked = arms;
+  if (asked && (ARMORY as readonly string[]).includes(asked))
     void loadCharacterAssets().then(({ catalog }) => {
-      const c = armedWith(currentCharacter(), arms!, catalog);
+      // A button or a load since has its own.
+      if (arms !== asked) return;
+      const c = armedWith(currentCharacter(), asked, catalog);
       if (c) setCurrentCharacter(c);
     }, complain);
   const gearRow = document.createElement('div');
@@ -311,17 +322,21 @@ async function start(): Promise<void> {
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;
+  /** The character the creator kept, taken up, and when it was kept (wall s; null for none). */
+  let recalled: Promise<number | null> = Promise.resolve(null);
+  let keptAt: number | null = null;
   try {
     if (typeof indexedDB !== 'undefined') {
       const kept = new SaveStore(indexedDB);
       store = new ProvingSaves(kept);
-      void recallCharacter(kept);
+      recalled = withTimeout(recallCharacter(kept), STORE_TIMEOUT).catch(() => null);
     }
   } catch (err) {
     // A browser that bars IndexedDB outright (some private windows): the page plays without saves.
     console.warn('No IndexedDB:', err);
   }
-  const fresh = query.has('fresh') || query.has('at') || query.has('wolves');
+  // An address that names a place, a pack or a wardrobe is not undone by a resume.
+  const fresh = asksFresh(query);
   const say = (text: string, refusal: boolean) => {
     if (refusal) fight?.refuse(text);
     else notice(text, performance.now());
@@ -342,10 +357,21 @@ async function start(): Promise<void> {
           health: me.health,
           vigor: me.vigor,
           packs: wolves.rules.packs.map((k) => k.size),
+          // What is drawn, made in the creator or not.
+          character: recordOf(currentCharacter()),
         };
       },
       fight: () => fightState(fight!.combat, PLAYER, wolves.rules),
-      restore: (save) => {
+      characterKeptAt: () => keptAt,
+      restore: (save, notes) => {
+        // The character first: its body (the capsule, the speeds, the camera's rig) is fitted as
+        // it is set, before it is placed. It is not kept for other pages.
+        const record = save.game.character;
+        if (record) {
+          setCurrentCharacter(playerOf(record, notes));
+          // The Weapon button's round starts from the loaded gear.
+          arms = null;
+        }
         const p = save.proving;
         cameras.attach();
         input.rightButtonOnly = false;
@@ -409,12 +435,18 @@ async function start(): Promise<void> {
       if (!e.repeat) askSave();
     }
   });
-  void opening.open(fresh).then((text) => {
-    session = opening;
-    notice(text, performance.now());
-  });
-  const startPack = Number(query.get('wolves'));
-  if (startPack >= 2 && startPack <= 4) wolves.spawn(startPack);
+  // The kept character first, so that the resume knows which of the two is newer.
+  void recalled
+    .then((at) => {
+      keptAt = at;
+      return opening.open(fresh);
+    })
+    .then((text) => {
+      session = opening;
+      notice(text, performance.now());
+    });
+  const startPack = packOf(query.get('wolves'));
+  if (startPack) wolves.spawn(startPack.n, startPack);
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });

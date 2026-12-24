@@ -4,8 +4,9 @@
  * tests run it on fake-indexeddb as the page runs it on the browser's IndexedDB.
  *
  * - **An attempt** runs from a start to the player's fall (its failure). The page opened without
- *   `?at=` or `?fresh` resumes the newest attempt still open; otherwise, or when that attempt
- *   ended in a fall, the next attempt begins where the page puts the character. Reset (R) and
+ *   `?fresh`, a place, a pack or a wardrobe in its address (`asksFresh`) resumes the newest
+ *   attempt still open; otherwise, or when that attempt ended in a fall, the next attempt begins
+ *   where the page puts the character. Reset (R) and
  *   the rise after a fall begin the next attempt at the start.
  * - **Save** (the panel's button, Ctrl S) writes the attempt's slot, unless a fight refuses it;
  *   the refusal shows as the page's refusals do. The autosave writes it every 60 s of play, held
@@ -14,12 +15,23 @@
  * - **Load** (the panel's button) goes back to the newest save: the place, heading, health,
  *   vigor and packs it holds, with 60 s in which no wolf takes aggro. A slot that ended in a fall
  *   is not loaded: the reload cannot undo the defeat.
+ * - **The character** (P-051) is in the slot too (`game.character`), so Load and the resume
+ *   bring back the people, the looks and the gear the attempt was saved with. The newer of the
+ *   two wins: a character the creator kept after the slot was written stands, and the next save
+ *   writes it. A slot from before it held one leaves the character as it is.
  *
  * Every write and read goes through one queue, so a load after a save, or the failure's write
  * after an autosave, lands in order. A store that fails (IndexedDB missing, or refused in a
  * private window) leaves the page playable: the saves say they are unavailable and why.
  */
-import { fullVitals, newAttempt, SaveKeeper, SAVE_RULES } from '../../game/save';
+import type { CharacterRecord } from '../../game/character/record';
+import {
+  fullVitals,
+  GAME_STATE_VERSION,
+  newAttempt,
+  SaveKeeper,
+  SAVE_RULES,
+} from '../../game/save';
 import type { AttemptRecord, FightState, SaveWhy } from '../../game/save';
 import { SAVE_FORMAT } from '../saves';
 import { PROVING_PROFILE, PROVING_PLACE_VERSION, slotId, slotNumber } from './saves';
@@ -34,6 +46,8 @@ export interface ProvingSnapshot {
   health: number;
   vigor: number;
   packs: number[];
+  /** The player's character as drawn; absent, the slot holds none. */
+  character?: CharacterRecord;
 }
 
 /** What the session asks of the page. */
@@ -43,13 +57,30 @@ export interface ProvingHost {
   snapshot(): ProvingSnapshot;
   fight(): FightState;
   /**
-   * Puts the game as `save` has it: the character at its place and heading, health and vigor,
-   * the packs resting at the den, and the quiet (`SAVE_RULES.quiet` seconds) begun.
+   * Puts the game as `save` has it: its character (`game.character`, where it has one) at its
+   * place and heading, health and vigor, the packs resting at the den, and the quiet
+   * (`SAVE_RULES.quiet` seconds) begun. What the character's reading leaves out goes into
+   * `notes`, in words.
    */
-  restore(save: ProvingSave): void;
+  restore(save: ProvingSave, notes: string[]): void;
   /** Seconds since the Unix epoch. */
   wall(): number;
+  /**
+   * When the creator last kept a character (`rememberCharacter`), in seconds since the Unix
+   * epoch; null when it kept none. Without it the slot's character always wins.
+   */
+  characterKeptAt?(): number | null;
 }
+
+/**
+ * The keys of the page's address that begin a new attempt instead of resuming the last: `fresh`
+ * itself, a place (`at`), a pack (`wolves`) and a wardrobe (`people`, `frame`, `weapon`, `armor`),
+ * each of which a resume would undo.
+ */
+export const FRESH_KEYS = ['fresh', 'at', 'wolves', 'people', 'frame', 'weapon', 'armor'] as const;
+
+/** Whether the page's address asks for a new attempt. */
+export const asksFresh = (query: URLSearchParams): boolean => FRESH_KEYS.some((k) => query.has(k));
 
 /** What an action came to, in words for the page: a notice when it went, a refusal when not. */
 export interface SessionResult {
@@ -58,9 +89,9 @@ export interface SessionResult {
 }
 
 /** Gives up on a store that does not answer (a blocked open) after this long (ms). */
-const STORE_TIMEOUT = 5000;
+export const STORE_TIMEOUT = 5000;
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('the store did not answer')), ms);
     p.then(
@@ -77,6 +108,9 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** The notes of a read, in parentheses after the notice; nothing when there are none. */
+const said = (notes: readonly string[]) => (notes.length ? ` (${notes.join('; ')})` : '');
 
 export class ProvingSession {
   readonly keeper: SaveKeeper;
@@ -137,8 +171,9 @@ export class ProvingSession {
     for (const e of entries) this.highest = Math.max(this.highest, slotNumber(e.id) ?? 0);
     const newest = entries[0];
     if (!fresh && newest?.ok && newest.save.game.attempt?.outcome === 'open') {
-      this.restore(newest.save);
-      return `Attempt ${newest.save.game.attempt.number} resumed · the vargar are quiet for ${SAVE_RULES.quiet} s`;
+      const notes = [...newest.notes];
+      this.restore(newest.save, notes);
+      return `Attempt ${newest.save.game.attempt.number} resumed · the vargar are quiet for ${SAVE_RULES.quiet} s${said(notes)}`;
     }
     const why = !newest
       ? ''
@@ -181,13 +216,14 @@ export class ProvingSession {
       profile: PROVING_PROFILE,
       savedAt: wall,
       game: {
-        version: 1,
+        version: GAME_STATE_VERSION,
         vitals: {
           v: full.v,
           health: Math.max(0, Math.min(full.health, s.health)),
           vigor: Math.max(0, Math.min(full.vigor, s.vigor)),
         },
         attempt: { ...a },
+        ...(s.character ? { character: s.character } : {}),
       },
       proving: place,
     };
@@ -245,16 +281,26 @@ export class ProvingSession {
       (this.attempt.outcome === 'failed' && a.number === this.attempt.number)
     )
       return { ok: false, text: `Attempt ${a.number} ended in a fall; it cannot be loaded` };
-    this.restore(newest.save);
-    const notes = newest.notes.length ? ` (${newest.notes.join('; ')})` : '';
+    const notes = [...newest.notes];
+    this.restore(newest.save, notes);
     return {
       ok: true,
-      text: `Loaded attempt ${a.number} · the vargar are quiet for ${SAVE_RULES.quiet} s${notes}`,
+      text: `Loaded attempt ${a.number} · the vargar are quiet for ${SAVE_RULES.quiet} s${said(notes)}`,
     };
   }
 
-  private restore(save: ProvingSave): void {
-    this.host.restore(save);
+  /**
+   * Puts the game as `save` has it. Its character comes along unless the creator kept one after
+   * the slot was written: then that one stands, and the host is handed the save without its own.
+   */
+  private restore(save: ProvingSave, notes: string[]): void {
+    const kept = this.host.characterKeptAt?.() ?? null;
+    let s = save;
+    if (save.game.character && kept !== null && kept > save.savedAt) {
+      const { character: _older, ...game } = save.game;
+      s = { ...save, game };
+    }
+    this.host.restore(s, notes);
     this.keeper.resume(save.game.attempt!);
     this.highest = Math.max(this.highest, save.game.attempt!.number);
     this.savedAt = save.savedAt;

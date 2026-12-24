@@ -11,6 +11,10 @@
  * cues (`cue`): a bite's wind-up (with its duration, the telegraph), the bite, a hit taken, the
  * howl, fleeing and death. Once a dead wolf's figure has faded, `done` is true and the host
  * disposes it.
+ *
+ * A wolf that is not a varg (the jättevarg, WP-2.161) is the same figure with another look
+ * (`look`): larger, in a coat of its own. The figure scales itself inside its `root`, so what
+ * the host hangs from the root keeps its own size.
  */
 import type { Group } from 'three/webgpu';
 import type { RestActivity, WolfState } from '../../game/wolves';
@@ -35,9 +39,22 @@ export type WolfCue =
   | { type: 'flee' }
   | { type: 'death' };
 
+/** How a wolf's figure differs from a varg's: its size against it, and its coat's two colors. */
+export interface WolfLook {
+  /** The body against a varg's (1.9 m from nose to tail's tip). */
+  size: number;
+  /** The fur and its paler parts (sRGB hex); left out, the varg's grey. */
+  coat?: { main: number; light: number };
+}
+
+/** The jättevarg's coat: near black, with a cold grey where a varg is pale. */
+export const JATTEVARG_COAT = { main: 0x3a373b, light: 0x6c676a };
+
 export interface WolfView {
   /** Placed by the host at the feet, turned to the heading; the rings hang from it. */
   readonly root: Group;
+  /** Makes the figure a wolf of another look; called once, before the first `update`. */
+  look?(l: WolfLook): void;
   /** Advances the figure by `dt` seconds of the page, posed as `pose`. */
   update(pose: WolfPose, dt: number): void;
   cue(c: WolfCue): void;
