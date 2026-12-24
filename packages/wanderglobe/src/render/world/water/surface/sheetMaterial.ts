@@ -201,7 +201,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const waterAt = attribute('water', 'vec4') as V4;
   const flowAt = attribute('flow', 'vec4') as V4;
   const placeAt = attribute('place', 'vec4') as V4;
-  const tideAt = attribute('tide', 'vec3') as V3;
+  const tideAt = attribute('tide', 'vec4') as V4;
 
   const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
   m.name = 'water surface';
@@ -520,7 +520,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(0.45);
     const surf = max(line, left)
       .mul(sea.add(still.mul(0.3)))
+      .mul(clamp(tideAt.w, 0, 1))
       .mul(float(1).sub(smoothstep(0.05, 0.3, speed)))
+      // On a steep bed the line stays where the water is shallow.
+      .mul(float(1).sub(smoothstep(0.35, 0.9, depth)))
       .mul(clamp(wide.div(shorePixel).mul(1.5), 0, 1));
     const foam = clamp(max(white, surf), 0, 1).toVar();
     const foamColor = mix(

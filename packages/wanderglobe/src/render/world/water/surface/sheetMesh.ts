@@ -52,8 +52,11 @@ export const SHEET_ATTRIBUTES = {
   flow: 4,
   /** Meters along the face's axes modulo the period, and the place in the tile (0 to 1). */
   place: 4,
-  /** Half the tide's range here (m), the shore's shift per meter of tide, the share drawn. */
-  tide: 3,
+  /**
+   * Half the tide's range here (m), the shore's shift per meter of tide, the share drawn, and the
+   * share of the shore that is the open water's and not a channel's.
+   */
+  tide: 4,
 } as const;
 export type SheetAttribute = keyof typeof SHEET_ATTRIBUTES;
 
@@ -129,11 +132,13 @@ const wrap = (x: number) => ((x % SHEET.period) + SHEET.period) % SHEET.period;
 /**
  * The sheet over `cells`; null where the tile holds no water. `shown` is the height (m) the
  * terrain draws at each cell, water included: the sheet never lies under it where it is wet.
+ * `open` is `openShore`'s; without it all shores are open.
  */
 export function buildSheet(
   cells: WaterCells,
   radius: number,
   shown?: ArrayLike<number>,
+  open?: ArrayLike<number>,
 ): SheetMesh | null {
   const { key: k, size: n, stride: W } = cells;
   const count = W * W;
@@ -218,15 +223,15 @@ export function buildSheet(
       for (let a = 0; a <= step; a++) if (!(cells.depth[q + b * W + a]! > SHEET.deep)) return false;
     return true;
   };
-  const { open } = SHEET;
+  const { open: wide } = SHEET;
   const { border } = cells;
   const merged = new Uint8Array(count);
-  for (let y = 0; y < n; y += open)
-    for (let x = 0; x < n; x += open) {
+  for (let y = 0; y < n; y += wide)
+    for (let x = 0; x < n; x += wide) {
       const q = (y + border) * W + x + border;
-      if (!deep(q, open)) continue;
-      for (let b = 0; b < open; b++) merged.fill(1, q + b * W, q + b * W + open);
-      quad(q, open);
+      if (!deep(q, wide)) continue;
+      for (let b = 0; b < wide; b++) merged.fill(1, q + b * W, q + b * W + wide);
+      quad(q, wide);
     }
   for (let j = border - 1; j < border + n; j++)
     for (let i = border - 1; i < border + n; i++) if (!merged[j * W + i]) quad(j * W + i, 1);
@@ -336,8 +341,8 @@ export function buildSheet(
     const slope = far(q) ? 0 : Math.hypot(rise(e, w, 1), rise(u, s, W));
     const run = 1 / Math.max(slope, 1 / SHEET.flattest);
     attributes.tide.set(
-      [amplitude[q]!, run, shownShare(cells, i, j, sea[q]! + still[q]!, cell)],
-      3 * v,
+      [amplitude[q]!, run, shownShare(cells, i, j, sea[q]! + still[q]!, cell), open?.[q] ?? 1],
+      4 * v,
     );
   }
   return {
