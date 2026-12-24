@@ -176,24 +176,30 @@ describe('what is held', () => {
   }, 60_000);
 
   it('goes into nothing with a weapon in each hand, nor do the two go through each other', async () => {
-    for (const id of ['human', 'vatte', 'dvarg', 'troll'])
-      for (const weapons of ['axes', 'swords'] as const) {
-        const { depths, pairs } = await heldFound(assets, library, people(id), weapons);
+    // Axes have the heads that catch on each other: with them everybody, the narrow frames too.
+    for (const { id, frames } of PEOPLES)
+      for (const [weapons, frame] of [
+        ...frames.map((f) => ['axes', f] as const),
+        ['swords', frames[0]] as const,
+      ]) {
+        const found = await heldFound(assets, library, people(id), weapons, frame);
+        const { depths, pairs } = found;
+        const who = `${id} ${frame}, ${weapons}`;
         for (const r of depths) {
-          const what = `${id}, ${weapons}, ${r.hand}, ${r.doing}: ${r.bone}`;
+          const what = `${who}, ${r.hand}, ${r.doing}: ${r.bone}`;
           // 34 mm at the most as measured, in the thumb a troll draws past; nothing in the legs.
           expect(r.depth, what).toBeLessThan(0.045);
           expect(r.legs, what).toBeLessThan(0.025);
           expect(r.long, what).toBe(0);
         }
         for (const p of pairs) {
-          expect(p.passes, `${id}, ${weapons}, ${p.doing}, at ${p.passed} s`).toBe(0);
+          expect(p.passes, `${who}, ${p.doing}, at ${p.passed} s`).toBe(0);
           // A graze is a few frames; they were in each other for as long as a guard was held.
-          expect(p.stretch, `${id}, ${weapons}, ${p.doing}`).toBeLessThan(0.06);
+          expect(p.stretch, `${who}, ${p.doing}`).toBeLessThan(0.06);
         }
         expect(pairs.length).toBeGreaterThan(10);
       }
-  }, 60_000);
+  }, 120_000);
 
   it('is kept out of limbs as thick as the body, not as its skirts', () => {
     const limbs = (plan: ReturnType<CharacterAssets['wardrobe']['plan']>) =>

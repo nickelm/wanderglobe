@@ -464,7 +464,7 @@ export async function heldDepths(...of: Parameters<typeof heldFound>): Promise<H
   return (await heldFound(...of)).depths;
 }
 
-/** Every people's first frame with each kind of weapon, and with two alike. */
+/** Every people in each of its frames, with each kind of weapon and with two alike. */
 export async function allHeld(
   assets: CharacterAssets,
   library: MeshLibrary,
@@ -473,10 +473,11 @@ export async function allHeld(
 ): Promise<HeldFound> {
   const out: HeldFound = { depths: [], pairs: [] };
   for (const p of peoples)
-    for (const w of weapons) {
-      const { depths, pairs } = await heldFound(assets, library, p, w);
-      out.depths.push(...depths);
-      out.pairs.push(...pairs);
-    }
+    for (const frame of p.frames)
+      for (const w of weapons) {
+        const { depths, pairs } = await heldFound(assets, library, p, w, frame);
+        out.depths.push(...depths);
+        out.pairs.push(...pairs);
+      }
   return out;
 }

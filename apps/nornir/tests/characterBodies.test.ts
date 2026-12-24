@@ -14,7 +14,7 @@ import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import type { People } from '../src/game/character/peoples';
 import { shapeBody, shapeById } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
-import { heldDepths } from '../tools/characters/checksHeld';
+import { heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
 
@@ -79,6 +79,23 @@ describe('a bear on two legs', () => {
         expect(h.depth, what).toBeLessThan(most);
       }
   }, 120_000);
+
+  it('keeps two weapons out of its thick arms, as a bärsärk fights, and of each other', async () => {
+    for (const weapon of ['axes', 'swords'] as const) {
+      const { depths, pairs } = await heldFound(assets, library, bear, weapon);
+      for (const h of depths) {
+        const what = `${weapon}, ${h.hand}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
+        // It changes with them in its hands. Only one drawn to look at in the shape takes them from
+        // its hips, across a trunk twice as thick as what the clip was made on: 0.18 as measured.
+        const most = /draw|sheathe/.test(h.doing) ? 0.2 : 0.045;
+        expect(h.depth, what).toBeLessThan(most);
+      }
+      for (const p of pairs) {
+        expect(p.passes, `${weapon}, ${p.doing}`).toBe(0);
+        expect(p.stretch, `${weapon}, ${p.doing}`).toBeLessThan(0.06);
+      }
+    }
+  }, 60_000);
 
   it('stands on its feet with its eyes where its record has them', () => {
     const { actor, run } = body(bear);
