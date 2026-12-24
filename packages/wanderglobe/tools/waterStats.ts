@@ -6,6 +6,15 @@
 import { Vec3d } from '../src/core/vec3d';
 import { hashString64 } from '../src/core/rng';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { neighbors8 } from '../src/world/drainage';
+import { cellArea } from '../src/world/water/fields';
+import {
+  CHANNEL_TYPE_NAMES,
+  channelTypeOf,
+  EX,
+  EX_FLAGS,
+  EXTRA_FIELDS,
+} from '../src/world/water/types';
 import type { WaterWorld } from './waterWorld';
 
 const F = RIVER_SEGMENT_FIELDS;
@@ -282,3 +291,281 @@ export async function bankStats(w: WaterWorld, st: readonly Station[]): Promise<
     perched: perched / Math.max(1, st.length),
   };
 }
+
+/** What the water of a world makes, counted by kind and cause; zeros for a world before it. */
+export interface WaterCounts {
+  waterfalls: {
+    caprock: number;
+    fault: number;
+    hanging: number;
+    medianDrop: number;
+    tallest: number;
+  };
+  /** Runs of rapids and their length (km). */
+  rapids: { runs: number; km: number };
+  deltas: { "bird's-foot": number; lobed: number; cuspate: number; tidal: number };
+  estuaries: { 'drowned valley': number; tidal: number };
+  fans: { rivers: number; streams: number };
+  oxbows: number;
+  /** Joined lake cells of the drainage: all, those over 100 km², and the largest (km²). */
+  lakes: { all: number; large: number; largestKm2: number; km2: number };
+  craterLakes: number;
+  hotSprings: number;
+  dams: { landslide: number; moraine: number; built: number; beaverPer1000km: number };
+  /** The small streams: links, their length (km) and the share of it that is dry, from a sample. */
+  streams: { links: number; sampled: number; km: number; dry: number };
+}
+
+export function waterCounts(w: WaterWorld, sample = 3000): WaterCounts {
+  const out: WaterCounts = {
+    waterfalls: { caprock: 0, fault: 0, hanging: 0, medianDrop: 0, tallest: 0 },
+    rapids: { runs: 0, km: 0 },
+    deltas: { "bird's-foot": 0, lobed: 0, cuspate: 0, tidal: 0 },
+    estuaries: { 'drowned valley': 0, tidal: 0 },
+    fans: { rivers: 0, streams: 0 },
+    oxbows: w.index.oxbows.length - 1,
+    lakes: lakeCounts(w),
+    craterLakes: 0,
+    hotSprings: 0,
+    dams: { landslide: 0, moraine: 0, built: 0, beaverPer1000km: 0 },
+    streams: { links: 0, sampled: 0, km: 0, dry: 0 },
+  };
+  if (!w.water) return out;
+  const { plan, source, pools } = w.water;
+  const drops: number[] = [];
+  const count = (o: object, key: string | undefined) => {
+    const by = o as Record<string, number>;
+    if (key !== undefined && key in by) by[key]!++;
+  };
+  for (const f of plan.features) {
+    if (f.kind === 'waterfall') {
+      count(out.waterfalls, f.cause);
+      drops.push(f.size);
+    } else if (f.kind === 'rapid') {
+      out.rapids.runs++;
+      out.rapids.km += (f.length ?? 0) / 1000;
+    } else if (f.kind === 'delta') count(out.deltas, f.form);
+    else if (f.kind === 'estuary') count(out.estuaries, f.form);
+    else if (f.kind === 'fan') out.fans.rivers++;
+    else if (f.kind === 'dam') count(out.dams, f.form);
+  }
+  if (drops.length > 0) {
+    drops.sort((a, b) => a - b);
+    out.waterfalls.medianDrop = drops[drops.length >> 1]!;
+    out.waterfalls.tallest = drops[drops.length - 1]!;
+  }
+  for (const f of pools?.features ?? []) {
+    if (f.kind === 'crater-lake') out.craterLakes++;
+    if (f.kind === 'hot-spring') out.hotSprings++;
+  }
+  const { streams } = source;
+  if (!streams) return out;
+  out.fans.streams = streams.fans.length;
+  const cells: number[] = [];
+  streams.holds.forEach((h, c) => {
+    if (h) cells.push(c);
+  });
+  out.streams.links = cells.length;
+  const step = Math.max(1, cells.length / sample);
+  const R = w.params.radius;
+  let km = 0;
+  let dry = 0;
+  let beavers = 0;
+  for (let i = 0; i < cells.length; i += step) {
+    const c = cells[Math.floor(i)]!;
+    const [from, to] = streams.link(c);
+    out.streams.sampled++;
+    beavers += streams.dams.get(c)?.length ?? 0;
+    const d = plan.pool.all.data;
+    for (let s = from; s < to; s++) {
+      const o = s * F;
+      const l =
+        (Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!) * R) / 1000;
+      km += l;
+      if ((plan.pool.extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.dry) !== 0) dry += l;
+    }
+  }
+  out.streams.km = (km * cells.length) / Math.max(1, out.streams.sampled);
+  out.streams.dry = dry / Math.max(1e-9, km);
+  out.dams.beaverPer1000km = (1000 * beavers) / Math.max(1e-9, km);
+  return out;
+}
+
+/** The lakes of the global drainage: joined cells with water over them. */
+function lakeCounts(w: WaterWorld): WaterCounts['lakes'] {
+  const { n } = w.global;
+  const { lakeDepth } = w.global.finish.drainage;
+  const seen = new Uint8Array(lakeDepth.length);
+  const nb = new Int32Array(8);
+  const out = { all: 0, large: 0, largestKm2: 0, km2: 0 };
+  for (let c = 0; c < lakeDepth.length; c++) {
+    if (!(lakeDepth[c]! > 0) || seen[c]) continue;
+    const stack = [c];
+    seen[c] = 1;
+    let area = 0;
+    while (stack.length > 0) {
+      const a = stack.pop()!;
+      const r = a % (n * n);
+      area += cellArea(n, r % n, Math.floor(r / n), w.params.radius) / 1e6;
+      neighbors8(n, a, nb);
+      for (const b of nb)
+        if (b >= 0 && lakeDepth[b]! > 0 && !seen[b]) {
+          seen[b] = 1;
+          stack.push(b);
+        }
+    }
+    out.all++;
+    if (area >= 100) out.large++;
+    out.km2 += area;
+    out.largestKm2 = Math.max(out.largestKm2, area);
+  }
+  return out;
+}
+
+export interface TypeWidths {
+  type: string;
+  km: number;
+  /** Tenth, half and nine tenths of the length are narrower than this, and the widest (m). */
+  p10: number;
+  p50: number;
+  p90: number;
+  max: number;
+}
+
+/** The rivers' widths by channel type; one row for all of them in a world before the water stage. */
+export function widthsByType(w: WaterWorld): TypeWidths[] {
+  const d = w.index.segments.data;
+  const extra = w.water?.plan.pool.extra;
+  const R = w.params.radius;
+  const by = new Map<string, [number, number][]>();
+  const end = w.index.oxbows[w.index.oxbows.length - 1] ?? w.index.segments.count;
+  const last = w.water ? w.water.plan.arms[w.water.plan.arms.length - 1]! : end;
+  for (let s = 0; s < last; s++) {
+    const o = s * F;
+    const name = extra
+      ? CHANNEL_TYPE_NAMES[channelTypeOf(extra[s * EXTRA_FIELDS + EX.type]!)]
+      : s < w.index.lines[w.index.lines.length - 1]!
+        ? 'river'
+        : 'oxbow';
+    let list = by.get(name);
+    if (!list) by.set(name, (list = []));
+    list.push([
+      0.5 * (d[o + 6]! + d[o + 7]!),
+      Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!) * R,
+    ]);
+  }
+  return [...by].map(([type, list]) => {
+    const [p10, p50, p90, max] = percentiles(list, [0.1, 0.5, 0.9, 1]) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    return { type, km: list.reduce((a, x) => a + x[1], 0) / 1000, p10, p50, p90, max };
+  });
+}
+
+/** What `water.preview.ts` measures of a world. */
+export interface WaterStats {
+  seed: string;
+  tag: string;
+  river_km: number;
+  width_m: Record<string, number>;
+  km_over: Record<string, number>;
+  sinuosity: { lowland: number[]; lowlandOutsideLakes: number[]; steep: number[] };
+  bends: { cv: number; count: number; medianHalfWavelengthWidths: number };
+  bank_height_m: { p10: number; p50: number; p90: number };
+  perched_share: number;
+  surface_rises: number;
+  junction_rises: number;
+  width_by_type: TypeWidths[];
+  counts: WaterCounts;
+}
+
+/** The statistics as Markdown tables. */
+export function waterTables(s: WaterStats): string {
+  const n = (x: number, digits = 0) =>
+    x.toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: x >= 10_000,
+    });
+  const c = s.counts;
+  const sum = (o: object) => Object.values(o).reduce((a: number, x: number) => a + x, 0);
+  const falls = c.waterfalls;
+  const table = (head: string[], rows: string[][]) => {
+    const wide = head.map((h, i) => Math.max(h.length, 3, ...rows.map((r) => r[i]!.length)));
+    const line = (r: string[]) => `| ${r.map((x, i) => x.padEnd(wide[i]!)).join(' | ')} |`;
+    return [line(head), `| ${wide.map((w) => '-'.repeat(w)).join(' | ')} |`, ...rows.map(line)];
+  };
+  const three = (v: readonly number[], digits: number) => v.map((x) => n(x, digits)).join(' / ');
+  return [
+    `Seed ${s.seed}, ${s.tag}: ${n(s.river_km)} km of rivers.`,
+    '',
+    ...table(
+      ['Measure', 'p10 / p50 / p90'],
+      [
+        [
+          'Bank height (m)',
+          three([s.bank_height_m.p10, s.bank_height_m.p50, s.bank_height_m.p90], 2),
+        ],
+        ['Sinuosity, lowland', three(s.sinuosity.lowland, 2)],
+        ['Sinuosity, lowland outside lakes', three(s.sinuosity.lowlandOutsideLakes, 2)],
+        ['Sinuosity, steep', three(s.sinuosity.steep, 2)],
+      ],
+    ),
+    '',
+    ...table(
+      ['Width (m) by length', ...Object.keys(s.width_m)],
+      [['All rivers', ...Object.values(s.width_m).map((x) => n(x, 1))]],
+    ),
+    '',
+    ...table(
+      ['Channel', 'km', 'p10 (m)', 'p50 (m)', 'p90 (m)', 'widest (m)'],
+      s.width_by_type.map((t) => [t.type, n(t.km), n(t.p10), n(t.p50), n(t.p90), n(t.max)]),
+    ),
+    '',
+    ...table(
+      ['Feature', 'Count', 'Of these'],
+      [
+        [
+          'Waterfalls',
+          n(falls.caprock + falls.fault + falls.hanging),
+          `caprock ${falls.caprock}, fault ${falls.fault}, hanging valley ${falls.hanging}; ` +
+            `median drop ${n(falls.medianDrop, 1)} m, tallest ${n(falls.tallest, 1)} m`,
+        ],
+        ['Rapids', n(c.rapids.runs), `${n(c.rapids.km)} km`],
+        ['Deltas', n(sum(c.deltas)), list(c.deltas)],
+        ['Estuaries', n(sum(c.estuaries)), list(c.estuaries)],
+        ['Fans', n(sum(c.fans)), list(c.fans)],
+        ['Oxbow lakes', n(c.oxbows), ''],
+        [
+          'Lakes',
+          n(c.lakes.all),
+          `${n(c.lakes.large)} over 100 km², the largest ${n(c.lakes.largestKm2)} km², ` +
+            `${n(c.lakes.km2)} km² in all`,
+        ],
+        ['Crater lakes', n(c.craterLakes), ''],
+        ['Hot springs', n(c.hotSprings), ''],
+        [
+          'Dams',
+          n(c.dams.landslide + c.dams.moraine + c.dams.built),
+          `landslide ${c.dams.landslide}, moraine ${c.dams.moraine}, built ${c.dams.built}; ` +
+            `beavers' ${n(c.dams.beaverPer1000km, 1)} per 1000 km of streams`,
+        ],
+        [
+          'Small streams',
+          n(c.streams.links),
+          `links; ${n(c.streams.km)} km, ${n(100 * c.streams.dry, 1)} % of it dry beds ` +
+            `(from ${n(c.streams.sampled)} links)`,
+        ],
+      ],
+    ),
+    '',
+  ].join('\n');
+}
+
+const list = (o: object): string =>
+  Object.entries(o)
+    .map(([k, v]) => `${k} ${v as number}`)
+    .join(', ');

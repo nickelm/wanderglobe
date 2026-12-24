@@ -28,6 +28,12 @@ export interface SectionSource {
   readonly segments: RiverSegments;
   readonly extra: Float32Array;
   forTile(k: TileKey, marginM: number, radius?: number): number[];
+  /**
+   * The segments [from, to) of the stream link that holds segment `id`, or null for a river's.
+   * Links stand in the pool in the order they were asked for, so a link's neighbor by id means
+   * nothing: only within this range do ids follow the water.
+   */
+  run?(id: number): readonly [number, number] | null;
 }
 
 export const CHANNEL_SECTION = {

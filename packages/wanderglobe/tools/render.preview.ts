@@ -270,6 +270,8 @@ import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import type { RiverIndex } from '../src/world/riverIndex';
+import { WATER_VERSION } from '../src/world/water/types';
+import { WaterIndex } from '../src/world/water/waterIndex';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
@@ -3145,6 +3147,11 @@ it('renders preview views', async () => {
   const alignments = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
     : null;
+  const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
+  if (alignments && (alignments.water ?? 0) !== rivers)
+    throw new Error(
+      `ALIGNMENTS crosses the rivers of water version ${alignments.water ?? 0}, and this draws ${rivers}: align again (tools/alignment.preview.ts)`,
+    );
   const infra = new InfraScene(built.graph, params.radius, alignments);
 
   if (map) {
@@ -3270,6 +3277,8 @@ it('renders preview views', async () => {
   scene.builds.budgetMs = 10_000;
   // PAGES=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   scene.terrain.usePages = process.env.PAGES !== '0';
+  // A still waits for every tile: no need to spread the streams over its frames.
+  scene.terrain.streamBudget = Infinity;
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
   // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.
@@ -3546,6 +3555,9 @@ it('renders preview views', async () => {
     n: global.n,
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
+    ...(riverIndex instanceof WaterIndex
+      ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
+      : {}),
     recordOf: recordsOf(infra.sites),
     roads: infra.roadLines,
   });

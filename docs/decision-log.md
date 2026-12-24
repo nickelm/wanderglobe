@@ -6643,3 +6643,19 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 ### D-1004 · 2026-12-23 · holds (awaits review) · Stored roads follow the water plan's version
 
 **Decision.** A world's stored alignments record the `WATER_VERSION` they crossed; another version aligns the roads again. Every world in a player's cache therefore aligns its roads once more on its next visit. **Rationale.** Rivers moved and widened, so old bridges would miss them.
+
+### D-1005 · 2026-12-23 · holds (awaits review) · Water data on demand, a tide and a foreshore
+
+**Decision.** `waterCells` gives a renderer or a game the water of any tile, on the CPU: surface, level, depth, flow, turbulence, turbidity, distance to the shore and kind (`docs/water/water-data.md`). Nothing is stored. The turbidity is a logarithm of the suspended sediment c in mg/l, `ln(1 + c/10) / ln(401)`, because the eye tells 10 from 50 mg/l better than 1,010 from 1,050. The tide has one phase per view from the moon and the sun, and a range per coast from the shelf's width and the coast's shape, 0.15 to 3.8 m on seed 1983. Gentle coasts get a flat between the tides of 1:40 (waves rule) to 1:150 (the tide rules). Steep coasts, skerries, reefs, towns, river banks and deltas keep their ground. **Rationale.** The plan already knows every value, so an array per tile is a few milliseconds of evaluation, against gigabytes for a stored world. **Cost.** The flat changes little of seed 1983, whose warm coasts are flatter than that already.
+
+### D-1006 · 2026-12-23 · holds (awaits review) · The budget for making water
+
+**Decision.** A region is a level-6 tile (12 km). Its water may take 250 ms of one CPU core in the median, 200 of them for its small streams, and a world's plan 30 s of one core. `docs/water/budgets.md` has the measurements and `tools/waterChecks.preview.ts` checks them. Streams exist from level 6 on. A frame spends at most 5 ms on them (`TerrainRenderer.streamBudget`), and a tile whose streams are not ready waits for a later frame while its parent stands in. **Rationale.** The brief asks for a budget and for nothing per frame. A region's streams took up to 0.5 s inside one frame before the split.
+
+### D-1007 · 2026-12-23 · holds (awaits review) · Houses keep out of streams, towns do not plan around them
+
+**Decision.** The settlement planner gets the small streams near a town (`SettlementInput.brooks`) and drops a building that would stand in one. Streets, plots and walls run over streams as before. **Rationale.** Nine of the 1,066 buildings of the first plans looked at stood in a stream. Laying a town out along its brook would change every plan, and roads would need culverts, which belong to a package of their own.
+
+### D-1008 · 2026-12-23 · holds (awaits review) · Two drawing faults are mended for every world, plan or not
+
+**Decision.** `?water=0` (`OpenWorldOptions.water: false`) opens a world with the rivers of before this session: their courses, widths and ground. Two repairs in `waterShading.ts` hold there too: lakes no longer fill with the sea's surf (D-1002), and still water no longer throws white glints over its whole surface at low angles. **Rationale.** Both were faults and not a look anyone chose. D-993's "every reader behaves as before" means the ground and the rivers, not these two.

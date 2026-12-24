@@ -16,6 +16,7 @@
  * main thread, not in a browser worker, and the GPU is Dawn's adapter, not the browser's.
  * Nothing is cached: every run generates.
  */
+import { riverTerrain } from '../src/world/water/worldRivers';
 import { linkSides, softHeight } from '../src/world/networks/sides';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { serialize } from 'node:v8';
@@ -87,32 +88,36 @@ async function timeBuild(
   ];
   if (align) {
     const R = params.radius;
-    const index = new RiverIndex(global.finish.rivers, {
-      height: global.height,
-      radius: R,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      channels: global.finish.channels,
+    const make = (index: RiverIndex, water: 'planned' | undefined) =>
+      new TileSynthesizer(global.grid, {
+        water,
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: R,
+        biome: global.finish.biome,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        height: global.height,
+        forest: global.finish.forest,
+        treeline: global.finish.treeline,
+        // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+        windEast: built.world.maps.windEast,
+        windNorth: built.world.maps.windNorth,
+        lithology: global.finish.lithology,
+        geology: global.geology,
+        province: global.finish.province,
+        basinCell: global.finish.drainage.basinCell,
+        basinLevel: global.finish.drainage.basinLevel,
+        index,
+        settlements,
+      });
+    // The rivers the app aligns its roads over; WATER=0 those of before the water plan.
+    const settlements = tileSettlements(built.graph.settlements);
+    t0 = performance.now();
+    const { index, synth } = await riverTerrain(global, params, make, {
+      planned: process.env.WATER !== '0',
+      settlements,
     });
-    const synth = new TileSynthesizer(global.grid, {
-      seed: params.seed,
-      reliefScale: params.reliefScale,
-      radius: R,
-      biome: global.finish.biome,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      height: global.height,
-      forest: global.finish.forest,
-      treeline: global.finish.treeline,
-      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-      windEast: built.world.maps.windEast,
-      windNorth: built.world.maps.windNorth,
-      lithology: global.finish.lithology,
-      geology: global.geology,
-      province: global.finish.province,
-      basinCell: global.finish.drainage.basinCell,
-      basinLevel: global.finish.drainage.basinLevel,
-      index,
-      settlements: tileSettlements(built.graph.settlements),
-    });
+    const waterMs = performance.now() - t0;
     const field = groundField(params.seed, R);
     let synthMs = 0;
     let groundSynthMs = 0;
@@ -172,10 +177,12 @@ async function timeBuild(
     phases.push({
       phase: 'Roads',
       stages: [
+        { stage: 'water plan and its drawn ground', ms: waterMs },
         { stage: 'level-5 tiles', ms: synthMs },
         { stage: 'data tiles: routing and profile', ms: groundSynthMs },
         { stage: 'routing (one core)', ms: total - synthMs - groundSynthMs },
       ],
+      totalMs: total + waterMs,
       note: 'inline on one core; the app runs a pool of workers',
     });
     if (env.SAVE) writeFileSync(env.SAVE, serialize(al));

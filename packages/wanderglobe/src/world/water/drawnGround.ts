@@ -40,16 +40,15 @@ export class DrawnGround {
   sampler(global: Ground): Ground {
     const n = TILE_TEXELS << DRAWN_GROUND.level;
     const per = 1 << DRAWN_GROUND.level;
-    const { unit } = DRAWN_GROUND;
-    const { tiles } = this;
     const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
     const uw: CubeFaceUv = { face: 0, u: 0, v: 0 };
     const w = new Vec3d();
     const texel = (face: number, i: number, j: number): number => {
       const x = Math.floor(i / TILE_TEXELS);
       const y = Math.floor(j / TILE_TEXELS);
-      const t = tiles[(face * per + y) * per + x];
-      if (t) return t[(j - y * TILE_TEXELS) * TILE_TEXELS + i - x * TILE_TEXELS]! * unit;
+      const t = this.tiles[(face * per + y) * per + x];
+      if (t)
+        return t[(j - y * TILE_TEXELS) * TILE_TEXELS + i - x * TILE_TEXELS]! * DRAWN_GROUND.unit;
       cubeFaceUvToDirection(face as CubeFace, (i + 0.5) / n, (j + 0.5) / n, w);
       return global(w);
     };
@@ -61,44 +60,46 @@ export class DrawnGround {
       const cj = Math.min(n - 1, Math.max(0, Math.floor(uw.v * n)));
       return texel(uw.face, ci, cj);
     };
+    const row = [0, 0, 0, 0];
     return (d) => {
       directionToCubeFace(d, uv);
       const { face } = uv;
       const fi = uv.u * n - 0.5;
       const fj = uv.v * n - 0.5;
-      const i0 = Math.floor(fi) - 1;
-      const j0 = Math.floor(fj) - 1;
-      const tx = fi - (i0 + 1);
-      const ty = fj - (j0 + 1);
-      if (i0 >= 0 && j0 >= 0) {
-        // Nearly always all sixteen texels lie in one tile.
-        const x = Math.floor(i0 / TILE_TEXELS);
-        const y = Math.floor(j0 / TILE_TEXELS);
-        const i = i0 - x * TILE_TEXELS;
-        const j = j0 - y * TILE_TEXELS;
-        const t = x < per && y < per ? tiles[(face * per + y) * per + x] : null;
-        if (t && i <= TILE_TEXELS - 4 && j <= TILE_TEXELS - 4) {
-          const o = j * TILE_TEXELS + i;
-          const row = (q: number) =>
-            catmullRom(t[q]! * unit, t[q + 1]! * unit, t[q + 2]! * unit, t[q + 3]! * unit, tx);
-          return catmullRom(
-            row(o),
-            row(o + TILE_TEXELS),
-            row(o + 2 * TILE_TEXELS),
-            row(o + 3 * TILE_TEXELS),
-            ty,
-          );
+      const i0 = Math.floor(fi);
+      const j0 = Math.floor(fj);
+      const tx = fi - i0;
+      const ty = fj - j0;
+      // Most often the four rows lie in one tile.
+      const x = Math.floor((i0 - 1) / TILE_TEXELS);
+      const y = Math.floor((j0 - 1) / TILE_TEXELS);
+      const i = i0 - 1 - x * TILE_TEXELS;
+      const j = j0 - 1 - y * TILE_TEXELS;
+      if (x >= 0 && y >= 0 && i + 3 < TILE_TEXELS && j + 3 < TILE_TEXELS) {
+        const t = this.tiles[(face * per + y) * per + x];
+        if (t) {
+          for (let b = 0; b < 4; b++) {
+            const o = (j + b) * TILE_TEXELS + i;
+            row[b] = catmullRom(
+              t[o]! * DRAWN_GROUND.unit,
+              t[o + 1]! * DRAWN_GROUND.unit,
+              t[o + 2]! * DRAWN_GROUND.unit,
+              t[o + 3]! * DRAWN_GROUND.unit,
+              tx,
+            );
+          }
+          return catmullRom(row[0]!, row[1]!, row[2]!, row[3]!, ty);
         }
       }
-      const row = (j: number) =>
-        catmullRom(
-          at(face, i0, j),
-          at(face, i0 + 1, j),
-          at(face, i0 + 2, j),
-          at(face, i0 + 3, j),
+      for (let b = 0; b < 4; b++)
+        row[b] = catmullRom(
+          at(face, i0 - 1, j0 - 1 + b),
+          at(face, i0, j0 - 1 + b),
+          at(face, i0 + 1, j0 - 1 + b),
+          at(face, i0 + 2, j0 - 1 + b),
           tx,
         );
-      return catmullRom(row(j0), row(j0 + 1), row(j0 + 2), row(j0 + 3), ty);
+      return catmullRom(row[0]!, row[1]!, row[2]!, row[3]!, ty);
     };
   }
 }

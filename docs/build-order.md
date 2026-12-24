@@ -3082,6 +3082,14 @@ Nornir, after WP-2.132, on WP-2.126's combat and WP-2.127's packs (P-054, D-916)
 
 **Done when:** each of the four fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
 
+### WP-2.162 The water stage: rivers, streams, lakes and coasts that carve
+
+Wanderglobe, built in one overnight session on 2026-12-23 from Niklas's brief, on `ccr-53dac411-bt2g4y`; it **awaits review**. The global drainage says where rivers run and how much water they carry; a new stage over it, `packages/wanderglobe/src/world/water/`, gives them their width, form, valley, banks, falls, mouths, lakes and dams (`packages/wanderglobe/docs/world-design.md`, _Water_; D-993 to D-1010). It takes in the scope of WP-2.65 (streams) and answers most of WP-2.106 (valleys and meanders by deformation). The contract, the graph and `GENERATOR_VERSION` do not move.
+
+1. Audit (`docs/water/audit.md`). 2. Hierarchy and width. 3. Valleys and banks. 4. Meanders. 5. Falls and rapids. 6. Mouths and fans. 7. Lakes and dams. 8. Water data for a renderer (`docs/water/water-data.md`). 9. The water's surface, behind a flag (`docs/water/water-surface.md`).
+
+**Done when:** the rules and the budget of `docs/water/budgets.md` hold on seed 1983; the shots of `docs/water/shots.json` before and after are in `docs/water/overnight-report.md`; Niklas has walked a river on the G14 (the load time, the plan's cost on a real GPU and the frame time near water are unmeasured) and signs off.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

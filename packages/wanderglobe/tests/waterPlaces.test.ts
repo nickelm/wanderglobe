@@ -1,3 +1,5 @@
+import { WATER_VERSION } from '../src/world/water/types';
+import { waterVersion } from '../src/world/water/worldRivers';
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { TerrainEdits } from '../src/world/edits';
@@ -82,5 +84,19 @@ describe('the water places', () => {
       { kind: 'kettle', point: [1, 0, 0], level: NaN, radius: 40 },
     ]);
     expect(list.map((p) => p.kind)).toEqual(['crater lake', 'hot spring']);
+  });
+});
+
+describe('what stored roads hold for', () => {
+  it('moves with the built dams and with nothing else', () => {
+    const dam = { at: { x: 0.6, y: 0, z: 0.8 }, height: 12 };
+    expect(waterVersion()).toBe(WATER_VERSION);
+    expect(waterVersion([])).toBe(WATER_VERSION);
+    const one = waterVersion([dam]);
+    expect(Math.floor(one)).toBe(WATER_VERSION);
+    expect(one).not.toBe(WATER_VERSION);
+    expect(waterVersion([{ ...dam, tag: 'a mill' }])).toBe(one);
+    expect(waterVersion([{ ...dam, height: 14 }])).not.toBe(one);
+    expect(waterVersion([dam, dam])).not.toBe(one);
   });
 });

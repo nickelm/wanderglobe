@@ -9,6 +9,7 @@ import type { TileSynthesizer } from '../gpu/tileSynth';
 import type { PlanetParams } from '../params';
 import { RiverIndex } from '../riverIndex';
 import { drawnGround } from './drawnGround';
+import type { BuiltDam } from './dams';
 import type { DrawnGround } from './drawnGround';
 import type { TileWater } from './tileWater';
 import { WATER_VERSION } from './types';
@@ -20,11 +21,23 @@ export interface WorldRivers {
   index: RiverIndex;
   /** The plan's reaches for the tile kernel (`TileSynthesizer`'s `water`); absent without a plan. */
   tiles?: TileWater;
-  /** What a stored record made against these rivers holds for: `WATER_VERSION`, 0 without a plan. */
+  /** What a stored record made against these rivers holds for: `waterVersion`, 0 without a plan. */
   version: number;
 }
 
 type WorldId = Pick<PlanetParams, 'seed' | 'radius'>;
+
+/**
+ * What a record made against the plan holds for: `WATER_VERSION`, plus a fraction told by the built
+ * dams, whose lakes and walls the roads must know.
+ */
+export function waterVersion(dams: readonly BuiltDam[] = []): number {
+  if (dams.length === 0) return WATER_VERSION;
+  let h = 2166136261;
+  for (const { at, height } of dams)
+    for (const v of [at.x, at.y, at.z, height]) h = Math.imul(h ^ Math.round(v * 1e6), 16777619);
+  return WATER_VERSION + (((h >>> 0) % 999_983) + 1) / 1e6;
+}
 
 export function worldRivers(
   global: GlobalWorld,
@@ -34,7 +47,7 @@ export function worldRivers(
 ): WorldRivers {
   if (planned) {
     const index = waterIndexOf(global, params, options);
-    return { index, tiles: index.tiles, version: WATER_VERSION };
+    return { index, tiles: index.tiles, version: waterVersion(options.dams) };
   }
   const f = global.finish;
   const index = new RiverIndex(f.rivers, {
@@ -100,5 +113,6 @@ export async function riverTerrain(
   const made = (await elsewhere?.(input, wanted)) ?? undefined;
   const water = new WaterIndex(input, wanted, made);
   synth.plan(water, water.tiles);
-  return { index: water, tiles: water.tiles, version: WATER_VERSION, water, synth, drawn };
+  const version = waterVersion(rest.dams);
+  return { index: water, tiles: water.tiles, version, water, synth, drawn };
 }

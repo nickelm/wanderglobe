@@ -209,6 +209,11 @@ export class RiverTables {
       let e = s;
       let width = Math.max(fineSrc[s * F + 6]!, fineSrc[s * F + 7]!);
       const sign = Math.sign(fineSrc[s * F + 6]!) || 1;
+      // Too narrow for the coarse lists, and no fine list asks for it: most of a plan's segments.
+      if (chord && !fineLists && Math.abs(width) < coarseMinWidth) {
+        s++;
+        continue;
+      }
       if (chord) {
         e = chordEnd(fineSrc, F, s, n, radius, chord);
         for (let k = s + 1; k <= e; k++)

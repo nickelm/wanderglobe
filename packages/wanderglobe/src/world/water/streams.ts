@@ -47,6 +47,8 @@ import { valleyOf } from './valley';
 import type { Valley } from './valley';
 
 export const STREAM_TUNING = {
+  /** The coarsest tiles that hold streams: at 48 m a sample a brook's valley still shows, at 96 not. */
+  level: 6,
   /** A stream from its spring to the river's bank is at least this long (m), or is none. */
   leastSpring: 520,
   /** Mean discharge (m³/s) at which a cell holds a stream, and how much it varies by place. */
@@ -140,6 +142,8 @@ export class StreamNetwork {
   private readonly area: Float32Array;
   /** Per built link: its first segment and the one after its last. */
   private readonly built = new Map<number, [number, number]>();
+  /** The links' ranges in the order they were built, so by id. */
+  private readonly ranges: [number, number][] = [];
   /** The fans streams have built at the foot of steep ground, and the links that run on them. */
   readonly fans: Fan[] = [];
   private readonly fanCells = new Set<number>();
@@ -253,7 +257,8 @@ export class StreamNetwork {
       if (!this.holds[c]) continue;
       this.nodeOf(c, node);
       let g = Math.max(0, this.ground(node));
-      if (beside[c]) g = this.inValleys(node, g, this.rivers.nearPoint(node, t.valley));
+      if (beside[c])
+        g = this.inValleys(node, g, this.ballsOf(this.rivers.nearPoint(node, t.valley), true));
       const own = g - this.cutAt(c);
       L[c] = Math.max(0, Math.min(L[c]!, own));
       const r = receiver[c]!;
@@ -322,14 +327,17 @@ export class StreamNetwork {
 
   /**
    * The ground (m) at `p`, `g` before any water, once the reaches `ids` have cut their valleys: the
-   * lowest of their sides there, as the tile kernel carves them (`tileWaterWgsl.ts`).
+   * lowest of their sides there, as the tile kernel carves them (`tileWaterWgsl.ts`), as far as it
+   * is under `need`.
    */
-  private inValleys(p: Readonly<Vec3d>, g: number, ids: readonly number[]): number {
+  private inValleys(p: Readonly<Vec3d>, g: number, { ids, ball }: Balls, need = Infinity): number {
     const d = this.pool.all.data;
     const e = this.pool.extra;
     const R = this.radius;
-    let least = g;
-    for (const s of ids) {
+    let least = Math.min(g, need);
+    for (let i = 0; i < ids.length; i++) {
+      if (outside(ball, i, p, 0)) continue;
+      const s = ids[i]!;
       const o = s * RIVER_SEGMENT_FIELDS;
       const x = s * EXTRA_FIELDS;
       if (d[o + 9]! >= least) continue;
@@ -383,6 +391,29 @@ export class StreamNetwork {
         Math.max(e[x + EX.floorA]!, e[x + EX.rightFloorA]!);
       return segmentDistance(d, s, p, this.radius) < margin + most;
     });
+  }
+
+  /** A ball round each of the segments `ids` with its channel, or as far as its valley reaches. */
+  private ballsOf(ids: readonly number[], valleys: boolean): Balls {
+    const d = this.pool.all.data;
+    const e = this.pool.extra;
+    const ball = new Float64Array(ids.length * 4);
+    ids.forEach((s, i) => {
+      const o = s * RIVER_SEGMENT_FIELDS;
+      const x = s * EXTRA_FIELDS;
+      let reach = 0.5 * Math.max(d[o + 6]!, d[o + 7]!) + 1;
+      if (valleys)
+        reach +=
+          Math.max(e[x + EX.floorA]!, e[x + EX.rightFloorA]!) +
+          valleyReach(e[x + EX.canyon]!, e[x + EX.trough]!);
+      let half = 0;
+      for (let k = 0; k < 3; k++) {
+        ball[i * 4 + k] = 0.5 * (d[o + k]! + d[o + 3 + k]!);
+        half += (0.5 * (d[o + 3 + k]! - d[o + k]!)) ** 2;
+      }
+      ball[i * 4 + 3] = Math.sqrt(half) + reach / this.radius;
+    });
+    return { ids, ball };
   }
 
   /** A fan stands where a stream's link runs on from steep ground over a hollow to flatter ground. */
@@ -486,7 +517,7 @@ export class StreamNetwork {
   }
 
   /** The dry flag's test: a desert bed without water of its own. */
-  private isWash(c: number): boolean {
+  isWash(c: number): boolean {
     return (
       this.fields.arid[c]! >= STREAM_TUNING.washArid && this.flow[c]! < STREAM_TUNING.washPerennial
     );
@@ -722,10 +753,24 @@ export class StreamNetwork {
     this.build(c, beside);
     const range: [number, number] = [from, this.pool.all.count];
     this.built.set(c, range);
+    if (range[1] > range[0]) this.ranges.push(range);
     this.stats.links++;
     this.stats.segments += range[1] - range[0];
     this.stats.ms += performance.now() - t0;
     return range;
+  }
+
+  /** The segments of the link that holds segment `id`; null for a river's. */
+  run(id: number): readonly [number, number] | null {
+    const { ranges } = this;
+    let a = 0;
+    let b = ranges.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (ranges[m]![1] <= id) a = m + 1;
+      else b = m;
+    }
+    return a < ranges.length && ranges[a]![0] <= id ? ranges[a]! : null;
   }
 
   /** The streams with the same receiver as `c` that carry more water, or as much by a lower cell. */
@@ -818,6 +863,8 @@ export class StreamNetwork {
         near.push(q);
         cutBy.push(q);
       }
+    const nearBy = this.ballsOf(near, false);
+    const cutters = this.ballsOf(cutBy, true);
     // What the link ends in, if that is a lake, a playa or the sea.
     const rest = !this.holds[r] && height[r]! <= 0 ? 0 : still;
     let was: Vec3d | null = null;
@@ -870,9 +917,10 @@ export class StreamNetwork {
       const cut = fan ? 0 : valley.incision + (cutTo - valley.incision) * s;
       let land = this.ground(p);
       const under = land < rest - t.drowned;
-      if (cutBy.length > 0) land = this.inValleys(p, land, cutBy);
-      const g = Math.max(0, land) - bank - cut;
       const chordLevel = first + (endLevel - first) * s;
+      const most = Math.min(level, chordLevel + 0.5 * cut);
+      if (cutBy.length > 0) land = this.inValleys(p, land, cutters, most + bank + cut + 1);
+      const g = Math.max(0, land) - bank - cut;
       let w = Math.min(level, Math.max(endLevel, Math.min(g, chordLevel + 0.5 * cut)));
       if (fan) w = Math.min(level, first + (endLevel - first) * fanFall(s));
       if (i === 0) w = first;
@@ -880,7 +928,7 @@ export class StreamNetwork {
       // A river or a greater stream met on the way is where the stream ends.
       let hit: RiverPoint | null = null;
       if (was && near.length > 0 && (i < n || !this.holds[r]))
-        hit = this.crossing(was, p, near) ?? this.touching(p, 0.5 * width, first, near);
+        hit = this.crossing(was, p, nearBy) ?? this.touching(p, 0.5 * width, first, nearBy);
       if (hit) {
         p.copy(hit.p);
         w = Math.min(level, hit.level);
@@ -954,7 +1002,7 @@ export class StreamNetwork {
   private crossing(
     a: Readonly<Vec3d>,
     b: Readonly<Vec3d>,
-    ids: readonly number[],
+    { ids, ball }: Balls,
   ): RiverPoint | null {
     const d = this.pool.all.data;
     // In the plane at a: the river's segments against the step.
@@ -970,7 +1018,10 @@ export class StreamNetwork {
     const by = py(b.x, b.y, b.z);
     let best = 2;
     let out: RiverPoint | null = null;
-    for (const s of ids) {
+    const step = b.distanceTo(a);
+    for (let i = 0; i < ids.length; i++) {
+      if (outside(ball, i, a, step)) continue;
+      const s = ids[i]!;
       const o = s * RIVER_SEGMENT_FIELDS;
       const cx = px(d[o]!, d[o + 1]!, d[o + 2]!);
       const cy = py(d[o]!, d[o + 1]!, d[o + 2]!);
@@ -1000,18 +1051,20 @@ export class StreamNetwork {
     p: Readonly<Vec3d>,
     half: number,
     level: number,
-    ids: readonly number[],
+    { ids, ball }: Balls,
   ): RiverPoint | null {
     const d = this.pool.all.data;
     const e = this.pool.extra;
     let best = STREAM_TUNING.touch;
     let at = -1;
-    for (const s of ids) {
+    for (let i = 0; i < ids.length; i++) {
+      if (outside(ball, i, p, (half + best) / this.radius)) continue;
+      const s = ids[i]!;
       const o = s * RIVER_SEGMENT_FIELDS;
-      if (d[o + 10]! > level || channelTypeOf(e[s * EXTRA_FIELDS + EX.type]!) === ChannelType.Oxbow)
-        continue;
+      if (d[o + 10]! > level) continue;
       const x = segmentDistance(d, s, p, this.radius) - half - 0.5 * d[o + 6]!;
-      if (x >= best) continue;
+      if (x >= best || channelTypeOf(e[s * EXTRA_FIELDS + EX.type]!) === ChannelType.Oxbow)
+        continue;
       best = x;
       at = s;
     }
@@ -1119,6 +1172,21 @@ export class StreamNetwork {
     }
     return out;
   }
+}
+
+/** Segments with a ball round each (its middle and radius, in planet radii), to pass most over. */
+interface Balls {
+  ids: readonly number[];
+  ball: Float64Array;
+}
+
+/** Whether `p` lies over `more` (planet radii) outside ball `i`. */
+function outside(ball: Float64Array, i: number, p: Readonly<Vec3d>, more: number): boolean {
+  const x = p.x - ball[i * 4]!;
+  const y = p.y - ball[i * 4 + 1]!;
+  const z = p.z - ball[i * 4 + 2]!;
+  const r = ball[i * 4 + 3]! + more;
+  return x * x + y * y + z * z > r * r;
 }
 
 /** A point on a river and its water's level there (m). */

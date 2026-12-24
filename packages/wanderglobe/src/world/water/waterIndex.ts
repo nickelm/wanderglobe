@@ -3,8 +3,10 @@
  * plans over rivers (roads, towns, the map) reads the global rivers from it as before. Its `source`
  * adds the small streams of the regions asked for, for the readers that shape or draw the ground.
  */
+import { tileForDirection } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
-import { RiverIndex } from '../riverIndex';
+import type { Vec3d } from '../../core/vec3d';
+import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
 import type { GlobalWorld } from '../globalPipeline';
 import type { PlanetParams } from '../params';
@@ -22,11 +24,12 @@ import { lakePlaces, oxbowPlaces, poolPlaces } from './places';
 import { WaterPools } from './pools';
 import { PoolSiter } from './poolSites';
 import type { KeepOut, PoolSites } from './poolSites';
-import { SegmentBins } from './segmentBins';
+import { segmentDistance, SegmentBins } from './segmentBins';
 import type { BinTables } from './segmentBins';
-import { StreamNetwork } from './streams';
+import { STREAM_TUNING, StreamNetwork } from './streams';
 import type { StreamState } from './streams';
 import { TileWater } from './tileWater';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 
 /** Rivers and streams together, by tile. Segment ids are the pool's. */
 export class WaterSource {
@@ -47,13 +50,40 @@ export class WaterSource {
   }
 
   /**
-   * Segments within `margin` m of tile `k`, sorted by id: the rivers' and, from level 5 down, the
-   * streams', whose own reach is at most `STREAM_TUNING.reach`.
+   * Segments within `margin` m of tile `k`: the rivers' by id and, from `STREAM_TUNING.level` down,
+   * the streams', whose own reach is at most `STREAM_TUNING.reach`, by cell. A stream's ids tell
+   * when it was asked for, so nothing may depend on their order.
    */
   forTile(k: TileKey, margin: number, _radius?: number): number[] {
     const rivers = this.bins.near(k, margin);
-    if (k.level < 5 || !this.streams) return rivers;
-    return rivers.concat(this.streams.near(k, margin).sort((a, b) => a - b));
+    if (k.level < STREAM_TUNING.level || !this.streams) return rivers;
+    return rivers.concat(this.streams.near(k, margin));
+  }
+
+  /**
+   * The streams' and washes' pieces within `reach` m of `p`, seven values each: the ends'
+   * directions and the width (m). For what keeps out of them, as houses do.
+   */
+  brooks(p: Readonly<Vec3d>, reach: number, radius: number): Float64Array {
+    const out: number[] = [];
+    const { streams } = this;
+    if (!streams) return new Float64Array(0);
+    for (const c of streams.cellsNear(tileForDirection(p, 12), reach)) {
+      const [from, to] = streams.link(c);
+      const { data } = this.segments;
+      for (let s = from; s < to; s++) {
+        const o = s * RIVER_SEGMENT_FIELDS;
+        if ((this.extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) !== 0) continue;
+        if (segmentDistance(data, s, p, radius) > reach) continue;
+        for (let q = 0; q < 6; q++) out.push(data[o + q]!);
+        out.push(Math.max(data[o + 6]!, data[o + 7]!));
+      }
+    }
+    return Float64Array.from(out);
+  }
+
+  run(id: number): readonly [number, number] | null {
+    return this.streams?.run(id) ?? null;
   }
 }
 

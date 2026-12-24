@@ -682,6 +682,11 @@ export class TerrainRenderer {
   private readonly pagedCache = new Map<string, boolean>();
   /** Tiles' geometric errors from their data (page summaries, or the CPU's for its meshes). */
   private readonly errors = new Map<string, number>();
+  /**
+   * How long a frame may build the water plan's streams for the tiles it asks for (ms, a tuning
+   * value); a headless render, which waits for every tile anyway, sets Infinity.
+   */
+  streamBudget = 5;
   /** The synthesis batch in flight. */
   private readonly inFlight = new Set<string>();
   private busy = false;
@@ -831,10 +836,14 @@ export class TerrainRenderer {
           (tileKeyString(a.key) < tileKeyString(b.key) ? -1 : 1),
       )
       .slice(0, BATCH);
+    // Over new land the plan's streams come first, a few milliseconds a frame: a tile that lacks
+    // some waits and is asked for again.
+    const until = performance.now() + this.streamBudget;
+    const ready = batch.filter((e) => w.synth.prepare(e.key, until));
     const pool = this.pool;
     const samplePool = this.samplePool;
     const requests: TileRequest[] = [];
-    for (const e of batch) {
+    for (const e of ready) {
       const page = e.page && pool ? (this.freePages.pop() ?? null) : null;
       const samples = e.samples && samplePool ? (this.freeSamples.pop() ?? null) : null;
       if (page === null && samples === null && !e.cpu) continue;
@@ -1584,9 +1593,9 @@ export class TerrainRenderer {
         lake: lakeDepth,
         river,
         riverReflect: riverCover.y,
-        riverBroken: reach ? reach.broken : riverCover.z,
         ...(reach
           ? {
+              riverBroken: reach.broken,
               channel: reach.channel,
               riverDepth: reach.depth,
               riverBed: reach.sedimentColor as unknown as typeof normal,
