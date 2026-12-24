@@ -35,8 +35,9 @@ export const MOUTH_TUNING = {
    * and at most this high (m). */
   apex: [0.45, 0.24, 0.08],
   apexHeight: 3,
-  /** Points of an arm stand this far apart (m). */
+  /** Points of an arm stand this far apart (m), and it is at least so long. */
   step: 90,
+  leastArm: 500,
   /** An estuary: its length per meter of tide (m), its greatest length and growth in width. */
   estuary: [2500, 9000] as [number, number],
   estuaryWiden: [1.8, 3.4] as [number, number],
@@ -218,7 +219,9 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
     const east = north.clone().cross(apex);
     const angle = (v: Vec3d) => Math.atan2(v.dot(east), v.dot(north));
     let base = angle(seaAt);
-    const first = angle(start);
+    // The river's own heading, within half a turn of the sea's.
+    const off = angle(start) - base;
+    const first = base + Math.atan2(Math.sin(off), Math.cos(off));
     const arms: Float64Array[] = [];
     let seq = 0;
 
@@ -391,16 +394,26 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
     }
     trunk.q = left;
     const queue: Plan[] = [trunk, ...plans];
+    const course = new Courses(apex, R);
+    course.add(L.subarray(Math.max(0, a - 80) * LP_FIELDS, (a + 1) * LP_FIELDS));
     let main: Float64Array | null = null;
     while (queue.length > 0 && arms.length < 14) {
-      const { line: drawn, split } = draw(queue.shift()!);
-      if (split && split.length > 500) queue.push(split);
-      const line = inSea(drawn);
-      if (!main) {
-        if (!line) return null;
-        main = line;
-      } else if (line) arms.push(line);
-      else continue;
+      const { line: drawn, split }: { line: Float64Array; split: Plan | null } = draw(
+        queue.shift()!,
+      );
+      // An arm that comes upon an older one ends in it; any other ends in the sea.
+      const met: Float64Array | null = main ? course.until(drawn) : drawn;
+      const line: Float64Array | null = met === drawn ? inSea(drawn) : met;
+      if (!line) {
+        if (!main) return null;
+        continue;
+      }
+      const end = line[line.length - LP_FIELDS + LP.station]!;
+      if (split && split.length > t.leastArm && split.station < end)
+        queue.push({ ...split, level: line[pointAt(line, split.station) * LP_FIELDS + LP.surf]! });
+      course.add(line);
+      if (!main) main = line;
+      else arms.push(line);
       strips(line, form, r, reach, forms, R);
     }
     if (form === 'cuspate') cape(main!, mouth, seaAt, r, forms, R);
@@ -434,6 +447,80 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
     if (made) return made;
   }
   return none;
+}
+
+/** The courses of a delta drawn so far, on the plane at its apex. */
+class Courses {
+  private readonly east: Vec3d;
+  private readonly north: Vec3d;
+  private readonly lines: { x: Float64Array; y: Float64Array; level: Float64Array }[] = [];
+
+  constructor(
+    apex: Readonly<Vec3d>,
+    private readonly radius: number,
+  ) {
+    this.north = tangent(apex);
+    this.east = this.north.clone().cross(apex);
+  }
+
+  private flat(L: Float64Array): { x: Float64Array; y: Float64Array; level: Float64Array } {
+    const n = L.length / LP_FIELDS;
+    const out = { x: new Float64Array(n), y: new Float64Array(n), level: new Float64Array(n) };
+    const p = new Vec3d();
+    for (let i = 0; i < n; i++) {
+      at(L, i, p);
+      out.x[i] = p.dot(this.east) * this.radius;
+      out.y[i] = p.dot(this.north) * this.radius;
+      out.level[i] = L[i * LP_FIELDS + LP.surf]!;
+    }
+    return out;
+  }
+
+  add(L: Float64Array): void {
+    this.lines.push(this.flat(L));
+  }
+
+  /**
+   * `L` as far as the first course it crosses, falling to that one's level; null where little of it
+   * is left or that one's water stands higher than it starts.
+   */
+  until(L: Float64Array): Float64Array | null {
+    const { x, y } = this.flat(L);
+    for (let i = 1; i + 1 < x.length; i++) {
+      const [ax, ay] = [x[i]!, y[i]!];
+      const [bx, by] = [x[i + 1]! - ax, y[i + 1]! - ay];
+      let t = Infinity;
+      let level = 0;
+      for (const o of this.lines)
+        for (let j = 0; j + 1 < o.x.length; j++) {
+          const [cx, cy] = [o.x[j]! - ax, o.y[j]! - ay];
+          const [dx, dy] = [o.x[j + 1]! - o.x[j]!, o.y[j + 1]! - o.y[j]!];
+          const den = bx * dy - by * dx;
+          if (den === 0) continue;
+          const here = (cx * dy - cy * dx) / den;
+          const there = (cx * by - cy * bx) / den;
+          if (here < 0 || here > 1 || there < 0 || there > 1 || here >= t) continue;
+          t = here;
+          level = o.level[j]! + (o.level[j + 1]! - o.level[j]!) * there;
+        }
+      if (t === Infinity) continue;
+      const first = L[LP.surf]!;
+      const from = L[LP.station]!;
+      const out = L.slice(0, (i + 2) * LP_FIELDS);
+      const o = (i + 1) * LP_FIELDS;
+      const p = between(at(L, i, new Vec3d()), at(L, i + 1, new Vec3d()), t);
+      out[o] = p.x;
+      out[o + 1] = p.y;
+      out[o + 2] = p.z;
+      const s = (out[o + LP.station] = out[o - LP_FIELDS + LP.station]! + t * Math.hypot(bx, by));
+      if (level > first || s - from < MOUTH_TUNING.leastArm) return null;
+      for (let q = 0; q < out.length; q += LP_FIELDS)
+        out[q + LP.surf] = out[q + LP.step] =
+          first + ((level - first) * (out[q + LP.station]! - from)) / (s - from);
+      return out;
+    }
+    return L;
+  }
 }
 
 /** Strips of land along an arm: wide where arms merge into a lobe, narrow on a bird's foot. */

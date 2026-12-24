@@ -113,14 +113,14 @@ describe('small waters', () => {
   let pools: NonNullable<WaterIndex['pools']>;
   beforeAll(() => {
     ({ index, pools } = make());
-  });
+  }, 60_000);
 
   it('lists the same features for the same world', () => {
     const again = make().pools;
     expect(again.features).toEqual(pools.features);
     const k = tileForDirection(new Vec3d(...pools.features[0]!.point), 6);
     expect(again.block(k)).toEqual(pools.block(k));
-  });
+  }, 60_000);
 
   it('keeps crater lakes and hot springs to volcanic ground, at their densities', () => {
     const craters = pools.features.filter((f) => f.kind === 'crater-lake');

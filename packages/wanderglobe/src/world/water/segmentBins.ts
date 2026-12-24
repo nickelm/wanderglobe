@@ -2,6 +2,8 @@
  * Which segments come near a tile: the segments of a pool binned by the level-6 tiles they pass
  * through, and a tile's bounding cap to test them against.
  */
+import { directionToCubeFace } from '../../core/coords';
+import type { CubeFaceUv } from '../../core/coords';
 import {
   neighborTile,
   tileForDirection,
@@ -16,6 +18,8 @@ import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
 
 export const BIN_LEVEL = 6;
+
+const UV: CubeFaceUv = { face: 0, u: 0, v: 0 };
 
 /** A tile's center and its bounding cap's angle, its border samples included. */
 export interface TileCap {
@@ -55,7 +59,10 @@ export function segmentDistance(
   const pz = c.z - az;
   const bb = bx * bx + by * by + bz * bz;
   const t = bb > 0 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / bb)) : 0;
-  return Math.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
+  const x = px - t * bx;
+  const y = py - t * by;
+  const z = pz - t * bz;
+  return Math.sqrt(x * x + y * y + z * z) * radius;
 }
 
 export class SegmentBins {
@@ -112,17 +119,36 @@ export class SegmentBins {
 
   /** Segments of the bins within `margin` m of a point: a superset, unsorted. */
   nearPoint(p: Readonly<Vec3d>, margin: number): number[] {
+    const out = new Set<number>();
+    this.around(p, margin, (s) => out.add(s));
+    return [...out];
+  }
+
+  /** Visits the segments within `margin` m of a point with their distances; one may come again. */
+  around(
+    p: Readonly<Vec3d>,
+    margin: number,
+    visit: (segment: number, distance: number) => void,
+  ): void {
     const tile = ((Math.PI / 2) * this.radius) / (1 << BIN_LEVEL);
     const home = tileForDirection(p, BIN_LEVEL);
-    const ring = Math.max(1, Math.ceil(margin / (0.7 * tile)));
-    const out = new Set<number>();
+    // Tiles the margin does not reach from where the point lies in its own: the least a tile
+    // measures anywhere on a face is 0.7 of its mean side.
+    const { u, v } = directionToCubeFace(p, UV);
+    const far = margin / (0.7 * tile);
+    const x = u * (1 << BIN_LEVEL) - home.x;
+    const y = v * (1 << BIN_LEVEL) - home.y;
     const F = this.segments.fields ?? RIVER_SEGMENT_FIELDS;
     const d = this.segments.data;
-    for (let dy = -ring; dy <= ring; dy++)
-      for (let dx = -ring; dx <= ring; dx++)
-        for (const s of this.bins.get(tileKeyString(neighborTile(home, dx, dy))) ?? [])
-          if (segmentDistance(d, s, p, this.radius, F) <= margin) out.add(s);
-    return [...out];
+    for (let dy = Math.floor(y - far); dy <= Math.floor(y + far); dy++)
+      for (let dx = Math.floor(x - far); dx <= Math.floor(x + far); dx++) {
+        const list = this.bins.get(tileKeyString(neighborTile(home, dx, dy)));
+        if (!list) continue;
+        for (const s of list) {
+          const off = segmentDistance(d, s, p, this.radius, F);
+          if (off <= margin) visit(s, off);
+        }
+      }
   }
 
   /** The bins a tile's square plus `margin` may touch. */

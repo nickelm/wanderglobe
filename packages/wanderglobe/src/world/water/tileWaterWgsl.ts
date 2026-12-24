@@ -57,16 +57,26 @@ fn waterBin(tile: Tile, sx: i32, sy: i32) -> vec3u {
   return vec3u(u32(segs[base + 1u + b]), u32(segs[base + 2u + b]), u32(segs[base]));
 }
 
-struct ReachAt { dist: f32, t: f32, left: f32 };
+// past: meters along the flow past the reach's lower end, or before its upper one (negative).
+struct ReachAt { dist: f32, t: f32, left: f32, past: f32 };
 
 fn reachAt(o: u32, d: vec3f) -> ReachAt {
   let a = vec3f(segs[o], segs[o + 1u], segs[o + 2u]);
   let b = vec3f(segs[o + 3u], segs[o + 4u], segs[o + 5u]);
   let ab = b - a;
-  let t = clamp(dot(d - a, ab) / max(dot(ab, ab), 1e-20), 0.0, 1.0);
+  let along = dot(d - a, ab) / max(dot(ab, ab), 1e-20);
+  let t = clamp(along, 0.0, 1.0);
   let v = d - (a + t * ab);
   // Left of the flow: the side cross(up, along) points to.
-  return ReachAt(length(v) * R, t, dot(v, cross(d, ab)));
+  return ReachAt(length(v) * R, t, dot(v, cross(d, ab)), (along - t) * length(ab) * R);
+}
+
+// How far the reach's water has risen before its upper end, or fallen past its lower one, if it
+// runs on as it does: without it a steep reach undercuts the ground of the one above it, whose
+// water then stands on a wall, and heaps up the ground beside the one below.
+fn reachRunOn(o: u32, past: f32) -> f32 {
+  let run = length(vec3f(segs[o + 3u] - segs[o], segs[o + 4u] - segs[o + 1u], segs[o + 5u] - segs[o + 2u])) * R;
+  return min(8.0, max(0.0, segs[o + ${WR.surfA}u] - segs[o + ${WR.surfB}u]) / max(run, 1.0)) * past;
 }
 
 // The floor's half-width at a reach on the sample's side, blended across the line so the two
@@ -182,7 +192,7 @@ fn carveWater(d: vec3f, h: f32, w: WaterNear) -> f32 {
     if (at.dist >= reach || segs[o + ${WR.kind}u] >= ${f(FORM_STRIP)}) { continue; }
     let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
     let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t)
-      + mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t);
+      + mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t) - reachRunOn(o, max(at.past, 0.0));
     let floor = reachFloor(o, at, half, edge);
     // The fill: level over the inner floor, then down to the ground beside it.
     let e = max(0.0, at.dist - half - min(0.6 * floor, 60.0 + half));
@@ -199,7 +209,8 @@ fn carveWater(d: vec3f, h: f32, w: WaterNear) -> f32 {
     if (at.dist >= reach || segs[o + ${WR.kind}u] >= ${f(FORM_STRIP)}) { continue; }
     let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
     let bank = mix(segs[o + ${WR.bankA}u], segs[o + ${WR.bankB}u], at.t);
-    let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t) + bank;
+    let level = mix(segs[o + ${WR.surfA}u], segs[o + ${WR.surfB}u], at.t) + bank
+      + reachRunOn(o, max(-at.past, 0.0));
     let floor = reachFloor(o, at, half, edge);
     let wall = mix(segs[o + ${WR.wallA}u], segs[o + ${WR.wallB}u], at.t);
     let trough = segs[o + ${WR.trough}u];

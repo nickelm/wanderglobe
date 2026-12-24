@@ -775,6 +775,15 @@
   tapeGround
   tunnelFromJson
   tunnelToJson
+@nickelm/wanderglobe/testing/waterInput
+  WATER_TEST
+  waterInput
+@nickelm/wanderglobe/testing/waterLine
+  LINE_RADIUS
+  type LineCase
+  column
+  highestRise
+  waterLine
 @nickelm/wanderglobe/testing/weatherWorld
   RADIUS
   syntheticConfig

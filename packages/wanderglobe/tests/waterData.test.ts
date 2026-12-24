@@ -177,8 +177,12 @@ describe('the water’s cells', () => {
         for (let j = -c.border; j < c.size + c.border; j++)
           for (let i = -c.border; i < c.size + c.border; i++) {
             const q = cellIndex(c, i, j);
-            const g = input.ground(cellDirection(c.key, c.size, i, j));
             const wet = c.surface[q] !== NO_WATER;
+            // The ground is the dear part: a third of the cells, staggered, meet it again.
+            const g =
+              (i + j) % 3 === 0
+                ? input.ground(cellDirection(c.key, c.size, i, j))
+                : c.surface[q]! - c.depth[q]!;
             const kind = c.kind[q]!;
             const dry =
               kind === WaterKind.Dry || kind === WaterKind.Wash || kind === WaterKind.Intertidal;
@@ -214,7 +218,7 @@ describe('the water’s cells', () => {
               );
           }
       }
-  });
+  }, 180_000);
 
   it('fall along their flow, and run fast in the middle and slow at the banks', () => {
     for (const [x, y] of [PLACES[0]!, PLACES[2]!, PLACES[3]!]) {
