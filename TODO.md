@@ -193,6 +193,12 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-1022** the rövare of the five peoples: how a robber of each people fights and looks. Recommended: keep the numbers for the first play; a band of several peoples comes with the tribes (D-1015).
+- [ ] **D-1023** the bärsärk, the draug and the bjära: the rules of the three, the bärsärk at 215 health. Recommended: keep for the first play.
+- [ ] **D-1024** weapons turned out of the legs: a held thing is turned about its grip, by at most 15°, before it is drawn. Recommended: keep; author the two-handed cast anew if the crossing shows in play.
+- [ ] **D-1025** a blow and what stands behind the striker: today only the distance is checked when a blow lands. Recommended: check the facing at the landing for foes' blows, after Niklas has played the present rule.
+- [ ] **D-1026** the troll's wardrobe: twelve garments and four starting sets over a kilt that stays. Recommended: keep.
+- [ ] **D-1027** what cloth and feet still do wrong: legs through a robe in a sidestep, feet on steep ground. Recommended: leave the robe until it shows in play, and give slopes a small package of their own.
 - [ ] **D-1016** the surface maps at full size on the desktop: accepted as recommended (Niklas, 2026-12-24), which leaves one look on the G14, in the creator at its closest zoom with and without `?surface=512`; if skin gains nothing, back to 512.
 - [x] **D-1017** to **D-1021** (Niklas, 2026-12-24): the newer character wins on the proving ground, the wolf's source stays in the repository, the jättevarg's numbers for the first play, the three combat multipliers, and the names' forms, with _troll_ in the plural.
 - [ ] **P-056, the bärsärk and its shapes** (2026-12-24): the schools (björn, varg, vildsvin; the stag is ours, not the sources'), what a shape does to gear and weapons, and the bärsärk as a class of the player's in phase 5. Five questions at the end of `apps/nornir/docs/proposals/P-056-berserk-shapes.md`.
