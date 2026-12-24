@@ -1,7 +1,6 @@
 /**
  * Makes the beasts alone (P-056), without the packs, for a look before the import: drafts in
- * `tools/out/characters/`, which DRAFT=1 of `look.preview.ts` and of `figure.preview.ts` put in
- * the place of the committed ones.
+ * `tools/out/characters/`, which DRAFT=1 of `look.preview.ts` puts in the place of the committed ones.
  *
  * Env: PAINT=0 for the shape alone, in a third of the time.
  */

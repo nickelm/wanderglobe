@@ -136,7 +136,10 @@ export async function beastSet(
     bakeSheet(images, skullUv, forms, painter);
     strips(images);
     bleed(images, 4);
-  } else (images.mask.fill(128), images.surface.fill(128));
+  } else {
+    images.mask.fill(128);
+    images.surface.fill(128);
+  }
   const cut = async (mesh: MeshData, triangles: readonly number[]) =>
     (
       await levelsOf(
