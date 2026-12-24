@@ -25,11 +25,11 @@
     {
       "id": "a3-gorge",
       "title": "River A: the gorge",
-      "at": [24.36, -48.53],
+      "at": [24.36, -48.427],
       "flow": true,
       "heading": 0,
-      "distance": 520,
-      "height": 150,
+      "distance": 480,
+      "height": 130,
       "day": 180,
       "hours": 12
     },

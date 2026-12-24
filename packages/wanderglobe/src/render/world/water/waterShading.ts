@@ -59,6 +59,7 @@ import {
   pow,
   select,
   smoothstep,
+  sqrt,
   time,
   uniform,
   vec3,
@@ -504,7 +505,10 @@ export class WaterShading {
         const fresnel = float(0.02).add(float(0.98).mul(pow(float(1).sub(nDotV), 5)));
         // Specular radiance: π·E·D·F/(4·N·V) with E = π × the display sun illuminance.
         const sunLight = at.sunlight;
-        const glint = sunLight.mul(ggx.mul(fresnel).mul(nDotL).div(nDotV.mul(4)).mul(Math.PI));
+        // Rough water hides its own far slopes at a grazing view. Without that a ripple turned from
+        // the eye threw the sun back 250 times over, and falls and distant streams burnt out white.
+        const masked = max(nDotV, sqrt(alpha2).mul(0.5).mul(riverOnly));
+        const glint = sunLight.mul(ggx.mul(fresnel).mul(nDotL).div(masked.mul(4)).mul(Math.PI));
         const reflected = this.mirroredSky(waveNormal, v, i.up, at);
         const sky = reflected.mul(fresnel);
         // Coastal foam.
