@@ -58,7 +58,7 @@
     "troll.cap.masculine": "skins/troll.cap.masculine.a320d42c6d.glbz",
     "beast.masculine": "skins/beast.masculine.7c7462bb31.glbz",
     "bear.masculine": "skins/bear.masculine.2b5fe8365d.glbz",
-    "wolf.masculine": "skins/wolf.masculine.bde632d7b3.glbz",
+    "wolf.masculine": "skins/wolf.masculine.f08c4344b5.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -823,8 +823,8 @@
     },
     {
       "id": "wolf",
-      "mask": "textures/wolf.mask.aaaa36312b.webp",
-      "surface": "textures/wolf.surface.062991863c.webp",
+      "mask": "textures/wolf.mask.69da206489.webp",
+      "surface": "textures/wolf.surface.516f8cc3b8.webp",
       "colors": {
         "primary": "#6f6c69",
         "secondary": "#b8ad9b",
@@ -1671,7 +1671,7 @@
       "part": "wolf.body",
       "texture": "wolf",
       "build": false,
-      "triangles": [3900, 1699, 599],
+      "triangles": [3899, 1700, 600],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolf.ts" }
     },
@@ -1683,7 +1683,7 @@
       "part": "wolf.head",
       "texture": "wolf",
       "build": false,
-      "triangles": [3454, 1200, 379],
+      "triangles": [3502, 1199, 380],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolf.ts" }
     },
@@ -1695,7 +1695,7 @@
       "part": "wolf.coat",
       "texture": "wolf",
       "build": false,
-      "triangles": [5836, 2078, 416],
+      "triangles": [5666, 2002, 356],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
     },
@@ -1707,7 +1707,7 @@
       "part": "wolf.ruff",
       "texture": "wolf",
       "build": false,
-      "triangles": [1200, 382, 72],
+      "triangles": [1176, 368, 66],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
     },
