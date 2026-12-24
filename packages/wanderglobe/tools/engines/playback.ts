@@ -97,5 +97,5 @@ export function playbackGpu(maps: Record<string, Float32Array | undefined>): {
       },
     },
   };
-  return { gpu: new GpuContext(device as unknown as GPUDevice), notes };
+  return { gpu: new GpuContext(device as unknown as GPUDevice, false), notes };
 }

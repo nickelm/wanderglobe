@@ -190,7 +190,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **WP-2.162, the water stage** (2026-12-23, merged 2026-12-24 with D-1003): review of its other decisions, D-993 to D-1002 and D-1004 to D-1012. The one to settle first is D-1010: two browsers can give one seed slightly different rivers, and the world graph now carries them.
+- [ ] **WP-2.162, the water stage** (2026-12-23, merged 2026-12-24 with D-1003): review of its other decisions, D-993 to D-1002 and D-1004 to D-1012. D-1010 (one seed, the same rivers in every browser) is built on `ccr-53dac411-bt2g4y` at generator 40 and awaits sign-off; to try on it: the mark on the start screen, on the phone against the computer.
 - [x] **P-055, beings of the far lands** (Niklas, 2026-12-23): the fifteen of `apps/nornir/docs/proposals/P-055-far-lands-bestiary.md` stand (D-916, D-991); the four weakest sources (xingxing, crocotta, Noon Woman, empusa) are checked again before they are built.
 - [x] **P-054, Norse mythology** (Niklas, 2026-12-23): the five questions of `apps/nornir/docs/proposals/P-054-norse-mythology.md` answered (D-916, D-974); the first four monsters (bärsärk, draug, jättevarg, bjära) are WP-2.161 on the game track.
 - [x] **D-972** to **D-992** the naming system (P-053): the brief decided D-972 to D-978 and Niklas accepted the recommendations on the rest on 2026-12-23 ("Accept your recommendations and merge to main"). P-053.1 to P-053.7 wait at the top of phase 3.

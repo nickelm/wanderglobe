@@ -73,7 +73,8 @@ describe.skipIf(!gpu)('a world from its seed to its rivers (GPU)', () => {
     expect(water!.plan.pool.all.data.length).toBeGreaterThan(10_000);
     expect({ rivers: riverFingerprint(water!), graph: fingerprintOf(graph) }).toEqual(EXPECTED);
     global.grid.dispose();
-  }, 600_000);
+    // A minute on Mesa's software GPU, over ten on SwiftShader.
+  }, 2_400_000);
 
   // Dawn's Node bindings crash on error scopes on Windows (webgpu 0.6.2).
   it.skipIf(process.platform === 'win32')('tells its own failures from others', async () => {
