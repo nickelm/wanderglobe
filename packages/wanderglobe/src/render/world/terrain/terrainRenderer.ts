@@ -1593,9 +1593,9 @@ export class TerrainRenderer {
         lake: lakeDepth,
         river,
         riverReflect: riverCover.y,
-        riverBroken: reach ? reach.broken : riverCover.z,
         ...(reach
           ? {
+              riverBroken: reach.broken,
               channel: reach.channel,
               riverDepth: reach.depth,
               riverBed: reach.sedimentColor as unknown as typeof normal,
