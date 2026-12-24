@@ -189,6 +189,28 @@ describe('the rövare of every people: the fight, by its row', () => {
     },
   );
 
+  it.each(FLEES)('%s: hurt in its own wind-up, it ends its blow and then runs', (people) => {
+    const n = row(people);
+    const a = foesArena();
+    a.place(0, 0, 0);
+    const [f] = a.spawn('rovare', 0, 12, { count: 1, people }).foes;
+    const winding = () => a.events.some((e) => e.type === 'windup' && e.id === f.id);
+    expect(a.runUntil(10, winding, upright(a))).toBeLessThan(10);
+    a.run(0.1, upright(a));
+    const heading = f.controller.heading;
+    a.combat.hurt(f.id, f.fighter.health - n.flee.below * n.health + 1, 'player');
+    a.run(0.1, upright(a));
+    expect(f.state).toBe('chase');
+    expect(f.controller.heading).toBeCloseTo(heading, 6);
+    expect(a.runUntil(2, () => f.state === 'flee', upright(a))).toBeLessThan(n.swing.windup);
+    const fled = a.foeEvents.find((e) => e.type === 'state' && e.state === 'flee')!;
+    a.run(3, upright(a));
+    // The blow landed before it turned, and none comes from a foe that runs.
+    const blows = hits(a, f.id);
+    expect(blows).toHaveLength(1);
+    expect(blows[0].time).toBeLessThanOrEqual(fled.time);
+  });
+
   it.each(STANDS)('%s: stands to the last', (people) => {
     const a = foesArena();
     a.place(0, 0, 0);

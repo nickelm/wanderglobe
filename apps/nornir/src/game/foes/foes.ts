@@ -24,8 +24,9 @@
  *   group goes home. A foe whose target the combat rules drop (out of sight for 5 s) keeps to it
  *   within the night's aggro range.
  * - **Flee** (where the row's `flee.below` is over 0). Under that share of its health a foe
- *   drops its target and runs `flee.far` m past its home, away from the target; after `flee.for`
- *   s it comes back if its group still fights, else it goes home. It flees once in a fight.
+ *   drops its target and runs `flee.far` m past its home, away from the target, once a blow it
+ *   has begun is over; after `flee.for` s it comes back if its group still fights, else it goes
+ *   home. It flees once in a fight.
  * - **Return.** A foe `leash` m from where its group's chase began, a target fallen, or a group
  *   held too long: the group's fighting foes go home at the row's `speed.back`, each to its own
  *   place there, ignoring the player, and stand there with full health, resting again; they
@@ -684,13 +685,13 @@ export class Foes {
     const now = this.time;
     const t = this.targetOf(f);
     if (!t) return this.lostTarget(f);
-    if (this.wouldFlee(f)) return this.startFlee(f);
     if (this.planted(f)) {
-      // Its blow is under way: it stands as it stood when the blow began.
+      // Its blow is under way: it stands as it stood when the blow began, however hurt it is.
       f.bestAt = now;
       this.halt(f, dt);
       return;
     }
+    if (this.wouldFlee(f)) return this.startFlee(f);
     const { e, nn, dist } = this.toward(f, t.feet);
     const reach = this.combat.distance(f.fighter, t) <= n.swing.reach;
     if (reach || dist < f.bestDist - n.held.progress) {
