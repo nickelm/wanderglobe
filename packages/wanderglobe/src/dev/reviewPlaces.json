@@ -21,7 +21,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River A: a mountain stream near the source",
-      "look": "The river had no source here. It now starts as a stream of 20 to 40 m with steep, bare banks.",
+      "look": "Near its source the river was a strip of water that followed the slope. It now winds, with a steep bank outside the bend, a gravel bar inside it and an old loop beside it.",
       "cam": "20.634344,-50.017337,1756.15,187.43,-11.33,50.0",
       "view": "a1-mountain-stream"
     },
@@ -48,7 +48,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River A: the valley below the mountains",
-      "look": "A river of about 120 m on a valley floor, where a strip of 40 m lay on the slope.",
+      "look": "A gray strip became a river of about 120 m with sandbars and rapids, on a valley floor of its own.",
       "cam": "28.426291,-48.229873,766.43,20.52,-15.72,50.0",
       "view": "a4-valley"
     },

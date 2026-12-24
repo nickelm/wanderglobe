@@ -214,6 +214,8 @@ export interface WaterInputs {
   elevation?: F;
   /** Signed lake depth (m): positive under a lake. */
   lake: F;
+  /** The depth's change over a pixel (m), where the caller knows better than its derivatives. */
+  lakeWidth?: F;
   /** River coverage 0..1 as drawn. */
   river: F;
   /**
@@ -344,7 +346,7 @@ export class WaterShading {
         .mul(i.elevation ? float(1).sub(smoothstep(1, 3, i.elevation)) : float(1))
         .mul(this.enabled)
         .toVar();
-      const lfw = max(fwidth(i.lake), 1e-3);
+      const lfw = i.lakeWidth ?? max(fwidth(i.lake), 1e-3);
       const pooled = smoothstep(lfw.negate(), lfw, i.lake).mul(this.enabled);
       const lake = (i.channel ? pooled.mul(float(1).sub(i.channel)) : pooled).toVar();
       const river = i.river.mul(this.enabled).mul(float(1).sub(sea)).toVar();

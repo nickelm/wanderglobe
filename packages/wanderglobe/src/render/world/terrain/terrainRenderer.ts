@@ -1173,8 +1173,7 @@ export class TerrainRenderer {
       // The pixel's smaller extent on the ground, for the snow's glints.
       const pixel = min(length(dFdx(positionWorld)), length(dFdy(positionWorld))).toVar();
       const heightWidth = max(fwidth(rawHeight), 1e-3).toVar();
-      const lakeWidth =
-        rivers instanceof PlannedShading ? max(fwidth(lakeDepth), 1e-3).toVar() : null;
+      const lakeWidth = this.planned ? max(fwidth(lakeDepth), 1e-3).toVar() : null;
       // The painted ground's coordinates' derivatives (WP-2.43b), for its mipmaps.
       const positionDx = dFdx(positionWorld).toVar();
       const positionDy = dFdy(positionWorld).toVar();
@@ -1209,6 +1208,18 @@ export class TerrainRenderer {
         .div(facetUp)
         .div(max(exaggeration, 1e-3))
         .toVar();
+      // Where the level beside a stream ends, a pixel's neighbors may lie outside its triangle, and
+      // from "no level" at one corner to a level under the ground at the next they read water, a
+      // dotted line along every stream. Ground higher over the water than its own rise within the
+      // pixel is dry, whatever they read.
+      if (lakeWidth)
+        lakeWidth.assign(
+          select(
+            surfaceAttr.y.lessThan(footprint.mul(facetRise).add(0.05).negate()),
+            float(1e-3),
+            lakeWidth,
+          ),
+        );
       const onLand = offshore.not().and(this.parts.rivers.greaterThan(0.5));
       // A planned river runs on under the sea at its mouth, where it keeps the surf away.
       const byRivers = rawHeight.greaterThan(-20).and(this.parts.rivers.greaterThan(0.5));
@@ -1619,6 +1630,7 @@ export class TerrainRenderer {
         height: rawHeight,
         elevation: length(planet).sub(radius).div(max(exaggeration, 1e-3)),
         lake: lakeDepth,
+        ...(lakeWidth && { lakeWidth }),
         river,
         riverReflect: riverCover.y,
         ...(reach
