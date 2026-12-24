@@ -12,11 +12,10 @@
  * - **The fight** is the combat's events through `CombatDrive`: a wind-up swings the weapon, a
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
- * - **The bärsärk's bite** (the `bite` telegraph) sets the teeth in the shield's rim and shakes
- *   it for as long as it lasts; its **roar** begins a little before the **rage** does
- *   (`FOE_FIGURE.roar`), whose first blow may cut it short, and the body glows faintly while it
- *   rages. While their clips are not there, the shield is raised and the body trembles, and the
- *   cheer roars.
+ * - **The bärsärk's roar** (the `rouse` telegraph) lasts as long as the rules' warning: the clip is
+ *   made for it (`Rage_Roar`), at its fullest from 0.6 s until the **rage** begins, whose first
+ *   step or blow breaks off the way back. The body glows faintly while it rages. While the clip is
+ *   not there, it cheers and trembles.
  * - **The draug** has the stance and the gait of the dead (`clips/draug`). It lies in its ruin
  *   while it is dormant, gets up when it rises and lies down again at home; until it stands, the
  *   long blade on its back, which would go through its hip and the ground, is not drawn. When it
@@ -52,12 +51,7 @@ import { fallenFade } from './foeView';
 import type { FoeDrawn, FoeView } from './foeView';
 
 export const FOE_FIGURE = {
-  /**
-   * The roar begins this long before the bite is over (s): it is at its fullest after 0.33 s, just
-   * before the rage begins.
-   */
-  roar: 0.45,
-  /** How far a bärsärk without a clip of the bite trembles to either side (m), and how often a second. */
+  /** How far a bärsärk without a clip of the roar trembles to either side (m), and how often a second. */
   tremble: 0.015,
   trembleRate: 11,
   /** The rage's glow: its least and most (of a full flash), and its beats a second. */
@@ -96,7 +90,7 @@ const movesOf = (foe: Foe): string | undefined => (foe.kind.id === 'draug' ? 'dr
 
 /** What a kind plays beside its weapon's clips. */
 function extraRoles(foe: Foe): readonly ClipRole[] {
-  if (foe.kind.id === 'barsark') return ['frenzy.bite', 'frenzy.roar'];
+  if (foe.kind.id === 'barsark') return ['frenzy.roar'];
   if (foe.kind.id === 'draug') return actRoles('lie');
   return [];
 }
@@ -126,9 +120,7 @@ export class FoeFigure implements FoeView {
   private clock = 0;
   private armed = false;
   private lies: boolean;
-  private biting = false;
-  /** When the bite under way passes into the roar (the figure's clock, s). */
-  private roarAt = Infinity;
+  private roaring = false;
   private raging = false;
   private flash = 0;
   private diedAt: number | null = null;
@@ -242,20 +234,14 @@ export class FoeFigure implements FoeView {
     const d = this.actor;
     switch (e.type) {
       case 'telegraph':
-        if (e.what === 'bite') {
-          d.events.push({ type: 'frenzy', phase: 'bite' });
-          this.biting = true;
-          this.roarAt = this.clock + e.duration - FOE_FIGURE.roar;
+        if (e.what === 'rouse') {
+          d.events.push({ type: 'frenzy', phase: 'roar' });
+          this.roaring = true;
         }
         break;
       case 'mood':
         this.raging = e.mood === 'rage';
-        if (e.from !== 'bite') break;
-        // Broken off without a rage it lets go of the shield; the roar has begun before one.
-        if (this.raging) this.roar(d);
-        else d.events.push({ type: 'frenzy', phase: 'end' });
-        this.biting = false;
-        this.roarAt = Infinity;
+        if (e.from === 'rouse') this.roaring = false;
         break;
       case 'state':
         if (e.state === 'dead') this.fall();
@@ -287,7 +273,6 @@ export class FoeFigure implements FoeView {
 
     const d = this.actor;
     this.bear(foe, d);
-    if (this.clock >= this.roarAt) this.roar(d);
     const f = this.figure;
     if (!f) {
       // Nobody to act them: the stand-in only stands, falls and fades.
@@ -346,18 +331,11 @@ export class FoeFigure implements FoeView {
     this.standIn.removeFromParent();
   }
 
-  /** Whether it bites without the clip of it, which shakes the body itself. */
+  /** Whether it roars without the clip of it, which shakes the body itself. */
   private get trembles(): boolean {
-    if (!this.biting) return false;
+    if (!this.roaring) return false;
     const clips = this.figure?.animator.clips;
-    return !clips || clips.get('frenzy.bite') === clips.get('block.shield');
-  }
-
-  /** Passes from the bite into the roar, once. */
-  private roar(d: ActorDrive): void {
-    if (this.roarAt === Infinity) return;
-    this.roarAt = Infinity;
-    d.events.push({ type: 'frenzy', phase: 'roar' });
+    return !clips || clips.get('frenzy.roar') === clips.get('emote.cheer');
   }
 
   /** The stance, the weapon and the posture, by what the foe is doing. */
@@ -381,8 +359,7 @@ export class FoeFigure implements FoeView {
   private fall(): void {
     if (this.diedAt !== null) return;
     this.diedAt = this.clock;
-    this.biting = this.raging = false;
-    this.roarAt = Infinity;
+    this.roaring = this.raging = false;
   }
 
   /** Where the target's chest is, in the figure's own frame; null where it has none. */

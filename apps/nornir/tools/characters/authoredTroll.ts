@@ -15,8 +15,8 @@ import { bodyFor } from '../../src/app/character/carriage';
 import { layPosture } from '../../src/game/character/posture';
 import { peopleById } from '../../src/game/character/peoples';
 import { swing } from './authored';
-import { frenzyRecipes, frenzyTable, mouthOf } from './authoredFoes';
-import type { FrenzyShape } from './authoredFoes';
+import { frenzyRecipes, frenzyTable } from './authoredFoes';
+import { TROLL_DUAL, trollDualRecipes } from './authoredTrollDual';
 import type { Moment, Stance } from './authored';
 import { at, closeHands, gripFrame, Puppet, readHands } from './authoredPose';
 import type { MadeClip, Recipe, Tracks } from './authoredPose';
@@ -1088,54 +1088,27 @@ export async function trollClips(
     },
   });
 
-  // --- The frenzy ---------------------------------------------------------------------------
-  const { head } = rig.role;
-  const large = (k: number) => body.scale * body.stretch[head * 6 + k];
-  const mouth = mouthOf(rig, 'troll').map((v, k) => v * large(k)) as unknown as V3;
-  const inHands: FrenzyShape = {
-    mouth,
-    size: people.held.size,
-    sword: { at: aside.grip, haft: aside.haft, elbow: [-1, -0.5, -0.5] },
-    shield: {
-      at: borne.gripL as unknown as V3,
-      haft: borne.haftL,
-      palm: borne.palmL,
-      elbow: [1, -0.4, 0.2],
-    },
-    bite: {
-      hips: [0, -0.08, 0],
-      hipsTurn: [-6, 2, 0],
-      chest: [0, 0, 0],
-      head: [0, 6, 0],
-      sword: { at: [-1.0, 1.2, 0.3], haft: [-0.5, 0.3, 0.8], elbow: [-1, -0.5, -0.6] },
-      elbow: [1, -0.4, 0],
-    },
+  // --- A weapon in each hand, and the roar over both ---------------------------------------
+  trollDualRecipes(idle, down).forEach(make);
+  frenzyRecipes(idle, {
+    stance: TROLL_DUAL,
     drawn: {
-      hips: [0, -0.12, 0],
-      chest: [0, 10, 0],
-      head: [0, 10, 0],
-      sword: { at: [-0.8, 1.35, 0.75], haft: [-0.4, 0.8, 0.4], elbow: [-1, -0.5, -0.3] },
-      shield: {
-        at: [0.5, 1.35, 0.95],
-        haft: borne.haftL,
-        palm: borne.palmL,
-        elbow: [1, -0.4, 0.2],
-      },
+      hips: [0, -0.2, 0],
+      hipsTurn: [-8, 4, 0],
+      chest: [-2, 20, 0],
+      head: [0, 14, 0],
+      r: { grip: [-0.4, 1.24, 1.12], haft: [0.6, 0.76, 0.2], elbow: [-1, -0.6, 0] },
+      l: { grip: [0.44, 1.26, 1.0], haft: [-0.6, 0.76, 0.2], elbow: [1, -0.6, 0] },
     },
     roar: {
       hips: [0, 0, 0.04],
+      hipsTurn: [-8, 0, 0],
       chest: [0, -14, 0],
       head: [0, -22, 0],
-      sword: { at: [-1.15, 1.95, 0.5], haft: [-0.45, 0.88, -0.1], elbow: [-0.8, -0.7, -0.2] },
-      shield: {
-        at: [1.15, 1.95, 0.5],
-        haft: [0.75, -0.35, -0.55],
-        palm: [0.4, 0.9, 0.15],
-        elbow: [0.8, -0.7, -0.2],
-      },
+      r: { grip: [-1.15, 1.85, 0.5], haft: [-0.55, 0.82, 0.1], elbow: [-0.8, -0.7, -0.2] },
+      l: { grip: [1.15, 1.85, 0.55], haft: [0.55, 0.82, 0.1], elbow: [0.8, -0.7, -0.2] },
     },
-  };
-  frenzyRecipes(puppet, rig, idle, inHands, shape).forEach(make);
+  }).forEach(make);
 
   const table: ClipTable = {
     ...frenzyTable('Troll_'),
@@ -1144,6 +1117,13 @@ export async function trollClips(
     'attack.oneHanded.3': 'Troll_Sword_Chop',
     'draw.oneHanded': 'Troll_Draw_Hip',
     'sheathe.oneHanded': { clip: 'Troll_Draw_Hip', reverse: true },
+    'ready.dual': 'Troll_Dual_Ready',
+    'attack.dual.1': 'Troll_Dual_CutRight',
+    'attack.dual.2': 'Troll_Dual_CutLeft',
+    'attack.dual.3': 'Troll_Dual_CutBoth',
+    'block.dual': 'Troll_Dual_Block',
+    'draw.dual': 'Troll_Dual_Draw',
+    'sheathe.dual': { clip: 'Troll_Dual_Draw', reverse: true },
     'cast.bow.start': 'Troll_Bow_Cast_Enter',
     'cast.bow.loop': 'Troll_Bow_Cast_Loop',
     'cast.bow.release': 'Troll_Bow_Cast_Release',

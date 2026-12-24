@@ -8,7 +8,7 @@
  * yaw (positive to the left), pitch (positive forward) and lean (positive to the left).
  */
 import { createTwoBoneResult, solveTwoBone } from '../../src/game/animation';
-import type { Rig } from '../../src/game/animation';
+import type { Rig, Striking } from '../../src/game/animation';
 import {
   quatAxis,
   quatBetween,
@@ -235,8 +235,9 @@ export interface Recipe {
   tracks: Tracks;
   impact?: number;
   release?: number;
-  /** The left hand holds something to the mouth (`ClipSource.mouth`). */
-  mouth?: boolean;
+  /** Which hand strikes where it is not the right one, and when the left does after it (s). */
+  strikes?: Striking;
+  second?: number;
   /** How long the arms take from the base clip's pose at the start and back into it (s). */
   easeIn?: number;
   easeOut?: number;
@@ -258,6 +259,8 @@ const EASY_MIDDLE = (EASY.from + EASY.to) / 2;
 export interface MadeClip extends DenseClip {
   impact?: number;
   release?: number;
+  strikes?: Striking;
+  second?: number;
   report: MakeReport;
 }
 
@@ -332,7 +335,8 @@ export class Puppet {
       release,
       report,
       ...(tracks.offhand ? { haft: true } : {}),
-      ...(recipe.mouth ? { mouth: true } : {}),
+      ...(recipe.strikes ? { strikes: recipe.strikes } : {}),
+      ...(recipe.second === undefined ? {} : { second: recipe.second }),
     };
   }
 

@@ -4,7 +4,7 @@
  * monospaced text, amber for what needs the eye, square corners).
  *
  * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
- *   health, its mood where its kind has one (a bärsärk biting its shield, raging or spent,
+ *   health, its mood where its kind has one (a bärsärk roaring, raging or spent,
  *   WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, and whether it
  *   fights back. The × clears the target, as Escape does.
  * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each

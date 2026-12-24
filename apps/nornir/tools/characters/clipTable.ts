@@ -67,6 +67,14 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
   'ready.focus': 'Focus_Ready',
   'block.focus': 'Focus_Block',
 
+  'ready.dual': 'Dual_Ready',
+  'attack.dual.1': 'Dual_CutRight',
+  'attack.dual.2': 'Dual_CutLeft',
+  'attack.dual.3': 'Dual_CutBoth',
+  'block.dual': 'Dual_Block',
+  'draw.dual': 'Dual_Draw',
+  'sheathe.dual': back('Dual_Draw'),
+
   'ready.twoHanded': 'TwoHanded_Ready',
   'attack.twoHanded.1': 'TwoHanded_Cut',
   'attack.twoHanded.2': 'TwoHanded_Sweep',
@@ -157,6 +165,8 @@ export function clipTable(clips: readonly DenseClip[], table: ClipTable = TABLE)
       const t = m.reverse ? (frames - 1) / 30 - made : made;
       m[k] = Math.round(t * 1000) / 1000;
     }
+    if (clip.strikes) m.strikes = clip.strikes;
+    if (clip.second !== undefined) m.second = Math.round(clip.second * 1000) / 1000;
     out[role] = m;
   }
   return out;

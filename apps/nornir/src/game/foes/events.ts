@@ -23,8 +23,8 @@ export type FoeState =
   | 'watch'
   | 'cornered';
 
-/** A mood over the state, for the kinds that have one: the bärsärk's bite, rage and spent. */
-export type FoeMood = 'calm' | 'bite' | 'rage' | 'spent';
+/** A mood over the state, for the kinds that have one: the bärsärk's roar, rage and spent. */
+export type FoeMood = 'calm' | 'rouse' | 'rage' | 'spent';
 
 export type FoeEvent =
   | {
@@ -38,8 +38,8 @@ export type FoeEvent =
     }
   | { type: 'state'; time: number; id: string; state: FoeState; from: FoeState }
   | { type: 'mood'; time: number; id: string; mood: FoeMood; from: FoeMood }
-  /** Something the player should see coming, `duration` s ahead: the shield bite, the rise. */
-  | { type: 'telegraph'; time: number; id: string; what: 'bite' | 'rise'; duration: number }
+  /** Something the player should see coming, `duration` s ahead: the bärsärk's roar, the rise. */
+  | { type: 'telegraph'; time: number; id: string; what: 'rouse' | 'rise'; duration: number }
   /** The first of a group to see its target calls the others. */
   | { type: 'shout'; time: number; id: string; target: string }
   /** It has left the fight and the scene. */

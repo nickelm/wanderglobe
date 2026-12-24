@@ -59,8 +59,8 @@ export interface FigureOptions {
 export type FigureEvent =
   /** A foot came down: where, in the figure's own frame (m), and how fast the body moves (m/s). */
   | { type: 'footstep'; side: 'L' | 'R'; x: number; z: number; speed: number }
-  /** The clip's blow lands. */
-  | { type: 'impact' }
+  /** The clip's blow lands, by the weapon in this hand. One struck with both tells of each. */
+  | { type: 'impact'; hand: 'right' | 'left' }
   /** A spell or an arrow leaves the hand. */
   | { type: 'release' };
 
@@ -351,7 +351,8 @@ export class CharacterFigure {
     events.length = 0;
     if (body.footfallL) this.step(0, drive);
     if (body.footfallR) this.step(1, drive);
-    if (body.impact) events.push(IMPACT);
+    if (body.impact) events.push(body.strikes === 'left' ? IMPACT_LEFT : IMPACT);
+    if (body.second) events.push(IMPACT_LEFT);
     if (body.released) events.push(RELEASE);
     this.bow.wait(dt);
     this.waited += dt;
@@ -423,8 +424,8 @@ export class CharacterFigure {
     const { mainHand, offHand } = this.gear.items;
     this.drive.weaponClass = mainHand?.weaponClass ?? 'unarmed';
     const other = offHand && itemType(offHand.type)?.offHandClass;
-    // A second blade hangs beside the first: it has no pose of its own.
-    this.drive.offHand = other === 'shield' || other === 'focus' ? other : 'none';
+    this.drive.offHand =
+      other === 'shield' || other === 'focus' ? other : offHand?.weaponClass ? 'dual' : 'none';
     this.drive.drawn = this.gear.drawn;
     this.learn();
   }
@@ -748,7 +749,8 @@ function middleOf(l: BuiltLevel, entry: number): number[] | null {
 }
 
 const NOTHING: UpdateOptions = {};
-const IMPACT: FigureEvent = { type: 'impact' };
+const IMPACT: FigureEvent = { type: 'impact', hand: 'right' };
+const IMPACT_LEFT: FigureEvent = { type: 'impact', hand: 'left' };
 const RELEASE: FigureEvent = { type: 'release' };
 const turn = new Float32Array(16);
 const grip = new Float32Array(3);

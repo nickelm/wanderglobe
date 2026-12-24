@@ -574,9 +574,35 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
-      "name": "Shield_Bite",
+      "name": "Dual_Ready",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_CutRight",
       "loop": false,
-      "mouth": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_CutLeft",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_CutBoth",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_Block",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_Draw",
+      "loop": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
@@ -629,6 +655,13 @@
     "block.shield": { "clip": "Shield_Block" },
     "ready.focus": { "clip": "Focus_Ready" },
     "block.focus": { "clip": "Focus_Block" },
+    "ready.dual": { "clip": "Dual_Ready" },
+    "attack.dual.1": { "clip": "Dual_CutRight", "impact": 0.43, "strikes": "right" },
+    "attack.dual.2": { "clip": "Dual_CutLeft", "impact": 0.43, "strikes": "left" },
+    "attack.dual.3": { "clip": "Dual_CutBoth", "impact": 0.5, "strikes": "both", "second": 0.6 },
+    "block.dual": { "clip": "Dual_Block" },
+    "draw.dual": { "clip": "Dual_Draw", "release": 0.32 },
+    "sheathe.dual": { "clip": "Dual_Draw", "reverse": true, "release": 0.68 },
     "ready.twoHanded": { "clip": "TwoHanded_Ready" },
     "attack.twoHanded.1": { "clip": "TwoHanded_Cut", "impact": 0.6 },
     "attack.twoHanded.2": { "clip": "TwoHanded_Sweep", "impact": 0.6 },
@@ -710,8 +743,7 @@
     "emote.shrug": { "clip": "Shrug" },
     "emote.no": { "clip": "No" },
     "emote.laugh": { "clip": "Laugh" },
-    "frenzy.bite": { "clip": "Shield_Bite", "hold": [0.4, 1.4666666666666666], "impact": 0.3 },
-    "frenzy.roar": { "clip": "Rage_Roar", "impact": 0.333 }
+    "frenzy.roar": { "clip": "Rage_Roar", "impact": 0.6 }
   },
   "peopleClips": {
     "troll": {
@@ -861,9 +893,35 @@
           "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
         },
         {
-          "name": "Troll_Shield_Bite",
+          "name": "Troll_Dual_Ready",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_CutRight",
           "loop": false,
-          "mouth": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_CutLeft",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_CutBoth",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_Block",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_Draw",
+          "loop": false,
           "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
         },
         {
@@ -873,17 +931,24 @@
         }
       ],
       "table": {
-        "frenzy.bite": {
-          "clip": "Troll_Shield_Bite",
-          "hold": [0.4, 1.4666666666666666],
-          "impact": 0.3
-        },
-        "frenzy.roar": { "clip": "Troll_Rage_Roar", "impact": 0.333 },
+        "frenzy.roar": { "clip": "Troll_Rage_Roar", "impact": 0.6 },
         "attack.oneHanded.1": { "clip": "Troll_Sword_Cut", "impact": 0.8 },
         "attack.oneHanded.2": { "clip": "Troll_Sword_Sweep", "impact": 0.8 },
         "attack.oneHanded.3": { "clip": "Troll_Sword_Chop", "impact": 0.85 },
         "draw.oneHanded": { "clip": "Troll_Draw_Hip", "release": 0.45 },
         "sheathe.oneHanded": { "clip": "Troll_Draw_Hip", "reverse": true, "release": 1.05 },
+        "ready.dual": { "clip": "Troll_Dual_Ready" },
+        "attack.dual.1": { "clip": "Troll_Dual_CutRight", "impact": 0.8, "strikes": "right" },
+        "attack.dual.2": { "clip": "Troll_Dual_CutLeft", "impact": 0.8, "strikes": "left" },
+        "attack.dual.3": {
+          "clip": "Troll_Dual_CutBoth",
+          "impact": 0.85,
+          "strikes": "both",
+          "second": 0.99
+        },
+        "block.dual": { "clip": "Troll_Dual_Block" },
+        "draw.dual": { "clip": "Troll_Dual_Draw", "release": 0.45 },
+        "sheathe.dual": { "clip": "Troll_Dual_Draw", "reverse": true, "release": 1.45 },
         "cast.bow.start": { "clip": "Troll_Bow_Cast_Enter" },
         "cast.bow.loop": { "clip": "Troll_Bow_Cast_Loop" },
         "cast.bow.release": { "clip": "Troll_Bow_Cast_Release", "release": 0.2 },

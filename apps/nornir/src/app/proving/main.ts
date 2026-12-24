@@ -97,7 +97,7 @@ import { startingChoiceOf } from '../../game/items';
 import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
 import { sceneSurface } from '../character/material';
-import { ARMORY, armedWith, nextArms } from './armory';
+import { armedWith, inArmory, nextArms } from './armory';
 import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
@@ -386,7 +386,7 @@ async function start(): Promise<void> {
   const complain = (e: unknown) => console.warn('No arms:', e);
   // `?weapon=` of the armory waits for the parts' catalog.
   const asked = arms;
-  if (asked && (ARMORY as readonly string[]).includes(asked))
+  if (asked && inArmory(asked))
     void loadCharacterAssets().then(({ catalog }) => {
       // A button or a load since has its own.
       if (arms !== asked) return;

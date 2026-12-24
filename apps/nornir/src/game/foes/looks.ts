@@ -39,24 +39,25 @@ interface FoeLook {
   pallor?: { warm: number };
   /** What is not among its gear: whole slots, item types (`robe`) and optional parts (`pouch`). */
   without?: readonly string[];
-  /** Optional parts its gear is never without (`rim`). */
-  whole?: readonly string[];
-  /** By a part's place in its item (`face`): the only parts it may be, where the catalog has them. */
-  only?: Readonly<Record<string, readonly string[]>>;
   /** How often a slot that would be filled is left empty (0 to 1). */
   bare?: Partial<Record<Slot, number>>;
   /** How often what is in a slot is of another type than its row's weight gives (0 to 1). */
   odd?: Partial<Record<Slot, { type: string; chance: number }>>;
+  /** By slot: the type every one of the kind wears there. */
+  always?: Partial<Record<Slot, string>>;
+  /** What is in both its hands: its weapon's type, and what now and then takes one's place. */
+  pair?: { type: string; odd: readonly string[]; chance: number };
 }
 
 /** What a kind lays on its members; a kind left out is any member of its people. */
 const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
-  // It rages, it does not travel: nothing on its back. Its shield is a round one: the bite is made
-  // for a rim 0.30 m from the grip (`Shield_Bite`); a buckler or a bare edge falls short of the mouth.
+  // An axe in each hand, now and then a sword or a mace in one of them. It fights bareheaded, its
+  // hair to be seen, and wears the hide of the beast it takes after down its back; it rages, it
+  // does not travel, so there is no pack over that.
   barsark: {
-    without: ['back'],
-    whole: ['rim'],
-    only: { face: ['shield.face.oaken', 'shield.face.planked'] },
+    without: ['back', 'head'],
+    always: { cloak: 'hideCloak' },
+    pair: { type: 'axe', odd: ['sword', 'mace'], chance: 0.3 },
   },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
@@ -178,6 +179,12 @@ interface FoeDress {
  * one people; for a kind of several, each people another one, so there are as many as peoples.
  */
 const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
+  // The hides' colors: a bear's brown, a wolf's gray, a stag's red-brown.
+  barsark: [
+    { cloth: ['soot', 'undyed', 'soot', 'rust'], leather: ['umber', 'black'], metal: 'iron' },
+    { cloth: ['slate', 'undyed', 'soot', 'rust'], leather: ['grey', 'black'], metal: 'iron' },
+    { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['chestnut', 'umber'], metal: 'iron' },
+  ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [
     { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['tan', 'umber'] },
@@ -231,7 +238,6 @@ const isSlot = (id: string): boolean => (SLOTS as readonly string[]).includes(id
 /** The catalog as one foe's gear is drawn from it: only what its looks allow, `r` their draws. */
 function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): PartCatalog {
   const without = new Set(looks.flatMap((l) => l.without ?? []));
-  const only = looks.flatMap((l) => (l.only ? [l.only] : []));
   const odd = new Map<string, string>();
   for (const l of looks) {
     for (const [slot, chance] of Object.entries(l.bare ?? {}))
@@ -239,7 +245,7 @@ function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): Pa
     for (const [slot, { type, chance }] of Object.entries(l.odd ?? {}))
       if (r.fork(`odd/${slot}`).chance(chance)) odd.set(slot, type);
   }
-  if (without.size === 0 && only.length === 0 && odd.size === 0) return catalog;
+  if (without.size === 0 && odd.size === 0) return catalog;
   return {
     parts: catalog.parts,
     get: (id) => catalog.get(id),
@@ -248,9 +254,7 @@ function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): Pa
       const named = isSlot(part) ? [type.slot, type.id] : [type.slot, type.id, part];
       if (named.some((x) => without.has(x))) return [];
       if ((odd.get(type.slot) ?? type.id) !== type.id) return [];
-      const all = catalog.fitting(type, part, wearer);
-      const allowed = all.filter((p) => only.every((o) => !o[part] || o[part].includes(p.id)));
-      return allowed.length > 0 ? allowed : all;
+      return catalog.fitting(type, part, wearer);
     },
   };
 }
@@ -283,28 +287,31 @@ export function foeOutfit(
       weapon: gear?.weapon ?? 'none',
       offHand: gear?.offHand ?? 'none',
       rarity: 'common',
-      whole: looks.flatMap((l) => l.whole ?? []),
     },
     catalog,
     names,
   );
   if (!gear) return equipment;
-  if (gear.type !== undefined) {
-    // The kind's one weapon in place of the class's draw.
+  /** Puts a piece of one type on in place of what was drawn. */
+  const wears = (path: string, type: string, slot?: Slot) => {
     const item = generateItem(
-      {
-        stream: stream.fork('weapon'),
-        level: GEAR_LEVEL,
-        type: gear.type,
-        rarity: 'common',
-        style,
-        people,
-      },
+      { stream: stream.fork(path), level: GEAR_LEVEL, type, rarity: 'common', style, people },
       catalog,
       names,
     );
-    const put = item ? equip(equipment, item, { people, catalog }) : null;
+    const put = item ? equip(equipment, item, { slot, people, catalog }) : null;
     if (put?.ok) equipment = put.equipment;
+  };
+  // The kind's one weapon in place of the class's draw.
+  if (gear.type !== undefined) wears('weapon', gear.type);
+  for (const { always, pair } of looks) {
+    for (const [slot, type] of Object.entries(always ?? {})) wears(`always/${slot}`, type);
+    if (!pair) continue;
+    const r = stream.fork('pair');
+    const other = r.fork('odd').chance(pair.chance) ? r.fork('type').pick(pair.odd) : pair.type;
+    const left = r.fork('hand').chance(0.5);
+    wears('pair/main', left ? pair.type : other, 'mainHand');
+    wears('pair/off', left ? other : pair.type, 'offHand');
   }
   const items: Partial<Record<Slot, Item>> = {};
   for (const [slot, item] of Object.entries(equipment.items) as [Slot, Item][])

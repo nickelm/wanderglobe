@@ -16,6 +16,12 @@ import type { SheetProp } from './clipsSheet';
 import { readManifest } from './files';
 import { packsFolder } from './rig';
 
+/** Which wrist is worst twisted and when. */
+function worst({ report }: MadeClip): string {
+  const at = report!.wrists.findIndex((w) => Math.abs(w.twist) >= report!.wristTwist - 0.5);
+  return at < 0 ? '' : ` (${report!.wrists[at].side}, frame ${at >> 1})`;
+}
+
 it('draws the authored clips', async () => {
   const packs = packsFolder();
   const lib = await readLibrary(packs);
@@ -23,11 +29,11 @@ it('draws the authored clips', async () => {
   const { grip } = puppet.hands;
   const held = (kind: SheetProp['kind'], socket: SocketFrame): SheetProp => ({ kind, socket });
   const props = (name: string): SheetProp[] => {
-    if (/^Dual/.test(name)) return [held('sword', grip.r), held('sword', grip.l)];
+    if (/^Dual|Roar/.test(name)) return [held('sword', grip.r), held('sword', grip.l)];
     if (/TwoHanded|_Back$|Draug_Ready/.test(name) && !/Walk|Run|Hit/.test(name))
       return [held('greatsword', grip.r)];
     if (/Staff/.test(name)) return [held('staff', grip.r)];
-    if (/Shield|Roar/.test(name))
+    if (/Shield/.test(name))
       return [
         held('sword', grip.r),
         held('shield', readManifest().sockets.masculine['hand_l.shield']),
@@ -45,7 +51,7 @@ it('draws the authored clips', async () => {
   for (const c of chosen as MadeClip[])
     if (c.report)
       console.log(
-        `${c.name.padEnd(18)} hand ${(c.report.handMiss * 1000).toFixed(0)} mm, foot ${(c.report.footMiss * 1000).toFixed(0)} mm, wrist bends ${c.report.wristBend.toFixed(0)}, twists ${c.report.wristTwist.toFixed(0)} deg`,
+        `${c.name.padEnd(18)} hand ${(c.report.handMiss * 1000).toFixed(0)} mm, foot ${(c.report.footMiss * 1000).toFixed(0)} mm, wrist bends ${c.report.wristBend.toFixed(0)}, twists ${c.report.wristTwist.toFixed(0)} deg${worst(c)}`,
       );
   const cells = chosen.flatMap((c) => spread(c, count, props(c.name), yaws));
   const page = Number(process.env.ROWS ?? 5) * count;

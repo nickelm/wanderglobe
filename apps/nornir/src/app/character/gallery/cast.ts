@@ -36,6 +36,7 @@ import type {
   Equipment,
   ItemType,
   PartCatalog,
+  Slot,
   WeaponClass,
 } from '../../../game/items';
 
@@ -263,11 +264,11 @@ function weaponOn(
     isClass(weapon) ? t.weaponClass === weapon : t.id === weapon,
   ).filter(makes);
   if (types.length === 0) return worn;
-  const put = (e: Equipment, type: ItemType | undefined) => {
+  const put = (e: Equipment, type: ItemType | undefined, slot?: Slot) => {
     if (!makes(type)) return e;
     const item = generateItem(
       {
-        stream: rng(SEED, `gallery/${type.id}/${at}`),
+        stream: rng(SEED, `gallery/${type.id}/${at}${slot ? '/second' : ''}`),
         level: 25 + 7 * at,
         type: type.id,
         style: deriveStyle(SEED, `gallery/arms/${at}`),
@@ -277,13 +278,13 @@ function weaponOn(
       phonemeNameSource(SEED, 'gallery'),
     );
     if (!item) return e;
-    const on = equip(e, item, { people, catalog: stock.catalog });
+    const on = equip(e, item, { slot, people, catalog: stock.catalog });
     return on.ok ? on.equipment : e;
   };
-  const type = types[at % types.length];
   const items = { ...worn.items };
   delete items.mainHand;
   delete items.offHand;
+  const type = types[at % types.length];
   const armed = put({ ...worn, items }, type);
   if (type.weaponClass === 'bow')
     return put(
@@ -292,6 +293,9 @@ function weaponOn(
     );
   // Every other one-handed fighter carries a shield, where nothing else is asked for.
   const beside = offHand ?? (at % 2 === 0 ? 'shield' : 'none');
+  // Of two weapons the other hand's is the next kind along.
+  if (type.weaponClass === 'oneHanded' && beside === 'dual')
+    return put(armed, types[(at + 1) % types.length], 'offHand');
   if (type.weaponClass === 'oneHanded' && beside !== 'none')
     return put(
       armed,

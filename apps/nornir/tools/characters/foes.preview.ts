@@ -12,13 +12,13 @@
  *   the bärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot.
- * - `bite`: the bärsärk's shield bite, its roar, its rage and what comes after, from the side and
+ * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and
  *   near its face; `draug`: dormant, the
  *   rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
- * Env: SHOTS=kinds,peoples,many,bands,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
+ * Env: SHOTS=kinds,peoples,many,bands,dozen,spots,rage,draug,night,fall,troll,bjara for some (all by default); W and H a
  * tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
@@ -594,7 +594,7 @@ it('draws the first foes', async () => {
       p.close();
     },
 
-    async bite() {
+    async rage() {
       const p = await open(-78, -7, 0);
       p.foes.spawnAt('barsark', -78, 5, { count: 1 });
       await p.dressed();
@@ -603,7 +603,7 @@ it('draws the first foes', async () => {
       const tiles: Buffer[] = [];
       const near: Buffer[] = [];
       const notes: string[] = [];
-      // From the side, and near its face from before it, past the shield's edge.
+      // From the side, and near its face from before it, past the weapons.
       const snap = async (what: string) => {
         tiles.push(await p.shoot(view));
         const { x, y } = p.at(f);
@@ -614,15 +614,15 @@ it('draws the first foes', async () => {
       p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 12);
       p.run(0.3);
       await snap('a blow coming, calm (the ring fills)');
-      // Under 60% of its health it bites its shield.
+      // Under 60% of its health it roars.
       p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
-      p.until('the bite', () => f.mood === 'bite', 6);
+      p.until('the roar', () => f.mood === 'rouse', 6);
       p.run(0.3);
-      await snap('the bite, 0.3 s in');
+      await snap('the roar, 0.3 s in: its breath');
       p.run(0.5);
-      await snap('the bite, 0.8 s in');
+      await snap('the roar, 0.8 s in');
       p.run(0.7);
-      await snap('the bite, 1.5 s in: the roar at its fullest');
+      await snap('the roar, 1.5 s in');
       p.until('the rage', () => f.mood === 'rage', 3);
       p.run(0.1);
       await snap('the rage, 0.1 s in');
@@ -636,8 +636,8 @@ it('draws the first foes', async () => {
       p.until('spent', () => f.mood === 'spent', 20);
       p.run(1);
       await snap('spent');
-      await write('barsark-bite', tiles, notes, 4);
-      await write('barsark-bite-near', near, notes, 4);
+      await write('barsark-rage', tiles, notes, 4);
+      await write('barsark-rage-near', near, notes, 4);
       p.close();
     },
 

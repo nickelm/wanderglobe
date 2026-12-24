@@ -545,12 +545,11 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
   };
   return {
     glb: glb(json, parts, length),
-    records: clips.map(({ name, loop, speed, haft, mouth, source }) => ({
+    records: clips.map(({ name, loop, speed, haft, source }) => ({
       name,
       loop,
       ...(speed ? { speed: speedOf(speed) } : {}),
       ...(haft ? { haft } : {}),
-      ...(mouth ? { mouth } : {}),
       source,
     })),
     keys,

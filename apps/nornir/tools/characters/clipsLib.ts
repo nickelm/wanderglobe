@@ -36,8 +36,6 @@ export interface DenseClip {
   speed?: GroundVelocity;
   /** Both hands hold one haft for some of it. */
   haft?: boolean;
-  /** The left hand holds something to the mouth for some of it. */
-  mouth?: boolean;
   source: AssetSource;
 }
 

@@ -238,7 +238,7 @@ export const FOES = {
       gear: { weapon: 'twoHanded', type: 'maul', offHand: 'none', weight: 'leather', wear: 0.6 },
     },
     /**
-     * A raging människa with sword and shield; its bite, rage and spent are `rage` below. Its
+     * A raging människa with a weapon in each hand; its roar, rage and spent are `rage` below. Its
      * health leaves it some rage to show: a player who keeps striking fells it 4.2 s into it.
      */
     barsark: {
@@ -246,7 +246,7 @@ export const FOES = {
       health: 215,
       swing: { interval: 2.2, damage: [15, 19], windup: 0.5, arc: 120 * DEG, reach: 1.8 },
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      gear: { weapon: 'oneHanded', offHand: 'shield', weight: 'leather', wear: 0.3 },
+      gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
     },
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
@@ -280,15 +280,15 @@ export const FOES = {
     },
   } satisfies Record<FoeVariant, FoeNumbers>,
   /**
-   * The bärsärk's rage: at `below` of its health or less, or `after` s into a fight, it bites its
-   * shield for `bite` s (the telegraph), taking `guard` of every blow meanwhile (the shield at
-   * its mouth is in the way), then rages for `for` s (faster, hitting harder and more often, hurt
+   * The bärsärk's rage: at `below` of its health or less, or `after` s into a fight, it roars
+   * for `rouse` s (the telegraph), taking `guard` of every blow meanwhile (it does not feel the
+   * half of them), then rages for `for` s (faster, hitting harder and more often, hurt
    * more easily, never fleeing), then is spent for `spent.for` s; at most once every `every` s.
    */
   rage: {
     below: 0.6,
     after: 10,
-    bite: 1.6,
+    rouse: 1.6,
     guard: 0.5,
     for: 12,
     speed: 1.25,

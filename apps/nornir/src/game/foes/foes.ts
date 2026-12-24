@@ -44,7 +44,7 @@
  * other side; one who runs so as to stay at its back is seldom struck. A group is of one people.
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
  * each step, at a sighting, at a blow, at the flight and at every change of state, over the
- * methods of `Foes` marked as the overlays'. The bärsärk bites its shield, rages and is spent
+ * methods of `Foes` marked as the overlays'. The bärsärk roars, rages and is spent
  * (`berserk.ts`); the draug lies dormant in its ruin, rises, and walks by night (`draug.ts`); the
  * bjära roams, flees, watches and bites when cornered (`bjara.ts`).
  *
@@ -897,8 +897,8 @@ export class Foes {
     this.emit({ type: 'mood', time: this.time, id: f.id, mood, from });
   }
 
-  /** Tells the host of something coming `duration` s ahead: the shield bite, the rise. */
-  telegraph(f: Foe, what: 'bite' | 'rise', duration: number): void {
+  /** Tells the host of something coming `duration` s ahead: the bärsärk's roar, the rise. */
+  telegraph(f: Foe, what: 'rouse' | 'rise', duration: number): void {
     this.emit({ type: 'telegraph', time: this.time, id: f.id, what, duration });
   }
 

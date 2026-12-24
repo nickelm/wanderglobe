@@ -9,6 +9,7 @@
  */
 import { at } from './authoredPose';
 import type { Recipe, Tracks } from './authoredPose';
+import type { Striking } from '../../src/game/animation';
 import type { DenseClip } from './clipsLib';
 import type { V3 } from './vec';
 
@@ -43,15 +44,6 @@ export interface DualMoment extends Partial<Trunk> {
   heel?: readonly [turn: number, lift: number];
 }
 
-const flip = (v: V3): V3 => [-v[0], v[1], v[2]];
-
-/** An arm seen in a mirror: the other one's. */
-export const mirrorArm = (a: Arm): Arm => ({
-  grip: flip(a.grip),
-  haft: flip(a.haft),
-  elbow: flip(a.elbow),
-});
-
 /** Keys for the trunk, both arms and the feet through a row of moments. */
 export function dualTracks(stance: DualStance, moments: readonly DualMoment[]): Tracks {
   const trunk = (c: keyof Trunk) => moments.map((m) => at(m.t, m[c] ?? stance[c]));
@@ -81,8 +73,8 @@ export const DUAL: DualStance = {
   hipsTurn: [-8, 4, 0],
   chest: [-4, 9, 0],
   head: [0, 4, 0],
-  r: { grip: [-0.36, 1.12, 0.2], haft: [-0.22, 0.88, 0.42], elbow: [-0.8, -0.7, -0.5] },
-  l: { grip: [0.24, 1.08, 0.44], haft: [0.06, 0.7, 0.71], elbow: [0.8, -0.8, -0.1] },
+  r: { grip: [-0.33, 1.05, 0.2], haft: [-0.16, 0.74, 0.65], elbow: [-0.4, -1, -0.6] },
+  l: { grip: [0.24, 1.04, 0.46], haft: [0.05, 0.6, 0.8], elbow: [0.4, -1, -0.2] },
 };
 
 /** From over the right shoulder down across to the left; the left weapon goes up behind it. */
@@ -343,47 +335,66 @@ const CROSSED: DualStance = {
   l: { grip: [0.21, 1.06, 0.4], haft: [-0.5, 0.84, 0.16], elbow: [1, -0.7, 0] },
 };
 
-/**
- * The set for a person, on the library's rig. `down`: where the hands of one at ease hang, for
- * the drawing to begin at.
- */
-export function dualRecipes(
-  base: DenseClip,
-  down: Record<'r' | 'l', { at: V3; haft: V3 }>,
-  sway: Tracks,
-): Recipe[] {
-  const breath = (base.frames - 1) / 30;
-  const blow = (name: string, impact: number, moments: readonly DualMoment[]): Recipe => ({
+/** What a body fights with two weapons by. A blow's `impact` is when its first weapon lands (s). */
+export interface DualSet {
+  stance: DualStance;
+  crossed: DualStance;
+  right: { impact: number; moments: readonly DualMoment[] };
+  left: { impact: number; moments: readonly DualMoment[] };
+  both: { impact: number; second: number; moments: readonly DualMoment[] };
+}
+
+/** The stance, the three blows and the crossed guard of a body. `sway`: how a guard breathes. */
+export function dualFight(base: DenseClip, set: DualSet, sway: Tracks): Recipe[] {
+  const { stance, crossed } = set;
+  const blow = (name: string, strikes: Striking, of: DualSet['right']): Recipe => ({
     name,
-    seconds: moments[moments.length - 1].t,
+    strikes,
+    seconds: of.moments[of.moments.length - 1].t,
     base,
-    impact,
-    tracks: dualTracks(DUAL, moments),
+    impact: of.impact,
+    tracks: dualTracks(stance, of.moments),
   });
-  const crossed = dualTracks(CROSSED, [{ t: 0 }]);
   return [
     {
       name: 'Dual_Ready',
-      seconds: breath,
+      seconds: (base.frames - 1) / 30,
       loop: true,
       base,
       plays: true,
-      tracks: dualTracks(DUAL, [{ t: 0 }]),
+      tracks: dualTracks(stance, [{ t: 0 }]),
     },
-    blow('Dual_CutRight', 0.43, RIGHT),
-    blow('Dual_CutLeft', 0.43, LEFT),
-    blow('Dual_CutBoth', 0.5, BOTH),
+    blow('Dual_CutRight', 'right', set.right),
+    blow('Dual_CutLeft', 'left', set.left),
+    { ...blow('Dual_CutBoth', 'both', set.both), second: set.both.second },
     {
       name: 'Dual_Block',
       seconds: 2.4,
       loop: true,
       base,
       tracks: {
-        ...crossed,
-        hips: sway.hips!.map((k) => at(k[0], add3(k, CROSSED.hips))),
-        chest: sway.chest!.map((k) => at(k[0], add3(k, CROSSED.chest))),
+        ...dualTracks(crossed, [{ t: 0 }]),
+        hips: sway.hips!.map((k) => at(k[0], add3(k, crossed.hips))),
+        chest: sway.chest!.map((k) => at(k[0], add3(k, crossed.chest))),
       },
     },
+  ];
+}
+
+/** Where the hands of one at ease hang, for the drawing to begin at. */
+export type HandsDown = Record<'r' | 'l', { at: V3; haft: V3 }>;
+
+/** The set for a person, on the library's rig. */
+export function dualRecipes(base: DenseClip, down: HandsDown, sway: Tracks): Recipe[] {
+  const set: DualSet = {
+    stance: DUAL,
+    crossed: CROSSED,
+    right: { impact: 0.43, moments: RIGHT },
+    left: { impact: 0.43, moments: LEFT },
+    both: { impact: 0.5, second: 0.6, moments: BOTH },
+  };
+  return [
+    ...dualFight(base, set, sway),
     {
       // Each hand to the other side's hip, the right arm over the left, and out one after the other.
       name: 'Dual_Draw',
@@ -404,15 +415,15 @@ export function dualRecipes(
         head: [at(0, 0, 0, 0), at(0.3, 2, 14, 0), at(0.6, 0, 3, 0), at(1, DUAL.head)],
         gripR: [
           at(0, down.r.at),
-          at(0.26, 0.2, 0.96, 0.2),
-          at(0.32, 0.2, 0.96, 0.2),
+          at(0.24, 0.2, 0.98, 0.21),
+          at(0.31, 0.2, 0.98, 0.21),
           at(0.45, 0.06, 1.2, 0.46),
           at(0.57, -0.24, 1.32, 0.42),
           at(1, DUAL.r.grip),
         ],
         haftR: [
           at(0, down.r.haft),
-          at(0.26, 0.12, -0.55, -0.82),
+          at(0.24, 0.12, -0.55, -0.82),
           at(0.36, 0.12, -0.5, -0.85),
           at(0.47, 0.8, 0.1, 0.2),
           at(0.59, 0.05, 0.86, 0.5),
@@ -420,24 +431,25 @@ export function dualRecipes(
         ],
         elbowR: [
           at(0, -0.5, -0.6, -0.6),
-          at(0.32, -0.8, -0.3, 0.6),
+          at(0.3, -0.7, -0.3, 0.6),
           at(0.58, -1, -0.4, -0.1),
           at(1, DUAL.r.elbow),
         ],
         fistR: [at(0, 1), at(0.14, 0.35), at(0.28, 1)],
         gripL: [
           at(0, down.l.at),
-          at(0.26, -0.18, 0.95, 0.14),
+          at(0.12, 0.3, 0.86, 0.16),
           at(0.34, -0.18, 0.95, 0.14),
-          at(0.52, -0.1, 1.08, 0.42),
+          at(0.4, -0.18, 0.95, 0.14),
+          at(0.54, -0.1, 1.08, 0.42),
           at(0.68, 0.2, 1.2, 0.5),
           at(1, DUAL.l.grip),
         ],
         haftL: [
           at(0, down.l.haft),
-          at(0.26, -0.12, -0.55, -0.82),
-          at(0.4, -0.12, -0.5, -0.85),
-          at(0.56, -0.85, 0.1, 0.3),
+          at(0.34, -0.12, -0.55, -0.82),
+          at(0.44, -0.12, -0.5, -0.85),
+          at(0.58, -0.85, 0.1, 0.3),
           at(0.7, -0.1, 0.8, 0.6),
           at(1, DUAL.l.haft),
         ],
@@ -447,7 +459,7 @@ export function dualRecipes(
           at(0.62, 1, -0.4, 0),
           at(1, DUAL.l.elbow),
         ],
-        fistL: [at(0, 1), at(0.14, 0.35), at(0.3, 1)],
+        fistL: [at(0, 1), at(0.18, 0.35), at(0.37, 1)],
       },
     },
   ];

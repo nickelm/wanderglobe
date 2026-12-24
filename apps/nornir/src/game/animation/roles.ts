@@ -6,7 +6,7 @@
 import { DIRECTIONS, GAITS } from './blendspace';
 import type { Direction, Gait, LocomotionClips } from './blendspace';
 import { partOf, restClip } from './clip';
-import type { AnimClip, GroundVelocity } from './clip';
+import type { AnimClip, GroundVelocity, Striking } from './clip';
 import { createProportions } from './pose';
 import type { Proportions } from './pose';
 import type { Rig } from './rig';
@@ -15,9 +15,20 @@ export const WEAPON_CLASSES = ['unarmed', 'oneHanded', 'twoHanded', 'bow', 'staf
 /** How a weapon is held, as far as the clips care. */
 export type AnimWeaponClass = (typeof WEAPON_CLASSES)[number];
 
-/** What the left hand has beside a one-handed weapon: a shield on the arm, or a tome or an orb. */
-export const OFF_HANDS = ['none', 'shield', 'focus'] as const;
+/**
+ * What the left hand has beside a one-handed weapon: a shield on the arm, a tome or an orb, or a
+ * second weapon (`dual`), which has blows of its own.
+ */
+export const OFF_HANDS = ['none', 'shield', 'focus', 'dual'] as const;
 export type AnimOffHand = (typeof OFF_HANDS)[number];
+
+/** Whose blows and whose drawing: a weapon class's, or those of one in each hand. */
+export type AnimSet = AnimWeaponClass | 'dual';
+export const ANIM_SETS: readonly AnimSet[] = [...WEAPON_CLASSES, 'dual'];
+
+/** The set that what is in the hands fights by. */
+export const setOf = (weapon: AnimWeaponClass, offHand: AnimOffHand): AnimSet =>
+  weapon === 'oneHanded' && offHand === 'dual' ? 'dual' : weapon;
 
 export const EMOTES = ['wave', 'cheer', 'bow', 'dance', 'point', 'shrug', 'no', 'laugh'] as const;
 export type Emote = (typeof EMOTES)[number];
@@ -30,8 +41,8 @@ export type LifeAction = (typeof LIFE_ACTIONS)[number];
 export const POSTURES = ['sit', 'ground', 'lying'] as const;
 export type Posture = (typeof POSTURES)[number];
 
-/** A bärsärk's frenzy: the teeth in the shield's rim, and the roar that begins its rage. */
-export const FRENZY = ['bite', 'roar'] as const;
+/** A bärsärk's frenzy: the roar that tells its rage ahead. */
+export const FRENZY = ['roar'] as const;
 export type Frenzy = (typeof FRENZY)[number];
 
 export const HIT_SIDES = ['front', 'back', 'left', 'right'] as const;
@@ -57,9 +68,9 @@ export type ClipRole =
   | 'swim.idle'
   | 'swim.forward'
   | 'slide'
-  | `${'ready' | 'block' | 'draw' | 'sheathe'}.${AnimWeaponClass}`
+  | `${'ready' | 'block' | 'draw' | 'sheathe'}.${AnimSet}`
   | `${'ready' | 'block'}.${Exclude<AnimOffHand, 'none'>}`
-  | `attack.${AnimWeaponClass}.${AttackVariant}`
+  | `attack.${AnimSet}.${AttackVariant}`
   | `cast.${CastPhase}`
   | `cast.${CastHold}.${CastPhase}`
   | `hit.${HitSide}`
@@ -134,6 +145,14 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
       spec(`sheathe.${w}`, false, other('sheathe'), true),
     ];
   }),
+  // A weapon in each hand: the right hand's blow, the left hand's, and both.
+  spec('ready.dual', true, ['ready.oneHanded']),
+  spec('attack.dual.1', false, ['attack.oneHanded.1']),
+  spec('attack.dual.2', false, ['attack.oneHanded.2']),
+  spec('attack.dual.3', false, ['attack.oneHanded.3']),
+  spec('block.dual', true, ['block.oneHanded'], true),
+  spec('draw.dual', false, ['draw.oneHanded'], true),
+  spec('sheathe.dual', false, ['sheathe.oneHanded'], true),
   // With a shield or a focus the left arm has a pose of its own; the rest is the weapon's.
   spec('ready.shield', true, ['ready.oneHanded']),
   spec('ready.focus', true, ['ready.oneHanded']),
@@ -175,8 +194,7 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
   spec('emote.shrug', false, ['emote.no'], true),
   spec('emote.no', false, [], true),
   spec('emote.laugh', false, ['emote.cheer'], true),
-  // Until its clips are there, or for ever on a body that has none: a shield held up, and a cheer.
-  spec('frenzy.bite', false, ['block.shield'], true),
+  // Until its clip is there, or for ever on a body that has none: a cheer.
   spec('frenzy.roar', false, ['emote.cheer'], true),
 ];
 
@@ -184,17 +202,18 @@ const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));
 
 /** The roles a fight with this in the hands plays, spells included. */
 export function fightRoles(weapon: AnimWeaponClass, offHand: AnimOffHand = 'none'): ClipRole[] {
+  const set = setOf(weapon, offHand);
   const hold =
     weapon === 'staff' || weapon === 'bow'
       ? `cast.${weapon}`
-      : weapon === 'twoHanded' || offHand === 'shield'
+      : weapon === 'twoHanded' || offHand === 'shield' || set === 'dual'
         ? 'cast.blade'
         : 'cast';
   return CLIP_ROLES.map((s) => s.role).filter((role) => {
     const [use, of] = role.split('.');
     if (use === 'cast') return role.slice(0, role.lastIndexOf('.')) === hold;
     const arms = use === 'ready' || use === 'block' || use === 'draw' || use === 'sheathe';
-    return (arms || use === 'attack') && (of === weapon || of === offHand);
+    return (arms || use === 'attack') && (of === set || (of === offHand && set !== 'dual'));
   });
 }
 
@@ -207,6 +226,9 @@ export interface ClipMapping {
   pick?: number;
   nock?: number;
   hold?: [number, number];
+  /** Which hand strikes, where it is not the right one; with both, `second` is when the left does. */
+  strikes?: Striking;
+  second?: number;
   /** Only this part of the clip (s), and backward; the moments above are in the part. */
   from?: number;
   to?: number;
@@ -334,8 +356,8 @@ function withFacts(whole: AnimClip, m: ClipMapping, loop: boolean): AnimClip {
   const clip = part ? partOf(whole, m) : whole;
   // A loop in a one-shot's role plays once: a death must not start over.
   const once = clip.loop && !loop;
-  const { impact, release, pick, nock, hold } = m;
-  const told = [impact, release, pick, nock, hold].some((v) => v !== undefined);
+  const { impact, release, pick, nock, hold, strikes, second } = m;
+  const told = [impact, release, pick, nock, hold, strikes].some((v) => v !== undefined);
   if (!once && !told && !m.speed) return clip;
   return {
     ...clip,
@@ -348,6 +370,8 @@ function withFacts(whole: AnimClip, m: ClipMapping, loop: boolean): AnimClip {
       ...(pick === undefined ? {} : { pick }),
       ...(nock === undefined ? {} : { nock }),
       ...(hold ? { hold } : {}),
+      ...(strikes ? { strikes } : {}),
+      ...(second === undefined ? {} : { second }),
     },
   };
 }

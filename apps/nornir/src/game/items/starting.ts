@@ -32,6 +32,8 @@ interface Piece {
   parts: readonly string[];
   dyes: Partial<Record<DyeChannel, StartingDye | (string & {})>>;
   wear?: number;
+  /** In the other hand, where it is a second weapon. */
+  second?: boolean;
 }
 
 export interface StartingSet {
@@ -268,6 +270,11 @@ const STEEL: Piece['dyes'] = {
   metal: 'metal.iron',
   accent: 'bone.antler',
 };
+const AXE: Piece = {
+  type: 'axe',
+  parts: ['axe.head.bearded', 'axe.haft.straight'],
+  dyes: { ...STEEL, secondary: 'wood.ash', accent: 'leather.umber' },
+};
 const SWORD: Piece = {
   type: 'sword',
   parts: ['sword.blade.arming', 'sword.guard.cross', 'sword.grip.cord', 'sword.pommel.lobed'],
@@ -289,17 +296,8 @@ export const STARTING_ARMS: readonly StartingArms[] = [
       },
     ],
   },
-  {
-    id: 'axe',
-    name: 'Axe',
-    pieces: [
-      {
-        type: 'axe',
-        parts: ['axe.head.bearded', 'axe.haft.straight'],
-        dyes: { ...STEEL, secondary: 'wood.ash', accent: 'leather.umber' },
-      },
-    ],
-  },
+  { id: 'axe', name: 'Axe', pieces: [AXE] },
+  { id: 'dual', name: 'Two axes', pieces: [AXE, { ...AXE, second: true }] },
   {
     id: 'staff',
     name: 'Staff',
@@ -444,7 +442,8 @@ export function startingEquipment(
   const put = (from: readonly { id: string; pieces: readonly Piece[] }[], id: string) => {
     for (const p of from.find((x) => x.id === id)?.pieces ?? []) {
       if (!fits(p, people, catalog)) continue;
-      const on = equip(out, item(p, `${id}-${p.type}`, c), { people });
+      const key = `${id}-${p.type}${p.second ? '-second' : ''}`;
+      const on = equip(out, item(p, key, c), { people, ...(p.second ? { slot: 'offHand' } : {}) });
       if (on.ok) out = on.equipment;
     }
   };
