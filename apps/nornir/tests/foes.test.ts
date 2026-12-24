@@ -6,13 +6,15 @@
  * its wind-up and the step out of it; the slots side by side; the refuges where the chase ends;
  * the flight past the home and the return; the leash and reset; death and removal; the troll's
  * body, its blow, its slow turn and that it never flees; the overlays' seam; the save rule's
- * count; a fight replayed from its seed; the scripted fights; and the cost of twelve.
+ * count; a fight replayed from its seed; the scripted fights; the dozen at its spots on the
+ * proving ground; and the cost of twelve, the mixed dozen and twelve rövare.
  */
 import { describe, expect, it } from 'vitest';
 import { bodyCapsule } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
-import { FOE_OVERLAYS, FOES } from '../src/game/foes';
+import { FOE_OVERLAYS, foeKind, FOES } from '../src/game/foes';
 import type { Foe, FoeOverlay, FoeState } from '../src/game/foes';
+import { PROVING_DOZEN, PROVING_LAYOUT, provingFoeCount } from '../src/game/proving';
 import { fightState, saveRefusal } from '../src/game/save';
 import { DEG, DT, fightBack, foesArena, scriptedFight, testLayout } from './foesArena';
 import type { FoesArena } from './foesArena';
@@ -963,6 +965,30 @@ describe('foes: determinism and the fights', () => {
     expect(trace(1, 7)).not.toBe(one);
   });
 
+  it('replay a fight of every kind from its seed and attempt', () => {
+    const mixed = (attempt: number) => {
+      const a = foesArena(testLayout(), { attempt });
+      a.foes.night = true;
+      a.place(0, 0, 0);
+      a.spawn('barsark', 0, 12, { count: 2 });
+      a.spawn('draug', 10, 10, { count: 2, ruin: 12 });
+      a.spawn('bjara', -8, 6);
+      a.run(40, fightBack(a, { pursue: true }));
+      return JSON.stringify({
+        events: a.events,
+        foes: a.foeEvents,
+        at: a.foes.all.map((f) => [a.at(f), f.state, f.mood, f.fighter.health]),
+      });
+    };
+    const one = mixed(1);
+    expect(mixed(1)).toBe(one);
+    expect(mixed(2)).not.toBe(one);
+    // Each kind's own rules had their say in it.
+    expect(one).toContain('"what":"bite"');
+    expect(one).toContain('"what":"rise"');
+    expect(one).toContain('"state":"flee","from":"rest"');
+  });
+
   it('draw each group and foe from its own stream', () => {
     // A group spawned before another does not change the other's looks or moves.
     const looks = (first: boolean) => {
@@ -1037,7 +1063,119 @@ describe('foes: determinism and the fights', () => {
   });
 });
 
+describe('foes: the dozen on the proving ground', () => {
+  it('stand at their spots on open, dry, level ground, each kind as it rests', () => {
+    const a = foesArena(PROVING_LAYOUT, { obstacles: true });
+    const s0 = PROVING_LAYOUT.spawn;
+    a.place(s0.x, s0.y, 0);
+    for (const s of PROVING_DOZEN) {
+      const home = a.ground.direction(s.x, s.y);
+      if (foeKind(s.kind).body === 'wolf') {
+        // The jättevarg's pack is the wolves' to spawn (its leader comes with their rules).
+        a.wolves.spawn(home, s.count + (s.pack ?? 0));
+        continue;
+      }
+      const group = a.spawn(s.kind, s.x, s.y, { count: s.count, people: s.people, ruin: s.ruin });
+      expect(group.foes).toHaveLength(s.count);
+      // The ground the group roams: level with the patch, no water, within its home's radius.
+      const r = group.foes[0].n.group.home;
+      for (let dx = -r; dx <= r; dx += 2)
+        for (let dy = -r; dy <= r; dy += 2) {
+          if (Math.hypot(dx, dy) > r) continue;
+          expect(Math.abs(a.ground.groundAt(s.x + dx, s.y + dy) ?? NaN)).toBeLessThan(0.3);
+          expect(a.ground.waterLevel(a.ground.direction(s.x + dx, s.y + dy))).toBeNull();
+        }
+    }
+    expect(a.foes.all.length + a.wolves.all.length).toBe(provingFoeCount());
+    expect(provingFoeCount()).toBe(12);
+    // Nobody sees the player at the patch's spawn, by day or after sunset.
+    a.run(4);
+    a.foes.night = a.wolves.night = true;
+    a.run(4);
+    expect(a.foes.hunting('player') + a.wolves.all.filter((w) => w.fighting).length).toBe(0);
+    const resting = Object.fromEntries(
+      a.foes.groups.map((g) => [g.foes[0].variant, g.foes[0].state]),
+    );
+    expect(resting).toEqual({
+      barsark: 'rest',
+      draug: 'dormant',
+      rovare: 'rest',
+      'rovare.troll': 'rest',
+      bjara: 'rest',
+    });
+    // Each stands on the ground, by its home, clear of what stands there.
+    for (const f of a.foes.all) {
+      expect(Math.abs(a.feetOver(f))).toBeLessThan(0.3);
+      expect(a.foes.flat(f, f.group.home)).toBeLessThanOrEqual(f.n.group.home + 0.1);
+    }
+  });
+});
+
 describe('foes: cost', () => {
+  it("run the mixed dozen's rules and movement within the wolves' budget", () => {
+    const a = foesArena();
+    // After sunset, so the draugar walk; every group within its sight of the player.
+    a.foes.night = a.wolves.night = true;
+    a.place(0, 0, 0);
+    const round = [
+      [0, 14],
+      [12, -7],
+      [-12, -7],
+      [13, 9],
+      [-13, 9],
+      [0, -9],
+    ];
+    PROVING_DOZEN.forEach((s, i) => {
+      const [x, y] = round[i];
+      // The jättevarg's pack is the wolves' to spawn: four of them stand for it here.
+      if (foeKind(s.kind).body === 'wolf')
+        a.wolves.spawn(a.ground.direction(x, y), s.count + (s.pack ?? 0));
+      else a.spawn(s.kind, x, y, { count: s.count, people: s.people, ruin: s.ruin });
+    });
+    expect(a.foes.all.length + a.wolves.all.length).toBe(12);
+    const keepUp = () => {
+      if (a.player.health < 100) a.player.health = a.player.spec.health;
+    };
+    // Warm up into the fight: the howl, the shouts and the draugar's rise; the player stands
+    // and does not fight back.
+    a.run(3, keepUp);
+    const bjara = a.foes.all.find((f: Foe) => f.kind.id === 'bjara')!;
+    // The bjära has run; a blow that leaves it standing corners it, so its bite is in the count.
+    expect(bjara.state).not.toBe('rest');
+    a.strike(bjara, 5);
+    const engaged = () =>
+      a.wolves.all.filter((w) => w.fighting).length +
+      a.foes.all.filter((f: Foe) => f.fighting).length;
+    expect(engaged()).toBe(12);
+    const frames = 600;
+    const t0 = performance.now();
+    for (let k = 0; k < frames; k++) {
+      // A 60 Hz frame: the rules' step, the wolves' and the foes', as the page runs them.
+      a.combat.step(1 / 60);
+      const ev = a.combat.drain();
+      a.wolves.observe(ev);
+      a.wolves.step(1 / 60);
+      a.wolves.drain();
+      a.foes.observe(ev);
+      a.foes.step(1 / 60);
+      for (const e of a.foes.drain()) a.foeEvents.push(e);
+      keepUp();
+    }
+    const ms = (performance.now() - t0) / frames;
+    // The ten seconds held every kind's own rules: a rage, the draugar afoot, the bjära's bite
+    // and its flight after it; and the eleven that fight to the end were at it throughout.
+    const moods = a.foeEvents.flatMap((e) => (e.type === 'mood' ? [e.mood] : []));
+    expect(moods).toContain('rage');
+    const states = a.foeEvents.flatMap((e) => (e.type === 'state' ? [e.state] : []));
+    expect(states).toEqual(expect.arrayContaining(['rise', 'cornered', 'flee']));
+    expect(engaged()).toBeGreaterThanOrEqual(11);
+    console.info(
+      `the mixed dozen (four vargar, two bärsärkar, two draugar, two rövare, a troll, a bjära): ` +
+        `${ms.toFixed(3)} ms a frame (Node, this machine's CPU)`,
+    );
+    expect(ms).toBeLessThan(4);
+  });
+
   it("run twelve rövare's rules and movement within the wolves' budget", () => {
     const a = foesArena();
     a.place(0, 0, 0);
