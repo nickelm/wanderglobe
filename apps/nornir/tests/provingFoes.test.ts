@@ -1,0 +1,573 @@
+/**
+ * The proving ground's foes as its page hosts them (WP-2.161): what `?foes=` names, the dozen
+ * and its spots, the host's groups (put, replaced, reset, cleared), the wolves' part of what
+ * is asked for, the hare of yarn, and the figures' cues given the rules' events. Nothing is
+ * drawn here; the figures are built from the repository's own character files.
+ */
+import { Mesh } from 'three/webgpu';
+import type { BufferGeometry } from 'three/webgpu';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Vec3d } from '@nickelm/wanderglobe/core';
+import type { CharacterAssets } from '../src/app/character/assets';
+import { BjaraView, BJARA_LOOK } from '../src/app/proving/bjaraView';
+import { BlockyWolf } from '../src/app/proving/blockyWolf';
+import { FOE_FIGURE, FoeFigure } from '../src/app/proving/foeFigure';
+import { fallenFade } from '../src/app/proving/foeView';
+import { provingFloor, sharedSurface } from '../src/app/proving/hero';
+import { dozenAsks, foesOf, ProvingFoes, spotOf, startFoes } from '../src/app/proving/provingFoes';
+import { ProvingWolves } from '../src/app/proving/provingWolves';
+import { asksFresh } from '../src/app/proving/session';
+import { Combat } from '../src/game/combat';
+import type { CombatEvent } from '../src/game/combat';
+import { FOES } from '../src/game/foes';
+import type { Foe } from '../src/game/foes';
+import {
+  PROVING_DOZEN,
+  PROVING_FOE_SPOTS,
+  provingFoeCount,
+  ProvingGround,
+  provingObstacles,
+} from '../src/game/proving';
+import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
+
+const DT = 1 / 60;
+const PLAYER = 'player';
+
+describe('the proving ground’s foes: what the address names', () => {
+  it('reads kinds by their ids, with a people, a number and a place', () => {
+    expect(foesOf('rovare')).toEqual([{ kind: 'rovare' }]);
+    expect(foesOf('barsark,draug:2')).toEqual([{ kind: 'barsark' }, { kind: 'draug', count: 2 }]);
+    expect(foesOf('rovare.troll')).toEqual([{ kind: 'rovare', people: 'troll' }]);
+    expect(foesOf('troll')).toEqual([{ kind: 'rovare', people: 'troll' }]);
+    // The kind's usual people needs no naming.
+    expect(foesOf('rovare.human:3')).toEqual([{ kind: 'rovare', count: 3 }]);
+    expect(foesOf('bjara@-60,-40')).toEqual([{ kind: 'bjara', at: { x: -60, y: -40 } }]);
+    expect(foesOf('draug:2@70.5,12,jattevarg:4')).toEqual([
+      { kind: 'draug', count: 2, at: { x: 70.5, y: 12 } },
+      { kind: 'jattevarg', count: 4 },
+    ]);
+  });
+
+  it('reads the Swedish letters, capitals and spaces', () => {
+    expect(foesOf('Bärsärk, Rövare, Bjära, Jättevarg')).toEqual([
+      { kind: 'barsark' },
+      { kind: 'rovare' },
+      { kind: 'bjara' },
+      { kind: 'jattevarg' },
+    ]);
+  });
+
+  it('keeps a number within one to four', () => {
+    expect(foesOf('rovare:0')).toEqual([{ kind: 'rovare', count: 1 }]);
+    expect(foesOf('rovare:40')).toEqual([{ kind: 'rovare', count: 4 }]);
+  });
+
+  it('leaves out what names no kind, a people that is not the kind’s, and half a place', () => {
+    for (const no of [null, '', 'dragon', 'rovare.alv', 'draug.troll', 'rovare:x', '3', 'a b'])
+      expect(foesOf(no), String(no)).toEqual([]);
+    expect(foesOf('bjara@-60')).toEqual([]);
+    expect(foesOf('bjara@-60,draug')).toEqual([{ kind: 'draug' }]);
+    expect(foesOf('dragon,draug,,troll')).toEqual([
+      { kind: 'draug' },
+      { kind: 'rovare', people: 'troll' },
+    ]);
+  });
+
+  it('reads the dozen: every kind at its spot, twelve in all', () => {
+    for (const word of ['dozen', '12']) expect(foesOf(word)).toEqual(dozenAsks());
+    const asks = dozenAsks();
+    expect(asks.map((a) => a.kind)).toEqual(PROVING_DOZEN.map((s) => s.kind));
+    expect(asks.every((a) => a.at === undefined)).toBe(true);
+    // The jättevarg's number is the vargar under it.
+    expect(asks.find((a) => a.kind === 'jattevarg')!.count).toBe(3);
+    const bodies = asks.reduce((n, a) => n + a.count! + (a.kind === 'jattevarg' ? 1 : 0), 0);
+    expect(bodies).toBe(provingFoeCount());
+    expect(bodies).toBe(12);
+  });
+
+  it('gives every kind of the dozen its spot, the troll its own', () => {
+    const xy = ({ x, y }: { x: number; y: number }) => ({ x, y });
+    expect(spotOf('rovare')).toMatchObject(xy(PROVING_FOE_SPOTS.camp));
+    expect(spotOf('rovare', 'human')).toMatchObject(xy(PROVING_FOE_SPOTS.camp));
+    expect(spotOf('rovare', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.campEdge));
+    expect(spotOf('barsark')).toMatchObject(xy(PROVING_FOE_SPOTS.road));
+    expect(spotOf('draug')).toMatchObject(xy(PROVING_FOE_SPOTS.ruin));
+    expect(spotOf('bjara')).toMatchObject(xy(PROVING_FOE_SPOTS.field));
+    expect(spotOf('jattevarg')).toMatchObject(xy(PROVING_FOE_SPOTS.den));
+    expect(spotOf('rovare', 'alv')).toBeUndefined();
+  });
+
+  it('begins a new attempt where the address names foes or the night', () => {
+    const asks = (address: string) => asksFresh(new URLSearchParams(address));
+    expect(asks('dev')).toBe(false);
+    for (const address of ['foes=dozen', 'night=1', 'dev&foes=draug', 'night=0'])
+      expect(asks(address), address).toBe(true);
+  });
+});
+
+/** A page without its pictures: the fight, the foes' host with boxes for figures, the wolves. */
+function page(withFigures?: CharacterAssets) {
+  const ground = new ProvingGround();
+  const combat = new Combat({ seed: 1983, attempt: 1 });
+  combat.add(combat.playerSpec());
+  const obstacles = provingObstacles(ground, () => true);
+  const surface = sharedSurface((a) => bareSurface(a));
+  const foes = new ProvingFoes(ground, combat, {
+    seed: 1983,
+    attempt: 1,
+    obstacles,
+    floorAt: provingFloor(ground, obstacles),
+    ...(withFigures ? { assets: () => Promise.resolve(withFigures), surface } : {}),
+  });
+  const wolves = new ProvingWolves(
+    ground,
+    combat,
+    { seed: 1983, attempt: 1, obstacles },
+    () => new BlockyWolf(),
+  );
+  const eye = new Vec3d();
+  const p = {
+    ground,
+    combat,
+    foes,
+    wolves,
+    surface,
+    events: [] as CombatEvent[],
+    /** Stands the player at local (x, y), facing north. */
+    stand(x: number, y: number) {
+      combat.pose(PLAYER, ground.point(x, y, 0), 0);
+      ground.point(x, y - 6, 2, eye);
+    },
+    tick(extra: readonly CombatEvent[] = []) {
+      const me = combat.get(PLAYER);
+      me.health = me.spec.health;
+      combat.step(DT);
+      p.events = [...extra, ...combat.drain()];
+      wolves.frame(DT, p.events);
+      foes.frame(DT, p.events);
+      wolves.place(eye);
+      foes.place(eye);
+    },
+    run(seconds: number) {
+      for (let i = 0; i < Math.round(seconds / DT); i++) p.tick();
+    },
+    until(what: string, done: () => boolean, most = 30) {
+      for (let i = 0; i < Math.round(most / DT) && !done(); i++) p.tick();
+      expect(done(), what).toBe(true);
+    },
+    /** A blow of the player's on a foe, as the fight would report it. */
+    strike(f: Foe, amount: number) {
+      combat.hurt(f.id, amount, PLAYER);
+      p.tick([
+        {
+          type: 'hit',
+          time: combat.time,
+          id: PLAYER,
+          target: f.id,
+          ability: 'auto',
+          amount,
+          health: f.fighter.health,
+        } as CombatEvent,
+      ]);
+    },
+    view(f: Foe) {
+      return foes.entries.get(f.id)!.view;
+    },
+  };
+  p.stand(0, -14);
+  return p;
+}
+
+describe('the proving ground’s foes: the host', () => {
+  it('puts a kind at its spot, a figure and a ring’s anchor for each', () => {
+    const p = page();
+    expect(p.foes.summary).toBeUndefined();
+    expect(p.foes.put({ kind: 'rovare', count: 2 })).toBe(true);
+    expect(p.foes.rules.all).toHaveLength(2);
+    expect(p.foes.entries.size).toBe(2);
+    expect(p.foes.summary).toBe('2: 2 rest');
+    const camp = PROVING_FOE_SPOTS.camp;
+    for (const f of p.foes.rules.all) {
+      const at = p.ground.local(f.controller.spot);
+      expect(Math.hypot(at.x - camp.x, at.y - camp.y)).toBeLessThan(8);
+      expect(p.foes.rootOf(f.id)).toBeDefined();
+      expect(p.combat.fighters.has(f.id)).toBe(true);
+      expect(p.view(f)).toBeInstanceOf(FoeFigure);
+    }
+    expect(p.foes.rootOf('foe-none')).toBeUndefined();
+    // Boxes stand in where the page has no characters' files: 12 triangles each.
+    expect(p.foes.triangles).toBe(24);
+    expect(p.foes.assets).toBeNull();
+  });
+
+  it('leaves the wolves’ kinds and a kind without a spot to others', () => {
+    const p = page();
+    expect(p.foes.put({ kind: 'jattevarg' })).toBe(false);
+    expect(p.foes.put({ kind: 'varg' })).toBe(false);
+    expect(p.foes.put({ kind: 'rovare', people: 'alv' })).toBe(false);
+    expect(p.foes.rules.all).toHaveLength(0);
+  });
+
+  it('replaces only the kind that is put again; the others keep their fight', () => {
+    const p = page();
+    p.foes.put({ kind: 'barsark', count: 2 });
+    p.foes.put({ kind: 'rovare', count: 2 });
+    p.foes.put({ kind: 'rovare', people: 'troll', count: 1 });
+    const berserk = p.foes.rules.all.filter((f) => f.kind.id === 'barsark');
+    const troll = p.foes.rules.all.find((f) => f.people?.id === 'troll')!;
+    p.strike(berserk[0], 5);
+    const health = berserk[0].fighter.health;
+    const before = p.foes.rules.all
+      .filter((f) => f.kind.id === 'rovare' && f !== troll)
+      .map((f) => f.id);
+
+    p.foes.put({ kind: 'rovare', count: 3 });
+    const now = p.foes.rules.all.filter((f) => !f.removed);
+    const robbers = now.filter((f) => f.kind.id === 'rovare' && f.people?.id !== 'troll');
+    expect(robbers).toHaveLength(3);
+    for (const f of robbers) expect(before).not.toContain(f.id);
+    // The bärsärkar and the troll are the same bodies, as they were.
+    expect(now).toContain(berserk[0]);
+    expect(now).toContain(berserk[1]);
+    expect(now).toContain(troll);
+    expect(berserk[0].fighter.health).toBe(health);
+    expect(p.foes.entries.size).toBe(6);
+    for (const f of now) expect(p.foes.entries.has(f.id)).toBe(true);
+    for (const id of before) expect(p.combat.fighters.has(id)).toBe(false);
+  });
+
+  it('puts a group where the ask says, and a draug’s ruin with it', () => {
+    const p = page();
+    p.foes.put({ kind: 'draug', count: 1, at: { x: 10, y: -40 } });
+    const f = p.foes.rules.all[0];
+    const at = p.ground.local(f.controller.spot);
+    expect(Math.hypot(at.x - 10, at.y + 40)).toBeLessThan(PROVING_FOE_SPOTS.ruin.radius);
+    expect(f.state).toBe('dormant');
+    expect(f.group.ruin).toBe(PROVING_FOE_SPOTS.ruin.radius);
+  });
+
+  it('resets every group to its home, the fallen ones too, and clears them all', () => {
+    const p = page();
+    p.foes.put({ kind: 'rovare', count: 2 });
+    p.foes.put({ kind: 'bjara' });
+    const [a] = p.foes.rules.all;
+    p.strike(a, 999);
+    expect(a.alive).toBe(false);
+    p.run(a.n.gone + 0.5);
+    expect(p.foes.entries.has(a.id)).toBe(false);
+    expect(p.foes.entries.size).toBe(2);
+
+    p.foes.reset();
+    const now = p.foes.rules.all.filter((f) => !f.removed);
+    expect(now).toHaveLength(3);
+    expect(now.every((f) => f.alive && (f.state === 'rest' || f.state === 'dormant'))).toBe(true);
+    expect(p.foes.entries.size).toBe(3);
+    for (const f of now) expect(p.foes.entries.has(f.id)).toBe(true);
+    expect(p.foes.group.children.length).toBeGreaterThanOrEqual(3);
+
+    p.foes.clear();
+    expect(p.foes.entries.size).toBe(0);
+    expect(p.foes.summary).toBeUndefined();
+    expect(p.foes.group.children).toHaveLength(0);
+    expect([...p.combat.fighters.keys()]).toEqual([PLAYER]);
+  });
+
+  it('gives the pick a shape for every living foe', () => {
+    const p = page();
+    p.foes.put({ kind: 'rovare', count: 2 });
+    p.foes.put({ kind: 'bjara' });
+    p.tick();
+    const project = (v: Readonly<Vec3d>) => ({ x: v.x, y: v.y, depth: 1 });
+    const shapes = p.foes.shapes(project as never);
+    expect(shapes.map((s) => s.id).sort()).toEqual(p.foes.rules.all.map((f) => f.id).sort());
+    // A fallen foe can be picked while it is there to see.
+    const fallen = p.foes.rules.all[0];
+    p.strike(fallen, 999);
+    expect(p.foes.shapes(project as never)).toHaveLength(3);
+    p.run(fallen.n.gone + 0.2);
+    expect(p.foes.shapes(project as never)).toHaveLength(2);
+  });
+
+  it('says the bärsärk’s mood beside its health, and nothing of a calm foe', () => {
+    const p = page();
+    const road = PROVING_FOE_SPOTS.road;
+    p.stand(road.x, road.y - 10);
+    p.foes.put({ kind: 'barsark', count: 1 });
+    const f = p.foes.rules.all[0];
+    expect(p.foes.moodOf(f.id)).toBeNull();
+    expect(p.foes.moodOf('nobody')).toBeNull();
+    p.until('the chase', () => f.state === 'chase', 8);
+    p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+    p.until('the bite', () => f.mood === 'bite', 6);
+    expect(p.foes.moodOf(f.id)).toBe('bites its shield');
+    expect(p.foes.summary).toBe('1: 1 bite');
+    // The ring of something coming is up through the bite.
+    const ring = p.foes.entries.get(f.id)!.ring;
+    p.run(0.5);
+    expect(ring.visible).toBe(true);
+    p.until('the rage', () => f.mood === 'rage', 3);
+    expect(p.foes.moodOf(f.id)).toBe('raging');
+    p.until('spent', () => f.mood === 'spent', 20);
+    expect(p.foes.moodOf(f.id)).toBe('spent');
+    p.strike(f, 999);
+    expect(p.foes.moodOf(f.id)).toBeNull();
+  });
+
+  it('is the night’s switch of its rules', () => {
+    const p = page();
+    expect(p.foes.night).toBe(false);
+    p.foes.night = true;
+    expect(p.foes.rules.night).toBe(true);
+  });
+});
+
+describe('the proving ground’s foes: the wolves’ part', () => {
+  it('starts a jättevarg as a pack of the wolves’, three under it unless a number says otherwise', () => {
+    const p = page();
+    startFoes(foesOf('jattevarg'), p.foes, p.wolves);
+    expect(p.wolves.rules.all).toHaveLength(4);
+    expect(p.wolves.rules.all.filter((w) => w.leader)).toHaveLength(1);
+    expect(p.foes.rules.all).toHaveLength(0);
+    // Asked again, the pack is replaced, not doubled.
+    startFoes(foesOf('jattevarg:2'), p.foes, p.wolves);
+    expect(p.wolves.rules.all).toHaveLength(3);
+    expect(p.wolves.rules.all.filter((w) => w.leader)).toHaveLength(1);
+  });
+
+  it('starts the dozen: eight of the foes’, four of the wolves’', () => {
+    const p = page();
+    startFoes(dozenAsks(), p.foes, p.wolves);
+    expect(p.foes.rules.all).toHaveLength(8);
+    expect(p.wolves.rules.all).toHaveLength(4);
+    expect(p.foes.summary).toBe('8: 6 rest, 2 dormant');
+    // And again: still twelve.
+    startFoes(dozenAsks(), p.foes, p.wolves);
+    expect(p.foes.rules.all.filter((f) => !f.removed)).toHaveLength(8);
+    expect(p.foes.entries.size).toBe(8);
+    expect(p.wolves.rules.all).toHaveLength(4);
+  });
+
+  it('puts a pack where the ask says', () => {
+    const calls: unknown[] = [];
+    const wolves = {
+      spawn: (n: number, o?: object) => calls.push(['den', n, o]),
+      spawnAt: (x: number, y: number, n: number, o?: object) => calls.push([x, y, n, o]),
+    };
+    startFoes(foesOf('jattevarg@5,6,varg:9'), page().foes, wolves);
+    expect(calls).toEqual([
+      [5, 6, 3, { leader: true }],
+      ['den', 4, { leader: false }],
+    ]);
+  });
+});
+
+describe('the proving ground’s foes: the hare of yarn', () => {
+  const triangles = (view: BjaraView) => {
+    let n = 0;
+    view.root.traverse((o) => {
+      // The strands it falls into are made at once and shown at its death.
+      if (!(o instanceof Mesh) || !o.visible) return;
+      const g = o.geometry as BufferGeometry;
+      n += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    });
+    return n;
+  };
+
+  it('is under 800 triangles, and counts them itself', () => {
+    const p = page();
+    p.foes.put({ kind: 'bjara' });
+    const view = p.view(p.foes.rules.all[0]) as BjaraView;
+    expect(view).toBeInstanceOf(BjaraView);
+    expect(view.triangles).toBe(triangles(view));
+    expect(view.triangles).toBeLessThan(800);
+    expect(view.triangles).toBeGreaterThan(300);
+    console.log(`bjära: ${view.triangles} triangles`);
+  });
+
+  it('unravels at its death and is gone in under the rules’ time; no body stays', () => {
+    const p = page();
+    const field = PROVING_FOE_SPOTS.field;
+    p.stand(field.x + 40, field.y);
+    p.foes.put({ kind: 'bjara' });
+    const f = p.foes.rules.all[0];
+    const view = p.view(f) as BjaraView;
+    p.run(0.5);
+    expect(view.done).toBe(false);
+    p.strike(f, 999);
+    p.run(BJARA_LOOK.gone - 0.1);
+    expect(view.done).toBe(false);
+    expect(p.foes.entries.has(f.id)).toBe(true);
+    p.run(0.2);
+    // Its picture is gone before the rules let go of it.
+    expect(BJARA_LOOK.gone).toBeLessThan(f.n.gone);
+    expect(p.foes.entries.has(f.id)).toBe(false);
+    expect(p.foes.group.children).toHaveLength(0);
+  });
+});
+
+describe('the proving ground’s foes: the figures’ cues', () => {
+  it('fades a fallen figure over the last part of its time', () => {
+    expect(fallenFade(0, 3)).toBe(0);
+    expect(fallenFade(1.6, 3)).toBe(0);
+    expect(fallenFade(2.25, 3)).toBeCloseTo(0.5, 5);
+    expect(fallenFade(2.85, 3)).toBeCloseTo(1, 9);
+    expect(fallenFade(9, 3)).toBe(1);
+  });
+
+  it('a stand-in: the bite raises the shield, the rage lets it go and roars, the fall fades it', () => {
+    const p = page();
+    const road = PROVING_FOE_SPOTS.road;
+    p.stand(road.x, road.y - 10);
+    p.foes.put({ kind: 'barsark', count: 1 });
+    const f = p.foes.rules.all[0];
+    const view = p.view(f) as FoeFigure;
+    expect(view.figure).toBeNull();
+    expect(view.standIn.visible).toBe(true);
+
+    view.tell({ type: 'telegraph', id: f.id, what: 'bite', duration: 1.5 } as never);
+    expect(view.actor.events).toEqual([{ type: 'block', on: true }]);
+    view.actor.events.length = 0;
+    view.tell({ type: 'mood', id: f.id, mood: 'rage', from: 'bite' } as never);
+    expect(view.actor.events).toEqual([
+      { type: 'block', on: false },
+      { type: 'emote', emote: 'cheer' },
+    ]);
+    view.actor.events.length = 0;
+    view.tell({ type: 'mood', id: f.id, mood: 'spent', from: 'rage' } as never);
+    expect(view.actor.events).toEqual([]);
+
+    // Roused, it bears its weapon; fallen, the box topples, fades and is gone with the rules.
+    p.until('the chase', () => f.state === 'chase', 8);
+    expect(view.actor.stance).toBe('combat');
+    expect(view.actor.drawn).toBe(true);
+    p.strike(f, 999);
+    p.run(FOE_FIGURE.topple + 0.1);
+    const box = view.standIn.children[0] as Mesh;
+    expect(box.rotation.z).toBeCloseTo(Math.PI / 2, 3);
+    expect(view.done).toBe(false);
+    p.run(f.n.gone);
+    expect(view.done).toBe(true);
+    expect(p.foes.entries.has(f.id)).toBe(false);
+  });
+
+  describe('with the characters’ files', () => {
+    let assets: CharacterAssets;
+    beforeAll(async () => {
+      ({ assets } = await loadForChecks());
+    }, 60_000);
+
+    /** Waits for the figures of a page's foes. */
+    const dressed = async (p: ReturnType<typeof page>) => {
+      for (let i = 0; i < 4000; i++) {
+        const waits = [...p.foes.entries.values()].some(
+          (e) => e.view instanceof FoeFigure && !e.view.figure && !e.view.problem,
+        );
+        if (!waits) return;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      throw new Error('the foes were not dressed');
+    };
+
+    it('dresses each kind on the one shared surface, in its kind’s outfit', async () => {
+      const p = page(assets);
+      expect(p.surface.made).toBeNull();
+      startFoes(foesOf('rovare:2,troll,barsark:1,draug:1'), p.foes, p.wolves);
+      await dressed(p);
+      expect(p.surface.made).not.toBeNull();
+      expect(p.foes.assets).toBe(assets);
+      for (const f of p.foes.rules.all) {
+        const view = p.view(f) as FoeFigure;
+        expect(view.problem, f.id).toBeNull();
+        expect(view.figure, f.id).not.toBeNull();
+        expect(view.standIn.visible).toBe(false);
+        expect(view.figure!.stats.triangles).toBeGreaterThan(1000);
+        // Armed, the weapon away while it rests.
+        expect(view.actor.weaponClass, f.id).not.toBe('unarmed');
+        expect(view.actor.drawn, f.id).toBe(false);
+      }
+      const berserk = p.foes.rules.all.find((f) => f.kind.id === 'barsark')!;
+      expect((p.view(berserk) as FoeFigure).figure!.equipment.items.offHand).toBeDefined();
+      console.log(
+        `figures: ${p.foes.rules.all.map((f) => `${f.kind.id}${f.people?.id === 'troll' ? '.troll' : ''} ${p.view(f).triangles}`).join(', ')} triangles`,
+      );
+      // Clearing the foes leaves the shared surface to the page.
+      p.foes.clear();
+      expect(p.surface.made).not.toBeNull();
+    }, 60_000);
+
+    it('lays the dormant draug down, and stands it up at its rise', async () => {
+      const p = page(assets);
+      const ruin = PROVING_FOE_SPOTS.ruin;
+      p.stand(ruin.x, ruin.y - 30);
+      p.foes.put({ kind: 'draug', count: 1 });
+      await dressed(p);
+      const f = p.foes.rules.all[0];
+      const a = (p.view(f) as FoeFigure).figure!.animator;
+      const hips = () => a.model.t[a.rig.role.pelvis * 3 + 1];
+      p.run(0.5);
+      expect(f.state).toBe('dormant');
+      expect(a.state.base).toBe('sit');
+      expect(hips()).toBeLessThan(0.3);
+      // Woken by a blow, it is on its feet when the rise is over.
+      p.stand(ruin.x, ruin.y - 6);
+      p.strike(f, 1);
+      p.until('the rise', () => f.state === 'rise', 2);
+      expect(p.foes.entries.get(f.id)!.ring.visible).toBe(true);
+      p.until('afoot', () => f.state === 'chase', 3);
+      p.run(1);
+      expect(a.state.base).toBe('locomotion');
+      expect(hips()).toBeGreaterThan(0.6);
+      expect((p.view(f) as FoeFigure).actor.drawn).toBe(true);
+    }, 60_000);
+
+    it('acts the bite and the rage, and dissolves the draug faster than the others fade', async () => {
+      const p = page(assets);
+      const road = PROVING_FOE_SPOTS.road;
+      p.stand(road.x, road.y - 10);
+      p.foes.put({ kind: 'barsark', count: 1 });
+      await dressed(p);
+      const f = p.foes.rules.all[0];
+      const view = p.view(f) as FoeFigure;
+      const a = view.figure!.animator;
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the bite', () => f.mood === 'bite', 6);
+      const seen = new Set<string>();
+      let glow = 0;
+      let rest = 0;
+      for (let i = 0; i < 6 / DT && f.mood !== 'spent'; i++) {
+        p.tick();
+        seen.add(`${f.mood}:${a.state.action}`);
+        if (f.mood === 'rage') glow = Math.max(glow, view.figure!.flash);
+        if (f.mood === 'bite') rest = Math.max(rest, view.figure!.flash);
+      }
+      // The shield is up in the bite; in the rage it glows by beats.
+      expect([...seen]).toContain('bite:block');
+      expect(glow).toBeGreaterThan(0.08);
+      expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
+      console.log(`bärsärk, mood:action seen: ${[...seen].sort().join(' ')}`);
+      // Fallen: the death is played, the figure fades late and is gone with the rules.
+      p.strike(f, 999);
+      p.run(1);
+      expect(a.state.base).toBe('dead');
+      expect(view.figure!.dissolve).toBe(0);
+      p.run(f.n.gone - 1 + 0.2);
+      expect(p.foes.entries.has(f.id)).toBe(false);
+
+      const ruin = PROVING_FOE_SPOTS.ruin;
+      p.stand(ruin.x, ruin.y - 6);
+      p.foes.put({ kind: 'draug', count: 1 });
+      await dressed(p);
+      const d = p.foes.rules.all.find((x) => x.kind.id === 'draug')!;
+      const dv = p.view(d) as FoeFigure;
+      p.until('afoot', () => d.state === 'chase', 6);
+      p.strike(d, 999);
+      p.run(FOES.draug.dissolve / 2);
+      expect(dv.figure!.dissolve).toBeGreaterThan(0.4);
+      expect(dv.figure!.dissolve).toBeLessThan(0.6);
+      p.run(FOES.draug.dissolve / 2 + 0.1);
+      expect(dv.done).toBe(true);
+      expect(p.foes.entries.has(d.id)).toBe(false);
+    }, 60_000);
+  });
+});
