@@ -881,6 +881,55 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       }
     }, 60_000);
 
+    it.each([
+      ['the roar', 'frenzy'],
+      ['a blow', 'attack'],
+    ] as const)(
+      'has a bear made late go on in the middle of %s',
+      async (_, action) => {
+        // The person is built first. The bear stays away until it is let go.
+        let builds = 0;
+        let come = () => {};
+        const late = new Promise<void>((r) => (come = r));
+        const p = page({
+          ...assets,
+          build: async (plan) => {
+            if (builds++ > 0) await late;
+            return assets.build(plan);
+          },
+        });
+        const road = spotOf('barsark', 'human')!;
+        p.stand(road.x, road.y - 10);
+        p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
+        await dressed(p);
+        const f = p.foes.rules.all[0];
+        const view = p.view(f) as FoeFigure;
+        const person = view.figure!.animator;
+        p.until('the chase', () => f.state === 'chase', 8);
+        if (action === 'frenzy')
+          p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('it', () => person.state.action === action, 8);
+        p.run(action === 'frenzy' ? 0.4 : 0.1);
+        expect(view.twin!.ready).toBe(false);
+        come();
+        await shaped(view);
+        const beast = view.twin!.figure;
+        p.tick();
+        expect(person.state.action).toBe(action);
+        expect(beast.animator.state).toMatchObject({
+          action,
+          actionClip: person.state.actionClip,
+          actionTime: person.state.actionTime,
+        });
+        if (action === 'attack') return;
+        p.until('the change', () => view.twin!.blend > 0.5, 3);
+        expect(beast.animator.state.action).toBe('frenzy');
+        const { model, rig } = beast.animator;
+        expect(model.t[rig.role.handR * 3 + 1] / beast.bounds.height).toBeGreaterThan(0.9);
+      },
+      60_000,
+    );
+
     it('lets the swirl settle where the change it was stirred for never comes', async () => {
       const { p, f, view, twin } = await berserk();
       p.until('the chase', () => f.state === 'chase', 8);

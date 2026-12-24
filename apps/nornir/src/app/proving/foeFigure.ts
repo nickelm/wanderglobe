@@ -244,7 +244,7 @@ export class FoeFigure implements FoeView {
             foe.hamn,
             { appearance, equipment, stagger },
             plays,
-            (drive) => (drive.drawn = figure.drive.drawn),
+            (beast) => beast.animator.takeOver(figure.animator),
           );
       })
       .catch((e: unknown) => {

@@ -61,8 +61,8 @@ export class ShapeTwin {
     person: { appearance: Appearance; equipment: Equipment; stagger: number },
     /** What the person plays beside its weapon's clips: the beast is not there before it can too. */
     plays: readonly ClipRole[],
-    /** Where the person is by then: called once, before the beast is first posed. */
-    joins: (drive: ActorDrive) => void,
+    /** Puts it where the person is by then, a roar or a blow under way too: once, before its first pose. */
+    joins: (beast: CharacterFigure) => void,
   ) {
     this.figure = new CharacterFigure(assets, surface, { ...person, shape });
     this.figure.dissolve = 1;
@@ -75,7 +75,7 @@ export class ShapeTwin {
     Promise.all([this.figure.ready, ...clips]).then(
       () => {
         if (this.gone) return;
-        joins(this.figure.drive);
+        joins(this.figure);
         this.figure.object.visible = false;
         group.add(this.figure.object, this.swirl.object);
         this.ready = true;
