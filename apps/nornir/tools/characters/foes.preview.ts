@@ -9,9 +9,10 @@
  *   at its spots of the patch, a tile a spot.
  * - `bite`: the bärsärk's shield bite, its rage and what comes after; `draug`: dormant, the
  *   rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
- *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling.
+ *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
+ *   `night`: the ruin by day and under the page's Night.
  *
- * Env: SHOTS=kinds,dozen,spots,bite,draug,fall,troll,bjara for some (all by default); W and H a
+ * Env: SHOTS=kinds,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
  * tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
@@ -46,6 +47,7 @@ import { provingGeometry, waterSurface } from '../../src/app/proving/meshes';
 import { dozenAsks, ProvingFoes, spotOf, startFoes } from '../../src/app/proving/provingFoes';
 import type { FoeAsk } from '../../src/app/proving/provingFoes';
 import { ProvingWolves } from '../../src/app/proving/provingWolves';
+import { PROVING_LIGHT } from '../../src/app/proving/scene';
 import type { WolfViewFactory } from '../../src/app/proving/wolfView';
 import { CharacterController } from '../../src/game/character/controller';
 import { defaultPlayer } from '../../src/game/character/player';
@@ -550,6 +552,34 @@ it('draws the first foes', async () => {
       p.run(0.6);
       await snap('1.5 s');
       await write('draug', tiles, notes, 4);
+      p.close();
+    },
+
+    async night() {
+      // The page's Night: the draugar are afoot in their ruin without anybody near.
+      const r = spotOf('draug')!;
+      const p = await open(r.x + 3, r.y - 16, 0);
+      p.foes.spawnAt('draug', r.x, r.y, { count: 2 });
+      await p.dressed();
+      const view: View = { eye: [r.x + 9, r.y - 22, 3.2], at: [r.x, r.y - 4, 0.9], fov: 36 };
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const tell = () => p.foes.rules.all.map((f) => says(p, f)).join('; ');
+      p.run(1.5);
+      tiles.push(await p.shoot(view));
+      notes.push(`by day, the människa 16 m off: ${tell()}`);
+      const { night, day } = PROVING_LIGHT;
+      p.foes.night = true;
+      sun.color.set(night.color);
+      sun.intensity = night.light;
+      stage.renderer.toneMappingExposure = night.exposure;
+      p.run(3.5);
+      tiles.push(await p.shoot(view));
+      notes.push(`by night, 3.5 s on: ${tell()}`);
+      sun.color.set(day.color);
+      sun.intensity = day.light;
+      stage.renderer.toneMappingExposure = day.exposure;
+      await write('night', tiles, notes);
       p.close();
     },
 

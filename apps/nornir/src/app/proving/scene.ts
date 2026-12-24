@@ -61,7 +61,9 @@ const FOG_NEAR = 80;
 const FOG_FAR = 600;
 /** The sun by day, and what stands in for the moon: its color and strength, and the exposure. */
 const DAY = { color: 0xfff1dc, light: 2.6, exposure: 1 };
-const NIGHT = { color: 0xa9bfe6, light: 1.5, exposure: 0.3 };
+const NIGHT = { color: 0xa9bfe6, light: 1.5, exposure: 0.42 };
+/** The page's two lights: the sun's color and strength, and the picture's exposure. */
+export const PROVING_LIGHT = { day: DAY, night: NIGHT } as const;
 
 export interface FigurePose {
   /** Unit direction under the feet and the feet's height above sea level (m). */
