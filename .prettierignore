@@ -14,3 +14,5 @@ packages/wanderglobe/docs/art-references/gemini-prompts.md
 packages/wanderglobe/docs/art-references/concept/index.json
 # Written by tools/walkReplay.preview.ts; recorded, not edited.
 packages/wanderglobe/tests/data/walk-replay
+# Written by apps/nornir/tools/history/snapshot.preview.ts; regenerated, not edited.
+apps/nornir/assets/history
