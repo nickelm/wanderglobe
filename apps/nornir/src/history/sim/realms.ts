@@ -1,0 +1,1235 @@
+/**
+ * Realms: how chiefs come to rule, how realms grow over empty land, crown themselves, pass from
+ * parent to child, trade, marry and swear to each other, and how they tire, split and fall.
+ */
+import type { NameId } from '../../naming/types';
+import { clamp, clamp01, ramp } from '../maths';
+import type { Cause, Government, HistoryEvent, TreatyKind } from '../record/types';
+import { characterOf } from './culture';
+import { closeWars } from './wars';
+import {
+  childrenOf,
+  die,
+  earn,
+  leaveOffice,
+  lives,
+  makeDynasty,
+  makePerson,
+  takeOffice,
+  title,
+} from './persons';
+import { draw, SAMPLE_YEARS, TICK } from './state';
+import type { LiveRealm, Relation, Sim } from './state';
+
+export const REALM_TUNING = {
+  /** Fewest people of a district that raises a chief. */
+  people: 260,
+  /** How far a capital can rule (km of travel), by government. */
+  reach: { chiefdom: 110, kingdom: 300, league: 250, theocracy: 280, empire: 560 } as Record<
+    Government,
+    number
+  >,
+  /** Regions a chiefdom needs to take a crown, and a kingdom to call itself an empire. */
+  crown: 5,
+  empire: 42,
+  colors: 24,
+} as const;
+
+export const reachOf = (sim: Sim, r: LiveRealm): number =>
+  REALM_TUNING.reach[r.rec.government] * (1 + (0.25 * sim.year) / 3000);
+
+// ---- Founding ----
+
+export interface NewRealm {
+  regions: number[];
+  because: Cause[];
+  government?: Government;
+  /** Realm it leaves or follows. */
+  from?: number;
+  /** Someone who already lives, or a new person. */
+  founder?: number;
+  text?: (realm: string, founder: string, capital: string) => string;
+  kind?: 'realm-founded' | 'realm-secedes';
+  weight?: number;
+}
+
+export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
+  let capital = -1;
+  for (const i of o.regions) {
+    const seat = sim.seatOf(i);
+    if (
+      seat >= 0 &&
+      (capital < 0 || sim.settlements[seat].people > sim.settlements[capital].people)
+    )
+      capital = seat;
+  }
+  if (capital < 0) return null;
+  const r = sim.rng('realms');
+  const region = sim.settlements[capital].rec.region;
+  const culture = sim.culture[region];
+  const id = sim.realms.length;
+  const founder =
+    o.founder ?? makePerson(sim, { culture, age: 24 + r.int(26), martial: 0.4 }).rec.id;
+  const government = o.government ?? 'chiefdom';
+  const live: LiveRealm = {
+    id,
+    rec: {
+      id,
+      names: [],
+      culture,
+      faith: sim.faith[region],
+      government,
+      born: sim.year,
+      died: -1,
+      bornEvent: 0,
+      endEvent: -1,
+      capitals: [{ year: sim.year, settlement: capital }],
+      rulers: [],
+      dynasties: [],
+      overlords: [],
+      samples: [],
+      peakRegions: 0,
+      color: colorFor(sim, o.regions),
+    },
+    regions: [],
+    capital,
+    capitalRegion: region,
+    far: new Float64Array(0),
+    ruler: -1,
+    dynasty: -1,
+    since: -1,
+    stress: 0.05,
+    cohesion: 0.75,
+    people: 0,
+    overlord: -1,
+    vassals: new Set(),
+    wars: new Set(),
+    blows: [],
+    lastWar: sim.year,
+    lastWork: sim.year,
+    neighbors: new Map(),
+    conquered: new Map(),
+    goods: [],
+    lastLoss: -1,
+    country: 0,
+  };
+  sim.realms.push(live);
+  sim.living.push(live);
+  const say =
+    o.text ??
+    ((realm, who, place) => `${who} gathered the villages round ${place} and founded ${realm}`);
+  const e = sim.emit(
+    o.kind ?? 'realm-founded',
+    region,
+    say(`{realm/${id}}`, `{person/${founder}}`, `{settlement/${capital}}`),
+    {
+      who: [
+        ['founder', `person/${founder}`],
+        ['realm', `realm/${id}`],
+        ...(o.from !== undefined && sim.isAlive(o.from)
+          ? ([['parent', `realm/${o.from}`]] as const)
+          : []),
+      ],
+      because: o.because,
+      effects: [{ what: 'founded', ref: `realm/${id}`, amount: o.regions.length }],
+      weight: o.weight ?? 0.25,
+      settlement: capital,
+    },
+  );
+  live.rec.bornEvent = e.id;
+  for (const i of o.regions) sim.setOwner(i, id, e.id);
+  if (government === 'chiefdom' || government === 'kingdom' || government === 'empire')
+    makeDynasty(sim, founder, e.id);
+  takeOffice(sim, live, founder);
+  live.since = e.id;
+  nameRealm(sim, live, e.id);
+  surveyRealm(sim, live);
+  return live;
+}
+
+/** The palette index least seen among the realms nearby. */
+function colorFor(sim: Sim, regions: readonly number[]): number {
+  const cost = sim.land.reach(regions.slice(0, 1), 700);
+  const seen = new Float64Array(REALM_TUNING.colors);
+  for (const x of sim.living) {
+    const d = cost[x.capitalRegion];
+    seen[x.rec.color] += d === Infinity ? 0.01 : 1 + 700 / (d + 20);
+  }
+  let best = 0;
+  const start = sim.rng('colors').int(REALM_TUNING.colors);
+  for (let k = 0; k < REALM_TUNING.colors; k++) {
+    const c = (start + k) % REALM_TUNING.colors;
+    if (k === 0 || seen[c] < seen[best]) best = c;
+  }
+  return best;
+}
+
+const TITLES: Record<Government, readonly string[]> = {
+  chiefdom: ['the Hold of {0}', 'the Chiefdom of {0}', 'the Clans of {0}'],
+  kingdom: ['the Kingdom of {0}', 'the Kingdom of {0}', 'the Realm of {0}'],
+  league: ['the League of {0}', 'the Free Towns of {0}'],
+  theocracy: ['the Temple Lands of {0}', 'the Vigil of {0}'],
+  empire: ['the Empire of {0}', 'the {0} Empire'],
+};
+
+/** Gives a realm its country's name, or a new title to the country it has. */
+export function nameRealm(sim: Sim, live: LiveRealm, event: number): void {
+  const r = sim.rng('realm names');
+  if (live.rec.names.length === 0) {
+    const town = sim.settlementName(live.capital);
+    if (r.chance(0.45) && sim.claimText(sim.names.names[town].text)) live.country = town;
+    else {
+      const land = sim.names.coin({
+        entity: `realm/${live.id}`,
+        type: 'land',
+        language: sim.tongue(live.rec.culture),
+        year: sim.year,
+        reason: { event },
+        licensed: [
+          ...sim.land.concepts(live.capitalRegion),
+          ['land', 3],
+          ['king', 0.7],
+          ['free', 0.5],
+          ['people', 0.7],
+        ],
+      });
+      live.country = land.id;
+    }
+  }
+  const base: NameId = live.country;
+  const name = sim.compose(
+    `realm/${live.id}`,
+    'realm',
+    live.rec.culture,
+    { event },
+    r.pick(TITLES[live.rec.government]),
+    [{ name: base }],
+  );
+  live.rec.names.push({ year: sim.year, name });
+}
+
+/** The travel cost from the capital over its own and unclaimed land, and the goods it holds. */
+export function surveyRealm(sim: Sim, live: LiveRealm): void {
+  live.far = sim.land.reach(
+    [live.capitalRegion],
+    reachOf(sim, live) * 1.7,
+    (i) => sim.owner[i] === live.id || sim.owner[i] < 0,
+    1.2,
+  );
+  const goods = new Map<string, number>();
+  for (const i of live.regions)
+    sim.land
+      .goods(i)
+      .slice(0, 2)
+      .forEach((g, k) => goods.set(g, (goods.get(g) ?? 0) + (k === 0 ? 2 : 1)));
+  live.goods = [...goods]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, 4)
+    .map((x) => x[0]);
+}
+
+/** Chiefs come up where people live close and nobody rules, sooner beside another realm. */
+export function raiseChiefs(sim: Sim): void {
+  const r = sim.rng('chiefs');
+  for (let i = 0; i < sim.land.count; i++) {
+    if (sim.owner[i] >= 0 || sim.people[i] < REALM_TUNING.people || sim.culture[i] < 0) continue;
+    const seat = sim.seatOf(i);
+    if (seat < 0) continue;
+    const beside = sim.land.ways[i].find((w) => !w.bySea && sim.owner[w.to] >= 0);
+    const chance =
+      (TICK / 900) *
+      ramp(sim.people[i], 200, 1200) *
+      (beside ? 0.7 : 1) *
+      ramp(sim.year, 0, 250) *
+      (1 - sim.corruption[i]);
+    if (!r.chance(chance)) continue;
+    const regions = [i];
+    for (const w of sim.land.ways[i])
+      if (
+        !w.bySea &&
+        regions.length < 3 &&
+        sim.owner[w.to] < 0 &&
+        sim.culture[w.to] === sim.culture[i] &&
+        sim.people[w.to] > 60
+      )
+        regions.push(w.to);
+    const because = sim.causesOf(sim.blows[i], 2, 0.2);
+    if (beside && because.length === 0)
+      because.push({
+        event: sim.lastOwnerEvent[beside.to],
+        how: `{realm/${sim.owner[beside.to]}} had come up to their fields`,
+      });
+    if (because.length === 0)
+      because.push({
+        fact: `the villages round {settlement/${seat}} had grown too many to live without a judge`,
+      });
+    foundRealm(sim, { regions, because });
+  }
+}
+
+// ---- Year by year: rulers ----
+
+export function passYears(sim: Sim): void {
+  for (const live of [...sim.living]) {
+    if (live.rec.died >= 0 || lives(sim, live.ruler)) continue;
+    succeed(sim, live, null);
+  }
+}
+
+const hereditary = (g: Government): boolean => g !== 'league' && g !== 'theocracy';
+
+/**
+ * Someone follows a ruler who died: of age (`slain` null; the accession tells of the death) or by
+ * an event that already told it.
+ */
+export function succeed(sim: Sim, live: LiveRealm, slain: HistoryEvent | null): void {
+  const r = sim.rng('succession');
+  const old = live.ruler;
+  const was = sim.persons[old];
+  const { rec } = live;
+  const gone = `{person/${old}}`;
+  const age = sim.year - was.rec.born;
+  const years = reign(sim, live);
+  const because: Cause[] = slain
+    ? [{ event: slain.id, how: `${gone} was dead` }]
+    : [
+        {
+          event: live.since,
+          how: `${gone} had ruled ${years === 1 ? 'one year' : `${years} years`}`,
+        },
+      ];
+  leaveOffice(sim, live);
+  // The death of age is told by the event that says who came next.
+  const told = (e: HistoryEvent): void => {
+    if (slain) return;
+    die(sim, old, e.id, 'of age');
+    e.effects.push({ what: 'died', ref: `person/${old}` });
+  };
+  const died = slain ? '' : `${gone} died at ${age}, and `;
+
+  if (!hereditary(rec.government)) {
+    const next = makePerson(sim, { culture: rec.culture, age: 42 + r.int(18) }).rec;
+    const how = rec.government === 'league' ? 'the towns chose' : 'the keepers of the temple chose';
+    const e = accession(
+      sim,
+      live,
+      next.id,
+      old,
+      because,
+      `${died}${how} {person/${next.id}} to lead {realm/${live.id}}`,
+      slain !== null,
+    );
+    told(e);
+    return;
+  }
+
+  const heirs = childrenOf(sim, old).filter((c) => !rulesElsewhere(sim, c));
+  const heir = heirs[0] ?? -1;
+  const child = heir >= 0 && sim.age(heir) < 16;
+  const crisis = clamp01(
+    0.015 + 0.22 * live.stress + 0.3 * Math.max(0, 0.5 - live.cohesion) + (child ? 0.12 : 0),
+  );
+  if (heir >= 0 && !r.chance(crisis)) {
+    const p = sim.persons[heir].rec;
+    const kin = p.sex === 'f' ? 'daughter' : 'son';
+    const their = was.rec.sex === 'f' ? 'her' : 'his';
+    const e = accession(
+      sim,
+      live,
+      heir,
+      old,
+      because,
+      slain
+        ? `{person/${heir}}, ${kin} of ${gone}, became ${title(rec.government, p.sex)} of {realm/${live.id}}${child ? `, ${childWords(sim.age(heir))}` : ''}`
+        : `${died}${their} ${kin} {person/${heir}} became ${title(rec.government, p.sex)} of {realm/${live.id}}${child ? `, ${childWords(sim.age(heir))}` : ''}`,
+      slain !== null,
+    );
+    told(e);
+    if (child) live.cohesion -= 0.1;
+    return;
+  }
+  if (heir < 0 && inherit(sim, live, old, because, told, died)) return;
+  if (heir < 0 && r.chance(0.45)) {
+    const next = makePerson(sim, {
+      culture: rec.culture,
+      age: 20 + r.int(30),
+      dynasty: was.rec.dynasty,
+    }).rec;
+    const e = accession(
+      sim,
+      live,
+      next.id,
+      old,
+      because,
+      `${slain ? `${gone} left no child, and ` : `${gone} died childless at ${age}, and `}a cousin, {person/${next.id}}, became ${title(rec.government, next.sex)} of {realm/${live.id}}`,
+      slain !== null,
+    );
+    told(e);
+    live.cohesion -= 0.05;
+    return;
+  }
+  // Nobody of the house is left, or the heir is pushed aside.
+  const taker = makePerson(sim, { culture: rec.culture, age: 28 + r.int(22), martial: 0.55 }).rec;
+  if (heir < 0) {
+    const e = sim.emit(
+      'dynasty-ends',
+      live.capitalRegion,
+      `${slain ? `The house of {dynasty/${was.rec.dynasty}} died with ${gone}` : `${gone} died at ${age}, the last of the house of {dynasty/${was.rec.dynasty}}`}, and {person/${taker.id}} took {realm/${live.id}}`,
+      {
+        who: [
+          ['predecessor', `person/${old}`],
+          ['ruler', `person/${taker.id}`],
+          ['realm', `realm/${live.id}`],
+        ],
+        because: [...because, { fact: `${gone} had no child who lived` }],
+        effects: [{ what: 'ended', ref: `dynasty/${was.rec.dynasty}` }],
+        weight: 0.3,
+      },
+    );
+    sim.dynasties[was.rec.dynasty].died = sim.year;
+    told(e);
+    makeDynasty(sim, taker.id, e.id);
+    takeOffice(sim, live, taker.id);
+    live.since = e.id;
+    live.cohesion -= 0.15;
+    live.stress += 0.08;
+    sim.strikeRealm(live, e.id, `the old house of {realm/${live.id}} had died out`, 0.45);
+  } else {
+    const e = sim.emit(
+      'usurpation',
+      live.capitalRegion,
+      `${died}{person/${taker.id}} seized {realm/${live.id}} from the heir, {person/${heir}}`,
+      {
+        who: [
+          ['predecessor', `person/${old}`],
+          ['usurper', `person/${taker.id}`],
+          ['heir', `person/${heir}`],
+          ['realm', `realm/${live.id}`],
+        ],
+        because: [
+          ...because,
+          ...sim.causesOf(live.blows, 2),
+          child
+            ? { fact: `the heir was ${sim.age(heir)} years old` }
+            : { fact: `{realm/${live.id}} was no longer of one mind` },
+        ],
+        effects: [{ what: 'lost', ref: `person/${heir}`, text: 'the throne' }],
+        weight: 0.35,
+      },
+    );
+    told(e);
+    makeDynasty(sim, taker.id, e.id);
+    takeOffice(sim, live, taker.id);
+    live.since = e.id;
+    earn(sim, taker.id, 'the Usurper', e.id);
+    live.cohesion -= 0.2;
+    live.stress += 0.05;
+    sim.strikeRealm(live, e.id, `{person/${taker.id}} had taken the throne by force`, 0.6);
+  }
+}
+
+const childWords = (age: number): string =>
+  age === 0 ? 'still in the cradle' : `at ${age} ${age === 1 ? 'year' : 'years'} old`;
+
+const reign = (sim: Sim, live: LiveRealm): number =>
+  sim.year - (live.rec.rulers[live.rec.rulers.length - 1]?.from ?? sim.year);
+
+function rulesElsewhere(sim: Sim, person: number): boolean {
+  return sim.persons[person].rec.roles.some((x) => x.to < 0);
+}
+
+function accession(
+  sim: Sim,
+  live: LiveRealm,
+  next: number,
+  old: number,
+  because: Cause[],
+  text: string,
+  slain: boolean,
+): HistoryEvent {
+  const years = reign(sim, live);
+  const e = sim.emit('accession', live.capitalRegion, text, {
+    who: [
+      ['ruler', `person/${next}`],
+      ['predecessor', `person/${old}`],
+      ['realm', `realm/${live.id}`],
+    ],
+    because,
+    effects: [{ what: 'gained', ref: `person/${next}`, text: 'the rule' }],
+    weight: 0.04 + (slain ? 0.04 : 0) + Math.min(0.12, live.regions.length / 400),
+  });
+  if (!slain && years >= 45) earn(sim, old, 'the Old', e.id);
+  takeOffice(sim, live, next);
+  live.since = e.id;
+  return e;
+}
+
+/** A realm whose house has died out passes to a realm that married into it, if they are friends. */
+function inherit(
+  sim: Sim,
+  live: LiveRealm,
+  old: number,
+  because: Cause[],
+  told: (e: HistoryEvent) => void,
+  died: string,
+): boolean {
+  for (const other of sim.living) {
+    if (other === live || live.wars.size > 0 || other.wars.has(live.id)) continue;
+    const rel = sim.known(live.id, other.id);
+    const claim = rel?.claims.find((c) => c.by === other.id && c.kind === 'throne');
+    if (!rel || !claim || rel.opinion < 0.15 || !lives(sim, other.ruler)) continue;
+    if (!live.neighbors.has(other.id) || other.regions.length < live.regions.length * 0.6) continue;
+    const e = sim.emit(
+      'realm-joins',
+      live.capitalRegion,
+      `${died || `{person/${old}} had left no heir, and `}{realm/${live.id}} passed to {person/${other.ruler}} of {realm/${other.id}}`,
+      {
+        who: [
+          ['predecessor', `person/${old}`],
+          ['heir', `person/${other.ruler}`],
+          ['joined', `realm/${live.id}`],
+          ['realm', `realm/${other.id}`],
+        ],
+        because: [...because, { event: claim.event, how: claim.how }],
+        effects: [
+          { what: 'ended', ref: `realm/${live.id}` },
+          {
+            what: 'gained',
+            ref: `realm/${other.id}`,
+            amount: live.regions.length,
+            text: 'districts',
+          },
+        ],
+        weight: 0.4,
+      },
+    );
+    told(e);
+    mergeInto(sim, live, other, e.id);
+    return true;
+  }
+  return false;
+}
+
+// ---- Joining, leaving, ending ----
+
+export function mergeInto(sim: Sim, live: LiveRealm, other: LiveRealm, event: number): void {
+  for (const i of [...live.regions]) sim.setOwner(i, other.id, event);
+  for (const v of [...live.vassals]) {
+    setOverlord(sim, sim.realms[v], other.id);
+  }
+  endRealm(sim, live, event);
+  surveyRealm(sim, other);
+  other.cohesion -= 0.05;
+}
+
+export function setOverlord(sim: Sim, vassal: LiveRealm, lord: number): void {
+  if (vassal.overlord >= 0) sim.realms[vassal.overlord].vassals.delete(vassal.id);
+  vassal.overlord = lord;
+  vassal.rec.overlords.push({ year: sim.year, realm: lord });
+  if (lord >= 0) sim.realms[lord].vassals.add(vassal.id);
+}
+
+/** Takes a realm out of the living. Its regions must have gone before, or go to nobody. */
+export function endRealm(sim: Sim, live: LiveRealm, event: number): void {
+  for (const i of [...live.regions]) sim.setOwner(i, -1, event);
+  leaveOffice(sim, live);
+  live.rec.died = sim.year;
+  live.rec.endEvent = event;
+  sim.living = sim.living.filter((x) => x !== live);
+  closeWars(sim, live);
+  if (live.overlord >= 0) setOverlord(sim, live, -1);
+  for (const v of [...live.vassals]) setOverlord(sim, sim.realms[v], -1);
+  for (const t of sim.treaties)
+    if (t.end < 0 && t.parties.includes(live.id)) {
+      t.end = sim.year;
+      t.endEvent = event;
+    }
+  for (const other of sim.living) other.neighbors.delete(live.id);
+}
+
+// ---- Every few years: borders, strength, unity ----
+
+export function surveyBorders(sim: Sim): void {
+  for (const live of sim.living) {
+    live.neighbors.clear();
+    live.people = 0;
+  }
+  for (let i = 0; i < sim.land.count; i++) {
+    const a = sim.owner[i];
+    if (a < 0) continue;
+    const live = sim.realms[a];
+    live.people += sim.people[i];
+    for (const w of sim.land.ways[i]) {
+      const b = sim.owner[w.to];
+      if (b >= 0 && b !== a && (!w.bySea || w.cost < 90))
+        live.neighbors.set(b, (live.neighbors.get(b) ?? 0) + 1);
+    }
+  }
+}
+
+/** Unclaimed land beside a realm comes under it, as far as its capital can rule. */
+export function spreadRealms(sim: Sim): void {
+  const r = sim.rng('spreading');
+  for (const live of sim.living) {
+    if (sim.year % 50 === (live.id % 10) * TICK) surveyRealm(sim, live);
+    const reach = reachOf(sim, live);
+    const tries = 1 + Math.floor(live.regions.length / 10);
+    const eager = 0.4 * clamp01(live.cohesion + 0.1) * (live.wars.size > 0 ? 0.4 : 1);
+    const taken: number[] = [];
+    const event = sim.events.length;
+    for (let k = 0; k < tries; k++) {
+      if (!r.chance(eager)) continue;
+      const from = live.regions[r.int(live.regions.length)];
+      let to = -1;
+      let score = 0;
+      for (const w of sim.land.ways[from]) {
+        if (sim.owner[w.to] >= 0 || sim.people[w.to] < 30 || taken.includes(w.to)) continue;
+        const far = live.far[from] + w.cost * (w.bySea ? 1.2 : 1);
+        if (!(far < reach)) continue;
+        const v =
+          Math.sqrt(sim.people[w.to]) * (sim.culture[w.to] === live.rec.culture ? 1.5 : 0.7) +
+          sim.land.s.regions.ore[w.to] * 10;
+        if (v > score) [to, score] = [w.to, v];
+      }
+      if (to < 0) continue;
+      taken.push(to);
+    }
+    if (taken.length === 0) continue;
+    const at = taken[0];
+    const more = taken.length > 1 ? ` and ${taken.length - 1} more` : '';
+    sim.emit('realm-joins', at, `${sim.place(at)}${more} came under {realm/${live.id}}`, {
+      who: [['realm', `realm/${live.id}`]],
+      because: [
+        { event: live.rec.bornEvent, how: `{realm/${live.id}} had grown up beside it` },
+        { fact: 'nobody else ruled there' },
+      ],
+      effects: [
+        { what: 'gained', ref: `realm/${live.id}`, amount: taken.length, text: 'districts' },
+      ],
+      weight: 0.03,
+    });
+    for (const i of taken) {
+      sim.setOwner(i, live.id, event);
+      for (const w of sim.land.ways[i])
+        live.far[i] = Math.min(live.far[i], live.far[w.to] + w.cost);
+    }
+  }
+}
+
+/** Unity and strain: what the land, the distance, the peoples and the ruler make of a realm. */
+export function weighRealms(sim: Sim): void {
+  for (const live of sim.living) {
+    const n = live.regions.length;
+    if (n === 0) continue;
+    let carry = 0;
+    let far = 0;
+    let foreign = 0;
+    let other = 0;
+    for (const i of live.regions) {
+      carry += sim.carries(i);
+      const d = live.far[i];
+      far += Math.min(2, (d === Infinity ? 1e4 : d) / reachOf(sim, live)) * sim.people[i];
+      if (sim.culture[i] !== live.rec.culture) foreign += sim.people[i];
+      if (sim.faith[i] !== live.rec.faith) other += sim.people[i];
+    }
+    const p = Math.max(1, live.people);
+    const crowd = p / Math.max(1, carry);
+    const old = ramp(sim.year - live.rec.born, 120, 500);
+    const zeal = 0.5 + 0.5 * Math.max(0, sim.cultures[live.rec.culture].rec.traits.zeal);
+    live.stress = clamp(
+      live.stress +
+        TICK * (0.0021 * ramp(crowd, 0.7, 1.02) + 0.0013 * old + 0.0007 * ramp(n, 25, 90)) -
+        TICK * 0.0045 * live.stress -
+        TICK * 0.0025 * ramp(crowd, 0.65, 0.35),
+      0,
+      1,
+    );
+    const ruler = live.ruler >= 0 ? sim.persons[live.ruler].craft : 0.3;
+    const government = { chiefdom: 0, kingdom: 0.04, league: 0.05, theocracy: 0.06, empire: 0.02 };
+    const target =
+      0.86 -
+      0.24 * (far / p) -
+      0.34 * (foreign / p) -
+      0.22 * zeal * (other / p) -
+      0.62 * live.stress +
+      0.26 * (ruler - 0.5) +
+      government[live.rec.government];
+    live.cohesion += (target - live.cohesion) * 0.16;
+    live.cohesion = clamp(live.cohesion, 0, 1);
+  }
+}
+
+/** Strain breaks a realm: a far part leaves, or the whole comes apart. */
+export function strainRealms(sim: Sim): void {
+  const r = sim.rng('strain');
+  for (const live of [...sim.living]) {
+    if (live.rec.died >= 0) continue;
+    if (sim.settlements[live.capital].state === 'ruined' && !newCapital(sim, live)) {
+      const because = sim.causesOf(live.blows, 2);
+      const last = sim.settlements[live.capital].rec.states;
+      because.push({ event: last[last.length - 1].event, how: 'its capital stood empty' });
+      collapse(sim, live, because);
+      continue;
+    }
+    const n = live.regions.length;
+    if (sim.year - live.rec.born < 25) continue;
+    if (n <= 9) joinGreater(sim, live);
+    if (n <= 4 || live.rec.died >= 0) continue;
+    const c = live.cohesion;
+    if (c < 0.27 && r.chance(0.18 + (0.27 - c) * 1.5)) collapse(sim, live, unrest(sim, live));
+    else if (c < 0.5 && n >= 9 && r.chance(0.01 + (0.5 - c) * 0.12)) secede(sim, live);
+  }
+}
+
+/** What to say of a realm that comes apart: its blows, and what wore it down if they are few. */
+function unrest(sim: Sim, live: LiveRealm): Cause[] {
+  const out = sim.causesOf(live.blows, 3, 0.05);
+  let foreign = 0;
+  for (const i of live.regions) if (sim.culture[i] !== live.rec.culture) foreign++;
+  if (foreign > live.regions.length * 0.35)
+    out.push({
+      fact: `${foreign} of its ${live.regions.length} districts were not of the {culture/${live.rec.culture}}`,
+    });
+  if (live.stress > 0.35)
+    out.push({ fact: 'its land was full, its great families many, and its dues heavy' });
+  if (out.length === 0)
+    out.push({ fact: 'its provinces lay too far from the capital to be ruled' });
+  return out;
+}
+
+function newCapital(sim: Sim, live: LiveRealm): boolean {
+  let best = -1;
+  for (const i of live.regions) {
+    const seat = sim.seatOf(i);
+    if (seat >= 0 && (best < 0 || sim.settlements[seat].people > sim.settlements[best].people))
+      best = seat;
+  }
+  if (best < 0 || sim.settlements[best].people < 60) return false;
+  const from = live.capital;
+  moveCapital(sim, live, best, [
+    {
+      event: sim.settlements[from].rec.states[sim.settlements[from].rec.states.length - 1].event,
+      how: `{settlement/${from}} was lost`,
+    },
+  ]);
+  return true;
+}
+
+export function moveCapital(sim: Sim, live: LiveRealm, to: number, because: Cause[]): void {
+  live.capital = to;
+  live.capitalRegion = sim.settlements[to].rec.region;
+  live.rec.capitals.push({ year: sim.year, settlement: to });
+  sim.emit(
+    'capital-moved',
+    live.capitalRegion,
+    `{realm/${live.id}} made {settlement/${to}} its capital`,
+    {
+      who: [['realm', `realm/${live.id}`]],
+      because,
+      effects: [{ what: 'gained', ref: `settlement/${to}`, text: 'became the capital' }],
+      weight: 0.2,
+      settlement: to,
+    },
+  );
+  surveyRealm(sim, live);
+}
+
+/** A small realm goes over to a great neighbor of its own people. */
+function joinGreater(sim: Sim, live: LiveRealm): void {
+  const r = sim.rng('joining');
+  if (live.wars.size > 0) return;
+  for (const [id] of live.neighbors) {
+    const other = sim.realms[id];
+    if (other.rec.died >= 0 || other.people < live.people * 2.5) continue;
+    const kin = other.rec.culture === live.rec.culture;
+    const rel = sim.relation(live.id, id);
+    const lord = live.overlord === id;
+    if (rel.opinion < (lord ? -0.3 : 0) || other.regions.length < 6) continue;
+    if (!r.chance((kin ? 0.07 : 0.015) * (lord ? 2 : 1) * (1 + rel.opinion))) continue;
+    const e = sim.emit(
+      'realm-joins',
+      live.capitalRegion,
+      `{realm/${live.id}} gave itself over to {realm/${id}}`,
+      {
+        who: [
+          ['joined', `realm/${live.id}`],
+          ['realm', `realm/${id}`],
+        ],
+        because: [
+          ...sim.causesOf(live.blows, 1),
+          kin
+            ? {
+                fact: `both were {culture/${live.rec.culture}}, and {realm/${id}} was the stronger`,
+              }
+            : { fact: `{realm/${id}} stood all round it` },
+        ],
+        effects: [
+          { what: 'ended', ref: `realm/${live.id}` },
+          { what: 'gained', ref: `realm/${id}`, amount: live.regions.length, text: 'districts' },
+        ],
+        weight: 0.12,
+      },
+    );
+    mergeInto(sim, live, other, e.id);
+    return;
+  }
+}
+
+/** Regions of a realm in one piece round a seed that answer to it sooner than to the capital. */
+function part(sim: Sim, live: LiveRealm, seed: number): number[] {
+  const mine = (i: number): boolean => sim.owner[i] === live.id;
+  const here = sim.land.reach([seed], reachOf(sim, live), mine);
+  const home = sim.land.reach([live.capitalRegion], Infinity, mine);
+  const culture = sim.culture[seed];
+  return live.regions.filter((i) => {
+    const pull = sim.culture[i] === culture && culture !== live.rec.culture ? 1.6 : 1;
+    return i !== live.capitalRegion && here[i] < home[i] * pull * 0.85;
+  });
+}
+
+function secede(sim: Sim, live: LiveRealm): void {
+  const r = sim.rng('secession');
+  const seed =
+    live.regions[
+      draw(
+        r,
+        live.regions.map((i) => {
+          if (i === live.capitalRegion || sim.people[i] < 250) return 0;
+          const d = live.far[i] === Infinity ? 600 : live.far[i];
+          return d * (sim.culture[i] === live.rec.culture ? 1 : 3) * Math.sqrt(sim.people[i]);
+        }),
+      )
+    ];
+  if (seed === undefined) return;
+  const leaving = part(sim, live, seed);
+  if (leaving.length < 3 || leaving.length > live.regions.length * 0.6) return;
+  const old = live.id;
+  const because = sim.causesOf(live.blows, 2);
+  if (sim.culture[seed] !== live.rec.culture)
+    because.push({
+      fact: `the {culture/${sim.culture[seed]}} there had never taken the {culture/${live.rec.culture}} for their own`,
+    });
+  because.push({ event: live.rec.bornEvent, how: `{realm/${old}} ruled there from too far away` });
+  const born = foundRealm(sim, {
+    regions: leaving,
+    because,
+    from: old,
+    government: leaving.length >= REALM_TUNING.crown ? 'kingdom' : 'chiefdom',
+    kind: 'realm-secedes',
+    text: (realm, who, place) =>
+      `${who} led ${place} and ${leaving.length - 1} districts out of {realm/${old}} and founded ${realm}`,
+    weight: 0.25 + Math.min(0.25, leaving.length / 80),
+  });
+  if (!born) return;
+  const e = born.rec.bornEvent;
+  live.cohesion += 0.12;
+  sim.strikeRealm(live, e, `{realm/${born.id}} had broken away`, 0.5);
+  const rel = sim.relation(old, born.id);
+  rel.opinion = -0.5;
+  rel.claims.push({
+    by: old,
+    region: born.capitalRegion,
+    event: e,
+    how: `{realm/${old}} had never given up {settlement/${born.capital}}`,
+    kind: 'land',
+  });
+  surveyRealm(sim, live);
+}
+
+/** A realm falls: its parts go on under others, or under nobody. */
+export function collapse(sim: Sim, live: LiveRealm, because: Cause[]): void {
+  const r = sim.rng('collapse');
+  const n = live.regions.length;
+  const age = sim.year - live.rec.born;
+  const grand = live.rec.peakRegions >= REALM_TUNING.empire;
+  const e = sim.emit(
+    'realm-falls',
+    live.capitalRegion,
+    `{realm/${live.id}} came apart after ${age} years`,
+    {
+      who: [
+        ['fallen', `realm/${live.id}`],
+        ...(lives(sim, live.ruler) ? ([['ruler', `person/${live.ruler}`]] as const) : []),
+      ],
+      because,
+      effects: [{ what: 'ended', ref: `realm/${live.id}`, amount: n }],
+      weight: 0.3 + Math.min(0.55, live.rec.peakRegions / 130),
+    },
+  );
+  if (live.ruler >= 0) earn(sim, live.ruler, 'the Last', e.id);
+  const regions = [...live.regions];
+  const parts: number[][] = [];
+  // The parts: round the capital and round the greatest towns away from it.
+  const seeds = [live.capitalRegion];
+  const wanted = Math.min(5, 1 + Math.floor(n / 18));
+  const ranked = regions
+    .filter((i) => sim.people[i] > 250)
+    .sort((a, b) => sim.people[b] - sim.people[a] || a - b);
+  for (const i of ranked) {
+    if (seeds.length >= wanted) break;
+    const d = sim.land.reach([i], 75);
+    if (seeds.every((s) => d[s] === Infinity)) seeds.push(i);
+  }
+  const mine = new Set(regions);
+  const costs = seeds.map((s) => sim.land.reach([s], 260, (i) => mine.has(i)));
+  seeds.forEach(() => parts.push([]));
+  for (const i of regions) {
+    let to = -1;
+    costs.forEach((c, k) => {
+      if (c[i] < Infinity && (to < 0 || c[i] < costs[to][i])) to = k;
+    });
+    if (to >= 0 && r.chance(0.86)) parts[to].push(i);
+  }
+  endRealm(sim, live, e.id);
+  for (const i of regions) {
+    sim.waste[i] = Math.min(1, sim.waste[i] + 0.12 + 0.2 * r.nextFloat());
+    sim.people[i] *= 0.95;
+    sim.strike(i, e.id, `{realm/${live.id}} had fallen`, grand ? 0.7 : 0.4);
+  }
+  const heirs: LiveRealm[] = [];
+  parts.forEach((list, k) => {
+    if (list.length === 0 || !r.chance(k === 0 ? 0.6 : 0.65)) return;
+    const born = foundRealm(sim, {
+      regions: list,
+      from: live.id,
+      government: list.length >= REALM_TUNING.crown && r.chance(0.6) ? 'kingdom' : 'chiefdom',
+      because: [{ event: e.id, how: `{realm/${live.id}} was gone` }],
+      text: (realm, who, place) => `Out of what was left, ${who} founded ${realm} at ${place}`,
+      weight: 0.2,
+    });
+    if (born) heirs.push(born);
+  });
+  for (const a of heirs)
+    for (const b of heirs)
+      if (a.id < b.id) {
+        const rel = sim.relation(a.id, b.id);
+        rel.opinion = -0.15 - 0.3 * r.nextFloat();
+        rel.claims.push({
+          by: r.chance(0.5) ? a.id : b.id,
+          region: r.chance(0.5) ? a.capitalRegion : b.capitalRegion,
+          event: e.id,
+          how: `both claimed to follow {realm/${live.id}}`,
+          kind: 'land',
+        });
+      }
+  // Neighbors remember a great fall.
+  for (const other of sim.living)
+    if (grand) sim.strikeRealm(other, e.id, `{realm/${live.id}} had fallen`, 0.15);
+}
+
+// ---- Crowns ----
+
+export function raiseCrowns(sim: Sim): void {
+  const r = sim.rng('crowns');
+  for (const live of sim.living) {
+    const n = live.regions.length;
+    const g = live.rec.government;
+    const age = sim.year - live.rec.born;
+    if (!lives(sim, live.ruler)) continue;
+    const t = sim.cultures[live.rec.culture].rec.traits;
+    if (g === 'chiefdom' && n >= REALM_TUNING.crown && age >= 25 && r.chance(0.14)) {
+      const holy = sim.faiths.find(
+        (f) =>
+          f.rec.died < 0 && f.rec.id === live.rec.faith && sim.owner[f.rec.holySite] === live.id,
+      );
+      let to: Government = 'kingdom';
+      if (holy && t.piety + t.zeal > 0.2) to = 'theocracy';
+      else if (t.trade > 0.3 && sim.land.s.regions.harbor[live.capitalRegion] > 0.2) to = 'league';
+      crown(sim, live, to, holy ? holy.rec.id : -1);
+    } else if (g !== 'empire' && n >= REALM_TUNING.empire && live.cohesion > 0.42 && r.chance(0.12))
+      crown(sim, live, 'empire', -1);
+  }
+}
+
+function crown(sim: Sim, live: LiveRealm, to: Government, faith: number): void {
+  const { rec } = live;
+  const ruler = live.ruler;
+  const t = title(to, sim.persons[ruler].rec.sex);
+  const last = [...live.conquered].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const because: Cause[] =
+    to === 'empire' && last
+      ? [{ event: sim.realms[last[0]].lastLoss, how: `it had won the lands of {realm/${last[0]}}` }]
+      : to === 'theocracy'
+        ? [
+            {
+              event: sim.faiths[faith].rec.bornEvent,
+              how: `the holy place of the {faith/${faith}} lay in it`,
+            },
+          ]
+        : to === 'league'
+          ? [
+              {
+                fact: `its towns lived by the harbor and the {culture/${rec.culture}} are ${characterOf(sim.cultures[rec.culture].rec.traits)}`,
+              },
+            ]
+          : [
+              {
+                event: rec.bornEvent,
+                how: `{realm/${live.id}} had grown to ${live.regions.length} districts`,
+              },
+            ];
+  const text =
+    to === 'league'
+      ? `The towns of {realm/${live.id}} put away their chief and swore a league`
+      : to === 'theocracy'
+        ? `The temple took the rule of {realm/${live.id}}, with {person/${ruler}} as its first ${t}`
+        : to === 'empire'
+          ? `{person/${ruler}} was proclaimed ${t} over ${live.regions.length} districts`
+          : `{person/${ruler}} was crowned the first ${t} of {realm/${live.id}}`;
+  rec.government = to;
+  const e = sim.emit(
+    to === 'empire' ? 'empire-proclaimed' : 'crown-taken',
+    live.capitalRegion,
+    text,
+    {
+      who: [
+        ['ruler', `person/${ruler}`],
+        ['realm', `realm/${live.id}`],
+      ],
+      because,
+      effects: [{ what: 'changed', ref: `realm/${live.id}`, text: to }],
+      weight: to === 'empire' ? 0.7 : 0.18,
+    },
+  );
+  nameRealm(sim, live, e.id);
+  if (hereditary(to) && sim.persons[ruler].rec.dynasty < 0) {
+    // An elected leader who takes a crown keeps it in the family.
+    live.dynasty = makeDynasty(sim, ruler, e.id);
+    for (const c of sim.persons[ruler].children) sim.persons[c].rec.dynasty = live.dynasty;
+    rec.dynasties.push(live.dynasty);
+    sim.dynasties[live.dynasty].realms.push(live.id);
+  }
+  const role = sim.persons[ruler].rec.roles.find((x) => x.to < 0 && x.ref === `realm/${live.id}`);
+  if (role) {
+    role.to = sim.year;
+    sim.persons[ruler].rec.roles.push({ role: t, ref: `realm/${live.id}`, from: sim.year, to: -1 });
+  }
+  if (to === 'empire') earn(sim, ruler, 'the Great', e.id);
+  live.cohesion += 0.08;
+  surveyRealm(sim, live);
+}
+
+// ---- Neighbors: opinion, trade, marriage, alliance, homage ----
+
+function sign(sim: Sim, kind: TreatyKind, a: number, b: number, event: number): number {
+  const id = sim.treaties.length;
+  sim.treaties.push({
+    id,
+    kind,
+    parties: [a, b],
+    start: sim.year,
+    end: -1,
+    startEvent: event,
+    endEvent: -1,
+  });
+  return id;
+}
+
+export function endTreaty(sim: Sim, id: number, event: number): void {
+  if (id < 0 || sim.treaties[id].end >= 0) return;
+  sim.treaties[id].end = sim.year;
+  sim.treaties[id].endEvent = event;
+}
+
+export const inForce = (sim: Sim, id: number): boolean => id >= 0 && sim.treaties[id].end < 0;
+
+export function dealWithNeighbors(sim: Sim): void {
+  const r = sim.rng('dealings');
+  for (const a of [...sim.living])
+    for (const [id] of a.neighbors) {
+      const b = sim.realms[id];
+      if (a.id > id || b.rec.died >= 0 || a.rec.died >= 0) continue;
+      const rel = sim.relation(a.id, id);
+      const atWar = [...a.wars].some((w) => b.wars.has(w) && opposed(sim, w, a.id, id));
+      const kin = a.rec.culture === b.rec.culture;
+      const faith = a.rec.faith === b.rec.faith;
+      const ta = sim.cultures[a.rec.culture].rec.traits;
+      const tb = sim.cultures[b.rec.culture].rec.traits;
+      const base =
+        (kin ? 0.2 : -0.08) +
+        (faith ? 0.12 : -0.18 * (1 + Math.max(ta.zeal, tb.zeal))) +
+        (inForce(sim, rel.trade) ? 0.22 : 0) +
+        (inForce(sim, rel.alliance) ? 0.25 : 0) -
+        0.22 * Math.min(2, rel.claims.length) -
+        0.12 * Math.max(0, ta.martial, tb.martial) -
+        0.12 * Math.max(0, ta.insularity + tb.insularity) +
+        (a.overlord === id || b.overlord === a.id ? 0.05 : 0);
+      rel.opinion = clamp(rel.opinion + (base - rel.opinion) * 0.1 + r.range(-0.07, 0.07), -1, 1);
+      if (atWar) continue;
+      if (!inForce(sim, rel.trade)) trade(sim, a, b, rel, r.nextFloat());
+      if (inForce(sim, rel.alliance)) {
+        if (rel.opinion < -0.1) breakAlliance(sim, a, b, rel);
+      } else if (rel.opinion > 0.32 && r.chance(0.05)) ally(sim, a, b, rel);
+      if (rel.opinion > 0.15 && r.chance(0.018)) marry(sim, a, b, rel);
+    }
+}
+
+export function opposed(sim: Sim, war: number, a: number, b: number): boolean {
+  const w = sim.wars[war];
+  return (
+    (w.attackers.includes(a) && w.defenders.includes(b)) ||
+    (w.attackers.includes(b) && w.defenders.includes(a))
+  );
+}
+
+function trade(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation, u: number): void {
+  if (rel.opinion < -0.12) return;
+  const gives = a.goods.find((g) => !b.goods.includes(g));
+  const takes = b.goods.find((g) => !a.goods.includes(g));
+  if (!gives || !takes) return;
+  const ta = sim.cultures[a.rec.culture].rec.traits.trade;
+  const tb = sim.cultures[b.rec.culture].rec.traits.trade;
+  if (u > 0.06 * (1 + 0.8 * (ta + tb))) return;
+  const e = sim.emit(
+    'trade',
+    a.capitalRegion,
+    `{realm/${a.id}} and {realm/${b.id}} opened their markets to each other: ${gives} for ${takes}`,
+    {
+      who: [
+        ['party', `realm/${a.id}`],
+        ['party', `realm/${b.id}`],
+      ],
+      because: [
+        {
+          fact: `{realm/${a.id}} had ${gives} and no ${takes}, and {realm/${b.id}} the other way about`,
+        },
+      ],
+      effects: [],
+      weight: 0.06,
+    },
+  );
+  rel.trade = sign(sim, 'trade', a.id, b.id, e.id);
+  sim.treaties[rel.trade].goods = [gives, takes];
+  a.stress = Math.max(0, a.stress - 0.02);
+  b.stress = Math.max(0, b.stress - 0.02);
+}
+
+function ally(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): void {
+  // Friends ally against someone both fear.
+  let enemy = -1;
+  for (const [id] of a.neighbors)
+    if (
+      id !== b.id &&
+      b.neighbors.has(id) &&
+      sim.isAlive(id) &&
+      (sim.known(a.id, id)?.opinion ?? 0) < -0.05 &&
+      (enemy < 0 || sim.realms[id].people > sim.realms[enemy].people)
+    )
+      enemy = id;
+  const wed = rel.claims.find((c) => c.kind === 'throne');
+  if (enemy < 0 && !wed) return;
+  const e = sim.emit(
+    'alliance',
+    a.capitalRegion,
+    `{realm/${a.id}} and {realm/${b.id}} swore to stand together` +
+      (enemy >= 0 ? ` against {realm/${enemy}}` : ''),
+    {
+      who: [
+        ['party', `realm/${a.id}`],
+        ['party', `realm/${b.id}`],
+        ...(enemy >= 0 ? ([['feared', `realm/${enemy}`]] as const) : []),
+      ],
+      because: [
+        ...(wed ? [{ event: wed.event, how: 'their houses were joined by marriage' }] : []),
+        ...(enemy >= 0
+          ? [{ fact: `both had {realm/${enemy}} on their borders and trusted it little` }]
+          : []),
+      ],
+      effects: [],
+      weight: 0.12,
+    },
+  );
+  rel.alliance = sign(sim, 'alliance', a.id, b.id, e.id);
+}
+
+function breakAlliance(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): void {
+  const claim = rel.claims.filter((c) => c.kind === 'land').pop();
+  const begun = sim.treaties[rel.alliance].startEvent;
+  const e = sim.emit(
+    'alliance-ends',
+    b.capitalRegion,
+    `The alliance of {realm/${a.id}} and {realm/${b.id}} came to an end`,
+    {
+      who: [
+        ['party', `realm/${a.id}`],
+        ['party', `realm/${b.id}`],
+      ],
+      because: claim
+        ? [{ event: claim.event, how: claim.how }]
+        : a.rec.faith !== b.rec.faith
+          ? [{ event: begun, how: 'the oath was old, and they no longer prayed alike' }]
+          : [{ event: begun, how: 'those who had sworn it were dead' }],
+      effects: [],
+      weight: 0.1,
+    },
+  );
+  endTreaty(sim, rel.alliance, e.id);
+}
+
+function marry(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): void {
+  if (!hereditary(a.rec.government) || !hereditary(b.rec.government)) return;
+  if (!lives(sim, a.ruler) || !lives(sim, b.ruler) || a.dynasty === b.dynasty) return;
+  const free = (p: number): boolean => {
+    const x = sim.persons[p].rec;
+    return x.spouse < 0 && sim.age(p) >= 17 && sim.age(p) <= 40;
+  };
+  const of = (live: LiveRealm): number[] =>
+    [live.ruler, ...childrenOf(sim, live.ruler)].filter(free);
+  for (const x of of(a))
+    for (const y of of(b)) {
+      const p = sim.persons[x].rec;
+      const q = sim.persons[y].rec;
+      if (p.sex === q.sex) continue;
+      const e = sim.emit(
+        'marriage',
+        b.capitalRegion,
+        `{person/${x}} of {realm/${a.id}} married {person/${y}} of {realm/${b.id}}`,
+        {
+          who: [
+            ['spouse', `person/${x}`],
+            ['spouse', `person/${y}`],
+            ['party', `realm/${a.id}`],
+            ['party', `realm/${b.id}`],
+          ],
+          because: inForce(sim, rel.trade)
+            ? [
+                {
+                  event: sim.treaties[rel.trade].startEvent,
+                  how: 'the two realms had come to know each other by trade',
+                },
+              ]
+            : [{ fact: 'their parents wished for quiet on that border' }],
+          effects: [],
+          weight: 0.09,
+        },
+      );
+      p.spouse = y;
+      q.spouse = x;
+      rel.opinion = Math.min(1, rel.opinion + 0.25);
+      for (const [by, whose] of [
+        [a, b],
+        [b, a],
+      ])
+        rel.claims.push({
+          by: by.id,
+          region: whose.capitalRegion,
+          event: e.id,
+          how: `{person/${x}} and {person/${y}} had joined the two houses`,
+          kind: 'throne',
+        });
+      return;
+    }
+}
+
+/** Writes the samples of every living realm. */
+export function sampleRealms(sim: Sim): void {
+  if (sim.year % SAMPLE_YEARS !== 0) return;
+  for (const live of sim.living)
+    live.rec.samples.push({
+      year: sim.year,
+      regions: live.regions.length,
+      people: Math.round(live.people),
+      stress: Math.round(live.stress * 100) / 100,
+      cohesion: Math.round(live.cohesion * 100) / 100,
+    });
+}
