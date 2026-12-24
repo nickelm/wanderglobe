@@ -573,6 +573,8 @@ function dammed(
       width: made.mark.width,
       flood: L[o + LP.qbf]!,
       length: made.mark.length,
+      flow: flowAt(L, i),
+      sill: L[o + LP.width]!,
       form: kind,
       ...(tag === undefined ? {} : { tag }),
     });
@@ -664,6 +666,7 @@ function noteFalls(
       cause: f.cause,
       rock: f.rock,
       depth: f.pool,
+      flow: flowAt(L, f.point),
     });
   for (const r of rapids)
     out.push({
@@ -676,6 +679,18 @@ function noteFalls(
       length: r.length,
       depth: r.highest,
     });
+}
+
+/** The unit direction of the flow at row `i` of a line. */
+function flowAt(L: Float64Array, i: number): [number, number, number] {
+  const m = L.length / LP_FIELDS;
+  const a = Math.max(0, i - 1) * LP_FIELDS;
+  const b = Math.min(m - 1, i + 1) * LP_FIELDS;
+  const o = i * LP_FIELDS;
+  const t = new Vec3d(L[b]! - L[a]!, L[b + 1]! - L[a + 1]!, L[b + 2]! - L[a + 2]!);
+  const up = new Vec3d(L[o]!, L[o + 1]!, L[o + 2]!);
+  t.addScaled(up, -t.dot(up)).normalize();
+  return [t.x, t.y, t.z];
 }
 
 /** How far left of its axis a line's point lies (m). */

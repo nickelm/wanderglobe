@@ -72,9 +72,16 @@ export const BORE_SEGMENT_FIELDS = 14;
 
 /** Throws unless the hold `b` (number `bi`, for the message) is well formed. */
 export function validateBoreHold(b: BoreHoldEdit, bi: number): void {
-  if (b.elevation.length < 2 || b.points.length !== b.elevation.length * 3 || b.s.length !== b.elevation.length)
-    throw new Error(`bore hold ${bi}: ${b.points.length / 3} points, ${b.elevation.length} elevations`);
-  if (!(b.halfWidth > 0) || !(b.crown > 0)) throw new Error(`bore hold ${bi}: needs a width and a crown`);
+  if (
+    b.elevation.length < 2 ||
+    b.points.length !== b.elevation.length * 3 ||
+    b.s.length !== b.elevation.length
+  )
+    throw new Error(
+      `bore hold ${bi}: ${b.points.length / 3} points, ${b.elevation.length} elevations`,
+    );
+  if (!(b.halfWidth > 0) || !(b.crown > 0))
+    throw new Error(`bore hold ${bi}: needs a width and a crown`);
   if (!(b.portals[1]! > b.portals[0]!)) throw new Error(`bore hold ${bi}: faces out of order`);
 }
 

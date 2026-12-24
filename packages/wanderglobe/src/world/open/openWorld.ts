@@ -25,6 +25,9 @@ import {
 } from '../gpu/tileSynth';
 import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
 import type { RiverIndex } from '../riverIndex';
+import type { BuiltDam } from '../water/dams';
+import { damWalls } from '../water/damWalls';
+import type { WaterFeature } from '../water/features';
 import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import { zoneSettlements } from '../zones';
@@ -172,6 +175,8 @@ export interface OpenedWorld {
   global: GlobalWorld;
   /** The river index over the global pass's rivers. */
   riverIndex: RiverIndex;
+  /** The water's places: falls, rapids, mouths, lakes, springs and dams; empty without a water plan. */
+  waterPlaces: readonly WaterFeature[];
   /** The tile synthesizer of the world (GPU). */
   synth: TileSynthesizer;
   /** The chosen wonders, sited on the eroded ground. */
@@ -217,6 +222,8 @@ export interface OpenWorldOptions {
   worldgen: WorldgenClient;
   /** The assembly's switches; the defaults where absent. */
   switches?: Partial<WorldSwitches>;
+  /** Dams the world's peoples have built (`water/dams.ts`): the plan makes their lakes, the edits their walls. */
+  dams?: readonly BuiltDam[];
   /** The build screen's and the reports' title (`World <seed>`). */
   label?: string;
   /**
@@ -280,6 +287,7 @@ function tileTuningOff(off: readonly string[]) {
 
 type Terrain = {
   riverIndex: RiverIndex;
+  places: readonly WaterFeature[];
   /** The rivers' version (`WorldRivers`), which a stored alignment must match. */
   water: number;
   synth: TileSynthesizer;
@@ -431,8 +439,18 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
         tuning: tileTuningOff(sw.tileOff),
       });
-    const rivers = await riverTerrain(global, params, make, { planned: sw.water, settlements });
-    return { riverIndex: rivers.index, water: rivers.version, synth: rivers.synth, wonders };
+    const rivers = await riverTerrain(global, params, make, {
+      planned: sw.water,
+      settlements,
+      dams: options.dams,
+    });
+    return {
+      riverIndex: rivers.index,
+      water: rivers.version,
+      places: rivers.water?.places ?? [],
+      synth: rivers.synth,
+      wonders,
+    };
   };
   /**
    * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112), every path
@@ -598,6 +616,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       mouths: alignments ? mouthTerraform(alignments) : [],
       bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
       interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
+      operators: damWalls(terrain.places, params.radius),
       ...deform,
     });
     // Layer 0's line (WP-2.101b); its check is one of the build's checks (`checkWorld`).
@@ -778,6 +797,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     graphWorld,
     global,
     riverIndex: terrain.riverIndex,
+    waterPlaces: terrain.places,
     synth: terrain.synth,
     wonders: terrain.wonders,
     alignments,

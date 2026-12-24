@@ -1,0 +1,404 @@
+{
+ "seed": "1983",
+ "shots": [
+  {
+   "id": "a1-mountain-stream",
+   "title": "River A: a mountain stream near the source",
+   "target": [
+    20.52,
+    -50.02
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.35899420084236133,
+    "lon": -0.8726969951793331,
+    "heading": -2.7289002715797492,
+    "pitch": -0.1978282146892903,
+    "altitude": 1787.844131513122,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "a2-waterfall",
+   "title": "River A: the wide waterfall",
+   "target": [
+    22.877,
+    -49.551
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.3995290683870696,
+    "lon": -0.863958348450907,
+    "heading": -1.86957245644388,
+    "pitch": -0.09536791453914338,
+    "altitude": 1502.0597786344697,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "a3-gorge",
+   "title": "River A: the gorge",
+   "target": [
+    24.3,
+    -48.52
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.425393078860586,
+    "lon": -0.8452184687058067,
+    "heading": -2.2507472378374374,
+    "pitch": -0.28206267700301807,
+    "altitude": 1153.1039414405823,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "a4-valley",
+   "title": "River A: the valley below the mountains",
+   "target": [
+    28.6,
+    -48.2
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.4961323764613699,
+    "lon": -0.8417700882894568,
+    "heading": 0.3580617856781745,
+    "pitch": -0.27439911022912905,
+    "altitude": 766.4256603149681,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "a5-meanders",
+   "title": "River A: lowland meanders",
+   "target": [
+    31.38,
+    -48.11
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.5417109109813754,
+    "lon": -0.842363947795189,
+    "heading": 0.36325208437540724,
+    "pitch": -0.38862629007716876,
+    "altitude": 1390.7923071498856,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "a6-delta",
+   "title": "River A: the bird's-foot delta",
+   "target": [
+    33.72,
+    -45.55
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.582700676415778,
+    "lon": -0.807586278471465,
+    "heading": 1.0587500772590879,
+    "pitch": -0.4684360799832652,
+    "altitude": 3001,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "b1-mountain-stream",
+   "title": "River B: the headwater stream",
+   "target": [
+    22.75,
+    -76.71
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.39772488746388746,
+    "lon": -1.3384791619225571,
+    "heading": -3.012625649851721,
+    "pitch": -0.19773207564861386,
+    "altitude": 956.8040804275827,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "b2-waterfall",
+   "title": "River B: a waterfall of the gorge",
+   "target": [
+    22.915,
+    -76.697
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.4004532499155612,
+    "lon": -1.3387198783484116,
+    "heading": 2.938701722741235,
+    "pitch": -0.11513318175671662,
+    "altitude": 760.0840441803705,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "b3-gravel-reach",
+   "title": "River B: the braided reach at the mountain front",
+   "target": [
+    24.35,
+    -78.5
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.42471305364977774,
+    "lon": -1.3657230866786396,
+    "heading": -1.521642910347801,
+    "pitch": -0.3507126948958894,
+    "altitude": 985.9293184578419,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "b4-meanders",
+   "title": "River B: meanders between bluffs",
+   "target": [
+    28.071,
+    -77.809
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.4818028269419766,
+    "lon": -1.3604177742514918,
+    "heading": 0.2538312045138546,
+    "pitch": -0.38820820327361616,
+    "altitude": 1752.6072637076818,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "b5-delta",
+   "title": "River B: the tidal delta",
+   "target": [
+    33.72,
+    -79.42
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.578791663687326,
+    "lon": -1.3799613477073882,
+    "heading": -0.5379510125889244,
+    "pitch": -0.4752520843659966,
+    "altitude": 2801,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "c1-outwash",
+   "title": "River C: glacial outwash",
+   "target": [
+    -50.9,
+    -178.75
+   ],
+   "day": 10,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": -0.8860730488895916,
+    "lon": -3.1138729200124495,
+    "heading": -2.1089338722635373,
+    "pitch": -0.31004925790725796,
+    "altitude": 1021.7989183887858,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "c2-great-fall",
+   "title": "River C: the great fall",
+   "target": [
+    -50.04,
+    -179.518
+   ],
+   "day": 10,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": -0.872168240056036,
+    "lon": -3.1336996048014805,
+    "heading": 2.870144109003174,
+    "pitch": -0.09708798601730641,
+    "altitude": 219.06534530669077,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "c3-estuary",
+   "title": "River C: the estuary",
+   "target": [
+    -47.959,
+    178.401
+   ],
+   "day": 10,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": -0.8486431932288915,
+    "lon": 3.1182952516872144,
+    "heading": -0.26053614680649384,
+    "pitch": -0.4139482029407481,
+    "altitude": 2601,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "d1-braided",
+   "title": "A braided river on a gravel plain",
+   "target": [
+    -62.663,
+    -138.938
+   ],
+   "day": 10,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": -1.0923464613923615,
+    "lon": -2.4340475387421483,
+    "heading": 1.881319764313883,
+    "pitch": -0.39020186585775335,
+    "altitude": 1039.8863330765582,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "d2-lakes",
+   "title": "A lake district",
+   "target": [
+    -51.6,
+    175.75
+   ],
+   "day": 10,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": -0.9174779982409266,
+    "lon": 3.0572891116843697,
+    "heading": 0.35705549566123507,
+    "pitch": -0.4439921360303381,
+    "altitude": 4298.241618986932,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "d3-wash",
+   "title": "A desert wash",
+   "target": [
+    -22.096,
+    109.424
+   ],
+   "day": 10,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": -0.38619476892971905,
+    "lon": 1.9084139094547186,
+    "heading": 1.2411503027079662,
+    "pitch": -0.3051478283932779,
+    "altitude": 484.3269467760239,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "d4-wetland",
+   "title": "A river of many channels in a wetland",
+   "target": [
+    8.812,
+    71.723
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.14704995227506157,
+    "lon": 1.2543404602647379,
+    "heading": -0.3571177880060973,
+    "pitch": -0.3978546502065287,
+    "altitude": 1521.8945567633775,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "e1-crater-lake",
+   "title": "A crater lake",
+   "target": [
+    19.804,
+    -34.632
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.3444324822045845,
+    "lon": -0.6051861041732229,
+    "heading": 0.5233472391261103,
+    "pitch": -0.4411029026122449,
+    "altitude": 446.5878601074219,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "e2-old-pools",
+   "title": "Volcanic pools (as they were) and what replaced them",
+   "target": [
+    51.227,
+    -114.686
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.8932398161167029,
+    "lon": -2.0016483059422168,
+    "heading": -2.4652700952792074e-14,
+    "pitch": -0.38496553886699325,
+    "altitude": 313.9264139206207,
+    "fov": 0.8726646259971648
+   }
+  },
+  {
+   "id": "e3-landslide-lake",
+   "title": "A lake behind a landslide",
+   "target": [
+    24.014,
+    -59.902
+   ],
+   "day": 328,
+   "localHours": 10,
+   "weather": "clear",
+   "pose": {
+    "lat": 0.4199112881651928,
+    "lon": -1.0472591811134775,
+    "heading": 2.0214390092091286,
+    "pitch": -0.3225603355786718,
+    "altitude": 616.3942398077254,
+    "fov": 0.8726646259971648
+   }
+  }
+ ]
+}

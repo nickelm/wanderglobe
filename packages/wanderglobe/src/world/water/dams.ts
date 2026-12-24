@@ -8,7 +8,7 @@
  * - **Moraines** are ridges a glacier left at the lower end of its lake (`moraine`).
  * - **Beavers** dam small streams of temperate and boreal country, often several in a row.
  * - **Built** dams come from outside: `WaterPlanInput.dams`, for the history simulation. The plan
- *   makes their water; `damCrest` tells where the wall stands.
+ *   makes their water, the edit stack their walls (`damWalls.ts`).
  */
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';

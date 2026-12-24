@@ -47,6 +47,10 @@ export interface WaterFeature {
   depth?: number;
   /** Length along the river (m): of a run of rapids, of the water behind a dam. */
   length?: number;
+  /** Unit direction of the flow downstream, at falls and dams. */
+  flow?: [number, number, number];
+  /** Width of a dam's outlet (m). */
+  sill?: number;
   /** A delta's form, a dam's or lake's origin. */
   form?: string;
   /** What the caller named it: a built dam's `tag`. */

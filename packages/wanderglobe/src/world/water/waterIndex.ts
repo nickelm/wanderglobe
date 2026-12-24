@@ -12,6 +12,8 @@ import type { BuiltDam } from './dams';
 import type { DrawnGround } from './drawnGround';
 import { planWater } from './plan';
 import type { WaterPlan, WaterPlanInput } from './plan';
+import type { WaterFeature } from './features';
+import { lakePlaces, oxbowPlaces, poolPlaces } from './places';
 import { WaterPools } from './pools';
 import type { KeepOut } from './poolSites';
 import { SegmentBins } from './segmentBins';
@@ -67,6 +69,12 @@ export class WaterIndex extends RiverIndex {
   readonly tiles: TileWater;
   /** The ponds, crater lakes and hot springs: the world's list is `pools.features`. */
   readonly pools: WaterPools | null;
+  /**
+   * The world's water places in a fixed order (`features.ts`): falls, rapids, mouths, fans and
+   * dams along the rivers, then lakes, oxbows, crater lakes and hot springs. Beaver dams stand on
+   * streams, which exist by region (`source.streams.dams`), and are not in it.
+   */
+  readonly places: readonly WaterFeature[];
   private readonly bins: SegmentBins;
 
   constructor(input: WaterPlanInput, options: WaterIndexOptions = {}) {
@@ -107,9 +115,17 @@ export class WaterIndex extends RiverIndex {
           );
     this.pools?.useReaches((k) => this.tiles.records(k));
     this.tiles.pools = this.pools;
+    const t3 = performance.now();
+    this.places = [
+      ...plan.features,
+      ...lakePlaces(input, plan.fields.ice),
+      ...oxbowPlaces(plan, input.radius),
+      ...poolPlaces(this.pools?.features ?? []),
+    ];
     plan.timings.push({ stage: 'bins', ms: t1 - t0 });
     plan.timings.push({ stage: 'stream nodes', ms: t2 - t1 });
-    plan.timings.push({ stage: 'pools', ms: performance.now() - t2 });
+    plan.timings.push({ stage: 'pools', ms: t3 - t2 });
+    plan.timings.push({ stage: 'places', ms: performance.now() - t3 });
   }
 
   override forTile(k: TileKey, marginM: number, _radius: number): number[] {
