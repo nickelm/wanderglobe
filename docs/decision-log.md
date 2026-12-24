@@ -6659,3 +6659,15 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 ### D-1008 · 2026-12-23 · holds (awaits review) · Two drawing faults are mended for every world, plan or not
 
 **Decision.** `?water=0` (`OpenWorldOptions.water: false`) opens a world with the rivers of before this session: their courses, widths and ground. Two repairs in `waterShading.ts` hold there too: lakes no longer fill with the sea's surf (D-1002), and still water no longer throws white glints over its whole surface at low angles. **Rationale.** Both were faults and not a look anyone chose. D-993's "every reader behaves as before" means the ground and the rivers, not these two.
+
+### D-1009 · 2026-12-23 · holds (awaits review) · The water's surface is a layer of its own over the painted water, off by default
+
+**Decision** Stage 9 draws the sea, the lakes and the rivers as sheets of their own over the terrain's painted water, from the cells of `water-data.md`, in `src/render/world/water/surface/`. `?waterSurface=1` turns it on; without it no object is made. The painted water stays under it, and shows where a sheet is missing or too coarse for a narrow channel. At low tide the sheet does not sink under level 0, where the terrain draws its sea: it paints the bared ground as wet sand instead. `docs/water/water-surface.md` describes it.
+
+**Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
+
+### D-1010 · 2026-12-23 · holds (awaits review) · The water plan is made in a worker, and may differ in its last bits between browsers
+
+**Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
+
+**Rationale** The plan took 17 s of one core and froze the page. The difference between engines breaks Rule 5's promise that a seed gives the same world on every machine. The stored world has the same weakness, since its kernels run on whatever GPU there is, so a cure belongs to the whole generator: versions of our own of these functions, in `core`. A browser's update can move rivers under stored roads meanwhile, and `WATER_VERSION` does not notice.
