@@ -3369,7 +3369,7 @@ Nornir, after WP-2.164 (P-056, D-1028). A bear on two legs, modeled in code as s
 - **The bear** (`tools/characters/beasts/`): 15,110 triangles near, 1,494 far; four coats; fur of cards cut into locks over painted fur; 224 KB of meshes and 300 KB of textures, fetched only where a bärsärk is placed or the address asks (`?shape=bear`). The module splits what any beast needs from what is the bear's, and the texture set has room for three more heads.
 - **Its size** is its bearer's, from a small vätte's 0.95 m to the largest troll's 3.2 m, with one body file. Weapons keep about the size they had.
 - **The rule** (`src/game/combat/shapeClock.ts`): 30 s of every 300 and every hit a critical one at 1.5 times, for any fighter, so that the player's class can use it. Critical hits show a larger number in gold.
-- **The change.** The bear is built when the bärsärk is placed and takes over the step and the blow under way; a swirl of dust and tufts covers it; it falls as the person it was.
+- **The change.** The bear is built when the bärsärk is placed and takes over the step and the blow under way; a swirl of dust and tufts covers it, and both weapons are thrust to the sky as the bear comes out (D-1034), which delays no blow: a test compares every blow of a fight with and without it. It falls as the person it was.
 - **Not verified.** "Hitches no frame in the bench" needs a real GPU: `/proving.html?foes=barsark:2` through a whole rage on the G14. Known faults: D-1033.
 
 ### WP-2.166 Traces of the styles
