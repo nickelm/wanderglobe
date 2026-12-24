@@ -27,7 +27,7 @@ import { cellCenterDirection } from '../../src/world/rivers';
 import { fingerprintOf } from '../../src/world/water/fingerprint';
 import { testGpu } from './device';
 
-const FINGERPRINTS = { 3: 'a3d90de091b12859', 6: '869224ac267577ef' };
+const FINGERPRINTS = { 3: '145181d70b40a18a', 6: 'acd66877c4c4f9a0' };
 
 const gpu = await testGpu();
 const own: ExactMode = gpu ? await prepareExact(gpu) : 'guarded';

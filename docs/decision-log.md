@@ -6797,13 +6797,13 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1034 · 2026-12-24 · holds · What each shape is good at, and the brandish
 
-**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035.
+**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035. **Amended** the same day by D-1040: critical hits belong to the rage of every path, and the bear's gift is a heavier blow.
 
 ### D-1035 · 2026-12-24 · holds · A hamn is a path one chooses, and may choose anew
 
 **Decision** (Niklas, 2026-12-24, to the questions whether the order after the bear is wolf, boar, stag, and whether a character keeps one hamn for good): "Yes, I agree. Let's go to wolf. But I think choosing the berserker path should work, and should be [respecable]." The order stands: wolf, boar, stag. A player's bärsärk chooses its hamn as a path, has that one alone while it follows it, and may change the path by a respec; so no hamn is for good, against what was recommended. No fight is ever a choice among four. The wolf is WP-2.169, the boar WP-2.170, the stag WP-2.171. **For P-003** (phase 5): at which level the path is chosen, and what a respec costs and where it is done.
 
-### D-1036 · 2026-12-24 · open · The ulvhedin's numbers
+### D-1036 · 2026-12-24 · holds · The ulvhedin's numbers
 
 **Question** (WP-2.169, D-1034). How strong is the wolf's gift, and how strong an ulvhedin beside a bärsärk? **The code today:** in the wolf's shape the auto-attack comes 1.5 times as often, over the rage's own 1.5, so 2.25 times as often as a calm one's, and does what it did; the wind-up stays as long as it was, and every blow is drawn whole for all five peoples, so the drawing asks for no floor under the interval. An ulvhedin is its people's bärsärk with 1.05 times the health (225, 370, 195, 85 and 400). It wears a gray or a black hide, a troll a kilt of it too, and has a sword and most often a dagger, never an axe.
 
@@ -6813,7 +6813,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **The floor of D-1038.** No swing is to be shorter than 1.5 s, and the raging wolf's come every 0.71 s (alv), 0.80 (vätte), 0.98 (människa), 1.24 (dvärg) and 1.33 (troll). On today's intervals the floor would take most of the gift away: the rage alone brings the människa's, the alv's and the vätte's to the floor or under it, and leaves the wolf a quarter more blows than the bear as a dvärg and a third more as a troll. WP-2.172, which makes the weapons slower, has to settle how the floor, the weapons' speeds and the gift fit together.
 
-**Recommendation:** keep the numbers for the first play and until WP-2.172, not longer, and decide the wind-ups with that package.
+**Decision** (Niklas, 2026-12-24, "Agree with your [recommendations]"): the numbers stand for the first play and until WP-2.172, not longer, and the wind-ups are decided with that package. D-1040 changes the gifts themselves.
 
 ### D-1037 · 2026-12-24 · holds · The rules of attributes and swings follow Dark Age of Camelot
 
@@ -6823,9 +6823,15 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Decision** (Niklas, 2026-12-24, to P-057's four questions): "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations". And later the same day: "Remove wisdom since that is D&D. Just DAoC." (1) The attributes are the original's eight: strength, constitution, dexterity, quickness, intelligence, piety, empathy and charisma. (2) Weapons grow slower, 2.4 to 5.5 s, and no swing is shorter than 1.5 s; the damage a second stays, so that a fight lasts as long in fewer and heavier blows; this comes before the boar (WP-2.172). (3) A style goes with the next swing in place of the global cooldown, tried behind a switch on the proving ground before it is settled (WP-2.173). (4) Styles cost vigor and spells cost mana, which amends D-200. The formulas and the peoples' starting values are the original's as its players documented them (P-057 names each source).
 
-### D-1039 · 2026-12-24 · open · The wolf has a body and a texture set of its own
+### D-1039 · 2026-12-24 · holds · The wolf has a body and a texture set of its own
 
-**Question** (WP-2.169). The build order planned the wolf on the shapes' common body with its head in the second cell of their texture set. Does it keep a body and a set of its own? **The code today:** both are its own. On the bear's body the wolf's proportions gave a lean slab without a waist or a deep chest, which could be taken for a thin bear at 30 m, and the common set had no room for the dark saddle and the tufts of several tints. The price is about 70 KB of meshes more for a player who meets both beasts, 318 KB of textures, and a texture layer of 11.2 MB on a desktop's GPU (2.8 on a touch screen's) from the first wolf until the page closes: the arrays never shrink, but another set may take the layer once no wolf holds it. A player who meets no ulvhedin pays nothing. **Recommendation:** keep, and let the boar try the bear's body first, since it is as heavy.
+**Question** (WP-2.169). The build order planned the wolf on the shapes' common body with its head in the second cell of their texture set. Does it keep a body and a set of its own? **The code today:** both are its own. On the bear's body the wolf's proportions gave a lean slab without a waist or a deep chest, which could be taken for a thin bear at 30 m, and the common set had no room for the dark saddle and the tufts of several tints. The price is about 70 KB of meshes more for a player who meets both beasts, 318 KB of textures, and a texture layer of 11.2 MB on a desktop's GPU (2.8 on a touch screen's) from the first wolf until the page closes: the arrays never shrink, but another set may take the layer once no wolf holds it. A player who meets no ulvhedin pays nothing. **Decision** (Niklas, 2026-12-24, "Agree with your [recommendations]"): both stay, and the boar tries the bear's body first, since it is as heavy.
+
+### D-1040 · 2026-12-24 · holds · Every bärsärk's rage strikes critical hits, and the bear strikes harder
+
+**Decision** (Niklas, 2026-12-24): "Maybe the zerker should always have crits, but bear gets more base [damage] (stronger)." Every hit of a bärsärk's rage is a critical one, whichever hamn it takes, as in the original's Berserk; and the bear's gift is more base damage. The wolf keeps its faster swing, the boar its charge and the stag its speed (D-1034). "Always" is read as the whole of the rage, the 30 s of every 300 in the shape (D-1029), and not the time outside it. Built in WP-2.172.
+
+**Ours in it, for WP-2.172:** (1) The rage's own haste goes, since the original's has none and the critical hits now stand in its place; so a rage is worth as much as it was, 2.25 times the calm damage. (2) The bear's base blow does 1.5 times its damage, and the wolf swings with a third of haste, 1.5 times as often. A style's own part is raised by neither: a wolf's comes oftener and adds less each time, as the original's formula has it. So the two paths are equal for every weapon, and the wolf reaches the floor of 1.5 s only with a weapon whose calm swing is under 2.25 s.
 
 ### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
 
@@ -6874,3 +6880,27 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Question** (WP-2.123 (h)). The generated ground has straight steps of about 40 m on the lines of the 1.5 km global grid beside great cliffs. When are they fixed? **Recommendation.** In a package of its own, WP-2.167, before WP-2.124, since both change the world and the paths should lie on corrected ground. The same package cures the built dams that share the retaining walls' operator kind (`editsExcerpt`).
 
 **Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1052 · 2026-12-24 · holds · The cut at a cube face's edge is a package of its own, after the paths
+
+**Question** (WP-2.167 (a)). On seed 7 at (−0.70804, 0.70594, 0.01847) the ground steps 139 m along 1.2 km where the rock's domain is read across the edge of a cube face without the blend a fault has elsewhere. When is it fixed? **Recommendation.** In WP-2.168, after WP-2.124: the blend's four cells read across the edge. The package also finds the cause of the flat-topped gray shapes with a level upper edge on the slope at the second review place of WP-2.167, which are older than that package.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1053 · 2026-12-24 · holds · The coarse pass keeps the clamped spline
+
+**Question** (WP-2.167 (b)). The coarse pass reads the tectonic grid by the clamped spline that made the cuts. Change it too? **Recommendation.** Keep it: it reads the map once per global cell, where a jump is a slope over 1.5 km. A change would make new geography and move the contract's digests.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1054 · 2026-12-24 · holds · The bench paths are laid out again before the G14's run
+
+**Question** (WP-2.167 (c)). The frozen paths of `tools/bench/paths/` come from an older generator, and their heights over the ground moved. When are they laid out again? **Recommendation.** Before the G14's run of 2026-12-28, on the generator that `main` has then.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1055 · 2026-12-24 · holds · The bumps along streams on steep walls wait for the waterfalls
+
+**Question** (WP-2.167 (d)). A stream that falls down a great wall shows a row of bumps beside it, at the first great cliff of WP-2.167 more strongly than before. When are they fixed? **Recommendation.** With the waterfalls.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.

@@ -19,7 +19,7 @@ import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import { CHANNEL_SECTION, hasSection, raggedEdge, rapidRock, threadDepth } from './channelSection';
 import type { SectionSource } from './channelSection';
-import { bicubicMapSampler } from './ground';
+import { splineMapSampler } from './ground';
 import { smoothstep } from './hydraulics';
 import type { PoolFeature } from './poolSites';
 import { ChannelType, channelTypeOf, EX, EX_FLAGS, EXTRA_FIELDS } from './types';
@@ -140,7 +140,7 @@ export function waterDataInput(
 ): WaterDataInput {
   const { coast, fields } = index.plan;
   const n = Math.round(Math.sqrt(fields.ice.length / 6));
-  const ice = bicubicMapSampler(fields.ice, n);
+  const ice = splineMapSampler(fields.ice, n);
   const { pools } = index;
   return {
     radius,

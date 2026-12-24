@@ -19,7 +19,7 @@ import { buildWorld } from '../../src/world/worldBuild';
 import { zoneSettlements } from '../../src/world/zones';
 import { testGpu } from './device';
 
-const EXPECTED = { rivers: 'c668db3a947fbb7b', graph: '1bd97d907a5e49e6' };
+const EXPECTED = { rivers: 'af5c055592a9b1c8', graph: 'bb769de27ea75fa2' };
 
 const gpu = await testGpu();
 

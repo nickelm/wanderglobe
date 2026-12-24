@@ -92,17 +92,15 @@ Every row adds up to 480. The bärsärk's attributes are strength, dexterity and
 
 Weapons get speeds of 2.4 s (a dagger) to 5.5 s (a maul), and the floor is 1.5 s for everybody. The damage a second stays as it is: the player's 22 every 2.4 s becomes about 34 every 3.6 s. A fight lasts as long as today, in fewer and heavier blows.
 
-**Bear and wolf** need no rule of their own beyond their gifts. The rage gives a third of haste; the bear's hits are critical at 1.5 times; the wolf has a second third of haste. The wolf's damage over a rage as a share of the bear's, for a människa:
+**Bear and wolf** (D-1040). Every hit of a rage is a critical one, at 1.5 times, whichever the shape, and the rage has no haste of its own, as in the original. The bear's base blow does 1.5 times its damage. The wolf has a third of haste, so it swings 1.5 times as often. A style's own part is raised by neither, so the two are equal for every weapon:
 
-| Weapon speed | Bear's swing | Wolf's swing | Plain blows | With a middling style on every swing | With a strong one |
-| ------------ | ------------ | ------------ | ----------- | ------------------------------------ | ----------------- |
-| 2.4 s        | 1.57 s       | 1.50 s       | 0.70        | 0.69                                 | 0.69              |
-| 3.0 s        | 1.96 s       | 1.50 s       | 0.87        | 0.82                                 | 0.79              |
-| 3.6 s        | 2.35 s       | 1.50 s       | 1.05        | 0.96                                 | 0.90              |
-| 4.2 s        | 2.74 s       | 1.50 s       | 1.22        | 1.09                                 | 1.01              |
-| 5.0 s        | 3.27 s       | 1.63 s       | 1.33        | 1.18                                 | 1.08              |
+| Weapon speed | Bear's swing | Wolf's swing | Wolf's damage over a rage, of the bear's |
+| ------------ | ------------ | ------------ | ---------------------------------------- |
+| 2.4 s        | 2.35 s       | 1.57 s       | 1.00                                     |
+| 3.6 s        | 3.53 s       | 2.35 s       | 1.00                                     |
+| 5.0 s        | 4.90 s       | 3.27 s       | 1.00                                     |
 
-("Middling" adds half of the weapon's damage a second, "strong" all of it.) The bear wants quick weapons, the wolf slow ones, and they are equal between 3.6 and 4.2 s. A path thus asks for its own gear. An ulvhedin carries heavy one-handed weapons and no dagger.
+(For a människa, with or without styles.) Only a weapon whose calm swing is under 2.25 s brings the wolf to the floor. More haste from songs or gear would bring it there sooner, and then heavy weapons suit the wolf better.
 
 ### Styles go with the swing
 
@@ -123,7 +121,7 @@ Training and its spread, evade, parry and block by chance, armor and absorption,
 
 ## Decision
 
-Niklas, 2026-12-24: the original's rules are to be followed (D-1037). "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations" (D-1038): slower weapons with the floor now, styles with the swing tried behind a switch, vigor beside mana.
+Niklas, 2026-12-24: the original's rules are to be followed (D-1037). "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations" (D-1038): slower weapons with the floor now, styles with the swing tried behind a switch, vigor beside mana. Every rage strikes critical hits and the bear strikes harder (D-1040).
 
 Later the same day: "Remove wisdom since that is D&D. Just DAoC." The attributes are the original's eight.
 

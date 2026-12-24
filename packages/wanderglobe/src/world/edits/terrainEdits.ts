@@ -111,7 +111,10 @@ export interface TerrainEditsOptions {
    * contour in the landform layer, under the roads and the channels.
    */
   terraces?: readonly TerraceFlight[];
-  /** Operators of no kind above (the director's nudges, later): added to the stack as given. */
+  /**
+   * Operators of no kind above (the built dams' walls, `damWalls`; the director's nudges, later):
+   * added to the stack as given.
+   */
   operators?: readonly EditOperator[];
   /** A stack baked elsewhere (`EditStack.bakedFor`), in place of every list above. */
   baked?: BakedStack;
@@ -154,6 +157,8 @@ export class TerrainEdits {
   readonly corridors: readonly CorridorEdit[];
   /** The retaining walls over the tunnel mouths (WP-2.134): their holds are in the stack. */
   readonly walls: readonly RetainingWall[];
+  /** The further operators in the stack, as given: the seams' excerpt finds the dams' walls here. */
+  readonly operators: readonly EditOperator[];
   /** The terraces' flights in the stack (WP-2.64b): the stone faces read them (WP-2.64c). */
   readonly terraces: readonly TerraceFlight[];
   /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
@@ -178,6 +183,7 @@ export class TerrainEdits {
         ? TerrainEdits.findWalls(opts, corridors, mouths, bores)
         : []);
     this.walls = walls;
+    this.operators = opts.operators ?? [];
     const ops: EditOperator[] = [
       ...corridors.map((c, i) => corridorOperator(c, i)),
       ...this.pads.map((p, i) => padOperator(p, i)),
@@ -189,7 +195,7 @@ export class TerrainEdits {
       ...(opts.terraces ?? []).map((f, i) => terraceOperator(f, i)),
       // The retaining walls' holds (WP-2.134): the road's level and the cut's under each wall.
       ...walls.flatMap((w, i) => wallOperators(w, i, opts.radius)),
-      ...(opts.operators ?? []),
+      ...this.operators,
     ];
     this.stack = new EditStack(opts.radius, opts.baked ?? ops, opts.channels ?? null);
     this.deform =
@@ -203,7 +209,7 @@ export class TerrainEdits {
       bores: bores.length,
       berms: opts.berms?.length ?? 0,
       terraces: opts.terraces?.length ?? 0,
-      other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0) + walls.length,
+      other: this.operators.length + (this.deform?.count ?? 0) + walls.length,
     };
     this.terraces = opts.terraces ?? [];
     this.terraced = terraceTiles(this.terraces, opts.radius);

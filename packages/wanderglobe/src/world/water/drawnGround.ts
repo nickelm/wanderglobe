@@ -13,7 +13,7 @@ import { tileSampleIndex, TILE_TEXELS } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import type { GpuContext } from '../gpu/gpuContext';
-import { bicubicMapSampler, catmullRom } from './ground';
+import { catmullRom, splineMapSampler } from './ground';
 
 export const DRAWN_GROUND = {
   level: 3,
@@ -22,7 +22,7 @@ export const DRAWN_GROUND = {
   /** Meters per unit of the stored heights. */
   unit: 0.25,
   /** Counts up with every change of the stored form or of the kernel's ground without water. */
-  version: 2,
+  version: 3,
 };
 
 export type Ground = (d: Readonly<Vec3d>) => number;
@@ -161,6 +161,6 @@ export function planGround(
   n: number,
   drawn: DrawnGround | null | undefined,
 ): Ground {
-  const global = bicubicMapSampler(height, n);
+  const global = splineMapSampler(height, n);
   return drawn ? drawn.sampler(global) : global;
 }

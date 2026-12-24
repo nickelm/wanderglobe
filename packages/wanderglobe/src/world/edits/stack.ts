@@ -235,6 +235,7 @@ export interface EditOperator {
       | 'wonder'
       | 'berm'
       | 'wall'
+      | 'dam'
       | 'terrace';
     ref: number;
   };
