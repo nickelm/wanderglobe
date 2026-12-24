@@ -57,8 +57,12 @@ export const CHANNEL_SECTION = {
   hold: [22, 0.4] as [number, number],
   /** Where a bank past a segment's end fades: the sine of the angle from its normal. */
   ends: [0.55, 0.85] as [number, number],
-  /** The steepest reach (m/m) whose bank's level runs on past its ends. */
-  runOn: 0.7,
+  /**
+   * The steepest reach (m/m) whose bank's level runs on past its ends, under the step of a beaver
+   * dam (0.4), and how far the level goes with it at most (in bank heights).
+   */
+  runOn: 0.35,
+  runOnMost: 1.5,
   /**
    * Scroll bars on the inside of bends, the ridges a migrating bend leaves behind it: their height
    * as a share of the bank's and at most (m), their spacing in half-widths and at least (m), how far
@@ -332,7 +336,11 @@ function sectionLine(
     const r = Math.min(1, b / run);
     // Round a bend the bank's level runs on past the reach's end, but not over a fall.
     const drop = d[o + 11]! - d[o + 10]!;
-    const on = Math.abs(drop) < s.runOn * Math.sqrt(len2) * radius ? drop * (along - t) : 0;
+    const most = s.runOnMost * bank;
+    const on =
+      Math.abs(drop) < s.runOn * Math.sqrt(len2) * radius
+        ? Math.min(most, Math.max(-most, drop * (along - t)))
+        : 0;
     const top = w + on + bank * 0.5 * (r + r * r * (3 - 2 * r));
     const levee = e[x0 + EX.levee]! * r * (1 - smooth(run, run + 30 + 1.2 * half, b));
     const floor = mix(
@@ -641,7 +649,8 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
     let run = max(0.3, bank) * select(${f(S.run[0])} + ${f(S.run[0] - S.run[2])} * q, ${f(S.run[0])} + ${f(S.run[1] - S.run[0])} * q, q > 0.0);
     let s = min(1.0, b / run);
     let drop = jf(r + 12u) - jf(r + 11u);
-    let on = select(0.0, drop * (along - t), abs(drop) < ${f(S.runOn)} * sqrt(len2));
+    let most = ${f(S.runOnMost)} * bank;
+    let on = select(0.0, clamp(drop * (along - t), -most, most), abs(drop) < ${f(S.runOn)} * sqrt(len2));
     let top = w + on + bank * 0.5 * (s + s * s * (3.0 - 2.0 * s));
     let levee = jf(r + 26u) * s * (1.0 - eSmooth(run, run + 30.0 + 1.2 * half, b));
     let inner = select(0.0, scroll * min(1.0, abs(side)), q < 0.0);
