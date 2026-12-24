@@ -38,7 +38,9 @@ describe('the shapes', () => {
 
   it('take the coat that is asked for, and their first for one they do not have', () => {
     const bear = shapeById('bear')!;
-    expect(new Set(bear.furs.map((f) => f.id))).toEqual(new Set(['brown', 'black', 'gray', 'pale']));
+    expect(new Set(bear.furs.map((f) => f.id))).toEqual(
+      new Set(['brown', 'black', 'gray', 'pale']),
+    );
     bear.furs.forEach((f, i) => expect(inShape(bear, f.id).skin.index).toBe(i));
     expect(inShape(bear).skin.index).toBe(0);
     expect(inShape(bear, 'plaid').skin.index).toBe(0);
@@ -49,7 +51,12 @@ describe('the shapes', () => {
   it('leave what is in the hands to be seen and nothing else, drawn or not', () => {
     const e: Equipment = {
       v: 1,
-      items: { mainHand: item('axe'), offHand: item('axe'), chest: item('coat'), cloak: item('cloak') },
+      items: {
+        mainHand: item('axe'),
+        offHand: item('axe'),
+        chest: item('coat'),
+        cloak: item('cloak'),
+      },
       drawn: true,
     };
     const seen = gearInShape(shapeById('bear')!, e);

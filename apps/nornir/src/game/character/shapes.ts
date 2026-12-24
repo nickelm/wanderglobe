@@ -86,7 +86,7 @@ export const SHAPES: readonly Shape[] = [
     },
     gait: { speed: 1, rate: 0.95 },
     capsule: { radius: 0.5, height: 2.3 },
-    held: { size: 1.15, hand: 1.65, trunk: 1.7 },
+    held: { size: 1.15, hand: 1.65, trunk: 1.95 },
     clips: null,
     parts: [
       { id: 'beast.body', name: 'Body', dye: 'fur' },
@@ -99,8 +99,8 @@ export const SHAPES: readonly Shape[] = [
       {
         id: 'brown',
         name: 'Brown',
-        coat: '#5b3a22',
-        pale: '#9a6f45',
+        coat: '#4a3424',
+        pale: '#8f6b47',
         bare: '#211a18',
         horn: '#4a3f33',
       },

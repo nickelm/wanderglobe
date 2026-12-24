@@ -18,9 +18,6 @@ export interface HeadMarks {
   eye: V3;
   eyeRadius: number;
   nose: V3;
-  /** Where the lips part, in the middle, and the left corner of the mouth. */
-  lips: V3;
-  corner: V3;
   ear: V3;
 }
 
@@ -36,8 +33,6 @@ export function bearMarks(s: Stand): HeadMarks {
     eye: big(m.eye),
     eyeRadius: m.eyeRadius * GROWN,
     nose: big(m.nose),
-    lips: big(m.lips),
-    corner: big(m.corner),
     ear: big(m.ear),
   };
 }
@@ -51,8 +46,6 @@ function drawnMarks(s: Stand): HeadMarks {
     eye: h(0.079, 0.036, 0.142),
     eyeRadius: 0.0158,
     nose: h(0, -0.012, 0.335),
-    lips: h(0, -0.094, 0.3),
-    corner: h(0.083, -0.083, 0.135),
     ear: h(0.137, 0.128, -0.045),
   };
 }
@@ -77,7 +70,7 @@ export function bearForms(s: Stand): Form[] {
   add('head', egg(h(0, -0.055, 0.02), [0.178, 0.125, 0.15]), 0.08);
   for (const x of [1, -1]) {
     add('head', egg(h(0.105 * x, -0.045, 0.045), [0.082, 0.09, 0.1]), 0.05);
-    add('brow', limb(h(0.04 * x, 0.07, 0.136), 0.036, h(0.118 * x, 0.076, 0.088), 0.038), 0.05);
+    add('brow', limb(h(0.036 * x, 0.062, 0.142), 0.036, h(0.12 * x, 0.08, 0.088), 0.039), 0.05);
   }
   // ---- The muzzle: a square block with a dish before the brow ----
   add('muzzle', limb(h(0, 0.0, 0.12), 0.085, h(0, -0.024, 0.262), 0.066), 0.05);
@@ -96,19 +89,19 @@ export function bearForms(s: Stand): Form[] {
     add(
       'lid',
       limb(
-        [x * (ex - 0.02), ey + 0.017, ez + 0.012],
-        0.009,
-        [x * (ex + 0.02), ey + 0.017, ez - 0.004],
-        0.009,
+        [x * (ex - 0.021), ey + 0.011, ez + 0.014],
+        0.01,
+        [x * (ex + 0.021), ey + 0.018, ez - 0.004],
+        0.01,
       ),
       0.012,
     );
     add(
       'lid',
       limb(
-        [x * (ex - 0.018), ey - 0.017, ez + 0.012],
+        [x * (ex - 0.018), ey - 0.0155, ez + 0.012],
         0.007,
-        [x * (ex + 0.018), ey - 0.015, ez - 0.002],
+        [x * (ex + 0.018), ey - 0.013, ez - 0.002],
         0.007,
       ),
       0.012,
@@ -136,11 +129,11 @@ export function bearForms(s: Stand): Form[] {
 /** The gap between the lips, from corner to corner, with its depth. */
 function gape(h: (x: number, y: number, z: number) => V3): [number, number, number, number][] {
   const points: [number, number, number, number][] = [
-    [-0.084, -0.083, 0.135, 0.007],
-    [-0.076, -0.09, 0.165, 0.01],
-    [-0.055, -0.1, 0.23, 0.0125],
-    [-0.028, -0.106, 0.275, 0.014],
-    [0, -0.107, 0.285, 0.0145],
+    [-0.084, -0.098, 0.135, 0.007],
+    [-0.076, -0.1, 0.165, 0.01],
+    [-0.055, -0.101, 0.23, 0.0125],
+    [-0.028, -0.103, 0.275, 0.014],
+    [0, -0.104, 0.285, 0.0145],
   ];
   const all = [
     ...points,

@@ -39,7 +39,7 @@ export interface BeastBody {
  * What is over 0 is the head's mesh: over a plane that leans, so that the throat goes with the
  * head, and inside the shoulders, which rise over it.
  */
-export const headSide = (b: Pick<BeastBody, 'neck'>, p: readonly number[]): number =>
+export const headSide = (b: Pick<BeastBody, 'neck'>, p: ArrayLike<number>): number =>
   0.8 * (p[1] - b.neck[1] + 0.055) +
   0.6 * (p[2] - b.neck[2] - 0.09) -
   1.2 * Math.max(0, Math.abs(p[0]) - 0.2);

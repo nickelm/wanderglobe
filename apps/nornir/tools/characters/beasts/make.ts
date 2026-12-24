@@ -1,5 +1,5 @@
 /** Puts a beast's meshes together (P-056): the body all share, and one shape's head and coat. */
-import { mergeMeshes } from '../skinMesh';
+import { mergeMeshes, subMesh } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
 import { levelsOf } from '../simplify';
 import { SIZE } from '../texturesAtlas';
@@ -40,6 +40,8 @@ export const EYE_PATCH = px(904, 904, 1018, 1018);
 export interface BeastHead {
   shape: keyof typeof HEAD_CELLS & string;
   forms: Form[];
+  /** The names of those of its snout, down to the lower jaw. */
+  snout: ReadonlySet<string>;
   /** The middle of its skull. */
   at: V3;
   /** The way its fur lies. */
@@ -66,15 +68,20 @@ export async function beastSet(
   { paint = true, log = () => undefined }: { paint?: boolean; log?: (line: string) => void } = {},
 ): Promise<{ parts: BeastPart[]; images: Images }> {
   const forms = [...body.forms, ...head.forms];
-  // Each is cut from the whole shape, and they lie over each other for a little at the neck.
+  // Each is cut from the whole shape, and they overlap a little at the neck.
   const low: [number, number, number] = [-1.7, -0.03, -0.8];
   const lap = 0.02;
   const skin = without(
     await skinOf(forms, s, [low, [1.7, body.neck[1] + 0.45, 0.8]], 0.01, 5600, (p) =>
       Math.abs(p[0]) > body.wrist[0] - 0.05 ? 1.8 : p[1] < 0.16 ? 1.4 : 1,
     ),
-    (x, y, z) => headSide(body, [x, y, z]) > lap,
+    (x, y, z) => headSide(body, [x, y, z]) > lap / 2,
   );
+  // Where they lie over each other the head's skin is the outer one.
+  for (let i = 0; i < skin.position.length; i += 3) {
+    const under = 0.006 * smooth(-0.03, 0, headSide(body, skin.position.subarray(i, i + 3)));
+    for (let k = 0; k < 3; k++) skin.position[i + k] -= under * skin.normal[i + k];
+  }
   const [, hy, hz] = head.at;
   const skull = without(
     await skinOf(
@@ -96,10 +103,25 @@ export async function beastSet(
     BODY_ROWS,
   );
   const [w, h] = HEAD_CELL;
-  const cell = layOut([{ mesh: skull, size: (_x, _y, z) => (z > hz + 0.08 ? 1.5 : 1) }], w, h);
+  // A chart is laid out from in front, and the snout stands before the throat: each on its own.
+  const solid = forms.filter((f) => f.join >= 0);
+  const snout = (t: number): boolean => {
+    const at = [0, 1, 2].map(
+      (k) =>
+        [0, 1, 2].reduce((sum, e) => sum + skull.position[skull.index[t * 3 + e] * 3 + k], 0) / 3,
+    );
+    const d = solid.map((f) => f.at(at[0], at[1], at[2]));
+    return head.snout.has(solid[d.indexOf(Math.min(...d))].name);
+  };
+  const size = (_x: number, _y: number, z: number) => (z > hz + 0.08 ? 1.5 : 1);
+  const cell = layOut(
+    [true, false].map((is) => ({ mesh: subMesh(skull, (t) => snout(t) === is), size })),
+    w,
+    h,
+  );
   const [cx, cy] = HEAD_CELLS[head.shape];
   const [skinUv] = wide.meshes;
-  const [skullUv] = cell.meshes;
+  const skullUv = mergeMeshes(cell.meshes);
   for (let i = 0; i < skullUv.uv.length; i += 2) {
     skullUv.uv[i] = (skullUv.uv[i] * w + cx) / SIZE;
     skullUv.uv[i + 1] = (skullUv.uv[i + 1] * w + cy) / SIZE;
@@ -216,7 +238,7 @@ function strips(out: Images): void {
         const nx = -relief * (at(x + 1, y).height - at(x - 1, y).height);
         const ny = relief * (at(x, y + 1).height - at(x, y - 1).height);
         const l = Math.hypot(nx, ny, 1);
-        const light = paint === lockPaint ? 0.62 + 0.38 * smooth(0, 0.5, (y - y0) / (y1 - y0)) : 1;
+        const light = paint === lockPaint ? 0.74 + 0.26 * smooth(0, 0.5, (y - y0) / (y1 - y0)) : 1;
         put(out, x, y, at(x, y), nx / l, ny / l, light);
       }
   }

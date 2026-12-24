@@ -23,6 +23,7 @@ export function bearHead(s: Stand, body: BeastBody): BeastHead {
   return {
     shape: 'bear',
     forms,
+    snout: new Set(['muzzle', 'jaw', 'nose']),
     at: m.head,
     paint: paintOf(s),
     care: (p) => {
@@ -60,7 +61,7 @@ function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, lev
       const elbow = Math.exp(-(((t - 0.62) / 0.22) ** 2));
       const behind = smooth(0.1, -0.6, n[2]);
       return {
-        keep: 0.35 + 0.65 * Math.max(elbow, behind),
+        keep: 0.4 + 0.6 * Math.max(elbow, behind, smooth(0.35, 0, t)),
         long: 0.13 + 0.07 * elbow + 0.04 * behind - 0.03 * smooth(0.75, 1, t),
         wide: 0.034,
         lie: [side, 0, -0.35],
