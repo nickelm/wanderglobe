@@ -1,12 +1,17 @@
 /**
- * The rule of a change of shape (D-1029, P-056): for how long one stays in it, how long it is
- * before the next, and what every hit is worth meanwhile. It knows no foe and no beast, so that
- * the bärsärk that is met (`../foes/berserk.ts`) and the bärsärk that is played (phase 5, D-1031)
- * go by the same one.
+ * The rule of a change of shape (D-1029, P-056): for how long one stays in it and how long it is
+ * before the next, the same for every shape; and what each shape is good at, its gift (D-1034).
+ * It knows no foe and no body, so that the bärsärk that is met (`../foes/berserk.ts`) and the
+ * bärsärk that is played (phase 5, D-1031) go by the same one.
  *
- * Whoever keeps a `ShapeClock` asks it whether the shape may be taken, tells it when it is, and
- * tells it when it is left: early, or once it is `over`. The clock lays the critical hits on the
- * fighter and takes them off again; what else a shape does to a body or a fight is its owner's.
+ * Whoever keeps a `ShapeClock` asks it whether a shape may be taken, tells it which and when, and
+ * tells it when it is left: early, or once it is `over`. The clock lays the shape's gift on the
+ * fighter and takes it off again; what else a shape does to a body or a fight is its owner's (a
+ * rage's haste, `Fighter.haste`, which no gift touches).
+ *
+ * A further shape is a row of `SHAPE_GIFTS`. Where its gift is a new one, that is a field of the
+ * fighter's that the rules of the fight read, its name here and what it is without a shape in
+ * `NO_GIFT`.
  */
 import type { Fighter } from './combat';
 
@@ -15,17 +20,32 @@ export interface ShapeRule {
   lasts: number;
   /** It may be taken again this long after it was taken, not after it was left (s). */
   every: number;
-  /** Every hit landed in it is a critical one, and does this many times the damage. */
-  critical: number;
 }
 
-/** Niklas's figures: half a minute in every five, always critical (D-1029); the 1.5 is ours. */
-export const SHAPE_RULE: ShapeRule = { lasts: 30, every: 300, critical: 1.5 };
+/** Niklas's figures: half a minute in every five (D-1029). */
+export const SHAPE_RULE: ShapeRule = { lasts: 30, every: 300 };
+
+/** What a gift may be: the fighter's own fields that a shape lays its figure on. */
+type Gifts = Pick<Fighter, 'critical' | 'swift'>;
+export type ShapeGift = Readonly<Partial<Gifts>>;
+
+/** A fighter out of every shape. */
+const NO_GIFT: Readonly<Gifts> = { critical: 1, swift: 1 };
+
+/**
+ * What each shape is good at, by its id (`../character/shapes.ts`): the bear lands critical hits
+ * and the wolf swings faster (D-1034). The figures are ours, and the same on purpose: over a rage
+ * the wolf's many light blows do about what the bear's fewer heavy ones do.
+ */
+export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
+  bear: { critical: 1.5 },
+  wolf: { swift: 1.5 },
+};
 
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
 const EPS = 1e-9;
 
-/** One fighter's shape, by its owner's clock (s). */
+/** One fighter's changes of shape, by its owner's clock (s). */
 export class ShapeClock {
   /** When it was last taken; -Infinity for never. */
   takenAt = -Infinity;
@@ -34,7 +54,7 @@ export class ShapeClock {
 
   constructor(
     readonly rule: ShapeRule,
-    private readonly fighter: Pick<Fighter, 'critical'>,
+    private readonly fighter: Gifts,
   ) {}
 
   /** Whether it may be taken at `at`: now, or a moment ahead that a roar leads up to. */
@@ -57,12 +77,15 @@ export class ShapeClock {
     return this.on && this.left(now) <= EPS;
   }
 
-  /** Goes into it; false, and nothing changes, where it may not be taken yet. */
-  take(now: number): boolean {
+  /**
+   * Goes into the shape of an id; false, and nothing changes, where none may be taken yet. One
+   * clock for all of them: whoever has another shape by then waits for it as long.
+   */
+  take(now: number, shape: string): boolean {
     if (!this.ready(now)) return false;
     this.takenAt = now;
     this.on = true;
-    this.fighter.critical = this.rule.critical;
+    Object.assign(this.fighter, NO_GIFT, SHAPE_GIFTS[shape]);
     return true;
   }
 
@@ -70,6 +93,6 @@ export class ShapeClock {
   leave(): void {
     if (!this.on) return;
     this.on = false;
-    this.fighter.critical = 1;
+    Object.assign(this.fighter, NO_GIFT);
   }
 }

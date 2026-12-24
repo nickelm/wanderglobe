@@ -44,7 +44,7 @@
  * other side; one who runs so as to stay at its back is seldom struck. A group is of one people.
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
  * each step, at a sighting, at a blow, at the flight and at every change of state, over the
- * methods of `Foes` marked as the overlays'. The bärsärk roars, rages and is spent
+ * methods of `Foes` marked as the overlays'. The bärsärk and the ulvhedin roar, rage and are spent
  * (`berserk.ts`); the draug lies dormant in its ruin, rises, and walks by night (`draug.ts`); the
  * bjära roams, flees, watches and bites when cornered (`bjara.ts`).
  *
@@ -80,10 +80,10 @@ import type { Offset } from './steer';
 export type FoeActivity = 'stand' | 'patrol';
 
 /**
- * A kind's own rules over the base machine. Every hook is optional; a kind without an overlay
- * (the rövare) is the base machine as it is. An overlay keeps what it needs per foe in
- * `Foe.own`, moves the foe through the methods of `Foes` marked as the overlays', and changes
- * what the base machine reads: `Foe.pace` and the fighter's `taken`, `haste` and `critical`.
+ * A kind's own rules over the base machine. Every hook is optional; a kind without an overlay (the
+ * rövare) is the base machine as it is. An overlay keeps what it needs per foe in `Foe.own`, moves
+ * the foe through the methods of `Foes` marked as the overlays', and changes what the base machine
+ * reads: `Foe.pace` and the fighter's `taken`, `haste`, `critical` and `swift`.
  */
 export interface FoeOverlay {
   /**
@@ -939,7 +939,7 @@ export class Foes {
     this.emit({ type: 'shape', time: this.time, id: f.id, shape, from });
   }
 
-  /** Tells the host of something coming `duration` s ahead: the bärsärk's roar, the rise. */
+  /** Tells the host of something coming `duration` s ahead: the roar before a rage, the rise. */
   telegraph(f: Foe, what: 'rouse' | 'rise', duration: number): void {
     this.emit({ type: 'telegraph', time: this.time, id: f.id, what, duration });
   }

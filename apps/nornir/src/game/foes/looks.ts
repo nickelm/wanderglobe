@@ -73,6 +73,22 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
       },
     },
   },
+  // Told from a bärsärk before either changes: its hide is a wolf's, gray or black, and it holds
+  // lighter weapons, a sword in one hand and most often a dagger in the other, and never the axe
+  // that every bärsärk has. The rest is the bärsärk's: bareheaded, and nothing on its back.
+  ulvhedin: {
+    without: ['back', 'head'],
+    always: { cloak: 'hideCloak' },
+    pair: { type: 'sword', odd: ['dagger'], chance: 0.75 },
+    // A wolf's brown and pale coats are left to those who are played: their hides are a bear's.
+    shape: {
+      id: 'wolf',
+      furs: {
+        gray: { share: 0.65, hide: 'grey' },
+        black: { share: 0.35, hide: 'black' },
+      },
+    },
+  },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
   // its row dresses it in the tunic, whose sleeves end at the elbow, never the robe. A sword is
@@ -210,6 +226,14 @@ const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
     { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['chestnut', 'umber'], metal: 'iron' },
     { cloth: ['ochre', 'undyed', 'soot', 'rust'], leather: ['tan', 'umber'], metal: 'iron' },
     { cloth: ['undyed', 'chalk', 'soot', 'rust'], leather: ['black', 'umber'], metal: 'iron' },
+  ],
+  // A wolf's colors, whatever people it is of: dark cloth, gray and black leather, no warm main.
+  ulvhedin: [
+    { cloth: ['soot', 'undyed', 'soot', 'chalk'], leather: ['grey', 'black'], metal: 'iron' },
+    { cloth: ['slate', 'undyed', 'soot', 'chalk'], leather: ['black', 'grey'], metal: 'iron' },
+    { cloth: ['undyed', 'chalk', 'soot', 'slate'], leather: ['black', 'grey'], metal: 'iron' },
+    { cloth: ['chalk', 'undyed', 'soot', 'slate'], leather: ['grey', 'black'], metal: 'iron' },
+    { cloth: ['pine', 'undyed', 'soot', 'chalk'], leather: ['grey', 'black'], metal: 'iron' },
   ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [

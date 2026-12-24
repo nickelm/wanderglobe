@@ -11,6 +11,7 @@ import { rng } from '@nickelm/wanderglobe/core';
 import { bodyCapsule, faceOf, NONE, validateAppearance } from '../src/game/character/appearance';
 import { CHARACTER_TUNING } from '../src/game/character/controller';
 import { DEFAULT_PEOPLE, peopleById, PEOPLES } from '../src/game/character/peoples';
+import { shapeById } from '../src/game/character/shapes';
 import { COMBAT, SHAPE_RULE } from '../src/game/combat';
 import {
   FOE_KIND_IDS,
@@ -21,6 +22,7 @@ import {
   foeKind,
   foeOutfit,
   FOES,
+  foeShape,
   foeStyle,
   foeVariant,
   isFoeKind,
@@ -38,7 +40,14 @@ import {
   stubPartCatalog,
 } from '../src/game/items';
 import type { Part } from '../src/game/items';
-import { PROVING_DOZEN, PROVING_LAYOUT, provingFoeCount } from '../src/game/proving';
+import {
+  PROVING_BARSARK,
+  PROVING_DOZEN,
+  PROVING_LAYOUT,
+  PROVING_ROVARE,
+  PROVING_ULVHEDIN,
+  provingFoeCount,
+} from '../src/game/proving';
 import { WOLVES } from '../src/game/wolves';
 import { foesArena, testLayout } from './foesArena';
 
@@ -71,10 +80,10 @@ function proposalTable(): Map<string, { plural: string; lands: string[]; role: s
 }
 
 describe('foe kinds: names, lands and roles', () => {
-  it('has the six kinds of the first zone, their ids plain letters and unique', () => {
+  it('has the seven kinds of the first zone, their ids plain letters and unique', () => {
     expect(FOE_KINDS.map((k) => k.id)).toEqual([...FOE_KIND_IDS]);
     expect([...FOE_KIND_IDS].sort()).toEqual(
-      ['barsark', 'bjara', 'draug', 'jattevarg', 'rovare', 'varg'].sort(),
+      ['barsark', 'bjara', 'draug', 'jattevarg', 'rovare', 'ulvhedin', 'varg'].sort(),
     );
     expect(new Set(FOE_KIND_IDS).size).toBe(FOE_KIND_IDS.length);
     for (const id of FOE_KIND_IDS) {
@@ -97,6 +106,7 @@ describe('foe kinds: names, lands and roles', () => {
       varg: ['utrum', 'varg', 'vargar', 'vargen', 'vargarna'],
       jattevarg: ['utrum', 'jättevarg', 'jättevargar', 'jättevargen', 'jättevargarna'],
       barsark: ['utrum', 'bärsärk', 'bärsärkar', 'bärsärken', 'bärsärkarna'],
+      ulvhedin: ['utrum', 'ulvhedin', 'ulvhednar', 'ulvhedinen', 'ulvhednarna'],
       draug: ['utrum', 'draug', 'draugar', 'draugen', 'draugarna'],
       bjara: ['utrum', 'bjära', 'bjäror', 'bjäran', 'bjärorna'],
       rovare: ['utrum', 'rövare', 'rövare', 'rövaren', 'rövarna'],
@@ -114,6 +124,7 @@ describe('foe kinds: names, lands and roles', () => {
       'Varg',
       'Jättevarg',
       'Bärsärk',
+      'Ulvhedin',
       'Draug',
       'Bjära',
       'Rövare',
@@ -136,7 +147,7 @@ describe('foe kinds: names, lands and roles', () => {
     const table = proposalTable();
     expect(table.size).toBeGreaterThan(12);
     const listed = FOE_KINDS.filter((k) => table.has(k.name.singular));
-    // The rövare came after the table (Niklas, 2026-12-24); the other five are in it.
+    // The rövare and the ulvhedin came after the table (Niklas, 2026-12-24); the others are in it.
     expect(listed.map((k) => k.id)).toEqual(['varg', 'jattevarg', 'barsark', 'draug', 'bjara']);
     for (const k of listed) {
       const row = table.get(k.name.singular)!;
@@ -144,6 +155,10 @@ describe('foe kinds: names, lands and roles', () => {
       expect([...k.lands]).toEqual(row.lands);
       expect([...k.role]).toEqual(row.role);
     }
+    // An ulvhedin is met where a bärsärk is, as what it is.
+    const [ulvhedin, barsark] = [foeKind('ulvhedin'), foeKind('barsark')];
+    for (const k of ['being', 'peoples', 'mixed', 'body', 'lands', 'role'] as const)
+      expect(ulvhedin[k], k).toEqual(barsark[k]);
     const rovare = foeKind('rovare');
     expect(rovare.lands.length).toBeGreaterThan(0);
     expect(rovare.role).toEqual(['ordinary', 'elite']);
@@ -154,6 +169,7 @@ describe('foe kinds: names, lands and roles', () => {
       varg: ['animal', 'wolf'],
       jattevarg: ['monster', 'wolf'],
       barsark: ['people', 'humanoid'],
+      ulvhedin: ['people', 'humanoid'],
       draug: ['monster', 'humanoid'],
       bjara: ['monster', 'bjara'],
       rovare: ['people', 'humanoid'],
@@ -235,6 +251,11 @@ describe('foe numbers: one table', () => {
       'barsark.alv': [185, 11, 14, 1.6, 0.4, 2.2, 120, 8.6],
       'barsark.vatte': [80, 6, 8, 1.8, 0.45, 1.4, 120, 7.1],
       'barsark.troll': [380, 32, 41, 3, 0.8, 2.6, 120, 6],
+      ulvhedin: [225, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
+      'ulvhedin.dvarg': [370, 21, 25, 2.8, 0.7, 1.7, 120, 6],
+      'ulvhedin.alv': [195, 11, 14, 1.6, 0.4, 2.2, 120, 8.6],
+      'ulvhedin.vatte': [85, 6, 8, 1.8, 0.45, 1.4, 120, 7.1],
+      'ulvhedin.troll': [400, 32, 41, 3, 0.8, 2.6, 120, 6],
       draug: [260, 34, 42, 3.4, 1, 2.4, 150, 3.2],
       bjara: [18, 3, 5, 1.5, 0.4, 0.6, 120, 7.5],
     });
@@ -250,6 +271,7 @@ describe('foe numbers: one table', () => {
     expect(rows.filter(([, n]) => n.slot.keeps).map(([id]) => id)).toEqual([
       'rovare.troll',
       'barsark.troll',
+      'ulvhedin.troll',
     ]);
     // A bärsärk is to its people's rövare what the människa is to hers: as it moves, sees, reaches
     // and strikes, it is of its people, with more health and a point or two more to a blow.
@@ -267,6 +289,13 @@ describe('foe numbers: one table', () => {
       const more = n.health / robber.health;
       if (p === '.troll') expect(more).toBeCloseTo(1.36, 2);
       else expect(Math.abs(more - 215 / 110)).toBeLessThan(0.05);
+    }
+    // An ulvhedin is its people's bärsärk in all but its health, which is one share of it for all.
+    for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
+      const { health, ...wolf }: FoeNumbers = FOES.variants[`ulvhedin${p}`];
+      const { health: bear, ...rest }: FoeNumbers = FOES.variants[`barsark${p}`];
+      expect(wolf, p).toEqual(rest);
+      expect(Math.abs(health - 1.05 * bear), p).toBeLessThanOrEqual(2.5);
     }
     const more = (id: 'rovare.dvarg' | 'rovare.alv' | 'rovare.vatte') => {
       const n: FoeNumbers = FOES.variants[id];
@@ -536,6 +565,11 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       'barsark.alv': ['oneHanded', 'oneHanded', 'leather'],
       'barsark.vatte': ['oneHanded', 'oneHanded', 'leather'],
       'barsark.troll': ['oneHanded', 'oneHanded', 'leather'],
+      ulvhedin: ['oneHanded', 'oneHanded', 'leather'],
+      'ulvhedin.dvarg': ['oneHanded', 'oneHanded', 'leather'],
+      'ulvhedin.alv': ['oneHanded', 'oneHanded', 'leather'],
+      'ulvhedin.vatte': ['oneHanded', 'oneHanded', 'leather'],
+      'ulvhedin.troll': ['oneHanded', 'oneHanded', 'leather'],
       draug: ['twoHanded', 'none', 'cloth'],
     };
     for (const k of humanoid)
@@ -634,6 +668,47 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(hides.size).toBe(4);
   });
 
+  it.each(PEOPLES.map((p) => p.id))(
+    'tells an ulvhedin from a bärsärk before either changes: %s',
+    (id) => {
+      const people = peopleById(id)!;
+      const kind = foeKind('ulvhedin');
+      const furs = new Map<string, number>();
+      const other = new Map<string, number>();
+      const N = 300;
+      for (let k = 0; k < N; k++) {
+        const shape = foeShape(kind, stream(`wolf/${k}`))!;
+        expect(shape.id).toBe('wolf');
+        const fur = shape.fur!;
+        furs.set(fur, (furs.get(fur) ?? 0) + 1);
+        const { items } = foeOutfit(kind, people, stream(`wolf/${k}`), k, shipped, names, shape);
+        // Two light blades and never an axe, where no bärsärk is without one; and never a shield.
+        const held = [items.mainHand!.type, items.offHand!.type];
+        expect(held).toContain('sword');
+        expect(['sword,sword', 'dagger,sword']).toContain([...held].sort().join());
+        const second = held.includes('dagger') ? 'dagger' : 'sword';
+        other.set(second, (other.get(second) ?? 0) + 1);
+        // Bareheaded, nothing on its back but the hide, which is gray or black after its coat.
+        expect(items.head ?? items.back).toBeUndefined();
+        const hide = id === 'troll' ? items.chest! : items.cloak!;
+        expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
+        expect(hide.materials.primary).toBe(`leather.${shape.fur === 'gray' ? 'grey' : 'black'}`);
+        // No brown leather, a bear's, on the rest of it either.
+        for (const item of Object.values(items))
+          if (item.armorWeight === 'leather')
+            expect(['leather.grey', 'leather.black']).toContain(item.materials.primary);
+      }
+      expect([...furs.keys()].sort()).toEqual(['black', 'gray']);
+      expect(furs.get('gray')! / N).toBeGreaterThan(0.5);
+      expect(furs.get('black')! / N).toBeGreaterThan(0.2);
+      expect(other.get('dagger')! / N).toBeGreaterThan(0.6);
+      expect(other.get('sword')! / N).toBeGreaterThan(0.1);
+      // Its coats are the wolf's own, once that is there.
+      const wolf = shapeById('wolf');
+      if (wolf) for (const fur of furs.keys()) expect(wolf.furs.map((f) => f.id)).toContain(fur);
+    },
+  );
+
   it('arms the troll with a maul and dresses it, poor and rough, in what was cut its size', () => {
     const troll = peopleById('troll')!;
     const kind = foeKind('rovare');
@@ -711,5 +786,23 @@ describe('foes on the proving ground', () => {
     }
     const den = PROVING_LAYOUT.pieces.find((p) => p.kind === 'den')!;
     expect(PROVING_DOZEN[0]).toMatchObject({ x: den.x, y: den.y });
+  });
+
+  it('has a spot of its own for an ulvhedin of each people, off the others’ and clear of the pieces', () => {
+    const own = PROVING_ULVHEDIN;
+    expect(own.map((s) => s.people)).toEqual(foeKind('ulvhedin').peoples);
+    const others = [...PROVING_DOZEN, ...PROVING_ROVARE, ...PROVING_BARSARK];
+    expect(others.some((s) => s.kind === 'ulvhedin')).toBe(false);
+    const aggro = FOES.variants.barsark.aggro.day;
+    own.forEach((s, i) => {
+      const n: FoeNumbers = FOES.variants[foeVariant('ulvhedin', s.people, 'human')];
+      expect(s.count).toBe(n.group.usual);
+      expect(Math.max(Math.abs(s.x), Math.abs(s.y))).toBeLessThan(PROVING_LAYOUT.half - 10);
+      for (const o of [...others, ...own.slice(i + 1), PROVING_LAYOUT.spawn])
+        expect(Math.hypot(s.x - o.x, s.y - o.y), s.label).toBeGreaterThan(aggro + 8);
+      for (const p of PROVING_LAYOUT.pieces)
+        if (p.kind !== 'den')
+          expect(Math.hypot(s.x - p.x, s.y - p.y), `${s.label} ${p.kind}`).toBeGreaterThan(8);
+    });
   });
 });
