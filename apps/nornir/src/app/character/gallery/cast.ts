@@ -14,7 +14,7 @@ import type { Appearance, AvailableParts } from '../../../game/character/appeara
 import type { AnimOffHand } from '../../../game/animation';
 import { BODY_FRAMES, peopleById, peopleIdNow, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame, People } from '../../../game/character/peoples';
-import { shapeById, SHAPES } from '../../../game/character/shapes';
+import { shapeNamed, SHAPES } from '../../../game/character/shapes';
 import type { FigureShape } from '../../../game/character/shapes';
 import {
   ARMOR_WEIGHTS,
@@ -138,10 +138,7 @@ export function peopleOf(text: string | null | undefined): string[] {
  * what is no shape leaves its place to the person. One after the other along the row, again and again.
  */
 export function shapesOf(text: string | null | undefined): (FigureShape | null)[] {
-  return (text ?? '').split(',').map((word) => {
-    const [id, fur] = word.trim().split('.');
-    return shapeById(id) ? { id, fur } : null;
-  });
+  return (text ?? '').split(',').map(shapeNamed);
 }
 
 /** What `shape` may be: each coat of each shape, and a shape's coats side by side. */

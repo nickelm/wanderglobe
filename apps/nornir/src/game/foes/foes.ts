@@ -59,6 +59,8 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
 import { bodyCapsule } from '../character/appearance';
 import type { Appearance } from '../character/appearance';
+import { shapeById } from '../character/shapes';
+import type { FigureShape } from '../character/shapes';
 import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
@@ -67,7 +69,7 @@ import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
 import type { FoeKind, FoeKindId } from './kinds';
-import { foeAppearance } from './looks';
+import { foeAppearance, foeShape } from './looks';
 import { FOES, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
@@ -198,6 +200,8 @@ export class Foe {
    * rage's 1.25, the spent's 0.6).
    */
   pace = 1;
+  /** The shape it is in (`Foes.setShape`), or null for its own body. */
+  shape: FigureShape | null = null;
   /** Its kind's overlay's own record of it; the base machine never reads it. */
   own: unknown = null;
   /** Its own place by the group's home (unit direction), where it was put: it comes back to it. */
@@ -240,8 +244,10 @@ export class Foe {
     readonly n: FoeNumbers,
     /** Its looks, for the page's figure; null for a body that is no people's. */
     readonly appearance: Appearance | null,
-    /** The capsule the combat rules measure (m). */
-    readonly capsule: { radius: number; height: number },
+    /** The shape its kind goes into, in the coat that is its own (P-056); null for most. */
+    readonly hamn: FigureShape | null,
+    /** The capsule of its own body (m). */
+    readonly person: { radius: number; height: number },
     readonly fighter: Fighter,
     /** The body's own fastest speed (m/s): what its input is a share of. */
     readonly top: number,
@@ -260,6 +266,11 @@ export class Foe {
       return level === null || level - floor <= wade;
     };
     this.activity = index === 0 ? 'stand' : 'patrol';
+  }
+
+  /** The capsule the combat rules measure (m): the shape's while it is in one. */
+  get capsule(): { readonly radius: number; readonly height: number } {
+    return (this.shape && shapeById(this.shape.id)?.capsule) ?? this.person;
   }
 
   get kind(): FoeKind {
@@ -436,6 +447,7 @@ export class Foes {
         variant,
         n,
         appearance,
+        foeShape(k, r.fork('shape')),
         capsule,
         fighter,
         top,
@@ -895,6 +907,20 @@ export class Foes {
     f.mood = mood;
     f.moodSince = this.time;
     this.emit({ type: 'mood', time: this.time, id: f.id, mood, from });
+  }
+
+  /**
+   * Puts the foe into a shape, or back into its own body with null, and tells the host. The
+   * combat rules measure the body it has now, so a larger one reaches and is reached a little
+   * farther off. What it walks with stays the person's: a body that grew would stand in a wall.
+   */
+  setShape(f: Foe, shape: FigureShape | null): void {
+    const from = f.shape;
+    if (from === shape) return;
+    f.shape = shape;
+    const { radius, height } = f.capsule;
+    Object.assign(f.fighter.spec, { radius, height });
+    this.emit({ type: 'shape', time: this.time, id: f.id, shape, from });
   }
 
   /** Tells the host of something coming `duration` s ahead: the bärsärk's roar, the rise. */

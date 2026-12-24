@@ -141,6 +141,12 @@ export const SHAPES: readonly Shape[] = [
 
 export const shapeById = (id: string): Shape | null => SHAPES.find((s) => s.id === id) ?? null;
 
+/** The shape an address names, with a coat after a dot: `bear`, `bear.black`; null for none. */
+export function shapeNamed(word: string): FigureShape | null {
+  const [id, fur] = word.trim().split('.');
+  return shapeById(id) ? { id, fur } : null;
+}
+
 const NONE = { min: 0, max: 0 };
 const FIXED = Object.fromEntries(
   (['build', 'shoulders', 'hips', 'arms', 'legs', 'head', 'hands'] satisfies Slider[]).map((s) => [

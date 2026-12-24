@@ -14,6 +14,7 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { clampAppearance, NONE, randomAppearance } from '../character/appearance';
 import type { Appearance, FaceSlider } from '../character/appearance';
 import type { BodyFrame, People, Slider } from '../character/peoples';
+import type { FigureShape } from '../character/shapes';
 import { deriveStyle, equip, gearStream, generateItem, generateOutfit, SLOTS } from '../items';
 import type { Equipment, FactionStyle, Item, NameSource, PartCatalog, Slot } from '../items';
 import type { FoeKind, FoeKindId } from './kinds';
@@ -47,6 +48,8 @@ interface FoeLook {
   always?: Partial<Record<Slot, string>>;
   /** What is in both its hands: its weapon's type, and what now and then takes one's place. */
   pair?: { type: string; odd: readonly string[]; chance: number };
+  /** The shape it goes into (P-056), and its coats: how often, and the leather its hide is dyed. */
+  shape?: { id: string; furs: Readonly<Record<string, { share: number; hide: string }>> };
 }
 
 /** What a kind lays on its members; a kind left out is any member of its people. */
@@ -58,6 +61,16 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
     without: ['back', 'head'],
     always: { cloak: 'hideCloak' },
     pair: { type: 'axe', odd: ['sword', 'mace'], chance: 0.3 },
+    // The hide on its back is of the coat it goes into: whoever looks knows the bear beforehand.
+    shape: {
+      id: 'bear',
+      furs: {
+        brown: { share: 0.45, hide: 'umber' },
+        black: { share: 0.3, hide: 'black' },
+        gray: { share: 0.2, hide: 'grey' },
+        pale: { share: 0.05, hide: 'tan' },
+      },
+    },
   },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
@@ -164,6 +177,16 @@ export function foeAppearance(kind: FoeKind, people: People, stream: Rng): Appea
   return a;
 }
 
+/** The shape a foe of a kind goes into, in a coat drawn from `stream`; null for a kind without. */
+export function foeShape(kind: FoeKind, stream: Rng): FigureShape | null {
+  const shape = KIND_LOOKS[kind.id]?.shape;
+  if (!shape) return null;
+  const furs = Object.entries(shape.furs);
+  let left = stream.nextFloat() * furs.reduce((sum, [, f]) => sum + f.share, 0);
+  const drawn = furs.find(([, f]) => (left -= f.share) < 0) ?? furs[0];
+  return { id: shape.id, fur: drawn[0] };
+}
+
 /** One dress: the cloths by their places (`CLOTHS`), and the leather all of it is of. */
 interface FoeDress {
   /** The style's own color, a light one, a dark one and one that stands against them. */
@@ -263,7 +286,7 @@ function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): Pa
  * A foe's outfit: common pieces in the kind's own style (`foes/<kind>`, a faction's colors from
  * the world's seed), with the row's weapon and off hand, as worn as the row says. A slot the
  * catalog cannot fill for the people, or the looks leave out, stays empty. `stream` is the foe's
- * own for its outfit.
+ * own for its outfit, `shape` the one it goes into (`foeShape`), which its hide is of.
  */
 export function foeOutfit(
   kind: FoeKind,
@@ -272,6 +295,7 @@ export function foeOutfit(
   seed: WorldSeed,
   parts: PartCatalog,
   names: NameSource,
+  shape: FigureShape | null = null,
 ): Equipment {
   const looks = looksOf(kind, people);
   const catalog = catalogFor(looks, parts, stream.fork('looks'));
@@ -316,5 +340,10 @@ export function foeOutfit(
   const items: Partial<Record<Slot, Item>> = {};
   for (const [slot, item] of Object.entries(equipment.items) as [Slot, Item][])
     items[slot] = { ...item, wear: gear.wear };
+  const hide = shape?.fur && KIND_LOOKS[kind.id]?.shape?.furs[shape.fur]?.hide;
+  if (hide && items.cloak) {
+    const materials = { ...items.cloak.materials, primary: `leather.${hide}` };
+    items.cloak = { ...items.cloak, materials };
+  }
   return { ...equipment, items };
 }

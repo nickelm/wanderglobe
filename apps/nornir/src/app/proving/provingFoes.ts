@@ -54,6 +54,9 @@ import type { FoeDrawn, FoeView } from './foeView';
 import type { SurfaceSource } from './hero';
 import type { SceneExtra } from './scene';
 
+/** How large the rings under a foe are, for the body it has now. */
+const ringScale = (f: Foe): number => Math.max(0.55, Math.min(2, f.capsule.radius / RING_BODY));
+
 const TELEGRAPH = 0xe0603a;
 /** The ring is made for a body of this radius (m), and is larger or smaller by the foe's. */
 const RING_BODY = 0.35;
@@ -379,6 +382,9 @@ export class ProvingFoes implements SceneExtra {
       // Before the first frame is drawn nobody knows where the eye is: near, then.
       drawn.distance = this.placed ? drawn.feet.distanceTo(this.eye) : 0;
       e.view.update(foe, drawn, dt);
+      // They widen and narrow with a change of shape.
+      const { scale } = e.anchor;
+      scale.setScalar(scale.x + (ringScale(foe) - scale.x) * Math.min(1, dt * 8));
       if (e.windup && this.clock - e.windup.at > e.windup.duration + 0.3) e.windup = null;
       if (e.telegraph && this.clock - e.telegraph.at > e.telegraph.duration + 0.3)
         e.telegraph = null;
@@ -483,7 +489,7 @@ export class ProvingFoes implements SceneExtra {
       view = figure;
     }
     const anchor = new Group();
-    anchor.scale.setScalar(Math.max(0.55, Math.min(2, f.capsule.radius / RING_BODY)));
+    anchor.scale.setScalar(ringScale(f));
     const ringMat = new MeshBasicNodeMaterial({
       color: new Color(TELEGRAPH),
       transparent: true,

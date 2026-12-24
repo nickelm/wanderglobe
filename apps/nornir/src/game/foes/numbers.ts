@@ -284,11 +284,13 @@ export const FOES = {
    * for `rouse` s (the telegraph), taking `guard` of every blow meanwhile (it does not feel the
    * half of them), then rages for `for` s (faster, hitting harder and more often, hurt
    * more easily, never fleeing), then is spent for `spent.for` s; at most once every `every` s.
+   * `turn` s into the roar it goes into its shape, a bear's, and it is a person again when spent.
    */
   rage: {
     below: 0.6,
     after: 10,
     rouse: 1.6,
+    turn: 0.7,
     guard: 0.5,
     for: 12,
     speed: 1.25,

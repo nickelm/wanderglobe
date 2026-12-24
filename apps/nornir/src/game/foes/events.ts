@@ -3,6 +3,7 @@
  * drains these each frame and draws them. Every event carries the rules' clock (`time`, s) and
  * the foe it concerns (`id`, its fighter's).
  */
+import type { FigureShape } from '../character/shapes';
 import type { FoeKindId } from './kinds';
 
 /**
@@ -38,6 +39,14 @@ export type FoeEvent =
     }
   | { type: 'state'; time: number; id: string; state: FoeState; from: FoeState }
   | { type: 'mood'; time: number; id: string; mood: FoeMood; from: FoeMood }
+  /** It goes into a shape (P-056), or with null out of it: its body is the beast's from here on. */
+  | {
+      type: 'shape';
+      time: number;
+      id: string;
+      shape: FigureShape | null;
+      from: FigureShape | null;
+    }
   /** Something the player should see coming, `duration` s ahead: the bärsärk's roar, the rise. */
   | { type: 'telegraph'; time: number; id: string; what: 'rouse' | 'rise'; duration: number }
   /** The first of a group to see its target calls the others. */

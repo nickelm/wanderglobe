@@ -6,13 +6,16 @@
  *   the fight has lasted 10 s, and no blow of its own is under way, it stops and roars for 1.6 s:
  *   the telegraph the player sees coming (`telegraph`, `rouse`). It stands, facing its target, and
  *   no blow of its own begins meanwhile; it shrugs off half of every blow it takes (`guard`).
+ * - **The shape** (P-056). It is `turn` s into the roar when it goes into its *hamn*, a bear in a
+ *   coat of its own (`Foe.hamn`), and it rages as that. The bear is larger than the person, which
+ *   its blows and those it takes are measured by; no number of it is another.
  * - **Rage**, for 12 s: it moves at 1.25 times its row's speeds (9.4 m/s in the chase: a
  *   player's run no longer leaves it behind), strikes 1.5 times as often and 1.35 times as hard,
  *   takes 1.5 times the damage of every blow, and does not flee.
- * - **Spent**, for 6 s: it moves at 0.6 of its speeds, strikes at 0.75 of its usual rate with
+ * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, strikes at 0.75 of its usual rate with
  *   its usual force, and still takes 1.5 times the damage; it may flee again, as slowly.
  * - **Calm** again after that, and no sooner than 30 s after one roar does the next begin. A
- *   bärsärk that goes home or falls is calm at once.
+ *   bärsärk that goes home or falls is calm, and out of its shape, at once.
  *
  * The rage is the fighter's own multipliers (`Fighter.dealt`, `taken`, `haste`) and the foe's
  * pace (`Foe.pace`); the base machine does the rest.
@@ -45,6 +48,7 @@ function calm(f: Foe, foes: Foes): void {
   f.pace = 1;
   f.fighter.dealt = f.fighter.taken = f.fighter.haste = 1;
   foes.setMood(f, 'calm');
+  foes.setShape(f, null);
 }
 
 export const BERSERK: FoeOverlay = {
@@ -71,6 +75,7 @@ export const BERSERK: FoeOverlay = {
         return stand(f, dt, foes);
       }
       case 'rouse':
+        if (now - f.moodSince >= r.turn - EPS) foes.setShape(f, f.hamn);
         if (now - f.moodSince < r.rouse - EPS) return stand(f, dt, foes);
         f.pace = r.speed;
         me.dealt = r.dealt;
@@ -85,6 +90,7 @@ export const BERSERK: FoeOverlay = {
         me.taken = r.spent.taken;
         me.haste = r.spent.haste;
         foes.setMood(f, 'spent');
+        foes.setShape(f, null);
         return false;
       case 'spent':
         if (now - f.moodSince >= r.spent.for - EPS) calm(f, foes);
