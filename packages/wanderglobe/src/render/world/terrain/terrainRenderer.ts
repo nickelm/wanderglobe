@@ -109,7 +109,7 @@ import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
-import { PlannedShading } from '../../common/water/plannedShading';
+import { FACE, PlannedShading } from '../../common/water/plannedShading';
 import { WaterTables } from '../../common/water/waterTables';
 import type { WaterTableStats } from '../../common/water/waterTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
@@ -1198,7 +1198,12 @@ export class TerrainRenderer {
       const groundSteep = sqrt(max(float(1).sub(upness.mul(upness)), 0))
         .div(upness)
         .div(max(exaggeration, 1e-3));
+      // The rise per meter of the triangle itself, whose edge a cliff has and the smooth normal not.
       const facetUp = max(abs(dot(normalize(cross(positionDx, positionDy)), radial)), 0.05).toVar();
+      const facetRise = sqrt(max(float(1).sub(facetUp.mul(facetUp)), 0))
+        .div(facetUp)
+        .div(max(exaggeration, 1e-3))
+        .toVar();
       const onLand = offshore.not().and(this.parts.rivers.greaterThan(0.5));
       // A planned river runs on under the sea at its mouth, where it keeps the surf away.
       const byRivers = rawHeight.greaterThan(-20).and(this.parts.rivers.greaterThan(0.5));
@@ -1218,9 +1223,7 @@ export class TerrainRenderer {
               lakeWidth: lakeWidth!,
               shore: surfaceAttr.z,
               height: rawHeight,
-              steep: sqrt(max(float(1).sub(facetUp.mul(facetUp)), 0))
-                .div(facetUp)
-                .div(max(exaggeration, 1e-3)),
+              steep: facetRise,
             })
           : null;
       const riverCover = reach
@@ -1565,11 +1568,25 @@ export class TerrainRenderer {
         clamp(rawHeight.negate().div(0.5), 0, 1),
       );
       const running = float(1).sub(standing).toVar();
+      const steepWater = smoothstep(0.3, 0.75, facetSteep);
       const falls = river
-        .mul(smoothstep(0.3, 0.75, facetSteep))
+        .mul(
+          reach
+            ? max(
+                steepWater,
+                smoothstep(FACE[0], FACE[1], facetRise).mul(smoothstep(0.3, 0.6, reach.broken)),
+              )
+            : steepWater,
+        )
         .mul(this.land.enabled)
-        .mul(running);
-      const foam = L.shadeDiffuse(vec3(0.82, 0.86, 0.88), normal, positionWorld, at);
+        .mul(running)
+        .toVar();
+      // Falling water is full of air and lets the light through: it takes most of its light from
+      // above, or a fall with the sun behind it is as dark as the cliff.
+      const foamNormal = reach
+        ? (normalize(mix(normal, radial, falls.mul(0.75))) as typeof normal)
+        : normal;
+      const foam = L.shadeDiffuse(vec3(0.82, 0.86, 0.88), foamNormal, positionWorld, at);
       // The painted ramp's class per pixel (WP-2.51, P-037's table): the ground's, the rock's
       // where rock shows and the snow's under snow, blended by their shares.
       const rockShare = clamp(ground.rock, 0, 1).mul(float(1).sub(snow));

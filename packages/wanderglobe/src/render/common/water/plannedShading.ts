@@ -65,7 +65,7 @@ const LAKE_SHORE: readonly [number, number] = [-6, -2];
  * the depth runs from the pool's at the foot to the upper river's at the lip, and says nothing of
  * what lies between.
  */
-const FACE: readonly [number, number] = [1, 1.6];
+export const FACE: readonly [number, number] = [1, 1.6];
 /** The part of a belt's width its widest thread takes, for the same test. */
 const THREAD_SHARE = 0.22;
 /** The braid's share over which the ground turns from one channel into threads (`packSections`). */
