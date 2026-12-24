@@ -694,6 +694,9 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
   }
   const { s, kept } = ALONG;
   let count = 0;
+  // The points before this one are in the search, those cut off left out: a point goes in once a
+  // whole loop lies between it and the river's head, for until then it is no neck's other side.
+  let known = 0;
   s[0] = 0;
   const cuts: Cut[] = [];
   for (let i = 0; i < n; i++) {
@@ -706,7 +709,10 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
     const k = Math.min(b.n - 1, (a[i]! + 0.5) | 0);
     if (b.rate[k]! > 0) {
       const w = b.width[k]!;
-      const j = near.find(x, y, x[i]!, y[i]!, t.neck * w, s, s[i]! - t.minLoop * w);
+      const limit = s[i]! - t.minLoop * w;
+      for (; known < i && (s[known]! < limit || s[known] === Infinity); known++)
+        if (s[known]! < limit) near.add(known, x[known]!, y[known]!);
+      const j = near.find(x, y, x[i]!, y[i]!, t.neck * w, s, limit);
       if (j >= 0) {
         const loop = [i];
         while (kept[count - 1]! !== j) {
@@ -721,7 +727,6 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
         s[i] = s[j]! + Math.sqrt((x[i]! - x[j]!) ** 2 + (y[i]! - y[j]!) ** 2);
       }
     }
-    near.add(i, x[i]!, y[i]!);
     kept[count++] = i;
   }
   return cuts;

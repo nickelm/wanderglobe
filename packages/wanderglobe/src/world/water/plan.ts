@@ -863,57 +863,99 @@ export function pushLine(
   phase: number,
   flags = 0,
 ): void {
+  pushPoints(pool, L, neededPoints(L, radius), phase, flags);
+}
+
+/** The columns of a line that decide which of its points it needs. */
+const SHAPE = [LP.x, LP.y, LP.z, LP.width, LP.surf, LP.step, LP.skew, LP.white, LP.type] as const;
+
+/** 1 for each point of a line that its shape needs, both ends among them. */
+function neededPoints(L: Float64Array, radius: number): Uint8Array {
   const m = L.length / LP_FIELDS;
   const t = PLAN_TUNING;
   const keep = new Uint8Array(m);
   keep[0] = keep[m - 1] = 1;
+  // Every point is read many times over: the nine columns alone lie closer in memory.
+  const S = SHAPE.length;
+  const P = new Float64Array(m * S);
+  for (let q = 0; q < m; q++)
+    for (let k = 0; k < S; k++) P[q * S + k] = L[q * LP_FIELDS + SHAPE[k]!]!;
+  const { surface, share, longest } = t;
+  const [least, most] = t.chordRange;
   const stack = [0, m - 1];
-  const F = LP_FIELDS;
   while (stack.length > 0) {
     const j = stack.pop()!;
     const i = stack.pop()!;
     if (j - i < 2) continue;
-    const a = i * F;
-    const b = j * F;
-    const bx = L[b]! - L[a]!;
-    const by = L[b + 1]! - L[a + 1]!;
-    const bz = L[b + 2]! - L[a + 2]!;
+    const a = i * S;
+    const b = j * S;
+    const ax = P[a]!;
+    const ay = P[a + 1]!;
+    const az = P[a + 2]!;
+    const bx = P[b]! - ax;
+    const by = P[b + 1]! - ay;
+    const bz = P[b + 2]! - az;
     const bb = Math.max(bx * bx + by * by + bz * bz, 1e-30);
+    const width = P[a + 3]!;
+    const surf = P[a + 4]!;
+    const step = P[a + 5]!;
+    const skew = P[a + 6]!;
+    const white = P[a + 7]!;
+    const type = P[a + 8]!;
+    const dWidth = P[b + 3]! - width;
+    const dSurf = P[b + 4]! - surf;
+    const dStep = P[b + 5]! - step;
+    const dSkew = P[b + 6]! - skew;
+    const dWhite = P[b + 7]! - white;
     let far = -1;
     let worst = 1;
     for (let q = i + 1; q < j; q++) {
-      const o = q * F;
-      const dx = L[o]! - L[a]!;
-      const dy = L[o + 1]! - L[a + 1]!;
-      const dz = L[o + 2]! - L[a + 2]!;
+      const o = q * S;
+      const dx = P[o]! - ax;
+      const dy = P[o + 1]! - ay;
+      const dz = P[o + 2]! - az;
       const f = Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / bb));
-      const w = L[o + LP.width]!;
-      const tol = Math.min(t.chordRange[1], Math.max(t.chordRange[0], t.chord * w));
-      const d = (Math.hypot(dx - f * bx, dy - f * by, dz - f * bz) * radius) / tol;
-      const lerp = (k: number) => L[a + k]! + (L[b + k]! - L[a + k]!) * f;
-      const e = Math.max(
-        d,
-        Math.abs(L[o + LP.surf]! - lerp(LP.surf)) / t.surface,
-        Math.abs(L[o + LP.step]! - lerp(LP.step)) / t.surface,
-        Math.abs(w - lerp(LP.width)) / (t.share * w),
-        Math.abs(L[o + LP.skew]! - lerp(LP.skew)) / 0.3,
-        Math.abs(L[o + LP.white]! - lerp(LP.white)) / 0.3,
-        L[o + LP.type] !== L[a + LP.type] ? 2 - Math.abs(f - 0.5) : 0,
+      const w = P[o + 3]!;
+      const tol = Math.min(most, Math.max(least, t.chord * w));
+      const x = dx - f * bx;
+      const y = dy - f * by;
+      const z = dz - f * bz;
+      let e = Math.max(
+        Math.abs(P[o + 4]! - (surf + dSurf * f)) / surface,
+        Math.abs(P[o + 5]! - (step + dStep * f)) / surface,
+        Math.abs(w - (width + dWidth * f)) / (share * w),
+        Math.abs(P[o + 6]! - (skew + dSkew * f)) / 0.3,
+        Math.abs(P[o + 7]! - (white + dWhite * f)) / 0.3,
+        P[o + 8] !== type ? 2 - Math.abs(f - 0.5) : 0,
       );
+      // `Math.hypot` is slow: only for a point that may be the farthest.
+      if (Math.sqrt(x * x + y * y + z * z) * radius > 0.999999 * tol * worst)
+        e = Math.max(e, (Math.hypot(x, y, z) * radius) / tol);
       if (e > worst) {
         worst = e;
         far = q;
       }
     }
-    if (far < 0 && Math.sqrt(bb) * radius > t.longest) far = (i + j) >> 1;
+    if (far < 0 && Math.sqrt(bb) * radius > longest) far = (i + j) >> 1;
     if (far < 0) continue;
     keep[far] = 1;
     stack.push(i, far, far, j);
   }
+  return keep;
+}
+
+/** Writes the segments between the points `keep` marks. */
+function pushPoints(
+  pool: SegmentPool,
+  L: Float64Array,
+  keep: Uint8Array,
+  phase: number,
+  flags = 0,
+): void {
   let last = 0;
-  for (let q = 1; q < m; q++) {
+  for (let q = 1; q < keep.length; q++) {
     if (!keep[q]) continue;
-    pushSegment(pool, L, last * F, q * F, phase, flags);
+    pushSegment(pool, L, last * LP_FIELDS, q * LP_FIELDS, phase, flags);
     last = q;
   }
 }

@@ -104,7 +104,8 @@ export class StreamNetwork {
   private readonly level: Float32Array;
   /** The donor with the most water, or −1. */
   private readonly donor: Int32Array;
-  private readonly riverLine: Map<number, number>;
+  /** 1 where a river runs through a cell. */
+  private readonly rivered: Uint8Array;
   private readonly ground: (d: Readonly<Vec3d>) => number;
   /** Where the streams that end on rivers meet them. */
   private readonly joins = new Map<number, RiverPoint>();
@@ -117,6 +118,8 @@ export class StreamNetwork {
   /** The fans streams have built at the foot of steep ground, and the links that run on them. */
   readonly fans: Fan[] = [];
   private readonly fanCells = new Set<number>();
+  /** The nodes placed so far, while the world's plan asks for the same ones again and again. */
+  private nodes: Map<number, Vec3d> | null = new Map();
   /** The beaver dams of the links built so far. */
   readonly dams = new Map<number, DamMark[]>();
   private readonly n: number;
@@ -141,11 +144,10 @@ export class StreamNetwork {
     this.holds = new Uint8Array(count);
     this.level = new Float32Array(count);
     this.donor = new Int32Array(count).fill(-1);
-    this.riverLine = new Map();
+    const rivered = (this.rivered = new Uint8Array(count));
     const rv = input.rivers;
     for (let k = 0; k < rv.count; k++)
-      for (let p = rv.offsets[k]!; p < rv.offsets[k + 1]! - 1; p++)
-        this.riverLine.set(rv.cells[p]!, k);
+      for (let p = rv.offsets[k]!; p < rv.offsets[k + 1]! - 1; p++) rivered[rv.cells[p]!] = 1;
     const { order, arid } = fields;
     const { receiver, flow: discharge, area } = this.capture();
     this.receiver = receiver;
@@ -158,7 +160,7 @@ export class StreamNetwork {
       const q = discharge[c]!;
       const b = this.donor[r]!;
       if (b < 0 || q > discharge[b]!) this.donor[r] = c;
-      if (this.riverLine.has(c) || lakeDepth[c]! > 0 || height[c]! <= 0.5) continue;
+      if (rivered[c] || lakeDepth[c]! > 0 || height[c]! <= 0.5) continue;
       const limit =
         t.perennial * (1 - t.perennialSpread + 2 * t.perennialSpread * hash3(c, 11, salt));
       const wash =
@@ -221,14 +223,16 @@ export class StreamNetwork {
   private besideRivers(): Uint8Array {
     const out = new Uint8Array(this.holds.length);
     const nb = new Int32Array(8);
-    for (const c of this.riverLine.keys()) {
-      out[c] = 1;
+    const nb2 = new Int32Array(8);
+    for (let c = 0; c < out.length; c++) {
+      if (!this.rivered[c]) continue;
+      out[c] ||= 1;
       neighbors8(this.n, c, nb);
-      for (const a of [...nb]) {
+      for (const a of nb) {
         if (a < 0 || out[a] === 2) continue;
         out[a] = 2;
-        neighbors8(this.n, a, nb);
-        for (const b of nb) if (b >= 0) out[b] ||= 1;
+        neighbors8(this.n, a, nb2);
+        for (const b of nb2) if (b >= 0) out[b] ||= 1;
       }
     }
     return out;
@@ -301,7 +305,7 @@ export class StreamNetwork {
 
   /** Whether a river runs through cell `c`. */
   private onRiver(c: number): boolean {
-    return this.riverLine.has(c);
+    return this.rivered[c] === 1;
   }
 
   /** A fan stands where a stream's link runs on from steep ground over a hollow to flatter ground. */
@@ -358,7 +362,7 @@ export class StreamNetwork {
     for (let i = 0; i < order.length; i++) {
       const c = order[i]!;
       const r = receiver[c]!;
-      if (r < 0 || !free(c) || this.riverLine.has(c) || this.riverLine.has(r) || !free(r)) continue;
+      if (r < 0 || !free(c) || this.rivered[c] || this.rivered[r] || !free(r)) continue;
       neighbors8(this.n, c, nb);
       let best = r;
       let most = 1.15 * draw(r);
@@ -471,10 +475,18 @@ export class StreamNetwork {
 
   /** The node of cell `c`: its center drawn toward its neighbors along the stream, and jittered. */
   private nodeOf(c: number, out: Vec3d): Vec3d {
+    if (!this.holds[c]) return this.center(c, out);
+    const known = this.nodes?.get(c);
+    if (known) return out.copy(known);
+    this.placeNode(c, out);
+    this.nodes?.set(c, out.clone());
+    return out;
+  }
+
+  private placeNode(c: number, out: Vec3d): Vec3d {
     const { receiver } = this;
     const { lakeDepth } = this.input.drainage;
     this.center(c, out);
-    if (!this.holds[c]) return out;
     const r = receiver[c]!;
     const d = this.donor[c]!;
     const e = new Vec3d();
