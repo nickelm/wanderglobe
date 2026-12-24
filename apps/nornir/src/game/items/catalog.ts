@@ -73,11 +73,12 @@ export const partGoesOn = (part: Part, item: readonly string[]): boolean =>
 
 /**
  * Who wears it, as far as gear cares. The people records of `character/peoples.ts` fit this shape:
- * a people may be barred from whole slots and from single parts.
+ * a people may be barred from whole slots and from single parts, and, where its body has a shape
+ * of its own, from all that is worn and was not made for it by name (`others`).
  */
 export interface Wearer {
   id: string;
-  forbidden?: { slots: readonly string[]; parts: readonly string[] };
+  forbidden?: { slots: readonly string[]; parts: readonly string[]; others?: boolean };
 }
 
 /** The parts there are, looked up by id or by place. */
@@ -92,8 +93,15 @@ export interface PartCatalog {
 export function partFitsPeople(part: Part, people: Wearer | undefined): boolean {
   if (!people) return true;
   if (part.peoples && !part.peoples.includes(people.id)) return false;
+  if (people.forbidden?.others && !part.peoples && isWorn(part)) return false;
   return !people.forbidden?.parts.includes(part.id);
 }
+
+/** Whether a part lies on the body; what is held or hung fits any hand. */
+const isWorn = (part: Part): boolean =>
+  // Of a part known by its id alone nobody can tell.
+  part.types?.some((id) => !HUNG.includes(TYPES_BY_ID.get(id)?.slot)) ?? false;
+const HUNG: readonly (Slot | undefined)[] = ['mainHand', 'offHand', 'back'];
 
 /** Whether a people may use a slot at all. */
 export function slotFitsPeople(slot: Slot, people: Wearer | undefined): boolean {

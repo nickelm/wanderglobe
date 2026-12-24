@@ -49,6 +49,7 @@ import {
   itemProblems,
   itemType,
   partCatalog,
+  partFitsPeople,
   partGoesOn,
   phonemeNameSource,
   slotFitsPeople,
@@ -456,17 +457,22 @@ describe('what a character may ask for', () => {
     }
   });
 
-  it('has no garment of a human-like body on the troll, and its vest on no one else', () => {
+  it('has only what was made for it on the troll, and none of that on anyone else', () => {
     // The troll's body has other shoulders, arms and hips than a garment was fitted to.
     const troll = PEOPLES.find((p) => p.id === 'troll')!;
     const worn = manifest.parts.filter((p) => manifest.skinned.some((m) => m.part === p.id));
-    const fits = (p: Part, people: (typeof PEOPLES)[number]) =>
-      (!p.peoples || p.peoples.includes(people.id)) &&
-      !people.forbidden.parts.includes(p.id) &&
-      p.types.some((t) => slotFitsPeople(itemType(t)!.slot, people));
-    expect(worn.filter((p) => fits(p, troll)).map((p) => p.id)).toEqual(['troll.vest']);
-    const vest = worn.find((p) => p.id === 'troll.vest')!;
-    expect(PEOPLES.filter((p) => fits(vest, p))).toEqual([troll]);
+    const own = worn.filter((p) => p.id.startsWith('troll.'));
+    expect(own.length).toBeGreaterThan(10);
+    for (const p of own) expect(p.peoples, p.id).toEqual(['troll']);
+    expect(worn.filter((p) => partFitsPeople(p, troll))).toEqual(own);
+    for (const p of PEOPLES.filter((x) => x !== troll))
+      expect(own.filter((o) => partFitsPeople(o, p))).toEqual([]);
+    // Each can be worn: no slot of it is barred.
+    for (const p of own)
+      for (const t of p.types) expect(slotFitsPeople(itemType(t)!.slot, troll), p.id).toBe(true);
+    // Its chest, arms and legs in each weight, from the one that belongs there.
+    for (const type of ITEM_TYPES.filter((t) => t.armorWeight && slotFitsPeople(t.slot, troll)))
+      expect(catalog.fitting(type, 'base', troll), type.id).toHaveLength(1);
   });
 
   it.each(PEOPLES.map((p) => p.id))('dresses the %s in every slot they may fill', (id) => {
@@ -559,9 +565,10 @@ describe('what a character may ask for', () => {
   });
 
   it('never makes an item that no part serves', () => {
-    // Without the plate, say: a pack taken out must not leave items that cannot be drawn.
+    // Without the plate, say: a pack taken out must not leave items that cannot be drawn. The
+    // troll's own would serve for both mail and plate.
     const less = partCatalog(
-      manifest.parts.filter((p) => p.weight !== 'plate' && p.slot !== 'limbs'),
+      manifest.parts.filter((p) => p.weight !== 'plate' && p.slot !== 'limbs' && !p.peoples),
     );
     const gone = new Set(ITEM_TYPES.filter((t) => !canMake(less, t)).map((t) => t.id));
     expect([...gone].sort()).toEqual([

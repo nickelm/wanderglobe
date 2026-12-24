@@ -83,9 +83,24 @@ describe('the starting clothes', () => {
     }
   });
 
+  it('are cut for the troll or for the others, never for both', () => {
+    const troll = peopleById('troll')!;
+    const own = startingSets(troll, catalog);
+    expect(own.map((s) => s.id)).toEqual(['vest', 'wraps', 'sack', 'iron']);
+    // The same without a catalog, as before any asset is loaded.
+    expect(startingSets(troll)).toEqual(own);
+    for (const s of own) {
+      const e = startingEquipment({ ...defaultStart(), set: s.id, arms: NOTHING }, troll, catalog);
+      expect(Object.keys(e.items), s.id).toHaveLength(s.pieces.length);
+    }
+    for (const p of PEOPLES.filter((x) => x !== troll))
+      expect(startingSets(p, catalog).filter((s) => own.includes(s))).toEqual([]);
+  });
+
   it('are read back as they were saved, and the choice from them', () => {
-    for (const set of [...STARTING_SETS.map((s) => s.id), NOTHING]) {
-      const people = peopleById(set === 'vest' ? 'troll' : 'dvarg')!;
+    const all = STARTING_SETS.map((s) => ({ set: s.id, of: s.peoples?.[0] ?? 'dvarg' }));
+    for (const { set, of } of [...all, { set: NOTHING, of: 'dvarg' }]) {
+      const people = peopleById(of)!;
       for (const arms of [...startingArms(people).map((a) => a.id), NOTHING]) {
         const choice = { ...defaultStart(), set, arms };
         const e = startingEquipment(choice, people);

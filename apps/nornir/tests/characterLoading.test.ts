@@ -22,7 +22,7 @@ import { fightRoles } from '../src/game/animation';
 import { defaultAppearance } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
 import { defaultPlayer } from '../src/game/character/player';
-import { BODY_REGIONS, partCatalog } from '../src/game/items';
+import { BODY_REGIONS, defaultStart, partCatalog, startingEquipment } from '../src/game/items';
 import type { Equipment } from '../src/game/items';
 import {
   bareSurface,
@@ -245,6 +245,27 @@ describe('what is fetched', () => {
     const own = await dressed(await net(), 'troll');
     expect(own).toContain('clips/troll.oneHanded.glbz');
     expect(own.join()).not.toMatch(/troll\.(staff|twoHanded|bow)/);
+  });
+
+  it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {
+    const n = await net();
+    const troll = peopleById('troll')!;
+    const f = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance: defaultAppearance(troll, n.assets.available),
+      equipment: startingEquipment({ ...defaultStart(), set: 'wraps' }, troll, n.assets.catalog),
+    });
+    await f.ready;
+    await quiet(n);
+    const of = (folder: string) => [...files(n)].filter((x) => x.startsWith(folder)).sort();
+    expect(of('skins/')).toEqual(
+      ['troll.bracers', 'troll.footwraps', 'troll.legwraps', 'troll', 'troll.vest'].map(
+        (x) => `skins/${x}.masculine.glbz`,
+      ),
+    );
+    expect(new Set(of('textures/').map((x) => x.split('.')[0]))).toEqual(
+      new Set(['textures/head', 'textures/nornir', 'textures/troll']),
+    );
+    f.dispose();
   });
 
   it('once, however many wear it', async () => {

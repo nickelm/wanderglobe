@@ -114,6 +114,17 @@ describe('clothes', () => {
     expect(robe.mean).toBeLessThan(0.0003);
   }, 60_000);
 
+  it('stay on a troll in cloth, leather, mail and plate', () => {
+    const own = wholeOutfits(48, assets.catalog, assets.available).filter((o) =>
+      o.key.includes('troll'),
+    );
+    expect(own.length).toBeGreaterThan(5);
+    const { outfits, poses } = checkClothes(assets, library, own, { most: 1, share: 1 / 8 });
+    expect(poses).toBeGreaterThan(60);
+    // 0.0012 to 0.0036 m² of whatever lies beneath.
+    for (const o of outfits) expect(o.mean, o.key).toBeLessThan(0.005);
+  }, 60_000);
+
   it('are found out where a garment does not follow the body', () => {
     const o = wholeOutfits(48, assets.catalog, assets.available).find((x) =>
       x.key.includes('human masculine cloth'),
