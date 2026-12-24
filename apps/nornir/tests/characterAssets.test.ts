@@ -35,7 +35,7 @@ import {
   rigProportions,
   socketFor,
 } from '../src/game/character/assembly';
-import type { CharacterManifest } from '../src/game/character/manifest';
+import { CUT, type CharacterManifest } from '../src/game/character/manifest';
 import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
 import type { BodyFrame } from '../src/game/character/peoples';
 import {
@@ -85,8 +85,8 @@ const MOST: readonly (readonly [RegExp, number])[] = [
   [/^skins\/body\./, 140],
   [/^skins\/troll\.masculine/, 230],
   // A shape: the body all of them share, and what is the bear's.
-  [/^skins\/beast\.masculine/, 90],
-  [/^skins\/bear\.masculine/, 150],
+  [/^skins\/beast\.masculine/, 80],
+  [/^skins\/bear\.masculine/, 160],
   [/^skins\//, 80],
   [/^rigid\//, 70],
   [/^clips\/base/, 150],
@@ -112,10 +112,11 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   'troll.body': [7500, 2600, 900],
   'troll.hair': [5500, 1000, 200],
   'troll.garden': [2300, 900, 300],
-  'beast.body': [5200, 2000, 700],
+  'beast.body': [4000, 1750, 620],
   'bear.head': [3900, 1250, 400],
-  'bear.coat': [7200, 1850, 300],
-  'bear.ruff': [3100, 850, 130],
+  // Flat cards cut by the mask: what the body and the ruff have less is the coat's from afar.
+  'bear.coat': [6200, 2150, 430],
+  'bear.ruff': [1600, 520, 110],
 };
 /** The frames of the peoples that a part is for. */
 const framesFor = (peoples: readonly string[] | null | undefined): BodyFrame[] =>
@@ -242,6 +243,21 @@ describe('the files', () => {
         sizes.add(`${width} x ${height} ${format}`);
       }
     expect([...sizes]).toEqual(['1024 x 1024 webp']);
+  });
+
+  it("cut only a beast's hair out of its cards, and never to an alpha that spoils its colors", async () => {
+    for (const t of manifest.textures) {
+      const image = sharp(join(FOLDER, t.mask));
+      const { hasAlpha } = await image.metadata();
+      expect(hasAlpha, t.id).toBe(t.id === 'beast');
+      if (!hasAlpha) continue;
+      const alpha = await image.extractChannel(3).raw().toBuffer();
+      const count = (test: (v: number) => boolean) => alpha.filter(test).length / alpha.length;
+      // A canvas gives colors back divided by the alpha: none is lower than `CUT` (`manifest.ts`).
+      expect(Math.min(...new Set(alpha))).toBeGreaterThanOrEqual(Math.floor(255 * CUT) - 2);
+      expect(count((v) => v < 100)).toBeGreaterThan(0.01);
+      expect(count((v) => v === 255)).toBeGreaterThan(0.8);
+    }
   });
 
   it('hold the rigid meshes and their far levels', async () => {
