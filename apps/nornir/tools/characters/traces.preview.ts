@@ -6,7 +6,8 @@
  * `tools/out/traces/`.
  *
  * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical,
- * criticalStrike,auto (critical is a plain blow in the bear's shape); PEOPLE=manniska,…;
+ * criticalStrike,auto,swift (critical is a plain blow in the bear's shape, swift one in the
+ * wolf's); PEOPLE=manniska,…;
  * ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night; CAM=side,chase (behind the
  * fighter, as the page has it); FPS=60 the page's frames; W and H a tile's size; SIZE=full the
  * textures of a desk screen; AT=0.05,0.2 other moments (s after the blow lands, or the use);
@@ -66,6 +67,7 @@ const MOMENTS: Record<string, number[]> = {
   critical: [-0.02, 0.05, 0.12, 0.25, 0.42],
   criticalStrike: [-0.02, 0.05, 0.12, 0.25, 0.42],
   auto: [-0.05, 0, 0.07, 0.17, 0.3],
+  swift: [-0.02, 0.03, 0.07, 0.13, 0.22],
 };
 const ON = { x: -70, y: -66 };
 
@@ -111,7 +113,9 @@ it('draws the traces of the styles', async () => {
     const traces = new FightTraces(combat);
     scene.add(traces.traces.group);
     const critical = style.startsWith('critical');
-    const shape = critical ? shapeNamed('bear') : undefined;
+    const swift = style === 'swift';
+    // Without a record of the wolf the person strikes as one, as the page has it.
+    const shape = critical ? shapeNamed('bear') : swift ? shapeNamed('wolf') : null;
     const base = changed(defaultPlayer(), { people });
     const armed = armedWith(base, arms, assets.catalog);
     if (!armed) throw new Error(`${people} cannot hold ${arms}`);
@@ -141,7 +145,9 @@ it('draws the traces of the styles', async () => {
         ...drawnCapsule(who.appearance, f.inShape),
       } as typeof spec);
       combat.pose(id, feet, deg * DEG);
-      return { id, f, feet, acts: new CombatDrive({ id }), actor: traces.actor(id) };
+      const actor = traces.actor(id);
+      if (swift && !id.startsWith('other')) actor.hamn = 'wolf';
+      return { id, f, feet, acts: new CombatDrive({ id }), actor };
     };
     let tall = 1.8;
     const all: Awaited<ReturnType<typeof make>>[] = [];

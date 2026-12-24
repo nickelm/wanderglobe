@@ -21,7 +21,8 @@ import { dozenAsks, foesOf, ProvingFoes, spotOf, startFoes } from '../src/app/pr
 import { ProvingWolves } from '../src/app/proving/provingWolves';
 import { asksFresh } from '../src/app/proving/session';
 import { SWIRL } from '../src/app/proving/shapeSwirl';
-import { Combat } from '../src/game/combat';
+import { shapeById } from '../src/game/character/shapes';
+import { Combat, shapeMark } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
 import { foeKind, FOES } from '../src/game/foes';
 import type { Foe } from '../src/game/foes';
@@ -32,7 +33,12 @@ import {
   ProvingGround,
   provingObstacles,
 } from '../src/game/proving';
-import { bareSurface, loadForChecks, openForChecks } from '../tools/characters/checksLoad';
+import {
+  bareSurface,
+  loadForChecks,
+  openForChecks,
+  plainReader,
+} from '../tools/characters/checksLoad';
 
 const DT = 1 / 60;
 const PLAYER = 'player';
@@ -106,6 +112,15 @@ describe('the proving ground’s foes: what the address names', () => {
     ]);
   });
 
+  it('reads an ulvhedin of any people, of a named one, and a number of them', () => {
+    expect(foesOf('ulvhedin')).toEqual([{ kind: 'ulvhedin' }]);
+    expect(foesOf('ulvhedin.troll,Ulvhedin.Människa:2,ulvhedin:2')).toEqual([
+      { kind: 'ulvhedin', people: 'troll' },
+      { kind: 'ulvhedin', people: 'human', count: 2 },
+      { kind: 'ulvhedin', count: 2 },
+    ]);
+  });
+
   it('reads the dozen: every kind at its spot, twelve in all', () => {
     for (const word of ['dozen', '12']) expect(foesOf(word)).toEqual(dozenAsks());
     const asks = dozenAsks();
@@ -138,6 +153,13 @@ describe('the proving ground’s foes: what the address names', () => {
     expect(spotOf('barsark', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.southRoad));
     expect(spotOf('barsark', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.westRoad));
     expect(spotOf('draug', 'alv')).toBeUndefined();
+    // The ulvhednar have five more, none of them the dozen's.
+    expect(spotOf('ulvhedin')).toMatchObject(xy(PROVING_FOE_SPOTS.birches));
+    expect(spotOf('ulvhedin', 'human')).toBe(spotOf('ulvhedin'));
+    expect(spotOf('ulvhedin', 'dvarg')).toMatchObject(xy(PROVING_FOE_SPOTS.moor));
+    expect(spotOf('ulvhedin', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.clearing));
+    expect(spotOf('ulvhedin', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.hollow));
+    expect(spotOf('ulvhedin', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.ridge));
   });
 
   it('begins a new attempt where the address names foes or the night', () => {
@@ -424,6 +446,32 @@ describe('the proving ground’s foes: the host', () => {
     expect(p.foes.shapes(project as never)).toHaveLength(3);
     p.run(fallen.n.gone + 0.2);
     expect(p.foes.shapes(project as never)).toHaveLength(2);
+  });
+
+  it('puts ulvhednar beside bärsärkar, neither in place of the other', () => {
+    const p = page();
+    startFoes(foesOf('barsark.troll,ulvhedin.troll,ulvhedin:2'), p.foes, p.wolves);
+    const by = () => p.foes.rules.groups.map((g) => `${g.kind.id} ${g.foes.length}`);
+    expect(by()).toEqual(['barsark 1', 'ulvhedin 1', 'ulvhedin 2']);
+    startFoes(foesOf('dozen'), p.foes, p.wolves);
+    expect(by().filter((g) => g.startsWith('ulvhedin'))).toHaveLength(2);
+  });
+
+  it('says that an ulvhedin howls, where a bärsärk roars', () => {
+    const p = page();
+    const { x, y } = PROVING_FOE_SPOTS.birches;
+    p.stand(x, y - 10);
+    p.foes.put({ kind: 'ulvhedin', people: 'human', count: 1 });
+    const f = p.foes.rules.all[0];
+    p.until('the chase', () => f.state === 'chase', 8);
+    p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+    p.until('the howl', () => f.mood === 'rouse', 6);
+    expect(p.foes.moodOf(f.id)).toBe('howls');
+    expect(p.foes.entries.get(f.id)!.ring.visible).toBe(true);
+    p.until('the rage', () => f.mood === 'rage', 3);
+    expect(p.foes.moodOf(f.id)).toBe('raging');
+    p.until('spent', () => f.mood === 'spent', 32);
+    expect(p.foes.moodOf(f.id)).toBe('spent');
   });
 
   it('says the bärsärk’s mood beside its health, and nothing of a calm foe', () => {
@@ -1039,6 +1087,87 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect(landed).toBeGreaterThan(1);
       expect(glow).toBeGreaterThan(0.08);
       expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
+    }, 60_000);
+
+    it('has an ulvhedin rage as the wolf, its blows marked and not critical', async () => {
+      const p = page(assets);
+      const { x, y } = spotOf('ulvhedin', 'alv')!;
+      p.stand(x, y - 10);
+      p.foes.put({ kind: 'ulvhedin', people: 'alv', count: 1 });
+      await dressed(p);
+      const f = p.foes.rules.all[0];
+      const view = p.view(f) as FoeFigure;
+      const person = view.figure!;
+      // Without a record of the wolf it rages as the person, and glows.
+      const wolf = shapeById('wolf');
+      if (wolf) await shaped(view);
+      else expect(view.twin).toBeNull();
+      expect(person.drive.offHand).toBe('dual');
+      p.until('the chase', () => f.state === 'chase', 8);
+      let calm = 0;
+      const marks = () => p.traces.traces.strands.filter((s) => s.live && s.claws);
+      const own = () => p.events.filter((e) => e.type === 'hit' && e.id === f.id);
+      p.until('two plain blows', () => {
+        expect(marks()).toEqual([]);
+        return (calm += own().length) >= 2;
+      });
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the howl', () => f.mood === 'rouse', 6);
+      const acted = view.twin?.figure ?? person;
+      p.until('the rage', () => f.mood === 'rage', 3);
+      expect(acted.animator.clips.get('frenzy.roar')?.name).toBe('Rage_Roar');
+      let landed = 0;
+      let glow = 0;
+      for (let i = 0; i < 6 / DT; i++) {
+        p.tick();
+        glow = Math.max(glow, person.flash);
+        if (own().length === 0) continue;
+        landed++;
+        expect(own().every((e) => !('critical' in e))).toBe(true);
+        expect(marks().length).toBeGreaterThan(0);
+        expect(marks().every((s) => s.strokes === shapeMark('wolf')!.strokes)).toBe(true);
+      }
+      // One every 0.71 s.
+      expect(landed).toBeGreaterThanOrEqual(7);
+      expect(person.object.visible).toBe(!wolf);
+      if (wolf) {
+        expect(view.twin!.figure.inShape).toEqual(f.hamn);
+        expect(view.twin!.figure.object.visible).toBe(true);
+      } else expect(glow).toBeGreaterThan(0.08);
+      p.until('spent', () => f.mood === 'spent', 32);
+      p.run(1.5);
+      expect(person.object.visible).toBe(true);
+      expect(view.twin?.figure.object.visible ?? false).toBe(false);
+      p.until('a blow', () => own().length > 0, 12);
+      expect(marks()).toEqual([]);
+    }, 60_000);
+
+    it('fetches a beast’s files only where one that goes into it is placed', async () => {
+      for (const [kind, other] of [
+        ['barsark', 'wolf'],
+        ['ulvhedin', 'bear'],
+        ['rovare', 'wolf'],
+        ['rovare', 'bear'],
+      ] as const) {
+        const read: string[] = [];
+        const own = await openForChecks({
+          ...plainReader,
+          read: (path) => {
+            read.push(path);
+            return plainReader.read(path);
+          },
+        });
+        const p = page(own.assets);
+        p.foes.put({ kind, people: 'human', count: 1 });
+        await dressed(p);
+        const view = p.view(p.foes.rules.all[0]) as FoeFigure;
+        if (view.twin) await shaped(view);
+        const of = (beast: string) => read.filter((f) => f.includes(`/${beast}.`));
+        expect(of(other), kind).toEqual([]);
+        if (kind === 'barsark') expect(of('bear').length).toBeGreaterThan(0);
+        if (kind === 'ulvhedin' && shapeById('wolf')) expect(of('wolf').length).toBeGreaterThan(0);
+        p.foes.clear();
+      }
     }, 60_000);
 
     it('acts the roar and the rage, and dissolves the draug faster than the others fade', async () => {

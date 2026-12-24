@@ -28,17 +28,18 @@
  * are refuges. R puts the packs back at the den with the character at the start. The J button
  * starts a pack of three under a jättevarg (WP-2.161), which howls for it and holds back at first.
  *
- * The first foes (WP-2.161, P-054): the panel's row _Foes_ puts a kind's group at its spot of
- * the patch, in place of that kind and of no other: a jättevarg over three vargar at the den,
- * two bärsärkar on the road in the west, two draugar in the ruin in the east, a bjära in the
- * field in the southwest; and, after the word _Rövare_, those of each people who rob: two
- * människor at the camp in the north and a troll at its edge, two dvärgar at the quarry in the
- * northeast, two alver at the grove in the southeast, five vättar at the lane in the south. 12
- * puts the mixed dozen (the dvärgar, alver and vättar are not in it), × takes all away. _Night_
- * is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a phone the
- * row is folded under its label. Tab, a click or a tap and the abilities work on them as on
- * wolves; R puts every group back at its home. They are not saved: a load takes them away,
- * and puts the first pack of wolves back at the den, with its jättevarg where it had one.
+ * The first foes (WP-2.161, P-054): the panel's row _Foes_ puts a kind's group at its spot of the
+ * patch, in place of that kind and of no other: a jättevarg over three vargar at the den, two
+ * bärsärkar on the road in the west, an ulvhedin at the birches in the northwest, two draugar in
+ * the ruin in the east, a bjära in the field in the southwest; and, after the word _Rövare_, those
+ * of each people who rob: two människor at the camp in the north and a troll at its edge, two
+ * dvärgar at the quarry in the northeast, two alver at the grove in the southeast, five vättar at
+ * the lane in the south; the bärsärkar and the ulvhednar have a word and a button a people too. 12
+ * puts the mixed dozen (the dvärgar, alver, vättar and ulvhednar are not in it), × takes all away.
+ * _Night_ is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a
+ * phone the row is folded under its label. Tab, a click or a tap and the abilities work on them as
+ * on wolves; R puts every group back at its home. They are not saved: a load takes them away, and
+ * puts the first pack of wolves back at the den, with its jättevarg where it had one.
  *
  * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
  * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
@@ -48,22 +49,24 @@
  * read the attempt's one slot; a save in a fight is refused with the reason where the fight's
  * refusals show; the game saves itself every 60 s of play, at the end of a fight survived and at
  * the fall, which closes the attempt; a load (or the page reopened, which resumes the newest open
- * attempt) puts back the place, heading, health, vigor and the pack at the den, its jättevarg
- * too, and the wolves take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt. The slot
- * holds the character too: the people, looks and gear it was saved with come back, unless the
- * creator has kept another since; the page never writes its character to what the creator keeps.
+ * attempt) puts back the place, heading, health, vigor and the pack at the den, its jättevarg too,
+ * and the wolves take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt.
+ * The slot holds the character too: the people, looks and gear it was saved with come back, unless
+ * the creator has kept another since; the page never writes its character to what the creator
+ * keeps.
  *
  * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
  * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
  * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
  * a `j` after the number (`?wolves=3j`) under a jättevarg;
- * `?foes=barsark.troll,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at their
- * spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`, `alv`,
- * `vatte:5`, `troll`; a bärsärk of a people as `barsark.alv`, of a drawn one without;
+ * `?foes=barsark.troll,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at
+ * their spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`,
+ * `alv`, `vatte:5`, `troll`; a bärsärk or an ulvhedin of a people as `barsark.alv`,
+ * `ulvhedin.troll`, of a drawn one without;
  * `?foes=dozen` for the mixed dozen) and
- * `?night=1` starts after sunset; `?shape=bear` or `?shape=bear.black` draws the character in a
- * shape (P-056), to look at: it moves and fights as before;
+ * `?night=1` starts after sunset; `?shape=bear` or `?shape=wolf.black` draws the character in a
+ * shape (P-056), in a coat after a dot, to look at: it moves and fights as before;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
  * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
  * would undo);
@@ -369,13 +372,13 @@ async function start(): Promise<void> {
     const where = spot ? ` at the ${spot.label}` : '';
     foeButton(text, `${who(count)}${where}`, () => start([{ ...ask, count }]));
   };
-  for (const kind of ['jattevarg', 'barsark', 'draug', 'bjara'] as const) {
+  for (const kind of ['jattevarg', 'barsark', 'ulvhedin', 'draug', 'bjara'] as const) {
     const { name, mixed } = foeKind(kind);
     if (mixed) {
       // Of a drawn people, as many as is usual for it: another every time.
-      foeButton(kindLabel(foeKind(kind)), `A ${name.singular} of any people, at the road`, () =>
-        start([{ kind }]),
-      );
+      const a = kind === 'ulvhedin' ? 'An' : 'A';
+      const text = `${a} ${name.singular} of any people, at the ${spotOf(kind)!.label}`;
+      foeButton(kindLabel(foeKind(kind)), text, () => start([{ kind }]));
       continue;
     }
     groupButton({ kind }, kindLabel(foeKind(kind)), (n) =>
@@ -398,14 +401,19 @@ async function start(): Promise<void> {
     wolves.rules.night = foes.night = scene.night = on;
     nightButton.classList.toggle('active', on);
   };
-  // The rövare and the bärsärkar, a button a people: no people is hostile by birth, and any has
-  // members who rob or rage.
-  for (const kind of ['rovare', 'barsark'] as const) {
+  // The rövare, the bärsärkar and the ulvhednar, a button a people: no people is hostile by birth,
+  // and any has members who rob or rage.
+  const DOES = {
+    rovare: ['robs', 'rob'],
+    barsark: ['rages', 'rage'],
+    ulvhedin: ['rages as a wolf', 'rage as wolves'],
+  };
+  for (const kind of ['rovare', 'barsark', 'ulvhedin'] as const) {
     const k = foeKind(kind);
     const label = document.createElement('span');
     label.textContent = kindLabel(k);
     foeRow.appendChild(label);
-    const does = kind === 'rovare' ? ['robs', 'rob'] : ['rages', 'rage'];
+    const does = DOES[kind];
     for (const id of k.peoples!) {
       const p = peopleById(id)!;
       groupButton({ kind, people: id }, p.name, (n) =>

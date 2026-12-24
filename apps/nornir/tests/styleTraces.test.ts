@@ -25,6 +25,7 @@ import {
   clawColors,
   Combat,
   CRITICAL_TRACE,
+  shapeMark,
   STYLE_TRACES,
   traceOf,
 } from '../src/game/combat';
@@ -169,12 +170,29 @@ describe('the table', () => {
     }
     // The claws of a critical hit are drawn on whoever was struck.
     for (const shape of ['bear', null]) noBlood(clawColors(shape));
+    noBlood(shapeMark('wolf')!.colors);
     expect(colors.size).toBe(ABILITY_IDS.length);
     const { strike, hamstring } = STYLE_TRACES;
     expect(strike.edge!.width).toBeGreaterThan(1.5 * hamstring.edge!.width);
     expect(hamstring.burst!.height).toBeLessThan(0.3);
     expect(hamstring.wisp).toBeDefined();
     expect(CRITICAL_TRACE.claws).toBe(3);
+  });
+
+  it('has a mark for the wolf’s blows, fainter and shorter than any style’s, and without a hue', () => {
+    expect(shapeMark('bear')).toBeNull();
+    expect(shapeMark(null)).toBeNull();
+    const { strokes, colors } = shapeMark('wolf')!;
+    expect(strokes.claws).toBeLessThanOrEqual(2);
+    expect(strokes.line).toBeLessThan(0.4 * CRITICAL_TRACE.line);
+    for (const { edge } of Object.values(STYLE_TRACES))
+      if (edge) expect(strokes.life).toBeLessThan(0.75 * edge.life);
+    // Pale silver: never the Hamstring cut's blue, and no bone or gold either.
+    for (const hex of Object.values(colors) as string[]) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      expect(Math.max(r, g, b) - Math.min(r, g, b), hex).toBeLessThanOrEqual(8);
+      expect(b, hex).toBeLessThanOrEqual(r);
+    }
   });
 });
 
@@ -398,6 +416,78 @@ describe('a trace', () => {
       expect(p.triangles).toBe(0);
       p.figure.dispose();
     }
+  });
+
+  it('marks every blow that lands as a wolf, and none of anybody else’s', async () => {
+    // By the rules' shape: a person whose wolf cannot be drawn strikes as one all the same.
+    for (const [people, arms] of [
+      ['manniska', 'sword'],
+      ['alv', 'mace.axe'],
+      ['troll', 'mace.axe'],
+    ] as const)
+      for (const style of ['auto', 'strike'] as const) {
+        const p = await page(people, arms, { style });
+        p.actor.hamn = 'wolf';
+        p.blow(60, 0.3);
+        // Until it has landed, a plain one is as unseen as anybody's.
+        expect(p.triangles > 0).toBe(style === 'strike');
+        const before = p.triangles;
+        p.frame(1 / 60, [p.hit()]);
+        p.frame(1 / 60);
+        p.frame(1 / 60);
+        const marked = p.traces.strands.filter((s) => s.claws);
+        expect(marked.length).toBeGreaterThan(0);
+        expect(marked.every((s) => s.strokes === shapeMark('wolf')!.strokes)).toBe(true);
+        expect(p.triangles).toBeGreaterThan(before + 40);
+        // In the same two draws, for less than the claws take.
+        expect(p.traces.group.children).toHaveLength(2);
+        if (style === 'auto') expect(p.triangles).toBeLessThan(320);
+        // Gone before the next blow lands, the fastest people's too.
+        if (style === 'auto') {
+          for (let i = 0; i < 0.4 * 60; i++) p.frame(1 / 60);
+          expect(p.triangles).toBe(0);
+        }
+        p.figure.dispose();
+      }
+    const p = await page('manniska', 'sword', { shape: 'bear', style: 'auto' });
+    p.blow(60, 0.3);
+    p.frame(1 / 60, [p.hit()]);
+    p.frame(1 / 60);
+    expect(p.triangles).toBe(0);
+    p.figure.dispose();
+  });
+
+  it('marks every blow of a rage as a wolf, each hand’s as it lands, and costs next to nothing', async () => {
+    const p = await page('alv', 'mace.axe', { style: 'auto', windup: 0.4 });
+    p.actor.hamn = 'wolf';
+    const every = 1.6 / 2.25;
+    const seen = new Set<unknown>();
+    const ms: number[] = [];
+    let [next, lands, blows] = [p.now, Infinity, 0];
+    for (let i = 0; i < 9.5 * 60; i++) {
+      const events: CombatEvent[] = [];
+      const now = p.now + 1 / 60;
+      if (now >= next && next < 8.5 + 0.5) {
+        events.push({ ...p.windup(), time: now } as CombatEvent);
+        lands = now + 0.4;
+        next += every;
+        blows++;
+      }
+      if (now >= lands) {
+        events.push({ ...p.hit(), time: now } as CombatEvent);
+        lands = Infinity;
+      }
+      p.frame(1 / 60, events);
+      for (const s of p.traces.strands) if (s.live && s.claws) seen.add(s.seed);
+      if (p.triangles > 0) ms.push(p.traces.ms);
+    }
+    expect(blows).toBeGreaterThan(10);
+    // One of the dual blows in three is struck with both hands.
+    expect(seen.size).toBeGreaterThanOrEqual(blows);
+    expect(seen.size).toBeLessThanOrEqual(2 * blows);
+    ms.sort((a, b) => a - b);
+    expect(ms[ms.length >> 1]).toBeLessThan(1);
+    p.figure.dispose();
   });
 });
 
