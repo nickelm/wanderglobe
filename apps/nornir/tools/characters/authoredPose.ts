@@ -237,6 +237,12 @@ export interface Recipe {
   /** How long the arms take from the base clip's pose at the start and back into it (s). */
   easeIn?: number;
   easeOut?: number;
+  /**
+   * The middle of the round the right wrist's turns are told in (degrees). Where it turns past
+   * the end of the round, the forearm's skin jumps to the other side in one frame: a clip whose
+   * hand has to go that far puts that moment where the hand holds nothing.
+   */
+  round?: number;
 }
 
 /** How an arm that may choose holds its haft: the elbow's swing and the hand's roll (rad). */
@@ -244,6 +250,7 @@ type Ease = [swivel: number, roll: number];
 
 /** Turns of the wrist that are easy, by the library's own clips: right side, left mirrored. */
 const EASY = { from: -20 * DEG, to: 85 * DEG };
+const EASY_MIDDLE = (EASY.from + EASY.to) / 2;
 
 export interface MadeClip extends DenseClip {
   impact?: number;
@@ -261,6 +268,8 @@ export class Puppet {
   private readonly solved = createTwoBoneResult();
   /** The arms' choices of the frame at hand: null while they are being looked for. */
   private ease: Record<SideLetter, Ease> | null = null;
+  /** The middle of the round of each wrist's turns (rad): see `Recipe.round`. */
+  private round: Record<SideLetter, number> = { l: EASY_MIDDLE, r: EASY_MIDDLE };
   private found: Record<SideLetter, Ease> = { l: [0, 0], r: [0, 0] };
 
   constructor(
@@ -286,6 +295,7 @@ export class Puppet {
       wrists: [],
     };
     this.start.load(base, baseFrame);
+    this.round.r = recipe.round === undefined ? EASY_MIDDLE : recipe.round * DEG;
     const tracks = recipe.tracks;
     // First every frame by itself, then again with the choices smoothed over time.
     const found: Record<SideLetter, Ease>[] = [];
@@ -494,7 +504,7 @@ export class Puppet {
       const forearm = forearmNow();
       const need = mul(r, inv(neutral));
       let twist = 2 * Math.atan2(dot([need[0], need[1], need[2]], forearm), need[3]) * sign;
-      const center = (EASY.from + EASY.to) / 2;
+      const center = this.round[side];
       while (twist > center + Math.PI) twist -= 2 * Math.PI;
       while (twist < center - Math.PI) twist += 2 * Math.PI;
       const swing = mul(about(forearm, -twist * sign), need);
