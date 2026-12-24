@@ -3015,16 +3015,16 @@ Engine, on WP-2.118 and WP-2.119. For a region, a grid at 16 m from the drawn gr
 - **The record.** `walkFieldKey` names the world, the roads' and rivers' versions, the region and the limits; `saveWalkField` and `loadWalkField` take the game's own `GameStore`. The game names the store.
 - **The tool**, `tools/walkability.preview.ts`: the build, the checks, the ways, the maps.
 
-**The done-whens.** (1) **A minute on the G14: owed.** Not measured; this machine has 4 CPUs, no GPU, and another program took up to two of the CPUs during some runs. Here a region takes 50 to 119 s with three workers (below). A cached field loads in 0.12 to 0.21 s of unpacking in Node; IndexedDB's own time in a browser was not measured. (2) **The switchback**: `tests/walkField.test.ts` finds one up a slope whose fall line is too steep, and refuses it where the ground is a wall. (3) **The controller's classes** at 1,000 cells per seed, against `KinematicBody.slopeAt` on the whole world's edits: below. (4) **The report by slope class**: below.
+**The done-whens.** (1) **A minute on the G14: owed.** Not measured; this machine has 4 CPUs and no GPU. Here a region takes 52 to 82 s with three workers (below), and 1 to 1.4 s of that is the main thread's own work. A cached field unpacks in 0.16 to 0.2 s in Node; IndexedDB's own time in a browser was not measured. (2) **The switchback**: `tests/walkField.test.ts` finds one up a slope whose fall line is too steep, and refuses it where the ground is a wall. (3) **The controller's classes** at 1,000 cells per seed, against `KinematicBody.slopeAt` on the whole world's edits: below. (4) **The report by slope class**: below.
 
 | Seed | Region (village to peak)           | Build | GPU's part | Workers' sum | Record, packed | Same class | Same stand or slide | Same water |
 | ---- | ---------------------------------- | ----- | ---------- | ------------ | -------------- | ---------- | ------------------- | ---------- |
-| 1983 | Lost to Mount Kaarlost, 5,526 m    | 82 s  | 2.9 s      | 230 s        | 6.4 MB         | 998        | 1,000               | 1,000      |
-| 4    | Lasapra to Mount Petio, 6,884 m    | 64 s  | 2.3 s      | 183 s        | 5.9 MB         | 990        | 1,000               | 1,000      |
-| 7    | Skenaand to Mount Bredu, 10,015 m  | 50 s  | 3.2 s      | 141 s        | 5.9 MB         | 974        | 1,000               | 1,000      |
-| 27   | Sataun to Mount Raurmanuk, 8,475 m | 80 s  | 2.6 s      | 226 s        | 6.3 MB         | 971        | 1,000               | 998        |
+| 1983 | Lost to Mount Kaarlost, 5,526 m    | 79 s  | 2.7 s      | 226 s        | 6.4 MB         | 998        | 1,000               | 1,000      |
+| 4    | Lasapra to Mount Petio, 6,884 m    | 61 s  | 2.1 s      | 173 s        | 5.9 MB         | 990        | 1,000               | 1,000      |
+| 7    | Skenaand to Mount Bredu, 10,015 m  | 52 s  | 3.2 s      | 141 s        | 5.9 MB         | 974        | 1,000               | 1,000      |
+| 27   | Sataun to Mount Raurmanuk, 8,475 m | 82 s  | 2.7 s      | 228 s        | 6.3 MB         | 971        | 1,000               | 998        |
 
-"GPU" is lavapipe's synthesis on the CPU. A second build of seed 1983 on the loaded machine took 116 s and gave the same bytes. The field is 12.8 MB in memory. The main thread holds 6 to 9 data tiles at once; the whole Node process grew by 230 to 463 MiB, workers and lavapipe included.
+"GPU" is lavapipe's synthesis on the CPU. Timed with nothing else running; with another program on two of the CPUs seed 1983 took 116 s. Three builds of it gave the same bytes. The field is 12.8 MB in memory. The main thread holds 6 to 9 data tiles at once; the whole Node process grew by 425 to 495 MiB, workers and lavapipe included.
 
 **The disagreements.** Nearly all are cells over 60° where the body's own samples find no floor within its reach and it answers _unknown_; it slides there too. A few are edited cells, which take their flattest quarter. The class speaks for a cell's middle: of four random places in each cell, 3,974, 3,927, 3,823 and 3,696 of 4,000 are stood on or slid off as the cell says. Of the straight 16 m walks from a cell to the next, body and field differ on 15, 15, 40 and 53 (of 976, 894, 777 and 765), which is why a way is walked again on the ground before it is given.
 
@@ -3045,24 +3045,26 @@ Engine, on WP-2.118 and WP-2.119. For a region, a grid at 16 m from the drawn gr
 
 | Seed | From, to                     | Straight | Answer                                   | Tries, found in |
 | ---- | ---------------------------- | -------- | ---------------------------------------- | --------------- |
-| 1983 | Lost, Mount Kaarlost         | 6.1 km   | 6.5 km, 1,205 m up, 18 min               | 1, 1.7 s        |
+| 1983 | Lost, Mount Kaarlost         | 6.1 km   | 6.5 km, 1,205 m up, 18 min               | 1, 0.9 s        |
 | 1983 | Brostak, Mount Lan (2,140 m) | 8.9 km   | 10.7 km, 2,136 m up, 31 min              | 4, 6 s          |
-| 4    | Lasapra, Mount Petio         | 14.1 km  | 24.8 km, 7,401 m up, 81 min              | 15, 22 s        |
-| 4    | Segioci, Mount Petio         | 14.3 km  | 38.8 km, 8,793 m up, 114 min             | 20, 44 s        |
-| 7    | Skenaand, Mount Bredu        | 14.0 km  | **refused**, _slope_, 243 m from the top | 6, 12 s         |
+| 4    | Lasapra, Mount Petio         | 14.1 km  | 24.8 km, 7,401 m up, 81 min              | 15, 20 s        |
+| 4    | Segioci, Mount Petio         | 14.3 km  | 38.8 km, 8,793 m up, 114 min             | 20, 42 s        |
+| 7    | Skenaand, Mount Bredu        | 14.0 km  | **refused**, _slope_, 243 m from the top | 6, 11 s         |
 | 27   | Sataun, Mount Raurmanuk      | 14.8 km  | 26.1 km, 6,261 m up, 78 min              | 16, 21 s        |
 
 Twenty ways per seed between places drawn at random, 4 to 10 km apart: 20, 20, 17 and 19 found on 1983, 4, 7 and 27; three on seed 7 were refused for the slope and one on 27 gave up after its 48 tries. Most took one try and 0.6 to 2 s, the worst 74 s. A body on `KinematicBody` then walked the first way of each region: of 410, 1,912, 1,835 and 1,887 straight pieces it was held on 0, 1, 2 and 0, and `nearWay` led it round each. Brostak's way to Mount Lan held it on 3 of 666.
 
 **The links on a real world.** Seed 1983 round a mountain road with tunnels (`AT=0.39114,-0.17213,-0.90409`, 20 km): nine tunnels and one bridge; a body walked all nine tunnels end to end, and the search took six and went round three and the bridge, which was quicker. Brostak's region: one bridge and one ford, both taken by a walker who does not swim.
 
-**The way round's cost**, for a wolf's limits (35° and 41°, wade 0.4 m) between places 20 m apart that a straight walk could not join: half within 3.8 to 4.5 ms, 95% within 5 to 8 ms (12.5 ms in one region), the worst 7 to 116 ms once in a run (the machine's other work or a collection; not traced). It arrives in 40 to 65% of them; the rest are walls or ways longer than its 600 places. Ask it when a wolf has been held for some tenths of a second, one wolf a frame, and let a wolf that gets no answer hold its ground.
+**The way round's cost**, for a wolf's limits (35° and 41°, wade 0.4 m) between places 20 m apart that a straight walk could not join: half within 3.5 to 4.2 ms, 95% within 5.3 to 6.4 ms, the worst 8 to 11 ms with nothing else running; on the loaded machine single calls took up to 116 ms. It arrives in 40 to 71% of them; the rest are walls or ways longer than its 600 places. Ask it when a wolf has been held for some tenths of a second, one wolf a frame, and let a wolf that gets no answer hold its ground.
 
 **Images** (`packages/wanderglobe/tools/out/wp2123/`, not committed): `<seed>-region.png` the 40 km region and `<seed>-way.png` the way near by; green to red the slope classes, purple over 60°, blue water, magenta links, a white line a way found, a black one a refusal, the ring the goal.
 
 **Seen on the maps, not this package's.** The generated ground has straight steep steps of about 40 m within 50 m on the lines between two cells of the 1.5 km global grid, beside great escarpments: on seed 1983 at (0.39543, −0.16587, −0.90340), several hundred meters long, and on seed 4 near Mount Petio. The raw data tile has them before any edit. They are walls to a walker and look artificial.
 
 **Limits.** A way that is found was walked on the ground; a refusal is evidence and no proof (b). Town walls and houses are a quarter share of a town's disc, not blocked cells (c). The trees and rocks on a way's 4 m line are not solid to it; a body goes round them, and `nearWay` helps. A field is built from the world as opened: a dam or a pad the game adds later is not in it unless the game puts it in the key's `also` and builds anew. A world whose ground the edits move sideways by layer 0's or the settle kernel's residual switches cannot be sent to the workers; `walkHostOf` says so with an error, and only the review switches `?deform=` and `?settle=1` do this.
+
+**Checks.** On the branch before the last two merges: the CPU suite, 246 files and 2,372 tests, passes, and of `tests/gpu/` the five files that use the edit stack or open a world (channelSection, detailKernel, fineRelief, openWorldSave, worldQuery). After merging `main` (a2a2bfe) and the phone's fix (ebf71eb): the type check, lint and the water, layering, contract, package, touch and walk tests. The contract's digests and pinned types are untouched; the listing of published names gains 38 and loses none.
 
 **Not verified.** The G14's minute. Anything in a browser: `WalkWorkers` with real Web Workers, the store in IndexedDB, a phone's memory (the tests and the tool run the same jobs in Node's worker threads, and the package's test builds the worker). A build while the player walks, and its effect on frames.
 
