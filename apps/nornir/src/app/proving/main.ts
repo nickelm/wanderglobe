@@ -370,7 +370,6 @@ async function start(): Promise<void> {
   };
   // The rövare, a button a people: no people is hostile by birth, and any has members who rob.
   const robbers = document.createElement('span');
-  robbers.className = 'pg-break';
   robbers.textContent = kindLabel(foeKind('rovare'));
   foeRow.appendChild(robbers);
   for (const id of foeKind('rovare').peoples!) {
