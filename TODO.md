@@ -286,6 +286,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-967 to D-971, WP-2.158 to WP-2.160: `claude/vigilant-bohr-26kl2c`, spares for the epic terrain's packages (P-052), 2026-12-23.
 - D-1013 to D-1040, WP-2.163 and WP-2.164: `claude/dazzling-bohr-upjos0`, the characters' polish after WP-2.120 and the first foes (WP-2.161, P-054), 2026-12-24. Above D-993 to D-1012 and WP-2.162, which `ccr-53dac411-bt2g4y` (the water stage) took without the lock.
 - D-1044 to D-1056: `claude/vigilant-bohr-26kl2c`, spares for WP-2.123's questions, 2026-12-24.
+- P-056, WP-2.165 and WP-2.166: `claude/dazzling-bohr-upjos0`, the bärsärk with two weapons and its animal shapes (P-054, D-1028), 2026-12-24.
 
 ## Known Gaps
 

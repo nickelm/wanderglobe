@@ -162,7 +162,7 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
   docs/        design.md (the game, the source of truth), proposals/ (the game's)
   src/app/     the shell that becomes the game: main.ts, startScreen.ts, buildScreen.ts, debugGui.ts, timeControls.ts,
                weatherLine.ts, hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts,
-               freeCamera.ts, placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
+               freeCamera.ts, touchMenu.ts (a phone's buttons for the places, the free camera and the clock), placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
                input layer: actions, the intent, the fixed step), character/ (the drawn character, its worker, the player's figure
                and the creator, P-051), proving/ (the proving ground's page)
   src/pages/   the entries of the engine's dev pages
@@ -218,7 +218,7 @@ When the code and a document disagree, fix one in the same commit as the other. 
 
 Niklas checks in a few times a day, reviews, gives feedback and signs off each package before the next begins.
 
-- **Hand over a package** with: the result of `npm run check` (name any known failure and why it is known), the documents updated in the same change, headless renders for anything visual (`tools/render.preview.ts`, `tools/models.preview.ts`, `tools/effects.preview.ts`) with a sentence on what to look at in each, and a summary of what changed, what was not verified and which decisions are needed. Say plainly what was left out.
+- **Hand over a package** with: the result of `npm run check` (name any known failure and why it is known), the documents updated in the same change, headless renders for anything visual (`tools/render.preview.ts`, `tools/models.preview.ts`, `tools/effects.preview.ts`) with a sentence on what to look at in each, the sites to visit as review places in `packages/wanderglobe/src/dev/reviewPlaces.json` (D-643), always and without being asked (Niklas, 2026-12-24), and a summary of what changed, what was not verified and which decisions are needed. Say plainly what was left out.
 - **Wait for sign-off** before starting the track's next package. While waiting, work only on what the open package needs or on documentation.
 - **Branches and commits** (decision log D-051). `main` holds signed-off work only, and every push to it deploys the site (`.github/workflows/deploy.yml`). Each package gets a short-lived branch off `main` named after it, `wp-<phase>.<n>-<slug>` (`wp-1.3-structure`); the game track's branch merges `main` after each of the world track's sign-offs; commit in small steps with descriptive messages and push the branch to back it up. CI type-checks, tests and builds every pushed branch and deploys only `main`; hand a package over only when its branch is green. At sign-off, merge the branch into `main` locally, push `main`, and delete the branch locally and on GitHub. No pull requests unless Niklas asks for one. Never commit to or merge into `main` without sign-off, except an id reservation (Development Process).
 - **Parallel sessions.** The tree lives in one Dropbox folder. A second session working at the same time takes its own `git worktree` for its branch instead of switching branches under the first.
