@@ -184,6 +184,7 @@ class Gallery {
       members: castRow(this.wish(view, a), this.assets),
       program: (m) => view.program(m.appearance.body.frame),
       ground: a.ground,
+      moves: view.moves,
       assetsFor: (raw) => this.withClip(raw),
     });
     this.stage.seek(a.t);

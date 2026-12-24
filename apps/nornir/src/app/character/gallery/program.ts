@@ -10,6 +10,7 @@ import {
   BASE_TRANSITIONS,
   CLIP_ROLES,
   EMOTES,
+  FRENZY,
   HIT_SIDES,
   LIFE_ACTIONS,
   OFF_HANDS,
@@ -212,6 +213,9 @@ export const ACTION_CUES: Readonly<Record<string, Cue>> = {
   },
   emote: {
     begin: (p, from) => tell(p, { type: 'emote', emote: from === 'emote' ? 'cheer' : 'wave' }),
+  },
+  frenzy: {
+    begin: (p, from) => tell(p, { type: 'frenzy', phase: from === 'frenzy' ? 'roar' : 'bite' }),
   },
 };
 
@@ -564,6 +568,27 @@ function roleBeats(role: ClipRole, clip: AnimClip): (Partial<Program> & { beats:
       if (!emote) return null;
       return { beats: [one((p) => tell(p, { type: 'emote', emote }))] };
     }
+    case 'frenzy': {
+      const phase = FRENZY.find((x) => x === a);
+      if (!phase) return null;
+      const does = one((p) => tell(p, { type: 'frenzy', phase }));
+      return {
+        drawn: true,
+        beats: [
+          { label: 'ready', begin: fights, seconds: 0.4 },
+          ...(phase === 'roar'
+            ? [does]
+            : [
+                { ...does, seconds: 2, pictures: [0.15, 0.6, 1.2] },
+                {
+                  label: 'torn away',
+                  begin: (p: Performer) => tell(p, { type: 'frenzy', phase: 'end' }),
+                  seconds: 0.8,
+                },
+              ]),
+        ],
+      };
+    }
     default:
       return null;
   }
@@ -582,13 +607,13 @@ function rawProgram(clip: AnimClip): Program {
 
 /** The weapon class a role belongs to; to bow is no archery, and two hands cast with the blade. */
 const classOf = (role: ClipRole): AnimWeaponClass | undefined => {
-  if (role.startsWith('emote')) return undefined;
+  if (role.startsWith('emote') || role.startsWith('frenzy')) return undefined;
   if (role.startsWith('cast.blade')) return 'twoHanded';
   return WEAPON_CLASSES.find((c) => role.split('.')[1] === c);
 };
 /** The off hand's own set, a shield's or a focus's. */
 const besideOf = (role: ClipRole): AnimOffHand | undefined =>
-  OFF_HANDS.find((o) => role.split('.')[1] === o);
+  role.startsWith('frenzy') ? 'shield' : OFF_HANDS.find((o) => role.split('.')[1] === o);
 
 /** A role as the game plays it. */
 export function roleProgram(role: ClipRole, clips: ClipSet): Program | null {
