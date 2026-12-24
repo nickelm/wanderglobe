@@ -77,12 +77,12 @@
 }
 
 /* The frame time and the build's line make room for the bar. */
-.wg-touch-menu:not([hidden]) ~ .frame-overlay,
-.wg-touch-menu:not([hidden]) ~ .build-stamp {
+body:has(.wg-touch-menu:not([hidden])) .frame-overlay,
+body:has(.wg-touch-menu:not([hidden])) .build-stamp {
   top: auto;
   bottom: calc(2px + env(safe-area-inset-bottom));
 }
 
-.wg-touch-menu:not([hidden]) ~ .build-stamp {
+body:has(.wg-touch-menu:not([hidden])) .build-stamp {
   bottom: calc(24px + env(safe-area-inset-bottom));
 }
