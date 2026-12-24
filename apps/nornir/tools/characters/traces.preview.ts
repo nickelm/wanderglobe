@@ -5,8 +5,8 @@
  * row, one row a set of arms; a picture for each style, people and light. PNGs into
  * `tools/out/traces/`.
  *
- * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical
- * (a plain blow in the bear's shape),criticalStrike,auto; PEOPLE=manniska,…;
+ * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical,
+ * criticalStrike,auto (critical is a plain blow in the bear's shape); PEOPLE=manniska,…;
  * ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night; CAM=side,chase (behind the
  * fighter, as the page has it); FPS=60 the page's frames; W and H a tile's size; SIZE=full the
  * textures of a desk screen; AT=0.05,0.2 other moments (s after the blow lands, or the use);

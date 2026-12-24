@@ -237,8 +237,9 @@ export class Ribbons {
       // The index goes over in pairs.
       this.triangles * 3 + ((this.triangles * 3) % 2),
     ];
-    this.mesh.geometry.setDrawRange(0, this.triangles * 3);
+    this.mesh.visible = this.triangles > 0;
     if (this.triangles === 0) return;
+    this.mesh.geometry.setDrawRange(0, this.triangles * 3);
     for (let i = 0; i < 4; i++) {
       const a = this.attributes[i];
       const r = this.ranges[i];
