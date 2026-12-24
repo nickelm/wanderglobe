@@ -2951,7 +2951,7 @@ The heap's highest point in the walk's first frames fell from 1,877 to 1,656 MiB
 | Safari's script engine, seed 1983                   | Before    | After                        |
 | --------------------------------------------------- | --------- | ---------------------------- |
 | Heap's highest point, the first 110 of 846 roads    | 1,004 MiB | 826 MiB                      |
-| Streams' segments held after them                   | 440,000   | at most 65,536 and one batch |
+| Streams' segments held after them                   | 453,000   | at most 65,536 and one batch |
 | Heap once the walk's scene is built, device profile | 1,347 MiB | 1,037 MiB                    |
 | The same without the water plan                     | 793 MiB   | 793 MiB                      |
 
