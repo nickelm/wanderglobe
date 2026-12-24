@@ -90,11 +90,7 @@ export function collectClips(lib: Library): DenseClip[] {
   }
   out.push(...deathAndRising(rig, get('Death01'), get('LayToIdle')));
   out.push(...authorClips(lib).clips);
-  for (const c of out)
-    if (c.loop) {
-      closeLoop(rig, c);
-      c.speed ??= { x: 0, z: 0 };
-    }
+  closeLoops(rig, out);
   const seen = new Set<string>();
   for (const c of out) {
     if (seen.has(c.name)) throw new Error(`Two clips named "${c.name}"`);
@@ -209,6 +205,15 @@ function deathAndRising(rig: Rig, death: DenseClip, rising: DenseClip): DenseCli
 
 /** The height of the hips of one who lies on the back (m). */
 const LYING = 0.1;
+
+/** Closes the loops among the clips; those that go nowhere are said to. */
+export function closeLoops(rig: Rig, clips: readonly DenseClip[]): void {
+  for (const c of clips)
+    if (c.loop) {
+      closeLoop(rig, c);
+      c.speed ??= { x: 0, z: 0 };
+    }
+}
 
 /** Spreads what a loop's end misses its start by over the whole clip. */
 export function closeLoop(rig: Rig, clip: DenseClip): void {
@@ -540,11 +545,12 @@ export async function writeClips(rig: Rig, clips: readonly DenseClip[]): Promise
   };
   return {
     glb: glb(json, parts, length),
-    records: clips.map(({ name, loop, speed, haft, source }) => ({
+    records: clips.map(({ name, loop, speed, haft, mouth, source }) => ({
       name,
       loop,
       ...(speed ? { speed: speedOf(speed) } : {}),
       ...(haft ? { haft } : {}),
+      ...(mouth ? { mouth } : {}),
       source,
     })),
     keys,

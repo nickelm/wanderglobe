@@ -125,11 +125,14 @@
     "clips.twoHanded": "clips/twoHanded.e2995b9e29.glbz",
     "clips.staff": "clips/staff.fe589e5ca8.glbz",
     "clips.bow": "clips/bow.5d18692c57.glbz",
+    "clips.frenzy": "clips/frenzy.318342885f.glbz",
     "clips.troll.twoHanded": "clips/troll.twoHanded.ddae2bade7.glbz",
     "clips.troll.oneHanded": "clips/troll.oneHanded.1871a55104.glbz",
     "clips.troll.staff": "clips/troll.staff.f691473603.glbz",
     "clips.troll.cast": "clips/troll.cast.6fbaa37e70.glbz",
-    "clips.troll.bow": "clips/troll.bow.b715a14e33.glbz"
+    "clips.troll.bow": "clips/troll.bow.b715a14e33.glbz",
+    "clips.troll.frenzy": "clips/troll.frenzy.4b78468535.glbz",
+    "clips.draug": "clips/draug.2b90d5abb0.glbz"
   },
   "bodies": {
     "masculine": {
@@ -3816,6 +3819,19 @@
       "loop": true,
       "speed": { "x": 0, "z": 0 },
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Shield_Bite",
+      "file": "clips.frenzy",
+      "loop": false,
+      "mouth": true,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Rage_Roar",
+      "file": "clips.frenzy",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     }
   ],
   "clipTable": {
@@ -3942,7 +3958,9 @@
     "emote.point": { "clip": "Point" },
     "emote.shrug": { "clip": "Shrug" },
     "emote.no": { "clip": "No" },
-    "emote.laugh": { "clip": "Laugh" }
+    "emote.laugh": { "clip": "Laugh" },
+    "frenzy.bite": { "clip": "Shield_Bite", "hold": [0.4, 1.4666666666666666], "impact": 0.3 },
+    "frenzy.roar": { "clip": "Rage_Roar", "impact": 0.333 }
   },
   "peopleClips": {
     "troll": {
@@ -4115,9 +4133,28 @@
           "file": "clips.troll.oneHanded",
           "loop": false,
           "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Shield_Bite",
+          "file": "clips.troll.frenzy",
+          "loop": false,
+          "mouth": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Rage_Roar",
+          "file": "clips.troll.frenzy",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
         }
       ],
       "table": {
+        "frenzy.bite": {
+          "clip": "Troll_Shield_Bite",
+          "hold": [0.4, 1.4666666666666666],
+          "impact": 0.3
+        },
+        "frenzy.roar": { "clip": "Troll_Rage_Roar", "impact": 0.333 },
         "attack.oneHanded.1": { "clip": "Troll_Sword_Cut", "impact": 0.8 },
         "attack.oneHanded.2": { "clip": "Troll_Sword_Sweep", "impact": 0.8 },
         "attack.oneHanded.3": { "clip": "Troll_Sword_Chop", "impact": 0.85 },
@@ -4146,6 +4183,79 @@
         "cast.blade.start": { "clip": "Troll_Sword_Cast_Enter" },
         "cast.blade.loop": { "clip": "Troll_Sword_Cast_Loop" },
         "cast.blade.release": { "clip": "Troll_Sword_Cast_Release", "release": 0.2 }
+      }
+    },
+    "draug": {
+      "clips": [
+        {
+          "name": "Draug_Idle",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+        },
+        {
+          "name": "Draug_Walk",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 0.979 },
+          "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+        },
+        {
+          "name": "Draug_Stride",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 2.211 },
+          "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+        },
+        {
+          "name": "Draug_TurnLeft",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+        },
+        {
+          "name": "Draug_TurnRight",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+        },
+        {
+          "name": "Draug_Ready",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "haft": true,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+        },
+        {
+          "name": "Draug_Rise",
+          "file": "clips.draug",
+          "loop": false,
+          "source": { "pack": "ual2", "file": "UAL2_Standard.glb" }
+        },
+        {
+          "name": "Draug_Lying",
+          "file": "clips.draug",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+        }
+      ],
+      "table": {
+        "locomotion.idle": { "clip": "Draug_Idle" },
+        "locomotion.idleShift": { "clip": "Draug_Idle" },
+        "locomotion.alert": { "clip": "Draug_Idle" },
+        "locomotion.walk.forward": { "clip": "Draug_Walk" },
+        "locomotion.brisk.forward": { "clip": "Draug_Stride" },
+        "locomotion.turnLeft": { "clip": "Draug_TurnLeft" },
+        "locomotion.turnRight": { "clip": "Draug_TurnRight" },
+        "ready.twoHanded": { "clip": "Draug_Ready" },
+        "lying.down": { "clip": "Draug_Rise", "reverse": true },
+        "lying.loop": { "clip": "Draug_Lying" },
+        "lying.up": { "clip": "Draug_Rise" }
       }
     }
   },

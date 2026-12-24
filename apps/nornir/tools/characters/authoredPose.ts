@@ -232,6 +232,8 @@ export interface Recipe {
   tracks: Tracks;
   impact?: number;
   release?: number;
+  /** The left hand holds something to the mouth (`ClipSource.mouth`). */
+  mouth?: boolean;
   /** How long the arms take from the base clip's pose at the start and back into it (s). */
   easeIn?: number;
   easeOut?: number;
@@ -311,7 +313,14 @@ export class Puppet {
         this.body.store(clip, f);
       }
     }
-    return { ...clip, impact, release, report, ...(tracks.offhand ? { haft: true } : {}) };
+    return {
+      ...clip,
+      impact,
+      release,
+      report,
+      ...(tracks.offhand ? { haft: true } : {}),
+      ...(recipe.mouth ? { mouth: true } : {}),
+    };
   }
 
   /** Where a hand of a posed library frame holds a haft: for keys that start from it. */

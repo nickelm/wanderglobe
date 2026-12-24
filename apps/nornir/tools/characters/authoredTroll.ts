@@ -15,6 +15,8 @@ import { bodyFor } from '../../src/app/character/carriage';
 import { layPosture } from '../../src/game/character/posture';
 import { peopleById } from '../../src/game/character/peoples';
 import { at, swing } from './authored';
+import { frenzyRecipes, frenzyTable, mouthOf } from './authoredFoes';
+import type { FrenzyShape } from './authoredFoes';
 import type { Moment, Stance } from './authored';
 import { closeHands, gripFrame, Puppet, readHands } from './authoredPose';
 import type { MadeClip, Recipe, Tracks } from './authoredPose';
@@ -1073,7 +1075,57 @@ export async function trollClips(
     },
   });
 
+  // --- The frenzy ---------------------------------------------------------------------------
+  const { head } = rig.role;
+  const large = (k: number) => body.scale * body.stretch[head * 6 + k];
+  const mouth = mouthOf(rig, 'troll').map((v, k) => v * large(k)) as unknown as V3;
+  const inHands: FrenzyShape = {
+    mouth,
+    size: people.held.size,
+    sword: { at: aside.grip, haft: aside.haft, elbow: [-1, -0.5, -0.5] },
+    shield: {
+      at: borne.gripL as unknown as V3,
+      haft: borne.haftL,
+      palm: borne.palmL,
+      elbow: [1, -0.4, 0.2],
+    },
+    bite: {
+      hips: [0, -0.08, 0],
+      hipsTurn: [-6, 2, 0],
+      chest: [0, 0, 0],
+      head: [0, 6, 0],
+      sword: { at: [-1.0, 1.2, 0.3], haft: [-0.5, 0.3, 0.8], elbow: [-1, -0.5, -0.6] },
+      elbow: [1, -0.4, 0],
+    },
+    drawn: {
+      hips: [0, -0.12, 0],
+      chest: [0, 10, 0],
+      head: [0, 10, 0],
+      sword: { at: [-0.8, 1.35, 0.75], haft: [-0.4, 0.8, 0.4], elbow: [-1, -0.5, -0.3] },
+      shield: {
+        at: [0.5, 1.35, 0.95],
+        haft: borne.haftL,
+        palm: borne.palmL,
+        elbow: [1, -0.4, 0.2],
+      },
+    },
+    roar: {
+      hips: [0, 0, 0.04],
+      chest: [0, -14, 0],
+      head: [0, -22, 0],
+      sword: { at: [-1.15, 1.95, 0.5], haft: [-0.45, 0.88, -0.1], elbow: [-0.8, -0.7, -0.2] },
+      shield: {
+        at: [1.15, 1.95, 0.5],
+        haft: [0.75, -0.35, -0.55],
+        palm: [0.4, 0.9, 0.15],
+        elbow: [0.8, -0.7, -0.2],
+      },
+    },
+  };
+  frenzyRecipes(puppet, rig, idle, inHands, shape).forEach(make);
+
   const table: ClipTable = {
+    ...frenzyTable('Troll_'),
     'attack.oneHanded.1': 'Troll_Sword_Cut',
     'attack.oneHanded.2': 'Troll_Sword_Sweep',
     'attack.oneHanded.3': 'Troll_Sword_Chop',

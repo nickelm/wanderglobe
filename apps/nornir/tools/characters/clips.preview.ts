@@ -5,9 +5,10 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
+import { draugClips } from './authoredFoes';
 import { trollClips } from './authoredTroll';
 import { clipTable } from './clipTable';
-import { collectClips, writeClips } from './clips';
+import { closeLoops, collectClips, writeClips } from './clips';
 import { readLibrary } from './clipsLib';
 import type { DenseClip } from './clipsLib';
 import { readClipFiles } from './clipsRead';
@@ -35,11 +36,18 @@ it('builds the clips', async () => {
   const ownTable = clipTable(own.clips, own.table);
   const { records, paths } = await writeFiles(lib.rig, clips, table);
   const troll = await writeFiles(own.rig, own.clips, ownTable, 'troll');
+  const foe = draugClips(lib, clips);
+  closeLoops(foe.rig, foe.clips);
+  const draugTable = clipTable(foe.clips, foe.table);
+  const draug = await writeFiles(foe.rig, foe.clips, draugTable, 'draug');
   // What the manifest says of the clips, kept for its writer and for the tests.
   await writeJson(join(import.meta.dirname, 'clipsRecords.json'), {
     clips: records,
     clipTable: table,
-    peopleClips: { troll: { clips: troll.records, table: ownTable } },
+    peopleClips: {
+      troll: { clips: troll.records, table: ownTable },
+      draug: { clips: draug.records, table: draugTable },
+    },
   });
   report(await readClipFiles(paths, records), table);
 });

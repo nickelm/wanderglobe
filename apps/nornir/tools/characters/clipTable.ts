@@ -7,6 +7,7 @@
  * What stands in for what is left to `CLIP_ROLES`: here only clips of a role's own.
  */
 import type { ClipMapping, ClipRole, ClipTable } from '../../src/game/animation';
+import { frenzyTable } from './authoredFoes';
 import type { MadeClip } from './authoredPose';
 import type { DenseClip } from './clipsLib';
 
@@ -138,6 +139,8 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
   'emote.shrug': 'Shrug',
   'emote.no': 'No',
   'emote.laugh': 'Laugh',
+
+  ...frenzyTable(),
 };
 
 /** The table for a set of clips, the made ones' moments filled in. */
