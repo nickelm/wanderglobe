@@ -8,7 +8,10 @@ import type { CharacterAssets } from '../../src/app/character/assets';
 import { CharacterFigure } from '../../src/app/character/figure';
 import type { Appearance } from '../../src/game/character/appearance';
 import type { Equipment } from '../../src/game/items';
+import { PEOPLES } from '../../src/game/character/peoples';
 import type { CheckPose } from './checksClip';
+import { heldCast, throughSet } from './checksHeld';
+import type { HeldDepth } from './checksHeld';
 import { openStage, plainHost } from './figureStage';
 
 export interface Shot {
@@ -85,3 +88,67 @@ export async function drawShots(
   rmSync(cell, { force: true });
 }
 const VIEWS = [0, 90, 180, 270] as const;
+
+/** Draws what is held where it is deepest in the body: each row's figure at that moment of its set. */
+export async function drawHeld(
+  assets: CharacterAssets,
+  rows: readonly HeldDepth[],
+  path: string,
+  size = 420,
+): Promise<void> {
+  mkdirSync(dirname(path), { recursive: true });
+  const stage = await openStage(size, size);
+  if (!stage) throw new Error('no GPU adapter');
+  const host = plainHost(stage, assets);
+  const cell = `${path}.cell.png`;
+  const cells: { input: Buffer; left: number; top: number }[] = [];
+  for (const [row, r] of rows.entries()) {
+    const people = PEOPLES.find((p) => p.id === r.people)!;
+    const f = new CharacterFigure(
+      assets,
+      host.surface,
+      heldCast(assets, people, r.weapon as Parameters<typeof heldCast>[2], r.frame as never),
+    );
+    await f.ready;
+    throughSet(f, (doing, at) => doing !== r.doing || at < r.at - 1e-6);
+    const h = f.appearance.height;
+    for (const [k, turn] of VIEWS.entries()) {
+      host.stand(f, 0, 0, 180 + turn);
+      await host.draw(
+        { eye: [0, h * 0.75, -h * 4.2], at: [0, h * 0.5, 0], fov: 17, sun: [45, 215] },
+        1,
+      );
+      await stage.save(cell);
+      const text =
+        k === 0
+          ? [
+              `${r.people}, ${r.weapon}, ${r.doing} ${r.at.toFixed(2)} s`,
+              `${(r.depth * 1e3).toFixed(0)} mm in ${r.bone}, ${(r.legs * 1e3).toFixed(0)} mm in legs and hips`,
+            ]
+          : [];
+      const lines = text.map((t, i) => `<text x="6" y="${15 + 15 * i}">${t}</text>`).join('');
+      const svg = `<svg width="${size}" height="${size}" font-family="sans-serif" font-size="12" fill="#fff">${lines}</svg>`;
+      cells.push({
+        input: await sharp(cell)
+          .composite([{ input: Buffer.from(svg) }])
+          .png()
+          .toBuffer(),
+        left: k * size,
+        top: row * size,
+      });
+    }
+    f.dispose();
+  }
+  await sharp({
+    create: {
+      width: VIEWS.length * size,
+      height: rows.length * size,
+      channels: 3,
+      background: '#000',
+    },
+  })
+    .composite(cells)
+    .png()
+    .toFile(path);
+  rmSync(cell, { force: true });
+}

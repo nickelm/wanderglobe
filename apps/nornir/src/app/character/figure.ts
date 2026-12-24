@@ -25,6 +25,8 @@ import { peopleById } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
 import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
+import { clearOfBody, limbsOf, pointsOf } from './abody';
+import type { Limbs } from './abody';
 import { endsOf, layOnGround } from './aground';
 import { BASE_ROLES } from './assets';
 import type { CharacterAssets, CharacterFrame } from './assets';
@@ -100,6 +102,8 @@ export const FIGURE_TUNING = {
 /** What a hanging item is moved by: its place in the hand and its place of rest. */
 interface Hold {
   entry: number;
+  /** Whether it is kept out of the legs while it is in the hand: not a shield, which is strapped on. */
+  clear: boolean;
   drawn: Hang;
   sheathed: Hang;
 }
@@ -156,6 +160,11 @@ export class CharacterFigure {
   private holds: Hold[] = [];
   /** The outermost points of what each of `HELD_SLOTS` holds. */
   private ends: readonly Float32Array[] = HELD_SLOTS.map(() => new Float32Array(0));
+  /** Points on each (`abody.ts`), and the limbs they stay out of. */
+  private points: readonly Float32Array[] = HELD_SLOTS.map(() => new Float32Array(0));
+  private limbs: Limbs | null = null;
+  /** The mesh the limbs were read from. */
+  private limbed: BuiltCharacter | null = null;
   private readonly bow = new BowPull();
   /** The palette entry of a bow: it is in the main hand's slot. */
   private get strung(): number {
@@ -335,8 +344,10 @@ export class CharacterFigure {
     for (let i = 0; i < this.holds.length; i++) {
       const h = this.holds[i];
       this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
-      if (drive.onGround && !drive.swimming)
-        layOnGround(palette, h.entry * 16, this.ends[h.entry - body.rig.count]);
+      const slot = h.entry - body.rig.count;
+      if (body.weaponInHand && h.clear && this.limbs)
+        clearOfBody(palette, h.entry * 16, this.points[slot], this.limbs, this.freeHand(h));
+      if (drive.onGround && !drive.swimming) layOnGround(palette, h.entry * 16, this.ends[slot]);
     }
     if (this.bow.rest) {
       const { count } = body.rig;
@@ -501,6 +512,7 @@ export class CharacterFigure {
     this.shown = { key: built.key, built, geometries: built.levels.map(geometryOf) };
     this.stats.buildMs = built.ms;
     this.ends = HELD_SLOTS.map((_, k) => endsOf(built.levels[0], this.body.rig.count + k));
+    this.points = HELD_SLOTS.map((_, k) => pointsOf(built.levels[0], this.body.rig.count + k));
     this.bow.rest = middleOf(built.levels[0], this.body.rig.count + STRING_ENTRY);
     this.show(Math.max(0, this.stats.level));
     this.mesh.visible = true;
@@ -522,6 +534,11 @@ export class CharacterFigure {
     }
     this.measure(look);
     const { rig } = this.body;
+    const { built } = this.shown!;
+    if (this.limbed !== built) {
+      this.limbs = limbsOf(built.levels[0], rig, plan.mesh.pieces);
+      this.limbed = built;
+    }
     const size = sizeOf(look, this.assets.frames[this.frame].measures);
     const hand = this.body.proportions.scale * this.stretchOf(rig.role.handR);
     // A people with a body mesh of its own says how large its things are and where its sockets
@@ -547,6 +564,7 @@ export class CharacterFigure {
     this.rehang = true;
     this.holds = plan.held.map((h) => ({
       entry: rig.count + HELD_SLOTS.indexOf(h.slot),
+      clear: itemType(h.item.type)?.offHandClass !== 'shield',
       drawn: hang(h.drawn),
       sheathed: hang(h.sheathed),
     }));
@@ -622,6 +640,23 @@ export class CharacterFigure {
     this.events.push(s);
   }
 
+  /**
+   * Where the hand that does not hold `h` closes (m, the model's space): it may lie on the same
+   * haft. Null where it holds a thing of its own.
+   */
+  private freeHand(h: Hold): Float32Array | null {
+    if (this.holds.length > 1) return null;
+    const { rig, model } = this.body;
+    const r = rig.role;
+    const right = h.drawn.bone !== r.handR;
+    const a = right ? r.middle1R : r.middle1L;
+    const b = right ? r.middle3R : r.middle3L;
+    const hand = right ? r.handR : r.handL;
+    const [i, j] = a < 0 || b < 0 ? [hand, hand] : [a, b];
+    for (let k = 0; k < 3; k++) grip[k] = (model.t[i * 3 + k] + model.t[j * 3 + k]) / 2;
+    return grip;
+  }
+
   /** Hangs an item: at its socket on the body as it is shaped, but not stretched with the bone. */
   private hang(h: Hang, out: Float32Array, o: number): void {
     const { model, proportions, matrices } = this.body;
@@ -664,6 +699,7 @@ const NOTHING: UpdateOptions = {};
 const IMPACT: FigureEvent = { type: 'impact' };
 const RELEASE: FigureEvent = { type: 'release' };
 const turn = new Float32Array(16);
+const grip = new Float32Array(3);
 const optionsOf = (range: number | undefined) => (range === undefined ? {} : { range });
 
 function geometryOf(l: BuiltLevel): BufferGeometry {

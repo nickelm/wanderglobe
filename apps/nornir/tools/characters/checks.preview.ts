@@ -5,13 +5,16 @@
  *
  * Env: CHECKS=skeletons,feet,held,outfits,pairs,states,costs for some; the report keeps what earlier
  * runs left. OUTFITS (48), POSES a clip (2), SHARE of the poses each outfit takes (0.5),
- * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, TAG for another
- * folder.
+ * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, CLEAR=0 for what
+ * is held as the clips have it, not turned out of the legs (`abody.ts`), or the most it is turned
+ * in degrees, TAG for another folder.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, it } from 'vitest';
+import { DEG } from '@nickelm/wanderglobe/core';
+import { BODY_CLEARANCE } from '../../src/app/character/abody';
 import type { CharacterAssets } from '../../src/app/character/assets';
 import type { MeshLibrary } from '../../src/app/character/library';
 import { CLIP_ROLES } from '../../src/game/animation';
@@ -19,7 +22,7 @@ import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
 import { checkClothes, posesOf } from './checksClothes';
 import type { ClothesCheck } from './checksClothes';
 import { textureCosts, timeCosts, triangleCosts } from './checksCost';
-import { drawShots } from './checksDraw';
+import { drawHeld, drawShots } from './checksDraw';
 import { clipSlides, moveSlides } from './checksFeet';
 import { allHeld } from './checksHeld';
 import { assetSizes, checkSkeletons } from './checksFiles';
@@ -36,6 +39,7 @@ const PARTS = ['skeletons', 'feet', 'held', 'outfits', 'pairs', 'states', 'costs
 const PICTURES = Number(env.PICTURES ?? 6);
 const wanted = new Set(env.CHECKS?.split(',') ?? PARTS);
 const file = (part: string) => join(OUT, `checks-${part}.json`);
+if (env.CLEAR) BODY_CLEARANCE.most = Number(env.CLEAR) * DEG;
 
 let assets: CharacterAssets;
 let library: MeshLibrary;
@@ -84,7 +88,19 @@ describe('the characters', () => {
   });
   it.runIf(wanted.has('held'))('held', async () => {
     const peoples = PEOPLES.filter((p) => env.PEOPLE?.split(',').includes(p.id) ?? true);
-    save('held', await allHeld(assets, library, peoples));
+    const found = await allHeld(assets, library, peoples);
+    save('held', found);
+    // The worst in the legs and the hips, each people and weapon once.
+    const seen = new Set<string>();
+    const worst = [...found]
+      .sort((a, b) => b.legs - a.legs)
+      .filter((h) => !seen.has(`${h.people}/${h.weapon}`) && seen.add(`${h.people}/${h.weapon}`));
+    if (PICTURES > 0)
+      await drawHeld(
+        await openAssets('touch'),
+        worst.slice(0, PICTURES),
+        join(OUT, 'checks-held.png'),
+      );
   });
   it.runIf(wanted.has('states'))('states', () => {
     save(
