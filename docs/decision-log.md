@@ -260,7 +260,7 @@ Warrior, priest, mage as the first classes, with the class and group design of D
 
 ### D-054 · 2026-11-26 · holds · Combat in the manner of World of Warcraft, with cooldowns
 
-Tab target, facing and range rules, a global cooldown and per-ability cooldowns, stick-and-face positioning; stylized, little or no gore (D-038). P-004.
+Tab target, facing and range rules, a global cooldown and per-ability cooldowns, stick-and-face positioning; stylized, little or no gore (D-038). P-004. **On trial** since 2026-12-24 (D-1038): whether a style of melee goes with the next swing in place of the global cooldown.
 
 ### D-055 · 2026-11-26 · holds · God aspects vary by world and mark the land around them
 
@@ -1726,6 +1726,8 @@ Confirmed (Niklas, 2026-12-02, review): switching within the group is allowed mi
 ## Decisions on P-030, magic and the shards
 
 ### D-200 · 2026-12-02 · holds · One mana bar; no corruption of characters
+
+**Amended** 2026-12-24 by D-1038: styles of melee cost vigor, and only those who cast have mana.
 
 **Decision** (Niklas, 2026-12-02). Each hero has a simple mana bar. There is no per-character corruption or madness. **Consequences** (P-030). The adventurer record gains mana beside health (P-027, section 3); corruption works on cultures and factions only (D-206). P-003 decides which classes use mana.
 
@@ -6803,7 +6805,11 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1037 · 2026-12-24 · holds · The rules of attributes and swings follow Dark Age of Camelot
 
-**Decision** (Niklas, 2026-12-24): "DAoC has a ruleset we should follow. Swing speed, str/dex/qui/[con]/wis/emp/int, etc". The attributes are seven: strength, constitution, dexterity, quickness, intelligence, wisdom and empathy. A swing's time comes from the weapon's speed, quickness and haste, with a shortest swing. The formulas are taken and the numbers are ours, as are all names and texts. **Open** in P-057: the numbers, slower weapons with a floor of 1.5 s, whether a style goes with the swing in place of the global cooldown (D-054), and vigor beside mana.
+**Decision** (Niklas, 2026-12-24): "DAoC has a ruleset we should follow. Swing speed, str/dex/qui/[con]/wis/emp/int, etc". The attributes are nine (D-1038). A swing's time comes from the weapon's speed, quickness and haste, with a shortest swing. The formulas are taken and the numbers are ours, as are all names and texts. What P-057 left open is answered in D-1038.
+
+### D-1038 · 2026-12-24 · holds · Nine attributes, slower weapons, styles with the swing, vigor beside mana
+
+**Decision** (Niklas, 2026-12-24, to P-057's four questions): "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations". (1) The attributes are strength, constitution, dexterity, quickness, intelligence, piety, empathy, charisma and wisdom. (2) Weapons grow slower, 2.4 to 5.5 s, and no swing is shorter than 1.5 s; the damage a second stays, so that a fight lasts as long in fewer and heavier blows; this comes before the boar (WP-2.172). (3) A style goes with the next swing in place of the global cooldown, tried behind a switch on the proving ground before it is settled (WP-2.173). (4) Styles cost vigor and spells cost mana, which amends D-200. The formulas and the peoples' starting values are the original's as its players documented them (P-057 names each source). **Ours in it:** wisdom, which the original has not, resists hostile spells and brings mana back.
 
 ### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
 

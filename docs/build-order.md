@@ -3400,6 +3400,18 @@ Nornir, after WP-2.165 (P-056, D-1034, D-1035). The varghamn: a wolf on two legs
 
 **Done when:** the shape reads as a wolf at 30 m by its outline and is not taken for the bear beside it; its blows come as fast as the rule says, and each is seen whole; the bear's fights are as they were; nobody downloads it who meets no ulvhedin; frames and films beside a människa and the bear; tests; `npm run check` passes.
 
+### WP-2.172 The rules of the swing
+
+Nornir, after WP-2.169 and before the boar (P-057, D-1037, D-1038). The rules of attributes and swings as headless functions with their numbers in one table: the nine attributes of the five peoples; a swing from the weapon's speed, quickness and haste, never under 1.5 s; a blow from the weapon's damage a second, its speed and strength or dexterity; two weapons with the mean of their speeds. Weapons get their speeds, 2.4 to 5.5 s, and the player, every foe, the rage and the two shapes move to the rules. Training, armor and defense by chance wait for phase 5 and stand at their plain values. _Files:_ `src/game/rules/` (new), `src/game/combat/`, `src/game/foes/`, `src/game/items/`, `src/app/proving/`.
+
+**Done when:** each formula is held to worked examples of its source; no fighter swings under 1.5 s; simulated fights with every foe last within a tenth of what they did; the bear and the wolf are equal for a weapon between 3.6 and 4.2 s; the panel shows the swing and what makes it; the slower blows look right in films; tests; `npm run check` passes.
+
+### WP-2.173 Styles with the swing
+
+Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with the next swing: it is shown as held, may be changed or let go before the swing, costs its vigor as it lands, and adds its damage by the original's formula. Second wind keeps the global cooldown. It stands behind a switch on the proving ground (`?styles=swing`) beside today's rule until Niklas has played both. _Files:_ `src/game/combat/`, `src/app/proving/`, `src/app/fx/`.
+
+**Done when:** the traces, the hints and the touch buttons work under both rules; no swing is lost or doubled by a style chosen late; tests; `npm run check` passes.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

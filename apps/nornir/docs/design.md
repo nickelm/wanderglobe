@@ -1,6 +1,6 @@
 # Nornir Design Document
 
-Title: Nornir. Status: living document, version 0.13 (2026-12-24: the bärsärk as a class out of the melee base class, D-1031; bands and tribes outside the factions, D-1015; 2026-12-23: peoples, monsters and the story's shape from Norse myth, D-916; the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Nornir. Status: living document, version 0.14 (2026-12-24: the attributes, vigor beside mana, D-1037, D-1038; the bärsärk as a class out of the melee base class, D-1031; bands and tribes outside the factions, D-1015; 2026-12-23: peoples, monsters and the story's shape from Norse myth, D-916; the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -117,7 +117,7 @@ Ordinary quests repeat for each adventurer, as in an MMO: every adventurer who p
 
 ## 12. Characters, Classes and Gear
 
-Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history, from plain descriptions to artifacts named after their makers and deeds (P-053). Each hero has one mana bar, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). A character begins in a base class and grows into a class of its own; the bärsärk is one that grows out of the melee base class, fights with two weapons and takes a beast's shape for a short while (P-056, D-1031). Class design, ability systems and itemization each need their own proposal.
+Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history, from plain descriptions to artifacts named after their makers and deeds (P-053). The attributes are nine: strength, constitution, dexterity, quickness, intelligence, piety, empathy, charisma and wisdom. They, the time of a swing and the damage of a blow follow the rules of Dark Age of Camelot (P-057, D-1037). Every hero has vigor, which the styles of melee cost; a hero who casts has one mana bar as well, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). A character begins in a base class and grows into a class of its own; the bärsärk is one that grows out of the melee base class, fights with two weapons and takes a beast's shape for a short while (P-056, D-1031). Class design, ability systems and itemization each need their own proposal.
 
 ## 13. Combat and Tone
 
@@ -206,7 +206,7 @@ The design is in P-027 (`docs/proposals/P-027-living-adventurers.md`); the decis
 
 ## 19. Magic and the Shards
 
-**Mana.** Every hero has one mana bar. Magic never corrupts a character: no madness, no taint (D-200). Corruption belongs to cultures and factions (Section 5).
+**Mana.** Every hero who casts has one mana bar; the styles of melee cost vigor instead (D-1038). Magic never corrupts a character: no madness, no taint (D-200). Corruption belongs to cultures and factions (Section 5).
 
 **Schools.** Each shard defines a school of magic after its aspect: fire, ice, the deep, storm. A school is stronger in a field round its shard that fades with distance but stays strong across most of the shard's home continent (D-202). Where two fields overlap, hybrid schools arise, steam where fire meets the deep and magma where fire meets stone, and the cultures of those borderlands blend (D-203).
 
