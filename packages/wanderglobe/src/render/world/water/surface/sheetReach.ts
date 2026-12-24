@@ -158,21 +158,44 @@ export function openShore(
   const W = n + 2 * border;
   if (ids.length === 0) return new Float32Array(W * W).fill(1);
   const { data } = input.source.segments;
+  // Each channel's reach as a start and a run (m), with its half-width: the loop below is the
+  // sheet's longest, points times channels.
+  const F = 8;
+  const lines = new Float64Array(ids.length * F);
+  ids.forEach((s, l) => {
+    const o = s * RIVER_SEGMENT_FIELDS;
+    let long = 0;
+    for (let c = 0; c < 3; c++) {
+      lines[l * F + c] = data[o + c]! * radius;
+      const run = (lines[l * F + 3 + c] = (data[o + 3 + c]! - data[o + c]!) * radius);
+      long += run * run;
+    }
+    lines[l * F + 6] = 1 / Math.max(long, 1e-9);
+    lines[l * F + 7] = 0.5 * Math.max(data[o + 6]!, data[o + 7]!);
+  });
   // One step round the tile, too, so that tiles agree along their edges.
   const m = n / SHORE_STEP + 3;
-  const share = new Float64Array(m * m).fill(1);
+  const share = new Float64Array(m * m);
   const d = new Vec3d();
+  const at = (x: number) => (x - 1) * SHORE_STEP - 0.5;
   for (let b = 0, c = 0; b < m; b++)
     for (let a = 0; a < m; a++, c++) {
-      const at = (x: number) => (x - 1) * SHORE_STEP - 0.5;
-      cellDirection(k, n, at(a), at(b), d);
-      for (const s of ids) {
-        const o = s * RIVER_SEGMENT_FIELDS;
-        const half = 0.5 * Math.max(data[o + 6]!, data[o + 7]!);
-        const past = segmentDistance(data, s, d, radius) - half;
-        const t = Math.min(1, Math.max(0, (past - 8 - 0.4 * half) / (10 + 0.8 * half)));
-        share[c] = Math.min(share[c]!, t * t * (3 - 2 * t));
+      cellDirection(k, n, at(a), at(b), d).scale(radius);
+      let least = 1;
+      for (let l = 0; l < lines.length; l += F) {
+        const x = d.x - lines[l]!;
+        const y = d.y - lines[l + 1]!;
+        const z = d.z - lines[l + 2]!;
+        const ex = lines[l + 3]!;
+        const ey = lines[l + 4]!;
+        const ez = lines[l + 5]!;
+        const t = Math.min(1, Math.max(0, (x * ex + y * ey + z * ez) * lines[l + 6]!));
+        const half = lines[l + 7]!;
+        const past = Math.sqrt((x - t * ex) ** 2 + (y - t * ey) ** 2 + (z - t * ez) ** 2) - half;
+        least = Math.min(least, (past - 8 - 0.4 * half) / (10 + 0.8 * half));
       }
+      least = Math.max(0, least);
+      share[c] = least * least * (3 - 2 * least);
     }
   const out = new Float32Array(W * W);
   for (let j = 0, q = 0; j < W; j++)
