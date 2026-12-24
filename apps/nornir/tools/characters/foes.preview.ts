@@ -15,13 +15,15 @@
  *   bärsärkar in their shape.
  * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and near its face;
  *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the
- *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `draug`: dormant,
+ *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `hamnfight`: one of
+ *   each of `PEOPLE` (vatte,human,troll) from calm to spent, with the claws of its critical hits
+ *   (WP-2.166) as the page has them; `draug`: dormant,
  *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
- * shapefall,draug,night,fall,troll,bjara for some (all by default); W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
+ * shapefall,hamnfight,draug,night,fall,troll,bjara for some (all by default); PEOPLE= whose; W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -48,6 +50,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { CharacterFigure } from '../../src/app/character/figure';
 import { sceneSurface } from '../../src/app/character/material';
 import { BlockyWolf } from '../../src/app/proving/blockyWolf';
+import { FightTraces } from '../../src/app/proving/fightTraces';
 import { FoeFigure } from '../../src/app/proving/foeFigure';
 import type { ShapeTwin } from '../../src/app/proving/shapeTwin';
 import { GltfWolf, loadWolfModel, WOLF_MODEL_PATH } from '../../src/app/proving/gltfWolf';
@@ -164,6 +167,7 @@ it('draws the first foes', async () => {
     combat.sight = provingSight(ground, obstacles);
     combat.add(combat.playerSpec());
     const wolves = new ProvingWolves(ground, combat, { seed: SEED, attempt: 1, obstacles }, wolf);
+    const traces = new FightTraces(combat);
     const foes = new ProvingFoes(ground, combat, {
       seed: SEED,
       attempt: 1,
@@ -171,8 +175,10 @@ it('draws the first foes', async () => {
       floorAt: provingFloor(ground, obstacles),
       assets: () => Promise.resolve(assets),
       surface,
+      trace: traces.actor,
     });
-    scene.add(wolves.group, foes.group);
+    traces.drawn.push(foes.feetOf, wolves.feetOf);
+    scene.add(wolves.group, foes.group, traces.traces.group);
     const me = defaultPlayer();
     const hero = new CharacterFigure(assets, surface(assets), me);
     await hero.ready;
@@ -215,9 +221,12 @@ it('draws the first foes', async () => {
         combat.step(DT);
         const ev = [...extra, ...combat.drain()];
         page.events = ev;
+        traces.frame(DT, ev);
         wolves.frame(DT, ev);
         foes.frame(DT, ev);
         hero.update(DT, { distance: 0, visible: true });
+        // What is in the air is laid at every frame, drawn or not.
+        traces.place(feet);
       },
       run(seconds: number) {
         for (let k = 0; k < Math.round(seconds / DT); k++) page.tick();
@@ -281,6 +290,7 @@ it('draws the first foes', async () => {
         placeCameraRelative(hero.object, feet, eye);
         wolves.place(eye);
         foes.place(eye);
+        traces.place(eye);
         camera.fov = v.fov ?? 38;
         camera.updateProjectionMatrix();
         camera.position.set(0, 0, 0);
@@ -310,6 +320,7 @@ it('draws the first foes', async () => {
         foes.clear();
         wolves.clear();
         scene.remove(wolves.group, foes.group);
+        traces.traces.dispose();
         hero.dispose();
       },
     };
@@ -749,6 +760,68 @@ it('draws the first foes', async () => {
       }
       await write('shape-fall', tiles, notes, 6);
       p.close();
+    },
+
+    async hamnfight() {
+      for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
+        const p = await open(-78, -7, 0);
+        p.foes.spawnAt('barsark', -78, 5, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const view = p.foes.entries.get(f.id)!.view as FoeFigure;
+        const twin = await p.shaped(f);
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        // The two of them from the side, whoever is the taller.
+        const snap = async (what: string) => {
+          const tall = Math.max(1.9, 1.15 * f.appearance!.height);
+          const y = (p.at(f).y - 7) / 2;
+          const far = 2.1 + 2 * tall;
+          tiles.push(
+            await p.shoot({
+              eye: [-78 + far, y - 0.25 * far, 0.75 * tall + 0.4],
+              at: [-78, y, 0.52 * tall],
+              fov: 34,
+            }),
+          );
+          notes.push(`${what}: ${says(p, f)}, ${twin.figure.animator.state.actionClip ?? '-'}`);
+        };
+        const mine = (type: CombatEvent['type']) => () =>
+          p.events.some((e) => e.type === type && 'id' in e && e.id === f.id);
+        const into = async (from: number, at: number, what: string) => {
+          p.until(what, () => p.foes.rules.time - from >= at - 1e-6, 40);
+          await snap(what);
+        };
+        p.until('the chase', () => f.state === 'chase', 6);
+        p.until('close by', () => p.at(f).y < -3, 9);
+        await snap('calm, coming');
+        p.until('a hit', mine('hit'));
+        p.run(0.05);
+        await snap('a plain blow has landed, calm');
+        p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('the roar', () => f.mood === 'rouse', 6);
+        const roar = f.moodSince;
+        for (const at of [0.4, 0.8, 0.95, 1.15]) await into(roar, at, `the roar, ${at} s in`);
+        p.until('the rage', () => f.mood === 'rage', 3);
+        for (const strikes of ['one', 'both']) {
+          p.until(`a hit with ${strikes}`, () => {
+            const both = twin.figure.animator.blow?.markers.strikes === 'both';
+            return mine('hit')() && both === (strikes === 'both');
+          });
+          const hit = p.events.find((e) => e.type === 'hit' && e.id === f.id);
+          const what = `critical ${hit?.type === 'hit' ? hit.amount : ''}, ${strikes}`;
+          const since = p.foes.rules.time;
+          for (const at of strikes === 'one' ? [0.05, 0.12] : [0.05, 0.12, 0.22])
+            await into(since, at, `${what}, ${at} s after`);
+        }
+        p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 4);
+        await into(f.moodSince, 0.5, 'spent, 0.5 s in');
+        p.run(0.8);
+        await snap('spent, itself again');
+        if (view.twin!.beast) throw new Error('it is a bear still');
+        await write(`hamnfight-${people}`, tiles, notes, 7);
+        p.close();
+      }
     },
 
     async rage() {
