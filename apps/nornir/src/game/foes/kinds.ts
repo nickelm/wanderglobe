@@ -5,9 +5,9 @@
  * P-054's table (section 3); what a player can learn about it are the rules its package built.
  * The individuals (which draug, whose farm) are generated.
  *
- * The ids are plain letters. The six here are the first zone's: the varg and the jättevarg, whose
- * rules are the wolves' (`../wolves`), and the bärsärk, the draug, the bjära and the rövare,
- * whose rules are `Foes` (`foes.ts`).
+ * The ids are plain letters. The seven here are the first zone's: the varg and the jättevarg, whose
+ * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the draug, the bjära and the
+ * rövare, whose rules are `Foes` (`foes.ts`).
  *
  * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
  * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
@@ -37,7 +37,15 @@ export interface KindLore {
   text: string;
 }
 
-export const FOE_KIND_IDS = ['varg', 'jattevarg', 'barsark', 'draug', 'bjara', 'rovare'] as const;
+export const FOE_KIND_IDS = [
+  'varg',
+  'jattevarg',
+  'barsark',
+  'ulvhedin',
+  'draug',
+  'bjara',
+  'rovare',
+] as const;
 export type FoeKindId = (typeof FOE_KIND_IDS)[number];
 
 export interface FoeKind {
@@ -129,6 +137,36 @@ export const FOE_KINDS: readonly FoeKind[] = [
       {
         id: 'shape',
         text: 'It rages as a bear of its own height, for half a minute, and not again for five.',
+      },
+      { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
+    ],
+  },
+  {
+    // The bärsärk of the wolf's shape (P-056): it is met where a bärsärk is.
+    id: 'ulvhedin',
+    name: utrum('ulvhedin', 'ulvhednar', 'ulvhedinen', 'ulvhednarna'),
+    being: 'people',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    mixed: true,
+    body: 'humanoid',
+    lands: ['roads', 'camps', 'border forts'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'hide',
+        text: 'An ulvhedin wears a gray or a black hide and fights with a sword, never with an axe.',
+      },
+      {
+        id: 'rouse',
+        text: 'One that howls is about to rage, and until then it shrugs off half of every blow.',
+      },
+      {
+        id: 'shape',
+        text: 'It rages as a wolf of its own height, for half a minute, and not again for five.',
+      },
+      {
+        id: 'rage',
+        text: 'Its blows come twice as fast then, no heavier, and each shows as long before it lands.',
       },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],

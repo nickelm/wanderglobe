@@ -395,7 +395,7 @@ describe('bärsärk: spent, and calm again', () => {
 
   it('takes its shape for 30 s, and again no sooner than 300 s after it took it', () => {
     // Niklas's figures (D-1029); all else in the rage is ours.
-    expect(RAGE.shape).toEqual({ lasts: 30, every: 300, critical: 1.5 });
+    expect(RAGE.shape).toEqual({ lasts: 30, every: 300 });
     const { a, f, keepUp } = fight();
     // Kept at half: under 60% throughout, over the 25% at which it would flee.
     a.combat.hurt(f.id, 0.5 * ROW.health, 'player');

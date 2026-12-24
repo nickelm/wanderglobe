@@ -18,6 +18,7 @@
  * | bärsärk, alv     | 185    | 11 to 14 | 1.6 s | 0.4 s   | 2.2 m | 8.6 m/s |
  * | bärsärk, vätte   | 80     | 6 to 8   | 1.8 s | 0.45 s  | 1.4 m | 7.1 m/s |
  * | bärsärk, troll   | 380    | 32 to 41 | 3.0 s | 0.8 s   | 2.6 m | 6.0 m/s |
+ * | ulvhedin         | the bärsärk's of its people, with 1.05 times the health: 225, 370, 195, 85, 400 |
  * | draug            | 260    | 34 to 42 | 3.4 s | 1.0 s   | 2.4 m | 3.2 m/s |
  * | bjära            | 18     | 3 to 5   | 1.5 s | 0.4 s   | 0.6 m | 7.5 m/s |
  *
@@ -163,8 +164,107 @@ export type FoeVariant =
   | 'barsark.alv'
   | 'barsark.vatte'
   | 'barsark.troll'
+  | 'ulvhedin'
+  | 'ulvhedin.dvarg'
+  | 'ulvhedin.alv'
+  | 'ulvhedin.vatte'
+  | 'ulvhedin.troll'
   | 'draug'
   | 'bjara';
+
+/** The bärsärkar, a row a people. */
+const BARSARKAR = {
+  /**
+   * A raging människa with a weapon in each hand; its roar, rage and spent are `rage` below. Its
+   * health leaves it some rage to show: a player who keeps striking fells it 4.2 s into it.
+   */
+  barsark: {
+    ...TWO_LEGGED,
+    health: 215,
+    swing: { interval: 2.2, damage: [15, 19], windup: 0.5, arc: 120 * DEG, reach: 1.8 },
+    group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
+    gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
+  },
+  /**
+   * The bärsärkar of the other peoples (D-1029): each is to its people's rövare what the
+   * människa is to hers, with 1.95 times the health and a point or two more to a blow, in
+   * leather with a weapon in each hand. How it moves, reaches and turns is its people's. The
+   * troll alone has less health than that: see its row.
+   */
+  'barsark.dvarg': {
+    ...TWO_LEGGED,
+    health: 350,
+    swing: { interval: 2.8, damage: [21, 25], windup: 0.7, arc: 120 * DEG, reach: 1.7 },
+    group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
+    speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
+    accel: 7,
+    turnRate: 5,
+    body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
+    flee: { below: 0, for: 0, far: 0 },
+    gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
+  },
+  'barsark.alv': {
+    ...TWO_LEGGED,
+    health: 185,
+    swing: { interval: 1.6, damage: [11, 14], windup: 0.4, arc: 120 * DEG, reach: 2.2 },
+    group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
+    aggro: { day: 20, night: 26, every: 0.2 },
+    speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
+    accel: 14,
+    turnRate: 11,
+    body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
+    flee: { below: 0.4, for: 4, far: 12 },
+    gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
+  },
+  'barsark.vatte': {
+    ...TWO_LEGGED,
+    health: 80,
+    swing: { interval: 1.8, damage: [6, 8], windup: 0.45, arc: 120 * DEG, reach: 1.4 },
+    group: { min: 1, max: 4, usual: 2, home: 8, assist: 20 },
+    speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
+    accel: 12,
+    turnRate: 10,
+    body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
+    flee: { below: 0.4, for: 8, far: 20 },
+    gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.6 },
+  },
+  /**
+   * By the others' rule it would have 545 health, and whoever stands before it would lose every
+   * time: its critical hits are 48 to 62, one every 2 s. With 380 one who stands wins about half
+   * of the fights and is all but dead after them, and one who steps out of its blows, which
+   * show for 0.8 s in the rage too, is not touched.
+   */
+  'barsark.troll': {
+    ...TWO_LEGGED,
+    health: 380,
+    swing: { interval: 3, damage: [32, 41], windup: 0.8, arc: 120 * DEG, reach: 2.6 },
+    group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
+    speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
+    accel: 6,
+    turnRate: 2,
+    slot: STAYS,
+    body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
+    flee: { below: 0, for: 0, far: 0 },
+    gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.5 },
+  },
+} satisfies Partial<Record<FoeVariant, FoeNumbers>>;
+
+/**
+ * An ulvhedin's health against a bärsärk's of its people. At the same health a player who stands
+ * and strikes beats a troll of the wolf in four fights of five, and one of the bear in about half;
+ * with a twentieth more, all five are about as hard as their bärsärkar (D-1036).
+ */
+const ULVHEDIN_HEALTH = 1.05;
+
+/**
+ * The ulvhednar (WP-2.169), by one rule from the bärsärkar: each is its people's bärsärk, blow,
+ * pace, reach and all, with `ULVHEDIN_HEALTH` times the health, to the nearest 5. What else sets
+ * them apart is their shapes' gifts (`SHAPE_GIFTS`).
+ */
+const ulvhedin = (barsark: FoeNumbers): FoeNumbers => ({
+  ...barsark,
+  health: 5 * Math.round((barsark.health * ULVHEDIN_HEALTH) / 5),
+});
 
 export const FOES = {
   /** The rules' fixed step (s), the wolves'. */
@@ -212,8 +312,9 @@ export const FOES = {
       gear: { weapon: 'oneHanded', type: 'sword', offHand: 'none', weight: 'leather', wear: 0.2 },
     },
     /**
-     * A vätte who robs: weak alone, in worn-out leather with a knife, so there are four or five to a band, and they
-     * stand all round whom they rob. Its speeds are the människa's by the vätte's gait (0.95).
+     * A vätte who robs: weak alone, in worn-out leather with a knife, so there are four or five to
+     * a band, and they stand all round whom they rob. Its speeds are the människa's by the vätte's
+     * gait (0.95).
      */
     'rovare.vatte': {
       ...TWO_LEGGED,
@@ -246,79 +347,12 @@ export const FOES = {
       flee: { below: 0, for: 0, far: 0 },
       gear: { weapon: 'twoHanded', type: 'maul', offHand: 'none', weight: 'leather', wear: 0.6 },
     },
-    /**
-     * A raging människa with a weapon in each hand; its roar, rage and spent are `rage` below. Its
-     * health leaves it some rage to show: a player who keeps striking fells it 4.2 s into it.
-     */
-    barsark: {
-      ...TWO_LEGGED,
-      health: 215,
-      swing: { interval: 2.2, damage: [15, 19], windup: 0.5, arc: 120 * DEG, reach: 1.8 },
-      group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
-    },
-    /**
-     * The bärsärkar of the other peoples (D-1029): each is to its people's rövare what the
-     * människa is to hers, with 1.95 times the health and a point or two more to a blow, in
-     * leather with a weapon in each hand. How it moves, reaches and turns is its people's. The
-     * troll alone has less health than that: see its row.
-     */
-    'barsark.dvarg': {
-      ...TWO_LEGGED,
-      health: 350,
-      swing: { interval: 2.8, damage: [21, 25], windup: 0.7, arc: 120 * DEG, reach: 1.7 },
-      group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-      accel: 7,
-      turnRate: 5,
-      body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
-      flee: { below: 0, for: 0, far: 0 },
-      gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
-    },
-    'barsark.alv': {
-      ...TWO_LEGGED,
-      health: 185,
-      swing: { interval: 1.6, damage: [11, 14], windup: 0.4, arc: 120 * DEG, reach: 2.2 },
-      group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      aggro: { day: 20, night: 26, every: 0.2 },
-      speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
-      accel: 14,
-      turnRate: 11,
-      body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
-      flee: { below: 0.4, for: 4, far: 12 },
-      gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
-    },
-    'barsark.vatte': {
-      ...TWO_LEGGED,
-      health: 80,
-      swing: { interval: 1.8, damage: [6, 8], windup: 0.45, arc: 120 * DEG, reach: 1.4 },
-      group: { min: 1, max: 4, usual: 2, home: 8, assist: 20 },
-      speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
-      accel: 12,
-      turnRate: 10,
-      body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
-      flee: { below: 0.4, for: 8, far: 20 },
-      gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.6 },
-    },
-    /**
-     * By the others' rule it would have 545 health, and whoever stands before it would lose every
-     * time: its critical hits are 48 to 62, one every 2 s. With 380 one who stands wins three
-     * fights of five and is all but dead after them, and one who steps out of its blows, which
-     * show for 0.8 s in the rage too, is not touched.
-     */
-    'barsark.troll': {
-      ...TWO_LEGGED,
-      health: 380,
-      swing: { interval: 3, damage: [32, 41], windup: 0.8, arc: 120 * DEG, reach: 2.6 },
-      group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-      accel: 6,
-      turnRate: 2,
-      slot: STAYS,
-      body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
-      flee: { below: 0, for: 0, far: 0 },
-      gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.5 },
-    },
+    ...BARSARKAR,
+    ulvhedin: ulvhedin(BARSARKAR.barsark),
+    'ulvhedin.dvarg': ulvhedin(BARSARKAR['barsark.dvarg']),
+    'ulvhedin.alv': ulvhedin(BARSARKAR['barsark.alv']),
+    'ulvhedin.vatte': ulvhedin(BARSARKAR['barsark.vatte']),
+    'ulvhedin.troll': ulvhedin(BARSARKAR['barsark.troll']),
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
       ...TWO_LEGGED,
@@ -351,12 +385,12 @@ export const FOES = {
     },
   } satisfies Record<FoeVariant, FoeNumbers>,
   /**
-   * The bärsärk's rage: at `below` of its health or less, or `after` s into a fight, it roars
-   * for `rouse` s (the telegraph), taking `guard` of every blow meanwhile (it does not feel the
-   * half of them). `turn` s into the roar it goes into its shape, a bear's, for as long as the
-   * rule of all shapes has it (`shape`: 30 s, at most once in 300, every hit critical), and rages
-   * in it (faster, striking more often, hurt more easily, never fleeing). Then it is a person
-   * again, and spent for `spent.for` s.
+   * The bärsärk's rage and the ulvhedin's: at `below` of its health or less, or `after` s into a
+   * fight, it roars for `rouse` s (the telegraph), taking `guard` of every blow meanwhile (it does
+   * not feel the half of them). `turn` s into the roar it goes into its shape, a bear's or a
+   * wolf's, for as long as the rule of all shapes has it (`shape`: 30 s, at most once in 300) and
+   * with that shape's gift (`SHAPE_GIFTS`), and rages in it (faster, striking more often, hurt more
+   * easily, never fleeing). Then it is a person again, and spent for `spent.for` s.
    */
   rage: {
     below: 0.6,

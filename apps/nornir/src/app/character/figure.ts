@@ -63,6 +63,8 @@ export interface FigureOptions {
   moves?: string;
   /** The shape it is in (`shapes.ts`), and the coat it has there; null for its own. */
   shape?: FigureShape | null;
+  /** The leather that a people's own hide, the troll's kilt, is dyed; null for its own color. */
+  kilt?: string | null;
 }
 
 export type FigureEvent =
@@ -584,7 +586,13 @@ export class CharacterFigure {
 
   private planOf({ look, gear }: Wish): CharacterPlan {
     const { wardrobe, files } = this.assets;
-    return wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
+    return wardrobe.plan(
+      look,
+      bodyById(look.people)!,
+      gear,
+      files.lacks,
+      this.options.kilt ?? null,
+    );
   }
 
   private renew(): Promise<void> {

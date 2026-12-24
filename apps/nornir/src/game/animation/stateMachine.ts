@@ -378,9 +378,10 @@ export interface AnimatorState {
 export interface Carriage {
   /**
    * Turns the pose's bones: the trunk, head and legs by `body`, the arms by `arms` of the way
-   * (0 to 1). The animator keeps the feet as far off the ground as they were.
+   * (0 to 1), and by `cry` what it does besides while it roars. The animator keeps the feet as far
+   * off the ground as they were.
    */
-  lay(pose: Pose, body: number, arms: number): void;
+  lay(pose: Pose, body: number, arms: number, cry?: number): void;
 }
 
 export interface AnimatorOptions {
@@ -485,6 +486,7 @@ const SPRINGS = [
   'exertion',
   'carried',
   'armsCarried',
+  'cry',
   'seated',
 ] as const;
 
@@ -578,6 +580,8 @@ export class CharacterAnimator {
   private readonly exertion = new Spring();
   private readonly carried = new Spring(1);
   private readonly armsCarried = new Spring(1);
+  /** How far it is in the cry of a roar, 0 to 1. */
+  private readonly cry = new Spring(0);
   /** The bones from the root to the feet, parents first. */
   private readonly legs: readonly number[];
 
@@ -1553,8 +1557,16 @@ export class CharacterAnimator {
     if (body < 1e-3 && arms < 1e-3) return null;
     for (const b of this.legs) placeBone(rig, pose, proportions, model, b);
     const low = this.lowest();
-    carriage.lay(pose, body, arms);
+    carriage.lay(pose, body, arms, body * clamp(this.cry.to(this.cries() ? 1 : 0, 0.08, dt), 0, 1));
     return low;
+  }
+
+  /** From the end of the breath before a roar until its last fifth, the way back. */
+  private cries(): boolean {
+    const { actionClip: clip, actionTime } = this;
+    if (this.state.action !== 'frenzy' || !clip) return false;
+    const { impact = 0 } = clip.markers;
+    return actionTime > 0.7 * impact && actionTime < 0.8 * clip.duration;
   }
 
   /** How far the lower of the two feet is off flat ground (m); below 0 where it is under it. */

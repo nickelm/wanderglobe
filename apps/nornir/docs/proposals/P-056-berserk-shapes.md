@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: in build order (WP-2.164 to WP-2.166; the class waits for phase 5)
+Status: in build order (WP-2.164 to WP-2.166 done; WP-2.169 the wolf awaits sign-off; WP-2.170 and WP-2.171 the boar and the stag; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)
@@ -54,7 +54,9 @@ Niklas, 2026-12-24:
 - The bärsärk is a class of the player's, out of the melee base class (D-1031).
 - "Love the galt": the boar stands.
 - The words stand: hamn, björnhamn, varghamn, galthamn, ulvhedin.
-- Each shape has one gift: the bear critical hits, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). The stag is in, as our own invention.
+- Every hit of the rage is a critical one, whichever the shape (D-1040), and each shape has one gift beside it: the bear a heavier blow, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). The stag is in, as our own invention.
 - The weapons are brandished to the sky as the shape is taken, for the eye alone.
 
-**Open:** the order after the bear (recommended: wolf, boar, stag), and whether a character keeps one hamn for good (recommended: yes; P-003).
+- The order after the bear is wolf, boar, stag; and a hamn is a path the player chooses and may change by a respec (D-1035).
+
+**Open** for P-003: at which level the path is chosen, and what a respec costs and where it is done.

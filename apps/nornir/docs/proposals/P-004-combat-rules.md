@@ -27,3 +27,5 @@ Start from the reference games' rules (facing cone, 1.5 s global cooldown, range
 ## Decision
 
 2026-11-26, Niklas: in the manner of World of Warcraft, with a global cooldown and ability cooldowns. Decision log D-054.
+
+2026-12-24, Niklas: swing speed, attributes and damage follow Dark Age of Camelot. Decision log D-1037; P-057 asks whether a style goes with the swing in place of the global cooldown.

@@ -9,7 +9,7 @@
  * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
  * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
- *   the bärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
+ *   the bärsärkar, the ulvhednar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
  *   bärsärkar in their shape.
@@ -19,14 +19,18 @@
  *   each of `PEOPLE` (vatte,human,troll) from calm to spent, with the claws of its critical hits
  *   (WP-2.166) as the page has them; `brandish`: the same of `PEOPLE`, the roar and the weapons
  *   thrust up as the shape is taken, at the times of `AT` (s into the roar), near and as from 5 m;
- *   `draug`: dormant,
+ *   `blows`: three blows in a row of the rage of each of `PEOPLE`, `STEP` s (0.05) between two
+ *   tiles; `beside`: a bärsärk and an ulvhedin of each of `PEOPLE` beside the människa, calm and in
+ *   their shapes, from 4 m and from 30 m; `draug`: dormant,
  *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
- * shapefall,hamnfight,brandish,draug,night,fall,troll,bjara for some (all by default); PEOPLE= whose; W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
- * the stand-in wolf; DRAFT=1 the shapes that `beasts.preview.ts` made last.
+ * shapefall,hamnfight,brandish,blows,beside,draug,night,fall,troll,bjara for some (all by default);
+ * PEOPLE= whose; KIND=ulvhedin the shots of a rage of one that goes into the wolf; W and H a tile's
+ * size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky the
+ * stand-in wolf; DRAFT=1 the shapes that `beasts.preview.ts` made last.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -85,6 +89,10 @@ const env = process.env;
 const OUT = env.OUT ?? join(import.meta.dirname, '../out/foes');
 const W = Number(env.W ?? 520);
 const H = Number(env.H ?? 520);
+/** Who rages: the bärsärk, or with `KIND=ulvhedin` the one that goes into the wolf. */
+const RAGES = env.KIND === 'ulvhedin' ? 'ulvhedin' : 'barsark';
+/** What the pictures of a rage are called: the bärsärk's as they were. */
+const OF = RAGES === 'barsark' ? '' : `${RAGES}-`;
 const DT = 1 / 60;
 const SEED = 1983;
 const PLAYER = 'player';
@@ -371,7 +379,7 @@ it('draws the first foes', async () => {
   /** A fight of one that goes into its shape and out of it, `near` or `far` from the eye. */
   const shapes = async (name: string) => {
     const p = await open(-78, -7, 0);
-    p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
+    p.foes.spawnAt(RAGES, -78, 5, { count: 1, people: 'human' });
     await p.dressed();
     const f = p.foes.rules.all[0];
     const view = p.foes.entries.get(f.id)!.view as FoeFigure;
@@ -386,8 +394,8 @@ it('draws the first foes', async () => {
           : { eye: [-50, y - 12, 2.4], at: [-78, y, 1.3], fov: 14 };
       tiles.push(await p.shoot(from));
       const t = view.twin!;
-      const bear = `bear ${(100 * t.blend).toFixed(0)}%, ${t.figure.animator.state.actionClip ?? '-'}`;
-      notes.push(`${what}: ${says(p, f)}; ${bear}, reach from ${f.capsule.radius} m`);
+      const beast = `${f.hamn!.id} ${(100 * t.blend).toFixed(0)}%, ${t.figure.animator.state.actionClip ?? '-'}`;
+      notes.push(`${what}: ${says(p, f)}; ${beast}, reach from ${f.capsule.radius} m`);
     };
     const windup = () =>
       p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id));
@@ -420,7 +428,7 @@ it('draws the first foes', async () => {
       p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
       await snap(`spent, ${at} s in`);
     }
-    await write(`shape-${name}`, tiles, notes, 6);
+    await write(`${OF}shape-${name}`, tiles, notes, 6);
     p.close();
   };
 
@@ -433,6 +441,7 @@ it('draws the first foes', async () => {
         ['vatte', { kind: 'rovare', people: 'vatte', count: 1 }],
         ['troll', { kind: 'rovare', people: 'troll', count: 1 }],
         ['barsark', { kind: 'barsark', people: 'human', count: 1 }],
+        ['ulvhedin', { kind: 'ulvhedin', people: 'human', count: 1 }],
         ['draug', { kind: 'draug', count: 1 }],
         ['bjara', { kind: 'bjara', count: 1 }],
         ['jattevarg', { kind: 'jattevarg', count: 2 }],
@@ -525,6 +534,7 @@ it('draws the first foes', async () => {
         ['vatte', { kind: 'rovare', people: 'vatte' }],
         ['draug', { kind: 'draug' }],
         ['barsark', { kind: 'barsark' }],
+        ['ulvhedin', { kind: 'ulvhedin' }],
         ['rovare', { kind: 'rovare' }],
         ['troll', { kind: 'rovare', people: 'troll' }],
       ] as const) {
@@ -738,7 +748,7 @@ it('draws the first foes', async () => {
     async shapefall() {
       // Struck down in its rage: out of the shape as it falls.
       const p = await open(-78, -7, 0);
-      p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
+      p.foes.spawnAt(RAGES, -78, 5, { count: 1, people: 'human' });
       await p.dressed();
       const f = p.foes.rules.all[0];
       const view = p.foes.entries.get(f.id)!.view as FoeFigure;
@@ -760,14 +770,14 @@ it('draws the first foes', async () => {
         p.until(`${at} s after`, () => p.foes.rules.time - f.diedAt >= at - 1e-6 || view.done, 5);
         await snap(`${at} s after the blow`);
       }
-      await write('shape-fall', tiles, notes, 6);
+      await write(`${OF}shape-fall`, tiles, notes, 6);
       p.close();
     },
 
     async hamnfight() {
       for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
         const p = await open(-78, -7, 0);
-        p.foes.spawnAt('barsark', -78, 5, { count: 1, people });
+        p.foes.spawnAt(RAGES, -78, 5, { count: 1, people });
         await p.dressed();
         const f = p.foes.rules.all[0];
         const view = p.foes.entries.get(f.id)!.view as FoeFigure;
@@ -811,7 +821,8 @@ it('draws the first foes', async () => {
             return mine('hit')() && both === (strikes === 'both');
           });
           const hit = p.events.find((e) => e.type === 'hit' && e.id === f.id);
-          const what = `critical ${hit?.type === 'hit' ? hit.amount : ''}, ${strikes}`;
+          const told = hit?.type === 'hit' ? `${hit.critical ? 'critical ' : ''}${hit.amount}` : '';
+          const what = `${told}, ${strikes}`;
           const since = p.foes.rules.time;
           for (const at of strikes === 'one' ? [0.05, 0.12] : [0.05, 0.12, 0.22])
             await into(since, at, `${what}, ${at} s after`);
@@ -820,8 +831,8 @@ it('draws the first foes', async () => {
         await into(f.moodSince, 0.5, 'spent, 0.5 s in');
         p.run(0.8);
         await snap('spent, itself again');
-        if (view.twin!.beast) throw new Error('it is a bear still');
-        await write(`hamnfight-${people}`, tiles, notes, 7);
+        if (view.twin!.beast) throw new Error('it is a beast still');
+        await write(`${OF}hamnfight-${people}`, tiles, notes, 7);
         p.close();
       }
     },
@@ -829,7 +840,7 @@ it('draws the first foes', async () => {
     async brandish() {
       for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
         const p = await open(-78, -7, 0);
-        p.foes.spawnAt('barsark', -78, 5, { count: 1, people });
+        p.foes.spawnAt(RAGES, -78, 5, { count: 1, people });
         await p.dressed();
         const f = p.foes.rules.all[0];
         const twin = await p.shaped(f);
@@ -848,8 +859,8 @@ it('draws the first foes', async () => {
           near.push(await p.shoot(from(1 + 2.1 * tall, 40)));
           far.push(await p.shoot(from(Math.max(5, 2.6 * tall), 60)));
           const { actionClip, actionTime } = twin.figure.animator.state;
-          const bear = `bear ${(100 * twin.blend).toFixed(0)}%, ${actionClip ?? '-'}`;
-          notes.push(`${what}: ${says(p, f)}; ${bear} at ${actionTime.toFixed(2)} s`);
+          const beast = `${f.hamn!.id} ${(100 * twin.blend).toFixed(0)}%, ${actionClip ?? '-'}`;
+          notes.push(`${what}: ${says(p, f)}; ${beast} at ${actionTime.toFixed(2)} s`);
         };
         p.until('the chase', () => f.state === 'chase', 6);
         p.until('close by', () => p.at(f).y < -3, 9);
@@ -864,15 +875,128 @@ it('draws the first foes', async () => {
           await snap(`${t} s into the roar`);
         }
         const wide = Number(env.WIDE ?? 8);
-        await write(`brandish-${people}`, near, notes, wide);
-        await write(`brandish-${people}-5m`, far, notes, wide);
+        await write(`${OF}brandish-${people}`, near, notes, wide);
+        await write(`${OF}brandish-${people}-5m`, far, notes, wide);
         p.close();
+      }
+    },
+
+    async blows() {
+      // Three blows in a row of its rage, a twentieth of a second at a time.
+      for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
+        const p = await open(-78, -7, 0);
+        p.foes.spawnAt(RAGES, -78, 5, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const twin = await p.shaped(f);
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        p.until('the chase', () => f.state === 'chase', 6);
+        p.until('close by', () => p.at(f).y < -3, 9);
+        p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('the rage', () => f.mood === 'rage', 9);
+        p.run(1.5);
+        const winds = () => p.events.some((e) => e.type === 'windup' && e.id === f.id);
+        p.until('a wind-up', winds);
+        const tall = Math.max(1.9, 1.15 * f.appearance!.height);
+        const y = (p.at(f).y - 7) / 2;
+        const far = 2.1 + 2 * tall;
+        const from = p.foes.rules.time;
+        const step = Number(env.STEP ?? 0.05);
+        let begun = 0;
+        for (let k = 0; ; k++) {
+          const what: string[] = [];
+          while (p.foes.rules.time - from < k * step - 1e-6) {
+            p.tick();
+            for (const e of p.events)
+              if ('id' in e && e.id === f.id && (e.type === 'hit' || e.type === 'windup')) {
+                what.push(e.type);
+                if (e.type === 'windup') begun++;
+              }
+          }
+          // Until the fourth begins.
+          if (begun >= 3 || k > 70) break;
+          tiles.push(
+            await p.shoot({
+              eye: [-78 + far, y - 0.25 * far, 0.75 * tall + 0.4],
+              at: [-78, y + 0.12 * tall, 0.52 * tall],
+              fov: 36,
+            }),
+          );
+          const { actionClip, actionTime } = twin.figure.animator.state;
+          notes.push(
+            `${(k * step).toFixed(2)} s: ${actionClip ?? '-'} ${actionTime.toFixed(2)} ${what.join(', ')}`,
+          );
+        }
+        await write(`${OF}blows-${people}`, tiles, notes, Number(env.WIDE ?? 9));
+        p.close();
+      }
+    },
+
+    async beside() {
+      // A bärsärk and an ulvhedin of each of `PEOPLE` side by side, beside the människa.
+      const [x0, y0] = [-70, -66];
+      const peoples = (env.PEOPLE ?? 'vatte,human,troll').split(',');
+      /** As a screen of 1080 lines shows it with the page’s lens of 50 degrees. */
+      const lens = 2 * Math.atan((H / 1080) * Math.tan(25 * DEG)) * (180 / Math.PI);
+      const pair = async (name: string, who: readonly string[], shaped: boolean) => {
+        const gaps = who.map((q) => (q === 'troll' ? 2 : q === 'vatte' ? 0.85 : 1.2));
+        const wide = 1.2 + gaps.reduce((a, b) => a + 2 * b, 0);
+        let x = x0 - wide / 2;
+        const p = await open(x, y0, 180);
+        x += 1.2;
+        p.foes.rules.quiet(1e6);
+        const at: number[] = [];
+        who.forEach((people, i) => {
+          for (const kind of ['barsark', 'ulvhedin']) {
+            p.foes.spawnAt(kind as FoeAsk['kind'], x, y0, { count: 1, people });
+            at.push(x);
+            x += gaps[i];
+          }
+        });
+        await p.dressed();
+        const { all } = p.foes.rules;
+        for (const f of all) await p.shaped(f);
+        if (shaped) for (const f of all) p.foes.rules.setShape(f, f.hamn);
+        p.run(1.6);
+        const tall = Math.max(...all.map((f) => f.appearance!.height), 1.8);
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        const face = async (deg: number, far: number, fov: number, what: string) => {
+          all.forEach((f, i) => {
+            f.controller.place(ground.direction(at[i], y0), deg * DEG);
+            f.controller.body.settle();
+          });
+          p.run(0.1);
+          const mid = x0 - 0.3;
+          tiles.push(
+            await p.shoot({
+              eye: [mid, y0 - far, 1.75],
+              at: [mid, y0, 0.5 * tall],
+              fov,
+              shadow: 9,
+            }),
+          );
+          notes.push(`${what}: ${all.map((f) => `${f.variant} ${f.hamn!.fur}`).join(', ')}`);
+        };
+        const near = 4;
+        const fit = (2 * Math.atan(Math.max((wide / 2 / near) * (H / W), tall / 1.7 / near))) / DEG;
+        await face(180, near, Math.min(75, fit), `${near} m, from before`);
+        await face(115, near, Math.min(75, fit), `${near} m, from the side`);
+        await face(180, 30, lens, '30 m, as on a screen of 1080 lines');
+        await face(115, 30, lens, '30 m, from the side');
+        await write(`beside-${name}`, tiles, notes, 2);
+        p.close();
+      };
+      for (const q of peoples) {
+        await pair(`calm-${q}`, [q], false);
+        await pair(`shapes-${q}`, [q], true);
       }
     },
 
     async rage() {
       const p = await open(-78, -7, 0);
-      p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
+      p.foes.spawnAt(RAGES, -78, 5, { count: 1, people: 'human' });
       await p.dressed();
       const f = p.foes.rules.all[0];
       await p.shaped(f);
@@ -915,8 +1039,8 @@ it('draws the first foes', async () => {
       p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 2);
       p.run(1);
       await snap('spent');
-      await write('barsark-rage', tiles, notes, 4);
-      await write('barsark-rage-near', near, notes, 4);
+      await write(`${RAGES}-rage`, tiles, notes, 4);
+      await write(`${RAGES}-rage-near`, near, notes, 4);
       p.close();
     },
 

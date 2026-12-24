@@ -1,33 +1,38 @@
 /**
- * The bärsärk's rage (WP-2.161, P-054; D-1029), an overlay over the foes' base machine
- * (`foes.ts`): a mood over its states, told to the host as it changes, with the numbers of
- * `FOES.rage`.
+ * The rage of those who go into a shape (WP-2.161, P-054; D-1029), the bärsärk's and the
+ * ulvhedin's (WP-2.169), an overlay over the foes' base machine (`foes.ts`): a mood over its
+ * states, told to the host as it changes, with the numbers of `FOES.rage`. The two differ in
+ * their shape alone (`Foe.hamn`), and so in its gift.
  *
  * - **Rouse.** In a fight (chasing, or held below a refuge), once its health is at 60% or less or
- *   the fight has lasted 10 s, and no blow of its own is under way, it stops and roars for 1.6 s:
- *   the telegraph the player sees coming (`telegraph`, `rouse`). It stands, facing its target, and
- *   no blow of its own begins meanwhile; it shrugs off half of every blow it takes (`guard`).
- * - **The shape** (P-056). It is `turn` s into the roar when it goes into its *hamn*, a bear as tall
- *   as itself in a coat of its own (`Foe.hamn`). It lasts 30 s from there, and 300 s pass before it
- *   may be taken again, by the rule of every change of shape (`../combat/shapeClock.ts`). Every hit
- *   it lands in it is a critical one: 1.5 times the blow.
- * - **Rage**, from the end of the roar until the shape is worn out: it moves at 1.25 times its row's
- *   speeds (a människa at 9.4 m/s in the chase: a player's run no longer leaves it behind),
+ *   the fight has lasted 10 s, and no blow of its own is under way, it stops and roars, or howls,
+ *   for 1.6 s: the telegraph the player sees coming (`telegraph`, `rouse`). It stands, facing its
+ *   target, and no blow of its own begins meanwhile; it shrugs off half of every blow it takes
+ *   (`guard`).
+ * - **The shape** (P-056). It is `turn` s into the roar when it goes into its *hamn*, a bear or a
+ *   wolf as tall as itself in a coat of its own (`Foe.hamn`). It lasts 30 s from there, and 300 s
+ *   pass before it may be taken again, by the rule of every change of shape
+ *   (`../combat/shapeClock.ts`), which lays the shape's gift on it too: as a bear every hit it
+ *   lands is a critical one, 1.5 times the blow, and as a wolf it strikes 1.5 times as often, over
+ *   the rage's own haste.
+ * - **Rage**, from the end of the roar until the shape is worn out: it moves at 1.25 times its
+ *   row's speeds (a människa at 9.4 m/s in the chase: a player's run no longer leaves it behind),
  *   strikes 1.5 times as often, takes 1.5 times the damage of every blow, and does not flee.
  * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, strikes at 0.75 of its
  *   usual rate with its usual force, and still takes 1.5 times the damage; it may flee again, as
  *   slowly.
  * - **Calm** again after that, and it fights on as a person: it does not roar again before it may
- *   take the shape again. A bärsärk that goes home or falls is calm, and out of its shape, at once;
+ *   take the shape again. One that goes home or falls is calm, and out of its shape, at once;
  *   it does not have it back any sooner for that.
  *
- * The rage is the fighter's own multipliers (`Fighter.taken`, `haste`, and `critical`, which the
- * shape's clock lays on it) and the foe's pace (`Foe.pace`); the base machine does the rest.
+ * The rage is the fighter's own multipliers (`Fighter.taken` and `haste`; `critical` and `swift`
+ * are the shape's clock's to lay on it and take off) and the foe's pace (`Foe.pace`); the base
+ * machine does the rest.
  */
 import { ShapeClock } from '../combat';
 import type { Foe, FoeOverlay, Foes } from './foes';
 
-/** What the overlay keeps of one bärsärk. */
+/** What the overlay keeps of each. */
 interface Berserk {
   shape: ShapeClock;
 }
@@ -37,7 +42,7 @@ const EPS = 1e-9;
 
 const own = (f: Foe): Berserk => f.own as Berserk;
 
-/** Stands and faces its target: the step of a bärsärk that roars. */
+/** Stands and faces its target: the step of one that roars. */
 function stand(f: Foe, dt: number, foes: Foes): true {
   const t = foes.targetOf(f);
   if (t) foes.face(f, t);
@@ -84,7 +89,8 @@ export const BERSERK: FoeOverlay = {
         return stand(f, dt, foes);
       }
       case 'rouse':
-        if (now - f.moodSince >= r.turn - EPS && own(f).shape.take(now)) foes.setShape(f, f.hamn);
+        if (f.hamn && now - f.moodSince >= r.turn - EPS && own(f).shape.take(now, f.hamn.id))
+          foes.setShape(f, f.hamn);
         if (now - f.moodSince < r.rouse - EPS) return stand(f, dt, foes);
         f.pace = r.speed;
         me.taken = r.taken;

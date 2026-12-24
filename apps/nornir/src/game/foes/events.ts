@@ -24,7 +24,7 @@ export type FoeState =
   | 'watch'
   | 'cornered';
 
-/** A mood over the state, for the kinds that have one: the bärsärk's roar, rage and spent. */
+/** A mood over the state, for the kinds that have one: the bärsärk's and the ulvhedin's. */
 export type FoeMood = 'calm' | 'rouse' | 'rage' | 'spent';
 
 export type FoeEvent =
@@ -47,7 +47,7 @@ export type FoeEvent =
       shape: FigureShape | null;
       from: FigureShape | null;
     }
-  /** Something the player should see coming, `duration` s ahead: the bärsärk's roar, the rise. */
+  /** Something the player should see coming, `duration` s ahead: the roar or the howl, the rise. */
   | { type: 'telegraph'; time: number; id: string; what: 'rouse' | 'rise'; duration: number }
   /** The first of a group to see its target calls the others. */
   | { type: 'shout'; time: number; id: string; target: string }

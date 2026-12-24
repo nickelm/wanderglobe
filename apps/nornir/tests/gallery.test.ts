@@ -352,6 +352,7 @@ describe('the shapes in the address', () => {
       { id: 'bear', fur: undefined },
       { id: 'bear', fur: 'pale' },
     ]);
+    expect(shapesOf('wolf.black')).toEqual([{ id: 'wolf', fur: 'black' }]);
     expect(shapesOf(null)).toEqual([null]);
     expect(shapesOf('dragon')).toEqual([null]);
     for (const c of shapeChoices()) expect(shapesOf(c.id)).not.toContain(null);

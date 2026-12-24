@@ -74,10 +74,12 @@ export function carriageOf(rig: Rig, people: People): Carriage | null {
   const part = (arms: boolean) =>
     layPosture(rig, Object.fromEntries(roles.filter(([r]) => ARMS.has(r) === arms)));
   const [trunk, limbs] = [part(false), part(true)];
+  const cries = people.cry && layPosture(rig, people.cry);
   return {
-    lay(pose, body, arms) {
+    lay(pose, body, arms, cry = 0) {
       addPosture(rig, trunk, pose, body);
       addPosture(rig, limbs, pose, arms);
+      if (cries) addPosture(rig, cries, pose, cry);
     },
   };
 }

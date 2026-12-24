@@ -13,7 +13,7 @@ export type HeadPaint = (p: V3, n: V3, share: (name: string) => number, fur: Spo
 
 export function hide(
   b: BeastBody,
-  head: { at: V3; lie: (p: V3) => V3; paint: HeadPaint },
+  head: { at: V3; lie: (p: V3) => V3; paint: HeadPaint; markings?: HeadPaint },
   ground: Ground,
 ): Painter {
   const reach = b.shoulder[0];
@@ -67,7 +67,8 @@ export function hide(
     g = mix(g, 1, pad);
     height = mix(height, 0.0008 * grain, pad);
 
-    const fur: Spot = { tone, g, b: bare, height };
+    const plain: Spot = { tone, g, b: bare, height };
+    const fur = head.markings ? head.markings(p, n, share, plain) : plain;
     return crown > 0 ? head.paint(p, n, share, fur) : fur;
   };
 }
