@@ -158,7 +158,7 @@ class Gallery {
 
   private write(): void {
     clearTimeout(this.linking);
-    const kept = ['dev', 'seconds', 'shadows', 'cull'].filter((k) => query.has(k));
+    const kept = ['dev', 'seconds', 'shadows', 'cull', 'surface'].filter((k) => query.has(k));
     const own = writeAddress(this.address);
     const rest = kept.map((k) => (query.get(k) ? `${k}=${query.get(k)}` : k));
     history.replaceState(null, '', `?${[own, ...rest].filter(Boolean).join('&')}`);
