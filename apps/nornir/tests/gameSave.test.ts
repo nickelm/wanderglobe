@@ -1,8 +1,8 @@
 /**
  * Saving and loading (WP-2.130, D-712, D-866): the save's versioned `game` field and its
  * sub-records, the migration of format-1 records, formats this build cannot read, the refusal
- * of a save in a fight, the attempt's one slot overwritten at the fall, the autosave's clock and
- * the quiet after a load. The proving ground's session runs here on fake-indexeddb with the
+ * of a save in a fight (the wolves' and the other foes'), the attempt's one slot overwritten at
+ * the fall, the autosave's clock and the quiet after a load. The proving ground's session runs here on fake-indexeddb with the
  * wolves' arena (`wolvesArena.ts`) as its page.
  */
 import 'fake-indexeddb/auto';
@@ -24,7 +24,7 @@ import {
   saveRefusal,
 } from '../src/game/save';
 import type { FightState } from '../src/game/save';
-import { COMBAT } from '../src/game/combat';
+import { Combat, COMBAT } from '../src/game/combat';
 import { defaultAppearance, randomAppearance } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
 import { defaultCharacter, writeCharacter } from '../src/game/character/record';
@@ -437,6 +437,34 @@ describe("the attempt's slot", () => {
 });
 
 describe("the autosave's clock", () => {
+  it('counts the other hunters with the wolves, and refuses a save while a foe hunts', () => {
+    const combat = new Combat({ seed: 1983, attempt: 1 });
+    combat.add(combat.playerSpec());
+    // Hunters by the foes' rules (`Foes.hunting`, WP-2.161): how many hunt a fighter now.
+    const camp = { hunting: (player: string) => (player === 'player' ? 2 : 0) };
+    const ruin = { hunting: () => 1 };
+    const none = { hunting: () => 0 };
+    // Without the list the state is as it was, and the words are the wolves'.
+    expect(fightState(combat, 'player')).toEqual({ fallen: false, inCombat: false, hunted: 0 });
+    expect(saveRefusal({ fallen: false, inCombat: false, hunted: 2 })).toBe(
+      'You cannot save while vargar hunt you',
+    );
+    expect(fightState(combat, 'player', null, [none])).toEqual({
+      fallen: false,
+      inCombat: false,
+      hunted: 0,
+      others: 0,
+    });
+    expect(saveRefusal(fightState(combat, 'player', null, [none]))).toBeNull();
+    const hunted = fightState(combat, 'player', null, [camp, ruin, none]);
+    expect(hunted).toEqual({ fallen: false, inCombat: false, hunted: 3, others: 3 });
+    expect(saveRefusal(hunted)).toBe('You cannot save while foes hunt you');
+    const k = new SaveKeeper(newAttempt(1, 0));
+    expect(k.ask(hunted)).toBe('You cannot save while foes hunt you');
+    expect(k.frame(61, hunted, 61)).toBeNull();
+    expect(k.frame(1 / 60, fightState(combat, 'player', null, [none]), 62)).toBe('success');
+  });
+
   it('saves every 60 s of play, held back by a fight, and at success and failure', () => {
     const k = new SaveKeeper(newAttempt(1, 0));
     const dt = 1 / 120;
