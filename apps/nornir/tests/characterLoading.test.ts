@@ -586,14 +586,15 @@ describe('what is kept', () => {
     open = await loadForChecks();
   }, 60_000);
 
-  it('of textures: a layer for each set in use, 42 MB for one and 70 for 31', () => {
+  it('of textures: a layer for each set in use, 35 MB for one and 56 for 31', () => {
     const { wardrobe, catalog, available } = open.assets;
     const setsOf = (o: Parameters<typeof peopleOf>[0]) =>
       wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets;
     const own = setsOf({ appearance, equipment } as never);
+    // Five sets for one and eight for all, since eyes, brows and hair lie on one: six and ten before.
     for (const [size, one, many] of [
-      ['full', 42 * MB, 70 * MB],
-      ['touch', 17 * MB, 28 * MB],
+      ['full', 35 * MB, 56 * MB],
+      ['touch', 14 * MB, 23 * MB],
     ] as const) {
       const t = books(size);
       t.hold(own);
@@ -604,6 +605,18 @@ describe('what is kept', () => {
       expect(t.bytes).toBeLessThan(many);
     }
     expect(setBytes(TEXTURE_SIZES.full)).toBeCloseTo(6.99 * MB, -4);
+  });
+
+  it('of textures: one set for the eyes, brows, hair and beard of everybody', () => {
+    const { wardrobe, catalog, available } = open.assets;
+    const all = [{ appearance, equipment } as never, ...wholeOutfits(30, catalog, available)];
+    const sets = all.map((o) => wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets);
+    for (const own of sets) {
+      expect(own).toContain('head');
+      expect(own.filter((s) => s === 'eyes' || s.startsWith('hair.'))).toEqual([]);
+    }
+    // A body, the head, and the four that clothes and things held are painted on.
+    expect(Math.max(...sets.map((own) => own.length))).toBe(6);
   });
 
   it('of textures: the place of a set nobody wears goes to the next one', async () => {
