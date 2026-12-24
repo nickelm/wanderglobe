@@ -507,7 +507,7 @@ export class WaterShading {
         const sunLight = at.sunlight;
         // Rough water hides its own far slopes at a grazing view. Without that a ripple turned from
         // the eye threw the sun back 250 times over, and falls and distant streams burnt out white.
-        const masked = max(nDotV, sqrt(alpha2).mul(0.5).mul(riverOnly));
+        const masked = max(nDotV, sqrt(alpha2).mul(0.5).mul(float(1).sub(sea)));
         const glint = sunLight.mul(ggx.mul(fresnel).mul(nDotL).div(masked.mul(4)).mul(Math.PI));
         const reflected = this.mirroredSky(waveNormal, v, i.up, at);
         const sky = reflected.mul(fresnel);
