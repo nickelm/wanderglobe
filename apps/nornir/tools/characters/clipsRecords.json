@@ -762,7 +762,7 @@
     "emote.shrug": { "clip": "Shrug" },
     "emote.no": { "clip": "No" },
     "emote.laugh": { "clip": "Laugh" },
-    "frenzy.roar": { "clip": "Rage_Roar", "impact": 0.6 }
+    "frenzy.roar": { "clip": "Rage_Roar", "impact": 0.533, "release": 0.833 }
   },
   "peopleClips": {
     "troll": {
@@ -966,7 +966,7 @@
         }
       ],
       "table": {
-        "frenzy.roar": { "clip": "Troll_Rage_Roar", "impact": 0.6 },
+        "frenzy.roar": { "clip": "Troll_Rage_Roar", "impact": 0.533, "release": 0.833 },
         "attack.oneHanded.1": { "clip": "Troll_Sword_Cut", "impact": 0.8 },
         "attack.oneHanded.2": { "clip": "Troll_Sword_Sweep", "impact": 0.8 },
         "attack.oneHanded.3": { "clip": "Troll_Sword_Chop", "impact": 0.85 },

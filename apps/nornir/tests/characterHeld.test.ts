@@ -9,7 +9,7 @@ import type { MeshLibrary } from '../src/app/character/library';
 import { buildLevel } from '../src/app/character/merge';
 import { peopleById, PEOPLES } from '../src/game/character/peoples';
 import { plainBody } from '../tools/characters/checksBodies';
-import { heldCast, heldDepths, heldFound } from '../tools/characters/checksHeld';
+import { armsInHead, heldCast, heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { peopleOf, wholeOutfits } from '../tools/characters/checksOutfits';
 
@@ -60,7 +60,12 @@ describe('what is held', () => {
           // A graze is a few frames; they were in each other for as long as a guard was held.
           expect(p.stretch, `${who}, ${p.doing}`).toBeLessThan(0.06);
         }
-        expect(pairs.length).toBeGreaterThan(10);
+        // The set and the roar, and each blow that takes over while the weapons are thrust up.
+        expect(pairs.length).toBeGreaterThan(20);
+        // 31 mm in the troll's blow with both hands; as the weapons go up, nobody's do.
+        const arms = await armsInHead(assets, library, people(id), frame);
+        expect(arms.depth, `${who}, ${arms.doing}, the arms`).toBeLessThan(0.035);
+        if (/roar|up/.test(arms.doing)) expect(arms.depth, who).toBeLessThan(0.02);
       }
     },
     120_000,

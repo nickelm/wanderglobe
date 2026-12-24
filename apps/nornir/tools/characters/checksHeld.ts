@@ -43,6 +43,8 @@ export interface HeldDepth {
   legs: number;
   /** For how long it was deeper in them than `HELD_BOUND` (s). */
   long: number;
+  /** The deepest inside a beast's own head (m), which `depth` leaves out: its snout is long. */
+  head: number;
   /** Of a weapon in each hand: which of them went that deep. */
   hand?: 'right' | 'left';
 }
@@ -84,12 +86,28 @@ const SET: readonly { doing: string; lasts: number; tell: readonly DriveEvent[] 
   { doing: 'cast release', lasts: 1.2, tell: [{ type: 'castRelease' }] },
   { doing: 'sheathe', lasts: 1.1, tell: [{ type: 'sheathe' }] },
 ];
-/** What only a fighter with two weapons does (`ROAR` in `authoredFoes.ts`). */
-const ROAR: (typeof SET)[number] = {
-  doing: 'roar',
-  lasts: 2,
-  tell: [{ type: 'frenzy', phase: 'roar' }],
-};
+const roar: DriveEvent = { type: 'frenzy', phase: 'roar' };
+/**
+ * What only a fighter with two weapons does (`ROAR` in `authoredFoes.ts`): the roar with the weapons
+ * thrust up, and again with each blow that takes over from it while they are up. A bärsärk draws
+ * the breath before it as the person it is: only from the roar on is its beast ever seen.
+ */
+const BREATH = { doing: 'breath', lasts: 0.5, tell: [roar] };
+const ROARS: typeof SET = [
+  BREATH,
+  { doing: 'roar', lasts: 1.7, tell: [] },
+  ...([1, 2, 3] as const).flatMap((variant) => [
+    BREATH,
+    { doing: `up for ${variant}`, lasts: 1.1, tell: [] },
+    {
+      doing: `down in ${variant}`,
+      lasts: 1.7,
+      tell: [{ type: 'attack' as const, windup: 0.35, variant }],
+    },
+  ]),
+];
+/** Whether that is part of the roar or of what takes over from it, and seen on a beast. */
+export const roars = (doing: string): boolean => /^(roar|up|down)/.test(doing);
 const DT = 1 / 60;
 /** Every so many frames are looked at. */
 const EVERY = 2;
@@ -168,7 +186,7 @@ export function throughSet(
   figure.drive.stance = 'combat';
   figure.update(DT, { distance: 0, visible: true });
   const last = SET.length - 1;
-  const all = figure.drive.offHand === 'dual' ? [...SET.slice(0, last), ROAR, SET[last]] : SET;
+  const all = figure.drive.offHand === 'dual' ? [...SET.slice(0, last), ...ROARS, SET[last]] : SET;
   for (const { doing, lasts, tell } of all) {
     figure.drive.events.push(...tell.map((e) => ({ ...e })));
     if (doing === 'draw') figure.drive.drawn = true;
@@ -238,7 +256,7 @@ export async function heldFound(
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
-    const mine = /^(body|troll\.body|beast\.body)/.test(piece.mesh);
+    const mine = /^(body|troll\.body|beast\.body|bear\.head)/.test(piece.mesh);
     for (let i = 0; i < n; i++, t++) {
       if (!mine) continue;
       const bone = rig.names[strongest(index[t * 3])] ?? '';
@@ -282,6 +300,7 @@ export async function heldFound(
         clip: '',
         legs: 0,
         long: 0,
+        head: 0,
         ...(two ? { hand: p.hand } : {}),
       }));
       depths.push(...worst);
@@ -316,7 +335,7 @@ export async function heldFound(
     });
   });
   figure.dispose();
-  return { depths: depths.filter((h) => h.depth > 0.02), pairs };
+  return { depths: depths.filter((h) => h.depth > 0.02 || h.head > 0.02), pairs };
 
   /** How deep `p` is in the body now, where that is more than `most` has. */
   function goesIn(p: Probe, most: HeldDepth, at: number): void {
@@ -342,6 +361,10 @@ export async function heldFound(
       if (open < WAYS.length * 0.7) continue;
       const bone = rig.names[strongest(body[tri * 3])];
       if (LEGS.test(bone)) legs = Math.max(legs, way);
+      if (who.shape && bone === 'Head') {
+        most.head = Math.max(most.head, way);
+        continue;
+      }
       if (way <= most.depth) continue;
       const { state } = figure.animator;
       Object.assign(most, {
@@ -354,6 +377,80 @@ export async function heldFound(
     most.legs = Math.max(most.legs, legs);
     if (legs > HELD_BOUND) most.long += EVERY * DT;
   }
+}
+
+/**
+ * How deep its own forearms and hands go into its head (m) in what a fighter with two weapons does
+ * beside its blows (`ROARS`), at the most, and when.
+ */
+export async function armsInHead(
+  assets: CharacterAssets,
+  library: MeshLibrary,
+  who: CheckedBody,
+  frame = who.people.frames[0],
+): Promise<{ depth: number; doing: string; at: number }> {
+  const of = heldCast(assets, who, 'axes', who.shape ? undefined : frame);
+  const plan = who.shape
+    ? assets.wardrobe.plan(who.looks, who.people, emptyEquipment())
+    : assets.wardrobe.plan(of.appearance, who.people, emptyEquipment());
+  const { joints, weights, position, index } = buildLevel(plan.mesh, library, 0);
+  const figure = new CharacterFigure(assets, bareSurface(assets), of);
+  await figure.ready;
+  const { rig, palette } = figure.animator;
+  const head: number[] = [];
+  const arms = new Set<number>();
+  let t = 0;
+  for (const piece of plan.mesh.pieces) {
+    const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
+    const skull = /^(body|troll\.body|bear\.head)/.test(piece.mesh);
+    for (let i = 0; i < n * 3; i++, t++) {
+      const v = index[t];
+      let best = v * 4;
+      for (let k = v * 4; k < v * 4 + 4; k++) if (weights[k] > weights[best]) best = k;
+      const bone = rig.names[joints[best]] ?? '';
+      if (skull && bone === 'Head' && i % 3 === 0) head.push(v, index[t + 1], index[t + 2]);
+      if (/^(body|troll\.body|beast\.body)/.test(piece.mesh) && /^(lowerarm|hand)/.test(bone))
+        arms.add(v);
+    }
+  }
+  const verts = new Set([...head, ...arms]);
+  const place = new Float32Array(position.length);
+  let tree: PosedTree | null = null;
+  const most = { depth: 0, doing: '', at: 0 };
+  let frames = 0;
+  throughSet(figure, (doing, at) => {
+    if (!roars(doing) || frames++ % EVERY !== 0) return;
+    for (const v of verts)
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (let k = v * 4; k < v * 4 + 4; k++) {
+          const o = joints[k] * 16 + c;
+          const [x, y, z] = [position[v * 3], position[v * 3 + 1], position[v * 3 + 2]];
+          s +=
+            weights[k] *
+            (palette[o] * x + palette[o + 4] * y + palette[o + 8] * z + palette[o + 12]);
+        }
+        place[v * 3 + c] = s / 255;
+      }
+    tree ??= new PosedTree(place, head, new Uint8Array(head.length / 3));
+    tree.refit(place);
+    for (const v of arms) {
+      let [open, way] = [0, Infinity];
+      for (const [dx, dy, dz] of WAYS) {
+        if (!tree.ray(place[v * 3], place[v * 3 + 1], place[v * 3 + 2], dx, dy, dz, 4, 0, 1))
+          continue;
+        if (tree.facing < 0) continue;
+        open++;
+        way = Math.min(way, tree.distance);
+      }
+      // A head alone is open at its neck: fewer ways out of it than out of a whole body are closed.
+      if (open >= WAYS.length * 0.6 && way > most.depth)
+        Object.assign(most, { depth: way, doing, at });
+    }
+  });
+  if (head.length === 0 || arms.size === 0) throw new Error(`${who.id}: no head or no arms`);
+  figure.dispose();
+  return most;
 }
 
 /** The two weapons of one fighter against each other, frame by frame. */
