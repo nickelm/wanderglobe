@@ -88,11 +88,10 @@ describe('a bear on two legs', () => {
         )) {
           const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
           // On its way to the hip and back a blade goes through the fur of the flank, 0.05 thick
-          // where the beast is as it was made and thicker on a larger one. The one that is over a
-          // blow's bound is the longest blade in the largest paws, which no bärsärk holds.
+          // where the beast is as it was made and thicker on a larger one: 0.167 at the most, as
+          // the largest sheathes one sword, which no bärsärk does.
           const fur = Math.max(1, tall / shapeById('bear')!.made);
-          const longest = people === 'troll' && weapon === 'twoHanded';
-          const most = /draw|sheathe/.test(h.doing) ? 0.105 : longest ? 0.065 : 0.045;
+          const most = /draw|sheathe/.test(h.doing) ? 0.125 : 0.045;
           expect(h.depth, what).toBeLessThan(most * fur);
         }
     },
