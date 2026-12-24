@@ -137,6 +137,7 @@ import {
   TUNNEL_AMBIENT,
 } from './tunnelLight';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -997,16 +998,9 @@ export class TunnelLayer {
   }
 
   private drop(b: Built): void {
-    this.group.remove(b.bore);
-    b.bore.geometry.dispose();
-    for (const r of b.recesses) {
-      this.group.remove(r.mesh);
-      r.mesh.geometry.dispose();
-    }
-    if (b.flames) {
-      this.group.remove(b.flames);
-      b.flames.geometry.dispose();
-    }
+    dropMesh(b.bore);
+    for (const r of b.recesses) dropMesh(r.mesh);
+    if (b.flames) dropMesh(b.flames);
   }
 
   clear(): void {

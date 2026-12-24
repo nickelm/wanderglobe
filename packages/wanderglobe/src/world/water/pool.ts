@@ -7,6 +7,9 @@ import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
 import { EXTRA_FIELDS } from './types';
 
+/** The room a plan's pool leaves for the streams a walk meets (14 MiB; a 20 km walk met 48,000). */
+export const STREAM_ROOM = 65_536;
+
 export class SegmentPool {
   /** Every segment written so far. `data` is replaced when the pool grows: read it afresh. */
   readonly all: RiverSegments = {
@@ -45,8 +48,7 @@ export class SegmentPool {
   /** Room for one more segment: its id. The caller writes both records. */
   push(): number {
     const id = this.all.count;
-    if ((id + 1) * RIVER_SEGMENT_FIELDS > this.all.data.length)
-      this.reserve(Math.max(1024, Math.ceil(id * 1.4)));
+    if ((id + 1) * RIVER_SEGMENT_FIELDS > this.all.data.length) this.reserve(id + grown(id));
     this.all.count = id + 1;
     return id;
   }
@@ -71,4 +73,15 @@ export class SegmentPool {
     this.views.push(v);
     return v;
   }
+}
+
+/**
+ * The room a full pool of `count` segments gets: 40% while it is small, then STREAM_ROOM, so that a
+ * world's rivers (460,000) do not bring 40 MiB more for a walk's first stream; 10% once that is more.
+ */
+function grown(count: number): number {
+  return Math.min(
+    Math.max(1024, Math.ceil(count * 0.4)),
+    Math.max(STREAM_ROOM, Math.ceil(count * 0.1)),
+  );
 }

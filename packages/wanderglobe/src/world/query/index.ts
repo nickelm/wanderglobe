@@ -36,6 +36,8 @@ export type { FollowedBody, ObstacleSource } from '../obstacles/field';
 export { box as solidBox, round as solidDisc } from '../obstacles/solid';
 export type { Solid, SolidClass } from '../obstacles/solid';
 export type { PutSolid } from '../obstacles/solids';
+/** Where a walker can go over a region, and by which way (WP-2.123, D-704). */
+export * from '../walk';
 /** The codes `WorldQuery.surface` answers in, and their names. */
 export { Biome, BIOME_NAMES } from '../biomes';
 export { ROCK_KIND_NAMES, RockKind } from '../geology/rocks';

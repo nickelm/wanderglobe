@@ -550,6 +550,27 @@ export function headingFrame(center: Readonly<Vec3d>, heading: number): { u: Vec
   };
 }
 
+/**
+ * A baked stack, or the part of one that reaches some tiles, as plain data for another thread
+ * (`EditStack.bakedFor`): the same records, so it evaluates as the whole stack does on those tiles.
+ */
+export interface BakedStack {
+  ops: Float64Array;
+  opAt: Int32Array;
+  opLayer: Uint8Array;
+  opReach: Float64Array;
+  opSource: EditOperator['source'][];
+  seg: Float64Array;
+  pieceOp: Int32Array;
+  pieceSeg: Int32Array;
+  pieceCap: Float64Array;
+  /** Per level-6 tile (`tileKeyString`), its pieces. */
+  index: [string, Int32Array][];
+}
+
+/** The word of a spline segment that holds its operator's number. */
+const SEG_OP = 20;
+
 /** The operators, baked: fixed records, a segment table and the per-tile lists. */
 export class EditStack {
   readonly radius: number;
@@ -576,10 +597,27 @@ export class EditStack {
   /** The high band of the ground at the point being evaluated (`evaluate`'s `hi`). */
   private hiBand = 0;
 
-  constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
+  constructor(
+    radius: number,
+    operators: readonly EditOperator[] | BakedStack,
+    channels: ChannelSource | null,
+  ) {
     this.radius = radius;
     this.channels = channels;
     this.sections = channels?.source ?? null;
+    if ('ops' in operators) {
+      this.ops = operators.ops;
+      this.opAt = operators.opAt;
+      this.opLayer = operators.opLayer;
+      this.opReach = operators.opReach;
+      this.opSource = operators.opSource;
+      this.seg = operators.seg;
+      this.pieceOp = operators.pieceOp;
+      this.pieceSeg = operators.pieceSeg;
+      this.pieceCap = operators.pieceCap;
+      for (const [key, list] of operators.index) this.index.set(key, list);
+      return;
+    }
     // Stack order: by layer, then priority, then as given (a stable sort).
     const order = operators
       .map((op, i) => ({ op, i }))
@@ -610,6 +648,51 @@ export class EditStack {
     this.pieceSeg = Int32Array.from(pieceSeg);
     this.pieceCap = Float64Array.from(caps);
     this.buildIndex();
+  }
+
+  /**
+   * The part of the stack that reaches the level-6 tiles `keys`, as plain data of its own: their
+   * pieces with the operators and segments they name, renumbered in the stack's order.
+   */
+  bakedFor(keys: readonly TileKey[]): BakedStack {
+    const lists = keys.map((k): [string, Int32Array] => {
+      if (k.level !== STACK_INDEX_LEVEL) throw new Error('bakedFor: level-6 tiles only');
+      return [tileKeyString(k), this.piecesForTile(k)];
+    });
+    const pieces = [...new Set(lists.flatMap(([, l]) => [...l]))].sort((a, b) => a - b);
+    const pieceNo = new Map(pieces.map((p, i) => [p, i]));
+    const ops = [...new Set(pieces.map((p) => this.pieceOp[p]!))].sort((a, b) => a - b);
+    const opNo = new Map(ops.map((o, i) => [o, i]));
+    const segs = [...new Set(pieces.map((p) => this.pieceSeg[p]!))]
+      .filter((s) => s >= 0)
+      .sort((a, b) => a - b);
+    const segNo = new Map(segs.map((s, i) => [s, i]));
+    const words: number[] = [];
+    const opAt = ops.map((o) => {
+      const at = words.length;
+      const end = o + 1 < this.opAt.length ? this.opAt[o + 1]! : this.ops.length;
+      for (let i = this.opAt[o]!; i < end; i++) words.push(this.ops[i]!);
+      return at;
+    });
+    const seg = new Float64Array(segs.length * SEG_FIELDS);
+    segs.forEach((s, i) => {
+      seg.set(this.seg.subarray(s * SEG_FIELDS, (s + 1) * SEG_FIELDS), i * SEG_FIELDS);
+      seg[i * SEG_FIELDS + SEG_OP] = opNo.get(this.seg[s * SEG_FIELDS + SEG_OP]!)!;
+    });
+    const caps = new Float64Array(pieces.length * 4);
+    pieces.forEach((p, i) => caps.set(this.pieceCap.subarray(p * 4, p * 4 + 4), i * 4));
+    return {
+      ops: Float64Array.from(words),
+      opAt: Int32Array.from(opAt),
+      opLayer: Uint8Array.from(ops, (o) => this.opLayer[o]!),
+      opReach: Float64Array.from(ops, (o) => this.opReach[o]!),
+      opSource: ops.map((o) => ({ ...this.opSource[o]! })),
+      seg,
+      pieceOp: Int32Array.from(pieces, (p) => opNo.get(this.pieceOp[p]!)!),
+      pieceSeg: Int32Array.from(pieces, (p) => segNo.get(this.pieceSeg[p]!) ?? -1),
+      pieceCap: caps,
+      index: lists.map(([key, l]) => [key, l.map((p) => pieceNo.get(p)!)]),
+    };
   }
 
   get operatorCount(): number {

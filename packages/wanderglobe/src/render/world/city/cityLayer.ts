@@ -105,6 +105,7 @@ import type { GroundAt } from './cityMesh';
 import { castShadows } from '../lighting/objectShadow';
 import { workerFromBase } from '../../../core/assets';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
 type V2 = Node<'vec2'>;
@@ -1068,9 +1069,7 @@ export class CityLayer {
   }
 
   private dropMesh(m: Mesh | null): void {
-    if (!m) return;
-    this.group.remove(m);
-    m.geometry.dispose();
+    if (m) dropMesh(m);
   }
 
   /** The drawn ground (m) at local (x, y) of a plan, or null until its tile data is in. */

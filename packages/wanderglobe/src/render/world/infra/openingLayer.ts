@@ -51,6 +51,7 @@ import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { buildRecess, buildThroat, RECESS_COLOR, THROAT_ROCK } from './openingKit';
 import type { ThroatGeometry } from './openingKit';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
 
@@ -255,9 +256,8 @@ export class OpeningLayer {
 
   clear(): void {
     for (const b of this.built.values()) {
-      this.group.remove(b.throat, b.recess);
-      b.throat.geometry.dispose();
-      b.recess.geometry.dispose();
+      dropMesh(b.throat);
+      dropMesh(b.recess);
     }
     this.built.clear();
     this.drawn.clear();

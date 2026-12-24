@@ -6787,3 +6787,51 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 ### D-1034 · 2026-12-24 · holds · What each shape is good at, and the brandish
 
 **Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. **Open:** whether a character keeps one hamn for good (P-003), and the order after the bear (recommended: wolf, boar, stag).
+
+### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
+
+**Question** (WP-2.123 (a)). The field takes 12.8 MB in memory for 40 × 40 km, not the 6 MB planned, since each cell also keeps its height. Drop the heights? **Recommendation.** Keep them: the search would otherwise read the ground for every grade. The stored record is 6 MB.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1045 · 2026-12-24 · holds · A refused way is evidence, not proof
+
+**Question** (WP-2.123 (b)). A search that finds no way may be wrong, and a hard summit takes up to a minute. Is that enough for the challenge? **Recommendation.** Keep: a candidate peak needs a way that was found, so a wrong refusal costs only a candidate. Pass fewer tries where time matters.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1046 · 2026-12-24 · holds · Town walls close no cell yet
+
+**Question** (WP-2.123 (c)). A town counts as a quarter blocked over its area, so a way may cross its curtain wall. Enter the walls and gates now? **Recommendation.** Later, when a journey first needs them: the walls as closed cells, the gates open.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1047 · 2026-12-24 · holds · The walkability field is built while the world loads
+
+**Question** (WP-2.123 (d)). A build during play cannot let the water's streams go, since drawn tiles hold their ids. When is the field built? **Recommendation.** While loading, before the scenes show.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1048 · 2026-12-24 · holds · The way round reads at most 600 places
+
+**Question** (WP-2.123 (e)). `nearWay` gives a held body a way round within 40 m and stops after 600 places. Raise the cap? **Recommendation.** Keep it until the wolves use it: half the calls take about 4 ms.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1049 · 2026-12-24 · holds · The slope report covers all land and the land over 1,500 m
+
+**Question** (WP-2.123 (f)). The build order asks for the upland's shares and does not define upland. **Recommendation.** Report both figures.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1050 · 2026-12-24 · holds · D-700's 40° and 46° stay
+
+**Question** (WP-2.123 (g)). On the steepest massifs of seeds 4, 7 and 27, 18 to 28% of the ground over 1,500 m is steeper than 46°. Move the limits? **Recommendation.** Keep them: a way was found up four of the five summits tried. WP-2.124's paths open the rest.
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1051 · 2026-12-24 · holds · The straight cuts in the ground are fixed before the paths are laid
+
+**Question** (WP-2.123 (h)). The generated ground has straight steps of about 40 m on the lines of the 1.5 km global grid beside great cliffs. When are they fixed? **Recommendation.** In a package of its own, WP-2.167, before WP-2.124, since both change the world and the paths should lie on corrected ground. The same package cures the built dams that share the retaining walls' operator kind (`editsExcerpt`).
+
+**Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
