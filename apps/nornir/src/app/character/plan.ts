@@ -61,7 +61,7 @@ export const HELD_ENTRIES = SWING_ENTRY + SWING_ENTRIES;
 export const LEVELS = 3;
 
 /** What a surface is, where the color alone does not say it. */
-export type PieceKind = 'skin' | 'eye' | 'hair' | 'gear';
+export type PieceKind = 'skin' | 'eye' | 'hair' | 'fur' | 'gear';
 
 /** What brows and lashes lean to. */
 const BROW = '#1f1610';
@@ -330,7 +330,7 @@ export class Wardrobe {
         mesh: mesh.id,
         build: 'build' in mesh && mesh.build ? build : 0,
         hide: 0,
-        rank: kind === 'hair' && !fur ? (larger ? HAIR_OVER : HAIR_RANK) : 0,
+        rank: kind === 'hair' ? (larger ? HAIR_OVER : HAIR_RANK) : 0,
         rigid: null,
         ...more,
       });
@@ -372,7 +372,7 @@ export class Wardrobe {
     type Look = readonly [PieceKind, Partial<Record<DyeChannel, Dye>>];
     const looks: Record<ReturnType<typeof lookParts>[number]['dye'], Look> = {
       skin: ['skin', skinDyes],
-      hair: ['hair', hair],
+      hair: [fur ? 'fur' : 'hair', hair],
       eyes: ['eye', eyes],
       own: ['gear', {}],
     };
@@ -545,7 +545,8 @@ export class Wardrobe {
     const set = this.manifest.textures.find((t) => t.id === texture);
     const file = source.file.replace(/^.*\//, '').replace(/\.[^.]*$/, '');
     const colors = { ...set?.colors, ...set?.partColors?.[file] };
-    const feel = kind === 'gear' || kind === 'skin' ? FEEL.cloth : FEEL[kind];
+    const feel =
+      kind === 'gear' || kind === 'skin' ? FEEL.cloth : FEEL[kind === 'fur' ? 'hair' : kind];
     return DYE_CHANNELS.map(
       (c): Dye =>
         own[c] ?? {

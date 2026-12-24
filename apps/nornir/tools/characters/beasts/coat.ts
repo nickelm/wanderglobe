@@ -4,12 +4,14 @@
  */
 import { rng } from '@nickelm/wanderglobe/core';
 import type { MeshData } from '../skinMesh';
+import { cross, dot } from '../vec';
 import type { V3 } from '../vec';
 import type { Spot } from '../troll/bake';
-import type { Lock, LockLevel } from '../troll/hair';
-import { cloud, noise } from '../troll/noise';
-import { clamp01, smooth } from '../troll/sdf';
+import { noise } from '../troll/noise';
+import { clamp01 } from '../troll/sdf';
 import { unit } from '../troll/strand';
+import { tuftAt, TUFTS } from './locks';
+import type { Card } from './locks';
 
 /** What grows at a place: how many of the tufts there stay (0 to 1), and what they are like. */
 export interface Tuft {
@@ -22,17 +24,11 @@ export interface Tuft {
   lift: number;
   /** How strongly it hangs down. */
   hang?: number;
+  /** How far it lies pressed to the skin, 0 to 1. */
+  flat?: number;
+  /** One of the short, dark tufts of the limbs and the head. */
+  short?: boolean;
 }
-
-/** Tufts are cheap: short, of three sides. */
-export const TUFT_LEVELS: readonly LockLevel[] = [
-  { sides: 3, rings: 4, keep: 1, wide: 1 },
-  { sides: 3, rings: 3, keep: 0.42, wide: 1.45 },
-  { sides: 3, rings: 2, keep: 0.16, wide: 2.3 },
-];
-
-/** A tuft is broad where it leaves the skin, and narrows to its tip. */
-export const tuftTaper = (t: number): number => 0.8 + 0.75 * t - 1.35 * t * t;
 
 /** Sows tufts over a mesh, `apart` meters from each other where all of them stay. */
 export function sow(
@@ -40,7 +36,7 @@ export function sow(
   apart: number,
   key: string,
   at: (p: V3, n: V3) => Tuft | null,
-): Lock[] {
+): Card[] {
   const r = rng(1983, `characters/${key}`);
   const count = m.index.length / 3;
   const corner = (t: number, k: number) => {
@@ -58,7 +54,7 @@ export function sow(
   }
   const whole = area[count];
   const taken: number[][] = [];
-  const locks: Lock[] = [];
+  const locks: Card[] = [];
   // Many throws, each kept where no other lies near: as even as fur is, and no rows.
   for (let i = 0; i < (whole / (apart * apart)) * 6; i++) {
     const want = r.nextFloat() * whole;
@@ -70,7 +66,7 @@ export function sow(
     }
     let [u, v] = [r.nextFloat(), r.nextFloat()];
     if (u + v > 1) [u, v] = [1 - u, 1 - v];
-    const [some, long, wide, turn, off] = [0, 1, 2, 3, 4].map(() => r.nextFloat());
+    const [some, long, wide, turn, off, roll] = [0, 1, 2, 3, 4, 5].map(() => r.nextFloat());
     const [a, b, c] = [0, 1, 2].map((k) => corner(lo, k));
     const p = a.map((x, k) => x + u * (b[k] - x) + v * (c[k] - x)) as unknown as V3;
     const n = unit(
@@ -98,9 +94,12 @@ export function sow(
       root: p.map((x, k) => x - 0.012 * n[k]) as unknown as V3,
       start: start as unknown as V3,
       fall: along.map((x, k) => 0.5 * x - (k === 1 ? hang : 0)) as unknown as V3,
-      length: tuft.long * (0.75 + 0.5 * long),
-      wide: tuft.wide * (0.8 + 0.4 * wide),
-      off: 0.006 + 0.012 * off,
+      length: tuft.long * (0.7 + 0.6 * long),
+      wide: tuft.wide * (0.75 + 0.5 * wide),
+      off: 0.005 + 0.016 * off * (1 - (tuft.flat ?? 0)),
+      skin: n,
+      short: tuft.short ?? false,
+      roll: 1.1 * (roll - 0.5) * (1 - (tuft.flat ?? 0)),
     });
   }
   return locks;
@@ -120,20 +119,67 @@ export function comb(p: V3, flow: V3, seed: number, fine = 1): { hair: number; l
     return clamp01(0.5 + 3.4 * (sum / count - 0.5));
   };
   return {
-    hair: run(150 * fine, 0.006 / fine, seed, 7),
-    lock: run(46 * fine, 0.018 / fine, seed + 1, 6),
+    // No finer than two texels of the body's paint: finer ones would come out as grain.
+    hair: run(84 * fine, 0.012 / fine, seed, 11),
+    lock: run(38 * fine, 0.026 / fine, seed + 1, 8),
   };
 }
 
-/** The locks' own strip: fine hairs from a dark root to a light tip. */
-export const lockPaint = (u: number, v: number): Spot => {
-  const line = cloud(u * 75, v * 1.8, 0, 401, 2);
-  const lock = cloud(u * 10, v * 0.9, 0, 411, 2);
+/** Tufts painted on the skin itself, in the manner of the cards that lie over it (`locks.ts`). */
+export interface Ground {
+  /**
+   * What is at a point whose fur lies along `flow`: the tuft with its end nearest lies on top.
+   * `size` 1 is as large as a card. Null in a gap.
+   */
+  at(p: V3, n: V3, flow: V3, size: number): Spot | null;
+}
+
+const PLOT = 0.24;
+/** Half its width and its length, as the largest cards (m). */
+const HALF = 0.075;
+const LONG = 0.24;
+
+export function groundOf(meshes: readonly MeshData[]): Ground {
+  const seeds = meshes.flatMap((m, i) =>
+    sow(m, 0.05, `beast/ground/${i}`, () => ({
+      keep: 1,
+      long: 1,
+      wide: 1,
+      lie: [0.3, -1, 0.2],
+      lift: 0,
+    })),
+  );
+  const r = rng(1983, 'characters/beast/ground');
+  const plots = new Map<string, { at: V3; n: V3; design: number; turn: number }[]>();
+  const plot = (p: V3, d: V3) => p.map((x, k) => Math.floor(x / PLOT) + d[k]).join();
+  for (const s of seeds) {
+    const seed = {
+      at: s.root,
+      n: s.skin!,
+      design: Math.floor(r.nextFloat() * TUFTS.shaggy),
+      turn: 0.6 * (r.nextFloat() - 0.5),
+    };
+    for (let i = 0; i < 27; i++) {
+      const key = plot(s.root, [(i % 3) - 1, (Math.floor(i / 3) % 3) - 1, Math.floor(i / 9) - 1]);
+      plots.set(key, [...(plots.get(key) ?? []), seed]);
+    }
+  }
   return {
-    tone: 0.43 + 0.28 * (line - 0.5) + 0.18 * (lock - 0.5) + 0.1 * smooth(0, 0.85, v),
-    // The guard hairs' ends are bleached.
-    g: 0.05 * smooth(0.45, 1, v),
-    b: 0,
-    height: 0.004 * line + 0.005 * lock,
+    at(p, n, flow, size) {
+      const side = cross(n, flow);
+      let top = -1;
+      let best: Spot | null = null;
+      for (const s of plots.get(plot(p, [0, 0, 0])) ?? []) {
+        if (dot(s.n, n) < 0.3) continue;
+        const d: V3 = [p[0] - s.at[0], p[1] - s.at[1], p[2] - s.at[2]];
+        const [x, y] = [dot(d, side), dot(d, flow)];
+        const v = (y + s.turn * x) / (LONG * size);
+        const u = 0.5 + (x - s.turn * y) / (2 * HALF * size);
+        if (v <= top || v > 1 || u < 0 || u > 1) continue;
+        const spot = tuftAt(s.design, u, v);
+        if (spot.there) [top, best] = [v, spot];
+      }
+      return best;
+    },
   };
-};
+}

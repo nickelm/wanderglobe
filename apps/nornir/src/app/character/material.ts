@@ -10,8 +10,15 @@
  * Which character is drawn comes from the mesh (`userData.character`), what its pieces look like
  * from the dye table, so all of them share one pipeline.
  */
-import { DoubleSide, MeshLambertNodeMaterial, Vector4 } from 'three/webgpu';
-import type { DirectionalLight, Material, Node, WebGPURenderer } from 'three/webgpu';
+import {
+  CustomBlending,
+  DoubleSide,
+  MeshLambertNodeMaterial,
+  OneFactor,
+  Vector4,
+  ZeroFactor,
+} from 'three/webgpu';
+import type { DirectionalLight, Material, Node, NodeMaterial, WebGPURenderer } from 'three/webgpu';
 import {
   atan,
   attribute,
@@ -39,6 +46,7 @@ import {
   modelWorldMatrixInverse,
   mx_noise_float,
   normalGeometry,
+  normalLocal,
   normalize,
   normalWorldGeometry,
   positionGeometry,
@@ -63,6 +71,7 @@ import {
 } from 'three/tsl';
 import type { CharacterAssets } from './assets';
 import { DyeTable, KIND_STEP, KINDS, TEXELS } from './dyes';
+import { CUT } from '../../game/character/manifest';
 import { ARM, ARM_Y, EDGE_REACH, LEG_X, RING_LEG, RING_STEP } from './rim';
 import { HANGS, HELD_RANK, RANK } from './plan';
 import { CharacterTextures } from './textures';
@@ -107,6 +116,8 @@ export const SURFACE_TUNING = {
   skirtEnds: [0.68, 0.94],
   /** A tail lower than this over the ground settles on it (m). */
   tailRoom: 0.2,
+  /** How far under itself a beast's coat casts its shadow (m), or every tuft would darken the next. */
+  fur: 0.05,
   /** How deep the packs' relief is drawn: soft, as if painted. */
   relief: 0.8,
   /** How much of the packs' occlusion darkens the color. */
@@ -173,7 +184,30 @@ export function sceneSurface(
   // The normal is turned to the eye already, and three turns a back face's once more.
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(n.normal, 0)).xyz).mul(faceDirection);
   material.maskNode = n.opacity.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
+  cutOut(material, n.cover, renderer);
   return surfaceOf(material, dyes, textures);
+}
+
+/**
+ * Leaves out what a mask's alpha cuts out of a card (a beast's fur). Its edge takes as many of a
+ * pixel's samples as it covers, so that hairs are as smooth as a mesh's outline; with one sample a
+ * pixel is there or not. Everything else has all of its samples.
+ */
+export function cutOut(material: NodeMaterial, cover: F, renderer: WebGPURenderer | null): void {
+  const smooth = (renderer?.samples ?? 0) > 1;
+  material.alphaToCoverage = smooth;
+  if (smooth) {
+    // The alpha says which samples it takes and is not kept: the page behind would shine through.
+    material.blending = CustomBlending;
+    material.blendSrc = OneFactor;
+    material.blendDst = ZeroFactor;
+    material.blendSrcAlpha = ZeroFactor;
+    material.blendDstAlpha = OneFactor;
+  }
+  material.opacityNode = cover;
+  material.maskNode = (material.maskNode as Node<'bool'>).and(
+    cover.greaterThan(smooth ? 0.06 : 0.5),
+  );
 }
 
 /** A surface of a host's material: named, and given back with its dyes and textures. */
@@ -206,6 +240,8 @@ interface SurfaceNodes {
   wrap: F;
   soft: F;
   opacity: F;
+  /** How much of the pixel there is, where the mask cuts something out of its card. */
+  cover: F;
 }
 
 const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, flash: 0, hold: 0 };
@@ -238,6 +274,14 @@ export function surfaceNodes(
   const kind = rest.y.sub(float(layer).mul(KIND_STEP)).toVar();
   const mask = texture(textures.mask, uv()).depth(layer).toVar() as unknown as V4;
   const relief = texture(textures.surface, uv()).depth(layer).toVar() as unknown as V4;
+
+  // The cut's edge a pixel wide, however near; from afar what is left of it is its share.
+  const left = mask.a
+    .sub(CUT)
+    .div(1 - CUT)
+    .toVar() as unknown as F;
+  const width = max(dFdx(left).abs().add(dFdy(left).abs()), 1e-3);
+  const cover = saturate(left.sub(0.5).div(width).add(0.5)) as unknown as F;
 
   const isGear = kind.greaterThan(KINDS.gear - 0.5);
   const isHair = kind.greaterThan(KINDS.hair - 0.5).and(isGear.not());
@@ -274,7 +318,8 @@ export function surfaceNodes(
   })().toVar() as unknown as Node<'vec2'>;
 
   // ---- The normal ----
-  const side = faceDirection as unknown as F;
+  const isFur = kind.greaterThan((KINDS.hair + KINDS.fur) / 2).and(isGear.not());
+  const side = select(isFur, float(1), faceDirection) as unknown as F;
   const flat = normalize(normalWorldGeometry).mul(side).toVar() as unknown as V3;
   const normal = Fn(() => {
     const [px, py] = [dFdx(positionWorld), dFdy(positionWorld)] as unknown as [V3, V3];
@@ -521,16 +566,31 @@ export function surfaceNodes(
     .and(tail)
     .and(hangs.or(marked.lessThan(1.5)));
   const lies = exp(positionLocal.y.div(T.tailRoom).sub(1)).mul(T.tailRoom);
+  // A tuft throws no shade on the next: the coat's own is painted, and the body's is the skin's.
+  const own = textureLoad(
+    dyes.texture,
+    ivec2(
+      int((attribute('piece', 'vec4') as unknown as V4).x.add(0.5))
+        .mul(TEXELS)
+        .add(6),
+      row,
+    ),
+  ) as unknown as V4;
+  const kindHere = own.y.sub(own.y.div(KIND_STEP).floor().mul(KIND_STEP));
+  const furry = normalize(normalLocal).mul(
+    step((KINDS.hair + KINDS.fur) / 2, kindHere).mul(step(kindHere, (KINDS.fur + KINDS.gear) / 2)),
+  );
   const place = vec3(positionLocal.x, select(low, lies, positionLocal.y), positionLocal.z);
   return {
     position: place.add(nearer) as unknown as V3,
-    cast: place as unknown as V3,
+    cast: place.sub(furry.mul(T.fur)) as unknown as V3,
     albedo: shaded.rgb as V3,
     normal,
     // Skin and hair let a little light round the edge; metal turns sharply.
     wrap: mix(select(isGear, float(0.1), float(0.22)), float(0), shaded.w) as F,
     soft: mix(select(isGear, float(0.14), float(0.22)), float(0.08), shaded.w) as F,
     opacity: float(1).sub(who.y) as F,
+    cover,
   };
 }
 

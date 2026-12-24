@@ -75,40 +75,49 @@ export function grow(
   for (const [i, l] of locks.entries()) {
     if (rank[i] > most || !some(l)) continue;
     const path: { at: V3; wide: number; thick: number }[] = [];
-    let at = [...l.root] as [number, number, number];
-    let dir = unit(l.start);
-    const fine = 15;
-    const side = unit([l.start[2] + 1e-3, 0, -l.start[0]]);
-    const all: V3[] = [at];
-    for (let k = 1; k <= fine; k++) {
-      const t = k / fine;
-      // It falls, and wanders on the way.
-      const sway = 0.15 * Math.sin(6.5 * t + 9 * slice[i]);
-      dir = unit([
-        dir[0] + 0.34 * l.fall[0] * (0.4 + t) + sway * side[0],
-        dir[1] + 0.34 * l.fall[1] * (0.4 + t),
-        dir[2] + 0.34 * l.fall[2] * (0.4 + t) + sway * side[2],
-      ]);
-      at = [0, 1, 2].map((c) => at[c] + (dir[c] * l.length) / fine) as typeof at;
-      const f = figure(near(forms, at, 0.12));
-      const d = f(...at);
-      if (d < l.off) {
-        const n = gradient(f, at[0], at[1], at[2], 3e-3);
-        at = [0, 1, 2].map((c) => at[c] + (l.off - d) * n[c]) as typeof at;
-      }
-      all.push(at);
-    }
-    const face = gradient(figure(near(forms, l.root, 0.1)), ...l.root, 3e-3);
+    const { path: all, face } = fallOf(forms, l, slice[i]);
     for (let k = 0; k < rings; k++) {
       const t = k / (rings - 1);
       const w = l.wide * wide * (t === 1 ? 0 : taper(t));
-      path.push({ at: all[Math.round(t * fine)], wide: w, thick: 0.34 * w });
+      path.push({ at: all[Math.round(t * (all.length - 1))], wide: w, thick: 0.34 * w });
     }
     const x = patch[0] + (patch[2] - patch[0]) * 0.86 * slice[i];
     const box: Patch = [x, patch[1], x + 0.14 * (patch[2] - patch[0]), patch[3]];
     g.tube(path, face, sides, box, l.root, soft);
   }
   return g.mesh();
+}
+
+/** The way a lock takes over the skin, in short steps, and the skin's normal at its root. */
+export function fallOf(
+  forms: readonly Form[],
+  l: Lock,
+  slice: number,
+): { path: V3[]; face: [number, number, number] } {
+  let at = [...l.root] as [number, number, number];
+  let dir = unit(l.start);
+  const fine = 15;
+  const side = unit([l.start[2] + 1e-3, 0, -l.start[0]]);
+  const path: V3[] = [at];
+  for (let k = 1; k <= fine; k++) {
+    const t = k / fine;
+    // It falls, and wanders on the way.
+    const sway = 0.15 * Math.sin(6.5 * t + 9 * slice);
+    dir = unit([
+      dir[0] + 0.34 * l.fall[0] * (0.4 + t) + sway * side[0],
+      dir[1] + 0.34 * l.fall[1] * (0.4 + t),
+      dir[2] + 0.34 * l.fall[2] * (0.4 + t) + sway * side[2],
+    ]);
+    at = [0, 1, 2].map((c) => at[c] + (dir[c] * l.length) / fine) as typeof at;
+    const f = figure(near(forms, at, 0.12));
+    const d = f(...at);
+    if (d < l.off) {
+      const n = gradient(f, at[0], at[1], at[2], 3e-3);
+      at = [0, 1, 2].map((c) => at[c] + (l.off - d) * n[c]) as typeof at;
+    }
+    path.push(at);
+  }
+  return { path, face: gradient(figure(near(forms, l.root, 0.1)), ...l.root, 3e-3) };
 }
 
 /** The mane as far as a hat covers it. */

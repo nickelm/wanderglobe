@@ -242,12 +242,14 @@ const ENCODING = {
   relief: { quality: 80, effort: 6, smartSubsample: true },
 } as const;
 
+/** Three channels, or four where the mask has things cut out. */
 export async function writeWebp(
   data: Uint8Array,
   file: string,
   kind: keyof typeof ENCODING,
 ): Promise<number> {
-  const info = await sharp(data, { raw: { width: SIZE, height: SIZE, channels: 3 } })
+  const channels = data.length === SIZE * SIZE * 4 ? 4 : 3;
+  const info = await sharp(data, { raw: { width: SIZE, height: SIZE, channels } })
     .webp(ENCODING[kind])
     .toFile(file);
   return info.size;

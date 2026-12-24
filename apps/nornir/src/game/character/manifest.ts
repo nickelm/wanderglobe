@@ -24,7 +24,9 @@
  * G and B place the texel among the four dye channels as corners of a square: primary (0, 0),
  * secondary (1, 0), metal (0, 1), accent (1, 1). Between the corners the dyes mix by the weights
  * accent min(G, B), secondary max(G − B, 0), metal max(B − G, 0), primary 1 − max(G, B), so the
- * way from primary to accent (a blush on skin) crosses no other dye.
+ * way from primary to accent (a blush on skin) crosses no other dye. A mask may have an alpha, which
+ * cuts a tuft of fur out of its card: 1 where there is something, `CUT` where there is nothing, and
+ * a texel's share between them. It never goes lower, since a browser's canvas keeps no color there.
  * `surface`: R and G the tangent-space normal's x and y (0.5 is flat, +y up as glTF has it),
  * B the ambient occlusion.
  * The set `head` is an atlas of what the packs paint on three images, the eye's and two sheets of
@@ -36,6 +38,9 @@ import type { ClipTable, RigData } from '../animation';
 import type { BodyFrame } from './peoples';
 
 export const MANIFEST_VERSION = 2;
+
+/** A mask's alpha where there is nothing. */
+export const CUT = 0.25;
 
 /** Where a mesh, a clip or a texture came from: a pack of THIRD_PARTY.md, or our own work. */
 export interface AssetSource {
