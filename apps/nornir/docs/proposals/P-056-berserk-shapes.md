@@ -54,5 +54,7 @@ Niklas, 2026-12-24:
 - The bärsärk is a class of the player's, out of the melee base class (D-1031).
 - "Love the galt": the boar stands.
 - The words stand: hamn, björnhamn, varghamn, galthamn, ulvhedin.
+- Each shape has one gift: the bear critical hits, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). The stag is in, as our own invention.
+- The weapons are brandished to the sky as the shape is taken, for the eye alone.
 
-**Open:** the stag, which would be our own invention; the order after the bear (recommended: wolf, then boar); and whether a character keeps one hamn for good (recommended: yes; P-003).
+**Open:** the order after the bear (recommended: wolf, boar, stag), and whether a character keeps one hamn for good (recommended: yes; P-003).

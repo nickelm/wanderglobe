@@ -3281,7 +3281,7 @@ Nornir, after WP-2.161 (D-1028; Niklas, 2026-12-24). A weapon set `dual` made in
 
 ### WP-2.165 The bear shape
 
-Nornir, after WP-2.164 (P-056, D-1028). A bear on two legs, modeled in code as signed-distance forms on the present rig as the troll was, with fur on a texture set of its own that later shapes share; it plays every clip of the peoples, two weapons in its hands. The bärsärk takes the shape as it roars, as large as itself, keeps it for 30 s of every 300, and every hit in it is a critical one (D-1029); any of the five peoples may be one; the change is a short swirl of dust and fur, with nothing torn. _Files:_ `apps/nornir/tools/characters/` (a module beside `troll/`), `src/app/character/`, `src/app/proving/foeFigure.ts`, `src/game/foes/berserk.ts`.
+Nornir, after WP-2.164 (P-056, D-1028). A bear on two legs, modeled in code as signed-distance forms on the present rig as the troll was, with fur on a texture set of its own that later shapes share; it plays every clip of the peoples, two weapons in its hands. The bärsärk takes the shape as it roars, as large as itself, keeps it for 30 s of every 300, and every hit in it is a critical one (D-1029); any of the five peoples may be one; the change is a short swirl of dust and fur, with nothing torn, and the weapons are brandished to the sky in it, for the eye alone (D-1034). _Files:_ `apps/nornir/tools/characters/` (a module beside `troll/`), `src/app/character/`, `src/app/proving/foeFigure.ts`, `src/game/foes/berserk.ts`.
 
 **Done when:** the shape reads as a bear at 30 m by its outline; the change takes no longer than the roar and hitches no frame in the bench; nobody downloads it who meets no bärsärk; frames and films beside a människa; tests; `npm run check` passes.
 
