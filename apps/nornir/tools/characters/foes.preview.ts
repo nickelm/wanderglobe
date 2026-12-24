@@ -4,7 +4,10 @@
  * ground, beside the default människa (1.75 m), under the page's lights. PNGs into
  * `tools/out/foes/`, and what every tile shows on the console.
  *
- * - `kinds`: one picture a kind, 1.5 m beside the människa: at rest, and roused.
+ * - `kinds`: one picture a kind, 1.5 m beside the människa: at rest, and roused; the rövare one
+ *   a people.
+ * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
+ *   bands at their numbers; `bands`: each other people's band at the människa.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot.
  * - `bite`: the bärsärk's shield bite, its rage and what comes after; `draug`: dormant, the
@@ -12,7 +15,7 @@
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
- * Env: SHOTS=kinds,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
+ * Env: SHOTS=kinds,peoples,bands,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
  * tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
@@ -53,10 +56,11 @@ import { CharacterController } from '../../src/game/character/controller';
 import { defaultPlayer } from '../../src/game/character/player';
 import { Combat } from '../../src/game/combat';
 import type { CombatEvent } from '../../src/game/combat';
-import { FOES } from '../../src/game/foes';
+import { foeKind, FOES } from '../../src/game/foes';
 import type { Foe } from '../../src/game/foes';
 import {
   PROVING_FOE_SPOTS,
+  PROVING_ROVARE,
   ProvingGround,
   provingObstacles,
   provingSight,
@@ -340,6 +344,9 @@ it('draws the first foes', async () => {
     async kinds() {
       const kinds: readonly [string, FoeAsk][] = [
         ['rovare', { kind: 'rovare', count: 1 }],
+        ['dvarg', { kind: 'rovare', people: 'dvarg', count: 1 }],
+        ['alv', { kind: 'rovare', people: 'alv', count: 1 }],
+        ['vatte', { kind: 'rovare', people: 'vatte', count: 1 }],
         ['troll', { kind: 'rovare', people: 'troll', count: 1 }],
         ['barsark', { kind: 'barsark', count: 1 }],
         ['draug', { kind: 'draug', count: 1 }],
@@ -361,7 +368,7 @@ it('draws the first foes', async () => {
           lead.controller.place(ground.direction(s.x, s.y), 180 * DEG);
           lead.controller.body.settle();
         }
-        const tall = Math.max(1.75, foe?.capsule.height ?? 1.7);
+        const tall = Math.max(1.85, foe?.capsule.height ?? 1.7);
         const view =
           ask.kind === 'bjara'
             ? { eye: [s.x + 1.2, s.y - 4.6, 1.3], at: [s.x + 0.75, s.y, 0.85], fov: 30 }
@@ -387,6 +394,75 @@ it('draws the first foes', async () => {
         tiles.push(await p.shoot(roused as View));
         notes.push(`roused: ${foe ? says(p, foe) : (lead?.state ?? '')}`);
         await write(`kind-${name}`, tiles, notes);
+        p.close();
+      }
+    },
+
+    async peoples() {
+      // On the open field, facing the eye: the människa of the page, then a rövare a people.
+      const [x0, y0] = [-70, -66];
+      const peoples = foeKind('rovare').peoples!;
+      const p = await open(x0 - 4.4, y0, 180);
+      p.foes.rules.quiet(1e6);
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const wide: View = {
+        eye: [x0 + 0.4, y0 - 11, 2],
+        at: [x0 + 0.4, y0, 1.25],
+        // All six across, whatever the tile's shape, and the troll's head in it.
+        fov: Math.max(20, 2 * Math.atan((5.7 / 11) * (H / W)) * (180 / Math.PI)),
+        shadow: 9,
+      };
+      // Two draws of each: what a people's rövare have in common shows.
+      for (const draw of [1, 2]) {
+        p.foes.clear();
+        peoples.forEach((people, i) => {
+          p.foes.spawnAt('rovare', x0 - 2.8 + i * 1.75, y0, { count: 1, people });
+        });
+        await p.dressed();
+        for (const f of p.foes.rules.all) p.turn(f, 180);
+        p.run(1.5);
+        tiles.push(await p.shoot(wide));
+        notes.push(
+          `the page's människa, then a rövare a people, draw ${draw}: ` +
+            p.foes.rules.all
+              .map((f) => `${f.people!.name} ${f.capsule.height.toFixed(2)} m`)
+              .join(', '),
+        );
+      }
+      await write('peoples', tiles, notes, 1);
+      p.close();
+    },
+
+    async bands() {
+      // Each people's band at its spot: at rest, and round the människa it has come to.
+      for (const s of PROVING_ROVARE) {
+        const p = await open(s.x, s.y - 13, 0);
+        p.foes.rules.quiet(1e6);
+        p.foes.spawnAt('rovare', s.x, s.y, { count: s.count, people: s.people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        const all = () => p.foes.rules.all.map((o) => says(p, o)).join('; ');
+        p.run(1.5);
+        tiles.push(await p.shoot({ eye: [s.x + 2.5, s.y - 8, 2.2], at: [s.x, s.y, 0.7], fov: 34 }));
+        notes.push(`${s.count} at rest: ${all()}`);
+        p.foes.rules.quiet(0);
+        const round = { ...side(s.x + 0.9, s.y - 13, 8, 2.8, 0.6), shadow: 7 };
+        p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 14);
+        p.run(f.n.swing.windup * 0.7);
+        tiles.push(await p.shoot(round));
+        notes.push(`a blow coming: ${all()}`);
+        p.run(1.5);
+        tiles.push(await p.shoot(round));
+        notes.push(`1.5 s later: ${all()}`);
+        // Badly hurt: it runs or stands, by its people's row.
+        p.strike(f, Math.ceil(f.fighter.health * 0.8));
+        p.run(0.7);
+        tiles.push(await p.shoot({ ...side(s.x, s.y - 11, 11, 3.2, 1), shadow: 10 }));
+        notes.push(`0.7 s after the first is badly hurt: ${all()}`);
+        await write(`band-${s.people}`, tiles, notes);
         p.close();
       }
     },
@@ -445,7 +521,8 @@ it('draws the first foes', async () => {
       const tiles: Buffer[] = [];
       const notes: string[] = [];
       for (const [name, at] of Object.entries(PROVING_FOE_SPOTS)) {
-        if (name === 'campEdge') continue;
+        // The dozen's own spots; those of the other peoples' bands are `bands`.
+        if (name === 'campEdge' || PROVING_ROVARE.some((q) => q.label === name)) continue;
         // The camp's picture takes in the troll at its edge.
         const camp = name === 'camp';
         const x = camp ? at.x - 7 : at.x;

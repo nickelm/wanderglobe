@@ -19,7 +19,7 @@ import { ProvingWolves } from '../src/app/proving/provingWolves';
 import { asksFresh } from '../src/app/proving/session';
 import { Combat } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
-import { FOES } from '../src/game/foes';
+import { foeKind, FOES } from '../src/game/foes';
 import type { Foe } from '../src/game/foes';
 import {
   PROVING_DOZEN,
@@ -39,6 +39,19 @@ describe('the proving ground’s foes: what the address names', () => {
     expect(foesOf('barsark,draug:2')).toEqual([{ kind: 'barsark' }, { kind: 'draug', count: 2 }]);
     expect(foesOf('rovare.troll')).toEqual([{ kind: 'rovare', people: 'troll' }]);
     expect(foesOf('troll')).toEqual([{ kind: 'rovare', people: 'troll' }]);
+    // A people by itself is its rövare, by its id or its Swedish name.
+    for (const [word, people] of [
+      ['dvarg', 'dvarg'],
+      ['Dvärg', 'dvarg'],
+      ['alv', 'alv'],
+      ['Vätte', 'vatte'],
+      ['rovare.vätte', 'vatte'],
+    ])
+      expect(foesOf(word), word).toEqual([{ kind: 'rovare', people }]);
+    expect(foesOf('människa,vatte:5@-10,20')).toEqual([
+      { kind: 'rovare' },
+      { kind: 'rovare', people: 'vatte', count: 5, at: { x: -10, y: 20 } },
+    ]);
     // The kind's usual people needs no naming.
     expect(foesOf('rovare.human:3')).toEqual([{ kind: 'rovare', count: 3 }]);
     expect(foesOf('bjara@-60,-40')).toEqual([{ kind: 'bjara', at: { x: -60, y: -40 } }]);
@@ -57,13 +70,23 @@ describe('the proving ground’s foes: what the address names', () => {
     ]);
   });
 
-  it('keeps a number within one to four', () => {
+  it('keeps a number within one and the largest group, the five vättar', () => {
     expect(foesOf('rovare:0')).toEqual([{ kind: 'rovare', count: 1 }]);
-    expect(foesOf('rovare:40')).toEqual([{ kind: 'rovare', count: 4 }]);
+    expect(foesOf('rovare:40')).toEqual([{ kind: 'rovare', count: 5 }]);
   });
 
   it('leaves out what names no kind, a people that is not the kind’s, and half a place', () => {
-    for (const no of [null, '', 'dragon', 'rovare.alv', 'draug.troll', 'rovare:x', '3', 'a b'])
+    for (const no of [
+      null,
+      '',
+      'dragon',
+      'rovare.jotun',
+      'draug.troll',
+      'bjara.alv',
+      'rovare:x',
+      '3',
+      'a b',
+    ])
       expect(foesOf(no), String(no)).toEqual([]);
     expect(foesOf('bjara@-60')).toEqual([]);
     expect(foesOf('bjara@-60,draug')).toEqual([{ kind: 'draug' }]);
@@ -94,7 +117,11 @@ describe('the proving ground’s foes: what the address names', () => {
     expect(spotOf('draug')).toMatchObject(xy(PROVING_FOE_SPOTS.ruin));
     expect(spotOf('bjara')).toMatchObject(xy(PROVING_FOE_SPOTS.field));
     expect(spotOf('jattevarg')).toMatchObject(xy(PROVING_FOE_SPOTS.den));
-    expect(spotOf('rovare', 'alv')).toBeUndefined();
+    // The peoples the dozen leaves out have their rövare at spots of their own.
+    expect(spotOf('rovare', 'dvarg')).toMatchObject(xy(PROVING_FOE_SPOTS.quarry));
+    expect(spotOf('rovare', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.grove));
+    expect(spotOf('rovare', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.lane));
+    expect(spotOf('draug', 'alv')).toBeUndefined();
   });
 
   it('begins a new attempt where the address names foes or the night', () => {
@@ -204,8 +231,33 @@ describe('the proving ground’s foes: the host', () => {
     const p = page();
     expect(p.foes.put({ kind: 'jattevarg' })).toBe(false);
     expect(p.foes.put({ kind: 'varg' })).toBe(false);
-    expect(p.foes.put({ kind: 'rovare', people: 'alv' })).toBe(false);
+    expect(p.foes.put({ kind: 'draug', people: 'alv' })).toBe(false);
     expect(p.foes.rules.all).toHaveLength(0);
+  });
+
+  it('puts the rövare of each people at its spot, a people’s group in place of its own only', () => {
+    const p = page();
+    for (const people of foeKind('rovare').peoples!) {
+      const spot = spotOf('rovare', people)!;
+      expect(p.foes.put({ kind: 'rovare', people, count: spot.count }), people).toBe(true);
+    }
+    const by = () => p.foes.rules.groups.map((g) => [g.people!.id, g.size]);
+    expect(by()).toEqual([
+      ['human', 2],
+      ['dvarg', 2],
+      ['alv', 2],
+      ['vatte', 5],
+      ['troll', 1],
+    ]);
+    expect(p.foes.entries.size).toBe(12);
+    p.foes.put({ kind: 'rovare', people: 'vatte', count: 4 });
+    expect(by()).toEqual([
+      ['human', 2],
+      ['dvarg', 2],
+      ['alv', 2],
+      ['troll', 1],
+      ['vatte', 4],
+    ]);
   });
 
   it('replaces only the kind that is put again; the others keep their fight', () => {
@@ -471,7 +523,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     it('dresses each kind on the one shared surface, in its kind’s outfit', async () => {
       const p = page(assets);
       expect(p.surface.made).toBeNull();
-      startFoes(foesOf('rovare:2,troll,barsark:1,draug:1'), p.foes, p.wolves);
+      startFoes(foesOf('rovare:2,troll,dvarg:1,alv:1,vatte:1,barsark:1,draug:1'), p.foes, p.wolves);
       await dressed(p);
       expect(p.surface.made).not.toBeNull();
       expect(p.foes.assets).toBe(assets);
@@ -488,7 +540,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       const berserk = p.foes.rules.all.find((f) => f.kind.id === 'barsark')!;
       expect((p.view(berserk) as FoeFigure).figure!.equipment.items.offHand).toBeDefined();
       console.log(
-        `figures: ${p.foes.rules.all.map((f) => `${f.kind.id}${f.people?.id === 'troll' ? '.troll' : ''} ${p.view(f).triangles}`).join(', ')} triangles`,
+        `figures: ${p.foes.rules.all.map((f) => `${f.variant} ${p.view(f).triangles}`).join(', ')} triangles`,
       );
       // Clearing the foes leaves the shared surface to the page.
       p.foes.clear();

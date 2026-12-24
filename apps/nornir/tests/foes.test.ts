@@ -1,5 +1,6 @@
 /**
- * The foes' base machine and the rövare of both peoples (WP-2.161, P-054) on synthetic ground:
+ * The foes' base machine, by the människa and the troll who rob (WP-2.161, P-054; the rövare of
+ * all five peoples are in `foesPeoples.test.ts`), on synthetic ground:
  * proving grounds of each test's own pieces, beside the wolves' (`wolves.test.ts`). Rest and
  * patrol round the home; aggro by distance, day and night, and line of sight; the shout and the
  * group's assist; the chase's speed, a player who outruns it and Hamstring cut's slow; the blow,
@@ -99,7 +100,8 @@ describe('foes: rest and patrol', () => {
     const home = a.ground.direction(0, 40);
     expect(() => a.foes.spawn('varg', home)).toThrow(/wolves/);
     expect(() => a.foes.spawn('jattevarg', home)).toThrow(/wolves/);
-    expect(() => a.foes.spawn('rovare', home, { people: 'alv' })).toThrow(/people/);
+    expect(() => a.foes.spawn('draug', home, { people: 'alv' })).toThrow(/people/);
+    expect(() => a.foes.spawn('rovare', home, { people: 'jotun' })).toThrow(/people/);
     expect(a.foes.all).toHaveLength(0);
     expect(a.combat.fighters.size).toBe(1);
   });

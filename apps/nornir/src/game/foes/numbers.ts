@@ -181,7 +181,7 @@ export const FOES = {
       gear: { weapon: 'oneHanded', type: 'axe', offHand: 'shield', weight: 'mail', wear: 0.3 },
     },
     /**
-     * An alv who robs: in cloth with a sword, in pairs. It is nearly as fast as the player's run,
+     * An alv who robs: in leather with a sword, in pairs. It is nearly as fast as the player's run,
      * sees farther than the others and reaches farther than a människa, strikes often and lightly,
      * and gives ground at 40% of its health, to come back soon.
      */
@@ -195,10 +195,10 @@ export const FOES = {
       turnRate: 11,
       body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
       flee: { below: 0.4, for: 4, far: 12 },
-      gear: { weapon: 'oneHanded', type: 'sword', offHand: 'none', weight: 'cloth', wear: 0.2 },
+      gear: { weapon: 'oneHanded', type: 'sword', offHand: 'none', weight: 'leather', wear: 0.2 },
     },
     /**
-     * A vätte who robs: weak alone, with a knife, so there are four or five to a band, and they
+     * A vätte who robs: weak alone, in worn-out leather with a knife, so there are four or five to a band, and they
      * stand all round whom they rob. Its speeds are the människa's by the vätte's gait (0.95).
      */
     'rovare.vatte': {
@@ -211,7 +211,7 @@ export const FOES = {
       turnRate: 10,
       body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
       flee: { below: 0.4, for: 8, far: 20 },
-      gear: { weapon: 'oneHanded', type: 'dagger', offHand: 'none', weight: 'cloth', wear: 0.7 },
+      gear: { weapon: 'oneHanded', type: 'dagger', offHand: 'none', weight: 'leather', wear: 0.8 },
     },
     /**
      * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. Its speeds are the människa's by

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
 import { bodyCapsule, validateAppearance } from '../src/game/character/appearance';
 import { CHARACTER_TUNING } from '../src/game/character/controller';
-import { peopleById, PEOPLES } from '../src/game/character/peoples';
+import { DEFAULT_PEOPLE, peopleById, PEOPLES } from '../src/game/character/peoples';
 import { COMBAT } from '../src/game/combat';
 import {
   FOE_KIND_IDS,
@@ -124,7 +124,9 @@ describe('foe kinds: names, lands and roles', () => {
     }
     const rovare = foeKind('rovare');
     expect(rovare.being).toBe('people');
-    expect(rovare.peoples).toEqual(['human', 'troll']);
+    // Every people has members who rob, and none is hostile by birth (D-1013): the usual first.
+    expect(rovare.peoples).toEqual(PEOPLES.map((p) => p.id));
+    expect(rovare.peoples![0]).toBe(DEFAULT_PEOPLE);
   });
 
   it('has the lands and roles of P-054’s table for each kind the table lists', () => {
@@ -174,6 +176,21 @@ describe('foe kinds: names, lands and roles', () => {
       }
     }
   });
+
+  it('has a line for the rövare of each people, by the people’s Swedish name', () => {
+    const { learn, peoples } = foeKind('rovare');
+    for (const id of peoples!) {
+      const p = peopleById(id)!;
+      const line = learn.find((l) => l.id === id);
+      expect(line, id).toBeDefined();
+      expect(
+        line!.text.includes(p.plural) || line!.text.toLowerCase().includes(p.name.toLowerCase()),
+      ).toBe(true);
+    }
+    // No English names, and the plurals are the Swedish ones.
+    for (const l of learn)
+      expect(l.text).not.toMatch(/\b(human|dwar|el(f|ve)|gnome|dvärgs|alvs|vättes|människas)/i);
+  });
 });
 
 describe('foe numbers: one table', () => {
@@ -190,7 +207,7 @@ describe('foe numbers: one table', () => {
     expect(foeVariant('rovare')).toBe('rovare');
     expect(foeVariant('rovare', 'human', 'human')).toBe('rovare');
     expect(foeVariant('rovare', 'troll', 'human')).toBe('rovare.troll');
-    expect(() => foeVariant('rovare', 'alv', 'human')).toThrow(/no numbers/);
+    expect(() => foeVariant('draug', 'alv', 'human')).toThrow(/no numbers/);
     expect(() => foeVariant('varg')).toThrow(/no numbers/);
   });
 
@@ -206,6 +223,9 @@ describe('foe numbers: one table', () => {
     ];
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
       rovare: [110, 14, 18, 2.2, 0.5, 1.8, 120, 7.5],
+      'rovare.dvarg': [180, 20, 24, 2.8, 0.7, 1.7, 120, 6],
+      'rovare.alv': [95, 10, 13, 1.6, 0.4, 2.2, 120, 8.6],
+      'rovare.vatte': [40, 5, 7, 1.8, 0.45, 1.4, 120, 7.1],
       'rovare.troll': [280, 30, 38, 3, 0.8, 2.6, 120, 6],
       barsark: [150, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
       draug: [260, 34, 42, 3.4, 1, 2.4, 150, 3.2],
@@ -219,6 +239,18 @@ describe('foe numbers: one table', () => {
     expect([r.group.min, r.group.usual, r.group.max]).toEqual([1, 2, 3]);
     const t = FOES.variants['rovare.troll'];
     expect([t.turnRate, t.flee.below, t.group.usual]).toEqual([3, 0, 1]);
+    const more = (id: 'rovare.dvarg' | 'rovare.alv' | 'rovare.vatte') => {
+      const n: FoeNumbers = FOES.variants[id];
+      const { group, flee } = n;
+      return [n.turnRate, flee.below, flee.for, flee.far, group.min, group.usual, group.max];
+    };
+    expect(more('rovare.dvarg')).toEqual([5, 0, 0, 0, 1, 1, 2]);
+    expect(more('rovare.alv')).toEqual([11, 0.4, 4, 12, 1, 2, 3]);
+    expect(more('rovare.vatte')).toEqual([10, 0.4, 8, 20, 1, 4, 5]);
+    expect([
+      FOES.variants['rovare.alv'].aggro.day,
+      FOES.variants['rovare.alv'].aggro.night,
+    ]).toEqual([20, 26]);
     expect(FOES.variants.draug.flee.below).toBe(0);
     expect([FOES.variants.draug.aggro.day, FOES.variants.draug.aggro.night]).toEqual([
       FOES.draug.wake,
@@ -333,6 +365,9 @@ describe('foe looks: a member of its people, armed by its kind', () => {
   it('can make each kind’s weapon and off hand for each of its peoples', () => {
     const want: Record<string, [string, string, string]> = {
       rovare: ['oneHanded', 'none', 'leather'],
+      'rovare.dvarg': ['oneHanded', 'shield', 'mail'],
+      'rovare.alv': ['oneHanded', 'none', 'leather'],
+      'rovare.vatte': ['oneHanded', 'none', 'leather'],
       'rovare.troll': ['twoHanded', 'none', 'leather'],
       barsark: ['oneHanded', 'shield', 'leather'],
       draug: ['twoHanded', 'none', 'mail'],
