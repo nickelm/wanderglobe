@@ -6681,3 +6681,21 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 ### D-1012 · 2026-12-23 · holds (awaits review) · Outside its falls a river drops at most 35 in 100
 
 **Decision.** From every lake and every junction upstream, a river's level rises by at most 0.35 m per meter except over a waterfall; where the land rises faster, the river cuts a gorge. A hanging fall is 144 m at most, stands far enough from the junction for its plunge pool, and the river comes down to its lip through such a gorge. **Rationale.** Hanging falls were capped at 144 m without a place for the rest of the height, so two rivers dropped 210 and 290 m within their last segment, and 20 others fell off a wall into a lake. `tools/waterChecks.preview.ts` now counts steep drops that are no fall, and seed 1983 has none. Stored lakes that touch at different levels keep a wall of water between them; that comes from the stored world.
+
+### D-1041 · 2026-12-24 · holds · A phone keeps 1.5 pixels per CSS pixel
+
+**Question** (WP-2.153 (a)). The device budget draws 1.5 pixels per CSS pixel, which is soft on a screen of 3. Should it rise now that the phone walks? **Recommendation.** Keep 1.5: 2 draws 78% more pixels, and the walk runs at 23 frames a second on an iPhone 18 Pro. It replaces the earlier recommendation to try 2 after the first walk.
+
+**Decided** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."). Holds as recommended.
+
+### D-1042 · 2026-12-24 · holds · On a device the map lets its memory go while the player walks
+
+**Question** (WP-2.153 (b)). Leave the map's tiles, data and meshes in memory during the walk, or release them? **Recommendation.** Release them on phones and tablets, as built; the map takes a moment to draw again when it opens. A desktop keeps them.
+
+**Decided** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."). Holds as recommended.
+
+### D-1043 · 2026-12-24 · holds · A phone generates a world at the same resolution as a desktop
+
+**Question** (WP-2.153 (c)). Would a lower global resolution on phones be worth its memory? **Recommendation.** Never: a seed would give another terrain on a phone than on a desktop.
+
+**Decided** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."). Holds as recommended.
