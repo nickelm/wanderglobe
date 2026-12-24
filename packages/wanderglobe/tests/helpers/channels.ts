@@ -30,6 +30,10 @@ interface SampleRiver {
   /** White water, and a fall: the step whose segment is its face. */
   white?: number;
   fall?: number;
+  /** Mean speed (m/s), suspended sediment (mg/l), and flags beside the type's. */
+  speed?: number;
+  silt?: number;
+  flags?: number;
 }
 
 export const SAMPLE_RIVERS: SampleRiver[] = [
@@ -128,8 +132,13 @@ export function sampleChannels(rivers = SAMPLE_RIVERS): {
       e[x + EX.phase] = phase;
       const q = Math.round(s / r.step);
       e[x + EX.whiteA] = e[x + EX.whiteB] = r.white ?? 0;
+      e[x + EX.speed] = r.speed ?? 1.2;
+      e[x + EX.silt] = r.silt ?? 200;
+      e[x + EX.flood] = 150;
       e[x + EX.type] =
-        r.type + (q === r.fall ? EX_FLAGS.fall : q - 1 === r.fall ? EX_FLAGS.foot : 0);
+        r.type +
+        (r.flags ?? 0) +
+        (q === r.fall ? EX_FLAGS.fall : q - 1 === r.fall ? EX_FLAGS.foot : 0);
     }
   });
   const ids = Array.from({ length: pool.all.count }, (_, i) => i);
