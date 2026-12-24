@@ -9,7 +9,7 @@ import type { AnimWeaponClass, AttackVariant, GroundProbe } from '../../src/game
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { CHARACTER_TUNING, uphillShare } from '../../src/game/character/movement';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
-import { shapeBody, SHAPES } from '../../src/game/character/shapes';
+import { clipsInShape, shapeBody, shapeById, SHAPES } from '../../src/game/character/shapes';
 import type { BodyFrame, People } from '../../src/game/character/peoples';
 
 export interface ClipSlide {
@@ -230,11 +230,12 @@ export function blowSlides(
   return peoples.flatMap((people) => {
     const a = defaultAppearance(people, assets.available);
     const { rig, clips: plain, own, measures } = assets.frames[a.body.frame];
-    const clips = own[people.id] ?? plain;
+    const shape = shapeById(people.id);
     const proportions = bodyProportions(rig, a, people, measures);
     const carriage = carriageOf(rig, people) ?? undefined;
     return weapons.flatMap((weapon) =>
       ([1, 2, 3] as const).map((blow): BlowSlide => {
+        const clips = own[shape ? clipsInShape(shape, weapon) : people.id] ?? plain;
         const animator = new CharacterAnimator(clips, { proportions, carriage });
         const drive = createDrive();
         drive.stance = 'combat';

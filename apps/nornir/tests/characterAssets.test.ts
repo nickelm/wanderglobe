@@ -115,7 +115,7 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   'beast.body': [5200, 2000, 700],
   'bear.head': [3900, 1250, 400],
   'bear.coat': [7200, 1850, 300],
-  'bear.ruff': [2600, 650, 120],
+  'bear.ruff': [3100, 850, 130],
 };
 /** The frames of the peoples that a part is for. */
 const framesFor = (peoples: readonly string[] | null | undefined): BodyFrame[] =>

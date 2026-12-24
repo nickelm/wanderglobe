@@ -406,6 +406,24 @@ describe('the figure', () => {
     f.dispose();
   });
 
+  it('swings a long haft in a shape as the troll does, round the belly', async () => {
+    const f = new CharacterFigure(assets, surface(), {
+      appearance: someone('human', 'masculine'),
+      equipment: outfit('human', 'twoHanded'),
+    });
+    await f.ready;
+    const { clips, own } = assets.frames.masculine;
+    expect(f.animator.clips).toBe(clips);
+    await f.setShape({ id: 'bear' });
+    f.update(1 / 60);
+    expect(f.animator.clips).toBe(own.troll);
+    // One in the paw is swung as anybody swings it.
+    await f.setEquipment(outfit('human', 'oneHanded'));
+    f.update(1 / 60);
+    expect(f.animator.clips).toBe(clips);
+    f.dispose();
+  });
+
   it('takes the shape’s body for any people and frame, and gets its own back', async () => {
     for (const [people, frame] of [
       ['alv', 'feminine'],

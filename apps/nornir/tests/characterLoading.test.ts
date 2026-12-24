@@ -675,16 +675,17 @@ describe('what is kept', () => {
     open = await loadForChecks();
   }, 60_000);
 
-  it('of textures: a layer for each set in use, 56 MB for one and 90 for 31', () => {
+  it('of textures: a layer for each set in use, 56 MB for one and 101 for 31', () => {
     const { wardrobe, catalog, available } = open.assets;
     const setsOf = (o: Parameters<typeof peopleOf>[0]) =>
       wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets;
     const own = setsOf({ appearance, equipment } as never);
     // Five sets for one and eight for all, since eyes, brows and hair lie on one: six and ten
-    // before. A desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
+    // before; the ninth layer is the spare one, which the shapes' set finds free when someone
+    // changes. A desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
     for (const [size, one, many] of [
-      ['full', 56 * MB, 90 * MB],
-      ['touch', 14 * MB, 23 * MB],
+      ['full', 56 * MB, 101 * MB],
+      ['touch', 14 * MB, 26 * MB],
     ] as const) {
       const t = books(size);
       t.hold(own);

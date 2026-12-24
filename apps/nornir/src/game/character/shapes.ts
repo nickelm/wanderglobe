@@ -11,7 +11,7 @@ import { defaultAppearance } from './appearance';
 import type { Appearance } from './appearance';
 import { peopleById } from './peoples';
 import type { BodyFrame, BoneScale, ExtraPart, Fur, People, Slider } from './peoples';
-import type { Equipment, Slot } from '../items';
+import type { Equipment, Slot, WeaponClass } from '../items';
 
 export interface Shape {
   id: string;
@@ -32,8 +32,11 @@ export interface Shape {
   capsule: People['capsule'];
   /** How large what it holds is against a person's, and how far out its hands' sockets lie. */
   held: People['held'];
-  /** Whose clips it plays (`CharacterManifest.peopleClips`); null for everyone's. */
-  clips: string | null;
+  /**
+   * Whose clips it plays with a class of weapon (`CharacterManifest.peopleClips`); everyone's with
+   * the others.
+   */
+  clips: Partial<Record<WeaponClass, string>>;
   /** Its meshes: `fur` takes the coat's four dyes, `eyes` the eyes' color. */
   parts: readonly { id: string; name: string; dye: 'fur' | 'eyes' }[];
   /** The coats it may have; the first is the plain one. */
@@ -87,7 +90,9 @@ export const SHAPES: readonly Shape[] = [
     gait: { speed: 1, rate: 0.95 },
     capsule: { radius: 0.5, height: 2.3 },
     held: { size: 1.15, hand: 1.65, trunk: 1.95 },
-    clips: null,
+    // A belly in the way of a long haft or a bow is what the troll's clips were made for. One in each paw it
+    // swings as anybody does, and a change of shape then goes on in the middle of a blow.
+    clips: { twoHanded: 'troll', staff: 'troll', bow: 'troll' },
     parts: [
       { id: 'beast.body', name: 'Body', dye: 'fur' },
       { id: 'bear.head', name: 'Head', dye: 'fur' },
@@ -213,4 +218,9 @@ export function gearInShape(s: Shape, e: Equipment): Equipment {
   const items: Equipment['items'] = {};
   for (const slot of s.shows) if (e.items[slot]) items[slot] = e.items[slot];
   return { ...e, items };
+}
+
+/** Whose clips someone in this shape plays with what it holds: a people's id, or its own. */
+export function clipsInShape(shape: Shape, weapon: WeaponClass | undefined): string {
+  return (weapon && shape.clips[weapon]) ?? shape.id;
 }

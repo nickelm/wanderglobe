@@ -71,10 +71,12 @@ describe('a bear on two legs', () => {
   const bear = shapeBody(shapeById('bear')!);
 
   it('keeps what a bärsärk swings out of its belly', async () => {
-    for (const weapon of ['oneHanded', 'twoHanded'] as const)
+    for (const weapon of ['oneHanded', 'twoHanded', 'staff'] as const)
       for (const h of await heldDepths(assets, library, bear, weapon)) {
         const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
-        expect(h.depth, what).toBeLessThan(0.06);
+        // On its way to the hip and back a blade goes through the fur of the flank, 0.05 thick.
+        const most = /draw|sheathe/.test(h.doing) ? 0.09 : 0.045;
+        expect(h.depth, what).toBeLessThan(most);
       }
   }, 120_000);
 

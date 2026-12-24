@@ -22,7 +22,13 @@ import type { ActorDrive, ClipSet } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
 import type { BodyFrame } from '../../game/character/peoples';
-import { bodyById, gearInShape, inShape, shapeById } from '../../game/character/shapes';
+import {
+  bodyById,
+  clipsInShape,
+  gearInShape,
+  inShape,
+  shapeById,
+} from '../../game/character/shapes';
 import type { FigureShape } from '../../game/character/shapes';
 import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
@@ -153,7 +159,9 @@ export function fetchAhead(
   const { files, wardrobe } = assets;
   const { look, gear } = wishOf(own, worn, shape);
   const { mesh, needs } = wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
-  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, look.people)])
+  const beast = shapeById(look.people);
+  const whose = beast ? clipsInShape(beast, gear.items.mainHand?.weaponClass) : look.people;
+  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, whose)])
     if (!files.has(key)) void files.want(key, true);
 }
 
@@ -655,7 +663,7 @@ export class CharacterFigure {
   /** Whose clips it plays, of those with clips of their own. */
   private movesOf(look: Appearance): string {
     const shape = shapeById(look.people);
-    if (shape) return shape.clips ?? shape.id;
+    if (shape) return clipsInShape(shape, this.gear.items.mainHand?.weaponClass);
     return this.options.moves ?? look.people;
   }
 

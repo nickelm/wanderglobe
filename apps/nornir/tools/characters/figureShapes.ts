@@ -41,8 +41,19 @@ export const SHAPE_SHOTS: Record<string, Shot> = {
     host: 'world',
     cast: [bear(), bear(), bear()],
     doing: [180, 140, 90].map((facing) => ({ facing })),
-    view: { eye: [0, 2.2, -4.6], at: [0, 1.95, 0], fov: 21, sun: NOON },
+    view: { eye: [0, 2.2, -4.6], at: [0, 1.95, 0], fov: 24, sun: NOON },
     step: 1.12,
+  },
+  'bear.paws': {
+    host: 'world',
+    cast: [
+      bear('brown', { ...armed, offHand: 'oneHanded' }),
+      bear('brown', { ...armed, weapon: 'twoHanded' }),
+      bear('brown', { ...armed, offHand: 'shield' }),
+    ],
+    doing: [150, 165, 190].map((facing) => ({ facing })),
+    view: { eye: [0, 1.6, -6], at: [0, 1.1, 0], fov: 26, sun: NOON },
+    step: 1.7,
   },
   'bear.furs': {
     host: 'world',
