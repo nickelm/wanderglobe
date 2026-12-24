@@ -37,8 +37,9 @@
  * **The kinds.** The rövare is the base machine as it is, on the bodies of all five peoples, told
  * apart by their rows alone: the människa in twos and threes; the dvärg in mail, long to fell and
  * never fleeing; the alv fast, light and soon in flight and back; the vätte weak, four or five to
- * a band and all round its target; and the troll alone, slow to turn (3 rad/s: a player who keeps
- * moving round it leaves its blow's arc) and never fleeing. A group is of one people. What another kind adds is an overlay
+ * a band and all round its target; and the troll alone, never fleeing and slow to turn (3 rad/s:
+ * it begins no blow at a player who steps behind it until it has come round, but it keeps up with
+ * one who circles it). A group is of one people. What another kind adds is an overlay
  * (`FoeOverlay`), registered in `overlays.ts`: hooks before each step, at a sighting, at a blow,
  * at the flight and at every change of state, over the methods of `Foes` marked as the
  * overlays'. The bärsärk bites its shield, rages and is spent (`berserk.ts`); the draug lies
