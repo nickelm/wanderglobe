@@ -1106,4 +1106,26 @@ describe('the brandish over a fight that goes on by itself', () => {
       expect(f.animator.state.action).not.toBe('frenzy');
     }
   });
+
+  it('gives way to a guard asked for while it waits for a blow', async () => {
+    /** The frame the guard goes up in, and whether the arms were raised before. */
+    const guarded = async (brandishes: boolean) => {
+      const f = await armed('human', 'oneHanded', 'a', 'oneHanded');
+      run(f, 1);
+      if (brandishes) f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+      let raised = false;
+      for (let k = 0; k < LASTS; k++) {
+        if (k === 30) f.drive.events.push({ type: 'attack', windup: AHEAD * DT });
+        if (k === 40) f.drive.events.push({ type: 'block', on: true });
+        f.update(DT);
+        const { action } = f.animator.state;
+        if (k > 40) raised ||= action === 'frenzy';
+        if (action === 'block') return { k, raised };
+      }
+      return null;
+    };
+    const plain = await guarded(false);
+    expect(plain).not.toBeNull();
+    expect(await guarded(true)).toEqual(plain);
+  });
 });

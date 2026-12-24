@@ -1060,7 +1060,7 @@ export class CharacterAnimator {
     this.inertia.request(ANIMATOR_TUNING.actionOut);
   }
 
-  /** The frenzy that waits for a blow to land. */
+  /** The frenzy that waits for a blow to land; a guard asked for meanwhile goes up instead. */
   private resume(drive: ActorDrive): void {
     const phase = this.frenzied;
     if (!phase) return;
@@ -1068,6 +1068,7 @@ export class CharacterAnimator {
     const { action } = this.state;
     if (
       !clip ||
+      this.blocking ||
       this.frenziedFor > ANIMATOR_TUNING.frenzyAfter.over * clip.duration ||
       (action !== 'attack' && action !== 'none')
     )
