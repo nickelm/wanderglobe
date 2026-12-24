@@ -22,9 +22,10 @@ import { tidePhase } from '../../../../world/water/tides';
 import { WaterIndex } from '../../../../world/water/waterIndex';
 import { placeCameraRelative } from '../../../common/cameraRelative';
 import type { WorldScene } from '../../worldScene';
-import { dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
+import { coarseGround, dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
 import { sheetMaterial } from './sheetMaterial';
 import type { SheetMaterial } from './sheetMaterial';
+import { sheetReach } from './sheetReach';
 import { buildSheet, SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
@@ -186,13 +187,13 @@ export class WaterSurface {
       }
       const opts = view.terrain.meshOptions();
       if (!opts) return;
-      if (this.current?.id !== t.id)
-        this.current = {
-          id: t.id,
-          ground: new SheetGround(t.key, SHEET_LOD.size, view.terrain, opts),
-        };
-      const g = this.current.ground;
       const t0 = performance.now();
+      if (this.current?.id !== t.id) {
+        const n = SHEET_LOD.size;
+        const reach = sheetReach(t.key, n, input, coarseGround(t.key, view.terrain));
+        this.current = { id: t.id, ground: new SheetGround(t.key, n, view.terrain, opts, reach) };
+      }
+      const g = this.current.ground;
       const whole = g.read(until);
       stats.ms.ground += performance.now() - t0;
       if (!whole || !g.done) {
@@ -271,6 +272,7 @@ export class WaterSurface {
       mesh = new Mesh(g, this.look.material);
       mesh.userData.dualS = new Vector3(sheet.dualS.x, sheet.dualS.y, sheet.dualS.z);
       mesh.userData.dualT = new Vector3(sheet.dualT.x, sheet.dualT.y, sheet.dualT.z);
+      mesh.userData.cell = sheet.cell;
       mesh.visible = false;
       this.group.add(mesh);
     }

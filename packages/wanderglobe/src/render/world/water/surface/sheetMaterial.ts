@@ -61,16 +61,22 @@ export const SURFACE_LOOK = {
   lift: [0.03, 1.1] as const,
   /** And it is drawn this share of its distance nearer the eye. */
   pull: 2e-4,
+  /** On steep faces also this many cells nearer it. */
+  before: 2.5,
   /** Light lost per meter of water: rivers and lakes are greener than the sea. */
   absorption: { fresh: [0.42, 0.13, 0.12] as const, sea: [0.35, 0.06, 0.035] as const },
   /** Deep fresh water (linear albedo): blue-green. */
-  fresh: [0.012, 0.052, 0.056] as const,
+  fresh: [0.014, 0.07, 0.07] as const,
+  /** Water full of rock flour: milky turquoise. */
+  flour: [0.17, 0.3, 0.3] as const,
+  /** What the light strokes add to the water's color. */
+  tint: [0.02, 0.05, 0.05] as const,
   mud: [0.2, 0.145, 0.085] as const,
   /** Foam in the light and in its hollows (linear albedo). */
   foam: [0.8, 0.83, 0.82] as const,
   foamShade: [0.36, 0.5, 0.55] as const,
   /** The brightest the sun's glint gets, over the sunlight on a white surface. */
-  glint: 1.6,
+  glint: 0.22,
 };
 
 /** A long, low wave: its heading (whole waves per period along s and t) and its height (m). */
@@ -149,6 +155,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     ) as unknown as V3;
   const dualS = dual('dualS');
   const dualT = dual('dualT');
+  /** The tile's cell size (m). */
+  const cell = uniform(3).onObjectUpdate(
+    ({ object }) => (object?.userData.cell as number | undefined) ?? 3,
+  );
 
   // The mesh's attributes (sheetMesh.ts).
   const waterAt = attribute('water', 'vec4') as V4;
@@ -184,9 +194,13 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(swell.mul(open))
       .add(far.mul(viewAngle).div(screenSize.y).mul(look.lift[1]))
       .add(look.lift[0]);
+    // On a fall's face the terrain's coarser triangles stand out by up to a cell or two: the sheet
+    // is moved before them along the line of sight, which leaves its place in the picture alone.
+    const upright = max(dot(normalize(attribute('normal', 'vec3') as V3), up), 0);
+    const face = smoothstep(0.97, 0.75, upright).mul(cell).mul(look.before);
     const p = rel
       .add(up.mul(rise))
-      .mul(1 - look.pull)
+      .mul(float(1 - look.pull).sub(min(face.div(max(far, 1)), 0.3)))
       .toVar();
     const ap = L.atmosphere.aerialPerspective(p as unknown as V3, 10, true);
     apIn.assign(ap.inscatter);
@@ -271,7 +285,16 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     ).toVar() as unknown as V2;
     const fine = strokes(st, velocity, along, 16, 0.8, 5, 2.2, 0.13);
     const broad = strokes(st, velocity, along, 104, 5.5, 4, 9, 0.61);
-    const fineTone = firm(fine.x as F, 2.1).toVar();
+    // Close to the eye a third, smaller brush breaks the fine strokes up.
+    const small = strokes(st, velocity, along, 4.3, 0.16, 4, 1.1, 0.37);
+    const near = float(1)
+      .sub(smoothstep(0.03, 0.16, footprint))
+      .toVar();
+    const fineTone = mix(
+      firm(fine.x as F, 2.1),
+      firm(fine.x.mul(0.5).add(small.x.mul(0.5)) as F, 2.9),
+      near,
+    ).toVar();
     const broadTone = firm(broad.x as F, 2.3).toVar();
 
     // Ripples: the slopes of the brushwork and, at sea, of the swell.
@@ -285,6 +308,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(2)
       .mul(ripple.mul(1.6))
       .add(broad.yz.sub(0.5).mul(2).mul(ripple.mul(0.9)))
+      .add(small.yz.sub(0.5).mul(2).mul(ripple.mul(near).mul(1.1)))
       .toVar();
     const swelling = sea.mul(smoothstep(SWELL_DEPTH[0], SWELL_DEPTH[1], waterAt.x)).toVar();
     for (const w of SWELLS) {
@@ -339,23 +363,29 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const deep = mix(vec3(...look.fresh), deepSea, sea);
     const clear = mix(deep, bed, exp(path.mul(lost).negate()));
     const load = mix(
-      water.flourColor as unknown as V3,
+      vec3(...look.flour),
       water.siltColor as unknown as V3,
       smoothstep(1, 9, temperature),
     );
     const clouded = float(1)
-      .sub(exp(path.mul(pow(turbidity, 3.2)).mul(-12)))
+      .sub(exp(path.mul(pow(turbidity, 3)).mul(-7)))
+      .mul(mix(float(0.4), float(1), smoothstep(0.55, 0.95, turbidity)))
       .mul(water.siltStrength);
-    const strokeTone = fineTone.sub(0.5).mul(0.22).add(broadTone.sub(0.5).mul(0.34)).add(1);
-    const body = mix(clear, load, clouded)
-      .mul(mix(float(1), strokeTone, smoothstep(0.1, 0.9, depth)))
-      .toVar() as unknown as V3;
+    // Strokes of a lighter and a darker mix of the water's own color.
+    const strokeTone = fineTone.sub(0.5).mul(0.3).add(broadTone.sub(0.5).mul(0.75)).toVar();
+    const painted = mix(clear, load, clouded).toVar() as unknown as V3;
+    const body = mix(
+      painted,
+      painted.mul(strokeTone.add(1)).add(vec3(...look.tint).mul(max(strokeTone, 0))),
+      smoothstep(0.1, 0.9, depth),
+    ).toVar() as unknown as V3;
 
     // White water: streaks along the flow, closing over a fall's face.
     const churn = max(pow(turbulence, 0.9), falling).toVar();
     const grain = fineTone.mul(0.62).add(broadTone.mul(0.23)).add(fine.w.mul(0.15));
-    const from = mix(float(1.04), float(0.14), churn).toVar();
-    const white = smoothstep(from, from.add(0.34), grain)
+    // Rapids keep dark water between their crests; a fall's face closes nearly white.
+    const from = mix(mix(float(1.04), float(0.44), churn), float(0.12), falling).toVar();
+    const white = smoothstep(from, from.add(0.26), grain)
       .mul(smoothstep(0.03, 0.16, churn))
       .toVar();
     // Where the sea or a lake meets its shore: a line that comes and goes with the waves, and a
@@ -392,27 +422,40 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(float(0.98).mul(pow(float(1).sub(mix(facing, nDotV, 0.6)), 5)))
       .toVar();
     const surface = mix(body, foamColor, foam) as unknown as V3;
-    const lean = normalize(mix(up, normal, 0.6)) as unknown as V3;
+    // Falling and broken water is lit through, from any side.
+    const lean = normalize(
+      mix(up, normal, float(0.6).mul(float(1).sub(max(falling, churn)))),
+    ) as unknown as V3;
     const matt = L.shadeDiffuse(surface, lean, relative, at, RAMP.lambert);
-    const sky = water.mirroredSky(normal, v, up, at).mul(fresnel);
+    const sky = water
+      .mirroredSky(normal, v, up, at)
+      .mul(fresnel)
+      .mul(fineTone.mul(0.3).add(broadTone.mul(0.5)).add(0.6));
     const sun = L.sunDirection;
     const half = normalize(v.add(sun));
     const nDotL = max(dot(normal, sun), 0);
     const nDotH = max(dot(normal, half), 0);
+    const glancing = float(0.02).add(float(0.98).mul(pow(float(1).sub(max(dot(v, half), 0)), 5)));
     // What the mipmaps have averaged out of the ripples widens the glint instead.
     const blurred = smoothstep(0.15, 2.5, footprint);
     const alpha2 = float(0.004)
-      .add(ripple.mul(ripple).mul(blurred.mul(2.2).add(0.12)))
+      .add(ripple.mul(ripple).mul(blurred.mul(0.4).add(0.12)))
       .add(churn.mul(0.12))
       .toVar();
     const lobe = nDotH.mul(nDotH).mul(alpha2.sub(1)).add(1);
     const glare = alpha2
       .div(lobe.mul(lobe))
-      .mul(fresnel)
+      .mul(glancing)
       .mul(nDotL)
       .div(max(nDotV, sqrt(alpha2).mul(0.6)).mul(4))
       .toVar();
-    const glint = at.sunlight.mul(glare.div(glare.div(look.glint).add(1)));
+    // The sun lies on the water in dabs, the farther the broader.
+    const dabbed = mix(
+      smoothstep(0.42, 0.72, fineTone.mul(0.6).add(broadTone.mul(0.4))).mul(1.7),
+      smoothstep(0.35, 0.8, broadTone).mul(1.5).add(0.2),
+      smoothstep(0.6, 3, footprint),
+    );
+    const glint = at.sunlight.mul(glare.div(glare.div(look.glint).add(1))).mul(dabbed);
     const wet = matt.mul(float(1).sub(fresnel)).add(
       sky
         .add(glint)

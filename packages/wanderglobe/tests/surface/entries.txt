@@ -513,12 +513,16 @@
   type ShownWorld
   type TileViewMode
   type ViewMode
+  WaterSurface
+  type WaterSurfaceOptions
+  type WaterSurfaceStats
   WeatherFeed
   type WorldCameraMode
   WorldMapScene
   type WorldMapSceneOptions
   WorldScene
   WorldSceneSettings
+  attachWaterSurface
   castShadows
   describeAdapter
   drawnGround

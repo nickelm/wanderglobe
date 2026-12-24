@@ -19,9 +19,10 @@ import { brushBytes } from '../src/render/world/water/surface/brushTexture';
 import { SWELL_HEIGHT, swellAt } from '../src/render/world/water/surface/sheetMaterial';
 import { buildSheet, SHEET } from '../src/render/world/water/surface/sheetMesh';
 import type { SheetMesh } from '../src/render/world/water/surface/sheetMesh';
+import { REACH, sheetReach } from '../src/render/world/water/surface/sheetReach';
 import { SHEET_LOD, sheetTiles } from '../src/render/world/water/surface/sheetTiles';
 import { tideShare } from '../src/world/water/tides';
-import { cellIndex, NO_WATER, waterCells } from '../src/world/water/waterData';
+import { cellIndex, NO_WATER, WATER_DATA, waterCells } from '../src/world/water/waterData';
 import { samplePoint, SAMPLE_RADIUS } from './helpers/channels';
 import { at, build, builtAt, input, RANGE } from './waterSheets';
 
@@ -160,6 +161,35 @@ describe('the water’s surface', () => {
           expect(held.has(`${sheet!.key.x * 64 + i},${sheet!.key.y * 64 + j}`)).toBe(true);
     // Dry ground far from water has no sheet.
     expect(buildSheet(waterCells(at(300, 2600, 12), 32, input), R)).toBeNull();
+  });
+
+  it('reads the ground in full wherever water stands', () => {
+    let wet = 0;
+    let marked = 0;
+    let blocks = 0;
+    for (const [x, y] of PLACES)
+      for (const level of [10, 12]) {
+        const k = at(x, y, level);
+        const cells = waterCells(k, 64, input);
+        const reach = sheetReach(k, 64, input, {
+          height: (d) => input.ground(d),
+          lake: input.lake!,
+        });
+        for (let j = -1; j < 65; j++)
+          for (let i = -1; i < 65; i++) {
+            const q = cellIndex(cells, i, j);
+            // The sea's and a lake's deep parts take the data's height.
+            if (cells.surface[q] === NO_WATER || cells.depth[q]! > 20) continue;
+            wet++;
+            const b = Math.floor((j + WATER_DATA.pad) / REACH.block) * reach.blocks;
+            expect(reach.near[b + Math.floor((i + WATER_DATA.pad) / REACH.block)]).toBe(1);
+          }
+        marked += reach.near.reduce((a, b) => a + b, 0);
+        blocks += reach.near.length;
+      }
+    expect(wet).toBeGreaterThan(5000);
+    // The places are all by water; the hills beside it are left out.
+    expect(marked / blocks).toBeLessThan(0.9);
   });
 
   it('moves with the tide by half the range times the water’s share of it', () => {

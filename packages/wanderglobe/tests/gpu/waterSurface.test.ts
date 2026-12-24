@@ -87,10 +87,12 @@ describe.skipIf(!gpu)('the water’s surface (TSL on Dawn)', () => {
     const drawn = (a: Uint8Array) => share(a, (r, gr, b) => r + gr + b > 12);
     expect(drawn(mean)).toBeGreaterThan(0.2);
     expect(drawn(high)).toBeGreaterThan(drawn(mean));
-    // Nothing burns out, and the flats laid bare are browner than water.
+    // Nothing burns out, and the flats laid bare are browner than the water over them was.
     expect(share(high, (r, gr, b) => Math.min(r, gr, b) > 250)).toBeLessThan(0.02);
-    const brown = (a: Uint8Array) => share(a, (r, _, b) => r > b + 8);
-    expect(brown(low)).toBeGreaterThan(brown(high));
+    let bared = 0;
+    for (let q = 0; q < low.length; q += 3)
+      if (low[q]! - low[q + 2]! > mean[q]! - mean[q + 2]! + 8) bared++;
+    expect(bared / (low.length / 3)).toBeGreaterThan(0.01);
     look3.dispose();
     head.dispose();
   }, 300_000);
