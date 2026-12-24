@@ -14,7 +14,7 @@
     {
       "id": "a2-waterfall",
       "title": "River A: the wide waterfall",
-      "at": [22.877, -49.551],
+      "at": [22.8933, -49.5555],
       "flow": true,
       "heading": 180,
       "distance": 420,
@@ -80,7 +80,7 @@
     {
       "id": "b2-waterfall",
       "title": "River B: a waterfall of the gorge",
-      "at": [22.915, -76.697],
+      "at": [23.1663, -76.7643],
       "flow": true,
       "heading": 180,
       "distance": 260,
@@ -102,7 +102,7 @@
     {
       "id": "b4-meanders",
       "title": "River B: meanders between bluffs",
-      "at": [28.071, -77.809],
+      "at": [28.6516, -77.3528],
       "flow": true,
       "heading": 0,
       "distance": 4200,
@@ -231,7 +231,7 @@
     {
       "id": "e3-landslide-lake",
       "title": "A lake behind a landslide",
-      "at": [24.014, -59.902],
+      "at": [-1.9039, 97.0336],
       "flow": true,
       "heading": 180,
       "distance": 700,

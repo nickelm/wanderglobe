@@ -12,14 +12,17 @@ import { describe, expect, it } from 'vitest';
 
 const eslint = new ESLint({ cwd: process.cwd() });
 
+const LAYERING = new Set([
+  'no-restricted-imports',
+  'no-restricted-properties',
+  'no-restricted-syntax',
+  'fatal',
+]);
+
 /** The ids of the layering rules that fire on `code` placed at `filePath`. */
 async function violations(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
-  return result.messages
-    .map((m) => m.ruleId ?? 'fatal')
-    .filter(
-      (id) => id === 'no-restricted-imports' || id === 'no-restricted-properties' || id === 'fatal',
-    );
+  return result.messages.map((m) => m.ruleId ?? 'fatal').filter((id) => LAYERING.has(id));
 }
 
 const importOf = (spec: string) => `import '${spec}';\n`;
@@ -150,6 +153,78 @@ describe('layering rules', () => {
       expect(await violations(file, 'export const r = Math.random();\n')).toEqual([]);
     },
   );
+});
+
+describe('the generator takes its math from core/exact.ts (D-1010)', () => {
+  const DETERMINISTIC = [
+    `${E}/src/core/x.ts`,
+    `${E}/src/world/x.ts`,
+    `${E}/src/world/water/x.ts`,
+    `${E}/src/world/settlements/x.ts`,
+    `${E}/src/world/gpu/exact/x.ts`,
+    `${E}/src/workers/x.ts`,
+  ];
+  const INEXACT = [
+    'sin cos tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh',
+    'exp expm1 log log1p log2 log10 pow cbrt hypot',
+  ].flatMap((names) => names.split(' '));
+
+  it('and calls none of the functions engines round differently', async () => {
+    for (const file of DETERMINISTIC) {
+      const calls = INEXACT.map((name) => `export const ${name} = Math.${name}(0.5, 2);\n`);
+      expect(await violations(file, calls.join(''))).toEqual(
+        INEXACT.map(() => 'no-restricted-properties'),
+      );
+    }
+  }, 60_000);
+
+  it('and says what to use instead', async () => {
+    const [result] = await eslint.lintText('export const s = Math.sin(1);\n', {
+      filePath: `${E}/src/world/x.ts`,
+    });
+    expect(result.messages[0]!.message).toContain('Use exact.sin from src/core/exact.ts');
+  });
+
+  /** Code that hides such a function, or a power, and the rule that finds it. */
+  const HIDDEN: [string, string][] = [
+    ['export const f = (x: number) => x ** 2;', 'no-restricted-syntax'],
+    ['export const f = (x: number) => 2 ** x;', 'no-restricted-syntax'],
+    ['export const f = () => 10 ** -5;', 'no-restricted-syntax'],
+    ['export const f = () => 2 ** 0.5;', 'no-restricted-syntax'],
+    ['export const f = () => 2 ** -0.5;', 'no-restricted-syntax'],
+    ['export const f = (x: number) => { x **= 2; return x; };', 'no-restricted-syntax'],
+    ['export const m = Math;', 'no-restricted-syntax'],
+    ['export const f = (g: (m: Math) => number) => g(Math);', 'no-restricted-syntax'],
+    ['export const s = globalThis.Math.sin(1);', 'no-restricted-syntax'],
+    ["export const f = (k: 'sin' | 'cos') => Math[k](1);", 'no-restricted-syntax'],
+    ["export const s = Math['sin'](1);", 'no-restricted-properties'],
+    ['export const roots = [1, 2].map(Math.cbrt);', 'no-restricted-properties'],
+    ['export const { sin } = Math;', 'no-restricted-properties'],
+  ];
+  it.each(HIDDEN)('finds it in %s', async (code, rule) => {
+    expect(await violations(`${E}/src/world/x.ts`, `${code}\n`)).toContain(rule);
+  });
+
+  it.each([
+    'export const f = (x: number) => Math.sqrt(Math.abs(x)) + Math.PI * Math.fround(x);',
+    'export const f = (x: number) => Math.max(Math.min(x, 1), Math.floor(x), Math.imul(3, 5));',
+    'export const f = () => 2 ** 32 + 2 ** -24;',
+  ])('leaves alone what every engine gives exactly: %s', async (code) => {
+    expect(await violations(`${E}/src/world/x.ts`, `${code}\n`)).toEqual([]);
+  });
+
+  it("lets the kernels' arithmetic scale by whole powers of two, and no other", async () => {
+    const at = `${E}/src/world/gpu/exact/x.ts`;
+    expect(await violations(at, 'export const f = (n: number) => 2 ** (n - 25);\n')).toEqual([]);
+    expect(await violations(at, 'export const f = (n: number) => n ** 2;\n')).toEqual([
+      'no-restricted-syntax',
+    ]);
+  });
+
+  it('while the renderer and the game may use what they like', async () => {
+    for (const file of [`${E}/src/render/x.ts`, `${N}/src/game/x.ts`])
+      expect(await violations(file, 'export const s = Math.sin(1) ** 2;\n')).toEqual([]);
+  });
 });
 
 describe("Nornir's imports of the engine", () => {

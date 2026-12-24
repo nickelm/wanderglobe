@@ -8,7 +8,27 @@
  * the helpers below untangle the two that nest: the coarse pass's list ends with its own
  * total, and the global pass times the worker's whole stage, whose parts the worker reports.
  */
+import type { ExactMode } from './gpu/exact/exactLib';
 import type { StageTiming } from './pipeline';
+
+/**
+ * What tells whether two machines made the same rivers from a seed (D-1010): the water plan's
+ * fingerprint (`riverFingerprint`), and what it holds for.
+ */
+export interface RiverMark {
+  /** 16 hexadecimal digits. */
+  print: string;
+  /** `GENERATOR_VERSION`, and the global grid's cells along a face. */
+  generator: number;
+  gridN: number;
+  /** How this GPU runs the exact kernels (`prepareExact`); the rivers are the same in either mode. */
+  kernels: ExactMode;
+}
+
+/** The mark as a line of the report and the console. */
+export function riverLine({ print, generator, gridN, kernels }: RiverMark): string {
+  return `Rivers ${print} (generator ${generator}, ${gridN}², ${kernels} kernels)`;
+}
 
 /** One phase of a build: its stages, and its wall time when that differs from their sum. */
 export interface TimingPhase {

@@ -6,6 +6,7 @@
  * area-weighted `oceanFraction` quantile. The result is then multiplied by
  * `reliefScale` to give physical heights on this planet.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
@@ -172,7 +173,7 @@ export function computeUplift(
       const d = (a * params.radius) / width;
       const src = field.nearest[c];
       const s = Math.min(1, boundaries.strength[src] / STRENGTH_SATURATION);
-      let v = prof.amplitude * (0.35 + 0.65 * s) * Math.exp(-d * d);
+      let v = prof.amplitude * (0.35 + 0.65 * s) * exact.exp(-d * d);
       // Young collisions rise higher, old ones are worn and rounded.
       const ranged = prof.type === BoundaryType.Collision || prof.type === BoundaryType.Cordillera;
       const y = ranged && youth ? youth[c]! : 1;
@@ -230,14 +231,14 @@ function addProvinceRelief(
   for (const s of provinces.hotspots) {
     d.set(s.dir[0], s.dir[1], s.dir[2]);
     const reach = s.radius / params.radius;
-    const cosReach = Math.cos(reach);
+    const cosReach = exact.cos(reach);
     for (let c = 0; c < n; c++) {
       const cx = grid.centers[3 * c]!;
       const cy = grid.centers[3 * c + 1]!;
       const cz = grid.centers[3 * c + 2]!;
       const dot = cx * d.x + cy * d.y + cz * d.z;
       if (dot < cosReach) continue;
-      const t = Math.acos(Math.min(1, dot)) / reach;
+      const t = exact.acos(Math.min(1, dot)) / reach;
       const k = 1 - t * t;
       // Craggy, not a perfect dome: ridged noise breaks the shield into flanks and rifts.
       const rug = 0.55 + 0.8 * ridges.ridged(cx * 40, cy * 40, cz * 40, 3);

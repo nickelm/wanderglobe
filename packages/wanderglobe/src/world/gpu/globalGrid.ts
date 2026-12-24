@@ -4,8 +4,21 @@
  * from gridWgsl's table-free addressing.
  */
 import { CUBE_FACE_COUNT } from '../../core/coords';
+import { exactFloats } from './exact/exactF32';
 import type { GpuContext } from './gpuContext';
 import { FACE_WGSL, gridWgsl } from './gridWgsl';
+
+/**
+ * The body of a blur from vIn to vOut: the cell twice and its neighbors, eight or, at a cube
+ * corner, seven.
+ */
+export const BLUR_WGSL = /* wgsl */ `  var sum = 2.0 * vIn[id];
+  var corner = false;
+  for (var k = 0; k < 8; k++) {
+    let nb = neighbor(c, k);
+    if (nb >= 0) { sum += vIn[nb]; } else { corner = true; }
+  }
+  vOut[id] = sum * select(1.0 / 10.0, 1.0 / 9.0, corner);`;
 
 export type MapType = 'f32' | 'u32' | 'i32';
 
@@ -50,7 +63,7 @@ export class GlobalGrid {
     return m.buffer;
   }
 
-  /** Replaces a map's contents from the CPU. */
+  /** Replaces a map's contents from the CPU, floats as exact kernels take them. */
   upload(name: string, data: Float32Array | Uint32Array | Int32Array): GPUBuffer {
     if (data.length !== this.cellCount) {
       throw new RangeError(`Map ${name} has ${data.length} values, grid has ${this.cellCount}`);
@@ -58,7 +71,7 @@ export class GlobalGrid {
     const type: MapType =
       data instanceof Float32Array ? 'f32' : data instanceof Uint32Array ? 'u32' : 'i32';
     const b = this.map(name, type);
-    this.gpu.write(b, data);
+    this.gpu.write(b, data instanceof Float32Array ? exactFloats(data) : data);
     return b;
   }
 

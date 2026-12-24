@@ -2,6 +2,7 @@
  * Which segments come near a tile: the segments of a pool binned by the level-6 tiles they pass
  * through, and a tile's bounding cap to test them against.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import {
@@ -15,7 +16,7 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 
 export const BIN_LEVEL = 6;
 
@@ -36,7 +37,7 @@ export function tileCap(k: TileKey): TileCap {
       tileSampleDirection(k, sx, sy, corner);
       capCos = Math.min(capCos, c.dot(corner));
     }
-  return { center: c, angle: Math.acos(Math.min(1, capCos)) };
+  return { center: c, angle: exact.acos(Math.min(1, capCos)) };
 }
 
 /** Distance (m) from segment `s` to the cap's center. */
@@ -185,7 +186,7 @@ export class SegmentBins {
   }
 
   nearCap(cap: TileCap, margin: number, k: TileKey): number[] {
-    const reach = Math.sin(Math.min(1.5, cap.angle)) * this.radius + margin;
+    const reach = exact.sin(Math.min(1.5, cap.angle)) * this.radius + margin;
     const found: number[] = [];
     for (const bin of this.binsAround(k, margin))
       this.search(bin, cap.center, reach, (s) => found.push(s));

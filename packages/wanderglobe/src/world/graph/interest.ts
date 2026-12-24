@@ -27,6 +27,7 @@
  * at one sample are one moment for the gaps; a feature beats once per route; the route's ends
  * count as gaps when no beat stands on them.
  */
+import * as exact from '../../core/exact';
 import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { localFrame } from '../edits/frame';
@@ -166,12 +167,12 @@ export interface RouteSample {
 
 /** A size class for habituation: a factor of 2.5 apart (a knoll of 15 m after one of 40 m counts). */
 export function sizeClass(size: number): number {
-  return Math.floor(Math.log(Math.max(1, size)) / Math.log(2.5));
+  return Math.floor(exact.log(Math.max(1, size)) / exact.log(2.5));
 }
 
 /** The contrast left after the haze at distance `d` (m): 2% at the visibility. */
 export function hazeContrast(d: number, visibility = INTEREST.visibility): number {
-  return Math.exp((-3.912 * d) / visibility);
+  return exact.exp((-3.912 * d) / visibility);
 }
 
 /**
@@ -197,7 +198,7 @@ export function featureReach(f: InterestFeature, eye = 50): number {
   const k = (INTEREST.pixelsPerRadian * INTEREST.sky) / INTEREST.legible;
   // Upright: sqrt(w·h)/d·k ≥ 1. Flat: sqrt(w·w·eye/d²)/d·k ≥ 1, eye standing over it.
   const d = f.flat
-    ? Math.cbrt(f.width * f.width * eye) * k ** (2 / 3)
+    ? exact.cbrt(f.width * f.width * eye) * exact.pow(k, 2 / 3)
     : Math.sqrt(f.width * f.height) * k;
   return Math.min(INTEREST.recordReach, d);
 }
@@ -219,16 +220,16 @@ export function routeSamples(
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i]!;
     const b = points[i + 1]!;
-    const w = Math.acos(Math.max(-1, Math.min(1, a.dot(b))));
+    const w = exact.acos(Math.max(-1, Math.min(1, a.dot(b))));
     const len = w * radius;
     if (len < 1e-6) continue;
-    const s = Math.sin(w);
+    const s = exact.sin(w);
     for (; next <= along + len + 1e-9; next += step) {
       const f = (next - along) / len;
       const p = a
         .clone()
-        .scale(Math.sin((1 - f) * w) / s)
-        .addScaled(b, Math.sin(f * w) / s)
+        .scale(exact.sin((1 - f) * w) / s)
+        .addScaled(b, exact.sin(f * w) / s)
         .normalize();
       const fwd = b.clone().addScaled(p, -p.dot(b));
       if (fwd.lengthSq() < 1e-24) fwd.copy(b).sub(a);
@@ -341,7 +342,7 @@ export class FeatureIndex {
           const l = this.cells.get(`${bx + dx},${by + dy},${bz + dz}`);
           if (l) for (const i of l) out.push(i);
         }
-    const cosFar = Math.cos(INTEREST.recordReach / this.radius);
+    const cosFar = exact.cos(INTEREST.recordReach / this.radius);
     for (const i of this.far) {
       const q = this.features[i]!.point;
       if (q[0] * p.x + q[1] * p.y + q[2] * p.z >= cosFar) out.push(i);
@@ -377,7 +378,7 @@ export function inView(
   if (d > reach) return false;
   if (d < 1) return true;
   // In the forward field.
-  if (h.dot(s.forward) < d * Math.cos(INTEREST.halfField)) return false;
+  if (h.dot(s.forward) < d * exact.cos(INTEREST.halfField)) return false;
   // Legible.
   const aw = Math.min(Math.PI / 2, f.width / d);
   const above = eyeH - aim;
@@ -391,7 +392,7 @@ export function inView(
     for (const extra of [50, 150, 400, 1000]) {
       const dist = d + extra;
       const a = dist / radius;
-      const q = scratch.q.copy(up).scale(Math.cos(a)).addScaled(dirH, Math.sin(a)).normalize();
+      const q = scratch.q.copy(up).scale(exact.cos(a)).addScaled(dirH, exact.sin(a)).normalize();
       const r = radius + surfaceAt(ground, q, true);
       const qx = q.x * r - eye.x;
       const qy = q.y * r - eye.y;
@@ -442,14 +443,14 @@ export function sightDistance(
   for (const az of INTEREST.reveal.azimuths) {
     const dir = scratch.dir
       .copy(s.forward)
-      .scale(Math.cos(az))
-      .addScaled(right, Math.sin(az))
+      .scale(exact.cos(az))
+      .addScaled(right, exact.sin(az))
       .normalize();
     let best = -Infinity;
     let sight = 0;
     for (let dist = 10; dist <= reach; dist = dist * 1.1 + 5) {
       const a = dist / radius;
-      const q = scratch.q.copy(up).scale(Math.cos(a)).addScaled(dir, Math.sin(a)).normalize();
+      const q = scratch.q.copy(up).scale(exact.cos(a)).addScaled(dir, exact.sin(a)).normalize();
       const r = radius + surfaceAt(ground, q, true);
       const qx = q.x * r - ex;
       const qy = q.y * r - ey;
@@ -770,7 +771,7 @@ export function graphInterestFeatures(
     });
   }
   const c = graph.crossings;
-  const cosBridge = Math.cos(500 / R);
+  const cosBridge = exact.cos(500 / R);
   for (let i = 0; i < c.score.length; i++) {
     const point = at(c.points, i);
     const q = new Vec3d(...point);
@@ -885,7 +886,7 @@ function blur(src: Float32Array, n: number, sigma: number): Float32Array {
   const r = Math.max(1, Math.ceil(3 * sigma));
   const w = new Float64Array(2 * r + 1);
   let sum = 0;
-  for (let k = -r; k <= r; k++) sum += w[k + r] = Math.exp((-k * k) / (2 * sigma * sigma));
+  for (let k = -r; k <= r; k++) sum += w[k + r] = exact.exp((-k * k) / (2 * sigma * sigma));
   for (let k = 0; k < w.length; k++) w[k] = w[k]! / sum;
   const tmp = new Float32Array(n * n);
   const out = new Float32Array(n * n);
@@ -910,7 +911,7 @@ function blur(src: Float32Array, n: number, sigma: number): Float32Array {
 function nearestDistance(p: Readonly<Vec3d>, set: readonly Readonly<Vec3d>[], radius: number) {
   let best = -2;
   for (const q of set) best = Math.max(best, p.dot(q));
-  return best < -1 ? Infinity : Math.acos(Math.min(1, best)) * radius;
+  return best < -1 ? Infinity : exact.acos(Math.min(1, best)) * radius;
 }
 
 export interface DetectOptions {
@@ -988,8 +989,8 @@ export function detectForms(
         const rr = ringR / h;
         for (let m = 0; m < 16; m++) {
           const ang = (m * Math.PI) / 8;
-          const ii = Math.min(n - 1, Math.max(0, Math.round(i + rr * Math.cos(ang))));
-          const jj = Math.min(n - 1, Math.max(0, Math.round(j + rr * Math.sin(ang))));
+          const ii = Math.min(n - 1, Math.max(0, Math.round(i + rr * exact.cos(ang))));
+          const jj = Math.min(n - 1, Math.max(0, Math.round(j + rr * exact.sin(ang))));
           ring.push(H[jj * n + ii]!);
         }
         ring.sort((x, y) => x - y);
@@ -1027,7 +1028,7 @@ export function detectForms(
     const clash = kept.some(
       (k) =>
         k.kind === f.kind &&
-        Math.acos(Math.min(1, pa.dot(pb.set(...k.point)))) * radius <
+        exact.acos(Math.min(1, pa.dot(pb.set(...k.point)))) * radius <
           Math.max(k.width, f.width) / 2,
     );
     if (!clash) kept.push(f);
@@ -1128,7 +1129,7 @@ function coverForms(
     let best = cells[0]!;
     let bd = Infinity;
     for (const m of cells) {
-      const dd = ((m % n) - mi) ** 2 + (Math.floor(m / n) - mj) ** 2;
+      const dd = exact.pow((m % n) - mi, 2) + exact.pow(Math.floor(m / n) - mj, 2);
       if (dd < bd) {
         bd = dd;
         best = m;
@@ -1263,7 +1264,7 @@ export function detectAlongRoutes(
         records.some(
           (r) =>
             into.includes(r.kind) &&
-            Math.acos(Math.min(1, p.dot(new Vec3d(...r.point)))) * radius <
+            exact.acos(Math.min(1, p.dot(new Vec3d(...r.point)))) * radius <
               Math.max(150, r.width / 2),
         )
       )

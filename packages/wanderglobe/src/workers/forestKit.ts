@@ -22,6 +22,8 @@
  * GPU; it runs in `forestKit.worker.ts` in the browser and in process in Node.
  */
 
+import * as exact from '../core/exact';
+
 /** The bark's kinds (the near trees' per-mesh `bark`), and their layers in the bark array. */
 export const BARK = { furrowed: 0, plated: 1, birch: 2 } as const;
 
@@ -216,8 +218,8 @@ const cellsOver = (period: number, size: number) => Math.max(1, Math.round(perio
 function barkTexel(kind: number, u: number, v: number): [number, number, number, number] {
   const L = BARK_KIT.layers[kind]!;
   const a = 2 * Math.PI * u;
-  const rx = Math.cos(a);
-  const rz = Math.sin(a);
+  const rx = exact.cos(a);
+  const rz = exact.sin(a);
   const R = L.radius;
   const V = L.period;
   // Along the trunk each lattice repeats a whole number of times over the tile.
@@ -365,6 +367,6 @@ export function forestKit(): ForestKit {
 /** The kit's GPU memory (bytes): the bark array with its mipmaps (4/3) and the leaves' 3D tile. */
 export function forestKitBytes(): number {
   const { width, height, layers } = BARK_KIT;
-  const leaf = (LEAF_KIT.cells * LEAF_KIT.texels) ** 3;
+  const leaf = exact.pow(LEAF_KIT.cells * LEAF_KIT.texels, 3);
   return Math.round((width * height * layers.length * 4 * 4) / 3) + leaf * (4 + 1);
 }

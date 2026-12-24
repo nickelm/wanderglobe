@@ -14,6 +14,7 @@
  *   banks' height, whichever is higher; over the drawn ground the water is held
  *   to the drawn bed under the span (WP-2.111, D-666).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { TileKey } from '../../core/tiles';
 import type { RiverIndex } from '../riverIndex';
@@ -122,7 +123,7 @@ export class PlaneRivers {
     const d = rivers.data;
     const a = new Vec3d();
     const b = new Vec3d();
-    const near = Math.cos(reachM / radius);
+    const near = exact.cos(reachM / radius);
     const C = CROSSING_TUNING.cell;
     for (let i = 0; i < n; i++) {
       const o = i * TASK_RIVER_FIELDS;
@@ -171,7 +172,7 @@ export class PlaneRivers {
       const w =
         d[i * TASK_RIVER_FIELDS + 6]! +
         (d[i * TASK_RIVER_FIELDS + 7]! - d[i * TASK_RIVER_FIELDS + 6]!) * u;
-      if (Math.hypot(x - this.ax[i]! - u * ex, y - this.ay[i]! - u * ey) < 0.5 * w) return true;
+      if (exact.hypot(x - this.ax[i]! - u * ex, y - this.ay[i]! - u * ey) < 0.5 * w) return true;
     }
     return false;
   }
@@ -200,7 +201,7 @@ export class PlaneRivers {
         if (best && t >= best.t) continue;
         const o = i * TASK_RIVER_FIELDS;
         const width = d[o + 6]! + (d[o + 7]! - d[o + 6]!) * u;
-        const sin = Math.abs(den) / (Math.hypot(mx, my) * Math.hypot(ex, ey));
+        const sin = Math.abs(den) / (exact.hypot(mx, my) * exact.hypot(ex, ey));
         best = { river: i, t, u, width, sin, span: spanOf(width, sin) };
       }
     }

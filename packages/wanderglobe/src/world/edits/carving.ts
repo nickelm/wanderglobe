@@ -35,6 +35,7 @@
  *
  * The figures are P-042's table; every figure is a tuning value (D-586).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { newRockSample, RockFunction } from '../geology/rockAt';
 import type { RockSample } from '../geology/rockAt';
@@ -110,12 +111,12 @@ export const CARVING: readonly CarveKind[] = (() => {
 
 /** The angle (deg) of a run of `run` m across per m of rise. */
 function deg(run: number): number {
-  return (Math.atan(1 / run) * 180) / Math.PI;
+  return (exact.atan(1 / run) * 180) / Math.PI;
 }
 
 /** The run (m across per m of rise) of a face at `faceDeg`. */
 export function runOf(faceDeg: number): number {
-  return 1 / Math.tan((faceDeg * Math.PI) / 180);
+  return 1 / exact.tan((faceDeg * Math.PI) / 180);
 }
 
 /** The carving's words of the plain banks (`CORRIDOR_BANKS`: cut 1 : 1, fill 1 : 1.5), no cover. */

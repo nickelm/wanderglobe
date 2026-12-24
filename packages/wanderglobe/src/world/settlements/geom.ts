@@ -4,6 +4,8 @@
  * arrays, counterclockwise for positive area.
  */
 
+import * as exact from '../../core/exact';
+
 export type P2 = readonly [number, number];
 /** A polygon as a flat coordinate array. */
 export type Poly = number[];
@@ -51,7 +53,7 @@ export function polyPerimeter(p: Poly): number {
   const n = p.length / 2;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    s += Math.hypot(p[j * 2]! - p[i * 2]!, p[j * 2 + 1]! - p[i * 2 + 1]!);
+    s += exact.hypot(p[j * 2]! - p[i * 2]!, p[j * 2 + 1]! - p[i * 2 + 1]!);
   }
   return s;
 }
@@ -84,7 +86,7 @@ export function segDist(
   const l2 = dx * dx + dy * dy;
   let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
   t = Math.max(0, Math.min(1, t));
-  return { d: Math.hypot(x - (ax + dx * t), y - (ay + dy * t)), t };
+  return { d: exact.hypot(x - (ax + dx * t), y - (ay + dy * t)), t };
 }
 
 /** Proper or touching intersection of segments p–q and r–s: parameters (t on p–q, u on r–s). */
@@ -122,7 +124,7 @@ export function polylineDist(
     const r = segDist(x, y, pts[i]!, pts[i + 1]!, pts[i + 2]!, pts[i + 3]!);
     if (r.d < best) {
       best = r.d;
-      angle = Math.atan2(pts[i + 3]! - pts[i + 1]!, pts[i + 2]! - pts[i]!);
+      angle = exact.atan2(pts[i + 3]! - pts[i + 1]!, pts[i + 2]! - pts[i]!);
     }
   }
   return { d: best, angle };
@@ -187,7 +189,7 @@ export function minAreaBox(p: Poly): OBox {
     const f = (e + 1) % n;
     let ux = p[f * 2]! - p[e * 2]!;
     let uy = p[f * 2 + 1]! - p[e * 2 + 1]!;
-    const l = Math.hypot(ux, uy);
+    const l = exact.hypot(ux, uy);
     if (l < 1e-6) continue;
     ux /= l;
     uy /= l;
@@ -228,8 +230,8 @@ export function minAreaBox(p: Poly): OBox {
 
 /** The four corners of an oriented rectangle, counterclockwise. */
 export function boxCorners(cx: number, cy: number, angle: number, hl: number, hw: number): Poly {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = exact.cos(angle);
+  const s = exact.sin(angle);
   const out: Poly = [];
   for (const [a, b] of [
     [-1, -1],
@@ -280,7 +282,7 @@ export function simplify(pts: number[], tol: number): number[] {
 export function polylineLength(pts: ArrayLike<number>): number {
   let s = 0;
   for (let i = 0; i + 3 < pts.length; i += 2)
-    s += Math.hypot(pts[i + 2]! - pts[i]!, pts[i + 3]! - pts[i + 1]!);
+    s += exact.hypot(pts[i + 2]! - pts[i]!, pts[i + 3]! - pts[i + 1]!);
   return s;
 }
 
@@ -376,7 +378,7 @@ export class LineSet {
       const r = segDist(x, y, s[o]!, s[o + 1]!, s[o + 2]!, s[o + 3]!);
       if (r.d < best) {
         best = r.d;
-        angle = Math.atan2(s[o + 3]! - s[o + 1]!, s[o + 2]! - s[o]!);
+        angle = exact.atan2(s[o + 3]! - s[o + 1]!, s[o + 2]! - s[o]!);
         weight = s[o + 4]!;
       }
     });
@@ -398,7 +400,7 @@ export class LineSet {
       const li = this.line[k]!;
       const b = best.get(li);
       if (!b || r.d < b[0])
-        best.set(li, [r.d, Math.atan2(s[o + 3]! - s[o + 1]!, s[o + 2]! - s[o]!), s[o + 4]!]);
+        best.set(li, [r.d, exact.atan2(s[o + 3]! - s[o + 1]!, s[o + 2]! - s[o]!), s[o + 4]!]);
     });
     for (const [d, a, w] of best.values()) if (d <= reach) f(d, a, w);
   }

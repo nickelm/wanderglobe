@@ -15,6 +15,7 @@
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
  * tiles (the stage's tile cache); results are stored in task order.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
 import type { RoadNetwork, WorldGraph } from '../graph/graph';
@@ -54,7 +55,7 @@ function anchorsOf(
     const z = net.points[p * 3 + 2]!;
     if (p > p0)
       run +=
-        Math.hypot(
+        exact.hypot(
           x - net.points[p * 3 - 3]!,
           y - net.points[p * 3 - 2]!,
           z - net.points[p * 3 - 1]!,
@@ -107,7 +108,7 @@ export function linkTasks(
       if (minM > 0) {
         const a = net.offsets[k]! * 3;
         const chord =
-          Math.hypot(
+          exact.hypot(
             net.points[a]! - net.points[a + 3]!,
             net.points[a + 1]! - net.points[a + 4]!,
             net.points[a + 2]! - net.points[a + 5]!,

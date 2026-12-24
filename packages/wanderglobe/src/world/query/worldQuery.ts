@@ -13,6 +13,7 @@
  * Directions `d` are unit vectors from the planet's center, positions are planet-centered (m, Rule 3),
  * heights are meters above sea level.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { Biome, TileCover } from '../biomes';
 import type { BodyGround } from '../body/kinematicBody';
@@ -347,11 +348,11 @@ export class WorldQuery {
       if (span > 0)
         g[a] = ((Number.isNaN(plus) ? here : plus) - (Number.isNaN(minus) ? here : minus)) / span;
     }
-    const slope = Math.hypot(g[0]!, g[1]!);
+    const slope = exact.hypot(g[0]!, g[1]!);
     const down = new Vec3d();
     if (slope > 0) down.addScaled(east, -g[0]! / slope).addScaled(north, -g[1]! / slope);
     const normal = new Vec3d().copy(d).addScaled(east, -g[0]!).addScaled(north, -g[1]!).normalize();
-    return { slope, angle: Math.atan(slope), normal, down, level };
+    return { slope, angle: exact.atan(slope), normal, down, level };
   }
 
   /** The floor `k` m along `axis` from `d`; NaN for a wall there, null where it is not known. */
@@ -537,7 +538,7 @@ export class WorldQuery {
     b: Readonly<Vec3d>,
     opts: { obstacles?: boolean } = {},
   ): boolean | null {
-    const long = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    const long = exact.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
     if (long < 1e-6) return true;
     const dir = new Vec3d((b.x - a.x) / long, (b.y - a.y) / long, (b.z - a.z) / long);
     if (long > RAY.direct || this.interiorsNear(a)) {
@@ -650,7 +651,7 @@ export class WorldQuery {
       return this.readInto(this.steep, this.read) ? this.read.surface : here;
     };
     return (
-      Math.hypot(
+      exact.hypot(
         step(east, BANK_SLOPE) - step(east, -BANK_SLOPE),
         step(north, BANK_SLOPE) - step(north, -BANK_SLOPE),
       ) /
@@ -675,8 +676,8 @@ export class WorldQuery {
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4;
         p.copy(d)
-          .addScaled(east, (r * Math.sin(a)) / this.radius)
-          .addScaled(north, (r * Math.cos(a)) / this.radius)
+          .addScaled(east, (r * exact.sin(a)) / this.radius)
+          .addScaled(north, (r * exact.cos(a)) / this.radius)
           .normalize();
         const m = this.materialAt(p);
         if (m !== null && COVER[m & 0xff] === undefined) return (m & 0xff) as Biome;

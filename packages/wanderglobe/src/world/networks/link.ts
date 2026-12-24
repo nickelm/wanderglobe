@@ -37,6 +37,7 @@
  * Pure and deterministic: a link depends only on its anchors, its class and
  * the ground in its pieces' bands.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_MAX_SEGMENT } from '../edits/terrainEdits';
 import {
@@ -392,7 +393,7 @@ export function pieceDeficit(
   for (let i = 1; i < plane.length; i++) {
     const [x0, y0] = plane[i - 1]!;
     const [x1, y1] = plane[i]!;
-    const L = Math.hypot(x1 - x0, y1 - y0);
+    const L = exact.hypot(x1 - x0, y1 - y0);
     const n = Math.max(1, Math.ceil(L / step));
     for (let k = 1; k <= n; k++) {
       const t = k / n;
@@ -1076,7 +1077,7 @@ export function thin(
 
 /** The first crossing from (x0, y0) toward (x1, y1), split into moves of at most a bucket. */
 function crossAlong(rivers: PlaneRivers, x0: number, y0: number, x1: number, y1: number) {
-  const L = Math.hypot(x1 - x0, y1 - y0);
+  const L = exact.hypot(x1 - x0, y1 - y0);
   const n = Math.max(1, Math.ceil(L / (0.5 * CROSSING_TUNING.cell)));
   for (let k = 0; k < n; k++) {
     const ax = x0 + ((x1 - x0) * k) / n;
@@ -1104,7 +1105,7 @@ function crossingOnPlan(
   radius: number,
 ) {
   const frame = gnomonic(at, radius);
-  const near = Math.cos(800 / radius);
+  const near = exact.cos(800 / radius);
   const d = rivers.data;
   const F = TASK_RIVER_FIELDS;
   let best: {
@@ -1148,10 +1149,10 @@ function crossingOnPlan(
           if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
             const px = prev[0] + mx * t;
             const py = prev[1] + my * t;
-            const dist = Math.hypot(px, py);
+            const dist = exact.hypot(px, py);
             if (!best || dist < best.dist) {
               const width = d[q * F + 6]! + (d[q * F + 7]! - d[q * F + 6]!) * u;
-              const sin = Math.abs(den) / (Math.hypot(mx, my) * Math.hypot(ex, ey));
+              const sin = Math.abs(den) / (exact.hypot(mx, my) * exact.hypot(ex, ey));
               best = {
                 i: i - 1,
                 s: s[i - 1]! + (s[i]! - s[i - 1]!) * t,
@@ -1242,8 +1243,8 @@ function wander(
     const vx = c.x - b.x;
     const vy = c.y - b.y;
     const vz = c.z - b.z;
-    const lv = Math.hypot(vx, vy, vz);
-    const turn = Math.acos(Math.min(1, (ux * vx + uy * vy + uz * vz) / lv));
+    const lv = exact.hypot(vx, vy, vz);
+    const turn = exact.acos(Math.min(1, (ux * vx + uy * vy + uz * vz) / lv));
     const len = ((lu + lv) / 2) * radius;
     bend[i] = turn > 1e-9 ? len / turn : Infinity;
   }

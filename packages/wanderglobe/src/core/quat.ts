@@ -3,6 +3,7 @@
  * quaternion here rotates body-frame vectors into the world frame:
  * v_world = q ⊗ v_body ⊗ q*. Components are (w, x, y, z).
  */
+import * as exact from './exact';
 import { Vec3d } from './vec3d';
 
 export class Quatd {
@@ -30,7 +31,7 @@ export class Quatd {
   }
 
   normalize(): this {
-    const n = Math.hypot(this.w, this.x, this.y, this.z) || 1;
+    const n = exact.hypot(this.w, this.x, this.y, this.z) || 1;
     return this.set(this.w / n, this.x / n, this.y / n, this.z / n);
   }
 
@@ -77,11 +78,11 @@ export class Quatd {
    * exactly for constant ω.
    */
   integrateBodyRates(wx: number, wy: number, wz: number, dt: number): this {
-    const rate = Math.hypot(wx, wy, wz);
+    const rate = exact.hypot(wx, wy, wz);
     const half = 0.5 * rate * dt;
     if (half < 1e-12) return this;
-    const s = Math.sin(half) / rate;
-    const dq = new Quatd(Math.cos(half), wx * s, wy * s, wz * s);
+    const s = exact.sin(half) / rate;
+    const dq = new Quatd(exact.cos(half), wx * s, wy * s, wz * s);
     return this.multiply(dq).normalize();
   }
 

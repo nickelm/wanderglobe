@@ -8,6 +8,8 @@
  *
  * The CPU parts are injected as `rockMap` and `finish`, so this module does not
  * depend on the worker plumbing (src/workers) and tests can run it in-process.
+ *
+ * The GPU part is exact (D-1010): the same bits on every GPU, for the rivers are planned from it.
  */
 import { CubeGrid } from '../core/cubeGrid';
 import { provinceWeight } from './elevation';
@@ -23,6 +25,7 @@ import { runDetailStage } from './gpu/detailStage';
 import { runErosion } from './gpu/erosion';
 import type { ErosionOptions } from './gpu/erosion';
 import { GlobalGrid } from './gpu/globalGrid';
+import { prepareExact } from './gpu/exact/exactKernel';
 import type { GpuContext } from './gpu/gpuContext';
 import { upsampleMap } from './gpu/upsample';
 import type { PlanetParams } from './params';
@@ -78,6 +81,8 @@ export async function buildGlobalWorld(
   const T = tectonic.info.resolution;
   const n = opts.n;
   const timings: { stage: string; ms: number }[] = [];
+  await prepareExact(gpu);
+  const errors = gpu.mark();
   const grid = new GlobalGrid(gpu, n);
   const check = () => {
     if (opts.cancelled?.()) {
@@ -185,6 +190,8 @@ export async function buildGlobalWorld(
           : undefined,
     };
     lap('readback');
+    // A pass the GPU dropped a part of must not become a world, nor reach the cache.
+    await gpu.check(errors, 'The global pass');
     check();
 
     opts.onProgress?.('drainage, rivers, biomes', 0);
@@ -196,6 +203,7 @@ export async function buildGlobalWorld(
       grid.upload('height', height);
     }
     lap('drainage, rivers, biomes (worker)');
+    await gpu.check(errors, 'The global pass');
     check();
     opts.onProgress?.('done', 1);
     releaseUnused(grid);
@@ -224,12 +232,16 @@ function releaseUnused(grid: GlobalGrid): void {
   }
 }
 
-/** Rebuilds a GlobalWorld from stored data (worldStore.ts): uploads height and uplift to the GPU. */
-export function restoreGlobalWorld(
+/**
+ * Rebuilds a GlobalWorld from stored data (worldStore.ts): uploads height and uplift to the GPU,
+ * and makes the device ready for the exact kernels the synthesizer runs, as the global pass does.
+ */
+export async function restoreGlobalWorld(
   gpu: GpuContext,
   stored: { n: number; height: Float32Array; uplift: Float32Array; finish: FinishResult },
   geology?: GeologyRecord,
-): GlobalWorld {
+): Promise<GlobalWorld> {
+  await prepareExact(gpu);
   const grid = new GlobalGrid(gpu, stored.n);
   grid.upload('height', stored.height);
   grid.upload('uplift', stored.uplift);

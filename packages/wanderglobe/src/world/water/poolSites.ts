@@ -16,6 +16,7 @@
  * No site touches a river's valley, a lake, the shore or a settlement's fold. The small streams
  * whose whole catchment lies about a crater end in it (`StreamNetwork.drop`).
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
@@ -338,7 +339,7 @@ export class PoolSiter implements PoolSites {
       for (let k = 0; k < 12; k++) {
         const a = 2 * Math.PI * hash3(c, 200 + k, salt);
         const far = lerp(t.pairAt, hash3(c, 220 + k, salt));
-        const d = offset(made, e, no, far * Math.cos(a), far * Math.sin(a), radius);
+        const d = offset(made, e, no, far * exact.cos(a), far * exact.sin(a), radius);
         if (this.crater(d, c * 64 + 48 + k, true, 0)) break;
       }
     }
@@ -354,7 +355,7 @@ export class PoolSiter implements PoolSites {
         .map((i) => {
           const a = 2 * Math.PI * ((i + hash3(k, 240 + i, salt)) / 14);
           const far = q.reach + 260 + 500 * hash3(k, 260 + i, salt);
-          const d = offset(q.p, e, no, far * Math.cos(a), far * Math.sin(a), radius);
+          const d = offset(q.p, e, no, far * exact.cos(a), far * exact.sin(a), radius);
           return { d, i, h: this.ground(d) };
         })
         .sort((a, b) => a.h - b.h || a.i - b.i);
@@ -371,7 +372,7 @@ export class PoolSiter implements PoolSites {
       for (let k = 0; k < 10; k++) {
         const a = 2 * Math.PI * hash3(c, 280 + k, salt);
         const far = lerp(t.lineAt, hash3(c, 300 + k, salt));
-        const d = offset(made, e, no, far * Math.cos(a), far * Math.sin(a), radius);
+        const d = offset(made, e, no, far * exact.cos(a), far * exact.sin(a), radius);
         if (this.spring(d, c * 64 + 48 + k + 8_000_000, 0)) break;
       }
     }
@@ -400,7 +401,7 @@ export class PoolSiter implements PoolSites {
   }
 
   private near(list: readonly { p: Vec3d }[], p: Readonly<Vec3d>, m: number): boolean {
-    const cos = Math.cos(m / this.input.radius);
+    const cos = exact.cos(m / this.input.radius);
     return list.some((q) => q.p.dot(p) > cos);
   }
 
@@ -409,10 +410,10 @@ export class PoolSiter implements PoolSites {
     const R = this.input.radius;
     for (const s of this.keepOut) {
       const m = 1.6 * s.radius + 350 + reach + 150;
-      if (p.x * s.dir[0] + p.y * s.dir[1] + p.z * s.dir[2] > Math.cos(m / R)) return false;
+      if (p.x * s.dir[0] + p.y * s.dir[1] + p.z * s.dir[2] > exact.cos(m / R)) return false;
     }
     for (const list of [this.craters, this.springs])
-      for (const q of list) if (q.p.dot(p) > Math.cos((reach + q.reach + 40) / R)) return false;
+      for (const q of list) if (q.p.dot(p) > exact.cos((reach + q.reach + 40) / R)) return false;
     // Rivers: past their valley's floor and the rise of its foot.
     const d = this.pool.all.data;
     const x = this.pool.extra;
@@ -432,7 +433,7 @@ export class PoolSiter implements PoolSites {
     const q = new Vec3d();
     return [...Array(count).keys()].map((i) => {
       const a = (2 * Math.PI * i) / count;
-      return this.ground(offset(p, e, n, r * Math.cos(a), r * Math.sin(a), this.input.radius, q));
+      return this.ground(offset(p, e, n, r * exact.cos(a), r * exact.sin(a), this.input.radius, q));
     });
   }
 
@@ -451,7 +452,7 @@ export class PoolSiter implements PoolSites {
     if (apart > 0 && this.near(this.craters, p, apart)) return null;
     const r = small
       ? lerp([125, 175], u(2))
-      : Math.min(t.radius[1], t.radius[0] * (1 - u(2)) ** -t.skew);
+      : Math.min(t.radius[1], t.radius[0] * exact.pow(1 - u(2), -t.skew));
     const cone = r < t.coneMax && u(3) < t.cones;
     const inner = lerp(t.inner, u(4));
     const e = new Vec3d();
@@ -537,7 +538,7 @@ export class PoolSiter implements PoolSites {
         const a = (2 * Math.PI * i) / 24;
         for (let far = 90; far < best; far += 30) {
           const h = this.ground(
-            offset(p, e, n, (width + far) * Math.cos(a), (width + far) * Math.sin(a), R, q),
+            offset(p, e, n, (width + far) * exact.cos(a), (width + far) * exact.sin(a), R, q),
           );
           if (h > level + lip - 0.008 * (far - 60)) continue;
           best = far;
@@ -556,8 +557,8 @@ export class PoolSiter implements PoolSites {
     rec[PR.kind] = PoolKind.Crater;
     rec[PR.phase] = 100 * u(14);
     rec[PR.r] = r;
-    rec[PR.x2] = off * Math.cos(bearing);
-    rec[PR.y2] = off * Math.sin(bearing);
+    rec[PR.x2] = off * exact.cos(bearing);
+    rec[PR.y2] = off * exact.sin(bearing);
     rec[PR.r2] = r2;
     rec[PR.level] = level;
     rec[PR.depth] = 14 + 0.12 * r + 18 * u(15);
@@ -565,8 +566,8 @@ export class PoolSiter implements PoolSites {
     rec[PR.ring] = ringH;
     rec[PR.outer] = outer;
     rec[PR.inner] = inner;
-    rec[PR.outX] = outlet ? Math.cos(heading) : 0;
-    rec[PR.outY] = outlet ? Math.sin(heading) : 0;
+    rec[PR.outX] = outlet ? exact.cos(heading) : 0;
+    rec[PR.outY] = outlet ? exact.sin(heading) : 0;
     rec[PR.outHalf] = 26 + 14 * u(16);
     rec[PR.outLip] = lip;
     rec[PR.outFlat] = flat;
@@ -609,7 +610,7 @@ export class PoolSiter implements PoolSites {
     if (Math.min(...g) < t.above) return null;
     const gx = (g[0]! - g[4]!) / 440;
     const gy = (g[2]! - g[6]!) / 440;
-    const slope = Math.hypot(gx, gy);
+    const slope = exact.hypot(gx, gy);
     if (slope < t.springSlope[0] || slope > t.springSlope[1]) return null;
     // Rows of pools down the slope: one or two to a row, two to four rows.
     const down = [-gx / slope, -gy / slope] as const;

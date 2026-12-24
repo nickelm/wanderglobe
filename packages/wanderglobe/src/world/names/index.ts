@@ -13,6 +13,7 @@
  *   list leaves the others' names alone.
  * - **Generic terms.** See `featureName`.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import {
@@ -191,7 +192,7 @@ function placeNear(
       best = k;
     }
   }
-  const dist = best >= 0 ? Math.acos(Math.min(1, bestDot)) * graph.radius : Infinity;
+  const dist = best >= 0 ? exact.acos(Math.min(1, bestDot)) * graph.radius : Infinity;
   const node = best >= 0 ? s.node[best]! : -1;
   const flavor = node >= 0 ? graph.nodes[node]!.flavor : LAND_FLAVORS[0]!;
   return dist <= BRIDGE_TOWN_REACH ? s.names[best]! : t.proper(flavor);

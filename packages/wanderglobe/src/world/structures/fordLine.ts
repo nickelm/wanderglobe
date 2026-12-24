@@ -1,4 +1,5 @@
 /** Where a footpath's ford lays its stones: across the water the world draws. */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
@@ -43,7 +44,7 @@ export function fordLine(
           .addScaled(v, k / R)
           .normalize(),
       ) ?? g;
-    const steep = Math.hypot(
+    const steep = exact.hypot(
       (step(east, FORD_SLOPE_STEP) - step(east, -FORD_SLOPE_STEP)) / (2 * FORD_SLOPE_STEP),
       (step(north, FORD_SLOPE_STEP) - step(north, -FORD_SLOPE_STEP)) / (2 * FORD_SLOPE_STEP),
     );

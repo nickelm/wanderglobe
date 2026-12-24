@@ -3,6 +3,7 @@
  * naming regions, urban extents, roads, the drawn rivers and a height
  * function. Only world data.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
 import { roadStart, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
@@ -94,13 +95,13 @@ function clipLocal(
   const out: number[][] = [];
   let cur: number[] = [];
   const R = frame.radius;
-  const cos = Math.cos(reach / R);
+  const cos = exact.cos(reach / R);
   const flush = () => {
     if (cur.length >= 4) out.push(cur);
     cur = [];
   };
   const visit = (x: number, y: number, z: number) => {
-    const l = Math.hypot(x, y, z);
+    const l = exact.hypot(x, y, z);
     if ((x * frame.cx + y * frame.cy + z * frame.cz) / l > cos) {
       const [px, py] = frame.toPlane(x, y, z);
       cur.push(px, py);
@@ -120,13 +121,13 @@ function clipLocal(
     const qx = pts[j]!;
     const qy = pts[j + 1]!;
     const qz = pts[j + 2]!;
-    const lp = Math.hypot(x, y, z);
-    const lq = Math.hypot(qx, qy, qz);
+    const lp = exact.hypot(x, y, z);
+    const lq = exact.hypot(qx, qy, qz);
     // The segment's length and how near its ends come (rad); a segment no nearer than its
     // length past the reach cannot pass within it.
-    const len = Math.acos(Math.min(1, (x * qx + y * qy + z * qz) / (lp * lq)));
-    const dp = Math.acos(Math.min(1, (x * frame.cx + y * frame.cy + z * frame.cz) / lp));
-    const dq = Math.acos(Math.min(1, (qx * frame.cx + qy * frame.cy + qz * frame.cz) / lq));
+    const len = exact.acos(Math.min(1, (x * qx + y * qy + z * qz) / (lp * lq)));
+    const dp = exact.acos(Math.min(1, (x * frame.cx + y * frame.cy + z * frame.cz) / lp));
+    const dq = exact.acos(Math.min(1, (qx * frame.cx + qy * frame.cy + qz * frame.cz) / lq));
     if (Math.min(dp, dq) - len > reach / R) {
       flush();
       continue;
@@ -145,7 +146,7 @@ function clipLocal(
 function densify(p: number[], step: number): number[] {
   const out: number[] = [p[0]!, p[1]!];
   for (let i = 0; i + 3 < p.length; i += 2) {
-    const L = Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
+    const L = exact.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
     const n = Math.max(1, Math.ceil(L / step));
     for (let k = 1; k <= n; k++)
       out.push(
@@ -212,7 +213,7 @@ export function settlementInput(
     if (u && u.length >= (i + 1) * URBAN_VERTICES * 3) {
       const o = (i * URBAN_VERTICES + k) * 3;
       const dot = center[0] * u[o]! + center[1] * u[o + 1]! + center[2] * u[o + 2]!;
-      outline.push(Math.min(Math.acos(Math.min(1, dot)) * radius, 1.5 * r0, MAX_EXTENT));
+      outline.push(Math.min(exact.acos(Math.min(1, dot)) * radius, 1.5 * r0, MAX_EXTENT));
     } else outline.push(r0);
   }
   const reach = Math.max(...outline) * 1.3 + 600;
@@ -226,7 +227,7 @@ export function settlementInput(
   const seg = w.rivers;
   if (seg) {
     const F = seg.fields ?? 12;
-    const cos = Math.cos(reach / radius);
+    const cos = exact.cos(reach / radius);
     for (let k = 0; k < seg.count; k++) {
       const o = k * F;
       const ax = seg.data[o]!;
@@ -268,7 +269,7 @@ export function settlementInput(
   const ways: number[] = [];
   const tr = graph.tracks;
   if (tr) {
-    const near = Math.cos(150 / radius);
+    const near = exact.cos(150 / radius);
     for (let k = 0; k < tr.count; k++) {
       const a = tr.offsets[k]!;
       const b = tr.offsets[k + 1]! - 1;
@@ -287,7 +288,7 @@ export function settlementInput(
           tr.points[to * 3 + 1]!,
           tr.points[to * 3 + 2]!,
         );
-        if (Math.hypot(x, y) > 1) ways.push(Math.atan2(y, x));
+        if (exact.hypot(x, y) > 1) ways.push(exact.atan2(y, x));
       }
     }
   }

@@ -3,6 +3,7 @@
  * anchored at each playa's most interior cell. A playa with a straight run of
  * at least `SALT_FLAT_MIN_RUN` also fits a long straight run, which the graph records.
  */
+import * as exact from '../../core/exact';
 import { BasinCell } from '../drainage';
 import { FeatureKind } from '../graph/graph';
 import type { Point, SaltFlatSite } from '../graph/graph';
@@ -55,7 +56,7 @@ export function extractSaltFlats(
     // Anchor: the member nearest the centroid; extent: the farthest member from it.
     let best = cells[0]!;
     let bestDot = -2;
-    const l = Math.hypot(x, y, z);
+    const l = exact.hypot(x, y, z);
     for (const c of cells) {
       const d =
         (grid.centers[3 * c]! * x + grid.centers[3 * c + 1]! * y + grid.centers[3 * c + 2]! * z) /

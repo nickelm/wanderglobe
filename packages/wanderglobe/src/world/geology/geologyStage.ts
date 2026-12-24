@@ -28,6 +28,7 @@
  * Reads the finished provinces (after the karst platforms, soft sediment and glaciated lowland are
  * carved), the heights and the climate; draws only from `rng(seed, "geology")`, a fork per era.
  */
+import * as exact from '../../core/exact';
 import type { CubeGrid } from '../../core/cubeGrid';
 import { MinHeap } from '../../core/heap';
 import { Noise3 } from '../../core/noise';
@@ -232,7 +233,7 @@ function metamorphose(seq: Unit[], grade: number, era: Era): Unit[] {
 
 /** Rotates unit `x` by `angle` toward unit tangent `t` (great circle). */
 function along(x: Readonly<Vec3d>, t: Readonly<Vec3d>, angle: number, out: Vec3d): Vec3d {
-  return out.copy(x).scale(Math.cos(angle)).addScaled(t, Math.sin(angle)).normalize();
+  return out.copy(x).scale(exact.cos(angle)).addScaled(t, exact.sin(angle)).normalize();
 }
 
 /** A unit tangent at `x` from `v` (radial part removed); a fallback tangent if `v` is radial. */
@@ -425,7 +426,7 @@ export function buildGeology(input: GeologyInput, r: Rng): GeologyRecord {
       const mine: number[] = [];
       for (const c of cells) {
         const sp = (scale * spacingAt(c)) / R;
-        const cosSp = Math.cos(sp);
+        const cosSp = exact.cos(sp);
         grid.center(c, x);
         let ok = true;
         for (const s of mine) {
@@ -789,7 +790,7 @@ export function buildGeology(input: GeologyInput, r: Rng): GeologyRecord {
       default:
         strip = 0;
     }
-    if (dipAngle > 0) tangent(a, dipDir).scale(Math.tan(dipAngle));
+    if (dipAngle > 0) tangent(a, dipDir).scale(exact.tan(dipAngle));
     else dipDir.set(0, 0, 0);
     if (amp > 0) {
       if (axis.length() < 1e-9) axis.set(dr.range(-1, 1), dr.range(-1, 1), dr.range(-1, 1));
@@ -842,7 +843,7 @@ export function buildGeology(input: GeologyInput, r: Rng): GeologyRecord {
         const c = candidates[br.int(candidates.length)]!;
         const p = grid.center(c, new Vec3d());
         const major = br.range(T.plutonRadius[0], T.plutonRadius[1]);
-        if (placed.some((q) => q.dot(p) > Math.cos((1.6 * major) / R))) continue;
+        if (placed.some((q) => q.dot(p) > exact.cos((1.6 * major) / R))) continue;
         const minor = major * br.range(0.45, 1);
         const ax = new Vec3d();
         // Elongate along the strike: across the gradient of the depth into the belt.
@@ -956,7 +957,7 @@ export function buildGeology(input: GeologyInput, r: Rng): GeologyRecord {
           const nb = grid.neighbors8[c * 8 + k]!;
           if (nb < 0 || seen.has(nb)) continue;
           grid.center(nb, x);
-          if (x.dot(p) < Math.cos(ext)) continue;
+          if (x.dot(p) < exact.cos(ext)) continue;
           seen.add(nb);
           stack.push(nb);
         }
@@ -964,7 +965,7 @@ export function buildGeology(input: GeologyInput, r: Rng): GeologyRecord {
     };
     if (it.kind === IntrusionKind.Sliver) {
       // Along the segment in steps of half a cell.
-      const len = Math.acos(Math.min(1, it.a.dot(it.b)));
+      const len = exact.acos(Math.min(1, it.a.dot(it.b)));
       const steps = Math.max(1, Math.ceil(len / (cellAngle * 0.5)));
       const t = it.b.clone().sub(it.a);
       for (let k = 0; k <= steps; k++)

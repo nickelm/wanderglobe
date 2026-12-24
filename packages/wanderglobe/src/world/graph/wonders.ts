@@ -5,6 +5,7 @@
  * only, so the other naming and placement streams are unchanged. The chosen
  * wonders are the ones the tiles shape and the map labels.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { FeatureKind } from './graph';
@@ -30,7 +31,7 @@ export function selectWonders(graph: WorldGraph, seed: WorldSeed): number[] {
   );
   const chosen: number[] = [];
   const perKind = new Map<number, number>();
-  const minDot = Math.cos(SPACING / R);
+  const minDot = exact.cos(SPACING / R);
   const left = ids.map((_, k) => k);
   while (chosen.length < target && left.length > 0) {
     const sum = left.reduce((s, k) => s + weight[k]!, 0);

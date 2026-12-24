@@ -18,6 +18,7 @@
  * `settlements/parcels`, `settlements/buildings`, `settlements/landmarks`,
  * `settlements/farmsteads`, `settlements/walls`.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { Rng, WorldSeed } from '../../core/rng';
 import { blocksFromFaces } from './blocks';
@@ -165,7 +166,7 @@ class Context {
   }
 
   share(x: number, y: number): number {
-    return Math.hypot(x, y) / Math.max(1, this.extent(Math.atan2(y, x)));
+    return exact.hypot(x, y) / Math.max(1, this.extent(exact.atan2(y, x)));
   }
 
   water(x: number, y: number, margin = 3): boolean {
@@ -180,23 +181,23 @@ class Context {
 
   slope(x: number, y: number): number {
     const [gx, gy] = this.ground.gradient(x, y);
-    return Math.hypot(gx, gy);
+    return exact.hypot(gx, gy);
   }
 
   /** Whether a small stream runs through a building's box, or within a meter of it. */
   private inBrook(b: B): boolean {
-    const cos = Math.cos(b.angle);
-    const sin = Math.sin(b.angle);
-    const reach = Math.hypot(b.halfLength, b.halfWidth) + 1;
+    const cos = exact.cos(b.angle);
+    const sin = exact.sin(b.angle);
+    const reach = exact.hypot(b.halfLength, b.halfWidth) + 1;
     return this.brooks.near(b.x, b.y, reach, ([ax, ay, bx, by, hw]) => {
       // Along the piece by the meter or two, in the box's own frame.
-      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 2));
+      const n = Math.max(1, Math.ceil(exact.hypot(bx - ax, by - ay) / 2));
       for (let i = 0; i <= n; i++) {
         const x = ax + ((bx - ax) * i) / n - b.x;
         const y = ay + ((by - ay) * i) / n - b.y;
         const u = Math.abs(x * cos + y * sin) - b.halfLength;
         const v = Math.abs(y * cos - x * sin) - b.halfWidth;
-        if (Math.hypot(Math.max(0, u), Math.max(0, v)) < hw + 1) return true;
+        if (exact.hypot(Math.max(0, u), Math.max(0, v)) < hw + 1) return true;
       }
       return false;
     });
@@ -251,7 +252,7 @@ class Context {
       let grade = 0;
       let wet = false;
       for (let i = 0; i + 3 < pts.length; i += 2) {
-        const L = Math.hypot(pts[i + 2]! - pts[i]!, pts[i + 3]! - pts[i + 1]!);
+        const L = exact.hypot(pts[i + 2]! - pts[i]!, pts[i + 3]! - pts[i + 1]!);
         const n = Math.max(1, Math.ceil(L / 25));
         let h0 = this.ground.height(pts[i]!, pts[i + 1]!);
         for (let k = 1; k <= n; k++) {
@@ -287,14 +288,14 @@ class Context {
         for (let i = 0; i + 3 < s.points.length; i += 2) {
           const dx = s.points[i + 2]! - s.points[i]!;
           const dy = s.points[i + 3]! - s.points[i + 1]!;
-          const l = Math.hypot(dx, dy);
-          const a = 4 * Math.atan2(dy, dx);
+          const l = exact.hypot(dx, dy);
+          const a = 4 * exact.atan2(dy, dx);
           const key =
             Math.floor((s.points[i]! + dx / 2) / 250) * 65536 +
             Math.floor((s.points[i + 1]! + dy / 2) / 250);
           const t = tiles.get(key) ?? [0, 0, 0];
-          t[0] += l * Math.cos(a);
-          t[1] += l * Math.sin(a);
+          t[0] += l * exact.cos(a);
+          t[1] += l * exact.sin(a);
           t[2] += l;
           tiles.set(key, t);
         }
@@ -307,16 +308,16 @@ class Context {
       if (this.traced[k] !== StreetKind.Minor && this.traced[k] !== StreetKind.Lane) return;
       const p = s.points;
       for (let i = 0; i + 3 < p.length; i += 2) {
-        const L = Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
+        const L = exact.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
         const n = Math.max(1, Math.ceil(L / 25));
-        const angle = Math.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
+        const angle = exact.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
         for (let q = 0; q < n; q++) {
           const x = p[i]! + ((p[i + 2]! - p[i]!) * (q + 0.5)) / n;
           const y = p[i + 1]! + ((p[i + 3]! - p[i + 1]!) * (q + 0.5)) / n;
           const [gx, gy] = this.ground.gradient(x, y);
-          if (Math.hypot(gx, gy) <= 0.1) continue;
+          if (exact.hypot(gx, gy) <= 0.1) continue;
           slopedMinor += L / n;
-          if (lineAngleDiff(angle, Math.atan2(gy, gx) + Math.PI / 2) < Math.PI / 6)
+          if (lineAngleDiff(angle, exact.atan2(gy, gx) + Math.PI / 2) < Math.PI / 6)
             slopedMinorAlong += L / n;
         }
       }
@@ -341,7 +342,7 @@ class Context {
       }
     }
     const noFrontage = this.parcels.filter(
-      (p) => Math.hypot(p.frontage[2] - p.frontage[0], p.frontage[3] - p.frontage[1]) < 1,
+      (p) => exact.hypot(p.frontage[2] - p.frontage[0], p.frontage[3] - p.frontage[1]) < 1,
     ).length;
     return {
       streetLength,
@@ -364,7 +365,7 @@ function gridOrder(tiles: Map<number, [number, number, number]>): number {
   let m = 0;
   let w = 0;
   for (const [c, s, l] of tiles.values()) {
-    m += Math.hypot(c, s);
+    m += exact.hypot(c, s);
     w += l;
   }
   return w > 0 ? m / w : 0;
@@ -450,8 +451,8 @@ function gateBearings(ctx: Context, want: number, r: Rng): number[] {
     const p = a.points;
     if (p.length < 4) continue;
     for (const i of [0, p.length - 2]) {
-      const d = Math.hypot(p[i]!, p[i + 1]!);
-      if (d > meanRadius(ctx) * 0.8) taken.push(Math.atan2(p[i + 1]!, p[i]!));
+      const d = exact.hypot(p[i]!, p[i + 1]!);
+      if (d > meanRadius(ctx) * 0.8) taken.push(exact.atan2(p[i + 1]!, p[i]!));
     }
   }
   const gap = (a: number) =>
@@ -471,7 +472,7 @@ function gateBearings(ctx: Context, want: number, r: Rng): number[] {
     const a = base + k * 2.39996 + (r.nextFloat() - 0.5) * 0.3;
     if (gap(a) < (2 * Math.PI) / (want + 2)) continue;
     const d = ctx.extent(a) * 0.9;
-    if (ctx.water(d * Math.cos(a), d * Math.sin(a), 5)) continue;
+    if (ctx.water(d * exact.cos(a), d * exact.sin(a), 5)) continue;
     out.push(a);
     taken.push(a);
   }
@@ -480,8 +481,8 @@ function gateBearings(ctx: Context, want: number, r: Rng): number[] {
 
 /** The part of the line through (x, y) along `angle` inside convex polygon `p`, or null. */
 function chordThrough(p: Poly, x: number, y: number, angle: number): number[] | null {
-  const ux = Math.cos(angle);
-  const uy = Math.sin(angle);
+  const ux = exact.cos(angle);
+  const uy = exact.sin(angle);
   let t0 = -Infinity;
   let t1 = Infinity;
   const n = p.length / 2;
@@ -538,7 +539,7 @@ function planOrganic(ctx: Context): void {
           d: q.d,
           x: p[i]! + (p[i + 2]! - p[i]!) * q.t,
           y: p[i + 1]! + (p[i + 3]! - p[i + 1]!) * q.t,
-          angle: Math.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!),
+          angle: exact.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!),
         };
     }
   }
@@ -546,8 +547,8 @@ function planOrganic(ctx: Context): void {
   if (nearest.d < clear) {
     let best = Infinity;
     for (const side of [1, -1]) {
-      const x = nearest.x - Math.sin(nearest.angle) * clear * side;
-      const y = nearest.y + Math.cos(nearest.angle) * clear * side;
+      const x = nearest.x - exact.sin(nearest.angle) * clear * side;
+      const y = nearest.y + exact.cos(nearest.angle) * clear * side;
       const cost = ctx.slope(x, y) + (ctx.water(x, y, t.square) ? 10 : 0) + side * 1e-6;
       if (cost < best) {
         best = cost;
@@ -717,7 +718,7 @@ function planOrganic(ctx: Context): void {
       slope,
       area: polyArea(poly),
       ward,
-      beyondRing: Math.hypot(cx, cy) - core.ringRadius,
+      beyondRing: exact.hypot(cx, cy) - core.ringRadius,
       radial: Math.min(2000, radialSet.nearest(cx, cy, 2000).d),
     });
   }
@@ -734,7 +735,7 @@ function planOrganic(ctx: Context): void {
     let ground = districtGround(district, rd);
     if (c.ward === WardState.Square) {
       ground = green ? Ground.Park : Ground.Square;
-      if (!squareAt || Math.hypot(c.cx, c.cy) < Math.hypot(...squareAt)) squareAt = [c.cx, c.cy];
+      if (!squareAt || exact.hypot(c.cx, c.cy) < exact.hypot(...squareAt)) squareAt = [c.cx, c.cy];
     }
     ctx.blocks.push({
       polygon: poly,
@@ -803,7 +804,7 @@ function longestEdge(p: Poly): [number, number, number, number] {
   let e: [number, number, number, number] = [0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    const l = Math.hypot(p[j * 2]! - p[i * 2]!, p[j * 2 + 1]! - p[i * 2 + 1]!);
+    const l = exact.hypot(p[j * 2]! - p[i * 2]!, p[j * 2 + 1]! - p[i * 2 + 1]!);
     if (l > best) {
       best = l;
       e = [p[i * 2]!, p[i * 2 + 1]!, p[j * 2]!, p[j * 2 + 1]!];
@@ -843,7 +844,7 @@ function landmarkOnParcel(
     const bl = ctx.blocks[p.block]!;
     if (!districts.includes(bl.district) || bl.ground === Ground.Square) return;
     const [cx, cy] = polyCentroid(p.polygon);
-    const d = Math.hypot(cx - x, cy - y);
+    const d = exact.hypot(cx - x, cy - y);
     if (d < bestD && polyArea(p.polygon) > size[0] * size[1] * 1.2) {
       bestD = d;
       best = i;
@@ -853,7 +854,7 @@ function landmarkOnParcel(
   taken.add(best);
   const p = ctx.parcels[best]!;
   const [ax, ay, bx, by] = p.frontage;
-  const angle = Math.atan2(by - ay, bx - ax);
+  const angle = exact.atan2(by - ay, bx - ax);
   const [cx, cy] = polyCentroid(p.polygon);
   let hl = size[0] / 2;
   let hw = size[1] / 2;
@@ -914,7 +915,8 @@ function highPoint(ctx: Context, lo: number, hi: number, step: number): [number,
           y,
           60,
           (i) =>
-            Math.hypot(b[i]!.x - x, b[i]!.y - y) < Math.max(b[i]!.halfLength, b[i]!.halfWidth) + 10,
+            exact.hypot(b[i]!.x - x, b[i]!.y - y) <
+            Math.max(b[i]!.halfLength, b[i]!.halfWidth) + 10,
         )
       )
         continue;
@@ -943,7 +945,7 @@ function freeSpot(
   const spots: [number, number, number][] = [];
   for (let j = -reach; j <= reach; j += step)
     for (let i = -reach; i <= reach; i += step) {
-      const d = Math.hypot(i, j);
+      const d = exact.hypot(i, j);
       if (d <= reach) spots.push([d, x + i, y + j]);
     }
   spots.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
@@ -958,14 +960,14 @@ function freeSpot(
         size + 40,
         (i) =>
           !ctx.removed.has(i) &&
-          Math.hypot(b[i]!.x - px, b[i]!.y - py) <
-            size + Math.hypot(b[i]!.halfLength, b[i]!.halfWidth) + 1.5,
+          exact.hypot(b[i]!.x - px, b[i]!.y - py) <
+            size + exact.hypot(b[i]!.halfLength, b[i]!.halfWidth) + 1.5,
       )
     )
       continue;
     if (
       ctx.landmarks.some(
-        (l) => l.building < 0 && Math.hypot(l.x - px, l.y - py) < l.size + size + 2,
+        (l) => l.building < 0 && exact.hypot(l.x - px, l.y - py) < l.size + size + 2,
       )
     )
       continue;
@@ -1017,7 +1019,7 @@ function addMill(ctx: Context, lo: number, hi: number, r: Rng): void {
     for (let i = 0; i + 1 < p.length; i += 2) {
       const s = ctx.share(p[i]!, p[i + 1]!);
       if (s < lo || s > hi) continue;
-      const d = Math.hypot(p[i]!, p[i + 1]!);
+      const d = exact.hypot(p[i]!, p[i + 1]!);
       if (d < bd) {
         bd = d;
         best = [p[i]!, p[i + 1]!];
@@ -1028,7 +1030,7 @@ function addMill(ctx: Context, lo: number, hi: number, r: Rng): void {
     // A watermill: a mill house on the bank (its wheel is the kit's).
     const at = freeSpot(ctx, best[0], best[1], 9, 60);
     if (at) {
-      const angle = Math.atan2(best[1] - at[1], best[0] - at[0]) + Math.PI / 2;
+      const angle = exact.atan2(best[1] - at[1], best[0] - at[0]) + Math.PI / 2;
       const bi = ctx.blocks.length;
       const yard = boxCorners(at[0], at[1], angle, 12, 9);
       ctx.blocks.push({
@@ -1147,7 +1149,7 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
     if (best >= 0) {
       const b = ctx.blocks[best]!;
       const box = minAreaBox(b.polygon);
-      const angle = Math.atan2(box.uy, box.ux);
+      const angle = exact.atan2(box.uy, box.ux);
       const hl = Math.min(55, box.hu - 8);
       const hw = Math.min(38, box.hv - 8);
       if (
@@ -1256,8 +1258,8 @@ function addQuarry(ctx: Context, r: Rng): void {
     const a = (k / 24) * 2 * Math.PI;
     for (const f of [1.05, 1.25, 1.45]) {
       const d = ctx.extent(a) * f;
-      const x = d * Math.cos(a);
-      const y = d * Math.sin(a);
+      const x = d * exact.cos(a);
+      const y = d * exact.sin(a);
       const s = ctx.slope(x, y);
       if (s < 0.25 || ctx.water(x, y, 30)) continue;
       if (!best || s > best[2]) best = [x, y, s];
@@ -1266,7 +1268,7 @@ function addQuarry(ctx: Context, r: Rng): void {
   if (!best) return;
   const [x, y] = best;
   const [gx, gy] = ctx.ground.gradient(x, y);
-  const angle = Math.atan2(gy, gx) + Math.PI / 2;
+  const angle = exact.atan2(gy, gx) + Math.PI / 2;
   const yard = boxCorners(x, y, angle, 40, 25);
   const bi = ctx.blocks.length;
   ctx.blocks.push({
@@ -1310,14 +1312,14 @@ function planHamlet(ctx: Context): void {
       const q = segDist(0, 0, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!);
       if (q.d < bd) {
         bd = q.d;
-        best = Math.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
+        best = exact.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
       }
     }
     way = best;
   } else if (input.ways && input.ways.length) way = input.ways[0]!;
   else {
     const [gx, gy] = ctx.ground.gradient(0, 0);
-    way = Math.hypot(gx, gy) > 0.02 ? Math.atan2(gy, gx) + Math.PI / 2 : r.nextFloat() * Math.PI;
+    way = exact.hypot(gx, gy) > 0.02 ? exact.atan2(gy, gx) + Math.PI / 2 : r.nextFloat() * Math.PI;
   }
   const green = r.nextFloat() < palette.green;
   const [pw, pd] = VILLAGE_PLOT[input.style] ?? VILLAGE_PLOT[0]!;
@@ -1329,21 +1331,26 @@ function planHamlet(ctx: Context): void {
   // Lanes out to the edge along the ways that leave it.
   const arms: number[] = [way, way + Math.PI];
   for (const a of input.ways ?? [])
-    if (arms.every((b) => lineAngleDiff(a, b) > 0.6 || Math.cos(a - b) < 0)) arms.push(a);
+    if (arms.every((b) => lineAngleDiff(a, b) > 0.6 || exact.cos(a - b) < 0)) arms.push(a);
   if (green) {
     const g = 12 + r.nextFloat() * 8;
     greenPoly = [];
     const ring: number[] = [];
     for (let k = 0; k <= 10; k++) {
       const a = (k / 10) * 2 * Math.PI;
-      ring.push((g + 3) * Math.cos(a), (g + 3) * Math.sin(a));
-      if (k < 10) greenPoly.push(g * Math.cos(a), g * Math.sin(a));
+      ring.push((g + 3) * exact.cos(a), (g + 3) * exact.sin(a));
+      if (k < 10) greenPoly.push(g * exact.cos(a), g * exact.sin(a));
     }
     streets.push({ kind: StreetKind.Lane, points: ring });
     for (const a of arms)
       streets.push({
         kind: StreetKind.Lane,
-        points: [(g + 3) * Math.cos(a), (g + 3) * Math.sin(a), R * Math.cos(a), R * Math.sin(a)],
+        points: [
+          (g + 3) * exact.cos(a),
+          (g + 3) * exact.sin(a),
+          R * exact.cos(a),
+          R * exact.sin(a),
+        ],
       });
     // Plots round the green, fronting it.
     const a0 = r.nextFloat() * 2 * Math.PI;
@@ -1351,7 +1358,7 @@ function planHamlet(ctx: Context): void {
     const off = g + 3 + STREET_HALF_WIDTH[StreetKind.Lane]! + 2 + d / 2;
     for (let k = 0; k < n; k++) {
       const a = a0 + ((k + (r.nextFloat() - 0.5) * 0.4) / n) * 2 * Math.PI;
-      plots.push({ x: off * Math.cos(a), y: off * Math.sin(a), angle: a - Math.PI / 2 });
+      plots.push({ x: off * exact.cos(a), y: off * exact.sin(a), angle: a - Math.PI / 2 });
     }
     // More along the lanes out, where the ring is full.
     for (let j = 0; j < 3; j++)
@@ -1360,8 +1367,8 @@ function planHamlet(ctx: Context): void {
           const along = g + 3 + d + w / 2 + j * (w + 2);
           const o = STREET_HALF_WIDTH[StreetKind.Lane]! + 2 + d / 2;
           plots.push({
-            x: along * Math.cos(a) - side * o * Math.sin(a),
-            y: along * Math.sin(a) + side * o * Math.cos(a),
+            x: along * exact.cos(a) - side * o * exact.sin(a),
+            y: along * exact.sin(a) + side * o * exact.cos(a),
             angle: side > 0 ? a + Math.PI : a,
           });
         }
@@ -1370,7 +1377,7 @@ function planHamlet(ctx: Context): void {
     const across = way + Math.PI / 2 + (r.nextFloat() - 0.5) * 1.2;
     arms.push(across, across + Math.PI);
     for (const a of arms)
-      streets.push({ kind: StreetKind.Lane, points: [0, 0, R * Math.cos(a), R * Math.sin(a)] });
+      streets.push({ kind: StreetKind.Lane, points: [0, 0, R * exact.cos(a), R * exact.sin(a)] });
     // Plots along the arms, both sides, nearest the crossing first.
     for (let j = 0; plots.length < Math.max(want * 3, 16) && j < 4; j++)
       for (const a of arms)
@@ -1378,8 +1385,8 @@ function planHamlet(ctx: Context): void {
           const along = 12 + w / 2 + j * (w + 2);
           const off = STREET_HALF_WIDTH[StreetKind.Lane]! + 2 + d / 2;
           plots.push({
-            x: along * Math.cos(a) - side * off * Math.sin(a),
-            y: along * Math.sin(a) + side * off * Math.cos(a),
+            x: along * exact.cos(a) - side * off * exact.sin(a),
+            y: along * exact.sin(a) + side * off * exact.cos(a),
             angle: side > 0 ? a + Math.PI : a,
           });
         }
@@ -1398,7 +1405,7 @@ function planHamlet(ctx: Context): void {
   const placed: [number, number, number, number, number][] = [];
   const order = plots
     .map((p, k) => ({ p, k, u: r.nextFloat() }))
-    .sort((a, b) => Math.hypot(a.p.x, a.p.y) - Math.hypot(b.p.x, b.p.y) + (a.u - b.u) * 8);
+    .sort((a, b) => exact.hypot(a.p.x, a.p.y) - exact.hypot(b.p.x, b.p.y) + (a.u - b.u) * 8);
   // Street pieces with their half-widths, to keep plots off them.
   const pieces: number[][] = [];
   for (const st of ctx.streets)
@@ -1436,8 +1443,8 @@ function planHamlet(ctx: Context): void {
     if (!ok || !offStreets(poly) || placed.some((q) => boxesOverlap(q, box))) continue;
     placed.push(box);
     // The frontage: the plot's edge toward its lane (local −v side), run so the plot lies on its left.
-    const c = Math.cos(p.angle);
-    const s = Math.sin(p.angle);
+    const c = exact.cos(p.angle);
+    const s = exact.sin(p.angle);
     const fx = p.x + s * (d / 2);
     const fy = p.y - c * (d / 2);
     const hw = w / 2 - 0.5;
@@ -1463,7 +1470,7 @@ function planHamlet(ctx: Context): void {
   for (const p of ctx.parcels) pts.push(...p.polygon);
   if (pts.length >= 6) {
     const box = minAreaBox(pts);
-    const poly = boxCorners(box.cx, box.cy, Math.atan2(box.uy, box.ux), box.hu, box.hv);
+    const poly = boxCorners(box.cx, box.cy, exact.atan2(box.uy, box.ux), box.hu, box.hv);
     const bl = ctx.blocks[bi]!;
     bl.polygon = poly;
     bl.area = polyArea(poly);
@@ -1505,7 +1512,7 @@ function addVillageLandmarks(ctx: Context, square: [number, number] | null): voi
   let bd = Infinity;
   ctx.buildings.forEach((b, i) => {
     if (b.landmark >= 0 || ctx.removed.has(i) || b.kind === BuildingKind.Barn) return;
-    const d = Math.hypot(b.x - at[0], b.y - at[1]);
+    const d = exact.hypot(b.x - at[0], b.y - at[1]);
     if (d < bd) {
       bd = d;
       best = i;
@@ -1544,13 +1551,13 @@ function addFarmsteads(ctx: Context): void {
   for (let k = 0; k < n; k++) {
     const a = r.nextFloat() * 2 * Math.PI;
     const dist = R * (1.25 + r.nextFloat()) + 150;
-    const x0 = dist * Math.cos(a);
-    const y0 = dist * Math.sin(a);
+    const x0 = dist * exact.cos(a);
+    const y0 = dist * exact.sin(a);
     const corner = fieldCorner(x0, y0, 120, toSea, ctx.opts.fieldSeed!);
     if (!corner) continue;
     const { x, y } = corner;
     if (ctx.water(x, y, 40) || ctx.slope(x, y) > 0.2) continue;
-    if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 300)) continue;
+    if (placed.some(([px, py]) => exact.hypot(px - x, py - y) < 300)) continue;
     if (ctx.streetClearance(x, y) < 35) continue;
     placed.push([x, y]);
     // The yard is its own block and parcel.
@@ -1706,8 +1713,8 @@ function siteCompound(ctx: Context, size: [number, number], ground: Ground, r: R
   for (let k = 0; k < 16; k++) {
     const theta = base + (k * 2 * Math.PI) / 16;
     const d = ctx.extent(theta) + size[1] / 2 + 60;
-    const x = d * Math.cos(theta);
-    const y = d * Math.sin(theta);
+    const x = d * exact.cos(theta);
+    const y = d * exact.sin(theta);
     // Turned to the nearest road, else across the bearing.
     const road = ctx.lineSets.arterials.nearest(x, y, 600);
     const angle = road.d < 600 ? road.angle : theta + Math.PI / 2;
@@ -1745,7 +1752,7 @@ function fillSite(ctx: Context, bi: number, kind: SiteAnchor['kind'], r: Rng): v
   for (const l of ctx.landmarks)
     if (l.building >= 0 && ctx.removed.has(l.building)) l.building = -1;
   const box = minAreaBox(block.polygon);
-  const angle = Math.atan2(box.uy, box.ux);
+  const angle = exact.atan2(box.uy, box.ux);
   // One parcel over the whole block, so the site's structures stand inside their parcel.
   const pi = ctx.parcels.length;
   ctx.parcels.push({ polygon: block.polygon, block: bi, frontage: longestEdge(block.polygon) });
@@ -1867,7 +1874,7 @@ function addBridges(ctx: Context): void {
           const x = p[i]! + (p[i + 2]! - p[i]!) * hit[0];
           const y = p[i + 1]! + (p[i + 3]! - p[i + 1]!) * hit[0];
           if (ctx.share(x, y) > 1.1) continue;
-          const angle = Math.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
+          const angle = exact.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
           ctx.places.push({
             kind: PlaceKind.Bridge,
             x,

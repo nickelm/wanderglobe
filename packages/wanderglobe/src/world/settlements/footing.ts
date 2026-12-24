@@ -4,6 +4,8 @@
  * obstacle records their floors (WP-2.119).
  */
 
+import * as exact from '../../core/exact';
+
 /** Heights (m) of the drawn ground: lowest and highest under a footprint, or null if unknown. */
 export type GroundAt = (x: number, y: number) => number | null;
 
@@ -26,7 +28,7 @@ export function outlineGround(g: GroundAt, cs: readonly number[]): [number, numb
     const ay = cs[i * 2 + 1]!;
     const bx = cs[((i + 1) % n) * 2]!;
     const by = cs[((i + 1) % n) * 2 + 1]!;
-    const k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / FOOT_STEP));
+    const k = Math.max(1, Math.ceil(exact.hypot(bx - ax, by - ay) / FOOT_STEP));
     for (let j = 0; j < k; j++) {
       const h = g(ax + ((bx - ax) * j) / k, ay + ((by - ay) * j) / k);
       if (h === null) return null;
@@ -39,8 +41,8 @@ export function outlineGround(g: GroundAt, cs: readonly number[]): [number, numb
 
 /** Corners of an oriented box (counterclockwise) in local coordinates. */
 export function corners(x: number, y: number, a: number, hl: number, hw: number): number[] {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
+  const c = exact.cos(a);
+  const s = exact.sin(a);
   return [
     x - hl * c + hw * s,
     y - hl * s - hw * c,

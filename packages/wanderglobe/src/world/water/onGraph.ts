@@ -15,6 +15,7 @@
  * chose them. Repeating the step changes nothing, and without a plan (`?water=0`) it puts the
  * coarse widths back, so a stored graph opens rightly whichever plan it was stored with.
  */
+import * as exact from '../../core/exact';
 import { tileForDirection } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { bridgeSpan } from '../graph/bridges';
@@ -77,9 +78,9 @@ function plannedWidth(
     if (channelTypeOf(type) === ChannelType.Oxbow) continue;
     const away = segmentDistance(segments.data, s, at, radius);
     if (away > cell) continue;
-    const off = Math.abs(Math.log(Math.max(extra[o + EX.flood]!, 1e-3) / flood));
+    const off = Math.abs(exact.log(Math.max(extra[o + EX.flood]!, 1e-3) / flood));
     const miss = off + away / cell;
-    if (off > Math.log(OTHER_RIVER) || miss >= least) continue;
+    if (off > exact.log(OTHER_RIVER) || miss >= least) continue;
     least = miss;
     const d = s * RIVER_SEGMENT_FIELDS;
     width = (segments.data[d + 6]! + segments.data[d + 7]!) / 2;

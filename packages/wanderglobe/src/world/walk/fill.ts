@@ -9,6 +9,7 @@
  *   than a cell still parts its two sides. On an edit the road beside the water is not lost for it:
  *   there half the cell must be deep.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { BodyGround } from '../body/kinematicBody';
 import { localFrame } from '../edits/frame';
@@ -53,7 +54,7 @@ export function slopeAround(
     ground.height(side.copy(d).addScaled(axis, s).normalize()) ?? NaN;
   const gx = at(east, k) - at(east, -k);
   const gy = at(north, k) - at(north, -k);
-  return Math.hypot(gx, gy) / (2 * footprint);
+  return exact.hypot(gx, gy) / (2 * footprint);
 }
 
 /** Reads the ground at `d` into `out`. */
@@ -195,7 +196,7 @@ export function emptyField(
 ): WalkFieldData {
   const B = WALK_FIELD.block;
   const n = Math.max(1, Math.ceil(sideM / WALK_FIELD.cell / B)) * B;
-  const blocks = (n / B) ** 2;
+  const blocks = exact.pow(n / B, 2);
   return {
     version: WALK_FIELD.version,
     center: [center.x, center.y, center.z],

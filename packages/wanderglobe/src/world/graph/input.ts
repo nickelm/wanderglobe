@@ -2,6 +2,7 @@
  * What the world graph builder reads: the coarse pass's maps (
  * lets the builder, and only the builder, read world data).
  */
+import * as exact from '../../core/exact';
 import type { CubeGrid } from '../../core/cubeGrid';
 import type { WorldSeed } from '../../core/rng';
 import { Biome } from '../biomes';
@@ -110,7 +111,7 @@ export class CapWalker {
     const sx = c3[start * 3]!;
     const sy = c3[start * 3 + 1]!;
     const sz = c3[start * 3 + 2]!;
-    const minDot = Math.cos(angle);
+    const minDot = exact.cos(angle);
     const r = ++this.round;
     let head = 0;
     let tail = 0;

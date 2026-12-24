@@ -3,6 +3,7 @@
  * section's legs and the landmarks' models and turns. The city's meshes draw them and the
  * obstacle records stand on them (WP-2.119).
  */
+import * as exact from '../../core/exact';
 import { LandmarkKind } from './types';
 import type { Landmark, TownWall } from './types';
 
@@ -66,18 +67,18 @@ export function wallLegs(wall: TownWall, si: number): WallLeg[] {
     const ay = p[i * 2 + 1]!;
     const bx = p[i * 2 + 2]!;
     const by = p[i * 2 + 3]!;
-    const L = Math.hypot(bx - ax, by - ay);
+    const L = exact.hypot(bx - ax, by - ay);
     if (L < 0.2) continue;
     const fx = (bx - ax) / L;
     const fy = (by - ay) / L;
     // At a bend inside the section, each side runs on to close the outer corner.
     const turn = (k: number) => {
       if (k <= 0 || k >= n - 1) return 0;
-      const a0 = Math.atan2(p[k * 2 + 1]! - p[k * 2 - 1]!, p[k * 2]! - p[k * 2 - 2]!);
-      const a1 = Math.atan2(p[k * 2 + 3]! - p[k * 2 + 1]!, p[k * 2 + 2]! - p[k * 2]!);
+      const a0 = exact.atan2(p[k * 2 + 1]! - p[k * 2 - 1]!, p[k * 2]! - p[k * 2 - 2]!);
+      const a1 = exact.atan2(p[k * 2 + 3]! - p[k * 2 + 1]!, p[k * 2 + 2]! - p[k * 2]!);
       let d = Math.abs(a1 - a0) % (2 * Math.PI);
       if (d > Math.PI) d = 2 * Math.PI - d;
-      return Math.min(2.5, half * Math.tan(d / 2) + 0.05);
+      return Math.min(2.5, half * exact.tan(d / 2) + 0.05);
     };
     const e0 = turn(i);
     const e1 = turn(i + 1);

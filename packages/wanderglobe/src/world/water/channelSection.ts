@@ -16,6 +16,7 @@
  * `sectionsAt` (float64) and `CHANNEL_SECTION_WGSL` (float32, positions from an anchor) are twins: change
  * both. They agree within a centimeter (tests/gpu/channelSection.test.ts).
  */
+import * as exact from '../../core/exact';
 import type { TileKey } from '../../core/tiles';
 import type { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
@@ -161,7 +162,7 @@ export function sectionsForTile(src: SectionSource, t: TileKey, radius: number):
   if (t.level < CHANNEL_SECTION.minLevel) return [];
   const ids = src.forTile(t, CHANNEL_SECTION.widest + CHANNEL_SECTION.margin, radius);
   const cap = tileCap(t);
-  const r = Math.sin(cap.angle) * radius + 1;
+  const r = exact.sin(cap.angle) * radius + 1;
   const d = src.segments.data;
   return ids.filter(
     (id) =>
@@ -185,9 +186,9 @@ export function threadDepth(xi: number, turns: number, phase: number): number {
       -0.72 +
       (1.44 * i) / (s.threads - 1) +
       s.sway *
-        (0.62 * Math.sin(th * (7 + 4 * i) + TAU * a) +
-          0.38 * Math.sin(th * (13 + 6 * i) + TAU * 1.7 * a));
-    const w = 0.15 + 0.07 * Math.sin(th * (5 + 3 * i) + TAU * 2.3 * a) + (i === 1 ? 0.07 : 0);
+        (0.62 * exact.sin(th * (7 + 4 * i) + TAU * a) +
+          0.38 * exact.sin(th * (13 + 6 * i) + TAU * 1.7 * a));
+    const w = 0.15 + 0.07 * exact.sin(th * (5 + 3 * i) + TAU * 2.3 * a) + (i === 1 ? 0.07 : 0);
     const y = (xi - Math.min(0.84, Math.max(-0.84, c))) / w;
     best = Math.max(best, 1 - y * y);
   }
@@ -239,8 +240,8 @@ export function raggedEdge(turns: number, phase: number): number {
   const th = (TAU * turns) / PATTERN_PERIOD;
   return (
     1 +
-    s.edge[0] * Math.sin(th * s.edgeCycles[0] + TAU * phase) +
-    s.edge[1] * Math.sin(th * s.edgeCycles[1] + TAU * 3.7 * phase)
+    s.edge[0] * exact.sin(th * s.edgeCycles[0] + TAU * phase) +
+    s.edge[1] * exact.sin(th * s.edgeCycles[1] + TAU * 3.7 * phase)
   );
 }
 
@@ -286,7 +287,7 @@ function sectionLine(
   // A plunge pool ends at the face of its fall.
   if (along < 0 && (e[x0 + EX.type]! & EX_FLAGS.foot) !== 0) return false;
   const t = Math.min(1, Math.max(0, along));
-  const x = Math.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
+  const x = exact.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
   const mix = (a: number, b: number) => a + (b - a) * t;
   const hw = mix(0.5 * d[o + 6]!, 0.5 * d[o + 7]!);
   const bank = mix(
@@ -302,7 +303,7 @@ function sectionLine(
   const mx = ay * uz - az * uy;
   const my = az * ux - ax * uz;
   const mz = ax * uy - ay * ux;
-  const ml = Math.hypot(mx, my, mz) || 1;
+  const ml = exact.hypot(mx, my, mz) || 1;
   const left = ((px * mx + py * my + pz * mz) / ml) * radius;
   const turns = mix(e[x0 + EX.turnsA]!, e[x0 + EX.turnsB]!);
   const phase = e[x0 + EX.phase]!;
@@ -357,9 +358,9 @@ function sectionLine(
     out.ridge =
       inner *
       Math.min(s.scroll.height[1], s.scroll.height[0] * bank) *
-      Math.cos(
+      exact.cos(
         (TAU * past) / Math.max(s.scroll.spacing[1], s.scroll.spacing[0] * half) +
-          1.3 * Math.sin(((TAU * turns) / PATTERN_PERIOD) * 5 + TAU * 1.9 * phase),
+          1.3 * exact.sin(((TAU * turns) / PATTERN_PERIOD) * 5 + TAU * 1.9 * phase),
       ) *
       smooth(0, 6, past) *
       (1 -
@@ -489,7 +490,7 @@ export function packSections(
       for (const k of [0, 3])
         r = Math.max(
           r,
-          Math.hypot(d[o + k]! - cx, d[o + k + 1]! - cy, d[o + k + 2]! - cz) * R + reach,
+          exact.hypot(d[o + k]! - cx, d[o + k + 1]! - cy, d[o + k + 2]! - cz) * R + reach,
         );
       const ux = d[o + 3]! - d[o]!;
       const uy = d[o + 4]! - d[o + 1]!;
@@ -497,7 +498,7 @@ export function packSections(
       const mx = d[o + 1]! * uz - d[o + 2]! * uy;
       const my = d[o + 2]! * ux - d[o]! * uz;
       const mz = d[o]! * uy - d[o + 1]! * ux;
-      const ml = Math.hypot(mx, my, mz) || 1;
+      const ml = exact.hypot(mx, my, mz) || 1;
       out.push(
         (d[o]! - a.x) * R,
         (d[o + 1]! - a.y) * R,

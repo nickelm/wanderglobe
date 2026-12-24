@@ -5,6 +5,7 @@
  * The cover layer (`src/render/world/ground/groundCoverLayer.ts`) draws these items and the
  * obstacle records (`src/world/obstacles/`) stand on them, so what blocks is what is drawn.
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection } from '../../core/coords';
 import { TILE_TEXELS } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
@@ -212,7 +213,7 @@ export function* coverPlanter(
       const h10 = eh[b * nx + a + 1]!;
       const h01 = eh[(b + 1) * nx + a]!;
       const h11 = eh[(b + 1) * nx + a + 1]!;
-      qSteep[b * nqx + a] = Math.hypot(h10 - h00 + h11 - h01, h01 - h00 + h11 - h10) / (2 * quadM);
+      qSteep[b * nqx + a] = exact.hypot(h10 - h00 + h11 - h01, h01 - h00 + h11 - h10) / (2 * quadM);
       qMean[b * nqx + a] = (h00 + h10 + h01 + h11) / 4;
     }
   }
@@ -223,7 +224,7 @@ export function* coverPlanter(
     let best = 0;
     for (let db = -M; db <= M; db++) {
       for (let da = -M; da <= M; da++) {
-        const dist = Math.hypot(da, db);
+        const dist = exact.hypot(da, db);
         if (dist > M + 0.5) continue;
         const a = qa + da;
         const b = qb + db;
@@ -287,7 +288,7 @@ export function* coverPlanter(
       const below = kb === ka + 1;
       const hu = below ? vh[kb]! - vh[ka]! : vh[kb]! - vh[kc]!;
       const hv = below ? vh[kc]! - vh[kb]! : vh[kc]! - vh[ka]!;
-      const steep = Math.hypot(hu, hv) / (step * sampleM);
+      const steep = exact.hypot(hu, hv) / (step * sampleM);
       const hab = ctx.habitability?.(d) ?? 0;
       const farmland =
         smooth(0.25, 0.45, hab) * (FIELD_BIOMES.has(cover) ? 1 : 0) * smooth(0.16, 0.08, steep);

@@ -31,6 +31,7 @@
  * creeps up the lee flank and drops on the windward one. Biome stays the climate's
  * (Rule 13): the shift is the climate's own variation with exposure, and no landform reads it.
  */
+import * as exact from '../core/exact';
 import { cellHash, hashBits } from './canopy';
 import { LAPSE_RATE } from './climate';
 
@@ -163,21 +164,21 @@ export function snowLineExposure(
   const gx = g[0] - up[0] * gu;
   const gy = g[1] - up[1] * gu;
   const gz = g[2] - up[2] * gu;
-  const s = Math.hypot(gx, gy, gz);
+  const s = exact.hypot(gx, gy, gz);
   if (s < 1e-9) return 0;
   // Toward the equator across the ground: the north tangent, turned south in the north.
   const nx = -up[0] * up[1];
   const ny = 1 - up[1] * up[1];
   const nz = -up[2] * up[1];
-  const nl = Math.max(Math.hypot(nx, ny, nz), 1e-9);
+  const nl = Math.max(exact.hypot(nx, ny, nz), 1e-9);
   const toward = up[1] < 0 ? 1 / nl : -1 / nl;
   // East across the ground.
-  const el = Math.max(Math.hypot(up[2], up[0]), 1e-9);
+  const el = Math.max(exact.hypot(up[2], up[0]), 1e-9);
   const w = smooth(SNOW_LINE.exposureLat[0], SNOW_LINE.exposureLat[1], Math.abs(up[1]));
   let sx = w * nx * toward + ((1 - w) * up[2]) / el;
   let sy = w * ny * toward;
   let sz = w * nz * toward - ((1 - w) * up[0]) / el;
-  const sl = Math.max(Math.hypot(sx, sy, sz), 1e-9);
+  const sl = Math.max(exact.hypot(sx, sy, sz), 1e-9);
   sx /= sl;
   sy /= sl;
   sz /= sl;
@@ -224,16 +225,16 @@ export function treeLineShelter(
   const gx = g[0] - up[0] * gu;
   const gy = g[1] - up[1] * gu;
   const gz = g[2] - up[2] * gu;
-  const s = Math.hypot(gx, gy, gz);
+  const s = exact.hypot(gx, gy, gz);
   if (s < 1e-9) return 0;
   // The wind across the ground, from its east and north components in the local frame
   // (the east tangent, the north tangent — toward the pole, not the equator).
-  const el = Math.max(Math.hypot(up[2], up[0]), 1e-9);
-  const nl = Math.max(Math.hypot(-up[0] * up[1], 1 - up[1] * up[1], -up[2] * up[1]), 1e-9);
+  const el = Math.max(exact.hypot(up[2], up[0]), 1e-9);
+  const nl = Math.max(exact.hypot(-up[0] * up[1], 1 - up[1] * up[1], -up[2] * up[1]), 1e-9);
   const wx = (windEast * up[2]) / el + (windNorth * -up[0] * up[1]) / nl;
   const wy = (windNorth * (1 - up[1] * up[1])) / nl;
   const wz = (windEast * -up[0]) / el + (windNorth * -up[2] * up[1]) / nl;
-  const speed = Math.hypot(wx, wy, wz);
+  const speed = exact.hypot(wx, wy, wz);
   if (speed < 1e-9) return 0;
   // Uphill against the wind: the windward flank's uphill points with the wind, the lee
   // flank's against it, so the lee takes the line higher.

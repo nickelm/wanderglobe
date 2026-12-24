@@ -236,7 +236,7 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 | D-1007 | Houses keep out of streams; towns do not plan around them                                                              |
 | D-1008 | Two drawing faults (surf on lakes, burnt-out glints) are mended with `?water=0` too                                    |
 | D-1009 | The water's surface is a layer of its own over the painted water, off by default                                       |
-| D-1010 | The plan is made in a worker, and may differ in its last bits between browsers                                         |
+| D-1010 | The plan is made in a worker; since 2026-12-24 every machine makes the same one                                        |
 | D-1011 | A river gives way to a lake only where the drawn lake is                                                               |
 | D-1012 | Outside its falls a river drops at most 35 in 100                                                                      |
 
@@ -275,12 +275,12 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 - Streets and roads cross small streams without a bridge.
 - The wave energy of a coast comes from the open water in front of it, without the wind.
 - The flat between the tides exists on gentle coasts only, a few percent of the shore.
-- Two browsers can make plans that differ in small details from the same seed (D-1010): the engines round sines and powers differently, and the migration of meanders amplifies it. A game that shares a world between machines needs the plan stored or its arithmetic fixed.
+- Two browsers could make plans that differ in small details from the same seed (D-1010): the engines round sines and powers differently, and the migration of meanders amplifies it. Cured 2026-12-24, at generator 40.
 
 ## Suggested next steps
 
 1. Open the site on the G14: the load time, the frame time by a river, and a walk from river A's fall (`?goto=review:1`) to its delta (`?goto=review:5`). If the bare ground takes more than a few seconds on a real GPU, store it with the world.
-2. Settle D-1010 before a history or a director builds on the water in the world graph: two browsers can give one seed slightly different rivers.
+2. D-1010 (done 2026-12-24): compare the rivers' mark on the start screen between two real machines.
 3. Look at a second world. Seed 4 passes the rules of `tools/waterChecks.preview.ts`, but no picture was made of it.
 4. Give the stored lakes real shores and separate those that touch. This needs another `GENERATOR_VERSION` bump.
 5. Let the plan read the ground at 192 m, for fewer raised streams. It costs four times the tiles, so it waits for the measurement in 1.

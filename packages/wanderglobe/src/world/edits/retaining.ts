@@ -27,6 +27,7 @@
  * Pure: no three.js. The renderer builds the masonry from the same records
  * (render/world/infra/retainingWalls.ts).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { BORE_ROOF } from './boreHold';
 import type { BoreHoldEdit } from './boreHold';
@@ -580,7 +581,7 @@ function chordDistance(points: Float64Array, i: number, p: Readonly<Vec3d>): num
   const pz = p.z - az;
   const len2 = bx * bx + by * by + bz * bz;
   const t = len2 > 0 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / len2)) : 0;
-  return Math.hypot(px - t * bx, py - t * by, pz - t * bz);
+  return exact.hypot(px - t * bx, py - t * by, pz - t * bz);
 }
 
 /**

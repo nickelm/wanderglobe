@@ -9,6 +9,7 @@
  *   principal direction across its extent.
  * - Each land node's `feature` is set to its continent, island or archipelago.
  */
+import * as exact from '../../core/exact';
 import { PLANET_AREA_SCALE } from '../../core/units';
 import { FeatureKind } from '../graph/graph';
 import type { FeatureBuilder } from './builder';
@@ -77,11 +78,11 @@ export function extractLand(input: GeographyInput, fb: FeatureBuilder, region: I
         sxy += x * y;
       }
     }
-    const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    const theta = 0.5 * exact.atan2(2 * sxy, sxx - syy);
     const dir = normalize([
-      east[0] * Math.cos(theta) + north[0] * Math.sin(theta),
-      east[1] * Math.cos(theta) + north[1] * Math.sin(theta),
-      east[2] * Math.cos(theta) + north[2] * Math.sin(theta),
+      east[0] * exact.cos(theta) + north[0] * exact.sin(theta),
+      east[1] * exact.cos(theta) + north[1] * exact.sin(theta),
+      east[2] * exact.cos(theta) + north[2] * exact.sin(theta),
     ]);
     const t = (0.8 * node.extent) / radius;
     const arch = fb.add({

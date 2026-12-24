@@ -12,6 +12,7 @@
  *    turning to the previous edge counterclockwise traces the faces; counterclockwise
  *    ones (positive area) are bounded. Dead ends are pruned for this walk only.
  */
+import * as exact from '../../core/exact';
 import { polyArea, segIntersect, SpatialHash } from './geom';
 import type { Poly } from './geom';
 
@@ -44,7 +45,7 @@ export function buildGraph(lines: GraphLine[], snap: number, merge = 3): StreetG
       const ext = (ix: number, jx: number) => {
         const dx = p[ix]! - p[jx]!;
         const dy = p[ix + 1]! - p[jx + 1]!;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = exact.hypot(dx, dy) || 1;
         return [p[ix]! + (dx / d) * snap, p[ix + 1]! + (dy / d) * snap];
       };
       const head = ext(0, 2);
@@ -83,7 +84,7 @@ export function buildGraph(lines: GraphLine[], snap: number, merge = 3): StreetG
       const y1 = Math.max(p[i + 1]!, p[i + 3]!);
       const cx = (x0 + x1) / 2;
       const cy = (y0 + y1) / 2;
-      const r = Math.hypot(x1 - x0, y1 - y0) / 2 + 1;
+      const r = exact.hypot(x1 - x0, y1 - y0) / 2 + 1;
       segs.near(cx, cy, r, ([lj, sj]) => {
         if (lj < li || (lj === li && Math.abs(sj - si) <= 1)) return;
         const key = `${li},${si},${lj},${sj}`;
@@ -112,7 +113,7 @@ export function buildGraph(lines: GraphLine[], snap: number, merge = 3): StreetG
   const nodeAt = (x: number, y: number): number => {
     let found = -1;
     nodeHash.near(x, y, merge, (n) => {
-      if ((nodes[n * 2]! - x) ** 2 + (nodes[n * 2 + 1]! - y) ** 2 <= merge * merge) {
+      if (exact.pow(nodes[n * 2]! - x, 2) + exact.pow(nodes[n * 2 + 1]! - y, 2) <= merge * merge) {
         found = n;
         return true;
       }
@@ -187,7 +188,7 @@ export function buildGraph(lines: GraphLine[], snap: number, merge = 3): StreetG
 export function edgeLength(e: GraphEdge): number {
   let s = 0;
   for (let i = 0; i + 3 < e.points.length; i += 2) {
-    s += Math.hypot(e.points[i + 2]! - e.points[i]!, e.points[i + 3]! - e.points[i + 1]!);
+    s += exact.hypot(e.points[i + 2]! - e.points[i]!, e.points[i + 3]! - e.points[i + 1]!);
   }
   return s;
 }
@@ -217,8 +218,8 @@ export function faces(g: StreetGraph, maxSteps = 4000): Face[] {
   live.forEach((e, k) => {
     const p = e.points;
     const n = p.length;
-    const a0 = Math.atan2(p[3]! - p[1]!, p[2]! - p[0]!);
-    const a1 = Math.atan2(p[n - 3]! - p[n - 1]!, p[n - 4]! - p[n - 2]!);
+    const a0 = exact.atan2(p[3]! - p[1]!, p[2]! - p[0]!);
+    const a1 = exact.atan2(p[n - 3]! - p[n - 1]!, p[n - 4]! - p[n - 2]!);
     let la = out.get(e.a);
     if (!la) out.set(e.a, (la = []));
     la.push({ to: e.b, edge: k, angle: a0 });

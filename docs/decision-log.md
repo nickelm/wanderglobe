@@ -3450,7 +3450,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a) until worlds are shared, recorded in `docs/world-design.md` as the one place a world's stored ground may differ between machines; (b) if a shared world comes.
 
-**Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (a) until worlds are shared, recorded in `docs/world-design.md`; (b) if a shared world comes.
+**Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (a) until worlds are shared, recorded in `docs/world-design.md`; (b) if a shared world comes. **Note** 2026-12-24: D-1010 made the global pass, the ground the rivers are planned on and the plan itself the same on every machine. The settle pass still differs, since it reads the drawn tiles, as road alignments and terraces do.
 
 ### D-580 · 2026-12-14 · holds · The settle pass's time at load
 
@@ -6668,11 +6668,20 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
 
-### D-1010 · 2026-12-23 · holds (awaits review) · The water plan is made in a worker, and may differ in its last bits between browsers
+### D-1010 · 2026-12-23 · holds · The water plan is made in a worker, and may differ in its last bits between browsers
 
 **Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
 
 **Rationale** The plan took 17 s of one core and froze the page. The difference between engines breaks Rule 5's promise that a seed gives the same world on every machine. The stored world has the same weakness, since its kernels run on whatever GPU there is, so a cure belongs to the whole generator: versions of our own of these functions, in `core`. A browser's update can move rivers under stored roads meanwhile, and `WATER_VERSION` does not notice.
+
+**Decided** 2026-12-24 (Niklas: "Fix D-1010 so every browser gives the same rivers"). The second half of the title no longer holds: from the seed to the rivers, every machine now computes the same bits, at `GENERATOR_VERSION` 40.
+
+- **CPU.** `src/core/exact.ts` holds the engine's own sine, cosine, exponentials, logarithms, powers and roots, a port of fdlibm in plain sums and products. `core`, `world` and `workers` use it in place of `Math`'s and of `**`, and lint keeps it so. It gives Node's bits, so no digest of the contract moved.
+- **GPU.** WGSL lets a compiler fuse, reorder and approximate. `src/world/gpu/exact/` rewrites a kernel so that each f32 operation has one result. A device whose arithmetic fails a probe runs the same operations in integers. The detail stage, the upsampling, the erosion, the landform masks and the bare ground run so. The bare ground has a kernel of its own, made from the drawing kernel's text without all that no height hangs on.
+- **To see it.** The start screen, the console and the timing report show the river plan's fingerprint, the generator and the arithmetic in use. Two machines with the same mark have the same rivers.
+- **What stays.** The tiles on the screen come from the plain, fast kernel, so the ground beside a river may differ between machines, and with it what is read from those tiles: road alignments, terraces and the settle pass (D-579).
+
+**Not shown.** The proof ran on two software GPUs, two shader compilers and five JavaScript engines, and once whole in Chromium. No hardware GPU, Safari or Firefox has run it.
 
 ### D-1011 · 2026-12-23 · holds (awaits review) · A river gives way to a lake only where the drawn lake is
 

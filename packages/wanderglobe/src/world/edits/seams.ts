@@ -27,6 +27,7 @@
  * Pure: no three.js. The height function is the caller's (the CPU twin of the drawn ground at
  * the finest level, with the edits, in the tools; WP-2.96b's bake in the world's build).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { Cutter } from './cutters';
 import { localFrame } from './frame';
@@ -195,7 +196,7 @@ function bisect(
   let bx = xo;
   let by = yo;
   let fb = fo;
-  while (Math.hypot(bx - ax, by - ay) > tol) {
+  while (exact.hypot(bx - ax, by - ay) > tol) {
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const fm = r.f(mx, my);
@@ -264,7 +265,7 @@ function segmentDistance(p: Readonly<Vec3d>, a: Readonly<Vec3d>, b: Readonly<Vec
 function edgeStray(r: SurfaceRaster, a: Crossing, b: Crossing): { d: number; c: Crossing } | null {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy);
+  const len = exact.hypot(dx, dy);
   if (len < 1e-6) return null;
   const c = contourNear(
     r,

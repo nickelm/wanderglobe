@@ -41,7 +41,7 @@ export async function previewWorld(
       console.log(`world ${key}: from cache`);
       return {
         world: stored.tectonic,
-        global: restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
+        global: await restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
       };
     }
   }

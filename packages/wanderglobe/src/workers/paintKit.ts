@@ -14,6 +14,7 @@
  * every world, so a material reads the same everywhere. Pure: no DOM, no GPU; it runs in
  * `paint.worker.ts` in the browser and in process in Node (tests, previews).
  */
+import * as exact from '../core/exact';
 import { rng } from '../core/rng';
 import type { Rng } from '../core/rng';
 
@@ -204,8 +205,8 @@ function stroke(
   liftTip = lift,
   bend = 0,
 ): void {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
+  const dx = exact.cos(angle);
+  const dy = exact.sin(angle);
   // A slight bend: the stroke's midline curves sideways by `bend` texels at its tip.
   c.around(
     x + (dx * length) / 2,
@@ -219,7 +220,7 @@ function stroke(
       const side = -px * dy + py * dx - bend * t * t;
       const halfW = (w0 + (w1 - w0) * t) / 2;
       const beyond = Math.max(-along, along - length, 0);
-      const d = Math.hypot(Math.abs(side) - halfW > 0 ? Math.abs(side) - halfW : 0, beyond);
+      const d = exact.hypot(Math.abs(side) - halfW > 0 ? Math.abs(side) - halfW : 0, beyond);
       const a = 1 - smooth(0, 1, d);
       if (a <= 0) return;
       const col: Rgb = [
@@ -228,7 +229,7 @@ function stroke(
         root[2] + (tip[2] - root[2]) * t,
       ];
       c.tint(i, col, a);
-      const across = halfW > 0 ? Math.max(0, 1 - (side / Math.max(halfW, 0.5)) ** 2) : 0;
+      const across = halfW > 0 ? Math.max(0, 1 - exact.pow(side / Math.max(halfW, 0.5), 2)) : 0;
       const raise = (lift + (liftTip - lift) * t) * Math.sqrt(across) * a;
       if (raise > c.h[i]!) c.h[i] = raise;
     },
@@ -254,14 +255,14 @@ function spot(
   point = 0,
   alpha = 1,
 ): void {
-  const ca = Math.cos(angle);
-  const sa = Math.sin(angle);
+  const ca = exact.cos(angle);
+  const sa = exact.sin(angle);
   c.around(x, y, Math.max(rx, ry) + 2, (i, ox, oy) => {
     const lx = (ox * ca + oy * sa) / rx;
     const ly = (-ox * sa + oy * ca) / ry;
     // A leaf narrows toward both ends.
     const pinch = point > 0 ? 1 - point * lx * lx : 1;
-    const r = Math.hypot(lx, ly / Math.max(pinch, 0.05));
+    const r = exact.hypot(lx, ly / Math.max(pinch, 0.05));
     const edge = (r - 1) * Math.min(rx, ry);
     const a = (1 - smooth(-0.5, 0.5, edge)) * alpha;
     if (a <= 0) return;
@@ -296,8 +297,8 @@ function crack(
   let a = angle;
   for (let k = 0; k < steps; k++) {
     a += r.range(-0.45, 0.45);
-    const nx = x + Math.cos(a) * step;
-    const ny = y + Math.sin(a) * step;
+    const nx = x + exact.cos(a) * step;
+    const ny = y + exact.sin(a) * step;
     const w = width * (1 - (0.6 * k) / steps);
     line(c, x, y, nx, ny, w, dark, depth);
     if (r.chance(fork) && steps - k > 4)
@@ -332,12 +333,12 @@ function line(
 ) {
   const dx = x1 - x0;
   const dy = y1 - y0;
-  const len = Math.hypot(dx, dy) || 1;
+  const len = exact.hypot(dx, dy) || 1;
   c.around((x0 + x1) / 2, (y0 + y1) / 2, len / 2 + width + 2, (i, ox, oy) => {
     const px = ox + (x1 - x0) / 2;
     const py = oy + (y1 - y0) / 2;
     const t = Math.min(1, Math.max(0, (px * dx + py * dy) / (len * len)));
-    const d = Math.hypot(px - dx * t, py - dy * t) - width / 2;
+    const d = exact.hypot(px - dx * t, py - dy * t) - width / 2;
     const a = 1 - smooth(-0.5, 0.7, d);
     if (a <= 0) return;
     c.tint(i, col, a);
@@ -377,7 +378,7 @@ function cells(c: Canvas, n: number, salt: number) {
           // The feature's copy next to this texel.
           const px = p[0] + Math.floor(ii / n) * s;
           const py = p[1] + Math.floor(jj / n) * s;
-          const d = Math.hypot(px - x - 0.5, py - y - 0.5);
+          const d = exact.hypot(px - x - 0.5, py - y - 0.5);
           if (d < d1) {
             d2 = d1;
             d1 = d;
@@ -440,8 +441,8 @@ function grass(c: Canvas, r: Rng): void {
       const a = (b / blades) * Math.PI * 2 + r.range(-0.3, 0.3);
       stroke(
         c,
-        x + Math.cos(a) * rad * 0.3,
-        y + Math.sin(a) * rad * 0.3,
+        x + exact.cos(a) * rad * 0.3,
+        y + exact.sin(a) * rad * 0.3,
         a,
         rad * r.range(1.1, 1.7),
         r.range(2, 3),
@@ -521,8 +522,8 @@ function sand(c: Canvas, r: Rng): void {
     c.shade(i, [1.06, 1.04, 0.96], blotch(u, v, 2, 0.4, 0.08, 91));
     c.shade(i, [0.86, 0.85, 0.88], blotch(u, v, 3, 0.22, 0.06, 97));
     const wobble =
-      0.35 * Math.sin(2 * Math.PI * (u * 2 + 0.3 * Math.sin(2 * Math.PI * v))) +
-      0.2 * Math.sin(2 * Math.PI * u * 5);
+      0.35 * exact.sin(2 * Math.PI * (u * 2 + 0.3 * exact.sin(2 * Math.PI * v))) +
+      0.2 * exact.sin(2 * Math.PI * u * 5);
     const phase = (((v * waves + wobble) % 1) + 1) % 1;
     // Long windward face, short lee face.
     const p = phase < 0.75 ? phase / 0.75 : 1 - (phase - 0.75) / 0.25;
@@ -637,7 +638,7 @@ function sandstone(c: Canvas, r: Rng): void {
   }
   c.each((i, u, v) => {
     // The beds waver a little along their length.
-    const y = (((v + 0.012 * Math.sin(2 * Math.PI * (u * 2 + 0.2))) % 1) + 1) % 1;
+    const y = (((v + 0.012 * exact.sin(2 * Math.PI * (u * 2 + 0.2))) % 1) + 1) % 1;
     const py = y * s;
     let k = beds.length - 1;
     while (k > 0 && beds[k]!.start > py) k--;
@@ -678,7 +679,7 @@ function snow(c: Canvas, r: Rng): void {
     // Soft drifts: long gentle waves, wind-shaped.
     const d =
       0.5 +
-      0.3 * Math.sin(2 * Math.PI * (v * 3 + 0.4 * Math.sin(2 * Math.PI * u))) +
+      0.3 * exact.sin(2 * Math.PI * (v * 3 + 0.4 * exact.sin(2 * Math.PI * u))) +
       0.2 * (fbm(u, v, 3, 2, 163) - 0.5) * 2;
     c.h[i] = 0.09 * d;
   });
@@ -914,8 +915,8 @@ function plowed(c: Canvas, r: Rng): void {
   const s = c.size;
   const rows = 8;
   c.each((i, u, v) => {
-    const { phase } = rowAt(v + 0.01 * Math.sin(2 * Math.PI * u * 2), rows);
-    const ridge = Math.sin(Math.PI * phase);
+    const { phase } = rowAt(v + 0.01 * exact.sin(2 * Math.PI * u * 2), rows);
+    const ridge = exact.sin(Math.PI * phase);
     c.shade(i, [1.12, 1.08, 1.02], smooth(0.6, 1, ridge));
     c.shade(i, [0.7, 0.68, 0.7], 1 - smooth(0, 0.35, ridge));
     c.shade(i, [1.06, 0.98, 0.92], blotch(u, v, 2, 0.35, 0.08, 241));

@@ -10,6 +10,8 @@
  * Andreadis et al. 2013 give for the world's rivers).
  */
 
+import * as exact from '../../core/exact';
+
 export const HYDRAULICS = {
   /** Bankfull over mean discharge at 10 m³/s, its exponent in Q/10, and its range. */
   floodRatio: 6,
@@ -57,7 +59,7 @@ export function bankfullDischarge(q: number, arid = 0): number {
   const h = HYDRAULICS;
   const ratio = Math.min(
     h.floodRange[1],
-    Math.max(h.floodRange[0], h.floodRatio * (q / 10) ** h.floodExponent),
+    Math.max(h.floodRange[0], h.floodRatio * exact.pow(q / 10, h.floodExponent)),
   );
   const flashy = 1 - smoothstep(h.flashy[1], h.flashy[0], q);
   return q * ratio * (1 + h.floodArid * arid * flashy);
@@ -65,22 +67,22 @@ export function bankfullDischarge(q: number, arid = 0): number {
 
 /** The width (m) of a plain single channel at bankfull discharge `qbf`. */
 export function channelWidth(qbf: number): number {
-  return HYDRAULICS.widthCoefficient * qbf ** HYDRAULICS.widthExponent;
+  return HYDRAULICS.widthCoefficient * exact.pow(qbf, HYDRAULICS.widthExponent);
 }
 
 /** The depth (m) of the bed's lowest line under the mean water. */
 export function bankfullDepth(qbf: number): number {
-  return HYDRAULICS.depthCoefficient * qbf ** HYDRAULICS.depthExponent;
+  return HYDRAULICS.depthCoefficient * exact.pow(qbf, HYDRAULICS.depthExponent);
 }
 
 /** The height (m) of the floodplain over the mean water. */
 export function bankHeight(qbf: number): number {
-  return HYDRAULICS.bankCoefficient * qbf ** HYDRAULICS.bankExponent;
+  return HYDRAULICS.bankCoefficient * exact.pow(qbf, HYDRAULICS.bankExponent);
 }
 
 /** The slope above which a river with bed gravel braids. */
 export function braidingSlope(qbf: number): number {
-  return HYDRAULICS.braidSlope * Math.max(qbf, 1) ** HYDRAULICS.braidSlopeExponent;
+  return HYDRAULICS.braidSlope * exact.pow(Math.max(qbf, 1), HYDRAULICS.braidSlopeExponent);
 }
 
 /** Manning's mean speed (m/s) of water `depth` m deep on slope `s`, at most `cap`. */
@@ -88,6 +90,6 @@ export function flowSpeed(depth: number, s: number, cap = 5): number {
   const [lo, hi] = HYDRAULICS.roughness;
   const n = lo + (hi - lo) * smoothstep(0.002, 0.04, s);
   // The hydraulic radius of a parabola is about two thirds of its depth.
-  const v = ((0.66 * Math.max(depth, 0.05)) ** (2 / 3) * Math.sqrt(Math.max(s, 1e-5))) / n;
+  const v = (exact.pow(0.66 * Math.max(depth, 0.05), 2 / 3) * Math.sqrt(Math.max(s, 1e-5))) / n;
   return Math.min(cap, Math.max(0.05, v));
 }

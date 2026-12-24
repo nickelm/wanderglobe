@@ -85,7 +85,7 @@ fn hollowBase(q: vec2f, edge: f32) -> f32 {
   let a = hollowCurve(i.x, i.y) * (1.0 - t.x) + hollowCurve(i.x + 1, i.y) * t.x;
   let b = hollowCurve(i.x, i.y + 1) * (1.0 - t.x) + hollowCurve(i.x + 1, i.y + 1) * t.x;
   let c = (a * (1.0 - t.y) + b * t.y) * min(1.0, edge / 4.0);
-  return c / sqrt(c * c + ${f(GROUND_HOLLOW.rise ** 2)});
+  return c / sqrt(c * c + ${f(GROUND_HOLLOW.rise * GROUND_HOLLOW.rise)});
 }
 /** The hollow at a place of that base in a gully dug m deep. */
 fn hollowIn(base: f32, dug: f32) -> f32 {

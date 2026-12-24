@@ -19,6 +19,7 @@
  *   of waves over the sample's direction, no random numbers. Clear
  *   and fog are uniform.
  */
+import * as exact from '../../core/exact';
 import type { Meters } from '../../core/units';
 import { CHANNEL_COUNT, Channel, dustVisibility, MM_PER_HOUR, WIND_LEVELS } from './frame';
 import type { WeatherFrame, WeatherView } from './frame';
@@ -284,9 +285,9 @@ export function presetDescription(preset: WeatherPreset): string {
  */
 export function presetVariation(x: number, y: number, z: number, hour: number): number {
   const v =
-    Math.sin(7 * x + 3 * y - 5 * z + 0.21 * hour) +
-    Math.sin(-4 * x + 8 * y + 6 * z - 0.13 * hour + 1.7) +
-    Math.sin(3 * x - 4 * y + 3 * z + 0.17 * hour + 4.1);
+    exact.sin(7 * x + 3 * y - 5 * z + 0.21 * hour) +
+    exact.sin(-4 * x + 8 * y + 6 * z - 0.13 * hour + 1.7) +
+    exact.sin(3 * x - 4 * y + 3 * z + 0.17 * hour + 4.1);
   return Math.max(-1, Math.min(1, v / 2.2));
 }
 
@@ -319,7 +320,7 @@ export function presetFrame(
         : 0;
     // Heavier weather where v is positive: more rain, a lower base, less visibility.
     const m = spec.variation * v;
-    const heavier = 2 ** m;
+    const heavier = exact.pow(2, m);
     const dust = clamp(spec.dust * (1 + 0.25 * m), 0, 1);
     const temperature = clamp(
       src[Channel.Temperature * n + p]!,
@@ -329,7 +330,7 @@ export function presetFrame(
     data[Channel.Cover * n + p] = clamp(spec.cover + spec.coverSpread * v, 0, 1);
     data[Channel.CloudBase * n + p] = spec.cloudBase * (1 - 0.25 * m);
     data[Channel.Visibility * n + p] = Math.min(
-      spec.visibility / heavier ** 0.8,
+      spec.visibility / exact.pow(heavier, 0.8),
       dustVisibility(dust),
     );
     data[Channel.Precipitation * n + p] = spec.precipitation * heavier;
@@ -344,7 +345,7 @@ export function presetFrame(
     for (let k = 0; k < WIND_LEVELS.length; k++) {
       const ce = (Channel.WindEast0 + 2 * k) * n + p;
       const cn = ce + n;
-      const speed = Math.hypot(src[ce]!, src[cn]!);
+      const speed = exact.hypot(src[ce]!, src[cn]!);
       const target = clamp(
         speed,
         spec.windMin * PRESET_WIND_GAIN[k]!,

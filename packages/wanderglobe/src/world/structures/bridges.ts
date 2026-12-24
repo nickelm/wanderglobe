@@ -38,6 +38,7 @@
  * drawing range. Positions are float32 offsets (m) from the structure's origin (its
  * first deck point on the sphere), in the planet frame. Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { BRIDGE_TUNING } from '../graph/bridges';
 
@@ -451,7 +452,7 @@ export function placeStone(path: DeckPath, line: BridgeLine): Placement[] {
   const floor = path.lowest(0, L) - 4;
   // Each lower tier stands a little thicker than the one over it, its piers too (set-offs).
   const depth = (t: number) => W * (1 + STONE.setOff * t);
-  const thick = (t: number) => lay.pier * STONE.batter ** t;
+  const thick = (t: number) => lay.pier * exact.pow(STONE.batter, t);
   // Arches: each bay's tiers, sheared along the deck between the pier faces.
   for (const bay of lay.bays) {
     for (let t = 0; t < bay.tiers; t++) {
@@ -677,11 +678,11 @@ export function catenaryDrop(x: number, span: number, sag: number): number {
   let hi = 1e4 * h;
   for (let i = 0; i < 80; i++) {
     const c = Math.sqrt(lo * hi);
-    if (c * (Math.cosh(h / c) - 1) > sag) lo = c;
+    if (c * (exact.cosh(h / c) - 1) > sag) lo = c;
     else hi = c;
   }
   const c = Math.sqrt(lo * hi);
-  return sag - c * (Math.cosh((x - h) / c) - 1);
+  return sag - c * (exact.cosh((x - h) / c) - 1);
 }
 
 /**
@@ -942,9 +943,9 @@ function placeFord(path: DeckPath, line: BridgeLine): Placement[] {
   for (;;) {
     // The swing eases toward the chord at both banks, where the stones meet the path.
     const t = Math.min(1, Math.max(0, (x - from) / span));
-    const ease = 0.35 + 0.65 * Math.sin(Math.PI * t);
+    const ease = 0.35 + 0.65 * exact.sin(Math.PI * t);
     const side =
-      amp * ease * Math.sin((2 * Math.PI * (x - from)) / lambda + phase) +
+      amp * ease * exact.sin((2 * Math.PI * (x - from)) / lambda + phase) +
       FORD.scatter * (2 * random() - 1);
     const d = along(x, side);
     const u = d.clone();
@@ -955,8 +956,8 @@ function placeFord(path: DeckPath, line: BridgeLine): Placement[] {
     const turn = 2 * Math.PI * random();
     const fx = fh.clone().addScaled(u, -fh.dot(u)).normalize();
     const rx = fx.clone().cross(u).normalize();
-    const cos = Math.cos(turn);
-    const sin = Math.sin(turn);
+    const cos = exact.cos(turn);
+    const sin = exact.sin(turn);
     out.push({
       model: 'bridge-step-stone',
       at: d.clone().scale(R + level + FORD.rise - FORD.top * scale * tall),

@@ -5,6 +5,7 @@
  * its `WonderKind`; graph/wonders.ts selects 5–15 of them for the world,
  * and only those are labeled. Deterministic and free of randomness.
  */
+import * as exact from '../../core/exact';
 import { Biome, DESERT_BIOMES } from '../biomes';
 import { BasinCell } from '../drainage';
 import { isLayered, Rock, rockOf } from '../lithology';
@@ -73,7 +74,7 @@ export function extractWonders(
     const coastal = h > 0 && near(c, (m) => height[m]! <= 0);
     if (h <= 0) {
       // A blue hole: a drowned hotspot edifice in warm, shallow water.
-      const lat = Math.abs(Math.asin(grid.centers[3 * c + 1]!));
+      const lat = Math.abs(exact.asin(grid.centers[3 * c + 1]!));
       if (p === Province.Hotspot && h / reliefScale > -150 && lat < 0.4) {
         cand.push({
           kind: WonderKind.BlueHole,
@@ -139,7 +140,7 @@ export function extractWonders(
   // The best few of each kind, spaced apart, then features in kind and cell order.
   cand.sort((a, b) => a.kind - b.kind || b.score - a.score || a.cell - b.cell);
   const keep: typeof cand = [];
-  const minDot = Math.cos(WONDER_SPACING / radius);
+  const minDot = exact.cos(WONDER_SPACING / radius);
   for (const k of cand) {
     const same = keep.filter((x) => x.kind === k.kind);
     if (same.length >= WONDER_PER_KIND) continue;

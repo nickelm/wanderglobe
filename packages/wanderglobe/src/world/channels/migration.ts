@@ -24,6 +24,7 @@
  * Pure and deterministic: no random numbers; the initial bends come from the
  * caller (procedural meander train).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 
 /** Length of a 2D vector (Math.hypot is several times slower in V8). */
@@ -114,7 +115,7 @@ export function migrate(
     const px = c.x + (x * east.x + y * north.x) / radius;
     const py = c.y + (x * east.y + y * north.y) / radius;
     const pz = c.z + (x * east.z + y * north.z) / radius;
-    const l = Math.hypot(px, py, pz);
+    const l = exact.hypot(px, py, pz);
     return [px / l, py / l, pz / l];
   };
   // The valley axis: the input in the plane, with its arc lengths.
@@ -258,7 +259,7 @@ export function migrate(
   const G = new Float64Array(K + 1);
   let gSum = 0;
   for (let k = 1; k <= K; k++) {
-    G[k] = Math.exp((-k * ds) / (t.decay * W));
+    G[k] = exact.exp((-k * ds) / (t.decay * W));
     gSum += G[k]!;
   }
   const oxbows: { x: number[]; y: number[]; u: number }[] = [];
@@ -403,10 +404,10 @@ export function sinuosityOf(line: readonly number[][], radius: number): number {
   for (let i = 1; i < line.length; i++) {
     const a = line[i - 1]!;
     const b = line[i]!;
-    len += Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
+    len += exact.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
   }
   const a = line[0]!;
   const b = line[line.length - 1]!;
-  const chord = Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
+  const chord = exact.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
   return chord > 0 ? len / chord : 1;
 }

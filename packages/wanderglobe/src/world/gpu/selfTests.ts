@@ -6,6 +6,7 @@
  * that is right in Node but miscompiled by a browser's shader compiler still
  * shows up. Each test resolves to null on success or a failure message.
  */
+import * as exact from '../../core/exact';
 import { CubeGrid, NEIGHBOR_OFFSETS } from '../../core/cubeGrid';
 import { neighborCell } from '../../core/faceAdjacency';
 import { Noise3 } from '../../core/noise';
@@ -154,7 +155,7 @@ async function microReliefAgreement(gpu: GpuContext): Promise<string | null> {
     let x = r.range(-1, 1);
     let y = r.range(-1, 1);
     let z = r.range(-1, 1);
-    const l = Math.hypot(x, y, z) || 1;
+    const l = exact.hypot(x, y, z) || 1;
     x /= l;
     y /= l;
     z /= l;
@@ -165,7 +166,7 @@ async function microReliefAgreement(gpu: GpuContext): Promise<string | null> {
     fx -= dot * x;
     fy -= dot * y;
     fz -= dot * z;
-    const s = r.range(0, 1) / (Math.hypot(fx, fy, fz) || 1);
+    const s = r.range(0, 1) / (exact.hypot(fx, fy, fz) || 1);
     const o = k * 12;
     pts.set([x, y, z, [24, 48, 96][k % 3]!, fx * s, fy * s, fz * s, r.range(0, 15)], o);
     pts.set([r.range(0, 1), r.range(0, 1), r.range(0, 1), r.range(0, 1.2)], o + 8);
