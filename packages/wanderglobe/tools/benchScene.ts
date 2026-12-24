@@ -141,7 +141,11 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
       tuning: tileTuningFromEnv(),
     });
   // The rivers the app draws; WATER=0 those of before the water plan.
-  const { index: riverIndex, synth } = await riverTerrain(global, params, make, {
+  const {
+    index: riverIndex,
+    synth,
+    water,
+  } = await riverTerrain(global, params, make, {
     planned: process.env.WATER !== '0',
     settlements,
     ...keptGround(params.seed, global.n),
@@ -161,7 +165,10 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     maps: { ...built.world.maps, resolution: built.world.info.resolution },
     radius: params.radius,
     seed: params.seed,
-    synthesize: async (keys) => (await synth.generate(keys)).map(drawnTileOf),
+    synthesize: async (keys) => {
+      water?.trimStreams(65_536);
+      return (await synth.generate(keys)).map(drawnTileOf);
+    },
     rivers: riverIndex.segments,
     avoid: terraceAvoid(
       alignments ? mouthTerraform(alignments) : [],
@@ -169,6 +176,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     ),
   });
   console.log(terraceLine(terraces));
+  // As `openWorld` does before the edits.
+  water?.trimStreams(0, 65_536);
   const edits = terrainEditsFor({
     radius: params.radius,
     channels: riverIndex,

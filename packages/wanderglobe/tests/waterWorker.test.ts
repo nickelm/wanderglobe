@@ -5,6 +5,10 @@ import { tileForDirection, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { Biome } from '../src/world/biomes';
+import { terrainEditsFor } from '../src/world/edits';
+import { RiverWater } from '../src/world/query/river';
+import type { RiverRead } from '../src/world/query/river';
+import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
 import { Rock } from '../src/world/lithology';
 import { Province } from '../src/world/provinces';
 import { DRAWN_GROUND, DrawnGround, planGround } from '../src/world/water/drawnGround';
@@ -128,6 +132,48 @@ describe('a water index made in a worker', () => {
     expect(b.all.count).toBe(a.all.count);
     same(a.all.data, b.all.data, 'segments');
     same(a.extra, b.extra, 'extra');
+  });
+
+  it('gives the same blocks and the same water at a point once its streams were let go', () => {
+    const { streams } = here.source;
+    here.trimStreams();
+    const keys: TileKey[] = [];
+    /** The middles of streams, the only places the check can fail. */
+    const middles: Vec3d[] = [];
+    streams!.holds.forEach((h, c) => {
+      if (!h || c % 97 !== 0) return;
+      const [from, to] = streams!.link(c);
+      if (from === to) return;
+      const o = ((from + to) >> 1) * RIVER_SEGMENT_FIELDS;
+      const d = here.source.segments.data;
+      middles.push(new Vec3d(d[o], d[o + 1], d[o + 2]).normalize());
+      keys.push(tileForDirection(middles[middles.length - 1]!, 6));
+    });
+    expect(keys.length).toBeGreaterThan(5);
+    const edits = terrainEditsFor({ radius: input.radius, channels: here });
+    const river = new RiverWater(here, input.radius);
+    const cut = () =>
+      middles.map((p) => {
+        const read: RiverRead = { depth: 0, width: 0, surface: 0 };
+        const wet = river.at(p, 60, () => 0, read);
+        return [edits.carved(p, 60), wet, { ...read }];
+      });
+    const blocks = keys.map((k) => here.tiles.block(k, 17));
+    const ground = cut();
+    expect(ground.filter(([, wet]) => wet).length).toBeGreaterThan(5);
+    const { era } = here.source;
+    here.trimStreams(Infinity);
+    expect(here.source.era).toBe(era);
+    here.trimStreams();
+    expect(here.source.era).toBe(era + 1);
+    expect(streams!.held).toBe(0);
+    // Other tiles' streams take the ids the lists kept from before name.
+    keys.reverse();
+    middles.reverse();
+    const again = keys.map((k) => here.tiles.block(k, 17));
+    const twice = cut();
+    blocks.reverse().forEach((b, i) => same(b, again[i], 'block'));
+    expect(twice).toEqual(ground.reverse());
   });
 
   it('tells of its stages on the way, the share of the work growing', () => {

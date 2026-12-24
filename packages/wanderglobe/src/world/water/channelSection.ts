@@ -34,6 +34,8 @@ export interface SectionSource {
    * nothing: only within this range do ids follow the water.
    */
   run?(id: number): readonly [number, number] | null;
+  /** Changes when the streams are let go (`WaterIndex.trimStreams`): drop the ids kept from before. */
+  readonly era?: number;
 }
 
 export const CHANNEL_SECTION = {

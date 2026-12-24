@@ -83,6 +83,34 @@ describe('the small streams', () => {
     expect(links).toBeGreaterThan(50);
   });
 
+  it('come back the same once they were let go', () => {
+    const net = network();
+    const picks = cells.filter((_, i) => i % 97 === 0);
+    const before = picks.map((c) => linkOf(net, c));
+    const count = net.plan.pool.all.count;
+    const held = net.streams.held;
+    const dams = structuredClone([...net.streams.dams]);
+    const room = net.plan.pool.all.data.length;
+    expect(held).toBeGreaterThan(1000);
+    net.streams.forget();
+    expect(net.streams.held).toBe(0);
+    expect(net.streams.run(count - 1)).toBeNull();
+    expect(net.plan.pool.all.count).toBe(count - held);
+    // The other way round: the ids differ, the water does not.
+    const after = [...picks].reverse().map((c) => linkOf(net, c));
+    expect(after.reverse()).toEqual(before);
+    expect(net.plan.pool.all.count).toBe(count);
+    expect(net.plan.pool.all.data.length).toBe(room);
+    // With less room, and the rivers before them untouched.
+    const rivers = net.plan.pool.all.data.slice(0, (count - held) * F);
+    net.streams.forget(100);
+    expect(net.plan.pool.all.data.length).toBe((count - held + 100) * F);
+    expect(net.plan.pool.all.data.slice(0, rivers.length)).toEqual(rivers);
+    expect(picks.map((c) => linkOf(net, c))).toEqual(before);
+    const byCell = (list: typeof dams) => [...list].sort((a, b) => a[0] - b[0]);
+    expect(byCell(structuredClone([...net.streams.dams]))).toEqual(byCell(dams));
+  });
+
   it('shape one ground and carry one water in whatever order they were built', () => {
     // Tiles round the nodes where two links or more run together, washes among them.
     const donors = new Map<number, number>();

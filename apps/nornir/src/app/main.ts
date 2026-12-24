@@ -1385,6 +1385,7 @@ async function main(): Promise<void> {
       gui.status.generation = `${stage} (${Math.round(f * 100)}%)`;
       start.setStatus(`World ${worldParams.seed}: ${stage} (${Math.round(f * 100)}%)`);
       if (phase >= 0) buildScreen.progress(phase, f, stage, note);
+      if (phase >= 0) visit.progress(f);
     };
     const showTectonic = (world: World) => {
       worldShown = true;

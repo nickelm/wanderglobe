@@ -76,6 +76,12 @@ describe('the last step reached (WP-2.153)', () => {
     log.reach('scenes', '7');
     log.part('terrain');
     expect(said()).toContain('building the scenes (terrain) (world 7)');
+    log.reach('roads');
+    expect(said()).toContain('laying the roads (world 7)');
+    log.progress(0.123);
+    expect(said()).toContain('laying the roads (10% done) (world 7)');
+    log.progress(0.15);
+    expect(said()).toContain('(15% done)');
     log.reach('map');
     expect(said()).toContain('while the map was open, before its first frame (world 7)');
     log.frame();
