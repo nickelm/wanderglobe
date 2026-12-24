@@ -388,13 +388,18 @@ export class PlannedShading {
       });
       out.cover.assign(max(out.cover, cover));
       out.physical.assign(max(out.physical, shape.mul(mix(fraction, float(1), carried))));
-      // The depth: the mesh's own, or the section's profile, its mean where that is too narrow.
+      // The depth: the mesh's own, or the section's profile, its mean where that is too narrow. A
+      // belt keeps to its own: a brook cuts its bed across the threads, a dark line from the bank.
       const across = float(1).sub(xi.mul(xi)).max(0);
       const profile = mix(across, thread, belt);
       If(wins, () => {
         out.silt.assign(form.w.floor());
         out.depth.assign(
-          mix(form.z.mul(mix(float(0.67), profile, resolved)), max(i.lake, 0), carried),
+          mix(
+            form.z.mul(mix(float(0.67), profile, resolved)),
+            max(i.lake, 0),
+            carried.mul(float(1).sub(belt)),
+          ),
         );
       });
 
