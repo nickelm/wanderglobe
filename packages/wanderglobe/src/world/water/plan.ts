@@ -121,9 +121,11 @@ export const PLAN_TUNING = {
   /** A tributary's steepest fall to the river it joins (m/m). */
   ramp: 0.02,
   /** In a lake's cells, how far the drawn ground lies under its level where the lake is (m)... */
-  drowned: 1.5,
-  /** ...and the lowest bank of a river that runs there between two lakes (m). */
-  sill: 0.6,
+  drowned: 0.5,
+  /** ...and the lowest bank of a river between two lakes, on land and in the shallows (m). */
+  sill: [0.6, 0.1] as [number, number],
+  /** A moraine dams a lake only where the river runs on this far without another (m). */
+  moraine: 4000,
 };
 
 function acc(a: number, b: number, t: number): number {
@@ -384,6 +386,7 @@ export function planWater(
       // runs in a channel of its own, down the land as elsewhere and no lower than the next lake.
       let level = g - bank - cut;
       let land = Infinity;
+      let sill = 0;
       let drowned = false;
       if (lake) {
         here.x = p[0]!;
@@ -393,9 +396,11 @@ export function planWater(
         const surface = cellSurface(height, lakeDepth, c);
         drowned = land < surface - PLAN_TUNING.drowned;
         if (drowned) level = surface;
+        // A bank in the shallows would stand in the lake like a jetty.
+        sill = PLAN_TUNING.sill[land < surface ? 1 : 0]!;
       }
       const w = Math.max(Math.min(level, prev), Math.min(floor, prev), 0);
-      if (lake) bank = Math.min(bank, Math.max(PLAN_TUNING.sill, land - w));
+      if (lake) bank = Math.min(bank, Math.max(sill, land - w));
       raw[i] = w;
       prev = w;
       L[o] = p[0]!;
@@ -636,6 +641,14 @@ function dammed(
   return L;
 }
 
+/** Whether the line comes to a lake within `reach` m past its point `i`. */
+function lakeAhead(L: Float64Array, i: number, reach: number): boolean {
+  const end = L[i * LP_FIELDS + LP.station]! + reach;
+  for (let o = (i + 1) * LP_FIELDS; o < L.length && L[o + LP.station]! < end; o += LP_FIELDS)
+    if ((L[o + LP.type]! & EX_FLAGS.drowned) !== 0) return true;
+  return false;
+}
+
 /** The moraines at the lower ends of the lakes ice has dug, where river `river` leaves them. */
 function glacialLakes(
   L: Float64Array,
@@ -654,6 +667,7 @@ function glacialLakes(
     const u = Math.floor(L[o + LP.u]!);
     if (reaches.ice[u]! < 0.55 || L[o + LP.surf]! < 5) continue;
     if (hash3(river, i, salt ^ 0x71c) > 0.7) continue;
+    if (lakeAhead(L, i, PLAN_TUNING.moraine)) continue;
     const at = new Vec3d(L[o]!, L[o + 1]!, L[o + 2]!);
     const e = Math.min(m - 1, i + 2) * LP_FIELDS;
     const along = new Vec3d(L[e]! - at.x, L[e + 1]! - at.y, L[e + 2]! - at.z);

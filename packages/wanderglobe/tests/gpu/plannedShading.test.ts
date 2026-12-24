@@ -231,6 +231,34 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
     });
   });
 
+  it('leaves the lake a river runs into to the lake, up to the end of the river', async () => {
+    const rivers = new PlannedByHand().river(line, 60, ChannelType.Meandering);
+    const end = line.at(-1)!;
+    const along = end.clone().addScaled(line.at(-2)!, -1).normalize();
+    // 10 m apart from 20 m before the river's end to 50 m past it.
+    const points = Array.from({ length: 8 }, (_, k) =>
+      end
+        .clone()
+        .addScaled(along, (-20 + 10 * k) / R)
+        .normalize(),
+    );
+    const out = await probe(
+      rivers,
+      10,
+      end,
+      { points, footprint: 0.5, spacing: 12, carved: true, lake: points.map(() => 3) },
+      (w) => [w.cover, w.channel, w.sediment, w.bank],
+    );
+    points.forEach((_, i) => {
+      const past = -20 + 10 * i;
+      if (past < 0) expect(out[i * 4], `river at ${past} m`).toBeGreaterThan(0.99);
+      if (past < 35) return;
+      expect(out[i * 4 + 1], `channel at ${past} m`).toBeLessThan(0.01);
+      expect(out[i * 4 + 2], `sand at ${past} m`).toBeLessThan(0.01);
+      expect(out[i * 4 + 3], `wet ground at ${past} m`).toBeLessThan(0.01);
+    });
+  });
+
   it('paints a dry wash as ground, and fades a brook where a pixel swallows it', async () => {
     const wash = new PlannedByHand().river(line, 30, ChannelType.Wash | EX_FLAGS.dry);
     const points = [line[30]!];

@@ -308,9 +308,20 @@ export class PlannedShading {
       const x = length(off).toVar();
       // Left of the flow is positive, as in the section.
       const from = word(id, 0).xyz;
-      const left = dot(off, normalize(cross(from, word(id, 1).xyz.sub(from))));
+      const chord = word(id, 1).xyz.sub(from);
+      const left = dot(off, normalize(cross(from, chord)));
       const side = clamp(left.div(half.mul(0.3)), -1, 1).toVar();
       const drawn = max(half, minHalf).toVar();
+      // Ahead of a river's end lies no bank of its own (as in the section): a lake it runs into is
+      // the lake's, up to the last of the river.
+      const ahead = abs(dot(off, normalize(chord))).div(max(x, 0.01));
+      const banked = float(1)
+        .sub(
+          smoothstep(CHANNEL_SECTION.ends[0], CHANNEL_SECTION.ends[1], ahead).mul(
+            smoothstep(0.9, 1, x.div(drawn)),
+          ),
+        )
+        .toVar();
       const fraction = min(half.div(drawn), 1).toVar();
       // A wide river reads at any distance; a brook fades with its share of the pixel, or a wet
       // country's streams would lie over it as a net of equal lines. A wash is ground: it fades.
@@ -365,6 +376,7 @@ export class PlannedShading {
             x,
           ),
         )
+        .mul(banked)
         .toVar();
       out.within.assign(max(out.within, by));
       out.channel.assign(
@@ -434,7 +446,7 @@ export class PlannedShading {
         float(0.5).sub(x.sub(drawn.add(strip)).div(max(fp, strip.mul(0.3)))),
         0,
         1,
-      );
+      ).mul(banked);
       const over = i.height.sub(surface);
       const low = mix(
         float(1),
@@ -463,7 +475,7 @@ export class PlannedShading {
       });
       // The wet edge: an eighth of the width, 0.3 to 6 m, at least a pixel.
       const damp = max(clamp(half.mul(0.25), 0.3, 6), fp);
-      const rimOut = clamp(float(0.5).sub(x.sub(drawn.add(damp)).div(fp)), 0, 1);
+      const rimOut = clamp(float(0.5).sub(x.sub(drawn.add(damp)).div(fp)), 0, 1).mul(banked);
       const wetByMesh = float(1)
         .sub(smoothstep(0, 0.35, over))
         .mul(by);
