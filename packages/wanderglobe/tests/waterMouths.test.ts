@@ -41,6 +41,40 @@ const endOf = (L: Float64Array) => {
   return new Vec3d(L[o]!, L[o + 1]!, L[o + 2]!);
 };
 
+/** How far (m) line `L` runs from `p`, and its level there. */
+function nearestOn(L: Float64Array, p: Readonly<Vec3d>): { off: number; level: number } {
+  let out = { off: Infinity, level: NaN };
+  for (let o = 0; o + LP_FIELDS < L.length; o += LP_FIELDS) {
+    const q = o + LP_FIELDS;
+    const b = [0, 1, 2].map((k) => L[q + k]! - L[o + k]!);
+    const a = [p.x - L[o]!, p.y - L[o + 1]!, p.z - L[o + 2]!];
+    const bb = b.reduce((x, v) => x + v * v, 0);
+    const t = Math.min(1, Math.max(0, b.reduce((x, v, k) => x + v * a[k]!, 0) / bb));
+    const off = Math.hypot(...b.map((v, k) => a[k]! - t * v)) * LINE_RADIUS;
+    if (off < out.off)
+      out = { off, level: L[o + LP.surf]! + (L[q + LP.surf]! - L[o + LP.surf]!) * t };
+  }
+  return out;
+}
+
+/** The times two lines cross, but for where one starts or ends on the other. */
+function crossings(a: { x: number[]; y: number[] }, b: { x: number[]; y: number[] }): number {
+  let out = 0;
+  for (let i = 1; i + 2 < a.x.length; i++)
+    for (let j = 0; j + 1 < b.x.length; j++) {
+      const turn = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) =>
+        (qx - px) * (ry - py) - (qy - py) * (rx - px);
+      const [ax, ay, bx, by] = [a.x[i]!, a.y[i]!, a.x[i + 1]!, a.y[i + 1]!];
+      const [cx, cy, dx, dy] = [b.x[j]!, b.y[j]!, b.x[j + 1]!, b.y[j + 1]!];
+      if (
+        turn(ax, ay, bx, by, cx, cy) * turn(ax, ay, bx, by, dx, dy) < 0 &&
+        turn(cx, cy, dx, dy, ax, ay) * turn(cx, cy, dx, dy, bx, by) < 0
+      )
+        out++;
+    }
+  return out;
+}
+
 describe('the form of a mouth', () => {
   it("follows the river's load against the waves and the tide", () => {
     // Much sediment into a quiet sea, less of it, waves, tide, and too little to fill the valley.
@@ -89,9 +123,17 @@ describe('deltas', () => {
           const surf = column(L, 'surf');
           expect(highestRise(surf)).toBeLessThanOrEqual(0);
           expect(highestRise(column(L, 'station').map((s) => -s))).toBeLessThan(0);
-          // Its last water is the sea's, off the old coast.
-          expect(surf[surf.length - 1]).toBe(0);
-          expect(seaAt(0, 0).heightAt(endOf(L))).toBeLessThan(0);
+          // Its last water is the sea's, off the old coast, or that of the arm it runs into.
+          const end = surf[surf.length - 1]!;
+          const into = [line, ...mouth.arms]
+            .filter((o) => o !== L)
+            .map((o) => nearestOn(o, endOf(L)))
+            .find((q) => q.off < 1);
+          if (L !== line && into) expect(end).toBeCloseTo(into.level, 6);
+          else {
+            expect(end).toBe(0);
+            expect(seaAt(0, 0).heightAt(endOf(L))).toBeLessThan(0);
+          }
         }
         // Each arm leaves the main one or another where that one runs, at its level and with
         // less water than the river has.
@@ -115,6 +157,39 @@ describe('deltas', () => {
           if (f.kind === 'strip') expect(Math.min(f.levelA, f.levelB)).toBeGreaterThan(0.3);
       }
     expect(arms).toBeGreaterThan(10);
+  });
+
+  it('turn to the sea the short way, whichever way it lies, and keep their arms apart', () => {
+    let crossed = 0;
+    for (let k = 0; k < 16; k++) {
+      const [cos, sin] = [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)];
+      const L = river();
+      for (let o = 0; o < L.length; o += LP_FIELDS)
+        [L[o], L[o + 1]] = [cos * L[o]! - sin * L[o + 1]!, sin * L[o]! + cos * L[o + 1]!];
+      const sea = seaAt(0.3, 0.3);
+      const coast = {
+        ...sea,
+        heightAt: (d: Readonly<Vec3d>) =>
+          sea.heightAt(new Vec3d(cos * d.x + sin * d.y, cos * d.y - sin * d.x, d.z)),
+      } as unknown as Coast;
+      const mouth = shapeMouth(L, { radius: LINE_RADIUS, salt: 5, coast, load: 0.4, river: k });
+      const lines = [mouth.line, ...mouth.arms].map((a) => ({
+        x: column(a, 'x').map((v) => v * LINE_RADIUS),
+        y: column(a, 'y').map((v) => v * LINE_RADIUS),
+      }));
+      // The river never turns by more than half a circle in all.
+      const { x, y } = lines[0]!;
+      let turned = 0;
+      for (let i = 2; i < x.length; i++) {
+        const [ax, ay] = [x[i - 1]! - x[i - 2]!, y[i - 1]! - y[i - 2]!];
+        const [bx, by] = [x[i]! - x[i - 1]!, y[i]! - y[i - 1]!];
+        turned += Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+        expect(Math.abs(turned)).toBeLessThan(Math.PI);
+      }
+      for (let i = 0; i < lines.length; i++)
+        for (let j = 0; j < i; j++) crossed += crossings(lines[i]!, lines[j]!);
+    }
+    expect(crossed).toBe(0);
   });
 
   it('leave a small river as it is', () => {
