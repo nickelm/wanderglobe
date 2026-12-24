@@ -304,7 +304,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - D-967 to D-971, WP-2.158 to WP-2.160: `claude/vigilant-bohr-26kl2c`, spares for the epic terrain's packages (P-052), 2026-12-23.
-- D-1035 to D-1040, WP-2.169 to WP-2.171: `claude/dazzling-bohr-upjos0`, the wolf, the boar and the stag (P-056), with spares for the characters and the foes, 2026-12-24.
+- D-1035 to D-1040, WP-2.169 to WP-2.171, P-057: `claude/dazzling-bohr-upjos0`, the wolf, the boar and the stag (P-056), the rules of attributes and swings (P-057), with spares for the characters and the foes, 2026-12-24.
 - D-1052 to D-1056: `claude/vigilant-bohr-26kl2c`, spares for the world track, 2026-12-24.
 - D-1057 to D-1064 and WP-2.168: `claude/vigilant-bohr-26kl2c`, spares for the straight cuts in the generated ground (WP-2.167), 2026-12-24.
 
