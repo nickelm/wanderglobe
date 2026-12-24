@@ -341,6 +341,11 @@ export class TerrainEdits {
   /** The channels' sections of a tile, the last few thousand tiles' kept. */
   private sectionsOf(t: TileKey): readonly number[] {
     if (!this.stack.sections) return NO_SECTIONS;
+    const { era } = this.stack.sections;
+    if (era !== this.sectionEra) {
+      this.sectionCache.clear();
+      this.sectionEra = era;
+    }
     const key = tileKeyString(t);
     let ids = this.sectionCache.get(key);
     if (!ids) {
@@ -351,6 +356,8 @@ export class TerrainEdits {
   }
 
   private readonly sectionCache = new Map<string, readonly number[]>();
+  /** The `SectionSource.era` the cached lists were made in. */
+  private sectionEra: number | undefined;
 
   /** How much of the ground at `dir` is bare formation: 1 on a pad or a corridor's formation. */
   cover(dir: Readonly<Vec3d>): number {

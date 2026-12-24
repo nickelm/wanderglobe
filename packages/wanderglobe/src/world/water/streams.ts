@@ -5,7 +5,8 @@
  * drainage, whose cells each name one receiver. A **link** is the stretch from a cell to its
  * receiver. It belongs to its upstream cell and is a pure function of the global fields there and
  * of the world's seed, so two regions that share a link build the same one and meet with no seam.
- * A region asks for the links that can reach it; each is built once and kept in the pool.
+ * A region asks for the links that can reach it; each is built once and kept in the pool until
+ * `forget` lets them all go (`WaterIndex.trimStreams`).
  *
  * What starts a stream follows the climate: with the runoff routed as discharge, a wet region
  * reaches the threshold in every cell and a dry one in few. Dry country has washes instead, from
@@ -144,6 +145,8 @@ export class StreamNetwork {
   private readonly built = new Map<number, [number, number]>();
   /** The links' ranges in the order they were built, so by id. */
   private readonly ranges: [number, number][] = [];
+  /** The pool's segments before the first link: the rivers'. */
+  private first = -1;
   /** The fans streams have built at the foot of steep ground, and the links that run on them. */
   readonly fans: Fan[] = [];
   private readonly fanCells = new Set<number>();
@@ -750,6 +753,7 @@ export class StreamNetwork {
     const beside = this.greater(c).map((q) => this.link(q));
     const t0 = performance.now();
     const from = this.pool.all.count;
+    if (this.first < 0) this.first = from;
     this.build(c, beside);
     const range: [number, number] = [from, this.pool.all.count];
     this.built.set(c, range);
@@ -758,6 +762,23 @@ export class StreamNetwork {
     this.stats.segments += range[1] - range[0];
     this.stats.ms += performance.now() - t0;
     return range;
+  }
+
+  /** The segments of the links built and held. */
+  get held(): number {
+    return this.first < 0 ? 0 : this.pool.all.count - this.first;
+  }
+
+  /**
+   * Lets every link go. One asked for again is built again, equal in every value but its
+   * segments' ids, so nobody may keep an id over this call. `room` as in `SegmentPool.cut`.
+   */
+  forget(room?: number): void {
+    if (this.first < 0) return;
+    this.pool.cut(this.first, room);
+    this.built.clear();
+    this.ranges.length = 0;
+    this.dams.clear();
   }
 
   /** The segments of the link that holds segment `id`; null for a river's. */

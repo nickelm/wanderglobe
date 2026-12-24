@@ -72,6 +72,44 @@ export const TILE_WATER = {
   streamWallRise: 26,
 };
 
+/** What records are appended to: a list, or `Words`. */
+interface WordSink {
+  push(...words: number[]): unknown;
+}
+
+/**
+ * Words appended in blocks of single floats. A level's records are some millions of words, for which
+ * a growing list of doubles held up to five times the memory of the array made from it.
+ */
+class Words implements WordSink {
+  length = 0;
+  private readonly blocks: Float32Array[] = [];
+  private at = 0;
+
+  push(...words: number[]): void {
+    let block = this.blocks[this.blocks.length - 1];
+    if (!block || this.at + words.length > block.length) {
+      if (block) this.blocks[this.blocks.length - 1] = block.subarray(0, this.at);
+      this.blocks.push((block = new Float32Array(Math.max(1 << 16, words.length))));
+      this.at = 0;
+    }
+    block.set(words, this.at);
+    this.at += words.length;
+    this.length += words.length;
+  }
+
+  toArray(): Float32Array {
+    const out = new Float32Array(this.length);
+    let o = 0;
+    this.blocks.forEach((b, i) => {
+      const part = i === this.blocks.length - 1 ? b.subarray(0, this.at) : b;
+      out.set(part, o);
+      o += part.length;
+    });
+    return out;
+  }
+}
+
 /** Appends the records of the segments [from, to), a connected line, to `out`. */
 export function lineRecords(
   pool: SegmentPool,
@@ -79,7 +117,7 @@ export function lineRecords(
   to: number,
   texel: number,
   radius: number,
-  out: number[],
+  out: WordSink,
 ): void {
   const d = pool.all.data;
   const e = pool.extra;
@@ -124,7 +162,7 @@ export function lineRecords(
   }
 }
 
-function pushRecord(d: Float64Array, e: Float32Array, i: number, j: number, out: number[]): void {
+function pushRecord(d: Float64Array, e: Float32Array, i: number, j: number, out: WordSink): void {
   const F = RIVER_SEGMENT_FIELDS;
   const a = i * F;
   const b = j * F;
@@ -188,7 +226,7 @@ function pushRecord(d: Float64Array, e: Float32Array, i: number, j: number, out:
 }
 
 /** Appends a form's record (`forms.ts`): the words it needs of a reach's. */
-export function formRecord(f: WaterForm, phase: number, radius: number, out: number[]): void {
+export function formRecord(f: WaterForm, phase: number, radius: number, out: WordSink): void {
   const r = new Array<number>(WATER_RECORD).fill(0);
   r.splice(0, 6, f.a.x, f.a.y, f.a.z, f.b.x, f.b.y, f.b.z);
   r[WR.surfA] = f.levelA;
@@ -254,13 +292,13 @@ export class TileWater {
     if (known) return known;
     const { plan, radius } = this;
     const texel = texelSizeAtLevel(level, radius);
-    const out: number[] = [];
+    const out = new Words();
     for (const starts of [plan.lines, plan.oxbows, plan.arms])
       for (let k = 0; k + 1 < starts.length; k++)
         lineRecords(plan.pool, starts[k]!, starts[k + 1]!, texel, radius, out);
     plan.forms.forEach((f, i) => formRecord(f, (i * 0.37) % 1, radius, out));
     this.streams?.fans.forEach((f, i) => formRecord(f, (i * 0.61) % 1, radius, out));
-    const data = Float32Array.from(out);
+    const data = out.toArray();
     const made = {
       data,
       bins: new SegmentBins(
@@ -288,6 +326,12 @@ export class TileWater {
       this.links.set(c, recs);
     }
     return recs;
+  }
+
+  /** Lets the streams' records go, with the links they were made from (`StreamNetwork.forget`). */
+  forget(): void {
+    this.links.clear();
+    this.lacking.clear();
   }
 
   /** The stream links tiles asked for with `prepare` still lack. */

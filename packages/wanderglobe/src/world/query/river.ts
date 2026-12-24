@@ -46,6 +46,8 @@ export class RiverWater {
   /** The water plan's source, null for a world without one, and its widest half-width (m). */
   private readonly plan: SectionSource | null;
   private readonly widest: number;
+  /** The plan's `era` the lists were made in. */
+  private era: number | undefined;
   private readonly section: SectionOut = { h: 0, water: -Infinity };
 
   constructor(
@@ -73,6 +75,10 @@ export class RiverWater {
     const x = Math.min(n - 1, Math.max(0, Math.floor(u * n)));
     const y = Math.min(n - 1, Math.max(0, Math.floor(v * n)));
     const k = (face * n + x) * n + y;
+    if (this.plan && this.plan.era !== this.era) {
+      this.lists.clear();
+      this.era = this.plan.era;
+    }
     let list = this.lists.get(k);
     if (!list) {
       if (this.lists.size >= 64) this.lists.delete(this.lists.keys().next().value!);

@@ -170,6 +170,12 @@ export class VisitLog {
     this.write();
   }
 
+  /** The step is `f` (0 to 1) done: written down at every twentieth. */
+  progress(f: number): void {
+    const name = `${Math.floor(f * 20 + 1e-9) * 5}% done`;
+    if (this.record && this.record.part !== name) this.part(name);
+  }
+
   /** A frame was handed to the GPU. */
   frame(): void {
     if (!this.record) return;

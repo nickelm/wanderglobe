@@ -2944,6 +2944,23 @@ The heap's highest point in the walk's first frames fell from 1,877 to 1,656 MiB
 
 **The fourth test on the phone** (2026-12-24, `main` with the water stage and without the savings above): "The last visit ended without closing just now, while it was laying the roads (world 1983), with 56 MiB of graphics memory in use (at most 110)." The world was being generated again for `GENERATOR_VERSION` 39, now with the water's plan in the page. The savings above are for the walk and do not reach this step.
 
+**What grew.** The water's small streams are built where a tile asks for them, and the page kept each one from then on. The roads read data tiles over most of the land, so the build walked toward holding all 164,762 of them: 6.3 million segments of 224 bytes, 1.4 GB, with the whole pool copied each time it outgrew its room. The desktop paid the same. The cause on the phone is inferred from this measurement; the phone gives no reason for a reset.
+
+**The fix.** Between two batches of tiles the build lets the streams go once more than 65,536 of their segments are held (`WaterIndex.trimStreams`), and it lets them all go before the edits are made and again after the tunnel seams, when the pool also gives back its spare room. A stream asked for again is built again with the same values, at about 5 ms a data tile. Lists that keep segments' numbers watch the source's `era` (the edits' section lists, the river query). The water's records per level are gathered in blocks of single floats instead of a list of doubles.
+
+| Safari's script engine, seed 1983                   | Before    | After                        |
+| --------------------------------------------------- | --------- | ---------------------------- |
+| Heap's highest point, the first 110 of 846 roads    | 1,004 MiB | 826 MiB                      |
+| Streams' segments held after them                   | 440,000   | at most 65,536 and one batch |
+| Heap once the walk's scene is built, device profile | 1,347 MiB | 1,037 MiB                    |
+| The same without the water plan                     | 793 MiB   | 793 MiB                      |
+
+In the first row "before" still climbs with every road, and "after" levels out as the stage's tile caches fill. The heap is that of one process here; on the phone the workers' come on top. The 110 roads, and in another run 16 roads and 16 paths, have the same bytes with and without the trimming.
+
+**What the next reset would say.** A step with a progress bar now also tells how far it got, in twentieths: "while it was laying the roads (35% done)".
+
+**Still open here.** The plan keeps about 245 MiB in the walk that a world without water does not (`?water=0`); the largest parts are the segments' two records (99 MiB), the streams' and the fields' global maps (62 MiB) and the bare ground (25 MiB). While the player travels the streams still accumulate, about 1 MiB per data tile of 12 km: nothing for a walk, and up to the 1.4 GB above for a flight round the world. Letting them go there needs the renderer's kept edit functions to watch `era` too.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.

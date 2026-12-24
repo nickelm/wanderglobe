@@ -33,6 +33,9 @@ import { EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 
 /** Rivers and streams together, by tile. Segment ids are the pool's. */
 export class WaterSource {
+  /** Goes up whenever the streams are let go: ids of segments kept from before mean nothing. */
+  era = 0;
+
   constructor(
     private readonly plan: WaterPlan,
     private readonly bins: SegmentBins,
@@ -211,6 +214,20 @@ export class WaterIndex extends RiverIndex {
       ...poolPlaces(this.pools?.features ?? []),
     ];
     lap('places');
+  }
+
+  /**
+   * Lets the small streams go once those built hold more than `most` segments (224 bytes each):
+   * a build that reads the ground of a whole world would otherwise end with every stream there is,
+   * about 1.4 GB. A tile that asks again gets the same water. To be called only where nothing holds
+   * segments' ids or a tile's edits over the call: between the build's batches. `room` leaves the pool room for no more than that many segments.
+   */
+  trimStreams(most = 0, room?: number): void {
+    const { streams } = this.source;
+    if (!streams || streams.held <= most) return;
+    streams.forget(room);
+    this.tiles.forget();
+    this.source.era++;
   }
 
   /** The index as plain data for another thread; to be taken before the first stream is built. */

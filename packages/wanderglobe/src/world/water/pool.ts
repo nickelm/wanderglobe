@@ -51,6 +51,16 @@ export class SegmentPool {
     return id;
   }
 
+  /**
+   * Lets every segment from `count` on go. The storage keeps its room for the next ones, or, with
+   * `room`, is made anew with room for that many where it has more.
+   */
+  cut(count: number, room = Infinity): void {
+    this.all.count = Math.min(this.all.count, count);
+    const wanted = this.all.count + room;
+    if (this.all.data.length > wanted * RIVER_SEGMENT_FIELDS) this.reserve(wanted);
+  }
+
   /** The segments written so far as a `RiverSegments` of fixed count over the same storage. */
   view(): RiverSegments {
     const v: RiverSegments = {

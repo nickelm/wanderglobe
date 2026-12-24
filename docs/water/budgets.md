@@ -54,7 +54,7 @@ Per region, a level-6 tile, once when the camera first comes near; medians of th
 | The section lists of its 64 level-9 tiles                   | 7 to 9 ms     | 49 ms   | 25 ms           |
 | One data tile on the software GPU, by the clock (no budget) | 206 to 228 ms | 424 ms  |                 |
 
-The streams are nearly all of it. They are built the first time a tile asks for them and kept. The renderer builds them a few links at a time, at most 5 ms a frame (`TerrainRenderer.streamBudget`, D-1006); a tile whose streams are not ready is drawn a little later.
+The streams are nearly all of it. They are built the first time a tile asks for them and kept, except while the world is built: there `WaterIndex.trimStreams` lets them go between batches (WP-2.153), since the roads' tiles would otherwise leave all 164,762 in memory, 1.4 GB. The renderer builds them a few links at a time, at most 5 ms a frame (`TerrainRenderer.streamBudget`, D-1006); a tile whose streams are not ready is drawn a little later.
 
 Once per world, in `planWater` and the index over it, by the clock, through Vitest:
 

@@ -27,6 +27,7 @@ import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
 import type { RiverIndex } from '../riverIndex';
 import type { BuiltDam } from '../water/dams';
 import { damWalls } from '../water/damWalls';
+import type { WaterIndex } from '../water/waterIndex';
 import type { WaterFeature } from '../water/features';
 import { waterOnGraph } from '../water/onGraph';
 import { riverTerrain } from '../water/worldRivers';
@@ -296,7 +297,15 @@ type Terrain = {
   water: number;
   synth: TileSynthesizer;
   wonders: SitedWonder[];
+  /** The water plan whose streams the build lets go between its batches; null without one. */
+  plan: WaterIndex | null;
 };
+
+/**
+ * The most segments of small streams the build holds between two batches of tiles (14 MB): about
+ * fourteen data tiles' worth. A batch of eight then fits in the room the first streams make.
+ */
+const BUILD_STREAMS = 65_536;
 
 /**
  * Builds or loads the world of `options.params`: from the cache when it holds it, else generated.
@@ -467,6 +476,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       places: rivers.water?.places ?? [],
       synth: rivers.synth,
       wonders,
+      plan: rivers.water,
     };
   };
   /**
@@ -523,6 +533,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         // (WP-2.112), and under the plan's points, which the profile reads (WP-2.93a).
         synthesizeGround: async (keys) => {
           const s0 = performance.now();
+          terrain.plan?.trimStreams(BUILD_STREAMS);
           const byKey = new Map(
             (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), drawnTileOf(t)]),
           );
@@ -579,7 +590,10 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         maps: { ...tectonic.maps, resolution: tectonic.info.resolution },
         radius: params.radius,
         seed: params.seed,
-        synthesize: async (keys) => (await terrain.synth.generate(keys)).map(drawnTileOf),
+        synthesize: async (keys) => {
+          terrain.plan?.trimStreams(BUILD_STREAMS);
+          return (await terrain.synth.generate(keys)).map(drawnTileOf);
+        },
         rivers: terrain.riverIndex.segments,
         avoid: terraceAvoid(
           alignments ? mouthTerraform(alignments) : [],
@@ -606,6 +620,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     geology: GlobalWorld['geology'],
     terraces: readonly TerraceFlight[] = [],
   ): TerrainEdits => {
+    // The roads' and terraces' streams go before anything keeps a list of them.
+    terrain.plan?.trimStreams();
     const corridors = alignments
       ? alignmentCorridors(alignments, params.seed, !sw.carve ? null : (geology ?? null), organic)
       : [];
@@ -794,6 +810,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       }
     }
     edits.setInteriors(tunnelInteriors(records, R, seamHoles(records, R, seams)));
+    // The portals' streams go too: the view builds those round the camera.
+    terrain.plan?.trimStreams(0, BUILD_STREAMS);
     return { seams, store };
   };
   const opened = (
