@@ -36,6 +36,7 @@ import type { NamedMesh } from './skinGlb';
 import { triangleCount } from './skinMesh';
 import type { MeshData } from './skinMesh';
 import { HEAD_SET } from './texturesHead';
+import { BEAST_FRAME, BEAST_TEXTURE, makeBeasts, writeBeastImages } from './beasts/parts';
 import type { Images } from './troll/bake';
 import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_GEAR, writeTrollImages } from './troll/parts';
 
@@ -190,17 +191,24 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
         (covers.has(part) ? `; covers ${covers.get(part)!.join(', ') || 'nothing whole'}` : ''),
     );
   }
-  // ---- What is modeled in code: the great beard, and the troll on its one frame ----
+  // ---- What is modeled in code: the great beard, the troll and the beasts on their one frame ----
   const grown = makeBeard(rig, frame);
   meshes.push(grown.mesh);
   records.push(grown.record);
   let images: Images | null = null;
+  let beasts: Images | null = null;
   if (frame === TROLL_FRAME) {
     const eyes = meshes.find((m) => m.id === `eyes.${frame}`)!.levels[0];
     const troll = await makeTroll(rig, eyes, of('body'), (line) => lines.push(`  ${line}`));
     meshes.push(...troll.meshes);
     records.push(...troll.records);
     images = troll.images;
+  }
+  if (frame === BEAST_FRAME) {
+    const made = await makeBeasts(rig, { log: (line) => lines.push(`  ${line}`) });
+    meshes.push(...made.meshes);
+    records.push(...made.records);
+    beasts = made.images;
   }
   for (const r of records.slice(all.length))
     lines.push(`  ${r.id}: ${r.triangles.join(', ')} triangles`);
@@ -236,7 +244,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
     lines.push(`  dressed as ${name}: ${levels.join(', ')} triangles`);
   }
   lines.push(`  ${(bytes / 1024).toFixed(0)} KB`);
-  return { records, covers, lines, images };
+  return { records, covers, lines, images, beasts };
 }
 
 it('writes the skinned meshes', async () => {
@@ -270,11 +278,14 @@ it('writes the skinned meshes', async () => {
     };
   });
   parts.push(...TROLL_GEAR.map((p) => ({ ...p, covers: [...p.covers] })));
-  for (const { images } of frames) if (images) await writeTrollImages(images, WORK);
+  for (const { images, beasts } of frames) {
+    if (images) await writeTrollImages(images, WORK);
+    if (beasts) await writeBeastImages(beasts, WORK);
+  }
   const skinned = frames.flatMap((f) => f.records);
   writeFileSync(
     join(OUT, 'skinned.json'),
-    JSON.stringify({ skinned, parts, textures: [TROLL_TEXTURE] }, null, 2) + '\n',
+    JSON.stringify({ skinned, parts, textures: [TROLL_TEXTURE, BEAST_TEXTURE] }, null, 2) + '\n',
   );
   console.log(frames.flatMap((f) => f.lines).join('\n'));
 });

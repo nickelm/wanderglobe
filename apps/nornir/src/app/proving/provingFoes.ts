@@ -12,10 +12,10 @@
  *   to start (`startFoes`).
  * - **Each frame** the rules read the combat events the fight drained and step with the frame's
  *   time. Their events make and drop figures and are told to them with the combat's: a wind-up,
- *   a blow, a hit, the bite, the rage, the rise, the fall. Each figure is drawn between its
+ *   a blow, a hit, the roar, the rage, the rise, the fall. Each figure is drawn between its
  *   foe's last two steps and placed relative to the eye (Rule 4).
  * - **The telegraph.** A ring under a foe winding up its blow, filling as the blow nears
- *   (D-716), and the same under a bärsärk's shield bite and a draug's rise; a raging bärsärk
+ *   (D-716), and the same under a bärsärk's roar and a draug's rise; a raging bärsärk
  *   keeps a faint one beating under it.
  * - **The figures** are the character system's on the page's shared surface (`foeFigure.ts`),
  *   plain boxes until the characters' files are there, and the yarn hare (`bjaraView.ts`).
@@ -57,6 +57,8 @@ import type { SceneExtra } from './scene';
 const TELEGRAPH = 0xe0603a;
 /** The ring is made for a body of this radius (m), and is larger or smaller by the foe's. */
 const RING_BODY = 0.35;
+/** How large the rings under a foe are, for the body it has now. */
+const ringScale = (f: Foe): number => Math.max(0.55, Math.min(2, f.capsule.radius / RING_BODY));
 
 /** A group as the page is asked for it. */
 export interface FoeAsk {
@@ -167,7 +169,7 @@ export function startFoes(asks: readonly FoeAsk[], foes: ProvingFoes, wolves: Pa
 /** What the fight's interface says of a foe's mood; null for a calm one. */
 const MOOD_WORDS = {
   calm: null,
-  bite: 'bites its shield',
+  rouse: 'roars',
   rage: 'raging',
   spent: 'spent',
 } as const;
@@ -192,7 +194,7 @@ interface Entry {
   ring: Mesh;
   ringMat: MeshBasicNodeMaterial;
   windup: { at: number; duration: number } | null;
-  /** The kind's own warning: the shield bite, the rise. */
+  /** The kind's own warning: the roar, the rise. */
   telegraph: { at: number; duration: number } | null;
   drawn: FoeDrawn & { spot: Vec3d; forward: Vec3d; feet: Vec3d };
 }
@@ -337,8 +339,8 @@ export class ProvingFoes implements SceneExtra {
       const en = this.entries.get(e.id);
       if (!en) continue;
       if (e.type === 'telegraph') en.telegraph = { at: this.clock, duration: e.duration };
-      // A bite or a rise that is over or was broken off takes its ring with it.
-      if ((e.type === 'mood' && e.from === 'bite') || (e.type === 'state' && e.from === 'rise'))
+      // A roar or a rise that is over or was broken off takes its ring with it.
+      if ((e.type === 'mood' && e.from === 'rouse') || (e.type === 'state' && e.from === 'rise'))
         en.telegraph = null;
       if (e.type === 'state' && (e.state === 'return' || e.state === 'dead'))
         en.windup = en.telegraph = null;
@@ -379,6 +381,9 @@ export class ProvingFoes implements SceneExtra {
       // Before the first frame is drawn nobody knows where the eye is: near, then.
       drawn.distance = this.placed ? drawn.feet.distanceTo(this.eye) : 0;
       e.view.update(foe, drawn, dt);
+      // They widen and narrow with a change of shape.
+      const { scale } = e.anchor;
+      scale.setScalar(scale.x + (ringScale(foe) - scale.x) * Math.min(1, dt * 8));
       if (e.windup && this.clock - e.windup.at > e.windup.duration + 0.3) e.windup = null;
       if (e.telegraph && this.clock - e.telegraph.at > e.telegraph.duration + 0.3)
         e.telegraph = null;
@@ -483,7 +488,7 @@ export class ProvingFoes implements SceneExtra {
       view = figure;
     }
     const anchor = new Group();
-    anchor.scale.setScalar(Math.max(0.55, Math.min(2, f.capsule.radius / RING_BODY)));
+    anchor.scale.setScalar(ringScale(f));
     const ringMat = new MeshBasicNodeMaterial({
       color: new Color(TELEGRAPH),
       transparent: true,

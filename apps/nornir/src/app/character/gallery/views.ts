@@ -8,9 +8,9 @@ import {
   ACTION_TRANSITIONS,
   BASE_TRANSITIONS,
   CLIP_ROLES,
-  WEAPON_CLASSES,
+  ANIM_SETS,
 } from '../../../game/animation';
-import type { AnimWeaponClass, ClipRole } from '../../../game/animation';
+import type { ClipRole } from '../../../game/animation';
 import { BODY_FRAMES, peopleById, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame } from '../../../game/character/peoples';
 import { ITEM_TYPES } from '../../../game/items';
@@ -89,7 +89,7 @@ export function viewGroups(shelf: Shelf): ViewGroup[] {
         [shelf.clips.masculine, ...shelf.own.map((o) => o.clips)].flat().map((c) => c.name),
       ),
     },
-    { id: 'fights', title: 'Weapon classes', views: ids('fight', WEAPON_CLASSES) },
+    { id: 'fights', title: 'Weapon classes', views: ids('fight', ANIM_SETS) },
     {
       id: 'armor',
       title: 'Outfits',
@@ -228,14 +228,14 @@ export function viewOf(id: string, shelf: Shelf): View | null {
         : null;
     }
     case 'fight': {
-      const weapon = WEAPON_CLASSES.find((c) => c === what) as AnimWeaponClass | undefined;
-      return weapon
+      const set = ANIM_SETS.find((c) => c === what);
+      return set
         ? view(
-            words(weapon),
+            set === 'dual' ? 'A weapon in each hand' : words(set),
             'the whole set',
-            both((f) => fightProgram(weapon, sets[f])),
+            both((f) => fightProgram(set, sets[f])),
             // Dressed for it, each class in an outfit of its own.
-            { outfit: `random.${WEAPON_CLASSES.indexOf(weapon) + 1}` },
+            { outfit: `random.${ANIM_SETS.indexOf(set) + 1}` },
           )
         : null;
     }

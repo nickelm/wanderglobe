@@ -3,8 +3,7 @@
  * joints' turns carry over as they are; what must not is where the feet stand. So the hips'
  * travel, the steps and the clip's speed grow with the legs, and the legs are bent to put each
  * foot where the larger body would have put it: a foot that stood still still does. Where both
- * hands hold one haft, the left arm is bent to keep its hand on it; where the left hand holds
- * something to the mouth, to keep it there.
+ * hands hold one haft, the left arm is bent to keep its hand on it.
  */
 import type { AnimClip, ClipSource } from './clip';
 import { createTwoBoneResult, solveTwoBone } from './ik';
@@ -80,7 +79,7 @@ export function refitClip(
   clip: AnimClip,
   from: Rig,
   to: Rig,
-  { haft = false, mouth = false }: Pick<ClipSource, 'haft' | 'mouth'> = {},
+  { haft = false }: Pick<ClipSource, 'haft'> = {},
 ): AnimClip {
   if (from.count !== to.count || from.names.some((n, i) => to.names[i] !== n))
     throw new Error(`refitClip: "${clip.name}" was made on a rig with other bones`);
@@ -127,7 +126,7 @@ export function refitClip(
       if (d < 0) for (let k = 0; k < 4; k++) rotations[at + k] *= -1;
     });
   };
-  const { handL, upperArmL, lowerArmL, head } = to.role;
+  const { handL, upperArmL, lowerArmL } = to.role;
   const fingers = fingersOf(to);
   const between = new Float64Array(8);
   for (let f = 0; f < clip.frames; f++) {
@@ -176,15 +175,6 @@ export function refitClip(
           target[k] = t[j + k] + (there.at[k] + d[k] - v[k] - t[j + k]) * hold;
         bend(f, upperArmL, lowerArmL, handL, turn);
       }
-    }
-    if (mouth && fingers) {
-      const [here, left] = [gripOf(model, fingers.L), gripOf(theirs, fingers.L)];
-      for (let k = 0; k < 3; k++)
-        target[k] =
-          model.t[head * 3 + k] +
-          (left.at[k] - theirs.t[head * 3 + k]) -
-          (here.at[k] - model.t[handL * 3 + k]);
-      bend(f, upperArmL, lowerArmL, handL);
     }
     if (w === 0) continue;
     for (const side of ['L', 'R'] as const) {

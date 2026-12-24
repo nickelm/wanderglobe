@@ -14,6 +14,7 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { clampAppearance, NONE, randomAppearance } from '../character/appearance';
 import type { Appearance, FaceSlider } from '../character/appearance';
 import type { BodyFrame, People, Slider } from '../character/peoples';
+import type { FigureShape } from '../character/shapes';
 import { deriveStyle, equip, gearStream, generateItem, generateOutfit, SLOTS } from '../items';
 import type { Equipment, FactionStyle, Item, NameSource, PartCatalog, Slot } from '../items';
 import type { FoeKind, FoeKindId } from './kinds';
@@ -39,24 +40,37 @@ interface FoeLook {
   pallor?: { warm: number };
   /** What is not among its gear: whole slots, item types (`robe`) and optional parts (`pouch`). */
   without?: readonly string[];
-  /** Optional parts its gear is never without (`rim`). */
-  whole?: readonly string[];
-  /** By a part's place in its item (`face`): the only parts it may be, where the catalog has them. */
-  only?: Readonly<Record<string, readonly string[]>>;
   /** How often a slot that would be filled is left empty (0 to 1). */
   bare?: Partial<Record<Slot, number>>;
   /** How often what is in a slot is of another type than its row's weight gives (0 to 1). */
   odd?: Partial<Record<Slot, { type: string; chance: number }>>;
+  /** By slot: the type every one of the kind wears there. */
+  always?: Partial<Record<Slot, string>>;
+  /** What is in both its hands: its weapon's type, and what now and then takes one's place. */
+  pair?: { type: string; odd: readonly string[]; chance: number };
+  /** The shape it goes into (P-056), and its coats: how often, and the leather its hide is dyed. */
+  shape?: { id: string; furs: Readonly<Record<string, { share: number; hide: string }>> };
 }
 
 /** What a kind lays on its members; a kind left out is any member of its people. */
 const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
-  // It rages, it does not travel: nothing on its back. Its shield is a round one: the bite is made
-  // for a rim 0.30 m from the grip (`Shield_Bite`); a buckler or a bare edge falls short of the mouth.
+  // An axe in each hand, now and then a sword or a mace in one of them. It fights bareheaded, its
+  // hair to be seen, and wears the hide of the beast it takes after down its back; it rages, it
+  // does not travel, so there is no pack over that.
   barsark: {
-    without: ['back'],
-    whole: ['rim'],
-    only: { face: ['shield.face.oaken', 'shield.face.planked'] },
+    without: ['back', 'head'],
+    always: { cloak: 'hideCloak' },
+    pair: { type: 'axe', odd: ['sword', 'mace'], chance: 0.3 },
+    // The hide on its back is of the coat it goes into: whoever looks knows the bear beforehand.
+    shape: {
+      id: 'bear',
+      furs: {
+        brown: { share: 0.45, hide: 'umber' },
+        black: { share: 0.3, hide: 'black' },
+        gray: { share: 0.2, hide: 'grey' },
+        pale: { share: 0.05, hide: 'tan' },
+      },
+    },
   },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
@@ -163,6 +177,16 @@ export function foeAppearance(kind: FoeKind, people: People, stream: Rng): Appea
   return a;
 }
 
+/** The shape a foe of a kind goes into, in a coat drawn from `stream`; null for a kind without. */
+export function foeShape(kind: FoeKind, stream: Rng): FigureShape | null {
+  const shape = KIND_LOOKS[kind.id]?.shape;
+  if (!shape) return null;
+  const furs = Object.entries(shape.furs);
+  let left = stream.nextFloat() * furs.reduce((sum, [, f]) => sum + f.share, 0);
+  const drawn = furs.find(([, f]) => (left -= f.share) < 0) ?? furs[0];
+  return { id: shape.id, fur: drawn[0] };
+}
+
 /** One dress: the cloths by their places (`CLOTHS`), and the leather all of it is of. */
 interface FoeDress {
   /** The style's own color, a light one, a dark one and one that stands against them. */
@@ -178,6 +202,12 @@ interface FoeDress {
  * one people; for a kind of several, each people another one, so there are as many as peoples.
  */
 const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
+  // The hides' colors: a bear's brown, a wolf's gray, a stag's red-brown.
+  barsark: [
+    { cloth: ['soot', 'undyed', 'soot', 'rust'], leather: ['umber', 'black'], metal: 'iron' },
+    { cloth: ['slate', 'undyed', 'soot', 'rust'], leather: ['grey', 'black'], metal: 'iron' },
+    { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['chestnut', 'umber'], metal: 'iron' },
+  ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [
     { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['tan', 'umber'] },
@@ -231,7 +261,6 @@ const isSlot = (id: string): boolean => (SLOTS as readonly string[]).includes(id
 /** The catalog as one foe's gear is drawn from it: only what its looks allow, `r` their draws. */
 function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): PartCatalog {
   const without = new Set(looks.flatMap((l) => l.without ?? []));
-  const only = looks.flatMap((l) => (l.only ? [l.only] : []));
   const odd = new Map<string, string>();
   for (const l of looks) {
     for (const [slot, chance] of Object.entries(l.bare ?? {}))
@@ -239,7 +268,7 @@ function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): Pa
     for (const [slot, { type, chance }] of Object.entries(l.odd ?? {}))
       if (r.fork(`odd/${slot}`).chance(chance)) odd.set(slot, type);
   }
-  if (without.size === 0 && only.length === 0 && odd.size === 0) return catalog;
+  if (without.size === 0 && odd.size === 0) return catalog;
   return {
     parts: catalog.parts,
     get: (id) => catalog.get(id),
@@ -248,9 +277,7 @@ function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): Pa
       const named = isSlot(part) ? [type.slot, type.id] : [type.slot, type.id, part];
       if (named.some((x) => without.has(x))) return [];
       if ((odd.get(type.slot) ?? type.id) !== type.id) return [];
-      const all = catalog.fitting(type, part, wearer);
-      const allowed = all.filter((p) => only.every((o) => !o[part] || o[part].includes(p.id)));
-      return allowed.length > 0 ? allowed : all;
+      return catalog.fitting(type, part, wearer);
     },
   };
 }
@@ -259,7 +286,7 @@ function catalogFor(looks: readonly FoeLook[], catalog: PartCatalog, r: Rng): Pa
  * A foe's outfit: common pieces in the kind's own style (`foes/<kind>`, a faction's colors from
  * the world's seed), with the row's weapon and off hand, as worn as the row says. A slot the
  * catalog cannot fill for the people, or the looks leave out, stays empty. `stream` is the foe's
- * own for its outfit.
+ * own for its outfit, `shape` the one it goes into (`foeShape`), which its hide is of.
  */
 export function foeOutfit(
   kind: FoeKind,
@@ -268,6 +295,7 @@ export function foeOutfit(
   seed: WorldSeed,
   parts: PartCatalog,
   names: NameSource,
+  shape: FigureShape | null = null,
 ): Equipment {
   const looks = looksOf(kind, people);
   const catalog = catalogFor(looks, parts, stream.fork('looks'));
@@ -283,31 +311,39 @@ export function foeOutfit(
       weapon: gear?.weapon ?? 'none',
       offHand: gear?.offHand ?? 'none',
       rarity: 'common',
-      whole: looks.flatMap((l) => l.whole ?? []),
     },
     catalog,
     names,
   );
   if (!gear) return equipment;
-  if (gear.type !== undefined) {
-    // The kind's one weapon in place of the class's draw.
+  /** Puts a piece of one type on in place of what was drawn. */
+  const wears = (path: string, type: string, slot?: Slot) => {
     const item = generateItem(
-      {
-        stream: stream.fork('weapon'),
-        level: GEAR_LEVEL,
-        type: gear.type,
-        rarity: 'common',
-        style,
-        people,
-      },
+      { stream: stream.fork(path), level: GEAR_LEVEL, type, rarity: 'common', style, people },
       catalog,
       names,
     );
-    const put = item ? equip(equipment, item, { people, catalog }) : null;
+    const put = item ? equip(equipment, item, { slot, people, catalog }) : null;
     if (put?.ok) equipment = put.equipment;
+  };
+  // The kind's one weapon in place of the class's draw.
+  if (gear.type !== undefined) wears('weapon', gear.type);
+  for (const { always, pair } of looks) {
+    for (const [slot, type] of Object.entries(always ?? {})) wears(`always/${slot}`, type);
+    if (!pair) continue;
+    const r = stream.fork('pair');
+    const other = r.fork('odd').chance(pair.chance) ? r.fork('type').pick(pair.odd) : pair.type;
+    const left = r.fork('hand').chance(0.5);
+    wears('pair/main', left ? pair.type : other, 'mainHand');
+    wears('pair/off', left ? other : pair.type, 'offHand');
   }
   const items: Partial<Record<Slot, Item>> = {};
   for (const [slot, item] of Object.entries(equipment.items) as [Slot, Item][])
     items[slot] = { ...item, wear: gear.wear };
+  const hide = shape?.fur && KIND_LOOKS[kind.id]?.shape?.furs[shape.fur]?.hide;
+  if (hide && items.cloak) {
+    const materials = { ...items.cloak.materials, primary: `leather.${hide}` };
+    items.cloak = { ...items.cloak, materials };
+  }
   return { ...equipment, items };
 }

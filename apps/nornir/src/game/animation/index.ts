@@ -24,6 +24,7 @@ export type {
   ClipSource,
   GroundVelocity,
   KeyTrack,
+  Striking,
 } from './clip';
 export { CombatDrive } from './combatDrive';
 export type { CombatDriveOptions } from './combatDrive';
@@ -83,12 +84,15 @@ export {
   FRENZY,
   HIT_SIDES,
   LIFE_ACTIONS,
+  ANIM_SETS,
   OFF_HANDS,
+  setOf,
   POSTURES,
   WEAPON_CLASSES,
 } from './roles';
 export type {
   AnimOffHand,
+  AnimSet,
   AnimWeaponClass,
   AttackVariant,
   CastPhase,

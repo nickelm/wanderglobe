@@ -13,7 +13,13 @@ import type { Patch } from './strand';
 export const HAIR_PATCH: Patch = [4 / 1024, 888 / 1024, 500 / 1024, 1018 / 1024];
 
 /** Sides and rings of a lock, how many of the locks there are, and how much wider they get. */
-const LEVELS = [
+export interface LockLevel {
+  sides: number;
+  rings: number;
+  keep: number;
+  wide: number;
+}
+const LEVELS: readonly LockLevel[] = [
   { sides: 3, rings: 6, keep: 1, wide: 1 },
   { sides: 3, rings: 3, keep: 0.5, wide: 1.45 },
   { sides: 3, rings: 2, keep: 0.22, wide: 2.2 },
@@ -32,17 +38,35 @@ export interface Lock {
   under?: boolean;
 }
 
-/** Grows locks over the skin; those of `some` alone lie as they do among them all. */
+/**
+ * Grows locks over the skin; those of `some` alone lie as they do among them all. Each takes a
+ * slice of `patch`, `0.14` of its width.
+ */
 export function grow(
   s: Pick<Stand, 'rig'>,
   forms: readonly Form[],
   locks: readonly Lock[],
   level: number,
   key: string,
-  some: (l: Lock) => boolean = () => true,
+  {
+    some = () => true,
+    patch = HAIR_PATCH,
+    levels = LEVELS,
+    soft = 0.45,
+    // Wide soon after the root, then to a point.
+    taper = (t) => 0.6 + 1.5 * t - 1.75 * t * t,
+  }: {
+    some?: (l: Lock) => boolean;
+    patch?: Patch;
+    levels?: readonly LockLevel[];
+    /** How far the locks shade as one mass (`Growth.tube`). */
+    soft?: number;
+    /** A lock's width from root (0) to tip (1). */
+    taper?: (t: number) => number;
+  } = {},
 ): MeshData {
   const g = new Growth(s, forms);
-  const { sides, rings, keep, wide } = LEVELS[level];
+  const { sides, rings, keep, wide } = levels[level];
   const r = rng(1983, `characters/${key}`);
   // The same locks at every level: each has a number, and the far ones keep the lowest.
   const rank = locks.map(() => r.nextFloat());
@@ -77,18 +101,12 @@ export function grow(
     const face = gradient(figure(near(forms, l.root, 0.1)), ...l.root, 3e-3);
     for (let k = 0; k < rings; k++) {
       const t = k / (rings - 1);
-      // Wide soon after the root, then to a point.
-      const w = l.wide * wide * (t === 1 ? 0 : 0.6 + 1.5 * t - 1.75 * t * t);
+      const w = l.wide * wide * (t === 1 ? 0 : taper(t));
       path.push({ at: all[Math.round(t * fine)], wide: w, thick: 0.34 * w });
     }
-    const x = HAIR_PATCH[0] + (HAIR_PATCH[2] - HAIR_PATCH[0]) * 0.86 * slice[i];
-    const box: Patch = [
-      x,
-      HAIR_PATCH[1],
-      x + 0.14 * (HAIR_PATCH[2] - HAIR_PATCH[0]),
-      HAIR_PATCH[3],
-    ];
-    g.tube(path, face, sides, box, l.root, 0.45);
+    const x = patch[0] + (patch[2] - patch[0]) * 0.86 * slice[i];
+    const box: Patch = [x, patch[1], x + 0.14 * (patch[2] - patch[0]), patch[3]];
+    g.tube(path, face, sides, box, l.root, soft);
   }
   return g.mesh();
 }
@@ -209,7 +227,9 @@ function hairOf(s: Stand, level: number, under: boolean): MeshData {
       off: 0,
     });
   }
-  return grow(s, forms, locks, level, 'hair', (l) => (l.under ?? false) === under);
+  return grow(s, forms, locks, level, 'hair', {
+    some: (l) => (l.under ?? false) === under,
+  });
 }
 
 export function trollBeard(s: Stand, level: number): MeshData {

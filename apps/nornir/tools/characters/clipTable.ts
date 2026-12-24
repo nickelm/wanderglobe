@@ -67,6 +67,14 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
   'ready.focus': 'Focus_Ready',
   'block.focus': 'Focus_Block',
 
+  'ready.dual': 'Dual_Ready',
+  'attack.dual.1': 'Dual_CutRight',
+  'attack.dual.2': 'Dual_CutLeft',
+  'attack.dual.3': 'Dual_CutBoth',
+  'block.dual': 'Dual_Block',
+  'draw.dual': 'Dual_Draw',
+  'sheathe.dual': back('Dual_Draw'),
+
   'ready.twoHanded': 'TwoHanded_Ready',
   'attack.twoHanded.1': 'TwoHanded_Cut',
   'attack.twoHanded.2': 'TwoHanded_Sweep',
@@ -101,6 +109,9 @@ const TABLE: Partial<Record<ClipRole, string | ClipMapping>> = {
   'cast.blade.start': 'Sword_Cast_Enter',
   'cast.blade.loop': 'Sword_Cast_Loop',
   'cast.blade.release': 'Sword_Cast_Release',
+  'cast.dual.start': 'Dual_Cast_Enter',
+  'cast.dual.loop': 'Dual_Cast_Loop',
+  'cast.dual.release': 'Dual_Cast_Release',
   'cast.bow.start': 'Bow_Cast_Enter',
   'cast.bow.loop': 'Bow_Cast_Loop',
   'cast.bow.release': 'Bow_Cast_Release',
@@ -151,12 +162,13 @@ export function clipTable(clips: readonly DenseClip[], table: ClipTable = TABLE)
     const clip = clips.find((c) => c.name === m.clip) as Partial<MadeClip> | undefined;
     if (!clip) throw new Error(`clipTable: no clip "${m.clip}" for ${role}`);
     const { frames = 1 } = clip;
-    for (const k of ['impact', 'release'] as const) {
+    for (const k of ['impact', 'release', 'second'] as const) {
       const made = clip[k];
       if (m[k] !== undefined || made === undefined) continue;
       const t = m.reverse ? (frames - 1) / 30 - made : made;
       m[k] = Math.round(t * 1000) / 1000;
     }
+    if (clip.strikes) m.strikes = clip.strikes;
     out[role] = m;
   }
   return out;

@@ -57,6 +57,7 @@ import {
   socketedItems,
   WEAPON_CLASSES,
 } from '../src/game/items';
+import { SHAPES } from '../src/game/character/shapes';
 import type { Part, Slot } from '../src/game/items';
 import { clipRecords } from '../src/app/character/clipFile';
 import { readAllClips } from '../tools/characters/clipsRead';
@@ -83,6 +84,9 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 const MOST: readonly (readonly [RegExp, number])[] = [
   [/^skins\/body\./, 140],
   [/^skins\/troll\.masculine/, 230],
+  // A shape: the body all of them share, and what is the bear's.
+  [/^skins\/beast\.masculine/, 90],
+  [/^skins\/bear\.masculine/, 150],
   [/^skins\//, 80],
   [/^rigid\//, 70],
   [/^clips\/base/, 150],
@@ -108,6 +112,10 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   'troll.body': [7500, 2600, 900],
   'troll.hair': [5500, 1000, 200],
   'troll.garden': [2300, 900, 300],
+  'beast.body': [5200, 2000, 700],
+  'bear.head': [3900, 1250, 400],
+  'bear.coat': [7200, 1850, 300],
+  'bear.ruff': [3100, 850, 130],
 };
 /** The frames of the peoples that a part is for. */
 const framesFor = (peoples: readonly string[] | null | undefined): BodyFrame[] =>
@@ -345,6 +353,7 @@ describe('the head', () => {
 
   it('lies on one texture set: the eyes, brows, hair and beard of the packs', () => {
     expect(manifest.textures.map((t) => t.id).sort()).toEqual([
+      'beast',
       'body.feminine',
       'body.masculine',
       HEAD_SET,
@@ -406,6 +415,36 @@ describe('the head', () => {
           `${i} and ${HEAD_CELLS.indexOf(b)}`,
         ).toBe(true);
     }
+  });
+});
+
+describe('the shapes', () => {
+  it('have their meshes on their own frame, on the one set of theirs, and in files of their own', () => {
+    for (const s of SHAPES) {
+      const meshes = manifest.skinned.filter((m) => s.parts.some((p) => p.id === m.part));
+      expect(meshes.map((m) => m.part).sort()).toEqual(s.parts.map((p) => p.id).sort());
+      for (const m of meshes) {
+        expect(m.frame, m.id).toBe(s.frame);
+        expect(m.texture, m.id).toBe('beast');
+      }
+      const files = new Set(meshes.map((m) => m.file));
+      const others = manifest.skinned.filter((m) => !meshes.includes(m) && files.has(m.file));
+      const theirs = new Set(SHAPES.flatMap((x) => x.parts.map((p) => p.id)));
+      for (const m of others) expect(theirs.has(m.part), m.id).toBe(true);
+      // As much as a troll, who comes with no clothes of a person's either.
+      const sum = [0, 1, 2].map((l) => meshes.reduce((n, m) => n + m.triangles[l], 0));
+      expect(sum[0]).toBeLessThanOrEqual(19_000);
+      expect(sum[1]).toBeLessThanOrEqual(6000);
+      expect(sum[2]).toBeLessThanOrEqual(1600);
+      const bytes = [...files].reduce((n, f) => n + statSync(assetFile(manifest, f)).size, 0);
+      expect(bytes / 1024).toBeLessThan(235);
+    }
+  });
+
+  it('are no garments and no people: nothing offers them', () => {
+    const own = new Set(SHAPES.flatMap((s) => s.parts.map((p) => p.id)));
+    expect(manifest.parts.filter((p) => own.has(p.id))).toEqual([]);
+    for (const p of PEOPLES) for (const e of p.extras) expect(own.has(e.id), e.id).toBe(false);
   });
 });
 

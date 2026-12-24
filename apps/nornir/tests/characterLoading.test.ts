@@ -269,13 +269,60 @@ describe('what is fetched', () => {
     // What a foe's figure asks for beside what it wears: one file each.
     const roles = ['locomotion.idle', 'locomotion.brisk.forward', 'lying.up'] as const;
     expect(n.assets.clipKeys('masculine', roles, 'draug')).toEqual(['clips.draug/masculine']);
-    expect(n.assets.clipKeys('feminine', ['frenzy.bite', 'frenzy.roar'], 'human')).toEqual([
+    expect(n.assets.clipKeys('feminine', ['frenzy.roar'], 'human')).toEqual([
       'clips.frenzy/feminine',
     ]);
     // Neither comes with a fight, a people or what is fetched ahead.
     expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'shield')).join()).not.toMatch(
       /frenzy|draug/,
     );
+    // Nor do two weapons' with one's, nor one's with two.
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded')).join()).not.toMatch(/dual/);
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'dual')).sort()).toEqual([
+      'clips.cast/masculine',
+      'clips.dual/masculine',
+    ]);
+    // Whatever it is, one who casts with it put away does so with the empty hand.
+    for (const [weapon, other] of [
+      ['oneHanded', 'dual'],
+      ['oneHanded', 'shield'],
+      ['twoHanded', 'none'],
+      ['staff', 'none'],
+      ['bow', 'none'],
+    ] as const)
+      expect(fightRoles(weapon, other), `${weapon}, ${other}`).toContain('cast.release');
+  });
+
+  it('of a shape for who goes into one, and for nobody else', async () => {
+    const n = await net();
+    const f = figureOn(n);
+    await f.ready;
+    await quiet(n);
+    const beasts = () => [...files(n)].filter((x) => /bear|beast/.test(x)).sort();
+    expect(beasts()).toEqual([]);
+    // Ahead of the fight, and then nothing is left to be waited for.
+    fetchAhead(n.assets, appearance, equipment, { id: 'bear' });
+    await quiet(n);
+    expect(beasts()).toEqual([
+      'skins/bear.masculine.glbz',
+      'skins/beast.masculine.glbz',
+      'textures/beast.mask.webp',
+      'textures/beast.surface.webp',
+    ]);
+    const { length } = n.asked;
+    await f.setShape({ id: 'bear', fur: 'black' });
+    expect(n.asked).toHaveLength(length);
+    f.dispose();
+    // What it plays there it plays on the bear's rig, whoever goes into it.
+    const she = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance: { ...appearance, body: { ...appearance.body, frame: 'feminine' } },
+      equipment,
+    });
+    expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/feminine']);
+    void she.setShape({ id: 'bear' });
+    expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/masculine']);
+    await she.ready;
+    she.dispose();
   });
 
   it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {
@@ -448,6 +495,21 @@ describe('a file that does not come', () => {
       return f.stats.level === 0;
     });
     expect(f.stats.level).toBe(0);
+    f.dispose();
+  });
+
+  it('leaves the person where it is half a shape: no bear without its head', async () => {
+    const n = await net(/^skins\/bear\./);
+    const f = figureOn(n);
+    await f.ready;
+    f.update(DT);
+    const { triangles } = f.stats;
+    await expect(f.setShape({ id: 'bear' })).rejects.toThrow(/bear/);
+    f.update(DT);
+    expect(f.stats.triangles).toBe(triangles);
+    expect(f.bounds.height).toBe(appearance.height);
+    await f.setShape(null);
+    expect(f.waits).toBe(false);
     f.dispose();
   });
 
@@ -654,8 +716,12 @@ describe('what is kept', () => {
       expect(t.capacity).toBe(own.length);
       expect(t.bytes).toBeLessThan(one);
       for (const o of wholeOutfits(30, catalog, available)) t.hold(setsOf(o));
-      expect(t.capacity).toBeLessThanOrEqual(manifest.textures.length);
       expect(t.bytes).toBeLessThan(many);
+      // The ninth only with someone who goes into a shape.
+      const { capacity } = t;
+      t.hold(['beast']);
+      expect(t.capacity).toBe(capacity + 1);
+      expect(t.capacity).toBe(manifest.textures.length);
     }
     expect(setBytes(TEXTURE_SIZES.full)).toBeCloseTo(11.185 * MB, -4);
     expect(setBytes(TEXTURE_SIZES.touch)).toBeCloseTo(2.796 * MB, -4);

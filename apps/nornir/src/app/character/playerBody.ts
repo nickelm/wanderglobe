@@ -11,7 +11,7 @@ import { CHARACTER_TUNING } from '../../game/character/controller';
 import type { CharacterTuning } from '../../game/character/controller';
 import { bodyCapsule } from '../../game/character/appearance';
 import type { Appearance } from '../../game/character/appearance';
-import { peopleById } from '../../game/character/peoples';
+import { bodyById } from '../../game/character/shapes';
 
 /** The stature that has the camera as it was made (m): a plain man's. */
 export const STATURE = 1.75;
@@ -30,8 +30,9 @@ export interface PlayerBody {
   tuning: CharacterTuning;
 }
 
+/** Of a character, or of one in a shape (`inShape`). */
 export function playerBody(a: Appearance): PlayerBody {
-  const people = peopleById(a.people);
+  const people = bodyById(a.people);
   const { height } = a;
   const size = height / STATURE;
   const body = { height, size, eye: EYE * size };

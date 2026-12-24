@@ -266,7 +266,7 @@ describe('foe numbers: one table', () => {
     expect(FOES.rage).toMatchObject({
       below: 0.6,
       after: 10,
-      bite: 1.6,
+      rouse: 1.6,
       guard: 0.5,
       for: 12,
       speed: 1.25,
@@ -485,7 +485,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       'rovare.alv': ['oneHanded', 'none', 'leather'],
       'rovare.vatte': ['oneHanded', 'none', 'leather'],
       'rovare.troll': ['twoHanded', 'none', 'leather'],
-      barsark: ['oneHanded', 'shield', 'leather'],
+      barsark: ['oneHanded', 'oneHanded', 'leather'],
       draug: ['twoHanded', 'none', 'cloth'],
     };
     for (const k of humanoid)
@@ -506,7 +506,10 @@ describe('foe looks: a member of its people, armed by its kind', () => {
           expect(main?.weaponClass, variant).toBe(gear.weapon);
           if (gear.type !== undefined) expect(main?.type).toBe(gear.type);
           if (gear.offHand === 'none') expect(e.items.offHand).toBeUndefined();
-          else expect(itemType(e.items.offHand!.type)?.offHandClass).toBe(gear.offHand);
+          else {
+            const other = itemType(e.items.offHand!.type);
+            expect(other?.offHandClass ?? other?.weaponClass).toBe(gear.offHand);
+          }
           for (const slot of SLOTS) {
             const item = e.items[slot];
             if (!item) continue;
@@ -524,23 +527,50 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(foeGear(foeKind('draug'), peopleById('human')!)!.wear).toBe(1);
   });
 
-  it('gives the bärsärk a round shield and no other: its bite is made for that rim', () => {
+  it('gives the bärsärk two weapons, axes for the most part, a hide cloak and a bare head', () => {
     const human = peopleById('human')!;
-    const faces = (id: 'barsark' | 'rovare', people = human) => {
-      const seen = new Set<string>();
-      for (let k = 0; k < 400; k++) {
-        const { items } = foeOutfit(foeKind(id), people, stream(`rim/${k}`), k, shipped, names);
-        const { type, parts } = items.offHand!;
-        expect(type).toBe('shield');
-        // Its bare edge is 2 cm nearer the grip, and falls short of the teeth.
-        if (id === 'barsark') expect(parts.some((p) => p.startsWith('shield.rim.'))).toBe(true);
-        seen.add(parts.find((p) => p.startsWith('shield.face.'))!);
+    const count = new Map<string, number>();
+    const N = 600;
+    for (let k = 0; k < N; k++) {
+      const { items } = foeOutfit(
+        foeKind('barsark'),
+        human,
+        stream(`pair/${k}`),
+        k,
+        shipped,
+        names,
+      );
+      for (const slot of ['mainHand', 'offHand'] as const) {
+        const { type, weaponClass } = items[slot]!;
+        expect(weaponClass).toBe('oneHanded');
+        const key = `${slot} ${type}`;
+        count.set(key, (count.get(key) ?? 0) + 1);
       }
-      return [...seen].sort();
-    };
-    expect(faces('barsark')).toEqual(['shield.face.oaken', 'shield.face.planked']);
-    // The dvärgar who rob carry any.
-    expect(faces('rovare', peopleById('dvarg')!)).toHaveLength(5);
+      expect(items.head).toBeUndefined();
+      expect(items.cloak).toMatchObject({ type: 'hideCloak' });
+    }
+    const of = (key: string) => (count.get(key) ?? 0) / N;
+    expect([...count.keys()].filter((k) => !/ (axe|sword|mace)$/.test(k))).toEqual([]);
+    expect(of('mainHand axe') + of('offHand axe')).toBeGreaterThan(1.5);
+    for (const odd of ['sword', 'mace'])
+      expect(of(`mainHand ${odd}`) + of(`offHand ${odd}`), odd).toBeGreaterThan(0.08);
+  });
+
+  it('puts the hide of the bear it goes into on the bärsärk’s back', () => {
+    const human = peopleById('human')!;
+    const kind = foeKind('barsark');
+    const hides = new Set<string>();
+    for (const fur of ['brown', 'black', 'gray', 'pale']) {
+      const draw = (shape: { id: string; fur: string } | null) =>
+        foeOutfit(kind, human, stream('hide'), SEED, shipped, names, shape).items;
+      const { cloak, ...rest } = draw({ id: 'bear', fur });
+      hides.add(cloak!.materials.primary!);
+      expect(DYE_MATERIALS).toHaveProperty([cloak!.materials.primary!]);
+      // Nothing else it wears or bears is another for it.
+      const { cloak: _, ...plain } = draw(null);
+      expect(rest).toEqual(plain);
+    }
+    expect(hides.size).toBe(4);
   });
 
   it('arms the troll with a maul and dresses it, poor and rough, in what was cut its size', () => {

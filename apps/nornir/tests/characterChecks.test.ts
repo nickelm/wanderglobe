@@ -19,7 +19,7 @@ import {
   readManifest,
   weightProblems,
 } from '../tools/characters/checksFiles';
-import { heldCast, heldDepths } from '../tools/characters/checksHeld';
+import { heldCast, heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { peopleOf, wholeOutfits } from '../tools/characters/checksOutfits';
 
@@ -74,7 +74,7 @@ describe('the clips', () => {
       assets,
       PEOPLES.filter((p) => p.id === 'troll'),
     );
-    expect(blows).toHaveLength(6);
+    expect(blows).toHaveLength(9);
     // 0.02 m at the most; it was 0.3 while the foot was dragged along the ground.
     for (const b of blows) expect(b.slide, b.clip).toBeLessThan(0.04);
   });
@@ -132,7 +132,8 @@ describe('clothes', () => {
       o.key.includes('troll'),
     );
     expect(own.length).toBeGreaterThan(5);
-    const { outfits, poses } = checkClothes(assets, library, own, { most: 1, share: 1 / 8 });
+    // A fourth of the poses: an eighth is 14, and two or three hard ones among them tell nothing.
+    const { outfits, poses } = checkClothes(assets, library, own, { most: 1, share: 1 / 4 });
     expect(poses).toBeGreaterThan(60);
     // 0.0012 to 0.0036 m² of whatever lies beneath.
     for (const o of outfits) expect(o.mean, o.key).toBeLessThan(0.005);
@@ -186,6 +187,32 @@ describe('what is held', () => {
       }
     }
   }, 60_000);
+
+  it('goes into nothing with a weapon in each hand, nor do the two go through each other', async () => {
+    // Axes have the heads that catch on each other: with them everybody, the narrow frames too.
+    for (const { id, frames } of PEOPLES)
+      for (const [weapons, frame] of [
+        ...frames.map((f) => ['axes', f] as const),
+        ['swords', frames[0]] as const,
+      ]) {
+        const found = await heldFound(assets, library, people(id), weapons, frame);
+        const { depths, pairs } = found;
+        const who = `${id} ${frame}, ${weapons}`;
+        for (const r of depths) {
+          const what = `${who}, ${r.hand}, ${r.doing}: ${r.bone}`;
+          // 34 mm at the most as measured, in the thumb a troll draws past; nothing in the legs.
+          expect(r.depth, what).toBeLessThan(0.045);
+          expect(r.legs, what).toBeLessThan(0.025);
+          expect(r.long, what).toBe(0);
+        }
+        for (const p of pairs) {
+          expect(p.passes, `${who}, ${p.doing}, at ${p.passed} s`).toBe(0);
+          // A graze is a few frames; they were in each other for as long as a guard was held.
+          expect(p.stretch, `${who}, ${p.doing}`).toBeLessThan(0.06);
+        }
+        expect(pairs.length).toBeGreaterThan(10);
+      }
+  }, 120_000);
 
   it('is kept out of limbs as thick as the body, not as its skirts', () => {
     const limbs = (plan: ReturnType<CharacterAssets['wardrobe']['plan']>) =>

@@ -43,7 +43,7 @@ const SPARE = 'clips.spare';
 /**
  * The file of each clip: what any character on foot may need at once, each kind of weapon with
  * what its bearer casts, the spells of an empty hand and of a blade, what is done outside a fight,
- * the emotes, and a foe's frenzy.
+ * the emotes, and a foe's frenzy. Those of a weapon in each hand lie by themselves, `clips.dual`.
  * A people's own clips lie apart, in the same groups: `clips.troll.staff`. A foe's own lie in one
  * file, `clips.draug`: whoever meets it needs them all, and nobody else any.
  */
@@ -75,7 +75,7 @@ function groupOf(role: ClipRole): string {
       if (which === 'unarmed') return 'base';
       return which === 'shield' || which === 'focus' ? 'oneHanded' : which;
     case 'cast':
-      return which === 'staff' || which === 'bow' ? which : 'cast';
+      return which === 'staff' || which === 'bow' || which === 'dual' ? which : 'cast';
     case 'life':
     case 'sit':
     case 'ground':

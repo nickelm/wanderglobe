@@ -14,6 +14,8 @@ import type { Appearance, AvailableParts } from '../../../game/character/appeara
 import type { AnimOffHand } from '../../../game/animation';
 import { BODY_FRAMES, peopleById, peopleIdNow, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame, People } from '../../../game/character/peoples';
+import { shapeNamed, SHAPES } from '../../../game/character/shapes';
+import type { FigureShape } from '../../../game/character/shapes';
 import {
   ARMOR_WEIGHTS,
   canMake,
@@ -36,6 +38,7 @@ import type {
   Equipment,
   ItemType,
   PartCatalog,
+  Slot,
   WeaponClass,
 } from '../../../game/items';
 
@@ -128,6 +131,25 @@ export function peopleOf(text: string | null | undefined): string[] {
     .map(peopleIdNow)
     .filter((id) => peopleById(id));
   return ids.length ? ids : PEOPLES.map((p) => p.id);
+}
+
+/**
+ * The shapes of a list in the address, `bear,bear.black,none`: a coat follows its shape's id, and
+ * what is no shape leaves its place to the person. One after the other along the row, again and again.
+ */
+export function shapesOf(text: string | null | undefined): (FigureShape | null)[] {
+  return (text ?? '').split(',').map(shapeNamed);
+}
+
+/** What `shape` may be: each coat of each shape, and a shape's coats side by side. */
+export function shapeChoices(): Choice[] {
+  return SHAPES.flatMap((s) => [
+    ...s.furs.map((f) => ({
+      id: `${s.id}.${f.id}`,
+      name: `${words(s.name)}, ${f.name.toLowerCase()}`,
+    })),
+    { id: s.furs.map((f) => `${s.id}.${f.id}`).join(','), name: `${words(s.name)}, all coats` },
+  ]);
 }
 
 /** The row of people a wish asks for. */
@@ -263,11 +285,11 @@ function weaponOn(
     isClass(weapon) ? t.weaponClass === weapon : t.id === weapon,
   ).filter(makes);
   if (types.length === 0) return worn;
-  const put = (e: Equipment, type: ItemType | undefined) => {
+  const put = (e: Equipment, type: ItemType | undefined, slot?: Slot) => {
     if (!makes(type)) return e;
     const item = generateItem(
       {
-        stream: rng(SEED, `gallery/${type.id}/${at}`),
+        stream: rng(SEED, `gallery/${type.id}/${at}${slot ? '/second' : ''}`),
         level: 25 + 7 * at,
         type: type.id,
         style: deriveStyle(SEED, `gallery/arms/${at}`),
@@ -277,13 +299,13 @@ function weaponOn(
       phonemeNameSource(SEED, 'gallery'),
     );
     if (!item) return e;
-    const on = equip(e, item, { people, catalog: stock.catalog });
+    const on = equip(e, item, { slot, people, catalog: stock.catalog });
     return on.ok ? on.equipment : e;
   };
-  const type = types[at % types.length];
   const items = { ...worn.items };
   delete items.mainHand;
   delete items.offHand;
+  const type = types[at % types.length];
   const armed = put({ ...worn, items }, type);
   if (type.weaponClass === 'bow')
     return put(
@@ -292,6 +314,9 @@ function weaponOn(
     );
   // Every other one-handed fighter carries a shield, where nothing else is asked for.
   const beside = offHand ?? (at % 2 === 0 ? 'shield' : 'none');
+  // Of two weapons the other hand's is the next kind along.
+  if (type.weaponClass === 'oneHanded' && beside === 'dual')
+    return put(armed, types[(at + 1) % types.length], 'offHand');
   if (type.weaponClass === 'oneHanded' && beside !== 'none')
     return put(
       armed,

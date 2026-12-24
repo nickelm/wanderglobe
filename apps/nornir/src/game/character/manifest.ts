@@ -122,8 +122,6 @@ export interface ClipRecord {
   speed?: { x: number; z: number };
   /** Both hands hold one haft (`ClipSource.haft`). */
   haft?: boolean;
-  /** The left hand holds something to the mouth (`ClipSource.mouth`). */
-  mouth?: boolean;
   source: AssetSource;
 }
 

@@ -40,6 +40,7 @@ import {
 import type { Appearance } from '../../src/game/character/appearance';
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
+import type { FigureShape } from '../../src/game/character/shapes';
 import {
   defaultStart,
   deriveStyle,
@@ -93,6 +94,8 @@ export interface Cast {
   key?: string;
   /** What of its looks is not drawn but given. */
   look?: Partial<Appearance>;
+  /** The shape it is in. */
+  shape?: FigureShape;
   /** The people's plain member in these starting clothes instead. */
   start?: { set: string; arms: string; dyes?: Partial<StartingDyes> };
 }

@@ -51,7 +51,6 @@ export function readClips(glb: Glb, records: readonly ClipRecord[]): ClipFile {
         loop: fact.loop,
         speed: fact.speed,
         haft: fact.haft,
-        mouth: fact.mouth,
         tracks,
       },
     ];
