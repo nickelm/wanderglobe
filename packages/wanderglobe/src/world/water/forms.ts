@@ -3,7 +3,7 @@
  * ridges of rock debris. A form only raises the ground, before the valleys are cut, and is one
  * record of the tile kernel's water block (`tileWater.ts`), of the length of a reach's.
  */
-import type { Vec3d } from '../../core/vec3d';
+import { Vec3d } from '../../core/vec3d';
 
 /** Values of a record's `kind` word from here on are forms. */
 export const FORM_STRIP = 3;
@@ -35,6 +35,12 @@ export interface Fan {
 }
 
 export type WaterForm = Strip | Fan;
+
+/** A form that came from a worker as plain data, its points vectors again. */
+export function formOf<F extends WaterForm>(f: F): F {
+  const { a, b } = f;
+  return { ...f, a: new Vec3d(a.x, a.y, a.z), b: new Vec3d(b.x, b.y, b.z) };
+}
 
 /** How far a fan's fall has come at the share `x` of its radius: steeper at the apex. */
 export function fanFall(x: number): number {

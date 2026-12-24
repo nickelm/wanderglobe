@@ -13,8 +13,9 @@ import type { BuiltDam } from './dams';
 import type { DrawnGround } from './drawnGround';
 import type { TileWater } from './tileWater';
 import { WATER_VERSION } from './types';
-import { waterIndexOf } from './waterIndex';
-import type { WaterIndex, WaterIndexOptions } from './waterIndex';
+import type { WaterPlanInput } from './plan';
+import { WaterIndex, waterIndexOf, waterInputOf } from './waterIndex';
+import type { FinishedWater, WaterIndexOptions } from './waterIndex';
 
 export interface WorldRivers {
   index: RiverIndex;
@@ -71,6 +72,11 @@ export interface RiverTerrainOptions extends Omit<WaterIndexOptions, 'drawn'> {
   /** The drawn ground, where a tool has kept it from an earlier run. */
   kept?: () => DrawnGround | null;
   keep?: (g: DrawnGround) => void;
+  /**
+   * Makes the plan on another thread (`planInWorker` in `workers/`, which this layer does not
+   * know); null, or without it, the plan is made here, in one call of many seconds.
+   */
+  elsewhere?: (input: WaterPlanInput, options: WaterIndexOptions) => Promise<FinishedWater | null>;
 }
 
 /** The rivers and the tile synthesizer `make` builds with them. */
@@ -80,7 +86,7 @@ export async function riverTerrain(
   make: (index: RiverIndex, water: 'planned' | undefined) => TileSynthesizer,
   options: RiverTerrainOptions = {},
 ): Promise<RiverTerrain> {
-  const { planned = true, kept, keep, ...rest } = options;
+  const { planned = true, kept, keep, elsewhere, ...rest } = options;
   if (!planned) {
     const rivers = worldRivers(global, params, false);
     return { ...rivers, water: null, synth: make(rivers.index, undefined), drawn: null };
@@ -102,7 +108,10 @@ export async function riverTerrain(
     drawn = await drawnGround(synth, global.height, global.n);
     keep?.(drawn);
   }
-  const water = waterIndexOf(global, params, { ...rest, drawn });
+  const wanted = { ...rest, drawn };
+  const input = waterInputOf(global, params, wanted);
+  const made = (await elsewhere?.(input, wanted)) ?? undefined;
+  const water = new WaterIndex(input, wanted, made);
   synth.plan(water, water.tiles);
   const version = waterVersion(rest.dams);
   return { index: water, tiles: water.tiles, version, water, synth, drawn };

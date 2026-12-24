@@ -23,6 +23,7 @@
 import type { ValleyAxis } from './axis';
 import { hash3, noise1 } from './hash';
 import { smoothstep } from './hydraulics';
+import { hypot3 } from './hypot';
 import type { PlanPoint } from './planform';
 
 export interface MeanderContext {
@@ -183,7 +184,7 @@ class Plane {
     at: readonly number[],
     private readonly radius: number,
   ) {
-    const l = Math.hypot(at[0]!, at[1]!, at[2]!);
+    const l = hypot3(at[0]!, at[1]!, at[2]!);
     const c: [number, number, number] = [at[0]! / l, at[1]! / l, at[2]! / l];
     // East is the pole × up, or any direction at a pole.
     const el = Math.hypot(c[2], c[0]);
@@ -212,7 +213,7 @@ class Plane {
     const x0 = w * c[0] + k * (x * e[0] + y * n[0]);
     const y0 = w * c[1] + k * (x * e[1] + y * n[1]);
     const z0 = w * c[2] + k * (x * e[2] + y * n[2]);
-    const l = Math.hypot(x0, y0, z0);
+    const l = hypot3(x0, y0, z0);
     return [x0 / l, y0 / l, z0 / l];
   }
 }
@@ -694,6 +695,9 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
   }
   const { s, kept } = ALONG;
   let count = 0;
+  // The points before this one are in the search, those cut off left out: a point goes in once a
+  // whole loop lies between it and the river's head, for until then it is no neck's other side.
+  let known = 0;
   s[0] = 0;
   const cuts: Cut[] = [];
   for (let i = 0; i < n; i++) {
@@ -706,7 +710,10 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
     const k = Math.min(b.n - 1, (a[i]! + 0.5) | 0);
     if (b.rate[k]! > 0) {
       const w = b.width[k]!;
-      const j = near.find(x, y, x[i]!, y[i]!, t.neck * w, s, s[i]! - t.minLoop * w);
+      const limit = s[i]! - t.minLoop * w;
+      for (; known < i && (s[known]! < limit || s[known] === Infinity); known++)
+        if (s[known]! < limit) near.add(known, x[known]!, y[known]!);
+      const j = near.find(x, y, x[i]!, y[i]!, t.neck * w, s, limit);
       if (j >= 0) {
         const loop = [i];
         while (kept[count - 1]! !== j) {
@@ -721,7 +728,6 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
         s[i] = s[j]! + Math.sqrt((x[i]! - x[j]!) ** 2 + (y[i]! - y[j]!) ** 2);
       }
     }
-    near.add(i, x[i]!, y[i]!);
     kept[count++] = i;
   }
   return cuts;
@@ -1067,7 +1073,7 @@ export function riverRooms(
       let tx = b[0]! - a[0]!;
       let ty = b[1]! - a[1]!;
       let tz = b[2]! - a[2]!;
-      const tl = Math.hypot(tx, ty, tz) || 1;
+      const tl = hypot3(tx, ty, tz) || 1;
       tx /= tl;
       ty /= tl;
       tz /= tl;

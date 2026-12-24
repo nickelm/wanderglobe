@@ -12,14 +12,22 @@ import type { GlobalWorld } from '../globalPipeline';
 import type { PlanetParams } from '../params';
 import type { BuiltDam } from './dams';
 import type { DrawnGround } from './drawnGround';
-import { planWater } from './plan';
-import type { WaterPlan, WaterPlanInput } from './plan';
+import { Coast } from './coast';
+import { planGround } from './drawnGround';
 import type { WaterFeature } from './features';
+import { keptFields } from './fields';
+import { formOf } from './forms';
+import { PLAN_SHARE, planWater } from './plan';
+import type { WaterPlan, WaterPlanInput } from './plan';
+import { SegmentPool } from './pool';
 import { lakePlaces, oxbowPlaces, poolPlaces } from './places';
 import { WaterPools } from './pools';
-import type { KeepOut } from './poolSites';
+import { PoolSiter } from './poolSites';
+import type { KeepOut, PoolSites } from './poolSites';
 import { segmentDistance, SegmentBins } from './segmentBins';
+import type { BinTables } from './segmentBins';
 import { STREAM_TUNING, StreamNetwork } from './streams';
+import type { StreamState } from './streams';
 import { TileWater } from './tileWater';
 import { EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 
@@ -90,6 +98,44 @@ export interface WaterIndexOptions {
   drawn?: DrawnGround | null;
   /** Dams the world's peoples have built (`dams.ts`). */
   dams?: readonly BuiltDam[];
+  /** Called as each stage of the plan is done, with the share of the work behind it (0 to 1). */
+  onStage?: (stage: string, share: number) => void;
+}
+
+/**
+ * A water index as plain data, which a worker makes and hands over (`workers/water.worker.ts`):
+ * everything that takes time to work out. `new WaterIndex(input, options, finished)` makes the
+ * index from it, equal in every value to the one it was taken from.
+ */
+export interface FinishedWater {
+  plan: Omit<WaterPlan, 'pool' | 'coast'> & { tide: Float32Array };
+  /** The segments' two records (`pool.ts`), with room for the first streams. */
+  count: number;
+  data: Float64Array<ArrayBuffer>;
+  extra: Float32Array<ArrayBuffer>;
+  bins: BinTables;
+  streams: StreamState | null;
+  pools: PoolSites | null;
+  places: readonly WaterFeature[];
+}
+
+/** The arrays of a finished index, to hand over without a copy. */
+export function finishedBuffers(f: FinishedWater): ArrayBuffer[] {
+  const { plan, streams } = f;
+  const views = [
+    f.data,
+    f.extra,
+    ...Object.values(f.bins),
+    plan.lines,
+    plan.oxbows,
+    plan.arms,
+    plan.phases,
+    plan.tide,
+    ...Object.values(plan.fields),
+    ...Object.values(plan.reaches),
+    ...(streams ? Object.values(streams) : []),
+  ].filter((v): v is ArrayBufferView<ArrayBuffer> => ArrayBuffer.isView(v));
+  return [...new Set(views.map((v) => v.buffer))];
 }
 
 export class WaterIndex extends RiverIndex {
@@ -107,8 +153,11 @@ export class WaterIndex extends RiverIndex {
   readonly places: readonly WaterFeature[];
   private readonly bins: SegmentBins;
 
-  constructor(input: WaterPlanInput, options: WaterIndexOptions = {}) {
-    const plan = planWater(input);
+  /** `made`: what an index of the same input and options handed over (`finished`). */
+  constructor(input: WaterPlanInput, options: WaterIndexOptions = {}, made?: FinishedWater) {
+    const fresh = made ? null : planWater(input, options.onStage);
+    // Only making the plan takes the order of the cells and their catchments: they are let go.
+    const plan = fresh ? { ...fresh, fields: keptFields(fresh.fields) } : planOf(input, made!);
     const segments = plan.pool.view();
     super(input.rivers, {
       height: input.height,
@@ -121,46 +170,105 @@ export class WaterIndex extends RiverIndex {
       },
     });
     this.plan = plan;
-    const t0 = performance.now();
-    this.bins = new SegmentBins(segments, input.radius);
-    const t1 = performance.now();
-    const streams =
-      options.streams === false
-        ? null
-        : new StreamNetwork(input, plan.fields, plan.pool, this.bins, plan.salt);
+    let t0 = performance.now();
+    const lap = (stage: string) => {
+      const now = performance.now();
+      if (fresh) plan.timings.push({ stage, ms: now - t0 });
+      t0 = now;
+    };
+    const { pool, salt } = plan;
+    this.bins = new SegmentBins(segments, input.radius, made?.bins);
+    lap('bins');
+    let streams: StreamNetwork | null = null;
+    if (made?.streams)
+      streams = new StreamNetwork(input, plan.fields, pool, this.bins, salt, made.streams);
+    else if (fresh && options.streams !== false)
+      streams = new StreamNetwork(input, fresh.fields, pool, this.bins, salt);
     this.source = new WaterSource(plan, this.bins, streams);
     this.tiles = new TileWater(plan, streams, input.radius);
-    const t2 = performance.now();
-    this.pools =
-      options.pools === false
-        ? null
-        : new WaterPools(
-            input,
-            plan.fields,
-            plan.pool,
-            this.bins,
-            streams,
-            options.settlements ?? [],
-            plan.salt,
-          );
+    lap('stream nodes');
+    if (fresh) options.onStage?.('stream nodes', PLAN_SHARE.nodes);
+    let sited: PoolSites | null = made?.pools ?? null;
+    if (fresh && options.pools !== false)
+      sited = new PoolSiter(
+        input,
+        fresh.fields,
+        pool,
+        this.bins,
+        streams,
+        options.settlements ?? [],
+        salt,
+      );
+    streams?.settle();
+    this.pools = sited && new WaterPools(input, sited, salt);
     this.pools?.useReaches((k) => this.tiles.records(k));
     this.tiles.pools = this.pools;
-    const t3 = performance.now();
-    this.places = [
+    lap('pools');
+    this.places = made?.places ?? [
       ...plan.features,
       ...lakePlaces(input, plan.fields.ice),
       ...oxbowPlaces(plan, input.radius),
       ...poolPlaces(this.pools?.features ?? []),
     ];
-    plan.timings.push({ stage: 'bins', ms: t1 - t0 });
-    plan.timings.push({ stage: 'stream nodes', ms: t2 - t1 });
-    plan.timings.push({ stage: 'pools', ms: t3 - t2 });
-    plan.timings.push({ stage: 'places', ms: performance.now() - t3 });
+    lap('places');
+  }
+
+  /** The index as plain data for another thread; to be taken before the first stream is built. */
+  finished(): FinishedWater {
+    const { pool, coast, ...plan } = this.plan;
+    const { streams } = this.source;
+    return {
+      plan: { ...plan, tide: coast.tide },
+      count: pool.all.count,
+      data: pool.all.data as Float64Array<ArrayBuffer>,
+      extra: pool.extra,
+      bins: this.bins.tables,
+      streams: streams && streams.state(),
+      pools: this.pools && { sites: this.pools.sites, volcanicKm2: this.pools.volcanicKm2 },
+      places: this.places,
+    };
   }
 
   override forTile(k: TileKey, marginM: number, _radius: number): number[] {
     return this.bins.near(k, marginM);
   }
+}
+
+/** The plan of a handed-over index, over the main thread's own input. */
+function planOf(input: WaterPlanInput, made: FinishedWater): WaterPlan {
+  const { tide, ...plan } = made.plan;
+  const ground = planGround(input.height, input.n, input.drawn);
+  return {
+    ...plan,
+    pool: new SegmentPool(0, made),
+    forms: plan.forms.map(formOf),
+    coast: new Coast(input.height, input.n, input.radius, input.seed, ground, tide),
+  };
+}
+
+/** What a water plan reads of a finished world. */
+export function waterInputOf(
+  global: GlobalWorld,
+  params: Pick<PlanetParams, 'seed' | 'radius'>,
+  options: WaterIndexOptions = {},
+): WaterPlanInput {
+  const f = global.finish;
+  return {
+    seed: params.seed,
+    n: global.n,
+    radius: params.radius,
+    height: global.height,
+    rivers: f.rivers,
+    drainage: f.drainage,
+    biome: f.biome,
+    treeline: f.treeline,
+    lithology: f.lithology,
+    province: f.province,
+    uplift: global.uplift,
+    geology: global.geology,
+    drawn: options.drawn,
+    dams: options.dams,
+  };
 }
 
 /** The water index of a finished world. */
@@ -169,25 +277,5 @@ export function waterIndexOf(
   params: Pick<PlanetParams, 'seed' | 'radius'>,
   options: WaterIndexOptions = {},
 ): WaterIndex {
-  const f = global.finish;
-  return new WaterIndex(
-    {
-      seed: params.seed,
-      n: global.n,
-      radius: params.radius,
-      height: global.height,
-      rivers: f.rivers,
-      drainage: f.drainage,
-      biome: f.biome,
-      treeline: f.treeline,
-      lithology: f.lithology,
-      province: f.province,
-      uplift: global.uplift,
-      geology: global.geology,
-      channels: f.channels,
-      drawn: options.drawn,
-      dams: options.dams,
-    },
-    options,
-  );
+  return new WaterIndex(waterInputOf(global, params, options), options);
 }

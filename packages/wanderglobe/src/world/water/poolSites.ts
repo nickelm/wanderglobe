@@ -221,7 +221,13 @@ function offset(
     .normalize();
 }
 
-export class PoolSiter {
+/** The world's sites, and the volcanic ground (km²) their number is taken from. */
+export interface PoolSites {
+  readonly sites: readonly PoolSite[];
+  readonly volcanicKm2: number;
+}
+
+export class PoolSiter implements PoolSites {
   readonly sites: PoolSite[] = [];
   /** Volcanic ground (km²) the counts are taken from. */
   volcanicKm2 = 0;

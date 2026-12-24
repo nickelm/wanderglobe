@@ -8,6 +8,7 @@
  */
 import type { Vec3d } from '../../core/vec3d';
 import { Vec3d as Vec } from '../../core/vec3d';
+import { hypot3 } from './hypot';
 import { gap } from './planform';
 import type { PlanPoint } from './planform';
 
@@ -63,7 +64,7 @@ export function fitAxis(
     const a = line[i - 1]!;
     const b = line[i]!;
     const q = a.map((v, j) => v + (b[j]! - v) * f);
-    const l = Math.hypot(q[0]!, q[1]!, q[2]!);
+    const l = hypot3(q[0]!, q[1]!, q[2]!);
     q[0]! /= l;
     q[1]! /= l;
     q[2]! /= l;
@@ -181,7 +182,7 @@ function lay(
       q[0]! += o * normal[k]!.x;
       q[1]! += o * normal[k]!.y;
       q[2]! += o * normal[k]!.z;
-      const l = Math.hypot(q[0]!, q[1]!, q[2]!);
+      const l = hypot3(q[0]!, q[1]!, q[2]!);
       q[0]! /= l;
       q[1]! /= l;
       q[2]! /= l;

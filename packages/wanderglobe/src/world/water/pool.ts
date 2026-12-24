@@ -18,8 +18,18 @@ export class SegmentPool {
   /** Views of the first segments that must follow the pool's growth. */
   private readonly views: RiverSegments[] = [];
 
-  constructor(capacity = 4096) {
-    this.reserve(capacity);
+  /** `held`: the records of `held.count` segments written before, taken over without a copy. */
+  constructor(
+    capacity = 4096,
+    held?: { count: number; data: Float64Array<ArrayBuffer>; extra: Float32Array<ArrayBuffer> },
+  ) {
+    if (!held) {
+      this.reserve(capacity);
+      return;
+    }
+    this.all.count = held.count;
+    this.all.data = held.data;
+    this.extra = held.extra;
   }
 
   private reserve(count: number): void {
@@ -39,11 +49,6 @@ export class SegmentPool {
       this.reserve(Math.max(1024, Math.ceil(id * 1.4)));
     this.all.count = id + 1;
     return id;
-  }
-
-  /** Drops the spare capacity, plus room for `spare` more segments. */
-  trim(spare = 0): void {
-    this.reserve(this.all.count + spare);
   }
 
   /** The segments written so far as a `RiverSegments` of fixed count over the same storage. */
