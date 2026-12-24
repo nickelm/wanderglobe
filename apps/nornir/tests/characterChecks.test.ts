@@ -84,7 +84,8 @@ describe('the clips', () => {
       assets,
       PEOPLES.filter((p) => p.id !== 'troll'),
     );
-    expect(blows).toHaveLength(24);
+    // Four peoples, three sets of three blows.
+    expect(blows).toHaveLength(36);
     // 0.044 m at the most; an alv's was 0.21 in `Staff_Thrust` while the foot stayed low.
     for (const b of blows) expect(b.slide, `${b.people}, ${b.clip}`).toBeLessThan(0.06);
   });
