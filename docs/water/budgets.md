@@ -71,3 +71,7 @@ Once per world, in `planWater` and the index over it, by the clock, through Vite
 | **All**                       | **18.3 s** |
 
 The budget is 30 s on this machine. Bundled for the browser the same code takes 8 to 12 s of one core in Node, and 14 to 16 s in a Chromium worker while three other programs ran. It runs in a worker (D-1010): the page's own thread gives it 0.1 to 0.3 s to copy the request and about 30 ms to take the plan over. The bare ground the plan reads (`drawnGround`) comes on top and depends on the GPU: 40 s on the software GPU, unmeasured on a real one.
+
+**Memory** (seed 1983, 2026-12-24). The page keeps 164 MB for the plan (458,732 segments with their records, bins and stream nodes), 26 MB for the bare ground and 13 MB for the drawn rivers' tables, whose making leaves 66 MB for the collector. The tables number their tiles as the roads' do (WP-2.153). The worker's own memory goes with it when the plan is done. No phone has run it; `?water=0` opens a world without the plan.
+
+**Shaders in Safari** (WP-2.153). With the planned water the ground's fragment stage holds 3,908 bytes of private variables and 3,820 of its own, of 8,192 each; it held 3,828 and 3,732 before. The water surface's (`?waterSurface=1`) holds 996 and 116.
