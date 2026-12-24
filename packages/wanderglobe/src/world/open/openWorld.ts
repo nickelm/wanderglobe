@@ -23,6 +23,7 @@ import {
   TileSynthesizer,
   tileSettlements,
 } from '../gpu/tileSynth';
+import { prepareExact, releaseExact } from '../gpu/exact/exactKernel';
 import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
 import type { RiverIndex } from '../riverIndex';
 import type { BuiltDam } from '../water/dams';
@@ -30,6 +31,7 @@ import { damWalls } from '../water/damWalls';
 import type { WaterIndex } from '../water/waterIndex';
 import type { WaterFeature } from '../water/features';
 import { waterOnGraph } from '../water/onGraph';
+import { riverFingerprint } from '../water/fingerprint';
 import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import { zoneSettlements } from '../zones';
@@ -43,9 +45,10 @@ import {
   formatTimingReport,
   globalPhase,
   mainThreadPhase,
+  riverLine,
   timingReport,
 } from '../timingReport';
-import type { TimingPhase } from '../timingReport';
+import type { RiverMark, TimingPhase } from '../timingReport';
 import type { StageTiming, World } from '../pipeline';
 import type { GraphWorld } from '../worldBuild';
 import {
@@ -178,6 +181,8 @@ export interface OpenedWorld {
   global: GlobalWorld;
   /** The river index over the global pass's rivers. */
   riverIndex: RiverIndex;
+  /** The water plan's fingerprint, to compare with another machine's; null without a plan. */
+  rivers: RiverMark | null;
   /** The water plan behind it, whose small streams are built as tiles ask for them; null without one. */
   water: WaterIndex | null;
   /** The tile synthesizer of the world (GPU). */
@@ -301,6 +306,7 @@ type Terrain = {
   wonders: SitedWonder[];
   /** The water plan whose streams the build lets go between its batches; null without one. */
   plan: WaterIndex | null;
+  mark: RiverMark | null;
 };
 
 /**
@@ -411,8 +417,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       : [];
   /** The berms of the last edits built (`?berms=1`), for the checks. */
   let lastBerms: readonly BermEdit[] | null = null;
-  const recordTimings = (title: string, phases: TimingPhase[]) => {
-    const text = formatTimingReport(timingReport(phases));
+  const recordTimings = (title: string, { mark }: Terrain, phases: TimingPhase[]) => {
+    const text = (mark ? `${riverLine(mark)}\n` : '') + formatTimingReport(timingReport(phases));
     options.onTimings?.({ title, text });
     console.info(`${title}\n${text}`);
   };
@@ -464,13 +470,24 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
         tuning: tileTuningOff(sw.tileOff),
       });
+    let print: string | null = null;
     const rivers = await riverTerrain(global, params, make, {
       planned: sw.water,
       settlements,
       dams: options.dams,
-      elsewhere: (input, wanted) => planInWorker(input, wanted, cancelled),
+      elsewhere: (input, wanted) =>
+        planInWorker(input, wanted, cancelled, (p) => {
+          print = p;
+        }),
       onStage: planning,
     });
+    const mark: RiverMark | null = rivers.water && {
+      print: print ?? riverFingerprint(rivers.water),
+      generator: GENERATOR_VERSION,
+      gridN: global.n,
+      kernels: await prepareExact(gpu),
+    };
+    if (mark) console.info(riverLine(mark));
     waterOnGraph(gw.graph, rivers.water, tectonic.maps.discharge);
     return {
       riverIndex: rivers.index,
@@ -479,6 +496,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       synth: rivers.synth,
       wonders,
       plan: rivers.water,
+      mark,
     };
   };
   /**
@@ -834,6 +852,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     graphWorld,
     global,
     riverIndex: terrain.riverIndex,
+    rivers: terrain.mark,
     water: terrain.plan,
     synth: terrain.synth,
     wonders: terrain.wonders,
@@ -887,12 +906,13 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     const graphWorld = stored.map;
     options.onBegin?.(label, ['Stored world', 'Roads', 'Tunnel seams']);
     timed('show the coarse world', () => options.onCoarse?.(stored.tectonic));
-    const restored = timed('restore the global maps', () =>
+    const restored = await timedWait('restore the global maps', () =>
       restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
     );
     const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
       terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0)),
     );
+    releaseExact(gpu);
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
     const current =
@@ -953,7 +973,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     const wall = performance.now() - t0;
     options.onDone?.({ fromCache: true, ms: wall });
     const aligned = [...(current ? [] : alignmentPhase(alignments)), ...seamPhase()];
-    recordTimings(`${label}: loaded from the cache in ${(wall / 1000).toFixed(1)} s`, [
+    recordTimings(`${label}: loaded from the cache in ${(wall / 1000).toFixed(1)} s`, terrain, [
       mainThreadPhase('Loading on the main thread', laps, wall, aligned),
       ...aligned,
     ]);
@@ -998,6 +1018,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (!cancelled()) phaseDone(1, `${global.finish.rivers.count} rivers`);
   const peaks0 = performance.now();
   await peaksOnTiles(map.graph, terrain.synth, params.radius);
+  releaseExact(gpu);
   laps.push({
     stage: `named peaks on the tiles (${relief.peaks.length})`,
     ms: performance.now() - peaks0,
@@ -1083,7 +1104,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     ...alignmentPhase(alignments),
     ...seamPhase(),
   ];
-  recordTimings(`${label}: generated in ${(wall / 1000).toFixed(1)} s`, [
+  recordTimings(`${label}: generated in ${(wall / 1000).toFixed(1)} s`, terrain, [
     ...phases,
     mainThreadPhase('Main thread between the phases', laps, wall, phases),
   ]);

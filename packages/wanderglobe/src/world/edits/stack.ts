@@ -60,6 +60,7 @@
  * at runtime solves, classifies or orders. Only land is edited: a height at or below the sea
  * is returned unchanged.
  */
+import * as exact from '../../core/exact';
 import {
   childTiles,
   neighborTile,
@@ -285,7 +286,7 @@ export const DETAIL = { cutoff: 20, edge: 2 };
 
 /** An octave of wavelength `lambda` (m)'s share of the high band at `cutoff` (m). */
 export function highBandWeight(lambda: number, cutoff = DETAIL.cutoff): number {
-  return 1 - 2 ** -((cutoff / lambda) * (cutoff / lambda));
+  return 1 - exact.pow(2, -((cutoff / lambda) * (cutoff / lambda)));
 }
 
 /**
@@ -537,14 +538,14 @@ export function tileCap(k: TileKey): { c: Vec3d; angle: number } {
     tileSampleDirection(k, sx, sy, corner);
     capCos = Math.min(capCos, c.dot(corner));
   }
-  return { c, angle: Math.acos(Math.min(1, capCos)) };
+  return { c, angle: exact.acos(Math.min(1, capCos)) };
 }
 
 /** The (along, across) frame at `center` turned to `heading` (radians clockwise from north). */
 export function headingFrame(center: Readonly<Vec3d>, heading: number): { u: Vec3d; v: Vec3d } {
   const { east, north } = localFrame(center);
-  const s = Math.sin(heading);
-  const k = Math.cos(heading);
+  const s = exact.sin(heading);
+  const k = exact.cos(heading);
   return {
     u: east.clone().scale(s).addScaled(north, k),
     v: east.clone().scale(k).addScaled(north, -s),
@@ -784,7 +785,7 @@ export class EditStack {
       shape[0] = f.cornerRadius;
       bound = 0;
       for (let i = 0; i < f.ring.length; i += 2)
-        bound = Math.max(bound, Math.hypot(f.ring[i]!, f.ring[i + 1]!));
+        bound = Math.max(bound, exact.hypot(f.ring[i]!, f.ring[i + 1]!));
       bound += f.cornerRadius;
     } else if (f.kind === 'disc') {
       center = new Vec3d(f.center.x, f.center.y, f.center.z);
@@ -986,7 +987,7 @@ export class EditStack {
           const key = tileKeyString(k);
           let cap = capOf.get(key);
           if (!cap) capOf.set(key, (cap = tileCap(k)));
-          const between = Math.acos(Math.min(1, cap.c.dot(d)));
+          const between = exact.acos(Math.min(1, cap.c.dot(d)));
           if (between > cap.angle + angle) continue;
           let list = lists.get(key);
           if (!list) lists.set(key, (list = []));
@@ -1035,7 +1036,7 @@ export class EditStack {
       const o = p * 4;
       const dot =
         c.x * this.pieceCap[o]! + c.y * this.pieceCap[o + 1]! + c.z * this.pieceCap[o + 2]!;
-      if (Math.acos(Math.min(1, dot)) <= angle + this.pieceCap[o + 3]!) out.push(p);
+      if (exact.acos(Math.min(1, dot)) <= angle + this.pieceCap[o + 3]!) out.push(p);
     }
     return out.length === list.length ? list : Int32Array.from(out);
   }
@@ -1446,7 +1447,7 @@ export class EditStack {
       const ux = seg[o + 3]! - seg[o]!;
       const uy = seg[o + 4]! - seg[o + 1]!;
       const uz = seg[o + 5]! - seg[o + 2]!;
-      const len = Math.hypot(ux, uy, uz);
+      const len = exact.hypot(ux, uy, uz);
       if (!(len > 0)) continue;
       for (const [free, at, sign, hw] of [
         [free0, 0, -1, 8],
@@ -1457,7 +1458,7 @@ export class EditStack {
         const py = dir.y - seg[o + at + 1]!;
         const pz = dir.z - seg[o + at + 2]!;
         const over = ((sign * (px * ux + py * uy + pz * uz)) / len) * R;
-        const dist = Math.hypot(px, py, pz) * R;
+        const dist = exact.hypot(px, py, pz) * R;
         hold *=
           1 -
           smoothstep(fade - run, fade, over) *
@@ -1485,14 +1486,14 @@ export class EditStack {
     if (fp === FOOTPRINT_CODE.polygon) {
       sd = polygonDistance(ops, g + OP_GEOMETRY, ops[o + 3]!, x, y) - ops[g + 9]!;
     } else if (fp === FOOTPRINT_CODE.disc) {
-      r = Math.hypot(x, y);
+      r = exact.hypot(x, y);
       const bore = r > 1e-9 ? Math.max(0, x / r) : 0;
       keep = bore * bore;
       sd = r - (ops[g + 9]! + (ops[g + 10]! - ops[g + 9]!) * keep);
     } else {
       const len = ops[g + 9]!;
       const t = Math.min(len, Math.max(0, x));
-      sd = Math.hypot(x - t, y) - ops[g + 10]!;
+      sd = exact.hypot(x - t, y) - ops[g + 10]!;
     }
     const weight = falloff(ops, o, sd);
     if (weight <= 0) return NONE;
@@ -1514,7 +1515,7 @@ export class EditStack {
       default: {
         // The cone: about the disc's center, along its axis.
         if (fp !== FOOTPRINT_CODE.disc) {
-          r = Math.hypot(x, y);
+          r = exact.hypot(x, y);
           const bore = r > 1e-9 ? Math.max(0, x / r) : 0;
           keep = bore * bore;
         }
@@ -1638,7 +1639,7 @@ export function splineNear(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R
   const len2 = bx * bx + by * by + bz * bz;
   const raw = len2 > 1e-30 ? (px * bx + py * by + pz * bz) / len2 : 0;
   const t = Math.min(1, Math.max(0, raw));
-  const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * R;
+  const d = exact.hypot(px - t * bx, py - t * by, pz - t * bz) * R;
   const len = Math.sqrt(len2) * R;
   let z = seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t;
   let st = seg[o + 10]! + (seg[o + 11]! - seg[o + 10]!) * t;
@@ -1682,7 +1683,7 @@ function segmentSd(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R: number
   const len2 = bx * bx + by * by + bz * bz;
   const raw = len2 > 1e-30 ? (px * bx + py * by + pz * bz) / len2 : 0;
   const t = Math.min(1, Math.max(0, raw));
-  const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * R;
+  const d = exact.hypot(px - t * bx, py - t * by, pz - t * bz) * R;
   return d - (seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t);
 }
 
@@ -1710,7 +1711,7 @@ function gate(
     (widen >= 0
       ? widen
       : MEDIAL.gateShare *
-        Math.hypot(dir.x - seg[o + at]!, dir.y - seg[o + at + 1]!, dir.z - seg[o + at + 2]!) *
+        exact.hypot(dir.x - seg[o + at]!, dir.y - seg[o + at + 1]!, dir.z - seg[o + at + 2]!) *
         R);
   let w = 1;
   // At b: the next segment takes the vertex.
@@ -1752,7 +1753,7 @@ function polygonDistance(
     const wy = y - yj;
     const l2 = ex * ex + ey * ey;
     const t = l2 > 0 ? Math.min(1, Math.max(0, (wx * ex + wy * ey) / l2)) : 0;
-    best = Math.min(best, Math.hypot(wx - t * ex, wy - t * ey));
+    best = Math.min(best, exact.hypot(wx - t * ex, wy - t * ey));
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside ? -best : best;

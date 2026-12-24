@@ -12,6 +12,7 @@
  *   (byte 2) and the block's district (byte 3). The terrain shader reads it bilinearly
  *   for crisp street edges (per-chunk feature distance field).
  */
+import * as exact from '../../core/exact';
 import { pointInPoly, segDist, SpatialHash } from './geom';
 import { Ground, STREET_HALF_WIDTH } from './types';
 import type { CandidatePlace, Landmark, Pad, SettlementPlan, Style, Tier, TownWall } from './types';
@@ -136,7 +137,7 @@ export function builtMask(
   // Every building's footprint too: slabs in a microdistrict's parkland, a stadium in a park.
   const bd = p.buildings;
   for (let b = 0; b + BUILDING_FIELDS <= bd.length; b += BUILDING_FIELDS) {
-    const r = Math.hypot(bd[b + 3]!, bd[b + 4]!);
+    const r = exact.hypot(bd[b + 3]!, bd[b + 4]!);
     for (let j = Math.floor((bd[b + 1]! - r) / C); j <= Math.floor((bd[b + 1]! + r) / C); j++)
       for (let i = Math.floor((bd[b]! - r) / C); i <= Math.floor((bd[b]! + r) / C); i++)
         set(i - x0, j - y0);
@@ -177,7 +178,7 @@ export function builtMask(
     for (const sc of wall.sections)
       for (let i = 0; i + 1 < sc.points.length; i += 2) stamp(sc.points[i]!, sc.points[i + 1]!, 6);
     for (const t of wall.towers) stamp(t.x, t.y, t.size + 4);
-    for (const g of wall.gates) stamp(g.x, g.y, Math.hypot(g.halfLength, g.halfDepth) + 4);
+    for (const g of wall.gates) stamp(g.x, g.y, exact.hypot(g.halfLength, g.halfDepth) + 4);
   }
   return { mask, maskX0: x0, maskY0: y0, maskNx: nx, maskNy: ny };
 }

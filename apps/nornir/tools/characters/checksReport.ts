@@ -1,9 +1,9 @@
 /** The checks' report (P-051): `checks.md` from the JSON each part of the run left behind. */
 import type { ClothesCheck } from './checksClothes';
 import type { TextureCost, TimeCost, TriangleCost } from './checksCost';
-import type { ClipSlide, MoveSlide } from './checksFeet';
+import type { BlowSlide, ClipSlide, MoveSlide, SlopeSlide } from './checksFeet';
 import type { SkeletonCheck } from './checksFiles';
-import type { HeldDepth } from './checksHeld';
+import type { HeldDepth, HeldPair } from './checksHeld';
 import type { ClipReport } from '../../src/game/animation';
 
 export interface StateCheck {
@@ -21,8 +21,15 @@ export interface CostCheck {
 
 export interface CheckResults {
   skeletons?: SkeletonCheck;
-  feet?: { clips: ClipSlide[]; moves: MoveSlide[] };
+  feet?: {
+    clips: ClipSlide[];
+    moves: MoveSlide[];
+    /** Left out by a report written before they were measured. */
+    slopes?: SlopeSlide[];
+    blows?: BlowSlide[];
+  };
   held?: HeldDepth[];
+  heldPairs?: HeldPair[];
   outfits?: ClothesCheck;
   pairs?: ClothesCheck;
   states?: StateCheck[];
@@ -117,24 +124,93 @@ export function report(r: CheckResults): string {
         ]),
       ),
     );
+    if (r.feet.slopes)
+      out.push(
+        'The same on a slope, a run slowed uphill as the controller has it: the slide along the ' +
+          'slope, and how deep a foot that swings goes under the ground:',
+        table(
+          ['People', 'Slope, °', 'Move', 'm/s', 'Steps', 'Mean slide, mm', 'Worst, mm', 'Sunk, mm'],
+          r.feet.slopes.map((m) => [
+            m.people,
+            m.slope,
+            m.move,
+            m.speed.toFixed(2),
+            m.steps,
+            mm(m.mean),
+            mm(m.worst),
+            mm(m.sunk),
+          ]),
+        ),
+      );
+    if (r.feet.blows)
+      out.push(
+        'A blow with both hands, standing: the furthest a foot goes over the ground in one stay ' +
+          'on it, from where it came down and all of its way:',
+        table(
+          ['People', 'Weapon', 'Blow', 'Clip', 'Furthest, mm', 'Way, mm', 'Foot', 'At, s'],
+          r.feet.blows.map((b) => [
+            b.people,
+            b.weapon,
+            b.blow,
+            b.clip,
+            mm(b.slide),
+            mm(b.way),
+            b.foot,
+            b.at.toFixed(2),
+          ]),
+        ),
+      );
   }
   if (r.held)
     out.push(
       '## What is held',
       'How deep the weapon goes into the bare body, over 2 cm, in the whole set of its class:',
       table(
-        ['People', 'Weapon', 'Doing', 'Deepest, mm', 'By', 'At, s', 'Clip'],
+        [
+          'People',
+          'Weapon',
+          'Doing',
+          'Deepest, mm',
+          'By',
+          'At, s',
+          'Clip',
+          'In legs and hips, mm',
+          'Over 25 mm in them, s',
+        ],
         r.held
           .filter((h) => h.depth > 0.02)
           .sort((a, b) => b.depth - a.depth)
           .map((h) => [
             `${h.people} ${h.frame}`,
-            h.weapon,
+            h.hand ? `${h.weapon}, ${h.hand}` : h.weapon,
             h.doing,
             mm(h.depth),
             h.bone,
             h.at.toFixed(2),
             h.clip,
+            mm(h.legs ?? 0),
+            (h.long ?? 0).toFixed(2),
+          ]),
+      ),
+    );
+  if (r.heldPairs)
+    out.push(
+      '## Two weapons in one pair of hands',
+      'Where one touches the other or passes through it:',
+      table(
+        ['People', 'Weapons', 'Doing', 'Touch, s', 'At a stretch, s', 'From, s', 'Passes', 'At, s'],
+        r.heldPairs
+          .filter((p) => p.touch > 0 || p.passes > 0)
+          .sort((a, b) => b.passes - a.passes || b.stretch - a.stretch)
+          .map((p) => [
+            `${p.people} ${p.frame}`,
+            p.weapon,
+            p.doing,
+            p.touch.toFixed(2),
+            p.stretch.toFixed(2),
+            p.at.toFixed(2),
+            `${p.passes}`,
+            p.passes > 0 ? p.passed.toFixed(2) : '',
           ]),
       ),
     );

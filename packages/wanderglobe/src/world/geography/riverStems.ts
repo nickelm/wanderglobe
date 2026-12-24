@@ -15,6 +15,7 @@
  * discharge of the MAIN_STEM_TARGET-th largest mouth, so a wet world names its
  * big rivers and not every creek.
  */
+import * as exact from '../../core/exact';
 import { FeatureKind } from '../graph/graph';
 import type { Point } from '../graph/graph';
 import type { FeatureBuilder } from './builder';
@@ -105,7 +106,7 @@ export function extractRivers(input: GeographyInput, fb: FeatureBuilder, region:
     let extent = 0;
     const a = cellPoint(grid, mid);
     for (const p of pts) {
-      extent = Math.max(extent, Math.acos(Math.min(1, a[0] * p[0] + a[1] * p[1] + a[2] * p[2])));
+      extent = Math.max(extent, exact.acos(Math.min(1, a[0] * p[0] + a[1] * p[1] + a[2] * p[2])));
     }
     const id = fb.add({
       kind: FeatureKind.River,

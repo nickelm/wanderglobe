@@ -7,6 +7,7 @@
  * WONDER_SITING_RADIUS, to where the ground on a ring round the shape and under it
  * is most even. Pure and deterministic: a function of the heights given.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { offsetPoint } from './frame';
 
@@ -101,7 +102,7 @@ export function siteWonders(
             );
         if (!ok) continue;
         const mean = hs.reduce((x, y) => x + y, 0) / hs.length;
-        const sd = Math.sqrt(hs.reduce((x, y) => x + (y - mean) ** 2, 0) / hs.length);
+        const sd = Math.sqrt(hs.reduce((x, y) => x + exact.pow(y - mean, 2), 0) / hs.length);
         // Lower ground counts a little: a monolith or tepui rises from a plain.
         const cost = sd + 0.002 * dist + (sea ? Math.abs(mean + 15) : 0.01 * mean);
         if (cost < best.cost) best = { cost, p, base: ringMean(p, ringR), dist, sd };

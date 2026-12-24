@@ -52,15 +52,18 @@ function fnv1a64Bytes(h: bigint, bytes: Uint8Array): bigint {
   return h;
 }
 
-/** FNV-1a 64-bit hash of a string's UTF-8 bytes. */
+/**
+ * FNV-1a 64-bit hash of a string's UTF-8 bytes, in its composed form (NFC): an accented letter
+ * counts the same whether a keyboard gave it whole or as a letter and its mark. ASCII stays as it is.
+ */
 export function hashString64(s: string): bigint {
-  return fnv1a64Bytes(FNV64_OFFSET, utf8.encode(s));
+  return fnv1a64Bytes(FNV64_OFFSET, utf8.encode(s.normalize('NFC')));
 }
 
 /**
  * Normalizes any seed representation to an unsigned 64-bit bigint.
  * Integers and digit-only strings map to their numeric value, so 12345 and
- * "12345" are the same world. Any other string is hashed.
+ * "12345" are the same world. Any other string is hashed (`hashString64`).
  */
 export function normalizeSeed(seed: WorldSeed): bigint {
   if (typeof seed === 'bigint') return BigInt.asUintN(64, seed);

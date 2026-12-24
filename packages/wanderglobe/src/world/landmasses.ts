@@ -5,6 +5,7 @@
  * 46), enough to anchor the calendar. `landmassStats` adds what the map
  * graph needs: centroid, coastline length, latitude span and terrain mix.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Biome } from './biomes';
 
@@ -203,7 +204,7 @@ export function landmassStats(
     cx[id] += c3[c * 3]! * a;
     cy[id] += c3[c * 3 + 1]! * a;
     cz[id] += c3[c * 3 + 2]! * a;
-    const lat = Math.asin(Math.max(-1, Math.min(1, c3[c * 3 + 1]!)));
+    const lat = exact.asin(Math.max(-1, Math.min(1, c3[c * 3 + 1]!)));
     latMin[id] = Math.min(latMin[id]!, lat);
     latMax[id] = Math.max(latMax[id]!, lat);
     const edge = Math.sqrt(a) * radius;
@@ -223,7 +224,7 @@ export function landmassStats(
   }
   return labels.landmasses.map((lm) => {
     const id = lm.id;
-    const len = Math.hypot(cx[id]!, cy[id]!, cz[id]!) || 1;
+    const len = exact.hypot(cx[id]!, cy[id]!, cz[id]!) || 1;
     const sr = lm.area / (radius * radius);
     const m = mix[id]!;
     return {

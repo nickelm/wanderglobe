@@ -22,6 +22,7 @@
  * cross it end at it (D-188). Pure in its inputs; the only randomness, the towers' shape,
  * comes from the stream it is given.
  */
+import * as exact from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { boxCorners, segDist, segIntersect, simplify, SpatialHash } from './geom';
 import type { OrganicCore } from './oldCore';
@@ -91,7 +92,7 @@ export interface WallInput {
 function arcs(p: number[]): number[] {
   const s = [0];
   for (let i = 0; i + 3 < p.length; i += 2)
-    s.push(s[s.length - 1]! + Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!));
+    s.push(s[s.length - 1]! + exact.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!));
   return s;
 }
 
@@ -107,7 +108,7 @@ function pointAt(p: number[], s: number[], t: number): [number, number, number] 
   const ay = p[k * 2 + 1]!;
   const bx = p[k * 2 + 2]!;
   const by = p[k * 2 + 3]!;
-  return [ax + (bx - ax) * f, ay + (by - ay) * f, Math.atan2(by - ay, bx - ax)];
+  return [ax + (bx - ax) * f, ay + (by - ay) * f, exact.atan2(by - ay, bx - ax)];
 }
 
 /** The piece of polyline `p` between arc lengths a < b. */
@@ -161,10 +162,10 @@ function ringRuns(core: OrganicCore): { points: number[]; closed: boolean }[] {
       // At a pinch (two lobes of the core touching), keep turning right: round the outside.
       let best = next[0]!;
       let turn = Infinity;
-      const a0 = Math.atan2(g[3] - g[1], g[2] - g[0]);
+      const a0 = exact.atan2(g[3] - g[1], g[2] - g[0]);
       for (const j of next) {
         const h = segs[j]!;
-        let d = Math.atan2(h[3] - h[1], h[2] - h[0]) - a0;
+        let d = exact.atan2(h[3] - h[1], h[2] - h[0]) - a0;
         d = ((((d + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
         if (d < turn) {
           turn = d;
@@ -174,7 +175,7 @@ function ringRuns(core: OrganicCore): { points: number[]; closed: boolean }[] {
       i = best;
     }
     const n = pts.length;
-    const closed = n >= 8 && Math.hypot(pts[n - 2]! - pts[0]!, pts[n - 1]! - pts[1]!) < 0.6;
+    const closed = n >= 8 && exact.hypot(pts[n - 2]! - pts[0]!, pts[n - 1]! - pts[1]!) < 0.6;
     if (closed) pts.length = n - 2;
     runs.push({ points: pts, closed });
   };
@@ -203,7 +204,7 @@ function offsetRun(p: number[], closed: boolean, d: number): number[] {
     const j = (i + 1) % n;
     const dx = p[j * 2]! - p[i * 2]!;
     const dy = p[j * 2 + 1]! - p[i * 2 + 1]!;
-    const l = Math.hypot(dx, dy) || 1;
+    const l = exact.hypot(dx, dy) || 1;
     return [dy / l, -dx / l];
   };
   const out: number[] = [];
@@ -212,7 +213,7 @@ function offsetRun(p: number[], closed: boolean, d: number): number[] {
     const next = closed ? normal(i) : i < n - 1 ? normal(i) : normal(i - 1);
     let mx = prev[0] + next[0];
     let my = prev[1] + next[1];
-    const ml = Math.hypot(mx, my);
+    const ml = exact.hypot(mx, my);
     if (ml < 1e-6) {
       mx = next[0];
       my = next[1];
@@ -316,7 +317,7 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
             t: s[i / 2]! + (s[i / 2 + 1]! - s[i / 2]!) * h[0],
             x,
             y,
-            along: Math.atan2(w[j + 3]! - w[j + 1]!, w[j + 2]! - w[j]!),
+            along: exact.atan2(w[j + 3]! - w[j + 1]!, w[j + 2]! - w[j]!),
             road: way.road,
           });
         }
@@ -341,8 +342,8 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
       const scale = h.road ? 1.15 : 1;
       // The front across the street, turned to run with the wall so its right is outward.
       let across = h.along + Math.PI / 2;
-      if (Math.cos(across - tangent) < 0) across += Math.PI;
-      const sin = Math.abs(Math.sin(h.along - tangent));
+      if (exact.cos(across - tangent) < 0) across += Math.PI;
+      const sin = Math.abs(exact.sin(h.along - tangent));
       const half = Math.min(2 * GATE_HALF[0], (GATE_HALF[0] * scale) / Math.max(0.5, sin));
       gates.push({
         x: h.x,
@@ -366,8 +367,8 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
     for (let i = closed ? 0 : 1; i < nv - 1; i++) {
       const prev = i === 0 ? nv - 2 : i - 1;
       const next = i + 1;
-      const a0 = Math.atan2(p[i * 2 + 1]! - p[prev * 2 + 1]!, p[i * 2]! - p[prev * 2]!);
-      const a1 = Math.atan2(p[next * 2 + 1]! - p[i * 2 + 1]!, p[next * 2]! - p[i * 2]!);
+      const a0 = exact.atan2(p[i * 2 + 1]! - p[prev * 2 + 1]!, p[i * 2]! - p[prev * 2]!);
+      const a1 = exact.atan2(p[next * 2 + 1]! - p[i * 2 + 1]!, p[next * 2]! - p[i * 2]!);
       let d = Math.abs(a1 - a0) % (2 * Math.PI);
       if (d > Math.PI) d = 2 * Math.PI - d;
       if (d > CORNER_TURN) stops.push({ t: s[i]!, end: false });
@@ -425,8 +426,8 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
       // Standing proud of the curtain on the outside, as flanking towers do.
       const out = TOWER_PROUD * t.tower;
       towers.push({
-        x: x + Math.sin(angle) * out,
-        y: y - Math.cos(angle) * out,
+        x: x + exact.sin(angle) * out,
+        y: y - exact.cos(angle) * out,
         angle,
         size: t.tower,
         end: m.end,
@@ -517,7 +518,7 @@ const NUMERALS = ['', ' II', ' III', ' IV', ' V', ' VI'];
 export function nameGates(gates: WallGate[]): void {
   const seen = new Map<string, number>();
   for (const g of gates) {
-    const k = ((Math.round((Math.atan2(g.y, g.x) / (2 * Math.PI)) * 8) % 8) + 8) % 8;
+    const k = ((Math.round((exact.atan2(g.y, g.x) / (2 * Math.PI)) * 8) % 8) + 8) % 8;
     const dir = COMPASS[k]!;
     const n = seen.get(dir) ?? 0;
     seen.set(dir, n + 1);
@@ -562,7 +563,7 @@ export class WallIndex {
     for (const g of wall.gates) {
       const box = boxCorners(g.x, g.y, g.angle, g.halfLength, g.halfDepth);
       this.boxes.push(box);
-      this.add(g.x, g.y, g.x, g.y, Math.hypot(g.halfLength, g.halfDepth), this.boxes.length - 1);
+      this.add(g.x, g.y, g.x, g.y, exact.hypot(g.halfLength, g.halfDepth), this.boxes.length - 1);
     }
   }
 
@@ -597,7 +598,7 @@ export class WallIndex {
   /** Whether an oriented box (a building's footprint) keeps WALL_CLEARANCE m off the wall. */
   clear(x: number, y: number, angle: number, hl: number, hw: number): boolean {
     const poly = boxCorners(x, y, angle, hl, hw);
-    const reach = Math.hypot(hl, hw) + 40;
+    const reach = exact.hypot(hl, hw) + 40;
     const q = this.pieces;
     return !this.hash.near(x, y, reach, (k) => {
       const o = k * 6;

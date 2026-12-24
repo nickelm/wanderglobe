@@ -8,6 +8,7 @@
  * The ground is read as the search asks for it, so an easy way costs little and a refused one the
  * whole corridor.
  */
+import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
 import { Vec3d } from '../../core/vec3d';
 import { MOVES } from '../networks/router';
@@ -235,7 +236,7 @@ function corridor(
         const j = j0 + dj;
         if (i < 0 || j < 0 || i >= f.w || j >= f.h) continue;
         const n = j * f.w + i;
-        const far = Math.hypot(di, dj);
+        const far = exact.hypot(di, dj);
         const sl = slotOf.get(n);
         if (sl !== undefined) {
           if (far <= off[sl]!) {
@@ -346,7 +347,7 @@ function corridor(
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           const n = nodeAt(ix + dx, iy + dy);
-          const at = Math.hypot(dx, dy);
+          const at = exact.hypot(dx, dy);
           if (n < 0 || at >= bestAt || read(n) !== 1) continue;
           best = n;
           bestAt = at;
@@ -388,7 +389,7 @@ function corridor(
   const gy = nodeY(target);
   const least = gait.least ?? 0.4;
   const best = Math.max(gait.speed, gait.swim);
-  const left = (ix: number, iy: number) => (Math.hypot(ix - gx, iy - gy) * fine) / best;
+  const left = (ix: number, iy: number) => (exact.hypot(ix - gx, iy - gy) * fine) / best;
   const open = new MinHeap(1 << 10);
   g[a] = 0;
   open.push(b >= 0 ? left(nodeX(a), nodeY(a)) : 0, a);
@@ -403,7 +404,7 @@ function corridor(
     const k = along[Math.floor(n / FF)]!;
     const ix = nodeX(n);
     const iy = nodeY(n);
-    const near = Math.hypot(ix - gx, iy - gy);
+    const near = exact.hypot(ix - gx, iy - gy);
     if (k > farAt || (k === farAt && near < farNear)) {
       farAt = k;
       farNear = near;
@@ -418,7 +419,7 @@ function corridor(
       const [mx, my] = MOVES[m]!;
       const q = nodeAt(ix + mx, iy + my);
       if (q < 0 || done[q] || read(q) !== 1) continue;
-      const run = Math.hypot(mx, my) * fine;
+      const run = exact.hypot(mx, my) * fine;
       const grade = (height[q]! - z) / run;
       if (grade > limits.climb || grade < -limits.stand) continue;
       if (Math.abs(mx) + Math.abs(my) > 1) {
@@ -485,7 +486,7 @@ class LineMaker {
     let kept = -1;
     for (let i = 0; i < P.length; i += 3) {
       if (i > 0) {
-        this.length += Math.hypot(P[i]! - P[i - 3]!, P[i + 1]! - P[i - 2]!);
+        this.length += exact.hypot(P[i]! - P[i - 3]!, P[i + 1]! - P[i - 2]!);
         this.climb += Math.max(0, P[i + 2]! - P[i - 1]!);
       }
       // A place on the straight line between the last kept and the next adds nothing.
@@ -524,7 +525,7 @@ class LineMaker {
 function straight(P: readonly number[], a: number, i: number): boolean {
   const ux = P[i + 3]! - P[a]!;
   const uy = P[i + 4]! - P[a + 1]!;
-  const run = Math.hypot(ux, uy);
+  const run = exact.hypot(ux, uy);
   if (run === 0 || i - a > 3 * 6) return false;
   const vx = P[i]! - P[a]!;
   const vy = P[i + 1]! - P[a + 1]!;

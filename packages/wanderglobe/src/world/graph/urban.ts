@@ -12,6 +12,7 @@
  *
  * Draws from rng(seed, "urban"), six numbers per settlement in settlement order.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
@@ -102,7 +103,7 @@ export function urbanExtents(
       const dy = c3[to * 3 + 1]! - p.y;
       const dz = c3[to * 3 + 2]! - p.z;
       return {
-        theta: Math.atan2(
+        theta: exact.atan2(
           dx * north.x + dy * north.y + dz * north.z,
           dx * east.x + dy * east.y + dz * east.z,
         ),
@@ -115,13 +116,13 @@ export function urbanExtents(
       const theta = (k / K) * 2 * Math.PI;
       let f = 1;
       for (const d of dirs) {
-        const dt = Math.atan2(Math.sin(theta - d.theta), Math.cos(theta - d.theta));
-        f += d.w * Math.exp(-((dt / LOBE_WIDTH) ** 2));
+        const dt = exact.atan2(exact.sin(theta - d.theta), exact.cos(theta - d.theta));
+        f += d.w * exact.exp(-exact.pow(dt / LOBE_WIDTH, 2));
       }
-      for (const h of harmonics) f += h.a * Math.cos(h.h * theta + h.phi);
+      for (const h of harmonics) f += h.a * exact.cos(h.h * theta + h.phi);
       // Slower growth uphill, measured at the rim.
-      const ux = Math.cos(theta);
-      const uy = Math.sin(theta);
+      const ux = exact.cos(theta);
+      const uy = exact.sin(theta);
       const at = (d: number) => {
         q.copy(p)
           .addScaled(east, (ux * d) / radius)
@@ -146,20 +147,20 @@ export function urbanExtents(
     // Scale to the disk's area, then cut at the water.
     let raw = 0;
     for (let k = 0; k < K; k++) raw += prof[k]! * prof[(k + 1) % K]!;
-    raw *= 0.5 * Math.sin((2 * Math.PI) / K);
+    raw *= 0.5 * exact.sin((2 * Math.PI) / K);
     const scale = Math.sqrt((Math.PI * r0 * r0) / Math.max(raw, 1e-9));
     for (let k = 0; k < K; k++) prof[k] = Math.min(prof[k]! * scale, limit[k]!);
     for (let k = 0; k < K; k++) {
       const theta = (k / K) * 2 * Math.PI;
       const d = prof[k]! / radius;
       q.copy(p)
-        .addScaled(east, Math.cos(theta) * d)
-        .addScaled(north, Math.sin(theta) * d)
+        .addScaled(east, exact.cos(theta) * d)
+        .addScaled(north, exact.sin(theta) * d)
         .normalize();
       out.points.set([q.x, q.y, q.z], (i * K + k) * 3);
       area += prof[k]! * prof[(k + 1) % K]!;
     }
-    out.area[i] = area * 0.5 * Math.sin((2 * Math.PI) / K);
+    out.area[i] = area * 0.5 * exact.sin((2 * Math.PI) / K);
   }
   return out;
 }

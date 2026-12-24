@@ -11,6 +11,7 @@
  * Like every edit it is pure in (direction, height), so the tiles, the ground
  * query and the renderer's CPU twin agree without exchanging data.
  */
+import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 
 export interface BoreHoldEdit {
@@ -104,7 +105,7 @@ export function boreSegments(holds: readonly BoreHoldEdit[], radius: number): Fl
   const counts = holds.map((b) => {
     let m = 0;
     for (let i = 0; i + 1 < b.elevation.length; i++) {
-      const len = Math.hypot(
+      const len = exact.hypot(
         (b.points[i * 3 + 3]! - b.points[i * 3]!) * radius,
         (b.points[i * 3 + 4]! - b.points[i * 3 + 1]!) * radius,
         (b.points[i * 3 + 5]! - b.points[i * 3 + 2]!) * radius,
@@ -126,7 +127,7 @@ export function boreSegments(holds: readonly BoreHoldEdit[], radius: number): Fl
       const bx = b.points[i * 3 + 3]!;
       const by = b.points[i * 3 + 4]!;
       const bz = b.points[i * 3 + 5]!;
-      const len = Math.hypot((bx - ax) * radius, (by - ay) * radius, (bz - az) * radius);
+      const len = exact.hypot((bx - ax) * radius, (by - ay) * radius, (bz - az) * radius);
       const parts = Math.max(1, Math.ceil(len / BORE_MAX_SEGMENT));
       for (let k = 0; k < parts; k++) {
         const f0 = k / parts;
@@ -173,7 +174,7 @@ function boreNearest(
   const pz = dir.z - az;
   const len2 = bx * bx + by * by + bz * bz;
   const t = len2 > 1e-30 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / len2)) : 0;
-  const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
+  const d = exact.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
   return {
     d,
     cap: seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t,

@@ -3,6 +3,7 @@
  * passes its load to its receiver, upstream cells first, so every value is a sum (or a decayed
  * maximum) over the catchment. Lakes trap the load.
  */
+import * as exact from '../../core/exact';
 import { NEIGHBOR_OFFSETS } from '../../core/cubeGrid';
 import { Biome } from '../biomes';
 import { neighbors8 } from '../drainage';
@@ -97,10 +98,10 @@ export function keptFields(f: KeptFields): KeptFields {
 
 /** The area (m²) of cell (i, j) of a face on an n-per-face grid. */
 export function cellArea(n: number, i: number, j: number, radius: number): number {
-  const x = Math.tan((Math.PI / 4) * ((2 * (i + 0.5)) / n - 1));
-  const y = Math.tan((Math.PI / 4) * ((2 * (j + 0.5)) / n - 1));
+  const x = exact.tan((Math.PI / 4) * ((2 * (i + 0.5)) / n - 1));
+  const y = exact.tan((Math.PI / 4) * ((2 * (j + 0.5)) / n - 1));
   const side = ((Math.PI / 2) * radius) / n;
-  return (side * side * (1 + x * x) * (1 + y * y)) / (1 + x * x + y * y) ** 1.5;
+  return (side * side * (1 + x * x) * (1 + y * y)) / exact.pow(1 + x * x + y * y, 1.5);
 }
 
 export function waterFields(input: WaterFieldsInput): WaterFields {
@@ -149,7 +150,7 @@ export function waterFields(input: WaterFieldsInput): WaterFields {
   let tail = 0;
   for (let c = 0; c < count && tail < land; c++)
     if ((height[c]! > 0 || lakeDepth[c]! > 0) && pending[c] === 0) order[tail++] = c;
-  const wear = Math.exp(-cell / t.gravelWear);
+  const wear = exact.exp(-cell / t.gravelWear);
   while (head < tail) {
     const c = order[head++]!;
     const j = Math.floor((c % (n * n)) / n);

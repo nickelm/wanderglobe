@@ -4,6 +4,7 @@
  * the rivers and streams near them, and once per world what the fine relief reads. `walkGround`
  * makes a `WalkGround` of it: `tileGround` through `WorldQuery`, no height of its own (Rule 12).
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import type { WorldSeed } from '../../core/rng';
@@ -135,7 +136,7 @@ function waterSource(w: PlainWater, R: number): ChannelSource {
   const lists = new Map<string, number[]>();
   const within = (ids: Iterable<number>, k: TileKey, margin: number): number[] => {
     const cap = tileCap(k);
-    const most = Math.sin(cap.angle) * R + 1 + margin;
+    const most = exact.sin(cap.angle) * R + 1 + margin;
     const out: number[] = [];
     for (const id of ids)
       if (segmentDistance(w.segments.data, id, cap.center, R, F) <= most) out.push(id);
@@ -202,9 +203,9 @@ export function walkGround(
     const c = new Vec3d(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!);
     const reach = builtUpRadius(population[i]!) / R;
     if (caps.some((cap) => cap.center.distanceTo(c) < cap.angle + reach + 0.001))
-      towns.push({ c, cos: Math.cos(reach) });
+      towns.push({ c, cos: exact.cos(reach) });
   }
-  const tree = Math.PI * (WALK_GROUND.trunk / CROWN_SPACING) ** 2;
+  const tree = Math.PI * exact.pow(WALK_GROUND.trunk / CROWN_SPACING, 2);
 
   // Per finest tile: an edit in it, or the wide rivers near it.
   const kinds = new Map<number, { edit: boolean; rivers: readonly number[] }>();

@@ -12,6 +12,7 @@ import {
 } from '../../src/core/tiles';
 import { Biome } from '../../src/world/biomes';
 import { GlobalGrid } from '../../src/world/gpu/globalGrid';
+import { prepareExact } from '../../src/world/gpu/exact/exactKernel';
 import { LAKE_SHARE_WGSL, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { RiverIndex } from '../../src/world/riverIndex';
@@ -20,6 +21,7 @@ import { ESCARPMENT, escarpmentGrid } from './escarpment';
 import { testGpu } from './device';
 
 const gpu = await testGpu();
+if (gpu) await prepareExact(gpu);
 const N = ESCARPMENT.n;
 
 /** A synthesizer over a made-up grid of heights, the grid's ground alone. */
@@ -121,7 +123,7 @@ ${LAKE_SHARE_WGSL}
 fn main(@builtin(global_invocation_id) g: vec3u) {
   let cell = vec4f((vec4u(g.z) >> vec4u(0u, 1u, 2u, 3u)) & vec4u(1u));
   let at = vec2f(g.xy) / ${side - 1}.0;
-  out[(g.z * ${side}u + g.y) * ${side}u + g.x] = lakeShare(cell.x, cell.y, cell.z, cell.w, at.x, at.y);
+  out[(g.z * ${side}u + g.y) * ${side}u + g.x] = lakeShareOf(cell.x, cell.y, cell.z, cell.w, at.x, at.y);
 }`),
       [out],
       [1, side, 16],

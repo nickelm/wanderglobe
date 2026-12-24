@@ -11,6 +11,7 @@
  * A delta starts at an apex above the old coast, from where its arms carry the river's water
  * between them. Its land is a strip along each arm (`forms.ts`), raised out of the sea.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { Coast } from './coast';
 import type { WaterFeature } from './features';
@@ -108,7 +109,7 @@ export function toSea(L: Float64Array, coast: Coast, R: number): Float64Array {
     const course = heading(at(L, i - 1, q), p);
     for (let a = 0; a < 16; a++) {
       const g = (2 * Math.PI * a) / 16;
-      const u = north.clone().scale(Math.cos(g)).addScaled(east, Math.sin(g));
+      const u = north.clone().scale(exact.cos(g)).addScaled(east, exact.sin(g));
       if (u.dot(course) < -0.3) continue;
       let wet = 0;
       for (let s = 0; s <= t.far; s += t.ray) {
@@ -155,7 +156,7 @@ export function toSea(L: Float64Array, coast: Coast, R: number): Float64Array {
       .addScaled(end, 3 * f2 - 2 * f3)
       .addScaled(u1, (f3 - f2) * reach)
       .normalize();
-    const step = Math.hypot(x.x - was.x, x.y - was.y, x.z - was.z) * R;
+    const step = exact.hypot(x.x - was.x, x.y - was.y, x.z - was.z) * R;
     s += step;
     walked += step;
     was = x;
@@ -217,11 +218,11 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
     const seaAt = transport(sea, apex);
     const north = tangent(apex);
     const east = north.clone().cross(apex);
-    const angle = (v: Vec3d) => Math.atan2(v.dot(east), v.dot(north));
+    const angle = (v: Vec3d) => exact.atan2(v.dot(east), v.dot(north));
     let base = angle(seaAt);
     // The river's own heading, within half a turn of the sea's.
     const off = angle(start) - base;
-    const first = base + Math.atan2(Math.sin(off), Math.cos(off));
+    const first = base + exact.atan2(exact.sin(off), exact.cos(off));
     const arms: Float64Array[] = [];
     let seq = 0;
 
@@ -302,7 +303,7 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
         const want = plan.goal + swing;
         h += (want - h) * Math.min(1, step / (2.2 * w + 120));
         const g = tangent(q);
-        const u = g.clone().scale(Math.cos(h)).addScaled(g.clone().cross(q), Math.sin(h));
+        const u = g.clone().scale(exact.cos(h)).addScaled(g.clone().cross(q), exact.sin(h));
         q.copy(offset(q, u, step, R));
       }
       return { line: rows, split };
@@ -314,7 +315,7 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
      */
     const room = (from: Vec3d, g: number, most: number): number => {
       const u = tangent(from);
-      const way = u.clone().scale(Math.cos(g)).addScaled(u.clone().cross(from), Math.sin(g));
+      const way = u.clone().scale(exact.cos(g)).addScaled(u.clone().cross(from), exact.sin(g));
       let wet = 0;
       for (let s = 200; s <= 1.6 * most; s += 200) {
         const z = coast.heightAt(offset(from, way, s, R));
@@ -360,7 +361,7 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
       for (let i = 0; i < 24; i++) {
         const g = (2 * Math.PI * i) / 24;
         const free = room(apex, g, trunk.length) / trunk.length;
-        const score = free + 0.35 * Math.cos(g - first) + 0.25 * Math.cos(g - base);
+        const score = free + 0.35 * exact.cos(g - first) + 0.25 * exact.cos(g - base);
         if (free > 0.3 && score > best) {
           best = score;
           open = g;
@@ -368,7 +369,7 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
       }
       if (best === -Infinity) return null;
       // The headings are compared as they are: the open way is taken within half a turn of `first`.
-      base = first + Math.atan2(Math.sin(open - first), Math.cos(open - first));
+      base = first + exact.atan2(exact.sin(open - first), exact.cos(open - first));
       trunk.goal = base;
     }
     const own = aim(apex, base, trunk.length);
@@ -512,7 +513,7 @@ class Courses {
       out[o] = p.x;
       out[o + 1] = p.y;
       out[o + 2] = p.z;
-      const s = (out[o + LP.station] = out[o - LP_FIELDS + LP.station]! + t * Math.hypot(bx, by));
+      const s = (out[o + LP.station] = out[o - LP_FIELDS + LP.station]! + t * exact.hypot(bx, by));
       if (level > first || s - from < MOUTH_TUNING.leastArm) return null;
       for (let q = 0; q < out.length; q += LP_FIELDS)
         out[q + LP.surf] = out[q + LP.step] =
@@ -539,9 +540,9 @@ function strips(
   const width = (s: number, w: number) => {
     const own = 0.5 * w;
     if (form === "bird's-foot")
-      return own + (0.12 * r * (1 - s) ** 1.5 + 90 + 0.4 * w) * (0.6 + 0.4 * share);
+      return own + (0.12 * r * exact.pow(1 - s, 1.5) + 90 + 0.4 * w) * (0.6 + 0.4 * share);
     const lobe = form === 'cuspate' ? 0.16 : 0.2;
-    return own + lobe * r * share * (1 - 0.65 * s ** 3) + 60;
+    return own + lobe * r * share * (1 - 0.65 * exact.pow(s, 3)) + 60;
   };
   // The land ends short of the arm, by its own half-width and more: the arm's mouth is open.
   const tip = width(1, line[(m - 1) * LP_FIELDS + LP.width]!);
@@ -585,7 +586,7 @@ function cape(
   const end = new Vec3d(main[tip]!, main[tip + 1]!, main[tip + 2]!);
   const pieces = 6;
   const foot = offset(mouth, sea, -0.15 * r, R);
-  const half = (s: number) => 1.15 * r * (1 - s) ** 2.1 + 70;
+  const half = (s: number) => 1.15 * r * exact.pow(1 - s, 2.1) + 70;
   for (let i = 0; i < pieces; i++) {
     const a = i / pieces;
     const b = (i + 1) / pieces;
@@ -635,7 +636,7 @@ function estuary(
   for (let i = from; i < m; i++) {
     const o = i * LP_FIELDS;
     const x = Math.min(1, (L[o + LP.station]! - s0) / run);
-    const w = Math.min(2 * t.estuaryHalf, L[o + LP.width]! * (1 + (most - 1) * x ** 1.6));
+    const w = Math.min(2 * t.estuaryHalf, L[o + LP.width]! * (1 + (most - 1) * exact.pow(x, 1.6)));
     line[o + LP.width] = Math.max(w, L[o + LP.width]!);
     widest = Math.max(widest, line[o + LP.width]!);
     line[o + LP.depth] = L[o + LP.depth]! * (1 + 0.25 * x);
@@ -701,7 +702,7 @@ function transport(v: Readonly<Vec3d>, d: Readonly<Vec3d>): Vec3d {
 
 function offset(d: Readonly<Vec3d>, u: Readonly<Vec3d>, m: number, R: number): Vec3d {
   const a = m / R;
-  return new Vec3d(d.x, d.y, d.z).scale(Math.cos(a)).addScaled(u, Math.sin(a)).normalize();
+  return new Vec3d(d.x, d.y, d.z).scale(exact.cos(a)).addScaled(u, exact.sin(a)).normalize();
 }
 
 function between(a: Readonly<Vec3d>, b: Readonly<Vec3d>, t: number): Vec3d {
@@ -719,7 +720,7 @@ function seaward(before: Vec3d, mouth: Vec3d, coast: Coast, R: number): Vec3d {
   const sum = course.clone().scale(1.2);
   for (let i = 0; i < 16; i++) {
     const a = (2 * Math.PI * i) / 16;
-    const u = n.clone().scale(Math.cos(a)).addScaled(e, Math.sin(a));
+    const u = n.clone().scale(exact.cos(a)).addScaled(e, exact.sin(a));
     let open = 0;
     for (const x of [1500, 3000, 5000, 8000])
       if (coast.heightAt(offset(mouth, u, x, R)) < 0) open += 0.25;

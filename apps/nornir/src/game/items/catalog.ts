@@ -73,11 +73,12 @@ export const partGoesOn = (part: Part, item: readonly string[]): boolean =>
 
 /**
  * Who wears it, as far as gear cares. The people records of `character/peoples.ts` fit this shape:
- * a people may be barred from whole slots and from single parts.
+ * a people may be barred from whole slots and from single parts, and, where its body has a shape
+ * of its own, from all that is worn and was not made for it by name (`others`).
  */
 export interface Wearer {
   id: string;
-  forbidden?: { slots: readonly string[]; parts: readonly string[] };
+  forbidden?: { slots: readonly string[]; parts: readonly string[]; others?: boolean };
 }
 
 /** The parts there are, looked up by id or by place. */
@@ -92,8 +93,31 @@ export interface PartCatalog {
 export function partFitsPeople(part: Part, people: Wearer | undefined): boolean {
   if (!people) return true;
   if (part.peoples && !part.peoples.includes(people.id)) return false;
+  if (people.forbidden?.others && !part.peoples && isWorn(part)) return false;
   return !people.forbidden?.parts.includes(part.id);
 }
+
+/**
+ * Whether a people may wear a part of an item of a type. A part the catalog does not know, or
+ * without a catalog any, is told by its id: what was cut for a people of its own shape bears that
+ * people's name.
+ */
+export function partIdFitsPeople(
+  id: string,
+  type: string,
+  people: Wearer,
+  catalog?: PartCatalog,
+): boolean {
+  const part = catalog?.get(id);
+  if (part) return partFitsPeople(part, people);
+  if (people.forbidden?.others && typeIsWorn(type) && !id.startsWith(`${people.id}.`)) return false;
+  return !people.forbidden?.parts.includes(id);
+}
+
+/** Whether a type or a part of one lies on the body; what is held or hung fits any hand. */
+const typeIsWorn = (type: string): boolean => !HUNG.includes(TYPES_BY_ID.get(type)?.slot);
+const isWorn = (part: Part): boolean => part.types.some(typeIsWorn);
+const HUNG: readonly (Slot | undefined)[] = ['mainHand', 'offHand', 'back'];
 
 /** Whether a people may use a slot at all. */
 export function slotFitsPeople(slot: Slot, people: Wearer | undefined): boolean {

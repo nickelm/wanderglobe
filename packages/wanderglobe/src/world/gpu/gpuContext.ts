@@ -27,16 +27,46 @@ export class GpuContext {
   private readonly pipelines = new Map<string, GPUComputePipeline>();
   private encoder: GPUCommandEncoder | null = null;
   private pendingDispatches = 0;
+  private readonly always = new WeakMap<GPUComputePipeline, GPUBindGroupEntry>();
 
   /** Uncaptured device errors (validation, out of memory) since creation. */
   readonly errors: string[] = [];
+  /** What was wrong with submissions of this context; without `scopes`, every error of the device. */
+  private readonly failures: string[] = [];
+  private scopes: Promise<void> = Promise.resolve();
 
-  constructor(readonly device: GPUDevice) {
+  /**
+   * `scopes`: whether the context tells its own failures from others' by an error scope round
+   * every submission. A page needs it, whose renderer shares the device; Dawn's Node bindings
+   * crash on scopes (webgpu 0.6.2, Windows), and there the device is the context's alone.
+   */
+  constructor(
+    readonly device: GPUDevice,
+    private readonly scoped = typeof document !== 'undefined',
+  ) {
     device.addEventListener('uncapturederror', (e) => {
       const message = (e as GPUUncapturedErrorEvent).error.message;
       this.errors.push(message);
+      if (!this.scoped) this.failures.push(message);
       console.error('WebGPU error:', message);
     });
+  }
+
+  /** Where the failures stand now, for `check`. */
+  mark(): number {
+    return this.failures.length;
+  }
+
+  /**
+   * Throws if a submission of this context has failed since `mark` gave `since`. A buffer that
+   * could not be allocated or a kernel the browser refuses drops every submission that uses it,
+   * and the readback after it still succeeds, with zeros or stale numbers. Call it after that
+   * readback.
+   */
+  async check(since: number, what: string): Promise<void> {
+    await this.scopes;
+    if (this.failures.length > since)
+      throw new Error(`${what}: the GPU failed. ${this.failures.slice(since).join(' | ')}`);
   }
 
   /** Compiles (once per source) a compute pipeline with an auto layout. */
@@ -49,6 +79,16 @@ export class GpuContext {
       this.pipelines.set(key, p);
     }
     return p;
+  }
+
+  /** Drops a kernel from the cache; it goes when nothing else holds it. */
+  forget(pipeline: GPUComputePipeline): void {
+    for (const [key, p] of this.pipelines) if (p === pipeline) this.pipelines.delete(key);
+  }
+
+  /** Binds `buffer` at `binding` in every dispatch of `pipeline`, beside the bindings given there. */
+  bindAlways(pipeline: GPUComputePipeline, binding: number, buffer: GPUBuffer): void {
+    this.always.set(pipeline, { binding, resource: { buffer } });
   }
 
   /** A zero-filled storage buffer that can be copied to and from. Size is rounded up to 4 bytes. */
@@ -98,6 +138,8 @@ export class GpuContext {
       binding,
       resource: 'buffer' in b ? b : { buffer: b },
     }));
+    const more = this.always.get(pipeline);
+    if (more) entries.push(more);
     const group = this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
     this.encoder ??= this.device.createCommandEncoder();
     const pass = this.encoder.beginComputePass();
@@ -126,9 +168,27 @@ export class GpuContext {
   /** Submits everything recorded so far. */
   flush(): void {
     if (!this.encoder) return;
+    // An invalid buffer, kernel or bind group fails here, whatever made it invalid.
+    if (this.scoped) this.device.pushErrorScope('validation');
     this.device.queue.submit([this.encoder.finish()]);
+    if (this.scoped) this.keep(this.device.popErrorScope());
     this.encoder = null;
     this.pendingDispatches = 0;
+  }
+
+  private keep(scope: Promise<GPUError | null>): void {
+    const before = this.scopes;
+    this.scopes = scope.then(
+      async (error) => {
+        await before;
+        if (!error) return;
+        this.failures.push(error.message);
+        this.errors.push(error.message);
+        console.error('WebGPU error:', error.message);
+      },
+      // A lost device: its readbacks reject by themselves.
+      () => before,
+    );
   }
 
   /**

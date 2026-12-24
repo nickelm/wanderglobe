@@ -7,6 +7,7 @@
  * link's first point on the sphere): within a few hundred kilometers float32
  * keeps them to centimeters, at half the bytes.
  */
+import * as exact from '../../core/exact';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
 import { CARVE, Carver, CARVE_WORDS } from '../edits/carving';
@@ -528,7 +529,7 @@ export function retentionSpan(
   for (let i = 0; i < n; i++)
     span = Math.max(
       span,
-      Math.hypot(points[i * 3]! - c.x, points[i * 3 + 1]! - c.y, points[i * 3 + 2]! - c.z),
+      exact.hypot(points[i * 3]! - c.x, points[i * 3 + 1]! - c.y, points[i * 3 + 2]! - c.z),
     );
   const near = (reach + MOUTH_PIN) / R;
   let lo = from;
@@ -550,7 +551,7 @@ export function retentionSpan(
         len2 > 0
           ? Math.min(1, Math.max(0, ((q.x - ax) * ux + (q.y - ay) * uy + (q.z - az) * uz) / len2))
           : 0;
-      const d = Math.hypot(ax + t * ux - q.x, ay + t * uy - q.y, az + t * uz - q.z);
+      const d = exact.hypot(ax + t * ux - q.x, ay + t * uy - q.y, az + t * uz - q.z);
       const len = Math.sqrt(len2) * R;
       if (d < best) {
         best = d;
@@ -595,7 +596,7 @@ function stationsOf(points: Float64Array, R: number): Float64Array {
   for (let i = 1; i < n; i++)
     s[i] =
       s[i - 1]! +
-      Math.hypot(
+      exact.hypot(
         points[i * 3]! - points[i * 3 - 3]!,
         points[i * 3 + 1]! - points[i * 3 - 2]!,
         points[i * 3 + 2]! - points[i * 3 - 1]!,
@@ -609,7 +610,7 @@ function polylineLength(points: Float64Array, R: number): number {
   let s = 0;
   for (let i = 3; i < points.length; i += 3)
     s +=
-      Math.hypot(
+      exact.hypot(
         points[i]! - points[i - 3]!,
         points[i + 1]! - points[i - 2]!,
         points[i + 2]! - points[i - 1]!,

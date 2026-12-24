@@ -18,6 +18,7 @@
  * canopy, where the faces are. Distances are regional extents on the planet
  * Noise draws from `rng(seed, "climate-modifiers")`.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
@@ -79,7 +80,7 @@ export function computeClimateModifiers(
     const f = T.ecotoneFrequency * landformScale(radius);
     ecotone[c] = Math.max(-1, Math.min(1, 1.6 * eco.fbm(x.x * f, x.y * f, x.z * f, 3)));
     if (height[c]! <= 0) continue;
-    const lat = Math.asin(Math.max(-1, Math.min(1, x.y))) / DEG;
+    const lat = exact.asin(Math.max(-1, Math.min(1, x.y))) / DEG;
     const alat = Math.abs(lat);
     // Distance to the sea westward along the parallel (Infinity beyond the reach).
     east.copy(north).cross(x);
@@ -88,7 +89,7 @@ export function computeClimateModifiers(
       east.normalize();
       for (let k = 1; k <= maxSteps; k++) {
         const a = (k * T.searchStep) / radius;
-        q.copy(x).scale(Math.cos(a)).addScaled(east, -Math.sin(a));
+        q.copy(x).scale(exact.cos(a)).addScaled(east, -exact.sin(a));
         if (height[grid.cellOfDirection(q)]! <= 0) {
           west = k * T.searchStep;
           break;

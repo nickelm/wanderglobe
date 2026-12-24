@@ -29,6 +29,12 @@ export class Spring {
     return this.value;
   }
 
+  /** Goes on where another one is, at its speed. */
+  copy(from: Readonly<Pick<Spring, 'value' | 'velocity'>>): void {
+    this.value = from.value;
+    this.velocity = from.velocity;
+  }
+
   /** Puts the value at rest. */
   reset(value = 0): void {
     this.value = value;

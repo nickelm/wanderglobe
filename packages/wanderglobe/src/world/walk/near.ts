@@ -7,6 +7,7 @@
  * stands in pushes it out; a move is open where the rise along it is a step or no steeper than the
  * climb. The search ends at the goal, or at the open place nearest it once `most` places are read.
  */
+import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
 import { Vec3d } from '../../core/vec3d';
 import type { BodyObstacles, BodyShape } from '../body/obstacles';
@@ -90,7 +91,7 @@ export function nearWay(o: {
     state[c] = c === start ? (z === null ? 2 : 1) : open ? 1 : 2;
     return state[c] === 1;
   };
-  const away = (x: number, y: number) => Math.hypot(x - gx, y - gy) * step;
+  const away = (x: number, y: number) => exact.hypot(x - gx, y - gy) * step;
   const heap = new MinHeap(256);
   let best = start;
   let bestAt = Infinity;
@@ -125,7 +126,7 @@ export function nearWay(o: {
       if (Math.abs(nx) > n || Math.abs(ny) > n) continue;
       const q = (ny + n) * W + nx + n;
       if (done[q] || !read(q, nx, ny)) continue;
-      const run = Math.hypot(mx, my) * step;
+      const run = exact.hypot(mx, my) * step;
       const rise = height[q]! - z;
       if (rise > limits.step && rise / run > limits.climb) continue;
       if (Math.abs(mx) + Math.abs(my) > 1) {
@@ -156,7 +157,7 @@ export function nearWay(o: {
     const x = (c % W) - n;
     const y = Math.floor(c / W) - n;
     const move = `${x - px},${y - py}`;
-    length += Math.hypot(x - px, y - py) * step;
+    length += exact.hypot(x - px, y - py) * step;
     if (move === dir) points.pop();
     points.push(place(x, y, new Vec3d()));
     dir = move;

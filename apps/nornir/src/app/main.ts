@@ -151,7 +151,7 @@ import {
   currentCharacter,
   onCharacterChange,
   recallCharacter,
-  rememberCharacter,
+  rememberSaved,
   setCurrentCharacter,
 } from './character/current';
 import { ActionMenu } from './character/actionMenu';
@@ -1003,7 +1003,7 @@ async function main(): Promise<void> {
     // Its character comes along; one from before there were any keeps the player's.
     if (sv.game.character) {
       setCurrentCharacter(playerOf(sv.game.character, read.notes));
-      void rememberCharacter(saves).catch(() => {});
+      void rememberSaved(saves, sv.savedAt).catch(() => {});
     }
     if (read.notes.length) console.info(`Save “${sv.name}”: ${read.notes.join('; ')}.`);
     const position = new Vec3d(...sv.character.position);
@@ -1554,7 +1554,13 @@ async function main(): Promise<void> {
           : null,
         true,
       );
-      start.setStatus(`World ${worldParams.seed} is ready: click the map, then Walk here.`);
+      // The rivers' fingerprint, where a phone can show it: the same on every device (D-1010).
+      const { rivers } = w;
+      const mark = rivers
+        ? ` · rivers ${rivers.print.slice(0, 8)}, generator ${rivers.generator}` +
+          (rivers.kernels === 'guarded' ? '' : `, ${rivers.kernels} kernels`)
+        : '';
+      start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN };
       challenge.open(w, params.seed);
       void saves

@@ -116,7 +116,11 @@ export class CreatorState {
   setAssets(parts: AvailableParts, catalog: PartCatalog): void {
     this.parts = parts;
     this.catalog = catalog;
-    this.now = { ...this.now, look: clampAppearance(this.now.look, this.people, parts) };
+    this.now = {
+      ...this.now,
+      look: clampAppearance(this.now.look, this.people, parts),
+      gear: fitEquipment(this.now.gear, this.people, catalog).equipment,
+    };
   }
 
   get appearance(): Appearance {
@@ -339,7 +343,12 @@ export class CreatorState {
     if (c.hair.length > 1) p.hair = { ...p.hair, style: look.hair.style };
     if (c.facialHair.length > 1 && look.body.frame === 'masculine') p.facialHair = look.facialHair;
     const { start } = this.now;
-    if (start && this.sets.length > 1) this.pickedSet = start.set;
+    if (!start) return;
+    // What stands in where the picked clothes are not cut for a people is no choice.
+    const ids = this.sets.map((s) => s.id);
+    const standsIn =
+      start.set === ids[0] && this.pickedSet && ![...ids, NOTHING].includes(this.pickedSet);
+    if (ids.length > 1 && !standsIn) this.pickedSet = start.set;
   }
 
   private dress(

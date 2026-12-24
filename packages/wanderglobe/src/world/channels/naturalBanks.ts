@@ -10,6 +10,7 @@
  * terrain height included; callers pass the same: the unit direction times the
  * radius plus the ground's height.
  */
+import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 import { EDGE_REACH, edgeFactor } from '../water/plannedWater';
 
@@ -79,8 +80,8 @@ export function bankNoise(x: number, y: number, z: number, cell: number, salt: n
 
 /** Noise at wavelength `lambda` (m): the two power-of-two octaves around it, blended. */
 export function bandNoise(x: number, y: number, z: number, lambda: number, salt: number): number {
-  const b = Math.log2(Math.max(lambda, 1));
-  const lo = 2 ** Math.floor(b);
+  const b = exact.log2(Math.max(lambda, 1));
+  const lo = exact.pow(2, Math.floor(b));
   const f = b - Math.floor(b);
   return bankNoise(x, y, z, lo, salt) * (1 - f) + bankNoise(x, y, z, lo * 2, salt + 1) * f;
 }

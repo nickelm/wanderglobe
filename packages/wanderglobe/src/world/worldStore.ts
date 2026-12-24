@@ -24,12 +24,15 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 40: the
+ * Bump whenever generation output changes, so cached worlds are regenerated. 41: the
  * tiles read the global grid by a spline that is continuous with its slope (WP-2.167, D-1051), where
  * a clamp had left straight cuts on the grid's lines beside great steps, and a diagonal lake's share
  * of the ground is continuous on them too: the drawn ground changes between the cells' centers, and
  * with it the water plan, the roads, the terraces and the seams; the global maps and the graph of
- * the coarse pass are unchanged. 39: the world graph
+ * the coarse pass are unchanged. 40: from the seed to
+ * the rivers every machine rounds alike (D-1010, `core/exact.ts`, `gpu/exact/`): the global pass and
+ * the ground the plan reads come from exact kernels, so heights move, most by millimeters, and
+ * with them rivers and roads. 39: the world graph
  * carries the water's places, and its bridges and crossing sites the planned rivers' widths
  * (D-1003, `water/onGraph.ts`); the physical world and the rest of the graph are unchanged. 38: the terraces
  * of 36 again, the fix pass's 37 reverted (Niklas, 2026-12-19). 36: the terraces (WP-2.64b, D-766): the terraced settlements' fields stepped along the contour, an operator of
@@ -95,7 +98,7 @@ import type { World } from './pipeline';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 40;
+export const GENERATOR_VERSION = 41;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the

@@ -3,6 +3,7 @@
  * alignment record. Each run of a road's or a path's points that the ground does not carry is one
  * link between the cells at its ends, whatever its structures: a bridge that ends in a tunnel is one.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { STRUCTURE } from '../networks/alignment';
 import { alignedPoint } from '../networks/alignments';
@@ -28,7 +29,7 @@ function endCell(f: WalkField, d: Readonly<Vec3d>): number {
       if (i < 0 || j < 0 || i >= w || j >= h) continue;
       const n = j * w + i;
       if (f.slope(n) > SLOPE_CLASS.slant || f.water(n) >= WATER_CLASS.deep) continue;
-      const at = Math.hypot(di, dj);
+      const at = exact.hypot(di, dj);
       if (at < bestAt) {
         bestAt = at;
         best = n;

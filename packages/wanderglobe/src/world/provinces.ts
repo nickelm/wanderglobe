@@ -14,6 +14,7 @@
  * (`lithology.ts`). Everything draws from `rng(seed, "provinces")`, so plates,
  * crust and boundaries are unchanged.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
@@ -223,7 +224,7 @@ function randomDirection(r: Rng, out: Vec3d): Vec3d {
 
 /** Rotates unit `x` by `angle` toward unit tangent `t` (great circle). */
 function along(x: Readonly<Vec3d>, t: Readonly<Vec3d>, angle: number, out: Vec3d): Vec3d {
-  return out.copy(x).scale(Math.cos(angle)).addScaled(t, Math.sin(angle));
+  return out.copy(x).scale(exact.cos(angle)).addScaled(t, exact.sin(angle));
 }
 
 export function assignProvinces(
@@ -349,7 +350,7 @@ export function assignProvinces(
         // Turn by up to about ±12° per step, from noise along the path.
         const turn = 0.21 * noise.noise(p.x * 9 + dir * 3.1, p.y * 9, p.z * 9 + pl.id);
         const side = new Vec3d().copy(p).cross(h);
-        h.scale(Math.cos(turn)).addScaled(side, Math.sin(turn));
+        h.scale(exact.cos(turn)).addScaled(side, exact.sin(turn));
         const next = along(p, h, step / radius, new Vec3d()).normalize();
         // Keep the heading tangent at the new point.
         h.addScaled(next, -h.dot(next)).normalize();
@@ -379,7 +380,7 @@ export function assignProvinces(
       hotspots.push({
         dir: [p.x, p.y, p.z],
         age: k,
-        strength: strength * Math.pow(0.72, k),
+        strength: strength * exact.pow(0.72, k),
         radius: T.hotspotRadius * (1 - 0.1 * k),
       });
     }

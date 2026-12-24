@@ -20,6 +20,11 @@
  * - **Wind-ups** (D-716). A blow is announced (`windup`) and lands its wind-up later; a target
  *   that has stepped more than `melee.slack` beyond reach by then is missed (`evaded`), so a
  *   telegraphed lunge can later be sidestepped without changing the rules' shape.
+ * - **Multipliers** (WP-2.161). A fighter's own rules may scale the damage it deals and takes
+ *   and hasten or slow its auto-attack (`Fighter.dealt`, `taken`, `haste`); all are 1 otherwise.
+ * - **Critical hits** (D-1029). While a fighter's `critical` is over 1, every hit it lands is a
+ *   critical one, a plain blow or an ability alike: that many times the blow, and the hit's event
+ *   says so. Nobody has them by chance; only someone in a shape has them at all (`shapeClock.ts`).
  * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
@@ -107,6 +112,18 @@ export class Fighter {
   heal: { at: number; amount: number; left: number } | null = null;
   /** Since when the target has been out of sight (s); null while it is in sight. */
   unseenSince: number | null = null;
+  /**
+   * What a fighter's own rules lay on it for a while: the damage it deals and the damage it takes
+   * are multiplied by `dealt` and `taken`, and its auto-attack's interval is divided by `haste`.
+   * A bärsärk's rage lays the last two (its blows are `critical` instead, D-1029); `dealt` waits
+   * for spells and wounds (D-1020). All 1 unless its rules say otherwise, and 1 again when it is
+   * revived.
+   */
+  dealt = 1;
+  taken = 1;
+  haste = 1;
+  /** Over 1, every hit it lands is a critical one and does this many times the damage (D-1029). */
+  critical = 1;
 
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
@@ -394,6 +411,7 @@ export class Combat {
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
+    f.dealt = f.taken = f.haste = f.critical = 1;
     this.emit({ type: 'revive', time: this.time, id });
   }
 
@@ -451,7 +469,7 @@ export class Combat {
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
-      f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval;
+      f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval / f.haste;
       this.fought(f, to);
       this.windup(f, to, 'auto', s.windup);
     }
@@ -532,11 +550,17 @@ export class Combat {
     const [lo, hi] = this.swingOf(from).damage;
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
     if (ability === 'strike') amount *= this.n.abilities.strike.damage;
-    amount = Math.round(amount);
-    this.damage(to, amount, from.id, ability);
+    amount = Math.round(amount * from.dealt * from.critical * to.taken);
+    this.damage(to, amount, from.id, ability, from.critical > 1);
   }
 
-  private damage(to: Fighter, amount: number, by: string | null, ability?: AttackId): void {
+  private damage(
+    to: Fighter,
+    amount: number,
+    by: string | null,
+    ability?: AttackId,
+    critical = false,
+  ): void {
     to.health = Math.max(0, to.health - amount);
     if (by !== null && ability)
       this.emit({
@@ -547,6 +571,7 @@ export class Combat {
         ability,
         amount,
         health: to.health,
+        ...(critical ? { critical: true } : {}),
       });
     if (to.health <= 0) this.die(to, by);
   }

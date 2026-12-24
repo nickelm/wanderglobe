@@ -3,6 +3,7 @@
  * waters that no river line describes: lakes in the drainage's depressions, oxbows, and the crater
  * lakes and hot springs. The order is fixed: the plan's, then lakes, oxbows and pools.
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
 import { BasinCell, neighbors8 } from '../drainage';
@@ -87,7 +88,7 @@ export function oxbowPlaces(plan: WaterPlan, radius: number): WaterFeature[] {
     for (let s = a; s < b; s++) {
       const o = s * SEG;
       length +=
-        Math.hypot(
+        exact.hypot(
           data[o + 3]! - data[o]!,
           data[o + 4]! - data[o + 1]!,
           data[o + 5]! - data[o + 2]!,

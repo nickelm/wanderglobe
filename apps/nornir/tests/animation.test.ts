@@ -42,6 +42,7 @@ import {
   sampleClip,
   skinningPalette,
   solveTwoBone,
+  OFF_HANDS,
   WEAPON_CLASSES,
 } from '../src/game/animation';
 import type {
@@ -832,6 +833,41 @@ describe('the animator', () => {
     expect(a.animator.state.action).toBe('none');
   });
 
+  it('roars once, over the way back from a blow, and is broken off by a fight', () => {
+    const roarer = new ClipSet(
+      rig,
+      [
+        ...library,
+        authored('roar', 1, false, (u) => new Author().turn('head', 1, 0, 0, -u).bake(stand()), {
+          impact: 0.3,
+        }),
+      ],
+      { ...table, 'frenzy.roar': 'roar' },
+    );
+    const roar: DriveEvent = { type: 'frenzy', phase: 'roar' };
+    const now = (a: Actor) => a.animator.state;
+    const a = new Actor(new CharacterAnimator(roarer)).run(0.2).step(DT, roar);
+    expect(now(a)).toMatchObject({ action: 'frenzy', doing: 'roar', actionClip: 'roar' });
+    a.run(0.7);
+    expect(now(a).action).toBe('frenzy');
+    a.run(0.5);
+    expect(now(a).action).toBe('none');
+    // On the way back from a blow, where an emote would be refused; and a blow breaks it off.
+    const attack: DriveEvent = { type: 'attack', windup: 0.3 };
+    a.step(DT, attack).run(0.4).step(DT, { type: 'emote', emote: 'wave' });
+    expect(now(a).action).toBe('attack');
+    a.step(DT, roar);
+    expect(now(a).action).toBe('frenzy');
+    a.step(DT, attack);
+    expect(now(a).action).toBe('attack');
+    // A block still held comes back up after it.
+    const b = new Actor(new CharacterAnimator(roarer));
+    b.step(DT, { type: 'block', on: true }).step(DT, roar).run(0.5);
+    expect(now(b).action).toBe('frenzy');
+    b.run(1);
+    expect(now(b).action).toBe('block');
+  });
+
   it('jumps, lands and runs on; dies, holds the last frame, and rises', () => {
     const a = new Actor().run(0.2);
     a.drive.onGround = false;
@@ -1067,6 +1103,7 @@ describe('the animator', () => {
       () => ({ type: 'sheathe' }),
       () => ({ type: 'emote', emote: pick(EMOTES) }),
       () => ({ type: 'life', action: pick(LIFE_ACTIONS), on: rnd() < 0.8 }),
+      () => ({ type: 'frenzy', phase: 'roar' }),
     ];
     // Every change of state as it is made, several in one step included, against the lists.
     const hops: string[] = [];
@@ -1105,6 +1142,7 @@ describe('the animator', () => {
       }
       if (rnd() < 0.02) d.stance = pick(['relaxed', 'combat']);
       if (rnd() < 0.02) d.weaponClass = pick(WEAPON_CLASSES);
+      if (rnd() < 0.02) d.offHand = pick(OFF_HANDS);
       if (rnd() < 0.02) d.drawn = !d.drawn;
       if (rnd() < 0.05)
         d.lookAt = rnd() < 0.3 ? null : { x: rnd() - 0.5, y: rnd() - 0.5, z: rnd() - 0.5 };

@@ -1,0 +1,227 @@
+/**
+ * The kinds of foes as data (WP-2.161; P-054, D-916): what every world knows of a kind, the same
+ * in each. A kind's name is Swedish and is stored with its gender and four forms, because
+ * generated sentences need them: _draug, draugar, draugen, draugarna_. Its lands and roles are
+ * P-054's table (section 3); what a player can learn about it are the rules its package built.
+ * The individuals (which draug, whose farm) are generated.
+ *
+ * The ids are plain letters. The six here are the first zone's: the varg and the jättevarg, whose
+ * rules are the wolves' (`../wolves`), and the bärsärk, the draug, the bjära and the rövare,
+ * whose rules are `Foes` (`foes.ts`).
+ *
+ * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
+ * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
+ * be able to have wild/evil individuals"): one kind, rövare, over all five peoples (D-1013), each
+ * with numbers of its own (`numbers.ts`).
+ */
+
+/** A Swedish noun's gender: _en_ words are utrum, _ett_ words neutrum. */
+export type Gender = 'utrum' | 'neutrum';
+
+/** A kind's name in the four forms a sentence may need, lower case. */
+export interface KindName {
+  gender: Gender;
+  /** en draug */
+  singular: string;
+  /** draugar */
+  plural: string;
+  /** draugen */
+  definite: string;
+  /** draugarna */
+  definitePlural: string;
+}
+
+/** Something a player can learn about a kind, and keep for the next world. */
+export interface KindLore {
+  id: string;
+  text: string;
+}
+
+export const FOE_KIND_IDS = ['varg', 'jattevarg', 'barsark', 'draug', 'bjara', 'rovare'] as const;
+export type FoeKindId = (typeof FOE_KIND_IDS)[number];
+
+export interface FoeKind {
+  id: FoeKindId;
+  name: KindName;
+  /** An animal, a monster, or members of the peoples. */
+  being: 'animal' | 'monster' | 'people';
+  /**
+   * The peoples whose bodies it has (`PEOPLES` ids), the first the usual one; left out for a
+   * body that is no people's.
+   */
+  peoples?: readonly string[];
+  /**
+   * Whether it is as likely to be of any of its peoples as of another: where nobody says which, the
+   * group's own stream draws it. A kind without this is of its usual people then.
+   */
+  mixed?: true;
+  /** The body its rules move: the wolf's, a people's on two legs, or the bjära's own. */
+  body: 'wolf' | 'humanoid' | 'bjara';
+  /** Where it is met (P-054's table). */
+  lands: readonly string[];
+  /** What it is in a zone (P-054's table): ordinary, first, elite, … */
+  role: readonly string[];
+  learn: readonly KindLore[];
+}
+
+const utrum = (
+  singular: string,
+  plural: string,
+  definite: string,
+  definitePlural: string,
+): KindName => ({ gender: 'utrum', singular, plural, definite, definitePlural });
+
+export const FOE_KINDS: readonly FoeKind[] = [
+  {
+    id: 'varg',
+    name: utrum('varg', 'vargar', 'vargen', 'vargarna'),
+    being: 'animal',
+    body: 'wolf',
+    lands: ['open country', 'forest'],
+    role: ['ordinary'],
+    learn: [
+      {
+        id: 'pack',
+        text: 'Vargar hunt in packs of two to four: the first to see you howls, and the rest come.',
+      },
+      { id: 'night', text: 'After sunset a varg sees you from farther off.' },
+      {
+        id: 'refuge',
+        text: 'A ledge, a steep ramp or deep water stops them: they circle below and give up.',
+      },
+      {
+        id: 'flee',
+        text: 'A badly hurt varg runs for its den, and comes back if the pack fights on.',
+      },
+    ],
+  },
+  {
+    id: 'jattevarg',
+    name: utrum('jättevarg', 'jättevargar', 'jättevargen', 'jättevargarna'),
+    being: 'monster',
+    body: 'wolf',
+    lands: ['dark forest', 'tundra'],
+    role: ['elite'],
+    learn: [
+      { id: 'leader', text: 'A jättevarg leads a pack and holds back until a varg has fallen.' },
+      { id: 'fearless', text: 'It never flees.' },
+      { id: 'rout', text: 'When the jättevarg falls, its pack runs.' },
+    ],
+  },
+  {
+    id: 'barsark',
+    name: utrum('bärsärk', 'bärsärkar', 'bärsärken', 'bärsärkarna'),
+    being: 'people',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    mixed: true,
+    body: 'humanoid',
+    lands: ['roads', 'camps', 'border forts'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'rouse',
+        text: 'A bärsärk that roars is about to rage, and until then it shrugs off half of every blow.',
+      },
+      {
+        id: 'rage',
+        text: 'Raging, it strikes faster and every hit is a critical one; it does not flee, and every blow hurts it more.',
+      },
+      {
+        id: 'shape',
+        text: 'It rages as a bear of its own height, for half a minute, and not again for five.',
+      },
+      { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
+    ],
+  },
+  {
+    id: 'draug',
+    name: utrum('draug', 'draugar', 'draugen', 'draugarna'),
+    being: 'monster',
+    peoples: ['human'],
+    body: 'humanoid',
+    lands: ['abandoned farm', 'ruin', 'winter'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'night',
+        text: 'A draug walks at night and inside its ruin; by day it lies still unless you come close.',
+      },
+      { id: 'slow', text: 'It is strong and slow: step out of its blow.' },
+      { id: 'fade', text: 'It never flees, and fades when it falls.' },
+      { id: 'burial', text: 'Sword, law or a proper burial ends a draug.' },
+    ],
+  },
+  {
+    id: 'bjara',
+    name: utrum('bjära', 'bjäror', 'bjäran', 'bjärorna'),
+    being: 'monster',
+    body: 'bjara',
+    lands: ['farmland round villages'],
+    role: ['ordinary', 'first'],
+    learn: [
+      { id: 'thief', text: 'A bjära is a hare or a ball of yarn, made by magic to steal milk.' },
+      { id: 'shy', text: 'It flees rather than fights, and bites only when it is cornered.' },
+      { id: 'yarn', text: 'One blow ends it: it falls into yarn.' },
+    ],
+  },
+  {
+    id: 'rovare',
+    name: utrum('rövare', 'rövare', 'rövaren', 'rövarna'),
+    being: 'people',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    body: 'humanoid',
+    lands: ['roads', 'camps', 'forest'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'robbers',
+        text: 'Rövare are people who rob travelers. Every people has some, and none is born to it.',
+      },
+      { id: 'shout', text: 'The first to see you shouts, and the others near it come.' },
+      {
+        id: 'blow',
+        text: 'A rövare plants its feet to strike: step back out of its reach and the blow misses.',
+      },
+      {
+        id: 'human',
+        text: 'Människor rob in twos and threes; one badly hurt runs, and comes back while the rest fight.',
+      },
+      {
+        id: 'dvarg',
+        text: 'A dvärg that robs wears mail behind a shield: slow, long to fell, and it never runs.',
+      },
+      {
+        id: 'alv',
+        text: 'Alver rob in pairs, quick and light: an alv gives ground when hurt and is soon back.',
+      },
+      {
+        id: 'vatte',
+        text: 'A vätte is weak alone, so vättar rob four or five to a band, and stand all round you.',
+      },
+      {
+        id: 'troll',
+        text: 'A troll never flees, but it is slow to turn: run to stay at its back, and it seldom strikes you.',
+      },
+    ],
+  },
+];
+
+const BY_ID = new Map<string, FoeKind>(FOE_KINDS.map((k) => [k.id, k]));
+
+/** The kind of an id; throws on one there is not. */
+export function foeKind(id: FoeKindId): FoeKind {
+  const k = BY_ID.get(id);
+  if (!k) throw new Error(`foes: no kind ${String(id)}`);
+  return k;
+}
+
+/** Whether `id` names a kind. */
+export function isFoeKind(id: string): id is FoeKindId {
+  return BY_ID.has(id);
+}
+
+/** A kind's name as a label: the singular with a capital, "Rövare". */
+export function kindLabel(kind: FoeKind): string {
+  const s = kind.name.singular;
+  return s.charAt(0).toLocaleUpperCase('sv') + s.slice(1);
+}

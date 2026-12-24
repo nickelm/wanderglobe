@@ -3,6 +3,7 @@
  * floor is, how steep its walls stand and whether ice shaped it. From the slope, the relief round
  * it, the rock and the climate. The tile kernel carves the form (`valleyWgsl.ts`).
  */
+import * as exact from '../../core/exact';
 import { isLayered, Rock, rockOf } from '../lithology';
 import { smoothstep } from './hydraulics';
 
@@ -85,8 +86,8 @@ export function valleyOf(i: ValleyInput, out: Valley): Valley {
     smoothstep(30, 140, i.relief) *
     (1 - smoothstep(0.55, 0.8, i.ice));
   const trough = smoothstep(0.55, 0.85, i.ice) * smoothstep(0.25, 0.8, upland + 0.3 * canyon);
-  const gorge = t.gorge[0] + t.gorge[1] * i.qbf ** 0.3;
-  const deep = Math.min(t.canyonMax, t.canyon * i.qbf ** 0.25);
+  const gorge = t.gorge[0] + t.gorge[1] * exact.pow(i.qbf, 0.3);
+  const deep = Math.min(t.canyonMax, t.canyon * exact.pow(i.qbf, 0.25));
   const steepWall = WALL[rock] ?? 0.5;
   out.canyon = canyon > 0.35 ? smoothstep(0.35, 0.6, canyon) : 0;
   out.trough = trough;
@@ -107,7 +108,7 @@ export function valleyOf(i: ValleyInput, out: Valley): Valley {
     (1 - smoothstep(0.0006, 0.002, i.slope)) *
     (1 - i.braid) *
     0.22 *
-    i.qbf ** 0.2;
+    exact.pow(i.qbf, 0.2);
   out.terrace =
     smoothstep(40, 250, i.qbf) * (1 - narrow) * (1 - trough) * smoothstep(6, 40, i.relief);
   return out;

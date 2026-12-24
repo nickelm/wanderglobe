@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../../src/core/cubeGrid';
 import { neighborCell } from '../../src/core/faceAdjacency';
 import { DETAIL_TUNING, octavesFor, runDetailStage } from '../../src/world/gpu/detailStage';
+import { prepareExact } from '../../src/world/gpu/exact/exactKernel';
 import { GlobalGrid } from '../../src/world/gpu/globalGrid';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { expectNoGpuErrors, testGpu } from './device';
 
 const gpu = await testGpu();
+if (gpu) await prepareExact(gpu);
 
 describe('octavesFor', () => {
   it('stops before the wavelength drops below three cells', () => {

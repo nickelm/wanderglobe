@@ -11,7 +11,7 @@
  * URL switches (`address.ts`): `?view=clip:Walk_Loop` (or `role:`, `state:`, `change:sit>sitUp`,
  * `fight:bow`, `armor:medium.2`, `item:cloak`, `people:troll`); `?people=dvarg,troll`,
  * `?frame=masculine|feminine|both|mixed`, `?build=-1,0,1`, `?outfit=`, `?weapon=`, `?drawn=1`,
- * `?ground=stairs`; `?t=1.5` and `?pause` for a moment, the same at every visit; `?speed=`,
+ * `?ground=stairs`; `?shape=bear`, `bear.black` or `none,bear` for a shape along the row (`shapes.ts`); `?t=1.5` and `?pause` for a moment, the same at every visit; `?speed=`,
  * `?level=0|1|2`, `?bones`, `?sockets`, `?cam=yaw,pitch,zoom`, `?cycle`. `?bench=31` measures a
  * crowd (`crowd.ts`), with `?seconds=`, `?shadows=0` and `?cull=0`. `?dev` hands the browser
  * tools a handle (`window.gallery`).
@@ -21,7 +21,7 @@ import { showFatalError, showWebGpuRequired } from '@nickelm/wanderglobe/render'
 import { everyClip, loadCharacterAssets } from '../assets';
 import type { CharacterAssets } from '../assets';
 import type { AnimClip } from '../../../game/animation';
-import { castRow, peopleOf, PLAIN } from './cast';
+import { castRow, peopleOf, PLAIN, shapesOf } from './cast';
 import type { CastWish } from './cast';
 import { readAddress, writeAddress } from './address';
 import type { GalleryAddress } from './address';
@@ -158,7 +158,7 @@ class Gallery {
 
   private write(): void {
     clearTimeout(this.linking);
-    const kept = ['dev', 'seconds', 'shadows', 'cull'].filter((k) => query.has(k));
+    const kept = ['dev', 'seconds', 'shadows', 'cull', 'surface'].filter((k) => query.has(k));
     const own = writeAddress(this.address);
     const rest = kept.map((k) => (query.get(k) ? `${k}=${query.get(k)}` : k));
     history.replaceState(null, '', `?${[own, ...rest].filter(Boolean).join('&')}`);
@@ -183,7 +183,9 @@ class Gallery {
     await this.stage.show(this.assets, {
       members: castRow(this.wish(view, a), this.assets),
       program: (m) => view.program(m.appearance.body.frame),
+      shapes: shapesOf(a.shape),
       ground: a.ground,
+      moves: view.moves,
       assetsFor: (raw) => this.withClip(raw),
     });
     this.stage.seek(a.t);

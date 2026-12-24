@@ -20,6 +20,7 @@
  * The walls, hedges and terraces themselves are WP-2.64b and WP-2.64c; WP-2.64a draws the open
  * field's ridge-and-furrow (furlongs.ts).
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
@@ -274,7 +275,7 @@ export function settlementGround(
   const gx = (h(1, 0) - h(-1, 0)) / (2 * step);
   const gy = (h(0, 1) - h(0, -1)) / (2 * step);
   return {
-    slope: Math.hypot(gx, gy),
+    slope: exact.hypot(gx, gy),
     rock: maps.lithology ? rockOf(maps.lithology[cell] ?? 0) : Rock.Shale,
     moisture: maps.moisture ? (maps.moisture[cell] ?? 0.5) : 0.5,
     river: riverFlag || (maps.discharge?.[cell] ?? 0) >= RIVER_DISCHARGE,

@@ -26,6 +26,7 @@
  *  - Moisture (0..1, for biomes and the debug view) is 0.5 × P / PET with a
  *    temperature-driven potential evapotranspiration.
  */
+import * as exact from '../core/exact';
 import { CubeGrid } from '../core/cubeGrid';
 import { directionToCubeFace } from '../core/coords';
 import type { CubeFaceUv } from '../core/coords';
@@ -92,16 +93,16 @@ const MAX_CLIMATE_RES = 128;
 
 /** Sea-level annual mean temperature at a latitude for Earth's tilt (°C). The base curve. */
 export function seaLevelTemperature(lat: number): number {
-  return 27 - 58 * (1 - Math.cos(lat));
+  return 27 - 58 * (1 - exact.cos(lat));
 }
 
 /** Daily mean top-of-atmosphere insolation (W/m²) at latitude `lat` and solar declination `decl`. */
 export function dailyInsolation(lat: number, decl: number): number {
-  const x = -Math.tan(lat) * Math.tan(decl);
-  const h0 = x >= 1 ? 0 : x <= -1 ? Math.PI : Math.acos(x);
+  const x = -exact.tan(lat) * exact.tan(decl);
+  const h0 = x >= 1 ? 0 : x <= -1 ? Math.PI : exact.acos(x);
   return (
     (SOLAR_CONSTANT / Math.PI) *
-    (h0 * Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.sin(h0))
+    (h0 * exact.sin(lat) * exact.sin(decl) + exact.cos(lat) * exact.cos(decl) * exact.sin(h0))
   );
 }
 
@@ -112,7 +113,7 @@ export function insolationYear(lat: number, tilt: number): { mean: number; swing
   let lo = Infinity;
   let hi = -Infinity;
   for (let k = 0; k < steps; k++) {
-    const decl = Math.asin(Math.sin(tilt) * Math.sin((2 * Math.PI * (k + 0.5)) / steps));
+    const decl = exact.asin(exact.sin(tilt) * exact.sin((2 * Math.PI * (k + 0.5)) / steps));
     const q = dailyInsolation(lat, decl);
     sum += q;
     lo = Math.min(lo, q);
@@ -129,14 +130,14 @@ export function prevailingWind(lat: number): [number, number] {
   const a = Math.abs(lat) / DEG;
   const s = Math.sign(lat) || 1;
   if (a < 30) {
-    return [-0.8 * Math.cos((Math.PI / 2) * (a / 30)), -s * 0.4 * Math.sin(Math.PI * (a / 30))];
+    return [-0.8 * exact.cos((Math.PI / 2) * (a / 30)), -s * 0.4 * exact.sin(Math.PI * (a / 30))];
   }
   if (a < 60) {
     const t = (a - 30) / 30;
-    return [Math.sin(Math.PI * t), s * 0.3 * Math.sin(Math.PI * t)];
+    return [exact.sin(Math.PI * t), s * 0.3 * exact.sin(Math.PI * t)];
   }
   const t = (a - 60) / 30;
-  return [-0.5 * Math.sin(Math.PI * t), -s * 0.2 * Math.sin(Math.PI * t)];
+  return [-0.5 * exact.sin(Math.PI * t), -s * 0.2 * exact.sin(Math.PI * t)];
 }
 
 /** Rain-out rate by latitude: convergence at the ITCZ and polar front, subsidence near 30°. */
@@ -144,15 +145,15 @@ export function convergence(lat: number): number {
   const a = Math.abs(lat) / DEG;
   return (
     0.35 +
-    1.3 * Math.exp(-((a / 9) ** 2)) +
-    0.55 * Math.exp(-(((a - 55) / 11) ** 2)) -
-    0.28 * Math.exp(-(((a - 27) / 7) ** 2))
+    1.3 * exact.exp(-exact.pow(a / 9, 2)) +
+    0.55 * exact.exp(-exact.pow((a - 55) / 11, 2)) -
+    0.28 * exact.exp(-exact.pow((a - 27) / 7, 2))
   );
 }
 
 /** Saturation moisture relative to 25 °C air (Clausius–Clapeyron, about 6.5 %/K). */
 function saturation(t: number): number {
-  return Math.exp(0.065 * (t - 25));
+  return exact.exp(0.065 * (t - 25));
 }
 
 /** Potential evapotranspiration (mm/yr) from annual mean temperature. */
@@ -225,7 +226,7 @@ export function computeClimate(
   const x = new Vec3d();
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
-    const lat = Math.asin(clamp(x.y, -1, 1));
+    const lat = exact.asin(clamp(x.y, -1, 1));
     const b = bin(lat);
     const d = inland.angle[c] === Infinity ? REACH : inland.angle[c]! * params.radius;
     const dOff = offshore.angle[c] === Infinity ? REACH : offshore.angle[c]! * params.radius;
@@ -235,9 +236,9 @@ export function computeClimate(
     const latT = clamp(Math.abs(lat) + latWarp, 0, Math.PI / 2);
     const refAlt = Math.max(0, height[c]!) / params.reliefScale;
     const interiorChill =
-      ocean[c] === 1 ? 0 : 7 * Math.sin(Math.abs(lat)) * (1 - Math.exp(-d / (600 * KM * cs)));
+      ocean[c] === 1 ? 0 : 7 * exact.sin(Math.abs(lat)) * (1 - exact.exp(-d / (600 * KM * cs)));
     const oceanWarmth =
-      ocean[c] === 1 ? 9 * Math.sin(Math.abs(lat)) * (1 - Math.exp(-dOff / (500 * KM * cs))) : 0;
+      ocean[c] === 1 ? 9 * exact.sin(Math.abs(lat)) * (1 - exact.exp(-dOff / (500 * KM * cs))) : 0;
     temperature[c] =
       seaLevelTemperature(latT) +
       K_PER_WATT_MEAN * (qMean[b]! - qEarth[b]!) +
@@ -248,7 +249,7 @@ export function computeClimate(
       LAPSE_RATE * refAlt;
     condensationTemp[c] = temperature[c]! + interiorChill;
     // Thermal inertia: the ocean swings about a quarter as much as a continental interior.
-    const response = ocean[c] === 1 ? 0.25 : 0.35 + 0.65 * (1 - Math.exp(-d / (400 * KM * cs)));
+    const response = ocean[c] === 1 ? 0.25 : 0.35 + 0.65 * (1 - exact.exp(-d / (400 * KM * cs)));
     temperatureRange[c] = K_PER_WATT_SEASON * qSwing[b]! * response;
   }
 
@@ -300,7 +301,7 @@ export function computeClimate(
   const cellAngle = Math.PI / 2 / cn;
   for (let c = 0; c < cc; c++) {
     cg.center(c, x);
-    const lat = Math.asin(clamp(x.y, -1, 1));
+    const lat = exact.asin(clamp(x.y, -1, 1));
     const latW = lat + WIND_LATITUDE_WARP * wNoise.fbm(x.x * 1.6, x.y * 1.6, x.z * 1.6, 3);
     const [we, wn] = prevailingWind(clamp(latW, -Math.PI / 2, Math.PI / 2));
     cWindE[c] = we;
@@ -337,7 +338,7 @@ export function computeClimate(
       hUp += w * liftHeight[cell]!;
     }
     // Rise along the wind per meter traveled (reference heights, so slopes are Earth-like).
-    const speed = Math.hypot(we, wn);
+    const speed = exact.hypot(we, wn);
     const dist = Math.max(1e-3, speed) * cellAngle * params.radius;
     // Gentle rises (below about 1:500) barely lift air; ranges do.
     lift[c] = Math.max(0, (liftHeight[c]! - hUp) / dist - 0.002);
@@ -366,7 +367,7 @@ export function computeClimate(
   const eddyFloor = new Float64Array(cc);
   for (let c = 0; c < cc; c++) {
     qsat[c] = saturation(cTemp[c]!);
-    eddyFloor[c] = EDDY_FRACTION * OCEAN_HUMIDITY * qsat[c]! * Math.exp(-cInland[c]! / EDDY_REACH);
+    eddyFloor[c] = EDDY_FRACTION * OCEAN_HUMIDITY * qsat[c]! * exact.exp(-cInland[c]! / EDDY_REACH);
     q[c] = cOcean[c]! > 0.5 ? 0.75 * qsat[c]! : 0;
   }
   const iterations = Math.min(600, Math.max(60, 3 * cn));
@@ -430,7 +431,7 @@ export function computeClimate(
       wn += w * cWindN[cell]!;
     }
     grid.center(c, x);
-    const jitter = Math.exp(0.35 * pNoise.fbm(x.x * 8, x.y * 8, x.z * 8, 4));
+    const jitter = exact.exp(0.35 * pNoise.fbm(x.x * 8, x.y * 8, x.z * 8, 4));
     precipitation[c] = pr * scale * jitter * params.moistureScale;
     moisture[c] = clamp(
       (0.5 * precipitation[c]!) / potentialEvapotranspiration(temperature[c]!),

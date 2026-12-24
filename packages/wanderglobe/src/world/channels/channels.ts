@@ -5,6 +5,7 @@
  * `RiverIndex` takes the migrated lines in place of its own planform and adds
  * the oxbows as standing water.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
@@ -80,7 +81,7 @@ export function floodplainOf(
     const a = line[i - 1]!;
     const b = line[i]!;
     s[i] =
-      s[i - 1]! + Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
+      s[i - 1]! + exact.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
   }
   const L = s[n - 1]!;
   const count = Math.max(2, Math.ceil(L / t.every) + 1);
@@ -167,7 +168,7 @@ export function lakeAlong(
     if (i > 0) {
       const a = line[i - 1]!;
       s[i] =
-        s[i - 1]! + Math.acos(Math.min(1, a[0]! * q[0]! + a[1]! * q[1]! + a[2]! * q[2]!)) * radius;
+        s[i - 1]! + exact.acos(Math.min(1, a[0]! * q[0]! + a[1]! * q[1]! + a[2]! * q[2]!)) * radius;
     }
     if (lakeDepth(p.set(q[0]!, q[1]!, q[2]!)) > 0.5) {
       wet[i] = 1;

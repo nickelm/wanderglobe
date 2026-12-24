@@ -4,6 +4,7 @@
  * could not pass are closed and the search asked again. What it answers is a line walked every 4 m,
  * or why there is none and how near one comes.
  */
+import * as exact from '../../core/exact';
 import { tileKeyString } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import type { TileData } from '../gpu/tileSynth';
@@ -79,7 +80,7 @@ export function cellLine(f: WalkFieldData, way: CellWay): WalkLine {
       climb += forward ? link.up : link.down;
     } else if (k > 0) {
       const b = way.cells[k - 1]!;
-      length += Math.hypot(field.x(c) - field.x(b), field.y(c) - field.y(b));
+      length += exact.hypot(field.x(c) - field.x(b), field.y(c) - field.y(b));
       climb += Math.max(0, field.height(c) - field.height(b));
     }
     field.direction(c, d);
@@ -125,7 +126,7 @@ async function seek(field: WalkFieldData, o: WalkAsk, ask: number): Promise<Walk
   const whole = new WalkField(field);
   const R = field.radius;
   const apart = (a: Readonly<Vec3d>, b: Readonly<Vec3d>) =>
-    2 * R * Math.asin(Math.min(1, a.distanceTo(b) / 2));
+    2 * R * exact.asin(Math.min(1, a.distanceTo(b) / 2));
   const answer: WalkAnswer = {
     found: false,
     reason: 'outside',

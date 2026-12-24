@@ -19,4 +19,4 @@ export type {
   VitalsRecord,
 } from './gameState';
 export { fightState, newAttempt, SAVE_RULES, SaveKeeper, saveRefusal } from './keeper';
-export type { FightState, SaveWhy } from './keeper';
+export type { FightState, Hunters, SaveWhy } from './keeper';

@@ -18,21 +18,31 @@ import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { EntitySkeleton } from '@nickelm/wanderglobe/render';
 import type { Entity, EntityLayer } from '@nickelm/wanderglobe/render';
 import { boneMatrix, CharacterAnimator, createDrive, fightRoles } from '../../game/animation';
-import type { ActorDrive, ClipSet } from '../../game/animation';
+import type { ActorDrive, ClipRole, ClipSet, DriveEvent } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
-import { peopleById } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
+import {
+  bodyById,
+  clipsInShape,
+  gearInShape,
+  inShape,
+  shapeById,
+} from '../../game/character/shapes';
+import type { FigureShape } from '../../game/character/shapes';
 import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
+import { clearOfBody, limbsOf, pointsOf } from './abody';
+import type { Limbs } from './abody';
 import { endsOf, layOnGround } from './aground';
 import { BASE_ROLES } from './assets';
 import type { CharacterAssets, CharacterFrame } from './assets';
 import { BowPull } from './bow';
 import { CloakSwing } from './cloak';
-import { bodyProportions, carriageOf, sizeOf } from './carriage';
+import { bodyFor, bodyProportions, carriageOf, heldSize } from './carriage';
 import type { CharacterSurface, DrawnCharacter } from './material';
 import {
+  ARROW_ENTRY,
   AT_REST_RANK,
   HELD_ENTRIES,
   HELD_SLOTS,
@@ -41,7 +51,7 @@ import {
   STRING_ENTRY,
   SWING_ENTRY,
 } from './plan';
-import type { BuiltCharacter, BuiltLevel, CharacterPlan } from './plan';
+import type { BuiltCharacter, BuiltLevel, CharacterPlan, HeldSlot } from './plan';
 import type { HeldSets } from './textures';
 
 export interface FigureOptions {
@@ -49,13 +59,17 @@ export interface FigureOptions {
   equipment?: Equipment;
   /** Shifts which frames a far figure's pose is worked out on; its index in the crowd will do. */
   stagger?: number;
+  /** Whose own clips it plays (`CharacterManifest.peopleClips`), where not its people's: a foe's. */
+  moves?: string;
+  /** The shape it is in (`shapes.ts`), and the coat it has there; null for its own. */
+  shape?: FigureShape | null;
 }
 
 export type FigureEvent =
   /** A foot came down: where, in the figure's own frame (m), and how fast the body moves (m/s). */
   | { type: 'footstep'; side: 'L' | 'R'; x: number; z: number; speed: number }
-  /** The clip's blow lands. */
-  | { type: 'impact' }
+  /** The clip's blow lands, by the weapon in this hand. One struck with both tells of each. */
+  | { type: 'impact'; hand: 'right' | 'left' }
   /** A spell or an arrow leaves the hand. */
   | { type: 'release' };
 
@@ -97,9 +111,27 @@ export const FIGURE_TUNING = {
   ],
 } as const;
 
+/**
+ * Goes along with what a figure holds, at every pose and between two frames (`fx/`): an arm that
+ * strikes turns by half a round in a tenth of a second, which two frames a fifteenth apart do not
+ * tell. It is called before the pose is drawn.
+ */
+export interface HeldWatcher {
+  /** How many poses it wants of a frame of `dt` s: 1 but where an arm is fast. */
+  poses(dt: number): number;
+  /** The figure is posed as it is `left` s before the frame's end. */
+  posed(figure: CharacterFigure, left: number): void;
+}
+
 /** What a hanging item is moved by: its place in the hand and its place of rest. */
 interface Hold {
   entry: number;
+  /** In the off hand, which draws at its own moment. */
+  other: boolean;
+  /** Whether it is kept out of the legs while it is in the hand: not a shield, which is strapped on. */
+  clear: boolean;
+  /** How it is turned for that (rad, along the turn's axis, the model's space). */
+  turned: Float32Array;
   drawn: Hang;
   sheathed: Hang;
 }
@@ -117,19 +149,36 @@ interface Shown {
   built: BuiltCharacter;
 }
 
+/** What is to be drawn: the character as it is, or the shape it is in and what that holds. */
 interface Wish {
   look: Appearance;
   gear: Equipment;
+  /** Whose hands the gear is in: the character itself, in a shape or not. */
+  bearer: Appearance;
+}
+
+function wishOf(look: Appearance, gear: Equipment, shape: FigureShape | null): Wish {
+  const s = shape && shapeById(shape.id);
+  if (!s) return { look, gear, bearer: look };
+  return { look: inShape(s, shape.fur, look), gear: gearInShape(s, gear), bearer: look };
 }
 
 /**
  * Fetches what a character would be drawn from, where nothing waits for it yet: the creator's,
- * for a choice that is only pointed at.
+ * for a choice that is only pointed at, or the shape of one who may change in the next fight.
  */
-export function fetchAhead(assets: CharacterAssets, look: Appearance, gear: Equipment): void {
+export function fetchAhead(
+  assets: CharacterAssets,
+  own: Appearance,
+  worn: Equipment,
+  shape: FigureShape | null = null,
+): void {
   const { files, wardrobe } = assets;
-  const { mesh, needs } = wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
-  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, look.people)])
+  const { look, gear } = wishOf(own, worn, shape);
+  const { mesh, needs } = wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
+  const beast = shapeById(look.people);
+  const whose = beast ? clipsInShape(beast, gear.items.mainHand?.weaponClass) : look.people;
+  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, whose)])
     if (!files.has(key)) void files.want(key, true);
 }
 
@@ -145,17 +194,25 @@ export class CharacterFigure {
   /** Stature (m), and a sphere that holds every pose: its radius and its center over the feet. */
   readonly bounds = { height: 1.8, radius: 1.8, center: 0.9 };
   readonly stats: FigureStats = { level: -1, triangles: 0, vertices: 0, buildMs: 0, swapMs: 0 };
+  /** Who goes along with what it holds. */
+  watcher: HeldWatcher | null = null;
 
   private body: CharacterAnimator;
   private frame: BodyFrame;
   private look: Appearance;
   private gear: Equipment;
+  private shape: FigureShape | null;
   private readonly mesh: SkinnedMesh;
   private readonly skeleton: EntitySkeleton;
   private readonly drawn: DrawnCharacter;
   private holds: Hold[] = [];
   /** The outermost points of what each of `HELD_SLOTS` holds. */
   private ends: readonly Float32Array[] = HELD_SLOTS.map(() => new Float32Array(0));
+  /** Points on each (`abody.ts`), and the limbs they stay out of. */
+  private points: readonly Float32Array[] = HELD_SLOTS.map(() => new Float32Array(0));
+  private limbs: Limbs | null = null;
+  /** The mesh the limbs were read from. */
+  private limbed: BuiltCharacter | null = null;
   private readonly bow = new BowPull();
   /** The palette entry of a bow: it is in the main hand's slot. */
   private get strung(): number {
@@ -163,8 +220,11 @@ export class CharacterFigure {
   }
   private readonly cloak = new CloakSwing();
   private cloaked = false;
-  /** Since the last pose (s). */
+  /** Since the last pose, and since the last one that is drawn (s). */
   private waited = 0;
+  private undrawn = 0;
+  /** The frame's events, until the pose they are taken at. */
+  private readonly told: DriveEvent[] = [];
   private handRank = 0;
   private shown: Shown | null = null;
   /** What is asked for and not yet drawn; the running work takes the newest. */
@@ -180,6 +240,7 @@ export class CharacterFigure {
   private working: Promise<void> = Promise.resolve();
   /** What it holds changed since the last pose. */
   private rehang = false;
+  private stowed = true;
   private gone = false;
   private layer: { of: EntityLayer; range: number | undefined; entity: Entity } | null = null;
   private stood: { feet: Vec3d; up: Vec3d; forward: Vec3d } | null = null;
@@ -195,9 +256,11 @@ export class CharacterFigure {
   ) {
     this.look = options.appearance;
     this.gear = options.equipment ?? emptyEquipment();
-    this.frame = this.look.body.frame;
-    this.body = this.animate(this.look);
-    this.drawn = { row: surface.dyes.take(), dissolve: 0, flash: 0, hold: 0 };
+    this.shape = options.shape ?? null;
+    const { look } = this.wish();
+    this.frame = look.body.frame;
+    this.body = this.animate(look);
+    this.drawn = { row: surface.dyes.take(), dissolve: 0, held: null, flash: 0, hold: 0 };
     this.skeleton = new EntitySkeleton(this.body.rig.count + HELD_ENTRIES);
     this.mesh = new SkinnedMesh(new BufferGeometry(), surface.material);
     this.mesh.name = 'character';
@@ -206,7 +269,7 @@ export class CharacterFigure {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.skeleton.bindTo(this.mesh);
     this.object.add(this.mesh);
-    this.measure(this.look);
+    this.measure(look);
     this.arm();
     this.ready = this.renew();
     // Whoever does not wait for it must not find an unhandled rejection.
@@ -246,6 +309,15 @@ export class CharacterFigure {
     this.castShadows = this.drawn.dissolve < 0.5;
   }
 
+  /** The same for its weapons alone, where they do not go with the body; null where they do. */
+  get heldDissolve(): number | null {
+    return this.drawn.held;
+  }
+
+  set heldDissolve(d: number | null) {
+    this.drawn.held = d;
+  }
+
   /** Whether it casts a shadow. A dissolve past its half switches it off: set it again after. */
   get castShadows(): boolean {
     return this.layer ? this.layer.entity.castShadows : this.mesh.castShadow;
@@ -266,6 +338,19 @@ export class CharacterFigure {
   }
 
   /**
+   * Whether what it bears but does not hold is drawn, where it hangs. A long blade on the back of
+   * one that lies goes through its hip and the ground.
+   */
+  get showsStowed(): boolean {
+    return this.stowed;
+  }
+
+  set showsStowed(on: boolean) {
+    if (on !== this.stowed) this.rehang = true;
+    this.stowed = on;
+  }
+
+  /**
    * Changes the looks or the gear. Both resolve when the change is on screen, at once where no
    * new mesh is needed, and the old look stays until then. Of changes in quick succession the
    * last one counts.
@@ -279,6 +364,29 @@ export class CharacterFigure {
     this.gear = e;
     this.arm();
     return this.renew();
+  }
+
+  /** The shape it is in, or null; `appearance` and `equipment` stay the character's own. */
+  get inShape(): FigureShape | null {
+    return this.shape;
+  }
+
+  /**
+   * Goes into a shape, or out of it with null: another mesh and another size, at one moment and
+   * in one pose, once its files are there (`fetchAhead` before a fight). Of a body on the shape's
+   * own frame and on everyone's clips the animator stays; another body gets a new one, as at any
+   * change of frame (`animator`). Either way it goes on where it was: a step, a stance or a blow
+   * under way is not lost.
+   */
+  setShape(shape: FigureShape | null): Promise<void> {
+    this.shape = shape;
+    return this.renew();
+  }
+
+  /** The files with the clips it would play in these roles, in the body it is to be drawn in. */
+  clipKeys(roles: readonly ClipRole[]): string[] {
+    const { look } = this.wish();
+    return this.assets.clipKeys(look.body.frame, roles, this.movesOf(look));
   }
 
   /** Puts the figure in the world. Not drawn until it is placed. */
@@ -319,36 +427,109 @@ export class CharacterFigure {
     const away = options.distance ?? (entity ? entity.distance : 0);
     this.refine(Number.isFinite(away) ? away / this.bounds.height : 1e3, visible);
 
-    const moved = body.update(drive, dt);
     events.length = 0;
-    if (body.footfallL) this.step(0, drive);
-    if (body.footfallR) this.step(1, drive);
-    if (body.impact) events.push(IMPACT);
-    if (body.released) events.push(RELEASE);
+    const watcher = visible ? this.watcher : null;
+    const poses = watcher ? Math.max(1, watcher.poses(dt)) : 1;
+    const step = dt / poses;
+    let moved = false;
+    // What happened this frame is taken at its end, as in a frame of one pose.
+    if (poses > 1) pour(drive.events, this.told);
+    for (let i = 1; i <= poses; i++) {
+      if (i === poses && poses > 1) pour(this.told, drive.events);
+      const posed = body.update(drive, step);
+      if (body.footfallL) this.step(0, drive);
+      if (body.footfallR) this.step(1, drive);
+      if (body.impact) events.push(body.strikes === 'left' ? IMPACT_LEFT : IMPACT);
+      if (body.second) events.push(IMPACT_LEFT);
+      if (body.released) events.push(RELEASE);
+      this.waited += step;
+      if (!posed && !this.rehang) continue;
+      moved = true;
+      this.hold(drive);
+      watcher?.posed(this, dt - i * step);
+    }
     this.bow.wait(dt);
-    this.waited += dt;
-    if (!moved && !this.rehang) return;
+    this.undrawn += dt;
+    if (!moved) return;
+    const { palette } = this.skeleton;
+    if (this.bow.rest) {
+      const { count } = body.rig;
+      if (this.hidden)
+        for (const entry of [STRING_ENTRY, ARROW_ENTRY]) this.hide(palette, count + entry);
+      else this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
+    }
+    if (this.cloaked) {
+      const { forward, right } = drive.velocity;
+      const first = body.rig.count + SWING_ENTRY;
+      this.cloak.update(body, this.undrawn, forward, right, palette, first);
+    }
+    this.undrawn = 0;
+    this.skeleton.commit();
+  }
+
+  /** Whether nothing it bears is drawn. */
+  private get hidden(): boolean {
+    return !this.stowed && !this.body.weaponInHand;
+  }
+
+  /** Takes the pose over and hangs what is held on it, clear of the legs and the ground. */
+  private hold(drive: Readonly<ActorDrive>): void {
+    const { body, hidden } = this;
     this.rehang = false;
     const { palette } = this.skeleton;
     this.drawn.hold = body.weaponInHand ? this.handRank : AT_REST_RANK;
     palette.set(body.palette);
     for (let i = 0; i < this.holds.length; i++) {
       const h = this.holds[i];
-      this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
-      if (drive.onGround && !drive.swimming)
-        layOnGround(palette, h.entry * 16, this.ends[h.entry - body.rig.count]);
-    }
-    if (this.bow.rest) {
-      const { count } = body.rig;
-      this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
-    }
-    if (this.cloaked) {
-      const { forward, right } = drive.velocity;
-      const first = body.rig.count + SWING_ENTRY;
-      this.cloak.update(body, this.waited, forward, right, palette, first);
+      if (hidden) {
+        this.hide(palette, h.entry);
+        continue;
+      }
+      const inHand = h.other ? body.otherInHand : body.weaponInHand;
+      this.hang(inHand ? h.drawn : h.sheathed, palette, h.entry * 16);
+      const slot = h.entry - body.rig.count;
+      if (inHand && h.clear && this.limbs)
+        clearOfBody(
+          palette,
+          h.entry * 16,
+          this.points[slot],
+          this.limbs,
+          this.freeHand(h),
+          h.turned,
+          this.waited,
+        );
+      else h.turned.fill(0);
+      if (drive.onGround && !drive.swimming) layOnGround(palette, h.entry * 16, this.ends[slot]);
     }
     this.waited = 0;
-    this.skeleton.commit();
+  }
+
+  /**
+   * What is in a hand now: its outermost points in its own frame (x, y, z of each), whose +y goes
+   * along the haft and +z the way its edge looks; null for nothing.
+   */
+  inHand(slot: HeldSlot): Float32Array | null {
+    const entry = this.body.rig.count + HELD_SLOTS.indexOf(slot);
+    const h = this.holds.find((o) => o.entry === entry);
+    const there = h && (h.other ? this.body.otherInHand : this.body.weaponInHand);
+    return there ? this.ends[HELD_SLOTS.indexOf(slot)] : null;
+  }
+
+  /** The way a haft in a hand points, in that hand's own frame. */
+  haftIn(slot: HeldSlot): readonly [number, number, number] {
+    const entry = this.body.rig.count + HELD_SLOTS.indexOf(slot);
+    const m = this.holds.find((o) => o.entry === entry)?.drawn.matrix;
+    if (!m) return [0, 1, 0];
+    const long = Math.hypot(m[4], m[5], m[6]);
+    return [m[4] / long, m[5] / long, m[6] / long];
+  }
+
+  /** Where a point of what a hand holds is, in the figure's frame (m), written to `out` at `o`. */
+  heldPoint(slot: HeldSlot, p: readonly number[], out: Float64Array, o: number): void {
+    const m = this.skeleton.palette;
+    const at = (this.body.rig.count + HELD_SLOTS.indexOf(slot)) * 16;
+    for (let k = 0; k < 3; k++)
+      out[o + k] = m[at + k] * p[0] + m[at + 4 + k] * p[1] + m[at + 8 + k] * p[2] + m[at + 12 + k];
   }
 
   dispose(): void {
@@ -377,8 +558,8 @@ export class CharacterFigure {
     const { mainHand, offHand } = this.gear.items;
     this.drive.weaponClass = mainHand?.weaponClass ?? 'unarmed';
     const other = offHand && itemType(offHand.type)?.offHandClass;
-    // A second blade hangs beside the first: it has no pose of its own.
-    this.drive.offHand = other === 'shield' || other === 'focus' ? other : 'none';
+    this.drive.offHand =
+      other === 'shield' || other === 'focus' ? other : offHand?.weaponClass ? 'dual' : 'none';
     this.drive.drawn = this.gear.drawn;
     this.learn();
   }
@@ -388,8 +569,7 @@ export class CharacterFigure {
     if (!this.shown || this.gone) return;
     const { files } = this.assets;
     const { weaponClass, offHand } = this.drive;
-    const { people } = this.look;
-    const keys = this.assets.clipKeys(this.frame, fightRoles(weaponClass, offHand), people);
+    const keys = this.clipKeys(fightRoles(weaponClass, offHand));
     for (const end of this.moves.splice(0)) end();
     for (const key of keys)
       if (!files.has(key))
@@ -398,18 +578,22 @@ export class CharacterFigure {
         });
   }
 
+  private wish(): Wish {
+    return wishOf(this.look, this.gear, this.shape);
+  }
+
   private planOf({ look, gear }: Wish): CharacterPlan {
     const { wardrobe, files } = this.assets;
-    return wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
+    return wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
   }
 
   private renew(): Promise<void> {
     if (this.gone) return Promise.resolve();
-    const wish: Wish = { look: this.look, gear: this.gear };
+    const wish = this.wish();
     if (!this.busy && this.shown) {
       const plan = this.planOf(wish);
       if (this.shown.key === plan.mesh.key) {
-        this.wear(plan, wish.look);
+        this.wear(plan, wish);
         this.waitFor(plan.lacks);
         return Promise.resolve();
       }
@@ -449,7 +633,7 @@ export class CharacterFigure {
         if (this.gone) return held.release();
         const t0 = performance.now();
         if (this.shown?.key !== built.key) this.stand(built);
-        this.wear(plan, wish.look);
+        this.wear(plan, wish);
         this.held?.release();
         this.held = held;
         this.stats.swapMs = performance.now() - t0;
@@ -473,7 +657,7 @@ export class CharacterFigure {
     const asked = new Set<string>();
     for (;;) {
       const plan = this.planOf(wish);
-      const base = assets.clipKeys(plan.mesh.frame, BASE_ROLES, wish.look.people);
+      const base = assets.clipKeys(plan.mesh.frame, BASE_ROLES, this.movesOf(wish.look));
       const coming = [...plan.needs, ...base].filter((k) => !files.has(k));
       if (coming.length === 0) return plan;
       // It was asked for and did not come, and the plan made since cannot do without it.
@@ -501,6 +685,7 @@ export class CharacterFigure {
     this.shown = { key: built.key, built, geometries: built.levels.map(geometryOf) };
     this.stats.buildMs = built.ms;
     this.ends = HELD_SLOTS.map((_, k) => endsOf(built.levels[0], this.body.rig.count + k));
+    this.points = HELD_SLOTS.map((_, k) => pointsOf(built.levels[0], this.body.rig.count + k));
     this.bow.rest = middleOf(built.levels[0], this.body.rig.count + STRING_ENTRY);
     this.show(Math.max(0, this.stats.level));
     this.mesh.visible = true;
@@ -508,36 +693,53 @@ export class CharacterFigure {
   }
 
   /** What needs no mesh: the colors, the body's size, and what hangs where. */
-  private wear(plan: CharacterPlan, look: Appearance): void {
+  private wear(plan: CharacterPlan, { look, bearer }: Wish): void {
     this.surface.dyes.write(this.drawn.row, plan.dyes, this.surface.textures.layerOf);
     const frame = this.assets.frames[plan.mesh.frame];
-    if (this.body.clips !== clipsFor(frame, look)) {
+    if (this.body.clips !== this.clipsFor(frame, look)) {
+      const before = this.body;
       this.frame = plan.mesh.frame;
       this.body = this.animate(look);
+      // Another body, in the middle of the same step and the same blow.
+      this.body.takeOver(before);
     } else {
       const { rig, measures } = frame;
-      const people = peopleById(look.people)!;
+      const people = bodyById(look.people)!;
       this.body.setProportions(bodyProportions(rig, look, people, measures));
       this.body.carriage = carriageOf(rig, people);
     }
     this.measure(look);
     const { rig } = this.body;
-    const size = sizeOf(look, this.assets.frames[this.frame].measures);
-    const hand = this.body.proportions.scale * this.stretchOf(rig.role.handR);
-    // A people with a body mesh of its own says how large its things are and where its sockets
-    // lie (`People.held`); on the others both follow the body's shape. There a grip fits the hand,
-    // but a small people's sword is no toy.
-    const { held } = peopleById(look.people)!;
-    const own = held.size !== 1;
-    const scale = own ? held.size : Math.sqrt(size * hand);
+    const { built } = this.shown!;
+    if (this.limbed !== built) {
+      this.limbs = limbsOf(built.levels[0], rig, plan.mesh.pieces);
+      this.limbed = built;
+    }
+    const people = bodyById(look.people)!;
+    const { held } = people;
+    const own = held.hand !== 1;
+    const { measures } = this.assets.frames[this.frame];
+    let made = this.body.proportions;
+    let scale = 1;
+    if (look === bearer) scale = heldSize(rig, look, people, measures, made);
+    else {
+      // In a shape a thing stays as large as it was in its bearer's hands, or as large as the paws
+      // can swing past the belly where that is less, and the sockets stay where they are on the
+      // body the beast was modeled as, however large its bones are now.
+      const its = this.assets.frames[bearer.body.frame];
+      scale = Math.min(
+        heldSize(its.rig, bearer, bodyById(bearer.people)!, its.measures),
+        (held.size * look.height) / people.height.mean,
+      );
+      made = bodyFor(rig, people, measures);
+    }
     const hang = (socket: SocketFrame): Hang => {
       const matrix = Float32Array.from(socketMatrix(socket));
       for (let i = 0; i < 12; i++) matrix[i] *= scale;
       const bone = rig.index(socket.bone);
       const reach = socket.bone.startsWith('hand') ? held.hand : held.trunk;
-      const { stretch } = this.body.proportions;
       const at = socket.position.map((v, k) =>
-        own ? (v * reach) / (this.body.proportions.scale * stretch[bone * 6 + k]) : v,
+        own ? (v * reach) / (made.scale * made.stretch[bone * 6 + k]) : v,
       );
       return { bone, at, matrix };
     };
@@ -547,22 +749,32 @@ export class CharacterFigure {
     this.rehang = true;
     this.holds = plan.held.map((h) => ({
       entry: rig.count + HELD_SLOTS.indexOf(h.slot),
+      other: h.slot === 'offHand',
+      clear: itemType(h.item.type)?.offHandClass !== 'shield',
+      turned: new Float32Array(3),
       drawn: hang(h.drawn),
       sheathed: hang(h.sheathed),
     }));
   }
 
-  private stretchOf(bone: number): number {
-    const { stretch } = this.body.proportions;
-    return Math.cbrt(stretch[bone * 6] * stretch[bone * 6 + 1] * stretch[bone * 6 + 2]);
+  /** Whose clips it plays, of those with clips of their own. */
+  private movesOf(look: Appearance): string {
+    const shape = shapeById(look.people);
+    if (shape) return clipsInShape(shape, this.gear.items.mainHand?.weaponClass);
+    return this.options.moves ?? look.people;
+  }
+
+  /** The clips a body plays: its people's own, or its foe's, where there are some. */
+  private clipsFor(f: CharacterFrame, look: Appearance): ClipSet {
+    return f.own[this.movesOf(look)] ?? f.clips;
   }
 
   private animate(look: Appearance): CharacterAnimator {
     const frame = this.assets.frames[this.frame];
     const { rig, measures } = frame;
-    const people = peopleById(look.people)!;
+    const people = bodyById(look.people)!;
     const carriage = carriageOf(rig, people);
-    return new CharacterAnimator(clipsFor(frame, look), {
+    return new CharacterAnimator(this.clipsFor(frame, look), {
       proportions: bodyProportions(rig, look, people, measures),
       stagger: this.options.stagger ?? 0,
       ...(carriage ? { carriage } : {}),
@@ -622,6 +834,29 @@ export class CharacterFigure {
     this.events.push(s);
   }
 
+  /**
+   * Where the hand that does not hold `h` closes (m, the model's space): it may lie on the same
+   * haft. Null where it holds a thing of its own.
+   */
+  private freeHand(h: Hold): Float32Array | null {
+    if (this.holds.length > 1) return null;
+    const { rig, model } = this.body;
+    const r = rig.role;
+    const right = h.drawn.bone !== r.handR;
+    const a = right ? r.middle1R : r.middle1L;
+    const b = right ? r.middle3R : r.middle3L;
+    const hand = right ? r.handR : r.handL;
+    const [i, j] = a < 0 || b < 0 ? [hand, hand] : [a, b];
+    for (let k = 0; k < 3; k++) grip[k] = (model.t[i * 3 + k] + model.t[j * 3 + k]) / 2;
+    return grip;
+  }
+
+  /** Draws nothing of an item: all of it in one point. */
+  private hide(out: Float32Array, entry: number): void {
+    out.fill(0, entry * 16, entry * 16 + 15);
+    out[entry * 16 + 15] = 1;
+  }
+
   /** Hangs an item: at its socket on the body as it is shaped, but not stretched with the bone. */
   private hang(h: Hang, out: Float32Array, o: number): void {
     const { model, proportions, matrices } = this.body;
@@ -645,9 +880,6 @@ export class CharacterFigure {
   }
 }
 
-/** The clips a body plays: its people's own where it has some. */
-const clipsFor = (f: CharacterFrame, look: Appearance): ClipSet => f.own[look.people] ?? f.clips;
-
 /** The middle of the vertices bound to `entry`, null where there are none. */
 function middleOf(l: BuiltLevel, entry: number): number[] | null {
   const sum = [0, 0, 0];
@@ -660,10 +892,18 @@ function middleOf(l: BuiltLevel, entry: number): number[] | null {
   return n > 0 ? sum.map((s) => s / n) : null;
 }
 
+/** Moves what is in one list to the end of the other. */
+function pour(from: DriveEvent[], to: DriveEvent[]): void {
+  for (let i = 0; i < from.length; i++) to.push(from[i]);
+  from.length = 0;
+}
+
 const NOTHING: UpdateOptions = {};
-const IMPACT: FigureEvent = { type: 'impact' };
+const IMPACT: FigureEvent = { type: 'impact', hand: 'right' };
+const IMPACT_LEFT: FigureEvent = { type: 'impact', hand: 'left' };
 const RELEASE: FigureEvent = { type: 'release' };
 const turn = new Float32Array(16);
+const grip = new Float32Array(3);
 const optionsOf = (range: number | undefined) => (range === undefined ? {} : { range });
 
 function geometryOf(l: BuiltLevel): BufferGeometry {

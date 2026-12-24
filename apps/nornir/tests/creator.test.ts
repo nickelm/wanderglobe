@@ -8,12 +8,14 @@ import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { rng } from '@nickelm/wanderglobe/core';
 import { GENERATOR_VERSION, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 import { colorWord, FACE_WORDS, PEOPLE_WORDS, placeWord } from '../src/app/character/creatorWords';
 import { CreatorState } from '../src/app/character/creatorState';
-import { DEFAULT_PROFILE, SAVE_FORMAT, SaveStore } from '../src/app/saves';
+import { DEFAULT_PROFILE, migrateSave, SAVE_FORMAT, SaveStore } from '../src/app/saves';
 import type { SaveRecord } from '../src/app/saves';
 import {
+  defaultAppearance,
   FACE_SLIDERS,
   NONE,
   STANDARD_PARTS,
@@ -25,9 +27,12 @@ import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import { defaultPlayer, playerOf, recordOf } from '../src/game/character/player';
 import {
   defaultStart,
+  deriveStyle,
+  generateOutfit,
   itemProblems,
   NOTHING,
   partCatalog,
+  phonemeNameSource,
   readEquipment,
   SLOTS,
   STARTING_ARMS,
@@ -39,7 +44,7 @@ import {
   startingMaterials,
   startingSets,
 } from '../src/game/items';
-import type { StartingDyes } from '../src/game/items';
+import type { Equipment, StartingDyes } from '../src/game/items';
 import { defaultGameState } from '../src/game/save';
 
 const manifest = JSON.parse(
@@ -83,9 +88,24 @@ describe('the starting clothes', () => {
     }
   });
 
+  it('are cut for the troll or for the others, never for both', () => {
+    const troll = peopleById('troll')!;
+    const own = startingSets(troll, catalog);
+    expect(own.map((s) => s.id)).toEqual(['vest', 'wraps', 'sack', 'iron']);
+    // The same without a catalog, as before any asset is loaded.
+    expect(startingSets(troll)).toEqual(own);
+    for (const s of own) {
+      const e = startingEquipment({ ...defaultStart(), set: s.id, arms: NOTHING }, troll, catalog);
+      expect(Object.keys(e.items), s.id).toHaveLength(s.pieces.length);
+    }
+    for (const p of PEOPLES.filter((x) => x !== troll))
+      expect(startingSets(p, catalog).filter((s) => own.includes(s))).toEqual([]);
+  });
+
   it('are read back as they were saved, and the choice from them', () => {
-    for (const set of [...STARTING_SETS.map((s) => s.id), NOTHING]) {
-      const people = peopleById(set === 'vest' ? 'troll' : 'dvarg')!;
+    const all = STARTING_SETS.map((s) => ({ set: s.id, of: s.peoples?.[0] ?? 'dvarg' }));
+    for (const { set, of } of [...all, { set: NOTHING, of: 'dvarg' }]) {
+      const people = peopleById(of)!;
       for (const arms of [...startingArms(people).map((a) => a.id), NOTHING]) {
         const choice = { ...defaultStart(), set, arms };
         const e = startingEquipment(choice, people);
@@ -262,6 +282,43 @@ describe('the creator', () => {
     expect(c.equipment.items.chest?.parts).toEqual(['troll.vest']);
   });
 
+  it('leaves on nobody what was generated for others, before the assets are loaded too', () => {
+    const [human, troll] = ['human', 'troll'].map((id) => peopleById(id)!);
+    const mail = (people: typeof human) =>
+      generateOutfit(
+        {
+          stream: rng(1983, 'nornir-test').fork(people.id),
+          style: deriveStyle(1983, 'test'),
+          level: 20,
+          weight: 'mail',
+          people,
+        },
+        catalog,
+        phonemeNameSource(1983, 'test'),
+      ).equipment;
+    const worn = (e: Equipment) =>
+      SLOTS.filter((s) => e.items[s] && !['mainHand', 'offHand', 'back'].includes(s));
+    const [forHuman, forTroll] = [mail(human), mail(troll)];
+    expect(worn(forHuman).length).toBeGreaterThan(5);
+    expect(worn(forTroll).length).toBeGreaterThan(3);
+    // A troll's record in a human's mail keeps what it holds; in its own it keeps it all.
+    const saved = (people: typeof human, equipment: Equipment) =>
+      playerOf(recordOf({ appearance: defaultAppearance(people), equipment })).equipment;
+    expect(worn(saved(troll, forHuman))).toEqual([]);
+    expect(saved(troll, forHuman).items.mainHand).toEqual(forHuman.items.mainHand);
+    expect(saved(troll, forTroll)).toEqual(forTroll);
+    expect(saved(human, forHuman)).toEqual(forHuman);
+
+    const c = new CreatorState({ appearance: defaultAppearance(human), equipment: forHuman }, 1);
+    c.setPeople('troll');
+    expect(worn(c.equipment)).toEqual([]);
+    // What only the catalog can tell gives way once it is there.
+    const d = new CreatorState({ appearance: defaultAppearance(troll), equipment: forTroll }, 1);
+    d.setPeople('human');
+    d.setAssets(STANDARD_PARTS, catalog);
+    expect(worn(d.equipment)).toEqual([]);
+  });
+
   it('knows which dyes the clothes show', () => {
     const c = creator();
     expect(c.dyesUsed).toEqual(['main', 'second', 'leather']);
@@ -335,6 +392,59 @@ describe('the character in the store', () => {
     page.setCurrentCharacter(found);
     await reading;
     expect(page.currentCharacter()).toBe(found);
+  });
+
+  it('tells when it was kept, and nothing where none is', async () => {
+    let page = await reload();
+    expect(await page.recallCharacter(store)).toBeNull();
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_123_000);
+    await page.rememberCharacter(store, troll());
+    page = await reload();
+    expect(await page.recallCharacter(store)).toBe(1_800_000_123);
+    expect(page.characterIsMade()).toBe(true);
+    // A choice made meanwhile stands, and the time is told all the same.
+    page = await reload();
+    const reading = page.recallCharacter(store);
+    page.setCurrentCharacter(found);
+    expect(await reading).toBe(1_800_000_123);
+    expect(page.currentCharacter()).toBe(found);
+    // A record this build cannot read tells none.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await store.put({
+      id: page.CHARACTER_SAVE_ID,
+      format: SAVE_FORMAT + 1,
+      name: '',
+      profile: page.CHARACTER_PROFILE,
+      savedAt: 5,
+      game: defaultGameState(),
+    });
+    expect(await (await reload()).recallCharacter(store)).toBeNull();
+  });
+
+  it('is as old as the walk that brought it, unless it is the one kept already', async () => {
+    const page = await reload();
+    const kept = async () => {
+      const read = await store.read(page.CHARACTER_SAVE_ID, migrateSave);
+      if (!read?.ok) throw new Error('none is kept');
+      return [read.save.savedAt, playerOf(read.save.game.character!)] as const;
+    };
+    // None is kept: the walk's is.
+    page.setCurrentCharacter(troll());
+    await page.rememberSaved(store, 100);
+    expect(await kept()).toEqual([100, troll()]);
+    // The creator keeps another, and an old walk brings the troll back.
+    vi.spyOn(Date, 'now').mockReturnValue(500_000);
+    page.setCurrentCharacter(found);
+    await page.rememberCharacter(store);
+    expect((await kept())[0]).toBe(500);
+    page.setCurrentCharacter(troll());
+    await page.rememberSaved(store, 200);
+    expect(await kept()).toEqual([200, troll()]);
+    // The creator changed the walk's own character: the walk loaded again leaves the time.
+    await page.rememberCharacter(store);
+    page.setCurrentCharacter(playerOf(recordOf(troll())));
+    await page.rememberSaved(store, 200);
+    expect(await kept()).toEqual([500, troll()]);
   });
 
   it('falls back with a note where the kept one is broken', async () => {

@@ -7,6 +7,7 @@
  * `taskTiles` lists the tiles under every piece's search band; the sampler
  * reads heights bilinearly from a tile's height channel, its border included.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import {
   TILE_BORDER,
@@ -41,7 +42,7 @@ export function taskTiles(task: LinkTask, radius: number, level = ALIGN_LEVEL): 
     const frame = gnomonic(new Vec3d(a.x + b.x, a.y + b.y, a.z + b.z).normalize(), radius);
     const pa = frame.toPlane(a);
     const pb = frame.toPlane(b);
-    const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    const L = exact.hypot(pb[0] - pa[0], pb[1] - pa[1]);
     const ux = L > 0 ? (pb[0] - pa[0]) / L : 1;
     const uy = L > 0 ? (pb[1] - pa[1]) / L : 0;
     const nAlong = Math.ceil((L + 2 * band) / STEP);

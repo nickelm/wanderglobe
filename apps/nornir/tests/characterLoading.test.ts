@@ -22,7 +22,7 @@ import { fightRoles } from '../src/game/animation';
 import { defaultAppearance } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
 import { defaultPlayer } from '../src/game/character/player';
-import { BODY_REGIONS, partCatalog } from '../src/game/items';
+import { BODY_REGIONS, defaultStart, partCatalog, startingEquipment } from '../src/game/items';
 import type { Equipment } from '../src/game/items';
 import {
   bareSurface,
@@ -247,6 +247,105 @@ describe('what is fetched', () => {
     expect(own.join()).not.toMatch(/troll\.(staff|twoHanded|bow)/);
   });
 
+  it('of a foe’s own clips for that foe alone', async () => {
+    const n = await net();
+    const f = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance,
+      equipment: { v: 1, items: {}, drawn: false },
+      moves: 'draug',
+    });
+    await f.ready;
+    // Everyone's too before it is shown: it falls and is struck as anybody.
+    expect(n.assets.files.has('clips.base/masculine')).toBe(true);
+    expect(n.assets.files.has('clips.draug/masculine')).toBe(true);
+    await quiet(n);
+    expect([...files(n)].filter((x) => x.startsWith('clips/')).sort()).toEqual([
+      'clips/base.glbz',
+      'clips/cast.glbz',
+      'clips/draug.glbz',
+    ]);
+    expect(f.animator.state).toBeDefined();
+    f.dispose();
+    // What a foe's figure asks for beside what it wears: one file each.
+    const roles = ['locomotion.idle', 'locomotion.brisk.forward', 'lying.up'] as const;
+    expect(n.assets.clipKeys('masculine', roles, 'draug')).toEqual(['clips.draug/masculine']);
+    expect(n.assets.clipKeys('feminine', ['frenzy.roar'], 'human')).toEqual([
+      'clips.frenzy/feminine',
+    ]);
+    // Neither comes with a fight, a people or what is fetched ahead.
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'shield')).join()).not.toMatch(
+      /frenzy|draug/,
+    );
+    // Nor do two weapons' with one's, nor one's with two.
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded')).join()).not.toMatch(/dual/);
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'dual')).sort()).toEqual([
+      'clips.cast/masculine',
+      'clips.dual/masculine',
+    ]);
+    // Whatever it is, one who casts with it put away does so with the empty hand.
+    for (const [weapon, other] of [
+      ['oneHanded', 'dual'],
+      ['oneHanded', 'shield'],
+      ['twoHanded', 'none'],
+      ['staff', 'none'],
+      ['bow', 'none'],
+    ] as const)
+      expect(fightRoles(weapon, other), `${weapon}, ${other}`).toContain('cast.release');
+  });
+
+  it('of a shape for who goes into one, and for nobody else', async () => {
+    const n = await net();
+    const f = figureOn(n);
+    await f.ready;
+    await quiet(n);
+    const beasts = () => [...files(n)].filter((x) => /bear|beast/.test(x)).sort();
+    expect(beasts()).toEqual([]);
+    // Ahead of the fight, and then nothing is left to be waited for.
+    fetchAhead(n.assets, appearance, equipment, { id: 'bear' });
+    await quiet(n);
+    expect(beasts()).toEqual([
+      'skins/bear.masculine.glbz',
+      'skins/beast.masculine.glbz',
+      'textures/beast.mask.webp',
+      'textures/beast.surface.webp',
+    ]);
+    const { length } = n.asked;
+    await f.setShape({ id: 'bear', fur: 'black' });
+    expect(n.asked).toHaveLength(length);
+    f.dispose();
+    // What it plays there it plays on the bear's rig, whoever goes into it.
+    const she = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance: { ...appearance, body: { ...appearance.body, frame: 'feminine' } },
+      equipment,
+    });
+    expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/feminine']);
+    void she.setShape({ id: 'bear' });
+    expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/masculine']);
+    await she.ready;
+    she.dispose();
+  });
+
+  it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {
+    const n = await net();
+    const troll = peopleById('troll')!;
+    const f = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance: defaultAppearance(troll, n.assets.available),
+      equipment: startingEquipment({ ...defaultStart(), set: 'wraps' }, troll, n.assets.catalog),
+    });
+    await f.ready;
+    await quiet(n);
+    const of = (folder: string) => [...files(n)].filter((x) => x.startsWith(folder)).sort();
+    expect(of('skins/')).toEqual(
+      ['troll.bracers', 'troll.footwraps', 'troll.legwraps', 'troll', 'troll.vest'].map(
+        (x) => `skins/${x}.masculine.glbz`,
+      ),
+    );
+    expect(new Set(of('textures/').map((x) => x.split('.')[0]))).toEqual(
+      new Set(['textures/head', 'textures/nornir', 'textures/troll']),
+    );
+    f.dispose();
+  });
+
   it('once, however many wear it', async () => {
     const n = await net();
     const all = Array.from({ length: 6 }, () => figureOn(n));
@@ -396,6 +495,21 @@ describe('a file that does not come', () => {
       return f.stats.level === 0;
     });
     expect(f.stats.level).toBe(0);
+    f.dispose();
+  });
+
+  it('leaves the person where it is half a shape: no bear without its head', async () => {
+    const n = await net(/^skins\/bear\./);
+    const f = figureOn(n);
+    await f.ready;
+    f.update(DT);
+    const { triangles } = f.stats;
+    await expect(f.setShape({ id: 'bear' })).rejects.toThrow(/bear/);
+    f.update(DT);
+    expect(f.stats.triangles).toBe(triangles);
+    expect(f.bounds.height).toBe(appearance.height);
+    await f.setShape(null);
+    expect(f.waits).toBe(false);
     f.dispose();
   });
 
@@ -586,24 +700,43 @@ describe('what is kept', () => {
     open = await loadForChecks();
   }, 60_000);
 
-  it('of textures: a layer for each set in use, 42 MB for one and 70 for 31', () => {
+  it('of textures: a layer for each set in use, 56 MB for one and 90 for 31', () => {
     const { wardrobe, catalog, available } = open.assets;
     const setsOf = (o: Parameters<typeof peopleOf>[0]) =>
       wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets;
     const own = setsOf({ appearance, equipment } as never);
+    // Five sets for one and eight for all, since eyes, brows and hair lie on one: six and ten
+    // before. A desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
     for (const [size, one, many] of [
-      ['full', 42 * MB, 70 * MB],
-      ['touch', 17 * MB, 28 * MB],
+      ['full', 56 * MB, 90 * MB],
+      ['touch', 14 * MB, 23 * MB],
     ] as const) {
       const t = books(size);
       t.hold(own);
       expect(t.capacity).toBe(own.length);
       expect(t.bytes).toBeLessThan(one);
       for (const o of wholeOutfits(30, catalog, available)) t.hold(setsOf(o));
-      expect(t.capacity).toBeLessThanOrEqual(manifest.textures.length);
       expect(t.bytes).toBeLessThan(many);
+      // The ninth only with someone who goes into a shape.
+      const { capacity } = t;
+      t.hold(['beast']);
+      expect(t.capacity).toBe(capacity + 1);
+      expect(t.capacity).toBe(manifest.textures.length);
     }
-    expect(setBytes(TEXTURE_SIZES.full)).toBeCloseTo(6.99 * MB, -4);
+    expect(setBytes(TEXTURE_SIZES.full)).toBeCloseTo(11.185 * MB, -4);
+    expect(setBytes(TEXTURE_SIZES.touch)).toBeCloseTo(2.796 * MB, -4);
+  });
+
+  it('of textures: one set for the eyes, brows, hair and beard of everybody', () => {
+    const { wardrobe, catalog, available } = open.assets;
+    const all = [{ appearance, equipment } as never, ...wholeOutfits(30, catalog, available)];
+    const sets = all.map((o) => wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets);
+    for (const own of sets) {
+      expect(own).toContain('head');
+      expect(own.filter((s) => s === 'eyes' || s.startsWith('hair.'))).toEqual([]);
+    }
+    // A body, the head, and the four that clothes and things held are painted on.
+    expect(Math.max(...sets.map((own) => own.length))).toBe(6);
   });
 
   it('of textures: the place of a set nobody wears goes to the next one', async () => {

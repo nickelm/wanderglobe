@@ -15,6 +15,7 @@
  * - **Sinuosity** per polyline (channel length over the chord), as a baseline
  *   for the regime work.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
@@ -103,7 +104,7 @@ export function riverInvariants(
     const o = s * F;
     a.set(d[o]!, d[o + 1]!, d[o + 2]!);
     b.set(d[o + 3]!, d[o + 4]!, d[o + 5]!);
-    return Math.acos(Math.min(1, a.dot(b))) * R;
+    return exact.acos(Math.min(1, a.dot(b))) * R;
   };
   const bed = (s: number, end: 0 | 1) => d[s * F + 8 + end]! - channelDepth(d[s * F + 6 + end]!);
   for (let k = 0; k < nLines; k++) {
@@ -145,7 +146,7 @@ export function riverInvariants(
       directionToCubeFace(a.set(d[o]!, d[o + 1]!, d[o + 2]!), ua);
       directionToCubeFace(b.set(d[o + 3]!, d[o + 4]!, d[o + 5]!), ub);
       if (ua.face === ub.face && L > 0) {
-        const h = Math.atan2(ub.v - ua.v, ub.u - ua.u);
+        const h = exact.atan2(ub.v - ua.v, ub.u - ua.u);
         const m = ((h % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4);
         inFace += L;
         if (m < band || m > Math.PI / 4 - band) aligned += L;
@@ -189,7 +190,7 @@ export function riverInvariants(
       a.set(d[s0 * F]!, d[s0 * F + 1]!, d[s0 * F + 2]!);
       const e = (s1 - 1) * F;
       b.set(d[e + 3]!, d[e + 4]!, d[e + 5]!);
-      const chord = Math.acos(Math.min(1, a.dot(b))) * R;
+      const chord = exact.acos(Math.min(1, a.dot(b))) * R;
       if (chord > 0) out.sinuosity.push(len / chord);
     }
   }

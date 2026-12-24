@@ -4,6 +4,7 @@
  * game's play at street level. Heights are above the ground under the building, which the caller
  * supplies, since the drawn ground is finer than the plan's.
  */
+import * as exact from '../../core/exact';
 import { SpatialHash } from './geom';
 import { BUILDING_FIELDS } from './pack';
 import type { PackedPlan } from './pack';
@@ -44,7 +45,7 @@ export class ColliderIndex {
 
   constructor(readonly boxes: BuildingCollider[]) {
     boxes.forEach((c, i) => {
-      const r = Math.hypot(c.halfLength, c.halfWidth);
+      const r = exact.hypot(c.halfLength, c.halfWidth);
       this.hash.addBox(c.x - r, c.y - r, c.x + r, c.y + r, i);
     });
   }
@@ -56,8 +57,8 @@ export class ColliderIndex {
       const c = this.boxes[i]!;
       const dx = x - c.x;
       const dy = y - c.y;
-      const u = dx * Math.cos(c.angle) + dy * Math.sin(c.angle);
-      const v = -dx * Math.sin(c.angle) + dy * Math.cos(c.angle);
+      const u = dx * exact.cos(c.angle) + dy * exact.sin(c.angle);
+      const v = -dx * exact.sin(c.angle) + dy * exact.cos(c.angle);
       if (Math.abs(u) <= c.halfLength && Math.abs(v) <= c.halfWidth) {
         found = i;
         return true;
@@ -78,7 +79,7 @@ export class ColliderIndex {
     b: [number, number, number],
     ground: (x: number, y: number) => number,
   ): { t: number; building: number } | null {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const len = exact.hypot(b[0] - a[0], b[1] - a[1]);
     const steps = Math.max(1, Math.ceil(len / 30));
     const seen = new Set<number>();
     let best: { t: number; building: number } | null = null;
@@ -90,8 +91,8 @@ export class ColliderIndex {
         seen.add(i);
         const c = this.boxes[i]!;
         // Slab test in the box's frame.
-        const cs = Math.cos(c.angle);
-        const sn = Math.sin(c.angle);
+        const cs = exact.cos(c.angle);
+        const sn = exact.sin(c.angle);
         const toU = (px: number, py: number) => (px - c.x) * cs + (py - c.y) * sn;
         const toV = (px: number, py: number) => -(px - c.x) * sn + (py - c.y) * cs;
         const u0 = toU(a[0], a[1]);

@@ -23,6 +23,7 @@
  * Plane coordinates in meters, as the router's. Pure and deterministic.
  */
 
+import * as exact from '../../core/exact';
 import { RoadClass, ROAD_WIDTH } from '../graph/graph';
 
 /**
@@ -143,7 +144,7 @@ export function fitPlan(
   const s0 = [0];
   for (let i = 1; i < dense.length; i++)
     s0.push(
-      s0[i - 1]! + Math.hypot(dense[i]![0] - dense[i - 1]![0], dense[i]![1] - dense[i - 1]![1]),
+      s0[i - 1]! + exact.hypot(dense[i]![0] - dense[i - 1]![0], dense[i]![1] - dense[i - 1]![1]),
     );
   const total = s0[s0.length - 1]!;
   const n = Math.max(1, Math.ceil(total / step));
@@ -179,21 +180,21 @@ export function roundCorner(
   used: number,
   step: number,
 ): { points: [number, number][]; tangent: number; violation: number | null } | null {
-  const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+  const l1 = exact.hypot(b[0] - a[0], b[1] - a[1]);
+  const l2 = exact.hypot(c[0] - b[0], c[1] - b[1]);
   if (l1 <= 0 || l2 <= 0) return null;
   const u1: [number, number] = [(b[0] - a[0]) / l1, (b[1] - a[1]) / l1];
   const u2: [number, number] = [(c[0] - b[0]) / l2, (c[1] - b[1]) / l2];
-  const turn = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])));
+  const turn = exact.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])));
   if (turn < 1e-9) return null;
   // Tangent length for the minimum radius; at most what the straights leave.
   const room = Math.min(l1 - used, l2 / 2);
   let radius = minRadius;
-  let tangent = radius * Math.tan(turn / 2);
+  let tangent = radius * exact.tan(turn / 2);
   let violation: number | null = null;
   if (tangent > room) {
     tangent = Math.max(0, room);
-    radius = tangent / Math.tan(turn / 2);
+    radius = tangent / exact.tan(turn / 2);
     violation = radius;
   }
   const t1: [number, number] = [b[0] - u1[0] * tangent, b[1] - u1[1] * tangent];
@@ -204,10 +205,10 @@ export function roundCorner(
   const cx = t1[0] + n1[0] * radius;
   const cy = t1[1] + n1[1] * radius;
   const steps = Math.max(1, Math.ceil((radius * turn) / step));
-  const a0 = Math.atan2(t1[1] - cy, t1[0] - cx);
+  const a0 = exact.atan2(t1[1] - cy, t1[0] - cx);
   for (let k = 1; k <= steps; k++) {
     const ang = a0 + side * turn * (k / steps);
-    points.push([cx + radius * Math.cos(ang), cy + radius * Math.sin(ang)]);
+    points.push([cx + radius * exact.cos(ang), cy + radius * exact.sin(ang)]);
   }
   return { points, tangent, violation };
 }
@@ -229,13 +230,13 @@ export function simplify(
     const [bx, by] = path[b]!;
     const dx = bx - ax;
     const dy = by - ay;
-    const L = Math.hypot(dx, dy);
+    const L = exact.hypot(dx, dy);
     let worst = -1;
     let at = -1;
     for (let i = a + 1; i < b; i++) {
       const [px, py] = path[i]!;
       const d =
-        L > 0 ? Math.abs((px - ax) * dy - (py - ay) * dx) / L : Math.hypot(px - ax, py - ay);
+        L > 0 ? Math.abs((px - ax) * dy - (py - ay) * dx) / L : exact.hypot(px - ax, py - ay);
       if (d > worst) {
         worst = d;
         at = i;

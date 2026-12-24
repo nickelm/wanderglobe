@@ -18,6 +18,7 @@
  * and their names come later, from the toponymy stage (names/index.ts).
  * Deterministic: no random numbers; ties break by polyline index.
  */
+import * as exact from '../../core/exact';
 import { FeatureKind, RouteKind } from './graph';
 import type { FeatureList, RoadNetwork, RouteList } from './graph';
 import type { GraphContext } from './input';
@@ -46,7 +47,7 @@ function direction(c3: Float64Array, a: number, b: number): [number, number, num
   const x = c3[b * 3]! - c3[a * 3]!;
   const y = c3[b * 3 + 1]! - c3[a * 3 + 1]!;
   const z = c3[b * 3 + 2]! - c3[a * 3 + 2]!;
-  const l = Math.hypot(x, y, z) || 1;
+  const l = exact.hypot(x, y, z) || 1;
   return [x / l, y / l, z / l];
 }
 
@@ -78,7 +79,7 @@ export function roadChains(ctx: GraphContext, roads: RoadNetwork): Chain[] {
   }
   // Join the straightest pairs at each cell. partner[2k + end] = 2k' + end'.
   const partner = new Int32Array(roads.count * 2).fill(-1);
-  const maxDot = -Math.cos(MAX_TURN);
+  const maxDot = -exact.cos(MAX_TURN);
   for (const key of [...ends.keys()].sort()) {
     const l = ends.get(key)!;
     if (l.length < 2) continue;

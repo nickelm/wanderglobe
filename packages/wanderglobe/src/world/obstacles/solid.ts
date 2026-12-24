@@ -16,6 +16,7 @@
  * The top of each carries a body that comes down on it, and its base is a ceiling over one
  * underneath (a bridge's deck, a gate's arch), but a `floor`'s.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 
 export type SolidClass = 'step' | 'block' | 'floor';
@@ -121,7 +122,7 @@ export function box(
 
 /** How far a solid reaches from its middle in plan (m). */
 export const reachOf = (s: Solid): number =>
-  s.radius > 0 ? s.radius : Math.hypot(s.halfLength, s.halfWidth);
+  s.radius > 0 ? s.radius : exact.hypot(s.halfLength, s.halfWidth);
 
 /** Direction `d` in the solid's plan frame (m). */
 export function planOf(s: Solid, d: Readonly<Vec3d>, R: number, out: PlanPoint): PlanPoint {
@@ -151,7 +152,7 @@ export function baseAt(s: Solid, u: number): number {
  */
 export function gapTo(s: Solid, u: number, v: number, out: PlanHit): number {
   if (s.radius > 0) {
-    const d = Math.hypot(u, v);
+    const d = exact.hypot(u, v);
     if (d > 1e-9) {
       out.nu = u / d;
       out.nv = v / d;
@@ -166,7 +167,7 @@ export function gapTo(s: Solid, u: number, v: number, out: PlanHit): number {
   const su = u < 0 ? -1 : 1;
   const sv = v < 0 ? -1 : 1;
   if (du > 0 && dv > 0) {
-    const d = Math.hypot(du, dv);
+    const d = exact.hypot(du, dv);
     out.nu = (su * du) / d;
     out.nv = (sv * dv) / d;
     return d;

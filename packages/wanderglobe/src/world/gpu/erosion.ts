@@ -59,12 +59,20 @@
  * (`earthElevation` in climate.ts). The floor goes to map "valleyFloor"
  * (physical m). Landmass-scale height keeps scale.
  *
+ * Every kernel is an exact one (`exact/exactKernel.ts`, D-1010): the same bits on every GPU. An
+ * exact division or power costs several times a product, so what does not change between
+ * iterations is worked out before: distances and rates by neighbor, and the ground's constants
+ * the rock is read with (`rockGround`).
+ *
  * Maps on the grid: in "height" (physical m), "uplift" and "precipitation";
  * out "height" plus "flow" (drainage area, km² · m/yr of rain) and "receiver".
  */
+import * as exact from '../../core/exact';
 import { CUBE_FACE_COUNT } from '../../core/coords';
 import { ROCK_MAP_WGSL } from '../geology/rockMap';
 import type { RockMap } from '../geology/rockMap';
+import { exactKernel, prepareExact } from './exact/exactKernel';
+import { BLUR_WGSL } from './globalGrid';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
 
@@ -242,6 +250,8 @@ export async function runErosion(grid: GlobalGrid, opts: ErosionOptions): Promis
   const gl = { ...GLACIAL, ...opts.glacial };
   const rk = { ...ROCK_EROSION, ...opts.rockTuning };
   const gpu = grid.gpu;
+  await prepareExact(gpu);
+  const kernel = (code: string) => exactKernel(gpu, code);
   const n = grid.n;
   if (CUBE_FACE_COUNT * n * n > RCV_MASK) throw new RangeError(`Grid ${n} too large`);
   const cellLength = ((Math.PI / 2) * opts.radius) / n;
@@ -252,8 +262,10 @@ const RELIEF: f32 = ${f(opts.reliefScale)};
 const CELL_L: f32 = ${f(cellLength)};
 const CELL_AREA: f32 = ${f(cellAreaKm2)};
 const SQRT2: f32 = 1.41421356;
+const TALUS_DROP: f32 = ${f(t.talus)} * CELL_L;
 const RCV_MASK: u32 = ${RCV_MASK}u;
-fn neighborDist(k: i32) -> f32 { return select(CELL_L, CELL_L * SQRT2, k >= 4); }
+// v per meter to neighbor k: v over the distance of the two centers.
+fn perMeter(k: i32, v: f32) -> f32 { return v * select(1.0 / CELL_L, 1.0 / (CELL_L * SQRT2), k >= 4); }
 // Depth of a cell below the filled surface. W still at its "infinite" start
 // (no path to the sea yet, e.g. a world with no ocean) counts as no hollow.
 fn fillGap(w: f32, h: f32) -> f32 { return select(0.0, max(w - h, 0.0), w < 1.0e29); }
@@ -267,7 +279,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
 ${body}
 }`;
 
-  const toRef = gpu.kernel(`${head}
+  const toRef = kernel(`${head}
 @group(0) @binding(0) var<storage, read> hPhys: array<f32>;
 @group(0) @binding(1) var<storage, read_write> h: array<f32>;
 @group(0) @binding(2) var<storage, read_write> w: array<f32>;
@@ -278,7 +290,7 @@ ${main(
 )}`);
 
   // Landform relief: the valley floor V by a minimum filter, then a blur.
-  const floorMin = gpu.kernel(`${head}
+  const floorMin = kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 ${main(`  var m = vIn[id];
@@ -287,18 +299,12 @@ ${main(`  var m = vIn[id];
     if (nb >= 0) { m = min(m, vIn[nb]); }
   }
   vOut[id] = m;`)}`);
-  const floorBlur = gpu.kernel(`${head}
+  const floorBlur = kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
-${main(`  var sum = 2.0 * vIn[id];
-  var wsum = 2.0;
-  for (var k = 0; k < 8; k++) {
-    let nb = neighbor(c, k);
-    if (nb >= 0) { sum += vIn[nb]; wsum += 1.0; }
-  }
-  vOut[id] = sum / wsum;`)}`);
+${main(BLUR_WGSL)}`);
   // Relief above the floor (0 at sea), then blurred by floorBlur, then the gain.
-  const aboveFloor = gpu.kernel(`${head}
+  const aboveFloor = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
 @group(0) @binding(2) var<storage, read_write> above: array<f32>;
@@ -306,7 +312,7 @@ ${main(`  let hc = h[id];
   // On land the floor no lower than sea level (D-409, D-415).
   let fl = ${lf.floorAtSea ? 'max(valleyFloor[id], 0.0)' : 'valleyFloor[id]'};
   above[id] = select(0.0, max(hc - min(fl, hc), 0.0), hc > 0.0);`)}`);
-  const amplify = gpu.kernel(`${head}
+  const amplify = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> above: array<f32>;
 @group(0) @binding(2) var<storage, read_write> hA: array<f32>;
@@ -316,7 +322,7 @@ ${main(`  let hc = h[id];
   // amplified one must too, so the gain makes no new hollows. A lowered cell may
   // now stand above its own receiver's level; later passes carry the cut on.
   // Erosion lakes, whose routing runs uphill over the spill, are left alone.
-  const breach = gpu.kernel(`${head}
+  const breach = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> rcv: array<u32>;
 @group(0) @binding(2) var<storage, read> hIn: array<f32>;
@@ -324,15 +330,16 @@ ${main(`  let hc = h[id];
 ${main(`  let hc = h[id];
   var m = hIn[id];
   if (hc > 0.0) {
+    var donor = 1.0e30;
     for (var k = 0; k < 8; k++) {
       let nb = neighbor(c, k);
       if (nb < 0 || nb == c) { continue; }
-      if ((rcv[nb] & RCV_MASK) == u32(c) && h[nb] > hc) { m = min(m, hIn[nb] - ${f(lf.breachDrop)}); }
+      if ((rcv[nb] & RCV_MASK) == u32(c) && h[nb] > hc) { donor = min(donor, hIn[nb]); }
     }
-    m = max(m, hc);
+    m = max(min(m, donor - ${f(lf.breachDrop)}), hc);
   }
   hOut[id] = m;`)}`);
-  const toPhys = gpu.kernel(`${head}
+  const toPhys = kernel(`${head}
 @group(0) @binding(0) var<storage, read> hA: array<f32>;
 @group(0) @binding(1) var<storage, read_write> hPhys: array<f32>;
 ${main(`  var p = hA[id] * RELIEF;
@@ -340,7 +347,7 @@ ${main(`  var p = hA[id] * RELIEF;
   hPhys[id] = p;`)}`);
   // Glacial landforms. Ice from the Earth-like temperature of the
   // amplified surface (reference m) over the valley floor (physical m).
-  const iceSource = gpu.kernel(`${head}
+  const iceSource = kernel(`${head}
 @group(0) @binding(0) var<storage, read> hA: array<f32>;
 @group(0) @binding(1) var<storage, read> floorPhys: array<f32>;
 @group(0) @binding(2) var<storage, read> seaT: array<f32>;
@@ -350,16 +357,16 @@ ${main(`  let h = hA[id] * RELIEF;
   let earth = min(max(h, 0.0), fl) / RELIEF + max(h - fl, 0.0);
   let t = seaT[id] - 0.0065 * earth;
   ice[id] = select(0.0, smoothstep(${f(gl.iceTemperature)}, ${f(gl.iceFull)}, t), hA[id] > 0.0);`)}`);
-  const iceSpread = gpu.kernel(`${head}
+  const iceSpread = kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
-${main(`  var m = vIn[id];
+${main(`  var m = 0.0;
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
-    if (nb >= 0) { m = max(m, 0.93 * vIn[nb]); }
+    if (nb >= 0) { m = max(m, vIn[nb]); }
   }
-  vOut[id] = m;`)}`);
-  const localMax = gpu.kernel(`${head}
+  vOut[id] = max(vIn[id], 0.93 * m);`)}`);
+  const localMax = kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 ${main(`  var m = vIn[id];
@@ -368,7 +375,7 @@ ${main(`  var m = vIn[id];
     if (nb >= 0) { m = max(m, vIn[nb]); }
   }
   vOut[id] = m;`)}`);
-  const glaciate = gpu.kernel(`${head}
+  const glaciate = kernel(`${head}
 @group(0) @binding(0) var<storage, read> hA: array<f32>;
 @group(0) @binding(1) var<storage, read> lo: array<f32>;
 @group(0) @binding(2) var<storage, read> hi: array<f32>;
@@ -391,7 +398,7 @@ ${main(`  let h = hA[id];
   hOut[id] = select(max(hn, ${f(t.minLand)}), hn, fjord);`)}`);
 
   // The valley floor for climate: physical m on land, 0 at sea.
-  const writeFloor = gpu.kernel(`${head}
+  const writeFloor = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
 @group(0) @binding(2) var<storage, read_write> floorPhys: array<f32>;
@@ -400,13 +407,13 @@ ${main(`  let hc = h[id];
   if (p > ${f(lf.peakSoftLimit)}) { p = ${f(lf.peakSoftLimit)} + (p - ${f(lf.peakSoftLimit)}) * ${f(lf.peakCompression)}; }
   floorPhys[id] = select(0.0, p, hc > 0.0);`)}`);
 
-  const prefill = gpu.kernel(`${head}
+  const prefill = kernel(`${head}
 @group(0) @binding(0) var<storage, read_write> h: array<f32>;
 @group(0) @binding(1) var<storage, read> w: array<f32>;
 ${main(`  let hc = h[id];
   if (hc > 0.0) { h[id] = hc + ${f(t.prefill)} * fillGap(w[id], hc); }`)}`);
 
-  const fill = gpu.kernel(`${head}
+  const fill = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> wIn: array<f32>;
 @group(0) @binding(2) var<storage, read_write> wOut: array<f32>;
@@ -419,7 +426,7 @@ ${main(`  let hc = h[id];
   }
   wOut[id] = max(hc, m + ${f(t.fillEpsilon)});`)}`);
 
-  const receivers = gpu.kernel(`${head}
+  const receivers = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> w: array<f32>;
 @group(0) @binding(2) var<storage, read_write> rcv: array<u32>;
@@ -431,7 +438,7 @@ ${main(`  let wc = w[id];
     for (var k = 0; k < 8; k++) {
       let nb = neighbor(c, k);
       if (nb < 0) { continue; }
-      let s = (wc - w[nb]) / neighborDist(k);
+      let s = perMeter(k, wc - w[nb]);
       if (s > bestS) { bestS = s; best = u32(nb); bestK = u32(k); }
     }
   }
@@ -440,7 +447,7 @@ ${main(`  let wc = w[id];
   // Drainage with the karst's groundwater: soluble rock sinks a share of the surface flow (rock.z)
   // into the store, which follows the receivers underground and comes back up at the first cell
   // whose rock holds no karst.
-  const flow = gpu.kernel(`${head}
+  const flow = kernel(`${head}
 @group(0) @binding(0) var<storage, read> rcv: array<u32>;
 @group(0) @binding(1) var<storage, read> rain: array<f32>;
 @group(0) @binding(2) var<storage, read> aIn: array<f32>;
@@ -448,7 +455,7 @@ ${main(`  let wc = w[id];
 @group(0) @binding(4) var<storage, read> gIn: array<f32>;
 @group(0) @binding(5) var<storage, read_write> gOut: array<f32>;
 @group(0) @binding(6) var<storage, read> rock: array<vec4f>;
-${main(`  let own = CELL_AREA * max(rain[id], 0.0) / 1000.0;
+${main(`  let own = CELL_AREA / 1000.0 * max(rain[id], 0.0);
   var a = own;
   var g = 0.0;
   for (var k = 0; k < 8; k++) {
@@ -468,7 +475,7 @@ ${main(`  let own = CELL_AREA * max(rain[id], 0.0) / 1000.0;
   aOut[id] = a;
   gOut[id] = g;`)}`);
   // Springs: the groundwater that comes back up at a cell (land whose rock holds no karst).
-  const springs = gpu.kernel(`${head}
+  const springs = kernel(`${head}
 @group(0) @binding(0) var<storage, read> rcv: array<u32>;
 @group(0) @binding(1) var<storage, read> gIn: array<f32>;
 @group(0) @binding(2) var<storage, read> rock: array<vec4f>;
@@ -484,7 +491,14 @@ ${main(`  var g = 0.0;
   }
   spring[id] = g;`)}`);
 
-  const incise = gpu.kernel(`${head}
+  // Rock of a power of 1, the usual, needs no pow.
+  const diffusion =
+    !opts.rock || !rk.diffusionByRock
+      ? '1.0'
+      : rk.diffusionByRock === 1
+        ? 'rock[id].x'
+        : `pow(rock[id].x, ${f(rk.diffusionByRock)})`;
+  const incise = kernel(`${head}
 @group(0) @binding(0) var<storage, read> hIn: array<f32>;
 @group(0) @binding(1) var<storage, read> rcv: array<u32>;
 @group(0) @binding(2) var<storage, read> area: array<f32>;
@@ -502,48 +516,51 @@ ${main(`  let hc = hIn[id];
   if (rc != id) {
     let hr = hIn[rc];
     if (hc > hr) {
-      let F = ${f(t.kdt)} * rock[id].x * pow(max(area[id], 1e-6), ${f(t.m)}) / neighborDist(i32(r >> 28u));
+      let F = perMeter(i32(r >> 28u), ${f(t.kdt)}) * rock[id].x * pow(max(area[id], 1e-6), ${f(t.m)});
       hn = (hc + u + F * hr) / (1.0 + F);
     }
   }
   var sum = 0.0;
   for (var k = 0; k < 4; k++) { sum += max(hIn[neighbor(c, k)], 0.0); }
-  hn += ${f(t.diffusion)} * ${rk.diffusionByRock && opts.rock ? `pow(rock[id].x, ${f(rk.diffusionByRock)})` : '1.0'} * (0.25 * sum - hc);
+  hn += ${f(t.diffusion)} * ${diffusion} * (0.25 * sum - hc);
   hOut[id] = max(hn, ${f(t.minLand)});`)}`);
 
-  const thermal = gpu.kernel(`${head}
+  const thermal = kernel(`${head}
 @group(0) @binding(0) var<storage, read> hIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> hOut: array<f32>;
 @group(0) @binding(2) var<storage, read> rock: array<vec4f>;
 ${main(`  let hc = hIn[id];
   // Hard rock stands steeper than weak rock. A pair takes the talus of its higher cell's rock,
   // which holds the slope, so both cells agree and the exchange conserves material.
-  let talus = rock[id].y;
+  // rock.y is the drop that talus allows to an edge neighbor, SQRT2 of it to a diagonal one.
+  let drop = rock[id].y;
   var dh = 0.0;
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
     if (nb < 0) { continue; }
     let diff = hIn[nb] - hc;
-    let excess = abs(diff) - select(talus, rock[nb].y, diff > 0.0) * neighborDist(k);
-    if (excess > 0.0) { dh += sign(diff) * ${f(t.thermalRate)} * excess; }
+    let most = select(drop, rock[nb].y, diff > 0.0);
+    let excess = abs(diff) - select(most, most * SQRT2, k >= 4);
+    if (excess > 0.0) { dh += select(-excess, excess, diff > 0.0); }
   }
-  var hn = hc + dh;
+  var hn = hc + ${f(t.thermalRate)} * dh;
   // Thermal creep must not turn land into sea or sea into land.
   if (hc > 0.0) { hn = max(hn, ${f(t.minLand)}); } else { hn = min(hn, 0.0); }
   hOut[id] = hn;`)}`);
 
-  // The rock at the current surface: erodibility, talus, karst share and rock kind (−1 at sea).
+  // The rock at the current surface: erodibility, the drop its talus allows from a cell to its
+  // edge neighbor (reference m), karst share and rock kind (−1 at sea).
   const peak = (v: string) =>
     `if (${v} > ${f(lf.peakSoftLimit)}) { ${v} = ${f(lf.peakSoftLimit)} + (${v} - ${f(lf.peakSoftLimit)}) * ${f(lf.peakCompression)}; }`;
   const rockAtSurface = opts.rock
-    ? gpu.kernel(`${head}
+    ? kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
 @group(0) @binding(2) var<storage, read> rmCells: array<vec4u>;
 @group(0) @binding(3) var<storage, read> rmIntrusions: array<vec2f>;
 @group(0) @binding(4) var<storage, read> rmUnits: array<vec4f>;
 @group(0) @binding(5) var<storage, read> rmColumns: array<vec2u>;
-@group(0) @binding(6) var<storage, read> rain: array<f32>;
+@group(0) @binding(6) var<storage, read> ground: array<vec2f>;
 @group(0) @binding(7) var<storage, read_write> rock: array<vec4f>;
 ${ROCK_MAP_WGSL}
 // The physical height the rock is laid out for: the landform gain over the valley floor.
@@ -555,10 +572,27 @@ fn physAt(i: u32) -> f32 {
   return p;
 }
 ${main(`  let hc = h[id];
-  if (hc <= 0.0) { rock[id] = vec4f(1.0, ${f(t.talus)}, 0.0, -1.0); return; }
-  let p = physAt(id);
-  // The band limit: the bed plane's step (folds, dip) to the land neighbors of the same column.
-  let col = rockColumn(id);
+  if (hc <= 0.0) { rock[id] = vec4f(1.0, TALUS_DROP, 0.0, -1.0); return; }
+  let s = surfaceRock(id, physAt(id), ground[id].x);
+  let k = min(u32(s.x), ROCK_KINDS - 1u);
+  let share = min(${f(rk.karstShare)}, ROCK_SOLUBILITY[k] * ground[id].y);
+  rock[id] = vec4f(ROCK_K[k] / s.y, TALUS_DROP * ROCK_TALUS[k] * s.y, share, f32(k));`)}`)
+    : null;
+  // What the rock is read with and no iteration changes, since land stays land: the band limit,
+  // the bed plane's step (folds, dip) to the land neighbors of the same column, and the share of
+  // the flow that rock of solubility 1 sinks under the cell's rain.
+  const rockGround = opts.rock
+    ? kernel(`${head}
+@group(0) @binding(0) var<storage, read> h: array<f32>;
+@group(0) @binding(1) var<storage, read> rmCells: array<vec4u>;
+@group(0) @binding(2) var<storage, read> rain: array<f32>;
+@group(0) @binding(3) var<storage, read_write> ground: array<vec2f>;
+// Named by the rock's functions, read by none that is called here, so left out of the layout.
+@group(0) @binding(4) var<storage, read> rmIntrusions: array<vec2f>;
+@group(0) @binding(5) var<storage, read> rmUnits: array<vec4f>;
+@group(0) @binding(6) var<storage, read> rmColumns: array<vec2u>;
+${ROCK_MAP_WGSL}
+${main(`  let col = rockColumn(id);
   let b = rockPlane(id);
   var g = 0.0;
   for (var k = 0; k < 4; k++) {
@@ -566,16 +600,13 @@ ${main(`  let hc = h[id];
     if (nb < 0 || h[nb] <= 0.0 || rockColumn(u32(nb)) != col) { continue; }
     g = max(g, abs(rockPlane(u32(nb)) - b));
   }
-  let s = surfaceRock(id, p, g);
-  let k = min(u32(s.x), ROCK_KINDS - 1u);
-  let share = min(${f(rk.karstShare)}, ROCK_SOLUBILITY[k] * max(rain[id], 0.0) / ${f(rk.karstRain)});
-  rock[id] = vec4f(ROCK_K[k] / s.y, ${f(t.talus)} * ROCK_TALUS[k] * s.y, share, f32(k));`)}`)
+  ground[id] = vec2f(g, max(rain[id], 0.0) / ${f(rk.karstRain)});`)}`)
     : null;
   // The last of the striping: a cell whose rock differs from both its neighbors along a row or a
   // column, which agree, takes theirs (a band one cell wide the plane's limit lets through where
   // the surface's slope narrows it).
   const rockDespeckle = opts.rock
-    ? gpu.kernel(`${head}
+    ? kernel(`${head}
 @group(0) @binding(0) var<storage, read> rIn: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> rOut: array<vec4f>;
 ${main(`  let r = rIn[id];
@@ -599,7 +630,7 @@ ${main(`  let r = rIn[id];
   // full relief at the shore and stand half as tall again (the WP-2.70 follow-up, D-408).
   const contactBlur =
     opts.rock && rk.contactRatio > 1
-      ? gpu.kernel(`${head}
+      ? kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 @group(0) @binding(2) var<storage, read> rock: array<vec4f>;
@@ -608,17 +639,17 @@ ${main(`  var sum = 2.0 * vIn[id];
   let kc = log(rock[id].x);
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
-    if (nb >= 0 && (rock[nb].w < 0.0 || abs(log(rock[nb].x) - kc) <= ${f(Math.log(rk.contactRatio))})) { sum += vIn[nb]; wsum += 1.0; }
+    if (nb >= 0 && (rock[nb].w < 0.0 || abs(log(rock[nb].x) - kc) <= ${f(exact.log(rk.contactRatio))})) { sum += vIn[nb]; wsum += 1.0; }
   }
   vOut[id] = sum / wsum;`)}`)
       : null;
   // Worlds without a rock map: the blurred erodibility, its talus, no karst.
-  const rockLegacy = gpu.kernel(`${head}
+  const rockLegacy = kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> erod: array<f32>;
 @group(0) @binding(2) var<storage, read_write> rock: array<vec4f>;
 ${main(`  let e = erod[id];
-  rock[id] = vec4f(e, ${f(t.talus)} * clamp(inverseSqrt(e), 0.6, 1.6), 0.0, select(-1.0, 0.0, h[id] > 0.0));`)}`);
+  rock[id] = vec4f(e, TALUS_DROP * clamp(inverseSqrt(e), 0.6, 1.6), 0.0, select(-1.0, 0.0, h[id] > 0.0));`)}`);
 
   // Buffers.
   const hPhys = grid.get('height');
@@ -642,6 +673,7 @@ ${main(`  let e = erod[id];
   const count = grid.cellCount;
   const rock = gpu.storage(16 * count, 'erosion.rock');
   const rockRaw = opts.rock ? gpu.storage(16 * count, 'erosion.rockRaw') : null;
+  const rockConstants = opts.rock ? gpu.storage(8 * count, 'erosion.rockGround') : null;
   const rockMap = opts.rock
     ? [
         gpu.storageFrom(opts.rock.cells, 'rock map cells'),
@@ -668,10 +700,10 @@ ${main(`  let e = erod[id];
     }
   };
   const rockStep = () => {
-    if (rockAtSurface && rockDespeckle && rockRaw) {
+    if (rockAtSurface && rockDespeckle && rockRaw && rockConstants) {
       gpu.dispatchLinear(
         rockAtSurface,
-        [grid.get('erosion.h'), grid.get('erosion.v'), ...rockMap, rain, rockRaw],
+        [grid.get('erosion.h'), grid.get('erosion.v'), ...rockMap, rockConstants, rockRaw],
         count,
       );
       gpu.dispatchLinear(rockDespeckle, [rockRaw, rock], count);
@@ -704,6 +736,12 @@ ${main(`  let e = erod[id];
   // Rebound toward the filled surface, so it never recreates the noise's closed pits.
   gpu.copy(grid.get('erosion.w'), grid.get('erosion.h0'));
   gpu.dispatchLinear(prefill, [grid.get('erosion.h'), grid.get('erosion.w')], count);
+  if (rockGround && rockConstants)
+    gpu.dispatchLinear(
+      rockGround,
+      [grid.get('erosion.h'), rockMap[0]!, rain, rockConstants],
+      count,
+    );
 
   const iterations = Math.max(0, Math.round(t.iterations * opts.erosionStrength));
   for (let it = 0; it < iterations; it++) {
@@ -855,5 +893,6 @@ ${main(`  let e = erod[id];
   }
   rock.destroy();
   rockRaw?.destroy();
+  rockConstants?.destroy();
   for (const b of rockMap) b.destroy();
 }

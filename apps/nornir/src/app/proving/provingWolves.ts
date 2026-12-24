@@ -4,7 +4,11 @@
  *
  * - **Packs.** The buttons (and `?wolves=2|3|4`) start a pack resting at the layout's den,
  *   replacing any there; × takes them away; the page's reset (R) puts every pack back at its den.
- *   With `?dev`, `spawnAt(x, y, n)` adds a pack anywhere, for the tools.
+ *   With `?dev`, `spawnAt(x, y, n)` adds a pack anywhere, for the tools. A pack may have a
+ *   jättevarg above it (WP-2.161): the J button, `?wolves=3j` (`packOf`), `{ leader: true }`.
+ * - **The jättevarg** is the wolf's figure in another look (`WolfLook`): 1.8 times the size, by
+ *   its numbers, in a dark coat; its telegraph ring, the target's ring and its shape for a click
+ *   are larger by as much.
  * - **Each frame** the rules read the combat events the fight drained and step with the frame's
  *   time; their events make and drop figures, and with the combat's they become cues: a bite's
  *   wind-up, the bite, a hit, the howl, fleeing, death. Each figure is drawn between its wolf's
@@ -34,16 +38,42 @@ import type { Wolf, WolfObstacles } from '../../game/wolves';
 import type { PickShape } from './fight';
 import type { Projector } from './fightHud';
 import type { SceneExtra } from './scene';
-import type { WolfView, WolfViewFactory } from './wolfView';
+import { JATTEVARG_COAT } from './wolfView';
+import type { WolfLook, WolfView, WolfViewFactory } from './wolfView';
 
 const TELEGRAPH = 0xe0603a;
+
+/** A pack as the page starts it: its wolves, and whether a jättevarg leads them. */
+export interface PackSpec {
+  n: number;
+  leader: boolean;
+}
+
+/**
+ * The pack `?wolves=` names: `2`, `3` or `4` wolves, and with a `j` after the number (`3j`) a
+ * jättevarg above them; null for anything else.
+ */
+export function packOf(text: string | null): PackSpec | null {
+  const m = /^([234])(j?)$/i.exec((text ?? '').trim());
+  return m ? { n: Number(m[1]), leader: m[2] !== '' } : null;
+}
+
+/** How a wolf is drawn: a varg as the figure is, a pack's leader as a jättevarg. */
+export function lookOf(w: Pick<Wolf, 'n' | 'leader'>): WolfLook {
+  return w.leader ? { size: w.n.size, coat: JATTEVARG_COAT } : { size: w.n.size };
+}
 
 interface Entry {
   wolf: Wolf;
   view: WolfView;
+  /** Under the figure's root, scaled to the wolf's size: the rings hang from it. */
+  anchor: Group;
   ring: Mesh;
   ringMat: MeshBasicNodeMaterial;
   windup: { at: number; duration: number } | null;
+  /** Where its feet were last drawn, planet-centered (m), once they were. */
+  feet: Vec3d;
+  placed: boolean;
 }
 
 const fwd = new Vector3();
@@ -85,16 +115,16 @@ export class ProvingWolves implements SceneExtra {
     this.den = (ground.layout.pieces.find((p) => p.kind === 'den') as DenPiece | undefined) ?? null;
   }
 
-  /** A pack of `n` at the den, replacing those there. */
-  spawn(n: number): void {
+  /** A pack of `n` at the den, replacing those there; with `leader`, a jättevarg above it. */
+  spawn(n: number, opts: { leader?: boolean } = {}): void {
     if (!this.den) return;
     this.rules.clear();
-    this.spawnAt(this.den.x, this.den.y, n);
+    this.spawnAt(this.den.x, this.den.y, n, opts);
   }
 
   /** A pack of `n` resting at local (x, y) of the proving ground, beside any others. */
-  spawnAt(x: number, y: number, n: number): void {
-    this.rules.spawn(this.ground.direction(x, y), n);
+  spawnAt(x: number, y: number, n: number, opts: { leader?: boolean } = {}): void {
+    this.rules.spawn(this.ground.direction(x, y), n, { leader: opts.leader });
     this.sync();
   }
 
@@ -120,10 +150,19 @@ export class ProvingWolves implements SceneExtra {
     this.sync();
   }
 
-  /** The figure's root of a wolf (the target ring hangs from it), if it is drawn. */
+  /**
+   * Where the target's ring hangs from a wolf, if it is drawn: at its feet, scaled to its size,
+   * so a jättevarg's ring is as much larger as it is.
+   */
   rootOf(id: string): Group | undefined {
-    return this.entries.get(id)?.view.root;
+    return this.entries.get(id)?.anchor;
   }
+
+  /** Where a wolf's feet are drawn, planet-centered (m), as of the last frame. */
+  readonly feetOf = (id: string): Readonly<Vec3d> | undefined => {
+    const e = this.entries.get(id);
+    return e?.placed ? e.feet : undefined;
+  };
 
   /** Triangles of the wolves' figures. */
   get triangles(): number {
@@ -209,6 +248,8 @@ export class ProvingWolves implements SceneExtra {
       dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
       const heading = w.prevHeading + dh * a;
       feet.copy(spot).scale(r + height);
+      e.feet.copy(feet);
+      e.placed = true;
       placeCameraRelative(e.view.root, feet, eye);
       const { east, north } = localFrame(spot);
       const s = Math.sin(heading);
@@ -228,26 +269,28 @@ export class ProvingWolves implements SceneExtra {
       const w = e.wolf;
       if (w.removed || !e.view.root.visible) continue;
       const f = w.fighter;
+      // A varg's measures (m), larger for a larger wolf.
+      const size = w.n.size;
       const { east, north } = localFrame(f.up);
       const s = Math.sin(f.heading);
       const k = Math.cos(f.heading);
       const fx = north.x * k + east.x * s;
       const fy = north.y * k + east.y * s;
       const fz = north.z * k + east.z * s;
-      ax.copy(f.feet).addScaled(f.up, 0.5);
-      ax.x -= fx * 0.7;
-      ax.y -= fy * 0.7;
-      ax.z -= fz * 0.7;
-      bx.copy(f.feet).addScaled(f.up, 0.6);
-      bx.x += fx * 0.75;
-      bx.y += fy * 0.75;
-      bx.z += fz * 0.75;
+      ax.copy(f.feet).addScaled(f.up, 0.5 * size);
+      ax.x -= fx * 0.7 * size;
+      ax.y -= fy * 0.7 * size;
+      ax.z -= fz * 0.7 * size;
+      bx.copy(f.feet).addScaled(f.up, 0.6 * size);
+      bx.x += fx * 0.75 * size;
+      bx.y += fy * 0.75 * size;
+      bx.z += fz * 0.75 * size;
       const pa = project(ax);
       const pb = project(bx);
       if (!pa || !pb) continue;
       const span = Math.hypot(pb.x - pa.x, pb.y - pa.y);
       // A wolf seen end on is short on the screen: its height gives the width.
-      const top = project(ax.copy(f.feet).addScaled(f.up, 0.9));
+      const top = project(ax.copy(f.feet).addScaled(f.up, 0.9 * size));
       const foot = project(bx.copy(f.feet));
       const tall = top && foot ? Math.hypot(top.x - foot.x, top.y - foot.y) : 0;
       out.push({ id: w.id, a: pa, b: pb, width: Math.max(span * 0.35, tall * 0.6) });
@@ -269,6 +312,10 @@ export class ProvingWolves implements SceneExtra {
 
   private make(w: Wolf): void {
     const view = this.factory();
+    const look = lookOf(w);
+    view.look?.(look);
+    const anchor = new Group();
+    anchor.scale.setScalar(look.size);
     const ringMat = new MeshBasicNodeMaterial({
       color: new Color(TELEGRAPH),
       transparent: true,
@@ -282,9 +329,19 @@ export class ProvingWolves implements SceneExtra {
     ring.position.y = 0.04;
     ring.renderOrder = 3;
     ring.visible = false;
-    view.root.add(ring);
+    anchor.add(ring);
+    view.root.add(anchor);
     this.group.add(view.root);
-    this.entries.set(w.id, { wolf: w, view, ring, ringMat, windup: null });
+    this.entries.set(w.id, {
+      wolf: w,
+      view,
+      anchor,
+      ring,
+      ringMat,
+      windup: null,
+      feet: new Vec3d(),
+      placed: false,
+    });
   }
 
   private drop(id: string): void {

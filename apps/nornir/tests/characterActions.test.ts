@@ -14,7 +14,7 @@ import { PLAYER_TUNING, PlayerFigure } from '../src/app/character/player';
 import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from '../src/app/input/actions';
 import { changed } from '../src/app/character/wardrobe';
 import { playerBody } from '../src/app/character/playerBody';
-import { nextArms } from '../src/app/proving/armory';
+import { ARMORY, armedWith, inArmory, nextArms } from '../src/app/proving/armory';
 import { provingFloor } from '../src/app/proving/hero';
 import { ProvingPlayer } from '../src/app/proving/player';
 import { ACTS, Acts, CombatDrive, createDrive, partOf } from '../src/game/animation';
@@ -46,7 +46,7 @@ async function armed(
   people: string,
   weapon: WeaponClass,
   key = 'a',
-  offHand?: OffHandClass,
+  offHand?: OffHandClass | 'oneHanded',
 ): Promise<CharacterFigure> {
   const p = peopleById(people)!;
   const { equipment } = generateOutfit(
@@ -350,22 +350,124 @@ describe('the armory', () => {
       c = changed(c, { people: p.id });
       const seen = new Set<string>();
       let now = '';
-      for (let i = 0; i < 12; i++) {
+      // The starting ones, the armory's and none: once round at the most.
+      for (let i = 0; i < 16; i++) {
         const on = nextArms(c, now, assets.catalog);
         now = on.id;
         c = on.character;
         const { mainHand, offHand } = c.equipment.items;
         seen.add(`${mainHand?.weaponClass ?? 'unarmed'}`);
-        if (offHand) seen.add(offHand.type);
+        if (offHand) seen.add(offHand.weaponClass ? 'dual' : offHand.type);
       }
       expect([...seen], id).toEqual(
         // No bow is made for a troll's hands.
         expect.arrayContaining([
-          ...['unarmed', 'oneHanded', 'twoHanded', 'staff', 'shield', 'orb', 'tome'],
+          ...['unarmed', 'oneHanded', 'twoHanded', 'staff', 'shield', 'orb', 'tome', 'dual'],
           ...(id === 'troll' ? [] : ['bow']),
         ]),
       );
     }
+  });
+});
+
+describe('a weapon in each hand', () => {
+  /** What a figure tells of its blows in `seconds`, one line for each thing told. */
+  const told = (f: CharacterFigure, seconds: number): string[] => {
+    const out: string[] = [];
+    run(f, seconds, () => {
+      for (const e of f.events) if (e.type === 'impact') out.push(e.hand);
+    });
+    return out;
+  };
+
+  it('has a stance, a guard, a draw and a spell of its own on every people’s rig', async () => {
+    for (const id of ['human', 'troll']) {
+      const f = await armed(id, 'oneHanded', 'b', 'oneHanded');
+      expect(f.drive.offHand).toBe('dual');
+      run(f, 0.6);
+      const own = id === 'troll' ? 'Troll_Dual_' : 'Dual_';
+      const { clips } = f.animator;
+      expect(clips.get('ready.dual')!.name).toBe(`${own}Ready`);
+      const played = (event: DriveEvent) => {
+        f.drive.events.push(event);
+        run(f, 0.1);
+        return f.animator.state.actionClip;
+      };
+      expect(played({ type: 'block', on: true })).toBe(`${own}Block`);
+      f.drive.events.push({ type: 'block', on: false });
+      run(f, 0.6);
+      expect(played({ type: 'castStart' })).toBe(`${own}Cast_Enter`);
+      run(f, 1);
+      expect(f.animator.state.actionClip).toBe(`${own}Cast_Loop`);
+      expect(played({ type: 'castRelease' })).toBe(`${own}Cast_Release`);
+      run(f, 2);
+      expect(f.animator.state.action).toBe('none');
+      f.dispose();
+    }
+  });
+
+  it('strikes with both in turn, and tells which hand each blow is of', async () => {
+    for (const id of ['human', 'dvarg', 'troll']) {
+      const f = await armed(id, 'oneHanded', 'b', 'oneHanded');
+      run(f, 0.5);
+      const names: string[] = [];
+      const hands: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        f.drive.events.push({ type: 'attack', windup: 0.5 });
+        const by = told(f, 0.3);
+        names.push(f.animator.state.actionClip!.replace(/.*_Cut/, ''));
+        hands.push([...by, ...told(f, 2.2)].join());
+      }
+      // The right one opens, the left one follows it, and now and then both come at once.
+      expect(names.slice(0, 2)).toEqual(['Right', 'Left']);
+      names.forEach((n, i) => {
+        if (n === 'Right') expect(names[i + 1] ?? 'Left').toBe('Left');
+        if (n === 'Both') expect(names[i + 1] ?? 'Right').toBe('Right');
+        expect(hands[i], `${id} ${n}`).toBe(n === 'Both' ? 'right,left' : n.toLowerCase());
+      });
+      expect(new Set(names)).toEqual(new Set(['Right', 'Left', 'Both']));
+      f.dispose();
+    }
+  });
+
+  it('is drawn and put away one after the other, each from the other side’s hip', async () => {
+    const f = await armed('human', 'oneHanded', 'b', 'oneHanded');
+    run(f, 0.5);
+    const { animator: a } = f;
+    expect([a.weaponInHand, a.otherInHand]).toEqual([true, true]);
+    const change = (type: 'draw' | 'sheathe') => {
+      f.drive.drawn = type === 'draw';
+      f.drive.events.push({ type });
+      const at: number[] = [];
+      let was = [a.weaponInHand, a.otherInHand];
+      run(f, 1.6, (t) => {
+        const now = [a.weaponInHand, a.otherInHand];
+        now.forEach((v, i) => v !== was[i] && (at[i] = t));
+        was = now;
+      });
+      return at;
+    };
+    const away = change('sheathe');
+    expect(away[0]).toBeGreaterThan(away[1] + 0.1);
+    expect([a.weaponInHand, a.otherInHand]).toEqual([false, false]);
+    const out = change('draw');
+    expect(out[1]).toBeGreaterThan(out[0] + 0.1);
+    expect([a.weaponInHand, a.otherInHand]).toEqual([true, true]);
+    f.dispose();
+  });
+
+  it('comes by the address, any two of one hand’s', () => {
+    const c = defaultPlayer();
+    const types = (what: string) => {
+      const items = armedWith(c, what, assets.catalog)?.equipment.items;
+      return items && [items.mainHand?.type, items.offHand?.type];
+    };
+    expect(types('dual')).toEqual(['axe', 'axe']);
+    expect(types('sword.dagger')).toEqual(['sword', 'dagger']);
+    expect(types('dagger.mace')).toEqual(['dagger', 'mace']);
+    for (const not of ['sword.maul', 'sword.', 'sword.axe.mace', 'shield.sword', 'x.y'])
+      expect(inArmory(not), not).toBe(false);
+    for (const has of ARMORY) expect(inArmory(has), has).toBe(true);
   });
 });
 
@@ -909,5 +1011,121 @@ describe('the keys', () => {
       for (const b of DEFAULT_BINDINGS[action])
         expect(actionsFor(DEFAULT_BINDINGS, b)).toEqual([action]);
     }
+  });
+});
+
+describe('the brandish over a fight that goes on by itself', () => {
+  /** Auto-attacks as the rules tell them, in 1/60 s: a blow every 78 frames, told 21 ahead. */
+  const EVERY = 78;
+  const AHEAD = 21;
+  const LASTS = 260;
+
+  /** What the eye sees of `LASTS` frames of it, the shape taken in frame `at`; never for −1. */
+  const fight = async (people: string, at: number) => {
+    const f = await armed(people, 'oneHanded', 'a', 'oneHanded');
+    await Promise.all(f.clipKeys(['frenzy.roar']).map((k) => assets.files.want(k)));
+    run(f, 1);
+    const hand = f.animator.rig.role.handR * 3;
+    const blows: string[] = [];
+    const hands: number[][] = [];
+    const roars: number[] = [];
+    let highest = 0;
+    for (let k = 0; k < LASTS; k++) {
+      if (k % EVERY === 10) f.drive.events.push({ type: 'attack', windup: AHEAD * DT });
+      if (k === at) f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+      f.update(DT);
+      const { state, model } = f.animator;
+      for (const e of f.events)
+        if (e.type === 'impact') {
+          blows.push(`${k} ${e.hand} ${state.actionClip}`);
+          hands.push([0, 1, 2].map((c) => model.t[hand + c]));
+        }
+      if (state.action === 'frenzy') {
+        roars.push(k);
+        highest = Math.max(highest, model.t[hand + 1] / f.bounds.height);
+      }
+    }
+    return { blows, hands, roars, highest };
+  };
+
+  it.each(['human', 'troll'])(
+    'leaves every blow its moment, its clip and its aim, whenever the shape is taken: %s',
+    async (people) => {
+      const plain = await fight(people, -1);
+      expect(plain.blows.length).toBeGreaterThanOrEqual(4);
+      expect(plain.roars).toEqual([]);
+      for (let at = 78; at < 78 + EVERY; at += 5) {
+        const with_ = await fight(people, at);
+        expect(with_.blows, `taken in frame ${at}`).toEqual(plain.blows);
+        // Where the weapon lands nothing is left of the raised arms.
+        with_.hands.forEach((h, i) => {
+          const off = Math.hypot(...h.map((v, c) => v - plain.hands[i][c]));
+          expect(off, `taken in frame ${at}, blow ${plain.blows[i]}`).toBeLessThan(0.1);
+        });
+        // A blow on its way lands first. Then the arms go up.
+        const since = (at - 10) % EVERY;
+        expect(with_.roars[0], `taken in frame ${at}`).toBeGreaterThanOrEqual(at);
+        if (since <= AHEAD) expect(with_.roars[0] - at).toBeGreaterThan(AHEAD - since);
+        else if (since > AHEAD + 14) expect(with_.roars[0]).toBe(at);
+        // The wrist, as high as the crown: 0.75 where the roar flings the arms wide.
+        expect(with_.highest, `taken in frame ${at}`).toBeGreaterThan(0.9);
+        // The thrust once more after a late blow, and no longer.
+        expect(with_.roars.at(-1)! - at).toBeLessThan(2.8 / DT);
+      }
+    },
+    60_000,
+  );
+
+  it('does not come back again and again between blows that follow each other closely', async () => {
+    const f = await armed('human', 'oneHanded', 'a', 'oneHanded');
+    run(f, 1);
+    f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+    let last = 0;
+    run(f, 6, (t) => {
+      if (Math.round(t / DT) % 36 === 0) f.drive.events.push({ type: 'attack', windup: 0.2 });
+      if (f.animator.state.action === 'frenzy') last = t;
+    });
+    expect(last).toBeGreaterThan(1);
+    expect(last).toBeLessThan(2.8);
+  });
+
+  it('is broken off by a block and a spell at once', async () => {
+    for (const [e, action] of [
+      [{ type: 'block', on: true }, 'block'],
+      [{ type: 'castStart' }, 'castStart'],
+    ] as const) {
+      const f = await armed('human', 'oneHanded', 'a', 'oneHanded');
+      run(f, 1);
+      f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+      run(f, 1.2);
+      expect(f.animator.state.action).toBe('frenzy');
+      f.drive.events.push({ ...e });
+      f.update(DT);
+      expect(f.animator.state.action).toBe(action);
+      run(f, 0.4);
+      expect(f.animator.state.action).not.toBe('frenzy');
+    }
+  });
+
+  it('gives way to a guard asked for while it waits for a blow', async () => {
+    /** The frame the guard goes up in, and whether the arms were raised before. */
+    const guarded = async (brandishes: boolean) => {
+      const f = await armed('human', 'oneHanded', 'a', 'oneHanded');
+      run(f, 1);
+      if (brandishes) f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+      let raised = false;
+      for (let k = 0; k < LASTS; k++) {
+        if (k === 30) f.drive.events.push({ type: 'attack', windup: AHEAD * DT });
+        if (k === 40) f.drive.events.push({ type: 'block', on: true });
+        f.update(DT);
+        const { action } = f.animator.state;
+        if (k > 40) raised ||= action === 'frenzy';
+        if (action === 'block') return { k, raised };
+      }
+      return null;
+    };
+    const plain = await guarded(false);
+    expect(plain).not.toBeNull();
+    expect(await guarded(true)).toEqual(plain);
   });
 });

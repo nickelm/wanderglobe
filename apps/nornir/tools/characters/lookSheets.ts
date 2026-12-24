@@ -5,6 +5,7 @@ import type { Appearance } from '../../src/game/character/appearance';
 import { FACE_LANDMARKS, FACE_SHAPES } from '../../src/game/character/face';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
+import { inShape, SHAPES } from '../../src/game/character/shapes';
 import {
   ARMOR_WEIGHTS,
   deriveStyle,
@@ -77,6 +78,23 @@ const sheet = (columns: number, cells: Cell[], w = 260, h = 420): Sheet => ({
   columns,
   cells,
 });
+
+/** What the troll wears as a whole, by weight. */
+const TROLL_OUTFITS = {
+  cloth: ['smock', 'legwraps', 'footwraps', 'bracers', 'armguards', 'cap'],
+  leather: ['vest', 'legwraps', 'footwraps', 'bracers', 'armguards'],
+  plate: ['harness', 'greaves', 'sabatons', 'vambraces', 'armplates', 'pot'],
+};
+/** Dyes for one of the troll's garments: iron, sackcloth or hide. */
+function trollDyes(look: Look, id: string) {
+  const { types } = look.manifest.parts.find((p) => p.id === id)!;
+  const weight = ITEM_TYPES.find((t) => t.id === types[0])!.armorWeight;
+  if (weight === 'mail' || weight === 'plate')
+    return { primary: '#6c6d6f', secondary: '#523b2c', metal: '#a8803c' };
+  return ['troll.smock', 'troll.legwraps', 'troll.cap'].includes(id)
+    ? { primary: '#a08c66', secondary: '#5d4630', accent: '#7a2f2a' }
+    : { primary: '#6f432c', secondary: '#a08c66', accent: '#7a2f2a' };
+}
 
 const HARD = [
   'Walk_Loop',
@@ -202,6 +220,114 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       })),
       420,
       440,
+    ),
+    // A shape a sheet: from all sides, its head, and in the poses that bend it the most.
+    ...Object.fromEntries(
+      SHAPES.flatMap((s) => {
+        const beast = { frame: s.frame, appearance: inShape(s) };
+        const whole = { size: 1.25 * s.made, center: [0, 0.5 * s.made, 0] as const };
+        const turns = [0, 0.7, 1.57, 2.4, 3.14];
+        const cells: Partial<Cell>[] = [
+          ...turns.map((yaw) => ({ yaw, clip: 'Idle_Loop' })),
+          { yaw: 0.6, clip: 'Walk_Loop', at: 0.25 },
+          { yaw: 0.9, clip: 'Sprint_Loop', at: 0.3 },
+          { yaw: 0.5, clip: 'Sword_Cut', at: 0.4 },
+          { yaw: -0.6, clip: 'Sword_Cut', at: 0.7 },
+          { yaw: 0.6, clip: 'Crouch_Idle_Loop' },
+        ];
+        const head = { size: 0.62 * (s.made / 2.3), bone: 'Head' };
+        return [
+          [
+            s.id,
+            sheet(
+              5,
+              cells.map((c) => ({ ...beast, ...whole, ...c })),
+              400,
+              440,
+            ),
+          ],
+          [
+            `${s.id}.shape`,
+            sheet(
+              5,
+              cells.map((c) => ({ ...beast, ...whole, plain: true, ...c })),
+              400,
+              440,
+            ),
+          ],
+          [
+            `${s.id}.near`,
+            sheet(
+              3,
+              [
+                { yaw: 0.5, clip: 'Idle_Loop' },
+                { yaw: 0.5, clip: 'Sword_Cut', at: 0.4 },
+                { yaw: 2.7, clip: 'Idle_Loop' },
+              ].map((c) => ({ ...beast, ...whole, size: 1.12 * s.made, ...c })),
+              660,
+              760,
+            ),
+          ],
+          [
+            `${s.id}.head`,
+            sheet(
+              4,
+              [0, 0.6, 1.57, 2.6].map((yaw) => ({
+                ...beast,
+                ...head,
+                yaw,
+                center: [0, 0.04, 0.1] as const,
+                clip: 'Idle_Loop',
+              })),
+              460,
+              500,
+            ),
+          ],
+        ];
+      }),
+    ),
+    trollwear: sheet(
+      5,
+      look.manifest.parts
+        .filter((p) => p.id.startsWith('troll.') && p.peoples)
+        .flatMap(({ id }) =>
+          (
+            [
+              [0.5, 'Idle_Loop', 0],
+              [2.6, 'Idle_Loop', 0],
+              [0.8, 'Sprint_Loop', 0.3],
+              [1.6, 'Crouch_Idle_Loop', 0],
+              [-0.6, 'Sword_Cut', 0.3],
+            ] as const
+          ).map(([yaw, clip, at]) => ({
+            ...someone('troll', 'masculine', '/troll0'),
+            parts: { [id]: trollDyes(look, id) },
+            ...{ size: 3.5, center: [0, 1.4, 0] as const, yaw, clip, at },
+          })),
+        ),
+      384,
+      384,
+    ),
+    trolloutfits: sheet(
+      4,
+      Object.values(TROLL_OUTFITS).flatMap((worn) =>
+        (
+          [
+            [0.5, 'Idle_Loop', 0],
+            [2.6, 'Idle_Loop', 0],
+            [0.6, 'Sprint_Loop', 0.3],
+            [2.4, 'Sprint_Loop', 0.05],
+          ] as const
+        ).map(([yaw, clip, at]) => ({
+          ...someone('troll', 'masculine', '/troll0'),
+          parts: Object.fromEntries(
+            worn.map((x) => [`troll.${x}`, trollDyes(look, `troll.${x}`)] as const),
+          ),
+          ...{ size: 3.4, center: [0, 1.4, 0] as const, yaw, clip, at },
+        })),
+      ),
+      480,
+      480,
     ),
     outfits: sheet(
       8,

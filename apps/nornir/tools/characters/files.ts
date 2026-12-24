@@ -12,6 +12,7 @@ import { mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync 
 import { dirname, join, relative } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { ClipRole, ClipTable } from '../../src/game/animation';
+import { peopleById } from '../../src/game/character/peoples';
 import type { CharacterManifest, RigidMesh, SkinnedMesh } from '../../src/game/character/manifest';
 
 export const ASSETS = join(import.meta.dirname, '../../assets/characters');
@@ -42,8 +43,9 @@ const SPARE = 'clips.spare';
 /**
  * The file of each clip: what any character on foot may need at once, each kind of weapon with
  * what its bearer casts, the spells of an empty hand and of a blade, what is done outside a fight,
- * and the emotes.
- * A people's own clips lie apart, in the same groups: `clips.troll.staff`.
+ * the emotes, and a foe's frenzy. Those of a weapon in each hand lie by themselves, `clips.dual`.
+ * A people's own clips lie apart, in the same groups: `clips.troll.staff`. A foe's own lie in one
+ * file, `clips.draug`: whoever meets it needs them all, and nobody else any.
  */
 export function clipFiles(
   names: readonly string[],
@@ -52,10 +54,12 @@ export function clipFiles(
 ): Map<string, string> {
   const out = new Map(names.map((n) => [n, SPARE]));
   const of = people === undefined ? '' : `${people}.`;
+  const foe = people !== undefined && !peopleById(people);
   for (const [role, entry] of Object.entries(table) as [ClipRole, string | { clip: string }][]) {
     const clip = typeof entry === 'string' ? entry : entry.clip;
     // Of two roles the first in the table has it: getting up is of the base, lying down after it.
-    if (out.get(clip) === SPARE) out.set(clip, `clips.${of}${groupOf(role)}`);
+    if (out.get(clip) === SPARE)
+      out.set(clip, foe ? `clips.${people}` : `clips.${of}${groupOf(role)}`);
   }
   return out;
 }
@@ -71,7 +75,7 @@ function groupOf(role: ClipRole): string {
       if (which === 'unarmed') return 'base';
       return which === 'shield' || which === 'focus' ? 'oneHanded' : which;
     case 'cast':
-      return which === 'staff' || which === 'bow' ? which : 'cast';
+      return which === 'staff' || which === 'bow' || which === 'dual' ? which : 'cast';
     case 'life':
     case 'sit':
     case 'ground':
@@ -79,6 +83,8 @@ function groupOf(role: ClipRole): string {
       return 'life';
     case 'emote':
       return 'emotes';
+    case 'frenzy':
+      return 'frenzy';
     default:
       return 'base';
   }
@@ -107,10 +113,9 @@ export class Shelf {
   /** `name` under the steps' folder; the path under the assets folder comes back. */
   put(name: string): string {
     const data = readFileSync(join(WORK, name));
-    const digest = createHash('sha256').update(data).digest('hex').slice(0, 10);
     const [, stem, end] = /^(.*)(\.\w+)$/.exec(name)!;
     const glb = end === '.glb';
-    const path = `${stem}.${digest}${glb ? '.glbz' : end}`;
+    const path = `${stem}.${digestOf(data)}${glb ? '.glbz' : end}`;
     mkdirSync(dirname(join(ASSETS, path)), { recursive: true });
     writeFileSync(join(ASSETS, path), glb ? pack(data) : data);
     this.kept.add(path);
@@ -131,7 +136,12 @@ export class Shelf {
   }
 }
 
-function pack(data: Uint8Array): Buffer {
+/** The share of a file's digest that its name carries: of a GLB as it is before it is packed. */
+export const digestOf = (data: Uint8Array): string =>
+  createHash('sha256').update(data).digest('hex').slice(0, 10);
+
+/** A GLB gzipped, as a `.glbz` holds it. */
+export function pack(data: Uint8Array): Buffer {
   const out = gzipSync(data, { level: 9 });
   // The byte that names the system it was packed on: the same bytes on all of them.
   out[9] = 255;

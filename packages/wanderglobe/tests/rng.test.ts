@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng, SplitMix64, Xoshiro128ss, hashString64, normalizeSeed, rng } from '../src/core/rng';
+import { waterSalt } from '../src/world/water/hash';
 
 function take(r: Rng, n: number): number[] {
   return Array.from({ length: n }, () => r.nextUint32());
@@ -129,6 +130,27 @@ describe('seed normalization', () => {
   it('hashes non-numeric strings', () => {
     expect(normalizeSeed('Fulda')).toBe(hashString64('Fulda'));
     expect(normalizeSeed('Fulda')).not.toBe(normalizeSeed('fulda'));
+  });
+
+  it('takes a text seed the same however its accents are typed', () => {
+    const [whole, marked] = ['Tr\u00e4d\u00f6n', 'Tra\u0308do\u0308n'];
+    expect(whole).not.toBe(marked);
+    expect(normalizeSeed(marked)).toBe(normalizeSeed(whole));
+    expect(waterSalt(marked)).toBe(waterSalt(whole));
+    expect(normalizeSeed(whole)).not.toBe(normalizeSeed('Tradon'));
+  });
+
+  it('gives every spelling of a seed one water', () => {
+    const salts = [1983, 1983n, '1983', ' 1983 ', '01983'].map(waterSalt);
+    expect(new Set(salts).size).toBe(1);
+    expect(waterSalt(' Fulda')).toBe(waterSalt('Fulda'));
+    expect(waterSalt('1984')).not.toBe(salts[0]);
+  });
+
+  it('keeps the worlds of ASCII seeds', () => {
+    // FNV-1a 64 of the plain bytes, as before D-1010.
+    expect(normalizeSeed('foobar')).toBe(0x85944171f73967e8n);
+    expect(normalizeSeed('Fulda')).toBe(0xe27ddc294b3022fn);
   });
 
   it('wraps negative integers and rejects non-integers', () => {

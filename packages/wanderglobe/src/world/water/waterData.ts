@@ -11,6 +11,7 @@
  * Every value is a pure function of the place and of the cells' size, so tiles of one level agree
  * where they meet. Each tile carries a border of its neighbors' cells for a renderer's filter.
  */
+import * as exact from '../../core/exact';
 import { CUBE_FACES, projectToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import type { TileKey } from '../../core/tiles';
@@ -156,13 +157,13 @@ export function waterDataInput(
 /** `turbidity` of water with `c` mg/l of sediment. */
 export function turbidityOf(c: number): number {
   const s = WATER_DATA;
-  return Math.min(1, Math.log1p(Math.max(0, c) / s.clear) / Math.log1p(s.opaque / s.clear));
+  return Math.min(1, exact.log1p(Math.max(0, c) / s.clear) / exact.log1p(s.opaque / s.clear));
 }
 
 /** The sediment (mg/l) of a `turbidity`. */
 export function sedimentOf(turbidity: number): number {
   const s = WATER_DATA;
-  return s.clear * Math.expm1(turbidity * Math.log1p(s.opaque / s.clear));
+  return s.clear * exact.expm1(turbidity * exact.log1p(s.opaque / s.clear));
 }
 
 /** Index of cell (i, j), each from −`border` to `size` + `border` − 1. */
@@ -178,10 +179,10 @@ export function cellDirection(
   j: number,
   out = new Vec3d(),
 ): Vec3d {
-  const total = n * 2 ** k.level;
+  const total = n * exact.pow(2, k.level);
   const f = CUBE_FACES[k.face]!;
-  const su = Math.tan((Math.PI / 4) * ((2 * (k.x * n + i) + 1) / total - 1));
-  const sv = Math.tan((Math.PI / 4) * ((2 * (k.y * n + j) + 1) / total - 1));
+  const su = exact.tan((Math.PI / 4) * ((2 * (k.x * n + i) + 1) / total - 1));
+  const sv = exact.tan((Math.PI / 4) * ((2 * (k.y * n + j) + 1) / total - 1));
   return out.copy(f.normal).addScaled(f.uAxis, su).addScaled(f.vAxis, sv).normalize();
 }
 
@@ -339,7 +340,7 @@ class Work {
     this.kind = new Uint8Array(n);
     this.near2 = new Float64Array(n);
     this.nearest = new Int32Array(n);
-    this.blocks = Array.from({ length: Math.ceil(width / BLOCK) ** 2 }, () => []);
+    this.blocks = Array.from({ length: exact.pow(Math.ceil(width / BLOCK), 2) }, () => []);
   }
 }
 let kept: Work | null = null;
@@ -364,7 +365,7 @@ export function waterCells(
   const R = input.radius;
   const W = n + 2 * s.pad;
   const w = (kept = kept?.width === W ? kept : new Work(W));
-  const total = n * 2 ** k.level;
+  const total = n * exact.pow(2, k.level);
   const cell = ((Math.PI / 2) * R) / total;
   const cap = s.shoreCells * cell;
   const X0 = k.x * n - s.pad;
@@ -373,7 +374,7 @@ export function waterCells(
   const d = new Vec3d();
 
   // The cells' directions, the ground and the lakes.
-  const tan = (g: number) => Math.tan((Math.PI / 4) * ((2 * g + 1) / total - 1));
+  const tan = (g: number) => exact.tan((Math.PI / 4) * ((2 * g + 1) / total - 1));
   const tu = Float64Array.from({ length: W }, (_, i) => tan(X0 + i));
   let lowest = Infinity;
   for (let j = 0, c = 0; j < W; j++) {
@@ -407,11 +408,11 @@ export function waterCells(
 /** The tidal range at the tile's corners. */
 function corners(k: TileKey, input: WaterDataInput, out: Float32Array): void {
   const f = CUBE_FACES[k.face]!;
-  const size = 2 ** k.level;
+  const size = exact.pow(2, k.level);
   const d = new Vec3d();
   for (let q = 0; q < 4; q++) {
-    const su = Math.tan((Math.PI / 4) * ((2 * (k.x + (q & 1))) / size - 1));
-    const sv = Math.tan((Math.PI / 4) * ((2 * (k.y + (q >> 1))) / size - 1));
+    const su = exact.tan((Math.PI / 4) * ((2 * (k.x + (q & 1))) / size - 1));
+    const sv = exact.tan((Math.PI / 4) * ((2 * (k.y + (q >> 1))) / size - 1));
     d.copy(f.normal).addScaled(f.uAxis, su).addScaled(f.vAxis, sv).normalize();
     out[q] = input.coast ? input.coast.tidalRange(d) : 0;
   }
@@ -451,8 +452,8 @@ function coarseNodes(
         const t = (Math.PI / 4) * q;
         const r = q === 8 ? 0 : 1500 / radius;
         p.copy(d)
-          .addScaled(side, r * Math.cos(t))
-          .addScaled(up, r * Math.sin(t));
+          .addScaled(side, r * exact.cos(t))
+          .addScaled(up, r * exact.sin(t));
         if (coast.heightAt(p.normalize()) < 0) v[o + NODE.sea] = 1;
       }
     }
@@ -626,7 +627,7 @@ function listChannels(
         const uy = v[f + 4]!;
         const uz = v[f + 5]!;
         const t = Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / v[f + CH.len2]!));
-        if (Math.hypot(px - t * ux, py - t * uy, pz - t * uz) * R <= near)
+        if (exact.hypot(px - t * ux, py - t * uy, pz - t * uz) * R <= near)
           w.blocks[b * B + a]!.push(f);
       }
   });
@@ -642,7 +643,7 @@ function mouthsNear(k: TileKey, n: number, input: WaterDataInput, cell: number):
   const out: number[] = [];
   for (let o = 0; o < m.length; o += MO_FIELDS) {
     const far = around + 4 * m[o + MO.reach]! + 12 * m[o + MO.half]!;
-    const q = Math.hypot(m[o]! - c.x, m[o + 1]! - c.y, m[o + 2]! - c.z) * input.radius;
+    const q = exact.hypot(m[o]! - c.x, m[o + 1]! - c.y, m[o + 2]! - c.z) * input.radius;
     if (q <= far) out.push(o);
   }
   return out;
@@ -792,12 +793,12 @@ function readWater(
         turb = Math.max(turb, 0.6 * smoothstep(0.55, 1.3, froude));
         if (g >= 0 && over > 0) turb = Math.max(turb, smoothstep(0, 2, over));
         turb = Math.min(1, turb);
-        const flat = Math.hypot(x, z);
+        const flat = exact.hypot(x, z);
         if (flat > 1e-9 && v > 0) {
           const e = (fx * z - fz * x) / flat;
           const u = (fy * flat * flat - y * (fx * x + fz * z)) / flat;
           // The tangents of joined segments are not quite as long as one: keep the speed.
-          const l = Math.hypot(e, u);
+          const l = exact.hypot(e, u);
           east = l > 0 ? (e / l) * v : 0;
           north = l > 0 ? (u / l) * v : 0;
           const share = l / (sum * v);
@@ -822,11 +823,11 @@ function readWater(
       const depth = still - g;
       silt = deep
         ? s.lake +
-          4 * Math.exp(-depth / 1.5) +
+          4 * exact.exp(-depth / 1.5) +
           0.25 * s.ice * smoothstep(0.55, 0.9, nodes.at(NODE.ice, c))
-        : s.sea + (depth < 15 ? s.shallows * nodes.at(NODE.range, c) * Math.exp(-depth / 2.5) : 0);
+        : s.sea + (depth < 15 ? s.shallows * nodes.at(NODE.range, c) * exact.exp(-depth / 2.5) : 0);
       let most = silt;
-      const flat = Math.hypot(x, z) || 1;
+      const flat = exact.hypot(x, z) || 1;
       for (const o of mouths) {
         if (Math.abs(m[o + MO.level]! - still) > 1) continue;
         const px = (x - m[o]!) * R;
@@ -843,7 +844,7 @@ function readWater(
         if (e < 4) {
           const mud = m[o + MO.silt]!;
           const fade = 1 - e / 4;
-          silt += mud * Math.exp(-e) * fade * fade;
+          silt += mud * exact.exp(-e) * fade * fade;
           if (mud > most) most = mud;
         }
         // The jet: the river's own water runs on, widening and slowing.
@@ -857,7 +858,7 @@ function readWater(
             (half / wide) *
             slow *
             slow *
-            Math.exp((-1.6 * lat2) / (wide * wide));
+            exact.exp((-1.6 * lat2) / (wide * wide));
           east += (v * (m[o + MO.tx]! * z - m[o + MO.tz]! * x)) / flat;
           north +=
             v * (m[o + MO.ty]! * flat - (y * (m[o + MO.tx]! * x + m[o + MO.tz]! * z)) / flat);
@@ -899,8 +900,8 @@ function flowAt(
   // section's mean, two thirds of its deepest; the edge holds it where the bed is deep there too.
   const r = Math.min(1, Math.max(0, 1 + past / half));
   let share = Math.min(
-    Math.cbrt((depth / (0.667 * mix(CH.depth))) ** 2),
-    s.fastest * Math.sqrt(1 - r ** 4),
+    exact.cbrt(exact.pow(depth / (0.667 * mix(CH.depth)), 2)),
+    s.fastest * Math.sqrt(1 - exact.pow(r, 4)),
   );
   const white = mix(CH.white);
   const braid = ch[f + CH.braid]!;
@@ -955,7 +956,7 @@ class PoolList {
   has(x: number, y: number, z: number, level: number): boolean {
     this.list ??= this.read();
     for (const p of this.list) {
-      const far = (x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2;
+      const far = exact.pow(x - p.x, 2) + exact.pow(y - p.y, 2) + exact.pow(z - p.z, 2);
       if (far < p.r2 && !(Math.abs(level - p.level) > 1)) return true;
     }
     return false;
@@ -972,7 +973,7 @@ class PoolList {
         x: p.point[0],
         y: p.point[1],
         z: p.point[2],
-        r2: ((1.5 * p.radius + 12) / R) ** 2,
+        r2: exact.pow((1.5 * p.radius + 12) / R, 2),
         level: p.level,
       }));
   }
@@ -1165,7 +1166,7 @@ function narrowChannels(
     for (let j = Math.max(lo, Math.ceil(j0 - reach / sy)); j <= top; j++) {
       const off = Math.max(0, j0 - j, j - j1);
       const wide =
-        (Math.sqrt(Math.max(0, reach * reach - (off * sy) ** 2)) +
+        (Math.sqrt(Math.max(0, reach * reach - exact.pow(off * sy, 2))) +
           Math.abs(shear) * (off + j1 - j0)) /
           sx +
         1;

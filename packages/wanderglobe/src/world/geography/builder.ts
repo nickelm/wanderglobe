@@ -3,6 +3,7 @@
  * Importance is set when packing, from each feature's magnitude on a
  * per-kind log scale times a per-kind weight, so it compares across kinds.
  */
+import * as exact from '../../core/exact';
 import { PLANET_AREA_SCALE } from '../../core/units';
 import { FEATURE_LAYER, FeatureKind } from '../graph/graph';
 import type { FeatureLayer, FeatureList, Point } from '../graph/graph';
@@ -60,7 +61,7 @@ export const IMPORTANCE_SCALE: Record<FeatureKind, [number, number, number]> = {
 
 export function importanceOf(kind: FeatureKind, magnitude: number): number {
   const [w, lo, hi] = IMPORTANCE_SCALE[kind];
-  const t = Math.log(Math.max(magnitude, 1e-12) / lo) / Math.log(hi / lo);
+  const t = exact.log(Math.max(magnitude, 1e-12) / lo) / exact.log(hi / lo);
   return w * (0.35 + 0.65 * Math.min(1, Math.max(0, t)));
 }
 

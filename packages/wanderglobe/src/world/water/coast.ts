@@ -7,6 +7,7 @@
  * its nodes; a wide shelf and a bay that narrows raise it, a sea with little connection loses it.
  * Waves: they grow with the open water before the coast, the fetch.
  */
+import * as exact from '../../core/exact';
 import { CubeGrid } from '../../core/cubeGrid';
 import { cubeFaceUvToDirection } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
@@ -178,16 +179,16 @@ export class Coast {
     let sum = 0;
     for (let i = 0; i < t.rays; i++) {
       const a = (2 * Math.PI * i) / t.rays;
-      const cx = Math.cos(a);
-      const sx = Math.sin(a);
+      const cx = exact.cos(a);
+      const sx = exact.sin(a);
       let x = 0;
       // Three cells off the shore before land ends a ray.
       for (let s = t.step; s <= t.fetch; s += t.step) {
         const th = s / this.radius;
         p.copy(d)
-          .scale(Math.cos(th))
-          .addScaled(e, Math.sin(th) * cx)
-          .addScaled(n, Math.sin(th) * sx);
+          .scale(exact.cos(th))
+          .addScaled(e, exact.sin(th) * cx)
+          .addScaled(n, exact.sin(th) * sx);
         if (sea(p) > 0) break;
         x = s;
       }

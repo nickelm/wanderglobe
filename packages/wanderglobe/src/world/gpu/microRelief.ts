@@ -30,6 +30,8 @@
  * the river channels are cut after it (Rule 12). `microRelief` 0 in TILE_SYNTH_TUNING draws
  * generator 20's tiles bit for bit.
  */
+import * as exact from '../../core/exact';
+
 /** WGSL's smoothstep. */
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -70,7 +72,7 @@ export type MicroReliefTuning = typeof MICRO_RELIEF;
 /** The Gaussian's complement at wavelength `lambda` (m): 0 for long waves, 1 for short ones. */
 export function microBand(lambda: number, t: MicroReliefTuning = MICRO_RELIEF): number {
   const k = (Math.PI * t.sigma) / lambda;
-  return 1 - Math.exp(-2 * k * k);
+  return 1 - exact.exp(-2 * k * k);
 }
 
 /** How soft and how wet the ground is (0..1 each), from the landform masks. */
@@ -161,13 +163,13 @@ export function microHollows(
 ): number {
   const [dx, dy, dz] = xyz(d);
   const [fx, fy, fz] = xyz(fall);
-  const s = Math.hypot(fx, fy, fz);
+  const s = exact.hypot(fx, fy, fz);
   if (s < 1e-5 || depth <= 0) return 0;
   // Across the slope: d × fall, normalized.
   let ax = dy * fz - dz * fy;
   let ay = dz * fx - dx * fz;
   let az = dx * fy - dy * fx;
-  const al = Math.hypot(ax, ay, az);
+  const al = exact.hypot(ax, ay, az);
   if (al < 1e-12) return 0;
   ax /= al;
   ay /= al;
@@ -201,7 +203,7 @@ export function microHollows(
     const lambda = l0 + ((l1 - l0) * (hz >>> 16)) / 65535;
     const res = smoothstep(t.resolve[0], t.resolve[1] + 1e-6, lambda / spacing);
     const phase = ((2 * Math.PI * t.hollowLattice) / lambda) * (ex * ax + ey * ay + ez * az);
-    sum += w * res * Math.cos(phase);
+    sum += w * res * exact.cos(phase);
     wsum += w;
   }
   return (depth * sum) / Math.max(wsum, 0.3);

@@ -67,7 +67,13 @@ async function readClipFile(
         values,
       };
     });
-    clips.set(name, { name, loop: fact.loop, speed: fact.speed, haft: fact.haft, tracks });
+    clips.set(name, {
+      name,
+      loop: fact.loop,
+      speed: fact.speed,
+      haft: fact.haft,
+      tracks,
+    });
   }
   return { rig, clips };
 }

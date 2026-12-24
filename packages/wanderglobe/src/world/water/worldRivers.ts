@@ -69,9 +69,9 @@ export interface RiverTerrain extends WorldRivers {
 export interface RiverTerrainOptions extends Omit<WaterIndexOptions, 'drawn'> {
   /** False opens the rivers of before the plan. */
   planned?: boolean;
-  /** The drawn ground, where a tool has kept it from an earlier run. */
-  kept?: () => DrawnGround | null;
-  keep?: (g: DrawnGround) => void;
+  /** The drawn ground of `synth`, where a tool has kept it from an earlier run. */
+  kept?: (synth: TileSynthesizer) => DrawnGround | null;
+  keep?: (g: DrawnGround, synth: TileSynthesizer) => void;
   /**
    * Makes the plan on another thread (`planInWorker` in `workers/`, which this layer does not
    * know); null, or without it, the plan is made here, in one call of many seconds.
@@ -103,12 +103,14 @@ export async function riverTerrain(
     },
   });
   const synth = make(dry, 'planned');
-  let drawn = kept?.() ?? null;
+  let drawn = kept?.(synth) ?? null;
   if (!drawn) {
     drawn = await drawnGround(synth, global.height, global.n);
-    keep?.(drawn);
+    keep?.(drawn, synth);
   }
   const wanted = { ...rest, drawn };
+  // The kernel that draws the tiles is compiled while the plan is made.
+  synth.drawing();
   const input = waterInputOf(global, params, wanted);
   const made = (await elsewhere?.(input, wanted)) ?? undefined;
   const water = new WaterIndex(input, wanted, made);

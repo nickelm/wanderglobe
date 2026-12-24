@@ -31,14 +31,21 @@ export function kiltSide(s: Stand): (x: number, y: number, z: number) => number 
 
 export function kiltForms(s: Stand): Form[] {
   const [, py, pz] = trollMarks(s).hip;
-  // The front goes with the thighs, the seat stays behind.
+  // The hide stands as far before the thighs as the belly does. Hung on them it would fly up
+  // with a knee, and on the pelvis alone let the knee through. So the front goes partly with
+  // the thighs, which lifts it, and a little with the calves, which pushes it out before the knee
+  // and lets it hang there; each leg takes the other half along. The seat stays behind.
   const carry: Carry = (x, y, z) => {
-    const t = mix(0.5, 0.7, smooth(pz - 0.2, pz + 0.15, z)) * smooth(py + 0.1, py - 0.3, y);
-    const l = smooth(-0.14, 0.14, x);
+    const front = smooth(pz - 0.2, pz + 0.15, z);
+    const t = mix(0.1, 0.4, front) * smooth(py + 0.2, py - 0.05, y);
+    const c = 0.25 * front * smooth(py + 0.15, py - 0.1, y);
+    const l = smooth(-0.3, 0.3, x);
     return [
-      ['pelvis', 1 - t],
+      ['pelvis', 1 - t - c],
       ['thigh_l', t * l],
       ['thigh_r', t * (1 - l)],
+      ['calf_l', c * l],
+      ['calf_r', c * (1 - l)],
     ];
   };
   const side = kiltSide(s);

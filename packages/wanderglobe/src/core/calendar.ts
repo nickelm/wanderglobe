@@ -9,6 +9,7 @@
  * Planet time counts seconds since midnight at longitude 0 on day 0 of a
  * year. A world calendar maps WorldTime 0 onto it.
  */
+import * as exact from './exact';
 import { latLonToDirection } from './coords';
 import { DAY, DEG, HOUR, YEAR } from './units';
 import type { WorldTime, Radians, Seconds } from './units';
@@ -95,7 +96,9 @@ export function localSolarTime(
 
 /** Solar declination: the latitude of the subsolar point. */
 export function solarDeclination(t: WorldTime, orbit: OrbitParams, cal: WorldCalendar): Radians {
-  return Math.asin(Math.sin(orbit.axialTilt) * Math.sin(2 * Math.PI * seasonPhase(t, orbit, cal)));
+  return exact.asin(
+    exact.sin(orbit.axialTilt) * exact.sin(2 * Math.PI * seasonPhase(t, orbit, cal)),
+  );
 }
 
 /** Longitude of the subsolar point, where it is local noon, in (−π, π]. */
@@ -166,7 +169,7 @@ export function defaultEpoch(
   const days = daysPerYear(orbit);
   const midAugust = (226 / 365) * days;
   const startDay = Math.floor(mainContinent.y >= 0 ? midAugust : mod(midAugust + days / 2, days));
-  const lon = Math.atan2(mainContinent.x, mainContinent.z);
+  const lon = exact.atan2(mainContinent.x, mainContinent.z);
   const startTimeOfDay = mod(6 * HOUR - (lon / (2 * Math.PI)) * orbit.solarDay, orbit.solarDay);
   return { startDay, startTimeOfDay };
 }

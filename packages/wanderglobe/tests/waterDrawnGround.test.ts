@@ -4,10 +4,9 @@ import type { CubeFace } from '../src/core/coords';
 import { tileSampleDirection, tileSampleIndex, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import type { TileData } from '../src/world/gpu/tileSynth';
 import { splineMapSampler } from '../src/world/water/ground';
 import { DRAWN_GROUND, drawnGround, planGround } from '../src/world/water/drawnGround';
-import type { BareTiles } from '../src/world/water/drawnGround';
+import type { BareTile, BareTiles } from '../src/world/water/drawnGround';
 
 const N = 32;
 const PER = 1 << DRAWN_GROUND.level;
@@ -21,7 +20,7 @@ const hills = (d: Readonly<Vec3d>) =>
 class Fake implements BareTiles {
   readonly asked: TileKey[] = [];
   readonly batches: number[] = [];
-  bare(keys: readonly TileKey[]): Promise<TileData[]> {
+  bare(keys: readonly TileKey[]): Promise<BareTile[]> {
     this.batches.push(keys.length);
     this.asked.push(...keys);
     const d = new Vec3d();
@@ -31,7 +30,7 @@ class Fake implements BareTiles {
         for (let y = 0; y <= TILE_TEXELS; y++)
           for (let x = 0; x <= TILE_TEXELS; x++)
             height[tileSampleIndex(x, y)] = hills(tileSampleDirection(key, x, y, d));
-        return { key, height } as TileData;
+        return { key, height };
       }),
     );
   }
@@ -57,6 +56,25 @@ describe('the drawn ground', () => {
       const face = Math.floor(i / (PER * PER));
       expect(t !== null).toBe(face === 0 || face === 4);
     });
+  });
+
+  it('fails where the GPU raised an error meanwhile, though the heights came', async () => {
+    const failing = new (class extends Fake {
+      readonly gpu = {
+        errors: ['an older one'],
+        mark() {
+          return this.errors.length;
+        },
+        async check(since: number, what: string) {
+          if (this.errors.length > since) throw new Error(`${what}: ${this.errors[since]}`);
+        },
+      };
+      override bare(keys: readonly TileKey[]) {
+        if (this.batches.length === 3) this.gpu.errors.push('out of memory');
+        return super.bare(keys);
+      }
+    })();
+    await expect(drawnGround(failing, globe, N)).rejects.toThrow('out of memory');
   });
 
   it("gives the tiles' own values at the texels' centers", async () => {

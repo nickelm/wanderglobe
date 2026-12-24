@@ -13,6 +13,7 @@
  * ice age would have covered become glaciated lowland. It draws from `rng(seed, "lithology")` as
  * before, so the provinces are what they were.
  */
+import * as exact from '../core/exact';
 import { landformScale, PLANET_RADIUS } from '../core/units';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
@@ -148,7 +149,7 @@ export function finishProvinces(
 export function erodibilityField(grid: CubeGrid, lithology: Uint8Array): Float32Array {
   const n = grid.cellCount;
   let a = new Float32Array(n);
-  for (let c = 0; c < n; c++) a[c] = Math.log(ROCK_ERODIBILITY[rockOf(lithology[c]!)] ?? 1);
+  for (let c = 0; c < n; c++) a[c] = exact.log(ROCK_ERODIBILITY[rockOf(lithology[c]!)] ?? 1);
   let b = new Float32Array(n);
   for (let p = 0; p < LITHOLOGY_TUNING.erodibilityBlur; p++) {
     for (let c = 0; c < n; c++) {
@@ -165,6 +166,6 @@ export function erodibilityField(grid: CubeGrid, lithology: Uint8Array): Float32
     }
     [a, b] = [b, a];
   }
-  for (let c = 0; c < n; c++) a[c] = Math.exp(a[c]!);
+  for (let c = 0; c < n; c++) a[c] = exact.exp(a[c]!);
   return a;
 }

@@ -35,6 +35,8 @@
 import { Biome } from '../biomes';
 import { isLayered, rockOf, Rock } from '../lithology';
 import { Province } from '../provinces';
+import { exactKernel } from './exact/exactKernel';
+import { BLUR_WGSL } from './globalGrid';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
 
@@ -120,7 +122,11 @@ export const LANDFORM_MASK_TUNING = {
   seaReach: 6,
 };
 
-/** Builds the packed mask buffer (two u32 per global cell). The caller owns it. */
+/**
+ * Builds the packed mask buffer (two u32 per global cell). The caller owns it. The kernels are
+ * exact ones (D-1010): `prepareExact(gpu)` must have resolved, as it has once `buildGlobalWorld`
+ * or `restoreGlobalWorld` gave the grid.
+ */
 export function buildLandformMasks(
   grid: GlobalGrid,
   biome: Uint8Array,
@@ -164,36 +170,39 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
 ${body}
 }`;
   const spread = (decay: number) =>
-    gpu.kernel(`${head}
+    exactKernel(
+      gpu,
+      `${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
-${main(`  var m = vIn[id];
+${main(`  var m = 0.0;
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
-    if (nb >= 0) { m = max(m, ${decay} * vIn[nb]); }
+    if (nb >= 0) { m = max(m, vIn[nb]); }
   }
-  vOut[id] = m;`)}`);
+  vOut[id] = max(vIn[id], ${decay} * m);`)}`,
+    );
   const dilate = spread(0.97);
   const coast = spread(t.coastDecay);
-  const blur = gpu.kernel(`${head}
+  const blur = exactKernel(
+    gpu,
+    `${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
-${main(`  var sum = 2.0 * vIn[id];
-  var wsum = 2.0;
-  for (var k = 0; k < 8; k++) {
-    let nb = neighbor(c, k);
-    if (nb >= 0) { sum += vIn[nb]; wsum += 1.0; }
-  }
-  vOut[id] = sum / wsum;`)}`);
+${main(BLUR_WGSL)}`,
+  );
   // A word per kernel: WebGPU's default allows eight storage buffers in a stage.
-  const pack = gpu.kernel(`${head}
+  const pack = exactKernel(
+    gpu,
+    `${head}
 @group(0) @binding(0) var<storage, read> a: array<f32>;
 @group(0) @binding(1) var<storage, read> b: array<f32>;
 @group(0) @binding(2) var<storage, read> z: array<f32>;
 @group(0) @binding(3) var<storage, read> w: array<f32>;
 @group(0) @binding(4) var<storage, read_write> out: array<vec2u>;
 @group(0) @binding(5) var<storage, read> word: array<u32>;
-${main(`  out[id][word[0]] = pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]), vec4f(0.0), vec4f(1.0)));`)}`);
+${main(`  out[id][word[0]] = pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]), vec4f(0.0), vec4f(1.0)));`)}`,
+  );
 
   const names = [
     'mask.arid',

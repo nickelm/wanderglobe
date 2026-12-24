@@ -4,6 +4,7 @@
  * with the coldest month separating boreal forest from temperate forest in
  * strongly continental climates. The climate itself lives in climate.ts.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import type { Climate } from './climate';
 import type { ClimateModifiers } from './climateModifiers';
@@ -298,7 +299,7 @@ const FLAT_SLOPE = 0.004;
  * (about 0.004 at 6 km, 0.012 at 1.5 km).
  */
 function flatSlope(cellSize: number): number {
-  return FLAT_SLOPE * Math.max(1, 6_000 / cellSize) ** 0.8;
+  return FLAT_SLOPE * exact.pow(Math.max(1, 6_000 / cellSize), 0.8);
 }
 
 /**

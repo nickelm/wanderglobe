@@ -6,9 +6,10 @@
  * sections' floors (dynamic programming over the offsets, so the choice is the best one, the same
  * on every machine). The sections also give the room a river has to swing in.
  */
+import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 import { Vec3d as Vec } from '../../core/vec3d';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 import { gap } from './planform';
 import type { PlanPoint } from './planform';
 
@@ -101,11 +102,12 @@ export function fitAxis(
     for (let j = 0; j < m; j++) {
       if (k === n - 1 && j !== t.offsets) continue;
       const own =
-        (h[k * m + j]! - low) / t.rise + ((j - t.offsets) / t.offsets) ** 2 * (t.stray / t.rise);
+        (h[k * m + j]! - low) / t.rise +
+        exact.pow((j - t.offsets) / t.offsets, 2) * (t.stray / t.rise);
       let best = Infinity;
       let who = j;
       for (let q = Math.max(0, j - 3); q <= Math.min(m - 1, j + 3); q++) {
-        const c = cost[(k - 1) * m + q]! + (j - q) ** 2;
+        const c = cost[(k - 1) * m + q]! + exact.pow(j - q, 2);
         if (c < best) {
           best = c;
           who = q;

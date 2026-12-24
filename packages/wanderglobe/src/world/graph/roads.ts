@@ -31,6 +31,7 @@
  *
  * Deterministic: no random numbers; ties break by cell and settlement index.
  */
+import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
 import { RoadClass, RoadSurface, TOWN_MIN_POPULATION } from './graph';
 import type { BridgeList, RoadNetwork, SettlementList } from './graph';
@@ -232,7 +233,7 @@ export function settlementLinks(
   const dist = (i: number, j: number) => {
     const dot =
       P[i * 3]! * P[j * 3]! + P[i * 3 + 1]! * P[j * 3 + 1]! + P[i * 3 + 2]! * P[j * 3 + 2]!;
-    return R * Math.acos(Math.max(-1, Math.min(1, dot)));
+    return R * exact.acos(Math.max(-1, Math.min(1, dot)));
   };
   const links: { a: number; b: number; d: number }[] = [];
   for (const id of [...groups.keys()].sort((x, y) => x - y)) {
@@ -567,7 +568,7 @@ export function gravityTraffic(
       if (!done[t]) continue;
       const dot =
         P[a * 3]! * P[b * 3]! + P[a * 3 + 1]! * P[b * 3 + 1]! + P[a * 3 + 2]! * P[b * 3 + 2]!;
-      const km = (radius * Math.acos(Math.max(-1, Math.min(1, dot)))) / 1000;
+      const km = (radius * exact.acos(Math.max(-1, Math.min(1, dot)))) / 1000;
       const d = Math.max(TRAFFIC_MIN_DISTANCE, km);
       load[t] = load[t]! + (s.population[a]! * s.population[b]!) / (d * d);
     }
@@ -673,7 +674,7 @@ export function localLinks(
   const dist = (i: number, j: number) => {
     const dot =
       P[i * 3]! * P[j * 3]! + P[i * 3 + 1]! * P[j * 3 + 1]! + P[i * 3 + 2]! * P[j * 3 + 2]!;
-    return R * Math.acos(Math.max(-1, Math.min(1, dot)));
+    return R * exact.acos(Math.max(-1, Math.min(1, dot)));
   };
   // Neighbors within LOCAL_LINK on the same landmass, with distances.
   const near: { j: number; d: number }[][] = [];

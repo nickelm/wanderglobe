@@ -8,10 +8,10 @@ import {
   ACTION_TRANSITIONS,
   BASE_TRANSITIONS,
   CLIP_ROLES,
-  WEAPON_CLASSES,
+  ANIM_SETS,
 } from '../../../game/animation';
-import type { AnimWeaponClass, ClipRole } from '../../../game/animation';
-import { BODY_FRAMES, PEOPLES } from '../../../game/character/peoples';
+import type { ClipRole } from '../../../game/animation';
+import { BODY_FRAMES, peopleById, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame } from '../../../game/character/peoples';
 import { ITEM_TYPES } from '../../../game/items';
 import { outfitChoices, words } from './cast';
@@ -47,7 +47,7 @@ export interface Shelf {
   /** Every clip of the library. */
   clips: Readonly<Record<BodyFrame, readonly AnimClip[]>>;
   sets: Readonly<Record<BodyFrame, ClipSet>>;
-  /** What single peoples have in the place of these. */
+  /** What single peoples, and foes of any people, have in the place of these. */
   own: readonly { people: string; clips: readonly AnimClip[]; set: ClipSet }[];
 }
 
@@ -61,6 +61,8 @@ export interface View {
   program(frame: BodyFrame): Program;
   /** Who stands in it, where the address does not say otherwise. */
   cast: Partial<CastWish>;
+  /** Whose clips they play (`FigureOptions.moves`), where not their people's. */
+  moves?: string;
 }
 
 export interface ViewGroup {
@@ -87,7 +89,7 @@ export function viewGroups(shelf: Shelf): ViewGroup[] {
         [shelf.clips.masculine, ...shelf.own.map((o) => o.clips)].flat().map((c) => c.name),
       ),
     },
-    { id: 'fights', title: 'Weapon classes', views: ids('fight', WEAPON_CLASSES) },
+    { id: 'fights', title: 'Weapon classes', views: ids('fight', ANIM_SETS) },
     {
       id: 'armor',
       title: 'Outfits',
@@ -175,9 +177,10 @@ export function viewOf(id: string, shelf: Shelf): View | null {
         const clip = theirs.find((c) => c.name === what);
         if (!clip) continue;
         const program = clipProgram(clip, set);
-        return view(what, `${people}: ${rolesOf(what, set).join(', ')}`, () => program, {
-          people: [people],
+        const shown = view(what, `${people}: ${rolesOf(what, set).join(', ')}`, () => program, {
+          people: [peopleById(people) ? people : 'human'],
         });
+        return shown && { ...shown, moves: people };
       }
       const name = findClip(
         what,
@@ -225,14 +228,14 @@ export function viewOf(id: string, shelf: Shelf): View | null {
         : null;
     }
     case 'fight': {
-      const weapon = WEAPON_CLASSES.find((c) => c === what) as AnimWeaponClass | undefined;
-      return weapon
+      const set = ANIM_SETS.find((c) => c === what);
+      return set
         ? view(
-            words(weapon),
+            set === 'dual' ? 'A weapon in each hand' : words(set),
             'the whole set',
-            both((f) => fightProgram(weapon, sets[f])),
+            both((f) => fightProgram(set, sets[f])),
             // Dressed for it, each class in an outfit of its own.
-            { outfit: `random.${WEAPON_CLASSES.indexOf(weapon) + 1}` },
+            { outfit: `random.${ANIM_SETS.indexOf(set) + 1}` },
           )
         : null;
     }

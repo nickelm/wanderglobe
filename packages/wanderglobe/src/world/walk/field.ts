@@ -12,6 +12,7 @@
  * The field is plain data (`WalkFieldData`): a worker makes it, a game keeps it (`record.ts`).
  * `WalkField` reads it. A plan over the whole world reads the graph, not this (Rule 9).
  */
+import * as exact from '../../core/exact';
 import { DEG } from '../../core/units';
 import type { Vec3d } from '../../core/vec3d';
 import { SettlementFrame } from '../settlements/frame';
@@ -67,10 +68,10 @@ export const SLOPE_CLASS_NAMES = [
   'unknown',
 ] as const;
 export type SlopeClassName = (typeof SLOPE_CLASS_NAMES)[number];
-const FLAT = Math.tan(10 * DEG);
-const GENTLE = Math.tan(20 * DEG);
-const HILLY = Math.tan(30 * DEG);
-const CLIFF = Math.tan(60 * DEG);
+const FLAT = exact.tan(10 * DEG);
+const GENTLE = exact.tan(20 * DEG);
+const HILLY = exact.tan(30 * DEG);
+const CLIFF = exact.tan(60 * DEG);
 
 /** The class of a slope (rise over run of the full gradient). */
 export function slopeClass(slope: number, limits: Pick<WalkLimits, 'climb' | 'stand'>): number {

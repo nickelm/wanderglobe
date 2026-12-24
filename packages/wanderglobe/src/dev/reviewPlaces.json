@@ -21,8 +21,8 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River A: a mountain stream near the source",
-      "look": "Near its source the river was a strip of water that followed the slope. It now winds, with a steep bank outside the bend, a gravel bar inside it and an old loop beside it.",
-      "cam": "20.634344,-50.017337,1756.15,187.43,-11.33,50.0",
+      "look": "Near its source the river was a strip of water that followed the slope. It now winds over a valley floor, with a gravel bar along the inside of the bend.",
+      "cam": "20.630144,-50.002330,1755.56,209.77,-11.33,50.0",
       "view": "a1-mountain-stream"
     },
     {
@@ -30,8 +30,8 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River A: the wide waterfall",
-      "look": "Before, the river was a painted strip down the slope, out of sight behind the forest. It now falls over a hard bed into a plunge pool.",
-      "cam": "22.891329,-49.501167,1502.06,252.88,-5.46,50.0",
+      "look": "Before, the river was a painted strip down the slope, out of sight behind the forest. It now falls 17 m over a hard bed, 120 m wide, into a plunge pool.",
+      "cam": "22.893254,-49.503256,1486.16,270.11,-5.46,50.0",
       "view": "a2-waterfall"
     },
     {
@@ -40,7 +40,7 @@
       "date": "2026-12-23",
       "name": "River A: the gorge",
       "look": "The river runs in a gorge with rapids. The forest hides most of the walls, so the depth hardly shows from here.",
-      "cam": "24.256930,-48.430948,1040.46,2.00,-16.75,50.0",
+      "cam": "24.256930,-48.430948,1043.83,2.00,-16.75,50.0",
       "view": "a3-gorge"
     },
     {
@@ -49,7 +49,7 @@
       "date": "2026-12-23",
       "name": "River A: the valley below the mountains",
       "look": "A gray strip became a river of about 120 m with sandbars and rapids, on a valley floor of its own.",
-      "cam": "28.426291,-48.229873,766.43,20.52,-15.72,50.0",
+      "cam": "28.489295,-48.356236,673.38,63.96,-15.72,50.0",
       "view": "a4-valley"
     },
     {
@@ -58,7 +58,7 @@
       "date": "2026-12-23",
       "name": "River A: lowland meanders",
       "look": "A straight line became a river whose bends differ in size and shape, on a valley floor of its own.",
-      "cam": "31.037749,-48.263899,1390.79,20.81,-22.27,50.0",
+      "cam": "31.650462,-48.405910,1390.29,135.40,-22.27,50.0",
       "view": "a5-meanders"
     },
     {
@@ -67,7 +67,7 @@
       "date": "2026-12-23",
       "name": "River A: the bird's-foot delta",
       "look": "The straight mouth became a delta with arms, in the bird's-foot form that much sediment and little wave energy give.",
-      "cam": "33.099740,-46.254077,2820.34,19.83,-23.62,50.0",
+      "cam": "33.099740,-46.254077,2820.35,19.83,-23.62,50.0",
       "view": "a6-delta"
     },
     {
@@ -75,8 +75,8 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River B: the headwater stream",
-      "look": "A headwater stream in a V-shaped valley.",
-      "cam": "22.787957,-76.689207,956.80,187.39,-11.33,50.0",
+      "look": "A headwater stream with white water, between gravel banks in a wooded valley.",
+      "cam": "22.783076,-76.681104,962.03,199.65,-11.33,50.0",
       "view": "b1-mountain-stream"
     },
     {
@@ -84,8 +84,8 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River B: a waterfall of the gorge",
-      "look": "A fall over hard rock in the gorge of river B. The gray bowl is the bare rock the fall has cut back.",
-      "cam": "22.944281,-76.702999,760.08,168.38,-6.60,50.0",
+      "look": "A fall of 48 m over hard rock in the gorge of river B. The gray bowl is the bare rock the fall has cut back.",
+      "cam": "23.191920,-76.780838,595.62,149.23,-6.60,50.0",
       "view": "b2-waterfall"
     },
     {
@@ -94,7 +94,7 @@
       "date": "2026-12-23",
       "name": "River B: the braided reach at the mountain front",
       "look": "Where the river leaves the mountains it spreads into threads between gravel bars.",
-      "cam": "24.092480,-78.733377,602.49,40.61,-17.97,50.0",
+      "cam": "24.128111,-78.763092,602.11,59.38,-17.97,50.0",
       "view": "b3-gravel-reach"
     },
     {
@@ -102,8 +102,8 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River B: meanders between bluffs",
-      "look": "The sawtooth line became a river of about 200 m with irregular bends. The brown patches are bare bluffs at the edge of its valley floor.",
-      "cam": "27.605269,-77.946197,1752.61,14.54,-22.24,50.0",
+      "look": "The sawtooth line became a river of about 200 m whose bends differ in size and shape, on a green valley floor through dry land. The brown patches are bare bluffs at the floor's edge.",
+      "cam": "28.244571,-77.060719,1751.67,327.82,-22.24,50.0",
       "view": "b4-meanders"
     },
     {
@@ -112,7 +112,7 @@
       "date": "2026-12-23",
       "name": "River B: the tidal delta",
       "look": "The river spreads into arms over land it has built out into the sea.",
-      "cam": "33.171953,-79.240503,2801.00,343.39,-27.23,50.0",
+      "cam": "33.153036,-79.520732,2801.13,8.00,-27.23,50.0",
       "view": "b5-delta"
     },
     {
@@ -121,7 +121,7 @@
       "date": "2026-12-23",
       "name": "River C: glacial outwash",
       "look": "Threads and bars on glacial gravel. The bands of white water across the belt are too regular; see the open points.",
-      "cam": "-50.810729,-178.869172,742.35,301.29,-17.82,50.0",
+      "cam": "-50.811324,-178.869315,736.78,298.91,-17.82,50.0",
       "view": "c1-outwash"
     },
     {
@@ -130,7 +130,7 @@
       "date": "2026-12-23",
       "name": "the tallest waterfall: 144 m from a hanging valley",
       "look": "The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. The wall's foot shows the facets of the terrain mesh.",
-      "cam": "-52.426792,-176.248559,1060.68,26.21,-12.07,50.0",
+      "cam": "-52.422120,-176.261191,874.65,36.94,-2.52,50.0",
       "view": "c2-tallest-fall"
     },
     {
@@ -139,7 +139,7 @@
       "date": "2026-12-23",
       "name": "River C: the estuary",
       "look": "Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt of threads.",
-      "cam": "-48.550775,178.467509,1901.00,1.19,-21.06,50.0",
+      "cam": "-48.528611,178.786134,1901.00,337.72,-21.06,50.0",
       "view": "c3-estuary"
     },
     {
@@ -148,7 +148,7 @@
       "date": "2026-12-23",
       "name": "a braided river on a gravel plain",
       "look": "A braided belt of about 300 m where a single strip lay. Farther off, where the threads are narrower than a pixel, the belt turns one gray.",
-      "cam": "-62.586842,-139.460651,1039.89,107.79,-22.36,50.0",
+      "cam": "-62.630058,-139.482058,1040.87,96.68,-22.36,50.0",
       "view": "d1-braided"
     },
     {
@@ -157,7 +157,7 @@
       "date": "2026-12-23",
       "name": "a lake district",
       "look": "The sawtooth river between the lakes is gone. It has its own channel now and enters each lake at the lake's level.",
-      "cam": "-52.352871,175.300875,3898.24,20.35,-28.80,50.0",
+      "cam": "-52.352871,175.300875,3898.81,20.35,-28.80,50.0",
       "view": "d2-lakes"
     },
     {
@@ -175,7 +175,7 @@
       "date": "2026-12-23",
       "name": "a river of many channels in a wetland",
       "look": "Several channels around islands, in a wet lowland. The thin line was a tenth as wide.",
-      "cam": "8.425342,71.868414,1521.89,339.54,-22.80,50.0",
+      "cam": "8.398719,71.720886,1526.27,356.81,-22.80,50.0",
       "view": "d4-wetland"
     },
     {
@@ -202,7 +202,7 @@
       "date": "2026-12-23",
       "name": "a lake behind a landslide",
       "look": "A landslide dams the valley. The lake behind it leaves over the dam as a rapid.",
-      "cam": "24.049161,-59.980940,576.39,115.83,-20.41,50.0",
+      "cam": "-1.964133,96.980596,416.89,41.33,-20.41,50.0",
       "view": "e3-landslide-lake"
     },
     {
@@ -210,7 +210,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "beaver ponds on a stream",
-      "look": "Beavers dam a small stream into a stair of ponds.",
+      "look": "Beavers dam a small stream. From here one pond shows above its dam.",
       "cam": "41.702773,105.631051,600.01,215.02,-16.08,50.0",
       "view": "e4-beaver-ponds"
     },

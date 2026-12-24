@@ -32,6 +32,8 @@ The checks look at the whole plan (every river, oxbow and delta arm), 2500 small
 
 Seed 4 keeps the same rules (447,238 segments, 23,875 km; 2438 links, one of them into a closed basin).
 
+The table is of generator 39. At generator 40 (D-1010, 2026-12-24) the lines keep every rule (455,834 segments, 23,030 km, 336 junctions), nothing lies buried and no seam opens. The 18 regions fall on other ground: 6 of 504 stations float, 1.2% against the 1% allowed. Over 72 regions it is 10 of 1893 (0.5%), and 8 of 1872 (0.4%) for generator 39 on the same ones. 1.4% of the river length left to a lake is not under its water.
+
 Counted, without a limit:
 
 - **Lines that cross.** Five rivers cross themselves, each a kink of two segments in a river 19 to 36 m wide. Rivers cross one another in 25 places: most just above their junction or in a lake, six where two mountain rivers share a valley (−13.0, 153.5). Delta arms cross the arms or the course of another river in 53.

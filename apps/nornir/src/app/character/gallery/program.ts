@@ -10,16 +10,18 @@ import {
   BASE_TRANSITIONS,
   CLIP_ROLES,
   EMOTES,
+  FRENZY,
   HIT_SIDES,
   LIFE_ACTIONS,
   OFF_HANDS,
   POSTURES,
-  WEAPON_CLASSES,
+  ANIM_SETS,
 } from '../../../game/animation';
 import type {
   ActionState,
   AnimClip,
   AnimOffHand,
+  AnimSet,
   AnimWeaponClass,
   AttackVariant,
   BaseState,
@@ -212,6 +214,9 @@ export const ACTION_CUES: Readonly<Record<string, Cue>> = {
   },
   emote: {
     begin: (p, from) => tell(p, { type: 'emote', emote: from === 'emote' ? 'cheer' : 'wave' }),
+  },
+  frenzy: {
+    begin: (p) => tell(p, { type: 'frenzy', phase: 'roar' }),
   },
 };
 
@@ -564,6 +569,17 @@ function roleBeats(role: ClipRole, clip: AnimClip): (Partial<Program> & { beats:
       if (!emote) return null;
       return { beats: [one((p) => tell(p, { type: 'emote', emote }))] };
     }
+    case 'frenzy': {
+      const phase = FRENZY.find((x) => x === a);
+      if (!phase) return null;
+      return {
+        drawn: true,
+        beats: [
+          { label: 'ready', begin: fights, seconds: 0.4 },
+          one((p) => tell(p, { type: 'frenzy', phase })),
+        ],
+      };
+    }
     default:
       return null;
   }
@@ -580,15 +596,15 @@ function rawProgram(clip: AnimClip): Program {
   return { ground: 'rolling', raw: clip.name, beats: [beat, ...rest()] };
 }
 
-/** The weapon class a role belongs to; to bow is no archery, and two hands cast with the blade. */
-const classOf = (role: ClipRole): AnimWeaponClass | undefined => {
-  if (role.startsWith('emote')) return undefined;
+/** The set a role belongs to; to bow is no archery, and two hands cast with the blade. */
+const classOf = (role: ClipRole): AnimSet | undefined => {
+  if (role.startsWith('emote') || role.startsWith('frenzy')) return undefined;
   if (role.startsWith('cast.blade')) return 'twoHanded';
-  return WEAPON_CLASSES.find((c) => role.split('.')[1] === c);
+  return ANIM_SETS.find((c) => role.split('.')[1] === c);
 };
 /** The off hand's own set, a shield's or a focus's. */
 const besideOf = (role: ClipRole): AnimOffHand | undefined =>
-  OFF_HANDS.find((o) => role.split('.')[1] === o);
+  role.startsWith('frenzy') ? 'dual' : OFF_HANDS.find((o) => role.split('.')[1] === o);
 
 /** A role as the game plays it. */
 export function roleProgram(role: ClipRole, clips: ClipSet): Program | null {
@@ -597,7 +613,8 @@ export function roleProgram(role: ClipRole, clips: ClipSet): Program | null {
   const played = roleBeats(role, clip);
   if (!played) return rawProgram(clip);
   const offHand = besideOf(role);
-  const weapon = offHand ? 'oneHanded' : classOf(role);
+  const set = classOf(role);
+  const weapon = offHand || set === 'dual' ? 'oneHanded' : set;
   return {
     ground: 'rolling',
     // A class's own stance and guard are those without a shield.
@@ -632,8 +649,8 @@ export function clipProgram(clip: AnimClip, clips: ClipSet): Program {
 
 // ---- Longer programs ----------------------------------------------------------------------
 
-/** The roles of a weapon class's fight, in the order they are shown. */
-export function fightRoles(weapon: AnimWeaponClass): ClipRole[] {
+/** The roles of a set's fight, in the order they are shown. */
+export function fightRoles(weapon: AnimSet): ClipRole[] {
   const roles = CLIP_ROLES.map((s) => s.role);
   const own = roles.filter((r) => classOf(r) === weapon);
   // A spell of the hands, but where the class has casts of its own.
@@ -647,10 +664,10 @@ export function fightRoles(weapon: AnimWeaponClass): ClipRole[] {
   return [...first, ...between, ...casts, ...all, ...last];
 }
 
-/** The whole set of a weapon class: drawn, every attack, block, casts, blows taken, put away. */
-export function fightProgram(weapon: AnimWeaponClass, clips: ClipSet): Program {
+/** The whole set of a weapon class, or of a weapon in each hand: drawn, every attack, block, casts, blows taken, put away. */
+export function fightProgram(set: AnimSet, clips: ClipSet): Program {
   const beats: Beat[] = [];
-  for (const role of fightRoles(weapon)) {
+  for (const role of fightRoles(set)) {
     const clip = clips.get(role);
     const played = clip && roleBeats(role, clip);
     // The release holds the whole cast, and the way up the fall before it.
@@ -670,7 +687,14 @@ export function fightProgram(weapon: AnimWeaponClass, clips: ClipSet): Program {
       });
     beats.push({ label: 'ready', begin: still, seconds: 0.35 });
   }
-  return { ground: 'rolling', weapon, drawn: false, beats: [...beats, ...rest()] };
+  const dual = set === 'dual';
+  return {
+    ground: 'rolling',
+    weapon: dual ? 'oneHanded' : set,
+    ...(dual ? { offHand: 'dual' } : {}),
+    drawn: false,
+    beats: [...beats, ...rest()],
+  };
 }
 
 /** An outfit in the poses that try it: from both sides, at a run, striking, sitting, reaching. */

@@ -32,7 +32,7 @@ const json = (path: string): unknown => JSON.parse(readFileSync(join(root, path)
 const facts = json('tools/characters/clipsRecords.json') as {
   clips: ClipRecord[];
   clipTable: ClipTable;
-  peopleClips: Record<string, { clips: ClipRecord[] }>;
+  peopleClips: Record<string, { clips: ClipRecord[]; table: ClipTable }>;
 };
 const manifest = json('assets/characters/manifest.json') as CharacterManifest;
 const rigs = manifest.rigs;
@@ -198,6 +198,34 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
     }
   });
 
+  it('let the draug go stooped at its own pace, and never run', () => {
+    const { rig, clips, set } = built.get(frame)!;
+    const own = new ClipSet(rig, clips, { ...facts.clipTable, ...facts.peopleClips.draug.table });
+    expect(own.report.missing).toEqual([]);
+    const headAt = (of: ClipSet, forward: number) => {
+      const animator = new CharacterAnimator(of);
+      const drive = createDrive();
+      Object.assign(drive.velocity, { forward });
+      const names = new Set<string>();
+      let high = 0;
+      for (let k = 0; k < 240; k++) {
+        animator.update(drive, 1 / 60);
+        if (k < 120) continue;
+        const l = animator.locomotion;
+        for (let i = 0; i < l.count; i++)
+          if (l.entries[i].weight > 0) names.add(l.entries[i].clip.name);
+        high = Math.max(high, animator.model.t[rig.role.head * 3 + 1]);
+      }
+      return { names: [...names].sort(), high };
+    };
+    expect(headAt(own, 0).names).toEqual(['Draug_Idle']);
+    expect(headAt(own, 1.6).names).toEqual(['Draug_Stride', 'Draug_Walk']);
+    // As fast as it comes after a player.
+    expect(headAt(own, 3.2).names).toEqual(['Draug_Stride']);
+    for (const v of [0, 1.6, 3.2])
+      expect(headAt(own, v).high).toBeLessThan(headAt(set, v).high - 0.1);
+  });
+
   it('keep the feet on the ground and the hands on the haft in the mix of gaits', () => {
     const { rig, set } = built.get(frame)!;
     const ready = apart(rig, posed(rig, set.get('ready.twoHanded')!, 0));
@@ -227,5 +255,6 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
 });
 
 it('are all in the files', () => {
-  expect(file.clips.size).toBe(facts.clips.length + facts.peopleClips.troll.clips.length);
+  const own = Object.values(facts.peopleClips).map((p) => p.clips.length);
+  expect(file.clips.size).toBe(own.reduce((a, b) => a + b, facts.clips.length));
 });

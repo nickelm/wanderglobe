@@ -2,6 +2,7 @@
  * The water plan for readers that take a river index and need no more than where water lies: the
  * source with its streams, the channels' ragged edge, and the segments near a tile.
  */
+import * as exact from '../../core/exact';
 import type { TileKey } from '../../core/tiles';
 import { TILE_TEXELS, tileSampleDirection } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
@@ -28,8 +29,8 @@ export function edgeFactor(turns: number, phase: number): number {
   const { edge, edgeCycles } = CHANNEL_SECTION;
   return (
     1 +
-    edge[0] * Math.sin(th * edgeCycles[0] + TAU * phase) +
-    edge[1] * Math.sin(th * edgeCycles[1] + TAU * 3.7 * phase)
+    edge[0] * exact.sin(th * edgeCycles[0] + TAU * phase) +
+    edge[1] * exact.sin(th * edgeCycles[1] + TAU * 3.7 * phase)
   );
 }
 
@@ -78,7 +79,7 @@ export function plannedNear(
     const pz = c.z - data[o + 2]!;
     const l2 = Math.max(1e-30, ux * ux + uy * uy + uz * uz);
     const t = Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / l2));
-    const gap = Math.hypot(px - t * ux, py - t * uy, pz - t * uz);
+    const gap = exact.hypot(px - t * ux, py - t * uy, pz - t * uz);
     const w = Math.max(data[o + 6]!, data[o + 7]!) / 2;
     return (gap - size) * radius <= w * (1 + EDGE_REACH) + margin;
   });

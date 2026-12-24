@@ -47,21 +47,22 @@ export async function loadData(file: string): Promise<Plane> {
 
 /**
  * Resamples to another size, each axis for itself: a box over the source texels a target texel
- * covers when it shrinks, linear between them when it grows. `rows` takes a span of the source's
- * rows, 0 to 1.
+ * covers when it shrinks, linear between them when it grows. `rows` and `cols` take a span of the
+ * source's rows and columns, 0 to 1.
  */
 export function resample(
   source: Plane,
   width: number,
   height: number,
   rows: readonly [number, number] = [0, 1],
+  cols: readonly [number, number] = [0, 1],
 ): Plane {
   const { channels } = source;
   const wide = plane(width, source.height, channels);
-  const cols = kernel(source.width, width, 0, 1);
+  const across = kernel(source.width, width, cols[0], cols[1]);
   for (let y = 0; y < source.height; y++)
     for (let x = 0; x < width; x++)
-      for (const [at, weight] of cols[x])
+      for (const [at, weight] of across[x])
         for (let c = 0; c < channels; c++)
           wide.data[(y * width + x) * channels + c] +=
             weight * source.data[(y * source.width + at) * channels + c];

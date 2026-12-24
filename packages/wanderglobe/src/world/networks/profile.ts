@@ -32,6 +32,7 @@
  *
  * Pure and deterministic.
  */
+import * as exact from '../../core/exact';
 import { GRADE_HOLD, TUNNEL_COVER, TUNNEL_GRADE, joinTunnels, STRUCTURE } from './alignment';
 import type { Structure } from './alignment';
 import type { RoadKindFigures } from './router';
@@ -186,7 +187,7 @@ export function optimizeProfile(p: ProfileProblem): ProfileResult {
   if (fixed0) x[0] = p.startZ!;
   if (fixedN) x[n - 1] = p.endZ!;
   const eps2 = PROFILE.soft * PROFILE.soft;
-  const eps15 = PROFILE.soft ** 1.5;
+  const eps15 = exact.pow(PROFILE.soft, 1.5);
   const { prefer, limit, stiffGrade, stiffCurve } = PROFILE;
   const grad = new Float64Array(n);
   const H0 = new Float64Array(n);

@@ -5,7 +5,7 @@
  * foot where the larger body would have put it: a foot that stood still still does. Where both
  * hands hold one haft, the left arm is bent to keep its hand on it.
  */
-import type { AnimClip } from './clip';
+import type { AnimClip, ClipSource } from './clip';
 import { createTwoBoneResult, solveTwoBone } from './ik';
 import { quatBetween, quatMul, quatNormalize, rotate, smoothstep } from './math';
 import type { Floats } from './math';
@@ -74,8 +74,13 @@ function legLength(rig: Rig): number {
   return rig.restModelT[thigh * 3 + 1] - rig.restModelT[foot * 3 + 1];
 }
 
-/** Lays a clip made on `from` on `to`. `haft`: both hands hold one haft in it. */
-export function refitClip(clip: AnimClip, from: Rig, to: Rig, haft = false): AnimClip {
+/** Lays a clip made on `from` on `to`; what the hands hold on to, `ClipSource` says. */
+export function refitClip(
+  clip: AnimClip,
+  from: Rig,
+  to: Rig,
+  { haft = false }: Pick<ClipSource, 'haft'> = {},
+): AnimClip {
   if (from.count !== to.count || from.names.some((n, i) => to.names[i] !== n))
     throw new Error(`refitClip: "${clip.name}" was made on a rig with other bones`);
   const larger = legLength(to) / legLength(from);

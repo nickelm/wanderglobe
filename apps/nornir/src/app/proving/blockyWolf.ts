@@ -16,16 +16,21 @@
  *   the body forward and snaps the head down.
  * - **A hit** flashes it pale and jolts it back. **Fleeing**, the tail tucks and the head drops.
  * - **Death.** It topples onto its side, lies a moment, and fades out; nothing stays.
+ * - **Another look** (`look`, WP-2.161: the jättevarg). The same boxes larger, the fur and its
+ *   darker back in the look's main color and the pale parts in its light one; the stride grows
+ *   with the size.
  */
 import { BoxGeometry, Color, Group, Mesh, MeshLambertNodeMaterial } from 'three/webgpu';
 import type { BufferGeometry } from 'three/webgpu';
 import { FADE, LIE, Spring, TOPPLE } from './wolfView';
-import type { WolfCue, WolfPose, WolfView } from './wolfView';
+import type { WolfCue, WolfLook, WolfPose, WolfView } from './wolfView';
 
 const FUR = 0x8a8174;
 const BACK = 0x6b645a;
 const PALE = 0xc6bca9;
 const DARK = 0x3a342e;
+/** The back's fur against the flanks', for a look's coat. */
+const BACK_SHADE = 0.72;
 
 /** Stride at a trot and at a bound (m per cycle). */
 const TROT_STRIDE = 1.2;
@@ -45,6 +50,9 @@ export class BlockyWolf implements WolfView {
   /** Front left, front right, hind left, hind right. */
   private readonly legs: Group[] = [];
   private readonly materials: MeshLambertNodeMaterial[] = [];
+  /** Which of the body's four colors each material was made in. */
+  private readonly tones: number[] = [];
+  private size = 1;
   private readonly lunge = new Spring(150, 13);
   private readonly jolt = new Spring(180, 16);
   private phase = 0;
@@ -62,6 +70,7 @@ export class BlockyWolf implements WolfView {
     const part = (parent: Group, g: BufferGeometry, color: number, x: number, y: number, z = 0) => {
       const m = new MeshLambertNodeMaterial({ color: new Color(color), flatShading: true });
       this.materials.push(m);
+      this.tones.push(color);
       const mesh = new Mesh(g, m);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
@@ -114,6 +123,18 @@ export class BlockyWolf implements WolfView {
     return this.faded;
   }
 
+  look(l: WolfLook): void {
+    this.size = l.size;
+    this.topple.scale.setScalar(l.size);
+    if (!l.coat) return;
+    this.materials.forEach((m, i) => {
+      const tone = this.tones[i];
+      if (tone === FUR) m.color.setHex(l.coat!.main);
+      else if (tone === BACK) m.color.setHex(l.coat!.main).multiplyScalar(BACK_SHADE);
+      else if (tone === PALE) m.color.setHex(l.coat!.light);
+    });
+  }
+
   cue(c: WolfCue): void {
     switch (c.type) {
       case 'windup':
@@ -144,7 +165,8 @@ export class BlockyWolf implements WolfView {
     // The gait: phase from the distance run; a trot, or a bound when fast.
     const speed = pose.state === 'dead' ? 0 : pose.speed;
     const bound = speed > BOUND_SPEED;
-    this.phase = (pose.walked / (bound ? BOUND_STRIDE : TROT_STRIDE)) * 2 * Math.PI;
+    const stride = (bound ? BOUND_STRIDE : TROT_STRIDE) * this.size;
+    this.phase = (pose.walked / stride) * 2 * Math.PI;
     const swing = speed > 0.1 ? Math.min(0.75, 0.25 + speed * 0.05) : 0;
     const p = this.phase;
     const offsets = bound ? [0, 0.25, Math.PI, Math.PI + 0.25] : [0, Math.PI, Math.PI, 0];
@@ -196,7 +218,7 @@ export class BlockyWolf implements WolfView {
       const t = this.clock - this.diedAt;
       const fall = Math.min(1, t / TOPPLE);
       this.topple.rotation.x = (Math.PI / 2) * fall * fall;
-      this.topple.position.y = 0.12 * fall;
+      this.topple.position.y = 0.12 * fall * this.size;
       const fade = Math.max(0, (t - TOPPLE - LIE) / FADE);
       if (fade > 0) {
         for (const m of this.materials) {

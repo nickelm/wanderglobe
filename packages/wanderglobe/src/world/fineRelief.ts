@@ -39,6 +39,7 @@
  *
  * Every amplitude below is a tuning value chosen for look.
  */
+import * as exact from '../core/exact';
 import { CUBE_FACES, cubeFaceUvToDirection, directionToCubeFace } from '../core/coords';
 import type { CubeFace } from '../core/coords';
 import { Noise3 } from '../core/noise';
@@ -442,7 +443,7 @@ export class FineRelief {
     const j = Math.min(w.n - 1, Math.floor((y / FINE_WIND_CELLS) * w.n));
     const c = (face * w.n + j) * w.n + i;
     // East is y × d, north completes the frame.
-    const len = Math.max(1e-6, Math.hypot(d.x, d.z));
+    const len = Math.max(1e-6, exact.hypot(d.x, d.z));
     const ex = d.z / len;
     const ez = -d.x / len;
     const e = w.east[c]!;
@@ -766,8 +767,8 @@ function wave(
     const k = c >> 2;
     const h = p[(j ? (i ? c3 : c2) : i ? c1 : c0) + k]!;
     const a = kx * (x - i) + ky * (y - j) + kz * (z - k) + (h * TAU) / 256;
-    const sn = Math.sin(a);
-    const cs = Math.cos(a);
+    const sn = exact.sin(a);
+    const cs = exact.cos(a);
     // sin a + lee · sin 2a, and its derivative.
     const val = sn + 2 * lee * sn * cs;
     const der = cs + 2 * lee * (2 * cs * cs - 1);
@@ -867,8 +868,8 @@ export class FineSampler {
     const edge = step3(1, 4, rim);
     if (edge <= 0) return out;
     // The face's tangents and the meters of a data sample along them.
-    const wu = Math.tan((Math.PI / 4) * (2 * u - 1));
-    const wv = Math.tan((Math.PI / 4) * (2 * v - 1));
+    const wu = exact.tan((Math.PI / 4) * (2 * u - 1));
+    const wv = exact.tan((Math.PI / 4) * (2 * v - 1));
     const len = Math.sqrt(1 + wu * wu + wv * wv);
     const { tu, tv, face } = this;
     tu.copy(face.uAxis).addScaled(dir as Vec3d, -face.uAxis.dot(dir as Vec3d));
@@ -1135,10 +1136,10 @@ export class FineSampler {
       const m = Math.min(1, Math.max(0, m0));
       const dm = m0 > 0 && m0 < 1 ? 1.6 : 0;
       // Thicknesses of 3 m · 2^k; two neighbors blend, so one is always near the period aimed at.
-      const q = Math.min(5, Math.max(0, Math.log2(Math.max(rate * T.ledge.period, 1e-3) / 3)));
+      const q = Math.min(5, Math.max(0, exact.log2(Math.max(rate * T.ledge.period, 1e-3) / 3)));
       const k0 = Math.floor(q);
       const f = step3(0, 1, q - k0);
-      const t0 = 3 * 2 ** k0;
+      const t0 = 3 * exact.pow(2, k0);
       const n0u = (n0[1]! * tu.x + n0[2]! * tu.y + n0[3]! * tu.z) / L0;
       const n0v = (n0[1]! * tv.x + n0[2]! * tv.y + n0[3]! * tv.z) / L0;
       for (let e = 0; e < 2; e++) {
@@ -1151,8 +1152,8 @@ export class FineSampler {
         if (amp <= 0) continue;
         // −b is s at the point (b is taken over h0); each thickness breaks on a phase of its own.
         const a = TAU * (-b / t - Math.floor(-b / t) + T.ledge.warp * n0[0]! + 0.31 * (k0 + e));
-        const sn = Math.sin(a);
-        const cs = Math.cos(a) * TAU;
+        const sn = exact.sin(a);
+        const cs = exact.cos(a) * TAU;
         h -= amp * m * sn;
         du -= amp * (m * cs * (pu / t + T.ledge.warp * n0u) + dm * n0u * sn);
         dv -= amp * (m * cs * (pv / t + T.ledge.warp * n0v) + dm * n0v * sn);
@@ -1206,8 +1207,8 @@ export class GroundBand {
     // The face's tangents and the ground's gradient on them, as `FineSampler.at` has them.
     const R = this.world.radius;
     const n = TILE_TEXELS * (1 << this.data.key.level);
-    const wu = Math.tan((Math.PI / 4) * (2 * u - 1));
-    const wv = Math.tan((Math.PI / 4) * (2 * v - 1));
+    const wu = exact.tan((Math.PI / 4) * (2 * u - 1));
+    const wv = exact.tan((Math.PI / 4) * (2 * v - 1));
     const len = Math.sqrt(1 + wu * wu + wv * wv);
     const { tu, tv, G, stamp } = this;
     const face = CUBE_FACES[this.data.key.face]!;
