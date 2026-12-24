@@ -343,7 +343,7 @@ function sectionLine(
       Math.min(s.scroll.height[1], s.scroll.height[0] * bank) *
       Math.cos(
         (TAU * past) / Math.max(s.scroll.spacing[1], s.scroll.spacing[0] * half) +
-          1.3 * Math.sin(th * 5 + TAU * 1.9 * phase),
+          1.3 * Math.sin(((TAU * turns) / PATTERN_PERIOD) * 5 + TAU * 1.9 * phase),
       ) *
       smooth(0, 6, past) *
       (1 -
