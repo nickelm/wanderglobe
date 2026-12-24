@@ -41,7 +41,7 @@ export type LifeAction = (typeof LIFE_ACTIONS)[number];
 export const POSTURES = ['sit', 'ground', 'lying'] as const;
 export type Posture = (typeof POSTURES)[number];
 
-/** A bärsärk's frenzy: the roar that tells its rage ahead. */
+/** A bärsärk's frenzy: the roar that tells its rage ahead, and its weapons brandished at the end of it. */
 export const FRENZY = ['roar'] as const;
 export type Frenzy = (typeof FRENZY)[number];
 

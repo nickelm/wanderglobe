@@ -89,8 +89,11 @@ export type DriveEvent =
   | { type: 'sheathe' }
   | { type: 'emote'; emote: Emote }
   /**
-   * A frenzy is part of a fight: it breaks off a blow's way back as another blow would, and blows,
-   * spells and blocks break it off. It ends by itself.
+   * A frenzy is for the eye alone, and part of a fight: it breaks off a blow's way back as another
+   * blow would, and blows, spells and blocks break it off at once. A blow that has not landed is
+   * never touched by it: it waits until that is down, and goes on from where it would be by then,
+   * or from its thrust (the clip's `release`) where that would be over.
+   * It ends by itself.
    */
   | { type: 'frenzy'; phase: Frenzy }
   /** `on` false ends a life action that goes on, by its way out where the clip has one. */
@@ -282,6 +285,16 @@ export const ANIMATOR_TUNING = {
   maxWindupRate: 3,
   /** Where a clip without a marker lands its blow, or changes the weapon's place (share). */
   impactAt: 0.4,
+  /**
+   * A frenzy's arms may be over the head where a blow takes over: half the way in this share of the
+   * wind-up, at most so long (s), so that nothing is left of them when it lands.
+   */
+  frenzyOut: { share: 0.3, most: 0.1 },
+  /**
+   * One that waited for a blow begins so long after that has landed (s), if no more of it than this
+   * share is over by then.
+   */
+  frenzyAfter: { landed: 0.12, over: 0.8 },
   /** Blows that land closer than this show as one (s). */
   blowApart: 0.1,
   /** A spell leaves the hand this soon after its release (s). */
@@ -605,6 +618,9 @@ export class CharacterAnimator {
   /** A blow that waits for the one on its way to land: until its own impact (s, −1: none). */
   private nextIn = -1;
   private nextVariant: AttackVariant | 0 = 0;
+  /** A frenzy that waits for a blow to land, and how long ago the last one was told (s). */
+  private frenzied: Frenzy | null = null;
+  private frenziedFor = 0;
   private dice: number;
   private readyClip: AnimClip | null = null;
   private readyTime = 0;
@@ -779,6 +795,8 @@ export class CharacterAnimator {
     this.marked = from.marked;
     this.nextIn = from.nextIn;
     this.nextVariant = from.nextVariant;
+    this.frenzied = from.frenzied;
+    this.frenziedFor = from.frenziedFor;
     this.marker = from.marker;
     this.startAt = from.startAt;
     this.lead = from.lead;
@@ -871,7 +889,8 @@ export class CharacterAnimator {
     this.nextIn = -1;
     this.lead = 1;
     this.marked = false;
-    this.inertia.request(ANIMATOR_TUNING.actionIn);
+    const T = ANIMATOR_TUNING;
+    this.inertia.request(from === 'frenzy' && to !== 'attack' ? T.frenzyOut.most : T.actionIn);
     return true;
   }
 
@@ -959,6 +978,8 @@ export class CharacterAnimator {
 
   /** The clocks of the base and the action. */
   private advance(drive: ActorDrive, dt: number): void {
+    this.frenziedFor += dt;
+    this.resume(drive);
     this.baseTime += dt;
     this.readyTime += dt;
     this.actionAge += dt;
@@ -1015,6 +1036,46 @@ export class CharacterAnimator {
     }
   }
 
+  /** Whether a blow is under way that has not landed, with either hand, or another waits for it. */
+  private get swings(): boolean {
+    if (this.state.action !== 'attack' || !this.actionClip) return false;
+    const { second = 0 } = this.actionClip.markers;
+    const since = this.actionAge - this.windup;
+    const { landed } = ANIMATOR_TUNING.frenzyAfter;
+    return (
+      !this.marked || this.nextIn >= 0 || since < landed || this.actionTime < second + 0.5 * landed
+    );
+  }
+
+  /** A frenzy, from `age` s into it: at once, or when the blow under way has landed. */
+  private startFrenzy(phase: Frenzy, age: number, drive: ActorDrive): void {
+    const role = `frenzy.${phase}` as const;
+    this.frenzied = this.swings ? phase : null;
+    if (this.frenzied) return;
+    this.rouse();
+    this.haste(drive);
+    if (!this.act('frenzy', role, phase) || age === 0) return;
+    // This frame's step is still to come.
+    this.actionAge = this.actionTime = age;
+    this.inertia.request(ANIMATOR_TUNING.actionOut);
+  }
+
+  /** The frenzy that waits for a blow to land. */
+  private resume(drive: ActorDrive): void {
+    const phase = this.frenzied;
+    if (!phase) return;
+    const clip = this.clips.get(`frenzy.${phase}`);
+    const { action } = this.state;
+    if (
+      !clip ||
+      this.frenziedFor > ANIMATOR_TUNING.frenzyAfter.over * clip.duration ||
+      (action !== 'attack' && action !== 'none')
+    )
+      this.frenzied = null;
+    else if (!this.swings)
+      this.startFrenzy(phase, Math.min(this.frenziedFor, clip.markers.release ?? Infinity), drive);
+  }
+
   /** Swings at once: the blow of a variant, or of 0 for another than the last. */
   private strike(drive: ActorDrive, variant: AttackVariant | 0, windup: number): void {
     const set = setOf(drive.weaponClass, drive.offHand);
@@ -1022,7 +1083,14 @@ export class CharacterAnimator {
     const role = `attack.${set}.${v}` as const;
     const clip = this.clips.get(role);
     this.rouse();
+    // What a blow breaks off goes on after it, if there is anything left of it by then.
+    const broken = this.state.action === 'frenzy' ? (this.actionName as Frenzy) : null;
     if (!this.act('attack', role) || !clip) return;
+    if (broken) {
+      this.frenzied = broken;
+      const { share, most } = ANIMATOR_TUNING.frenzyOut;
+      this.inertia.request(Math.min(share * windup, most));
+    }
     this.lastBlow = v;
     this.strikes = clip.markers.strikes ?? 'right';
     this.aimAt(clip, markerOf('attack', clip), windup);
@@ -1098,6 +1166,7 @@ export class CharacterAnimator {
         break;
       }
       case 'interrupt':
+        this.frenzied = null;
         if (BREAKS[this.state.action]) {
           this.stopAction();
           if (this.blocking) this.finishAction();
@@ -1143,9 +1212,8 @@ export class CharacterAnimator {
         else if (this.state.action === 'life' && this.actionName === e.action) this.leave();
         break;
       case 'frenzy':
-        this.rouse();
-        this.haste(drive);
-        this.act('frenzy', `frenzy.${e.phase}`, e.phase);
+        this.frenziedFor = 0;
+        this.startFrenzy(e.phase, 0, drive);
         break;
     }
   }

@@ -1013,3 +1013,97 @@ describe('the keys', () => {
     }
   });
 });
+
+describe('the brandish over a fight that goes on by itself', () => {
+  /** Auto-attacks as the rules tell them, in 1/60 s: a blow every 78 frames, told 21 ahead. */
+  const EVERY = 78;
+  const AHEAD = 21;
+  const LASTS = 260;
+
+  /** What the eye sees of `LASTS` frames of it, the shape taken in frame `at`; never for −1. */
+  const fight = async (people: string, at: number) => {
+    const f = await armed(people, 'oneHanded', 'a', 'oneHanded');
+    await Promise.all(f.clipKeys(['frenzy.roar']).map((k) => assets.files.want(k)));
+    run(f, 1);
+    const hand = f.animator.rig.role.handR * 3;
+    const blows: string[] = [];
+    const hands: number[][] = [];
+    const roars: number[] = [];
+    let highest = 0;
+    for (let k = 0; k < LASTS; k++) {
+      if (k % EVERY === 10) f.drive.events.push({ type: 'attack', windup: AHEAD * DT });
+      if (k === at) f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+      f.update(DT);
+      const { state, model } = f.animator;
+      for (const e of f.events)
+        if (e.type === 'impact') {
+          blows.push(`${k} ${e.hand} ${state.actionClip}`);
+          hands.push([0, 1, 2].map((c) => model.t[hand + c]));
+        }
+      if (state.action === 'frenzy') {
+        roars.push(k);
+        highest = Math.max(highest, model.t[hand + 1] / f.bounds.height);
+      }
+    }
+    return { blows, hands, roars, highest };
+  };
+
+  it.each(['human', 'troll'])(
+    'leaves every blow its moment, its clip and its aim, whenever the shape is taken: %s',
+    async (people) => {
+      const plain = await fight(people, -1);
+      expect(plain.blows.length).toBeGreaterThanOrEqual(4);
+      expect(plain.roars).toEqual([]);
+      for (let at = 78; at < 78 + EVERY; at += 5) {
+        const with_ = await fight(people, at);
+        expect(with_.blows, `taken in frame ${at}`).toEqual(plain.blows);
+        // Where the weapon lands nothing is left of the raised arms.
+        with_.hands.forEach((h, i) => {
+          const off = Math.hypot(...h.map((v, c) => v - plain.hands[i][c]));
+          expect(off, `taken in frame ${at}, blow ${plain.blows[i]}`).toBeLessThan(0.1);
+        });
+        // A blow on its way lands first. Then the arms go up.
+        const since = (at - 10) % EVERY;
+        expect(with_.roars[0], `taken in frame ${at}`).toBeGreaterThanOrEqual(at);
+        if (since <= AHEAD) expect(with_.roars[0] - at).toBeGreaterThan(AHEAD - since);
+        else if (since > AHEAD + 14) expect(with_.roars[0]).toBe(at);
+        // The wrist, as high as the crown: 0.75 where the roar flings the arms wide.
+        expect(with_.highest, `taken in frame ${at}`).toBeGreaterThan(0.9);
+        // The thrust once more after a late blow, and no longer.
+        expect(with_.roars.at(-1)! - at).toBeLessThan(2.8 / DT);
+      }
+    },
+    60_000,
+  );
+
+  it('does not come back again and again between blows that follow each other closely', async () => {
+    const f = await armed('human', 'oneHanded', 'a', 'oneHanded');
+    run(f, 1);
+    f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+    let last = 0;
+    run(f, 6, (t) => {
+      if (Math.round(t / DT) % 36 === 0) f.drive.events.push({ type: 'attack', windup: 0.2 });
+      if (f.animator.state.action === 'frenzy') last = t;
+    });
+    expect(last).toBeGreaterThan(1);
+    expect(last).toBeLessThan(2.8);
+  });
+
+  it('is broken off by a block and a spell at once', async () => {
+    for (const [e, action] of [
+      [{ type: 'block', on: true }, 'block'],
+      [{ type: 'castStart' }, 'castStart'],
+    ] as const) {
+      const f = await armed('human', 'oneHanded', 'a', 'oneHanded');
+      run(f, 1);
+      f.drive.events.push({ type: 'frenzy', phase: 'roar' });
+      run(f, 1.2);
+      expect(f.animator.state.action).toBe('frenzy');
+      f.drive.events.push({ ...e });
+      f.update(DT);
+      expect(f.animator.state.action).toBe(action);
+      run(f, 0.4);
+      expect(f.animator.state.action).not.toBe('frenzy');
+    }
+  });
+});
