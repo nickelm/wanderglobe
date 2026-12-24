@@ -86,6 +86,11 @@ export interface LineChecks {
   highestClimb: number;
   /** Neighbors along a line that do not share their joint, in place or in level. */
   gaps: number;
+  /**
+   * Segments that are no fall and drop more than 4 m, steeper than 1 in 2; but between two stored
+   * lakes that touch at different levels, whose water the terrain draws.
+   */
+  walls: number;
   junctions: number;
   /** Rivers that end lower than the one they join (more than a millimeter), and higher. */
   junctionClimbs: number;
@@ -112,6 +117,7 @@ export function lineChecks(w: WaterWorld): LineChecks {
     climbs: 0,
     highestClimb: 0,
     gaps: 0,
+    walls: 0,
     junctions: 0,
     junctionClimbs: 0,
     junctionSteps: 0,
@@ -129,8 +135,19 @@ export function lineChecks(w: WaterWorld): LineChecks {
       out.lines++;
       for (let s = starts[k]!; s < starts[k + 1]!; s++) {
         const o = s * F;
-        out.km +=
-          (Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!) * R) / 1000;
+        const long =
+          Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!) * R;
+        out.km += long / 1000;
+        const drop = d[o + 10]! - d[o + 11]!;
+        const type = e[s * EXTRA_FIELDS + EX.type]!;
+        if (drop > 4 && drop > 0.5 * long && (type & (EX_FLAGS.fall | EX_FLAGS.drowned)) === 0) {
+          out.walls++;
+          worst.add(
+            drop,
+            () => placeOf(start(s)),
+            () => `${name} ${k} drops ${drop.toFixed(0)} m in ${long.toFixed(0)} m, segment ${s}`,
+          );
+        }
         for (const f of [8, 10]) {
           const rise = d[o + f + 1]! - d[o + f]!;
           if (rise > 1e-9) {
@@ -255,6 +272,9 @@ export interface StreamChecks {
   /** Links that do not begin where, and as high as, the ones above them end. */
   gaps: number;
   steps: number;
+  /** Segments that drop more than 4 m, steeper than 1 in 1, and the deepest of them. */
+  walls: number;
+  deepest: number;
   /** Links that end below the water of the river, lake or sea they reach (over 0.05 m), and the deepest. */
   low: number;
   lowest: number;
@@ -285,6 +305,8 @@ export function streamChecks(w: WaterWorld, count: number): StreamChecks {
     climbs: 0,
     gaps: 0,
     steps: 0,
+    walls: 0,
+    deepest: 0,
     low: 0,
     lowest: 0,
     high: 0,
@@ -306,9 +328,14 @@ export function streamChecks(w: WaterWorld, count: number): StreamChecks {
     const d = water.plan.pool.all.data;
     for (let s = from; s < to; s++) {
       const o = s * F;
-      out.km +=
-        (Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!) * R) / 1000;
+      const long = Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!) * R;
+      out.km += long / 1000;
       if (d[o + 9]! > d[o + 8]! + 1e-9) out.climbs++;
+      const drop = d[o + 8]! - d[o + 9]!;
+      if (drop > 4 && drop > long) {
+        out.walls++;
+        out.deepest = Math.max(out.deepest, drop);
+      }
     }
     const o = (to - 1) * F;
     p.set(d[o + 3]!, d[o + 4]!, d[o + 5]!);

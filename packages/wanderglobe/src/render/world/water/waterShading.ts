@@ -498,7 +498,8 @@ export class WaterShading {
         const sun = L.sunDirection;
         const h = normalize(v.add(sun));
         const nDotL = max(dot(waveNormal, sun), 0);
-        const nDotV = max(dot(waveNormal, v), 1e-3);
+        // Two unit vectors' product may exceed 1 by a rounding, and a negative base has no power.
+        const nDotV = clamp(dot(waveNormal, v), 1e-3, 1);
         const nDotH = max(dot(waveNormal, h), 0);
         const d = nDotH.mul(nDotH).mul(alpha2.sub(1)).add(1);
         const ggx = alpha2.div(d.mul(d).mul(Math.PI));

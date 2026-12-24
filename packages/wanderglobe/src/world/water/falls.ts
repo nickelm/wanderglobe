@@ -22,6 +22,8 @@ import { LP, LP_FIELDS } from './lines';
 export const FALL_TUNING = {
   /** Least and greatest drop (m), and the least descent per distance round a fall. */
   drop: [3, 90] as [number, number],
+  /** The greatest drop from a hanging valley (m). */
+  tallest: 144,
   slope: 0.0025,
   /** The bed is read this often (m), and the rock below it at these depths (m). */
   step: 160,
@@ -223,6 +225,12 @@ function rowAt(L: Float64Array, i: number, s: number): Float64Array {
   return row;
 }
 
+/** How much of a line a fall takes from its lip (m): its face and its plunge pool. */
+export function fallRoom(width: number, drop: number): number {
+  const t = FALL_TUNING;
+  return Math.max(t.faceMin, t.face * drop) + Math.max(8, t.poolLength * width) + 4;
+}
+
 /**
  * Puts the falls on a line: a lip, a face and a plunge pool for each, and the gorge below it.
  * Returns the new line and the marks of its falls.
@@ -247,7 +255,7 @@ export function placeFalls(
     const width = lip[LP.width]!;
     const face = Math.max(t.faceMin, t.face * f.drop);
     const length = Math.max(8, t.poolLength * width);
-    if (f.s + face + length + 4 >= st(L, m - 1)) continue;
+    if (f.s + fallRoom(width, f.drop) >= st(L, m - 1)) continue;
     // The face runs straight on from the reach above it.
     const before = rows[rows.length - 1]!;
     const last = typeof before === 'number' ? st(L, before) : before[LP.station]!;
@@ -437,7 +445,7 @@ export function hangingFall(
   const s = s1 - reach;
   if (s < st(L, 0) + 40) return null;
   const lip = levelAt(L, s);
-  const drop = Math.min(FALL_TUNING.drop[1] * 1.6, lip - end - FALL_TUNING.grade * reach - 0.05);
+  const drop = Math.min(FALL_TUNING.tallest, lip - end - FALL_TUNING.grade * reach - 0.05);
   if (!(drop >= least)) return null;
   return { s, drop, cause: 'hanging', rock };
 }

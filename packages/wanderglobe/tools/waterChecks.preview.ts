@@ -78,6 +78,7 @@ it('keeps the rules of the water', async () => {
       lines.climbs === 0,
     ],
     ['gaps along them', String(lines.gaps), lines.gaps === 0],
+    ['steep drops that are no fall', String(lines.walls), lines.walls === 0],
     [
       'junctions off their level',
       `${lines.junctionClimbs + lines.junctionSteps} of ${lines.junctions}`,
@@ -90,6 +91,11 @@ it('keeps the rules of the water', async () => {
     ],
     ['rises along streams', `${streams.climbs} of ${streams.segments}`, streams.climbs === 0],
     ['steps between streams', `${streams.steps} of ${streams.links}`, streams.steps === 0],
+    [
+      'steep drops of streams',
+      `${streams.walls} of ${streams.segments}, ${streams.deepest.toFixed(0)} m at most`,
+      null,
+    ],
     ['streams that end nowhere', String(streams.loose), streams.loose === 0],
     [
       'streams that end under water',

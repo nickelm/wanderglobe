@@ -27,7 +27,15 @@ import { flowSpeed, smoothstep } from './hydraulics';
 import { hypot3 } from './hypot';
 import { meanderRate, migrateRiver, riverRooms } from './meanders';
 import { RockFunction } from '../geology/rockAt';
-import { chooseFalls, hangingFall, placeFalls, rockFalls, stepRapids } from './falls';
+import {
+  chooseFalls,
+  FALL_TUNING,
+  fallRoom,
+  hangingFall,
+  placeFalls,
+  rockFalls,
+  stepRapids,
+} from './falls';
 import type { FallMark, FallSite, RapidMark } from './falls';
 import type { WaterFeature } from './features';
 import { Coast } from './coast';
@@ -120,6 +128,8 @@ export const PLAN_TUNING = {
   cutGrowth: 0.6,
   /** A tributary's steepest fall to the river it joins (m/m). */
   ramp: 0.02,
+  /** The steepest a river runs but over its falls (m/m): above that it cuts a gorge upstream. */
+  steepest: 0.35,
   /** In a lake's cells, how far the drawn ground lies under its level where the lake is (m)... */
   drowned: 0.5,
   /** ...and the lowest bank of a river between two lakes, on land and in the shallows (m). */
@@ -700,12 +710,33 @@ function overhang(L: Float64Array, main: Float64Array): FallSite | null {
   if (small && deep) {
     // The lip stands on the main valley's wall, past its floor.
     const reach = 0.5 * main[LP.width]! + Math.min(420, main[LP.floor]!) + 25;
-    const site = hangingFall(L, reach, end, 0);
+    const site = hangingAt(L, reach, end);
     if (site) return site;
   }
   const gap = L[o + LP.surf]! - end;
   if (gap < 5) return null;
-  return hangingFall(L, Math.max(40, main[LP.width]!), end, 0);
+  return hangingAt(L, Math.max(40, main[LP.width]!), end);
+}
+
+/**
+ * The hanging fall `least` m before the line's end, or as far as its plunge pool needs; the line
+ * comes down to the tallest there is.
+ */
+function hangingAt(L: Float64Array, least: number, end: number): FallSite | null {
+  const m = L.length / LP_FIELDS;
+  const last = (m - 1) * LP_FIELDS;
+  const drop = Math.min(FALL_TUNING.tallest, L[last + LP.surf]! - end);
+  const reach = Math.max(least, fallRoom(L[last + LP.width]!, drop) + 10);
+  if (!hangingFall(L, reach, end, 0)) return null;
+  const lip = L[last + LP.station]! - reach;
+  let i = m - 1;
+  while (i > 0 && L[i * LP_FIELDS + LP.station]! > lip) i--;
+  gorge(L, end + FALL_TUNING.tallest + FALL_TUNING.grade * reach, i);
+  for (let q = i + 1; q < m; q++) {
+    const o = q * LP_FIELDS + LP.surf;
+    L[o] = Math.min(L[o]!, L[i * LP_FIELDS + LP.surf]!);
+  }
+  return hangingFall(L, reach, end, 0);
 }
 
 function noteFalls(
@@ -844,6 +875,23 @@ function relaxProfile(raw: Float64Array, L: Float64Array, s: Float64Array): void
   for (let i = 0; i < m; i++) {
     prev = Math.min(prev, v[i]!);
     L[i * LP_FIELDS + LP.surf] = prev;
+  }
+  gorge(L, Infinity, m - 1);
+}
+
+/**
+ * Lowers a line so that it comes to point `last` at `level` at most, and falls nowhere above that
+ * point by more than `steepest`: into a deep lake or valley it goes through a gorge, not off a wall.
+ */
+function gorge(L: Float64Array, level: number, last: number): void {
+  let most = level;
+  for (let i = last; i >= 0; i--) {
+    const o = i * LP_FIELDS;
+    if (i < last)
+      most += PLAN_TUNING.steepest * (L[o + LP_FIELDS + LP.station]! - L[o + LP.station]!);
+    // A lake keeps its level: what runs into it comes from above.
+    if (L[o + LP.surf]! > most && (L[o + LP.type]! & EX_FLAGS.drowned) === 0) L[o + LP.surf] = most;
+    most = L[o + LP.surf]!;
   }
 }
 
