@@ -3325,7 +3325,7 @@ Nornir, ahead of WP-2.132 (D-1014), on WP-2.120's handover. Its open questions w
 
 **Done when:** the characters' checks show each fault's figure before and after; the texture memory of one character and of 31 is measured before and after; a troll can be dressed in cloth, leather and plate from the creator; the proving ground's save brings the character back; the wolf's file is under 200 KB; `npm run check` passes.
 
-**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** Awaits sign-off.
+**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** **Signed off** 2026-12-24 (Niklas: "Yes, go ahead and merge to main"), on headless evidence.
 
 - **Textures and files.** Eyes, brows and hair share one set (`head`), so a character holds five or six layers where it held six or seven. The surface maps draw at 1024 on the desktop and as before on touch screens: 55.9 MB for one character and 89.5 MB for 31, 14.0 and 22.4 MB on a phone. The wolf's file is 134 KB, from 1.92 MB.
 - **The troll's wardrobe.** Twelve garments cut its size and four starting sets (D-1026).
@@ -3339,7 +3339,7 @@ Nornir, after WP-2.163 and ahead of WP-2.132 (D-1014; first ordered after it), o
 
 **Done when:** each of the four, and the rövare of all five peoples, fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
 
-**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** Awaits sign-off.
+**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** **Signed off** 2026-12-24 (Niklas: "Yes, go ahead and merge to main"), on headless evidence.
 
 - **The rules**, headless in `src/game/foes/`: a record of each kind with its name's forms, its lands and what is told of it; the rövare of five peoples, alone or in bands (D-1022); the bärsärk's roar, rage and spent time (D-1023, D-1029); the draug that lies in its ruin, walks at night and never flees; the bjära that runs, watches and falls apart into yarn; the jättevarg above a pack. Looks and gear are drawn from the seed.
 - **The page.** `/proving.html?foes=` takes kinds and peoples (`rovare.troll`, `barsark`, `draug`, `bjara`, `jattevarg`, `dozen`), and the panel has a button for each. The draug has clips of its own for lying, rising and walking.
@@ -3352,7 +3352,7 @@ Nornir, after WP-2.161 (D-1028; Niklas, 2026-12-24). A weapon set `dual` made in
 
 **Done when:** the player with two one-handed weapons of any type strikes with both hands in turn; the held check keeps its bounds for both weapons and neither goes through the other; films of the set on each people; tests; `npm run check` passes.
 
-**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** Awaits sign-off.
+**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** **Signed off** 2026-12-24 (Niklas: "Yes, go ahead and merge to main"), on headless evidence.
 
 - **The set.** A stance, a cut with the right hand, one with the left, one with both, a crossed guard, three spells, drawing and sheathing, for the peoples' rig and the troll's; 34 and 44 KB, fetched only by who holds two weapons. Plain blows go right, left, then right or both; damage and pace are one weapon's.
 - **Who has it.** The player, by the creator's _Two axes_, the panel's weapon button or `?weapon=axe.mace`; the bärsärk, with two axes and now and then a sword or a mace. The shield bite is gone, clip and rule.
@@ -3364,7 +3364,7 @@ Nornir, after WP-2.164 (P-056, D-1028). A bear on two legs, modeled in code as s
 
 **Done when:** the shape reads as a bear at 30 m by its outline; the change takes no longer than the roar and hitches no frame in the bench; nobody downloads it who meets no bärsärk; frames and films beside a människa; tests; `npm run check` passes.
 
-**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** Awaits sign-off; the frame time of the change is still to be measured.
+**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** **Signed off** 2026-12-24 (Niklas: "Yes, go ahead and merge to main"), on headless evidence; the frame time of the change is still to be measured.
 
 - **The bear** (`tools/characters/beasts/`): 15,110 triangles near, 1,494 far; four coats; fur of cards cut into locks over painted fur; 224 KB of meshes and 300 KB of textures, fetched only where a bärsärk is placed or the address asks (`?shape=bear`). The module splits what any beast needs from what is the bear's, and the texture set has room for three more heads.
 - **Its size** is its bearer's, from a small vätte's 0.95 m to the largest troll's 3.2 m, with one body file. Weapons keep about the size they had.
@@ -3378,7 +3378,7 @@ Nornir, with WP-2.165 (D-1030; Niklas, 2026-12-24). A trace in the air behind th
 
 **Done when:** each style is told from the others and from a plain blow by its trace alone, by day and at night; the trace follows the edge on every people and every weapon class; a dozen at once stay within the page's budget; frames and films; tests; `npm run check` passes.
 
-**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** Awaits sign-off.
+**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** **Signed off** 2026-12-24 (Niklas: "Yes, go ahead and merge to main"), on headless evidence.
 
 - **The table** (`src/game/combat/traces.ts`): Strike a golden arc with a star where it lands; Hamstring cut a thin blue band, a crescent at the legs and a wisp that stays while the target is slowed; Second wind a green braid that rises round the body; a critical hit in a shape three claw marks beside each weapon. A plain blow draws nothing.
 - **The drawing** (`src/app/fx/`) knows nothing of the proving ground, so the world view can use it. It follows the drawn weapon within a centimeter at 15, 60 and 144 frames a second, for blades, axe heads, staves, fists and arrows. At most two draw calls for everybody together.
