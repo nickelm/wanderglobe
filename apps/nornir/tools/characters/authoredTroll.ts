@@ -960,13 +960,21 @@ export async function trollClips(
   // Off its back over the right shoulder. A blade hangs hilt up, and its long end swings round
   // outside the arm; a staff hangs as it is held, and only its foot has to come round.
   type Way = readonly (readonly [number, V3])[];
-  const over = (stance: Stance, offhand: number, name: string, grip: Way, haft: Way) => {
+  const over = (
+    stance: Stance,
+    offhand: number,
+    name: string,
+    grip: Way,
+    haft: Way,
+    round?: number,
+  ) => {
     const end = 1.7;
     make({
       name,
       seconds: end,
       base: idle,
       release: 0.55,
+      round,
       easeIn: 0.25,
       tracks: {
         ...swing(stance, offhand, [
@@ -985,7 +993,8 @@ export async function trollClips(
         haftR: [at(0, down.r.haft), ...haft.map(([t, v]) => at(t, v)), at(end, stance.haft)],
         elbowR: [
           at(0, -0.5, -0.6, -0.6),
-          at(0.46, -0.9, 0.6, 0.5),
+          // Out to the side, not up: past straight up the upper arm turns over in one frame.
+          at(0.46, -1, 0.1, 0.5),
           at(0.8, -1, 0.1, 0.2),
           at(end, stance.elbowR),
         ],
@@ -1025,13 +1034,17 @@ export async function trollClips(
       [0.8, [-0.95, 2.6, -0.1]],
       [1.05, [-1, 2.2, 0.6]],
     ],
+    // It is tipped nearly level over the arm, its foot behind; only so does the foot come round
+    // outside the elbow, and not through the arm.
     [
       [0.46, [-0.28, 0.95, 0.12]],
-      [0.67, [-0.1, 0.92, 0.36]],
-      [0.82, [0.35, 0.9, 0.05]],
-      [1.05, [0.2, 0.85, -0.5]],
+      [0.67, [0.05, 0.6, 0.8]],
+      [0.8, [0.6, 0.35, 0.7]],
+      [0.93, [0.75, 0.6, 0.1]],
+      [1.08, [0.2, 0.85, -0.5]],
       [1.32, [-0.4, 0.88, -0.25]],
     ],
+    -45,
   );
 
   // Across to the left hip, drawn out forward past the belly and round before it.
