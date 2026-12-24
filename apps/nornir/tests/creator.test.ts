@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GENERATOR_VERSION, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 import { colorWord, FACE_WORDS, PEOPLE_WORDS, placeWord } from '../src/app/character/creatorWords';
 import { CreatorState } from '../src/app/character/creatorState';
-import { DEFAULT_PROFILE, SAVE_FORMAT, SaveStore } from '../src/app/saves';
+import { DEFAULT_PROFILE, migrateSave, SAVE_FORMAT, SaveStore } from '../src/app/saves';
 import type { SaveRecord } from '../src/app/saves';
 import {
   FACE_SLIDERS,
@@ -335,6 +335,59 @@ describe('the character in the store', () => {
     page.setCurrentCharacter(found);
     await reading;
     expect(page.currentCharacter()).toBe(found);
+  });
+
+  it('tells when it was kept, and nothing where none is', async () => {
+    let page = await reload();
+    expect(await page.recallCharacter(store)).toBeNull();
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_123_000);
+    await page.rememberCharacter(store, troll());
+    page = await reload();
+    expect(await page.recallCharacter(store)).toBe(1_800_000_123);
+    expect(page.characterIsMade()).toBe(true);
+    // A choice made meanwhile stands, and the time is told all the same.
+    page = await reload();
+    const reading = page.recallCharacter(store);
+    page.setCurrentCharacter(found);
+    expect(await reading).toBe(1_800_000_123);
+    expect(page.currentCharacter()).toBe(found);
+    // A record this build cannot read tells none.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await store.put({
+      id: page.CHARACTER_SAVE_ID,
+      format: SAVE_FORMAT + 1,
+      name: '',
+      profile: page.CHARACTER_PROFILE,
+      savedAt: 5,
+      game: defaultGameState(),
+    });
+    expect(await (await reload()).recallCharacter(store)).toBeNull();
+  });
+
+  it('is as old as the walk that brought it, unless it is the one kept already', async () => {
+    const page = await reload();
+    const kept = async () => {
+      const read = await store.read(page.CHARACTER_SAVE_ID, migrateSave);
+      if (!read?.ok) throw new Error('none is kept');
+      return [read.save.savedAt, playerOf(read.save.game.character!)] as const;
+    };
+    // None is kept: the walk's is.
+    page.setCurrentCharacter(troll());
+    await page.rememberSaved(store, 100);
+    expect(await kept()).toEqual([100, troll()]);
+    // The creator keeps another, and an old walk brings the troll back.
+    vi.spyOn(Date, 'now').mockReturnValue(500_000);
+    page.setCurrentCharacter(found);
+    await page.rememberCharacter(store);
+    expect((await kept())[0]).toBe(500);
+    page.setCurrentCharacter(troll());
+    await page.rememberSaved(store, 200);
+    expect(await kept()).toEqual([200, troll()]);
+    // The creator changed the walk's own character: the walk loaded again leaves the time.
+    await page.rememberCharacter(store);
+    page.setCurrentCharacter(playerOf(recordOf(troll())));
+    await page.rememberSaved(store, 200);
+    expect(await kept()).toEqual([500, troll()]);
   });
 
   it('falls back with a note where the kept one is broken', async () => {

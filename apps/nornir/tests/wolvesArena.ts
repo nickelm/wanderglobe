@@ -78,8 +78,9 @@ export function arena(layout: ProvingLayout, opts: ArenaOptions = {}) {
     pc.body.settle();
     posePlayer();
   };
-  /** A pack of `n` at local (x, y). */
-  const spawn = (x: number, y: number, n: number) => wolves.spawn(ground.direction(x, y), n);
+  /** A pack of `n` at local (x, y), with a jättevarg above it if `opts.leader`. */
+  const spawn = (x: number, y: number, n: number, opts?: { leader?: boolean }) =>
+    wolves.spawn(ground.direction(x, y), n, opts);
   /** The local (x, y) of a wolf or the player. */
   const at = (w?: Wolf) => ground.local(w ? w.controller.spot : pc.spot);
   /** Height of the feet over the patch's ground (m). */

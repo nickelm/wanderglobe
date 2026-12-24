@@ -150,7 +150,7 @@ import {
   currentCharacter,
   onCharacterChange,
   recallCharacter,
-  rememberCharacter,
+  rememberSaved,
   setCurrentCharacter,
 } from './character/current';
 import { ActionMenu } from './character/actionMenu';
@@ -988,7 +988,7 @@ async function main(): Promise<void> {
     // Its character comes along; one from before there were any keeps the player's.
     if (sv.game.character) {
       setCurrentCharacter(playerOf(sv.game.character, read.notes));
-      void rememberCharacter(saves).catch(() => {});
+      void rememberSaved(saves, sv.savedAt).catch(() => {});
     }
     if (read.notes.length) console.info(`Save “${sv.name}”: ${read.notes.join('; ')}.`);
     const position = new Vec3d(...sv.character.position);

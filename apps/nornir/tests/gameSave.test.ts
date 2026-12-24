@@ -1,9 +1,9 @@
 /**
  * Saving and loading (WP-2.130, D-712, D-866): the save's versioned `game` field and its
  * sub-records, the migration of format-1 records, formats this build cannot read, the refusal
- * of a save in a fight, the attempt's one slot overwritten at the fall, the autosave's clock and
- * the quiet after a load. The proving ground's session runs here on fake-indexeddb with the
- * wolves' arena (`wolvesArena.ts`) as its page.
+ * of a save in a fight, the attempt's one slot overwritten at the fall, the autosave's clock,
+ * the quiet after a load and the player's character in the attempt's slot. The proving ground's
+ * session runs here on fake-indexeddb with the wolves' arena (`wolvesArena.ts`) as its page.
  */
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -27,7 +27,10 @@ import type { FightState } from '../src/game/save';
 import { COMBAT } from '../src/game/combat';
 import { defaultAppearance, randomAppearance } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
+import { defaultPlayer, playerOf, recordOf } from '../src/game/character/player';
+import type { PlayerCharacter } from '../src/game/character/player';
 import { defaultCharacter, writeCharacter } from '../src/game/character/record';
+import { defaultStart, startingEquipment } from '../src/game/items';
 import { migrateSave, readWorldSave, SAVE_FORMAT, SAVE_STORE, SaveStore } from '../src/app/saves';
 import {
   KEEP_SLOTS,
@@ -37,7 +40,7 @@ import {
   slotId,
 } from '../src/app/proving/saves';
 import type { ProvingSave } from '../src/app/proving/saves';
-import { ProvingSession } from '../src/app/proving/session';
+import { asksFresh, ProvingSession } from '../src/app/proving/session';
 import type { ProvingHost } from '../src/app/proving/session';
 import { arena, DEG, DT, fightBack, testLayout } from './wolvesArena';
 import type { Arena } from './wolvesArena';
@@ -54,11 +57,16 @@ const DEN = { x: 0, y: 40 };
 
 /**
  * The proving ground's session on an arena: its page is the arena (the player's place, health
- * and vigor, the pack at the den), its store fake-indexeddb, its wall clock the arena's.
+ * and vigor, the pack at the den), its store fake-indexeddb, its wall clock the arena's. `look`
+ * is the page's character (null: a page that reports none) and when the creator kept one.
  */
 function session(a: Arena, factory = new IDBFactory()) {
   const clock = { t: 1_800_000_000 };
   const notes: string[] = [];
+  const look: { character: PlayerCharacter | null; keptAt: number | null } = {
+    character: null,
+    keptAt: null,
+  };
   const host: ProvingHost = {
     layout: 'wolves test',
     snapshot: () => {
@@ -71,10 +79,14 @@ function session(a: Arena, factory = new IDBFactory()) {
         health: a.player.health,
         vigor: a.player.vigor,
         packs: a.wolves.packs.map((k) => k.size),
+        led: a.wolves.packs.map((k) => k.leader !== null),
+        ...(look.character ? { character: recordOf(look.character) } : {}),
       };
     },
     fight: () => fightState(a.combat, 'player', a.wolves),
-    restore: (save) => {
+    characterKeptAt: () => look.keptAt,
+    restore: (save, said) => {
+      if (save.game.character) look.character = playerOf(save.game.character, said);
       const p = save.proving;
       a.stand();
       a.place(p.x, p.y, p.heading / DEG);
@@ -85,7 +97,7 @@ function session(a: Arena, factory = new IDBFactory()) {
         a.player.vigor = save.game.vitals.vigor;
       }
       a.wolves.clear();
-      for (const n of p.packs) a.spawn(DEN.x, DEN.y, n);
+      p.packs.forEach((n, i) => a.spawn(DEN.x, DEN.y, n, { leader: p.led[i] }));
       a.wolves.quiet(SAVE_RULES.quiet);
     },
     wall: () => clock.t,
@@ -98,7 +110,7 @@ function session(a: Arena, factory = new IDBFactory()) {
     clock.t += DT;
     void s.frame(DT);
   };
-  return { s, saves, factory, clock, notes, each, host };
+  return { s, saves, factory, clock, notes, each, host, look };
 }
 
 const calm: FightState = { fallen: false, inCombat: false, hunted: 0 };
@@ -550,6 +562,33 @@ describe('the quiet after a load', () => {
     b.run(30, again.each());
     expect(b.wolfEvents.filter((e) => e.type === 'howl')).toEqual([]);
   });
+
+  it('puts back a pack’s jättevarg, and reads a slot from before it was saved as one without', async () => {
+    const a = arena(testLayout());
+    a.place(-8, 30, 90);
+    a.spawn(DEN.x, DEN.y, 3, { leader: true });
+    a.wolves.quiet(1);
+    const { s, saves } = session(a);
+    await s.open(true);
+    expect((await s.save()).ok).toBe(true);
+    a.wolves.clear();
+    expect((await s.load()).ok).toBe(true);
+    expect(a.wolves.packs.map((p) => p.size)).toEqual([3]);
+    expect(a.wolves.all.map((w) => w.leader)).toEqual([false, false, false, true]);
+    const read = await saves.slot(1);
+    if (!read?.ok) throw new Error('the slot cannot be read');
+    const place = (over: object) => {
+      const r = readProvingSave({ ...read.save, proving: { ...read.save.proving, ...over } });
+      if (!r.ok) throw new Error(r.reason);
+      return [r.save.proving.packs, r.save.proving.led];
+    };
+    expect(place({ led: undefined })).toEqual([[3], [false]]);
+    // A size it cannot read is left out with its leader.
+    expect(place({ packs: [9, 2, 4], led: [true, true] })).toEqual([
+      [2, 4],
+      [true, false],
+    ]);
+  });
 });
 
 describe('a browser whose IndexedDB fails', () => {
@@ -605,5 +644,207 @@ describe('a browser whose IndexedDB fails', () => {
       text: 'Cannot save: saving is not available in this browser',
     });
     expect(s.frame(61)).toBeNull();
+  });
+});
+
+describe("the character in the attempt's slot", () => {
+  const people = (id: string) => peopleById(id)!;
+  /** A people's typical adventurer in its starting clothes. */
+  const dressed = (id: string): PlayerCharacter => ({
+    appearance: defaultAppearance(people(id)),
+    equipment: startingEquipment(defaultStart(), people(id)),
+  });
+  const troll = dressed('troll');
+  const dvarg = dressed('dvarg');
+  const SAVED_AT = 1_800_000_000;
+  /** A slot as stored, of attempt 1; `character` undefined leaves the key out, as an old build did. */
+  const slot = (character?: unknown) => ({
+    id: slotId(1),
+    format: SAVE_FORMAT,
+    name: 'Attempt 1 (manual)',
+    profile: PROVING_PROFILE,
+    savedAt: SAVED_AT,
+    game: {
+      version: 1,
+      vitals: { v: 1, health: 150, vigor: 30 },
+      attempt: { v: 1, number: 1, outcome: 'open', startedAt: SAVED_AT - 100, wins: 0 },
+      ...(character === undefined ? {} : { character }),
+    },
+    proving: { v: 1, layout: 'wolves test', x: -8, y: 30, heading: 90 * DEG, feet: 0, packs: [3] },
+  });
+  /** A page opened on a store that holds `raw`, with `c` as its character. */
+  const pageOn = async (raw: unknown, c: PlayerCharacter | null = defaultPlayer()) => {
+    const factory = new IDBFactory();
+    await new GameStore(SAVE_STORE, factory).put(raw as { id: string });
+    const a = arena(testLayout());
+    a.place(0, 0, 0);
+    const page = session(a, factory);
+    page.look.character = c;
+    return { a, ...page };
+  };
+  const stored = async (saves: ProvingSaves) => {
+    const read = await saves.slot(1);
+    if (!read?.ok) throw new Error('the slot cannot be read');
+    return read.save;
+  };
+
+  it('is written with every save and comes back when the page is reopened', async () => {
+    const a = arena(testLayout());
+    a.place(-8, 30, 90);
+    const { s, saves, factory, look } = session(a);
+    look.character = troll;
+    await s.open(true);
+    expect((await s.save()).ok).toBe(true);
+    expect((await stored(saves)).game.character).toEqual(recordOf(troll));
+    // The page again, as after a reload: the default adventurer until the attempt is resumed.
+    const b = arena(testLayout());
+    b.place(0, 0, 0);
+    const again = session(b, factory);
+    again.look.character = defaultPlayer();
+    expect(await again.s.open(false)).toBe('Attempt 1 resumed · the vargar are quiet for 60 s');
+    expect(again.look.character).toEqual(troll);
+    expect(b.at().x).toBeCloseTo(-8, 3);
+  });
+
+  it('comes back at a load, over a change made since the save', async () => {
+    const a = arena(testLayout());
+    a.place(0, 0, 0);
+    const { s, look } = session(a);
+    look.character = troll;
+    await s.open(true);
+    expect((await s.save()).ok).toBe(true);
+    look.character = dvarg;
+    expect(await s.load()).toEqual({
+      ok: true,
+      text: 'Loaded attempt 1 · the vargar are quiet for 60 s',
+    });
+    expect(look.character).toEqual(troll);
+  });
+
+  it('is left as it is by a slot from before there was one, and the next save writes it', async () => {
+    const { s, a, saves, look } = await pageOn(slot(), dvarg);
+    expect(await s.open(false)).toBe('Attempt 1 resumed · the vargar are quiet for 60 s');
+    expect(look.character).toBe(dvarg);
+    expect(a.at().y).toBeCloseTo(30, 3);
+    expect(a.player.health).toBe(150);
+    expect('character' in (await stored(saves)).game).toBe(false);
+    expect((await s.save()).ok).toBe(true);
+    expect((await stored(saves)).game.character).toEqual(recordOf(dvarg));
+  });
+
+  it('reads a people under its former id, and one no longer known as the default people with a note', async () => {
+    const former = { ...recordOf(dvarg), appearance: { ...dvarg.appearance, people: 'hill' } };
+    const renamed = await pageOn(slot(former));
+    expect(await renamed.s.open(false)).toBe('Attempt 1 resumed · the vargar are quiet for 60 s');
+    expect(renamed.look.character).toEqual(dvarg);
+    const gone = { ...recordOf(dvarg), appearance: { ...dvarg.appearance, people: 'gone' } };
+    const lost = await pageOn(slot(gone));
+    await lost.s.open(true);
+    const load = await lost.s.load();
+    expect(load.ok).toBe(true);
+    expect(load.text).toMatch(/people is not known/);
+    expect(lost.look.character?.appearance.people).toBe('human');
+  });
+
+  it('takes off the gear its people cannot wear, with a note', async () => {
+    const human = dressed('human');
+    const worn = Object.keys(human.equipment.items);
+    const barred = people('troll').forbidden.slots.filter((k) => worn.includes(k));
+    expect(barred.length).toBeGreaterThan(0);
+    const { s, look } = await pageOn(slot({ ...recordOf(troll), equipment: human.equipment }));
+    const text = await s.open(false);
+    expect(text).toMatch(/^Attempt 1 resumed · the vargar are quiet for 60 s \(/);
+    expect(text).toMatch(/is not made for its people and was left out/);
+    const items = look.character!.equipment.items as Record<string, unknown>;
+    expect(look.character!.appearance.people).toBe('troll');
+    for (const k of barred) expect(items[k]).toBeUndefined();
+    // What it can carry stays.
+    expect(items.mainHand).toEqual(human.equipment.items.mainHand);
+  });
+
+  it('loads the rest of a slot whose character is broken or of another version, saying so', async () => {
+    for (const [character, note] of [
+      [7, /its character was unreadable/],
+      [{ v: 2 }, /its character is of another version \(2\)/],
+    ] as const) {
+      const { s, a, look } = await pageOn(slot(character), dvarg);
+      await s.open(true);
+      const load = await s.load();
+      expect(load.ok).toBe(true);
+      expect(load.text).toMatch(note);
+      expect(look.character).toBe(dvarg);
+      expect(a.at().x).toBeCloseTo(-8, 3);
+      expect(a.at().y).toBeCloseTo(30, 3);
+      expect(a.player.health).toBe(150);
+      expect(a.wolves.packs.map((p) => p.size)).toEqual([3]);
+    }
+  });
+
+  it('gives way to a character the creator kept after the slot was written, which the next save writes', async () => {
+    // Kept later: the resume and the load leave the page's character.
+    const newer = await pageOn(slot(recordOf(troll)), dvarg);
+    newer.look.keptAt = SAVED_AT + 10;
+    expect(await newer.s.open(false)).toBe('Attempt 1 resumed · the vargar are quiet for 60 s');
+    expect(newer.look.character).toBe(dvarg);
+    expect(newer.a.at().y).toBeCloseTo(30, 3);
+    expect((await newer.s.load()).ok).toBe(true);
+    expect(newer.look.character).toBe(dvarg);
+    expect((await stored(newer.saves)).game.character).toEqual(recordOf(troll));
+    newer.clock.t = SAVED_AT + 20;
+    expect((await newer.s.save()).ok).toBe(true);
+    expect((await stored(newer.saves)).game.character).toEqual(recordOf(dvarg));
+    // That save is the newer of the two now: a load brings its character back.
+    newer.look.character = troll;
+    expect((await newer.s.load()).ok).toBe(true);
+    expect(newer.look.character).toEqual(dvarg);
+    // Kept earlier, at the same second, or never: the slot's character replaces the page's.
+    for (const keptAt of [SAVED_AT - 10, SAVED_AT, null]) {
+      const older = await pageOn(slot(recordOf(troll)), dvarg);
+      older.look.keptAt = keptAt;
+      await older.s.open(false);
+      expect(older.look.character).toEqual(troll);
+      older.look.character = dvarg;
+      expect((await older.s.load()).ok).toBe(true);
+      expect(older.look.character).toEqual(troll);
+    }
+  });
+
+  it('begins a new attempt where the page’s address names a wardrobe, as for a place or a pack', () => {
+    const asks = (address: string) => asksFresh(new URLSearchParams(address));
+    for (const address of ['', 'dev', 'touch=1&seed=7', 'figure=plain'])
+      expect(asks(address)).toBe(false);
+    for (const address of [
+      'fresh',
+      'at=1,2,90',
+      'wolves=3',
+      'people=troll',
+      'frame=feminine',
+      'weapon=axe',
+      'dev&armor=watch',
+    ])
+      expect(asks(address)).toBe(true);
+  });
+
+  it('is left out of the slot of a page that reports none, and is in the slot of the fall', async () => {
+    const a = arena(testLayout());
+    a.place(0, -60, 0);
+    a.spawn(DEN.x, DEN.y, 4);
+    const { s, saves, look, each } = session(a);
+    await s.open(true);
+    expect((await s.save()).ok).toBe(true);
+    expect('character' in (await stored(saves)).game).toBe(false);
+    // The player walks up to a pack of four and does not fight back: it falls.
+    look.character = troll;
+    a.place(0, 24, 0);
+    a.runUntil(
+      60,
+      () => a.player.dead,
+      each(() => a.stand()),
+    );
+    a.run(DT * 4, each());
+    await s.settle();
+    const fallen = await stored(saves);
+    expect(fallen.game.attempt?.outcome).toBe('failed');
+    expect(fallen.game.character).toEqual(recordOf(troll));
   });
 });

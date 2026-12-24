@@ -2,13 +2,14 @@
 
 Every file under `apps/nornir/assets/` that Nornir loads at run time, with where it came from and under which license (D-698). Only CC0 assets are loaded; each is drawn inside the engine's light (or, on the proving ground, the page's own, D-826). Vite serves this folder as the site's public directory (`apps/nornir/vite.config.ts`), so a file here is fetched at `import.meta.env.BASE_URL` plus its path below (Rule 8).
 
-## `models/wolf.glb`
+## `models/wolf.0ec785de64.glbz`
 
-- **What.** The wolf of Quaternius's _Ultimate Animated Animals_ pack: one skinned mesh of 1,962 triangles on 51 joints, four flat materials (`Main`, `Nose`, `Main_Light`, `Eyes_Black`), no textures; twelve clips: `Attack`, `Death`, `Eating`, `Gallop`, `Gallop_Jump`, `Idle`, `Idle_2`, `Idle_2_HeadLow`, `Idle_HitReact1`, `Idle_HitReact2`, `Jump_ToIdle`, `Walk`.
+- **What.** The wolf of Quaternius's _Ultimate Animated Animals_ pack: one skinned mesh of 1,962 triangles on 51 joints, four flat materials (`Main`, `Nose`, `Main_Light`, `Eyes_Black`), no textures; ten clips: `Attack`, `Death`, `Eating`, `Gallop`, `Idle`, `Idle_2`, `Idle_2_HeadLow`, `Idle_HitReact1`, `Idle_HitReact2`, `Walk`. A gzipped GLB of plain glTF, named with a digest of its content as the characters' files are.
 - **Author.** Quaternius (https://quaternius.com).
-- **Source.** The pack's page, https://quaternius.com/packs/ultimateanimatedanimals.html, from its public download folder (glTF subfolder, file `Wolf.gltf`, made by Khronos glTF Blender I/O v1.6.16); downloaded 2026-12-21 for WP-2.127 (D-709 names the pack).
+- **Source.** The pack's page, https://quaternius.com/packs/ultimateanimatedanimals.html, from its public download folder (glTF subfolder, file `Wolf.gltf`, made by Khronos glTF Blender I/O v1.6.16); downloaded 2026-12-21 for WP-2.127 (D-709 names the pack). The glTF's embedded base64 buffer packed as the binary chunk of a GLB, otherwise byte for byte the pack's, lies outside the served folder at `apps/nornir/tools/models/source/wolf.glb` (1,920,232 bytes, sha256 `bdfb3064b2d6d552bc03b07e4757c4e77cfff98f8c7f1058d6341c0eabcb5d5d`).
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, as stated on the pack's page and in its `License.txt`: "LowPoly Models by @Quaternius … License: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication".
-- **Changed.** The format only: the glTF's embedded base64 buffer packed as the binary chunk of a GLB (1,920,232 bytes from the glTF's 3,175,890); the geometry, the skin, the materials and the clips are byte for byte the same.
+- **Made by.** `tools/models/wolf.preview.ts` (`npx vitest run --config apps/nornir/vitest.tools.config.ts tools/models/wolf.preview.ts`), which gives the same bytes from the same source; `tests/wolfModel.test.ts` holds the file against it. Not edited by hand.
+- **Changed.** The geometry, the skin, the materials and the nodes are byte for byte the source's. Of its twelve clips the ten the game plays are kept (`Gallop_Jump` and `Jump_ToIdle` are left out). Of their channels, those that only repeat the rest pose and those of the four pole targets, which move no vertex, are left out (312 of 1,530 stay; the loader holds the others at rest); a channel that holds still keeps one key, every other key is kept. Rotations are written as 16-bit integers instead of floats. A figure posed from it is within 0.1 mm of one posed from the source. 133,625 bytes fetched (408,340 unpacked) from the source's 1,920,232.
 - **Used by.** The proving page's wolves (`src/app/proving/gltfWolf.ts`), scaled to 1.9 m from nose to tail's tip and lit flat-shaded by the page's lights.
 
 ## `characters/`

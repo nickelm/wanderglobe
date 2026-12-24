@@ -123,7 +123,17 @@ export function report(r: CheckResults): string {
       '## What is held',
       'How deep the weapon goes into the bare body, over 2 cm, in the whole set of its class:',
       table(
-        ['People', 'Weapon', 'Doing', 'Deepest, mm', 'By', 'At, s', 'Clip'],
+        [
+          'People',
+          'Weapon',
+          'Doing',
+          'Deepest, mm',
+          'By',
+          'At, s',
+          'Clip',
+          'In legs and hips, mm',
+          'Over 25 mm in them, s',
+        ],
         r.held
           .filter((h) => h.depth > 0.02)
           .sort((a, b) => b.depth - a.depth)
@@ -135,6 +145,8 @@ export function report(r: CheckResults): string {
             h.bone,
             h.at.toFixed(2),
             h.clip,
+            mm(h.legs ?? 0),
+            (h.long ?? 0).toFixed(2),
           ]),
       ),
     );
