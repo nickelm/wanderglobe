@@ -4,7 +4,8 @@
  * monospaced text, amber for what needs the eye, square corners).
  *
  * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
- *   health, distance, what the auto-attack waits for, a slow and its seconds, and whether it
+ *   health, its mood where its kind has one (a bärsärk biting its shield, raging or spent,
+ *   WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, and whether it
  *   fights back. The × clears the target, as Escape does.
  * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
@@ -51,6 +52,8 @@ export class FightHud {
   readonly el: HTMLDivElement;
   /** Every refusal shown, oldest first, for the browser tools (`?dev`). */
   readonly refusalLog: { time: number; action: string; reason: string; text: string }[] = [];
+  /** What a fighter's host says of its mood, for the target's line; null for nothing to say. */
+  moodOf: ((id: string) => string | null) | null = null;
   private readonly playerHealth: Bar;
   private readonly playerVigor: Bar;
   private readonly combatFlag: HTMLDivElement;
@@ -189,7 +192,10 @@ export class FightHud {
     if (t) {
       this.targetName.textContent = t.name;
       this.targetHealth.set(t.health, t.spec.health);
-      const parts = [`${c.distance(me, t).toFixed(1)} m`];
+      // The mood first: the line is cut short where it runs out of the frame.
+      const mood = t.dead ? null : this.moodOf?.(t.id);
+      const parts = mood ? [mood] : [];
+      parts.push(`${c.distance(me, t).toFixed(1)} m`);
       const s = SWING_WORDS[c.swingState(this.playerId)];
       if (s) parts.push(s);
       const slow = t.slowUntil - c.time;

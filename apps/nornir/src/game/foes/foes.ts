@@ -1,0 +1,1091 @@
+/**
+ * The foes' rules (WP-2.161, P-054): the two-legged foes and the bjära, headless, as fighters of
+ * WP-2.126's `Combat`, each moving on its own `CharacterController` over the ground its host
+ * passes in, as the wolves do (`../wolves`, whose rules the varg and the jättevarg keep).
+ *
+ * **The base machine** of every foe on two legs, with its row's numbers (`FoeNumbers`):
+ *
+ * - **Rest.** Round the group's home: the first stands, the others patrol within `group.home` m
+ *   at a walk, pausing between goals drawn from the foe's stream.
+ * - **Alert.** A player-side fighter within the aggro range (by day, and after sunset, `night`)
+ *   that the foe can see (`Combat.sight`, the host's line of sight), or one that strikes a
+ *   resting foe: that foe stands and shouts for `shout` s, and every resting foe of its group
+ *   within `group.assist` m of it joins the chase at once. Where the chase began is kept for the
+ *   leash.
+ * - **Chase.** Straight at the target at the row's speed (slowed by _Hamstring cut_); within
+ *   `slot.near` m each foe takes its slot, `slot.inside` m short of its reach, the group's slots
+ *   side by side round the target from where the group came, and faces the target there. The
+ *   blow is the combat rules' auto-attack: its wind-up is the telegraph, and for as long as it
+ *   lasts the foe has planted its feet and neither follows nor turns, so a step back out of its
+ *   reach and the meter of slack leaves the blow (D-716).
+ * - **Held** (the wolves' rule, no routing until WP-2.123). A chasing foe that the ground
+ *   refuses and that has not closed in for 1.5 s backs off to 5 m and circles there, tries again
+ *   every 4 s or when the target moves 2 m, and once its group has been held for 20 s in all the
+ *   group goes home. A foe whose target the combat rules drop (out of sight for 5 s) keeps to it
+ *   within the night's aggro range.
+ * - **Flee** (where the row's `flee.below` is over 0). Under that share of its health a foe
+ *   drops its target and runs `flee.far` m past its home, away from the target, once a blow it
+ *   has begun is over; after `flee.for` s it comes back if its group still fights, else it goes
+ *   home. It flees once in a fight.
+ * - **Return.** A foe `leash` m from where its group's chase began, a target fallen, or a group
+ *   held too long: the group's fighting foes go home at the row's `speed.back`, each to its own
+ *   place there, ignoring the player, and stand there with full health, resting again; they
+ *   look for the player again after `rest.calm` s.
+ * - **Dead.** The combat rules' death: the foe stops, and after `gone` s (its fall and fade, the
+ *   view's) it leaves the fight (`Combat.remove`), which clears it as anyone's target.
+ *
+ * **The kinds.** The rövare is the base machine as it is, on the bodies of all five peoples, told
+ * apart by their rows alone: the människa in twos and threes; the dvärg in mail, long to fell and
+ * never fleeing; the alv fast, light and soon in flight and back; the vätte weak, four or five to
+ * a band and all round its target; and the troll alone, never fleeing and slow to turn (3 rad/s:
+ * it begins no blow at a player who steps behind it until it has come round, but it keeps up with
+ * one who circles it). A group is of one people. What another kind adds is an overlay
+ * (`FoeOverlay`), registered in `overlays.ts`: hooks before each step, at a sighting, at a blow,
+ * at the flight and at every change of state, over the methods of `Foes` marked as the
+ * overlays'. The bärsärk bites its shield, rages and is spent (`berserk.ts`); the draug lies
+ * dormant in its ruin, rises, and walks by night (`draug.ts`); the bjära roams, flees, watches
+ * and bites when cornered (`bjara.ts`).
+ *
+ * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
+ * 1/60 s, and hands them the combat events it drains (`observe`); it reads each foe's pose
+ * between its last two steps (`alpha`) and drains the foes' own events (`drain`). Decisions
+ * draw from `rng(seed, "nornir-foes").fork(String(attempt))`, forked per group and foe, and
+ * nothing reads `Math.random`, so a fight replays from its seed, attempt and inputs.
+ */
+import { rng, Vec3d } from '@nickelm/wanderglobe/core';
+import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
+import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
+import { bodyCapsule } from '../character/appearance';
+import type { Appearance } from '../character/appearance';
+import { CharacterController, CHARACTER_TUNING } from '../character/controller';
+import type { CharacterGround, CharacterTuning } from '../character/controller';
+import { peopleById } from '../character/peoples';
+import type { People } from '../character/peoples';
+import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
+import type { FoeEvent, FoeMood, FoeState } from './events';
+import { foeKind, kindLabel } from './kinds';
+import type { FoeKind, FoeKindId } from './kinds';
+import { foeAppearance } from './looks';
+import { FOES, foeVariant } from './numbers';
+import type { FoeNumbers, FoeVariant } from './numbers';
+import { FOE_OVERLAYS } from './overlays';
+import { drive, offset, toward, towardDir, turnTo } from './steer';
+import type { Offset } from './steer';
+
+/** What a resting foe does: stands at its place, or patrols round the group's home. */
+export type FoeActivity = 'stand' | 'patrol';
+
+/**
+ * A kind's own rules over the base machine. Every hook is optional; a kind without an overlay
+ * (the rövare) is the base machine as it is. An overlay keeps what it needs per foe in
+ * `Foe.own`, moves the foe through the methods of `Foes` marked as the overlays', and changes
+ * what the base machine reads: `Foe.pace` and the fighter's `dealt`, `taken` and `haste`.
+ */
+export interface FoeOverlay {
+  /**
+   * Once, when the foe stands at its place: its own record (`Foe.own`), and its first state
+   * where that is not rest (the draug's `dormant`).
+   */
+  spawned?(foe: Foe, foes: Foes): void;
+  /**
+   * Each step of a living foe, before the base machine. True when the overlay has done the step
+   * itself: it has then moved the body (`Foes.drive`, `Foes.halt`), and the base machine does
+   * nothing. False leaves the step to the base machine. A state the base machine does not know
+   * (`dormant`, `rise`, `watch`, `cornered`) is the overlay's to step.
+   */
+  step?(foe: Foe, dt: number, foes: Foes): boolean;
+  /**
+   * A resting foe has seen the player-side fighter `target` within its aggro range. True when
+   * the overlay has answered by a change of state (the bjära runs); else the base machine
+   * answers: the foe takes it as its target and shouts. Either way the body stands this step:
+   * the hook does not move it.
+   */
+  sighted?(foe: Foe, target: string, foes: Foes): boolean;
+  /**
+   * A living player-side fighter `by` struck the foe (`how` is `hit`), slowed it (`slow`), or
+   * began a blow at it (`windup`), in whatever state it is; a blow that felled it comes too
+   * (its fighter is dead by then). True when the overlay has answered; else the base machine
+   * answers: a resting foe turns on it.
+   */
+  struck?(foe: Foe, by: string, foes: Foes, how: 'hit' | 'slow' | 'windup'): boolean;
+  /** Whether the foe may flee now, where its row lets it flee at all; true when left out. */
+  flees?(foe: Foe, foes: Foes): boolean;
+  /** After every change of state, the base machine's too: what the kind keeps with it. */
+  changed?(foe: Foe, from: FoeState, foes: Foes): void;
+}
+
+export interface FoesOptions {
+  combat: Combat;
+  /** The ground the foes' bodies stand on (`BodyGround`, with the water's level). */
+  ground: CharacterGround;
+  /** The planet's radius (m). */
+  radius: number;
+  seed: WorldSeed;
+  /** The attempt the decisions are forked for (D-710). */
+  attempt: number;
+  /** The table to run on; `FOES` by default. */
+  numbers?: typeof FOES;
+  /** The kinds' overlays; `FOE_OVERLAYS` by default. */
+  overlays?: Partial<Record<FoeKindId, FoeOverlay>>;
+  /** What stands on the ground: an `ObstacleField` keeps its records round every foe. */
+  obstacles?: FoeObstacles | null;
+}
+
+/** The obstacles the foes' bodies meet, told which bodies to keep them round. */
+export interface FoeObstacles extends BodyObstacles {
+  follow?(body: KinematicBody): void;
+  unfollow?(body: KinematicBody): void;
+}
+
+/** What a group is spawned with besides its kind and place. */
+export interface SpawnOptions {
+  /** How many, within the row's `group.min` and `group.max`; the row's `group.usual` if left out. */
+  count?: number;
+  /** The people of their bodies, one of the kind's; its usual one if left out. */
+  people?: string;
+  /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
+  ruin?: number;
+}
+
+/** A group: its home, its foes, and the fight it is in. */
+export class FoeGroup {
+  readonly foes: Foe[] = [];
+  /** The fighter the group hunts, null at rest. */
+  target: string | null = null;
+  /** Where the chase began (unit direction), for the leash; null at rest. */
+  chaseStart: Vec3d | null = null;
+  /** The bearing from the target toward the group when the chase began (rad from north). */
+  slotBase = 0;
+  /** Seconds some foe of the group has been held in this chase. */
+  heldTotal = 0;
+
+  constructor(
+    /** 0, 1, 2, … in the order spawned. */
+    readonly id: number,
+    readonly kind: FoeKind,
+    /** The people of its bodies; null for a body that is no people's. */
+    readonly people: People | null,
+    /** The group's place (unit direction): a camp, a ruin, a field. */
+    readonly home: Vec3d,
+    readonly size: number,
+    /** The radius (m) round the home that is its ruin, null for none. */
+    readonly ruin: number | null,
+    readonly rolls: Rng,
+  ) {}
+
+  /** Whether any of its foes is fighting (`Foe.fighting`). */
+  get fighting(): boolean {
+    for (const f of this.foes) if (f.fighting) return true;
+    return false;
+  }
+}
+
+/** One foe: its body, its fighter and its state. */
+export class Foe {
+  readonly controller: CharacterController;
+  state: FoeState = 'rest';
+  mood: FoeMood = 'calm';
+  activity: FoeActivity;
+  /** The rules' clock when the state and the mood began (s). */
+  since = 0;
+  moodSince = 0;
+  /** When it joined its group's fight (s); -Infinity out of one. */
+  foughtSince = -Infinity;
+  /**
+   * The share of its row's speeds it moves at in a fight: 1, or what its kind's overlay sets (a
+   * rage's 1.25, the spent's 0.6).
+   */
+  pace = 1;
+  /** Its kind's overlay's own record of it; the base machine never reads it. */
+  own: unknown = null;
+  /** Its own place by the group's home (unit direction), where it was put: it comes back to it. */
+  readonly post = new Vec3d(0, 0, 1);
+  /** The pose of the step before the last, for drawing between the two. */
+  readonly prevSpot = new Vec3d(0, 0, 1);
+  prevHeight = 0;
+  prevHeading = 0;
+  /** The rules' clock at its death (s); the foe leaves the fight `gone` s later. */
+  diedAt = -Infinity;
+  removed = false;
+  // Rest.
+  readonly goal = new Vec3d(0, 0, 1);
+  hasGoal = false;
+  pauseUntil = 0;
+  // Chase and held.
+  bestDist = Infinity;
+  bestAt = 0;
+  blockedAt = -Infinity;
+  readonly heldAnchor = new Vec3d();
+  circleDir = 1;
+  retryAt = 0;
+  // Flee.
+  fleeSince = 0;
+  readonly fleeGoal = new Vec3d(0, 0, 1);
+  /** Whether it has fled in this fight: it flees once. */
+  fled = false;
+  /** Until when its blow's wind-up lasts (the combat rules' clock, s): it stands meanwhile. */
+  swingUntil = -Infinity;
+  /** When it next looks for a player (s). */
+  lookAt = 0;
+
+  constructor(
+    /** The fighter's id, `foe-<group>-<n>`. */
+    readonly id: string,
+    readonly group: FoeGroup,
+    readonly index: number,
+    /** Its row of the table, and the row's numbers. */
+    readonly variant: FoeVariant,
+    readonly n: FoeNumbers,
+    /** Its looks, for the page's figure; null for a body that is no people's. */
+    readonly appearance: Appearance | null,
+    /** The capsule the combat rules measure (m). */
+    readonly capsule: { radius: number; height: number },
+    readonly fighter: Fighter,
+    /** The body's own fastest speed (m/s): what its input is a share of. */
+    readonly top: number,
+    /** Its own stream; `rolls.fork('outfit')` is its outfit's (`foeOutfit`). */
+    readonly rolls: Rng,
+    ground: CharacterGround,
+    radius: number,
+    tuning: CharacterTuning,
+  ) {
+    this.controller = new CharacterController(radius, ground);
+    this.controller.tuning = tuning;
+    // No swimming: no column whose water stands deeper than a wade over its floor.
+    const wade = n.body.wade;
+    this.controller.gate = (to, floor) => {
+      const level = ground.waterLevel?.(to) ?? null;
+      return level === null || level - floor <= wade;
+    };
+    this.activity = index === 0 ? 'stand' : 'patrol';
+  }
+
+  get kind(): FoeKind {
+    return this.group.kind;
+  }
+
+  get people(): People | null {
+    return this.group.people;
+  }
+
+  get alive(): boolean {
+    return this.state !== 'dead';
+  }
+
+  /** In its group's fight: shouting, chasing or held, or in a kind's own fighting state. */
+  get fighting(): boolean {
+    const s = this.state;
+    return s === 'alert' || s === 'chase' || s === 'held' || s === 'rise' || s === 'cornered';
+  }
+
+  /** Horizontal speed (m/s) and distance walked (m), for the gait. */
+  get speed(): number {
+    return this.controller.speed;
+  }
+
+  get walked(): number {
+    return this.controller.walked;
+  }
+}
+
+// Scratch, so a step allocates no vectors.
+const d = new Vec3d();
+const feet = new Vec3d();
+
+/** The body's tuning from a row and a capsule: the player's own rules, without jump or swim. */
+function bodyTuning(n: FoeNumbers, radius: number, height: number, top: number): CharacterTuning {
+  return {
+    ...CHARACTER_TUNING,
+    walk: n.speed.walk,
+    run: top,
+    backpedal: 1,
+    accel: n.accel,
+    turnRate: n.turnRate,
+    maxSlope: Math.tan(n.body.climb) + 1e-5,
+    slopeProbe: n.body.probe,
+    maxStand: Infinity,
+    footprint: n.body.footprint,
+    stepHeight: n.body.step,
+    stepDown: n.body.stepDown,
+    jumpHeight: 0,
+    bodyHeight: height,
+    radius,
+    // It never swims (the gate), and a move the ground refuses stops: the held rule reads it.
+    swimDepth: Infinity,
+    deflect: false,
+  };
+}
+
+export class Foes {
+  readonly numbers: typeof FOES;
+  readonly combat: Combat;
+  readonly seed: WorldSeed;
+  readonly groups: FoeGroup[] = [];
+  /** After sunset the foes see the player from farther off, and the draug walks. */
+  night = false;
+  /** The rules' clock (s). */
+  time = 0;
+  /**
+   * Until when no resting foe looks for the player (the rules' clock, s): the quiet after a load
+   * (WP-2.130, D-712). A strike on a resting foe still wakes it.
+   */
+  quietUntil = -Infinity;
+  /** The planet's radius (m). */
+  readonly radius: number;
+  private readonly ground: CharacterGround;
+  private readonly obstacles: FoeObstacles | null;
+  private readonly overlays: Partial<Record<FoeKindId, FoeOverlay>>;
+  private readonly rolls: Rng;
+  private acc = 0;
+  private groupCount = 0;
+  private events: FoeEvent[] = [];
+  /** What was spawned since the last clear, for the reset: the fallen groups too. */
+  private placed: { kind: FoeKindId; home: Vec3d; opts: SpawnOptions }[] = [];
+
+  constructor(opts: FoesOptions) {
+    this.numbers = opts.numbers ?? FOES;
+    this.combat = opts.combat;
+    this.seed = opts.seed;
+    this.ground = opts.ground;
+    this.obstacles = opts.obstacles ?? null;
+    this.overlays = opts.overlays ?? FOE_OVERLAYS;
+    this.radius = opts.radius;
+    this.rolls = rng(opts.seed, 'nornir-foes').fork(String(opts.attempt));
+  }
+
+  /** Every foe of every group, the fading dead included. */
+  get all(): Foe[] {
+    return this.groups.flatMap((g) => g.foes);
+  }
+
+  /** How far the time since the last step reaches toward the next (0..1), for drawing. */
+  get alpha(): number {
+    return Math.min(1, this.acc / this.numbers.step);
+  }
+
+  /** The foes' events since the last drain, oldest first. */
+  drain(): FoeEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  /**
+   * A group of `kind` resting round `home` (a unit direction), as fighters of the combat rules,
+   * ids `foe-<group>-<n>`. Throws for a kind whose rules are not these: the varg and the
+   * jättevarg are the wolves', and a body that is no people's needs its kind's overlay.
+   */
+  spawn(kind: FoeKindId, home: Readonly<Vec3d>, opts: SpawnOptions = {}): FoeGroup {
+    const k = foeKind(kind);
+    const overlay = this.overlays[kind];
+    if (k.body === 'wolf') throw new Error(`foes: the ${k.name.singular} is the wolves' to spawn`);
+    if (k.body !== 'humanoid' && !overlay)
+      throw new Error(`foes: the ${k.name.singular} has no rules yet`);
+    const usual = k.peoples?.[0];
+    const peopleId = opts.people ?? usual;
+    if (k.peoples && (peopleId === undefined || !k.peoples.includes(peopleId)))
+      throw new Error(`foes: no ${k.name.singular} of the people ${String(peopleId)}`);
+    const people = k.peoples ? peopleById(peopleId!) : null;
+    if (k.peoples && !people) throw new Error(`foes: no people ${String(peopleId)}`);
+    const variant = foeVariant(kind, people?.id, usual);
+    const n: FoeNumbers = this.numbers.variants[variant];
+    const size = Math.max(
+      n.group.min,
+      Math.min(n.group.max, Math.round(opts.count ?? n.group.usual)),
+    );
+    const id = this.groupCount++;
+    const group = new FoeGroup(
+      id,
+      k,
+      people,
+      home.clone().normalize(),
+      size,
+      opts.ruin ?? null,
+      this.rolls.fork(String(id)),
+    );
+    const top =
+      Math.max(n.speed.chase, n.speed.walk, n.speed.back, n.speed.flee, n.speed.circle) *
+      this.numbers.burst;
+    for (let i = 0; i < size; i++) {
+      const fid = `foe-${id}-${i}`;
+      const r = group.rolls.fork(String(i));
+      const appearance = people ? foeAppearance(k, people, r.fork('looks')) : null;
+      const capsule = appearance && people ? bodyCapsule(appearance, people) : n.capsule;
+      if (!capsule) throw new Error(`foes: no capsule for ${variant}`);
+      const spec: FighterSpec = {
+        id: fid,
+        name: kindLabel(k),
+        side: 'hostile',
+        health: n.health,
+        radius: capsule.radius,
+        height: capsule.height,
+        regen: n.regen,
+        swing: { ...n.swing },
+      };
+      const fighter = this.combat.add(spec);
+      // Nobody of a people is put through a gap a man has to walk round (`playerBody`).
+      const bodyRadius = people
+        ? Math.max(CHARACTER_TUNING.radius, capsule.radius)
+        : capsule.radius;
+      const f = new Foe(
+        fid,
+        group,
+        i,
+        variant,
+        n,
+        appearance,
+        capsule,
+        fighter,
+        top,
+        r,
+        this.ground,
+        this.radius,
+        bodyTuning(n, bodyRadius, capsule.height, top),
+      );
+      // Round the home: a ring, jittered; one alone stands on it.
+      const a = (2 * Math.PI * i) / size + r.range(-0.4, 0.4);
+      const out = capsule.radius * 3 + r.range(0.5, 2);
+      const dist = size === 1 ? 0 : out;
+      const dir = offset(
+        group.home,
+        Math.sin(a) * dist,
+        Math.cos(a) * dist,
+        this.radius,
+        new Vec3d(),
+      );
+      f.controller.obstacles = this.obstacles;
+      this.obstacles?.follow?.(f.controller.body);
+      f.controller.place(dir, r.range(-Math.PI, Math.PI));
+      f.controller.body.settle();
+      f.post.copy(f.controller.spot);
+      f.since = f.moodSince = this.time;
+      f.pauseUntil = this.time + r.range(n.rest.pause[0], n.rest.pause[1]);
+      f.lookAt = this.time + (i * n.aggro.every) / size;
+      this.keep(f);
+      this.pose(f);
+      group.foes.push(f);
+      this.emit({
+        type: 'spawn',
+        time: this.time,
+        id: fid,
+        group: id,
+        kind,
+        people: people?.id ?? null,
+      });
+      overlay?.spawned?.(f, this);
+    }
+    this.groups.push(group);
+    this.placed.push({
+      kind,
+      home: group.home.clone(),
+      opts: { count: size, people: people?.id, ruin: opts.ruin },
+    });
+    return group;
+  }
+
+  /** Takes every foe out of the fight and the scene. */
+  clear(): void {
+    for (const g of this.groups) for (const f of g.foes) this.remove(f);
+    this.groups.length = 0;
+    this.placed = [];
+  }
+
+  /**
+   * Takes the groups of `kind` out of the fight and the scene, and the fallen ones out of the
+   * reset: of `people`'s bodies where one is named, of the kind's usual people otherwise (the
+   * page puts a kind's group anew and leaves the others as they are).
+   */
+  dismiss(kind: FoeKindId, people?: string): void {
+    const of = people ?? foeKind(kind).peoples?.[0];
+    for (let i = this.groups.length - 1; i >= 0; i--) {
+      const g = this.groups[i];
+      if (g.kind.id !== kind || (g.people?.id ?? undefined) !== of) continue;
+      for (const f of g.foes) this.remove(f);
+      this.groups.splice(i, 1);
+    }
+    this.placed = this.placed.filter((p) => p.kind !== kind || p.opts.people !== of);
+  }
+
+  /**
+   * Every group spawned since the last clear again at its home, resting at full strength, those
+   * that fell to the last foe too (the page's reset).
+   */
+  reset(): void {
+    const placed = this.placed;
+    this.clear();
+    for (const p of placed) this.spawn(p.kind, p.home, p.opts);
+  }
+
+  /** No resting foe looks for the player for `seconds` from now (the quiet after a load). */
+  quiet(seconds: number): void {
+    this.quietUntil = this.time + Math.max(0, seconds);
+  }
+
+  /** Seconds of quiet left (0 when the foes look again). */
+  get quietLeft(): number {
+    return Math.max(0, this.quietUntil - this.time);
+  }
+
+  /** How many foes hunt `player`: in their group's fight, the group's target it (the save rule). */
+  hunting(player: string): number {
+    let n = 0;
+    for (const g of this.groups)
+      if (g.target === player) for (const f of g.foes) if (!f.removed && f.fighting) n++;
+    return n;
+  }
+
+  /**
+   * Reads the combat events the host drained: a foe whose blow is announced plants its feet for
+   * the wind-up, and a resting foe struck by a player turns on it.
+   */
+  observe(events: readonly CombatEvent[]): void {
+    for (const e of events) {
+      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
+      if (e.type === 'windup') {
+        const own = this.find(e.id);
+        if (own) own.swingUntil = e.time + e.duration;
+      }
+      const f = this.find(e.target);
+      if (!f || !f.alive) continue;
+      const by = this.combat.fighters.get(e.id);
+      if (!by || by.spec.side !== 'player' || by.dead) continue;
+      if (this.overlays[f.kind.id]?.struck?.(f, by.id, this, e.type)) continue;
+      if (f.state === 'rest') this.engage(f, by.id);
+    }
+  }
+
+  /** Runs the rules for `dt` seconds, in fixed steps. */
+  step(dt: number): void {
+    const h = this.numbers.step;
+    this.acc += Math.max(0, Math.min(dt, h * 8));
+    while (this.acc >= h - 1e-9) {
+      this.acc -= h;
+      this.tick(h);
+    }
+    if (this.acc < 0) this.acc = 0;
+  }
+
+  /** The foe with `id`, if it is still in the fight. */
+  find(id: string): Foe | undefined {
+    for (const g of this.groups) for (const f of g.foes) if (f.id === id && !f.removed) return f;
+    return undefined;
+  }
+
+  // --- One step -----------------------------------------------------------------------------
+
+  private tick(dt: number): void {
+    this.time += dt;
+    const now = this.time;
+    for (const group of this.groups) {
+      const overlay = this.overlays[group.kind.id];
+      let held = false;
+      for (const f of group.foes) {
+        this.keep(f);
+        if (f.removed) continue;
+        if (f.state !== 'dead' && f.fighter.dead) {
+          f.diedAt = now;
+          this.setState(f, 'dead');
+        }
+        if (f.state === 'dead') {
+          this.halt(f, dt);
+          if (now - f.diedAt >= f.n.gone) this.remove(f);
+        } else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
+        if (f.state === 'held') held = true;
+        if (!f.removed) this.pose(f);
+      }
+      if (held) group.heldTotal += dt;
+      // The leash, a fallen target and a group held too long take the group home.
+      if (group.target !== null) {
+        const t = this.combat.fighters.get(group.target);
+        let home = !t || t.dead;
+        for (const f of group.foes) {
+          if (home) break;
+          if (!f.fighting) continue;
+          if (group.heldTotal >= f.n.held.giveUp) home = true;
+          else if (group.chaseStart && this.flat(f, group.chaseStart) > f.n.leash) home = true;
+        }
+        if (home) this.goHome(group);
+        else if (!group.fighting && !group.foes.some((f) => f.state === 'flee')) {
+          group.target = null;
+          group.chaseStart = null;
+        }
+      }
+    }
+    // Groups whose foes have all left.
+    for (let i = this.groups.length - 1; i >= 0; i--)
+      if (this.groups[i].foes.every((f) => f.removed)) this.groups.splice(i, 1);
+  }
+
+  /** The base machine's step of a living foe. */
+  private base(f: Foe, dt: number): void {
+    switch (f.state) {
+      case 'rest':
+        this.rest(f, dt);
+        break;
+      case 'alert':
+        this.alert(f, dt);
+        break;
+      case 'chase':
+        this.chase(f, dt);
+        break;
+      case 'held':
+        this.held(f, dt);
+        break;
+      case 'flee':
+        this.flee(f, dt);
+        break;
+      case 'return':
+        this.goBack(f, dt);
+        break;
+      default:
+        // A kind's own state that its overlay left to the base machine: it stands.
+        this.halt(f, dt);
+    }
+  }
+
+  private rest(f: Foe, dt: number): void {
+    const n = f.n;
+    const now = this.time;
+    const seen = this.sees(f);
+    if (seen) {
+      if (!this.overlays[f.kind.id]?.sighted?.(f, seen, this)) this.engage(f, seen);
+      // Whatever the answer, the body stands this step.
+      this.halt(f, dt);
+      return;
+    }
+    if (f.activity === 'stand' || now < f.pauseUntil) {
+      this.halt(f, dt);
+      return;
+    }
+    if (!f.hasGoal) {
+      const a = f.rolls.range(0, 2 * Math.PI);
+      const r = n.group.home * Math.sqrt(f.rolls.nextFloat());
+      offset(f.group.home, Math.sin(a) * r, Math.cos(a) * r, this.radius, f.goal);
+      f.hasGoal = true;
+    }
+    const { e, nn, dist } = this.towardDir(f, f.goal);
+    const blocked = f.controller.last.blocked !== null && f.speed < 0.05 && now - f.since > 0.5;
+    if (dist < n.rest.arrive || blocked) {
+      f.hasGoal = false;
+      f.pauseUntil = now + f.rolls.range(n.rest.pause[0], n.rest.pause[1]);
+      this.halt(f, dt);
+      return;
+    }
+    this.drive(f, e / dist, nn / dist, Math.min(n.speed.walk, dist * 2), dt);
+  }
+
+  private alert(f: Foe, dt: number): void {
+    const t = this.targetOf(f);
+    if (t) this.face(f, t);
+    this.halt(f, dt);
+    if (this.time - f.since >= f.n.shout) this.startChase(f);
+  }
+
+  private chase(f: Foe, dt: number): void {
+    const n = f.n;
+    const now = this.time;
+    const t = this.targetOf(f);
+    if (!t) return this.lostTarget(f);
+    if (this.planted(f)) {
+      // Its blow is under way: it stands as it stood when the blow began, however hurt it is.
+      f.bestAt = now;
+      this.halt(f, dt);
+      return;
+    }
+    if (this.wouldFlee(f)) return this.startFlee(f);
+    const { e, nn, dist } = this.toward(f, t.feet);
+    const reach = this.combat.distance(f.fighter, t) <= n.swing.reach;
+    if (reach || dist < f.bestDist - n.held.progress) {
+      f.bestDist = dist;
+      f.bestAt = now;
+    }
+    if (reach) f.group.heldTotal = 0;
+    if (f.controller.last.blocked !== null) f.blockedAt = now;
+    if (!reach && now - f.bestAt > n.held.after && now - f.blockedAt < 0.5) {
+      this.setState(f, 'held');
+      f.heldAnchor.copy(t.feet);
+      f.circleDir = f.index % 2 === 0 ? 1 : -1;
+      f.retryAt = now + n.held.retry;
+      return;
+    }
+    const pace = f.pace * f.fighter.speedFactor(this.combat.time);
+    if (dist > n.slot.near) {
+      this.drive(f, e / dist, nn / dist, n.speed.chase * pace, dt);
+      return;
+    }
+    // Close by, each foe to its own slot: side by side round the target from where they came.
+    let k = 0;
+    let engaged = 0;
+    for (const o of f.group.foes) {
+      if (!o.fighting) continue;
+      if (o === f) k = engaged;
+      engaged++;
+    }
+    const spacing = Math.min(n.slot.spacing, (2 * Math.PI) / Math.max(1, engaged));
+    const a = f.group.slotBase + (k - (engaged - 1) / 2) * spacing;
+    const ring =
+      t.spec.radius + f.fighter.spec.radius + Math.max(0.1, n.swing.reach - n.slot.inside);
+    const se = e + Math.sin(a) * ring;
+    const sn = nn + Math.cos(a) * ring;
+    const sd = Math.hypot(se, sn);
+    if (sd < n.slot.hold) {
+      this.face(f, t);
+      this.halt(f, dt);
+      return;
+    }
+    // Round the target rather than through it: aim off the near side when the slot is behind.
+    let de = se / sd;
+    let dn = sn / sd;
+    if (dist > 0.1 && (se * e + sn * nn) / (sd * dist) > 0.2 && dist < ring * 2) {
+      const side = e * sn - nn * se > 0 ? 1 : -1;
+      de = (de - (side * nn) / dist) / 1.5;
+      dn = (dn + (side * e) / dist) / 1.5;
+      const l = Math.hypot(de, dn) || 1;
+      de /= l;
+      dn /= l;
+    }
+    const speed = Math.min(n.speed.chase, Math.max(1.5, sd * 4)) * pace;
+    // Close by, the body turns to the target as the feet settle.
+    const near = sd < 0.8 || reach;
+    if (near) this.face(f, t);
+    this.drive(f, de, dn, speed, dt, near);
+  }
+
+  private held(f: Foe, dt: number): void {
+    const n = f.n;
+    const now = this.time;
+    const t = this.targetOf(f);
+    if (!t) return this.lostTarget(f);
+    if (this.wouldFlee(f)) return this.startFlee(f);
+    d.copy(t.feet).sub(f.heldAnchor);
+    if (now >= f.retryAt || d.length() > n.held.moved) {
+      this.startChase(f);
+      return;
+    }
+    const { e, nn, dist } = this.toward(f, t.feet);
+    if (dist < 1e-3) return this.halt(f, dt);
+    const moving = f.controller.input.forward > 0;
+    if (moving && f.controller.last.blocked !== null && f.speed < 0.5 && now >= f.pauseUntil) {
+      // The ground refuses the circle here: turn back, after a moment's wait.
+      f.circleDir = -f.circleDir;
+      f.pauseUntil = now + 0.6;
+    }
+    if (now < f.pauseUntil) {
+      this.face(f, t);
+      this.halt(f, dt);
+      return;
+    }
+    // Back off to the standoff and circle round the target there.
+    const ue = e / dist;
+    const un = nn / dist;
+    const radial = Math.max(-1, Math.min(1, (dist - n.held.standoff) * 0.8));
+    const te = un * f.circleDir;
+    const tn = -ue * f.circleDir;
+    const ve = ue * radial + te * 0.7;
+    const vn = un * radial + tn * 0.7;
+    const l = Math.hypot(ve, vn) || 1;
+    const pace = f.pace * f.fighter.speedFactor(this.combat.time);
+    this.drive(f, ve / l, vn / l, n.speed.circle * Math.min(1, l) * pace, dt);
+  }
+
+  private flee(f: Foe, dt: number): void {
+    const n = f.n;
+    const now = this.time;
+    if (now - f.fleeSince >= n.flee.for) {
+      const group = f.group;
+      const t = group.target === null ? null : this.combat.fighters.get(group.target);
+      if (group.fighting && t && !t.dead) {
+        this.combat.engage(f.id, t.id);
+        this.startChase(f);
+      } else this.startReturn(f);
+      return;
+    }
+    const { e, nn, dist } = this.towardDir(f, f.fleeGoal);
+    if (dist < 1.5) return this.halt(f, dt);
+    const pace = f.pace * f.fighter.speedFactor(this.combat.time);
+    this.drive(f, e / dist, nn / dist, n.speed.flee * pace, dt);
+  }
+
+  private goBack(f: Foe, dt: number): void {
+    const n = f.n;
+    // Each to its own place by the home, so a group does not come to stand on one spot.
+    const { e, nn, dist } = this.towardDir(f, f.post);
+    const blocked = f.controller.last.blocked !== null && f.speed < 0.05 && this.time - f.since > 1;
+    if (dist < n.rest.arrive * 4 || blocked) {
+      // Home: full health, resting again.
+      f.fighter.health = f.fighter.spec.health;
+      f.hasGoal = false;
+      f.pauseUntil = this.time + f.rolls.range(n.rest.pause[0], n.rest.pause[1]);
+      // Calm a while before it looks for the player again, so a give-up is one.
+      f.lookAt = this.time + n.rest.calm;
+      this.halt(f, dt);
+      this.setState(f, 'rest');
+      return;
+    }
+    this.drive(f, e / dist, nn / dist, Math.min(n.speed.back, dist * 2), dt);
+  }
+
+  /** Whether the base machine sends the foe fleeing now: its row, its health and its overlay. */
+  private wouldFlee(f: Foe): boolean {
+    const below = f.n.flee.below;
+    if (below <= 0 || f.fled || f.fighter.health > below * f.fighter.spec.health) return false;
+    return this.overlays[f.kind.id]?.flees?.(f, this) ?? true;
+  }
+
+  /**
+   * The combat rules dropped the foe's target (out of sight for 5 s): within the night's aggro
+   * range it keeps to it (it knows where the player went), else it goes home.
+   */
+  private lostTarget(f: Foe): void {
+    const t = f.group.target === null ? null : this.combat.fighters.get(f.group.target);
+    if (t && !t.dead && t.feet.distanceTo(f.fighter.feet) <= f.n.aggro.night) {
+      this.combat.engage(f.id, t.id);
+      return;
+    }
+    this.startReturn(f);
+  }
+
+  private remove(f: Foe): void {
+    if (f.removed) return;
+    f.removed = true;
+    this.obstacles?.unfollow?.(f.controller.body);
+    this.combat.remove(f.id);
+    this.emit({ type: 'gone', time: this.time, id: f.id });
+  }
+
+  private keep(f: Foe): void {
+    f.prevSpot.copy(f.controller.spot);
+    f.prevHeight = f.controller.height;
+    f.prevHeading = f.controller.heading;
+  }
+
+  /** Puts the foe's fighter where its body stands. */
+  private pose(f: Foe): void {
+    feet.copy(f.controller.spot).scale(this.radius + f.controller.height);
+    this.combat.pose(f.id, feet, f.controller.heading);
+  }
+
+  // --- The overlays' ------------------------------------------------------------------------
+  // What a kind's overlay moves a foe with; the base machine uses the same.
+
+  /** Sets the foe's state, tells the host and the kind's overlay (`changed`). */
+  setState(f: Foe, state: FoeState): void {
+    if (f.state === state) return;
+    const from = f.state;
+    f.state = state;
+    f.since = this.time;
+    if (state === 'rest') {
+      // The fight is over for it.
+      f.foughtSince = -Infinity;
+      f.fled = false;
+    }
+    this.emit({ type: 'state', time: this.time, id: f.id, state, from });
+    this.overlays[f.kind.id]?.changed?.(f, from, this);
+  }
+
+  /** Sets the foe's mood and tells the host. */
+  setMood(f: Foe, mood: FoeMood): void {
+    if (f.mood === mood) return;
+    const from = f.mood;
+    f.mood = mood;
+    f.moodSince = this.time;
+    this.emit({ type: 'mood', time: this.time, id: f.id, mood, from });
+  }
+
+  /** Tells the host of something coming `duration` s ahead: the shield bite, the rise. */
+  telegraph(f: Foe, what: 'bite' | 'rise', duration: number): void {
+    this.emit({ type: 'telegraph', time: this.time, id: f.id, what, duration });
+  }
+
+  /**
+   * The foe's look for a player, every `aggro.every` s: the nearest living player-side fighter
+   * it sees within `range` m (the row's aggro range by day or night if left out), or null; null
+   * too between looks and in the quiet after a load.
+   */
+  sees(f: Foe, range = this.night ? f.n.aggro.night : f.n.aggro.day): string | null {
+    const now = this.time;
+    if (now < f.lookAt || now < this.quietUntil) return null;
+    f.lookAt = now + f.n.aggro.every;
+    return this.spot(f, range);
+  }
+
+  /** The nearest living player-side fighter the foe sees within `range` m, or null. */
+  spot(f: Foe, range: number): string | null {
+    let best: string | null = null;
+    let bestDist = Infinity;
+    for (const o of this.combat.fighters.values()) {
+      if (o.spec.side !== 'player' || o.dead) continue;
+      const dist = o.feet.distanceTo(f.fighter.feet);
+      if (dist > range || dist >= bestDist) continue;
+      if (!this.combat.sight(f.fighter, o)) continue;
+      best = o.id;
+      bestDist = dist;
+    }
+    return best;
+  }
+
+  /** Whether the foe's blow is under way: from its wind-up's announcement until it lands. */
+  planted(f: Foe): boolean {
+    return this.combat.time < f.swingUntil - 1e-9;
+  }
+
+  /** The foe's target in the fight, alive, or null. */
+  targetOf(f: Foe): Fighter | null {
+    const id = f.fighter.target;
+    if (id === null) return null;
+    const t = this.combat.fighters.get(id);
+    return t && !t.dead ? t : null;
+  }
+
+  /**
+   * Opens the group's fight at `f`, where the group is in none: `target` is the group's, the
+   * chase's start for the leash is where `f` stands, and the slots start from its side. True
+   * when the fight was opened here; false where the group fights already (its target stays).
+   * It changes no foe's state: a kind's overlay opens the fight for a state of its own (the
+   * draug's `rise`, the bjära's `cornered`), `engage` for the base machine's.
+   */
+  open(f: Foe, target: string): boolean {
+    const group = f.group;
+    if (group.target !== null && group.fighting) return false;
+    const t = this.combat.get(target);
+    group.target = target;
+    group.chaseStart = f.controller.spot.clone();
+    group.heldTotal = 0;
+    // The slots start from the side the group comes from.
+    const { e, nn } = this.toward(f, t.feet);
+    group.slotBase = Math.atan2(-e, -nn);
+    return true;
+  }
+
+  /**
+   * The group's fight is over without a way home (a bjära runs): no target, no chase start. The
+   * foes' states are the caller's.
+   */
+  close(group: FoeGroup): void {
+    group.target = null;
+    group.chaseStart = null;
+    group.heldTotal = 0;
+  }
+
+  /**
+   * `f` takes `target`. Where its group is not in a fight yet, the fight begins here: `f` shouts
+   * (`alert`), and the group's resting foes within the assist join the chase at once. Where the
+   * group fights already, `f` joins the chase. With `shout` false the fight begins without the
+   * shout (a draug has risen already): `f` chases at once.
+   */
+  engage(f: Foe, target: string, shout = true): void {
+    const group = f.group;
+    const first = this.open(f, target);
+    this.combat.engage(f.id, group.target ?? target);
+    if (!first) return this.startChase(f);
+    f.foughtSince = this.time;
+    if (shout) {
+      // It shouts before it strikes: no blow of its own begins while the shout lasts.
+      f.fighter.swingAt = Math.max(f.fighter.swingAt, this.combat.time + f.n.shout);
+      this.setState(f, 'alert');
+      this.emit({ type: 'shout', time: this.time, id: f.id, target });
+    } else this.startChase(f);
+    for (const o of group.foes) {
+      if (o === f || o.state !== 'rest') continue;
+      if (this.flat(o, f.controller.spot) > f.n.group.assist) continue;
+      this.startChase(o);
+    }
+  }
+
+  /** `f` chases its group's target from now. */
+  startChase(f: Foe): void {
+    f.bestDist = Infinity;
+    f.bestAt = this.time;
+    f.blockedAt = -Infinity;
+    f.pauseUntil = 0;
+    if (f.foughtSince === -Infinity) f.foughtSince = this.time;
+    if (f.group.target !== null && f.fighter.target !== f.group.target)
+      this.combat.engage(f.id, f.group.target);
+    this.setState(f, 'chase');
+  }
+
+  /**
+   * `f` drops its target and runs: `flee.far` m past its home, away from the target, or away
+   * from it where the target stands on the home.
+   */
+  startFlee(f: Foe): void {
+    const t = this.targetOf(f);
+    const home = this.towardDir(f, f.group.home);
+    let ue = 0;
+    let un = 0;
+    if (t) {
+      const from = this.toward(f, t.feet);
+      ue = home.e - from.e;
+      un = home.nn - from.nn;
+      if (Math.hypot(ue, un) < 1) {
+        ue = -from.e;
+        un = -from.nn;
+      }
+    }
+    const l = Math.hypot(ue, un);
+    if (l < 1e-3) {
+      // No telling where from: the way it is not facing.
+      ue = -Math.sin(f.controller.heading);
+      un = -Math.cos(f.controller.heading);
+    } else {
+      ue /= l;
+      un /= l;
+    }
+    offset(f.group.home, ue * f.n.flee.far, un * f.n.flee.far, this.radius, f.fleeGoal);
+    this.combat.engage(f.id, null);
+    f.fleeSince = this.time;
+    f.fled = true;
+    this.setState(f, 'flee');
+  }
+
+  /** `f` drops its target and goes home. */
+  startReturn(f: Foe): void {
+    this.combat.engage(f.id, null);
+    this.setState(f, 'return');
+  }
+
+  /** The group's fighting and fleeing foes go home; the fight is over for it. */
+  goHome(group: FoeGroup): void {
+    for (const f of group.foes) if (f.fighting || f.state === 'flee') this.startReturn(f);
+    this.close(group);
+  }
+
+  /** Turns the foe to face `t`, as fast as it turns. */
+  face(f: Foe, t: Fighter): void {
+    const { e, nn, dist } = this.toward(f, t.feet);
+    if (dist > 1e-3) turnTo(f.controller, Math.atan2(e, nn), f.n.turnRate, this.numbers.step);
+  }
+
+  /**
+   * One step of the foe's body: heading toward (`de`, `dn`), east and north, at `speed` m/s;
+   * `keep` leaves the heading as it is (it faces its target and steps sideways into its slot).
+   */
+  drive(f: Foe, de: number, dn: number, speed: number, dt: number, keep = false): void {
+    drive(f.controller, de, dn, speed, f.top, f.n.turnRate, dt, keep);
+  }
+
+  /** One step of the foe's body standing where it is. */
+  halt(f: Foe, dt: number): void {
+    drive(f.controller, 0, 0, 0, f.top, f.n.turnRate, dt);
+  }
+
+  /** The offset from the foe to a planet-centered point: east, north (m) and distance. */
+  toward(f: Foe, p: Readonly<Vec3d>): Offset {
+    return toward(f.controller, p, this.radius);
+  }
+
+  /** The same toward a unit direction on the ground. */
+  towardDir(f: Foe, dir: Readonly<Vec3d>): Offset {
+    return towardDir(f.controller, dir, this.radius);
+  }
+
+  /** The distance over the ground (m) from the foe to a unit direction. */
+  flat(f: Foe, dir: Readonly<Vec3d>): number {
+    return towardDir(f.controller, dir, this.radius).dist;
+  }
+
+  /** Hands the host an event. */
+  emit(e: FoeEvent): void {
+    this.events.push(e);
+  }
+}

@@ -12,6 +12,9 @@
  *   grass's bounce. Lambert shading on flat faces; AgX tone mapping, as the world view's.
  * - **Air.** A sky dome from the midday sky at the horizon to a deeper blue overhead, and fog of
  *   the horizon's color from 80 m to 600 m, so the patch's edge melts into it.
+ * - **Night** (`night`, WP-2.161: the panel's toggle, for the rules that ask whether the sun is
+ *   down). The same scene under a third of the exposure and a cold, weak sun for a moon: enough
+ *   to tell it is night and to see by, no night sky.
  * - **Budgets** (a phone's): about 9,000 triangles drawn (the patch's grid is most of them), one
  *   shadow map of 2048² (1024² on a touch screen), the pixel ratio capped at 2.
  *
@@ -56,6 +59,11 @@ const SUN_ELEVATION = 50 * DEG;
 const SHADOW_HALF = 30;
 const FOG_NEAR = 80;
 const FOG_FAR = 600;
+/** The sun by day, and what stands in for the moon: its color and strength, and the exposure. */
+const DAY = { color: 0xfff1dc, light: 2.6, exposure: 1 };
+const NIGHT = { color: 0xa9bfe6, light: 1.5, exposure: 0.42 };
+/** The page's two lights: the sun's color and strength, and the picture's exposure. */
+export const PROVING_LIGHT = { day: DAY, night: NIGHT } as const;
 
 export interface FigurePose {
   /** Unit direction under the feet and the feet's height above sea level (m). */
@@ -87,7 +95,8 @@ export class ProvingScene {
   /** Drawn with the scene: placed relative to the eye each frame (the training dummies). */
   readonly extras: SceneExtra[] = [];
   private readonly sky: Mesh;
-  readonly sun = new DirectionalLight(0xfff1dc, 2.6);
+  readonly sun = new DirectionalLight(DAY.color, DAY.light);
+  private dark = false;
   private readonly sunDir = new Vec3d();
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();
@@ -199,6 +208,19 @@ export class ProvingScene {
     const hemi = new HemisphereLight(PALETTE.sky, PALETTE.grassDark, 1.1);
     hemi.position.set(o.x, o.y, o.z);
     this.scene.add(hemi);
+  }
+
+  /** Whether the scene is lit as at night. */
+  get night(): boolean {
+    return this.dark;
+  }
+
+  set night(on: boolean) {
+    this.dark = on;
+    const sky = on ? NIGHT : DAY;
+    this.sun.color.setHex(sky.color);
+    this.sun.intensity = sky.light;
+    this.renderer.toneMappingExposure = sky.exposure;
   }
 
   /** The pieces' labels: small dark panels with white text, facing the camera. */

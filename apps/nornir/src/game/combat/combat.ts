@@ -20,6 +20,8 @@
  * - **Wind-ups** (D-716). A blow is announced (`windup`) and lands its wind-up later; a target
  *   that has stepped more than `melee.slack` beyond reach by then is missed (`evaded`), so a
  *   telegraphed lunge can later be sidestepped without changing the rules' shape.
+ * - **Multipliers** (WP-2.161). A fighter's own rules may scale the damage it deals and takes
+ *   and hasten or slow its auto-attack (`Fighter.dealt`, `taken`, `haste`); all are 1 otherwise.
  * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
@@ -107,6 +109,15 @@ export class Fighter {
   heal: { at: number; amount: number; left: number } | null = null;
   /** Since when the target has been out of sight (s); null while it is in sight. */
   unseenSince: number | null = null;
+  /**
+   * What a fighter's own rules lay on its blows for a while (a bärsärk's rage, WP-2.161): the
+   * damage it deals and the damage it takes are multiplied by `dealt` and `taken`, and its
+   * auto-attack's interval is divided by `haste`. All 1 unless its rules say otherwise, and 1
+   * again when it is revived.
+   */
+  dealt = 1;
+  taken = 1;
+  haste = 1;
 
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
@@ -394,6 +405,7 @@ export class Combat {
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
+    f.dealt = f.taken = f.haste = 1;
     this.emit({ type: 'revive', time: this.time, id });
   }
 
@@ -451,7 +463,7 @@ export class Combat {
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
-      f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval;
+      f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval / f.haste;
       this.fought(f, to);
       this.windup(f, to, 'auto', s.windup);
     }
@@ -532,7 +544,7 @@ export class Combat {
     const [lo, hi] = this.swingOf(from).damage;
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
     if (ability === 'strike') amount *= this.n.abilities.strike.damage;
-    amount = Math.round(amount);
+    amount = Math.round(amount * from.dealt * to.taken);
     this.damage(to, amount, from.id, ability);
   }
 

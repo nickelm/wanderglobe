@@ -3,7 +3,8 @@
  * ground's dummies: Tab's order and cone, a click and Escape, the facing and reach refusals with
  * their reasons, the auto-attack's timer, the global cooldown and vigor, each ability, health
  * back out of combat, death and rising again, a wind-up a target steps out of, the rolls'
- * determinism for a seed and attempt, and the time to kill a dummy per mix of abilities.
+ * determinism for a seed and attempt, a fighter's own multipliers on its blows (WP-2.161), and
+ * the time to kill a dummy per mix of abilities.
  */
 import { describe, expect, it } from 'vitest';
 import { Combat, COMBAT } from '../src/game/combat';
@@ -433,6 +434,95 @@ describe('combat: wind-ups and rolls', () => {
       ev.filter((e) => e.type === 'hit').map((e) => (e as { amount: number }).amount);
     expect(amounts(fight(2))).not.toEqual(amounts(one));
     expect(one.filter((e) => e.type === 'death').length).toBeGreaterThan(3);
+  });
+});
+
+describe("combat: a fighter's own multipliers", () => {
+  /** The player facing a hostile with a fixed blow of 11 every 2 s, a meter apart. */
+  const duel = () => {
+    const combat = new Combat({ seed: SEED, attempt: 1 });
+    combat.add(combat.playerSpec());
+    const foe = combat.add({
+      id: 'foe',
+      name: 'Foe',
+      side: 'hostile',
+      health: 400,
+      radius: 0.35,
+      height: 1.8,
+      regen: 0,
+      swing: { interval: 2, damage: [11, 11], windup: 0.5, arc: 360 * DEG },
+    });
+    combat.pose('player', ground.point(60, 60, ground.groundAt(60, 60) ?? 0), 0);
+    combat.pose('foe', ground.point(60, 61.7, ground.groundAt(60, 61.7) ?? 0), Math.PI);
+    combat.engage('foe', 'player');
+    const events: CombatEvent[] = [];
+    const run = (seconds: number) => {
+      for (let k = 0; k < Math.round(seconds / DT); k++) {
+        combat.step(DT);
+        events.push(...combat.drain());
+      }
+    };
+    const hits = (id: string) =>
+      events.filter(
+        (e): e is Extract<CombatEvent, { type: 'hit' }> => e.type === 'hit' && e.id === id,
+      );
+    const windups = (id: string) => events.filter((e) => e.type === 'windup' && e.id === id);
+    return { combat, foe, player: combat.get('player'), events, run, hits, windups };
+  };
+
+  it('are 1 by default and change nothing', () => {
+    const d = duel();
+    expect([d.foe.dealt, d.foe.taken, d.foe.haste]).toEqual([1, 1, 1]);
+    expect([d.player.dealt, d.player.taken, d.player.haste]).toEqual([1, 1, 1]);
+    d.run(5);
+    // A blow of 11 at 0.5 s, 2.5 s and 4.5 s.
+    expect(d.hits('foe').map((e) => e.amount)).toEqual([11, 11, 11]);
+    expect(d.windups('foe').map((e) => Math.round(e.time * 10) / 10)).toEqual([0, 2, 4]);
+  });
+
+  it('scale the damage dealt and taken, rounded once to whole points', () => {
+    const d = duel();
+    d.foe.dealt = 1.5; // 16.5 rounds up
+    d.run(1);
+    expect(d.hits('foe').map((e) => e.amount)).toEqual([17]);
+    d.foe.dealt = 1;
+    d.player.taken = 2;
+    d.run(2);
+    expect(d.hits('foe').map((e) => e.amount)).toEqual([17, 22]);
+    // The player's own blow of W ± 10% lands on a foe that takes half again as much.
+    d.player.taken = 1;
+    d.foe.taken = 1.5;
+    d.combat.select('player', 'foe');
+    d.run(1);
+    const [blow] = d.hits('player');
+    expect(blow.amount).toBeGreaterThanOrEqual(Math.round(COMBAT.weapon.damage * 0.9 * 1.5));
+    expect(blow.amount).toBeLessThanOrEqual(Math.round(COMBAT.weapon.damage * 1.1 * 1.5));
+    // A fall is no blow: it is not scaled.
+    const before = d.foe.health;
+    d.combat.hurt('foe', 10);
+    expect(d.foe.health).toBe(before - 10);
+  });
+
+  it("divide the auto-attack's interval by the haste", () => {
+    const d = duel();
+    d.foe.haste = 2;
+    d.run(3.2);
+    expect(d.windups('foe').map((e) => Math.round(e.time * 10) / 10)).toEqual([0, 1, 2, 3]);
+    d.foe.haste = 0.5;
+    d.run(6);
+    // The swing begun at 3 s under the haste of 2 is followed 1 s later; from then 4 s apart.
+    expect(d.windups('foe').map((e) => Math.round(e.time * 10) / 10)).toEqual([0, 1, 2, 3, 4, 8]);
+  });
+
+  it('are 1 again after a revive', () => {
+    const d = duel();
+    d.player.dealt = 1.35;
+    d.player.taken = 1.5;
+    d.player.haste = 1.5;
+    d.combat.hurt('player', 1000);
+    expect(d.player.dead).toBe(true);
+    d.combat.revive('player');
+    expect([d.player.dealt, d.player.taken, d.player.haste]).toEqual([1, 1, 1]);
   });
 });
 

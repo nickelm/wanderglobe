@@ -4,10 +4,10 @@
  * tests run it on fake-indexeddb as the page runs it on the browser's IndexedDB.
  *
  * - **An attempt** runs from a start to the player's fall (its failure). The page opened without
- *   `?fresh`, a place, a pack or a wardrobe in its address (`asksFresh`) resumes the newest
- *   attempt still open; otherwise, or when that attempt ended in a fall, the next attempt begins
- *   where the page puts the character. Reset (R) and
- *   the rise after a fall begin the next attempt at the start.
+ *   `?fresh`, a place, a pack, foes, the night or a wardrobe in its address (`asksFresh`)
+ *   resumes the newest attempt still open; otherwise, or when that attempt ended in a fall, the
+ *   next attempt begins where the page puts the character. Reset (R) and the rise after a fall
+ *   begin the next attempt at the start.
  * - **Save** (the panel's button, Ctrl S) writes the attempt's slot, unless a fight refuses it;
  *   the refusal shows as the page's refusals do. The autosave writes it every 60 s of play, held
  *   back by a fight, and at a success (a fight survived) and at the failure, when the slot is
@@ -81,7 +81,17 @@ export interface ProvingHost {
  * itself, a place (`at`), a pack (`wolves`) and a wardrobe (`people`, `frame`, `weapon`, `armor`),
  * each of which a resume would undo.
  */
-export const FRESH_KEYS = ['fresh', 'at', 'wolves', 'people', 'frame', 'weapon', 'armor'] as const;
+export const FRESH_KEYS = [
+  'fresh',
+  'at',
+  'wolves',
+  'foes',
+  'night',
+  'people',
+  'frame',
+  'weapon',
+  'armor',
+] as const;
 
 /** Whether the page's address asks for a new attempt. */
 export const asksFresh = (query: URLSearchParams): boolean => FRESH_KEYS.some((k) => query.has(k));

@@ -1,0 +1,73 @@
+/**
+ * Where the first foes stand on the proving ground (WP-2.161): a spot for each kind on its open
+ * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`,
+ * the dozen that the package's budget is measured on, and the rövare of the other peoples. Suggestions for the page: no mesh
+ * marks a camp or a ruin yet.
+ */
+import type { FoeKindId } from '../foes';
+
+/** A group of foes at a place of the patch. */
+export interface ProvingFoeSpot {
+  kind: FoeKindId;
+  /** The people of their bodies where it is not the kind's usual one. */
+  people?: string;
+  /** How many of the kind. */
+  count: number;
+  /** For a jättevarg: the vargar of its pack beside it. */
+  pack?: number;
+  x: number;
+  y: number;
+  /** The radius (m) round the spot that is the group's ruin (the draug's). */
+  ruin?: number;
+  /** What the spot stands for. */
+  label: string;
+}
+
+/** The spots by name: the wolves' den is the layout's own (`den`, at 30, 60). */
+export const PROVING_FOE_SPOTS = {
+  /** A camp in the north, where the rövare sit. */
+  camp: { x: -20, y: 75 },
+  /** The camp's edge, 16 m off: the troll keeps to itself. */
+  campEdge: { x: -34, y: 84 },
+  /** A stretch of road in the west, the bärsärkar's. */
+  road: { x: -78, y: 5 },
+  /** A ruin in the east, the draugar's, 12 m round. */
+  ruin: { x: 75, y: 20, radius: 12 },
+  /** A field in the southwest, the bjära's. */
+  field: { x: -75, y: -60 },
+  /** A quarry's edge in the northeast, where dvärgar rob. */
+  quarry: { x: 75, y: 78 },
+  /** A grove in the southeast, where alver rob. */
+  grove: { x: 78, y: -62 },
+  /** A lane in the south, the vättar's. */
+  lane: { x: -36, y: -80 },
+  /** The layout's varg den, the jättevarg's pack's. */
+  den: { x: 30, y: 60 },
+} as const;
+
+const S = PROVING_FOE_SPOTS;
+
+/**
+ * The mixed dozen (WP-2.161's _done when_): a jättevarg over three vargar, two bärsärkar, two
+ * draugar, two människor and a troll who rob, and a bjära.
+ */
+export const PROVING_DOZEN: readonly ProvingFoeSpot[] = [
+  { kind: 'jattevarg', count: 1, pack: 3, ...S.den, label: 'den' },
+  { kind: 'barsark', count: 2, ...S.road, label: 'road' },
+  { kind: 'draug', count: 2, x: S.ruin.x, y: S.ruin.y, ruin: S.ruin.radius, label: 'ruin' },
+  { kind: 'rovare', count: 2, ...S.camp, label: 'camp' },
+  { kind: 'rovare', people: 'troll', count: 1, ...S.campEdge, label: 'camp' },
+  { kind: 'bjara', count: 1, ...S.field, label: 'field' },
+];
+
+/** The rövare of the peoples that the dozen leaves out, each at a spot of its own. */
+export const PROVING_ROVARE: readonly ProvingFoeSpot[] = [
+  { kind: 'rovare', people: 'dvarg', count: 2, ...S.quarry, label: 'quarry' },
+  { kind: 'rovare', people: 'alv', count: 2, ...S.grove, label: 'grove' },
+  { kind: 'rovare', people: 'vatte', count: 5, ...S.lane, label: 'lane' },
+];
+
+/** How many fighters a list of spots puts on the ground. */
+export function provingFoeCount(spots: readonly ProvingFoeSpot[] = PROVING_DOZEN): number {
+  return spots.reduce((n, s) => n + s.count + (s.pack ?? 0), 0);
+}

@@ -28,6 +28,18 @@
  * are refuges. R puts the packs back at the den with the character at the start. The J button
  * starts a pack of three under a jättevarg (WP-2.161), which howls for it and holds back at first.
  *
+ * The first foes (WP-2.161, P-054): the panel's row _Foes_ puts a kind's group at its spot of
+ * the patch, in place of that kind and of no other: a jättevarg over three vargar at the den,
+ * two bärsärkar on the road in the west, two draugar in the ruin in the east, a bjära in the
+ * field in the southwest; and, after the word _Rövare_, those of each people who rob: two
+ * människor at the camp in the north and a troll at its edge, two dvärgar at the quarry in the
+ * northeast, two alver at the grove in the southeast, five vättar at the lane in the south. 12
+ * puts the mixed dozen (the dvärgar, alver and vättar are not in it), × takes all away. _Night_
+ * is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a phone the
+ * row is folded under its label. Tab, a click or a tap and the abilities work on them as on
+ * wolves; R puts every group back at its home. They are not saved: a load takes them away,
+ * and puts the first pack of wolves back at the den, with its jättevarg where it had one.
+ *
  * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
  * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
  * and left by its beach or, at its rim, with the jump.
@@ -46,8 +58,13 @@
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
  * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
  * a `j` after the number (`?wolves=3j`) under a jättevarg;
- * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=` and the
- * wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume would undo);
+ * `?foes=barsark,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at their
+ * spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`, `alv`,
+ * `vatte:5`, `troll`; `?foes=dozen` for the mixed dozen) and
+ * `?night=1` starts after sunset;
+ * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
+ * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
+ * would undo);
  * `?timescale=k` runs the page's clock at k times real time (0 stops it);
  * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
  * tools a handle (`window.proving`).
@@ -70,18 +87,23 @@ import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight } from './fight';
-import { ProvingHero } from './hero';
+import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
+import { peopleById } from '../../game/character/peoples';
+import { foeKind, kindLabel } from '../../game/foes';
 import { startingChoiceOf } from '../../game/items';
 import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
+import { sceneSurface } from '../character/material';
 import { ARMORY, armedWith, nextArms } from './armory';
 import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
+import { dozenAsks, foesOf, ProvingFoes, spotOf, startFoes } from './provingFoes';
+import type { FoeAsk } from './provingFoes';
 import { packOf, ProvingWolves } from './provingWolves';
 import { playerOf, recordOf } from '../../game/character/player';
 import { fightState, SAVE_RULES } from '../../game/save';
@@ -98,7 +120,7 @@ const HELP_KEYS =
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH =
-  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy or a varg to select · Jump leaves the water at an edge';
+  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge';
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -200,7 +222,10 @@ async function start(): Promise<void> {
   // keeps that one.
   const dressed = changed(currentCharacter(), wardrobeOf(query));
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
-  const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER);
+  // One surface for the page's characters, the hero and the foes: one material, one set of
+  // texture arrays (WP-2.161).
+  const surface = sharedSurface((assets) => sceneSurface(assets, scene.sun, scene.renderer));
+  const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER, {}, surface);
   fight.onEvent = hero.take;
   const fitBody = (b: PlayerBody) => {
     player.controller.tuning = b.tuning;
@@ -221,10 +246,22 @@ async function start(): Promise<void> {
     { seed: number('seed', 1983), attempt: number('attempt', 1), obstacles: fight.obstacles },
     () => new BlockyWolf(),
   );
-  fight.wolves = wolves;
-  fight.view.rootOf = (id) => wolves.rootOf(id);
-  scene.scene.add(wolves.group);
-  scene.extras.push(wolves);
+  // The other foes (WP-2.161): the characters' figures on the hero's surface, boxes until the
+  // files are there, and the bjära's yarn hare.
+  const foes = new ProvingFoes(ground, fight.combat, {
+    seed: number('seed', 1983),
+    attempt: number('attempt', 1),
+    obstacles: fight.obstacles,
+    floorAt: provingFloor(ground, fight.obstacles),
+    assets: () => loadCharacterAssets(),
+    surface,
+  });
+  // The wolves step first, as the tests' arenas step them.
+  fight.hunters.push(wolves, foes);
+  fight.view.rootOf = (id) => wolves.rootOf(id) ?? foes.rootOf(id);
+  fight.hud.moodOf = (id) => foes.moodOf(id);
+  scene.scene.add(wolves.group, foes.group);
+  scene.extras.push(wolves, foes);
   let wolfModel: WolfModel | null = null;
   let wolfModelError: string | null = null;
   if (query.get('wolf') !== 'blocky') {
@@ -244,7 +281,10 @@ async function start(): Promise<void> {
   snap = () => hero.player.snap();
   reset();
 
-  resetWolves = () => wolves.reset();
+  resetWolves = () => {
+    wolves.reset();
+    foes.reset();
+  };
 
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
@@ -275,6 +315,71 @@ async function start(): Promise<void> {
   wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.spawn(3, { leader: true }));
   wolfButton('×', 'No vargar', () => wolves.clear());
   panel.addRow(wolfRow);
+  // The foes' buttons (WP-2.161): a kind's group at its spot, in place of that kind only.
+  const foeRow = document.createElement('div');
+  foeRow.className = 'pg-wolves pg-foes';
+  const foeButton = (text: string, title: string, act: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      act();
+    });
+    foeRow.appendChild(b);
+    return b;
+  };
+  if (matchMedia('(max-width: 480px), (max-height: 480px)').matches) {
+    // On a phone the row begins folded, or the panel would cover the figure: a tap unfolds it.
+    foeRow.classList.add('pg-folded');
+    foeButton('Foes', 'Shows or hides the foes', () => foeRow.classList.toggle('pg-folded'));
+  } else {
+    const label = document.createElement('span');
+    label.textContent = 'Foes';
+    foeRow.appendChild(label);
+  }
+  const start = (asks: readonly FoeAsk[]) => startFoes(asks, foes, wolves);
+  const groupButton = (ask: FoeAsk, text: string, who: (count: number) => string) => {
+    // The spot's own number of the kind, at the spot.
+    const spot = spotOf(ask.kind, ask.people);
+    const count = spot?.pack ?? spot?.count ?? 1;
+    const where = spot ? ` at the ${spot.label}` : '';
+    foeButton(text, `${who(count)}${where}`, () => start([{ ...ask, count }]));
+  };
+  for (const kind of ['jattevarg', 'barsark', 'draug', 'bjara'] as const) {
+    const { name } = foeKind(kind);
+    groupButton({ kind }, kindLabel(foeKind(kind)), (n) =>
+      kind === 'jattevarg'
+        ? `A jättevarg over ${n} vargar`
+        : `${n} ${n === 1 ? name.singular : name.plural}`,
+    );
+  }
+  foeButton('12', 'The mixed dozen, each kind at its spot', () => start(dozenAsks()));
+  foeButton('×', 'No foes', () => {
+    foes.clear();
+    // The jättevarg's pack is the wolves': it goes with the foes it was put among.
+    if (wolves.rules.all.some((w) => w.leader)) wolves.clear();
+  });
+  const nightButton = foeButton('Night', 'After sunset: foes see farther, the draugar walk', () =>
+    setNight(!foes.night),
+  );
+  const setNight = (on: boolean) => {
+    wolves.rules.night = foes.night = scene.night = on;
+    nightButton.classList.toggle('active', on);
+  };
+  // The rövare, a button a people: no people is hostile by birth, and any has members who rob.
+  const robbers = document.createElement('span');
+  robbers.textContent = kindLabel(foeKind('rovare'));
+  foeRow.appendChild(robbers);
+  for (const id of foeKind('rovare').peoples!) {
+    const p = peopleById(id)!;
+    groupButton({ kind: 'rovare', people: id }, p.name, (n) =>
+      n === 1 ? `1 ${p.name.toLowerCase()} that robs` : `${n} ${p.plural.toLowerCase()} that rob`,
+    );
+  }
+  panel.addRow(foeRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the
   // attempt and not kept for other pages (the creator's character is).
   let arms = query.get('weapon');
@@ -362,7 +467,7 @@ async function start(): Promise<void> {
           character: recordOf(currentCharacter()),
         };
       },
-      fight: () => fightState(fight!.combat, PLAYER, wolves.rules),
+      fight: () => fightState(fight!.combat, PLAYER, wolves.rules, [foes.rules]),
       characterKeptAt: () => keptAt,
       restore: (save, notes) => {
         // The character first: its body (the capsule, the speeds, the camera's rig) is fitted as
@@ -392,6 +497,8 @@ async function start(): Promise<void> {
         wolves.clear();
         if (p.packs.length > 0) wolves.spawn(p.packs[0], { leader: p.led[0] });
         wolves.rules.quiet(SAVE_RULES.quiet);
+        // Nor are the other foes: a load takes them away.
+        foes.clear();
       },
       wall: () => Date.now() / 1000,
     },
@@ -448,6 +555,9 @@ async function start(): Promise<void> {
     });
   const startPack = packOf(query.get('wolves'));
   if (startPack) wolves.spawn(startPack.n, startPack);
+  // After the pack: a jättevarg among the foes takes the den.
+  start(foesOf(query.get('foes')));
+  if (query.has('night')) setNight(query.get('night') !== '0');
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
@@ -623,6 +733,12 @@ async function start(): Promise<void> {
       wolves: pack.length
         ? `${pack.length}: ${pack.map((w) => w.state).join(' ')} · ${wolves.ms.toFixed(2)} ms`
         : undefined,
+      foes: foes.summary
+        ? {
+            doing: foes.summary,
+            time: `rules ${foes.ms.toFixed(2)} ms, figures ${foes.viewMs.toFixed(2)} ms`,
+          }
+        : undefined,
     });
   };
   // `?dev`: a handle for the browser tools, which read the character's state through it.
@@ -640,6 +756,8 @@ async function start(): Promise<void> {
       fight,
       combat: fight.combat,
       wolves,
+      foes,
+      setNight,
       get session() {
         return session;
       },
