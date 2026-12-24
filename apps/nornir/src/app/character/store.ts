@@ -16,6 +16,7 @@ import { clipBytes, clipRecords, clipsOn, readClips } from './clipFile';
 import { Glb } from './glb';
 import { MeshLibrary } from './library';
 import { buildCharacter } from './merge';
+import { unpacked } from './packed';
 import type { BuiltCharacter, MeshPlan } from './plan';
 
 /** The sizes of the two texture arrays (px); a file holds 1024. */
@@ -254,17 +255,6 @@ export class CharacterStore implements Store {
 
 const tag = (b: ArrayBuffer, at: number) =>
   String.fromCharCode(...new Uint8Array(b.byteLength < at + 4 ? new ArrayBuffer(4) : b, at, 4));
-
-/**
- * A GLB as it was before it was packed. Ours are gzipped: the server packs a page's scripts, but
- * no GLB. One that is not comes back as it is.
- */
-async function unpacked(file: ArrayBuffer): Promise<ArrayBuffer> {
-  const [a, b] = new Uint8Array(file);
-  if (a !== 0x1f || b !== 0x8b) return file;
-  const stream = new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
-}
 
 /** The buffers of clips, for handing over to another thread. */
 export function buffersOfClips(clips: readonly AnimClip[]): ArrayBuffer[] {
