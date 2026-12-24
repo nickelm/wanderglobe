@@ -129,7 +129,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "the tallest waterfall: 144 m from a hanging valley",
-      "look": "The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. A second valley falls into the same basin.",
+      "look": "The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. The wall's foot shows the facets of the terrain mesh.",
       "cam": "-52.426792,-176.248559,1060.68,26.21,-12.07,50.0",
       "view": "c2-tallest-fall"
     },
@@ -156,7 +156,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "a lake district",
-      "look": "The river between the lakes has its own channel and enters each lake at the lake's level.",
+      "look": "The sawtooth river between the lakes is gone. It has its own channel now and enters each lake at the lake's level.",
       "cam": "-52.352871,175.300875,3898.24,20.35,-28.80,50.0",
       "view": "d2-lakes"
     },
@@ -192,7 +192,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "volcanic ponds: gone from this ground",
-      "look": "The square ponds on volcanic ash are gone; the ground there drains.",
+      "look": "The pale ponds on volcanic ash are gone; the ground there drains into small streams.",
       "cam": "51.817409,114.160000,641.04,360.00,-22.83,50.0",
       "view": "e2-old-pools"
     },
