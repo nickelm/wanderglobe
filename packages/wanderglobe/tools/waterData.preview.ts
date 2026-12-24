@@ -232,7 +232,8 @@ it('draws the water’s data', async () => {
     const [s0, s1] = span((t, q) => t.cells.surface[q]!) as [number, number];
     const [, d1] = span((t, q) => t.cells.depth[q]!, 0.98) as [number, number];
     const speed = (t: Tile, q: number) => Math.hypot(t.cells.flowEast[q]!, t.cells.flowNorth[q]!);
-    const [, v1] = span(speed, 0.995) as [number, number];
+    // Never 0, where all the water stands still.
+    const v1 = Math.max(0.1, span(speed, 0.995)[1]!);
     const { shoreCap } = tiles[0]!.cells;
 
     const land = new Float32Array(px * px);
