@@ -57,6 +57,7 @@ import {
   mix,
   normalize,
   pow,
+  select,
   smoothstep,
   time,
   uniform,
@@ -500,10 +501,16 @@ export class WaterShading {
         const reflected = this.mirroredSky(waveNormal, v, i.up, at);
         const sky = reflected.mul(fresnel);
         // Coastal foam.
-        const shoreDistance = max(i.shore, 0);
         // Lakes get a narrower, fainter band than the sea: shorter waves.
-        // The mesh's coast distance measures their shores (tileMesh `lakeShore`).
+        // The mesh's coast distance measures their shores (tileMesh `lakeShore`), but only near
+        // them: farther in it is the sea's, negative on ground above it, and a pond or a crater
+        // lake lay under foam from shore to shore.
         const onLake = lake.mul(float(1).sub(sea));
+        const shoreDistance = select(
+          onLake.greaterThan(0.5).and(i.shore.lessThan(0)),
+          float(1e4),
+          max(i.shore, 0),
+        );
         const band = this.foamWidth.mul(mix(float(1), float(0.6), onLake));
         const inBand = float(1).sub(smoothstep(0, max(band, footprint.mul(1.5)), shoreDistance));
         const surf = cos(shoreDistance.div(14).add(time.mul(0.8)))

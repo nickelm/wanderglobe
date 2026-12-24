@@ -46,6 +46,8 @@ import { valleyOf } from './valley';
 import type { Valley } from './valley';
 
 export const STREAM_TUNING = {
+  /** A stream from its spring to the river's bank is at least this long (m), or is none. */
+  leastSpring: 520,
   /** Mean discharge (m³/s) at which a cell holds a stream, and how much it varies by place. */
   perennial: 0.055,
   perennialSpread: 0.5,
@@ -518,7 +520,7 @@ export class StreamNetwork {
     const a = this.nodeOf(c, new Vec3d());
     let b = this.nodeOf(r, new Vec3d());
     let endLevel: number;
-    let joins: RiverPoint | null;
+    let joins: RiverPoint | null = null;
     if (this.holds[r]) endLevel = this.level[r]!;
     else if (lakeDepth[r]! > 0) endLevel = height[r]! + lakeDepth[r]!;
     else if (height[r]! <= 0) endLevel = 0;
@@ -539,6 +541,8 @@ export class StreamNetwork {
     const chord = b.clone().addScaled(a, -1);
     const len = chord.length() * R;
     if (len < 4) return;
+    // A spring beside a river feeds it unseen: its stream would be a short cut in the bank.
+    if (!before && joins && len - 0.5 * joins.width < t.leastSpring) return;
     const ta = before ? b.clone().addScaled(before, -1).scale(0.5) : chord.clone();
     const tb = after ? after.clone().addScaled(a, -1).scale(0.5) : chord.clone();
     const cap = (v: Vec3d) => {
