@@ -316,7 +316,7 @@ describe('the proving ground’s foes: the host', () => {
     for (const id of before) expect(p.combat.fighters.has(id)).toBe(false);
   });
 
-  it('puts a bärsärk of a drawn people in place of all of them, a named one of its own people’s', () => {
+  it('puts a bärsärk of a drawn people in place of whoever is at the road, a named one of its own people’s', () => {
     const p = page();
     for (const people of foeKind('barsark').peoples!) p.foes.put({ kind: 'barsark', people });
     const by = () => p.foes.rules.groups.map((g) => g.people!.id);
@@ -324,11 +324,54 @@ describe('the proving ground’s foes: the host', () => {
     p.foes.put({ kind: 'barsark', people: 'alv' });
     expect(by()).toEqual(['human', 'dvarg', 'vatte', 'troll', 'alv']);
     p.foes.put({ kind: 'barsark' });
-    expect(by()).toHaveLength(1);
-    const [drawn] = by();
+    const now = by();
+    // The människa was at the road.
+    expect(now.slice(0, 4)).toEqual(['dvarg', 'vatte', 'troll', 'alv']);
+    expect(now).toHaveLength(5);
+    p.foes.put({ kind: 'barsark' });
+    expect(by()).toHaveLength(5);
     // The reset has it back as it was drawn.
+    const drawn = by();
     p.foes.reset();
-    expect(by()).toEqual([drawn]);
+    expect(by()).toEqual(drawn);
+  });
+
+  it('never puts two groups of bärsärkar on one spot, and leaves twelve of the dozen', () => {
+    const p = page();
+    const road = p.ground.direction(PROVING_FOE_SPOTS.road.x, PROVING_FOE_SPOTS.road.y);
+    const atRoad = () =>
+      p.foes.rules.groups.filter((g) => g.home.distanceTo(road) * p.ground.radius < 1);
+    const people = () => atRoad()[0].people!.id;
+    // Until one is drawn that is no människa.
+    for (let i = 0; i < 40 && (i === 0 || people() === 'human'); i++)
+      p.foes.put({ kind: 'barsark' });
+    expect(people()).not.toBe('human');
+    startFoes(dozenAsks(), p.foes, p.wolves);
+    expect(atRoad()).toHaveLength(1);
+    expect(people()).toBe('human');
+    expect(p.foes.rules.all.filter((f) => !f.removed)).toHaveLength(8);
+    expect(p.wolves.rules.all).toHaveLength(4);
+    // Nor does the reset bring back the one that had to go.
+    p.foes.reset();
+    expect(p.foes.rules.all.filter((f) => !f.removed)).toHaveLength(8);
+  });
+
+  it('starts every bärsärk an address names, in whichever order', () => {
+    const groups = (address: string) => {
+      const p = page();
+      startFoes(foesOf(address), p.foes, p.wolves);
+      return p.foes.rules.groups.filter((g) => g.kind.id === 'barsark');
+    };
+    for (const address of ['barsark.troll,barsark', 'barsark,barsark.troll']) {
+      const now = groups(address);
+      expect(
+        now.some((g) => g.people!.id === 'troll'),
+        address,
+      ).toBe(true);
+      expect(now.length, address).toBe(2);
+    }
+    expect(groups('barsark@10,10,barsark@20,20')).toHaveLength(2);
+    expect(groups('dozen,barsark')).toHaveLength(1);
   });
 
   it('puts a group where the ask says, and a draug’s ruin with it', () => {
@@ -870,11 +913,19 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
       p.until('the rage', () => f.mood === 'rage', 6);
       let glow = 0;
-      for (let i = 0; i < 1.5 / DT; i++) {
+      let landed = 0;
+      for (let i = 0; i < 6 / DT; i++) {
         p.tick();
+        // Its hits are critical ones all the same, and have their claws.
+        if (p.events.some((e) => e.type === 'hit' && e.id === f.id && e.critical)) {
+          landed++;
+          p.tick();
+          expect(p.traces.traces.strands.some((s) => s.live && s.claws)).toBe(true);
+        }
         glow = Math.max(glow, view.figure!.flash);
         expect(view.figure!.object.visible).toBe(true);
       }
+      expect(landed).toBeGreaterThan(1);
       expect(glow).toBeGreaterThan(0.08);
       expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
     }, 60_000);

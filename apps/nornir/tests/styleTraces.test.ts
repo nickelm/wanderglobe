@@ -9,17 +9,26 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { CharacterFigure } from '../src/app/character/figure';
+import { PlayerFigure } from '../src/app/character/player';
 import { changed } from '../src/app/character/wardrobe';
 import { EdgePath, KEPT } from '../src/app/fx/edgePath';
 import { edgesOf } from '../src/app/fx/edges';
 import { StyleTraces, TRACE_TUNING } from '../src/app/fx/styleTraces';
 import type { TraceBody } from '../src/app/fx/styleTraces';
 import { armedWith } from '../src/app/proving/armory';
+import { FightTraces } from '../src/app/proving/fightTraces';
 import { CombatDrive } from '../src/game/animation';
 import { defaultPlayer } from '../src/game/character/player';
 import { shapeNamed } from '../src/game/character/shapes';
-import { ABILITY_IDS, CRITICAL_TRACE, STYLE_TRACES, traceOf } from '../src/game/combat';
-import type { AttackId, CombatEvent } from '../src/game/combat';
+import {
+  ABILITY_IDS,
+  clawColors,
+  Combat,
+  CRITICAL_TRACE,
+  STYLE_TRACES,
+  traceOf,
+} from '../src/game/combat';
+import type { AttackId, CombatEvent, TraceColors } from '../src/game/combat';
 import { setDrawn } from '../src/game/items';
 import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
@@ -132,6 +141,14 @@ function off(line: readonly number[][], x: number, y: number, z: number): number
   return best;
 }
 
+/** Red alone would be blood. */
+function noBlood(c: TraceColors): void {
+  for (const hex of [c.core, c.body, c.rim]) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    expect(r > 90 && g < 0.35 * r && b < 0.35 * r, hex).toBe(false);
+  }
+}
+
 describe('the table', () => {
   it('has a trace for every ability of melee, and none for the plain blow', () => {
     for (const id of ABILITY_IDS) {
@@ -148,12 +165,10 @@ describe('the table', () => {
     for (const t of Object.values(STYLE_TRACES)) {
       const c = (t.edge ?? t.sign)!.colors;
       colors.add(c.body);
-      for (const hex of [c.core, c.body, c.rim]) {
-        const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-        // Red alone would be blood.
-        expect(r > 90 && g < 0.35 * r && b < 0.35 * r, hex).toBe(false);
-      }
+      noBlood(c);
     }
+    // The claws of a critical hit are drawn on whoever was struck.
+    for (const shape of ['bear', null]) noBlood(clawColors(shape));
     expect(colors.size).toBe(ABILITY_IDS.length);
     const { strike, hamstring } = STYLE_TRACES;
     expect(strike.edge!.width).toBeGreaterThan(1.5 * hamstring.edge!.width);
@@ -296,6 +311,44 @@ describe('a trace', () => {
     expect(plain.triangles).toBe(0);
     plain.figure.dispose();
   });
+
+  it.each(['sword', 'mace.axe', 'greatsword'])(
+    'is the style’s own where it lands close after a plain blow: %s',
+    async (arms) => {
+      for (const fps of [60, 144])
+        for (const apart of [0.06, 0.105, 0.112, 0.118, 0.14]) {
+          const p = await page('manniska', arms);
+          const { animator } = p.figure;
+          const told = (ability: AttackId, duration: number) =>
+            ({
+              type: 'windup',
+              time: p.now,
+              id: 'me',
+              target: 'other',
+              ability,
+              duration,
+            }) as never;
+          p.frame(1 / fps, [told('auto', 0.35)]);
+          const plain = animator.blow;
+          expect(plain).not.toBeNull();
+          let until = 0.05 + apart;
+          for (; until > 1 / fps; until -= 1 / fps) p.frame(1 / fps);
+          p.frame(until);
+          p.frame(1 / fps, [told('strike', 0.3)]);
+          const what = `${fps} frames a second, ${apart} s apart`;
+          let traced = 0;
+          for (let i = 0; i < 0.6 * fps; i++) {
+            p.frame(1 / fps);
+            if (!p.traces.strands.some((s) => s.live && s.edge)) continue;
+            traced++;
+            expect(animator.blow, what).not.toBe(plain);
+          }
+          expect(traced, what).toBeGreaterThan(0.2 * fps);
+          p.figure.dispose();
+        }
+    },
+    60_000,
+  );
 
   it('is behind both hands where both strike, and both ends of a staff', async () => {
     for (const [arms, n] of [
@@ -449,6 +502,61 @@ describe('the life of a trace', () => {
     for (let i = 0; i < 180; i++) p.frame(1 / 60);
     expect(p.triangles).toBe(0);
     p.figure.dispose();
+  });
+
+  it.each([
+    ['troll', 2.4, 3.3],
+    ['vatte', 0.7, 1.3],
+  ])('rises as high as the player is, whose capsule is everybody’s: %s', (people, least, most) => {
+    const combat = new Combat({ seed: 1983, attempt: 1 });
+    combat.add(combat.playerSpec());
+    combat.pose('player', FEET, 0);
+    const fight = new FightTraces(combat);
+    const { capsule } = new PlayerFigure(
+      { radius: 6e6, floorAt: () => 0, surface: () => bareSurface(assets), add() {}, place() {} },
+      { character: changed(defaultPlayer(), { people }) },
+    );
+    fight.sized.push((id) => (id === 'player' ? capsule : undefined));
+    fight.frame(1 / 60, [
+      { type: 'use', time: 0, id: 'player', ability: 'secondWind', vigor: 100 } as CombatEvent,
+    ]);
+    const { ribbons, anchor } = fight.traces;
+    let high = 0;
+    let near = Infinity;
+    for (let t = 0; t < 1.2; t += 1 / 60) {
+      fight.frame(1 / 60, []);
+      fight.place(EYE);
+      const at = ribbons.mesh.geometry.attributes.tracePlace.array;
+      for (let i = 0; t > 0.3 && i < ribbons.vertices * 4; i += 4) {
+        high = Math.max(high, at[i + 1] + anchor.y - FEET.y);
+        near = Math.min(near, Math.hypot(at[i] + anchor.x, at[i + 2] + anchor.z));
+      }
+    }
+    expect(high).toBeGreaterThan(least);
+    expect(high).toBeLessThan(most);
+    // Round the body, not in it.
+    expect(near).toBeGreaterThan(capsule.radius);
+    fight.traces.dispose();
+  });
+
+  it('comes to rest where a style was announced for one without a figure', () => {
+    const t = new StyleTraces(() => null);
+    t.actor('me');
+    const step = (events: readonly CombatEvent[] = []) => {
+      t.frame(1 / 60, events, 0);
+      t.place(EYE);
+    };
+    for (let i = 0; i < 5; i++) step();
+    step([
+      { type: 'windup', time: 0, id: 'me', target: 'other', ability: 'strike', duration: 0.3 },
+    ] as CombatEvent[]);
+    expect(t.busy).toBe(true);
+    for (let i = 0; i < 60; i++) step();
+    for (let i = 0; i < 60; i++) {
+      step();
+      expect(t.busy).toBe(false);
+      expect(t.group.visible).toBe(false);
+    }
   });
 
   it('is drawn unseen in the first frames, and lands blows no sooner for its extra poses', async () => {
