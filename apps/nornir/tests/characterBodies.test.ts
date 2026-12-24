@@ -16,6 +16,7 @@ import { shapeBody, shapeById, SHAPES } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
+import { heldGrips } from '../tools/characters/checksGrip';
 import { armsInHead, heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
@@ -157,6 +158,56 @@ describe('a beast on two legs', () => {
     },
     120_000,
   );
+
+  it.each(
+    SHAPES.flatMap((s) =>
+      (
+        [
+          ['vatte', 0.95],
+          ['human', 1.8],
+          ['troll', 3.2],
+        ] as const
+      ).map(([people, tall]) => [s.id, people, tall] as const),
+    ),
+  )(
+    'closes its fingers over what it holds: a %s, %s, %f m',
+    async (shape, people, tall) => {
+      for (const weapon of ['oneHanded', 'twoHanded', 'staff', 'bow'] as const) {
+        const grips = await heldGrips(assets, library, shapedBody(shape, people, tall), weapon);
+        expect(grips.length, weapon).toBeGreaterThan(0);
+        // The bow stood 27 mm out of the largest wolf's fingers before they were as thick as they are.
+        for (const g of grips) expect(g.cover, `${weapon}, ${g.hand}`).toBeGreaterThan(0.003);
+      }
+    },
+    60_000,
+  );
+
+  it('howls as a wolf, its muzzle to the sky, and roars as a bear', () => {
+    /** How far up the head looks 1.1 s into the roar, and where it has ended (degrees). */
+    const looksUp = (id: string): number[] => {
+      const { actor, drive, run } = body(shapeBody(shapeById(id)!));
+      drive.stance = 'combat';
+      drive.offHand = 'dual';
+      drive.drawn = true;
+      run(1.5);
+      drive.events.push({ type: 'frenzy', phase: 'roar' });
+      const o = actor.rig.role.head * 16;
+      const up = () => {
+        const ahead = actor.palette.subarray(o + 8, o + 11);
+        return (Math.asin(ahead[1] / Math.hypot(...ahead)) * 180) / Math.PI;
+      };
+      run(1.1);
+      const cry = up();
+      run(1.5);
+      return [cry, up()];
+    };
+    const [wolf, wolfAfter] = looksUp('wolf');
+    const [bear] = looksUp('bear');
+    expect(wolf).toBeGreaterThan(55);
+    expect(wolf).toBeLessThan(65);
+    expect(Math.abs(wolfAfter)).toBeLessThan(10);
+    expect(bear).toBeLessThan(35);
+  });
 
   it.each(SHAPES)('stands on its feet with its eyes where its record has them: a $id', (shape) => {
     const { actor, run } = body(shapeBody(shape));

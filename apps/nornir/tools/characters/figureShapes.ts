@@ -187,6 +187,27 @@ const SHAPES_OF: readonly Record<string, Shot>[] = SHAPES.map(({ id, furs }) => 
       step: 1.8,
     },
   };
+  // How the paws hold a long haft, a staff, a bow and a shield, at the ready.
+  for (const [people, height, x, y] of [
+    ['vatte', 0.95, 0.53, -0.4],
+    ['human', 1.8, 1, 0.55],
+    ['troll', 3.2, 1.75, 1.55],
+  ] as const) {
+    const holds = (more: Partial<Cast>): Cast =>
+      beast(undefined, { ...armed, people, look: { height }, ...more });
+    shots[`grips.${people}`] = {
+      host: 'world',
+      cast: [
+        holds({ weapon: 'twoHanded' }),
+        holds({ weapon: 'staff' }),
+        holds({ weapon: 'bow' }),
+        holds({ offHand: 'shield' }),
+      ],
+      doing: [165, 165, 200, 190].map((facing) => ({ facing })),
+      view: { eye: [0, 1.4 * x, -7 * x], at: [0, y, 0], fov: 21, sun: NOON },
+      step: 1.45 * x,
+    };
+  }
   // With a weapon in each hand: at ease, running, its three blows as they land, and the roar.
   for (const [people, height, x] of [
     ['vatte', 0.95, 0.72],
