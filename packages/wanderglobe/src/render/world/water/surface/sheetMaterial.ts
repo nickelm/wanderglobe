@@ -87,7 +87,7 @@ export const SURFACE_LOOK = {
   /** The exponent of the mirror's strength over the angle: 5 in nature, less shows more sky. */
   sheen: 4,
   /** How far the waves across the current lean, over the ripples. */
-  bands: 1.6,
+  bands: 2.4,
   /** The brightest the sun's glint gets, over the sunlight on a white surface. */
   glint: 0.22,
 };

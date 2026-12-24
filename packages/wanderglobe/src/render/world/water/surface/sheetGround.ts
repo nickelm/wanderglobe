@@ -53,23 +53,31 @@ function tileAtLevel(d: Readonly<Vec3d>, level: number): TileKey {
   return { face: uv.face, level, x: cell(uv.u), y: cell(uv.v) };
 }
 
+interface Samplers {
+  ground: ReturnType<typeof surfaceSampler>;
+  coarse: (sx: number, sy: number) => number;
+  lake: (sx: number, sy: number) => number;
+}
+
+/**
+ * The ground is read at the vertices of the terrain's mesh of the tile's level, two cells apart,
+ * and carried to the cells between them as the mesh carries it: the shoreline then lies where the
+ * terrain draws it, and a tile takes a quarter of the readings.
+ */
 export class SheetGround {
   /** Cells per side of the lattice. */
   readonly width: number;
   /** The ground (m) and the lakes' level (m) per cell, rows along v. */
   readonly ground: Float64Array;
   readonly lake: Float64Array;
-  /** What the terrain shows there (m): the highest of the ground, the water on it and the sea. */
+  /** What the terrain's mesh shows there (m): the ground, or the water on it. */
   readonly shown: Float64Array;
+  private readonly corners: number;
+  private readonly cornerGround: Float64Array;
+  private readonly cornerShown: Float64Array;
   private row = 0;
-  private readonly samplers = new Map<
-    string,
-    {
-      ground: ReturnType<typeof surfaceSampler>;
-      coarse: (sx: number, sy: number) => number;
-      lake: (sx: number, sy: number) => number;
-    }
-  >();
+  private filled = false;
+  private readonly samplers = new Map<string, Samplers>();
   private readonly d = new Vec3d();
 
   constructor(
@@ -85,69 +93,85 @@ export class SheetGround {
     this.ground = new Float64Array(count);
     this.lake = new Float64Array(count);
     this.shown = new Float64Array(count);
+    this.corners = this.width / 2 + 1;
+    this.cornerGround = new Float64Array(this.corners ** 2);
+    this.cornerShown = new Float64Array(this.corners ** 2);
   }
 
   get done(): boolean {
-    return this.row >= this.width;
+    return this.filled;
   }
 
   /** Reads rows until `until` (ms, `performance.now`); false if a data tile is not resident. */
   read(until: number): boolean {
-    const { pad } = WATER_DATA;
-    while (this.row < this.width) {
-      const { reach } = this;
-      const line = Math.floor(this.row / REACH.block) * (reach?.blocks ?? 0);
-      for (let i = 0; i < this.width; i++) {
-        const full = !reach || reach.near[line + Math.floor(i / REACH.block)] === 1;
-        if (!this.cell(this.row * this.width + i, i - pad, this.row - pad, full)) return false;
-      }
+    while (this.row < this.corners) {
+      for (let a = 0; a < this.corners; a++) if (!this.corner(a, this.row)) return false;
       this.row++;
-      if (performance.now() >= until) break;
+      if (performance.now() >= until) return true;
     }
+    return this.filled || this.fill();
+  }
+
+  /** Whether a corner touches a block that is read in full. */
+  private near(a: number, b: number): boolean {
+    const { reach, width } = this;
+    if (!reach) return true;
+    for (let j = 2 * b - 1; j <= 2 * b; j++)
+      for (let i = 2 * a - 1; i <= 2 * a; i++) {
+        if (i < 0 || j < 0 || i >= width || j >= width) continue;
+        const block = Math.floor(j / REACH.block) * reach.blocks + Math.floor(i / REACH.block);
+        if (reach.near[block] === 1) return true;
+      }
+    return false;
+  }
+
+  private corner(a: number, b: number): boolean {
+    const { pad } = WATER_DATA;
+    // Cell (i, j)'s middle is at i, j: its corners lie half a cell off.
+    const d = cellDirection(this.key, this.n, 2 * a - pad - 0.5, 2 * b - pad - 0.5, this.d);
+    const at = this.sampler(d);
+    if (!at) return false;
+    const { s, sx, sy } = at;
+    const full = this.near(a, b);
+    const c = b * this.corners + a;
+    const g = (this.cornerGround[c] = full ? s.ground(sx, sy, d) : s.coarse(sx, sy));
+    this.cornerShown[c] = Math.max(0, g, s.lake(sx, sy), full ? s.ground.river() : g);
     return true;
   }
 
-  /**
-   * The terrain's mesh over the cells (m). Its vertices stand two cells apart, so between a bank
-   * and the water its triangles run over both, and the painted water with them: the sheet has to
-   * lie over that slope, not only over the ground at its own cells.
-   */
-  meshHeight(): Float64Array {
-    const { width: w, shown } = this;
-    const m = w / 2 + 1;
-    const at = (i: number, j: number) =>
-      shown[Math.min(w - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))]!;
-    const v = new Float64Array(m * m);
-    for (let b = 0; b < m; b++)
-      for (let a = 0; a < m; a++)
-        v[b * m + a] =
-          (at(2 * a - 1, 2 * b - 1) +
-            at(2 * a, 2 * b - 1) +
-            at(2 * a - 1, 2 * b) +
-            at(2 * a, 2 * b)) /
-          4;
-    const out = new Float64Array(w * w);
+  private fill(): boolean {
+    const { pad } = WATER_DATA;
+    const { width: w, corners: m, cornerGround, cornerShown } = this;
     for (let j = 0, c = 0; j < w; j++)
       for (let i = 0; i < w; i++, c++) {
+        const at = this.sampler(cellDirection(this.key, this.n, i - pad, j - pad, this.d));
+        if (!at) return false;
+        const l = at.s.lake(at.sx, at.sy);
+        this.lake[c] = l < -1e29 ? NO_WATER : l;
         const o = (j >> 1) * m + (i >> 1);
         const fx = i & 1 ? 0.75 : 0.25;
         const fy = j & 1 ? 0.75 : 0.25;
-        const lo = v[o]! + (v[o + 1]! - v[o]!) * fx;
-        const hi = v[o + m]! + (v[o + m + 1]! - v[o + m]!) * fx;
-        out[c] = Math.max(shown[c]!, lo + (hi - lo) * fy);
+        const between = (f: Float64Array) => {
+          const lo = f[o]! + (f[o + 1]! - f[o]!) * fx;
+          const hi = f[o + m]! + (f[o + m + 1]! - f[o + m]!) * fx;
+          return lo + (hi - lo) * fy;
+        };
+        this.ground[c] = between(cornerGround);
+        this.shown[c] = between(cornerShown);
       }
-    return out;
+    this.filled = true;
+    return true;
   }
 
-  private cell(c: number, i: number, j: number, full: boolean): boolean {
-    const d = cellDirection(this.key, this.n, i, j, this.d);
+  /** The samplers of the tile a direction lies in, and its place there. */
+  private sampler(d: Readonly<Vec3d>): { s: Samplers; sx: number; sy: number } | null {
     const t = tileAtLevel(d, this.key.level);
     const { u, v } = uv;
     const id = `${t.face}/${t.x}/${t.y}`;
     let s = this.samplers.get(id);
     if (!s) {
       const data = this.terrain.dataTile(dataTileFor(t));
-      if (!data) return false;
+      if (!data) return null;
       s = {
         ground: surfaceSampler(t, t.level, data, this.opts),
         coarse: coarseSampler(t, data),
@@ -156,13 +180,7 @@ export class SheetGround {
       this.samplers.set(id, s);
     }
     const size = TILE_TEXELS * (1 << t.level);
-    const sx = u * size - t.x * TILE_TEXELS;
-    const sy = v * size - t.y * TILE_TEXELS;
-    const l = s.lake(sx, sy);
-    this.lake[c] = l < -1e29 ? NO_WATER : l;
-    const g = (this.ground[c] = full ? s.ground(sx, sy, d) : s.coarse(sx, sy));
-    this.shown[c] = Math.max(0, g, l, full ? s.ground.river() : g);
-    return true;
+    return { s, sx: u * size - t.x * TILE_TEXELS, sy: v * size - t.y * TILE_TEXELS };
   }
 }
 
