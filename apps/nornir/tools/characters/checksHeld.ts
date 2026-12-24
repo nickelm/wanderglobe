@@ -14,9 +14,11 @@ import { CharacterFigure } from '../../src/app/character/figure';
 import type { MeshLibrary } from '../../src/app/character/library';
 import { buildLevel, shownTriangles } from '../../src/app/character/merge';
 import { HELD_SLOTS } from '../../src/app/character/plan';
+import { armedWith } from '../../src/app/proving/armory';
 import type { AnimWeaponClass, DriveEvent } from '../../src/game/animation';
 import type { Appearance } from '../../src/game/character/appearance';
-import { gearInShape, shapeById } from '../../src/game/character/shapes';
+import { defaultPlayer } from '../../src/game/character/player';
+import { gearInShape, shapeById, SHAPES } from '../../src/game/character/shapes';
 import type { FigureShape } from '../../src/game/character/shapes';
 import { defaultStart, emptyEquipment, NOTHING, startingEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
@@ -64,17 +66,25 @@ export interface HeldPair {
   passed: number;
 }
 
-/** What is tried: a class's weapon, or two alike: the starting axes, and two swords. */
-export type HeldWeapon = Exclude<AnimWeaponClass, 'unarmed'> | 'axes' | 'swords';
+/**
+ * What is tried: a class's weapon, or two alike: the starting axes, and two swords; or a sword and
+ * a dagger, as most ulvhednar have.
+ */
+export type HeldWeapon = Exclude<AnimWeaponClass, 'unarmed'> | 'axes' | 'swords' | 'daggered';
 
 /** How deep in the legs and the hips a held thing may be seen (m). */
 export const HELD_BOUND = 0.025;
+
+/** The meshes of a bare body, a people's or a beast's, and those of the beasts' heads. */
+const TRUNK = /^(body|\w+\.body)/;
+const HEAD = new RegExp(`^(${SHAPES.map((x) => x.id).join('|')})\\.head`);
 
 /** The bones of the limbs a held thing is kept out of. */
 const LEGS = /^(thigh|calf|pelvis)/;
 
 /** What is done one after the other, how long each is looked at (s), and how it is told. */
-const SET: readonly { doing: string; lasts: number; tell: readonly DriveEvent[] }[] = [
+export type HeldActs = readonly { doing: string; lasts: number; tell: readonly DriveEvent[] }[];
+const SET: HeldActs = [
   { doing: 'draw', lasts: 1.3, tell: [{ type: 'draw' }] },
   { doing: 'ready', lasts: 0.8, tell: [] },
   { doing: 'attack 1', lasts: 1.7, tell: [{ type: 'attack', windup: 0.35, variant: 1 }] },
@@ -93,7 +103,7 @@ const roar: DriveEvent = { type: 'frenzy', phase: 'roar' };
  * the breath before it as the person it is: only from the roar on is its beast ever seen.
  */
 const BREATH = { doing: 'breath', lasts: 0.5, tell: [roar] };
-const ROARS: typeof SET = [
+const ROARS: HeldActs = [
   BREATH,
   { doing: 'roar', lasts: 1.7, tell: [] },
   ...([1, 2, 3] as const).flatMap((variant) => [
@@ -108,6 +118,18 @@ const ROARS: typeof SET = [
 ];
 /** Whether that is part of the roar or of what takes over from it, and seen on a beast. */
 const roars = (doing: string): boolean => /^(roar|up|down)/.test(doing);
+/**
+ * Blow upon blow at a rage's pace: every `every` s one that lands `windup` s into it, so that each
+ * begins out of the one before it, each of the three after each other.
+ */
+export const pressed = (every: number, windup: number): HeldActs => [
+  { doing: 'draw', lasts: 1.3, tell: [{ type: 'draw' }] },
+  ...([1, 2, 3, 1, 3, 2, 1] as const).map((variant, i, all) => ({
+    doing: `blow ${variant}${i > 0 ? ` after ${all[i - 1]}` : ''}`,
+    lasts: every,
+    tell: [{ type: 'attack' as const, windup, variant }],
+  })),
+];
 const DT = 1 / 60;
 /** Every so many frames are looked at. */
 const EVERY = 2;
@@ -160,6 +182,13 @@ export function heldCast(
   frame = bearer.frames[0],
 ): { appearance: Appearance; equipment: Equipment; shape: FigureShape | null } {
   const appearance = { ...looks, body: { frame } };
+  if (weapon === 'daggered') {
+    const plain = { ...defaultPlayer(), appearance: { ...looks, people: bearer.id } };
+    const armed = armedWith(plain, 'sword.dagger', assets.catalog)!.equipment.items;
+    const equipment = emptyEquipment();
+    equipment.items = { mainHand: armed.mainHand, offHand: armed.offHand };
+    return { appearance, equipment, shape };
+  }
   if (weapon === 'axes' || weapon === 'swords') {
     const arms = weapon === 'axes' ? 'dual' : 'sword';
     const start = { ...defaultStart(), set: NOTHING, arms };
@@ -182,12 +211,13 @@ export function heldCast(
 export function throughSet(
   figure: CharacterFigure,
   each: (doing: string, at: number) => boolean | void,
+  acts?: HeldActs,
 ): void {
   figure.drive.stance = 'combat';
   figure.update(DT, { distance: 0, visible: true });
   const last = SET.length - 1;
   const all = figure.drive.offHand === 'dual' ? [...SET.slice(0, last), ...ROARS, SET[last]] : SET;
-  for (const { doing, lasts, tell } of all) {
+  for (const { doing, lasts, tell } of acts ?? all) {
     figure.drive.events.push(...tell.map((e) => ({ ...e })));
     if (doing === 'draw') figure.drive.drawn = true;
     if (doing === 'sheathe') figure.drive.drawn = false;
@@ -220,6 +250,8 @@ export async function heldFound(
   who: CheckedBody,
   weapon: HeldWeapon,
   frame = who.people.frames[0],
+  /** What it does, where that is not the whole set. */
+  acts?: HeldActs,
 ): Promise<HeldFound> {
   const cast = heldCast(assets, who, weapon, who.shape ? undefined : frame);
   const { equipment } = cast;
@@ -256,7 +288,7 @@ export async function heldFound(
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
-    const mine = /^(body|troll\.body|beast\.body|bear\.head)/.test(piece.mesh);
+    const mine = TRUNK.test(piece.mesh) || HEAD.test(piece.mesh);
     for (let i = 0; i < n; i++, t++) {
       if (!mine) continue;
       const bone = rig.names[strongest(index[t * 3])] ?? '';
@@ -289,51 +321,55 @@ export async function heldFound(
   let pair: HeldPair | null = null;
   let stretch = 0;
   let frames = 0;
-  throughSet(figure, (doing, at) => {
-    if (doing !== worst[0]?.doing) {
-      const what = { people: who.id, frame, weapon, doing };
-      worst = probes.map((p) => ({
-        ...what,
-        depth: 0,
-        at: 0,
-        bone: '',
-        clip: '',
-        legs: 0,
-        long: 0,
-        head: 0,
-        ...(two ? { hand: p.hand } : {}),
-      }));
-      depths.push(...worst);
-      if (blades) {
-        pair = { ...what, touch: 0, stretch: 0, at: 0, passes: 0, passed: 0 };
-        pairs.push(pair);
-        stretch = 0;
+  throughSet(
+    figure,
+    (doing, at) => {
+      if (doing !== worst[0]?.doing) {
+        const what = { people: who.id, frame, weapon, doing };
+        worst = probes.map((p) => ({
+          ...what,
+          depth: 0,
+          at: 0,
+          bone: '',
+          clip: '',
+          legs: 0,
+          long: 0,
+          head: 0,
+          ...(two ? { hand: p.hand } : {}),
+        }));
+        depths.push(...worst);
+        if (blades) {
+          pair = { ...what, touch: 0, stretch: 0, at: 0, passes: 0, passed: 0 };
+          pairs.push(pair);
+          stretch = 0;
+        }
+        frames = 0;
       }
-      frames = 0;
-    }
-    const { weaponInHand, otherInHand } = figure.animator;
-    // Two weapons can pass each other between the frames that are looked at: here every one is.
-    if (blades && pair) {
-      const both = weaponInHand && otherInHand;
-      const { touching, passed } = blades.look(palette, both);
-      stretch = touching ? stretch + DT : 0;
-      if (touching) pair.touch += DT;
-      if (stretch > pair.stretch) Object.assign(pair, { stretch, at: at - stretch + DT });
-      if (passed && pair.passes++ === 0) pair.passed = at;
-    }
-    if (probes[0].tree === null) {
+      const { weaponInHand, otherInHand } = figure.animator;
+      // Two weapons can pass each other between the frames that are looked at: here every one is.
+      if (blades && pair) {
+        const both = weaponInHand && otherInHand;
+        const { touching, passed } = blades.look(palette, both);
+        stretch = touching ? stretch + DT : 0;
+        if (touching) pair.touch += DT;
+        if (stretch > pair.stretch) Object.assign(pair, { stretch, at: at - stretch + DT });
+        if (passed && pair.passes++ === 0) pair.passed = at;
+      }
+      if (probes[0].tree === null) {
+        skin(palette);
+        for (const p of probes)
+          p.tree = new PosedTree(place, p.body, new Uint8Array(p.body.length / 3));
+      }
+      // At rest on the back or the hip it lies against the body by design.
+      if (frames++ % EVERY !== 0) return;
       skin(palette);
-      for (const p of probes)
-        p.tree = new PosedTree(place, p.body, new Uint8Array(p.body.length / 3));
-    }
-    // At rest on the back or the hip it lies against the body by design.
-    if (frames++ % EVERY !== 0) return;
-    skin(palette);
-    probes.forEach((p, i) => {
-      if (!(p.hand === 'right' ? weaponInHand : otherInHand)) return;
-      goesIn(p, worst[i], at);
-    });
-  });
+      probes.forEach((p, i) => {
+        if (!(p.hand === 'right' ? weaponInHand : otherInHand)) return;
+        goesIn(p, worst[i], at);
+      });
+    },
+    acts,
+  );
   figure.dispose();
   return { depths: depths.filter((h) => h.depth > 0.02 || h.head > 0.02), pairs };
 
@@ -402,15 +438,14 @@ export async function armsInHead(
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
-    const skull = /^(body|troll\.body|bear\.head)/.test(piece.mesh);
+    const skull = /^(body|troll\.body)/.test(piece.mesh) || HEAD.test(piece.mesh);
     for (let i = 0; i < n * 3; i++, t++) {
       const v = index[t];
       let best = v * 4;
       for (let k = v * 4; k < v * 4 + 4; k++) if (weights[k] > weights[best]) best = k;
       const bone = rig.names[joints[best]] ?? '';
       if (skull && bone === 'Head' && i % 3 === 0) head.push(v, index[t + 1], index[t + 2]);
-      if (/^(body|troll\.body|beast\.body)/.test(piece.mesh) && /^(lowerarm|hand)/.test(bone))
-        arms.add(v);
+      if (TRUNK.test(piece.mesh) && /^(lowerarm|hand)/.test(bone)) arms.add(v);
     }
   }
   const verts = new Set([...head, ...arms]);

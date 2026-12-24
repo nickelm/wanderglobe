@@ -62,9 +62,10 @@ export interface ExtraPart {
   optional: boolean;
   /**
    * What color its primary dye takes: the skin's, with the flush of the lips as its accent, the
-   * hair's, the eyes', or its own as the texture has it. The other dyes are the texture's own.
+   * hair's, the eyes', or its own as the texture has it; a `hide` has its own too, unless who
+   * wears it has it dyed (`FigureOptions.kilt`). The other dyes are the texture's own.
    */
-  dye: 'skin' | 'hair' | 'eyes' | 'own';
+  dye: 'skin' | 'hair' | 'eyes' | 'own' | 'hide';
   /** What it stands in for: these are not drawn on a body that has it. */
   replaces: readonly LookKind[];
 }
@@ -104,6 +105,8 @@ export interface People {
    * one mirrors y and z.
    */
   posture: Partial<Record<BoneRole, readonly [number, number, number]>>;
+  /** What is added to it while it roars, in the same measures. */
+  cry?: Partial<Record<BoneRole, readonly [number, number, number]>>;
   surface: {
     /** `fur` is a shape's (`shapes.ts`), no people's. */
     kind: 'skin' | 'bark' | 'fur';
@@ -472,7 +475,7 @@ export const PEOPLES: readonly People[] = [
       { id: 'troll.eyes', name: 'Eyes', optional: false, dye: 'eyes', replaces: ['eyes'] },
       { id: 'troll.hair', name: 'Hair', optional: false, dye: 'hair', replaces: ['hair'] },
       { id: 'troll.tufts', name: 'Tufts', optional: false, dye: 'hair', replaces: [] },
-      { id: 'troll.kilt', name: 'Hide kilt', optional: false, dye: 'own', replaces: [] },
+      { id: 'troll.kilt', name: 'Hide kilt', optional: false, dye: 'hide', replaces: [] },
       { id: 'troll.garden', name: 'Ferns', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.beard', name: 'Beard', optional: true, dye: 'hair', replaces: ['facialHair'] },
       { id: 'troll.tusks', name: 'Tusks', optional: true, dye: 'own', replaces: [] },

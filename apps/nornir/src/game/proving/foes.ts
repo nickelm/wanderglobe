@@ -1,9 +1,9 @@
 /**
  * Where the first foes stand on the proving ground (WP-2.161): a spot for each kind on its open
  * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`,
- * the dozen that the package's budget is measured on, and the rövare and the bärsärkar of the
- * other peoples. Suggestions for the page: no mesh
- * marks a camp or a ruin yet.
+ * the dozen that the package's budget is measured on, the rövare and the bärsärkar of the other
+ * peoples, and the ulvhednar of all five. Suggestions for the page: no mesh marks a camp or a ruin
+ * yet.
  */
 import type { FoeKindId } from '../foes';
 
@@ -47,6 +47,12 @@ export const PROVING_FOE_SPOTS = {
   grove: { x: 78, y: -62 },
   /** A lane in the south, the vättar's. */
   lane: { x: -36, y: -80 },
+  /** The ulvhednar's, away from every road: birches in the northwest, a moor in the south, … */
+  birches: { x: -84, y: 62 },
+  moor: { x: 48, y: -84 },
+  clearing: { x: -36, y: -36 },
+  hollow: { x: 4, y: 40 },
+  ridge: { x: 86, y: 49 },
   /** The layout's varg den, the jättevarg's pack's. */
   den: { x: 30, y: 60 },
 } as const;
@@ -79,6 +85,15 @@ export const PROVING_BARSARK: readonly ProvingFoeSpot[] = [
   { kind: 'barsark', people: 'alv', count: 1, ...S.southRoad, label: 'south road' },
   { kind: 'barsark', people: 'vatte', count: 2, ...S.westRoad, label: 'west road' },
   { kind: 'barsark', people: 'troll', count: 1, ...S.eastRoad, label: 'east road' },
+];
+
+/** The ulvhednar, who are not in the dozen: whoever asks for just one gets the birches. */
+export const PROVING_ULVHEDIN: readonly ProvingFoeSpot[] = [
+  { kind: 'ulvhedin', people: 'human', count: 1, ...S.birches, label: 'birches' },
+  { kind: 'ulvhedin', people: 'dvarg', count: 1, ...S.moor, label: 'moor' },
+  { kind: 'ulvhedin', people: 'alv', count: 1, ...S.clearing, label: 'clearing' },
+  { kind: 'ulvhedin', people: 'vatte', count: 2, ...S.hollow, label: 'hollow' },
+  { kind: 'ulvhedin', people: 'troll', count: 1, ...S.ridge, label: 'ridge' },
 ];
 
 /** How many fighters a list of spots puts on the ground. */

@@ -44,7 +44,7 @@ import type { CharacterManifest, SkinnedMesh, TextureSet } from '../../src/game/
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import type { FigureShape } from '../../src/game/character/shapes';
-import { foeAppearance, foeKind, foeOutfit, foeShape } from '../../src/game/foes';
+import { foeAppearance, foeKilt, foeKind, foeOutfit, foeShape } from '../../src/game/foes';
 import type { FoeKindId } from '../../src/game/foes';
 import {
   defaultStart,
@@ -79,22 +79,27 @@ async function readDrafted(path: string): Promise<ArrayBuffer> {
     skinned: SkinnedMesh[];
     textures: TextureSet[];
   };
-  const drafted = new Map(made.skinned.map((s) => [s.id, s]));
-  m.skinned = m.skinned.map((s) => {
-    const d = drafted.get(s.id);
-    return d ? { ...d, file: `draft.${d.frame}` } : s;
-  });
+  const others = <T extends { id: string }>(all: readonly T[], drafts: readonly T[]) =>
+    all.filter((x) => !drafts.some((d) => d.id === x.id));
+  m.skinned = [
+    ...others(m.skinned, made.skinned),
+    ...made.skinned.map((d) => ({ ...d, file: `draft.${d.frame}` })),
+  ];
   const files = made.skinned.map(({ frame }) => [`draft.${frame}`, `draft/draft-${frame}.glb`]);
   m.files = { ...m.files, ...Object.fromEntries(files) };
-  m.textures = m.textures.map((t) => {
-    const d = made.textures.find((x) => x.id === t.id);
-    return d ? { ...d, mask: `draft/${d.mask}`, surface: `draft/${d.surface}` } : t;
-  });
+  m.textures = [
+    ...others(m.textures, made.textures),
+    ...made.textures.map((d) => ({
+      ...d,
+      mask: `draft/${d.mask}`,
+      surface: `draft/${d.surface}`,
+    })),
+  ];
   return Uint8Array.from(new TextEncoder().encode(JSON.stringify(m))).buffer;
 }
 
 /** Decodes the pictures with sharp, in the worker's place. */
-const drawnReader: Reader = {
+export const drawnReader: Reader = {
   read: process.env.DRAFT === '1' ? readDrafted : plainReader.read,
   decode: (file, size) =>
     sharp(Buffer.from(file)).resize(size, size).ensureAlpha().raw().toBuffer(),
@@ -128,7 +133,7 @@ export interface Cast {
   look?: Partial<Appearance>;
   /** The shape it is in. */
   shape?: FigureShape;
-  /** A foe of this kind, in its kind's looks and gear and, with `true`, in its own shape. */
+  /** A foe of this kind, in its kind's looks and gear and, with `true`, in `shape` or its own. */
   foe?: { kind: FoeKindId; shaped?: boolean };
   /** The people's plain member in these starting clothes instead. */
   start?: { set: string; arms: string; dyes?: Partial<StartingDyes> };
@@ -139,7 +144,12 @@ export function cast(
   assets: CharacterAssets,
   c: Cast,
   i: number,
-): { appearance: Appearance; equipment: Equipment; shape?: FigureShape | null } {
+): {
+  appearance: Appearance;
+  equipment: Equipment;
+  shape?: FigureShape | null;
+  kilt?: string | null;
+} {
   const people = PEOPLES.find((p) => p.id === c.people)!;
   const key = c.key ?? `${c.people}/${c.frame}/${i}`;
   if (c.foe) {
@@ -151,7 +161,8 @@ export function cast(
     const outfit = rolls.fork('outfit');
     const gear = foeOutfit(kind, people, outfit, SEED, assets.catalog, names, shape);
     const equipment = setDrawn(gear, c.drawn ?? false);
-    return { appearance, equipment, shape: c.foe.shaped ? shape : null };
+    const kilt = foeKilt(kind, shape);
+    return { appearance, equipment, shape: c.foe.shaped ? (c.shape ?? shape) : null, kilt };
   }
   const drawn = randomAppearance(rng(SEED, `figure/${key}`), people, {
     ...assets.available,

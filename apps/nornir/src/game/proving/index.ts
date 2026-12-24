@@ -26,6 +26,7 @@ export {
   PROVING_DOZEN,
   PROVING_FOE_SPOTS,
   PROVING_ROVARE,
+  PROVING_ULVHEDIN,
   provingFoeCount,
 } from './foes';
 export type { ProvingFoeSpot } from './foes';

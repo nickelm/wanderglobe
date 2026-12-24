@@ -1,8 +1,8 @@
 /**
  * A foe on two legs as the page draws it (WP-2.161): a member of its people in its kind's gear
  * (`foeAppearance`, `foeOutfit`), drawn by the character system (`CharacterFigure`, P-051) on
- * the surface the page's characters share, and moved by the foe's rules: the bärsärk, the draug
- * and the rövare of every people.
+ * the surface the page's characters share, and moved by the foe's rules: the bärsärk, the
+ * ulvhedin, the draug and the rövare of every people.
  *
  * - **Before the figure is there**, and if its files never come, a plain box of the body's size
  *   stands in: it takes the fall and fades as the figure would.
@@ -12,14 +12,16 @@
  * - **The fight** is the combat's events through `CombatDrive`: a wind-up swings the weapon, a
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
- * - **The bärsärk's roar** (the `rouse` telegraph) lasts as long as the rules' warning: the clip is
- *   made for it (`Rage_Roar`), at its fullest from 0.5 s; then both weapons are thrust to the sky,
- *   and are up at 1.1 s, as the dust thins on the beast, until the **rage** begins, whose first blow
- *   takes over from there. It is for the eye alone: no blow waits for it. While the clip is not there, it cheers and trembles.
- * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear with the same
- *   two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home or falls. The
- *   bear is made with the person, long before it is wanted. Where its files do not come, the
- *   person rages as it is and glows faintly.
+ * - **The bärsärk's roar**, which is the ulvhedin's howl (the `rouse` telegraph), lasts as long as
+ *   the rules' warning: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
+ *   weapons are thrust to the sky, and are up at 1.1 s, as the dust thins on the beast, until the
+ *   **rage** begins, whose first blow takes over from there. It is for the eye alone: no blow waits
+ *   for it. While the clip is not there, it cheers and trembles.
+ * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear or a wolf
+ *   with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home
+ *   or falls. The beast is made with the person, long before it is wanted, so its files are fetched
+ *   where such a foe is placed and nowhere else. Where they do not come, or the shape has no record
+ *   (`shapeById`), the person rages as it is and glows faintly.
  * - **The draug** has the stance and the gait of the dead (`clips/draug`). It lies in its ruin
  *   while it is dormant, gets up when it rises and lies down again at home; until it stands, the
  *   long blade on its back, which would go through its hip and the ground, is not drawn. When it
@@ -42,7 +44,8 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { actRoles, CombatDrive, ControllerDrive, createDrive } from '../../game/animation';
 import type { ActorDrive, ClipRole } from '../../game/animation';
 import type { Combat, CombatEvent } from '../../game/combat';
-import { foeOutfit, FOES } from '../../game/foes';
+import { shapeById } from '../../game/character/shapes';
+import { foeKilt, foeOutfit, FOES } from '../../game/foes';
 import type { Foe, FoeEvent, FoeState } from '../../game/foes';
 import { setDrawn } from '../../game/items';
 import type { NameSource } from '../../game/items';
@@ -58,7 +61,7 @@ import { fallenFade } from './foeView';
 import type { FoeDrawn, FoeView } from './foeView';
 
 export const FOE_FIGURE = {
-  /** How far a bärsärk without a clip of the roar trembles to either side (m), and how often a second. */
+  /** How far one without a clip of the roar trembles to either side (m), and how often a second. */
   tremble: 0.015,
   trembleRate: 11,
   /** The rage's glow: its least and most (of a full flash), and its beats a second. */
@@ -99,7 +102,8 @@ const movesOf = (foe: Foe): string | undefined => (foe.kind.id === 'draug' ? 'dr
 
 /** What a kind plays beside its weapon's clips. */
 function extraRoles(foe: Foe): readonly ClipRole[] {
-  if (foe.kind.id === 'barsark') return ['frenzy.roar'];
+  // Whoever goes into a shape rages into it: an ulvhedin's howl is the bärsärk's roar.
+  if (foe.hamn) return ['frenzy.roar'];
   if (foe.kind.id === 'draug') return actRoles('lie');
   return [];
 }
@@ -206,6 +210,7 @@ export class FoeFigure implements FoeView {
       equipment,
       stagger,
       moves: movesOf(foe),
+      kilt: foeKilt(foe.kind, foe.hamn),
     }));
     // What the kind plays beside its weapon's clips: the draug is not shown before it can lie.
     const plays = extraRoles(foe);
@@ -235,8 +240,8 @@ export class FoeFigure implements FoeView {
           for (let i = 0; i < 3; i++) figure.update(4, POSED);
         }
         this.standIn.visible = false;
-        // After the person, who is seen first.
-        if (foe.hamn)
+        // After the person, who is seen first. A shape without a record is raged in as the person.
+        if (foe.hamn && shapeById(foe.hamn.id))
           this.twin = new ShapeTwin(
             assets,
             surface,
@@ -282,8 +287,8 @@ export class FoeFigure implements FoeView {
         break;
       case 'shape':
         this.turned = e.shape !== null;
-        // Its hits are critical ones from here on, whether the beast can be drawn or not.
-        if (this.trace) this.trace.fierce = this.turned;
+        // Its hits have its shape's mark from here on, whether the beast can be drawn or not.
+        if (this.trace) this.trace.hamn = e.shape?.id ?? null;
         break;
       case 'state':
         if (e.state === 'dead') this.fall();
@@ -349,7 +354,7 @@ export class FoeFigure implements FoeView {
     d.lookAt = this.gaze(foe);
     const { glow } = FOE_FIGURE;
     const beat = 0.5 - 0.5 * Math.cos(this.clock * glow.rate * 2 * Math.PI);
-    // The bear says it better, and light on its fur would only gray it.
+    // The beast says it better, and light on its fur would only gray it.
     const glows =
       this.raging && !this.twin?.ready && t < 0 ? glow.from + (glow.to - glow.from) * beat : 0;
     f.flash = Math.max(this.flash, glows);

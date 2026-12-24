@@ -22,9 +22,12 @@
  *   telegraphed lunge can later be sidestepped without changing the rules' shape.
  * - **Multipliers** (WP-2.161). A fighter's own rules may scale the damage it deals and takes
  *   and hasten or slow its auto-attack (`Fighter.dealt`, `taken`, `haste`); all are 1 otherwise.
+ *   What hastens it shortens the interval and never the wind-up, so that a blow shows as long
+ *   before it lands however fast they come.
  * - **Critical hits** (D-1029). While a fighter's `critical` is over 1, every hit it lands is a
  *   critical one, a plain blow or an ability alike: that many times the blow, and the hit's event
- *   says so. Nobody has them by chance; only someone in a shape has them at all (`shapeClock.ts`).
+ *   says so. Nobody has them by chance; only someone in the bear's shape has them at all
+ *   (`shapeClock.ts`). The wolf's gift is `swift`, a swing that comes the faster.
  * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
@@ -40,6 +43,7 @@ import { refusalText } from './events';
 import type { CombatAction, CombatEvent, MissReason, Refusal, TargetHow } from './events';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, CombatNumbers } from './numbers';
+import { NO_GIFT } from './shapeClock';
 
 /** Which side a fighter is on: each side is hostile to the other. */
 export type Side = 'player' | 'hostile';
@@ -124,6 +128,11 @@ export class Fighter {
   haste = 1;
   /** Over 1, every hit it lands is a critical one and does this many times the damage (D-1029). */
   critical = 1;
+  /**
+   * What the shape it is in divides the auto-attack's interval by (D-1034), over whatever `haste`
+   * its own rules have laid on it: the two never write each other's figure.
+   */
+  swift = 1;
 
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
@@ -411,7 +420,8 @@ export class Combat {
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
-    f.dealt = f.taken = f.haste = f.critical = 1;
+    f.dealt = f.taken = f.haste = 1;
+    Object.assign(f, NO_GIFT);
     this.emit({ type: 'revive', time: this.time, id });
   }
 
@@ -469,7 +479,8 @@ export class Combat {
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
-      f.swingAt = (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval / f.haste;
+      f.swingAt =
+        (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval / (f.haste * f.swift);
       this.fought(f, to);
       this.windup(f, to, 'auto', s.windup);
     }

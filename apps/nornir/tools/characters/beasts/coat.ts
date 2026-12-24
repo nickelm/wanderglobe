@@ -11,7 +11,7 @@ import { noise } from '../troll/noise';
 import { clamp01 } from '../troll/sdf';
 import { unit } from '../troll/strand';
 import { tuftAt, TUFTS } from './locks';
-import type { Card } from './locks';
+import type { Card, Strip } from './locks';
 
 /** What grows at a place: how many of the tufts there stay (0 to 1), and what they are like. */
 export interface Tuft {
@@ -28,6 +28,10 @@ export interface Tuft {
   flat?: number;
   /** One of the short, dark tufts of the limbs and the head. */
   short?: boolean;
+  /** Out of a strip of the shape's own. */
+  strip?: Strip | undefined;
+  /** There at every level. */
+  stays?: boolean;
 }
 
 /** Sows tufts over a mesh, `apart` meters from each other where all of them stay. */
@@ -99,6 +103,8 @@ export function sow(
       off: 0.005 + 0.016 * off * (1 - (tuft.flat ?? 0)),
       skin: n,
       short: tuft.short ?? false,
+      strip: tuft.strip,
+      ...(tuft.stays ? { stays: true } : {}),
       roll: 1.1 * (roll - 0.5) * (1 - (tuft.flat ?? 0)),
     });
   }

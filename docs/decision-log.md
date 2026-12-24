@@ -6789,7 +6789,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1032 · 2026-12-24 · open · The numbers of the bärsärk of five peoples
 
-**Question** (WP-2.165, D-1029). How strong is a bärsärk who is no människa? **The code today:** its numbers follow its people's as the rövare's do (D-1022), with one exception: a troll's has 380 health where the rule gives 545. Over 40 simulated fights of each, a player who stands and strikes beats one bärsärk of any people but the troll, loses to a troll's every time at 545 and in about 40% at 380, and loses to two dvärgar every time, as before D-1029; a player who steps back from the long wind-ups loses none. The dozen keeps two människor. **Recommendation:** keep for the first play.
+**Question** (WP-2.165, D-1029). How strong is a bärsärk who is no människa? **The code today:** its numbers follow its people's as the rövare's do (D-1022), with one exception: a troll's has 380 health where the rule gives 545. Over 40 simulated fights of each, a player who stands and strikes beats one bärsärk of any people but the troll, loses to a troll's every time at 545 and in about half at 380 (over five seeds; 40% at the one first tried), and loses to two dvärgar every time, as before D-1029; a player who steps back from the long wind-ups loses none. The dozen keeps two människor. **Recommendation:** keep for the first play.
 
 ### D-1033 · 2026-12-24 · open · What the shapes and the traces still lack
 
@@ -6803,6 +6803,18 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Decision** (Niklas, 2026-12-24, to the questions whether the order after the bear is wolf, boar, stag, and whether a character keeps one hamn for good): "Yes, I agree. Let's go to wolf. But I think choosing the berserker path should work, and should be [respecable]." The order stands: wolf, boar, stag. A player's bärsärk chooses its hamn as a path, has that one alone while it follows it, and may change the path by a respec; so no hamn is for good, against what was recommended. No fight is ever a choice among four. The wolf is WP-2.169, the boar WP-2.170, the stag WP-2.171. **For P-003** (phase 5): at which level the path is chosen, and what a respec costs and where it is done.
 
+### D-1036 · 2026-12-24 · open · The ulvhedin's numbers
+
+**Question** (WP-2.169, D-1034). How strong is the wolf's gift, and how strong an ulvhedin beside a bärsärk? **The code today:** in the wolf's shape the auto-attack comes 1.5 times as often, over the rage's own 1.5, so 2.25 times as often as a calm one's, and does what it did; the wind-up stays as long as it was, and every blow is drawn whole for all five peoples, so the drawing asks for no floor under the interval. An ulvhedin is its people's bärsärk with 1.05 times the health (225, 370, 195, 85 and 400). It wears a gray or a black hide, a troll a kilt of it too, and has a sword and most often a dagger, never an axe.
+
+**One who stands and strikes**, over 40 simulated fights of each, beats one of either kind of any people but the troll, with 115, 71, 162 and 179 of 200 health left against an ulvhedin (människa, dvärg, alv, two vättar) and 133, 60, 169 and 182 against a bärsärk. A troll of either kind is beaten in about half of the fights: over five seeds, 91 of 200 against the ulvhedin and 95 of 200 against the bärsärk, and from 13 to 24 of 40 by the seed.
+
+**One who steps back** is hit by neither kind, but for one blow of the two vättar, if the step begins in the moment the wind-up does, which no person manages. With 0.2 s to react and more, every blow of a människa's, an alv's or a vätte's rage lands (nearly every one of the vätte's), while a dvärg's can be left up to 0.3 s and a troll's up to about 0.4 s. It is the same for the bärsärk, whose wind-ups these are (0.4 to 0.8 s); the wolf gives 1.5 times as many such blows. Whether the människa's, the alv's and the vätte's wind-ups should be longer is part of this question.
+
+**The floor of D-1038.** No swing is to be shorter than 1.5 s, and the raging wolf's come every 0.71 s (alv), 0.80 (vätte), 0.98 (människa), 1.24 (dvärg) and 1.33 (troll). On today's intervals the floor would take most of the gift away: the rage alone brings the människa's, the alv's and the vätte's to the floor or under it, and leaves the wolf a quarter more blows than the bear as a dvärg and a third more as a troll. WP-2.172, which makes the weapons slower, has to settle how the floor, the weapons' speeds and the gift fit together.
+
+**Recommendation:** keep the numbers for the first play and until WP-2.172, not longer, and decide the wind-ups with that package.
+
 ### D-1037 · 2026-12-24 · holds · The rules of attributes and swings follow Dark Age of Camelot
 
 **Decision** (Niklas, 2026-12-24): "DAoC has a ruleset we should follow. Swing speed, str/dex/qui/[con]/wis/emp/int, etc". The attributes are eight (D-1038). A swing's time comes from the weapon's speed, quickness and haste, with a shortest swing. The formulas are taken and the numbers are ours, as are all names and texts. What P-057 left open is answered in D-1038.
@@ -6810,6 +6822,10 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 ### D-1038 · 2026-12-24 · holds · Eight attributes, slower weapons, styles with the swing, vigor beside mana
 
 **Decision** (Niklas, 2026-12-24, to P-057's four questions): "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations". And later the same day: "Remove wisdom since that is D&D. Just DAoC." (1) The attributes are the original's eight: strength, constitution, dexterity, quickness, intelligence, piety, empathy and charisma. (2) Weapons grow slower, 2.4 to 5.5 s, and no swing is shorter than 1.5 s; the damage a second stays, so that a fight lasts as long in fewer and heavier blows; this comes before the boar (WP-2.172). (3) A style goes with the next swing in place of the global cooldown, tried behind a switch on the proving ground before it is settled (WP-2.173). (4) Styles cost vigor and spells cost mana, which amends D-200. The formulas and the peoples' starting values are the original's as its players documented them (P-057 names each source).
+
+### D-1039 · 2026-12-24 · open · The wolf has a body and a texture set of its own
+
+**Question** (WP-2.169). The build order planned the wolf on the shapes' common body with its head in the second cell of their texture set. Does it keep a body and a set of its own? **The code today:** both are its own. On the bear's body the wolf's proportions gave a lean slab without a waist or a deep chest, which could be taken for a thin bear at 30 m, and the common set had no room for the dark saddle and the tufts of several tints. The price is about 70 KB of meshes more for a player who meets both beasts, 318 KB of textures, and a texture layer of 11.2 MB on a desktop's GPU (2.8 on a touch screen's) from the first wolf until the page closes: the arrays never shrink, but another set may take the layer once no wolf holds it. A player who meets no ulvhedin pays nothing. **Recommendation:** keep, and let the boar try the bear's body first, since it is as heavy.
 
 ### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
 
