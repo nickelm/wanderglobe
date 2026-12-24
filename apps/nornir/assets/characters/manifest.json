@@ -58,6 +58,7 @@
     "troll.cap.masculine": "skins/troll.cap.masculine.a320d42c6d.glbz",
     "beast.masculine": "skins/beast.masculine.7c7462bb31.glbz",
     "bear.masculine": "skins/bear.masculine.2b5fe8365d.glbz",
+    "wolf.masculine": "skins/wolf.masculine.bde632d7b3.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -819,6 +820,18 @@
         "tusks": { "primary": "#cdbd98" }
       },
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/paint.ts" }
+    },
+    {
+      "id": "wolf",
+      "mask": "textures/wolf.mask.aaaa36312b.webp",
+      "surface": "textures/wolf.surface.062991863c.webp",
+      "colors": {
+        "primary": "#6f6c69",
+        "secondary": "#b8ad9b",
+        "metal": "#3b3733",
+        "accent": "#1c1a1b"
+      },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
     }
   ],
   "skinned": [
@@ -1649,6 +1662,66 @@
       "triangles": [252, 80, 10],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bearCoat.ts" }
+    },
+    {
+      "id": "wolf.body.masculine",
+      "frame": "masculine",
+      "file": "wolf.masculine",
+      "kind": "extra",
+      "part": "wolf.body",
+      "texture": "wolf",
+      "build": false,
+      "triangles": [3900, 1699, 599],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolf.ts" }
+    },
+    {
+      "id": "wolf.head.masculine",
+      "frame": "masculine",
+      "file": "wolf.masculine",
+      "kind": "extra",
+      "part": "wolf.head",
+      "texture": "wolf",
+      "build": false,
+      "triangles": [3454, 1200, 379],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolf.ts" }
+    },
+    {
+      "id": "wolf.coat.masculine",
+      "frame": "masculine",
+      "file": "wolf.masculine",
+      "kind": "extra",
+      "part": "wolf.coat",
+      "texture": "wolf",
+      "build": false,
+      "triangles": [5836, 2078, 416],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
+    },
+    {
+      "id": "wolf.ruff.masculine",
+      "frame": "masculine",
+      "file": "wolf.masculine",
+      "kind": "extra",
+      "part": "wolf.ruff",
+      "texture": "wolf",
+      "build": false,
+      "triangles": [1200, 382, 72],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
+    },
+    {
+      "id": "wolf.eyes.masculine",
+      "frame": "masculine",
+      "file": "wolf.masculine",
+      "kind": "extra",
+      "part": "wolf.eyes",
+      "texture": "wolf",
+      "build": false,
+      "triangles": [252, 80, 10],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
     },
     {
       "id": "body.feminine",
