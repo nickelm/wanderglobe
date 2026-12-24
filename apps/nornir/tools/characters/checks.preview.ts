@@ -1,7 +1,7 @@
 /**
  * The character checks (P-051), one command: skeletons, feet, clipping, states and budgets.
  * Writes `tools/out/characters/checks.md`, a JSON of each part beside it, and pictures of the
- * worst places. `tests/characterChecks.test.ts` runs short versions with bounds.
+ * worst places. `tests/characterChecks.test.ts`, `characterClothes` and `characterHeld` run short versions with bounds.
  *
  * Env: CHECKS=skeletons,feet,held,outfits,pairs,states,costs for some; the report keeps what earlier
  * runs left. OUTFITS (48), POSES a clip (2), SHARE of the poses each outfit takes (0.5),

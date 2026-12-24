@@ -788,6 +788,11 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.run(0.5);
       expect(anchor.scale.x / narrow).toBeCloseTo(f.capsule.radius / f.person.radius, 1);
       expect(view.figure!.object.visible).toBe(false);
+      // Struck, it pales, and its coat is still seen.
+      p.strike(f, 1);
+      p.tick();
+      expect(twin.figure.flash).toBeGreaterThan(0.1);
+      expect(twin.figure.flash).toBeLessThan(0.35);
       p.strike(f, 999);
       p.run(1);
       expect(f.state).toBe('dead');
