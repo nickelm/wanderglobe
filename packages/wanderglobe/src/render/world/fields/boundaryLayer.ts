@@ -117,6 +117,7 @@ import { terraceFace } from './terraceFaces';
 
 import type { FaceGeometry, FaceSampler } from './terraceFaces';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 /**
  * The forest's density from which a boundary stops: the canopy's threshold less a margin, so
@@ -1202,8 +1203,7 @@ export class FieldBoundaryLayer {
   private mergeFaces(radial: Readonly<Vec3d>, R: number): void {
     this.facesDirty = false;
     if (this.faceMesh) {
-      this.group.remove(this.faceMesh);
-      this.faceMesh.geometry.dispose();
+      dropMesh(this.faceMesh);
       this.faceMesh = null;
     }
     const geos = [...this.faces.values()]
@@ -1269,8 +1269,7 @@ export class FieldBoundaryLayer {
       m.geometry.dispose();
     }
     if (this.faceMesh) {
-      this.group.remove(this.faceMesh);
-      this.faceMesh.geometry.dispose();
+      dropMesh(this.faceMesh);
       this.faceMesh = null;
     }
   }
@@ -1278,7 +1277,7 @@ export class FieldBoundaryLayer {
   dispose(): void {
     this.clear();
     for (const m of this.meshes) m.geometry.dispose();
-    this.faceMesh?.geometry.dispose();
+    if (this.faceMesh) dropMesh(this.faceMesh);
     for (const m of this.materials) m.dispose();
     this.faceMaterial.dispose();
   }

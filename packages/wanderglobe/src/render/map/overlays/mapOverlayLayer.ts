@@ -75,6 +75,7 @@ import type { ZoomBand } from '../zoomBands';
 import { daylightNode } from '../mapDaylight';
 import { CASING_COLOR, MARK_SHAPES, OVERLAY_LAYERS } from './mapOverlayModel';
 import type { MapOverlays, OverlayLayer } from './mapOverlayModel';
+import { dropMesh, forgetMesh } from '../../common/dropMesh';
 
 /** Lift above the draped relief (m), so lines clear the coarse heights they are draped on. */
 const LIFT = 300;
@@ -561,8 +562,11 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   setOverlays(o: MapOverlays<L> | null, heightAt: (p: Readonly<Point>) => number): void {
     for (const list of this.meshes.values()) {
       for (const mesh of list) {
-        this.group.remove(mesh);
-        if (mesh.userData.ownsGeometry) mesh.geometry.dispose();
+        if (mesh.userData.ownsGeometry) dropMesh(mesh);
+        else {
+          this.group.remove(mesh);
+          forgetMesh(mesh);
+        }
       }
     }
     this.meshes.clear();
@@ -613,6 +617,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
           const pairMeshes = list.filter((m) => m.geometry === mesh.geometry);
           for (const m of pairMeshes) {
             this.group.remove(m);
+            forgetMesh(m);
             list.splice(list.indexOf(m), 1);
           }
           mesh.geometry.dispose();
