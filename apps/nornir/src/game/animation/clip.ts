@@ -92,6 +92,8 @@ export interface ClipSource {
   release?: number;
   /** Both hands hold one haft for some of it: they keep their distance on another rig. */
   haft?: boolean;
+  /** The left hand holds something to the mouth: on another rig it keeps its place from the head. */
+  mouth?: boolean;
   /** The speed it was recorded at, where known; else it is read from the root or the feet. */
   speed?: Readonly<GroundVelocity>;
 }
@@ -170,7 +172,7 @@ export function buildClip(rig: Rig, source: ClipSource, options: BuildClipOption
     ...(source.haft ? { haft: true } : {}),
   };
   const made =
-    options.from && options.from !== rig ? refitClip(raw, options.from, rig, source.haft) : raw;
+    options.from && options.from !== rig ? refitClip(raw, options.from, rig, source) : raw;
   const placed = options.inPlace === false ? made : makeInPlace(made, rig);
   const walked = detectFootfalls(placed, rig);
   if (source.speed) return { ...walked, speed: { ...made.speed } };
