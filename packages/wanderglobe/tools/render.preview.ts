@@ -265,6 +265,7 @@ import { previewSeams } from './previewSeams';
 import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
+import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -3220,6 +3221,11 @@ it('renders preview views', async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
+  // WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), as the app's
+  // ?waterSurface=1; WATER_TIDE=-1..1 its tide as a share of half the range.
+  const waterSurface =
+    process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
+  if (waterSurface && process.env.WATER_TIDE) waterSurface.tide = Number(process.env.WATER_TIDE);
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
   // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
   // with every material's color replaced by its packed view depth.
@@ -5459,6 +5465,14 @@ it('renders preview views', async () => {
     scene.volumetrics.cirrus.value = process.env.CIRRUS
       ? Number(process.env.CIRRUS)
       : (v.cirrus ?? 0.5);
+    if (waterSurface) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        // At time 0 in every frame, so that a still is the same each time.
+        waterSurface.update(eye, 0);
+      };
+    }
     scene.volumetrics.reset();
     scene.clouds.enabled.value = process.env.CLOUDS === '0' ? 0 : 1;
     // RIVERS=x sets how strongly sub-pixel rivers are drawn (0 = their true pixel fraction).
@@ -5517,7 +5531,8 @@ it('renders preview views', async () => {
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
-        (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0);
+        (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
+        (waterSurface?.stats.pending ?? 0);
       const idle = s.pending === 0 && treesPending === 0;
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
@@ -6182,6 +6197,15 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (waterSurface) {
+        const w = waterSurface.stats;
+        const ms = (x: number) => (x / Math.max(1, w.built)).toFixed(1);
+        console.log(
+          `  water surface: ${w.drawn} sheets, ${(w.triangles / 1e6).toFixed(2)} M triangles; ` +
+            `${w.built} tiles built, per tile ground ${ms(w.ms.ground)}, cells ${ms(w.ms.cells)}, ` +
+            `mesh ${ms(w.ms.mesh)} ms`,
+        );
+      }
       if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its
       // measurement come from one run. The still is already on disk and the next read

@@ -1,0 +1,186 @@
+/**
+ * The water's surface on Dawn: its material compiles in both stages with the scene's own light,
+ * water and climate, and draws a mouth at high and at low tide without a validation error; the
+ * foam lies at the tide's own edge; and no angle of view gives a pixel that is not a number.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+} from 'three/webgpu';
+import { DEG, PLANET_RADIUS } from '../../src/core/units';
+import type { TileKey } from '../../src/core/tiles';
+import type { Vec3d } from '../../src/core/vec3d';
+import { placeCameraRelative } from '../../src/render/common/cameraRelative';
+import { ClimateTexture } from '../../src/render/common/climateTexture';
+import { PlanetLighting } from '../../src/render/world/lighting/planetLighting';
+import { LandShading } from '../../src/render/world/terrain/landShading';
+import { sheetMaterial } from '../../src/render/world/water/surface/sheetMaterial';
+import type { SheetMaterial } from '../../src/render/world/water/surface/sheetMaterial';
+import { SHEET_ATTRIBUTES } from '../../src/render/world/water/surface/sheetMesh';
+import type { SheetAttribute, SheetMesh } from '../../src/render/world/water/surface/sheetMesh';
+import { WaterShading } from '../../src/render/world/water/waterShading';
+import { SAMPLE_RADIUS, samplePoint } from '../helpers/channels';
+import { at, builtAt, RANGE } from '../waterSheets';
+import { testGpu } from './device';
+import { headlessRenderer } from './renderer';
+import type { HeadlessRenderer } from './renderer';
+
+const gpu = await testGpu();
+const W = 128;
+const H = 96;
+
+describe.skipIf(!gpu)('the water’s surface (TSL on Dawn)', () => {
+  let head: HeadlessRenderer;
+  let lighting: PlanetLighting;
+  let look: SheetMaterial;
+  beforeAll(async () => {
+    expect(SAMPLE_RADIUS).toBe(PLANET_RADIUS);
+    head = await headlessRenderer(gpu!.device, W, H);
+    lighting = new PlanetLighting(PLANET_RADIUS);
+    look = sheetMaterial({
+      lighting,
+      water: new WaterShading(lighting),
+      land: new LandShading(),
+      climate: new ClimateTexture(),
+    });
+  }, 300_000);
+  afterAll(() => {
+    look?.dispose();
+    head?.dispose();
+  });
+
+  const meshOf = (sheet: SheetMesh, eye: Vec3d): Mesh => {
+    const g = new BufferGeometry();
+    for (const name of Object.keys(SHEET_ATTRIBUTES) as SheetAttribute[])
+      g.setAttribute(name, new BufferAttribute(sheet.attributes[name], SHEET_ATTRIBUTES[name]));
+    g.setIndex(new BufferAttribute(sheet.index, 1));
+    const mesh = new Mesh(g, look.material);
+    mesh.frustumCulled = false;
+    mesh.userData.dualS = new Vector3(sheet.dualS.x, sheet.dualS.y, sheet.dualS.z);
+    mesh.userData.dualT = new Vector3(sheet.dualT.x, sheet.dualT.y, sheet.dualT.z);
+    mesh.userData.cell = sheet.cell;
+    placeCameraRelative(mesh, sheet.origin, eye);
+    return mesh;
+  };
+  /**
+   * A picture of tiles from `height` m over the point (x, y) of the sample, north up in it: `down`
+   * degrees under the horizon, `fov` degrees high.
+   */
+  const view = (
+    tiles: readonly TileKey[],
+    [x, y]: [number, number],
+    height: number,
+    down: number,
+    fov: number,
+  ) => {
+    const up = samplePoint(x, y);
+    const north = samplePoint(x, y + 1000)
+      .clone()
+      .sub(up);
+    north.addScaled(up, -north.dot(up)).normalize();
+    const eye = up.clone().scale(PLANET_RADIUS + height);
+    lighting.update(eye, up.clone().addScaled(north, 0.8).normalize());
+    lighting.atmosphere.bakeSky(head.renderer);
+    const scene = new Scene();
+    for (const k of tiles) scene.add(meshOf(builtAt(k).sheet!, eye));
+    const camera = new PerspectiveCamera(fov, W / H, 1, 20000);
+    const over = up.clone().scale(Math.cos(down * DEG));
+    over.addScaled(north, Math.sin(down * DEG));
+    camera.up.set(over.x, over.y, over.z);
+    const to = north.clone().scale(Math.cos(down * DEG));
+    to.addScaled(up, -Math.sin(down * DEG));
+    camera.lookAt(to.x, to.y, to.z);
+    return async (tide: number, clock: number): Promise<Uint8Array> => {
+      look.uniforms.tide.value = tide;
+      look.uniforms.clock.value = clock;
+      head.renderer.render(scene, camera);
+      await gpu!.finish();
+      return head.readRgb();
+    };
+  };
+  const share = (a: Uint8Array, f: (r: number, g: number, b: number) => boolean) => {
+    let n = 0;
+    for (let q = 0; q < a.length; q += 3) if (f(a[q]!, a[q + 1]!, a[q + 2]!)) n++;
+    return n / (a.length / 3);
+  };
+
+  it('draws a river’s mouth, its flats bare at low tide, without a validation error', async () => {
+    const draw = view([at(2650, -900)], [2650, -1020], 90, 35, 50);
+    const mean = await draw(0, 0);
+    const high = await draw(1, 3);
+    const low = await draw(-1, 3);
+    expect(gpu!.errors).toEqual([]);
+    // Water over a good part of the picture, more of it at high tide.
+    const drawn = (a: Uint8Array) => share(a, (r, gr, b) => r + gr + b > 12);
+    expect(drawn(mean)).toBeGreaterThan(0.2);
+    expect(drawn(high)).toBeGreaterThan(drawn(mean));
+    // Nothing burns out, and the flats laid bare are browner than the water over them was.
+    expect(share(high, (r, gr, b) => Math.min(r, gr, b) > 250)).toBeLessThan(0.02);
+    let bared = 0;
+    for (let q = 0; q < low.length; q += 3)
+      if (low[q]! - low[q + 2]! > mean[q]! - mean[q + 2]! + 8) bared++;
+    expect(bared / (low.length / 3)).toBeGreaterThan(0.01);
+  }, 300_000);
+
+  it('has its foam at the water’s edge at every tide, and none 30 m out', async () => {
+    // The sample's beach, away from its river: 0.004 m/m, 0 at x = 2725 m.
+    const y = -2500;
+    for (const tide of [-1, 0, 1]) {
+      const edge = 2725 - (tide * 0.5 * RANGE) / 0.004;
+      // Straight down from 60 m: 0.63 m to the pixel, the sea to the east.
+      const middle = edge + 15;
+      const tiles = new Map<string, TileKey>();
+      for (const dx of [-45, 0, 45])
+        for (const dy of [-35, 0, 35]) {
+          const k = at(middle + dx, y + dy, 12);
+          if (builtAt(k).sheet) tiles.set(`${k.x}/${k.y}`, k);
+        }
+      const a = await view([...tiles.values()], [middle, y], 60, 90, 50)(tide, 4);
+      // Foam is the one thing there that is bright in every color.
+      const white = (from: number, to: number) => {
+        const px = (m: number) => W / 2 + ((m - 15) / (2 * 60 * Math.tan(25 * DEG))) * H;
+        let n = 0;
+        let all = 0;
+        for (let r = 0; r < H; r++)
+          for (let c = Math.ceil(px(from)); c < px(to); c++) {
+            const q = 3 * (r * W + c);
+            all++;
+            if (Math.min(a[q]!, a[q + 1]!, a[q + 2]!) > 150) n++;
+          }
+        return n / all;
+      };
+      expect(white(0, 4), `the edge at tide ${tide}`).toBeGreaterThan(0.25);
+      expect(white(30, 45), `the water off it at tide ${tide}`).toBeLessThan(0.01);
+    }
+    expect(gpu!.errors).toEqual([]);
+  }, 300_000);
+
+  it('shows that foam white from low over the water', async () => {
+    // From 5 m up, 12 m off the edge, along the shore: there the water is nearly all mirror.
+    for (const tide of [-1, 0, 1]) {
+      const x = 2725 - (tide * 0.5 * RANGE) / 0.004 + 12;
+      const tiles = new Map<string, TileKey>();
+      for (const dx of [-120, -60, 0, 60, 120])
+        for (const dy of [0, 60, 120, 180, 240]) {
+          const k = at(x + dx, -2500 + dy, 12);
+          if (builtAt(k).sheet) tiles.set(`${k.x}/${k.y}`, k);
+        }
+      const a = await view([...tiles.values()], [x, -2500], 5, 12, 50)(tide, 4);
+      const white = (r: number, g: number, b: number) =>
+        Math.min(r, g, b) > 165 && Math.max(r, g, b) - Math.min(r, g, b) < 30;
+      expect(share(a, white), `at tide ${tide}`).toBeGreaterThan(0.014);
+    }
+    expect(gpu!.errors).toEqual([]);
+  }, 300_000);
+
+  it('draws water straight below the camera without a pixel that is no number', async () => {
+    // So narrow a view that line of sight and up are one direction but for float32's last bits.
+    const picture = await view([at(3300, -2500)], [3300, -2500], 60, 90, 0.1)(0, 0);
+    expect(share(picture, (r, g, b) => r + g + b < 12)).toBe(0);
+  }, 300_000);
+});
