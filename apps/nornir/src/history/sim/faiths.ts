@@ -1,0 +1,446 @@
+/**
+ * Faiths: most are about a shard, to worship it, ward it off or shun it; some are of the land and
+ * the dead. They spread from district to district, take rulers and are taken up by them, and part.
+ */
+import type { ConceptId } from '../../naming/types';
+import { clamp01, ramp } from '../maths';
+import type { Aspect, Cause, Stance } from '../record/types';
+import { characterOf } from './culture';
+import { earn, lives, makePerson } from './persons';
+import { ASPECT_WORDS } from './shards';
+import type { LiveFaith, Sim } from './state';
+import { draw } from './state';
+
+export const FAITH_TUNING = {
+  most: 11,
+  /** Chance a quarter century that a district turns to a neighbor's faith, before its reasons. */
+  spread: 0.2,
+  schism: 0.09,
+} as const;
+
+const TENETS: Record<Stance, Record<Aspect, string>> = {
+  worship: {
+    fire: 'what burns is made clean',
+    ice: 'stillness is the only prayer that lasts',
+    deep: 'every river goes home, and so shall we',
+    storm: 'the god speaks once, and loudly',
+    stone: 'what is cut in stone is so',
+    bloom: 'let everything grow',
+    sand: 'the wind owns every house',
+  },
+  ward: {
+    fire: 'keep the hearth small and the watch long',
+    ice: 'no door is barred to the cold and tired',
+    deep: 'a lamp is kept lit by every shore',
+    storm: 'ring the bells before the thunder',
+    stone: 'no stone is taken without one laid',
+    bloom: 'cut back the thorn on the same day each year',
+    sand: 'a well is holy, whoever dug it',
+  },
+  shun: {
+    fire: 'no work of the shard under our roofs',
+    ice: 'turn your back to it and walk',
+    deep: 'speak no name over deep water',
+    storm: 'whoever calls the wind shall go with it',
+    stone: 'leave the old stones where they lie',
+    bloom: 'eat nothing that grew near it',
+    sand: 'take nothing the sand gives back',
+  },
+};
+const COMMON = [
+  'the dead are to be named once a year',
+  'an oath outlives the one who swore it',
+  'nobody is buried without bread',
+  'the first fruit is for the stranger',
+  'who can read shall read aloud',
+  'no weapon is carried past the threshold',
+  'the seventh day is for mending',
+];
+
+export function moveFaiths(sim: Sim): void {
+  foundFaiths(sim);
+  spreadFaiths(sim);
+  convertRealms(sim);
+  partFaiths(sim);
+  for (const f of sim.faiths) if (f.rec.died < 0 && f.regions === 0) f.rec.died = sim.year;
+}
+
+// ---- Founding ----
+
+function foundFaiths(sim: Sim): void {
+  const r = sim.rng('prophets');
+  let living = sim.faiths.filter((f) => f.rec.died < 0).length;
+  if (sim.year < 75) return;
+  for (const shard of sim.shards) {
+    if (living >= FAITH_TUNING.most) return;
+    const about = sim.faiths.filter((f) => f.rec.died < 0 && f.rec.shard === shard.rec.id).length;
+    if (!r.chance(about === 0 ? 0.16 : 0.012 / about)) continue;
+    // Where many live within sight of what the shard does.
+    const at = draw(
+      r,
+      Array.from(sim.people, (p, i) =>
+        p > 300 && sim.corrupter[i] === shard.rec.id && sim.corruption[i] > 0.1
+          ? p * ramp(sim.corruption[i], 0.05, 0.4)
+          : 0,
+      ),
+    );
+    if (at < 0) continue;
+    const t = sim.cultures[sim.culture[at]].rec.traits;
+    const stance = (['worship', 'ward', 'shun'] as const)[
+      draw(r, [0.6 + 0.6 * t.zeal, 0.8 + 0.4 * t.piety, 0.5 + 0.5 * t.insularity])
+    ];
+    const stirred = shard.pulse >= 0 ? shard.pulse : shard.fall;
+    found(sim, at, shard.rec.id, stance, -1, [
+      {
+        event: stirred,
+        how:
+          shard.pulse >= 0
+            ? 'the shard had stirred'
+            : 'the shard had lain there since the sundering',
+      },
+      { fact: `the {culture/${sim.culture[at]}} are ${characterOf(t)}` },
+    ]);
+    living++;
+  }
+  for (const c of sim.cultures) {
+    if (living >= FAITH_TUNING.most) return;
+    if (c.rec.died >= 0 || c.rec.traits.piety < 0.1 || c.regions < 12) continue;
+    const at = c.rec.homeland;
+    if (sim.culture[at] !== c.rec.id || sim.faith[at] >= 0 || sim.people[at] < 200) continue;
+    if (!r.chance(0.05)) continue;
+    found(sim, at, -1, 'ward', -1, [
+      {
+        fact: `the {culture/${c.rec.id}} are pious, and no shard lay near enough to pray to or against`,
+      },
+    ]);
+    living++;
+  }
+}
+
+function found(
+  sim: Sim,
+  region: number,
+  shard: number,
+  stance: Stance,
+  parent: number,
+  because: Cause[],
+  regions: number[] = firstFlock(sim, region),
+): LiveFaith {
+  const r = sim.rng('prophets');
+  const id = sim.faiths.length;
+  const culture = sim.culture[region];
+  const founder = makePerson(sim, { culture, age: 26 + r.int(30) }).rec;
+  const aspect = shard >= 0 ? sim.shards[shard].rec.aspect : null;
+  const tenets = [
+    ...(aspect ? [TENETS[stance][aspect]] : ['the land remembers whoever is kind to it']),
+    r.pick(COMMON),
+  ];
+  const live: LiveFaith = {
+    rec: {
+      id,
+      name: 0,
+      shard,
+      stance,
+      founder: founder.id,
+      holySite: region,
+      parent,
+      born: sim.year,
+      died: -1,
+      tenets,
+      bornEvent: 0,
+    },
+    regions: 0,
+    people: 0,
+    lastSchism: sim.year,
+  };
+  sim.faiths.push(live);
+  const taught =
+    shard < 0
+      ? 'that the land itself is to be thanked'
+      : stance === 'worship'
+        ? `that {shard/${shard}} is the god, waiting`
+        : stance === 'ward'
+          ? `that {shard/${shard}} must be watched and kept in`
+          : `that {shard/${shard}} must be left alone and never named`;
+  const e = sim.emit(
+    parent >= 0 ? 'schism' : 'faith-founded',
+    region,
+    parent >= 0
+      ? `{person/${founder.id}} broke with the {faith/${parent}} in ${sim.place(region)} and taught ${taught}; ${regions.length} districts followed`
+      : `In ${sim.place(region)}, {person/${founder.id}} began to teach ${taught}`,
+    {
+      who: [
+        ['founder', `person/${founder.id}`],
+        ['faith', `faith/${id}`],
+        ...(parent >= 0 ? ([['parent', `faith/${parent}`]] as const) : []),
+      ],
+      because,
+      effects: [
+        { what: 'founded', ref: `faith/${id}` },
+        ...(parent >= 0
+          ? [
+              {
+                what: 'lost' as const,
+                ref: `faith/${parent}` as const,
+                amount: regions.length,
+                text: 'districts',
+              },
+            ]
+          : []),
+      ],
+      weight: parent >= 0 ? 0.5 : 0.4,
+    },
+  );
+  live.rec.bornEvent = e.id;
+  founder.roles.push({ role: 'prophet', ref: `faith/${id}`, from: sim.year, to: -1 });
+  if (parent < 0) earn(sim, founder.id, 'the Seer', e.id);
+  const words: [ConceptId, number][] = aspect
+    ? ASPECT_WORDS[aspect].concepts.map((c, k) => [c, 3 - 0.5 * k])
+    : [
+        ['land', 2],
+        ['field', 1],
+        ['dawn', 1],
+      ];
+  live.rec.name = sim.names.coin({
+    entity: `faith/${id}`,
+    type: 'faith',
+    language: sim.tongue(culture),
+    year: sim.year,
+    reason: { event: e.id },
+    licensed: [
+      ...words.filter((w) => w[1] > 0),
+      ['god', 1.5],
+      ['holy', 1],
+      ['light', stance === 'ward' ? 2 : 0.5],
+      ['warden', stance === 'ward' ? 2 : 0.1],
+      ['quiet', stance === 'shun' ? 2 : 0.1],
+      ['law', 0.6],
+      ['oath', 0.6],
+    ],
+    show: 'english',
+  }).id;
+  for (const i of regions) sim.setFaith(i, id, e.id);
+  return live;
+}
+
+/** Those who heard the founder: the district and those of the same people beside it. */
+function firstFlock(sim: Sim, region: number): number[] {
+  const out = [region];
+  for (const w of sim.land.ways[region])
+    if (!w.bySea && sim.culture[w.to] === sim.culture[region] && sim.people[w.to] > 40)
+      out.push(w.to);
+  return out;
+}
+
+// ---- Spreading ----
+
+function spreadFaiths(sim: Sim): void {
+  const { land } = sim;
+  const r = sim.rng('conversion');
+  const turned = new Map<number, number[]>();
+  for (let i = 0; i < land.count; i++) {
+    if (sim.people[i] < 40 || sim.culture[i] < 0) continue;
+    const own = sim.faith[i];
+    const realm = sim.owner[i];
+    const state = realm >= 0 ? sim.realms[realm].rec.faith : -1;
+    let best = -1;
+    let score = 0;
+    const seen = new Map<number, number>();
+    for (const w of land.ways[i]) {
+      const f = sim.faith[w.to];
+      if (f < 0 || f === own) continue;
+      const kin = sim.culture[w.to] === sim.culture[i] ? 1 : 0.35;
+      seen.set(f, (seen.get(f) ?? 0) + (kin * land.step) / w.cost);
+    }
+    if (state >= 0 && state !== own) seen.set(state, (seen.get(state) ?? 0) + 1.5);
+    for (const [f, near] of seen) {
+      const faith = sim.faiths[f].rec;
+      // A faith about a shard speaks to those who live with it.
+      const speaks =
+        faith.shard >= 0 && sim.corrupter[i] === faith.shard ? 1 + 2 * sim.corruption[i] : 1;
+      const young = 1 + ramp(sim.year - faith.born, 500, 0);
+      const v = near * speaks * young;
+      if (v > score) [best, score] = [f, v];
+    }
+    if (best < 0) continue;
+    const t = sim.cultures[sim.culture[i]].rec.traits;
+    // Those who hold a faith already let go of it slowly, and more slowly if their realm holds it too.
+    const firm = own < 0 ? 1 : 0.25 + 0.75 * ramp(sim.year - sim.faiths[own].rec.born, 25, 200);
+    const holds = own < 0 ? 1 : firm * (own === state ? 0.04 : best === state ? 0.35 : 0.12);
+    const p = FAITH_TUNING.spread * Math.min(3, score) * holds * (1 + 0.4 * t.openness);
+    if (!r.chance(clamp01(p))) continue;
+    const list = turned.get(best);
+    if (list) list.push(i);
+    else turned.set(best, [i]);
+  }
+  for (const [f, regions] of turned) {
+    const at = regions.reduce((a, b) => (sim.people[b] > sim.people[a] ? b : a));
+    const more = regions.length > 1 ? ` and ${regions.length - 1} more districts` : '';
+    const last = lastSpread(sim).get(f) ?? sim.faiths[f].rec.bornEvent;
+    const e = sim.emit(
+      'conversion',
+      at,
+      `The people of ${sim.place(at)}${more} took up the {faith/${f}}`,
+      {
+        who: [['faith', `faith/${f}`]],
+        because: [{ event: last, how: 'its preachers had come so far' }],
+        effects: [{ what: 'gained', ref: `faith/${f}`, amount: regions.length, text: 'districts' }],
+        weight: 0.04 + Math.min(0.2, regions.length / 150),
+      },
+    );
+    lastSpread(sim).set(f, e.id);
+    for (const i of regions) sim.setFaith(i, f, e.id);
+  }
+}
+const spreads = new WeakMap<Sim, Map<number, number>>();
+const lastSpread = (sim: Sim): Map<number, number> => {
+  let m = spreads.get(sim);
+  if (!m) spreads.set(sim, (m = new Map()));
+  return m;
+};
+
+function convertRealms(sim: Sim): void {
+  const r = sim.rng('courts');
+  for (const live of sim.living) {
+    if (!lives(sim, live.ruler)) continue;
+    const share = new Map<number, number>();
+    for (const i of live.regions)
+      if (sim.faith[i] >= 0)
+        share.set(sim.faith[i], (share.get(sim.faith[i]) ?? 0) + sim.people[i]);
+    let best = -1;
+    for (const [f, p] of share) if (best < 0 || p > share.get(best)!) best = f;
+    if (best < 0 || best === live.rec.faith) continue;
+    if (share.get(best)! < live.people * (live.rec.faith < 0 ? 0.3 : 0.5) || !r.chance(0.45))
+      continue;
+    const old = live.rec.faith;
+    const here = live.regions.find((i) => sim.faith[i] === best)!;
+    const log = lastSpread(sim).get(best) ?? sim.faiths[best].rec.bornEvent;
+    const e = sim.emit(
+      'conversion',
+      here,
+      `{person/${live.ruler}} took the {faith/${best}} for {realm/${live.id}}` +
+        (old >= 0 ? ` and gave up the {faith/${old}}` : ''),
+      {
+        who: [
+          ['ruler', `person/${live.ruler}`],
+          ['realm', `realm/${live.id}`],
+          ['faith', `faith/${best}`],
+        ],
+        because: [{ event: log, how: 'so many of its people held to it already' }],
+        effects: [{ what: 'changed', ref: `realm/${live.id}`, text: 'faith' }],
+        weight: 0.15 + Math.min(0.2, live.regions.length / 200),
+      },
+    );
+    live.rec.faith = best;
+    if (sim.persons[live.ruler].piety > 0.65) earn(sim, live.ruler, 'the Pious', e.id);
+  }
+}
+
+// ---- Parting ----
+
+function partFaiths(sim: Sim): void {
+  const r = sim.rng('schisms');
+  let living = sim.faiths.filter((f) => f.rec.died < 0).length;
+  for (const f of [...sim.faiths]) {
+    if (f.rec.died >= 0 || living >= FAITH_TUNING.most) continue;
+    const since = sim.year - f.lastSchism;
+    if (f.regions < 60 || since < 225) continue;
+    if (
+      !r.chance(
+        FAITH_TUNING.schism * ramp(f.regions, 50, 300) * (1 - living / (FAITH_TUNING.most + 1)) * 2,
+      )
+    )
+      continue;
+    // It parts where a realm that holds it stands against the realm of its holy place, or where
+    // another people than its founder's holds it.
+    const site = sim.owner[f.rec.holySite];
+    let rebel = -1;
+    let least = 0.1;
+    for (const live of sim.living) {
+      if (live.rec.faith !== f.rec.id || live.id === site || live.regions.length < 6) continue;
+      const opinion = site >= 0 ? (sim.known(site, live.id)?.opinion ?? 0) : 0;
+      const v =
+        opinion -
+        live.regions.length / 200 -
+        (live.rec.culture === sim.persons[f.rec.founder].rec.culture ? 0 : 0.2);
+      if (v < least) [rebel, least] = [live.id, v];
+    }
+    if (rebel < 0) continue;
+    const live = sim.realms[rebel];
+    const regions = live.regions.filter((i) => sim.faith[i] === f.rec.id);
+    for (const other of sim.living)
+      if (
+        other !== live &&
+        other.rec.culture === live.rec.culture &&
+        live.neighbors.has(other.id) &&
+        other.id !== site
+      )
+        regions.push(...other.regions.filter((i) => sim.faith[i] === f.rec.id && r.chance(0.6)));
+    if (regions.length < 6) continue;
+    const at = regions.reduce((a, b) => (sim.people[b] > sim.people[a] ? b : a));
+    const stances: Stance[] = ['worship', 'ward', 'shun'];
+    const stance = f.rec.shard < 0 ? 'ward' : r.pick(stances.filter((s) => s !== f.rec.stance));
+    const war = site >= 0 ? sim.known(site, rebel) : undefined;
+    const grudge = war?.claims.filter((c) => c.kind === 'land').pop();
+    const pulse = f.rec.shard >= 0 ? sim.shards[f.rec.shard].pulse : -1;
+    const because: Cause[] = [];
+    if (pulse >= 0)
+      because.push({
+        event: pulse,
+        how: 'the shard had stirred, and the old prayers had not held it',
+      });
+    if (grudge) because.push({ event: grudge.event, how: grudge.how });
+    if (because.length === 0)
+      because.push(
+        {
+          event: f.rec.bornEvent,
+          how: `the {faith/${f.rec.id}} was ${sim.year - f.rec.born} years old and read in many ways`,
+        },
+        {
+          fact: `{realm/${rebel}} would not take its priests from ${site >= 0 ? `{realm/${site}}` : 'so far away'}`,
+        },
+      );
+    const born = found(sim, at, f.rec.shard, stance, f.rec.id, because, regions);
+    f.lastSchism = sim.year;
+    living++;
+    live.rec.faith = born.rec.id;
+    if (site >= 0) sim.sour(site, rebel, -0.35);
+  }
+}
+
+/** Small circles that pray to what others fear, when a shard stirs. Adventurers break some. */
+export function raiseCults(sim: Sim): void {
+  const r = sim.rng('cults');
+  for (const shard of sim.shards) {
+    if (shard.pulse < 0 || !r.chance(0.2)) continue;
+    const at = draw(
+      r,
+      Array.from(sim.people, (p, i) =>
+        p > 150 && sim.corrupter[i] === shard.rec.id && sim.corruption[i] > 0.25 ? 1 : 0,
+      ),
+    );
+    const seat = at < 0 ? -1 : sim.seatOf(at);
+    if (seat < 0 || sim.cults.some((c) => c.region === at)) continue;
+    const e = sim.emit(
+      'cult',
+      at,
+      `In {settlement/${seat}}, some began to meet by night and pray to {shard/${shard.rec.id}}`,
+      {
+        who: [
+          ['place', `settlement/${seat}`],
+          ['shard', `shard/${shard.rec.id}`],
+        ],
+        because: [{ event: shard.pulse, how: 'the shard had stirred, and fear goes both ways' }],
+        weight: 0.1,
+        settlement: seat,
+      },
+    );
+    sim.cults.push({
+      region: at,
+      settlement: seat,
+      shard: shard.rec.id,
+      event: e.id,
+      year: sim.year,
+    });
+  }
+}
