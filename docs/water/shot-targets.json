@@ -133,15 +133,15 @@
       "hours": 15
     },
     {
-      "id": "c2-great-fall",
-      "title": "River C: the great fall",
-      "at": [-50.04, -179.518],
+      "id": "c2-tallest-fall",
+      "title": "The tallest waterfall: 144 m from a hanging valley",
+      "at": [-52.3795, -176.2104],
       "flow": true,
-      "heading": 165,
-      "distance": 360,
-      "height": 42,
+      "heading": 180,
+      "distance": 460,
+      "height": 20,
       "day": 10,
-      "hours": 16
+      "hours": 11
     },
     {
       "id": "c3-estuary",
