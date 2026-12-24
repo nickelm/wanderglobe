@@ -36,7 +36,7 @@ import { catmullRom } from './ground';
 import { hash3, noise1 } from './hash';
 import { bankfullDepth, bankfullDischarge, bankHeight, flowSpeed, smoothstep } from './hydraulics';
 import { NEIGHBOR_OFFSETS } from '../../core/cubeGrid';
-import { neighbors8 } from '../drainage';
+import { BasinCell, neighbors8 } from '../drainage';
 import type { SegmentPool } from './pool';
 import { channelForm, formWidth, typeOfForm } from './reaches';
 import type { SegmentBins } from './segmentBins';
@@ -67,6 +67,9 @@ export const STREAM_TUNING = {
   points: 64,
   /** The farthest a stream's valley reaches past its channel (m). */
   reach: 640,
+  /** How far a stream looks for the river it joins (cells), and what a meter of climb costs (m of way). */
+  join: 4,
+  climbCost: 40,
   /** The least fall of a stream (m/m). */
   fall: 1e-5,
 };
@@ -89,6 +92,8 @@ export class StreamNetwork {
   private readonly donor: Int32Array;
   private readonly riverLine: Map<number, number>;
   private readonly ground: (d: Readonly<Vec3d>) => number;
+  /** Where the streams that end on rivers meet them. */
+  private readonly joins = new Map<number, RiverPoint>();
   /** Where each cell's stream runs, its mean discharge (m³/s) and its catchment (km²). */
   private readonly receiver: Int32Array;
   private readonly flow: Float32Array;
@@ -149,6 +154,15 @@ export class StreamNetwork {
       if (!ice && ((q >= limit && arid[c]! < t.washArid) || wash || q >= t.washPerennial))
         this.holds[c] = 1;
     }
+    // A stream that has begun runs on until it meets a river, a lake or the sea: past cells that
+    // would not start one, over the lowest ground at a coast and onto the ice. In a closed basin it
+    // ends at the playa's edge.
+    for (let i = 0; i < order.length; i++) {
+      const c = order[i]!;
+      const r = this.holds[c] ? receiver[c]! : -1;
+      if (r < 0 || receiver[r]! < 0 || height[r]! <= 0 || this.onRiver(r)) continue;
+      if (Number.isNaN(this.stillLevel(r))) this.holds[r] = 1;
+    }
     // Levels: each node under its ground by its banks and its valley, never above a donor's.
     const node = new Vec3d();
     const L = this.level;
@@ -169,10 +183,26 @@ export class StreamNetwork {
       if (!this.holds[c]) continue;
       const r = receiver[c]!;
       if (r < 0) continue;
-      const floor = this.holds[r] ? L[r]! : lakeDepth[r]! > 0 ? height[r]! + lakeDepth[r]! : 0;
+      const still = this.stillLevel(r);
+      let floor = 0;
+      if (this.holds[r]) floor = L[r]!;
+      else if (still > 0) floor = still;
+      else if (height[r]! > 0) floor = this.join(c, this.nodeOf(c, node), L[c]!)?.level ?? 0;
       L[c] = Math.max(L[c]!, floor + t.fall * this.cell);
     }
     this.findFans();
+  }
+
+  /** The level (m) of the lake or the playa on cell `c`, NaN without one. */
+  private stillLevel(c: number): number {
+    const { height, drainage } = this.input;
+    if (drainage.lakeDepth[c]! > 0) return height[c]! + drainage.lakeDepth[c]!;
+    return drainage.basinCell?.[c] === BasinCell.Playa ? drainage.basinLevel![c]! : NaN;
+  }
+
+  /** Whether a river runs through cell `c`. */
+  private onRiver(c: number): boolean {
+    return this.riverLine.has(c);
   }
 
   /** A fan stands where a stream's link runs on from steep ground over a hollow to flatter ground. */
@@ -335,6 +365,11 @@ export class StreamNetwork {
     return d < 0 || !this.holds[d];
   }
 
+  /** The cell the stream of cell `c` runs into, another stream's or not; −1 for none. */
+  into(c: number): number {
+    return this.receiver[c]!;
+  }
+
   /** The node of cell `c`: its center drawn toward its neighbors along the stream, and jittered. */
   private nodeOf(c: number, out: Vec3d): Vec3d {
     const { receiver } = this;
@@ -460,20 +495,30 @@ export class StreamNetwork {
     );
   }
 
-  /** The nearest point on a river to `p`, within `reach` m: its segment and place. */
-  private nearestRiver(p: Readonly<Vec3d>, reach: number, line = -1): RiverPoint | null {
+  /**
+   * Where the stream of cell `c`, from its node `a` at `level`, runs into a river: the nearest
+   * point whose water is no higher, since a river near on the far side of a ridge may run a
+   * hundred meters above it; null where none runs within `STREAM_TUNING.join` cells.
+   */
+  private join(c: number, a: Readonly<Vec3d>, level: number): RiverPoint | null {
+    const known = this.joins.get(c);
+    if (known) return known;
     const d = this.pool.all.data;
     let best = Infinity;
     let at = -1;
-    for (const s of this.rivers.nearPoint(p, reach)) {
-      const x = segmentDistance(d, s, p, this.radius);
-      if (x < best) {
-        best = x;
+    // The near ones first: a cost under the distance looked over is the least of all.
+    for (const reach of [0.4 * STREAM_TUNING.join, STREAM_TUNING.join]) {
+      this.rivers.around(a, reach * this.cell, (s, x) => {
+        if (x >= best) return;
+        const over = d[s * RIVER_SEGMENT_FIELDS + 11]! - level;
+        const cost = over > 0 ? x + STREAM_TUNING.climbCost * over : x;
+        if (cost >= best) return;
+        best = cost;
         at = s;
-      }
+      });
+      if (best <= reach * this.cell) break;
     }
-    void line;
-    if (at < 0 || best > reach) return null;
+    if (at < 0) return null;
     const o = at * RIVER_SEGMENT_FIELDS;
     const bx = d[o + 3]! - d[o]!;
     const by = d[o + 4]! - d[o + 1]!;
@@ -481,14 +526,14 @@ export class StreamNetwork {
     const bb = bx * bx + by * by + bz * bz;
     const t = Math.min(
       1,
-      Math.max(0, ((p.x - d[o]!) * bx + (p.y - d[o + 1]!) * by + (p.z - d[o + 2]!) * bz) / bb),
+      Math.max(0, ((a.x - d[o]!) * bx + (a.y - d[o + 1]!) * by + (a.z - d[o + 2]!) * bz) / bb),
     );
-    return {
+    const found: RiverPoint = {
       p: new Vec3d(d[o]! + t * bx, d[o + 1]! + t * by, d[o + 2]! + t * bz).normalize(),
       level: d[o + 10]! + (d[o + 11]! - d[o + 10]!) * t,
-      width: d[o + 6]! + (d[o + 7]! - d[o + 6]!) * t,
-      distance: best,
     };
+    this.joins.set(c, found);
+    return found;
   }
 
   /** Builds the link of cell `c` if it is not built yet: its range of segments. */
@@ -507,8 +552,7 @@ export class StreamNetwork {
   }
 
   private build(c: number): void {
-    const { drainage, height } = this.input;
-    const { lakeDepth } = drainage;
+    const { height } = this.input;
     const { receiver, flow: discharge } = this;
     const { arid, gravel, slope: fall, sediment } = this.fields;
     const t = STREAM_TUNING;
@@ -518,12 +562,12 @@ export class StreamNetwork {
     const a = this.nodeOf(c, new Vec3d());
     let b = this.nodeOf(r, new Vec3d());
     let endLevel: number;
-    let joins: RiverPoint | null;
+    const still = this.stillLevel(r);
     if (this.holds[r]) endLevel = this.level[r]!;
-    else if (lakeDepth[r]! > 0) endLevel = height[r]! + lakeDepth[r]!;
+    else if (!Number.isNaN(still)) endLevel = still;
     else if (height[r]! <= 0) endLevel = 0;
     else {
-      joins = this.nearestRiver(a, 4 * this.cell);
+      const joins = this.join(c, a, this.level[c]!);
       if (!joins) return;
       b = joins.p;
       endLevel = joins.level;
@@ -631,6 +675,13 @@ export class StreamNetwork {
       if (hit) {
         p.copy(hit.p);
         w = Math.min(level, hit.level);
+        // The way fell under the river's water before it came there: held at its level instead.
+        if (w < hit.level)
+          for (let q = 0; q < m; q++) {
+            const k = q * LP_FIELDS + LP.surf;
+            L[k] = L[k + 1] = Math.min(first, Math.max(L[k]!, hit.level));
+          }
+        w = Math.min(first, Math.max(w, hit.level));
       }
       level = w;
       was = p.clone();
@@ -728,8 +779,6 @@ export class StreamNetwork {
           a.z + (b.z - a.z) * t,
         ).normalize(),
         level: d[o + 10]! + (d[o + 11]! - d[o + 10]!) * u,
-        width: d[o + 6]!,
-        distance: 0,
       };
     }
     return out;
@@ -819,9 +868,8 @@ export class StreamNetwork {
   }
 }
 
+/** A point on a river and its water's level there (m). */
 interface RiverPoint {
   p: Vec3d;
   level: number;
-  width: number;
-  distance: number;
 }
