@@ -18,8 +18,6 @@
  * square corners, amber when active.
  */
 
-import './touchMenu.css';
-
 /** What the controls drive: analog walk and climb in −1..1, and the fast pace. */
 export interface StickInput {
   forward: number;
