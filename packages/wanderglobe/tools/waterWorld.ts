@@ -2,7 +2,7 @@
  * A cached world with everything the water tools ask of it: the river index, the tile
  * synthesizer, the edits and their CPU twin, set up as the app sets them up (openWorld.ts),
  * without roads. `WATER=0` leaves the water stage out, so a tool can measure and draw the ground
- * as it was before it; `POOLS=0` its ponds, crater lakes and hot springs (the old kettles then).
+ * as it was before it, `FORESHORE=0` the flats between the tides; `POOLS=0` its ponds, crater lakes and hot springs (the old kettles then).
  */
 import { buildWorld } from '../src/world/worldBuild';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
@@ -80,6 +80,7 @@ export async function waterWorld(
       basinLevel: f.drainage.basinLevel,
       index,
       water,
+      tuning: process.env.FORESHORE === '0' ? { foreshore: 0 } : undefined,
       wonders: tileWonders(wonders),
       settlements,
     });

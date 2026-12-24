@@ -43,8 +43,8 @@ struct WaterNear {
   fade: f32, hill: f32, stamp: f32,
   // The nearest river's distance, half-width and surface; streams do not count.
   dist: f32, half: f32, surf: f32,
-  // Cover of the drawn rivers.
-  cover: f32,
+  // Cover of the drawn rivers, and the hold of the land the water built (forms.ts).
+  cover: f32, form: f32,
   // The bins' first entry and the one after the last.
   first: u32, last: u32, recs: u32,
 };
@@ -80,7 +80,7 @@ fn reachFloor(o: u32, at: ReachAt, half: f32, edge: f32) -> f32 {
 }
 
 fn waterNear(d: vec3f, tile: Tile, sx: i32, sy: i32, spacing: f32) -> WaterNear {
-  var w = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0u, 0u, 0u);
+  var w = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0.0, 0u, 0u, 0u);
   let bin = waterBin(tile, sx, sy);
   w.first = bin.x;
   w.last = bin.y;
@@ -90,7 +90,11 @@ fn waterNear(d: vec3f, tile: Tile, sx: i32, sy: i32, spacing: f32) -> WaterNear 
     let at = reachAt(o, d);
     let reach = segs[o + ${WR.reach}u];
     let kind = segs[o + ${WR.kind}u];
-    if (at.dist >= reach || kind >= ${f(FORM_STRIP)}) { continue; }
+    if (at.dist >= reach) { continue; }
+    if (kind >= ${f(FORM_STRIP)}) {
+      w.form = max(w.form, 1.0 - smoothstep(0.8 * reach, reach, at.dist));
+      continue;
+    }
     let half = mix(segs[o + ${WR.halfA}u], segs[o + ${WR.halfB}u], at.t);
     let floor = reachFloor(o, at, half, 1.0);
     let inner = half + 0.5 * floor;

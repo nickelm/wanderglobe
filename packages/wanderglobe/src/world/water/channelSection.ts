@@ -221,6 +221,17 @@ export function rapidRock(
   return Math.max(bed, bed + ((0.12 + 0.3 * a) * r - bed) * Math.min(1, 1.7 * q));
 }
 
+/** The ragged edge: the water's half-width as a share of the reach's own, `turns` along it. */
+export function raggedEdge(turns: number, phase: number): number {
+  const s = CHANNEL_SECTION;
+  const th = (TAU * turns) / PATTERN_PERIOD;
+  return (
+    1 +
+    s.edge[0] * Math.sin(th * s.edgeCycles[0] + TAU * phase) +
+    s.edge[1] * Math.sin(th * s.edgeCycles[1] + TAU * 3.7 * phase)
+  );
+}
+
 /** A reach's section at a point: how much of it holds there, its two lines and its water. */
 interface Line {
   fade: number;
@@ -283,12 +294,7 @@ function sectionLine(
   const left = ((px * mx + py * my + pz * mz) / ml) * radius;
   const turns = mix(e[x0 + EX.turnsA]!, e[x0 + EX.turnsB]!);
   const phase = e[x0 + EX.phase]!;
-  const th = (TAU * turns) / PATTERN_PERIOD;
-  const half =
-    hw *
-    (1 +
-      s.edge[0] * Math.sin(th * s.edgeCycles[0] + TAU * phase) +
-      s.edge[1] * Math.sin(th * s.edgeCycles[1] + TAU * 3.7 * phase));
+  const half = hw * raggedEdge(turns, phase);
   const side = Math.min(1, Math.max(-1, left / (0.3 * half)));
   const w = mix(d[o + 10]!, d[o + 11]!);
   const wet = (e[x0 + EX.type]! & EX_FLAGS.dry) === 0;
