@@ -22,6 +22,7 @@
  * - **Node distance.** Sea distance between the ocean cells touching each
  *   node's land, coast to coast.
  */
+import * as exact from '../../core/exact';
 import { PLANET_AREA_SCALE, PLANET_SCALE } from '../../core/units';
 import { CubeGrid } from '../../core/cubeGrid';
 import { MinHeap } from '../../core/heap';
@@ -340,8 +341,8 @@ function routeWidths(
       for (let s = step; s <= maxReach; s += step) {
         const ang = s / R;
         q.copy(p)
-          .scale(Math.cos(ang))
-          .addScaled(perp, sign * Math.sin(ang));
+          .scale(exact.cos(ang))
+          .addScaled(perp, sign * exact.sin(ang));
         if (label[grid.cellOfDirection(q)]! >= 0) {
           hit = s;
           break;

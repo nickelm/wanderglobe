@@ -5,6 +5,7 @@
  * general field over them all (`stressPage`), applied last. The folding check runs on it in the
  * tests and `tools/deform.preview.ts` draws it. Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 import { bakePage, BRUSH_LIMITS, DEFORM, greatestMove, pageOperator } from './deform';
 import type { DeformBrush, DeformOperator, DeformPage, DeformPin } from './deform';
@@ -47,8 +48,8 @@ export function stressPage(center: Readonly<Vec3d>): DeformPage {
     if (r2 >= 1) return [0, 0];
     const b = (1 - r2) * (1 - r2);
     return [
-      amount * b * Math.sin((Math.PI * n) / wave),
-      0.35 * amount * b * Math.cos((Math.PI * e) / wave),
+      amount * b * exact.sin((Math.PI * n) / wave),
+      0.35 * amount * b * exact.cos((Math.PI * e) / wave),
     ];
   });
 }
@@ -67,7 +68,7 @@ export function deformStressSet(
   // A gentle S-bend for the push: 600 m, its radius of curvature over 300 m.
   const pts: number[] = [];
   for (let s = -300; s <= 300; s += 15) {
-    const p = at(s, 25 * Math.sin(s / 150));
+    const p = at(s, 25 * exact.sin(s / 150));
     pts.push(p.x, p.y, p.z);
   }
   const ops: DeformOperator[] = [

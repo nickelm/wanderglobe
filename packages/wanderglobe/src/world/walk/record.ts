@@ -91,7 +91,7 @@ export async function unpackWalkField(r: WalkFieldRecord): Promise<WalkFieldData
   let at = 0;
   const take = (n: number): ArrayBuffer => all.slice(at, (at += n));
   const n = rest.w * rest.h;
-  const blocks = n / WALK_FIELD.block ** 2;
+  const blocks = n / (WALK_FIELD.block * WALK_FIELD.block);
   return {
     ...rest,
     cells: new Uint8Array(take(n)),

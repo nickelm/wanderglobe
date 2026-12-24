@@ -18,6 +18,7 @@
  * The search's state lies in pages made as they are touched. Same field, same way: ties go by the
  * cell's number.
  */
+import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
 import { MOVES } from '../networks/router';
 import { BLOCKED_SHARES, SLOPE_CLASS, WalkField, WATER_CLASS } from './field';
@@ -56,11 +57,11 @@ export const WAY = {
 
 /** The time a meter takes on a grade (rise over run along the move), over a flat meter's. */
 export function gradeTime(grade: number, least = 0.4): number {
-  return grade > 0 ? 1 / Math.max(least, Math.exp(-WAY.tobler * grade)) : 1;
+  return grade > 0 ? 1 / Math.max(least, exact.exp(-WAY.tobler * grade)) : 1;
 }
 
 /** What trees and houses add to a cell's time: the way round them. */
-export const blockedTime = (share: number): number => 1 / (1 - share) ** 2;
+export const blockedTime = (share: number): number => 1 / exact.pow(1 - share, 2);
 
 export interface CellWay {
   /** The cells from the start to the goal, or to the place nearest the goal that was reached. */
@@ -170,7 +171,7 @@ export function openCell(data: WalkFieldData, gait: WalkGait, c: number): number
       const n = j * data.w + i;
       const f = costs.factor(n);
       if (f === Infinity) continue;
-      const at = Math.hypot(di, dj) + 0.5 * (f - 1);
+      const at = exact.hypot(di, dj) + 0.5 * (f - 1);
       if (at < bestAt) {
         bestAt = at;
         best = n;
@@ -217,7 +218,7 @@ export function waySearch(data: WalkFieldData, o: CellAsk): (shut: readonly numb
       done: new Uint8Array(PAGE * PAGE),
     });
   const viaLink = new Map<number, number>();
-  const lengths = MOVES.map(([x, y]) => Math.hypot(x, y) * cell);
+  const lengths = MOVES.map(([x, y]) => exact.hypot(x, y) * cell);
   // What a move passes between its ends: the two cells beside a diagonal, those under a long move.
   const passed = MOVES.map(([x, y]): [number, number][] => {
     if (Math.abs(x) + Math.abs(y) < 2) return [];
@@ -273,7 +274,7 @@ export function waySearch(data: WalkFieldData, o: CellAsk): (shut: readonly numb
   // The least a rise adds: a meter at grade s takes at least 1 + k s flat meters, for s up to the climb.
   const k = Math.min(WAY.tobler, (1 / least - 1) / limits.climb);
   const left = (i: number, j: number, z: number): number =>
-    (Math.hypot(i - gi, j - gj) * cell + k * Math.max(0, goalZ - z)) / best;
+    (exact.hypot(i - gi, j - gj) * cell + k * Math.max(0, goalZ - z)) / best;
 
   let open = new MinHeap(1 << 12);
   /** Offers `n` a way of `g` s that comes by `by` (a move plus 1, or 255 for link `l`). */
@@ -451,7 +452,7 @@ export function waySearch(data: WalkFieldData, o: CellAsk): (shut: readonly numb
     let nearAt = Infinity;
     if (!found)
       eachTouched((c, p, q) => {
-        const away = Math.hypot((c % w) - gi, Math.floor(c / w) - gj);
+        const away = exact.hypot((c % w) - gi, Math.floor(c / w) - gj);
         if (p.done[q] && away < nearAt) {
           nearAt = away;
           near = c;
@@ -472,7 +473,7 @@ export function waySearch(data: WalkFieldData, o: CellAsk): (shut: readonly numb
           for (let m = 0; m < MOVES.length; m++) {
             const ni = i + MOVES[m]![0];
             const nj = j + MOVES[m]![1];
-            if (Math.hypot(ni - gi, nj - gj) >= Math.hypot(i - gi, j - gj)) continue;
+            if (exact.hypot(ni - gi, nj - gj) >= exact.hypot(i - gi, j - gj)) continue;
             if (ni < 0 || nj < 0 || ni >= w || nj >= h) reasons.outside++;
             else if (moveCost(c, i, j, field.height(c), m, nj * w + ni) === Infinity)
               reasons[refused]++;

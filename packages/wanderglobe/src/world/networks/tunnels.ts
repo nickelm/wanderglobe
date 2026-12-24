@@ -27,6 +27,7 @@
  * Arc lengths `s` are measured along the design line in three dimensions from the run's
  * first point (the neighbor on the ground before it). Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { BORE_SPRING, crownHeight, STRUCTURE } from './alignment';
 import { alignedPoint, boreHalfWidth, MOUTH, TUNNEL_MARGIN, structureRuns } from './alignments';
@@ -199,7 +200,9 @@ export function tunnelRecords(al: Alignments): TunnelRecord[] {
       // that point: the face stands where the cone's round end still holds the opening's width.
       const mouthHalf = (q: number) => Math.max(formation(q), halfWidth + MOUTH.side);
       const foot = (q: number) =>
-        Math.sqrt(Math.max(0, mouthHalf(q) ** 2 - (halfWidth + TUNNEL.holeMargin) ** 2));
+        Math.sqrt(
+          Math.max(0, exact.pow(mouthHalf(q), 2) - exact.pow(halfWidth + TUNNEL.holeMargin, 2)),
+        );
       let sIn = onCorridor(i0) ? s[first - i0]! + foot(i0) : 0;
       let sOut = onCorridor(i1) ? s[i1 - i0]! - foot(i1) : s.at(-1)!;
       if (sOut - sIn < 6) {

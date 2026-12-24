@@ -13,6 +13,7 @@ import { Rock } from '../src/world/lithology';
 import { Province } from '../src/world/provinces';
 import { DRAWN_GROUND, DrawnGround, planGround } from '../src/world/water/drawnGround';
 import type { WaterPlanInput } from '../src/world/water/plan';
+import { riverFingerprint } from '../src/world/water/fingerprint';
 import { finishedBuffers, WaterIndex } from '../src/world/water/waterIndex';
 import type { FinishedWater, WaterIndexOptions } from '../src/world/water/waterIndex';
 import { endWaterWorkers, planInWorker } from '../src/workers/waterClient';
@@ -112,6 +113,12 @@ describe('a water index made in a worker', () => {
     expect(a.places.length).toBeGreaterThan(a.pools!.sites.length);
     same(a, b, 'index');
     expect(there.plan.timings.length).toBe(here.plan.timings.length);
+  });
+
+  it('comes with its fingerprint, that of the index opened from it and of the one made in place', () => {
+    const print = out.flatMap((m) => (m.type === 'planned' ? [m.print] : []));
+    expect(print).toEqual([riverFingerprint(there)]);
+    expect(riverFingerprint(here)).toBe(print[0]);
   });
 
   it('builds the same streams, tile blocks and ponds, tile by tile', () => {
@@ -224,8 +231,12 @@ describe('the client of the water worker', () => {
       for (const data of out) w.onmessage({ data });
     });
     const stages: string[] = [];
-    const got = await planInWorker(input, { onStage: (s) => stages.push(s) });
+    const prints: string[] = [];
+    const got = await planInWorker(input, { onStage: (s) => stages.push(s) }, undefined, (p) =>
+      prints.push(p),
+    );
     expect(got).toBe(planned(out));
+    expect(prints).toEqual([riverFingerprint(there)]);
     expect(stages).toContain('planform');
     expect(seen.ended).toBe(1);
   });

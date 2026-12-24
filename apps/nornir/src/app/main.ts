@@ -1554,7 +1554,13 @@ async function main(): Promise<void> {
           : null,
         true,
       );
-      start.setStatus(`World ${worldParams.seed} is ready: click the map, then Walk here.`);
+      // The rivers' fingerprint, where a phone can show it: the same on every device (D-1010).
+      const { rivers } = w;
+      const mark = rivers
+        ? ` · rivers ${rivers.print.slice(0, 8)}, generator ${rivers.generator}` +
+          (rivers.kernels === 'guarded' ? '' : `, ${rivers.kernels} kernels`)
+        : '';
+      start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN };
       challenge.open(w, params.seed);
       void saves

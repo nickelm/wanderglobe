@@ -34,7 +34,27 @@ const u = (x: number) => `${x >>> 0}u`;
 /** The water level of no pond. */
 export const NO_STAMP_WATER = -1e30;
 
-export function landformStampsWgsl(L: StampLayout): string {
+/** The widest stamp of each kind (m): at most, and of the forty-nine in fifty that are not large. */
+const WIDEST = { all: [520, 380, 260, 300], small: [320, 250, 200, 250] } as const;
+
+/** Whether tiles of this sample spacing (m) draw any drumlin, knoll or kame: `lsResolved`. */
+export function stampsRise(spacing: number): boolean {
+  return [0, 1, 3].some((kind) => 1.001 * WIDEST.all[kind]! >= spacing);
+}
+
+/**
+ * `spacing`: the sample spacing (m) of the only tiles the kernel draws, whose text leaves out the
+ * stamps they cannot draw, and the kettles; `slope` false leaves out the gradient. Neither moves the
+ * height of a drumlin, knoll or kame.
+ */
+export function landformStampsWgsl(
+  L: StampLayout,
+  { spacing = null, slope = true }: { spacing?: number | null; slope?: boolean } = {},
+): string {
+  const drawn = (widths: readonly number[], kind: number) =>
+    spacing === null || 1.001 * widths[kind]! >= spacing;
+  // Of a kind whose large stamps alone are drawn, the others end before their shape is made.
+  const largeOnly = [0, 1, 3].filter((k) => drawn(WIDEST.all, k) && !drawn(WIDEST.small, k));
   const t = LANDFORM_STAMPS;
   const G = GATE_RAMPS;
   const share = (range: [number, number]) =>
@@ -262,10 +282,20 @@ fn lsDome(s: LsShape, d: vec3f) -> vec4f {
   let e = a * a / (L * L) + b * b / (W * W);
   if (e >= 1.0) { return vec4f(0.0); }
   let t = 1.0 - e;
-  let h = s.height * pow(t, s.power);
+  let h = s.height * pow(t, s.power);${
+    slope
+      ? ''
+      : `
+  return vec4f(h, 0.0, 0.0, 0.0);
+}`
+  }${
+    slope
+      ? `
   let dh = -s.height * s.power * pow(t, s.power - 1.0);
   return vec4f(h, dh * 2.0 * a / (L * L) * s.axis + dh * 2.0 * b / (W * W) * side);
-}
+}`
+      : ''
+  }
 
 // The lattice cells of a kind round d, on every face whose lattice may reach it.
 fn lsRisesKind(kind: u32, d: vec3f, spacing: f32, best: ptr<function, vec4f>) {
@@ -284,7 +314,11 @@ fn lsRisesKind(kind: u32, d: vec3f, spacing: f32, best: ptr<function, vec4f>) {
         let j = cj + dj;
         if (i < 0 || j < 0 || i >= nm || j >= nm) { continue; }
         let c = lsCandidate(kind, face, i, j);
-        if (!c.accept) { continue; }
+        if (!c.accept) { continue; }${largeOnly
+          .map(
+            (k) => `\n        if (kind == ${k}u && (c.h2.y >> 16u) >= ${t.large}u) { continue; }`,
+          )
+          .join('')}
         let s = lsShape(kind, face, i, j, c);
         let res = lsResolved(kind, s, spacing);
         if (res <= 0.0) { continue; }
@@ -297,12 +331,18 @@ fn lsRisesKind(kind: u32, d: vec3f, spacing: f32, best: ptr<function, vec4f>) {
 
 fn stampRises(d: vec3f, spacing: f32, near: u32) -> vec4f {
   var best = vec4f(0.0);
-  if ((near & 1u) != 0u) { lsRisesKind(0u, d, spacing, &best); }
-  if ((near & 2u) != 0u) { lsRisesKind(1u, d, spacing, &best); }
-  if ((near & 8u) != 0u) { lsRisesKind(3u, d, spacing, &best); }
-  return best;
+${[0, 1, 3]
+  .filter((k) => drawn(WIDEST.all, k))
+  .map((k) => `  if ((near & ${1 << k}u) != 0u) { lsRisesKind(${k}u, d, spacing, &best); }\n`)
+  .join('')}  return best;
+}
+${spacing === null ? kettlesWgsl(L.n) : ''}`;
 }
 
+/** The kettles, which only the drawing kernel digs. */
+function kettlesWgsl(n: number): string {
+  const t = LANDFORM_STAMPS;
+  return /* wgsl */ `
 // A kettle's ground over h (landforms.ts, kettleGround): (ground, weight, on the pond).
 fn lsKettle(s: LsShape, d: vec3f, h: f32, anchor: f32) -> vec3f {
   let r = length((d - s.center) * R);
@@ -330,7 +370,7 @@ fn stampKettles(d: vec3f, h0: f32, spacing: f32, near: u32, calm: f32) -> vec2f 
   var h = h0;
   var level = NO_STAMP_WATER;
   if ((near & 4u) == 0u || calm <= 0.0) { return vec2f(h, level); }
-  let nm = i32(${L.n}u * LS_SUB[2]);
+  let nm = i32(${n}u * LS_SUB[2]);
   let margin = 2.0 / f32(nm);
   for (var face = 0; face < 6; face++) {
     if (dot(d, FACE_NORMAL[face]) <= 0.5) { continue; }

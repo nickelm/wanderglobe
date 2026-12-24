@@ -14,6 +14,7 @@
  * smaller one's character is redrawn from `characters/nudge-k`, excluding the
  * larger one's, at most `MAX_REDRAWS` times ('s exception).
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import type { Rng } from '../core/rng';
 import { DEG, landformScale, PLANET_RADIUS } from '../core/units';
@@ -52,7 +53,7 @@ export const CONTINENT_MIN_AREA = 250_000e6;
 
 /** CONTINENT_MIN_AREA on a planet of `radius`: a quarter of it on the 500 km planet. */
 export function continentMinArea(radius: number): number {
-  return CONTINENT_MIN_AREA * landformScale(radius) ** 2;
+  return CONTINENT_MIN_AREA * exact.pow(landformScale(radius), 2);
 }
 
 /** How each character biases the stages it touches. Factors of 1 and offsets of 0 change nothing. */
@@ -149,7 +150,7 @@ export function labelContinents(
   const hasExtension: boolean[] = [];
   for (let p = 0; p < plates; p++) {
     area.push(a[p]! * radius * radius);
-    latitude.push(a[p]! > 0 ? Math.asin(Math.max(-1, Math.min(1, y[p]! / a[p]!))) : 0);
+    latitude.push(a[p]! > 0 ? exact.asin(Math.max(-1, Math.min(1, y[p]! / a[p]!))) : 0);
     hasConvergence.push(conv[p] === 1);
     hasExtension.push(ext[p] === 1);
   }
@@ -258,8 +259,8 @@ export function jsdBits(p: Float64Array, q: Float64Array): number {
     const a = p[i]! / sp;
     const b = q[i]! / sq;
     const m = 0.5 * (a + b);
-    if (a > 0) d += 0.5 * a * Math.log2(a / m);
-    if (b > 0) d += 0.5 * b * Math.log2(b / m);
+    if (a > 0) d += 0.5 * a * exact.log2(a / m);
+    if (b > 0) d += 0.5 * b * exact.log2(b / m);
   }
   return d;
 }

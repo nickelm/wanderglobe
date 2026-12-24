@@ -30,6 +30,7 @@
  * the fine relief, so roads, settlements and the contract's heights do not know them; the edits
  * act over them.
  */
+import * as exact from '../core/exact';
 import { CUBE_FACES, cubeFaceUvToDirection, directionToCubeFace } from '../core/coords';
 import type { CubeFace } from '../core/coords';
 import { rng } from '../core/rng';
@@ -241,12 +242,12 @@ const step3d = (a: number, b: number, x: number, out: [number, number]) => {
 const normal = (a: number, b: number) =>
   Math.min(
     2,
-    Math.max(-2, Math.sqrt(-2 * Math.log(Math.max(1e-9, a))) * Math.cos(2 * Math.PI * b)),
+    Math.max(-2, Math.sqrt(-2 * exact.log(Math.max(1e-9, a))) * exact.cos(2 * Math.PI * b)),
   );
 const sized = (
   s: { median: number; spread: number; min: number; max: number },
   z: number,
-): number => Math.min(s.max, Math.max(s.min, s.median * Math.exp(s.spread * z)));
+): number => Math.min(s.max, Math.max(s.min, s.median * exact.exp(s.spread * z)));
 
 /** The place's local frame over one block: the face's tangents and the meters of a data sample. */
 interface Frame {
@@ -276,7 +277,7 @@ export class FineStamps {
   near(data: FineData, t: TileKey, spacing: number): StampList {
     if (t.level < FINE_STAMPS.minLevel || t.level < data.key.level) return NONE;
     const F = FINE_STAMPS;
-    const size = TILE_TEXELS / 2 ** (t.level - data.key.level);
+    const size = TILE_TEXELS / exact.pow(2, t.level - data.key.level);
     const ox = t.x * size - data.key.x * TILE_TEXELS;
     const oy = t.y * size - data.key.y * TILE_TEXELS;
     const m = this.metric(data);
@@ -298,7 +299,7 @@ export class FineStamps {
       for (let i = at(box[0] - far); i <= at(box[2] + far); i++) {
         const b = this.block(data, i, j);
         for (const g of b.gullies)
-          if (hits(g.box, (Math.hypot(g.half, carried) - g.half) / m)) gullies.push(g);
+          if (hits(g.box, (exact.hypot(g.half, carried) - g.half) / m)) gullies.push(g);
         // A fan too small for the vertices still paints them.
         for (const g of b.fans) if (hits(g.box)) fans.push(g);
       }
@@ -323,7 +324,7 @@ export class FineStamps {
     for (const g of gullies) {
       const drawn =
         resolved(S.gully.resolved, g.half, spacing) *
-        (g.half / Math.hypot(g.half, S.gully.carried * spacing));
+        (g.half / exact.hypot(g.half, S.gully.carried * spacing));
       most = Math.max(most, scale.gully * g.depth * (1 - drawn));
     }
     // A fan's thickness is about a quarter of its half-width.
@@ -368,8 +369,8 @@ export class FineStamps {
     const face = CUBE_FACES[data.key.face]!;
     const u = (data.key.x * TILE_TEXELS + fx) / n;
     const v = (data.key.y * TILE_TEXELS + fy) / n;
-    const wu = Math.tan((Math.PI / 4) * (2 * u - 1));
-    const wv = Math.tan((Math.PI / 4) * (2 * v - 1));
+    const wu = exact.tan((Math.PI / 4) * (2 * u - 1));
+    const wv = exact.tan((Math.PI / 4) * (2 * v - 1));
     const len = Math.sqrt(1 + wu * wu + wv * wv);
     const d = cubeFaceUvToDirection(data.key.face, u, v);
     const tu = face.uAxis.clone().addScaled(d, -face.uAxis.dot(d));
@@ -705,8 +706,8 @@ class Tracer {
         .sub(into.at)
         .scale(R);
       const run = (v.dot(into.along) - into.length + into.foot) / into.foot;
-      const left = (1 - step3(0, 1, run)) ** 2 * into.depth;
-      const free = (1 - Math.min(1, left / depth)) ** 2;
+      const left = exact.pow(1 - step3(0, 1, run), 2) * into.depth;
+      const free = exact.pow(1 - Math.min(1, left / depth), 2);
       foot = Math.min(length, 1.3 * into.half + free * T.foot * length);
       taper = T.taper * free;
     }
@@ -780,7 +781,7 @@ class Tracer {
     const n = TILE_TEXELS << this.data.key.level;
     const p = new Vec3d();
     for (let q = 0; q < 16; q++) {
-      const [c, s] = [Math.cos((q * Math.PI) / 8), Math.sin((q * Math.PI) / 8)];
+      const [c, s] = [exact.cos((q * Math.PI) / 8), exact.sin((q * Math.PI) / 8)];
       const wide = Math.sqrt(1 + g.flat * s * s);
       for (let m = 20; m * wide < g.reach; m += 20) {
         p.copy(g.at)
@@ -852,7 +853,7 @@ class Tracer {
           far /
           (Math.sqrt(1 + Math.min(0, flat)) *
             Math.min(this.f.mu, this.f.mv) *
-            Math.sqrt(1 - this.f.cuv ** 2));
+            Math.sqrt(1 - this.f.cuv * this.f.cuv));
         const [bx, by] = [p.x[i]!, p.y[i]!];
         const edge = 1 + DEFORM.maxMove / Math.min(this.f.mu, this.f.mv);
         if (
@@ -909,9 +910,9 @@ export function stampsAt(
   out.h = 0;
   out.g.set(0, 0, 0);
   out.dug = out.laid = out.hollow = out.fan = out.rock = 0;
-  const wide2 = (FINE_STAMPS.gully.carried * spacing) ** 2;
+  const wide2 = exact.pow(FINE_STAMPS.gully.carried * spacing, 2);
   const blend = FINE_STAMPS.fan.blend[0] + FINE_STAMPS.fan.blend[1] * spacing;
-  const lip2 = FINE_STAMPS.gully.lip ** 2;
+  const lip2 = FINE_STAMPS.gully.lip * FINE_STAMPS.gully.lip;
   let s4 = 0;
   let n4 = 0;
   let gx = 0;
@@ -954,11 +955,11 @@ export function stampsAt(
     const w = Math.sqrt(w0 * w0 + wide2);
     const x = ((y - m) * k) / w;
     const f = 1 - x * x;
-    const fh = 1 - ((y - m) * k) ** 2 / (w0 * w0 + lip2);
+    const fh = 1 - exact.pow((y - m) * k, 2) / (w0 * w0 + lip2);
     if (f <= 0 && fh <= 0) continue;
     step3d(0, c.head, s, D3);
     const [e0, d0] = D3;
-    if (fh > 0) n4 += (scale.gully * c.depth * e0 * e1 * grow * fh * fh) ** 4;
+    if (fh > 0) n4 += exact.pow(scale.gully * c.depth * e0 * e1 * grow * fh * fh, 4);
     if (f <= 0) continue;
     const amp = resolved(FINE_STAMPS.gully.resolved, c.half, spacing) * scale.gully * c.depth;
     const less = w0 / w;
@@ -999,7 +1000,7 @@ export function stampsAt(
     const e = c.top - c.rest * (r - c.round) - h0;
     if (e <= -blend && e <= FAN_PAINT.edge[0]) continue;
     step3d(0.75 * c.reach, c.reach, r, D3);
-    const share = step3(FAN_PAINT.edge[0], FAN_PAINT.edge[1], e) * (1 - D3[0] ** 4);
+    const share = step3(FAN_PAINT.edge[0], FAN_PAINT.edge[1], e) * (1 - exact.pow(D3[0], 4));
     clear *= 1 - share;
     if (share > most) {
       most = share;
@@ -1148,7 +1149,7 @@ fn fineStamps(p: vec3f, h0: f32, G: vec3f, spacing: vec2f, parent: f32, sa: u32)
     let off = (dot(v, across) - m) * kk;
     let x = off / w;
     let ff = max(vec2f(0.0), 1.0 - x * x);
-    let fh = max(0.0, 1.0 - off * off / (w0 * w0 + ${f(S.gully.lip ** 2)}));
+    let fh = max(0.0, 1.0 - off * off / (w0 * w0 + ${f(S.gully.lip * S.gully.lip)}));
     if (ff.x <= 0.0 && ff.y <= 0.0 && fh <= 0.0) { continue; }
     let e0 = sStep(0.0, jf(o + 12u), s);
     let dh = ${f(scale.gully)} * jf(o + 10u) * e0.x * e1 * grow * fh * fh;

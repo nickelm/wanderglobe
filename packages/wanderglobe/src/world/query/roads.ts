@@ -3,6 +3,7 @@
  * within their class's formation, where the road lies on the ground. A bridge, an arch or a
  * tunnel is no surface of the terrain and answers nothing here.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { STRUCTURE } from '../networks/alignment';
 import { alignedPoint, CLASS_PRIORITY } from '../networks/alignments';
@@ -71,7 +72,7 @@ export class RoadLines {
       const pz = d.z - a.z;
       const l2 = bx * bx + by * by + bz * bz;
       const t = l2 > 0 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / l2)) : 0;
-      const dist = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * this.al.radius;
+      const dist = exact.hypot(px - t * bx, py - t * by, pz - t * bz) * this.al.radius;
       if (dist > FORMATION_HALF_WIDTH[key]) continue;
       if (best === null || CLASS_PRIORITY[key] > CLASS_PRIORITY[best]) best = key;
     }

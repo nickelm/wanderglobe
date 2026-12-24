@@ -16,6 +16,7 @@
  * the stream so the eight-way staircase does not show. Node levels are set once per world: upstream
  * cells first, so a stream never rises, then back from the rivers and lakes it runs into.
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
 import { tileForDirection } from '../../core/tiles';
@@ -101,7 +102,7 @@ const DELL = Array.from({ length: 12 }, (_, k) => {
   const far = k < 6 ? 0.45 : 1;
   const a = (Math.PI / 3) * (k < 6 ? k : k + 0.5);
   const reach = far * STREAM_TUNING.dell;
-  return { far, x: reach * Math.cos(a), y: reach * Math.sin(a) };
+  return { far, x: reach * exact.cos(a), y: reach * exact.sin(a) };
 });
 
 /** Words of a stream's meeting with its river in `StreamState.joins`. */
@@ -412,7 +413,7 @@ export class StreamNetwork {
       let half = 0;
       for (let k = 0; k < 3; k++) {
         ball[i * 4 + k] = 0.5 * (d[o + k]! + d[o + 3 + k]!);
-        half += (0.5 * (d[o + 3 + k]! - d[o + k]!)) ** 2;
+        half += exact.pow(0.5 * (d[o + 3 + k]! - d[o + k]!), 2);
       }
       ball[i * 4 + 3] = Math.sqrt(half) + reach / this.radius;
     });
@@ -529,7 +530,7 @@ export class StreamNetwork {
   private floodOf(c: number): number {
     const t = STREAM_TUNING;
     return this.isWash(c)
-      ? t.washFlood * this.area[c]! ** t.washFloodExponent
+      ? t.washFlood * exact.pow(this.area[c]!, t.washFloodExponent)
       : bankfullDischarge(this.flow[c]!, this.fields.arid[c]!);
   }
 
@@ -563,7 +564,7 @@ export class StreamNetwork {
     );
     // A stream's hollow is small: it carves no canyon and no trough of its own.
     v.incision =
-      Math.min(v.incision, 2 + 3.6 * qbf ** 0.35) *
+      Math.min(v.incision, 2 + 3.6 * exact.pow(qbf, 0.35)) *
       (0.5 + 0.8 * hash3(c, 19, this.salt)) *
       (this.springs(c) ? 0.15 : 1);
     v.canyon *= 0.5;
@@ -686,7 +687,10 @@ export class StreamNetwork {
         if (k === n && j !== J) continue;
         for (let q = Math.max(0, j - 2); q <= Math.min(m - 1, j + 2); q++) {
           const c =
-            cost[(k - 1) * m + q]! + (j - q) ** 2 + (h[j]! - low) / 2.5 + 0.06 * (j - J) ** 2;
+            cost[(k - 1) * m + q]! +
+            exact.pow(j - q, 2) +
+            (h[j]! - low) / 2.5 +
+            0.06 * exact.pow(j - J, 2);
           if (c < cost[k * m + j]!) {
             cost[k * m + j] = c;
             from[k * m + j] = q;
@@ -903,7 +907,7 @@ export class StreamNetwork {
     for (let i = 0; i <= n; i++) {
       const s = i / n;
       curve(s, p);
-      const taper = Math.min(1, (4 * Math.min(s, 1 - s)) ** 1.0);
+      const taper = Math.min(1, exact.pow(4 * Math.min(s, 1 - s), 1.0));
       const x = s * len;
       let low = 0;
       if (way) {
@@ -926,7 +930,7 @@ export class StreamNetwork {
             0.55 * noise1(x / 190, c, this.salt ^ 0x3a7) * (0.75 + lazy) +
             0.22 * noise1(x / 90, c, this.salt ^ 0x77b) * lazy);
       p.addScaled(side, y / R).normalize();
-      const q = qa * (qb / qa) ** s;
+      const q = qa * exact.pow(qb / qa, s);
       const o = m * LP_FIELDS;
       const grown = headwater ? 0.35 + 0.65 * smoothstep(0, 0.5, s) : 1;
       let width = wash
@@ -989,7 +993,7 @@ export class StreamNetwork {
     }
     if (m < 2) return;
     let line: Float64Array = L.subarray(0, m * LP_FIELDS);
-    if (!wash && !fan && Math.abs(line[1]!) > Math.sin(DAM_TUNING.beaver.latitude))
+    if (!wash && !fan && Math.abs(line[1]!) > exact.sin(DAM_TUNING.beaver.latitude))
       for (const f of beaverDams(line, this.input.biome[c]!, bed, this.salt, c)) {
         const made = placeDam(line, f.s, f.height, 'beaver', 2);
         if (!made) continue;
@@ -1114,7 +1118,7 @@ export class StreamNetwork {
   /** The stream cells whose links may come within `margin` m of tile `k`. */
   cellsNear(k: TileKey, margin: number): number[] {
     const cap = tileCap(k);
-    const reach = Math.sin(cap.angle) * this.radius + margin + 2.2 * this.cell;
+    const reach = exact.sin(cap.angle) * this.radius + margin + 2.2 * this.cell;
     const c = cap.center;
     const e = new Vec3d(0, 1, 0).cross(c);
     if (e.length() < 1e-9) e.set(1, 0, 0);
@@ -1183,7 +1187,7 @@ export class StreamNetwork {
   near(k: TileKey, margin: number): number[] {
     const m = Math.min(margin, STREAM_TUNING.reach + 60);
     const cap = tileCap(k);
-    const reach = Math.sin(cap.angle) * this.radius + m;
+    const reach = exact.sin(cap.angle) * this.radius + m;
     const out: number[] = [];
     for (const c of this.cellsNear(k, m)) {
       const [from, to] = this.link(c);

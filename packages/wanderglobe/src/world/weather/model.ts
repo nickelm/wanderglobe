@@ -37,6 +37,7 @@
  * its own fork, the weather at a given game time is identical at any time
  * acceleration, and after a seek that replays from the epoch.
  */
+import * as exact from '../../core/exact';
 import { localSolarTime, seasonPhase } from '../../core/calendar';
 import type { WorldCalendar, OrbitParams } from '../../core/calendar';
 import { latLonToDirection } from '../../core/coords';
@@ -166,7 +167,7 @@ const DUST_WETNESS = 0.12;
 const GUST_WAVELENGTH = 260 * KM;
 const GUST_EVOLVE = 9 * HOUR;
 
-const gauss = (x: number, mu: number, sigma: number) => Math.exp(-(((x - mu) / sigma) ** 2));
+const gauss = (x: number, mu: number, sigma: number) => exact.exp(-exact.pow((x - mu) / sigma, 2));
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 const smoothstep = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -175,7 +176,7 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 /** Seasonal factor: +1 at the peak of summer in this hemisphere, −1 in winter. */
 function seasonal(phase: number, lat: number): number {
-  return Math.sin(2 * Math.PI * (phase - 0.08)) * (lat >= 0 ? 1 : -1);
+  return exact.sin(2 * Math.PI * (phase - 0.08)) * (lat >= 0 ? 1 : -1);
 }
 
 /** Eastward jet speed (m/s) at the 250 hPa level. */
@@ -340,7 +341,7 @@ export class WeatherModel {
     const c = this.config.climate;
     const d = new Vec3d();
     for (const s of systems) {
-      const lat = Math.asin(clamp(s.y, -1, 1));
+      const lat = exact.asin(clamp(s.y, -1, 1));
       const latDeg = lat / DEG;
       const hemi = lat >= 0 ? 1 : -1;
       d.set(s.x, s.y, s.z);
@@ -368,7 +369,7 @@ export class WeatherModel {
       // Move along the surface: east = ŷ × d, north = d × east.
       let ex = s.z;
       let ez = -s.x;
-      const el = Math.hypot(ex, ez) || 1;
+      const el = exact.hypot(ex, ez) || 1;
       ex /= el;
       ez /= el;
       const nx = s.y * ez;
@@ -445,11 +446,11 @@ export class WeatherModel {
     // Per-system constants.
     const sys = systems.map((s) => {
       const amp = s.peak * envelope(s);
-      const lat = Math.asin(clamp(s.y, -1, 1));
+      const lat = exact.asin(clamp(s.y, -1, 1));
       const hemi = lat >= 0 ? 1 : -1;
       let ex = s.z;
       let ez = -s.x;
-      const el = Math.hypot(ex, ez) || 1;
+      const el = exact.hypot(ex, ez) || 1;
       ex /= el;
       ez /= el;
       return {
@@ -459,7 +460,7 @@ export class WeatherModel {
         // Cyclonic (counterclockwise seen from above in the north) around lows.
         spin: (amp < 0 ? 1 : -1) * hemi,
         vmax: WIND_PER_PA * Math.abs(amp),
-        reach: Math.cos(Math.min(Math.PI, (3 * s.radius) / R)),
+        reach: exact.cos(Math.min(Math.PI, (3 * s.radius) / R)),
         east: [ex, 0, ez],
         north: [s.y * ez, s.z * ex - s.x * ez, -s.y * ex],
       };
@@ -503,20 +504,20 @@ export class WeatherModel {
         const s = q.s;
         const cosang = dx * s.x + dy * s.y + dz * s.z;
         if (cosang < q.reach) continue;
-        const ang = Math.acos(clamp(cosang, -1, 1));
+        const ang = exact.acos(clamp(cosang, -1, 1));
         const rr = (ang * R) / s.radius;
-        const gaussR = Math.exp(-rr * rr);
+        const gaussR = exact.exp(-rr * rr);
         pressure += q.amp * gaussR;
         const strength = Math.abs(q.amp);
         if (q.amp < 0) {
           // Lift: a core of cloud, plus a frontal band spiralling out from the center.
-          const core = Math.exp(-((rr / 0.9) ** 2));
+          const core = exact.exp(-exact.pow(rr / 0.9, 2));
           humidity += 0.55 * (strength / 2000) * core;
           // Angle of this sample around the center, in the center's east/north frame.
           const tx = dx - s.x * cosang;
           const ty = dy - s.y * cosang;
           const tz = dz - s.z * cosang;
-          const theta = Math.atan2(
+          const theta = exact.atan2(
             tx * q.north[0]! + ty * q.north[1]! + tz * q.north[2]!,
             tx * q.east[0]! + ty * q.east[1]! + tz * q.east[2]!,
           );
@@ -524,8 +525,8 @@ export class WeatherModel {
           let diff = theta - target;
           diff -= 2 * Math.PI * Math.round(diff / (2 * Math.PI));
           const band =
-            Math.exp(-((diff / 0.42) ** 2)) *
-            Math.exp(-(((rr - 1.1) / 0.8) ** 2)) *
+            exact.exp(-exact.pow(diff / 0.42, 2)) *
+            exact.exp(-exact.pow((rr - 1.1) / 0.8, 2)) *
             smoothstep(0.15, 0.4, rr);
           humidity += 0.38 * (strength / 2000) * band;
           // Tropical lows are convective throughout; mid-latitude lows along the fronts of deep ones.
@@ -538,14 +539,14 @@ export class WeatherModel {
         }
         // Circulation: tangential wind peaking at the system's radius.
         if (ang < 1e-6) continue;
-        const sinang = Math.sin(ang);
+        const sinang = exact.sin(ang);
         // Unit vector away from the center, tangent at the sample.
         const rx = (dx * cosang - s.x) / sinang;
         const ry = (dy * cosang - s.y) / sinang;
         const rz = (dz * cosang - s.z) / sinang;
         const re = rx * Ex + ry * Ey + rz * Ez;
         const rn = rx * Nx + ry * Ny + rz * Nz;
-        const vt = q.vmax * rr * Math.exp(0.5 * (1 - rr * rr));
+        const vt = q.vmax * rr * exact.exp(0.5 * (1 - rr * rr));
         // Counterclockwise tangent seen from above: up × r = (−r_n, r_e).
         const te = -rn * q.spin;
         const tn = re * q.spin;
@@ -554,8 +555,8 @@ export class WeatherModel {
         for (let k = 0; k < L; k++) {
           const a = LEVEL_INFLOW[k]!;
           const v = vt * LEVEL_CIRCULATION[k]! * (k === 0 ? surfaceFriction : 1);
-          windE[k]! += v * (Math.cos(a) * te + Math.sin(a) * radialSign * re);
-          windN[k]! += v * (Math.cos(a) * tn + Math.sin(a) * radialSign * rn);
+          windE[k]! += v * (exact.cos(a) * te + exact.sin(a) * radialSign * re);
+          windN[k]! += v * (exact.cos(a) * tn + exact.sin(a) * radialSign * rn);
         }
       }
 
@@ -566,7 +567,7 @@ export class WeatherModel {
       // Afternoon convection over warm land.
       const local = localSolarTime(t, g.lon[p]!, this.config.orbit, this.config.calendar) / HOUR;
       const temperatureMean = c.temperature[p]! + c.temperatureRange[p]! * season;
-      const afternoon = local > 10 && local < 19 ? Math.sin((Math.PI * (local - 10)) / 9) : 0;
+      const afternoon = local > 10 && local < 19 ? exact.sin((Math.PI * (local - 10)) / 9) : 0;
       humidity += 0.3 * land * smoothstep(16, 28, temperatureMean) * afternoon;
       const heating = land * smoothstep(16, 28, temperatureMean) * afternoon;
 
@@ -582,9 +583,9 @@ export class WeatherModel {
 
       const cover = smoothstep(0.38, 0.88, humidity);
       const spread = clamp(1.02 - humidity, 0, 0.8) / 0.8;
-      const cloudBase = 150 + 3000 * spread ** 1.2;
+      const cloudBase = 150 + 3000 * exact.pow(spread, 1.2);
       const diurnal = (1 + 5 * land) * (1 - 0.6 * cover);
-      const temperature = temperatureMean + diurnal * Math.cos((2 * Math.PI * (local - 15)) / 24);
+      const temperature = temperatureMean + diurnal * exact.cos((2 * Math.PI * (local - 15)) / 24);
       const snow = 1 - smoothstep(-1.5, 1.5, temperature);
 
       // Thunderstorms: saturated air under deep convection, in cells, above freezing.
@@ -611,8 +612,8 @@ export class WeatherModel {
         const snowVis = 3000 / (1 + precipMmH);
         visibility = Math.min(visibility, rain + (snowVis - rain) * snow);
       }
-      const night = clamp(-1.5 * Math.cos((2 * Math.PI * (local - 14)) / 24), 0, 1);
-      const surfaceWind = Math.hypot(windE[0]!, windN[0]!);
+      const night = clamp(-1.5 * exact.cos((2 * Math.PI * (local - 14)) / 24), 0, 1);
+      const surfaceWind = exact.hypot(windE[0]!, windN[0]!);
       const calm = 1 - smoothstep(2, 7, surfaceWind);
       const fog = smoothstep(0.78, 0.95, humidity) * night * calm * (0.4 + 0.6 * land);
       visibility += (300 - visibility) * fog;
@@ -658,5 +659,5 @@ export class WeatherModel {
 /** Standard normal deviate (Box–Muller, one value). */
 function gaussian(r: Rng): number {
   const u = 1 - r.nextFloat();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r.nextFloat());
+  return Math.sqrt(-2 * exact.log(u)) * exact.cos(2 * Math.PI * r.nextFloat());
 }

@@ -173,4 +173,12 @@ describe('the named relief on the final world', () => {
     expect(resolveGoto('summit', places)).toBe(place);
     expect(resolveGoto(f.names[hp]!, places)).toBe(place);
   });
+
+  it('reads the tops from the ground every GPU makes alike, where the tiles have it', async () => {
+    const graph = structuredClone(g);
+    const hp = highestPeak(graph.features);
+    const { generate } = analyticTiles(() => 9000);
+    await peaksOnTiles(graph, { bare: generate, generate: analyticTiles(() => 1).generate }, R);
+    expect(graph.features.height[hp]).toBe(9000);
+  });
 });

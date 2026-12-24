@@ -6,6 +6,7 @@
  * the embankment is C¹ at both ends. Hairpin shelves and lock chambers
  * will be pads too.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 
 export interface PadEdit {
@@ -51,12 +52,12 @@ export function preparePad(pad: PadEdit, radius: number): PreparedPad {
   if (east.length() < 1e-9) east.set(1, 0, 0);
   east.normalize();
   const north = new Vec3d(c.x, c.y, c.z).cross(east);
-  const s = Math.sin(pad.heading);
-  const k = Math.cos(pad.heading);
+  const s = exact.sin(pad.heading);
+  const k = exact.cos(pad.heading);
   const fwd = east.clone().scale(s).addScaled(north, k);
   // Right of the heading: (fx, fy) turned clockwise by 90°.
   const right = east.clone().scale(k).addScaled(north, -s);
-  const ext = Math.hypot(Math.max(-pad.along0, pad.along1), Math.max(-pad.across0, pad.across1));
+  const ext = exact.hypot(Math.max(-pad.along0, pad.along1), Math.max(-pad.across0, pad.across1));
   return { pad, cx: c.x, cy: c.y, cz: c.z, fwd, right, reach: (ext + pad.margin) / radius };
 }
 
@@ -72,5 +73,5 @@ export function padWeight(p: PreparedPad, dir: Readonly<Vec3d>, radius: number):
   const ea = Math.max(q.along0 - along, 0, along - q.along1);
   const ec = Math.max(q.across0 - across, 0, across - q.across1);
   if (ea >= q.margin || ec >= q.margin) return 1;
-  return gradeBlend(Math.hypot(ea, ec), q.margin);
+  return gradeBlend(exact.hypot(ea, ec), q.margin);
 }

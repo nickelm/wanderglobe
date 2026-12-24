@@ -11,6 +11,7 @@
  * stream's or river's valley would open is left out. A kettle's water level comes from the ground
  * the kernel draws round it, so the list gives it as NaN.
  */
+import * as exact from '../../core/exact';
 import { CUBE_FACES } from '../../core/coords';
 import type { TileKey } from '../../core/tiles';
 import { texelSizeAtLevel, tileForDirection, tileKeyString } from '../../core/tiles';
@@ -98,8 +99,8 @@ export class WaterPools {
     for (let i = 0; i < 8; i++) {
       const a = (Math.PI / 4) * i;
       const q = new Vec3d(p.x, p.y, p.z)
-        .addScaled(e, (m * Math.cos(a)) / this.radius)
-        .addScaled(n, (m * Math.sin(a)) / this.radius)
+        .addScaled(e, (m * exact.cos(a)) / this.radius)
+        .addScaled(n, (m * exact.sin(a)) / this.radius)
         .normalize();
       const h = this.ground(q);
       lo = Math.min(lo, h);
@@ -154,13 +155,13 @@ export class WaterPools {
     const t = KETTLES;
     const id = (c.i * 8191 + c.j * 6 + c.face) | 0;
     const u = (k: number) => hash3(id, k, this.salt);
-    const r = Math.min(t.radius[1], t.radius[0] * (1 - u(1)) ** -t.skew);
+    const r = Math.min(t.radius[1], t.radius[0] * exact.pow(1 - u(1), -t.skew));
     const lobes = 1 + (u(2) < 0.38 + 0.004 * r ? 1 : 0) + (u(3) < 0.12 + 0.003 * r ? 1 : 0);
     const bearing = 2 * Math.PI * u(4);
     const lobe = (k: number, a: number) => {
       const q = r * (0.5 + 0.42 * u(5 + k));
       const far = 0.75 * r + 0.55 * q;
-      return [far * Math.cos(a), far * Math.sin(a), q] as const;
+      return [far * exact.cos(a), far * exact.sin(a), q] as const;
     };
     const two = lobes > 1 ? lobe(0, bearing) : ([0, 0, 0] as const);
     // The third lobe on the far side of the first, or beyond the second in a chain.
@@ -168,7 +169,7 @@ export class WaterPools {
     const three = lobes > 2 ? lobe(1, bearing + turn) : ([0, 0, 0] as const);
     const extent =
       1.15 *
-      Math.max(r, Math.hypot(two[0], two[1]) + two[2], Math.hypot(three[0], three[1]) + three[2]);
+      Math.max(r, exact.hypot(two[0], two[1]) + two[2], exact.hypot(three[0], three[1]) + three[2]);
     const v = u(9);
     const kind = v < t.dry ? PoolKind.DryHollow : v < t.dry + t.bog ? PoolKind.Bog : PoolKind.Pond;
     const center = candidateCenter(L, c);
@@ -204,7 +205,7 @@ export class WaterPools {
     const n = L.n;
     const nm = n * sub;
     const out: Kettle[] = [];
-    const cos = Math.cos(radius / R);
+    const cos = exact.cos(radius / R);
     const known = new Map<number, (Kettle & { rank: number }) | null>();
     /** The kettle a lattice cell claims before its neighbors are asked. */
     const claim = (face: number, i: number, j: number) => {
@@ -227,8 +228,8 @@ export class WaterPools {
       const f = CUBE_FACES[face as 0]!;
       const dn = d.dot(f.normal);
       if (dn <= 0.5) continue;
-      const u = (Math.atan(d.dot(f.uAxis) / dn) / (Math.PI / 4) + 1) / 2;
-      const v = (Math.atan(d.dot(f.vAxis) / dn) / (Math.PI / 4) + 1) / 2;
+      const u = (exact.atan(d.dot(f.uAxis) / dn) / (Math.PI / 4) + 1) / 2;
+      const v = (exact.atan(d.dot(f.vAxis) / dn) / (Math.PI / 4) + 1) / 2;
       const m = Math.ceil(radius / (0.7 * cellM * sub)) + 1;
       const gu = Math.floor(u * n);
       const gv = Math.floor(v * n);
@@ -271,7 +272,7 @@ export class WaterPools {
    * tile synthesizer has given the stamps' gates; dry hollows and bogs are not listed.
    */
   near(d: Readonly<Vec3d>, radius: number): PoolFeature[] {
-    const cos = Math.cos(radius / this.radius);
+    const cos = exact.cos(radius / this.radius);
     const dot = (p: readonly [number, number, number]) => p[0] * d.x + p[1] * d.y + p[2] * d.z;
     const out: PoolFeature[] = this.features.filter((f) => dot(f.point) >= cos);
     for (const k of this.kettles(d, radius))
@@ -299,7 +300,7 @@ export class WaterPools {
       const p = s.records[0]!;
       const c = cap.center;
       const dot = c.x * p[0]! + c.y * p[1]! + c.z * p[2]!;
-      if (dot < Math.cos(Math.min(3, (span + s.reach + 60) / R))) continue;
+      if (dot < exact.cos(Math.min(3, (span + s.reach + 60) / R))) continue;
       // A crater needs its water two texels across; a field shows its apron only on the finest.
       const across = 2 * (s.feature.kind === 'crater-lake' ? s.feature.radius : 100);
       if (across > texel) out.push(...s.records);

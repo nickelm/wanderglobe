@@ -10,6 +10,7 @@
  * - **Built** dams come from outside: `WaterPlanInput.dams`, for the history simulation. The plan
  *   makes their water, the edit stack their walls (`damWalls.ts`).
  */
+import * as exact from '../../core/exact';
 import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
@@ -142,7 +143,7 @@ export function placeDam(
     const r = new Float64Array(LP_FIELDS);
     for (let k = 0; k < LP_FIELDS; k++) r[k] = L[a + k]! + (L[b + k]! - L[a + k]!) * t;
     r[LP.type] = L[a + LP.type]!;
-    const l = Math.hypot(r[0]!, r[1]!, r[2]!);
+    const l = exact.hypot(r[0]!, r[1]!, r[2]!);
     for (let k = 0; k < 3; k++) r[k]! /= l;
     r[LP.station] = x;
     return r;
@@ -170,9 +171,11 @@ export function placeDam(
     const w0 = r[LP.width]!;
     const end = Math.min(1, Math.max(0, (s - x) / round));
     const shore =
-      1 + 0.12 * Math.sin(x / (0.31 * full + 9) + wander) + 0.08 * Math.sin(x / (0.13 * full + 5));
+      1 +
+      0.12 * exact.sin(x / (0.31 * full + 9) + wander) +
+      0.08 * exact.sin(x / (0.13 * full + 5));
     let w = Math.min(DAM_TUNING.widest, 2 * spread(r, 0, rise)) * (rise > 0.3 ? shore : 1);
-    w = Math.max(own * 0.9, own * 0.9 + (w - own * 0.9) * Math.sqrt(1 - (1 - end) ** 2));
+    w = Math.max(own * 0.9, own * 0.9 + (w - own * 0.9) * Math.sqrt(1 - exact.pow(1 - end, 2)));
     r[LP.width] = Math.max(x < s - round ? w0 : own * 0.9, w);
     widest = Math.max(widest, r[LP.width]!);
     r[LP.surf] = r[LP.step] = level;
@@ -241,7 +244,8 @@ export function landslides(
     const deep = Math.max(L[o + LP.cut]!, 14 * L[o + LP.trough]!, 20 * L[o + LP.canyon]!);
     if (q < t.flood[0] || q > t.flood[1] || g < t.slope[0] || g > t.slope[1] || deep < 6) continue;
     if (L[o + LP.wall]! < 0.35) continue;
-    const h = t.height[0] + (t.height[1] - t.height[0]) * hash3(river, n, salt ^ 0x2e7) ** 1.6;
+    const h =
+      t.height[0] + (t.height[1] - t.height[0]) * exact.pow(hash3(river, n, salt ^ 0x2e7), 1.6);
     out.push({ s: st(L, i), height: Math.min(h, 0.75 * deep) });
   }
   return out;

@@ -30,6 +30,7 @@
  * world's tunnels give theirs through `tunnelInteriors` (`world/networks/tunnels.ts`). Pure:
  * no three.js; only the near records are tested, kept in a list round the last query.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { archHeight, insideOpening, NO_OPENINGS, OPENING, OPENING_FIELDS } from './openings';
 import type { Openings } from './openings';
@@ -214,7 +215,7 @@ export class GroundLayers {
     if (n && n.center.distanceTo(d) * R < GROUND.refresh) return n;
     const set: NearSet = { center: d.clone(), bores: [], cuttings: [], openings: [] };
     const reach = GROUND.near / R;
-    const within = (cap: Cap) => Math.acos(Math.min(1, cap.c.dot(d))) < cap.angle + reach;
+    const within = (cap: Cap) => exact.acos(Math.min(1, cap.c.dot(d))) < cap.angle + reach;
     this.boreCaps.forEach((caps, b) =>
       caps.forEach((cap, i) => {
         if (within(cap)) set.bores.push({ b, i });
@@ -240,7 +241,7 @@ export class GroundLayers {
     const R = this.radius;
     const set = this.near(d);
     if (set.bores.length === 0 && set.cuttings.length === 0) return;
-    const angle = (cap: Cap) => Math.acos(Math.min(1, cap.c.dot(d)));
+    const angle = (cap: Cap) => exact.acos(Math.min(1, cap.c.dot(d)));
     // Each bore: its nearest segment that holds the direction.
     let bore = -1;
     let best: { lateral: number; s: number; floor: number } | null = null;
@@ -324,7 +325,7 @@ export class GroundLayers {
     const p = scratch.p.copy(d).scale(R + h);
     for (const i of set.openings) {
       const cap = this.openingCaps[i]!;
-      if (Math.acos(Math.min(1, cap.c.dot(d))) > cap.angle) continue;
+      if (exact.acos(Math.min(1, cap.c.dot(d))) > cap.angle) continue;
       if (open(i) && insideOpening(this.interiors.openings, i, p, R)) return true;
     }
     return false;

@@ -32,6 +32,7 @@
  *
  * Pure: no GPU, no three.js.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { Carver, CARVE_WORDS, rockRiseInverse } from '../edits/carving';
 import type { CorridorEdit } from '../edits/corridor';
@@ -54,7 +55,7 @@ export const BERM = {
    * (counted as kept by the road, not drawn). */
   topMax: 12,
   /** The steepest repose of spoil (tan 35°, D-547). */
-  reposeCap: Math.tan((35 * Math.PI) / 180),
+  reposeCap: exact.tan((35 * Math.PI) / 180),
   /** The gentlest flank relative to the ground (m/m): spoil on a slope steeper than its repose
    * spreads thin rather than standing. */
   tanMin: 0.12,
@@ -426,7 +427,7 @@ export function corridorBerms(
         const d2 = pts[i + 1]!.clone().sub(pts[i]!);
         const turn = d1.clone().cross(d2).dot(pts[i]!);
         if (turn * sign <= 0) continue;
-        const angle = Math.acos(Math.min(1, d1.clone().normalize().dot(d2.clone().normalize())));
+        const angle = exact.acos(Math.min(1, d1.clone().normalize().dot(d2.clone().normalize())));
         if (!(angle > 1e-6)) continue;
         const rho = (st[i + 1]! - st[i - 1]!) / 2 / angle;
         const outer = off[i]! + T[i]! + ((1 + BERM_SHAPE.round) * H[i]!) / tan[i]!;
@@ -486,7 +487,7 @@ export function corridorBerms(
               const u = pts[e + 1]!.clone().sub(pts[e - 1]!);
               const back = d1.dot(u) <= 0 || d2.dot(u) <= 0;
               const l = d1.length() * d2.length();
-              if (back || (l > 0 && d1.dot(d2) < Math.cos(BERM.turn) * l)) {
+              if (back || (l > 0 && d1.dot(d2) < exact.cos(BERM.turn) * l)) {
                 A[e] = 0;
                 if (back) {
                   A[e - 1] = 0;
@@ -674,7 +675,7 @@ export function bermBalance(
         const px = (x + 0.5) * step - ax;
         const py = (y + 0.5) * step - ay;
         const t = l2 > 0 ? Math.min(1, Math.max(0, (px * ex + py * ey) / l2)) : 0;
-        if (Math.hypot(px - t * ex, py - t * ey) <= far) cells.add(`${x},${y}`);
+        if (exact.hypot(px - t * ex, py - t * ey) <= far) cells.add(`${x},${y}`);
       }
   }
   // The gnomonic plane's cell is (1 + r²/R²)^(-3/2) of its area on the sphere's tangent: small
@@ -687,7 +688,7 @@ export function bermBalance(
     const py = (y + 0.5) * step;
     frame.toSphere(px, py, d);
     const k = 1 + (px * px + py * py) / (radius * radius);
-    drawn += (edits.apply(d, base) - base) * step * step * Math.pow(k, -1.5);
+    drawn += (edits.apply(d, base) - base) * step * step * exact.pow(k, -1.5);
   }
   return {
     drawn,

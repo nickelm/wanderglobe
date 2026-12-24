@@ -15,11 +15,14 @@
  * about three global cells, so nothing aliases. Randomness comes from
  * rng(seed, "detail") only.
  */
+import * as exact from '../../core/exact';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import { landformScale, PLANET_RADIUS } from '../../core/units';
 import type { WorldSeed } from '../../core/rng';
 import type { GlobalGrid } from './globalGrid';
+import { exactFloats } from './exact/exactF32';
+import { exactKernel } from './exact/exactKernel';
 import { LINEAR_ID_WGSL } from './gpuContext';
 import { bicubicSamplerWgsl, gridWgsl } from './gridWgsl';
 import { NOISE_WGSL, PERMUTATION_SIZE, packPermutations } from './noiseWgsl';
@@ -72,7 +75,7 @@ export function octavesFor(f0: number, gridN: number, minCells = 3, max = 8): nu
   // A face spans π/2 radians, so a cell spans (π/2)/N; wavelength of octave o is 2π/(f0·2^o).
   const cell = Math.PI / 2 / gridN;
   let o = 0;
-  while (o < max && (2 * Math.PI) / (f0 * 2 ** o) >= minCells * cell) o++;
+  while (o < max && (2 * Math.PI) / (f0 * exact.pow(2, o)) >= minCells * cell) o++;
   return Math.max(1, o);
 }
 
@@ -86,9 +89,9 @@ function ridgedMean(noise: Noise3, frequency: number, octaves: number): number {
     const az = r.range(0, 2 * Math.PI);
     const s = Math.sqrt(1 - y * y);
     sum += noise.ridged(
-      s * Math.cos(az) * frequency,
+      s * exact.cos(az) * frequency,
       y * frequency,
-      s * Math.sin(az) * frequency,
+      s * exact.sin(az) * frequency,
       octaves,
     );
   }
@@ -99,7 +102,8 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
 /**
  * Fills `grid` maps "height" (physical m) and "uplift" (reference m) from the
- * tectonic maps. Returns once the work is recorded; read a map to wait for it.
+ * tectonic maps. Returns once the work is recorded; read a map to wait for it. The kernel is an
+ * exact one (D-1010): `prepareExact(gpu)` must have resolved.
  */
 export function runDetailStage(
   grid: GlobalGrid,
@@ -205,14 +209,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
 }`;
 
   const perm = gpu.storageFrom(packPermutations([warp, ridged, gentle]), 'detail.perm');
-  const tHeight = gpu.storageFrom(tectonic.height, 'tectonic.height');
-  const tUplift = gpu.storageFrom(tectonic.uplift, 'tectonic.uplift');
+  const tHeight = gpu.storageFrom(exactFloats(tectonic.height), 'tectonic.height');
+  const tUplift = gpu.storageFrom(exactFloats(tectonic.uplift), 'tectonic.uplift');
   const tFault = gpu.storageFrom(
-    tectonic.faultBlocks ?? new Float32Array(tectonic.height.length),
+    exactFloats(tectonic.faultBlocks ?? new Float32Array(tectonic.height.length)),
     'tectonic.faultBlocks',
   );
   gpu.dispatchLinear(
-    gpu.kernel(code),
+    exactKernel(gpu, code),
     [perm, tHeight, tUplift, grid.map('height'), grid.map('uplift'), tFault],
     grid.cellCount,
   );

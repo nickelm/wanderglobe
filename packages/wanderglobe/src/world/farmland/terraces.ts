@@ -25,6 +25,7 @@
  * Deterministic: a function of the graph, the coarse maps and the synthesized data tiles (the
  * roads' alignment reads the same, WP-2.112), with one draw per terraced settlement.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { directionToCubeFace } from '../../core/coords';
@@ -224,7 +225,7 @@ export function polySd(poly: readonly number[], x: number, y: number): number {
     const wy = y - yj;
     const l2 = ex * ex + ey * ey;
     const t = l2 > 0 ? Math.min(1, Math.max(0, (wx * ex + wy * ey) / l2)) : 0;
-    best = Math.min(best, Math.hypot(wx - t * ex, wy - t * ey));
+    best = Math.min(best, exact.hypot(wx - t * ex, wy - t * ey));
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside ? -best : best;
@@ -287,7 +288,7 @@ function dist2Segment(
   const wz = pz - az;
   const l2 = bx * bx + by * by + bz * bz;
   const t = l2 > 0 ? Math.min(1, Math.max(0, (wx * bx + wy * by + wz * bz) / l2)) : 0;
-  return { d: Math.hypot(wx - t * bx, wy - t * by, wz - t * bz), t };
+  return { d: exact.hypot(wx - t * bx, wy - t * by, wz - t * bz), t };
 }
 
 /** Every terraced settlement's flights (WP-2.64b); none while `TERRACE_PLAN.enabled` is off. */
@@ -437,13 +438,13 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
       const m = Math.ceil(reach / g);
       for (let a = -m; a <= m; a++)
         for (let c = -m; c <= m; c++) {
-          if (Math.hypot(a, c) * g > reach) continue;
+          if (exact.hypot(a, c) * g > reach) continue;
           const p = toDir(hf, a * g, c * g, R, scratch);
           const v = voronoi(p.x * R, p.y * R, p.z * R, FIELD_CELL, i.fieldSeed ^ SEED_FIELD);
           const key = `${v.cell[0]},${v.cell[1]},${v.cell[2]}`;
           if (cells.has(key)) continue;
           const site = fieldSite(v.cell, i.fieldSeed).normalize();
-          const dist = Math.acos(Math.min(1, site.dot(home))) * R;
+          const dist = exact.acos(Math.min(1, site.dot(home))) * R;
           cells.set(key, { cell: v.cell, dist });
         }
       const order = [...cells.entries()]
@@ -462,9 +463,9 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         for (const o of riverBuckets(home)) {
           if (dist2Segment(home.x, home.y, home.z, rivers.data, o).d * R < far) riversNear.push(o);
         }
-      const townsNear = towns.filter((t) => Math.acos(Math.min(1, t.d.dot(home))) * R < far + t.r);
+      const townsNear = towns.filter((t) => exact.acos(Math.min(1, t.d.dot(home))) * R < far + t.r);
       const avoidNear = (i.avoid ?? []).filter(
-        (av) => Math.acos(Math.min(1, av.dir.dot(home))) * R < far + av.radius,
+        (av) => exact.acos(Math.min(1, av.dir.dot(home))) * R < far + av.radius,
       );
       for (const [key, c] of order) {
         if (mine.length >= most) break;
@@ -498,7 +499,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
             (ground.height(toDir(f, e, 0, R)) - ground.height(toDir(f, -e, 0, R))) / (2 * e);
           const gy =
             (ground.height(toDir(f, 0, e, R)) - ground.height(toDir(f, 0, -e, R))) / (2 * e);
-          const g0 = Math.hypot(gx, gy);
+          const g0 = exact.hypot(gx, gy);
           if (g0 < P.prefilter[0] || g0 > P.prefilter[1]) {
             reject(g0 < P.prefilter[0] ? 'gentle' : 'steep');
             continue;
@@ -508,10 +509,10 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         // The built-up ground kept clear: a half-plane per settlement near, across the line from
         // its center to the site, at its clear radius.
         for (const t of townsNear) {
-          const dd = Math.acos(Math.min(1, t.d.dot(site))) * R;
+          const dd = exact.acos(Math.min(1, t.d.dot(site))) * R;
           if (dd > t.r + FIELD_CELL * 2) continue;
           const [tx, ty] = toLocal(f, t.d, R);
-          const l = Math.hypot(tx, ty);
+          const l = exact.hypot(tx, ty);
           if (l < 1e-6) {
             poly = [];
             break;
@@ -602,7 +603,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         }
         const gx = (xh * yy - yh * xy) / det;
         const gy = (yh * xx - xh * xy) / det;
-        const slope = Math.hypot(gx, gy);
+        const slope = exact.hypot(gx, gy);
         if (slope < P.slope[0] || slope > P.slope[1]) {
           reject(slope < P.slope[0] ? 'gentle' : 'steep');
           continue;
@@ -614,7 +615,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
         for (const q of inside) {
           const hx = ground.height(toDir(f, q.x + e, q.y, R, q2)) - q.h;
           const hy = ground.height(toDir(f, q.x, q.y + e, R, q2)) - q.h;
-          const ls = Math.hypot(hx, hy) / e;
+          const ls = exact.hypot(hx, hy) / e;
           if (ls >= P.local[0] && ls <= P.local[1]) ok++;
         }
         if (ok < P.localShare * n) {
@@ -622,14 +623,14 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           continue;
         }
         // What must stay untouched, within the fade beyond the edge: lakes, rivers, the avoided.
-        const span = Math.hypot(xmax - xmin, ymax - ymin) / 2 + pad;
+        const span = exact.hypot(xmax - xmin, ymax - ymin) / 2 + pad;
         const cellRivers = riversNear.filter((o) => {
           const { d } = dist2Segment(site.x, site.y, site.z, rivers!.data, o);
           return d * R < span + 200;
         });
         const cellAvoid = avoidNear.filter(
           (av) =>
-            Math.acos(Math.min(1, av.dir.x * site.x + av.dir.y * site.y + av.dir.z * site.z)) * R <
+            exact.acos(Math.min(1, av.dir.x * site.x + av.dir.y * site.y + av.dir.z * site.z)) * R <
             span + av.radius,
         );
         // A river's channel and its clearance kept beyond the fade, along its line every few
@@ -639,7 +640,7 @@ export async function planTerraces(i: TerraceInputs): Promise<TerracePlan> {
           const d = rivers!.data;
           const [ax, ay] = toLocal(f, new Vec3d(d[o]!, d[o + 1]!, d[o + 2]!), R);
           const [bx, by] = toLocal(f, new Vec3d(d[o + 3]!, d[o + 4]!, d[o + 5]!), R);
-          const len = Math.hypot(bx - ax, by - ay);
+          const len = exact.hypot(bx - ax, by - ay);
           const steps = Math.max(1, Math.ceil(len / 4));
           for (let q = 0; q <= steps && !why; q++) {
             const t = q / steps;

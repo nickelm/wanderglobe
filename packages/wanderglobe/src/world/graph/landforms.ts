@@ -39,6 +39,7 @@
  * lakes, in the last cell before the sea, in the settlements' folds and on uplift of 1.5 to 3 km
  * (D-485), and anchors a kettle's water on the ground it draws at the kettle's center (D-484).
  */
+import * as exact from '../../core/exact';
 import { CUBE_FACES, directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { CubeGrid } from '../../core/cubeGrid';
@@ -412,7 +413,7 @@ export function buildStampGates(input: StampGateInput): Uint32Array {
     const ci = Math.floor(uv.u * n);
     const cj = Math.floor(uv.v * n);
     const k = Math.ceil(reach / cellM) + 1;
-    const cosR = Math.cos((reach + cellM) / R);
+    const cosR = exact.cos((reach + cellM) / R);
     for (let dj = -k; dj <= k; dj++)
       for (let di = -k; di <= k; di++) {
         const i = ci + di;
@@ -452,19 +453,19 @@ export function buildStampGates(input: StampGateInput): Uint32Array {
       syy += ty * ty;
       bx += tx * dh;
       by += ty * dh;
-      const raw = Math.abs(input.height[q]! - input.height[c]!) / Math.hypot(tx, ty);
+      const raw = Math.abs(input.height[q]! - input.height[c]!) / exact.hypot(tx, ty);
       steep = Math.max(steep, raw);
     }
     const det = sxx * syy - sxy * sxy || 1;
     const gx = (syy * bx - sxy * by) / det;
     const gy = (sxx * by - sxy * bx) / det;
-    const gl = Math.hypot(gx, gy);
+    const gl = exact.hypot(gx, gy);
     // Toward the equator, and downhill where the ground falls.
     const eq = d.y >= 0 ? -1 : 1;
     const down = 0.6 * Math.min(1, Math.max(0, (gl - 0.002) / 0.008));
     const fx = -(gl > 1e-9 ? gx / gl : 0) * down;
     const fy = eq - (gl > 1e-9 ? gy / gl : 0) * down;
-    const angle = Math.atan2(fy, fx);
+    const angle = exact.atan2(fy, fx);
     const a8 = Math.round((angle / (2 * Math.PI)) * 256) & 0xff;
     if (steep > 0.03) flags[c] |= GATE_STEEP;
     if (steep > 0.1) flags[c] |= GATE_RUGGED;
@@ -693,8 +694,8 @@ export function candidateCenter(L: StampLayout, c: StampCandidate, out = new Vec
 
 function faceUvDir(face: number, u: number, v: number, out: Vec3d): Vec3d {
   const f = CUBE_FACES[face as 0]!;
-  const su = Math.tan((Math.PI / 4) * (2 * u - 1));
-  const sv = Math.tan((Math.PI / 4) * (2 * v - 1));
+  const su = exact.tan((Math.PI / 4) * (2 * u - 1));
+  const sv = exact.tan((Math.PI / 4) * (2 * v - 1));
   return out
     .set(
       f.normal.x + su * f.uAxis.x + sv * f.vAxis.x,
@@ -743,14 +744,14 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
   let waterRadius = 0;
   let waterDepth = 0;
   if (kind === LandformKind.Drumlin) {
-    const width = large ? 520 : clamp(170 * Math.exp(0.38 * zs) * grain, 90, 320);
+    const width = large ? 520 : clamp(170 * exact.exp(0.38 * zs) * grain, 90, 320);
     const elong = clamp(2 + 3 * unit(d4) + stretch, 2, 5);
     const length = clamp(width * elong, 200, large ? 1300 : 1000);
     const stoss = 0.34 + 0.1 * unit(d5);
     lengthUp = stoss * length;
     lengthDown = Math.min((1 - stoss) * length, room);
     halfWidth = width / 2;
-    const h = large ? 50 : clamp(24 * Math.exp(0.45 * (0.6 * zs + 0.8 * zh)) * grain, 8, 50);
+    const h = large ? 50 : clamp(24 * exact.exp(0.45 * (0.6 * zs + 0.8 * zh)) * grain, 8, 50);
     // Flanks: the profile (1 − e)^p is at most about 1.54 h / semi-axis steep.
     height = Math.min(h, (t.flank[kind]! * Math.min(halfWidth, lengthUp)) / 1.54);
     power = 1.7 + 0.6 * round;
@@ -765,8 +766,8 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
     const fan = (unit(hi16(c.group[0])) * 30 * Math.PI) / 180;
     const G64 = L.swarm * 64;
     const rs = (G64 * (19661 + (u16(c.group2[0]) * 11796) / 65536)) / 65536;
-    const across = -Math.sin(flow + turn);
-    const along = Math.cos(flow + turn);
+    const across = -exact.sin(flow + turn);
+    const along = exact.cos(flow + turn);
     // The candidate's offset from the swarm's center (face axes, as east-north is close enough
     // for the fan's share).
     const px = (c.i / L.sub[kind]!) * 64 - c.groupCenter[0];
@@ -775,10 +776,10 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
     heading = flow + turn + fan * lateral + ((unit(d5) - 0.5) * 8 * Math.PI) / 180;
   } else if (kind === LandformKind.Kettle) {
     waterRadius = Math.min(
-      large ? 130 : clamp(50 * Math.exp(0.35 * zs) * grain, 30, 100),
+      large ? 130 : clamp(50 * exact.exp(0.35 * zs) * grain, 30, 100),
       room - t.kettleReach,
     );
-    height = clamp(4 * Math.exp(0.4 * zh), 2, 9);
+    height = clamp(4 * exact.exp(0.4 * zh), 2, 9);
     waterDepth = 1 + 2 * unit(d0);
     lengthUp = lengthDown = halfWidth = waterRadius + t.kettleReach;
     power = 1;
@@ -790,7 +791,7 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
         ? 380
         : 300
       : clamp(
-          (knoll ? 110 : 120) * Math.exp((knoll ? 0.42 : 0.35) * zs) * grain,
+          (knoll ? 110 : 120) * exact.exp((knoll ? 0.42 : 0.35) * zs) * grain,
           knoll ? 70 : 80,
           250,
         );
@@ -802,15 +803,15 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
         ? 60
         : 18
       : knoll
-        ? clamp(15 * Math.exp(0.45 * zh) * grain, 8, 40)
-        : clamp(7 * Math.exp(0.4 * zh) * grain, 4, 15);
+        ? clamp(15 * exact.exp(0.45 * zh) * grain, 8, 40)
+        : clamp(7 * exact.exp(0.4 * zh) * grain, 4, 15);
     height = Math.min(h, (t.flank[kind]! * halfWidth) / 1.6);
     power = knoll ? 1.3 + 1.1 * round : 1.5 + unit(d0);
   }
   const axis = new Vec3d(
-    Math.cos(heading) * east.x + Math.sin(heading) * north.x,
-    Math.cos(heading) * east.y + Math.sin(heading) * north.y,
-    Math.cos(heading) * east.z + Math.sin(heading) * north.z,
+    exact.cos(heading) * east.x + exact.sin(heading) * north.x,
+    exact.cos(heading) * east.y + exact.sin(heading) * north.y,
+    exact.cos(heading) * east.z + exact.sin(heading) * north.z,
   );
   return {
     kind,
@@ -836,8 +837,8 @@ function facesNear(d: Readonly<Vec3d>, margin: number): { face: number; u: numbe
     if (dn <= 0.5) continue;
     const su = (d.x * f.uAxis.x + d.y * f.uAxis.y + d.z * f.uAxis.z) / dn;
     const sv = (d.x * f.vAxis.x + d.y * f.vAxis.y + d.z * f.vAxis.z) / dn;
-    const u = (Math.atan(su) / (Math.PI / 4) + 1) / 2;
-    const v = (Math.atan(sv) / (Math.PI / 4) + 1) / 2;
+    const u = (exact.atan(su) / (Math.PI / 4) + 1) / 2;
+    const v = (exact.atan(sv) / (Math.PI / 4) + 1) / 2;
     if (u < -margin || u > 1 + margin || v < -margin || v > 1 + margin) continue;
     out.push({ face, u, v });
   }
@@ -900,8 +901,8 @@ export function domeAt(
   const e = (a * a) / (L * L) + (b * b) / (W * W);
   if (e >= 1) return [0, 0, 0, 0];
   const t = 1 - e;
-  const h = s.height * Math.pow(t, s.power);
-  const dh = -s.height * s.power * Math.pow(t, s.power - 1);
+  const h = s.height * exact.pow(t, s.power);
+  const dh = -s.height * s.power * exact.pow(t, s.power - 1);
   const ga = (dh * 2 * a) / (L * L);
   const gb = (dh * 2 * b) / (W * W);
   return [h, ga * ax.x + gb * sx, ga * ax.y + gb * sy, ga * ax.z + gb * sz];
@@ -991,7 +992,7 @@ export class LandformStamps {
     const L = this.layout;
     const out: LandformRecord[] = [];
     const R = L.radius;
-    const cosR = Math.cos(radius / R);
+    const cosR = exact.cos(radius / R);
     for (let kind = 0; kind < 4; kind++) {
       const nm = L.n * L.sub[kind]!;
       const cellM = ((Math.PI / 2) * R) / nm;

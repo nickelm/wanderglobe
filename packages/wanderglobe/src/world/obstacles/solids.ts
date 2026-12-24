@@ -7,6 +7,7 @@
  * stump, a stone or a shrub low enough to step on is `step`, with the decks and the stepping
  * stones; trunks, boulders, logs, walls, railings and kerbs are `block`.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { CoverKind } from '../groundCover';
 import type { TunnelRecord } from '../networks/tunnels';
@@ -83,7 +84,7 @@ function putShape(
     put(round(what, cls, at, s.r * scale, base, top));
     return;
   }
-  const along = new Vec3d(0, 0, 0).addScaled(x, Math.cos(s.yaw)).addScaled(z, Math.sin(s.yaw));
+  const along = new Vec3d(0, 0, 0).addScaled(x, exact.cos(s.yaw)).addScaled(z, exact.sin(s.yaw));
   put(box(what, cls, at, along, s.halfLength * scale, s.halfWidth * scale, base, top));
 }
 
@@ -94,8 +95,8 @@ function instanceAxes(up: Readonly<Vec3d>, angle: number, tree: boolean): [Vec3d
     .cross(new Vec3d(0.0001, 1, 0.0002))
     .normalize();
   const t1 = new Vec3d().copy(up).cross(t0);
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = exact.cos(angle);
+  const s = exact.sin(angle);
   const x = t0.clone().scale(c).addScaled(t1, s);
   const z = tree ? t1.clone().scale(c).addScaled(t0, -s) : t0.clone().scale(s).addScaled(t1, -c);
   return [x, z];
@@ -514,8 +515,8 @@ export function townSolids(
   const east = new Vec3d(...f.east);
   const north = new Vec3d(...f.north);
   const way = (a: number): Vec3d =>
-    new Vec3d(0, 0, 0).addScaled(east, Math.cos(a)).addScaled(north, Math.sin(a));
-  const near = (x: number, y: number, r: number) => Math.hypot(x - at.x, y - at.y) <= at.reach + r;
+    new Vec3d(0, 0, 0).addScaled(east, exact.cos(a)).addScaled(north, exact.sin(a));
+  const near = (x: number, y: number, r: number) => exact.hypot(x - at.x, y - at.y) <= at.reach + r;
   const down = OBSTACLE.townFoot;
   for (const c of collidersOf(plan)) {
     if (!near(c.x, c.y, 0) || !mine(dir(c.x, c.y))) continue;
@@ -572,7 +573,7 @@ export function townSolids(
               'wall',
               'block',
               dir(x, y),
-              way(Math.atan2(leg.fy, leg.fx)),
+              way(exact.atan2(leg.fy, leg.fx)),
               len / 2,
               w.thickness / 2,
               h - down,
@@ -621,9 +622,9 @@ export function townSolids(
     const sides = 20;
     const ring = (k: number, s: number): [number, number] => {
       const t = (k / sides) * 2 * Math.PI;
-      const u = Math.cos(t) * hl * s;
-      const v = Math.sin(t) * hw * s;
-      return [l.x + u * Math.cos(a) - v * Math.sin(a), l.y + u * Math.sin(a) + v * Math.cos(a)];
+      const u = exact.cos(t) * hl * s;
+      const v = exact.sin(t) * hw * s;
+      return [l.x + u * exact.cos(a) - v * exact.sin(a), l.y + u * exact.sin(a) + v * exact.cos(a)];
     };
     for (let k = 0; k < sides; k++) {
       const [ax, ay] = ring(k, 1);
@@ -631,14 +632,14 @@ export function townSolids(
       const [cx, cy] = ring(k + 0.5, 0.72);
       const mx = (ax + bx) / 2;
       const my = (ay + by) / 2;
-      const depth = Math.hypot(mx - cx, my - cy);
+      const depth = exact.hypot(mx - cx, my - cy);
       put(
         box(
           'landmark',
           'block',
           dir((mx + cx) / 2, (my + cy) / 2),
-          way(Math.atan2(by - ay, bx - ax)),
-          Math.hypot(bx - ax, by - ay) / 2,
+          way(exact.atan2(by - ay, bx - ax)),
+          exact.hypot(bx - ax, by - ay) / 2,
           depth / 2,
           h - down,
           h + l.height,

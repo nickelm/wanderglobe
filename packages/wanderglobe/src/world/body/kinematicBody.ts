@@ -39,6 +39,7 @@
  *   it) is pushed out a little a step and walks free meanwhile, so nothing holds it for good.
  *   Without `obstacles` nothing changes.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { localFrame } from '../edits/frame';
 import type { BodyContact, BodyObstacles, BodyShape, BodySlide, BodySupport } from './obstacles';
@@ -332,7 +333,7 @@ export class KinematicBody {
     const gx = (e1 - e0) / (2 * r);
     const gy = (n1 - n0) / (2 * r);
     const g = this.gradient;
-    g.slope = Math.hypot(gx, gy);
+    g.slope = exact.hypot(gx, gy);
     g.down.set(0, 0, 0);
     if (g.slope > 0) g.down.addScaled(east, -gx / g.slope).addScaled(north, -gy / g.slope);
     return g;

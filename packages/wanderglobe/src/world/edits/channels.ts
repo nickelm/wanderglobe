@@ -10,6 +10,7 @@
  * the minimum against the already-carved height needs only the distance to
  * the river's segments.
  */
+import * as exact from '../../core/exact';
 import type { TileKey } from '../../core/tiles';
 import type { Vec3d } from '../../core/vec3d';
 import { NO_SURFACE, RIVER_INDEX_LEVEL, RIVER_SEGMENT_FIELDS } from '../riverIndex';
@@ -72,7 +73,7 @@ export function channelHold(
     const pz = dir.z - az;
     const len2 = bx * bx + by * by + bz * bz;
     const t = len2 > 1e-30 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / len2)) : 0;
-    const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
+    const d = exact.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
     const w = data[o + 6]! + (data[o + 7]! - data[o + 6]!) * t;
     const zone = 0.5 * w + Math.max(p.minBank, p.bankShare * w);
     if (d >= zone + p.fade) continue;

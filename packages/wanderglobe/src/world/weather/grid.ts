@@ -12,6 +12,7 @@
  * u = (i − 0.5) / n, v = (j − 0.5) / n (equi-angular), and its index is
  * (f · m + j) · m + i with m = n + 2: face-major, row j, column i.
  */
+import * as exact from '../../core/exact';
 import { CUBE_FACES, directionToFace, projectToCubeFace } from '../../core/coords';
 import type { CubeFace, CubeFaceUv } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
@@ -48,12 +49,12 @@ export class WeatherGrid {
           const s = (f * m + j) * m + i;
           faceDirection(f as CubeFace, (i - 0.5) / n, (j - 0.5) / n, d);
           this.directions.set([d.x, d.y, d.z], s * 3);
-          this.lat[s] = Math.asin(Math.max(-1, Math.min(1, d.y)));
-          this.lon[s] = Math.atan2(d.x, d.z);
+          this.lat[s] = exact.asin(Math.max(-1, Math.min(1, d.y)));
+          this.lon[s] = exact.atan2(d.x, d.z);
           // East = ŷ × d, north = d × east (+Y is the north pole).
           let ex = d.z;
           let ez = -d.x;
-          const el = Math.hypot(ex, ez);
+          const el = exact.hypot(ex, ez);
           if (el < 1e-9) {
             ex = 1;
             ez = 0;
@@ -117,8 +118,8 @@ export class WeatherGrid {
 /** Direction of face coordinates (u, v), which may lie outside [0, 1] (border samples). */
 export function faceDirection(face: CubeFace, u: number, v: number, out: Vec3d): Vec3d {
   const f = CUBE_FACES[face];
-  const su = Math.tan((Math.PI / 4) * (2 * u - 1));
-  const sv = Math.tan((Math.PI / 4) * (2 * v - 1));
+  const su = exact.tan((Math.PI / 4) * (2 * u - 1));
+  const sv = exact.tan((Math.PI / 4) * (2 * v - 1));
   return out
     .set(
       f.normal.x + su * f.uAxis.x + sv * f.vAxis.x,

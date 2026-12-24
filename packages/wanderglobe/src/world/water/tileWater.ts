@@ -7,6 +7,7 @@
  * A record is made once per line and level, not per tile, and has no effect beyond its own
  * `reach`: two tiles that share samples compute them from equal records, to the last bit.
  */
+import * as exact from '../../core/exact';
 import {
   texelSizeAtLevel,
   tileKeyString,
@@ -141,7 +142,7 @@ export function lineRecords(
         const dy = d[o + 4]! - d[a + 1]!;
         const dz = d[o + 5]! - d[a + 2]!;
         const f = Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / bb));
-        if (Math.hypot(dx - f * bx, dy - f * by, dz - f * bz) * radius > t.chord * texel)
+        if (exact.hypot(dx - f * bx, dy - f * by, dz - f * bz) * radius > t.chord * texel)
           return false;
         if (Math.abs(d[o + 7]! - d[a + 6]! - (d[b + 7]! - d[a + 6]!) * f) > t.width * texel)
           return false;
@@ -366,7 +367,7 @@ export class TileWater {
     const R = this.radius;
     const { data, bins } = this.level(k.level);
     const cap = tileCap(k);
-    const span = Math.sin(Math.min(1.5, cap.angle)) * R;
+    const span = exact.sin(Math.min(1.5, cap.angle)) * R;
     const parts: Float32Array[] = [];
     const take = (src: Float32Array, i: number) => {
       const reach = src[i * WATER_RECORD + WR.reach]!;
@@ -452,6 +453,6 @@ export class TileWater {
 
 /** The block of a tile no reach comes near, to stand at word `at`. */
 export function emptyWaterBlock(at: number): Float32Array {
-  const head = 2 + TILE_WATER.bins ** 2;
+  const head = 2 + TILE_WATER.bins * TILE_WATER.bins;
   return new Float32Array(head).fill(at + head);
 }

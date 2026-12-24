@@ -30,6 +30,7 @@
  * All randomness is an integer hash of lattice cells and a seed: the GPU
  * reproduces it bit for bit, so CPU and GPU pick the same stands.
  */
+import * as exact from '../core/exact';
 import { rng } from '../core/rng';
 import type { WorldSeed } from '../core/rng';
 
@@ -231,7 +232,7 @@ export function voronoi(x: number, y: number, z: number, size: number, seed: num
     }
   }
   // The bisector's distance: (|p − s2|² − |p − s1|²) / (2 |s2 − s1|), in cells, then meters.
-  const gap = Math.hypot(b2[3]! - b[3]!, b2[4]! - b[4]!, b2[5]! - b[5]!);
+  const gap = exact.hypot(b2[3]! - b[3]!, b2[4]! - b[4]!, b2[5]! - b[5]!);
   return {
     cell: [ix + b[0]!, iy + b[1]!, iz + b[2]!],
     cell2: [ix + b2[0]!, iy + b2[1]!, iz + b2[2]!],

@@ -3,6 +3,7 @@
  * LANDMASS_MIN_AREA, plus archipelago nodes that merge smaller islands lying
  * within ARCHIPELAGO_LINK of each other, coast to coast (single linkage).
  */
+import * as exact from '../../core/exact';
 import { LANDMASS_MIN_AREA } from '../pipeline';
 import type { LandmassStats } from '../landmasses';
 import { ARCHIPELAGO_LINK } from './graph';
@@ -67,7 +68,7 @@ export function buildNodes(ctx: GraphContext, ports: PortSites[]): NodeBuild {
         dot(centroid, [grid.centers[c * 3]!, grid.centers[c * 3 + 1]!, grid.centers[c * 3 + 2]!]),
       );
     }
-    return Math.acos(Math.max(-1, Math.min(1, minDot))) * radius;
+    return exact.acos(Math.max(-1, Math.min(1, minDot))) * radius;
   };
 
   // Small islands: single linkage by coast-to-coast distance (cells are small, so all cells).
@@ -76,13 +77,13 @@ export function buildNodes(ctx: GraphContext, ports: PortSites[]): NodeBuild {
   const ext = new Float64Array(lms.length);
   for (const id of small) ext[id] = extentOf(stats[id]!.centroid, cellsOf[id]!);
   const linkAngle = ARCHIPELAGO_LINK / radius;
-  const linkDot = Math.cos(linkAngle);
+  const linkDot = exact.cos(linkAngle);
   for (let x = 0; x < small.length; x++) {
     const a = small[x]!;
     for (let y = x + 1; y < small.length; y++) {
       const b = small[y]!;
       const gap =
-        Math.acos(Math.max(-1, Math.min(1, dot(stats[a]!.centroid, stats[b]!.centroid)))) * radius;
+        exact.acos(Math.max(-1, Math.min(1, dot(stats[a]!.centroid, stats[b]!.centroid)))) * radius;
       if (gap - ext[a]! - ext[b]! > ARCHIPELAGO_LINK + ctx.cellSize) continue;
       if (uf.find(a) === uf.find(b)) continue;
       let linked = false;
@@ -139,7 +140,7 @@ export function buildNodes(ctx: GraphContext, ports: PortSites[]): NodeBuild {
       cy += x.centroid[1] * x.area;
       cz += x.centroid[2] * x.area;
     }
-    const len = Math.hypot(cx, cy, cz) || 1;
+    const len = exact.hypot(cx, cy, cz) || 1;
     const centroid: Point = [cx / len, cy / len, cz / len];
     const terrain: TerrainMix = { plains: 0, hills: 0, mountains: 0, forest: 0, desert: 0, ice: 0 };
     for (const x of st) {

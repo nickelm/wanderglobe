@@ -9,6 +9,7 @@
 import { it } from 'vitest';
 import { runDetailStage } from '../src/world/gpu/detailStage';
 import { EROSION_TUNING, runErosion } from '../src/world/gpu/erosion';
+import { prepareExact } from '../src/world/gpu/exact/exactKernel';
 import { GlobalGrid } from '../src/world/gpu/globalGrid';
 import { upsampleMap } from '../src/world/gpu/upsample';
 import { DEFAULT_PLANET_PARAMS as P } from '../src/world/params';
@@ -18,6 +19,7 @@ import { testGpu } from '../tests/gpu/device';
 it('benchmark global grid', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No GPU adapter (Dawn)');
+  await prepareExact(gpu);
   const sizes = (process.env.SIZES ?? '1024,2048').split(',').map(Number);
   const iterations = Number(process.env.ITER ?? 300);
   const T = 256;

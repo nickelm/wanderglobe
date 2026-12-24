@@ -25,6 +25,7 @@
  * stack's (`TARGET_CODE.terrace`), so the detail kernel (gpuEdits.ts), its CPU twin and the height
  * service read the same.
  */
+import * as exact from '../../core/exact';
 import { tileForDirection, tileKey, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
@@ -165,14 +166,14 @@ export function terraceTiles(
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m;
       const [a0, a1, b0, b1] = [r[2 * i]!, r[2 * i + 1]!, r[2 * j]!, r[2 * j + 1]!];
-      const len = Math.hypot(b0 - a0, b1 - a1);
+      const len = exact.hypot(b0 - a0, b1 - a1);
       const n = Math.max(1, Math.ceil(len / 40));
       for (let k = 0; k < n; k++) {
         const t = k / n;
         const pn = a0 + (b0 - a0) * t;
         const pe = a1 + (b1 - a1) * t;
         // Out from the center by the fade's outer half.
-        const l = Math.hypot(pn, pe) || 1;
+        const l = exact.hypot(pn, pe) || 1;
         const pad = 1 + TERRACE.fade / 2 / l;
         mark(at(pn * pad, pe * pad), f.step);
       }

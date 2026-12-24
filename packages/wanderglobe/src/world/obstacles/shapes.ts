@@ -4,6 +4,7 @@
  * so the records follow the drawn models from the one source. Parts that only dress a model
  * (a loft, a wing, a soft crown) and slivers give nothing.
  */
+import * as exact from '../../core/exact';
 import { MODEL_FILES } from '../../data/models/index.generated';
 
 /**
@@ -106,7 +107,7 @@ function shapesOfPart(p: Part): ModelShape[] {
       const [bx, by, bz] = p.to!;
       const r0 = p.radius as number;
       const r1 = p.radius2 ?? r0;
-      const run = Math.hypot(bx - ax, bz - az);
+      const run = exact.hypot(bx - ax, bz - az);
       const rise = Math.abs(by - ay);
       if (run > rise) {
         // Lying: a log, as long as it is and as wide.
@@ -120,7 +121,7 @@ function shapesOfPart(p: Part): ModelShape[] {
             y + r,
             run / 2,
             r,
-            Math.atan2(bz - az, bx - ax),
+            exact.atan2(bz - az, bx - ax),
           ),
         ];
       }

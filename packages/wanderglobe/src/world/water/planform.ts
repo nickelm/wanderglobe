@@ -11,7 +11,7 @@
 import { chaikin, smoothPlanform } from '../riverIndex';
 import type { Rivers } from '../rivers';
 import { hash3, noise1 } from './hash';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 
 export type PlanPoint = number[];
 

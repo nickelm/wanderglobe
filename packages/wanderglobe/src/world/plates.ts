@@ -9,6 +9,7 @@
  * order, until continental plates cover a margin above the land fraction;
  * the crust stage builds the continents from them.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import { MinHeap } from '../core/heap';
 import { Noise3 } from '../core/noise';
@@ -42,7 +43,7 @@ const MAX_CONTINENTAL_AREA = 0.9;
 
 function minAngleTo(p: Readonly<Vec3d>, others: readonly Plate[]): number {
   let best = Infinity;
-  for (const o of others) best = Math.min(best, Math.acos(clamp(p.dot(o.seed), -1, 1)));
+  for (const o of others) best = Math.min(best, exact.acos(clamp(p.dot(o.seed), -1, 1)));
   return best;
 }
 

@@ -32,6 +32,7 @@
  *
  * Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { DEFORM, recordCheck, singular2 } from './deform';
 import type { DeformField, RecordReport } from './deform';
@@ -375,7 +376,7 @@ export function continuitySteps(
             let by = y;
             let fa = pf;
             let fb = f;
-            while (Math.hypot(bx - ax, by - ay) > 0.01) {
+            while (exact.hypot(bx - ax, by - ay) > 0.01) {
               const mx = (ax + bx) / 2;
               const my = (ay + by) / 2;
               const fm = s.final(w.at(mx, my, d));
@@ -452,7 +453,7 @@ export function steepMissed(
       const y = (b - m) * spacing;
       const gx = s.final(w.at(x + e, y, d)) - s.final(w.at(x - e, y, d));
       const gy = s.final(w.at(x, y + e, d)) - s.final(w.at(x, y - e, d));
-      vs[b * L + a] = Math.hypot(gx, gy) / (2 * e);
+      vs[b * L + a] = exact.hypot(gx, gy) / (2 * e);
       if (shading) hs[b * L + a] = s.final(w.at(x, y, d));
     }
   let steep = 0;
@@ -470,7 +471,7 @@ export function steepMissed(
       if (Math.abs(scan.final[k]! - scan.base[k]!) <= EDIT_CHECKS.moved) continue;
       const gx = (scan.final[k + 1]! - scan.final[k - 1]!) / (2 * st);
       const gy = (scan.final[k + n]! - scan.final[k - n]!) / (2 * st);
-      const slope = Math.hypot(gx, gy);
+      const slope = exact.hypot(gx, gy);
       const fx = w.offset(i) / spacing + m;
       const fy = w.offset(j) / spacing + m;
       const a0 = Math.floor(fx);

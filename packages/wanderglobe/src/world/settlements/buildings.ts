@@ -4,6 +4,7 @@
  * to stand inside the parcel. Draws from rng(seed, "settlements/buildings").fork(key),
  * parcel by parcel.
  */
+import * as exact from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { boxCorners, pointInPoly } from './geom';
 import type { Poly } from './geom';
@@ -121,7 +122,7 @@ export function parcelBuilding(
 ): Omit<Building, 'parcel' | 'block' | 'landmark'> | null {
   const rule = DISTRICT_RULES[district]!;
   const [ax, ay, bx, by] = frontage;
-  const fl = Math.hypot(bx - ax, by - ay);
+  const fl = exact.hypot(bx - ax, by - ay);
   if (fl < 1e-6) return null;
   const ux = (bx - ax) / fl;
   const uy = (by - ay) / fl;
@@ -155,7 +156,7 @@ export function parcelBuilding(
   if (depth < 5 || length < 5) return null;
   let hl = length / 2;
   let hw = depth / 2;
-  const angle = Math.atan2(uy, ux);
+  const angle = exact.atan2(uy, ux);
   let cx = ax + ux * along + nx * (front + hw);
   let cy = ay + uy * along + ny * (front + hw);
   let fits = false;

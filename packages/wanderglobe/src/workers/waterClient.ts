@@ -23,12 +23,14 @@ export function endWaterWorkers(): void {
 /**
  * The index of `input` as plain data, made in a worker. Null where there are no workers, or where
  * this one fails, which the console is told: the caller then makes the plan itself. Rejects with
- * `GenerationCancelled` once `cancelled` turns true.
+ * `GenerationCancelled` once `cancelled` turns true. `marked` hears the plan's fingerprint
+ * (`riverFingerprint`) before the promise resolves.
  */
 export async function planInWorker(
   input: WaterPlanInput,
   options: WaterIndexOptions = {},
   cancelled: () => boolean = () => false,
+  marked: (print: string) => void = () => {},
 ): Promise<FinishedWater | null> {
   if (typeof Worker === 'undefined') return null;
   let worker: Worker | null = null;
@@ -44,8 +46,10 @@ export async function planInWorker(
         new Worker(new URL('./water.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }: MessageEvent<FromWaterWorker>) => {
         if (data.type === 'stage') options.onStage?.(data.stage, data.share);
-        else if (data.type === 'planned') resolve(data.water);
-        else reject(new Error(data.message));
+        else if (data.type === 'planned') {
+          marked(data.print);
+          resolve(data.water);
+        } else reject(new Error(data.message));
       };
       worker.onerror = (e) => reject(new Error(e.message));
       worker.onmessageerror = () => reject(new Error('the plan could not be read'));

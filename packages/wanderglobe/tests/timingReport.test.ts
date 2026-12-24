@@ -7,6 +7,7 @@ import {
   globalPhase,
   mainThreadPhase,
   outerStages,
+  riverLine,
   timingReport,
 } from '../src/world/timingReport';
 
@@ -79,6 +80,14 @@ describe('timing report', () => {
     ]);
     // No remainder when the wall time is all counted.
     expect(mainThreadPhase('Main', [{ stage: 's', ms: 10 }], 10, []).stages).toHaveLength(1);
+  });
+
+  it('names the rivers with what their fingerprint holds for', () => {
+    const mark = { print: '1d64f4649eeb0da9', generator: 40, gridN: 512 };
+    expect(riverLine({ ...mark, kernels: 'guarded' })).toBe(
+      'Rivers 1d64f4649eeb0da9 (generator 40, 512², guarded kernels)',
+    );
+    expect(riverLine({ ...mark, kernels: 'integer' })).toContain('integer kernels');
   });
 
   it('sums phases and prints the slowest stages first, the rest on one line', () => {

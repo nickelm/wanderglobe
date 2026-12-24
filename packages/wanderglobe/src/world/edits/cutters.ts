@@ -26,6 +26,7 @@
  *
  * Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { OPENING } from './openings';
 import type { Shaft, SlopeMouth } from './openings';
@@ -72,8 +73,8 @@ function archDistanceSq(pr: ArchProfile, x: number, y: number): number {
   const b = pr.rise;
   const c = pr.spring;
   const d2 = (phi: number) => {
-    const dx = x - a * Math.sin(phi);
-    const dy = y - (c + b * Math.cos(phi));
+    const dx = x - a * exact.sin(phi);
+    const dy = y - (c + b * exact.cos(phi));
     return dx * dx + dy * dy;
   };
   const N = 24;
@@ -124,9 +125,9 @@ export function profileSdf(pr: ArchProfile, u: number, v: number): number {
     x <= a ? pr.spring + pr.rise * Math.sqrt(Math.max(0, 1 - (x / a) * (x / a))) : -Infinity;
   const inside = v >= -pr.below && x <= a && v <= top;
   // The floor, the wall and the arch: the nearest of the three.
-  const floor = x <= a ? Math.abs(v + pr.below) : Math.hypot(x - a, v + pr.below);
+  const floor = x <= a ? Math.abs(v + pr.below) : exact.hypot(x - a, v + pr.below);
   const wallV = Math.min(pr.spring, Math.max(-pr.below, v));
-  const wall = Math.hypot(x - a, v - wallV);
+  const wall = exact.hypot(x - a, v - wallV);
   const arch = Math.sqrt(archDistanceSq(pr, x, v));
   const d = Math.min(floor, wall, arch);
   return inside ? -d : d;
@@ -423,7 +424,7 @@ export class ShaftCutter implements Cutter {
     const dr = lateral - this.shaft.radius;
     const dv = Math.max(this.shaft.floor - v, v - this.shaft.top);
     if (dr <= 0 && dv <= 0) return Math.max(dr, dv);
-    return Math.hypot(Math.max(dr, 0), Math.max(dv, 0));
+    return exact.hypot(Math.max(dr, 0), Math.max(dv, 0));
   }
 }
 
@@ -466,8 +467,8 @@ function ellipsoidSdf(e: FieldEllipsoid, p: Readonly<Vec3d>): number {
   const x = q.dot(e.axes[0]) / e.radii[0];
   const y = q.dot(e.axes[1]) / e.radii[1];
   const z = q.dot(e.axes[2]) / e.radii[2];
-  const k0 = Math.hypot(x, y, z);
-  const k1 = Math.hypot(x / e.radii[0], y / e.radii[1], z / e.radii[2]);
+  const k0 = exact.hypot(x, y, z);
+  const k1 = exact.hypot(x / e.radii[0], y / e.radii[1], z / e.radii[2]);
   if (k1 < 1e-12) return -Math.min(...e.radii);
   return (k0 * (k0 - 1)) / k1;
 }

@@ -46,6 +46,7 @@
  *
  * Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import {
   childTiles,
   tileForDirection,
@@ -182,8 +183,8 @@ export interface BrushBounds {
 
 /** Singular values of a 2 × 2 matrix [[a, b], [c, d]]. */
 export function singular2(a: number, b: number, c: number, d: number): [number, number] {
-  const s1 = Math.hypot(a + d, c - b);
-  const s2 = Math.hypot(a - d, c + b);
+  const s1 = exact.hypot(a + d, c - b);
+  const s2 = exact.hypot(a - d, c + b);
   return [Math.abs(s1 - s2) / 2, (s1 + s2) / 2];
 }
 
@@ -301,7 +302,7 @@ export function greatestMove(op: DeformOperator): number {
       let m = 0;
       for (let i = 0; i <= 200; i++) {
         const r = i / 200;
-        m = Math.max(m, 2 * r * Math.abs(Math.sin((op.amount * discFalloff(r)) / 2)));
+        m = Math.max(m, 2 * r * Math.abs(exact.sin((op.amount * discFalloff(r)) / 2)));
       }
       return m * op.reach;
     }
@@ -364,7 +365,7 @@ export class DeformField {
         i * DEFORM_PIN,
       );
       const c = a.clone().add(b).normalize();
-      const ang = Math.max(Math.acos(Math.min(1, c.dot(a))), Math.acos(Math.min(1, c.dot(b))));
+      const ang = Math.max(exact.acos(Math.min(1, c.dot(a))), exact.acos(Math.min(1, c.dot(b))));
       this.pinCaps.set([c.x, c.y, c.z, ang + (p.radius + p.fade) / radius], i * 4);
     });
   }
@@ -379,7 +380,7 @@ export class DeformField {
     for (let i = 0; i < this.records.length; i++) {
       const o = i * 4;
       const dot = c.x * this.caps[o]! + c.y * this.caps[o + 1]! + c.z * this.caps[o + 2]!;
-      if (Math.acos(Math.min(1, dot)) <= angle + this.caps[o + 3]!) out.push(i);
+      if (exact.acos(Math.min(1, dot)) <= angle + this.caps[o + 3]!) out.push(i);
     }
     return out;
   }
@@ -390,7 +391,7 @@ export class DeformField {
     for (let i = 0; i < this.pins.length; i++) {
       const o = i * 4;
       const dot = c.x * this.pinCaps[o]! + c.y * this.pinCaps[o + 1]! + c.z * this.pinCaps[o + 2]!;
-      if (Math.acos(Math.min(1, dot)) <= angle + this.pinCaps[o + 3]!) out.push(i);
+      if (exact.acos(Math.min(1, dot)) <= angle + this.pinCaps[o + 3]!) out.push(i);
     }
     return out;
   }
@@ -501,7 +502,7 @@ export class DeformField {
       const [fe, fn] = coords(this.source(at(xe, xn)));
       const re = fe;
       const rn = fn;
-      if (Math.hypot(re, rn) < tol) break;
+      if (exact.hypot(re, rn) < tol) break;
       const [ae, an] = coords(this.source(at(xe + h, xn)));
       const [be, bn] = coords(this.source(at(xe - h, xn)));
       const [ce, cn] = coords(this.source(at(xe, xn + h)));
@@ -532,7 +533,7 @@ function capOf(t: TileKey, R: number): { c: Vec3d; angle: number } {
     [0, T],
     [T, T],
   ] as const)
-    angle = Math.max(angle, Math.acos(Math.min(1, c.dot(tileSampleDirection(t, x, y)))));
+    angle = Math.max(angle, exact.acos(Math.min(1, c.dot(tileSampleDirection(t, x, y)))));
   // The stencils' samples beyond the edge (two each way, and one for the slope) and the moves
   // a composed point can make before a later record reads it.
   angle += (3 * (Math.PI / 2)) / (T << t.level) + (4 * DEFORM.maxMove) / R;
@@ -592,8 +593,11 @@ function bakeRecord(op: DeformOperator, R: number): Float64Array {
     for (const e of isLine ? [0, 3] : [0])
       rad = Math.max(
         rad,
-        Math.hypot(segs[k * 6 + e]! - c.x, segs[k * 6 + e + 1]! - c.y, segs[k * 6 + e + 2]! - c.z) *
-          R,
+        exact.hypot(
+          segs[k * 6 + e]! - c.x,
+          segs[k * 6 + e + 1]! - c.y,
+          segs[k * 6 + e + 2]! - c.z,
+        ) * R,
       );
   const blend = Math.max(
     DEFORM.blendMin,
@@ -638,7 +642,7 @@ function segmentTangentDistance(
   const vy = py - t * uy;
   const vz = pz - t * uz;
   const r = vx * up.x + vy * up.y + vz * up.z;
-  return Math.hypot(vx - r * up.x, vy - r * up.y, vz - r * up.z);
+  return exact.hypot(vx - r * up.x, vy - r * up.y, vz - r * up.z);
 }
 
 /**
@@ -656,7 +660,7 @@ export function recordMove(rec: Float64Array, P: Readonly<Vec3d>, R: number, d: 
   const reach = rec[2]!;
   const amount = rec[3]!;
   if (foot === DEFORM_FOOT.page) return pageMove(rec, P, R, d);
-  const plen = Math.hypot(P.x, P.y, P.z);
+  const plen = exact.hypot(P.x, P.y, P.z);
   const ux = P.x / plen;
   const uy = P.y / plen;
   const uz = P.z / plen;
@@ -699,14 +703,14 @@ export function recordMove(rec: Float64Array, P: Readonly<Vec3d>, R: number, d: 
   vx -= r0 * ux;
   vy -= r0 * uy;
   vz -= r0 * uz;
-  const r = Math.hypot(vx, vy, vz);
+  const r = exact.hypot(vx, vy, vz);
   const rho = r / reach;
   if (rho >= 1) return d;
   const w = discFalloff(rho);
   if (brush === BRUSH_CODE.twist) {
     const th = -amount * w;
-    const c = Math.cos(th) - 1;
-    const sn = Math.sin(th);
+    const c = exact.cos(th) - 1;
+    const sn = exact.sin(th);
     // v rotated by th about up: v cos + (up × v) sin; the move is that minus v.
     const cx = uy * vz - uz * vy;
     const cy = uz * vx - ux * vz;
@@ -722,7 +726,7 @@ export function recordMove(rec: Float64Array, P: Readonly<Vec3d>, R: number, d: 
   let yx = uy * ez - uz * ey;
   let yy = uz * ex - ux * ez;
   let yz = ux * ey - uy * ex;
-  const yl = Math.hypot(yx, yy, yz);
+  const yl = exact.hypot(yx, yy, yz);
   yx /= yl;
   yy /= yl;
   yz /= yl;
@@ -762,7 +766,7 @@ function footVector(
   footOut[0] = vx;
   footOut[1] = vy;
   footOut[2] = vz;
-  footOut[3] = Math.hypot(vx, vy, vz);
+  footOut[3] = exact.hypot(vx, vy, vz);
   return footOut;
 }
 
@@ -836,7 +840,7 @@ export function bakePage(
         const [fe, fn] = flow(ye, yn);
         const re = xe - fe;
         const rn = xn - fn;
-        r = Math.hypot(re, rn);
+        r = exact.hypot(re, rn);
         if (r < PAGE.tolerance) break;
         ye += relax * re;
         yn += relax * rn;
@@ -845,7 +849,7 @@ export function bakePage(
       const dn = yn - xn;
       move[2 * (j * n + i)] = de;
       move[2 * (j * n + i) + 1] = dn;
-      const m = Math.hypot(de, dn);
+      const m = exact.hypot(de, dn);
       maxMove = Math.max(maxMove, m);
       residual = Math.max(residual, r);
       if (i === 0 || j === 0 || i === n - 1 || j === n - 1) border = Math.max(border, m);
@@ -1162,7 +1166,7 @@ export function packDeform(
   for (let k = 0; k < records.length; k++) {
     const rec = field.records[records[k]!]!;
     // Out of reach of the anchor's cell: the kernel would skip it at its sphere.
-    const far = Math.hypot(rec[6]! - anchor.x, rec[7]! - anchor.y, rec[8]! - anchor.z) * R;
+    const far = exact.hypot(rec[6]! - anchor.x, rec[7]! - anchor.y, rec[8]! - anchor.z) * R;
     if (far > rec[9]! + reach) continue;
     nr++;
     out.push(rec[0]!, rec[1]!, rec[2]!, rec[3]!, rec[4]!, rec[5]!);
@@ -1187,11 +1191,11 @@ export function packDeform(
     const pd = field.pinData;
     const far =
       Math.min(
-        Math.hypot(pd[o + 1]! - anchor.x, pd[o + 2]! - anchor.y, pd[o + 3]! - anchor.z),
-        Math.hypot(pd[o + 4]! - anchor.x, pd[o + 5]! - anchor.y, pd[o + 6]! - anchor.z),
+        exact.hypot(pd[o + 1]! - anchor.x, pd[o + 2]! - anchor.y, pd[o + 3]! - anchor.z),
+        exact.hypot(pd[o + 4]! - anchor.x, pd[o + 5]! - anchor.y, pd[o + 6]! - anchor.z),
       ) * R;
     const len =
-      Math.hypot(pd[o + 4]! - pd[o + 1]!, pd[o + 5]! - pd[o + 2]!, pd[o + 6]! - pd[o + 3]!) * R;
+      exact.hypot(pd[o + 4]! - pd[o + 1]!, pd[o + 5]! - pd[o + 2]!, pd[o + 6]! - pd[o + 3]!) * R;
     if (far - len > pd[o + 7]! + pd[o + 8]! + reach) continue;
     np++;
     out.push(pd[o]!);

@@ -13,6 +13,7 @@
  * planet's surface. Cell indices refer to the coarse grid the graph was built
  * on (`resolution` cells per face edge); readers treat them as opaque ids.
  */
+import * as exact from '../../core/exact';
 import { PLANET_SCALE } from '../../core/units';
 import type { WaterFeature } from '../water/features';
 
@@ -650,12 +651,12 @@ export function surfaceDistance(a: Readonly<Point>, b: Readonly<Point>, radius: 
   const cy = a[2] * b[0] - a[0] * b[2];
   const cz = a[0] * b[1] - a[1] * b[0];
   const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  return radius * Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), dot);
+  return radius * exact.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), dot);
 }
 
 /** Latitude and longitude (rad) of a unit direction (+Y north, +Z lon 0, +X lon 90° E). */
 export function pointLatLon(p: Readonly<Point>): { lat: number; lon: number } {
-  return { lat: Math.asin(Math.max(-1, Math.min(1, p[1]))), lon: Math.atan2(p[0], p[2]) };
+  return { lat: exact.asin(Math.max(-1, Math.min(1, p[1]))), lon: exact.atan2(p[0], p[2]) };
 }
 
 /** Shortest surface distance from a point to a polyline (m), by sampling segments. */

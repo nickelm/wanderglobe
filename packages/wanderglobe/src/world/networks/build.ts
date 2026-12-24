@@ -15,6 +15,7 @@
  * with the roads) and no data tiles or profile follow. Results are packed in task order, so
  * the record does not depend on which worker finished first.
  */
+import * as exact from '../../core/exact';
 import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import type { Alignments } from './alignments';
@@ -93,7 +94,7 @@ function taskLength(t: LinkTask): number {
   let L = 0;
   const a = t.anchors;
   for (let i = 3; i < a.length; i += 3)
-    L += Math.hypot(a[i]! - a[i - 3]!, a[i + 1]! - a[i - 2]!, a[i + 2]! - a[i - 1]!);
+    L += exact.hypot(a[i]! - a[i - 3]!, a[i + 1]! - a[i - 2]!, a[i + 2]! - a[i - 1]!);
   return L;
 }
 

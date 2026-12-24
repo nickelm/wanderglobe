@@ -12,6 +12,7 @@
  *   resident tiles through the meshes' own sampler, with what the vertex stage adds.
  * - `groundOf` wraps a plain height function: a test's slope, a game's proving ground.
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFace, CubeFaceUv } from '../../core/coords';
 import type { WorldSeed } from '../../core/rng';
@@ -324,7 +325,7 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
     const e = cache.get(k, (c) => c.data === data && c.band === version);
     if (e) return e.facets;
     const grade = edits?.forTile(t) ?? null;
-    const scale = 2 ** (data.key.level - t.level);
+    const scale = exact.pow(2, data.key.level - t.level);
     const ox = t.x * TILE_TEXELS * scale - data.key.x * TILE_TEXELS;
     const oy = t.y * TILE_TEXELS * scale - data.key.y * TILE_TEXELS;
     const band = relief?.reader(data, t, MAX_TILE_LEVEL, spacing) ?? null;

@@ -12,6 +12,7 @@
  * - **Lookup** is a hash of cells `CELL` m wide over points at sea level, a solid in each it
  *   touches.
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { tileForDirection } from '../../core/tiles';
@@ -105,7 +106,8 @@ interface Follow {
   blocks: Block[];
 }
 
-const blockId = (k: TileKey): number => (k.face * 2 ** BLOCK_LEVEL + k.y) * 2 ** BLOCK_LEVEL + k.x;
+const blockId = (k: TileKey): number =>
+  (k.face * exact.pow(2, BLOCK_LEVEL) + k.y) * exact.pow(2, BLOCK_LEVEL) + k.x;
 
 /** Whether directions lie in a block: the test sources pick its solids by. */
 export function inBlock(k: TileKey): (d: Readonly<Vec3d>) => boolean {

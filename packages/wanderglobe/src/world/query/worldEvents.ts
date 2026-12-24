@@ -21,6 +21,7 @@
  * - **Ground ready.** `whenReady` fires once when every sample of a disc round a place is known at
  *   the level asked.
  */
+import * as exact from '../../core/exact';
 import { sunDirection } from '../../core/calendar';
 import type { OrbitParams, WorldCalendar } from '../../core/calendar';
 import { MAX_TILE_LEVEL } from '../../core/tiles';
@@ -140,7 +141,7 @@ export function sunAngle(
 ): Radians {
   sunDirection(t, orbit, calendar, sun);
   const s = Math.min(1, Math.max(-1, sun.dot(place.dir)));
-  return Math.asin(s) + horizonDip(place.height, radius);
+  return exact.asin(s) + horizonDip(place.height, radius);
 }
 
 /** Weather as a kind and a strength; `was` holds a kind through its margin. */
@@ -207,7 +208,7 @@ export class WorldEvents {
   jump(t: WorldTime, place: EventPlace): void {
     this.jumps++;
     this.last = t;
-    this.lon = Math.atan2(place.dir.x, place.dir.z);
+    this.lon = exact.atan2(place.dir.x, place.dir.z);
     for (const phase of DAY_PHASES) {
       const day = this.dayOf(phase, t);
       const at = this.crossing(phase, day, place);
@@ -221,8 +222,8 @@ export class WorldEvents {
   update(t: WorldTime, place: EventPlace): void {
     if (this.last === null || t < this.last) this.jump(t, place);
     // The longitude followed without a step at the date line.
-    const lon = Math.atan2(place.dir.x, place.dir.z);
-    this.lon += Math.atan2(Math.sin(lon - this.lon), Math.cos(lon - this.lon));
+    const lon = exact.atan2(place.dir.x, place.dir.z);
+    this.lon += exact.atan2(exact.sin(lon - this.lon), exact.cos(lon - this.lon));
     const events: PhaseEvent[] = [];
     for (const phase of DAY_PHASES) {
       const today = this.dayOf(phase, t);
@@ -256,7 +257,7 @@ export class WorldEvents {
   phase(t: WorldTime, place: EventPlace): DayPhase {
     const { radius, orbit, calendar } = this.opts;
     const angle = sunAngle(t, place, radius, orbit, calendar);
-    const morning = this.solar(t, Math.atan2(place.dir.x, place.dir.z)) % 1;
+    const morning = this.solar(t, exact.atan2(place.dir.x, place.dir.z)) % 1;
     const a = this.angles;
     if ((morning + 1) % 1 < 0.5) return angle >= a.day ? 'day' : angle >= a.dawn ? 'dawn' : 'night';
     return angle > a.dusk ? 'day' : angle > a.night ? 'dusk' : 'night';
@@ -268,7 +269,7 @@ export class WorldEvents {
    */
   next(phase: DayPhase, t: WorldTime, place: EventPlace): WorldTime | null {
     const { orbit } = this.opts;
-    const lon = Math.atan2(place.dir.x, place.dir.z);
+    const lon = exact.atan2(place.dir.x, place.dir.z);
     const first = Math.floor(this.solar(t, lon) + (RISING[phase] ? 0 : 0.5));
     const days = Math.ceil(orbit.year / orbit.solarDay) + 1;
     for (let day = first; day <= first + days; day++) {
