@@ -43,13 +43,22 @@
 /* The bar wraps to two rows on an upright phone: the list and the free camera's line stand under it. */
 .wg-touch .wg-places {
   --wg-top: calc(118px + env(safe-area-inset-top));
+  z-index: 23;
+  background: rgb(0 0 0 / 0.86);
+}
+
+.wg-touch .wg-places .wg-row button {
+  min-height: 44px;
 }
 
 .wg-touch .wg-places .wg-place-rows {
-  max-height: min(45vh, 28rem);
+  max-height: clamp(6rem, calc(100vh - var(--wg-top) - 200px), 28rem);
+  max-height: clamp(6rem, calc(100dvh - var(--wg-top) - 200px), 28rem);
 }
 
+/* A row keeps the height of its lines: the column would squeeze it to the least height given. */
 .wg-touch .wg-places .wg-place-row {
+  flex-shrink: 0;
   min-height: 44px;
 }
 
