@@ -99,6 +99,8 @@ export interface ShowOptions {
   program(m: Member): Program;
   /** A ground's id in place of the program's. */
   ground?: string | null;
+  /** Whose clips they play (`FigureOptions.moves`). */
+  moves?: string | undefined;
   /** The clip's file entries, for one that is played by itself. */
   assetsFor(raw: string): CharacterAssets;
 }
@@ -267,7 +269,12 @@ export class GalleryStage {
       const figure = new CharacterFigure(
         program.raw ? o.assetsFor(program.raw) : assets,
         this.surface!,
-        { appearance: member.appearance, equipment: member.equipment, stagger: i },
+        {
+          appearance: member.appearance,
+          equipment: member.equipment,
+          stagger: i,
+          ...(o.moves === undefined ? {} : { moves: o.moves }),
+        },
       );
       const body = playerBody(member.appearance);
       const performer = new Performer(figure, body);

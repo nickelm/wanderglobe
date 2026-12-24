@@ -21,6 +21,7 @@ import {
 } from '../src/game/animation';
 import type { AnimClip, ClipTable, ModelPose, Rig } from '../src/game/animation';
 import { rotate } from '../src/game/animation/math';
+import { FACE_LANDMARKS } from '../src/game/character/face';
 import type { CharacterManifest, ClipRecord } from '../src/game/character/manifest';
 import type { BodyFrame } from '../src/game/character/peoples';
 import { readAllClips } from '../tools/characters/clipsRead';
@@ -32,7 +33,7 @@ const json = (path: string): unknown => JSON.parse(readFileSync(join(root, path)
 const facts = json('tools/characters/clipsRecords.json') as {
   clips: ClipRecord[];
   clipTable: ClipTable;
-  peopleClips: Record<string, { clips: ClipRecord[] }>;
+  peopleClips: Record<string, { clips: ClipRecord[]; table: ClipTable }>;
 };
 const manifest = json('assets/characters/manifest.json') as CharacterManifest;
 const rigs = manifest.rigs;
@@ -198,6 +199,74 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
     }
   });
 
+  it('put the rim of the round shield between the teeth, and keep it there', () => {
+    const { rig, set } = built.get(frame)!;
+    const bite = set.get('frenzy.bite')!;
+    const [from, to] = bite.markers.hold!;
+    expect(bite.markers.impact).toBeLessThanOrEqual(from);
+    const { head, handL } = rig.role;
+    const mouth = FACE_LANDMARKS[frame as BodyFrame].mouth.map(
+      (v, k) => v - rig.restModelT[head * 3 + k],
+    );
+    const { position, rotation } = manifest.sockets[frame as BodyFrame]['hand_l.shield'];
+    const put = (q: Float32Array | number[], i: number, v: readonly number[]) => {
+      const o = [0, 0, 0];
+      rotate(o, 0, q, i * 4, v[0], v[1], v[2]);
+      return o;
+    };
+    const rest = rig.restModelR.slice(head * 4, head * 4 + 4).map((v, k) => (k < 3 ? -v : v));
+    for (let f = Math.ceil(bite.markers.impact! * bite.fps); f <= to * bite.fps; f++) {
+      const { t, r } = posed(rig, bite, f);
+      const lips = put(r, head, put(rest, 0, mouth)).map((v, k) => v + t[head * 3 + k]);
+      const grip = put(r, handL, position).map((v, k) => v + t[handL * 3 + k]);
+      // Along the shield's axes: right and up on its face, and out of it.
+      const at = [0, 1, 2].map((axis) => {
+        const e = put(
+          r,
+          handL,
+          put(
+            [...rotation],
+            0,
+            [0, 1, 2].map((k) => (k === axis ? 1 : 0)),
+          ),
+        );
+        return e.reduce((sum, v, k) => sum + v * (lips[k] - grip[k]), 0);
+      });
+      // Its radius is 0.3 m: a finger's width of it is behind the lips.
+      expect(Math.hypot(at[0], at[1]), `frame ${f}`).toBeGreaterThan(0.27);
+      expect(Math.hypot(at[0], at[1]), `frame ${f}`).toBeLessThan(0.3);
+      expect(Math.abs(at[2]), `frame ${f}`).toBeLessThan(0.015);
+    }
+  });
+
+  it('let the draug go stooped at its own pace, and never run', () => {
+    const { rig, clips, set } = built.get(frame)!;
+    const own = new ClipSet(rig, clips, { ...facts.clipTable, ...facts.peopleClips.draug.table });
+    expect(own.report.missing).toEqual([]);
+    const headAt = (of: ClipSet, forward: number) => {
+      const animator = new CharacterAnimator(of);
+      const drive = createDrive();
+      Object.assign(drive.velocity, { forward });
+      const names = new Set<string>();
+      let high = 0;
+      for (let k = 0; k < 240; k++) {
+        animator.update(drive, 1 / 60);
+        if (k < 120) continue;
+        const l = animator.locomotion;
+        for (let i = 0; i < l.count; i++)
+          if (l.entries[i].weight > 0) names.add(l.entries[i].clip.name);
+        high = Math.max(high, animator.model.t[rig.role.head * 3 + 1]);
+      }
+      return { names: [...names].sort(), high };
+    };
+    expect(headAt(own, 0).names).toEqual(['Draug_Idle']);
+    expect(headAt(own, 1.6).names).toEqual(['Draug_Stride', 'Draug_Walk']);
+    // As fast as it comes after a player.
+    expect(headAt(own, 3.2).names).toEqual(['Draug_Stride']);
+    for (const v of [0, 1.6, 3.2])
+      expect(headAt(own, v).high).toBeLessThan(headAt(set, v).high - 0.1);
+  });
+
   it('keep the feet on the ground and the hands on the haft in the mix of gaits', () => {
     const { rig, set } = built.get(frame)!;
     const ready = apart(rig, posed(rig, set.get('ready.twoHanded')!, 0));
@@ -227,5 +296,6 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
 });
 
 it('are all in the files', () => {
-  expect(file.clips.size).toBe(facts.clips.length + facts.peopleClips.troll.clips.length);
+  const own = Object.values(facts.peopleClips).map((p) => p.clips.length);
+  expect(file.clips.size).toBe(own.reduce((a, b) => a + b, facts.clips.length));
 });

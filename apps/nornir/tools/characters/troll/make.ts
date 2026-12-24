@@ -8,7 +8,7 @@ import { bakeSheet, blank, bleed } from './bake';
 import type { Images } from './bake';
 import { trollForms, trollMarks } from './body';
 import { trollGarden } from './garden';
-import { trollBeard, trollHair } from './hair';
+import { trollBeard, trollHair, trollTufts } from './hair';
 import { kiltForms, kiltPaint, kiltSide } from './kilt';
 import { paintStrips } from './strips';
 import { vestCut, vestForms, vestPaint } from './vest';
@@ -202,6 +202,7 @@ export async function trollSet(
         doubleSided: false,
       },
       { part: 'troll.hair', levels: grown(trollHair), doubleSided: false },
+      { part: 'troll.tufts', levels: grown(trollTufts), doubleSided: false },
       { part: 'troll.beard', levels: grown(trollBeard), doubleSided: false },
       { part: 'troll.garden', levels: grown(trollGarden), doubleSided: false },
       { part: 'troll.tusks', levels: grown(trollTusks), doubleSided: false },
@@ -210,7 +211,10 @@ export async function trollSet(
 }
 
 /** A mesh without the triangles whose corners are all where `hidden` says. */
-function without(m: MeshData, hidden: (x: number, y: number, z: number) => boolean): MeshData {
+export function without(
+  m: MeshData,
+  hidden: (x: number, y: number, z: number) => boolean,
+): MeshData {
   const gone = Array.from({ length: m.position.length / 3 }, (_, i) =>
     hidden(m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2]),
   );

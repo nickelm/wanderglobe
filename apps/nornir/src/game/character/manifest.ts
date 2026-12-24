@@ -27,6 +27,9 @@
  * way from primary to accent (a blush on skin) crosses no other dye.
  * `surface`: R and G the tangent-space normal's x and y (0.5 is flat, +y up as glTF has it),
  * B the ambient occlusion.
+ * The set `head` is an atlas of what the packs paint on three images, the eye's and two sheets of
+ * hair, so that eyes, brows, hair and beard take one layer (`tools/characters/texturesHead.ts` has
+ * the cells). Its `colors` are the eye's; the hair's are in `partColors`, by the file of each style.
  */
 import type { Part, DyeChannel } from '../items';
 import type { ClipTable, RigData } from '../animation';
@@ -119,12 +122,17 @@ export interface ClipRecord {
   speed?: { x: number; z: number };
   /** Both hands hold one haft (`ClipSource.haft`). */
   haft?: boolean;
+  /** The left hand holds something to the mouth (`ClipSource.mouth`). */
+  mouth?: boolean;
   source: AssetSource;
 }
 
-/** What one people plays in the place of `clipTable`'s: its body is too far from a person's. */
+/**
+ * What one people plays in the place of `clipTable`'s, its body being too far from a person's; or
+ * one kind of foe of any people, which goes its own way.
+ */
 export interface PeopleClips {
-  /** Made on the people's own body, on the rig of its frame. */
+  /** A people's are made on its own body, on the rig of its frame. */
   clips: readonly ClipRecord[];
   table: ClipTable;
 }
@@ -153,7 +161,7 @@ export interface CharacterManifest {
   rigid: readonly RigidMesh[];
   clips: readonly ClipRecord[];
   clipTable: ClipTable;
-  /** By a people's id. */
+  /** By a people's id, or a foe's: `draug`. */
   peopleClips: Readonly<Record<string, PeopleClips>>;
   /** The item catalog's parts (`partCatalog`). */
   parts: readonly Part[];

@@ -128,8 +128,11 @@ export interface People {
    * how far from the bone the sockets of its hands and of its trunk lie.
    */
   held: { size: number; hand: number; trunk: number };
-  /** Equipment slots it cannot use, and parts (armor models) that do not fit it. */
-  forbidden: { slots: readonly string[]; parts: readonly string[] };
+  /**
+   * Equipment slots it cannot use, and parts (armor models) that do not fit it; with `others`
+   * none does that is worn and does not name it.
+   */
+  forbidden: { slots: readonly string[]; parts: readonly string[]; others?: boolean };
   /** The capsule round a body of mean height (m). */
   capsule: { radius: number; height: number };
   /**
@@ -453,6 +456,7 @@ export const PEOPLES: readonly People[] = [
       },
       { id: 'troll.eyes', name: 'Eyes', optional: false, dye: 'eyes', replaces: ['eyes'] },
       { id: 'troll.hair', name: 'Hair', optional: false, dye: 'hair', replaces: ['hair'] },
+      { id: 'troll.tufts', name: 'Tufts', optional: false, dye: 'hair', replaces: [] },
       { id: 'troll.kilt', name: 'Hide kilt', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.garden', name: 'Ferns', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.beard', name: 'Beard', optional: true, dye: 'hair', replaces: ['facialHair'] },
@@ -460,11 +464,9 @@ export const PEOPLES: readonly People[] = [
     ],
     head: 'troll',
     held: { size: 1.6, hand: 1.6, trunk: 2.3 },
-    // It has a vest, and takes up what it finds lying about; nothing else was ever cut its size.
-    forbidden: {
-      slots: ['head', 'shoulders', 'hands', 'legs', 'feet', 'cloak', 'belt', 'back'],
-      parts: ['nornir.cuirass', 'nornir.hauberk', 'nornir.robe', 'peasant.tunic', 'ranger.jerkin'],
-    },
+    // It wears what it made for itself, over the kilt it never takes off, and takes up what it
+    // finds lying about; nothing else was ever cut its size.
+    forbidden: { slots: ['cloak', 'belt', 'back'], parts: [], others: true },
     capsule: { radius: 0.7, height: 2.9 },
     gait: { speed: 0.8, rate: 0.55 },
   },

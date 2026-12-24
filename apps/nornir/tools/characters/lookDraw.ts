@@ -302,7 +302,10 @@ export class Look {
             ),
           ];
     for (const { part, dye, body } of shown) {
-      if (part === (c.hair ?? a?.hair.style) && covered.has('hair')) continue;
+      const hairy =
+        part === (c.hair ?? a?.hair.style) ||
+        people?.extras.some((e) => e.id === part && e.replaces.includes('hair'));
+      if (hairy && covered.has('hair')) continue;
       const own =
         dye === 'skin'
           ? { primary: primary.skin, accent }

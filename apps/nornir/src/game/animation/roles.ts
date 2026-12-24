@@ -30,6 +30,10 @@ export type LifeAction = (typeof LIFE_ACTIONS)[number];
 export const POSTURES = ['sit', 'ground', 'lying'] as const;
 export type Posture = (typeof POSTURES)[number];
 
+/** A bärsärk's frenzy: the teeth in the shield's rim, and the roar that begins its rage. */
+export const FRENZY = ['bite', 'roar'] as const;
+export type Frenzy = (typeof FRENZY)[number];
+
 export const HIT_SIDES = ['front', 'back', 'left', 'right'] as const;
 /** Where a blow came from. */
 export type HitSide = (typeof HIT_SIDES)[number];
@@ -64,7 +68,8 @@ export type ClipRole =
   | 'revive'
   | `${Posture}.${'down' | 'loop' | 'up'}`
   | `life.${LifeAction}`
-  | `emote.${Emote}`;
+  | `emote.${Emote}`
+  | `frenzy.${Frenzy}`;
 
 export interface RoleSpec {
   readonly role: ClipRole;
@@ -170,6 +175,9 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
   spec('emote.shrug', false, ['emote.no'], true),
   spec('emote.no', false, [], true),
   spec('emote.laugh', false, ['emote.cheer'], true),
+  // Until its clips are there, or for ever on a body that has none: a shield held up, and a cheer.
+  spec('frenzy.bite', false, ['block.shield'], true),
+  spec('frenzy.roar', false, ['emote.cheer'], true),
 ];
 
 const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));

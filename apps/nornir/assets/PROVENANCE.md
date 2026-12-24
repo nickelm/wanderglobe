@@ -14,9 +14,9 @@ Every file under `apps/nornir/assets/` that Nornir loads at run time, with where
 
 ## `characters/`
 
-- **What.** The characters of P-051: `skins/` (each frame's body with its eyes and brows, and a file for each head of hair, beard and garment, all skinned to 65 bones), `rigid/` (weapons, shields and carried things, a file for each family), `clips/` (the animations, by what a character does), ten texture sets under `textures/` and `manifest.json`, which names them all. A `.glbz` is a gzipped GLB. Every name but the manifest's carries a digest of the content, so it changes with the file.
+- **What.** The characters of P-051: `skins/` (each frame's body with its eyes and brows, and a file for each head of hair, beard and garment, all skinned to 65 bones), `rigid/` (weapons, shields and carried things, a file for each family), `clips/` (the animations, by what a character does), eight texture sets under `textures/` and `manifest.json`, which names them all. A `.glbz` is a gzipped GLB. Every name but the manifest's carries a digest of the content, so it changes with the file.
 - **Made by.** The import in `tools/characters/` (`README.md` there), which gives the same bytes from the same packs. Nothing here is edited by hand.
-- **Source.** `manifest.json` gives each mesh, clip and texture its pack and file. The packs, all by Quaternius (https://quaternius.com):
+- **Source.** `manifest.json` gives each mesh, clip and texture its pack and file. The texture set `head` is made of three images of the pack `bodies`, `T_Eye_Brown`, `T_Hair_1` and `T_Hair_2` (base color and normal); the manifest names the first. The packs, all by Quaternius (https://quaternius.com):
 
 | Id        | Pack                                           | Page                                                             | sha256 of the zip                                                  |
 | --------- | ---------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -27,6 +27,6 @@ Every file under `apps/nornir/assets/` that Nornir loads at run time, with where
 | `props`   | Fantasy Props MegaKit (Standard)               | https://quaternius.com/packs/fantasypropsmegakit.html            | `8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e` |
 
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, for all five, read 2026-12-22 in each pack's own license file.
-- **Our own.** The source `nornir`: the meshes from the specs in `tools/characters/specs/` and `tools/characters/garments/`, the texture set `nornir`, the clips of `tools/characters/authored.ts`, and the troll with its clothes and the great beard, modeled and painted by `tools/characters/troll/` and `beard.ts` (texture set `troll`). The troll's eyes are those of the pack `bodies`, set into its head.
+- **Our own.** The source `nornir`: the meshes from the specs in `tools/characters/specs/` and `tools/characters/garments/`, the texture set `nornir`, the clips of `tools/characters/authored.ts`, `authoredTroll.ts` and `authoredFoes.ts`, and the troll with its clothes and the great beard, modeled and painted by `tools/characters/troll/` and `beard.ts` (texture set `troll`; the troll's gear besides kilt and vest, from `troll/wardrobe.ts`, on the set `nornir`). The troll's eyes are those of the pack `bodies`, set into its head.
 - **Changed.** Told pack by pack in `THIRD_PARTY.md` at the repository's root.
 - **Used by.** The characters of the proving ground and the game, once the page draws them.

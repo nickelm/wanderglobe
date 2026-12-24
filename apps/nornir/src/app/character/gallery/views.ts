@@ -11,7 +11,7 @@ import {
   WEAPON_CLASSES,
 } from '../../../game/animation';
 import type { AnimWeaponClass, ClipRole } from '../../../game/animation';
-import { BODY_FRAMES, PEOPLES } from '../../../game/character/peoples';
+import { BODY_FRAMES, peopleById, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame } from '../../../game/character/peoples';
 import { ITEM_TYPES } from '../../../game/items';
 import { outfitChoices, words } from './cast';
@@ -47,7 +47,7 @@ export interface Shelf {
   /** Every clip of the library. */
   clips: Readonly<Record<BodyFrame, readonly AnimClip[]>>;
   sets: Readonly<Record<BodyFrame, ClipSet>>;
-  /** What single peoples have in the place of these. */
+  /** What single peoples, and foes of any people, have in the place of these. */
   own: readonly { people: string; clips: readonly AnimClip[]; set: ClipSet }[];
 }
 
@@ -61,6 +61,8 @@ export interface View {
   program(frame: BodyFrame): Program;
   /** Who stands in it, where the address does not say otherwise. */
   cast: Partial<CastWish>;
+  /** Whose clips they play (`FigureOptions.moves`), where not their people's. */
+  moves?: string;
 }
 
 export interface ViewGroup {
@@ -175,9 +177,10 @@ export function viewOf(id: string, shelf: Shelf): View | null {
         const clip = theirs.find((c) => c.name === what);
         if (!clip) continue;
         const program = clipProgram(clip, set);
-        return view(what, `${people}: ${rolesOf(what, set).join(', ')}`, () => program, {
-          people: [people],
+        const shown = view(what, `${people}: ${rolesOf(what, set).join(', ')}`, () => program, {
+          people: [peopleById(people) ? people : 'human'],
         });
+        return shown && { ...shown, moves: people };
       }
       const name = findClip(
         what,

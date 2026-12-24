@@ -59,6 +59,7 @@ import type {
   ClipRole,
   ClipSet,
   Emote,
+  Frenzy,
   CastPhase,
   HitSide,
   LifeAction,
@@ -86,6 +87,12 @@ export type DriveEvent =
   | { type: 'draw' }
   | { type: 'sheathe' }
   | { type: 'emote'; emote: Emote }
+  /**
+   * A frenzy is part of a fight: it breaks off a blow's way back as another blow would, and blows,
+   * spells and blocks break it off. `bite` goes on until `end`, which plays its way out, or until
+   * the `roar`, which ends by itself.
+   */
+  | { type: 'frenzy'; phase: Frenzy | 'end' }
   /** `on` false ends a life action that goes on, by its way out where the clip has one. */
   | { type: 'life'; action: LifeAction; on: boolean };
 
@@ -165,7 +172,8 @@ export type ActionState =
   | 'draw'
   | 'sheathe'
   | 'life'
-  | 'emote';
+  | 'emote'
+  | 'frenzy';
 
 /** Where each base state may go. Any change not listed is refused. */
 export const BASE_TRANSITIONS: Readonly<Record<BaseState, readonly BaseState[]>> = {
@@ -191,6 +199,7 @@ const FIGHT: readonly ActionState[] = [
   'block',
   'draw',
   'sheathe',
+  'frenzy',
 ];
 
 /** Where each action may go. A fight breaks off life and emotes, never the reverse. */
@@ -203,6 +212,7 @@ export const ACTION_TRANSITIONS: Readonly<Record<ActionState, readonly ActionSta
   block: ['none', ...FIGHT],
   draw: ['none', ...FIGHT],
   sheathe: ['none', ...FIGHT],
+  frenzy: ['none', ...FIGHT],
   life: ['none', ...FIGHT, 'life', 'emote'],
   emote: ['none', ...FIGHT, 'life', 'emote'],
 };
@@ -329,6 +339,9 @@ export const ANIMATOR_TUNING = {
 /** 0: everything. 1: no IK, breath, or look but level. 2: the last pose held. */
 export type DetailLevel = 0 | 1 | 2;
 
+/** What an action that has a name of its own is called. */
+type Doing = LifeAction | Emote | Frenzy;
+
 /** What each layer is doing. */
 export interface AnimatorState {
   base: BaseState;
@@ -339,8 +352,8 @@ export interface AnimatorState {
   whole: number;
   /** Flinches playing. */
   flinches: number;
-  /** The life action or emote that plays. */
-  doing: LifeAction | Emote | null;
+  /** The life action, emote or frenzy that plays. */
+  doing: Doing | null;
   /** The clips the base (null: the locomotion blend) and the action play, and where (s). */
   baseClip: string | null;
   baseTime: number;
@@ -378,9 +391,10 @@ const BREAKS: Partial<Record<ActionState, true>> = {
   castRelease: true,
   emote: true,
   life: true,
+  frenzy: true,
 };
 /** What may be done while walking. */
-export const WHILE_WALKING: ReadonlySet<LifeAction | Emote> = new Set<LifeAction | Emote>([
+export const WHILE_WALKING: ReadonlySet<Doing> = new Set<Doing>([
   'talk1',
   'talk2',
   'wave',
@@ -391,10 +405,12 @@ export const WHILE_WALKING: ReadonlySet<LifeAction | Emote> = new Set<LifeAction
   'laugh',
 ]);
 /** What goes round until it is stopped. */
-const GOES_ON: ReadonlySet<LifeAction | Emote | null> = new Set<LifeAction | Emote | null>([
+const GOES_ON: ReadonlySet<Doing | null> = new Set<Doing | null>([
   'talk1',
   'talk2',
   'dance',
+  // Only where a block's clip stands in for it: its own goes round in the middle.
+  'bite',
 ]);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
 
@@ -468,7 +484,10 @@ export class CharacterAnimator {
   /** Whether an attack's blow, or a cast's or arrow's release, fell in the last update. */
   impact = false;
   released = false;
-  /** Whether the hand got to what a life action is about: the lid, the herb, the latch. */
+  /**
+   * Whether the hand got to what a life action is about: the lid, the herb, the latch; or the teeth
+   * to the rim, and a roar to its fullest.
+   */
   touched = false;
   /** Whether a foot came down in the last update, for sound and dust. */
   footfallL = false;
@@ -544,8 +563,8 @@ export class CharacterAnimator {
   private marker = 0;
   private lead = 1;
   private marked = false;
-  private actionName: LifeAction | Emote | null = null;
-  /** Whether a life action keeps going round in the middle of its clip. */
+  private actionName: Doing | null = null;
+  /** Whether a life action or a bite keeps going round in the middle of its clip. */
   private holding = false;
   private blocking = false;
   /** The blows of each class that have a clip of their own, the last one struck, and the dice. */
@@ -731,18 +750,14 @@ export class CharacterAnimator {
     return true;
   }
 
-  private act(
-    to: ActionState,
-    clip: AnimClip | null,
-    name: LifeAction | Emote | null = null,
-  ): boolean {
+  private act(to: ActionState, clip: AnimClip | null, name: Doing | null = null): boolean {
     const from = this.state.action;
     if (!ACTS[this.state.base] || !clip) return false;
     if (!ACTION_TRANSITIONS[from].includes(to)) return false;
     this.state.action = to;
     this.actionClip = clip;
     this.actionName = name;
-    this.holding = to === 'life' && clip.markers.hold !== undefined;
+    this.holding = (to === 'life' || to === 'frenzy') && clip.markers.hold !== undefined;
     this.actionAge = this.actionTime = this.startAt = 0;
     this.windup = this.marker = 0;
     this.nextIn = -1;
@@ -828,7 +843,7 @@ export class CharacterAnimator {
         ? this.startAt + this.actionAge * this.lead
         : this.marker + (this.actionAge - this.windup);
     const { action } = this.state;
-    if (action === 'life') this.goRound(clip, dt);
+    if (action === 'life' || action === 'frenzy') this.goRound(clip, dt);
     if (!this.marked && this.actionAge >= this.windup - 1e-6) this.mark(action, drive);
     // A block and a held spell go on until told to stop, on a one-shot's last frame if need be.
     const goesOn =
@@ -836,7 +851,7 @@ export class CharacterAnimator {
     if (!goesOn && this.actionTime >= clip.duration) this.finishAction();
   }
 
-  /** A life action tells when the hand is there, and goes round between its way in and out. */
+  /** A life action or a frenzy tells when the hand or the teeth are there, and goes round between its way in and out. */
   private goRound(clip: AnimClip, dt: number): void {
     const { impact, release, hold } = clip.markers;
     const at = impact ?? release ?? clip.duration * ANIMATOR_TUNING.impactAt;
@@ -985,15 +1000,24 @@ export class CharacterAnimator {
         if (e.on) this.act('life', clips.get(`life.${e.action}`), e.action);
         else if (this.state.action === 'life' && this.actionName === e.action) this.leave();
         break;
+      case 'frenzy':
+        if (e.phase === 'end') {
+          if (this.actionName === 'bite') this.leave();
+          break;
+        }
+        this.rouse();
+        this.haste(drive);
+        this.act('frenzy', clips.get(`frenzy.${e.phase}`), e.phase);
+        break;
     }
   }
 
-  /** Ends a life action: by the clip's way out, or at once where it has none. */
+  /** Ends a life action or a bite: by the clip's way out, or at once where it has none. */
   private leave(): void {
     const out = this.holding ? this.actionClip?.markers.hold?.[1] : undefined;
     this.holding = false;
     if (out === undefined) {
-      this.stopAction();
+      this.finishAction();
       return;
     }
     if (this.actionTime >= out) return;
@@ -1413,7 +1437,9 @@ export class CharacterAnimator {
     }
     if (this.detail < 2) {
       const awake = (ACTS[state.base] || state.base === 'rise') && !this.asleep();
-      const w = !awake || this.actionName === 'dance' ? 0 : state.action === 'attack' ? 0.5 : 1;
+      // With the rim in its teeth the head goes with the shield, and in a roar it is thrown back.
+      const own = this.actionName === 'dance' || state.action === 'frenzy';
+      const w = !awake || own ? 0 : state.action === 'attack' ? 0.5 : 1;
       // A body turned into its motion looks where it goes.
       const ahead = 1 - clamp(Math.abs(this.aimed.value) / 0.6, 0, 1);
       const to = this.detail === 0 && w * ahead > 0.02 ? drive.lookAt : null;

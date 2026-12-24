@@ -7,7 +7,8 @@
  * runs left. OUTFITS (48), POSES a clip (2), SHARE of the poses each outfit takes (0.5),
  * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, CLEAR=0 for what
  * is held as the clips have it, not turned out of the legs (`abody.ts`), or the most it is turned
- * in degrees, TAG for another folder.
+ * in degrees, ONLY for the outfits and pairs whose name holds it (`troll`, `robe`), TAG for
+ * another folder.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
@@ -23,7 +24,7 @@ import { checkClothes, posesOf } from './checksClothes';
 import type { ClothesCheck } from './checksClothes';
 import { textureCosts, timeCosts, triangleCosts } from './checksCost';
 import { drawHeld, drawShots } from './checksDraw';
-import { clipSlides, moveSlides } from './checksFeet';
+import { blowSlides, clipSlides, moveSlides, slopeSlides } from './checksFeet';
 import { allHeld } from './checksHeld';
 import { assetSizes, checkSkeletons } from './checksFiles';
 import { loadForChecks } from './checksLoad';
@@ -40,6 +41,7 @@ const PICTURES = Number(env.PICTURES ?? 6);
 const wanted = new Set(env.CHECKS?.split(',') ?? PARTS);
 const file = (part: string) => join(OUT, `checks-${part}.json`);
 if (env.CLEAR) BODY_CLEARANCE.most = Number(env.CLEAR) * DEG;
+const only = (o: Outfit) => o.key.includes(env.ONLY ?? '');
 
 let assets: CharacterAssets;
 let library: MeshLibrary;
@@ -84,7 +86,12 @@ describe('the characters', () => {
     save('skeletons', await checkSkeletons());
   });
   it.runIf(wanted.has('feet'))('feet', () => {
-    save('feet', { clips: clipSlides(assets), moves: moveSlides(assets) });
+    save('feet', {
+      clips: clipSlides(assets),
+      moves: moveSlides(assets),
+      slopes: slopeSlides(assets),
+      blows: blowSlides(assets),
+    });
   });
   it.runIf(wanted.has('held'))('held', async () => {
     const peoples = PEOPLES.filter((p) => env.PEOPLE?.split(',').includes(p.id) ?? true);
@@ -126,6 +133,7 @@ describe('the characters', () => {
     const found = checkClothes(assets, library, outfits, {
       most: Number(env.POSES ?? 2),
       share: Number(env.SHARE ?? 0.5),
+      only,
     });
     save('outfits', found);
     if (PICTURES > 0) await pictures('outfits', found, outfits);
@@ -134,7 +142,7 @@ describe('the characters', () => {
     const outfits = BODY_FRAMES.flatMap((f, i) =>
       touchingPairs(assets.catalog.parts, assets.available, f, i ? -1 : 1),
     );
-    const found = checkClothes(assets, library, outfits, { most: 2, share: 0.125 });
+    const found = checkClothes(assets, library, outfits, { most: 2, share: 0.125, only });
     save('pairs', found);
     if (PICTURES > 0) await pictures('pairs', found, outfits);
   });

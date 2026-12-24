@@ -34,7 +34,7 @@ The assets that the game and the engine ship and that someone else made, or that
 - **Page.** https://quaternius.com/packs/universalbasecharacters.html
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, read 2026-12-22 in the pack's own license file.
 - **Zip.** sha256 `fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40`
-- **Made of it.** The bodies, eyes, brows, hair and the beard among the files in `characters/skins/`: brought into one bind pose, the regular and the heavy build made one mesh with a morph target, the body cut into regions, two coarser levels added. The texture sets `body.masculine`, `body.feminine`, `hair.1`, `hair.2` and `eyes`, rebuilt from the painted textures as a dye mask and a surface map.
+- **Made of it.** The bodies, eyes, brows, hair and the beard among the files in `characters/skins/`: brought into one bind pose, the regular and the heavy build made one mesh with a morph target, the body cut into regions, two coarser levels added. The texture sets `body.masculine`, `body.feminine` and `head` (the eyes and the hair, made of `T_Eye_Brown`, `T_Hair_1` and `T_Hair_2`), rebuilt from the painted textures as a dye mask and a surface map.
 
 ### `outfits`: Modular Character Outfits - Fantasy
 

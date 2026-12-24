@@ -51,6 +51,8 @@ export interface FigureOptions {
   equipment?: Equipment;
   /** Shifts which frames a far figure's pose is worked out on; its index in the crowd will do. */
   stagger?: number;
+  /** Whose own clips it plays (`CharacterManifest.peopleClips`), where not its people's: a foe's. */
+  moves?: string;
 }
 
 export type FigureEvent =
@@ -410,8 +412,11 @@ export class CharacterFigure {
     if (!this.shown || this.gone) return;
     const { files } = this.assets;
     const { weaponClass, offHand } = this.drive;
-    const { people } = this.look;
-    const keys = this.assets.clipKeys(this.frame, fightRoles(weaponClass, offHand), people);
+    const keys = this.assets.clipKeys(
+      this.frame,
+      fightRoles(weaponClass, offHand),
+      this.movesOf(this.look),
+    );
     for (const end of this.moves.splice(0)) end();
     for (const key of keys)
       if (!files.has(key))
@@ -495,7 +500,7 @@ export class CharacterFigure {
     const asked = new Set<string>();
     for (;;) {
       const plan = this.planOf(wish);
-      const base = assets.clipKeys(plan.mesh.frame, BASE_ROLES, wish.look.people);
+      const base = assets.clipKeys(plan.mesh.frame, BASE_ROLES, this.movesOf(wish.look));
       const coming = [...plan.needs, ...base].filter((k) => !files.has(k));
       if (coming.length === 0) return plan;
       // It was asked for and did not come, and the plan made since cannot do without it.
@@ -534,7 +539,7 @@ export class CharacterFigure {
   private wear(plan: CharacterPlan, look: Appearance): void {
     this.surface.dyes.write(this.drawn.row, plan.dyes, this.surface.textures.layerOf);
     const frame = this.assets.frames[plan.mesh.frame];
-    if (this.body.clips !== clipsFor(frame, look)) {
+    if (this.body.clips !== this.clipsFor(frame, look)) {
       this.frame = plan.mesh.frame;
       this.body = this.animate(look);
     } else {
@@ -587,12 +592,22 @@ export class CharacterFigure {
     return Math.cbrt(stretch[bone * 6] * stretch[bone * 6 + 1] * stretch[bone * 6 + 2]);
   }
 
+  /** Whose clips it plays, of those with clips of their own. */
+  private movesOf(look: Appearance): string {
+    return this.options.moves ?? look.people;
+  }
+
+  /** The clips a body plays: its people's own, or its foe's, where there are some. */
+  private clipsFor(f: CharacterFrame, look: Appearance): ClipSet {
+    return f.own[this.movesOf(look)] ?? f.clips;
+  }
+
   private animate(look: Appearance): CharacterAnimator {
     const frame = this.assets.frames[this.frame];
     const { rig, measures } = frame;
     const people = peopleById(look.people)!;
     const carriage = carriageOf(rig, people);
-    return new CharacterAnimator(clipsFor(frame, look), {
+    return new CharacterAnimator(this.clipsFor(frame, look), {
       proportions: bodyProportions(rig, look, people, measures),
       stagger: this.options.stagger ?? 0,
       ...(carriage ? { carriage } : {}),
@@ -691,9 +706,6 @@ export class CharacterFigure {
     out[o + 15] = 1;
   }
 }
-
-/** The clips a body plays: its people's own where it has some. */
-const clipsFor = (f: CharacterFrame, look: Appearance): ClipSet => f.own[look.people] ?? f.clips;
 
 /** The middle of the vertices bound to `entry`, null where there are none. */
 function middleOf(l: BuiltLevel, entry: number): number[] | null {

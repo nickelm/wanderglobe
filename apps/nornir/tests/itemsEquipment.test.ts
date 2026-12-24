@@ -10,6 +10,8 @@ import {
   gearStream,
   generateItem,
   MAIN_HAND_SOCKETS,
+  partFitsPeople,
+  partIdFitsPeople,
   phonemeNameSource,
   setDrawn,
   socketedItems,
@@ -18,7 +20,7 @@ import {
   unequip,
   WEAPON_CLASSES,
 } from '../src/game/items';
-import type { Equipment, EquipOptions, Item } from '../src/game/items';
+import type { Equipment, EquipOptions, Item, Part } from '../src/game/items';
 
 const catalog = stubPartCatalog();
 const style = deriveStyle(7, 'c');
@@ -95,6 +97,27 @@ describe('equip', () => {
     const picky = { id: 'x', forbidden: { slots: [], parts: [make('helm').parts[0]] } };
     const helm = { ...make('helm'), parts: [...picky.forbidden.parts] };
     expect(reason(emptyEquipment(), helm, { people: picky, catalog })).toBe('people');
+    // One of a shape of its own wears what names it, and holds what it likes.
+    const own = { id: 'x', forbidden: { slots: [], parts: [], others: true } };
+    const part = (more: Partial<Part>): Part => ({
+      id: 'p',
+      slot: 'base',
+      types: ['boots'],
+      covers: [],
+      channels: [],
+      ...more,
+    });
+    expect(partFitsPeople(part({}), own)).toBe(false);
+    expect(partFitsPeople(part({ peoples: ['y'] }), own)).toBe(false);
+    expect(partFitsPeople(part({ peoples: ['y', 'x'] }), own)).toBe(true);
+    expect(partFitsPeople(part({ types: ['sword'], slot: 'blade' }), own)).toBe(true);
+    expect(partFitsPeople(part({ types: ['pack'] }), own)).toBe(true);
+    // A part known by its id alone is told by its name.
+    expect(partIdFitsPeople('p', 'boots', own)).toBe(false);
+    expect(partIdFitsPeople('p', 'boots', own, catalog)).toBe(false);
+    expect(partIdFitsPeople('x.p', 'boots', own)).toBe(true);
+    expect(partIdFitsPeople('p', 'sword', own)).toBe(true);
+    expect(partIdFitsPeople('p', 'boots', { id: 'y' })).toBe(true);
     const renamed = { ...boots, parts: ['gone'] };
     expect(reason(emptyEquipment(), renamed, { people: { id: 'stub-large' }, catalog })).toBe('ok');
   });

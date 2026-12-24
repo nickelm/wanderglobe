@@ -158,7 +158,7 @@ class Gallery {
 
   private write(): void {
     clearTimeout(this.linking);
-    const kept = ['dev', 'seconds', 'shadows', 'cull'].filter((k) => query.has(k));
+    const kept = ['dev', 'seconds', 'shadows', 'cull', 'surface'].filter((k) => query.has(k));
     const own = writeAddress(this.address);
     const rest = kept.map((k) => (query.get(k) ? `${k}=${query.get(k)}` : k));
     history.replaceState(null, '', `?${[own, ...rest].filter(Boolean).join('&')}`);
@@ -184,6 +184,7 @@ class Gallery {
       members: castRow(this.wish(view, a), this.assets),
       program: (m) => view.program(m.appearance.body.frame),
       ground: a.ground,
+      moves: view.moves,
       assetsFor: (raw) => this.withClip(raw),
     });
     this.stage.seek(a.t);

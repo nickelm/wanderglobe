@@ -67,9 +67,16 @@ const drawnReader: Reader = {
     sharp(Buffer.from(file)).resize(size, size).ensureAlpha().raw().toBuffer(),
 };
 
-/** The assets with every clip there: a tool poses its figures at once. */
-export async function openAssets(size: 'full' | 'touch' = 'full'): Promise<CharacterAssets> {
-  return (await loadForChecks(drawnReader, TEXTURE_SIZES[size])).assets;
+/**
+ * The assets with every clip there: a tool poses its figures at once. `surface` is another size
+ * for the surfaces' array, to compare with the screen's own (px).
+ */
+export async function openAssets(
+  size: 'full' | 'touch' = 'full',
+  surface?: number,
+): Promise<CharacterAssets> {
+  const sizes = { ...TEXTURE_SIZES[size], ...(surface ? { surface } : {}) };
+  return (await loadForChecks(drawnReader, sizes)).assets;
 }
 
 export interface Cast {

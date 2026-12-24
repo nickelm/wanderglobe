@@ -1,7 +1,7 @@
 /** The checks' report (P-051): `checks.md` from the JSON each part of the run left behind. */
 import type { ClothesCheck } from './checksClothes';
 import type { TextureCost, TimeCost, TriangleCost } from './checksCost';
-import type { ClipSlide, MoveSlide } from './checksFeet';
+import type { BlowSlide, ClipSlide, MoveSlide, SlopeSlide } from './checksFeet';
 import type { SkeletonCheck } from './checksFiles';
 import type { HeldDepth } from './checksHeld';
 import type { ClipReport } from '../../src/game/animation';
@@ -21,7 +21,13 @@ export interface CostCheck {
 
 export interface CheckResults {
   skeletons?: SkeletonCheck;
-  feet?: { clips: ClipSlide[]; moves: MoveSlide[] };
+  feet?: {
+    clips: ClipSlide[];
+    moves: MoveSlide[];
+    /** Left out by a report written before they were measured. */
+    slopes?: SlopeSlide[];
+    blows?: BlowSlide[];
+  };
   held?: HeldDepth[];
   outfits?: ClothesCheck;
   pairs?: ClothesCheck;
@@ -117,6 +123,42 @@ export function report(r: CheckResults): string {
         ]),
       ),
     );
+    if (r.feet.slopes)
+      out.push(
+        'The same on a slope, a run slowed uphill as the controller has it: the slide along the ' +
+          'slope, and how deep a foot that swings goes under the ground:',
+        table(
+          ['People', 'Slope, °', 'Move', 'm/s', 'Steps', 'Mean slide, mm', 'Worst, mm', 'Sunk, mm'],
+          r.feet.slopes.map((m) => [
+            m.people,
+            m.slope,
+            m.move,
+            m.speed.toFixed(2),
+            m.steps,
+            mm(m.mean),
+            mm(m.worst),
+            mm(m.sunk),
+          ]),
+        ),
+      );
+    if (r.feet.blows)
+      out.push(
+        'A blow with both hands, standing: the furthest a foot goes over the ground in one stay ' +
+          'on it, from where it came down and all of its way:',
+        table(
+          ['People', 'Weapon', 'Blow', 'Clip', 'Furthest, mm', 'Way, mm', 'Foot', 'At, s'],
+          r.feet.blows.map((b) => [
+            b.people,
+            b.weapon,
+            b.blow,
+            b.clip,
+            mm(b.slide),
+            mm(b.way),
+            b.foot,
+            b.at.toFixed(2),
+          ]),
+        ),
+      );
   }
   if (r.held)
     out.push(

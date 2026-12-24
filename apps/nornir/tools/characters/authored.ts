@@ -7,14 +7,16 @@
  * grip and the left hand takes the haft `OFFHAND` further down; a bow hangs in the left hand,
  * its limbs along the grip's y, and the right hand draws the string.
  */
-import { LOCOMOTION_TUNING } from '../../src/game/animation';
+import { createRig, LOCOMOTION_TUNING } from '../../src/game/animation';
 import type { Rig } from '../../src/game/animation';
 import { mirrored, Puppet, readHands, valueAt } from './authoredPose';
 import type { Key, MadeClip, Recipe, Tracks } from './authoredPose';
 import type { V3 } from './vec';
+import { frenzyRecipes, mouthOf, personFrenzy } from './authoredFoes';
 import { redirect, turningFeet } from './authoredGait';
 import { emptyClip } from './clipsLib';
 import type { DenseClip, Library } from './clipsLib';
+import { keptRigs } from './rig';
 
 /** Where the left hand holds a two-handed haft, from the right one along it (m). */
 export const OFFHAND = { twoHanded: -0.2, staff: -0.4 } as const;
@@ -2084,7 +2086,15 @@ export function authorClips(lib: Library): Authored {
     tracks: { ...turningFeet(rig, idle, 1, whole), head: [at(0, 6, 2, 0)] },
   });
   steps.push(turning, mirroredGait(rig, turning, 'Turn_Right'));
-  return { clips: [...made, ...steps], puppet };
+  // --- A foe's frenzy, last: whoever meets none does not load it ------------------------------
+  const inHands = personFrenzy(
+    // From a real head's joint: the library's own sits lower in it.
+    mouthOf(createRig(keptRigs().masculine), 'masculine'),
+    { ...swordHome, elbow: [-0.6, -0.4, -0.6] },
+    { at: [0.2, 1.12, 0.36], haft: shield.haft, palm: shield.palm, elbow: [1, -0.5, 0.1] },
+  );
+  const frenzy = frenzyRecipes(puppet, rig, sword, inHands).map((r) => puppet.make(r));
+  return { clips: [...made, ...steps, ...frenzy], puppet };
 }
 
 /** Mirrored, and half a stride on, so that the left foot comes down where it did. */

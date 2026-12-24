@@ -49,6 +49,7 @@ import {
   itemProblems,
   itemType,
   partCatalog,
+  partFitsPeople,
   partGoesOn,
   phonemeNameSource,
   slotFitsPeople,
@@ -62,9 +63,13 @@ import { readAllClips } from '../tools/characters/clipsRead';
 import { assetFile, readPacked } from '../tools/characters/files';
 import packs from '../tools/characters/packs.json';
 import { packProblems } from '../tools/characters/rig';
+import { HAIR } from '../tools/characters/skinBuild';
 import { meshesOf, readSkinnedGlb } from '../tools/characters/skinGlb';
 import { triangleCount, vertexCount } from '../tools/characters/skinMesh';
 import type { MeshData } from '../tools/characters/skinMesh';
+import { SIZE } from '../tools/characters/texturesAtlas';
+import { cellInner, HEAD_CELLS, HEAD_SET } from '../tools/characters/texturesHead';
+import type { HeadSheet } from '../tools/characters/texturesHead';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const ASSETS = join(import.meta.dirname, '../assets');
@@ -81,6 +86,9 @@ const MOST: readonly (readonly [RegExp, number])[] = [
   [/^skins\//, 80],
   [/^rigid\//, 70],
   [/^clips\/base/, 150],
+  // A foe's own, which come with the first of its kind.
+  [/^clips\/(troll\.)?frenzy/, 20],
+  [/^clips\/draug/, 40],
   [/^clips\//, 80],
   [/^textures\//, 300],
   [/^manifest/, 200],
@@ -326,6 +334,81 @@ describe.each(BODY_FRAMES)('the skins of the %s frame', (frame) => {
   });
 });
 
+describe('the head', () => {
+  /** The packs' image a mesh of the head set was painted on. */
+  const sheetOf = (m: (typeof manifest.skinned)[number]): HeadSheet =>
+    m.kind === 'brows'
+      ? m.frame === 'masculine'
+        ? 'hair.1'
+        : 'hair.2'
+      : (HAIR.find((h) => h.id === m.part)?.sheet ?? 'eyes');
+
+  it('lies on one texture set: the eyes, brows, hair and beard of the packs', () => {
+    expect(manifest.textures.map((t) => t.id).sort()).toEqual([
+      'body.feminine',
+      'body.masculine',
+      HEAD_SET,
+      'nornir',
+      'peasant',
+      'props',
+      'ranger',
+      'troll',
+    ]);
+    // The troll's eyes are the pack's; what is modeled in code is painted with its body.
+    const ofHead = manifest.skinned.filter((m) => m.kind !== 'body' && m.source.pack === 'bodies');
+    expect(ofHead.map((m) => m.part).sort()).toEqual(
+      [
+        ...BODY_FRAMES.flatMap(() => ['eyes', 'brows', ...HAIR.map((h) => h.id)]),
+        'troll.eyes',
+      ].sort(),
+    );
+    for (const m of manifest.skinned) expect(m.texture === HEAD_SET, m.id).toBe(ofHead.includes(m));
+  });
+
+  it('has every corner in a cell of its own image, at all three levels', () => {
+    // The files round a place on the texture, by far less than this; a gutter is eight texels.
+    const SLACK = 0.5;
+    for (const m of manifest.skinned.filter((x) => x.texture === HEAD_SET)) {
+      const cells = HEAD_CELLS.filter((c) => c.sheet === sheetOf(m)).map(cellInner);
+      for (const level of ['', '.lod1', '.lod2']) {
+        const { uv } = skins[m.frame].meshes.get(m.id + level)!;
+        let out = 0;
+        for (let i = 0; i < uv.length; i += 2) {
+          const [x, y] = [uv[i] * SIZE, uv[i + 1] * SIZE];
+          const held = cells.some(
+            (c) =>
+              x >= c.x - SLACK &&
+              x <= c.x + c.width + SLACK &&
+              y >= c.y - SLACK &&
+              y <= c.y + c.height + SLACK,
+          );
+          if (!held) out++;
+        }
+        expect(out, m.id + level).toBe(0);
+      }
+    }
+  });
+
+  it('has cells that keep apart, each as fine along u as along v', () => {
+    for (const [i, a] of HEAD_CELLS.entries()) {
+      expect(a.x >= 0 && a.y >= 0 && a.x + a.width <= SIZE && a.y + a.height <= SIZE, `${i}`).toBe(
+        true,
+      );
+      const inner = cellInner(a);
+      const fine = [inner.width / (a.u[1] - a.u[0]), inner.height / (a.v[1] - a.v[0])];
+      expect(Math.abs(fine[0] / fine[1] - 1), `${i}`).toBeLessThan(0.02);
+      for (const b of HEAD_CELLS.slice(i + 1))
+        expect(
+          a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.height <= b.y ||
+            b.y + b.height <= a.y,
+          `${i} and ${HEAD_CELLS.indexOf(b)}`,
+        ).toBe(true);
+    }
+  });
+});
+
 describe('the parts', () => {
   it('have a mesh each, in the frames of those it is for where it is skinned', () => {
     for (const p of manifest.parts) {
@@ -377,17 +460,27 @@ describe('what a character may ask for', () => {
     }
   });
 
-  it('has no garment of a human-like body on the troll, and its vest on no one else', () => {
+  it('has only what was made for it on the troll, and none of that on anyone else', () => {
     // The troll's body has other shoulders, arms and hips than a garment was fitted to.
     const troll = PEOPLES.find((p) => p.id === 'troll')!;
     const worn = manifest.parts.filter((p) => manifest.skinned.some((m) => m.part === p.id));
-    const fits = (p: Part, people: (typeof PEOPLES)[number]) =>
-      (!p.peoples || p.peoples.includes(people.id)) &&
-      !people.forbidden.parts.includes(p.id) &&
-      p.types.some((t) => slotFitsPeople(itemType(t)!.slot, people));
-    expect(worn.filter((p) => fits(p, troll)).map((p) => p.id)).toEqual(['troll.vest']);
-    const vest = worn.find((p) => p.id === 'troll.vest')!;
-    expect(PEOPLES.filter((p) => fits(vest, p))).toEqual([troll]);
+    const own = worn.filter((p) => p.id.startsWith('troll.'));
+    expect(own.length).toBeGreaterThan(10);
+    for (const p of own) expect(p.peoples, p.id).toEqual(['troll']);
+    expect(worn.filter((p) => partFitsPeople(p, troll))).toEqual(own);
+    for (const p of PEOPLES.filter((x) => x !== troll))
+      expect(own.filter((o) => partFitsPeople(o, p))).toEqual([]);
+    // Each can be worn: no slot of it is barred.
+    for (const p of own)
+      for (const t of p.types) expect(slotFitsPeople(itemType(t)!.slot, troll), p.id).toBe(true);
+    // What a hat covers is an own part of the hair: brows, ears and tail keep theirs.
+    for (const id of ['troll.pot', 'troll.cap'])
+      expect(own.find((p) => p.id === id)!.covers, id).toEqual(['hair']);
+    const replaced = Object.fromEntries(troll.extras.map((e) => [e.id, e.replaces]));
+    expect([replaced['troll.hair'], replaced['troll.tufts']]).toEqual([['hair'], []]);
+    // One for every slot it has and each weight.
+    for (const type of ITEM_TYPES.filter((t) => t.armorWeight && slotFitsPeople(t.slot, troll)))
+      expect(catalog.fitting(type, 'base', troll), type.id).toHaveLength(1);
   });
 
   it.each(PEOPLES.map((p) => p.id))('dresses the %s in every slot they may fill', (id) => {
@@ -480,9 +573,10 @@ describe('what a character may ask for', () => {
   });
 
   it('never makes an item that no part serves', () => {
-    // Without the plate, say: a pack taken out must not leave items that cannot be drawn.
+    // Without the plate, say: a pack taken out must not leave items that cannot be drawn. The
+    // troll's own would serve for both mail and plate.
     const less = partCatalog(
-      manifest.parts.filter((p) => p.weight !== 'plate' && p.slot !== 'limbs'),
+      manifest.parts.filter((p) => p.weight !== 'plate' && p.slot !== 'limbs' && !p.peoples),
     );
     const gone = new Set(ITEM_TYPES.filter((t) => !canMake(less, t)).map((t) => t.id));
     expect([...gone].sort()).toEqual([
