@@ -239,11 +239,11 @@ export const FOES = {
     },
     /**
      * A raging människa with sword and shield; its bite, rage and spent are `rage` below. Its
-     * health leaves it some rage to show: a player who keeps striking fells it 1.9 s into it.
+     * health leaves it some rage to show: a player who keeps striking fells it 4.2 s into it.
      */
     barsark: {
       ...TWO_LEGGED,
-      health: 200,
+      health: 215,
       swing: { interval: 2.2, damage: [15, 19], windup: 0.5, arc: 120 * DEG, reach: 1.8 },
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
       gear: { weapon: 'oneHanded', offHand: 'shield', weight: 'leather', wear: 0.3 },

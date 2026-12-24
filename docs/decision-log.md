@@ -6625,3 +6625,19 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 ### D-1021 · 2026-12-24 · holds · The names' forms
 
 **Question** (WP-2.161, P-054). The game writes a kind's name in four forms. **The code today:** varg, vargar, vargen, vargarna; jättevarg, jättevargar, jättevargen, jättevargarna; bärsärk, bärsärkar, bärsärken, bärsärkarna; draug, draugar, draugen, draugarna; bjära, bjäror, bjäran, bjärorna; rövare, rövare, rövaren, rövarna; all utrum. The people _troll_ has the English plural "Trolls" where the other four have Swedish ones. **Recommendation:** accept the forms, and write _troll_ in the plural too (troll, troll, trollet, trollen). Niklas reads them. **Decision** (Niklas, 2026-12-24: "Agree with your recommendations for D-1016 to D-1021"): as recommended. The people's plural is now _Troll_ in `peoples.ts`.
+
+### D-1022 · 2026-12-24 · open · The rövare of the five peoples
+
+**Question** (WP-2.161, D-1013). How does a robber of each people fight and look? **The code today:** a människa has 110 health, runs when badly hurt and comes back; a dvärg 180 in mail with a shield and an axe, slow, and never flees; an alv 95, nearly as fast as the player's run, striking lightly and often and giving ground at 40%; a vätte 40, four or five to a band, giving ground at 40%; a troll 280 with a maul, alone, slow to turn (2 rad/s, turning where it stands), and never flees. A player who runs to stay at the troll's back avoids nine blows of ten; one who runs round it one way avoids one of ten. Each people's bands wear colors of their own, drawn by the world. The vättar who rob are always old, gray and bearded: in caps they looked like children, and no foe may. The target's name says _Rövare_ for every people. **Recommendation:** keep the numbers for the first play. A band of several peoples comes with the tribes (D-1015).
+
+### D-1023 · 2026-12-24 · open · The bärsärk, the draug and the bjära
+
+**Question** (WP-2.161, P-054). What are the rules of the three? **The code today:** the bärsärk bites its shield for 1.6 s, taking half of a blow, then rages 12 s (faster, 1.35 times the blow, taking 1.5 times), then is spent for 6 s; it has 215 health, so that a player who keeps striking sees about 4 s of the rage, where 150 health and no guard showed 0.8. The draug lies in its ruin until it sees a player, walks out at night, never flees, and dissolves when it falls; it wears faded cloth and bare forearms so that it does not pass for a rövare. The bjära runs, watches and runs again, bites when cornered, and falls apart into yarn; it steals nothing yet. Foes are not saved, and a load takes them away (D-712), but for the first pack of wolves, which comes back with its jättevarg. **Recommendation:** keep for the first play.
+
+### D-1024 · 2026-12-24 · open · Weapons turned out of the legs
+
+**Question** (WP-2.163). How is a weapon kept out of the body? **The code today:** a held thing is turned about its grip out of the thighs, calves, hips and waist before it is drawn, by at most 15 degrees and at most 480 degrees a second; the rules of a blow do not see it. In the check's poses the time spent more than 25 mm deep fell from 19.0 s to 1.5, the longest from 1.23 s to 0.13. A clip that swings a staff right through a thigh still crosses it for a few frames, at worst 80 mm. **Recommendation:** keep; author the two-handed cast anew if the crossing shows in play.
+
+### D-1025 · 2026-12-24 · open · A blow and what stands behind the striker
+
+**Question** (WP-2.161). Should a blow miss a target that is behind the striker when it lands? **The code today** checks the facing when the blow begins and only the distance when it lands, for the player and foes alike, so stepping behind a troll in its wind-up avoids nothing. **Recommendation:** check the facing at the landing for foes' blows, so that stepping round a slow foe is rewarded, after Niklas has played the present rule.
