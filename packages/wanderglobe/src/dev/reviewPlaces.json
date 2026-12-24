@@ -111,7 +111,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River B: the tidal delta",
-      "look": "A wide coast range and enough sediment give a delta with funnel-shaped arms.",
+      "look": "The river spreads into arms over land it has built out into the sea.",
       "cam": "33.171953,-79.240503,2801.00,343.39,-27.23,50.0",
       "view": "b5-delta"
     },
@@ -138,7 +138,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River C: the estuary",
-      "look": "Little sediment reaches this coast, so the sea has drowned the valley instead of a delta filling it.",
+      "look": "Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt of threads.",
       "cam": "-48.550775,178.467509,1901.00,1.19,-21.06,50.0",
       "view": "c3-estuary"
     },

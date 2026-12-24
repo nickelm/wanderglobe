@@ -156,6 +156,34 @@ describe('the water plan', () => {
     expect(under / inLakes).toBeGreaterThan(0.95);
   });
 
+  it('falls off no wall where small valleys end high over a deep one', () => {
+    // Every river that others join runs 500 m under the land round its cells.
+    const { n, height, rivers } = input;
+    const deep = new Set<number>();
+    const d0 = data();
+    for (const j of rivers.downstream)
+      if (j >= 0)
+        for (let s = plan.lines[j]!; s < plan.lines[j + 1]!; s++)
+          deep.add(cellOf(new Vec3d(d0[s * F]!, d0[s * F + 1]!, d0[s * F + 2]!)));
+    const global = planGround(height, n, null);
+    const sunk = {
+      sampler: () => (p: Readonly<Vec3d>) => global(p) + (deep.has(cellOf(p)) ? 0 : 500),
+    } as unknown as DrawnGround;
+    const other = planWater({ ...input, drawn: sunk });
+    const { data: d } = other.pool.all;
+    let walls = 0;
+    for (const [from, to] of ranges(other.lines))
+      for (let s = from; s < to; s++) {
+        const o = s * F;
+        const type = other.pool.extra[s * EXTRA_FIELDS + EX.type]!;
+        const drop = d[o + 8]! - d[o + 9]!;
+        if (type & (EX_FLAGS.fall | EX_FLAGS.drowned)) continue;
+        const length = Math.hypot(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!);
+        if (drop > 4 && drop > 0.5 * length * R) walls++;
+      }
+    expect(walls).toBe(0);
+  });
+
   it('ends every tributary at the place and the level of the river it joins', () => {
     const d = data();
     let joined = 0;
