@@ -3,10 +3,12 @@
  * `tools/characters/checks.preview.ts` runs them whole and writes the numbers down.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { limbsOf } from '../src/app/character/abody';
 import type { CharacterAssets } from '../src/app/character/assets';
 import type { MeshLibrary } from '../src/app/character/library';
 import { sizeOf } from '../src/app/character/carriage';
-import { BODY_FRAMES } from '../src/game/character/peoples';
+import { buildLevel } from '../src/app/character/merge';
+import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
 import { checkClipping } from '../tools/characters/checksClip';
 import { checkClothes, posesOf } from '../tools/characters/checksClothes';
 import { timeCosts, triangleCosts } from '../tools/characters/checksCost';
@@ -17,6 +19,7 @@ import {
   readManifest,
   weightProblems,
 } from '../tools/characters/checksFiles';
+import { heldCast, heldDepths } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { peopleOf, wholeOutfits } from '../tools/characters/checksOutfits';
 
@@ -107,6 +110,48 @@ describe('clothes', () => {
     expect(seen(library, [stand])).toBeLessThan(1e-4);
     expect(seen(stiff)).toBeGreaterThan(1.5 * seen(library));
   }, 60_000);
+});
+
+describe('what is held', () => {
+  const people = (id: string) => PEOPLES.find((p) => p.id === id)!;
+
+  it('does not stay in the legs or the hips, on the people whose legs are most in its way', async () => {
+    // The worst three sets of all: as the clips have them, for 1.2 s at a time.
+    for (const weapon of ['staff', 'bow', 'twoHanded'] as const) {
+      const rows = await heldDepths(assets, library, people('dvarg'), weapon);
+      for (const r of rows) {
+        // A clip that swings it through a leg takes a few frames: at most 0.13 s.
+        expect(r.long, `${weapon}, ${r.doing}: ${r.legs.toFixed(3)} m`).toBeLessThan(0.2);
+        expect(r.legs, `${weapon}, ${r.doing}`).toBeLessThan(0.09);
+      }
+    }
+  }, 60_000);
+
+  it('is kept out of limbs as thick as the body, not as its skirts', () => {
+    const limbs = (plan: ReturnType<CharacterAssets['wardrobe']['plan']>) =>
+      limbsOf(buildLevel(plan.mesh, library, 0), assets.frames.masculine.rig, plan.mesh.pieces);
+    const bare = (id: string) => {
+      const { appearance, equipment } = heldCast(assets, people(id), 'staff', 'masculine');
+      return limbs(assets.wardrobe.plan(appearance, people(id), equipment));
+    };
+    const human = bare('human');
+    for (let i = 0; i < 4; i++) {
+      expect(human.radius[i * 2]).toBeGreaterThan(0.05);
+      expect(human.radius[i * 2]).toBeLessThan(0.14);
+    }
+    // Left and right alike. A troll's are thicker even before its bones stretch them.
+    expect(human.radius[0]).toBeCloseTo(human.radius[4], 1);
+    expect(bare('troll').radius[0]).toBeGreaterThan(human.radius[0]);
+    const robed = wholeOutfits(48, assets.catalog, assets.available).filter(
+      (o) => o.appearance.people === 'human' && o.appearance.body.frame === 'masculine',
+    );
+    const plans = robed
+      .map((o) => assets.wardrobe.plan(o.appearance, peopleOf(o), o.equipment))
+      .filter((p) => p.robed);
+    expect(plans.length).toBeGreaterThan(0);
+    for (const p of plans)
+      for (let i = 0; i < 8; i++) expect(limbs(p).radius[i]).toBeLessThan(1.5 * human.radius[i]);
+  });
 });
 
 describe('the budget', () => {

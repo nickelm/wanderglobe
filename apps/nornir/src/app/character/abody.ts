@@ -5,10 +5,13 @@
  * hands on one haft, until the points on it are clear of the limbs: the thighs, the calves, the
  * hips and the waist, each a rounded cone that goes with its bone.
  *
- * The turn is worked out from the pose alone and eased by nothing. It is bounded, and it never
- * changes sides at once: a thing that only grazes a limb leaves it the short way, one that lies
- * deep in it always leaves it forward and outward, and between the two the ways are blended. It
- * allocates nothing after `limbsOf`.
+ * The turn a pose asks for is worked out from the pose alone and bounded: a thing that only grazes
+ * a limb leaves it the short way, one that lies deep in it always leaves it outward, to that
+ * limb's side, and between the two the ways are blended. A clip that swings a staff right through
+ * a thigh still asks for one side and, two frames later, for the other, so the turn goes toward
+ * what is asked at no more than `rate`, and the staff crosses the leg in a few frames instead of
+ * leaping over it.
+ * It allocates nothing after `limbsOf`.
  */
 import { DEG } from '@nickelm/wanderglobe/core';
 import type { Rig } from '../../game/animation';
@@ -18,6 +21,8 @@ import type { BuiltLevel, MeshPiece } from './plan';
 export const BODY_CLEARANCE = {
   /** The most a thing is turned (rad). A tool may set it to 0 to see the clips as they are. */
   most: 15 * DEG,
+  /** How fast the turn changes at most (rad/s). */
+  rate: 480 * DEG,
   /** How far two hands on one haft may be taken off it by the turn, each (m). */
   slack: 0.025,
   /** The off hand is on the haft within the first distance of its line and off it at the second (m). */
@@ -28,8 +33,8 @@ export const BODY_CLEARANCE = {
   lever: [0.1, 0.22],
   /**
    * Where in a limb a point lies deep, as its distance from the limb's middle over the limb's
-   * thickness: below the first number it leaves forward and outward, above the second the
-   * short way.
+   * thickness: below the first number it leaves to the limb's side, above the second the short
+   * way.
    */
   deep: [0.15, 0.5],
   /** The share of a limb's vertices within its thickness. */
@@ -66,10 +71,11 @@ export interface Limbs {
 /** What a limb is as thick as, of its length, where too little of the mesh says it. */
 const PLAIN = { thigh: [0.19, 0.17], calf: [0.19, 0.1] } as const;
 /**
- * Deep in a leg the way out is forward and to the leg's own side. Deep in the hips or the waist
- * it is to the side the hand is on, and forward only where the hand is before their middle.
+ * Deep in a leg the way out is to the leg's own side: forward of a thigh the calf is often in the
+ * way. Deep in the hips or the waist it is to the side the hand is on, and forward only where the
+ * hand is before their middle.
  */
-const OUT_OF_LEG = [0.45, 0.893, 0] as const;
+const OUT_OF_LEG = [1, 0, 0] as const;
 const OUT_OF_HIPS = [0, 0.3, 1] as const;
 
 /**
@@ -271,13 +277,39 @@ let which = new Int8Array(0);
 const left = [1, 0, 0];
 const fore = [0, 0, 1];
 const pivot = [0, 0, 0];
+/** The thing's matrix as the pose has it, and the turn the pose asks for (rad, along its axis). */
+const hung = new Float32Array(16);
+const wish = [0, 0, 0];
+
+/** Turns the matrix at `o` of `m` by `angle` about an axis through the pivot. */
+function turnAt(m: Float32Array, o: number, ax: number, ay: number, az: number, angle: number) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  m[o + 12] -= pivot[0];
+  m[o + 13] -= pivot[1];
+  m[o + 14] -= pivot[2];
+  for (let c = o; c < o + 16; c += 4) {
+    const vx = m[c];
+    const vy = m[c + 1];
+    const vz = m[c + 2];
+    const dot = (ax * vx + ay * vy + az * vz) * (1 - cos);
+    m[c] = vx * cos + (ay * vz - az * vy) * sin + ax * dot;
+    m[c + 1] = vy * cos + (az * vx - ax * vz) * sin + ay * dot;
+    m[c + 2] = vz * cos + (ax * vy - ay * vx) * sin + az * dot;
+  }
+  m[o + 12] += pivot[0];
+  m[o + 13] += pivot[1];
+  m[o + 14] += pivot[2];
+}
 
 /**
  * Turns the thing whose matrix is at `o` of `palette` out of the limbs, about its grip. `points`
  * lie on it in its own frame (`pointsOf`), and `palette` holds the bones' skin matrices before
  * it. `other` is where the free hand closes (m, the model's space), or null where that hand is
- * full: on the thing's line, the turn goes about the middle between the hands. Returns how far
- * it turned (rad).
+ * full: on the thing's line, the turn goes about the middle between the hands. `last` is the turn
+ * of the frame before (rad, along its axis, the model's space), and becomes this frame's; without
+ * it the pose has the turn it asks for. `dt` is the time between the two (s). Returns how far it
+ * turned (rad).
  */
 export function clearOfBody(
   palette: Float32Array,
@@ -285,10 +317,17 @@ export function clearOfBody(
   points: Float32Array,
   limbs: Limbs,
   other: ArrayLike<number> | null = null,
+  last: Float32Array | null = null,
+  dt = Infinity,
 ): number {
   const T = BODY_CLEARANCE;
   const m = palette;
-  if (points.length === 0 || T.most <= 0) return 0;
+  if (points.length === 0 || T.most <= 0) {
+    last?.fill(0);
+    return 0;
+  }
+  wish[0] = wish[1] = wish[2] = 0;
+  if (last) for (let k = 0; k < 16; k++) hung[k] = m[o + k];
   if (posed.length < limbs.count * 8) {
     posed = new Float32Array(limbs.count * 8);
     grows = new Float32Array(limbs.count);
@@ -367,11 +406,9 @@ export function clearOfBody(
     y1 = Math.max(y1, py, py + wy) + r;
     z1 = Math.max(z1, pz, pz + wz) + r;
   }
-  if (near === 0) return 0;
-
   let turned = 0;
   let faced = false;
-  for (let again = 0; again < T.turns && turned < most - 1e-5; again++) {
+  for (let again = 0; near > 0 && again < T.turns && turned < most - 1e-5; again++) {
     // Every point in a limb asks for a turn of its own; the deeper it lies, the more it counts.
     let [tx, ty, tz, weight] = [0, 0, 0, 0];
     for (let s = 0; s < points.length; s += 3) {
@@ -465,24 +502,30 @@ export function clearOfBody(
     const ax = tx / (asked * weight);
     const ay = ty / (asked * weight);
     const az = tz / (asked * weight);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    // Through the pivot.
-    m[o + 12] -= pivot[0];
-    m[o + 13] -= pivot[1];
-    m[o + 14] -= pivot[2];
-    for (let c = o; c < o + 16; c += 4) {
-      const vx = m[c];
-      const vy = m[c + 1];
-      const vz = m[c + 2];
-      const dot = (ax * vx + ay * vy + az * vz) * (1 - cos);
-      m[c] = vx * cos + (ay * vz - az * vy) * sin + ax * dot;
-      m[c + 1] = vy * cos + (az * vx - ax * vz) * sin + ay * dot;
-      m[c + 2] = vz * cos + (ax * vy - ay * vx) * sin + az * dot;
-    }
-    m[o + 12] += pivot[0];
-    m[o + 13] += pivot[1];
-    m[o + 14] += pivot[2];
+    wish[0] += angle * ax;
+    wish[1] += angle * ay;
+    wish[2] += angle * az;
+    turnAt(m, o, ax, ay, az, angle);
   }
-  return turned;
+  if (!last) return turned;
+
+  // Toward it from the turn of the frame before, as far as the time allows.
+  const dx = wish[0] - last[0];
+  const dy = wish[1] - last[1];
+  const dz = wish[2] - last[2];
+  const change = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (change <= T.rate * dt) {
+    last[0] = wish[0];
+    last[1] = wish[1];
+    last[2] = wish[2];
+    return turned;
+  }
+  const part = (T.rate * dt) / change;
+  last[0] += part * dx;
+  last[1] += part * dy;
+  last[2] += part * dz;
+  for (let k = 0; k < 16; k++) m[o + k] = hung[k];
+  const angle = Math.sqrt(last[0] * last[0] + last[1] * last[1] + last[2] * last[2]);
+  if (angle > 1e-6) turnAt(m, o, last[0] / angle, last[1] / angle, last[2] / angle, angle);
+  return angle;
 }

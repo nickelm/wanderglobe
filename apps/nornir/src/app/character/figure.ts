@@ -104,6 +104,8 @@ interface Hold {
   entry: number;
   /** Whether it is kept out of the legs while it is in the hand: not a shield, which is strapped on. */
   clear: boolean;
+  /** How it is turned for that (rad, along the turn's axis, the model's space). */
+  turned: Float32Array;
   drawn: Hang;
   sheathed: Hang;
 }
@@ -346,7 +348,16 @@ export class CharacterFigure {
       this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
       const slot = h.entry - body.rig.count;
       if (body.weaponInHand && h.clear && this.limbs)
-        clearOfBody(palette, h.entry * 16, this.points[slot], this.limbs, this.freeHand(h));
+        clearOfBody(
+          palette,
+          h.entry * 16,
+          this.points[slot],
+          this.limbs,
+          this.freeHand(h),
+          h.turned,
+          this.waited,
+        );
+      else h.turned.fill(0);
       if (drive.onGround && !drive.swimming) layOnGround(palette, h.entry * 16, this.ends[slot]);
     }
     if (this.bow.rest) {
@@ -565,6 +576,7 @@ export class CharacterFigure {
     this.holds = plan.held.map((h) => ({
       entry: rig.count + HELD_SLOTS.indexOf(h.slot),
       clear: itemType(h.item.type)?.offHandClass !== 'shield',
+      turned: new Float32Array(3),
       drawn: hang(h.drawn),
       sheathed: hang(h.sheathed),
     }));
