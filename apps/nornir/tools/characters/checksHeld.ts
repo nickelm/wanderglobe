@@ -107,7 +107,7 @@ const ROARS: typeof SET = [
   ]),
 ];
 /** Whether that is part of the roar or of what takes over from it, and seen on a beast. */
-export const roars = (doing: string): boolean => /^(roar|up|down)/.test(doing);
+const roars = (doing: string): boolean => /^(roar|up|down)/.test(doing);
 const DT = 1 / 60;
 /** Every so many frames are looked at. */
 const EVERY = 2;

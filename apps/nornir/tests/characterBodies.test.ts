@@ -16,7 +16,7 @@ import { shapeBody, shapeById } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
-import { armsInHead, heldDepths, heldFound, roars } from '../tools/characters/checksHeld';
+import { armsInHead, heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
 
@@ -132,7 +132,7 @@ describe('a bear on two legs', () => {
           // where they do not: the breath before the roar, 0.24 on the largest, which is the
           // person's and never seen of the beast, and a long blade in the guard, which no bärsärk
           // puts up.
-          if (roars(h.doing)) expect(h.head, what).toBeLessThan(0.02);
+          if (!/breath|block/.test(h.doing)) expect(h.head, what).toBeLessThan(0.02);
         }
         for (const p of pairs) {
           expect(p.passes, `${weapon}, ${p.doing}`).toBe(0);
