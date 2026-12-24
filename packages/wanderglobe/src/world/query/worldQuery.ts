@@ -198,6 +198,8 @@ const STAND_REACH = 0.1;
 const STAND_STEP = 0.35;
 /** A river's banks read the ground's slope this far to either side (m), as the fords do. */
 const BANK_SLOPE = 3;
+/** Standing water no more than this over a planned river's level (m) is the river's. */
+const RIVER_LEVEL = 1;
 
 /** One column as the queries read it. */
 interface Column extends GroundRead {
@@ -221,7 +223,7 @@ export class WorldQuery {
   private readonly rocks: RockFunction | null;
   private readonly rock = newRockSample();
   private readonly read = newGroundRead();
-  private readonly river = { depth: 0, width: 0 };
+  private readonly river = { depth: 0, width: 0, surface: 0 };
   private readonly at0: Column = { ...newGroundRead(), top: null, floor: 0, kind: null };
   /** The layered ground per body radius: its center keeps that far off a tunnel's walls. */
   private readonly layered = new Map<number, LayeredGround>();
@@ -613,6 +615,15 @@ export class WorldQuery {
       c.kind = c.bed <= 0 && c.water <= 0 ? 'sea' : 'lake';
       c.top = c.water;
       c.floor = c.bed;
+      // With a water plan the mesh is lifted to a river's level over its carved channel, as it is
+      // over a lake: the plan knows whose water it is.
+      if (
+        c.kind === 'lake' &&
+        this.rivers?.planned &&
+        this.rivers.at(d, c.bed, () => 0, this.river) &&
+        c.water < this.river.surface + RIVER_LEVEL
+      )
+        c.kind = 'river';
       return c;
     }
     c.kind = null;
@@ -620,6 +631,8 @@ export class WorldQuery {
     c.floor = c.surface;
     if (this.rivers?.at(d, c.surface, () => this.steepness(d, c.surface), this.river)) {
       c.kind = 'river';
+      // A planned stream the mesh is too coarse to carry is painted on the ground, over its level.
+      c.surface = Math.max(c.surface, this.river.surface);
       c.top = c.surface;
       c.floor = c.surface - this.river.depth;
     }

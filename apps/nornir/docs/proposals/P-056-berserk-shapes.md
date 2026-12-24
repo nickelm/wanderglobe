@@ -1,0 +1,58 @@
+# P-056: The bärsärk and its shapes
+
+Status: open (the two weapons and the bear are decided, D-1028: WP-2.164, WP-2.165)
+Date: 2026-12-24
+Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
+Phase: 2 (the foe), 5 (a class of the player's)
+
+## Question
+
+The bärsärk fights with two weapons and rages as a bear (D-1028). Which other shapes are there, what does each do in a fight, and is the bärsärk only a foe or also a class?
+
+## What the code has today
+
+The bärsärk is a foe on the människa's rig (WP-2.161): it tells its rage ahead for 1.6 s, rages for 12 s with faster and harder blows while it is itself easier to hurt, and is spent for 6 s. Three multipliers on a fighter's blows carry this (D-1020). The troll shows that a body with other proportions can be modeled in code on the same rig and play every clip. A wolf on four legs is there as an animal.
+
+## What the sources give
+
+- **Bear.** _Berserkr_ is mostly read as "bear-shirt"; Snorri read "bare-shirt", without armor. In _Hrólfs saga kraka_ a great bear fights for the king while the warrior Bödvar Bjarki sits still in the hall, and it is gone when he is called to his feet.
+- **Wolf.** The _ulfheðnar_, wolf-coats, stand beside the berserkir in _Haraldskvæði_ (9th century) and in _Vatnsdæla saga_. A person whose shape could change was _hamrammr_, strong in shape.
+- **Boar.** Helmets with boar crests and tusked warriors on plates from Vendel graves; the kings' helmets Hildisvín and Hildigölt; the word _jöfurr_, once "boar", for a prince. Some scholars read the helmet as a change of shape.
+- **Stag.** The search found no stag warriors. Eikthyrnir, the stag on the roof of Valhall, is an animal of the myth and no warrior's shape. A stag school would be ours, as the word jättevarg is.
+
+The three first keep to D-916 (each being true to its own sources). The word for a school is **hamn**, the shape or skin one goes in: _björnhamn, varghamn, galthamn, hjorthamn_; to change is to _byta hamn_, to change shape. The warrior of the wolf is an _ulvhedin_, plural _ulvhednar_.
+
+## Options
+
+**The shapes in a fight.** Each is the same rage with another character, by the numbers a fighter already has:
+
+| Shape     | Character                                                       | Weakness                      |
+| --------- | --------------------------------------------------------------- | ----------------------------- |
+| Björnhamn | Heavy blows, hard to stop, much health                          | Slow to turn, can be outrun   |
+| Varghamn  | Fast, stronger with others of its shape near; howls them closer | Little armor, weak alone      |
+| Galthamn  | A charge in a straight line that knocks down                    | A charge that misses costs it |
+| Hjorthamn | Long leaps, breaks out of a ring, reach by its antlers          | Light blows, must keep moving |
+
+**What is drawn.** (a) A beast on two legs that keeps its weapons, on the present rig: every clip, blow and weapon works, and a new shape is a head, a coat and a tail over the same body. (b) The animal on four legs: the wolf is there, the CC0 animal pack has a stag and no bear or boar, and nothing can hold a weapon. (c) A person in the animal's skin with its head for a hood, and no change of shape.
+
+**For the player.** (a) Only a foe. (b) A class of phase 5, whose hamn is chosen once at a set level and stays. (c) A class that learns every hamn and picks one for each fight.
+
+## Recommendation
+
+1. Draw (a), and dress the calm bärsärk in (c): the pelt on its shoulders tells the player which shape will come. The gear is hidden under the coat while the shape lasts, and the weapons stay in the hands.
+2. The bear first, on the foe (WP-2.165). The wolf second: it fits the varg and the jättevarg already there, and a pack led by an ulvhedin is a new fight at a small cost. The boar third. The stag last, as our own invention and named so.
+3. A class of the player's with (b), one hamn for a character, in P-003's class design in phase 5. That changes the design document and waits for Niklas.
+4. A shape is a skill of the body and no school of magic: it takes no mana, no shard strengthens it, and it leaves no taint (D-200). It is called hamn and never school in the game's texts, since Section 19 uses that word for magic.
+5. Any people may have bärsärkar; a troll's shape would need forms of its own and waits.
+
+## Questions for Niklas
+
+1. The order bear, wolf, boar, stag?
+2. The stag, although the sources have no stag warriors?
+3. Weapons kept in the paws, or claws alone in the shape?
+4. A class of the player's in phase 5, with one hamn chosen for good?
+5. The words hamn, björnhamn and ulvhedin?
+
+## Decision
+
+Two weapons, the bear, and no shield bite: Niklas, 2026-12-24 (D-1028). The rest waits.

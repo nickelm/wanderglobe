@@ -14,6 +14,7 @@
  */
 import type { WebGPURenderer } from 'three/webgpu';
 import { leanShaders, limitsShaderVariables } from './shaderVariables';
+import { trimUploads } from './textureUploads';
 
 /** Device limits that world generation raises to the adapter's maximum. */
 export type RequiredLimits = Record<string, number>;
@@ -58,7 +59,8 @@ export async function probeWebGpu(): Promise<
  * limits and every standard feature the adapter offers. Three's backend would
  * otherwise request its own adapter without a power preference, and on a laptop
  * with two GPUs the browser then hands out the integrated one. On WebKit its shaders are
- * brought inside WGSL's limit on variables (shaderVariables.ts).
+ * brought inside WGSL's limit on variables (shaderVariables.ts), and its texture writes pass only
+ * the bytes they read (textureUploads.ts).
  */
 export async function requestRendererDevice(
   adapter: GPUAdapter,
@@ -71,7 +73,7 @@ export async function requestRendererDevice(
     requiredLimits: limits,
     requiredFeatures: features,
   });
-  return limitsShaderVariables() ? leanShaders(device) : device;
+  return limitsShaderVariables() ? trimUploads(leanShaders(device)) : device;
 }
 
 /** A short description of the adapter for the status panel, e.g. "nvidia blackwell". */

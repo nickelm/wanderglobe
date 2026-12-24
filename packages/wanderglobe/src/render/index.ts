@@ -12,7 +12,8 @@
  * switches are on `/dev` (WP-2.137, D-810). A game's figures, rigid or skinned, draw through the
  * `EntityLayer` (`WorldScene.entities`) in an `entityMaterial`, posed by an `EntitySkeleton`
  * (WP-2.120, P-051); the ramp's classes (`RAMP`) and a tunnel's light at a figure (`IndoorLight`)
- * are here for its materials.
+ * are here for its materials. The water's own surface over the terrain's painted water, behind the
+ * caller's flag, is `attachWaterSurface` (docs/water/water-surface.md).
  */
 export { WorldScene } from './world/worldScene';
 export type { WorldCameraMode } from './world/worldScene';
@@ -63,6 +64,8 @@ export { WeatherFeed } from './weather/weatherFeed';
 export { RENDER_SCALES, RenderScaleController } from './common/renderScale';
 export type { RenderScaleSetting } from './common/renderScale';
 export { QualityGovernor } from './common/qualityGovernor';
+export { attachWaterSurface, WaterSurface } from './world/water/surface/waterSurface';
+export type { WaterSurfaceOptions, WaterSurfaceStats } from './world/water/surface/waterSurface';
 export type { BuildScheduler } from './common/buildScheduler';
 export type { ViewMode } from './common/globeMesh';
 export type { TileViewMode } from './common/terrain/tileMesh';

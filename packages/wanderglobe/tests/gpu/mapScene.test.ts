@@ -128,6 +128,25 @@ describe.skipIf(!gpu)('WorldMapScene on Dawn', () => {
     expect(scene.relief.stats.drawn).toBeGreaterThan(0);
     expect(scene.relief.stats.deepest).toBeLessThanOrEqual(MAP_MAX_LEVEL);
     expect(lit / (rgb.length / 3)).toBeGreaterThan(0.9);
+
+    // Released while another view is drawn (WP-2.153), it gives its meshes back and draws the
+    // same picture once its tiles have loaded again.
+    const memory = head.renderer.info.memory;
+    const held = memory.attributesSize;
+    const { drawn, meshes } = scene.relief.stats;
+    scene.release();
+    expect(held - memory.attributesSize).toBeGreaterThan(meshes * 100_000);
+    for (let f = 0; f < 60; f++) {
+      scene.render(0);
+      await gpu!.finish();
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    expect(scene.relief.stats.drawn).toBe(drawn);
+    const again = await head.readRgb();
+    let most = 0;
+    for (let i = 0; i < rgb.length; i++) most = Math.max(most, Math.abs(rgb[i]! - again[i]!));
+    expect(most).toBeLessThanOrEqual(1);
+    expect(gpu!.errors).toEqual([]);
     scene.dispose();
     synth.dispose();
     g.grid.dispose();

@@ -793,6 +793,25 @@ describe.skipIf(!gpu)('PostPipeline on Dawn', () => {
     head.dispose();
   }, 120_000);
 
+  it("frees three's own frame target when a view drew directly before the first frame", async () => {
+    // The app opens on the map: its target stayed through the first walk (WP-2.153).
+    const { scene, camera } = wallScene();
+    const sizes: number[] = [];
+    for (const direct of [false, true]) {
+      const head = await headlessRenderer(gpu!.device, W, H, 4);
+      head.renderer.toneMapping = AgXToneMapping;
+      if (direct) head.renderer.render(scene, camera);
+      const pipeline = barePipeline(head);
+      for (let frame = 0; frame < 3; frame++) pipeline.render(scene, camera);
+      await gpu!.finish();
+      sizes.push(head.renderer.info.memory.texturesSize);
+      pipeline.dispose();
+      head.dispose();
+    }
+    expect(sizes[1]).toBe(sizes[0]);
+    expect(gpu!.errors).toEqual([]);
+  }, 120_000);
+
   it('blooms a very bright spot and nothing else, grades and dithers', async () => {
     const head = await headlessRenderer(gpu!.device, W, H);
     head.renderer.toneMapping = AgXToneMapping;

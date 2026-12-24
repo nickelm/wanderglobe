@@ -6590,6 +6590,116 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 
 **Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
 
+## The overnight water session (2026-12-23)
+
+Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the terrain naturally; choose where the brief is ambiguous, record it here and continue. The entries D-993 onward in this section are the session's choices. They hold on the branch `ccr-53dac411-bt2g4y` and **await Niklas's review**. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the branch renumbers at the merge if another session took them. `docs/water/overnight-report.md` lists them with the results.
+
+### D-993 · 2026-12-23 · holds (awaits review) · The water stage works on top of the stored world
+
+**Decision.** The coarse pass, the global grid, the drainage, the world graph, `rivers.ts` and `GENERATOR_VERSION` (38) stay as they are (the graph until D-1003 was decided, 2026-12-24). A new stage, `packages/wanderglobe/src/world/water/`, derives a water plan from the stored fields and gives it to the river index, the tile kernel and the edit stack. It has its own `WATER_VERSION`. Without a plan, every reader behaves as before.
+
+**Rationale.** The contract's digests move only with Niklas's approval (D-601), and Niklas is asleep. The global network is sound; its widths, forms and banks are not. The cost: the graph still believes the narrow widths (`GraphRiver.width`), so its bridge records understate the spans until a generator bump lets it read the plan.
+
+### D-994 · 2026-12-23 · holds (awaits review) · "The small volcanic pools" are the kettle ponds
+
+**Question.** The brief names small volcanic pools that look wrong. No feature has that name. **Decision.** Read them as the kettle ponds (WP-2.63), which stand on volcanic tuff in cold mountains and look like craters: perfect circles in cones and funnels. The caldera's crater lake is the second candidate. Stage 7 replaces both forms. **Rationale.** `docs/water/audit.md`, section 3.
+
+### D-995 · 2026-12-23 · holds (awaits review) · Channels are the edit stack's first operator
+
+**Decision.** The channel's cross-section (bed, thalweg, cut bank, point bar, scroll bars, bars between threads, boulders) is cut by the edit stack at the mesh's own spacing, from level 7 on (streams from level 8), before every other operator. The tile kernel shapes only the valley. **Rationale.** Baked tiles have 48 m samples; half the rivers are narrower than two of them. The stack already has CPU and GPU twins that agree within a centimeter, so walkers, trees and mesh see one bank. Channels come first because a road bank, a dam or a pad stands on the banks, and the protection of layer 6 still holds the water open.
+
+### D-996 · 2026-12-23 · holds (awaits review) · The plan reads the ground the terrain draws
+
+**Decision.** Before planning, the tile kernel draws the land once without water at level 3 (384 m samples, `water/drawnGround.ts`), and the plan reads heights, coasts and stream courses from it. **Rationale.** The kernel's own relief departs from the global grid by 12 m at the median and by more than 96 m in a tenth of places. A plan over the grid alone put streams in 50 to 80 m trenches and river mouths up to 3 km from the sea. **Cost.** One pass per opened world: 40 s on this session's software GPU; I estimate 1 to 2 s on a real one, unmeasured. It takes 13 to 26 MB while the world is open and is not stored. **Consequence.** The plan depends on GPU output, rounded to 0.25 m. Two GPUs that round differently could move a stream; the tiles have the same dependence today.
+
+### D-997 · 2026-12-23 · holds (awaits review) · Width follows the bankfull flood; five channel types
+
+**Decision.** Bankfull discharge is 2.5 to 10 times the annual mean, more in dry country. Width is 5·Q^0.5, depth 0.35·Q^0.32 and bank height 0.45·Q^0.27 (m, Q bankfull in m³/s), times a factor by type: cascade 0.6, lowland 1.2, braided 3, anastomosing 3.2, wash 2.2. A river braids where its slope passes 0.035·Q^−0.44 and it has gravel. **Rationale.** `water/hydraulics.ts` cites the equations. The braiding constant is higher than Earth's because this planet's rivers are a tenth as long for the same relief.
+
+### D-998 · 2026-12-23 · holds (awaits review) · Streams exist by region, made on demand
+
+**Decision.** Rivers are planned once per world. Streams below them (mean flow from about 0.055 m³/s; washes in dry country from about 11 km²) are links between global cells, each a pure function of its cell and its neighbors', built when a tile first asks. **Rationale.** This is the brief's regional pass. Neighboring regions build the same link, so no seam needs stitching. Streams stay out of `RiverIndex`, which roads and towns read: each stream there would cost the road planner a crossing.
+
+### D-999 · 2026-12-23 · holds (awaits review) · Where falls and rapids stand
+
+**Decision.** A waterfall stands where a hard bed lies over one at least 1.7 times as erodible within 8 to 22 m below, where the rock changes at a fault, and where a small valley meets a deeper one, most often a glacial trough. Drops are 3 to 90 m, each with a plunge pool and a gorge below. Rapids alternate with pools every eight widths on slopes above 0.002 to 0.005. **Rationale.** The geology record gives the rock at any depth, so each fall has a cause a player can find (pillar 1).
+
+### D-1000 · 2026-12-23 · holds (awaits review) · What a river builds at its mouth
+
+**Decision.** The river's sediment load is weighed against wave height (from the open water before the coast) and tidal range. Little load gives an estuary; otherwise the delta is cuspate where waves win, tidal where the tide wins, bird's-foot where the river outweighs both by far, and lobed between. Every river that reaches the sea ends in open water on the drawn coast. **Rationale.** Galloway's classification (1975). Waves come from fetch alone, without wind; the climate's wind could refine them.
+
+### D-1001 · 2026-12-23 · holds (awaits review) · Dams, and the hook for built ones
+
+**Decision.** Landslides dam steep valleys (about one per 60 km that suits), moraines close glacial lakes, and beavers dam small streams in taiga, moorland, wetland and temperate country. A built dam is a `BuiltDam` (a place, a height, a tag) given to `openWorld`'s `dams`: the plan makes its lake and outlet, `damWalls` its wall in the edit stack, and the water places give it back by its tag. No world has built dams yet. **Rationale.** The historian states what people built and never touches heights.
+
+### D-1002 · 2026-12-23 · holds (awaits review) · Crater lakes and hot springs replace the ponds on volcanic ground
+
+**Decision.** Kettle ponds no longer stand on volcanic rock and get irregular shores and gentle banks elsewhere. Volcanic ground gets crater lakes (maars and cones, with a rim) and hot-spring fields (terraced pools), away from towns. Lake foam is drawn near shores only. **Rationale.** Besides their shape (audit, section 3), the old pools had a drawing fault: inside a lake the shader took a negative distance to the sea for the shoreline and covered the pond with foam. Every lake seen from nearby had it.
+
+### D-1003 · 2026-12-23 · holds · The world graph carries the water's places and the planned rivers' widths
+
+**Question.** Rule 9 makes the graph the planning interface, and the director should send players to waterfalls. **Today.** The falls, rapids, deltas, estuaries, fans, lakes, oxbows, crater lakes, hot springs and dams are one ordered list, `OpenedWorld.waterPlaces`, typed through `/edits`. The graph is part of the pinned contract, so the session left it alone. **Recommendation.** Add the list to the graph and let bridges read the plan's widths when `GENERATOR_VERSION` next moves.
+
+**Decided** 2026-12-24 (Niklas: "Yes. Please use this and merge to main with a generator version bump."). Holds as recommended, at `GENERATOR_VERSION` 39. `WorldGraph.water` is the list, and `OpenedWorld.waterPlaces` is gone. The coarse pass leaves it empty; `water/onGraph.ts` fills it when a world is opened, and gives each bridge and crossing site the width of its planned river, and each bridge its span. The contract's graph digests moved for the new field alone: without it, seeds 1983, 4 and 7 give the digests of before. Coarse fields and heights did not move. **What follows.** The list inherits D-1010: two browsers may differ in it, so D-1010's cure comes before a history or a director builds on it.
+
+### D-1004 · 2026-12-23 · holds (awaits review) · Stored roads follow the water plan's version
+
+**Decision.** A world's stored alignments record the `WATER_VERSION` they crossed; another version aligns the roads again. Every world in a player's cache therefore aligns its roads once more on its next visit. **Rationale.** Rivers moved and widened, so old bridges would miss them.
+
+### D-1005 · 2026-12-23 · holds (awaits review) · Water data on demand, a tide and a foreshore
+
+**Decision.** `waterCells` gives a renderer or a game the water of any tile, on the CPU: surface, level, depth, flow, turbulence, turbidity, distance to the shore and kind (`docs/water/water-data.md`). Nothing is stored. The turbidity is a logarithm of the suspended sediment c in mg/l, `ln(1 + c/10) / ln(401)`, because the eye tells 10 from 50 mg/l better than 1,010 from 1,050. The tide has one phase per view from the moon and the sun, and a range per coast from the shelf's width and the coast's shape, 0.15 to 3.8 m on seed 1983. Gentle coasts get a flat between the tides of 1:40 (waves rule) to 1:150 (the tide rules). Steep coasts, skerries, reefs, towns, river banks and deltas keep their ground. **Rationale.** The plan already knows every value, so an array per tile is a few milliseconds of evaluation, against gigabytes for a stored world. **Cost.** The flat changes little of seed 1983, whose warm coasts are flatter than that already.
+
+### D-1006 · 2026-12-23 · holds (awaits review) · The budget for making water
+
+**Decision.** A region is a level-6 tile (12 km). Its water may take 250 ms of one CPU core in the median, 200 of them for its small streams, and a world's plan 30 s of one core. `docs/water/budgets.md` has the measurements and `tools/waterChecks.preview.ts` checks them. Streams exist from level 6 on. A frame spends at most 5 ms on them (`TerrainRenderer.streamBudget`), and a tile whose streams are not ready waits for a later frame while its parent stands in. **Rationale.** The brief asks for a budget and for nothing per frame. A region's streams took up to 0.5 s inside one frame before the split.
+
+### D-1007 · 2026-12-23 · holds (awaits review) · Houses keep out of streams, towns do not plan around them
+
+**Decision.** The settlement planner gets the small streams near a town (`SettlementInput.brooks`) and drops a building that would stand in one. Streets, plots and walls run over streams as before. **Rationale.** Nine of the 1,066 buildings of the first plans looked at stood in a stream. Laying a town out along its brook would change every plan, and roads would need culverts, which belong to a package of their own.
+
+### D-1008 · 2026-12-23 · holds (awaits review) · Two drawing faults are mended for every world, plan or not
+
+**Decision.** `?water=0` (`OpenWorldOptions.water: false`) opens a world with the rivers of before this session: their courses, widths and ground. Two repairs in `waterShading.ts` hold there too: lakes no longer fill with the sea's surf (D-1002), and still water no longer throws white glints over its whole surface at low angles. **Rationale.** Both were faults and not a look anyone chose. D-993's "every reader behaves as before" means the ground and the rivers, not these two.
+
+### D-1009 · 2026-12-23 · holds (awaits review) · The water's surface is a layer of its own over the painted water, off by default
+
+**Decision** Stage 9 draws the sea, the lakes and the rivers as sheets of their own over the terrain's painted water, from the cells of `water-data.md`, in `src/render/world/water/surface/`. `?waterSurface=1` turns it on; without it no object is made. The painted water stays under it, and shows where a sheet is missing or too coarse for a narrow channel. At low tide the sheet does not sink under level 0, where the terrain draws its sea: it paints the bared ground as wet sand instead. `docs/water/water-surface.md` describes it.
+
+**Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
+
+### D-1010 · 2026-12-23 · holds (awaits review) · The water plan is made in a worker, and may differ in its last bits between browsers
+
+**Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
+
+**Rationale** The plan took 17 s of one core and froze the page. The difference between engines breaks Rule 5's promise that a seed gives the same world on every machine. The stored world has the same weakness, since its kernels run on whatever GPU there is, so a cure belongs to the whole generator: versions of our own of these functions, in `core`. A browser's update can move rivers under stored roads meanwhile, and `WATER_VERSION` does not notice.
+
+### D-1011 · 2026-12-23 · holds (awaits review) · A river gives way to a lake only where the drawn lake is
+
+**Decision.** Where a river's line crosses a lake's cells, the drawn ground decides: 0.5 m or more under the lake's level it is in the lake, and the lake is drawn. Elsewhere the river runs in a channel of its own, with a bank of 0.6 m at least on land and none to speak of in the shallows, down to the next lake's level. A moraine dams a lake only where the river then runs 4 km without another. **Rationale.** A stored lake is made of 1.5 km cells and the drawn one is smaller. Rivers between the lakes of a chain had vanished. The lakes themselves keep the outlines the terrain gives them, since those come from the stored world.
+
+### D-1012 · 2026-12-23 · holds (awaits review) · Outside its falls a river drops at most 35 in 100
+
+**Decision.** From every lake and every junction upstream, a river's level rises by at most 0.35 m per meter except over a waterfall; where the land rises faster, the river cuts a gorge. A hanging fall is 144 m at most, stands far enough from the junction for its plunge pool, and the river comes down to its lip through such a gorge. **Rationale.** Hanging falls were capped at 144 m without a place for the rest of the height, so two rivers dropped 210 and 290 m within their last segment, and 20 others fell off a wall into a lake. `tools/waterChecks.preview.ts` now counts steep drops that are no fall, and seed 1983 has none. Stored lakes that touch at different levels keep a wall of water between them; that comes from the stored world.
+
+### D-1041 · 2026-12-24 · holds · A phone keeps 1.5 pixels per CSS pixel
+
+**Question** (WP-2.153 (a)). The device budget draws 1.5 pixels per CSS pixel, which is soft on a screen of 3. Should it rise now that the phone walks? **Recommendation.** Keep 1.5: 2 draws 78% more pixels, and the walk runs at 23 frames a second on an iPhone 18 Pro. It replaces the earlier recommendation to try 2 after the first walk.
+
+**Decided** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."). Holds as recommended.
+
+### D-1042 · 2026-12-24 · holds · On a device the map lets its memory go while the player walks
+
+**Question** (WP-2.153 (b)). Leave the map's tiles, data and meshes in memory during the walk, or release them? **Recommendation.** Release them on phones and tablets, as built; the map takes a moment to draw again when it opens. A desktop keeps them.
+
+**Decided** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."). Holds as recommended.
+
+### D-1043 · 2026-12-24 · holds · A phone generates a world at the same resolution as a desktop
+
+**Question** (WP-2.153 (c)). Would a lower global resolution on phones be worth its memory? **Recommendation.** Never: a seed would give another terrain on a phone than on a desktop.
+
+**Decided** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."). Holds as recommended.
+
 ### D-1013 · 2026-12-24 · holds · Any people may be foes: the rövare
 
 **Question** (P-054, WP-2.161). P-054 makes the troll a people and says that no monster is called a troll. Niklas, 2026-12-24: "there should also be hostile trolls (and humans too, of course)." **Decision.** Members of the peoples may be foes outside the factions' wars (Sections 13 and 20 of the design have those already). They are no kind of monster: one who robs on the roads is a _rövare_, one role over the peoples, drawn as characters in generated gear. **Widened the same day** (Niklas: "All races should be able to have wild/evil individuals and tribes and such. And of course, we have factions, some of which are opposing to yours"): the role is open to all five peoples, människa, dvärg, alv, vätte and troll, each with numbers of its own. No people is hostile by birth; a foe is told by its band, its gear and what it does. Tribes and factions are D-1015. The design document needs no change. **Open in it:** the word. _Rövare_ (rövare, rövaren, rövarna) is recommended; _stråtrövare_ and _fredlös_ are the alternatives. Niklas reads it with the other names' forms at WP-2.161's handover.
@@ -6632,7 +6742,7 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 
 ### D-1023 · 2026-12-24 · open · The bärsärk, the draug and the bjära
 
-**Question** (WP-2.161, P-054). What are the rules of the three? **The code today:** the bärsärk bites its shield for 1.6 s, taking half of a blow, then rages 12 s (faster, 1.35 times the blow, taking 1.5 times), then is spent for 6 s; it has 215 health, so that a player who keeps striking sees about 4 s of the rage, where 150 health and no guard showed 0.8. The draug lies in its ruin until it sees a player, walks out at night, never flees, and dissolves when it falls; it wears faded cloth and bare forearms so that it does not pass for a rövare. The bjära runs, watches and runs again, bites when cornered, and falls apart into yarn; it steals nothing yet. Foes are not saved, and a load takes them away (D-712), but for the first pack of wolves, which comes back with its jättevarg. **Recommendation:** keep for the first play.
+**Question** (WP-2.161, P-054). What are the rules of the three? **The code today:** the bärsärk bites its shield for 1.6 s, taking half of a blow, then rages 12 s (faster, 1.35 times the blow, taking 1.5 times), then is spent for 6 s; it has 215 health, so that a player who keeps striking sees about 4 s of the rage, where 150 health and no guard showed 0.8. The draug lies in its ruin until it sees a player, walks out at night, never flees, and dissolves when it falls; it wears faded cloth and bare forearms so that it does not pass for a rövare. The bjära runs, watches and runs again, bites when cornered, and falls apart into yarn; it steals nothing yet. Foes are not saved, and a load takes them away (D-712), but for the first pack of wolves, which comes back with its jättevarg. **Recommendation:** keep for the first play. The shield bite went the same day (D-1028): the roar tells the rage ahead, and the rest of the rule stands.
 
 ### D-1024 · 2026-12-24 · open · Weapons turned out of the legs
 
@@ -6650,6 +6760,6 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 
 **Question** (WP-2.163). Which known faults stay? **The code today:** a running troll's thighs no longer come through its kilt (a mean pose of its outfits shows 14 cm², 46 before), and no foot slides in its blows. Two faults stay. Legs that cross in a sidestep come through a robe, at worst about 380 cm² in a walk to the side: no fixed weights hold cloth over both legs. Feet slide on steep ground: at 30 degrees 50 to 90 mm in the mean for four peoples and 192 for the troll, at 40 degrees up to 246. **Recommendation:** accept the robe until it shows in play, and then build the skirt the legs push (D-927), which would serve the kilt too; give slopes a small package of their own, the troll first.
 
-### D-1028 · 2026-12-24 · open · Fighting with two weapons, and the bärsärk
+### D-1028 · 2026-12-24 · holds · Fighting with two weapons, and the bärsärk
 
-**Question.** Niklas, 2026-12-24: "Probably a berserk should be dual wielding, btw. Can we construct dual wield styles using the existing animations?" **The code today:** a one-handed weapon may go in the off hand (`equip`), and generated gear gives one now and then; the figure hangs it in the left hand, and the animation plays the set of one weapon, so the left never strikes. The import has a mirror for clips (`mirrored`), and the packs hold seven usable sword cuts and combos. **Recommendation:** a set of its own, `dual`, made in the tools from the present clips: a stance with both weapons forward, three blows (the right hand's, the left hand's as the mirror of a right one, and both together), and a guard with the weapons crossed; walking and running stay as they are. The player and every people get it with any two one-handed weapons. A blow's damage and pace stay what they are for one weapon until phase 5 gives the classes; the hands only alternate. **The bärsärk** keeps the shield bite: it comes with a shield and an axe, bites the shield, slings it on its back during the roar and draws a second axe, so the rage itself is fought with two axes and is seen from afar; spent, it takes the shield again. The alternative is two weapons from the start, with a bite on nothing.
+**Question.** Niklas, 2026-12-24: "Probably a berserk should be dual wielding, btw. Can we construct dual wield styles using the existing animations?" A one-handed weapon may go in the off hand (`equip`), and generated gear gives one now and then; the figure hangs it in the left hand, and the animation plays the set of one weapon, so the left never strikes. **Decision** (Niklas, the same day: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite"). The shield bite goes: the bärsärk bears two one-handed weapons and no shield. Its rage is told ahead by a roar, in the time the bite had, and is then a change of shape: it rages as a bear. A weapon set `dual` is made in the tools from the present clips and their mirror images: a stance with both weapons forward, three blows (the right hand's, the left hand's, both together), and a guard with the weapons crossed; the player and every people get it with any two one-handed weapons. A blow's damage and pace stay what they are for one weapon until phase 5 gives the classes; the hands only alternate. The shapes and their schools are P-056.

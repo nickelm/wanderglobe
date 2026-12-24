@@ -1,7 +1,7 @@
 /**
  * The places list (the sightseeing registry, `places.ts`): a filter by kind and a scrollable
  * list of the places by name, each with its kind and its line, clicking one picks it. The
- * world view shows it in a panel of its own (`PlacesPanel`, L toggles it), whose pick jumps
+ * world view shows it in a panel of its own (`PlacesPanel`, L or the touch menu toggles it), whose pick jumps
  * the free camera there, with Nearest and Next for the kind filtered; the start screen holds
  * one whose pick starts the walk there. Panels follow the visual style's Panels.
  */
@@ -18,13 +18,22 @@ export class PlaceList {
   private readonly list: HTMLDivElement;
   private places: readonly Place[] = [];
   private selected: Place | null = null;
+  /** Whether the filter was set by hand, which `prefer` then leaves alone. */
+  private filtered = false;
 
-  constructor(private readonly onPick: (p: Place) => void) {
+  /** `prefer`: the kind the list opens on, where the world has any. */
+  constructor(
+    private readonly onPick: (p: Place) => void,
+    private readonly prefer: PlaceFilter = 'all',
+  ) {
     const el = (this.el = document.createElement('div'));
     el.className = 'wg-place-list';
     this.filter = document.createElement('select');
     this.filter.className = 'wg-place-filter';
-    this.filter.addEventListener('change', () => this.fill());
+    this.filter.addEventListener('change', () => {
+      this.filtered = true;
+      this.fill();
+    });
     this.list = document.createElement('div');
     this.list.className = 'wg-place-rows';
     el.append(this.filter, this.list);
@@ -39,7 +48,7 @@ export class PlaceList {
   /** Fills the filter with the kinds present and their counts, and the list. */
   setPlaces(places: readonly Place[]): void {
     this.places = places;
-    const was = this.filter.value;
+    const was = this.filtered ? this.filter.value : this.prefer;
     this.filter.replaceChildren();
     const option = (value: string, text: string) => {
       const o = document.createElement('option');
@@ -111,13 +120,26 @@ export class PlacesPanel {
   readonly el: HTMLDivElement;
   readonly list: PlaceList;
 
-  constructor(events: PlacesPanelEvents, parent: HTMLElement = document.body) {
+  /**
+   * `touch`: opened by the touch menu's button (`touchMenu.ts`); it opens on the review places,
+   * and a pick closes it, since on a phone it covers the view.
+   */
+  constructor(events: PlacesPanelEvents, touch = false, parent: HTMLElement = document.body) {
     const el = (this.el = document.createElement('div'));
     el.className = 'wg-panel wg-places';
     el.hidden = true;
     const title = document.createElement('h2');
     title.textContent = 'Places';
-    this.list = new PlaceList((p) => events.pick(p));
+    const away = () => {
+      if (touch) el.hidden = true;
+    };
+    this.list = new PlaceList(
+      (p) => {
+        events.pick(p);
+        away();
+      },
+      touch ? 'review' : 'all',
+    );
     const row = document.createElement('div');
     row.className = 'wg-row';
     const button = (text: string, act: () => void) => {
@@ -129,12 +151,20 @@ export class PlacesPanel {
       });
       row.appendChild(b);
     };
-    button('Nearest', () => events.nearest(this.list.kind));
-    button('Next', () => events.next(this.list.kind));
+    button('Nearest', () => {
+      events.nearest(this.list.kind);
+      away();
+    });
+    button('Next', () => {
+      events.next(this.list.kind);
+      away();
+    });
     button('Close', () => (el.hidden = true));
     const note = document.createElement('div');
     note.className = 'wg-note';
-    note.textContent = 'Click a place to fly there. L shows and hides this list.';
+    note.textContent = touch
+      ? 'Tap a place to fly there.'
+      : 'Click a place to fly there. L shows and hides this list.';
     el.append(title, this.list.el, row, note);
     parent.appendChild(el);
   }

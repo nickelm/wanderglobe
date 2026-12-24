@@ -405,8 +405,9 @@ export class PostPipeline {
   /** Frames since the volumetric stage and the overlay were last drawn. */
   private volumetricIdle = 0;
   private overlayIdle = 0;
-  /** Set by `release`: another view has drawn directly since, and three holds its frame target. */
-  private directDrawn = false;
+  /** Set by `release`: another view has drawn directly since, and three holds its frame target. So at
+   * the start: the map was drawn before the first walk (WP-2.153). */
+  private directDrawn = true;
   private bloomChain: Bloom | null = null;
   private glowChain: Bloom | null = null;
   private readonly fullSize = uniform(new Vector2(1, 1));

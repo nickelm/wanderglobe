@@ -694,6 +694,14 @@ export class WorldMapScene {
     });
   }
 
+  /**
+   * Frees the relief's tiles while the map is not drawn (WP-2.153): a phone walks with them gone,
+   * and the map loads them again when it opens.
+   */
+  release(): void {
+    this.relief.release();
+  }
+
   dispose(): void {
     this.inputEnabled = false;
     this.globe.dispose();

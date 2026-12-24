@@ -21,6 +21,7 @@ import { OBSERVER_MIN_HEIGHT } from '@nickelm/wanderglobe/render';
 import { BOOST } from '@nickelm/wanderglobe/render';
 import { BOOKMARK_SLOTS } from './input/actions';
 import type { Intent } from './input/inputManager';
+import type { StickInput } from './touchControls';
 
 export const MIN_SPEED = 1;
 export const MAX_SPEED = 5000;
@@ -140,8 +141,13 @@ export class FreeCamera {
     return true;
   }
 
-  /** One frame's intent: movement, look, speed, and the tools. */
-  apply(intent: Intent, radPerPixel: number, dt: number): FreeCameraEvents {
+  /** One frame's intent, and a touch screen's stick: movement, look, speed, and the tools. */
+  apply(
+    intent: Intent,
+    radPerPixel: number,
+    dt: number,
+    stick: Readonly<StickInput> | null = null,
+  ): FreeCameraEvents {
     this.clock += dt;
     const ob = this.observer;
     const events: FreeCameraEvents = { teleport: false, copy: null };
@@ -152,6 +158,12 @@ export class FreeCamera {
     inp.turn = intent.turn;
     inp.climb = (intent.ascend ? 1 : 0) - (intent.descend ? 1 : 0);
     inp.boost = intent.fast ? 1 : 0;
+    if (stick) {
+      inp.forward = clamp(inp.forward + stick.forward, -1, 1);
+      inp.right = clamp(inp.right + stick.right, -1, 1);
+      inp.climb = clamp(inp.climb + stick.climb, -1, 1);
+      if (stick.boost) inp.boost = 1;
+    }
     const dx = intent.look.dx + intent.orbit.dx;
     const dy = intent.look.dy + intent.orbit.dy;
     // Mouse up looks up (the observer's drag has down looking down).
@@ -206,6 +218,14 @@ export class FreeCamera {
     ];
     const note = this.clock < this.noteUntil ? ` · ${this.noteText}` : '';
     return parts.join(' · ') + note;
+  }
+
+  /** The line on a touch screen, which has room for one thing: the note, else speed and height. */
+  briefStatus(): string {
+    if (this.clock < this.noteUntil) return this.noteText;
+    const ob = this.observer;
+    const speed = this.speed * (ob.input.boost ? FAST : 1);
+    return `${formatSpeed(speed)} · ground ${formatLength(ob.height)}`;
   }
 
   private note(text: string, seconds = 2): void {

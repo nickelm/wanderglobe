@@ -203,6 +203,16 @@ export interface MeanderOptions {
   wander?: Partial<typeof WANDER_TUNING>;
   /** Migrated rivers and their oxbows from the channel stage; none migrates without. */
   channels?: Channels | null;
+  /** Segments planned elsewhere (the water plan, `water/waterIndex.ts`), taken as they are. */
+  assembled?: AssembledRivers;
+}
+
+/** A river index's records, made outside it. */
+export interface AssembledRivers {
+  segments: RiverSegments;
+  lines: Uint32Array;
+  oxbows: Uint32Array;
+  deltas: Float64Array;
 }
 
 /** Deterministic hash of two integers to [0, 1). */
@@ -696,6 +706,14 @@ export class RiverIndex {
 
   /** With `meanders`, lowland rivers wind across their floodplains. */
   constructor(rivers: Rivers, meanders?: MeanderOptions) {
+    if (meanders?.assembled) {
+      const a = meanders.assembled;
+      this.segments = a.segments;
+      this.lines = a.lines;
+      this.oxbows = a.oxbows;
+      this.deltas = a.deltas;
+      return;
+    }
     const pt = { ...PROFILE_TUNING, ...meanders?.profile };
     const height = meanders?.height;
     const { lines } = riverPlanforms(rivers, meanders);

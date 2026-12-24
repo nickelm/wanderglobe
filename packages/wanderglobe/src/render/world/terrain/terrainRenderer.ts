@@ -38,7 +38,9 @@ import {
 } from 'three/webgpu';
 import type { Node as TslNode } from 'three/webgpu';
 import {
+  abs,
   clamp,
+  cross,
   dFdx,
   dFdy,
   Discard,
@@ -107,8 +109,13 @@ import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
+import { FACE, PlannedShading } from '../../common/water/plannedShading';
+import { WaterTables } from '../../common/water/waterTables';
+import type { WaterTableStats } from '../../common/water/waterTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
+import { CHANNEL_SECTION } from '../../../world/water/channelSection';
+import { WaterIndex } from '../../../world/water/waterIndex';
 import type { InfraScene } from '../infra/infraScene';
 import { FINE_STAMPS } from '../../../world/fineStamps';
 import type { FineRelief, FineScaleKind, FineScales } from '../../../world/fineRelief';
@@ -129,7 +136,7 @@ import {
   ruralSpeckle,
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
-import { takeOpenings, TunnelTables } from '../infra/tunnelTables';
+import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
 import { PathTables } from '../infra/pathTables';
 import { segmentAttribute } from '../infra/roadShading';
@@ -312,7 +319,10 @@ interface SlotEntry {
   minHeight: number;
   maxHeight: number;
   forestMax: number;
-  /** River, road, tunnel and light list ranges: start and count each. */
+  /**
+   * River, road, tunnel, light and path list ranges, start and count each, then the vertices'
+   * spacing for planned rivers (`riverSpacing`).
+   */
   ranges: number[];
 }
 
@@ -620,6 +630,8 @@ export class TerrainRenderer {
   /** Canopy shell settings. */
   readonly canopy = new CanopyStyle();
   private rivers: RiverTables | null = null;
+  /** The planned rivers' and streams' lists, in place of `rivers` where the world has a water plan. */
+  private planned: WaterTables | null = null;
   private roads: RiverTables | null = null;
   /** The roads' segments with the banks' exposure after them (WP-2.95b), where the world has it. */
   private exposed: ExposedRoads | null = null;
@@ -672,6 +684,11 @@ export class TerrainRenderer {
   private readonly pagedCache = new Map<string, boolean>();
   /** Tiles' geometric errors from their data (page summaries, or the CPU's for its meshes). */
   private readonly errors = new Map<string, number>();
+  /**
+   * How long a frame may build the water plan's streams for the tiles it asks for (ms, a tuning
+   * value); a headless render, which waits for every tile anyway, sets Infinity.
+   */
+  streamBudget = 5;
   /** The synthesis batch in flight. */
   private readonly inFlight = new Set<string>();
   private busy = false;
@@ -679,6 +696,7 @@ export class TerrainRenderer {
   private readonly meshes = new TileCache<Mesh>(
     (1 - DATA_SHARE) * DEFAULT_TILE_MEMORY_MIB * 2 ** 20,
     (e) => {
+      this.planned?.release(e.tile);
       this.group.remove(e.value);
       const shell = this.shells.get(e.value);
       if (shell) {
@@ -722,7 +740,10 @@ export class TerrainRenderer {
   private fit = 1;
   /** The pools' sizes; apply at setWorld. */
   pools: TerrainPools = GROUND_PROFILE.budgets.memory;
-  private readonly slots = new TileCache<SlotEntry>(0, (e) => this.cut?.free.push(e.value.slot));
+  private readonly slots = new TileCache<SlotEntry>(0, (e) => {
+    this.planned?.release(e.tile);
+    this.cut?.free.push(e.value.slot);
+  });
   /** The shared grid's draws: the terrain, the canopy shell and the depth pre-pass. */
   private readonly cutIndexAttr = new BufferAttribute(cutIndex(), 1);
   private readonly cutPositionAttr = new BufferAttribute(new Float32Array(CUT_VERTICES * 3), 3);
@@ -817,10 +838,14 @@ export class TerrainRenderer {
           (tileKeyString(a.key) < tileKeyString(b.key) ? -1 : 1),
       )
       .slice(0, BATCH);
+    // Over new land the plan's streams come first, a few milliseconds a frame: a tile that lacks
+    // some waits and is asked for again.
+    const until = performance.now() + this.streamBudget;
+    const ready = batch.filter((e) => w.synth.prepare(e.key, until));
     const pool = this.pool;
     const samplePool = this.samplePool;
     const requests: TileRequest[] = [];
-    for (const e of batch) {
+    for (const e of ready) {
       const page = e.page && pool ? (this.freePages.pop() ?? null) : null;
       const samples = e.samples && samplePool ? (this.freeSamples.pop() ?? null) : null;
       if (page === null && samples === null && !e.cpu) continue;
@@ -1047,14 +1072,21 @@ export class TerrainRenderer {
     // lake depth still reach the fragment stage.
     const surfaceAttr = inputs.surface;
     const rawHeight = surfaceAttr.x;
-    const lakeDepth = surfaceAttr.y;
+    // Dry ground counts as 2 cm over the water at most. Where the level beside a river is no longer
+    // known the attribute drops by tens of meters within a triangle, and banks stand 10 cm over the
+    // water there: a shoreline as wide as that change drew specks of water along it.
+    const lakeDepth = this.planned
+      ? (max(surfaceAttr.y, float(-0.02)) as typeof surfaceAttr.y)
+      : surfaceAttr.y;
     // Aerial perspective per vertex, handed to the fragment stage.
     const apInscatter = varyingProperty('vec3', 'vApInscatter');
     const apTransmittance = varyingProperty('vec3', 'vApTransmittance');
     // Each mesh's origin modulo the wave period (float64 on the CPU): fragments
     // evaluate periodic surface detail on small, precise coordinates.
     // Rivers from vector data: each mesh's range in the segment lists.
-    const rivers = new RiverShading(this.rivers, radius, this.riverStyle);
+    const rivers = this.planned
+      ? new PlannedShading(this.planned, radius, this.riverStyle, this.roadEye)
+      : new RiverShading(this.rivers, radius, this.riverStyle);
     const riverStart = inputs.riverStart;
     const riverCount = inputs.riverCount;
     // One shading over the road tables with the paths' marks appended (WP-2.6): the
@@ -1143,6 +1175,7 @@ export class TerrainRenderer {
       // The pixel's smaller extent on the ground, for the snow's glints.
       const pixel = min(length(dFdx(positionWorld)), length(dFdy(positionWorld))).toVar();
       const heightWidth = max(fwidth(rawHeight), 1e-3).toVar();
+      const lakeWidth = this.planned ? max(fwidth(lakeDepth), 1e-3).toVar() : null;
       // The painted ground's coordinates' derivatives (WP-2.43b), for its mipmaps.
       const positionDx = dFdx(positionWorld).toVar();
       const positionDy = dFdy(positionWorld).toVar();
@@ -1171,16 +1204,62 @@ export class TerrainRenderer {
       const groundSteep = sqrt(max(float(1).sub(upness.mul(upness)), 0))
         .div(upness)
         .div(max(exaggeration, 1e-3));
-      const riverCover = rivers.coverage(
-        planet,
-        riverStart,
-        riverCount,
-        footprint,
-        offshore.not().and(this.parts.rivers.greaterThan(0.5)),
-        groundSteep,
-      );
+      // The rise per meter of the triangle itself, whose edge a cliff has and the smooth normal not.
+      const facetUp = max(abs(dot(normalize(cross(positionDx, positionDy)), radial)), 0.05).toVar();
+      const facetRise = sqrt(max(float(1).sub(facetUp.mul(facetUp)), 0))
+        .div(facetUp)
+        .div(max(exaggeration, 1e-3))
+        .toVar();
+      // Where the level beside a stream ends, a pixel's neighbors may lie outside its triangle, and
+      // from "no level" at one corner to a level under the ground at the next they read water, a
+      // dotted line along every stream. Ground higher over the water than its own rise within the
+      // pixel is dry, whatever they read.
+      if (lakeWidth)
+        lakeWidth.assign(
+          select(
+            surfaceAttr.y.lessThan(footprint.mul(facetRise).add(0.05).negate()),
+            float(1e-3),
+            lakeWidth,
+          ),
+        );
+      const onLand = offshore.not().and(this.parts.rivers.greaterThan(0.5));
+      // A planned river runs on under the sea at its mouth, where it keeps the surf away.
+      const byRivers = rawHeight.greaterThan(-20).and(this.parts.rivers.greaterThan(0.5));
+      // With a water plan the reaches say whose water the mesh holds, and what lies beside it.
+      const reach =
+        rivers instanceof PlannedShading
+          ? rivers.sample({
+              relative: positionWorld,
+              planet,
+              up: radial,
+              start: riverStart,
+              count: riverCount,
+              footprint,
+              gate: byRivers,
+              spacing: inputs.riverSpacing,
+              lake: lakeDepth,
+              lakeWidth: lakeWidth!,
+              shore: surfaceAttr.z,
+              height: rawHeight,
+              steep: facetRise,
+            })
+          : null;
+      const riverCover = reach
+        ? vec4(reach.cover, reach.physical, reach.white, reach.bank)
+        : (rivers as RiverShading).coverage(
+            planet,
+            riverStart,
+            riverCount,
+            footprint,
+            onLand,
+            groundSteep,
+          );
       const river = riverCover.x;
-      const dry = step(0.5, rawHeight).mul(step(lakeDepth, 0)).mul(this.land.enabled).toVar();
+      const unpooled = step(lakeDepth, 0);
+      const dry = step(0.5, rawHeight)
+        .mul(reach ? max(unpooled, reach.channel) : unpooled)
+        .mul(this.land.enabled)
+        .toVar();
       const isDry = dry.greaterThan(0);
       // Towns and industry as built-up patches, and their night lights, in one
       // pass over the light list; dry land only.
@@ -1488,21 +1567,44 @@ export class TerrainRenderer {
       );
       const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
       const urbanAlbedo = mix(urban.xyz, soil, town.soil);
-      const landAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
+      const openAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
+      // Sand and gravel beside planned water, under the snow; the paint's grain stays on them.
+      const landAlbedo = reach
+        ? mix(
+            openAlbedo,
+            this.land.wet(reach.sedimentColor.mul(paint.albedo) as unknown as typeof normal),
+            reach.sediment.mul(float(1).sub(snow)).mul(float(1).sub(urbanShare)).mul(dry),
+          )
+        : openAlbedo;
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's
       // gradient, which drew churning foam on lakes.
+      const pooled = clamp(lakeDepth.div(0.5), 0, 1);
       const standing = max(
-        clamp(lakeDepth.div(0.5), 0, 1),
+        reach ? pooled.mul(float(1).sub(reach.channel)) : pooled,
         clamp(rawHeight.negate().div(0.5), 0, 1),
       );
       const running = float(1).sub(standing).toVar();
+      const steepWater = smoothstep(0.3, 0.75, facetSteep);
       const falls = river
-        .mul(smoothstep(0.3, 0.75, facetSteep))
+        .mul(
+          reach
+            ? max(
+                steepWater,
+                smoothstep(FACE[0], FACE[1], facetRise).mul(smoothstep(0.3, 0.6, reach.broken)),
+              )
+            : steepWater,
+        )
         .mul(this.land.enabled)
-        .mul(running);
-      const foam = L.shadeDiffuse(vec3(0.82, 0.86, 0.88), normal, positionWorld, at);
+        .mul(running)
+        .toVar();
+      // Falling water is full of air and lets the light through: it takes most of its light from
+      // above, or a fall with the sun behind it is as dark as the cliff.
+      const foamNormal = reach
+        ? (normalize(mix(normal, radial, falls.mul(0.75))) as typeof normal)
+        : normal;
+      const foam = L.shadeDiffuse(vec3(0.82, 0.86, 0.88), foamNormal, positionWorld, at);
       // The painted ramp's class per pixel (WP-2.51, P-037's table): the ground's, the rock's
       // where rock shows and the snow's under snow, blended by their shares.
       const rockShare = clamp(ground.rock, 0, 1).mul(float(1).sub(snow));
@@ -1530,8 +1632,19 @@ export class TerrainRenderer {
         height: rawHeight,
         elevation: length(planet).sub(radius).div(max(exaggeration, 1e-3)),
         lake: lakeDepth,
+        ...(lakeWidth && { lakeWidth }),
         river,
         riverReflect: riverCover.y,
+        ...(reach
+          ? {
+              riverBroken: reach.broken,
+              channel: reach.channel,
+              riverDepth: reach.depth,
+              riverBed: reach.sedimentColor as unknown as typeof normal,
+              silt: reach.silt,
+              sheltered: reach.within,
+            }
+          : {}),
         shore: surfaceAttr.z,
         up: radial,
         relative: positionWorld,
@@ -2020,9 +2133,14 @@ export class TerrainRenderer {
     this.land.rockPaint.setRecord(world?.synth.geology ?? null);
     const geology = world?.synth.geology ?? null;
     this.bedSlopes = geology ? { table: bedSlopeTable(geology), radius: world!.radius } : null;
-    this.rivers = world?.rivers
-      ? new RiverTables(world.rivers, world.radius, { encodeGradient: true })
-      : null;
+    this.planned =
+      world?.rivers instanceof WaterIndex ? new WaterTables(world.rivers, world.radius) : null;
+    this.rivers =
+      world?.rivers && !this.planned
+        ? new RiverTables(world.rivers, world.radius, { encodeGradient: true })
+        : null;
+    // The meshes carry the channels where the edit stack carves their sections.
+    this.riverStyle.carved.value = this.planned && world?.edits?.stack.sections ? 1 : 0;
     this.roads = world?.infra
       ? new RiverTables(world.infra, world.radius, { coarseMinWidth: 0, coarseCap: 300 })
       : null;
@@ -2048,6 +2166,14 @@ export class TerrainRenderer {
       mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
       this.paths && roadBase ? new PathTables(this.paths, this.tunnels ?? roadBase) : null;
+    const merged = this.pathAll ?? this.tunnels ?? this.exposed;
+    if (merged) for (const t of [this.tunnels, this.exposed, this.roads]) shareTables(merged, t);
+    // The world's own exposure block is read there too: 29 MB on seed 1983.
+    if (merged && this.exposed && world?.infra?.exposure) {
+      const block = world.infra.exposure;
+      const at = this.exposed.layout.segAt * 4;
+      block.segments = merged.segments.subarray(at, at + block.segments.length);
+    }
     this.collarStreak.clear();
     this.lights = world?.infra
       ? new LightTables(
@@ -2373,9 +2499,10 @@ export class TerrainRenderer {
     // Displayed height range before exaggeration: tight bounds for LOD selection.
     mesh.userData.minHeight = minHeight;
     mesh.userData.maxHeight = maxHeight;
-    const river = this.rivers?.rangeFor(t);
+    const river = this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t);
     mesh.userData.riverStart = river?.start ?? 0;
     mesh.userData.riverCount = river?.count ?? 0;
+    mesh.userData.riverSpacing = this.riverSpacing(t);
     const road = this.roads?.rangeFor(t);
     mesh.userData.roadStart = road?.start ?? 0;
     mesh.userData.roadCount = road?.count ?? 0;
@@ -2401,6 +2528,18 @@ export class TerrainRenderer {
       this.shells.set(mesh, shell);
     }
     return mesh;
+  }
+
+  /** The planned water's lists on the GPU (`WaterTables.stats`), null without a water plan. */
+  get waterLists(): Readonly<WaterTableStats> | null {
+    return this.planned?.stats ?? null;
+  }
+
+  /** The spacing (m) of tile `t`'s vertices where they may carry a planned channel, else 0. */
+  private riverSpacing(t: TileKey): number {
+    return this.planned && t.level >= CHANNEL_SECTION.minLevel
+      ? vertexSpacing(t.level, this.planned.radius)
+      : 0;
   }
 
   /** Selects, builds, requests and places tiles for this frame. */
@@ -3258,11 +3397,12 @@ export class TerrainRenderer {
         slot,
         origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
         ranges: [
-          ...range(this.rivers?.rangeFor(t)),
+          ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
           ...range(this.roads?.rangeFor(t)),
           ...range(this.tunnels?.rangeFor(t)),
           ...range(this.lights?.rangeFor(t)),
           ...range(this.pathAll?.rangeFor(t)),
+          this.riverSpacing(t),
         ],
       },
       SLOT_BYTES,

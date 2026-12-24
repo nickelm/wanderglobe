@@ -77,7 +77,7 @@ describe('the package', () => {
     expect(m.optionalDependencies?.webgpu).toBeUndefined();
   });
 
-  it('packs every exports target and the six workers', () => {
+  it('packs every exports target and the seven workers', () => {
     const have = new Set(files);
     const missing: string[] = [];
     for (const [key, conditions] of Object.entries(manifest.exports)) {
@@ -92,7 +92,7 @@ describe('the package', () => {
       }
     }
     expect(missing).toEqual([]);
-    for (const w of ['worldgen', 'alignment', 'city', 'paint', 'forestKit', 'materialKit'])
+    for (const w of ['worldgen', 'water', 'alignment', 'city', 'paint', 'forestKit', 'materialKit'])
       expect(have.has(`dist/workers/${w}.worker.js`), w).toBe(true);
   });
 

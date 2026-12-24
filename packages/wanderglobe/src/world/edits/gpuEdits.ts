@@ -69,6 +69,13 @@ import { CARVE_WGSL, CARVE_WORDS } from './carving';
 import { ORGANIC, SECTION_WORDS, UNDULATION_WAVES } from './organic';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import {
+  CHANNEL_SECTION,
+  CHANNEL_SECTION_WGSL,
+  packSections,
+  segmentReach,
+} from '../water/channelSection';
+import { segmentDistance } from '../water/segmentBins';
 
 /** Where a packed segment's carving starts (at a, then at b; CARVE_WORDS each, WP-2.95a). */
 export const SEG_WORD_CARVE = 20;
@@ -112,6 +119,9 @@ export interface AnchorEdits {
   holds: number;
   channelAt: number;
   channels: number;
+  /** The channels' sections (channelSection.ts), their runs' spheres after them. */
+  sectionAt: number;
+  sections: number;
 }
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
@@ -691,10 +701,11 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   }
   return hold;
 }
-// The edited height (EditStack.evaluate): the five layers, protection last. The ground and
-// the records' heights are relative to the anchor's ground e.g0 (D-675): the walk's numbers
-// stay small at any altitude, and the one add at the end is its only rounding there.
-fn editHeight(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
+// The edited height (EditStack.evaluate) of ground the channels' sections have carved: the five
+// layers, protection last. The ground and the records' heights are relative to the anchor's
+// ground e.g0 (D-675): the walk's numbers stay small at any altitude, and the one add at the end
+// is its only rounding there.
+fn editLayers(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
   if (h <= 0.0) { return h; }
   eHi = hi;
   let g0 = e.g0;
@@ -709,6 +720,10 @@ fn editHeight(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
     if (hold > 0.0) { res -= hold * (res - base); }
   }
   return res + g0;
+}
+// The edited height of unedited ground h: the channels first, then the layers over them.
+fn editHeight(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
+  return editLayers(p, editCarve(p, h, e), hi, e);
 }
 fn eCoverOf(p: vec3f, at: u32, count: u32) -> f32 {
   var c = 0.0;
@@ -920,7 +935,12 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
   // editHeight: the walk's numbers stay small at any altitude, and the one add at the end is
   // its only rounding there.
   let g0 = e.g0;
-  let ground = h - g0;
+  var carved = h;
+  if (!cover) {
+    carved = editCarve(p, h, e);
+    if (carved <= 0.0) { return carved; }
+  }
+  let ground = carved - g0;
   var res = ground;
   var c = 0.0;
   for (var layer = 0u; layer < 4u; layer++) {
@@ -1022,6 +1042,26 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
 `;
 
 /**
+ * The channels' sections under the layers (EditStack.carve): `editCarve(p, h, e)`, the ground h
+ * with the river's bed and banks, and `eWater`, the water's level there (m above the sea, −1e30
+ * where no channel holds water), which every call sets afresh.
+ */
+const CHANNELS_WGSL = /* wgsl */ `
+${CHANNEL_SECTION_WGSL}
+// Set round the calls for a level that draws no sections: the first such level's parent.
+var<private> eBare: bool = false;
+fn editCarve(p: vec3f, h: f32, e: EditLists) -> f32 {
+  eWater = -1.0e30;
+  if (h <= 0.0 || e.sections == 0u || eBare) { return h; }
+  let r = eSections(p, h - e.g0, e.sectionAt, e.sections) + e.g0;
+  eWater += e.g0;
+  return r;
+}
+// The surface drawn at ground h: the river's level at the last point edited, where it is higher.
+fn wet(h: f32) -> f32 { return max(h, eWater); }
+`;
+
+/**
  * WGSL of the edits. The including kernel declares `job: array<u32>` (the chunk's floats as
  * bits), `fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }` and `fn eTally(n: u32)`,
  * which the walk calls once per operator header, spline segment, ring corner and channel
@@ -1031,7 +1071,7 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
  * (`hi` the high band of h, which the profile splines keep `κ` of, WP-2.102) and
  * `editCover(p, lists)`.
  */
-export const EDITS_WGSL = EDIT_HELPERS_WGSL + EDIT_WALK_WGSL;
+export const EDITS_WGSL = EDIT_HELPERS_WGSL + CHANNELS_WGSL + EDIT_WALK_WGSL;
 
 /**
  * The same edits as EDITS_WGSL in the flat walk (D-565 (b), `?detailWgsl=flat`): it defines
@@ -1039,11 +1079,11 @@ export const EDITS_WGSL = EDIT_HELPERS_WGSL + EDIT_WALK_WGSL;
  * the cover, so the kernel can call it from one site. The same bits on lavapipe
  * (tests/gpu/detailKernel.test.ts).
  */
-export const EDITS_FLAT_WGSL = EDIT_HELPERS_WGSL + EDIT_FLAT_WGSL;
+export const EDITS_FLAT_WGSL = EDIT_HELPERS_WGSL + CHANNELS_WGSL + EDIT_FLAT_WGSL;
 
 /** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`, and its ground `g0` (D-675). */
 export const EDIT_LISTS_WGSL = /* wgsl */ `
-struct EditLists { nudgeAt: u32, nudges: u32, formAt: u32, forms: u32, gradeAt: u32, grades: u32, holdAt: u32, holds: u32, channelAt: u32, channels: u32, g0: f32 };
+struct EditLists { nudgeAt: u32, nudges: u32, formAt: u32, forms: u32, gradeAt: u32, grades: u32, holdAt: u32, holds: u32, channelAt: u32, channels: u32, g0: f32, sectionAt: u32, sections: u32 };
 `;
 
 /** Distance (m) from unit direction `c` to the chord a–b of unit directions. */
@@ -1260,6 +1300,16 @@ export function packAnchorEdits(
         channelCount++;
       }
     }
+    const sectionAt = out.length;
+    let sectionCount = 0;
+    if (lists.sections?.length && stack.sections && only.channels !== false) {
+      const src = stack.sections;
+      const near = lists.sections.filter(
+        (id) => segmentDistance(src.segments.data, id, a, R) <= segmentReach(src, id) + reach,
+      );
+      sectionCount = near.length;
+      packSections(src, near, a, z, R, out);
+    }
     return {
       nudgeAt: at[0]!,
       nudges: count[0]!,
@@ -1271,6 +1321,8 @@ export function packAnchorEdits(
       holds: count[3]!,
       channelAt,
       channels: channelCount,
+      sectionAt,
+      sections: sectionCount,
     };
   });
   return { data: Float32Array.from(out), anchors: result };
@@ -1284,7 +1336,7 @@ export function packAnchorEdits(
  * operator's sphere, a run's) only ever visit less.
  */
 export function anchorWork(data: Float32Array, e: AnchorEdits): { height: number; cover: number } {
-  let height = e.channels;
+  let height = e.channels + 2 * (e.sections + Math.ceil(e.sections / CHANNEL_SECTION.run8));
   let cover = 0;
   const walk = (at: number, count: number) => {
     let o = at;
