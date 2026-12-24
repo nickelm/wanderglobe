@@ -58,9 +58,21 @@ export type Weights =
    * A skirt: the skin's own above `from`, then the pelvis and more and more the thighs, left and
    * right by where the cloth hangs, and the calves below the knee. `leg` and `calf` are the most
    * each gets; `within` is how soon below `from` the thighs have theirs, and `split` how far from
-   * the middle a leg has its side to itself (m).
+   * the middle a leg has its side to itself (m), or that at the thighs and at the calves. `knee`
+   * is where the calves begin to take over and where they have their most, as heights from the
+   * knee (m, [0.12, -0.25] if left out): a hem that ends on the calf wants them sooner, or a bent
+   * knee leaves the shin behind the cloth.
    */
-  | { skirt: { from: number; leg: number; calf: number; within?: number; split?: number } };
+  | {
+      skirt: {
+        from: number;
+        leg: number;
+        calf: number;
+        within?: number;
+        split?: number | readonly [thigh: number, calf: number];
+        knee?: readonly [number, number];
+      };
+    };
 
 export interface Wrap extends Painted {
   type: 'wrap';
@@ -240,6 +252,12 @@ export function garmentProblems(g: GarmentSpec): string[] {
     for (const e of [...(p.ends ?? []), p.edge ?? 'none'])
       if (!ENDS.includes(e)) say(`${where}: no end ${e}`);
     for (const b of p.bands ?? []) paint(b, `${where}'s band`);
+    const w = p.weights;
+    const knee = w && typeof w === 'object' && 'skirt' in w ? w.skirt.knee : undefined;
+    if (knee && !(knee[0] > knee[1]))
+      say(
+        `${where}: the calves have their most (${knee[1]} m) no lower than they begin (${knee[0]} m)`,
+      );
   });
   return out;
 }

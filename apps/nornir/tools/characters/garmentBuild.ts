@@ -874,7 +874,8 @@ function weigh(
     return out;
   }
   const line = Surface.line(rig, piece.axis, side);
-  const leftOf = (x: number, half = 0.11) => smoothstep(-half, half, x);
+  const HALF = 0.11;
+  const leftOf = (x: number, half = HALF) => smoothstep(-half, half, x);
   const mix = (list: readonly (readonly [number, BoneShares])[], t: number, x: number): Shares => {
     const at = list.map(([q]) => Surface.lengthOf(line, q));
     const s: Shares = new Map();
@@ -896,15 +897,24 @@ function weigh(
     for (let i = 0; i < n; i++) putShares(m, i, mix(way, along[i], m.position[i * 3]));
     return m;
   }
-  const { from, leg, calf, within = 0.3, split } = way.skirt;
+  const {
+    from,
+    leg,
+    calf,
+    within = 0.3,
+    split = HALF,
+    knee: [over, under] = [0.12, -0.25],
+  } = way.skirt;
+  const [wide, narrow] = typeof split === 'number' ? [split, split] : split;
   const near = copyWeights(m, body);
   const start = Surface.lengthOf(line, from);
   const knee = Surface.lengthOf(line, 2);
   for (let i = 0; i < n; i++) {
     const [x, y] = [m.position[i * 3], along[i]];
     const down = leg * smoothstep(0, within, start - y);
-    const low = calf * smoothstep(0.12, -0.25, y - knee);
-    const left = leftOf(x, split);
+    const below = smoothstep(over, under, y - knee);
+    const low = calf * below;
+    const left = leftOf(x, wide + (narrow - wide) * below);
     const s: Shares = new Map();
     const own = smoothstep(-0.1, 0, y - start) * (1 - down);
     for (let k = 0; k < 4; k++) add(s, near.joints[i * 4 + k], near.weights[i * 4 + k] * own);
