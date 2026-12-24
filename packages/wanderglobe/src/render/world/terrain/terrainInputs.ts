@@ -14,12 +14,7 @@
  * position (object space, which for the shared grid is camera-relative) and writes the
  * varying the fragment stage reads (`wrapped`).
  */
-import {
-  InterpolationSamplingMode,
-  InterpolationSamplingType,
-  Vector3,
-  Vector4,
-} from 'three/webgpu';
+import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
@@ -528,13 +523,7 @@ export function cutInputs(
       return mix(parent, ownGround.add(own.dir.mul(ownLift)), morphAt) as V3;
     },
     up,
-    // Sampled inside the triangle: a pixel's center can lie outside it under MSAA, and from "no
-    // lake" at one vertex to a level just under the ground at the next, a step past the edge
-    // reads as water.
-    surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`).setInterpolation(
-      InterpolationSamplingType.PERSPECTIVE,
-      InterpolationSamplingMode.CENTROID,
-    ) as unknown as V4,
+    surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`) as V4,
     canopyEdge: slopeEdge.w as F,
     slope: slopeEdge.xyz as V3,
     normal: normalFan.xyz as V3,

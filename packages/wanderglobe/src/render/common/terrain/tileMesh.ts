@@ -1284,8 +1284,15 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           const l = dataLake(x, y);
           return l > NO_LAKE / 2 ? l - raw(x, y) : -LAKE_DRY;
         };
-        const lU = (depth(sx + 1, sy) - depth(sx - 1, sy)) / (2 * du);
-        const lV = (depth(sx, sy + 1) - depth(sx, sy - 1)) / (2 * dv);
+        // Where no level is known beside it, this one's: a step to −LAKE_DRY there would read as
+        // a steep shore a few meters off.
+        const own = dataLake(sx, sy);
+        const under = (x: number, y: number) => {
+          const l = dataLake(x, y);
+          return (l > NO_LAKE / 2 ? l : own) - raw(x, y);
+        };
+        const lU = (under(sx + 1, sy) - under(sx - 1, sy)) / (2 * du);
+        const lV = (under(sx, sy + 1) - under(sx, sy - 1)) / (2 * dv);
         const lake = depth(sx, sy) / Math.max(Math.hypot(lU, lV), 1e-6);
         // Only near an actual shore: dry ground within two samples. Depth over its
         // gradient is no distance over a shoal in the middle of a lake, where it drew

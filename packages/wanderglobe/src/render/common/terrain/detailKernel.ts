@@ -1335,6 +1335,12 @@ fn depthAt(fx: f32, fy: f32) -> f32 {
   let l = lakeAt(fx, fy);
   return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
 }
+// The same under the level \`own\` where no level is known: a step to -LAKE_DRY there would read
+// as a steep shore a few meters off.
+fn depthBy(own: f32, fx: f32, fy: f32) -> f32 {
+  let l = lakeAt(fx, fy);
+  return select(own, l, l > NO_LAKE * 0.5) - bil(fx, fy);
+}
 
 ${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${GROUND_HOLLOW_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains, fine.heights) + fineStampsWgsl(fine.heights.stamps) + FINE_COMMON_WGSL : ''}
 
@@ -1414,8 +1420,8 @@ ${surfaceWgsl(flat, fine !== null)}
   let mat = materialAt(xy.x, xy.y);
   if (still > NO_LAKE * 0.5) {
     let d = depthAt(xy.x, xy.y);
-    let lU = (depthAt(xy.x + scale, xy.y) - depthAt(xy.x - scale, xy.y)) / (2.0 * du);
-    let lV = (depthAt(xy.x, xy.y + scale) - depthAt(xy.x, xy.y - scale)) / (2.0 * dv);
+    let lU = (depthBy(still, xy.x + scale, xy.y) - depthBy(still, xy.x - scale, xy.y)) / (2.0 * du);
+    let lV = (depthBy(still, xy.x, xy.y + scale) - depthBy(still, xy.x, xy.y - scale)) / (2.0 * dv);
     let toLake = d / max(length(vec2f(lU, lV)), 1e-6);
     var shoreNear = false;
     for (var k = 0; k < 25; k++) {
