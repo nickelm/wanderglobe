@@ -11,15 +11,17 @@
  * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
  *   the bärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
- *   at its spots of the patch, a tile a spot.
- * - `bite`: the bärsärk's shield bite, its roar, its rage and what comes after, from the side and
- *   near its face; `draug`: dormant, the
- *   rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
+ *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
+ *   bärsärkar in their shape.
+ * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and near its face;
+ *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the
+ *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `draug`: dormant,
+ *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
- * Env: SHOTS=kinds,peoples,many,bands,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
- * tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
+ * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
+ * shapefall,draug,night,fall,troll,bjara for some (all by default); W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -47,6 +49,7 @@ import { CharacterFigure } from '../../src/app/character/figure';
 import { sceneSurface } from '../../src/app/character/material';
 import { BlockyWolf } from '../../src/app/proving/blockyWolf';
 import { FoeFigure } from '../../src/app/proving/foeFigure';
+import type { ShapeTwin } from '../../src/app/proving/shapeTwin';
 import { GltfWolf, loadWolfModel, WOLF_MODEL_PATH } from '../../src/app/proving/gltfWolf';
 import { provingFloor, sharedSurface } from '../../src/app/proving/hero';
 import { provingGeometry, waterSurface } from '../../src/app/proving/meshes';
@@ -72,8 +75,8 @@ import type { PoolPiece } from '../../src/game/proving';
 import { WOLF_ASSETS } from '../models/wolf';
 import { openAssets, openStage } from './figureStage';
 
-const OUT = join(import.meta.dirname, '../out/foes');
 const env = process.env;
+const OUT = env.OUT ?? join(import.meta.dirname, '../out/foes');
 const W = Number(env.W ?? 520);
 const H = Number(env.H ?? 520);
 const DT = 1 / 60;
@@ -252,6 +255,14 @@ it('draws the first foes', async () => {
         }
         throw new Error('the foes were not dressed in 30 s');
       },
+      /** Waits for the beast a foe goes into. */
+      async shaped(f: Foe) {
+        const view = foes.entries.get(f.id)!.view as FoeFigure;
+        for (let i = 0; i < 6000 && !view.twin?.ready; i++)
+          await new Promise((r) => setTimeout(r, 5));
+        if (!view.twin?.ready) throw new Error('no beast in 30 s');
+        return view.twin;
+      },
       /** Turns a foe where it stands. */
       turn(f: Foe, deg: number) {
         f.controller.place(f.controller.spot, deg * DEG);
@@ -342,6 +353,62 @@ it('draws the first foes', async () => {
     at: [x, y + ahead, 0.9],
     fov: 34,
   });
+
+  /** A fight of one that goes into its shape and out of it, `near` or `far` from the eye. */
+  const shapes = async (name: string) => {
+    const p = await open(-78, -7, 0);
+    p.foes.spawnAt('barsark', -78, 5, { count: 1 });
+    await p.dressed();
+    const f = p.foes.rules.all[0];
+    const view = p.foes.entries.get(f.id)!.view as FoeFigure;
+    await p.shaped(f);
+    const tiles: Buffer[] = [];
+    const notes: string[] = [];
+    const snap = async (what: string) => {
+      const y = (p.at(f).y - 7) / 2;
+      const from: View =
+        name === 'near'
+          ? { eye: [-73, y - 1.2, 1.7], at: [-78, y, 1.15], fov: 44 }
+          : { eye: [-50, y - 12, 2.4], at: [-78, y, 1.3], fov: 14 };
+      tiles.push(await p.shoot(from));
+      const t = view.twin!;
+      const bear = `bear ${(100 * t.blend).toFixed(0)}%, ${t.figure.animator.state.actionClip ?? '-'}`;
+      notes.push(`${what}: ${says(p, f)}; ${bear}, reach from ${f.capsule.radius} m`);
+    };
+    const windup = () =>
+      p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id));
+    p.until('the chase', () => f.state === 'chase', 6);
+    windup();
+    p.run(0.45);
+    await snap('calm, a blow landing');
+    p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+    p.until('the roar', () => f.mood === 'rouse', 6);
+    p.run(0.3);
+    await snap('the roar, 0.3 s in');
+    for (const at of [0.55, 0.75, 0.85, 0.95, 1.05, 1.2, 1.5]) {
+      p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
+      await snap(`the roar, ${at} s in`);
+    }
+    p.until('the rage', () => f.mood === 'rage', 3);
+    windup();
+    p.run(0.25);
+    await snap('a blow coming in the rage');
+    p.run(0.25);
+    await snap('and landing');
+    windup();
+    p.run(0.45);
+    await snap('the next one');
+    windup();
+    p.run(0.45);
+    await snap('and the next');
+    p.until('spent', () => f.mood === 'spent', 20);
+    for (const at of [0.2, 0.45, 0.55, 0.65, 0.8, 1.2]) {
+      p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
+      await snap(`spent, ${at} s in`);
+    }
+    await write(`shape-${name}`, tiles, notes, 6);
+    p.close();
+  };
 
   const shots: Record<string, () => Promise<void>> = {
     async kinds() {
@@ -554,6 +621,58 @@ it('draws the first foes', async () => {
       p.close();
     },
 
+    async rageddozen() {
+      // The dozen in the open, all of them on the människa, and the two bärsärkar roused.
+      const [x0, y0] = [-70, -66];
+      const p = await open(x0, y0, 0);
+      const round = [
+        [-7, 7],
+        [0.5, 7],
+        [5, 6],
+        [-3.5, 6],
+        [8, 8],
+        [3, 9],
+      ];
+      startFoes(
+        dozenAsks().map((a, i) => ({ ...a, at: { x: x0 + round[i][0], y: y0 + round[i][1] } })),
+        p.foes,
+        p.wolves,
+      );
+      await p.dressed();
+      const both = p.foes.rules.all.filter((f) => f.kind.id === 'barsark');
+      const twins: ShapeTwin[] = [];
+      for (const f of both) twins.push(await p.shaped(f));
+      const view: View = {
+        eye: [x0 - 1, y0 - 9.5, 4.2],
+        at: [x0, y0 + 2.5, 1],
+        fov: 44,
+        shadow: 16,
+      };
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot(view));
+        const bears = twins.map((t) => `${(100 * t.blend).toFixed(0)}%`).join(' and ');
+        notes.push(
+          `${what}: ${p.foes.summary ?? ''}; bears ${bears}; rules ${p.foes.ms.toFixed(2)} ms, ` +
+            `figures ${p.foes.viewMs.toFixed(2)} ms, ${p.foes.triangles} triangles of foes`,
+        );
+      };
+      p.run(0.2);
+      await snap('placed');
+      for (const f of both) p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('a roar', () => both.some((f) => f.mood === 'rouse'), 8);
+      p.run(FOES.rage.turn + 0.1);
+      await snap('a roar, just after the turn');
+      p.until('both raging', () => both.every((f) => f.mood === 'rage'), 12);
+      p.run(0.6);
+      await snap('both raging');
+      p.run(2);
+      await snap('2 s later');
+      await write('dozen-raging', tiles, notes, 2);
+      p.close();
+    },
+
     async spots() {
       // The dozen where the page puts it: a tile a spot, from 16 m to its south.
       const s = ground.layout.spawn;
@@ -594,35 +713,72 @@ it('draws the first foes', async () => {
       p.close();
     },
 
-    async bite() {
+    async shape() {
+      // One fight, seen twice: a figure is posed and drawn for the eye that last saw it.
+      for (const name of ['near', 'far']) await shapes(name);
+    },
+
+    async shapefall() {
+      // Struck down in its rage: out of the shape as it falls.
       const p = await open(-78, -7, 0);
       p.foes.spawnAt('barsark', -78, 5, { count: 1 });
       await p.dressed();
       const f = p.foes.rules.all[0];
+      const view = p.foes.entries.get(f.id)!.view as FoeFigure;
+      await p.shaped(f);
+      p.until('the chase', () => f.state === 'chase', 6);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the rage', () => f.mood === 'rage', 9);
+      p.run(1.2);
+      const y = (p.at(f).y - 7) / 2;
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot({ eye: [-73, y - 1.2, 1.7], at: [-78, y, 1.0], fov: 44 }));
+        notes.push(`${what}: ${says(p, f)}`);
+      };
+      await snap('raging');
+      p.strike(f, 999);
+      for (const at of [0.15, 0.35, 0.5, 0.65, 0.8, 1.1, 1.6, 2, 2.4, 2.8, 3.2]) {
+        p.until(`${at} s after`, () => p.foes.rules.time - f.diedAt >= at - 1e-6 || view.done, 5);
+        await snap(`${at} s after the blow`);
+      }
+      await write('shape-fall', tiles, notes, 6);
+      p.close();
+    },
+
+    async rage() {
+      const p = await open(-78, -7, 0);
+      p.foes.spawnAt('barsark', -78, 5, { count: 1 });
+      await p.dressed();
+      const f = p.foes.rules.all[0];
+      await p.shaped(f);
       const view = side(-78, -7, 7.4, 2, 1.6);
       const tiles: Buffer[] = [];
       const near: Buffer[] = [];
       const notes: string[] = [];
-      // From the side, and near its face from before it, past the shield's edge.
+      // From the side, and near its face from before it, past the weapons.
       const snap = async (what: string) => {
         tiles.push(await p.shoot(view));
         const { x, y } = p.at(f);
-        near.push(await p.shoot({ eye: [x - 1.5, y - 1.7, 1.6], at: [x, y - 0.2, 1.3], fov: 30 }));
+        const k = f.capsule.height / 1.75;
+        const eye = [x - 1.5 * k, y - 1.7 * k, 1.6 * k] as const;
+        near.push(await p.shoot({ eye, at: [x, y - 0.2, 1.3 * k], fov: 32 }));
         notes.push(`${what}: ${says(p, f)}`);
       };
       p.until('the chase', () => f.state === 'chase', 6);
       p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 12);
       p.run(0.3);
       await snap('a blow coming, calm (the ring fills)');
-      // Under 60% of its health it bites its shield.
+      // Under 60% of its health it roars.
       p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
-      p.until('the bite', () => f.mood === 'bite', 6);
+      p.until('the roar', () => f.mood === 'rouse', 6);
       p.run(0.3);
-      await snap('the bite, 0.3 s in');
+      await snap('the roar, 0.3 s in: its breath');
       p.run(0.5);
-      await snap('the bite, 0.8 s in');
+      await snap('the roar, 0.8 s in');
       p.run(0.7);
-      await snap('the bite, 1.5 s in: the roar at its fullest');
+      await snap('the roar, 1.5 s in');
       p.until('the rage', () => f.mood === 'rage', 3);
       p.run(0.1);
       await snap('the rage, 0.1 s in');
@@ -636,8 +792,8 @@ it('draws the first foes', async () => {
       p.until('spent', () => f.mood === 'spent', 20);
       p.run(1);
       await snap('spent');
-      await write('barsark-bite', tiles, notes, 4);
-      await write('barsark-bite-near', near, notes, 4);
+      await write('barsark-rage', tiles, notes, 4);
+      await write('barsark-rage-near', near, notes, 4);
       p.close();
     },
 

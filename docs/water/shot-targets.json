@@ -1,0 +1,253 @@
+{
+  "shots": [
+    {
+      "id": "a1-mountain-stream",
+      "title": "River A: a mountain stream near the source",
+      "at": [20.6, -50.02],
+      "flow": true,
+      "heading": 180,
+      "distance": 300,
+      "height": 60,
+      "hours": 15.5,
+      "day": 180
+    },
+    {
+      "id": "a2-waterfall",
+      "title": "River A: the wide waterfall",
+      "at": [22.877, -49.551],
+      "flow": true,
+      "heading": 180,
+      "distance": 420,
+      "height": 40,
+      "day": 180,
+      "hours": 8
+    },
+    {
+      "id": "a3-gorge",
+      "title": "River A: the gorge",
+      "at": [24.36, -48.427],
+      "flow": false,
+      "heading": 2,
+      "distance": 900,
+      "height": 270,
+      "day": 180,
+      "hours": 12
+    },
+    {
+      "id": "a4-valley",
+      "title": "River A: the valley below the mountains",
+      "at": [28.6, -48.2],
+      "flow": true,
+      "heading": 0,
+      "distance": 1500,
+      "height": 420,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "a5-meanders",
+      "title": "River A: lowland meanders",
+      "at": [31.38, -48.11],
+      "flow": true,
+      "heading": 0,
+      "distance": 3200,
+      "height": 1300,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "a6-delta",
+      "title": "River A: the bird's-foot delta",
+      "at": [33.8, -45.95],
+      "flow": false,
+      "heading": 20,
+      "distance": 6500,
+      "height": 2800,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "b1-mountain-stream",
+      "title": "River B: the headwater stream",
+      "at": [22.75, -76.71],
+      "flow": true,
+      "heading": 180,
+      "distance": 350,
+      "height": 70,
+      "day": 180,
+      "hours": 16.5
+    },
+    {
+      "id": "b2-waterfall",
+      "title": "River B: a waterfall of the gorge",
+      "at": [22.915, -76.697],
+      "flow": true,
+      "heading": 180,
+      "distance": 260,
+      "height": 30,
+      "day": 180,
+      "hours": 16.5
+    },
+    {
+      "id": "b3-gravel-reach",
+      "title": "River B: the braided reach at the mountain front",
+      "at": [24.2, -78.62],
+      "flow": true,
+      "heading": 0,
+      "distance": 1300,
+      "height": 420,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "b4-meanders",
+      "title": "River B: meanders between bluffs",
+      "at": [28.071, -77.809],
+      "flow": true,
+      "heading": 0,
+      "distance": 4200,
+      "height": 1700,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "b5-delta",
+      "title": "River B: the tidal delta",
+      "at": [33.78, -79.44],
+      "flow": true,
+      "heading": 0,
+      "distance": 5500,
+      "height": 2800,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "c1-outwash",
+      "title": "River C: glacial outwash",
+      "at": [-50.72, -179.1],
+      "flow": true,
+      "heading": 0,
+      "distance": 1500,
+      "height": 480,
+      "day": 10,
+      "hours": 15
+    },
+    {
+      "id": "c2-tallest-fall",
+      "title": "The tallest waterfall: 144 m from a hanging valley",
+      "at": [-52.3795, -176.2104],
+      "flow": true,
+      "heading": 180,
+      "distance": 460,
+      "height": 20,
+      "day": 10,
+      "hours": 11
+    },
+    {
+      "id": "c3-estuary",
+      "title": "River C: the estuary",
+      "at": [-47.959, 178.401],
+      "flow": true,
+      "heading": 0,
+      "distance": 5000,
+      "height": 1900,
+      "day": 10,
+      "hours": 15
+    },
+    {
+      "id": "d1-braided",
+      "title": "A braided river on a gravel plain",
+      "at": [-62.663, -138.938],
+      "flow": true,
+      "heading": 0,
+      "distance": 2200,
+      "height": 900,
+      "day": 10,
+      "hours": 15
+    },
+    {
+      "id": "d2-lakes",
+      "title": "A lake district",
+      "at": [-51.6, 175.75],
+      "heading": 20,
+      "distance": 7000,
+      "height": 3800,
+      "day": 10,
+      "hours": 15
+    },
+    {
+      "id": "d3-wash",
+      "title": "A desert wash",
+      "at": [-22.096, 109.424],
+      "flow": true,
+      "heading": 0,
+      "distance": 700,
+      "height": 220,
+      "day": 10,
+      "hours": 16
+    },
+    {
+      "id": "d4-wetland",
+      "title": "A river of many channels in a wetland",
+      "at": [8.812, 71.723],
+      "flow": true,
+      "heading": 0,
+      "distance": 3600,
+      "height": 1500,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "e1-crater-lake",
+      "title": "A crater lake",
+      "at": [19.804, -34.632],
+      "heading": 30,
+      "distance": 560,
+      "height": 330,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "e2-old-pools",
+      "title": "Volcanic ponds: gone from this ground",
+      "at": [51.932, 114.16],
+      "heading": 0,
+      "distance": 1000,
+      "height": 420,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "e4-beaver-ponds",
+      "title": "Beaver ponds on a stream",
+      "at": [41.6718, 105.602],
+      "flow": false,
+      "heading": 215,
+      "distance": 330,
+      "height": 95,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "e3-landslide-lake",
+      "title": "A lake behind a landslide",
+      "at": [24.014, -59.902],
+      "flow": true,
+      "heading": 180,
+      "distance": 700,
+      "height": 260,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "e5-hot-springs",
+      "title": "A hot-spring field on volcanic ground",
+      "at": [44.6928, 126.8154],
+      "heading": 300,
+      "distance": 560,
+      "height": 230,
+      "day": 180,
+      "hours": 15
+    }
+  ]
+}

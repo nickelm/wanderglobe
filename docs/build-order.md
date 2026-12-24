@@ -2918,6 +2918,57 @@ So the ground's shader could not compile on the phone, which agrees with what Ni
 
 **Merged for the test, not signed off** (2026-12-23, Niklas: "Please merge and push so I can try. You are correct that I see no ground, just sky (ground is all black at the moment before you pushed)."). That the ground was missing agrees with the finding.
 
+**The third test on the phone** (2026-12-24, iPhone 18 Pro in Chrome, 5b10922): "I started seeing the water and world surface, and then a white flash". The start screen said: 26 frames, 571 MiB of graphics memory (at most 578), and no error. So the shader fix holds, and the page still ended.
+
+**Finding.** A page that ends without an error and without losing the graphics device was most likely ended by the browser for its memory. That is an inference; the phone gives no reason. The walk was measured in Safari's script engine with the real kernels, seed 1983 and its roads, the device profile, without the map and the shell:
+
+| MiB                                               | Before | After |
+| ------------------------------------------------- | ------ | ----- |
+| Typed arrays alive once the scene is built        | 859    | 697   |
+| Typed arrays alive after the walk's frames        | 945    | 750   |
+| Handed over to upload the ground's painted layers | 182    | 16    |
+
+**The savings.** Nothing drawn changes: a walled city from its road and a walled town at dusk differ in no pixel.
+
+- **The road tables.** The roads, the banks' exposure, the openings and the paths are four tables, each beginning with a copy of the one before. The last one is uploaded; the others now read its memory (`shareTables`), as does the world's own exposure block.
+- **Texels kept after upload.** The painted ground and the trees' impostor atlas let go of theirs (`dropAfterUpload`).
+- **Whole arrays per layer.** three passes the whole array for each layer it writes, and WebKit is understood to copy all it is given. On WebKit each write now passes its own part (`trimUploads`).
+- **Tiles read back.** A batch was copied three times on its way from the graphics memory; it is unpacked where it is mapped.
+- **The map.** Its frame target (39 MiB at 1.5 pixels per CSS pixel) stayed through the first walk, on every machine; the first walk frees it now. A device also drops the map's relief tiles on entering the walk and loads them again when the map opens.
+
+The heap's highest point in the walk's first frames fell from 1,877 to 1,656 MiB. The figures are from before the water stage (WP-2.162), which came to `main` the same day and keeps about 200 MB in the page by its own count. The next test on the phone therefore starts with `?water=0`; a walk that holds there and resets without it names the plan.
+
+**What the next reset would say.** The start screen's sentence now also gives the seconds since the walk began, how many frames the graphics process finished, how many pipelines were asked for and the last one's name.
+
+**Merged for the test, not signed off** (2026-12-24, Niklas: "Please merge because now it is crashing earlier.").
+
+**The fourth test on the phone** (2026-12-24, `main` with the water stage and without the savings above): "The last visit ended without closing just now, while it was laying the roads (world 1983), with 56 MiB of graphics memory in use (at most 110)." The world was being generated again for `GENERATOR_VERSION` 39, now with the water's plan in the page. The savings above are for the walk and do not reach this step.
+
+**What grew.** The water's small streams are built where a tile asks for them, and the page kept each one from then on. The roads read data tiles over most of the land, so the build walked toward holding all 164,762 of them: 6.3 million segments of 224 bytes, 1.4 GB, with the whole pool copied each time it outgrew its room. The desktop paid the same. The cause on the phone is inferred from this measurement; the phone gives no reason for a reset.
+
+**The fix.** Between two batches of tiles the build lets the streams go once more than 65,536 of their segments are held (`WaterIndex.trimStreams`), and it lets them all go before the edits are made and again after the tunnel seams, when the pool also gives back its spare room. A stream asked for again is built again with the same values, at about 5 ms a data tile. Lists that keep segments' numbers watch the source's `era` (the edits' section lists, the river query). The water's records per level are gathered in blocks of single floats instead of a list of doubles.
+
+| Safari's script engine, seed 1983                   | Before    | After                        |
+| --------------------------------------------------- | --------- | ---------------------------- |
+| Heap's highest point, the first 110 of 846 roads    | 1,004 MiB | 826 MiB                      |
+| Streams' segments held after them                   | 453,000   | at most 65,536 and one batch |
+| Heap once the walk's scene is built, device profile | 1,347 MiB | 1,037 MiB                    |
+| The same without the water plan                     | 793 MiB   | 793 MiB                      |
+
+In the first row "before" still climbs with every road, and "after" levels out as the stage's tile caches fill. The heap is that of one process here; on the phone the workers' come on top. The 110 roads, and in another run 16 roads and 16 paths, have the same bytes with and without the trimming.
+
+**What the next reset would say.** A step with a progress bar now also tells how far it got, in twentieths: "while it was laying the roads (35% done)".
+
+**The roads fix merged for the test, not signed off** (2026-12-24, Niklas: "Yes, merge the roads fix to main and push").
+
+**The fifth test on the phone** (2026-12-24, `main` before the roads fix was deployed): "I saw a lot but it crashed", "while you were walking, after 58 frames in 11 s, 55 of them finished, 39 pipelines, the last "MeshBasicNodeMaterial" (world 1983), with 526 MiB of graphics memory in use (at most 543)." The roads were laid, the walk drew for 11 s, and the graphics process kept up to the end, so the page's own memory stays the suspect. That build held the streams of the terraces' tiles, and in a visit that laid the roads theirs too: at least 310 MiB more in the walk than the build deployed since. In the bench the heap grows from 1,037 to 1,157 MiB over the walk's first 30 frames as towns, ground and grass arrive. The forest's texture bake makes it jump to 2.4 GiB there, which the app does not see: it bakes in a worker, whose own heap peaks at 23 MiB (the painted ground's at 61).
+
+**The sixth test on the phone** (2026-12-24, build 72f5e0d, with the roads fix and the water plan): the walk works. Niklas: "It's amazing. Now works with good fps without having to turn off anything! Did not disable water." His screenshot shows 42.6 ms a frame on average, 102 ms at most, 23 frames a second, at 1.5 pixels per CSS pixel. How long a walk holds is not known yet, nor whether a world made anew on the phone now gets through its roads in one visit.
+
+**Still open here.** The plan keeps about 245 MiB in the walk that a world without water does not (`?water=0`); the largest parts are the segments' two records (99 MiB), the streams' and the fields' global maps (62 MiB) and the bare ground (25 MiB). While the player travels the streams still accumulate, about 1 MiB per data tile of 12 km: nothing for a walk, and up to the 1.4 GB above for a flight round the world. Letting them go there needs the renderer's kept edit functions to watch `era` too.
+
+**Signed off** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."); its open questions hold as D-1041 to D-1043. Owed: a long walk, a world made anew on the phone, the start screen's and the creator's fit, and the Galaxy Tab.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
@@ -3197,9 +3248,21 @@ Nornir, ahead of WP-2.132 (D-1014), on WP-2.120's handover. Its open questions w
 
 ### WP-2.161 The first Norse monsters: bärsärk, draug, jättevarg and bjära, and the rövare
 
-Nornir, after WP-2.163 and ahead of WP-2.132 (D-1014; first ordered after it), on WP-2.126's combat and WP-2.127's packs (P-054, D-916). With them, since 2026-12-24, the first foes of the peoples: a _rövare_, one who robs on the roads, of any of the five peoples, a character in generated gear (D-1013); tribes and factions are later phases' (D-1015). Four foes that with the varg carry a first zone from village to ruin. The bärsärk and the draug are characters on the present rig with the present gear: the bärsärk bites its shield and rages, a state the player sees coming; the draug is strong and slow, walks at night and in ruins, and fades when it falls. The jättevarg is the wolf made larger, with a coat and numbers of its own, one above a pack. The bjära is a small model of our own, a hare or ball of yarn that flees more than it fights and falls apart into yarn. Each gets a record of its kind: its name with gender and four forms, its lands, its role and what a player can learn about it. Laying a draug to rest by burial or law waits for the quests (phase 6). No gore.
+Nornir, after WP-2.163 and ahead of WP-2.132 (D-1014; first ordered after it), on WP-2.126's combat and WP-2.127's packs (P-054, D-916). With them, since 2026-12-24, the first foes of the peoples: a _rövare_, one who robs on the roads, of any of the five peoples, a character in generated gear (D-1013); tribes and factions are later phases' (D-1015). Four foes that with the varg carry a first zone from village to ruin. The bärsärk and the draug are characters on the present rig with the present gear: the bärsärk roars and rages, a state the player sees coming (first with a bite on its shield, dropped the same day, D-1028); the draug is strong and slow, walks at night and in ruins, and fades when it falls. The jättevarg is the wolf made larger, with a coat and numbers of its own, one above a pack. The bjära is a small model of our own, a hare or ball of yarn that flees more than it fights and falls apart into yarn. Each gets a record of its kind: its name with gender and four forms, its lands, its role and what a player can learn about it. Laying a draug to rest by burial or law waits for the quests (phase 6). No gore.
 
 **Done when:** each of the four, and the rövare of all five peoples, fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
+
+### WP-2.164 Fighting with two weapons
+
+Nornir, after WP-2.161 (D-1028; Niklas, 2026-12-24). A weapon set `dual` made in the tools from the present clips and their mirror images: the stance, three blows (right, left, both), the crossed guard, drawing and sheathing both, on every people's rig, the troll's among them; the state machine, the figure and the trails follow the hand that strikes. The bärsärk bears two one-handed weapons; its shield bite goes, clip and rule, and a roar tells its rage ahead. _Files:_ `apps/nornir/tools/characters/authored*.ts`, `apps/nornir/src/game/animation/`, `src/game/foes/`, `src/app/character/figure.ts`, `src/app/proving/foeFigure.ts`.
+
+**Done when:** the player with two one-handed weapons of any type strikes with both hands in turn; the held check keeps its bounds for both weapons and neither goes through the other; films of the set on each people; tests; `npm run check` passes.
+
+### WP-2.165 The bear shape
+
+Nornir, after WP-2.164 (P-056, D-1028). A bear on two legs, modeled in code as signed-distance forms on the present rig as the troll was, with fur on a texture set of its own that later shapes share; it plays every clip of the peoples, two weapons in its hands. The bärsärk takes the shape as it roars and loses it when it is spent; the change is a short swirl of dust and fur, with nothing torn. _Files:_ `apps/nornir/tools/characters/` (a module beside `troll/`), `src/app/character/`, `src/app/proving/foeFigure.ts`, `src/game/foes/berserk.ts`.
+
+**Done when:** the shape reads as a bear at 30 m by its outline; the change takes no longer than the roar and hitches no frame in the bench; nobody downloads it who meets no bärsärk; frames and films beside a människa; tests; `npm run check` passes.
 
 ## Phase 2 polish — later
 

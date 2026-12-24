@@ -95,6 +95,8 @@ class Context {
   readonly palette;
   readonly outline: number[];
   private readonly rivers = new SpatialHash<[number, number, number, number, number]>(100);
+  /** The small streams' pieces, for the buildings that would stand in one. */
+  private readonly brooks = new SpatialHash<[number, number, number, number, number]>(50);
   readonly streets: Street[] = [];
   readonly blocks: Block[] = [];
   readonly parcels: Parcel[] = [];
@@ -131,18 +133,22 @@ class Context {
       water: new LineSet([...input.rivers, ...input.coasts], 250),
       arterials: new LineSet(input.arterials, 250),
     };
-    for (const rv of input.rivers) {
-      const p = rv.points;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        this.rivers.addBox(
-          Math.min(p[i]!, p[i + 2]!) - rv.halfWidth,
-          Math.min(p[i + 1]!, p[i + 3]!) - rv.halfWidth,
-          Math.max(p[i]!, p[i + 2]!) + rv.halfWidth,
-          Math.max(p[i + 1]!, p[i + 3]!) + rv.halfWidth,
-          [p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, rv.halfWidth],
-        );
+    for (const [lines, hash] of [
+      [input.rivers, this.rivers],
+      [input.brooks ?? [], this.brooks],
+    ] as const)
+      for (const rv of lines) {
+        const p = rv.points;
+        for (let i = 0; i + 3 < p.length; i += 2) {
+          hash.addBox(
+            Math.min(p[i]!, p[i + 2]!) - rv.halfWidth,
+            Math.min(p[i + 1]!, p[i + 3]!) - rv.halfWidth,
+            Math.max(p[i]!, p[i + 2]!) + rv.halfWidth,
+            Math.max(p[i + 1]!, p[i + 3]!) + rv.halfWidth,
+            [p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, rv.halfWidth],
+          );
+        }
       }
-    }
   }
 
   stream(name: string): Rng {
@@ -177,6 +183,25 @@ class Context {
     return Math.hypot(gx, gy);
   }
 
+  /** Whether a small stream runs through a building's box, or within a meter of it. */
+  private inBrook(b: B): boolean {
+    const cos = Math.cos(b.angle);
+    const sin = Math.sin(b.angle);
+    const reach = Math.hypot(b.halfLength, b.halfWidth) + 1;
+    return this.brooks.near(b.x, b.y, reach, ([ax, ay, bx, by, hw]) => {
+      // Along the piece by the meter or two, in the box's own frame.
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 2));
+      for (let i = 0; i <= n; i++) {
+        const x = ax + ((bx - ax) * i) / n - b.x;
+        const y = ay + ((by - ay) * i) / n - b.y;
+        const u = Math.abs(x * cos + y * sin) - b.halfLength;
+        const v = Math.abs(y * cos - x * sin) - b.halfWidth;
+        if (Math.hypot(Math.max(0, u), Math.max(0, v)) < hw + 1) return true;
+      }
+      return false;
+    });
+  }
+
   /** Distance (m) to the nearest line of a set, up to 2 km (else 2 km). */
   distTo(set: LineSet, x: number, y: number): number {
     return Math.min(2000, set.nearest(x, y, 2000).d);
@@ -201,7 +226,7 @@ class Context {
     // Terrain fit: no building over water, none on ground steeper than 45%.
     const c = boxCorners(b.x, b.y, b.angle, b.halfLength, b.halfWidth);
     for (let i = 0; i < 4; i++) if (this.water(c[i * 2]!, c[i * 2 + 1]!, 1)) return -1;
-    if (this.slope(b.x, b.y) > 0.45) return -1;
+    if (this.slope(b.x, b.y) > 0.45 || this.inBrook(b)) return -1;
     // Nothing stands on the wall or against it (WP-2.39).
     if (this.wallIndex && !this.wallIndex.clear(b.x, b.y, b.angle, b.halfLength, b.halfWidth)) {
       this.wallDropped++;

@@ -69,6 +69,7 @@ const GRAPH_FIELDS = [
   'nodeDistance',
   'saltFlats',
   'wonders',
+  'water',
 ] as const;
 
 /** The frozen graph, as the fixtures read it: a rename or removal fails compilation. */
@@ -92,28 +93,31 @@ type FrozenInput = Pick<
   | 'lithology'
 >;
 
-/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time). */
-const PINNED_VERSION = 38;
+/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below). */
+const PINNED_VERSION = 39;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
- * by a commit that names Niklas's approval (P-046, D-601).
+ * by a commit that names Niklas's approval (P-046, D-601). The graph's were
+ * retaken 2026-12-24 with his approval of D-1003 ("Yes. Please use this and merge
+ * to main with a generator version bump."): the graph gained the `water` field,
+ * empty from the coarse pass, and without it gives the digests of before.
  */
 const DIGESTS: Record<(typeof SEEDS)[number], { fields: string; graph: string; heights: string }> =
   {
     1983: {
       fields: 'f88d91fc1add249c99c00ec914db0a4a6f817129d1e680e1ba8bdc2aad91a07a',
-      graph: '61352bfc33f645ccb1257045d330cfcd3e36c44ba8cddfc553050e39793e984b',
+      graph: '8f876c1cec2bf8747869949379b548cb5e9e688ecf4cc30b6b8f808769f23ce5',
       heights: 'fa12fd25f2f76dac5f0344f8ff97598a4cdd98829f6c4ab9b647e6b4841109aa',
     },
     4: {
       fields: 'e0052ccb87ff047546fb937eb603964ce1d037c26b081b23bbd28c3146164406',
-      graph: 'c9035f2a3121f69c0dade667ede841cced45ae9591a0c613be87fda8a66f7e45',
+      graph: 'e56a936d2018bfcd9f6a644c11806abe25d1ef33abf77bf6b1fe25e5ce288b4f',
       heights: 'f1f64043b39d3d48bcdd478806c1d4b7f3898530e5e897ecac26f4624510a73a',
     },
     7: {
       fields: '31278284b0c307b24b99f009cc988ac9145a436b41f2c5cbd685cf99d0a016c8',
-      graph: '68bb7b3e094090351a6ae318abae9acf23b2e343667a4e61304524ab19dc5255',
+      graph: '96f5d17a17fb44c4c7b39cc5f66757d5603c0ca2f24114d1890ae5363250abf7',
       heights: '5565ff22eb62b35defdcbb762773b62e5e30755ae5599457748c784aac8653e5',
     },
   };

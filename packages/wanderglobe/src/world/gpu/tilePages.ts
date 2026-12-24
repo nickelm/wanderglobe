@@ -201,6 +201,12 @@ fn depth(x: i32, y: i32) -> f32 {
   let l = lake(x, y);
   return select(-LAKE_DRY, l - raw(x, y), l > NO_LAKE * 0.5);
 }
+// The same under the level \`own\` where no level is known: a step to -LAKE_DRY there would read
+// as a steep shore a few meters off (buildTileMesh's \`under\`).
+fn depthBy(own: f32, x: i32, y: i32) -> f32 {
+  let l = lake(x, y);
+  return select(own, l, l > NO_LAKE * 0.5) - raw(x, y);
+}
 fn density(m: u32) -> f32 { return f32(m >> 24u) * INV_255; }
 fn vertexDir(i: i32, j: i32) -> vec3f {
   let n = TEXELS << u32(job.level);
@@ -246,8 +252,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var shore = clamp(-h / max(length(vec2f(rU, rV)), 1e-6), -SHORE_CLAMP, SHORE_CLAMP);
   let level = lake(sx, sy);
   if (level > NO_LAKE * 0.5) {
-    let lU = (depth(sx + 1, sy) - depth(sx - 1, sy)) / (2.0 * du);
-    let lV = (depth(sx, sy + 1) - depth(sx, sy - 1)) / (2.0 * dv);
+    let lU = (depthBy(level, sx + 1, sy) - depthBy(level, sx - 1, sy)) / (2.0 * du);
+    let lV = (depthBy(level, sx, sy + 1) - depthBy(level, sx, sy - 1)) / (2.0 * dv);
     let toLake = depth(sx, sy) / max(length(vec2f(lU, lV)), 1e-6);
     // Only near an actual shore: dry ground within two samples.
     var shoreNear = false;

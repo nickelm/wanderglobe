@@ -4,7 +4,7 @@
  */
 import type { GalleryAddress } from './address';
 import { SPEEDS } from './address';
-import { FRAME_CHOICES, outfitChoices, weaponChoices, words } from './cast';
+import { FRAME_CHOICES, outfitChoices, shapeChoices, weaponChoices, words } from './cast';
 import { PEOPLES } from '../../../game/character/peoples';
 import type { ViewGroup } from './views';
 import { GROUNDS } from './yard';
@@ -119,6 +119,12 @@ export class GalleryPanel {
       FRAME_CHOICES.map((f) => [f, words(f)] as const),
       (a) => a.frame,
       (v) => ({ frame: FRAME_CHOICES.find((f) => f === v) ?? null }),
+    );
+    pick(
+      'Shape',
+      shapeChoices().map((c) => [c.id, c.name] as const),
+      (a) => a.shape,
+      (shape) => ({ shape }),
     );
     pick(
       'Build',

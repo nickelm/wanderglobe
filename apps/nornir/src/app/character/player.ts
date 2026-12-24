@@ -39,6 +39,7 @@ import type {
   DrawnPose,
 } from '../../game/animation';
 import type { PlayerCharacter } from '../../game/character/player';
+import type { FigureShape } from '../../game/character/shapes';
 import { loadCharacterAssets } from './assets';
 import type { CharacterAssets } from './assets';
 import { currentCharacter, onCharacterChange } from './current';
@@ -84,6 +85,8 @@ export interface PlayerOptions {
   standIn?: Object3D | null;
   /** The character drawn; the page's current one (`current.ts`) where left out, changes included. */
   character?: PlayerCharacter;
+  /** A shape it is drawn in (`shapes.ts`), for a look: the body it moves as stays the person's. */
+  shape?: FigureShape | null;
   load?: () => Promise<CharacterAssets>;
 }
 
@@ -224,7 +227,10 @@ export class PlayerFigure {
     if (this.gone) return;
     this.assets = assets;
     const surface = (this.surface ??= this.host.surface(assets));
-    const figure = (this.coming = new CharacterFigure(assets, surface, this.character));
+    const figure = (this.coming = new CharacterFigure(assets, surface, {
+      ...this.character,
+      shape: this.options.shape ?? null,
+    }));
     try {
       // Not in the scene before its mesh is there: the stand-in goes when it comes.
       await figure.ready;

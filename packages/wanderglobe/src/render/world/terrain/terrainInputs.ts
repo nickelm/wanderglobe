@@ -14,7 +14,12 @@
  * position (object space, which for the shared grid is camera-relative) and writes the
  * varying the fragment stage reads (`wrapped`).
  */
-import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
+import {
+  InterpolationSamplingMode,
+  InterpolationSamplingType,
+  Vector3,
+  Vector4,
+} from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
@@ -119,6 +124,8 @@ export interface TerrainInputs {
   wrapped: V3;
   riverStart: F;
   riverCount: F;
+  /** The spacing (m) of a tile's vertices where they may carry a river's channel, else 0. */
+  riverSpacing: F;
   roadStart: F;
   roadCount: F;
   /** The tile's path list (WP-2.6): the marks' own tables, beside the roads'. */
@@ -210,6 +217,7 @@ export function meshInputs(prefix: string): TerrainInputs {
     wrapped: wrapOrigin.add(local) as V3,
     riverStart: objectUniform('riverStart') as F,
     riverCount: objectUniform('riverCount') as F,
+    riverSpacing: objectUniform('riverSpacing') as F,
     roadStart: objectUniform('roadStart') as F,
     roadCount: objectUniform('roadCount') as F,
     pathStart: objectUniform('pathStart') as F,
@@ -398,7 +406,8 @@ export function cutInputs(
   ) as V4;
   const rangesA = flat(ranges, 'RangesA');
   const rangesB = flat(ranges2, 'RangesB');
-  // The paths' list (WP-2.6) rides a third flat vec4; its zw stays spare.
+  // The paths' list (WP-2.6) rides a third flat vec4, with the vertices' spacing for the
+  // planned rivers; its w stays spare.
   const rangesC = flat(ranges3, 'RangesC');
   // The strata word (CUT_STRATA; WP-2.74): s as a signed fixed point in 23 bits, the code above.
   const strataWord = (v: I) => word(v, CUT_STRATA);
@@ -519,7 +528,13 @@ export function cutInputs(
       return mix(parent, ownGround.add(own.dir.mul(ownLift)), morphAt) as V3;
     },
     up,
-    surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`) as V4,
+    // Sampled inside the triangle: a pixel's center can lie outside it under MSAA, and from "no
+    // lake" at one vertex to a level just under the ground at the next, a step past the edge
+    // reads as water.
+    surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`).setInterpolation(
+      InterpolationSamplingType.PERSPECTIVE,
+      InterpolationSamplingMode.CENTROID,
+    ) as unknown as V4,
     canopyEdge: slopeEdge.w as F,
     slope: slopeEdge.xyz as V3,
     normal: normalFan.xyz as V3,
@@ -536,6 +551,7 @@ export function cutInputs(
     // Two flat vec4s, not eight scalars: a pipeline has 16 locations between its stages.
     riverStart: rangesA.x as F,
     riverCount: rangesA.y as F,
+    riverSpacing: rangesC.z as F,
     roadStart: rangesA.z as F,
     roadCount: rangesA.w as F,
     pathStart: rangesC.x as F,

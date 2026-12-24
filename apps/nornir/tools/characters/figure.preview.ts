@@ -6,6 +6,7 @@
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain and skins or faces at
  * .noon, .dusk or .night for some of them (all by default); heads, heads.back, heads.far and eyes
  * are the ones to look at after a change to the textures of hair, brows and eyes;
+ * bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a shape's (`figureShapes.ts`);
  * W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the surfaces at that
  * size; OUT another folder.
  */
@@ -16,9 +17,10 @@ import { CharacterFigure } from '../../src/app/character/figure';
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { FACE_SHAPES } from '../../src/game/character/face';
 import { PEOPLES } from '../../src/game/character/peoples';
-import type { GroundProbe } from '../../src/game/animation';
+import type { DriveEvent, GroundProbe } from '../../src/game/animation';
 import { cast, openAssets, openStage, plainHost, worldHost } from './figureStage';
 import type { Cast, Host, View } from './figureStage';
+import { SHAPE_SHOTS } from './figureShapes';
 
 const env = process.env;
 const OUT = env.OUT ?? join(import.meta.dirname, '../out/figures');
@@ -170,10 +172,25 @@ const RUN: Cast[] = (['cloth', 'leather', 'mail', 'plate'] as const).flatMap((we
   })),
 );
 
-interface Shot {
+/** What one of a shot does besides standing there. */
+export interface Doing {
+  /** Where it faces (degrees), in place of the shot's. */
+  facing?: number;
+  /** How fast it goes (m/s). */
+  speed?: number;
+  /** What it is told once it stands, and the seconds until the picture. */
+  told?: readonly DriveEvent[];
+  after?: number;
+  /** From how far its level of detail is picked (m). */
+  away?: number;
+}
+
+export interface Shot {
   host: 'world' | 'plain';
   cast: Cast[];
   view: View;
+  /** Of each of the cast, where it differs. */
+  doing?: readonly Doing[];
   facing?: number;
   /** Where the row stands. */
   north?: number;
@@ -263,6 +280,7 @@ const SHOTS: Record<string, Shot> = {
     speed: 1.5,
   },
   ...PAINTED_SHOTS,
+  ...SHAPE_SHOTS,
   ...headShots('noon', NOON),
   ...headShots('dusk', [3, 235]),
   ...headShots('night', [-18, 215]),
@@ -303,7 +321,11 @@ it('draws the figures', async () => {
     for (const name of shots) {
       const shot = SHOTS[name];
       const figures = shot.cast.map((c, i) => {
-        const f = new CharacterFigure(assets, host.surface, { ...cast(assets, c, i), stagger: i });
+        const f = new CharacterFigure(assets, host.surface, {
+          ...cast(assets, c, i),
+          stagger: i,
+          shape: c.shape ?? null,
+        });
         if (f.equipment.drawn) f.drive.stance = 'combat';
         return f;
       });
@@ -312,8 +334,9 @@ it('draws the figures', async () => {
       figures.forEach((f, i) => {
         const east = row(figures.length, i, shot.step);
         const north = shot.north ?? 0;
-        host.stand(f, east, north, shot.facing ?? 180 + (i % 3) * 12 - 12);
-        const distance = Math.hypot(east - ex, north - ez);
+        const does = shot.doing?.[i] ?? {};
+        host.stand(f, east, north, does.facing ?? shot.facing ?? 180 + (i % 3) * 12 - 12);
+        const distance = does.away ?? Math.hypot(east - ex, north - ez);
         // A second and a half in, past the first blends.
         if (shot.effects) [f.dissolve, f.flash] = i < 3 ? [0.25 + 0.25 * i, 0] : [0, (i - 2) / 2];
         if (shot.speed !== undefined) {
@@ -322,6 +345,13 @@ it('draws the figures', async () => {
         }
         for (let k = 0; k < 45 + (shot.speed === undefined ? 0 : (i % 3) * 5); k++)
           f.update(1 / 30, { distance, visible: true });
+        if (does.speed !== undefined) {
+          f.drive.velocity.forward = does.speed;
+          for (let k = 0; k < 40; k++) f.update(1 / 30, { distance, visible: true });
+        }
+        if (does.told) f.drive.events.push(...does.told);
+        for (let k = 0; k < (does.after ?? 0) * 60; k++)
+          f.update(1 / 60, { distance, visible: true });
       });
       const t0 = performance.now();
       await host.draw(shot.view, first ? 3 : 2);

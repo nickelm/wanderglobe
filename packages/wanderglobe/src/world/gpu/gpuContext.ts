@@ -146,7 +146,20 @@ export class GpuContext {
   private fence: GPUBuffer | null = null;
 
   /** Flushes, then copies `byteLength` bytes of `buffer` back to the CPU. */
-  async read(buffer: GPUBuffer, byteLength = buffer.size, offset = 0): Promise<ArrayBuffer> {
+  read(buffer: GPUBuffer, byteLength = buffer.size, offset = 0): Promise<ArrayBuffer> {
+    return this.readWith(buffer, byteLength, offset, (mapped) => mapped.slice(0, byteLength));
+  }
+
+  /**
+   * As `read`, but `take` reads the mapped memory itself, which is gone once it returns: for
+   * large readbacks that are unpacked at once, without a copy in between.
+   */
+  async readWith<T>(
+    buffer: GPUBuffer,
+    byteLength: number,
+    offset: number,
+    take: (mapped: ArrayBuffer) => T,
+  ): Promise<T> {
     const size = Math.ceil(byteLength / 4) * 4;
     const staging = this.device.createBuffer({
       size,
@@ -155,10 +168,12 @@ export class GpuContext {
     this.copy(buffer, staging, size, offset, 0);
     this.flush();
     await staging.mapAsync(GPUMapMode.READ);
-    const out = staging.getMappedRange().slice(0, byteLength);
-    staging.unmap();
-    staging.destroy();
-    return out;
+    try {
+      return take(staging.getMappedRange());
+    } finally {
+      staging.unmap();
+      staging.destroy();
+    }
   }
 }
 

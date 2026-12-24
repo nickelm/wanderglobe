@@ -329,7 +329,9 @@ export interface ChannelHit {
  * The channels' check: along every carved river segment an edit reaches (by the tile of level
  * `level` of its middle: 8 for the tools, a finer one for the build's quick check, WP-2.99), every
  * `step` m on the centerline and at half the protected zone to either side, the final height
- * against the base where the protection holds fully. A raise over `bound` m is a violation.
+ * against the base with the water plan's own channel in it, where the protection holds fully. A
+ * raise over `bound` m is a violation. The plan's channels are no edits that reach a tile here:
+ * they reach every river of the world.
  */
 export function channelRaises(
   edits: TerrainEdits,
@@ -361,7 +363,7 @@ export function channelRaises(
     const t = tileForDirection(m, level);
     const key = tileKeyString(t);
     let near = reaches.get(key);
-    if (near === undefined) reaches.set(key, (near = edits.tileLists(t) !== null));
+    if (near === undefined) reaches.set(key, (near = edits.tileLists(t, false) !== null));
     if (!near) continue;
     const len = a.distanceTo(b) * R;
     const n = Math.max(1, Math.ceil(len / step));
@@ -379,7 +381,7 @@ export function channelRaises(
         const h = base(d);
         if (h <= 0) continue;
         checked++;
-        const raise = edits.apply(d, h) - h;
+        const raise = edits.apply(d, h) - edits.carved(d, h);
         if (raise > bound) {
           violations++;
           worst = Math.max(worst, raise);

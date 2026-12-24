@@ -358,10 +358,10 @@ describe('the proving ground’s foes: the host', () => {
     expect(p.foes.moodOf('nobody')).toBeNull();
     p.until('the chase', () => f.state === 'chase', 8);
     p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
-    p.until('the bite', () => f.mood === 'bite', 6);
-    expect(p.foes.moodOf(f.id)).toBe('bites its shield');
-    expect(p.foes.summary).toBe('1: 1 bite');
-    // The ring of something coming is up through the bite.
+    p.until('the roar', () => f.mood === 'rouse', 6);
+    expect(p.foes.moodOf(f.id)).toBe('roars');
+    expect(p.foes.summary).toBe('1: 1 rouse');
+    // The ring of something coming is up through the roar.
     const ring = p.foes.entries.get(f.id)!.ring;
     p.run(0.5);
     expect(ring.visible).toBe(true);
@@ -506,7 +506,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     expect(fallenFade(9, 3)).toBe(1);
   });
 
-  it('a stand-in: the bite passes into the roar just before the rage, the fall fades it', () => {
+  it('a stand-in: it roars as its rage is told, and the fall fades it', () => {
     const p = page();
     const road = PROVING_FOE_SPOTS.road;
     p.stand(road.x, road.y - 10);
@@ -516,22 +516,14 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     expect(view.figure).toBeNull();
     expect(view.standIn.visible).toBe(true);
 
-    view.tell({ type: 'telegraph', id: f.id, what: 'bite', duration: 1.5 } as never);
+    view.tell({ type: 'telegraph', id: f.id, what: 'rouse', duration: 1.6 } as never);
     const cues = () => view.actor.events.splice(0);
-    expect(cues()).toEqual([{ type: 'frenzy', phase: 'bite' }]);
-    // A rage that comes before the roar was heard brings it along.
-    view.tell({ type: 'mood', id: f.id, mood: 'rage', from: 'bite' } as never);
     expect(cues()).toEqual([{ type: 'frenzy', phase: 'roar' }]);
+    // Once: the rage after it brings none along.
+    view.tell({ type: 'mood', id: f.id, mood: 'rage', from: 'rouse' } as never);
+    expect(cues()).toEqual([]);
     view.tell({ type: 'mood', id: f.id, mood: 'spent', from: 'rage' } as never);
     expect(cues()).toEqual([]);
-    // Broken off, it lets go of the shield, and no roar follows.
-    view.tell({ type: 'telegraph', id: f.id, what: 'bite', duration: 1.5 } as never);
-    cues();
-    view.tell({ type: 'mood', id: f.id, mood: 'calm', from: 'bite' } as never);
-    expect(cues()).toEqual([{ type: 'frenzy', phase: 'end' }]);
-    view.tell({ type: 'mood', id: f.id, mood: 'rage', from: 'calm' } as never);
-    expect(cues()).toEqual([]);
-
     // Roused, it bears its weapon; fallen, the box topples, fades and is gone with the rules.
     p.until('the chase', () => f.state === 'chase', 8);
     expect(view.actor.stance).toBe('combat');
@@ -582,7 +574,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
         expect(view.actor.drawn, f.id).toBe(false);
       }
       const berserk = p.foes.rules.all.find((f) => f.kind.id === 'barsark')!;
-      expect((p.view(berserk) as FoeFigure).figure!.equipment.items.offHand).toBeDefined();
+      expect((p.view(berserk) as FoeFigure).figure!.drive.offHand).toBe('dual');
       console.log(
         `figures: ${p.foes.rules.all.map((f) => `${f.variant} ${p.view(f).triangles}`).join(', ')} triangles`,
       );
@@ -636,7 +628,8 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect((p.view(f) as FoeFigure).actor.drawn).toBe(true);
     }, 60_000);
 
-    it('acts the bite and the rage, and dissolves the draug faster than the others fade', async () => {
+    /** A bärsärk in the chase, dressed, and its bear; the characters' files as they are. */
+    const berserk = async () => {
       const p = page(assets);
       const road = PROVING_FOE_SPOTS.road;
       p.stand(road.x, road.y - 10);
@@ -644,30 +637,128 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       await dressed(p);
       const f = p.foes.rules.all[0];
       const view = p.view(f) as FoeFigure;
+      await shaped(view);
+      return { p, f, view, twin: view.twin! };
+    };
+    /** Waits for the bear of a bärsärk. */
+    const shaped = async (view: FoeFigure) => {
+      for (let i = 0; i < 4000 && !view.twin?.ready; i++)
+        await new Promise((r) => setTimeout(r, 5));
+      expect(view.twin?.ready).toBe(true);
+    };
+
+    it('has the bear made as it is placed, warmed unseen, and out of the way until it roars', async () => {
+      const { p, f, view, twin } = await berserk();
+      const bear = twin.figure;
+      expect(bear.object.parent).toBe(view.figure!.object.parent);
+      p.tick();
+      // Drawn with nothing of it to be seen, for its first frames only.
+      expect(bear.dissolve).toBe(1);
+      p.run(0.2);
+      expect(bear.object.visible).toBe(false);
+      expect(twin.swirl.object.visible).toBe(false);
+      expect(view.figure!.object.visible).toBe(true);
+      expect(view.triangles).toBe(view.figure!.stats.triangles);
+      // The same weapons as the person's, whatever else it wears.
+      expect(bear.drive.offHand).toBe('dual');
+      expect(bear.drive.weaponClass).toBe(view.figure!.drive.weaponClass);
+      const made = bear.stats.buildMs;
+      const mesh = bear.object.children[0];
+
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the roar', () => f.mood === 'rouse', 6);
+      const seen: string[] = [];
+      const note = () => {
+        const s = `${view.figure!.object.visible ? 'person' : ''}${bear.object.visible ? 'bear' : ''}`;
+        if (seen.at(-1) !== s) seen.push(s);
+        // Somebody is always there, and whole.
+        const whole = view.figure!.object.visible || bear.dissolve === 0;
+        expect(whole).toBe(true);
+        if (twin.blend > 0 && twin.blend < 1) expect(twin.swirl.object.visible).toBe(true);
+      };
+      for (let i = 0; i < 30 / DT && f.mood !== 'calm'; i++) {
+        p.tick();
+        note();
+        if (f.mood === 'rage') {
+          expect(view.triangles).toBe(bear.stats.triangles);
+          expect(bear.flash).toBe(0);
+          expect(bear.animator.state.base).toBe(view.figure!.animator.state.base);
+          expect(bear.animator.state.actionClip).toBe(view.figure!.animator.state.actionClip);
+        }
+      }
+      expect(seen).toEqual(['person', 'personbear', 'bear', 'personbear', 'person']);
+      expect(twin.swirl.object.visible).toBe(false);
+      // Nothing was built for either change.
+      expect(bear.stats.buildMs).toBe(made);
+      expect(bear.object.children[0]).toBe(mesh);
+      p.foes.clear();
+      expect(bear.object.parent).toBeNull();
+    }, 60_000);
+
+    it('widens its ring with the bear, and falls as the person it was', async () => {
+      const { p, f, view, twin } = await berserk();
+      const anchor = p.foes.rootOf(f.id)!;
+      p.until('the chase', () => f.state === 'chase', 8);
+      const narrow = anchor.scale.x;
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the rage', () => f.mood === 'rage', 6);
+      p.run(0.5);
+      expect(anchor.scale.x / narrow).toBeCloseTo(f.capsule.radius / f.person.radius, 1);
+      expect(view.figure!.object.visible).toBe(false);
+      p.strike(f, 999);
+      p.run(1);
+      expect(f.state).toBe('dead');
+      expect(twin.blend).toBe(0);
+      expect(view.figure!.object.visible).toBe(true);
+      expect(view.figure!.animator.state.base).toBe('dead');
+      p.run(f.n.gone);
+      expect(p.foes.entries.has(f.id)).toBe(false);
+    }, 60_000);
+
+    it('rages as the person, faintly lit, while there is no bear to be had', async () => {
+      const { p, f, view, twin } = await berserk();
+      twin.ready = false;
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the rage', () => f.mood === 'rage', 6);
+      let glow = 0;
+      for (let i = 0; i < 1.5 / DT; i++) {
+        p.tick();
+        glow = Math.max(glow, view.figure!.flash);
+        expect(view.figure!.object.visible).toBe(true);
+      }
+      expect(glow).toBeGreaterThan(0.08);
+      expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
+    }, 60_000);
+
+    it('acts the roar and the rage, and dissolves the draug faster than the others fade', async () => {
+      const p = page(assets);
+      const road = PROVING_FOE_SPOTS.road;
+      p.stand(road.x, road.y - 10);
+      p.foes.put({ kind: 'barsark', count: 1 });
+      await dressed(p);
+      const f = p.foes.rules.all[0];
+      const view = p.view(f) as FoeFigure;
+      await shaped(view);
       const a = view.figure!.animator;
       p.until('the chase', () => f.state === 'chase', 8);
       p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
-      p.until('the bite', () => f.mood === 'bite', 6);
+      p.until('the roar', () => f.mood === 'rouse', 6);
       const seen = new Set<string>();
-      let roared = Infinity;
-      let glow = 0;
-      let rest = 0;
-      for (let i = 0; i < 6 / DT && f.mood !== 'spent'; i++) {
+      const struck = new Set<string>();
+      const twin = view.twin!;
+      let roared = 0;
+      for (let i = 0; i < 9 / DT && f.mood !== 'spent'; i++) {
         p.tick();
         seen.add(`${f.mood}:${a.state.action}`);
-        const roars = a.state.actionClip?.includes('Roar');
-        if (roars && f.mood === 'bite') roared = Math.min(roared, i * DT);
-        if (f.mood === 'rage') glow = Math.max(glow, view.figure!.flash);
-        if (f.mood === 'bite') rest = Math.max(rest, view.figure!.flash);
+        if (f.mood === 'rouse' && a.state.actionClip === 'Rage_Roar') roared += DT;
+        for (const e of twin.figure.events) if (e.type === 'impact') struck.add(e.hand);
       }
-      // It bites and roars by its own clips; in the rage it glows by beats.
-      expect([...seen]).toContain('bite:frenzy');
-      expect([...seen]).not.toContain('bite:block');
-      expect(a.clips.get('frenzy.bite')).not.toBe(a.clips.get('block.shield'));
-      // The roar begins in the bite, so that its fullest moment falls before the rage's first blow.
-      expect(roared).toBeCloseTo(FOES.rage.bite - FOE_FIGURE.roar, 1);
-      expect(glow).toBeGreaterThan(0.08);
-      expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
+      // It roars by its own clip for as long as it is told, then strikes with both its hands, as
+      // the bear.
+      expect(roared).toBeGreaterThan(FOES.rage.rouse - 0.1);
+      expect([...struck].sort()).toEqual(['left', 'right']);
       console.log(`bärsärk, mood:action seen: ${[...seen].sort().join(' ')}`);
       // Fallen: the death is played, the figure fades late and is gone with the rules.
       p.strike(f, 999);

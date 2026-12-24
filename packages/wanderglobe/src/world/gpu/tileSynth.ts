@@ -71,6 +71,11 @@ import { NOISE_WGSL, packPermutations } from './noiseWgsl';
 import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
+import { emptyWaterBlock } from '../water/tileWater';
+import { FORESHORE, foreshoreWgsl, tideWords } from '../water/foreshore';
+import type { TileWater } from '../water/tileWater';
+import { poolsWgsl } from '../water/poolsWgsl';
+import { tileWaterWgsl } from '../water/tileWaterWgsl';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
 import { canopySeed } from '../canopy';
 import { snowLineWgsl, TREE_LINE } from '../snowLine';
@@ -405,6 +410,8 @@ export const TILE_SYNTH_TUNING = {
   beachHeight: 6,
   beachPower: 1.8,
   beachSand: 2.5,
+  /** Share of the flats between the tides (`water/foreshore.ts`), which need a water plan. */
+  foreshore: 1,
   /**
    * Marshes: on ground with aridity below `marshArid` (fading between),
    * global slope below `marshSlope` m/m, up to `marshRise` m above the water table, in
@@ -654,6 +661,12 @@ export interface TileSynthOptions {
   basinCell?: Uint8Array;
   basinLevel?: Float32Array;
   index: RiverIndex;
+  /**
+   * The water plan's reaches (`water/tileWater.ts`): the kernel carves their valleys, streams
+   * included, in place of the index's plain channels. Absent: the rivers as before the plan.
+   * `'planned'`: they come later (`plan`), from a plan that reads the bare ground first (`bare`).
+   */
+  water?: TileWater | 'planned' | null;
   /**
    * The geological record (WP-2.69): the layered rock's remap reads its beds (WP-2.71). Absent:
    * no remap and no stratigraphic coordinate.
@@ -1033,6 +1046,13 @@ export function sampleSpacing(level: number, radius: number): number {
 export class TileSynthesizer {
   readonly tuning: typeof TILE_SYNTH_TUNING;
   private readonly pipeline: GPUComputePipeline;
+  /** The global cells' words before the tide's bits, until a plan brings them (water/foreshore.ts). */
+  private words: Uint32Array | null = null;
+  /** The rivers, and the plan's reaches; whether the kernel was built for a plan and its pools. */
+  private index: RiverIndex;
+  private water: TileWater | null;
+  private readonly planned: boolean;
+  private readonly pools: boolean;
   private readonly perm: GPUBuffer;
   /** Per global cell, five words: packed material, and the lake level's f32 bits. */
   private readonly material: GPUBuffer;
@@ -1063,6 +1083,14 @@ export class TileSynthesizer {
     // The noise tables, then the layered rock's warp and its record (WP-2.71): one buffer, since
     // WebGPU's default allows eight storage buffers in a stage and the kernel binds eight.
     const geology = t.layeredRemap > 0 ? opts.geology : undefined;
+    const water = opts.water ?? null;
+    // The plan's ponds, crater lakes and hot springs (`water/pools.ts`), in place of the stamps'
+    // kettles.
+    const pools = water === 'planned' || (water?.pools ?? null) !== null;
+    this.pools = pools;
+    this.water = water === 'planned' ? null : water;
+    this.index = opts.index;
+    this.planned = water !== null;
     this.geology = geology ?? null;
     const noises = [new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))];
     if (geology) noises.push(layeredRockNoise(geology));
@@ -1113,9 +1141,11 @@ export class TileSynthesizer {
           lithology: opts.lithology,
           province: opts.province,
           settlements: this.settlements,
+          iceSheetKettles: pools,
         })
       : null;
     this.stampGates = gates;
+    this.joinPools();
     // The prevailing wind per global cell (WP-2.108, D-559), as east and north half
     // floats in the field's relative scale (0..1) in word 4: each global cell reads the
     // tectonic cell its center falls in, the same box mapping the valley floor's
@@ -1157,7 +1187,10 @@ export class TileSynthesizer {
         depth > 0 ? opts.height[c]! + depth : playa ? opts.basinLevel![c]! : NO_LAKE_HALF;
       packed[c * 5 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
     }
+    // Bits 8-15 and 20-23: the tide, once a water plan gives it (water/foreshore.ts).
     this.material = gpu.storageFrom(packed, 'tiles.globalMaterial');
+    if (this.planned && t.foreshore > 0) this.words = packed;
+    this.joinTide();
     this.masks = buildLandformMasks(
       grid,
       opts.biome,
@@ -1169,7 +1202,12 @@ export class TileSynthesizer {
 
     const code = /* wgsl */ `${grid.wgsl}
 struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u32, octaves: u32,
-  deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32, pad2: u32 };
+  deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32,
+  // The water plan's block (water/tileWater.ts) and its pools' (water/pools.ts): their first words
+  // in segs.
+  water: u32, pools: u32,
+  // 1 where the coast has its foreshore: with the plan's tide (water/foreshore.ts).
+  tide: u32 };
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
@@ -1390,6 +1428,9 @@ fn stampAnchor(c: vec3f) -> f32 {
 
 ${layeredWgsl}
 
+${water ? tileWaterWgsl({ stride: TILE_STRIDE, border: TILE_BORDER }) : ''}
+${water && t.foreshore > 0 ? foreshoreWgsl(f) : ''}
+${pools ? poolsWgsl(stamps ? 'stampAnchor' : null) : ''}
 // River channels: every segment within reach cuts the ground down to
 // its channel, whose water surface comes from the river index's profile and never
 // rises downstream. Each segment lowers h by its own share, so where channels meet
@@ -1493,17 +1534,46 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var riverHalf = 0.0;
   var riverSurf = NO_LAKE;
   var globalSlope = 0.0;
-  // The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
+  ${water ? 'var reaches = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0.0, 0u, 0u, 0u);\n  ' : ''}// The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
   var strataWord = 0u;${
-    stamps
+    pools
+      ? `
+  // The ground without its relief under 900 m, which the ponds' banks settle to.
+  var smoothGround = base;`
+      : ''
+  }${
+    stamps && !pools
       ? `
   // A kettle pond's water level here (WP-2.63), or NO_STAMP_WATER.
   var lsWater = NO_STAMP_WATER;`
       : ''
   }
 
+${
+  water
+    ? `  if (base <= 0.0) {
+    // Over the sea only the land the water built, and how near a river runs out.
+    reaches = waterNear(d, tile, sx, sy, sampleSpacing);
+  }`
+    : ''
+}
   if (base > 0.0) {
-    // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
+${
+  water
+    ? `    // The water plan's reaches: how near the water is, and how calm the ground lies by it.
+    reaches = waterNear(d, tile, sx, sy, sampleSpacing);
+    // The plan's levels follow the ground's own relief (water/drawnGround.ts), so it stays.
+    let hillRiver = mix(0.9, 1.0, reaches.hill);
+    let stampRiver = mix(0.9, 1.0, reaches.stamp);
+    let bestDist = reaches.dist;
+    let bestWidth = 2.0 * reaches.half;
+    riverCover = reaches.cover;
+    riverDist = reaches.dist;
+    riverHalf = reaches.half;
+    riverSurf = reaches.surf;
+    let fade = mix(0.9, 1.0, reaches.fade);
+`
+    : `    // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
     var nearest = 1.0e9;
     var hillRiver = 1.0;
     var stampRiver = 1.0;
@@ -1551,7 +1621,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       }
     }
     let fade = smoothstep(0.0, 1.0, nearest);
-    // A green corridor along rivers through dry land, wider for wider rivers, with a
+`
+}    // A green corridor along rivers through dry land, wider for wider rivers, with a
     // ragged edge (irrigation and gallery woods; the Nile's valley).
     let belt = clamp(${f(t.greenWidths)} * bestWidth, ${f(t.greenMin)}, ${f(t.greenMax)})
       * (1.0 + 0.35 * noise3(d * (R / 1500.0) + vec3f(8.1, 2.2, 6.6), 512u));
@@ -1607,7 +1678,12 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       let ridge = 0.45 - 2.0 * softAbs(n, crestEps(lambda, sampleSpacing, crestAge));
       detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * mix(n, ridge, mountain)
         * resolved(lambda, sampleSpacing)${micro ? ' * (1.0 + mrGain * microBand(lambda))' : ''};
-      lambda *= 0.5;
+      lambda *= 0.5;${
+        pools
+          ? `
+      if (lambda * 2.0 >= ${f(t.stampAnchorWavelength)}) { smoothGround = base + detail * fade * dryBed; }`
+          : ''
+      }
     }
 
     // Erosion filter: gullies across the slope, so they run downhill,
@@ -1687,8 +1763,14 @@ ${
     if (hillCalm > 0.0) {
       let fold = settlementFold(d, tile);
       if (fold < 1.0) {
-        h += ${f(t.hillRelief)} * hillCalm * (1.0 - fold)
-          * hillCountry(d, masks, landformMasks2(d), up, mountain, grad, sampleSpacing);
+        ${pools ? 'let hills =' : 'h +='} ${f(t.hillRelief)} * hillCalm * (1.0 - fold)
+          * hillCountry(d, masks, landformMasks2(d), up, mountain, grad, sampleSpacing);${
+            pools
+              ? `
+        h += hills;
+        smoothGround += hills;`
+              : ''
+          }
       }
     }
 `
@@ -1737,7 +1819,7 @@ ${
       };
       if (depth > 0.0) { h += microHollows(d, fall, depth, sampleSpacing); }
     }${
-      stamps
+      stamps && !pools
         ? `
     // Kettle ponds (WP-2.63): bowls with their banks, after the hollows so none crosses a pond.
     if (lsCalm > 0.0 && (lsNear & 4u) != 0u) {
@@ -1872,7 +1954,15 @@ ${
   // about coastShift m (scaled by the local slope): headlands, coves, inlets and
   // offshore rocks. Not in lakes.
   var beachW = 0.0;
-  var rockyShore = 0.0;
+  var rockyShore = 0.0;${
+    water && t.foreshore > 0
+      ? `
+  // How much of a foreshore lies here, how steep it is to the ground before it, the tidal range (m).
+  var foreshore = 0.0;
+  var foreshoreK = 1.0;
+  var tideRange = 0.0;`
+      : ''
+  }
   let coastW = select(smoothstep(0.55, 0.95, masks.w), smoothstep(0.3, 0.8, masks.z), base <= 0.0)
     * select(1.0, 0.0, lakeLevel > NO_LAKE * 0.5);
   if (coastW > 0.0) {
@@ -1920,7 +2010,27 @@ ${
     if (beachW > 0.0 && abs(h) < hb) {
       h = sign(h) * hb * pow(abs(h) / hb, mix(1.0, ${f(t.beachPower)}, beachW));
     }
-    // Rock above water off the shore: stacks off headlands, islets in the sea.
+${
+  water && t.foreshore > 0
+    ? `    // The flat between the tides (water/foreshore.ts), to the slope the beach has already: not
+    // by a river, whose banks and forms are the plan's, nor in a town.
+    if (tile.tide != 0u) {
+      let near = select(smoothstep(0.55, 0.8, masks.w), smoothstep(0.3, 0.6, masks.z), base <= 0.0);
+      foreshore = near * (1.0 - smoothstep(${f(FORESHORE.relief[0])}, ${f(FORESHORE.relief[1])}, relief))
+        * (1.0 - headland * smoothstep(${f(FORESHORE.headland[0])}, ${f(FORESHORE.headland[1])}, relief))
+        * reaches.fade * (1.0 - reaches.form) * ${f(t.foreshore)};
+      if (foreshore > 0.0) {
+        let tide = tideAt(d);
+        let p = mix(1.0, ${f(t.beachPower)}, beachW);
+        let s = ${f(FORESHORE.slope)} * cslope * pow(clamp(0.5 * tide.x / hb, 0.01, 1.0), 1.0 - 1.0 / p);
+        foreshoreK = foreshoreSlope(tide, s);
+        tideRange = tide.x;
+        ${t.hillRelief > 0 ? 'foreshore *= 1.0 - settlementFold(d, tile);' : ''}
+      }
+    }
+`
+    : ''
+}    // Rock above water off the shore: stacks off headlands, islets in the sea.
     if (h > 0.0 && (base <= 0.0 || cliffW > 0.5)) { rockyShore = 1.0; }
   }
 
@@ -2037,6 +2147,7 @@ ${
   // deep and the open sea beyond; low points of the crest break the surface as
   // sand islets. Fringing reefs hug the shore, barrier reefs stand kilometers out.
   let warmCoast = landformMasks2(d).x;
+  var reefed = 0.0;
   if (base <= 0.0 && skerry <= 0.0 && warmCoast > 0.1 && h < 0.0) {
     let cellKm = 2.0 * QUARTER_PI * R / f32(N) / 1000.0;
     let distKm = log(max(masks.z, 1e-4)) / log(${f(0.86)}) * cellKm;
@@ -2055,15 +2166,37 @@ ${
     let w = smoothstep(0.1, 0.35, warmCoast) * max(lagoon, crest * patches)
       * smoothstep(0.0, ${f(t.reefResolve)}, ${f(t.reefWidth)} / sampleSpacing);
     h = mix(h, max(h, reef), w);
+    reefed = w;
     if (h > 0.0) { biomeOut = ${Biome.HotDesert}u; forest = 0.0; }
   }
 
-  // Rivers cut their channels last, so coastal noise, skerries and
+${
+  water
+    ? `${
+        t.foreshore > 0
+          ? `  // The tide's flats leave the shoreline where it is, so they come after all that moves it but
+  // the rivers' own land; rock and coral have none.
+  foreshore *= (1.0 - skerry) * (1.0 - reefed);
+  if (foreshore > 0.0) { h = foreshoreHeight(h, tideRange, mix(1.0, foreshoreK, foreshore)); }
+`
+          : ''
+      }  // The land the water built: delta arms, fans, debris (water/forms.ts).
+  let built = raiseForms(d, h, reaches);
+  h = built.x;
+  fertile = max(fertile, built.y);
+  if (h > 0.0 && built.y > 0.0 && biomeOut <= ${Biome.SeaIce}u) { biomeOut = ${Biome.Wetland}u; }
+`
+    : ''
+}  // Rivers cut their channels last, so coastal noise, skerries and
   // delta fans cannot dam them. Not under lakes: a lake bed has no channel.
   if (base > 0.0 && dryBed > 0.0) {
     // The river index's falls step down 75 m layers (PROFILE_TUNING.strata).
     let stepped = smoothstep(3.0 * ${f(PROFILE_TUNING.strata)}, 1.2 * ${f(PROFILE_TUNING.strata)}, sampleSpacing);
-    h = mix(h, carveRivers(d, h, tile, stepped), dryBed);
+    ${
+      water
+        ? `if (h > 0.0) { h = mix(h, max(carveWater(d, h, reaches), 0.05), dryBed); }`
+        : 'h = mix(h, carveRivers(d, h, tile, stepped), dryBed);'
+    }
   }
   // The chosen natural wonders, after the rivers: a river's valley would
   // cut a shape away, so only its channel keeps its cut, a gorge through a wall or rim.
@@ -2115,7 +2248,11 @@ ${
       // The shore only: the lake itself keeps its bed.
       near = (1.0 - smoothstep(1.0, ${f(t.marshRise)}, h - lakeOut)) * smoothstep(-0.5, 0.0, h - lakeOut);
     } else if (riverSurf > NO_LAKE * 0.5) {
-      let plain = max(${f(t.floodplainMin)}, ${f(t.floodplainWidths)} * 2.0 * riverHalf);
+      let plain = ${
+        water
+          ? 'min(120.0 + 2.0 * riverHalf, 500.0)'
+          : `max(${f(t.floodplainMin)}, ${f(t.floodplainWidths)} * 2.0 * riverHalf)`
+      };
       water = riverSurf + 0.3;
       // A dry levee along the channel, a few samples wide; marsh beyond it.
       near = (1.0 - smoothstep(1.5 * plain, 3.0 * plain, riverDist))
@@ -2123,7 +2260,13 @@ ${
         * (1.0 - smoothstep(1.5, ${f(t.marshRise)}, h - water));
     }
     // Low coasts: salt marsh (mangroves where the coast is warm), not on beaches.
-    let coastNear = smoothstep(0.6, 0.9, masks.w) * (1.0 - smoothstep(1.2, 2.5, h)) * (1.0 - beachW);
+    let coastNear = smoothstep(0.6, 0.9, masks.w) * (1.0 - smoothstep(1.2, 2.5, h)) * (1.0 - beachW)${
+      water && t.foreshore > 0
+        ? `
+      // The tide's flat is bare up to where only the highest waters reach.
+      * mix(1.0, smoothstep(0.1 * tideRange, 0.4 * tideRange, h + 1e-3), foreshore)`
+        : ''
+    };
     var salt = 0.0;
     if (coastNear > near) {
       water = 0.25;
@@ -2161,16 +2304,31 @@ ${
     }
   }
 ${
-  stamps
-    ? `  // A kettle's pond (WP-2.63): water at its level over the bowl, after the marshes, which
+  pools
+    ? `  // Ponds, crater lakes and hot springs (water/poolsWgsl.ts), after the marshes: no site touches a
+  // valley, a lake or the shore.
+  if (base > 0.0 && segs[tile.pools] > 0.0) {
+    let pool = poolsAt(d, h, base, smoothGround, reaches.hill, sampleSpacing, tile);
+    // The bed plane stays where it is: the sample's height over it moves with the ground.
+    if (strataWord != 0u) { strataWord = encodeStrata(strataS(strataWord) + pool.h - h, strataCode(strataWord)); }
+    h = pool.h;
+    if (pool.level > NO_LAKE * 0.5) { lakeOut = pool.level; }
+    forest *= pool.forest;
+    if (pool.cover != 0u) { biomeOut = pool.cover; }
+  }
+`
+    : ''
+}${
+      stamps && !pools
+        ? `  // A kettle's pond (WP-2.63): water at its level over the bowl, after the marshes, which
   // would level it; not where the skerries or a river reshaped the ground.
   if (lsWater > NO_STAMP_WATER * 0.5 && h < lsWater && skerry <= 0.0 && riverCover <= 0.0) {
     lakeOut = max(lakeOut, lsWater);
     forest = 0.0;
   }
 `
-    : ''
-}  // River banks: ground just outside a channel and within about a
+        : ''
+    }  // River banks: ground just outside a channel and within about a
   // meter and a half of its water is a bar, sand on lowland rivers and gravel on steep
   // or glacial ones, in patches that alternate along and across the river (point
   // bars, shoals). Not in marshes, under lakes or in towns' ground (none here yet).
@@ -2257,13 +2415,54 @@ ${
     return o;
   }
 
+  /** The rivers of a plan made after the synthesizer (`water: 'planned'`). */
+  plan(index: RiverIndex, water: TileWater): void {
+    if (!this.planned || this.water) throw new Error('No water plan is awaited');
+    if ((water.pools !== null) !== this.pools) throw new Error('A plan with its pools is awaited');
+    this.index = index;
+    this.water = water;
+    this.joinPools();
+    this.joinTide();
+  }
+
+  /** Builds what tile `k` lacks of the plan's streams until `until`: `TileWater.prepare`. */
+  prepare(k: TileKey, until: number): boolean {
+    return this.water?.prepare(k, until) ?? true;
+  }
+
+  /** Gives the global cells the plan's tide. */
+  private joinTide(): void {
+    if (!this.water || !this.words) return;
+    const { words } = this;
+    const tide = tideWords(this.water.coast, this.opts.height, this.grid.n);
+    for (let c = 0; c < tide.length; c++) words[c * 5] = words[c * 5]! | tide[c]!;
+    this.grid.gpu.write(this.material, words);
+    this.words = null;
+  }
+
+  private joinPools(): void {
+    const { seed, radius } = this.opts;
+    if (this.stampGates)
+      this.water?.pools?.useStamps(stampLayout(seed, this.grid.n, radius), this.stampGates);
+  }
+
+  /** The ground before any river, stream or pool: what a water plan reads (`water/drawnGround.ts`). */
+  async bare(keys: readonly TileKey[]): Promise<TileData[]> {
+    if (!this.planned)
+      throw new Error('Only a kernel built for a water plan gives the bare ground');
+    const out = this.dispatchBatch(keys, true);
+    const raw = await this.grid.gpu.read(out);
+    out.destroy();
+    return this.unpack(keys, raw);
+  }
+
   /** Generates `keys` in one batch and reads them back. Levels must not exceed MAX_BAKED_LEVEL. */
   async generate(keys: readonly TileKey[]): Promise<TileData[]> {
     if (keys.length === 0) return [];
     const out = this.dispatchBatch(keys);
-    const raw = await this.grid.gpu.read(out);
+    const data = await this.grid.gpu.readWith(out, out.size, 0, (raw) => this.unpack(keys, raw));
     out.destroy();
-    return this.unpack(keys, raw);
+    return data;
   }
 
   /**
@@ -2301,13 +2500,16 @@ ${
       gpu.copy(out, samplePool.buffer, SAMPLES * 16, slot * SAMPLES * 16, e * SAMPLES * 16);
     });
     gpu.flush();
-    const [raw, sums] = await Promise.all([
-      cpuCount > 0 ? gpu.read(out, cpuCount * SAMPLES * 16) : Promise.resolve(null),
+    const [data, sums] = await Promise.all([
+      cpuCount > 0
+        ? gpu.readWith(out, cpuCount * SAMPLES * 16, 0, (raw) =>
+            this.unpack(keys.slice(0, cpuCount), raw),
+          )
+        : Promise.resolve<TileData[]>([]),
       summaries ? gpu.read(summaries) : Promise.resolve(null),
     ]);
     out.destroy();
     summaries?.destroy();
-    const data = raw ? this.unpack(keys.slice(0, cpuCount), raw) : [];
     const sumF = sums ? new Float32Array(sums) : null;
     const results: TileResult[] = new Array<TileResult>(requests.length);
     let j = 0;
@@ -2322,22 +2524,24 @@ ${
   }
 
   /** Records the kernel for `keys` and returns its output, TILE_STRIDE² vec4u per tile (caller destroys). */
-  private dispatchBatch(keys: readonly TileKey[]): GPUBuffer {
+  private dispatchBatch(keys: readonly TileKey[], bare = false): GPUBuffer {
     const gpu = this.grid.gpu;
     const t = this.tuning;
-    const TILE_WORDS = 12;
+    const water = bare ? null : this.water;
+    if (this.planned && !bare && !water) throw new Error('The water plan has not come yet');
+    const TILE_WORDS = 14;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     // Each tile's river segments, simplified to its texel (a migrated river's fine
     // segments would otherwise cost a coarse tile a thousand per sample).
-    const src = this.opts.index.segments.data;
+    const src = this.index.segments.data;
     const segRecords: Float64Array[] = [];
     let segTotal = 0;
     const deltaIds: number[][] = [];
     keys.forEach((k, slot) => {
       if (k.level > MAX_BAKED_LEVEL) throw new RangeError(`Level ${k.level} > ${MAX_BAKED_LEVEL}`);
       const ids =
-        k.level >= RIVER_INDEX_LEVEL
-          ? this.opts.index.forTile(k, t.riverReach, this.opts.radius)
+        k.level >= RIVER_INDEX_LEVEL && !this.planned
+          ? this.index.forTile(k, t.riverReach, this.opts.radius)
           : [];
       const recs = simplifyTileSegments(
         src,
@@ -2356,7 +2560,7 @@ ${
       tileWords[w + 6] = this.octavesAt(k.level);
       segRecords.push(recs);
       segTotal += count;
-      deltaIds.push(this.opts.index.deltasForTile(k, this.opts.radius));
+      deltaIds.push(this.index.deltasForTile(k, this.opts.radius));
     });
     // Delta records follow the segments in the same buffer (same stride), then the
     // settlements' (WP-2.41).
@@ -2373,13 +2577,36 @@ ${
       tileWords[slot * TILE_WORDS + 10] = ids.length;
       settleAt += ids.length;
     });
-    const segData = new Float32Array(Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS);
+    // The water plan's blocks last: a table of bins and the reaches' records, per tile.
+    let words = Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS;
+    const blocks = this.planned
+      ? keys.map((k, slot) => {
+          const block =
+            water && k.level >= RIVER_INDEX_LEVEL ? water.block(k, words) : emptyWaterBlock(words);
+          tileWords[slot * TILE_WORDS + 11] = words;
+          words += block.length;
+          return block;
+        })
+      : [];
+    const pools = this.pools
+      ? keys.map((k, slot) => {
+          const block = water ? water.pools!.block(k) : new Float32Array(1);
+          tileWords[slot * TILE_WORDS + 12] = words;
+          words += block.length;
+          return block;
+        })
+      : [];
+    if (water && t.foreshore > 0)
+      for (let slot = 0; slot < keys.length; slot++) tileWords[slot * TILE_WORDS + 13] = 1;
+    const segData = new Float32Array(words);
+    blocks.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 11]!));
+    pools.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 12]!));
     let segAt = 0;
     for (const recs of segRecords) {
       segData.set(recs, segAt);
       segAt += recs.length;
     }
-    const deltas = this.opts.index.deltas;
+    const deltas = this.index.deltas;
     let at = segTotal;
     for (const ids of deltaIds) {
       for (const id of ids) {
@@ -2424,34 +2651,22 @@ ${
   private unpack(keys: readonly TileKey[], raw: ArrayBuffer): TileData[] {
     const asF32 = new Float32Array(raw);
     const asU32 = new Uint32Array(raw);
-    const heights = new Float32Array(keys.length * SAMPLES);
-    const lakes = new Float32Array(keys.length * SAMPLES);
-    const materials = new Uint32Array(keys.length * SAMPLES);
-    const strata = new Uint32Array(keys.length * SAMPLES);
-    for (let i = 0; i < heights.length; i++) {
-      heights[i] = asF32[i * 4]!;
-      lakes[i] = asF32[i * 4 + 1]!;
-      materials[i] = asU32[i * 4 + 2]!;
-      strata[i] = asU32[i * 4 + 3]!;
-    }
-
     return keys.map((key, slot) => {
-      const height = heights.slice(slot * SAMPLES, (slot + 1) * SAMPLES);
+      const height = new Float32Array(SAMPLES);
+      const lake = new Float32Array(SAMPLES);
+      const material = new Uint32Array(SAMPLES);
+      const strata = new Uint32Array(SAMPLES);
       let lo = Infinity;
       let hi = -Infinity;
-      for (const h of height) {
+      for (let i = 0, at = slot * SAMPLES * 4; i < SAMPLES; i++, at += 4) {
+        const h = (height[i] = asF32[at]!);
+        lake[i] = asF32[at + 1]!;
+        material[i] = asU32[at + 2]!;
+        strata[i] = asU32[at + 3]!;
         if (h < lo) lo = h;
         if (h > hi) hi = h;
       }
-      return {
-        key,
-        height,
-        material: materials.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
-        lake: lakes.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
-        strata: strata.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
-        minHeight: lo,
-        maxHeight: hi,
-      };
+      return { key, height, material, lake, strata, minHeight: lo, maxHeight: hi };
     });
   }
 

@@ -3,7 +3,7 @@ import type { ClothesCheck } from './checksClothes';
 import type { TextureCost, TimeCost, TriangleCost } from './checksCost';
 import type { BlowSlide, ClipSlide, MoveSlide, SlopeSlide } from './checksFeet';
 import type { SkeletonCheck } from './checksFiles';
-import type { HeldDepth } from './checksHeld';
+import type { HeldDepth, HeldPair } from './checksHeld';
 import type { ClipReport } from '../../src/game/animation';
 
 export interface StateCheck {
@@ -29,6 +29,7 @@ export interface CheckResults {
     blows?: BlowSlide[];
   };
   held?: HeldDepth[];
+  heldPairs?: HeldPair[];
   outfits?: ClothesCheck;
   pairs?: ClothesCheck;
   states?: StateCheck[];
@@ -181,7 +182,7 @@ export function report(r: CheckResults): string {
           .sort((a, b) => b.depth - a.depth)
           .map((h) => [
             `${h.people} ${h.frame}`,
-            h.weapon,
+            h.hand ? `${h.weapon}, ${h.hand}` : h.weapon,
             h.doing,
             mm(h.depth),
             h.bone,
@@ -189,6 +190,27 @@ export function report(r: CheckResults): string {
             h.clip,
             mm(h.legs ?? 0),
             (h.long ?? 0).toFixed(2),
+          ]),
+      ),
+    );
+  if (r.heldPairs)
+    out.push(
+      '## Two weapons in one pair of hands',
+      'Where one touches the other or passes through it:',
+      table(
+        ['People', 'Weapons', 'Doing', 'Touch, s', 'At a stretch, s', 'From, s', 'Passes', 'At, s'],
+        r.heldPairs
+          .filter((p) => p.touch > 0 || p.passes > 0)
+          .sort((a, b) => b.passes - a.passes || b.stretch - a.stretch)
+          .map((p) => [
+            `${p.people} ${p.frame}`,
+            p.weapon,
+            p.doing,
+            p.touch.toFixed(2),
+            p.stretch.toFixed(2),
+            p.at.toFixed(2),
+            `${p.passes}`,
+            p.passes > 0 ? p.passed.toFixed(2) : '',
           ]),
       ),
     );

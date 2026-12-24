@@ -5,7 +5,7 @@
  *
  * Env: CHECKS=skeletons,feet,held,outfits,pairs,states,costs for some; the report keeps what earlier
  * runs left. OUTFITS (48), POSES a clip (2), SHARE of the poses each outfit takes (0.5),
- * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, CLEAR=0 for what
+ * PICTURES (6; 0 for none, which needs no GPU), PEOPLE and HELD (axes,swords,…) for some of what is held, CLEAR=0 for what
  * is held as the clips have it, not turned out of the legs (`abody.ts`), or the most it is turned
  * in degrees, ONLY for the outfits and pairs whose name holds it (`troll`, `robe`), TAG for
  * another folder.
@@ -19,13 +19,14 @@ import { BODY_CLEARANCE } from '../../src/app/character/abody';
 import type { CharacterAssets } from '../../src/app/character/assets';
 import type { MeshLibrary } from '../../src/app/character/library';
 import { CLIP_ROLES } from '../../src/game/animation';
-import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
+import { BODY_FRAMES } from '../../src/game/character/peoples';
 import { checkClothes, posesOf } from './checksClothes';
 import type { ClothesCheck } from './checksClothes';
 import { textureCosts, timeCosts, triangleCosts } from './checksCost';
 import { drawHeld, drawShots } from './checksDraw';
-import { blowSlides, clipSlides, moveSlides, slopeSlides } from './checksFeet';
+import { BODIES, blowSlides, clipSlides, moveSlides, slopeSlides } from './checksFeet';
 import { allHeld } from './checksHeld';
+import type { HeldWeapon } from './checksHeld';
 import { assetSizes, checkSkeletons } from './checksFiles';
 import { loadForChecks } from './checksLoad';
 import { touchingPairs, wholeOutfits } from './checksOutfits';
@@ -53,7 +54,7 @@ beforeAll(async () => {
 function save<K extends keyof CheckResults>(part: K, value: CheckResults[K]): void {
   writeFileSync(file(part), JSON.stringify(value));
   const all: CheckResults = {};
-  for (const p of PARTS)
+  for (const p of [...PARTS, 'heldPairs'] as const)
     if (existsSync(file(p))) all[p] = JSON.parse(readFileSync(file(p), 'utf8')) as never;
   writeFileSync(join(OUT, 'checks.md'), report(all));
 }
@@ -94,9 +95,11 @@ describe('the characters', () => {
     });
   });
   it.runIf(wanted.has('held'))('held', async () => {
-    const peoples = PEOPLES.filter((p) => env.PEOPLE?.split(',').includes(p.id) ?? true);
-    const found = await allHeld(assets, library, peoples);
+    const peoples = BODIES.filter((p) => env.PEOPLE?.split(',').includes(p.id) ?? true);
+    const weapons = env.HELD?.split(',') as HeldWeapon[] | undefined;
+    const { depths: found, pairs } = await allHeld(assets, library, peoples, weapons);
     save('held', found);
+    save('heldPairs', pairs);
     // The worst in the legs and the hips, each people and weapon once.
     const seen = new Set<string>();
     const worst = [...found]

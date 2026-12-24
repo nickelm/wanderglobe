@@ -14,6 +14,7 @@ import type { TileKey } from '../../core/tiles';
 import type { Vec3d } from '../../core/vec3d';
 import { NO_SURFACE, RIVER_INDEX_LEVEL, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
+import type { SectionSource } from '../water/channelSection';
 
 export const CHANNEL_PROTECTION = {
   /** Inner bank protected beyond the water's edge: this share of the width, at least `minBank` m. */
@@ -29,6 +30,11 @@ export const CHANNEL_PROTECTION = {
 export interface ChannelSource {
   readonly segments: RiverSegments;
   forTile(k: TileKey, marginM: number, radius: number): number[];
+  /**
+   * The planned channels with their sections, the small streams' included (`WaterIndex`): the
+   * edit stack carves them before its layers. Absent: the rivers are as the tile kernel left them.
+   */
+  readonly source?: SectionSource;
 }
 
 function smoothstep(a: number, b: number, x: number): number {

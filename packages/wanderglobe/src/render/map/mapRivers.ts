@@ -6,6 +6,8 @@
  *   merged into chords of about 25 km on level-0 tiles, for the coarse tiles of
  *   levels 0–2; and regional rivers, at least `REGIONAL_MIN_WIDTH` wide, in chords of
  *   about 3 km on level-3 tiles, for levels 3–5.
+ *   With a water plan the chords follow the planform by a tolerance (`PLANNED_MAP_RIVERS`), and
+ *   the small streams stay off the map.
  * - **Narrow rivers** are lines in Part II's river blue, `riverLinePx` wide: 1 px at
  *   25 m, a pixel wider per two doublings of width (discharge, since width is
  *   4·√Q), at most 3.5 px. Minor rivers stay visible at a pixel at any zoom.
@@ -44,6 +46,17 @@ type V3 = Node<'vec3'>;
 export const MAJOR_MIN_WIDTH = 60;
 /** Narrowest river in the regional table (m). */
 export const REGIONAL_MIN_WIDTH = 15;
+/**
+ * The two tables of a world with a water plan, whose rivers are two to three times as wide as the
+ * index's of before it: the same share of the network at the same zoom. Chords follow the planform
+ * within about a pixel of the finest level that draws them (m).
+ */
+export const PLANNED_MAP_RIVERS = {
+  majorWidth: 170,
+  regionalWidth: 40,
+  major: { tolerance: 1200, length: 25_000 },
+  regional: { tolerance: 150, length: 6000 },
+} as const;
 /** Line width on screen: 1 px at this width (m), growing by a pixel per factor of 4. */
 const LINE_BASE_WIDTH = 25;
 const LINE_MAX_PX = 3.5;

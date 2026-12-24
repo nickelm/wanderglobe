@@ -61,6 +61,7 @@ import {
 import { FAN_PAINT, FINE_STAMPS } from '../../../world/fineStamps';
 import type { StampSample } from '../../../world/fineStamps';
 import { GROUND_HOLLOW, hollowAt } from '../../../world/groundHollow';
+import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { fineHigh } from '../../../world/fineRelief';
 import type { BandSample, FineRelief } from '../../../world/fineRelief';
 import type { DetailBands } from '../../../world/tileSurface';
@@ -667,7 +668,8 @@ export function surfaceSampler(
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
-  const grade = opts.edits?.forTile(t) ?? null;
+  // A parent coarser than the channels' sections draws none of them.
+  const grade = opts.edits?.forTile(t, level >= CHANNEL_SECTION.minLevel) ?? null;
   // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
   // parent's page (a coarser surface at or above the finest bake) stays unmoved, as the kernel
   // reads it.
@@ -796,6 +798,7 @@ export function surfaceSampler(
     high: () => bands.high,
     fine,
     kinds: band?.band?.kinds ?? null,
+    river: () => (grade ? (grade.water ?? -Infinity) : -Infinity),
   });
 }
 
@@ -821,6 +824,8 @@ export type SurfaceSampler = ((
   fine: ((sx: number, sy: number, dir: Readonly<Vec3d>) => BandSample) | null;
   /** The kinds' weights (`FINE_KINDS`) at the last point it was read at. */
   kinds: Float64Array | null;
+  /** The river's level (m) at the last point read; −Infinity where no channel holds water. */
+  river: () => number;
 };
 
 /**
@@ -848,7 +853,7 @@ export function facetSampler(
     if (h === undefined) {
       seamDirection(t.face, t.x * TILE_SEGMENTS + i, t.y * TILE_SEGMENTS + j, n, d);
       const ground = own(i * STEP, j * STEP, d);
-      h = displayHeight(ground, lake(i * STEP, j * STEP));
+      h = displayHeight(ground, Math.max(own.river(), lake(i * STEP, j * STEP)));
       // The finest level's lift on dry land (WP-2.64a), as the vertex stage adds it.
       if (lift && ground > 0.5 && h <= ground + 0.01) h += lift(d);
       cache.set(k, h);
@@ -1028,11 +1033,12 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       dirs[v * 3 + 1] = d.y;
       dirs[v * 3 + 2] = d.z;
       hOwn[v] = own(i * STEP, j * STEP, d);
-      lOwn[v] = ownLake(i * STEP, j * STEP);
+      lOwn[v] = Math.max(own.river(), ownLake(i * STEP, j * STEP));
       if (i % 2 === 0 && j % 2 === 0) {
+        const hp = parentSurface(i * STEP, j * STEP, d);
         hPar[v] = displayHeight(
-          parentSurface(i * STEP, j * STEP, d),
-          parentLake(i * STEP, j * STEP),
+          hp,
+          Math.max(parentSurface.river(), parentLake(i * STEP, j * STEP)),
         );
       }
     }
@@ -1112,8 +1118,10 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     ? (sx: number, sy: number, low: number) => grade(dirAt(sx, sy, gradeDir), stamped(sx, sy, low))
     : stamped;
   const dataLake = lakeSampler(t, sources.data);
-  const flat = (sx: number, sy: number, low = 0) =>
-    displayHeight(graded(sx, sy, low), dataLake(sx, sy));
+  const flat = (sx: number, sy: number, low = 0) => {
+    const h = graded(sx, sy, low);
+    return displayHeight(h, Math.max(grade?.water ?? -Infinity, dataLake(sx, sy)));
+  };
   const tu = new Vec3d();
   const tv = new Vec3d();
   const tmp = new Vec3d();
@@ -1147,18 +1155,17 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     const relief = surface.relief(sx, sy);
     // The fine relief is extended along its gradient at the vertex, as the kernel does.
     const fine = surface.fine ? { ...surface.fine(sx, sy, upDir) } : null;
-    const at = (x: number, y: number) =>
-      displayHeight(
-        surface(
-          x,
-          y,
-          dirAt(x, y, nDir),
-          relief,
-          fine ? fine.h + fine.du * (x - sx) * du + fine.dv * (y - sy) * dv : undefined,
-          fine ? fine.low + fine.lowU * (x - sx) * du + fine.lowV * (y - sy) * dv : undefined,
-        ),
-        lake(x, y),
+    const at = (x: number, y: number) => {
+      const h = surface(
+        x,
+        y,
+        dirAt(x, y, nDir),
+        relief,
+        fine ? fine.h + fine.du * (x - sx) * du + fine.dv * (y - sy) * dv : undefined,
+        fine ? fine.low + fine.lowU * (x - sx) * du + fine.lowV * (y - sy) * dv : undefined,
       );
+      return displayHeight(h, Math.max(surface.river(), lake(x, y)));
+    };
     const gU = (at(sx + d, sy) - at(sx - d, sy)) / (2 * d * du);
     const gV = (at(sx, sy + d) - at(sx, sy - d)) / (2 * d * dv);
     const nx = upDir.x - tu.x * gU - tv.x * gV;
@@ -1277,8 +1284,15 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           const l = dataLake(x, y);
           return l > NO_LAKE / 2 ? l - raw(x, y) : -LAKE_DRY;
         };
-        const lU = (depth(sx + 1, sy) - depth(sx - 1, sy)) / (2 * du);
-        const lV = (depth(sx, sy + 1) - depth(sx, sy - 1)) / (2 * dv);
+        // Where no level is known beside it, this one's: a step to −LAKE_DRY there would read as
+        // a steep shore a few meters off.
+        const own = dataLake(sx, sy);
+        const under = (x: number, y: number) => {
+          const l = dataLake(x, y);
+          return (l > NO_LAKE / 2 ? l : own) - raw(x, y);
+        };
+        const lU = (under(sx + 1, sy) - under(sx - 1, sy)) / (2 * du);
+        const lV = (under(sx, sy + 1) - under(sx, sy - 1)) / (2 * dv);
         const lake = depth(sx, sy) / Math.max(Math.hypot(lU, lV), 1e-6);
         // Only near an actual shore: dry ground within two samples. Depth over its
         // gradient is no distance over a shoal in the middle of a lake, where it drew

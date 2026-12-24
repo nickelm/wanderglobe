@@ -34,6 +34,18 @@ export interface SegmentBuffers {
 }
 
 /**
+ * Lets `part`, a table that `whole` copied first and at the same offsets, read `whole`'s memory
+ * in place of its own copy (WP-2.153): the roads, the exposure, the openings and the paths each
+ * begin with the table before them, and the copies came to 130 MB on seed 1983.
+ */
+export function shareTables(whole: SegmentBuffers, part: SegmentBuffers | null): void {
+  if (!part || part === whole) return;
+  const own = part as { segments: Float32Array; lists: Uint32Array };
+  own.segments = whole.segments.subarray(0, own.segments.length);
+  own.lists = whole.lists.subarray(0, own.lists.length);
+}
+
+/**
  * The openings as the GPU reads segments: (a.xyz, half-width), (b.xyz, roof) per opening, from
  * `Openings`' (a.xyz, b.xyz, half-width, roof); every one open.
  */

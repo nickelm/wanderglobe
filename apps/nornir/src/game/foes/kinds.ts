@@ -113,8 +113,8 @@ export const FOE_KINDS: readonly FoeKind[] = [
     role: ['ordinary', 'elite'],
     learn: [
       {
-        id: 'bite',
-        text: 'A bärsärk that bites its shield is about to rage, and the shield takes half of every blow.',
+        id: 'rouse',
+        text: 'A bärsärk that roars is about to rage, and until then it shrugs off half of every blow.',
       },
       {
         id: 'rage',

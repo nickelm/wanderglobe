@@ -21,8 +21,15 @@ import { boneMatrix, CharacterAnimator, createDrive, fightRoles } from '../../ga
 import type { ActorDrive, ClipSet } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
-import { peopleById } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
+import {
+  bodyById,
+  clipsInShape,
+  gearInShape,
+  inShape,
+  shapeById,
+} from '../../game/character/shapes';
+import type { FigureShape } from '../../game/character/shapes';
 import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
 import { clearOfBody, limbsOf, pointsOf } from './abody';
@@ -54,13 +61,15 @@ export interface FigureOptions {
   stagger?: number;
   /** Whose own clips it plays (`CharacterManifest.peopleClips`), where not its people's: a foe's. */
   moves?: string;
+  /** The shape it is in (`shapes.ts`), and the coat it has there; null for its own. */
+  shape?: FigureShape | null;
 }
 
 export type FigureEvent =
   /** A foot came down: where, in the figure's own frame (m), and how fast the body moves (m/s). */
   | { type: 'footstep'; side: 'L' | 'R'; x: number; z: number; speed: number }
-  /** The clip's blow lands. */
-  | { type: 'impact' }
+  /** The clip's blow lands, by the weapon in this hand. One struck with both tells of each. */
+  | { type: 'impact'; hand: 'right' | 'left' }
   /** A spell or an arrow leaves the hand. */
   | { type: 'release' };
 
@@ -105,6 +114,8 @@ export const FIGURE_TUNING = {
 /** What a hanging item is moved by: its place in the hand and its place of rest. */
 interface Hold {
   entry: number;
+  /** In the off hand, which draws at its own moment. */
+  other: boolean;
   /** Whether it is kept out of the legs while it is in the hand: not a shield, which is strapped on. */
   clear: boolean;
   /** How it is turned for that (rad, along the turn's axis, the model's space). */
@@ -126,19 +137,33 @@ interface Shown {
   built: BuiltCharacter;
 }
 
+/** What is to be drawn: the character as it is, or the shape it is in and what that holds. */
 interface Wish {
   look: Appearance;
   gear: Equipment;
 }
 
+function wishOf(look: Appearance, gear: Equipment, shape: FigureShape | null): Wish {
+  const s = shape && shapeById(shape.id);
+  return s ? { look: inShape(s, shape.fur), gear: gearInShape(s, gear) } : { look, gear };
+}
+
 /**
  * Fetches what a character would be drawn from, where nothing waits for it yet: the creator's,
- * for a choice that is only pointed at.
+ * for a choice that is only pointed at, or the shape of one who may change in the next fight.
  */
-export function fetchAhead(assets: CharacterAssets, look: Appearance, gear: Equipment): void {
+export function fetchAhead(
+  assets: CharacterAssets,
+  own: Appearance,
+  worn: Equipment,
+  shape: FigureShape | null = null,
+): void {
   const { files, wardrobe } = assets;
-  const { mesh, needs } = wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
-  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, look.people)])
+  const { look, gear } = wishOf(own, worn, shape);
+  const { mesh, needs } = wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
+  const beast = shapeById(look.people);
+  const whose = beast ? clipsInShape(beast, gear.items.mainHand?.weaponClass) : look.people;
+  for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, whose)])
     if (!files.has(key)) void files.want(key, true);
 }
 
@@ -159,6 +184,7 @@ export class CharacterFigure {
   private frame: BodyFrame;
   private look: Appearance;
   private gear: Equipment;
+  private shape: FigureShape | null;
   private readonly mesh: SkinnedMesh;
   private readonly skeleton: EntitySkeleton;
   private readonly drawn: DrawnCharacter;
@@ -210,8 +236,10 @@ export class CharacterFigure {
   ) {
     this.look = options.appearance;
     this.gear = options.equipment ?? emptyEquipment();
-    this.frame = this.look.body.frame;
-    this.body = this.animate(this.look);
+    this.shape = options.shape ?? null;
+    const { look } = this.wish();
+    this.frame = look.body.frame;
+    this.body = this.animate(look);
     this.drawn = { row: surface.dyes.take(), dissolve: 0, flash: 0, hold: 0 };
     this.skeleton = new EntitySkeleton(this.body.rig.count + HELD_ENTRIES);
     this.mesh = new SkinnedMesh(new BufferGeometry(), surface.material);
@@ -221,7 +249,7 @@ export class CharacterFigure {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.skeleton.bindTo(this.mesh);
     this.object.add(this.mesh);
-    this.measure(this.look);
+    this.measure(look);
     this.arm();
     this.ready = this.renew();
     // Whoever does not wait for it must not find an unhandled rejection.
@@ -309,6 +337,22 @@ export class CharacterFigure {
     return this.renew();
   }
 
+  /** The shape it is in, or null; `appearance` and `equipment` stay the character's own. */
+  get inShape(): FigureShape | null {
+    return this.shape;
+  }
+
+  /**
+   * Goes into a shape, or out of it with null: another mesh and another size, at one moment and
+   * in one pose, once its files are there (`fetchAhead` before a fight). Of a body on the shape's
+   * own frame and on everyone's clips the animator stays and goes on where it was; another body
+   * gets a new one, as at any change of frame (`animator`).
+   */
+  setShape(shape: FigureShape | null): Promise<void> {
+    this.shape = shape;
+    return this.renew();
+  }
+
   /** Puts the figure in the world. Not drawn until it is placed. */
   addTo(layer: EntityLayer, options: { range?: number } = {}): Entity {
     const { castShadows } = this;
@@ -351,7 +395,8 @@ export class CharacterFigure {
     events.length = 0;
     if (body.footfallL) this.step(0, drive);
     if (body.footfallR) this.step(1, drive);
-    if (body.impact) events.push(IMPACT);
+    if (body.impact) events.push(body.strikes === 'left' ? IMPACT_LEFT : IMPACT);
+    if (body.second) events.push(IMPACT_LEFT);
     if (body.released) events.push(RELEASE);
     this.bow.wait(dt);
     this.waited += dt;
@@ -367,9 +412,10 @@ export class CharacterFigure {
         this.hide(palette, h.entry);
         continue;
       }
-      this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
+      const inHand = h.other ? body.otherInHand : body.weaponInHand;
+      this.hang(inHand ? h.drawn : h.sheathed, palette, h.entry * 16);
       const slot = h.entry - body.rig.count;
-      if (body.weaponInHand && h.clear && this.limbs)
+      if (inHand && h.clear && this.limbs)
         clearOfBody(
           palette,
           h.entry * 16,
@@ -423,8 +469,8 @@ export class CharacterFigure {
     const { mainHand, offHand } = this.gear.items;
     this.drive.weaponClass = mainHand?.weaponClass ?? 'unarmed';
     const other = offHand && itemType(offHand.type)?.offHandClass;
-    // A second blade hangs beside the first: it has no pose of its own.
-    this.drive.offHand = other === 'shield' || other === 'focus' ? other : 'none';
+    this.drive.offHand =
+      other === 'shield' || other === 'focus' ? other : offHand?.weaponClass ? 'dual' : 'none';
     this.drive.drawn = this.gear.drawn;
     this.learn();
   }
@@ -437,7 +483,7 @@ export class CharacterFigure {
     const keys = this.assets.clipKeys(
       this.frame,
       fightRoles(weaponClass, offHand),
-      this.movesOf(this.look),
+      this.movesOf(this.wish().look),
     );
     for (const end of this.moves.splice(0)) end();
     for (const key of keys)
@@ -447,14 +493,18 @@ export class CharacterFigure {
         });
   }
 
+  private wish(): Wish {
+    return wishOf(this.look, this.gear, this.shape);
+  }
+
   private planOf({ look, gear }: Wish): CharacterPlan {
     const { wardrobe, files } = this.assets;
-    return wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
+    return wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
   }
 
   private renew(): Promise<void> {
     if (this.gone) return Promise.resolve();
-    const wish: Wish = { look: this.look, gear: this.gear };
+    const wish = this.wish();
     if (!this.busy && this.shown) {
       const plan = this.planOf(wish);
       if (this.shown.key === plan.mesh.key) {
@@ -566,7 +616,7 @@ export class CharacterFigure {
       this.body = this.animate(look);
     } else {
       const { rig, measures } = frame;
-      const people = peopleById(look.people)!;
+      const people = bodyById(look.people)!;
       this.body.setProportions(bodyProportions(rig, look, people, measures));
       this.body.carriage = carriageOf(rig, people);
     }
@@ -582,7 +632,7 @@ export class CharacterFigure {
     // A people with a body mesh of its own says how large its things are and where its sockets
     // lie (`People.held`); on the others both follow the body's shape. There a grip fits the hand,
     // but a small people's sword is no toy.
-    const { held } = peopleById(look.people)!;
+    const { held } = bodyById(look.people)!;
     const own = held.size !== 1;
     const scale = own ? held.size : Math.sqrt(size * hand);
     const hang = (socket: SocketFrame): Hang => {
@@ -602,6 +652,7 @@ export class CharacterFigure {
     this.rehang = true;
     this.holds = plan.held.map((h) => ({
       entry: rig.count + HELD_SLOTS.indexOf(h.slot),
+      other: h.slot === 'offHand',
       clear: itemType(h.item.type)?.offHandClass !== 'shield',
       turned: new Float32Array(3),
       drawn: hang(h.drawn),
@@ -616,6 +667,8 @@ export class CharacterFigure {
 
   /** Whose clips it plays, of those with clips of their own. */
   private movesOf(look: Appearance): string {
+    const shape = shapeById(look.people);
+    if (shape) return clipsInShape(shape, this.gear.items.mainHand?.weaponClass);
     return this.options.moves ?? look.people;
   }
 
@@ -627,7 +680,7 @@ export class CharacterFigure {
   private animate(look: Appearance): CharacterAnimator {
     const frame = this.assets.frames[this.frame];
     const { rig, measures } = frame;
-    const people = peopleById(look.people)!;
+    const people = bodyById(look.people)!;
     const carriage = carriageOf(rig, people);
     return new CharacterAnimator(this.clipsFor(frame, look), {
       proportions: bodyProportions(rig, look, people, measures),
@@ -748,7 +801,8 @@ function middleOf(l: BuiltLevel, entry: number): number[] | null {
 }
 
 const NOTHING: UpdateOptions = {};
-const IMPACT: FigureEvent = { type: 'impact' };
+const IMPACT: FigureEvent = { type: 'impact', hand: 'right' };
+const IMPACT_LEFT: FigureEvent = { type: 'impact', hand: 'left' };
 const RELEASE: FigureEvent = { type: 'release' };
 const turn = new Float32Array(16);
 const grip = new Float32Array(3);

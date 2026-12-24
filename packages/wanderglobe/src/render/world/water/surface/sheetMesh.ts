@@ -1,0 +1,384 @@
+/**
+ * The water's surface of one tile as a mesh (docs/water/water-surface.md), from its cells
+ * (`world/water/waterData.ts`). A vertex stands at each cell's center, at the water's level, and a
+ * triangle is kept where a corner holds water or lies within the highest tide's reach. On the dry
+ * side of a shore the sheet runs on at the water's level into the bank, so its depth crosses zero
+ * between two vertices and the shoreline is finer than the cells.
+ *
+ * A tile's mesh reaches half a cell past its edges and the material cuts it there (`place.zw`),
+ * so tiles meet without a gap or an overlap whatever their levels. Tiles of one level hold the
+ * same vertices along a shared edge, since a cell is a pure function of its place and size.
+ *
+ * Texture coordinates are meters along the cube face's own axes (`place.xy`): they run on over
+ * all tiles of a face, and the flow is given along them.
+ */
+import { CUBE_FACES } from '../../../../core/coords';
+import type { TileKey } from '../../../../core/tiles';
+import { Vec3d } from '../../../../core/vec3d';
+import { tideShare } from '../../../../world/water/tides';
+import { cellDirection, NO_WATER, WaterKind } from '../../../../world/water/waterData';
+import type { WaterCells } from '../../../../world/water/waterData';
+
+export const SHEET = {
+  /** The texture coordinates' period (m): every pattern's own period divides it. */
+  period: 4096,
+  /** Depth (m, negative) past the highest tide's shore that still draws: the edge's fade. */
+  beyond: 0.05,
+  /** Rounds in which water's kind and level spread over the dry ground beside it (cells). */
+  spread: 3,
+  /** Half-width of a channel in cells from which the cells show it, and all of it. */
+  resolved: [1.1, 2.6] as const,
+  /** Cells to each side that a channel's half-width is taken over. */
+  widthReach: 3,
+  /** A river's water takes on the sea's look over its last this much of fall (m). */
+  salt: 0.4,
+  /** A face: ground steeper than this (m/m). A dry cell there looks this far for water (cells). */
+  steep: 1,
+  drape: 4,
+  /** Water deeper than this (m) is drawn in squares of `open` cells. */
+  deep: 8,
+  open: 4,
+  /** Most horizontal meters the shoreline moves per meter of tide: the flattest shore's. */
+  flattest: 1000,
+};
+
+/** Floats per vertex of each attribute. */
+export const SHEET_ATTRIBUTES = {
+  position: 3,
+  normal: 3,
+  /** Depth (m, negative on land), shore distance (m), white water, turbidity. */
+  water: 4,
+  /** The flow along the face's axes (m/s), the sea's share, standing fresh water's share. */
+  flow: 4,
+  /** Meters along the face's axes modulo the period, and the place in the tile (0 to 1). */
+  place: 4,
+  /**
+   * Half the tide's range here (m), the shore's shift per meter of tide, the share drawn, and the
+   * share of the shore that is the open water's and not a channel's.
+   */
+  tide: 4,
+} as const;
+export type SheetAttribute = keyof typeof SHEET_ATTRIBUTES;
+
+export interface SheetMesh {
+  key: TileKey;
+  /** Where positions count from (m, planet-centered). */
+  origin: Vec3d;
+  vertices: number;
+  attributes: Record<SheetAttribute, Float32Array>;
+  index: Uint32Array;
+  /**
+   * The dual vectors of the face's axes at the tile's middle: a tangent vector's part along an
+   * axis is its dot product with that axis's dual.
+   */
+  dualS: Vec3d;
+  dualT: Vec3d;
+  /** The cells' size (m). */
+  cell: number;
+  /** Farthest vertex from the origin (m), with the highest tide and the waves. */
+  reach: number;
+}
+
+/**
+ * Gives the steep faces in `cells` the water the terrain paints on them, `painted` m deep. Down a
+ * face the ground falls between two vertices of the terrain's mesh by more than the river's level
+ * does between its own points, so cells there come out dry behind painted water. They take the
+ * nearest wet cell's flow, and all water on a face is white. `shown` is as for `buildSheet`.
+ */
+export function drapeFaces(
+  cells: WaterCells,
+  radius: number,
+  shown: ArrayLike<number>,
+  painted: ArrayLike<number>,
+): void {
+  const { stride: W, kind } = cells;
+  const cell = ((Math.PI / 2) * radius) / (cells.size * 2 ** cells.key.level);
+  const { steep, drape } = SHEET;
+  const river = (q: number) => kind[q] === WaterKind.River || kind[q] === WaterKind.Stream;
+  const was = Uint8Array.from(kind, (_, q) => (river(q) ? 1 : 0));
+  for (let j = 1; j < W - 1; j++)
+    for (let i = 1; i < W - 1; i++) {
+      const q = j * W + i;
+      const slope =
+        Math.hypot(shown[q + 1]! - shown[q - 1]!, shown[q + W]! - shown[q - W]!) / (2 * cell);
+      if (slope < steep) continue;
+      if (was[q]) {
+        cells.turbulence[q] = 1;
+        continue;
+      }
+      if (kind[q] !== WaterKind.Dry && kind[q] !== WaterKind.Wash) continue;
+      if (!(painted[q]! > 0)) continue;
+      let from = -1;
+      let best = Infinity;
+      for (let b = Math.max(0, j - drape); b <= Math.min(W - 1, j + drape); b++)
+        for (let a = Math.max(0, i - drape); a <= Math.min(W - 1, i + drape); a++) {
+          const far = (a - i) ** 2 + (b - j) ** 2;
+          if (was[b * W + a] && far < best) [best, from] = [far, b * W + a];
+        }
+      if (from < 0) continue;
+      kind[q] = kind[from]!;
+      cells.depth[q] = Math.min(1, painted[q]!);
+      cells.level[q] = cells.surface[q] = shown[q]!;
+      cells.flowEast[q] = cells.flowEast[from]!;
+      cells.flowNorth[q] = cells.flowNorth[from]!;
+      cells.turbidity[q] = cells.turbidity[from]!;
+      cells.turbulence[q] = 1;
+      cells.shore[q] = Math.max(cells.shore[from]!, 0.5 * cell);
+    }
+}
+
+const wrap = (x: number) => ((x % SHEET.period) + SHEET.period) % SHEET.period;
+
+/**
+ * The sheet over `cells`; null where the tile holds no water. `shown` is the height (m) the
+ * terrain draws at each cell, water included: the sheet never lies under it where it is wet.
+ * `open` is `openShore`'s; without it all shores are open.
+ */
+export function buildSheet(
+  cells: WaterCells,
+  radius: number,
+  shown?: ArrayLike<number>,
+  open?: ArrayLike<number>,
+): SheetMesh | null {
+  const { key: k, size: n, stride: W } = cells;
+  const count = W * W;
+  const cell = ((Math.PI / 2) * radius) / (n * 2 ** k.level);
+
+  // The water's kind, spread over the ground beside it. Ground far from any water borders a sheet
+  // only where the highest tide reaches: there the water is the sea's.
+  const sea = new Float32Array(count);
+  const still = new Float32Array(count);
+  const far = (q: number) => cells.level[q] === NO_WATER;
+  const level = cells.level.map((l) => (l === NO_WATER ? 0 : l));
+  const depths = cells.depth.map((d, q) => (far(q) && shown ? -Math.max(0.05, shown[q]!) : d));
+  const known = new Uint8Array(count);
+  for (let q = 0; q < count; q++) {
+    const kind = cells.kind[q]!;
+    if (kind === WaterKind.Dry || kind === WaterKind.Wash) continue;
+    known[q] = 1;
+    if (kind === WaterKind.Sea || kind === WaterKind.Intertidal) sea[q] = 1;
+    else if (kind === WaterKind.Lake || kind === WaterKind.Pool || kind === WaterKind.Oxbow)
+      still[q] = 1;
+    // A river turns into the sea over its last reach, not at the line where its plan ends.
+    else sea[q] = Math.max(0, 1 - Math.max(0, level[q]!) / SHEET.salt) ** 2;
+  }
+  for (let round = 1; round <= SHEET.spread; round++)
+    for (let j = 0, q = 0; j < W; j++)
+      for (let i = 0; i < W; i++, q++) {
+        if (known[q]) continue;
+        let w = 0;
+        let s = 0;
+        let l = 0;
+        for (let b = Math.max(0, j - 1); b <= Math.min(W - 1, j + 1); b++)
+          for (let a = Math.max(0, i - 1); a <= Math.min(W - 1, i + 1); a++) {
+            const o = b * W + a;
+            if (!known[o] || known[o] > round) continue;
+            w++;
+            s += sea[o]!;
+            l += still[o]!;
+          }
+        if (w === 0) continue;
+        known[q] = round + 1;
+        sea[q] = s / w;
+        still[q] = l / w;
+      }
+
+  // Half the range the tide moves each cell's water by.
+  const amplitude = new Float32Array(count);
+  const [r00, r10, r01, r11] = cells.range as unknown as [number, number, number, number];
+  let wet = false;
+  const draws = new Uint8Array(count);
+  for (let j = 0, q = 0; j < W; j++)
+    for (let i = 0; i < W; i++, q++) {
+      const u = (i - cells.border + 0.5) / n;
+      const v = (j - cells.border + 0.5) / n;
+      const range = (r00 * (1 - u) + r10 * u) * (1 - v) + (r01 * (1 - u) + r11 * u) * v;
+      amplitude[q] = 0.5 * Math.max(0, range) * tideShare(level[q]!, range) * (1 - still[q]!);
+      if (!far(q) && cells.depth[q]! + amplitude[q]! > -SHEET.beyond) {
+        draws[q] = 1;
+        wet = true;
+      }
+    }
+  if (!wet) return null;
+
+  // The triangles, over the cells' own square and half a cell round it.
+  const slot = new Int32Array(count).fill(-1);
+  const used: number[] = [];
+  const index: number[] = [];
+  const vertex = (q: number): number => {
+    if (slot[q]! < 0) {
+      slot[q] = used.length;
+      used.push(q);
+    }
+    return slot[q]!;
+  };
+  const quad = (q: number, step: number) => {
+    const [a, b, c, d] = [q, q + step, q + step * (W + 1), q + step * W] as const;
+    if (draws[a] || draws[b] || draws[c]) index.push(vertex(a), vertex(b), vertex(c));
+    if (draws[a] || draws[c] || draws[d]) index.push(vertex(a), vertex(c), vertex(d));
+  };
+  // Open water takes one square for `open` cells each way: nothing there is as small as a cell.
+  const deep = (q: number, step: number) => {
+    for (let b = 0; b <= step; b++)
+      for (let a = 0; a <= step; a++) if (!(cells.depth[q + b * W + a]! > SHEET.deep)) return false;
+    return true;
+  };
+  const { open: wide } = SHEET;
+  const { border } = cells;
+  const merged = new Uint8Array(count);
+  for (let y = 0; y < n; y += wide)
+    for (let x = 0; x < n; x += wide) {
+      const q = (y + border) * W + x + border;
+      if (!deep(q, wide)) continue;
+      for (let b = 0; b < wide; b++) merged.fill(1, q + b * W, q + b * W + wide);
+      quad(q, wide);
+    }
+  for (let j = border - 1; j < border + n; j++)
+    for (let i = border - 1; i < border + n; i++) if (!merged[j * W + i]) quad(j * W + i, 1);
+  if (index.length === 0) return null;
+
+  // Heights: the water's level, at least what the terrain shows of it. The ground beside takes the
+  // same rule where no tide lifts the sheet: the shoreline lies between a wet and a dry vertex.
+  const height = new Float64Array(count);
+  for (let q = 0; q < count; q++) {
+    height[q] = level[q]!;
+    if (shown && (cells.surface[q] !== NO_WATER || (known[q]! > 0 && amplitude[q]! < 0.05)))
+      height[q] = Math.max(height[q]!, shown[q]!);
+  }
+  const middle = cellDirection(k, n, n / 2 - 0.5, n / 2 - 0.5);
+  let mean = 0;
+  for (const q of used) mean += height[q]! / used.length;
+  const origin = middle.clone().scale(radius + mean);
+
+  // The face's axes at the tile's middle, per meter along them, and their duals.
+  const along = cellDirection(k, n, n / 2 + 0.5, n / 2 - 0.5)
+    .sub(cellDirection(k, n, n / 2 - 1.5, n / 2 - 0.5))
+    .scale(radius / (2 * cell));
+  const across = cellDirection(k, n, n / 2 - 0.5, n / 2 + 0.5)
+    .sub(cellDirection(k, n, n / 2 - 0.5, n / 2 - 1.5))
+    .scale(radius / (2 * cell));
+  const ss = along.dot(along);
+  const tt = across.dot(across);
+  const st = along.dot(across);
+  const det = ss * tt - st * st;
+  const dualS = along
+    .clone()
+    .scale(tt / det)
+    .addScaled(across, -st / det);
+  const dualT = across
+    .clone()
+    .scale(ss / det)
+    .addScaled(along, -st / det);
+
+  const V = used.length;
+  const attributes = Object.fromEntries(
+    Object.entries(SHEET_ATTRIBUTES).map(([name, size]) => [name, new Float32Array(V * size)]),
+  ) as Record<SheetAttribute, Float32Array>;
+  const face = CUBE_FACES[k.face]!;
+  const total = n * 2 ** k.level;
+  const tan = (g: number) => Math.tan((Math.PI / 4) * ((2 * g + 1) / total - 1));
+  const tu = Float64Array.from({ length: W }, (_, i) => tan(k.x * n + i - cells.border));
+  const tv = Float64Array.from({ length: W }, (_, j) => tan(k.y * n + j - cells.border));
+  const s0 = wrap(k.x * n * cell);
+  const t0 = wrap(k.y * n * cell);
+  const d = new Vec3d();
+  const east = new Vec3d();
+  let reach2 = 0;
+  for (let v = 0; v < V; v++) {
+    const q = used[v]!;
+    const i = q % W;
+    const j = (q - i) / W;
+    d.copy(face.normal).addScaled(face.uAxis, tu[i]!).addScaled(face.vAxis, tv[j]!).normalize();
+    const r = radius + height[q]!;
+    const x = d.x * r - origin.x;
+    const y = d.y * r - origin.y;
+    const z = d.z * r - origin.z;
+    attributes.position.set([x, y, z], 3 * v);
+    reach2 = Math.max(reach2, x * x + y * y + z * z);
+
+    // The slope of the water's own level, from the cells to each side: where the sheet only climbs
+    // a bank with the terrain's mesh, the water on it is level.
+    const side = (o: number, m: number, f: ArrayLike<number>): number =>
+      far(o) || far(m) ? 0 : f[o]! - f[m]!;
+    const e = i < W - 1 ? q + 1 : q;
+    const w = i > 0 ? q - 1 : q;
+    const u = j < W - 1 ? q + W : q;
+    const s = j > 0 ? q - W : q;
+    const hs = side(e, w, level) / ((i < W - 1 && i > 0 ? 2 : 1) * cell);
+    const ht = side(u, s, level) / ((j < W - 1 && j > 0 ? 2 : 1) * cell);
+    d.addScaled(dualS, -hs).addScaled(dualT, -ht);
+    const nl = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    attributes.normal.set([d.x / nl, d.y / nl, d.z / nl], 3 * v);
+    d.addScaled(dualS, hs).addScaled(dualT, ht);
+
+    const depth = Math.max(-20, depths[q]!);
+    attributes.water.set(
+      [depth, cells.shore[q]!, cells.turbulence[q]!, cells.turbidity[q]!],
+      4 * v,
+    );
+    const fe = cells.flowEast[q]!;
+    const fn = cells.flowNorth[q]!;
+    let fs = 0;
+    let ft = 0;
+    if (fe !== 0 || fn !== 0) {
+      const flat = Math.hypot(d.x, d.z) || 1;
+      east.set(d.z / flat, 0, -d.x / flat);
+      const fx = fe * east.x - (fn * d.y * d.x) / flat;
+      const fy = fn * flat;
+      const fz = fe * east.z - (fn * d.y * d.z) / flat;
+      fs = fx * dualS.x + fy * dualS.y + fz * dualS.z;
+      ft = fx * dualT.x + fy * dualT.y + fz * dualT.z;
+    }
+    attributes.flow.set([fs, ft, sea[q]!, still[q]!], 4 * v);
+    const ci = i - cells.border + 0.5;
+    const cj = j - cells.border + 0.5;
+    attributes.place.set([s0 + ci * cell, t0 + cj * cell, ci / n, cj / n], 4 * v);
+    // Where the water's level is known on one side alone, from that side.
+    const rise = (o: number, m: number, row: number): number => {
+      const [a, b] = [far(o) ? q : o, far(m) ? q : m];
+      return a === b ? 0 : (depths[a]! - depths[b]!) / (((a - b) / row) * cell);
+    };
+    const slope = far(q) ? 0 : Math.hypot(rise(e, w, 1), rise(u, s, W));
+    const run = 1 / Math.max(slope, 1 / SHEET.flattest);
+    attributes.tide.set(
+      [amplitude[q]!, run, shownShare(cells, i, j, sea[q]! + still[q]!, cell), open?.[q] ?? 1],
+      4 * v,
+    );
+  }
+  return {
+    key: k,
+    origin,
+    vertices: V,
+    attributes,
+    index: Uint32Array.from(index),
+    dualS,
+    dualT,
+    cell,
+    reach: Math.sqrt(reach2) + 10,
+  };
+}
+
+/**
+ * The share of the sheet drawn over a channel: none where it is too narrow for the cells, which
+ * would show it as a row of puddles. The terrain's painted water stays there.
+ */
+function shownShare(
+  cells: WaterCells,
+  i: number,
+  j: number,
+  standing: number,
+  cell: number,
+): number {
+  if (standing >= 1) return 1;
+  const { stride: W, shore } = cells;
+  const r = SHEET.widthReach;
+  let half = 0;
+  for (let b = Math.max(0, j - r); b <= Math.min(W - 1, j + r); b++)
+    for (let a = Math.max(0, i - r); a <= Math.min(W - 1, i + r); a++) {
+      const v = shore[b * W + a]!;
+      if (v > half) half = v;
+    }
+  const [lo, hi] = SHEET.resolved;
+  const t = Math.min(1, Math.max(0, (half / cell - lo) / (hi - lo)));
+  return Math.max(standing, t * t * (3 - 2 * t));
+}

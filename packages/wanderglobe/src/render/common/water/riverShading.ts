@@ -70,6 +70,11 @@ export class RiverStyle {
   readonly bank = uniform(1);
   /** Natural banks: wander, swelling and ragged edges (0 = smooth lines). */
   readonly natural = uniform(1);
+  /**
+   * With a water plan: 1 where the meshes from `CHANNEL_SECTION.minLevel` carry the carved channels, their
+   * water's level in the vertices' lake depth; 0 draws every river by its distance.
+   */
+  readonly carved = uniform(0);
 }
 
 export { NATURAL_BANKS };

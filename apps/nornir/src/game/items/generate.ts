@@ -57,8 +57,6 @@ export interface ItemRequest {
   style: GearStyle;
   /** The people it is made for; left out, it may use any part. */
   people?: Wearer;
-  /** Part slots that are filled wherever a part fits, though the type may go without (`rim`). */
-  whole?: readonly string[];
 }
 
 /** Tuning values of the looks. */
@@ -300,8 +298,7 @@ function makeItem(
     const r = stream.fork(`part/${s.id}`);
     const have = parts.map((p) => p.id);
     const fit = catalog.fitting(type, s.id, people).filter((p) => partGoesOn(p, have));
-    const always = s.required || request.whole?.includes(s.id);
-    if (fit.length > 0 && (always || r.chance(tier.ornament))) parts.push(r.pick(fit));
+    if (fit.length > 0 && (s.required || r.chance(tier.ornament))) parts.push(r.pick(fit));
   }
   const m = stream.fork('materials');
   const materials = drawMaterials(m, type, parts, rarity, style, scheme, offPalette);
@@ -378,8 +375,6 @@ export interface OutfitRequest {
   offHand?: OffHandClass | 'none';
   /** One rarity for every piece; drawn for each if left out. */
   rarity?: Rarity;
-  /** Of every piece (`ItemRequest.whole`). */
-  whole?: readonly string[];
 }
 
 /** The chance that an outfit fills each slot; the slots not named are always filled. */
@@ -404,7 +399,7 @@ export function generateOutfit(
   catalog: PartCatalog,
   names: NameSource,
 ): { equipment: Equipment; missing: Slot[] } {
-  const { stream, level, style, people, rarity, whole } = request;
+  const { stream, level, style, people, rarity } = request;
   const weight =
     request.weight ??
     weighted(stream.fork('weight'), ARMOR_WEIGHTS, (w) => Math.max(1e-3, style.weights[w]));
@@ -441,7 +436,7 @@ export function generateOutfit(
     }
     const type = r.fork('type').pick(types);
     const item = makeItem(
-      { stream: r, level, style, people, rarity, whole },
+      { stream: r, level, style, people, rarity },
       type,
       catalog,
       names,

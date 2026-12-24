@@ -4,12 +4,12 @@
  * time. One PNG a movement into `tools/out/motion/`, and the figures of its feet on the console.
  *
  * `set` runs a weapon class's whole set through (WEAPON: ready, three blows, the block, a spell,
- * blows taken, a stun, sheathing), `life` and `emotes` what there is outside a fight. `frenzy` is
- * the bärsärk's (OFF=shield), and OF=draug WEAPON=twoHanded films with the draug's own clips:
+ * blows taken, a stun, sheathing), `blows` four of its blows on end, `life` and `emotes` what there is outside a fight. `frenzy` is
+ * the bärsärk's (OFF=oneHanded: a weapon in each hand), and OF=draug WEAPON=twoHanded films with the draug's own clips:
  * `foeStands`, `foeRises`, `foeWalks` and `foeChases` as fast as the rules have it go.
  *
  * Env: MOVES=walk,run,… for some (the walks and swings by default); PEOPLE, FRAME, WEAPON, OF, OFF
- * (shield, focus), KEY another lot,
+ * (shield, focus, oneHanded for a second weapon), KEY another lot,
  * WEIGHT (cloth, leather, mail, plate) the character; W and H a frame's size;
  * TAG names the files. EYE=<degrees from the front>,<height>,<distance> looks from elsewhere.
  */
@@ -142,7 +142,7 @@ const armed: Told = (d) => {
   d.drawn = true;
   d.events.push({ type: 'draw' });
 };
-const frenzy = (phase: 'bite' | 'roar' | 'end') => ({ type: 'frenzy', phase }) as const;
+const roar = { type: 'frenzy', phase: 'roar' } as const;
 /** On at a steady pace (m/s) with the weapon in its hands. */
 const goes = (speed: number, every: number): Move => ({
   at: FLAT,
@@ -159,21 +159,18 @@ const MOVES: Record<string, Move> = {
     [25, 1.35, 3.6],
     [
       { tell: armed, shots: [1.7], lasts: 1.8 },
-      { tell: frenzy('bite'), shots: [0.1, 0.2, 0.3, 0.5, 0.6, 0.7, 0.8, 1.2], lasts: 1.6 },
-      { tell: frenzy('end'), shots: [0.1, 0.25], lasts: 0.8 },
-      { tell: frenzy('roar'), shots: [0.1, 0.17, 0.25, 0.33, 0.6, 0.95, 1.2], lasts: 2 },
+      { tell: roar, shots: [0.1, 0.2, 0.3, 0.42, 0.5, 0.6, 0.8, 1, 1.3, 1.5, 1.7], lasts: 2 },
     ],
   ),
-  // The bite broken off by the roar, on the run.
+  // The roar's way back broken off by the first steps of the rage.
   frenzyRuns: {
     at: FLAT,
-    keys: (t) => (t > 1.4 ? go(1) : {}),
+    keys: (t) => (t > 2.8 ? go(1) : {}),
     told: [
       [0.1, armed],
-      [1.2, frenzy('bite')],
-      [2.2, frenzy('roar')],
+      [1.2, roar],
     ],
-    from: 1.5,
+    from: 2.3,
     every: 0.1,
     frames: 18,
     eye: [40, 1.35, 4],
@@ -236,6 +233,18 @@ const MOVES: Record<string, Move> = {
         shots: [0.3, 0.6, 0.9, 1.3],
         lasts: 1.6,
       },
+    ],
+  ),
+  // Four plain blows at the player's pace, each the set's own choice after the last.
+  blows: scene(
+    [20, 1.3, 3.6],
+    [
+      { tell: armed, shots: [], lasts: 1.8 },
+      ...Array.from({ length: 4 }, () => ({
+        tell: { type: 'attack', windup: 0.35 } as const,
+        shots: [0.1, 0.2, 0.28, 0.35, 0.42, 0.5, 0.65, 0.85, 1.1],
+        lasts: 2.4,
+      })),
     ],
   ),
   // Before the half-meter box, its edge at the heels.

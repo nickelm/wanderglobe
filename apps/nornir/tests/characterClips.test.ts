@@ -21,7 +21,6 @@ import {
 } from '../src/game/animation';
 import type { AnimClip, ClipTable, ModelPose, Rig } from '../src/game/animation';
 import { rotate } from '../src/game/animation/math';
-import { FACE_LANDMARKS } from '../src/game/character/face';
 import type { CharacterManifest, ClipRecord } from '../src/game/character/manifest';
 import type { BodyFrame } from '../src/game/character/peoples';
 import { readAllClips } from '../tools/characters/clipsRead';
@@ -196,46 +195,6 @@ describe.each(['masculine', 'feminine'])('the clips on the %s rig', (frame) => {
       }
       // A fast blow may graze the shirt for a frame or two.
       expect(inside, name).toBeLessThanOrEqual(2);
-    }
-  });
-
-  it('put the rim of the round shield between the teeth, and keep it there', () => {
-    const { rig, set } = built.get(frame)!;
-    const bite = set.get('frenzy.bite')!;
-    const [from, to] = bite.markers.hold!;
-    expect(bite.markers.impact).toBeLessThanOrEqual(from);
-    const { head, handL } = rig.role;
-    const mouth = FACE_LANDMARKS[frame as BodyFrame].mouth.map(
-      (v, k) => v - rig.restModelT[head * 3 + k],
-    );
-    const { position, rotation } = manifest.sockets[frame as BodyFrame]['hand_l.shield'];
-    const put = (q: Float32Array | number[], i: number, v: readonly number[]) => {
-      const o = [0, 0, 0];
-      rotate(o, 0, q, i * 4, v[0], v[1], v[2]);
-      return o;
-    };
-    const rest = rig.restModelR.slice(head * 4, head * 4 + 4).map((v, k) => (k < 3 ? -v : v));
-    for (let f = Math.ceil(bite.markers.impact! * bite.fps); f <= to * bite.fps; f++) {
-      const { t, r } = posed(rig, bite, f);
-      const lips = put(r, head, put(rest, 0, mouth)).map((v, k) => v + t[head * 3 + k]);
-      const grip = put(r, handL, position).map((v, k) => v + t[handL * 3 + k]);
-      // Along the shield's axes: right and up on its face, and out of it.
-      const at = [0, 1, 2].map((axis) => {
-        const e = put(
-          r,
-          handL,
-          put(
-            [...rotation],
-            0,
-            [0, 1, 2].map((k) => (k === axis ? 1 : 0)),
-          ),
-        );
-        return e.reduce((sum, v, k) => sum + v * (lips[k] - grip[k]), 0);
-      });
-      // Its radius is 0.3 m: a finger's width of it is behind the lips.
-      expect(Math.hypot(at[0], at[1]), `frame ${f}`).toBeGreaterThan(0.27);
-      expect(Math.hypot(at[0], at[1]), `frame ${f}`).toBeLessThan(0.3);
-      expect(Math.abs(at[2]), `frame ${f}`).toBeLessThan(0.015);
     }
   });
 

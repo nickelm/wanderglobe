@@ -18,9 +18,19 @@ import type { BoneRole, Rig, Side } from './rig';
 /** The frame rate clips are resampled at (1/s). */
 export const CLIP_FPS = 30;
 
+/** Which hand's weapon a blow is struck with. */
+export type Striking = 'right' | 'left' | 'both';
+
 export interface ClipMarkers {
   /** When a blow lands (s). */
   impact?: number;
+  /** Which hand strikes, the right one where left out; of both the right lands on `impact`. */
+  strikes?: Striking;
+  /**
+   * When the left hand does it, where it does not with the right (s): its weapon lands after the
+   * right one's, or is drawn or put away at a time of its own.
+   */
+  second?: number;
   /** When an arrow, a spell or a drawn weapon leaves (s). */
   release?: number;
   /** When a hand takes the next arrow out of the quiver, and when it lies on the string (s). */
@@ -92,8 +102,6 @@ export interface ClipSource {
   release?: number;
   /** Both hands hold one haft for some of it: they keep their distance on another rig. */
   haft?: boolean;
-  /** The left hand holds something to the mouth: on another rig it keeps its place from the head. */
-  mouth?: boolean;
   /** The speed it was recorded at, where known; else it is read from the root or the feet. */
   speed?: Readonly<GroundVelocity>;
 }

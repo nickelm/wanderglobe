@@ -16,7 +16,7 @@
  * the pose is evaluated less often.
  */
 import { contactAt, Locomotion, LOCOMOTION_TUNING } from './blendspace';
-import type { AnimClip } from './clip';
+import type { AnimClip, Striking } from './clip';
 import { HaftHold } from './haft';
 import { FootIK, IK_TUNING, Lean, LookAt } from './ik';
 import type { BodyMotion, GroundHit, GroundProbe } from './ik';
@@ -51,9 +51,10 @@ import {
 } from './pose';
 import type { BoneMask, ModelPose, ModelTurns, Pose, Proportions } from './pose';
 import type { Rig } from './rig';
-import { HIT_SIDES, WEAPON_CLASSES } from './roles';
+import { ANIM_SETS, HIT_SIDES, setOf } from './roles';
 import type {
   AnimOffHand,
+  AnimSet,
   AnimWeaponClass,
   AttackVariant,
   ClipRole,
@@ -89,10 +90,9 @@ export type DriveEvent =
   | { type: 'emote'; emote: Emote }
   /**
    * A frenzy is part of a fight: it breaks off a blow's way back as another blow would, and blows,
-   * spells and blocks break it off. `bite` goes on until `end`, which plays its way out, or until
-   * the `roar`, which ends by itself.
+   * spells and blocks break it off. It ends by itself.
    */
-  | { type: 'frenzy'; phase: Frenzy | 'end' }
+  | { type: 'frenzy'; phase: Frenzy }
   /** `on` false ends a life action that goes on, by its way out where the clip has one. */
   | { type: 'life'; action: LifeAction; on: boolean };
 
@@ -405,18 +405,13 @@ export const WHILE_WALKING: ReadonlySet<Doing> = new Set<Doing>([
   'laugh',
 ]);
 /** What goes round until it is stopped. */
-const GOES_ON: ReadonlySet<Doing | null> = new Set<Doing | null>([
-  'talk1',
-  'talk2',
-  'dance',
-  // Only where a block's clip stands in for it: its own goes round in the middle.
-  'bite',
-]);
+const GOES_ON: ReadonlySet<Doing | null> = new Set<Doing | null>(['talk1', 'talk2', 'dance']);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
 
-const readyClips = (
-  clips: ClipSet,
-): Record<AnimWeaponClass | 'shield' | 'focus', AnimClip | null> => ({
+/** What a ready stance is looked up by: the set, or what is on the left arm. */
+type Stand = AnimSet | 'shield' | 'focus';
+
+const readyClips = (clips: ClipSet): Record<Stand, AnimClip | null> => ({
   unarmed: clips.get('ready.unarmed'),
   oneHanded: clips.get('ready.oneHanded'),
   twoHanded: clips.get('ready.twoHanded'),
@@ -424,19 +419,20 @@ const readyClips = (
   staff: clips.get('ready.staff'),
   shield: clips.get('ready.shield'),
   focus: clips.get('ready.focus'),
+  dual: clips.get('ready.dual'),
 });
 
-/** Each class's blows that are not another one's clip. */
-function ownBlows(clips: ClipSet): Record<AnimWeaponClass, readonly AttackVariant[]> {
-  const of = (w: AnimWeaponClass): AttackVariant[] => {
+/** Each set's blows that are not another one's clip. */
+function ownBlows(clips: ClipSet): Record<AnimSet, readonly AttackVariant[]> {
+  const of = (w: AnimSet): AttackVariant[] => {
     const seen = new Set<string>();
     return ([1, 2, 3] as const).filter((v) => {
       const name = clips.get(`attack.${w}.${v}`)?.name;
       return name !== undefined && !seen.has(name) && !!seen.add(name);
     });
   };
-  const [unarmed, oneHanded, twoHanded, bow, staff] = WEAPON_CLASSES.map(of);
-  return { unarmed, oneHanded, twoHanded, bow, staff };
+  const [unarmed, oneHanded, twoHanded, bow, staff, dual] = ANIM_SETS.map(of);
+  return { unarmed, oneHanded, twoHanded, bow, staff, dual };
 }
 
 /** How high the seat is that a clip sits on (m): under the hips' joint by the flesh there. */
@@ -484,9 +480,13 @@ export class CharacterAnimator {
   /** Whether an attack's blow, or a cast's or arrow's release, fell in the last update. */
   impact = false;
   released = false;
+  /** Which hand the last blow is struck with. Of both, `impact` tells the right's, `second` the left's. */
+  strikes: Striking = 'right';
+  /** Whether the left hand's weapon landed in the last update, after the right one's. */
+  second = false;
   /**
-   * Whether the hand got to what a life action is about: the lid, the herb, the latch; or the teeth
-   * to the rim, and a roar to its fullest.
+   * Whether the hand got to what a life action is about: the lid, the herb, the latch; or a roar
+   * to its fullest.
    */
   touched = false;
   /** Whether a foot came down in the last update, for sound and dust. */
@@ -564,11 +564,11 @@ export class CharacterAnimator {
   private lead = 1;
   private marked = false;
   private actionName: Doing | null = null;
-  /** Whether a life action or a bite keeps going round in the middle of its clip. */
+  /** Whether a life action keeps going round in the middle of its clip. */
   private holding = false;
   private blocking = false;
   /** The blows of each class that have a clip of their own, the last one struck, and the dice. */
-  private blows: Record<AnimWeaponClass, readonly AttackVariant[]>;
+  private blows: Record<AnimSet, readonly AttackVariant[]>;
   private lastBlow = 0;
   /** A blow that waits for the one on its way to land: until its own impact (s, −1: none). */
   private nextIn = -1;
@@ -586,7 +586,7 @@ export class CharacterAnimator {
   private seatHeight = 0;
   private readonly haft: HaftHold;
   /** The ready stances by class, looked up once: a frame builds no names. */
-  private readyClips: Record<AnimWeaponClass | 'shield' | 'focus', AnimClip | null>;
+  private readyClips: Record<Stand, AnimClip | null>;
   private swimSpeed = 1.2;
   /** The clips' version all of that was looked up in, and what the body sits by. */
   private known: number;
@@ -715,7 +715,7 @@ export class CharacterAnimator {
   update(drive: ActorDrive, dt: number): boolean {
     const h = Number.isFinite(dt) && dt > 0 ? dt : 0;
     if (this.clips.version !== this.known) this.refresh();
-    this.impact = this.released = this.touched = false;
+    this.impact = this.second = this.released = this.touched = false;
     this.advance(drive, h);
     for (let i = 0; i < drive.events.length; i++) this.take(drive.events[i], drive);
     drive.events.length = 0;
@@ -757,7 +757,7 @@ export class CharacterAnimator {
     this.state.action = to;
     this.actionClip = clip;
     this.actionName = name;
-    this.holding = (to === 'life' || to === 'frenzy') && clip.markers.hold !== undefined;
+    this.holding = to === 'life' && clip.markers.hold !== undefined;
     this.actionAge = this.actionTime = this.startAt = 0;
     this.windup = this.marker = 0;
     this.nextIn = -1;
@@ -790,26 +790,43 @@ export class CharacterAnimator {
     return this.act('block', clip ?? clips.get(`block.${this.hand()}`));
   }
 
-  /** The off hand's own set, or null: a shield and a focus go with a one-handed weapon. */
-  private guard(): 'shield' | 'focus' | null {
+  /** Whether the off hand has its weapon: the two are not drawn at the same moment. */
+  get otherInHand(): boolean {
+    const { action } = this.state;
+    const second = this.actionClip?.markers.second;
+    if (second === undefined || (action !== 'draw' && action !== 'sheathe'))
+      return this.weaponInHand;
+    return this.actionTime >= second === (action === 'draw');
+  }
+
+  /** The off hand's own set, or null: all of them go with a one-handed weapon. */
+  private guard(): Exclude<AnimOffHand, 'none'> | null {
     if (!this.weaponInHand || this.other === 'none') return null;
+    if (this.other === 'dual') return this.held === 'oneHanded' ? 'dual' : null;
     return this.held === 'oneHanded' || this.held === 'unarmed' ? this.other : null;
   }
 
   private cast(phase: CastPhase): AnimClip | null {
     const { clips } = this;
     const held = this.hand();
-    if (this.guard() === 'shield' || held === 'twoHanded') return clips.get(`cast.blade.${phase}`);
+    const guard = this.guard();
+    if (guard === 'dual') return clips.get(`cast.dual.${phase}`);
+    if (guard === 'shield' || held === 'twoHanded') return clips.get(`cast.blade.${phase}`);
     return clips.get(
       held === 'staff' || held === 'bow' ? `cast.${held}.${phase}` : `cast.${phase}`,
     );
   }
 
-  /** Another blow than the last one, of those the class has. */
-  private nextBlow(of: AnimWeaponClass): AttackVariant {
+  /**
+   * Another blow than the last one, of those the set has. Two weapons change about: after the right
+   * hand's comes the left's, after that the right's again or both.
+   */
+  private nextBlow(of: AnimSet): AttackVariant {
     const own = this.blows[of];
     if (own.length < 2) return own[0] ?? 1;
     this.dice = (Math.imul(this.dice, 48271) >>> 0) % 2147483647 || 1;
+    if (of === 'dual')
+      return this.lastBlow === 1 ? 2 : this.lastBlow === 2 && this.dice % 2 === 0 ? 3 : 1;
     const last = own.indexOf(this.lastBlow as AttackVariant);
     if (last < 0) return own[this.dice % own.length];
     return own[(last + 1 + (this.dice % (own.length - 1))) % own.length];
@@ -845,13 +862,16 @@ export class CharacterAnimator {
     const { action } = this.state;
     if (action === 'life' || action === 'frenzy') this.goRound(clip, dt);
     if (!this.marked && this.actionAge >= this.windup - 1e-6) this.mark(action, drive);
+    const { second } = clip.markers;
+    if (action === 'attack' && second !== undefined && this.marked)
+      this.second = this.actionTime >= second && this.actionTime - dt < second;
     // A block and a held spell go on until told to stop, on a one-shot's last frame if need be.
     const goesOn =
       action === 'block' || action === 'castLoop' || (clip.loop && GOES_ON.has(this.actionName));
     if (!goesOn && this.actionTime >= clip.duration) this.finishAction();
   }
 
-  /** A life action or a frenzy tells when the hand or the teeth are there, and goes round between its way in and out. */
+  /** A life action tells when the hand is there, and goes round between its way in and out; a roar at its fullest. */
   private goRound(clip: AnimClip, dt: number): void {
     const { impact, release, hold } = clip.markers;
     const at = impact ?? release ?? clip.duration * ANIMATOR_TUNING.impactAt;
@@ -877,12 +897,14 @@ export class CharacterAnimator {
 
   /** Swings at once: the blow of a variant, or of 0 for another than the last. */
   private strike(drive: ActorDrive, variant: AttackVariant | 0, windup: number): void {
-    const v = variant === 0 ? this.nextBlow(drive.weaponClass) : variant;
-    const clip = this.clips.get(`attack.${drive.weaponClass}.${v}`);
+    const set = setOf(drive.weaponClass, drive.offHand);
+    const v = variant === 0 ? this.nextBlow(set) : variant;
+    const clip = this.clips.get(`attack.${set}.${v}`);
     this.rouse();
     if (!this.act('attack', clip) || !clip) return;
     this.lastBlow = v;
     const m = clip.markers;
+    this.strikes = m.strikes ?? 'right';
     const at = m.impact ?? m.release ?? clip.duration * ANIMATOR_TUNING.impactAt;
     this.aimAt(clip, at, windup);
     if (this.windup === 0) this.mark('attack', drive);
@@ -986,7 +1008,7 @@ export class CharacterAnimator {
         break;
       case 'draw':
       case 'sheathe': {
-        const clip = clips.get(`${e.type}.${drive.weaponClass}`);
+        const clip = clips.get(`${e.type}.${setOf(drive.weaponClass, drive.offHand)}`);
         if (this.act(e.type, clip) && clip) {
           const at = clip.markers.release ?? clip.duration * T.impactAt;
           this.aimAt(clip, at, at);
@@ -1001,10 +1023,6 @@ export class CharacterAnimator {
         else if (this.state.action === 'life' && this.actionName === e.action) this.leave();
         break;
       case 'frenzy':
-        if (e.phase === 'end') {
-          if (this.actionName === 'bite') this.leave();
-          break;
-        }
         this.rouse();
         this.haste(drive);
         this.act('frenzy', clips.get(`frenzy.${e.phase}`), e.phase);
@@ -1012,7 +1030,7 @@ export class CharacterAnimator {
     }
   }
 
-  /** Ends a life action or a bite: by the clip's way out, or at once where it has none. */
+  /** Ends a life action: by the clip's way out, or at once where it has none. */
   private leave(): void {
     const out = this.holding ? this.actionClip?.markers.hold?.[1] : undefined;
     this.holding = false;

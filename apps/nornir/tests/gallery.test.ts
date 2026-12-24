@@ -6,7 +6,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { readAddress, START, writeAddress } from '../src/app/character/gallery/address';
-import { anyone, castRow, outfitChoices, peopleOf } from '../src/app/character/gallery/cast';
+import {
+  anyone,
+  castRow,
+  outfitChoices,
+  peopleOf,
+  shapeChoices,
+  shapesOf,
+} from '../src/app/character/gallery/cast';
 import type { CastWish } from '../src/app/character/gallery/cast';
 import { FRAME, judge, Series } from '../src/app/character/gallery/meter';
 import type { Run, Spread } from '../src/app/character/gallery/meter';
@@ -304,6 +311,7 @@ describe('the address', () => {
       view: 'change:sit>sitUp',
       people: 'dvarg,troll',
       frame: 'both' as const,
+      shape: 'none,bear.black',
       builds: [-1, 0.5],
       outfit: 'random.2',
       weapon: 'bow',
@@ -334,6 +342,19 @@ describe('the address', () => {
     expect(a.frame).toBeNull();
     expect(a.bench).toBeLessThanOrEqual(120);
     expect(a.cam).toEqual([1, 0, 1]);
+  });
+});
+
+describe('the shapes in the address', () => {
+  it('go along the row, with a coat or none, and leave the others as they are', () => {
+    expect(shapesOf('none,bear,bear.pale')).toEqual([
+      null,
+      { id: 'bear', fur: undefined },
+      { id: 'bear', fur: 'pale' },
+    ]);
+    expect(shapesOf(null)).toEqual([null]);
+    expect(shapesOf('dragon')).toEqual([null]);
+    for (const c of shapeChoices()) expect(shapesOf(c.id)).not.toContain(null);
   });
 });
 

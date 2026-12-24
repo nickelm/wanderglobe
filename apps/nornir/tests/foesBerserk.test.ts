@@ -1,14 +1,17 @@
 /**
  * The bärsärk's rage (WP-2.161, P-054; `berserk.ts`) on synthetic ground, beside the base
- * machine's tests (`foes.test.ts`): when the shield bite begins and that it is told ahead; that
- * a bärsärk biting its shield stands and begins no blow; what the rage lays on its speed, its
+ * machine's tests (`foes.test.ts`): when it is roused and that its roar is told ahead; that
+ * a bärsärk that roars stands and begins no blow; what the rage lays on its speed, its
  * blows and the blows it takes; that raging it does not flee and spent it may; the spent time
- * after it; the 30 s between two bites; that it is calm again when the fight is over; and the
+ * after it; the shape it goes into as it roars and what that is to its body; the 30 s between two
+ * rages; that it is calm again when the fight is over; and the
  * scripted fights against one and two.
  */
 import { describe, expect, it } from 'vitest';
+import { rng } from '@nickelm/wanderglobe/core';
 import { COMBAT } from '../src/game/combat';
-import { FOES } from '../src/game/foes';
+import { shapeById } from '../src/game/character/shapes';
+import { foeKind, foeShape, FOES } from '../src/game/foes';
 import type { Foe, FoeMood } from '../src/game/foes';
 import { fightBack, foesArena, scriptedFight, testLayout } from './foesArena';
 import type { FoesArena, FoesArenaOptions } from './foesArena';
@@ -52,7 +55,7 @@ const hitsBy = (a: FoesArena, id: string) =>
 const within = <T extends { time: number }>(list: T[], from: number, to: number) =>
   list.filter((e) => e.time > from + 0.05 && e.time < to - 0.05);
 
-describe('bärsärk: the shield bite', () => {
+describe('bärsärk: the roar', () => {
   it('begins at 60% of its health, and is told 1.6 s ahead', () => {
     const { a, f } = fight();
     // A point over 60% of its health; then a point under.
@@ -61,39 +64,45 @@ describe('bärsärk: the shield bite', () => {
     expect(f.mood).toBe('calm');
     a.combat.hurt(f.id, 2, 'player');
     // A blow of its own under way lands first.
-    const waited = a.runUntil(1, () => f.mood === 'bite');
+    const waited = a.runUntil(1, () => f.mood === 'rouse');
     expect(waited).toBeLessThanOrEqual(ROW.swing.windup + 2 * STEP);
     const told = a.foeEvents.filter((e) => e.type === 'telegraph');
     expect(told).toEqual([
-      { type: 'telegraph', time: moodAt(a, 'bite'), id: f.id, what: 'bite', duration: RAGE.bite },
+      {
+        type: 'telegraph',
+        time: moodAt(a, 'rouse'),
+        id: f.id,
+        what: 'rouse',
+        duration: RAGE.rouse,
+      },
     ]);
-    expect(RAGE.bite).toBe(1.6);
+    expect(RAGE.rouse).toBe(1.6);
     // Well inside the fight's first 10 s: it was the health that set it off.
     expect(a.foes.time - f.foughtSince).toBeLessThan(RAGE.after - 2);
     a.runUntil(3, () => f.mood === 'rage');
-    expect(moodAt(a, 'rage') - moodAt(a, 'bite')).toBeCloseTo(RAGE.bite, 5);
+    expect(moodAt(a, 'rage') - moodAt(a, 'rouse')).toBeCloseTo(RAGE.rouse, 5);
   });
 
   it('begins 10 s into a fight whatever its health', () => {
     const { a, f, keepUp } = fight();
     const began = a.foeEvents.find((e) => e.type === 'state' && e.state === 'alert')!.time;
-    a.runUntil(15, () => f.mood === 'bite', keepUp(ROW.health));
+    a.runUntil(15, () => f.mood === 'rouse', keepUp(ROW.health));
     expect(f.fighter.health).toBe(ROW.health);
-    const after = moodAt(a, 'bite') - began;
+    const after = moodAt(a, 'rouse') - began;
     expect(after).toBeGreaterThanOrEqual(RAGE.after - 1e-6);
     expect(after).toBeLessThanOrEqual(RAGE.after + ROW.swing.windup + 2 * STEP);
   });
 
-  it('stands and begins no blow while it bites, and finishes a blow before it', () => {
+  it('stands and begins no blow while it roars, and finishes a blow before it', () => {
     const { a, f, keepUp } = fight();
-    a.runUntil(15, () => f.mood === 'bite', keepUp(ROW.health));
+    a.runUntil(15, () => f.mood === 'rouse', keepUp(ROW.health));
     const at = a.at(f);
-    const from = moodAt(a, 'bite');
+    const from = moodAt(a, 'rouse');
     let moved = 0;
     let top = 0;
     a.runUntil(
       3,
-      () => f.mood !== 'bite',
+      () => f.mood !== 'rouse',
       () => {
         keepUp(ROW.health)();
         const p = a.at(f);
@@ -102,20 +111,20 @@ describe('bärsärk: the shield bite', () => {
       },
     );
     const to = moodAt(a, 'rage');
-    expect(to - from).toBeCloseTo(RAGE.bite, 5);
+    expect(to - from).toBeCloseTo(RAGE.rouse, 5);
     expect(moved).toBeLessThan(0.05);
     expect(top).toBeLessThan(0.3);
     // It still has its target, and the save rule still counts it.
     expect(f.state).toBe('chase');
     expect(f.fighter.target).toBe('player');
     expect(a.foes.hunting('player')).toBe(1);
-    // No wind-up of its own between the bite's start and its end; the last before it had landed.
+    // No wind-up of its own between the roar's start and its end; the last before it had landed.
     const mine = windups(a, f);
     expect(mine.length).toBeGreaterThan(2);
     expect(mine.filter((w) => w.time > from - 1e-6 && w.time < to - 1e-6)).toEqual([]);
     for (const w of mine.filter((w) => w.time < from))
       expect(w.time + w.duration).toBeLessThanOrEqual(from + 1e-6);
-    // The first blow of the rage begins as the bite ends.
+    // The first blow of the rage begins as the roar ends.
     a.run(0.2, keepUp(ROW.health));
     const first = windups(a, f).find((w) => w.time >= to - 1e-6)!;
     expect(first.time - to).toBeLessThan(0.1);
@@ -128,14 +137,14 @@ describe('bärsärk: the shield bite', () => {
     a.run(15);
     expect(f.state).toBe('rest');
     expect(moods(a)).toEqual([]);
-    // Hurt below 60% as it shouts: the bite waits for the chase.
+    // Hurt below 60% as it shouts: the roar waits for the chase.
     a.place(0, 0, 0);
     a.runUntil(2, () => f.state === 'alert');
     a.combat.hurt(f.id, 0.45 * ROW.health, 'player');
     a.runUntil(1, () => f.state !== 'alert');
     expect(moods(a)).toEqual([]);
-    a.runUntil(1, () => f.mood === 'bite');
-    expect(f.mood).toBe('bite');
+    a.runUntil(1, () => f.mood === 'rouse');
+    expect(f.mood).toBe('rouse');
     expect(f.state).toBe('chase');
   });
 });
@@ -153,7 +162,7 @@ describe('bärsärk: the rage', () => {
     for (let i = 1; i < raging.length; i++)
       expect(raging[i].time - raging[i - 1].time).toBeCloseTo(ROW.swing.interval / RAGE.haste, 2);
     expect(ROW.swing.interval / RAGE.haste).toBeCloseTo(1.467, 3);
-    const calm = windups(a, f).filter((w) => w.time < moodAt(a, 'bite'));
+    const calm = windups(a, f).filter((w) => w.time < moodAt(a, 'rouse'));
     for (let i = 1; i < calm.length; i++)
       expect(calm[i].time - calm[i - 1].time).toBeCloseTo(ROW.swing.interval, 2);
     // The blows that landed in the rage: 15 to 19 times 1.35, in whole points.
@@ -163,7 +172,7 @@ describe('bärsärk: the rage', () => {
     expect(Math.max(...blows)).toBeLessThanOrEqual(26);
     expect(Math.max(...blows)).toBeGreaterThan(ROW.swing.damage[1]);
     const before = hitsBy(a, f.id)
-      .filter((h) => h.time < moodAt(a, 'bite'))
+      .filter((h) => h.time < moodAt(a, 'rouse'))
       .map((h) => h.amount);
     expect(before.length).toBeGreaterThan(2);
     expect(Math.min(...before)).toBeGreaterThanOrEqual(ROW.swing.damage[0]);
@@ -176,16 +185,16 @@ describe('bärsärk: the rage', () => {
     a.combat.select('player', f.id);
     const W = COMBAT.weapon.damage;
     a.runUntil(40, () => f.mood === 'calm' && moods(a).length > 0, keepUp(100));
-    const bite = moodAt(a, 'bite');
+    const roused = moodAt(a, 'rouse');
     const rage = moodAt(a, 'rage');
     const spent = moodAt(a, 'spent');
     const calm = moodAt(a, 'calm');
     const mine = () => hitsBy(a, 'player').filter((h) => h.target === f.id && h.ability === 'auto');
     const amounts = (from: number, to: number) => within(mine(), from, to).map((h) => h.amount);
-    // Calm, the blow as it is; biting its shield, half of it.
-    expect(amounts(0, bite).length).toBeGreaterThan(1);
-    expect(new Set(amounts(0, bite))).toEqual(new Set([W]));
-    for (const x of amounts(bite, rage)) expect(x).toBe(Math.round(W * RAGE.guard));
+    // Calm, the blow as it is; roaring, half of it.
+    expect(amounts(0, roused).length).toBeGreaterThan(1);
+    expect(new Set(amounts(0, roused))).toEqual(new Set([W]));
+    for (const x of amounts(roused, rage)) expect(x).toBe(Math.round(W * RAGE.guard));
     expect(amounts(rage, spent).length).toBeGreaterThanOrEqual(4);
     expect(new Set(amounts(rage, spent))).toEqual(new Set([Math.round(W * RAGE.taken)]));
     expect(Math.round(W * RAGE.taken)).toBe(33);
@@ -196,14 +205,14 @@ describe('bärsärk: the rage', () => {
     expect(new Set(amounts(calm, Infinity))).toEqual(new Set([W]));
   });
 
-  it('takes a blow on its shield while it bites: half of it lands', () => {
+  it('shrugs off half of a blow while it roars', () => {
     expect(RAGE.guard).toBe(0.5);
     const { a, f, keepUp } = fight({ combat: EVEN });
     a.combat.select('player', f.id);
     const W = COMBAT.weapon.damage;
-    a.runUntil(15, () => f.mood === 'bite', keepUp(100));
+    a.runUntil(15, () => f.mood === 'rouse', keepUp(100));
     expect(f.fighter.taken).toBe(0.5);
-    // A Strike, weapon damage and 60%, lands on the biting bärsärk within its 1.6 s.
+    // A Strike, weapon damage and 60%, lands on the roaring bärsärk within its 1.6 s.
     expect(a.combat.use('player', 'strike')).toBe(true);
     a.runUntil(3, () => f.mood === 'rage', keepUp(100));
     expect(f.fighter.taken).toBe(RAGE.taken);
@@ -309,13 +318,13 @@ describe('bärsärk: the rage', () => {
     expect(top).toBeLessThanOrEqual(ROW.speed.flee * RAGE.spent.speed + 0.01);
   });
 
-  it('does not flee while it bites its shield either', () => {
+  it('does not flee while it roars either', () => {
     const { a, f } = fight();
-    // One blow takes it from full health to a tenth: the bite, not the flight.
+    // One blow takes it from full health to a tenth: the roar, not the flight.
     a.combat.hurt(f.id, 0.9 * ROW.health, 'player');
-    a.runUntil(1, () => f.mood === 'bite' || f.state === 'flee');
-    expect(f.mood).toBe('bite');
-    a.run(RAGE.bite + 0.5);
+    a.runUntil(1, () => f.mood === 'rouse' || f.state === 'flee');
+    expect(f.mood).toBe('rouse');
+    a.run(RAGE.rouse + 0.5);
     expect(f.mood).toBe('rage');
     expect(f.state).toBe('chase');
   });
@@ -342,8 +351,8 @@ describe('bärsärk: spent, and calm again', () => {
     expect(f.pace).toBe(1);
     expect(f.fighter).toMatchObject({ dealt: 1, taken: 1, haste: 1 });
     expect(moods(a).map((e) => `${e.from}>${e.mood}`)).toEqual([
-      'calm>bite',
-      'bite>rage',
+      'calm>rouse',
+      'rouse>rage',
       'rage>spent',
       'spent>calm',
     ]);
@@ -368,21 +377,21 @@ describe('bärsärk: spent, and calm again', () => {
     expect(Math.max(...blows)).toBeLessThanOrEqual(ROW.swing.damage[1]);
   });
 
-  it('bites again no sooner than 30 s after the last bite', () => {
+  it('roars again no sooner than 30 s after the last time', () => {
     const { a, f, keepUp } = fight();
     // Kept at half: under 60% throughout, over the 25% at which it would flee.
     a.combat.hurt(f.id, 0.5 * ROW.health, 'player');
     a.runUntil(
       45,
-      () => moods(a).filter((e) => e.mood === 'bite').length === 2,
+      () => moods(a).filter((e) => e.mood === 'rouse').length === 2,
       keepUp(ROW.health / 2),
     );
-    const first = moodAt(a, 'bite', 0);
-    const second = moodAt(a, 'bite', 1);
+    const first = moodAt(a, 'rouse', 0);
+    const second = moodAt(a, 'rouse', 1);
     expect(second - first).toBeGreaterThanOrEqual(RAGE.every - 1e-6);
     expect(second - first).toBeLessThanOrEqual(RAGE.every + ROW.swing.windup + 2 * STEP);
     // Calm in between, for all that its health asked for a rage.
-    expect(moodAt(a, 'calm') - first).toBeCloseTo(RAGE.bite + RAGE.for + RAGE.spent.for, 5);
+    expect(moodAt(a, 'calm') - first).toBeCloseTo(RAGE.rouse + RAGE.for + RAGE.spent.for, 5);
     expect(a.foeEvents.filter((e) => e.type === 'telegraph')).toHaveLength(2);
   });
 
@@ -440,7 +449,7 @@ describe('bärsärk: spent, and calm again', () => {
     const one = fights(1);
     const two = fights(2);
     console.table({ 'one bärsärk': row(one), 'two bärsärkar': row(two) });
-    // One falls to a player who keeps striking through its bite, before its rage has cost much.
+    // One falls to a player who keeps striking through its roar, before its rage has cost much.
     expect(one.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
     expect(mean(one.map((r) => r.time))).toBeLessThan(10);
     // Two: the second rages on the player while the first is fought.
@@ -449,14 +458,96 @@ describe('bärsärk: spent, and calm again', () => {
     expect(mean(two.map((r) => r.lowest))).toBeLessThan(mean(one.map((r) => r.lowest)) - 30);
   });
 
+  describe('the shape', () => {
+    const BEAR = shapeById('bear')!;
+    type ShapeEvent = Extract<FoesArena['foeEvents'][number], { type: 'shape' }>;
+    const shapes = (a: FoesArena) => a.foeEvents.filter((e): e is ShapeEvent => e.type === 'shape');
+
+    it('is gone into in the roar, and out of as it is spent', () => {
+      const { a, f, keepUp } = fight();
+      expect(f.shape).toBeNull();
+      expect(f.hamn?.id).toBe('bear');
+      const own = { ...f.capsule };
+      expect(own).toEqual({ radius: f.person.radius, height: f.person.height });
+      a.runUntil(15, () => f.mood === 'rouse', keepUp(ROW.health));
+      a.run(RAGE.turn - 0.1, keepUp(ROW.health));
+      expect(f.shape).toBeNull();
+      a.run(0.2, keepUp(ROW.health));
+      expect(f.shape).toEqual(f.hamn);
+      // What the page rings and picks by, and what the blows are measured by, is the bear's.
+      expect(f.capsule).toEqual(BEAR.capsule);
+      expect(f.fighter.spec).toMatchObject(BEAR.capsule);
+      a.runUntil(20, () => f.mood === 'spent', keepUp(ROW.health));
+      expect(f.shape).toBeNull();
+      expect(f.capsule).toEqual(own);
+      expect(f.fighter.spec).toMatchObject(own);
+      expect(shapes(a).map((e) => [e.id, e.shape, e.from])).toEqual([
+        [f.id, f.hamn, null],
+        [f.id, null, f.hamn],
+      ]);
+      const [into, out] = shapes(a);
+      expect(into.time - moodAt(a, 'rouse')).toBeCloseTo(RAGE.turn, 5);
+      expect(out.time).toBeCloseTo(moodAt(a, 'spent'), 9);
+    });
+
+    it('brings it nearer by what its body has grown, and changes no number of its blows', () => {
+      const { a, f, keepUp } = fight();
+      a.runUntil(15, () => f.mood === 'rouse', keepUp(ROW.health));
+      const before = { ...f.fighter.spec };
+      const gap = a.combat.distance(f.fighter, a.player);
+      expect(gap).toBeGreaterThan(0.5);
+      // It stands as it roars: only the body is another.
+      a.run(RAGE.turn + 0.05, keepUp(ROW.health));
+      const grown = BEAR.capsule.radius - f.person.radius;
+      expect(grown).toBeGreaterThan(0.05);
+      expect(grown).toBeLessThan(0.3);
+      expect(gap - a.combat.distance(f.fighter, a.player)).toBeCloseTo(grown, 1);
+      expect(f.fighter.spec).toEqual({ ...before, ...BEAR.capsule });
+    });
+
+    it('does not come over one that falls before it turns, and leaves one that falls in it', () => {
+      const early = fight();
+      early.a.runUntil(15, () => early.f.mood === 'rouse', early.keepUp(ROW.health));
+      early.a.run(RAGE.turn / 2);
+      early.a.combat.hurt(early.f.id, 999, 'player');
+      early.a.run(2);
+      expect(early.f.state).toBe('dead');
+      expect(shapes(early.a)).toEqual([]);
+
+      const late = fight();
+      late.a.runUntil(15, () => late.f.mood === 'rage', late.keepUp(ROW.health));
+      late.a.combat.hurt(late.f.id, 999, 'player');
+      late.a.run(0.05);
+      expect(late.f.shape).toBeNull();
+      expect(shapes(late.a).map((e) => e.shape?.id ?? null)).toEqual(['bear', null]);
+    });
+
+    it('has a coat drawn from its own seed, which the hide on its back is of', () => {
+      const kind = foeKind('barsark')!;
+      const seen = new Map<string, number>();
+      for (let i = 0; i < 400; i++) {
+        const { id, fur } = foeShape(kind, rng(1983, `coat-${i}`))!;
+        expect(id).toBe('bear');
+        expect(BEAR.furs.map((x) => x.id)).toContain(fur);
+        seen.set(fur!, (seen.get(fur!) ?? 0) + 1);
+      }
+      expect(foeShape(kind, rng(1983, 'coat-7'))).toEqual(foeShape(kind, rng(1983, 'coat-7')));
+      // Every coat there is; brown oftenest and pale seldom.
+      expect([...seen.keys()].sort()).toEqual(BEAR.furs.map((x) => x.id).sort());
+      expect(seen.get('brown')!).toBeGreaterThan(seen.get('gray')!);
+      expect(seen.get('gray')!).toBeGreaterThan(seen.get('pale')!);
+      expect(foeShape(foeKind('rovare')!, rng(1983, 'coat-7'))).toBeNull();
+    });
+  });
+
   it('rages each for itself in a group of two', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const [f, other] = a.spawn('barsark', 0, 14, { count: 2 }).foes;
     a.runUntil(4, () => f.state === 'chase' && other.state === 'chase');
     a.combat.hurt(f.id, 0.45 * ROW.health, 'player');
-    a.runUntil(1, () => f.mood === 'bite');
-    a.run(RAGE.bite + 0.1, () => (a.player.health = a.player.spec.health));
+    a.runUntil(1, () => f.mood === 'rouse');
+    a.run(RAGE.rouse + 0.1, () => (a.player.health = a.player.spec.health));
     expect([f.mood, other.mood]).toEqual(['rage', 'calm']);
     expect(other.fighter).toMatchObject({ dealt: 1, taken: 1, haste: 1 });
     expect(a.foes.hunting('player')).toBe(2);

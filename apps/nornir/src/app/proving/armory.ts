@@ -1,7 +1,9 @@
 /**
  * Arms the starting sets do not have, for trying every weapon class on the proving ground
  * (P-051): the panel's _Weapon_ button goes on to them after the starting ones, and
- * `?weapon=maul` begins with one. Made by the item generator, the same ones every time.
+ * `?weapon=maul` begins with one. Two names with a dot between them are a weapon in each hand,
+ * the right one's first: `?weapon=sword.dagger`, and so any two of one hand's. Made by the item
+ * generator, the same ones every time.
  */
 import { rng } from '@nickelm/wanderglobe/core';
 import { peopleById } from '../../game/character/peoples';
@@ -10,6 +12,7 @@ import {
   deriveStyle,
   equip,
   generateItem,
+  itemType,
   NOTHING,
   phonemeNameSource,
   startingArms,
@@ -17,9 +20,28 @@ import {
 import type { PartCatalog } from '../../game/items';
 import { changed } from '../character/wardrobe';
 
-/** Item types in the main hand, or in the other one beside a sword. */
-export const ARMORY = ['greatsword', 'greataxe', 'maul', 'orb', 'tome'] as const;
+/** Item types in the main hand, or in the other one beside a sword, or in each hand. */
+export const ARMORY = [
+  'greatsword',
+  'greataxe',
+  'maul',
+  'orb',
+  'tome',
+  'sword.dagger',
+  'mace.axe',
+] as const;
 const SEED = 1983;
+
+/** Whether an address names something of the armory: one of the round's, or any two weapons. */
+export const inArmory = (what: string): boolean =>
+  (ARMORY as readonly string[]).includes(what) || pairOf(what) !== null;
+
+/** The two types of a weapon in each hand, or null. */
+function pairOf(what: string): [string, string] | null {
+  const [main, off, ...more] = what.split('.');
+  const single = (t: string | undefined) => !!t && itemType(t)?.weaponClass === 'oneHanded';
+  return single(main) && single(off) && more.length === 0 ? [main, off] : null;
+}
 
 /** The character with `what` in its hands; null where its people cannot hold it. */
 export function armedWith(
@@ -30,19 +52,27 @@ export function armedWith(
   const people = peopleById(c.appearance.people)!;
   if (what === NOTHING || startingArms(people).some((a) => a.id === what))
     return changed(c, { weapon: what });
-  if (!(ARMORY as readonly string[]).includes(what)) return null;
-  const type = what;
-  const item = generateItem(
-    {
-      stream: rng(SEED, 'nornir-proving').fork(what),
-      style: deriveStyle(SEED, 'proving'),
-      level: 20,
-      type,
-      people,
-    },
-    catalog,
-    phonemeNameSource(SEED, 'proving'),
-  );
+  if (!inArmory(what)) return null;
+  const make = (type: string, path: string) =>
+    generateItem(
+      {
+        stream: rng(SEED, 'nornir-proving').fork(path),
+        style: deriveStyle(SEED, 'proving'),
+        level: 20,
+        type,
+        people,
+      },
+      catalog,
+      phonemeNameSource(SEED, 'proving'),
+    );
+  const pair = pairOf(what);
+  if (pair) {
+    const [main, off] = pair.map((type, i) => make(type, `${what}/${i}`));
+    const held = main && equip(c.equipment, main, { people });
+    const both = held?.ok && off && equip(held.equipment, off, { slot: 'offHand', people });
+    return both && both.ok ? { ...c, equipment: both.equipment } : null;
+  }
+  const item = make(what, what);
   if (!item) return null;
   const base = item.weaponClass ? c : changed(c, { weapon: 'sword' });
   const on = equip(base.equipment, item, { people });

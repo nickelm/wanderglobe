@@ -72,7 +72,6 @@ async function readClipFile(
       loop: fact.loop,
       speed: fact.speed,
       haft: fact.haft,
-      mouth: fact.mouth,
       tracks,
     });
   }

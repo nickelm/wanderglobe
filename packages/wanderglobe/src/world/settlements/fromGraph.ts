@@ -33,6 +33,11 @@ export interface SettlementWorld {
   /** Biome per settlement (from the caller's biome map), for the climate gates. */
   biomes: Uint8Array;
   rivers: RiverSegments | null;
+  /**
+   * The small streams within `reach` m of a place, seven values a piece: its ends' directions and
+   * its width (m); absent where the world has none.
+   */
+  brooks?: (center: Readonly<Vec3d>, reach: number) => ArrayLike<number>;
   ground: WorldGround;
   /** Road polylines in planet directions: the aligned routes where the world has them. */
   roads: { points: Float64Array; roadClass: number }[];
@@ -236,6 +241,13 @@ export function settlementInput(
       });
     }
   }
+  const brooks: NonNullable<SettlementInput['brooks']> = [];
+  const small = w.brooks?.(new Vec3d(...center), Math.max(...outline) * 1.1) ?? [];
+  for (let o = 0; o + 6 < small.length; o += 7) {
+    const a = frame.toPlane(small[o]!, small[o + 1]!, small[o + 2]!);
+    const b = frame.toPlane(small[o + 3]!, small[o + 4]!, small[o + 5]!);
+    brooks.push({ points: [a[0], a[1], b[0], b[1]], halfWidth: 0.5 * small[o + 6]! });
+  }
   const dir = new Vec3d();
   const tmp: [number, number, number] = [0, 0, 0];
   const toDir = (x: number, y: number) => {
@@ -292,6 +304,7 @@ export function settlementInput(
     arterials,
     ways,
     rivers,
+    ...(brooks.length > 0 ? { brooks } : {}),
     coasts: coastLines(ground, reach).map((points) => ({ points })),
     port: (s.flags[i]! & SETTLEMENT_PORT) !== 0,
     anchors,

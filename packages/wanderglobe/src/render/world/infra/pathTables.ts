@@ -33,6 +33,10 @@ export class PathTables implements SegmentBuffers {
     this.lists.set(base.lists);
     for (let i = 0; i < paths.lists.length; i++)
       this.lists[this.listOffset + i] = paths.lists[i]! + ids;
+    // The paths' own segments are read here from now on, and their lists under the ids above.
+    const own = paths as { segments: Float32Array; lists: Uint32Array };
+    own.segments = this.segments.subarray(n);
+    own.lists = new Uint32Array(0);
   }
 
   /** The paths' segments a mesh of tile `t` draws, in the merged lists. */

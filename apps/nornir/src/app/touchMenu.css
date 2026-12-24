@@ -1,0 +1,88 @@
+/* The touch screen's menu (touchMenu.ts). The free camera's stick and slider have the engine's style (dev/style.css). */
+.wg-touch-menu {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.wg-touch-menu[hidden],
+.wg-touch-menu button[hidden] {
+  display: none;
+}
+
+.wg-touch-menu button {
+  min-height: 44px;
+  padding: 0 12px;
+  font:
+    600 14px ui-monospace,
+    Consolas,
+    monospace;
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.wg-touch-menu button:active {
+  color: #ffb347;
+  border-color: #ffb347;
+}
+
+/* The bar wraps to two rows on an upright phone: the list and the free camera's line stand under it. */
+.wg-touch .wg-places {
+  --wg-top: calc(118px + env(safe-area-inset-top));
+  z-index: 23;
+  background: rgb(0 0 0 / 0.86);
+}
+
+.wg-touch .wg-places .wg-row button {
+  min-height: 44px;
+}
+
+.wg-touch .wg-places .wg-place-rows {
+  max-height: clamp(6rem, calc(100vh - var(--wg-top) - 200px), 28rem);
+  max-height: clamp(6rem, calc(100dvh - var(--wg-top) - 200px), 28rem);
+}
+
+/* A row keeps the height of its lines: the column would squeeze it to the least height given. */
+.wg-touch .wg-places .wg-place-row {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+.wg-touch .wg-free-camera {
+  top: calc(118px + env(safe-area-inset-top));
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  white-space: normal;
+}
+
+@media (min-width: 641px) {
+  .wg-touch .wg-places {
+    --wg-top: calc(64px + env(safe-area-inset-top));
+  }
+
+  .wg-touch .wg-free-camera {
+    top: calc(64px + env(safe-area-inset-top));
+  }
+}
+
+/* The frame time and the build's line make room for the bar. */
+body:has(.wg-touch-menu:not([hidden])) .frame-overlay,
+body:has(.wg-touch-menu:not([hidden])) .build-stamp {
+  top: auto;
+  bottom: calc(2px + env(safe-area-inset-bottom));
+}
+
+body:has(.wg-touch-menu:not([hidden])) .build-stamp {
+  bottom: calc(24px + env(safe-area-inset-bottom));
+}

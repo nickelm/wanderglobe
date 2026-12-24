@@ -1099,7 +1099,7 @@ describe('foes: determinism and the fights', () => {
     expect(mixed(1)).toBe(one);
     expect(mixed(2)).not.toBe(one);
     // Each kind's own rules had their say in it.
-    expect(one).toContain('"what":"bite"');
+    expect(one).toContain('"what":"rouse"');
     expect(one).toContain('"what":"rise"');
     expect(one).toContain('"state":"flee","from":"rest"');
   });

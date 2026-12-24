@@ -32,6 +32,13 @@ export interface VisitRecord {
   part?: string | null;
   /** Frames drawn since the map, the walk or the free camera began. */
   frames?: number;
+  /** Of those, the frames the graphics process finished, where it is asked. */
+  finished?: number;
+  /** Pipelines asked for in this step, and the last one's name. */
+  pipelines?: number;
+  pipeline?: string | null;
+  /** When the step began (ms since 1970). */
+  since?: number;
   /** The visit's first error that nothing caught. */
   error?: string | null;
 }
@@ -65,7 +72,7 @@ const DOING: Record<VisitStep, string> = {
 };
 
 /** Frames are written down one by one up to this many, and with the beat after that. */
-const FRAMES_WRITTEN = 10;
+const FRAMES_WRITTEN = 60;
 /** A mode of play that ends within this many frames says how many it drew. */
 const FRAMES_TOLD = 60;
 /** The most of an error's text kept. */
@@ -79,7 +86,12 @@ function within(r: VisitRecord): string {
   if (r.frames === undefined || !(r.step === 'map' || r.step === 'walk' || r.step === 'fly'))
     return '';
   if (r.frames === 0) return ', before its first frame';
-  return r.frames < FRAMES_TOLD ? `, after ${r.frames} frame${r.frames === 1 ? '' : 's'}` : '';
+  if (r.frames >= FRAMES_TOLD) return '';
+  const drawn = `, after ${r.frames} frame${r.frames === 1 ? '' : 's'}`;
+  const time = r.since ? ` in ${Math.round((r.at - r.since) / 1000)} s` : '';
+  const done = r.finished === undefined ? '' : `, ${r.finished} of them finished`;
+  const pipes = r.pipelines ? `, ${r.pipelines} pipelines, the last "${r.pipeline}"` : '';
+  return `${drawn}${time}${done}${pipes}`;
 }
 
 /** One plain sentence: where the last visit ended, when, and the memory it had asked for. */
@@ -146,6 +158,7 @@ export class VisitLog {
       lost: was?.lost ?? false,
       part: null,
       frames: 0,
+      since: this.now(),
       error: was?.error ?? null,
     };
     this.write();
@@ -157,11 +170,42 @@ export class VisitLog {
     this.write();
   }
 
+  /** The step is `f` (0 to 1) done: written down at every twentieth. */
+  progress(f: number): void {
+    const name = `${Math.floor(f * 20 + 1e-9) * 5}% done`;
+    if (this.record && this.record.part !== name) this.part(name);
+  }
+
   /** A frame was handed to the GPU. */
   frame(): void {
     if (!this.record) return;
     this.record.frames = (this.record.frames ?? 0) + 1;
     if (this.record.frames <= FRAMES_WRITTEN) this.write();
+  }
+
+  /** Whether the step is among its first frames, which are written down one by one. */
+  get early(): boolean {
+    return this.record !== null && (this.record.frames ?? 0) <= FRAMES_TOLD;
+  }
+
+  /** When the step under way began, to tell its frames from another's. */
+  get stepBegan(): number {
+    return this.record?.since ?? 0;
+  }
+
+  /** The graphics process finished a frame. */
+  finish(): void {
+    if (!this.record) return;
+    this.record.finished = (this.record.finished ?? 0) + 1;
+    if (this.record.finished <= FRAMES_TOLD) this.write();
+  }
+
+  /** A pipeline is about to be built: written first, so a page that ends in it leaves its name. */
+  pipeline(name: string): void {
+    if (!this.record) return;
+    this.record.pipelines = (this.record.pipelines ?? 0) + 1;
+    this.record.pipeline = name;
+    this.write();
   }
 
   /**
@@ -242,6 +286,37 @@ export class VisitLog {
       // No room or no permission: the visit goes on without its record.
     }
   }
+}
+
+/** three labels a pipeline `renderPipeline_<material>_<id>`. */
+const pipelineName = (label = ''): string =>
+  label.replace(/^renderPipeline_/, '').replace(/_\d+$/, '') || 'unnamed';
+
+/**
+ * Writes down each render pipeline the device is asked for and each frame it finishes, among the
+ * first ones of a step. Returns what to call after a frame.
+ */
+export function followGraphics(
+  device: Pick<GPUDevice, 'createRenderPipeline' | 'createRenderPipelineAsync' | 'queue'>,
+  visit: VisitLog,
+): () => void {
+  const build = device.createRenderPipeline.bind(device);
+  device.createRenderPipeline = (d) => {
+    visit.pipeline(pipelineName(d.label));
+    return build(d);
+  };
+  const later = device.createRenderPipelineAsync.bind(device);
+  device.createRenderPipelineAsync = (d) => {
+    visit.pipeline(pipelineName(d.label));
+    return later(d);
+  };
+  return () => {
+    const step = visit.stepBegan;
+    if (!visit.early) return;
+    void device.queue.onSubmittedWorkDone().then(() => {
+      if (visit.stepBegan === step) visit.finish();
+    });
+  };
 }
 
 /**
