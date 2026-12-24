@@ -65,6 +65,7 @@ import { SETTLEMENT_GLYPHS } from './glyphLayout';
 import type { GlyphBand, GlyphKind, GlyphSet, SettlementGlyph } from './glyphLayout';
 import { daylightNode } from './mapDaylight';
 import { paperFinish } from './mapFinish';
+import { dropMesh } from '../common/dropMesh';
 
 type F = Node<'float'>;
 
@@ -189,10 +190,7 @@ export class GlyphLayer {
     const cosPhi = dot(dir, this.eyeDir);
     const sinPhi = sqrt(float(1).sub(cosPhi.mul(cosPhi)));
     const toTop = sqrt(
-      camDist
-        .mul(camDist)
-        .add(top.mul(top))
-        .sub(camDist.mul(top).mul(cosPhi).mul(2)),
+      camDist.mul(camDist).add(top.mul(top)).sub(camDist.mul(top).mul(cosPhi).mul(2)),
     );
     const skim = camDist.mul(top).mul(sinPhi).div(toTop).div(float(this.radius));
     const rim = float(1).sub(smoothstep(float(1).sub(RIM_BAND), float(1), skim));
@@ -209,10 +207,7 @@ export class GlyphLayer {
 
   /** Replaces the glyphs (or removes them with null). */
   setGlyphs(sets: readonly GlyphSet[] | null): void {
-    for (const mesh of this.meshes) {
-      this.group.remove(mesh);
-      mesh.geometry.dispose();
-    }
+    for (const mesh of this.meshes) dropMesh(mesh);
     this.meshes = [];
     for (const set of sets ?? []) {
       if (set.count === 0) continue;

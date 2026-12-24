@@ -131,6 +131,7 @@ import {
   TILE_VERTEX_COUNT,
 } from '../common/terrain/tileMesh';
 import type { TileViewMode } from '../common/terrain/tileMesh';
+import { dropMesh } from '../common/dropMesh';
 
 /** Deepest tile level the map draws (see the header). */
 export const MAP_MAX_LEVEL = 5;
@@ -283,10 +284,9 @@ export class MapRelief {
   private regionalRivers: RiverTables | null = null;
   private readonly data = new TileCache<TileData>(DATA_BUDGET_MIB * 2 ** 20);
   private readonly meshes = new TileCache<Mesh>(MESH_BUDGET_MIB * 2 ** 20, (e) => {
-    this.group.remove(e.value);
     // The index buffer is shared by every tile: detach it before disposing.
     e.value.geometry.setIndex(null);
-    e.value.geometry.dispose();
+    dropMesh(e.value);
   });
   private readonly queue = new TileRequestQueue();
   private readonly loader: TileLoader<TileData>;
