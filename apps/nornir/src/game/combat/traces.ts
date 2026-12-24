@@ -119,9 +119,9 @@ export interface ClawTrace {
 
 export const CRITICAL_TRACE: ClawTrace = {
   claws: 3,
-  apart: 0.2,
-  off: 0.18,
-  line: 0.38,
+  apart: 0.24,
+  off: 0.2,
+  line: 0.52,
   tear: 0.07,
   life: 0.5,
   reach: 0.15,
@@ -131,9 +131,9 @@ export const CRITICAL_TRACE: ClawTrace = {
 
 /** A shape's own color in the air: what glows in its coat, not the coat, which may be black. */
 const BEASTS: Readonly<Record<string, TraceColors>> = {
-  bear: { core: '#ffdcae', body: '#c8691c', rim: '#5a2a08' },
+  bear: { core: '#ffb566', body: '#c45f12', rim: '#5a2a08' },
 };
-const ANY_BEAST: TraceColors = { core: '#fffdf2', body: '#e8d6a8', rim: '#8a6a34' };
+const ANY_BEAST: TraceColors = { core: '#ffeab8', body: '#d8b060', rim: '#8a6a34' };
 
 export const clawColors = (shape: string | null): TraceColors =>
   (shape !== null && BEASTS[shape]) || ANY_BEAST;

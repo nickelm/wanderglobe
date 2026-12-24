@@ -31,10 +31,12 @@ import type { Node } from 'three/webgpu';
 import {
   attribute,
   cameraPosition,
+  cameraProjectionMatrix,
   float,
   Fn,
   mix,
   modelWorldMatrix,
+  screenSize,
   sin,
   smoothstep,
   uniformArray,
@@ -46,6 +48,8 @@ import type { TraceColors } from '../../game/combat';
 
 /** The most vertices a frame may have; what is more is left out. */
 export const MOST_VERTICES = 12000;
+/** Half the width of the thinnest line that is drawn (px). */
+const THINNEST = 1.6;
 /** Different sets of colors in one scene. */
 const PALETTES = 12;
 
@@ -277,19 +281,28 @@ export class Ribbons {
     const place = attribute<'vec4'>('tracePlace', 'vec4');
     const way = attribute<'vec4'>('traceWay', 'vec4');
     const look = attribute<'vec4'>('traceLook', 'vec4');
+    // Half its width in pixels. A line too thin to draw is drawn as thin as can be and paler, or
+    // it would break up into dots.
+    const world = modelWorldMatrix.mul(vec4(place.xyz, 1)).xyz;
+    const pixels = way.w
+      .abs()
+      .mul(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y)
+      .mul(screenSize.y.mul(0.5))
+      .div(cameraPosition.sub(world).length().max(0.05));
+    const widened = float(THINNEST).div(pixels.max(0.02)).max(1);
     m.positionNode = Fn(() => {
       const p = place.xyz;
-      const world = modelWorldMatrix.mul(vec4(p, 1)).xyz;
       const eye = cameraPosition.sub(world);
       // Across the line and across the way to the eye; a line that points at it has no width.
       const across = way.xyz.cross(eye);
       const long = across.length().max(1e-6);
-      return p.add(across.div(long).mul(way.w));
+      return p.add(across.div(long).mul(way.w).mul(widened));
     })();
     const v = varying(look.x);
     const s = varying(look.y);
     const dense = varying(look.w);
     const age = varying(place.w);
+    const pale = varying(mix(float(1).div(widened), float(1), smoothstep(15.5, 16.5, look.z)));
     const sheet = varying(smoothstep(15.5, 16.5, look.z));
     const which = look.z.sub(smoothstep(15.5, 16.5, look.z).mul(32));
     const colors = [0, 1, 2].map((k) =>
@@ -338,7 +351,7 @@ export class Ribbons {
       );
       // Torn away from the oldest end, and soft in the last moment.
       const torn = smoothstep(0, 0.22, left.add(wave.mul(0.24).mul(age)));
-      return all.mul(torn);
+      return all.mul(torn).mul(pale);
     })() as unknown as Node<'vec4'>;
     m.colorNode = vec3(1);
     return m;

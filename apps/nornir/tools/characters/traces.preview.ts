@@ -5,7 +5,8 @@
  * row, one row a set of arms; a picture for each style, people and light. PNGs into
  * `tools/out/traces/`.
  *
- * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical,auto; PEOPLE=manniska,…;
+ * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical
+ * (a plain blow in the bear's shape),criticalStrike,auto; PEOPLE=manniska,…;
  * ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night; CAM=side,chase (behind the
  * fighter, as the page has it); FPS=60 the page's frames; W and H a tile's size; SIZE=full the
  * textures of a desk screen; AT=0.05,0.2 other moments (s after the blow lands, or the use);
@@ -62,6 +63,7 @@ const MOMENTS: Record<string, number[]> = {
   hamstring: [-0.03, 0.03, 0.12, 0.3, 2],
   secondWind: [0.12, 0.4, 0.75, 1.1, 1.38],
   critical: [-0.02, 0.05, 0.12, 0.25, 0.42],
+  criticalStrike: [-0.02, 0.05, 0.12, 0.25, 0.42],
   auto: [-0.05, 0, 0.07, 0.17, 0.3],
 };
 const ON = { x: -70, y: -66 };
@@ -107,7 +109,8 @@ it('draws the traces of the styles', async () => {
     const combat = new Combat({ seed: 1983, attempt: 1 });
     const traces = new FightTraces(combat);
     scene.add(traces.traces.group);
-    const shape = style === 'critical' ? shapeNamed('bear') : undefined;
+    const critical = style.startsWith('critical');
+    const shape = critical ? shapeNamed('bear') : undefined;
     const base = changed(defaultPlayer(), { people });
     const armed = armedWith(base, arms, assets.catalog);
     if (!armed) throw new Error(`${people} cannot hold ${arms}`);
@@ -163,7 +166,7 @@ it('draws the traces of the styles', async () => {
         combat.step(dt);
         events.length = 0;
         events.push(...combat.drain());
-        if (style === 'critical')
+        if (critical)
           for (const e of events) if (e.type === 'hit') Object.assign(e, { critical: true });
         traces.frame(dt, events);
         for (const o of all) {
@@ -249,9 +252,12 @@ it('draws the traces of the styles', async () => {
         for (const a of rows) {
           const p = await open(people, a, style);
           const blow = style !== 'secondWind';
-          const ability = (
-            blow && style !== 'critical' && style !== 'auto' ? style : null
-          ) as AbilityId | null;
+          const ability: AbilityId | null =
+            style === 'criticalStrike'
+              ? 'strike'
+              : style === 'strike' || style === 'hamstring'
+                ? style
+                : null;
           let at = p.combat.time;
           if (ability) p.combat.use('me', ability);
           else if (!blow) p.combat.use('me', 'secondWind');

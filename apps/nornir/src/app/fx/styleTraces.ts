@@ -973,7 +973,7 @@ export class StyleTraces {
   private layClaws(s: Strand, colors: TraceColors): void {
     const { ribbons, points, time: now } = this;
     const C = CRITICAL_TRACE;
-    const N = 18;
+    const N = 26;
     // Into the struck one, and no further than the weapon has come.
     const last = s.clawed + C.into;
     const first = Math.max(s.path.from, last - C.reach);
@@ -1020,8 +1020,8 @@ export class StyleTraces {
           tx,
           ty,
           tz,
-          (C.line / 2) * s.size * 1.6 * u ** 1.1 * (1 - u) ** 0.42,
-          old,
+          (C.line / 2) * s.size * 1.6 * u ** 0.9 * (1 - u) ** 0.55,
+          0.22 + 0.78 * old,
           along,
           1,
         );
