@@ -51,9 +51,11 @@ export class Coast {
     seed: WorldSeed,
     /** The ground as the terrain draws it (`drawnGround.ts`); the global grid's without. */
     private readonly ground?: (d: Readonly<Vec3d>) => number,
+    /** The tide's field where it is known already. */
+    tide?: Float32Array,
   ) {
     this.sea = bicubicMapSampler(height, n);
-    this.tide = this.tides(seed);
+    this.tide = tide ?? this.tides(seed);
     this.read = bicubicMapSampler(this.tide, this.n);
   }
 

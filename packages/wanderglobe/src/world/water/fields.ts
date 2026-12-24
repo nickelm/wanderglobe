@@ -87,6 +87,14 @@ export interface WaterFields {
   slope: Float32Array;
 }
 
+/** The fields that streams are still built from once the plan is made. */
+export type KeptFields = Omit<WaterFields, 'order' | 'area'>;
+
+export function keptFields(f: KeptFields): KeptFields {
+  const { sediment, gravel, ice, arid, slope } = f;
+  return { sediment, gravel, ice, arid, slope };
+}
+
 /** The area (m²) of cell (i, j) of a face on an n-per-face grid. */
 export function cellArea(n: number, i: number, j: number, radius: number): number {
   const x = Math.tan((Math.PI / 4) * ((2 * (i + 0.5)) / n - 1));

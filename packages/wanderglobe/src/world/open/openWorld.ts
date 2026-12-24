@@ -78,6 +78,7 @@ import { decodeSeams, encodeSeams } from '../edits/seams';
 import type { Seam } from '../edits/seams';
 import { saveFirst } from './saveFirst';
 import { AlignmentPool } from '../../workers/alignmentPool';
+import { endWaterWorkers, planInWorker } from '../../workers/waterClient';
 import { GenerationCancelled } from '../../workers/worldgenClient';
 import type { WorldgenClient } from '../../workers/worldgenClient';
 
@@ -271,9 +272,10 @@ export function buildCancelled(err: unknown): boolean {
   );
 }
 
-/** Ends the workers of every alignment pool still running (the page closing, D-642). */
+/** Ends the workers of every alignment pool and water plan still running (the page closing, D-642). */
 export function endAlignmentWorkers(): void {
   AlignmentPool.disposeAll();
+  endWaterWorkers();
 }
 
 /** The tile kernel's switches among the benchmark's ?benchOff layers (WP-2.62, WP-2.63). */
@@ -284,6 +286,9 @@ function tileTuningOff(off: readonly string[]) {
     ...(off.includes('stamps') ? LANDFORM_STAMPS_GENERATOR_21 : {}),
   };
 }
+
+/** The share of the terrain phase's bar that goes to the global pass; the rest is the water plan's. */
+const BEFORE_WATER = 0.8;
 
 type Terrain = {
   riverIndex: RiverIndex;
@@ -311,6 +316,13 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   const status = (stage: string, f: number, phase = -1, note = stage) => {
     if (cancelled()) return;
     options.onProgress?.(stage, f, phase, note);
+  };
+  /** Tells of the water plan, the last part of phase `phase`, which stands at `from` before it. */
+  const planning = (phase: number, from: number) => {
+    const note = 'planning the rivers, streams and lakes';
+    status(note, from, phase);
+    return (stage: string, share: number) =>
+      status(`${note} (${stage} done)`, from + (1 - from) * share, phase, note);
   };
   const step = (s: BuildStep) => options.onStep?.(s);
   const phaseDone = (phase: number, note: string) => options.onPhaseDone?.(phase, note);
@@ -396,12 +408,14 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   };
 
   /** The river index, the sited wonders and the tile synthesizer of a global world. The
-   * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. */
+   * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. The water
+   * plan is made in a worker; `planning` hears how far it is (0 to 1). */
   const terrainOf = async (
     global: GlobalWorld,
     params: PlanetParams,
     gw: GraphWorld,
     tectonic: World,
+    planning: (stage: string, share: number) => void,
   ): Promise<Terrain> => {
     const settlements = tileSettlements(gw.graph.settlements);
     const wonders = sitedWonders(
@@ -443,6 +457,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       planned: sw.water,
       settlements,
       dams: options.dams,
+      elsewhere: (input, wanted) => planInWorker(input, wanted, cancelled),
+      onStage: planning,
     });
     return {
       riverIndex: rivers.index,
@@ -849,15 +865,15 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (stored?.map) {
     const graphWorld = stored.map;
     options.onBegin?.(label, ['Stored world', 'Roads', 'Tunnel seams']);
-    phaseDone(0, "loaded from the browser's world cache");
     timed('show the coarse world', () => options.onCoarse?.(stored.tectonic));
     const restored = timed('restore the global maps', () =>
       restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
     );
     const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
-      terrainOf(restored, params, graphWorld, stored.tectonic),
+      terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0)),
     );
     if (cancelled()) return null;
+    phaseDone(0, "loaded from the browser's world cache");
     const current =
       stored.alignments?.version === ALIGNMENT_VERSION &&
       (stored.alignments.wobble ?? false) === organic.wobble &&
@@ -940,22 +956,25 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     // The zones read the graph's settlements: every settled zone holds a village (D-141).
     finish: (input) => worldgen.finish({ ...input, settlements: zoneSettlements(map.graph) }),
     rockMap: (geology, n) => worldgen.rockMap(geology, n),
-    onProgress: (stage, f) => status(stage, f, 1),
+    onProgress: (stage, f) => status(stage, BEFORE_WATER * f, 1),
     cancelled,
   });
   if (cancelled()) {
     global.grid.dispose();
     return null;
   }
-  phaseDone(1, `${global.finish.rivers.count} rivers`);
   // The named relief on the final world (WP-2.87): found before the synthesizer, which
   // shapes the wonders by their feature ids; the peaks' tops then read from the tiles.
   const relief = timed('named relief on the final grid', () =>
     finalReliefOf(map.graph, global, params),
   );
   const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
-    terrainOf(global, params, map, tectonic),
+    terrainOf(global, params, map, tectonic, planning(1, BEFORE_WATER)).catch((err: unknown) => {
+      global.grid.dispose();
+      throw err;
+    }),
   );
+  if (!cancelled()) phaseDone(1, `${global.finish.rivers.count} rivers`);
   const peaks0 = performance.now();
   await peaksOnTiles(map.graph, terrain.synth, params.radius);
   laps.push({

@@ -5,7 +5,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { planWater } from '../src/world/water/plan';
-import type { WaterPlan } from '../src/world/water/plan';
+import type { FreshPlan, WaterPlan } from '../src/world/water/plan';
 import { SegmentPool } from '../src/world/water/pool';
 import { segmentDistance, SegmentBins, tileCap } from '../src/world/water/segmentBins';
 import { StreamNetwork, STREAM_TUNING } from '../src/world/water/streams';
@@ -16,7 +16,7 @@ import { waterInput } from './helpers/waterInput';
 const F = RIVER_SEGMENT_FIELDS;
 const input = waterInput();
 const R = input.radius;
-let plan: WaterPlan;
+let plan: FreshPlan;
 
 /** The plan with a pool of its own, and its streams, none of them built yet. */
 function network(): { plan: WaterPlan; streams: StreamNetwork; source: WaterSource } {

@@ -17,16 +17,12 @@ import { texelSizeAtLevel, tileForDirection, tileKeyString } from '../../core/ti
 import { Vec3d } from '../../core/vec3d';
 import { candidateCenter, eastNorth, LandformKind, stampCandidate } from '../graph/landforms';
 import type { StampCandidate, StampLayout } from '../graph/landforms';
-import type { WaterFields } from './fields';
 import { planGround } from './drawnGround';
 import { hash3 } from './hash';
 import type { WaterPlanInput } from './plan';
-import type { SegmentPool } from './pool';
-import { POOL_RECORD, PoolKind, PoolSiter, PR } from './poolSites';
-import type { KeepOut, PoolFeature, PoolSite } from './poolSites';
-import type { SegmentBins } from './segmentBins';
+import { POOL_RECORD, PoolKind, PR } from './poolSites';
+import type { PoolFeature, PoolSite, PoolSites } from './poolSites';
 import { segmentDistance, tileCap } from './segmentBins';
-import type { StreamNetwork } from './streams';
 import { WATER_RECORD, WR } from './tileWater';
 
 export type { PoolFeature } from './poolSites';
@@ -70,7 +66,7 @@ export class WaterPools {
   readonly features: readonly PoolFeature[];
   /** Volcanic ground (km²) they stand on. */
   readonly volcanicKm2: number;
-  private readonly sites: readonly PoolSite[];
+  readonly sites: readonly PoolSite[];
   private gates: Uint32Array | null = null;
   private layout: StampLayout | null = null;
   private reaches: ((k: TileKey) => Float32Array) | null = null;
@@ -81,17 +77,13 @@ export class WaterPools {
 
   constructor(
     input: WaterPlanInput,
-    fields: WaterFields,
-    pool: SegmentPool,
-    rivers: SegmentBins,
-    streams: StreamNetwork | null,
-    keepOut: readonly KeepOut[],
+    /** Where the world's crater lakes and hot springs stand: a `PoolSiter`'s, or what one found before. */
+    sited: PoolSites,
     private readonly salt: number,
   ) {
-    const siter = new PoolSiter(input, fields, pool, rivers, streams, keepOut, salt);
-    this.sites = siter.sites;
-    this.features = siter.sites.map((s) => s.feature);
-    this.volcanicKm2 = siter.volcanicKm2;
+    this.sites = sited.sites;
+    this.features = sited.sites.map((s) => s.feature);
+    this.volcanicKm2 = sited.volcanicKm2;
     this.radius = input.radius;
     this.ground = planGround(input.height, input.n, input.drawn);
   }

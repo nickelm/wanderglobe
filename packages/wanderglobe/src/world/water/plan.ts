@@ -19,7 +19,7 @@ import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { Rivers } from '../rivers';
 import type { WaterFieldsInput } from './fields';
 import { waterFields } from './fields';
-import type { WaterFields } from './fields';
+import type { KeptFields, WaterFields } from './fields';
 import { planGround } from './drawnGround';
 import type { DrawnGround } from './drawnGround';
 import { waterSalt } from './hash';
@@ -66,7 +66,7 @@ export interface WaterPlan {
   lines: Uint32Array;
   /** Segment ranges of the oxbow lakes, after the rivers'. */
   oxbows: Uint32Array;
-  fields: WaterFields;
+  fields: KeptFields;
   reaches: Reaches;
   /** A number per river that varies its patterns. */
   phases: Float32Array;
@@ -81,6 +81,20 @@ export interface WaterPlan {
   features: WaterFeature[];
   timings: { stage: string; ms: number }[];
 }
+
+/** A plan just made: its fields are whole, for the streams and the ponds made from them next. */
+export interface FreshPlan extends WaterPlan {
+  fields: WaterFields;
+}
+
+/** The share of an index's work done after each of its stages, about, for a progress bar. */
+export const PLAN_SHARE = {
+  axes: 0.1,
+  planform: 0.45,
+  surfaces: 0.7,
+  segments: 0.78,
+  nodes: 0.96,
+};
 
 export const PLAN_TUNING = {
   /** A point is kept where the line strays this share of the width from its chord, and at most (m). */
@@ -170,13 +184,19 @@ function reliefAt(input: WaterPlanInput, cells: Int32Array): Float32Array {
   return out;
 }
 
-export function planWater(input: WaterPlanInput): WaterPlan {
+/** `onStage` hears of the longer stages as they end, with the share of the work done. */
+export function planWater(
+  input: WaterPlanInput,
+  onStage?: (stage: string, share: number) => void,
+): FreshPlan {
   const timings: { stage: string; ms: number }[] = [];
   let t0 = performance.now();
   const lap = (stage: string) => {
     const now = performance.now();
     timings.push({ stage, ms: now - t0 });
     t0 = now;
+    const share = (PLAN_SHARE as Record<string, number>)[stage];
+    if (share !== undefined) onStage?.(stage, share);
   };
   const { n, radius, height, rivers, drainage } = input;
   const { receiver, lakeDepth } = drainage;
@@ -482,29 +502,38 @@ export function planWater(input: WaterPlanInput): WaterPlan {
   }
   lap('surfaces');
 
-  const pool = new SegmentPool(1 << 16);
+  // The points each line needs first, so that the pool is made once and at its size.
+  const cut: Cut[] = [];
+  let count = 0;
+  const add = (L: Float64Array, phase: number) => {
+    const keep = neededPoints(L, radius);
+    for (let q = 1; q < keep.length; q++) count += keep[q]!;
+    cut.push({ L, keep, phase });
+  };
   const starts = new Uint32Array(rivers.count + 1);
   for (let k = 0; k < rivers.count; k++) {
-    starts[k] = pool.all.count;
-    if (lines[k]) pushLine(pool, lines[k]!, radius, phases[k]!);
+    starts[k] = count;
+    if (lines[k]) add(lines[k]!, phases[k]!);
   }
-  starts[rivers.count] = pool.all.count;
+  starts[rivers.count] = count;
   // Oxbow lakes: level water at the river's own surface where the loop was cut off.
   const oxStarts: number[] = [];
   for (const { river, line } of oxbowLines) {
     if (line.length < 3) continue;
-    oxStarts.push(pool.all.count);
-    pushOxbow(pool, line, lines[river]!, radius, riverPhase(oxStarts.length + 5000, salt));
+    oxStarts.push(count);
+    const lake = oxbowLine(line, lines[river]!, radius);
+    if (lake) add(lake, riverPhase(oxStarts.length + 5000, salt));
   }
-  oxStarts.push(pool.all.count);
+  oxStarts.push(count);
   const armStarts: number[] = [];
   armLines.forEach(({ line }, i) => {
-    armStarts.push(pool.all.count);
+    armStarts.push(count);
     bends(line, radius);
-    pushLine(pool, line, radius, riverPhase(i + 9000, salt));
+    add(line, riverPhase(i + 9000, salt));
   });
-  armStarts.push(pool.all.count);
-  pool.trim(2048);
+  armStarts.push(count);
+  const pool = new SegmentPool(count + 2048);
+  for (const c of cut) pushPoints(pool, c);
   lap('segments');
   return {
     pool,
@@ -863,7 +892,7 @@ export function pushLine(
   phase: number,
   flags = 0,
 ): void {
-  pushPoints(pool, L, neededPoints(L, radius), phase, flags);
+  pushPoints(pool, { L, keep: neededPoints(L, radius), phase }, flags);
 }
 
 /** The columns of a line that decide which of its points it needs. */
@@ -944,14 +973,15 @@ function neededPoints(L: Float64Array, radius: number): Uint8Array {
   return keep;
 }
 
-/** Writes the segments between the points `keep` marks. */
-function pushPoints(
-  pool: SegmentPool,
-  L: Float64Array,
-  keep: Uint8Array,
-  phase: number,
-  flags = 0,
-): void {
+/** A line with the points it needs marked. */
+interface Cut {
+  L: Float64Array;
+  keep: Uint8Array;
+  phase: number;
+}
+
+/** Writes the segments between the points a line needs. */
+function pushPoints(pool: SegmentPool, { L, keep, phase }: Cut, flags = 0): void {
   let last = 0;
   for (let q = 1; q < keep.length; q++) {
     if (!keep[q]) continue;
@@ -1019,14 +1049,15 @@ function pushSegment(
   e[x + EX.turnsB] = L[b + LP.turns]! - lap;
 }
 
-/** An oxbow: the loop's middle part as level, still water, narrowing to its silted ends. */
-function pushOxbow(
-  pool: SegmentPool,
+/**
+ * An oxbow: the loop's middle part as level, still water, narrowing to its silted ends; null where
+ * too little of it is left.
+ */
+function oxbowLine(
   line: readonly PlanPoint[],
   river: Float64Array,
   radius: number,
-  phase: number,
-): void {
+): Float64Array | null {
   // The river's surface at the points nearest the two ends of the loop.
   let level = NO_SURFACE;
   let bank = 1;
@@ -1069,6 +1100,5 @@ function pushOxbow(
     q[LP.silt] = 40;
     pts.push(...q);
   }
-  if (pts.length < 2 * LP_FIELDS) return;
-  pushLine(pool, Float64Array.from(pts), radius, phase);
+  return pts.length < 2 * LP_FIELDS ? null : Float64Array.from(pts);
 }
