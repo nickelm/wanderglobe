@@ -30,7 +30,7 @@ import { ShapeSwirl, SWIRL } from './shapeSwirl';
 /** Frames drawn unseen for each of the beast's meshes. */
 const WARM = 2;
 /** How much of a person's flash a beast shows when struck: a whole coat gone white hides it. */
-const SHAPE_FLASH = 0.45;
+const SHAPE_FLASH = 0.25;
 
 /** The dust is about the middle of who leans, a troll above all: so much of the way to its head, after so long (s). */
 const LEAN = { share: 0.5, after: 0.12 } as const;
