@@ -79,17 +79,22 @@ async function readDrafted(path: string): Promise<ArrayBuffer> {
     skinned: SkinnedMesh[];
     textures: TextureSet[];
   };
-  const drafted = new Map(made.skinned.map((s) => [s.id, s]));
-  m.skinned = m.skinned.map((s) => {
-    const d = drafted.get(s.id);
-    return d ? { ...d, file: `draft.${d.frame}` } : s;
-  });
+  const others = <T extends { id: string }>(all: readonly T[], drafts: readonly T[]) =>
+    all.filter((x) => !drafts.some((d) => d.id === x.id));
+  m.skinned = [
+    ...others(m.skinned, made.skinned),
+    ...made.skinned.map((d) => ({ ...d, file: `draft.${d.frame}` })),
+  ];
   const files = made.skinned.map(({ frame }) => [`draft.${frame}`, `draft/draft-${frame}.glb`]);
   m.files = { ...m.files, ...Object.fromEntries(files) };
-  m.textures = m.textures.map((t) => {
-    const d = made.textures.find((x) => x.id === t.id);
-    return d ? { ...d, mask: `draft/${d.mask}`, surface: `draft/${d.surface}` } : t;
-  });
+  m.textures = [
+    ...others(m.textures, made.textures),
+    ...made.textures.map((d) => ({
+      ...d,
+      mask: `draft/${d.mask}`,
+      surface: `draft/${d.surface}`,
+    })),
+  ];
   return Uint8Array.from(new TextEncoder().encode(JSON.stringify(m))).buffer;
 }
 

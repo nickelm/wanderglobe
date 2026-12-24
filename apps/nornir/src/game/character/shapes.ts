@@ -148,6 +148,82 @@ export const SHAPES: readonly Shape[] = [
     eyes: '#a5641f',
     shows: HANDS,
   },
+  {
+    id: 'wolf',
+    name: 'varghamn',
+    beast: 'varg',
+    frame: 'masculine',
+    made: 2.3,
+    eyeHeight: 2.04,
+    // Lean, with long limbs and a long neck: two thirds of the bear across.
+    proportions: {
+      pelvis: bone(1.1, 1.85),
+      spine: bone(1.32, 1.35),
+      neck: bone(1.5, 1.5),
+      head: bone(1.45, 1.45),
+      clavicle: bone(1.42, 1.4),
+      upperArm: bone(1.24, 1.35),
+      lowerArm: bone(1.27, 1.35),
+      hand: bone(1.5, 1.5),
+      thigh: bone(1.04, 1.35),
+      calf: bone(1.06, 1.35),
+      foot: bone(1.4, 1.4),
+    },
+    // It leans into its way, its head low before its shoulders, and looks up from there.
+    posture: {
+      spine: [0.12, 0, 0],
+      neck: [0.24, 0, 0],
+      head: [-0.32, 0, 0],
+      upperArm: [-0.08, 0, 0.08],
+    },
+    capsule: { radius: 0.42, height: 2.3 },
+    held: { size: 1.15, hand: 1.5, trunk: 1.4 },
+    // Nothing of it is in the way of a haft: it plays everyone's clips.
+    clips: {},
+    parts: [
+      { id: 'wolf.body', name: 'Body', dye: 'fur' },
+      { id: 'wolf.head', name: 'Head', dye: 'fur' },
+      { id: 'wolf.coat', name: 'Coat', dye: 'fur' },
+      { id: 'wolf.ruff', name: 'Ruff', dye: 'fur' },
+      { id: 'wolf.eyes', name: 'Eyes', dye: 'eyes' },
+    ],
+    furs: [
+      {
+        id: 'gray',
+        name: 'Gray',
+        coat: '#6f6c69',
+        pale: '#b8ad9b',
+        bare: '#1c1a1b',
+        horn: '#3b3733',
+      },
+      {
+        id: 'black',
+        name: 'Black',
+        coat: '#2b2a2d',
+        pale: '#6d6863',
+        bare: '#121113',
+        horn: '#2c2a2a',
+      },
+      {
+        id: 'brown',
+        name: 'Brown',
+        coat: '#654a35',
+        pale: '#c2a27c',
+        bare: '#1e1917',
+        horn: '#3f362d',
+      },
+      {
+        id: 'pale',
+        name: 'Pale',
+        coat: '#b3a690',
+        pale: '#e6dcc8',
+        bare: '#231e1d',
+        horn: '#544b40',
+      },
+    ],
+    eyes: '#d08a1e',
+    shows: HANDS,
+  },
 ];
 
 export const shapeById = (id: string): Shape | null => SHAPES.find((s) => s.id === id) ?? null;

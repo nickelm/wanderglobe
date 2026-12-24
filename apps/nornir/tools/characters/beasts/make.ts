@@ -1,4 +1,4 @@
-/** Puts a beast's meshes together (P-056): the body all share, and one shape's head and coat. */
+/** Puts a beast's meshes together (P-056): a body, one shape's head and coat, and their image. */
 import { mergeMeshes, subMesh } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
 import { CUT } from '../../../src/game/character/manifest';
@@ -21,34 +21,42 @@ import { groundOf } from './coat';
 import { hide } from './hide';
 import type { HeadPaint } from './hide';
 import { stripAt } from './locks';
+import type { TuftSpot } from './locks';
 
 /**
- * The image: the body's charts in the upper rows, below them a cell for each shape's head, two by
- * two, and at the foot the strips of what grows. Three heads' cells are free.
+ * The image: the body's charts in the upper rows, below them the head's cell, and at the foot the
+ * strips of what grows. The common set (`beast`) has cells for four heads of 512 × 224, two by two,
+ * three of them free; a shape with a set of its own puts there what it likes.
  */
 export const BODY_ROWS = 448;
-export const HEAD_CELL = [512, 224] as const;
-export const HEAD_CELLS: Readonly<Record<string, readonly [number, number]>> = {
-  bear: [0, 448],
-};
-const px = (...v: readonly [number, number, number, number]): Patch =>
+/** Left, top, width and height (px). */
+export type Cell = readonly [number, number, number, number];
+export const px = (...v: readonly [number, number, number, number]): Patch =>
   v.map((x) => x / 1024) as unknown as Patch;
 export const LOCK_PATCH = px(6, 904, 640, 1018);
 export const HORN_PATCH = px(654, 904, 740, 1018);
 export const TOOTH_PATCH = px(754, 904, 820, 1018);
 export const EYE_PATCH = px(904, 904, 1018, 1018);
 
-/** What a shape adds to the common body. */
+/** What a shape adds to a body. */
 export interface BeastHead {
-  shape: keyof typeof HEAD_CELLS & string;
+  shape: string;
+  /** The id of the body's part: the common one, or the shape's own. */
+  body: string;
+  /** Where on the image its head is painted. */
+  cell: Cell;
   forms: Form[];
-  /** The names of those of its snout, down to the lower jaw. */
-  snout: ReadonlySet<string>;
+  /** The names of those that stand before others, a sheet of the image for each set: the snout. */
+  sheets: readonly ReadonlySet<string>[];
   /** The middle of its skull. */
   at: V3;
   /** The way its fur lies. */
   lie: (p: V3) => V3;
   paint: HeadPaint;
+  /** The same for the body, where its coat has a pattern. */
+  markings?: HeadPaint;
+  /** Strips of tufts beside the common one, with what is painted on them. */
+  strips?: readonly { patch: Patch; at: (u: number, v: number) => TuftSpot }[];
   /** Where the mesh keeps more of its triangles. */
   care: (p: readonly number[]) => number;
   /** Its coat, ruff and teeth at a level, and the coat of the body below it. */
@@ -104,24 +112,25 @@ export async function beastSet(
     SIZE,
     BODY_ROWS,
   );
-  const [w, h] = HEAD_CELL;
+  const [cx, cy, w, h] = head.cell;
   // A chart is laid out from in front, and the snout stands before the throat: each on its own.
   const solid = forms.filter((f) => f.join >= 0);
-  const snout = (t: number): boolean => {
+  const sheet = (t: number): number => {
     const at = [0, 1, 2].map(
       (k) =>
         [0, 1, 2].reduce((sum, e) => sum + skull.position[skull.index[t * 3 + e] * 3 + k], 0) / 3,
     );
     const d = solid.map((f) => f.at(at[0], at[1], at[2]));
-    return head.snout.has(solid[d.indexOf(Math.min(...d))].name);
+    const { name } = solid[d.indexOf(Math.min(...d))];
+    return head.sheets.findIndex((s) => s.has(name));
   };
+  const of = Array.from({ length: skull.index.length / 3 }, (_, t) => sheet(t));
   const size = (_x: number, _y: number, z: number) => (z > hz + 0.08 ? 1.5 : 1);
   const cell = layOut(
-    [true, false].map((is) => ({ mesh: subMesh(skull, (t) => snout(t) === is), size })),
+    [...head.sheets.keys(), -1].map((is) => ({ mesh: subMesh(skull, (t) => of[t] === is), size })),
     w,
     h,
   );
-  const [cx, cy] = HEAD_CELLS[head.shape];
   const [skinUv] = wide.meshes;
   const skullUv = mergeMeshes(cell.meshes);
   for (let i = 0; i < skullUv.uv.length; i += 2) {
@@ -137,7 +146,8 @@ export async function beastSet(
     bakeSheet(images, skinUv, forms, painter);
     bakeSheet(images, skullUv, forms, painter);
     strips(images);
-    tufts(images);
+    for (const { patch, at } of [{ patch: LOCK_PATCH, at: stripAt }, ...(head.strips ?? [])])
+      tufts(images, patch, at);
     bleed(images, 4);
   } else {
     images.mask.fill(128);
@@ -155,7 +165,7 @@ export async function beastSet(
   return {
     images,
     parts: [
-      { part: 'beast.body', levels: await cut(skinUv, TRIANGLES.body) },
+      { part: head.body, levels: await cut(skinUv, TRIANGLES.body) },
       { part: `${head.shape}.head`, levels: await cut(skullUv, TRIANGLES.head) },
       { part: `${head.shape}.coat`, levels: grown.map((g, l) => mergeMeshes([g.body, claws[l]])) },
       { part: `${head.shape}.ruff`, levels: grown.map((g) => g.head) },
@@ -251,13 +261,13 @@ function strips(out: Images): void {
 /** Points of a texel, along each side, that say how much of it a tuft covers. */
 const FINE = 4;
 
-/** The tufts, with their alpha: each texel the mean of its points, and of those that are there. */
-function tufts(out: Images): void {
+/** A strip's tufts, with their alpha: each texel the mean of its points, and of those that are there. */
+function tufts(out: Images, patch: Patch, strip: (u: number, v: number) => TuftSpot): void {
   const n = out.size;
-  const [x0, y0, x1, y1] = LOCK_PATCH.map((v) => Math.round(v * n));
-  const alpha = new Uint8Array(n * n).fill(255);
+  const [x0, y0, x1, y1] = patch.map((v) => Math.round(v * n));
+  const alpha = out.alpha ?? new Uint8Array(n * n).fill(255);
   const at = (x: number, y: number) =>
-    stripAt(clamp01((x - x0) / (x1 - x0)), clamp01((y - y0) / (y1 - y0)));
+    strip(clamp01((x - x0) / (x1 - x0)), clamp01((y - y0) / (y1 - y0)));
   for (let y = y0 - RIM; y < Math.min(n, y1 + RIM); y++)
     for (let x = x0 - RIM; x < x1 + RIM; x++) {
       const spots = Array.from({ length: FINE * FINE }, (_, i) =>
@@ -265,7 +275,7 @@ function tufts(out: Images): void {
       );
       const some = spots.filter((s) => s.there);
       const of = some.length > 0 ? some : spots;
-      const mean = (k: 'tone' | 'g' | 'height') => of.reduce((s, p) => s + p[k], 0) / of.length;
+      const mean = (k: 'tone' | 'g' | 'b') => of.reduce((s, p) => s + p[k], 0) / of.length;
       const slope = (dx: number, dy: number) => {
         const [a, b] = [at(x + 0.5 + dx, y + 0.5 + dy), at(x + 0.5 - dx, y + 0.5 - dy)];
         return a.there && b.there ? (a.height - b.height) * TUFT_RELIEF : 0;
@@ -273,7 +283,15 @@ function tufts(out: Images): void {
       const [nx, ny] = [-slope(1, 0), slope(0, 1)];
       const l = Math.hypot(nx, ny, 1);
       const light = 0.8 + 0.2 * smooth(0, 0.4, (y - y0) / (y1 - y0));
-      put(out, x, y, { tone: mean('tone'), g: mean('g'), b: 0, height: 0 }, nx / l, ny / l, light);
+      put(
+        out,
+        x,
+        y,
+        { tone: mean('tone'), g: mean('g'), b: mean('b'), height: 0 },
+        nx / l,
+        ny / l,
+        light,
+      );
       alpha[y * n + x] = Math.round(255 * mix(CUT, 1, some.length / spots.length));
     }
   out.alpha = alpha;

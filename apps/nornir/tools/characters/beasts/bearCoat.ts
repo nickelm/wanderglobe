@@ -4,16 +4,16 @@ import type { MeshData } from '../skinMesh';
 import { clamp01, mix, smooth } from '../troll/sdf';
 import type { Form } from '../troll/sdf';
 import type { Stand } from '../troll/stand';
-import { Growth, unit } from '../troll/strand';
-import { cross } from '../vec';
 import type { V3 } from '../vec';
 import { bearForms, bearMarks, lipLine } from './bear';
 import type { BeastBody } from './body';
 import { sow } from './coat';
+import { eyesOf, FACE, outTo, teethOf } from './features';
+import type { Tooth } from './features';
 import type { HeadPaint } from './hide';
 import { layCards } from './locks';
 import type { Card, CardLevel } from './locks';
-import { EYE_PATCH, LOCK_PATCH, TOOTH_PATCH } from './make';
+import { LOCK_PATCH } from './make';
 import type { BeastHead } from './make';
 
 export function bearHead(s: Stand, body: BeastBody): BeastHead {
@@ -22,8 +22,10 @@ export function bearHead(s: Stand, body: BeastBody): BeastHead {
   const [, hy, hz] = m.head;
   return {
     shape: 'bear',
+    body: 'beast.body',
+    cell: [0, 448, 512, 224],
     forms,
-    snout: new Set(['muzzle', 'jaw', 'nose']),
+    sheets: [new Set(['muzzle', 'jaw', 'nose'])],
     at: m.head,
     paint: paintOf(s),
     care: (p) => {
@@ -34,9 +36,12 @@ export function bearHead(s: Stand, body: BeastBody): BeastHead {
     lie: lieOf(m),
     grown: (skin, skull, level) => ({
       body: coat(s, body, forms, skin, level),
-      head: mergeMeshes([ruff(s, body, forms, skull, level), teeth(s, forms, level)]),
+      head: mergeMeshes([
+        ruff(s, body, forms, skull, level),
+        teethOf(s, forms, teeth(s, level), level),
+      ]),
     }),
-    eyes: (level) => eyes(s, level),
+    eyes: (level) => eyesOf(s, m, [0.34, 0.02, 1], level),
   };
 }
 
@@ -45,9 +50,6 @@ const COAT: readonly CardLevel[] = [
   { rings: 3, keep: 0.45, wide: 1.6, long: 1.15 },
   { rings: 2, keep: 0.17, wide: 2.5, long: 1.35 },
 ];
-/** Forms that a tuft lies over; the small ones of the face it would only stumble on. */
-const FACE = new Set(['mouth', 'nostril', 'earCup', 'socket', 'lid', 'sole']);
-
 /** Shaggy at the shoulders, the back, the forearms, the flanks and the thighs; short on the belly. */
 function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, level: number) {
   const forms = [...b.forms, ...head].filter((f) => !FACE.has(f.name));
@@ -151,31 +153,13 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
       hang: mix(0.35, 0.5, top),
     };
   });
-  const put = (from: V3, to: V3, lock: Omit<Card, 'root'>) => {
-    // From the middle out to the skin along a ray.
-    const d = unit(to);
-    let [lo, hi] = [0, 0.6];
-    const inside = (t: number) =>
-      forms.some(
-        (f) => f.join >= 0 && f.at(from[0] + t * d[0], from[1] + t * d[1], from[2] + t * d[2]) < 0,
-      );
-    for (let i = 0; i < 14; i++) {
-      const mid = (lo + hi) / 2;
-      if (inside(mid)) lo = mid;
-      else hi = mid;
-    }
-    locks.push({
-      ...lock,
-      root: [0, 1, 2].map((k) => from[k] + (lo - 0.014) * d[k]) as unknown as V3,
-    });
-  };
   let k = 0;
   // ---- The tail, a tuft and no more ----
   const [, py, pz] = b.hip;
   for (let i = 0; i < 12; i++) {
     const a = i * 2.4;
     const r = 0.35 * Math.sqrt((i + 0.5) / 12);
-    put([0, py + 0.1, pz], [r * Math.cos(a), r * Math.sin(a) * 0.8, -1], {
+    locks.push({
       start: [0.7 * r * Math.cos(a), -0.15 + r * Math.sin(a), -0.75],
       fall: [0, -0.9, 0.1],
       length: 0.13 + 0.04 * rand(k++),
@@ -183,102 +167,51 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
       off: 0.015 + 0.03 * rand(k++),
       short: false,
       roll: rand(k++) - 0.5,
+      root: outTo(forms, [0, py + 0.1, pz], [r * Math.cos(a), r * Math.sin(a) * 0.8, -1]),
     });
   }
   return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'bear/ruff');
 }
 
 /** Two pairs of fangs and the small teeth between them. */
-function teeth(s: Stand, head: readonly Form[], level: number): MeshData {
-  const g = new Growth(
-    s,
-    head.filter((f) => f.name === 'head'),
-  );
+function teeth(s: Stand, level: number): Tooth[] {
   const line = lipLine(s);
-  const cone = (at: V3, down: number, long: number, thick: number, back = 0) => {
-    const n = level === 0 && long > 0.02 ? 3 : 2;
-    g.tube(
-      Array.from({ length: n }, (_, i) => {
-        const t = i / (n - 1);
-        const r = t === 1 ? 0 : thick * (1 - 0.35 * t);
-        return {
-          at: [at[0], at[1] + down * (long * t - 0.006), at[2] - back * t * t] as V3,
-          wide: r,
-          thick: r,
-        };
-      }),
-      [0, 0, 1],
-      level === 0 ? 5 : 3,
-      TOOTH_PATCH,
-    );
-  };
+  const out: Tooth[] = [];
   for (const x of [1, -1]) {
     const upper = line(0.36 * x);
-    cone([upper[0] * 0.97, upper[1] + 0.012, upper[2] + 0.002], -1, 0.036, 0.0075, 0.004);
+    out.push({
+      at: [upper[0] * 0.97, upper[1] + 0.012, upper[2] + 0.002],
+      way: -1,
+      long: 0.036,
+      thick: 0.0075,
+      back: 0.004,
+    });
     const lower = line(0.27 * x);
-    cone([lower[0] * 0.92, lower[1] - 0.012, lower[2] - 0.002], 1, 0.031, 0.0068, 0.003);
+    out.push({
+      at: [lower[0] * 0.92, lower[1] - 0.012, lower[2] - 0.002],
+      way: 1,
+      long: 0.031,
+      thick: 0.0068,
+      back: 0.003,
+    });
     if (level === 2) continue;
     for (const t of [0.48, 0.57, 0.66]) {
       const p = line(t * x);
-      cone([p[0] * 0.97, p[1] + 0.01, p[2]], -1, 0.0165, 0.006);
+      out.push({ at: [p[0] * 0.97, p[1] + 0.01, p[2]], way: -1, long: 0.0165, thick: 0.006 });
     }
     for (const t of [0.05, 0.14, 0.23]) {
       const p = line(t * x);
-      cone([p[0], p[1] + 0.013, p[2] - 0.004], -1, 0.0115, 0.0044);
-      if (t < 0.2) cone([p[0] * 0.9, p[1] - 0.013, p[2] - 0.006], 1, 0.009, 0.0038);
+      out.push({ at: [p[0], p[1] + 0.013, p[2] - 0.004], way: -1, long: 0.0115, thick: 0.0044 });
+      if (t < 0.2)
+        out.push({
+          at: [p[0] * 0.9, p[1] - 0.013, p[2] - 0.006],
+          way: 1,
+          long: 0.009,
+          thick: 0.0038,
+        });
     }
   }
-  return g.mesh();
-}
-
-/** The front of two balls, painted by the way they look. */
-function eyes(s: Stand, level: number): MeshData {
-  const m = bearMarks(s);
-  const [rings, sides] = [
-    [5, 14],
-    [3, 8],
-    [1, 5],
-  ][level];
-  const bone = s.rig.index('Head');
-  const position: number[] = [];
-  const normal: number[] = [];
-  const uv: number[] = [];
-  const index: number[] = [];
-  for (const x of [1, -1]) {
-    const look = unit([0.34 * x, 0.02, 1]);
-    const u = unit(cross([0, 1, 0], look));
-    const v = cross(look, u);
-    const first = position.length / 3;
-    for (let i = 0; i <= rings; i++) {
-      const a = (i / rings) * 1.5;
-      for (let j = 0; j < (i === 0 ? 1 : sides); j++) {
-        const b = (j / sides) * 2 * Math.PI;
-        const [p, q, r] = [Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)];
-        const d = [0, 1, 2].map((k) => p * u[k] + q * v[k] + r * look[k]);
-        const c = [x * m.eye[0], m.eye[1], m.eye[2]];
-        position.push(...d.map((w, k) => c[k] + m.eyeRadius * w));
-        normal.push(...d);
-        const [mx, my] = [(EYE_PATCH[0] + EYE_PATCH[2]) / 2, (EYE_PATCH[1] + EYE_PATCH[3]) / 2];
-        const e = (EYE_PATCH[2] - EYE_PATCH[0]) / 2;
-        uv.push(mx + e * (a / 1.5) * Math.cos(b), my - e * (a / 1.5) * Math.sin(b));
-      }
-    }
-    const at = (i: number, j: number) => first + (i === 0 ? 0 : 1 + (i - 1) * sides + (j % sides));
-    for (let i = 0; i < rings; i++)
-      for (let j = 0; j < sides; j++) {
-        if (i > 0) index.push(at(i, j), at(i + 1, j), at(i, j + 1));
-        index.push(at(i, j + 1), at(i + 1, j), at(i + 1, j + 1));
-      }
-  }
-  const n = position.length / 3;
-  return {
-    position: Float32Array.from(position),
-    normal: Float32Array.from(normal),
-    uv: Float32Array.from(uv),
-    joints: Uint8Array.from({ length: n * 4 }, (_, i) => (i % 4 === 0 ? bone : 0)),
-    weights: Float32Array.from({ length: n * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
-    index: Uint32Array.from(index),
-  };
+  return out;
 }
 
 /** A pale muzzle and brows, black lips round the teeth, a black nose, dark rims to the eyes. */

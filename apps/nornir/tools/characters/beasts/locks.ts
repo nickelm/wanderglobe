@@ -69,10 +69,13 @@ const PAINTED: readonly (readonly Painted[])[] = Array.from({ length: COUNT }, (
     .map(({ l }) => l);
 });
 
+/** What is at a place of a tuft's card; `along` its lock from the root (0) to the tip (1). */
+export type TuftSpot = Spot & { there: boolean; along: number };
+
 /** What is at a place of a tuft's card, `u` across and `v` from the root (0) to the tip (1). */
-export function tuftAt(k: number, u: number, v: number): Spot & { there: boolean } {
+export function tuftAt(k: number, u: number, v: number): TuftSpot {
   let shadow = 0;
-  let nearest = { away: Infinity, tone: 0.5, height: 0 };
+  let nearest = { away: Infinity, tone: 0.5, along: 0 };
   const short = k >= TUFTS.shaggy;
   for (const [i, l] of PAINTED[k].entries()) {
     const s = (v - l.rise) / (l.long - l.rise);
@@ -106,18 +109,27 @@ export function tuftAt(k: number, u: number, v: number): Spot & { there: boolean
         b: 0,
         height: 0.07 * round + 0.02 * line,
         there: true,
+        along: t,
       };
-    if (away < nearest.away) nearest = { away, tone, height: 0 };
+    if (away < nearest.away) nearest = { away, tone, along: t };
     // It throws a shade on what lies beside it and beneath.
     shadow = Math.max(shadow, 1 - away / 0.04);
   }
-  return { tone: nearest.tone, g: 0, b: 0, height: 0, there: false };
+  return { tone: nearest.tone, g: 0, b: 0, height: 0, there: false, along: nearest.along };
 }
 
 /** The whole strip: the tufts side by side with a little room between them. */
-export function stripAt(u: number, v: number): Spot & { there: boolean } {
+export function stripAt(u: number, v: number): TuftSpot {
   const k = Math.min(COUNT - 1, Math.floor(u * COUNT));
   return tuftAt(k, u * COUNT - k, v);
+}
+
+/** A row of tufts on the image, side by side: how many there are, and which of them are meant. */
+export interface Strip {
+  patch: Patch;
+  of: number;
+  from: number;
+  count: number;
 }
 
 // ---- The cards ----
@@ -135,6 +147,8 @@ export interface Card extends Lock {
   skin?: V3;
   /** Of the short tufts. */
   short: boolean;
+  /** Out of a strip of the shape's own, in another tint than the coat's; the common one without. */
+  strip?: Strip | undefined;
   /** Turned about its own length (rad): from the side it is a tuft as well, and no line. */
   roll: number;
 }
@@ -170,7 +184,16 @@ export function layCards(
   const joints: number[] = [];
   const weights: number[] = [];
   const index: number[] = [];
-  const cell = (patch[2] - patch[0]) / COUNT;
+  const common = {
+    shaggy: { patch, of: COUNT, from: 0, count: TUFTS.shaggy },
+    short: { patch, of: COUNT, from: TUFTS.shaggy, count: TUFTS.short },
+  };
+  const cellOf = (c: Card, design: number) => {
+    const { patch: p, of, from, count } = c.strip ?? common[c.short ? 'short' : 'shaggy'];
+    const cell = (p[2] - p[0]) / of;
+    const k = from + Math.floor(design * count);
+    return [p[0] + k * cell, p[0] + (k + 1) * cell, p[1], p[3]] as const;
+  };
   for (const [i, c] of cards.entries()) {
     const { rank, design, turned } = drawn[i];
     if (rank > last) continue;
@@ -178,10 +201,7 @@ export function layCards(
     const rings = c.short ? Math.min(3, most) : most;
     const { path, face } = fallOf(forms, { ...c, length: c.length * long }, design);
     const bones = carried(forms, c.root, 0.022, (b) => s.rig.index(b));
-    const k = c.short
-      ? TUFTS.shaggy + Math.floor(design * TUFTS.short)
-      : Math.floor(design * TUFTS.shaggy);
-    const [u0, u1] = [patch[0] + k * cell, patch[0] + (k + 1) * cell];
+    const [u0, u1, v0, v1] = cellOf(c, design);
     const first = position.length / 3;
     for (let j = 0; j < rings; j++) {
       const t = j / (rings - 1);
@@ -205,7 +225,7 @@ export function layCards(
             ) as unknown as V3,
           ),
         );
-        uv.push(e > 0 === turned > 0.5 ? u0 : u1, patch[1] + (patch[3] - patch[1]) * t);
+        uv.push(e > 0 === turned > 0.5 ? u0 : u1, v0 + (v1 - v0) * t);
         joints.push(...bones.joints);
         weights.push(...bones.weights);
       }

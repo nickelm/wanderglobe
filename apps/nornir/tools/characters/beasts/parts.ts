@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import type { Rig } from '../../../src/game/animation';
 import type { TextureSet } from '../../../src/game/character/manifest';
+import type { Fur } from '../../../src/game/character/peoples';
 import { shapeBody, shapeById, SHAPES } from '../../../src/game/character/shapes';
 import type { SkinnedRecord } from '../files';
 import type { NamedMesh } from '../skinGlb';
@@ -9,62 +10,107 @@ import { triangleCount, type MeshData } from '../skinMesh';
 import { writeWebp } from '../texturesBake';
 import type { Images } from '../troll/bake';
 import { restand, standOf } from '../troll/stand';
+import type { Stand } from '../troll/stand';
 import { bearHead } from './bearCoat';
 import { beastBody } from './body';
+import type { BeastBody } from './body';
 import { beastSet } from './make';
+import type { BeastHead } from './make';
+import { wolfBody } from './wolf';
+import { wolfHead } from './wolfCoat';
 
 const FOLDER = 'apps/nornir/tools/characters/beasts';
 
-/** The one set all shapes are painted on: the common body, and a cell for each head (`make.ts`). */
-export const BEAST_TEXTURE: TextureSet = {
-  id: 'beast',
-  mask: 'textures/beast.mask.webp',
-  surface: 'textures/beast.surface.webp',
-  // The brown bear's; a figure in a shape brings the four colors of its own coat (`shapes.ts`).
-  colors: { primary: '#5b3a22', secondary: '#9a6f45', metal: '#4a3f33', accent: '#211a18' },
-  source: { pack: 'nornir', file: `${FOLDER}/hide.ts` },
+const setOf = (id: string, file: string, plain: Fur): TextureSet => ({
+  id,
+  mask: `textures/${id}.mask.webp`,
+  surface: `textures/${id}.surface.webp`,
+  // The plain coat's; a figure in a shape brings the four colors of its own (`shapes.ts`).
+  colors: { primary: plain.coat, secondary: plain.pale, metal: plain.horn, accent: plain.bare },
+  source: { pack: 'nornir', file: `${FOLDER}/${file}` },
+});
+
+/** How a shape is made. */
+interface Recipe {
+  /** Its body, in the shape's stand, and what the shape adds to it. */
+  make: (s: Stand) => { body: BeastBody; head: BeastHead };
+  /** What it is painted on: the set for the common body with a cell for each head, or one of its own. */
+  texture: TextureSet;
+  /** The module of each part; what grows is the last one's. */
+  files: Readonly<Record<string, string>> & { coat: string };
+}
+
+const BEASTS: Readonly<Record<string, Recipe>> = {
+  bear: {
+    make: (s) => {
+      const body = beastBody(s);
+      return { body, head: bearHead(s, body) };
+    },
+    texture: {
+      ...setOf('beast', 'hide.ts', shapeById('bear')!.furs[0]),
+      colors: { primary: '#5b3a22', secondary: '#9a6f45', metal: '#4a3f33', accent: '#211a18' },
+    },
+    files: { body: 'body.ts', head: 'bear.ts', coat: 'bearCoat.ts' },
+  },
+  wolf: {
+    make: (s) => {
+      const body = wolfBody(s);
+      return { body, head: wolfHead(s, body) };
+    },
+    texture: setOf('wolf', 'wolfCoat.ts', shapeById('wolf')!.furs[0]),
+    files: { body: 'wolf.ts', head: 'wolf.ts', coat: 'wolfCoat.ts' },
+  },
 };
+
+export const BEAST_TEXTURES: readonly TextureSet[] = Object.values(BEASTS).map((b) => b.texture);
 
 /** The frame every shape is made on; its skeleton is common to them. */
 export const BEAST_FRAME = SHAPES[0].frame;
 
-const FILES: Record<string, string> = { body: 'body.ts', head: 'bear.ts' };
-
 export interface Beasts {
-  images: Images;
+  images: { texture: TextureSet; images: Images }[];
   meshes: NamedMesh[];
   records: SkinnedRecord[];
 }
 
-/** The bear on its frame's rig. */
+/** The shapes on their frame's rig, all or those of `only`. */
 export async function makeBeasts(
   rig: Rig,
-  o: { paint?: boolean; log?: (line: string) => void } = {},
+  o: { paint?: boolean; only?: readonly string[]; log?: (line: string) => void } = {},
 ): Promise<Beasts> {
-  const shape = shapeById('bear')!;
-  const stand = standOf(rig, shapeBody(shape));
-  const body = beastBody(stand);
-  const { parts, images } = await beastSet(stand, body, bearHead(stand, body), o);
-  const { frame } = shape;
-  const meshes = parts.map((p) => ({
-    id: `${p.part}.${frame}`,
-    levels: p.levels.map((m) => {
-      const stood = restand(m, stand, null);
-      return /coat|ruff/.test(p.part) ? coarse(stood) : stood;
-    }),
-  }));
-  const records = parts.map((p, i): SkinnedRecord => ({
-    id: `${p.part}.${frame}`,
-    frame,
-    kind: 'extra',
-    part: p.part,
-    texture: BEAST_TEXTURE.id,
-    build: false,
-    triangles: meshes[i].levels.map(triangleCount),
-    doubleSided: false,
-    source: { pack: 'nornir', file: `${FOLDER}/${FILES[p.part.split('.')[1]] ?? 'bearCoat.ts'}` },
-  }));
-  return { images, meshes, records };
+  const out: Beasts = { images: [], meshes: [], records: [] };
+  for (const shape of SHAPES) {
+    if (o.only && !o.only.includes(shape.id)) continue;
+    const { make, texture, files } = BEASTS[shape.id];
+    const { frame } = shape;
+    const stand = standOf(rig, shapeBody(shape));
+    const { body, head } = make(stand);
+    const { parts, images } = await beastSet(stand, body, head, o);
+    out.images.push({ texture, images });
+    for (const p of parts) {
+      const id = `${p.part}.${frame}`;
+      const levels = p.levels.map((m) => {
+        const stood = restand(m, stand, null);
+        return /coat|ruff/.test(p.part) ? coarse(stood) : stood;
+      });
+      out.meshes.push({ id, levels });
+      out.records.push({
+        id,
+        frame,
+        kind: 'extra',
+        part: p.part,
+        texture: texture.id,
+        build: false,
+        triangles: levels.map(triangleCount),
+        doubleSided: false,
+        source: {
+          pack: 'nornir',
+          file: `${FOLDER}/${files[p.part.split('.')[1]] ?? files.coat}`,
+        },
+      });
+    }
+  }
+  return out;
 }
 
 /** Hair needs no tenth of a millimeter and no degree of a normal: a quarter of the coat's bytes. */
@@ -83,12 +129,17 @@ const coarse = (m: MeshData): MeshData => {
   };
 };
 
-/** Writes the set's two images under a folder; gives their bytes. */
-export async function writeBeastImages(images: Images, folder: string): Promise<number> {
-  return (
-    (await writeWebp(withAlpha(images), join(folder, BEAST_TEXTURE.mask), 'painted')) +
-    (await writeWebp(images.surface, join(folder, BEAST_TEXTURE.surface), 'relief'))
-  );
+/** Writes each set's two images under a folder; gives their bytes. */
+export async function writeBeastImages(
+  sets: Beasts['images'],
+  folder: string,
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const { texture, images } of sets)
+    out[texture.id] =
+      (await writeWebp(withAlpha(images), join(folder, texture.mask), 'painted')) +
+      (await writeWebp(images.surface, join(folder, texture.surface), 'relief'));
+  return out;
 }
 
 /** The mask with its alpha as a fourth channel. */
