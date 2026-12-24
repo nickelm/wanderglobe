@@ -87,6 +87,9 @@ export const basis = (y: V3, z: V3): Q => {
 /** One key: seconds, then the channel's values. */
 export type Key = readonly [number, ...number[]];
 
+/** A key from numbers and vectors. */
+export const at = (t: number, ...v: readonly (number | V3)[]): Key => [t, ...v.flat()] as Key;
+
 /**
  * What can be keyed. A channel left out leaves its part of the body as the base has it.
  *

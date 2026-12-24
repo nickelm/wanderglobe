@@ -23,6 +23,7 @@ it('draws the authored clips', async () => {
   const { grip } = puppet.hands;
   const held = (kind: SheetProp['kind'], socket: SocketFrame): SheetProp => ({ kind, socket });
   const props = (name: string): SheetProp[] => {
+    if (/^Dual/.test(name)) return [held('sword', grip.r), held('sword', grip.l)];
     if (/TwoHanded|_Back$|Draug_Ready/.test(name) && !/Walk|Run|Hit/.test(name))
       return [held('greatsword', grip.r)];
     if (/Staff/.test(name)) return [held('staff', grip.r)];
