@@ -449,3 +449,24 @@ describe('the finest facets under the feet', () => {
     expect(vertexSpacing(t.level, R)).toBeCloseTo(3, 0);
   });
 });
+
+describe('the shore distance beside ground without a lake level', () => {
+  it('sees no shore where the level a lake is known by ends on dry ground', () => {
+    // Gentle ground 25 m over the sea, and a level 3.5 m under it known from sample 33 on only.
+    const key = tileKey(4, 6, 40, 37);
+    const data = fakeData(key, undefined, 0, (sx) => (sx > 32 ? 21.5 : NO_LAKE));
+    data.height.forEach((_, i) => (data.height[i] = 25 + 0.02 * (i % TILE_STRIDE)));
+    const shores: MeshOptions = { ...opts, lakeShore: true };
+    for (const level of [6, 7, 8]) {
+      const k = 1 << (level - 6);
+      const m = buildTileMesh(
+        tileKey(key.face, level, key.x * k, key.y * k),
+        { data, parentData: data },
+        shores,
+      );
+      // It lies thousands of meters off by the ground's slope. The step to "no lake" beside it
+      // read as a shore a few meters away, and drew a row of wet sand.
+      for (let v = 0; v < V * V; v++) expect(Math.abs(m.shore[v]!)).toBeGreaterThan(1000);
+    }
+  });
+});

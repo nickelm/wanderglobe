@@ -41,6 +41,19 @@ const manifest = readManifest();
 const { appearance, equipment } = defaultPlayer();
 /** A few turns of the event loop: files, workers' answers and what hangs on them. */
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+/** Waits for what has to come, however slow the machine; the check after it says what did not. */
+async function until(there: () => boolean, most = 20_000) {
+  for (const t0 = performance.now(); !there() && performance.now() - t0 < most;) await settle(5);
+}
+/** Waits until nothing is on its way and nothing more is asked for. */
+async function quiet(n: Net) {
+  let asked = -1;
+  for (let still = 0; still < 4; still++) {
+    await settle(10);
+    if (n.coming > 0 || n.asked.length !== asked) still = -1;
+    asked = n.asked.length;
+  }
+}
 
 /** Time that a test turns by hand. */
 class TestClock implements Clock {
@@ -67,6 +80,8 @@ interface Net extends OpenAssets {
   bytes(of?: RegExp): number;
   /** Files that do not come, by their paths. */
   broken: RegExp | null;
+  /** How many are on their way or being unpacked. */
+  coming: number;
   clock: TestClock;
 }
 
@@ -89,13 +104,18 @@ async function net(broken: RegExp | null = null, sparing = false): Promise<Net> 
   const out = {
     asked,
     broken,
+    coming: 0,
     clock,
     bytes: (of = /./) =>
       [...sizes].filter(([p]) => of.test(p)).reduce((s, [, bytes]) => s + bytes, 0),
   } as Net;
   const open = await openForChecks(reader, undefined, {
     sparing,
-    fetches: (get) => new Fetches(get, clock),
+    fetches: (get) =>
+      new Fetches((key, ahead) => {
+        out.coming++;
+        return get(key, ahead).finally(() => out.coming--);
+      }, clock),
   });
   return Object.assign(out, open);
 }
@@ -123,7 +143,7 @@ async function playerOn(n: Net) {
   );
   f.visible = true;
   f.load();
-  for (let i = 0; i < 400 && !f.figure; i++) await settle(5);
+  await until(() => !!f.figure || !!f.problem);
   expect(f.problem).toBeNull();
   const drawn = { spot: new Vec3d(0, 0, 1), heading: 0, height: 0, radius: 1000 };
   const view = { eye: new Vec3d(0, 0, 1e6), forward: new Vec3d(0, 0, 1), follows: true };
@@ -153,7 +173,7 @@ describe('what is fetched', () => {
     await f.ready;
     // The weapon's clips are asked for after everything it stands in.
     expect(n.asked.at(-1)).toMatch(/^clips\/(oneHanded|cast)\./);
-    await settle();
+    await quiet(n);
     const all = n.asked.splice(0);
     const later = n.assets
       .clipKeys('masculine', fightRoles('oneHanded'))
@@ -175,7 +195,8 @@ describe('what is fetched', () => {
     const n = await net();
     const { f } = await playerOn(n);
     // The page has to be idle for a moment.
-    await settle(1700);
+    await until(() => n.assets.files.has('clips.life/masculine'));
+    await quiet(n);
     const roles = fightRoles('oneHanded');
     for (const key of n.assets.clipKeys('masculine', roles))
       expect(n.assets.files.has(key), key).toBe(true);
@@ -192,7 +213,9 @@ describe('what is fetched', () => {
   it('less ahead for a touch screen or a counted link', async () => {
     const n = await net(null, true);
     const { f } = await playerOn(n);
+    // As long as the page would be idle before it fetched more.
     await settle(1700);
+    await quiet(n);
     expect([...files(n)].filter((p) => p.startsWith('clips/')).sort()).toEqual([
       'clips/base.glbz',
       'clips/cast.glbz',
@@ -210,7 +233,7 @@ describe('what is fetched', () => {
         equipment,
       });
       await f.ready;
-      await settle();
+      await quiet(n);
       f.dispose();
       return [...files(n)].filter((x) => x.startsWith('clips/')).sort();
     };
@@ -228,7 +251,7 @@ describe('what is fetched', () => {
     const n = await net();
     const all = Array.from({ length: 6 }, () => figureOn(n));
     await Promise.all(all.map((f) => f.ready));
-    await settle();
+    await quiet(n);
     expect(new Set(n.asked).size).toBe(n.asked.length);
     const before = n.asked.length;
     const again = figureOn(n);
@@ -253,9 +276,10 @@ describe('what is fetched', () => {
     expect(JSON.stringify(state.character)).toBe(was);
     expect(state.canUndo).toBe(false);
     expect(JSON.stringify(tried)).not.toBe(was);
+    await quiet(n);
     const before = n.asked.length;
     fetchAhead(n.assets, tried.appearance, tried.equipment);
-    await settle();
+    await quiet(n);
     const there = n.asked.length;
     expect(there).toBeGreaterThan(before);
     state.setStart({ set: other.id });
@@ -322,10 +346,12 @@ describe('a file that does not come', () => {
     await settle();
     expect(n.asked).toHaveLength(asked);
     n.clock.pass(RETRY.first);
-    await settle(150);
+    await until(() => {
+      f.update(DT);
+      return lacks.size === 0 && f.stats.triangles !== triangles;
+    });
     expect(n.asked.length).toBeGreaterThan(asked);
     expect(lacks.size).toBe(0);
-    f.update(DT);
     expect(f.stats.triangles).not.toBe(triangles);
     f.dispose();
   });
@@ -365,8 +391,10 @@ describe('a file that does not come', () => {
     expect(f.stats.level).toBe(-1);
     n.broken = null;
     n.clock.pass(RETRY.first + 1);
-    await settle(150);
-    f.update(DT);
+    await until(() => {
+      f.update(DT);
+      return f.stats.level === 0;
+    });
     expect(f.stats.level).toBe(0);
     f.dispose();
   });
@@ -384,8 +412,10 @@ describe('a file that does not come', () => {
     expect(f.stats.triangles).toBe(triangles);
     n.broken = null;
     n.clock.pass(RETRY.first + 1);
-    await settle(150);
-    f.update(DT);
+    await until(() => {
+      f.update(DT);
+      return !f.waits;
+    });
     expect(f.waits).toBe(false);
     expect(f.stats.triangles).not.toBe(triangles);
     f.dispose();
@@ -395,7 +425,7 @@ describe('a file that does not come', () => {
     const n = await net(/^clips\/(oneHanded|cast)\./);
     const f = figureOn(n);
     await f.ready;
-    await settle();
+    await quiet(n);
     const { animator, drive } = f;
     expect(animator.clips.report.missing).toEqual([]);
     drive.stance = 'combat';
@@ -492,7 +522,7 @@ describe('clips that come later', () => {
     let base = false;
     let hands: number[] = [];
     for (let i = 0; i < 240; i++) {
-      if (i === 90) await settle(80);
+      if (i === 90) await quiet(n);
       f.update(DT);
       // The rest pose stands with the hands far from the body.
       if (last && i > 1)
@@ -524,7 +554,8 @@ describe('clips that come later', () => {
     expect(f.acting).toBe('gather');
     step(1);
     expect(f.figure!.animator.state.action).toBe('none');
-    await settle(400);
+    await until(() => n.assets.files.has('clips.life/masculine'));
+    await quiet(n);
     step(2);
     expect(f.figure!.animator.state.action).toBe('life');
     f.stopAct();
@@ -537,7 +568,8 @@ describe('clips that come later', () => {
     step(20, 2.5);
     expect(f.acting).toBeNull();
     expect(told).toEqual([false]);
-    await settle(80);
+    await until(() => n.assets.files.has('clips.emotes/masculine'));
+    await quiet(n);
     step(5);
     expect(f.acting).toBeNull();
     expect(told).toEqual([false]);

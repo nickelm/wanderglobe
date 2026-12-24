@@ -49,6 +49,7 @@ import {
 import type { WorldCalendar, OrbitParams, WorldTime } from '@nickelm/wanderglobe/core';
 import type { HeightService } from '@nickelm/wanderglobe/edits';
 import {
+  attachWaterSurface,
   describeAdapter,
   isSoftwareAdapter,
   loadLabelFonts,
@@ -441,6 +442,9 @@ async function main(): Promise<void> {
   if (query.has('growth')) globe.settings.tunnelGrowth = query.get('growth') !== 'off';
   // WP-2.55b: ?softForms=off draws the objects' flat facets and per-face colors, as before.
   globe.settings.softForms = viewParams.softForms;
+  // ?waterSurface=1 draws the water's own surface over the terrain's painted water
+  // (docs/water/water-surface.md); off by default.
+  const waterSurface = query.get('waterSurface') === '1' ? attachWaterSurface(globe) : null;
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,cover,walker
   // lets the kinds listed cast (all by default).
   if (query.has('shadows')) {
@@ -2233,6 +2237,13 @@ async function main(): Promise<void> {
         }
         editsView?.update(eye, now);
       };
+      if (waterSurface) {
+        const figures = globe.beforeDraw;
+        globe.beforeDraw = (eye) => {
+          figures(eye);
+          waterSurface.update(eye);
+        };
+      }
     } else globe.beforeDraw = null;
     if (viewParams.mode === 'map') {
       // The view's mark follows its camera or the walker (redrawn only when it moves).

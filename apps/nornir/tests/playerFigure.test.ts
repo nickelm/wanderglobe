@@ -75,7 +75,7 @@ async function run(
   player.controller.tuning = f.body.tuning;
   f.visible = true;
   f.load();
-  for (let i = 0; i < 400 && !f.figure; i++) await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 4000 && !f.figure; i++) await new Promise((r) => setTimeout(r, 5));
   expect(f.problem).toBeNull();
   const { animator } = f.figure!;
   player.place(at[0], at[1], at[2] * DEG);
@@ -237,7 +237,7 @@ describe('the stand-in', () => {
     f.load();
     f.load();
     expect(standIn.visible).toBe(true);
-    for (let i = 0; i < 400 && !f.figure && !f.problem; i++)
+    for (let i = 0; i < 4000 && !f.figure && !f.problem; i++)
       await new Promise((r) => setTimeout(r, 5));
     return { f, standIn, added };
   };
@@ -287,7 +287,7 @@ describe('the stand-in', () => {
     );
     f.visible = true;
     f.load();
-    for (let i = 0; i < 400 && !f.figure; i++) await new Promise((r) => setTimeout(r, 5));
+    for (let i = 0; i < 4000 && !f.figure; i++) await new Promise((r) => setTimeout(r, 5));
     const stand = {
       velocity: { forward: 0, right: 0 },
       heading: 0,

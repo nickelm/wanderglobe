@@ -24,7 +24,9 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 38: the terraces
+ * Bump whenever generation output changes, so cached worlds are regenerated. 39: the world graph
+ * carries the water's places, and its bridges and crossing sites the planned rivers' widths
+ * (D-1003, `water/onGraph.ts`); the physical world and the rest of the graph are unchanged. 38: the terraces
  * of 36 again, the fix pass's 37 reverted (Niklas, 2026-12-19). 36: the terraces (WP-2.64b, D-766): the terraced settlements' fields stepped along the contour, an operator of
  * the edit stack's landform layer planned at load on the level-6 data tiles; the one height
  * function changes round them, so the seams stored with a world are traced anew. The physical
@@ -88,7 +90,7 @@ import type { World } from './pipeline';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 38;
+export const GENERATOR_VERSION = 39;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the
@@ -128,13 +130,18 @@ export interface StoredWorld {
   seams?: StoredSeams;
 }
 
-/** Cache key for a world: parameters (sorted), resolutions and generator version. */
-export function worldKey(params: PlanetParams, tectonicN: number, globalN: number): string {
+/** Cache key for a world: parameters (sorted), resolutions and generator version, this build's unless named. */
+export function worldKey(
+  params: PlanetParams,
+  tectonicN: number,
+  globalN: number,
+  version = GENERATOR_VERSION,
+): string {
   const p = params as unknown as Record<string, unknown>;
   const sorted = Object.keys(p)
     .sort()
     .map((k) => [k, typeof p[k] === 'bigint' ? String(p[k]) : p[k]]);
-  const text = JSON.stringify({ v: GENERATOR_VERSION, p: sorted, t: tectonicN, g: globalN });
+  const text = JSON.stringify({ v: version, p: sorted, t: tectonicN, g: globalN });
   return `${String(params.seed)}-${hashString64(text).toString(16).padStart(16, '0')}`;
 }
 

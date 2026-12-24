@@ -60,6 +60,11 @@ export interface Alignments {
    * its wobble differs from the one asked (`?roadWobble=1`); absent, they do not.
    */
   wobble?: boolean;
+  /**
+   * The version of the water plan whose rivers the roads cross (`WATER_VERSION`; 0 or absent: the
+   * rivers of before the plan). The app aligns a stored record of another anew.
+   */
+  water?: number;
   structure: Uint8Array;
   cls: Uint8Array;
   /** Per link: pieces routed by a fallback class, by the last resort, and left on their chord. */

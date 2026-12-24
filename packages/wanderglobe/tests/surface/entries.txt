@@ -150,14 +150,20 @@
   type GlobalWorld
   type GraphWorld
   type LandformSite
+  NO_WATER
   type OpenWorldOptions
   type OpenedWorld
   type OrganicSwitches
+  type PackedWater
   type PlanetParams
   RiverIndex
   type SettleInput
   type StoredWorld
   type Summit
+  type WaterCells
+  type WaterDataInput
+  WaterIndex
+  WaterKind
   type World
   type WorldReport
   WorldStore
@@ -165,11 +171,23 @@
   WorldgenClient
   buildCancelled
   buildWorld
+  cellDirection
+  cellIndex
   endAlignmentWorkers
   findLandformSites
+  makeWaterCells
   nameArches
   namedSummit
   openWorld
+  packWaterCells
+  packWaterFloats
+  sedimentOf
+  tideLevel
+  tidePhase
+  tideShare
+  turbidityOf
+  waterCells
+  waterDataInput
   worldKey
   worldSwitches
   zoneSettlements
@@ -187,6 +205,7 @@
   type Blend
   type BoreHoldEdit
   type BoreInterior
+  type BuiltDam
   CARVE
   CARVE_WORDS
   CARVING
@@ -205,7 +224,9 @@
   type CorridorEdit
   type Cutter
   type CuttingInterior
+  DAM_WALL
   DEFORM
+  type DamKind
   type DeformBrush
   DeformField
   type DeformFootprint
@@ -218,6 +239,7 @@
   type EditOperator
   EditStack
   FOOTPRINT_CODE
+  type FallCause
   type Falloff
   type FieldCapsule
   FieldCutter
@@ -285,6 +307,8 @@
   WONDER_MAX_UNEVEN
   WONDER_SITE_RADIUS
   WONDER_SITING_RADIUS
+  type WaterFeature
+  type WaterFeatureKind
   archHeight
   archProfile
   atLimit
@@ -301,6 +325,7 @@
   corridorOperator
   corridorSegments
   cutRise
+  damWalls
   decodePages
   decodeSeams
   deformStressSet
@@ -506,12 +531,16 @@
   type ShownWorld
   type TileViewMode
   type ViewMode
+  WaterSurface
+  type WaterSurfaceOptions
+  type WaterSurfaceStats
   WeatherFeed
   type WorldCameraMode
   WorldMapScene
   type WorldMapSceneOptions
   WorldScene
   WorldSceneSettings
+  attachWaterSurface
   castShadows
   describeAdapter
   drawnGround
@@ -703,6 +732,11 @@
   type WalkerBody
   WalkerFigure
   referenceSpec
+@nickelm/wanderglobe/testing/channels
+  SAMPLE_RADIUS
+  SAMPLE_RIVERS
+  sampleChannels
+  samplePoint
 @nickelm/wanderglobe/testing/legacyEdits
   CORRIDOR_INDEX_LEVEL
   CORRIDOR_MAX_SEGMENT
@@ -763,6 +797,15 @@
   tapeGround
   tunnelFromJson
   tunnelToJson
+@nickelm/wanderglobe/testing/waterInput
+  WATER_TEST
+  waterInput
+@nickelm/wanderglobe/testing/waterLine
+  LINE_RADIUS
+  type LineCase
+  column
+  highestRise
+  waterLine
 @nickelm/wanderglobe/testing/weatherWorld
   RADIUS
   syntheticConfig

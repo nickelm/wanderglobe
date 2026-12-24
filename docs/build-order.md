@@ -2647,7 +2647,7 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 - **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save. **Built** 2026-12-23. Decisions: D-912 to D-917, D-919, D-920, D-923, D-925. Seen in Chromium on the software driver; not on a GPU or a phone.
 - **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller. **Built** 2026-12-23. Decisions: D-918, D-921, D-922, D-924. The world view was judged on Dawn, not in a browser; the smoke test stops at the walk on the machine without a GPU, as it does with the code before this package.
 - **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes. **Built** 2026-12-23. D-927 to D-932 and D-935 hold (Niklas, 2026-12-23). The slice's rules have no block, stun or cast and give a bow a melee reach, so those clips play from the proving ground's panel. The faults known then are in the handover below.
-- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926). **Built** 2026-12-23: `gallery.html`, `tools/characters/gallery.shots.mjs` and `checks.preview.ts`. D-933 and D-934 hold (Niklas, 2026-12-23). No graphics card has run the bench. WP-2.149 and WP-2.150 as built merged into `main` on 2026-12-23 at Niklas's word ("Yes, go ahead and merge").
+- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926). **Built** 2026-12-23: `gallery.html`, `tools/characters/gallery.shots.mjs` and `checks.preview.ts`. D-933 and D-934 hold (Niklas, 2026-12-23). No graphics card has run the bench. Niklas on the deployed gallery, 2026-12-23: "the gallery looks great". WP-2.149 and WP-2.150 as built merged into `main` on 2026-12-23 at Niklas's word ("Yes, go ahead and merge").
 
 WP-2.146 to WP-2.148 merged into `main` on 2026-12-23 at Niklas's word ("Looks great. [...] I need it merged to main"), for the test on the G14 and the iPhone; their open decisions, D-903 to D-925, hold since the same day.
 
@@ -2936,6 +2936,8 @@ So the ground's shader could not compile on the phone, which agrees with what Ni
 - **Tiles read back.** A batch was copied three times on its way from the graphics memory; it is unpacked where it is mapped.
 - **The map.** Its frame target (39 MiB at 1.5 pixels per CSS pixel) stayed through the first walk, on every machine; the first walk frees it now. A device also drops the map's relief tiles on entering the walk and loads them again when the map opens.
 
+The heap's highest point in the walk's first frames fell from 1,877 to 1,656 MiB. The figures are from before the water stage (WP-2.162), which came to `main` the same day and keeps about 200 MB in the page by its own count. The next test on the phone therefore starts with `?water=0`; a walk that holds there and resets without it names the plan.
+
 **What the next reset would say.** The start screen's sentence now also gives the seconds since the walk began, how many frames the graphics process finished, how many pipelines were asked for and the last one's name.
 
 ### WP-2.154 The snow lip's stray pixels
@@ -3214,6 +3216,14 @@ Both. The `nornir` path of the browser bench, hosted in Nornir (D-678), along th
 Nornir, after WP-2.132, on WP-2.126's combat and WP-2.127's packs (P-054, D-916). Four foes that with the varg carry a first zone from village to ruin. The bärsärk and the draug are characters on the present rig with the present gear: the bärsärk bites its shield and rages, a state the player sees coming; the draug is strong and slow, walks at night and in ruins, and fades when it falls. The jättevarg is the wolf made larger, with a coat and numbers of its own, one above a pack. The bjära is a small model of our own, a hare or ball of yarn that flees more than it fights and falls apart into yarn. Each gets a record of its kind: its name with gender and four forms, its lands, its role and what a player can learn about it. Laying a draug to rest by burial or law waits for the quests (phase 6). No gore.
 
 **Done when:** each of the four fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
+
+### WP-2.162 The water stage: rivers, streams, lakes and coasts that carve
+
+Wanderglobe, built in one overnight session on 2026-12-23 from Niklas's brief, on `ccr-53dac411-bt2g4y`; **merged** 2026-12-24 with `GENERATOR_VERSION` 39 (Niklas: "Yes. Please use this and merge to main with a generator version bump."); D-993 to D-1002 and D-1004 to D-1012 still await review. The global drainage says where rivers run and how much water they carry; a new stage over it, `packages/wanderglobe/src/world/water/`, gives them their width, form, valley, banks, falls, mouths, lakes and dams (`packages/wanderglobe/docs/world-design.md`, _Water_; D-993 to D-1012). It takes in the scope of WP-2.65 (streams) and answers most of WP-2.106 (valleys and meanders by deformation). The coarse fields and the sampled heights of the contract do not move; the graph gains the water's places and the planned widths (D-1003).
+
+1. Audit (`docs/water/audit.md`). 2. Hierarchy and width. 3. Valleys and banks. 4. Meanders. 5. Falls and rapids. 6. Mouths and fans. 7. Lakes and dams. 8. Water data for a renderer (`docs/water/water-data.md`). 9. The water's surface, behind a flag (`docs/water/water-surface.md`).
+
+**Done when:** the rules and the budget of `docs/water/budgets.md` hold on seed 1983; the shots of `docs/water/shots.json` before and after are in `docs/water/overnight-report.md`; Niklas has walked a river on the G14 (the load time, the plan's cost on a real GPU and the frame time near water are unmeasured) and signs off.
 
 ## Phase 2 polish — later
 

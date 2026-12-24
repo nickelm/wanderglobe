@@ -135,6 +135,8 @@ export interface CityWorld {
   /** Biome of settlement i (from the coarse world's map at its cell). */
   biomeOf: (i: number) => number;
   rivers: RiverSegments | null;
+  /** The small streams near a place (`SettlementWorld.brooks`), where the world has them. */
+  brooks?: SettlementWorld['brooks'];
   /** Light record index of settlement i in the terrain's light tables, or −1. */
   recordOf: (i: number) => number;
   /** Roads as the terrain draws them (InfraScene.roadLines). */
@@ -365,6 +367,7 @@ export class CityLayer {
       world.rivers,
       world.roads,
     );
+    if (world.brooks) this.sw.brooks = world.brooks;
     const s = world.graph.settlements;
     // Every settlement is planned, hamlets (last in the list) within HAMLET_RANGE (WP-2.4c).
     const planned = s.cells.length;

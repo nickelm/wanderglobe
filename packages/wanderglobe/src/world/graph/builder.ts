@@ -151,6 +151,7 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     nodeDistance: ocean.nodeDistance,
     saltFlats: geo.saltFlats,
     wonders: [],
+    water: [],
     timings,
   };
   nameWorld(graph, input.seed ?? 0);

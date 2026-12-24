@@ -73,6 +73,8 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { channelHold, channelsForTile } from './channels';
 import type { ChannelSource } from './channels';
+import { sectionsAt, sectionsForTile } from '../water/channelSection';
+import type { SectionOut, SectionSource } from '../water/channelSection';
 import { localFrame } from './frame';
 import { CARVE_WORDS } from './carving';
 import {
@@ -86,6 +88,8 @@ import {
 } from './organic';
 import type { ShoulderShape } from './organic';
 import { terraceHeight } from './terrace';
+
+const NO_SECTIONS: readonly number[] = [];
 
 /** The five layers, in the order the stack applies them. */
 export const LAYER = { landform: 1, formation: 2, grading: 3, hold: 4, protection: 5 } as const;
@@ -499,6 +503,8 @@ export interface StackLists {
   pieces: Int32Array;
   /** Protected channel segments (the river index's), listed on first need. */
   channels: () => readonly number[];
+  /** The channels' sections that reach the tile (water/channelSection.ts), carved first. */
+  sections?: readonly number[];
   /** Layer 0's deformation records and pins that reach the tile (deform.ts), where any does. */
   warps?: Int32Array;
   pins?: Int32Array;
@@ -563,6 +569,8 @@ export class EditStack {
   private readonly pieceCap: Float64Array;
   private readonly index = new Map<string, Int32Array>();
   readonly channels: ChannelSource | null;
+  /** The planned channels whose sections `carve` draws; null where the world has none. */
+  readonly sections: SectionSource | null;
   /** The carving of one candidate (CARVE_WORDS), interpolated along its segment. */
   private readonly carveScratch = new Float64Array(CARVE_WORDS);
   /** The high band of the ground at the point being evaluated (`evaluate`'s `hi`). */
@@ -571,6 +579,7 @@ export class EditStack {
   constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
     this.radius = radius;
     this.channels = channels;
+    this.sections = channels?.source ?? null;
     // Stack order: by layer, then priority, then as given (a stable sort).
     const order = operators
       .map((op, i) => ({ op, i }))
@@ -946,6 +955,30 @@ export class EditStack {
     }
     return out.length === list.length ? list : Int32Array.from(out);
   }
+
+  /** The channels' sections that reach tile `t`, for `carve`; none without planned channels. */
+  sectionsFor(t: TileKey): readonly number[] {
+    return this.sections ? sectionsForTile(this.sections, t, this.radius) : NO_SECTIONS;
+  }
+
+  /**
+   * The ground the layers start from: the unedited height `h` at `dir` with the bed and the banks
+   * of the channels `ids` (`sectionsFor`). `water` is then the river's level there, −Infinity
+   * where no channel holds water.
+   */
+  carve(ids: readonly number[], dir: Readonly<Vec3d>, h: number): number {
+    if (ids.length === 0 || !this.sections) {
+      this.water = -Infinity;
+      return h;
+    }
+    const out = sectionsAt(this.sections, ids, dir, h, this.radius, this.carved);
+    this.water = out.water;
+    return out.h;
+  }
+
+  /** The river's level (m) at the last point `carve` was asked at. */
+  water = -Infinity;
+  private readonly carved: SectionOut = { h: 0, water: -Infinity };
 
   /** The protected channel segments near tile `t`, listed on first need. */
   channelLister(t: TileKey): () => readonly number[] {
@@ -1663,7 +1696,9 @@ export function validateOperator(op: EditOperator): void {
       !(op.target.step > 0) ||
       !(op.target.riser > 0 && op.target.riser < 1))
   )
-    throw new Error('edit stack: terraces are a landform shape, added, with a step and a riser share');
+    throw new Error(
+      'edit stack: terraces are a landform shape, added, with a step and a riser share',
+    );
   if (op.blend === 'set' && op.layer !== LAYER.formation && op.layer !== LAYER.landform)
     throw new Error('edit stack: set paints only in the formations and the landform');
   if (op.shoulder && (!(op.shoulder.fillRun > 0) || !(op.shoulder.cutRun > 0)))

@@ -14,6 +14,7 @@
  * on (`resolution` cells per face edge); readers treat them as opaque ids.
  */
 import { PLANET_SCALE } from '../../core/units';
+import type { WaterFeature } from '../water/features';
 
 export type Point = [number, number, number];
 
@@ -321,7 +322,7 @@ export interface CrossingList {
   cells: Int32Array;
   points: Float64Array;
   score: Float32Array;
-  /** Width of the river there (m). */
+  /** Width of the river there (m): the water plan's, once there is one (`water/onGraph.ts`). */
   riverWidth: Float32Array;
 }
 
@@ -344,7 +345,7 @@ export const DETOUR_NONE = -1;
 export interface BridgeList {
   cells: Int32Array;
   points: Float64Array;
-  /** Width of the river spanned (m). */
+  /** Width of the river spanned (m): the water plan's, once there is one (`water/onGraph.ts`). */
   riverWidth: Float32Array;
   /** Polyline of the road carried (in the network the bridge belongs to). */
   road: Int32Array;
@@ -610,6 +611,13 @@ export interface WorldGraph {
   saltFlats?: SaltFlatSite[];
   /** Feature ids of the world's chosen natural wonders (graph/wonders.ts), sorted. */
   wonders: number[];
+  /**
+   * The water's places in a fixed order: falls, rapids, deltas, estuaries, fans and dams along the
+   * rivers, then lakes, oxbows, crater lakes and hot springs (D-1003). Empty from the coarse pass
+   * alone: the water plan, made on the eroded world, fills it (`water/onGraph.ts`). Places with the
+   * same `river` lie on one river.
+   */
+  water: WaterFeature[];
   timings: { stage: string; ms: number }[];
 }
 

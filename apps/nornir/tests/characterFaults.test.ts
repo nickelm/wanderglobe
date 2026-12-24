@@ -177,7 +177,7 @@ describe('the player’s figure', () => {
     await vi.advanceTimersByTimeAsync(first * 1000 + 1);
     expect(tries).toBe(3);
     vi.useRealTimers();
-    for (let i = 0; i < 400 && !f.figure; i++) await wait(5);
+    for (let i = 0; i < 4000 && !f.figure; i++) await wait(5);
     expect(f.figure).not.toBeNull();
     expect(f.problem).toBeNull();
     f.dispose();

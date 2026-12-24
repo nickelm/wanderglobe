@@ -17,6 +17,7 @@
 import type { StampLayout } from '../graph/landforms';
 import {
   GATE_ICE,
+  GATE_NO_KETTLE,
   GATE_RAMPS,
   GATE_RUGGED,
   GATE_SETTLED,
@@ -87,6 +88,7 @@ fn lsKindGate(kind: u32, w0: u32, w1: u32) -> u32 {
     return lsMul(lsRamp(ice, ${u(G.drumlin.ice[0])}, ${u(G.drumlin.ice[1])}),
       lsMul(32767u - lsRamp(hard, ${u(G.drumlin.soft[0])}, ${u(G.drumlin.soft[1])}), unlayered));
   }
+  if ((flags & ${u(GATE_NO_KETTLE)}) != 0u) { return 0u; }
   var g = lsMul(lsRamp(ice, ${u(G.kettle.ice[0])}, ${u(G.kettle.ice[1])}),
     lsMul(32767u - lsRamp(hard, ${u(G.kettle.soft[0])}, ${u(G.kettle.soft[1])}), unlayered));
   g = lsMul(g, 32767u - lsRamp(arid, ${u(G.kettle.arid[0])}, ${u(G.kettle.arid[1])}));

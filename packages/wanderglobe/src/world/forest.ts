@@ -123,8 +123,7 @@ export function forestMaps(input: FinishInput, biome: Uint8Array): ForestMaps {
       const summerGround = warmest - LAPSE_RATE * refGround;
       if (
         summerFloor > TREELINE_WARMEST_MONTH &&
-        (kind !== Biome.Moorland ||
-          summerGround <= TREELINE_WARMEST_MONTH + MOOR_VALLEY_WARMTH)
+        (kind !== Biome.Moorland || summerGround <= TREELINE_WARMEST_MONTH + MOOR_VALLEY_WARMTH)
       ) {
         base =
           summerFloor - temperatureRange[c]! < VALLEY_TAIGA_ANNUAL

@@ -202,6 +202,8 @@ export interface SettlementInput {
   ways?: number[];
   /** Rivers with their half-widths (m), and coasts as polylines. */
   rivers: { points: number[]; halfWidth: number }[];
+  /** Small streams: streets and plots run over them, but no building stands in one. */
+  brooks?: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];
   port: boolean;
   /** Sites to realize as specific complexes; none by default. */
