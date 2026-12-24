@@ -117,6 +117,7 @@ import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { PAINT_LAYER } from '../../../workers/paintKit';
 import type { CoverAir } from './groundCoverLayer';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -951,10 +952,7 @@ export class GrassLayer {
     this.u.lattice.value.set(((ci0 % 4096) + 4096) % 4096, ((cj0 % 4096) + 4096) % 4096, 0);
     const count = cn * cn;
     if (!this.clumps || (this.clumps.geometry as InstancedBufferGeometry).instanceCount !== count) {
-      if (this.clumps) {
-        this.group.remove(this.clumps);
-        this.clumps.geometry.dispose();
-      }
+      if (this.clumps) dropMesh(this.clumps);
       const g = new InstancedBufferGeometry();
       for (const name of ['position', 'bladeT', 'bladeTone'])
         g.setAttribute(name, this.clumpModel.getAttribute(name));
@@ -972,8 +970,7 @@ export class GrassLayer {
   private fillShells(range: number): void {
     const f = this.field!;
     if (this.shells) {
-      this.group.remove(this.shells);
-      this.shells.geometry.dispose();
+      dropMesh(this.shells);
       this.shells = null;
     }
     this.stats.shellTriangles = 0;
@@ -1269,9 +1266,7 @@ export class GrassLayer {
     this.gpuAnchor = null;
     this.shellsFilled = false;
     for (const mesh of [this.clumps, this.shells]) {
-      if (!mesh) continue;
-      this.group.remove(mesh);
-      mesh.geometry.dispose();
+      if (mesh) dropMesh(mesh);
     }
     this.clumps = null;
     this.shells = null;
@@ -1281,7 +1276,7 @@ export class GrassLayer {
   }
 
   dispose(): void {
-    for (const mesh of [this.clumps, this.shells]) mesh?.geometry.dispose();
+    for (const mesh of [this.clumps, this.shells]) if (mesh) dropMesh(mesh);
     this.materials?.clump.dispose();
     this.materials?.shell.dispose();
     this.clumpModel.dispose();

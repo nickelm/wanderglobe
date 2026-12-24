@@ -183,6 +183,8 @@ export interface OpenedWorld {
   riverIndex: RiverIndex;
   /** The water plan's fingerprint, to compare with another machine's; null without a plan. */
   rivers: RiverMark | null;
+  /** The water plan behind it, whose small streams are built as tiles ask for them; null without one. */
+  water: WaterIndex | null;
   /** The tile synthesizer of the world (GPU). */
   synth: TileSynthesizer;
   /** The chosen wonders, sited on the eroded ground. */
@@ -311,7 +313,7 @@ type Terrain = {
  * The most segments of small streams the build holds between two batches of tiles (14 MB): about
  * fourteen data tiles' worth. A batch of eight then fits in the room the first streams make.
  */
-const BUILD_STREAMS = 65_536;
+export const BUILD_STREAMS = 65_536;
 
 /**
  * Builds or loads the world of `options.params`: from the cache when it holds it, else generated.
@@ -851,6 +853,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     global,
     riverIndex: terrain.riverIndex,
     rivers: terrain.mark,
+    water: terrain.plan,
     synth: terrain.synth,
     wonders: terrain.wonders,
     alignments,

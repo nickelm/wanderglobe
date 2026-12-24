@@ -274,6 +274,7 @@ export const COMPACT_STEP = 25;
 export const FAR_LIGHT = { from: 250, to: 1200, share: 0.8 } as const;
 
 export { CROWN_WRAP } from './canopyPaint';
+import { dropMesh } from '../../common/dropMesh';
 
 /** Height of the tallest tree plus a crown's spread (m): the bounding sphere's margin. */
 const TREE_MARGIN = 50;
@@ -1033,8 +1034,7 @@ export class ForestLayer {
       if (!list.meshes) continue;
       for (const m of list.meshes) {
         if (!m) continue;
-        this.group.remove(m);
-        m.geometry.dispose();
+        dropMesh(m);
         any = true;
       }
       list.meshes = null;
@@ -1112,10 +1112,7 @@ export class ForestLayer {
       this.atlas.normal.dispose();
       return;
     }
-    for (const m of tile.meshes) {
-      this.group.remove(m);
-      m.geometry.dispose();
-    }
+    for (const m of tile.meshes) dropMesh(m);
   }
 }
 

@@ -160,6 +160,8 @@
   type SettleInput
   type StoredWorld
   type Summit
+  WalkWorkers
+  type WalkedWorld
   type WaterCells
   type WaterDataInput
   WaterIndex
@@ -186,6 +188,7 @@
   tidePhase
   tideShare
   turbidityOf
+  walkHostOf
   waterCells
   waterDataInput
   worldKey
@@ -408,16 +411,19 @@
   KinematicBody
 @nickelm/wanderglobe/query
   BIOME_NAMES
+  BLOCKED_SHARES
   Biome
   DAY_PHASES
   type DayPhase
   type EventPlace
+  FINER
   FineRelief
   type FollowedBody
   type GroundAnswer
   type GroundCoverKind
   type GroundRead
   type GroundSource
+  type NearWay
   ObstacleField
   type ObstacleSource
   PHASE_ANGLES
@@ -433,17 +439,36 @@
   type ReadyEvent
   type RoadClass
   RockKind
+  SLOPE_CLASS
+  SLOPE_CLASS_NAMES
   type SlopeAnswer
+  type SlopeClassName
   type Solid
   type SolidClass
   type StandBlock
   type SurfaceAnswer
   type ThunderEvent
   type TileGroundOptions
+  WALK_FIELD
+  WATER_CLASS
+  type WalkAnswer
+  type WalkBuildStats
+  WalkCancelled
+  WalkField
+  type WalkFieldData
+  type WalkFieldRecord
+  type WalkGait
+  type WalkGround
+  type WalkHost
+  type WalkLimits
+  type WalkLine
+  type WalkLink
+  type WalkRunner
   type WalkableAnswer
   type WalkerShape
   type WaterAnswer
   type WaterKind
+  type WayBlock
   type WeatherEvent
   type WeatherKind
   type WeatherState
@@ -453,14 +478,27 @@
   type WorldEventsOptions
   WorldQuery
   type WorldQueryOptions
+  buildWalkField
+  cropField
+  findWalk
   fineReliefOf
   groundOf
   horizonDip
   inBlock
+  loadWalkField
+  nearWay
+  packWalkField
+  saveWalkField
+  slopeClass
   solidBox
   solidDisc
   sunAngle
   tileGround
+  unpackWalkField
+  walkFieldBytes
+  walkFieldKey
+  walkFieldOf
+  walkInline
   weatherState
 @nickelm/wanderglobe/profiles
   DEVICE_PROFILE

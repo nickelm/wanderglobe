@@ -214,6 +214,7 @@ import {
 } from '../../common/terrain/cutGrid';
 import { cutInputs, FRAME_VEC4S, INSTANCE_VEC4S, meshInputs } from './terrainInputs';
 import type { CutBuffers, SurfaceLift, TerrainInputs } from './terrainInputs';
+import { dropMesh, forgetMesh } from '../../common/dropMesh';
 
 /** 32-bit words per slot of the shared grid's pool. */
 const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
@@ -697,21 +698,22 @@ export class TerrainRenderer {
     (1 - DATA_SHARE) * DEFAULT_TILE_MEMORY_MIB * 2 ** 20,
     (e) => {
       this.planned?.release(e.tile);
-      this.group.remove(e.value);
       const shell = this.shells.get(e.value);
       if (shell) {
         this.group.remove(shell);
+        forgetMesh(shell);
         this.shellsShown.delete(shell);
       }
       const twin = this.twins.get(e.value);
       if (twin) {
         this.group.remove(twin);
+        forgetMesh(twin);
         this.twins.delete(e.value);
         this.twinsShown.delete(twin);
       }
       // The index buffer is shared by every tile: detach it, or dispose() would free it for all.
       e.value.geometry.setIndex(null);
-      e.value.geometry.dispose();
+      dropMesh(e.value);
       // The mesh kernel's buffer, if three never drew the mesh (it destroys those it has).
       (e.value.userData.gpuData as GPUBuffer | undefined)?.destroy();
     },

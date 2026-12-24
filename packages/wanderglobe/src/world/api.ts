@@ -38,6 +38,10 @@ export type {
   WorldReport,
   WorldSwitches,
 } from './open/openWorld';
+/** The walkability field of an opened world and the workers that build it (`buildWalkField`, `/query`). */
+export { walkHostOf } from './open/walkHost';
+export type { WalkedWorld } from './open/walkHost';
+export { WalkWorkers } from '../workers/walkPool';
 export type { Alignments } from './networks/alignments';
 export type { OrganicSwitches } from './networks/organicRoads';
 export { CITY_POPULATION } from './settlements/tiers';

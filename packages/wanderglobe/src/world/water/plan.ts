@@ -51,7 +51,7 @@ import { fitAxis } from './axis';
 import type { ValleyAxis } from './axis';
 import { networkSpacing, resampleCurve, riverPhase, smoothLine, stationsOf } from './planform';
 import type { PlanPoint } from './planform';
-import { SegmentPool } from './pool';
+import { SegmentPool, STREAM_ROOM } from './pool';
 import { cellSurface, planReaches } from './reaches';
 import type { Reaches } from './reaches';
 import { LP, LP_FIELDS } from './lines';
@@ -568,7 +568,7 @@ export function planWater(
     add(line, riverPhase(i + 9000, salt));
   });
   armStarts.push(count);
-  const pool = new SegmentPool(count + 2048);
+  const pool = new SegmentPool(count + STREAM_ROOM);
   for (const c of cut) pushPoints(pool, c);
   lap('segments');
   return {
