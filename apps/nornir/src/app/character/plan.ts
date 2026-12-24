@@ -401,8 +401,9 @@ export class Wardrobe {
         ? { rank: rankOf(slot, item) + larger, hide: bitsOf(over) & ~HANDS }
         : [];
     });
-    // A mantle's own collar stands where that of a coat beneath it does.
-    const mantled = equipment.items.shoulders?.armorWeight === 'cloth';
+    // A mantle's own collar stands where that of a coat beneath it does. A people with a body of
+    // its own wears bands on its arms for a mantle, which have none.
+    const mantled = larger === 0 && equipment.items.shoulders?.armorWeight === 'cloth';
     const beneath = (rank: number) =>
       coats.reduce((bits, c) => (c.rank > rank ? bits | c.hide : bits), 0);
     const hung = new Set(socketedItems(equipment).map((h) => h.item));

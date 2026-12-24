@@ -78,6 +78,16 @@ describe('the clips', () => {
     // 0.02 m at the most; it was 0.3 while the foot was dragged along the ground.
     for (const b of blows) expect(b.slide, b.clip).toBeLessThan(0.04);
   });
+
+  it('lift the foot everyone else steps with in a blow', () => {
+    const blows = blowSlides(
+      assets,
+      PEOPLES.filter((p) => p.id !== 'troll'),
+    );
+    expect(blows).toHaveLength(24);
+    // 0.044 m at the most; an alv's was 0.21 in `Staff_Thrust` while the foot stayed low.
+    for (const b of blows) expect(b.slide, `${b.people}, ${b.clip}`).toBeLessThan(0.06);
+  });
 });
 
 describe('clothes', () => {
@@ -171,6 +181,9 @@ describe('what is held', () => {
         // A clip that swings it through a leg takes a few frames: at most 0.13 s.
         expect(r.long, `${weapon}, ${r.doing}: ${r.legs.toFixed(3)} m`).toBeLessThan(0.2);
         expect(r.legs, `${weapon}, ${r.doing}`).toBeLessThan(0.09);
+        // No blow goes through the head it is swung round: `TwoHanded_Sweep` did, by 67 mm.
+        if (r.doing.startsWith('attack') && r.bone === 'Head')
+          expect(r.depth, `${weapon}, ${r.doing}, the head`).toBeLessThan(0.035);
       }
     }
   }, 60_000);

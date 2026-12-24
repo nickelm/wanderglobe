@@ -362,8 +362,9 @@ async function start(): Promise<void> {
   foeButton('12', 'The mixed dozen, each kind at its spot', () => start(dozenAsks()));
   foeButton('×', 'No foes', () => {
     foes.clear();
-    // The jättevarg's pack is the wolves': it goes with the foes it was put among.
-    if (wolves.rules.all.some((w) => w.leader)) wolves.clear();
+    // The jättevarg's pack is the wolves': it goes with the foes it was put among, and one that
+    // has fallen does not come back with the reset.
+    if (wolves.rules.led) wolves.clear();
   });
   const nightButton = foeButton('Night', 'After sunset: foes see farther, the draugar walk', () =>
     setNight(!foes.night),
