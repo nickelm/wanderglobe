@@ -528,6 +528,7 @@ export class StyleTraces {
   private readonly a = new Vec3d();
   private readonly b = new Vec3d();
   private readonly c = new Vec3d();
+  private readonly d = new Vec3d();
 
   constructor(
     /** A fighter as it is drawn now, or null where there is none of that name. */
@@ -695,12 +696,13 @@ export class StyleTraces {
     this.settle(struck.feet);
     const from = this.bodyOf(by);
     const { burst } = trace;
-    if (burst) this.burst(burst, struck, from);
     const actor = this.actors.get(by);
-    if (trace.edge && actor) this.arrow(actor, trace.edge, struck);
+    const flies = trace.edge && actor ? this.arrow(actor, trace.edge, struck) : 0;
+    if (burst) this.burst(burst, struck, from, this.time + flies);
   }
 
-  private burst(b: TraceBurst, on: TraceBody, from: TraceBody | null): void {
+  /** What is seen of it at `time`, a moment ahead for an arrow. */
+  private burst(b: TraceBurst, on: TraceBody, from: TraceBody | null, time: number): void {
     const { a, b: side, c: front } = this;
     const up = on.up;
     this.motes.up.value.set(up.x, up.y, up.z);
@@ -716,7 +718,7 @@ export class StyleTraces {
       .sub(this.anchor)
       .addScaled(up, b.height * on.height);
     if (b.form === 'star') a.addScaled(front, on.radius + 0.12);
-    const { time, motes } = this;
+    const { motes } = this;
     if (b.form === 'star') {
       const turn = (this.roll() - 0.5) * 0.7;
       motes.add(
@@ -776,10 +778,11 @@ export class StyleTraces {
     }
   }
 
-  /** An arrow is not drawn on its way; its trace is: two strands wound round the line it flies. */
-  private arrow(actor: TraceActor, edge: EdgeTrace, on: TraceBody): void {
+  /** An arrow is not drawn on its way; its trace is: two strands wound round the line it flies.
+   * How long it flies (s); 0 where there is no bow. */
+  private arrow(actor: TraceActor, edge: EdgeTrace, on: TraceBody): number {
     const from = actor.bow(this.a);
-    if (!from) return;
+    if (!from) return 0;
     const s = this.strand(on.feet);
     const { a, b, c } = this;
     b.copy(on.feet)
@@ -789,11 +792,11 @@ export class StyleTraces {
     const long = b.length();
     if (long < 1e-3) {
       s.live = false;
-      return;
+      return 0;
     }
     b.scale(1 / long);
     const side = someAcross(b, c);
-    const over = new Vec3d().copy(b).cross(side);
+    const over = this.d.copy(b).cross(side);
     const steps = 24;
     const lasts = Math.min(0.2, long / TRACE_TUNING.arrow);
     for (let i = 0; i <= steps; i++) {
@@ -815,6 +818,7 @@ export class StyleTraces {
     s.edge = edge;
     s.from = this.time;
     s.to = this.time + lasts;
+    return lasts;
   }
 
   /** The claws of a critical hit, beside the way the weapon came. */
@@ -1032,6 +1036,7 @@ export class StyleTraces {
   /** A crescent round the front of the struck one's legs, drawn from one side to the other. */
   private layArc(a: Arc): void {
     const u = (this.time - a.at) / a.burst.life;
+    if (u < 0) return;
     if (u >= 1) {
       a.live = false;
       return;

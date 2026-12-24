@@ -131,7 +131,8 @@ export const CRITICAL_TRACE: ClawTrace = {
 
 /** A shape's own color in the air: what glows in its coat, not the coat, which may be black. */
 const BEASTS: Readonly<Record<string, TraceColors>> = {
-  bear: { core: '#ffb566', body: '#c45f12', rim: '#5a2a08' },
+  // Bone in a dark brown, which stands out beside the strike's own orange.
+  bear: { core: '#ffe6c2', body: '#7d3c10', rim: '#2e1405' },
 };
 const ANY_BEAST: TraceColors = { core: '#ffeab8', body: '#d8b060', rim: '#8a6a34' };
 
