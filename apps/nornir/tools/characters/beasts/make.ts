@@ -42,11 +42,13 @@ export interface BeastHead {
   forms: Form[];
   /** The middle of its skull. */
   at: V3;
+  /** The way its fur lies. */
+  lie: (p: V3) => V3;
   paint: HeadPaint;
   /** Where the mesh keeps more of its triangles. */
   care: (p: readonly number[]) => number;
   /** Its coat, ruff and teeth at a level, and the coat of the body below it. */
-  grown: (body: BeastBody, skin: MeshData, level: number) => { body: MeshData; head: MeshData };
+  grown: (skin: MeshData, skull: MeshData, level: number) => { body: MeshData; head: MeshData };
   eyes: (level: number) => MeshData;
 }
 
@@ -120,7 +122,7 @@ export async function beastSet(
         triangles.map((n, i) => ({ triangles: n, rough: i === 2 })),
       )
     ).map((l) => l.mesh);
-  const grown = [0, 1, 2].map((l) => head.grown(body, skin, l));
+  const grown = [0, 1, 2].map((l) => head.grown(skin, skull, l));
   const claws = [0, 1, 2].map((l) => clawMesh(s, body, l));
   return {
     images,
@@ -184,9 +186,9 @@ const eye: Stuff = (u, v) => {
   const r = Math.hypot(u - 0.5, v - 0.5) * 2;
   const a = Math.atan2(v - 0.5, u - 0.5);
   const ray = cloud(Math.cos(a) * 6, Math.sin(a) * 6, r * 2, 451, 2);
-  const iris = smooth(0.2, 0.27, r) * smooth(0.66, 0.56, r);
+  const iris = smooth(0.26, 0.34, r) * smooth(0.72, 0.56, r);
   return {
-    tone: 0.06 + iris * (0.5 + 0.35 * (ray - 0.5) + 0.12 * smooth(0.5, 0.3, r)),
+    tone: 0.05 + iris * (0.34 + 0.3 * (ray - 0.5) + 0.14 * smooth(0.5, 0.3, r)),
     g: 0,
     b: 0,
     height: 0,

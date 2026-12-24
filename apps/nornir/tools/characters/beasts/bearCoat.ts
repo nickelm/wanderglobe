@@ -11,7 +11,7 @@ import { cross } from '../vec';
 import type { V3 } from '../vec';
 import { bearForms, bearMarks, lipLine } from './bear';
 import type { BeastBody } from './body';
-import { sow, TUFT_LEVELS } from './coat';
+import { sow, TUFT_LEVELS, tuftTaper } from './coat';
 import type { HeadPaint } from './hide';
 import { EYE_PATCH, LOCK_PATCH, TOOTH_PATCH } from './make';
 import type { BeastHead } from './make';
@@ -30,15 +30,16 @@ export function bearHead(s: Stand, body: BeastBody): BeastHead {
       const ear = p[1] > hy + 0.12 ? 1 : 0;
       return 1 + 1.6 * Math.max(face, ear);
     },
-    grown: (_, skin, level) => ({
+    lie: lieOf(m),
+    grown: (skin, skull, level) => ({
       body: coat(s, body, forms, skin, level),
-      head: mergeMeshes([ruff(s, body, forms, level), teeth(s, forms, level)]),
+      head: mergeMeshes([ruff(s, body, forms, skull, level), teeth(s, forms, level)]),
     }),
     eyes: (level) => eyes(s, level),
   };
 }
 
-const COAT = { patch: LOCK_PATCH, levels: TUFT_LEVELS, soft: 0.6 };
+const COAT = { patch: LOCK_PATCH, levels: TUFT_LEVELS, soft: 0.75, taper: tuftTaper };
 /** Forms that a tuft lies over; the small ones of the face it would only stumble on. */
 const FACE = new Set(['mouth', 'nostril', 'earCup', 'socket', 'lid', 'sole']);
 
@@ -48,35 +49,35 @@ function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, lev
   const [, py] = b.hip;
   const [, ny] = b.neck;
   const [reach, end] = [b.shoulder[0], b.wrist[0]];
-  const locks = sow(skin, 0.062, 'bear/coat', (p, n) => {
+  const locks = sow(skin, 0.078, 'bear/coat', (p, n) => {
     const [x, y, z] = p;
     const lx = Math.abs(x);
     const side = Math.sign(x) || 1;
     if (lx > reach + 0.05) {
       // The arm hangs down: what is its underside in the stand is its inner side then.
       const t = (lx - reach) / (end - reach);
-      if (t > 1.02 || n[1] < -0.75) return null;
-      const elbow = Math.exp(-(((t - 0.62) / 0.2) ** 2));
+      if (t > 1.0 || n[1] < -0.75) return null;
+      const elbow = Math.exp(-(((t - 0.62) / 0.22) ** 2));
+      const behind = smooth(0.1, -0.6, n[2]);
       return {
-        keep: 0.35 + 0.65 * Math.max(elbow, smooth(-0.1, -0.6, n[2]), smooth(0.7, 0.9, t)),
-        long: 0.1 + 0.07 * elbow + 0.04 * smooth(-0.1, -0.7, n[2]) + 0.03 * smooth(0.6, 0.95, t),
-        wide: 0.024,
-        lie: [side, 0, -0.3],
-        lift: 0.22,
+        keep: 0.35 + 0.65 * Math.max(elbow, behind),
+        long: 0.13 + 0.07 * elbow + 0.04 * behind - 0.03 * smooth(0.75, 1, t),
+        wide: 0.034,
+        lie: [side, 0, -0.35],
+        lift: 0.12,
         hang: 0,
       };
     }
-    if (y < 0.2) return null;
+    if (y < 0.24) return null;
     if (y < py - 0.12) {
       const back = smooth(0.2, -0.6, n[2]);
+      const outer = n[0] * side > 0 ? smooth(0.35, 0.8, Math.abs(n[0])) : 0;
       return {
-        keep:
-          0.25 +
-          0.6 * Math.max(back, smooth(0.35, 0.8, Math.abs(n[0])) * (n[0] * side > 0 ? 1 : 0)),
-        long: 0.1 + 0.03 * back,
-        wide: 0.024,
+        keep: 0.2 + 0.7 * Math.max(back, outer),
+        long: 0.13 + 0.04 * back,
+        wide: 0.034,
         lie: [0, -1, -0.15],
-        lift: 0.16,
+        lift: 0.08,
       };
     }
     const flank = smooth(0.25, 0.75, Math.abs(n[0]));
@@ -84,27 +85,53 @@ function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, lev
     const high = smooth(ny - 0.42, ny - 0.1, y);
     const belly = (1 - flank) * (1 - back);
     return {
-      keep:
-        clamp01(0.22 + 0.45 * flank + 0.35 * back + 0.5 * high) * (1 - 0.45 * belly * (1 - high)),
-      long: 0.1 + 0.03 * flank + 0.05 * high * (1 - 0.4 * belly) + 0.02 * back,
-      wide: 0.026 + 0.006 * high,
+      keep: clamp01(0.3 + 0.5 * flank + 0.4 * back + 0.5 * high) * (1 - 0.5 * belly * (1 - high)),
+      long: 0.13 + 0.05 * flank + 0.05 * high * (1 - 0.4 * belly) + 0.03 * back,
+      wide: 0.036 + 0.007 * high,
       lie: [0.25 * side * high, -1, -0.12 * (1 - belly)],
-      lift: 0.14 + 0.14 * high,
+      lift: 0.08 + 0.06 * high,
     };
   });
   return grow(s, forms, locks, level, 'bear/coat', COAT);
 }
 
-/** The ruff round the neck, the cheeks' beards, a crown between the ears, and the stub of a tail. */
-function ruff(s: Stand, b: BeastBody, head: readonly Form[], level: number): MeshData {
+/** From the nose back over the face, and down where it comes to the cheeks and the neck. */
+const lieOf =
+  (m: { nose: V3; head: V3 }) =>
+  (p: V3): V3 => {
+    const d = [0, 1, 2].map((k) => p[k] - m.nose[k]);
+    const l = Math.hypot(...d) || 1;
+    const fall =
+      smooth(m.head[2] + 0.1, m.head[2] - 0.16, p[2]) * smooth(0.2, -0.05, p[1] - m.head[1]);
+    return [d[0] / l, d[1] / l - 1.3 * fall, d[2] / l];
+  };
+
+/** The ruff of the cheeks and the neck, a crown between the ears, and the stub of a tail. */
+function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, level: number) {
   const forms = [...b.forms, ...head].filter((f) => !FACE.has(f.name));
   const m = bearMarks(s);
   const [, hy, hz] = m.head;
-  const locks: Lock[] = [];
+  const lie = lieOf(m);
   const rand = (i: number) => {
     const v = Math.sin(i * 12.9898) * 43758.5453;
     return v - Math.floor(v);
   };
+  const locks: Lock[] = sow(skull, 0.043, 'bear/ruff', (p) => {
+    const lx = Math.abs(p[0]);
+    // How far behind the face, whose fur is short: the cheeks stand out, the crown lies flat.
+    const top = smooth(hy - 0.02, hy + 0.1, p[1]);
+    const behind = smooth(hz + 0.1 - 0.13 * top, hz - 0.12 - 0.06 * top, p[2]);
+    if (behind <= 0) return null;
+    if (Math.hypot(lx - m.ear[0], p[1] - m.ear[1], p[2] - m.ear[2]) < 0.095) return null;
+    return {
+      keep: 0.5 + 0.5 * behind,
+      long: 0.075 + 0.095 * behind - 0.02 * top,
+      wide: 0.02 + 0.017 * behind,
+      lie: lie(p),
+      lift: mix(0.2 + 0.1 * behind, 0.04, top),
+      hang: mix(0.35, 0.5, top),
+    };
+  });
   const put = (from: V3, to: V3, lock: Omit<Lock, 'root'>) => {
     // From the middle out to the skin along a ray.
     const d = unit(to);
@@ -124,49 +151,6 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], level: number): Mes
     });
   };
   let k = 0;
-  // ---- Rings round the neck, from the cheeks down over the collar ----
-  for (const [row, n] of [20, 24, 26, 28].entries())
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5 * (row % 2) + 0.4 * (rand(k++) - 0.5)) / n) * 2 * Math.PI;
-      const [sx, cz] = [Math.sin(a), Math.cos(a)];
-      const from: V3 = [0, hy - 0.06 - 0.055 * row, hz - 0.075 - 0.03 * row];
-      put(from, [sx, -0.12 + 0.25 * -cz, cz], {
-        start: [0.75 * sx, -0.7 + 0.15 * Math.max(0, -cz), 0.55 * cz - 0.15],
-        fall: [0.22 * sx, -0.75, 0.1 * cz - 0.1],
-        length: 0.125 + 0.05 * rand(k++) + 0.02 * row,
-        wide: 0.027 + 0.01 * rand(k++),
-        off: 0.012 + 0.02 * rand(k++),
-      });
-    }
-  // ---- The cheeks: they stand out behind the jaw and make the head as broad as a bear's ----
-  for (const x of [1, -1])
-    for (let i = 0; i < 15; i++) {
-      const t = (i % 5) / 4;
-      const row = Math.floor(i / 5);
-      put(
-        [x * 0.03, hy + 0.045 - 0.16 * t, hz + 0.045 - 0.055 * row],
-        [x, -0.1 - 0.35 * t, 0.12 - 0.2 * row],
-        {
-          start: [0.55 * x, -0.45 - 0.35 * t, -0.65 + 0.25 * t],
-          fall: [0.1 * x, -0.5, -0.4],
-          length: 0.085 + 0.035 * rand(k++),
-          wide: 0.021 + 0.006 * rand(k++),
-          off: 0.008 + 0.012 * rand(k++),
-        },
-      );
-    }
-  // ---- Between and behind the ears ----
-  for (let i = 0; i < 26; i++) {
-    const row = Math.floor(i / 7);
-    const x = ((i % 7) - 3 + 0.5 * (row % 2) + 0.3 * (rand(k++) - 0.5)) / 3.2;
-    put([0.0, hy + 0.0, hz - 0.03], [0.75 * x, 1, 0.42 - 0.42 * row], {
-      start: [0.3 * x, 0.25, -1],
-      fall: [0.08 * x, -0.45, -0.6],
-      length: 0.075 + 0.03 * rand(k++) + 0.014 * row,
-      wide: 0.019 + 0.007 * rand(k++),
-      off: 0.006 + 0.01 * rand(k++),
-    });
-  }
   // ---- The chin ----
   for (let i = 0; i < 9; i++) {
     const x = (i % 3) - 1;
@@ -231,8 +215,8 @@ function teeth(s: Stand, head: readonly Form[], level: number): MeshData {
     }
     for (const t of [0.05, 0.14, 0.23]) {
       const p = line(t * x);
-      cone([p[0], p[1] + 0.013, p[2] - 0.004], -1, 0.0155, 0.0046);
-      if (t < 0.2) cone([p[0] * 0.9, p[1] - 0.013, p[2] - 0.006], 1, 0.013, 0.004);
+      cone([p[0], p[1] + 0.013, p[2] - 0.004], -1, 0.0115, 0.0044);
+      if (t < 0.2) cone([p[0] * 0.9, p[1] - 0.013, p[2] - 0.006], 1, 0.009, 0.0038);
     }
   }
   return g.mesh();
@@ -293,16 +277,16 @@ function paintOf(s: Stand): HeadPaint {
   const m = bearMarks(s);
   const [, hy, hz] = m.head;
   const line = lipLine(s);
-  const lips = Array.from({ length: 33 }, (_, i) => line(i / 16 - 1));
+  const lips = Array.from({ length: 31 }, (_, i) => line((i / 15 - 1) * 0.92));
   return ([x, y, z], n, share, fur) => {
     const lx = Math.abs(x);
     let { tone, g, b, height } = fur;
-    const muzzle = clamp01(share('muzzle') + share('jaw'));
+    const muzzle = smooth(0.17, 0.11, Math.hypot(x, 0.9 * (y - hy + 0.06)));
     const front = smooth(hz + 0.1, hz + 0.21, z);
-    g = Math.max(g * 0.6, 0.92 * front * (0.35 + 0.65 * muzzle));
+    g = Math.max(g * 0.6, 0.92 * front * (0.3 + 0.7 * muzzle));
     // Short and smooth toward the nose.
-    tone = mix(tone, 0.47 + 0.45 * (tone - 0.43), front);
-    height *= 1 - 0.7 * front;
+    tone = mix(tone, 0.44 + 0.7 * (tone - 0.43), front);
+    height *= 1 - 0.4 * front;
     // Darker down the bridge and round the eyes, lighter over them.
     const bridge = front * smooth(0.035, 0.0, lx) * smooth(0.2, 0.8, n[1]);
     tone -= 0.09 * bridge;
@@ -324,10 +308,14 @@ function paintOf(s: Stand): HeadPaint {
     const away = Math.min(...lips.map((q) => Math.hypot(x - q[0], y - q[1], z - q[2])));
     const lip = smooth(0.031, 0.021, away);
     const inside = smooth(0.02, 0.012, away);
-    const nose = smooth(0.35, 0.6, clamp01(share('nose')));
+    const nose = smooth(
+      1.32,
+      1.16,
+      Math.hypot(x / 0.052, (y - m.nose[1]) / 0.038, (z - m.nose[2]) / 0.03),
+    );
     const rim = smooth(0.034, 0.027, eye);
     const bare = Math.max(lip, nose, rim);
-    tone = mix(tone, 0.5 + 0.14 * smooth(0, 0.8, n[1]) * nose, bare);
+    tone = mix(tone, 0.42 + 0.1 * smooth(0, 0.8, n[1]) * nose, bare);
     tone = mix(tone, 0.3, inside);
     height *= 1 - bare;
     g = mix(g, 1, bare);

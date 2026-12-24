@@ -35,9 +35,14 @@ export interface BeastBody {
   wrist: V3;
 }
 
-/** Everything over this plane is the head's mesh: it leans, so that the throat goes with the head. */
+/**
+ * What is over 0 is the head's mesh: over a plane that leans, so that the throat goes with the
+ * head, and inside the shoulders, which rise over it.
+ */
 export const headSide = (b: Pick<BeastBody, 'neck'>, p: readonly number[]): number =>
-  0.8 * (p[1] - b.neck[1] + 0.055) + 0.6 * (p[2] - b.neck[2] - 0.09);
+  0.8 * (p[1] - b.neck[1] + 0.055) +
+  0.6 * (p[2] - b.neck[2] - 0.09) -
+  1.2 * Math.max(0, Math.abs(p[0]) - 0.2);
 
 export function beastBody(s: Stand): BeastBody {
   const [, py, pz] = s.joint('pelvis');
@@ -45,19 +50,14 @@ export function beastBody(s: Stand): BeastBody {
   const spine = ['pelvis', 'spine_01', 'spine_02', 'spine_03'].map(
     (b) => [b, s.joint(b)[1]] as const,
   );
-  /** The trunk hands its height on from bone to bone. */
+  /** The trunk bends as one: every bone of the spine has its say round its own height. */
   const trunk: Carry = (_x, y) => {
-    for (let i = spine.length - 1; i > 0; i--) {
-      const [bone, from] = spine[i];
-      const t = smooth(from - 0.12, from + 0.12, y);
-      if (t >= 1) return [[bone, 1]];
-      if (t > 0)
-        return [
-          [bone, t],
-          [spine[i - 1][0], 1 - t],
-        ];
-    }
-    return [['pelvis', 1]];
+    const all = spine.map(([bone, at], i) => {
+      const mid = i === 0 ? at - 0.05 : i === 3 ? Math.max(at + 0.1, y) : at + 0.07;
+      return [bone, Math.exp(-(((y - mid) / 0.23) ** 2))] as [string, number];
+    });
+    const sum = all.reduce((t, [, w]) => t + w, 0);
+    return all.map(([bone, w]) => [bone, w / sum]);
   };
   const forms: Form[] = [];
   const claws: Claw[] = [];
@@ -67,9 +67,9 @@ export function beastBody(s: Stand): BeastBody {
   const own = (from: number, side: number) => forms.slice(from).forEach((f) => (f.side = side));
 
   // ---- The trunk: hips, belly, chest, and the hump over the shoulders ----
-  add('trunk', egg([0, py + 0.02, pz - 0.02], [0.35, 0.24, 0.29]), 0.1, trunk);
-  add('trunk', egg([0, py + 0.24, pz + 0.075], [0.375, 0.34, 0.345]), 0.14, trunk);
-  add('trunk', egg([0, py + 0.56, pz + 0.045], [0.385, 0.33, 0.32]), 0.14, trunk);
+  add('trunk', egg([0, py + 0.02, pz - 0.02], [0.385, 0.25, 0.32]), 0.1, trunk);
+  add('trunk', egg([0, py + 0.24, pz + 0.075], [0.41, 0.35, 0.37]), 0.14, trunk);
+  add('trunk', egg([0, py + 0.56, pz + 0.045], [0.4, 0.34, 0.335]), 0.14, trunk);
   add('trunk', egg([0, py + 0.77, pz - 0.13], [0.36, 0.215, 0.25]), 0.14, trunk);
 
   for (const [side, x] of [
@@ -93,10 +93,10 @@ export function beastBody(s: Stand): BeastBody {
     add('shoulder', limb([0.12 * x, ny - 0.1, nz - 0.03], 0.17, arm(0.05), 0.17), 0.14, slope);
     const upper = on(`upperarm_${side}`);
     const lower = on(`lowerarm_${side}`);
-    add('arm', limb(arm(0.03), 0.168, arm(0.55), 0.145), 0.1, upper);
-    add('arm', limb(arm(0.55), 0.145, arm(1), 0.118), 0.08, upper);
-    add('arm', limb(arm(1), 0.118, arm(1.35, -0.006), 0.128), 0.06, lower);
-    add('arm', limb(arm(1.35, -0.006), 0.128, arm(1.95), 0.088), 0.06, lower);
+    add('arm', limb(arm(0.03), 0.175, arm(0.55), 0.15), 0.1, upper);
+    add('arm', limb(arm(0.55), 0.15, arm(1), 0.125), 0.08, upper);
+    add('arm', limb(arm(1), 0.125, arm(1.4, -0.006), 0.142), 0.06, lower);
+    add('arm', limb(arm(1.4, -0.006), 0.142, arm(1.97), 0.1), 0.06, lower);
     add('arm', egg(arm(1, 0, -0.06), [0.08, 0.08, 0.07]), 0.06, lower);
 
     // ---- The paw: a broad pad and four short fingers, and a thumb that meets them ----
@@ -145,11 +145,11 @@ export function beastBody(s: Stand): BeastBody {
     const thigh = on(`thigh_${side}`);
     const calf = on(`calf_${side}`);
     const foot = on(`foot_${side}`);
-    add('leg', limb([hip[0], hip[1] - 0.03, hip[2]], 0.195, knee, 0.138), 0.1, thigh);
+    add('leg', limb([hip[0], hip[1] - 0.03, hip[2]], 0.205, knee, 0.148), 0.1, thigh);
     add('leg', egg([knee[0], knee[1] + 0.01, knee[2] + 0.045], [0.1, 0.1, 0.085]), 0.06, calf);
     const shin: V3 = [knee[0], mix(knee[1], ankle[1], 0.4), knee[2] - 0.02];
-    add('leg', limb(knee, 0.134, shin, 0.132), 0.06, calf);
-    add('leg', limb(shin, 0.132, [ankle[0], ankle[1] + 0.03, ankle[2]], 0.108), 0.06, calf);
+    add('leg', limb(knee, 0.144, shin, 0.14), 0.06, calf);
+    add('leg', limb(shin, 0.14, [ankle[0], ankle[1] + 0.03, ankle[2]], 0.116), 0.06, calf);
     const first = forms.length;
     add('foot', egg([ankle[0], 0.082, ankle[2] - 0.04], [0.115, 0.1, 0.125]), 0.07, foot);
     add(
@@ -191,7 +191,7 @@ export function beastBody(s: Stand): BeastBody {
       ['Head', t * t * 0.7],
     ];
   };
-  add('neck', limb([0, ny - 0.13, nz + 0.0], 0.275, [0, ny + 0.09, nz + 0.12], 0.205), 0.12, neck);
+  add('neck', limb([0, ny - 0.13, nz], 0.29, [0, ny + 0.09, nz + 0.12], 0.225), 0.12, neck);
   const [shoulder, wrist] = [s.joint('upperarm_l'), s.joint('hand_l')];
   return { forms, claws, hip: [0, py, pz], neck: [0, ny, nz], shoulder, wrist };
 }

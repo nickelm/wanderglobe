@@ -53,12 +53,16 @@ export function grow(
     patch = HAIR_PATCH,
     levels = LEVELS,
     soft = 0.45,
+    // Wide soon after the root, then to a point.
+    taper = (t) => 0.6 + 1.5 * t - 1.75 * t * t,
   }: {
     some?: (l: Lock) => boolean;
     patch?: Patch;
     levels?: readonly LockLevel[];
     /** How far the locks shade as one mass (`Growth.tube`). */
     soft?: number;
+    /** A lock's width from root (0) to tip (1). */
+    taper?: (t: number) => number;
   } = {},
 ): MeshData {
   const g = new Growth(s, forms);
@@ -97,8 +101,7 @@ export function grow(
     const face = gradient(figure(near(forms, l.root, 0.1)), ...l.root, 3e-3);
     for (let k = 0; k < rings; k++) {
       const t = k / (rings - 1);
-      // Wide soon after the root, then to a point.
-      const w = l.wide * wide * (t === 1 ? 0 : 0.6 + 1.5 * t - 1.75 * t * t);
+      const w = l.wide * wide * (t === 1 ? 0 : taper(t));
       path.push({ at: all[Math.round(t * fine)], wide: w, thick: 0.34 * w });
     }
     const x = patch[0] + (patch[2] - patch[0]) * 0.86 * slice[i];

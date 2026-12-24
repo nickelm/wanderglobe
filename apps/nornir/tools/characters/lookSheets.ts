@@ -256,6 +256,19 @@ export function namedSheets(look: Look): Record<string, Sheet> {
             ),
           ],
           [
+            `${s.id}.near`,
+            sheet(
+              3,
+              [
+                { yaw: 0.5, clip: 'Idle_Loop' },
+                { yaw: 0.5, clip: 'Sword_Cut', at: 0.4 },
+                { yaw: 2.7, clip: 'Idle_Loop' },
+              ].map((c) => ({ ...beast, ...whole, size: 1.12 * s.height, ...c })),
+              660,
+              760,
+            ),
+          ],
+          [
             `${s.id}.head`,
             sheet(
               4,

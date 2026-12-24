@@ -59,21 +59,27 @@ export const SHAPES: readonly Shape[] = [
     // Long in the trunk and short in the leg, with a head to fit.
     proportions: {
       pelvis: bone(1.25, 2.15),
-      spine: bone(1.62, 1.9),
+      spine: bone(1.72, 1.9),
       neck: bone(1.2, 2),
       head: bone(1.6, 1.6),
       clavicle: bone(1.6, 1.8),
       upperArm: bone(1.32, 1.8),
       lowerArm: bone(1.26, 1.8),
-      hand: bone(1.55, 1.55),
-      thigh: bone(0.95, 1.8),
-      calf: bone(0.86, 1.8),
+      hand: bone(1.65, 1.65),
+      thigh: bone(0.88, 1.8),
+      calf: bone(0.8, 1.8),
       foot: bone(1.45, 1.45),
     },
-    posture: { upperArm: [-0.06, 0, 0.2] },
+    // Heavy in front: the head goes before the shoulders and looks up from there.
+    posture: {
+      spine: [0.12, 0, 0],
+      neck: [0.1, 0, 0],
+      head: [-0.2, 0, 0],
+      upperArm: [-0.1, 0, 0.2],
+    },
     gait: { speed: 1, rate: 0.95 },
     capsule: { radius: 0.5, height: 2.3 },
-    held: { size: 1.15, hand: 1.55, trunk: 1.7 },
+    held: { size: 1.15, hand: 1.65, trunk: 1.7 },
     clips: null,
     parts: [
       { id: 'beast.body', name: 'Body', dye: 'fur' },
@@ -116,7 +122,7 @@ export const SHAPES: readonly Shape[] = [
         horn: '#5c5142',
       },
     ],
-    eyes: '#c07a22',
+    eyes: '#a5641f',
     shows: HANDS,
   },
 ];

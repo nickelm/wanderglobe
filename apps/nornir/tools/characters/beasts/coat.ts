@@ -8,7 +8,7 @@ import type { V3 } from '../vec';
 import type { Spot } from '../troll/bake';
 import type { Lock, LockLevel } from '../troll/hair';
 import { cloud, noise } from '../troll/noise';
-import { smooth } from '../troll/sdf';
+import { clamp01, smooth } from '../troll/sdf';
 import { unit } from '../troll/strand';
 
 /** What grows at a place: how many of the tufts there stay (0 to 1), and what they are like. */
@@ -27,9 +27,12 @@ export interface Tuft {
 /** Tufts are cheap: short, of three sides. */
 export const TUFT_LEVELS: readonly LockLevel[] = [
   { sides: 3, rings: 4, keep: 1, wide: 1 },
-  { sides: 3, rings: 3, keep: 0.4, wide: 1.5 },
+  { sides: 3, rings: 3, keep: 0.42, wide: 1.45 },
   { sides: 3, rings: 2, keep: 0.16, wide: 2.3 },
 ];
+
+/** A tuft is broad where it leaves the skin, and narrows to its tip. */
+export const tuftTaper = (t: number): number => 0.8 + 0.75 * t - 1.35 * t * t;
 
 /** Sows tufts over a mesh, `apart` meters from each other where all of them stay. */
 export function sow(
@@ -104,17 +107,22 @@ export function sow(
 }
 
 /**
- * Fur as paint, 0 to 1 twice: tufts that lie over each other like shingles, and the hairs in them.
- * `along` runs the way the fur lies, `a` and `b` across it (m).
+ * Fur as paint: noise combed along the way the fur lies (`flow`, a unit vector on the skin), so
+ * that it runs in hairs and in the locks they gather to. 0 to 1 each, about 0.5.
  */
-export function shingles(along: number, a: number, b: number, seed: number, step = 0.062) {
-  const jag = noise(a * 34, b * 34, along * 4, seed);
-  const slow = noise(a * 7, b * 7, along * 5, seed + 1);
-  const t = (((along / step + 1.5 * jag + 1.2 * slow) % 1) + 1) % 1;
-  // Up from the root to the tip, and over its edge into the shade it throws on the next.
-  const tuft = t < 0.86 ? smooth(-0.1, 0.86, t) : 1 - smooth(0.86, 1, t);
-  const hair = cloud(a * 95, b * 95, along * 9, seed + 2, 2);
-  return { tuft, hair, clump: slow };
+export function comb(p: V3, flow: V3, seed: number, fine = 1): { hair: number; lock: number } {
+  const run = (f: number, step: number, s: number, count: number) => {
+    let sum = 0;
+    for (let i = 0; i < count; i++) {
+      const k = (i - (count - 1) / 2) * step;
+      sum += noise((p[0] + k * flow[0]) * f, (p[1] + k * flow[1]) * f, (p[2] + k * flow[2]) * f, s);
+    }
+    return clamp01(0.5 + 3.4 * (sum / count - 0.5));
+  };
+  return {
+    hair: run(150 * fine, 0.006 / fine, seed, 7),
+    lock: run(46 * fine, 0.018 / fine, seed + 1, 6),
+  };
 }
 
 /** The locks' own strip: fine hairs from a dark root to a light tip. */
@@ -122,9 +130,9 @@ export const lockPaint = (u: number, v: number): Spot => {
   const line = cloud(u * 75, v * 1.8, 0, 401, 2);
   const lock = cloud(u * 10, v * 0.9, 0, 411, 2);
   return {
-    tone: 0.36 + 0.34 * (line - 0.5) + 0.2 * (lock - 0.5) + 0.2 * smooth(0, 0.85, v),
+    tone: 0.38 + 0.3 * (line - 0.5) + 0.18 * (lock - 0.5) + 0.1 * smooth(0, 0.85, v),
     // The guard hairs' ends are bleached.
-    g: 0.34 * smooth(0.55, 1, v),
+    g: 0.16 * smooth(0.45, 1, v),
     b: 0,
     height: 0.004 * line + 0.005 * lock,
   };
