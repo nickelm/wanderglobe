@@ -634,6 +634,27 @@ describe('wolves: the jättevarg', () => {
     expect(a.wolves.packs[0].leader?.fighter.name).toBe('Jättevarg');
   });
 
+  it('comes back with its pack on the reset when all have fallen and gone, not after a clear', () => {
+    const { a, pack } = led(3);
+    expect(a.wolves.led).toBe(true);
+    for (const w of pack.wolves) a.combat.hurt(w.id, 9999);
+    a.run(WOLVES.gone + 1);
+    expect(a.wolves.packs).toHaveLength(0);
+    expect(a.wolves.led).toBe(true);
+    // Twice: what the reset puts back is kept for the next one, and put back once.
+    for (let i = 0; i < 2; i++) {
+      a.wolves.reset();
+      expect(a.wolves.packs.map((p) => [p.size, p.leader !== null])).toEqual([[3, true]]);
+      expect(a.wolves.all.every((w) => w.alive && w.state === 'rest')).toBe(true);
+      expect(Math.abs(a.at(a.wolves.packs[0].leader!).y - 16)).toBeLessThan(0.01);
+      expect(a.combat.fighters.size).toBe(1 + 4);
+    }
+    a.wolves.clear();
+    a.wolves.reset();
+    expect(a.wolves.all).toHaveLength(0);
+    expect(a.wolves.led).toBe(false);
+  });
+
   it('leaves the wolves of its pack the numbers they drew without it', () => {
     const start = (leader: boolean) => {
       const a = arena(testLayout(), { seed: 1983, attempt: 1 });

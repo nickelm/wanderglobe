@@ -242,6 +242,8 @@ export class Wolves {
   private acc = 0;
   private packCount = 0;
   private events: WolfEvent[] = [];
+  /** What was spawned since the last clear, for the reset: a pack that fell whole too. */
+  private placed: { home: Vec3d; size: number; leader: boolean }[] = [];
 
   constructor(opts: WolvesOptions) {
     this.n = opts.numbers ?? WOLVES;
@@ -357,6 +359,7 @@ export class Wolves {
       this.emit({ type: 'spawn', time: this.time, id: wid, pack: id });
     }
     this.packs.push(pack);
+    this.placed.push({ home: pack.home.clone(), size, leader: opts.leader ?? false });
     return pack;
   }
 
@@ -364,17 +367,22 @@ export class Wolves {
   clear(): void {
     for (const p of this.packs) for (const w of p.wolves) this.removeWolf(w);
     this.packs.length = 0;
+    this.placed = [];
   }
 
-  /** Every pack again at its den, resting at full strength (the page's reset). */
+  /** Whether a jättevarg's pack was spawned since the last clear, fallen by now or not. */
+  get led(): boolean {
+    return this.placed.some((p) => p.leader);
+  }
+
+  /**
+   * Every pack spawned since the last clear again at its den, resting at full strength, those
+   * that fell to the last wolf too (the page's reset).
+   */
   reset(): void {
-    const dens = this.packs.map((p) => ({
-      home: p.home.clone(),
-      size: p.size,
-      leader: p.leader !== null,
-    }));
+    const { placed } = this;
     this.clear();
-    for (const den of dens) this.spawn(den.home, den.size, { leader: den.leader });
+    for (const den of placed) this.spawn(den.home, den.size, { leader: den.leader });
   }
 
   /** No resting wolf looks for the player for `seconds` from now (the quiet after a load). */
