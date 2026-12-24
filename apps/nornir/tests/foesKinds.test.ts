@@ -524,12 +524,74 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(foeGear(foeKind('draug'), peopleById('human')!)!.wear).toBe(1);
   });
 
-  it('arms the troll with a maul and dresses it in what was cut its size', () => {
+  it('gives the bärsärk a round shield and no other: its bite is made for that rim', () => {
+    const human = peopleById('human')!;
+    const faces = (id: 'barsark' | 'rovare', people = human) => {
+      const seen = new Set<string>();
+      for (let k = 0; k < 400; k++) {
+        const { items } = foeOutfit(foeKind(id), people, stream(`rim/${k}`), k, shipped, names);
+        const { type, parts } = items.offHand!;
+        expect(type).toBe('shield');
+        // Its bare edge is 2 cm nearer the grip, and falls short of the teeth.
+        if (id === 'barsark') expect(parts.some((p) => p.startsWith('shield.rim.'))).toBe(true);
+        seen.add(parts.find((p) => p.startsWith('shield.face.'))!);
+      }
+      return [...seen].sort();
+    };
+    expect(faces('barsark')).toEqual(['shield.face.oaken', 'shield.face.planked']);
+    // The dvärgar who rob carry any.
+    expect(faces('rovare', peopleById('dvarg')!)).toHaveLength(5);
+  });
+
+  it('arms the troll with a maul and dresses it, poor and rough, in what was cut its size', () => {
     const troll = peopleById('troll')!;
-    const e = foeOutfit(foeKind('rovare'), troll, stream('troll'), SEED, shipped, names);
-    expect(e.items.mainHand?.type).toBe('maul');
-    expect(Object.keys(e.items).sort()).toEqual(['chest', 'mainHand']);
-    expect(e.items.chest?.parts).toEqual(['troll.vest']);
+    const kind = foeKind('rovare');
+    const count = new Map<string, number>();
+    const sums = new Set<number>();
+    const N = 600;
+    for (let k = 0; k < N; k++) {
+      const { items } = foeOutfit(kind, troll, stream(`troll/${k}`), k, shipped, names);
+      expect(items.mainHand?.type).toBe('maul');
+      // The hide vest always, over the kilt that is its body's; the rest as it was found.
+      expect(items.chest?.parts).toEqual(['troll.vest']);
+      const { palette } = foeStyle(kind, troll, k);
+      const own = [...palette.cloth, ...palette.leather];
+      for (const [slot, item] of Object.entries(items)) {
+        if (slot === 'mainHand') continue;
+        for (const id of item.parts) {
+          expect(id).toMatch(/^troll\./);
+          count.set(id, (count.get(id) ?? 0) + 1);
+        }
+        // Its people's colors, hide and cloth; no armor of iron but the pot.
+        for (const m of Object.values(item.materials))
+          if (DYE_MATERIALS[m].kind !== 'metal') expect(own).toContain(m);
+        expect(item.armorWeight === 'plate').toBe(slot === 'head' && item.type === 'helm');
+        expect(item.armorWeight).not.toBe('mail');
+        expect(item.wear).toBe(0.6);
+      }
+      sums.add(Object.keys(items).length);
+    }
+    const share = (part: string) => (count.get(part) ?? 0) / N;
+    expect([...count.keys()].sort()).toEqual([
+      'troll.armguards',
+      'troll.bracers',
+      'troll.cap',
+      'troll.footwraps',
+      'troll.legwraps',
+      'troll.pot',
+      'troll.vest',
+    ]);
+    // Now and then the cooking pot, more often the cap, oftenest the bare mane.
+    expect(share('troll.pot')).toBeGreaterThan(0.08);
+    expect(share('troll.pot')).toBeLessThan(0.22);
+    expect(share('troll.cap')).toBeGreaterThan(share('troll.pot'));
+    expect(share('troll.cap') + share('troll.pot')).toBeLessThan(0.6);
+    // Every other piece is there on some and missing on others, from the vest alone to all of it.
+    for (const id of ['armguards', 'bracers', 'footwraps', 'legwraps']) {
+      expect(share(`troll.${id}`), id).toBeGreaterThan(0.3);
+      expect(share(`troll.${id}`), id).toBeLessThan(0.85);
+    }
+    expect([...sums].sort()).toEqual([2, 3, 4, 5, 6, 7]);
   });
 });
 

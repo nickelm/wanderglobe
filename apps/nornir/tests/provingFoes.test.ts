@@ -5,10 +5,12 @@
  * drawn here; the figures are built from the repository's own character files.
  */
 import { Mesh } from 'three/webgpu';
-import type { BufferGeometry } from 'three/webgpu';
+import type { BufferGeometry, SkinnedMesh } from 'three/webgpu';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
+import type { EntitySkeleton } from '@nickelm/wanderglobe/render';
 import type { CharacterAssets } from '../src/app/character/assets';
+import { HELD_SLOTS } from '../src/app/character/plan';
 import { BjaraView, BJARA_LOOK } from '../src/app/proving/bjaraView';
 import { BlockyWolf } from '../src/app/proving/blockyWolf';
 import { FOE_FIGURE, FoeFigure } from '../src/app/proving/foeFigure';
@@ -504,7 +506,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     expect(fallenFade(9, 3)).toBe(1);
   });
 
-  it('a stand-in: the bite raises the shield, the rage lets it go and roars, the fall fades it', () => {
+  it('a stand-in: the bite passes into the roar just before the rage, the fall fades it', () => {
     const p = page();
     const road = PROVING_FOE_SPOTS.road;
     p.stand(road.x, road.y - 10);
@@ -515,16 +517,20 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     expect(view.standIn.visible).toBe(true);
 
     view.tell({ type: 'telegraph', id: f.id, what: 'bite', duration: 1.5 } as never);
-    expect(view.actor.events).toEqual([{ type: 'block', on: true }]);
-    view.actor.events.length = 0;
+    const cues = () => view.actor.events.splice(0);
+    expect(cues()).toEqual([{ type: 'frenzy', phase: 'bite' }]);
+    // A rage that comes before the roar was heard brings it along.
     view.tell({ type: 'mood', id: f.id, mood: 'rage', from: 'bite' } as never);
-    expect(view.actor.events).toEqual([
-      { type: 'block', on: false },
-      { type: 'emote', emote: 'cheer' },
-    ]);
-    view.actor.events.length = 0;
+    expect(cues()).toEqual([{ type: 'frenzy', phase: 'roar' }]);
     view.tell({ type: 'mood', id: f.id, mood: 'spent', from: 'rage' } as never);
-    expect(view.actor.events).toEqual([]);
+    expect(cues()).toEqual([]);
+    // Broken off, it lets go of the shield, and no roar follows.
+    view.tell({ type: 'telegraph', id: f.id, what: 'bite', duration: 1.5 } as never);
+    cues();
+    view.tell({ type: 'mood', id: f.id, mood: 'calm', from: 'bite' } as never);
+    expect(cues()).toEqual([{ type: 'frenzy', phase: 'end' }]);
+    view.tell({ type: 'mood', id: f.id, mood: 'rage', from: 'calm' } as never);
+    expect(cues()).toEqual([]);
 
     // Roused, it bears its weapon; fallen, the box topples, fades and is gone with the rules.
     p.until('the chase', () => f.state === 'chase', 8);
@@ -598,12 +604,32 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect(f.state).toBe('dormant');
       expect(a.state.base).toBe('sit');
       expect(hips()).toBeLessThan(0.3);
+      // In its own way, not everyone's; the blade on its back is not drawn until it stands.
+      const figure = (p.view(f) as FoeFigure).figure!;
+      expect(a.clips).toBe(assets.frames[f.appearance!.body.frame].own.draug);
+      const { skeleton } = figure.object.children[0] as SkinnedMesh;
+      /** How large the blade is drawn: the length of its matrix's first column. */
+      const blade = () => {
+        const at = (a.rig.count + HELD_SLOTS.indexOf('mainHand')) * 16;
+        return Math.hypot(...(skeleton as EntitySkeleton).palette.subarray(at, at + 3));
+      };
+      expect(blade()).toBe(0);
       // Woken by a blow, it is on its feet when the rise is over.
       p.stand(ruin.x, ruin.y - 6);
       p.strike(f, 1);
       p.until('the rise', () => f.state === 'rise', 2);
       expect(p.foes.entries.get(f.id)!.ring.visible).toBe(true);
-      p.until('afoot', () => f.state === 'chase', 3);
+      let bare = 0;
+      p.until('afoot', () => {
+        if (f.state === 'chase') return true;
+        bare = Math.max(bare, blade());
+        return false;
+      });
+      expect(bare).toBe(0);
+      expect(blade()).toBeGreaterThan(0.5);
+      // The rise is over as the rules' is: it stands when the chase begins.
+      p.run(0.1);
+      expect(a.state.base).toBe('locomotion');
       p.run(1);
       expect(a.state.base).toBe('locomotion');
       expect(hips()).toBeGreaterThan(0.6);
@@ -623,16 +649,23 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
       p.until('the bite', () => f.mood === 'bite', 6);
       const seen = new Set<string>();
+      let roared = Infinity;
       let glow = 0;
       let rest = 0;
       for (let i = 0; i < 6 / DT && f.mood !== 'spent'; i++) {
         p.tick();
         seen.add(`${f.mood}:${a.state.action}`);
+        const roars = a.state.actionClip?.includes('Roar');
+        if (roars && f.mood === 'bite') roared = Math.min(roared, i * DT);
         if (f.mood === 'rage') glow = Math.max(glow, view.figure!.flash);
         if (f.mood === 'bite') rest = Math.max(rest, view.figure!.flash);
       }
-      // The shield is up in the bite; in the rage it glows by beats.
-      expect([...seen]).toContain('bite:block');
+      // It bites and roars by its own clips; in the rage it glows by beats.
+      expect([...seen]).toContain('bite:frenzy');
+      expect([...seen]).not.toContain('bite:block');
+      expect(a.clips.get('frenzy.bite')).not.toBe(a.clips.get('block.shield'));
+      // The roar begins in the bite, so that its fullest moment falls before the rage's first blow.
+      expect(roared).toBeCloseTo(FOES.rage.bite - FOE_FIGURE.roar, 1);
       expect(glow).toBeGreaterThan(0.08);
       expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
       console.log(`bärsärk, mood:action seen: ${[...seen].sort().join(' ')}`);
