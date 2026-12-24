@@ -11,6 +11,7 @@ import {
   generateItem,
   MAIN_HAND_SOCKETS,
   partFitsPeople,
+  partIdFitsPeople,
   phonemeNameSource,
   setDrawn,
   socketedItems,
@@ -111,8 +112,12 @@ describe('equip', () => {
     expect(partFitsPeople(part({ peoples: ['y', 'x'] }), own)).toBe(true);
     expect(partFitsPeople(part({ types: ['sword'], slot: 'blade' }), own)).toBe(true);
     expect(partFitsPeople(part({ types: ['pack'] }), own)).toBe(true);
-    // Of a part known by its id alone nobody can tell.
-    expect(partFitsPeople({ id: 'p' } as Part, own)).toBe(true);
+    // A part known by its id alone is told by its name.
+    expect(partIdFitsPeople('p', 'boots', own)).toBe(false);
+    expect(partIdFitsPeople('p', 'boots', own, catalog)).toBe(false);
+    expect(partIdFitsPeople('x.p', 'boots', own)).toBe(true);
+    expect(partIdFitsPeople('p', 'sword', own)).toBe(true);
+    expect(partIdFitsPeople('p', 'boots', { id: 'y' })).toBe(true);
     const renamed = { ...boots, parts: ['gone'] };
     expect(reason(emptyEquipment(), renamed, { people: { id: 'stub-large' }, catalog })).toBe('ok');
   });

@@ -6,8 +6,8 @@
  * A piece remembers the choice it came from in its `seed`, so the creator can take the choice up
  * again (`startingChoiceOf`).
  */
-import { itemType, partFitsPeople, slotFitsPeople } from './catalog';
-import type { Part, PartCatalog, Wearer } from './catalog';
+import { itemType, partIdFitsPeople, slotFitsPeople } from './catalog';
+import type { PartCatalog, Wearer } from './catalog';
 import { emptyEquipment, equip, takesBothHands } from './equipment';
 import { DYE_MATERIALS, materialsOf } from './materials';
 import { ITEM_VERSION, SLOTS } from './types';
@@ -367,10 +367,11 @@ function fits(p: Piece, people: Wearer | undefined, catalog?: PartCatalog): bool
   const slot = itemType(p.type)!.slot;
   return (
     slotFitsPeople(slot, people) &&
-    p.parts.every((id) => {
-      const part = catalog ? catalog.get(id) : ({ id } as Part);
-      return !!part && partFitsPeople(part, people);
-    })
+    p.parts.every(
+      (id) =>
+        (!catalog || !!catalog.get(id)) &&
+        (!people || partIdFitsPeople(id, p.type, people, catalog)),
+    )
   );
 }
 
@@ -477,7 +478,7 @@ export function fitEquipment(
     if (!i) continue;
     const ok =
       slotFitsPeople(slot, people) &&
-      i.parts.every((id) => partFitsPeople(catalog?.get(id) ?? ({ id } as Part), people));
+      i.parts.every((id) => partIdFitsPeople(id, i.type, people, catalog));
     if (ok) continue;
     removed.push(i);
     delete items[slot];

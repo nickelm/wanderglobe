@@ -116,7 +116,11 @@ export class CreatorState {
   setAssets(parts: AvailableParts, catalog: PartCatalog): void {
     this.parts = parts;
     this.catalog = catalog;
-    this.now = { ...this.now, look: clampAppearance(this.now.look, this.people, parts) };
+    this.now = {
+      ...this.now,
+      look: clampAppearance(this.now.look, this.people, parts),
+      gear: fitEquipment(this.now.gear, this.people, catalog).equipment,
+    };
   }
 
   get appearance(): Appearance {

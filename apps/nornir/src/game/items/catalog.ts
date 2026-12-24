@@ -97,10 +97,26 @@ export function partFitsPeople(part: Part, people: Wearer | undefined): boolean 
   return !people.forbidden?.parts.includes(part.id);
 }
 
-/** Whether a part lies on the body; what is held or hung fits any hand. */
-const isWorn = (part: Part): boolean =>
-  // Of a part known by its id alone nobody can tell.
-  part.types?.some((id) => !HUNG.includes(TYPES_BY_ID.get(id)?.slot)) ?? false;
+/**
+ * Whether a people may wear a part of an item of a type. A part the catalog does not know, or
+ * without a catalog any, is told by its id: what was cut for a people of its own shape bears that
+ * people's name.
+ */
+export function partIdFitsPeople(
+  id: string,
+  type: string,
+  people: Wearer,
+  catalog?: PartCatalog,
+): boolean {
+  const part = catalog?.get(id);
+  if (part) return partFitsPeople(part, people);
+  if (people.forbidden?.others && typeIsWorn(type) && !id.startsWith(`${people.id}.`)) return false;
+  return !people.forbidden?.parts.includes(id);
+}
+
+/** Whether a type or a part of one lies on the body; what is held or hung fits any hand. */
+const typeIsWorn = (type: string): boolean => !HUNG.includes(TYPES_BY_ID.get(type)?.slot);
+const isWorn = (part: Part): boolean => part.types.some(typeIsWorn);
 const HUNG: readonly (Slot | undefined)[] = ['mainHand', 'offHand', 'back'];
 
 /** Whether a people may use a slot at all. */
