@@ -54,14 +54,18 @@ function powerLaw(points: readonly [number, number][]): { exponent: number; r: n
   return { exponent: xy / xx, r: xy / Math.sqrt(xx * yy) };
 }
 
+/** Whether two arrays hold the same bits. */
+const same = (a: Float32Array | Float64Array, b: Float32Array | Float64Array) =>
+  Buffer.compare(Buffer.from(a.buffer), Buffer.from(b.buffer)) === 0;
+
 describe('the water plan', () => {
   it('is the same, bit for bit, from the same world', () => {
     const again = planWater(waterInput());
     const used = (p: WaterPlan) => p.pool.all.data.subarray(0, p.pool.all.count * F);
     expect(again.pool.all.count).toBe(plan.pool.all.count);
-    expect(Buffer.from(used(again).slice().buffer)).toEqual(Buffer.from(used(plan).slice().buffer));
+    expect(same(used(again).slice(), used(plan).slice())).toBe(true);
     const extra = (p: WaterPlan) => p.pool.extra.slice(0, p.pool.all.count * EXTRA_FIELDS);
-    expect(Buffer.from(extra(again).buffer)).toEqual(Buffer.from(extra(plan).buffer));
+    expect(same(extra(again), extra(plan))).toBe(true);
     for (const k of ['lines', 'oxbows', 'arms', 'phases'] as const)
       expect(again[k], k).toEqual(plan[k]);
     expect(again.features).toEqual(plan.features);
