@@ -32,12 +32,12 @@ The page `gallery.html` shows every clip, change of state, weapon class and outf
 
 A page fetches what its characters wear, hold and do, and no more. `files.ts` says which file holds what:
 
-| Folder      | A file for each                                                                                                                                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `skins/`    | body with its eyes and brows, people's own body, head of hair, beard and garment, for each frame                                                                                                                            |
-| `rigid/`    | family: the first word of a part's id (`sword`, `shield`, `buckle`)                                                                                                                                                         |
-| `clips/`    | `base` (all that anybody on foot needs, bare fists included), weapon class, `cast`, `life` (sitting, gathering, talking), `emotes`, and `spare`, which only the gallery shows; `troll.` and one of these is the troll's own |
-| `textures/` | image of a texture set                                                                                                                                                                                                      |
+| Folder      | A file for each                                                                                                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skins/`    | body with its eyes and brows, people's own body, head of hair, beard and garment, for each frame                                                                                                                                                                                                          |
+| `rigid/`    | family: the first word of a part's id (`sword`, `shield`, `buckle`)                                                                                                                                                                                                                                       |
+| `clips/`    | `base` (all that anybody on foot needs, bare fists included), weapon class, `cast`, `life` (sitting, gathering, talking), `emotes`, and `spare`, which only the gallery shows; `troll.` and one of these is the troll's own; `frenzy` (the bärsärk's bite and roar) and `draug` come only with such a foe |
+| `textures/` | image of a texture set                                                                                                                                                                                                                                                                                    |
 
 - **Names.** Each file has a digest of its content in its name and never changes under it. `manifest.json` lists the names and is asked for anew at every start, so a page never mixes two editions. A page left open over a deploy may miss files it has not fetched yet; they count as missing until it is loaded again.
 - **Packing.** A `.glbz` is a gzipped GLB: GitHub Pages packs JSON and scripts on the way, but no GLB. `readPacked` in `files.ts` opens one, `zcat` as well.
@@ -140,6 +140,15 @@ venv/bin/python make.py
 ## A people's own clips
 
 A person's blows do not fit a body with a belly in the way of the hands. The troll therefore has clips of its own, made in `authoredTroll.ts` on the clips' skeleton with the troll's proportions and carriage: every stance, blow, block and spell with a weapon. They are listed under `peopleClips` in the manifest with a table that goes before everyone's, and lie in files of their own (`clips/troll.staff`), which only a troll loads. The moments of a blow are the same in all classes, so one change makes it heavier in all of them. A foot that steps in a blow has to be lifted by 0.12 m or more on its way, or the solver holds it down and drags it; `CHECKS=feet` lists how far each goes. After a change run `CHECKS=held PEOPLE=troll` and look at the film (`motion.preview.ts`, `PEOPLE=troll`).
+
+## A foe's own clips
+
+`authoredFoes.ts` makes what only some foes do. Nobody downloads it who meets none of them: no fight, people or idle page asks for these roles, only the foe's figure.
+
+- **The frenzy** (`clips/frenzy`, `clips/troll.frenzy`). Two roles anybody may play, `frenzy.bite` and `frenzy.roar`. In `Shield_Bite` the shield's place is worked out from the mouth, frame by frame, and the clip is marked `mouth`: a rig with longer or shorter arms keeps the left hand's place from its head, not from its shoulder (`refit.ts`), so the rim stays between the teeth. That is made for the round shield; the heater and the kite fit to 2 cm, the buckler is 0.11 m too small.
+- **The draug** (`clips/draug`, `peopleClips.draug` in the manifest). It is no people but a person who moves otherwise: `FigureOptions.moves: 'draug'` puts its table before everyone's. The library's zombie stands and walks; the long stride, the turns, the stance with a two-handed weapon, lying and rising are made from that.
+
+The films are `MOVES=frenzy,frenzyRuns OFF=shield` and `MOVES=foeStands,foeRises,foeWalks,foeChases OF=draug WEAPON=twoHanded`.
 
 Everyone stands at ease on `Idle_Calm`, and now and then on `Idle_Calm_Shift`, with the weight on the other leg; both are ours, with the feet in the same places, so that one goes over into the other. The library's `Idle_Loop` is a guard with fists: it is the role `locomotion.alert`, for a fight whose weapon has no stance yet.
 
