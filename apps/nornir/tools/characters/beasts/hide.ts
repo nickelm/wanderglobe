@@ -41,8 +41,8 @@ export function hide(
     const belly = smooth(0.2, 0.85, n[2]) * smooth(0.36, 0.12, lx) * share('trunk');
     const sun = smooth(0, 0.8, n[1]) * smooth(b.hip[1], b.neck[1], y);
     tone += 0.06 * belly + 0.05 * sun;
-    // Of the pale fur only a breath: on a black coat more would be spots.
-    let g = 0.1 * belly + 0.07 * sun + 0.03 * lock * (1 - paw);
+    // Of the pale fur nothing: the tufts have none, and on a black coat it would be spots.
+    let g = 0;
     let bare = 0;
     let height = deep * 0.004 * lock + 0.0016 * hair;
 

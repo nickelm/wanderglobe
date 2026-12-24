@@ -27,6 +27,7 @@ import { CharacterAnimator, createDrive } from '../src/game/animation';
 import { randomAppearance } from '../src/game/character/appearance';
 import type { Appearance } from '../src/game/character/appearance';
 import { BODY_FRAMES, PEOPLES, peopleById } from '../src/game/character/peoples';
+import { gearInShape, inShape, shapeBody, shapeById } from '../src/game/character/shapes';
 import {
   BODY_REGIONS,
   coveredRegions,
@@ -153,6 +154,27 @@ describe('the plan', () => {
           `${people.id} ${frame}`,
         ).toBe(true);
       }
+  });
+
+  it('draws of someone in a shape the beast and the weapon alone, in one of its coats', () => {
+    const bear = shapeById('bear')!;
+    const gear = outfit('human', 'oneHanded', 'plate');
+    const seen = (fur: string) =>
+      assets.wardrobe.plan(inShape(bear, fur), shapeBody(bear), gearInShape(bear, gear));
+    const p = seen('brown');
+    const own = p.mesh.pieces.filter((x) => !x.rigid);
+    expect(own.map((x) => x.mesh)).toEqual(bear.parts.map((x) => `${x.id}.masculine`));
+    // What it holds is drawn over the fur, and no face is pulled about.
+    for (const x of own) expect([x.rank, x.hide]).toEqual([0, 0]);
+    expect(p.mesh.face).toEqual({});
+    expect(p.held.map((h) => h.slot)).toContain('mainHand');
+    // Another coat is other colors on the same mesh.
+    const black = seen('black');
+    expect(black.mesh.key).toBe(p.mesh.key);
+    expect(black.dyes[0].channels.map((c) => c.color)).toEqual(
+      (['coat', 'pale', 'horn', 'bare'] as const).map((k) => bear.furs[1][k]),
+    );
+    for (const c of black.dyes[0].channels) expect(c.metalness).toBe(0);
   });
 
   it('keeps every outfit within the pieces the color table has room for', () => {
@@ -353,6 +375,57 @@ describe('the figure', () => {
     expect(f.animator.rig).toBe(assets.frames.feminine.rig);
     f.update(1 / 60);
     f.dispose();
+  });
+
+  it('goes into a shape and out of it with what it holds, in the middle of a step', async () => {
+    const man = someone('human', 'masculine');
+    const gear = setDrawn(outfit('human', 'oneHanded', 'mail'), true);
+    const f = new CharacterFigure(assets, surface(), { appearance: man, equipment: gear });
+    await f.ready;
+    f.drive.stance = 'combat';
+    f.drive.velocity.forward = 6;
+    for (let i = 0; i < 40; i++) f.update(1 / 60);
+    const { animator } = f;
+    const { phase } = animator.locomotion;
+    const [own, height] = [f.stats.triangles, f.bounds.height];
+    await f.setShape({ id: 'bear', fur: 'gray' });
+    f.update(1 / 60);
+    // The same animator goes on where it was, in a larger body.
+    expect(f.animator).toBe(animator);
+    expect(f.animator.locomotion.phase).not.toBe(0);
+    expect(Math.abs(f.animator.locomotion.phase - phase)).toBeLessThan(0.1);
+    expect(f.bounds.height).toBe(shapeById('bear')!.height);
+    expect(f.stats.triangles).not.toBe(own);
+    expect(f.inShape).toEqual({ id: 'bear', fur: 'gray' });
+    // It is still itself, and wears what it wore.
+    expect([f.appearance, f.equipment]).toEqual([man, gear]);
+    await f.setShape(null);
+    f.update(1 / 60);
+    expect(f.animator).toBe(animator);
+    expect([f.stats.triangles, f.bounds.height]).toEqual([own, height]);
+    f.dispose();
+  });
+
+  it('takes the shape’s body for any people and frame, and gets its own back', async () => {
+    for (const [people, frame] of [
+      ['alv', 'feminine'],
+      ['dvarg', 'masculine'],
+      ['troll', 'masculine'],
+    ] as const) {
+      const f = new CharacterFigure(assets, surface(), {
+        appearance: someone(people, frame),
+        shape: { id: 'bear' },
+      });
+      await f.ready;
+      f.update(1 / 60);
+      const { triangles } = f.stats;
+      expect(f.bounds.height).toBe(shapeById('bear')!.height);
+      await f.setShape(null);
+      f.update(1 / 60);
+      expect(f.bounds.height).toBe(f.appearance.height);
+      expect(f.stats.triangles).not.toBe(triangles);
+      f.dispose();
+    }
   });
 
   it('rejects and keeps the page alive when a mesh cannot be built', async () => {

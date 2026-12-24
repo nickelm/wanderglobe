@@ -15,11 +15,12 @@ import { HELD_SLOTS } from '../../src/app/character/plan';
 import type { AnimWeaponClass, DriveEvent } from '../../src/game/animation';
 import { defaultAppearance } from '../../src/game/character/appearance';
 import type { Appearance } from '../../src/game/character/appearance';
-import { PEOPLES } from '../../src/game/character/peoples';
+import { shapeById } from '../../src/game/character/shapes';
 import type { People } from '../../src/game/character/peoples';
 import { emptyEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
 import { cast } from './figureStage';
+import { BODIES } from './checksFeet';
 import { bareSurface } from './checksLoad';
 import { PosedTree } from './checksTree';
 
@@ -111,7 +112,9 @@ export function heldCast(
   frame = people.frames[0],
 ): { appearance: Appearance; equipment: Equipment } {
   const appearance = { ...defaultAppearance(people, assets.available), body: { frame } };
-  const armed = cast(assets, { people: people.id, frame, weapon, offHand: 'none' }, 3).equipment;
+  // A shape holds what the person did.
+  const bearer = shapeById(people.id) ? 'human' : people.id;
+  const armed = cast(assets, { people: bearer, frame, weapon, offHand: 'none' }, 3).equipment;
   const equipment = emptyEquipment();
   equipment.items.mainHand = armed.items.mainHand;
   return { appearance, equipment };
@@ -165,7 +168,7 @@ export async function heldDepths(
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
-    const mine = /^(body|troll\.body)/.test(piece.mesh);
+    const mine = /^(body|troll\.body|beast\.body)/.test(piece.mesh);
     for (let i = 0; i < n; i++, t++) {
       const bone = rig.names[strongest(index[t * 3])] ?? '';
       if (mine && !/^(lowerarm|hand|index|middle|ring|pinky|thumb)/.test(bone))
@@ -262,7 +265,7 @@ export async function heldDepths(
 export async function allHeld(
   assets: CharacterAssets,
   library: MeshLibrary,
-  peoples: readonly People[] = PEOPLES,
+  peoples: readonly People[] = BODIES,
 ): Promise<HeldDepth[]> {
   const out: HeldDepth[] = [];
   for (const p of peoples)

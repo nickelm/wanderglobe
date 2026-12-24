@@ -85,6 +85,31 @@ The troll is modeled in code, in `troll/`: a new people with a body of its own c
 
 No garment made for the other bodies fits it. Its record in `src/game/character/peoples.ts` says so once for all: with `forbidden.others` a people wears only what names it in `peoples`, and `forbidden.slots` are the slots it has nothing for. What is held or hung on the back is not asked.
 
+## Add a shape
+
+A shape (P-056, _björnhamn_) is a beast on two legs that stands in for a person and all it wears, and leaves it its weapons. Its record is in `src/game/character/shapes.ts`: names, proportions, carriage, coats, what is still seen of the gear. It is no people: the creator does not offer it and no save holds it. `CharacterFigure.setShape({ id: 'bear', fur: 'black' })` goes into it and `setShape(null)` out of it; `fetchAhead(…, { id: 'bear' })` has its files there before a fight, and nobody else fetches them.
+
+The beasts are modeled in code, in `beasts/`, with the troll's tools (`troll/sdf.ts`, `atlas.ts`, `bake.ts`, `hair.ts`, `stand.ts`):
+
+| File          | What it has                                                                                                | Whose      |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ---------- |
+| `body.ts`     | The body from the neck down, its paws, and where claws grow                                                | all        |
+| `coat.ts`     | Sowing tufts evenly over a mesh by a rule (`Tuft`), and fur combed along the way it lies, as paint         | all        |
+| `hide.ts`     | The paint of the body; the head's own goes over it (`HeadPaint`)                                           | all        |
+| `make.ts`     | The surface, cut into body and head at a leaning plane under the ruff; charts, strips, claws, three levels | all        |
+| `bear.ts`     | The bear's head: skull, snout, mouth, ears, and the places of eyes and nose                                | the bear   |
+| `bearCoat.ts` | Where its tufts grow and how long, ruff, tail, teeth, eyes, and the paint of its face                      | the bear   |
+| `parts.ts`    | The parts, their files and their texture set for the import                                                | the import |
+
+1. Add its record to `SHAPES`: the proportions first, since the meshes are made in them. Four coats, each four colors: `coat`, `pale` (snout, ears), `bare` (nose, lips, pads) and `horn` (claws, and teeth, which are painted lighter).
+2. Write its head (`BeastHead`) beside `bear.ts`, and give it a cell in `HEAD_CELLS` (`make.ts`): the image has the body's charts in the upper rows, four cells of 512 × 224 for heads, three of them free, and the strips of fur, claws, teeth and eyes below. `makeBeasts` makes one shape today: a second one takes the body it has made and adds its head, coat and ruff. A body much unlike the bear's needs a mesh of its own (`stag.body`), since the skin is cut in the proportions of its record.
+3. `beasts.preview.ts` makes it alone in under a minute (`PAINT=0` in ten seconds, the shape alone) and writes drafts to `tools/out/characters/`; `DRAFT=1 SHEETS=bear,bear.shape,bear.near,bear.head … tools/characters/look.preview.ts` draws them.
+4. `PACKS=… FROM=skinned … tools/characters/import.preview.ts` writes the committed files.
+5. `VIEWS=bear,bear.head,bear.furs,bear.far,bear.acts,bear.fight,bear.levels … tools/characters/figure.preview.ts` draws it as the game does, beside a människa and a troll; in the browser `gallery.html?shape=bear.black`, or `shape=none,bear` along a row.
+6. `CHECKS=held,feet PEOPLE=bear … tools/characters/checks.preview.ts`: what it holds against its belly, and its feet. It plays everyone's clips on the masculine rig; a set of its own would be named in the record's `clips`.
+
+Its budget is a troll's: 19,000, 6,000 and 1,600 triangles for all of it, 235 KB of meshes. Paint shades by the tone and not by the pale color, or a black coat gets spots. A chart is laid out from in front: what stands before something else (the snout before the throat) has to be a sheet of its own.
+
 ## Add a garment for the troll
 
 The troll's gear is cut in code over the forms its body is made of, in `troll/wardrobe.ts`, on the texture set `nornir` like everybody's, so that it takes an item's dyes and costs no new texture. Only the kilt, which it never takes off, and the vest are painted on the troll's own sheet. `troll/wear.ts` has what pieces are put together from:
@@ -159,7 +184,7 @@ Everyone stands at ease on `Idle_Calm`, and now and then on `Idle_Calm_Shift`, w
 `tests/characterAssets.test.ts` reads the committed files:
 
 - The files are exactly those of the manifest; textures are 1024 × 1024.
-- Every skin has the rig's 65 bones in order, weights that sum to 1, three levels within the budget of its kind (gear 4,600, 1,600 and 520 triangles; the troll's body and hair have their own; a weapon put together under 900 and 250).
+- Every skin has the rig's 65 bones in order, weights that sum to 1, three levels within the budget of its kind (gear 4,600, 1,600 and 520 triangles; the troll's body and hair and a shape's have their own; a weapon put together under 900 and 250).
 - Bodies have every region, and `build` exists where the record says so.
 - Every item type can be made. Every people gets a body in each frame it has, its hair and every slot it may fill; every weapon class can be held and hung up; every clip role is filled.
 - `THIRD_PARTY.md` and `PROVENANCE.md` name every pack alike.

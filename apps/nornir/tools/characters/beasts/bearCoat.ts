@@ -102,8 +102,11 @@ const lieOf =
   (p: V3): V3 => {
     const d = [0, 1, 2].map((k) => p[k] - m.nose[k]);
     const l = Math.hypot(...d) || 1;
-    const fall =
-      smooth(m.head[2] + 0.1, m.head[2] - 0.16, p[2]) * smooth(0.2, -0.05, p[1] - m.head[1]);
+    const down = m.head[1] - p[1];
+    const fall = Math.max(
+      smooth(m.head[2] + 0.1, m.head[2] - 0.16, p[2]) * smooth(-0.2, 0.05, down),
+      2 * smooth(0.13, 0.22, down),
+    );
     return [d[0] / l, d[1] / l - 1.3 * fall, d[2] / l];
   };
 
@@ -121,7 +124,11 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     const lx = Math.abs(p[0]);
     // How far behind the face, whose fur is short: the cheeks stand out, the crown lies flat.
     const top = smooth(hy - 0.02, hy + 0.1, p[1]);
-    const behind = smooth(hz + 0.1 - 0.13 * top, hz - 0.12 - 0.06 * top, p[2]);
+    // And the throat has as much, or the chest would start in a ring.
+    // The jaw over it stays short.
+    const under = smooth(hz + 0.17, hz + 0.09, p[2]) * smooth(hy - 0.15, hy - 0.23, p[1]);
+    const throat = 0.75 * Math.max(under, smooth(hy - 0.21, hy - 0.25, p[1]));
+    const behind = Math.max(smooth(hz + 0.1 - 0.13 * top, hz - 0.12 - 0.06 * top, p[2]), throat);
     if (behind <= 0) return null;
     if (Math.hypot(lx - m.ear[0], p[1] - m.ear[1], p[2] - m.ear[2]) < 0.095) return null;
     return {
@@ -152,18 +159,6 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     });
   };
   let k = 0;
-  // ---- The chin ----
-  for (let i = 0; i < 9; i++) {
-    const x = (i % 3) - 1;
-    const row = Math.floor(i / 3);
-    put([0.0, hy - 0.11, hz + 0.05 + 0.055 * row], [0.45 * x, -1, 0.1], {
-      start: [0.25 * x, -0.7, -0.7],
-      fall: [0, -0.6, -0.4],
-      length: 0.055 + 0.02 * rand(k++),
-      wide: 0.017,
-      off: 0.006,
-    });
-  }
   // ---- The tail, a tuft and no more ----
   const [, py, pz] = b.hip;
   for (let i = 0; i < 12; i++) {
@@ -283,7 +278,8 @@ function paintOf(s: Stand): HeadPaint {
     const lx = Math.abs(x);
     let { tone, g, b, height } = fur;
     const muzzle = smooth(0.17, 0.11, Math.hypot(x, 0.9 * (y - hy + 0.06)));
-    const front = smooth(hz + 0.1, hz + 0.21, z);
+    // The chest stands as far out, but it is no face.
+    const front = smooth(hz + 0.1, hz + 0.21, z) * smooth(hy - 0.24, hy - 0.19, y);
     g = Math.max(g * 0.6, 0.92 * front * (0.3 + 0.7 * muzzle));
     // Short and smooth toward the nose.
     tone = mix(tone, 0.44 + 0.7 * (tone - 0.43), front);

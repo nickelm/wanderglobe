@@ -132,7 +132,7 @@ export const lockPaint = (u: number, v: number): Spot => {
   return {
     tone: 0.43 + 0.28 * (line - 0.5) + 0.18 * (lock - 0.5) + 0.1 * smooth(0, 0.85, v),
     // The guard hairs' ends are bleached.
-    g: 0.1 * smooth(0.45, 1, v),
+    g: 0.05 * smooth(0.45, 1, v),
     b: 0,
     height: 0.004 * line + 0.005 * lock,
   };

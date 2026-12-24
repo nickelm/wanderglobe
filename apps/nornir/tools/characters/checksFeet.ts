@@ -9,6 +9,7 @@ import type { AnimWeaponClass, AttackVariant, GroundProbe } from '../../src/game
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { CHARACTER_TUNING, uphillShare } from '../../src/game/character/movement';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
+import { shapeBody, SHAPES } from '../../src/game/character/shapes';
 import type { BodyFrame, People } from '../../src/game/character/peoples';
 
 export interface ClipSlide {
@@ -138,8 +139,11 @@ function strides(
   };
 }
 
+/** Who is looked at: every people, and the shapes, which move on the same clips (`shapes.ts`). */
+export const BODIES: readonly People[] = [...PEOPLES, ...SHAPES.map(shapeBody)];
+
 export function moveSlides(assets: CharacterAssets, seconds = 4): MoveSlide[] {
-  return PEOPLES.flatMap((people) =>
+  return BODIES.flatMap((people) =>
     MOVES.map(([move, forward, right]): MoveSlide => {
       const { sunk: _, ...slide } = strides(assets, people, forward, right, seconds);
       return { people: people.id, move, ...slide };
@@ -174,7 +178,7 @@ export function slopeSlides(
   assets: CharacterAssets,
   degrees: readonly number[] = [30, 40],
   seconds = 4,
-  peoples: readonly People[] = PEOPLES,
+  peoples: readonly People[] = BODIES,
 ): SlopeSlide[] {
   return degrees.flatMap((slope) =>
     peoples.flatMap((people) =>
@@ -220,7 +224,7 @@ const BLOW = 3;
  */
 export function blowSlides(
   assets: CharacterAssets,
-  peoples: readonly People[] = PEOPLES,
+  peoples: readonly People[] = BODIES,
   weapons: readonly Exclude<AnimWeaponClass, 'unarmed'>[] = ['twoHanded', 'staff'],
 ): BlowSlide[] {
   return peoples.flatMap((people) => {

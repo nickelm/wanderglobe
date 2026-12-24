@@ -34,15 +34,15 @@ export const SHAPE_SHOTS: Record<string, Shot> = {
     host: 'world',
     cast: [MAN, bear(), bear(), bear(), bear(), TROLL],
     doing: [180, 180, 135, 90, 20, 180].map((facing) => ({ facing })),
-    view: { eye: [0, 1.9, -13], at: [0, 1.25, 0], fov: 20, sun: NOON },
-    step: 1.62,
+    view: { eye: [0, 1.9, -13], at: [0.35, 1.25, 0], fov: 23, sun: NOON },
+    step: 1.7,
   },
   'bear.head': {
     host: 'world',
     cast: [bear(), bear(), bear()],
     doing: [180, 140, 90].map((facing) => ({ facing })),
-    view: { eye: [0, 2.2, -4.6], at: [0, 1.95, 0], fov: 16, sun: NOON },
-    step: 1.05,
+    view: { eye: [0, 2.2, -4.6], at: [0, 1.95, 0], fov: 21, sun: NOON },
+    step: 1.12,
   },
   'bear.furs': {
     host: 'world',
@@ -58,7 +58,7 @@ export const SHAPE_SHOTS: Record<string, Shot> = {
     step: 2.2,
   },
   'bear.acts': {
-    host: 'plain',
+    host: 'world',
     cast: [bear(), bear('brown', armed), bear(), bear(), bear('brown', armed)],
     doing: [
       { facing: 150, speed: 1.5 },
@@ -67,14 +67,14 @@ export const SHAPE_SHOTS: Record<string, Shot> = {
       { facing: 130, speed: 9 },
       { facing: 160, told: [{ type: 'frenzy', phase: 'roar' }], after: 0.9 },
     ],
-    view: { eye: [0, 1.9, -13], at: [0, 1.25, 0], fov: 21, sun: NOON },
+    view: { eye: [0, 1.9, -13], at: [0, 1.25, 0], fov: 25, sun: NOON },
     step: 2,
   },
   'bear.fight': {
-    host: 'plain',
+    host: 'world',
     cast: FIGHT.map(() => bear('brown', armed)),
     doing: FIGHT.map((d) => ({ facing: 150, ...d })),
-    view: { eye: [0, 2.1, -14], at: [0, 1.15, 0], fov: 21, sun: NOON },
+    view: { eye: [0, 2.1, -14], at: [0, 1.15, 0], fov: 27, sun: NOON },
     step: 2.1,
   },
   'bear.levels': {

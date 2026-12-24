@@ -278,6 +278,28 @@ describe('what is fetched', () => {
     );
   });
 
+  it('of a shape for who goes into one, and for nobody else', async () => {
+    const n = await net();
+    const f = figureOn(n);
+    await f.ready;
+    await quiet(n);
+    const beasts = () => [...files(n)].filter((x) => /bear|beast/.test(x)).sort();
+    expect(beasts()).toEqual([]);
+    // Ahead of the fight, and then nothing is left to be waited for.
+    fetchAhead(n.assets, appearance, equipment, { id: 'bear' });
+    await quiet(n);
+    expect(beasts()).toEqual([
+      'skins/bear.masculine.glbz',
+      'skins/beast.masculine.glbz',
+      'textures/beast.mask.webp',
+      'textures/beast.surface.webp',
+    ]);
+    const { length } = n.asked;
+    await f.setShape({ id: 'bear', fur: 'black' });
+    expect(n.asked).toHaveLength(length);
+    f.dispose();
+  });
+
   it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {
     const n = await net();
     const troll = peopleById('troll')!;
@@ -448,6 +470,21 @@ describe('a file that does not come', () => {
       return f.stats.level === 0;
     });
     expect(f.stats.level).toBe(0);
+    f.dispose();
+  });
+
+  it('leaves the person where it is half a shape: no bear without its head', async () => {
+    const n = await net(/^skins\/bear\./);
+    const f = figureOn(n);
+    await f.ready;
+    f.update(DT);
+    const { triangles } = f.stats;
+    await expect(f.setShape({ id: 'bear' })).rejects.toThrow(/bear/);
+    f.update(DT);
+    expect(f.stats.triangles).toBe(triangles);
+    expect(f.bounds.height).toBe(appearance.height);
+    await f.setShape(null);
+    expect(f.waits).toBe(false);
     f.dispose();
   });
 
