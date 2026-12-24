@@ -441,19 +441,20 @@ export class ProvingFoes implements SceneExtra {
   /** Makes figures for new foes and drops those that have left or are gone. */
   private sync(): void {
     const live = new Set<string>();
-    let people = false;
     for (const f of this.rules.all) {
       if (f.removed) continue;
       live.add(f.id);
       // A fallen foe keeps the figure it has until it is gone; it never gets a new one.
       if (!this.entries.has(f.id) && f.alive) this.make(f);
-      if (f.people) people = true;
     }
     for (const [id, e] of [...this.entries]) if (!live.has(id) || e.view.done) this.drop(id);
-    if (people) this.load();
   }
 
-  /** Fetches the characters' assets, once; the figures waiting for them are made when they come. */
+  /**
+   * Fetches the characters' assets, once; the figures waiting for them are made when they come.
+   * Asked for by a new foe's figure, never by the frame, so a failed load is not tried again
+   * until new foes come.
+   */
   private load(): void {
     const { assets, surface } = this.opts;
     if (this.assets || this.loading || !assets || !surface) return;
@@ -465,7 +466,7 @@ export class ProvingFoes implements SceneExtra {
           if (e.view instanceof FoeFigure) e.view.dress(a, this.surface);
       },
       (err: unknown) => {
-        // The boxes stay; the next group asks again.
+        // The boxes stay; the next group asks again, and dresses these too.
         this.loading = null;
         console.warn('The foes’ figures could not be loaded; plain boxes stand in.', err);
       },
@@ -478,6 +479,7 @@ export class ProvingFoes implements SceneExtra {
     else {
       const figure = new FoeFigure(this.stage, f);
       if (this.assets && this.surface) figure.dress(this.assets, this.surface);
+      else this.load();
       view = figure;
     }
     const anchor = new Group();

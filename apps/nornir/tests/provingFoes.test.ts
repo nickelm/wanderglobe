@@ -6,7 +6,7 @@
  */
 import { Mesh } from 'three/webgpu';
 import type { BufferGeometry } from 'three/webgpu';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { CharacterAssets } from '../src/app/character/assets';
 import { BjaraView, BJARA_LOOK } from '../src/app/proving/bjaraView';
@@ -133,7 +133,7 @@ describe('the proving ground’s foes: what the address names', () => {
 });
 
 /** A page without its pictures: the fight, the foes' host with boxes for figures, the wolves. */
-function page(withFigures?: CharacterAssets) {
+function page(withFigures?: CharacterAssets | (() => Promise<CharacterAssets>)) {
   const ground = new ProvingGround();
   const combat = new Combat({ seed: 1983, attempt: 1 });
   combat.add(combat.playerSpec());
@@ -144,7 +144,13 @@ function page(withFigures?: CharacterAssets) {
     attempt: 1,
     obstacles,
     floorAt: provingFloor(ground, obstacles),
-    ...(withFigures ? { assets: () => Promise.resolve(withFigures), surface } : {}),
+    ...(withFigures
+      ? {
+          assets:
+            typeof withFigures === 'function' ? withFigures : () => Promise.resolve(withFigures),
+          surface,
+        }
+      : {}),
   });
   const wolves = new ProvingWolves(
     ground,
@@ -370,6 +376,38 @@ describe('the proving ground’s foes: the host', () => {
     expect(p.foes.night).toBe(false);
     p.foes.night = true;
     expect(p.foes.rules.night).toBe(true);
+  });
+});
+
+describe('the proving ground’s foes: characters’ files that do not load', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks once for a group and not again by the frame; the next group asks again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let calls = 0;
+    const p = page(() => (calls++, Promise.reject(new Error('offline'))));
+    /** Frames with the rejections between them, as a browser runs them. */
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        p.tick();
+        await Promise.resolve();
+      }
+    };
+    // The hare is no character: nothing is asked for.
+    p.foes.put({ kind: 'bjara' });
+    await frames(5);
+    expect(calls).toBe(0);
+    p.foes.put({ kind: 'rovare', count: 2 });
+    await frames(60);
+    expect(calls).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    p.foes.put({ kind: 'draug', count: 1 });
+    await frames(60);
+    expect(calls).toBe(2);
+    expect(warn).toHaveBeenCalledTimes(2);
+    // The boxes stand in.
+    for (const f of p.foes.rules.all)
+      if (f.people) expect((p.view(f) as FoeFigure).standIn.visible).toBe(true);
   });
 });
 
