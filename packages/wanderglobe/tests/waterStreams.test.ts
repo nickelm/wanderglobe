@@ -9,6 +9,8 @@ import type { WaterPlan } from '../src/world/water/plan';
 import { SegmentPool } from '../src/world/water/pool';
 import { segmentDistance, SegmentBins, tileCap } from '../src/world/water/segmentBins';
 import { StreamNetwork, STREAM_TUNING } from '../src/world/water/streams';
+import { sectionsAt, sectionsForTile } from '../src/world/water/channelSection';
+import { cellDirection, waterCells } from '../src/world/water/waterData';
 import { ChannelType, channelTypeOf, EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
 import { WaterSource } from '../src/world/water/waterIndex';
 import { waterInput } from './helpers/waterInput';
@@ -80,6 +82,48 @@ describe('the small streams', () => {
       }
     expect(links).toBeGreaterThan(50);
   });
+
+  it('shape one ground and carry one water in whatever order they were built', () => {
+    // Tiles round the nodes where two links or more run together, washes among them.
+    const donors = new Map<number, number>();
+    for (const c of cells) {
+      const r = one.streams.into(c);
+      donors.set(r, (donors.get(r) ?? 0) + 1);
+    }
+    const meets = cells.filter((c) => (donors.get(c) ?? 0) > 1);
+    const picks = [
+      ...meets.filter((c) => one.streams.isWash(c)).filter((_, i) => i % 40 === 0),
+      ...meets.filter((_, i) => i % 60 === 0),
+    ].slice(0, 14);
+    expect(picks.length).toBeGreaterThan(8);
+    const [a, b] = [network(), network()];
+    for (const c of cells) a.streams.link(c);
+    for (const c of [...cells].reverse()) b.streams.link(c);
+    let wet = 0;
+    for (const c of picks) {
+      // The node: where the cell's own link begins.
+      const [from] = a.streams.link(c);
+      const d = a.plan.pool.all.data;
+      const k = tileForDirection(new Vec3d(d[from * F]!, d[from * F + 1]!, d[from * F + 2]!), 9);
+      const of = (net: ReturnType<typeof network>) => {
+        const out = { h: 0, water: 0 };
+        const ids = sectionsForTile(net.source, k, R);
+        const cut = (p: Readonly<Vec3d>) => sectionsAt(net.source, ids, p, 60, R, out).h;
+        const heights: number[] = [];
+        for (let j = 0; j < 24; j++)
+          for (let i = 0; i < 24; i++) heights.push(cut(cellDirection(k, 24, i, j)));
+        return {
+          heights,
+          cells: waterCells(k, 48, { radius: R, source: net.source, ground: cut }),
+        };
+      };
+      const [x, y] = [of(a), of(b)];
+      expect(x.heights).toEqual(y.heights);
+      expect(x.cells).toEqual(y.cells);
+      wet += x.cells.wet;
+    }
+    expect(wet).toBeGreaterThan(20);
+  }, 60_000);
 
   it('never climb, and run on from link to link until they reach a river, a lake or the sea', () => {
     const { streams } = one;

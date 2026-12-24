@@ -7,7 +7,12 @@
  * A record is made once per line and level, not per tile, and has no effect beyond its own
  * `reach`: two tiles that share samples compute them from equal records, to the last bit.
  */
-import { texelSizeAtLevel, tileSampleDirection, TILE_TEXELS } from '../../core/tiles';
+import {
+  texelSizeAtLevel,
+  tileKeyString,
+  tileSampleDirection,
+  TILE_STRIDE,
+} from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
@@ -18,6 +23,7 @@ import type { SegmentPool } from './pool';
 import type { WaterPlan } from './plan';
 import type { WaterPools } from './pools';
 import { segmentDistance, SegmentBins, tileCap } from './segmentBins';
+import { STREAM_TUNING } from './streams';
 import { ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 
 /** Words of a record. The first six are the ends' directions, as in `RiverSegments`. */
@@ -270,6 +276,47 @@ export class TileWater {
     return made;
   }
 
+  /** The records of stream link `c`, built with the link on first need. */
+  private linkRecords(streams: StreamLinks, c: number): Float32Array {
+    let recs = this.links.get(c);
+    if (!recs) {
+      const [from, to] = streams.link(c);
+      const out: number[] = [];
+      lineRecords(this.plan.pool, from, to, texelSizeAtLevel(6, this.radius), this.radius, out);
+      recs = Float32Array.from(out);
+      if (recs.length > 0 && streams.springs(c)) recs[WR.levee] = 1;
+      this.links.set(c, recs);
+    }
+    return recs;
+  }
+
+  /** The stream links tiles asked for with `prepare` still lack. */
+  private readonly lacking = new Map<string, number[]>();
+
+  /**
+   * Builds the streams tile `k` needs, at least one and then until the clock (`performance.now()`)
+   * stands at `until`; true once none is missing. A tile over new land needs a hundred links, tens
+   * of milliseconds: a renderer spreads them over its frames before it asks for the tile.
+   */
+  prepare(k: TileKey, until: number): boolean {
+    const { streams } = this;
+    if (!streams || k.level < STREAM_TUNING.level) return true;
+    const key = tileKeyString(k);
+    let left = this.lacking.get(key);
+    if (!left) {
+      left = streams.cellsNear(k, TILE_WATER.streamReach).filter((c) => !this.links.has(c));
+      if (left.length === 0) return true;
+      // Tiles the camera left before their streams were made.
+      if (this.lacking.size > 64) this.lacking.clear();
+      this.lacking.set(key, left);
+    }
+    do this.linkRecords(streams, left.pop()!);
+    while (left.length > 0 && performance.now() < until);
+    if (left.length > 0) return false;
+    this.lacking.delete(key);
+    return true;
+  }
+
   /** The records that reach tile `k`, one after another. */
   records(k: TileKey): Float32Array {
     const R = this.radius;
@@ -283,17 +330,9 @@ export class TileWater {
         parts.push(src.subarray(i * WATER_RECORD, (i + 1) * WATER_RECORD));
     };
     for (const i of bins.nearCap(cap, TILE_WATER.reach, k)) take(data, i);
-    if (this.streams && k.level >= 5) {
+    if (this.streams && k.level >= STREAM_TUNING.level) {
       for (const c of this.streams.cellsNear(k, TILE_WATER.streamReach)) {
-        let recs = this.links.get(c);
-        if (!recs) {
-          const [from, to] = this.streams.link(c);
-          const out: number[] = [];
-          lineRecords(this.plan.pool, from, to, texelSizeAtLevel(6, R), R, out);
-          recs = Float32Array.from(out);
-          if (recs.length > 0 && this.streams.springs(c)) recs[WR.levee] = 1;
-          this.links.set(c, recs);
-        }
+        const recs = this.linkRecords(this.streams, c);
         for (let i = 0; i < recs.length / WATER_RECORD; i++) take(recs, i);
       }
     }
@@ -314,7 +353,7 @@ export class TileWater {
     const lists: number[][] = Array.from({ length: B * B }, () => []);
     if (n > 0) {
       const R = this.radius;
-      const side = (TILE_TEXELS + 4) / B;
+      const side = TILE_STRIDE / B;
       const centers: Vec3d[] = [];
       let half = 0;
       const corner = new Vec3d();

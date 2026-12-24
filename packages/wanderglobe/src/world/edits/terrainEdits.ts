@@ -322,6 +322,11 @@ export class TerrainEdits {
     return this.residualPages ? e + this.residualPages.sample(dir) : e;
   }
 
+  /** The unedited height `h` at `dir` with the plan's channel in it, before any other edit. */
+  carved(dir: Readonly<Vec3d>, h: number): number {
+    return h <= 0 ? h : this.stack.carve(this.pointSections(dir), dir, h);
+  }
+
   /** The river's level (m) where `apply` was last asked; −Infinity where no channel holds water. */
   get water(): number {
     return this.stack.water;

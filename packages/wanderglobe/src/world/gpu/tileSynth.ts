@@ -2424,6 +2424,11 @@ ${
     this.joinTide();
   }
 
+  /** Builds what tile `k` lacks of the plan's streams until `until`: `TileWater.prepare`. */
+  prepare(k: TileKey, until: number): boolean {
+    return this.water?.prepare(k, until) ?? true;
+  }
+
   /** Gives the global cells the plan's tide. */
   private joinTide(): void {
     if (!this.water || !this.words) return;

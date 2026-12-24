@@ -504,13 +504,43 @@ function listChannels(
   const t0 = new Vec3d();
   const t1 = new Vec3d();
   let chain = -1;
+  // The reaches a stream's link runs on from and into are found by where they meet: its neighbors
+  // by id are whichever links were built before and after it.
+  const run = (id: number) => input.source.run?.(id) ?? null;
+  const upper = new Map<string, number>();
+  const lower = new Map<string, number>();
+  const place = (o: number) => `${data[o]},${data[o + 1]},${data[o + 2]}`;
+  for (const id of list) {
+    const r = run(id);
+    if (!r) continue;
+    const o = id * RIVER_SEGMENT_FIELDS;
+    if (id === r[0]) lower.set(place(o), id);
+    if (id !== r[1] - 1) continue;
+    // Where streams meet, the widest runs on.
+    const w = upper.get(place(o + 3));
+    if (w === undefined || data[w * RIVER_SEGMENT_FIELDS + 7]! < data[o + 7]!)
+      upper.set(place(o + 3), id);
+  }
   list.forEach((id, q) => {
     const o = id * RIVER_SEGMENT_FIELDS;
     const x = id * EXTRA_FIELDS;
     const f = q * CH_FIELDS;
-    const before = id > 0 && hasSection(e, id - 1) && follows(data, id - 1, id);
-    const after = id + 1 < count && hasSection(e, id + 1) && follows(data, id, id + 1);
-    if (!before || list[q - 1] !== id - 1) chain++;
+    const link = run(id);
+    const prior =
+      link?.[0] === id
+        ? (upper.get(place(o)) ?? -1)
+        : id > 0 && hasSection(e, id - 1) && follows(data, id - 1, id)
+          ? id - 1
+          : -1;
+    const next =
+      link && link[1] - 1 === id
+        ? (lower.get(place(o + 3)) ?? -1)
+        : id + 1 < count && hasSection(e, id + 1) && follows(data, id, id + 1)
+          ? id + 1
+          : -1;
+    const before = prior >= 0;
+    const after = next >= 0;
+    if (link?.[0] === id || !before || list[q - 1] !== id - 1) chain++;
     let len2 = 0;
     for (let a = 0; a < 3; a++) {
       v[f + CH.a + a] = data[o + a]!;
@@ -532,19 +562,19 @@ function listChannels(
     v[f + CH.chain] = chain;
     v[f + CH.last] = after ? 0 : 1;
     // The records give a segment's means: its ends take them halfway to the next one's.
-    const ends = (field: number, mean: number, sign: -1 | 1) =>
-      0.5 * (mean + e[x + sign * EXTRA_FIELDS + field]!);
+    const ends = (field: number, mean: number, other: number) =>
+      0.5 * (mean + e[other * EXTRA_FIELDS + field]!);
     const speed = e[x + EX.speed]!;
-    v[f + CH.speed] = before ? ends(EX.speed, speed, -1) : speed;
+    v[f + CH.speed] = before ? ends(EX.speed, speed, prior) : speed;
     v[f + CH.speed + 1] = speed;
-    v[f + CH.speed + 2] = after ? ends(EX.speed, speed, 1) : speed;
+    v[f + CH.speed + 2] = after ? ends(EX.speed, speed, next) : speed;
     const silt = e[x + EX.silt]!;
-    v[f + CH.silt] = before ? ends(EX.silt, silt, -1) : silt;
-    v[f + CH.silt + 1] = after ? ends(EX.silt, silt, 1) : silt;
+    v[f + CH.silt] = before ? ends(EX.silt, silt, prior) : silt;
+    v[f + CH.silt + 1] = after ? ends(EX.silt, silt, next) : silt;
     tangent(id, t0);
     for (const [side, joined, other] of [
-      [CH.ta, before, id - 1],
-      [CH.tb, after, id + 1],
+      [CH.ta, before, prior],
+      [CH.tb, after, next],
     ] as const) {
       if (joined) tangent(other, t1).add(t0);
       else t1.copy(t0);

@@ -17,7 +17,7 @@ import { lakePlaces, oxbowPlaces, poolPlaces } from './places';
 import { WaterPools } from './pools';
 import type { KeepOut } from './poolSites';
 import { SegmentBins } from './segmentBins';
-import { StreamNetwork } from './streams';
+import { STREAM_TUNING, StreamNetwork } from './streams';
 import { TileWater } from './tileWater';
 
 /** Rivers and streams together, by tile. Segment ids are the pool's. */
@@ -39,13 +39,18 @@ export class WaterSource {
   }
 
   /**
-   * Segments within `margin` m of tile `k`, sorted by id: the rivers' and, from level 5 down, the
-   * streams', whose own reach is at most `STREAM_TUNING.reach`.
+   * Segments within `margin` m of tile `k`: the rivers' by id and, from `STREAM_TUNING.level` down,
+   * the streams', whose own reach is at most `STREAM_TUNING.reach`, by cell. A stream's ids tell
+   * when it was asked for, so nothing may depend on their order.
    */
   forTile(k: TileKey, margin: number, _radius?: number): number[] {
     const rivers = this.bins.near(k, margin);
-    if (k.level < 5 || !this.streams) return rivers;
-    return rivers.concat(this.streams.near(k, margin).sort((a, b) => a - b));
+    if (k.level < STREAM_TUNING.level || !this.streams) return rivers;
+    return rivers.concat(this.streams.near(k, margin));
+  }
+
+  run(id: number): readonly [number, number] | null {
+    return this.streams?.run(id) ?? null;
   }
 }
 

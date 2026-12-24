@@ -3270,6 +3270,8 @@ it('renders preview views', async () => {
   scene.builds.budgetMs = 10_000;
   // PAGES=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   scene.terrain.usePages = process.env.PAGES !== '0';
+  // A still waits for every tile: no need to spread the streams over its frames.
+  scene.terrain.streamBudget = Infinity;
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
   // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.

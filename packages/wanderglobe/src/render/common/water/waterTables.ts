@@ -102,6 +102,7 @@ export interface PlannedRivers {
     readonly segments: RiverSegments;
     readonly extra: Float32Array;
     forTile(k: TileKey, margin: number): number[];
+    run?(id: number): readonly [number, number] | null;
   };
   forTile(k: TileKey, margin: number, radius: number): number[];
 }
@@ -288,16 +289,24 @@ export class WaterTables {
     const { source } = this.index;
     const ids =
       k.level < L.streamLevel ? this.index.forTile(k, reach, R) : source.forTile(k, reach);
-    // Whole groups are simplified, whatever part of one the tile meets.
+    // Whole groups are simplified, whatever part of one the tile meets: a stream's is its link.
     const groups = new Set<number>();
-    for (const id of ids) groups.add(Math.floor(id / GROUP));
+    const runs = new Map<number, number>();
+    for (const id of ids) {
+      const r = source.run?.(id);
+      if (r) runs.set(r[0], r[1]);
+      else groups.add(Math.floor(id / GROUP));
+    }
     const limits = { tolerance: L.fineTolerance[i]!, length: L.fineLength };
     const quad = new TileQuad(k, R);
     const found: number[] = [];
-    const total = source.segments.count;
-    for (const g of [...groups].sort((x, y) => x - y)) {
+    const rivers = this.index.segments.count;
+    const parts: [number, number][] = [...groups]
+      .sort((x, y) => x - y)
+      .map((g) => [g * GROUP, Math.min(rivers, (g + 1) * GROUP)]);
+    for (const part of [...parts, ...runs]) {
       found.length = 0;
-      this.chords(g * GROUP, Math.min(total, (g + 1) * GROUP), limits, found);
+      this.chords(part[0], part[1], limits, found);
       for (let o = 0; o < found.length; o += WATER_WORDS) {
         const half = Math.max(found[o + WREC.halfA]!, Math.abs(found[o + WREC.halfB]!));
         const stream = (found[o + WREC.type]! & EX_FLAGS.stream) !== 0;
