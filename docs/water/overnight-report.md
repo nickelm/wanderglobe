@@ -211,7 +211,7 @@ A second world, seed 4, ran the same tools: 22,667 km of rivers with a median wi
 
 More in [budgets.md](budgets.md).
 
-**Tests.** Type check, lint and the production build pass, and so does the CPU suite: 238 files, 2279 tests, with the pinned contract among them unchanged. The GPU suite was still running when this version was committed.
+**Tests.** Type check, lint and the production build pass, and so does the CPU suite: 238 files, 2279 tests, with the pinned contract among them unchanged. The GPU suite passes too, on a software GPU: 57 files, 190 tests.
 
 ## Decisions made
 
