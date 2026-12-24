@@ -140,6 +140,40 @@ describe('settlement generator', () => {
     expect(plan.landmarks.some((l) => l.name.length > 0)).toBe(true);
   });
 
+  it('leaves out the houses a small stream would run through, and moves nothing else', () => {
+    const village = { population: 900, tier: Tier.Village, rivers: [] };
+    const brook = { points: [-900, -260, -40, 30, 60, 90, 900, 240], halfWidth: 1.5 };
+    const dry = planSettlement(input(village), 1983, { radius: RADIUS });
+    const wet = planSettlement(input({ ...village, brooks: [brook] }), 1983, { radius: RADIUS });
+    const inStream = (plan: SettlementPlan) =>
+      plan.buildings.filter((b) => {
+        const c = boxCorners(b.x, b.y, b.angle, b.halfLength, b.halfWidth);
+        const p = brook.points;
+        for (let i = 0; i + 3 < p.length; i += 2)
+          for (let k = 0; k < 4; k++) {
+            const m = (k + 1) % 4;
+            if (
+              segIntersect(
+                p[i]!,
+                p[i + 1]!,
+                p[i + 2]!,
+                p[i + 3]!,
+                c[k * 2]!,
+                c[k * 2 + 1]!,
+                c[m * 2]!,
+                c[m * 2 + 1]!,
+              )
+            )
+              return true;
+          }
+        return false;
+      }).length;
+    expect(inStream(dry)).toBeGreaterThan(0);
+    expect(inStream(wet)).toBe(0);
+    expect(wet.streets).toEqual(dry.streets);
+    expect(wet.buildings.length).toBeGreaterThan(0.8 * dry.buildings.length);
+  });
+
   it('is deterministic and independent of other plans', () => {
     const a = strip(planSettlement(input(), 7, { radius: RADIUS }));
     planSettlement(input({ key: 's2', population: 9000, tier: Tier.Village }), 7, {

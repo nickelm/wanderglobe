@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { Biome } from '../src/world/biomes';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { sectionsAt } from '../src/world/water/channelSection';
 import { beaverDams, DAM_TUNING, moraine, placeDam } from '../src/world/water/dams';
 import { levelAt } from '../src/world/water/falls';
 import { LP, LP_FIELDS } from '../src/world/water/lines';
-import { planWater } from '../src/world/water/plan';
+import { planWater, pushLine } from '../src/world/water/plan';
+import { SegmentPool } from '../src/world/water/pool';
 import { EX_FLAGS } from '../src/world/water/types';
 import { waterInput } from './helpers/waterInput';
 import { column, highestRise, LINE_RADIUS, waterLine } from './helpers/waterLine';
@@ -67,6 +69,34 @@ describe('a dam on a river', () => {
 });
 
 describe('the dams of the wild', () => {
+  it('a beaver dam lifts and lowers the ground beside its step by no more than its height', () => {
+    const slope = 0.02;
+    const height = 1.2;
+    const L = waterLine({
+      length: 900,
+      step: 25,
+      width: 5,
+      depth: 0.4,
+      level: (s) => 200 - slope * s,
+      set: () => ({ left: 0.5, right: 0.5, floor: 16, floorRight: 16, wall: 0.15 }),
+    });
+    const { line } = placeDam(L, 500, height, 'beaver', 2)!;
+    const pool = new SegmentPool(64);
+    pushLine(pool, line, LINE_RADIUS, 0.3, EX_FLAGS.stream);
+    const source = { segments: pool.all, extra: pool.extra, forTile: () => [] };
+    const ids = Array.from({ length: line.length / LP_FIELDS - 1 }, (_, i) => i);
+    const out = { h: 0, water: 0 };
+    for (let s = 440; s <= 560; s += 4)
+      for (let y = -60; y <= 60; y += 4) {
+        const d = new Vec3d(Math.sin((s - 900) / LINE_RADIUS), y / LINE_RADIUS, 1);
+        d.z = Math.cos((s - 900) / LINE_RADIUS);
+        d.normalize();
+        const ground = 200 - slope * s + 0.5 + 0.02 * Math.abs(y);
+        sectionsAt(source, ids, d, ground, LINE_RADIUS, out);
+        if (Math.abs(y) > 24) expect(Math.abs(out.h - ground)).toBeLessThan(height + 0.5);
+      }
+  });
+
   it('beavers build low ones in a row on small streams of their country', () => {
     let built = 0;
     for (let cell = 0; cell < 60; cell++) {

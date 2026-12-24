@@ -210,10 +210,10 @@
     {
       "id": "e2-old-pools",
       "title": "Volcanic ponds: gone from this ground",
-      "at": [51.227, -114.686],
+      "at": [51.932, 114.16],
       "heading": 0,
-      "distance": 420,
-      "height": 170,
+      "distance": 1000,
+      "height": 420,
       "day": 180,
       "hours": 15
     },

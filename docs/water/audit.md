@@ -73,7 +73,7 @@ The drainage network itself is sound: discharge accumulates correctly, surfaces 
 
 No feature of that name exists. The best match is the **kettle ponds** (`LandformKind.Kettle`), and this is a reading of the brief, not a certainty:
 
-- `HARD[Rock.Ash]` is 0.3, the soft end of the kettle's rock gate, so kettles may stand on volcanic tuff in cold mountains. Seed 1983 has kettle fields in its volcanic arc (for example nine within 900 m of 51.227°, −114.686°).
+- `HARD[Rock.Ash]` is 0.3, the soft end of the kettle's rock gate, so kettles may stand on volcanic tuff in cold mountains. Seed 1983 has kettle fields in its volcanic arc (for example thirteen within 2 km of 51.92°, 114.25°).
 - Each pond is a perfect circle of 30 to 100 m radius on 48 m samples: one to four samples per radius.
 - The water level comes from a smoothed height. Where the true ground is lower, the kernel builds a flat-topped cone up to 38 m high to hold the pond; where it is higher, it cuts a 24° funnel up to 85 m deep. Both look like small craters.
 - Every pond has 0.3 m of freeboard and neither inlet nor outlet. The lake shader's 54 m surf band covers most of the surface with rings.
