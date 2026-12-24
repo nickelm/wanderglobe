@@ -210,7 +210,10 @@ export async function trollSet(
 }
 
 /** A mesh without the triangles whose corners are all where `hidden` says. */
-function without(m: MeshData, hidden: (x: number, y: number, z: number) => boolean): MeshData {
+export function without(
+  m: MeshData,
+  hidden: (x: number, y: number, z: number) => boolean,
+): MeshData {
   const gone = Array.from({ length: m.position.length / 3 }, (_, i) =>
     hidden(m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2]),
   );
