@@ -1,13 +1,16 @@
 /**
  * Quaternius's animated wolf (WP-2.127, D-709): the CC0 low-poly wolf of the _Ultimate Animated
- * Animals_ pack (`apps/nornir/assets/models/wolf.glb`, listed in `assets/PROVENANCE.md`, D-698),
- * loaded at run time with three's `GLTFLoader` and driven by an `AnimationMixer` from the wolves'
- * rules, through the same `WolfView` as the blocky stand-in.
+ * Animals_ pack (`apps/nornir/assets/models/wolf.<digest>.glbz`, listed in `assets/PROVENANCE.md`,
+ * D-698), loaded at run time with three's `GLTFLoader` and driven by an `AnimationMixer` from the
+ * wolves' rules, through the same `WolfView` as the blocky stand-in.
  *
  * - **The file.** One skinned mesh of 1,962 triangles on 51 joints, four flat materials (`Main`,
  *   `Nose`, `Main_Light`, `Eyes_Black`), no textures; facing +z, 5.48 m from nose to tail in its
  *   own units. It is scaled to `LENGTH` (1.9 m, a grey wolf's nose to tail's tip, about 0.7 m at
  *   the shoulder beside the 1.8 m figure) and turned so its +z is the page's forward (+x).
+ *   `tools/models/wolf.ts` packs it from the pack's model: the ten clips below, without the
+ *   channels that only repeat the rest pose, gzipped; the loader puts a key at rest in their
+ *   place (`holdRest`).
  * - **The light.** Its materials become the page's flat-shaded Lambert of the same colors, lit by
  *   the page's sun and sky (D-826), one set per wolf so a hit's flash and the fade are its own.
  * - **The clips.** Each frame a base clip from the state and the speed, cross-faded: _Walk_ under
@@ -26,16 +29,22 @@ import {
   LoopOnce,
   Mesh,
   MeshLambertNodeMaterial,
+  QuaternionKeyframeTrack,
   Vector3,
+  VectorKeyframeTrack,
 } from 'three/webgpu';
 import type { AnimationAction, AnimationClip, Material, Object3D } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { unpacked } from '../character/packed';
 import { FADE, LIE, TOPPLE } from './wolfView';
 import type { WolfCue, WolfPose, WolfView } from './wolfView';
 
-/** The file under the site's base (Vite's `publicDir` is `apps/nornir/assets`). */
-export const WOLF_MODEL_PATH = 'models/wolf.glb';
+/**
+ * The file under the site's base (Vite's `publicDir` is `apps/nornir/assets`): a gzipped GLB with
+ * a share of its content's digest in its name, as `tools/models/wolf.preview.ts` writes it.
+ */
+export const WOLF_MODEL_PATH = 'models/wolf.0ec785de64.glbz';
 /** The wolf's length from nose to tail's tip (m). */
 export const LENGTH = 1.9;
 /** The clips the loader expects; a file missing one is refused. */
@@ -66,7 +75,7 @@ export interface WolfModel {
   clips: AnimationClip[];
   scale: number;
   triangles: number;
-  /** The file's size (bytes) and the time it took to fetch and parse (ms). */
+  /** The file's size as fetched (bytes) and the time it took to fetch, unpack and parse (ms). */
   bytes: number;
   loadMs: number;
 }
@@ -76,12 +85,13 @@ export async function loadWolfModel(url: string): Promise<WolfModel> {
   const t0 = performance.now();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`The wolf model did not load: ${res.status} ${url}`);
-  const data = await res.arrayBuffer();
-  const gltf = await new GLTFLoader().parseAsync(data, '');
+  const packed = await res.arrayBuffer();
+  const gltf = await new GLTFLoader().parseAsync(await unpacked(packed), '');
   const names = new Set(gltf.animations.map((c) => c.name));
   const missing = WOLF_CLIPS.filter((c) => !names.has(c));
   if (missing.length) throw new Error(`The wolf model lacks the clips ${missing.join(', ')}`);
   const scene = gltf.scene;
+  holdRest(scene, gltf.animations);
   scene.updateMatrixWorld(true);
   const size = new Box3().setFromObject(scene).getSize(new Vector3());
   let triangles = 0;
@@ -96,9 +106,36 @@ export async function loadWolfModel(url: string): Promise<WolfModel> {
     clips: gltf.animations,
     scale: LENGTH / Math.max(size.z, 1e-3),
     triangles,
-    bytes: data.byteLength,
+    bytes: packed.byteLength,
     loadMs: performance.now() - t0,
   };
+}
+
+/**
+ * Gives each clip a track for every bone that another clip moves: one key at the rest pose, where
+ * the packed file left the channel out. The mixer weighs a bone's value by the clips that have a
+ * track for it, so while the fades of three clips overlap a bone without one would lag behind the
+ * rest of the figure (up to 8 cm, measured); with these it blends as it did with the pack's file.
+ */
+function holdRest(scene: Object3D, clips: readonly AnimationClip[]): void {
+  const moved = new Set(clips.flatMap((c) => c.tracks.map((t) => t.name)));
+  for (const clip of clips) {
+    const has = new Set(clip.tracks.map((t) => t.name));
+    for (const name of moved) {
+      if (has.has(name)) continue;
+      const dot = name.lastIndexOf('.');
+      const bone = scene.getObjectByName(name.slice(0, dot));
+      const what = name.slice(dot + 1);
+      if (!bone || (what !== 'quaternion' && what !== 'position'))
+        throw new Error(`The wolf model has a track ${name} that no rest pose answers`);
+      // At the clip's start, so the clip is as long as it was.
+      clip.tracks.push(
+        what === 'quaternion'
+          ? new QuaternionKeyframeTrack(name, [0], bone.quaternion.toArray())
+          : new VectorKeyframeTrack(name, [0], bone.position.toArray()),
+      );
+    }
+  }
 }
 
 export class GltfWolf implements WolfView {

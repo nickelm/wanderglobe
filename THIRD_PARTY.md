@@ -60,7 +60,7 @@ The assets that the game and the engine ship and that someone else made, or that
 
 ### Ultimate Animated Animals
 
-- **File.** `apps/nornir/assets/models/wolf.glb`
+- **File.** `apps/nornir/assets/models/wolf.0ec785de64.glbz`, packed by `apps/nornir/tools/models/wolf.preview.ts` from the pack's model in `apps/nornir/tools/models/source/wolf.glb`
 - **Author.** Quaternius (https://quaternius.com).
 - **Page.** https://quaternius.com/packs/ultimateanimatedanimals.html
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/
