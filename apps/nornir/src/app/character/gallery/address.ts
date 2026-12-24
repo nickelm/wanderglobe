@@ -12,6 +12,8 @@ export interface GalleryAddress {
   /** Null: as the view would have it. */
   people: string | null;
   frame: FrameChoice | null;
+  /** Shapes along the row (`shapesOf`): `bear`, `bear.black`, `none,bear`; null for no one's. */
+  shape: string | null;
   /** Null, one build, or several side by side, each −1 to 1. */
   builds: number[] | null;
   outfit: string | null;
@@ -42,6 +44,7 @@ export const START: Readonly<GalleryAddress> = {
   view: '',
   people: null,
   frame: null,
+  shape: null,
   builds: null,
   outfit: null,
   weapon: null,
@@ -76,6 +79,7 @@ export function readAddress(search: string): GalleryAddress {
     view: q.get('view') ?? '',
     people: q.get('people') || null,
     frame: FRAME_CHOICES.find((f) => f === frame) ?? null,
+    shape: q.get('shape') || null,
     builds: builds.length ? builds.slice(0, 5) : null,
     outfit: q.get('outfit') || null,
     weapon: q.get('weapon') || null,
@@ -105,6 +109,7 @@ export function writeAddress(a: GalleryAddress): string {
   if (a.view) put('view', a.view);
   if (a.people) put('people', a.people);
   if (a.frame) put('frame', a.frame);
+  if (a.shape) put('shape', a.shape);
   if (a.builds) put('build', a.builds.join(','));
   if (a.outfit) put('outfit', a.outfit);
   if (a.weapon) put('weapon', a.weapon);

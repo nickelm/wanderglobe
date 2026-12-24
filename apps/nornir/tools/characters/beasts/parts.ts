@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import type { Rig } from '../../../src/game/animation';
 import type { TextureSet } from '../../../src/game/character/manifest';
-import { shapeBody, shapeById } from '../../../src/game/character/shapes';
+import { shapeBody, shapeById, SHAPES } from '../../../src/game/character/shapes';
 import type { SkinnedRecord } from '../files';
 import type { NamedMesh } from '../skinGlb';
 import { triangleCount } from '../skinMesh';
@@ -24,6 +24,9 @@ export const BEAST_TEXTURE: TextureSet = {
   colors: { primary: '#5b3a22', secondary: '#9a6f45', metal: '#4a3f33', accent: '#211a18' },
   source: { pack: 'nornir', file: `${FOLDER}/hide.ts` },
 };
+
+/** The frame every shape is made on; its skeleton is common to them. */
+export const BEAST_FRAME = SHAPES[0].frame;
 
 const FILES: Record<string, string> = { body: 'body.ts', head: 'bear.ts' };
 

@@ -14,7 +14,7 @@ import { Growth, unit } from '../troll/strand';
 import type { Patch } from '../troll/strand';
 import { cloud } from '../troll/noise';
 import type { V3 } from '../vec';
-import { beastBody, headSide } from './body';
+import { headSide } from './body';
 import type { BeastBody, Claw } from './body';
 import { lockPaint } from './coat';
 import { hide } from './hide';

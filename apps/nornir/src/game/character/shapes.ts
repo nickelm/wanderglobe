@@ -43,6 +43,13 @@ export interface Shape {
   shows: readonly Slot[];
 }
 
+/** A shape someone is in, and which of its coats it has. */
+export interface FigureShape {
+  id: string;
+  /** The coat's id; the shape's first without one. */
+  fur?: string | undefined;
+}
+
 const bone = (length: number, thickness: number): BoneScale => ({ length, thickness });
 
 /** What a shape leaves in the hands: weapons and shields, and nothing that is worn or slung. */

@@ -50,7 +50,7 @@ function coat(s: Stand, b: BeastBody, head: readonly Form[], skin: MeshData, lev
   const [, ny] = b.neck;
   const [reach, end] = [b.shoulder[0], b.wrist[0]];
   const locks = sow(skin, 0.078, 'bear/coat', (p, n) => {
-    const [x, y, z] = p;
+    const [x, y] = p;
     const lx = Math.abs(x);
     const side = Math.sign(x) || 1;
     if (lx > reach + 0.05) {

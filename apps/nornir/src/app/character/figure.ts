@@ -21,8 +21,9 @@ import { boneMatrix, CharacterAnimator, createDrive, fightRoles } from '../../ga
 import type { ActorDrive, ClipSet } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
-import { peopleById } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
+import { bodyById, gearInShape, inShape, shapeById } from '../../game/character/shapes';
+import type { FigureShape } from '../../game/character/shapes';
 import { emptyEquipment, itemType } from '../../game/items';
 import type { Equipment } from '../../game/items';
 import { clearOfBody, limbsOf, pointsOf } from './abody';
@@ -54,6 +55,8 @@ export interface FigureOptions {
   stagger?: number;
   /** Whose own clips it plays (`CharacterManifest.peopleClips`), where not its people's: a foe's. */
   moves?: string;
+  /** The shape it is in (`shapes.ts`), and the coat it has there; null for its own. */
+  shape?: FigureShape | null;
 }
 
 export type FigureEvent =
@@ -126,18 +129,30 @@ interface Shown {
   built: BuiltCharacter;
 }
 
+/** What is to be drawn: the character as it is, or the shape it is in and what that holds. */
 interface Wish {
   look: Appearance;
   gear: Equipment;
 }
 
+function wishOf(look: Appearance, gear: Equipment, shape: FigureShape | null): Wish {
+  const s = shape && shapeById(shape.id);
+  return s ? { look: inShape(s, shape.fur), gear: gearInShape(s, gear) } : { look, gear };
+}
+
 /**
  * Fetches what a character would be drawn from, where nothing waits for it yet: the creator's,
- * for a choice that is only pointed at.
+ * for a choice that is only pointed at, or the shape of one who may change in the next fight.
  */
-export function fetchAhead(assets: CharacterAssets, look: Appearance, gear: Equipment): void {
+export function fetchAhead(
+  assets: CharacterAssets,
+  own: Appearance,
+  worn: Equipment,
+  shape: FigureShape | null = null,
+): void {
   const { files, wardrobe } = assets;
-  const { mesh, needs } = wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
+  const { look, gear } = wishOf(own, worn, shape);
+  const { mesh, needs } = wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
   for (const key of [...needs, ...assets.clipKeys(mesh.frame, BASE_ROLES, look.people)])
     if (!files.has(key)) void files.want(key, true);
 }
@@ -159,6 +174,7 @@ export class CharacterFigure {
   private frame: BodyFrame;
   private look: Appearance;
   private gear: Equipment;
+  private shape: FigureShape | null;
   private readonly mesh: SkinnedMesh;
   private readonly skeleton: EntitySkeleton;
   private readonly drawn: DrawnCharacter;
@@ -210,8 +226,10 @@ export class CharacterFigure {
   ) {
     this.look = options.appearance;
     this.gear = options.equipment ?? emptyEquipment();
-    this.frame = this.look.body.frame;
-    this.body = this.animate(this.look);
+    this.shape = options.shape ?? null;
+    const { look } = this.wish();
+    this.frame = look.body.frame;
+    this.body = this.animate(look);
     this.drawn = { row: surface.dyes.take(), dissolve: 0, flash: 0, hold: 0 };
     this.skeleton = new EntitySkeleton(this.body.rig.count + HELD_ENTRIES);
     this.mesh = new SkinnedMesh(new BufferGeometry(), surface.material);
@@ -221,7 +239,7 @@ export class CharacterFigure {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.skeleton.bindTo(this.mesh);
     this.object.add(this.mesh);
-    this.measure(this.look);
+    this.measure(look);
     this.arm();
     this.ready = this.renew();
     // Whoever does not wait for it must not find an unhandled rejection.
@@ -306,6 +324,22 @@ export class CharacterFigure {
   setEquipment(e: Equipment): Promise<void> {
     this.gear = e;
     this.arm();
+    return this.renew();
+  }
+
+  /** The shape it is in, or null; `appearance` and `equipment` stay the character's own. */
+  get inShape(): FigureShape | null {
+    return this.shape;
+  }
+
+  /**
+   * Goes into a shape, or out of it with null: another mesh and another size, at one moment and
+   * in one pose, once its files are there (`fetchAhead` before a fight). Of a body on the shape's
+   * own frame and on everyone's clips the animator stays and goes on where it was; another body
+   * gets a new one, as at any change of frame (`animator`).
+   */
+  setShape(shape: FigureShape | null): Promise<void> {
+    this.shape = shape;
     return this.renew();
   }
 
@@ -437,7 +471,7 @@ export class CharacterFigure {
     const keys = this.assets.clipKeys(
       this.frame,
       fightRoles(weaponClass, offHand),
-      this.movesOf(this.look),
+      this.movesOf(this.wish().look),
     );
     for (const end of this.moves.splice(0)) end();
     for (const key of keys)
@@ -447,14 +481,18 @@ export class CharacterFigure {
         });
   }
 
+  private wish(): Wish {
+    return wishOf(this.look, this.gear, this.shape);
+  }
+
   private planOf({ look, gear }: Wish): CharacterPlan {
     const { wardrobe, files } = this.assets;
-    return wardrobe.plan(look, peopleById(look.people)!, gear, files.lacks);
+    return wardrobe.plan(look, bodyById(look.people)!, gear, files.lacks);
   }
 
   private renew(): Promise<void> {
     if (this.gone) return Promise.resolve();
-    const wish: Wish = { look: this.look, gear: this.gear };
+    const wish = this.wish();
     if (!this.busy && this.shown) {
       const plan = this.planOf(wish);
       if (this.shown.key === plan.mesh.key) {
@@ -566,7 +604,7 @@ export class CharacterFigure {
       this.body = this.animate(look);
     } else {
       const { rig, measures } = frame;
-      const people = peopleById(look.people)!;
+      const people = bodyById(look.people)!;
       this.body.setProportions(bodyProportions(rig, look, people, measures));
       this.body.carriage = carriageOf(rig, people);
     }
@@ -582,7 +620,7 @@ export class CharacterFigure {
     // A people with a body mesh of its own says how large its things are and where its sockets
     // lie (`People.held`); on the others both follow the body's shape. There a grip fits the hand,
     // but a small people's sword is no toy.
-    const { held } = peopleById(look.people)!;
+    const { held } = bodyById(look.people)!;
     const own = held.size !== 1;
     const scale = own ? held.size : Math.sqrt(size * hand);
     const hang = (socket: SocketFrame): Hang => {
@@ -616,6 +654,8 @@ export class CharacterFigure {
 
   /** Whose clips it plays, of those with clips of their own. */
   private movesOf(look: Appearance): string {
+    const shape = shapeById(look.people);
+    if (shape) return shape.clips ?? shape.id;
     return this.options.moves ?? look.people;
   }
 
@@ -627,7 +667,7 @@ export class CharacterFigure {
   private animate(look: Appearance): CharacterAnimator {
     const frame = this.assets.frames[this.frame];
     const { rig, measures } = frame;
-    const people = peopleById(look.people)!;
+    const people = bodyById(look.people)!;
     const carriage = carriageOf(rig, people);
     return new CharacterAnimator(this.clipsFor(frame, look), {
       proportions: bodyProportions(rig, look, people, measures),
