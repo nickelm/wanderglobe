@@ -792,14 +792,15 @@ describe('foes: the troll that robs', () => {
     expect(a.foeEvents.some((e) => e.type === 'state' && e.state === 'flee')).toBe(false);
   });
 
-  it('is slow to turn: 3 rad/s, where a människa turns at 8', () => {
+  it('is slow to turn: 2 rad/s, where a människa turns at 8', () => {
     /** Seconds until a rövare in reach faces a player who has stepped behind it. */
     const turn = (people: string) => {
       const a = foesArena();
       a.place(0, 0, 0);
       const [f] = a.spawn('rovare', 0, 12, { count: 1, people }).foes;
-      a.runUntil(10, () => f.state === 'chase' && a.combat.offFacing(f.fighter, a.player) < 0.05);
-      a.run(1);
+      // In reach, its first blow landed: one under way would keep its feet planted.
+      a.runUntil(10, () => hitsOnPlayer(a).length > 0);
+      a.run(DT);
       // Behind its back, as far off as it stood in front.
       const p = a.at(f);
       const q = a.at();
@@ -823,6 +824,93 @@ describe('foes: the troll that robs', () => {
     expect(troll).toBeLessThan(Math.PI / TROLL.turnRate + 0.15);
     expect(human).toBeLessThan(Math.PI / ROVARE.turnRate + 0.15);
     expect(troll).toBeGreaterThan(2 * human);
+  });
+
+  it('strikes one who stands or walks round it on time, and seldom one who keeps at its back', () => {
+    /** How the player moves, 3 m from the troll's middle: `round` one way, `behind` to its back. */
+    type Way = 'stand' | 'walk round' | 'run round' | 'step behind' | 'keep behind';
+    const fights = 6;
+    /** Six fights of 30 s: the share landed of the blows it has time for, and their harm. */
+    const landed = (way: Way, numbers = FOES) => {
+      let blows = 0;
+      let harm = 0;
+      for (let k = 1; k <= fights; k++) {
+        const a = foesArena(testLayout(), { attempt: k, numbers });
+        a.place(0, 0, 0);
+        const [f] = a.spawn('rovare', 0, 12, { count: 1, people: 'troll' }).foes;
+        let side = k % 2 === 0 ? 1 : -1;
+        const move = () => {
+          a.player.health = a.player.spec.health;
+          a.stand();
+          const p = a.at();
+          const q = a.at(f);
+          const [e, n] = [q.x - p.x, q.y - p.y];
+          a.pc.heading = Math.atan2(e, n);
+          const far = Math.hypot(e, n);
+          if (way === 'stand' || far > 4.5) return;
+          if (way === 'step behind' || way === 'keep behind') {
+            // For a second after a blow has landed, or all the time.
+            const since = a.combat.time - f.swingUntil;
+            if (way === 'step behind' && !(since > 0 && since < 1)) return;
+            // Away from the side it turns to.
+            let off = Math.atan2(-e, -n) - f.controller.heading;
+            off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
+            if (Math.abs(off) > 170 * DEG) return;
+            side = off < 0 ? -1 : 1;
+          }
+          const pull = Math.max(-1, Math.min(1, (far - 3) * 1.5));
+          const l = Math.hypot(1, pull);
+          a.pc.input.run = way !== 'walk round';
+          a.pc.input.sidestep = -side / l;
+          a.pc.input.forward = pull / l;
+        };
+        a.runUntil(8, () => f.state === 'chase' && a.apart(f) < 4.2, move);
+        const from = a.combat.time;
+        a.run(30, move);
+        for (const b of hitsOnPlayer(a))
+          if (b.time > from) {
+            blows++;
+            harm += b.amount;
+          }
+      }
+      return {
+        share: blows / ((fights * 30) / TROLL.swing.interval),
+        harm: Math.round(harm / fights),
+      };
+    };
+    // As it was: 3 rad/s, and back round the player to the side it came from.
+    const was = {
+      ...FOES,
+      variants: {
+        ...FOES.variants,
+        'rovare.troll': { ...TROLL, turnRate: 3, slot: { ...TROLL.slot, keeps: false } },
+      },
+    };
+    const ways: Way[] = ['stand', 'walk round', 'run round', 'step behind', 'keep behind'];
+    const table = Object.fromEntries(
+      ways.map((w) => [w, { before: landed(w, was), now: landed(w) }]),
+    );
+    console.table(
+      Object.fromEntries(
+        ways.map((w) => {
+          const { before, now } = table[w];
+          return [
+            w,
+            { before: before.share, harmBefore: before.harm, now: now.share, harmNow: now.harm },
+          ];
+        }),
+      ),
+    );
+    // Who stands loses as much as before; to walk round it, or to stop once behind it, gains
+    // nothing: it has come round before its next blow is due.
+    expect(table.stand.now).toEqual(table.stand.before);
+    expect(table.stand.now.share).toBeCloseTo(1, 1);
+    expect(table['walk round'].now.share).toBeGreaterThan(0.95);
+    expect(table['step behind'].now.share).toBeGreaterThan(0.95);
+    // Before, no way of moving round it was worth anything; now its back is the place to be.
+    for (const w of ways) expect(table[w].before.share, w).toBeGreaterThan(0.95);
+    expect(table['run round'].now.share).toBeLessThan(0.95);
+    expect(table['keep behind'].now.share).toBeLessThan(0.25);
   });
 });
 

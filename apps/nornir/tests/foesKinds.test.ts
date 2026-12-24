@@ -240,7 +240,9 @@ describe('foe numbers: one table', () => {
     ]);
     expect([r.group.min, r.group.usual, r.group.max]).toEqual([1, 2, 3]);
     const t = FOES.variants['rovare.troll'];
-    expect([t.turnRate, t.flee.below, t.group.usual]).toEqual([3, 0, 1]);
+    expect([t.turnRate, t.slot.keeps, t.flee.below, t.group.usual]).toEqual([2, true, 0, 1]);
+    // The others go to their places round the target; the troll alone turns where it stands.
+    expect(rows.filter(([, n]) => n.slot.keeps).map(([id]) => id)).toEqual(['rovare.troll']);
     const more = (id: 'rovare.dvarg' | 'rovare.alv' | 'rovare.vatte') => {
       const n: FoeNumbers = FOES.variants[id];
       const { group, flee } = n;

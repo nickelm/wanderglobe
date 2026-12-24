@@ -37,14 +37,16 @@
  * **The kinds.** The rövare is the base machine as it is, on the bodies of all five peoples, told
  * apart by their rows alone: the människa in twos and threes; the dvärg in mail, long to fell and
  * never fleeing; the alv fast, light and soon in flight and back; the vätte weak, four or five to
- * a band and all round its target; and the troll alone, never fleeing and slow to turn (3 rad/s:
- * it begins no blow at a player who steps behind it until it has come round, but it keeps up with
- * one who circles it). A group is of one people. What another kind adds is an overlay
- * (`FoeOverlay`), registered in `overlays.ts`: hooks before each step, at a sighting, at a blow,
- * at the flight and at every change of state, over the methods of `Foes` marked as the
- * overlays'. The bärsärk bites its shield, rages and is spent (`berserk.ts`); the draug lies
- * dormant in its ruin, rises, and walks by night (`draug.ts`); the bjära roams, flees, watches
- * and bites when cornered (`bjara.ts`).
+ * a band and all round its target; and the troll alone, never fleeing and slow to turn (2 rad/s).
+ * The others run to their places round a target that moves; a lone troll turns where it stands
+ * (`slot.keeps`), and begins no blow until it has come round. One who stands or walks round it
+ * takes every blow, one who runs round it one way nearly every one, for they meet again on its
+ * other side; one who runs so as to stay at its back is seldom struck. A group is of one people.
+ * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
+ * each step, at a sighting, at a blow, at the flight and at every change of state, over the
+ * methods of `Foes` marked as the overlays'. The bärsärk bites its shield, rages and is spent
+ * (`berserk.ts`); the draug lies dormant in its ruin, rises, and walks by night (`draug.ts`); the
+ * bjära roams, flees, watches and bites when cornered (`bjara.ts`).
  *
  * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
  * 1/60 s, and hands them the combat events it drains (`observe`); it reads each foe's pose
@@ -722,7 +724,10 @@ export class Foes {
       engaged++;
     }
     const spacing = Math.min(n.slot.spacing, (2 * Math.PI) / Math.max(1, engaged));
-    const a = f.group.slotBase + (k - (engaged - 1) / 2) * spacing;
+    // Alone, one whose row says so has its place where it stands: it turns after a target that
+    // goes round it, and does not run round with it.
+    const stays = n.slot.keeps === true && engaged === 1 && dist > 0.1;
+    const a = stays ? Math.atan2(-e, -nn) : f.group.slotBase + (k - (engaged - 1) / 2) * spacing;
     const ring =
       t.spec.radius + f.fighter.spec.radius + Math.max(0.1, n.swing.reach - n.slot.inside);
     const se = e + Math.sin(a) * ring;

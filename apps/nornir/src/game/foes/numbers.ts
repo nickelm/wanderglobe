@@ -88,9 +88,11 @@ export interface FoeNumbers {
   /**
    * Closing in: within `near` m a foe leaves the straight line for its slot, `inside` m short of
    * its reach between the bodies' surfaces, the group's slots `spacing` rad apart round the
-   * target from the side it came from; it holds within `hold` m of the slot.
+   * target from the side it came from; it holds within `hold` m of the slot. With `keeps`, one
+   * that fights alone has its slot wherever it stands: it turns to a target that goes round it
+   * (at `turnRate`), and does not run round it back to the side it came from.
    */
-  slot: { near: number; inside: number; spacing: number; hold: number };
+  slot: { near: number; inside: number; spacing: number; hold: number; keeps?: boolean };
   /**
    * Fleeing: under `below` of its health (0: never) it runs `far` m past its home, away from its
    * target, and comes back after `for` s if its group still fights.
@@ -140,6 +142,9 @@ const TWO_LEGGED: FoeNumbers = {
   gone: 3,
   gear: { weapon: 'oneHanded', offHand: 'none', weight: 'leather', wear: 0.4 },
 };
+
+/** The slots of a row whose lone fighter turns where it stands. */
+const STAYS: FoeNumbers['slot'] = { ...TWO_LEGGED.slot, keeps: true };
 
 /** The rows there are: a kind's id, or the kind's and a people's that is not its usual one. */
 export type FoeVariant =
@@ -215,7 +220,9 @@ export const FOES = {
     },
     /**
      * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. Its speeds are the människa's by
-     * the troll's gait (0.8); it is slow to turn and never flees.
+     * the troll's gait (0.8); it never flees. It is slow to turn, slower than a player who runs
+     * goes round it (2 rad/s at 4.5 m, 3 at 3 m), and alone it turns where it stands: its back is
+     * the place to be, for one who keeps running to stay there.
      */
     'rovare.troll': {
       ...TWO_LEGGED,
@@ -224,7 +231,8 @@ export const FOES = {
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
       speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
       accel: 6,
-      turnRate: 3,
+      turnRate: 2,
+      slot: STAYS,
       body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
       flee: { below: 0, for: 0, far: 0 },
       gear: { weapon: 'twoHanded', type: 'maul', offHand: 'none', weight: 'leather', wear: 0.6 },

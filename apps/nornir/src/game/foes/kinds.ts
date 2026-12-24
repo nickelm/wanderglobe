@@ -190,7 +190,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'troll',
-        text: 'A troll never runs, but it is slow to turn: step behind it, and it has to find you.',
+        text: 'A troll never flees, but it is slow to turn: run to stay at its back, and it seldom strikes you.',
       },
     ],
   },
