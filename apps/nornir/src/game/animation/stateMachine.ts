@@ -408,6 +408,13 @@ export const WHILE_WALKING: ReadonlySet<Doing> = new Set<Doing>([
 const GOES_ON: ReadonlySet<Doing | null> = new Set<Doing | null>(['talk1', 'talk2', 'dance']);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
 
+/** Where a clip lands its blow, lets the spell go or changes the weapon's place (s). */
+function markerOf(action: 'attack' | 'castRelease' | 'draw' | 'sheathe', clip: AnimClip): number {
+  const { impact, release } = clip.markers;
+  const at = action === 'attack' ? (impact ?? release) : (release ?? impact);
+  return at ?? clip.duration * ANIMATOR_TUNING.impactAt;
+}
+
 /** What a ready stance is looked up by: the set, or what is on the left arm. */
 type Stand = AnimSet | 'shield' | 'focus';
 
@@ -443,6 +450,30 @@ function seatOf(rig: Rig, clip: AnimClip): number {
   forwardKinematics(rig, pose, createProportions(rig), model);
   return Math.max(0, model.t[rig.role.pelvis * 3 + 1] - ANIMATOR_TUNING.seatFlesh);
 }
+
+/** What another animator goes on with (`takeOver`): all that eases. */
+const SPRINGS = [
+  'vForward',
+  'vRight',
+  'vTurn',
+  'hips',
+  'ready',
+  'whole',
+  'grounded',
+  'dip',
+  'lie',
+  'aimed',
+  'slopeX',
+  'slopeZ',
+  'afloat',
+  'reclined',
+  'knockForward',
+  'knockLeft',
+  'exertion',
+  'carried',
+  'armsCarried',
+  'seated',
+] as const;
 
 function legBones(rig: Rig): number[] {
   const on = new Set<number>();
@@ -555,6 +586,7 @@ export class CharacterAnimator {
   private lastReversed = false;
 
   private actionClip: AnimClip | null = null;
+  private actionRole: ClipRole | null = null;
   private actionTime = 0;
   /** Seconds since the action began, and how its clip follows them. */
   private actionAge = 0;
@@ -693,6 +725,80 @@ export class CharacterAnimator {
     this.feet.reset();
   }
 
+  /**
+   * Goes on where another animator is, for a character that takes a body of another frame or with
+   * clips of its own in the middle of what it does (`CharacterFigure.setShape`): its step, its
+   * stance and the action under way, a blow above all, whose impact falls when it would have
+   * fallen. The pose is the new clips' at once, for it is another body's; a flinch does not come
+   * along, nor where the feet stood.
+   */
+  takeOver(from: CharacterAnimator): void {
+    const { state, clips } = this;
+    Object.assign(state, from.state);
+    for (const k of SPRINGS) this[k].copy(from[k]);
+    this.locomotion.phase = from.locomotion.phase;
+    this.locomotion.idleTime = from.locomotion.idleTime;
+    Object.assign(this.motion, from.motion);
+    this.weaponInHand = from.weaponInHand;
+    this.held = from.held;
+    this.other = from.other;
+    this.posture = from.posture;
+    this.blocking = from.blocking;
+    this.stunned = from.stunned;
+    this.drifts = from.drifts;
+    this.astern = from.astern;
+    this.baseRole = from.baseRole;
+    this.baseClip = from.baseRole && clips.get(from.baseRole);
+    this.baseTime = from.baseTime;
+    this.swimTime = from.swimTime;
+    this.swimShare = from.swimShare;
+    this.airTime = from.airTime;
+    this.fastest = from.fastest;
+    this.slideTime = from.slideTime;
+    this.slideSince = from.slideSince;
+    this.readyTime = from.readyTime;
+    this.breathPhase = from.breathPhase;
+    this.updates = from.updates;
+    this.setDetail(from.detail, from.divisor);
+    this.dice = from.dice;
+    this.lastBlow = from.lastBlow;
+    state.flinches = 0;
+
+    const clip = from.actionRole && clips.get(from.actionRole);
+    if (!clip || !from.actionClip) {
+      if (state.action !== 'none') this.stopAction();
+      return;
+    }
+    const { action } = state;
+    this.actionClip = clip;
+    this.actionRole = from.actionRole;
+    this.actionName = from.actionName;
+    this.actionAge = from.actionAge;
+    this.windup = from.windup;
+    this.holding = from.holding;
+    this.marked = from.marked;
+    this.nextIn = from.nextIn;
+    this.nextVariant = from.nextVariant;
+    this.marker = from.marker;
+    this.startAt = from.startAt;
+    this.lead = from.lead;
+    if (action === 'attack') this.strikes = clip.markers.strikes ?? 'right';
+    if (
+      from.marker > 0 &&
+      (action === 'attack' || action === 'castRelease' || action === 'draw' || action === 'sheathe')
+    ) {
+      // As far on the way to the other clip's marker, and at it at the same moment.
+      const k = markerOf(action, clip) / from.marker;
+      this.marker *= k;
+      this.startAt *= k;
+      this.lead *= k;
+    }
+    this.actionTime =
+      this.actionAge < this.windup
+        ? this.startAt + this.actionAge * this.lead
+        : this.marker + (this.actionAge - this.windup);
+  }
+
   /** After a teleport: nothing of the last pose is carried over, and no seat came along. */
   snap(): void {
     if (SITS[this.state.base]) this.go('locomotion', null);
@@ -750,12 +856,14 @@ export class CharacterAnimator {
     return true;
   }
 
-  private act(to: ActionState, clip: AnimClip | null, name: Doing | null = null): boolean {
+  private act(to: ActionState, role: ClipRole, name: Doing | null = null): boolean {
     const from = this.state.action;
+    const clip = this.clips.get(role);
     if (!ACTS[this.state.base] || !clip) return false;
     if (!ACTION_TRANSITIONS[from].includes(to)) return false;
     this.state.action = to;
     this.actionClip = clip;
+    this.actionRole = role;
     this.actionName = name;
     this.holding = to === 'life' && clip.markers.hold !== undefined;
     this.actionAge = this.actionTime = this.startAt = 0;
@@ -771,6 +879,7 @@ export class CharacterAnimator {
     if (this.state.action === 'none') return;
     this.state.action = 'none';
     this.actionClip = null;
+    this.actionRole = null;
     this.actionName = null;
     this.nextIn = -1;
     this.inertia.request(ANIMATOR_TUNING.actionOut);
@@ -784,10 +893,9 @@ export class CharacterAnimator {
   }
 
   private raise(): boolean {
-    const { clips } = this;
     const own = this.guard();
-    const clip = own === null ? null : clips.get(`block.${own}`);
-    return this.act('block', clip ?? clips.get(`block.${this.hand()}`));
+    const role = own === null ? null : (`block.${own}` as const);
+    return this.act('block', role && this.clips.get(role) ? role : `block.${this.hand()}`);
   }
 
   /** The clip of the blow under way, null where there is none. */
@@ -816,15 +924,12 @@ export class CharacterAnimator {
     return this.held === 'oneHanded' || this.held === 'unarmed' ? this.other : null;
   }
 
-  private cast(phase: CastPhase): AnimClip | null {
-    const { clips } = this;
+  private cast(phase: CastPhase): ClipRole {
     const held = this.hand();
     const guard = this.guard();
-    if (guard === 'dual') return clips.get(`cast.dual.${phase}`);
-    if (guard === 'shield' || held === 'twoHanded') return clips.get(`cast.blade.${phase}`);
-    return clips.get(
-      held === 'staff' || held === 'bow' ? `cast.${held}.${phase}` : `cast.${phase}`,
-    );
+    if (guard === 'dual') return `cast.dual.${phase}`;
+    if (guard === 'shield' || held === 'twoHanded') return `cast.blade.${phase}`;
+    return held === 'staff' || held === 'bow' ? `cast.${held}.${phase}` : `cast.${phase}`;
   }
 
   /**
@@ -909,14 +1014,13 @@ export class CharacterAnimator {
   private strike(drive: ActorDrive, variant: AttackVariant | 0, windup: number): void {
     const set = setOf(drive.weaponClass, drive.offHand);
     const v = variant === 0 ? this.nextBlow(set) : variant;
-    const clip = this.clips.get(`attack.${set}.${v}`);
+    const role = `attack.${set}.${v}` as const;
+    const clip = this.clips.get(role);
     this.rouse();
-    if (!this.act('attack', clip) || !clip) return;
+    if (!this.act('attack', role) || !clip) return;
     this.lastBlow = v;
-    const m = clip.markers;
-    this.strikes = m.strikes ?? 'right';
-    const at = m.impact ?? m.release ?? clip.duration * ANIMATOR_TUNING.impactAt;
-    this.aimAt(clip, at, windup);
+    this.strikes = clip.markers.strikes ?? 'right';
+    this.aimAt(clip, markerOf('attack', clip), windup);
     if (this.windup === 0) this.mark('attack', drive);
   }
 
@@ -976,15 +1080,15 @@ export class CharacterAnimator {
         break;
       case 'castRelease': {
         this.haste(drive);
-        const clip = this.cast('release');
+        const role = this.cast('release');
+        const clip = clips.get(role);
         this.rouse();
-        if (!this.act('castRelease', clip) || !clip) {
+        if (!this.act('castRelease', role) || !clip) {
           if (this.state.action === 'castStart' || this.state.action === 'castLoop')
             this.stopAction();
           break;
         }
-        const m = clip.markers;
-        const at = m.release ?? m.impact ?? clip.duration * T.impactAt;
+        const at = markerOf('castRelease', clip);
         this.aimAt(clip, at, Math.min(at, T.releaseLead));
         break;
       }
@@ -1018,24 +1122,25 @@ export class CharacterAnimator {
         break;
       case 'draw':
       case 'sheathe': {
-        const clip = clips.get(`${e.type}.${setOf(drive.weaponClass, drive.offHand)}`);
-        if (this.act(e.type, clip) && clip) {
-          const at = clip.markers.release ?? clip.duration * T.impactAt;
+        const role = `${e.type}.${setOf(drive.weaponClass, drive.offHand)}` as const;
+        const clip = clips.get(role);
+        if (this.act(e.type, role) && clip) {
+          const at = markerOf(e.type, clip);
           this.aimAt(clip, at, at);
         }
         break;
       }
       case 'emote':
-        this.act('emote', clips.get(`emote.${e.emote}`), e.emote);
+        this.act('emote', `emote.${e.emote}`, e.emote);
         break;
       case 'life':
-        if (e.on) this.act('life', clips.get(`life.${e.action}`), e.action);
+        if (e.on) this.act('life', `life.${e.action}`, e.action);
         else if (this.state.action === 'life' && this.actionName === e.action) this.leave();
         break;
       case 'frenzy':
         this.rouse();
         this.haste(drive);
-        this.act('frenzy', clips.get(`frenzy.${e.phase}`), e.phase);
+        this.act('frenzy', `frenzy.${e.phase}`, e.phase);
         break;
     }
   }

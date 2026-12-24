@@ -6,11 +6,12 @@ import type { CharacterAssets } from '../../src/app/character/assets';
 import { bodyProportions, carriageOf } from '../../src/app/character/carriage';
 import { CharacterAnimator, createDrive, GAITS, measureFootSlide } from '../../src/game/animation';
 import type { AnimSet, AttackVariant, GroundProbe } from '../../src/game/animation';
-import { defaultAppearance } from '../../src/game/character/appearance';
 import { CHARACTER_TUNING, uphillShare } from '../../src/game/character/movement';
-import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
-import { clipsInShape, shapeBody, shapeById, SHAPES } from '../../src/game/character/shapes';
-import type { BodyFrame, People } from '../../src/game/character/peoples';
+import { BODY_FRAMES } from '../../src/game/character/peoples';
+import type { BodyFrame } from '../../src/game/character/peoples';
+import { clipsInShape, shapeById } from '../../src/game/character/shapes';
+import { BODIES } from './checksBodies';
+import type { CheckedBody } from './checksBodies';
 
 export interface ClipSlide {
   clip: string;
@@ -74,16 +75,15 @@ function plane(grade: number, toX: number, toZ: number): GroundProbe {
   };
 }
 
-/** One people at a speed (m/s, forward and right) on a plane, watched from the first second on. */
+/** One body at a speed (m/s, forward and right) on a plane, watched from the first second on. */
 function strides(
   assets: CharacterAssets,
-  people: People,
+  { people, looks: a, bearer }: CheckedBody,
   forward: number,
   right: number,
   seconds: number,
   [grade, toX, toZ]: readonly [number, number, number] = [0, 0, 1],
 ): Pick<SlopeSlide, 'speed' | 'steps' | 'mean' | 'worst' | 'sunk'> {
-  const a = defaultAppearance(people, assets.available);
   const { rig, clips: plain, own, measures } = assets.frames[a.body.frame];
   const clips = own[people.id] ?? plain;
   const proportions = bodyProportions(rig, a, people, measures);
@@ -91,8 +91,8 @@ function strides(
   const animator = new CharacterAnimator(clips, { proportions, carriage });
   const drive = createDrive();
   drive.probe = plane(grade, toX, toZ);
-  drive.velocity.forward = forward * people.gait.speed;
-  drive.velocity.right = right * people.gait.speed;
+  drive.velocity.forward = forward * bearer.people.gait.speed;
+  drive.velocity.right = right * bearer.people.gait.speed;
   const across = Math.hypot(1, grade);
   const last = { L: [0, 0], R: [0, 0] };
   const low = { L: 0, R: 0 };
@@ -139,16 +139,16 @@ function strides(
   };
 }
 
-/** Who is looked at: every people, and the shapes, which move on the same clips (`shapes.ts`). */
-export const BODIES: readonly People[] = [...PEOPLES, ...SHAPES.map(shapeBody)];
+/** One body's slide at each of the game's paces. */
+export function moveSlidesOf(assets: CharacterAssets, body: CheckedBody, seconds = 4): MoveSlide[] {
+  return MOVES.map(([move, forward, right]): MoveSlide => {
+    const { sunk: _, ...slide } = strides(assets, body, forward, right, seconds);
+    return { people: body.id, move, ...slide };
+  });
+}
 
 export function moveSlides(assets: CharacterAssets, seconds = 4): MoveSlide[] {
-  return BODIES.flatMap((people) =>
-    MOVES.map(([move, forward, right]): MoveSlide => {
-      const { sunk: _, ...slide } = strides(assets, people, forward, right, seconds);
-      return { people: people.id, move, ...slide };
-    }),
-  );
+  return BODIES.flatMap((body) => moveSlidesOf(assets, body, seconds));
 }
 
 export interface SlopeSlide extends MoveSlide {
@@ -178,10 +178,10 @@ export function slopeSlides(
   assets: CharacterAssets,
   degrees: readonly number[] = [30, 40],
   seconds = 4,
-  peoples: readonly People[] = BODIES,
+  peoples: readonly CheckedBody[] = BODIES,
 ): SlopeSlide[] {
   return degrees.flatMap((slope) =>
-    peoples.flatMap((people) =>
+    peoples.flatMap((body) =>
       SLOPE_MOVES.map(([move, gait, forward, right, toX, toZ]): SlopeSlide => {
         const grade = Math.tan(slope * DEG);
         // The grade along the way: the body's right is the model's −x.
@@ -189,10 +189,10 @@ export function slopeSlides(
         const speed = gait === 'run' ? run * uphillShare(climbs) : walk;
         const on = [grade, toX, toZ] as const;
         return {
-          people: people.id,
+          people: body.id,
           move,
           slope,
-          ...strides(assets, people, forward * speed, right * speed, seconds, on),
+          ...strides(assets, body, forward * speed, right * speed, seconds, on),
         };
       }),
     ),
@@ -224,11 +224,11 @@ const BLOW = 3;
  */
 export function blowSlides(
   assets: CharacterAssets,
-  peoples: readonly People[] = BODIES,
+  peoples: readonly CheckedBody[] = BODIES,
   sets: readonly Exclude<AnimSet, 'unarmed'>[] = ['twoHanded', 'staff', 'dual'],
 ): BlowSlide[] {
-  return peoples.flatMap((people) => {
-    const a = defaultAppearance(people, assets.available);
+  return peoples.flatMap((body) => {
+    const { people, looks: a } = body;
     const { rig, clips: plain, own, measures } = assets.frames[a.body.frame];
     const shape = shapeById(people.id);
     const proportions = bodyProportions(rig, a, people, measures);
@@ -246,7 +246,7 @@ export function blowSlides(
         for (let t = 0; t < 1; t += DT) animator.update(drive, DT);
         drive.events.push({ type: 'attack', windup: 0.35, variant: blow });
         const out: BlowSlide = {
-          people: people.id,
+          people: body.id,
           weapon,
           blow,
           clip: '',

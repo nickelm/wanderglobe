@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PEOPLES, peopleById } from '../src/game/character/peoples';
+import { clampAppearance, defaultAppearance } from '../src/game/character/appearance';
 import {
   bodyById,
+  capsuleInShape,
+  eyesInShape,
   gearInShape,
   inShape,
   shapeBody,
@@ -25,16 +28,45 @@ describe('the shapes', () => {
     expect(bodyById('nobody')).toBeFalsy();
   });
 
-  it('stand over a man and have their eyes under their crowns', () => {
+  it('have their eyes under their crowns, and no height of their own', () => {
     const bear = shapeById('bear')!;
     expect(bear.name).toBe('björnhamn');
-    expect(bear.height).toBeGreaterThanOrEqual(2.2);
-    expect(bear.height).toBeLessThanOrEqual(2.4);
+    expect('height' in bear).toBe(false);
     for (const s of SHAPES) {
-      expect(s.eyeHeight).toBeGreaterThan(0.7 * s.height);
-      expect(s.eyeHeight).toBeLessThan(s.height);
+      expect(s.eyeHeight).toBeGreaterThan(0.7 * s.made);
+      expect(s.eyeHeight).toBeLessThan(s.made);
       expect(s.capsule.height).toBeGreaterThanOrEqual(s.eyeHeight);
     }
+  });
+
+  it('stand as tall as whoever takes them, with that one’s build, from a vätte to a troll', () => {
+    const bear = shapeById('bear')!;
+    const { made, capsule } = bear;
+    let least = Infinity;
+    let most = 0;
+    for (const p of PEOPLES)
+      for (const height of [p.height.min, p.height.mean, p.height.max]) {
+        const plain = defaultAppearance(p);
+        const bearer = { ...plain, height, proportions: { ...plain.proportions, build: 0.6 } };
+        const a = inShape(bear, 'black', bearer);
+        expect(a.people).toBe('bear');
+        expect(a.height).toBe(height);
+        expect(a.proportions).toEqual(bearer.proportions);
+        // The body it is in takes that height and that build as they are.
+        const body = bodyById(a.people)!;
+        expect(clampAppearance(a, body)).toMatchObject({ height, proportions: a.proportions });
+        // Its girth and its eyes go with it: a bear's proportions at every size.
+        const size = height / made;
+        const c = capsuleInShape(bear, height);
+        expect(c.height).toBeCloseTo(height, 9);
+        expect(c.radius).toBeCloseTo(capsule.radius * size, 9);
+        expect(eyesInShape(bear, height)).toBeCloseTo(bear.eyeHeight * size, 9);
+        least = Math.min(least, height);
+        most = Math.max(most, height);
+      }
+    expect([least, most]).toEqual([0.95, 3.2]);
+    // With nobody in it, it is the beast as its meshes were made.
+    expect(inShape(bear).height).toBe(made);
   });
 
   it('take the coat that is asked for, and their first for one they do not have', () => {

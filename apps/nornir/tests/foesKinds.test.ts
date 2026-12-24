@@ -11,7 +11,7 @@ import { rng } from '@nickelm/wanderglobe/core';
 import { bodyCapsule, faceOf, NONE, validateAppearance } from '../src/game/character/appearance';
 import { CHARACTER_TUNING } from '../src/game/character/controller';
 import { DEFAULT_PEOPLE, peopleById, PEOPLES } from '../src/game/character/peoples';
-import { COMBAT } from '../src/game/combat';
+import { COMBAT, SHAPE_RULE } from '../src/game/combat';
 import {
   FOE_KIND_IDS,
   FOE_KINDS,
@@ -40,6 +40,7 @@ import {
 import type { Part } from '../src/game/items';
 import { PROVING_DOZEN, PROVING_LAYOUT, provingFoeCount } from '../src/game/proving';
 import { WOLVES } from '../src/game/wolves';
+import { foesArena, testLayout } from './foesArena';
 
 const SEED = 1983;
 const DEG = Math.PI / 180;
@@ -230,6 +231,10 @@ describe('foe numbers: one table', () => {
       'rovare.vatte': [40, 5, 7, 1.8, 0.45, 1.4, 120, 7.1],
       'rovare.troll': [280, 30, 38, 3, 0.8, 2.6, 120, 6],
       barsark: [215, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
+      'barsark.dvarg': [350, 21, 25, 2.8, 0.7, 1.7, 120, 6],
+      'barsark.alv': [185, 11, 14, 1.6, 0.4, 2.2, 120, 8.6],
+      'barsark.vatte': [80, 6, 8, 1.8, 0.45, 1.4, 120, 7.1],
+      'barsark.troll': [380, 32, 41, 3, 0.8, 2.6, 120, 6],
       draug: [260, 34, 42, 3.4, 1, 2.4, 150, 3.2],
       bjara: [18, 3, 5, 1.5, 0.4, 0.6, 120, 7.5],
     });
@@ -242,7 +247,27 @@ describe('foe numbers: one table', () => {
     const t = FOES.variants['rovare.troll'];
     expect([t.turnRate, t.slot.keeps, t.flee.below, t.group.usual]).toEqual([2, true, 0, 1]);
     // The others go to their places round the target; the troll alone turns where it stands.
-    expect(rows.filter(([, n]) => n.slot.keeps).map(([id]) => id)).toEqual(['rovare.troll']);
+    expect(rows.filter(([, n]) => n.slot.keeps).map(([id]) => id)).toEqual([
+      'rovare.troll',
+      'barsark.troll',
+    ]);
+    // A bärsärk is to its people's rövare what the människa is to hers: as it moves, sees, reaches
+    // and strikes, it is of its people, with more health and a point or two more to a blow.
+    for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
+      const n: FoeNumbers = FOES.variants[`barsark${p}`];
+      const robber: FoeNumbers = FOES.variants[`rovare${p}`];
+      for (const k of ['speed', 'accel', 'turnRate', 'body', 'aggro', 'flee', 'slot'] as const)
+        expect(n[k], `${p} ${k}`).toEqual(robber[k]);
+      for (const k of ['interval', 'windup', 'arc', 'reach'] as const)
+        expect(n.swing[k], `${p} ${k}`).toBe(robber.swing[k]);
+      for (const i of [0, 1]) {
+        expect(n.swing.damage[i]).toBeGreaterThan(robber.swing.damage[i]);
+        expect(n.swing.damage[i]).toBeLessThanOrEqual(robber.swing.damage[i] + 3);
+      }
+      const more = n.health / robber.health;
+      if (p === '.troll') expect(more).toBeCloseTo(1.36, 2);
+      else expect(Math.abs(more - 215 / 110)).toBeLessThan(0.05);
+    }
     const more = (id: 'rovare.dvarg' | 'rovare.alv' | 'rovare.vatte') => {
       const n: FoeNumbers = FOES.variants[id];
       const { group, flee } = n;
@@ -268,13 +293,12 @@ describe('foe numbers: one table', () => {
       after: 10,
       rouse: 1.6,
       guard: 0.5,
-      for: 12,
+      turn: 0.7,
+      shape: SHAPE_RULE,
       speed: 1.25,
       haste: 1.5,
-      dealt: 1.35,
       taken: 1.5,
       spent: { for: 6, speed: 0.6, haste: 0.75, taken: 1.5 },
-      every: 30,
     });
     expect(FOES.draug).toEqual({ wake: 8, rise: 1.5, dayLeash: 25, dissolve: 1.8 });
     expect(FOES.bjara).toEqual({
@@ -365,6 +389,28 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       expect(a.proportions.build).toBe(0.8);
       expect(['#77736d', '#b9b5ad']).toContain(a.hair.color);
     }
+  });
+
+  it('draws a bärsärk’s people from its seed where nobody says which, a rövare’s never', () => {
+    const peoples = foeKind('barsark').peoples!;
+    const drawn = (kind: 'barsark' | 'rovare', seed: number) => {
+      const a = foesArena(testLayout(), { seed });
+      return Array.from({ length: 8 }, () => a.spawn(kind, 0, 60).people!.id);
+    };
+    const count = new Map<string, number>();
+    for (let seed = 1; seed <= 50; seed++) {
+      const those = drawn('barsark', seed);
+      expect(drawn('barsark', seed)).toEqual(those);
+      expect(new Set(drawn('rovare', seed))).toEqual(new Set(['human']));
+      for (const id of those) count.set(id, (count.get(id) ?? 0) + 1);
+    }
+    // Four hundred draws, of any people alike.
+    expect([...count.keys()].sort()).toEqual([...peoples].sort());
+    for (const [id, n] of count) expect(n, id).toBeGreaterThan(50);
+    // One that is asked for is what was asked for, and its group is of the one people.
+    const a = foesArena();
+    const g = a.spawn('barsark', 0, 60, { people: 'vatte', count: 3 });
+    expect(g.foes.map((f) => f.people!.id)).toEqual(['vatte', 'vatte', 'vatte']);
   });
 
   it('makes every vätte that fights old at first sight: gray, bearded, hard-faced, heavy', () => {
@@ -486,6 +532,10 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       'rovare.vatte': ['oneHanded', 'none', 'leather'],
       'rovare.troll': ['twoHanded', 'none', 'leather'],
       barsark: ['oneHanded', 'oneHanded', 'leather'],
+      'barsark.dvarg': ['oneHanded', 'oneHanded', 'leather'],
+      'barsark.alv': ['oneHanded', 'oneHanded', 'leather'],
+      'barsark.vatte': ['oneHanded', 'oneHanded', 'leather'],
+      'barsark.troll': ['oneHanded', 'oneHanded', 'leather'],
       draug: ['twoHanded', 'none', 'cloth'],
     };
     for (const k of humanoid)
@@ -527,47 +577,58 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(foeGear(foeKind('draug'), peopleById('human')!)!.wear).toBe(1);
   });
 
-  it('gives the bärsärk two weapons, axes for the most part, a hide cloak and a bare head', () => {
-    const human = peopleById('human')!;
-    const count = new Map<string, number>();
-    const N = 600;
-    for (let k = 0; k < N; k++) {
-      const { items } = foeOutfit(
-        foeKind('barsark'),
-        human,
-        stream(`pair/${k}`),
-        k,
-        shipped,
-        names,
-      );
-      for (const slot of ['mainHand', 'offHand'] as const) {
-        const { type, weaponClass } = items[slot]!;
-        expect(weaponClass).toBe('oneHanded');
-        const key = `${slot} ${type}`;
-        count.set(key, (count.get(key) ?? 0) + 1);
+  it.each(PEOPLES.map((p) => p.id))(
+    'gives a bärsärk two axes, a hide and a bare head: %s',
+    (id) => {
+      const people = peopleById(id)!;
+      const count = new Map<string, number>();
+      const N = 600;
+      for (let k = 0; k < N; k++) {
+        const { items } = foeOutfit(
+          foeKind('barsark'),
+          people,
+          stream(`pair/${k}`),
+          k,
+          shipped,
+          names,
+        );
+        for (const slot of ['mainHand', 'offHand'] as const) {
+          const { type, weaponClass } = items[slot]!;
+          expect(weaponClass).toBe('oneHanded');
+          const key = `${slot} ${type}`;
+          count.set(key, (count.get(key) ?? 0) + 1);
+        }
+        expect(items.head).toBeUndefined();
+        // No cloak fits a troll: it has the vest of hide cut its size.
+        if (id === 'troll') {
+          expect(items.cloak).toBeUndefined();
+          expect(items.chest).toMatchObject({ type: 'jerkin', parts: ['troll.vest'] });
+        } else expect(items.cloak).toMatchObject({ type: 'hideCloak' });
       }
-      expect(items.head).toBeUndefined();
-      expect(items.cloak).toMatchObject({ type: 'hideCloak' });
-    }
-    const of = (key: string) => (count.get(key) ?? 0) / N;
-    expect([...count.keys()].filter((k) => !/ (axe|sword|mace)$/.test(k))).toEqual([]);
-    expect(of('mainHand axe') + of('offHand axe')).toBeGreaterThan(1.5);
-    for (const odd of ['sword', 'mace'])
-      expect(of(`mainHand ${odd}`) + of(`offHand ${odd}`), odd).toBeGreaterThan(0.08);
-  });
+      const of = (key: string) => (count.get(key) ?? 0) / N;
+      expect([...count.keys()].filter((k) => !/ (axe|sword|mace)$/.test(k))).toEqual([]);
+      expect(of('mainHand axe') + of('offHand axe')).toBeGreaterThan(1.5);
+      for (const odd of ['sword', 'mace'])
+        expect(of(`mainHand ${odd}`) + of(`offHand ${odd}`), odd).toBeGreaterThan(0.08);
+    },
+  );
 
-  it('puts the hide of the bear it goes into on the bärsärk’s back', () => {
-    const human = peopleById('human')!;
+  it.each([
+    ['human', 'cloak'],
+    ['alv', 'cloak'],
+    ['troll', 'chest'],
+  ] as const)('puts the hide of the bear it goes into on a bärsärk (%s: its %s)', (id, slot) => {
+    const people = peopleById(id)!;
     const kind = foeKind('barsark');
     const hides = new Set<string>();
     for (const fur of ['brown', 'black', 'gray', 'pale']) {
       const draw = (shape: { id: string; fur: string } | null) =>
-        foeOutfit(kind, human, stream('hide'), SEED, shipped, names, shape).items;
-      const { cloak, ...rest } = draw({ id: 'bear', fur });
-      hides.add(cloak!.materials.primary!);
-      expect(DYE_MATERIALS).toHaveProperty([cloak!.materials.primary!]);
+        foeOutfit(kind, people, stream('hide'), SEED, shipped, names, shape).items;
+      const { [slot]: hide, ...rest } = draw({ id: 'bear', fur });
+      hides.add(hide!.materials.primary!);
+      expect(DYE_MATERIALS).toHaveProperty([hide!.materials.primary!]);
       // Nothing else it wears or bears is another for it.
-      const { cloak: _, ...plain } = draw(null);
+      const { [slot]: _, ...plain } = draw(null);
       expect(rest).toEqual(plain);
     }
     expect(hides.size).toBe(4);
@@ -630,7 +691,7 @@ describe('foes on the proving ground', () => {
     expect(provingFoeCount()).toBe(12);
     expect(PROVING_DOZEN.map((s) => [s.kind, s.people ?? '', s.count + (s.pack ?? 0)])).toEqual([
       ['jattevarg', '', 4],
-      ['barsark', '', 2],
+      ['barsark', 'human', 2],
       ['draug', '', 2],
       ['rovare', '', 2],
       ['rovare', 'troll', 1],

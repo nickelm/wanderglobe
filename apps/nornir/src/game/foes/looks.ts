@@ -55,8 +55,9 @@ interface FoeLook {
 /** What a kind lays on its members; a kind left out is any member of its people. */
 const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
   // An axe in each hand, now and then a sword or a mace in one of them. It fights bareheaded, its
-  // hair to be seen, and wears the hide of the beast it takes after down its back; it rages, it
-  // does not travel, so there is no pack over that.
+  // hair to be seen, and wears the hide of the beast it takes after down its back (a troll, whom
+  // no cloak fits, the vest of it: `foeOutfit`); it rages, it does not travel, so there is no pack
+  // over that.
   barsark: {
     without: ['back', 'head'],
     always: { cloak: 'hideCloak' },
@@ -202,11 +203,13 @@ interface FoeDress {
  * one people; for a kind of several, each people another one, so there are as many as peoples.
  */
 const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
-  // The hides' colors: a bear's brown, a wolf's gray, a stag's red-brown.
+  // The hides' colors: a bear's brown, a wolf's gray, a stag's red-brown, an elk's, a black goat's.
   barsark: [
     { cloth: ['soot', 'undyed', 'soot', 'rust'], leather: ['umber', 'black'], metal: 'iron' },
     { cloth: ['slate', 'undyed', 'soot', 'rust'], leather: ['grey', 'black'], metal: 'iron' },
     { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['chestnut', 'umber'], metal: 'iron' },
+    { cloth: ['ochre', 'undyed', 'soot', 'rust'], leather: ['tan', 'umber'], metal: 'iron' },
+    { cloth: ['undyed', 'chalk', 'soot', 'rust'], leather: ['black', 'umber'], metal: 'iron' },
   ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [
@@ -341,9 +344,12 @@ export function foeOutfit(
   for (const [slot, item] of Object.entries(equipment.items) as [Slot, Item][])
     items[slot] = { ...item, wear: gear.wear };
   const hide = shape?.fur && KIND_LOOKS[kind.id]?.shape?.furs[shape.fur]?.hide;
-  if (hide && items.cloak) {
-    const materials = { ...items.cloak.materials, primary: `leather.${hide}` };
-    items.cloak = { ...items.cloak, materials };
+  // Its cloak is of the hide of the beast; on a body that no cloak fits, what is on its trunk is.
+  const back: Slot = items.cloak ? 'cloak' : 'chest';
+  const worn = items[back];
+  if (hide && worn) {
+    const materials = { ...worn.materials, primary: `leather.${hide}` };
+    items[back] = { ...worn, materials };
   }
   return { ...equipment, items };
 }

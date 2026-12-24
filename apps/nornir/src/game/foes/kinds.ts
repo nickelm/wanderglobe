@@ -50,6 +50,11 @@ export interface FoeKind {
    * body that is no people's.
    */
   peoples?: readonly string[];
+  /**
+   * Whether it is as likely to be of any of its peoples as of another: where nobody says which, the
+   * group's own stream draws it. A kind without this is of its usual people then.
+   */
+  mixed?: true;
   /** The body its rules move: the wolf's, a people's on two legs, or the bjära's own. */
   body: 'wolf' | 'humanoid' | 'bjara';
   /** Where it is met (P-054's table). */
@@ -107,7 +112,8 @@ export const FOE_KINDS: readonly FoeKind[] = [
     id: 'barsark',
     name: utrum('bärsärk', 'bärsärkar', 'bärsärken', 'bärsärkarna'),
     being: 'people',
-    peoples: ['human'],
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    mixed: true,
     body: 'humanoid',
     lands: ['roads', 'camps', 'border forts'],
     role: ['ordinary', 'elite'],
@@ -118,7 +124,11 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'rage',
-        text: 'Raging, it strikes harder and faster and does not flee, and every blow hurts it more.',
+        text: 'Raging, it strikes faster and every hit is a critical one; it does not flee, and every blow hurts it more.',
+      },
+      {
+        id: 'shape',
+        text: 'It rages as a bear of its own height, for half a minute, and not again for five.',
       },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],

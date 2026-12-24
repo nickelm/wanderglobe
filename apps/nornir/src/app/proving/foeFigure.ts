@@ -349,7 +349,6 @@ export class FoeFigure implements FoeView {
     const glows =
       this.raging && !this.twin?.ready && t < 0 ? glow.from + (glow.to - glow.from) * beat : 0;
     f.flash = Math.max(this.flash, glows);
-    if (f.dissolve !== fade) f.dissolve = fade;
     // One struck down before it stood keeps it hidden.
     if (t < 0) f.showsStowed = foe.state !== 'dormant' && foe.state !== 'rise';
     const { twin } = this;
@@ -363,6 +362,8 @@ export class FoeFigure implements FoeView {
       const { distance } = drawn;
       twin.update(this.turned, d, { basis: this.basis, distance, fade, flash: f.flash }, dt);
     }
+    const thin = Math.max(fade, twin?.thinned ?? 0);
+    if (f.dissolve !== thin) f.dissolve = thin;
     const seen = !this.gone && (!twin || twin.person);
     f.object.visible = seen;
     f.update(dt, { distance: drawn.distance, visible: seen });

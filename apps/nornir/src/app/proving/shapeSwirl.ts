@@ -40,6 +40,9 @@ const DUST = [0xb9aa8c, 0xa39476] as const;
 /** The golden angle: spreads any number of things round a circle. */
 const GOLDEN = 2.39996;
 
+/** The body a tuft is cut for (m): another's are longer or shorter by as much as it is. */
+const LOCK_FOR = 2.3;
+
 const at = new Vector3();
 const spin = new Quaternion();
 const axis = new Vector3();
@@ -59,7 +62,7 @@ export class ShapeSwirl {
   private readonly tufts: InstancedMesh;
 
   constructor(
-    /** The beast's height (m), and its coat. */
+    /** The body's height (m), and the coat it changes into or out of. */
     private readonly height: number,
     fur: Fur,
   ) {
@@ -137,11 +140,11 @@ export class ShapeSwirl {
       const a = i * GOLDEN + 1 + (turn + 1.5) * this.time;
       const out = h * wide * (0.85 + 0.12 * ((i * 3) % 4) + 0.55 * t);
       // Up with the dust, and down again on their own.
-      const rise = h * tall * (0.15 + 0.75 * up) + 1.1 * t - 1.7 * t * t;
+      const rise = h * (tall * (0.15 + 0.75 * up) + 0.48 * t - 0.74 * t * t);
       at.set(Math.cos(a) * out, Math.max(0.03, rise), Math.sin(a) * out);
       axis.set(Math.cos(i), 0.4, Math.sin(i)).normalize();
       spin.setFromAxisAngle(axis, 1.2 + 6 * t + i);
-      const k = Math.min(1, 1.6 * puff(q));
+      const k = (h / LOCK_FOR) * Math.min(1, 1.6 * puff(q));
       this.tufts.setMatrixAt(i, m.compose(at, spin, size.setScalar(k)));
     }
     // Thick at the change, and thinning as it spreads.

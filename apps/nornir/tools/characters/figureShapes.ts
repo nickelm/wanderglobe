@@ -17,6 +17,23 @@ const bear = (fur = 'brown', more: Partial<Cast> = {}): Cast => ({
   shape: { id: 'bear', fur },
   ...more,
 });
+/** A bärsärk of a people, itself or as the bear, as tall as said or as its seed draws it. */
+const barsark = (people: string, shaped: boolean, height?: number, drawn = false): Cast => ({
+  people,
+  frame: 'masculine',
+  key: `barsark/${people}`,
+  foe: { kind: 'barsark', shaped },
+  drawn,
+  ...(height ? { look: { height } } : {}),
+});
+/** The five of them, from the smallest vätte to the largest troll, with where a pair stands (m). */
+const FIVE = [
+  ['vatte', 0.95, -6.6, 0.9],
+  ['dvarg', undefined, -4.4, 1.1],
+  ['human', undefined, -1.7, 1.3],
+  ['alv', undefined, 1.35, 1.4],
+  ['troll', 3.2, 5.5, 2.9],
+] as const;
 const armed = { drawn: true } as const;
 
 /** What it goes through in a fight and after. */
@@ -30,6 +47,61 @@ const FIGHT: Doing[] = [
 ];
 
 export const SHAPE_SHOTS: Record<string, Shot> = {
+  // Each people's bärsärk and, to its right, the same one as the bear.
+  'bear.sizes': {
+    host: 'world',
+    cast: FIVE.flatMap(([p, h]) => [barsark(p, false, h), barsark(p, true, h)]),
+    places: FIVE.flatMap(([, , x, apart]) => [
+      [x - apart / 2, 0] as const,
+      [x + apart / 2, 0] as const,
+    ]),
+    facing: 180,
+    view: { eye: [0.4, 2.2, -23], at: [0.4, 1.5, 0], fov: 20, sun: NOON },
+  },
+  // The largest troll's beside a människa, 5 m from the eye and 30 m.
+  'bear.huge': {
+    host: 'world',
+    cast: [MAN, barsark('troll', true, 3.2, true)],
+    places: [
+      [-1.5, 0],
+      [0.7, 0],
+    ],
+    facing: 180,
+    view: { eye: [0, 2, -5], at: [0, 1.7, 0], fov: 50, sun: NOON },
+  },
+  'bear.huge.far': {
+    host: 'world',
+    cast: [MAN, barsark('troll', true, 3.2, true)],
+    places: [
+      [-1.5, 0],
+      [0.7, 0],
+    ],
+    facing: 180,
+    view: { eye: [0, 2, -30], at: [0, 1.7, 0], fov: 20, sun: NOON },
+  },
+  'bear.small': {
+    host: 'world',
+    cast: [1, 2, 3].map(() => barsark('vatte', true, 0.95, true)).concat(MAN),
+    doing: [
+      { facing: 150, told: [{ type: 'attack', windup: 0.35, variant: 1 }], after: 0.22 },
+      { facing: 150, told: [{ type: 'attack', windup: 0.35, variant: 1 }], after: 0.4 },
+      { facing: 150, told: [{ type: 'attack', windup: 0.35, variant: 3 }], after: 0.4 },
+      { facing: 180 },
+    ],
+    view: { eye: [0, 1.9, -5.5], at: [0, 0.8, 0], fov: 24, sun: NOON },
+    step: 1.15,
+  },
+  // One in each hand at every size, ready.
+  'bear.blades': {
+    host: 'world',
+    cast: FIVE.flatMap(([p, h]) => [barsark(p, false, h, true), barsark(p, true, h, true)]),
+    places: FIVE.flatMap(([, , x, apart]) => [
+      [x - apart / 2, 0] as const,
+      [x + apart / 2, 0] as const,
+    ]),
+    facing: 165,
+    view: { eye: [0.4, 2.2, -23], at: [0.4, 1.5, 0], fov: 20, sun: NOON },
+  },
   bear: {
     host: 'world',
     cast: [MAN, bear(), bear(), bear(), bear(), TROLL],

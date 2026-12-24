@@ -66,6 +66,7 @@ import { foeKind, FOES } from '../../src/game/foes';
 import type { Foe } from '../../src/game/foes';
 import {
   PROVING_FOE_SPOTS,
+  PROVING_BARSARK,
   PROVING_ROVARE,
   ProvingGround,
   provingObstacles,
@@ -357,7 +358,7 @@ it('draws the first foes', async () => {
   /** A fight of one that goes into its shape and out of it, `near` or `far` from the eye. */
   const shapes = async (name: string) => {
     const p = await open(-78, -7, 0);
-    p.foes.spawnAt('barsark', -78, 5, { count: 1 });
+    p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
     await p.dressed();
     const f = p.foes.rules.all[0];
     const view = p.foes.entries.get(f.id)!.view as FoeFigure;
@@ -401,7 +402,7 @@ it('draws the first foes', async () => {
     windup();
     p.run(0.45);
     await snap('and the next');
-    p.until('spent', () => f.mood === 'spent', 20);
+    p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 2);
     for (const at of [0.2, 0.45, 0.55, 0.65, 0.8, 1.2]) {
       p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
       await snap(`spent, ${at} s in`);
@@ -418,7 +419,7 @@ it('draws the first foes', async () => {
         ['alv', { kind: 'rovare', people: 'alv', count: 1 }],
         ['vatte', { kind: 'rovare', people: 'vatte', count: 1 }],
         ['troll', { kind: 'rovare', people: 'troll', count: 1 }],
-        ['barsark', { kind: 'barsark', count: 1 }],
+        ['barsark', { kind: 'barsark', people: 'human', count: 1 }],
         ['draug', { kind: 'draug', count: 1 }],
         ['bjara', { kind: 'bjara', count: 1 }],
         ['jattevarg', { kind: 'jattevarg', count: 2 }],
@@ -685,8 +686,11 @@ it('draws the first foes', async () => {
       const tiles: Buffer[] = [];
       const notes: string[] = [];
       for (const [name, at] of Object.entries(PROVING_FOE_SPOTS)) {
-        // The dozen's own spots; those of the other peoples' bands are `bands`.
-        if (name === 'campEdge' || PROVING_ROVARE.some((q) => q.label === name)) continue;
+        // The dozen's own spots; those of the other peoples' bands are `bands`, and
+        // a bärsärk of each people is in `VIEWS=bear.sizes` of the figure preview.
+        if (name === 'campEdge') continue;
+        if ([...PROVING_ROVARE, ...PROVING_BARSARK].some((q) => q.x === at.x && q.y === at.y))
+          continue;
         // The camp's picture takes in the troll at its edge.
         const camp = name === 'camp';
         const x = camp ? at.x - 7 : at.x;
@@ -721,7 +725,7 @@ it('draws the first foes', async () => {
     async shapefall() {
       // Struck down in its rage: out of the shape as it falls.
       const p = await open(-78, -7, 0);
-      p.foes.spawnAt('barsark', -78, 5, { count: 1 });
+      p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
       await p.dressed();
       const f = p.foes.rules.all[0];
       const view = p.foes.entries.get(f.id)!.view as FoeFigure;
@@ -749,7 +753,7 @@ it('draws the first foes', async () => {
 
     async rage() {
       const p = await open(-78, -7, 0);
-      p.foes.spawnAt('barsark', -78, 5, { count: 1 });
+      p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
       await p.dressed();
       const f = p.foes.rules.all[0];
       await p.shaped(f);
@@ -789,7 +793,7 @@ it('draws the first foes', async () => {
       );
       p.run(0.3);
       await snap('a blow coming in the rage');
-      p.until('spent', () => f.mood === 'spent', 20);
+      p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 2);
       p.run(1);
       await snap('spent');
       await write('barsark-rage', tiles, notes, 4);

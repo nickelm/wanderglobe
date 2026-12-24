@@ -11,7 +11,9 @@ import { CHARACTER_TUNING } from '../../game/character/controller';
 import type { CharacterTuning } from '../../game/character/controller';
 import { bodyCapsule } from '../../game/character/appearance';
 import type { Appearance } from '../../game/character/appearance';
-import { bodyById } from '../../game/character/shapes';
+import { capsuleInShape, eyesInShape, shapeById } from '../../game/character/shapes';
+import type { FigureShape } from '../../game/character/shapes';
+import { peopleById } from '../../game/character/peoples';
 
 /** The stature that has the camera as it was made (m): a plain man's. */
 export const STATURE = 1.75;
@@ -30,9 +32,19 @@ export interface PlayerBody {
   tuning: CharacterTuning;
 }
 
-/** Of a character, or of one in a shape (`inShape`). */
-export function playerBody(a: Appearance): PlayerBody {
-  const people = bodyById(a.people);
+/**
+ * Of a character, or of one in a shape: a beast is as tall as its bearer, goes at its pace, climbs
+ * and wades as it does, and has eyes and a girth of its own (D-1029).
+ */
+export function playerBody(a: Appearance, shape: FigureShape | null = null): PlayerBody {
+  const beast = shape && shapeById(shape.id);
+  if (beast) {
+    const person = playerBody(a);
+    const { radius } = capsuleInShape(beast, a.height);
+    const tuning = radius > person.tuning.radius ? { ...person.tuning, radius } : person.tuning;
+    return { ...person, eye: eyesInShape(beast, a.height), tuning };
+  }
+  const people = peopleById(a.people);
   const { height } = a;
   const size = height / STATURE;
   const body = { height, size, eye: EYE * size };

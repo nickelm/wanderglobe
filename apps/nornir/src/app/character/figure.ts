@@ -39,7 +39,7 @@ import { BASE_ROLES } from './assets';
 import type { CharacterAssets, CharacterFrame } from './assets';
 import { BowPull } from './bow';
 import { CloakSwing } from './cloak';
-import { bodyProportions, carriageOf, sizeOf } from './carriage';
+import { bodyFor, bodyProportions, carriageOf, heldSize } from './carriage';
 import type { CharacterSurface, DrawnCharacter } from './material';
 import {
   ARROW_ENTRY,
@@ -153,11 +153,14 @@ interface Shown {
 interface Wish {
   look: Appearance;
   gear: Equipment;
+  /** Whose hands the gear is in: the character itself, in a shape or not. */
+  bearer: Appearance;
 }
 
 function wishOf(look: Appearance, gear: Equipment, shape: FigureShape | null): Wish {
   const s = shape && shapeById(shape.id);
-  return s ? { look: inShape(s, shape.fur), gear: gearInShape(s, gear) } : { look, gear };
+  if (!s) return { look, gear, bearer: look };
+  return { look: inShape(s, shape.fur, look), gear: gearInShape(s, gear), bearer: look };
 }
 
 /**
@@ -362,8 +365,9 @@ export class CharacterFigure {
   /**
    * Goes into a shape, or out of it with null: another mesh and another size, at one moment and
    * in one pose, once its files are there (`fetchAhead` before a fight). Of a body on the shape's
-   * own frame and on everyone's clips the animator stays and goes on where it was; another body
-   * gets a new one, as at any change of frame (`animator`).
+   * own frame and on everyone's clips the animator stays; another body gets a new one, as at any
+   * change of frame (`animator`). Either way it goes on where it was: a step, a stance or a blow
+   * under way is not lost.
    */
   setShape(shape: FigureShape | null): Promise<void> {
     this.shape = shape;
@@ -578,7 +582,7 @@ export class CharacterFigure {
     if (!this.busy && this.shown) {
       const plan = this.planOf(wish);
       if (this.shown.key === plan.mesh.key) {
-        this.wear(plan, wish.look);
+        this.wear(plan, wish);
         this.waitFor(plan.lacks);
         return Promise.resolve();
       }
@@ -618,7 +622,7 @@ export class CharacterFigure {
         if (this.gone) return held.release();
         const t0 = performance.now();
         if (this.shown?.key !== built.key) this.stand(built);
-        this.wear(plan, wish.look);
+        this.wear(plan, wish);
         this.held?.release();
         this.held = held;
         this.stats.swapMs = performance.now() - t0;
@@ -678,12 +682,15 @@ export class CharacterFigure {
   }
 
   /** What needs no mesh: the colors, the body's size, and what hangs where. */
-  private wear(plan: CharacterPlan, look: Appearance): void {
+  private wear(plan: CharacterPlan, { look, bearer }: Wish): void {
     this.surface.dyes.write(this.drawn.row, plan.dyes, this.surface.textures.layerOf);
     const frame = this.assets.frames[plan.mesh.frame];
     if (this.body.clips !== this.clipsFor(frame, look)) {
+      const before = this.body;
       this.frame = plan.mesh.frame;
       this.body = this.animate(look);
+      // Another body, in the middle of the same step and the same blow.
+      this.body.takeOver(before);
     } else {
       const { rig, measures } = frame;
       const people = bodyById(look.people)!;
@@ -697,22 +704,31 @@ export class CharacterFigure {
       this.limbs = limbsOf(built.levels[0], rig, plan.mesh.pieces);
       this.limbed = built;
     }
-    const size = sizeOf(look, this.assets.frames[this.frame].measures);
-    const hand = this.body.proportions.scale * this.stretchOf(rig.role.handR);
-    // A people with a body mesh of its own says how large its things are and where its sockets
-    // lie (`People.held`); on the others both follow the body's shape. There a grip fits the hand,
-    // but a small people's sword is no toy.
-    const { held } = bodyById(look.people)!;
-    const own = held.size !== 1;
-    const scale = own ? held.size : Math.sqrt(size * hand);
+    const people = bodyById(look.people)!;
+    const { held } = people;
+    const own = held.hand !== 1;
+    const { measures } = this.assets.frames[this.frame];
+    let made = this.body.proportions;
+    let scale = 1;
+    if (look === bearer) scale = heldSize(rig, look, people, measures, made);
+    else {
+      // In a shape a thing stays as large as it was in its bearer's hands, or as large as the paws
+      // can swing past the belly where that is less, and the sockets stay where they are on the
+      // body the beast was modeled as, however large its bones are now.
+      const its = this.assets.frames[bearer.body.frame];
+      scale = Math.min(
+        heldSize(its.rig, bearer, bodyById(bearer.people)!, its.measures),
+        (held.size * look.height) / people.height.mean,
+      );
+      made = bodyFor(rig, people, measures);
+    }
     const hang = (socket: SocketFrame): Hang => {
       const matrix = Float32Array.from(socketMatrix(socket));
       for (let i = 0; i < 12; i++) matrix[i] *= scale;
       const bone = rig.index(socket.bone);
       const reach = socket.bone.startsWith('hand') ? held.hand : held.trunk;
-      const { stretch } = this.body.proportions;
       const at = socket.position.map((v, k) =>
-        own ? (v * reach) / (this.body.proportions.scale * stretch[bone * 6 + k]) : v,
+        own ? (v * reach) / (made.scale * made.stretch[bone * 6 + k]) : v,
       );
       return { bone, at, matrix };
     };
@@ -728,11 +744,6 @@ export class CharacterFigure {
       drawn: hang(h.drawn),
       sheathed: hang(h.sheathed),
     }));
-  }
-
-  private stretchOf(bone: number): number {
-    const { stretch } = this.body.proportions;
-    return Math.cbrt(stretch[bone * 6] * stretch[bone * 6 + 1] * stretch[bone * 6 + 2]);
   }
 
   /** Whose clips it plays, of those with clips of their own. */

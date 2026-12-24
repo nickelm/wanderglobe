@@ -21,7 +21,13 @@ export { addProvingDummies, provingDummies } from './dummies';
 export type { ProvingDummy } from './dummies';
 export { provingObstacles } from './obstacles';
 export { provingQuery, provingSight } from './sight';
-export { PROVING_DOZEN, PROVING_FOE_SPOTS, PROVING_ROVARE, provingFoeCount } from './foes';
+export {
+  PROVING_BARSARK,
+  PROVING_DOZEN,
+  PROVING_FOE_SPOTS,
+  PROVING_ROVARE,
+  provingFoeCount,
+} from './foes';
 export type { ProvingFoeSpot } from './foes';
 export type {
   BoulderPiece,

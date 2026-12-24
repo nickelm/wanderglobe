@@ -409,6 +409,12 @@ body {
     0 0 1px #000;
 }
 
+/* A critical hit: larger, and gold, on either side of the fight. */
+.pg-float.pg-critical {
+  color: #ffc21a;
+  font-size: 30px;
+}
+
 .pg-dealt {
   color: #fff3d6;
 }

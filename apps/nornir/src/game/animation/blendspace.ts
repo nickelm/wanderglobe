@@ -53,8 +53,9 @@ export const LOCOMOTION_TUNING = {
   shortPower: 0.5,
   maxWarp: 1.45,
   /** Between a walk's own speed and a run's, the share of the way where the body breaks into one. */
-  breakFrom: 0.46,
-  breakTo: 0.57,
+  breakAt: 0.515,
+  /** How far past that it goes on with what it does, so that it does not flutter between the two. */
+  breakHold: 0.015,
   /** How much sooner it does so going sideways, where a quick walk crosses the feet. */
   breakSideways: 0.12,
   /** And how much later going backward. */
@@ -175,6 +176,8 @@ export class Locomotion {
   private readonly onSpot: AnimClip | undefined;
   /** The one direction slot a hard edge holds on to, so it does not flutter. */
   private held = 0;
+  /** Whether it has broken into a run, which it holds on to in the same way. */
+  private runs = false;
   /** The blend before the last `solve`; the first `had` are live. */
   private readonly before: BlendEntry[];
   private had = 0;
@@ -237,6 +240,7 @@ export class Locomotion {
     this.warp = 1;
     const speed = flatLength(forward, right);
     if (speed <= T.still || !this.steps) {
+      this.runs = false;
       this.solveStanding(turnRate);
       return;
     }
@@ -261,12 +265,14 @@ export class Locomotion {
     }
     let up = hi >= 0 && speed > vLo ? (speed - vLo) / (vHi - vLo) : 0;
     // A walk mixed with a run has no footfall of its own: a body whose pace lies between them,
-    // one with short legs, does the nearer one faster or slower.
+    // one with short legs or a bear's, does the nearer one faster or slower, and never both: at a
+    // steady pace a mix of the two would slide for as long as it is kept.
     if (lo < RUNS && hi >= RUNS) {
       const sooner =
         T.breakSideways * Math.abs(right / speed) + T.breakBack * Math.min(0, forward / speed);
-      up = smoothstep(T.breakFrom - sooner, T.breakTo - sooner, up);
-    }
+      this.runs = up > T.breakAt - sooner + (this.runs ? -T.breakHold : T.breakHold);
+      up = this.runs ? 1 : 0;
+    } else this.runs = lo >= RUNS;
     // Under the slowest gait at its slowest rate, the idle takes the rest of the stride away.
     const step = Math.min(1, speed / (vLo * T.minRate));
     this.moving = step;

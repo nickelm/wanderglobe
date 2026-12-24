@@ -59,7 +59,7 @@ import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
 import { bodyCapsule } from '../character/appearance';
 import type { Appearance } from '../character/appearance';
-import { shapeById } from '../character/shapes';
+import { capsuleInShape, shapeById } from '../character/shapes';
 import type { FigureShape } from '../character/shapes';
 import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
@@ -83,7 +83,7 @@ export type FoeActivity = 'stand' | 'patrol';
  * A kind's own rules over the base machine. Every hook is optional; a kind without an overlay
  * (the rövare) is the base machine as it is. An overlay keeps what it needs per foe in
  * `Foe.own`, moves the foe through the methods of `Foes` marked as the overlays', and changes
- * what the base machine reads: `Foe.pace` and the fighter's `dealt`, `taken` and `haste`.
+ * what the base machine reads: `Foe.pace` and the fighter's `taken`, `haste` and `critical`.
  */
 export interface FoeOverlay {
   /**
@@ -145,7 +145,7 @@ export interface FoeObstacles extends BodyObstacles {
 export interface SpawnOptions {
   /** How many, within the row's `group.min` and `group.max`; the row's `group.usual` if left out. */
   count?: number;
-  /** The people of their bodies, one of the kind's; its usual one if left out. */
+  /** The people of their bodies, one of the kind's; left out, its usual one or a drawn one. */
   people?: string;
   /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
   ruin?: number;
@@ -202,6 +202,8 @@ export class Foe {
   pace = 1;
   /** The shape it is in (`Foes.setShape`), or null for its own body. */
   shape: FigureShape | null = null;
+  /** The capsule the combat rules measure (m): its own body's, or the shape's while it is in one. */
+  capsule: { readonly radius: number; readonly height: number };
   /** Its kind's overlay's own record of it; the base machine never reads it. */
   own: unknown = null;
   /** Its own place by the group's home (unit direction), where it was put: it comes back to it. */
@@ -257,6 +259,7 @@ export class Foe {
     radius: number,
     tuning: CharacterTuning,
   ) {
+    this.capsule = person;
     this.controller = new CharacterController(radius, ground);
     this.controller.tuning = tuning;
     // No swimming: no column whose water stands deeper than a wade over its floor.
@@ -266,11 +269,6 @@ export class Foe {
       return level === null || level - floor <= wade;
     };
     this.activity = index === 0 ? 'stand' : 'patrol';
-  }
-
-  /** The capsule the combat rules measure (m): the shape's while it is in one. */
-  get capsule(): { readonly radius: number; readonly height: number } {
-    return (this.shape && shapeById(this.shape.id)?.capsule) ?? this.person;
   }
 
   get kind(): FoeKind {
@@ -395,7 +393,9 @@ export class Foes {
     if (k.body !== 'humanoid' && !overlay)
       throw new Error(`foes: the ${k.name.singular} has no rules yet`);
     const usual = k.peoples?.[0];
-    const peopleId = opts.people ?? usual;
+    const id = this.groupCount;
+    const rolls = this.rolls.fork(String(id));
+    const peopleId = opts.people ?? (k.mixed ? rolls.fork('people').pick(k.peoples!) : usual);
     if (k.peoples && (peopleId === undefined || !k.peoples.includes(peopleId)))
       throw new Error(`foes: no ${k.name.singular} of the people ${String(peopleId)}`);
     const people = k.peoples ? peopleById(peopleId!) : null;
@@ -406,7 +406,7 @@ export class Foes {
       n.group.min,
       Math.min(n.group.max, Math.round(opts.count ?? n.group.usual)),
     );
-    const id = this.groupCount++;
+    this.groupCount++;
     const group = new FoeGroup(
       id,
       k,
@@ -414,7 +414,7 @@ export class Foes {
       home.clone().normalize(),
       size,
       opts.ruin ?? null,
-      this.rolls.fork(String(id)),
+      rolls,
     );
     const top =
       Math.max(n.speed.chase, n.speed.walk, n.speed.back, n.speed.flee, n.speed.circle) *
@@ -506,18 +506,20 @@ export class Foes {
 
   /**
    * Takes the groups of `kind` out of the fight and the scene, and the fallen ones out of the
-   * reset: of `people`'s bodies where one is named, of the kind's usual people otherwise (the
-   * page puts a kind's group anew and leaves the others as they are).
+   * reset: of `people`'s bodies where one is named; otherwise of the kind's usual people, or all of
+   * a kind that is of any (the page puts a kind's group anew and leaves the others as they are).
    */
   dismiss(kind: FoeKindId, people?: string): void {
-    const of = people ?? foeKind(kind).peoples?.[0];
+    const { mixed, peoples } = foeKind(kind);
+    const all = mixed && people === undefined;
+    const of = people ?? peoples?.[0];
     for (let i = this.groups.length - 1; i >= 0; i--) {
       const g = this.groups[i];
-      if (g.kind.id !== kind || (g.people?.id ?? undefined) !== of) continue;
+      if (g.kind.id !== kind || (!all && g.people?.id !== of)) continue;
       for (const f of g.foes) this.remove(f);
       this.groups.splice(i, 1);
     }
-    this.placed = this.placed.filter((p) => p.kind !== kind || p.opts.people !== of);
+    this.placed = this.placed.filter((p) => p.kind !== kind || (!all && p.opts.people !== of));
   }
 
   /**
@@ -911,15 +913,17 @@ export class Foes {
 
   /**
    * Puts the foe into a shape, or back into its own body with null, and tells the host. The
-   * combat rules measure the body it has now, so a larger one reaches and is reached a little
-   * farther off. What it walks with stays the person's: a body that grew would stand in a wall.
+   * combat rules measure the body it has now: a beast as tall as the person was, and mostly a
+   * little broader, so that it reaches and is reached a little farther off (D-1029). What it walks
+   * with stays the person's: a body that grew would stand in a wall.
    */
   setShape(f: Foe, shape: FigureShape | null): void {
     const from = f.shape;
     if (from === shape) return;
     f.shape = shape;
-    const { radius, height } = f.capsule;
-    Object.assign(f.fighter.spec, { radius, height });
+    const beast = shape && shapeById(shape.id);
+    f.capsule = beast ? capsuleInShape(beast, f.person.height) : f.person;
+    Object.assign(f.fighter.spec, f.capsule);
     this.emit({ type: 'shape', time: this.time, id: f.id, shape, from });
   }
 

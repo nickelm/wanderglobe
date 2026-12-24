@@ -58,9 +58,10 @@
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
  * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
  * a `j` after the number (`?wolves=3j`) under a jättevarg;
- * `?foes=barsark,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at their
+ * `?foes=barsark.troll,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at their
  * spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`, `alv`,
- * `vatte:5`, `troll`; `?foes=dozen` for the mixed dozen) and
+ * `vatte:5`, `troll`; a bärsärk of a people as `barsark.alv`, of a drawn one without;
+ * `?foes=dozen` for the mixed dozen) and
  * `?night=1` starts after sunset; `?shape=bear` or `?shape=bear.black` draws the character in a
  * shape (P-056), to look at: it moves and fights as before;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
@@ -366,7 +367,14 @@ async function start(): Promise<void> {
     foeButton(text, `${who(count)}${where}`, () => start([{ ...ask, count }]));
   };
   for (const kind of ['jattevarg', 'barsark', 'draug', 'bjara'] as const) {
-    const { name } = foeKind(kind);
+    const { name, mixed } = foeKind(kind);
+    if (mixed) {
+      // Of a drawn people, as many as is usual for it: another every time.
+      foeButton(kindLabel(foeKind(kind)), `A ${name.singular} of any people, at the road`, () =>
+        start([{ kind }]),
+      );
+      continue;
+    }
     groupButton({ kind }, kindLabel(foeKind(kind)), (n) =>
       kind === 'jattevarg'
         ? `A jättevarg over ${n} vargar`
@@ -387,15 +395,22 @@ async function start(): Promise<void> {
     wolves.rules.night = foes.night = scene.night = on;
     nightButton.classList.toggle('active', on);
   };
-  // The rövare, a button a people: no people is hostile by birth, and any has members who rob.
-  const robbers = document.createElement('span');
-  robbers.textContent = kindLabel(foeKind('rovare'));
-  foeRow.appendChild(robbers);
-  for (const id of foeKind('rovare').peoples!) {
-    const p = peopleById(id)!;
-    groupButton({ kind: 'rovare', people: id }, p.name, (n) =>
-      n === 1 ? `1 ${p.name.toLowerCase()} that robs` : `${n} ${p.plural.toLowerCase()} that rob`,
-    );
+  // The rövare and the bärsärkar, a button a people: no people is hostile by birth, and any has
+  // members who rob or rage.
+  for (const kind of ['rovare', 'barsark'] as const) {
+    const k = foeKind(kind);
+    const label = document.createElement('span');
+    label.textContent = kindLabel(k);
+    foeRow.appendChild(label);
+    const does = kind === 'rovare' ? ['robs', 'rob'] : ['rages', 'rage'];
+    for (const id of k.peoples!) {
+      const p = peopleById(id)!;
+      groupButton({ kind, people: id }, p.name, (n) =>
+        n === 1
+          ? `1 ${p.name.toLowerCase()} that ${does[0]}`
+          : `${n} ${p.plural.toLowerCase()} that ${does[1]}`,
+      );
+    }
   }
   panel.addRow(foeRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the

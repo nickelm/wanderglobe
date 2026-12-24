@@ -56,6 +56,12 @@ describe('the proving ground’s foes: what the address names', () => {
     ]);
     // The kind's usual people needs no naming.
     expect(foesOf('rovare.human:3')).toEqual([{ kind: 'rovare', count: 3 }]);
+    // A bärsärk's does: without a name it is of a drawn people.
+    expect(foesOf('barsark.troll,barsark.människa:2,Bärsärk.Vätte')).toEqual([
+      { kind: 'barsark', people: 'troll' },
+      { kind: 'barsark', people: 'human', count: 2 },
+      { kind: 'barsark', people: 'vatte' },
+    ]);
     expect(foesOf('bjara@-60,-40')).toEqual([{ kind: 'bjara', at: { x: -60, y: -40 } }]);
     expect(foesOf('draug:2@70.5,12,jattevarg:4')).toEqual([
       { kind: 'draug', count: 2, at: { x: 70.5, y: 12 } },
@@ -123,6 +129,12 @@ describe('the proving ground’s foes: what the address names', () => {
     expect(spotOf('rovare', 'dvarg')).toMatchObject(xy(PROVING_FOE_SPOTS.quarry));
     expect(spotOf('rovare', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.grove));
     expect(spotOf('rovare', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.lane));
+    // The bärsärkar have a road for each people; one of nobody's asking is on the first.
+    expect(spotOf('barsark', 'human')).toBe(spotOf('barsark'));
+    expect(spotOf('barsark', 'dvarg')).toMatchObject(xy(PROVING_FOE_SPOTS.northRoad));
+    expect(spotOf('barsark', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.eastRoad));
+    expect(spotOf('barsark', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.southRoad));
+    expect(spotOf('barsark', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.westRoad));
     expect(spotOf('draug', 'alv')).toBeUndefined();
   });
 
@@ -270,7 +282,7 @@ describe('the proving ground’s foes: the host', () => {
 
   it('replaces only the kind that is put again; the others keep their fight', () => {
     const p = page();
-    p.foes.put({ kind: 'barsark', count: 2 });
+    p.foes.put({ kind: 'barsark', people: 'human', count: 2 });
     p.foes.put({ kind: 'rovare', count: 2 });
     p.foes.put({ kind: 'rovare', people: 'troll', count: 1 });
     const berserk = p.foes.rules.all.filter((f) => f.kind.id === 'barsark');
@@ -294,6 +306,21 @@ describe('the proving ground’s foes: the host', () => {
     expect(p.foes.entries.size).toBe(6);
     for (const f of now) expect(p.foes.entries.has(f.id)).toBe(true);
     for (const id of before) expect(p.combat.fighters.has(id)).toBe(false);
+  });
+
+  it('puts a bärsärk of a drawn people in place of all of them, a named one of its own people’s', () => {
+    const p = page();
+    for (const people of foeKind('barsark').peoples!) p.foes.put({ kind: 'barsark', people });
+    const by = () => p.foes.rules.groups.map((g) => g.people!.id);
+    expect(by()).toEqual(['human', 'dvarg', 'alv', 'vatte', 'troll']);
+    p.foes.put({ kind: 'barsark', people: 'alv' });
+    expect(by()).toEqual(['human', 'dvarg', 'vatte', 'troll', 'alv']);
+    p.foes.put({ kind: 'barsark' });
+    expect(by()).toHaveLength(1);
+    const [drawn] = by();
+    // The reset has it back as it was drawn.
+    p.foes.reset();
+    expect(by()).toEqual([drawn]);
   });
 
   it('puts a group where the ask says, and a draug’s ruin with it', () => {
@@ -352,7 +379,7 @@ describe('the proving ground’s foes: the host', () => {
     const p = page();
     const road = PROVING_FOE_SPOTS.road;
     p.stand(road.x, road.y - 10);
-    p.foes.put({ kind: 'barsark', count: 1 });
+    p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
     const f = p.foes.rules.all[0];
     expect(p.foes.moodOf(f.id)).toBeNull();
     expect(p.foes.moodOf('nobody')).toBeNull();
@@ -367,7 +394,7 @@ describe('the proving ground’s foes: the host', () => {
     expect(ring.visible).toBe(true);
     p.until('the rage', () => f.mood === 'rage', 3);
     expect(p.foes.moodOf(f.id)).toBe('raging');
-    p.until('spent', () => f.mood === 'spent', 20);
+    p.until('spent', () => f.mood === 'spent', 32);
     expect(p.foes.moodOf(f.id)).toBe('spent');
     p.strike(f, 999);
     expect(p.foes.moodOf(f.id)).toBeNull();
@@ -510,7 +537,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     const p = page();
     const road = PROVING_FOE_SPOTS.road;
     p.stand(road.x, road.y - 10);
-    p.foes.put({ kind: 'barsark', count: 1 });
+    p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
     const f = p.foes.rules.all[0];
     const view = p.view(f) as FoeFigure;
     expect(view.figure).toBeNull();
@@ -633,7 +660,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       const p = page(assets);
       const road = PROVING_FOE_SPOTS.road;
       p.stand(road.x, road.y - 10);
-      p.foes.put({ kind: 'barsark', count: 1 });
+      p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
       await dressed(p);
       const f = p.foes.rules.all[0];
       const view = p.view(f) as FoeFigure;
@@ -672,12 +699,13 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       const note = () => {
         const s = `${view.figure!.object.visible ? 'person' : ''}${bear.object.visible ? 'bear' : ''}`;
         if (seen.at(-1) !== s) seen.push(s);
-        // Somebody is always there, and whole.
-        const whole = view.figure!.object.visible || bear.dissolve === 0;
+        // One of the two is always there, and whole.
+        const person = view.figure!;
+        const whole = [person, bear].some((x) => x.object.visible && x.dissolve === 0);
         expect(whole).toBe(true);
         if (twin.blend > 0 && twin.blend < 1) expect(twin.swirl.object.visible).toBe(true);
       };
-      for (let i = 0; i < 30 / DT && f.mood !== 'calm'; i++) {
+      for (let i = 0; i < 45 / DT && f.mood !== 'calm'; i++) {
         p.tick();
         note();
         if (f.mood === 'rage') {
@@ -736,7 +764,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       const p = page(assets);
       const road = PROVING_FOE_SPOTS.road;
       p.stand(road.x, road.y - 10);
-      p.foes.put({ kind: 'barsark', count: 1 });
+      p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
       await dressed(p);
       const f = p.foes.rules.all[0];
       const view = p.view(f) as FoeFigure;
