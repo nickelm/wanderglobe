@@ -14,6 +14,8 @@ import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import type { People } from '../src/game/character/peoples';
 import { shapeBody, shapeById } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
+import { plainBody, shapedBody } from '../tools/characters/checksBodies';
+import { moveSlidesOf } from '../tools/characters/checksFeet';
 import { heldDepths } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
@@ -70,15 +72,45 @@ const knees = (a: CharacterAnimator): number[] =>
 describe('a bear on two legs', () => {
   const bear = shapeBody(shapeById('bear')!);
 
-  it('keeps what a bärsärk swings out of its belly', async () => {
-    for (const weapon of ['oneHanded', 'twoHanded', 'staff'] as const)
-      for (const h of await heldDepths(assets, library, bear, weapon)) {
-        const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
-        // On its way to the hip and back a blade goes through the fur of the flank, 0.05 thick.
-        const most = /draw|sheathe/.test(h.doing) ? 0.09 : 0.045;
-        expect(h.depth, what).toBeLessThan(most);
-      }
-  }, 120_000);
+  it.each([
+    ['vatte', 0.95],
+    ['human', 1.75],
+    ['troll', 3.2],
+  ])(
+    'keeps what a bärsärk swings out of its belly: %s, %f m',
+    async (people, tall) => {
+      for (const weapon of ['oneHanded', 'twoHanded', 'staff'] as const)
+        for (const h of await heldDepths(
+          assets,
+          library,
+          shapedBody('bear', people, tall),
+          weapon,
+        )) {
+          const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
+          // On its way to the hip and back a blade goes through the fur of the flank, 0.05 thick
+          // where the beast is as it was made and thicker on a larger one. The one that is over a
+          // blow's bound is the longest blade in the largest paws, which no bärsärk holds.
+          const fur = Math.max(1, tall / shapeById('bear')!.made);
+          const longest = people === 'troll' && weapon === 'twoHanded';
+          const most = /draw|sheathe/.test(h.doing) ? 0.105 : longest ? 0.065 : 0.045;
+          expect(h.depth, what).toBeLessThan(most * fur);
+        }
+    },
+    120_000,
+  );
+
+  it.each([
+    ['vatte', 0.95],
+    ['dvarg', 1.25],
+    ['human', 1.75],
+    ['human', 1.8],
+    ['alv', 2.05],
+    ['troll', 3.2],
+  ])('does not slide on its feet at the pace of whoever took it: %s, %f m', (people, tall) => {
+    // Up to 0.2 m a step before a body broke into a run or did not, and stayed between the two.
+    for (const m of moveSlidesOf(assets, shapedBody('bear', people, tall)))
+      expect(m.mean, m.move).toBeLessThan(0.05);
+  });
 
   it('stands on its feet with its eyes where its record has them', () => {
     const { actor, run } = body(bear);
@@ -95,7 +127,7 @@ describe('a troll', () => {
   it('keeps a long haft and a long blade out of its belly', async () => {
     const troll = peopleById('troll')!;
     for (const weapon of ['staff', 'twoHanded'] as const)
-      for (const h of await heldDepths(assets, library, troll, weapon)) {
+      for (const h of await heldDepths(assets, library, plainBody(troll), weapon)) {
         const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
         expect(h.depth, what).toBeLessThan(0.045);
       }

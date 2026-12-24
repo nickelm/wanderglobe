@@ -15,15 +15,14 @@ import type { MeshLibrary } from '../../src/app/character/library';
 import { buildLevel, shownTriangles } from '../../src/app/character/merge';
 import { HELD_SLOTS } from '../../src/app/character/plan';
 import type { AnimWeaponClass, DriveEvent } from '../../src/game/animation';
-import { defaultAppearance } from '../../src/game/character/appearance';
 import type { Appearance } from '../../src/game/character/appearance';
-import { shapeById } from '../../src/game/character/shapes';
-import { peopleById } from '../../src/game/character/peoples';
-import type { People } from '../../src/game/character/peoples';
+import { gearInShape, shapeById } from '../../src/game/character/shapes';
+import type { FigureShape } from '../../src/game/character/shapes';
 import { defaultStart, emptyEquipment, NOTHING, startingEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
 import { cast } from './figureStage';
-import { BODIES } from './checksFeet';
+import { BODIES } from './checksBodies';
+import type { CheckedBody } from './checksBodies';
 import { bareSurface } from './checksLoad';
 import { PosedTree } from './checksTree';
 import { cross, dot, sub } from './vec';
@@ -135,16 +134,14 @@ const WAYS = [-1, 0, 1]
   .filter((v) => [1, 3].includes(Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2])))
   .map((v) => v.map((c) => c / Math.hypot(...v)));
 
-/** A people's plain member with a weapon of a class and nothing else. */
+/** A body with a weapon of a class and nothing else, as its figure is asked for. */
 export function heldCast(
   assets: CharacterAssets,
-  people: People,
+  { bearer: { people: bearer, looks }, shape }: CheckedBody,
   weapon: HeldWeapon,
-  frame = people.frames[0],
-): { appearance: Appearance; equipment: Equipment } {
-  const appearance = { ...defaultAppearance(people, assets.available), body: { frame } };
-  // A shape holds what the person did.
-  const bearer = shapeById(people.id) ? peopleById('human')! : people;
+  frame = bearer.frames[0],
+): { appearance: Appearance; equipment: Equipment; shape: FigureShape | null } {
+  const appearance = { ...looks, body: { frame } };
   if (weapon === 'axes' || weapon === 'swords') {
     const arms = weapon === 'axes' ? 'dual' : 'sword';
     const start = { ...defaultStart(), set: NOTHING, arms };
@@ -152,12 +149,12 @@ export function heldCast(
     const { mainHand } = held.items;
     if (!held.items.offHand && mainHand)
       held.items.offHand = { ...mainHand, id: `${mainHand.id}-second` };
-    return { appearance, equipment: held };
+    return { appearance, equipment: held, shape };
   }
   const armed = cast(assets, { people: bearer.id, frame, weapon, offHand: 'none' }, 3).equipment;
   const equipment = emptyEquipment();
   equipment.items.mainHand = armed.items.mainHand;
-  return { appearance, equipment };
+  return { appearance, equipment, shape };
 }
 
 /**
@@ -198,18 +195,21 @@ interface Probe {
   tree: PosedTree | null;
 }
 
-/** One people with one class of weapon, bare. */
+/** One body with one class of weapon, bare. */
 export async function heldFound(
   assets: CharacterAssets,
   library: MeshLibrary,
-  people: People,
+  who: CheckedBody,
   weapon: HeldWeapon,
-  frame = people.frames[0],
+  frame = who.people.frames[0],
 ): Promise<HeldFound> {
-  const { appearance, equipment } = heldCast(assets, people, weapon, frame);
-  const plan = assets.wardrobe.plan(appearance, people, equipment);
+  const cast = heldCast(assets, who, weapon, who.shape ? undefined : frame);
+  const { equipment } = cast;
+  const plan = who.shape
+    ? assets.wardrobe.plan(who.looks, who.people, gearInShape(shapeById(who.shape.id)!, equipment))
+    : assets.wardrobe.plan(cast.appearance, who.people, equipment);
   const built = buildLevel(plan.mesh, library, 0);
-  const figure = new CharacterFigure(assets, bareSurface(assets), { appearance, equipment });
+  const figure = new CharacterFigure(assets, bareSurface(assets), cast);
   await figure.ready;
   const { rig } = figure.animator;
   const two = equipment.items.offHand !== undefined;
@@ -273,7 +273,7 @@ export async function heldFound(
   let frames = 0;
   throughSet(figure, (doing, at) => {
     if (doing !== worst[0]?.doing) {
-      const what = { people: people.id, frame, weapon, doing };
+      const what = { people: who.id, frame, weapon, doing };
       worst = probes.map((p) => ({
         ...what,
         depth: 0,
@@ -464,15 +464,15 @@ export async function heldDepths(...of: Parameters<typeof heldFound>): Promise<H
   return (await heldFound(...of)).depths;
 }
 
-/** Every people's first frame with each kind of weapon, and with two alike. */
+/** Every body's first frame with each kind of weapon, and with two alike. */
 export async function allHeld(
   assets: CharacterAssets,
   library: MeshLibrary,
-  peoples: readonly People[] = BODIES,
+  bodies: readonly CheckedBody[] = BODIES,
   weapons: readonly HeldWeapon[] = ['twoHanded', 'staff', 'oneHanded', 'bow', 'axes', 'swords'],
 ): Promise<HeldFound> {
   const out: HeldFound = { depths: [], pairs: [] };
-  for (const p of peoples)
+  for (const p of bodies)
     for (const w of weapons) {
       const { depths, pairs } = await heldFound(assets, library, p, w);
       out.depths.push(...depths);

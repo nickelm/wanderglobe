@@ -348,8 +348,9 @@ export class CharacterFigure {
   /**
    * Goes into a shape, or out of it with null: another mesh and another size, at one moment and
    * in one pose, once its files are there (`fetchAhead` before a fight). Of a body on the shape's
-   * own frame and on everyone's clips the animator stays and goes on where it was; another body
-   * gets a new one, as at any change of frame (`animator`).
+   * own frame and on everyone's clips the animator stays; another body gets a new one, as at any
+   * change of frame (`animator`). Either way it goes on where it was: a step, a stance or a blow
+   * under way is not lost.
    */
   setShape(shape: FigureShape | null): Promise<void> {
     this.shape = shape;
@@ -615,8 +616,11 @@ export class CharacterFigure {
     this.surface.dyes.write(this.drawn.row, plan.dyes, this.surface.textures.layerOf);
     const frame = this.assets.frames[plan.mesh.frame];
     if (this.body.clips !== this.clipsFor(frame, look)) {
+      const before = this.body;
       this.frame = plan.mesh.frame;
       this.body = this.animate(look);
+      // Another body, in the middle of the same step and the same blow.
+      this.body.takeOver(before);
     } else {
       const { rig, measures } = frame;
       const people = bodyById(look.people)!;
@@ -632,16 +636,20 @@ export class CharacterFigure {
     }
     const people = bodyById(look.people)!;
     const { held } = people;
-    const own = held.size !== 1;
+    const own = held.hand !== 1;
     const { measures } = this.assets.frames[this.frame];
     let made = this.body.proportions;
     let scale = 1;
     if (look === bearer) scale = heldSize(rig, look, people, measures, made);
     else {
-      // In a shape a thing stays as large as it was in its bearer's hands, and the sockets stay
-      // where they are on the body the beast was modeled as, however large its bones are now.
+      // In a shape a thing stays as large as it was in its bearer's hands, or as large as the paws
+      // can swing past the belly where that is less, and the sockets stay where they are on the
+      // body the beast was modeled as, however large its bones are now.
       const its = this.assets.frames[bearer.body.frame];
-      scale = held.size * heldSize(its.rig, bearer, bodyById(bearer.people)!, its.measures);
+      scale = Math.min(
+        heldSize(its.rig, bearer, bodyById(bearer.people)!, its.measures),
+        (held.size * look.height) / people.height.mean,
+      );
       made = bodyFor(rig, people, measures);
     }
     const hang = (socket: SocketFrame): Hang => {

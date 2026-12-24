@@ -8,9 +8,10 @@ import type { CharacterAssets } from '../src/app/character/assets';
 import type { MeshLibrary } from '../src/app/character/library';
 import { sizeOf } from '../src/app/character/carriage';
 import { buildLevel } from '../src/app/character/merge';
-import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
+import { BODY_FRAMES, peopleById, PEOPLES } from '../src/game/character/peoples';
 import { checkClipping } from '../tools/characters/checksClip';
 import { checkClothes, posesOf } from '../tools/characters/checksClothes';
+import { plainBody } from '../tools/characters/checksBodies';
 import { timeCosts, triangleCosts } from '../tools/characters/checksCost';
 import { blowSlides, clipSlides, moveSlides } from '../tools/characters/checksFeet';
 import {
@@ -70,10 +71,7 @@ describe('the clips', () => {
   });
 
   it('lift the foot a troll steps with in its blows', () => {
-    const blows = blowSlides(
-      assets,
-      PEOPLES.filter((p) => p.id === 'troll'),
-    );
+    const blows = blowSlides(assets, [plainBody(peopleById('troll')!)]);
     expect(blows).toHaveLength(9);
     // 0.02 m at the most; it was 0.3 while the foot was dragged along the ground.
     for (const b of blows) expect(b.slide, b.clip).toBeLessThan(0.04);
@@ -82,9 +80,9 @@ describe('the clips', () => {
   it('lift the foot everyone else steps with in a blow', () => {
     const blows = blowSlides(
       assets,
-      PEOPLES.filter((p) => p.id !== 'troll'),
+      PEOPLES.filter((p) => p.id !== 'troll').map((p) => plainBody(p)),
     );
-    expect(blows).toHaveLength(24);
+    expect(blows).toHaveLength(36);
     // 0.044 m at the most; an alv's was 0.21 in `Staff_Thrust` while the foot stayed low.
     for (const b of blows) expect(b.slide, `${b.people}, ${b.clip}`).toBeLessThan(0.06);
   });
@@ -171,7 +169,7 @@ describe('clothes', () => {
 });
 
 describe('what is held', () => {
-  const people = (id: string) => PEOPLES.find((p) => p.id === id)!;
+  const people = (id: string) => plainBody(peopleById(id)!);
 
   it('does not stay in the legs or the hips, on the people whose legs are most in its way', async () => {
     // The worst three sets of all: as the clips have them, for 1.2 s at a time.
@@ -213,7 +211,7 @@ describe('what is held', () => {
       limbsOf(buildLevel(plan.mesh, library, 0), assets.frames.masculine.rig, plan.mesh.pieces);
     const bare = (id: string) => {
       const { appearance, equipment } = heldCast(assets, people(id), 'staff', 'masculine');
-      return limbs(assets.wardrobe.plan(appearance, people(id), equipment));
+      return limbs(assets.wardrobe.plan(appearance, peopleById(id)!, equipment));
     };
     const human = bare('human');
     for (let i = 0; i < 4; i++) {

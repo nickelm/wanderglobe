@@ -39,8 +39,9 @@ export interface Shape {
   /** The capsule round it (m). */
   capsule: People['capsule'];
   /**
-   * How large what it holds is against what it was in the bearer's hands (`size`: a paw is larger
-   * than a hand), and how far out the sockets of its hands and its trunk lie.
+   * What it holds stays as large as in the bearer's hands, but no larger than `size` times a grown
+   * man's on the beast as it is made, so that a small bear's blade does not go through its belly;
+   * and how far out the sockets of its hands and its trunk lie.
    */
   held: People['held'];
   /**

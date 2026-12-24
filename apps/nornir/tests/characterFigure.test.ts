@@ -406,6 +406,54 @@ describe('the figure', () => {
     f.dispose();
   });
 
+  it('lands a blow when it would have, in whichever body it began', async () => {
+    // A feminine body's frame is not the beast's, a troll has clips of its own, and with a long
+    // blade the beast plays the troll's: each time another animator goes on.
+    const all = [
+      ['human', 'masculine', 'oneHanded'],
+      ['human', 'masculine', 'twoHanded'],
+      ['alv', 'feminine', 'oneHanded'],
+      ['vatte', 'feminine', 'twoHanded'],
+      ['troll', 'masculine', 'oneHanded'],
+      ['troll', 'masculine', 'twoHanded'],
+    ] as const;
+    for (const [people, frame, weapon] of all) {
+      const equipment = setDrawn(outfit(people, weapon), true);
+      const make = async () => {
+        const f = new CharacterFigure(assets, surface(), {
+          appearance: someone(people, frame),
+          equipment,
+        });
+        await f.ready;
+        f.drive.stance = 'combat';
+        f.drive.velocity.forward = 2.5;
+        for (let i = 0; i < 40; i++) f.update(1 / 60);
+        f.drive.events.push({ type: 'attack', variant: 1, windup: 0.5 });
+        return f;
+      };
+      // The change falls before the blow lands, or after it, or it goes in and out again.
+      for (const changes of [[], [12], [36], [6, 20]]) {
+        const what = `${people}, ${weapon}, changed at ${changes.join(' and ')}`;
+        const f = await make();
+        const impacts: number[] = [];
+        for (let i = 0; i < 50; i++) {
+          const k = changes.indexOf(i);
+          if (k >= 0) {
+            const { phase } = f.animator.locomotion;
+            await f.setShape(k === 0 ? { id: 'bear' } : null);
+            expect(f.animator.state.action, what).toBe('attack');
+            expect(f.animator.weaponInHand, what).toBe(true);
+            expect(f.animator.locomotion.phase, what).toBe(phase);
+          }
+          f.update(1 / 60);
+          for (const e of f.events) if (e.type === 'impact') impacts.push(i);
+        }
+        expect(impacts, what).toEqual([30]);
+        f.dispose();
+      }
+    }
+  }, 30_000);
+
   it('swings a long haft in a shape as the troll does, round the belly', async () => {
     const f = new CharacterFigure(assets, surface(), {
       appearance: someone('human', 'masculine'),
