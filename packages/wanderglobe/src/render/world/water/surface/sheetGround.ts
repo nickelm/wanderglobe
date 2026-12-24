@@ -13,6 +13,7 @@ import type { TileData } from '../../../../world/gpu/tileSynth';
 import { cellDirection, NO_WATER, WATER_DATA } from '../../../../world/water/waterData';
 import {
   dataTileFor,
+  LAKE_DRY,
   lakeSampler,
   mapSample,
   surfaceSampler,
@@ -72,8 +73,11 @@ export class SheetGround {
   readonly lake: Float64Array;
   /** What the terrain's mesh shows there (m): the ground, or the water on it. */
   readonly shown: Float64Array;
+  /** How deep the terrain paints a river there (m), 0 and less where it paints none. */
+  readonly painted: Float64Array;
   private readonly corners: number;
   private readonly cornerGround: Float64Array;
+  private readonly cornerPainted: Float64Array;
   private readonly cornerShown: Float64Array;
   private row = 0;
   private filled = false;
@@ -93,9 +97,11 @@ export class SheetGround {
     this.ground = new Float64Array(count);
     this.lake = new Float64Array(count);
     this.shown = new Float64Array(count);
+    this.painted = new Float64Array(count);
     this.corners = this.width / 2 + 1;
     this.cornerGround = new Float64Array(this.corners ** 2);
     this.cornerShown = new Float64Array(this.corners ** 2);
+    this.cornerPainted = new Float64Array(this.corners ** 2);
   }
 
   get done(): boolean {
@@ -135,7 +141,9 @@ export class SheetGround {
     const full = this.near(a, b);
     const c = b * this.corners + a;
     const g = (this.cornerGround[c] = full ? s.ground(sx, sy, d) : s.coarse(sx, sy));
-    this.cornerShown[c] = Math.max(0, g, s.lake(sx, sy), full ? s.ground.river() : g);
+    const river = full ? s.ground.river() : -Infinity;
+    this.cornerShown[c] = Math.max(0, g, s.lake(sx, sy), river);
+    this.cornerPainted[c] = Math.max(-LAKE_DRY, river - g);
     return true;
   }
 
@@ -151,13 +159,12 @@ export class SheetGround {
         const o = (j >> 1) * m + (i >> 1);
         const fx = i & 1 ? 0.75 : 0.25;
         const fy = j & 1 ? 0.75 : 0.25;
-        const between = (f: Float64Array) => {
-          const lo = f[o]! + (f[o + 1]! - f[o]!) * fx;
-          const hi = f[o + m]! + (f[o + m + 1]! - f[o + m]!) * fx;
-          return lo + (hi - lo) * fy;
-        };
+        // The mesh's two triangles between four vertices part along (0, 0)–(1, 1).
+        const [p, q, r] = fx >= fy ? [o + 1, 1 - fx, fx - fy] : [o + m, 1 - fy, fy - fx];
+        const between = (f: Float64Array) => q * f[o]! + r * f[p]! + (1 - q - r) * f[o + m + 1]!;
         this.ground[c] = between(cornerGround);
         this.shown[c] = between(cornerShown);
+        this.painted[c] = between(this.cornerPainted);
       }
     this.filled = true;
     return true;

@@ -32,11 +32,14 @@ export const SHEET = {
   widthReach: 3,
   /** A river's water takes on the sea's look over its last this much of fall (m). */
   salt: 0.4,
+  /** A face: ground steeper than this (m/m). A dry cell there looks this far for water (cells). */
+  steep: 1,
+  drape: 4,
   /** Water deeper than this (m) is drawn in squares of `open` cells. */
   deep: 8,
   open: 4,
-  /** Most horizontal meters the shoreline moves per meter of tide. */
-  steepest: 120,
+  /** Most horizontal meters the shoreline moves per meter of tide: the flattest shore's. */
+  flattest: 1000,
 };
 
 /** Floats per vertex of each attribute. */
@@ -71,6 +74,54 @@ export interface SheetMesh {
   cell: number;
   /** Farthest vertex from the origin (m), with the highest tide and the waves. */
   reach: number;
+}
+
+/**
+ * Gives the steep faces in `cells` the water the terrain paints on them, `painted` m deep. Down a
+ * face the ground falls between two vertices of the terrain's mesh by more than the river's level
+ * does between its own points, so cells there come out dry behind painted water. They take the
+ * nearest wet cell's flow, and all water on a face is white. `shown` is as for `buildSheet`.
+ */
+export function drapeFaces(
+  cells: WaterCells,
+  radius: number,
+  shown: ArrayLike<number>,
+  painted: ArrayLike<number>,
+): void {
+  const { stride: W, kind } = cells;
+  const cell = ((Math.PI / 2) * radius) / (cells.size * 2 ** cells.key.level);
+  const { steep, drape } = SHEET;
+  const river = (q: number) => kind[q] === WaterKind.River || kind[q] === WaterKind.Stream;
+  const was = Uint8Array.from(kind, (_, q) => (river(q) ? 1 : 0));
+  for (let j = 1; j < W - 1; j++)
+    for (let i = 1; i < W - 1; i++) {
+      const q = j * W + i;
+      const slope =
+        Math.hypot(shown[q + 1]! - shown[q - 1]!, shown[q + W]! - shown[q - W]!) / (2 * cell);
+      if (slope < steep) continue;
+      if (was[q]) {
+        cells.turbulence[q] = 1;
+        continue;
+      }
+      if (kind[q] !== WaterKind.Dry && kind[q] !== WaterKind.Wash) continue;
+      if (!(painted[q]! > 0)) continue;
+      let from = -1;
+      let best = Infinity;
+      for (let b = Math.max(0, j - drape); b <= Math.min(W - 1, j + drape); b++)
+        for (let a = Math.max(0, i - drape); a <= Math.min(W - 1, i + drape); a++) {
+          const far = (a - i) ** 2 + (b - j) ** 2;
+          if (was[b * W + a] && far < best) [best, from] = [far, b * W + a];
+        }
+      if (from < 0) continue;
+      kind[q] = kind[from]!;
+      cells.depth[q] = Math.min(1, painted[q]!);
+      cells.level[q] = cells.surface[q] = shown[q]!;
+      cells.flowEast[q] = cells.flowEast[from]!;
+      cells.flowNorth[q] = cells.flowNorth[from]!;
+      cells.turbidity[q] = cells.turbidity[from]!;
+      cells.turbulence[q] = 1;
+      cells.shore[q] = Math.max(cells.shore[from]!, 0.5 * cell);
+    }
 }
 
 const wrap = (x: number) => ((x % SHEET.period) + SHEET.period) % SHEET.period;
@@ -277,10 +328,13 @@ export function buildSheet(
     const ci = i - cells.border + 0.5;
     const cj = j - cells.border + 0.5;
     attributes.place.set([s0 + ci * cell, t0 + cj * cell, ci / n, cj / n], 4 * v);
-    const ds = side(e, w, depths) / (2 * cell);
-    const dt = side(u, s, depths) / (2 * cell);
-    const slope = Math.hypot(ds, dt);
-    const run = Math.min(SHEET.steepest, 1 / Math.max(slope, 1e-3));
+    // Where the water's level is known on one side alone, from that side.
+    const rise = (o: number, m: number, row: number): number => {
+      const [a, b] = [far(o) ? q : o, far(m) ? q : m];
+      return a === b ? 0 : (depths[a]! - depths[b]!) / (((a - b) / row) * cell);
+    };
+    const slope = far(q) ? 0 : Math.hypot(rise(e, w, 1), rise(u, s, W));
+    const run = 1 / Math.max(slope, 1 / SHEET.flattest);
     attributes.tide.set(
       [amplitude[q]!, run, shownShare(cells, i, j, sea[q]! + still[q]!, cell)],
       3 * v,

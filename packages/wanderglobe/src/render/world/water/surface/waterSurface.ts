@@ -25,8 +25,8 @@ import type { WorldScene } from '../../worldScene';
 import { coarseGround, dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
 import { sheetMaterial } from './sheetMaterial';
 import type { SheetMaterial } from './sheetMaterial';
-import { sheetReach } from './sheetReach';
-import { buildSheet, SHEET_ATTRIBUTES } from './sheetMesh';
+import { channelsNear, sheetReach } from './sheetReach';
+import { buildSheet, drapeFaces, SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
 import type { SheetTile } from './sheetTiles';
@@ -72,6 +72,18 @@ type Scene = Pick<
   | 'useTiles'
   | 'paused'
 >;
+
+/**
+ * The tide under an eye (m, planet-centered) as a share of half its range. `tidePhase` takes a
+ * direction: near the poles the tide goes with the distance from the axis.
+ */
+export function tideUnder(
+  eye: Readonly<Vec3d>,
+  view: Pick<Scene, 'gameTime' | 'planetOrbit' | 'calendar'>,
+): number {
+  return tidePhase(under.copy(eye).normalize(), view.gameTime, view.planetOrbit, view.calendar);
+}
+const under = new Vec3d();
 
 /** The highest tide anywhere (m): ground below it may flood. */
 const HIGHEST_TIDE = 4.5;
@@ -135,14 +147,15 @@ export class WaterSurface {
     this.frame++;
 
     const u = this.look.uniforms;
-    u.tide.value = this.tide ?? tidePhase(eye, view.gameTime, view.planetOrbit, view.calendar);
+    u.tide.value = this.tide ?? tideUnder(eye, view);
     if (!view.paused && Number.isFinite(this.last))
       u.clock.value += Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    u.viewAngle.value = 2 * Math.tan((view.camera.fov * Math.PI) / 360);
 
-    const under = view.terrain.displayHeightAt(eye) ?? 0;
-    const wanted = sheetTiles(eye, world.radius, under);
+    const ground = view.terrain.displayHeightAt(eye) ?? 0;
+    // Where the terrain is drawn as a cut through its quadtree, the sheets take its tiles.
+    const cut = view.terrain.drawsCut ? view.terrain.lodCut : null;
+    const wanted = sheetTiles(eye, world.radius, ground, cut && ((k) => cut.node(k)?.split));
     this.build(this.inTurn(wanted, eye, world.radius), now);
     this.place(wanted, eye);
     this.evict();
@@ -221,9 +234,14 @@ export class WaterSurface {
     const t1 = performance.now();
     const off = WATER_DATA.pad - cells.border;
     const shown = new Float64Array(cells.stride ** 2);
+    const painted = new Float64Array(cells.stride ** 2);
     for (let j = 0, q = 0; j < cells.stride; j++)
-      for (let i = 0; i < cells.stride; i++, q++)
-        shown[q] = g.shown[(j + off) * g.width + i + off]!;
+      for (let i = 0; i < cells.stride; i++, q++) {
+        const o = (j + off) * g.width + i + off;
+        shown[q] = g.shown[o]!;
+        painted[q] = g.painted[o]!;
+      }
+    drapeFaces(cells, input.radius, shown, painted);
     const sheet = buildSheet(cells, input.radius, shown);
     ms.cells += t1 - t0;
     ms.mesh += performance.now() - t1;
@@ -244,7 +262,8 @@ export class WaterSurface {
   /** A quick look before the ground is read: channels near, a pond, a lake or the sea. */
   private mayHoldWater(k: TileKey, input: WaterDataInput): boolean {
     const edge = ((Math.PI / 2) * input.radius) / 2 ** k.level;
-    if (input.source.forTile(k, WATER_DATA.shoreCells, input.radius).length > 0) return true;
+    if (channelsNear(k, input, (WATER_DATA.shoreCells * edge) / SHEET_LOD.size).length > 0)
+      return true;
     const c = cellDirection(k, 1, 0, 0);
     if ((input.pools?.(c, 0.8 * edge + 100) ?? []).length > 0) return true;
     return dataTilesUnder(k, SHEET_LOD.size).some((d) => {

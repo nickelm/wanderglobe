@@ -8,6 +8,8 @@ import type { CubeFaceUv } from '../../../../core/coords';
 import type { TileKey } from '../../../../core/tiles';
 import { Vec3d } from '../../../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../../../../world/riverIndex';
+import { CHANNEL_SECTION } from '../../../../world/water/channelSection';
+import { segmentDistance, tileCap } from '../../../../world/water/segmentBins';
 import { cellDirection, WATER_DATA } from '../../../../world/water/waterData';
 import type { WaterDataInput } from '../../../../world/water/waterData';
 
@@ -35,6 +37,31 @@ export interface SheetReach {
 export interface CoarseGround {
   height(d: Readonly<Vec3d>): number;
   lake(d: Readonly<Vec3d>): number;
+}
+
+/** The part of a channel's width its water reaches from its line: half, a bend's push included. */
+const HALF = 0.75;
+
+/**
+ * The channels whose water comes within `margin` m of tile `k`: half a wide river's bed can lie in
+ * a tile that its line, which the source lists it by, never comes near.
+ */
+export function channelsNear(
+  k: TileKey,
+  input: Pick<WaterDataInput, 'radius' | 'source'>,
+  margin: number,
+): number[] {
+  const { source, radius } = input;
+  const ids = source.forTile(k, CHANNEL_SECTION.widest + margin, radius);
+  // Read after the listing, which may build streams.
+  const { data } = source.segments;
+  const cap = tileCap(k);
+  const around = Math.sin(cap.angle) * radius + margin;
+  return ids.filter((s) => {
+    const o = s * RIVER_SEGMENT_FIELDS;
+    const half = HALF * Math.max(data[o + 6]!, data[o + 7]!);
+    return segmentDistance(data, s, cap.center, radius) <= around + half;
+  });
 }
 
 /** The blocks of tile `k`'s `(n + 2·pad)²` cells that channels, ponds, lakes or the sea reach. */
@@ -75,17 +102,14 @@ export function sheetReach(
       }
   };
 
-  const { source, radius } = input;
-  const margin = pad * cell;
-  const ids = source.forTile(k, margin, radius);
-  const { data } = source.segments;
+  const ids = channelsNear(k, input, pad * cell);
+  const { data } = input.source.segments;
   const d = new Vec3d();
   for (const s of ids) {
     const o = s * RIVER_SEGMENT_FIELDS;
     const [ax, ay] = place(d.set(data[o]!, data[o + 1]!, data[o + 2]!));
     const [bx, by] = place(d.set(data[o + 3]!, data[o + 4]!, data[o + 5]!));
-    // A bend pushes the water at most a quarter of the width to its side.
-    mark(ax, ay, bx, by, cells(0.75 * Math.max(data[o + 6]!, data[o + 7]!) + REACH.beside));
+    mark(ax, ay, bx, by, cells(HALF * Math.max(data[o + 6]!, data[o + 7]!) + REACH.beside));
   }
   const middle = cellDirection(k, n, n / 2, n / 2);
   for (const p of input.pools?.(middle, 0.75 * width * cell) ?? []) {
