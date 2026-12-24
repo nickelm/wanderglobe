@@ -2,7 +2,7 @@
  * Tile synthesis: heights and materials for any tile
  * key, as a pure function of each sample's direction on the sphere.
  *
- *   h(dir) = global(dir)                    bicubic eroded global height
+ *   h(dir) = global(dir)                    the eroded global height by a smooth spline
  *          + detail(dir) · fade             ridged / fBm octaves below the global cell size,
  *                                           amplitude from uplift, roughness exponent H
  *          + gullies(dir) · fade            erosion filter: 3D Gabor waves across the slope,
@@ -66,7 +66,7 @@ import {
 import type { GlobalGrid } from './globalGrid';
 import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
-import { bicubicSamplerWgsl } from './gridWgsl';
+import { SPLINE_PATCH_WGSL, splineSamplerWgsl } from './gridWgsl';
 import { NOISE_WGSL, packPermutations } from './noiseWgsl';
 import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
@@ -1224,8 +1224,9 @@ ${NOISE_WGSL}
 ${STRATA_WGSL}
 ${LANDFORM_MASK_WGSL}
 ${snowLineWgsl(canopySeed(opts.seed))}
-${bicubicSamplerWgsl('sampleHeight', 'gHeight')}
-${bicubicSamplerWgsl('sampleUplift', 'gUplift')}
+${SPLINE_PATCH_WGSL}
+${splineSamplerWgsl('sampleHeight', 'gHeight')}
+${splineSamplerWgsl('sampleUplift', 'gUplift')}
 
 const R: f32 = ${f(R)};
 const RELIEF: f32 = ${f(opts.reliefScale)};
