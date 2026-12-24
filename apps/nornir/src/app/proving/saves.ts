@@ -7,7 +7,9 @@
  * center, the heading, the feet's height, the packs at the den). They live in the same IndexedDB
  * database and object store as the shell's saves (`SAVE_STORE`, through `SaveStore` and the
  * engine's `GameStore`), under their own profile (`PROVING_PROFILE`) and ids
- * (`proving-ground/attempt-<n>`). The store exists in every database a build since WP-2.116 has
+ * (`proving-ground/attempt-<n>`). The `game` field holds health and vigor, the attempt and the
+ * player's character (`game.character`, P-051: optional, so a slot from before it was written
+ * reads as one without, and the format stays as it was). The store exists in every database a build since WP-2.116 has
  * opened, so the page adds no object store and raises no database version (which another tab
  * holding the database open could block); the shell lists saves per profile, so it never shows
  * these; and the records share one format and one migration with the shell's.

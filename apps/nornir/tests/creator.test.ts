@@ -337,6 +337,33 @@ describe('the character in the store', () => {
     expect(page.currentCharacter()).toBe(found);
   });
 
+  it('tells when it was kept, and nothing where none is', async () => {
+    let page = await reload();
+    expect(await page.recallCharacter(store)).toBeNull();
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_123_000);
+    await page.rememberCharacter(store, troll());
+    page = await reload();
+    expect(await page.recallCharacter(store)).toBe(1_800_000_123);
+    expect(page.characterIsMade()).toBe(true);
+    // A choice made meanwhile stands, and the time is told all the same.
+    page = await reload();
+    const reading = page.recallCharacter(store);
+    page.setCurrentCharacter(found);
+    expect(await reading).toBe(1_800_000_123);
+    expect(page.currentCharacter()).toBe(found);
+    // A record this build cannot read tells none.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await store.put({
+      id: page.CHARACTER_SAVE_ID,
+      format: SAVE_FORMAT + 1,
+      name: '',
+      profile: page.CHARACTER_PROFILE,
+      savedAt: 5,
+      game: defaultGameState(),
+    });
+    expect(await (await reload()).recallCharacter(store)).toBeNull();
+  });
+
   it('falls back with a note where the kept one is broken', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const page = await reload();
