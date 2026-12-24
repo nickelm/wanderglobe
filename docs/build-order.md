@@ -3201,6 +3201,12 @@ Nornir, after WP-2.163 and ahead of WP-2.132 (D-1014; first ordered after it), o
 
 **Done when:** each of the four, and the rövare of all five peoples, fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
 
+### WP-2.164 Fighting with two weapons
+
+Nornir, after WP-2.161 (D-1028; Niklas, 2026-12-24). A weapon set `dual` made in the tools from the present clips and their mirror images: the stance, three blows (right, left, both), the crossed guard, drawing and sheathing both, on every people's rig, the troll's among them; the state machine, the figure and the trails follow the hand that strikes. The bärsärk slings its shield during the roar and rages with two axes. _Files:_ `apps/nornir/tools/characters/authored*.ts`, `apps/nornir/src/game/animation/`, `src/app/character/figure.ts`, `src/app/proving/foeFigure.ts`.
+
+**Done when:** the player with two one-handed weapons of any type strikes with both hands in turn; the held check keeps its bounds for both weapons and neither goes through the other; the bärsärk's rage is told from its calm by its outline alone; films of the set on each people; tests; `npm run check` passes.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
