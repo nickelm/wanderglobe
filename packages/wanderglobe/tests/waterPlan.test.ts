@@ -14,7 +14,7 @@ let plan: WaterPlan;
 
 beforeAll(() => {
   plan = planWater(input);
-});
+}, 60_000);
 
 const data = () => plan.pool.all.data;
 const typeOf = (s: number) => plan.pool.extra[s * EXTRA_FIELDS + EX.type]!;
@@ -71,7 +71,7 @@ describe('the water plan', () => {
     expect(again.features).toEqual(plan.features);
     expect(again.forms).toEqual(plan.forms);
     expect(again.salt).toBe(plan.salt);
-  }, 20_000);
+  });
 
   it('holds finite numbers only', () => {
     const { count } = plan.pool.all;

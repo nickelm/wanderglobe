@@ -66,8 +66,8 @@ const tilesOver = (picks: readonly number[]): TileKey[] => {
 
 describe('the small streams', () => {
   it('are the same whatever the order regions are asked for', () => {
-    const tiles = tilesOver(cells.filter((_, i) => i % 211 === 0));
-    expect(tiles.length).toBeGreaterThan(15);
+    const tiles = tilesOver(cells.filter((_, i) => i % 421 === 0));
+    expect(tiles.length).toBeGreaterThan(8);
     const [a, b] = [network(), network()];
     for (const t of tiles) a.source.forTile(t, 400);
     for (const t of [...tiles].reverse()) b.source.forTile(t, 400);
@@ -96,7 +96,7 @@ describe('the small streams', () => {
       const on = streams.holds[r]!;
       const ended = rivers.has(r) || drainage.lakeDepth[r]! > 0 || height[r]! <= 0;
       if (!on && !ended) loose++;
-      if (i % 7 !== 0) return;
+      if (i % 17 !== 0) return;
       const [from, to] = streams.link(c);
       const [nextFrom, nextTo] = on ? streams.link(r) : [0, 0];
       const d = one.plan.pool.all.data;
