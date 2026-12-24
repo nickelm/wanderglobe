@@ -2647,7 +2647,7 @@ Engine, then Nornir, after WP-2.122 (D-717: the controls and movement come first
 - **WP-2.147 Body, peoples and the creator.** The character drawn from its record in the app, the peoples with the troll, the creator screen and its save. **Built** 2026-12-23. Decisions: D-912 to D-917, D-919, D-920, D-923, D-925. Seen in Chromium on the software driver; not on a GPU or a phone.
 - **WP-2.148 Locomotion.** The walker replaced in the world view and on the proving ground; gaits, jump, fall, swim, foot IK, lean and look-at on the controller. **Built** 2026-12-23. Decisions: D-918, D-921, D-922, D-924. The world view was judged on Dawn, not in a browser; the smoke test stops at the walk on the machine without a GPU, as it does with the code before this package.
 - **WP-2.149 Equipment, combat and life.** Worn and held items, sheathed and drawn, dyes, wear and trim; the clips of combat and of rest, gathering, talk and emotes. **Built** 2026-12-23. D-927 to D-932 and D-935 hold (Niklas, 2026-12-23). The slice's rules have no block, stun or cast and give a bow a melee reach, so those clips play from the proving ground's panel. The faults known then are in the handover below.
-- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926). **Built** 2026-12-23: `gallery.html`, `tools/characters/gallery.shots.mjs` and `checks.preview.ts`. D-933 and D-934 hold (Niklas, 2026-12-23). No graphics card has run the bench. WP-2.149 and WP-2.150 as built merged into `main` on 2026-12-23 at Niklas's word ("Yes, go ahead and merge").
+- **WP-2.150 Performance and the gallery.** Animation detail by distance, 31 characters measured, the gallery with its screenshots and the automatic checks. Assets load as they are needed, by garment, texture set and clip group, in place of one download (D-926). **Built** 2026-12-23: `gallery.html`, `tools/characters/gallery.shots.mjs` and `checks.preview.ts`. D-933 and D-934 hold (Niklas, 2026-12-23). No graphics card has run the bench. Niklas on the deployed gallery, 2026-12-23: "the gallery looks great". WP-2.149 and WP-2.150 as built merged into `main` on 2026-12-23 at Niklas's word ("Yes, go ahead and merge").
 
 WP-2.146 to WP-2.148 merged into `main` on 2026-12-23 at Niklas's word ("Looks great. [...] I need it merged to main"), for the test on the G14 and the iPhone; their open decisions, D-903 to D-925, hold since the same day.
 
@@ -2876,6 +2876,48 @@ The generation is not the peak, so a lower global resolution, which would change
 
 **Merged for the test, not signed off** (2026-12-23, Niklas: "Yes, merge the phone package so I can test it"): a phone reaches only what `main` deploys. The sign-off and the open questions wait for the iPhone's and the Galaxy Tab's results.
 
+**The first test on the iPhone** (2026-12-23, build 58029eb, seed 1983): the world was saved, and the page reset as the map opened. The orange box said "while the map was open", with 256 MiB of graphics memory, which is what Chromium asks for after the scenes stand and before the map's first frame. Loading the saved world took 40.9 s, 25.7 s of it in the scenes, and the page reset at the same place. The phone keeps no crash report from the day.
+
+**What was found.** The graphics memory is modest at that moment; the script's is not. The scenes' build, timed alone in Bun, whose JavaScriptCore is Safari's script engine, made about 60 GB of objects that lived for a moment, and the process grew from 1.2 GiB to 4.6 GiB, the most as the map took its terrain and drew its first frame. V8, the engine in Chrome on a desktop, held the same build at 1.9 GiB, so no measurement in Chromium showed it. Half came from naming each tile round every road, path and river segment by a fresh string (`RiverTables`). Another 5 million small objects stayed for good: the clearings that keep trees off roads and paths.
+
+**What changed.** A tile in these tables is a number (`src/core/tileNumber.ts`), and a segment well inside its tile is listed without looking round it. A clearing on a road, a path or a bank is an index into the segments' own arrays; bridges, mouths, towns and sites stay objects. The map's biome colors are filled one cube face at a time. Measured on seed 1983 with its 7,343 aligned links, on the loaded test machine:
+
+| The scenes' build in JavaScriptCore (Bun)   | Before         | After        |
+| ------------------------------------------- | -------------- | ------------ |
+| Process at most, with the map's first frame | 4,627 MiB      | 2,516 MiB    |
+| Roads' scene (`InfraScene`)                 | 9.4 to 14.7 s  | 1.6 to 4.2 s |
+| Terrain's tables (`terrain.setWorld`)       | 24.9 to 27.6 s | 4.0 to 4.6 s |
+
+The results are the same: the bytes written to the GPU, the rivers', roads' and paths' tables, the segments and the built-up tiles are equal over the whole world, as are 858,000 answers on where a tree, a tuft or a building may stand. No digest moved and `GENERATOR_VERSION` stays 38.
+
+The orange box also says more. In the scenes it names the part (roads, terrain, settlements, bridges, map relief, map lines); on the map and in a walk that ended early it says how many frames were drawn, or that none was; below stands the visit's first uncaught error, if there was one.
+
+**Checks of the fix.** Typecheck, lint and build are clean, and CI passes. Unit tests: 2,163 of 2,164 in a full run on the loaded machine; `characterLoading.test.ts` failed there on its fixed wait and passes alone. The 12 GPU test files that read these tables: 38 of 40 tests on the loaded machine; the two that ran into their 60 s limit (`tileSynth.test.ts`) pass on a quiet one. The rest of the GPU tests were not run again. The map's globe, region and cities at 384 × 832 under the device budget have no differing pixel from before. In Chromium at the iPhone's size the page, ended in the scenes and on the map, names both places on its next start; the map was not seen drawn there, since the software driver was too slow.
+
+**Not proven.** That this memory is what ends the page on the phone. Bun is not WebKit: it runs on a machine with 16 GB, and its collector lets a process grow further than a phone's would. The phone's next visit decides it.
+
+**The fix merged for the test, not signed off** (2026-12-23, Niklas: "Yes, please merge both!").
+
+**The second test on the phone** (2026-12-23, iPhone 18 Pro in Chrome). The map works: "saw the globe and could spin it with good fps". The walk drew the character and the ground cover, the screen flashed white after about 20 s and the page reset. The start screen said: 48 frames, 529 MiB of graphics memory (at most 531), and "Its first error: setPipeline: invalid RenderPipeline". The dialogs did not scroll and did not fit.
+
+**Finding.** WGSL guarantees a shader stage 8,192 bytes of private variables, and as many to each function. Safari refuses a shader over it; Chromium does not check. three.js declares a private variable for every value it names. Counted in the shaders of a walk on seed 1983, with a vector of three as three numbers and as four:
+
+| Shader                         | Private bytes, as three | As four | After: private | After: the entry point's |
+| ------------------------------ | ----------------------- | ------- | -------------- | ------------------------ |
+| Ground, fragment               | 10,940                  | 12,816  | 3,828          | 3,732                    |
+| Ground's second pass, vertex   | 8,632                   | 10,620  | 2,164          | 2,060                    |
+| Ground's second pass, fragment | 6,844                   | 8,524   | 2,544          | 2,428                    |
+| Ground, vertex                 | 6,504                   | 7,924   | 1,604          | 1,504                    |
+| Volumetrics, fragment          | 6,292                   | 7,568   | 2,684          | 2,708                    |
+
+So the ground's shader could not compile on the phone, which agrees with what Niklas saw. The proving ground draws a simpler ground. That the reset itself follows from the refused shader is likely and not proven: memory may be a second cause.
+
+**The fix.** `src/render/common/shaderVariables.ts` rewrites a generated shader before it compiles: a variable written once, and read only after that and inside the same block, becomes a `let`, which counts for nothing; half of what is left moves into the entry point, which has a budget of its own. The arithmetic stays the same: a walled city from its road, a walled town at dusk and the map's globe and cities on seed 1983 differ in no pixel. `requestRendererDevice` applies it on WebKit only, so every page has it and the G14's shaders do not change. In the headless tools `LEAN_SHADERS=1` applies it too, and refuses a shader over the limit as Safari does. The start screen now also keeps the renderer's own reason for a failed pipeline, with the material's name, in place of the error that follows from it.
+
+**The dialogs.** The start screen, the places panel and the challenge's cards end inside the window and scroll by finger. The character creator scrolled already but had little room: its list has 259 px instead of 217 px upright on a 402 × 700 window and 193 px instead of 93 px sideways. Text fields have 16 px on touch screens, since iOS zooms the page into smaller ones. Checked in Chromium with touch at 402 × 700 and 760 × 330.
+
+**Merged for the test, not signed off** (2026-12-23, Niklas: "Please merge and push so I can try. You are correct that I see no ground, just sky (ground is all black at the moment before you pushed)."). That the ground was missing agrees with the finding.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
@@ -2925,6 +2967,77 @@ Nornir, on WP-2.123 and WP-2.124. The challenge generator (`rng(seed, "nornir-ch
 Nornir only, on WP-2.122, WP-2.126 and WP-2.130. The attempt as a state machine, headless: the start in the village, the clock, success, failure, the respawn at the next day's start, the count and the best time, in the save's `challenge` part. The village and the peak come from the rules of D-695 that need no walkability field (a village or hamlet, mild, gentle, near a river; a peak 4 to 12 km off, 500 to 2,000 m up, visible, on the skyline), from `rng(seed, "nornir-challenge")`, behind an interface WP-2.125b's generator replaces. The clock's estimate comes from the straight line on the controller's speed model times a detour factor of 1.3, then D-696's rule. The summit cairn. The shell gets the player's health: falls cost health in the world and can kill. The screen says the goal, its distance, and how an attempt ended, plainly; the compass ribbon and the bars' style are WP-2.131's.
 
 **Done when:** the same seed gives the same village and peak twice, and 20 seeds each give one, with the rule that fired; tests hold the clock (the sun's 6° under the apparent horizon, the first day with a dusk), success within 15 m and 5 m, and each way to fail; an attempt saved, reloaded and ended keeps its count and best time; frames of the start with the peak in view, the cairn, and the success and failure screens.
+
+**Handover** (2026-12-23, `wp-2.125a-attempt`, from c1f92d9, `main` merged at 6299be2; game track; nothing under `packages/wanderglobe` changed; no new decision ids; `SAVE_FORMAT` stays 2). **Built.**
+
+- **The challenge** (`apps/nornir/src/game/challenge/`, headless). `numbers.ts` holds every figure, `types.ts` the two seams: `ChallengeWorld` (what a choice asks of the world) and `ChallengePick` (what makes one). `pick.ts` is the stand-in choice; WP-2.125b's generator is another `ChallengePick`, and the attempt, the clock, the save and the shell see only the `Challenge` it returns. `clock.ts` has the estimate, the budget and the start before a nightfall, `attempt.ts` the state machine, `record.ts` the save's `challenge` part (`v: 1`).
+- **The choice.** Villages and hamlets in a mild biome on gentle ground near a river, the coziest first; for each, the named peaks in D-695's bands, then heights with 150 m of prominence, named for the village ("Tarberg Pike") from `rng(seed, "nornir-challenge")`. The top must be in sight from the village over the bare ground, on the skyline, and at least 1° over the nearer ground. Where nothing fits, the bands widen twice; the last resort is the highest ground in sight. The rule that fired is in the record and in the browser's console.
+- **The clock** (D-696). The straight way's run on the controller's own speeds, uphill slowed, times 1.3; the budget by D-696's rule. The attempt starts that long before the engine's `night` in the village, on the first day that has one and is light at the start.
+- **The shell** (`apps/nornir/src/app/challenge/`). The start screen offers the challenge beside the free walk; `?challenge` begins it, or goes on with it, once the world is ready. A line at the top says the goal's name, an arrow, the distance, the direction and the height left; the health bar stands under it. A night line comes in the last five minutes (D-713). Cards at the start, the top, nightfall and death hold the clock and the character. The clock's keys, the free camera and the places list rest during an attempt, except under `?dev`.
+- **Health.** The player is a `Combat` of one until the wolves come: a landing costs `fallHarm`'s share, health comes back out of a fight, and a fall can kill. A walk without a challenge has health too, and whoever dies in one rises where it began.
+- **The cairn** (`cairn.ts`): a cone of painted field stones a man high, with its lowest courses under the ground, on the drawn ground at the top.
+- **Saves.** One slot a challenge and world, written at every start and end, every 60 s and on leaving for the map. A failure is written as it happens. The first attempt's choice is saved with it, so a later build's choice does not move a running one.
+- **Touch.** The walk has the proving ground's controls, with _Map_ in _Reset_'s place; `?touch` shows them without a touch screen. Their rules moved from `proving.css` to `touch.css`. `main`'s _Emote_ button opens the action menu here too.
+- **The start's place.** Most hamlets have a well in their middle. `WalkGround.put` takes `clear`: it puts the body where there is room about it, and moves it when something comes to stand there while it has not left.
+
+**What the stand-in does not promise: that a way leads up.** It proves no route. It prefers tops with a gentle flank, and that is a hint only. WP-2.125b proves the route.
+
+**So the body was sent up.** A script (scratch, not committed) planned a way on heights 4 m apart, then drove the real `CharacterController` along it with the attempt running: 60 Hz, `main`'s ground at 1adc4c5 with its fine relief. **It reached 16 of the 20 tops inside the budget**, the last column of the table. **It found no way up in four worlds: 1983, 1, 5 and 18.** Their tops stand over belts steeper than the script's limits (38.5° along the way, 42.5° across it; the body climbs 40°), so a narrow way may still exist, but do not expect one. **1983 is the shell's default world**: its challenge starts, runs and fails as it should, and its top may be out of reach. Three things the script leaves out: the water, the trees, rocks and houses, and the roads' edits. It also knows the ground, which a player does not.
+
+**The done-whens.** (1) **The same village and peak, and 20 seeds each give one.** _takes a named peak in the bands, and the same one twice_ in `tests/challenge.test.ts`, on made worlds; on the real worlds three runs over the 20 seeds gave the same challenge and the same facts to the last digit, the third with `main`'s new relief.
+
+| Seed | Village               | Peak             | Distance | Climb  | Rule        | Over the ground | Estimate / budget | The body's climb  |
+| ---- | --------------------- | ---------------- | -------- | ------ | ----------- | --------------- | ----------------- | ----------------- |
+| 1983 | Brostak, hamlet       | Mount Lan        | 8.9 km   | 1989 m | wider named | 3.5°            | 35 / 60 min       | no way found      |
+| 1    | Stamoth, hamlet       | Mount Stend      | 11.5 km  | 2463 m | wider named | 7.1°            | 43 / 60 min       | no way found      |
+| 2    | Giafiamin, hamlet     | Giafiamin Tor    | 7.5 km   | 1370 m | unnamed     | 2.2°            | 32 / 57 min       | 23.9 min, 7.9 km  |
+| 3    | Ulunamsar, village    | Ulunamsar Fell   | 10.8 km  | 563 m  | unnamed     | 1.8°            | 33 / 58 min       | 24.7 min, 11.1 km |
+| 4    | Badets, hamlet        | Badets Fell      | 6.2 km   | 737 m  | unnamed     | 3.8°            | 22 / 40 min       | 17.1 min, 6.6 km  |
+| 5    | Akosuy, village       | Akosuy Fell      | 9.8 km   | 662 m  | unnamed     | 3.2°            | 29 / 52 min       | no way found      |
+| 6    | Zastechya, hamlet     | Zastechya Height | 10.7 km  | 538 m  | unnamed     | 1.7°            | 33 / 57 min       | 25.1 min, 11.2 km |
+| 7    | Tarberg, village      | Tarberg Pike     | 4.3 km   | 801 m  | unnamed     | 8.2°            | 16 / 30 min       | 15.0 min, 5.3 km  |
+| 8    | Lesychyak, village    | Lesychyak Tor    | 5.6 km   | 1097 m | unnamed     | 7.8°            | 22 / 41 min       | 21.4 min, 7.5 km  |
+| 9    | Feimer, village       | Feimer Height    | 5.8 km   | 577 m  | unnamed     | 2.8°            | 21 / 38 min       | 15.5 min, 6.1 km  |
+| 10   | Draatheirby, hamlet   | Mount Droge      | 13.9 km  | 1565 m | wider named | 1.8°            | 51 / 60 min       | 38.9 min, 14.5 km |
+| 11   | Kibay, hamlet         | Kibay Height     | 7.3 km   | 934 m  | unnamed     | 2.6°            | 28 / 49 min       | 21.1 min, 8.0 km  |
+| 12   | Mage, hamlet          | Mage Tor         | 8.4 km   | 768 m  | unnamed     | 4.0°            | 28 / 49 min       | 36.7 min, 16.1 km |
+| 13   | Stystovyl, hamlet     | Mount Zhoge      | 11.3 km  | 689 m  | named       | 2.1°            | 34 / 59 min       | 27.4 min, 11.9 km |
+| 14   | Chel, village         | Mount Qagom      | 9.9 km   | 879 m  | named       | 2.3°            | 33 / 58 min       | 25.7 min, 10.1 km |
+| 15   | Dasakkent, village    | Dasakkent Height | 6.4 km   | 539 m  | unnamed     | 2.5°            | 20 / 37 min       | 22.9 min, 10.0 km |
+| 16   | Shyasusk, village     | Shyasusk Crag    | 6.5 km   | 629 m  | unnamed     | 2.7°            | 22 / 40 min       | 17.0 min, 6.9 km  |
+| 17   | Kendberg, hamlet      | Kendberg Tor     | 9.4 km   | 1703 m | unnamed     | 7.3°            | 31 / 55 min       | 44.4 min, 16.7 km |
+| 18   | Dvydyan, village      | Dvydyan Fell     | 5.9 km   | 1612 m | unnamed     | 10.2°           | 25 / 44 min       | no way found      |
+| 27   | Khanaymbusar, village | Khanaymbusar Tor | 5.5 km   | 810 m  | unnamed     | 8.0°            | 20 / 37 min       | 16.3 min, 5.9 km  |
+
+Every top is in sight and on the skyline. _Over the ground_ is how far the top stands over the ground nearer than the mountain. The rules fired: an unnamed height in D-695's bands 15 times, a named peak in them twice (13 and 14), a named peak in the bands widened once three times (1983, 1 and 10). No seed fell to the last resort. The choice makes 9 to 358 level-6 tiles; on lavapipe that took 2 to 127 s, most of it beside other jobs. In the browser it waits for the GPU's answer about 240 times on the stand-in world, at worst one a frame, as it was here with the map drawing behind it. That would be about 4 s at 60 frames a second and 8 s at 30, not measured on a real GPU, with _Looking for a village and a peak…_ on the button.
+
+(2) **The clock, success and each failure** (`tests/challenge.test.ts`, 24 tests; `tests/challengePlay.test.ts`, 11): _sets nightfall with the sun 6° under the apparent horizon at the village_; _takes the first day that has a nightfall, where summer has none_; _gives 1.6 times the estimate and five minutes, from 25 to 60_; _succeeds within 15 m across and 5 m up or down of the top, and not beyond_; _fails at nightfall where the player stands: later at the top than in the village_; _fails at a death, even at the top_; _begins again at the next day's start in the village_. (3) **Saved, reloaded and ended**: _keeps count and best time through a save, a load and an end_; _cannot load a failure away: the slot holds it, and the next attempt counts on_. (4) **Frames**: below.
+
+**Frames** (`apps/nornir/tools/out/wp2125a/`, not committed; all looked at). On the real ground, by the engine's headless renderer with the game's cairn added, at the attempt's own day and hour: `start-7.png`, from the start in Tarberg over the river, Tarberg Pike alone on the skyline; `start-1983.png`, from the start in Brostak, Mount Lan small over the trees behind two houses; `cairn-1983-close.png` and `cairn-1983-rise.png`, the cairn on Mount Lan's grass top from 9 m and from 38 m.
+
+In the shell (headed Chromium under Xvfb over lavapipe, build c19a0b4, this package's last code; the first three again at 1692310, after WP-2.153 came in): **these stand on a stand-in ground.** The engine's tile kernel takes more memory to compile here than the container has, so the test page swapped it for the global grid's smooth heights, with `detail=0`; the land's colors, the floating far tiles and the water are the stand-in's. On it seed 1983 gives another pair, Vlosa and Mount Tozhatar. The panels, the words, the figure and the cairn are the shell's own. `shell-offer.png`: the start screen with the challenge over the free walk; _Begin the challenge_ was clicked there in a small window and led to the start card (no frame of that kept). `shell-start.png`, `shell-walk.png`: the start card, then the goal's line and the health. `shell-cairn.png`: the cairn from 30 m. `shell-reached.png`: the success card. `shell-death.png`: a landing at 60 m/s, attempt 2 failed. `shell-reloaded.png`: the page opened again after that failure, attempt 3 and the best time kept; the figure stands in the well there, three frames before its obstacle was known, and 8 m beside it in the next state read. `shell-dusk.png`, `shell-nightfall.png`: "Night falls in 4 minutes", then the failure card. `phone-start.png`, `phone-walk.png`, `phone-dusk.png`, `phone-nightfall.png`: the same at 390 × 780 with touch. The script put the figure near the top, set the clock toward night and dealt the fall, so the times on the cards are not a walk's; the state machine did the rest.
+
+**Checks.** At 095e86d, the merge with 6299be2: the type check of both workspaces, the lint and the build pass; the engine's layering and surface tests pass. Without a GPU, before the last two merges: 2,171 tests of both workspaces pass, 167 skip, 1 fails. Nornir's tests at 095e86d: all but three pass. The failures are all timings on a machine shared with another session's test run (load 20 on 4 cores): `tests/characterLoading.test.ts` waits a fixed 150 ms for files, and _is under budget and allocates nothing that grows_ in `tests/animation.test.ts` measured 185 against 180. This package touches neither file nor what they test, and at 095e86d both pass when run alone, twice each. CI (no GPU), which runs both workspaces' tests: green on 1692310 and on 095e86d.
+
+**Merging with `claude/dazzling-bohr-upjos0`** (at b0f5a2c): `git merge-tree` gives no conflict. The touch rules moved from `proving/proving.css` to `proving/touch.css`; a later change to them goes there.
+
+**To try.** After the merge, on the phone or the G14: `https://nickelm.github.io/wanderglobe/?seed=7&challenge`. Tarberg Pike is 4.3 km off and stands clear on the skyline; the body climbed it in 15 minutes of a 30-minute budget. Without a character yet, the creator opens first. On the phone the app still reset after the world was made (WP-2.153 is on `main` for that test), so take the G14 first. Before the merge, on the G14 only: `npm run build && npm run preview`, then `http://localhost:4173/wanderglobe/?seed=7&challenge`; a phone needs the site, since WebGPU asks for https. Look for: the peak ahead at the start; whether the river in front of Tarberg costs too much; whether steep ground reads as steep before it stops you; a fall that hurts; the light going in the last minutes. Then fail once and reload: the next attempt should count on. Seeds 9, 4 and 16 are nearly as short; 1983 is the one to avoid.
+
+**Not verified.** A real GPU, the G14, a phone, and the memory the choice takes there (it keeps up to 48 tiles of about a megabyte while it looks). The shell on the real ground: the browser frames use a stand-in for the ground. A person's climb to a top. The choice's time on a real GPU.
+
+**Limits.**
+
+- Sight and skyline look at the bare ground: a wood or a house can hide the top at the start.
+- The cairn is no obstacle: the player walks through it.
+- A climber's nightfall comes a few minutes after the village's, which the start card and the last minutes' line count to.
+- A reload goes back to the last save, up to 60 s; it does not undo a failure.
+- Loading a slot from another generator's world begins the challenge afresh.
+
+**Requests to the world track.** (a) A settlement's biome in the graph: the choice reads it from the coarse maps through the host. (b) `FeatureKind`'s codes exported by the contract: the choice names the peak's code itself (`PEAK = 9` in `pick.ts`). (c) A way for a game to add a solid to the obstacles, for the cairn.
+
+**Open questions** (recommendations): (a) D-712 says one slot an attempt; the shell keeps one slot a challenge, which the next attempt overwrites, since the count and best time live there: keep. (b) The clock's keys, the free camera and the places list rest during an attempt, `?dev` excepted: keep. (c) A named peak in widened bands is taken only after unnamed heights in D-695's bands: keep; the name matters less than the distance and the climb. (d) The shell's default world is 1983, whose top may be out of reach. Until WP-2.125b proves routes, either leave it and try seed 7, or let the choice drop a pair whose top has no way down on finer ground, which would cost several seconds a pair: leave it, since WP-2.123 and WP-2.125b do that properly. (e) On a touch screen the orientation HUD hides during the walk, because it covered the buttons; `?hud` brings it back: keep.
+
+**Merged for the test, not signed off** (2026-12-23, Niklas: "Yes, please merge both!"). The open questions wait for his test.
 
 #### WP-2.125b The generator and the frozen route
 

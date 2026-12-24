@@ -31,28 +31,28 @@ The named gods (Odin, Thor, Freya) do not appear. Named figures from the Eddas w
 
 ### 3. The monsters
 
-| Name, plural           | What it is                                                              | Where                        | Role             | Basis                                 |
-| ---------------------- | ----------------------------------------------------------------------- | ---------------------------- | ---------------- | ------------------------------------- |
-| varg, vargar           | Wolf; built                                                             | Open country, forest         | ordinary         | animal                                |
-| bjära, bjäror          | A hare or ball of yarn made by magic to steal milk; falls into yarn     | Farmland round villages      | ordinary, first  | folklore                              |
-| bärsärk, bärsärkar     | Raging human fighter that bites its shield                              | Roads, camps, border forts   | ordinary, elite  | sagas                                 |
-| jättevarg, jättevargar | Monster wolf of the great wolf's kin                                    | Dark forest, tundra          | elite            | Eddas; the word is ours               |
-| lyktgubbe, lyktgubbar  | A light over wet ground that leads walkers astray                       | Bog, fen, at night           | ambient, swarm   | folklore                              |
-| bäckahäst, bäckahästar | A fine horse whose back grows longer as riders climb up; steel stops it | Brook, ford, lake shore      | ordinary, elite  | folklore                              |
-| draug, draugar         | The dead who will not lie still; sword, law or burial ends it           | Abandoned farm, ruin, winter | ordinary, elite  | sagas                                 |
-| högbo, högbor          | Dead lord in the burial mound, who can be spoken with                   | Burial mound, cairn          | dungeon boss     | sagas; plural by rule                 |
-| helhund, helhundar     | Chained hound whose howl runs through the tunnels                       | Cave mouth, tunnel gate      | gate boss        | Eddas (one hound); the word is ours   |
-| bergrese, bergresar    | Mountain giant: foe, mason or guardian                                  | Mountains, passes            | elite, neutral   | Eddas, sagas                          |
-| rimturs, rimtursar     | Frost giant with clan and hall                                          | Glacier, tundra, winter pass | elite, zone boss | Eddas                                 |
-| eldturs, eldtursar     | Fire giant of the hot south                                             | Volcano, lava, burnt land    | elite, zone boss | Eddas; the desert is our extension    |
-| örnjätte, örnjättar    | Giant in an eagle's shape, whose wings make the wind                    | Highest peaks, sea cliffs    | world boss       | Eddas (single ones); the word is ours |
-| lindorm, lindormar     | Wingless serpent on a hoard; talks, warns and lies                      | Heath, old forest, cave      | zone boss        | Eddas, folklore                       |
-| drake, drakar          | Winged dragon of far lands                                              | Desert mountain, canyon      | boss, rare       | sagas                                 |
-| havsorm, havsormar     | Sea serpent                                                             | Open sea, fjord mouths       | world boss       | Eddas (one), sailors' lore            |
+| Name, plural               | What it is                                                                      | Where                        | Role             | Basis                                     |
+| -------------------------- | ------------------------------------------------------------------------------- | ---------------------------- | ---------------- | ----------------------------------------- |
+| varg, vargar               | Wolf; built                                                                     | Open country, forest         | ordinary         | animal                                    |
+| bjära, bjäror              | A hare or ball of yarn made by magic to steal milk; falls into yarn             | Farmland round villages      | ordinary, first  | folklore                                  |
+| bärsärk, bärsärkar         | Raging human fighter that bites its shield                                      | Roads, camps, border forts   | ordinary, elite  | sagas                                     |
+| jättevarg, jättevargar     | Monster wolf of the great wolf's kin                                            | Dark forest, tundra          | elite            | Eddas; the word is ours                   |
+| lyktgubbe, lyktgubbar      | A light over wet ground that leads walkers astray                               | Bog, fen, at night           | ambient, swarm   | folklore                                  |
+| bäckahäst, bäckahästar     | A fine horse whose back grows longer as riders climb up; steel stops it         | Brook, ford, lake shore      | ordinary, elite  | folklore                                  |
+| draug, draugar             | The dead who will not lie still; sword, law or burial ends it                   | Abandoned farm, ruin, winter | ordinary, elite  | sagas                                     |
+| högbo, högbor              | Dead lord in the burial mound, who can be spoken with                           | Burial mound, cairn          | dungeon boss     | sagas; plural by rule                     |
+| djävulshund, djävulshundar | Chained hound whose howl runs through the tunnels                               | Cave mouth, tunnel gate      | gate boss        | Eddas (one hound); the word is Niklas's   |
+| bergrese, bergresar        | Mountain giant: foe, mason or guardian                                          | Mountains, passes            | elite, neutral   | Eddas, sagas                              |
+| rimturs, rimtursar         | Frost giant with clan and hall                                                  | Glacier, tundra, winter pass | elite, zone boss | Eddas                                     |
+| eldturs, eldtursar         | Fire giant of the hot south                                                     | Volcano, lava, burnt land    | elite, zone boss | Eddas; the desert is our extension        |
+| jätteörn, jätteörnar       | Giant eagle whose wings make the wind; in the Eddas a giant in an eagle's shape | Highest peaks, sea cliffs    | world boss       | Eddas (single ones); the word is Niklas's |
+| lindorm, lindormar         | Wingless serpent on a hoard; talks, warns and lies                              | Heath, old forest, cave      | zone boss        | Eddas, folklore                           |
+| drake, drakar              | Winged dragon of far lands                                                      | Desert mountain, canyon      | boss, rare       | sagas                                     |
+| havsorm, havsormar         | Sea serpent                                                                     | Open sea, fjord mouths       | world boss       | Eddas (one), sailors' lore                |
 
 Beings that are met more than fought: **skogsrå** (ruler of a forest and its game), **näck** (musician of running water, who teaches a tune), **gruvrå** (lady of a mine, who wants quiet and good manners), **lyngbak** (a whale taken for an island) and **landvätte** (guardian of a region, hostile only where a shard has corrupted it). Courtesy, a gift or a contest settles these as well as a fight. _Landvätte_ holds the same word as the playable vättar; the world's lore should make them kin, the wardens among the vättar.
 
-**Elementals.** A medieval genealogy, _Hversu Noregr byggðist_, makes fire, wind and sea three brothers, sons of the giant Fornjot, and frost and snow the wind's descendants. That matches fire, storm, the deep and ice. A shard's spawn can be the lesser kin of one branch, with eldturs, örnjätte, havsorm and rimturs as the great ones. The texts know a family; the swarm is our extension.
+**Elementals.** A medieval genealogy, _Hversu Noregr byggðist_, makes fire, wind and sea three brothers, sons of the giant Fornjot, and frost and snow the wind's descendants. That matches fire, storm, the deep and ice. A shard's spawn can be the lesser kin of one branch, with eldturs, jätteörn, havsorm and rimturs as the great ones. The texts know a family; the swarm is our extension.
 
 **Hot lands.** Norse sources have almost nothing for desert and nothing for jungle. Fire giants and dragons can stand in the desert with some right; the jungle gets lindormar, landvättar and ordinary animals. The sagas' monstrous foreigners stay out.
 
@@ -107,3 +107,5 @@ Main sources: _Völuspá_, _Vafþrúðnismál_ and _Fáfnismál_; Snorri's _Gylf
 5. The kinds of beings are an exception to D-974, everywhere in the world.
 
 Recorded in D-916 and D-974.
+
+Later the same day, Niklas on the coined words: "Jätteörn, djävulshund (eller möjligen helveteshund), otherwise good." The first list had _örnjätte_ and _helhund_. The other Swedish forms stand.

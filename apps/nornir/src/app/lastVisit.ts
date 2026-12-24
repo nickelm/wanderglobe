@@ -28,6 +28,12 @@ export interface VisitRecord {
   hidden: boolean;
   /** The graphics device was lost: nothing was drawn any more. */
   lost: boolean;
+  /** The part of the step under way, where the step tells its parts. */
+  part?: string | null;
+  /** Frames drawn since the map, the walk or the free camera began. */
+  frames?: number;
+  /** The visit's first error that nothing caught. */
+  error?: string | null;
 }
 
 /** `localStorage`, or a stand-in in tests. */
@@ -58,6 +64,24 @@ const DOING: Record<VisitStep, string> = {
   fly: 'while the free camera was flying',
 };
 
+/** Frames are written down one by one up to this many, and with the beat after that. */
+const FRAMES_WRITTEN = 10;
+/** A mode of play that ends within this many frames says how many it drew. */
+const FRAMES_TOLD = 60;
+/** The most of an error's text kept. */
+const ERROR_LENGTH = 300;
+/** The most of the renderer's reasons kept. */
+const REASONS_KEPT = 3;
+
+/** The step's part or its frames, for a visit that ended early in it. */
+function within(r: VisitRecord): string {
+  if (r.part) return ` (${r.part})`;
+  if (r.frames === undefined || !(r.step === 'map' || r.step === 'walk' || r.step === 'fly'))
+    return '';
+  if (r.frames === 0) return ', before its first frame';
+  return r.frames < FRAMES_TOLD ? `, after ${r.frames} frame${r.frames === 1 ? '' : 's'}` : '';
+}
+
 /** One plain sentence: where the last visit ended, when, and the memory it had asked for. */
 export function visitSentence(r: VisitRecord, now: number): string {
   const what = r.lost
@@ -66,7 +90,7 @@ export function visitSentence(r: VisitRecord, now: number): string {
   const memory = !r.gpuMiB
     ? ''
     : `, with ${Math.round(r.gpuMiB)} MiB of graphics memory in use (at most ${Math.round(r.gpuPeakMiB ?? r.gpuMiB)})`;
-  return `${what} ${ago(now - r.at)}, ${DOING[r.step]} (world ${r.seed})${memory}.`;
+  return `${what} ${ago(now - r.at)}, ${DOING[r.step]}${within(r)} (world ${r.seed})${memory}.`;
 }
 
 function ago(ms: number): string {
@@ -95,6 +119,7 @@ export class VisitLog {
   /** The memory's meter (bytes now and at most), once there is one. */
   memory: (() => { bytes: number; peak: number }) | null = null;
   private record: VisitRecord | null = null;
+  private readonly reasons: string[] = [];
 
   /**
    * `storage` null where the browser gives none: the log then keeps nothing and says nothing.
@@ -119,7 +144,42 @@ export class VisitLog {
       gpuPeakMiB: null,
       hidden: was?.hidden ?? false,
       lost: was?.lost ?? false,
+      part: null,
+      frames: 0,
+      error: was?.error ?? null,
     };
+    this.write();
+  }
+
+  /** The step reaches one of its parts: written at once. */
+  part(name: string): void {
+    if (this.record) this.record.part = name;
+    this.write();
+  }
+
+  /** A frame was handed to the GPU. */
+  frame(): void {
+    if (!this.record) return;
+    this.record.frames = (this.record.frames ?? 0) + 1;
+    if (this.record.frames <= FRAMES_WRITTEN) this.write();
+  }
+
+  /**
+   * An error nothing caught: the first is kept, since later ones often follow from it. A
+   * `reason` comes from the renderer, which finds out why a shader or a pipeline failed only after
+   * the errors that follow from it: the first few take the place of what is kept.
+   */
+  fail(error: string, reason = false): void {
+    if (!this.record) return;
+    const said = error.slice(0, ERROR_LENGTH);
+    if (reason) {
+      if (this.reasons.length >= REASONS_KEPT || this.reasons.includes(said)) return;
+      this.reasons.push(said);
+      this.record.error = this.reasons.join(' | ');
+    } else {
+      if (this.record.error) return;
+      this.record.error = said;
+    }
     this.write();
   }
 
@@ -226,6 +286,11 @@ export function showLastVisit(
   el.className = 'wg-last-visit';
   const text = el.appendChild(document.createElement('div'));
   text.textContent = visitSentence(last, Date.now());
+  if (last.error) {
+    const error = el.appendChild(document.createElement('div'));
+    error.className = 'wg-last-visit-error';
+    error.textContent = `Its first error: ${last.error}`;
+  }
   if (cached !== null) {
     const button = el.appendChild(document.createElement('button'));
     button.className = 'wg-primary';

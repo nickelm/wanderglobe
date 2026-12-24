@@ -20,6 +20,7 @@
  * a tile stays valid. Lists no tile holds are kept until their room is needed, the longest unused
  * first.
  */
+import { tileNumber } from '../../../core/tileNumber';
 import { tileKey, tileKeyString, tileSampleDirection, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
@@ -28,7 +29,7 @@ import type { RiverSegments } from '../../../world/riverIndex';
 import { EX, EX_FLAGS, EXTRA_FIELDS, PATTERN_PERIOD } from '../../../world/water/types';
 import { chordEnd } from './chords';
 import type { ChordLimits } from './chords';
-import { tilesAround } from './riverTables';
+import { forTilesAround } from './riverTables';
 import type { RiverRange } from './riverTables';
 
 export const WATER_VEC4S = 5;
@@ -152,7 +153,8 @@ export class WaterTables {
   };
   /** Called with the words written to `records` (first, count): the GPU's copy follows. */
   onWrite: ((first: number, count: number) => void) | null = null;
-  private readonly coarse = new Map<string, RiverRange>();
+  /** The coarse lists' ranges by tile number (`tileNumber`). */
+  private readonly coarse = new Map<number, RiverRange>();
   private readonly fine = new Map<string, List>();
   /** Free runs of the pool: [first, count), sorted by first. */
   private free: [number, number][];
@@ -172,7 +174,6 @@ export class WaterTables {
     this.widest = widest;
     const out: number[] = [];
     const lists: number[] = [];
-    const keys = new Set<string>();
     const a = new Vec3d();
     const b = new Vec3d();
     L.coarse.forEach((level, i) => {
@@ -185,20 +186,21 @@ export class WaterTables {
         L.coarseMinWidth,
         true,
       );
-      const byTile = new Map<string, { ids: number[]; halves: number[] }>();
+      const byTile = new Map<number, { ids: number[]; halves: number[] }>();
       for (let r = from; r < out.length / WATER_WORDS; r++) {
         const o = r * WATER_WORDS;
         const half = Math.max(out[o + WREC.halfA]!, Math.abs(out[o + WREC.halfB]!));
         a.set(out[o]!, out[o + 1]!, out[o + 2]!).normalize();
         b.set(out[o + 4]!, out[o + 5]!, out[o + 6]!).normalize();
-        keys.clear();
-        tilesAround(a, b, level, half + L.coarseMargin, radius, keys);
-        for (const key of keys) {
-          let c = byTile.get(key);
-          if (!c) byTile.set(key, (c = { ids: [], halves: [] }));
-          c.ids.push(r);
-          c.halves.push(half);
-        }
+        forTilesAround(a, b, level, half + L.coarseMargin, radius, (key) => {
+          const c = byTile.get(key);
+          if (!c) byTile.set(key, { ids: [r], halves: [half] });
+          // The records come in order, so one already in a tile's list is its last.
+          else if (c.ids[c.ids.length - 1] !== r) {
+            c.ids.push(r);
+            c.halves.push(half);
+          }
+        });
       }
       for (const [key, c] of byTile) {
         const order = c.ids.map((_, k) => k).sort((x, y) => c.halves[y]! - c.halves[x]! || x - y);
@@ -222,7 +224,7 @@ export class WaterTables {
     const L = WATER_LISTS;
     if (t.level < L.fine[0]!) {
       if (!L.coarse.includes(t.level)) return NONE;
-      return this.coarse.get(tileKeyString(t)) ?? NONE;
+      return this.coarse.get(tileNumber(t)) ?? NONE;
     }
     return rangeOf(this.listFor(t), this.lists.length);
   }

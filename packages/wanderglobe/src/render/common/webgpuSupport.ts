@@ -13,6 +13,7 @@
  * why and offers "Start anyway" (`software` in the URL skips the notice).
  */
 import type { WebGPURenderer } from 'three/webgpu';
+import { leanShaders, limitsShaderVariables } from './shaderVariables';
 
 /** Device limits that world generation raises to the adapter's maximum. */
 export type RequiredLimits = Record<string, number>;
@@ -56,7 +57,8 @@ export async function probeWebGpu(): Promise<
  * Creates the device for the renderer on the probed adapter, with the raised
  * limits and every standard feature the adapter offers. Three's backend would
  * otherwise request its own adapter without a power preference, and on a laptop
- * with two GPUs the browser then hands out the integrated one.
+ * with two GPUs the browser then hands out the integrated one. On WebKit its shaders are
+ * brought inside WGSL's limit on variables (shaderVariables.ts).
  */
 export async function requestRendererDevice(
   adapter: GPUAdapter,
@@ -65,7 +67,11 @@ export async function requestRendererDevice(
   const features = [...adapter.features].filter(
     (f) => !f.startsWith('chromium-'),
   ) as GPUFeatureName[];
-  return adapter.requestDevice({ requiredLimits: limits, requiredFeatures: features });
+  const device = await adapter.requestDevice({
+    requiredLimits: limits,
+    requiredFeatures: features,
+  });
+  return limitsShaderVariables() ? leanShaders(device) : device;
 }
 
 /** A short description of the adapter for the status panel, e.g. "nvidia blackwell". */

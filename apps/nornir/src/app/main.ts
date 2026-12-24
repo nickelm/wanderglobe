@@ -18,13 +18,14 @@
  * wood), ?light=lambert (today's light before WP-2.51's painted ramp, for comparison),
  * ?paintObjects=off (the built world's material textures before WP-2.55a), ?softForms=off (the
  * objects' flat facets and per-face colors before WP-2.55b), ?creator (the character creator
- * alone, P-051), ?device=1|0 (the device budget, WP-2.153: smaller pools and targets, on by
- * itself on a phone or a tablet, `deviceBudget.ts`), ?memory (what the page has asked of the GPU,
- * in a corner).
+ * alone, P-051), ?challenge (begins or goes on with the world's challenge, WP-2.125a), ?touch
+ * (the walk's touch controls without a touch screen; ?touch=0 hides them), ?device=1|0 (the device
+ * budget, WP-2.153: smaller pools and targets, on by itself on a phone or a tablet,
+ * `deviceBudget.ts`), ?memory (what the page has asked of the GPU, in a corner).
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
-import { Vector2 } from 'three/webgpu';
+import { Vector2, setConsoleFunction } from 'three/webgpu';
 import { Engine } from '@nickelm/wanderglobe';
 import { DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
 import {
@@ -41,6 +42,7 @@ import {
   DEG,
   HOUR,
   KM,
+  MAX_TILE_LEVEL,
   PLANET_SCALE,
   Vec3d,
 } from '@nickelm/wanderglobe/core';
@@ -140,6 +142,8 @@ import {
 } from './saves';
 import type { SaveEntry, SaveRecord } from './saves';
 import { defaultGameState } from '../game/save';
+import type { GameState } from '../game/save';
+import { CombatDrive } from '../game/animation';
 import { playerOf, recordOf } from '../game/character/player';
 import { peopleById } from '../game/character/peoples';
 import {
@@ -188,6 +192,9 @@ import {
 import { CharacterController } from '../game/character/controller';
 import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/character/trouble';
 import { downloadJson, troubleReview } from './troubleReport';
+import { ChallengeGame, PLAYER, slotOf } from './challenge';
+import { ProvingTouch } from './proving/touch';
+import { hasTouch } from './touchControls';
 import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
 import { deviceBudget, showMemory, thisDevice } from './deviceBudget';
@@ -206,6 +213,10 @@ interface SavedPlace {
   heading: number;
   time: WorldTime;
   feet: number;
+  /** Put where there is room about the body, near the place: a village's middle may be its well. */
+  clear?: boolean;
+  /** A save's health and challenge (WP-2.125a); a walk afresh without it. */
+  game?: GameState;
 }
 
 /** Where the walk starts once the terrain is ready: a URL's spot, or a save's place. */
@@ -295,6 +306,13 @@ async function main(): Promise<void> {
   const visit = new VisitLog(await visitStorage());
   visit.reach('starting', query.get('seed') ?? String(DEFAULT_PLANET_PARAMS.seed));
   visit.follow(window, document);
+  window.addEventListener('error', (e) => visit.fail(e.message));
+  window.addEventListener('unhandledrejection', (e) => visit.fail(String(e.reason)));
+  // The renderer tells why a pipeline failed on the console alone, which a phone does not show.
+  setConsoleFunction((type, message, ...rest) => {
+    console[type](message, ...rest);
+    if (type === 'error') visit.fail(String(message), true);
+  });
   // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
   const onDevice = deviceBudget(query.get('device'), thisDevice());
   const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
@@ -322,6 +340,7 @@ async function main(): Promise<void> {
     return;
   }
   const renderer = engine.renderer;
+  engine.gpu.device.addEventListener('uncapturederror', (e) => visit.fail(e.error.message));
   stopDrawing = () => engine.stop();
   const meter = onDevice || query.has('memory') ? meterGpuMemory(engine.gpu.device) : null;
   if (meter) visit.memory = () => ({ bytes: meter.bytes, peak: meter.peak });
@@ -638,6 +657,11 @@ async function main(): Promise<void> {
   };
   /** The walker steps at a fixed rate and is drawn between its steps. */
   const walkSteps = new FixedStep();
+  /** A touch screen's stick and buttons in the walk, as on the proving ground (D-840). */
+  const touch = (query.has('touch') ? query.get('touch') !== '0' : hasTouch())
+    ? new ProvingTouch(renderer.domElement, document.body, 'Map')
+    : null;
+  if (touch) touch.visible = false;
   /** The character's controls in the chase view, the proving page's too (WP-2.121). */
   const controls = new ChaseControls();
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
@@ -652,6 +676,8 @@ async function main(): Promise<void> {
     if (mode === 'map') {
       // The place left behind, for a save made from the map.
       lastPlace = walkerPlace();
+      // Whoever leaves for the map may close the page there: the challenge is written now.
+      if (challenge.playing) void saveGame(undefined, true);
       // The view the map marks (WP-2.88): the free camera's or the character's.
       mapFrom = was === 'fly' || was === 'walk' ? was : null;
       const here = viewOnMap();
@@ -682,7 +708,7 @@ async function main(): Promise<void> {
       }
       map.inputEnabled = false;
       start.visible = false;
-      help.hidden = false;
+      help.hidden = touch !== null;
       if (mode === 'walk') {
         // Back from the free camera the character has not moved, and its camera is where it
         // was left (returnToCharacter starts it afresh after a T).
@@ -747,7 +773,10 @@ async function main(): Promise<void> {
     url.searchParams.set('seed', worldParams.seed);
     url.searchParams.set('gres', String(worldParams.globalResolution));
     url.searchParams.set('mode', viewParams.mode);
-    if (viewParams.mode !== 'map') {
+    // A challenge comes back from its slot, not from a place in the URL.
+    if (challenge.playing) url.searchParams.set('challenge', '');
+    else if (shown) url.searchParams.delete('challenge');
+    if (viewParams.mode !== 'map' && !challenge.playing) {
       url.searchParams.set('lat', (walker.place.lat / DEG).toFixed(4));
       url.searchParams.set('lon', (walker.place.lon / DEG).toFixed(4));
       url.searchParams.set('tod', String(start.options.timeOfDay));
@@ -759,10 +788,10 @@ async function main(): Promise<void> {
   };
 
   /**
-   * Enters the walk at `dir`: the clock set to the chosen local hour there, or to a save's
+   * Starts the walk at `dir`: the clock set to the chosen local hour there, or to a save's
    * world time and heading (`at`), the weather ready.
    */
-  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
+  const startWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
     const lon = Math.atan2(dir.x, dir.z);
     gameTime =
       at?.time ??
@@ -776,11 +805,25 @@ async function main(): Promise<void> {
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet);
+    putWalker(dir, at?.heading ?? heading ?? 0, at?.feet ?? feet, at?.clear);
     walk.events?.jump(gameTime, eventPlace());
     walked = true;
-    setMode('walk');
+    if (viewParams.mode === 'walk') {
+      // From one place to another within the walk: the camera starts behind the character.
+      globe.chase.resetView();
+      globe.chase.reset();
+      standWalker();
+      walkSteps.reset();
+    } else setMode('walk');
     globe.resetAtmosphere();
+  };
+  /** Enters the walk: a save's challenge goes on where it stood; any other walk has none. */
+  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
+    startWalk(dir, at, heading, feet);
+    const { challenge: saved, vitals } = at?.game ?? {};
+    if (saved && walk.events) challenge.play.resume(saved, walk.events, vitals);
+    else challenge.play.walk(dir, at?.heading ?? heading ?? 0, vitals);
+    writeUrl();
   };
 
   // ---- Saves (./saves.ts, SaveStore, in the world database's `saves` store)
@@ -797,8 +840,8 @@ async function main(): Promise<void> {
     feet: walker.body.height,
   });
   /** Puts the character down once the ground there is ready (WP-2.122); the log starts over. */
-  const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number) => {
-    walk.put(walker, dir, heading, feet);
+  const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number, clear?: boolean) => {
+    walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
   /** Where the world's events are watched from: the character's eyes. */
@@ -880,17 +923,27 @@ async function main(): Promise<void> {
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toast.hidden = true), 2500);
   };
-  /** Saves where the character stands: over `currentSave` when the name is its, else anew. */
-  const saveGame = async (name?: string): Promise<SaveRecord | null> => {
+  /**
+   * Saves where the character stands: over `currentSave` when the name is its, else anew. A
+   * challenge has one slot, whatever the name (D-712). `quiet` says nothing where it went well.
+   */
+  const saveGame = async (name?: string, quiet = false): Promise<SaveRecord | null> => {
     const place = currentPlace();
     if (!place || !shown) return null;
     const dir = place.dir.clone().normalize();
     // The feet, so a tunnel's floor, a deck and the water's depth come back (WP-2.122).
     const position = dir.clone().scale(radius + place.feet);
-    const label = name || currentSave?.name || defaultSaveName(dir);
+    const game = challenge.play.state;
+    const slot = game.challenge ? slotOf(shown.key) : null;
+    const c = game.challenge?.challenge;
+    // A walk that left a challenge does not write over its slot.
+    const over = currentSave?.id === slotOf(shown.key) ? null : currentSave;
+    const label = c
+      ? `Challenge: ${c.village.name} to ${c.peak.name}`
+      : name || over?.name || defaultSaveName(dir);
     const now = Date.now() / 1000;
     const rec: SaveRecord = {
-      id: currentSave && currentSave.name === label ? currentSave.id : newSaveId(now),
+      id: slot ?? (over && over.name === label ? over.id : newSaveId(now)),
       format: SAVE_FORMAT,
       name: label,
       profile: DEFAULT_PROFILE,
@@ -904,9 +957,9 @@ async function main(): Promise<void> {
       worldTime: gameTime,
       weather: weatherFeed.preset,
       savedAt: now,
-      // The shell has no combat (WP-2.130): health and vigor in full, no attempt.
       game: {
         ...defaultGameState(),
+        ...game,
         ...(characterIsMade() ? { character: recordOf(currentCharacter()) } : {}),
       },
     };
@@ -918,7 +971,7 @@ async function main(): Promise<void> {
       return null;
     }
     currentSave = { id: rec.id, name: rec.name };
-    notify(`Saved “${rec.name}”.`);
+    if (!quiet) notify(`Saved “${rec.name}”.`);
     updateSaveable();
     void refreshSaves();
     return rec;
@@ -947,7 +1000,13 @@ async function main(): Promise<void> {
       heading: sv.character.heading,
       time: sv.worldTime,
       feet: position.length() - radius,
+      game: sv.game,
     };
+    if (sv.game.challenge && saveIsStale(sv)) {
+      // Another generator's village and peak may not stand in this one's world.
+      delete sv.game.challenge;
+      notify('The world is generated anew since: its challenge begins afresh.');
+    }
     const dir = position.normalize();
     start.setWeather(sv.weather);
     const key = saveWorldKey(sv);
@@ -1012,6 +1071,27 @@ async function main(): Promise<void> {
     enter();
   };
 
+  /** Begins the challenge of the world on screen, or goes on with the one its slot holds. */
+  const startChallenge = () =>
+    void withCharacter(() => {
+      void (async () => {
+        if (!shown || !globe.terrainReady) return;
+        const { play } = challenge;
+        if (!play.attempt) {
+          const slot = slotOf(shown.key);
+          const read = await saves.load(slot).catch(() => null);
+          if (read?.ok && read.save.game.challenge) await loadSave(slot);
+          else return challenge.begin();
+        }
+        if (!play.attempt) return;
+        if (play.attempt.open) setMode('walk');
+        else play.again();
+      })().catch((err: unknown) => {
+        console.warn('The challenge', err);
+        notify('The challenge could not begin (see the console).');
+      });
+    });
+
   // ---- The start screen and the help line
   const start = new StartScreen(
     {
@@ -1024,6 +1104,7 @@ async function main(): Promise<void> {
       load: (id) => void loadSave(id),
       remove: (id) => {
         if (currentSave?.id === id) currentSave = null;
+        if (shown && id === slotOf(shown.key)) challenge.setSaved(null);
         saves
           .delete(id)
           .catch((err: unknown) => console.warn('Could not delete the save', err))
@@ -1066,6 +1147,35 @@ async function main(): Promise<void> {
   helpClock.className = 'wg-help-clock';
   help.append(helpKeys, helpClock);
   document.body.appendChild(help);
+  // ---- The challenge (WP-2.125a): a village, a peak, nightfall; and the walker's health
+  const challenge = new ChallengeGame({
+    view: globe,
+    radius,
+    offer: start.offer,
+    sun: () => walk.events,
+    after: 2 * orbitParams.solarDay,
+    ground: (d) => {
+      const g = walk.query?.ground(d);
+      return g && g.level >= MAX_TILE_LEVEL ? g.surface : null;
+    },
+    put: (spot, heading, time = gameTime) => {
+      timeParams.rate = 1;
+      startWalk(spot, { heading, time, feet: Infinity, clear: true });
+      writeUrl();
+    },
+    save: () => void saveGame(undefined, true),
+    start: startChallenge,
+  });
+  const acts = new CombatDrive({ id: PLAYER });
+  challenge.play.onEvent = (e) => acts.take(e, hero.actor);
+  /** `?challenge`: once the world is ready. */
+  let challengeWanted = query.has('challenge');
+  /** Whether the clock's keys, the free camera and the places rest: an attempt runs (not ?dev). */
+  const fair = () => {
+    if (!challenge.playing || dev) return false;
+    notice('Not during a challenge');
+    return true;
+  };
   /** The clock line under the keys: local date and time, the rate, and the time keys. */
   const clockText = () =>
     `${formatLocalDate(gameTime, cameraLon(), orbitParams, calendar)} · clock ×${timeParams.rate}`;
@@ -1107,12 +1217,13 @@ async function main(): Promise<void> {
     // Time (WP-1.12): [ ] an hour back and forth, with Shift a day, with Ctrl a month; , . the clock rate.
     if (!typing(e) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.metaKey) {
       e.preventDefault();
+      if (fair()) return;
       const step = e.ctrlKey ? 'month' : e.shiftKey ? 'day' : 'hour';
       jumpTime(stepTime(gameTime, step, e.code === 'BracketRight' ? 1 : -1, orbitParams));
       return;
     }
     if (!typing(e) && (e.code === 'Comma' || e.code === 'Period') && !e.ctrlKey && !e.metaKey) {
-      stepRate(e.code === 'Period' ? 1 : -1);
+      if (!fair()) stepRate(e.code === 'Period' ? 1 : -1);
       return;
     }
     if (!typing(e) && e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.repeat) {
@@ -1259,6 +1370,7 @@ async function main(): Promise<void> {
     globe.terrainReady = false;
     heights = null;
     walk.close();
+    challenge.close();
     trouble = null;
     picked = null;
     start.setSpot(null, false);
@@ -1390,6 +1502,14 @@ async function main(): Promise<void> {
       );
       start.setStatus(`World ${worldParams.seed} is ready: click the map, then Walk here.`);
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN };
+      challenge.open(w, params.seed);
+      void saves
+        .load(slotOf(w.key))
+        .then((read) => {
+          if (read?.ok && shown?.key === w.key && !challenge.play.attempt)
+            challenge.setSaved(read.save.game.challenge ?? null);
+        })
+        .catch(() => {});
       // A spot in the URL or a loaded save starts the walk at once.
       if (pendingWalk) {
         const p = pendingWalk;
@@ -1405,6 +1525,10 @@ async function main(): Promise<void> {
       }
       // `?goto=`: the free camera at a place.
       jumpPending();
+      if (challengeWanted) {
+        challengeWanted = false;
+        startChallenge();
+      }
     };
     map.setGraph(null);
     try {
@@ -1419,6 +1543,9 @@ async function main(): Promise<void> {
         cancelled: () => token !== generation,
         onStep: (step) => {
           if (token === generation) visit.reach(step, String(params.seed), key);
+        },
+        onPart: (part) => {
+          if (token === generation) visit.part(part);
         },
         onBegin: (title, phases) => buildScreen.begin(title, phases),
         onProgress: status,
@@ -1451,7 +1578,7 @@ async function main(): Promise<void> {
   };
   /** A spot from the URL or a save, walked to as soon as the terrain exists. */
   let pendingWalk: PendingWalk | null =
-    query.has('lat') && query.has('lon') && query.get('mode') !== 'map'
+    query.has('lat') && query.has('lon') && query.get('mode') !== 'map' && !query.has('challenge')
       ? {
           dir: latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG),
         }
@@ -1779,6 +1906,7 @@ async function main(): Promise<void> {
       walker,
       walk,
       hero,
+      challenge,
       weatherFeed,
       renderScale,
       governor,
@@ -1886,6 +2014,8 @@ async function main(): Promise<void> {
       : null;
 
   // ---- The orientation HUD (WP-2.100): the compass, the readouts, the moving map inset.
+  /** Whether the HUD shares the walk's screen with the touch controls: asked for by `?hud` or H. */
+  let hudOnTouch = query.has('hud');
   const hud = new OrientationHud({
     root: document.body,
     renderer,
@@ -1963,7 +2093,8 @@ async function main(): Promise<void> {
       }
     } else governor.hold(now);
     const dt = Math.min(frameMs, 100) / 1000;
-    gameTime += dt * timeParams.rate;
+    // A card holds the clock and the character (WP-2.125a).
+    if (!challenge.play.holding) gameTime += dt * timeParams.rate;
     if (bench) {
       if (globe.terrainReady && shown) bench.start(now);
       bench.beforeFrame(now, frameMs);
@@ -1991,17 +2122,28 @@ async function main(): Promise<void> {
           : 'ui',
     );
     if (viewParams.mode !== 'map') walk.events?.update(gameTime, eventPlace());
+    // The touch controls' (WP-2.125a); their first button opens the map.
+    const fingers = touch?.take() ?? null;
+    if (touch) touch.visible = viewParams.mode === 'walk' && !challenge.play.holding;
+    if (fingers?.reset && viewParams.mode === 'walk') setMode('map');
     if (intent.pressed.has('freeCamera') && globe.terrainReady) {
-      if (viewParams.mode === 'walk') setMode('fly');
-      else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
+      if (viewParams.mode === 'walk') {
+        if (!fair()) setMode('fly');
+      } else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
     } else if (intent.pressed.has('map')) setMode('map');
-    if (intent.pressed.has('places')) panel.toggle();
+    if (intent.pressed.has('places') && !fair()) panel.toggle();
     if (viewParams.mode !== 'walk') actionMenu.open = false;
-    else if (intent.pressed.has('actionMenu')) actionMenu.toggle();
+    else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
     else if (intent.pressed.has('drawWeapon')) hero.toggleWeapon();
     // The orientation HUD (WP-2.100): H toggles it in both the walk and the free camera;
     // P copies the view block everywhere (below, in each mode's branch).
-    if (intent.pressed.has('hud')) hud.toggle();
+    if (intent.pressed.has('hud')) {
+      if (touch && hud.resting && !hudOnTouch) hudOnTouch = true;
+      else hud.toggle();
+    }
+    // Under a card, and where the walk's touch controls stand, the HUD rests (WP-2.125a).
+    hud.resting =
+      viewParams.mode === 'walk' && (challenge.play.holding || (touch !== null && !hudOnTouch));
     if (viewParams.mode === 'fly' && !bench) {
       if (free.returning) {
         if (free.updateGlide(dt)) setMode('walk');
@@ -2024,7 +2166,13 @@ async function main(): Promise<void> {
       controls.follow = viewParams.cameraFollow;
       const steer = controls.frame(
         intent,
-        { dt, radPerPixel: radPerPixel(), orbiting: input.orbiting },
+        {
+          dt,
+          radPerPixel: radPerPixel(),
+          orbiting: input.orbiting,
+          touch: fingers,
+          still: challenge.play.still,
+        },
         walker,
         globe.chase,
       );
@@ -2047,14 +2195,23 @@ async function main(): Promise<void> {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();
-      } else
+      } else if (!challenge.play.holding)
         for (let n = walkSteps.advance(dt); n > 0; n--) {
           walker.step(walkSteps.dt);
+          if (walker.body.landed) challenge.play.landed(walker.body.landed);
           trouble?.watch(walker.body, walkSteps.dt, gameTime);
         }
       walker.pose(walkSteps.alpha, globe.chase.target);
       raiseTarget();
     }
+    if (shown && walked)
+      challenge.frame(
+        dt,
+        gameTime,
+        { spot: walker.spot, feet: walker.body.height, eye: hero.body.eye },
+        headingOf(globe.chase.eye, globe.chase.forward),
+        viewParams.mode === 'walk',
+      );
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => {
         heroPose.heading = walker.renderHeading;
@@ -2105,6 +2262,7 @@ async function main(): Promise<void> {
     // The orientation HUD over the world view: the compass, the readouts and the moving
     // map inset (WP-2.100); it hides itself while the whole map shows (the snapshot's mode).
     if (hud.visible) hud.update(now, dt, hudState());
+    visit.frame();
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;

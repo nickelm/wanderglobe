@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { defaultEpoch, EARTH_ORBIT, latLonToDirection, Vec3d } from '@nickelm/wanderglobe/core';
+import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { groundOf, WorldEvents, WorldQuery } from '@nickelm/wanderglobe/query';
 import { PUT_WAIT, WalkGround } from '../src/app/walkGround';
 import type { WalkView } from '../src/app/walkGround';
@@ -70,6 +71,46 @@ describe('the walk is put down', () => {
     const n = calls.length;
     expect(s.walk.waiting(s.body, 4)).toBe(false);
     expect(calls.length).toBe(n);
+  });
+
+  it('beside what stands there, where it is asked to stand clear', () => {
+    const s = scene();
+    s.around.level = 12;
+    s.around.in = true;
+    s.show();
+    // A well of 2 m about the place, and a house ahead of it.
+    const house = offsetPoint(spot, 1, 11, 0, R);
+    const inside = (d: Readonly<Vec3d>, c: Readonly<Vec3d>, r: number) =>
+      Math.max(0, r - d.distanceTo(c) * R);
+    s.walk.query!.obstacles = {
+      push: (d: Readonly<Vec3d>, _feet: number, shape: { radius: number }) =>
+        Math.max(inside(d, spot, 2 + shape.radius), inside(d, house, 5 + shape.radius)),
+    } as unknown as WorldQuery['obstacles'];
+    s.walk.put(s.body, spot, 1);
+    expect(s.c.spot.distanceTo(spot)).toBeLessThan(1e-12);
+    s.walk.put(s.body, spot, 1, Infinity, true);
+    const out = s.c.spot.distanceTo(spot) * R;
+    expect(out).toBeGreaterThan(3.2);
+    expect(out).toBeLessThan(12);
+    expect(s.c.spot.distanceTo(house) * R).toBeGreaterThan(6.2);
+    // Down with nothing there until the village is planned, its trees still to come.
+    const village = s.walk.query!.obstacles;
+    s.walk.query!.obstacles = { push: () => 0 } as unknown as WorldQuery['obstacles'];
+    s.walk.put(s.body, spot, 1, Infinity, true);
+    expect(s.walk.waiting(s.body, 200)).toBe(false);
+    expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
+    s.around.in = false;
+    s.walk.query!.obstacles = village;
+    expect(s.walk.waiting(s.body, 201)).toBe(false);
+    const at = s.c.spot.clone();
+    expect(at.distanceTo(spot) * R).toBeGreaterThan(3.2);
+    expect(s.walk.waiting(s.body, 202)).toBe(false);
+    expect(s.c.spot.distanceTo(at) * R).toBeLessThan(0.1);
+    // Gone from there, it stands where it likes.
+    s.c.place(spot, 0);
+    expect(s.walk.waiting(s.body, 203)).toBe(false);
+    expect(s.walk.waiting(s.body, 204)).toBe(false);
+    expect(s.c.spot.distanceTo(spot) * R).toBeLessThan(0.1);
   });
 
   it('after a while without them all the same', () => {

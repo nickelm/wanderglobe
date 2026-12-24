@@ -23,6 +23,8 @@
  * of the combat on its own character controller, decisions from rng(seed, "nornir-wolves");
  * save/, the save's versioned game field and the rules of saving (WP-2.130, D-712): no save in a
  * fight, one slot per attempt overwritten at the fall, the autosave every 60 s and at success and
- * failure, and the quiet after a load.
+ * failure, and the quiet after a load; challenge/, the attempt (WP-2.125a, D-694 to D-696): the
+ * choice of a village and a peak from rng(seed, "nornir-challenge"), the clock to nightfall, the
+ * attempt's state machine and its part of the save.
  */
 export {};

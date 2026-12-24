@@ -503,13 +503,14 @@ export const NO_LAKE = -1e30;
 /** The same, in the half-float global table. */
 const NO_LAKE_HALF = -60_000;
 
-const HALF_FLOAT = new Float32Array(1);
-const HALF_BITS = new Uint32Array(HALF_FLOAT.buffer);
+/** `toHalf`'s one float and its bits: it runs for millions of texels, so it makes nothing. */
+const HALF_F32 = new Float32Array(1);
+const HALF_U32 = new Uint32Array(HALF_F32.buffer);
 
 /** IEEE half-float bits of x (round to nearest even), for packing global tables. */
 export function toHalf(x: number): number {
-  HALF_FLOAT[0] = x;
-  const b = HALF_BITS[0]!;
+  HALF_F32[0] = x;
+  const b = HALF_U32[0]!;
   const sign = (b >>> 16) & 0x8000;
   const exp = ((b >>> 23) & 0xff) - 127 + 15;
   let mant = b & 0x7fffff;

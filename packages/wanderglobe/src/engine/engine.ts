@@ -85,6 +85,8 @@ export interface EngineOpenOptions extends Omit<
   worldgen?: WorldgenClient;
   /** After the world is shown in the view and the map, inside the build's scenes stage. */
   shown?: (world: OpenedWorld, shown: ShownWorld) => void;
+  /** Each part of the scenes stage as it starts, by name (`showWorld`). */
+  onPart?: (part: string) => void;
 }
 
 const pixelRatioOf = (p: EngineProfile) =>
@@ -248,7 +250,7 @@ export class Engine {
           this.view.resetAtmosphere();
         }),
       show: (world) => {
-        const shown = showWorld(this.view, this.map, world, this.weatherGrid);
+        const shown = showWorld(this.view, this.map, world, this.weatherGrid, options.onPart);
         options.shown?.(world, shown);
       },
     });

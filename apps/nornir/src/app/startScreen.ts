@@ -53,6 +53,8 @@ const CONFIRM_MS = 3000;
 
 export class StartScreen {
   readonly el: HTMLDivElement;
+  /** The challenge's box: its lines and its button are its own (`challenge/`). */
+  readonly offer: HTMLDivElement;
   readonly options: StartOptions = { timeOfDay: 10, weather: 'fair' };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
@@ -77,6 +79,8 @@ export class StartScreen {
         <button class="wg-generate">Generate</button>
       </div>
       <div class="wg-status wg-note"></div>
+      <h2>Challenge</h2>
+      <div class="wg-offer"></div>
       <h2>Character</h2>
       <div class="wg-row">
         <div class="wg-character wg-save-text"></div>
@@ -101,6 +105,7 @@ export class StartScreen {
       <div class="wg-note">Walking: <b>W A S D</b> move, mouse looks (click to capture, Esc frees), <b>Shift</b> runs.
       <b>V</b> toggles the free camera (R/F climb and descend, Q/E turn), <b>C</b> changes your character, <b>M</b> returns to the map.</div>`;
     const q = <T extends Element>(s: string) => el.querySelector(s) as T;
+    this.offer = q<HTMLDivElement>('.wg-offer');
     this.seedInput = q<HTMLInputElement>('.wg-seed');
     this.seedInput.value = seed;
     this.status = q<HTMLDivElement>('.wg-status');
