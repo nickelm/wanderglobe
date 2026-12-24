@@ -274,9 +274,12 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const moved = tide.mul(tideAt.x).toVar();
     const depth = waterAt.x.add(moved).toVar();
     const edge = max(fwidth(depth), 0.07);
-    const covered = smoothstep(0, edge, depth).toVar();
+    const covered = smoothstep(edge.mul(-0.6), edge.mul(0.6), depth).toVar();
     // Ground the tide has bared, where the terrain draws the sea at its mean level.
-    const bared = smoothstep(0, 0.06, waterAt.x).mul(float(1).sub(covered)).toVar();
+    const bared = smoothstep(-0.05, 0, waterAt.x)
+      .mul(float(1).sub(covered))
+      .mul(clamp(moved.mul(-12), 0, 1))
+      .toVar();
     const slope = normalize(attribute('normal', 'vec3')).toVar() as unknown as V3;
     const upright = max(dot(slope, up), 0.05).toVar();
     const steep = sqrt(max(float(1).sub(upright.mul(upright)), 0)).div(upright);
@@ -519,7 +522,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const given = float(1).sub(
       smoothstep(0.6 * SHEET_LOD.range, 0.95 * SHEET_LOD.range, length(relative)),
     );
-    const alpha = max(covered, bared)
+    const alpha = covered
+      .add(bared)
       .mul(clamp(tideAt.z, 0, 1))
       .mul(given)
       .mul(float(1).sub(frozen))
