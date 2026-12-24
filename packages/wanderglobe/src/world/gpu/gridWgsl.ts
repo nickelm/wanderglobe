@@ -195,13 +195,27 @@ fn ${fnName}(face: i32, u: f32, v: f32) -> f32 {
   let fj = v * f32(${p}N) - 0.5;
   let i0 = i32(floor(fi));
   let j0 = i32(floor(fj));
+  let x = fi - floor(fi);
+  let y = fj - floor(fj);
+  if (min(i0, j0) >= 1 && max(i0, j0) < ${p}N - 2) {
+    // All sixteen cells on the face: no seam to cross.
+    let c = ${p}cellIndex(face, i0 - 1, j0 - 1);
+    let d = c + ${p}N;
+    let e = d + ${p}N;
+    let f = e + ${p}N;
+    return splinePatch(
+      vec4f(${mapVar}[c], ${mapVar}[c + 1], ${mapVar}[c + 2], ${mapVar}[c + 3]),
+      vec4f(${mapVar}[d], ${mapVar}[d + 1], ${mapVar}[d + 2], ${mapVar}[d + 3]),
+      vec4f(${mapVar}[e], ${mapVar}[e + 1], ${mapVar}[e + 2], ${mapVar}[e + 3]),
+      vec4f(${mapVar}[f], ${mapVar}[f + 1], ${mapVar}[f + 2], ${mapVar}[f + 3]), x, y);
+  }
   var r: array<vec4f, 4>;
   for (var b = 0; b < 4; b++) {
     for (var a = 0; a < 4; a++) {
       r[b][a] = ${mapVar}[${p}wrapCellSafe(face, i0 - 1 + a, j0 - 1 + b)];
     }
   }
-  return splinePatch(r[0], r[1], r[2], r[3], fi - floor(fi), fj - floor(fj));
+  return splinePatch(r[0], r[1], r[2], r[3], x, y);
 }
 `;
 }
