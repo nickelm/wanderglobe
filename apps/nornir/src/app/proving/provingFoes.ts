@@ -5,7 +5,7 @@
  * the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
  *
  * - **Groups.** A kind's button puts its group at its spot of the proving ground
- *   (`PROVING_DOZEN`, and `PROVING_ROVARE` for the peoples it leaves out), in place of that kind's groups and of no other (`put`); `12` puts the
+ *   (`PROVING_DOZEN`, and `PROVING_ROVARE` and `PROVING_BARSARK` for the peoples it leaves out), in place of that kind's groups and of no other (`put`); `12` puts the
  *   whole dozen, × takes all away, and the page's reset (R) puts every group back at its home.
  *   `?foes=` names groups in the address (`foesOf`): `barsark,draug:2,rovare.troll,bjara`, a
  *   rövare by its people alone (`alv`), a place as `kind@x,y`, `dozen` for all twelve. A kind whose body is a wolf's is the wolves'
@@ -40,7 +40,12 @@ import { foeKind, Foes, FOES, isFoeKind } from '../../game/foes';
 import type { Foe, FoeKindId, FoeObstacles } from '../../game/foes';
 import { PEOPLES } from '../../game/character/peoples';
 import { phonemeNameSource } from '../../game/items';
-import { PROVING_DOZEN, PROVING_FOE_SPOTS, PROVING_ROVARE } from '../../game/proving';
+import {
+  PROVING_BARSARK,
+  PROVING_DOZEN,
+  PROVING_FOE_SPOTS,
+  PROVING_ROVARE,
+} from '../../game/proving';
 import type { ProvingFoeSpot, ProvingGround } from '../../game/proving';
 import type { CharacterAssets } from '../character/assets';
 import type { CharacterSurface } from '../character/material';
@@ -74,7 +79,7 @@ export interface FoeAsk {
 /** The proving ground's spot of a kind on a people's bodies. */
 export function spotOf(kind: FoeKindId, people?: string): ProvingFoeSpot | undefined {
   const usual = foeKind(kind).peoples?.[0];
-  return [...PROVING_DOZEN, ...PROVING_ROVARE].find(
+  return [...PROVING_DOZEN, ...PROVING_ROVARE, ...PROVING_BARSARK].find(
     (s) => s.kind === kind && (s.people ?? usual) === (people ?? usual),
   );
 }
@@ -105,7 +110,7 @@ const NUMBER = /^-?\d+(?:\.\d+)?$/;
  * The groups `?foes=` names, in its order: kinds by their ids, a people after a dot
  * (`rovare.troll`, or `troll` alone: a people by itself is its rövare), a number after a colon (`draug:2`), a place after an at
  * sign (`bjara@-60,-40`), and `dozen` (or `12`) for the mixed dozen. What names no kind, or a
- * people that is not the kind's, is left out.
+ * people that is not the kind's, is left out. A bärsärk without a people is of a drawn one.
  */
 export function foesOf(text: string | null): FoeAsk[] {
   const out: FoeAsk[] = [];
@@ -125,10 +130,11 @@ export function foesOf(text: string | null): FoeAsk[] {
     else if (foeKind('rovare').peoples!.includes(peopleOf(kind)))
       [kind, people] = ['rovare', peopleOf(kind)];
     if (!isFoeKind(kind)) continue;
-    const of = foeKind(kind).peoples;
+    const { peoples: of, mixed } = foeKind(kind);
     if (people !== undefined && !of?.includes(people)) continue;
     const ask: FoeAsk = { kind };
-    if (people !== undefined && people !== of?.[0]) ask.people = people;
+    // A kind that is of any people keeps the usual one's name too: without it, one is drawn.
+    if (people !== undefined && (mixed || people !== of?.[0])) ask.people = people;
     if (m[3] !== undefined) ask.count = Math.max(1, Math.min(MOST, Number(m[3])));
     if (m[4] !== undefined) {
       // The place's second number is the next word.

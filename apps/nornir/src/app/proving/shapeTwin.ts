@@ -5,9 +5,10 @@
  * - **Beside it.** Both figures are told the same and act the same from the beginning; the one
  *   that is not seen is not posed, which costs next to nothing. So the beast goes on with the roar,
  *   the step or the blow the person was in the middle of, whatever body and clips that has.
- * - **The change.** The beast is the larger and stands round the person: coming, it thickens over
- *   the person, who is gone once it is whole; going, it thins and leaves the person standing. No
- *   body is ever seen through. The swirl (`shapeSwirl.ts`) covers it.
+ * - **The change.** The beast is as tall as the person (D-1029), so either has parts that stand out
+ *   of the other. Coming, it thickens over the person in the first half of the change and the person
+ *   thins inside it in the second; going, the other way round. One of the two is always whole, so
+ *   no body is ever seen through. The swirl (`shapeSwirl.ts`) covers it.
  * - **Drawn beforehand.** A mesh costs its first frame the most. The beast's is drawn for a frame
  *   with nothing of it to be seen, as soon as it is there and whenever its level of detail is
  *   another, and the swirl with it.
@@ -53,7 +54,7 @@ export class ShapeTwin {
     this.figure.dissolve = 1;
     const beast = shapeById(shape.id)!;
     this.swirl = new ShapeSwirl(
-      beast.height,
+      person.appearance.height,
       beast.furs.find((f) => f.id === shape.fur) ?? beast.furs[0],
     );
     this.figure.ready.then(
@@ -77,6 +78,11 @@ export class ShapeTwin {
 
   get beast(): boolean {
     return this.blend > 0;
+  }
+
+  /** How much of the person is gone, 0 to 1: nothing before the beast is whole. */
+  get thinned(): number {
+    return Math.max(0, 2 * this.blend - 1);
   }
 
   /** Begins the swirl ahead of a change that is coming. */
@@ -109,7 +115,7 @@ export class ShapeTwin {
     }
     f.object.quaternion.setFromRotationMatrix(frame.basis);
     swirl.object.quaternion.copy(f.object.quaternion);
-    f.dissolve = Math.max(1 - this.blend, frame.fade);
+    f.dissolve = Math.max(1 - 2 * this.blend, frame.fade);
     f.flash = frame.flash;
     tell(drive, f.drive);
     f.update(dt, { distance: frame.distance, visible: this.beast });

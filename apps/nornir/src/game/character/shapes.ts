@@ -5,12 +5,18 @@
  * of its own, from which `shapeBody` makes what the page draws a body from, and it moves on the
  * clips and the skeleton of the masculine body as a people does.
  *
+ * **It has no size of its own** (D-1029). A beast stands as tall as whoever takes it, with that
+ * one's build: a vätte is a small bear and a troll a huge one. The record's lengths are those of a
+ * beast of `made` m, the stature its meshes were modeled at; all of them grow and shrink with the
+ * bearer (`inShape`, `capsuleInShape`, `eyesInShape`), and the proportions between them stay the
+ * beast's. What it holds stays as large as it was in the bearer's own hands.
+ *
  * Only the bear is here (D-1028); a wolf, a boar and a stag are proposed.
  */
-import { defaultAppearance } from './appearance';
+import { bodyCapsule, defaultAppearance } from './appearance';
 import type { Appearance } from './appearance';
-import { peopleById } from './peoples';
-import type { BodyFrame, BoneScale, ExtraPart, Fur, People, Slider } from './peoples';
+import { peopleById, PEOPLES, SLIDERS } from './peoples';
+import type { BodyFrame, BoneScale, ExtraPart, Fur, People, Range, Slider } from './peoples';
 import type { Equipment, Slot, WeaponClass } from '../items';
 
 export interface Shape {
@@ -20,17 +26,22 @@ export interface Shape {
   beast: string;
   /** The body frame whose skeleton it is hung on, whoever takes it. */
   frame: BodyFrame;
-  /** Upright (m), as a people's stature is measured; the ears stand a little over it. */
-  height: number;
+  /**
+   * The stature its meshes are made at (m), measured upright as a people's is; the ears stand a
+   * little over it. No one's height: the lengths below are for a beast of this one.
+   */
+  made: number;
   /** Where the eyes are as it stands at ease (m): for a camera and a line of sight. */
   eyeHeight: number;
   /** As a people has them: its bones against the plain body's, its carriage, its gait. */
   proportions: People['proportions'];
   posture: People['posture'];
-  gait: People['gait'];
-  /** The capsule it moves as (m). */
+  /** The capsule round it (m). */
   capsule: People['capsule'];
-  /** How large what it holds is against a person's, and how far out its hands' sockets lie. */
+  /**
+   * How large what it holds is against what it was in the bearer's hands (`size`: a paw is larger
+   * than a hand), and how far out the sockets of its hands and its trunk lie.
+   */
   held: People['held'];
   /**
    * Whose clips it plays with a class of weapon (`CharacterManifest.peopleClips`); everyone's with
@@ -64,7 +75,7 @@ export const SHAPES: readonly Shape[] = [
     name: 'björnhamn',
     beast: 'björn',
     frame: 'masculine',
-    height: 2.3,
+    made: 2.3,
     eyeHeight: 1.98,
     // Long in the trunk and short in the leg, with a head to fit.
     proportions: {
@@ -87,7 +98,6 @@ export const SHAPES: readonly Shape[] = [
       head: [-0.2, 0, 0],
       upperArm: [-0.1, 0, 0.2],
     },
-    gait: { speed: 1, rate: 0.95 },
     capsule: { radius: 0.5, height: 2.3 },
     held: { size: 1.15, hand: 1.65, trunk: 1.95 },
     // A belly in the way of a long haft or a bow is what the troll's clips were made for. One in each paw it
@@ -148,16 +158,25 @@ export function shapeNamed(word: string): FigureShape | null {
 }
 
 const NONE = { min: 0, max: 0 };
-const FIXED = Object.fromEntries(
-  (['build', 'shoulders', 'hips', 'arms', 'legs', 'head', 'hands'] satisfies Slider[]).map((s) => [
-    s,
-    NONE,
-  ]),
-) as Record<Slider, typeof NONE>;
+/** The bearer's sliders are the beast's too, whatever its people allows. */
+const ITS_OWN = Object.fromEntries(SLIDERS.map((s) => [s, { min: -1, max: 1 }])) as Record<
+  Slider,
+  Range
+>;
+/** From the smallest of the peoples to the largest. */
+const STATURES: Range = {
+  min: Math.min(...PEOPLES.map((p) => p.height.min)),
+  max: Math.max(...PEOPLES.map((p) => p.height.max)),
+};
+/** A beast goes at its bearer's pace (`playerBody`, a foe's row); this is nobody's. */
+const GAIT: People['gait'] = { speed: 1, rate: 1 };
 
 const bodies = new Map<string, People>();
 
-/** A shape as the page's own code takes a body, where that asks for a people. */
+/**
+ * A shape as the page's own code takes a body, where that asks for a people. Its mean height is the
+ * one it is made at: its plain member is the beast as it was modeled.
+ */
 export function shapeBody(s: Shape): People {
   const known = bodies.get(s.id);
   if (known) return known;
@@ -168,9 +187,9 @@ export function shapeBody(s: Shape): People {
     plural: s.beast,
     frames: [s.frame],
     build: NONE,
-    height: { min: s.height, max: s.height, mean: s.height },
+    height: { ...STATURES, mean: s.made },
     proportions: s.proportions,
-    limits: FIXED,
+    limits: ITS_OWN,
     posture: s.posture,
     surface: { kind: 'fur', moss: 0, furs: s.furs },
     skin: coats,
@@ -197,7 +216,7 @@ export function shapeBody(s: Shape): People {
     held: s.held,
     forbidden: { slots: [], parts: [], others: true },
     capsule: s.capsule,
-    gait: s.gait,
+    gait: GAIT,
   };
   bodies.set(s.id, body);
   return body;
@@ -209,15 +228,31 @@ export function bodyById(id: string): People | null {
   return shape ? shapeBody(shape) : peopleById(id);
 }
 
-/** What someone looks like in a shape: the beast, whoever it was, in one of its coats. */
-export function inShape(s: Shape, fur?: string): Appearance {
-  const body = shapeBody(s);
+/**
+ * What someone looks like in a shape: the beast in one of its coats, as tall as whoever takes it
+ * and of that one's build. Without a bearer it is the beast as it was modeled.
+ */
+export function inShape(
+  s: Shape,
+  fur?: string,
+  bearer?: Readonly<Pick<Appearance, 'height' | 'proportions'>>,
+): Appearance {
   const index = Math.max(
     0,
     s.furs.findIndex((f) => f.id === fur),
   );
-  return { ...defaultAppearance(body), name: s.beast, skin: { index, light: 0, warm: 0 } };
+  const plain = defaultAppearance(shapeBody(s));
+  const { height, proportions } = bearer ?? plain;
+  return { ...plain, name: s.beast, height, proportions, skin: { index, light: 0, warm: 0 } };
 }
+
+/** The capsule round a shape that is this tall (m). */
+export function capsuleInShape(s: Shape, height: number): { radius: number; height: number } {
+  return bodyCapsule({ height }, shapeBody(s));
+}
+
+/** Where the eyes of a shape are that is this tall (m over the feet). */
+export const eyesInShape = (s: Shape, height: number): number => (s.eyeHeight * height) / s.made;
 
 /** What is still seen of a character's gear: what it holds. */
 export function gearInShape(s: Shape, e: Equipment): Equipment {

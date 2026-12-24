@@ -1003,7 +1003,7 @@ describe('foes: the overlays’ seam', () => {
     const a = foesArena(testLayout(), { overlays: {} });
     a.place(0, -100, 0);
     const home = a.ground.direction(0, 40);
-    const [b] = a.foes.spawn('barsark', home).foes;
+    const [b] = a.foes.spawn('barsark', home, { people: 'human' }).foes;
     expect(b.fighter.spec).toMatchObject({ name: 'Bärsärk', health: FOES.variants.barsark.health });
     const [d] = a.foes.spawn('draug', a.ground.direction(20, 40), { ruin: 12 }).foes;
     expect(d.fighter.spec).toMatchObject({ name: 'Draug', health: FOES.variants.draug.health });
@@ -1085,7 +1085,7 @@ describe('foes: determinism and the fights', () => {
       const a = foesArena(testLayout(), { attempt });
       a.foes.night = true;
       a.place(0, 0, 0);
-      a.spawn('barsark', 0, 12, { count: 2 });
+      a.spawn('barsark', 0, 12, { people: 'human', count: 2 });
       a.spawn('draug', 10, 10, { count: 2, ruin: 12 });
       a.spawn('bjara', -8, 6);
       a.run(40, fightBack(a, { pursue: true }));

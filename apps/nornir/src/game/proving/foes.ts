@@ -1,7 +1,8 @@
 /**
  * Where the first foes stand on the proving ground (WP-2.161): a spot for each kind on its open
  * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`,
- * the dozen that the package's budget is measured on, and the rövare of the other peoples. Suggestions for the page: no mesh
+ * the dozen that the package's budget is measured on, and the rövare and the bärsärkar of the
+ * other peoples. Suggestions for the page: no mesh
  * marks a camp or a ruin yet.
  */
 import type { FoeKindId } from '../foes';
@@ -33,6 +34,11 @@ export const PROVING_FOE_SPOTS = {
   road: { x: -78, y: 5 },
   /** A ruin in the east, the draugar's, 12 m round. */
   ruin: { x: 75, y: 20, radius: 12 },
+  /** The other roads, a bärsärk of another people on each: in the north, the east, the south and west. */
+  northRoad: { x: 8, y: 86 },
+  eastRoad: { x: 78, y: -20 },
+  southRoad: { x: 10, y: -84 },
+  westRoad: { x: -78, y: -25 },
   /** A field in the southwest, the bjära's. */
   field: { x: -75, y: -60 },
   /** A quarry's edge in the northeast, where dvärgar rob. */
@@ -53,7 +59,7 @@ const S = PROVING_FOE_SPOTS;
  */
 export const PROVING_DOZEN: readonly ProvingFoeSpot[] = [
   { kind: 'jattevarg', count: 1, pack: 3, ...S.den, label: 'den' },
-  { kind: 'barsark', count: 2, ...S.road, label: 'road' },
+  { kind: 'barsark', people: 'human', count: 2, ...S.road, label: 'road' },
   { kind: 'draug', count: 2, x: S.ruin.x, y: S.ruin.y, ruin: S.ruin.radius, label: 'ruin' },
   { kind: 'rovare', count: 2, ...S.camp, label: 'camp' },
   { kind: 'rovare', people: 'troll', count: 1, ...S.campEdge, label: 'camp' },
@@ -65,6 +71,14 @@ export const PROVING_ROVARE: readonly ProvingFoeSpot[] = [
   { kind: 'rovare', people: 'dvarg', count: 2, ...S.quarry, label: 'quarry' },
   { kind: 'rovare', people: 'alv', count: 2, ...S.grove, label: 'grove' },
   { kind: 'rovare', people: 'vatte', count: 5, ...S.lane, label: 'lane' },
+];
+
+/** The bärsärkar of the peoples that the dozen leaves out: whoever asks for just one gets the road. */
+export const PROVING_BARSARK: readonly ProvingFoeSpot[] = [
+  { kind: 'barsark', people: 'dvarg', count: 1, ...S.northRoad, label: 'north road' },
+  { kind: 'barsark', people: 'alv', count: 1, ...S.southRoad, label: 'south road' },
+  { kind: 'barsark', people: 'vatte', count: 2, ...S.westRoad, label: 'west road' },
+  { kind: 'barsark', people: 'troll', count: 1, ...S.eastRoad, label: 'east road' },
 ];
 
 /** How many fighters a list of spots puts on the ground. */

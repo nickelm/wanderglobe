@@ -390,11 +390,11 @@ describe('the figure', () => {
     const [own, height] = [f.stats.triangles, f.bounds.height];
     await f.setShape({ id: 'bear', fur: 'gray' });
     f.update(1 / 60);
-    // The same animator goes on where it was, in a larger body.
+    // The same animator goes on where it was, in a body as tall as its own.
     expect(f.animator).toBe(animator);
     expect(f.animator.locomotion.phase).not.toBe(0);
     expect(Math.abs(f.animator.locomotion.phase - phase)).toBeLessThan(0.1);
-    expect(f.bounds.height).toBe(shapeById('bear')!.height);
+    expect(f.bounds.height).toBe(height);
     expect(f.stats.triangles).not.toBe(own);
     expect(f.inShape).toEqual({ id: 'bear', fur: 'gray' });
     // It is still itself, and wears what it wore.
@@ -437,7 +437,7 @@ describe('the figure', () => {
       await f.ready;
       f.update(1 / 60);
       const { triangles } = f.stats;
-      expect(f.bounds.height).toBe(shapeById('bear')!.height);
+      expect(f.bounds.height).toBe(f.appearance.height);
       await f.setShape(null);
       f.update(1 / 60);
       expect(f.bounds.height).toBe(f.appearance.height);

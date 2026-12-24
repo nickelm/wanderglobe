@@ -286,9 +286,18 @@ export function scriptedFight(
   spawn: SpawnOptions,
   seed: number,
   attempt: number,
-  opts: { dodge?: number; pursue?: boolean; limit?: number; night?: boolean; off?: number } = {},
+  opts: {
+    dodge?: number;
+    pursue?: boolean;
+    limit?: number;
+    night?: boolean;
+    off?: number;
+    /** The foes' table, for a test of its own. */
+    numbers?: typeof FOES;
+  } = {},
 ): FightResult {
-  const a = foesArena(testLayout(), { seed, attempt });
+  const { numbers } = opts;
+  const a = foesArena(testLayout(), { seed, attempt, ...(numbers ? { numbers } : {}) });
   a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
   a.spawn(kind, 0, opts.off ?? 12, spawn);
