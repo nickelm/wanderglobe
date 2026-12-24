@@ -269,13 +269,18 @@ describe('what is fetched', () => {
     // What a foe's figure asks for beside what it wears: one file each.
     const roles = ['locomotion.idle', 'locomotion.brisk.forward', 'lying.up'] as const;
     expect(n.assets.clipKeys('masculine', roles, 'draug')).toEqual(['clips.draug/masculine']);
-    expect(n.assets.clipKeys('feminine', ['frenzy.bite', 'frenzy.roar'], 'human')).toEqual([
+    expect(n.assets.clipKeys('feminine', ['frenzy.roar'], 'human')).toEqual([
       'clips.frenzy/feminine',
     ]);
     // Neither comes with a fight, a people or what is fetched ahead.
     expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'shield')).join()).not.toMatch(
       /frenzy|draug/,
     );
+    // Nor do two weapons' with one's, nor one's with two.
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded')).join()).not.toMatch(/dual/);
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'dual'))).toEqual([
+      'clips.dual/masculine',
+    ]);
   });
 
   it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {

@@ -19,7 +19,7 @@ import {
   readManifest,
   weightProblems,
 } from '../tools/characters/checksFiles';
-import { heldCast, heldDepths } from '../tools/characters/checksHeld';
+import { heldCast, heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { peopleOf, wholeOutfits } from '../tools/characters/checksOutfits';
 
@@ -74,7 +74,7 @@ describe('the clips', () => {
       assets,
       PEOPLES.filter((p) => p.id === 'troll'),
     );
-    expect(blows).toHaveLength(6);
+    expect(blows).toHaveLength(9);
     // 0.02 m at the most; it was 0.3 while the foot was dragged along the ground.
     for (const b of blows) expect(b.slide, b.clip).toBeLessThan(0.04);
   });
@@ -172,6 +172,26 @@ describe('what is held', () => {
         expect(r.legs, `${weapon}, ${r.doing}`).toBeLessThan(0.09);
       }
     }
+  }, 60_000);
+
+  it('goes into nothing with a weapon in each hand, nor do the two go through each other', async () => {
+    for (const id of ['human', 'vatte', 'dvarg', 'troll'])
+      for (const weapons of ['axes', 'swords'] as const) {
+        const { depths, pairs } = await heldFound(assets, library, people(id), weapons);
+        for (const r of depths) {
+          const what = `${id}, ${weapons}, ${r.hand}, ${r.doing}: ${r.bone}`;
+          // 34 mm at the most as measured, in the thumb a troll draws past; nothing in the legs.
+          expect(r.depth, what).toBeLessThan(0.045);
+          expect(r.legs, what).toBeLessThan(0.025);
+          expect(r.long, what).toBe(0);
+        }
+        for (const p of pairs) {
+          expect(p.passes, `${id}, ${weapons}, ${p.doing}, at ${p.passed} s`).toBe(0);
+          // A graze is a few frames; they were in each other for as long as a guard was held.
+          expect(p.stretch, `${id}, ${weapons}, ${p.doing}`).toBeLessThan(0.06);
+        }
+        expect(pairs.length).toBeGreaterThan(10);
+      }
   }, 60_000);
 
   it('is kept out of limbs as thick as the body, not as its skirts', () => {
