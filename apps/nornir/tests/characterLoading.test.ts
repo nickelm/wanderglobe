@@ -247,6 +247,37 @@ describe('what is fetched', () => {
     expect(own.join()).not.toMatch(/troll\.(staff|twoHanded|bow)/);
   });
 
+  it('of a foe’s own clips for that foe alone', async () => {
+    const n = await net();
+    const f = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance,
+      equipment: { v: 1, items: {}, drawn: false },
+      moves: 'draug',
+    });
+    await f.ready;
+    // Everyone's too before it is shown: it falls and is struck as anybody.
+    expect(n.assets.files.has('clips.base/masculine')).toBe(true);
+    expect(n.assets.files.has('clips.draug/masculine')).toBe(true);
+    await quiet(n);
+    expect([...files(n)].filter((x) => x.startsWith('clips/')).sort()).toEqual([
+      'clips/base.glbz',
+      'clips/cast.glbz',
+      'clips/draug.glbz',
+    ]);
+    expect(f.animator.state).toBeDefined();
+    f.dispose();
+    // What a foe's figure asks for beside what it wears: one file each.
+    const roles = ['locomotion.idle', 'locomotion.brisk.forward', 'lying.up'] as const;
+    expect(n.assets.clipKeys('masculine', roles, 'draug')).toEqual(['clips.draug/masculine']);
+    expect(n.assets.clipKeys('feminine', ['frenzy.bite', 'frenzy.roar'], 'human')).toEqual([
+      'clips.frenzy/feminine',
+    ]);
+    // Neither comes with a fight, a people or what is fetched ahead.
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'shield')).join()).not.toMatch(
+      /frenzy|draug/,
+    );
+  });
+
   it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {
     const n = await net();
     const troll = peopleById('troll')!;

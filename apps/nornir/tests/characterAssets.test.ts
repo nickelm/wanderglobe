@@ -86,6 +86,9 @@ const MOST: readonly (readonly [RegExp, number])[] = [
   [/^skins\//, 80],
   [/^rigid\//, 70],
   [/^clips\/base/, 150],
+  // A foe's own, which come with the first of its kind.
+  [/^clips\/(troll\.)?frenzy/, 20],
+  [/^clips\/draug/, 40],
   [/^clips\//, 80],
   [/^textures\//, 300],
   [/^manifest/, 200],

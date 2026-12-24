@@ -54,10 +54,13 @@ beforeAll(async () => {
   const { clips, peopleClips } = assets.manifest;
   const of = (library: readonly AnimClip[], records: readonly { name: string }[]) =>
     records.map((r) => library.find((c) => c.name === r.name)!);
-  const troll = of(masculine.library, peopleClips.troll.clips);
   shelf = {
     clips: { masculine: of(masculine.library, clips), feminine: of(feminine.library, clips) },
-    own: [{ people: 'troll', clips: troll, set: masculine.own.troll }],
+    own: Object.entries(peopleClips).map(([people, { clips }]) => ({
+      people,
+      clips: of(masculine.library, clips),
+      set: masculine.own[people],
+    })),
     sets: { masculine: masculine.clips, feminine: feminine.clips },
   };
 }, 60_000);
@@ -116,6 +119,9 @@ function play(
     actionAt = state.actionTime;
     if (state.baseClip) seen.clips.add(state.baseClip);
     if (state.actionClip) seen.clips.add(state.actionClip);
+    const gait = animator.locomotion;
+    for (let i = 0; i < gait.count; i++)
+      if (gait.entries[i].weight > 0) seen.clips.add(gait.entries[i].clip.name);
     if (!Number.isFinite(animator.model.t[1]) || !Number.isFinite(p.up)) seen.finite = false;
   }
   return seen;
@@ -218,13 +224,17 @@ describe('the programs', () => {
     }
   });
 
-  it('show what a single people has of its own on one of that people', () => {
-    for (const { name } of shelf.own[0].clips) {
-      const view = viewOf(`clip:${name}`, shelf)!;
-      expect(view.cast.people).toEqual(['troll']);
-      const { clips } = play(view.program('masculine'), undefined, shelf.own[0].set);
-      if (!/_Ready$/.test(name)) expect([...clips]).toContain(name);
-    }
+  it('show what a people or a foe has of its own on one of its kind', () => {
+    expect(shelf.own.map((o) => o.people)).toEqual(['troll', 'draug']);
+    for (const { people, clips: own, set } of shelf.own)
+      for (const { name } of own) {
+        const view = viewOf(`clip:${name}`, shelf)!;
+        // A foe that is no people is a person who moves like it.
+        expect(view.cast.people).toEqual([people === 'draug' ? 'human' : people]);
+        expect(view.moves).toBe(people);
+        const { clips } = play(view.program('masculine'), undefined, set);
+        if (!/_Ready$/.test(name)) expect([...clips]).toContain(name);
+      }
   });
 
   it('show each role by its own clip', () => {

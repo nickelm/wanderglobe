@@ -832,6 +832,67 @@ describe('the animator', () => {
     expect(a.animator.state.action).toBe('none');
   });
 
+  it('bites until it is told to end, roars once, and is broken off by a fight', () => {
+    const raging = new ClipSet(
+      rig,
+      [
+        ...library,
+        authored('bite', 1.5, false, (u) =>
+          new Author().turn('spine_01', 1, 0, 0, u).bake(stand()),
+        ),
+        authored('roar', 1, false, (u) => new Author().turn('head', 1, 0, 0, -u).bake(stand()), {
+          impact: 0.3,
+        }),
+      ],
+      {
+        ...table,
+        'frenzy.bite': { clip: 'bite', impact: 0.3, hold: [0.4, 1] },
+        'frenzy.roar': 'roar',
+      },
+    );
+    const bite: DriveEvent = { type: 'frenzy', phase: 'bite' };
+    const roar: DriveEvent = { type: 'frenzy', phase: 'roar' };
+    const end: DriveEvent = { type: 'frenzy', phase: 'end' };
+    const now = (a: Actor) => a.animator.state;
+    const a = new Actor(new CharacterAnimator(raging)).run(0.2);
+    // It goes on in the middle of its clip for as long as it takes.
+    a.step(DT, bite);
+    let first = -1;
+    a.run(4, () => {
+      if (first < 0 && a.animator.touched) first = now(a).actionTime;
+    });
+    expect(first).toBeCloseTo(0.3, 1);
+    expect(now(a)).toMatchObject({ action: 'frenzy', doing: 'bite', actionClip: 'bite' });
+    expect(now(a).actionTime).toBeGreaterThanOrEqual(0.4 - 1e-6);
+    expect(now(a).actionTime).toBeLessThanOrEqual(1 + 1e-6);
+    // The end is its way out: half a second.
+    a.step(DT, end).run(0.3);
+    expect(now(a).action).toBe('frenzy');
+    a.run(0.4);
+    expect(now(a).action).toBe('none');
+    // The roar takes over from the bite and ends by itself.
+    a.step(DT, bite).run(0.6).step(DT, roar);
+    expect(now(a)).toMatchObject({ action: 'frenzy', doing: 'roar' });
+    a.step(DT, end).run(0.5);
+    expect(now(a).doing).toBe('roar');
+    a.run(0.6);
+    expect(now(a).action).toBe('none');
+    // On the way back from a blow, where an emote would be refused; and a blow breaks it off.
+    const attack: DriveEvent = { type: 'attack', windup: 0.3 };
+    a.step(DT, attack).run(0.4).step(DT, { type: 'emote', emote: 'wave' });
+    expect(now(a).action).toBe('attack');
+    a.step(DT, bite);
+    expect(now(a).action).toBe('frenzy');
+    a.step(DT, attack);
+    expect(now(a).action).toBe('attack');
+    // Without clips of its own, a block's stands in for the bite and is held until the end.
+    const plain = new ClipSet(rig, library, { ...table, 'block.unarmed': 'castLoop' });
+    const b = new Actor(new CharacterAnimator(plain)).step(DT, bite).run(3);
+    expect(now(b)).toMatchObject({ action: 'frenzy', actionClip: 'castLoop' });
+    b.step(DT, end).run(0.5);
+    expect(now(b).action).toBe('none');
+  });
+
   it('jumps, lands and runs on; dies, holds the last frame, and rises', () => {
     const a = new Actor().run(0.2);
     a.drive.onGround = false;
@@ -1067,6 +1128,7 @@ describe('the animator', () => {
       () => ({ type: 'sheathe' }),
       () => ({ type: 'emote', emote: pick(EMOTES) }),
       () => ({ type: 'life', action: pick(LIFE_ACTIONS), on: rnd() < 0.8 }),
+      () => ({ type: 'frenzy', phase: pick(['bite', 'roar', 'end']) }),
     ];
     // Every change of state as it is made, several in one step included, against the lists.
     const hops: string[] = [];
