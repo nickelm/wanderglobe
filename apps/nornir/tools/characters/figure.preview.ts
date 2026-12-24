@@ -4,8 +4,9 @@
  * to `tools/out/figures/`.
  *
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain and skins or faces at
- * .noon, .dusk or .night for some of them (all by default);
- * W and H the size; SIZE=touch the textures of a touch screen.
+ * .noon, .dusk or .night for some of them (all by default); heads, heads.back, heads.far and eyes
+ * are the ones to look at after a change to the textures of hair, brows and eyes;
+ * W and H the size; SIZE=touch the textures of a touch screen; OUT another folder.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,8 +19,8 @@ import type { GroundProbe } from '../../src/game/animation';
 import { cast, openAssets, openStage, plainHost, worldHost } from './figureStage';
 import type { Cast, Host, View } from './figureStage';
 
-const OUT = join(import.meta.dirname, '../out/figures');
 const env = process.env;
+const OUT = env.OUT ?? join(import.meta.dirname, '../out/figures');
 const W = Number(env.W ?? 1600);
 const H = Number(env.H ?? 800);
 
@@ -87,6 +88,55 @@ const headShots = (sky: string, sun: readonly [number, number]): Record<string, 
       } satisfies Shot,
     ]),
   );
+
+/**
+ * Heads for a close look at what is painted on hair, brows and eyes: two styles of each of the
+ * packs' hair sheets and a beard, in light colors, which show the paint.
+ */
+const PAINTED: Cast[] = (
+  [
+    ['masculine', 'parted', 'beard', '#c79a5b', '#4a7391'],
+    ['feminine', 'long', 'none', '#a8703a', '#5f6b3a'],
+    ['masculine', 'buzzed', 'none', '#8f3f1f', '#7c5b2b'],
+    ['feminine', 'buns', 'none', '#e0c48a', '#6f7f8a'],
+  ] as const
+).map(([frame, style, facialHair, color, eyes], i): Cast => ({
+  people: 'human',
+  frame,
+  bare: true,
+  key: `painted/${i}`,
+  look: {
+    ...defaultAppearance(PEOPLES[0]),
+    body: { frame },
+    height: 1.72,
+    skin: { index: 3, light: 0, warm: 0 },
+    hair: { style, color },
+    facialHair,
+    eyes,
+  },
+}));
+/** The observer keeps 2 m over the ground and its lens is 5° at the narrowest: draw them large (W, H). */
+const painted = (distance: number, facing: number): Shot => ({
+  host: 'world',
+  cast: PAINTED,
+  view: { eye: [0, 2, -distance], at: [0, 1.58, 0], fov: 5, sun: NOON },
+  step: 0.36,
+  facing,
+});
+const PAINTED_SHOTS: Record<string, Shot> = {
+  heads: painted(9, 180),
+  'heads.back': painted(9, 325),
+  // The coarsest meshes.
+  'heads.far': painted(30, 325),
+  // Under the proving ground's lights, where the eye may come as close as it likes.
+  eyes: {
+    host: 'plain',
+    cast: PAINTED.slice(0, 2),
+    view: { eye: [0, 1.62, -2], at: [0, 1.6, 0], fov: 8, sun: NOON },
+    step: 0.36,
+    facing: 180,
+  },
+};
 
 /** The plain members of the peoples, both bodies, as a player first meets them. */
 const PLAIN: Cast[] = (
@@ -211,6 +261,7 @@ const SHOTS: Record<string, Shot> = {
     step: 1.6,
     speed: 1.5,
   },
+  ...PAINTED_SHOTS,
   ...headShots('noon', NOON),
   ...headShots('dusk', [3, 235]),
   ...headShots('night', [-18, 215]),
