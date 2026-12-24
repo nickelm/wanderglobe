@@ -1,0 +1,974 @@
+/**
+ * Wars: what they are fought over, who is drawn in, a campaign a year at the border between the
+ * two sides, and the peace. Armies are levies on foot and mounted; nothing here is counted finer
+ * than a battle.
+ */
+import type { NamePart } from '../../naming/types';
+import { clamp01, exp, log, ramp } from '../maths';
+import type { Cause, HistoryEvent, War, WarKind } from '../record/types';
+import { ruin } from './peoples';
+import { die, earn, lives, makePerson } from './persons';
+import { endRealm, endTreaty, inForce, setOverlord, succeed, surveyRealm } from './realms';
+import { lostWords } from './shards';
+import type { LiveRealm, Relation, Sim } from './state';
+import { TICK } from './state';
+
+export const WAR_TUNING = {
+  /** Chance a tick of the strongest wish becoming a war. */
+  chance: 0.05,
+  /** Share of a people that can be called to arms. */
+  levy: 0.05,
+  /** Longest war (years). */
+  longest: 18,
+} as const;
+
+interface Side {
+  realms: number[];
+  /** 0 fresh, 1 spent. */
+  spent: number;
+  lost: number[];
+  /** Commanders who are no rulers, by realm. */
+  generals: Map<number, number>;
+  won: number;
+}
+interface LiveWar {
+  rec: War;
+  begin: number;
+  sides: [Side, Side];
+  /** Who marches this year: 0 the attacker, 1 the defender. */
+  turn: 0 | 1;
+  /** Travel cost to the goal, to steer the march. */
+  toGoal: Float64Array;
+  held: number;
+  over: boolean;
+}
+const liveWars = new WeakMap<Sim, LiveWar[]>();
+const warsOf = (sim: Sim): LiveWar[] => {
+  let w = liveWars.get(sim);
+  if (!w) liveWars.set(sim, (w = []));
+  return w;
+};
+
+const pow = (x: number, p: number): number => (x <= 0 ? 0 : exp(log(x) * p));
+
+/** Fighters a realm can call up. */
+export function strength(sim: Sim, live: LiveRealm): number {
+  const t = sim.cultures[live.rec.culture].rec.traits;
+  return (
+    live.people *
+    WAR_TUNING.levy *
+    (0.8 + 0.35 * t.martial) *
+    (0.45 + 0.65 * live.cohesion) *
+    (live.rec.government === 'empire' ? 0.8 : live.rec.government === 'chiefdom' ? 1.1 : 1)
+  );
+}
+
+// ---- Names that come again: the Second Battle of … ----
+
+const ORDINALS = ['', 'Second ', 'Third '];
+const counts = new WeakMap<Sim, Map<string, number>>();
+export function again(sim: Sim, template: string, base: string): string {
+  let m = counts.get(sim);
+  if (!m) counts.set(sim, (m = new Map()));
+  const key = `${template}|${base}`;
+  const n = m.get(key) ?? 0;
+  m.set(key, n + 1);
+  const ordinal = ORDINALS[n] ?? `${n + 1}th `;
+  return template.replace(/^the /, `the ${ordinal}`);
+}
+
+/** A place name for a battle: the town, or the river or height it was fought by. */
+function battleground(sim: Sim, region: number): number {
+  const r = sim.rng('battlegrounds');
+  const near = sim.land.features[region].filter((f) => {
+    const kind = sim.land.s.features[f].kind;
+    return (
+      ['river', 'peak', 'range', 'lake', 'hills', 'wetland', 'strait'].includes(kind) &&
+      sim.features.some((x) => x.feature === f)
+    );
+  });
+  const seat = sim.seatOf(region);
+  if (near.length > 0 && (seat < 0 || r.chance(0.35))) {
+    const f = r.pick(near);
+    return sim.features.find((x) => x.feature === f)!.names[0].name;
+  }
+  if (seat >= 0) return sim.settlementName(seat);
+  const old = sim.ruined[region];
+  return old.length > 0 ? sim.settlementName(old[0]) : -1;
+}
+
+// ---- Beginning ----
+
+interface Wish {
+  kind: WarKind;
+  want: number;
+  goal: number;
+  because: Cause[];
+  text: string;
+  good?: string;
+}
+
+/** What `a` would go to war with `b` over, the strongest wish. */
+function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null {
+  const ca = sim.cultures[a.rec.culture].rec;
+  const t = ca.traits;
+  const wishes: Wish[] = [];
+  const A = `{realm/${a.id}}`;
+  const B = `{realm/${b.id}}`;
+  const mine = rel.claims.filter((c) => c.by === a.id);
+  const land = mine.filter((c) => c.kind === 'land' && sim.owner[c.region] === b.id).pop();
+  if (land)
+    wishes.push({
+      kind: 'border',
+      want: 0.55,
+      goal: land.region,
+      because: [{ event: land.event, how: land.how }],
+      text: `${A} marched to take back ${sim.place(land.region)} from ${B}`,
+    });
+  const throne = mine.find((c) => c.kind === 'throne');
+  const vacant = b.blows.find((x) => x.how.includes('died out') && sim.year - x.year < 20);
+  if (throne && vacant)
+    wishes.push({
+      kind: 'succession',
+      want: 1,
+      goal: b.capitalRegion,
+      because: [
+        { event: vacant.event, how: vacant.how },
+        { event: throne.event, how: throne.how },
+      ],
+      text: `{person/${a.ruler}} of ${A} claimed the empty throne of ${B} and marched on {settlement/${b.capital}}`,
+    });
+  for (const good of ['salt', 'ore', 'marble', 'amber']) {
+    if (a.goods.includes(good) || !b.goods.includes(good)) continue;
+    if (inForce(sim, rel.trade) && sim.treaties[rel.trade].goods?.includes(good)) continue;
+    let goal = -1;
+    let near = Infinity;
+    for (const i of b.regions)
+      if (sim.land.goods(i)[0] === good && a.far[i] < near) [goal, near] = [i, a.far[i]];
+    if (goal < 0) goal = b.regions.find((i) => sim.land.goods(i)[0] === good) ?? -1;
+    if (goal < 0) continue;
+    const hurt = sim.causesOf(a.blows, 1, 0.2);
+    wishes.push({
+      kind: 'wealth',
+      want: 0.38 + 0.15 * hurt.length,
+      goal,
+      good,
+      because: [
+        ...hurt,
+        {
+          fact: `${B} held ${good === 'marble' ? 'the quarries' : `the ${good}`} of ${sim.place(goal)}, and ${A} had none`,
+        },
+      ],
+      text: `${A} went to war with ${B} for the ${good} of ${sim.place(goal)}`,
+    });
+    break;
+  }
+  if (a.rec.faith >= 0 && a.rec.faith !== b.rec.faith) {
+    const f = sim.faiths[a.rec.faith].rec;
+    const site = sim.owner[f.holySite] === b.id;
+    const g = b.rec.faith >= 0 ? sim.faiths[b.rec.faith].rec : null;
+    const split = g !== null && (g.parent === f.id || f.parent === g.id);
+    wishes.push({
+      kind: 'holy',
+      want: 0.45 * Math.max(0, t.zeal + 0.15) + (site ? 0.4 : 0) + (split ? 0.2 : 0),
+      goal: site ? f.holySite : b.capitalRegion,
+      because: site
+        ? [{ event: f.bornEvent, how: `the holy place of the {faith/${f.id}} lay under ${B}` }]
+        : split
+          ? [
+              {
+                event: (g.parent === f.id ? g : f).bornEvent,
+                how: 'the two faiths had parted in anger',
+              },
+            ]
+          : [
+              { event: f.bornEvent, how: `${A} held to the {faith/${f.id}} and ${B} did not` },
+              { fact: `the {culture/${ca.id}} had grown fervent` },
+            ],
+      text: `${A} raised its banners against ${B} for the {faith/${f.id}}`,
+    });
+  }
+  for (const shard of sim.shards) {
+    if (sim.owner[shard.rec.region] !== b.id) continue;
+    const learned = ca.school?.shard === shard.rec.id;
+    const holds = a.rec.faith >= 0 && sim.faiths[a.rec.faith].rec.shard === shard.rec.id;
+    if (!learned && !holds) continue;
+    wishes.push({
+      kind: 'shard',
+      want: 0.5 + (learned && holds ? 0.2 : 0),
+      goal: shard.rec.region,
+      because: [
+        {
+          event: sim.lastOwnerEvent[shard.rec.region],
+          how: `${B} had come to hold {shard/${shard.rec.id}}`,
+        },
+        learned
+          ? {
+              event: sim.cultures[ca.id].schooled,
+              how: `the school of the {culture/${ca.id}} lived by it`,
+            }
+          : {
+              event: sim.faiths[a.rec.faith].rec.bornEvent,
+              how: `the {faith/${a.rec.faith}} is about it`,
+            },
+      ],
+      text: `${A} went to war with ${B} for {shard/${shard.rec.id}}`,
+    });
+  }
+  const bold = lives(sim, a.ruler) ? sim.persons[a.ruler].martial : 0.3;
+  let border = -1;
+  for (const i of b.regions)
+    if (
+      sim.land.ways[i].some((w) => sim.owner[w.to] === a.id) &&
+      (border < 0 || sim.people[i] > sim.people[border])
+    )
+      border = i;
+  if (border >= 0)
+    wishes.push({
+      kind: 'conquest',
+      want: 0.12 + 0.3 * Math.max(0, t.martial) + 0.3 * Math.max(0, bold - 0.45),
+      goal: b.regions.length < 12 ? b.capitalRegion : border,
+      because: [
+        ...sim.causesOf(b.blows, 1, 0.25),
+        { fact: `{person/${a.ruler}} of ${A} was bold, and ${B} looked weak` },
+      ],
+      text: `{person/${a.ruler}} led ${A} into the lands of ${B}`,
+    });
+  let best: Wish | null = null;
+  for (const w of wishes) if (!best || w.want > best.want) best = w;
+  return best;
+}
+
+export function beginWars(sim: Sim): void {
+  const r = sim.rng('casus');
+  for (const a of [...sim.living]) {
+    if (a.rec.died >= 0 || a.wars.size > 0 || a.regions.length < 3) continue;
+    if (!lives(sim, a.ruler) || a.cohesion < 0.4 || sim.age(a.ruler) < 16) continue;
+    if (sim.year - a.lastWar < 6) continue;
+    if (a.overlord >= 0) {
+      rebel(sim, a);
+      continue;
+    }
+    const sa = strength(sim, a);
+    let best: { b: LiveRealm; w: Wish; score: number } | null = null;
+    for (const [id] of a.neighbors) {
+      const b = sim.realms[id];
+      if (b.rec.died >= 0 || b.overlord === a.id || b.wars.size > 1) continue;
+      const rel = sim.relation(a.id, id);
+      if (rel.truce > sim.year || inForce(sim, rel.alliance)) continue;
+      const lord = b.overlord >= 0 ? strength(sim, sim.realms[b.overlord]) * 0.7 : 0;
+      const sb = strength(sim, b) + lord;
+      const odds = sa / (sa + sb + 1);
+      const w = wish(sim, a, b, rel);
+      if (!w) continue;
+      const score = w.want * ramp(odds, 0.3, 0.62) * (0.65 - 0.75 * rel.opinion);
+      if (!best || score > best.score) best = { b, w, score };
+    }
+    const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
+    if (best && r.chance(WAR_TUNING.chance * best.score * mood * TICK))
+      declare(sim, a, best.b, best.w);
+  }
+}
+
+/** A realm under homage throws it off when its lord is weak. */
+function rebel(sim: Sim, v: LiveRealm): void {
+  const lord = sim.realms[v.overlord];
+  const r = sim.rng('casus');
+  const odds = strength(sim, v) / (strength(sim, v) + strength(sim, lord) + 1);
+  const chance = 0.02 * ramp(odds, 0.15, 0.5) + 0.06 * ramp(lord.cohesion, 0.5, 0.2);
+  if (!r.chance(chance)) return;
+  const homage = [...sim.treaties]
+    .reverse()
+    .find((t) => t.kind === 'homage' && t.parties[0] === v.id && t.end < 0);
+  const e = sim.emit(
+    'revolt',
+    v.capitalRegion,
+    `{realm/${v.id}} sent no more tribute to {realm/${lord.id}}`,
+    {
+      who: [
+        ['rebel', `realm/${v.id}`],
+        ['lord', `realm/${lord.id}`],
+      ],
+      because: [
+        ...(homage ? [{ event: homage.startEvent, how: 'homage had been forced on it' }] : []),
+        ...sim.causesOf(lord.blows, 2),
+        { fact: `{realm/${lord.id}} no longer looked strong` },
+      ],
+      effects: [{ what: 'lost', ref: `realm/${lord.id}`, text: 'a vassal' }],
+      weight: 0.2,
+    },
+  );
+  if (homage) endTreaty(sim, homage.id, e.id);
+  setOverlord(sim, v, -1);
+  sim.strikeRealm(lord, e.id, `{realm/${v.id}} had thrown off its homage`, 0.3);
+  if (lord.wars.size === 0 && lives(sim, lord.ruler) && r.chance(0.65))
+    declare(sim, lord, v, {
+      kind: 'revolt',
+      want: 1,
+      goal: v.capitalRegion,
+      because: [{ event: e.id, how: `{realm/${v.id}} had thrown off its homage` }],
+      text: `{realm/${lord.id}} marched to bring {realm/${v.id}} back under it`,
+    });
+}
+
+function nameWar(sim: Sim, id: number, w: Wish, a: LiveRealm, b: LiveRealm, event: number): number {
+  const seat = sim.seatOf(w.goal);
+  const place: NamePart = { name: seat >= 0 ? sim.settlementName(seat) : b.country };
+  const goods: Record<string, string> = {
+    salt: 'Salt',
+    ore: 'Iron',
+    marble: 'Quarry',
+    amber: 'Amber',
+  };
+  const pick = ((): [string, NamePart] => {
+    switch (w.kind) {
+      case 'wealth':
+        return [`the ${goods[w.good ?? 'ore']} War of {0}`, place];
+      case 'succession':
+        return ['the War of the Throne of {0}', { name: b.country }];
+      case 'holy':
+        return ['the Holy War of {0}', place];
+      case 'shard': {
+        const shard = sim.shards.find((s) => s.rec.region === w.goal);
+        return ['the War for {0}', shard ? { name: shard.rec.name } : place];
+      }
+      case 'revolt':
+        return ['the Rising of {0}', { name: b.country }];
+      case 'border':
+        return ['the {0} War', place];
+      case 'conquest':
+        return ["{0}'s War", { name: sim.persons[a.ruler].rec.name }];
+    }
+  })();
+  const text = 'name' in pick[1] ? sim.names.names[pick[1].name].text : '';
+  const template = again(sim, pick[0], text);
+  // Nobody counts past the Third: later wars are called by those who fought them.
+  const plain = pick[0].startsWith('the ')
+    ? /^the (4th|5th|6th|7th|8th|9th|\d\dth) /.test(template)
+    : !sim.claimText(`${text}'s War`);
+  if (!plain) return sim.compose(`war/${id}`, 'war', a.rec.culture, { event }, template, [pick[1]]);
+  const both = `${sim.names.names[a.country].text} and ${sim.names.names[b.country].text}`;
+  return sim.compose(
+    `war/${id}`,
+    'war',
+    a.rec.culture,
+    { event },
+    again(sim, 'the War of {0} and {1}', both),
+    [{ name: a.country }, { name: b.country }],
+  );
+}
+
+function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
+  const r = sim.rng('allies');
+  const id = sim.wars.length;
+  const rel = sim.relation(a.id, b.id);
+  const attackers = [a.id];
+  const defenders = [b.id];
+  const free = (x: LiveRealm): boolean =>
+    x.rec.died < 0 && x.wars.size === 0 && !attackers.includes(x.id) && !defenders.includes(x.id);
+  const join = (x: LiveRealm, side: number[], p: number): void => {
+    if (free(x) && r.chance(p)) side.push(x.id);
+  };
+  for (const v of a.vassals) join(sim.realms[v], attackers, 0.7);
+  for (const v of b.vassals) join(sim.realms[v], defenders, 0.7);
+  if (b.overlord >= 0 && b.overlord !== a.id) join(sim.realms[b.overlord], defenders, 0.9);
+  for (const x of sim.living) {
+    if (x === a || x === b) continue;
+    const withB = sim.known(x.id, b.id);
+    const withA = sim.known(x.id, a.id);
+    if (withB && inForce(sim, withB.alliance) && !(withA && inForce(sim, withA.alliance)))
+      join(x, defenders, 0.7);
+    else if (withA && inForce(sim, withA.alliance) && x.neighbors.has(b.id) && !withB?.alliance)
+      join(x, attackers, 0.45);
+  }
+  const rec: War = {
+    id,
+    name: 0,
+    kind: w.kind,
+    start: sim.year,
+    end: -1,
+    attackers,
+    defenders,
+    goal: w.goal,
+    events: [],
+    outcome: '',
+    dead: 0,
+  };
+  sim.wars.push(rec);
+  const size = a.regions.length + b.regions.length;
+  const helpers = [...attackers.slice(1), ...defenders.slice(1)];
+  const e = sim.emit(
+    'war-begins',
+    w.goal,
+    w.text +
+      (helpers.length > 0 ? `; ${listed(helpers.map((x) => `{realm/${x}}`))} joined in` : ''),
+    {
+      who: [
+        ...attackers.map((x) => ['attacker', `realm/${x}`] as const),
+        ...defenders.map((x) => ['defender', `realm/${x}`] as const),
+      ],
+      because: w.because,
+      effects: [],
+      weight: 0.22 + Math.min(0.3, size / 200) + 0.03 * helpers.length,
+      war: id,
+    },
+  );
+  rec.events.push(e.id);
+  rec.name = nameWar(sim, id, w, a, b, e.id);
+  for (const x of attackers)
+    for (const y of defenders) {
+      const other = sim.relation(x, y);
+      other.opinion = Math.min(other.opinion, -0.4);
+      endTreaty(sim, other.trade, e.id);
+      endTreaty(sim, other.alliance, e.id);
+    }
+  rel.opinion = Math.min(rel.opinion, -0.6);
+  for (const x of [...attackers, ...defenders]) sim.realms[x].wars.add(id);
+  const side = (realms: number[]): Side => ({
+    realms: [...realms],
+    spent: 0,
+    lost: [],
+    generals: new Map(),
+    won: 0,
+  });
+  warsOf(sim).push({
+    rec,
+    begin: e.id,
+    sides: [side(attackers), side(defenders)],
+    turn: 0,
+    toGoal: sim.land.reach([w.goal], 900),
+    held: 0,
+    over: false,
+  });
+}
+
+export function listed(words: string[]): string {
+  if (words.length < 2) return words[0] ?? '';
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+// ---- Campaigns ----
+
+/** One year of every war. */
+export function campaign(sim: Sim): void {
+  const list = warsOf(sim);
+  for (const w of [...list]) if (!w.over && sim.year > w.rec.start) march(sim, w);
+  liveWars.set(
+    sim,
+    list.filter((w) => !w.over),
+  );
+}
+
+const standing = (sim: Sim, side: Side): LiveRealm[] =>
+  side.realms.map((x) => sim.realms[x]).filter((x) => x.rec.died < 0 && x.regions.length > 0);
+
+function march(sim: Sim, w: LiveWar): void {
+  const r = sim.rng('campaigns');
+  const us = w.sides[w.turn];
+  const them = w.sides[1 - w.turn];
+  const ours = standing(sim, us);
+  const theirs = standing(sim, them);
+  if (ours.length === 0 || theirs.length === 0) {
+    finish(sim, w);
+    return;
+  }
+  const isOurs = new Set(ours.map((x) => x.id));
+  // The front: their regions beside ours, the likeliest way to the goal first.
+  let at = -1;
+  let from = -1;
+  let score = 0;
+  for (const enemy of theirs)
+    for (const i of enemy.regions)
+      for (const x of sim.land.ways[i]) {
+        if (!isOurs.has(sim.owner[x.to]) || (x.bySea && x.cost > 70)) continue;
+        const goal = w.toGoal[i] === Infinity ? 900 : w.toGoal[i];
+        const lost = us.lost.includes(i) ? 2 : 1;
+        const v =
+          ((lost * (1 + Math.sqrt(sim.people[i]) / 40)) /
+            (1 + goal / 60) /
+            (1 + sim.land.ruggedness(i)) /
+            (x.bySea ? 2 : 1)) *
+          (0.6 + 0.8 * r.nextFloat());
+        if (v > score) [at, from, score] = [i, x.to, v];
+      }
+  if (at < 0) {
+    w.turn = w.turn === 0 ? 1 : 0;
+    us.spent += 0.25;
+    if (us.spent > 1) finish(sim, w);
+    return;
+  }
+  const lead = sim.realms[sim.owner[from]];
+  const foe = sim.realms[sim.owner[at]];
+  const levy = (side: Side, list: LiveRealm[], first: LiveRealm): number =>
+    list.reduce((s, x) => s + strength(sim, x) * (x === first ? 1 : 0.6), 0) *
+    (1 - 0.6 * clamp01(side.spent));
+  const ca = commander(sim, w, us, lead);
+  const cb = commander(sim, w, them, foe);
+  const supply = (x: LiveRealm): number => 1 - 0.4 * clamp01((x.far[from] ?? 300) / 500);
+  const sa = levy(us, ours, lead) * (0.65 + 0.7 * sim.persons[ca].martial) * supply(lead);
+  const seat = sim.seatOf(at);
+  const town = seat >= 0 && sim.settlements[seat].people >= 1200;
+  const siege = town && r.chance(0.65);
+  const sb =
+    levy(them, theirs, foe) *
+    (0.65 + 0.7 * sim.persons[cb].martial) *
+    (1 + 0.5 * sim.land.ruggedness(at)) *
+    (siege ? 1.3 : 1);
+  const p = pow(sa, 1.7) / (pow(sa, 1.7) + pow(sb, 1.7) + 1e-9);
+  if (!siege && p > 0.82 && r.chance(0.6)) {
+    walkIn(sim, w, us, them, lead, foe, at);
+    return;
+  }
+  const won = r.chance(p);
+  const engaged = Math.min(sa, sb * 1.6) * 0.55 + Math.min(sb, sa * 1.6) * 0.55;
+  const dead = engaged * r.range(0.06, 0.2);
+  w.rec.dead += Math.round(dead);
+  const kind = siege ? 'siege' : 'battle';
+  const [victor, loser] = won ? [ca, cb] : [cb, ca];
+  const slain = r.chance(0.12);
+  const place = siege ? sim.settlementName(seat) : battleground(sim, at);
+  const id = sim.events.length;
+  let name: number | undefined;
+  if (place >= 0) {
+    const template = siege ? 'the Siege of {0}' : 'the Battle of {0}';
+    name = sim.compose(
+      `event/${id}`,
+      'battle',
+      lead.rec.culture,
+      { event: id },
+      again(sim, template, sim.names.names[place].text),
+      [{ name: place }],
+    );
+  }
+  const A = `{realm/${lead.id}}`;
+  const B = `{realm/${foe.id}}`;
+  const said = name === undefined ? sim.place(at) : `{event/${id}}`;
+  const tail = slain ? `, and {person/${loser}} was slain there` : '';
+  const text = siege
+    ? won
+      ? `{person/${ca}} of ${A} took {settlement/${seat}} from ${B} after ${r.pick(['a month', 'three months', 'a winter', 'half a year'])}${tail}`
+      : `{person/${cb}} held {settlement/${seat}} for ${B}, and the camp of ${A} broke up${tail}`
+    : won
+      ? `At ${said}, {person/${ca}} of ${A} beat {person/${cb}} of ${B}${tail}`
+      : `At ${said}, {person/${cb}} of ${B} threw back {person/${ca}} of ${A}${tail}`;
+  const last = w.rec.events[w.rec.events.length - 1];
+  const e = sim.emit(kind, at, text, {
+    who: [
+      ['attacker', `realm/${lead.id}`],
+      ['defender', `realm/${foe.id}`],
+      ['victor', `person/${victor}`],
+      [slain ? 'slain' : 'beaten', `person/${loser}`],
+    ],
+    because: [
+      { event: w.begin, how: 'the war had brought them there' },
+      ...(last !== w.begin ? [{ event: last, how: 'the last campaign had opened the way' }] : []),
+    ],
+    effects: [
+      ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),
+      { what: 'lost', ref: `war/${w.rec.id}`, amount: Math.round(dead), text: 'fallen' },
+    ],
+    weight: 0.1 + Math.min(0.35, dead / 6000) + (slain ? 0.06 : 0),
+    war: w.rec.id,
+    ...(siege ? { settlement: seat } : {}),
+    ...(name === undefined ? {} : { name }),
+  });
+  w.rec.events.push(e.id);
+  sim.fields.set(e.id, { place, from });
+  sim.people[at] = Math.max(10, sim.people[at] - dead * 0.3);
+  sim.people[lead.capitalRegion] = Math.max(10, sim.people[lead.capitalRegion] - dead * 0.2);
+  sim.waste[at] = Math.min(1, sim.waste[at] + 0.25);
+  sim.strike(at, e.id, siege ? 'it had been besieged' : 'armies had fought over it', 0.4);
+  us.spent += (won ? 0.09 : 0.2) + 0.3 * (dead / (sa + 1));
+  them.spent += (won ? 0.2 : 0.09) + 0.3 * (dead / (sb + 1));
+  if (slain) {
+    die(sim, loser, e.id, siege ? 'slain in a siege' : 'slain in battle');
+  }
+  (won ? us : them).won++;
+  if ((won ? us : them).won === 3) earn(sim, victor, 'the Victorious', e.id);
+  if (won) {
+    if (siege) sack(sim, w, lead, foe, seat, e);
+    take(sim, w, us, them, lead, foe, at, e);
+    w.turn = r.chance(0.75) ? w.turn : w.turn === 0 ? 1 : 0;
+  } else w.turn = w.turn === 0 ? 1 : 0;
+  if (slain)
+    for (const x of [lead, foe])
+      if (x.rec.died < 0 && x.ruler === loser) {
+        x.cohesion -= 0.08;
+        sim.strikeRealm(x, e.id, `{person/${loser}} had fallen in battle`, 0.5);
+        succeed(sim, x, e);
+      }
+  if (!w.over) judge(sim, w);
+}
+
+/** A district falls without a fight. */
+function walkIn(
+  sim: Sim,
+  w: LiveWar,
+  us: Side,
+  them: Side,
+  lead: LiveRealm,
+  foe: LiveRealm,
+  at: number,
+): void {
+  const last = w.rec.events[w.rec.events.length - 1];
+  const e = sim.emit(
+    'conquest',
+    at,
+    `{realm/${lead.id}} marched into ${sim.place(at)}, and nobody stood in the way`,
+    {
+      who: [
+        ['attacker', `realm/${lead.id}`],
+        ['defender', `realm/${foe.id}`],
+      ],
+      because: [
+        { event: last, how: 'the war went on' },
+        { fact: `{realm/${foe.id}} had too few left to send` },
+      ],
+      effects: [],
+      weight: 0.1,
+      war: w.rec.id,
+    },
+  );
+  w.rec.events.push(e.id);
+  us.spent += 0.05;
+  them.spent += 0.1;
+  take(sim, w, us, them, lead, foe, at, e);
+  if (!w.over) judge(sim, w);
+}
+
+/** The ruler where fit to lead, or a commander who stays with the war. */
+function commander(sim: Sim, w: LiveWar, side: Side, live: LiveRealm): number {
+  const p = live.ruler;
+  if (
+    p >= 0 &&
+    lives(sim, p) &&
+    sim.age(p) >= 17 &&
+    sim.age(p) <= 60 &&
+    sim.persons[p].martial > 0.5
+  )
+    return p;
+  const known = side.generals.get(live.id);
+  if (known !== undefined && lives(sim, known)) return known;
+  const r = sim.rng('generals');
+  const made = makePerson(sim, {
+    culture: live.rec.culture,
+    age: 28 + r.int(22),
+    martial: 0.35 + 0.4 * r.nextFloat(),
+  }).rec;
+  made.roles.push({ role: 'commander', ref: `war/${w.rec.id}`, from: sim.year, to: -1 });
+  side.generals.set(live.id, made.id);
+  return made.id;
+}
+
+function sack(
+  sim: Sim,
+  w: LiveWar,
+  lead: LiveRealm,
+  foe: LiveRealm,
+  seat: number,
+  siege: HistoryEvent,
+): void {
+  const r = sim.rng('sacks');
+  const t = sim.cultures[lead.rec.culture].rec.traits;
+  if (!r.chance(0.28 + 0.2 * Math.max(0, t.martial) + 0.2 * Math.max(0, t.zeal))) return;
+  const s = sim.settlements[seat];
+  const region = s.rec.region;
+  const lost = sim.people[region] * r.range(0.25, 0.55);
+  const gone = r.chance(s.site.engine < 0 ? 0.6 : 0.16) && sim.standing[region].length > 1;
+  const e = sim.emit(
+    'settlement-sacked',
+    region,
+    `{settlement/${seat}} was plundered and its walls thrown down; ${lostWords(lost)} fled or died` +
+      (gone ? ', and nobody came back' : ''),
+    {
+      who: [
+        ['attacker', `realm/${lead.id}`],
+        ['defender', `realm/${foe.id}`],
+        ['place', `settlement/${seat}`],
+      ],
+      because: [{ event: siege.id, how: 'it had held out and was taken' }],
+      effects: [
+        { what: gone ? 'ruined' : 'lost', ref: `settlement/${seat}`, amount: Math.round(lost) },
+      ],
+      weight: 0.2 + Math.min(0.3, lost / 30_000) + (gone ? 0.1 : 0),
+      settlement: seat,
+      war: w.rec.id,
+    },
+  );
+  w.rec.events.push(e.id);
+  w.rec.dead += Math.round(lost * 0.3);
+  sim.people[region] -= lost;
+  sim.waste[region] = Math.min(1, sim.waste[region] + 0.35);
+  sim.strike(region, e.id, `{settlement/${seat}} had been sacked`, 0.8);
+  sim.strikeRealm(foe, e.id, `{settlement/${seat}} had been sacked`, 0.5);
+  if (gone) ruin(sim, seat, e.id);
+  else s.rec.events.push(e.id);
+}
+
+/** The district and some of the land beside it change hands. */
+function take(
+  sim: Sim,
+  w: LiveWar,
+  us: Side,
+  them: Side,
+  lead: LiveRealm,
+  foe: LiveRealm,
+  at: number,
+  e: HistoryEvent,
+): void {
+  const r = sim.rng('campaigns');
+  const more = 2 + r.int(4) + Math.floor(lead.regions.length / 15);
+  const taken = [at];
+  for (const x of sim.land.ways[at])
+    if (
+      taken.length <= more &&
+      !x.bySea &&
+      sim.owner[x.to] === foe.id &&
+      x.to !== foe.capitalRegion
+    )
+      taken.push(x.to);
+  const capital = taken.includes(foe.capitalRegion);
+  for (const i of taken) {
+    sim.setOwner(i, lead.id, e.id);
+    const back = us.lost.indexOf(i);
+    if (back >= 0) us.lost.splice(back, 1);
+    else them.lost.push(i);
+  }
+  e.effects.push(
+    { what: 'gained', ref: `realm/${lead.id}`, amount: taken.length, text: 'districts' },
+    { what: 'lost', ref: `realm/${foe.id}`, amount: taken.length, text: 'districts' },
+  );
+  lead.conquered.set(foe.id, (lead.conquered.get(foe.id) ?? 0) + taken.length);
+  foe.lastLoss = e.id;
+  sim.strikeRealm(foe, e.id, `it had lost land to {realm/${lead.id}}`, capital ? 0.9 : 0.35);
+  if (capital) foe.cohesion -= 0.3;
+  if (foe.regions.length === 0) {
+    fall(sim, w, foe, lead, e);
+    return;
+  }
+  if (capital) flee(sim, foe, e);
+}
+
+/** A court that lost its capital goes to the greatest town it has left. */
+function flee(sim: Sim, foe: LiveRealm, e: HistoryEvent): void {
+  let best = -1;
+  for (const i of foe.regions) {
+    const seat = sim.seatOf(i);
+    if (seat >= 0 && (best < 0 || sim.settlements[seat].people > sim.settlements[best].people))
+      best = seat;
+  }
+  if (best < 0) return;
+  const old = foe.capital;
+  foe.capital = best;
+  foe.capitalRegion = sim.settlements[best].rec.region;
+  foe.rec.capitals.push({ year: sim.year, settlement: best });
+  sim.emit(
+    'capital-moved',
+    foe.capitalRegion,
+    `The court of {realm/${foe.id}} fled from {settlement/${old}} to {settlement/${best}}`,
+    {
+      who: [['realm', `realm/${foe.id}`]],
+      because: [{ event: e.id, how: `{settlement/${old}} had fallen` }],
+      effects: [{ what: 'gained', ref: `settlement/${best}`, text: 'became the capital' }],
+      weight: 0.2,
+      settlement: best,
+    },
+  );
+  surveyRealm(sim, foe);
+}
+
+/** A realm's last district is taken. */
+function fall(sim: Sim, w: LiveWar, foe: LiveRealm, by: LiveRealm, e: HistoryEvent): void {
+  const x = sim.emit(
+    'realm-falls',
+    foe.capitalRegion,
+    `{realm/${by.id}} took the last of {realm/${foe.id}}, which had stood ${sim.year - foe.rec.born} years`,
+    {
+      who: [
+        ['fallen', `realm/${foe.id}`],
+        ['victor', `realm/${by.id}`],
+      ],
+      because: [
+        { event: e.id, how: 'its last district was taken' },
+        ...sim.causesOf(foe.blows, 2).filter((c) => 'event' in c && c.event !== e.id),
+      ],
+      effects: [{ what: 'ended', ref: `realm/${foe.id}` }],
+      weight: 0.25 + Math.min(0.5, foe.rec.peakRegions / 130),
+      war: w.rec.id,
+    },
+  );
+  w.rec.events.push(x.id);
+  if (foe.ruler >= 0 && lives(sim, foe.ruler)) earn(sim, foe.ruler, 'the Last', x.id);
+  endRealm(sim, foe, x.id);
+}
+
+// ---- Peace ----
+
+function judge(sim: Sim, w: LiveWar): void {
+  const r = sim.rng('peace');
+  const [att, def] = w.sides;
+  const a = standing(sim, att);
+  const d = standing(sim, def);
+  const mainGone = !sim.isAlive(w.rec.attackers[0]) || !sim.isAlive(w.rec.defenders[0]);
+  if (a.length === 0 || d.length === 0 || mainGone) return finish(sim, w);
+  const holder = sim.owner[w.rec.goal];
+  const got = att.realms.includes(holder);
+  if (got) w.held++;
+  const years = sim.year - w.rec.start;
+  const eager = w.rec.kind === 'conquest' || w.rec.kind === 'succession' ? 0.35 : 0.65;
+  if (
+    att.spent > 1 ||
+    def.spent > 1.25 ||
+    years >= WAR_TUNING.longest ||
+    (got && r.chance(eager)) ||
+    (years > 3 && !got && att.lost.length > 2 && r.chance(0.4))
+  )
+    finish(sim, w);
+}
+
+/** When a realm ends for another reason, the wars it was the heart of end with it. */
+export function closeWars(sim: Sim, live: LiveRealm): void {
+  for (const w of warsOf(sim)) {
+    if (w.over || !live.wars.has(w.rec.id)) continue;
+    const main = w.rec.attackers[0] === live.id || w.rec.defenders[0] === live.id;
+    if (main) finish(sim, w);
+  }
+}
+
+function finish(sim: Sim, w: LiveWar): void {
+  if (w.over) return;
+  w.over = true;
+  const { rec } = w;
+  const [att, def] = w.sides;
+  const a = sim.realms[rec.attackers[0]];
+  const b = sim.realms[rec.defenders[0]];
+  const A = `{realm/${a.id}}`;
+  const B = `{realm/${b.id}}`;
+  const aLives = a.rec.died < 0;
+  const bLives = b.rec.died < 0;
+  const gained = def.lost.length;
+  const lost = att.lost.length;
+  const got = att.realms.includes(sim.owner[rec.goal]);
+  const last = rec.events[rec.events.length - 1];
+  let outcome: string;
+  let winner: LiveRealm | null = null;
+  let homage = false;
+  if (!bLives && aLives) [outcome, winner] = [`${B} was gone, and the war was over`, a];
+  else if (!aLives && bLives) [outcome, winner] = [`${A} was gone, and the war was over`, b];
+  else if (!aLives && !bLives) outcome = 'nobody was left to make peace';
+  else if (gained > lost || got) {
+    winner = a;
+    homage =
+      b.regions.length > 0 &&
+      b.regions.length < a.regions.length * 0.55 &&
+      b.overlord < 0 &&
+      a.overlord < 0 &&
+      (rec.kind === 'revolt' || sim.rng('peace').chance(0.45));
+    outcome = homage
+      ? `${B} knelt to ${A}`
+      : gained > 0
+        ? `${A} kept ${gained} ${gained === 1 ? 'district' : 'districts'} of ${B}`
+        : `${B} paid ${A} to go home`;
+  } else if (lost > gained) {
+    winner = b;
+    outcome = `${B} had not only held but taken ${lost} ${lost === 1 ? 'district' : 'districts'} of ${A}`;
+  } else {
+    winner = rec.kind === 'border' ? null : b;
+    outcome = winner ? `${A} went home with nothing` : 'the border stayed where it had been';
+  }
+  const e = sim.emit(
+    'war-ends',
+    rec.goal,
+    `{war/${rec.id}} ended after ${Math.max(1, sim.year - rec.start)} ${sim.year - rec.start > 1 ? 'years' : 'year'}: ${outcome}`,
+    {
+      who: [
+        ...[...att.realms, ...def.realms]
+          .filter((x) => sim.isAlive(x))
+          .map((x) => ['party', `realm/${x}`] as const),
+        ...(winner ? ([['victor', `realm/${winner.id}`]] as const) : []),
+      ],
+      because: [
+        { event: last, how: 'neither could go on as before' },
+        ...(att.spent > 1 || def.spent > 1.25
+          ? [{ fact: `${att.spent > def.spent ? A : B} had nobody left to send` }]
+          : []),
+      ],
+      effects: [
+        { what: 'lost', ref: `war/${rec.id}`, amount: rec.dead, text: 'dead in all' },
+        ...(homage
+          ? [{ what: 'gained' as const, ref: `realm/${a.id}` as const, text: 'a vassal' }]
+          : []),
+      ],
+      weight: 0.15 + Math.min(0.6, (gained + lost) / 70 + rec.dead / 12_000),
+      war: rec.id,
+    },
+  );
+  rec.events.push(e.id);
+  rec.end = sim.year;
+  rec.outcome = outcome;
+  for (const g of [...att.generals.values(), ...def.generals.values()])
+    for (const x of sim.persons[g].rec.roles)
+      if (x.to < 0) x.to = Math.min(sim.year, sim.persons[g].ends);
+  for (const x of [...att.realms, ...def.realms]) {
+    const live = sim.realms[x];
+    live.wars.delete(rec.id);
+    live.lastWar = sim.year;
+    if (live.rec.died < 0) {
+      live.stress = clamp01(
+        live.stress + 0.03 + 0.05 * w.sides[att.realms.includes(x) ? 0 : 1].spent,
+      );
+      surveyRealm(sim, live);
+    }
+  }
+  for (const x of att.realms)
+    for (const y of def.realms) {
+      if (!sim.isAlive(x) || !sim.isAlive(y)) continue;
+      const rel = sim.relation(x, y);
+      rel.truce = sim.year + 14 + sim.rng('peace').int(22);
+    }
+  if (winner) {
+    winner.cohesion = Math.min(1, winner.cohesion + 0.06);
+    const loser = winner === a ? b : a;
+    if (loser.rec.died < 0) loser.cohesion = Math.max(0, loser.cohesion - 0.1);
+    const spoils = winner === a ? gained : lost;
+    if (spoils >= 10 && lives(sim, winner.ruler)) earn(sim, winner.ruler, 'the Conqueror', e.id);
+    sim.strikeRealm(loser, e.id, `it had lost {war/${rec.id}}`, 0.5);
+  }
+  if (aLives && bLives) {
+    // Whoever lost land remembers it, and when.
+    const rel = sim.relation(a.id, b.id);
+    for (const [side, loser] of [
+      [def, b],
+      [att, a],
+    ] as const) {
+      const region = side.lost
+        .filter((i) => sim.owner[i] !== loser.id && sim.owner[i] >= 0)
+        .sort((x, y) => sim.people[y] - sim.people[x] || x - y)[0];
+      if (region === undefined) continue;
+      const holder = sim.owner[region];
+      const with_ = holder === a.id || holder === b.id ? rel : sim.relation(loser.id, holder);
+      with_.claims.push({
+        by: loser.id,
+        region,
+        event: sim.lastOwnerEvent[region],
+        how: `{realm/${holder}} had taken ${sim.place(region)} in {war/${rec.id}}`,
+        kind: 'land',
+      });
+      if (with_.claims.length > 4) with_.claims.shift();
+    }
+    // The claim that was fought for and won is settled.
+    if (got) rel.claims = rel.claims.filter((c) => c.by !== a.id || c.kind !== 'land');
+    if (homage) {
+      setOverlord(sim, b, a.id);
+      sim.treaties.push({
+        id: sim.treaties.length,
+        kind: 'homage',
+        parties: [b.id, a.id],
+        start: sim.year,
+        end: -1,
+        startEvent: e.id,
+        endEvent: -1,
+      });
+    }
+  }
+}
