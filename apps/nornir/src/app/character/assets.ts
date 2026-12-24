@@ -90,7 +90,9 @@ async function load(options: LoadOptions): Promise<CharacterAssets> {
   const base =
     options.base ?? new URL(import.meta.env.BASE_URL + CHARACTER_PATH, document.baseURI).href;
   const kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'full';
-  const sizes = options.sizes ?? TEXTURE_SIZES[kind];
+  // `?surface=512` in the page's URL takes the surfaces at half size, to compare the two.
+  const half = new URLSearchParams(location.search).get('surface') === '512';
+  const sizes = options.sizes ?? { ...TEXTURE_SIZES[kind], ...(half ? { surface: 512 } : {}) };
   const { connection } = navigator as { connection?: { saveData?: boolean } };
   const link = new WorkerLink(
     () => new Worker(new URL('./character.worker.ts', import.meta.url), { type: 'module' }),

@@ -8,8 +8,9 @@
  * changes a bind group and no pipeline. A layer nobody uses any more is taken before a new one.
  * The page keeps no texels.
  *
- * The painting is in the mask and the relief is soft, so the surface is stored at half its size;
- * a touch screen takes half the mask as well. A set is 7 MB on the GPU, or 2.8.
+ * A desktop takes both at the files' size: the relief of mail, cloth and bark is a little crisper
+ * from close by than with the surface at half of it, as it was. A touch screen takes half of
+ * both (D-914). A set is 11.2 MB on the GPU, or 2.8.
  */
 import {
   Box3,
@@ -26,7 +27,7 @@ import type { CharacterAssets } from './assets';
 import type { SetPixels, TextureSizes } from './store';
 
 export const TEXTURE_SIZES: Readonly<Record<'full' | 'touch', TextureSizes>> = {
-  full: { mask: 1024, surface: 512 },
+  full: { mask: 1024, surface: 1024 },
   touch: { mask: 512, surface: 512 },
 };
 
