@@ -17,6 +17,7 @@ import { DEG } from '../src/core/units';
 import { tileForDirection } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
 import { segmentDistance } from '../src/world/water/segmentBins';
 import { waterWorld } from './waterWorld';
 
@@ -64,6 +65,7 @@ it('lays out the shots', async () => {
       let best = Infinity;
       let at = -1;
       for (const id of src.forTile(key, 1500, R)) {
+        if ((src.extra[id * EXTRA_FIELDS + EX.type]! & EX_FLAGS.stream) !== 0) continue;
         const x = segmentDistance(src.segments.data, id, c, R);
         if (x < best) {
           best = x;
