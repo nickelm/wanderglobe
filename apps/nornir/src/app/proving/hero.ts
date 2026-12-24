@@ -24,6 +24,7 @@ import type { CharacterSurface } from '../character/material';
 import { PlayerFigure } from '../character/player';
 import type { PlayerOptions } from '../character/player';
 import type { FloorAt } from '../character/playerGround';
+import type { TraceActor } from '../fx/styleTraces';
 import type { ProvingPlayer } from './player';
 import type { ProvingScene, SceneExtra } from './scene';
 
@@ -64,9 +65,12 @@ export function sharedSurface(
 
 export class ProvingHero implements SceneExtra {
   readonly player: PlayerFigure;
+  /** Its part in the traces of the styles (WP-2.166). */
+  trace: TraceActor | null = null;
   private readonly acts: CombatDrive;
   private body: ProvingPlayer | null = null;
-  private readonly feet = new Vec3d();
+  /** Where its feet are drawn, planet-centered (m). */
+  readonly feet = new Vec3d();
   private readonly basis = new Matrix4();
   private readonly side = new Vector3();
   private readonly up = new Vector3();
@@ -153,6 +157,8 @@ export class ProvingHero implements SceneExtra {
     // The model's frame: +x to its left, +y up, +z forward.
     this.side.crossVectors(this.up, this.ahead);
     f.object.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.side, this.up, this.ahead));
+    this.trace?.attach(f);
+    this.trace?.stand(feet, f.object.quaternion);
   }
 
   /** Where another fighter stands, in the figure's own frame. */

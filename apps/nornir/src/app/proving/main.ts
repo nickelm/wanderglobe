@@ -88,6 +88,7 @@ import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight } from './fight';
+import { FightTraces } from './fightTraces';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
@@ -197,6 +198,8 @@ async function start(): Promise<void> {
   const input = new InputManager({ window, element: canvas, document });
   let fight: ProvingFight | null = null;
   let resetWolves = () => {};
+  /** What is in the air is gone after a reset or a load. */
+  let clearAir = () => {};
   /** After a teleport the figure starts afresh. */
   let snap = () => {};
   /** The saves (WP-2.130), once the page has opened its attempt. */
@@ -205,6 +208,7 @@ async function start(): Promise<void> {
     // A reset, or the rise after a fall, begins the next attempt.
     session?.begin();
     resetWolves();
+    clearAir();
     cameras.attach();
     input.rightButtonOnly = false;
     player.place(spawn.x, spawn.y, spawn.heading);
@@ -230,6 +234,12 @@ async function start(): Promise<void> {
   const look = { shape: shapeNamed(query.get('shape') ?? '') };
   const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER, look, surface);
   fight.onEvent = hero.take;
+  // The traces of the styles in the air (WP-2.166), told of a blow before the figures strike it.
+  const traces = new FightTraces(fight.combat);
+  hero.trace = traces.actor(PLAYER);
+  traces.drawn.push((id) => (id === PLAYER && hero.player.figure ? hero.feet : undefined));
+  fight.hunters.push(traces);
+  scene.scene.add(traces.traces.group);
   const fitBody = (b: PlayerBody) => {
     player.controller.tuning = b.tuning;
     chase.rig = rigFor(PROVING_RIG, b);
@@ -258,13 +268,16 @@ async function start(): Promise<void> {
     floorAt: provingFloor(ground, fight.obstacles),
     assets: () => loadCharacterAssets(),
     surface,
+    trace: traces.actor,
   });
+  traces.drawn.push(foes.feetOf, wolves.feetOf);
   // The wolves step first, as the tests' arenas step them.
   fight.hunters.push(wolves, foes);
   fight.view.rootOf = (id) => wolves.rootOf(id) ?? foes.rootOf(id);
   fight.hud.moodOf = (id) => foes.moodOf(id);
   scene.scene.add(wolves.group, foes.group);
-  scene.extras.push(wolves, foes);
+  // The traces after everybody they are beside.
+  scene.extras.push(wolves, foes, traces);
   let wolfModel: WolfModel | null = null;
   let wolfModelError: string | null = null;
   if (query.get('wolf') !== 'blocky') {
@@ -282,6 +295,7 @@ async function start(): Promise<void> {
       });
   }
   snap = () => hero.player.snap();
+  clearAir = () => traces.clear();
   reset();
 
   resetWolves = () => {
@@ -503,6 +517,7 @@ async function start(): Promise<void> {
         wolves.rules.quiet(SAVE_RULES.quiet);
         // Nor are the other foes: a load takes them away.
         foes.clear();
+        clearAir();
       },
       wall: () => Date.now() / 1000,
     },
@@ -761,6 +776,7 @@ async function start(): Promise<void> {
       combat: fight.combat,
       wolves,
       foes,
+      traces: traces.traces,
       setNight,
       get session() {
         return session;

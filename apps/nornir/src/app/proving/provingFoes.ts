@@ -45,6 +45,7 @@ import type { ProvingFoeSpot, ProvingGround } from '../../game/proving';
 import type { CharacterAssets } from '../character/assets';
 import type { CharacterSurface } from '../character/material';
 import type { FloorAt } from '../character/playerGround';
+import type { TraceActor } from '../fx/styleTraces';
 import { BjaraView } from './bjaraView';
 import type { PickShape } from './fight';
 import type { Projector } from './fightHud';
@@ -184,6 +185,8 @@ export interface ProvingFoesOptions {
   assets?: () => Promise<CharacterAssets>;
   /** The page's shared surface for its characters; needed with `assets`. */
   surface?: SurfaceSource;
+  /** A fighter's part in the traces of the styles; none are drawn without it. */
+  trace?: (id: string) => TraceActor;
 }
 
 interface Entry {
@@ -242,6 +245,7 @@ export class ProvingFoes implements SceneExtra {
       floorAt: opts.floorAt,
       seed: opts.seed,
       names: phonemeNameSource(opts.seed, 'foes'),
+      trace: opts.trace,
     };
   }
 
@@ -297,6 +301,9 @@ export class ProvingFoes implements SceneExtra {
   rootOf(id: string): Group | undefined {
     return this.entries.get(id)?.anchor;
   }
+
+  /** Where a foe's feet are drawn, planet-centered (m). */
+  readonly feetOf = (id: string): Readonly<Vec3d> | undefined => this.entries.get(id)?.drawn.feet;
 
   /** What the fight's interface says of a foe beside its health: the bärsärk's mood. */
   moodOf(id: string): string | null {

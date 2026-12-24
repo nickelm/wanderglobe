@@ -50,6 +50,7 @@ import { CharacterFigure, FIGURE_TUNING } from '../character/figure';
 import type { CharacterSurface } from '../character/material';
 import { FootProbe } from '../character/playerGround';
 import type { FloorAt } from '../character/playerGround';
+import type { TraceActor } from '../fx/styleTraces';
 import { SWIRL } from './shapeSwirl';
 import { ShapeTwin } from './shapeTwin';
 import { fallenFade } from './foeView';
@@ -79,6 +80,8 @@ export interface FoeStage {
   /** The world's seed: the kinds' styles are drawn from it. */
   readonly seed: WorldSeed;
   readonly names: NameSource;
+  /** A fighter's part in the traces of the styles (WP-2.166), where the page draws them. */
+  readonly trace?: (id: string) => TraceActor;
 }
 
 /** The states in which a foe has its weapon out. */
@@ -117,6 +120,7 @@ export class FoeFigure implements FoeView {
   /** Takes what happens while there is no figure to act it. */
   private readonly waiting = createDrive();
   private readonly probe: FootProbe;
+  private readonly trace: TraceActor | null;
   private coming: CharacterFigure | null = null;
   private readonly feet = new Vec3d();
   private readonly side = new Vector3();
@@ -154,6 +158,7 @@ export class FoeFigure implements FoeView {
     // The weapon goes by what the foe does (`bear`): a draug struck where it lies draws none yet.
     this.acts = new CombatDrive({ id: foe.id, toward: this.toward, drawsWeapon: false });
     this.probe = new FootProbe(stage.floorAt, stage.radius, height / 1.75);
+    this.trace = stage.trace?.(foe.id) ?? null;
     this.lies = foe.state === 'dormant';
     this.armed = ARMED.has(foe.state);
     if (this.armed) Object.assign(this.waiting, { stance: 'combat', drawn: true });
@@ -329,6 +334,9 @@ export class FoeFigure implements FoeView {
       return;
     }
     f.object.quaternion.setFromRotationMatrix(this.basis);
+    // What it leaves in the air is the weapon's that is seen: the beast's, once it is there.
+    this.trace?.attach(this.twin?.beast ? this.twin.figure : f);
+    this.trace?.stand(this.feet, f.object.quaternion);
     this.follow.update(foe.controller, d, dt, drawn);
     // The feet find the ground that is drawn while the eye is near enough to see them.
     const near = drawn.distance < FIGURE_TUNING.full * f.bounds.height;
@@ -374,6 +382,7 @@ export class FoeFigure implements FoeView {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.trace?.release();
     this.figure?.dispose();
     this.figure = null;
     this.twin?.dispose();

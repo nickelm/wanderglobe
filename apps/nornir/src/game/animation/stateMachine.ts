@@ -790,6 +790,16 @@ export class CharacterAnimator {
     return this.act('block', clip ?? clips.get(`block.${this.hand()}`));
   }
 
+  /** The clip of the blow under way, null where there is none. */
+  get blow(): AnimClip | null {
+    return this.state.action === 'attack' ? this.actionClip : null;
+  }
+
+  /** Until that blow lands (s), and since it did, negative: its wind-up may be shorter than its clip's. */
+  get landsIn(): number {
+    return this.windup - this.actionAge;
+  }
+
   /** Whether the off hand has its weapon: the two are not drawn at the same moment. */
   get otherInHand(): boolean {
     const { action } = this.state;

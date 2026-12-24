@@ -18,7 +18,7 @@ import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { EntitySkeleton } from '@nickelm/wanderglobe/render';
 import type { Entity, EntityLayer } from '@nickelm/wanderglobe/render';
 import { boneMatrix, CharacterAnimator, createDrive, fightRoles } from '../../game/animation';
-import type { ActorDrive, ClipSet } from '../../game/animation';
+import type { ActorDrive, ClipSet, DriveEvent } from '../../game/animation';
 import type { Appearance } from '../../game/character/appearance';
 import type { SocketFrame } from '../../game/character/manifest';
 import type { BodyFrame } from '../../game/character/peoples';
@@ -51,7 +51,7 @@ import {
   STRING_ENTRY,
   SWING_ENTRY,
 } from './plan';
-import type { BuiltCharacter, BuiltLevel, CharacterPlan } from './plan';
+import type { BuiltCharacter, BuiltLevel, CharacterPlan, HeldSlot } from './plan';
 import type { HeldSets } from './textures';
 
 export interface FigureOptions {
@@ -110,6 +110,18 @@ export const FIGURE_TUNING = {
     { to: Infinity, every: 6 },
   ],
 } as const;
+
+/**
+ * Goes along with what a figure holds, at every pose and between two frames (`fx/`): an arm that
+ * strikes turns by half a round in a tenth of a second, which two frames a fifteenth apart do not
+ * tell. It is called before the pose is drawn.
+ */
+export interface HeldWatcher {
+  /** How many poses it wants of a frame of `dt` s: 1 but where an arm is fast. */
+  poses(dt: number): number;
+  /** The figure is posed as it is `left` s before the frame's end. */
+  posed(figure: CharacterFigure, left: number): void;
+}
 
 /** What a hanging item is moved by: its place in the hand and its place of rest. */
 interface Hold {
@@ -179,6 +191,8 @@ export class CharacterFigure {
   /** Stature (m), and a sphere that holds every pose: its radius and its center over the feet. */
   readonly bounds = { height: 1.8, radius: 1.8, center: 0.9 };
   readonly stats: FigureStats = { level: -1, triangles: 0, vertices: 0, buildMs: 0, swapMs: 0 };
+  /** Who goes along with what it holds. */
+  watcher: HeldWatcher | null = null;
 
   private body: CharacterAnimator;
   private frame: BodyFrame;
@@ -203,8 +217,11 @@ export class CharacterFigure {
   }
   private readonly cloak = new CloakSwing();
   private cloaked = false;
-  /** Since the last pose (s). */
+  /** Since the last pose, and since the last one that is drawn (s). */
   private waited = 0;
+  private undrawn = 0;
+  /** The frame's events, until the pose they are taken at. */
+  private readonly told: DriveEvent[] = [];
   private handRank = 0;
   private shown: Shown | null = null;
   /** What is asked for and not yet drawn; the running work takes the newest. */
@@ -391,18 +408,55 @@ export class CharacterFigure {
     const away = options.distance ?? (entity ? entity.distance : 0);
     this.refine(Number.isFinite(away) ? away / this.bounds.height : 1e3, visible);
 
-    const moved = body.update(drive, dt);
     events.length = 0;
-    if (body.footfallL) this.step(0, drive);
-    if (body.footfallR) this.step(1, drive);
-    if (body.impact) events.push(body.strikes === 'left' ? IMPACT_LEFT : IMPACT);
-    if (body.second) events.push(IMPACT_LEFT);
-    if (body.released) events.push(RELEASE);
+    const watcher = visible ? this.watcher : null;
+    const poses = watcher ? Math.max(1, watcher.poses(dt)) : 1;
+    const step = dt / poses;
+    let moved = false;
+    // What happened this frame is taken at its end, as in a frame of one pose.
+    if (poses > 1) pour(drive.events, this.told);
+    for (let i = 1; i <= poses; i++) {
+      if (i === poses && poses > 1) pour(this.told, drive.events);
+      const posed = body.update(drive, step);
+      if (body.footfallL) this.step(0, drive);
+      if (body.footfallR) this.step(1, drive);
+      if (body.impact) events.push(body.strikes === 'left' ? IMPACT_LEFT : IMPACT);
+      if (body.second) events.push(IMPACT_LEFT);
+      if (body.released) events.push(RELEASE);
+      this.waited += step;
+      if (!posed && !this.rehang) continue;
+      moved = true;
+      this.hold(drive);
+      watcher?.posed(this, dt - i * step);
+    }
     this.bow.wait(dt);
-    this.waited += dt;
-    if (!moved && !this.rehang) return;
+    this.undrawn += dt;
+    if (!moved) return;
+    const { palette } = this.skeleton;
+    if (this.bow.rest) {
+      const { count } = body.rig;
+      if (this.hidden)
+        for (const entry of [STRING_ENTRY, ARROW_ENTRY]) this.hide(palette, count + entry);
+      else this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
+    }
+    if (this.cloaked) {
+      const { forward, right } = drive.velocity;
+      const first = body.rig.count + SWING_ENTRY;
+      this.cloak.update(body, this.undrawn, forward, right, palette, first);
+    }
+    this.undrawn = 0;
+    this.skeleton.commit();
+  }
+
+  /** Whether nothing it bears is drawn. */
+  private get hidden(): boolean {
+    return !this.stowed && !this.body.weaponInHand;
+  }
+
+  /** Takes the pose over and hangs what is held on it, clear of the legs and the ground. */
+  private hold(drive: Readonly<ActorDrive>): void {
+    const { body, hidden } = this;
     this.rehang = false;
-    const hidden = !this.stowed && !body.weaponInHand;
     const { palette } = this.skeleton;
     this.drawn.hold = body.weaponInHand ? this.handRank : AT_REST_RANK;
     palette.set(body.palette);
@@ -428,19 +482,35 @@ export class CharacterFigure {
       else h.turned.fill(0);
       if (drive.onGround && !drive.swimming) layOnGround(palette, h.entry * 16, this.ends[slot]);
     }
-    if (this.bow.rest) {
-      const { count } = body.rig;
-      if (hidden)
-        for (const entry of [STRING_ENTRY, ARROW_ENTRY]) this.hide(palette, count + entry);
-      else this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
-    }
-    if (this.cloaked) {
-      const { forward, right } = drive.velocity;
-      const first = body.rig.count + SWING_ENTRY;
-      this.cloak.update(body, this.waited, forward, right, palette, first);
-    }
     this.waited = 0;
-    this.skeleton.commit();
+  }
+
+  /**
+   * What is in a hand now: its outermost points in its own frame (x, y, z of each), whose +y goes
+   * along the haft and +z the way its edge looks; null for nothing.
+   */
+  inHand(slot: HeldSlot): Float32Array | null {
+    const entry = this.body.rig.count + HELD_SLOTS.indexOf(slot);
+    const h = this.holds.find((o) => o.entry === entry);
+    const there = h && (h.other ? this.body.otherInHand : this.body.weaponInHand);
+    return there ? this.ends[HELD_SLOTS.indexOf(slot)] : null;
+  }
+
+  /** The way a haft in a hand points, in that hand's own frame. */
+  haftIn(slot: HeldSlot): readonly [number, number, number] {
+    const entry = this.body.rig.count + HELD_SLOTS.indexOf(slot);
+    const m = this.holds.find((o) => o.entry === entry)?.drawn.matrix;
+    if (!m) return [0, 1, 0];
+    const long = Math.hypot(m[4], m[5], m[6]);
+    return [m[4] / long, m[5] / long, m[6] / long];
+  }
+
+  /** Where a point of what a hand holds is, in the figure's frame (m), written to `out` at `o`. */
+  heldPoint(slot: HeldSlot, p: readonly number[], out: Float64Array, o: number): void {
+    const m = this.skeleton.palette;
+    const at = (this.body.rig.count + HELD_SLOTS.indexOf(slot)) * 16;
+    for (let k = 0; k < 3; k++)
+      out[o + k] = m[at + k] * p[0] + m[at + 4 + k] * p[1] + m[at + 8 + k] * p[2] + m[at + 12 + k];
   }
 
   dispose(): void {
@@ -798,6 +868,12 @@ function middleOf(l: BuiltLevel, entry: number): number[] | null {
       n++;
     }
   return n > 0 ? sum.map((s) => s / n) : null;
+}
+
+/** Moves what is in one list to the end of the other. */
+function pour(from: DriveEvent[], to: DriveEvent[]): void {
+  for (let i = 0; i < from.length; i++) to.push(from[i]);
+  from.length = 0;
 }
 
 const NOTHING: UpdateOptions = {};

@@ -71,6 +71,9 @@ interface Entry {
   ring: Mesh;
   ringMat: MeshBasicNodeMaterial;
   windup: { at: number; duration: number } | null;
+  /** Where its feet were last drawn, planet-centered (m), once they were. */
+  feet: Vec3d;
+  placed: boolean;
 }
 
 const fwd = new Vector3();
@@ -154,6 +157,12 @@ export class ProvingWolves implements SceneExtra {
   rootOf(id: string): Group | undefined {
     return this.entries.get(id)?.anchor;
   }
+
+  /** Where a wolf's feet are drawn, planet-centered (m), as of the last frame. */
+  readonly feetOf = (id: string): Readonly<Vec3d> | undefined => {
+    const e = this.entries.get(id);
+    return e?.placed ? e.feet : undefined;
+  };
 
   /** Triangles of the wolves' figures. */
   get triangles(): number {
@@ -239,6 +248,8 @@ export class ProvingWolves implements SceneExtra {
       dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
       const heading = w.prevHeading + dh * a;
       feet.copy(spot).scale(r + height);
+      e.feet.copy(feet);
+      e.placed = true;
       placeCameraRelative(e.view.root, feet, eye);
       const { east, north } = localFrame(spot);
       const s = Math.sin(heading);
@@ -321,7 +332,16 @@ export class ProvingWolves implements SceneExtra {
     anchor.add(ring);
     view.root.add(anchor);
     this.group.add(view.root);
-    this.entries.set(w.id, { wolf: w, view, anchor, ring, ringMat, windup: null });
+    this.entries.set(w.id, {
+      wolf: w,
+      view,
+      anchor,
+      ring,
+      ringMat,
+      windup: null,
+      feet: new Vec3d(),
+      placed: false,
+    });
   }
 
   private drop(id: string): void {
