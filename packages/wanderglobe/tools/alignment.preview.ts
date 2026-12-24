@@ -21,6 +21,8 @@
  * with the render detail, D-667's variant; 0, the default, without it, D-669), ROUTER_LEVEL5=1 (the roads route over the level-5
  * relief, as generator 32 did, WP-2.112).
  */
+import { keptGround } from './keptGround';
+import { riverTerrain } from '../src/world/water/worldRivers';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
@@ -129,6 +131,7 @@ it('aligns the network of a world', async () => {
   const plans: LinkPlan[] = [];
   const rows: string[] = [];
   let index = null as RiverIndex | null;
+  let waterVersion = 0;
   const align = async (): Promise<Alignments> => {
     const gpu = await testGpu();
     if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
@@ -138,34 +141,39 @@ it('aligns the network of a world', async () => {
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
     );
-    const rivers = new RiverIndex(global.finish.rivers, {
-      height: global.height,
-      radius: R,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      channels: global.finish.channels,
+    const make = (index: RiverIndex, water: 'planned' | undefined) =>
+      new TileSynthesizer(global.grid, {
+        water,
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: R,
+        biome: global.finish.biome,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        height: global.height,
+        forest: global.finish.forest,
+        treeline: global.finish.treeline,
+        // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+        windEast: world.maps.windEast,
+        windNorth: world.maps.windNorth,
+        lithology: global.finish.lithology,
+        geology: global.geology,
+        province: global.finish.province,
+        basinCell: global.finish.drainage.basinCell,
+        basinLevel: global.finish.drainage.basinLevel,
+        index,
+        settlements,
+        // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
+        tuning: tileTuningFromEnv(),
+      });
+    // The rivers the app aligns its roads over; WATER=0 those of before the water plan.
+    const settlements = tileSettlements(built.graph.settlements);
+    const terrain = await riverTerrain(global, params, make, {
+      planned: env.WATER !== '0',
+      settlements,
+      ...keptGround(params.seed, global.n),
     });
-    const synth = new TileSynthesizer(global.grid, {
-      seed: params.seed,
-      reliefScale: params.reliefScale,
-      radius: R,
-      biome: global.finish.biome,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      height: global.height,
-      forest: global.finish.forest,
-      treeline: global.finish.treeline,
-      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-      windEast: world.maps.windEast,
-      windNorth: world.maps.windNorth,
-      lithology: global.finish.lithology,
-      geology: global.geology,
-      province: global.finish.province,
-      basinCell: global.finish.drainage.basinCell,
-      basinLevel: global.finish.drainage.basinLevel,
-      index: rivers,
-      settlements: tileSettlements(built.graph.settlements),
-      // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
-      tuning: tileTuningFromEnv(),
-    });
+    const { index: rivers, synth } = terrain;
+    waterVersion = terrain.version;
     index = rivers;
     const field = groundField(params.seed, R);
     let last = 0;
@@ -641,6 +649,7 @@ it('aligns the network of a world', async () => {
   }
   if (env.SAVE) {
     if (organic.wobble) al.wobble = true;
+    if (waterVersion > 0) al.water = waterVersion;
     writeFileSync(env.SAVE, serialize(al));
     console.log(`saved ${env.SAVE}`);
   }
