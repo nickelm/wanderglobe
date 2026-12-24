@@ -90,6 +90,7 @@ The troll's gear is cut in code over the forms its body is made of, in `troll/wa
 - `round`: a tube, or with `span` a part of one, round a limb, in courses of rows. A row is `at` a place along the limb's line (a distance or a function of the angle, in meters), `off` the skin by so much, with a light from 0 to 1. A row with `last` is left out of the levels past that one. `folds` lets it fall in folds.
 - `strap`, `rope` and `rivet` along points that `on` finds on the skin and `raised` lifts from it.
 - `shell`: for what no line goes through, as a foot with its heel or both shoulders: everything within `thick` of the limb's forms where `inside` is positive.
+- `hatOn` (`wardrobe.ts`): a round shape over the skull, on the head's bone, for what does not follow the skin.
 
 A limb is the forms of the body with the names given (`limbOf`), and a garment takes its weights from the skin beneath it. Lengths are those of the troll as it stands, arms out to the sides.
 
@@ -98,7 +99,7 @@ A limb is the forms of the body with the names given (`limbOf`), and a garment t
 3. Run the import from `FROM=skinned`. Generated gear and the item catalog have it with that; a starting set names its pieces in `src/game/items/starting.ts`.
 4. `CHECKS=outfits,pairs ONLY=troll … tools/characters/checks.preview.ts`: whole outfits, and each of its garments with each it touches. Keep a chest piece 0.03 m or more off the belly, which bends the most, and end what lies on the shin above the cuff of a shoe.
 
-Its budget is that of all gear: 4,600, 1,600 and 520 triangles. The garden on its shoulders grows through whatever lies there, so arm pieces begin below it.
+Its budget is that of all gear: 4,600, 1,600 and 520 triangles. The garden on its shoulders grows through whatever lies there, so arm pieces begin below it. A hat covers `hair`: that leaves the mane out (`troll.hair`) and keeps what hangs from under it (`troll.tufts`: the mane's lower edge, brows, ears and tail).
 
 ## Add a mesh from Blender
 

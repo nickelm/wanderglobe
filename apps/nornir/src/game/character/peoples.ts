@@ -456,6 +456,7 @@ export const PEOPLES: readonly People[] = [
       },
       { id: 'troll.eyes', name: 'Eyes', optional: false, dye: 'eyes', replaces: ['eyes'] },
       { id: 'troll.hair', name: 'Hair', optional: false, dye: 'hair', replaces: ['hair'] },
+      { id: 'troll.tufts', name: 'Tufts', optional: false, dye: 'hair', replaces: [] },
       { id: 'troll.kilt', name: 'Hide kilt', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.garden', name: 'Ferns', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.beard', name: 'Beard', optional: true, dye: 'hair', replaces: ['facialHair'] },
@@ -465,7 +466,7 @@ export const PEOPLES: readonly People[] = [
     held: { size: 1.6, hand: 1.6, trunk: 2.3 },
     // It wears what it made for itself, over the kilt it never takes off, and takes up what it
     // finds lying about; nothing else was ever cut its size.
-    forbidden: { slots: ['head', 'cloak', 'belt', 'back'], parts: [], others: true },
+    forbidden: { slots: ['cloak', 'belt', 'back'], parts: [], others: true },
     capsule: { radius: 0.7, height: 2.9 },
     gait: { speed: 0.8, rate: 0.55 },
   },

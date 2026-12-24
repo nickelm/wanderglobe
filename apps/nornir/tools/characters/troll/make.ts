@@ -8,7 +8,7 @@ import { bakeSheet, blank, bleed } from './bake';
 import type { Images } from './bake';
 import { trollForms, trollMarks } from './body';
 import { trollGarden } from './garden';
-import { trollBeard, trollHair } from './hair';
+import { trollBeard, trollHair, trollTufts } from './hair';
 import { kiltForms, kiltPaint, kiltSide } from './kilt';
 import { paintStrips } from './strips';
 import { vestCut, vestForms, vestPaint } from './vest';
@@ -202,6 +202,7 @@ export async function trollSet(
         doubleSided: false,
       },
       { part: 'troll.hair', levels: grown(trollHair), doubleSided: false },
+      { part: 'troll.tufts', levels: grown(trollTufts), doubleSided: false },
       { part: 'troll.beard', levels: grown(trollBeard), doubleSided: false },
       { part: 'troll.garden', levels: grown(trollGarden), doubleSided: false },
       { part: 'troll.tusks', levels: grown(trollTusks), doubleSided: false },

@@ -42,18 +42,20 @@
     "nornir.sabatons.masculine": "skins/nornir.sabatons.masculine.c50d6b3115.glbz",
     "nornir.helm.masculine": "skins/nornir.helm.masculine.31a51c14f9.glbz",
     "greatbeard.masculine": "skins/greatbeard.masculine.b83f389c02.glbz",
-    "troll.masculine": "skins/troll.masculine.1f8b32df7f.glbz",
+    "troll.masculine": "skins/troll.masculine.e3232d40d2.glbz",
     "troll.vest.masculine": "skins/troll.vest.masculine.2ba7e8fce8.glbz",
     "troll.legwraps.masculine": "skins/troll.legwraps.masculine.ff27e1ea86.glbz",
-    "troll.greaves.masculine": "skins/troll.greaves.masculine.c65197fa96.glbz",
+    "troll.greaves.masculine": "skins/troll.greaves.masculine.dd17949373.glbz",
     "troll.footwraps.masculine": "skins/troll.footwraps.masculine.a9d32e95b1.glbz",
-    "troll.sabatons.masculine": "skins/troll.sabatons.masculine.c28108b467.glbz",
+    "troll.sabatons.masculine": "skins/troll.sabatons.masculine.820752ab7e.glbz",
     "troll.bracers.masculine": "skins/troll.bracers.masculine.9fc476eb0c.glbz",
-    "troll.vambraces.masculine": "skins/troll.vambraces.masculine.a16bd097e9.glbz",
-    "troll.smock.masculine": "skins/troll.smock.masculine.fbed09c36c.glbz",
+    "troll.vambraces.masculine": "skins/troll.vambraces.masculine.6aa05e6572.glbz",
+    "troll.smock.masculine": "skins/troll.smock.masculine.a38e4d0492.glbz",
     "troll.harness.masculine": "skins/troll.harness.masculine.96fc148343.glbz",
     "troll.armguards.masculine": "skins/troll.armguards.masculine.d9d3009f9f.glbz",
-    "troll.armplates.masculine": "skins/troll.armplates.masculine.824facf209.glbz",
+    "troll.armplates.masculine": "skins/troll.armplates.masculine.a7b411c54d.glbz",
+    "troll.pot.masculine": "skins/troll.pot.masculine.34e9c89ec6.glbz",
+    "troll.cap.masculine": "skins/troll.cap.masculine.a320d42c6d.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -1373,7 +1375,19 @@
       "part": "troll.hair",
       "texture": "troll",
       "build": false,
-      "triangles": [5373, 900, 132],
+      "triangles": [4104, 684, 96],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/hair.ts" }
+    },
+    {
+      "id": "troll.tufts.masculine",
+      "frame": "masculine",
+      "file": "troll.masculine",
+      "kind": "extra",
+      "part": "troll.tufts",
+      "texture": "troll",
+      "build": false,
+      "triangles": [1269, 216, 36],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/hair.ts" }
     },
@@ -1493,7 +1507,7 @@
       "part": "troll.smock",
       "texture": "nornir",
       "build": false,
-      "triangles": [1712, 548, 136],
+      "triangles": [1712, 636, 162],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/wardrobe.ts" }
     },
@@ -1530,6 +1544,30 @@
       "texture": "nornir",
       "build": false,
       "triangles": [868, 388, 96],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/wardrobe.ts" }
+    },
+    {
+      "id": "troll.pot.masculine",
+      "frame": "masculine",
+      "file": "troll.pot.masculine",
+      "kind": "gear",
+      "part": "troll.pot",
+      "texture": "nornir",
+      "build": false,
+      "triangles": [602, 324, 120],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/wardrobe.ts" }
+    },
+    {
+      "id": "troll.cap.masculine",
+      "frame": "masculine",
+      "file": "troll.cap.masculine",
+      "kind": "gear",
+      "part": "troll.cap",
+      "texture": "nornir",
+      "build": false,
+      "triangles": [608, 332, 90],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/wardrobe.ts" }
     },
@@ -5044,6 +5082,14 @@
       "peoples": ["troll"]
     },
     {
+      "id": "troll.cap",
+      "slot": "base",
+      "types": ["hood", "hat", "leatherCap"],
+      "covers": ["hair"],
+      "channels": ["primary", "secondary"],
+      "peoples": ["troll"]
+    },
+    {
       "id": "troll.footwraps",
       "slot": "base",
       "types": ["shoes", "boots"],
@@ -5073,6 +5119,14 @@
       "types": ["trousers", "breeches"],
       "covers": [],
       "channels": ["primary", "secondary"],
+      "peoples": ["troll"]
+    },
+    {
+      "id": "troll.pot",
+      "slot": "base",
+      "types": ["coif", "helm"],
+      "covers": ["hair"],
+      "channels": ["primary", "metal"],
       "peoples": ["troll"]
     },
     {

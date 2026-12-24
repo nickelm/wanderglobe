@@ -234,6 +234,12 @@ export const STARTING_SETS: readonly StartingSet[] = [
       },
       LEG_WRAPS,
       FOOT_WRAPS,
+      {
+        type: 'hat',
+        parts: ['troll.cap'],
+        dyes: { primary: 'main', secondary: 'second' },
+        wear: 0.4,
+      },
     ],
   },
   {
@@ -245,6 +251,7 @@ export const STARTING_SETS: readonly StartingSet[] = [
       { type: 'chausses', parts: ['troll.greaves'], dyes: OLD_IRON, wear: 0.6 },
       { type: 'mailBoots', parts: ['troll.sabatons'], dyes: OLD_IRON, wear: 0.6 },
       { type: 'mailGloves', parts: ['troll.vambraces'], dyes: OLD_IRON, wear: 0.6 },
+      { type: 'helm', parts: ['troll.pot'], dyes: OLD_IRON, wear: 0.6 },
     ],
   },
 ];

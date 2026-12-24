@@ -40,6 +40,7 @@ const FILES: Record<string, string> = {
   'troll.kilt': 'kilt.ts',
   'troll.vest': 'vest.ts',
   'troll.hair': 'hair.ts',
+  'troll.tufts': 'hair.ts',
   'troll.beard': 'hair.ts',
   'troll.garden': 'garden.ts',
   'troll.tusks': 'tusks.ts',

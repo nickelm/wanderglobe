@@ -198,6 +198,8 @@ export class Tailor {
           const radius = Math.hypot(...sub(p, axis));
           let off = rim ? Math.min(q.off, -(r.inner ?? 0.01)) : q.off;
           if (off > 0) off += (radius + off) * slack;
+          // From afar plates keep clear of the few corners of what is under them.
+          if (off > 0 && r.span && this.level === 2) off += 0.02;
           const fold = 0.5 - 0.5 * Math.cos(2 * Math.PI * t * (r.folds?.count ?? waves));
           if (r.folds && off > 0) off += r.folds.deep * fold * clamp01(place / long);
           const tone = c.grain === 'along' ? q.tone + 0.44 * (fold - 0.5) : q.tone;

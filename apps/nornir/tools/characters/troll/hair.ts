@@ -28,15 +28,18 @@ export interface Lock {
   wide: number;
   /** How far it keeps off the skin (m). */
   off: number;
+  /** Whether a pot on the head has it under it. */
+  under?: boolean;
 }
 
-/** Grows locks over the skin. */
+/** Grows locks over the skin; those of `some` alone lie as they do among them all. */
 export function grow(
   s: Pick<Stand, 'rig'>,
   forms: readonly Form[],
   locks: readonly Lock[],
   level: number,
   key: string,
+  some: (l: Lock) => boolean = () => true,
 ): MeshData {
   const g = new Growth(s, forms);
   const { sides, rings, keep, wide } = LEVELS[level];
@@ -46,7 +49,7 @@ export function grow(
   const slice = locks.map(() => r.nextFloat());
   const most = [...rank].sort((a, b) => a - b)[Math.max(0, Math.ceil(keep * locks.length) - 1)];
   for (const [i, l] of locks.entries()) {
-    if (rank[i] > most) continue;
+    if (rank[i] > most || !some(l)) continue;
     const path: { at: V3; wide: number; thick: number }[] = [];
     let at = [...l.root] as [number, number, number];
     let dir = unit(l.start);
@@ -90,7 +93,12 @@ export function grow(
   return g.mesh();
 }
 
-export function trollHair(s: Stand, level: number): MeshData {
+/** The mane as far as a hat covers it. */
+export const trollHair = (s: Stand, level: number): MeshData => hairOf(s, level, true);
+/** What a hat leaves to be seen: the mane's lower edge, brows, ears and tail. */
+export const trollTufts = (s: Stand, level: number): MeshData => hairOf(s, level, false);
+
+function hairOf(s: Stand, level: number, under: boolean): MeshData {
   const m = trollMarks(s);
   const H = m.size;
   const all = trollForms(s);
@@ -135,6 +143,7 @@ export function trollHair(s: Stand, level: number): MeshData {
       length: H * (0.24 + 0.2 * r.nextFloat() + 0.05 * (1 - crown)),
       wide: H * (0.03 + 0.032 * r.nextFloat()),
       off: 0.018 + 0.04 * r.nextFloat(),
+      under: d[1] > -0.1,
     });
   }
   // ---- Over the middle, combed back by the last fir it walked through ----
@@ -153,6 +162,7 @@ export function trollHair(s: Stand, level: number): MeshData {
       length: H * (0.22 + 0.1 * r.nextFloat()),
       wide: H * 0.05,
       off: 0.02 + 0.03 * r.nextFloat(),
+      under: true,
     });
   }
   // ---- Brows, that sweep up and out ----
@@ -199,7 +209,7 @@ export function trollHair(s: Stand, level: number): MeshData {
       off: 0,
     });
   }
-  return grow(s, forms, locks, level, 'hair');
+  return grow(s, forms, locks, level, 'hair', (l) => (l.under ?? false) === under);
 }
 
 export function trollBeard(s: Stand, level: number): MeshData {

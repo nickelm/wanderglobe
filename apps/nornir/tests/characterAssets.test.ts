@@ -470,7 +470,12 @@ describe('what a character may ask for', () => {
     // Each can be worn: no slot of it is barred.
     for (const p of own)
       for (const t of p.types) expect(slotFitsPeople(itemType(t)!.slot, troll), p.id).toBe(true);
-    // Its chest, arms and legs in each weight, from the one that belongs there.
+    // What a hat covers is an own part of the hair: brows, ears and tail keep theirs.
+    for (const id of ['troll.pot', 'troll.cap'])
+      expect(own.find((p) => p.id === id)!.covers, id).toEqual(['hair']);
+    const replaced = Object.fromEntries(troll.extras.map((e) => [e.id, e.replaces]));
+    expect([replaced['troll.hair'], replaced['troll.tufts']]).toEqual([['hair'], []]);
+    // One for every slot it has and each weight.
     for (const type of ITEM_TYPES.filter((t) => t.armorWeight && slotFitsPeople(t.slot, troll)))
       expect(catalog.fitting(type, 'base', troll), type.id).toHaveLength(1);
   });

@@ -532,9 +532,10 @@ const smock: TrollWear = {
             // Well off the belly toward the top, where it bends most.
             [1, 0.83, 0.67, 0.5, 0.33, 0.17, 0].map((k) => ({
               at: (a: number) => 1.2 - between(k)(-a),
-              off: 0.032 + 0.018 * k,
+              // From afar the belly is all corners.
+              off: 0.032 + 0.018 * k + (t.level === 2 ? 0.03 : 0),
               tone: 0.5 + 0.12 * k,
-              ...(k === 0 || k === 1 ? {} : { last: k === 0.5 ? 1 : 0 }),
+              ...(k === 0.33 || k === 0.67 ? { last: 1 } : k % 0.5 ? { last: 0 } : {}),
             })),
             'along',
           ),
@@ -700,6 +701,152 @@ const armplates: TrollWear = {
     }),
 };
 
+/** A hat of a round shape over the skull, all on the bone of the head, and its axis. */
+function hatOn(s: Stand, [w, h, d]: V3, square: number): { limb: Limb; line: Line } {
+  const { head: at, size } = trollMarks(s);
+  // Pushed back a little, off the brows.
+  const tilt = 0.2;
+  const up: V3 = [0, Math.cos(tilt), -Math.sin(tilt)];
+  const ahead: V3 = [0, Math.sin(tilt), Math.cos(tilt)];
+  const middle: V3 = [0, at[1] + 0.09 * size, at[2] - 0.03 * size];
+  const skin = (x: number, y: number, z: number) => {
+    const [q, r] = [y - middle[1], z - middle[2]];
+    const round = Math.hypot(x / w, (q * ahead[1] + r * ahead[2]) / d);
+    const tall = Math.abs(q * up[1] + r * up[2]) / h;
+    return ((round ** square + tall ** square) ** (1 / square) - 1) * Math.min(w, h, d);
+  };
+  return {
+    limb: { skin, forms: [{ name: 'hat', at: skin, join: 0.01, carry: () => [['Head', 1]] }] },
+    line: {
+      from: middle,
+      to: middle.map((v, k) => v + up[k]) as unknown as V3,
+      front: ahead,
+      reach: 0.7,
+    },
+  };
+}
+
+/** Somebody's cooking pot. */
+const pot: TrollWear = {
+  part: { ...only('pot', ['coif', 'helm']), covers: ['hair'] },
+  make: (s) =>
+    stitched(s, (t) => {
+      const h = 0.36;
+      const { limb: iron, line } = hatOn(s, [0.375, h, 0.4], 3.2);
+      const RIM = 0.05;
+      t.round({
+        limb: iron,
+        line,
+        sides: 24,
+        courses: [
+          // Dark within, where it sits on the skull.
+          {
+            stuff: IRON,
+            rows: [
+              { at: RIM + 0.05, off: -0.11, tone: 0.02 },
+              { at: RIM, off: 0, tone: 0.1 },
+            ],
+          },
+          {
+            stuff: IRON,
+            rows: [
+              { at: RIM, off: 0, tone: 0.5 },
+              { at: RIM - 0.006, off: 0.028, tone: 0.98 },
+              { at: RIM + 0.022, off: 0.028, tone: 0.95, last: 1 },
+              { at: RIM + 0.034, off: 0, tone: 0.1 },
+            ],
+          },
+          {
+            stuff: IRON,
+            rows: [
+              { at: RIM + 0.034, off: 0, tone: 0.2 },
+              { at: 0.15, off: 0, tone: 0.55, last: 1 },
+              { at: 0.23, off: 0, tone: 0.7 },
+              { at: 0.3, off: 0, tone: 0.92, last: 1 },
+              { at: 0.335, off: 0, tone: 0.75 },
+              { at: h - 0.0005, off: 0, tone: 0.45 },
+            ],
+          },
+        ],
+      });
+      // Its bail, swung back, on an ear at each side.
+      const bail = Array.from({ length: 15 }, (_, i): Step => {
+        const a = (90 + (180 * i) / 14) * RAD;
+        const { p, n } = raised(on(iron, line, 0.11, a), 0.024);
+        const drop = 0.13 * Math.sin(a - Math.PI / 2);
+        return { p: [p[0], p[1] - drop, p[2] - 0.1 * drop], n };
+      });
+      t.rope(iron, bail, 0.013, { look: 'steel', dye: 'metal' });
+      for (const end of [bail[0], bail[bail.length - 1]]) t.rivet(iron, end, 0.045, IRON);
+      for (const turn of [150, 180, 210])
+        t.rivet(iron, on(iron, line, 0.17, turn * RAD), 0.018, NAIL);
+    }),
+};
+
+/** A cap of whatever was left over, tied round. */
+const cap: TrollWear = {
+  part: { ...only('cap', ['hood', 'hat', 'leatherCap']), covers: ['hair'] },
+  make: (s) =>
+    stitched(s, (t) => {
+      const h = 0.34;
+      const { limb: sack, line } = hatOn(s, [0.35, h, 0.38], 2.2);
+      const RIM = 0.03;
+      const edge = (a: number) => RIM + torn(a, 0.02, 541);
+      t.round({
+        limb: sack,
+        line,
+        sides: 22,
+        courses: [
+          {
+            stuff: SACK,
+            rows: [
+              { at: (a) => edge(a) + 0.05, off: -0.1, tone: 0.02 },
+              { at: edge, off: 0, tone: 0.1 },
+            ],
+          },
+          {
+            stuff: SACK,
+            rows: [
+              { at: edge, off: 0, tone: 0.8 },
+              { at: 0.09, off: 0.004, tone: 0.45 },
+            ],
+          },
+          {
+            stuff: SACK,
+            grain: 'along',
+            rows: [
+              { at: 0.09, off: 0.004, tone: 0.35 },
+              { at: 0.13, off: 0.022, tone: 0.55, last: 1 },
+              { at: 0.2, off: 0.03, tone: 0.65 },
+              { at: 0.28, off: 0.018, tone: 0.7, last: 1 },
+              { at: 0.325, off: 0.01, tone: 0.6 },
+              { at: h - 0.0005, off: 0, tone: 0.25 },
+            ],
+          },
+        ],
+      });
+      t.rope(
+        sack,
+        loop(sack, line, (a) => 0.092 + 0.008 * Math.sin(2 * a), 0.012, 22),
+        0.018,
+        ROPE,
+      );
+      knot(t, sack, on(sack, line, 0.092, -100 * RAD), [0, -1, -0.2], 0.02, 0.16);
+      if (t.level < 2)
+        t.round({
+          limb: sack,
+          line,
+          sides: 4,
+          span: [28, 74],
+          courses: sheet(PADDING, [
+            { at: 0.14, off: 0.034, tone: 0.4 },
+            { at: 0.2, off: 0.042, tone: 0.55, last: 0 },
+            { at: 0.27, off: 0.034, tone: 0.7 },
+          ]),
+        });
+    }),
+};
+
 export const TROLL_WEAR: readonly TrollWear[] = [
   legwraps,
   greaves,
@@ -711,4 +858,6 @@ export const TROLL_WEAR: readonly TrollWear[] = [
   harness,
   armguards,
   armplates,
+  pot,
+  cap,
 ];

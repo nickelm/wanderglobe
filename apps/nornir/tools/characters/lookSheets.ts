@@ -80,9 +80,9 @@ const sheet = (columns: number, cells: Cell[], w = 260, h = 420): Sheet => ({
 
 /** What the troll wears as a whole, by weight. */
 const TROLL_OUTFITS = {
-  cloth: ['smock', 'legwraps', 'footwraps', 'bracers', 'armguards'],
+  cloth: ['smock', 'legwraps', 'footwraps', 'bracers', 'armguards', 'cap'],
   leather: ['vest', 'legwraps', 'footwraps', 'bracers', 'armguards'],
-  plate: ['harness', 'greaves', 'sabatons', 'vambraces', 'armplates'],
+  plate: ['harness', 'greaves', 'sabatons', 'vambraces', 'armplates', 'pot'],
 };
 /** Dyes for one of the troll's garments: iron, sackcloth or hide. */
 function trollDyes(look: Look, id: string) {
@@ -90,7 +90,7 @@ function trollDyes(look: Look, id: string) {
   const weight = ITEM_TYPES.find((t) => t.id === types[0])!.armorWeight;
   if (weight === 'mail' || weight === 'plate')
     return { primary: '#6c6d6f', secondary: '#523b2c', metal: '#a8803c' };
-  return id === 'troll.smock' || id === 'troll.legwraps'
+  return ['troll.smock', 'troll.legwraps', 'troll.cap'].includes(id)
     ? { primary: '#a08c66', secondary: '#5d4630', accent: '#7a2f2a' }
     : { primary: '#6f432c', secondary: '#a08c66', accent: '#7a2f2a' };
 }
