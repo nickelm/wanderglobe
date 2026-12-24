@@ -31,8 +31,9 @@ export const MOUTH_TUNING = {
   /** Wave height (m) and tidal range (m) as strong as a load of one megaton a year. */
   wave: 1.5,
   tide: 3.2,
-  /** The apex lies this share of the radius above the coast, and at most this high (m). */
-  apex: 0.45,
+  /** The apex lies this share of the radius above the coast (nearer where hills bar the arms),
+   * and at most this high (m). */
+  apex: [0.45, 0.24, 0.08],
   apexHeight: 3,
   /** Points of an arm stand this far apart (m). */
   step: 90,
@@ -40,6 +41,9 @@ export const MOUTH_TUNING = {
   estuary: [2500, 9000] as [number, number],
   estuaryWiden: [1.8, 3.4] as [number, number],
   estuaryHalf: 400,
+  /** The way to the sea: looked for over the river's last `last` m, up to `far` m off, by rays of
+   * `ray` m steps; ground over `over` m bars it. `past`: how far a river's line runs on in the sea. */
+  toSea: { last: 9000, far: 4200, ray: 200, over: 9, past: 700, detour: 1.4 },
 };
 
 export type DeltaForm = "bird's-foot" | 'lobed' | 'cuspate' | 'tidal';
@@ -75,6 +79,96 @@ export function deltaForm(load: number, wave: number, tide: number): DeltaForm |
   return f > 0.7 && w < 0.4 * f ? "bird's-foot" : 'lobed';
 }
 
+/**
+ * A river's line ended in the sea as it is drawn. The global grid's coast lies up to a kilometer
+ * from the drawn one, so a line to the grid's sea can end on land, or cross a bay to do so. The
+ * river leaves its line where its way to open water is shortest.
+ */
+export function toSea(L: Float64Array, coast: Coast, R: number): Float64Array {
+  const t = MOUTH_TUNING.toSea;
+  const m = L.length / LP_FIELDS;
+  if (m < 6) return L;
+  const st = (i: number) => L[i * LP_FIELDS + LP.station]!;
+  const p = new Vec3d();
+  const q = new Vec3d();
+  let best = Infinity;
+  let from = -1;
+  let way: Vec3d | null = null;
+  let dist = 0;
+  let last = -Infinity;
+  for (let i = 1; i < m; i++) {
+    if (st(m - 1) - st(i) > t.last || st(i) - last < 180) continue;
+    if (st(i) >= best) break;
+    last = st(i);
+    if ((L[i * LP_FIELDS + LP.type]! & EX_FLAGS.drowned) !== 0) continue;
+    at(L, i, p);
+    const north = tangent(p);
+    const east = north.clone().cross(p);
+    const course = heading(at(L, i - 1, q), p);
+    for (let a = 0; a < 16; a++) {
+      const g = (2 * Math.PI * a) / 16;
+      const u = north.clone().scale(Math.cos(g)).addScaled(east, Math.sin(g));
+      if (u.dot(course) < -0.3) continue;
+      let wet = 0;
+      for (let s = 0; s <= t.far; s += t.ray) {
+        const z = coast.heightAt(offset(p, u, s, R));
+        if (z > t.over) break;
+        wet = z < -0.25 ? wet + 1 : 0;
+        if (wet < 4) continue;
+        const d = s - 3 * t.ray;
+        const cost = st(i) + t.detour * d + 250 * (1 - u.dot(course));
+        if (cost < best) {
+          best = cost;
+          from = i;
+          way = u;
+          dist = d;
+        }
+        break;
+      }
+    }
+  }
+  if (from < 2 || !way) return L;
+  // From the line's course into the way, then on into the water.
+  at(L, from, p);
+  const course = heading(at(L, from - 2, q), p);
+  const total = dist + t.past;
+  const n = Math.max(3, Math.ceil(total / 80));
+  const end = offset(p, way, total, R);
+  const reach = total / R;
+  const line = new Float64Array((from + 1 + n) * LP_FIELDS);
+  line.set(L.subarray(0, (from + 1) * LP_FIELDS));
+  const row = L.subarray(from * LP_FIELDS, (from + 1) * LP_FIELDS);
+  const level = row[LP.surf]!;
+  const u1 = transport(way, end);
+  let was = p.clone();
+  let s = row[LP.station]!;
+  let walked = 0;
+  for (let i = 1; i <= n; i++) {
+    const f = i / n;
+    const f2 = f * f;
+    const f3 = f2 * f;
+    const x = p
+      .clone()
+      .scale(2 * f3 - 3 * f2 + 1)
+      .addScaled(course, (f3 - 2 * f2 + f) * reach)
+      .addScaled(end, 3 * f2 - 2 * f3)
+      .addScaled(u1, (f3 - f2) * reach)
+      .normalize();
+    const step = Math.hypot(x.x - was.x, x.y - was.y, x.z - was.z) * R;
+    s += step;
+    walked += step;
+    was = x;
+    const o = (from + i) * LP_FIELDS;
+    line.set(row, o);
+    line[o] = x.x;
+    line[o + 1] = x.y;
+    line[o + 2] = x.z;
+    line[o + LP.station] = s;
+    line[o + LP.surf] = level * Math.max(0, 1 - walked / Math.max(1, dist));
+  }
+  return line;
+}
+
 /** Shapes the end of a river that reaches the sea. */
 export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
   const t = MOUTH_TUNING;
@@ -105,203 +199,241 @@ export function shapeMouth(L: Float64Array, input: MouthInput): Mouth {
     t.radiusMax,
     (t.radius[0] + t.radius[1] * Math.sqrt(input.load)) * Math.sqrt(t.deep / (t.deep + depth)),
   );
-  // The apex.
-  let a = Math.max(2, pointAt(L, st(c) - t.apex * r));
-  while (a < c && L[a * LP_FIELDS + LP.surf]! > t.apexHeight) a++;
-  while (a > 2 && a < c && (L[a * LP_FIELDS + LP.type]! & EX_FLAGS.drowned) !== 0) a++;
-  if (a >= m - 1) return none;
-  const apex = at(L, a, new Vec3d());
-  const reach = st(c) - st(a) + r;
+  /** The delta from an apex `share` of its radius above the coast; null where its arms have no room. */
+  const build = (share: number): Mouth | null => {
+    // The apex.
+    let a = Math.max(2, pointAt(L, st(c) - share * r));
+    while (a < c && L[a * LP_FIELDS + LP.surf]! > t.apexHeight) a++;
+    while (a > 2 && a < c && (L[a * LP_FIELDS + LP.type]! & EX_FLAGS.drowned) !== 0) a++;
+    if (a >= m - 1) return null;
+    const apex = at(L, a, new Vec3d());
+    const reach = st(c) - st(a) + r;
 
-  const forms: WaterForm[] = [];
-  const row0 = L.subarray(a * LP_FIELDS, (a + 1) * LP_FIELDS);
-  const level = L[a * LP_FIELDS + LP.surf]!;
-  const start = heading(at(L, Math.max(0, a - 3), new Vec3d()), apex);
-  const seaAt = transport(sea, apex);
-  const north = tangent(apex);
-  const east = north.clone().cross(apex);
-  const angle = (v: Vec3d) => Math.atan2(v.dot(east), v.dot(north));
-  const base = angle(seaAt);
-  const first = angle(start);
-  const arms: Float64Array[] = [];
-  let seq = 0;
+    const forms: WaterForm[] = [];
+    const row0 = L.subarray(a * LP_FIELDS, (a + 1) * LP_FIELDS);
+    const level = L[a * LP_FIELDS + LP.surf]!;
+    const start = heading(at(L, Math.max(0, a - 3), new Vec3d()), apex);
+    const seaAt = transport(sea, apex);
+    const north = tangent(apex);
+    const east = north.clone().cross(apex);
+    const angle = (v: Vec3d) => Math.atan2(v.dot(east), v.dot(north));
+    let base = angle(seaAt);
+    const first = angle(start);
+    const arms: Float64Array[] = [];
+    let seq = 0;
 
-  interface Plan {
-    from: Vec3d;
-    heading: number;
-    goal: number;
-    q: number;
-    length: number;
-    level: number;
-    station: number;
-    depth: number;
-  }
-  /** Draws an arm; returns the points where it may split. */
-  const draw = (plan: Plan): { line: Float64Array; split: Plan | null } => {
-    const id = hash3(river, seq++, salt) * 1e6;
-    const n = Math.max(4, Math.ceil(plan.length / t.step));
-    const step = plan.length / n;
-    const rows = new Float64Array((n + 1) * LP_FIELDS);
-    const q = plan.from.clone();
-    let h = plan.heading;
-    let split: Plan | null = null;
-    const share = hash3(river, 40 + seq, salt);
-    const at0 = Math.round(n * (0.35 + 0.3 * share));
-    const q2 = plan.q * (0.3 + 0.2 * hash3(river, 60 + seq, salt));
-    let flow = plan.q;
-    for (let i = 0; i <= n; i++) {
-      const s = i / n;
-      const w =
-        channelWidth(flow) *
-        (form === 'tidal' ? 1 + 1.6 * s * s : 1.05 + 0.25 * s) *
-        (i === n ? 0.8 : 1);
-      const k = i * LP_FIELDS;
-      rows.set(row0, k);
-      rows[k] = q.x;
-      rows[k + 1] = q.y;
-      rows[k + 2] = q.z;
-      rows[k + LP.width] = Math.min(2 * t.estuaryHalf, w);
-      rows[k + LP.surf] = rows[k + LP.step] = plan.level * (1 - s);
-      rows[k + LP.depth] = bankfullDepth(flow) * (1 - 0.35 * s);
-      rows[k + LP.left] = rows[k + LP.right] = 0.35 + 0.5 * (1 - s);
-      rows[k + LP.floor] = rows[k + LP.floorRight] = 60;
-      rows[k + LP.cut] = 0;
-      rows[k + LP.wall] = 0.02;
-      rows[k + LP.trough] = rows[k + LP.canyon] = rows[k + LP.terrace] = 0;
-      rows[k + LP.levee] = 0.35 * (1 - s) + 0.1;
-      rows[k + LP.braid] = 0;
-      rows[k + LP.bar] = 0.3;
-      rows[k + LP.station] = plan.station + i * step;
-      rows[k + LP.type] = ChannelType.Distributary;
-      rows[k + LP.white] = 0;
-      rows[k + LP.speed] = 0.9 * (1 - 0.6 * s);
-      rows[k + LP.qbf] = flow;
-      if (i === at0 && plan.depth > 0 && flow > 25) {
-        const side = hash3(river, 80 + seq, salt) < 0.5 ? -1 : 1;
-        const to = aim(
-          q,
-          plan.goal + side * (0.45 + 0.35 * hash3(river, 100 + seq, salt)),
-          plan.length * (1 - s) * (0.75 + 0.35 * hash3(river, 120 + seq, salt)),
-        );
-        if (to && Math.abs(to.goal - plan.goal) > 0.25) {
-          split = {
-            from: q.clone(),
-            heading: h + side * 0.55,
-            ...to,
-            q: q2,
-            level: rows[k + LP.surf]!,
-            station: rows[k + LP.station]!,
-            depth: plan.depth - 1,
-          };
-          flow -= q2;
+    interface Plan {
+      from: Vec3d;
+      heading: number;
+      goal: number;
+      q: number;
+      length: number;
+      level: number;
+      station: number;
+      depth: number;
+    }
+    /** Draws an arm; returns the points where it may split. */
+    const draw = (plan: Plan): { line: Float64Array; split: Plan | null } => {
+      const id = hash3(river, seq++, salt) * 1e6;
+      const n = Math.max(4, Math.ceil(plan.length / t.step));
+      const step = plan.length / n;
+      const rows = new Float64Array((n + 1) * LP_FIELDS);
+      const q = plan.from.clone();
+      let h = plan.heading;
+      let split: Plan | null = null;
+      const share = hash3(river, 40 + seq, salt);
+      const at0 = Math.round(n * (0.35 + 0.3 * share));
+      const q2 = plan.q * (0.3 + 0.2 * hash3(river, 60 + seq, salt));
+      let flow = plan.q;
+      for (let i = 0; i <= n; i++) {
+        const s = i / n;
+        const w =
+          channelWidth(flow) *
+          (form === 'tidal' ? 1 + 1.6 * s * s : 1.05 + 0.25 * s) *
+          (i === n ? 0.8 : 1);
+        const k = i * LP_FIELDS;
+        rows.set(row0, k);
+        rows[k] = q.x;
+        rows[k + 1] = q.y;
+        rows[k + 2] = q.z;
+        rows[k + LP.width] = Math.min(2 * t.estuaryHalf, w);
+        rows[k + LP.surf] = rows[k + LP.step] = plan.level * (1 - s);
+        rows[k + LP.depth] = bankfullDepth(flow) * (1 - 0.35 * s);
+        rows[k + LP.left] = rows[k + LP.right] = 0.35 + 0.5 * (1 - s);
+        rows[k + LP.floor] = rows[k + LP.floorRight] = 60;
+        rows[k + LP.cut] = 0;
+        rows[k + LP.wall] = 0.02;
+        rows[k + LP.trough] = rows[k + LP.canyon] = rows[k + LP.terrace] = 0;
+        rows[k + LP.levee] = 0.35 * (1 - s) + 0.1;
+        rows[k + LP.braid] = 0;
+        rows[k + LP.bar] = 0.3;
+        rows[k + LP.station] = plan.station + i * step;
+        rows[k + LP.type] = ChannelType.Distributary;
+        rows[k + LP.white] = 0;
+        rows[k + LP.speed] = 0.9 * (1 - 0.6 * s);
+        rows[k + LP.qbf] = flow;
+        if (i === at0 && plan.depth > 0 && flow > 25) {
+          const side = hash3(river, 80 + seq, salt) < 0.5 ? -1 : 1;
+          const to = aim(
+            q,
+            plan.goal + side * (0.45 + 0.35 * hash3(river, 100 + seq, salt)),
+            plan.length * (1 - s) * (0.75 + 0.35 * hash3(river, 120 + seq, salt)),
+          );
+          if (to && Math.abs(to.goal - plan.goal) > 0.25) {
+            split = {
+              from: q.clone(),
+              heading: h + side * 0.55,
+              ...to,
+              q: q2,
+              level: rows[k + LP.surf]!,
+              station: rows[k + LP.station]!,
+              depth: plan.depth - 1,
+            };
+            flow -= q2;
+          }
+        }
+        // The course swings about its goal, a few widths either way.
+        const swing =
+          1.1 * noise1((i * step) / (7 * w + 300), id, salt) +
+          0.5 * noise1((i * step) / (3 * w + 120), id, salt ^ 0x5b1);
+        const want = plan.goal + swing;
+        h += (want - h) * Math.min(1, step / (2.2 * w + 120));
+        const g = tangent(q);
+        const u = g.clone().scale(Math.cos(h)).addScaled(g.clone().cross(q), Math.sin(h));
+        q.copy(offset(q, u, step, R));
+      }
+      return { line: rows, split };
+    };
+
+    /**
+     * How far an arm from `from` may run on goal `g`: to the sea and most of the way across it, or 0
+     * where it would meet high ground first or no sea at all.
+     */
+    const room = (from: Vec3d, g: number, most: number): number => {
+      const u = tangent(from);
+      const way = u.clone().scale(Math.cos(g)).addScaled(u.clone().cross(from), Math.sin(g));
+      let wet = 0;
+      for (let s = 200; s <= 1.6 * most; s += 200) {
+        const z = coast.heightAt(offset(from, way, s, R));
+        if (z < -0.2) wet ||= s;
+        else if (wet > 0 && s - wet > 600) return Math.min(most, wet + 0.6 * (s - wet));
+        else if (z > 7 || s > 0.8 * most) return 0;
+        // A creek or a pond on the way is no sea.
+        else wet = 0;
+      }
+      return wet > 0 ? most : 0;
+    };
+    /** The goal nearest `g` that has room, turned toward the sea's by steps; null where none has. */
+    const aim = (from: Vec3d, g: number, most: number): { goal: number; length: number } | null => {
+      for (const f of [1, 0.8, 0.6, 0.4, 0.2]) {
+        const goal = base + (g - base) * f;
+        const length = room(from, goal, most);
+        if (length > 0.35 * most) return { goal, length };
+      }
+      return null;
+    };
+    /** An arm up to where it last runs in the sea; null where it never does. */
+    const inSea = (line: Float64Array): Float64Array | null => {
+      let i = line.length / LP_FIELDS - 1;
+      while (i > 3 && coast.heightAt(at(line, i, p)) > -0.1) i--;
+      return i > 3 ? line.slice(0, (i + 1) * LP_FIELDS) : null;
+    };
+    const wide = form === "bird's-foot" ? 0.75 : form === 'lobed' ? 0.95 : 0.5;
+    const plans: Plan[] = [];
+    const trunk: Plan = {
+      from: apex,
+      heading: first,
+      goal: base,
+      q: qbf,
+      length: reach * (form === "bird's-foot" ? 1.15 : 1),
+      level,
+      station: st(a),
+      depth: form === 'cuspate' ? 0 : 2,
+    };
+    if (room(apex, base, trunk.length) < 0.5 * trunk.length) {
+      // The sea's middle lies behind land: the arms take the open way nearest the river's own.
+      let best = -Infinity;
+      let open = base;
+      for (let i = 0; i < 24; i++) {
+        const g = (2 * Math.PI * i) / 24;
+        const free = room(apex, g, trunk.length) / trunk.length;
+        const score = free + 0.35 * Math.cos(g - first) + 0.25 * Math.cos(g - base);
+        if (free > 0.3 && score > best) {
+          best = score;
+          open = g;
         }
       }
-      // The course swings about its goal, a few widths either way.
-      const swing =
-        1.1 * noise1((i * step) / (7 * w + 300), id, salt) +
-        0.5 * noise1((i * step) / (3 * w + 120), id, salt ^ 0x5b1);
-      const want = plan.goal + swing;
-      h += (want - h) * Math.min(1, step / (2.2 * w + 120));
-      const g = tangent(q);
-      const u = g.clone().scale(Math.cos(h)).addScaled(g.clone().cross(q), Math.sin(h));
-      q.copy(offset(q, u, step, R));
+      if (best === -Infinity) return null;
+      // The headings are compared as they are: the open way is taken within half a turn of `first`.
+      base = first + Math.atan2(Math.sin(open - first), Math.cos(open - first));
+      trunk.goal = base;
     }
-    return { line: rows, split };
-  };
+    const own = aim(apex, base, trunk.length);
+    if (own) trunk.length = own.length;
+    const count =
+      form === 'cuspate'
+        ? 1
+        : form === "bird's-foot"
+          ? 2
+          : 2 + Math.round(1.4 * hash3(river, 7, salt));
+    let left = qbf;
+    for (let i = 1; i < count + (form === 'cuspate' ? 0 : 1); i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const to = aim(
+        apex,
+        base + side * wide * (0.75 + 0.4 * hash3(river, 20 + i, salt)) * (i > 2 ? 0.45 : 1),
+        reach * (0.72 + 0.2 * hash3(river, 30 + i, salt)),
+      );
+      if (!to || plans.some((o) => Math.abs(o.goal - to.goal) < 0.2)) continue;
+      const q = left * (0.22 + 0.12 * hash3(river, 10 + i, salt));
+      left -= q;
+      plans.push({ ...trunk, heading: first + side * 0.6, ...to, q, depth: 1 });
+    }
+    trunk.q = left;
+    const queue: Plan[] = [trunk, ...plans];
+    let main: Float64Array | null = null;
+    while (queue.length > 0 && arms.length < 14) {
+      const { line: drawn, split } = draw(queue.shift()!);
+      if (split && split.length > 500) queue.push(split);
+      const line = inSea(drawn);
+      if (!main) {
+        if (!line) return null;
+        main = line;
+      } else if (line) arms.push(line);
+      else continue;
+      strips(line, form, r, reach, forms, R);
+    }
+    if (form === 'cuspate') cape(main!, mouth, seaAt, r, forms, R);
 
-  /**
-   * How far an arm from `from` may run on goal `g`: to the sea and most of the way across it, or 0
-   * where it would meet high ground first or no sea at all.
-   */
-  const room = (from: Vec3d, g: number, most: number): number => {
-    const u = tangent(from);
-    const way = u.clone().scale(Math.cos(g)).addScaled(u.clone().cross(from), Math.sin(g));
-    let wet = 0;
-    for (let s = 200; s <= 1.6 * most; s += 200) {
-      const z = coast.heightAt(offset(from, way, s, R));
-      if (z < 0) wet ||= s;
-      else if (wet > 0) return Math.min(most, wet + 0.6 * (s - wet));
-      else if (z > 6 || s > 0.8 * most) return 0;
-    }
-    return wet > 0 ? most : 0;
+    // The river ends at its apex; its main arm carries it on.
+    const body = L.subarray(0, a * LP_FIELDS);
+    const joined = new Float64Array(body.length + main!.length);
+    joined.set(body);
+    joined.set(main!, body.length);
+    for (const line of [joined, ...arms]) falls(line);
+    return {
+      line: joined,
+      arms,
+      forms,
+      feature: {
+        kind: 'delta',
+        x: mouth.x,
+        y: mouth.y,
+        z: mouth.z,
+        height: 0,
+        river,
+        size: r,
+        width: L[o + LP.width]!,
+        flood: qbf,
+        form,
+      },
+    };
   };
-  /** The goal nearest `g` that has room, turned toward the sea's by steps; null where none has. */
-  const aim = (from: Vec3d, g: number, most: number): { goal: number; length: number } | null => {
-    for (const f of [1, 0.8, 0.6, 0.4, 0.2]) {
-      const goal = base + (g - base) * f;
-      const length = room(from, goal, most);
-      if (length > 0.35 * most) return { goal, length };
-    }
-    return null;
-  };
-  const wide = form === "bird's-foot" ? 0.75 : form === 'lobed' ? 0.95 : 0.5;
-  const plans: Plan[] = [];
-  const trunk: Plan = {
-    from: apex,
-    heading: first,
-    goal: base,
-    q: qbf,
-    length: reach * (form === "bird's-foot" ? 1.15 : 1),
-    level,
-    station: st(a),
-    depth: form === 'cuspate' ? 0 : 2,
-  };
-  const own = aim(apex, base, trunk.length);
-  if (own) trunk.length = own.length;
-  const count =
-    form === 'cuspate'
-      ? 1
-      : form === "bird's-foot"
-        ? 2
-        : 2 + Math.round(1.4 * hash3(river, 7, salt));
-  let left = qbf;
-  for (let i = 1; i < count + (form === 'cuspate' ? 0 : 1); i++) {
-    const side = i % 2 === 0 ? 1 : -1;
-    const to = aim(
-      apex,
-      base + side * wide * (0.75 + 0.4 * hash3(river, 20 + i, salt)) * (i > 2 ? 0.45 : 1),
-      reach * (0.72 + 0.2 * hash3(river, 30 + i, salt)),
-    );
-    if (!to || plans.some((o) => Math.abs(o.goal - to.goal) < 0.2)) continue;
-    const q = left * (0.22 + 0.12 * hash3(river, 10 + i, salt));
-    left -= q;
-    plans.push({ ...trunk, heading: first + side * 0.6, ...to, q, depth: 1 });
+  for (const share of t.apex) {
+    const made = build(share);
+    if (made) return made;
   }
-  trunk.q = left;
-  const queue: Plan[] = [trunk, ...plans];
-  let main: Float64Array | null = null;
-  while (queue.length > 0 && arms.length < 14) {
-    const { line, split } = draw(queue.shift()!);
-    if (split && split.length > 500) queue.push(split);
-    if (!main) main = line;
-    else arms.push(line);
-    strips(line, form, r, reach, forms, R);
-  }
-  if (form === 'cuspate') cape(main!, mouth, seaAt, r, forms, R);
-
-  // The river ends at its apex; its main arm carries it on.
-  const body = L.subarray(0, a * LP_FIELDS);
-  const joined = new Float64Array(body.length + main!.length);
-  joined.set(body);
-  joined.set(main!, body.length);
-  for (const line of [joined, ...arms]) falls(line);
-  return {
-    line: joined,
-    arms,
-    forms,
-    feature: {
-      kind: 'delta',
-      x: mouth.x,
-      y: mouth.y,
-      z: mouth.z,
-      height: 0,
-      river,
-      size: r,
-      width: L[o + LP.width]!,
-      flood: qbf,
-      form,
-    },
-  };
+  return none;
 }
 
 /** Strips of land along an arm: wide where arms merge into a lobe, narrow on a bird's foot. */

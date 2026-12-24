@@ -36,7 +36,7 @@ import type { BuiltDam, DamKind } from './dams';
 import { hash3 } from './hash';
 import { placeFans } from './fans';
 import type { Fan, WaterForm } from './forms';
-import { shapeMouth } from './mouths';
+import { shapeMouth, toSea } from './mouths';
 import { fitAxis } from './axis';
 import type { ValleyAxis } from './axis';
 import { networkSpacing, resampleCurve, riverPhase, smoothLine, stationsOf } from './planform';
@@ -419,7 +419,7 @@ export function planWater(input: WaterPlanInput): WaterPlan {
   const forms: WaterForm[] = [];
   const armLines: { river: number; line: Float64Array }[] = [];
   const built = assignDams(input.dams ?? [], lines, radius);
-  const coast = new Coast(height, n, radius, input.seed);
+  const coast = new Coast(height, n, radius, input.seed, planGround(height, n, input.drawn));
   const coarse = (u: number) => Math.max(at(reaches.arid, u), at(reaches.gravel, u));
   const rock = input.geology ? new RockFunction(input.geology) : null;
   for (let head = queue.length - 1; head >= 0; head--) {
@@ -448,6 +448,7 @@ export function planWater(input: WaterPlanInput): WaterPlan {
       L[(m - 1) * LP_FIELDS + LP.surf] = Math.min(L[(m - 1) * LP_FIELDS + LP.surf]!, end);
     }
     if (d < 0) {
+      if (height[rivers.cells[rivers.offsets[k + 1]! - 1]!]! <= 0.5) L = toSea(L, coast, radius);
       const mouth = shapeMouth(L, { radius, salt, coast, load: loadOf(k) / 1e6, river: k });
       L = mouth.line;
       for (const line of mouth.arms) armLines.push({ river: k, line });

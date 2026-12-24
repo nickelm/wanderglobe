@@ -73,6 +73,9 @@ export interface DamMark {
   width: number;
   kind: DamKind;
   tag?: string;
+  /** The outlet's lip: its unit direction and level (m). */
+  at: [number, number, number];
+  level: number;
 }
 
 const st = (L: Float64Array, i: number) => L[i * LP_FIELDS + LP.station]!;
@@ -198,7 +201,16 @@ export function placeDam(
   }
   return {
     line,
-    mark: { s, height, length, width: widest, kind, ...(tag === undefined ? {} : { tag }) },
+    mark: {
+      s,
+      height,
+      length,
+      width: widest,
+      kind,
+      at: [lip[0]!, lip[1]!, lip[2]!],
+      level,
+      ...(tag === undefined ? {} : { tag }),
+    },
   };
 }
 

@@ -49,6 +49,8 @@ export class Coast {
     n: number,
     private readonly radius: number,
     seed: WorldSeed,
+    /** The ground as the terrain draws it (`drawnGround.ts`); the global grid's without. */
+    private readonly ground?: (d: Readonly<Vec3d>) => number,
   ) {
     this.sea = bicubicMapSampler(height, n);
     this.tide = this.tides(seed);
@@ -191,8 +193,8 @@ export class Coast {
     return (0.0085 * sum) / t.rays;
   }
 
-  /** The sea floor's or ground's height at `d` on the global grid (m). */
+  /** The sea floor's or ground's height at `d` (m), where the shore is drawn. */
   heightAt(d: Readonly<Vec3d>): number {
-    return this.sea(d);
+    return this.ground ? this.ground(d) : this.sea(d);
   }
 }
