@@ -231,6 +231,7 @@ describe('foe numbers: one table', () => {
       below: 0.6,
       after: 10,
       bite: 1.6,
+      guard: 1,
       for: 12,
       speed: 1.25,
       haste: 1.5,
@@ -243,7 +244,9 @@ describe('foe numbers: one table', () => {
     expect(FOES.bjara).toEqual({
       shy: 10,
       jink: 0.8,
-      watch: { at: 22, after: 6 },
+      swerve: 40 * DEG,
+      aside: 110 * DEG,
+      watch: { at: 22, after: 6, for: 5 },
       cornered: { within: 2, for: 4 },
     });
     expect(FOES.step).toBe(WOLVES.step);

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodyCapsule } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
-import { FOES } from '../src/game/foes';
+import { FOE_OVERLAYS, FOES } from '../src/game/foes';
 import type { Foe, FoeOverlay, FoeState } from '../src/game/foes';
 import { fightState, saveRefusal } from '../src/game/save';
 import { DEG, DT, fightBack, foesArena, scriptedFight, testLayout } from './foesArena';
@@ -881,17 +881,24 @@ describe('foes: the overlays’ seam', () => {
   });
 
   it('runs a kind without an overlay on the base machine, and wants one for a body of its own', () => {
-    const a = foesArena();
+    // Without the shipped overlays, the bärsärk and the draug stand on the present rig as plain
+    // fighters with their rows' numbers, and the bjära, whose body is no people's, has no rules.
+    const a = foesArena(testLayout(), { overlays: {} });
     a.place(0, -100, 0);
     const home = a.ground.direction(0, 40);
-    // The bärsärk and the draug stand on the present rig: until their overlays arrive they are
-    // plain fighters with their rows' numbers.
     const [b] = a.foes.spawn('barsark', home).foes;
     expect(b.fighter.spec).toMatchObject({ name: 'Bärsärk', health: FOES.variants.barsark.health });
     const [d] = a.foes.spawn('draug', a.ground.direction(20, 40), { ruin: 12 }).foes;
     expect(d.fighter.spec).toMatchObject({ name: 'Draug', health: FOES.variants.draug.health });
     expect(d.group.ruin).toBe(12);
+    expect(d.state).toBe('rest');
     expect(() => a.foes.spawn('bjara', home)).toThrow(/no rules yet/);
+    // With them, each kind has its own: the draug lies dormant, and the bjära is there.
+    const shipped = foesArena();
+    shipped.place(0, -100, 0);
+    expect(shipped.spawn('draug', 20, 40).foes[0].state).toBe('dormant');
+    expect(shipped.spawn('bjara', 0, 40).foes[0].fighter.spec.name).toBe('Bjära');
+    expect(Object.keys(FOE_OVERLAYS).sort()).toEqual(['barsark', 'bjara', 'draug']);
   });
 });
 

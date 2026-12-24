@@ -208,14 +208,16 @@ export const FOES = {
   } satisfies Record<FoeVariant, FoeNumbers>,
   /**
    * The bärsärk's rage: at `below` of its health or less, or `after` s into a fight, it bites its
-   * shield for `bite` s (the telegraph), then rages for `for` s (faster, hitting harder and more
-   * often, hurt more easily, never fleeing), then is spent for `spent.for` s; at most once every
-   * `every` s.
+   * shield for `bite` s (the telegraph), taking `guard` of every blow meanwhile (1: all of it;
+   * less, and the shield at its mouth is in the way), then rages for `for` s (faster, hitting
+   * harder and more often, hurt more easily, never fleeing), then is spent for `spent.for` s; at
+   * most once every `every` s.
    */
   rage: {
     below: 0.6,
     after: 10,
     bite: 1.6,
+    guard: 1,
     for: 12,
     speed: 1.25,
     haste: 1.5,
@@ -233,14 +235,18 @@ export const FOES = {
   draug: { wake: 8, rise: 1.5, dayLeash: 25, dissolve: 1.8 },
   /**
    * The bjära's shyness: it roams within the row's `group.home` m, flees a player within `shy` m
-   * in sight (the row's `aggro`) with a jink every `jink` s, stops to watch once `watch.at` m
-   * away or after `watch.after` s, and cornered (struck, or blocked with a player within
-   * `cornered.within` m) bites for `cornered.for` s before it flees again.
+   * in sight (the row's `aggro`) with a jink every `jink` s, up to `swerve` rad off the way
+   * straight from the player, and turns `aside` rad where the ground stops it; it stops to watch
+   * once `watch.at` m away or after `watch.after` s, and goes home after `watch.for` s of
+   * watching; cornered (struck, or stopped with a player within `cornered.within` m between the
+   * bodies) it bites for `cornered.for` s before it flees again.
    */
   bjara: {
     shy: 10,
     jink: 0.8,
-    watch: { at: 22, after: 6 },
+    swerve: 40 * DEG,
+    aside: 110 * DEG,
+    watch: { at: 22, after: 6, for: 5 },
     cornered: { within: 2, for: 4 },
   },
 };
