@@ -13,11 +13,13 @@ import type { Appearance } from '../src/game/character/appearance';
 import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import type { People } from '../src/game/character/peoples';
 import { shapeBody, shapeById, SHAPES } from '../src/game/character/shapes';
+import { SHAPE_GIFTS } from '../src/game/combat';
+import { FOES, foeVariant } from '../src/game/foes';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
 import { heldGrips } from '../tools/characters/checksGrip';
-import { armsInHead, heldDepths, heldFound } from '../tools/characters/checksHeld';
+import { armsInHead, heldDepths, heldFound, pressed } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
 
@@ -157,6 +159,38 @@ describe('a beast on two legs', () => {
       expect(arms.depth, `${arms.doing}, ${arms.at.toFixed(2)} s`).toBeLessThan(0.02);
     },
     120_000,
+  );
+
+  it.each([
+    ['vatte', 0.95],
+    ['dvarg', 1.25],
+    ['human', 1.75],
+    ['alv', 2.05],
+    ['troll', 3.2],
+  ])(
+    'keeps them out of itself and of each other as a wolf that strikes at its rage’s pace: %s, %f m',
+    async (people, tall) => {
+      const { interval, windup } = FOES.variants[foeVariant('ulvhedin', people, 'human')].swing;
+      const every = interval / (FOES.rage.haste * SHAPE_GIFTS.wolf.swift!);
+      const who = shapedBody('wolf', people, tall);
+      const fur = Math.max(1, tall / shapeById('wolf')!.made);
+      for (const weapon of ['swords', 'daggered'] as const) {
+        const acts = pressed(every, windup);
+        const { depths, pairs } = await heldFound(assets, library, who, weapon, undefined, acts);
+        expect(pairs).toHaveLength(acts.length);
+        // As at the calm pace: what goes over from a blow into the next goes through nothing either.
+        for (const h of depths.filter((d) => d.doing !== 'draw')) {
+          const what = `${weapon}, ${h.hand}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
+          expect(h.depth, what).toBeLessThan(0.045 * fur);
+          expect(h.head, what).toBeLessThan(0.02);
+        }
+        for (const p of pairs) {
+          expect(p.passes, `${weapon}, ${p.doing}`).toBe(0);
+          expect(p.stretch, `${weapon}, ${p.doing}`).toBeLessThan(0.06);
+        }
+      }
+    },
+    60_000,
   );
 
   it.each(

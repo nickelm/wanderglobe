@@ -99,7 +99,7 @@ describe('ulvhedin: the rage', () => {
     ]);
   });
 
-  it('has the wolf’s capsule once there is a wolf, and its own until then', () => {
+  it('has the wolf’s capsule in its shape, as tall as itself', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const [f] = a.spawn('ulvhedin', 0, 12, { people: 'human', count: 1 }).foes;
@@ -110,10 +110,7 @@ describe('ulvhedin: the rage', () => {
       () => (a.player.health = 200),
     );
     expect(f.shape).toEqual(f.hamn);
-    const wolf = shapeById('wolf');
-    const { radius } = f.person;
-    if (wolf) expect(f.capsule).toEqual(capsuleInShape(wolf, f.person.height));
-    else expect(f.capsule.radius).toBe(radius);
+    expect(f.capsule).toEqual(capsuleInShape(shapeById('wolf')!, f.person.height));
     expect(f.capsule.height).toBeCloseTo(f.person.height, 6);
   });
 

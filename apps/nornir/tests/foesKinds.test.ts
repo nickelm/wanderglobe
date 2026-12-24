@@ -703,9 +703,9 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       expect(furs.get('black')! / N).toBeGreaterThan(0.2);
       expect(other.get('dagger')! / N).toBeGreaterThan(0.6);
       expect(other.get('sword')! / N).toBeGreaterThan(0.1);
-      // Its coats are the wolf's own, once that is there.
-      const wolf = shapeById('wolf');
-      if (wolf) for (const fur of furs.keys()) expect(wolf.furs.map((f) => f.id)).toContain(fur);
+      // Its coats are two of the wolf's own.
+      const coats = shapeById('wolf')!.furs.map((f) => f.id);
+      for (const fur of furs.keys()) expect(coats).toContain(fur);
     },
   );
 

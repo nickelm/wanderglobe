@@ -11,7 +11,6 @@ import { changed } from '../src/app/character/wardrobe';
 import { strokeOf } from '../src/app/fx/stroke';
 import { armedWith } from '../src/app/proving/armory';
 import { defaultPlayer } from '../src/game/character/player';
-import { shapeById } from '../src/game/character/shapes';
 import { SHAPE_GIFTS } from '../src/game/combat';
 import { foeKind, FOES, foeVariant } from '../src/game/foes';
 import { setDrawn } from '../src/game/items';
@@ -22,18 +21,16 @@ beforeAll(async () => {
   assets = (await loadForChecks()).assets;
 }, 60_000);
 
-/** The wolf's body, and as long as it is not modeled the bear's: the same clips on either. */
-const BODY = shapeById('wolf') ? 'wolf' : 'bear';
 const RAGING = FOES.rage.haste * SHAPE_GIFTS.wolf.swift!;
 
 /** One that strikes without a pause for `seconds`, `faster` times as often as its row says. */
 async function strikes(people: string, faster: number, fps: number, seconds: number) {
   const { interval, windup } = FOES.variants[foeVariant('ulvhedin', people, 'human')].swing;
-  const who = armedWith(changed(defaultPlayer(), { people }), 'mace.axe', assets.catalog)!;
+  const who = armedWith(changed(defaultPlayer(), { people }), 'sword.dagger', assets.catalog)!;
   const figure = new CharacterFigure(assets, bareSurface(assets), {
     appearance: who.appearance,
     equipment: setDrawn(who.equipment, true),
-    shape: { id: BODY },
+    shape: { id: 'wolf' },
   });
   await figure.ready;
   figure.drive.stance = 'combat';
