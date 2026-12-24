@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: open (the two weapons and the bear are decided, D-1028: WP-2.164, WP-2.165)
+Status: in build order (WP-2.164 to WP-2.166; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)
@@ -45,14 +45,14 @@ The three first keep to D-916 (each being true to its own sources). The word for
 4. A shape is a skill of the body and no school of magic: it takes no mana, no shard strengthens it, and it leaves no taint (D-200). It is called hamn and never school in the game's texts, since Section 19 uses that word for magic.
 5. Any people may have bärsärkar; a troll's shape would need forms of its own and waits.
 
-## Questions for Niklas
-
-1. The order bear, wolf, boar, stag?
-2. The stag, although the sources have no stag warriors?
-3. Weapons kept in the paws, or claws alone in the shape?
-4. A class of the player's in phase 5, with one hamn chosen for good?
-5. The words hamn, björnhamn and ulvhedin?
-
 ## Decision
 
-Two weapons, the bear, and no shield bite: Niklas, 2026-12-24 (D-1028). The rest waits.
+Niklas, 2026-12-24:
+
+- Two weapons, a bear, and no shield bite (D-1028); the weapons stay in the paws.
+- The beast is as large as the one who takes its shape, for 30 s every 5 minutes, and every hit is a critical one (D-1029).
+- The bärsärk is a class of the player's, out of the melee base class (D-1031).
+- "Love the galt": the boar stands.
+- The words stand: hamn, björnhamn, varghamn, galthamn, ulvhedin.
+
+**Open:** the stag, which would be our own invention; the order after the bear (recommended: wolf, then boar); and whether a character keeps one hamn for good (recommended: yes; P-003).
