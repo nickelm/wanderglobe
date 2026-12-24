@@ -130,13 +130,18 @@ export interface StoredWorld {
   seams?: StoredSeams;
 }
 
-/** Cache key for a world: parameters (sorted), resolutions and generator version. */
-export function worldKey(params: PlanetParams, tectonicN: number, globalN: number): string {
+/** Cache key for a world: parameters (sorted), resolutions and generator version, this build's unless named. */
+export function worldKey(
+  params: PlanetParams,
+  tectonicN: number,
+  globalN: number,
+  version = GENERATOR_VERSION,
+): string {
   const p = params as unknown as Record<string, unknown>;
   const sorted = Object.keys(p)
     .sort()
     .map((k) => [k, typeof p[k] === 'bigint' ? String(p[k]) : p[k]]);
-  const text = JSON.stringify({ v: GENERATOR_VERSION, p: sorted, t: tectonicN, g: globalN });
+  const text = JSON.stringify({ v: version, p: sorted, t: tectonicN, g: globalN });
   return `${String(params.seed)}-${hashString64(text).toString(16).padStart(16, '0')}`;
 }
 
