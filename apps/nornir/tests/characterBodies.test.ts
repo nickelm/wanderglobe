@@ -73,7 +73,8 @@ describe('a troll', () => {
       for (const h of await heldDepths(assets, library, troll, weapon)) {
         // On its way from the back and to it the staff's shaft passes through the arm that takes
         // it, between its vertices: 76 mm in `Troll_Draw_Staff`, a fault of the clip.
-        const taken = /^(draw|sheathe)$/.test(h.doing) && h.bone === 'upperarm_r';
+        const taken =
+          weapon === 'staff' && /^(draw|sheathe)$/.test(h.doing) && h.bone === 'upperarm_r';
         const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
         expect(h.depth, what).toBeLessThan(taken ? 0.085 : 0.045);
       }
