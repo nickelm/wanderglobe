@@ -260,7 +260,7 @@ export class CharacterFigure {
     const { look } = this.wish();
     this.frame = look.body.frame;
     this.body = this.animate(look);
-    this.drawn = { row: surface.dyes.take(), dissolve: 0, flash: 0, hold: 0 };
+    this.drawn = { row: surface.dyes.take(), dissolve: 0, held: null, flash: 0, hold: 0 };
     this.skeleton = new EntitySkeleton(this.body.rig.count + HELD_ENTRIES);
     this.mesh = new SkinnedMesh(new BufferGeometry(), surface.material);
     this.mesh.name = 'character';
@@ -307,6 +307,15 @@ export class CharacterFigure {
   set dissolve(d: number) {
     this.drawn.dissolve = Math.min(1, Math.max(0, d));
     this.castShadows = this.drawn.dissolve < 0.5;
+  }
+
+  /** The same for its weapons alone, where they do not go with the body; null where they do. */
+  get heldDissolve(): number | null {
+    return this.drawn.held;
+  }
+
+  set heldDissolve(d: number | null) {
+    this.drawn.held = d;
   }
 
   /** Whether it casts a shadow. A dissolve past its half switches it off: set it again after. */

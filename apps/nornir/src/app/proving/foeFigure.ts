@@ -13,8 +13,9 @@
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
  * - **The bärsärk's roar** (the `rouse` telegraph) lasts as long as the rules' warning: the clip is
- *   made for it (`Rage_Roar`), at its fullest from 0.6 s until the **rage** begins, whose first
- *   step or blow breaks off the way back. While the clip is not there, it cheers and trembles.
+ *   made for it (`Rage_Roar`), at its fullest from 0.5 s; then both weapons are thrust to the sky,
+ *   and are up at 1.1 s, as the dust thins on the beast, until the **rage** begins, whose first blow
+ *   takes over from there. It is for the eye alone: no blow waits for it. While the clip is not there, it cheers and trembles.
  * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear with the same
  *   two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home or falls. The
  *   bear is made with the person, long before it is wanted. Where its files do not come, the
@@ -337,8 +338,8 @@ export class FoeFigure implements FoeView {
       return;
     }
     f.object.quaternion.setFromRotationMatrix(this.basis);
-    // What it leaves in the air is the weapon's that is seen: the beast's, once it is there.
-    this.trace?.attach(this.twin?.beast ? this.twin.figure : f);
+    // What it leaves in the air is the weapon's that is seen: the beast's, once that has it.
+    this.trace?.attach(this.twin?.armed ? this.twin.figure : f);
     this.trace?.stand(this.feet, f.object.quaternion);
     this.follow.update(foe.controller, d, dt, drawn);
     // The feet find the ground that is drawn while the eye is near enough to see them.
