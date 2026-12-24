@@ -35,7 +35,7 @@ The named gods (Odin, Thor, Freya) do not appear. Named figures from the Eddas w
 | -------------------------- | ------------------------------------------------------------------------------- | ---------------------------- | ---------------- | ----------------------------------------- |
 | varg, vargar               | Wolf; built                                                                     | Open country, forest         | ordinary         | animal                                    |
 | bjära, bjäror              | A hare or ball of yarn made by magic to steal milk; falls into yarn             | Farmland round villages      | ordinary, first  | folklore                                  |
-| bärsärk, bärsärkar         | Raging human fighter with two weapons who takes a bear's shape (P-056)          | Roads, camps, border forts   | ordinary, elite  | sagas                                     |
+| bärsärk, bärsärkar         | Raging fighter of any people with two weapons who takes a bear's shape (P-056)  | Roads, camps, border forts   | ordinary, elite  | sagas                                     |
 | jättevarg, jättevargar     | Monster wolf of the great wolf's kin                                            | Dark forest, tundra          | elite            | Eddas; the word is ours                   |
 | lyktgubbe, lyktgubbar      | A light over wet ground that leads walkers astray                               | Bog, fen, at night           | ambient, swarm   | folklore                                  |
 | bäckahäst, bäckahästar     | A fine horse whose back grows longer as riders climb up; steel stops it         | Brook, ford, lake shore      | ordinary, elite  | folklore                                  |
