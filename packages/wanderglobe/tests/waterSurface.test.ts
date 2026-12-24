@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three/webgpu';
+import { directionToCubeFace } from '../src/core/coords';
 import { neighborTile, parentTile, tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { PLANET_RADIUS } from '../src/core/units';
@@ -25,7 +26,12 @@ import {
 } from '../src/render/world/water/surface/sheetMaterial';
 import { buildSheet, drapeFaces, SHEET } from '../src/render/world/water/surface/sheetMesh';
 import type { SheetMesh } from '../src/render/world/water/surface/sheetMesh';
-import { channelsNear, REACH, sheetReach } from '../src/render/world/water/surface/sheetReach';
+import {
+  channelsNear,
+  openShore,
+  REACH,
+  sheetReach,
+} from '../src/render/world/water/surface/sheetReach';
 import { SHEET_LOD, sheetTiles } from '../src/render/world/water/surface/sheetTiles';
 import { EARTH_ORBIT } from '../src/core/calendar';
 import { SegmentBins } from '../src/world/water/segmentBins';
@@ -162,7 +168,7 @@ describe('the water’s surface', () => {
       const most = Math.max(
         ...[0, 1, 2].map((c) => {
           const v = sheet!.index[t + c]!;
-          return water[4 * v]! + tide[3 * v]!;
+          return water[4 * v]! + tide[4 * v]!;
         }),
       );
       expect(most).toBeGreaterThan(-SHEET.beyond - 1e-6);
@@ -257,7 +263,7 @@ describe('the water’s surface', () => {
         if (cells.surface[q] === NO_WATER) continue;
         const level = cells.surface[q]!;
         const share = level === 301 ? 0 : tideShare(level, RANGE);
-        expect(tide[3 * v]!).toBeCloseTo(0.5 * RANGE * share, 3);
+        expect(tide[4 * v]!).toBeCloseTo(0.5 * RANGE * share, 3);
         if (flow[4 * v + 2] === 1) sea++;
         else if (level > 0.2 && level < 1.4) river++;
       }
@@ -280,8 +286,8 @@ describe('the water’s surface', () => {
         // The ground past the highest tide's reach is not the sea's.
         if (x < 0 || x > 40) continue;
         checked++;
-        const depth = water[4 * v]! + tide * move[3 * v]!;
-        expect(Math.abs(depth * move[3 * v + 1]! - x)).toBeLessThan(0.1 * x + 1);
+        const depth = water[4 * v]! + tide * move[4 * v]!;
+        expect(Math.abs(depth * move[4 * v + 1]! - x)).toBeLessThan(0.1 * x + 1);
       }
     }
     expect(checked).toBeGreaterThan(1000);
@@ -335,6 +341,29 @@ describe('the water’s surface', () => {
     expect(channelsNear(beside, from, 10).length).toBeGreaterThan(0);
     expect(sheetReach(beside, 32, from, null).near).toContain(1);
     expect(channelsNear(at(0, 700, 12), from, 10)).toHaveLength(0);
+  });
+
+  it('counts the banks of a river’s mouth out of the open shore', () => {
+    // The river at y = −900, 70 m wide, runs into the sea; the beach at y = −2500 has no river.
+    const share = (x: number, y: number, level: number) => {
+      const k = at(x, y, level);
+      const open = openShore(k, 64, 1, input);
+      const { u, v } = directionToCubeFace(samplePoint(x, y));
+      const i = Math.floor((u * 2 ** level - k.x) * 64);
+      const j = Math.floor((v * 2 ** level - k.y) * 64);
+      return open[(j + 1) * 66 + i + 1]!;
+    };
+    for (const level of [10, 12]) {
+      expect(share(2500, -900, level)).toBe(0);
+      expect(share(2500, -865, level)).toBeLessThan(0.15);
+      expect(share(2500, -780, level)).toBeGreaterThan(0.9);
+      expect(share(2725, -2500, level)).toBe(1);
+    }
+    // Tiles agree along the edge they share.
+    const k = at(2500, -900, 12);
+    const east = neighborTile(k, 1, 0);
+    const [a, b] = [openShore(k, 64, 1, input), openShore(east, 64, 1, input)];
+    for (let j = 0; j < 66; j++) expect(a[j * 66 + 65]).toBeCloseTo(b[j * 66 + 1]!, 4);
   });
 
   it('takes the terrain’s own tiles where it says which it draws', () => {

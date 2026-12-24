@@ -137,3 +137,54 @@ export function sheetReach(
   }
   return { blocks, near };
 }
+
+/** The points `openShore` reads lie this many cells apart. */
+const SHORE_STEP = 4;
+
+/**
+ * How much of the shore at each cell of tile `k`, `border` cells round it included, is the sea's
+ * or a lake's own (0 to 1): none along a channel, whose banks have no surf even where the sea
+ * stands in it, and all of it from a little more than the channel's half-width past its bank, since
+ * high tide moves the edge outward.
+ */
+export function openShore(
+  k: TileKey,
+  n: number,
+  border: number,
+  input: Pick<WaterDataInput, 'radius' | 'source'>,
+): Float32Array {
+  const { radius } = input;
+  const ids = channelsNear(k, input, 0.5 * CHANNEL_SECTION.widest + 12);
+  const W = n + 2 * border;
+  if (ids.length === 0) return new Float32Array(W * W).fill(1);
+  const { data } = input.source.segments;
+  // One step round the tile, too, so that tiles agree along their edges.
+  const m = n / SHORE_STEP + 3;
+  const share = new Float64Array(m * m).fill(1);
+  const d = new Vec3d();
+  for (let b = 0, c = 0; b < m; b++)
+    for (let a = 0; a < m; a++, c++) {
+      const at = (x: number) => (x - 1) * SHORE_STEP - 0.5;
+      cellDirection(k, n, at(a), at(b), d);
+      for (const s of ids) {
+        const o = s * RIVER_SEGMENT_FIELDS;
+        const half = 0.5 * Math.max(data[o + 6]!, data[o + 7]!);
+        const past = segmentDistance(data, s, d, radius) - half;
+        const t = Math.min(1, Math.max(0, (past - 8 - 0.4 * half) / (10 + 0.8 * half)));
+        share[c] = Math.min(share[c]!, t * t * (3 - 2 * t));
+      }
+    }
+  const out = new Float32Array(W * W);
+  for (let j = 0, q = 0; j < W; j++)
+    for (let i = 0; i < W; i++, q++) {
+      const x = (i - border + 0.5) / SHORE_STEP + 1;
+      const y = (j - border + 0.5) / SHORE_STEP + 1;
+      const a = Math.floor(x);
+      const b = Math.floor(y);
+      const o = b * m + a;
+      const lo = share[o]! + (share[o + 1]! - share[o]!) * (x - a);
+      const hi = share[o + m]! + (share[o + m + 1]! - share[o + m]!) * (x - a);
+      out[q] = lo + (hi - lo) * (y - b);
+    }
+  return out;
+}

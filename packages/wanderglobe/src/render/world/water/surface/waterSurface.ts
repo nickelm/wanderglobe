@@ -25,7 +25,7 @@ import type { WorldScene } from '../../worldScene';
 import { coarseGround, dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
 import { sheetMaterial } from './sheetMaterial';
 import type { SheetMaterial } from './sheetMaterial';
-import { channelsNear, sheetReach } from './sheetReach';
+import { channelsNear, openShore, sheetReach } from './sheetReach';
 import { buildSheet, drapeFaces, SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
@@ -242,7 +242,12 @@ export class WaterSurface {
         painted[q] = g.painted[o]!;
       }
     drapeFaces(cells, input.radius, shown, painted);
-    const sheet = buildSheet(cells, input.radius, shown);
+    const sheet = buildSheet(
+      cells,
+      input.radius,
+      shown,
+      openShore(g.key, g.n, cells.border, input),
+    );
     ms.cells += t1 - t0;
     ms.mesh += performance.now() - t1;
     return sheet;

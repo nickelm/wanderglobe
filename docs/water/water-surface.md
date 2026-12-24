@@ -35,7 +35,7 @@ The sheet stands 3 cm over the painted water and is moved toward the eye along t
 - **Sky and sun** use the scene's own `mirroredSky`, light and air. The sun lies on the water in dabs and never burns out.
 - **White water** follows the turbulence: streaks with dark water between them in rapids, nearly closed on a fall's face, in patches below it.
 - **Mouths.** A river takes on the sea's color over its last 0.4 m of fall.
-- **Shores** of the sea and of lakes carry a foam line that comes and goes in about ten seconds, and a fainter one it left behind. Foam is matt: it takes none of the mirrored sky and keeps its own light, so it stays white from low over the water. The line follows the tide: where the tide has moved the shore, the distance to it is the depth over the bed's slope. It is never thinner than two pixels and pales instead. Rivers and their mouths have none.
+- **Shores** of the sea and of lakes carry a foam line that comes and goes in about ten seconds, and a fainter one it left behind. Foam is matt: it takes none of the mirrored sky and keeps its own light, so it stays white from low over the water. The line follows the tide: where the tide has moved the shore, the distance to it is the depth over the bed's slope. It is never thinner than two pixels and pales instead. It keeps to water less than about 60 cm deep. Rivers and their mouths have none, out to a little more than half a channel's width past its banks (`openShore`).
 - **Swell** at sea is five waves of 45 to 135 m that lift the sheet by up to 0.4 m. They fade out in water shallower than 9 m, in rivers and beyond 1.6 km, where only their shading is left.
 
 ## Tides
@@ -52,7 +52,7 @@ Measured in the headless renders of seed 1983 on a machine without a GPU, four c
 | The water's cells and the mesh, in one frame          | 15 to 23 ms and 9 to 14 ms per tile                                                                        |
 | Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                   |
 | The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles: water less than 8 m deep all round                                            |
-| Vertex data                                           | 84 bytes a vertex: 1.4 MB for a tile full of shallow water, the most                                       |
+| Vertex data                                           | 88 bytes a vertex: 1.5 MB for a tile full of shallow water, the most                                       |
 | Kept                                                  | 160 tiles, the longest unused dropped first                                                                |
 
 At 4 ms a frame a new view on such a machine takes minutes to fill, nearest tiles first; until then the painted water shows. The cost on a GPU is not measured. The fragment shader reads the brush texture 36 times.
@@ -64,6 +64,7 @@ At 4 ms a frame a new view on such a machine takes minutes to fill, nearest tile
 - A channel narrower than about five cells fades out of the sheet and stays paint.
 - At low tide the sea's surface does not sink. That needs the terrain to draw its sea at the tide's level.
 - Shores of ponds and rivers can differ from the paint's by up to a cell, so a pixel or two of painted water shows there in places.
+- On a face, strips of rock between two streams close over up to four cells from the water: the painted depth that fills the face does not know the channels' edges.
 - The brushwork jumps at the edges of the cube's faces, where the texture's axes turn.
 - A frozen lake keeps the painted ice, and the sheet is hidden while the terrain is exaggerated.
 - Tiles are built on the main thread. A worker with its own copy of the terrain's samplers would take the load off it; the steps above are plain functions of the tile and the ground, so they can move.
