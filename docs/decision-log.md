@@ -6801,6 +6801,10 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Decision** (Niklas, 2026-12-24, to the questions whether the order after the bear is wolf, boar, stag, and whether a character keeps one hamn for good): "Yes, I agree. Let's go to wolf. But I think choosing the berserker path should work, and should be [respecable]." The order stands: wolf, boar, stag. A player's bärsärk chooses its hamn as a path, has that one alone while it follows it, and may change the path by a respec; so no hamn is for good, against what was recommended. No fight is ever a choice among four. The wolf is WP-2.169, the boar WP-2.170, the stag WP-2.171. **For P-003** (phase 5): at which level the path is chosen, and what a respec costs and where it is done.
 
+### D-1037 · 2026-12-24 · holds · The rules of attributes and swings follow Dark Age of Camelot
+
+**Decision** (Niklas, 2026-12-24): "DAoC has a ruleset we should follow. Swing speed, str/dex/qui/[con]/wis/emp/int, etc". The attributes are seven: strength, constitution, dexterity, quickness, intelligence, wisdom and empathy. A swing's time comes from the weapon's speed, quickness and haste, with a shortest swing. The formulas are taken and the numbers are ours, as are all names and texts. **Open** in P-057: the numbers, slower weapons with a floor of 1.5 s, whether a style goes with the swing in place of the global cooldown (D-054), and vigor beside mana.
+
 ### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
 
 **Question** (WP-2.123 (a)). The field takes 12.8 MB in memory for 40 × 40 km, not the 6 MB planned, since each cell also keeps its height. Drop the heights? **Recommendation.** Keep them: the search would otherwise read the ground for every grade. The stored record is 6 MB.
