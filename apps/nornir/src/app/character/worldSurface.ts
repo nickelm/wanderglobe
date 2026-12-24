@@ -10,7 +10,7 @@ import { entityMaterial } from '@nickelm/wanderglobe/render';
 import type { PlanetLighting } from '@nickelm/wanderglobe/render';
 import type { CharacterAssets } from './assets';
 import { DyeTable } from './dyes';
-import { SURFACE_TUNING, surfaceNodes, surfaceOf } from './material';
+import { cutOut, SURFACE_TUNING, surfaceNodes, surfaceOf } from './material';
 import type { CharacterSurface } from './material';
 import { CharacterTextures } from './textures';
 
@@ -41,6 +41,7 @@ export function worldSurface(
   });
   material.positionNode = n.position;
   material.castShadowPositionNode = n.cast;
+  cutOut(material, n.cover, renderer);
   const { sky, sun, tint } = SURFACE_TUNING.bounce;
   // Worked out at the corners: it hardly changes over a figure.
   const light = lighting.atVertex(positionWorld as unknown as V3);

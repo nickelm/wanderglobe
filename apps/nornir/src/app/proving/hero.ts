@@ -4,7 +4,9 @@
  *
  * - **Floors.** The feet find the ground the body stands on: the patch, its pieces, and the tops
  *   of what stands on it.
- * - **Light.** The scene's own sun and its shadow map.
+ * - **Light.** The scene's own sun and its shadow map, on a surface the page's other characters
+ *   share (`sharedSurface`, WP-2.161): one material, one table of dyes and one set of texture
+ *   arrays for the hero and the foes.
  * - **The fight.** A wind-up swings, a blow taken flinches, a fight draws the weapon and its end
  *   puts it away; the head follows the target.
  */
@@ -15,11 +17,14 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { CombatDrive } from '../../game/animation';
 import type { ProvingGround } from '../../game/proving';
+import type { CharacterAssets } from '../character/assets';
 import type { CharacterFigure } from '../character/figure';
 import { sceneSurface } from '../character/material';
+import type { CharacterSurface } from '../character/material';
 import { PlayerFigure } from '../character/player';
 import type { PlayerOptions } from '../character/player';
 import type { FloorAt } from '../character/playerGround';
+import type { TraceActor } from '../fx/styleTraces';
 import type { ProvingPlayer } from './player';
 import type { ProvingScene, SceneExtra } from './scene';
 
@@ -36,11 +41,36 @@ export function provingFloor(ground: ProvingGround, obstacles: ObstacleField): F
   };
 }
 
+/** Hands out a host's one surface for its characters. */
+export type SurfaceSource = (assets: CharacterAssets) => CharacterSurface;
+
+/**
+ * One surface for every character a scene draws, made when the first of them asks. Whoever has
+ * it cannot give it back (`dispose` does nothing): it is the page's, and lasts as long.
+ */
+export function sharedSurface(
+  make: (assets: CharacterAssets) => CharacterSurface,
+): SurfaceSource & { readonly made: CharacterSurface | null } {
+  let own: CharacterSurface | null = null;
+  let lent: CharacterSurface | null = null;
+  const source = (assets: CharacterAssets): CharacterSurface => {
+    own ??= make(assets);
+    const { material, dyes, textures } = own;
+    return (lent ??= { material, dyes, textures, dispose() {} });
+  };
+  return Object.defineProperty(source, 'made', { get: () => own }) as SurfaceSource & {
+    readonly made: CharacterSurface | null;
+  };
+}
+
 export class ProvingHero implements SceneExtra {
   readonly player: PlayerFigure;
+  /** Its part in the traces of the styles (WP-2.166). */
+  trace: TraceActor | null = null;
   private readonly acts: CombatDrive;
   private body: ProvingPlayer | null = null;
-  private readonly feet = new Vec3d();
+  /** Where its feet are drawn, planet-centered (m). */
+  readonly feet = new Vec3d();
   private readonly basis = new Matrix4();
   private readonly side = new Vector3();
   private readonly up = new Vector3();
@@ -60,6 +90,8 @@ export class ProvingHero implements SceneExtra {
     obstacles: ObstacleField,
     private readonly me: string,
     options: PlayerOptions = {},
+    /** The page's shared surface; a surface of the hero's own where left out. */
+    surface: SurfaceSource = (assets) => sceneSurface(assets, scene.sun, scene.renderer),
   ) {
     const { ground } = scene;
     this.pose.radius = ground.radius;
@@ -67,7 +99,7 @@ export class ProvingHero implements SceneExtra {
       {
         radius: ground.radius,
         floorAt: provingFloor(ground, obstacles),
-        surface: (assets) => sceneSurface(assets, scene.sun, scene.renderer),
+        surface,
         add: (f) => void scene.scene.add(f.object),
         place: (f, feet, up, forward) => this.stand(f, feet, up, forward),
         turn: (heading) => {
@@ -125,6 +157,8 @@ export class ProvingHero implements SceneExtra {
     // The model's frame: +x to its left, +y up, +z forward.
     this.side.crossVectors(this.up, this.ahead);
     f.object.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.side, this.up, this.ahead));
+    this.trace?.attach(f);
+    this.trace?.stand(feet, f.object.quaternion);
   }
 
   /** Where another fighter stands, in the figure's own frame. */

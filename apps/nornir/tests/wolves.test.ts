@@ -5,12 +5,13 @@
  * the pack spread round its target; the refuges (a ledge, a 40° ramp, the pool) where the chase
  * ends and the wolves circle, then give up; flee under 20% and the return; the leash and reset;
  * death and removal; a fight replayed from its seed; the scripted fights against packs of two and
- * four; and the cost of twelve wolves.
+ * four; the jättevarg (WP-2.161), a pack's leader: its howl for the pack, its holding back, its
+ * bite, that it never flees and that its fall routs the pack; and the cost of twelve wolves.
  */
 import { describe, expect, it } from 'vitest';
 import { Combat } from '../src/game/combat';
-import { Wolves, WOLVES } from '../src/game/wolves';
-import type { Wolf } from '../src/game/wolves';
+import { JATTEVARG, LEADER, Wolves, WOLVES } from '../src/game/wolves';
+import type { Wolf, WolfPack } from '../src/game/wolves';
 import { arena, DEG, DT, fightBack, scriptedFight, testLayout } from './wolvesArena';
 
 const HALF_PI = Math.PI / 2;
@@ -588,6 +589,354 @@ describe("wolves: the combat rules' additions", () => {
   });
 });
 
+describe('wolves: the jättevarg', () => {
+  /** The player at the center, standing and not fighting back; a pack of `n` under a leader 16 m north. */
+  const led = (n = 2, attempt = 1) => {
+    const a = arena(testLayout(), { seed: 1983, attempt });
+    a.place(0, 0, 0);
+    const pack = a.spawn(0, 16, n, { leader: true });
+    return { a, pack, lead: pack.leader! };
+  };
+  /** How far a wolf is from the player over the ground (m). */
+  const off = (a: ReturnType<typeof arena>, w: Wolf) => {
+    const p = a.at();
+    const q = a.at(w);
+    return Math.hypot(q.x - p.x, q.y - p.y);
+  };
+  /** The pack's wolves, the leader apart. */
+  const others = (pack: WolfPack) => pack.wolves.filter((w) => !w.leader);
+  const stateEvents = (a: ReturnType<typeof arena>, id: string) =>
+    a.wolfEvents.flatMap((e) => (e.type === 'state' && e.id === id ? [e.state] : []));
+
+  it('is one above its pack, named Jättevarg, with its own body and health, sitting at the den', () => {
+    const { a, pack, lead } = led(3);
+    expect(pack.size).toBe(3);
+    expect(pack.wolves).toHaveLength(4);
+    expect(pack.wolves[3]).toBe(lead);
+    expect(pack.wolves.map((w) => w.leader)).toEqual([false, false, false, true]);
+    expect(lead.id).toBe('wolf-0-lead');
+    expect(lead.fighter.name).toBe('Jättevarg');
+    expect(others(pack).every((w) => w.fighter.name === 'Varg')).toBe(true);
+    expect(lead.fighter.spec.health).toBe(220);
+    expect(lead.fighter.health).toBe(220);
+    expect(lead.fighter.spec.radius).toBe(0.7);
+    expect(lead.fighter.spec.height).toBe(1.5);
+    expect(lead.n).toBe(JATTEVARG);
+    expect(others(pack).every((w) => w.n === WOLVES)).toBe(true);
+    expect(a.combat.fighters.size).toBe(1 + 4);
+    // At the den itself, sitting.
+    expect(lead.activity).toBe('sit');
+    expect(Math.hypot(a.at(lead).x, a.at(lead).y - 16)).toBeLessThan(0.01);
+    // The page's reset puts the pack back with its leader.
+    a.wolves.reset();
+    expect(a.wolves.packs).toHaveLength(1);
+    expect(a.wolves.packs[0].wolves).toHaveLength(4);
+    expect(a.wolves.packs[0].leader?.fighter.name).toBe('Jättevarg');
+  });
+
+  it('comes back with its pack on the reset when all have fallen and gone, not after a clear', () => {
+    const { a, pack } = led(3);
+    expect(a.wolves.led).toBe(true);
+    for (const w of pack.wolves) a.combat.hurt(w.id, 9999);
+    a.run(WOLVES.gone + 1);
+    expect(a.wolves.packs).toHaveLength(0);
+    expect(a.wolves.led).toBe(true);
+    // Twice: what the reset puts back is kept for the next one, and put back once.
+    for (let i = 0; i < 2; i++) {
+      a.wolves.reset();
+      expect(a.wolves.packs.map((p) => [p.size, p.leader !== null])).toEqual([[3, true]]);
+      expect(a.wolves.all.every((w) => w.alive && w.state === 'rest')).toBe(true);
+      expect(Math.abs(a.at(a.wolves.packs[0].leader!).y - 16)).toBeLessThan(0.01);
+      expect(a.combat.fighters.size).toBe(1 + 4);
+    }
+    a.wolves.clear();
+    a.wolves.reset();
+    expect(a.wolves.all).toHaveLength(0);
+    expect(a.wolves.led).toBe(false);
+  });
+
+  it('leaves the wolves of its pack the numbers they drew without it', () => {
+    const start = (leader: boolean) => {
+      const a = arena(testLayout(), { seed: 1983, attempt: 1 });
+      a.place(0, -100, 0);
+      const pack = a.spawn(0, 16, 3, { leader });
+      const r = (v: number) => Math.round(v * 1000) / 1000;
+      const row = () =>
+        others(pack).map((w) => [
+          r(a.at(w).x),
+          r(a.at(w).y),
+          r(w.controller.heading),
+          r(w.pauseUntil),
+        ]);
+      const spawned = row();
+      // Half a minute of sniffing and roaming, out of the player's sight.
+      a.run(30);
+      return { spawned, later: row() };
+    };
+    const without = start(false);
+    // What a pack of three drew before the leader's fork existed (WP-2.127's code, read off it).
+    expect(without.spawned).toEqual([
+      [0.951, 18.741, 0.951, 2.966],
+      [1.86, 13.953, 2.205, 4.77],
+      [-2.727, 13.89, 2.656, 2.004],
+    ]);
+    expect(without.later.map((w) => w.slice(0, 2))).toEqual([
+      [0.951, 18.741],
+      [-0.395, 16.402],
+      [12.277, 18.68],
+    ]);
+    expect(start(true)).toEqual(without);
+  });
+
+  it('howls for the pack whichever wolf saw the player, and the whole pack joins', () => {
+    // The den 24 m from the player, beyond a wolf's sight by day; one wolf lies nearer and sees
+    // it, another lies 35 m beyond the den, out of a wolf's howl.
+    const a = arena(testLayout());
+    a.place(0, 16, 0);
+    const pack = a.spawn(0, 40, 3, { leader: true });
+    const lead = pack.leader!;
+    const [near, , far] = pack.wolves;
+    for (const w of others(pack)) w.activity = 'sit';
+    near.controller.place(a.ground.direction(0, 30), 0);
+    far.controller.place(a.ground.direction(0, 75), 0);
+    a.runUntil(2, () => a.wolfEvents.some((e) => e.type === 'howl'));
+    const howls = a.wolfEvents.filter((e) => e.type === 'howl');
+    expect(howls).toHaveLength(1);
+    expect(howls[0].id).toBe(lead.id);
+    expect(lead.state).toBe('howl');
+    expect(lead.fighter.target).toBe('player');
+    // Every wolf runs at once: the one that saw, and the one a wolf's howl would not reach.
+    expect(off(a, far) - off(a, near)).toBeGreaterThan(WOLVES.pack.assist);
+    expect(others(pack).map((w) => w.state)).toEqual(['chase', 'chase', 'chase']);
+    expect(others(pack).every((w) => w.fighter.target === 'player')).toBe(true);
+    // It howls for 1.6 s, standing where it sat, and then holds back.
+    const sat = a.at(lead);
+    a.run(1.5);
+    expect(lead.state).toBe('howl');
+    expect(Math.hypot(a.at(lead).x - sat.x, a.at(lead).y - sat.y)).toBeLessThan(0.05);
+    a.run(0.15);
+    expect(lead.state).toBe('hold');
+    expect(a.wolfEvents.filter((e) => e.type === 'howl')).toHaveLength(1);
+  });
+
+  it('holds back 7 m off while its pack fights, and joins after 6 s', () => {
+    const { a, pack, lead } = led(2);
+    a.runUntil(5, () => lead.state === 'hold');
+    expect(lead.state).toBe('hold');
+    const from = a.combat.time;
+    // It walks up and circles; it counts as hunting the player (the save's rule) throughout.
+    let nearest = Infinity;
+    let fighting = true;
+    a.run(3, () => {
+      fighting &&= lead.fighting;
+    });
+    const p0 = a.at(lead);
+    a.run(LEADER.hold.for - 3 - 0.1, () => {
+      nearest = Math.min(nearest, off(a, lead));
+      fighting &&= lead.fighting;
+    });
+    const p1 = a.at(lead);
+    expect(lead.state).toBe('hold');
+    expect(fighting).toBe(true);
+    expect(nearest).toBeGreaterThan(LEADER.hold.standoff - 1);
+    expect(off(a, lead)).toBeLessThan(LEADER.hold.standoff + 1);
+    expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeGreaterThan(2);
+    // Its wolves fought meanwhile; it did not.
+    const bites = a.events.filter((e) => e.type === 'hit' && e.target === 'player');
+    expect(new Set(bites.map((e) => e.id))).toEqual(new Set(others(pack).map((w) => w.id)));
+    expect(a.events.some((e) => e.type === 'windup' && e.id === lead.id)).toBe(false);
+    // After 6 s it comes in and bites.
+    a.run(0.2);
+    expect(lead.state).toBe('chase');
+    expect(a.combat.time - from).toBeLessThan(LEADER.hold.for + 0.15);
+    const bit = a.runUntil(4, () =>
+      a.events.some((e) => e.type === 'hit' && e.id === lead.id && e.target === 'player'),
+    );
+    expect(bit).toBeLessThan(3);
+  });
+
+  it('joins at once when a wolf of its pack falls', () => {
+    const { a, pack, lead } = led(2);
+    a.runUntil(5, () => lead.state === 'hold');
+    a.run(1);
+    expect(lead.state).toBe('hold');
+    a.combat.hurt(pack.wolves[0].id, WOLVES.health, 'player');
+    a.run(0.03);
+    expect(pack.wolves[0].state).toBe('dead');
+    expect(pack.fallen).toBe(1);
+    expect(lead.state).toBe('chase');
+    expect(lead.fighter.target).toBe('player');
+  });
+
+  it('holds back no longer once it is struck itself', () => {
+    const { a, lead } = led(2);
+    a.runUntil(5, () => lead.state === 'hold');
+    a.run(0.5);
+    a.wolves.observe([
+      {
+        type: 'hit',
+        time: a.combat.time,
+        id: 'player',
+        target: lead.id,
+        ability: 'auto',
+        amount: 20,
+        health: 200,
+      },
+    ]);
+    expect(lead.state).toBe('chase');
+  });
+
+  it('does not hold back when no wolf of its pack fights', () => {
+    const { a, pack, lead } = led(2);
+    // Its wolves fall before the player is seen: it howls and comes itself.
+    a.place(0, -100, 0);
+    for (const w of others(pack)) a.combat.hurt(w.id, WOLVES.health, null);
+    a.run(0.1);
+    a.place(0, 0, 0);
+    a.runUntil(5, () => lead.state === 'chase');
+    expect(stateEvents(a, lead.id)).toEqual(['howl', 'chase']);
+  });
+
+  it('bites every 2.4 s for 18 to 24 after a 0.7 s wind-up, within 1.6 m, at 10 m/s on the way', () => {
+    const { a, pack, lead } = led(2);
+    a.runUntil(3, () => lead.state === 'howl');
+    for (const w of others(pack)) a.combat.hurt(w.id, WOLVES.health, 'player');
+    let top = 0;
+    a.run(16, () => {
+      top = Math.max(top, lead.speed);
+    });
+    expect(top).toBeGreaterThan(9.8);
+    expect(top).toBeLessThanOrEqual(10.01);
+    const bites = a.events.filter((e) => e.type === 'hit' && e.target === 'player');
+    expect(bites.length).toBeGreaterThanOrEqual(5);
+    expect(bites.every((b) => b.id === lead.id)).toBe(true);
+    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeGreaterThanOrEqual(18);
+    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeLessThanOrEqual(24);
+    const times = bites.map((b) => b.time);
+    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(2.4, 1);
+    const w = a.events.find((e) => e.type === 'windup' && e.id === lead.id);
+    expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.7);
+    // Between the bodies' surfaces: within its reach, and farther off than a varg stands.
+    const gap = a.combat.distance(lead.fighter, a.player);
+    expect(gap).toBeLessThanOrEqual(JATTEVARG.bite.reach);
+    expect(gap).toBeGreaterThan(WOLVES.bite.reach * 0.6);
+  });
+
+  it('never flees', () => {
+    const { a, pack, lead } = led(2);
+    a.runUntil(5, () => lead.state === 'hold');
+    a.combat.hurt(pack.wolves[0].id, WOLVES.health, 'player');
+    a.runUntil(3, () => a.combat.distance(lead.fighter, a.player) <= JATTEVARG.bite.reach);
+    // A tenth of its health left, where a varg under a fifth would run.
+    a.combat.hurt(lead.id, 198, 'player');
+    expect(lead.fighter.health).toBe(22);
+    a.run(4, () => {
+      // Out of the fight's regeneration's way: the health stays low.
+      if (!lead.fighter.dead) lead.fighter.health = Math.min(lead.fighter.health, 22);
+    });
+    expect(lead.state).toBe('chase');
+    expect(lead.fighter.target).toBe('player');
+    expect(stateEvents(a, lead.id)).not.toContain('flee');
+    expect(
+      a.events.some((e) => e.type === 'hit' && e.id === lead.id && e.time > a.combat.time - 3),
+    ).toBe(true);
+  });
+
+  it('routs its pack when it falls: the living wolves run from the player and go home', () => {
+    const { a, pack, lead } = led(3);
+    a.runUntil(5, () => lead.state === 'hold');
+    a.run(2);
+    const wolves = others(pack);
+    expect(wolves.every((w) => w.state === 'chase')).toBe(true);
+    // One was already running for its den, under a fifth of its health.
+    a.combat.hurt(wolves[2].id, 57, 'player');
+    a.run(0.5);
+    expect(wolves[2].state).toBe('flee');
+    a.combat.hurt(lead.id, JATTEVARG.health, 'player');
+    a.run(0.03);
+    const routedAt = a.combat.time;
+    expect(lead.state).toBe('dead');
+    expect(a.wolfEvents.filter((e) => e.type === 'rout')).toEqual([
+      expect.objectContaining({ id: lead.id, pack: pack.id }),
+    ]);
+    expect(wolves.map((w) => w.state)).toEqual(['flee', 'flee', 'flee']);
+    expect(wolves.every((w) => w.routed && w.fighter.target === null)).toBe(true);
+    // They run from the player, not for the den beside it, and bite no more.
+    const d0 = wolves.map((w) => off(a, w));
+    a.run(3);
+    wolves.forEach((w, i) => expect(off(a, w)).toBeGreaterThan(d0[i] + 20));
+    a.run(LEADER.rout - 3 - 0.1);
+    expect(wolves.map((w) => w.state)).toEqual(['flee', 'flee', 'flee']);
+    a.run(0.2);
+    // Then home, the one that fled before the rout too, though the fight was not 20 s old.
+    expect(wolves.map((w) => w.state)).toEqual(['return', 'return', 'return']);
+    expect(wolves.every((w) => !w.routed)).toBe(true);
+    expect(
+      a.events.some((e) => e.type === 'hit' && e.target === 'player' && e.time > routedAt + 0.8),
+    ).toBe(false);
+    // The leader leaves the fight after its 3 s; the wolves rest at the den at full health.
+    expect(a.combat.fighters.has(lead.id)).toBe(false);
+    a.runUntil(30, () => wolves.every((w) => w.state === 'rest'));
+    expect(wolves.every((w) => w.state === 'rest')).toBe(true);
+    expect(wolves.every((w) => w.fighter.health === WOLVES.health)).toBe(true);
+    expect(pack.target).toBeNull();
+  });
+
+  it('goes home with its pack when the player falls', () => {
+    const { a, pack, lead } = led(2);
+    a.runUntil(5, () => lead.state === 'hold');
+    // On its way from the den, holding back.
+    a.run(2);
+    expect(Math.hypot(a.at(lead).x, a.at(lead).y - 16)).toBeGreaterThan(4);
+    a.combat.hurt('player', a.player.spec.health, null);
+    a.run(0.1);
+    expect(pack.wolves.map((w) => w.state)).toEqual(['return', 'return', 'return']);
+    expect(lead.fighter.target).toBeNull();
+    a.runUntil(20, () => lead.state === 'rest');
+    expect(lead.state).toBe('rest');
+    expect(Math.hypot(a.at(lead).x, a.at(lead).y - 16)).toBeLessThan(WOLVES.rest.arrive * 4 + 0.1);
+  });
+
+  it('makes a pack of three under a jättevarg a hard fight that can be won', () => {
+    const rows = Array.from({ length: 6 }, (_, i) => {
+      const { a, pack, lead } = led(3, i + 1);
+      const script = fightBack(a);
+      let lowest = a.player.health;
+      const each = () => {
+        script();
+        lowest = Math.min(lowest, a.player.health);
+      };
+      a.runUntil(5, () => pack.fighting, each);
+      const time = a.runUntil(
+        120,
+        () =>
+          a.player.dead ||
+          pack.wolves.every(
+            (w) => w.removed || !w.alive || w.state === 'rest' || w.state === 'return',
+          ),
+        each,
+      );
+      const joined = a.wolfEvents.find(
+        (e) => e.type === 'state' && e.id === lead.id && e.state === 'chase',
+      );
+      return { won: !a.player.dead, time, lowest, led: !lead.alive, joined: joined?.time ?? NaN };
+    });
+    console.info(
+      'three under a jättevarg: ' +
+        rows
+          .map(
+            (x) =>
+              `${x.won ? 'won' : 'lost'} ${x.time.toFixed(1)} s, lowest ${Math.round(x.lowest)}, leader in at ${x.joined.toFixed(1)} s${x.led ? ', fell' : ''}`,
+          )
+          .join(' | '),
+    );
+    // The scripted player wins most of them and is brought under half its health in each.
+    expect(rows.filter((x) => x.won).length).toBeGreaterThanOrEqual(4);
+    expect(rows.every((x) => x.lowest < 100)).toBe(true);
+    expect(rows.every((x) => !x.won || x.led)).toBe(true);
+  });
+});
+
 describe('wolves: cost', () => {
   it("run twelve wolves' rules and movement within a frame's budget", () => {
     const a = arena(testLayout());
@@ -613,6 +962,33 @@ describe('wolves: cost', () => {
     }
     const ms = (performance.now() - t0) / frames;
     console.info(`twelve wolves: ${ms.toFixed(3)} ms a frame (Node, this machine's CPU)`);
+    expect(ms).toBeLessThan(4);
+  });
+
+  it("run three packs of three under their leaders within the same frame's budget", () => {
+    const a = arena(testLayout());
+    a.place(0, 0, 0);
+    for (const [x, y] of [
+      [0, 10],
+      [9, -5],
+      [-9, -5],
+    ])
+      a.spawn(x, y, 3, { leader: true });
+    // Into the chase, the leaders past their howl; the player stands and does not fight back.
+    a.run(2);
+    expect(a.wolves.all.filter((w) => w.fighting)).toHaveLength(12);
+    expect(a.wolves.all.filter((w) => w.state === 'hold')).toHaveLength(3);
+    const frames = 600;
+    const t0 = performance.now();
+    for (let f = 0; f < frames; f++) {
+      a.combat.step(1 / 60);
+      a.wolves.observe(a.combat.drain());
+      a.wolves.step(1 / 60);
+      a.wolves.drain();
+      if (a.player.dead) a.combat.revive('player');
+    }
+    const ms = (performance.now() - t0) / frames;
+    console.info(`nine wolves under three leaders: ${ms.toFixed(3)} ms a frame (Node)`);
     expect(ms).toBeLessThan(4);
   });
 });

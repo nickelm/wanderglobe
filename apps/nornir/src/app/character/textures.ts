@@ -8,8 +8,9 @@
  * changes a bind group and no pipeline. A layer nobody uses any more is taken before a new one.
  * The page keeps no texels.
  *
- * The painting is in the mask and the relief is soft, so the surface is stored at half its size;
- * a touch screen takes half the mask as well. A set is 7 MB on the GPU, or 2.8.
+ * A desktop takes both at the files' size: the relief of mail, cloth and bark is a little crisper
+ * from close by than with the surface at half of it, as it was. A touch screen takes half of
+ * both (D-914). A set is 11.2 MB on the GPU, or 2.8.
  */
 import {
   Box3,
@@ -22,11 +23,12 @@ import {
 } from 'three/webgpu';
 import type { Texture, TextureNode, WebGPURenderer } from 'three/webgpu';
 import { texture } from 'three/tsl';
+import { SHAPES } from '../../game/character/shapes';
 import type { CharacterAssets } from './assets';
 import type { SetPixels, TextureSizes } from './store';
 
 export const TEXTURE_SIZES: Readonly<Record<'full' | 'touch', TextureSizes>> = {
-  full: { mask: 1024, surface: 512 },
+  full: { mask: 1024, surface: 1024 },
   touch: { mask: 512, surface: 512 },
 };
 
@@ -62,7 +64,9 @@ export class CharacterTextures {
   /** Copies made of the arrays: each array has a version of its own, by which three tells them apart. */
   private grown = 0;
   private gone = false;
-  private readonly sizes: TextureSizes;
+  readonly sizes: TextureSizes;
+  /** How many sets there are but for the shapes' own (P-056). */
+  private readonly anybodys: number;
 
   /** Without a renderer it keeps the books and draws nothing (a test). */
   constructor(
@@ -70,6 +74,11 @@ export class CharacterTextures {
     private readonly renderer: WebGPURenderer | null,
   ) {
     this.sizes = assets.sizes;
+    const { textures, skinned } = assets.manifest;
+    const beasts = new Set(SHAPES.flatMap((s) => s.parts.map((p) => p.id)));
+    const worn = new Set(skinned.filter((m) => !beasts.has(m.part)).map((m) => m.texture));
+    const only = new Set(skinned.map((m) => m.texture).filter((t) => !worn.has(t)));
+    this.anybodys = textures.length - only.size;
     // Something to compile the material with before there is a set.
     this.mask = texture(this.array('mask', 1, new Uint8Array(4), 1));
     this.surface = texture(this.array('surface', 1, new Uint8Array(4), 1));
@@ -134,7 +143,9 @@ export class CharacterTextures {
     }
     const need = this.layers.size + count;
     if (need <= this.capacity) return;
-    const all = this.assets.manifest.textures.length;
+    // The spare layer is for a set that anybody may wear: a shape's is taken as someone comes who
+    // goes into one.
+    const all = this.anybodys;
     this.grow(this.capacity === 0 ? need : Math.max(need, Math.min(need + SPARE, all)));
   }
 

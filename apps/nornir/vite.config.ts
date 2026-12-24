@@ -60,7 +60,7 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/wanderglobe/' : '/',
   cacheDir: viteCacheDir(import.meta.dirname),
   // Nornir's run-time assets (D-698, listed in assets/PROVENANCE.md), served from the site's base
-  // as they lie (the proving page's wolf at `models/wolf.glb`, WP-2.127).
+  // as they lie (the proving page's wolf under `models/`, WP-2.127).
   publicDir: join(import.meta.dirname, 'assets'),
   plugins: [keepDocsOutOfBuild()],
   // The engine's source, in the browser and in Node (Vitest), ahead of Vite's own conditions.

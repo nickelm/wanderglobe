@@ -12,7 +12,7 @@ import { STANDARD_PARTS } from '../../game/character/appearance';
 import type { AvailableParts, BodyMeasures } from '../../game/character/appearance';
 import { FACE_SHAPES } from '../../game/character/face';
 import type { CharacterManifest, SocketFrame } from '../../game/character/manifest';
-import { BODY_FRAMES, PEOPLES } from '../../game/character/peoples';
+import { BODY_FRAMES, peopleById } from '../../game/character/peoples';
 import type { BodyFrame } from '../../game/character/peoples';
 import { partCatalog } from '../../game/items';
 import type { PartCatalog } from '../../game/items';
@@ -34,7 +34,7 @@ export interface CharacterFrame {
   readonly rig: Rig;
   /** Grows as the clips come. */
   readonly clips: ClipSet;
-  /** The same for the peoples that have clips of their own, by their ids. */
+  /** The same for the peoples and the foes that have clips of their own, by `peopleClips`' keys. */
   readonly own: Readonly<Record<string, ClipSet>>;
   /** Every clip that is there, those that fill no role as well (the gallery). */
   readonly library: readonly AnimClip[];
@@ -57,7 +57,7 @@ export interface CharacterAssets {
   readonly sparing: boolean;
   /** The files: a mesh file by its name, a texture set by `textureKey`, clips by `clipKeys`. */
   readonly files: Pick<Fetches, 'want' | 'has' | 'lacks' | 'whenHere'>;
-  /** The keys of the files that hold the clips of some roles, for a people of one frame. */
+  /** The keys of the files that hold the clips of some roles, for a people, or a foe, of one frame. */
   clipKeys(frame: BodyFrame, roles: readonly ClipRole[], people?: string): string[];
   /** A texture set's texels, for a renderer to take over (`textures.ts`). */
   pixels(set: string): Promise<SetPixels>;
@@ -65,8 +65,11 @@ export interface CharacterAssets {
   build(plan: MeshPlan): Promise<BuiltCharacter>;
 }
 
-/** What every character on its feet plays: it is not shown before these are there. */
-export const BASE_ROLES: readonly ClipRole[] = ['locomotion.idle'];
+/**
+ * What every character on its feet plays: it is not shown before these are there. Both lie in
+ * `clips/base`, but for a foe that stands in its own way and falls in everyone's.
+ */
+export const BASE_ROLES: readonly ClipRole[] = ['locomotion.idle', 'death'];
 
 export interface LoadOptions {
   /** The URL of the characters' folder, with its slash at the end. */
@@ -90,7 +93,9 @@ async function load(options: LoadOptions): Promise<CharacterAssets> {
   const base =
     options.base ?? new URL(import.meta.env.BASE_URL + CHARACTER_PATH, document.baseURI).href;
   const kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'full';
-  const sizes = options.sizes ?? TEXTURE_SIZES[kind];
+  // `?surface=512` in the page's URL takes the surfaces at half size, to compare the two.
+  const half = new URLSearchParams(location.search).get('surface') === '512';
+  const sizes = options.sizes ?? { ...TEXTURE_SIZES[kind], ...(half ? { surface: 512 } : {}) };
   const { connection } = navigator as { connection?: { saveData?: boolean } };
   const link = new WorkerLink(
     () => new Worker(new URL('./character.worker.ts', import.meta.url), { type: 'module' }),
@@ -136,10 +141,12 @@ export function assembleAssets(
     const rig = createRig(manifest.rigs[f]);
     const measures = measureBody(rig, manifest.bodies[f].crown);
     const own: Record<string, ClipSet> = {};
-    for (const p of PEOPLES) {
-      const table = tables[p.id];
-      if (table && p.frames.includes(f))
-        own[p.id] = new ClipSet(rig, [], table, bodyFor(rig, p, measures));
+    for (const [id, table] of Object.entries(tables)) {
+      const p = peopleById(id);
+      // A foe's are made on the library's body, as everyone's are.
+      if (!p) own[id] = new ClipSet(rig, [], table);
+      else if (p.frames.includes(f))
+        own[id] = new ClipSet(rig, [], table, bodyFor(rig, p, measures));
     }
     frames[f] = {
       rig,

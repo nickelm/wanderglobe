@@ -162,6 +162,21 @@ describe('what lies under what', () => {
     expect(tunic.hide & (1 << BODY_REGIONS.indexOf('hands'))).toBe(0);
   });
 
+  it('a mantle hides the collar beneath its own, and a troll’s arm guards, which have none, nothing', () => {
+    const neck = 1 << BODY_REGIONS.indexOf('neck');
+    expect(piece(plan('peasant.tunic', 'nornir.mantle'), 'peasant.tunic').hide & neck).toBe(neck);
+    const guards = assets.catalog.get('troll.armguards')!;
+    const worn = { ...plainItem([guards]), type: 'mantle', armorWeight: 'cloth' as const };
+    const troll = peopleById('troll')!;
+    const a = defaultAppearance(troll, { ...assets.available, bodies: [{ frame: 'masculine' }] });
+    for (const chest of ['troll.smock', 'troll.vest']) {
+      const { items, ...rest } = wearing([chest]);
+      const p = assets.wardrobe.plan(a, troll, { ...rest, items: { ...items, shoulders: worn } });
+      expect(piece(p, 'troll.armguards'), chest).toBeDefined();
+      expect(piece(p, chest).hide, chest).toBe(0);
+    }
+  });
+
   it('steel lies over a cloak and cloth beneath it', () => {
     const rank = (p: CharacterPlan, id: string) => piece(p, id).rank % HANGS;
     const steel = plan('nornir.pauldrons', 'nornir.cloak');

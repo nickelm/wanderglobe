@@ -18,7 +18,14 @@ import type { PieceDyes, PieceKind } from './plan';
 export const TEXELS = 8;
 /** The characters there is room for. */
 export const ROWS = 128;
-export const KINDS: Readonly<Record<PieceKind, number>> = { skin: 0, eye: 1, hair: 2, gear: 3 };
+export const KINDS: Readonly<Record<PieceKind, number>> = {
+  skin: 0,
+  eye: 1,
+  hair: 2,
+  /** A beast's, which is hair as well; its cards look the same from both sides. */
+  fur: 2.25,
+  gear: 3,
+};
 
 /** A piece's kind and, in steps of this, its layer of the texture arrays go in one number. */
 export const KIND_STEP = 4;

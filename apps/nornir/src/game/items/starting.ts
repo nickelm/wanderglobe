@@ -6,8 +6,8 @@
  * A piece remembers the choice it came from in its `seed`, so the creator can take the choice up
  * again (`startingChoiceOf`).
  */
-import { itemType, partFitsPeople, slotFitsPeople } from './catalog';
-import type { Part, PartCatalog, Wearer } from './catalog';
+import { itemType, partIdFitsPeople, slotFitsPeople } from './catalog';
+import type { PartCatalog, Wearer } from './catalog';
 import { emptyEquipment, equip, takesBothHands } from './equipment';
 import { DYE_MATERIALS, materialsOf } from './materials';
 import { ITEM_VERSION, SLOTS } from './types';
@@ -32,12 +32,14 @@ interface Piece {
   parts: readonly string[];
   dyes: Partial<Record<DyeChannel, StartingDye | (string & {})>>;
   wear?: number;
+  /** In the other hand, where it is a second weapon. */
+  second?: boolean;
 }
 
 export interface StartingSet {
   id: string;
   name: string;
-  /** Cut for these peoples alone; without the list, for all it fits. */
+  /** Cut for these peoples alone; without the list, for all whose body has the common shape. */
   peoples?: readonly string[];
   pieces: readonly Piece[];
 }
@@ -67,6 +69,29 @@ const BELT: Piece = {
   parts: ['ranger.belt', 'buckle.square'],
   dyes: { primary: 'leather', secondary: 'leather.umber', metal: 'metal.iron' },
 };
+// ---- The troll's own ----
+const LEG_WRAPS: Piece = {
+  type: 'trousers',
+  parts: ['troll.legwraps'],
+  dyes: { primary: 'second', secondary: 'cloth.soot' },
+};
+const FOOT_WRAPS: Piece = {
+  type: 'boots',
+  parts: ['troll.footwraps'],
+  dyes: { primary: 'leather', secondary: 'leather.tan' },
+};
+const VEST: Piece = {
+  type: 'jerkin',
+  parts: ['troll.vest'],
+  dyes: { primary: 'leather', secondary: 'main', accent: 'second' },
+  wear: 0.4,
+};
+const OLD_IRON: Piece['dyes'] = {
+  primary: 'metal.iron',
+  secondary: 'leather',
+  metal: 'metal.iron',
+};
+
 const TUNIC: Piece = {
   type: 'tunic',
   parts: ['peasant.tunic'],
@@ -182,17 +207,53 @@ export const STARTING_SETS: readonly StartingSet[] = [
       BELT,
     ],
   },
+  { id: 'vest', name: 'Patched vest', peoples: ['troll'], pieces: [VEST] },
   {
-    id: 'vest',
-    name: 'Patched vest',
+    id: 'wraps',
+    name: 'Hide and wrappings',
+    peoples: ['troll'],
+    pieces: [
+      VEST,
+      LEG_WRAPS,
+      FOOT_WRAPS,
+      {
+        type: 'gloves',
+        parts: ['troll.bracers'],
+        dyes: { primary: 'leather', secondary: 'leather.tan' },
+      },
+    ],
+  },
+  {
+    id: 'sack',
+    name: 'Sackcloth smock',
     peoples: ['troll'],
     pieces: [
       {
-        type: 'jerkin',
-        parts: ['troll.vest'],
-        dyes: { primary: 'leather', secondary: 'main', accent: 'second' },
+        type: 'tunic',
+        parts: ['troll.smock'],
+        dyes: { primary: 'second', secondary: 'main', accent: 'cloth.ochre' },
         wear: 0.4,
       },
+      LEG_WRAPS,
+      FOOT_WRAPS,
+      {
+        type: 'hat',
+        parts: ['troll.cap'],
+        dyes: { primary: 'main', secondary: 'second' },
+        wear: 0.4,
+      },
+    ],
+  },
+  {
+    id: 'iron',
+    name: 'Old iron',
+    peoples: ['troll'],
+    pieces: [
+      { type: 'hauberk', parts: ['troll.harness'], dyes: OLD_IRON, wear: 0.6 },
+      { type: 'chausses', parts: ['troll.greaves'], dyes: OLD_IRON, wear: 0.6 },
+      { type: 'mailBoots', parts: ['troll.sabatons'], dyes: OLD_IRON, wear: 0.6 },
+      { type: 'mailGloves', parts: ['troll.vambraces'], dyes: OLD_IRON, wear: 0.6 },
+      { type: 'helm', parts: ['troll.pot'], dyes: OLD_IRON, wear: 0.6 },
     ],
   },
 ];
@@ -208,6 +269,11 @@ const STEEL: Piece['dyes'] = {
   secondary: 'leather.umber',
   metal: 'metal.iron',
   accent: 'bone.antler',
+};
+const AXE: Piece = {
+  type: 'axe',
+  parts: ['axe.head.bearded', 'axe.haft.straight'],
+  dyes: { ...STEEL, secondary: 'wood.ash', accent: 'leather.umber' },
 };
 const SWORD: Piece = {
   type: 'sword',
@@ -230,17 +296,8 @@ export const STARTING_ARMS: readonly StartingArms[] = [
       },
     ],
   },
-  {
-    id: 'axe',
-    name: 'Axe',
-    pieces: [
-      {
-        type: 'axe',
-        parts: ['axe.head.bearded', 'axe.haft.straight'],
-        dyes: { ...STEEL, secondary: 'wood.ash', accent: 'leather.umber' },
-      },
-    ],
-  },
+  { id: 'axe', name: 'Axe', pieces: [AXE] },
+  { id: 'dual', name: 'Two axes', pieces: [AXE, { ...AXE, second: true }] },
   {
     id: 'staff',
     name: 'Staff',
@@ -308,10 +365,11 @@ function fits(p: Piece, people: Wearer | undefined, catalog?: PartCatalog): bool
   const slot = itemType(p.type)!.slot;
   return (
     slotFitsPeople(slot, people) &&
-    p.parts.every((id) => {
-      const part = catalog ? catalog.get(id) : ({ id } as Part);
-      return !!part && partFitsPeople(part, people);
-    })
+    p.parts.every(
+      (id) =>
+        (!catalog || !!catalog.get(id)) &&
+        (!people || partIdFitsPeople(id, p.type, people, catalog)),
+    )
   );
 }
 
@@ -319,7 +377,7 @@ function fits(p: Piece, people: Wearer | undefined, catalog?: PartCatalog): bool
 export function startingSets(people?: Wearer, catalog?: PartCatalog): readonly StartingSet[] {
   return STARTING_SETS.filter(
     (s) =>
-      (!s.peoples || !people || s.peoples.includes(people.id)) &&
+      (!people || (s.peoples?.includes(people.id) ?? !people.forbidden?.others)) &&
       s.pieces.some((p) => itemType(p.type)!.slot === 'chest' && fits(p, people, catalog)),
   );
 }
@@ -384,7 +442,8 @@ export function startingEquipment(
   const put = (from: readonly { id: string; pieces: readonly Piece[] }[], id: string) => {
     for (const p of from.find((x) => x.id === id)?.pieces ?? []) {
       if (!fits(p, people, catalog)) continue;
-      const on = equip(out, item(p, `${id}-${p.type}`, c), { people });
+      const key = `${id}-${p.type}${p.second ? '-second' : ''}`;
+      const on = equip(out, item(p, key, c), { people, ...(p.second ? { slot: 'offHand' } : {}) });
       if (on.ok) out = on.equipment;
     }
   };
@@ -418,7 +477,7 @@ export function fitEquipment(
     if (!i) continue;
     const ok =
       slotFitsPeople(slot, people) &&
-      i.parts.every((id) => partFitsPeople(catalog?.get(id) ?? ({ id } as Part), people));
+      i.parts.every((id) => partIdFitsPeople(id, i.type, people, catalog));
     if (ok) continue;
     removed.push(i);
     delete items[slot];

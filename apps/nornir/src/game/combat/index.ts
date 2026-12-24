@@ -4,6 +4,8 @@
  */
 export { Combat, Fighter } from './combat';
 export type { CombatOptions, FighterSpec, Side, SwingSpec, SwingState } from './combat';
+export { SHAPE_RULE, ShapeClock } from './shapeClock';
+export type { ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { refusalText } from './events';
 export type {
@@ -16,3 +18,13 @@ export type {
 } from './events';
 export { ABILITY_IDS, COMBAT } from './numbers';
 export type { AbilityId, AttackId, CombatNumbers } from './numbers';
+export { clawColors, CRITICAL_TRACE, STYLE_TRACES, traceOf } from './traces';
+export type {
+  ClawTrace,
+  EdgeTrace,
+  StyleTrace,
+  TraceBurst,
+  TraceColors,
+  TraceSign,
+  TraceWisp,
+} from './traces';

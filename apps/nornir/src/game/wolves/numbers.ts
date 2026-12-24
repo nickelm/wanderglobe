@@ -14,6 +14,8 @@
 const DEG = Math.PI / 180;
 
 export const WOLVES = {
+  /** The body against a varg's own: 1.9 m from nose to tail's tip, 0.96 m to the ears. */
+  size: 1,
   /** A wolf's health (D-708), and its health back each second out of combat (the player's 2%). */
   health: 70,
   regen: 0.02,
@@ -26,7 +28,7 @@ export const WOLVES = {
    */
   bite: {
     interval: 1.8,
-    damage: [9, 13] as const,
+    damage: [9, 13] as readonly [number, number],
     windup: 0.5,
     arc: 120 * DEG,
     reach: 1,
@@ -82,7 +84,7 @@ export const WOLVES = {
    * Resting: a sniffer keeps within `sniffRadius` m of the den; pauses last `pause` s; a wolf
    * back home from a leash, a give-up or a flight looks for the player again after `calm` s.
    */
-  rest: { sniffRadius: 6, pause: [2, 6] as const, arrive: 0.6, calm: 10 },
+  rest: { sniffRadius: 6, pause: [2, 6] as readonly [number, number], arrive: 0.6, calm: 10 },
   /** From a death until the wolf leaves the fight and the scene (s): it topples and fades. */
   gone: 3,
   /** The rules' fixed step (s). */
@@ -90,3 +92,53 @@ export const WOLVES = {
 };
 
 export type WolfNumbers = typeof WOLVES;
+
+/**
+ * The jättevarg's numbers (WP-2.161, P-054): the wolf made larger, one above a pack. A wolf's
+ * table with its own body, bite and pace; what it does not name is the varg's. 220 health; a
+ * bite every 2.4 s for 18 to 24 after a wind-up of 0.7 s, within 1.6 m between the bodies; a
+ * chase at 10 m/s, 1 m/s slower than a varg and 1 m/s faster than the player's run; a body 1.8
+ * times a varg's (3.4 m long, about 1.7 m to the ears) in a capsule of 0.7 by 1.5 m, with the
+ * step, the footprint and the wade of its longer legs. It stands farther from its target than a
+ * varg (`spread.gap`), so its head, not its chest, is at the target. Tuning values, to be
+ * checked in play.
+ */
+export const JATTEVARG: WolfNumbers = {
+  ...WOLVES,
+  size: 1.8,
+  health: 220,
+  radius: 0.7,
+  height: 1.5,
+  bite: {
+    interval: 2.4,
+    damage: [18, 24],
+    windup: 0.7,
+    arc: 120 * DEG,
+    reach: 1.6,
+  },
+  /** It howls for its pack, longer than a varg does. */
+  howl: 1.6,
+  speed: { ...WOLVES.speed, chase: 10 },
+  body: {
+    climb: 35 * DEG,
+    step: 0.45,
+    stepDown: 0.54,
+    probe: 1.08,
+    footprint: 0.7,
+    wade: 0.7,
+  },
+  spread: { ...WOLVES.spread, gap: 1 },
+};
+
+/**
+ * The leader's rules (WP-2.161): a pack's jättevarg holds back after its howl, circling
+ * `standoff` m from the pack's target (it walks there at `pace` m/s from farther than `near` m
+ * beyond), until a wolf of its pack falls, it is struck itself or `for` s have passed; when it
+ * falls, the pack's living wolves run from their target for `rout` s and then go home.
+ */
+export const LEADER = {
+  hold: { standoff: 7, for: 6, pace: 4, near: 3 },
+  rout: 6,
+};
+
+export type LeaderNumbers = typeof LEADER;

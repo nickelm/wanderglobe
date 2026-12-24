@@ -9,9 +9,11 @@
  */
 import { LOCOMOTION_TUNING } from '../../src/game/animation';
 import type { Rig } from '../../src/game/animation';
-import { mirrored, Puppet, readHands, valueAt } from './authoredPose';
+import { dualRecipes } from './authoredDual';
+import { at, mirrored, Puppet, readHands, valueAt } from './authoredPose';
 import type { Key, MadeClip, Recipe, Tracks } from './authoredPose';
 import type { V3 } from './vec';
+import { frenzyRecipes, PERSON_FRENZY } from './authoredFoes';
 import { redirect, turningFeet } from './authoredGait';
 import { emptyClip } from './clipsLib';
 import type { DenseClip, Library } from './clipsLib';
@@ -21,8 +23,6 @@ export const OFFHAND = { twoHanded: -0.2, staff: -0.4 } as const;
 
 /** How far the fingers of a hand at rest are closed, 0 to 1. */
 const SLACK = 0.18;
-
-export const at = (t: number, ...v: readonly (number | V3)[]): Key => [t, ...v.flat()] as Key;
 
 /** A pose of both arms on one haft, with the body under it. */
 export interface Stance {
@@ -83,6 +83,10 @@ export function swing(stance: Stance, offhand: number, moments: readonly Moment[
     footR: foot('footR'),
   };
 }
+
+/** A foot's own keys, where it is lifted between two moments of the rest: its way, and its heel up. */
+const strides = (keys: readonly (readonly [number, V3])[]) =>
+  keys.map(([t, v]) => at(t, v, 0, v[1] * 120));
 
 export interface Authored {
   clips: (DenseClip | MadeClip)[];
@@ -186,6 +190,27 @@ export function authorClips(lib: Library): Authored {
     impact: 0.6,
     tracks: swing(TWO, OFFHAND.twoHanded, [
       home(0),
+      // Before the face and round the left shoulder to behind it: straight over goes through the head.
+      {
+        t: 0.17,
+        hips: [0.03, -0.1, -0.01],
+        hipsTurn: [1, 4, 0],
+        chest: [12, 5, 2],
+        grip: [0.02, 1.13, 0.47],
+        haft: [0.1, 0.86, 0.48],
+        elbowR: [-0.7, -0.6, 0.1],
+        elbowL: [0.9, -0.6, -0.1],
+      },
+      {
+        t: 0.28,
+        hips: [0.045, -0.1, -0.025],
+        hipsTurn: [12, 4, 0],
+        chest: [28, 4, 3],
+        grip: [0.14, 1.18, 0.34],
+        haft: [0.7, 0.68, 0.1],
+        elbowR: [-0.45, -0.6, 0.55],
+        elbowL: [1, -0.4, -0.25],
+      },
       {
         t: 0.38,
         hips: [0.05, -0.1, -0.03],
@@ -205,7 +230,7 @@ export function authorClips(lib: Library): Authored {
         haft: [0.8, 0.4, -0.1],
         elbowR: [-0.7, -0.6, 0.3],
         elbowL: [1, -0.4, 0],
-        footL: [0, 0.03, 0.05],
+        footL: [0, 0.07, 0.05],
       },
       {
         t: 0.6,
@@ -251,7 +276,7 @@ export function authorClips(lib: Library): Authored {
         elbowL: [0.4, -0.8, 0.5],
         footL: [0, 0, 0.08],
       },
-      { t: 1.2, footL: [0, 0.03, 0.03] },
+      { t: 1.2, footL: [0, 0.045, 0.03] },
       home(1.35),
     ]),
   });
@@ -425,49 +450,59 @@ export function authorClips(lib: Library): Authored {
     seconds: 1.2,
     base: idle,
     impact: 0.5,
-    tracks: swing(STAFF, OFFHAND.staff, [
-      home(0),
-      {
-        t: 0.36,
-        hips: [-0.01, -0.1, -0.09],
-        hipsTurn: [-20, 2, 0],
-        chest: [-14, 4, 0],
-        grip: [-0.22, 1.15, 0.32],
-        haft: [-0.75, 0.35, 0.55],
-        elbowR: [-1, -0.5, -0.3],
-        elbowL: [0.9, -0.2, -0.8],
-      },
-      {
-        t: 0.5,
-        hips: [0.01, -0.15, 0.11],
-        hipsTurn: [4, 6, 0],
-        chest: [20, 10, 0],
-        grip: [0.06, 1.16, 0.6],
-        haft: [-0.34, 0.36, 0.87],
-        elbowR: [-1, -0.6, 0],
-        elbowL: [1, -0.4, -0.3],
-        footL: [0, 0, 0.16],
-      },
-      {
-        t: 0.62,
-        hips: [0.01, -0.15, 0.11],
-        hipsTurn: [4, 6, 0],
-        chest: [19, 10, 0],
-        grip: [0.06, 1.15, 0.58],
-        haft: [-0.34, 0.36, 0.87],
-        elbowR: [-1, -0.6, 0],
-        elbowL: [1, -0.4, -0.3],
-        footL: [0, 0, 0.16],
-      },
-      {
-        t: 0.86,
-        hips: [0, -0.1, 0],
-        grip: [-0.06, 1.18, 0.36],
-        haft: [-0.45, 0.6, 0.65],
-        footL: [0, 0.05, 0.07],
-      },
-      home(1.2),
-    ]),
+    tracks: {
+      ...swing(STAFF, OFFHAND.staff, [
+        home(0),
+        {
+          t: 0.36,
+          hips: [-0.01, -0.1, -0.09],
+          hipsTurn: [-20, 2, 0],
+          chest: [-14, 4, 0],
+          grip: [-0.22, 1.15, 0.32],
+          haft: [-0.75, 0.35, 0.55],
+          elbowR: [-1, -0.5, -0.3],
+          elbowL: [0.9, -0.2, -0.8],
+        },
+        {
+          t: 0.5,
+          hips: [0.01, -0.15, 0.11],
+          hipsTurn: [4, 6, 0],
+          chest: [20, 10, 0],
+          grip: [0.06, 1.16, 0.6],
+          haft: [-0.34, 0.36, 0.87],
+          elbowR: [-1, -0.6, 0],
+          elbowL: [1, -0.4, -0.3],
+        },
+        {
+          t: 0.62,
+          hips: [0.01, -0.15, 0.11],
+          hipsTurn: [4, 6, 0],
+          chest: [19, 10, 0],
+          grip: [0.06, 1.15, 0.58],
+          haft: [-0.34, 0.36, 0.87],
+          elbowR: [-1, -0.6, 0],
+          elbowL: [1, -0.4, -0.3],
+        },
+        {
+          t: 0.86,
+          hips: [0, -0.1, 0],
+          grip: [-0.06, 1.18, 0.36],
+          haft: [-0.45, 0.6, 0.65],
+        },
+        home(1.2),
+      ]),
+      // Off the ground well before the thrust and down with it: held low it is dragged.
+      footL: strides([
+        [0, [0, 0, 0]],
+        [0.28, [0, 0, 0]],
+        [0.4, [0, 0.075, 0.06]],
+        [0.45, [0, 0.07, 0.12]],
+        [0.5, [0, 0, 0.16]],
+        [0.66, [0, 0, 0.16]],
+        [0.86, [0, 0.06, 0.08]],
+        [1.06, [0, 0, 0]],
+      ]),
+    },
   });
   // The lower end swung up and forward, the left hand leading.
   make({
@@ -475,65 +510,73 @@ export function authorClips(lib: Library): Authored {
     seconds: 1.2,
     base: idle,
     impact: 0.52,
-    tracks: swing(STAFF, OFFHAND.staff, [
-      home(0),
-      {
-        t: 0.34,
-        hips: [0.02, -0.13, -0.05],
-        hipsTurn: [6, 6, 0],
-        chest: [16, 10, 2],
-        grip: [-0.16, 1.22, 0.46],
-        haft: [-0.42, 0.72, 0.55],
-        elbowR: [-1, -0.4, 0],
-        elbowL: [0.9, -0.2, -0.8],
-      },
-      {
-        t: 0.46,
-        hips: [0, -0.12, 0.05],
-        hipsTurn: [-10, 4, 0],
-        chest: [-6, 6, 0],
-        grip: [-0.2, 1.24, 0.36],
-        haft: [-0.3, 0.95, -0.1],
-        elbowR: [-1, -0.2, -0.3],
-        elbowL: [0.9, -0.6, 0],
-        footL: [0.01, 0.03, 0.08],
-      },
-      {
-        t: 0.52,
-        hips: [-0.01, -0.1, 0.08],
-        hipsTurn: [-24, 2, 0],
-        chest: [-24, 2, -2],
-        grip: [-0.22, 1.3, 0.24],
-        haft: [-0.24, 0.42, -0.86],
-        elbowR: [-1, 0, -0.5],
-        elbowL: [0.8, -0.7, 0.2],
-        footL: [0.02, 0, 0.13],
-      },
-      {
-        t: 0.62,
-        hips: [-0.01, -0.09, 0.08],
-        hipsTurn: [-30, 0, 0],
-        chest: [-32, -4, -3],
-        grip: [-0.22, 1.36, 0.2],
-        haft: [-0.24, 0.05, -0.95],
-        elbowR: [-1, 0.1, -0.5],
-        elbowL: [0.8, -0.8, 0.2],
-        footL: [0.02, 0, 0.13],
-      },
-      {
-        t: 0.8,
-        hips: [-0.01, -0.08, 0.06],
-        hipsTurn: [-27, 1, 0],
-        chest: [-26, -1, -2],
-        grip: [-0.22, 1.33, 0.24],
-        haft: [-0.3, 0.4, -0.8],
-        elbowR: [-1, 0, -0.5],
-        elbowL: [0.8, -0.8, 0.1],
-        footL: [0.02, 0, 0.13],
-      },
-      { t: 1.06, footL: [0.01, 0.04, 0.05] },
-      home(1.2),
-    ]),
+    tracks: {
+      ...swing(STAFF, OFFHAND.staff, [
+        home(0),
+        {
+          t: 0.34,
+          hips: [0.02, -0.13, -0.05],
+          hipsTurn: [6, 6, 0],
+          chest: [16, 10, 2],
+          grip: [-0.16, 1.22, 0.46],
+          haft: [-0.42, 0.72, 0.55],
+          elbowR: [-1, -0.4, 0],
+          elbowL: [0.9, -0.2, -0.8],
+        },
+        {
+          t: 0.46,
+          hips: [0, -0.12, 0.05],
+          hipsTurn: [-10, 4, 0],
+          chest: [-6, 6, 0],
+          grip: [-0.2, 1.24, 0.36],
+          haft: [-0.3, 0.95, -0.1],
+          elbowR: [-1, -0.2, -0.3],
+          elbowL: [0.9, -0.6, 0],
+        },
+        {
+          t: 0.52,
+          hips: [-0.01, -0.1, 0.08],
+          hipsTurn: [-24, 2, 0],
+          chest: [-24, 2, -2],
+          grip: [-0.22, 1.3, 0.24],
+          haft: [-0.24, 0.42, -0.86],
+          elbowR: [-1, 0, -0.5],
+          elbowL: [0.8, -0.7, 0.2],
+        },
+        {
+          t: 0.62,
+          hips: [-0.01, -0.09, 0.08],
+          hipsTurn: [-30, 0, 0],
+          chest: [-32, -4, -3],
+          grip: [-0.22, 1.36, 0.2],
+          haft: [-0.24, 0.05, -0.95],
+          elbowR: [-1, 0.1, -0.5],
+          elbowL: [0.8, -0.8, 0.2],
+        },
+        {
+          t: 0.8,
+          hips: [-0.01, -0.08, 0.06],
+          hipsTurn: [-27, 1, 0],
+          chest: [-26, -1, -2],
+          grip: [-0.22, 1.33, 0.24],
+          haft: [-0.3, 0.4, -0.8],
+          elbowR: [-1, 0, -0.5],
+          elbowL: [0.8, -0.8, 0.1],
+        },
+        home(1.06),
+        home(1.2),
+      ]),
+      footL: strides([
+        [0, [0, 0, 0]],
+        [0.28, [0, 0, 0]],
+        [0.38, [0.01, 0.05, 0.03]],
+        [0.45, [0.02, 0.045, 0.09]],
+        [0.52, [0.02, 0, 0.13]],
+        [0.86, [0.02, 0, 0.13]],
+        [1.02, [0.01, 0.06, 0.06]],
+        [1.18, [0, 0, 0]],
+      ]),
+    },
   });
   ready(
     'Staff_Block',
@@ -2084,7 +2127,12 @@ export function authorClips(lib: Library): Authored {
     tracks: { ...turningFeet(rig, idle, 1, whole), head: [at(0, 6, 2, 0)] },
   });
   steps.push(turning, mirroredGait(rig, turning, 'Turn_Right'));
-  return { clips: [...made, ...steps], puppet };
+  // --- A weapon in each hand -----------------------------------------------------------------
+  const dual = dualRecipes(idle, down, sway).map((r) => puppet.make(r));
+
+  // --- A foe's frenzy, last: whoever meets none does not load it ------------------------------
+  const frenzy = frenzyRecipes(idle, PERSON_FRENZY).map((r) => puppet.make(r));
+  return { clips: [...made, ...steps, ...dual, ...frenzy], puppet };
 }
 
 /** Mirrored, and half a stride on, so that the left foot comes down where it did. */

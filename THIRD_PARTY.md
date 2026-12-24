@@ -14,7 +14,7 @@ The assets that the game and the engine ship and that someone else made, or that
 - **Page.** https://quaternius.com/packs/universalanimationlibrary.html
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, read 2026-12-22 in the pack's own license file.
 - **Zip.** sha256 `cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724`
-- **Made of it.** 41 clips of the files in `characters/clips/`: resampled, thinned out and quantized. The canonical rest pose of both frames is this library's own, and the poses of some of our own clips start from it.
+- **Made of it.** 42 clips of the files in `characters/clips/`: resampled, thinned out and quantized. The canonical rest pose of both frames is this library's own, and the poses of some of our own clips start from it.
 
 ### `ual2`: Universal Animation Library 2
 
@@ -24,7 +24,7 @@ The assets that the game and the engine ship and that someone else made, or that
 - **Page.** https://quaternius.com/packs/universalanimationlibrary2.html
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, read 2026-12-22 in the pack's own license file.
 - **Zip.** sha256 `4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68`
-- **Made of it.** 14 clips of the same files, made the same way.
+- **Made of it.** 10 clips of the same files, made the same way; four of them are the draug's (`Draug_*`).
 
 ### `bodies`: Universal Base Characters
 
@@ -34,7 +34,7 @@ The assets that the game and the engine ship and that someone else made, or that
 - **Page.** https://quaternius.com/packs/universalbasecharacters.html
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/, read 2026-12-22 in the pack's own license file.
 - **Zip.** sha256 `fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40`
-- **Made of it.** The bodies, eyes, brows, hair and the beard among the files in `characters/skins/`: brought into one bind pose, the regular and the heavy build made one mesh with a morph target, the body cut into regions, two coarser levels added. The texture sets `body.masculine`, `body.feminine`, `hair.1`, `hair.2` and `eyes`, rebuilt from the painted textures as a dye mask and a surface map.
+- **Made of it.** The bodies, eyes, brows, hair and the beard among the files in `characters/skins/`: brought into one bind pose, the regular and the heavy build made one mesh with a morph target, the body cut into regions, two coarser levels added. The texture sets `body.masculine`, `body.feminine` and `head` (the eyes and the hair, made of `T_Eye_Brown`, `T_Hair_1` and `T_Hair_2`), rebuilt from the painted textures as a dye mask and a surface map.
 
 ### `outfits`: Modular Character Outfits - Fantasy
 
@@ -60,7 +60,7 @@ The assets that the game and the engine ship and that someone else made, or that
 
 ### Ultimate Animated Animals
 
-- **File.** `apps/nornir/assets/models/wolf.glb`
+- **File.** `apps/nornir/assets/models/wolf.0ec785de64.glbz`, packed by `apps/nornir/tools/models/wolf.preview.ts` from the pack's model in `apps/nornir/tools/models/source/wolf.glb`
 - **Author.** Quaternius (https://quaternius.com).
 - **Page.** https://quaternius.com/packs/ultimateanimatedanimals.html
 - **License.** CC0 1.0 Universal (Public Domain Dedication), https://creativecommons.org/publicdomain/zero/1.0/

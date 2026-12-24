@@ -18,6 +18,7 @@ import { defaultAppearance } from '../src/game/character/appearance';
 import { CHARACTER_TUNING } from '../src/game/character/controller';
 import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import { defaultPlayer } from '../src/game/character/player';
+import { startingArms } from '../src/game/items';
 import { ProvingGround, provingObstacles } from '../src/game/proving';
 import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
@@ -460,7 +461,8 @@ describe('quick changes', () => {
   it('come round again', () => {
     let c = defaultPlayer();
     const seen = new Set<string | undefined>();
-    for (let i = 0; i < 6; i++) {
+    // Every one there is to begin with, and none.
+    for (let i = 0; i <= startingArms().length; i++) {
       seen.add(c.equipment.items.mainHand?.type);
       c = changed(c, next(c, 'weapon'));
     }

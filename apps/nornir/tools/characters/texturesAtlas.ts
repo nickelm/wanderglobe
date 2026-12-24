@@ -6,8 +6,8 @@
 
 /** The size of every set (px). */
 export const SIZE = 1024;
-/** Rows of the edge texel repeated above and below each sheet (px), against bleeding in the mips. */
-const GUTTER = 8;
+/** Texels of the edge repeated round each sheet or cell (px), against bleeding in the mips. */
+export const GUTTER = 8;
 
 export interface AtlasRow {
   /** The sheet's name, without `_BaseColor.png`. */

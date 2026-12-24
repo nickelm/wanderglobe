@@ -4,8 +4,8 @@
  *
  * - **No save in a fight.** A save is refused while the player is in combat by the rules (damage
  *   dealt or taken within the combat window, `COMBAT.combatWindow`), while hostiles hunt it
- *   (wolves howling at it, chasing it or held below it), and once it has fallen; the refusal
- *   says why in words.
+ *   (wolves howling at it, chasing it or held below it, and the other foes the same, WP-2.161),
+ *   and once it has fallen; the refusal says why in words.
  * - **One slot per attempt.** An attempt runs from a start (the page opened fresh, a reset, the
  *   rise after a fall) to the player's fall, its failure. Every save of an attempt overwrites the
  *   attempt's one slot; the fall overwrites it once more, marked failed, so loading it cannot
@@ -40,24 +40,49 @@ export interface FightState {
   fallen: boolean;
   /** In combat by the rules: damage dealt or taken within the combat window. */
   inCombat: boolean;
-  /** Hostiles hunting the player: wolves howling at it, chasing it or held below it. */
+  /**
+   * Hostiles hunting the player: wolves howling at it, chasing it or held below it, and the
+   * other hunters' own count.
+   */
   hunted: number;
+  /** How many of them are not wolves; none when left out. */
+  others?: number;
 }
 
-/** The fight as the save rules see it, from the combat rules and the wolves (if any). */
-export function fightState(combat: Combat, player: string, wolves?: Wolves | null): FightState {
+/** Who else hunts besides the wolves: the foes' rules (`Foes.hunting`). */
+export interface Hunters {
+  /** How many of them hunt the fighter `player` now. */
+  hunting(player: string): number;
+}
+
+/**
+ * The fight as the save rules see it, from the combat rules, the wolves (if any) and the other
+ * hunters (if any).
+ */
+export function fightState(
+  combat: Combat,
+  player: string,
+  wolves?: Wolves | null,
+  others?: readonly Hunters[],
+): FightState {
   const p = combat.get(player);
   let hunted = 0;
   if (wolves)
     for (const w of wolves.all) if (!w.removed && w.fighting && w.pack.target === player) hunted++;
-  return { fallen: p.dead, inCombat: p.inCombat, hunted };
+  if (!others) return { fallen: p.dead, inCombat: p.inCombat, hunted };
+  let more = 0;
+  for (const o of others) more += o.hunting(player);
+  return { fallen: p.dead, inCombat: p.inCombat, hunted: hunted + more, others: more };
 }
 
 /** Why a save is refused now, in words; null when it may go ahead. */
 export function saveRefusal(f: FightState): string | null {
   if (f.fallen) return 'You have fallen: this attempt is over';
   if (f.inCombat) return 'You cannot save in a fight';
-  if (f.hunted > 0) return 'You cannot save while vargar hunt you';
+  if (f.hunted > 0)
+    return (f.others ?? 0) > 0
+      ? 'You cannot save while foes hunt you'
+      : 'You cannot save while vargar hunt you';
   return null;
 }
 

@@ -40,6 +40,7 @@ import {
 } from 'three/tsl';
 import { isOnWebGpuBackend, probeWebGpu, requestRendererDevice } from '@nickelm/wanderglobe/render';
 import { ClipSet, createDrive } from '../../../game/animation';
+import type { FigureShape } from '../../../game/character/shapes';
 import type { CharacterAssets } from '../assets';
 import { CharacterFigure } from '../figure';
 import { sceneSurface } from '../material';
@@ -97,8 +98,12 @@ export interface Place {
 export interface ShowOptions {
   members: readonly Member[];
   program(m: Member): Program;
+  /** The shapes they are in, one after the other along the row; nobody is in one by default. */
+  shapes?: readonly (FigureShape | null)[];
   /** A ground's id in place of the program's. */
   ground?: string | null;
+  /** Whose clips they play (`FigureOptions.moves`). */
+  moves?: string | undefined;
   /** The clip's file entries, for one that is played by itself. */
   assetsFor(raw: string): CharacterAssets;
 }
@@ -263,13 +268,20 @@ export class GalleryStage {
     this.assets = assets;
     this.surface ??= sceneSurface(assets, this.sun, this.renderer);
     const next: Someone[] = o.members.map((member, i) => {
+      const shape = o.shapes?.[i % o.shapes.length] ?? null;
       const program = o.program(member);
       const figure = new CharacterFigure(
         program.raw ? o.assetsFor(program.raw) : assets,
         this.surface!,
-        { appearance: member.appearance, equipment: member.equipment, stagger: i },
+        {
+          appearance: member.appearance,
+          equipment: member.equipment,
+          stagger: i,
+          shape,
+          ...(o.moves === undefined ? {} : { moves: o.moves }),
+        },
       );
-      const body = playerBody(member.appearance);
+      const body = playerBody(member.appearance, shape);
       const performer = new Performer(figure, body);
       return {
         member,

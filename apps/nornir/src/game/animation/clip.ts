@@ -18,9 +18,19 @@ import type { BoneRole, Rig, Side } from './rig';
 /** The frame rate clips are resampled at (1/s). */
 export const CLIP_FPS = 30;
 
+/** Which hand's weapon a blow is struck with. */
+export type Striking = 'right' | 'left' | 'both';
+
 export interface ClipMarkers {
   /** When a blow lands (s). */
   impact?: number;
+  /** Which hand strikes, the right one where left out; of both the right lands on `impact`. */
+  strikes?: Striking;
+  /**
+   * When the left hand does it, where it does not with the right (s): its weapon lands after the
+   * right one's, or is drawn or put away at a time of its own.
+   */
+  second?: number;
   /** When an arrow, a spell or a drawn weapon leaves (s). */
   release?: number;
   /** When a hand takes the next arrow out of the quiver, and when it lies on the string (s). */
@@ -170,7 +180,7 @@ export function buildClip(rig: Rig, source: ClipSource, options: BuildClipOption
     ...(source.haft ? { haft: true } : {}),
   };
   const made =
-    options.from && options.from !== rig ? refitClip(raw, options.from, rig, source.haft) : raw;
+    options.from && options.from !== rig ? refitClip(raw, options.from, rig, source) : raw;
   const placed = options.inPlace === false ? made : makeInPlace(made, rig);
   const walked = detectFootfalls(placed, rig);
   if (source.speed) return { ...walked, speed: { ...made.speed } };

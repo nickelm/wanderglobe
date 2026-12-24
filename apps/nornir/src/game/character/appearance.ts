@@ -499,7 +499,10 @@ export function statureOf(p: BoneProportions, base: BodyMeasures = REFERENCE_MEA
  * The capsule the body moves as (m). The host sets the controller's `bodyHeight` to the height,
  * which is the stature: a stooped people keeps the room to straighten up.
  */
-export function bodyCapsule(a: Appearance, people: People): { radius: number; height: number } {
+export function bodyCapsule(
+  a: Pick<Appearance, 'height'>,
+  people: People,
+): { radius: number; height: number } {
   return {
     radius: (people.capsule.radius * a.height) / people.capsule.height,
     height: a.height,

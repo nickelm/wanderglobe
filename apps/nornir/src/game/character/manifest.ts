@@ -24,15 +24,23 @@
  * G and B place the texel among the four dye channels as corners of a square: primary (0, 0),
  * secondary (1, 0), metal (0, 1), accent (1, 1). Between the corners the dyes mix by the weights
  * accent min(G, B), secondary max(G − B, 0), metal max(B − G, 0), primary 1 − max(G, B), so the
- * way from primary to accent (a blush on skin) crosses no other dye.
+ * way from primary to accent (a blush on skin) crosses no other dye. A mask may have an alpha, which
+ * cuts a tuft of fur out of its card: 1 where there is something, `CUT` where there is nothing, and
+ * a texel's share between them. It never goes lower, since a browser's canvas keeps no color there.
  * `surface`: R and G the tangent-space normal's x and y (0.5 is flat, +y up as glTF has it),
  * B the ambient occlusion.
+ * The set `head` is an atlas of what the packs paint on three images, the eye's and two sheets of
+ * hair, so that eyes, brows, hair and beard take one layer (`tools/characters/texturesHead.ts` has
+ * the cells). Its `colors` are the eye's; the hair's are in `partColors`, by the file of each style.
  */
 import type { Part, DyeChannel } from '../items';
 import type { ClipTable, RigData } from '../animation';
 import type { BodyFrame } from './peoples';
 
 export const MANIFEST_VERSION = 2;
+
+/** A mask's alpha where there is nothing. */
+export const CUT = 0.25;
 
 /** Where a mesh, a clip or a texture came from: a pack of THIRD_PARTY.md, or our own work. */
 export interface AssetSource {
@@ -122,9 +130,12 @@ export interface ClipRecord {
   source: AssetSource;
 }
 
-/** What one people plays in the place of `clipTable`'s: its body is too far from a person's. */
+/**
+ * What one people plays in the place of `clipTable`'s, its body being too far from a person's; or
+ * one kind of foe of any people, which goes its own way.
+ */
 export interface PeopleClips {
-  /** Made on the people's own body, on the rig of its frame. */
+  /** A people's are made on its own body, on the rig of its frame. */
   clips: readonly ClipRecord[];
   table: ClipTable;
 }
@@ -153,7 +164,7 @@ export interface CharacterManifest {
   rigid: readonly RigidMesh[];
   clips: readonly ClipRecord[];
   clipTable: ClipTable;
-  /** By a people's id. */
+  /** By a people's id, or a foe's: `draug`. */
   peopleClips: Readonly<Record<string, PeopleClips>>;
   /** The item catalog's parts (`partCatalog`). */
   parts: readonly Part[];

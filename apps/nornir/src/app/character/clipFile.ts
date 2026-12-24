@@ -45,7 +45,15 @@ export function readClips(glb: Glb, records: readonly ClipRecord[]): ClipFile {
         values: glb.read(s.output),
       };
     });
-    return [{ name: a.name, loop: fact.loop, speed: fact.speed, haft: fact.haft, tracks }];
+    return [
+      {
+        name: a.name,
+        loop: fact.loop,
+        speed: fact.speed,
+        haft: fact.haft,
+        tracks,
+      },
+    ];
   });
   return { rig, sources };
 }

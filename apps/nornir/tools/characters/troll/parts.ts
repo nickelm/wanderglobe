@@ -11,8 +11,10 @@ import { triangleCount } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
 import type { Images } from './bake';
 import { writeWebp } from '../texturesBake';
+import { HEAD_SET } from '../texturesHead';
 import { trollSet } from './make';
 import { restand, standOf } from './stand';
+import { TROLL_WEAR } from './wardrobe';
 
 const FOLDER = 'apps/nornir/tools/characters/troll';
 
@@ -38,13 +40,15 @@ const FILES: Record<string, string> = {
   'troll.kilt': 'kilt.ts',
   'troll.vest': 'vest.ts',
   'troll.hair': 'hair.ts',
+  'troll.tufts': 'hair.ts',
   'troll.beard': 'hair.ts',
   'troll.garden': 'garden.ts',
   'troll.tusks': 'tusks.ts',
 };
 
-/** Its vest as a part of the item catalog. */
-export const TROLL_VEST: Omit<Part, 'channels'> = {
+type GearPart = Omit<Part, 'channels'>;
+
+const VEST: GearPart = {
   id: 'troll.vest',
   slot: 'base',
   types: ['jerkin'],
@@ -52,6 +56,9 @@ export const TROLL_VEST: Omit<Part, 'channels'> = {
   covers: [],
   peoples: ['troll'],
 };
+
+/** What it may wear, as parts of the item catalog. */
+export const TROLL_GEAR: readonly GearPart[] = [VEST, ...TROLL_WEAR.map((w) => w.part)];
 
 export interface Troll {
   images: Images;
@@ -83,13 +90,46 @@ export async function makeTroll(
     frame,
     kind: p.part === 'troll.vest' ? 'gear' : 'extra',
     part: p.part,
-    texture: p.part === 'troll.eyes' ? 'eyes' : 'troll',
+    texture: p.part === 'troll.eyes' ? HEAD_SET : 'troll',
     build: false,
     triangles: meshes[i].levels.map(triangleCount),
     doubleSided: p.doubleSided,
     source: FILES[p.part] ? { pack: 'nornir', file: `${FOLDER}/${FILES[p.part]}` } : eyesSource,
   }));
-  return { images, meshes, records };
+  const wear = await makeTrollWear(rig);
+  return {
+    images,
+    meshes: [...meshes, ...wear.meshes],
+    records: [...records, ...wear.records],
+  };
+}
+
+/** What it wears but its vest, or some of it. */
+export async function makeTrollWear(
+  rig: Rig,
+  only?: readonly string[],
+): Promise<Pick<Troll, 'meshes' | 'records'>> {
+  const stand = standOf(rig, peopleById('troll')!);
+  const meshes: NamedMesh[] = [];
+  const records: SkinnedRecord[] = [];
+  for (const { part, make } of TROLL_WEAR) {
+    if (only && !only.includes(part.id)) continue;
+    const id = `${part.id}.${TROLL_FRAME}`;
+    const levels = (await make(stand)).map((m) => restand(m, stand, null));
+    meshes.push({ id, levels });
+    records.push({
+      id,
+      frame: TROLL_FRAME,
+      kind: 'gear',
+      part: part.id,
+      texture: 'nornir',
+      build: false,
+      triangles: levels.map(triangleCount),
+      doubleSided: false,
+      source: { pack: 'nornir', file: `${FOLDER}/wardrobe.ts` },
+    });
+  }
+  return { meshes, records };
 }
 
 /** Writes its two images under a folder; gives their bytes. */

@@ -27,7 +27,7 @@ The named gods (Odin, Thor, Freya) do not appear. Named figures from the Eddas w
 
 - **Dvärgar and vättar** overlap in Swedish: both live under the ground. Dvärgar are the smiths and makers inside the mountain, as in the Eddas. Vättar are the small households under farm and field, as in folklore.
 - **Alver** are the Eddas' alver, close to the gods. The mist fairies of later folklore are _älvor_, another being. Dark elves are left out; only Snorri has them, and they may be dvärgar under another name.
-- **Trolls** are a people, so no monster is called a troll. What another game would call a hostile troll is here a giant: _jätte_ in general, _turs_ for the hostile kin, _rese_ for the mountain's. Giants are larger and rarer than trolls.
+- **Trolls** are a people, so no monster is called a troll. What another game would call a hostile troll is here a giant: _jätte_ in general, _turs_ for the hostile kin, _rese_ for the mountain's. Giants are larger and rarer than trolls. A troll may still be a foe, as a människa may: one of a people who robs on the roads is a _rövare_, a role and no kind of monster (Niklas, 2026-12-24: "there should also be hostile trolls (and humans too, of course)"; D-1013). So may a dvärg, an alv or a vätte: every people has its wild and evil members and tribes, and no people is hostile by birth (D-1013, D-1015).
 
 ### 3. The monsters
 
@@ -35,7 +35,7 @@ The named gods (Odin, Thor, Freya) do not appear. Named figures from the Eddas w
 | -------------------------- | ------------------------------------------------------------------------------- | ---------------------------- | ---------------- | ----------------------------------------- |
 | varg, vargar               | Wolf; built                                                                     | Open country, forest         | ordinary         | animal                                    |
 | bjära, bjäror              | A hare or ball of yarn made by magic to steal milk; falls into yarn             | Farmland round villages      | ordinary, first  | folklore                                  |
-| bärsärk, bärsärkar         | Raging human fighter that bites its shield                                      | Roads, camps, border forts   | ordinary, elite  | sagas                                     |
+| bärsärk, bärsärkar         | Raging fighter of any people with two weapons who takes a bear's shape (P-056)  | Roads, camps, border forts   | ordinary, elite  | sagas                                     |
 | jättevarg, jättevargar     | Monster wolf of the great wolf's kin                                            | Dark forest, tundra          | elite            | Eddas; the word is ours                   |
 | lyktgubbe, lyktgubbar      | A light over wet ground that leads walkers astray                               | Bog, fen, at night           | ambient, swarm   | folklore                                  |
 | bäckahäst, bäckahästar     | A fine horse whose back grows longer as riders climb up; steel stops it         | Brook, ford, lake shore      | ordinary, elite  | folklore                                  |

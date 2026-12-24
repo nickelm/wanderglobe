@@ -52,12 +52,20 @@ export function checkClothes(
   assets: CharacterAssets,
   library: MeshLibrary,
   outfits: readonly Outfit[],
-  { most = 2, every = 0.6, share = 1, level = 0 } = {},
+  {
+    most = 2,
+    every = 0.6,
+    share = 1,
+    level = 0,
+    /** Which of them are looked at: each keeps the poses it has among all of them. */
+    only = (_o: Outfit): boolean => true,
+  } = {},
 ): ClothesCheck {
   const t0 = performance.now();
   const spots = new Map<string, HotSpot>();
   let poses = 0;
-  const rows = outfits.map((o, i): OutfitClip => {
+  const rows = outfits.flatMap((o, i): OutfitClip[] => {
+    if (!only(o)) return [];
     const all = posesOf(assets, o, most, every);
     // A share of the poses, others for each outfit.
     const some =
@@ -77,12 +85,14 @@ export function checkClothes(
     }
     let worst = 0;
     r.byPose.forEach((v, k) => (worst = v > r.byPose[worst] ? k : worst));
-    return {
-      key: o.key,
-      mean: r.byPose.reduce((s, v) => s + v, 0) / Math.max(1, some.length),
-      worst: r.byPose[worst] ?? 0,
-      clip: some[worst] ? `${some[worst].clip} at ${some[worst].time.toFixed(2)} s` : '',
-    };
+    return [
+      {
+        key: o.key,
+        mean: r.byPose.reduce((s, v) => s + v, 0) / Math.max(1, some.length),
+        worst: r.byPose[worst] ?? 0,
+        clip: some[worst] ? `${some[worst].clip} at ${some[worst].time.toFixed(2)} s` : '',
+      },
+    ];
   });
   return {
     outfits: rows,

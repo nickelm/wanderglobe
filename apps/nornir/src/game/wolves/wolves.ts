@@ -27,6 +27,16 @@
  *   stand there with full health, resting again; they look for the player again after 10 s.
  * - **Death.** The combat rules' death: the wolf stops, and after 3 s (its topple and fade, the
  *   view's) it leaves the fight (`Combat.remove`), which clears it as anyone's target (D-835).
+ * - **The jättevarg** (WP-2.161, P-054). A pack may have a leader above its two to four wolves:
+ *   the wolf made larger, with numbers of its own (`JATTEVARG`), sitting at the den. While it
+ *   rests, whichever wolf sees the player, the leader howls for the pack (1.6 s) and every
+ *   resting wolf of the pack runs at once, however far off. After its howl it holds back,
+ *   circling 7 m from the target, until a wolf of its pack falls, it is struck itself, no other
+ *   wolf fights or 6 s have passed; then it chases and bites as a wolf does, by its own numbers.
+ *   It never flees. When it falls the pack is routed: its living wolves run from their target
+ *   for 6 s and then go home. Every wolf reads its own numbers (`Wolf.n`); the pack's (aggro,
+ *   size, leash, the give-up) stay the wolves'. The leader draws from its own fork of the pack's
+ *   stream, so a pack's wolves decide the same with a leader as without.
  *
  * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
  * 1/60 s, and hands them the combat events it drains (`observe`); it reads each wolf's pose
@@ -40,11 +50,11 @@ import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
 import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
-import { WOLVES } from './numbers';
-import type { WolfNumbers } from './numbers';
+import { JATTEVARG, LEADER, WOLVES } from './numbers';
+import type { LeaderNumbers, WolfNumbers } from './numbers';
 
-/** What a wolf is doing. */
-export type WolfState = 'rest' | 'howl' | 'chase' | 'held' | 'flee' | 'return' | 'dead';
+/** What a wolf is doing; `hold` is a leader holding back while its pack fights. */
+export type WolfState = 'rest' | 'howl' | 'chase' | 'held' | 'hold' | 'flee' | 'return' | 'dead';
 /** What a resting wolf does: sits, sniffs about the den, or roams within its range. */
 export type RestActivity = 'sit' | 'sniff' | 'roam';
 
@@ -53,6 +63,8 @@ export type WolfEvent =
   | { type: 'spawn'; time: number; id: string; pack: number }
   | { type: 'state'; time: number; id: string; state: WolfState; from: WolfState }
   | { type: 'howl'; time: number; id: string; target: string }
+  /** The pack's leader `id` fell and its living wolves run. */
+  | { type: 'rout'; time: number; id: string; pack: number }
   | { type: 'gone'; time: number; id: string };
 
 export interface WolvesOptions {
@@ -65,6 +77,9 @@ export interface WolvesOptions {
   /** The attempt the decisions are forked for (D-710). */
   attempt: number;
   numbers?: WolfNumbers;
+  /** A leader's own numbers (the jättevarg's) and the rules of leading. */
+  leaderNumbers?: WolfNumbers;
+  leading?: LeaderNumbers;
   /** What stands on the ground: an `ObstacleField` keeps its records round every wolf. */
   obstacles?: WolfObstacles | null;
 }
@@ -86,17 +101,22 @@ export class WolfPack {
   slotBase = 0;
   /** Seconds some wolf of the pack has been held in this chase. */
   heldTotal = 0;
+  /** The pack's leader (a jättevarg), the last of `wolves`, if it was spawned with one. */
+  leader: Wolf | null = null;
+  /** How many of its wolves, the leader apart, have fallen in this fight. */
+  fallen = 0;
 
   constructor(
     /** 0, 1, 2, … in the order spawned. */
     readonly id: number,
     /** The den (unit direction). */
     readonly home: Vec3d,
+    /** How many wolves it was spawned with, the leader apart. */
     readonly size: number,
     readonly rolls: Rng,
   ) {}
 
-  /** Whether any of its wolves is fighting (howling, chasing or held). */
+  /** Whether any of its wolves is fighting (howling, chasing, held or holding back). */
   get fighting(): boolean {
     return this.wolves.some((w) => w.fighting);
   }
@@ -129,6 +149,8 @@ export class Wolf {
   retryAt = 0;
   // Flee.
   fleeSince = 0;
+  /** Its leader fell: it runs from the pack's target and then goes home. */
+  routed = false;
   /** When it next looks for a player (s). */
   lookAt = 0;
 
@@ -140,26 +162,35 @@ export class Wolf {
     ground: CharacterGround,
     radius: number,
     tuning: CharacterTuning,
-    wade: number,
+    /** Its own numbers: the wolves', or a leader's. */
+    readonly n: WolfNumbers,
     readonly rolls: Rng,
+    /** The pack's leader, a jättevarg. */
+    readonly leader = false,
   ) {
     this.controller = new CharacterController(radius, ground);
     this.controller.tuning = tuning;
     // No swimming (D-708): no column whose water stands deeper than a wade over its floor.
+    const wade = n.body.wade;
     this.controller.gate = (to, floor) => {
       const level = ground.waterLevel?.(to) ?? null;
       return level === null || level - floor <= wade;
     };
-    this.activity = index === 0 ? 'sit' : index === 1 ? 'sniff' : 'roam';
+    this.activity = leader || index === 0 ? 'sit' : index === 1 ? 'sniff' : 'roam';
   }
 
   get alive(): boolean {
     return this.state !== 'dead';
   }
 
-  /** Howling, chasing or held. */
+  /** Howling, chasing, held, or a leader holding back. */
   get fighting(): boolean {
-    return this.state === 'howl' || this.state === 'chase' || this.state === 'held';
+    return (
+      this.state === 'howl' ||
+      this.state === 'chase' ||
+      this.state === 'held' ||
+      this.state === 'hold'
+    );
   }
 
   /** Horizontal speed (m/s) and distance run (m), for the gait. */
@@ -187,7 +218,11 @@ function frameAt(p: Readonly<Vec3d>): void {
 }
 
 export class Wolves {
+  /** The wolves' numbers, and the pack's. */
   readonly n: WolfNumbers;
+  /** A leader's numbers, and the rules of leading. */
+  readonly leaderNumbers: WolfNumbers;
+  readonly leading: LeaderNumbers;
   readonly combat: Combat;
   readonly packs: WolfPack[] = [];
   /** After sunset the wolves see the player from farther off (D-708). */
@@ -203,26 +238,36 @@ export class Wolves {
   private readonly obstacles: WolfObstacles | null;
   private readonly radius: number;
   private readonly rolls: Rng;
-  private readonly tuning: CharacterTuning;
+  private readonly tunings = new Map<WolfNumbers, CharacterTuning>();
   private acc = 0;
   private packCount = 0;
   private events: WolfEvent[] = [];
+  /** What was spawned since the last clear, for the reset: a pack that fell whole too. */
+  private placed: { home: Vec3d; size: number; leader: boolean }[] = [];
 
   constructor(opts: WolvesOptions) {
     this.n = opts.numbers ?? WOLVES;
+    this.leaderNumbers = opts.leaderNumbers ?? JATTEVARG;
+    this.leading = opts.leading ?? LEADER;
     this.combat = opts.combat;
     this.ground = opts.ground;
     this.obstacles = opts.obstacles ?? null;
     this.radius = opts.radius;
     this.rolls = rng(opts.seed, 'nornir-wolves').fork(String(opts.attempt));
-    const b = this.n.body;
-    this.tuning = {
+  }
+
+  /** The body's tuning for a table of numbers, made once for each. */
+  private tuningOf(n: WolfNumbers): CharacterTuning {
+    let t = this.tunings.get(n);
+    if (t) return t;
+    const b = n.body;
+    t = {
       ...CHARACTER_TUNING,
-      walk: this.n.speed.sniff,
-      run: this.n.speed.chase,
+      walk: n.speed.sniff,
+      run: n.speed.chase,
       backpedal: 1,
-      accel: this.n.accel,
-      turnRate: this.n.turnRate,
+      accel: n.accel,
+      turnRate: n.turnRate,
       maxSlope: Math.tan(b.climb),
       slopeProbe: b.probe,
       maxStand: Infinity,
@@ -230,13 +275,15 @@ export class Wolves {
       stepHeight: b.step,
       stepDown: b.stepDown,
       jumpHeight: 0,
-      bodyHeight: this.n.height,
-      radius: this.n.radius,
+      bodyHeight: n.height,
+      radius: n.radius,
       // The player's own rules of WP-2.122: a wolf runs uphill as fast, and never swims (the gate).
       uphillMin: 1,
       swimDepth: Infinity,
       deflect: false,
     };
+    this.tunings.set(n, t);
+    return t;
   }
 
   /** Every wolf of every pack, the fading dead included. */
@@ -258,18 +305,21 @@ export class Wolves {
 
   /**
    * A pack of `count` wolves (two to four) resting round the den at `home` (a unit direction),
-   * as fighters of the combat rules, ids `wolf-<pack>-<n>`.
+   * as fighters of the combat rules, ids `wolf-<pack>-<n>`; with `leader`, a jättevarg above
+   * them, sitting at the den, the last of the pack's wolves, id `wolf-<pack>-lead`.
    */
-  spawn(home: Readonly<Vec3d>, count: number): WolfPack {
-    const n = this.n;
-    const size = Math.max(n.pack.min, Math.min(n.pack.max, Math.round(count)));
+  spawn(home: Readonly<Vec3d>, count: number, opts: { leader?: boolean } = {}): WolfPack {
+    const size = Math.max(this.n.pack.min, Math.min(this.n.pack.max, Math.round(count)));
     const id = this.packCount++;
     const pack = new WolfPack(id, home.clone().normalize(), size, this.rolls.fork(String(id)));
-    for (let i = 0; i < size; i++) {
-      const wid = `wolf-${id}-${i}`;
+    for (let i = 0; i < size + (opts.leader ? 1 : 0); i++) {
+      // The leader comes after the wolves and draws from its own fork, so theirs are as before.
+      const lead = i === size;
+      const n = lead ? this.leaderNumbers : this.n;
+      const wid = lead ? `wolf-${id}-lead` : `wolf-${id}-${i}`;
       const spec: FighterSpec = {
         id: wid,
-        name: 'Varg',
+        name: lead ? 'Jättevarg' : 'Varg',
         side: 'hostile',
         health: n.health,
         radius: n.radius,
@@ -278,7 +328,7 @@ export class Wolves {
         swing: { ...n.bite, damage: n.bite.damage },
       };
       const fighter = this.combat.add(spec);
-      const r = pack.rolls.fork(String(i));
+      const r = pack.rolls.fork(lead ? 'leader' : String(i));
       const w = new Wolf(
         wid,
         pack,
@@ -286,13 +336,14 @@ export class Wolves {
         fighter,
         this.ground,
         this.radius,
-        this.tuning,
-        n.body.wade,
+        this.tuningOf(n),
+        n,
         r,
+        lead,
       );
-      // Round the den: a ring, jittered.
-      const a = (2 * Math.PI * i) / size + r.range(-0.4, 0.4);
-      const dist = 2.5 + r.range(0, 1.5);
+      // Round the den: a ring, jittered; the leader at the den itself.
+      const a = lead ? 0 : (2 * Math.PI * i) / size + r.range(-0.4, 0.4);
+      const dist = lead ? 0 : 2.5 + r.range(0, 1.5);
       const dir = this.offset(pack.home, Math.sin(a) * dist, Math.cos(a) * dist, new Vec3d());
       w.controller.obstacles = this.obstacles;
       this.obstacles?.follow?.(w.controller.body);
@@ -300,13 +351,15 @@ export class Wolves {
       w.controller.body.settle();
       w.since = this.time;
       w.pauseUntil = this.time + r.range(n.rest.pause[0], n.rest.pause[1]);
-      w.lookAt = this.time + (i * n.aggro.every) / size;
+      w.lookAt = this.time + (i * this.n.aggro.every) / size;
       this.keep(w);
       this.pose(w);
       pack.wolves.push(w);
+      if (lead) pack.leader = w;
       this.emit({ type: 'spawn', time: this.time, id: wid, pack: id });
     }
     this.packs.push(pack);
+    this.placed.push({ home: pack.home.clone(), size, leader: opts.leader ?? false });
     return pack;
   }
 
@@ -314,13 +367,22 @@ export class Wolves {
   clear(): void {
     for (const p of this.packs) for (const w of p.wolves) this.removeWolf(w);
     this.packs.length = 0;
+    this.placed = [];
   }
 
-  /** Every pack again at its den, resting at full strength (the page's reset). */
+  /** Whether a jättevarg's pack was spawned since the last clear, fallen by now or not. */
+  get led(): boolean {
+    return this.placed.some((p) => p.leader);
+  }
+
+  /**
+   * Every pack spawned since the last clear again at its den, resting at full strength, those
+   * that fell to the last wolf too (the page's reset).
+   */
   reset(): void {
-    const dens = this.packs.map((p) => ({ home: p.home.clone(), size: p.size }));
+    const { placed } = this;
     this.clear();
-    for (const den of dens) this.spawn(den.home, den.size);
+    for (const den of placed) this.spawn(den.home, den.size, { leader: den.leader });
   }
 
   /** No resting wolf looks for the player for `seconds` from now (the quiet after a load). */
@@ -333,14 +395,19 @@ export class Wolves {
     return Math.max(0, this.quietUntil - this.time);
   }
 
-  /** Reads the combat events the host drained: a resting wolf struck by a player turns on it. */
+  /**
+   * Reads the combat events the host drained: a resting wolf struck by a player turns on it, and
+   * a leader struck while it holds back holds back no longer.
+   */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
       if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
       const w = this.find(e.target);
-      if (!w || w.state !== 'rest') continue;
+      if (!w || (w.state !== 'rest' && w.state !== 'hold')) continue;
       const by = this.combat.fighters.get(e.id);
-      if (by && by.spec.side === 'player' && !by.dead) this.engage(w, by.id);
+      if (!by || by.spec.side !== 'player' || by.dead) continue;
+      if (w.state === 'rest') this.engage(w, by.id);
+      else this.startChase(w);
     }
   }
 
@@ -374,6 +441,8 @@ export class Wolves {
         if (w.state !== 'dead' && w.fighter.dead) {
           this.setState(w, 'dead');
           w.diedAt = now;
+          if (w.leader) this.rout(pack, w);
+          else pack.fallen++;
         }
         switch (w.state) {
           case 'rest':
@@ -389,6 +458,9 @@ export class Wolves {
             held = true;
             this.held(w, dt);
             break;
+          case 'hold':
+            this.hold(w, dt);
+            break;
           case 'flee':
             this.flee(w, dt);
             break;
@@ -397,7 +469,7 @@ export class Wolves {
             break;
           case 'dead':
             this.drive(w, 0, 0, 0, dt);
-            if (now - w.diedAt >= this.n.gone) this.removeWolf(w);
+            if (now - w.diedAt >= w.n.gone) this.removeWolf(w);
             break;
         }
         if (!w.removed) this.pose(w);
@@ -423,11 +495,11 @@ export class Wolves {
   }
 
   private rest(w: Wolf, dt: number): void {
-    const n = this.n;
+    const n = w.n;
     const now = this.time;
     // Look for a player now and then, unless the quiet after a load holds.
     if (now >= w.lookAt && now >= this.quietUntil) {
-      w.lookAt = now + n.aggro.every;
+      w.lookAt = now + this.n.aggro.every;
       const seen = this.spot(w);
       if (seen) {
         this.engage(w, seen);
@@ -439,7 +511,7 @@ export class Wolves {
       return;
     }
     if (!w.hasGoal) {
-      const range = w.activity === 'sniff' ? n.rest.sniffRadius : n.pack.home;
+      const range = w.activity === 'sniff' ? n.rest.sniffRadius : this.n.pack.home;
       const a = w.rolls.range(0, 2 * Math.PI);
       const r = range * Math.sqrt(w.rolls.nextFloat());
       this.offset(w.pack.home, Math.sin(a) * r, Math.cos(a) * r, w.goal);
@@ -461,15 +533,20 @@ export class Wolves {
     const t = this.targetOf(w);
     if (t) this.face(w, t);
     this.drive(w, 0, 0, 0, this.n.step);
-    if (this.time - w.since >= this.n.howl) this.startChase(w);
+    if (this.time - w.since < w.n.howl) return;
+    // A leader has howled for its pack: it holds back while the pack fights.
+    if (w.leader && this.holdsBack(w, 0)) {
+      w.pauseUntil = 0;
+      this.setState(w, 'hold');
+    } else this.startChase(w);
   }
 
   private chase(w: Wolf, dt: number): void {
-    const n = this.n;
+    const n = w.n;
     const now = this.time;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
-    if (w.fighter.health <= n.flee.below * w.fighter.spec.health) return this.startFlee(w);
+    if (this.flees(w)) return this.startFlee(w);
     const { e, nn, dist } = this.toward(w, t.feet);
     const reach = this.combat.distance(w.fighter, t) <= n.bite.reach;
     if (reach || dist < w.bestDist - n.held.progress) {
@@ -521,16 +598,53 @@ export class Wolves {
   }
 
   private held(w: Wolf, dt: number): void {
-    const n = this.n;
+    const n = w.n;
     const now = this.time;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
-    if (w.fighter.health <= n.flee.below * w.fighter.spec.health) return this.startFlee(w);
+    if (this.flees(w)) return this.startFlee(w);
     d.copy(t.feet).sub(w.heldAnchor);
     if (now >= w.retryAt || d.length() > n.held.moved) {
       this.startChase(w);
       return;
     }
+    this.circle(w, t, n.held.standoff, dt);
+  }
+
+  /**
+   * A leader holding back (WP-2.161): toward its pack's target at a walk, then round it at the
+   * standoff, until a wolf of the pack has fallen, no other wolf fights or the time is up.
+   */
+  private hold(w: Wolf, dt: number): void {
+    const h = this.leading.hold;
+    const t = this.targetOf(w);
+    if (!t) return this.lostTarget(w);
+    if (!this.holdsBack(w, this.time - w.since)) return this.startChase(w);
+    const { e, nn, dist } = this.toward(w, t.feet);
+    if (dist > h.standoff + h.near) {
+      const pace = h.pace * w.fighter.speedFactor(this.combat.time);
+      this.drive(w, e / dist, nn / dist, pace, dt);
+      return;
+    }
+    this.circle(w, t, h.standoff, dt);
+  }
+
+  /** Whether a leader that has held back for `held` s still does. */
+  private holdsBack(w: Wolf, held: number): boolean {
+    const pack = w.pack;
+    if (pack.fallen > 0 || held >= this.leading.hold.for) return false;
+    return pack.wolves.some((o) => o !== w && o.fighting);
+  }
+
+  /** Whether the wolf's health sends it running; a leader never flees. */
+  private flees(w: Wolf): boolean {
+    return !w.leader && w.fighter.health <= w.n.flee.below * w.fighter.spec.health;
+  }
+
+  /** Backs off or closes to `standoff` m from `t` and circles it there, turning back where the ground refuses. */
+  private circle(w: Wolf, t: Fighter, standoff: number, dt: number): void {
+    const n = w.n;
+    const now = this.time;
     const { e, nn, dist } = this.toward(w, t.feet);
     if (dist < 1e-3) return this.drive(w, 0, 0, 0, dt);
     const moving = w.controller.input.forward > 0;
@@ -547,7 +661,7 @@ export class Wolves {
     // Back off to the standoff and circle round the target there.
     const ue = e / dist;
     const un = nn / dist;
-    const radial = Math.max(-1, Math.min(1, (dist - n.held.standoff) * 0.8));
+    const radial = Math.max(-1, Math.min(1, (dist - standoff) * 0.8));
     const te = un * w.circleDir;
     const tn = -ue * w.circleDir;
     const ve = ue * radial + te * 0.7;
@@ -558,9 +672,18 @@ export class Wolves {
   }
 
   private flee(w: Wolf, dt: number): void {
-    const n = this.n;
+    const n = w.n;
     const now = this.time;
-    if (now - w.fleeSince >= n.flee.for) {
+    if (w.routed) {
+      // Its leader fell: away from the pack's target, then home.
+      if (now - w.fleeSince >= this.leading.rout) return this.startReturn(w);
+      const from = w.pack.target === null ? null : this.combat.fighters.get(w.pack.target);
+      if (from && !from.dead) {
+        const { e, nn, dist } = this.toward(w, from.feet);
+        const speed = n.speed.flee * w.fighter.speedFactor(this.combat.time);
+        if (dist > 1e-3) return this.drive(w, -e / dist, -nn / dist, speed, dt);
+      }
+    } else if (now - w.fleeSince >= n.flee.for) {
       const pack = w.pack;
       const t = pack.target === null ? null : this.combat.fighters.get(pack.target);
       if (pack.fighting && t && !t.dead) {
@@ -575,7 +698,7 @@ export class Wolves {
   }
 
   private goBack(w: Wolf, dt: number): void {
-    const n = this.n;
+    const n = w.n;
     const { e, nn, dist } = this.towardDir(w, w.pack.home);
     const blocked = w.controller.last.blocked !== null && w.speed < 0.05 && this.time - w.since > 1;
     if (dist < n.rest.arrive * 4 || blocked) {
@@ -594,7 +717,10 @@ export class Wolves {
 
   // --- Transitions --------------------------------------------------------------------------
 
-  /** `w` takes `target`: it howls, and its pack's resting wolves within the assist join. */
+  /**
+   * `w` takes `target`: it howls, and its pack's resting wolves within the assist join. In a
+   * pack whose leader rests, the leader howls in its place and every resting wolf joins.
+   */
   private engage(w: Wolf, target: string): void {
     const pack = w.pack;
     const n = this.n;
@@ -603,19 +729,32 @@ export class Wolves {
       pack.target = target;
       pack.chaseStart = w.controller.spot.clone();
       pack.heldTotal = 0;
+      pack.fallen = 0;
       // The slots start from the side the pack comes from.
       const { e, nn } = this.toward(w, t.feet);
       pack.slotBase = Math.atan2(-e, -nn);
     }
-    this.combat.engage(w.id, target);
-    this.setState(w, 'howl');
-    this.emit({ type: 'howl', time: this.time, id: w.id, target });
+    const lead = pack.leader !== null && pack.leader.state === 'rest' ? pack.leader : null;
+    const howler = lead ?? w;
+    this.combat.engage(howler.id, target);
+    this.setState(howler, 'howl');
+    this.emit({ type: 'howl', time: this.time, id: howler.id, target });
     for (const o of pack.wolves) {
-      if (o === w || o.state !== 'rest') continue;
-      if (this.flat(o, w.controller.spot) > n.pack.assist) continue;
+      if (o === howler || o.state !== 'rest') continue;
+      if (!lead && this.flat(o, w.controller.spot) > n.pack.assist) continue;
       this.combat.engage(o.id, target);
       this.startChase(o);
     }
+  }
+
+  /** The pack's leader `w` fell: its fighting and fleeing wolves run from their target. */
+  private rout(pack: WolfPack, w: Wolf): void {
+    for (const o of pack.wolves) {
+      if (o === w || !(o.fighting || o.state === 'flee')) continue;
+      this.startFlee(o);
+      o.routed = true;
+    }
+    this.emit({ type: 'rout', time: this.time, id: w.id, pack: pack.id });
   }
 
   private startChase(w: Wolf): void {
@@ -635,6 +774,7 @@ export class Wolves {
   }
 
   private startReturn(w: Wolf): void {
+    w.routed = false;
     this.combat.engage(w.id, null);
     this.setState(w, 'return');
   }
@@ -658,6 +798,7 @@ export class Wolves {
     pack.target = null;
     pack.chaseStart = null;
     pack.heldTotal = 0;
+    pack.fallen = 0;
   }
 
   private setState(w: Wolf, state: WolfState): void {
@@ -712,7 +853,7 @@ export class Wolves {
     const c = w.controller;
     let dh = heading - c.heading;
     dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
-    const most = this.n.turnRate * dt;
+    const most = w.n.turnRate * dt;
     c.heading += Math.max(-most, Math.min(most, dh));
   }
 
@@ -732,7 +873,7 @@ export class Wolves {
         // Move toward (de, dn) without turning: split it along and across the heading.
         const s = Math.sin(c.heading);
         const k = Math.cos(c.heading);
-        const k2 = speed / this.n.speed.chase;
+        const k2 = speed / w.n.speed.chase;
         inp.forward = (de * s + dn * k) * k2;
         inp.sidestep = (de * k - dn * s) * k2;
       } else {
@@ -741,7 +882,7 @@ export class Wolves {
         off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
         // Slow while the head is still turning toward the way; turn on the spot past 70°.
         const ahead = Math.cos(off);
-        inp.forward = ahead > 0.34 ? (speed / this.n.speed.chase) * ahead : 0;
+        inp.forward = ahead > 0.34 ? (speed / w.n.speed.chase) * ahead : 0;
         inp.sidestep = 0;
       }
     } else {

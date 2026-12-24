@@ -1,0 +1,1115 @@
+/**
+ * The first foes as the proving ground's page draws them (WP-2.161), on Dawn: the page's own
+ * hosts (`ProvingFoes`, `ProvingWolves`) over the foes' and the wolves' rules on the proving
+ * ground, beside the default människa (1.75 m), under the page's lights. PNGs into
+ * `tools/out/foes/`, and what every tile shows on the console.
+ *
+ * - `kinds`: one picture a kind, 1.5 m beside the människa: at rest, and roused; the rövare one
+ *   a people.
+ * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
+ *   bands at their numbers; `bands`: each other people's band at the människa.
+ * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
+ *   the bärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
+ * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
+ *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
+ *   bärsärkar in their shape.
+ * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and near its face;
+ *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the
+ *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `hamnfight`: one of
+ *   each of `PEOPLE` (vatte,human,troll) from calm to spent, with the claws of its critical hits
+ *   (WP-2.166) as the page has them; `brandish`: the same of `PEOPLE`, the roar and the weapons
+ *   thrust up as the shape is taken, at the times of `AT` (s into the roar), near and as from 5 m;
+ *   `draug`: dormant,
+ *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
+ *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
+ *   `night`: the ruin by day and under the page's Night.
+ *
+ * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
+ * shapefall,hamnfight,brandish,draug,night,fall,troll,bjara for some (all by default); PEOPLE= whose; W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
+ * the stand-in wolf; DRAFT=1 the shapes that `beasts.preview.ts` made last.
+ */
+import { mkdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import sharp from 'sharp';
+import {
+  AgXToneMapping,
+  Color,
+  DirectionalLight,
+  Fog,
+  Group,
+  HemisphereLight,
+  Matrix4,
+  Mesh,
+  MeshLambertNodeMaterial,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+} from 'three/webgpu';
+import { it } from 'vitest';
+import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
+import { localFrame } from '@nickelm/wanderglobe/edits';
+import { placeCameraRelative } from '@nickelm/wanderglobe/render';
+import { CharacterFigure } from '../../src/app/character/figure';
+import { sceneSurface } from '../../src/app/character/material';
+import { BlockyWolf } from '../../src/app/proving/blockyWolf';
+import { FightTraces } from '../../src/app/proving/fightTraces';
+import { FoeFigure } from '../../src/app/proving/foeFigure';
+import type { ShapeTwin } from '../../src/app/proving/shapeTwin';
+import { GltfWolf, loadWolfModel, WOLF_MODEL_PATH } from '../../src/app/proving/gltfWolf';
+import { provingFloor, sharedSurface } from '../../src/app/proving/hero';
+import { provingGeometry, waterSurface } from '../../src/app/proving/meshes';
+import { dozenAsks, ProvingFoes, spotOf, startFoes } from '../../src/app/proving/provingFoes';
+import type { FoeAsk } from '../../src/app/proving/provingFoes';
+import { ProvingWolves } from '../../src/app/proving/provingWolves';
+import { PROVING_LIGHT } from '../../src/app/proving/scene';
+import type { WolfViewFactory } from '../../src/app/proving/wolfView';
+import { CharacterController } from '../../src/game/character/controller';
+import { defaultPlayer } from '../../src/game/character/player';
+import { Combat } from '../../src/game/combat';
+import type { CombatEvent } from '../../src/game/combat';
+import { foeKind, FOES } from '../../src/game/foes';
+import type { Foe } from '../../src/game/foes';
+import {
+  PROVING_FOE_SPOTS,
+  PROVING_BARSARK,
+  PROVING_ROVARE,
+  ProvingGround,
+  provingObstacles,
+  provingSight,
+} from '../../src/game/proving';
+import type { PoolPiece } from '../../src/game/proving';
+import { WOLF_ASSETS } from '../models/wolf';
+import { openAssets, openStage } from './figureStage';
+
+const env = process.env;
+const OUT = env.OUT ?? join(import.meta.dirname, '../out/foes');
+const W = Number(env.W ?? 520);
+const H = Number(env.H ?? 520);
+const DT = 1 / 60;
+const SEED = 1983;
+const PLAYER = 'player';
+
+/** Where the eye is and looks: local meters of the patch (east, north) and meters over its ground. */
+interface View {
+  eye: readonly [number, number, number];
+  at: readonly [number, number, number];
+  /** Vertical (degrees). */
+  fov?: number;
+  /** The shadow map's half width round what is looked at (m). */
+  shadow?: number;
+}
+
+const vec = (v: Readonly<Vec3d>) => new Vector3(v.x, v.y, v.z);
+
+it('draws the first foes', async () => {
+  mkdirSync(OUT, { recursive: true });
+  const stage = await openStage(W, H);
+  if (!stage) throw new Error('no GPU adapter');
+  const assets = await openAssets(env.SIZE === 'full' ? 'full' : 'touch');
+  const ground = new ProvingGround();
+
+  // The page's scene (`scene.ts`), without its labels and its sky dome.
+  const scene = new Scene();
+  scene.background = new Color('#c9d8e3');
+  scene.fog = new Fog(new Color('#c9d8e3'), 80, 600);
+  const { east, north } = localFrame(ground.origin);
+  const sun = new DirectionalLight(0xfff1dc, 2.6);
+  const hemi = new HemisphereLight(0xc9d8e3, 0x7fa34a, 1.1);
+  hemi.position.set(ground.origin.x, ground.origin.y, ground.origin.z);
+  scene.add(sun, sun.target, hemi);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.02;
+  stage.renderer.shadowMap.enabled = true;
+  stage.renderer.toneMapping = AgXToneMapping;
+  const world = new Group();
+  const solid = new Mesh(
+    provingGeometry(ground),
+    new MeshLambertNodeMaterial({ vertexColors: true }),
+  );
+  solid.castShadow = solid.receiveShadow = true;
+  world.add(solid);
+  for (const p of ground.layout.pieces.filter((q): q is PoolPiece => q.kind === 'pool')) {
+    const water = new Mesh(
+      waterSurface(ground, p),
+      new MeshLambertNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.6 }),
+    );
+    water.renderOrder = 1;
+    world.add(water);
+  }
+  scene.add(world);
+  // The page's sun: from the south-west, 50° up.
+  const sunDir = new Vec3d()
+    .addScaled(ground.origin, Math.sin(50 * DEG))
+    .addScaled(north, Math.cos(50 * DEG) * Math.cos(220 * DEG))
+    .addScaled(east, Math.cos(50 * DEG) * Math.sin(220 * DEG));
+  const camera = new PerspectiveCamera(38, W / H, 0.1, 1500);
+  const surface = sharedSurface((a) => sceneSurface(a, sun, stage.renderer));
+
+  // Quaternius's wolf, read from the repository, or the blocky stand-in.
+  let wolf: WolfViewFactory = () => new BlockyWolf();
+  if (env.WOLF !== 'blocky') {
+    const file = Uint8Array.from(readFileSync(join(WOLF_ASSETS, basename(WOLF_MODEL_PATH))));
+    const real = globalThis.fetch;
+    globalThis.fetch = () => Promise.resolve(new Response(Uint8Array.from(file)));
+    try {
+      const model = await loadWolfModel('wolf');
+      wolf = () => new GltfWolf(model);
+    } catch (e) {
+      console.warn('The wolf could not be read; the blocky one stands in.', e);
+    } finally {
+      globalThis.fetch = real;
+    }
+  }
+
+  /** A page of its own for a shot: the fight, the hosts and the människa. */
+  const open = async (x: number, y: number, facing: number) => {
+    const combat = new Combat({ seed: SEED, attempt: 1 });
+    const obstacles = provingObstacles(ground, () => true);
+    combat.sight = provingSight(ground, obstacles);
+    combat.add(combat.playerSpec());
+    const wolves = new ProvingWolves(ground, combat, { seed: SEED, attempt: 1, obstacles }, wolf);
+    const traces = new FightTraces(combat);
+    const foes = new ProvingFoes(ground, combat, {
+      seed: SEED,
+      attempt: 1,
+      obstacles,
+      floorAt: provingFloor(ground, obstacles),
+      assets: () => Promise.resolve(assets),
+      surface,
+      trace: traces.actor,
+    });
+    traces.drawn.push(foes.feetOf, wolves.feetOf);
+    scene.add(wolves.group, foes.group, traces.traces.group);
+    const me = defaultPlayer();
+    const hero = new CharacterFigure(assets, surface(assets), me);
+    await hero.ready;
+    scene.add(hero.object);
+    const pc = new CharacterController(ground.radius, ground);
+    const feet = new Vec3d();
+    const basis = new Matrix4();
+    const player = combat.get(PLAYER);
+    let clock = 0;
+    const page = {
+      combat,
+      wolves,
+      foes,
+      player,
+      /** The combat events of the last step. */
+      events: [] as CombatEvent[],
+      get time() {
+        return clock;
+      },
+      /** Puts the människa at local (x, y) facing `deg`. */
+      place(px: number, py: number, deg: number) {
+        pc.place(ground.direction(px, py), deg * DEG);
+        pc.body.settle();
+        feet.copy(pc.spot).scale(ground.radius + pc.height);
+        combat.pose(PLAYER, feet, pc.heading);
+        const f = localFrame(pc.spot);
+        const ahead = new Vec3d()
+          .addScaled(f.north, Math.cos(pc.heading))
+          .addScaled(f.east, Math.sin(pc.heading));
+        const up = vec(pc.spot);
+        const side = new Vector3().crossVectors(up, vec(ahead));
+        hero.object.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, vec(ahead)));
+      },
+      /** One step of the page: the rules, the wolves, the foes, the figures. */
+      tick(extra: readonly CombatEvent[] = []) {
+        clock += DT;
+        // The människa is the picture's measure: it stands through every blow.
+        player.health = player.spec.health;
+        combat.pose(PLAYER, feet, pc.heading);
+        combat.step(DT);
+        const ev = [...extra, ...combat.drain()];
+        page.events = ev;
+        traces.frame(DT, ev);
+        wolves.frame(DT, ev);
+        foes.frame(DT, ev);
+        hero.update(DT, { distance: 0, visible: true });
+        // What is in the air is laid at every frame, drawn or not.
+        traces.place(feet);
+      },
+      run(seconds: number) {
+        for (let k = 0; k < Math.round(seconds / DT); k++) page.tick();
+      },
+      /** Steps until `done` holds; throws after `most` s. */
+      until(what: string, done: () => boolean, most = 30) {
+        for (let k = 0; k < Math.round(most / DT); k++) {
+          if (done()) return;
+          page.tick();
+        }
+        if (!done()) throw new Error(`never: ${what}`);
+      },
+      /** A blow from the player on a foe, outside the rules' own: it wakes, flinches, falls. */
+      strike(f: Foe, amount: number) {
+        combat.hurt(f.id, amount, PLAYER);
+        page.tick([
+          {
+            type: 'hit',
+            time: combat.time,
+            id: PLAYER,
+            target: f.id,
+            ability: 'auto',
+            amount,
+            health: f.fighter.health,
+          } as CombatEvent,
+        ]);
+      },
+      /** Waits for the figures of the foes on two legs. */
+      async dressed() {
+        for (let i = 0; i < 6000; i++) {
+          const waits = [...foes.entries.values()].some(
+            (e) => e.view instanceof FoeFigure && !e.view.figure && !e.view.problem,
+          );
+          if (!waits) return;
+          await new Promise((r) => setTimeout(r, 5));
+        }
+        throw new Error('the foes were not dressed in 30 s');
+      },
+      /** Waits for the beast a foe goes into. */
+      async shaped(f: Foe) {
+        const view = foes.entries.get(f.id)!.view as FoeFigure;
+        for (let i = 0; i < 6000 && !view.twin?.ready; i++)
+          await new Promise((r) => setTimeout(r, 5));
+        if (!view.twin?.ready) throw new Error('no beast in 30 s');
+        return view.twin;
+      },
+      /** Turns a foe where it stands. */
+      turn(f: Foe, deg: number) {
+        f.controller.place(f.controller.spot, deg * DEG);
+        f.controller.body.settle();
+      },
+      /** Where a foe stands, in local meters. */
+      at(f: Foe) {
+        return ground.local(f.controller.spot);
+      },
+      /** Draws the frame; the picture's bytes. */
+      async shoot(v: View): Promise<Buffer> {
+        const eye = ground.point(...v.eye);
+        const at = ground.point(...v.at);
+        placeCameraRelative(world, ground.anchor, eye);
+        placeCameraRelative(hero.object, feet, eye);
+        wolves.place(eye);
+        foes.place(eye);
+        traces.place(eye);
+        camera.fov = v.fov ?? 38;
+        camera.updateProjectionMatrix();
+        camera.position.set(0, 0, 0);
+        camera.up.copy(vec(ground.origin));
+        const look = at.clone().sub(eye);
+        camera.lookAt(vec(look));
+        const half = v.shadow ?? 9;
+        Object.assign(sun.shadow.camera, {
+          left: -half,
+          right: half,
+          top: half,
+          bottom: -half,
+          near: 1,
+          far: 200,
+        });
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.target.position.copy(vec(look));
+        sun.position.copy(vec(sunDir)).multiplyScalar(80).add(sun.target.position);
+        sun.target.updateMatrixWorld();
+        stage.renderer.render(scene, camera);
+        await stage.finish();
+        const file = join(OUT, `.frame-${process.pid}.png`);
+        await stage.save(file);
+        return sharp(file).toBuffer();
+      },
+      close() {
+        foes.clear();
+        wolves.clear();
+        scene.remove(wolves.group, foes.group);
+        traces.traces.dispose();
+        hero.dispose();
+      },
+    };
+    page.place(x, y, facing);
+    return page;
+  };
+  type Page = Awaited<ReturnType<typeof open>>;
+
+  /** Lays tiles out in a row (or rows of `wide`) and writes them. */
+  const write = async (name: string, tiles: Buffer[], notes: string[], wide = tiles.length) => {
+    const rows = Math.ceil(tiles.length / wide);
+    await sharp({ create: { width: wide * W, height: rows * H, channels: 3, background: '#000' } })
+      .composite(
+        tiles.map((input, i) => ({ input, left: (i % wide) * W, top: Math.floor(i / wide) * H })),
+      )
+      .png()
+      .toFile(join(OUT, `${name}.png`));
+    console.log(`${name}.png\n${notes.map((n, i) => `  ${i + 1}. ${n}`).join('\n')}`);
+  };
+
+  /** What a foe's figure is doing, for the console: its states and where its hips are. */
+  const says = (p: Page, f: Foe): string => {
+    const view = p.foes.entries.get(f.id)?.view;
+    const where = `${f.state}${f.mood === 'calm' ? '' : `/${f.mood}`}`;
+    if (!(view instanceof FoeFigure)) return where;
+    if (!view.figure) return `${where}, a box (${view.problem ?? 'not dressed'})`;
+    const a = view.figure.animator;
+    const hips = a.model.t[a.rig.role.pelvis * 3 + 1];
+    const over = f.controller.height - ground.elevation;
+    return `${where}, ${a.state.base}/${a.state.action}, hips ${hips.toFixed(2)} m, feet ${over.toFixed(2)} m over the patch, ${view.figure.stats.triangles} triangles`;
+  };
+
+  /** A view from the south onto two standing side by side round local (x, y). */
+  const front = (x: number, y: number, tall: number, far = 5.2): View => ({
+    eye: [x + 0.9, y - far, 0.9 * tall + 0.35],
+    at: [x, y, 0.5 * tall],
+    fov: 32,
+  });
+  /** A view from the south-east onto a fight between (x, y) and a foe north of it. */
+  const side = (x: number, y: number, far = 6.5, high = 1.9, ahead = 0.9): View => ({
+    eye: [x + far * 0.82, y - far * 0.35, high],
+    at: [x, y + ahead, 0.9],
+    fov: 34,
+  });
+
+  /** A fight of one that goes into its shape and out of it, `near` or `far` from the eye. */
+  const shapes = async (name: string) => {
+    const p = await open(-78, -7, 0);
+    p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
+    await p.dressed();
+    const f = p.foes.rules.all[0];
+    const view = p.foes.entries.get(f.id)!.view as FoeFigure;
+    await p.shaped(f);
+    const tiles: Buffer[] = [];
+    const notes: string[] = [];
+    const snap = async (what: string) => {
+      const y = (p.at(f).y - 7) / 2;
+      const from: View =
+        name === 'near'
+          ? { eye: [-73, y - 1.2, 1.7], at: [-78, y, 1.15], fov: 44 }
+          : { eye: [-50, y - 12, 2.4], at: [-78, y, 1.3], fov: 14 };
+      tiles.push(await p.shoot(from));
+      const t = view.twin!;
+      const bear = `bear ${(100 * t.blend).toFixed(0)}%, ${t.figure.animator.state.actionClip ?? '-'}`;
+      notes.push(`${what}: ${says(p, f)}; ${bear}, reach from ${f.capsule.radius} m`);
+    };
+    const windup = () =>
+      p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id));
+    p.until('the chase', () => f.state === 'chase', 6);
+    windup();
+    p.run(0.45);
+    await snap('calm, a blow landing');
+    p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+    p.until('the roar', () => f.mood === 'rouse', 6);
+    p.run(0.3);
+    await snap('the roar, 0.3 s in');
+    for (const at of [0.55, 0.75, 0.85, 0.95, 1.05, 1.2, 1.35, 1.5]) {
+      p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
+      await snap(`the roar, ${at} s in`);
+    }
+    p.until('the rage', () => f.mood === 'rage', 3);
+    windup();
+    p.run(0.25);
+    await snap('a blow coming in the rage');
+    p.run(0.25);
+    await snap('and landing');
+    windup();
+    p.run(0.45);
+    await snap('the next one');
+    windup();
+    p.run(0.45);
+    await snap('and the next');
+    p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 2);
+    for (const at of [0.2, 0.45, 0.55, 0.65, 0.8, 1.2]) {
+      p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
+      await snap(`spent, ${at} s in`);
+    }
+    await write(`shape-${name}`, tiles, notes, 6);
+    p.close();
+  };
+
+  const shots: Record<string, () => Promise<void>> = {
+    async kinds() {
+      const kinds: readonly [string, FoeAsk][] = [
+        ['rovare', { kind: 'rovare', count: 1 }],
+        ['dvarg', { kind: 'rovare', people: 'dvarg', count: 1 }],
+        ['alv', { kind: 'rovare', people: 'alv', count: 1 }],
+        ['vatte', { kind: 'rovare', people: 'vatte', count: 1 }],
+        ['troll', { kind: 'rovare', people: 'troll', count: 1 }],
+        ['barsark', { kind: 'barsark', people: 'human', count: 1 }],
+        ['draug', { kind: 'draug', count: 1 }],
+        ['bjara', { kind: 'bjara', count: 1 }],
+        ['jattevarg', { kind: 'jattevarg', count: 2 }],
+      ];
+      for (const [name, ask] of kinds) {
+        const s = spotOf(ask.kind, ask.people)!;
+        // The människa 1.5 m east of the foe, both facing south, toward the eye.
+        const p = await open(s.x + 1.5, s.y, 180);
+        p.foes.rules.quiet(1e6);
+        p.wolves.rules.quiet(1e6);
+        startFoes([{ ...ask, at: { x: s.x, y: s.y } }], p.foes, p.wolves);
+        await p.dressed();
+        const foe = p.foes.rules.all[0] as Foe | undefined;
+        const lead = p.wolves.rules.all.find((w) => w.leader);
+        if (foe) p.turn(foe, ask.kind === 'bjara' ? 115 : 180);
+        if (lead) {
+          lead.controller.place(ground.direction(s.x, s.y), 180 * DEG);
+          lead.controller.body.settle();
+        }
+        const tall = Math.max(1.85, foe?.capsule.height ?? 1.7);
+        const view =
+          ask.kind === 'bjara'
+            ? { eye: [s.x + 1.2, s.y - 4.6, 1.3], at: [s.x + 0.75, s.y, 0.85], fov: 30 }
+            : front(s.x + 0.75, s.y, tall, 3.2 + 1.5 * tall);
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        p.run(1.5);
+        tiles.push(await p.shoot(view as View));
+        notes.push(`at rest beside the människa: ${foe ? says(p, foe) : (lead?.state ?? '')}`);
+        // Roused: the quiet ends, and it sees the människa beside it.
+        p.foes.rules.quiet(0);
+        p.wolves.rules.quiet(0);
+        if (foe?.kind.id === 'draug') p.strike(foe, 1);
+        p.run(foe?.kind.id === 'draug' ? 3.2 : foe?.kind.id === 'bjara' ? 0.5 : 2.4);
+        // Both in the picture, wherever the foe has gone to.
+        const to = foe ? p.at(foe) : lead ? ground.local(lead.controller.spot) : s;
+        const mid = [(to.x + s.x + 1.5) / 2, (to.y + s.y) / 2] as const;
+        const apart = Math.hypot(to.x - s.x - 1.5, to.y - s.y);
+        const roused =
+          ask.kind === 'bjara'
+            ? { eye: [to.x + 1.2, to.y - 2.4, 0.8], at: [to.x, to.y, 0.2], fov: 34 }
+            : front(mid[0], mid[1], tall, 3.2 + 1.5 * tall + 1.2 * apart);
+        tiles.push(await p.shoot(roused as View));
+        notes.push(`roused: ${foe ? says(p, foe) : (lead?.state ?? '')}`);
+        await write(`kind-${name}`, tiles, notes);
+        p.close();
+      }
+    },
+
+    async peoples() {
+      // On the open field, facing the eye: the människa of the page, then a rövare a people.
+      const [x0, y0] = [-70, -66];
+      const peoples = foeKind('rovare').peoples!;
+      const p = await open(x0 - 4.4, y0, 180);
+      p.foes.rules.quiet(1e6);
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const wide: View = {
+        eye: [x0 + 0.4, y0 - 11, 2],
+        at: [x0 + 0.4, y0, 1.25],
+        // All six across, whatever the tile's shape, and the troll's head in it.
+        fov: Math.max(20, 2 * Math.atan((5.7 / 11) * (H / W)) * (180 / Math.PI)),
+        shadow: 9,
+      };
+      // Two draws of each: what a people's rövare have in common shows.
+      for (const draw of [1, 2]) {
+        p.foes.clear();
+        peoples.forEach((people, i) => {
+          p.foes.spawnAt('rovare', x0 - 2.8 + i * 1.75, y0, { count: 1, people });
+        });
+        await p.dressed();
+        for (const f of p.foes.rules.all) p.turn(f, 180);
+        p.run(1.5);
+        tiles.push(await p.shoot(wide));
+        notes.push(
+          `the page's människa, then a rövare a people, draw ${draw}: ` +
+            p.foes.rules.all
+              .map((f) => `${f.people!.name} ${f.capsule.height.toFixed(2)} m`)
+              .join(', '),
+        );
+      }
+      await write('peoples', tiles, notes, 1);
+      p.close();
+    },
+
+    async many() {
+      // Eight draws of a kind in a row, 10 m from the eye, beside the människa.
+      const [x0, y0] = [-70, -66];
+      for (const [name, ask] of [
+        ['vatte', { kind: 'rovare', people: 'vatte' }],
+        ['draug', { kind: 'draug' }],
+        ['barsark', { kind: 'barsark' }],
+        ['rovare', { kind: 'rovare' }],
+        ['troll', { kind: 'rovare', people: 'troll' }],
+      ] as const) {
+        // The trolls stand twice as far apart, and the eye twice as far off.
+        const k = name === 'troll' ? 2 : 1;
+        const p = await open(x0 - 4.6 * k, y0, 180);
+        p.foes.rules.quiet(1e6);
+        for (let i = 0; i < 8; i++)
+          p.foes.spawnAt(ask.kind, x0 + (i * 1.15 - 3.4) * k, y0, {
+            count: 1,
+            ...('people' in ask ? { people: ask.people } : {}),
+          });
+        await p.dressed();
+        p.run(1);
+        // The draugar on their feet: struck, they rise, and are put back in the row.
+        if (ask.kind === 'draug') {
+          for (const f of p.foes.rules.all) p.strike(f, 1);
+          p.run(FOES.draug.rise + 0.4);
+        }
+        p.foes.rules.all.forEach((f, i) => {
+          f.controller.place(ground.direction(x0 + (i * 1.15 - 3.4) * k, y0), 180 * DEG);
+          f.controller.body.settle();
+        });
+        p.run(0.1);
+        const view: View = {
+          eye: [x0, y0 - 10 * k, 1.8],
+          at: [x0, y0, 0.9 * k],
+          shadow: 9 * k,
+          fov: Math.max(16, 2 * Math.atan((5.4 / 10) * (H / W)) * (180 / Math.PI)),
+        };
+        await write(`many-${name}`, [await p.shoot(view)], [`eight: ${p.foes.summary ?? ''}`]);
+        p.close();
+      }
+    },
+
+    async bands() {
+      // Each people's band at its spot: at rest, and round the människa it has come to.
+      for (const s of PROVING_ROVARE) {
+        const p = await open(s.x, s.y - 13, 0);
+        p.foes.rules.quiet(1e6);
+        p.foes.spawnAt('rovare', s.x, s.y, { count: s.count, people: s.people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        const all = () => p.foes.rules.all.map((o) => says(p, o)).join('; ');
+        p.run(1.5);
+        tiles.push(await p.shoot({ eye: [s.x + 2.5, s.y - 8, 2.2], at: [s.x, s.y, 0.7], fov: 34 }));
+        notes.push(`${s.count} at rest: ${all()}`);
+        p.foes.rules.quiet(0);
+        const round = { ...side(s.x + 0.9, s.y - 13, 8, 2.8, 0.6), shadow: 7 };
+        p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 14);
+        p.run(f.n.swing.windup * 0.7);
+        tiles.push(await p.shoot(round));
+        notes.push(`a blow coming: ${all()}`);
+        p.run(1.5);
+        tiles.push(await p.shoot(round));
+        notes.push(`1.5 s later: ${all()}`);
+        // Badly hurt: it runs or stands, by its people's row.
+        p.strike(f, Math.ceil(f.fighter.health * 0.8));
+        p.run(0.7);
+        tiles.push(await p.shoot({ ...side(s.x, s.y - 11, 11, 3.2, 1), shadow: 10 }));
+        notes.push(`0.7 s after the first is badly hurt: ${all()}`);
+        await write(`band-${s.people}`, tiles, notes);
+        p.close();
+      }
+    },
+
+    async dozen() {
+      // Drawn up round the människa on the open field, and quiet.
+      const [x0, y0] = [-70, -66];
+      const p = await open(x0, y0, 180);
+      p.foes.rules.quiet(1e6);
+      p.wolves.rules.quiet(1e6);
+      const round = [
+        [7, 3],
+        [-8, 1],
+        [3.5, 4],
+        [-3.5, 2.5],
+        [-12.5, 3],
+        [0, -4],
+      ];
+      startFoes(
+        dozenAsks().map((a, i) => ({ ...a, at: { x: x0 + round[i][0], y: y0 + round[i][1] } })),
+        p.foes,
+        p.wolves,
+      );
+      await p.dressed();
+      for (const f of p.foes.rules.all) if (f.kind.body === 'humanoid') p.turn(f, 180);
+      p.run(2);
+      const count = p.foes.rules.all.length + p.wolves.rules.all.length;
+      const half = (x: number): View => ({
+        eye: [x0 + x, y0 - 19, 4.5],
+        at: [x0 + x, y0 + 2, 0.9],
+        fov: 34,
+        shadow: 24,
+      });
+      await write(
+        'dozen',
+        [await p.shoot(half(-8.2)), await p.shoot(half(3.6))],
+        [
+          `${count} drawn up round the människa, the left half: ${p.foes.summary ?? ''}; ` +
+            `rules ${p.foes.ms.toFixed(3)} ms, figures ${p.foes.viewMs.toFixed(2)} ms a frame, ` +
+            `${p.foes.triangles} triangles of foes`,
+          'the right half',
+        ],
+      );
+      p.close();
+    },
+
+    async rageddozen() {
+      // The dozen in the open, all of them on the människa, and the two bärsärkar roused.
+      const [x0, y0] = [-70, -66];
+      const p = await open(x0, y0, 0);
+      const round = [
+        [-7, 7],
+        [0.5, 7],
+        [5, 6],
+        [-3.5, 6],
+        [8, 8],
+        [3, 9],
+      ];
+      startFoes(
+        dozenAsks().map((a, i) => ({ ...a, at: { x: x0 + round[i][0], y: y0 + round[i][1] } })),
+        p.foes,
+        p.wolves,
+      );
+      await p.dressed();
+      const both = p.foes.rules.all.filter((f) => f.kind.id === 'barsark');
+      const twins: ShapeTwin[] = [];
+      for (const f of both) twins.push(await p.shaped(f));
+      const view: View = {
+        eye: [x0 - 1, y0 - 9.5, 4.2],
+        at: [x0, y0 + 2.5, 1],
+        fov: 44,
+        shadow: 16,
+      };
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot(view));
+        const bears = twins.map((t) => `${(100 * t.blend).toFixed(0)}%`).join(' and ');
+        notes.push(
+          `${what}: ${p.foes.summary ?? ''}; bears ${bears}; rules ${p.foes.ms.toFixed(2)} ms, ` +
+            `figures ${p.foes.viewMs.toFixed(2)} ms, ${p.foes.triangles} triangles of foes`,
+        );
+      };
+      p.run(0.2);
+      await snap('placed');
+      for (const f of both) p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('a roar', () => both.some((f) => f.mood === 'rouse'), 8);
+      p.run(FOES.rage.turn + 0.1);
+      await snap('a roar, just after the turn');
+      p.until('both raging', () => both.every((f) => f.mood === 'rage'), 12);
+      p.run(0.6);
+      await snap('both raging');
+      p.run(2);
+      await snap('2 s later');
+      await write('dozen-raging', tiles, notes, 2);
+      p.close();
+    },
+
+    async spots() {
+      // The dozen where the page puts it: a tile a spot, from 16 m to its south.
+      const s = ground.layout.spawn;
+      const p = await open(s.x, s.y, 0);
+      p.foes.rules.quiet(1e6);
+      p.wolves.rules.quiet(1e6);
+      startFoes(dozenAsks(), p.foes, p.wolves);
+      await p.dressed();
+      p.run(2);
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      for (const [name, at] of Object.entries(PROVING_FOE_SPOTS)) {
+        // The dozen's own spots; those of the other peoples' bands are `bands`, and
+        // a bärsärk of each people is in `VIEWS=bear.sizes` of the figure preview.
+        if (name === 'campEdge') continue;
+        if ([...PROVING_ROVARE, ...PROVING_BARSARK].some((q) => q.x === at.x && q.y === at.y))
+          continue;
+        // The camp's picture takes in the troll at its edge.
+        const camp = name === 'camp';
+        const x = camp ? at.x - 7 : at.x;
+        const y = camp ? at.y + 4 : at.y;
+        const far = camp ? 27 : 17;
+        tiles.push(
+          await p.shoot({
+            eye: [x + 5, y - far, 0.35 * far],
+            at: [x, y, 0.8],
+            fov: 34,
+            shadow: far,
+          }),
+        );
+        const here = p.foes.rules.groups
+          .filter((g) => {
+            const h = ground.local(g.home);
+            return Math.hypot(h.x - x, h.y - y) < far - 3;
+          })
+          .map((g) => `${g.size} ${g.kind.id}${g.people?.id === 'troll' ? ' (troll)' : ''}`);
+        if (name === 'den') here.push(`${p.wolves.rules.all.length} of the jättevarg's pack`);
+        notes.push(`${name} (${at.x}, ${at.y}): ${here.join(', ')}`);
+      }
+      await write('dozen-spots', tiles, notes);
+      p.close();
+    },
+
+    async shape() {
+      // One fight, seen twice: a figure is posed and drawn for the eye that last saw it.
+      for (const name of ['near', 'far']) await shapes(name);
+    },
+
+    async shapefall() {
+      // Struck down in its rage: out of the shape as it falls.
+      const p = await open(-78, -7, 0);
+      p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
+      await p.dressed();
+      const f = p.foes.rules.all[0];
+      const view = p.foes.entries.get(f.id)!.view as FoeFigure;
+      await p.shaped(f);
+      p.until('the chase', () => f.state === 'chase', 6);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the rage', () => f.mood === 'rage', 9);
+      p.run(1.2);
+      const y = (p.at(f).y - 7) / 2;
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot({ eye: [-73, y - 1.2, 1.7], at: [-78, y, 1.0], fov: 44 }));
+        notes.push(`${what}: ${says(p, f)}`);
+      };
+      await snap('raging');
+      p.strike(f, 999);
+      for (const at of [0.15, 0.35, 0.5, 0.65, 0.8, 1.1, 1.6, 2, 2.4, 2.8, 3.2]) {
+        p.until(`${at} s after`, () => p.foes.rules.time - f.diedAt >= at - 1e-6 || view.done, 5);
+        await snap(`${at} s after the blow`);
+      }
+      await write('shape-fall', tiles, notes, 6);
+      p.close();
+    },
+
+    async hamnfight() {
+      for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
+        const p = await open(-78, -7, 0);
+        p.foes.spawnAt('barsark', -78, 5, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const view = p.foes.entries.get(f.id)!.view as FoeFigure;
+        const twin = await p.shaped(f);
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        // The two of them from the side, whoever is the taller.
+        const snap = async (what: string) => {
+          const tall = Math.max(1.9, 1.15 * f.appearance!.height);
+          const y = (p.at(f).y - 7) / 2;
+          const far = 2.1 + 2 * tall;
+          tiles.push(
+            await p.shoot({
+              eye: [-78 + far, y - 0.25 * far, 0.75 * tall + 0.4],
+              at: [-78, y + 0.12 * tall, 0.52 * tall],
+              fov: 36,
+            }),
+          );
+          notes.push(`${what}: ${says(p, f)}, ${twin.figure.animator.state.actionClip ?? '-'}`);
+        };
+        const mine = (type: CombatEvent['type']) => () =>
+          p.events.some((e) => e.type === type && 'id' in e && e.id === f.id);
+        const into = async (from: number, at: number, what: string) => {
+          p.until(what, () => p.foes.rules.time - from >= at - 1e-6, 40);
+          await snap(what);
+        };
+        p.until('the chase', () => f.state === 'chase', 6);
+        p.until('close by', () => p.at(f).y < -3, 9);
+        await snap('calm, coming');
+        p.until('a hit', mine('hit'));
+        p.run(0.05);
+        await snap('a plain blow has landed, calm');
+        p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('the roar', () => f.mood === 'rouse', 6);
+        const roar = f.moodSince;
+        for (const at of [0.4, 0.8, 1.05, 1.25, 1.5]) await into(roar, at, `the roar, ${at} s in`);
+        p.until('the rage', () => f.mood === 'rage', 3);
+        for (const strikes of ['one', 'both']) {
+          p.until(`a hit with ${strikes}`, () => {
+            const both = twin.figure.animator.blow?.markers.strikes === 'both';
+            return mine('hit')() && both === (strikes === 'both');
+          });
+          const hit = p.events.find((e) => e.type === 'hit' && e.id === f.id);
+          const what = `critical ${hit?.type === 'hit' ? hit.amount : ''}, ${strikes}`;
+          const since = p.foes.rules.time;
+          for (const at of strikes === 'one' ? [0.05, 0.12] : [0.05, 0.12, 0.22])
+            await into(since, at, `${what}, ${at} s after`);
+        }
+        p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 4);
+        await into(f.moodSince, 0.5, 'spent, 0.5 s in');
+        p.run(0.8);
+        await snap('spent, itself again');
+        if (view.twin!.beast) throw new Error('it is a bear still');
+        await write(`hamnfight-${people}`, tiles, notes, 7);
+        p.close();
+      }
+    },
+
+    async brandish() {
+      for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
+        const p = await open(-78, -7, 0);
+        p.foes.spawnAt('barsark', -78, 5, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const twin = await p.shaped(f);
+        const tall = f.appearance!.height;
+        const near: Buffer[] = [];
+        const far: Buffer[] = [];
+        const notes: string[] = [];
+        // From before it and beside the människa, whole with its weapons up; and as from 5 m.
+        const snap = async (what: string) => {
+          const { x, y } = p.at(f);
+          const from = (d: number, fov: number): View => ({
+            eye: [x + 0.62 * d, y - 0.78 * d, 0.5 * tall + 0.45],
+            at: [x, y, 0.72 * tall],
+            fov,
+          });
+          near.push(await p.shoot(from(1 + 2.1 * tall, 40)));
+          far.push(await p.shoot(from(Math.max(5, 2.6 * tall), 60)));
+          const { actionClip, actionTime } = twin.figure.animator.state;
+          const bear = `bear ${(100 * twin.blend).toFixed(0)}%, ${actionClip ?? '-'}`;
+          notes.push(`${what}: ${says(p, f)}; ${bear} at ${actionTime.toFixed(2)} s`);
+        };
+        p.until('the chase', () => f.state === 'chase', 6);
+        p.until('close by', () => p.at(f).y < -3, 9);
+        p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('the roar', () => f.mood === 'rouse', 6);
+        const roar = f.moodSince;
+        const at = (env.AT ?? '0.3,0.55,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2')
+          .split(',')
+          .map(Number);
+        for (const t of at) {
+          p.until(`${t} s in`, () => p.foes.rules.time - roar >= t - 1e-6, 4);
+          await snap(`${t} s into the roar`);
+        }
+        const wide = Number(env.WIDE ?? 8);
+        await write(`brandish-${people}`, near, notes, wide);
+        await write(`brandish-${people}-5m`, far, notes, wide);
+        p.close();
+      }
+    },
+
+    async rage() {
+      const p = await open(-78, -7, 0);
+      p.foes.spawnAt('barsark', -78, 5, { count: 1, people: 'human' });
+      await p.dressed();
+      const f = p.foes.rules.all[0];
+      await p.shaped(f);
+      const view = side(-78, -7, 7.4, 2, 1.6);
+      const tiles: Buffer[] = [];
+      const near: Buffer[] = [];
+      const notes: string[] = [];
+      // From the side, and near its face from before it, past the weapons.
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot(view));
+        const { x, y } = p.at(f);
+        const k = f.capsule.height / 1.75;
+        const eye = [x - 1.5 * k, y - 1.7 * k, 1.6 * k] as const;
+        near.push(await p.shoot({ eye, at: [x, y - 0.2, 1.3 * k], fov: 32 }));
+        notes.push(`${what}: ${says(p, f)}`);
+      };
+      p.until('the chase', () => f.state === 'chase', 6);
+      p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 12);
+      p.run(0.3);
+      await snap('a blow coming, calm (the ring fills)');
+      // Under 60% of its health it roars.
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the roar', () => f.mood === 'rouse', 6);
+      p.run(0.3);
+      await snap('the roar, 0.3 s in: its breath');
+      p.run(0.5);
+      await snap('the roar, 0.8 s in');
+      p.run(0.7);
+      await snap('the roar, 1.5 s in');
+      p.until('the rage', () => f.mood === 'rage', 3);
+      p.run(0.1);
+      await snap('the rage, 0.1 s in');
+      p.run(0.75);
+      await snap('the rage, 0.85 s in');
+      p.until('a wind-up in the rage', () =>
+        p.events.some((e) => e.type === 'windup' && e.id === f.id),
+      );
+      p.run(0.3);
+      await snap('a blow coming in the rage');
+      p.until('spent', () => f.mood === 'spent', FOES.rage.shape.lasts + 2);
+      p.run(1);
+      await snap('spent');
+      await write('barsark-rage', tiles, notes, 4);
+      await write('barsark-rage-near', near, notes, 4);
+      p.close();
+    },
+
+    async draug() {
+      const r = spotOf('draug')!;
+      // 6 m from the ruin's middle: inside the 8 m at which it wakes by day.
+      const p = await open(r.x, r.y - 6, 0);
+      p.foes.rules.quiet(1e6);
+      p.foes.spawnAt('draug', r.x, r.y, { count: 1 });
+      await p.dressed();
+      const f = p.foes.rules.all[0];
+      const view: View = { eye: [r.x + 11, r.y - 8.5, 3], at: [r.x, r.y - 3, 0.9], fov: 36 };
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot(view));
+        notes.push(`${what}: ${says(p, f)}`);
+      };
+      p.run(1);
+      await snap('dormant in its ruin, by day');
+      p.foes.rules.quiet(0);
+      p.until('the rise', () => f.state === 'rise', 3);
+      p.run(0.4);
+      await snap('the rise, 0.4 s in (the ring)');
+      p.run(0.7);
+      await snap('the rise, 1.1 s in');
+      p.until('the chase', () => f.state === 'chase', 3);
+      p.run(0.8);
+      await snap('afoot, 0.8 s after the rise');
+      p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 12);
+      p.run(0.7);
+      await snap('its blow coming, 0.7 s of 1 s');
+      p.run(1.2);
+      p.strike(f, 999);
+      p.run(0.3);
+      await snap(`fallen, 0.3 s of ${FOES.draug.dissolve} s`);
+      p.run(0.6);
+      await snap('0.9 s');
+      p.run(0.6);
+      await snap('1.5 s');
+      await write('draug', tiles, notes, 4);
+      p.close();
+    },
+
+    async night() {
+      // The page's Night: the draugar are afoot in their ruin without anybody near.
+      const r = spotOf('draug')!;
+      const p = await open(r.x + 3, r.y - 16, 0);
+      p.foes.spawnAt('draug', r.x, r.y, { count: 2 });
+      await p.dressed();
+      const view: View = { eye: [r.x + 9, r.y - 22, 3.2], at: [r.x, r.y - 4, 0.9], fov: 36 };
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const tell = () => p.foes.rules.all.map((f) => says(p, f)).join('; ');
+      p.run(1.5);
+      tiles.push(await p.shoot(view));
+      notes.push(`by day, the människa 16 m off: ${tell()}`);
+      const { night, day } = PROVING_LIGHT;
+      p.foes.night = true;
+      sun.color.set(night.color);
+      sun.intensity = night.light;
+      stage.renderer.toneMappingExposure = night.exposure;
+      p.run(3.5);
+      tiles.push(await p.shoot(view));
+      notes.push(`by night, 3.5 s on: ${tell()}`);
+      sun.color.set(day.color);
+      sun.intensity = day.light;
+      stage.renderer.toneMappingExposure = day.exposure;
+      await write('night', tiles, notes);
+      p.close();
+    },
+
+    async fall() {
+      const c = spotOf('rovare')!;
+      const p = await open(c.x, c.y - 12, 0);
+      p.foes.spawnAt('rovare', c.x, c.y, { count: 2 });
+      await p.dressed();
+      const [f, other] = p.foes.rules.all;
+      const view = side(c.x, c.y - 12, 7.5, 2.1);
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot(view));
+        notes.push(`${what}: ${says(p, f)}; the other ${says(p, other)}`);
+      };
+      p.until('the shout', () => f.state === 'alert' || other.state === 'alert', 8);
+      p.run(0.4);
+      tiles.push(await p.shoot({ eye: [c.x + 7, c.y - 6, 2.4], at: [c.x, c.y, 0.9], fov: 34 }));
+      notes.push(`the shout at the camp: ${says(p, f)}; the other ${says(p, other)}`);
+      p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 14);
+      p.run(0.35);
+      await snap('two rövare at the människa, a blow coming');
+      p.run(0.4);
+      p.strike(f, 999);
+      for (const t of [0.3, 0.9, 1.8, 2.4, 2.8]) {
+        p.until(`${t} s after the fall`, () => p.foes.rules.time - f.diedAt >= t - 1e-6, 4);
+        await snap(`fallen ${t} s of ${f.n.gone} s`);
+      }
+      p.run(0.4);
+      await snap('after it has left the fight');
+      await write('rovare-fall', tiles, notes, 4);
+      p.close();
+    },
+
+    async troll() {
+      const c = spotOf('rovare', 'troll')!;
+      const p = await open(c.x, c.y - 12, 0);
+      p.foes.spawnAt('rovare', c.x, c.y, { count: 1, people: 'troll' });
+      await p.dressed();
+      const f = p.foes.rules.all[0];
+      const view = side(c.x, c.y - 12, 10.5, 2.8);
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot({ ...view, at: [c.x, c.y - 9.9, 1.4] }));
+        notes.push(`${what}: ${says(p, f)}`);
+      };
+      p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 16);
+      p.run(0.25);
+      await snap('its blow coming, 0.25 s of 0.8 s');
+      p.run(0.4);
+      await snap('0.65 s of 0.8 s');
+      p.run(0.3);
+      await snap('the blow, 0.15 s after it landed');
+      p.strike(f, 999);
+      p.run(1);
+      await snap('fallen 1 s');
+      await write('troll', tiles, notes);
+      p.close();
+    },
+
+    async bjara() {
+      const c = spotOf('bjara')!;
+      const p = await open(c.x + 14, c.y, 270);
+      p.foes.rules.quiet(1e6);
+      p.foes.spawnAt('bjara', c.x, c.y);
+      const f = p.foes.rules.all[0];
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string, far = 1.9) => {
+        const at = p.at(f);
+        const over = f.controller.height - ground.elevation;
+        tiles.push(
+          await p.shoot({
+            eye: [at.x + 0.75 * far, at.y - far, over + 0.55 * far],
+            at: [at.x, at.y, over + 0.17],
+            fov: 30,
+            shadow: 4,
+          }),
+        );
+        notes.push(`${what}: ${f.state}, ${f.speed.toFixed(1)} m/s`);
+      };
+      p.until('a hop', () => f.speed > 0.8, 30);
+      p.run(0.12);
+      await snap('roaming its field, a hop');
+      // The människa within 10 m, in sight: it runs.
+      const at = p.at(f);
+      p.place(at.x + 6, at.y, 270);
+      p.foes.rules.quiet(0);
+      p.until('the flight', () => f.state === 'flee', 3);
+      p.run(0.12);
+      await snap('the flight begins: it curls up');
+      p.run(0.6);
+      await snap('the ball of yarn, rolling');
+      p.until('the watch', () => f.state === 'watch', 10);
+      p.run(0.8);
+      await snap('it stops to watch');
+      // A blow that leaves it standing corners it.
+      p.place(p.at(f).x + 1.2, p.at(f).y, 270);
+      p.strike(f, 5);
+      p.until('cornered', () => f.state === 'cornered', 2);
+      p.until(
+        'its bite coming',
+        () => p.events.some((e) => e.type === 'windup' && e.id === f.id),
+        4,
+      );
+      p.run(0.3);
+      await snap('cornered, its bite coming', 2.6);
+      p.strike(f, 999);
+      for (const t of [0.15, 0.5, 1.0]) {
+        p.until(`${t} s after the blow`, () => p.foes.rules.time - f.diedAt >= t - 1e-6, 3);
+        await snap(`unraveling, ${t} s`, 2.2);
+      }
+      await write('bjara', tiles, notes, 4);
+      p.close();
+    },
+  };
+
+  const only = env.SHOTS?.split(',') ?? Object.keys(shots);
+  for (const name of only) {
+    const shot = shots[name];
+    if (!shot) throw new Error(`no shot "${name}": ${Object.keys(shots).join(', ')}`);
+    await shot();
+  }
+  if (stage.errors.length > 0) throw new Error(`GPU errors:\n${stage.errors.join('\n')}`);
+});

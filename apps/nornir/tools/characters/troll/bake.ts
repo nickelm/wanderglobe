@@ -26,6 +26,8 @@ export interface Images {
   mask: Uint8Array;
   surface: Uint8Array;
   used: Uint8Array;
+  /** The mask's alpha, where a set has things cut out of their cards (`manifest.ts`). */
+  alpha?: Uint8Array;
 }
 
 export const blank = (size: number): Images => ({

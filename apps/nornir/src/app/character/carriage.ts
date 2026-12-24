@@ -43,6 +43,28 @@ export function bodyProportions(
 export const bodyFor = (rig: Rig, people: People, measures: BodyMeasures): Proportions =>
   bodyProportions(rig, defaultAppearance(people), people, measures);
 
+/** How much a bone is stretched, the body's own scale apart: the mean of its three ways. */
+export function stretchOf(p: Proportions, bone: number): number {
+  const { stretch } = p;
+  return Math.cbrt(stretch[bone * 6] * stretch[bone * 6 + 1] * stretch[bone * 6 + 2]);
+}
+
+/**
+ * How large what a character holds is against a grown man's. A people with a body mesh of its own
+ * says so (`People.held`); on the others it follows the body's shape: a grip fits the hand, but a
+ * small people's sword is no toy. In a shape it stays what it was in the bearer's hands.
+ */
+export function heldSize(
+  rig: Rig,
+  a: Appearance,
+  people: People,
+  measures: BodyMeasures,
+  body: Proportions = bodyProportions(rig, a, people, measures),
+): number {
+  if (people.held.size !== 1) return people.held.size;
+  return Math.sqrt(sizeOf(a, measures) * body.scale * stretchOf(body, rig.role.handR));
+}
+
 const ARMS = new Set(['clavicle', 'upperArm', 'lowerArm', 'hand']);
 
 /** A people's posture for the animator, or null for one that stands as the clips do. */

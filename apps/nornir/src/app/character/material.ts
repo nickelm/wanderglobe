@@ -10,8 +10,15 @@
  * Which character is drawn comes from the mesh (`userData.character`), what its pieces look like
  * from the dye table, so all of them share one pipeline.
  */
-import { DoubleSide, MeshLambertNodeMaterial, Vector4 } from 'three/webgpu';
-import type { DirectionalLight, Material, Node, WebGPURenderer } from 'three/webgpu';
+import {
+  CustomBlending,
+  DoubleSide,
+  MeshLambertNodeMaterial,
+  OneFactor,
+  Vector4,
+  ZeroFactor,
+} from 'three/webgpu';
+import type { DirectionalLight, Material, Node, NodeMaterial, WebGPURenderer } from 'three/webgpu';
 import {
   atan,
   attribute,
@@ -39,6 +46,7 @@ import {
   modelWorldMatrixInverse,
   mx_noise_float,
   normalGeometry,
+  normalLocal,
   normalize,
   normalWorldGeometry,
   positionGeometry,
@@ -63,6 +71,7 @@ import {
 } from 'three/tsl';
 import type { CharacterAssets } from './assets';
 import { DyeTable, KIND_STEP, KINDS, TEXELS } from './dyes';
+import { CUT } from '../../game/character/manifest';
 import { ARM, ARM_Y, EDGE_REACH, LEG_X, RING_LEG, RING_STEP } from './rim';
 import { HANGS, HELD_RANK, RANK } from './plan';
 import { CharacterTextures } from './textures';
@@ -77,6 +86,8 @@ export interface DrawnCharacter {
   row: number;
   /** 0 there, 1 gone. */
   dissolve: number;
+  /** The same for what it bears in its hands or on its back, while that goes by itself. */
+  held: number | null;
   /** A flash of light on it, 0 to 1. */
   flash: number;
   /** The rank of what is in its hands or hangs at rest (`plan.ts`). */
@@ -107,6 +118,20 @@ export const SURFACE_TUNING = {
   skirtEnds: [0.68, 0.94],
   /** A tail lower than this over the ground settles on it (m). */
   tailRoom: 0.2,
+  /** From so many texels a pixel on a cut's edge begins to blur, and is all share at the other. */
+  cutFar: [0.8, 2.6],
+  /**
+   * How far a coat's normals lean up, and how much of their looking down is left out: light goes
+   * through hair, and its dark side is not black.
+   */
+  furUp: 0.4,
+  furDown: 0.8,
+  /** The share of its own normal on a lock's back. */
+  furBehind: -0.25,
+  /** What light a coat has in a plain scene's shade, of its color: no ground there throws any back. */
+  furShade: 0.26,
+  /** How far under itself a beast's coat casts its shadow (m), or every tuft would darken the next. */
+  fur: 0.05,
   /** How deep the packs' relief is drawn: soft, as if painted. */
   relief: 0.8,
   /** How much of the packs' occlusion darkens the color. */
@@ -170,10 +195,34 @@ export function sceneSurface(
   material.positionNode = n.position;
   material.castShadowPositionNode = n.cast;
   material.colorNode = n.albedo;
+  material.emissiveNode = n.albedo.mul(n.fur).mul(SURFACE_TUNING.furShade);
   // The normal is turned to the eye already, and three turns a back face's once more.
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(n.normal, 0)).xyz).mul(faceDirection);
   material.maskNode = n.opacity.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
+  cutOut(material, n.cover, renderer);
   return surfaceOf(material, dyes, textures);
+}
+
+/**
+ * Leaves out what a mask's alpha cuts out of a card (a beast's fur). Its edge takes as many of a
+ * pixel's samples as it covers, so that hairs are as smooth as a mesh's outline; with one sample a
+ * pixel is there or not. Everything else has all of its samples.
+ */
+export function cutOut(material: NodeMaterial, cover: F, renderer: WebGPURenderer | null): void {
+  const smooth = (renderer?.samples ?? 0) > 1;
+  material.alphaToCoverage = smooth;
+  if (smooth) {
+    // The alpha says which samples it takes and is not kept: the page behind would shine through.
+    material.blending = CustomBlending;
+    material.blendSrc = OneFactor;
+    material.blendDst = ZeroFactor;
+    material.blendSrcAlpha = ZeroFactor;
+    material.blendDstAlpha = OneFactor;
+  }
+  material.opacityNode = cover;
+  material.maskNode = (material.maskNode as Node<'bool'>).and(
+    cover.greaterThan(smooth ? 0.06 : 0.5),
+  );
 }
 
 /** A surface of a host's material: named, and given back with its dyes and textures. */
@@ -206,9 +255,13 @@ interface SurfaceNodes {
   wrap: F;
   soft: F;
   opacity: F;
+  /** How much of the pixel there is, where the mask cuts something out of its card. */
+  cover: F;
+  /** 1 on a beast's coat, 0 elsewhere. */
+  fur: F;
 }
 
-const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, flash: 0, hold: 0 };
+const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, held: null, flash: 0, hold: 0 };
 
 /** What a character looks like at a point, before the host's light. `toSun` is a unit vector. */
 export function surfaceNodes(
@@ -222,6 +275,10 @@ export function surfaceNodes(
     const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
     u.value.set(c.row, c.dissolve, c.flash, c.hold);
   }) as unknown as V4;
+  const heldGone = uniform(0).onObjectUpdate((f, u) => {
+    const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
+    u.value = c.held ?? c.dissolve;
+  }) as unknown as F;
 
   // The row and the layer are the same at a triangle's three corners; the edge's distance is not.
   const piece = varying(vec4(attribute('piece', 'vec4')), 'vPiece') as unknown as V4;
@@ -238,6 +295,18 @@ export function surfaceNodes(
   const kind = rest.y.sub(float(layer).mul(KIND_STEP)).toVar();
   const mask = texture(textures.mask, uv()).depth(layer).toVar() as unknown as V4;
   const relief = texture(textures.surface, uv()).depth(layer).toVar() as unknown as V4;
+
+  // The cut's edge a pixel wide, however near; from afar what is left of it is its share.
+  const left = mask.a
+    .sub(CUT)
+    .div(1 - CUT)
+    .toVar() as unknown as F;
+  const texels = max(dFdx(uv()).length(), dFdy(uv()).length()).mul(textures.sizes.mask);
+  const width = max(
+    dFdx(left).abs().add(dFdy(left).abs()),
+    max(smoothstep(T.cutFar[0], T.cutFar[1], texels), 1e-3),
+  );
+  const cover = saturate(left.sub(0.5).div(width).add(0.5)) as unknown as F;
 
   const isGear = kind.greaterThan(KINDS.gear - 0.5);
   const isHair = kind.greaterThan(KINDS.hair - 0.5).and(isGear.not());
@@ -274,8 +343,19 @@ export function surfaceNodes(
   })().toVar() as unknown as Node<'vec2'>;
 
   // ---- The normal ----
-  const side = faceDirection as unknown as F;
-  const flat = normalize(normalWorldGeometry).mul(side).toVar() as unknown as V3;
+  const isFur = kind.greaterThan((KINDS.hair + KINDS.fur) / 2).and(isGear.not());
+  // A lock seen from behind stands out into the light: it is lit from above, whatever it lies on.
+  const behind = faceDirection.lessThan(0);
+  const side = select(
+    isFur,
+    select(behind, float(T.furBehind), float(1)),
+    faceDirection,
+  ) as unknown as F;
+  const bare = normalize(normalWorldGeometry).mul(side).toVar() as unknown as V3;
+  // Hair that hangs over hair lets the light through: hardly any of it looks down.
+  const upward = normalize(modelWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz);
+  const lean = upward.mul(min(dot(bare, upward), 0).mul(-T.furDown).add(T.furUp));
+  const flat = normalize(bare.add(select(isFur, lean, vec3(0)))).toVar() as unknown as V3;
   const normal = Fn(() => {
     const [px, py] = [dFdx(positionWorld), dFdy(positionWorld)] as unknown as [V3, V3];
     const [tx, ty] = [dFdx(uv()), dFdy(uv())];
@@ -493,6 +573,7 @@ export function surfaceNodes(
     return vec4(mix(out, FLASH, who.z.mul(0.75)), metalness);
   })().toVar() as unknown as V4;
 
+  const isHeld = piece.w.greaterThan(HELD_RANK - 0.5).and(piece.w.lessThan(HANGS - 0.5));
   const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
   const marked = (attribute('piece', 'vec4') as unknown as V4).w;
   const hangs = marked.greaterThan(HANGS - 0.5);
@@ -521,16 +602,32 @@ export function surfaceNodes(
     .and(tail)
     .and(hangs.or(marked.lessThan(1.5)));
   const lies = exp(positionLocal.y.div(T.tailRoom).sub(1)).mul(T.tailRoom);
+  // A tuft throws no shade on the next: the coat's own is painted, and the body's is the skin's.
+  const own = textureLoad(
+    dyes.texture,
+    ivec2(
+      int((attribute('piece', 'vec4') as unknown as V4).x.add(0.5))
+        .mul(TEXELS)
+        .add(6),
+      row,
+    ),
+  ) as unknown as V4;
+  const kindHere = own.y.sub(own.y.div(KIND_STEP).floor().mul(KIND_STEP));
+  const furry = normalize(normalLocal).mul(
+    step((KINDS.hair + KINDS.fur) / 2, kindHere).mul(step(kindHere, (KINDS.fur + KINDS.gear) / 2)),
+  );
   const place = vec3(positionLocal.x, select(low, lies, positionLocal.y), positionLocal.z);
   return {
     position: place.add(nearer) as unknown as V3,
-    cast: place as unknown as V3,
+    cast: place.sub(furry.mul(T.fur)) as unknown as V3,
     albedo: shaded.rgb as V3,
     normal,
     // Skin and hair let a little light round the edge; metal turns sharply.
     wrap: mix(select(isGear, float(0.1), float(0.22)), float(0), shaded.w) as F,
     soft: mix(select(isGear, float(0.14), float(0.22)), float(0.08), shaded.w) as F,
-    opacity: float(1).sub(who.y) as F,
+    opacity: float(1).sub(select(isHeld, heldGone, who.y)) as F,
+    cover,
+    fur: select(isFur, float(1), float(0)) as unknown as F,
   };
 }
 

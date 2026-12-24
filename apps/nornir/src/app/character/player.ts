@@ -39,12 +39,13 @@ import type {
   DrawnPose,
 } from '../../game/animation';
 import type { PlayerCharacter } from '../../game/character/player';
+import type { FigureShape } from '../../game/character/shapes';
 import { loadCharacterAssets } from './assets';
 import type { CharacterAssets } from './assets';
 import { currentCharacter, onCharacterChange } from './current';
 import { CharacterFigure } from './figure';
 import type { CharacterSurface } from './material';
-import { playerBody } from './playerBody';
+import { drawnCapsule, playerBody } from './playerBody';
 import type { PlayerBody } from './playerBody';
 import { FootProbe } from './playerGround';
 import type { FloorAt } from './playerGround';
@@ -84,6 +85,8 @@ export interface PlayerOptions {
   standIn?: Object3D | null;
   /** The character drawn; the page's current one (`current.ts`) where left out, changes included. */
   character?: PlayerCharacter;
+  /** A shape it is drawn in (`shapes.ts`), for a look: the body it moves as stays the person's. */
+  shape?: FigureShape | null;
   load?: () => Promise<CharacterAssets>;
 }
 
@@ -134,6 +137,8 @@ export class PlayerFigure {
   /** Why there is none, once loading failed. */
   problem: string | null = null;
   body: PlayerBody;
+  /** The capsule round what is drawn (m): `body` is what it moves as, in a shape too. */
+  capsule: Readonly<{ radius: number; height: number }>;
   /** Told when the body's size or gait changes: the camera's and the controller's host. */
   onBody: ((b: PlayerBody) => void) | null = null;
   readonly feet: FootProbe;
@@ -173,6 +178,7 @@ export class PlayerFigure {
   ) {
     this.character = options.character ?? currentCharacter();
     this.body = playerBody(this.character.appearance);
+    this.capsule = drawnCapsule(this.character.appearance, options.shape);
     this.feet = new FootProbe(host.floorAt, host.radius, this.body.size);
     this.unlisten = options.character ? () => {} : onCharacterChange((c) => this.become(c));
     this.show();
@@ -224,7 +230,10 @@ export class PlayerFigure {
     if (this.gone) return;
     this.assets = assets;
     const surface = (this.surface ??= this.host.surface(assets));
-    const figure = (this.coming = new CharacterFigure(assets, surface, this.character));
+    const figure = (this.coming = new CharacterFigure(assets, surface, {
+      ...this.character,
+      shape: this.options.shape ?? null,
+    }));
     try {
       // Not in the scene before its mesh is there: the stand-in goes when it comes.
       await figure.ready;
@@ -254,11 +263,15 @@ export class PlayerFigure {
     this.want(AHEAD, true);
   }
 
+  /** The files of some roles' clips for the body that is drawn: a shape's, where it is in one. */
+  private keysOf(roles: readonly ClipRole[]): string[] {
+    return (this.figure ?? this.coming)?.clipKeys(roles) ?? [];
+  }
+
   /** Asks for the clips of some roles; whether all of them are there already. */
   private want(roles: readonly ClipRole[], ahead = false): boolean {
-    const { files, clipKeys } = this.assets!;
-    const { body, people } = this.character.appearance;
-    const keys = clipKeys(body.frame, roles, people);
+    const { files } = this.assets!;
+    const keys = this.keysOf(roles);
     for (const k of keys) if (!files.has(k)) void files.want(k, ahead);
     return keys.every((k) => files.has(k));
   }
@@ -282,6 +295,7 @@ export class PlayerFigure {
     const before = { ...this.body, frame: this.character.appearance.body.frame };
     this.character = c;
     this.body = playerBody(appearance);
+    this.capsule = drawnCapsule(appearance, this.options.shape);
     this.feet.size = this.body.size;
     const f = this.figure;
     if (f) {
@@ -322,9 +336,8 @@ export class PlayerFigure {
     this.forget();
     if (this.want(actRoles(what))) return this.begin(f, what, options);
     const asked = (this.asked = { what, options });
-    const { files, clipKeys } = this.assets!;
-    const { body, people } = this.character.appearance;
-    const keys = clipKeys(body.frame, actRoles(what), people);
+    const { files } = this.assets!;
+    const keys = this.keysOf(actRoles(what));
     // Those that do not come are stood in for.
     void Promise.all(keys.map((k) => files.want(k))).then(() => {
       if (this.asked !== asked) return;

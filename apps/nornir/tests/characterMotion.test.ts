@@ -5,6 +5,8 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CharacterAssets } from '../src/app/character/assets';
+import { BODY_CLEARANCE, clearOfBody } from '../src/app/character/abody';
+import type { Limbs } from '../src/app/character/abody';
 import { layOnGround } from '../src/app/character/aground';
 import { CharacterFigure } from '../src/app/character/figure';
 import {
@@ -190,6 +192,107 @@ describe('spells', () => {
         expect(f.animator.state.actionClip, `${people} ${event.type}`).toMatch(name);
         f.dispose();
       }
+  });
+});
+
+describe('a thing in the hand', () => {
+  const NO_TURN = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const THICK = 0.1;
+  /** The left thigh alone, upright under a hip 0.1 m to the left, on a bone that does not move. */
+  const thigh: Limbs = {
+    count: 1,
+    bone: Int16Array.of(0),
+    ends: Float32Array.of(0.1, 0.9, 0, 0.1, 0.4, 0),
+    radius: Float32Array.of(THICK, THICK),
+    across: Float32Array.of(1, 0, 0),
+    out: Float32Array.of(1, 0, 0),
+    pelvis: 0,
+  };
+  /** A stick of 1.2 m held at its end, along its own y, a point every 5 cm. */
+  const stick = Float32Array.from(
+    Array.from({ length: 22 }, (_, i) => 1.2 - 0.05 * i).flatMap((y) => [0, y, 0]),
+  );
+  const GRIP = [0.1, 0.7, 0.6];
+  /** The bone's matrix, and the stick's: from the grip toward a point at the height of the thigh. */
+  const toward = (x: number): Float32Array => {
+    const d = [x - GRIP[0], 0, -GRIP[2]];
+    const l = Math.hypot(...d);
+    const [a, c] = [d[0] / l, d[2] / l];
+    return Float32Array.from([...NO_TURN, 0, 1, 0, 0, a, 0, c, 0, c, 0, -a, 0, ...GRIP, 1]);
+  };
+  /** How near the stick comes to the thigh's line (m), and at which side of it. */
+  const passes = (m: Float32Array): number => {
+    let near = Infinity;
+    for (let i = 0; i <= 600; i++) {
+      const y = (1.2 * i) / 600;
+      const [x, h, z] = [0, 1, 2].map((k) => m[20 + k] * y + m[28 + k]);
+      if (h > 0.4 && h < 0.9 && Math.hypot(x - 0.1, z) < Math.abs(near))
+        near = Math.hypot(x - 0.1, z) * Math.sign(x - 0.1);
+    }
+    return near;
+  };
+
+  it('comes out of a leg the short way, and out of its middle to the outside', () => {
+    // From where it touches the inside of the thigh to where it touches the outside.
+    for (let x = 0.01; x < 0.2; x += 0.01) {
+      const m = toward(x);
+      const turned = clearOfBody(m, 16, stick, thigh);
+      expect(turned).toBeLessThanOrEqual(BODY_CLEARANCE.most + 1e-6);
+      expect(Math.abs(passes(m)), `toward ${x.toFixed(2)}`).toBeGreaterThan(0.9 * THICK);
+      if (x > 0.09) expect(passes(m), `toward ${x.toFixed(2)}`).toBeGreaterThan(0);
+      if (x < 0.03) expect(passes(m), `toward ${x.toFixed(2)}`).toBeLessThan(0);
+      // It is turned about the grip and keeps its shape.
+      for (let k = 0; k < 3; k++) expect(m[28 + k]).toBeCloseTo(GRIP[k], 6);
+      expect(Math.hypot(m[20], m[21], m[22])).toBeCloseTo(1, 5);
+    }
+  });
+
+  it('stays to the last bit where the clip has it when it is clear, or turned at most 0', () => {
+    const clear = toward(0.4);
+    const was = clear.slice();
+    expect(clearOfBody(clear, 16, stick, thigh)).toBe(0);
+    expect(clear).toEqual(was);
+    const { most } = BODY_CLEARANCE;
+    BODY_CLEARANCE.most = 0;
+    try {
+      const deep = toward(0.1);
+      const [asked, last] = [deep.slice(), Float32Array.of(0.1, 0, 0)];
+      expect(clearOfBody(deep, 16, stick, thigh, null, last, DT)).toBe(0);
+      expect(deep).toEqual(asked);
+      expect([...last]).toEqual([0, 0, 0]);
+    } finally {
+      BODY_CLEARANCE.most = most;
+    }
+  });
+
+  it('is taken over a leg it swings through no faster than the rate', () => {
+    const last = new Float32Array(3);
+    const step = BODY_CLEARANCE.rate * DT;
+    let before = [0, 0, 0];
+    let furthest = 0;
+    // From the inside outward right through the thigh, and on until it is clear.
+    for (let x = -0.1; x < 0.45; x += 0.02) {
+      const m = toward(x);
+      furthest = Math.max(furthest, clearOfBody(m, 16, stick, thigh, null, last, DT));
+      expect(Math.hypot(...before.map((v, k) => last[k] - v))).toBeLessThan(step + 1e-6);
+      before = [...last];
+    }
+    expect(furthest).toBeGreaterThan(0.5 * step);
+    expect(furthest).toBeLessThanOrEqual(BODY_CLEARANCE.most + 1e-6);
+    expect(before).toEqual([0, 0, 0]);
+  });
+
+  it('turns less where both hands are on it, about the middle between them', () => {
+    const m = toward(0.12);
+    const was = m.slice();
+    // The other hand 0.4 m along the stick.
+    const at = [0, 1, 2].map((k) => m[28 + k] + 0.4 * m[20 + k]);
+    const turned = clearOfBody(m, 16, stick, thigh, at);
+    expect(turned).toBeGreaterThan(0.02);
+    for (const y of [0, 0.4]) {
+      const off = [0, 1, 2].map((k) => m[28 + k] + y * m[20 + k] - was[28 + k] - y * was[20 + k]);
+      expect(Math.hypot(...off)).toBeLessThan(BODY_CLEARANCE.slack + 1e-4);
+    }
   });
 });
 

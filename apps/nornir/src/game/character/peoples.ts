@@ -69,6 +69,18 @@ export interface ExtraPart {
   replaces: readonly LookKind[];
 }
 
+/** A coat's four colors (sRGB hex), one for each dye channel of a beast's texture set. */
+export interface Fur {
+  id: string;
+  name: string;
+  /** The coat itself (primary), and the muzzle and the light places of it (secondary). */
+  coat: string;
+  pale: string;
+  /** Nose, lips and pads (accent), and claws and teeth (metal). */
+  bare: string;
+  horn: string;
+}
+
 export interface People {
   id: string;
   /** What one of them is called, and several. */
@@ -93,9 +105,12 @@ export interface People {
    */
   posture: Partial<Record<BoneRole, readonly [number, number, number]>>;
   surface: {
-    kind: 'skin' | 'bark';
+    /** `fur` is a shape's (`shapes.ts`), no people's. */
+    kind: 'skin' | 'bark' | 'fur';
     /** Share of the upward-facing surface under moss, 0 to 1. */
     moss: number;
+    /** The coats of a body in fur, in the order of `skin`. */
+    furs?: readonly Fur[];
   };
   /** Palettes, sRGB hex. */
   skin: readonly string[];
@@ -128,8 +143,11 @@ export interface People {
    * how far from the bone the sockets of its hands and of its trunk lie.
    */
   held: { size: number; hand: number; trunk: number };
-  /** Equipment slots it cannot use, and parts (armor models) that do not fit it. */
-  forbidden: { slots: readonly string[]; parts: readonly string[] };
+  /**
+   * Equipment slots it cannot use, and parts (armor models) that do not fit it; with `others`
+   * none does that is worn and does not name it.
+   */
+  forbidden: { slots: readonly string[]; parts: readonly string[]; others?: boolean };
   /** The capsule round a body of mean height (m). */
   capsule: { radius: number; height: number };
   /**
@@ -390,7 +408,7 @@ export const PEOPLES: readonly People[] = [
   {
     id: 'troll',
     name: 'Troll',
-    plural: 'Trolls',
+    plural: 'Troll',
     frames: ['masculine'],
     build: { min: 0.1, max: 1 },
     height: { min: 2.6, max: 3.2, mean: 2.9 },
@@ -453,6 +471,7 @@ export const PEOPLES: readonly People[] = [
       },
       { id: 'troll.eyes', name: 'Eyes', optional: false, dye: 'eyes', replaces: ['eyes'] },
       { id: 'troll.hair', name: 'Hair', optional: false, dye: 'hair', replaces: ['hair'] },
+      { id: 'troll.tufts', name: 'Tufts', optional: false, dye: 'hair', replaces: [] },
       { id: 'troll.kilt', name: 'Hide kilt', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.garden', name: 'Ferns', optional: false, dye: 'own', replaces: [] },
       { id: 'troll.beard', name: 'Beard', optional: true, dye: 'hair', replaces: ['facialHair'] },
@@ -460,11 +479,9 @@ export const PEOPLES: readonly People[] = [
     ],
     head: 'troll',
     held: { size: 1.6, hand: 1.6, trunk: 2.3 },
-    // It has a vest, and takes up what it finds lying about; nothing else was ever cut its size.
-    forbidden: {
-      slots: ['head', 'shoulders', 'hands', 'legs', 'feet', 'cloak', 'belt', 'back'],
-      parts: ['nornir.cuirass', 'nornir.hauberk', 'nornir.robe', 'peasant.tunic', 'ranger.jerkin'],
-    },
+    // It wears what it made for itself, over the kilt it never takes off, and takes up what it
+    // finds lying about; nothing else was ever cut its size.
+    forbidden: { slots: ['cloak', 'belt', 'back'], parts: [], others: true },
     capsule: { radius: 0.7, height: 2.9 },
     gait: { speed: 0.8, rate: 0.55 },
   },

@@ -4,13 +4,15 @@
  * monospaced text, amber for what needs the eye, square corners).
  *
  * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
- *   health, distance, what the auto-attack waits for, a slow and its seconds, and whether it
+ *   health, its mood where its kind has one (a bärsärk roaring, raging or spent,
+ *   WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, and whether it
  *   fights back. The × clears the target, as Escape does.
  * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
  *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
- * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them.
+ * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them. A
+ *   critical hit's is larger and of a color of its own, whoever landed it (D-1029).
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
@@ -35,6 +37,8 @@ interface Float {
 
 const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
+/** How many hits the log keeps. */
+const HIT_LOG = 200;
 
 const SWING_WORDS: Record<SwingState, string> = {
   swinging: 'attacking',
@@ -51,6 +55,16 @@ export class FightHud {
   readonly el: HTMLDivElement;
   /** Every refusal shown, oldest first, for the browser tools (`?dev`). */
   readonly refusalLog: { time: number; action: string; reason: string; text: string }[] = [];
+  /** The last hits, oldest first, for the browser tools (`?dev`): who, whom, how much, critical. */
+  readonly hitLog: {
+    time: number;
+    id: string;
+    target: string;
+    amount: number;
+    critical: boolean;
+  }[] = [];
+  /** What a fighter's host says of its mood, for the target's line; null for nothing to say. */
+  moodOf: ((id: string) => string | null) | null = null;
   private readonly playerHealth: Bar;
   private readonly playerVigor: Bar;
   private readonly combatFlag: HTMLDivElement;
@@ -156,9 +170,15 @@ export class FightHud {
           this.refusalAt = now;
           this.refusalLog.push({ time: e.time, action: e.action, reason: e.reason, text: e.text });
           break;
-        case 'hit':
-          this.float(e.target, `${e.amount}`, e.target === this.playerId ? 'hurt' : 'dealt', now);
+        case 'hit': {
+          const { time, id, target, amount } = e;
+          const critical = e.critical === true;
+          const kind = target === this.playerId ? 'hurt' : 'dealt';
+          this.float(target, `${amount}`, critical ? `${kind} pg-critical` : kind, now);
+          this.hitLog.push({ time, id, target, amount, critical });
+          if (this.hitLog.length > HIT_LOG) this.hitLog.shift();
           break;
+        }
         case 'fall':
           this.float(e.id, `${e.amount}`, 'hurt', now);
           break;
@@ -189,7 +209,10 @@ export class FightHud {
     if (t) {
       this.targetName.textContent = t.name;
       this.targetHealth.set(t.health, t.spec.health);
-      const parts = [`${c.distance(me, t).toFixed(1)} m`];
+      // The mood first: the line is cut short where it runs out of the frame.
+      const mood = t.dead ? null : this.moodOf?.(t.id);
+      const parts = mood ? [mood] : [];
+      parts.push(`${c.distance(me, t).toFixed(1)} m`);
       const s = SWING_WORDS[c.swingState(this.playerId)];
       if (s) parts.push(s);
       const slow = t.slowUntil - c.time;

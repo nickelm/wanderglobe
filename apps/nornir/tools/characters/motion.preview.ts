@@ -4,10 +4,12 @@
  * time. One PNG a movement into `tools/out/motion/`, and the figures of its feet on the console.
  *
  * `set` runs a weapon class's whole set through (WEAPON: ready, three blows, the block, a spell,
- * blows taken, a stun, sheathing), `life` and `emotes` what there is outside a fight.
+ * blows taken, a stun, sheathing), `blows` four of its blows on end, `life` and `emotes` what there is outside a fight. `frenzy` is
+ * the bärsärk's (OFF=oneHanded: a weapon in each hand), and OF=draug WEAPON=twoHanded films with the draug's own clips:
+ * `foeStands`, `foeRises`, `foeWalks` and `foeChases` as fast as the rules have it go.
  *
- * Env: MOVES=walk,run,… for some (the walks and swings by default); PEOPLE, FRAME, WEAPON, OFF
- * (shield, focus), KEY another lot,
+ * Env: MOVES=walk,run,… for some (the walks and swings by default); PEOPLE, FRAME, WEAPON, OF, OFF
+ * (shield, focus, oneHanded for a second weapon), KEY another lot,
  * WEIGHT (cloth, leather, mail, plate) the character; W and H a frame's size;
  * TAG names the files. EYE=<degrees from the front>,<height>,<distance> looks from elsewhere.
  */
@@ -63,6 +65,8 @@ interface Move {
   /** Local x, y (m), heading (degrees) and the feet's height, where it starts. */
   at: readonly [number, number, number, number?];
   keys: (t: number) => Keys;
+  /** How fast it goes ahead (m/s), in place of the keys' own pace. */
+  pace?: number;
   /** The first frame's time and the time between frames (s), and how many. */
   from: number;
   every: number;
@@ -133,7 +137,72 @@ const emote = (e: 'wave' | 'cheer' | 'bow' | 'dance' | 'point' | 'shrug' | 'no' 
   shots: [0.35, 0.8, 1.2],
   lasts: 3,
 });
+const armed: Told = (d) => {
+  d.stance = 'combat';
+  d.drawn = true;
+  d.events.push({ type: 'draw' });
+};
+const roar = { type: 'frenzy', phase: 'roar' } as const;
+/** On at a steady pace (m/s) with the weapon in its hands. */
+const goes = (speed: number, every: number): Move => ({
+  at: FLAT,
+  keys: () => go(1, 0, false),
+  pace: speed,
+  told: [[0.1, armed]],
+  from: 2.4,
+  every,
+  frames: 9,
+  eye: [70, 1.2, 4],
+});
 const MOVES: Record<string, Move> = {
+  frenzy: scene(
+    [25, 1.7, 4.8],
+    [
+      { tell: armed, shots: [1.7], lasts: 1.8 },
+      {
+        tell: roar,
+        shots: [0.1, 0.2, 0.3, 0.42, 0.5, 0.6, 0.8, 0.9, 1, 1.1, 1.3, 1.55, 1.7, 1.8, 2],
+        lasts: 2.2,
+      },
+    ],
+  ),
+  // The roar's way back broken off by the first steps of the rage.
+  frenzyRuns: {
+    at: FLAT,
+    keys: (t) => (t > 2.8 ? go(1) : {}),
+    told: [
+      [0.1, armed],
+      [1.2, roar],
+    ],
+    from: 2.3,
+    every: 0.1,
+    frames: 18,
+    eye: [40, 1.35, 4],
+  },
+  foeStands: scene(
+    [50, 1.2, 4],
+    [
+      { shots: [0.1, 0.6, 1.1], lasts: 1.3 },
+      { tell: armed, shots: [0.3, 0.6, 0.9, 1.4, 2, 2.6], lasts: 3 },
+    ],
+  ),
+  foeRises: scene(
+    [60, 1.2, 4.4],
+    [
+      {
+        tell: (d) => void Object.assign(d, { sitting: true, posture: 'lying' }),
+        shots: [2.4],
+        lasts: 3,
+      },
+      {
+        tell: (d) => void (d.sitting = false),
+        shots: [0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.8],
+        lasts: 2,
+      },
+    ],
+  ),
+  foeWalks: goes(1.6, 0.13),
+  foeChases: goes(3.2, 0.08),
   set: scene(
     [35, 1.35, 4.4],
     [
@@ -168,6 +237,18 @@ const MOVES: Record<string, Move> = {
         shots: [0.3, 0.6, 0.9, 1.3],
         lasts: 1.6,
       },
+    ],
+  ),
+  // Four plain blows at the player's pace, each the set's own choice after the last.
+  blows: scene(
+    [20, 1.3, 3.6],
+    [
+      { tell: armed, shots: [], lasts: 1.8 },
+      ...Array.from({ length: 4 }, () => ({
+        tell: { type: 'attack', windup: 0.35 } as const,
+        shots: [0.1, 0.2, 0.28, 0.35, 0.42, 0.5, 0.65, 0.85, 1.1],
+        lasts: 2.4,
+      })),
     ],
   ),
   // Before the half-meter box, its edge at the heels.
@@ -394,6 +475,7 @@ it('films the player', async () => {
     },
     3,
   );
+  if (env.OF) Object.assign(person, { moves: env.OF });
   console.log(`${person.equipment.items.mainHand?.type ?? 'nothing'} in the hand`);
   const floorAt = provingFloor(ground, obstacles);
 
@@ -419,7 +501,10 @@ it('films the player', async () => {
       },
       { character: person, load: () => Promise.resolve(assets) },
     );
-    player.controller.tuning = figure.body.tuning;
+    player.controller.tuning = {
+      ...figure.body.tuning,
+      ...(m.pace ? { walk: m.pace } : {}),
+    };
     figure.visible = true;
     figure.load();
     while (!figure.figure) {
