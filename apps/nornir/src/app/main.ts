@@ -194,7 +194,8 @@ import { parseBodyGoto, bodyGoto, troubleGround, TroubleLog } from '../game/char
 import { downloadJson, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
 import { ProvingTouch } from './proving/touch';
-import { hasTouch } from './touchControls';
+import { hasTouch, TouchControls } from './touchControls';
+import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
 import { deviceBudget, showMemory, thisDevice } from './deviceBudget';
@@ -225,6 +226,9 @@ interface PendingWalk {
   at?: SavedPlace;
 }
 
+/** Under this sine of the sun's height a review place's clock goes on, by touch, to REVIEW_HOUR there. */
+const REVIEW_SUN = 0.17;
+const REVIEW_HOUR = 15;
 /** The chase camera's snapback after an orbit, kept in the browser (F8 and the debug panel). */
 const FOLLOW_KEY = 'wanderglobe.cameraFollow';
 function storedFollow(): ViewGuiParams['cameraFollow'] {
@@ -663,6 +667,10 @@ async function main(): Promise<void> {
     ? new ProvingTouch(renderer.domElement, document.body, 'Map')
     : null;
   if (touch) touch.visible = false;
+  document.body.classList.toggle('wg-touch', touch !== null);
+  /** The free camera's stick and height slider on a touch screen. */
+  const flyStick = { forward: 0, right: 0, climb: 0, boost: 0 };
+  const flyTouch = touch ? new TouchControls(flyStick) : null;
   /** The character's controls in the chase view, the proving page's too (WP-2.121). */
   const controls = new ChaseControls();
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
@@ -1122,6 +1130,11 @@ async function main(): Promise<void> {
         });
       },
       walkAt: (place) => {
+        // By touch a review place is its view, as in the Places panel.
+        if (touch && place.kind === 'review') {
+          goToPlace(place);
+          return;
+        }
         void withCharacter(() => {
           if (globe.terrainReady) enterWalk(place.walk.spot, undefined, place.walk.heading);
         });
@@ -1133,6 +1146,7 @@ async function main(): Promise<void> {
       },
     },
     worldParams.seed,
+    touch !== null,
   );
   const nameCharacter = () => {
     const { name, people } = currentCharacter().appearance;
@@ -1277,6 +1291,14 @@ async function main(): Promise<void> {
     if (!globe.terrainReady) return;
     lastJump = places.indexOf(p);
     panel.list.select(p);
+    // A review place across the globe is often in the dark, and a phone has no [ ] at hand: its
+    // clock goes on to mid-afternoon there.
+    if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
+      const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+      const day = orbitParams.solarDay;
+      const on = REVIEW_HOUR * HOUR - localSolarTime(gameTime, lon, orbitParams, calendar);
+      jumpTime(gameTime + (((on % day) + day) % day));
+    }
     if (viewParams.mode !== 'fly') setMode('fly');
     const v = p.view;
     const ob = globe.observer;
@@ -1296,7 +1318,10 @@ async function main(): Promise<void> {
       ob.collide = true;
     }
     free.announce(
-      `${p.label} · ${PLACE_LABELS[p.kind]}: ${p.description}${ob.collide ? '' : ' (collision off: G)'}`,
+      touch
+        ? `${p.label}: ${p.description}`
+        : `${p.label} · ${PLACE_LABELS[p.kind]}: ${p.description}${ob.collide ? '' : ' (collision off: G)'}`,
+      touch ? 20 : undefined,
     );
   };
   /** The place of a kind (or any) nearest the camera, or the next one after the last jumped to. */
@@ -1311,11 +1336,36 @@ async function main(): Promise<void> {
     const p = which === 'nearest' ? list[nearestPlace(list, here)]! : list[(at + 1) % list.length]!;
     goToPlace(p);
   };
-  const panel = new PlacesPanel({
-    pick: (p) => goToPlace(p),
-    nearest: (kind) => goToKind(kind, 'nearest'),
-    next: (kind) => goToKind(kind, 'next'),
-  });
+  const panel = new PlacesPanel(
+    {
+      pick: (p) => goToPlace(p),
+      nearest: (kind) => goToKind(kind, 'nearest'),
+      next: (kind) => goToKind(kind, 'next'),
+    },
+    touch !== null,
+  );
+  /** A touch screen's way to the places, the free camera's exits and the clock (`touchMenu.ts`). */
+  const touchMenu = touch
+    ? new TouchMenu((act) => {
+        if (act === 'map') setMode('map');
+        else if (act === 'back') {
+          if (!free.returning) returnToCharacter();
+        } else if (act === 'stand') {
+          if (free.returning) return;
+          standUnderCamera();
+          returnToCharacter();
+        } else if (fair()) return;
+        else if (act === 'places') panel.toggle();
+        else if (act === 'next') goToKind(panel.list.kind, 'next');
+        else jumpTime(stepTime(gameTime, 'hour', act === 'later' ? 1 : -1, orbitParams));
+      })
+    : null;
+  /** Brings the character under the free camera (T): on the highest floor there, a tunnel's from inside its bore. */
+  const standUnderCamera = () => {
+    putWalker(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
+    standWalker();
+    teleported = true;
+  };
   // The world cache, which creates the saves' store with it in a new database (WP-2.116).
   const store = new WorldStore(indexedDB, [SAVE_STORE]);
   const buildScreen = new BuildScreen();
@@ -2130,6 +2180,9 @@ async function main(): Promise<void> {
     const fingers = touch?.take() ?? null;
     if (touch) touch.visible = viewParams.mode === 'walk' && !challenge.play.holding;
     if (fingers?.reset && viewParams.mode === 'walk') setMode('map');
+    if (flyTouch) flyTouch.visible = viewParams.mode === 'fly' && !bench;
+    touchMenu?.show(challenge.play.holding || bench ? 'map' : viewParams.mode);
+    if (touch && viewParams.mode === 'map') panel.el.hidden = true;
     if (intent.pressed.has('freeCamera') && globe.terrainReady) {
       if (viewParams.mode === 'walk') {
         if (!fair()) setMode('fly');
@@ -2147,21 +2200,17 @@ async function main(): Promise<void> {
     }
     // Under a card, and where the walk's touch controls stand, the HUD rests (WP-2.125a).
     hud.resting =
-      viewParams.mode === 'walk' && (challenge.play.holding || (touch !== null && !hudOnTouch));
+      viewParams.mode !== 'map' &&
+      ((viewParams.mode === 'walk' && challenge.play.holding) || (touch !== null && !hudOnTouch));
     if (viewParams.mode === 'fly' && !bench) {
       if (free.returning) {
         if (free.updateGlide(dt)) setMode('walk');
       } else {
-        const ev = free.apply(intent, radPerPixel(), dt);
-        if (ev.teleport) {
-          // On the highest floor under the camera: a tunnel's from inside its bore.
-          putWalker(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
-          standWalker();
-          teleported = true;
-        }
+        const ev = free.apply(intent, radPerPixel(), dt, flyTouch ? flyStick : null);
+        if (ev.teleport) standUnderCamera();
         if (ev.copy) copyTheView();
       }
-      freeLine.textContent = free.status();
+      freeLine.textContent = touch ? free.briefStatus() : free.status();
     }
     walkedTime = Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
     if (viewParams.mode === 'walk') {

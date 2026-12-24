@@ -3248,6 +3248,8 @@ Wanderglobe, built in one overnight session on 2026-12-23 from Niklas's brief, o
 
 **Done when:** the rules and the budget of `docs/water/budgets.md` hold on seed 1983; the shots of `docs/water/shots.json` before and after are in `docs/water/overnight-report.md`; Niklas has walked a river on the G14 (the load time, the plan's cost on a real GPU and the frame time near water are unmeasured) and signs off.
 
+**The review on a phone** (2026-12-24, Niklas: "Be sure to upload places for me to visit automatically as well (with a menu that can be accessed without a keyboard)."). The stage's 23 views of seed 1983 were in the Places list, which only L opened. On a touch screen the world view now has a row of buttons (`apps/nornir/src/app/touchMenu.ts`): Places, −1 h and +1 h in the walk, and in the free camera also Next, Stand here, Back and Map. The list opens on the review places there, on the start screen too, where a tap on one flies to its view; a place in the dark has its clock moved on to 15:00. The free camera has a stick, a height slider and a ×10 button (`touchControls.ts`), and the HUD rests there as it does in the walk. A keyboard's controls are as before.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

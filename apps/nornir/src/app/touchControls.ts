@@ -1,5 +1,5 @@
 /**
- * On-screen controls for the observer camera on touch screens:
+ * On-screen controls for the free camera on touch screens (`freeCamera.ts`):
  * what the keyboard does on a desktop.
  *
  * - **Move stick** (bottom left): push to move; up moves along the view
@@ -8,7 +8,7 @@
  *   resting thumb still.
  * - **Height slider** (bottom right): push up to climb and down to sink
  *   straight, as R/F; it springs back to the middle on release.
- * - **×5** (above the slider): toggles the fast pace, as holding Shift.
+ * - **×10** (above the slider): toggles the fast pace, as holding Shift.
  *
  * Looking around and zooming stay gestures on the view itself
  * (orbitCamera.ts `attachOrbitInput`): one finger looks as the mouse does
@@ -17,6 +17,8 @@
  * Panels follow visual-style Part I, _User Interface_: dark translucent,
  * square corners, amber when active.
  */
+
+import './touchMenu.css';
 
 /** What the controls drive: analog walk and climb in −1..1, and the fast pace. */
 export interface StickInput {
@@ -84,8 +86,8 @@ export class TouchControls {
     this.fast = document.createElement('button');
     this.fast.type = 'button';
     this.fast.className = 'touch-fast';
-    this.fast.textContent = '×5';
-    this.fast.title = 'Move five times faster';
+    this.fast.textContent = '×10';
+    this.fast.title = 'Move ten times faster';
     this.fast.addEventListener('click', () => {
       this.input.boost = this.input.boost ? 0 : 1;
       this.fast.classList.toggle('active', this.input.boost > 0);

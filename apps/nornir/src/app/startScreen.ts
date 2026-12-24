@@ -68,7 +68,13 @@ export class StartScreen {
   private readonly weatherSelect: HTMLSelectElement;
   private readonly places: PlaceList;
 
-  constructor(events: StartScreenEvents, seed: string, parent: HTMLElement = document.body) {
+  /** `touch`: the list of places opens on the review places, as in the touch menu's panel. */
+  constructor(
+    events: StartScreenEvents,
+    seed: string,
+    touch = false,
+    parent: HTMLElement = document.body,
+  ) {
     const el = (this.el = document.createElement('div'));
     el.className = 'wg-panel wg-start';
     el.innerHTML = `
@@ -155,7 +161,7 @@ export class StartScreen {
       events.weatherChanged(this.options.weather);
     });
     this.walkButton.addEventListener('click', () => events.walk());
-    this.places = new PlaceList((p) => events.walkAt(p));
+    this.places = new PlaceList((p) => events.walkAt(p), touch ? 'review' : 'all');
     q<HTMLDivElement>('.wg-start-places').appendChild(this.places.el);
     parent.appendChild(el);
   }

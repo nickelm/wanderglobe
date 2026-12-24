@@ -1,0 +1,119 @@
+/* The touch screen's menu (touchMenu.ts) and the free camera's stick and slider (touchControls.ts). */
+.wg-touch-menu {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.wg-touch-menu[hidden],
+.wg-touch-menu button[hidden],
+.touch-controls[hidden] {
+  display: none;
+}
+
+.wg-touch-menu button,
+.touch-fast {
+  min-height: 44px;
+  padding: 0 12px;
+  font:
+    600 14px ui-monospace,
+    Consolas,
+    monospace;
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.wg-touch-menu button:active,
+.touch-fast:active,
+.touch-fast.active {
+  color: #ffb347;
+  border-color: #ffb347;
+}
+
+/* The bar wraps to two rows on an upright phone: the list and the free camera's line stand under it. */
+.wg-touch .wg-places {
+  --wg-top: calc(118px + env(safe-area-inset-top));
+}
+
+.wg-touch .wg-places .wg-place-rows {
+  max-height: min(45vh, 28rem);
+}
+
+.wg-touch .wg-places .wg-place-row {
+  min-height: 44px;
+}
+
+.wg-touch .wg-free-camera {
+  top: calc(118px + env(safe-area-inset-top));
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  white-space: normal;
+}
+
+@media (min-width: 641px) {
+  .wg-touch .wg-places {
+    --wg-top: calc(64px + env(safe-area-inset-top));
+  }
+
+  .wg-touch .wg-free-camera {
+    top: calc(64px + env(safe-area-inset-top));
+  }
+}
+
+.touch-stick,
+.touch-slider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgb(255 255 255 / 0.45);
+  background: rgb(0 0 0 / 0.3);
+  touch-action: none;
+}
+
+.touch-stick {
+  position: fixed;
+  left: calc(20px + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 132px;
+  height: 132px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  z-index: 21;
+}
+
+.touch-knob {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  pointer-events: none;
+}
+
+.touch-right {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 21;
+}
+
+.touch-slider {
+  width: 60px;
+  height: 160px;
+  box-sizing: border-box;
+  border-radius: 30px;
+}
