@@ -3189,11 +3189,17 @@ Both. The `nornir` path of the browser bench, hosted in Nornir (D-678), along th
 
 **Done when:** 60 frames a second on the G14 in Chromium along the route with the character, 12 wolves and vegetation collision, the table of P-048, section 9, filled in; the scripted walk passes in CI; the playtest's report with its trouble log as review places; Niklas plays it and signs off, and phase 3 opens.
 
-### WP-2.161 The first Norse monsters: bärsärk, draug, jättevarg and bjära
+### WP-2.163 The characters' polish
 
-Nornir, after WP-2.132, on WP-2.126's combat and WP-2.127's packs (P-054, D-916). Four foes that with the varg carry a first zone from village to ruin. The bärsärk and the draug are characters on the present rig with the present gear: the bärsärk bites its shield and rages, a state the player sees coming; the draug is strong and slow, walks at night and in ruins, and fades when it falls. The jättevarg is the wolf made larger, with a coat and numbers of its own, one above a pack. The bjära is a small model of our own, a hare or ball of yarn that flees more than it fights and falls apart into yarn. Each gets a record of its kind: its name with gender and four forms, its lands, its role and what a player can learn about it. Laying a draug to rest by burial or law waits for the quests (phase 6). No gore.
+Nornir, ahead of WP-2.132 (D-1014), on WP-2.120's handover. Its open questions with Niklas's yes of 2026-12-24: (b) eyes, brows and hair on one texture set, so a character holds a layer less of the texture arrays; (a) the surface maps at full size on the desktop, phones as they are; (c) garments for the troll, which wore one vest; (d) the wolf's model, the largest file a page fetched, packed as the characters' files are; (f) the proving ground's save holds the character. And the worst of the known faults: the troll's thighs through its kilt, a foot dragged in the troll's greatsword set, shins through a robe at a sideways run, and weapons in the thigh or hip. Left out: the engine's hook for a lost device (e, the world track) and a robe's swinging skirt (g, D-927).
 
-**Done when:** each of the four fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
+**Done when:** the characters' checks show each fault's figure before and after; the texture memory of one character and of 31 is measured before and after; a troll can be dressed in cloth, leather and plate from the creator; the proving ground's save brings the character back; the wolf's file is under 200 KB; `npm run check` passes.
+
+### WP-2.161 The first Norse monsters: bärsärk, draug, jättevarg and bjära, and the rövare
+
+Nornir, after WP-2.163 and ahead of WP-2.132 (D-1014; first ordered after it), on WP-2.126's combat and WP-2.127's packs (P-054, D-916). With them, since 2026-12-24, the first foes of the peoples: a _rövare_, a människa or a troll who robs on the roads, a character in generated gear (D-1013). Four foes that with the varg carry a first zone from village to ruin. The bärsärk and the draug are characters on the present rig with the present gear: the bärsärk bites its shield and rages, a state the player sees coming; the draug is strong and slow, walks at night and in ruins, and fades when it falls. The jättevarg is the wolf made larger, with a coat and numbers of its own, one above a pack. The bjära is a small model of our own, a hare or ball of yarn that flees more than it fights and falls apart into yarn. Each gets a record of its kind: its name with gender and four forms, its lands, its role and what a player can learn about it. Laying a draug to rest by burial or law waits for the quests (phase 6). No gore.
+
+**Done when:** each of the four, and the rövare of both peoples, fights, flees or falls by its own rules on the proving ground, with tests of each rule; frames of each beside a människa; twelve of them mixed stay within the wolves' budget; the names' forms are read by Niklas.
 
 ## Phase 2 polish — later
 

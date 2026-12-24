@@ -6589,3 +6589,11 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 **Question** (P-052). In the 17 measured zones named forest, woods or jungle, something is in view 9 to 32% of the time. Is an opening a rule of the world or a later tool of the director? **Recommendation.** A rule of the world: along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range (WP-2.156).
 
 **Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+### D-1013 · 2026-12-24 · holds · Trolls and människor may be foes: the rövare
+
+**Question** (P-054, WP-2.161). P-054 makes the troll a people and says that no monster is called a troll. Niklas, 2026-12-24: "there should also be hostile trolls (and humans too, of course)." **Decision.** Members of the peoples may be foes outside the factions' wars (Sections 13 and 20 of the design have those already). They are no kind of monster: one who robs on the roads is a _rövare_, one role over the peoples, of which the troll and the människa come first, drawn as characters in generated gear. The design document needs no change. **Open in it:** the word. _Rövare_ (rövare, rövaren, rövarna) is recommended; _stråtrövare_ and _fredlös_ are the alternatives. Niklas reads it with the other names' forms at WP-2.161's handover.
+
+### D-1014 · 2026-12-24 · holds · The characters' polish and the first foes run before the slice closes
+
+**Question.** WP-2.161 stood after WP-2.132 in the game track's order, and WP-2.120's handover left seven open questions. **Decision** (Niklas, 2026-12-24, to "Shall I start on the character polish, then build the first four monsters ahead of WP-2.132?": "Yes, please do!"). WP-2.163, the characters' polish, runs first: one texture set for eyes, brows and hair (question b), full-size surface maps on the desktop (a), garments for the troll (c), the wolf's model packed (d), the proving ground's save holding the character (f), and the worst of the known clipping and foot slide. Then WP-2.161, which needs only WP-2.126's combat and WP-2.127's packs. The engine's hook for a lost device (e) stays on the world track, and a robe's swinging skirt (g, D-927) waits for a look in play.
