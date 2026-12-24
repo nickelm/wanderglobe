@@ -250,7 +250,7 @@ export const FOES = {
       flee: { below: 0, for: 0, far: 0 },
       leash: 120,
       gone: 2,
-      gear: { weapon: 'twoHanded', offHand: 'none', weight: 'mail', wear: 1 },
+      gear: { weapon: 'twoHanded', offHand: 'none', weight: 'cloth', wear: 1 },
     },
     /** A hare of yarn that flees more than it fights; its own rules are `bjara` below. */
     bjara: {

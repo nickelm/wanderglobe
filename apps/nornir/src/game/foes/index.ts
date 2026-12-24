@@ -18,6 +18,6 @@ export { FOE_OVERLAYS } from './overlays';
 export { BERSERK } from './berserk';
 export { DRAUG } from './draug';
 export { BJARA } from './bjara';
-export { foeAppearance, foeGear, foeOutfit } from './looks';
+export { foeAppearance, foeGear, foeOutfit, foeStyle } from './looks';
 export { drive, offset, toward, towardDir, turnTo } from './steer';
 export type { Offset } from './steer';

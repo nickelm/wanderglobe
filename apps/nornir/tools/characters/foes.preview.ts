@@ -8,6 +8,8 @@
  *   a people.
  * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
+ * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
+ *   the bärsärkar and the människor who rob: what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot.
  * - `bite`: the bärsärk's shield bite, its rage and what comes after; `draug`: dormant, the
@@ -15,7 +17,7 @@
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
- * Env: SHOTS=kinds,peoples,bands,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
+ * Env: SHOTS=kinds,peoples,many,bands,dozen,spots,bite,draug,night,fall,troll,bjara for some (all by default); W and H a
  * tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
@@ -432,6 +434,44 @@ it('draws the first foes', async () => {
       }
       await write('peoples', tiles, notes, 1);
       p.close();
+    },
+
+    async many() {
+      // Eight draws of a kind in a row, 10 m from the eye, beside the människa.
+      const [x0, y0] = [-70, -66];
+      for (const [name, ask] of [
+        ['vatte', { kind: 'rovare', people: 'vatte' }],
+        ['draug', { kind: 'draug' }],
+        ['barsark', { kind: 'barsark' }],
+        ['rovare', { kind: 'rovare' }],
+      ] as const) {
+        const p = await open(x0 - 4.6, y0, 180);
+        p.foes.rules.quiet(1e6);
+        for (let i = 0; i < 8; i++)
+          p.foes.spawnAt(ask.kind, x0 - 3.4 + i * 1.15, y0, {
+            count: 1,
+            ...('people' in ask ? { people: ask.people } : {}),
+          });
+        await p.dressed();
+        p.run(1);
+        // The draugar on their feet: struck, they rise, and are put back in the row.
+        if (ask.kind === 'draug') {
+          for (const f of p.foes.rules.all) p.strike(f, 1);
+          p.run(FOES.draug.rise + 0.4);
+        }
+        p.foes.rules.all.forEach((f, i) => {
+          f.controller.place(ground.direction(x0 - 3.4 + i * 1.15, y0), 180 * DEG);
+          f.controller.body.settle();
+        });
+        p.run(0.1);
+        const view: View = {
+          eye: [x0, y0 - 10, 1.8],
+          at: [x0, y0, 0.9],
+          fov: Math.max(16, 2 * Math.atan((5.4 / 10) * (H / W)) * (180 / Math.PI)),
+        };
+        await write(`many-${name}`, [await p.shoot(view)], [`eight: ${p.foes.summary ?? ''}`]);
+        p.close();
+      }
     },
 
     async bands() {

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rng } from '@nickelm/wanderglobe/core';
-import { bodyCapsule, validateAppearance } from '../src/game/character/appearance';
+import { bodyCapsule, faceOf, NONE, validateAppearance } from '../src/game/character/appearance';
 import { CHARACTER_TUNING } from '../src/game/character/controller';
 import { DEFAULT_PEOPLE, peopleById, PEOPLES } from '../src/game/character/peoples';
 import { COMBAT } from '../src/game/combat';
@@ -21,12 +21,14 @@ import {
   foeKind,
   foeOutfit,
   FOES,
+  foeStyle,
   foeVariant,
   isFoeKind,
   kindLabel,
 } from '../src/game/foes';
 import type { FoeNumbers, FoeVariant } from '../src/game/foes';
 import {
+  DYE_MATERIALS,
   itemProblems,
   itemType,
   partCatalog,
@@ -359,7 +361,119 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       expect(a.skin.index).toBe(human.skin.length - 1);
       expect(a.skin.warm).toBe(-1);
       expect(a.proportions.build).toBe(0.8);
+      expect(['#77736d', '#b9b5ad']).toContain(a.hair.color);
     }
+  });
+
+  it('makes every vätte that fights old at first sight: gray, bearded, hard-faced, heavy', () => {
+    const vatte = peopleById('vatte')!;
+    const human = peopleById('human')!;
+    const gray = ['#77736d', '#b9b5ad', '#ece8df'];
+    const styles = new Set<string>();
+    const colors = new Set<string>();
+    // The one kind it is met as, and any other that were given its people.
+    for (const id of ['rovare', 'barsark', 'draug'] as const)
+      for (let k = 0; k < 400; k++) {
+        const a = foeAppearance(foeKind(id), vatte, rng(k, 'nornir-foes-test').fork(`old/${id}`));
+        expect(validateAppearance(a, vatte)).toEqual([]);
+        // The feminine body has nothing that says old at once: they all have the other.
+        expect(a.body.frame).toBe('masculine');
+        expect(a.facialHair).toBe('beard');
+        expect(gray).toContain(a.hair.color);
+        expect(a.hair.style).not.toBe(NONE);
+        expect(a.face).toBe('weathered');
+        const face = faceOf(a, vatte);
+        expect(face.nose).toBe(1);
+        expect(face.jaw).toBeGreaterThan(0.65);
+        expect(face.browRidge).toBeGreaterThan(0.65);
+        expect(face.cheeks).toBe(-1);
+        // Not a child's large eyes, nor a child's large head on a slight body.
+        expect(face.eyeSize).toBeLessThan(0);
+        expect(a.proportions.build).toBeGreaterThanOrEqual(0.7);
+        expect(a.proportions.shoulders).toBeGreaterThanOrEqual(0.6);
+        expect(a.proportions.head).toBeLessThanOrEqual(-0.7);
+        styles.add(a.hair.style);
+        colors.add(a.hair.color);
+      }
+    expect([...styles].sort()).toEqual(['long', 'parted']);
+    expect(colors.size).toBe(3);
+    // Nothing on the head hides the hair, though the människor who rob wear their caps.
+    const head = (p: typeof vatte, k: number) =>
+      foeOutfit(foeKind('rovare'), p, rng(k, 'nornir-foes-test'), SEED, shipped, names).items.head;
+    let caps = 0;
+    for (let k = 0; k < 100; k++) {
+      expect(head(vatte, k)).toBeUndefined();
+      if (head(human, k)) caps++;
+    }
+    expect(caps).toBeGreaterThan(50);
+  });
+
+  it('dresses the draug in the grave’s grays, its forearms and hands bare, with nothing for a road', () => {
+    const human = peopleById('human')!;
+    const cold = ['cloth.slate', 'cloth.woad', 'cloth.pine', 'cloth.soot'];
+    const own = new Set<string>();
+    for (let k = 0; k < 150; k++) {
+      const e = foeOutfit(foeKind('draug'), human, stream(`grave/${k}`), k, shipped, names);
+      own.add(foeStyle(foeKind('draug'), human, k).palette.cloth[0]);
+      for (const slot of ['back', 'head', 'hands'] as const) expect(e.items[slot]).toBeUndefined();
+      expect(e.items.chest?.type).toBe('tunic');
+      for (const item of Object.values(e.items)) {
+        expect(itemProblems(item, shipped, human)).toEqual([]);
+        for (const id of item.parts) {
+          const part = shipped.get(id)!;
+          expect(part.slot).not.toBe('pouch');
+          expect(part.covers).not.toContain('forearms');
+          expect(part.covers).not.toContain('hands');
+        }
+        if (item.slot === 'mainHand') continue;
+        for (const id of Object.values(item.materials)) {
+          const { kind } = DYE_MATERIALS[id];
+          if (kind === 'cloth') expect(cold).toContain(id);
+          if (kind === 'leather') expect(['leather.grey', 'leather.black']).toContain(id);
+        }
+      }
+    }
+    expect([...own].sort()).toEqual(['cloth.pine', 'cloth.slate', 'cloth.woad']);
+  });
+
+  it('gives the bärsärk nothing on its back, where a rövare may carry a pack', () => {
+    const human = peopleById('human')!;
+    const packs = (id: 'barsark' | 'rovare') =>
+      Array.from({ length: 100 }, (_, k) =>
+        foeOutfit(foeKind(id), human, stream(`back/${k}`), SEED, shipped, names),
+      ).filter((e) => e.items.back).length;
+    expect(packs('barsark')).toBe(0);
+    expect(packs('rovare')).toBeGreaterThan(10);
+  });
+
+  it('dresses each people’s rövare in colors of their own, in every world', () => {
+    const rovare = foeKind('rovare');
+    const wearsIn = new Set<string>();
+    for (let world = 0; world < 60; world++) {
+      const styles = PEOPLES.map((p) => foeStyle(rovare, p, world));
+      expect(foeStyle(rovare, PEOPLES[0], world)).toEqual(styles[0]);
+      expect(new Set(styles.map((s) => s.id)).size).toBe(PEOPLES.length);
+      expect(new Set(styles.map((s) => s.palette.cloth[0])).size).toBe(PEOPLES.length);
+      expect(new Set(styles.map((s) => s.palette.leather[0])).size).toBe(PEOPLES.length);
+      // Not the draug's grays, blues and cold greens.
+      for (const s of styles) {
+        expect(['cloth.slate', 'cloth.woad', 'cloth.pine']).not.toContain(s.palette.cloth[0]);
+        expect(s.palette.leather).not.toContain('leather.grey');
+      }
+      wearsIn.add(styles[0].palette.cloth[0]);
+      // A band keeps to its one leather.
+      PEOPLES.forEach((p, i) => {
+        const draw = stream(`band/${world}/${p.id}`);
+        const { items } = foeOutfit(rovare, p, draw, world, shipped, names);
+        for (const item of Object.values(items)) {
+          const main = item.materials.primary!;
+          if (item.armorWeight === 'leather') expect(main).toBe(styles[i].palette.leather[0]);
+          if (item.slot === 'cloak') expect(main).toBe(styles[i].palette.cloth[0]);
+        }
+      });
+    }
+    // Which people wears which is the world's draw.
+    expect(wearsIn.size).toBe(5);
   });
 
   it('can make each kind’s weapon and off hand for each of its peoples', () => {
@@ -370,7 +484,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       'rovare.vatte': ['oneHanded', 'none', 'leather'],
       'rovare.troll': ['twoHanded', 'none', 'leather'],
       barsark: ['oneHanded', 'shield', 'leather'],
-      draug: ['twoHanded', 'none', 'mail'],
+      draug: ['twoHanded', 'none', 'cloth'],
     };
     for (const k of humanoid)
       for (const id of k.peoples!) {
