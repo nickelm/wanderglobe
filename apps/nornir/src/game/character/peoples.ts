@@ -104,6 +104,8 @@ export interface People {
    * one mirrors y and z.
    */
   posture: Partial<Record<BoneRole, readonly [number, number, number]>>;
+  /** What is added to it while it roars, in the same measures. */
+  cry?: Partial<Record<BoneRole, readonly [number, number, number]>>;
   surface: {
     /** `fur` is a shape's (`shapes.ts`), no people's. */
     kind: 'skin' | 'bark' | 'fur';

@@ -36,6 +36,8 @@ export interface Shape {
   /** As a people has them: its bones against the plain body's, its carriage, its gait. */
   proportions: People['proportions'];
   posture: People['posture'];
+  /** How it holds itself besides while it roars. */
+  cry?: People['posture'];
   /** The capsule round it (m). */
   capsule: People['capsule'];
   /**
@@ -176,6 +178,8 @@ export const SHAPES: readonly Shape[] = [
       head: [-0.32, 0, 0],
       upperArm: [-0.08, 0, 0.08],
     },
+    // It howls: its muzzle goes up to the sky with its weapons.
+    cry: { neck: [-0.22, 0, 0], head: [-0.45, 0, 0] },
     capsule: { radius: 0.42, height: 2.3 },
     held: { size: 1.05, hand: 1.55, trunk: 1.4 },
     // Its haunches, not its belly, are in the way of a long haft, and the troll's clips go round them.
@@ -268,6 +272,7 @@ export function shapeBody(s: Shape): People {
     proportions: s.proportions,
     limits: ITS_OWN,
     posture: s.posture,
+    ...(s.cry && { cry: s.cry }),
     surface: { kind: 'fur', moss: 0, furs: s.furs },
     skin: coats,
     hairColors: coats,
