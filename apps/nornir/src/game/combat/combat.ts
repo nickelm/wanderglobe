@@ -113,10 +113,11 @@ export class Fighter {
   /** Since when the target has been out of sight (s); null while it is in sight. */
   unseenSince: number | null = null;
   /**
-   * What a fighter's own rules lay on its blows for a while (a bärsärk's rage, WP-2.161): the
-   * damage it deals and the damage it takes are multiplied by `dealt` and `taken`, and its
-   * auto-attack's interval is divided by `haste`. All 1 unless its rules say otherwise, and 1
-   * again when it is revived.
+   * What a fighter's own rules lay on it for a while: the damage it deals and the damage it takes
+   * are multiplied by `dealt` and `taken`, and its auto-attack's interval is divided by `haste`.
+   * A bärsärk's rage lays the last two (its blows are `critical` instead, D-1029); `dealt` waits
+   * for spells and wounds (D-1020). All 1 unless its rules say otherwise, and 1 again when it is
+   * revived.
    */
   dealt = 1;
   taken = 1;
