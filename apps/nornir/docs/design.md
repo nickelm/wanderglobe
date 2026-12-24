@@ -1,6 +1,6 @@
 # Nornir Design Document
 
-Title: Nornir. Status: living document, version 0.11 (2026-12-23: peoples, monsters and the story's shape from Norse myth, D-916; the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Nornir. Status: living document, version 0.12 (2026-12-24: bands and tribes outside the factions, D-1015; 2026-12-23: peoples, monsters and the story's shape from Norse myth, D-916; the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -227,5 +227,7 @@ The design is in P-030 (`docs/proposals/P-030-magic-and-shards.md`).
 **Shard forts.** A shard held near a border sits in a fort that heroes defend and raid; holding it strengthens the holding faction's school of magic, and losing it weakens the school (D-215). Conflicting quests bring heroes of hostile factions into contact in the borderlands: one side is sent to light the beacon on a pass, the other to put it out.
 
 **Heartlands.** Enemy heroes never enter a faction's heartland, the zones behind its border keeps (D-216). The heartland stays cozy; all fighting between factions happens in the borderlands and round the shards.
+
+**Outside the factions.** Every people also has members who belong to no faction: robber bands on the roads and in the wilds, and tribes with a name, a home and a past from the history record. A tribe may be hostile, wary or friendly, and its stance may change. No people is hostile by birth: a foe is one by the band, tribe or faction it belongs to (D-1015).
 
 The design is in P-031 (`docs/proposals/P-031-factions-and-borderlands.md`).
