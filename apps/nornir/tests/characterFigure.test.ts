@@ -27,7 +27,7 @@ import { CharacterAnimator, createDrive } from '../src/game/animation';
 import { randomAppearance } from '../src/game/character/appearance';
 import type { Appearance } from '../src/game/character/appearance';
 import { BODY_FRAMES, PEOPLES, peopleById } from '../src/game/character/peoples';
-import { gearInShape, inShape, shapeBody, shapeById } from '../src/game/character/shapes';
+import { gearInShape, inShape, shapeBody, SHAPES } from '../src/game/character/shapes';
 import {
   BODY_REGIONS,
   coveredRegions,
@@ -156,14 +156,13 @@ describe('the plan', () => {
       }
   });
 
-  it('draws of someone in a shape the beast and the weapon alone, in one of its coats', () => {
-    const bear = shapeById('bear')!;
+  it.each(SHAPES)('draws of someone in a shape the beast and the weapon alone: $id', (shape) => {
     const gear = outfit('human', 'oneHanded', 'plate');
     const seen = (fur: string) =>
-      assets.wardrobe.plan(inShape(bear, fur), shapeBody(bear), gearInShape(bear, gear));
-    const p = seen('brown');
+      assets.wardrobe.plan(inShape(shape, fur), shapeBody(shape), gearInShape(shape, gear));
+    const p = seen(shape.furs[0].id);
     const own = p.mesh.pieces.filter((x) => !x.rigid);
-    expect(own.map((x) => x.mesh)).toEqual(bear.parts.map((x) => `${x.id}.masculine`));
+    expect(own.map((x) => x.mesh)).toEqual(shape.parts.map((x) => `${x.id}.masculine`));
     // What it holds is drawn over the fur, and no face is pulled about.
     for (const x of own) expect([x.rank, x.hide]).toEqual([0, 0]);
     expect(p.mesh.face).toEqual({});
@@ -172,7 +171,7 @@ describe('the plan', () => {
     const black = seen('black');
     expect(black.mesh.key).toBe(p.mesh.key);
     expect(black.dyes[0].channels.map((c) => c.color)).toEqual(
-      (['coat', 'pale', 'horn', 'bare'] as const).map((k) => bear.furs[1][k]),
+      (['coat', 'pale', 'horn', 'bare'] as const).map((k) => shape.furs[1][k]),
     );
     for (const c of black.dyes[0].channels) expect(c.metalness).toBe(0);
   });
@@ -454,7 +453,7 @@ describe('the figure', () => {
     }
   }, 30_000);
 
-  it('swings a long haft in a shape as the troll does, round the belly', async () => {
+  it.each(SHAPES)('swings a long haft in a shape as the troll does: $id', async ({ id }) => {
     const f = new CharacterFigure(assets, surface(), {
       appearance: someone('human', 'masculine'),
       equipment: outfit('human', 'twoHanded'),
@@ -462,7 +461,7 @@ describe('the figure', () => {
     await f.ready;
     const { clips, own } = assets.frames.masculine;
     expect(f.animator.clips).toBe(clips);
-    await f.setShape({ id: 'bear' });
+    await f.setShape({ id });
     f.update(1 / 60);
     expect(f.animator.clips).toBe(own.troll);
     // One in the paw is swung as anybody swings it.
@@ -480,16 +479,20 @@ describe('the figure', () => {
     ] as const) {
       const f = new CharacterFigure(assets, surface(), {
         appearance: someone(people, frame),
-        shape: { id: 'bear' },
+        shape: { id: SHAPES[0].id },
       });
       await f.ready;
       f.update(1 / 60);
-      const { triangles } = f.stats;
+      const seen = [f.stats.triangles];
       expect(f.bounds.height).toBe(f.appearance.height);
-      await f.setShape(null);
-      f.update(1 / 60);
-      expect(f.bounds.height).toBe(f.appearance.height);
-      expect(f.stats.triangles).not.toBe(triangles);
+      // From one shape into the next, and out of the last.
+      for (const next of [...SHAPES.slice(1).map((s) => ({ id: s.id })), null]) {
+        await f.setShape(next);
+        f.update(1 / 60);
+        expect(f.bounds.height).toBe(f.appearance.height);
+        seen.push(f.stats.triangles);
+      }
+      expect(new Set(seen).size).toBe(SHAPES.length + 1);
       f.dispose();
     }
   });

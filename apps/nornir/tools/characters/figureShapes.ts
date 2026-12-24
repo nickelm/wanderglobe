@@ -35,6 +35,20 @@ const FIGHT: Doing[] = [
   { told: [{ type: 'death' }], after: 2.5 },
 ];
 
+const WILD: Doing[] = [
+  {},
+  { speed: 6, facing: 110 },
+  ...([1, 2, 3] as const).map((variant): Doing => ({
+    told: [{ type: 'attack', windup: 0.35, variant }],
+    after: 0.35,
+  })),
+  ...[0.5, 1.1, 1.4].map((after): Doing => ({
+    told: [{ type: 'frenzy', phase: 'roar' }],
+    after,
+    facing: 135,
+  })),
+];
+
 const SHAPES_OF: readonly Record<string, Shot>[] = SHAPES.map(({ id, furs }) => {
   const beast = (fur = furs[0].id, more: Partial<Cast> = {}): Cast => ({
     ...MAN,
@@ -173,6 +187,24 @@ const SHAPES_OF: readonly Record<string, Shot>[] = SHAPES.map(({ id, furs }) => 
       step: 1.8,
     },
   };
+  // With a weapon in each hand: at ease, running, its three blows as they land, and the roar.
+  for (const [people, height, x] of [
+    ['vatte', 0.95, 0.72],
+    ['human', 1.8, 1],
+    ['troll', 3.2, 1.75],
+  ] as const)
+    shots[`wild.${people}`] = {
+      host: 'world',
+      cast: WILD.map(() => barsark(people, true, height, true)),
+      doing: WILD.map((d) => ({ facing: 150, ...d })),
+      view: {
+        eye: [0, 1.3 * x, -13 * x],
+        at: [0, 1.05 * x, 0],
+        fov: 26,
+        sun: NOON,
+      },
+      step: 1.45 * x,
+    };
   return Object.fromEntries(Object.entries(shots).map(([n, s]) => [n ? `${id}.${n}` : id, s]));
 });
 

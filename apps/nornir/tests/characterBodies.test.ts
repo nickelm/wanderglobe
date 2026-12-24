@@ -12,7 +12,7 @@ import { defaultAppearance } from '../src/game/character/appearance';
 import type { Appearance } from '../src/game/character/appearance';
 import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import type { People } from '../src/game/character/peoples';
-import { shapeBody, shapeById } from '../src/game/character/shapes';
+import { shapeBody, shapeById, SHAPES } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
@@ -69,28 +69,28 @@ const knees = (a: CharacterAnimator): number[] =>
     return angle(at(a, thigh), at(a, calf), at(a, foot));
   });
 
-describe('a bear on two legs', () => {
-  const bear = shapeBody(shapeById('bear')!);
-
+describe('a beast on two legs', () => {
   it.each([
-    ['vatte', 0.95],
-    ['human', 1.75],
-    ['troll', 3.2],
+    ['bear', 'vatte', 0.95],
+    ['bear', 'human', 1.75],
+    ['bear', 'troll', 3.2],
+    ['wolf', 'alv', 2.05],
+    ['wolf', 'troll', 3.2],
   ])(
-    'keeps what a bärsärk swings out of its belly: %s, %f m',
-    async (people, tall) => {
+    'keeps what a bärsärk swings out of its belly and its legs: a %s, %s, %f m',
+    async (shape, people, tall) => {
       for (const weapon of ['oneHanded', 'twoHanded', 'staff'] as const)
         for (const h of await heldDepths(
           assets,
           library,
-          shapedBody('bear', people, tall),
+          shapedBody(shape, people, tall),
           weapon,
         )) {
           const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
           // On its way to the hip and back a blade goes through the fur of the flank, 0.05 thick
           // where the beast is as it was made and thicker on a larger one: 0.167 at the most, as
           // the largest sheathes one sword, which no bärsärk does.
-          const fur = Math.max(1, tall / shapeById('bear')!.made);
+          const fur = Math.max(1, tall / shapeById(shape)!.made);
           const most = /draw|sheathe/.test(h.doing) ? 0.125 : 0.045;
           expect(h.depth, what).toBeLessThan(most * fur);
         }
@@ -98,28 +98,40 @@ describe('a bear on two legs', () => {
     120_000,
   );
 
-  it.each([
-    ['vatte', 0.95],
-    ['dvarg', 1.25],
-    ['human', 1.75],
-    ['human', 1.8],
-    ['alv', 2.05],
-    ['troll', 3.2],
-  ])('does not slide on its feet at the pace of whoever took it: %s, %f m', (people, tall) => {
-    // Up to 0.2 m a step before a body broke into a run or did not, and stayed between the two.
-    for (const m of moveSlidesOf(assets, shapedBody('bear', people, tall)))
-      expect(m.mean, m.move).toBeLessThan(0.05);
-  });
+  it.each(
+    SHAPES.flatMap((s) =>
+      (
+        [
+          ['vatte', 0.95],
+          ['dvarg', 1.25],
+          ['human', 1.75],
+          ['human', 1.8],
+          ['alv', 2.05],
+          ['troll', 3.2],
+        ] as const
+      ).map(([people, tall]) => [s.id, people, tall] as const),
+    ),
+  )(
+    'does not slide on its feet at the pace of whoever took it: a %s, %s, %f m',
+    (shape, people, tall) => {
+      // Up to 0.2 m a step before a body broke into a run or did not, and stayed between the two.
+      for (const m of moveSlidesOf(assets, shapedBody(shape, people, tall)))
+        expect(m.mean, m.move).toBeLessThan(0.05);
+    },
+  );
 
   it.each([
-    ['vatte', 0.95],
-    ['human', 1.75],
-    ['troll', 3.2],
+    ['bear', 'vatte', 0.95],
+    ['bear', 'human', 1.75],
+    ['bear', 'troll', 3.2],
+    ['wolf', 'vatte', 0.95],
+    ['wolf', 'human', 1.75],
+    ['wolf', 'troll', 3.2],
   ])(
-    'keeps two weapons out of its thick arms, as a bärsärk fights, and of each other: %s, %f m',
-    async (people, tall) => {
-      const who = shapedBody('bear', people, tall);
-      const fur = Math.max(1, tall / shapeById('bear')!.made);
+    'keeps two weapons out of its arms and its head, as a bärsärk fights, and of each other: a %s, %s, %f m',
+    async (shape, people, tall) => {
+      const who = shapedBody(shape, people, tall);
+      const fur = Math.max(1, tall / shapeById(shape)!.made);
       for (const weapon of ['axes', 'swords'] as const) {
         const { depths, pairs } = await heldFound(assets, library, who, weapon);
         for (const h of depths) {
@@ -146,14 +158,13 @@ describe('a bear on two legs', () => {
     120_000,
   );
 
-  it('stands on its feet with its eyes where its record has them', () => {
-    const { actor, run } = body(bear);
+  it.each(SHAPES)('stands on its feet with its eyes where its record has them: a $id', (shape) => {
+    const { actor, run } = body(shapeBody(shape));
     run(2);
     const [head] = [actor.rig.role.head];
     const feet = (['L', 'R'] as const).map((s) => at(actor, actor.rig.legs[s].foot)[1]);
     expect(Math.abs(feet[0] - feet[1])).toBeLessThan(0.03);
-    const { eyeHeight } = shapeById('bear')!;
-    expect(Math.abs(at(actor, head)[1] - eyeHeight)).toBeLessThan(0.15);
+    expect(Math.abs(at(actor, head)[1] - shape.eyeHeight)).toBeLessThan(0.15);
   });
 });
 
