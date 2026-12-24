@@ -7,6 +7,7 @@ import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { directionToCubeFace } from '../src/core/coords';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
 import { squareAround } from './editsTwin';
 import type { WaterWorld } from './waterWorld';
 
@@ -47,6 +48,7 @@ export function riverPast(w: WaterWorld): (d: Readonly<Vec3d>) => number {
   const cache = new Map<string, number[]>();
   const R = w.params.radius;
   const source = w.water?.source ?? w.index;
+  const extra = w.water?.source.extra;
   return (d) => {
     const t = tileForDirection(d, 9);
     const key = tileKeyString(t);
@@ -55,6 +57,8 @@ export function riverPast(w: WaterWorld): (d: Readonly<Vec3d>) => number {
     const data = source.segments.data;
     let best = 1e9;
     for (const s of ids) {
+      // In a lake no river is drawn: the lake is.
+      if (extra && (extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) !== 0) continue;
       const o = s * RIVER_SEGMENT_FIELDS;
       const bx = data[o + 3]! - data[o]!;
       const by = data[o + 4]! - data[o + 1]!;

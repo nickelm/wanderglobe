@@ -614,6 +614,71 @@ export async function regionChecks(
   return out;
 }
 
+export interface LakeChecks {
+  tiles: number;
+  /** River the plan leaves to a lake or the sea (km), and what of it lies on dry ground. */
+  km: number;
+  dry: number;
+  faults: Fault[];
+}
+
+/**
+ * Rivers that vanish: where the plan says a lake or the sea holds the water, it cuts no channel and
+ * draws no river, so the ground there has to lie under that water.
+ */
+export async function lakeChecks(w: WaterWorld, count: number): Promise<LakeChecks> {
+  const water = planOf(w);
+  const R = w.params.radius;
+  const d = water.segments.data;
+  const { extra } = water.source;
+  const byTile = new Map<string, number[]>();
+  const middle = (s: number) =>
+    new Vec3d(
+      d[s * F]! + d[s * F + 3]!,
+      d[s * F + 1]! + d[s * F + 4]!,
+      d[s * F + 2]! + d[s * F + 5]!,
+    ).normalize();
+  for (let s = 0; s < water.segments.count; s++) {
+    if ((extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) === 0) continue;
+    const k = tileKeyString(tileForDirection(middle(s), 6));
+    const l = byTile.get(k);
+    if (l) l.push(s);
+    else byTile.set(k, [s]);
+  }
+  const random = rng(w.params.seed, 'lake-checks');
+  const keys = [...byTile.keys()].sort();
+  const worst = new Worst(6);
+  const out: LakeChecks = { tiles: 0, km: 0, dry: 0, faults: worst.list };
+  while (out.tiles < count && keys.length > 0) {
+    const [k] = keys.splice(random.int(keys.length), 1);
+    const list = byTile.get(k!)!;
+    await w.twin.load(list.map(middle));
+    out.tiles++;
+    for (const s of list) {
+      const p = middle(s);
+      const km =
+        (Math.hypot(
+          d[s * F + 3]! - d[s * F]!,
+          d[s * F + 4]! - d[s * F + 1]!,
+          d[s * F + 5]! - d[s * F + 2]!,
+        ) *
+          R) /
+        1000;
+      out.km += km;
+      const g = w.twin.final(p);
+      const level = Math.max(0, w.twin.lake(p), w.twin.river);
+      if (g <= level) continue;
+      out.dry += km;
+      worst.add(
+        g - level,
+        () => placeOf(p),
+        () => `no river: the ground stands ${(g - level).toFixed(2)} m over the lake, segment ${s}`,
+      );
+    }
+  }
+  return out;
+}
+
 /** What this process has computed so far (ms): a machine that other work shares does not add to it. */
 const cpuTime = (): number => {
   const { user, system } = process.cpuUsage();

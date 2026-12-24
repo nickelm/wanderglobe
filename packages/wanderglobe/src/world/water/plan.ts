@@ -120,6 +120,10 @@ export const PLAN_TUNING = {
   cutGrowth: 0.6,
   /** A tributary's steepest fall to the river it joins (m/m). */
   ramp: 0.02,
+  /** In a lake's cells, how far the drawn ground lies under its level where the lake is (m)... */
+  drowned: 1.5,
+  /** ...and the lowest bank of a river that runs there between two lakes (m). */
+  sill: 0.6,
 };
 
 function acc(a: number, b: number, t: number): number {
@@ -335,6 +339,7 @@ export function planWater(
   lap('planform');
 
   // Surfaces, upstream rivers first.
+  const here = new Vec3d();
   const lines: Float64Array[] = new Array(rivers.count);
   const donors: number[][] = Array.from({ length: rivers.count }, () => []);
   for (let k = 0; k < rivers.count; k++) {
@@ -372,11 +377,25 @@ export function planWater(
       const c = rivers.cells[Math.round(u)]!;
       const lake = lakeDepth[c]! > 0.5;
       const g = grounds[i]!;
-      const bank = Math.min(at(reaches.bank, u), Math.max(0.15, 0.6 * g));
+      let bank = Math.min(at(reaches.bank, u), Math.max(0.15, 0.6 * g));
       const cut = at(valleys[0]!, u);
       const floor = at(under, u);
-      let w = lake ? cellSurface(height, lakeDepth, c) : g - bank - cut;
-      w = Math.max(Math.min(w, prev), Math.min(floor, prev), 0);
+      // The lakes the terrain draws are smaller than their cells: between two of them the river
+      // runs in a channel of its own, down the land as elsewhere and no lower than the next lake.
+      let level = g - bank - cut;
+      let land = Infinity;
+      let drowned = false;
+      if (lake) {
+        here.x = p[0]!;
+        here.y = p[1]!;
+        here.z = p[2]!;
+        land = ground(here);
+        const surface = cellSurface(height, lakeDepth, c);
+        drowned = land < surface - PLAN_TUNING.drowned;
+        if (drowned) level = surface;
+      }
+      const w = Math.max(Math.min(level, prev), Math.min(floor, prev), 0);
+      if (lake) bank = Math.min(bank, Math.max(PLAN_TUNING.sill, land - w));
       raw[i] = w;
       prev = w;
       L[o] = p[0]!;
@@ -417,7 +436,7 @@ export function planWater(
               : at(reaches.meander, u) > 0.5
                 ? ChannelType.Meandering
                 : ChannelType.Straight;
-      L[o + LP.type] = type + (lake ? EX_FLAGS.drowned : 0);
+      L[o + LP.type] = type + (drowned ? EX_FLAGS.drowned : 0);
     }
     relaxProfile(raw, L, s);
     smoothColumn(L, LP.floor, 3);

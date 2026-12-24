@@ -1071,7 +1071,12 @@ export class TerrainRenderer {
     // lake depth still reach the fragment stage.
     const surfaceAttr = inputs.surface;
     const rawHeight = surfaceAttr.x;
-    const lakeDepth = surfaceAttr.y;
+    // Dry ground counts as half a meter over the water at most. Where the level beside a river is no
+    // longer known the attribute drops by tens of meters within a triangle, and a shoreline as wide
+    // as that change drew specks of water along it.
+    const lakeDepth = this.planned
+      ? (max(surfaceAttr.y, float(-0.5)) as typeof surfaceAttr.y)
+      : surfaceAttr.y;
     // Aerial perspective per vertex, handed to the fragment stage.
     const apInscatter = varyingProperty('vec3', 'vApInscatter');
     const apTransmittance = varyingProperty('vec3', 'vApTransmittance');

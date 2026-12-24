@@ -87,6 +87,8 @@ Two more causes lay in the drawing (`render/world/water/waterShading.ts`), not i
 - **Lakes and ponds drew the sea's surf.** The shader takes the distance to the shore from a field that measures lakes only near their edge. Farther in it holds the distance to the sea, negative on high ground, which reads as "on the beach". A pond lay under foam from shore to shore, which is much of what made the old pools look wrong.
 - **Small water burnt out white.** The sun's glint on rough water had no term for the slopes that hide each other at a low angle. Ripples turned from the eye threw the sun back up to 250 times over, so a distant stream was a white line.
 
+One lay in the plan of this session. The world stores a lake as whole cells of 1.5 km, and the terrain draws it smaller than that. The plan first left the river to the lake in all of a lake's cells, so in a chain of lakes the river vanished on the dry ground between them: 12 % of the river length it had left to lakes. The plan now asks the drawn ground (D-1011), and under 1 % is left. `tools/waterChecks.preview.ts` counts it.
+
 ## 4. Constraints on a fix
 
 - **The contract is pinned.** The coarse fields, the graph and the sampled global heights may change only with Niklas's approval (D-601). `riverWidth` feeds the graph (bridges, towns). The water stage therefore leaves `rivers.ts`, the graph and `GENERATOR_VERSION` alone and works on top of the stored world.

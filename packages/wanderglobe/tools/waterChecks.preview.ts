@@ -7,6 +7,7 @@
  *
  * Env: SEED (default 1983), REGIONS (level-6 tiles looked at, default 18), LINKS (streams spread
  * over the world, default 2500), STATIONS (per region, on rivers and on streams, default 24),
+ * LAKES (level-6 tiles where rivers run in lakes, default 30),
  * STRICT=1 (fail where a rule is broken), OUT (default tools/out/water) → `checks-<seed>.json`
  * and a table on the console. The worst places are listed as AT= for `waterMap.preview.ts`.
  */
@@ -15,6 +16,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import {
   chooseRegions,
+  lakeChecks,
   lineChecks,
   REGION_BUDGET,
   regionChecks,
@@ -37,6 +39,7 @@ it('keeps the rules of the water', async () => {
   const stations = env('STATIONS', 24);
   const region = await regionChecks(w, regions, { rivers: stations, streams: stations });
   const streams = streamChecks(w, env('LINKS', 2500));
+  const lakes = await lakeChecks(w, env('LAKES', 30));
   const kinds: Record<string, number> = {};
   for (const f of [...w.water.plan.features, ...(w.water.pools?.features ?? [])]) {
     const kind = f.kind.replace('-', ' ');
@@ -52,6 +55,7 @@ it('keeps the rules of the water', async () => {
         lines,
         streams,
         regions: { tiles: regions, ...region },
+        lakes,
         kinds,
         plan,
         budget: REGION_BUDGET,
@@ -99,6 +103,11 @@ it('keeps the rules of the water', async () => {
       region.floating.rivers + region.floating.streams <=
         0.01 * (region.stations.rivers + region.stations.streams),
     ],
+    [
+      'rivers lost beside their lakes',
+      `${lakes.dry.toFixed(1)} of ${lakes.km.toFixed(0)} km in ${lakes.tiles} regions`,
+      lakes.dry <= 0.01 * lakes.km,
+    ],
     ['perched 40 m past the bank', both(region.perched), null],
     ['on ground raised by over 5 m', both(region.embanked), null],
     [
@@ -135,7 +144,12 @@ it('keeps the rules of the water', async () => {
       .join(', ')}`,
   );
   say.push(`Plan: ${plan.map((t) => `${t.stage} ${t.ms}`).join(', ')} ms`, '', 'Worst places:');
-  for (const f of [...lines.faults.slice(0, 6), ...streams.faults.slice(0, 6), ...region.faults])
+  for (const f of [
+    ...lines.faults.slice(0, 6),
+    ...streams.faults.slice(0, 6),
+    ...region.faults,
+    ...lakes.faults,
+  ])
     say.push(`  AT=${f.at}  ${f.what}`);
   console.log(say.join('\n'));
   if (process.env.STRICT === '1')

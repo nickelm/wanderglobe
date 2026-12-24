@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { directionToCubeFace } from '../src/core/coords';
 import { Vec3d } from '../src/core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { planGround } from '../src/world/water/drawnGround';
+import type { DrawnGround } from '../src/world/water/drawnGround';
 import { planWater } from '../src/world/water/plan';
 import type { WaterPlan } from '../src/world/water/plan';
 import { ChannelType, channelTypeOf, EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
@@ -122,6 +124,36 @@ describe('the water plan', () => {
     expect(lowest).toBeGreaterThanOrEqual(0);
     expect(inLakes).toBeGreaterThan(20);
     expect(level / inLakes).toBeGreaterThan(0.95);
+  });
+
+  it("runs in a channel of its own where the ground drawn in a lake's cell stands dry", () => {
+    // The land of lake cells drawn 3 m over the lake's level, as between two lakes of a chain.
+    const { n, height, drainage } = input;
+    const { lakeDepth } = drainage;
+    const global = planGround(height, n, null);
+    const dry = {
+      sampler: () => (p: Readonly<Vec3d>) => {
+        const c = cellOf(p);
+        return lakeDepth[c]! > 0.5 ? height[c]! + lakeDepth[c]! + 3 : global(p);
+      },
+    } as unknown as DrawnGround;
+    const other = planWater({ ...input, drawn: dry });
+    const { data: d } = other.pool.all;
+    const { extra } = other.pool;
+    let inLakes = 0;
+    let under = 0;
+    for (const [from, to] of ranges(other.lines))
+      for (let s = from; s < to; s++) {
+        const o = s * F;
+        const c = cellOf(new Vec3d(d[o]!, d[o + 1]!, d[o + 2]!));
+        if (lakeDepth[c]! <= 0.5) continue;
+        inLakes++;
+        expect(extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned).toBe(0);
+        if (d[o + 8]! < height[c]! + lakeDepth[c]! + 3) under++;
+      }
+    expect(inLakes).toBeGreaterThan(20);
+    // The steps of this ground at the cells' borders are steeper than a river cuts at once.
+    expect(under / inLakes).toBeGreaterThan(0.95);
   });
 
   it('ends every tributary at the place and the level of the river it joins', () => {
