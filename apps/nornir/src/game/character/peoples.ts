@@ -69,6 +69,18 @@ export interface ExtraPart {
   replaces: readonly LookKind[];
 }
 
+/** A coat's four colors (sRGB hex), one for each dye channel of a beast's texture set. */
+export interface Fur {
+  id: string;
+  name: string;
+  /** The coat itself (primary), and the muzzle and the light places of it (secondary). */
+  coat: string;
+  pale: string;
+  /** Nose, lips and pads (accent), and claws and teeth (metal). */
+  bare: string;
+  horn: string;
+}
+
 export interface People {
   id: string;
   /** What one of them is called, and several. */
@@ -93,9 +105,12 @@ export interface People {
    */
   posture: Partial<Record<BoneRole, readonly [number, number, number]>>;
   surface: {
-    kind: 'skin' | 'bark';
+    /** `fur` is a shape's (`shapes.ts`), no people's. */
+    kind: 'skin' | 'bark' | 'fur';
     /** Share of the upward-facing surface under moss, 0 to 1. */
     moss: number;
+    /** The coats of a body in fur, in the order of `skin`. */
+    furs?: readonly Fur[];
   };
   /** Palettes, sRGB hex. */
   skin: readonly string[];

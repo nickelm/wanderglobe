@@ -8,7 +8,7 @@ import type { CharacterAssets } from '../../src/app/character/assets';
 import { CharacterFigure } from '../../src/app/character/figure';
 import type { Appearance } from '../../src/game/character/appearance';
 import type { Equipment } from '../../src/game/items';
-import { PEOPLES } from '../../src/game/character/peoples';
+import { BODIES } from './checksFeet';
 import type { CheckPose } from './checksClip';
 import { heldCast, throughSet } from './checksHeld';
 import type { HeldDepth } from './checksHeld';
@@ -103,7 +103,7 @@ export async function drawHeld(
   const cell = `${path}.cell.png`;
   const cells: { input: Buffer; left: number; top: number }[] = [];
   for (const [row, r] of rows.entries()) {
-    const people = PEOPLES.find((p) => p.id === r.people)!;
+    const people = BODIES.find((p) => p.id === r.people)!;
     const f = new CharacterFigure(
       assets,
       host.surface,

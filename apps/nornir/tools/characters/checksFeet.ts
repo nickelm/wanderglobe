@@ -9,6 +9,7 @@ import type { AnimSet, AttackVariant, GroundProbe } from '../../src/game/animati
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { CHARACTER_TUNING, uphillShare } from '../../src/game/character/movement';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
+import { clipsInShape, shapeBody, shapeById, SHAPES } from '../../src/game/character/shapes';
 import type { BodyFrame, People } from '../../src/game/character/peoples';
 
 export interface ClipSlide {
@@ -138,8 +139,11 @@ function strides(
   };
 }
 
+/** Who is looked at: every people, and the shapes, which move on the same clips (`shapes.ts`). */
+export const BODIES: readonly People[] = [...PEOPLES, ...SHAPES.map(shapeBody)];
+
 export function moveSlides(assets: CharacterAssets, seconds = 4): MoveSlide[] {
-  return PEOPLES.flatMap((people) =>
+  return BODIES.flatMap((people) =>
     MOVES.map(([move, forward, right]): MoveSlide => {
       const { sunk: _, ...slide } = strides(assets, people, forward, right, seconds);
       return { people: people.id, move, ...slide };
@@ -174,7 +178,7 @@ export function slopeSlides(
   assets: CharacterAssets,
   degrees: readonly number[] = [30, 40],
   seconds = 4,
-  peoples: readonly People[] = PEOPLES,
+  peoples: readonly People[] = BODIES,
 ): SlopeSlide[] {
   return degrees.flatMap((slope) =>
     peoples.flatMap((people) =>
@@ -220,21 +224,23 @@ const BLOW = 3;
  */
 export function blowSlides(
   assets: CharacterAssets,
-  peoples: readonly People[] = PEOPLES,
+  peoples: readonly People[] = BODIES,
   sets: readonly Exclude<AnimSet, 'unarmed'>[] = ['twoHanded', 'staff', 'dual'],
 ): BlowSlide[] {
   return peoples.flatMap((people) => {
     const a = defaultAppearance(people, assets.available);
     const { rig, clips: plain, own, measures } = assets.frames[a.body.frame];
-    const clips = own[people.id] ?? plain;
+    const shape = shapeById(people.id);
     const proportions = bodyProportions(rig, a, people, measures);
     const carriage = carriageOf(rig, people) ?? undefined;
     return sets.flatMap((weapon) =>
       ([1, 2, 3] as const).map((blow): BlowSlide => {
+        const held = weapon === 'dual' ? 'oneHanded' : weapon;
+        const clips = own[shape ? clipsInShape(shape, held) : people.id] ?? plain;
         const animator = new CharacterAnimator(clips, { proportions, carriage });
         const drive = createDrive();
         drive.stance = 'combat';
-        drive.weaponClass = weapon === 'dual' ? 'oneHanded' : weapon;
+        drive.weaponClass = held;
         if (weapon === 'dual') drive.offHand = 'dual';
         drive.drawn = true;
         for (let t = 0; t < 1; t += DT) animator.update(drive, DT);

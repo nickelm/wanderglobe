@@ -14,6 +14,8 @@ import type { Appearance, AvailableParts } from '../../../game/character/appeara
 import type { AnimOffHand } from '../../../game/animation';
 import { BODY_FRAMES, peopleById, peopleIdNow, PEOPLES } from '../../../game/character/peoples';
 import type { BodyFrame, People } from '../../../game/character/peoples';
+import { shapeById, SHAPES } from '../../../game/character/shapes';
+import type { FigureShape } from '../../../game/character/shapes';
 import {
   ARMOR_WEIGHTS,
   canMake,
@@ -129,6 +131,28 @@ export function peopleOf(text: string | null | undefined): string[] {
     .map(peopleIdNow)
     .filter((id) => peopleById(id));
   return ids.length ? ids : PEOPLES.map((p) => p.id);
+}
+
+/**
+ * The shapes of a list in the address, `bear,bear.black,none`: a coat follows its shape's id, and
+ * what is no shape leaves its place to the person. One after the other along the row, again and again.
+ */
+export function shapesOf(text: string | null | undefined): (FigureShape | null)[] {
+  return (text ?? '').split(',').map((word) => {
+    const [id, fur] = word.trim().split('.');
+    return shapeById(id) ? { id, fur } : null;
+  });
+}
+
+/** What `shape` may be: each coat of each shape, and a shape's coats side by side. */
+export function shapeChoices(): Choice[] {
+  return SHAPES.flatMap((s) => [
+    ...s.furs.map((f) => ({
+      id: `${s.id}.${f.id}`,
+      name: `${words(s.name)}, ${f.name.toLowerCase()}`,
+    })),
+    { id: s.furs.map((f) => `${s.id}.${f.id}`).join(','), name: `${words(s.name)}, all coats` },
+  ]);
 }
 
 /** The row of people a wish asks for. */

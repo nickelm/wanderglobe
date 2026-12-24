@@ -45,7 +45,7 @@ import type {
 } from '../../src/game/character/manifest';
 import { FACE_LANDMARKS } from '../../src/game/character/face';
 import type { Face } from '../../src/game/character/face';
-import { peopleById } from '../../src/game/character/peoples';
+import { bodyById } from '../../src/game/character/shapes';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import {
   BODY_REGIONS,
@@ -208,7 +208,7 @@ export class Look {
     const rig = this.rigs[c.frame];
     const level = c.lod ? `.lod${c.lod}` : '';
     // ---- The pose ----
-    const people = c.appearance && peopleById(c.appearance.people);
+    const people = c.appearance && bodyById(c.appearance.people);
     const bones =
       c.appearance && people ? rigProportions(toBoneProportions(c.appearance, people)) : {};
     const body = createProportions(rig, { bones });
@@ -252,7 +252,8 @@ export class Look {
     const hide = [...covered].map((r) => BODY_REGIONS.indexOf(r));
 
     const a = c.appearance;
-    const face = c.face ?? (a && people ? faceOf(a, people) : {});
+    const fur = a && people?.surface.furs?.[a.skin.index];
+    const face = c.face ?? (a && people && !fur ? faceOf(a, people) : {});
     const build = c.build ?? (a && people ? buildShare(a, people) : 0);
     const pieces: object[] = [];
     const skinned = (
@@ -306,12 +307,17 @@ export class Look {
         part === (c.hair ?? a?.hair.style) ||
         people?.extras.some((e) => e.id === part && e.replaces.includes('hair'));
       if (hairy && covered.has('hair')) continue;
-      const own =
-        dye === 'skin'
-          ? { primary: primary.skin, accent }
-          : dye === 'own'
-            ? {}
-            : { primary: primary[dye] };
+      const own: Partial<Record<DyeChannel, Dye>> =
+        fur && dye === 'hair'
+          ? {
+              ...plainDyes({ primary: fur.coat, secondary: fur.pale, accent: fur.bare }),
+              metal: { color: fur.horn, ...FEEL.cloth },
+            }
+          : dye === 'skin'
+            ? { primary: primary.skin, accent }
+            : dye === 'own'
+              ? {}
+              : { primary: primary[dye] };
       if (!skinned(part, own, feel[dye], body) && part !== NONE)
         console.warn(`look: no ${part}, ${c.frame}`);
     }

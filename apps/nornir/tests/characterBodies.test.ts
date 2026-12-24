@@ -12,6 +12,7 @@ import { defaultAppearance } from '../src/game/character/appearance';
 import type { Appearance } from '../src/game/character/appearance';
 import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import type { People } from '../src/game/character/peoples';
+import { shapeBody, shapeById } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { heldDepths } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
@@ -65,6 +66,30 @@ const knees = (a: CharacterAnimator): number[] =>
     const { thigh, calf, foot } = a.rig.legs[s];
     return angle(at(a, thigh), at(a, calf), at(a, foot));
   });
+
+describe('a bear on two legs', () => {
+  const bear = shapeBody(shapeById('bear')!);
+
+  it('keeps what a bärsärk swings out of its belly', async () => {
+    for (const weapon of ['oneHanded', 'twoHanded', 'staff'] as const)
+      for (const h of await heldDepths(assets, library, bear, weapon)) {
+        const what = `${weapon}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
+        // On its way to the hip and back a blade goes through the fur of the flank, 0.05 thick.
+        const most = /draw|sheathe/.test(h.doing) ? 0.09 : 0.045;
+        expect(h.depth, what).toBeLessThan(most);
+      }
+  }, 120_000);
+
+  it('stands on its feet with its eyes where its record has them', () => {
+    const { actor, run } = body(bear);
+    run(2);
+    const [head] = [actor.rig.role.head];
+    const feet = (['L', 'R'] as const).map((s) => at(actor, actor.rig.legs[s].foot)[1]);
+    expect(Math.abs(feet[0] - feet[1])).toBeLessThan(0.03);
+    const { eyeHeight } = shapeById('bear')!;
+    expect(Math.abs(at(actor, head)[1] - eyeHeight)).toBeLessThan(0.15);
+  });
+});
 
 describe('a troll', () => {
   it('keeps a long haft and a long blade out of its belly', async () => {

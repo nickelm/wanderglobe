@@ -24,7 +24,7 @@ import type {
   SkinnedMesh,
   SocketFrame,
 } from '../../game/character/manifest';
-import type { BodyFrame, People } from '../../game/character/peoples';
+import type { BodyFrame, Fur, People } from '../../game/character/peoples';
 import type { Face } from '../../game/character/face';
 import {
   BODY_REGIONS,
@@ -213,9 +213,18 @@ const FEEL = {
   skin: { roughness: 0.6, metalness: 0 },
   eye: { roughness: 0.25, metalness: 0 },
   hair: { roughness: 0.65, metalness: 0 },
+  horn: { roughness: 0.45, metalness: 0 },
   cloth: { roughness: 0.9, metalness: 0 },
   metal: { roughness: 0.45, metalness: 0.8 },
 };
+
+/** A coat's colors: claws and teeth are on the channel of a garment's metal, and none. */
+const furDyes = (f: Fur): Record<DyeChannel, Dye> => ({
+  primary: { color: f.coat, ...FEEL.hair },
+  secondary: { color: f.pale, ...FEEL.hair },
+  metal: { color: f.horn, ...FEEL.horn },
+  accent: { color: f.bare, ...FEEL.horn },
+});
 
 /** The base body's heights in its bind pose; `crown` is the top of its head (m). */
 export function measureBody(rig: Rig, crown: number): BodyMeasures {
@@ -301,7 +310,9 @@ export class Wardrobe {
     const rig = this.rigs[frame];
     const sockets = manifest.sockets[frame];
     const build = buildShare(a, people);
-    const larger = people.held.size !== 1 ? OWN_BODY : 0;
+    // A shape's coat, in place of the person's skin and hair; nothing is worn over it.
+    const fur = people.surface.furs?.[a.skin.index];
+    const larger = people.held.size !== 1 && !fur ? OWN_BODY : 0;
     const pieces: MeshPiece[] = [];
     const dyes: PieceDyes[] = [];
     const add = (
@@ -319,7 +330,7 @@ export class Wardrobe {
         mesh: mesh.id,
         build: 'build' in mesh && mesh.build ? build : 0,
         hide: 0,
-        rank: kind === 'hair' ? (larger ? HAIR_OVER : HAIR_RANK) : 0,
+        rank: kind === 'hair' && !fur ? (larger ? HAIR_OVER : HAIR_RANK) : 0,
         rigid: null,
         ...more,
       });
@@ -339,7 +350,8 @@ export class Wardrobe {
       const whole =
         m?.kind === 'body' ||
         m?.kind === 'eyes' ||
-        people.extras.some((e) => e.id === part && e.replaces.includes('body'));
+        // A shape comes whole or not at all: its people stays until then.
+        people.extras.some((e) => e.id === part && (fur || e.replaces.includes('body')));
       return m && (whole || there(m)) ? m : undefined;
     };
 
@@ -352,7 +364,7 @@ export class Wardrobe {
       primary: { color: skin, ...FEEL.skin },
       accent: { color: lipColor(skin, painted), ...FEEL.skin },
     };
-    const hair = { primary: { color: a.hair.color, ...FEEL.hair } };
+    const hair = fur ? furDyes(fur) : { primary: { color: a.hair.color, ...FEEL.hair } };
     // Darker than the hair: the lashes are of the same mesh, and white ones look like paint.
     const brows = { primary: { color: mixHex(a.hair.color, BROW, 0.62), ...FEEL.hair } };
     // The pack paints an iris light: a pale one would be lost in the white of the eye.
@@ -439,7 +451,7 @@ export class Wardrobe {
       }
     });
 
-    const mesh = { frame, pieces, face: faceOf(a, people) };
+    const mesh = { frame, pieces, face: fur ? {} : faceOf(a, people) };
     return {
       mesh: { ...mesh, key: JSON.stringify(mesh) },
       dyes,

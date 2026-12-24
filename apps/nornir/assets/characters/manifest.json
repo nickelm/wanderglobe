@@ -56,6 +56,8 @@
     "troll.armplates.masculine": "skins/troll.armplates.masculine.a7b411c54d.glbz",
     "troll.pot.masculine": "skins/troll.pot.masculine.34e9c89ec6.glbz",
     "troll.cap.masculine": "skins/troll.cap.masculine.a320d42c6d.glbz",
+    "beast.masculine": "skins/beast.masculine.bf590f5acc.glbz",
+    "bear.masculine": "skins/bear.masculine.3036fc5c1f.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -626,6 +628,18 @@
     }
   },
   "textures": [
+    {
+      "id": "beast",
+      "mask": "textures/beast.mask.7b7925273e.webp",
+      "surface": "textures/beast.surface.3165648462.webp",
+      "colors": {
+        "primary": "#5b3a22",
+        "secondary": "#9a6f45",
+        "metal": "#4a3f33",
+        "accent": "#211a18"
+      },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/hide.ts" }
+    },
     {
       "id": "body.feminine",
       "colors": { "primary": "#ab7853", "secondary": "#383737", "accent": "#b2674a" },
@@ -1575,6 +1589,66 @@
       "triangles": [608, 332, 90],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/troll/wardrobe.ts" }
+    },
+    {
+      "id": "beast.body.masculine",
+      "frame": "masculine",
+      "file": "beast.masculine",
+      "kind": "extra",
+      "part": "beast.body",
+      "texture": "beast",
+      "build": false,
+      "triangles": [4422, 1899, 640],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/body.ts" }
+    },
+    {
+      "id": "bear.head.masculine",
+      "frame": "masculine",
+      "file": "bear.masculine",
+      "kind": "extra",
+      "part": "bear.head",
+      "texture": "beast",
+      "build": false,
+      "triangles": [3584, 1199, 380],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bear.ts" }
+    },
+    {
+      "id": "bear.coat.masculine",
+      "frame": "masculine",
+      "file": "bear.masculine",
+      "kind": "extra",
+      "part": "bear.coat",
+      "texture": "beast",
+      "build": false,
+      "triangles": [6655, 1683, 252],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bearCoat.ts" }
+    },
+    {
+      "id": "bear.ruff.masculine",
+      "frame": "masculine",
+      "file": "bear.masculine",
+      "kind": "extra",
+      "part": "bear.ruff",
+      "texture": "beast",
+      "build": false,
+      "triangles": [2960, 771, 105],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bearCoat.ts" }
+    },
+    {
+      "id": "bear.eyes.masculine",
+      "frame": "masculine",
+      "file": "bear.masculine",
+      "kind": "extra",
+      "part": "bear.eyes",
+      "texture": "beast",
+      "build": false,
+      "triangles": [252, 80, 10],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bearCoat.ts" }
     },
     {
       "id": "body.feminine",
