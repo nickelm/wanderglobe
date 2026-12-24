@@ -196,11 +196,11 @@ Everyone stands at ease on `Idle_Calm`, and now and then on `Idle_Calm_Shift`, w
 
 ## Traces of the styles
 
-A style is told by what it leaves in the air (WP-2.166); a plain blow leaves nothing. The looks are a table, `src/game/combat/traces.ts`: for each ability the colors of its core, body and rim, how wide and how long-lived the band behind the weapon is, and what bursts at the hit, stays at the struck one's legs or rises round the body; `CRITICAL_TRACE` and `clawColors` are the claws of a critical blow in a beast's shape. A new style needs an entry there and nothing else; `tests/styleTraces.test.ts` fails while one is missing.
+A style is told by what it leaves in the air (WP-2.166); a plain blow leaves nothing. The looks are a table, `src/game/combat/traces.ts`: for each ability the colors of its core, body and rim, how wide and how long-lived the band behind the weapon is, and what bursts at the hit, stays at the struck one's legs or rises round the body; `CRITICAL_TRACE` and `clawColors` are the claws of a critical hit, which everything lands in a beast's shape; where both hands strike each has its own, the second as it comes down. A new style needs an entry there and nothing else; `tests/styleTraces.test.ts` fails while one is missing.
 
 What draws them is `src/app/fx/`, which knows nothing of the proving ground: `StyleTraces` is told the rules' events (`frame`) before the figures are posed, watches each figure through `CharacterFigure.watcher`, and lays all bands into one mesh and all motes into another (`place`, with the camera's eye). `strokeOf` finds in a clip where the forward part of its blow begins. In that part the figure is posed 360 times a second whatever the page's frames, since a troll's sword goes 100 m/s and a chord between two frames cuts the arc by a decimeter; outside it the figure is posed once a frame. `src/app/proving/fightTraces.ts` is the page's own host of it, and the example for the world view's.
 
-`traces.preview.ts` draws every style as five stills a set of arms, into `tools/out/traces/` (`STYLES=`, `PEOPLE=`, `ARMS=`, `LIGHT=day,night`, `CAM=chase` from behind as in play, `FPS=15`; `COST=1` the time a frame instead). Look at both lights and both cameras after a change to a color or a width.
+`traces.preview.ts` draws every style as five stills a set of arms, into `tools/out/traces/` (`STYLES=`, `PEOPLE=`, `ARMS=`, `LIGHT=day,night`, `CAM=chase` from behind as in play, `FPS=15`; `COST=1` the time a frame instead). Look at both lights and both cameras after a change to a color or a width. `foes.preview.ts` with `SHOTS=hamnfight` (`PEOPLE=vatte,human,troll`) films a bärsärk's whole fight, calm, roar, change, claws and spent, over the rules themselves.
 
 ## What the checks require
 
