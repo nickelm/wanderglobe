@@ -70,6 +70,27 @@ export class DrawnGround {
       const j0 = Math.floor(fj);
       const tx = fi - i0;
       const ty = fj - j0;
+      // Most often the four rows lie in one tile.
+      const x = Math.floor((i0 - 1) / TILE_TEXELS);
+      const y = Math.floor((j0 - 1) / TILE_TEXELS);
+      const i = i0 - 1 - x * TILE_TEXELS;
+      const j = j0 - 1 - y * TILE_TEXELS;
+      if (x >= 0 && y >= 0 && i + 3 < TILE_TEXELS && j + 3 < TILE_TEXELS) {
+        const t = this.tiles[(face * per + y) * per + x];
+        if (t) {
+          for (let b = 0; b < 4; b++) {
+            const o = (j + b) * TILE_TEXELS + i;
+            row[b] = catmullRom(
+              t[o]! * DRAWN_GROUND.unit,
+              t[o + 1]! * DRAWN_GROUND.unit,
+              t[o + 2]! * DRAWN_GROUND.unit,
+              t[o + 3]! * DRAWN_GROUND.unit,
+              tx,
+            );
+          }
+          return catmullRom(row[0]!, row[1]!, row[2]!, row[3]!, ty);
+        }
+      }
       for (let b = 0; b < 4; b++)
         row[b] = catmullRom(
           at(face, i0 - 1, j0 - 1 + b),
