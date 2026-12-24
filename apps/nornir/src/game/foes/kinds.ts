@@ -112,7 +112,10 @@ export const FOE_KINDS: readonly FoeKind[] = [
     lands: ['roads', 'camps', 'border forts'],
     role: ['ordinary', 'elite'],
     learn: [
-      { id: 'bite', text: 'A bärsärk that bites its shield is about to rage.' },
+      {
+        id: 'bite',
+        text: 'A bärsärk that bites its shield is about to rage, and the shield takes half of every blow.',
+      },
       {
         id: 'rage',
         text: 'Raging, it strikes harder and faster and does not flee, and every blow hurts it more.',

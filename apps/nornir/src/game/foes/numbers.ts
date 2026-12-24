@@ -13,7 +13,7 @@
  * | rövare, alv      | 95     | 10 to 13 | 1.6 s | 0.4 s   | 2.2 m | 8.6 m/s |
  * | rövare, vätte    | 40     | 5 to 7   | 1.8 s | 0.45 s  | 1.4 m | 7.1 m/s |
  * | rövare, troll    | 280    | 30 to 38 | 3.0 s | 0.8 s   | 2.6 m | 6.0 m/s |
- * | bärsärk          | 150    | 15 to 19 | 2.2 s | 0.5 s   | 1.8 m | 7.5 m/s |
+ * | bärsärk          | 200    | 15 to 19 | 2.2 s | 0.5 s   | 1.8 m | 7.5 m/s |
  * | draug            | 260    | 34 to 42 | 3.4 s | 1.0 s   | 2.4 m | 3.2 m/s |
  * | bjära            | 18     | 3 to 5   | 1.5 s | 0.4 s   | 0.6 m | 7.5 m/s |
  *
@@ -229,10 +229,13 @@ export const FOES = {
       flee: { below: 0, for: 0, far: 0 },
       gear: { weapon: 'twoHanded', type: 'maul', offHand: 'none', weight: 'leather', wear: 0.6 },
     },
-    /** A raging människa with sword and shield; its bite, rage and spent are `rage` below. */
+    /**
+     * A raging människa with sword and shield; its bite, rage and spent are `rage` below. Its
+     * health leaves it some rage to show: a player who keeps striking fells it 1.9 s into it.
+     */
     barsark: {
       ...TWO_LEGGED,
-      health: 150,
+      health: 200,
       swing: { interval: 2.2, damage: [15, 19], windup: 0.5, arc: 120 * DEG, reach: 1.8 },
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
       gear: { weapon: 'oneHanded', offHand: 'shield', weight: 'leather', wear: 0.3 },
@@ -270,16 +273,15 @@ export const FOES = {
   } satisfies Record<FoeVariant, FoeNumbers>,
   /**
    * The bärsärk's rage: at `below` of its health or less, or `after` s into a fight, it bites its
-   * shield for `bite` s (the telegraph), taking `guard` of every blow meanwhile (1: all of it;
-   * less, and the shield at its mouth is in the way), then rages for `for` s (faster, hitting
-   * harder and more often, hurt more easily, never fleeing), then is spent for `spent.for` s; at
-   * most once every `every` s.
+   * shield for `bite` s (the telegraph), taking `guard` of every blow meanwhile (the shield at
+   * its mouth is in the way), then rages for `for` s (faster, hitting harder and more often, hurt
+   * more easily, never fleeing), then is spent for `spent.for` s; at most once every `every` s.
    */
   rage: {
     below: 0.6,
     after: 10,
     bite: 1.6,
-    guard: 1,
+    guard: 0.5,
     for: 12,
     speed: 1.25,
     haste: 1.5,

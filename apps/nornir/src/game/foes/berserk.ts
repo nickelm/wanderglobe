@@ -5,8 +5,8 @@
  * - **Bite.** In a fight (chasing, or held below a refuge), once its health is at 60% or less or
  *   the fight has lasted 10 s, and no blow of its own is under way, it stops and bites its
  *   shield for 1.6 s: the telegraph the player sees coming (`telegraph`, `bite`). It stands,
- *   facing its target, and no blow of its own begins meanwhile; the blows it takes land by the
- *   table's `guard` (in full, as the table stands).
+ *   facing its target, and no blow of its own begins meanwhile; the shield at its mouth is
+ *   in the way of the blows it takes, which do half their damage (`guard`).
  * - **Rage**, for 12 s: it moves at 1.25 times its row's speeds (9.4 m/s in the chase: a
  *   player's run no longer leaves it behind), strikes 1.5 times as often and 1.35 times as hard,
  *   takes 1.5 times the damage of every blow, and does not flee.
@@ -64,7 +64,7 @@ export const BERSERK: FoeOverlay = {
         const hurt = me.health <= r.below * me.spec.health;
         if (!hurt && now - f.foughtSince < r.after - EPS) return false;
         own(f).bitAt = now;
-        // No blow of its own begins while it bites, and its shield may be in a blow's way.
+        // No blow of its own begins while it bites, and its shield is in the way of others'.
         me.swingAt = Math.max(me.swingAt, foes.combat.time + r.bite);
         me.taken = r.guard;
         foes.setMood(f, 'bite');

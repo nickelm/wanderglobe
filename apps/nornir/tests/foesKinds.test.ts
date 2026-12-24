@@ -229,7 +229,7 @@ describe('foe numbers: one table', () => {
       'rovare.alv': [95, 10, 13, 1.6, 0.4, 2.2, 120, 8.6],
       'rovare.vatte': [40, 5, 7, 1.8, 0.45, 1.4, 120, 7.1],
       'rovare.troll': [280, 30, 38, 3, 0.8, 2.6, 120, 6],
-      barsark: [150, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
+      barsark: [200, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
       draug: [260, 34, 42, 3.4, 1, 2.4, 150, 3.2],
       bjara: [18, 3, 5, 1.5, 0.4, 0.6, 120, 7.5],
     });
@@ -265,7 +265,7 @@ describe('foe numbers: one table', () => {
       below: 0.6,
       after: 10,
       bite: 1.6,
-      guard: 1,
+      guard: 0.5,
       for: 12,
       speed: 1.25,
       haste: 1.5,
