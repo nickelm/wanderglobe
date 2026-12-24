@@ -513,13 +513,25 @@ export class Foes {
     const { mixed, peoples } = foeKind(kind);
     const all = mixed && people === undefined;
     const of = people ?? peoples?.[0];
+    this.dismissThose((k, who) => k === kind && (all || who === of));
+  }
+
+  /** The same for the groups of `kind` whose home is the place `home`, whatever their people. */
+  dismissAt(kind: FoeKindId, home: Readonly<Vec3d>): void {
+    const at = home.clone().normalize();
+    this.dismissThose((k, _who, of) => k === kind && of.distanceTo(at) * this.radius < 1);
+  }
+
+  private dismissThose(
+    those: (kind: FoeKindId, people: string | undefined, home: Readonly<Vec3d>) => boolean,
+  ): void {
     for (let i = this.groups.length - 1; i >= 0; i--) {
       const g = this.groups[i];
-      if (g.kind.id !== kind || (!all && g.people?.id !== of)) continue;
+      if (!those(g.kind.id, g.people?.id, g.home)) continue;
       for (const f of g.foes) this.remove(f);
       this.groups.splice(i, 1);
     }
-    this.placed = this.placed.filter((p) => p.kind !== kind || (!all && p.opts.people !== of));
+    this.placed = this.placed.filter((p) => !those(p.kind, p.opts.people, p.home));
   }
 
   /**

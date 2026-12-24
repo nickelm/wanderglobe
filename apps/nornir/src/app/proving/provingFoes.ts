@@ -111,7 +111,8 @@ const NUMBER = /^-?\d+(?:\.\d+)?$/;
  * The groups `?foes=` names, in its order: kinds by their ids, a people after a dot
  * (`rovare.troll`, or `troll` alone: a people by itself is its rövare), a number after a colon (`draug:2`), a place after an at
  * sign (`bjara@-60,-40`), and `dozen` (or `12`) for the mixed dozen. What names no kind, or a
- * people that is not the kind's, is left out. A bärsärk without a people is of a drawn one.
+ * people that is not the kind's, is left out. A bärsärk without a people is of a drawn one, and
+ * stands in place of whoever of its kind was named for the same spot before.
  */
 export function foesOf(text: string | null): FoeAsk[] {
   const out: FoeAsk[] = [];
@@ -266,15 +267,17 @@ export class ProvingFoes implements SceneExtra {
 
   /**
    * Puts a kind's group at its spot of the proving ground, or where the ask says, in place of
-   * that kind's groups on those bodies; the others stay as they are. False for a kind that is
-   * the wolves' to start, or that has no spot.
+   * that kind's groups on those bodies; the others stay as they are. One of a kind that may be of
+   * any people also takes the place of whoever of its kind has that spot, and one of a drawn
+   * people of nobody else. False for a kind that is the wolves' to start, or that has no spot.
    */
   put(ask: FoeAsk): boolean {
     const kind = foeKind(ask.kind);
     const spot = spotOf(ask.kind, ask.people);
     const at = ask.at ?? spot;
     if (kind.body === 'wolf' || !at) return false;
-    this.rules.dismiss(ask.kind, ask.people);
+    if (kind.mixed) this.rules.dismissAt(ask.kind, this.ground.direction(at.x, at.y));
+    if (!kind.mixed || ask.people !== undefined) this.rules.dismiss(ask.kind, ask.people);
     this.spawnAt(ask.kind, at.x, at.y, { count: ask.count, people: ask.people });
     return true;
   }
