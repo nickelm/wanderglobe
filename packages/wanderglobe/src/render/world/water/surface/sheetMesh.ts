@@ -30,6 +30,11 @@ export const SHEET = {
   resolved: [1.1, 2.6] as const,
   /** Cells to each side that a channel's half-width is taken over. */
   widthReach: 3,
+  /** A river's water takes on the sea's look over its last this much of fall (m). */
+  salt: 0.4,
+  /** Water deeper than this (m) is drawn in squares of `open` cells. */
+  deep: 8,
+  open: 4,
   /** Most horizontal meters the shoreline moves per meter of tide. */
   steepest: 120,
 };
@@ -98,6 +103,8 @@ export function buildSheet(
     if (kind === WaterKind.Sea || kind === WaterKind.Intertidal) sea[q] = 1;
     else if (kind === WaterKind.Lake || kind === WaterKind.Pool || kind === WaterKind.Oxbow)
       still[q] = 1;
+    // A river turns into the sea over its last reach, not at the line where its plan ends.
+    else sea[q] = Math.max(0, 1 - Math.max(0, level[q]!) / SHEET.salt) ** 2;
   }
   for (let round = 1; round <= SHEET.spread; round++)
     for (let j = 0, q = 0; j < W; j++)
@@ -149,17 +156,29 @@ export function buildSheet(
     }
     return slot[q]!;
   };
-  const b0 = cells.border - 1;
-  for (let j = b0; j < b0 + n + 1; j++)
-    for (let i = b0; i < b0 + n + 1; i++) {
-      const q = j * W + i;
-      const corners = [q, q + 1, q + W + 1, q + W] as const;
-      for (const [a, b, c] of [
-        [corners[0], corners[1], corners[2]],
-        [corners[0], corners[2], corners[3]],
-      ] as const)
-        if (draws[a] || draws[b] || draws[c]) index.push(vertex(a), vertex(b), vertex(c));
+  const quad = (q: number, step: number) => {
+    const [a, b, c, d] = [q, q + step, q + step * (W + 1), q + step * W] as const;
+    if (draws[a] || draws[b] || draws[c]) index.push(vertex(a), vertex(b), vertex(c));
+    if (draws[a] || draws[c] || draws[d]) index.push(vertex(a), vertex(c), vertex(d));
+  };
+  // Open water takes one square for `open` cells each way: nothing there is as small as a cell.
+  const deep = (q: number, step: number) => {
+    for (let b = 0; b <= step; b++)
+      for (let a = 0; a <= step; a++) if (!(cells.depth[q + b * W + a]! > SHEET.deep)) return false;
+    return true;
+  };
+  const { open } = SHEET;
+  const { border } = cells;
+  const merged = new Uint8Array(count);
+  for (let y = 0; y < n; y += open)
+    for (let x = 0; x < n; x += open) {
+      const q = (y + border) * W + x + border;
+      if (!deep(q, open)) continue;
+      for (let b = 0; b < open; b++) merged.fill(1, q + b * W, q + b * W + open);
+      quad(q, open);
     }
+  for (let j = border - 1; j < border + n; j++)
+    for (let i = border - 1; i < border + n; i++) if (!merged[j * W + i]) quad(j * W + i, 1);
   if (index.length === 0) return null;
 
   // Heights: the water's level, at least what the terrain shows of it. The ground beside takes the
@@ -221,15 +240,16 @@ export function buildSheet(
     attributes.position.set([x, y, z], 3 * v);
     reach2 = Math.max(reach2, x * x + y * y + z * z);
 
-    // The slope of the water and the ground, from the cells to each side.
+    // The slope of the water's own level, from the cells to each side: where the sheet only climbs
+    // a bank with the terrain's mesh, the water on it is level.
     const side = (o: number, m: number, f: ArrayLike<number>): number =>
       far(o) || far(m) ? 0 : f[o]! - f[m]!;
     const e = i < W - 1 ? q + 1 : q;
     const w = i > 0 ? q - 1 : q;
     const u = j < W - 1 ? q + W : q;
     const s = j > 0 ? q - W : q;
-    const hs = side(e, w, height) / ((i < W - 1 && i > 0 ? 2 : 1) * cell);
-    const ht = side(u, s, height) / ((j < W - 1 && j > 0 ? 2 : 1) * cell);
+    const hs = side(e, w, level) / ((i < W - 1 && i > 0 ? 2 : 1) * cell);
+    const ht = side(u, s, level) / ((j < W - 1 && j > 0 ? 2 : 1) * cell);
     d.addScaled(dualS, -hs).addScaled(dualT, -ht);
     const nl = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     attributes.normal.set([d.x / nl, d.y / nl, d.z / nl], 3 * v);

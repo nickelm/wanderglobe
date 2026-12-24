@@ -153,12 +153,18 @@ describe('the water’s surface', () => {
       );
       expect(most).toBeGreaterThan(-SHEET.beyond - 1e-6);
     }
-    // Every wet cell of the tile's own square has its vertex.
+    // Every wet cell of the tile's own square has its vertex, but for those out in open water.
     const held = vertices(sheet!, 64);
     for (let j = 0; j < 64; j++)
       for (let i = 0; i < 64; i++)
-        if (cells.surface[cellIndex(cells, i, j)] !== NO_WATER)
+        if (
+          cells.surface[cellIndex(cells, i, j)] !== NO_WATER &&
+          cells.depth[cellIndex(cells, i, j)]! < SHEET.deep
+        )
           expect(held.has(`${sheet!.key.x * 64 + i},${sheet!.key.y * 64 + j}`)).toBe(true);
+    // A tile of open sea takes squares of four cells, and single ones along two of its edges.
+    const open = builtAt(at(6500, -2500)).sheet!;
+    expect(open.index.length / 6).toBe((64 / SHEET.open) ** 2 + 2 * 64 + 1);
     // Dry ground far from water has no sheet.
     expect(buildSheet(waterCells(at(300, 2600, 12), 32, input), R)).toBeNull();
   });

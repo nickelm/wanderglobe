@@ -50,6 +50,7 @@ import { shallowDepth } from '../waterShading';
 import type { WaterShading } from '../waterShading';
 import { brushTexture } from './brushTexture';
 import { SHEET } from './sheetMesh';
+import { SHEET_LOD } from './sheetTiles';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -64,7 +65,7 @@ export const SURFACE_LOOK = {
   /** On steep faces also this many cells nearer it. */
   before: 2.5,
   /** Light lost per meter of water: rivers and lakes are greener than the sea. */
-  absorption: { fresh: [0.95, 0.4, 0.34] as const, sea: [0.6, 0.12, 0.08] as const },
+  absorption: { fresh: [0.75, 0.2, 0.2] as const, sea: [0.35, 0.05, 0.035] as const },
   /** The share of the deep color that even shallow water has, so that it reads as water. */
   veil: 0.3,
   /** Depth added to fresh water's own for its color (m): running, standing. */
@@ -72,12 +73,14 @@ export const SURFACE_LOOK = {
   /** A wet bed is this much darker than a dry one. */
   wet: 0.72,
   /** Deep fresh water (linear albedo): blue-green. */
-  fresh: [0.014, 0.085, 0.108] as const,
+  fresh: [0.01, 0.088, 0.122] as const,
   /** Water full of rock flour: milky turquoise. */
   flour: [0.17, 0.3, 0.3] as const,
   /** What the light strokes add to the water's color. */
   tint: [0.02, 0.05, 0.05] as const,
-  mud: [0.2, 0.145, 0.085] as const,
+  /** The same over a deep lake's floor: dark blue. */
+  lake: [0.005, 0.03, 0.068] as const,
+  mud: [0.17, 0.14, 0.098] as const,
   /** Foam in the light and in its hollows (linear albedo). */
   foam: [0.8, 0.83, 0.82] as const,
   foamShade: [0.36, 0.5, 0.55] as const,
@@ -261,8 +264,6 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const up = at.up;
     const v = normalize(relative.negate()).toVar() as unknown as V3;
     const footprint = max(length(fwidth(st)), 1e-3).toVar();
-    const geometry = normalize(attribute('normal', 'vec3')).toVar() as unknown as V3;
-
     const sea = clamp(flowAt.z, 0, 1).toVar();
     const still = clamp(flowAt.w, 0, 1).toVar();
     const running = clamp(float(1).sub(sea).sub(still), 0, 1).toVar();
@@ -276,10 +277,14 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const covered = smoothstep(0, edge, depth).toVar();
     // Ground the tide has bared, where the terrain draws the sea at its mean level.
     const bared = smoothstep(0, 0.06, waterAt.x).mul(float(1).sub(covered)).toVar();
-    const steep = sqrt(max(float(1).sub(pow(dot(geometry, up), 2)), 0))
-      .div(max(dot(geometry, up), 0.05))
-      .toVar();
+    const slope = normalize(attribute('normal', 'vec3')).toVar() as unknown as V3;
+    const upright = max(dot(slope, up), 0.05).toVar();
+    const steep = sqrt(max(float(1).sub(upright.mul(upright)), 0)).div(upright);
     const falling = smoothstep(0.35, 1.2, steep).mul(running).toVar();
+    // Only running water stands on a slope.
+    const geometry = normalize(
+      mix(up, slope, max(falling, smoothstep(0.02, 0.2, steep).mul(running))),
+    ).toVar() as unknown as V3;
 
     // The brushwork. Running water draws its strokes along the flow, standing water across the
     // wind, as its small waves lie.
@@ -384,7 +389,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       water.deepColor as unknown as V3,
       smoothstep(4, 40, depth),
     );
-    const deep = mix(vec3(...look.fresh), deepSea, sea);
+    const deepLake = mix(vec3(...look.fresh), vec3(...look.lake), smoothstep(3, 22, depth));
+    const deep = mix(deepLake, deepSea, sea);
     const clear = mix(
       deep,
       bed,
@@ -400,7 +406,12 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(mix(float(0.22), float(1), smoothstep(0.55, 0.95, turbidity)))
       .mul(water.siltStrength);
     // Strokes of a lighter and a darker mix of the water's own color.
-    const strokeTone = fineTone.sub(0.5).mul(0.3).add(broadTone.sub(0.5).mul(0.55)).toVar();
+    const strokeTone = fineTone
+      .sub(0.5)
+      .mul(0.3)
+      .add(broadTone.sub(0.5).mul(0.55))
+      .mul(mix(float(1), float(0.45), smoothstep(1, 5, footprint)))
+      .toVar();
     const painted = mix(clear, load, clouded).toVar() as unknown as V3;
     const body = mix(
       painted,
@@ -504,8 +515,13 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       );
 
     const frozen = smoothstep(-1.5, -4, temperature).mul(still);
+    // Toward the end of its range the sheet gives way to the painted water.
+    const given = float(1).sub(
+      smoothstep(0.6 * SHEET_LOD.range, 0.95 * SHEET_LOD.range, length(relative)),
+    );
     const alpha = max(covered, bared)
       .mul(clamp(tideAt.z, 0, 1))
+      .mul(given)
       .mul(float(1).sub(frozen))
       .toVar();
     // A tile ends at its edge; its triangles reach half a cell farther.
