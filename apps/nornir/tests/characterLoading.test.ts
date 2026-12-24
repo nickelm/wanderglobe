@@ -293,33 +293,35 @@ describe('what is fetched', () => {
       expect(fightRoles(weapon, other), `${weapon}, ${other}`).toContain('cast.release');
   });
 
-  it('of a shape for who goes into one, and for nobody else', async () => {
+  it.each([
+    ['bear', ['skins/bear.masculine.glbz', 'skins/beast.masculine.glbz'], 'beast'],
+    ['wolf', ['skins/wolf.masculine.glbz'], 'wolf'],
+  ])('of a shape for who goes into one, and for nobody else: a %s', async (id, skins, set) => {
     const n = await net();
     const f = figureOn(n);
     await f.ready;
     await quiet(n);
-    const beasts = () => [...files(n)].filter((x) => /bear|beast/.test(x)).sort();
+    const beasts = () => [...files(n)].filter((x) => /bear|beast|wolf/.test(x)).sort();
     expect(beasts()).toEqual([]);
     // Ahead of the fight, and then nothing is left to be waited for.
-    fetchAhead(n.assets, appearance, equipment, { id: 'bear' });
+    fetchAhead(n.assets, appearance, equipment, { id });
     await quiet(n);
     expect(beasts()).toEqual([
-      'skins/bear.masculine.glbz',
-      'skins/beast.masculine.glbz',
-      'textures/beast.mask.webp',
-      'textures/beast.surface.webp',
+      ...skins,
+      `textures/${set}.mask.webp`,
+      `textures/${set}.surface.webp`,
     ]);
     const { length } = n.asked;
-    await f.setShape({ id: 'bear', fur: 'black' });
+    await f.setShape({ id, fur: 'black' });
     expect(n.asked).toHaveLength(length);
     f.dispose();
-    // What it plays there it plays on the bear's rig, whoever goes into it.
+    // What it plays there it plays on the beast's rig, whoever goes into it.
     const she = new CharacterFigure(n.assets, bareSurface(n.assets), {
       appearance: { ...appearance, body: { ...appearance.body, frame: 'feminine' } },
       equipment,
     });
     expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/feminine']);
-    void she.setShape({ id: 'bear' });
+    void she.setShape({ id });
     expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/masculine']);
     await she.ready;
     she.dispose();
@@ -498,7 +500,7 @@ describe('a file that does not come', () => {
     f.dispose();
   });
 
-  it('leaves the person where it is half a shape: no bear without its head', async () => {
+  it('leaves the person where it is half a shape: no beast without its head', async () => {
     const n = await net(/^skins\/bear\./);
     const f = figureOn(n);
     await f.ready;
@@ -717,10 +719,12 @@ describe('what is kept', () => {
       expect(t.bytes).toBeLessThan(one);
       for (const o of wholeOutfits(30, catalog, available)) t.hold(setsOf(o));
       expect(t.bytes).toBeLessThan(many);
-      // The ninth only with someone who goes into a shape.
-      const { capacity } = t;
-      t.hold(['beast']);
-      expect(t.capacity).toBe(capacity + 1);
+      // One more only with someone who goes into a shape, and one with each other kind of beast.
+      for (const set of ['beast', 'wolf']) {
+        const { capacity } = t;
+        t.hold([set]);
+        expect(t.capacity).toBe(capacity + 1);
+      }
       expect(t.capacity).toBe(manifest.textures.length);
     }
     expect(setBytes(TEXTURE_SIZES.full)).toBeCloseTo(11.185 * MB, -4);

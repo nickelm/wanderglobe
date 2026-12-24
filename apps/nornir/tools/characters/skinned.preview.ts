@@ -36,7 +36,8 @@ import type { NamedMesh } from './skinGlb';
 import { triangleCount } from './skinMesh';
 import type { MeshData } from './skinMesh';
 import { HEAD_SET } from './texturesHead';
-import { BEAST_FRAME, BEAST_TEXTURE, makeBeasts, writeBeastImages } from './beasts/parts';
+import { BEAST_FRAME, BEAST_TEXTURES, makeBeasts, writeBeastImages } from './beasts/parts';
+import type { Beasts } from './beasts/parts';
 import type { Images } from './troll/bake';
 import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_GEAR, writeTrollImages } from './troll/parts';
 
@@ -196,7 +197,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
   meshes.push(grown.mesh);
   records.push(grown.record);
   let images: Images | null = null;
-  let beasts: Images | null = null;
+  let beasts: Beasts['images'] = [];
   if (frame === TROLL_FRAME) {
     const eyes = meshes.find((m) => m.id === `eyes.${frame}`)!.levels[0];
     const troll = await makeTroll(rig, eyes, of('body'), (line) => lines.push(`  ${line}`));
@@ -280,12 +281,13 @@ it('writes the skinned meshes', async () => {
   parts.push(...TROLL_GEAR.map((p) => ({ ...p, covers: [...p.covers] })));
   for (const { images, beasts } of frames) {
     if (images) await writeTrollImages(images, WORK);
-    if (beasts) await writeBeastImages(beasts, WORK);
+    await writeBeastImages(beasts, WORK);
   }
   const skinned = frames.flatMap((f) => f.records);
   writeFileSync(
     join(OUT, 'skinned.json'),
-    JSON.stringify({ skinned, parts, textures: [TROLL_TEXTURE, BEAST_TEXTURE] }, null, 2) + '\n',
+    JSON.stringify({ skinned, parts, textures: [TROLL_TEXTURE, ...BEAST_TEXTURES] }, null, 2) +
+      '\n',
   );
   console.log(frames.flatMap((f) => f.lines).join('\n'));
 });

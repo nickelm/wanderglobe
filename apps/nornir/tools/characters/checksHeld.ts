@@ -16,7 +16,7 @@ import { buildLevel, shownTriangles } from '../../src/app/character/merge';
 import { HELD_SLOTS } from '../../src/app/character/plan';
 import type { AnimWeaponClass, DriveEvent } from '../../src/game/animation';
 import type { Appearance } from '../../src/game/character/appearance';
-import { gearInShape, shapeById } from '../../src/game/character/shapes';
+import { gearInShape, shapeById, SHAPES } from '../../src/game/character/shapes';
 import type { FigureShape } from '../../src/game/character/shapes';
 import { defaultStart, emptyEquipment, NOTHING, startingEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
@@ -69,6 +69,10 @@ export type HeldWeapon = Exclude<AnimWeaponClass, 'unarmed'> | 'axes' | 'swords'
 
 /** How deep in the legs and the hips a held thing may be seen (m). */
 export const HELD_BOUND = 0.025;
+
+/** The meshes of a bare body, a people's or a beast's, and those of the beasts' heads. */
+const TRUNK = /^(body|\w+\.body)/;
+const HEAD = new RegExp(`^(${SHAPES.map((x) => x.id).join('|')})\\.head`);
 
 /** The bones of the limbs a held thing is kept out of. */
 const LEGS = /^(thigh|calf|pelvis)/;
@@ -256,7 +260,7 @@ export async function heldFound(
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
-    const mine = /^(body|troll\.body|beast\.body|bear\.head)/.test(piece.mesh);
+    const mine = TRUNK.test(piece.mesh) || HEAD.test(piece.mesh);
     for (let i = 0; i < n; i++, t++) {
       if (!mine) continue;
       const bone = rig.names[strongest(index[t * 3])] ?? '';
@@ -402,15 +406,14 @@ export async function armsInHead(
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
-    const skull = /^(body|troll\.body|bear\.head)/.test(piece.mesh);
+    const skull = /^(body|troll\.body)/.test(piece.mesh) || HEAD.test(piece.mesh);
     for (let i = 0; i < n * 3; i++, t++) {
       const v = index[t];
       let best = v * 4;
       for (let k = v * 4; k < v * 4 + 4; k++) if (weights[k] > weights[best]) best = k;
       const bone = rig.names[joints[best]] ?? '';
       if (skull && bone === 'Head' && i % 3 === 0) head.push(v, index[t + 1], index[t + 2]);
-      if (/^(body|troll\.body|beast\.body)/.test(piece.mesh) && /^(lowerarm|hand)/.test(bone))
-        arms.add(v);
+      if (TRUNK.test(piece.mesh) && /^(lowerarm|hand)/.test(bone)) arms.add(v);
     }
   }
   const verts = new Set([...head, ...arms]);
