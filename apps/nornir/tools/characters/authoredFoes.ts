@@ -2,8 +2,8 @@
  * The foes' own clips, made in code (P-054, WP-2.161). They lie in files of their own, so that
  * only a page with such a foe on it loads them:
  *
- * - the **frenzy**: a bärsärk crosses its two weapons over a breath, and roars. A person's or the
- *   troll's;
+ * - the **frenzy**: a bärsärk crosses its two weapons over a breath, roars, and thrusts them to the
+ *   sky as it takes its shape. A person's or the troll's;
  * - the **draug**: it stands, walks and turns bent over, gets up into that stoop, and carries what
  *   it holds low before it. From the library's `Zombie_*` clips.
  */
@@ -25,17 +25,27 @@ const FPS = 30;
 
 /**
  * The moments of `Rage_Roar` (frames): the hafts crossed and the breath drawn, held until the
- * chest is full, the roar at its fullest, its end, and the stance again. The rules tell the rage
- * 1.6 s ahead (`FOES.rage.rouse`): the roar fills that time, and what is after it is the way back,
- * which a blow or the first step of the rage breaks off.
+ * chest is full, the roar at its fullest, its end, the knees bent for the thrust, both weapons at
+ * the sky, their coming down, and the stance again. The rules tell the rage 1.6 s ahead and go into
+ * the shape 0.7 s into that (`FOES.rage`). The beast is whole under the dust at 1 s, which has
+ * thinned by 1.3 s (`shapeSwirl.ts`): the weapons are up from a little before that until the roar
+ * is over. What is after it is the way back, which a blow or the first step of the rage breaks off.
  */
-const ROAR = { draw: 9, hold: 13, full: 18, to: 44, end: 54 } as const;
+const ROAR = { draw: 8, hold: 11, full: 16, to: 22, coil: 25, up: 32, down: 48, end: 60 } as const;
 
-/** What a body needs told to roar in its own size: the stance, the breath before it, the roar. */
+/** What a body needs told to roar in its own size. */
 export interface FrenzyShape {
   stance: DualStance;
+  /** The breath before it, and the roar. */
   drawn: DualStance;
   roar: DualStance;
+  /**
+   * Bent for the thrust, the hands drawn in. The weapons go over from the person to the beast in
+   * it: there the hands of both are nearest to each other, and in the dust.
+   */
+  coiled: DualStance;
+  /** Both weapons at the sky. */
+  raised: DualStance;
 }
 
 /** What a person needs. */
@@ -57,6 +67,22 @@ export const PERSON_FRENZY: FrenzyShape = {
     r: { grip: [-0.6, 1.36, 0.04], haft: [-0.62, 0.76, 0.18], elbow: [-0.7, -0.9, -0.3] },
     l: { grip: [0.6, 1.38, 0.12], haft: [0.62, 0.76, 0.18], elbow: [0.7, -0.9, -0.3] },
   },
+  coiled: {
+    hips: [0, -0.17, 0.05],
+    hipsTurn: [-6, 2, 0],
+    chest: [4, -10, 0],
+    head: [0, -16, 0],
+    r: { grip: [-0.54, 1.34, 0.08], haft: [-0.5, 0.85, 0.15], elbow: [-0.8, -0.9, -0.3] },
+    l: { grip: [0.54, 1.36, 0.16], haft: [0.5, 0.85, 0.15], elbow: [0.8, -0.9, -0.3] },
+  },
+  raised: {
+    hips: [0, 0.01, 0.08],
+    hipsTurn: [-4, -7, 0],
+    chest: [2, -18, 0],
+    head: [0, -26, 0],
+    r: { grip: [-0.52, 2.0, 0.02], haft: [-0.34, 0.94, 0.02], elbow: [-1, -0.2, 0] },
+    l: { grip: [0.52, 2.0, 0.04], haft: [0.34, 0.94, 0.02], elbow: [1, -0.2, 0] },
+  },
 };
 
 const smooth = (u: number): number => {
@@ -74,13 +100,14 @@ function through(poses: readonly (readonly [number, V3])[], f: number, way = fal
   return (way ? steady : lerp)(from, to, smooth((f - a) / (b - a)));
 }
 
-/** The roar: the weapons crossed over a breath drawn, and everything flung wide. */
+/** The roar: the weapons crossed over a breath drawn, everything flung wide, and thrust up. */
 export function frenzyRecipes(base: DenseClip, s: FrenzyShape): Recipe[] {
-  const { draw, hold, full, to, end } = ROAR;
-  /** Shaken from when the roar breaks out until it is over. */
+  const { draw, hold, full, to, coil, up, down, end } = ROAR;
+  /** Shaken from when the roar breaks out until the weapons come down, and less before the thrust. */
   const tremble = (f: number, late: number) =>
     smooth((f - hold) / 4) *
-    (1 - smooth((f - to + 4) / 5)) *
+    (1 - smooth((f - down + 4) / 5)) *
+    (1 - 0.8 * smooth((f - to) / 3) * (1 - smooth((f - up) / 3))) *
     Math.sin(2 * Math.PI * (f / 4 + late));
   const row = (of: (p: DualStance) => V3) =>
     [
@@ -89,6 +116,9 @@ export function frenzyRecipes(base: DenseClip, s: FrenzyShape): Recipe[] {
       [hold, of(s.drawn)],
       [full, of(s.roar)],
       [to, of(s.roar)],
+      [coil, of(s.coiled)],
+      [up, of(s.raised)],
+      [down, of(s.raised)],
       [end, of(s.stance)],
     ] as const;
   const keyed = (
@@ -110,6 +140,7 @@ export function frenzyRecipes(base: DenseClip, s: FrenzyShape): Recipe[] {
       seconds: end / FPS,
       base,
       impact: full / FPS,
+      release: coil / FPS,
       tracks: {
         hips: keyed((p) => p.hips),
         hipsTurn: keyed((p) => p.hipsTurn),

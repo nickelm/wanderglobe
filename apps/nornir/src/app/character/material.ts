@@ -86,6 +86,8 @@ export interface DrawnCharacter {
   row: number;
   /** 0 there, 1 gone. */
   dissolve: number;
+  /** The same for what it bears in its hands or on its back, while that goes by itself. */
+  held: number | null;
   /** A flash of light on it, 0 to 1. */
   flash: number;
   /** The rank of what is in its hands or hangs at rest (`plan.ts`). */
@@ -259,7 +261,7 @@ interface SurfaceNodes {
   fur: F;
 }
 
-const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, flash: 0, hold: 0 };
+const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, held: null, flash: 0, hold: 0 };
 
 /** What a character looks like at a point, before the host's light. `toSun` is a unit vector. */
 export function surfaceNodes(
@@ -273,6 +275,10 @@ export function surfaceNodes(
     const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
     u.value.set(c.row, c.dissolve, c.flash, c.hold);
   }) as unknown as V4;
+  const heldGone = uniform(0).onObjectUpdate((f, u) => {
+    const c = (f.object?.userData.character as DrawnCharacter | undefined) ?? NOBODY;
+    u.value = c.held ?? c.dissolve;
+  }) as unknown as F;
 
   // The row and the layer are the same at a triangle's three corners; the edge's distance is not.
   const piece = varying(vec4(attribute('piece', 'vec4')), 'vPiece') as unknown as V4;
@@ -567,6 +573,7 @@ export function surfaceNodes(
     return vec4(mix(out, FLASH, who.z.mul(0.75)), metalness);
   })().toVar() as unknown as V4;
 
+  const isHeld = piece.w.greaterThan(HELD_RANK - 0.5).and(piece.w.lessThan(HANGS - 0.5));
   const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
   const marked = (attribute('piece', 'vec4') as unknown as V4).w;
   const hangs = marked.greaterThan(HANGS - 0.5);
@@ -618,7 +625,7 @@ export function surfaceNodes(
     // Skin and hair let a little light round the edge; metal turns sharply.
     wrap: mix(select(isGear, float(0.1), float(0.22)), float(0), shaded.w) as F,
     soft: mix(select(isGear, float(0.14), float(0.22)), float(0.08), shaded.w) as F,
-    opacity: float(1).sub(who.y) as F,
+    opacity: float(1).sub(select(isHeld, heldGone, who.y)) as F,
     cover,
     fur: select(isFur, float(1), float(0)) as unknown as F,
   };

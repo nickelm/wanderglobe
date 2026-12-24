@@ -156,10 +156,14 @@ const goes = (speed: number, every: number): Move => ({
 });
 const MOVES: Record<string, Move> = {
   frenzy: scene(
-    [25, 1.35, 3.6],
+    [25, 1.7, 4.8],
     [
       { tell: armed, shots: [1.7], lasts: 1.8 },
-      { tell: roar, shots: [0.1, 0.2, 0.3, 0.42, 0.5, 0.6, 0.8, 1, 1.3, 1.5, 1.7], lasts: 2 },
+      {
+        tell: roar,
+        shots: [0.1, 0.2, 0.3, 0.42, 0.5, 0.6, 0.8, 0.9, 1, 1.1, 1.3, 1.55, 1.7, 1.8, 2],
+        lasts: 2.2,
+      },
     ],
   ),
   // The roar's way back broken off by the first steps of the rage.

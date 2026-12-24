@@ -758,6 +758,11 @@ describe('the proving ground’s foes: the figures’ cues', () => {
         const whole = [person, bear].some((x) => x.object.visible && x.dissolve === 0);
         expect(whole).toBe(true);
         if (twin.blend > 0 && twin.blend < 1) expect(twin.swirl.object.visible).toBe(true);
+        // The two weapons are there once, and whole: they stand out of the dust.
+        const held = [person, bear].map((x) =>
+          x.object.visible ? 1 - (x.heldDissolve ?? x.dissolve) : 0,
+        );
+        expect(held.sort(), `the weapons at ${twin.blend}`).toEqual([0, 1]);
       };
       for (let i = 0; i < 45 / DT && f.mood !== 'calm'; i++) {
         p.tick();
@@ -777,6 +782,58 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.foes.clear();
       expect(bear.object.parent).toBeNull();
     }, 60_000);
+
+    it.each(['vatte', 'human', 'troll'])(
+      'strikes at the same moments with the brandish as without it: %s',
+      async (people) => {
+        /** The fight from the roar on: the rules' blows, and those the eye sees, frame by frame. */
+        const fought = async (brandishes: boolean) => {
+          const { p, f, view, twin } = await berserk(people);
+          if (!brandishes) {
+            const tell = view.tell.bind(view);
+            view.tell = (e) => {
+              if (e.type !== 'telegraph') tell(e);
+            };
+          }
+          p.until('a blow', () => p.events.some((e) => e.type === 'hit' && e.id === f.id), 12);
+          p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+          p.until('the roar', () => f.mood === 'rouse', 6);
+          const { person, beast } = { person: view.figure!, beast: twin.figure };
+          const rules: string[] = [];
+          const seen: string[] = [];
+          let up = 0;
+          let broken = -1;
+          for (let k = 0; k < 12 / DT; k++) {
+            const { action, actionTime } = beast.animator.state;
+            p.tick();
+            for (const e of p.events)
+              if ((e.type === 'windup' || e.type === 'hit') && e.id === f.id)
+                rules.push(`${k} ${e.type}${e.type === 'hit' ? ` ${e.amount}` : ''}`);
+            for (const [who, x] of Object.entries({ person, beast }))
+              for (const e of x.events) if (e.type === 'impact') seen.push(`${k} ${who} ${e.hand}`);
+            // Of the arms up, and of a blow that took over from them.
+            const now = beast.animator.state;
+            const { t } = beast.animator.model;
+            if (now.action === 'frenzy')
+              up = Math.max(up, t[beast.animator.rig.role.handR * 3 + 1] / beast.bounds.height);
+            if (action === 'frenzy' && now.action === 'attack') broken = actionTime;
+          }
+          return { rules, seen, up, broken };
+        };
+        const [plain, brandished] = [await fought(false), await fought(true)];
+        expect(plain.rules.length).toBeGreaterThan(8);
+        expect(brandished.rules).toEqual(plain.rules);
+        expect(brandished.seen).toEqual(plain.seen);
+        expect(plain.up).toBe(0);
+        expect(brandished.up).toBeGreaterThan(0.95);
+        console.log(
+          `${people}: hands at ${brandished.up.toFixed(2)}, a blow at ${brandished.broken.toFixed(2)} s`,
+        );
+        // Two of them have the player in reach as the roar ends: that blow finds the weapons up.
+        if (people !== 'troll') expect(brandished.broken).toBeGreaterThan(1.5);
+      },
+      60_000,
+    );
 
     it('widens its ring with the bear, and falls as the person it was', async () => {
       const { p, f, view, twin } = await berserk();
@@ -823,6 +880,55 @@ describe('the proving ground’s foes: the figures’ cues', () => {
         p.foes.clear();
       }
     }, 60_000);
+
+    it.each([
+      ['the roar', 'frenzy'],
+      ['a blow', 'attack'],
+    ] as const)(
+      'has a bear made late go on in the middle of %s',
+      async (_, action) => {
+        // The person is built first. The bear stays away until it is let go.
+        let builds = 0;
+        let come = () => {};
+        const late = new Promise<void>((r) => (come = r));
+        const p = page({
+          ...assets,
+          build: async (plan) => {
+            if (builds++ > 0) await late;
+            return assets.build(plan);
+          },
+        });
+        const road = spotOf('barsark', 'human')!;
+        p.stand(road.x, road.y - 10);
+        p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
+        await dressed(p);
+        const f = p.foes.rules.all[0];
+        const view = p.view(f) as FoeFigure;
+        const person = view.figure!.animator;
+        p.until('the chase', () => f.state === 'chase', 8);
+        if (action === 'frenzy')
+          p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('it', () => person.state.action === action, 8);
+        p.run(action === 'frenzy' ? 0.4 : 0.1);
+        expect(view.twin!.ready).toBe(false);
+        come();
+        await shaped(view);
+        const beast = view.twin!.figure;
+        p.tick();
+        expect(person.state.action).toBe(action);
+        expect(beast.animator.state).toMatchObject({
+          action,
+          actionClip: person.state.actionClip,
+          actionTime: person.state.actionTime,
+        });
+        if (action === 'attack') return;
+        p.until('the change', () => view.twin!.blend > 0.5, 3);
+        expect(beast.animator.state.action).toBe('frenzy');
+        const { model, rig } = beast.animator;
+        expect(model.t[rig.role.handR * 3 + 1] / beast.bounds.height).toBeGreaterThan(0.9);
+      },
+      60_000,
+    );
 
     it('lets the swirl settle where the change it was stirred for never comes', async () => {
       const { p, f, view, twin } = await berserk();

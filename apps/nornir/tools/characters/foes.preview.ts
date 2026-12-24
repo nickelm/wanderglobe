@@ -17,13 +17,15 @@
  *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the
  *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `hamnfight`: one of
  *   each of `PEOPLE` (vatte,human,troll) from calm to spent, with the claws of its critical hits
- *   (WP-2.166) as the page has them; `draug`: dormant,
+ *   (WP-2.166) as the page has them; `brandish`: the same of `PEOPLE`, the roar and the weapons
+ *   thrust up as the shape is taken, at the times of `AT` (s into the roar), near and as from 5 m;
+ *   `draug`: dormant,
  *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
- * shapefall,hamnfight,draug,night,fall,troll,bjara for some (all by default); PEOPLE= whose; W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
+ * shapefall,hamnfight,brandish,draug,night,fall,troll,bjara for some (all by default); PEOPLE= whose; W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf; DRAFT=1 the shapes that `beasts.preview.ts` made last.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -397,7 +399,7 @@ it('draws the first foes', async () => {
     p.until('the roar', () => f.mood === 'rouse', 6);
     p.run(0.3);
     await snap('the roar, 0.3 s in');
-    for (const at of [0.55, 0.75, 0.85, 0.95, 1.05, 1.2, 1.5]) {
+    for (const at of [0.55, 0.75, 0.85, 0.95, 1.05, 1.2, 1.35, 1.5]) {
       p.until(`${at} s in`, () => p.foes.rules.time - f.moodSince >= at - 1e-6, 3);
       await snap(`the roar, ${at} s in`);
     }
@@ -801,7 +803,7 @@ it('draws the first foes', async () => {
         p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
         p.until('the roar', () => f.mood === 'rouse', 6);
         const roar = f.moodSince;
-        for (const at of [0.4, 0.8, 0.95, 1.15]) await into(roar, at, `the roar, ${at} s in`);
+        for (const at of [0.4, 0.8, 1.05, 1.25, 1.5]) await into(roar, at, `the roar, ${at} s in`);
         p.until('the rage', () => f.mood === 'rage', 3);
         for (const strikes of ['one', 'both']) {
           p.until(`a hit with ${strikes}`, () => {
@@ -820,6 +822,50 @@ it('draws the first foes', async () => {
         await snap('spent, itself again');
         if (view.twin!.beast) throw new Error('it is a bear still');
         await write(`hamnfight-${people}`, tiles, notes, 7);
+        p.close();
+      }
+    },
+
+    async brandish() {
+      for (const people of (env.PEOPLE ?? 'vatte,human,troll').split(',')) {
+        const p = await open(-78, -7, 0);
+        p.foes.spawnAt('barsark', -78, 5, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        const twin = await p.shaped(f);
+        const tall = f.appearance!.height;
+        const near: Buffer[] = [];
+        const far: Buffer[] = [];
+        const notes: string[] = [];
+        // From before it and beside the människa, whole with its weapons up; and as from 5 m.
+        const snap = async (what: string) => {
+          const { x, y } = p.at(f);
+          const from = (d: number, fov: number): View => ({
+            eye: [x + 0.62 * d, y - 0.78 * d, 0.5 * tall + 0.45],
+            at: [x, y, 0.72 * tall],
+            fov,
+          });
+          near.push(await p.shoot(from(1 + 2.1 * tall, 40)));
+          far.push(await p.shoot(from(Math.max(5, 2.6 * tall), 60)));
+          const { actionClip, actionTime } = twin.figure.animator.state;
+          const bear = `bear ${(100 * twin.blend).toFixed(0)}%, ${actionClip ?? '-'}`;
+          notes.push(`${what}: ${says(p, f)}; ${bear} at ${actionTime.toFixed(2)} s`);
+        };
+        p.until('the chase', () => f.state === 'chase', 6);
+        p.until('close by', () => p.at(f).y < -3, 9);
+        p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('the roar', () => f.mood === 'rouse', 6);
+        const roar = f.moodSince;
+        const at = (env.AT ?? '0.3,0.55,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2')
+          .split(',')
+          .map(Number);
+        for (const t of at) {
+          p.until(`${t} s in`, () => p.foes.rules.time - roar >= t - 1e-6, 4);
+          await snap(`${t} s into the roar`);
+        }
+        const wide = Number(env.WIDE ?? 8);
+        await write(`brandish-${people}`, near, notes, wide);
+        await write(`brandish-${people}-5m`, far, notes, wide);
         p.close();
       }
     },

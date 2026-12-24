@@ -16,7 +16,7 @@ import { shapeBody, shapeById } from '../src/game/character/shapes';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
-import { heldDepths, heldFound } from '../tools/characters/checksHeld';
+import { armsInHead, heldDepths, heldFound } from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
 
@@ -128,12 +128,20 @@ describe('a bear on two legs', () => {
           // its hips, across a trunk twice as thick as what the clip was made on: 0.25 on the largest.
           const most = /draw|sheathe/.test(h.doing) ? 0.2 : 0.045;
           expect(h.depth, what).toBeLessThan(most * fur);
+          // The weapons go up past its head and come down into a blow past it. Two places are known
+          // where they do not: the breath before the roar, 0.24 on the largest, which is the
+          // person's and never seen of the beast, and a long blade in the guard, which no bärsärk
+          // puts up.
+          if (!/breath|block/.test(h.doing)) expect(h.head, what).toBeLessThan(0.02);
         }
         for (const p of pairs) {
           expect(p.passes, `${weapon}, ${p.doing}`).toBe(0);
           expect(p.stretch, `${weapon}, ${p.doing}`).toBeLessThan(0.06);
         }
       }
+      // Nor do its arms go into its head as they are thrust up.
+      const arms = await armsInHead(assets, library, who);
+      expect(arms.depth, `${arms.doing}, ${arms.at.toFixed(2)} s`).toBeLessThan(0.02);
     },
     120_000,
   );

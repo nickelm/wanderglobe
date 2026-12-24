@@ -9,6 +9,9 @@
  *   of the other. Coming, it thickens over the person in the first half of the change and the person
  *   thins inside it in the second; going, the other way round. One of the two is always whole, so
  *   no body is ever seen through. The swirl (`shapeSwirl.ts`) covers it.
+ * - **The weapons** are thrust up out of the dust as the change goes on (`Rage_Roar`), and both
+ *   bodies hold the same ones in nearly the same place: they are the one's until the middle of the
+ *   change, when both bodies are whole, and the other's from there, never both and never thinned.
  * - **Drawn beforehand.** A mesh costs its first frame the most. The beast's is drawn for a frame
  *   with nothing of it to be seen, its shadow included, as soon as it is there and whenever its
  *   level of detail is another, and the swirl with it.
@@ -58,8 +61,8 @@ export class ShapeTwin {
     person: { appearance: Appearance; equipment: Equipment; stagger: number },
     /** What the person plays beside its weapon's clips: the beast is not there before it can too. */
     plays: readonly ClipRole[],
-    /** Where the person is by then: called once, before the beast is first posed. */
-    joins: (drive: ActorDrive) => void,
+    /** Puts it where the person is by then, a roar or a blow under way too: once, before its first pose. */
+    joins: (beast: CharacterFigure) => void,
   ) {
     this.figure = new CharacterFigure(assets, surface, { ...person, shape });
     this.figure.dissolve = 1;
@@ -72,7 +75,7 @@ export class ShapeTwin {
     Promise.all([this.figure.ready, ...clips]).then(
       () => {
         if (this.gone) return;
-        joins(this.figure.drive);
+        joins(this.figure);
         this.figure.object.visible = false;
         group.add(this.figure.object, this.swirl.object);
         this.ready = true;
@@ -90,6 +93,11 @@ export class ShapeTwin {
 
   get beast(): boolean {
     return this.blend > 0;
+  }
+
+  /** Whether the beast has the weapons, or the person still has. */
+  get armed(): boolean {
+    return this.blend >= 0.5;
   }
 
   /** How much of the person is gone, 0 to 1: nothing before the beast is whole. */
@@ -142,6 +150,9 @@ export class ShapeTwin {
     this.ahead.setFromMatrixColumn(frame.basis, 2);
     swirl.object.quaternion.copy(f.object.quaternion);
     f.dissolve = Math.max(1 - 2 * this.blend, frame.fade);
+    const changing = this.blend > 0 && this.blend < 1;
+    f.heldDissolve = changing ? (this.armed ? frame.fade : 1) : null;
+    person.heldDissolve = changing ? (this.armed ? 1 : frame.fade) : null;
     f.flash = SHAPE_FLASH * frame.flash;
     tell(person.drive, f.drive);
     f.update(dt, { distance: frame.distance, visible: this.beast });
