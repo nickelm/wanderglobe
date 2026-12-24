@@ -4,7 +4,7 @@ import type { CubeFace } from '../src/core/coords';
 import { tileSampleDirection, tileSampleIndex, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
-import { bicubicMapSampler } from '../src/world/water/ground';
+import { splineMapSampler } from '../src/world/water/ground';
 import { DRAWN_GROUND, drawnGround, planGround } from '../src/world/water/drawnGround';
 import type { BareTile, BareTiles } from '../src/world/water/drawnGround';
 
@@ -97,7 +97,7 @@ describe('the drawn ground', () => {
 
   it('falls back to the global ground where no tile is kept', async () => {
     const read = planGround(globe, N, await made);
-    const global = bicubicMapSampler(globe, N);
+    const global = splineMapSampler(globe, N);
     const d = new Vec3d();
     for (const face of [1, 3] as CubeFace[])
       for (let k = 0; k < 50; k++) {

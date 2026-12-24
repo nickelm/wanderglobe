@@ -6844,3 +6844,27 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Question** (WP-2.123 (h)). The generated ground has straight steps of about 40 m on the lines of the 1.5 km global grid beside great cliffs. When are they fixed? **Recommendation.** In a package of its own, WP-2.167, before WP-2.124, since both change the world and the paths should lie on corrected ground. The same package cures the built dams that share the retaining walls' operator kind (`editsExcerpt`).
 
 **Decided** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"). Holds as recommended.
+
+### D-1052 · 2026-12-24 · holds · The cut at a cube face's edge is a package of its own, after the paths
+
+**Question** (WP-2.167 (a)). On seed 7 at (−0.70804, 0.70594, 0.01847) the ground steps 139 m along 1.2 km where the rock's domain is read across the edge of a cube face without the blend a fault has elsewhere. When is it fixed? **Recommendation.** In WP-2.168, after WP-2.124: the blend's four cells read across the edge. The package also finds the cause of the flat-topped gray shapes with a level upper edge on the slope at the second review place of WP-2.167, which are older than that package.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1053 · 2026-12-24 · holds · The coarse pass keeps the clamped spline
+
+**Question** (WP-2.167 (b)). The coarse pass reads the tectonic grid by the clamped spline that made the cuts. Change it too? **Recommendation.** Keep it: it reads the map once per global cell, where a jump is a slope over 1.5 km. A change would make new geography and move the contract's digests.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1054 · 2026-12-24 · holds · The bench paths are laid out again before the G14's run
+
+**Question** (WP-2.167 (c)). The frozen paths of `tools/bench/paths/` come from an older generator, and their heights over the ground moved. When are they laid out again? **Recommendation.** Before the G14's run of 2026-12-28, on the generator that `main` has then.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1055 · 2026-12-24 · holds · The bumps along streams on steep walls wait for the waterfalls
+
+**Question** (WP-2.167 (d)). A stream that falls down a great wall shows a row of bumps beside it, at the first great cliff of WP-2.167 more strongly than before. When are they fixed? **Recommendation.** With the waterfalls.
+
+**Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.

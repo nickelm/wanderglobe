@@ -2,7 +2,7 @@
  * Tile synthesis: heights and materials for any tile
  * key, as a pure function of each sample's direction on the sphere.
  *
- *   h(dir) = global(dir)                    bicubic eroded global height
+ *   h(dir) = global(dir)                    the eroded global height by a smooth spline
  *          + detail(dir) · fade             ridged / fBm octaves below the global cell size,
  *                                           amplitude from uplift, roughness exponent H
  *          + gullies(dir) · fade            erosion filter: 3D Gabor waves across the slope,
@@ -67,7 +67,7 @@ import {
 import type { GlobalGrid } from './globalGrid';
 import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
-import { bicubicSamplerWgsl } from './gridWgsl';
+import { SPLINE_PATCH_WGSL, splineSamplerWgsl } from './gridWgsl';
 import { NOISE_WGSL, packPermutations } from './noiseWgsl';
 import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
@@ -568,6 +568,23 @@ export function decodeStrata(word: number): {
     rock: code >= STRATA_INTRUSION ? code - STRATA_INTRUSION : -1,
   };
 }
+
+/**
+ * The share of lake cells between four cells' centers, of which a, b, c and e are lakes (1) or not:
+ * bilinear, with diagonal pairs bridged. Bilinear alone pinches two lake cells that touch only at a
+ * corner to a neck a fifth of a cell wide, so a lake along a diagonal valley drew as round ponds
+ * strung on a thread; the bridge keeps it a ribbon. On the patch's edges the bridge is no wider
+ * than the bilinear share, which the patch beyond the edge has too: a wider one ended in a straight
+ * cut on the grid's line, where the relief that calms toward a lake was switched off (WP-2.167).
+ */
+export const LAKE_SHARE_WGSL = /* wgsl */ `
+fn lakeShareOf(a: f32, b: f32, c: f32, e: f32, tx: f32, ty: f32) -> f32 {
+  let bilinear = mix(mix(a, b, tx), mix(c, e, tx), ty);
+  let k = 1.0 - 4.8 * tx * (1.0 - tx) * ty * (1.0 - ty);
+  let bridge = max(a * e * (1.0 - k * abs(tx - ty)), b * c * (1.0 - k * abs(tx + ty - 1.0)));
+  return max(bilinear, bridge);
+}
+`;
 
 /** WGSL: the strata word of s (m) and a rock code (as `encodeStrata`). */
 export const STRATA_WGSL = /* wgsl */ `
@@ -1345,8 +1362,9 @@ ${NOISE_WGSL}
 ${STRATA_WGSL}
 ${LANDFORM_MASK_WGSL}
 ${snowLineWgsl(canopySeed(opts.seed))}
-${bicubicSamplerWgsl('sampleHeight', 'gHeight')}
-${bicubicSamplerWgsl('sampleUplift', 'gUplift')}
+${SPLINE_PATCH_WGSL}
+${splineSamplerWgsl('sampleHeight', 'gHeight')}
+${splineSamplerWgsl('sampleUplift', 'gUplift')}
 
 const R: f32 = ${f(R)};
 const RELIEF: f32 = ${f(opts.reliefScale)};
@@ -1379,10 +1397,8 @@ fn lakeLevelAt(d: vec3f${only(', here: Spot')}) -> f32 {
   return level;
 }
 
-// Share of lake cells around d (the lake bit of the global material): bilinear, with
-// diagonal pairs bridged. Bilinear alone pinches two lake cells that
-// touch only at a corner to a neck a fifth of a cell wide, so a lake along a diagonal
-// valley drew as round ponds strung on a thread; the bridge keeps it a ribbon.
+${LAKE_SHARE_WGSL}
+// Share of lake cells around d (the lake bit of the global material).
 fn lakeFraction(d: vec3f) -> f32 {
   let face = dirFace(d);
   let uv = projectToFace(d, face);
@@ -1396,9 +1412,7 @@ fn lakeFraction(d: vec3f) -> f32 {
   let b = f32((matWord(wrapCellSafe(face, i0 + 1, j0), 0) >> 16u) & 1u);
   let c = f32((matWord(wrapCellSafe(face, i0, j0 + 1), 0) >> 16u) & 1u);
   let e = f32((matWord(wrapCellSafe(face, i0 + 1, j0 + 1), 0) >> 16u) & 1u);
-  let bilinear = mix(mix(a, b, tx), mix(c, e, tx), ty);
-  let bridge = max(a * e * (1.0 - 0.7 * abs(tx - ty)), b * c * (1.0 - 0.7 * abs(tx + ty - 1.0)));
-  return max(bilinear, bridge);
+  return lakeShareOf(a, b, c, e, tx, ty);
 }
 
 ${drawn(`// The biome of the nearest land cell among the 5×5 around d; with none, one by

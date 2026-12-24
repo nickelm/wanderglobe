@@ -222,6 +222,60 @@
       "look": "Hot springs on a pale crust of minerals, where fields and a grove lay. From this height they read as blue ponds; their colored rims show only from nearby.",
       "cam": "44.660688,126.893532,941.59,300.05,-22.36,50.0",
       "view": "e5-hot-springs"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.167",
+      "date": "2026-12-24",
+      "name": "the cut at the foot of the escarpment",
+      "look": "The foot of the great wall runs down to the plain in one slope. A straight bank some 40 m high and over a kilometer long crossed it here, on a line of the global grid.",
+      "cam": "-9.453396,156.412445,1320.2,209.99,-13.33,50.0",
+      "view": "cut1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.167",
+      "date": "2026-12-24",
+      "name": "the second cut, 8 km on",
+      "look": "The same foot farther along the wall: open ground without the straight bank.",
+      "cam": "-9.605171,156.764030,1172.2,209.99,-13.18,50.0",
+      "view": "cut2"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.167",
+      "date": "2026-12-24",
+      "name": "the cut before a mountain wall",
+      "look": "The valley floor before the wall is smooth. A straight bank ran across it toward the wall, one of several 1.5 km apart.",
+      "cam": "-16.700926,-150.607766,1743.8,234.96,-15.47,50.0",
+      "view": "cut3"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.167",
+      "date": "2026-12-24",
+      "name": "a great cliff: 4,000 m of wall",
+      "look": "The highest wall of this world must stand as high and as steep as before.",
+      "cam": "-56.042274,-147.837074,1308.9,249.28,25.17,50.0",
+      "view": "cliff1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.167",
+      "date": "2026-12-24",
+      "name": "a great cliff: the buttresses",
+      "look": "Steep faces and a sharp crest, kept as they were.",
+      "cam": "50.854726,-111.649261,2538.2,180.00,8.78,50.0",
+      "view": "cliff2"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.167",
+      "date": "2026-12-24",
+      "name": "a great cliff: the escarpment over the plain",
+      "look": "The long wall with its gullies, from the plain; the ground at its foot has no straight steps.",
+      "cam": "-8.736181,151.658792,712.4,175.01,18.17,50.0",
+      "view": "cliff3"
     }
   ]
 }

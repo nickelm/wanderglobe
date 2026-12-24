@@ -15,7 +15,7 @@ import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
-import { bicubicMapSampler } from './ground';
+import { splineMapSampler } from './ground';
 import { smoothstep } from './hydraulics';
 
 export const COAST_TUNING = {
@@ -55,9 +55,9 @@ export class Coast {
     /** The tide's field where it is known already. */
     tide?: Float32Array,
   ) {
-    this.sea = bicubicMapSampler(height, n);
+    this.sea = splineMapSampler(height, n);
     this.tide = tide ?? this.tides(seed);
-    this.read = bicubicMapSampler(this.tide, this.n);
+    this.read = splineMapSampler(this.tide, this.n);
   }
 
   /** Tidal range at `d`, from low water to high (m). */

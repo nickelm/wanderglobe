@@ -28,7 +28,10 @@ export const DAM_WALL = {
   below: 3,
 };
 
-/** The walls of every built dam among `places`; `ref` counts the dams. */
+/**
+ * The walls of every built dam among `places`; `ref` counts the dams, under a kind of their own
+ * (WP-2.167), since `wall` counts the retaining walls over the tunnel mouths.
+ */
 export function damWalls(places: readonly WaterFeature[], radius: number): EditOperator[] {
   const out: EditOperator[] = [];
   let ref = 0;
@@ -59,7 +62,7 @@ export function damWalls(places: readonly WaterFeature[], radius: number): EditO
       out.push({
         layer: LAYER.hold,
         priority: 0,
-        source: { kind: 'wall', ref },
+        source: { kind: 'dam', ref },
         footprint: { kind: 'spline', points, halfWidth: new Float64Array(n).fill(half) },
         target: { kind: 'profile', z: new Float64Array(n).fill(top) },
         blend: 'max',

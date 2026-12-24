@@ -142,6 +142,11 @@ fn ${p}dirCell(d: vec3f) -> i32 {
  * array<f32> in the shader) on the grid with `prefix`. Takes (face, u, v) and
  * crosses face seams. The result is clamped to the range of the four nearest
  * cells, so steep steps such as coasts do not ring.
+ *
+ * The four cells change on the lines through the cells' centers, and where the clamp holds
+ * there, the value jumps. The coarse pass's maps are read once for each cell of the global grid
+ * (detailStage.ts, upsample.ts), where a jump is a slope over one cell. What is read finer than the
+ * grid it reads takes `splineSamplerWgsl`.
  */
 export function bicubicSamplerWgsl(fnName: string, mapVar: string, prefix = ''): string {
   const p = prefix;
@@ -171,3 +176,80 @@ fn ${fnName}(face: i32, u: f32, v: f32) -> f32 {
 }
 `;
 }
+
+/**
+ * A smooth sampler named `fnName` of the map `mapVar`, as `bicubicSamplerWgsl` takes them: a
+ * bicubic Hermite patch between the four nearest cells' centers, whose slopes at a center are
+ * Catmull-Rom's, held to what adds no swing (Fritsch and Carlson): none where the cell stands
+ * higher or lower than both of its neighbors along the axis, else at most three times the smaller
+ * of the two rises. Every slope belongs to one cell and is the same from all four patches round it,
+ * so the surface and its slope are continuous everywhere, and beside a great step the ground
+ * neither dips under its foot nor rises over its brow (WP-2.167). `gridSpline` in
+ * `water/ground.ts` is the CPU's twin.
+ */
+export function splineSamplerWgsl(fnName: string, mapVar: string, prefix = ''): string {
+  const p = prefix;
+  return /* wgsl */ `
+fn ${fnName}(face: i32, u: f32, v: f32) -> f32 {
+  let fi = u * f32(${p}N) - 0.5;
+  let fj = v * f32(${p}N) - 0.5;
+  let i0 = i32(floor(fi));
+  let j0 = i32(floor(fj));
+  let x = fi - floor(fi);
+  let y = fj - floor(fj);
+  if (min(i0, j0) >= 1 && max(i0, j0) < ${p}N - 2) {
+    // All sixteen cells on the face: no seam to cross.
+    let c = ${p}cellIndex(face, i0 - 1, j0 - 1);
+    let d = c + ${p}N;
+    let e = d + ${p}N;
+    let f = e + ${p}N;
+    return splinePatch(
+      vec4f(${mapVar}[c], ${mapVar}[c + 1], ${mapVar}[c + 2], ${mapVar}[c + 3]),
+      vec4f(${mapVar}[d], ${mapVar}[d + 1], ${mapVar}[d + 2], ${mapVar}[d + 3]),
+      vec4f(${mapVar}[e], ${mapVar}[e + 1], ${mapVar}[e + 2], ${mapVar}[e + 3]),
+      vec4f(${mapVar}[f], ${mapVar}[f + 1], ${mapVar}[f + 2], ${mapVar}[f + 3]), x, y);
+  }
+  var r: array<vec4f, 4>;
+  for (var b = 0; b < 4; b++) {
+    for (var a = 0; a < 4; a++) {
+      r[b][a] = ${mapVar}[${p}wrapCellSafe(face, i0 - 1 + a, j0 - 1 + b)];
+    }
+  }
+  return splinePatch(r[0], r[1], r[2], r[3], x, y);
+}
+`;
+}
+
+/** The patch `splineSamplerWgsl` reads. Include once per shader. */
+export const SPLINE_PATCH_WGSL = /* wgsl */ `
+// How much of the mean rise across b, from a to b to c, its slope keeps.
+fn splineHold(a: vec4f, b: vec4f, c: vec4f) -> vec4f {
+  let l = b - a;
+  let r = c - b;
+  let k = 6.0 * min(abs(l), abs(r)) / max(abs(l + r), vec4f(1e-20));
+  return select(vec4f(0.0), min(k, vec4f(1.0)), l * r > vec4f(0.0));
+}
+
+// Rows r0 to r3 of 4 x 4 cells at (x, y) in 0..1 between the middle four.
+fn splinePatch(r0: vec4f, r1: vec4f, r2: vec4f, r3: vec4f, x: f32, y: f32) -> f32 {
+  let c = vec4f(r1.yz, r2.yz);
+  let w = vec4f(r1.xy, r2.xy);
+  let e = vec4f(r1.zw, r2.zw);
+  let s = vec4f(r0.yz, r1.yz);
+  let n = vec4f(r2.yz, r3.yz);
+  let kx = splineHold(w, c, e);
+  let ky = splineHold(s, c, n);
+  let dx = 0.5 * kx * (e - w);
+  let dy = 0.5 * ky * (n - s);
+  let dxy = 0.25 * kx * ky
+    * (vec4f(r2.zw, r3.zw) - vec4f(r2.xy, r3.xy) - vec4f(r0.zw, r1.zw) + vec4f(r0.xy, r1.xy));
+  let x1 = 1.0 - x;
+  let y1 = 1.0 - y;
+  let hx = vec2f(x1 * x1 * (1.0 + 2.0 * x), x * x * (1.0 + 2.0 * x1));
+  let hy = vec2f(y1 * y1 * (1.0 + 2.0 * y), y * y * (1.0 + 2.0 * y1));
+  let sx = vec2f(x * x1 * x1, -x * x * x1);
+  let sy = vec2f(y * y1 * y1, -y * y * y1);
+  return dot(hx.xyxy * hy.xxyy, c) + dot(sx.xyxy * hy.xxyy, dx)
+    + dot(hx.xyxy * sy.xxyy, dy) + dot(sx.xyxy * sy.xxyy, dxy);
+}
+`;
