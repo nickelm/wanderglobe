@@ -6,7 +6,8 @@
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain and skins or faces at
  * .noon, .dusk or .night for some of them (all by default); heads, heads.back, heads.far and eyes
  * are the ones to look at after a change to the textures of hair, brows and eyes;
- * bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a shape's (`figureShapes.ts`);
+ * bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a shape's, bear.sizes, bear.huge, bear.huge.far,
+ * bear.small and bear.blades at the sizes of those who take it (`figureShapes.ts`);
  * W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the surfaces at that
  * size; OUT another folder.
  */
@@ -195,6 +196,8 @@ export interface Shot {
   /** Where the row stands. */
   north?: number;
   step?: number;
+  /** Or where each stands (m, east and north). */
+  places?: readonly (readonly [number, number])[];
   /** Each a little further gone, and the last ones struck. */
   effects?: boolean;
   /** Walks at this speed (m/s), up a slope unless it runs. */
@@ -322,9 +325,9 @@ it('draws the figures', async () => {
       const shot = SHOTS[name];
       const figures = shot.cast.map((c, i) => {
         const f = new CharacterFigure(assets, host.surface, {
+          shape: c.shape ?? null,
           ...cast(assets, c, i),
           stagger: i,
-          shape: c.shape ?? null,
         });
         if (f.equipment.drawn) f.drive.stance = 'combat';
         return f;
@@ -332,8 +335,10 @@ it('draws the figures', async () => {
       await Promise.all(figures.map((f) => f.ready));
       const [ex, , ez] = shot.view.eye;
       figures.forEach((f, i) => {
-        const east = row(figures.length, i, shot.step);
-        const north = shot.north ?? 0;
+        const [east, north] = shot.places?.[i] ?? [
+          row(figures.length, i, shot.step),
+          shot.north ?? 0,
+        ];
         const does = shot.doing?.[i] ?? {};
         host.stand(f, east, north, does.facing ?? shot.facing ?? 180 + (i % 3) * 12 - 12);
         const distance = does.away ?? Math.hypot(east - ex, north - ez);

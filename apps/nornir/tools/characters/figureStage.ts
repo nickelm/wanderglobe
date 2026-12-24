@@ -41,6 +41,8 @@ import type { Appearance } from '../../src/game/character/appearance';
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import type { FigureShape } from '../../src/game/character/shapes';
+import { foeAppearance, foeKind, foeOutfit, foeShape } from '../../src/game/foes';
+import type { FoeKindId } from '../../src/game/foes';
 import {
   defaultStart,
   deriveStyle,
@@ -96,6 +98,8 @@ export interface Cast {
   look?: Partial<Appearance>;
   /** The shape it is in. */
   shape?: FigureShape;
+  /** A foe of this kind, in its kind's looks and gear and, with `true`, in its own shape. */
+  foe?: { kind: FoeKindId; shaped?: boolean };
   /** The people's plain member in these starting clothes instead. */
   start?: { set: string; arms: string; dyes?: Partial<StartingDyes> };
 }
@@ -105,9 +109,20 @@ export function cast(
   assets: CharacterAssets,
   c: Cast,
   i: number,
-): { appearance: Appearance; equipment: Equipment } {
+): { appearance: Appearance; equipment: Equipment; shape?: FigureShape | null } {
   const people = PEOPLES.find((p) => p.id === c.people)!;
   const key = c.key ?? `${c.people}/${c.frame}/${i}`;
+  if (c.foe) {
+    const kind = foeKind(c.foe.kind);
+    const rolls = rng(SEED, `figure/foe/${key}`);
+    const appearance = { ...foeAppearance(kind, people, rolls.fork('looks')), ...c.look };
+    const shape = foeShape(kind, rolls.fork('shape'));
+    const names = phonemeNameSource(SEED, 'figure');
+    const outfit = rolls.fork('outfit');
+    const gear = foeOutfit(kind, people, outfit, SEED, assets.catalog, names, shape);
+    const equipment = setDrawn(gear, c.drawn ?? false);
+    return { appearance, equipment, shape: c.foe.shaped ? shape : null };
+  }
   const drawn = randomAppearance(rng(SEED, `figure/${key}`), people, {
     ...assets.available,
     bodies: [{ frame: c.frame }],
