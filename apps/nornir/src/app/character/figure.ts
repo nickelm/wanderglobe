@@ -35,6 +35,7 @@ import { CloakSwing } from './cloak';
 import { bodyProportions, carriageOf, sizeOf } from './carriage';
 import type { CharacterSurface, DrawnCharacter } from './material';
 import {
+  ARROW_ENTRY,
   AT_REST_RANK,
   HELD_ENTRIES,
   HELD_SLOTS,
@@ -193,6 +194,7 @@ export class CharacterFigure {
   private working: Promise<void> = Promise.resolve();
   /** What it holds changed since the last pose. */
   private rehang = false;
+  private stowed = true;
   private gone = false;
   private layer: { of: EntityLayer; range: number | undefined; entity: Entity } | null = null;
   private stood: { feet: Vec3d; up: Vec3d; forward: Vec3d } | null = null;
@@ -279,6 +281,19 @@ export class CharacterFigure {
   }
 
   /**
+   * Whether what it bears but does not hold is drawn, where it hangs. A long blade on the back of
+   * one that lies goes through its hip and the ground.
+   */
+  get showsStowed(): boolean {
+    return this.stowed;
+  }
+
+  set showsStowed(on: boolean) {
+    if (on !== this.stowed) this.rehang = true;
+    this.stowed = on;
+  }
+
+  /**
    * Changes the looks or the gear. Both resolve when the change is on screen, at once where no
    * new mesh is needed, and the old look stays until then. Of changes in quick succession the
    * last one counts.
@@ -342,11 +357,16 @@ export class CharacterFigure {
     this.waited += dt;
     if (!moved && !this.rehang) return;
     this.rehang = false;
+    const hidden = !this.stowed && !body.weaponInHand;
     const { palette } = this.skeleton;
     this.drawn.hold = body.weaponInHand ? this.handRank : AT_REST_RANK;
     palette.set(body.palette);
     for (let i = 0; i < this.holds.length; i++) {
       const h = this.holds[i];
+      if (hidden) {
+        this.hide(palette, h.entry);
+        continue;
+      }
       this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
       const slot = h.entry - body.rig.count;
       if (body.weaponInHand && h.clear && this.limbs)
@@ -364,7 +384,9 @@ export class CharacterFigure {
     }
     if (this.bow.rest) {
       const { count } = body.rig;
-      this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
+      if (hidden)
+        for (const entry of [STRING_ENTRY, ARROW_ENTRY]) this.hide(palette, count + entry);
+      else this.bow.hang(body, palette, this.strung * 16, (count + STRING_ENTRY) * 16);
     }
     if (this.cloaked) {
       const { forward, right } = drive.velocity;
@@ -682,6 +704,12 @@ export class CharacterFigure {
     const [i, j] = a < 0 || b < 0 ? [hand, hand] : [a, b];
     for (let k = 0; k < 3; k++) grip[k] = (model.t[i * 3 + k] + model.t[j * 3 + k]) / 2;
     return grip;
+  }
+
+  /** Draws nothing of an item: all of it in one point. */
+  private hide(out: Float32Array, entry: number): void {
+    out.fill(0, entry * 16, entry * 16 + 15);
+    out[entry * 16 + 15] = 1;
   }
 
   /** Hangs an item: at its socket on the body as it is shaped, but not stretched with the bone. */

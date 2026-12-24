@@ -9,10 +9,11 @@
  * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
  * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
- *   the bärsärkar and the människor who rob: what a kind has in common shows.
+ *   the bärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot.
- * - `bite`: the bärsärk's shield bite, its rage and what comes after; `draug`: dormant, the
+ * - `bite`: the bärsärk's shield bite, its roar, its rage and what comes after, from the side and
+ *   near its face; `draug`: dormant, the
  *   rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
@@ -444,11 +445,14 @@ it('draws the first foes', async () => {
         ['draug', { kind: 'draug' }],
         ['barsark', { kind: 'barsark' }],
         ['rovare', { kind: 'rovare' }],
+        ['troll', { kind: 'rovare', people: 'troll' }],
       ] as const) {
-        const p = await open(x0 - 4.6, y0, 180);
+        // The trolls stand twice as far apart, and the eye twice as far off.
+        const k = name === 'troll' ? 2 : 1;
+        const p = await open(x0 - 4.6 * k, y0, 180);
         p.foes.rules.quiet(1e6);
         for (let i = 0; i < 8; i++)
-          p.foes.spawnAt(ask.kind, x0 - 3.4 + i * 1.15, y0, {
+          p.foes.spawnAt(ask.kind, x0 + (i * 1.15 - 3.4) * k, y0, {
             count: 1,
             ...('people' in ask ? { people: ask.people } : {}),
           });
@@ -460,13 +464,14 @@ it('draws the first foes', async () => {
           p.run(FOES.draug.rise + 0.4);
         }
         p.foes.rules.all.forEach((f, i) => {
-          f.controller.place(ground.direction(x0 - 3.4 + i * 1.15, y0), 180 * DEG);
+          f.controller.place(ground.direction(x0 + (i * 1.15 - 3.4) * k, y0), 180 * DEG);
           f.controller.body.settle();
         });
         p.run(0.1);
         const view: View = {
-          eye: [x0, y0 - 10, 1.8],
-          at: [x0, y0, 0.9],
+          eye: [x0, y0 - 10 * k, 1.8],
+          at: [x0, y0, 0.9 * k],
+          shadow: 9 * k,
           fov: Math.max(16, 2 * Math.atan((5.4 / 10) * (H / W)) * (180 / Math.PI)),
         };
         await write(`many-${name}`, [await p.shoot(view)], [`eight: ${p.foes.summary ?? ''}`]);
@@ -596,9 +601,13 @@ it('draws the first foes', async () => {
       const f = p.foes.rules.all[0];
       const view = side(-78, -7, 7.4, 2, 1.6);
       const tiles: Buffer[] = [];
+      const near: Buffer[] = [];
       const notes: string[] = [];
+      // From the side, and near its face from before it, past the shield's edge.
       const snap = async (what: string) => {
         tiles.push(await p.shoot(view));
+        const { x, y } = p.at(f);
+        near.push(await p.shoot({ eye: [x - 1.5, y - 1.7, 1.6], at: [x, y - 0.2, 1.3], fov: 30 }));
         notes.push(`${what}: ${says(p, f)}`);
       };
       p.until('the chase', () => f.state === 'chase', 6);
@@ -612,12 +621,12 @@ it('draws the first foes', async () => {
       await snap('the bite, 0.3 s in');
       p.run(0.5);
       await snap('the bite, 0.8 s in');
-      p.run(0.6);
-      await snap('the bite, 1.4 s in');
+      p.run(0.7);
+      await snap('the bite, 1.5 s in: the roar at its fullest');
       p.until('the rage', () => f.mood === 'rage', 3);
-      p.run(0.35);
-      await snap('the rage, 0.35 s in (the roar)');
-      p.run(0.5);
+      p.run(0.1);
+      await snap('the rage, 0.1 s in');
+      p.run(0.75);
       await snap('the rage, 0.85 s in');
       p.until('a wind-up in the rage', () =>
         p.events.some((e) => e.type === 'windup' && e.id === f.id),
@@ -628,6 +637,7 @@ it('draws the first foes', async () => {
       p.run(1);
       await snap('spent');
       await write('barsark-bite', tiles, notes, 4);
+      await write('barsark-bite-near', near, notes, 4);
       p.close();
     },
 

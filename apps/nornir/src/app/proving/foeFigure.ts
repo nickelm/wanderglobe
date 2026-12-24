@@ -12,11 +12,15 @@
  * - **The fight** is the combat's events through `CombatDrive`: a wind-up swings the weapon, a
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
- * - **The bärsärk's bite** (the `bite` telegraph) raises the shield and makes the body tremble
- *   for as long as it lasts; the **rage** drops the shield with a roar (the cheer, until the
- *   bite and the roar have clips of their own) and the body glows faintly while it lasts.
- * - **The draug** lies in its ruin while it is dormant, gets up when it rises and lies down
- *   again at home. When it falls it dissolves over `FOES.draug.dissolve` s as it goes down.
+ * - **The bärsärk's bite** (the `bite` telegraph) sets the teeth in the shield's rim and shakes
+ *   it for as long as it lasts; its **roar** begins a little before the **rage** does
+ *   (`FOE_FIGURE.roar`), whose first blow may cut it short, and the body glows faintly while it
+ *   rages. While their clips are not there, the shield is raised and the body trembles, and the
+ *   cheer roars.
+ * - **The draug** has the stance and the gait of the dead (`clips/draug`). It lies in its ruin
+ *   while it is dormant, gets up when it rises and lies down again at home; until it stands, the
+ *   long blade on its back, which would go through its hip and the ground, is not drawn. When it
+ *   falls it dissolves over `FOES.draug.dissolve` s as it goes down.
  * - **The others** fall, lie and fade within the time their rules leave them (`fallenFade`).
  *   No body stays.
  */
@@ -48,7 +52,12 @@ import { fallenFade } from './foeView';
 import type { FoeDrawn, FoeView } from './foeView';
 
 export const FOE_FIGURE = {
-  /** How far the biting bärsärk trembles to either side (m), and how often a second. */
+  /**
+   * The roar begins this long before the bite is over (s): it is at its fullest after 0.33 s, just
+   * before the rage begins.
+   */
+  roar: 0.45,
+  /** How far a bärsärk without a clip of the bite trembles to either side (m), and how often a second. */
   tremble: 0.015,
   trembleRate: 11,
   /** The rage's glow: its least and most (of a full flash), and its beats a second. */
@@ -82,9 +91,12 @@ const ARMED: ReadonlySet<FoeState> = new Set<FoeState>([
   'cornered',
 ]);
 
+/** Whose clips a kind plays, where not its people's (`FigureOptions.moves`). */
+const movesOf = (foe: Foe): string | undefined => (foe.kind.id === 'draug' ? 'draug' : undefined);
+
 /** What a kind plays beside its weapon's clips. */
-function extraRoles(foe: Foe): ClipRole[] {
-  if (foe.kind.id === 'barsark') return ['emote.cheer'];
+function extraRoles(foe: Foe): readonly ClipRole[] {
+  if (foe.kind.id === 'barsark') return ['frenzy.bite', 'frenzy.roar'];
   if (foe.kind.id === 'draug') return actRoles('lie');
   return [];
 }
@@ -114,7 +126,9 @@ export class FoeFigure implements FoeView {
   private clock = 0;
   private armed = false;
   private lies: boolean;
-  private trembleUntil = -Infinity;
+  private biting = false;
+  /** When the bite under way passes into the roar (the figure's clock, s). */
+  private roarAt = Infinity;
   private raging = false;
   private flash = 0;
   private diedAt: number | null = null;
@@ -135,7 +149,8 @@ export class FoeFigure implements FoeView {
     this.box.castShadow = this.box.receiveShadow = true;
     this.standIn.add(this.box);
     stage.group.add(this.standIn);
-    this.acts = new CombatDrive({ id: foe.id, toward: this.toward });
+    // The weapon goes by what the foe does (`bear`): a draug struck where it lies draws none yet.
+    this.acts = new CombatDrive({ id: foe.id, toward: this.toward, drawsWeapon: false });
     this.probe = new FootProbe(stage.floorAt, stage.radius, height / 1.75);
     this.lies = foe.state === 'dormant';
     this.armed = ARMED.has(foe.state);
@@ -176,10 +191,11 @@ export class FoeFigure implements FoeView {
       appearance,
       equipment: setDrawn(outfit, false),
       stagger: foe.index + foe.group.id,
+      moves: movesOf(foe),
     }));
     // What the kind plays beside its weapon's clips: the draug is not shown before it can lie.
     const { files } = assets;
-    const keys = assets.clipKeys(appearance.body.frame, extraRoles(foe), people.id);
+    const keys = assets.clipKeys(appearance.body.frame, extraRoles(foe), movesOf(foe) ?? people.id);
     const extras = Promise.all(keys.map((k) => (files.has(k) ? true : files.want(k))));
     void Promise.all([figure.ready, extras])
       .then(() => {
@@ -202,6 +218,7 @@ export class FoeFigure implements FoeView {
           // Dormant from the start: it lies there already, without the lying down.
           figure.drive.sitting = true;
           figure.drive.posture = 'lying';
+          figure.showsStowed = false;
           for (let i = 0; i < 3; i++) figure.update(4, POSED);
         }
         this.standIn.visible = false;
@@ -226,17 +243,19 @@ export class FoeFigure implements FoeView {
     switch (e.type) {
       case 'telegraph':
         if (e.what === 'bite') {
-          d.events.push({ type: 'block', on: true });
-          this.trembleUntil = this.clock + e.duration;
+          d.events.push({ type: 'frenzy', phase: 'bite' });
+          this.biting = true;
+          this.roarAt = this.clock + e.duration - FOE_FIGURE.roar;
         }
         break;
       case 'mood':
-        if (e.from === 'bite') {
-          d.events.push({ type: 'block', on: false });
-          this.trembleUntil = -Infinity;
-        }
-        if (e.mood === 'rage') d.events.push({ type: 'emote', emote: 'cheer' });
         this.raging = e.mood === 'rage';
+        if (e.from !== 'bite') break;
+        // Broken off without a rage it lets go of the shield; the roar has begun before one.
+        if (this.raging) this.roar(d);
+        else d.events.push({ type: 'frenzy', phase: 'end' });
+        this.biting = false;
+        this.roarAt = Infinity;
         break;
       case 'state':
         if (e.state === 'dead') this.fall();
@@ -268,6 +287,7 @@ export class FoeFigure implements FoeView {
 
     const d = this.actor;
     this.bear(foe, d);
+    if (this.clock >= this.roarAt) this.roar(d);
     const f = this.figure;
     if (!f) {
       // Nobody to act them: the stand-in only stands, falls and fades.
@@ -300,6 +320,8 @@ export class FoeFigure implements FoeView {
     const glows = this.raging && t < 0 ? glow.from + (glow.to - glow.from) * beat : 0;
     f.flash = Math.max(this.flash, glows);
     if (f.dissolve !== fade) f.dissolve = fade;
+    // One struck down before it stood keeps it hidden.
+    if (t < 0) f.showsStowed = foe.state !== 'dormant' && foe.state !== 'rise';
     f.object.visible = !this.gone;
     f.update(dt, { distance: drawn.distance, visible: !this.gone });
   }
@@ -307,7 +329,7 @@ export class FoeFigure implements FoeView {
   place(eye: Readonly<Vec3d>): void {
     const o = this.figure?.object ?? this.standIn;
     placeCameraRelative(o, this.feet, eye);
-    if (this.clock < this.trembleUntil && this.diedAt === null) {
+    if (this.trembles) {
       const { tremble, trembleRate } = FOE_FIGURE;
       const k = tremble * Math.sin(this.clock * trembleRate * 2 * Math.PI);
       o.position.addScaledVector(this.side, k);
@@ -322,6 +344,20 @@ export class FoeFigure implements FoeView {
     this.box.geometry.dispose();
     this.boxMaterial.dispose();
     this.standIn.removeFromParent();
+  }
+
+  /** Whether it bites without the clip of it, which shakes the body itself. */
+  private get trembles(): boolean {
+    if (!this.biting) return false;
+    const clips = this.figure?.animator.clips;
+    return !clips || clips.get('frenzy.bite') === clips.get('block.shield');
+  }
+
+  /** Passes from the bite into the roar, once. */
+  private roar(d: ActorDrive): void {
+    if (this.roarAt === Infinity) return;
+    this.roarAt = Infinity;
+    d.events.push({ type: 'frenzy', phase: 'roar' });
   }
 
   /** The stance, the weapon and the posture, by what the foe is doing. */
@@ -345,8 +381,8 @@ export class FoeFigure implements FoeView {
   private fall(): void {
     if (this.diedAt !== null) return;
     this.diedAt = this.clock;
-    this.trembleUntil = -Infinity;
-    this.raging = false;
+    this.biting = this.raging = false;
+    this.roarAt = Infinity;
   }
 
   /** Where the target's chest is, in the figure's own frame; null where it has none. */
