@@ -1188,6 +1188,8 @@ export class TerrainRenderer {
         .div(upness)
         .div(max(exaggeration, 1e-3));
       const onLand = offshore.not().and(this.parts.rivers.greaterThan(0.5));
+      // A planned river runs on under the sea at its mouth, where it keeps the surf away.
+      const byRivers = rawHeight.greaterThan(-20).and(this.parts.rivers.greaterThan(0.5));
       // With a water plan the reaches say whose water the mesh holds, and what lies beside it.
       const reach =
         rivers instanceof PlannedShading
@@ -1198,7 +1200,7 @@ export class TerrainRenderer {
               start: riverStart,
               count: riverCount,
               footprint,
-              gate: onLand,
+              gate: byRivers,
               spacing: inputs.riverSpacing,
               lake: lakeDepth,
               lakeWidth: lakeWidth!,
@@ -1582,12 +1584,14 @@ export class TerrainRenderer {
         lake: lakeDepth,
         river,
         riverReflect: riverCover.y,
+        riverBroken: reach ? reach.broken : riverCover.z,
         ...(reach
           ? {
               channel: reach.channel,
               riverDepth: reach.depth,
               riverBed: reach.sedimentColor as unknown as typeof normal,
               silt: reach.silt,
+              sheltered: reach.within,
             }
           : {}),
         shore: surfaceAttr.z,

@@ -225,6 +225,10 @@ export interface WaterInputs {
    * water, and none of it is a lake's.
    */
   channel?: F;
+  /** How broken the river's surface is, 0 to 1: it scatters the sun instead of mirroring it. */
+  riverBroken?: F;
+  /** 1 in a river's mouth below sea level, which has no surf. */
+  sheltered?: F;
   /** The river's depth (m), its bed's color and its suspended sediment (mg/l), where planned. */
   riverDepth?: F;
   riverBed?: V3;
@@ -479,11 +483,14 @@ export class WaterShading {
           ? clamp(i.riverReflect.div(max(river, 1e-4)), 0, 1)
           : float(1);
         const thin = riverOnly.mul(float(1).sub(trueShare));
-        const reflectShare = float(1).sub(thin);
+        const churned = i.riverBroken
+          ? riverOnly.mul(smoothstep(0.04, 0.4, i.riverBroken))
+          : (float(0) as F);
+        const reflectShare = float(1).sub(max(thin, churned.mul(0.92)));
         const alpha2 = this.baseRoughness
           .mul(this.baseRoughness)
           .add(unresolved.mul(2))
-          .add(thin.mul(THIN_RIVER_ALPHA2));
+          .add(max(thin, churned).mul(THIN_RIVER_ALPHA2));
 
         // Lighting of the water surface.
         const v = normalize(i.relative.negate()) as V3;
@@ -527,7 +534,9 @@ export class WaterShading {
           .mul(mix(float(0.3), pattern, detail))
           .mul(clamp(band.div(footprint), 0, 1))
           .mul(this.foamStrength)
-          .mul(max(sea, onLake.mul(this.lakeFoam)));
+          .mul(
+            max(i.sheltered ? sea.mul(float(1).sub(i.sheltered)) : sea, onLake.mul(this.lakeFoam)),
+          );
         // Whitecaps: where the sea runs high, the crests of the shorter
         // waves break; once those waves are below a few pixels the caps average out.
         const capped = smoothstep(1.25, 1.9, this.seaState.mul(rough));

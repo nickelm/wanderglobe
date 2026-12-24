@@ -162,6 +162,8 @@ export interface PlannedWater {
   physical: F;
   /** White water of fast reaches. */
   white: F;
+  /** How broken the water's surface is, 0 to 1, at any distance: broken water mirrors no sun. */
+  broken: F;
   /** The dark, wet edge just outside the water. */
   bank: F;
   /**
@@ -169,6 +171,8 @@ export interface PlannedWater {
    * not in a lake: `cover` alone says how much of the pixel is water there.
    */
   channel: F;
+  /** 1 within the banks of a river or a stream, below sea level too: a river's mouth has no surf. */
+  within: F;
   /** Depth of the water (m), and its suspended sediment (mg/l). */
   depth: F;
   silt: F;
@@ -204,8 +208,10 @@ export class PlannedShading {
       cover: float(0).toVar(),
       physical: float(0).toVar(),
       white: float(0).toVar(),
+      broken: float(0).toVar(),
       bank: float(0).toVar(),
       channel: float(0).toVar(),
+      within: float(0).toVar(),
       depth: float(1).toVar(),
       silt: float(0).toVar(),
       sediment: float(0).toVar(),
@@ -348,6 +354,7 @@ export class PlannedShading {
           ),
         )
         .toVar();
+      out.within.assign(max(out.within, by));
       out.channel.assign(
         max(
           out.channel,
@@ -383,6 +390,7 @@ export class PlannedShading {
       const rapid = mix(what.y.floor().div(WHITE_STEPS), fract(what.y).div(0.99), along)
         .mul(float(1).sub(is(ChannelType.Oxbow)))
         .toVar();
+      out.broken.assign(max(out.broken, rapid.mul(shape)));
       const edgeWidth = max(max(half.mul(0.33), min(half, 4)), fp);
       const rim = float(1).sub(smoothstep(0, 1, drawn.sub(x).div(edgeWidth)));
       out.white.assign(
