@@ -3394,6 +3394,12 @@ Nornir, with WP-2.165 (D-1030; Niklas, 2026-12-24). A trace in the air behind th
 - **Review places.** Four of the 23 lost their subject and look at another now: both waterfalls of rivers A and B, the meanders of river B and the landslide lake. The others were laid out again on the new ground. The pictures in `docs/water/images/` show generator 39.
 - **Not verified.** Any hardware GPU, Safari, Firefox, the compile time and memory on a phone, and the slower integer mode there.
 
+### WP-2.169 The wolf shape
+
+Nornir, after WP-2.165 (P-056, D-1034, D-1035). The varghamn: a wolf on two legs on the common body of the shapes, lean where the bear is heavy, with a head, a coat and a tail of its own in the texture set's second cell. Its bearer is the _ulvhedin_, a bärsärk of the wolf's path and a foe of any of the five peoples, who howls where the bärsärk roars and thrusts its weapons to the sky. The shape keeps the one rule of time (30 s of every 300, as large as its bearer), and its gift is a faster swing in place of critical hits; the rule takes the gift from the shape, so that the boar and the stag add theirs. _Files:_ `apps/nornir/tools/characters/beasts/`, `src/game/character/shapes.ts`, `src/game/combat/`, `src/game/foes/`, `src/app/proving/`.
+
+**Done when:** the shape reads as a wolf at 30 m by its outline and is not taken for the bear beside it; its blows come as fast as the rule says, and each is seen whole; the bear's fights are as they were; nobody downloads it who meets no ulvhedin; frames and films beside a människa and the bear; tests; `npm run check` passes.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

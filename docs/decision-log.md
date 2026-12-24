@@ -6783,7 +6783,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1031 · 2026-12-24 · holds · The bärsärk is a class of the player's
 
-**Decision** (Niklas, 2026-12-24, to P-056's question whether the bärsärk is a class of the player's: "Berserker is a player class from the melee base class"). A character begins in a base class, and the bärsärk is one that grows out of the melee one, as in the game that inspires the classes (D-053). It belongs to phase 5 (P-003); the design document's Section 12 says so since the same day. **Open in it** for P-003: at which level the class is chosen, and whether a character keeps one hamn for good, which is recommended.
+**Decision** (Niklas, 2026-12-24, to P-056's question whether the bärsärk is a class of the player's: "Berserker is a player class from the melee base class"). A character begins in a base class, and the bärsärk is one that grows out of the melee one, as in the game that inspires the classes (D-053). It belongs to phase 5 (P-003); the design document's Section 12 says so since the same day. **Open in it** for P-003: at which level the class is chosen, and what a respec costs; a hamn is a path that may be changed (D-1035).
 
 ### D-1032 · 2026-12-24 · open · The numbers of the bärsärk of five peoples
 
@@ -6795,7 +6795,11 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1034 · 2026-12-24 · holds · What each shape is good at, and the brandish
 
-**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. **Open:** whether a character keeps one hamn for good (P-003), and the order after the bear (recommended: wolf, boar, stag).
+**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035.
+
+### D-1035 · 2026-12-24 · holds · A hamn is a path one chooses, and may choose anew
+
+**Decision** (Niklas, 2026-12-24, to the questions whether the order after the bear is wolf, boar, stag, and whether a character keeps one hamn for good): "Yes, I agree. Let's go to wolf. But I think choosing the berserker path should work, and should be [respecable]." The order stands: wolf, boar, stag. A player's bärsärk chooses its hamn as a path, has that one alone while it follows it, and may change the path by a respec; so no hamn is for good, against what was recommended. No fight is ever a choice among four. The wolf is WP-2.169, the boar WP-2.170, the stag WP-2.171. **For P-003** (phase 5): at which level the path is chosen, and what a respec costs and where it is done.
 
 ### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
 
