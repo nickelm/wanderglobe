@@ -35,6 +35,7 @@ import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { CharacterFigure } from '../../src/app/character/figure';
 import { sceneSurface } from '../../src/app/character/material';
+import { drawnCapsule } from '../../src/app/character/playerBody';
 import { changed } from '../../src/app/character/wardrobe';
 import { armedWith } from '../../src/app/proving/armory';
 import { FightTraces } from '../../src/app/proving/fightTraces';
@@ -137,8 +138,7 @@ it('draws the traces of the styles', async () => {
         ...spec,
         side: id.startsWith('other') ? 'hostile' : 'player',
         health: 1e6,
-        height: f.bounds.height,
-        radius: 0.2 * f.bounds.height,
+        ...drawnCapsule(who.appearance, f.inShape),
       } as typeof spec);
       combat.pose(id, feet, deg * DEG);
       return { id, f, feet, acts: new CombatDrive({ id }), actor: traces.actor(id) };

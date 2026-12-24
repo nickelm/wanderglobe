@@ -170,6 +170,8 @@ const NO_EDGE: Edge = { inner: [0, 0, 0], outer: [0, 0, 0] };
  * with the figure. What it left in the air fades by itself.
  */
 export class TraceActor implements HeldWatcher {
+  /** Told by the host while every hit of its fighter is a critical one, in whatever body. */
+  fierce = false;
   private figure: CharacterFigure | null = null;
   private readonly feet = new Vec3d();
   private readonly before = new Vec3d();
@@ -277,11 +279,16 @@ export class TraceActor implements HeldWatcher {
 
   /** The rules announce a blow that lands at `at` (the traces' clock). */
   announce(trace: StyleTrace | null, at: number): void {
-    // A plain blow is followed only where it may turn out critical: in a shape (D-1029).
-    if (!trace?.edge && !this.shape) return;
+    // A plain blow is followed only where it may turn out critical (D-1029).
+    if (!trace?.edge && !this.shape && !this.fierce) return;
     this.announced.trace = trace;
     this.announced.at = at;
     this.awaited = this.announced;
+  }
+
+  /** Nothing is in the air, and the clock begins anew: a blow no figure began is forgotten. */
+  forgo(): void {
+    this.awaited = null;
   }
 
   /** No more of the blow under way: what is in the air stays its time. */
@@ -321,7 +328,13 @@ export class TraceActor implements HeldWatcher {
     const { blow } = animator;
     if (this.awaited) {
       const { at, trace } = this.awaited;
-      if (blow && blow !== this.clip && Math.abs(t + animator.landsIn - at) < TRACE_TUNING.near)
+      if (animator.blowWaits) {
+        // It comes after the blow under way, however near the two land.
+      } else if (
+        blow &&
+        blow !== this.clip &&
+        Math.abs(t + animator.landsIn - at) < TRACE_TUNING.near
+      )
         this.begin(figure, blow, trace, t);
       else if (blow && blow === this.clip && this.trace !== trace && animator.landsIn > 0.02) {
         // The same clip again, for another blow.
@@ -645,6 +658,7 @@ export class StyleTraces {
       this.ribbons.end();
       if (this.time > 0) this.motes.clear();
       this.time = 0;
+      for (const a of this.actors.values()) a.forgo();
       this.anchored = false;
     }
     if (this.warm > 0) {

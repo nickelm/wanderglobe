@@ -908,6 +908,11 @@ export class CharacterAnimator {
     return this.windup - this.actionAge;
   }
 
+  /** Whether another blow waits for that one to land: the last one announced is not it, then. */
+  get blowWaits(): boolean {
+    return this.nextIn >= 0;
+  }
+
   /** Whether the off hand has its weapon: the two are not drawn at the same moment. */
   get otherInHand(): boolean {
     const { action } = this.state;

@@ -281,6 +281,8 @@ export class FoeFigure implements FoeView {
         break;
       case 'shape':
         this.turned = e.shape !== null;
+        // Its hits are critical ones from here on, whether the beast can be drawn or not.
+        if (this.trace) this.trace.fierce = this.turned;
         break;
       case 'state':
         if (e.state === 'dead') this.fall();

@@ -239,6 +239,9 @@ async function start(): Promise<void> {
   const traces = new FightTraces(fight.combat);
   hero.trace = traces.actor(PLAYER);
   traces.drawn.push((id) => (id === PLAYER && hero.player.figure ? hero.feet : undefined));
+  traces.sized.push((id) =>
+    id === PLAYER && hero.player.figure ? hero.player.capsule : undefined,
+  );
   fight.hunters.push(traces);
   scene.scene.add(traces.traces.group);
   const fitBody = (b: PlayerBody) => {

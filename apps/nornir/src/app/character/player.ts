@@ -45,7 +45,7 @@ import type { CharacterAssets } from './assets';
 import { currentCharacter, onCharacterChange } from './current';
 import { CharacterFigure } from './figure';
 import type { CharacterSurface } from './material';
-import { playerBody } from './playerBody';
+import { drawnCapsule, playerBody } from './playerBody';
 import type { PlayerBody } from './playerBody';
 import { FootProbe } from './playerGround';
 import type { FloorAt } from './playerGround';
@@ -137,6 +137,8 @@ export class PlayerFigure {
   /** Why there is none, once loading failed. */
   problem: string | null = null;
   body: PlayerBody;
+  /** The capsule round what is drawn (m): `body` is what it moves as, in a shape too. */
+  capsule: Readonly<{ radius: number; height: number }>;
   /** Told when the body's size or gait changes: the camera's and the controller's host. */
   onBody: ((b: PlayerBody) => void) | null = null;
   readonly feet: FootProbe;
@@ -176,6 +178,7 @@ export class PlayerFigure {
   ) {
     this.character = options.character ?? currentCharacter();
     this.body = playerBody(this.character.appearance);
+    this.capsule = drawnCapsule(this.character.appearance, options.shape);
     this.feet = new FootProbe(host.floorAt, host.radius, this.body.size);
     this.unlisten = options.character ? () => {} : onCharacterChange((c) => this.become(c));
     this.show();
@@ -292,6 +295,7 @@ export class PlayerFigure {
     const before = { ...this.body, frame: this.character.appearance.body.frame };
     this.character = c;
     this.body = playerBody(appearance);
+    this.capsule = drawnCapsule(appearance, this.options.shape);
     this.feet.size = this.body.size;
     const f = this.figure;
     if (f) {

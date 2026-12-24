@@ -32,6 +32,17 @@ export interface PlayerBody {
   tuning: CharacterTuning;
 }
 
+/** The capsule round the body that is drawn (m): a people's own girth, or the beast's in a shape. */
+export function drawnCapsule(
+  a: Appearance,
+  shape: FigureShape | null = null,
+): { radius: number; height: number } {
+  const beast = shape && shapeById(shape.id);
+  if (beast) return capsuleInShape(beast, a.height);
+  const people = peopleById(a.people);
+  return people ? bodyCapsule(a, people) : { radius: CHARACTER_TUNING.radius, height: a.height };
+}
+
 /**
  * Of a character, or of one in a shape: a beast is as tall as its bearer, goes at its pace, climbs
  * and wades as it does, and has eyes and a girth of its own (D-1029).

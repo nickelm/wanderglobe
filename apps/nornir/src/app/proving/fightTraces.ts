@@ -13,6 +13,9 @@ import type { SceneExtra } from './scene';
 /** Where a fighter's feet are drawn, planet-centered (m); undefined for one that is not. */
 export type DrawnFeet = (id: string) => Readonly<Vec3d> | undefined;
 
+/** How large a fighter is drawn (m); undefined for one that is as large as the rules have it. */
+export type DrawnSize = (id: string) => Readonly<{ radius: number; height: number }> | undefined;
+
 interface Body extends TraceBody {
   feet: Vec3d;
   up: Vec3d;
@@ -24,6 +27,8 @@ export class FightTraces implements Hunters, SceneExtra {
   readonly traces: StyleTraces;
   /** Asked before the rules, whose bodies go in steps. */
   readonly drawn: DrawnFeet[] = [];
+  /** The same for its size: the rules have one capsule for the player, whatever its people. */
+  readonly sized: DrawnSize[] = [];
   private readonly bodies = new Map<string, Body>();
 
   constructor(private readonly combat: Combat) {
@@ -65,8 +70,9 @@ export class FightTraces implements Hunters, SceneExtra {
     for (const of of this.drawn) if ((feet = of(id))) break;
     b.feet.copy(feet ?? f.feet);
     b.up.copy(f.up);
-    b.radius = f.spec.radius;
-    b.height = f.spec.height;
+    let size: ReturnType<DrawnSize>;
+    for (const of of this.sized) if ((size = of(id))) break;
+    ({ radius: b.radius, height: b.height } = size ?? f.spec);
     return b;
   }
 }
