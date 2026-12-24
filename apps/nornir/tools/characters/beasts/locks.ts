@@ -4,6 +4,7 @@
  * they like and in hairs, at the price of no triangle.
  */
 import { rng } from '@nickelm/wanderglobe/core';
+import type { TriangleTree } from '../fitGeometry';
 import type { MeshData } from '../skinMesh';
 import { cross } from '../vec';
 import type { V3 } from '../vec';
@@ -151,6 +152,8 @@ export interface Card extends Lock {
   strip?: Strip | undefined;
   /** Turned about its own length (rad): from the side it is a tuft as well, and no line. */
   roll: number;
+  /** There at every level, in the place of another. */
+  stays?: boolean;
 }
 
 /** How a card's width goes from root to tip: what the tuft needs and no more. */
@@ -161,6 +164,60 @@ const SHINGLE = 0.014;
 const MASS = 0.7;
 const ROUND = 0.35;
 
+const NOWHERE: V3 = [0, 0, 0];
+/** How deep a card's root is in the skin as it is drawn (m). */
+const DEPTH = 0.012;
+
+/** A skin as a level draws it. */
+export interface Drawn {
+  mesh: MeshData;
+  tree: TriangleTree;
+}
+
+/** Corners whose bones differ by more than this share go different ways as the body moves. */
+const APART = 0.25;
+/** The farthest a card may go to a corner (m): farther on it would be in another part of the coat. */
+const STRAY = 0.08;
+
+/**
+ * From a card's root to where it is as deep in a coarser skin, and the bones it goes with there. A
+ * large triangle over a bent shoulder is a chord, which no mean of its corners' bones follows: there
+ * the card sits on the nearest corner, or it would hang in the air. Null where that is far, or
+ * another has it (`taken`): two there would be a knot.
+ */
+function ontoSkin({ mesh, tree }: Drawn, c: Card, taken: Set<string>) {
+  const { triangle, point, weights } = tree.nearest(...c.root);
+  const n = tree.normal(triangle);
+  const shares = [0, 1, 2].map((e) => {
+    const share = new Map<number, number>();
+    for (let k = 0; k < 4; k++) {
+      const at = mesh.index[triangle * 3 + e] * 4 + k;
+      share.set(mesh.joints[at], (share.get(mesh.joints[at]) ?? 0) + mesh.weights[at]);
+    }
+    return share;
+  });
+  const near = weights.indexOf(Math.max(...weights));
+  const differ = (a: Map<number, number>, b: Map<number, number>) =>
+    [...new Set([...a.keys(), ...b.keys()])].reduce(
+      (sum, j) => sum + Math.abs((a.get(j) ?? 0) - (b.get(j) ?? 0)) / 2,
+      0,
+    );
+  const bent = shares.some((s) => differ(s, shares[near]) > APART);
+  const corner = mesh.index[triangle * 3 + near] * 3;
+  const to = bent ? [...mesh.position.subarray(corner, corner + 3)] : point;
+  if (bent) {
+    const key = to.map((v) => v.toFixed(3)).join();
+    if (taken.has(key) || Math.hypot(...to.map((v, k) => v - point[k])) > STRAY) return null;
+    taken.add(key);
+  }
+  const most = [...shares[near]].sort((a, b) => b[1] - a[1]);
+  while (most.length < 4) most.push([0, 0]);
+  return {
+    moved: [0, 1, 2].map((k) => to[k] - DEPTH * n[k] - c.root[k]) as unknown as V3,
+    bones: { joints: most.map(([j]) => j), weights: most.map(([, w]) => w) },
+  };
+}
+
 /** Lays cards over the skin, each hung on the bones where it is rooted. */
 export function layCards(
   s: Pick<Stand, 'rig'>,
@@ -169,15 +226,18 @@ export function layCards(
   { rings: most, keep, wide, long }: CardLevel,
   patch: Patch,
   key: string,
+  /** The skin as this level draws it, where a card must sit on that and go with it. */
+  seen?: Drawn,
 ): MeshData {
   const r = rng(1983, `characters/${key}`);
-  const drawn = cards.map(() => ({
-    rank: r.nextFloat(),
+  const drawn = cards.map((c) => ({
+    rank: r.nextFloat() - (c.stays ? 1 : 0),
     design: r.nextFloat(),
     turned: r.nextFloat(),
   }));
   const ranks = drawn.map((d) => d.rank).sort((a, b) => a - b);
   const last = ranks[Math.max(0, Math.ceil(keep * cards.length) - 1)];
+  const taken = new Set<string>();
   const position: number[] = [];
   const normal: number[] = [];
   const uv: number[] = [];
@@ -200,24 +260,31 @@ export function layCards(
     // A short one needs no more than a bend.
     const rings = c.short ? Math.min(3, most) : most;
     const { path, face } = fallOf(forms, { ...c, length: c.length * long }, design);
-    const bones = carried(forms, c.root, 0.022, (b) => s.rig.index(b));
+    const on = seen
+      ? ontoSkin(seen, c, taken)
+      : { moved: NOWHERE, bones: carried(forms, c.root, 0.022, (b) => s.rig.index(b)) };
+    if (!on) continue;
+    const { moved, bones } = on;
     const [u0, u1, v0, v1] = cellOf(c, design);
     const first = position.length / 3;
     for (let j = 0; j < rings; j++) {
       const t = j / (rings - 1);
       const at = Math.round(t * (path.length - 1));
-      const [a, b] = [path[Math.max(0, at - 2)], path[Math.min(path.length - 1, at + 2)]];
+      // One side of a card is drawn: from afar it is plane, or half of it would hang there alone.
+      const [a, b] = seen
+        ? [path[0], path[path.length - 1]]
+        : [path[Math.max(0, at - 2)], path[Math.min(path.length - 1, at + 2)]];
       const along = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const flat = unit(cross(along, face));
       const out = cross(flat, along);
       // Flat where it leaves the skin.
-      const roll = c.roll * smooth(0, 0.7, t);
+      const roll = seen ? 0 : c.roll * smooth(0, 0.7, t);
       const [cos, sin] = [Math.cos(roll), Math.sin(roll)];
       const side = flat.map((x, n) => cos * x + sin * out[n]);
       const w = c.wide * wide * WIDTH(t);
       for (const e of [-1, 1]) {
         for (let n = 0; n < 3; n++)
-          position.push(path[at][n] + SHINGLE * t * face[n] + e * w * side[n]);
+          position.push(path[at][n] + moved[n] + SHINGLE * t * face[n] + e * w * side[n]);
         normal.push(
           ...unit(
             [0, 1, 2].map(

@@ -57,10 +57,25 @@ export interface BeastHead {
   markings?: HeadPaint;
   /** Strips of tufts beside the common one, with what is painted on them. */
   strips?: readonly { patch: Patch; at: (u: number, v: number) => TuftSpot }[];
+  /**
+   * How far the paint runs on past its charts (texels). A triangle of a far mesh may span two of
+   * them, and shows as a black slit what is empty between.
+   */
+  spill: number;
+  /** What its teeth are painted with, where that is not the common paint. */
+  teeth?: Stuff;
   /** Where the mesh keeps more of its triangles. */
   care: (p: readonly number[]) => number;
-  /** Its coat, ruff and teeth at a level, and the coat of the body below it. */
-  grown: (skin: MeshData, skull: MeshData, level: number) => { body: MeshData; head: MeshData };
+  /**
+   * Its coat, ruff and teeth at a level, and the coat of the body below it: sown on the finest
+   * skins, and `seen` are the two as that level draws them.
+   */
+  grown: (
+    skin: MeshData,
+    skull: MeshData,
+    level: number,
+    seen: { skin: MeshData; skull: MeshData },
+  ) => { body: MeshData; head: MeshData };
   eyes: (level: number) => MeshData;
 }
 
@@ -145,10 +160,10 @@ export async function beastSet(
     const painter = hide(body, head, groundOf([skin, skull]));
     bakeSheet(images, skinUv, forms, painter);
     bakeSheet(images, skullUv, forms, painter);
-    strips(images);
+    strips(images, head.teeth);
     for (const { patch, at } of [{ patch: LOCK_PATCH, at: stripAt }, ...(head.strips ?? [])])
       tufts(images, patch, at);
-    bleed(images, 4);
+    bleed(images, head.spill);
   } else {
     images.mask.fill(128);
     images.surface.fill(128);
@@ -160,13 +175,17 @@ export async function beastSet(
         triangles.map((n, i) => ({ triangles: n, rough: i === 2 })),
       )
     ).map((l) => l.mesh);
-  const grown = [0, 1, 2].map((l) => head.grown(skin, skull, l));
+  const skins = await cut(skinUv, TRIANGLES.body);
+  const skulls = await cut(skullUv, TRIANGLES.head);
+  const grown = [0, 1, 2].map((l) =>
+    head.grown(skin, skull, l, { skin: skins[l], skull: skulls[l] }),
+  );
   const claws = [0, 1, 2].map((l) => clawMesh(s, body, l));
   return {
     images,
     parts: [
-      { part: head.body, levels: await cut(skinUv, TRIANGLES.body) },
-      { part: `${head.shape}.head`, levels: await cut(skullUv, TRIANGLES.head) },
+      { part: head.body, levels: skins },
+      { part: `${head.shape}.head`, levels: skulls },
       { part: `${head.shape}.coat`, levels: grown.map((g, l) => mergeMeshes([g.body, claws[l]])) },
       { part: `${head.shape}.ruff`, levels: grown.map((g) => g.head) },
       { part: `${head.shape}.eyes`, levels: [0, 1, 2].map(head.eyes) },
@@ -204,7 +223,7 @@ function clawRings(c: Claw, level: number) {
 
 // ---- The strips ----
 
-type Stuff = (u: number, v: number) => Spot;
+export type Stuff = (u: number, v: number) => Spot;
 /** Claws: dark and streaked, a little lighter to the tip. */
 const horn: Stuff = (u, v) => ({
   tone: 0.42 + 0.16 * v + 0.14 * (cloud(u * 16, v * 1.5, 0, 421, 2) - 0.5),
@@ -234,11 +253,11 @@ const eye: Stuff = (u, v) => {
 };
 
 const RIM = 4;
-function strips(out: Images): void {
+function strips(out: Images, teeth = tooth): void {
   const n = out.size;
   const all: [Patch, Stuff, number][] = [
     [HORN_PATCH, horn, 240],
-    [TOOTH_PATCH, tooth, 0],
+    [TOOTH_PATCH, teeth, 0],
     [EYE_PATCH, eye, 0],
   ];
   for (const [patch, paint, relief] of all) {

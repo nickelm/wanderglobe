@@ -24,6 +24,7 @@ export function bearHead(s: Stand, body: BeastBody): BeastHead {
     shape: 'bear',
     body: 'beast.body',
     cell: [0, 448, 512, 224],
+    spill: 4,
     forms,
     sheets: [new Set(['muzzle', 'jaw', 'nose'])],
     at: m.head,

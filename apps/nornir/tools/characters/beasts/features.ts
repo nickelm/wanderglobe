@@ -1,5 +1,6 @@
 /** What every beast's head has (P-056): eyes, teeth, and tufts put at a place by hand. */
 import type { MeshData } from '../skinMesh';
+import { figure } from '../troll/sdf';
 import type { Form } from '../troll/sdf';
 import type { Stand } from '../troll/stand';
 import { Growth, unit } from '../troll/strand';
@@ -37,6 +38,26 @@ export interface Tooth {
   back?: number;
 }
 
+/** How deep a tooth's base sits in the gum (m). */
+const GUM = 0.006;
+
+/**
+ * Roots teeth in the head as it is: from a place between the lips up or down into the flesh there.
+ * `at` is that place; one that finds no flesh would hang in the air, and is a mistake.
+ */
+export function rooted(head: readonly Form[], teeth: readonly Tooth[]): Tooth[] {
+  const flesh = figure(head);
+  return teeth.map((t) => {
+    const [x, y, z] = t.at;
+    for (let d = 0; d < 0.05; d += 0.001) {
+      const to = y - t.way * d;
+      // `teethOf` begins each a gum's depth under `at`.
+      if (flesh(x, to, z) < -GUM) return { ...t, at: [x, to + t.way * GUM, z] };
+    }
+    throw new Error(`no gum for a tooth at ${t.at.map((v) => v.toFixed(3)).join(', ')}`);
+  });
+}
+
 export function teethOf(
   s: Stand,
   head: readonly Form[],
@@ -54,7 +75,7 @@ export function teethOf(
         const t = i / (n - 1);
         const r = t === 1 ? 0 : thick * (1 - 0.35 * t);
         return {
-          at: [at[0], at[1] + way * (long * t - 0.006), at[2] - back * t * t] as V3,
+          at: [at[0], at[1] + way * (long * t - GUM), at[2] - back * t * t] as V3,
           wide: r,
           thick: r,
         };

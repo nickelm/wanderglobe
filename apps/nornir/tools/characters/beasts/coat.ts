@@ -30,6 +30,8 @@ export interface Tuft {
   short?: boolean;
   /** Out of a strip of the shape's own. */
   strip?: Strip | undefined;
+  /** There at every level. */
+  stays?: boolean;
 }
 
 /** Sows tufts over a mesh, `apart` meters from each other where all of them stay. */
@@ -102,6 +104,7 @@ export function sow(
       skin: n,
       short: tuft.short ?? false,
       strip: tuft.strip,
+      ...(tuft.stays ? { stays: true } : {}),
       roll: 1.1 * (roll - 0.5) * (1 - (tuft.flat ?? 0)),
     });
   }

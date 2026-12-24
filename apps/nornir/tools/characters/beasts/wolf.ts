@@ -26,8 +26,8 @@ const LEAN: Build = {
   arm: [0.13, 0.108, 0.084, 0.098, 0.062],
   elbow: [0.05, 0.05, 0.055],
   palm: [0.1, 0.05, 0.088],
-  web: 0.036,
-  fingers: [0.028, 0.03, 0.029, 0.026],
+  web: 0.041,
+  fingers: [0.033, 0.034, 0.033, 0.03],
   thumb: [0.036, 0.032, 0.029, 0.026],
   leg: [0.132, 0.092, 0.086, 0.088, 0.06],
   knee: [0.066, 0.075, 0.062],
@@ -117,7 +117,7 @@ function drawn(s: Stand) {
     head,
     h,
     eye: h(0.0635, 0.03, 0.115),
-    nose: h(0, -0.016, 0.352),
+    nose: h(0, -0.01, 0.324),
     ear: h(0.077, 0.092, -0.05),
   };
 }
@@ -195,22 +195,22 @@ export function wolfForms(s: Stand): Form[] {
   add('head', egg(h(0, 0.02, -0.04), [0.118, 0.105, 0.155]), 0.09);
   add('head', egg(h(0, -0.045, -0.02), [0.112, 0.09, 0.13]), 0.07);
   for (const x of [1, -1]) {
-    add('head', egg(h(0.074 * x, -0.035, 0.025), [0.05, 0.062, 0.085]), 0.05);
+    add('head', egg(h(0.074 * x, -0.038, 0.032), [0.052, 0.066, 0.09]), 0.05);
     // The brow slants up and out over the eye.
     add('brow', limb(h(0.024 * x, 0.05, 0.112), 0.022, h(0.08 * x, 0.064, 0.05), 0.024), 0.055);
   }
-  // ---- The muzzle: long, straight and tapering, with hardly a step before the brow ----
-  add('muzzle', limb(h(0, 0.01, 0.09), 0.062, h(0, -0.024, 0.308), 0.042), 0.05);
+  // ---- The muzzle: long, and deep to its end, a step below the brow ----
+  add('muzzle', limb(h(0, -0.006, 0.1), 0.058, h(0, -0.02, 0.275), 0.047), 0.045);
   for (const x of [1, -1])
-    add('muzzle', limb(h(0.036 * x, -0.03, 0.1), 0.046, h(0.02 * x, -0.044, 0.312), 0.031), 0.03);
-  // The lower jaw hangs a little open.
-  add('jaw', limb(h(0, -0.1, 0.04), 0.056, h(0, -0.116, 0.268), 0.031), 0.03);
+    add('muzzle', limb(h(0.036 * x, -0.03, 0.1), 0.046, h(0.022 * x, -0.042, 0.28), 0.034), 0.03);
+  // The lower jaw hangs a little open, and ends just behind the upper lip.
+  add('jaw', limb(h(0, -0.1, 0.04), 0.056, h(0, -0.122, 0.262), 0.036), 0.03);
   add('mouth', chain(rope(gape(h), 3)), -0.01);
   // ---- Nose, eyes ----
   add('nose', egg(m.nose, [0.031, 0.025, 0.022]), 0.008);
-  add('nose', egg(h(0, -0.04, 0.343), [0.009, 0.016, 0.011]), 0.01);
+  add('nose', egg(h(0, -0.036, 0.314), [0.009, 0.016, 0.011]), 0.01);
   for (const x of [1, -1]) {
-    add('nostril', egg(h(0.013 * x, -0.016, 0.3685), [0.0068, 0.0062, 0.009]), -0.006);
+    add('nostril', egg(h(0.013 * x, -0.01, 0.3405), [0.0068, 0.0062, 0.009]), -0.006);
     const [ex, ey, ez] = m.eye;
     // Its corners: the inner one low and in front, the outer one high.
     const long = unit([0.8 * x, 0.38, -0.46]);
@@ -252,12 +252,12 @@ export function wolfForms(s: Stand): Form[] {
 /** The gap between the lips, from corner to corner, with its depth. */
 function gape(h: (x: number, y: number, z: number) => V3): [number, number, number, number][] {
   const points: [number, number, number, number][] = [
-    [-0.066, -0.066, 0.092, 0.005],
-    [-0.06, -0.073, 0.13, 0.008],
-    [-0.05, -0.08, 0.205, 0.011],
-    [-0.036, -0.084, 0.28, 0.0125],
-    [-0.018, -0.086, 0.32, 0.0125],
-    [0, -0.086, 0.331, 0.0125],
+    [-0.066, -0.066, 0.09, 0.005],
+    [-0.061, -0.073, 0.125, 0.008],
+    [-0.053, -0.08, 0.185, 0.011],
+    [-0.042, -0.084, 0.25, 0.0125],
+    [-0.022, -0.086, 0.297, 0.0125],
+    [0, -0.086, 0.309, 0.0125],
   ];
   const all = [
     ...points,

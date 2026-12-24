@@ -3,6 +3,7 @@
  * its tail, teeth and eyes, and its paint: dark guard hairs in a saddle over the back, pale on the
  * muzzle's sides, the throat and the belly, all from the four dyes of a coat.
  */
+import { TriangleTree } from '../fitGeometry';
 import { mergeMeshes } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
 import { noise } from '../troll/noise';
@@ -12,27 +13,30 @@ import type { Stand } from '../troll/stand';
 import { dot } from '../vec';
 import type { V3 } from '../vec';
 import type { HeadMarks } from './bear';
+import { headSide } from './body';
 import type { BeastBody } from './body';
 import { sow } from './coat';
-import { eyesOf, FACE, teethOf } from './features';
+import { eyesOf, FACE, rooted, teethOf } from './features';
 import type { Tooth } from './features';
 import type { HeadPaint } from './hide';
 import { layCards, tuftAt } from './locks';
-import type { CardLevel, Strip, TuftSpot } from './locks';
+import type { CardLevel, Drawn, Strip, TuftSpot } from './locks';
 import { LOCK_PATCH, px } from './make';
 import type { BeastHead } from './make';
 import { earAxes, lipLine, tailLine, wolfForms, wolfMarks } from './wolf';
 
 // ---- The tufts it has of its own ----
 
-/** Dark guard hairs, banded before the tip as a wolf's are, and pale ones. */
+/** Dark guard hairs, banded before the tip as a wolf's are, pale ones, and those of the tail's black end. */
 const TINTED = px(6, 680, 640, 794);
 const DARK: Strip = { patch: TINTED, of: 8, from: 0, count: 4 };
-const PALE: Strip = { patch: TINTED, of: 8, from: 4, count: 4 };
+const PALE: Strip = { patch: TINTED, of: 8, from: 4, count: 3 };
+const BLACK: Strip = { patch: TINTED, of: 8, from: 7, count: 1 };
 
 function tintedAt(u: number, v: number): TuftSpot {
   const k = Math.min(7, Math.floor(u * 8));
   const t = tuftAt(k % 4, u * 8 - k, v);
+  if (k === 7) return { ...t, tone: 0.2 + 0.4 * (t.tone - 0.43), g: 0 };
   if (k >= 4) return { ...t, tone: t.tone + 0.02, g: 0.7 };
   // Gray wool at the root, a pale band, a black tip.
   const band = smooth(0.3, 0.45, t.along) * smooth(0.72, 0.56, t.along);
@@ -44,8 +48,11 @@ function tintedAt(u: number, v: number): TuftSpot {
   };
 }
 
-/** How dark and how pale the coat is at a place of the body, 0 to 1 each, ragged where they meet. */
-type Pattern = (p: V3, n: V3) => { dark: number; pale: number };
+/**
+ * How dark and how pale the coat is at a place of the body, 0 to 1 each, ragged where they meet;
+ * `tufts` is how much of the pale its tufts have too: on a limb a single pale one would be a stray.
+ */
+type Pattern = (p: V3, n: V3) => { dark: number; pale: number; tufts: number };
 
 function patternOf(b: BeastBody): Pattern {
   const [, py] = b.hip;
@@ -75,20 +82,26 @@ function patternOf(b: BeastBody): Pattern {
       smooth(0.2, 0.09, lx + 0.07 * smooth(py + 0.4, py, y) + 0.12 * rag);
     const inner = smooth(-0.1, -0.7, Math.sign(x) * n[0] + rag) * smooth(py, py - 0.12, y);
     const under = smooth(-0.1, -0.7, n[1] + rag);
+    const breast = front * smooth(py - 0.02, py + 0.3, y);
     return {
       dark: mix(saddle, 0.7 * outer, arm),
-      pale:
-        mix(Math.max(front * smooth(py - 0.02, py + 0.3, y), 0.3 * inner), 0.3 * under, arm) *
-        (1 - tail),
+      pale: mix(Math.max(breast, 0.3 * inner), 0.3 * under, arm) * (1 - tail),
+      tufts: breast * (1 - arm) * (1 - tail),
     };
   };
 }
 
-const stripFor = ({ dark, pale }: ReturnType<Pattern>, p: V3): Strip | undefined => {
+const stripFor = ({ dark, tufts }: ReturnType<Pattern>, p: V3): Strip | undefined => {
   // The edge between two tints is one of tufts, some of either.
   const toss = 0.5 + 0.45 * (noise(p[0] * 61, p[1] * 61, p[2] * 61, 78) - 0.5);
-  return dark > toss ? DARK : pale > toss ? PALE : undefined;
+  return dark > toss ? DARK : tufts > toss ? PALE : undefined;
 };
+
+/** Where the head's own mask gives way to the body's pattern: 1 at the cut between them. */
+const joinOf =
+  (b: BeastBody) =>
+  (p: V3): number =>
+    smooth(0.11, 0.0, headSide(b, p));
 
 export function wolfHead(s: Stand, body: BeastBody): BeastHead {
   const m = wolfMarks(s);
@@ -99,10 +112,11 @@ export function wolfHead(s: Stand, body: BeastBody): BeastHead {
     shape: 'wolf',
     body: 'wolf.body',
     cell: [0, 448, 640, 224],
+    spill: 64,
     forms,
     sheets: [new Set(['muzzle', 'jaw', 'nose']), new Set(['ear'])],
     at: m.head,
-    paint: paintOf(s),
+    paint: paintOf(s, joinOf(body)),
     markings: (p, n, _share, fur) => {
       const { dark, pale } = pattern(p, n);
       return {
@@ -112,27 +126,38 @@ export function wolfHead(s: Stand, body: BeastBody): BeastHead {
       };
     },
     strips: [{ patch: TINTED, at: tintedAt }],
+    // The coat's pale color, which every coat has lighter than its horn.
+    teeth: (_u, v) => ({ tone: mix(0.5, 0.74, smooth(0, 0.4, v)), g: 1, b: 0, height: 0 }),
     care: (p) => {
       const face = smooth(hz + 0.02, hz + 0.1, p[2]);
       const ear = p[1] > hy + 0.12 ? 1.2 : 0;
       return 1 + 1.6 * Math.max(face, ear);
     },
     lie: lieOf(m),
-    grown: (skin, skull, level) => ({
-      body: coat(s, body, forms, pattern, skin, level),
-      head: mergeMeshes([
-        ruff(s, body, forms, skull, level),
-        teethOf(s, forms, teeth(s, level), level),
-      ]),
-    }),
+    grown: (skin, skull, level, seen) => {
+      // Far away the skin has sunk under some of the roots, and what hangs on it goes along.
+      const under = level < 2 ? undefined : groundFor(mergeMeshes([seen.skin, seen.skull]));
+      return {
+        body: coat(s, body, forms, pattern, skin, level, under),
+        head: mergeMeshes([
+          ruff(s, body, forms, pattern, skull, level, under),
+          teethOf(s, forms, rooted(forms, teeth(s, level)), level),
+        ]),
+      };
+    },
     eyes: (level) => eyesOf(s, m, [0.42, 0.04, 1], level),
   };
 }
 
+const groundFor = (mesh: MeshData): Drawn => ({
+  mesh,
+  tree: new TriangleTree(mesh.position, mesh.index),
+});
+
 const COAT: readonly CardLevel[] = [
   { rings: 4, keep: 1, wide: 1, long: 1 },
   { rings: 3, keep: 0.45, wide: 1.6, long: 1.12 },
-  { rings: 2, keep: 0.17, wide: 2.5, long: 1.25 },
+  { rings: 2, keep: 0.21, wide: 2.5, long: 1.25 },
 ];
 
 /** Long over the shoulders, the neck, the breast and the tail; close on the waist, arms and shins. */
@@ -143,6 +168,7 @@ function coat(
   pattern: Pattern,
   skin: MeshData,
   level: number,
+  seen: Drawn | undefined,
 ) {
   const forms = [...b.forms, ...head].filter((f) => !FACE.has(f.name));
   const [, py, pz] = b.hip;
@@ -151,6 +177,8 @@ function coat(
   const sy = b.shoulder[1];
   const ball = s.joint('ball_l')[2];
   const tail = tailLine(b);
+  // Two rings make a flat card: one that stands off is a scrap in the air.
+  const far = (lift: number) => (level < 2 ? lift : Math.min(lift, 0.08));
   const locks = sow(skin, 0.044, 'wolf/coat', (p, n) => {
     const [x, y, z] = p;
     const lx = Math.abs(x);
@@ -174,7 +202,9 @@ function coat(
         lie: [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
         lift: 0.3,
         hang: 0.1,
-        strip,
+        strip: t > 0.8 ? BLACK : strip,
+        // Every other one is there from afar: the bush is the tail's outline.
+        stays: noise(x * 71, y * 71, z * 71, 80) > 0.5,
       };
     }
     if (lx > reach + 0.04 && (y > sy - 0.17 || lx > reach + 0.14)) {
@@ -184,13 +214,17 @@ function coat(
       const elbow = Math.exp(-(((t - 0.6) / 0.14) ** 2));
       const behind = smooth(0.0, -0.6, n[2]);
       const upper = smooth(0.4, 0.0, t);
+      // Pressed down where a shield lies on the left forearm, and none right under its boards.
+      const strap = x > 0 ? smooth(0.42, 0.58, t) * smooth(-0.3, 0.1, n[1]) : 0;
+      if (strap > 0.9) return null;
       return {
         keep: 0.55 + 0.45 * Math.max(behind, upper),
-        long: 0.085 + 0.075 * upper + 0.06 * behind * (0.4 + elbow),
+        long: mix(0.085 + 0.075 * upper + 0.06 * behind * (0.4 + elbow), 0.05, strap),
         wide: 0.03,
         short: true,
         lie: [side, 0, -0.3],
-        lift: 0.06 + 0.08 * upper,
+        lift: far(mix(0.06 + 0.08 * upper, 0.01, strap)),
+        flat: strap,
         hang: 0,
         strip,
       };
@@ -229,14 +263,17 @@ function coat(
     const waist = Math.exp(-(((y - py - 0.17) / 0.14) ** 2));
     return {
       keep: clamp01(0.65 + 0.35 * Math.max(back, high)),
-      long: 0.12 + 0.09 * high + 0.035 * breast + 0.03 * back * high - 0.025 * waist,
+      long:
+        (0.12 + 0.09 * high + 0.035 * breast + 0.03 * back * high - 0.025 * waist) *
+        // The arm hangs down, and what lies on the shoulder then points out over it.
+        (level < 2 ? 1 : 1 - 0.4 * high * smooth(0.12, 0.2, lx)),
       wide: 0.036 + 0.01 * high,
       lie: [0.35 * side * high, -1, -0.15 * back + 0.1 * breast],
-      lift: 0.06 + 0.16 * high * Math.max(back, 0.4),
+      lift: far(0.06 + 0.16 * high * Math.max(back, 0.4)),
       strip,
     };
   });
-  return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'wolf/coat');
+  return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'wolf/coat', seen);
 }
 
 /** From the nose back over the face, down where it comes to the throat. */
@@ -271,7 +308,16 @@ function maskOf(m: HeadMarks) {
 }
 
 /** The ruff that stands out from the cheeks, and the mane from between the ears down the neck. */
-function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, level: number) {
+function ruff(
+  s: Stand,
+  b: BeastBody,
+  head: readonly Form[],
+  pattern: Pattern,
+  skull: MeshData,
+  level: number,
+  seen: Drawn | undefined,
+) {
+  const join = joinOf(b);
   const forms = [...b.forms, ...head].filter((f) => !FACE.has(f.name));
   const m = wolfMarks(s);
   const mask = maskOf(m);
@@ -284,6 +330,8 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     if (Math.hypot(lx - m.ear[0] - 0.02, (p[1] - m.ear[1] - 0.09) / 1.8, p[2] - m.ear[2]) < 0.085)
       return null;
     if (p[1] > hy + 0.07) return null;
+    // Under the jaw one would stand out before the throat.
+    if (p[2] > hz - 0.02 && n[1] < -0.5) return null;
     // The jaw and the muzzle stay short.
     if (p[2] > hz + 0.075 && p[1] > hy - 0.17) return null;
     const nape = smooth(0.0, -0.5, n[2]) * smooth(hz + 0.02, hz - 0.06, p[2]);
@@ -295,55 +343,55 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     const most = Math.max(nape, cheek, throat);
     if (most < 0.12) return null;
     const { pale, dark } = mask(p, n);
+    // Down to the cut more and more of them are the body's.
+    const [toss, much] = [81, 82].map((seed) => noise(p[0] * 67, p[1] * 67, p[2] * 67, seed));
+    const ours = join(p) > 0.5 + 0.9 * (toss - 0.5);
     const way = lie(p);
+    // The lowest row ends raggedly from afar too, and not as a hem.
+    const rag = level < 2 ? 1 : 1 + 1.2 * join(p) * (much - 0.5);
     return {
       keep: 0.55 + 0.45 * most,
-      long: 0.08 + 0.1 * Math.max(cheek, 0.8 * throat) + 0.11 * nape,
+      long: rag * (0.08 + 0.1 * Math.max(cheek, 0.8 * throat) + 0.11 * nape),
       wide: 0.03 + 0.014 * most,
       lie: [way[0] + 1.3 * side * cheek, way[1] - 0.25 * cheek, way[2] - 0.2 * cheek],
       lift: 0.1 + 0.4 * Math.max(cheek, 0.6 * nape),
       hang: 0.25,
-      strip: pale > 0.5 ? PALE : dark > 0.5 ? DARK : undefined,
+      strip: ours ? stripFor(pattern(p, n), p) : pale > 0.5 ? PALE : dark > 0.5 ? DARK : undefined,
     };
   });
-  return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'wolf/ruff');
+  return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'wolf/ruff', seen);
 }
 
-/** Long fangs near the end of the muzzle, small teeth between them and along the sides. */
+/** Long fangs near the end of the muzzle, small teeth between them and along the sides; from between the lips. */
 function teeth(s: Stand, level: number): Tooth[] {
   const line = lipLine(s);
   const out: Tooth[] = [];
+  // The lower jaw is narrower than the lips.
+  const within = 0.55;
   for (const x of [1, -1]) {
-    const [u, l] = [line(0.33 * x), line(0.24 * x)];
+    const [u, l] = [line(0.45 * x), line(0.36 * x)];
     out.push({
-      at: [u[0] * 0.96, u[1] + 0.011, u[2]],
+      at: [u[0] * 0.96, u[1], u[2]],
       way: -1,
       long: 0.035,
       thick: 0.0062,
       back: 0.006,
     });
     out.push({
-      at: [l[0] * 0.94, l[1] - 0.011, l[2]],
+      at: [l[0] * within, l[1], l[2]],
       way: 1,
-      long: 0.028,
+      long: 0.027,
       thick: 0.0056,
       back: 0.004,
     });
     if (level === 2) continue;
-    for (const t of [0.46, 0.54, 0.62, 0.7]) {
+    for (const t of [0.53, 0.6, 0.67, 0.74]) {
       const p = line(t * x);
-      out.push({ at: [p[0] * 0.97, p[1] + 0.009, p[2]], way: -1, long: 0.015, thick: 0.0052 });
-      if (t < 0.65)
-        out.push({
-          at: [p[0] * 0.94, p[1] - 0.009, p[2] - 0.01],
-          way: 1,
-          long: 0.012,
-          thick: 0.0046,
-        });
+      out.push({ at: [p[0] * 0.97, p[1], p[2]], way: -1, long: 0.015, thick: 0.0052 });
     }
     for (const t of [0.05, 0.13]) {
       const p = line(t * x);
-      out.push({ at: [p[0], p[1] + 0.011, p[2] - 0.004], way: -1, long: 0.01, thick: 0.0036 });
+      out.push({ at: [p[0], p[1], p[2] - 0.006], way: -1, long: 0.011, thick: 0.0036 });
     }
   }
   return out;
@@ -353,7 +401,7 @@ function teeth(s: Stand, level: number): Tooth[] {
  * A mask: dark down the bridge and over the crown, pale cheeks, lips, throat and a spot over each
  * eye, a dark line from the eye's corner back, dark backs to the ears; nose, lips and lids bare.
  */
-function paintOf(s: Stand): HeadPaint {
+function paintOf(s: Stand, join: (p: V3) => number): HeadPaint {
   const m = wolfMarks(s);
   const [, hy, hz] = m.head;
   const mask = maskOf(m);
@@ -423,6 +471,12 @@ function paintOf(s: Stand): HeadPaint {
     height *= 1 - bare;
     g = mix(g, 1, bare);
     b = mix(b, 1, bare);
-    return { tone, g, b, height };
+    const body = join([x, y, z]);
+    return {
+      tone: mix(tone, fur.tone, body),
+      g: mix(g, fur.g, body),
+      b: mix(b, fur.b, body),
+      height: mix(height, fur.height, body),
+    };
   };
 }
