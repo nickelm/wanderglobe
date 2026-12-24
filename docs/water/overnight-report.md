@@ -7,8 +7,8 @@ All nine stages are done, stage 9 behind a flag that is off. Rivers have width, 
 Three things to know first:
 
 - **Nothing was measured on a real GPU.** Every picture and time here comes from a software renderer on four cores.
-- **Your stored world and the pinned contract are unchanged.** The water is a plan on top of them, so `?water=0` shows the old rivers.
-- **One question waits for you, D-1003:** should the world graph carry the falls, deltas, lakes and new widths? I recommend yes.
+- **Your stored world is unchanged.** The water is a plan on top of them, so `?water=0` shows the old rivers.
+- **D-1003 is decided** (2026-12-24, after this report): the world graph carries the falls, deltas, lakes and new widths, at `GENERATOR_VERSION` 39.
 
 ## To look at it
 
@@ -132,7 +132,7 @@ Three things to know first:
 
 **4. Meanders.** Lowland rivers migrate for up to 350 iterations after Howard and Knutson: the outer bank erodes, with a lag downstream, through ground of uneven strength. Necks cut off into oxbows, and scroll bars mark where the bend was.
 
-**5. Falls and rapids.** A waterfall stands where hard rock lies over soft, at a fault, or where a small valley hangs over a glacial trough. Each has a plunge pool and a gorge below it. Rapids have boulders and white water. Each is a record with its place, size and cause (`OpenedWorld.waterPlaces`).
+**5. Falls and rapids.** A waterfall stands where hard rock lies over soft, at a fault, or where a small valley hangs over a glacial trough. Each has a plunge pool and a gorge below it. Rapids have boulders and white water. Each is a record with its place, size and cause (`WorldGraph.water` since D-1003).
 
 **6. Mouths and fans.** Sediment load against waves and tide makes a delta bird's-foot, lobed, cuspate or tidal, or leaves a drowned estuary. Streams that leave steep ground build fans.
 
@@ -217,28 +217,28 @@ More in [budgets.md](budgets.md).
 
 All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Their ids and WP-2.162 were taken without the lock on `main`, since the brief forbids pushing there: check them at the merge.
 
-| Id     | Decision                                                                                                                                        |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-993  | The stage works on top of the stored world. The contract, the graph and `GENERATOR_VERSION` do not move                                         |
-| D-994  | "Small volcanic pools" means the kettle ponds on volcanic ash                                                                                   |
-| D-995  | Channels are cut by the edit stack, before every other operator                                                                                 |
-| D-996  | The plan reads the ground the terrain draws, not the coarse grid                                                                                |
-| D-997  | Width from the bankfull flood; how the channel types are told apart                                                                             |
-| D-998  | Rivers are planned once per world, streams by region on demand                                                                                  |
-| D-999  | Where falls and rapids stand                                                                                                                    |
-| D-1000 | What a river builds at its mouth                                                                                                                |
-| D-1001 | Dams, and the hook for built ones                                                                                                               |
-| D-1002 | Crater lakes and hot springs on volcanic ground                                                                                                 |
-| D-1003 | **Open: yours.** Should the world graph carry the falls, deltas and lakes, and the new widths? I recommend yes, at the next `GENERATOR_VERSION` |
-| D-1004 | Stored roads align again when the water plan changes                                                                                            |
-| D-1005 | Water data on demand, the tide, the foreshore                                                                                                   |
-| D-1006 | The budget for making water: 250 ms per region of 12 km, 30 s per world, at most 5 ms of a frame                                                |
-| D-1007 | Houses keep out of streams; towns do not plan around them                                                                                       |
-| D-1008 | Two drawing faults (surf on lakes, burnt-out glints) are mended with `?water=0` too                                                             |
-| D-1009 | The water's surface is a layer of its own over the painted water, off by default                                                                |
-| D-1010 | The plan is made in a worker, and may differ in its last bits between browsers                                                                  |
-| D-1011 | A river gives way to a lake only where the drawn lake is                                                                                        |
-| D-1012 | Outside its falls a river drops at most 35 in 100                                                                                               |
+| Id     | Decision                                                                                                               |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| D-993  | The stage works on top of the stored world. The contract, the graph and `GENERATOR_VERSION` do not move                |
+| D-994  | "Small volcanic pools" means the kettle ponds on volcanic ash                                                          |
+| D-995  | Channels are cut by the edit stack, before every other operator                                                        |
+| D-996  | The plan reads the ground the terrain draws, not the coarse grid                                                       |
+| D-997  | Width from the bankfull flood; how the channel types are told apart                                                    |
+| D-998  | Rivers are planned once per world, streams by region on demand                                                         |
+| D-999  | Where falls and rapids stand                                                                                           |
+| D-1000 | What a river builds at its mouth                                                                                       |
+| D-1001 | Dams, and the hook for built ones                                                                                      |
+| D-1002 | Crater lakes and hot springs on volcanic ground                                                                        |
+| D-1003 | Decided 2026-12-24: the world graph carries the falls, deltas and lakes, and the new widths, at `GENERATOR_VERSION` 39 |
+| D-1004 | Stored roads align again when the water plan changes                                                                   |
+| D-1005 | Water data on demand, the tide, the foreshore                                                                          |
+| D-1006 | The budget for making water: 250 ms per region of 12 km, 30 s per world, at most 5 ms of a frame                       |
+| D-1007 | Houses keep out of streams; towns do not plan around them                                                              |
+| D-1008 | Two drawing faults (surf on lakes, burnt-out glints) are mended with `?water=0` too                                    |
+| D-1009 | The water's surface is a layer of its own over the painted water, off by default                                       |
+| D-1010 | The plan is made in a worker, and may differ in its last bits between browsers                                         |
+| D-1011 | A river gives way to a lake only where the drawn lake is                                                               |
+| D-1012 | Outside its falls a river drops at most 35 in 100                                                                      |
 
 ## Problems and open points
 
@@ -272,7 +272,6 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 
 **Left out**
 
-- The bridges in the world graph have the widths of the old rivers. The roads' alignment, which places the drawn bridges, reads the new ones.
 - Streets and roads cross small streams without a bridge.
 - The wave energy of a coast comes from the open water in front of it, without the wind.
 - The flat between the tides exists on gentle coasts only, a few percent of the shore.
@@ -280,9 +279,9 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 
 ## Suggested next steps
 
-1. Open the branch on the G14: the load time, the frame time by a river, and a walk from river A's fall (`?goto=review:1`) to its delta (`?goto=review:5`). If the bare ground takes more than a few seconds on a real GPU, store it with the world.
-2. Decide D-1003, the water's places and widths in the world graph, before the director reads the graph. It also mends the bridge records.
+1. Open the site on the G14: the load time, the frame time by a river, and a walk from river A's fall (`?goto=review:1`) to its delta (`?goto=review:5`). If the bare ground takes more than a few seconds on a real GPU, store it with the world.
+2. Settle D-1010 before a history or a director builds on the water in the world graph: two browsers can give one seed slightly different rivers.
 3. Look at a second world. Seed 4 passes the rules of `tools/waterChecks.preview.ts`, but no picture was made of it.
-4. Give the stored lakes real shores and separate those that touch. This needs a `GENERATOR_VERSION` bump, so it fits with D-1003.
+4. Give the stored lakes real shores and separate those that touch. This needs another `GENERATOR_VERSION` bump.
 5. Let the plan read the ground at 192 m, for fewer raised streams. It costs four times the tiles, so it waits for the measurement in 1.
 6. Judge the water surface of stage 9 in motion, then decide whether it replaces the painted water.

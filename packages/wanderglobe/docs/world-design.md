@@ -122,7 +122,7 @@ The stage of 2026-12-23 (decision log D-993 to D-1012; `src/world/water/`; `docs
 
 **Water data** (`water/waterData.ts`, `water/waterPack.ts`, D-1005). `waterCells` computes a tile's water on demand: surface, level, depth, flow, turbulence, turbidity, distance to the shore and kind. The format is in `docs/water/water-data.md` at the repository's root.
 
-**Places** (`water/places.ts`, D-1003). `OpenedWorld.waterPlaces` lists every fall, rapid, delta, estuary, fan, lake, oxbow, crater lake, hot spring and dam, each with its position, size and cause, in an order fixed by the seed.
+**Places** (`water/places.ts`, `water/onGraph.ts`, D-1003). `WorldGraph.water` lists every fall, rapid, delta, estuary, fan, lake, oxbow, crater lake, hot spring and dam, each with its position, size and cause, in an order fixed by the seed: 5,847 on seed 1983. The coarse pass leaves the list empty; the graph takes it from the water plan when a world is opened, as it takes the named relief from the eroded world. In the same step each bridge and crossing site takes the width of the planned river it stands on, the reach within a coarse cell (about 6 km) whose bankfull discharge is nearest to the cell's, and each bridge its span; where they stand, their kinds and their scores stay the coarse pass's. On seed 1983 the median bridge spans a river of 82 m instead of 29 m.
 
 ## Terrain Edits, the One Height Function and the Layered Ground
 

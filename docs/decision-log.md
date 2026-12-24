@@ -6596,7 +6596,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-993 · 2026-12-23 · holds (awaits review) · The water stage works on top of the stored world
 
-**Decision.** The coarse pass, the global grid, the drainage, the world graph, `rivers.ts` and `GENERATOR_VERSION` (38) stay as they are. A new stage, `packages/wanderglobe/src/world/water/`, derives a water plan from the stored fields and gives it to the river index, the tile kernel and the edit stack. It has its own `WATER_VERSION`. Without a plan, every reader behaves as before.
+**Decision.** The coarse pass, the global grid, the drainage, the world graph, `rivers.ts` and `GENERATOR_VERSION` (38) stay as they are (the graph until D-1003 was decided, 2026-12-24). A new stage, `packages/wanderglobe/src/world/water/`, derives a water plan from the stored fields and gives it to the river index, the tile kernel and the edit stack. It has its own `WATER_VERSION`. Without a plan, every reader behaves as before.
 
 **Rationale.** The contract's digests move only with Niklas's approval (D-601), and Niklas is asleep. The global network is sound; its widths, forms and banks are not. The cost: the graph still believes the narrow widths (`GraphRiver.width`), so its bridge records understate the spans until a generator bump lets it read the plan.
 
@@ -6636,9 +6636,11 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Decision.** Kettle ponds no longer stand on volcanic rock and get irregular shores and gentle banks elsewhere. Volcanic ground gets crater lakes (maars and cones, with a rim) and hot-spring fields (terraced pools), away from towns. Lake foam is drawn near shores only. **Rationale.** Besides their shape (audit, section 3), the old pools had a drawing fault: inside a lake the shader took a negative distance to the sea for the shoreline and covered the pond with foam. Every lake seen from nearby had it.
 
-### D-1003 · 2026-12-23 · open (recommendation: yes, at the next generator bump) · Should the world graph carry the water's places?
+### D-1003 · 2026-12-23 · holds · The world graph carries the water's places and the planned rivers' widths
 
 **Question.** Rule 9 makes the graph the planning interface, and the director should send players to waterfalls. **Today.** The falls, rapids, deltas, estuaries, fans, lakes, oxbows, crater lakes, hot springs and dams are one ordered list, `OpenedWorld.waterPlaces`, typed through `/edits`. The graph is part of the pinned contract, so the session left it alone. **Recommendation.** Add the list to the graph and let bridges read the plan's widths when `GENERATOR_VERSION` next moves.
+
+**Decided** 2026-12-24 (Niklas: "Yes. Please use this and merge to main with a generator version bump."). Holds as recommended, at `GENERATOR_VERSION` 39. `WorldGraph.water` is the list, and `OpenedWorld.waterPlaces` is gone. The coarse pass leaves it empty; `water/onGraph.ts` fills it when a world is opened, and gives each bridge and crossing site the width of its planned river, and each bridge its span. The contract's graph digests moved for the new field alone: without it, seeds 1983, 4 and 7 give the digests of before. Coarse fields and heights did not move. **What follows.** The list inherits D-1010: two browsers may differ in it, so D-1010's cure comes before a history or a director builds on it.
 
 ### D-1004 · 2026-12-23 · holds (awaits review) · Stored roads follow the water plan's version
 

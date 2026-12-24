@@ -28,6 +28,7 @@ import type { RiverIndex } from '../riverIndex';
 import type { BuiltDam } from '../water/dams';
 import { damWalls } from '../water/damWalls';
 import type { WaterFeature } from '../water/features';
+import { waterOnGraph } from '../water/onGraph';
 import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import { zoneSettlements } from '../zones';
@@ -176,8 +177,6 @@ export interface OpenedWorld {
   global: GlobalWorld;
   /** The river index over the global pass's rivers. */
   riverIndex: RiverIndex;
-  /** The water's places: falls, rapids, mouths, lakes, springs and dams; empty without a water plan. */
-  waterPlaces: readonly WaterFeature[];
   /** The tile synthesizer of the world (GPU). */
   synth: TileSynthesizer;
   /** The chosen wonders, sited on the eroded ground. */
@@ -409,7 +408,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
 
   /** The river index, the sited wonders and the tile synthesizer of a global world. The
    * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. The water
-   * plan is made in a worker; `planning` hears how far it is (0 to 1). */
+   * plan is made in a worker; `planning` hears how far it is (0 to 1). The graph takes the plan's
+   * places and widths (`waterOnGraph`). */
   const terrainOf = async (
     global: GlobalWorld,
     params: PlanetParams,
@@ -460,6 +460,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       elsewhere: (input, wanted) => planInWorker(input, wanted, cancelled),
       onStage: planning,
     });
+    waterOnGraph(gw.graph, rivers.water, tectonic.maps.discharge);
     return {
       riverIndex: rivers.index,
       water: rivers.version,
@@ -813,7 +814,6 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     graphWorld,
     global,
     riverIndex: terrain.riverIndex,
-    waterPlaces: terrain.places,
     synth: terrain.synth,
     wonders: terrain.wonders,
     alignments,
