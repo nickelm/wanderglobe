@@ -6681,7 +6681,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 - **To see it.** The start screen, the console and the timing report show the river plan's fingerprint, the generator and the arithmetic in use. Two machines with the same mark have the same rivers.
 - **What stays.** The tiles on the screen come from the plain, fast kernel, so the ground beside a river may differ between machines, and with it what is read from those tiles: road alignments, terraces and the settle pass (D-579).
 
-**Not shown.** The proof ran on two software GPUs, two shader compilers and five JavaScript engines. No hardware GPU, Safari or Firefox has run it.
+**Not shown.** The proof ran on two software GPUs, two shader compilers and five JavaScript engines, and once whole in Chromium. No hardware GPU, Safari or Firefox has run it.
 
 ### D-1011 · 2026-12-23 · holds (awaits review) · A river gives way to a lake only where the drawn lake is
 
