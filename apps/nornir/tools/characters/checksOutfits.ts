@@ -76,10 +76,11 @@ export function touchingPairs(
 ): Outfit[] {
   const out: Outfit[] = [];
   const base = garments.filter((p) => p.slot === 'base');
+  const wearers = PEOPLES.filter((p) => p.frames.includes(frame));
   for (const [a, b] of TOUCH)
     for (const p of base.filter((x) => slotOf(x) === a))
       for (const q of base.filter((x) => slotOf(x) === b)) {
-        const people = PEOPLES.find(
+        const people = wearers.find(
           (o) =>
             slotFitsPeople(a, o) &&
             slotFitsPeople(b, o) &&

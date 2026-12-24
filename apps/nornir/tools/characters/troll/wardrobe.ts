@@ -233,7 +233,8 @@ const greaves: TrollWear = {
         });
         // Splints of whatever came to hand, no two alike.
         for (const [i, turn] of [-108, -66, -22, 22, 66, 108].entries()) {
-          const [a, b] = [0.095 + 0.012 * (i % 3), end - 0.012 - 0.014 * ((i * 2) % 3)];
+          // They end above the cuff of a sabaton.
+          const [a, b] = [0.095 + 0.012 * (i % 3), end - 0.06 - 0.012 * ((i * 2) % 3)];
           const w = 16 + 2 * ((i * 5) % 3);
           t.round({
             limb: leg,
@@ -247,7 +248,7 @@ const greaves: TrollWear = {
             ]),
           });
         }
-        for (const at of [0.15, end - 0.07]) {
+        for (const at of [0.15, end - 0.12]) {
           t.strap(leg, loop(leg, line, at, 0.034, 14), 0.036, 0.011, THONG);
           for (const turn of [-108, -66, -22, 22, 66, 108]) {
             t.rivet(leg, raised(on(leg, line, at, turn * RAD), 0.047), 0.014, NAIL);
@@ -528,11 +529,12 @@ const smock: TrollWear = {
           folds: { count: 11, deep: 0.036 },
           courses: sheet(
             SACK,
-            [1, 0.75, 0.5, 0.25, 0].map((k) => ({
+            // Well off the belly toward the top, where it bends most.
+            [1, 0.83, 0.67, 0.5, 0.33, 0.17, 0].map((k) => ({
               at: (a: number) => 1.2 - between(k)(-a),
-              off: 0.03,
+              off: 0.032 + 0.018 * k,
               tone: 0.5 + 0.12 * k,
-              ...(k === 0.75 || k === 0.25 ? { last: 0 } : k === 0.5 ? { last: 1 } : {}),
+              ...(k === 0 || k === 1 ? {} : { last: k === 0.5 ? 1 : 0 }),
             })),
             'along',
           ),
@@ -551,8 +553,8 @@ const smock: TrollWear = {
             courses: sheet(
               { look: 'cloth', dye: 'accent' },
               [
-                { at: (a) => at + 0.1 * (a - turn * RAD), off: 0.062, tone: 0.35 },
-                { at: (a) => at + tall - 0.08 * (a - turn * RAD), off: 0.058, tone: 0.7 },
+                { at: (a) => at + 0.1 * (a - turn * RAD), off: 0.074, tone: 0.35 },
+                { at: (a) => at + tall - 0.08 * (a - turn * RAD), off: 0.074, tone: 0.7 },
               ],
               'round',
               0.8,
@@ -562,7 +564,7 @@ const smock: TrollWear = {
       [
         {
           limb: upper,
-          thick: 0.046,
+          thick: 0.058,
           inside: yoke,
           box,
           cell: 0.013,

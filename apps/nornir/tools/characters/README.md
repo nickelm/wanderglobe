@@ -81,7 +81,24 @@ The troll is modeled in code, in `troll/`: a new people with a body of its own c
 3. When a landmark of its face moved, bring `FACE_LANDMARKS.troll` (`src/game/character/face.ts`) after it: `tests/face.test.ts` measures them.
 4. Run the import from `FROM=skinned`.
 
-No garment made for the other bodies fits it. What it may wear is in its record in `src/game/character/peoples.ts` (`forbidden`, `held`), and a test holds every new garment to that: a new one for the chest has to be named there.
+No garment made for the other bodies fits it. Its record in `src/game/character/peoples.ts` says so once for all: with `forbidden.others` a people wears only what names it in `peoples`, and `forbidden.slots` are the slots it has nothing for. What is held or hung on the back is not asked.
+
+## Add a garment for the troll
+
+The troll's gear is cut in code over the forms its body is made of, in `troll/wardrobe.ts`, on the texture set `nornir` like everybody's, so that it takes an item's dyes and costs no new texture. Only the kilt, which it never takes off, and the vest are painted on the troll's own sheet. `troll/wear.ts` has what pieces are put together from:
+
+- `round`: a tube, or with `span` a part of one, round a limb, in courses of rows. A row is `at` a place along the limb's line (a distance or a function of the angle, in meters), `off` the skin by so much, with a light from 0 to 1. A row with `last` is left out of the levels past that one. `folds` lets it fall in folds.
+- `strap`, `rope` and `rivet` along points that `on` finds on the skin and `raised` lifts from it.
+- `shell`: for what no line goes through, as a foot with its heel or both shoulders: everything within `thick` of the limb's forms where `inside` is positive.
+
+A limb is the forms of the body with the names given (`limbOf`), and a garment takes its weights from the skin beneath it. Lengths are those of the troll as it stands, arms out to the sides.
+
+1. Add an entry to `TROLL_WEAR`: the part with its id (`troll.…`), item types and slot, and `make`, which gives the three levels. The channels are read from the dyes of its stuffs. What a dye means goes by the item's weight, `primary` being cloth, leather or metal: one part may serve cloth and leather, or mail and plate, never a type of each.
+2. `ONLY=troll.smock … tools/characters/troll.preview.ts` makes that one alone in a few seconds, as a draft; `DRAFT=1 SHEETS=trollwear,trolloutfits … tools/characters/look.preview.ts` draws it by itself, standing and moving, and whole outfits.
+3. Run the import from `FROM=skinned`. Generated gear and the item catalog have it with that; a starting set names its pieces in `src/game/items/starting.ts`.
+4. `CHECKS=outfits,pairs ONLY=troll … tools/characters/checks.preview.ts`: whole outfits, and each of its garments with each it touches. Keep a chest piece 0.03 m or more off the belly, which bends the most, and end what lies on the shin above the cuff of a shoe.
+
+Its budget is that of all gear: 4,600, 1,600 and 520 triangles. The garden on its shoulders grows through whatever lies there, so arm pieces begin below it.
 
 ## Add a mesh from Blender
 
