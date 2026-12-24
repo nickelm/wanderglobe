@@ -362,7 +362,7 @@ function paintOf(s: Stand): HeadPaint {
   return ([x, y, z], n, share, fur) => {
     const lx = Math.abs(x);
     const side = Math.sign(x) || 1;
-    let { tone, g, b, height } = fur;
+    let { tone, b, height } = fur;
     const rag = 0.03 * (noise(x * 30, y * 30, z * 12, 79) - 0.5);
     const face = smooth(hz - 0.03, hz + 0.06, z) * smooth(hy - 0.22, hy - 0.16, y);
     // Short and smooth toward the nose.
@@ -375,7 +375,7 @@ function paintOf(s: Stand): HeadPaint {
     const bridge = snout * smooth(0.034, 0.016, lx + rag) * smooth(0.25, 0.7, n[1]);
     tone -= 0.06 * bridge + 0.13 * dark;
     // Light hairs through the dark, so that it is fur and no cap.
-    g = Math.max(0.72 * pale, 0.2 * dark * smooth(0.45, 0.6, fur.tone));
+    let g = Math.max(0.72 * pale, 0.2 * dark * smooth(0.45, 0.6, fur.tone));
     tone += 0.02 * pale;
     // A spot over each eye.
     const spot =

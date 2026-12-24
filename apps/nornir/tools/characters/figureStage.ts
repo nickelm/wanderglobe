@@ -99,7 +99,7 @@ async function readDrafted(path: string): Promise<ArrayBuffer> {
 }
 
 /** Decodes the pictures with sharp, in the worker's place. */
-const drawnReader: Reader = {
+export const drawnReader: Reader = {
   read: process.env.DRAFT === '1' ? readDrafted : plainReader.read,
   decode: (file, size) =>
     sharp(Buffer.from(file)).resize(size, size).ensureAlpha().raw().toBuffer(),
@@ -133,7 +133,7 @@ export interface Cast {
   look?: Partial<Appearance>;
   /** The shape it is in. */
   shape?: FigureShape;
-  /** A foe of this kind, in its kind's looks and gear and, with `true`, in its own shape. */
+  /** A foe of this kind, in its kind's looks and gear and, with `true`, in `shape` or its own. */
   foe?: { kind: FoeKindId; shaped?: boolean };
   /** The people's plain member in these starting clothes instead. */
   start?: { set: string; arms: string; dyes?: Partial<StartingDyes> };
@@ -156,7 +156,7 @@ export function cast(
     const outfit = rolls.fork('outfit');
     const gear = foeOutfit(kind, people, outfit, SEED, assets.catalog, names, shape);
     const equipment = setDrawn(gear, c.drawn ?? false);
-    return { appearance, equipment, shape: c.foe.shaped ? shape : null };
+    return { appearance, equipment, shape: c.foe.shaped ? (c.shape ?? shape) : null };
   }
   const drawn = randomAppearance(rng(SEED, `figure/${key}`), people, {
     ...assets.available,

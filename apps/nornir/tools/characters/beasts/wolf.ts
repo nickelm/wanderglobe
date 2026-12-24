@@ -160,8 +160,8 @@ function leaf(
     [0, 0.82],
     [0.2, 1],
     [0.45, 0.83],
-    [0.72, 0.48],
-    [1, 0.13],
+    [0.72, 0.5],
+    [0.96, 0.22],
   ].map(([t, w]) => [t * high, w * wide] as const);
   const limbs = parts
     .slice(1)
@@ -233,7 +233,7 @@ export function wolfForms(s: Stand): Form[] {
         ),
       );
     add('lid', lid(0.0165, 0.0062), 0.01);
-    add('lid', lid(-0.0145, 0.0045), 0.01);
+    add('lid', lid(-0.0148, 0.0058), 0.01);
   }
   // ---- Ears: tall leaves that stand up, turned a little out ----
   for (const x of [1, -1]) {

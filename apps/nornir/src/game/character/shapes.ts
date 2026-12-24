@@ -11,7 +11,7 @@
  * bearer (`inShape`, `capsuleInShape`, `eyesInShape`), and the proportions between them stay the
  * beast's. What it holds stays as large as it was in the bearer's own hands.
  *
- * Only the bear is here (D-1028); a wolf, a boar and a stag are proposed.
+ * The bear and the wolf are here (D-1028); a boar and a stag are proposed.
  */
 import { bodyCapsule, defaultAppearance } from './appearance';
 import type { Appearance } from './appearance';
@@ -171,15 +171,15 @@ export const SHAPES: readonly Shape[] = [
     },
     // It leans into its way, its head low before its shoulders, and looks up from there.
     posture: {
-      spine: [0.12, 0, 0],
+      spine: [0.1, 0, 0],
       neck: [0.24, 0, 0],
       head: [-0.32, 0, 0],
       upperArm: [-0.08, 0, 0.08],
     },
     capsule: { radius: 0.42, height: 2.3 },
-    held: { size: 1.15, hand: 1.5, trunk: 1.4 },
-    // Nothing of it is in the way of a haft: it plays everyone's clips.
-    clips: {},
+    held: { size: 1.05, hand: 1.55, trunk: 1.4 },
+    // Its haunches, not its belly, are in the way of a long haft, and the troll's clips go round them.
+    clips: { twoHanded: 'troll', staff: 'troll', bow: 'troll' },
     parts: [
       { id: 'wolf.body', name: 'Body', dye: 'fur' },
       { id: 'wolf.head', name: 'Head', dye: 'fur' },
