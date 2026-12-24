@@ -10,7 +10,7 @@ The terrain draws the world's water as paint: its fragments shade the sea, the l
 | Headless renders | `WATER_SURFACE=1` with `tools/render.preview.ts`; `WATER_TIDE=-1` to `1` sets the tide as a share of half its range, in place of the time's own               |
 | Another program  | `attachWaterSurface(view)` from `@nickelm/wanderglobe/render`, `update(eye)` in `WorldScene.beforeDraw` before each frame, and `dispose()` before the scene's |
 
-Without the switch no object is made, no tile is built and no draw is added.
+Without the switch no object is made, no tile is built and no draw is added: the crater lake of seed 1983 renders to the same bytes as before the layer existed.
 
 ## How a sheet is made
 
@@ -46,14 +46,14 @@ The tide is one number for the frame, `tidePhase` at the camera, times half the 
 
 Measured in the headless renders of seed 1983 on a machine without a GPU, four cores shared with other work, so a desktop's times should be a good deal lower:
 
-| What                                                  | Cost                                                                                                        |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Reading a tile's ground                               | 140 to 160 ms on average over the tiles built (1.1 to 1.4 s when every cell was read), 4 ms of it per frame |
-| The water's cells and the mesh, in one frame          | 15 to 23 ms and 9 to 14 ms per tile                                                                         |
-| Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                    |
-| The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles: water less than 8 m deep all round                                             |
-| Vertex data                                           | 84 bytes a vertex: 1.4 MB for a tile full of shallow water, the most                                        |
-| Kept                                                  | 160 tiles, the longest unused dropped first                                                                 |
+| What                                                  | Cost                                                                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Reading a tile's ground                               | 90 to 160 ms on average over the tiles built (1.1 to 1.4 s when every cell was read), 4 ms of it per frame |
+| The water's cells and the mesh, in one frame          | 15 to 23 ms and 9 to 14 ms per tile                                                                        |
+| Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                   |
+| The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles: water less than 8 m deep all round                                            |
+| Vertex data                                           | 84 bytes a vertex: 1.4 MB for a tile full of shallow water, the most                                       |
+| Kept                                                  | 160 tiles, the longest unused dropped first                                                                |
 
 At 4 ms a frame a new view on such a machine takes minutes to fill, nearest tiles first; until then the painted water shows. The cost on a GPU is not measured. The fragment shader reads the brush texture 34 times.
 
