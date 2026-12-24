@@ -150,14 +150,20 @@
   type GlobalWorld
   type GraphWorld
   type LandformSite
+  NO_WATER
   type OpenWorldOptions
   type OpenedWorld
   type OrganicSwitches
+  type PackedWater
   type PlanetParams
   RiverIndex
   type SettleInput
   type StoredWorld
   type Summit
+  type WaterCells
+  type WaterDataInput
+  WaterIndex
+  WaterKind
   type World
   type WorldReport
   WorldStore
@@ -165,11 +171,23 @@
   WorldgenClient
   buildCancelled
   buildWorld
+  cellDirection
+  cellIndex
   endAlignmentWorkers
   findLandformSites
+  makeWaterCells
   nameArches
   namedSummit
   openWorld
+  packWaterCells
+  packWaterFloats
+  sedimentOf
+  tideLevel
+  tidePhase
+  tideShare
+  turbidityOf
+  waterCells
+  waterDataInput
   worldKey
   worldSwitches
   zoneSettlements

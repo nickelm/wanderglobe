@@ -18,6 +18,7 @@ const cells = waterCells(key, 128, input); // any TileKey, n × n cells
 const packed = packWaterCells(cells); // { width, border, base, a, b }
 ```
 
+- A program outside the engine imports these from `@nickelm/wanderglobe/world`. `OpenedWorld.riverIndex` is the index.
 - `index` is the world's `WaterIndex`. Without a water plan (`?water=0`) there is no data.
 - `ground(d)` is the height of the ground as it is drawn, with the edits and the channels' sections in it: the one height function, never the tile's height alone. A cell is wet only where its water stands over this ground, so water never floats over a bar and is never buried.
 - `lake(d)` is the lake level the tiles carry (`TileData.lake`), far below the ground where there is none.
