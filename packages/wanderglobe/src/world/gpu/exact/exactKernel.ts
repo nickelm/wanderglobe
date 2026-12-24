@@ -1,0 +1,72 @@
+/**
+ * Exact kernels (D-1010): a kernel whose every f32 operation gives the same bits on every GPU,
+ * for the stages the rivers are made from. The kernel's WGSL is rewritten (`exactWgsl.ts`) to
+ * call the library's operations (`exactLib.ts`), in one of two modes:
+ *
+ * - `guarded`, the hardware's own + − × kept apart from each other, wherever the probe
+ *   (`exactProbe.ts`) finds that they round as the library assumes;
+ * - `integer`, the same operations in u32 arithmetic, slower and fixed by the language.
+ *
+ * `await prepareExact(gpu)` probes a device once; `exactKernel(gpu, code)` then stands for
+ * `gpu.kernel(code)`, dispatched like any other: the context binds the library's zero itself.
+ */
+import type { GpuContext } from '../gpuContext';
+import { exactLibrary } from './exactLib';
+import type { ExactMode } from './exactLib';
+import { probeExact } from './exactProbe';
+import { exactWgsl } from './exactWgsl';
+
+interface ExactState {
+  mode: ExactMode;
+  zero: GPUBuffer;
+  kernels: Map<string, GPUComputePipeline>;
+}
+
+const states = new WeakMap<GpuContext, Promise<ExactState>>();
+const ready = new WeakMap<GpuContext, ExactState>();
+
+/** Probes a device, once; every stage with exact kernels awaits it. Resolves to the mode. */
+export async function prepareExact(gpu: GpuContext, force?: ExactMode): Promise<ExactMode> {
+  let p = force ? undefined : states.get(gpu);
+  if (!p) {
+    p = (async () => {
+      const mode = force ?? ((await probeExact(gpu)) ? 'guarded' : 'integer');
+      if (mode === 'integer')
+        console.warn('Exact kernels: this GPU rounds its own way; in integers');
+      const state: ExactState = {
+        mode,
+        zero: gpu.uniformFrom(new Uint32Array(4), 'exact.zero'),
+        kernels: new Map(),
+      };
+      ready.set(gpu, state);
+      return state;
+    })();
+    states.set(gpu, p);
+  }
+  return (await p).mode;
+}
+
+/** The WGSL of an exact kernel in a mode, and where its zero is bound. */
+export function exactSource(
+  code: string,
+  mode: ExactMode,
+  entry = 'main',
+): { code: string; zeroBinding: number } {
+  const k = exactWgsl(code, { entry });
+  return { code: exactLibrary(k.uses, mode) + '\n' + k.code, zeroBinding: k.zeroBinding };
+}
+
+/** Compiles (once per source) the exact form of a kernel; `prepareExact` must have resolved. */
+export function exactKernel(gpu: GpuContext, code: string, entry = 'main'): GPUComputePipeline {
+  const state = ready.get(gpu);
+  if (!state) throw new Error('prepareExact comes before the first exact kernel');
+  const key = `${entry}\n${code}`;
+  let p = state.kernels.get(key);
+  if (!p) {
+    const source = exactSource(code, state.mode, entry);
+    p = gpu.kernel(source.code, entry);
+    gpu.bindAlways(p, source.zeroBinding, state.zero);
+    state.kernels.set(key, p);
+  }
+  return p;
+}

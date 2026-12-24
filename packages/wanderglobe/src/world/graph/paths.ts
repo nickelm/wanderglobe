@@ -33,6 +33,7 @@
  * The destinations that do not exist yet — springs, shrines, farmsteads, dens,
  * landmark trees and views — are phase 3's, as director controls (D-581).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { CubeGrid } from '../../core/cubeGrid';
 import { Biome } from '../biomes';
@@ -89,7 +90,7 @@ function dryLink(
   sample: number,
 ): boolean {
   const v = DRY_SAMPLE;
-  const len = Math.hypot(bx - ax, by - ay, bz - az) * radius;
+  const len = exact.hypot(bx - ax, by - ay, bz - az) * radius;
   const steps = Math.max(1, Math.ceil(len / sample));
   let own = -2;
   let last = -1;
@@ -179,7 +180,7 @@ export function buildPaths(
   const laneChord = chord(PATH_TUNING.laneSkip, radius);
   /** Whether any road or track point lies within `laneSkip` of the a-b line. */
   const served = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
-    const len = Math.hypot(bx - ax, by - ay, bz - az) * radius;
+    const len = exact.hypot(bx - ax, by - ay, bz - az) * radius;
     const steps = Math.max(1, Math.ceil(len / 200));
     for (let k = 0; k <= steps; k++) {
       const t = k / steps;

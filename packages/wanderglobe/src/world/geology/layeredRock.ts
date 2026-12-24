@@ -46,6 +46,7 @@
  * `faultBlend` m, so a fault is a short ramp rather than a step of the grid. The CPU twin
  * (`LayeredRock`) computes the same remap for tests and tools.
  */
+import * as exact from '../../core/exact';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { Vec3d } from '../../core/vec3d';
@@ -106,7 +107,7 @@ export function bedSlopeAt(
     const ph =
       kw * R * ((d.x - table[o]!) * ax + (d.y - table[o + 1]!) * ay + (d.z - table[o + 2]!) * az) +
       table[o + 11]!;
-    g += amp * kw * Math.cos(ph) * (t.x * ax + t.y * ay + t.z * az);
+    g += amp * kw * exact.cos(ph) * (t.x * ax + t.y * ay + t.z * az);
   }
   return g;
 }
@@ -330,7 +331,7 @@ export function columnLowering(
     const k = Math.floor(x);
     const u = 1 - (x - k);
     const p = T.bedPower[0] + (T.bedPower[1] - T.bedPower[0]) * bedHash(k + 977 * q);
-    lowerBed = bedK * b * (u - Math.pow(u, p));
+    lowerBed = bedK * b * (u - exact.pow(u, p));
   }
   // Contacts, at the depth the beds left.
   const z1 = z + lowerBed;
@@ -341,7 +342,7 @@ export function columnLowering(
     const shape = table[w + 4]!;
     const rise =
       shape > 0
-        ? 1 - Math.pow(1 - v, shape)
+        ? 1 - exact.pow(1 - v, shape)
         : Math.max(0, Math.min(v / -shape, (1 - v) / (1 + shape)));
     lower += kContact * amp * rise * riserResolved(table[w + 5]!, spacing);
   }
@@ -392,7 +393,7 @@ export class LayeredRock {
   /** The bound on domain `k`'s bed plane's slope (m per m): the dip and the folds' steepest. */
   gradient(k: number): number {
     const r = this.rocks.record;
-    const dip = Math.hypot(r.domainDip[3 * k]!, r.domainDip[3 * k + 1]!, r.domainDip[3 * k + 2]!);
+    const dip = exact.hypot(r.domainDip[3 * k]!, r.domainDip[3 * k + 1]!, r.domainDip[3 * k + 2]!);
     const amp = r.domainFoldAmp[k]!;
     return dip + (amp > 0 ? (amp * 2 * Math.PI) / Math.max(1, r.domainFoldWave[k]!) : 0);
   }

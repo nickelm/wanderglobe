@@ -24,6 +24,7 @@
  * 150 m/s meets a new gust about every two seconds. `gustStrength` is the
  * root-mean-square speed of the gusts in m/s.
  */
+import * as exact from '../../core/exact';
 import type { WorldTime, Meters } from '../../core/units';
 import type { Vec3d } from '../../core/vec3d';
 import type { WeatherReport, WeatherView, Wind } from './frame';
@@ -57,7 +58,7 @@ export function surfaceWindFactor(aboveGround: Meters, z0: Meters = OPEN_ROUGHNE
   if (aboveGround >= SHELTER_HEIGHT) return 1;
   const z = Math.max(1e-5, z0);
   const h = Math.max(aboveGround, SURFACE_FLOOR, 3 * z);
-  return Math.min(1, Math.max(0, Math.log(h / z) / Math.log(SHELTER_HEIGHT / z)));
+  return Math.min(1, Math.max(0, exact.log(h / z) / exact.log(SHELTER_HEIGHT / z)));
 }
 
 /** RMS gust speed (m/s) in a full thunderstorm, in cloud, and per m/s of wind near the ground. */
@@ -133,7 +134,7 @@ export function gustStrength(
     Math.min(1, Math.max(0, (12_000 - altitude) / 2000)) *
     (0.5 + 0.5 * Math.min(1, Math.max(0, aboveGround / (2 * SHELTER_HEIGHT))));
   const surface = Math.min(1, Math.max(0, 1 - aboveGround / GUST_SURFACE_LAYER));
-  return Math.hypot(GUST_STORM * storm, GUST_CLOUD * inCloud, GUST_PER_WIND * windSpeed * surface);
+  return exact.hypot(GUST_STORM * storm, GUST_CLOUD * inCloud, GUST_PER_WIND * windSpeed * surface);
 }
 
 const windScratch: Wind = { east: 0, north: 0 };
@@ -165,7 +166,7 @@ export function airVelocity(
   const uz = pos.z / r;
   const altitude = r - radius;
   const wind = view.wind(pos, altitude, t, windScratch);
-  let speed = Math.hypot(wind.east, wind.north);
+  let speed = exact.hypot(wind.east, wind.north);
   if (profile === 'surface') {
     const k = surfaceWindFactor(aboveGround, roughness);
     wind.east *= k;
@@ -181,7 +182,7 @@ export function airVelocity(
   // East = ŷ × up, north = up × east, as on the weather grid; east is +X at the poles.
   let ex = uz;
   let ez = -ux;
-  const el = Math.hypot(ex, ez);
+  const el = exact.hypot(ex, ez);
   if (el < 1e-9) {
     ex = 1;
     ez = 0;

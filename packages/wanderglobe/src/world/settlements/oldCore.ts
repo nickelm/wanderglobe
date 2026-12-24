@@ -18,6 +18,7 @@
  *
  * Pure in its inputs and the stream it is given.
  */
+import * as exact from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { clipHalfPlane, polyCentroid, segDist, SpatialHash } from './geom';
 import type { Poly } from './geom';
@@ -85,7 +86,7 @@ function boundaryPolygon(extent: (a: number) => number): Poly {
   for (let k = 0; k < BOUNDARY_SIDES; k++) {
     const a = (k / BOUNDARY_SIDES) * 2 * Math.PI;
     const r = extent(a);
-    p.push(r * Math.cos(a), r * Math.sin(a));
+    p.push(r * exact.cos(a), r * exact.sin(a));
   }
   return p;
 }
@@ -106,7 +107,7 @@ export function voronoi(
     let flags = new Array<number>(poly.length / 2).fill(0);
     const near: [number, number][] = [];
     hash.near(x!, y!, reach, (j) => {
-      if (j !== i) near.push([Math.hypot(seeds[j]![0]! - x!, seeds[j]![1]! - y!), j]);
+      if (j !== i) near.push([exact.hypot(seeds[j]![0]! - x!, seeds[j]![1]! - y!), j]);
     });
     near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [d, j] of near) {
@@ -114,7 +115,7 @@ export function voronoi(
       // No seed farther than twice the cell's farthest corner can cut it.
       let far = 0;
       for (let k = 0; k < poly.length; k += 2)
-        far = Math.max(far, Math.hypot(poly[k]! - x!, poly[k + 1]! - y!));
+        far = Math.max(far, exact.hypot(poly[k]! - x!, poly[k + 1]! - y!));
       if (d > 2 * far) break;
       const [qx, qy] = seeds[j]!;
       const r = clipHalfPlane(
@@ -151,13 +152,13 @@ const vkey = (x: number, y: number) => `${Math.round(x * 2)},${Math.round(y * 2)
 export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   const boundary = boundaryPolygon((a) => o.extent(a) * 0.98);
   const inside = (x: number, y: number) => {
-    const a = Math.atan2(y, x);
-    return Math.hypot(x, y) < o.extent(a) * 0.96;
+    const a = exact.atan2(y, x);
+    return exact.hypot(x, y) < o.extent(a) * 0.96;
   };
   const rMax = Math.max(...Array.from({ length: 24 }, (_, k) => o.extent((k / 24) * 2 * Math.PI)));
   const spacingAt = (x: number, y: number) => {
-    const d = Math.hypot(x, y);
-    const edge = Math.max(1, o.extent(Math.atan2(y, x)));
+    const d = exact.hypot(x, y);
+    const edge = Math.max(1, o.extent(exact.atan2(y, x)));
     const t = Math.min(1, Math.max(0, (d - o.ringRadius) / Math.max(1, edge - o.ringRadius)));
     return o.spacing[0] + (o.spacing[1] - o.spacing[0]) * t;
   };
@@ -166,7 +167,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   const side: number[] = [];
   const hash = new SpatialHash<number>(Math.max(20, o.spacing[1]));
   const free = (x: number, y: number, min: number) =>
-    !hash.near(x, y, min, (j) => Math.hypot(seeds[j]![0]! - x, seeds[j]![1]! - y) < min);
+    !hash.near(x, y, min, (j) => exact.hypot(seeds[j]![0]! - x, seeds[j]![1]! - y) < min);
   const add = (x: number, y: number, line = -1, s = 0) => {
     hash.add(x, y, seeds.length);
     seeds.push([x, y]);
@@ -181,8 +182,8 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   for (let k = 0; k < around; k++) {
     const a = a0 + ((k + (r.nextFloat() - 0.5) * 0.3) / around) * 2 * Math.PI;
     const d = 2 * o.square * (1 + (r.nextFloat() - 0.5) * 0.2);
-    const x = sx + d * Math.cos(a);
-    const y = sy + d * Math.sin(a);
+    const x = sx + d * exact.cos(a);
+    const y = sy + d * exact.sin(a);
     // None across a road from the square: the road's rows stand there.
     if (o.roads.some((l) => crosses(sx, sy, x, y, l))) continue;
     if (inside(x, y)) add(x, y);
@@ -193,7 +194,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
     for (let i = 0; i + 3 < line.length; i += 2) {
       const ax = line[i]!;
       const ay = line[i + 1]!;
-      const L = Math.hypot(line[i + 2]! - ax, line[i + 3]! - ay);
+      const L = exact.hypot(line[i + 2]! - ax, line[i + 3]! - ay);
       if (L < 1e-6) continue;
       const ux = (line[i + 2]! - ax) / L;
       const uy = (line[i + 3]! - ay) / L;
@@ -202,7 +203,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
         const x = ax + ux * t;
         const y = ay + uy * t;
         const s = spacingAt(x, y);
-        if (Math.hypot(x - sx, y - sy) > 2.5 * o.square && inside(x, y)) {
+        if (exact.hypot(x - sx, y - sy) > 2.5 * o.square && inside(x, y)) {
           const off = s * 0.5;
           for (const sd of [1, -1]) {
             const px = x - uy * off * sd;
@@ -221,8 +222,8 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   for (let k = 0; k < tries; k++) {
     const a = r.nextFloat() * 2 * Math.PI;
     const d = rMax * Math.sqrt(r.nextFloat());
-    const x = d * Math.cos(a);
-    const y = d * Math.sin(a);
+    const x = d * exact.cos(a);
+    const y = d * exact.sin(a);
     if (!inside(x, y)) continue;
     if (free(x, y, spacingAt(x, y) * 0.85)) add(x, y);
   }
@@ -245,7 +246,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
         ? WardState.Square
         : o.water(x, y)
           ? WardState.Water
-          : Math.hypot(x, y) < o.ringRadius
+          : exact.hypot(x, y) < o.ringRadius
             ? WardState.Core
             : WardState.Field;
     return { x, y, polygon: c.polygon, across: c.across, state, road: road[i]!, side: side[i]! };
@@ -264,7 +265,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
         w.polygon[kk * 2]!,
         w.polygon[kk * 2 + 1]!,
       ];
-      if (Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) < 0.5) continue;
+      if (exact.hypot(pts[2] - pts[0], pts[3] - pts[1]) < 0.5) continue;
       edges.push({ a: i, b: j, points: pts, radial: false });
     }
   });
@@ -304,7 +305,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   };
   const cost = (ei: number) => {
     const e = edges[ei]!;
-    const L = Math.hypot(e.points[2] - e.points[0], e.points[3] - e.points[1]);
+    const L = exact.hypot(e.points[2] - e.points[0], e.points[3] - e.points[1]);
     const grade =
       Math.abs(o.height(e.points[2], e.points[3]) - o.height(e.points[0], e.points[1])) /
       Math.max(1, L);
@@ -342,14 +343,14 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   }
   for (const a of o.bearings) {
     const d = o.extent(a) * 0.95;
-    gates.push([d * Math.cos(a), d * Math.sin(a)]);
+    gates.push([d * exact.cos(a), d * exact.sin(a)]);
   }
   const radials: number[][] = [];
   for (const [gx, gy] of gates) {
     let target = -1;
     let td = Infinity;
     nodes.forEach(([x, y], v) => {
-      const d = Math.hypot(x - gx, y - gy);
+      const d = exact.hypot(x - gx, y - gy);
       if (d < td && adj[v]!.length > 0) {
         td = d;
         target = v;
@@ -411,10 +412,10 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   for (const w of wards) {
     if (w.state !== WardState.Field) continue;
     if (o.slope(w.x, w.y) > 0.3) continue;
-    const edge = Math.max(1, o.extent(Math.atan2(w.y, w.x)));
+    const edge = Math.max(1, o.extent(exact.atan2(w.y, w.x)));
     const t = Math.min(
       1,
-      Math.max(0, (Math.hypot(w.x, w.y) - o.ringRadius) / Math.max(1, edge - o.ringRadius)),
+      Math.max(0, (exact.hypot(w.x, w.y) - o.ringRadius) / Math.max(1, edge - o.ringRadius)),
     );
     const keep = o.suburbs[0] + (o.suburbs[1] - o.suburbs[0]) * t;
     const u = r.nextFloat();
@@ -425,7 +426,7 @@ export function organicCore(o: CoreOptions, r: Rng): OrganicCore {
   if (o.ringRadius <= 0) {
     wards.forEach((w, i) => {
       if (w.state !== WardState.Field && w.state !== WardState.Suburb) return;
-      const inner = Math.hypot(w.x - sx, w.y - sy) < 0.55 * o.extent(Math.atan2(w.y, w.x));
+      const inner = exact.hypot(w.x - sx, w.y - sy) < 0.55 * o.extent(exact.atan2(w.y, w.x));
       if ((inner || wards[0]!.across.includes(i)) && o.slope(w.x, w.y) < 0.3)
         w.state = WardState.Core;
     });
@@ -446,7 +447,7 @@ export function wardAt(core: OrganicCore, x: number, y: number): number {
   let best = 0;
   let bd = Infinity;
   core.wards.forEach((w, i) => {
-    const d = (w.x - x) ** 2 + (w.y - y) ** 2;
+    const d = exact.pow(w.x - x, 2) + exact.pow(w.y - y, 2);
     if (d < bd) {
       bd = d;
       best = i;

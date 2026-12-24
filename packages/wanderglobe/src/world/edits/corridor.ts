@@ -23,6 +23,7 @@
  * L² / 8R below the sphere, so segments are split to CORRIDOR_MAX_SEGMENT
  * (500 m: 6 cm on the 500 km planet).
  */
+import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 import type { RoadOrganic } from './organic';
 
@@ -183,7 +184,7 @@ export function segmentNearest(
   const len2 = bx * bx + by * by + bz * bz;
   const raw = len2 > 1e-30 ? (px * bx + py * by + pz * bz) / len2 : 0;
   const t = Math.min(1, Math.max(0, raw));
-  const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
+  const d = exact.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
   let z = seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t;
   // Beyond an end, along the segment's line (m), at the end's grade.
   const len = Math.sqrt(len2) * radius;

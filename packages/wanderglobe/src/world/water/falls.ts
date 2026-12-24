@@ -8,6 +8,7 @@
  * - at a fault, where the bed's rock changes with its domain;
  * - where a small valley hangs over a glacial trough or a deeper river.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RockSample } from '../geology/rockAt';
 import { RockFunction } from '../geology/rockAt';
@@ -167,7 +168,7 @@ export function rockFalls(
         const fell = w - levelAt(L, s + run) - t.grade * run;
         const most = t.drop[1];
         const want = fell * (0.2 + 0.7 * h2 * h2) * smoothstep(1.2, 3, ratio + 0.6);
-        const drop = want > 0 ? most * (1 - Math.exp(-want / most)) : 0;
+        const drop = want > 0 ? most * (1 - exact.exp(-want / most)) : 0;
         if (drop >= t.drop[0] && fell / run >= t.slope && q > 1)
           found.push({
             s,

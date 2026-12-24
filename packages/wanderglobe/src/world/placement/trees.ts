@@ -14,6 +14,7 @@
  *   acacia by climate, more of them toward the forest edge, gathered in groves.
  * - Hedgerows along the fields' boundaries, woods along rivers, and lone landmarks.
  */
+import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, projectToCubeFace } from '../../core/coords';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
@@ -303,8 +304,8 @@ export function* treePlanter(
   };
   const crestStep = CREST_REACH / sampleM;
   const RING = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [
-    Math.cos((k * Math.PI) / 4) * crestStep,
-    Math.sin((k * Math.PI) / 4) * crestStep,
+    exact.cos((k * Math.PI) / 4) * crestStep,
+    exact.sin((k * Math.PI) / 4) * crestStep,
   ]);
   /** Crest height at sample (sx, sy): its ground over the mean of a ring CREST_REACH m out. */
   const crestAt = (sx: number, sy: number) => {
@@ -359,7 +360,7 @@ export function* treePlanter(
       coverDir.y * R,
       coverDir.z * R,
       f,
-      Math.hypot(gx, gy),
+      exact.hypot(gx, gy),
       cSeed,
     );
   };
@@ -382,7 +383,7 @@ export function* treePlanter(
       return d <= 0.25 ? 0.25 - d : 0;
     };
     return (
-      Math.hypot(gapOf((t.x * TILE_TEXELS + sx) / step), gapOf((t.y * TILE_TEXELS + sy) / step)) *
+      exact.hypot(gapOf((t.x * TILE_TEXELS + sx) / step), gapOf((t.y * TILE_TEXELS + sy) / step)) *
       sampleM
     );
   };
@@ -625,8 +626,8 @@ export function* treePlanter(
         const hm = cellHash(gx, gy, t.face + 8 * m, groveSeed);
         const turn = 2 * Math.PI * hashBits(hm, 0);
         const dist = (GROVE.near[0] + (GROVE.near[1] - GROVE.near[0]) * hashBits(hm, 10)) / sampleM;
-        const mx = sx + Math.cos(turn) * dist;
-        const my = sy + Math.sin(turn) * dist;
+        const mx = sx + exact.cos(turn) * dist;
+        const my = sy + exact.sin(turn) * dist;
         if (mx < x0 || my < y0 || mx >= x0 + span || my >= y0 + span) continue;
         // A member keeps the crown lattice's clearance too, on the host's near-forest gate.
         if (f > CANOPY_THRESHOLD - 0.25 && crownGap(mx, my) < CROWN_CLEARANCE) continue;
@@ -715,7 +716,7 @@ export function* treePlanter(
           (t.y * TILE_TEXELS + sy) / size,
           d,
         );
-        const slope = Math.hypot(hx - h, hy - h) / (step1 * sampleM);
+        const slope = exact.hypot(hx - h, hy - h) / (step1 * sampleM);
         if (slope > 0.12) continue;
         if (earthElevation(h, climate[3]!, reliefScale) > 1500) continue;
         const share =

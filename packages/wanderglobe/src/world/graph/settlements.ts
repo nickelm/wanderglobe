@@ -35,6 +35,7 @@
  * forks "markets", "villages", "hamlets" and "rank" of rng(seed, "settlements")
  * only.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
@@ -165,7 +166,7 @@ function sampleOrder(weights: ArrayLike<number>, draw: () => number): number[] {
     const u = draw();
     const w = weights[i]!;
     if (w < 0.02) continue;
-    keyed.push({ i, key: Math.log(Math.max(u, 1e-300)) / w });
+    keyed.push({ i, key: exact.log(Math.max(u, 1e-300)) / w });
   }
   keyed.sort((a, b) => b.key - a.key || a.i - b.i);
   return keyed.map((k) => k.i);
@@ -175,7 +176,7 @@ function sampleOrder(weights: ArrayLike<number>, draw: () => number): number[] {
 function normal(draw: () => number): number {
   const u1 = Math.max(draw(), 1e-12);
   const u2 = draw();
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  return Math.sqrt(-2 * exact.log(u1)) * exact.cos(2 * Math.PI * u2);
 }
 
 /** Order of `keys`, largest first (ties by index). */
@@ -245,7 +246,7 @@ export function placeSettlements(
 
   // ---- Populations of towns and cities: rank-size. ----
   const rr = base.fork('rank');
-  const rankKey = (c: number) => (hab[c]! + 0.05) * Math.exp(0.8 * normal(() => rr.nextFloat()));
+  const rankKey = (c: number) => (hab[c]! + 0.05) * exact.exp(0.8 * normal(() => rr.nextFloat()));
   const marketPopulation = new Array<number>(markets.length);
   {
     const order = rankOrder(markets.map(rankKey));
@@ -255,11 +256,11 @@ export function placeSettlements(
       n > cityTarget + 1
         ? Math.min(
             1.4,
-            Math.max(0.6, Math.log(CITY_MIN_POPULATION / LAST_TOWN) / Math.log(n / head)),
+            Math.max(0.6, exact.log(CITY_MIN_POPULATION / LAST_TOWN) / exact.log(n / head)),
           )
         : 1;
     order.forEach((i, k) => {
-      const raw = CITY_MIN_POPULATION * (head / (k + 1)) ** a;
+      const raw = CITY_MIN_POPULATION * exact.pow(head / (k + 1), a);
       marketPopulation[i] =
         k < cityTarget
           ? Math.max(CITY_MIN_POPULATION, Math.round(raw / 100) * 100)
@@ -359,7 +360,7 @@ export function placeSettlements(
     const order = rankOrder(keys);
     const pop = new Array<number>(count);
     order.forEach((i, k) => {
-      const raw = hi * (lo / hi) ** (count > 1 ? k / (count - 1) : 0);
+      const raw = hi * exact.pow(lo / hi, count > 1 ? k / (count - 1) : 0);
       pop[i] = Math.min(max, Math.max(min, Math.round(raw / step) * step));
     });
     return pop;

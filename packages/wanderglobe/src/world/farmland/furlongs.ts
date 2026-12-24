@@ -21,6 +21,7 @@
  * (render/world/terrain/furlongTable.ts); `furlongHeight` is the one formula both evaluate, in
  * the cell's local tangent frame from its site (`localOf`).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { cellHash, FIELD_CELL, hashBits, SEED_FIELD, voronoi } from '../canopy';
 import { Biome } from '../biomes';
@@ -176,7 +177,7 @@ const smooth = (e0: number, e1: number, x: number) => {
 /** The reverse S's lateral offset (m) at `u` m along the strip: odd, ±swing at ±swingLength. */
 export function swingOffset(swing: number, u: number): number {
   const t = u / FURLONG.swingLength;
-  return swing * t * Math.exp(0.5 * (1 - t * t));
+  return swing * t * exact.exp(0.5 * (1 - t * t));
 }
 
 /** The headland bank's profile 0..1 at `e` m from where the strips end. */
@@ -206,7 +207,7 @@ export function lineDistance(points: Float64Array, x: number, y: number): number
     const t = Math.min(1, Math.max(0, ((x - ax) * vx + (y - ay) * vy) / l2));
     const px = x - ax - t * vx;
     const py = y - ay - t * vy;
-    const d = Math.hypot(px, py);
+    const d = exact.hypot(px, py);
     if (d < best) {
       best = d;
       sign = vx * (y - ay) - vy * (x - ax) >= 0 ? 1 : -1;
@@ -227,7 +228,7 @@ function lineDirection(points: Float64Array, x: number, y: number): [number, num
     const vy = points[k * 2 + 3]! - ay;
     const l2 = Math.max(vx * vx + vy * vy, 1e-9);
     const t = Math.min(1, Math.max(0, ((x - ax) * vx + (y - ay) * vy) / l2));
-    const d = Math.hypot(x - ax - t * vx, y - ay - t * vy);
+    const d = exact.hypot(x - ax - t * vx, y - ay - t * vy);
     if (d < best) {
       best = d;
       const l = Math.sqrt(l2);
@@ -266,16 +267,16 @@ export function furlongHeight(
   const angle = odd ? rec.angleB : 0;
   const spacing = odd ? rec.spacingB : rec.spacing;
   const phase = odd ? rec.phaseB : rec.phase;
-  const ax = Math.cos(angle);
-  const ay = Math.sin(angle);
+  const ax = exact.cos(angle);
+  const ay = exact.sin(angle);
   // Along the strips: (−ay, ax).
   const u = -x * ay + y * ax;
   const v = x * ax + y * ay;
   const s = v - swingOffset(rec.swing, u) + phase;
-  const ridge = 0.5 * rec.height * Math.cos((2 * Math.PI * s) / spacing);
+  const ridge = 0.5 * rec.height * exact.cos((2 * Math.PI * s) / spacing);
   // The town kept clear.
   const [tx, ty, tr] = rec.town;
-  const town = tr > 0 ? smooth(tr, tr + 20, Math.hypot(x - tx, y - ty)) : 1;
+  const town = tr > 0 ? smooth(tr, tr + 20, exact.hypot(x - tx, y - ty)) : 1;
   const head = smooth(FURLONG.headland[0], FURLONG.headland[1], edge);
   // Banks where the strips end: on the cell's boundary, and on each line.
   const end = (cx: number, cy: number) => smooth(0.35, 0.75, Math.abs(-ay * cx + ax * cy));
@@ -306,7 +307,7 @@ export function furlongLiftAt(
   const bz = s2.z - rec.site.z;
   let nx = bx * rec.e1.x + by * rec.e1.y + bz * rec.e1.z;
   let ny = bx * rec.e2.x + by * rec.e2.y + bz * rec.e2.z;
-  const l = Math.max(Math.hypot(nx, ny), 1e-9);
+  const l = Math.max(exact.hypot(nx, ny), 1e-9);
   nx /= l;
   ny /= l;
   return furlongHeight(rec, x, y, v.edge, nx, ny);
@@ -337,7 +338,7 @@ export function furlongRecord(
   const near = ctx.settlementsNear(up, FURLONG.reach + 10_000);
   for (const i of near) {
     const dot = up.x * sp[i * 3]! + up.y * sp[i * 3 + 1]! + up.z * sp[i * 3 + 2]!;
-    const dist = Math.acos(Math.min(1, dot)) * R;
+    const dist = exact.acos(Math.min(1, dot)) * R;
     if (dist < bestD) {
       bestD = dist;
       best = i;
@@ -377,15 +378,19 @@ export function furlongRecord(
   if (h0 <= 0.5 || h0 > 1500) return null;
   const gx = (he - hw) / 80;
   const gy = (hn - hs) / 80;
-  const slope = Math.hypot(gx, gy);
+  const slope = exact.hypot(gx, gy);
   if (slope > FURLONG.steepest) return null;
   const h = cellHash(cell[0], cell[1], cell[2], ctx.fieldSeed ^ SEED_FURLONG);
   const h2 = cellHash(cell[0], cell[1], cell[2], ctx.fieldSeed ^ SEED_FURLONG_B);
   const h3 = cellHash(cell[0], cell[1], cell[2], ctx.fieldSeed ^ SEED_FURLONG_C);
   // Along the strips: downslope where the ground falls, else the cell's hash.
   const downhill = slope >= FURLONG.downslope;
-  const heading = downhill ? Math.atan2(-gy, -gx) : 2 * Math.PI * hashBits(h, 0);
-  const e2 = east.clone().scale(Math.cos(heading)).addScaled(north, Math.sin(heading)).normalize();
+  const heading = downhill ? exact.atan2(-gy, -gx) : 2 * Math.PI * hashBits(h, 0);
+  const e2 = east
+    .clone()
+    .scale(exact.cos(heading))
+    .addScaled(north, exact.sin(heading))
+    .normalize();
   const e1 = e2.clone().cross(up).normalize();
   const lerp = (r: readonly [number, number], t: number) => r[0] + (r[1] - r[0]) * t;
   const spacing = lerp(FURLONG.spacing, hashBits(h, 10));
@@ -412,13 +417,13 @@ export function furlongRecord(
   for (const i of near) {
     const c = new Vec3d(sp[i * 3]!, sp[i * 3 + 1]!, sp[i * 3 + 2]!);
     const r = builtUpRadius(ctx.settlements.population[i]!) + FURLONG.townClear;
-    const dist = Math.acos(Math.min(1, c.dot(up))) * R;
+    const dist = exact.acos(Math.min(1, c.dot(up))) * R;
     if (dist > r + 400) continue;
     const [lx, ly] = localOf(rec, c, R);
     // The nearest such settlement wins (a record keeps one).
     if (
       rec.town[2] === 0 ||
-      Math.hypot(lx, ly) - r < Math.hypot(rec.town[0], rec.town[1]) - rec.town[2]
+      exact.hypot(lx, ly) - r < exact.hypot(rec.town[0], rec.town[1]) - rec.town[2]
     )
       rec.town = [lx, ly, r];
   }
@@ -484,7 +489,7 @@ function cellLines(
       const len = a.distanceTo(b) * R;
       // Skip segments far from the site.
       p.copy(a).add(b).normalize();
-      if (Math.acos(Math.min(1, p.dot(up))) * R > 400 + len / 2) {
+      if (exact.acos(Math.min(1, p.dot(up))) * R > 400 + len / 2) {
         flush();
         continue;
       }
@@ -521,7 +526,7 @@ function piece(run: number[], clearance: number): FurlongLine {
   const cum = [0];
   for (let k = 1; k < n; k++)
     cum.push(
-      cum[k - 1]! + Math.hypot(run[k * 2]! - run[k * 2 - 2]!, run[k * 2 + 1]! - run[k * 2 - 1]!),
+      cum[k - 1]! + exact.hypot(run[k * 2]! - run[k * 2 - 2]!, run[k * 2 + 1]! - run[k * 2 - 1]!),
     );
   const total = cum[n - 1]!;
   // Always `linePoints` points (evenly by length), so the GPU's table has one layout.
@@ -540,7 +545,7 @@ function piece(run: number[], clearance: number): FurlongLine {
   const extend = (i: number, j: number) => {
     const dx = pts[i * 2]! - pts[j * 2]!;
     const dy = pts[i * 2 + 1]! - pts[j * 2 + 1]!;
-    const l = Math.max(Math.hypot(dx, dy), 1e-9);
+    const l = Math.max(exact.hypot(dx, dy), 1e-9);
     pts[i * 2] = pts[i * 2]! + (dx / l) * LINE_RUN_ON;
     pts[i * 2 + 1] = pts[i * 2 + 1]! + (dy / l) * LINE_RUN_ON;
   };

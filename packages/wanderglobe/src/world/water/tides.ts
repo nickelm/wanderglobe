@@ -7,6 +7,7 @@
  * `tidalRange` (coast.ts) is the springs' range, so the level never leaves half of it either side
  * of 0, the mean level every height in the world is measured from.
  */
+import * as exact from '../../core/exact';
 import { subsolarLongitude, EARTH_ORBIT } from '../../core/calendar';
 import type { OrbitParams, WorldCalendar } from '../../core/calendar';
 import { moonDirection, SYNODIC_MONTH_DAYS } from '../../core/moon';
@@ -40,16 +41,16 @@ export function tidePhase(
   cal: WorldCalendar = PLAIN_CALENDAR,
 ): number {
   const s = TIDE_TUNING;
-  const lon = Math.atan2(d.x, d.z);
+  const lon = exact.atan2(d.x, d.z);
   moonDirection(t, orbit, cal, moon);
   // Hour angles: how far each has passed the place's meridian (it turns east under them).
-  const byMoon = lon - Math.atan2(moon.x, moon.z);
+  const byMoon = lon - exact.atan2(moon.x, moon.z);
   const bySun = lon - subsolarLongitude(t, orbit, cal);
   const lag = 2 * TAU * s.lag;
   const age = (2 * TAU * s.age) / SYNODIC_MONTH_DAYS;
   const level =
-    s.moon * Math.cos(2 * byMoon - lag) + (1 - s.moon) * Math.cos(2 * bySun - lag - age);
-  return level * Math.min(1, Math.hypot(d.x, d.z) / s.pole);
+    s.moon * exact.cos(2 * byMoon - lag) + (1 - s.moon) * exact.cos(2 * bySun - lag - age);
+  return level * Math.min(1, exact.hypot(d.x, d.z) / s.pole);
 }
 
 /** The tide's level (m) over the mean sea at `d` and time `t`, within half the coast's range. */

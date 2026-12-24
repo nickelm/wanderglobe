@@ -6,6 +6,7 @@
  * both halves keep street frontage (the block's own edges), else the other axis is
  * tried, else the piece stays whole. Every parcel thus fronts a street.
  */
+import * as exact from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { clipHalfPlane, minAreaBox, polyArea } from './geom';
 import type { Poly } from './geom';
@@ -27,7 +28,7 @@ function frontageOf(
   for (let i = 0; i < n; i++) {
     if (!flags[i]) continue;
     const j = (i + 1) % n;
-    const l = Math.hypot(p[j * 2]! - p[i * 2]!, p[j * 2 + 1]! - p[i * 2 + 1]!);
+    const l = exact.hypot(p[j * 2]! - p[i * 2]!, p[j * 2 + 1]! - p[i * 2 + 1]!);
     total += l;
     if (l > best) {
       best = l;

@@ -9,6 +9,7 @@
  * Works in a gnomonic plane at the piece's middle (great circles are straight
  * there; within 30 km of its center the scale is off by under 0.1%).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_BANKS } from '../edits/corridor';
 import type { CorridorEdit } from '../edits/corridor';
@@ -137,7 +138,7 @@ export function routePiece(
   const l2 = dx * dx + dy * dy;
   const allowed = (x: number, y: number) => {
     const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - pa[0]) * dx + (y - pa[1]) * dy) / l2)) : 0;
-    return Math.hypot(x - pa[0] - t * dx, y - pa[1] - t * dy) <= o.band;
+    return exact.hypot(x - pa[0] - t * dx, y - pa[1] - t * dy) <= o.band;
   };
   const r = route({
     height: h,

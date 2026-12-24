@@ -11,6 +11,7 @@
  *
  * The network's cells and discharges are fixed inputs: the plan shapes rivers and moves no water.
  */
+import * as exact from '../../core/exact';
 import type { WorldSeed } from '../../core/rng';
 import type { Channels } from '../channels/channels';
 import { neighbors8 } from '../drainage';
@@ -1159,7 +1160,9 @@ function oxbowLine(
     let surf = NO_SURFACE;
     for (let o = 0; o < river.length; o += LP_FIELDS) {
       const d =
-        (river[o]! - p[0]!) ** 2 + (river[o + 1]! - p[1]!) ** 2 + (river[o + 2]! - p[2]!) ** 2;
+        exact.pow(river[o]! - p[0]!, 2) +
+        exact.pow(river[o + 1]! - p[1]!, 2) +
+        exact.pow(river[o + 2]! - p[2]!, 2);
       if (d < best) {
         best = d;
         surf = river[o + LP.surf]!;
@@ -1182,7 +1185,7 @@ function oxbowLine(
     q[0] = p[0]!;
     q[1] = p[1]!;
     q[2] = p[2]!;
-    q[LP.width] = Math.max(0.12, Math.min(1, e / (3 * w0)) ** 0.6) * 0.75 * p[3]!;
+    q[LP.width] = Math.max(0.12, exact.pow(Math.min(1, e / (3 * w0)), 0.6)) * 0.75 * p[3]!;
     q[LP.surf] = q[LP.step] = level - 0.15;
     q[LP.depth] = 1.2;
     q[LP.left] = q[LP.right] = Math.max(0.3, 0.7 * bank);

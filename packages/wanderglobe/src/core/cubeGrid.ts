@@ -13,6 +13,7 @@
  * neighbors4 is [+u, −u, +v, −v] in the cell's own face frame. Neighbors on
  * another face have their own, rotated frame.
  */
+import * as exact from './exact';
 import { CUBE_FACE_COUNT, cubeFaceUvToDirection, directionToCubeFace } from './coords';
 import type { CubeFace, CubeFaceUv } from './coords';
 import { Vec3d } from './vec3d';
@@ -124,7 +125,7 @@ export class CubeGrid {
     const cx = ay * bz - az * by;
     const cy = az * bx - ax * bz;
     const cz = ax * by - ay * bx;
-    return Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), ax * bx + ay * by + az * bz);
+    return exact.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), ax * bx + ay * by + az * bz);
   }
 
   private buildCenters(): void {
@@ -198,5 +199,5 @@ export function sphericalTriangleArea(
   const triple =
     a.x * (b.y * c.z - b.z * c.y) + a.y * (b.z * c.x - b.x * c.z) + a.z * (b.x * c.y - b.y * c.x);
   const denom = 1 + a.dot(b) + b.dot(c) + c.dot(a);
-  return 2 * Math.atan2(Math.abs(triple), denom);
+  return 2 * exact.atan2(Math.abs(triple), denom);
 }

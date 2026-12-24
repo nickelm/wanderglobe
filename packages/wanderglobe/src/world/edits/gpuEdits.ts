@@ -43,6 +43,7 @@
  * short of the true distance (RUN_SLACK) for float32. `anchorWork` bounds a vertex's visits from
  * the packed lists, and the detail kernel splits a job's vertices into submissions by it.
  */
+import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION } from './channels';
 import {
@@ -1105,7 +1106,7 @@ function chordDistance(
   const pz = c.z - az;
   const len2 = ux * ux + uy * uy + uz * uz;
   const t = len2 > 1e-30 ? Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / len2)) : 0;
-  return Math.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
+  return exact.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
 }
 
 /**
@@ -1211,7 +1212,7 @@ export function packAnchorEdits(
             for (const e of [0, 3])
               rad = Math.max(
                 rad,
-                Math.hypot(seg[q + e]! - cx, seg[q + e + 1]! - cy, seg[q + e + 2]! - cz) * R,
+                exact.hypot(seg[q + e]! - cx, seg[q + e + 1]! - cy, seg[q + e + 2]! - cz) * R,
               );
           }
           rel(cx, cy, cz, a);
@@ -1251,7 +1252,7 @@ export function packAnchorEdits(
               for (const e of [0, 3])
                 rr = Math.max(
                   rr,
-                  Math.hypot(seg[q + e]! - rx, seg[q + e + 1]! - ry, seg[q + e + 2]! - rz) * R,
+                  exact.hypot(seg[q + e]! - rx, seg[q + e + 1]! - ry, seg[q + e + 2]! - rz) * R,
                 );
               hw = Math.max(hw, seg[q + 8]!, seg[q + 9]!);
             }
@@ -1261,7 +1262,7 @@ export function packAnchorEdits(
           }
         } else {
           const g0 = o + OP_HEAD + OP_PARAMS;
-          const d = Math.hypot(ops[g0]! - a.x, ops[g0 + 1]! - a.y, ops[g0 + 2]! - a.z) * R;
+          const d = exact.hypot(ops[g0]! - a.x, ops[g0 + 1]! - a.y, ops[g0 + 2]! - a.z) * R;
           if (d > far) continue;
           out.push(...head);
           rel(ops[g0]!, ops[g0 + 1]!, ops[g0 + 2]!, a);

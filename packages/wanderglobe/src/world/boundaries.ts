@@ -6,6 +6,7 @@
  * when converging) and a shear speed. Together with the crust type on each
  * side, they decide the boundary type.
  */
+import * as exact from '../core/exact';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Vec3d } from '../core/vec3d';
 import type { Plate } from './plates';
@@ -70,7 +71,7 @@ function sideIsContinental(
   if (continentalness[startCell] > 0) return true;
   for (const d of CRUST_PROBE_DISTANCES) {
     const a = d / radius;
-    scratch.copy(x).scale(Math.cos(a)).addScaled(towardSide, Math.sin(a));
+    scratch.copy(x).scale(exact.cos(a)).addScaled(towardSide, exact.sin(a));
     if (continentalness[grid.cellOfDirection(scratch)] > 0) return true;
   }
   return false;

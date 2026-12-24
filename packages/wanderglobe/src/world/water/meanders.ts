@@ -20,6 +20,7 @@
  * an iteration costs a fixed time per point. Pure and deterministic: all variation comes from
  * hashes of the river's id and the world's salt.
  */
+import * as exact from '../../core/exact';
 import type { ValleyAxis } from './axis';
 import { hash3, noise1 } from './hash';
 import { smoothstep } from './hydraulics';
@@ -187,7 +188,7 @@ class Plane {
     const l = hypot3(at[0]!, at[1]!, at[2]!);
     const c: [number, number, number] = [at[0]! / l, at[1]! / l, at[2]! / l];
     // East is the pole × up, or any direction at a pole.
-    const el = Math.hypot(c[2], c[0]);
+    const el = exact.hypot(c[2], c[0]);
     const e: [number, number, number] = el > 1e-9 ? [c[2] / el, 0, -c[0] / el] : [1, 0, 0];
     this.c = c;
     this.e = e;
@@ -235,7 +236,9 @@ function blur(v: Float64Array, passes: number): void {
 export function meanderRate(share: number, slope: number): number {
   const t = MEANDER_TUNING;
   const s = Math.min(1, Math.max(0, share));
-  return s ** t.sharePower * (1 - (1 - t.steepRate) * smoothstep(t.steep[0], t.steep[1], slope));
+  return (
+    exact.pow(s, t.sharePower) * (1 - (1 - t.steepRate) * smoothstep(t.steep[0], t.steep[1], slope))
+  );
 }
 
 function beltOf(axis: readonly PlanPoint[], id: number, c: MeanderContext, plane: Plane): Belt {
@@ -328,7 +331,7 @@ function erodibility(x: number, y: number, width: number, salt: number): number 
     t.plug[1],
     noise2(x / (p2 * width), y / (p2 * width), salt ^ 0x5d1),
   );
-  return Math.min(1.9, Math.exp(v)) * (1 - (1 - t.plugRate) * plug);
+  return Math.min(1.9, exact.exp(v)) * (1 - (1 - t.plugRate) * plug);
 }
 
 /** The axis from section `from` to `to` as a smooth curve at the points' spacing, a little bent. */
@@ -491,8 +494,8 @@ function regrid(l: Line, b: Belt, spare: Line): [Line, Line] {
         }
         // On the curve only where the spans beside it are of a like length: else on the chord.
         const o = Math.min(n - 1, i + 1);
-        const ha = (x[p]! - x[h]!) ** 2 + (y[p]! - y[h]!) ** 2;
-        const hb = (x[o]! - x[i]!) ** 2 + (y[o]! - y[i]!) ** 2;
+        const ha = exact.pow(x[p]! - x[h]!, 2) + exact.pow(y[p]! - y[h]!, 2);
+        const hb = exact.pow(x[o]! - x[i]!, 2) + exact.pow(y[o]! - y[i]!, 2);
         const curve = cuts === 2 && ha > 0.25 * d2 && hb > 0.25 * d2 ? 0.0625 : 0;
         for (let q = 1; q < cuts; q++) {
           const f = q / cuts;
@@ -725,7 +728,7 @@ function necks(l: Line, b: Belt, left: number, loops: Loop[]): Cut[] {
         loops.push(loopOf(l, loop.reverse(), left));
         while (cuts.length > 0 && cuts[cuts.length - 1]!.from >= j) cuts.pop();
         cuts.push({ from: j, to: i, bow: 0 });
-        s[i] = s[j]! + Math.sqrt((x[i]! - x[j]!) ** 2 + (y[i]! - y[j]!) ** 2);
+        s[i] = s[j]! + Math.sqrt(exact.pow(x[i]! - x[j]!, 2) + exact.pow(y[i]! - y[j]!, 2));
       }
     }
     kept[count++] = i;
@@ -754,9 +757,9 @@ function chutes(
     let to = -1;
     let best: number = t.chuteRatio[0];
     for (let j = i + 1; j < n - 4 && arc < t.chuteLoop[1] * w; j++) {
-      arc += Math.sqrt((x[j]! - x[j - 1]!) ** 2 + (y[j]! - y[j - 1]!) ** 2);
+      arc += Math.sqrt(exact.pow(x[j]! - x[j - 1]!, 2) + exact.pow(y[j]! - y[j - 1]!, 2));
       if (arc < t.chuteLoop[0] * w) continue;
-      const chord = Math.sqrt((x[j]! - x[i]!) ** 2 + (y[j]! - y[i]!) ** 2);
+      const chord = Math.sqrt(exact.pow(x[j]! - x[i]!, 2) + exact.pow(y[j]! - y[i]!, 2));
       const ratio = arc / Math.max(chord, 1e-6);
       if (chord < 2.2 * w || ratio > t.chuteRatio[1] || ratio <= best) continue;
       best = ratio;
@@ -792,7 +795,7 @@ function crossings(l: Line): Cut[] {
   const { n, x, y } = l;
   let longest = 1;
   for (let i = 1; i < n; i++)
-    longest = Math.max(longest, (x[i]! - x[i - 1]!) ** 2 + (y[i]! - y[i - 1]!) ** 2);
+    longest = Math.max(longest, exact.pow(x[i]! - x[i - 1]!, 2) + exact.pow(y[i]! - y[i - 1]!, 2));
   // Spans that cross start within two of their lengths of each other.
   const cell = 2 * Math.sqrt(longest);
   const cuts: Cut[] = [];
@@ -1021,7 +1024,7 @@ function lakes(
         w0 * at(v, k - 1) + w1 * at(v, k) + w2 * at(v, k + 1) + w3 * at(v, k + 2);
       line.push([...plane.from(read(o.x), read(o.y)), ...place, read(o.m)]);
       if (i % 3 === 0 && k > from)
-        length += Math.hypot(o.x[k]! - o.x[k - 1]!, o.y[k]! - o.y[k - 1]!);
+        length += exact.hypot(o.x[k]! - o.x[k - 1]!, o.y[k]! - o.y[k - 1]!);
     }
     if (length < t.minOxbow * line[0]![3]!) continue;
     out.push(line);

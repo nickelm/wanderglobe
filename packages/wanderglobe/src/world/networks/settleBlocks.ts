@@ -13,6 +13,7 @@
  * Blocks are found on the face of a stretch's first point; a stretch across a face's edge marks
  * only that face's blocks (the face's rim is held anyway, `SETTLE.faceMargin`).
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace, projectToCubeFace } from '../../core/coords';
 import type { CubeFace } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
@@ -114,7 +115,7 @@ function markNear(
   const aby = b.y - a.y;
   const abz = b.z - a.z;
   const ab2 = abx * abx + aby * aby + abz * abz;
-  const lim = (r / radius) ** 2;
+  const lim = exact.pow(r / radius, 2);
   for (let by = y0; by <= y1; by++)
     for (let bx = x0; bx <= x1; bx++) {
       rasterDir(face, bx * B + B / 2, by * B + B / 2, c);

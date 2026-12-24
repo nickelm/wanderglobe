@@ -62,6 +62,7 @@
  * Maps on the grid: in "height" (physical m), "uplift" and "precipitation";
  * out "height" plus "flow" (drainage area, km² · m/yr of rain) and "receiver".
  */
+import * as exact from '../../core/exact';
 import { CUBE_FACE_COUNT } from '../../core/coords';
 import { ROCK_MAP_WGSL } from '../geology/rockMap';
 import type { RockMap } from '../geology/rockMap';
@@ -608,7 +609,7 @@ ${main(`  var sum = 2.0 * vIn[id];
   let kc = log(rock[id].x);
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
-    if (nb >= 0 && (rock[nb].w < 0.0 || abs(log(rock[nb].x) - kc) <= ${f(Math.log(rk.contactRatio))})) { sum += vIn[nb]; wsum += 1.0; }
+    if (nb >= 0 && (rock[nb].w < 0.0 || abs(log(rock[nb].x) - kc) <= ${f(exact.log(rk.contactRatio))})) { sum += vIn[nb]; wsum += 1.0; }
   }
   vOut[id] = sum / wsum;`)}`)
       : null;

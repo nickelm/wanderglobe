@@ -27,6 +27,7 @@ export class GpuContext {
   private readonly pipelines = new Map<string, GPUComputePipeline>();
   private encoder: GPUCommandEncoder | null = null;
   private pendingDispatches = 0;
+  private readonly always = new WeakMap<GPUComputePipeline, GPUBindGroupEntry>();
 
   /** Uncaptured device errors (validation, out of memory) since creation. */
   readonly errors: string[] = [];
@@ -49,6 +50,11 @@ export class GpuContext {
       this.pipelines.set(key, p);
     }
     return p;
+  }
+
+  /** Binds `buffer` at `binding` in every dispatch of `pipeline`, beside the bindings given there. */
+  bindAlways(pipeline: GPUComputePipeline, binding: number, buffer: GPUBuffer): void {
+    this.always.set(pipeline, { binding, resource: { buffer } });
   }
 
   /** A zero-filled storage buffer that can be copied to and from. Size is rounded up to 4 bytes. */
@@ -98,6 +104,8 @@ export class GpuContext {
       binding,
       resource: 'buffer' in b ? b : { buffer: b },
     }));
+    const more = this.always.get(pipeline);
+    if (more) entries.push(more);
     const group = this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
     this.encoder ??= this.device.createCommandEncoder();
     const pass = this.encoder.beginComputePass();

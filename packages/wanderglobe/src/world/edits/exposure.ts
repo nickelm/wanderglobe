@@ -34,6 +34,7 @@
  *
  * Pure: no three.js.
  */
+import * as exact from '../../core/exact';
 import { CARVE_WORDS } from './carving';
 import type { CorridorEdit } from './corridor';
 import { corridorOperator } from './operators';
@@ -90,7 +91,7 @@ export function rockBare(kind: number): number {
 export function rockFaceFull(kind: number): number {
   const p = kind === RockKind.None ? undefined : ROCK_PROFILES[kind];
   if (!p) return 1.2;
-  return Math.min(1.2, 0.9 * Math.tan((p.faceDeg * Math.PI) / 180));
+  return Math.min(1.2, 0.9 * exact.tan((p.faceDeg * Math.PI) / 180));
 }
 
 /** `rockBare` and `rockFaceFull` per `RockKind`, for the shader's tables. */
@@ -158,7 +159,7 @@ export function roadExposure(
       const o = q * 3;
       st[q] =
         st[q - 1]! +
-        Math.hypot(
+        exact.hypot(
           c.points[o]! - c.points[o - 3]!,
           c.points[o + 1]! - c.points[o - 2]!,
           c.points[o + 2]! - c.points[o - 1]!,
@@ -425,8 +426,8 @@ export class ExposureField {
       const mx = (s[o]! + s[o + 3]!) / 2;
       const my = (s[o + 1]! + s[o + 4]!) / 2;
       const mz = (s[o + 2]! + s[o + 5]!) / 2;
-      const half = Math.hypot(s[o + 3]! - s[o]!, s[o + 4]! - s[o + 1]!, s[o + 5]! - s[o + 2]!) / 2;
-      if (Math.hypot(mx - center.x, my - center.y, mz - center.z) < lim + half) this.cand.push(k);
+      const half = exact.hypot(s[o + 3]! - s[o]!, s[o + 4]! - s[o + 1]!, s[o + 5]! - s[o + 2]!) / 2;
+      if (exact.hypot(mx - center.x, my - center.y, mz - center.z) < lim + half) this.cand.push(k);
     }
   }
 
@@ -453,7 +454,7 @@ export class ExposureField {
         ),
       );
       const d =
-        Math.hypot(
+        exact.hypot(
           dir.x - s[o]! - abx * t,
           dir.y - s[o + 1]! - aby * t,
           dir.z - s[o + 2]! - abz * t,

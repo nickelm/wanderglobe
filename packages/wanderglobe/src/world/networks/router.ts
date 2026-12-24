@@ -31,6 +31,7 @@
  *
  * Pure and deterministic: ties break by node index.
  */
+import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
 
 /**
@@ -150,8 +151,8 @@ export const ROAD_KINDS: Record<RoadKind, RoadKindFigures> = {
   },
   trail: {
     name: 'game trail',
-    preferredGrade: Math.tan((50 * Math.PI) / 180),
-    rampGrade: Math.tan((50 * Math.PI) / 180),
+    preferredGrade: exact.tan((50 * Math.PI) / 180),
+    rampGrade: exact.tan((50 * Math.PI) / 180),
     tunnelGrade: null,
     verticalCurve: 1,
     follow: 0,
@@ -244,7 +245,7 @@ export const ROUTE_CLASSES = {
   trail: {
     kind: 'trail',
     name: 'game trail',
-    maxGrade: Math.tan((50 * Math.PI) / 180),
+    maxGrade: exact.tan((50 * Math.PI) / 180),
     minRadius: 0,
     gradeWeight: 1,
     curveWeight: 0,
@@ -313,7 +314,7 @@ export const MOVES: readonly (readonly [number, number])[] = (() => {
       if (g !== 1) continue;
       m.push([dx, dy]);
     }
-  return m.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+  return m.sort((a, b) => exact.atan2(a[1], a[0]) - exact.atan2(b[1], b[0]));
 })();
 
 function gcd(a: number, b: number): number {
@@ -321,8 +322,8 @@ function gcd(a: number, b: number): number {
   return a;
 }
 
-const ANGLE = MOVES.map(([x, y]) => Math.atan2(y, x));
-const LENGTH = MOVES.map(([x, y]) => Math.hypot(x, y));
+const ANGLE = MOVES.map(([x, y]) => exact.atan2(y, x));
+const LENGTH = MOVES.map(([x, y]) => exact.hypot(x, y));
 
 /** Cost of cut and fill per (excess grade over maximum)². */
 export const STEEP_WEIGHT = 30;
@@ -363,7 +364,7 @@ export function route(p: RouteProblem): Route | null {
   const gx = X(goal);
   const gy = Y(goal);
   const greed = p.greed ?? 1;
-  const heur = (i: number) => greed * Math.hypot(X(i) - gx, Y(i) - gy);
+  const heur = (i: number) => greed * exact.hypot(X(i) - gx, Y(i) - gy);
   const heap = new MinHeap();
   g[start] = 0;
   heap.push(heur(start), start);
@@ -372,13 +373,13 @@ export function route(p: RouteProblem): Route | null {
   const maxTurn = hairpins ? (3 * Math.PI) / 4 + 1e-6 : Math.PI / 2 + 1e-6;
   let expansions = 0;
   const free = cls.maxGrade / 4;
-  const relax2 = (p.relax ?? 0) ** 2;
+  const relax2 = exact.pow(p.relax ?? 0, 2);
   const sx = X(start);
   const sy = Y(start);
   const nearEnd = (i: number) =>
     relax2 > 0 &&
-    ((X(i) - sx) ** 2 + (Y(i) - sy) ** 2 <= relax2 ||
-      (X(i) - gx) ** 2 + (Y(i) - gy) ** 2 <= relax2);
+    (exact.pow(X(i) - sx, 2) + exact.pow(Y(i) - sy, 2) <= relax2 ||
+      exact.pow(X(i) - gx, 2) + exact.pow(Y(i) - gy, 2) <= relax2);
   while (heap.size > 0) {
     const node = heap.pop();
     if (closed[node]) continue;
@@ -416,8 +417,8 @@ export function route(p: RouteProblem): Route | null {
       let cost =
         L *
           (ground +
-            cls.gradeWeight * Math.min(q, 1) ** 2 +
-            STEEP_WEIGHT * Math.max(0, r - 1) ** 2) +
+            cls.gradeWeight * exact.pow(Math.min(q, 1), 2) +
+            STEEP_WEIGHT * exact.pow(Math.max(0, r - 1), 2)) +
         cls.curveWeight * cls.minRadius * turn * turn +
         cls.earthWeight * earth * L;
       if (overMove) cost += L * OVER_WEIGHT * (1 + r - cls.maxOver);
@@ -438,7 +439,7 @@ export function route(p: RouteProblem): Route | null {
     path.push([X(n), Y(n)]);
     const f = from[n]!;
     if (f >= 0 && !(nearEnd(f) && nearEnd(n))) {
-      const L = Math.hypot(X(n) - X(f), Y(n) - Y(f));
+      const L = exact.hypot(X(n) - X(f), Y(n) - Y(f));
       if (Math.abs(h[n]! - h[f]!) / L / cls.maxGrade > cls.maxOver) over += L;
     }
   }

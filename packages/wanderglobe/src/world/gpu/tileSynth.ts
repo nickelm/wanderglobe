@@ -43,6 +43,7 @@
  *            the intrusion's rock; see `encodeStrata` and `decodeStrata`. The pages carry it as
  *            their ninth word and the ground shader bands by it (WP-2.74, D-419).
  */
+import * as exact from '../../core/exact';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
@@ -584,7 +585,7 @@ export function fromHalf(h: number): number {
   const mant = h & 0x3ff;
   if (exp === 0) return sign * mant * 2 ** -24;
   if (exp === 31) return mant ? NaN : sign * Infinity;
-  return sign * (1 + mant / 1024) * 2 ** (exp - 15);
+  return sign * (1 + mant / 1024) * exact.pow(2, exp - 15);
 }
 
 export interface TileData {
@@ -743,7 +744,7 @@ function wondersWgsl(wonders: readonly TileWonder[], R: number): string {
   const list = wonders.filter((w) => SHAPED_WONDERS.has(w.kind));
   if (list.length === 0)
     return 'fn shapeWonders(d: vec3f, h: f32) -> vec3f { return vec3f(h, NO_LAKE, NO_LAKE); }';
-  const reach = Math.cos(
+  const reach = exact.cos(
     (Math.max(W.tepuiRadius * 1.4 + W.tepuiWall, W.calderaRadius * 2) + 2000) / R,
   );
   const items = list
@@ -2394,14 +2395,14 @@ ${
       tileSampleDirection(k, sx, sy, corner);
       capCos = Math.min(capCos, c.dot(corner));
     }
-    const cap = Math.acos(Math.min(1, capCos));
+    const cap = exact.acos(Math.min(1, capCos));
     const R = this.opts.radius;
     const out: number[] = [];
     list.forEach((st, i) => {
       const reach = (st.radius * (1 + m1) + m0) / R;
       const dot = c.x * st.dir[0] + c.y * st.dir[1] + c.z * st.dir[2];
       // A little slack over the cap: the kernel's distances are float32.
-      if (Math.acos(Math.min(1, dot)) <= cap + reach + 200 / R) out.push(i);
+      if (exact.acos(Math.min(1, dot)) <= cap + reach + 200 / R) out.push(i);
     });
     return out;
   }
@@ -2411,7 +2412,7 @@ ${
     const t = this.tuning;
     const minLambda = Math.max(2 * sampleSpacing(level, this.opts.radius), t.minWavelength);
     let o = 0;
-    while (this.firstWavelength / 2 ** o >= minLambda && o < 12) o++;
+    while (this.firstWavelength / exact.pow(2, o) >= minLambda && o < 12) o++;
     return o;
   }
 

@@ -19,6 +19,7 @@
  * angles, so texels stay close to equal in area across a face, which matters
  * for the baked maps.
  */
+import * as exact from './exact';
 import type { Rng } from './rng';
 import { PLANET_RADIUS } from './units';
 import type { Meters, Radians } from './units';
@@ -29,7 +30,7 @@ export function randomUnitVector(r: Rng, out = new Vec3d()): Vec3d {
   const y = r.range(-1, 1);
   const az = r.range(0, 2 * Math.PI);
   const s = Math.sqrt(1 - y * y);
-  return out.set(s * Math.cos(az), y, s * Math.sin(az));
+  return out.set(s * exact.cos(az), y, s * exact.sin(az));
 }
 
 export const CubeFace = {
@@ -76,8 +77,8 @@ const QUARTER_PI = Math.PI / 4;
 
 /** Unit direction for a latitude and longitude. */
 export function latLonToDirection(lat: Radians, lon: Radians, out = new Vec3d()): Vec3d {
-  const c = Math.cos(lat);
-  return out.set(c * Math.sin(lon), Math.sin(lat), c * Math.cos(lon));
+  const c = exact.cos(lat);
+  return out.set(c * exact.sin(lon), exact.sin(lat), c * exact.cos(lon));
 }
 
 /** Planet-centered Cartesian position for a geodetic position. */
@@ -107,8 +108,8 @@ export function cartesianToGeodetic(
     out.lon = 0;
     return out;
   }
-  out.lat = Math.asin(Math.min(1, Math.max(-1, p.y / r)));
-  out.lon = Math.atan2(p.x, p.z);
+  out.lat = exact.asin(Math.min(1, Math.max(-1, p.y / r)));
+  out.lon = exact.atan2(p.x, p.z);
   return out;
 }
 
@@ -120,8 +121,8 @@ export function cubeFaceUvToDirection(
   out = new Vec3d(),
 ): Vec3d {
   const f = CUBE_FACES[face];
-  const su = Math.tan(QUARTER_PI * (2 * u - 1));
-  const sv = Math.tan(QUARTER_PI * (2 * v - 1));
+  const su = exact.tan(QUARTER_PI * (2 * u - 1));
+  const sv = exact.tan(QUARTER_PI * (2 * v - 1));
   return out
     .set(
       f.normal.x + su * f.uAxis.x + sv * f.vAxis.x,
@@ -181,8 +182,8 @@ export function projectToCubeFace(
   const su = d.dot(f.uAxis) / dn;
   const sv = d.dot(f.vAxis) / dn;
   out.face = face;
-  out.u = (Math.atan(su) / QUARTER_PI + 1) / 2;
-  out.v = (Math.atan(sv) / QUARTER_PI + 1) / 2;
+  out.u = (exact.atan(su) / QUARTER_PI + 1) / 2;
+  out.v = (exact.atan(sv) / QUARTER_PI + 1) / 2;
   return out;
 }
 
@@ -196,5 +197,5 @@ export function greatCircleDistance(
   const cx = a.y * b.z - a.z * b.y;
   const cy = a.z * b.x - a.x * b.z;
   const cz = a.x * b.y - a.y * b.x;
-  return radius * Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), a.dot(b));
+  return radius * exact.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), a.dot(b));
 }

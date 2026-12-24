@@ -9,6 +9,7 @@
  *   terrain's field Voronoi cells) on the farmland round a village or
  *   town, turned to the field boundary.
  */
+import * as exact from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { fieldAt } from '../canopy';
 import { boxCorners, polylineLength, SpatialHash, segDist } from './geom';
@@ -42,8 +43,8 @@ export function boxesOverlap(a: Box, b: Box): boolean {
   const ca = boxCorners(a[0], a[1], a[2], a[3], a[4]);
   const cb = boxCorners(b[0], b[1], b[2], b[3], b[4]);
   for (const t of axes) {
-    const ux = Math.cos(t);
-    const uy = Math.sin(t);
+    const ux = exact.cos(t);
+    const uy = exact.sin(t);
     let a0 = Infinity;
     let a1 = -Infinity;
     let b0 = Infinity;
@@ -104,11 +105,11 @@ export function stripParcels(
     let seg = 0;
     let segStart = 0;
     for (let at = width / 2; at + width / 2 <= L && out.length < maxParcels; at += width) {
-      let segLen = Math.hypot(p[seg * 2 + 2]! - p[seg * 2]!, p[seg * 2 + 3]! - p[seg * 2 + 1]!);
+      let segLen = exact.hypot(p[seg * 2 + 2]! - p[seg * 2]!, p[seg * 2 + 3]! - p[seg * 2 + 1]!);
       while (segStart + segLen < at && seg * 2 + 5 < p.length) {
         segStart += segLen;
         seg++;
-        segLen = Math.hypot(p[seg * 2 + 2]! - p[seg * 2]!, p[seg * 2 + 3]! - p[seg * 2 + 1]!);
+        segLen = exact.hypot(p[seg * 2 + 2]! - p[seg * 2]!, p[seg * 2 + 3]! - p[seg * 2 + 1]!);
       }
       const t = segLen > 0 ? (at - segStart) / segLen : 0;
       const x = p[seg * 2]! + (p[seg * 2 + 2]! - p[seg * 2]!) * t;
@@ -121,7 +122,7 @@ export function stripParcels(
         const off = s.halfWidth + 2 + depth / 2;
         const cx = x + nx * off;
         const cy = y + ny * off;
-        const angle = Math.atan2(uy, ux);
+        const angle = exact.atan2(uy, ux);
         const box: Box = [cx, cy, angle, width / 2 - 0.5, depth / 2];
         const poly = boxCorners(cx, cy, angle, box[3], box[4]);
         let good = true;
@@ -156,12 +157,12 @@ export function plotBuildings(
   r: Rng,
 ): B[] {
   const [ax, ay, bx, by] = parcel.frontage;
-  const fl = Math.hypot(bx - ax, by - ay) || 1;
+  const fl = exact.hypot(bx - ax, by - ay) || 1;
   const ux = (bx - ax) / fl;
   const uy = (by - ay) / fl;
   const nx = -uy;
   const ny = ux;
-  const angle = Math.atan2(uy, ux);
+  const angle = exact.atan2(uy, ux);
   const out: B[] = [];
   const floors =
     palette.houseFloors[0] +
@@ -246,7 +247,7 @@ export function fieldCorner(
   const key = (c: readonly number[]) => `${c[0]},${c[1]},${c[2]}`;
   for (let j = -reach; j <= reach; j += step) {
     for (let i = -reach; i <= reach; i += step) {
-      const d = Math.hypot(i, j);
+      const d = exact.hypot(i, j);
       if (d > reach || d >= bestD) continue;
       const px = x + i;
       const py = y + j;
@@ -256,14 +257,14 @@ export function fieldCorner(
       let third = false;
       for (let k = 0; k < 6 && !third; k++) {
         const a = (k / 6) * 2 * Math.PI;
-        const g = fieldAt(...toSea(px + 30 * Math.cos(a), py + 30 * Math.sin(a)), seed);
+        const g = fieldAt(...toSea(px + 30 * exact.cos(a), py + 30 * exact.sin(a)), seed);
         if (!own.has(key(g.cell))) third = true;
       }
       if (!third) continue;
       // Boundary direction: across the gradient of the edge distance.
       const e1 = fieldAt(...toSea(px + 4, py), seed).edge;
       const e2 = fieldAt(...toSea(px, py + 4), seed).edge;
-      const angle = Math.atan2(e2 - f.edge, e1 - f.edge) + Math.PI / 2;
+      const angle = exact.atan2(e2 - f.edge, e1 - f.edge) + Math.PI / 2;
       best = { x: px, y: py, angle };
       bestD = d;
     }
@@ -282,8 +283,8 @@ export function farmstead(
 ): B[] {
   const n = 2 + Math.floor(r.nextFloat() * 4);
   const out: B[] = [];
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = exact.cos(angle);
+  const s = exact.sin(angle);
   // Slots round a 20 m yard: house, barn opposite, sheds on the sides.
   const slots: [number, number, number, number, BuildingKind][] = [
     [0, -16, 6, 4.5, BuildingKind.Farm],

@@ -14,6 +14,7 @@
  * the tile key, so every tile sees the same segments however tiles are
  * generated.
  */
+import * as exact from '../core/exact';
 import {
   neighborTile,
   tileForDirection,
@@ -110,7 +111,7 @@ export function smoothPlanform(pts: number[][], sigmaM: number, radius: number):
     const a = pts[i - 1]!;
     const b = pts[i]!;
     s[i] =
-      s[i - 1]! + Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
+      s[i - 1]! + exact.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
   }
   const L = s[n - 1]!;
   const reach = 3 * sigmaM;
@@ -127,7 +128,7 @@ export function smoothPlanform(pts: number[][], sigmaM: number, radius: number):
     let w = 0;
     for (let j = lo; j < n && s[j]! <= s[i]! + reach; j++) {
       const dj = s[j]! - s[i]!;
-      const wj = Math.exp(k * dj * dj);
+      const wj = exact.exp(k * dj * dj);
       x += wj * pts[j]![0]!;
       y += wj * pts[j]![1]!;
       z += wj * pts[j]![2]!;
@@ -138,7 +139,7 @@ export function smoothPlanform(pts: number[][], sigmaM: number, radius: number):
     q[0] = p[0]! + taper * (x / w - p[0]!);
     q[1] = p[1]! + taper * (y / w - p[1]!);
     q[2] = p[2]! + taper * (z / w - p[2]!);
-    const l = Math.hypot(q[0], q[1]!, q[2]!);
+    const l = exact.hypot(q[0], q[1]!, q[2]!);
     q[0] /= l;
     q[1]! /= l;
     q[2]! /= l;
@@ -161,7 +162,7 @@ export function chaikin(pts: number[][], passes: number): number[][] {
     out.push(p[p.length - 1]!);
     // Renormalize the direction part.
     for (const q of out) {
-      const l = Math.hypot(q[0]!, q[1]!, q[2]!);
+      const l = exact.hypot(q[0]!, q[1]!, q[2]!);
       q[0]! /= l;
       q[1]! /= l;
       q[2]! /= l;
@@ -239,7 +240,7 @@ export function meander(
     const a = pts[i - 1]!;
     const b = pts[i]!;
     const dot = Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!);
-    s.push(s[i - 1]! + Math.acos(dot) * radius);
+    s.push(s[i - 1]! + exact.acos(dot) * radius);
   }
   const L = s[s.length - 1]!;
   const meanWidth = pts.reduce((acc, p) => acc + p[3]!, 0) / pts.length;
@@ -279,10 +280,10 @@ export function meander(
       bendLambda = lambda0 * (1 + t.wavelengthJitter * (2 * hash2(id, bend) - 1));
     }
     const taper =
-      Math.min(1, sk / lambda0, (L - sk) / lambda0) ** 2 *
+      exact.pow(Math.min(1, sk / lambda0, (L - sk) / lambda0), 2) *
       (3 - 2 * Math.min(1, sk / lambda0, (L - sk) / lambda0));
     const amp = strength * taper * t.amplitude * bendLambda;
-    const y = amp * (Math.sin(phase) - 0.18 * Math.sin(3 * phase + 0.6));
+    const y = amp * (exact.sin(phase) - 0.18 * exact.sin(3 * phase + 0.6));
     q.set(b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!);
     tangent.copy(q).addScaled(p, -q.dot(p)).normalize();
     side.copy(p).cross(tangent);
@@ -361,7 +362,7 @@ export function wander(
     const a = pts[i - 1]!;
     const b = pts[i]!;
     s[i] =
-      s[i - 1]! + Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
+      s[i - 1]! + exact.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * radius;
   }
   const L = s[n - 1]!;
   const longest = t.wavelengths[0] * spacing;
@@ -415,7 +416,7 @@ function subdivide(pts: number[][], k: number): number[][] {
     for (let j = 1; j <= k; j++) {
       const f = j / k;
       const q = a.map((x, c) => x + (b[c]! - x) * f);
-      const l = Math.hypot(q[0]!, q[1]!, q[2]!);
+      const l = exact.hypot(q[0]!, q[1]!, q[2]!);
       q[0]! /= l;
       q[1]! /= l;
       q[2]! /= l;
@@ -445,7 +446,7 @@ function arcLengths(line: number[][], radius: number): number[] {
     const a = line[i - 1]!;
     const b = line[i]!;
     const dot = Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!);
-    s.push(s[i - 1]! + Math.acos(dot) * radius);
+    s.push(s[i - 1]! + exact.acos(dot) * radius);
   }
   return s;
 }
@@ -469,7 +470,7 @@ function attrAt(line: number[][], s: number[], c: number, x: number): number {
 /** A point between two polyline points: directions renormalized, attributes linear. */
 function lerpPoint(a: number[], b: number[], f: number): number[] {
   const q = a.map((x, c) => x + (b[c]! - x) * f);
-  const l = Math.hypot(q[0]!, q[1]!, q[2]!);
+  const l = exact.hypot(q[0]!, q[1]!, q[2]!);
   q[0]! /= l;
   q[1]! /= l;
   q[2]! /= l;
@@ -639,7 +640,7 @@ export function riverPlanforms(rivers: Rivers, meanders?: MeanderOptions): River
           rivers.points[p * 3]! * rivers.points[q * 3]! +
           rivers.points[p * 3 + 1]! * rivers.points[q * 3 + 1]! +
           rivers.points[p * 3 + 2]! * rivers.points[q * 3 + 2]!;
-        gaps.push(Math.acos(Math.min(1, dot)) * meanders.radius);
+        gaps.push(exact.acos(Math.min(1, dot)) * meanders.radius);
       }
     }
     gaps.sort((x, y) => x - y);
@@ -669,7 +670,7 @@ export function riverPlanforms(rivers: Rivers, meanders?: MeanderOptions): River
         const a = pts[i - 1]!;
         const b = pts[i]!;
         len +=
-          Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * meanders.radius;
+          exact.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * meanders.radius;
       }
       gradient = Math.max(0, drop) / Math.max(len, 1);
       // Every river wanders a little; lowland rivers then meander.
@@ -772,9 +773,9 @@ export class RiverIndex {
           let surf = NO_SURFACE;
           for (const q of river) {
             const d =
-              (q[0]! - ch.oxbowPoints[e * 4]!) ** 2 +
-              (q[1]! - ch.oxbowPoints[e * 4 + 1]!) ** 2 +
-              (q[2]! - ch.oxbowPoints[e * 4 + 2]!) ** 2;
+              exact.pow(q[0]! - ch.oxbowPoints[e * 4]!, 2) +
+              exact.pow(q[1]! - ch.oxbowPoints[e * 4 + 1]!, 2) +
+              exact.pow(q[2]! - ch.oxbowPoints[e * 4 + 2]!, 2);
             if (d < best) {
               best = d;
               surf = q[4]!;
@@ -852,14 +853,14 @@ export class RiverIndex {
   deltasForTile(k: TileKey, radius: number): number[] {
     const c = tileSampleDirection(k, TILE_TEXELS / 2, TILE_TEXELS / 2);
     const corner = tileSampleDirection(k, -2, -2);
-    const capAngle = Math.acos(Math.min(1, c.dot(corner)));
+    const capAngle = exact.acos(Math.min(1, c.dot(corner)));
     const out: number[] = [];
     const n = this.deltas.length / DELTA_FIELDS;
     for (let i = 0; i < n; i++) {
       const o = i * DELTA_FIELDS;
       const dot = c.x * this.deltas[o]! + c.y * this.deltas[o + 1]! + c.z * this.deltas[o + 2]!;
       const reach = (1.6 * this.deltas[o + 7]!) / radius;
-      if (Math.acos(Math.min(1, dot)) <= capAngle + reach) out.push(i);
+      if (exact.acos(Math.min(1, dot)) <= capAngle + reach) out.push(i);
     }
     return out;
   }
@@ -893,7 +894,7 @@ export class RiverIndex {
       tileSampleDirection(k, sx, sy, corner);
       capCos = Math.min(capCos, c.dot(corner));
     }
-    const capAngle = Math.acos(Math.min(1, capCos)) + marginM / radius;
+    const capAngle = exact.acos(Math.min(1, capCos)) + marginM / radius;
     const seg = this.segments.data;
     const out: number[] = [];
     const a = new Vec3d();
@@ -902,8 +903,8 @@ export class RiverIndex {
       a.set(seg[s * FIELDS]!, seg[s * FIELDS + 1]!, seg[s * FIELDS + 2]!);
       b.set(seg[s * FIELDS + 3]!, seg[s * FIELDS + 4]!, seg[s * FIELDS + 5]!);
       // Segments are ~1 km long: the nearer endpoint is within a segment length of any point on it.
-      const len = Math.acos(Math.min(1, a.dot(b)));
-      const near = Math.min(Math.acos(Math.min(1, c.dot(a))), Math.acos(Math.min(1, c.dot(b))));
+      const len = exact.acos(Math.min(1, a.dot(b)));
+      const near = Math.min(exact.acos(Math.min(1, c.dot(a))), exact.acos(Math.min(1, c.dot(b))));
       if (near <= capAngle + len) out.push(s);
     }
     return out.sort((x, y) => x - y);
@@ -978,7 +979,7 @@ export function simplifyTileSegments(
       const dy = px(run, m, 1) - ay;
       const dz = px(run, m, 2) - az;
       const t = Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / bb));
-      const d = Math.hypot(dx - t * bx, dy - t * by, dz - t * bz);
+      const d = exact.hypot(dx - t * bx, dy - t * by, dz - t * bz);
       if (d > farD) {
         farD = d;
         far = m;

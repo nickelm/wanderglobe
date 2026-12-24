@@ -3,6 +3,7 @@
  * direction, and points offset along a heading. Shared by the terrain edits,
  * the settlement planner, the cameras and the renderer.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 
 /** Local east and north unit vectors at a unit direction. */
@@ -23,8 +24,8 @@ export function offsetPoint(
   radius: number,
 ): Vec3d {
   const { east, north } = localFrame(p);
-  const fx = Math.sin(heading);
-  const fy = Math.cos(heading);
+  const fx = exact.sin(heading);
+  const fy = exact.cos(heading);
   // Right of heading: rotate (fx, fy) clockwise by 90°.
   const e = (fx * along + fy * across) / radius;
   const n = (fy * along - fx * across) / radius;

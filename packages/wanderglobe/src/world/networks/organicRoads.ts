@@ -30,6 +30,7 @@
  * Every term is a pure function of the seed, the link and its plan; each has a switch
  * (`ORGANIC_SWITCHES`, `organicSwitches`) so its cost and its look can be measured alone.
  */
+import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
@@ -197,7 +198,7 @@ export function drawSines(seed: WorldSeed, stream: string, band: readonly [numbe
   const weight: number[] = [];
   let sum = 0;
   for (let j = 0; j < ORGANIC_SINES; j++) {
-    const lambda = band[0] * Math.pow(band[1] / band[0], (j + r.nextFloat()) / ORGANIC_SINES);
+    const lambda = band[0] * exact.pow(band[1] / band[0], (j + r.nextFloat()) / ORGANIC_SINES);
     k.push((2 * Math.PI) / lambda);
     phase.push(2 * Math.PI * r.nextFloat());
     const w = 0.5 + r.nextFloat();
@@ -211,7 +212,7 @@ export function drawSines(seed: WorldSeed, stream: string, band: readonly [numbe
 /** The sum at station `s` (−1 to 1) and its curvature's bound per unit amplitude, Σ wⱼ kⱼ². */
 export function sinesAt(w: Sines, s: number): number {
   let v = 0;
-  for (let j = 0; j < w.k.length; j++) v += w.weight[j]! * Math.sin(w.k[j]! * s + w.phase[j]!);
+  for (let j = 0; j < w.k.length; j++) v += w.weight[j]! * exact.sin(w.k[j]! * s + w.phase[j]!);
   return v;
 }
 export function sinesCurve(w: Sines): number {
@@ -305,7 +306,7 @@ export function wobbleOffsets(
     const lv = v.length();
     if (!(lu > 0 && lv > 0)) continue;
     const cos = Math.min(1, Math.max(-1, u.dot(v) / (lu * lv)));
-    kappa[i] = Math.acos(cos) / (0.5 * (lu + lv) * radius);
+    kappa[i] = exact.acos(cos) / (0.5 * (lu + lv) * radius);
   }
   const sines = new Map<ClassKey, Sines>();
   const scale = new Float64Array(n);
@@ -388,7 +389,7 @@ export function applyOffsets<T extends WobblePlan & { s: Float64Array; points: F
   for (let i = 1; i < n; i++)
     s[i] =
       s[i - 1]! +
-      Math.hypot(
+      exact.hypot(
         out[i * 3]! - out[i * 3 - 3]!,
         out[i * 3 + 1]! - out[i * 3 - 2]!,
         out[i * 3 + 2]! - out[i * 3 - 1]!,
@@ -524,7 +525,7 @@ export function roadSection(inp: SectionInput, radius: number): RoadSection | nu
         if (lu > 0 && lv > 0) {
           x.copy(u).cross(v);
           const sin = x.dot(b) / (lu * lv);
-          const k = Math.asin(Math.max(-1, Math.min(1, sin))) / (0.5 * (lu + lv) * radius);
+          const k = exact.asin(Math.max(-1, Math.min(1, sin))) / (0.5 * (lu + lv) * radius);
           bank = Math.min(1, Math.abs(k) * 2 * rMin);
           turn = Math.sign(k);
         }
@@ -594,7 +595,7 @@ export function roadSection(inp: SectionInput, radius: number): RoadSection | nu
     const L = new Float64Array(n);
     for (let i = 0; i + 1 < n; i++)
       L[i] =
-        Math.hypot(
+        exact.hypot(
           P[i * 3 + 3]! - P[i * 3]!,
           P[i * 3 + 4]! - P[i * 3 + 1]!,
           P[i * 3 + 5]! - P[i * 3 + 2]!,

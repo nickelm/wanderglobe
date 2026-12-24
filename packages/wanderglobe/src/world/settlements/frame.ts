@@ -4,6 +4,8 @@
  * them, so the terrain shader's urban ground can take the same coordinates
  * (x = R (p·e) / (p·c), y = R (p·n) / (p·c)).
  */
+import * as exact from '../../core/exact';
+
 export class SettlementFrame {
   readonly cx: number;
   readonly cy: number;
@@ -15,7 +17,7 @@ export class SettlementFrame {
     center: readonly [number, number, number],
     readonly radius: number,
   ) {
-    const l = Math.hypot(center[0], center[1], center[2]);
+    const l = exact.hypot(center[0], center[1], center[2]);
     this.cx = center[0] / l;
     this.cy = center[1] / l;
     this.cz = center[2] / l;
@@ -23,7 +25,7 @@ export class SettlementFrame {
     let ex = this.cz;
     let ey = 0;
     let ez = -this.cx;
-    let el = Math.hypot(ex, ey, ez);
+    let el = exact.hypot(ex, ey, ez);
     if (el < 1e-9) {
       ex = 1;
       ey = 0;
@@ -62,7 +64,7 @@ export class SettlementFrame {
     const dx = this.cx + (x * this.east[0] + y * this.north[0]) / R;
     const dy = this.cy + (x * this.east[1] + y * this.north[1]) / R;
     const dz = this.cz + (x * this.east[2] + y * this.north[2]) / R;
-    const l = Math.hypot(dx, dy, dz);
+    const l = exact.hypot(dx, dy, dz);
     out[0] = dx / l;
     out[1] = dy / l;
     out[2] = dz / l;

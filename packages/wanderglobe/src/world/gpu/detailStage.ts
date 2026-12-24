@@ -15,6 +15,7 @@
  * about three global cells, so nothing aliases. Randomness comes from
  * rng(seed, "detail") only.
  */
+import * as exact from '../../core/exact';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import { landformScale, PLANET_RADIUS } from '../../core/units';
@@ -72,7 +73,7 @@ export function octavesFor(f0: number, gridN: number, minCells = 3, max = 8): nu
   // A face spans π/2 radians, so a cell spans (π/2)/N; wavelength of octave o is 2π/(f0·2^o).
   const cell = Math.PI / 2 / gridN;
   let o = 0;
-  while (o < max && (2 * Math.PI) / (f0 * 2 ** o) >= minCells * cell) o++;
+  while (o < max && (2 * Math.PI) / (f0 * exact.pow(2, o)) >= minCells * cell) o++;
   return Math.max(1, o);
 }
 
@@ -86,9 +87,9 @@ function ridgedMean(noise: Noise3, frequency: number, octaves: number): number {
     const az = r.range(0, 2 * Math.PI);
     const s = Math.sqrt(1 - y * y);
     sum += noise.ridged(
-      s * Math.cos(az) * frequency,
+      s * exact.cos(az) * frequency,
       y * frequency,
-      s * Math.sin(az) * frequency,
+      s * exact.sin(az) * frequency,
       octaves,
     );
   }

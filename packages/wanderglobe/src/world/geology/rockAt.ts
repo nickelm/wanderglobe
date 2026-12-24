@@ -19,6 +19,7 @@
  * per global cell the parts that do not depend on height, so the erosion walks the column at its
  * current surface; the kernel's GPU version follows in WP-2.71 from the same record.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { Noise3 } from '../../core/noise';
@@ -170,13 +171,13 @@ export class RockFunction {
       const uz = r.domainFoldAxis[3 * k + 2]!;
       const kw = (2 * Math.PI) / r.domainFoldWave[k]!;
       const ph = kw * R * (dx * ux + dy * uy + dz * uz) + r.domainFoldPhase[k]!;
-      plane += amp * Math.sin(ph);
-      const slope = amp * kw * Math.cos(ph);
+      plane += amp * exact.sin(ph);
+      const slope = amp * kw * exact.cos(ph);
       sx += slope * ux;
       sy += slope * uy;
       sz += slope * uz;
     }
-    if (out) out.dip = Math.atan(Math.sqrt(sx * sx + sy * sy + sz * sz));
+    if (out) out.dip = exact.atan(Math.sqrt(sx * sx + sy * sy + sz * sz));
     return plane;
   }
 

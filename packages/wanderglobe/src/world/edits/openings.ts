@@ -26,6 +26,7 @@
  *
  * Pure: no three.js. The renderer's tables pack `data` as two vec4 per opening.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { localFrame } from './frame';
 
@@ -277,7 +278,7 @@ export function siteOpenings(site: OpeningSite, R: number, plug: number, out: Op
 /** A unit tangent at `at` on compass heading `heading` (rad, clockwise from north). */
 export function headingAxis(at: Readonly<Vec3d>, heading: number): Vec3d {
   const { east, north } = localFrame(at);
-  return east.scale(Math.sin(heading)).addScaled(north, Math.cos(heading)).normalize();
+  return east.scale(exact.sin(heading)).addScaled(north, exact.cos(heading)).normalize();
 }
 
 /**
@@ -333,8 +334,8 @@ export function shaftAt(
     for (const r of [radius * 0.5, radius + OPENING.margin + 0.3]) {
       const d = at
         .clone()
-        .addScaled(east, (r * Math.cos(ang)) / R)
-        .addScaled(north, (r * Math.sin(ang)) / R)
+        .addScaled(east, (r * exact.cos(ang)) / R)
+        .addScaled(north, (r * exact.sin(ang)) / R)
         .normalize();
       const h = height(d);
       lo = Math.min(lo, h);

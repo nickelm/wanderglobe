@@ -21,6 +21,7 @@
  * Pure: no three.js. The GPU twin of this file is in gpuEdits.ts (D-079); a GPU test
  * bounds the heights' difference at a centimeter.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 
 /** The terraform's proportions (m, and the shoulder's run per meter of rise). */
@@ -109,7 +110,7 @@ export function mouthAt(
   const dy = dir.y - m.ay;
   const dz = dir.z - m.az;
   // Tangent-plane offsets from the apex (mouths are a hundred meters across).
-  const r = Math.hypot(dx, dy, dz) * radius;
+  const r = exact.hypot(dx, dy, dz) * radius;
   const e = m.edit;
   if (r > e.halfWidth + e.skirt + e.fade) return null;
   // The share of the axis kept: 1 along the bore, 0 across it and before the face.

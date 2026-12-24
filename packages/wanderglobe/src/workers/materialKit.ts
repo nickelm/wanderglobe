@@ -36,6 +36,8 @@
  * GPU; it runs in `materialKit.worker.ts` in the browser and in process in Node.
  */
 
+import * as exact from '../core/exact';
+
 /** The materials and their layers in the kit's array; `NONE` a part that takes no texture. */
 export const MATERIAL = {
   plaster: 0,
@@ -186,7 +188,7 @@ function fbm(u: number, v: number, S: number, size: number, salt: number, octave
   let w = 1;
   let total = 0;
   for (let o = 0; o < octaves; o++) {
-    n += w * tiled(u, v, S, size / 2 ** o, salt + o * 977);
+    n += w * tiled(u, v, S, size / exact.pow(2, o), salt + o * 977);
     total += w;
     w *= 0.5;
   }
@@ -209,7 +211,7 @@ function cellular(u: number, v: number, S: number, size: number, salt: number) {
       const h = hash2(wrap(ix + i, n), wrap(iy + j, n), salt);
       const sx = ix + i + unit(h);
       const sy = iy + j + unit(hash2(h, 7, salt));
-      const d = Math.hypot(qx - sx, qy - sy);
+      const d = exact.hypot(qx - sx, qy - sy);
       if (d < d1) {
         d2 = d1;
         d1 = d;
@@ -341,7 +343,7 @@ function tile(u: number, v: number, S: number): Texel {
   const id = hash2(row, col, 103);
   const tone = 1 + (unit(id) - 0.5) * 2 * L.spread;
   // Rounded across (a barrel tile): light in the middle, dark at its sides.
-  const round = 1 + L.round * Math.cos((x - 0.5) * Math.PI) - L.round * 0.6;
+  const round = 1 + L.round * exact.cos((x - 0.5) * Math.PI) - L.round * 0.6;
   // The gap between two tiles, and the dark lip under the row above.
   const gap = 1 - (1 - L.gap) * smooth(0.06, 0.0, Math.min(x, 1 - x));
   const lip = 1 - (1 - L.lipDark) * smooth(L.lip / h, 0, 1 - inRow);
@@ -377,13 +379,13 @@ function endgrain(u: number, v: number, S: number): Texel {
   const L = MATERIAL_LOOK.endgrain;
   const x = u - S / 2;
   const y = v - S / 2;
-  const r = Math.hypot(x, y);
-  const around = Math.atan2(y, x);
+  const r = exact.hypot(x, y);
+  const around = exact.atan2(y, x);
   // The wobble round the rings: a smooth noise of the angle, periodic round the disk.
   const wobble = vnoise(around / (2 * Math.PI), r * 3, 1 / 8, 1, 8, 1 << 20, 151);
   const ring = smooth(0.75, 0.95, fract(r / L.ring + wobble * 0.8));
   const check =
-    smooth(0.93, 1.0, Math.cos(around * L.checks + wobble * 2.2)) * smooth(0.03, 0.12, r);
+    smooth(0.93, 1.0, exact.cos(around * L.checks + wobble * 2.2)) * smooth(0.03, 0.12, r);
   const heart = smooth(L.heart, 0, r) * 0.12;
   const grain = 1.06 + heart;
   return [grain, ring, check, Math.min(1, r / S)];

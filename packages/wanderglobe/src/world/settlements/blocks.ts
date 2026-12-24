@@ -4,6 +4,7 @@
  * land between curbs. Faces too small, too large (rural gaps between arterials) or
  * too thin to inset cleanly are dropped and counted.
  */
+import * as exact from '../../core/exact';
 import { pointInPoly, polyArea } from './geom';
 import type { Poly } from './geom';
 import type { Face } from './graph';
@@ -27,7 +28,7 @@ export function insetPolygon(p: Poly, dist: number[]): Poly | null {
     const j = (i + 1) % n;
     let dx = p[j * 2]! - p[i * 2]!;
     let dy = p[j * 2 + 1]! - p[i * 2 + 1]!;
-    const l = Math.hypot(dx, dy);
+    const l = exact.hypot(dx, dy);
     if (l < 1e-9) {
       dx = 1;
       dy = 0;
@@ -57,7 +58,7 @@ export function insetPolygon(p: Poly, dist: number[]): Poly | null {
       // Cap the miter at three times the larger offset.
       const vx = p[i * 2]!;
       const vy = p[i * 2 + 1]!;
-      const m = Math.hypot(x - vx, y - vy);
+      const m = exact.hypot(x - vx, y - vy);
       const cap = 3 * Math.max(dist[i]!, dist[(i - 1 + n) % n]!);
       if (m > cap) {
         x = vx + ((x - vx) * cap) / m;
@@ -106,12 +107,12 @@ export function dedupe(p: Poly, kinds: number[], eps = 0.5): { p: Poly; kinds: n
     const x = p[i * 2]!;
     const y = p[i * 2 + 1]!;
     const m = op.length;
-    if (m && Math.hypot(op[m - 2]! - x, op[m - 1]! - y) < eps) continue;
+    if (m && exact.hypot(op[m - 2]! - x, op[m - 1]! - y) < eps) continue;
     op.push(x, y);
     ok.push(kinds[i]!);
   }
   const m = op.length;
-  if (m >= 4 && Math.hypot(op[0]! - op[m - 2]!, op[1]! - op[m - 1]!) < eps) {
+  if (m >= 4 && exact.hypot(op[0]! - op[m - 2]!, op[1]! - op[m - 1]!) < eps) {
     op.splice(m - 2, 2);
     ok.pop();
   }
@@ -128,8 +129,8 @@ export function dedupe(p: Poly, kinds: number[], eps = 0.5): { p: Poly; kinds: n
       const ay = op[i * 2 + 1]! - op[h * 2 + 1]!;
       const bx = op[j * 2]! - op[i * 2]!;
       const by = op[j * 2 + 1]! - op[i * 2 + 1]!;
-      const la = Math.hypot(ax, ay);
-      const lb = Math.hypot(bx, by);
+      const la = exact.hypot(ax, ay);
+      const lb = exact.hypot(bx, by);
       if (ax * bx + ay * by > 0 && Math.abs(ax * by - ay * bx) < 0.05 * la * lb) {
         op.splice(i * 2, 2);
         ok.splice(i, 1);

@@ -23,6 +23,7 @@
  * over the global grid, out of the forest where one is. The kernel's own bounds (the local
  * floor, the mountains' share, the humid climates) are left to the score; the renders judge.
  */
+import * as exact from '../../core/exact';
 import { directionToCubeFace as directionToCubeFaceInto } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { tileForDirection, tileKeyString } from '../../core/tiles';
@@ -175,12 +176,12 @@ export interface LandformSiteInput {
 export function headingBetween(a: Readonly<Vec3d>, b: Readonly<Vec3d>): number {
   const { east, north } = localFrame(a);
   const d = b.clone().sub(a);
-  return Math.atan2(d.dot(east), d.dot(north));
+  return exact.atan2(d.dot(east), d.dot(north));
 }
 
 /** The arc (m) between unit directions on a sphere of radius `R`. */
 const arc = (a: Readonly<Vec3d>, b: Readonly<Vec3d>, R: number) =>
-  Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * R;
+  exact.acos(Math.max(-1, Math.min(1, a.dot(b)))) * R;
 
 /**
  * Whether the line from an eye (`from`, `fromAlt` m over the sea) to a target (`to`, `toAlt`)
@@ -435,9 +436,9 @@ function viewpoints(
         const eyeAlt = g + S.eye;
         if (!lineOfSight(p, eyeAlt, site.at, aim, heightAt, R, S.clearance)) continue;
         // Looking up at the face, from a middling distance, out of the forest.
-        const angle = Math.atan2(site.top - eyeAlt, dist);
+        const angle = exact.atan2(site.top - eyeAlt, dist);
         const wood = (forest?.[cellOf(p)] ?? 0) / 255;
-        const score = angle - 0.05 * Math.abs(Math.log(dist / 1500)) - (wood > S.forest ? 0.1 : 0);
+        const score = angle - 0.05 * Math.abs(exact.log(dist / 1500)) - (wood > S.forest ? 0.1 : 0);
         all.push({ eye: p, eyeGround: g, distance: dist, score });
       }
     }
@@ -591,7 +592,7 @@ export async function landformsOnTiles(
         continue;
       // The top's elevation angle over the foreground's (its ground and trees short of the site).
       const eyeAlt = g + S.eye;
-      const up = Math.atan2(top - eyeAlt, e.distance);
+      const up = exact.atan2(top - eyeAlt, e.distance);
       let fore = -Math.PI / 2;
       for (let d = T.step; d < e.distance * (1 - T.near); d += T.step) {
         const t = d / e.distance;
@@ -600,7 +601,7 @@ export async function landformsOnTiles(
           .scale(1 - t)
           .addScaled(site.at, t)
           .normalize();
-        fore = Math.max(fore, Math.atan2(tall(p) - eyeAlt - (d * d) / (2 * R), d));
+        fore = Math.max(fore, exact.atan2(tall(p) - eyeAlt - (d * d) / (2 * R), d));
       }
       const rise = up - fore;
       if (rise < T.rise) continue;
@@ -631,7 +632,7 @@ export async function landformsOnTiles(
 /** How well a landform shows from an eye: its rise over the foreground, capped, at a middling distance. */
 function viewScore(rise: number, distance: number): number {
   const T = LANDFORM_TILES;
-  return Math.min(rise, T.fullRise) - 0.03 * Math.abs(Math.log(distance / T.distance));
+  return Math.min(rise, T.fullRise) - 0.03 * Math.abs(exact.log(distance / T.distance));
 }
 
 /** The world's highest summit as the global grid has it, and a viewpoint on it. */
@@ -714,8 +715,8 @@ export function summitView(
   const out = (b: number, dist: number) =>
     at
       .clone()
-      .addScaled(north, (Math.cos(b) * dist) / R)
-      .addScaled(east, (Math.sin(b) * dist) / R)
+      .addScaled(north, (exact.cos(b) * dist) / R)
+      .addScaled(east, (exact.sin(b) * dist) / R)
       .normalize();
   let best: { eye: Vec3d; g: number; dist: number; rise: number } | null = null;
   let fallback: { eye: Vec3d; g: number; dist: number; rise: number } | null = null;
@@ -727,7 +728,7 @@ export function summitView(
       const eyeAlt = g + V.eye;
       const rise = z - eyeAlt;
       if (!fallback || rise > fallback.rise) fallback = { eye, g, dist, rise };
-      if (Math.atan2(rise, dist) > V.maxAngle) continue;
+      if (exact.atan2(rise, dist) > V.maxAngle) continue;
       if (!lineOfSight(eye, eyeAlt, at, z, heightAt, R, 10, 200, 0.05)) continue;
       if (!best || rise > best.rise) best = { eye, g, dist, rise };
     }
@@ -795,7 +796,7 @@ function skyline(
   const T = SUMMIT_TILES;
   const { east, north } = localFrame(eye);
   const to = top.clone().sub(eye);
-  const b0 = Math.atan2(to.dot(east), to.dot(north));
+  const b0 = exact.atan2(to.dot(east), to.dot(north));
   let most = -Math.PI / 2;
   for (const az of T.skylineAz)
     for (const side of [-1, 1]) {
@@ -803,11 +804,11 @@ function skyline(
       for (let r = T.skylineStep * 4; r <= dist + T.skyline; r += T.skylineStep) {
         const p = eye
           .clone()
-          .addScaled(north, (Math.cos(b) * r) / R)
-          .addScaled(east, (Math.sin(b) * r) / R)
+          .addScaled(north, (exact.cos(b) * r) / R)
+          .addScaled(east, (exact.sin(b) * r) / R)
           .normalize();
         const z = ground(p) - (r * r) / (2 * R);
-        most = Math.max(most, Math.atan2(z - eyeAlt, r));
+        most = Math.max(most, exact.atan2(z - eyeAlt, r));
       }
     }
   return most;
@@ -818,8 +819,8 @@ function aroundPoint(c: Readonly<Vec3d>, b: number, dist: number, R: number): Ve
   const { east, north } = localFrame(c);
   return c
     .clone()
-    .addScaled(north, (Math.cos(b) * dist) / R)
-    .addScaled(east, (Math.sin(b) * dist) / R)
+    .addScaled(north, (exact.cos(b) * dist) / R)
+    .addScaled(east, (exact.sin(b) * dist) / R)
     .normalize();
 }
 
@@ -839,9 +840,9 @@ function topIn(
     const from = center.clone();
     for (let y = -reach; y <= reach; y += step)
       for (let x = -reach; x <= reach; x += step) {
-        const r = Math.hypot(x, y);
+        const r = exact.hypot(x, y);
         if (r > reach) continue;
-        const p = r > 0 ? aroundPoint(from, Math.atan2(x, y), r, R) : from.clone();
+        const p = r > 0 ? aroundPoint(from, exact.atan2(x, y), r, R) : from.clone();
         const z = ground(p);
         if (z > height) {
           height = z;
@@ -868,7 +869,7 @@ export async function topOnTiles(
   const step = Math.min(T.reach, 500);
   for (let y = -T.reach; y <= T.reach; y += step)
     for (let x = -T.reach; x <= T.reach; x += step)
-      pts.push(aroundPoint(at, Math.atan2(x, y), Math.hypot(x, y), R));
+      pts.push(aroundPoint(at, exact.atan2(x, y), exact.hypot(x, y), R));
   const ground = (await tileGround(synth, pts, T.level)).height;
   return topIn(ground, at, R);
 }
@@ -890,8 +891,8 @@ export async function summitOnTiles(synth: SightTiles, s: Summit, R: number): Pr
     const { east, north } = localFrame(c);
     return c
       .clone()
-      .addScaled(north, (Math.cos(b) * dist) / R)
-      .addScaled(east, (Math.sin(b) * dist) / R)
+      .addScaled(north, (exact.cos(b) * dist) / R)
+      .addScaled(east, (exact.sin(b) * dist) / R)
       .normalize();
   };
   const disc = (c: Readonly<Vec3d>, reach: number) => {
@@ -899,7 +900,7 @@ export async function summitOnTiles(synth: SightTiles, s: Summit, R: number): Pr
     const step = Math.min(reach, 1000);
     for (let y = -reach; y <= reach; y += step)
       for (let x = -reach; x <= reach; x += step)
-        pts.push(around(c, Math.atan2(x, y), Math.hypot(x, y)));
+        pts.push(around(c, exact.atan2(x, y), exact.hypot(x, y)));
     return pts;
   };
   const near = (await tileGround(synth, disc(s.at, T.reach + T.walk), T.level)).height;
@@ -930,7 +931,7 @@ export async function summitOnTiles(synth: SightTiles, s: Summit, R: number): Pr
         const eyeAlt = height - below;
         const up = eyeAlt - g;
         if (up < T.least) continue;
-        const angle = Math.atan2(below, dist);
+        const angle = exact.atan2(below, dist);
         if (!lineOfSight(eye, eyeAlt, at, height, ground, R, T.clearance, T.sightStep, 0.03))
           continue;
         const margin = angle - skyline(eye, eyeAlt, at, dist, ground, R);

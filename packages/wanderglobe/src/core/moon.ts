@@ -24,6 +24,7 @@
  * `sunDirection`. The stars are drawn through the same angle, so sun, moon
  * and stars keep their places among each other.
  */
+import * as exact from './exact';
 import { planetTime, seasonPhase, subsolarLongitude } from './calendar';
 import type { WorldCalendar, OrbitParams } from './calendar';
 import { latLonToDirection } from './coords';
@@ -70,7 +71,7 @@ function sunLongitude(t: WorldTime, orbit: OrbitParams, cal: WorldCalendar): Rad
 
 /** Right ascension of a point on the ecliptic at longitude `lon`. */
 function eclipticRightAscension(lon: Radians, tilt: Radians): Radians {
-  return Math.atan2(Math.sin(lon) * Math.cos(tilt), Math.cos(lon));
+  return exact.atan2(exact.sin(lon) * exact.cos(tilt), exact.cos(lon));
 }
 
 /**
@@ -97,14 +98,14 @@ export function moonDirection(
   const lon = sunLongitude(t, orbit, cal) + moonElongation(t, orbit, cal);
   const node = NODE_EPOCH - (TAU * planetTime(t, orbit, cal)) / (NODE_PERIOD_YEARS * orbit.year);
   // Ecliptic latitude on an orbit inclined to the ecliptic, from the angle past the node.
-  const sinLat = Math.sin(MOON_INCLINATION) * Math.sin(lon - node);
+  const sinLat = exact.sin(MOON_INCLINATION) * exact.sin(lon - node);
   const cosLat = Math.sqrt(1 - sinLat * sinLat);
   // Ecliptic to equatorial: a turn by the axial tilt about the equinox line.
-  const x = cosLat * Math.cos(lon);
-  const y = cosLat * Math.sin(lon) * Math.cos(tilt) - sinLat * Math.sin(tilt);
-  const z = cosLat * Math.sin(lon) * Math.sin(tilt) + sinLat * Math.cos(tilt);
-  const declination = Math.asin(Math.max(-1, Math.min(1, z)));
-  const rightAscension = Math.atan2(y, x);
+  const x = cosLat * exact.cos(lon);
+  const y = cosLat * exact.sin(lon) * exact.cos(tilt) - sinLat * exact.sin(tilt);
+  const z = cosLat * exact.sin(lon) * exact.sin(tilt) + sinLat * exact.cos(tilt);
+  const declination = exact.asin(Math.max(-1, Math.min(1, z)));
+  const rightAscension = exact.atan2(y, x);
   return latLonToDirection(declination, rightAscension + celestialRotation(t, orbit, cal), out);
 }
 
@@ -146,6 +147,6 @@ export function moonlightFraction(
   moon: Readonly<{ x: number; y: number; z: number }>,
 ): number {
   const cos = Math.max(-1, Math.min(1, sun.x * moon.x + sun.y * moon.y + sun.z * moon.z));
-  const alpha = Math.PI - Math.acos(cos);
-  return Math.max(0, (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI);
+  const alpha = Math.PI - exact.acos(cos);
+  return Math.max(0, (exact.sin(alpha) + (Math.PI - alpha) * exact.cos(alpha)) / Math.PI);
 }

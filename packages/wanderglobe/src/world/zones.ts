@@ -20,6 +20,7 @@
  * Names come from `rng(seed, "names").fork("zones")` and recipes from
  * `rng(seed, "zones")`, both in zone order.
  */
+import * as exact from '../core/exact';
 import { directionToCubeFace } from '../core/coords';
 import type { CubeFaceUv } from '../core/coords';
 import { MinHeap } from '../core/heap';
@@ -371,7 +372,7 @@ export function segmentZones(
     }
   }
   // 4. Merge small zones into their longest-bordering neighbor, smallest first.
-  const minCells = Math.ceil((Math.PI / 4) * (T.minDiameter / cellSize) ** 2);
+  const minCells = Math.ceil((Math.PI / 4) * exact.pow(T.minDiameter / cellSize, 2));
   const size = new Int32Array(zones);
   for (let c = 0; c < count; c++) if (zone[c]! >= 0) size[zone[c]!]!++;
   const parent = Int32Array.from({ length: zones }, (_, i) => i);
@@ -632,12 +633,12 @@ export function segmentZones(
   const topo = new Toponymy(rng(seed, 'names').fork('zones'));
   const records: ZoneRecord[] = [];
   for (let z = 0; z < ids; z++) {
-    const l = Math.hypot(sx[z]!, sy[z]!, sz[z]!) || 1;
+    const l = exact.hypot(sx[z]!, sy[z]!, sz[z]!) || 1;
     const b = argmax(biomeCount, z * 32, 32);
     const p = argmax(provCount, z * 16, 16);
     const anchor: [number, number, number] = [sx[z]! / l, sy[z]! / l, sz[z]! / l];
     // Naming flavor by region of the globe: neighboring zones share it, distant ones differ.
-    const lon = Math.atan2(anchor[0], anchor[2]);
+    const lon = exact.atan2(anchor[0], anchor[2]);
     const flavor = LAND_FLAVORS[Math.floor(((lon + Math.PI) / (2 * Math.PI)) * 4) % 4]!;
     const area = cells[z]! * cellArea;
     records.push({

@@ -20,6 +20,7 @@
  *
  * Pure: no three.js; the positions are float32 relative to an anchor (Rule 4).
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { EditSurfaces } from '../edits/checks';
 import type { WorldSeed } from '../../core/rng';
@@ -121,7 +122,7 @@ export class EditsDebug {
     marks: readonly DebugMark[] = [],
   ): DebugLines {
     const R = this.radius;
-    const cosRange = Math.cos(range / R);
+    const cosRange = exact.cos(range / R);
     const pos: number[] = [];
     const col: number[] = [];
     const anchor = new Vec3d(center.x, center.y, center.z)
@@ -259,8 +260,8 @@ export class EditsDebug {
         const a = (k / 48) * 2 * Math.PI;
         const d = up
           .clone()
-          .addScaled(fwd, (r * Math.cos(a)) / R)
-          .addScaled(east, (r * Math.sin(a)) / R)
+          .addScaled(fwd, (r * exact.cos(a)) / R)
+          .addScaled(east, (r * exact.sin(a)) / R)
           .normalize();
         if (prev) segment(prev, d, EDITS_DEBUG_COLORS.mouth);
         prev = d;

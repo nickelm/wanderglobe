@@ -12,6 +12,7 @@
  * arterials); the organic plan reads its direction to run a ward's back lane along the
  * shore or the contour, where the field is strong. The major eigenvector points along θ.
  */
+import * as exact from '../../core/exact';
 import { Lattice, LineSet, smoothstep } from './geom';
 import type { SettlementGround } from './types';
 
@@ -80,25 +81,25 @@ export class TensorField {
     readonly options: FieldOptions,
   ) {
     this.boundaries = new LineSet(lines.boundaries, 300);
-    this.cache = new Lattice(FIELD_STEP, (x, y) => this.exact(x, y));
+    this.cache = new Lattice(FIELD_STEP, (x, y) => this.tensorAt(x, y));
   }
 
   /** The summed tensor (w cos 2θ, w sin 2θ) and the slope at (x, y). */
-  private exact(x: number, y: number): [number, number, number] {
+  private tensorAt(x: number, y: number): [number, number, number] {
     const o = this.options;
     let sx = 0;
     let sy = 0;
     const add = (angle: number, w: number) => {
-      sx += w * Math.cos(2 * angle);
-      sy += w * Math.sin(2 * angle);
+      sx += w * exact.cos(2 * angle);
+      sy += w * exact.sin(2 * angle);
     };
     // Boundaries (coasts come as many short pieces): the nearest one only.
     const b = this.boundaries.nearest(x, y, 3 * o.boundaryReach);
-    if (b.d < Infinity) add(b.angle, b.weight * Math.exp(-((b.d / o.boundaryReach) ** 2)));
+    if (b.d < Infinity) add(b.angle, b.weight * exact.exp(-exact.pow(b.d / o.boundaryReach, 2)));
     const [gx, gy] = this.ground.gradient(x, y);
-    const slope = Math.hypot(gx, gy);
+    const slope = exact.hypot(gx, gy);
     if (slope > 0.03) {
-      add(Math.atan2(gy, gx) + Math.PI / 2, o.contourWeight * smoothstep(0.03, 0.1, slope));
+      add(exact.atan2(gy, gx) + Math.PI / 2, o.contourWeight * smoothstep(0.03, 0.1, slope));
     }
     return [sx, sy, slope];
   }
@@ -119,6 +120,6 @@ export class TensorField {
       (a[k]! * (1 - u) + b[k]! * u) * (1 - v) + (c[k]! * (1 - u) + d[k]! * u) * v;
     const sx = mix(0);
     const sy = mix(1);
-    return { angle: Math.atan2(sy, sx) / 2, strength: Math.hypot(sx, sy), slope: mix(2) };
+    return { angle: exact.atan2(sy, sx) / 2, strength: exact.hypot(sx, sy), slope: mix(2) };
   }
 }

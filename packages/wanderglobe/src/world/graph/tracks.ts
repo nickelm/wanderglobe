@@ -21,6 +21,7 @@
  * local road with a dirt surface and no traffic, in the order of the settlements.
  * Deterministic: no random numbers; ties break by the order links were found.
  */
+import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
 import { Vec3d } from '../../core/vec3d';
 import { RoadClass, RoadSurface } from './graph';
@@ -83,7 +84,7 @@ export function buildTracks(
     const dx = b[bo]! - ax;
     const dy = b[bo + 1]! - ay;
     const dz = b[bo + 2]! - az;
-    const len = Math.hypot(dx, dy, dz) * radius;
+    const len = exact.hypot(dx, dy, dz) * radius;
     const steps = Math.max(1, Math.ceil(len / TRACK_TUNING.sample));
     let own = -2;
     let last = -1;

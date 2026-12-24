@@ -26,6 +26,7 @@
  * Deterministic, no stream: the cells' integer hashes (canopy.ts's `cellHash`) decide every choice,
  * so a boundary is the same seen from either field and from any chunk the renderer builds.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { cellHash, FIELD_CELL, hashBits, SEED_FIELD, voronoi } from '../canopy';
 import { VILLAGE_MIN_POPULATION } from '../graph/graph';
@@ -169,7 +170,7 @@ function decideCell(cell: readonly number[], ctx: BoundaryContext): BoundedCell 
   let bestD = Infinity;
   for (const i of near) {
     const dot = up.x * sp[i * 3]! + up.y * sp[i * 3 + 1]! + up.z * sp[i * 3 + 2]!;
-    const dist = Math.acos(Math.min(1, dot)) * R;
+    const dist = exact.acos(Math.min(1, dot)) * R;
     // Off every built-up ground.
     if (dist < builtUpRadius(pop[i]!) + B.townClear) return null;
     if (dist < bestD) {
@@ -264,14 +265,14 @@ export function cellBoundaries(
     for (const i of ctx.settlementsNear(site, B.reach + 2000)) {
       c.set(sp[i * 3]!, sp[i * 3 + 1]!, sp[i * 3 + 2]!);
       const r = builtUpRadius(ctx.settlements.population[i]!) + B.townClear;
-      if (Math.acos(Math.min(1, c.dot(site))) * R > r + FIELD_CELL * 2) continue;
+      if (exact.acos(Math.min(1, c.dot(site))) * R > r + FIELD_CELL * 2) continue;
       const [x, y] = toLocal(f, c, R);
       towns.push({ x, y, r });
     }
   }
   /** Whether (x, y) is kept clear: a line's clearance (but `skip`'s), the built-up ground. */
   const blocked = (x: number, y: number, skip?: LocalLine): boolean => {
-    for (const t of towns) if (Math.hypot(x - t.x, y - t.y) < t.r) return true;
+    for (const t of towns) if (exact.hypot(x - t.x, y - t.y) < t.r) return true;
     for (const l of lines) {
       if (l === skip) continue;
       if (Math.abs(lineDistance(l.points, x, y)) < l.clear) return true;
@@ -280,7 +281,7 @@ export function cellBoundaries(
   };
   const dirOf = (x: number, y: number) => toDir(f, x, y, R);
   const tangentOf = (dx: number, dy: number): Vec3d => {
-    const l = Math.hypot(dx, dy) || 1;
+    const l = exact.hypot(dx, dy) || 1;
     return new Vec3d()
       .addScaled(f.north, dx / l)
       .addScaled(f.east, dy / l)
@@ -313,7 +314,7 @@ export function cellBoundaries(
           const [i0, i1] = atStart ? [0, 1] : [m - 1, m - 2];
           const dx = run[i0 * 2]! - run[i1 * 2]!;
           const dy = run[i0 * 2 + 1]! - run[i1 * 2 + 1]!;
-          const l = Math.hypot(dx, dy) || 1;
+          const l = exact.hypot(dx, dy) || 1;
           run[i0 * 2] = run[i0 * 2]! + (dx / l) * B.corner;
           run[i0 * 2 + 1] = run[i0 * 2 + 1]! + (dy / l) * B.corner;
         };
@@ -321,7 +322,7 @@ export function cellBoundaries(
         if (j === n - 1 && extendEnd) ext(false);
         let length = 0;
         for (let q = 2; q < run.length; q += 2)
-          length += Math.hypot(run[q]! - run[q - 2]!, run[q + 1]! - run[q - 1]!);
+          length += exact.hypot(run[q]! - run[q - 2]!, run[q + 1]! - run[q - 1]!);
         if (length >= B.minRun) {
           const steps = Math.max(1, Math.ceil(length / B.segment));
           const pts = new Float64Array((steps + 1) * 3);
@@ -331,12 +332,12 @@ export function cellBoundaries(
           for (let s = 0; s <= steps; s++) {
             const target = (length * s) / steps;
             while (q + 4 < run.length) {
-              const l = Math.hypot(run[q + 2]! - run[q]!, run[q + 3]! - run[q + 1]!);
+              const l = exact.hypot(run[q + 2]! - run[q]!, run[q + 3]! - run[q + 1]!);
               if (acc + l >= target) break;
               acc += l;
               q += 2;
             }
-            const l = Math.hypot(run[q + 2]! - run[q]!, run[q + 3]! - run[q + 1]!) || 1;
+            const l = exact.hypot(run[q + 2]! - run[q]!, run[q + 3]! - run[q + 1]!) || 1;
             const t = Math.min(1, Math.max(0, (target - acc) / l));
             const x = run[q]! + (run[q + 2]! - run[q]!) * t;
             const y = run[q + 1]! + (run[q + 3]! - run[q + 1]!) * t;
@@ -367,12 +368,12 @@ export function cellBoundaries(
     const ay = poly[e * 2 + 1]!;
     const bx = poly[((e + 1) % m) * 2]!;
     const by = poly[((e + 1) % m) * 2 + 1]!;
-    const L = Math.hypot(bx - ax, by - ay);
+    const L = exact.hypot(bx - ax, by - ay);
     if (L < 0.5) continue;
     // The neighbor across the edge's middle.
     let nx = by - ay;
     let ny = -(bx - ax);
-    const nl = Math.hypot(nx, ny);
+    const nl = exact.hypot(nx, ny);
     nx /= nl;
     ny /= nl;
     const mx = (ax + bx) / 2;
@@ -415,7 +416,7 @@ export function cellBoundaries(
           lines.some((o) => o.kind !== 'path' && Math.abs(lineDistance(o.points, x, y)) < o.clear)
         )
           continue;
-        if (towns.some((t) => Math.hypot(x - t.x, y - t.y) < t.r)) continue;
+        if (towns.some((t) => exact.hypot(x - t.x, y - t.y) < t.r)) continue;
         const hs = cellHash(seed, Math.round(x * 4), Math.round(y * 4), SEED_BOUND);
         const share = me.style === BoundaryStyle.Wall ? B.stileShare.wall : B.stileShare.hedge;
         out.marks.push({
@@ -440,7 +441,7 @@ export function cellBoundaries(
     for (let q = 0; q + 3 < p.length; q += 2) {
       const dx = p[q + 2]! - p[q]!;
       const dy = p[q + 3]! - p[q + 1]!;
-      const len = Math.hypot(dx, dy);
+      const len = exact.hypot(dx, dy);
       if (len < 1e-6) continue;
       // The path's left normal, (−dy, dx).
       const ox = (-dy / len) * off * side;
@@ -465,7 +466,7 @@ export function cellBoundaries(
       if (hashBits(hs, 1) >= B.cairns) continue;
       const vx = poly[k * 2]!;
       const vy = poly[k * 2 + 1]!;
-      const l = Math.hypot(vx - cx, vy - cy);
+      const l = exact.hypot(vx - cx, vy - cy);
       if (l < B.cairnInset * 2) continue;
       const x = vx - ((vx - cx) / l) * B.cairnInset;
       const y = vy - ((vy - cy) / l) * B.cairnInset;

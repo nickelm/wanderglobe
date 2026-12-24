@@ -3,6 +3,7 @@
  * cell mask, the shape of a region (anchor, extent, label axis), and polyline
  * simplification and smoothing on the unit sphere.
  */
+import * as exact from '../../core/exact';
 import type { CubeGrid } from '../../core/cubeGrid';
 import { Vec3d } from '../../core/vec3d';
 import type { Point } from '../graph/graph';
@@ -50,14 +51,14 @@ export function dot(a: Readonly<Point>, b: Readonly<Point>): number {
 }
 
 export function normalize(p: Point): Point {
-  const l = Math.hypot(p[0], p[1], p[2]) || 1;
+  const l = exact.hypot(p[0], p[1], p[2]) || 1;
   return [p[0] / l, p[1] / l, p[2] / l];
 }
 
 /** Local east and north unit vectors at a unit direction (+Y is north). */
 export function tangentFrame(p: Readonly<Point>): { east: Point; north: Point } {
   let east: Point = [p[2], 0, -p[0]];
-  const l = Math.hypot(east[0], east[2]);
+  const l = exact.hypot(east[0], east[2]);
   east = l < 1e-9 ? [1, 0, 0] : [east[0] / l, 0, east[2] / l];
   const north: Point = [
     p[1] * east[2] - p[2] * east[1],
@@ -69,8 +70,8 @@ export function tangentFrame(p: Readonly<Point>): { east: Point; north: Point } 
 
 /** The point at angle t (rad) from `a` along the great circle with unit tangent `d`. */
 export function along(a: Readonly<Point>, d: Readonly<Point>, t: number): Point {
-  const c = Math.cos(t);
-  const s = Math.sin(t);
+  const c = exact.cos(t);
+  const s = exact.sin(t);
   return [a[0] * c + d[0] * s, a[1] * c + d[1] * s, a[2] * c + d[2] * s];
 }
 
@@ -162,7 +163,7 @@ export function regionShape(
   for (const c of cells) {
     const p = cellPoint(grid, c);
     const k = dot(p, anchor);
-    maxAngle = Math.max(maxAngle, Math.acos(Math.min(1, k)));
+    maxAngle = Math.max(maxAngle, exact.acos(Math.min(1, k)));
     if (k <= 0.05) continue;
     // Gnomonic projection around the anchor.
     const x = dot(p, east) / k;
@@ -172,11 +173,11 @@ export function regionShape(
     syy += y * y * a;
     sxy += x * y * a;
   }
-  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const theta = 0.5 * exact.atan2(2 * sxy, sxx - syy);
   const dir: Point = normalize([
-    east[0] * Math.cos(theta) + north[0] * Math.sin(theta),
-    east[1] * Math.cos(theta) + north[1] * Math.sin(theta),
-    east[2] * Math.cos(theta) + north[2] * Math.sin(theta),
+    east[0] * exact.cos(theta) + north[0] * exact.sin(theta),
+    east[1] * exact.cos(theta) + north[1] * exact.sin(theta),
+    east[2] * exact.cos(theta) + north[2] * exact.sin(theta),
   ]);
   const step = (0.5 * Math.PI) / 2 / grid.n;
   const v = new Vec3d();
@@ -207,7 +208,7 @@ function offLine(p: Readonly<Point>, a: Readonly<Point>, b: Readonly<Point>): nu
     a[2] * b[0] - a[0] * b[2],
     a[0] * b[1] - a[1] * b[0],
   ]);
-  return Math.abs(Math.asin(Math.max(-1, Math.min(1, dot(p, n)))));
+  return Math.abs(exact.asin(Math.max(-1, Math.min(1, dot(p, n)))));
 }
 
 /** Douglas–Peucker simplification with an angular tolerance (rad). */
@@ -267,7 +268,7 @@ export function smooth(points: Point[], rounds = 2): Point[] {
 export function polylineLength(points: readonly Point[], radius: number): number {
   let s = 0;
   for (let i = 1; i < points.length; i++) {
-    s += Math.acos(Math.min(1, dot(points[i - 1]!, points[i]!)));
+    s += exact.acos(Math.min(1, dot(points[i - 1]!, points[i]!)));
   }
   return s * radius;
 }
