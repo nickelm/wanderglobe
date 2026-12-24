@@ -11,7 +11,8 @@
  * - **Whichever weapon.** A blade from its middle to its tip, the head of an axe, both ends of a
  *   staff, both hands where both strike, a fist, and an arrow on its way.
  * - **Where it lands** (`burst`), what stays at the legs of the slowed (`wisp`), what goes round
- *   the user (`sign`), and the claws of a critical hit beside the weapon's own path.
+ *   the user (`sign`), and the claws of a critical hit beside the weapon's own path, one after the
+ *   other where both hands strike.
  * - **The cost.** Two draws for a whole scene, none while nothing is in the air, and nothing made
  *   after the constructor. Both materials are drawn unseen in the first frames, so that no shader
  *   is compiled in a fight.
@@ -105,6 +106,12 @@ class Strand {
   /** The claws beside it: when they were torn, and in which colors. */
   clawed = -Infinity;
   claws: TraceColors | null = null;
+
+  tear(at: number, colors: TraceColors): void {
+    this.clawed = at;
+    this.claws = colors;
+    if (this.from === Infinity) this.from = this.path.from;
+  }
 }
 
 interface Arc {
@@ -151,6 +158,8 @@ interface Follow {
   edge: Edge;
   stroke: Stroke;
   strand: Strand | null;
+  /** The claws it gets as it lands, where the other hand has landed a critical hit already. */
+  claws: TraceColors | null;
 }
 
 const NO_EDGE: Edge = { inner: [0, 0, 0], outer: [0, 0, 0] };
@@ -182,6 +191,7 @@ export class TraceActor implements HeldWatcher {
     edge: NO_EDGE,
     stroke: { from: 0, lands: 0, to: 0 },
     strand: null,
+    claws: null,
   }));
   private weapons: readonly unknown[] = [];
 
@@ -221,10 +231,24 @@ export class TraceActor implements HeldWatcher {
     if (d < 0) for (let k = 0; k < 4; k++) this.turnBefore[k] *= -1;
   }
 
-  /** The strand of the hand that struck last, for the claws. */
-  get struck(): Strand | null {
-    for (const f of this.follows) if (f.strand) return f.strand;
-    return null;
+  /**
+   * The blow under way was a critical hit: claws beside each hand that strikes, the second hand's
+   * as it comes down itself. Whether there is a blow to have them.
+   */
+  claw(colors: TraceColors): boolean {
+    let any = false;
+    let hand = -1;
+    const time = this.figure?.animator.state.actionTime ?? 0;
+    for (const f of this.follows) {
+      // One end of a staff has them, not both.
+      if (!f.strand || f.hand === hand) continue;
+      hand = f.hand;
+      // The rules' landing and the first hand's are the same moment, give or take a frame.
+      if (any && this.clip && time < f.stroke.lands) f.claws = colors;
+      else f.strand.tear(this.traces.time, colors);
+      any = true;
+    }
+    return any;
   }
 
   get shape(): string | null {
@@ -365,13 +389,14 @@ export class TraceActor implements HeldWatcher {
     f.stroke = stroke;
     const strand = this.traces.strand(this.feet);
     f.strand = strand;
+    f.claws = null;
     strand.edge = this.trace?.edge ?? null;
     strand.size = (this.figure?.bounds.height ?? TRACE_TUNING.body) / TRACE_TUNING.body;
   }
 
   private close(f: Follow): void {
     const s = f.strand;
-    f.strand = null;
+    f.strand = f.claws = null;
     if (!s) return;
     if (s.from === Infinity) s.live = false;
     else if (s.to === Infinity) s.to = Math.max(s.from, s.path.to);
@@ -412,6 +437,10 @@ export class TraceActor implements HeldWatcher {
         ends[o + 2] += fz;
       }
       s.path.add(t, ends);
+      if (f.claws && time >= f.stroke.lands) {
+        s.tear(t - (time - f.stroke.lands) * rate, f.claws);
+        f.claws = null;
+      }
       if (s.from === Infinity && time >= f.stroke.from)
         s.from = Math.max(s.path.from, t - (time - f.stroke.from) * rate);
       if (s.to === Infinity && time >= f.stroke.to) {
@@ -666,8 +695,8 @@ export class StyleTraces {
       }
       case 'hit':
         this.lands(e.id, e.target, e.ability);
-        // The flag comes with the shapes' rule (D-1029); events without it are plain.
-        if ((e as { critical?: boolean }).critical) this.claw(e.id, e.target);
+        // Whoever is in a shape lands nothing else (D-1029).
+        if (e.critical) this.claw(e.id, e.target);
         break;
       case 'slow':
         this.lands(e.id, e.target, 'hamstring');
@@ -824,11 +853,8 @@ export class StyleTraces {
   /** The claws of a critical hit, beside the way the weapon came. */
   private claw(by: string, on: string): void {
     const actor = this.actors.get(by);
-    const s = actor?.struck;
-    if (!actor || !s) return;
-    s.clawed = this.time;
-    s.claws = clawColors(actor.shape);
-    if (s.from === Infinity) s.from = s.path.from;
+    const colors = clawColors(actor?.shape ?? null);
+    if (!actor?.claw(colors)) return;
     const struck = this.bodyOf(on);
     if (!struck) return;
     const { a } = this;
@@ -837,7 +863,7 @@ export class StyleTraces {
       .addScaled(struck.up, 0.62 * struck.height);
     for (let i = 0; i < CRITICAL_TRACE.sparks; i++) {
       const v = () => (this.roll() - 0.5) * 7;
-      this.motes.add('spark', s.claws, this.time, 0.3, a.x, a.y, a.z, v(), v(), v(), 0.045);
+      this.motes.add('spark', colors, this.time, 0.3, a.x, a.y, a.z, v(), v(), v(), 0.045);
     }
   }
 

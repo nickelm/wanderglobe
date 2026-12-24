@@ -13,6 +13,7 @@ import type { CharacterAssets } from '../src/app/character/assets';
 import { HELD_SLOTS } from '../src/app/character/plan';
 import { BjaraView, BJARA_LOOK } from '../src/app/proving/bjaraView';
 import { BlockyWolf } from '../src/app/proving/blockyWolf';
+import { FightTraces } from '../src/app/proving/fightTraces';
 import { FOE_FIGURE, FoeFigure } from '../src/app/proving/foeFigure';
 import { fallenFade } from '../src/app/proving/foeView';
 import { provingFloor, sharedSurface } from '../src/app/proving/hero';
@@ -154,10 +155,12 @@ function page(withFigures?: CharacterAssets | (() => Promise<CharacterAssets>)) 
   combat.add(combat.playerSpec());
   const obstacles = provingObstacles(ground, () => true);
   const surface = sharedSurface((a) => bareSurface(a));
+  const traces = new FightTraces(combat);
   const foes = new ProvingFoes(ground, combat, {
     seed: 1983,
     attempt: 1,
     obstacles,
+    trace: traces.actor,
     floorAt: provingFloor(ground, obstacles),
     ...(withFigures
       ? {
@@ -173,10 +176,12 @@ function page(withFigures?: CharacterAssets | (() => Promise<CharacterAssets>)) 
     { seed: 1983, attempt: 1, obstacles },
     () => new BlockyWolf(),
   );
+  traces.drawn.push(foes.feetOf);
   const eye = new Vec3d();
   const p = {
     ground,
     combat,
+    traces,
     foes,
     wolves,
     surface,
@@ -191,10 +196,12 @@ function page(withFigures?: CharacterAssets | (() => Promise<CharacterAssets>)) 
       me.health = me.spec.health;
       combat.step(DT);
       p.events = [...extra, ...combat.drain()];
+      traces.frame(DT, p.events);
       wolves.frame(DT, p.events);
       foes.frame(DT, p.events);
       wolves.place(eye);
       foes.place(eye);
+      traces.place(eye);
     },
     run(seconds: number) {
       for (let i = 0; i < Math.round(seconds / DT); i++) p.tick();
@@ -657,11 +664,11 @@ describe('the proving ground’s foes: the figures’ cues', () => {
     }, 60_000);
 
     /** A bärsärk in the chase, dressed, and its bear; the characters' files as they are. */
-    const berserk = async () => {
+    const berserk = async (people = 'human') => {
       const p = page(assets);
-      const road = PROVING_FOE_SPOTS.road;
+      const road = spotOf('barsark', people)!;
       p.stand(road.x, road.y - 10);
-      p.foes.put({ kind: 'barsark', people: 'human', count: 1 });
+      p.foes.put({ kind: 'barsark', people, count: 1 });
       await dressed(p);
       const f = p.foes.rules.all[0];
       const view = p.view(f) as FoeFigure;
@@ -802,6 +809,59 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect(twin.blend).toBe(0);
       expect(swirl.running).toBe(false);
     }, 60_000);
+
+    it.each([
+      ['vatte', 0.95, 1.2],
+      ['human', 1.6, 1.95],
+      ['troll', 2.5, 3.2],
+    ])(
+      'lands critical hits alone as a bear, each with claws of its size from every hand that struck: %s',
+      async (people, least, most) => {
+        const { p, f, view, twin } = await berserk(people);
+        const strands = p.traces.traces.strands;
+        p.until('the chase', () => f.state === 'chase', 8);
+        let calm = 0;
+        for (let i = 0; i < 8 / DT && calm < 2; i++) {
+          p.tick();
+          for (const e of p.events)
+            if (e.type === 'hit' && e.id === f.id) {
+              calm++;
+              expect(e.critical).toBeUndefined();
+            }
+          // A plain blow leaves nothing in the air (D-1030).
+          expect(p.traces.traces.triangles).toBe(0);
+        }
+        expect(calm).toBeGreaterThan(0);
+        p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+        p.until('the rage', () => f.mood === 'rage', 8);
+        expect(twin.figure.bounds.height / 1.8).toBeCloseTo(view.figure!.bounds.height / 1.8, 1);
+        const landed = { one: 0, both: 0 };
+        for (let i = 0; i < 20 / DT && f.mood === 'rage'; i++) {
+          p.tick();
+          const hit = p.events.find((e) => e.type === 'hit' && e.id === f.id);
+          if (hit?.type !== 'hit') continue;
+          expect(hit.critical).toBe(true);
+          const both = twin.figure.animator.blow?.markers.strikes === 'both';
+          // Until the other hand is down as well.
+          p.run(0.15);
+          const clawed = strands.filter((s) => s.live && s.claws);
+          expect(clawed).toHaveLength(both ? 2 : 1);
+          for (const s of clawed) {
+            expect(s.edge).toBeNull();
+            expect(s.size * 1.8).toBeGreaterThan(least - 0.1);
+            expect(s.size * 1.8).toBeLessThan(most + 0.1);
+          }
+          expect(p.traces.traces.triangles).toBeGreaterThan(40 * clawed.length);
+          landed[both ? 'both' : 'one']++;
+        }
+        expect(landed.one).toBeGreaterThan(1);
+        expect(landed.both).toBeGreaterThan(0);
+        p.foes.clear();
+        p.run(1);
+        expect(p.traces.traces.triangles).toBe(0);
+      },
+      60_000,
+    );
 
     it('rages as the person, faintly lit, while there is no bear to be had', async () => {
       const { p, f, view, twin } = await berserk();
