@@ -86,5 +86,18 @@ describe.skipIf(!gpu)('a world is saved before its scenes', () => {
     // What the cut-short build was about to show is what the cache gives back.
     expect({ graph: w!.graphWorld, finish: w!.global.finish }).toEqual(handed);
     expect(await next.keys()).toEqual([w!.key]);
+    // The graph carries the water's places (D-1003), and without the plan the coarse pass's own.
+    const { graph } = w!.graphWorld;
+    expect(graph.water.length).toBeGreaterThan(0);
+    const coarse = buildWorld(w!.params, { resolution: N }).graph;
+    expect(graph.crossings.riverWidth).not.toEqual(coarse.crossings.riverWidth);
+    const dry = await openWorld({
+      ...options(next, again.client),
+      switches: { align: false, terraces: false, water: false },
+    });
+    expect(dry!.fromCache).toBe(true);
+    expect(dry!.graphWorld.graph.water).toEqual([]);
+    expect(dry!.graphWorld.graph.crossings).toEqual(coarse.crossings);
+    expect(dry!.graphWorld.graph.bridges).toEqual(coarse.bridges);
   }, 300_000);
 });
