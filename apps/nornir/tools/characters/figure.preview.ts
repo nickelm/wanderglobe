@@ -6,7 +6,8 @@
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain and skins or faces at
  * .noon, .dusk or .night for some of them (all by default); heads, heads.back, heads.far and eyes
  * are the ones to look at after a change to the textures of hair, brows and eyes;
- * W and H the size; SIZE=touch the textures of a touch screen; OUT another folder.
+ * W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the surfaces at that
+ * size; OUT another folder.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -287,7 +288,10 @@ const SHOTS: Record<string, Shot> = {
 it('draws the figures', async () => {
   mkdirSync(OUT, { recursive: true });
   const only = env.VIEWS?.split(',') ?? Object.keys(SHOTS);
-  const assets = await openAssets(env.SIZE === 'touch' ? 'touch' : 'full');
+  const assets = await openAssets(
+    env.SIZE === 'touch' ? 'touch' : 'full',
+    env.SURFACE ? Number(env.SURFACE) : undefined,
+  );
   console.log(assets.report);
   for (const kind of ['world', 'plain'] as const) {
     const shots = only.filter((n) => SHOTS[n]?.host === kind);
