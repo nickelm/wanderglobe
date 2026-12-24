@@ -35,6 +35,7 @@ import { writeSkinnedGlb } from './skinGlb';
 import type { NamedMesh } from './skinGlb';
 import { triangleCount } from './skinMesh';
 import type { MeshData } from './skinMesh';
+import { HEAD_SET } from './texturesHead';
 import type { Images } from './troll/bake';
 import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_VEST, writeTrollImages } from './troll/parts';
 
@@ -104,18 +105,12 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
     doubleSided?: boolean;
   }[] = [
     { part: 'body', kind: 'body', texture: `body.${frame}`, source: of('body'), m: body },
-    { part: 'eyes', kind: 'eyes', texture: 'eyes', source: of('body'), m: f.eyes },
-    {
-      part: 'brows',
-      kind: 'brows',
-      texture: frame === 'masculine' ? 'hair.1' : 'hair.2',
-      source: of('body'),
-      m: f.brows,
-    },
+    { part: 'eyes', kind: 'eyes', texture: HEAD_SET, source: of('body'), m: f.eyes },
+    { part: 'brows', kind: 'brows', texture: HEAD_SET, source: of('body'), m: f.brows },
     ...HAIR.map((h) => ({
       part: h.id,
       kind: h.kind,
-      texture: h.texture,
+      texture: HEAD_SET,
       source: of(h),
       m: f.hair.get(h.id)!,
     })),

@@ -62,9 +62,13 @@ import { readAllClips } from '../tools/characters/clipsRead';
 import { assetFile, readPacked } from '../tools/characters/files';
 import packs from '../tools/characters/packs.json';
 import { packProblems } from '../tools/characters/rig';
+import { HAIR } from '../tools/characters/skinBuild';
 import { meshesOf, readSkinnedGlb } from '../tools/characters/skinGlb';
 import { triangleCount, vertexCount } from '../tools/characters/skinMesh';
 import type { MeshData } from '../tools/characters/skinMesh';
+import { SIZE } from '../tools/characters/texturesAtlas';
+import { cellInner, HEAD_CELLS, HEAD_SET } from '../tools/characters/texturesHead';
+import type { HeadSheet } from '../tools/characters/texturesHead';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const ASSETS = join(import.meta.dirname, '../assets');
@@ -322,6 +326,81 @@ describe.each(BODY_FRAMES)('the skins of the %s frame', (frame) => {
       const most = OWN_TRIANGLES[r.part] ?? TRIANGLES[r.kind];
       expect(r.triangles).toHaveLength(3);
       r.triangles.forEach((n, i) => expect(n, `${r.id} level ${i}`).toBeLessThanOrEqual(most[i]));
+    }
+  });
+});
+
+describe('the head', () => {
+  /** The packs' image a mesh of the head set was painted on. */
+  const sheetOf = (m: (typeof manifest.skinned)[number]): HeadSheet =>
+    m.kind === 'brows'
+      ? m.frame === 'masculine'
+        ? 'hair.1'
+        : 'hair.2'
+      : (HAIR.find((h) => h.id === m.part)?.sheet ?? 'eyes');
+
+  it('lies on one texture set: the eyes, brows, hair and beard of the packs', () => {
+    expect(manifest.textures.map((t) => t.id).sort()).toEqual([
+      'body.feminine',
+      'body.masculine',
+      HEAD_SET,
+      'nornir',
+      'peasant',
+      'props',
+      'ranger',
+      'troll',
+    ]);
+    // The troll's eyes are the pack's; what is modeled in code is painted with its body.
+    const ofHead = manifest.skinned.filter((m) => m.kind !== 'body' && m.source.pack === 'bodies');
+    expect(ofHead.map((m) => m.part).sort()).toEqual(
+      [
+        ...BODY_FRAMES.flatMap(() => ['eyes', 'brows', ...HAIR.map((h) => h.id)]),
+        'troll.eyes',
+      ].sort(),
+    );
+    for (const m of manifest.skinned) expect(m.texture === HEAD_SET, m.id).toBe(ofHead.includes(m));
+  });
+
+  it('has every corner in a cell of its own image, at all three levels', () => {
+    // The files round a place on the texture, by far less than this; a gutter is eight texels.
+    const SLACK = 0.5;
+    for (const m of manifest.skinned.filter((x) => x.texture === HEAD_SET)) {
+      const cells = HEAD_CELLS.filter((c) => c.sheet === sheetOf(m)).map(cellInner);
+      for (const level of ['', '.lod1', '.lod2']) {
+        const { uv } = skins[m.frame].meshes.get(m.id + level)!;
+        let out = 0;
+        for (let i = 0; i < uv.length; i += 2) {
+          const [x, y] = [uv[i] * SIZE, uv[i + 1] * SIZE];
+          const held = cells.some(
+            (c) =>
+              x >= c.x - SLACK &&
+              x <= c.x + c.width + SLACK &&
+              y >= c.y - SLACK &&
+              y <= c.y + c.height + SLACK,
+          );
+          if (!held) out++;
+        }
+        expect(out, m.id + level).toBe(0);
+      }
+    }
+  });
+
+  it('has cells that keep apart, each as fine along u as along v', () => {
+    for (const [i, a] of HEAD_CELLS.entries()) {
+      expect(a.x >= 0 && a.y >= 0 && a.x + a.width <= SIZE && a.y + a.height <= SIZE, `${i}`).toBe(
+        true,
+      );
+      const inner = cellInner(a);
+      const fine = [inner.width / (a.u[1] - a.u[0]), inner.height / (a.v[1] - a.v[0])];
+      expect(Math.abs(fine[0] / fine[1] - 1), `${i}`).toBeLessThan(0.02);
+      for (const b of HEAD_CELLS.slice(i + 1))
+        expect(
+          a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.height <= b.y ||
+            b.y + b.height <= a.y,
+          `${i} and ${HEAD_CELLS.indexOf(b)}`,
+        ).toBe(true);
     }
   });
 });

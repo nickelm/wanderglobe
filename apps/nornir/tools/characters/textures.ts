@@ -9,13 +9,15 @@ import { packFile } from './rig';
 import { splitMaterials } from './dye';
 import { BODY_MATERIALS, LIPS, PEASANT, PROPS, RANGER } from './dyeRules';
 import type { OutfitRules } from './dyeRules';
-import { PROPS_ROWS, propsAtlas, rowInner } from './texturesAtlas';
+import { PROPS_ROWS, propsAtlas, rowInner, SIZE } from './texturesAtlas';
 import { bake, meanColors, soften, WORK } from './texturesBake';
 import type { Baked, Palette } from './texturesBake';
 import { greenUp, hex, loadColor, loadData, oklab, plane, resample } from './texturesImage';
 import type { Plane, Rgb } from './texturesImage';
+import { cellInner, HEAD_CELLS, HEAD_SET, HEAD_SHEETS, headUvMesh } from './texturesHead';
+import type { HeadCell } from './texturesHead';
 import { islands, nearestUsed, readUvs } from './texturesMesh';
-import type { Islands } from './texturesMesh';
+import type { Islands, UvMesh } from './texturesMesh';
 
 export interface MadeSet {
   set: Omit<TextureSet, 'mask' | 'surface'>;
@@ -29,9 +31,7 @@ export const SET_IDS = [
   'body.feminine',
   'peasant',
   'ranger',
-  'hair.1',
-  'hair.2',
-  'eyes',
+  HEAD_SET,
   'props',
 ] as const;
 export type SetId = (typeof SET_IDS)[number];
@@ -49,12 +49,8 @@ export async function makeSet(packs: string, id: SetId): Promise<MadeSet> {
       return outfit(packs, id, 'Peasant', PEASANT);
     case 'ranger':
       return outfit(packs, id, 'Ranger', RANGER);
-    case 'hair.1':
-      return hair(packs, id, 1);
-    case 'hair.2':
-      return hair(packs, id, 2);
-    case 'eyes':
-      return eyes(packs, id);
+    case HEAD_SET:
+      return head(packs, id);
     case 'props':
       return props(packs, id);
   }
@@ -290,47 +286,49 @@ async function body(
   };
 }
 
+/** One of the packs' two hair sheets as it comes, and where its meshes lie on it. */
+interface HairSheet {
+  color: Plane;
+  normal: Plane;
+  meshes: UvMesh[];
+  /** The files of its heads of hair and its beard; the brows are the bodies' own. */
+  styles: string[];
+}
+
 /** Everything is one dye. The images have no alpha: the strands are modeled. */
-async function hair(packs: string, id: string, n: 1 | 2): Promise<MadeSet> {
+async function hairSheet(packs: string, n: 1 | 2): Promise<HairSheet> {
   const at = (end: string) =>
     packFile(packs, 'bodies', `Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/${end}`);
   const styles =
     n === 1
-      ? ['Eyebrows_Regular', 'Hair_Beard', 'Hair_Buzzed', 'Hair_BuzzedFemale', 'Hair_SimpleParted']
-      : ['Eyebrows_Female', 'Hair_Buns', 'Hair_Long'];
-  const regions = islands(
-    styles.map((s) => readUvs(at(`${s}.gltf`), `MI_Hair_${n}`)),
-    WORK,
-  );
-  const color = await square(loadColor(at(`T_Hair_${n}_BaseColor.png`)));
-  const channel = Int8Array.from(regions.id, (v) => (v < 0 ? -1 : 0));
-  const palettes = meanColors(color, channel, Int16Array.from(channel), 1);
+      ? ['Hair_Beard', 'Hair_Buzzed', 'Hair_BuzzedFemale', 'Hair_SimpleParted']
+      : ['Hair_Buns', 'Hair_Long'];
+  const brows = n === 1 ? 'Eyebrows_Regular' : 'Eyebrows_Female';
   return {
-    set: {
-      id,
-      colors: hexes(palettes[0]),
-      source: { pack: 'bodies', file: `Hairstyles/Textures/T_Hair_${n}_BaseColor.png` },
-    },
-    palettes,
-    baked: bake({
-      color,
-      channel,
-      palette: Int16Array.from(channel),
-      palettes,
-      from: nearestUsed(regions.id, WORK, BLEED),
-      normal: await square(normals(at(`T_Hair_${n}_Normal.png`))),
-      occlusion: null,
-    }),
+    color: await loadColor(at(`T_Hair_${n}_BaseColor.png`)),
+    normal: await normals(at(`T_Hair_${n}_Normal.png`)),
+    meshes: [brows, ...styles].map((s) => readUvs(at(`${s}.gltf`), `MI_Hair_${n}`)),
+    styles,
   };
 }
 
 /** The iris in the texture: its middle and radius, and the pupil's radius. */
 const IRIS = { u: 0.4936, v: 0.4975, r: 0.104 };
 
+/** The eye's image as it comes, and what each texel of it is dyed as, WORK square. */
+interface EyePaint {
+  color: Plane;
+  normal: Plane;
+  channel: Int8Array;
+  toAccent: Float32Array;
+  palette: Palette;
+}
+
 /** The iris in the primary, the white in the secondary; the flesh leads to the accent. */
-async function eyes(packs: string, id: string): Promise<MadeSet> {
+async function eyePaint(packs: string): Promise<EyePaint> {
   const at = (end: string) => packFile(packs, 'bodies', `Base Characters/Godot - UE/${end}`);
-  const color = await square(loadColor(at('T_Eye_Brown.png')));
+  const source = await loadColor(at('T_Eye_Brown.png'));
+  const color = resample(source, WORK, WORK);
   const channel = new Int8Array(WORK * WORK);
   for (let i = 0; i < channel.length; i++) {
     const x = (i % WORK) / WORK;
@@ -352,19 +350,103 @@ async function eyes(packs: string, id: string): Promise<MadeSet> {
     const [r, g, b] = color.data.subarray(3 * i, 3 * i + 3);
     return oklab(r, g, b)[1];
   };
-  const palettes = meanColors(color, channel, palette, 1, (i) => {
+  const [own] = meanColors(color, channel, palette, 1, (i) => {
     const d = middle(i);
     return d < 1 ? channel[i] === 0 && d > 0.42 && d < 0.88 : d < 1.8 && red(i) < 0.01;
   });
   const flesh = meanColors(color, channel, palette, 1, (i) => middle(i) > 1.8 && red(i) > 0.07)[0];
-  palettes[0].accent = flesh.secondary!;
-  const toAccent = toward(color, palettes[0].secondary!, palettes[0].accent, 0.05).map((t, i) =>
+  own.accent = flesh.secondary!;
+  const toAccent = toward(color, own.secondary!, own.accent, 0.05).map((t, i) =>
     channel[i] === 0 ? 0 : t,
   );
   return {
+    color: source,
+    normal: await normals(at('T_Eye_Normal.png')),
+    channel,
+    toAccent,
+    palette: own,
+  };
+}
+
+/** Texels of WORK to one of the final size. */
+const FINE = WORK / SIZE;
+
+/** A cell's part of its sheet, laid into the atlas at the working size. */
+function lay(out: Plane, c: HeadCell, sheet: Plane): void {
+  const inner = cellInner(c);
+  const [w, h] = [FINE * inner.width, FINE * inner.height];
+  const part = resample(sheet, w, h, c.v, c.u);
+  const n = out.channels;
+  for (let y = 0; y < h; y++)
+    out.data.set(
+      part.data.subarray(y * w * n, (y + 1) * w * n),
+      ((FINE * inner.y + y) * WORK + FINE * inner.x) * n,
+    );
+}
+
+/**
+ * Eyes, brows, hair and beard on one set (`texturesHead.ts`): the two hair sheets and the eye's
+ * image, each cell with its sheet's own colors. The gutters continue what lies beside them.
+ */
+async function head(packs: string, id: string): Promise<MadeSet> {
+  const hair = { 'hair.1': await hairSheet(packs, 1), 'hair.2': await hairSheet(packs, 2) };
+  const eye = await eyePaint(packs);
+  const color = plane(WORK, WORK, 3);
+  const normal = plane(WORK, WORK, 3);
+  const channel = new Int8Array(WORK * WORK).fill(-1);
+  const palette = new Int16Array(WORK * WORK).fill(-1);
+  const toAccent = new Float32Array(WORK * WORK);
+  const regions = islands(
+    (['hair.1', 'hair.2'] as const).flatMap((s) => hair[s].meshes.map((m) => headUvMesh(s, m))),
+    WORK,
+  );
+  const used = regions.id;
+  for (const c of HEAD_CELLS) {
+    const sheet = c.sheet === 'eyes' ? eye : hair[c.sheet];
+    lay(color, c, sheet.color);
+    lay(normal, c, sheet.normal);
+    for (let y = FINE * c.y; y < FINE * (c.y + c.height); y++)
+      for (let x = FINE * c.x; x < FINE * (c.x + c.width); x++) {
+        const i = y * WORK + x;
+        palette[i] = HEAD_SHEETS.indexOf(c.sheet);
+        if (c.sheet !== 'eyes') channel[i] = used[i] < 0 ? -1 : 0;
+      }
+    if (c.sheet !== 'eyes') continue;
+    // All of the eye's cell is painted; what each texel is dyed as is read off the whole image.
+    const inner = cellInner(c);
+    const [w, h] = [FINE * inner.width, FINE * inner.height];
+    const share = resample(
+      { width: WORK, height: WORK, channels: 1, data: eye.toAccent },
+      w,
+      h,
+      c.v,
+      c.u,
+    );
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (FINE * inner.y + y) * WORK + FINE * inner.x + x;
+        const u = c.u[0] + ((x + 0.5) / w) * (c.u[1] - c.u[0]);
+        const v = c.v[0] + ((y + 0.5) / h) * (c.v[1] - c.v[0]);
+        const from = Math.floor(v * WORK) * WORK + Math.floor(u * WORK);
+        used[i] = regions.count;
+        channel[i] = eye.channel[from];
+        toAccent[i] = channel[i] === 0 ? 0 : share.data[y * w + x];
+      }
+  }
+  const eyes = HEAD_SHEETS.indexOf('eyes');
+  const palettes = meanColors(color, channel, palette, HEAD_SHEETS.length, (i) => used[i] >= 0);
+  palettes[eyes] = eye.palette;
+  const partColors: Record<string, Partial<Record<DyeChannel, string>>> = {};
+  for (const s of ['hair.1', 'hair.2'] as const)
+    for (const style of hair[s].styles) partColors[style] = hexes(palettes[HEAD_SHEETS.indexOf(s)]);
+  return {
     set: {
       id,
-      colors: hexes(palettes[0]),
+      // The eye's: brows and eyes come from one file, and hair is known by its own.
+      colors: hexes(eye.palette),
+      partColors: Object.fromEntries(
+        Object.entries(partColors).sort(([a], [b]) => (a < b ? -1 : 1)),
+      ),
       source: { pack: 'bodies', file: 'Base Characters/Godot - UE/T_Eye_Brown.png' },
     },
     palettes,
@@ -374,8 +456,8 @@ async function eyes(packs: string, id: string): Promise<MadeSet> {
       palette,
       palettes,
       toAccent,
-      from: Int32Array.from({ length: WORK * WORK }, (_, i) => i),
-      normal: await square(normals(at('T_Eye_Normal.png'))),
+      from: nearestUsed(used, WORK, BLEED),
+      normal,
       occlusion: null,
     }),
   };

@@ -11,6 +11,7 @@ import { triangleCount } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
 import type { Images } from './bake';
 import { writeWebp } from '../texturesBake';
+import { HEAD_SET } from '../texturesHead';
 import { trollSet } from './make';
 import { restand, standOf } from './stand';
 
@@ -83,7 +84,7 @@ export async function makeTroll(
     frame,
     kind: p.part === 'troll.vest' ? 'gear' : 'extra',
     part: p.part,
-    texture: p.part === 'troll.eyes' ? 'eyes' : 'troll',
+    texture: p.part === 'troll.eyes' ? HEAD_SET : 'troll',
     build: false,
     triangles: meshes[i].levels.map(triangleCount),
     doubleSided: p.doubleSided,

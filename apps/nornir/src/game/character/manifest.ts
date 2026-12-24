@@ -27,6 +27,9 @@
  * way from primary to accent (a blush on skin) crosses no other dye.
  * `surface`: R and G the tangent-space normal's x and y (0.5 is flat, +y up as glTF has it),
  * B the ambient occlusion.
+ * The set `head` is an atlas of what the packs paint on three images, the eye's and two sheets of
+ * hair, so that eyes, brows, hair and beard take one layer (`tools/characters/texturesHead.ts` has
+ * the cells). Its `colors` are the eye's; the hair's are in `partColors`, by the file of each style.
  */
 import type { Part, DyeChannel } from '../items';
 import type { ClipTable, RigData } from '../animation';

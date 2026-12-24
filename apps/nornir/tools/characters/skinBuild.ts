@@ -14,6 +14,8 @@ import { growRegion, layOver, moveHair } from './fitOver';
 import { FRAME_WORD, packFile } from './rig';
 import { mergeMeshes, rebind, subMesh, vertexCount, weld } from './skinMesh';
 import type { MeshData } from './skinMesh';
+import { headUv } from './texturesHead';
+import type { HeadSheet } from './texturesHead';
 import {
   dropHidden,
   gloveFromHand,
@@ -147,7 +149,8 @@ export const GEAR: readonly GearPart[] = [
 export interface HairPart {
   id: string;
   kind: 'hair' | 'facialHair';
-  texture: 'hair.1' | 'hair.2';
+  /** The packs' hair sheet it is painted on: a part of the `head` set (`texturesHead.ts`). */
+  sheet: 'hair.1' | 'hair.2';
   file: string;
   /** The head it was made for. */
   made: BodyFrame;
@@ -156,18 +159,18 @@ export interface HairPart {
 }
 
 export const HAIR: readonly HairPart[] = [
-  { id: 'parted', kind: 'hair', texture: 'hair.1', file: 'Hair_SimpleParted', made: 'masculine' },
-  { id: 'long', kind: 'hair', texture: 'hair.2', file: 'Hair_Long', made: 'feminine' },
-  { id: 'buns', kind: 'hair', texture: 'hair.2', file: 'Hair_Buns', made: 'feminine' },
+  { id: 'parted', kind: 'hair', sheet: 'hair.1', file: 'Hair_SimpleParted', made: 'masculine' },
+  { id: 'long', kind: 'hair', sheet: 'hair.2', file: 'Hair_Long', made: 'feminine' },
+  { id: 'buns', kind: 'hair', sheet: 'hair.2', file: 'Hair_Buns', made: 'feminine' },
   {
     id: 'buzzed',
     kind: 'hair',
-    texture: 'hair.1',
+    sheet: 'hair.1',
     file: 'Hair_Buzzed',
     made: 'masculine',
     feminine: 'Hair_BuzzedFemale',
   },
-  { id: 'beard', kind: 'facialHair', texture: 'hair.1', file: 'Hair_Beard', made: 'masculine' },
+  { id: 'beard', kind: 'facialHair', sheet: 'hair.1', file: 'Hair_Beard', made: 'masculine' },
 ];
 
 /** The bones whose flesh is not matched to cloth, and those where the body does not move. */
@@ -366,13 +369,21 @@ export async function buildFrame(packs: string, frame: BodyFrame, rig: Rig): Pro
   }
 
   // ---- The head ----
-  const eyes = rebind(await readOne(file, 'Eyes'), rig);
-  const brows = rebind(await readOne(file, 'Eyebrows'), rig);
+  // Eyes, brows and hair are painted on images of their own; their UVs go to the one set first.
+  const ofHead = async (sheet: HeadSheet, path: string, name = '') => {
+    const source = await readOne(path, name);
+    return { ...source, mesh: headUv(sheet, source.mesh, `${basename(path)} ${name}`) };
+  };
+  const eyes = rebind(await ofHead('eyes', file, 'Eyes'), rig);
+  const brows = rebind(
+    await ofHead(frame === 'masculine' ? 'hair.1' : 'hair.2', file, 'Eyebrows'),
+    rig,
+  );
   const hair = new Map<string, MeshData>();
   const here = await headOf(packs, frame);
   for (const h of HAIR) {
     const own = frame === 'feminine' && h.feminine;
-    const source = await readOne(hairFile(packs, own || h.file));
+    const source = await ofHead(h.sheet, hairFile(packs, own || h.file));
     let m = shifted(source.mesh, source.rig, -1);
     if (h.made !== frame && !own) m = moveHair(m, await headOf(packs, h.made), here);
     const map = source.rig.names.map((n) => rig.index(n));
