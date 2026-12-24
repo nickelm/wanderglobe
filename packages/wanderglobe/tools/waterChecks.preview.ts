@@ -97,6 +97,7 @@ it('keeps the rules of the water', async () => {
       null,
     ],
     ['streams that end nowhere', String(streams.loose), streams.loose === 0],
+    ['streams that sink in a closed basin', share(streams.sunk, streams.links), null],
     [
       'streams that end under water',
       `${share(streams.low, streams.links)}, by ${streams.lowest.toFixed(1)} m at most`,

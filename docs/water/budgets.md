@@ -16,19 +16,21 @@ The checks look at the whole plan (every river, oxbow and delta arm), 2500 small
 
 ## The rules on seed 1983
 
-| Rule                                                                 | Found                                           | Holds when   |
-| -------------------------------------------------------------------- | ----------------------------------------------- | ------------ |
-| No water climbs along rivers, oxbows and arms                        | 0 of 458,742 segments (23,216 km)               | 0            |
-| No gap along a line; tributaries end on their river's level          | 0; 0 of 342 junctions                           | 0            |
-| No river drops more than 4 m at over 1 in 2 but by a waterfall       | 0                                               | 0            |
-| No water climbs along the small streams, nor steps between them      | 0 of 95,252 segments; 0 of 2421 links           | 0            |
-| Every stream ends in a stream, a river, a lake or the sea            | 0 of 2421 end nowhere                           | 0            |
-| A stream ends on the level of the water it joins                     | 6 of 2421 (0.2%) end under it, by 3.3 m at most | at most 1%   |
-| No water lies buried                                                 | 0 of 456 stations                               | 0            |
-| No water floats by over 0.3 m within 10 m of its bank                | 1 of 456 stations (0.2%), a stream, by 2.5 m    | at most 1%   |
-| A river left to a lake is under that lake's water                    | 0.9 of 199 km (0.5%) are not, in 30 regions     | at most 1%   |
-| Neighboring data tiles share their edge heights and lake levels      | 0 of 9252 samples differ                        | 0 m          |
-| Neighboring mesh tiles, levels 7 to 12, share edges and river levels | 0 of 29,640 samples differ                      | at most 1 mm |
+| Rule                                                                      | Found                                           | Holds when   |
+| ------------------------------------------------------------------------- | ----------------------------------------------- | ------------ |
+| No water climbs along rivers, oxbows and arms                             | 0 of 458,742 segments (23,216 km)               | 0            |
+| No gap along a line; tributaries end on their river's level               | 0; 0 of 342 junctions                           | 0            |
+| No river drops more than 4 m at over 1 in 2 but by a waterfall            | 0                                               | 0            |
+| No water climbs along the small streams, nor steps between them           | 0 of 95,252 segments; 0 of 2421 links           | 0            |
+| Every stream ends in a stream, a river, a lake, the sea or a closed basin | 0 of 2421 end nowhere                           | 0            |
+| A stream ends on the level of the water it joins                          | 6 of 2421 (0.2%) end under it, by 3.3 m at most | at most 1%   |
+| No water lies buried                                                      | 0 of 456 stations                               | 0            |
+| No water floats by over 0.3 m within 10 m of its bank                     | 1 of 456 stations (0.2%), a stream, by 2.5 m    | at most 1%   |
+| A river left to a lake is under that lake's water                         | 0.9 of 199 km (0.5%) are not, in 30 regions     | at most 1%   |
+| Neighboring data tiles share their edge heights and lake levels           | 0 of 9252 samples differ                        | 0 m          |
+| Neighboring mesh tiles, levels 7 to 12, share edges and river levels      | 0 of 29,640 samples differ                      | at most 1 mm |
+
+Seed 4 keeps the same rules (447,238 segments, 23,875 km; 2438 links, one of them into a closed basin).
 
 Counted, without a limit:
 

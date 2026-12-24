@@ -57,7 +57,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River A: lowland meanders",
-      "look": "Bends that differ in size and shape, point bars inside them, and oxbows where necks were cut.",
+      "look": "A straight line became a river whose bends differ in size and shape, on a valley floor of its own.",
       "cam": "31.037749,-48.263899,1390.79,20.81,-22.27,50.0",
       "view": "a5-meanders"
     },
@@ -102,7 +102,7 @@
       "package": "WP-2.162",
       "date": "2026-12-23",
       "name": "River B: meanders between bluffs",
-      "look": "A river of about 200 m that meanders on its valley floor. The brown patches are bluffs it undercuts.",
+      "look": "The sawtooth line became a river of about 200 m with irregular bends. The brown patches are bare bluffs at the edge of its valley floor.",
       "cam": "27.605269,-77.946197,1752.61,14.54,-22.24,50.0",
       "view": "b4-meanders"
     },

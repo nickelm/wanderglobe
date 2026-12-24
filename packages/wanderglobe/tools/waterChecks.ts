@@ -282,6 +282,8 @@ export interface StreamChecks {
   high: number;
   /** Links that end nowhere: neither on a stream nor within a river's banks, a lake or the sea. */
   loose: number;
+  /** Links that end on the floor of a closed basin, where the world's drainage itself ends. */
+  sunk: number;
   faults: Fault[];
 }
 
@@ -291,7 +293,7 @@ export function streamChecks(w: WaterWorld, count: number): StreamChecks {
   const st = streamsOf(w);
   const R = w.params.radius;
   const { height, n } = w.global;
-  const { lakeDepth } = w.global.finish.drainage;
+  const { lakeDepth, receiver } = w.global.finish.drainage;
   const cells: number[] = [];
   st.holds.forEach((h, c) => {
     if (h) cells.push(c);
@@ -311,6 +313,7 @@ export function streamChecks(w: WaterWorld, count: number): StreamChecks {
     lowest: 0,
     high: 0,
     loose: 0,
+    sunk: 0,
     faults: worst.list,
   };
   const step = Math.max(1, cells.length / Math.max(1, count));
@@ -371,6 +374,10 @@ export function streamChecks(w: WaterWorld, count: number): StreamChecks {
     if (past > 0) nearest(st.near(tile, 60));
     const level =
       past < 2 ? river : lakeDepth[r]! > 0 ? height[r]! + lakeDepth[r]! : height[r]! <= 0 ? 0 : NaN;
+    if (Number.isNaN(level) && receiver[r]! < 0) {
+      out.sunk++;
+      continue;
+    }
     if (Number.isNaN(level)) {
       out.loose++;
       worst.add(
