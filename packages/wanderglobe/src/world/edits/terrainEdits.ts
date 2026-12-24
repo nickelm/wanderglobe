@@ -62,7 +62,7 @@ import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
 
 /** The tiles the walls' finder queries the stack through (level 11, about 400 m). */
 const WALL_QUERY_LEVEL = 11;
-import type { EditOperator, StackLists } from './stack';
+import type { BakedStack, EditOperator, StackLists } from './stack';
 
 /** A height function restricted to one tile's edits: (direction, unedited height) → height. */
 /**
@@ -113,6 +113,8 @@ export interface TerrainEditsOptions {
   terraces?: readonly TerraceFlight[];
   /** Operators of no kind above (the director's nudges, later): added to the stack as given. */
   operators?: readonly EditOperator[];
+  /** A stack baked elsewhere (`EditStack.bakedFor`), in place of every list above. */
+  baked?: BakedStack;
   /** Layer 0: the deformation operators (P-043, WP-2.101a) and the pins where none moves the ground. */
   deform?: readonly DeformOperator[];
   pins?: readonly DeformPin[];
@@ -189,7 +191,7 @@ export class TerrainEdits {
       ...walls.flatMap((w, i) => wallOperators(w, i, opts.radius)),
       ...(opts.operators ?? []),
     ];
-    this.stack = new EditStack(opts.radius, ops, opts.channels ?? null);
+    this.stack = new EditStack(opts.radius, opts.baked ?? ops, opts.channels ?? null);
     this.deform =
       opts.deform && opts.deform.length > 0
         ? new DeformField(opts.radius, opts.deform, opts.pins ?? [])
