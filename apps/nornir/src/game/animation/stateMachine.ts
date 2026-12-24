@@ -1017,7 +1017,7 @@ export class CharacterAnimator {
     const out = this.holding ? this.actionClip?.markers.hold?.[1] : undefined;
     this.holding = false;
     if (out === undefined) {
-      this.stopAction();
+      this.finishAction();
       return;
     }
     if (this.actionTime >= out) return;

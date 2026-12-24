@@ -891,6 +891,11 @@ describe('the animator', () => {
     expect(now(b)).toMatchObject({ action: 'frenzy', actionClip: 'castLoop' });
     b.step(DT, end).run(0.5);
     expect(now(b).action).toBe('none');
+    // A block still held comes back up after it.
+    b.step(DT, { type: 'block', on: true }).step(DT, bite).run(0.5);
+    expect(now(b).action).toBe('frenzy');
+    b.step(DT, end);
+    expect(now(b).action).toBe('block');
   });
 
   it('jumps, lands and runs on; dies, holds the last frame, and rises', () => {
