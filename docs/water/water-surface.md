@@ -51,7 +51,7 @@ Measured in the headless renders of seed 1983 on a machine without a GPU, four c
 | Reading a tile's ground                               | 90 to 160 ms on average over the tiles built (1.1 to 1.4 s when every cell was read), 4 ms of it per frame |
 | The water's cells and the mesh, in one frame          | 15 to 23 ms and 9 to 14 ms per tile                                                                        |
 | Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                   |
-| The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles: water less than 8 m deep all round                                            |
+| The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles (2.6 M on a flat coast): water less than 8 m deep all round                    |
 | Vertex data                                           | 88 bytes a vertex: 1.5 MB for a tile full of shallow water, the most                                       |
 | Kept                                                  | 160 tiles, the longest unused dropped first                                                                |
 
