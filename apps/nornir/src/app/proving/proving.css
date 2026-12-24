@@ -92,6 +92,11 @@ body {
   border-color: #ffb347;
 }
 
+/* The foes' row on a phone, folded: its label alone, a button. */
+.pg-folded button:not(:first-child) {
+  display: none;
+}
+
 .pg-wolves button:active {
   background: rgb(255 179 71 / 0.35);
 }
@@ -99,7 +104,7 @@ body {
 .pg-panel pre {
   margin: 6px 0 0;
   font: inherit;
-  white-space: pre;
+  white-space: pre-wrap;
 }
 
 .pg-panel pre[hidden] {

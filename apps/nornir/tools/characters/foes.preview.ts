@@ -330,9 +330,9 @@ it('draws the first foes', async () => {
     fov: 32,
   });
   /** A view from the south-east onto a fight between (x, y) and a foe north of it. */
-  const side = (x: number, y: number, far = 6.5, high = 1.9): View => ({
+  const side = (x: number, y: number, far = 6.5, high = 1.9, ahead = 0.9): View => ({
     eye: [x + far * 0.82, y - far * 0.35, high],
-    at: [x, y + 0.9, 0.9],
+    at: [x, y + ahead, 0.9],
     fov: 34,
   });
 
@@ -377,13 +377,13 @@ it('draws the first foes', async () => {
         if (foe?.kind.id === 'draug') p.strike(foe, 1);
         p.run(foe?.kind.id === 'draug' ? 3.2 : foe?.kind.id === 'bjara' ? 0.5 : 2.4);
         // Both in the picture, wherever the foe has gone to.
-        const to = foe ? p.at(foe) : { x: s.x, y: s.y };
+        const to = foe ? p.at(foe) : lead ? ground.local(lead.controller.spot) : s;
         const mid = [(to.x + s.x + 1.5) / 2, (to.y + s.y) / 2] as const;
         const apart = Math.hypot(to.x - s.x - 1.5, to.y - s.y);
         const roused =
           ask.kind === 'bjara'
             ? { eye: [to.x + 1.2, to.y - 2.4, 0.8], at: [to.x, to.y, 0.2], fov: 34 }
-            : front(mid[0], mid[1], tall, 3.2 + 1.5 * tall + 0.9 * apart);
+            : front(mid[0], mid[1], tall, 3.2 + 1.5 * tall + 1.2 * apart);
         tiles.push(await p.shoot(roused as View));
         notes.push(`roused: ${foe ? says(p, foe) : (lead?.state ?? '')}`);
         await write(`kind-${name}`, tiles, notes);
@@ -477,7 +477,7 @@ it('draws the first foes', async () => {
       p.foes.spawnAt('barsark', -78, 5, { count: 1 });
       await p.dressed();
       const f = p.foes.rules.all[0];
-      const view = side(-78, -7);
+      const view = side(-78, -7, 7.4, 2, 1.6);
       const tiles: Buffer[] = [];
       const notes: string[] = [];
       const snap = async (what: string) => {
@@ -621,11 +621,11 @@ it('draws the first foes', async () => {
       p.foes.spawnAt('rovare', c.x, c.y, { count: 1, people: 'troll' });
       await p.dressed();
       const f = p.foes.rules.all[0];
-      const view = side(c.x, c.y - 12, 8.5, 2.6);
+      const view = side(c.x, c.y - 12, 10.5, 2.8);
       const tiles: Buffer[] = [];
       const notes: string[] = [];
       const snap = async (what: string) => {
-        tiles.push(await p.shoot({ ...view, at: [c.x, c.y - 11, 1.5] }));
+        tiles.push(await p.shoot({ ...view, at: [c.x, c.y - 9.9, 1.4] }));
         notes.push(`${what}: ${says(p, f)}`);
       };
       p.until('a wind-up', () => p.events.some((e) => e.type === 'windup' && e.id === f.id), 16);

@@ -33,8 +33,9 @@
  * two bärsärkar on the road in the west, two draugar in the ruin in the east, two rövare at the
  * camp in the north and a troll that robs at its edge, a bjära in the field in the southwest; 12
  * puts all of them, × takes them away. _Night_ is the rules' sunset: everybody sees farther, and
- * the draugar leave their ruin. Tab, a click or a tap and the abilities work on them as on
- * wolves; R puts every group back at its home. They are not saved: a load takes them away.
+ * the draugar leave their ruin. On a phone the row is folded under its label. Tab, a click or a
+ * tap and the abilities work on them as on wolves; R puts every group back at its home. They are
+ * not saved: a load takes them away.
  *
  * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
  * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
@@ -311,9 +312,6 @@ async function start(): Promise<void> {
   // The foes' buttons (WP-2.161): a kind's group at its spot, in place of that kind only.
   const foeRow = document.createElement('div');
   foeRow.className = 'pg-wolves pg-foes';
-  const foeLabel = document.createElement('span');
-  foeLabel.textContent = 'Foes';
-  foeRow.appendChild(foeLabel);
   const foeButton = (text: string, title: string, act: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -327,6 +325,15 @@ async function start(): Promise<void> {
     foeRow.appendChild(b);
     return b;
   };
+  if (matchMedia('(max-width: 480px), (max-height: 480px)').matches) {
+    // On a phone the row begins folded, or the panel would cover the figure: a tap unfolds it.
+    foeRow.classList.add('pg-folded');
+    foeButton('Foes', 'Shows or hides the foes', () => foeRow.classList.toggle('pg-folded'));
+  } else {
+    const label = document.createElement('span');
+    label.textContent = 'Foes';
+    foeRow.appendChild(label);
+  }
   const start = (asks: readonly FoeAsk[]) => startFoes(asks, foes, wolves);
   const kinds: readonly [string, FoeAsk][] = [
     ['Jättevarg', { kind: 'jattevarg' }],
@@ -716,7 +723,10 @@ async function start(): Promise<void> {
         ? `${pack.length}: ${pack.map((w) => w.state).join(' ')} · ${wolves.ms.toFixed(2)} ms`
         : undefined,
       foes: foes.summary
-        ? `${foes.summary} · rules ${foes.ms.toFixed(2)} ms, figures ${foes.viewMs.toFixed(2)} ms`
+        ? {
+            doing: foes.summary,
+            time: `rules ${foes.ms.toFixed(2)} ms, figures ${foes.viewMs.toFixed(2)} ms`,
+          }
         : undefined,
     });
   };

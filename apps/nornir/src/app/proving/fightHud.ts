@@ -4,9 +4,9 @@
  * monospaced text, amber for what needs the eye, square corners).
  *
  * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
- *   health, distance, what the auto-attack waits for, a slow and its seconds, its mood where its
- *   kind has one (a bärsärk biting its shield, raging or spent, WP-2.161), and whether it fights
- *   back. The × clears the target, as Escape does.
+ *   health, its mood where its kind has one (a bärsärk biting its shield, raging or spent,
+ *   WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, and whether it
+ *   fights back. The × clears the target, as Escape does.
  * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
  *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
@@ -192,13 +192,14 @@ export class FightHud {
     if (t) {
       this.targetName.textContent = t.name;
       this.targetHealth.set(t.health, t.spec.health);
-      const parts = [`${c.distance(me, t).toFixed(1)} m`];
+      // The mood first: the line is cut short where it runs out of the frame.
+      const mood = t.dead ? null : this.moodOf?.(t.id);
+      const parts = mood ? [mood] : [];
+      parts.push(`${c.distance(me, t).toFixed(1)} m`);
       const s = SWING_WORDS[c.swingState(this.playerId)];
       if (s) parts.push(s);
       const slow = t.slowUntil - c.time;
       if (slow > 0) parts.push(`slowed ${Math.ceil(slow)} s`);
-      const mood = t.dead ? null : this.moodOf?.(t.id);
-      if (mood) parts.push(mood);
       if (t.target === this.playerId && !t.dead) parts.push('fights back');
       setText(this.targetLine, parts.join(' · '));
     }
