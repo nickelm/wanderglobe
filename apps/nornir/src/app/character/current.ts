@@ -5,8 +5,9 @@
  * `rememberCharacter` keeps it in the saves' store under a profile of its own, so that a new walk,
  * a reload and the proving ground start with it. It is there from the first line of the page on
  * as the default adventurer; `recallCharacter` puts the kept one in its place. A save brings its
- * own along and does not go through here: the shell's walk (which keeps it), and the proving
- * ground's attempt (`proving/session.ts`, which does not, and asks when this one was kept).
+ * own along and does not go through here: the shell's walk (which keeps it, `rememberSaved`), and
+ * the proving ground's attempt (`proving/session.ts`, which does not, and asks when this one was
+ * kept).
  */
 import { defaultPlayer, playerOf, recordOf } from '../../game/character/player';
 import type { PlayerCharacter } from '../../game/character/player';
@@ -46,19 +47,37 @@ export function onCharacterChange(f: (c: PlayerCharacter) => void): () => void {
   return () => listeners.delete(f);
 }
 
-/** Keeps the character for the next visit. Rejects if the store cannot be written. */
+/**
+ * Keeps the character for the next visit, as of `savedAt` (seconds since the Unix epoch): now,
+ * where the player has just made it. Rejects if the store cannot be written.
+ */
 export async function rememberCharacter(
   store: SaveStore,
   c: PlayerCharacter = current,
+  savedAt = Date.now() / 1000,
 ): Promise<void> {
   await store.put({
     id: CHARACTER_SAVE_ID,
     format: SAVE_FORMAT,
     name: c.appearance.name,
     profile: CHARACTER_PROFILE,
-    savedAt: Date.now() / 1000,
+    savedAt,
     game: { ...defaultGameState(), character: recordOf(c) },
   });
+}
+
+/**
+ * Keeps the current character, which a save written at `savedAt` brought along: it is as old as
+ * that save, so that loading an old walk does not make its character the newest. Where the very
+ * same character is kept already, its time stands: the creator puts a change into the walk's save
+ * without writing the save's own time anew.
+ */
+export async function rememberSaved(store: SaveStore, savedAt: number): Promise<void> {
+  const c = current;
+  const read = await store.read(CHARACTER_SAVE_ID, migrateSave);
+  const kept = read?.ok ? read.save.game.character : undefined;
+  if (kept && JSON.stringify(recordOf(playerOf(kept))) === JSON.stringify(recordOf(c))) return;
+  await rememberCharacter(store, c, savedAt);
 }
 
 /**

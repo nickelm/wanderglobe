@@ -18,7 +18,8 @@
  * - **The character** (P-051) is in the slot too (`game.character`), so Load and the resume
  *   bring back the people, the looks and the gear the attempt was saved with. The newer of the
  *   two wins: a character the creator kept after the slot was written stands, and the next save
- *   writes it. A slot from before it held one leaves the character as it is.
+ *   writes it. A walk loaded in the shell brings a character too, as old as the walk's save. A
+ *   slot from before it held one leaves the character as it is.
  *
  * Every write and read goes through one queue, so a load after a save, or the failure's write
  * after an autosave, lands in order. A store that fails (IndexedDB missing, or refused in a
@@ -66,8 +67,9 @@ export interface ProvingHost {
   /** Seconds since the Unix epoch. */
   wall(): number;
   /**
-   * When the creator last kept a character (`rememberCharacter`), in seconds since the Unix
-   * epoch; null when it kept none. Without it the slot's character always wins.
+   * When the character kept for every page is from, in seconds since the Unix epoch: when the
+   * creator kept it (`rememberCharacter`), or when the walk that brought it was saved
+   * (`rememberSaved`); null when none is kept. Without it the slot's character always wins.
    */
   characterKeptAt?(): number | null;
 }

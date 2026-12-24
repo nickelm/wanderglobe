@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GENERATOR_VERSION, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/world';
 import { colorWord, FACE_WORDS, PEOPLE_WORDS, placeWord } from '../src/app/character/creatorWords';
 import { CreatorState } from '../src/app/character/creatorState';
-import { DEFAULT_PROFILE, SAVE_FORMAT, SaveStore } from '../src/app/saves';
+import { DEFAULT_PROFILE, migrateSave, SAVE_FORMAT, SaveStore } from '../src/app/saves';
 import type { SaveRecord } from '../src/app/saves';
 import {
   FACE_SLIDERS,
@@ -362,6 +362,32 @@ describe('the character in the store', () => {
       game: defaultGameState(),
     });
     expect(await (await reload()).recallCharacter(store)).toBeNull();
+  });
+
+  it('is as old as the walk that brought it, unless it is the one kept already', async () => {
+    const page = await reload();
+    const kept = async () => {
+      const read = await store.read(page.CHARACTER_SAVE_ID, migrateSave);
+      if (!read?.ok) throw new Error('none is kept');
+      return [read.save.savedAt, playerOf(read.save.game.character!)] as const;
+    };
+    // None is kept: the walk's is.
+    page.setCurrentCharacter(troll());
+    await page.rememberSaved(store, 100);
+    expect(await kept()).toEqual([100, troll()]);
+    // The creator keeps another, and an old walk brings the troll back.
+    vi.spyOn(Date, 'now').mockReturnValue(500_000);
+    page.setCurrentCharacter(found);
+    await page.rememberCharacter(store);
+    expect((await kept())[0]).toBe(500);
+    page.setCurrentCharacter(troll());
+    await page.rememberSaved(store, 200);
+    expect(await kept()).toEqual([200, troll()]);
+    // The creator changed the walk's own character: the walk loaded again leaves the time.
+    await page.rememberCharacter(store);
+    page.setCurrentCharacter(playerOf(recordOf(troll())));
+    await page.rememberSaved(store, 200);
+    expect(await kept()).toEqual([500, troll()]);
   });
 
   it('falls back with a note where the kept one is broken', async () => {
