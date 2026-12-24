@@ -8,8 +8,9 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
 import { Combat } from '../src/game/combat';
-import type { CombatEvent, Fighter } from '../src/game/combat';
+import type { CombatEvent, CombatNumbers, Fighter } from '../src/game/combat';
 import { Foes } from '../src/game/foes';
+import type { FOES } from '../src/game/foes';
 import type { Foe, FoeEvent, FoeKindId, FoeOverlay, SpawnOptions } from '../src/game/foes';
 import { provingObstacles, provingSight, ProvingGround } from '../src/game/proving';
 import type { ProvingLayout } from '../src/game/proving';
@@ -30,6 +31,10 @@ export interface FoesArenaOptions {
   followed?: Set<unknown>;
   /** The kinds' overlays, for a test of its own; the shipped ones if left out. */
   overlays?: Partial<Record<FoeKindId, FoeOverlay>>;
+  /** The combat rules' numbers, for a test of its own (a weapon without a spread); `COMBAT` if left out. */
+  combat?: CombatNumbers;
+  /** The foes' table, for a test of its own; `FOES` if left out. */
+  numbers?: typeof FOES;
 }
 
 /** Anything that stands on a controller: a foe, a wolf. */
@@ -41,7 +46,7 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
   const seed = opts.seed ?? 1983;
   const attempt = opts.attempt ?? 1;
   const ground = new ProvingGround(layout);
-  const combat = new Combat({ seed, attempt });
+  const combat = new Combat({ seed, attempt, ...(opts.combat ? { numbers: opts.combat } : {}) });
   combat.add(combat.playerSpec());
   const field = opts.obstacles ? provingObstacles(ground) : null;
   if (field && opts.followed) {
@@ -54,7 +59,11 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
   combat.sight = provingSight(ground, field);
   const shared = { combat, ground, radius: ground.radius, seed, attempt, obstacles: field };
   const wolves = new Wolves(shared);
-  const foes = new Foes({ ...shared, ...(opts.overlays ? { overlays: opts.overlays } : {}) });
+  const foes = new Foes({
+    ...shared,
+    ...(opts.overlays ? { overlays: opts.overlays } : {}),
+    ...(opts.numbers ? { numbers: opts.numbers } : {}),
+  });
   const pc = new CharacterController(ground.radius, ground);
   pc.obstacles = field;
   if (opts.run) pc.tuning = { ...CHARACTER_TUNING, run: opts.run };
@@ -268,19 +277,21 @@ export interface FightResult {
 }
 
 /**
- * A fight to the end: the scripted player against a group of `kind` resting 12 m off, in sight.
- * It is over when the player falls or no foe fights or flees any more (dead, or gone home).
+ * A fight to the end: the scripted player against a group of `kind` resting 12 m off (`off`),
+ * in sight, by day or after sunset (`night`). It is over when the player falls or no foe fights
+ * or flees any more (dead, or gone home).
  */
 export function scriptedFight(
   kind: FoeKindId,
   spawn: SpawnOptions,
   seed: number,
   attempt: number,
-  opts: { dodge?: number; pursue?: boolean; limit?: number } = {},
+  opts: { dodge?: number; pursue?: boolean; limit?: number; night?: boolean; off?: number } = {},
 ): FightResult {
   const a = foesArena(testLayout(), { seed, attempt });
+  a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
-  a.spawn(kind, 0, 12, spawn);
+  a.spawn(kind, 0, opts.off ?? 12, spawn);
   const script = fightBack(a, opts);
   let lowest = a.player.health;
   const each = () => {
@@ -295,7 +306,12 @@ export function scriptedFight(
       () =>
         a.player.dead ||
         a.foes.all.every(
-          (f) => f.removed || !f.alive || f.state === 'rest' || f.state === 'return',
+          (f) =>
+            f.removed ||
+            !f.alive ||
+            f.state === 'rest' ||
+            f.state === 'dormant' ||
+            f.state === 'return',
         ),
       each,
     );

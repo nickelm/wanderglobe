@@ -27,18 +27,20 @@
  *   drops its target and runs `flee.far` m past its home, away from the target; after `flee.for`
  *   s it comes back if its group still fights, else it goes home. It flees once in a fight.
  * - **Return.** A foe `leash` m from where its group's chase began, a target fallen, or a group
- *   held too long: the group's fighting foes go home at the row's `speed.back`, ignoring the
- *   player, and stand there with full health, resting again; they look for the player again
- *   after `rest.calm` s.
+ *   held too long: the group's fighting foes go home at the row's `speed.back`, each to its own
+ *   place there, ignoring the player, and stand there with full health, resting again; they
+ *   look for the player again after `rest.calm` s.
  * - **Dead.** The combat rules' death: the foe stops, and after `gone` s (its fall and fade, the
  *   view's) it leaves the fight (`Combat.remove`), which clears it as anyone's target.
  *
  * **The kinds.** The rövare is the base machine as it is, on the bodies of two peoples: the
  * människa in twos and threes, and the troll alone, slow to turn (3 rad/s: a player who keeps
- * moving round it leaves its blow's arc) and never fleeing. What another kind adds (the
- * bärsärk's bite and rage, the draug's day and night, the bjära's flight) is an overlay
- * (`FoeOverlay`), registered in `overlays.ts`: hooks before each step, at a blow, at the flight
- * and at every change of state, over the methods of `Foes` marked as the overlays'.
+ * moving round it leaves its blow's arc) and never fleeing. What another kind adds is an overlay
+ * (`FoeOverlay`), registered in `overlays.ts`: hooks before each step, at a sighting, at a blow,
+ * at the flight and at every change of state, over the methods of `Foes` marked as the
+ * overlays'. The bärsärk bites its shield, rages and is spent (`berserk.ts`); the draug lies
+ * dormant in its ruin, rises, and walks by night (`draug.ts`); the bjära roams, flees, watches
+ * and bites when cornered (`bjara.ts`).
  *
  * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
  * 1/60 s, and hands them the combat events it drains (`observe`); it reads each foe's pose
@@ -96,11 +98,12 @@ export interface FoeOverlay {
    */
   sighted?(foe: Foe, target: string, foes: Foes): boolean;
   /**
-   * A living player-side fighter `by` struck the foe, slowed it, or began a blow at it, in
-   * whatever state it is. True when the overlay has answered; else the base machine answers: a
-   * resting foe turns on it.
+   * A living player-side fighter `by` struck the foe (`how` is `hit`), slowed it (`slow`), or
+   * began a blow at it (`windup`), in whatever state it is; a blow that felled it comes too
+   * (its fighter is dead by then). True when the overlay has answered; else the base machine
+   * answers: a resting foe turns on it.
    */
-  struck?(foe: Foe, by: string, foes: Foes): boolean;
+  struck?(foe: Foe, by: string, foes: Foes, how: 'hit' | 'slow' | 'windup'): boolean;
   /** Whether the foe may flee now, where its row lets it flee at all; true when left out. */
   flees?(foe: Foe, foes: Foes): boolean;
   /** After every change of state, the base machine's too: what the kind keeps with it. */
@@ -191,6 +194,8 @@ export class Foe {
   pace = 1;
   /** Its kind's overlay's own record of it; the base machine never reads it. */
   own: unknown = null;
+  /** Its own place by the group's home (unit direction), where it was put: it comes back to it. */
+  readonly post = new Vec3d(0, 0, 1);
   /** The pose of the step before the last, for drawing between the two. */
   readonly prevSpot = new Vec3d(0, 0, 1);
   prevHeight = 0;
@@ -448,6 +453,7 @@ export class Foes {
       this.obstacles?.follow?.(f.controller.body);
       f.controller.place(dir, r.range(-Math.PI, Math.PI));
       f.controller.body.settle();
+      f.post.copy(f.controller.spot);
       f.since = f.moodSince = this.time;
       f.pauseUntil = this.time + r.range(n.rest.pause[0], n.rest.pause[1]);
       f.lookAt = this.time + (i * n.aggro.every) / size;
@@ -523,7 +529,7 @@ export class Foes {
       if (!f || !f.alive) continue;
       const by = this.combat.fighters.get(e.id);
       if (!by || by.spec.side !== 'player' || by.dead) continue;
-      if (this.overlays[f.kind.id]?.struck?.(f, by.id, this)) continue;
+      if (this.overlays[f.kind.id]?.struck?.(f, by.id, this, e.type)) continue;
       if (f.state === 'rest') this.engage(f, by.id);
     }
   }
@@ -782,7 +788,8 @@ export class Foes {
 
   private goBack(f: Foe, dt: number): void {
     const n = f.n;
-    const { e, nn, dist } = this.towardDir(f, f.group.home);
+    // Each to its own place by the home, so a group does not come to stand on one spot.
+    const { e, nn, dist } = this.towardDir(f, f.post);
     const blocked = f.controller.last.blocked !== null && f.speed < 0.05 && this.time - f.since > 1;
     if (dist < n.rest.arrive * 4 || blocked) {
       // Home: full health, resting again.
@@ -911,6 +918,36 @@ export class Foes {
   }
 
   /**
+   * Opens the group's fight at `f`, where the group is in none: `target` is the group's, the
+   * chase's start for the leash is where `f` stands, and the slots start from its side. True
+   * when the fight was opened here; false where the group fights already (its target stays).
+   * It changes no foe's state: a kind's overlay opens the fight for a state of its own (the
+   * draug's `rise`, the bjära's `cornered`), `engage` for the base machine's.
+   */
+  open(f: Foe, target: string): boolean {
+    const group = f.group;
+    if (group.target !== null && group.fighting) return false;
+    const t = this.combat.get(target);
+    group.target = target;
+    group.chaseStart = f.controller.spot.clone();
+    group.heldTotal = 0;
+    // The slots start from the side the group comes from.
+    const { e, nn } = this.toward(f, t.feet);
+    group.slotBase = Math.atan2(-e, -nn);
+    return true;
+  }
+
+  /**
+   * The group's fight is over without a way home (a bjära runs): no target, no chase start. The
+   * foes' states are the caller's.
+   */
+  close(group: FoeGroup): void {
+    group.target = null;
+    group.chaseStart = null;
+    group.heldTotal = 0;
+  }
+
+  /**
    * `f` takes `target`. Where its group is not in a fight yet, the fight begins here: `f` shouts
    * (`alert`), and the group's resting foes within the assist join the chase at once. Where the
    * group fights already, `f` joins the chase. With `shout` false the fight begins without the
@@ -918,16 +955,7 @@ export class Foes {
    */
   engage(f: Foe, target: string, shout = true): void {
     const group = f.group;
-    const t = this.combat.get(target);
-    const first = group.target === null || !group.fighting;
-    if (first) {
-      group.target = target;
-      group.chaseStart = f.controller.spot.clone();
-      group.heldTotal = 0;
-      // The slots start from the side the group comes from.
-      const { e, nn } = this.toward(f, t.feet);
-      group.slotBase = Math.atan2(-e, -nn);
-    }
+    const first = this.open(f, target);
     this.combat.engage(f.id, group.target ?? target);
     if (!first) return this.startChase(f);
     f.foughtSince = this.time;
@@ -999,9 +1027,7 @@ export class Foes {
   /** The group's fighting and fleeing foes go home; the fight is over for it. */
   goHome(group: FoeGroup): void {
     for (const f of group.foes) if (f.fighting || f.state === 'flee') this.startReturn(f);
-    group.target = null;
-    group.chaseStart = null;
-    group.heldTotal = 0;
+    this.close(group);
   }
 
   /** Turns the foe to face `t`, as fast as it turns. */

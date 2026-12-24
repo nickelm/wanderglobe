@@ -593,7 +593,9 @@ describe('foes: flee, leash and death', () => {
     a.runUntil(20, () => f.state === 'rest');
     expect(f.state).toBe('rest');
     expect(f.fighter.health).toBe(ROVARE.health);
-    expect(a.apart(f) - 14).toBeLessThan(3);
+    // At its own place by the camp, which it reached from the far side.
+    expect(a.foes.flat(f, f.post)).toBeLessThan(ROVARE.rest.arrive * 4 + 0.1);
+    expect(a.foes.flat(f, f.group.home)).toBeLessThan(6);
   });
 
   it('leash at 100 m from the chase start, walk home ignoring the player, and rest at full health', () => {
@@ -642,7 +644,9 @@ describe('foes: flee, leash and death', () => {
     // The player falls; the group goes home, 14 m off and in sight.
     a.combat.hurt('player', 500);
     a.run(0.1);
-    expect(group.foes.every((x) => x.state === 'return')).toBe(true);
+    // One that has not left its place yet is home at once.
+    expect(group.foes.every((x) => x.state === 'return' || x.state === 'rest')).toBe(true);
+    expect(group.target).toBeNull();
     a.combat.revive('player');
     a.runUntil(20, () => f.state === 'rest' && other.state === 'rest');
     const home = a.combat.time;
