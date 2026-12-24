@@ -8,11 +8,10 @@
  * Plain numbers in one ring of memory: nothing is made after the constructor.
  */
 
-/** Poses kept: enough for the longest blow at one every 1/100 s. */
-export const KEPT = 96;
+/** Poses kept: enough for the forward part of the longest blow at 360 a second. */
+export const KEPT = 160;
 /** Numbers a pose: the inner end and the outer one (m). */
 const SIZE = 6;
-
 export class EdgePath {
   private readonly times = new Float64Array(KEPT);
   private readonly at = new Float64Array(KEPT * SIZE);

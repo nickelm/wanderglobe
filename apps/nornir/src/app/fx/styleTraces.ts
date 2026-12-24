@@ -44,9 +44,14 @@ import { strokeOf } from './stroke';
 import type { Stroke } from './stroke';
 
 export const TRACE_TUNING = {
-  /** Poses are asked for this often while an edge is followed (1/s), and at most so many a frame. */
-  poses: 60,
-  most: 8,
+  /**
+   * Poses are asked for this often while a style's edge goes forward (1/s): a recorded blow has a
+   * corner at each of its keys, told at up to three times its speed, and a troll's sword tip goes
+   * 100 m/s. A plain blow, followed for the claws alone, has fewer. At most so many a frame.
+   */
+  poses: 360,
+  plain: 120,
+  most: 24,
   /** A blow is a style's if it lands this near to when the rules said (s). */
   near: 0.12,
   /** Places along a trace, and along what is laid round a body. */
@@ -272,9 +277,18 @@ export class TraceActor implements HeldWatcher {
   // --- HeldWatcher ---------------------------------------------------------------------------
 
   poses(dt: number): number {
-    if (!this.awaited && !this.clip) return 1;
-    const { poses, most } = TRACE_TUNING;
-    return Math.min(most, Math.max(1, Math.ceil(dt * poses - 0.2)));
+    if (!this.clip || !this.figure) return 1;
+    const { actionTime } = this.figure.animator.state;
+    let fast = false;
+    for (let i = 0; i < this.count; i++) {
+      const { stroke } = this.follows[i];
+      // A wind-up plays its clip at three times its speed at the most.
+      fast ||= actionTime + 3 * dt > stroke.from && actionTime < stroke.to;
+    }
+    if (!fast) return 1;
+    const { poses, plain, most } = TRACE_TUNING;
+    const rate = this.trace?.edge ? poses : plain;
+    return Math.min(most, Math.max(1, Math.ceil(dt * rate - 0.2)));
   }
 
   posed(figure: CharacterFigure, left: number): void {
@@ -474,7 +488,8 @@ export class StyleTraces {
   /** The main thread's time for the bands of the last frame (ms). */
   ms = 0;
   private readonly actors = new Map<string, TraceActor>();
-  private readonly strands = Array.from({ length: STRANDS }, () => new Strand());
+  /** What edges left in the air. */
+  readonly strands: readonly Strand[] = Array.from({ length: STRANDS }, () => new Strand());
   private readonly arcs = Array.from({ length: ARCS }, (): Arc => ({
     live: false,
     burst: STYLE_TRACES.hamstring.burst!,
@@ -959,50 +974,57 @@ export class StyleTraces {
     const { ribbons, points, time: now } = this;
     const C = CRITICAL_TRACE;
     const N = 18;
-    const last = Math.min(s.path.to, s.clawed + 0.03);
+    // Into the struck one, and no further than the weapon has come.
+    const last = s.clawed + C.into;
     const first = Math.max(s.path.from, last - C.reach);
-    if (!(last > first)) return;
-    for (let i = 0; i <= N; i++) s.path.sample(first + ((last - first) * i) / N, points, i * 6);
-    const torn = Math.min(1, (now - s.clawed) / C.tear + 0.15);
+    const come = (Math.min(s.path.to, now) - first) / (last - first);
+    if (!(come > 0)) return;
+    const torn = Math.min(1, come, (now - s.clawed) / C.tear + 0.3);
     const old = (now - s.clawed) / C.life;
     for (let c = 0; c < C.claws; c++) {
       ribbons.band(colors, s.seed + c * 5.3);
       const k = C.off + c * C.apart;
-      // The middle one goes furthest, and each begins a little later than the one before.
-      const lag = 0.1 * c;
+      // Each begins a little later than the one before and ends a little sooner.
+      const from = 0.14 * c;
+      const to = Math.min(torn, 1 - 0.06 * c);
+      if (to <= from) break;
       let along = 0;
       for (let i = 0; i <= N; i++) {
-        const u = i / N;
-        const from = lag * 0.5;
-        const v = from + (1 - from) * u;
-        if (v > torn + 1 / N) break;
-        const o = Math.round(v * N) * 6;
-        const p = Math.max(0, o / 6 - 1) * 6;
-        const n = Math.min(N, o / 6 + 1) * 6;
-        // Beside the weapon: across its sweep, and a little inward, so that both sides show them.
-        const [rx, ry, rz] = [
-          points[o + 3] - points[o],
-          points[o + 4] - points[o + 1],
-          points[o + 5] - points[o + 2],
-        ];
-        const [tx, ty, tz] = [
-          points[n + 3] - points[p + 3],
-          points[n + 4] - points[p + 4],
-          points[n + 5] - points[p + 5],
-        ];
+        const v = from + ((to - from) * i) / N;
+        const t = first + (last - first) * v;
+        const step = (last - first) * 0.02;
+        s.path.sample(Math.max(first, t - step), points, 0);
+        s.path.sample(Math.min(last, s.path.to, t + step), points, 6);
+        s.path.sample(t, points, 12);
+        // Beside the weapon: across its sweep, and inward, so that they show from every side.
+        const rx = points[15] - points[12];
+        const ry = points[16] - points[13];
+        const rz = points[17] - points[14];
+        const tx = points[9] - points[3];
+        const ty = points[10] - points[4];
+        const tz = points[11] - points[5];
         const long = Math.hypot(rx, ry, rz) || 1;
-        let [nx, ny, nz] = [ry * tz - rz * ty, rz * tx - rx * tz, rx * ty - ry * tx];
+        const nx = ry * tz - rz * ty;
+        const ny = rz * tx - rx * tz;
+        const nz = rx * ty - ry * tx;
         const flat = Math.hypot(nx, ny, nz) || 1;
-        [nx, ny, nz] = [nx / flat, ny / flat, nz / flat];
-        const inward = -0.55 * (k - C.off);
-        const size = s.size;
-        const x = points[o + 3] + (nx * k + (rx / long) * inward) * size;
-        const y = points[o + 4] + (ny * k + (ry / long) * inward) * size;
-        const z = points[o + 5] + (nz * k + (rz / long) * inward) * size;
+        const inward = -0.95 * (k - C.off) * s.size;
+        const aside = k * s.size;
         if (i > 0) along += 0.05;
-        // Thick in the middle and drawn out to a point behind.
-        const shape = Math.sin(Math.PI * Math.min(1, 0.08 + 0.92 * u) ** 1.4);
-        ribbons.line(x, y, z, tx, ty, tz, (C.line / 2) * size * shape, old, along, 1);
+        // Drawn out to a point behind, thickest where it dug in, and a short point ahead.
+        const u = i / N;
+        ribbons.line(
+          points[15] + (nx / flat) * aside + (rx / long) * inward,
+          points[16] + (ny / flat) * aside + (ry / long) * inward,
+          points[17] + (nz / flat) * aside + (rz / long) * inward,
+          tx,
+          ty,
+          tz,
+          (C.line / 2) * s.size * 1.6 * u ** 1.1 * (1 - u) ** 0.42,
+          old,
+          along,
+          1,
+        );
       }
     }
   }
@@ -1192,6 +1214,22 @@ export class StyleTraces {
           1,
         );
       }
+    }
+    // A veil that hangs from it.
+    ribbons.band(look.colors, 2.7);
+    const hangs = Math.min(high - 0.03, 0.5 * size) * come;
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * 2 * Math.PI + turn;
+      const x = (side.x * Math.cos(a) + front.x * Math.sin(a)) * r;
+      const y = (side.y * Math.cos(a) + front.y * Math.sin(a)) * r;
+      const z = (side.z * Math.cos(a) + front.z * Math.sin(a)) * r;
+      for (let k = 0; k < 2; k++) {
+        const h = high - (1 - k) * hangs;
+        ends[k * 3] = mid.x + x + up.x * h;
+        ends[k * 3 + 1] = mid.y + y + up.y * h;
+        ends[k * 3 + 2] = mid.z + z + up.z * h;
+      }
+      ribbons.sheet(ends, 0, 1, Math.max(age, 0.1), i * 0.13, 0.42);
     }
     // The marks: arrowheads that point up, one over the other, turning the other way.
     const marks = 7;

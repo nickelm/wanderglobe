@@ -314,9 +314,9 @@ export class Ribbons {
       // The sheet: v from the inner end to the outer. Its borders draw back outward as it ages.
       const from = age.mul(0.55);
       const inner = v.sub(from).add(wave.mul(0.11));
-      const sRim = smoothstep(0.04, 0.4, inner).mul(0.5);
+      const sRim = smoothstep(0.02, 0.4, inner).mul(0.6);
       const sBody = smoothstep(0.42, 0.5, inner)
-        .mul(0.42)
+        .mul(0.5)
         .add(smoothstep(0.66, 0.72, inner).mul(0.4));
       const sCore = smoothstep(0.9, 0.96, inner)
         .mul(smoothstep(0.35, 0.8, left))

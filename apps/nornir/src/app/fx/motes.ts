@@ -221,19 +221,26 @@ export class Motes {
       const mCore = smoothstep(0.34, 0.2, d);
       const mBody = smoothstep(0.6, 0.38, d);
       const mRim = soft.mul(soft).mul(0.6);
-      // A flash: four long rays and four short ones round a disc.
-      const a = atan(at.y, at.x).add(turn.mul(0.37));
-      const rays = cos(a.mul(4)).mul(0.5).add(0.5);
-      const more = cos(a.mul(4).add(Math.PI)).mul(0.5).add(0.5);
-      const reach = rays
-        .pow(7)
-        .mul(0.74)
-        .add(more.pow(9).mul(0.36))
-        .add(0.17)
-        .mul(left.mul(0.55).add(0.45));
-      const fCore = smoothstep(0, 0.06, reach.mul(0.62).sub(d)).mul(smoothstep(0.15, 0.5, left));
-      const fBody = smoothstep(0, 0.07, reach.sub(d)).mul(0.9);
-      const fRim = soft.mul(soft).mul(0.42);
+      // A flash: long rays and short ones of no even order round a small disc, and a thin ring
+      // that runs outward.
+      const a = atan(at.y, at.x);
+      const ray = (n: number, turned: number, sharp: number) =>
+        cos(a.mul(n).add(turn.mul(1.7)).add(turned))
+          .abs()
+          .pow(sharp);
+      const reach = ray(1, 0.5, 60)
+        .mul(0.86)
+        .max(ray(1, 2.2, 90).mul(0.66))
+        .max(ray(2.5, 0.9, 26).mul(0.5))
+        .max(ray(3.5, 2, 16).mul(0.34))
+        .max(0.13)
+        .mul(left.mul(0.5).add(0.5));
+      const ring = float(0.2).add(float(1).sub(left.mul(left)).mul(0.62));
+      const thin = left.mul(0.05).add(0.004);
+      const fRing = smoothstep(thin, thin.mul(0.35), d.sub(ring).abs()).mul(0.75);
+      const fCore = smoothstep(0, 0.05, reach.mul(0.7).sub(d)).mul(smoothstep(0.15, 0.5, left));
+      const fBody = smoothstep(0, 0.06, reach.sub(d)).max(fRing);
+      const fRim = soft.mul(soft).mul(0.6);
       const fade = smoothstep(0, 0.35, left);
       const pick = (x: Node<'float'>, y: Node<'float'>) =>
         x.mul(float(1).sub(star)).add(y.mul(star)).mul(fade) as Node<'float'>;

@@ -79,25 +79,25 @@ export interface StyleTrace {
   sign?: TraceSign;
 }
 
-const WARM: TraceColors = { core: '#fff3c4', body: '#ffa21f', rim: '#e2560c' };
-const COLD: TraceColors = { core: '#eafcff', body: '#52c4ff', rim: '#2563d8' };
-const LEAF: TraceColors = { core: '#f6ffd2', body: '#7fe05a', rim: '#1f9a5b' };
+const WARM: TraceColors = { core: '#ffe9a6', body: '#ff9206', rim: '#d65a00' };
+const COLD: TraceColors = { core: '#d9f8ff', body: '#2fb0ff', rim: '#1450dc' };
+const LEAF: TraceColors = { core: '#f1ffb4', body: '#5fdc34', rim: '#0f8f4c' };
 
 export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
   /** A broad, bright, warm arc. */
   strike: {
-    edge: { colors: WARM, width: 1, line: 0.17, life: 0.36, dense: 0.8, motes: 14 },
+    edge: { colors: WARM, width: 1, line: 0.2, life: 0.38, dense: 1, motes: 14 },
     burst: { colors: WARM, height: 0.62, size: 1.15, sparks: 14, life: 0.34, form: 'star' },
   },
   /** A thin, cold crescent, a second one low at the legs, and a wisp that stays there. */
   hamstring: {
-    edge: { colors: COLD, width: 0.42, line: 0.09, life: 0.42, dense: 0.62, motes: 6 },
+    edge: { colors: COLD, width: 0.42, line: 0.12, life: 0.42, dense: 0.8, motes: 6 },
     burst: { colors: COLD, height: 0.17, size: 1.15, sparks: 7, life: 0.5, form: 'crescent' },
-    wisp: { colors: COLD, strands: 3, height: 0.24, turn: 2.6, line: 0.055 },
+    wisp: { colors: COLD, strands: 3, height: 0.24, turn: 2.6, line: 0.1 },
   },
   /** A sign round the body that rises and is gone. */
   secondWind: {
-    sign: { colors: LEAF, life: 1.5, rise: 0.95, line: 0.075, motes: 18 },
+    sign: { colors: LEAF, life: 1.5, rise: 0.95, line: 0.11, motes: 18 },
   },
 };
 
@@ -111,25 +111,27 @@ export interface ClawTrace {
   /** They are torn through the air in this time, and seen until `life` (s). */
   tear: number;
   life: number;
-  /** How long a stretch of the weapon's path they follow (s). */
+  /** How long a stretch of the weapon's path they follow, and how much of it after the landing (s). */
   reach: number;
+  into: number;
   sparks: number;
 }
 
 export const CRITICAL_TRACE: ClawTrace = {
   claws: 3,
-  apart: 0.17,
-  off: 0.16,
-  line: 0.13,
+  apart: 0.2,
+  off: 0.18,
+  line: 0.38,
   tear: 0.07,
   life: 0.5,
-  reach: 0.13,
+  reach: 0.15,
+  into: 0.075,
   sparks: 8,
 };
 
 /** A shape's own color in the air: what glows in its coat, not the coat, which may be black. */
 const BEASTS: Readonly<Record<string, TraceColors>> = {
-  bear: { core: '#fff0dd', body: '#d98a4a', rim: '#6b3413' },
+  bear: { core: '#ffdcae', body: '#c8691c', rim: '#5a2a08' },
 };
 const ANY_BEAST: TraceColors = { core: '#fffdf2', body: '#e8d6a8', rim: '#8a6a34' };
 
