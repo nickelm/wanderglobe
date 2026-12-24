@@ -116,6 +116,18 @@ export const SURFACE_TUNING = {
   skirtEnds: [0.68, 0.94],
   /** A tail lower than this over the ground settles on it (m). */
   tailRoom: 0.2,
+  /** From so many texels a pixel on a cut's edge begins to blur, and is all share at the other. */
+  cutFar: [0.8, 2.6],
+  /**
+   * How far a coat's normals lean up, and how much of their looking down is left out: light goes
+   * through hair, and its dark side is not black.
+   */
+  furUp: 0.4,
+  furDown: 0.8,
+  /** The share of its own normal on a lock's back. */
+  furBehind: -0.25,
+  /** What light a coat has in a plain scene's shade, of its color: no ground there throws any back. */
+  furShade: 0.26,
   /** How far under itself a beast's coat casts its shadow (m), or every tuft would darken the next. */
   fur: 0.05,
   /** How deep the packs' relief is drawn: soft, as if painted. */
@@ -181,6 +193,7 @@ export function sceneSurface(
   material.positionNode = n.position;
   material.castShadowPositionNode = n.cast;
   material.colorNode = n.albedo;
+  material.emissiveNode = n.albedo.mul(n.fur).mul(SURFACE_TUNING.furShade);
   // The normal is turned to the eye already, and three turns a back face's once more.
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(n.normal, 0)).xyz).mul(faceDirection);
   material.maskNode = n.opacity.greaterThan(interleavedGradientNoise(screenCoordinate.xy));
@@ -242,6 +255,8 @@ interface SurfaceNodes {
   opacity: F;
   /** How much of the pixel there is, where the mask cuts something out of its card. */
   cover: F;
+  /** 1 on a beast's coat, 0 elsewhere. */
+  fur: F;
 }
 
 const NOBODY: DrawnCharacter = { row: 0, dissolve: 0, flash: 0, hold: 0 };
@@ -280,7 +295,11 @@ export function surfaceNodes(
     .sub(CUT)
     .div(1 - CUT)
     .toVar() as unknown as F;
-  const width = max(dFdx(left).abs().add(dFdy(left).abs()), 1e-3);
+  const texels = max(dFdx(uv()).length(), dFdy(uv()).length()).mul(textures.sizes.mask);
+  const width = max(
+    dFdx(left).abs().add(dFdy(left).abs()),
+    max(smoothstep(T.cutFar[0], T.cutFar[1], texels), 1e-3),
+  );
   const cover = saturate(left.sub(0.5).div(width).add(0.5)) as unknown as F;
 
   const isGear = kind.greaterThan(KINDS.gear - 0.5);
@@ -319,8 +338,18 @@ export function surfaceNodes(
 
   // ---- The normal ----
   const isFur = kind.greaterThan((KINDS.hair + KINDS.fur) / 2).and(isGear.not());
-  const side = select(isFur, float(1), faceDirection) as unknown as F;
-  const flat = normalize(normalWorldGeometry).mul(side).toVar() as unknown as V3;
+  // A lock seen from behind stands out into the light: it is lit from above, whatever it lies on.
+  const behind = faceDirection.lessThan(0);
+  const side = select(
+    isFur,
+    select(behind, float(T.furBehind), float(1)),
+    faceDirection,
+  ) as unknown as F;
+  const bare = normalize(normalWorldGeometry).mul(side).toVar() as unknown as V3;
+  // Hair that hangs over hair lets the light through: hardly any of it looks down.
+  const upward = normalize(modelWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz);
+  const lean = upward.mul(min(dot(bare, upward), 0).mul(-T.furDown).add(T.furUp));
+  const flat = normalize(bare.add(select(isFur, lean, vec3(0)))).toVar() as unknown as V3;
   const normal = Fn(() => {
     const [px, py] = [dFdx(positionWorld), dFdy(positionWorld)] as unknown as [V3, V3];
     const [tx, ty] = [dFdx(uv()), dFdy(uv())];
@@ -591,6 +620,7 @@ export function surfaceNodes(
     soft: mix(select(isGear, float(0.14), float(0.22)), float(0.08), shaded.w) as F,
     opacity: float(1).sub(who.y) as F,
     cover,
+    fur: select(isFur, float(1), float(0)) as unknown as F,
   };
 }
 
