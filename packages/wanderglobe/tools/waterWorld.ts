@@ -38,8 +38,6 @@ export interface WaterWorld {
   twin: EditsTwin;
   /** The drawn water's level (m) on a river at `d`: today's rivers are painted on the ground itself. */
   level(d: Readonly<Vec3d>): number;
-  /** Counts of the water stage's features by kind. */
-  counts(): Record<string, number>;
 }
 
 export async function waterWorld(
@@ -104,6 +102,5 @@ export async function waterWorld(
     edits,
     twin,
     level: (d) => twin.final(d),
-    counts: () => ({}),
   };
 }
