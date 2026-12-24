@@ -1,14 +1,24 @@
 /**
- * The history simulation (phase 3, docs/build-order.md): peoples, cultures, factions, religions,
- * wars and ruins over simulated millennia, written to a readable history record, with the
- * naming system (D-046, D-062). The sundering of the god is its first event.
+ * The history simulation (phase 3, docs/build-order.md): shards, peoples, realms, faiths, wars and
+ * ruins over three simulated millennia, written to a record that can be asked who did what,
+ * where, when and why (D-046, D-062). The sundering of the god is its first event.
+ *
+ *   const record = simulateHistory(decodeSnapshot(text), { seed: 7 });
+ *   new Chronicle(record).ask({ kinds: ['realm-falls'], from: 1000, to: 1500 });
  *
  * Layering (eslint.config.js): a deterministic stage under the same rule as the physical
- * pipeline, with randomness only from rng(worldSeed, "stream-name"). It reads the world
- * through the world graph (src/world/graph/) and the one height function (src/world/edits/),
- * never heightmaps or tiles; it imports nothing of the renderer, the app pages, the workers or
- * the game. Core and world never import it.
- *
- * Empty until phase 3.
+ * pipeline, with randomness only from rng(seed, "stream-name") and arithmetic from `maths.ts`. It
+ * reads the world through a snapshot (`snapshot/`), which `buildSnapshot` makes of the world
+ * graph's side of the engine; it imports nothing of the renderer, the app pages, the workers or
+ * the game, and it changes nothing: what it would change in the ground it proposes, as traces.
  */
-export {};
+export * from './chronicle/chronicle';
+export * from './chronicle/prose';
+export * from './record/timeline';
+export * from './record/types';
+export { simulateHistory } from './sim/simulate';
+export { checkRecord } from './verify/check';
+export { quantile, statsOf } from './verify/stats';
+export type { HistoryStats } from './verify/stats';
+export { decodeSnapshot, encodeSnapshot, snapshotDigest } from './snapshot/format';
+export type { HistorySnapshot } from './snapshot/format';

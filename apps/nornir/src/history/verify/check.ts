@@ -1,0 +1,253 @@
+/**
+ * What must hold of every record, whatever happened in it: nobody acts after death, no realm after
+ * its fall, every event has its causes and every ruin one that leads back to the land or the
+ * sundering, every name means something, and no reference points nowhere. `checkRecord` returns
+ * what is wrong, in words; an empty list is a sound record.
+ */
+import { Chronicle } from '../chronicle/chronicle';
+import { splitRef } from '../chronicle/prose';
+import type { Name } from '../../naming/types';
+import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
+
+/** Roles that speak of someone who is already dead or something already gone. */
+const PAST_PERSON = new Set(['predecessor', 'buried']);
+/** Kinds that need no cause but the sundering itself. */
+const LEAST_CAUSES = 1;
+
+export function checkRecord(record: HistoryRecord, most = 50): string[] {
+  const wrong: string[] = [];
+  const say = (text: string): void => {
+    if (wrong.length < most) wrong.push(text);
+  };
+  const chronicle = new Chronicle(record);
+  const { events, persons, realms, settlements, cultures, faiths, names } = record;
+
+  // ---- Events ----
+  /** The state of each settlement as the events pass. */
+  const stateAt = settlements.map((s) => new Map(s.states.map((x) => [x.event, x.state])));
+  const ruined = new Uint8Array(settlements.length);
+  let last = record.startYear;
+  events.forEach((e, i) => {
+    const at = `event ${i} (${e.kind}, ${e.year})`;
+    if (e.id !== i) say(`${at} has id ${e.id}`);
+    if (e.year < last || e.year > record.endYear) say(`${at} is out of order after ${last}`);
+    last = e.year;
+    if (e.because.length < LEAST_CAUSES) say(`${at} has no cause`);
+    for (const c of e.because) {
+      if ('fact' in c) {
+        if (!c.fact) say(`${at} has an empty fact for a cause`);
+        refs(c.fact).forEach((r) => chronicle.exists(r) || say(`${at}: cause names ${r}`));
+      } else {
+        if (!(c.event >= 0 && c.event < i)) say(`${at} is caused by event ${c.event}`);
+        else if (!events[c.event].led.includes(i))
+          say(`event ${c.event} does not know it led to ${i}`);
+        if (!c.how) say(`${at} does not say how event ${c.event} caused it`);
+        refs(c.how).forEach((r) => chronicle.exists(r) || say(`${at}: cause names ${r}`));
+      }
+    }
+    for (const l of e.led)
+      if (!(l > i && l < events.length)) say(`${at} led to event ${l}`);
+      else if (!events[l].because.some((c) => 'event' in c && c.event === i))
+        say(`event ${l} does not name ${i} as its cause`);
+    if (!e.text || /undefined|NaN|\{\D+\/-/.test(e.text)) say(`${at} reads "${e.text}"`);
+    for (const r of [...refs(e.text), ...e.effects.map((x) => x.ref)])
+      if (!chronicle.exists(r)) say(`${at} names ${r}, which is not there`);
+    for (const w of e.who) checkRole(e, w.role, w.ref, at);
+    if (e.settlement !== undefined && settlements[e.settlement].region !== e.region)
+      say(`${at} is not where settlement ${e.settlement} is`);
+    e.effects.forEach((x) => {
+      const [kind, id] = splitRef(x.ref);
+      if (kind === 'settlement') {
+        const state = stateAt[id].get(i);
+        if (state) ruined[id] = state === 'ruined' ? 1 : 0;
+      }
+    });
+  });
+
+  function checkRole(e: HistoryEvent, role: string, ref: EntityRef, at: string): void {
+    if (!chronicle.exists(ref)) return say(`${at}: ${role} is ${ref}, which is not there`);
+    const [kind, id] = splitRef(ref);
+    if (kind === 'person') {
+      const p = persons[id];
+      if (p.born > e.year) say(`${at}: ${role} ${ref} is born in ${p.born}`);
+      const dead =
+        p.died >= 0 &&
+        (p.died < e.year || (p.died === e.year && p.deathEvent >= 0 && p.deathEvent < e.id));
+      if (dead && !PAST_PERSON.has(role)) say(`${at}: ${role} ${ref} died in ${p.died}`);
+    } else if (kind === 'realm') {
+      const r = realms[id];
+      if (r.born > e.year) say(`${at}: ${role} ${ref} is founded in ${r.born}`);
+      if (r.died >= 0 && (r.died < e.year || r.endEvent < e.id))
+        say(`${at}: ${role} ${ref} ended in ${r.died}`);
+    } else if (kind === 'culture' || kind === 'faith') {
+      const x = kind === 'culture' ? cultures[id] : faiths[id];
+      if (x.born > e.year || (x.died >= 0 && x.died < e.year))
+        say(`${at}: ${role} ${ref} lived ${x.born} to ${x.died}`);
+    } else if (kind === 'settlement') {
+      if (settlements[id].founded > e.year)
+        say(`${at}: ${ref} is founded in ${settlements[id].founded}`);
+      if (ruined[id] && !stateAt[id].has(e.id)) say(`${at}: ${role} ${ref} is a ruin`);
+    }
+  }
+
+  // ---- Lives, reigns and wars ----
+  for (const p of persons) {
+    const at = `person ${p.id}`;
+    if (p.died >= 0 && p.died < p.born) say(`${at} dies before birth`);
+    if (p.died < 0 && record.endYear - p.born > 100) say(`${at} is ${record.endYear - p.born}`);
+    for (const x of p.parents)
+      if (persons[x].born > p.born - 14)
+        say(`${at} is a child of ${x}, who was ${p.born - persons[x].born}`);
+    for (const r of p.roles)
+      if (p.died >= 0 && r.to > p.died) say(`${at} is ${r.role} after death`);
+  }
+  for (const r of realms) {
+    const at = `realm ${r.id}`;
+    if (r.rulers.length === 0) say(`${at} never had a ruler`);
+    r.rulers.forEach((x, k) => {
+      const p = persons[x.person];
+      if (p.died >= 0 && (x.to < 0 || x.to > p.died)) say(`${at}: ruler ${x.person} rules dead`);
+      if (k > 0 && r.rulers[k - 1].to !== x.from) say(`${at} has a gap or overlap at ruler ${k}`);
+    });
+    if (r.died >= 0 && r.rulers[r.rulers.length - 1].to !== r.died)
+      say(`${at} is outlived by its rule or outlives it`);
+    if (r.died >= 0 !== r.endEvent >= 0) say(`${at} has an end without an event`);
+  }
+  for (const w of record.wars) {
+    const at = `war ${w.id}`;
+    if (w.events.length < 1) say(`${at} has no events`);
+    if (w.end >= 0 && (w.end < w.start || !w.outcome)) say(`${at} has no proper end`);
+    for (const x of [...w.attackers, ...w.defenders])
+      if (realms[x].born > w.start || (realms[x].died >= 0 && realms[x].died < w.start))
+        say(`${at} is fought by realm ${x}, which was not there`);
+    if (w.attackers.some((x) => w.defenders.includes(x))) say(`${at} has a realm on both sides`);
+  }
+  for (const s of settlements) {
+    const at = `settlement ${s.id}`;
+    if (s.states[0]?.year !== s.founded) say(`${at} has no founding`);
+    s.states.forEach((x) => {
+      if (
+        events[x.event].region !== s.region &&
+        events[x.event].region >= 0 &&
+        x.state !== 'declining'
+      )
+        say(`${at} changes by event ${x.event}, which is elsewhere`);
+    });
+  }
+
+  // ---- The maps ----
+  const maps = { owner: realms, culture: cultures, faith: faiths } as const;
+  for (const key of ['owner', 'culture', 'faith'] as const) {
+    const log = record.regions[key];
+    const now = new Int16Array(record.regions.capacity.length).fill(-1);
+    for (let i = 0; i < log.year.length; i++) {
+      const v = log.value[i];
+      if (events[log.event[i]]?.year > log.year[i])
+        say(`${key} change ${i} comes before its event`);
+      if (v >= 0) {
+        const x: { born: number; died: number } = maps[key][v];
+        if (x.born > log.year[i] || (x.died >= 0 && x.died < log.year[i]))
+          say(`${key} change ${i} in ${log.year[i]} goes to ${v}, gone in ${x.died}`);
+      }
+      now[log.region[i]] = v;
+    }
+    now.forEach((v, r) => {
+      if (v >= 0 && maps[key][v].died >= 0)
+        say(`region ${r} is still under ${key} ${v}, which is gone`);
+    });
+  }
+
+  // ---- Traces ----
+  const cause: Partial<Record<string, readonly string[]>> = {
+    ruin: ['settlement-abandoned', 'settlement-sacked'],
+    battlefield: ['battle'],
+    scar: ['shard-fall', 'corruption'],
+  };
+  for (const t of record.traces) {
+    const at = `trace ${t.id} (${t.kind})`;
+    const e = events[t.cause];
+    if (!e || !events[t.origin]) {
+      say(`${at} has no cause`);
+      continue;
+    }
+    if (cause[t.kind] && !cause[t.kind]!.includes(e.kind)) say(`${at} is caused by a ${e.kind}`);
+    if (!chronicle.isRooted(t.cause)) say(`${at} has a cause without a root`);
+    if (t.left >= 0 && t.left < t.made) say(`${at} is left before it is made`);
+    if (t.left < 0 && t.state !== 'standing') say(`${at} is kept, and ${t.state}`);
+    if (t.age < 0 || t.age > record.endYear) say(`${at} is ${t.age} years old`);
+    const size = t.dir[0] * t.dir[0] + t.dir[1] * t.dir[1] + t.dir[2] * t.dir[2];
+    if (Math.abs(size - 1) > 1e-3) say(`${at} is not on the ground`);
+    refs(t.text).forEach((r) => chronicle.exists(r) || say(`${at} names ${r}`));
+  }
+  for (const s of settlements)
+    if (s.states[s.states.length - 1].state === 'ruined') {
+      const c = s.states[s.states.length - 1].event;
+      if (!chronicle.isRooted(c)) say(`the ruin of settlement ${s.id} has no root`);
+    }
+
+  // ---- Names ----
+  names.forEach((n, i) => {
+    if (n.id !== i) say(`name ${i} has id ${n.id}`);
+    for (const why of nameFaults(n)) say(`name ${i} "${n.text}" of ${n.entity} ${why}`);
+    if ('event' in n.reason && !events[n.reason.event]) say(`name ${i} is given by no event`);
+  });
+  const need = (what: string, id: number): void => {
+    if (!names[id]) say(`${what} has no name`);
+  };
+  need('the god', record.god);
+  for (const s of settlements) s.names.forEach((n) => need(`settlement ${s.id}`, n.name));
+  for (const r of realms) {
+    if (r.names.length === 0) say(`realm ${r.id} has no name`);
+    r.names.forEach((n) => need(`realm ${r.id}`, n.name));
+  }
+  for (const [what, list] of Object.entries({
+    shard: record.shards,
+    culture: cultures,
+    faith: faiths,
+    dynasty: record.dynasties,
+    person: persons,
+    war: record.wars,
+    faction: record.factions,
+    trace: record.traces,
+    age: record.ages,
+  }))
+    list.forEach((x: { name: number }, i: number) => need(`${what} ${i}`, x.name));
+  for (const f of record.features) f.names.forEach((n) => need(`feature ${f.feature}`, n.name));
+
+  // ---- Deeds and factions ----
+  for (const d of record.deeds) {
+    const e = events[d.event];
+    if (e?.kind !== 'deed' || e.year !== d.year || e.region !== d.region)
+      say(`deed ${d.id} is no deed`);
+    if (d.company < 1 || d.levels[0] < 1 || d.levels[1] < d.levels[0])
+      say(`deed ${d.id} fits nobody`);
+    refs(d.what).forEach((r) => chronicle.exists(r) || say(`deed ${d.id} names ${r}`));
+  }
+  const held = new Set<number>();
+  for (const f of record.factions)
+    for (const r of f.regions) {
+      if (held.has(r)) say(`region ${r} is in two factions`);
+      held.add(r);
+    }
+  if (
+    record.factions.length > 0 &&
+    !record.factions.some((f) => f.attitudes.some((a) => a.stance === 'hostile'))
+  )
+    say('no two factions are enemies');
+  return wrong;
+}
+
+/** What is wrong with a name: no meaning, a letter outside ASCII, a gap where a word should be. */
+export function nameFaults(n: Name): string[] {
+  const out: string[] = [];
+  if (!n.gloss.trim()) out.push('has no gloss');
+  if (!n.translation.trim()) out.push('has no translation');
+  if (!n.text.trim() || !/^[ -~]+$/.test(n.text)) out.push('is not printable ASCII');
+  if (/\{|\}|undefined/.test(n.text + n.gloss + n.translation)) out.push('was not filled in');
+  if (n.forms.length === 0) out.push('has no forms');
+  return out;
+}
+
+function refs(text: string): EntityRef[] {
+  return Array.from(text.matchAll(/\{([a-z]+\/-?\d+)\}/g), (m) => m[1] as EntityRef);
+}
