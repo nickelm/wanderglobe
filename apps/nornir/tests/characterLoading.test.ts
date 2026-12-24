@@ -278,9 +278,19 @@ describe('what is fetched', () => {
     );
     // Nor do two weapons' with one's, nor one's with two.
     expect(n.assets.clipKeys('masculine', fightRoles('oneHanded')).join()).not.toMatch(/dual/);
-    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'dual'))).toEqual([
+    expect(n.assets.clipKeys('masculine', fightRoles('oneHanded', 'dual')).sort()).toEqual([
+      'clips.cast/masculine',
       'clips.dual/masculine',
     ]);
+    // Whatever it is, one who casts with it put away does so with the empty hand.
+    for (const [weapon, other] of [
+      ['oneHanded', 'dual'],
+      ['oneHanded', 'shield'],
+      ['twoHanded', 'none'],
+      ['staff', 'none'],
+      ['bow', 'none'],
+    ] as const)
+      expect(fightRoles(weapon, other), `${weapon}, ${other}`).toContain('cast.release');
   });
 
   it('of a shape for who goes into one, and for nobody else', async () => {
@@ -303,6 +313,16 @@ describe('what is fetched', () => {
     await f.setShape({ id: 'bear', fur: 'black' });
     expect(n.asked).toHaveLength(length);
     f.dispose();
+    // What it plays there it plays on the bear's rig, whoever goes into it.
+    const she = new CharacterFigure(n.assets, bareSurface(n.assets), {
+      appearance: { ...appearance, body: { ...appearance.body, frame: 'feminine' } },
+      equipment,
+    });
+    expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/feminine']);
+    void she.setShape({ id: 'bear' });
+    expect(she.clipKeys(['emote.wave'])).toEqual(['clips.emotes/masculine']);
+    await she.ready;
+    she.dispose();
   });
 
   it('of what a troll wears for each piece, and of no texture set but its own and ours', async () => {
@@ -680,25 +700,28 @@ describe('what is kept', () => {
     open = await loadForChecks();
   }, 60_000);
 
-  it('of textures: a layer for each set in use, 56 MB for one and 101 for 31', () => {
+  it('of textures: a layer for each set in use, 56 MB for one and 90 for 31', () => {
     const { wardrobe, catalog, available } = open.assets;
     const setsOf = (o: Parameters<typeof peopleOf>[0]) =>
       wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets;
     const own = setsOf({ appearance, equipment } as never);
     // Five sets for one and eight for all, since eyes, brows and hair lie on one: six and ten
-    // before; the ninth layer is the spare one, which the shapes' set finds free when someone
-    // changes. A desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
+    // before. A desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
     for (const [size, one, many] of [
-      ['full', 56 * MB, 101 * MB],
-      ['touch', 14 * MB, 26 * MB],
+      ['full', 56 * MB, 90 * MB],
+      ['touch', 14 * MB, 23 * MB],
     ] as const) {
       const t = books(size);
       t.hold(own);
       expect(t.capacity).toBe(own.length);
       expect(t.bytes).toBeLessThan(one);
       for (const o of wholeOutfits(30, catalog, available)) t.hold(setsOf(o));
-      expect(t.capacity).toBeLessThanOrEqual(manifest.textures.length);
       expect(t.bytes).toBeLessThan(many);
+      // The ninth only with someone who goes into a shape.
+      const { capacity } = t;
+      t.hold(['beast']);
+      expect(t.capacity).toBe(capacity + 1);
+      expect(t.capacity).toBe(manifest.textures.length);
     }
     expect(setBytes(TEXTURE_SIZES.full)).toBeCloseTo(11.185 * MB, -4);
     expect(setBytes(TEXTURE_SIZES.touch)).toBeCloseTo(2.796 * MB, -4);

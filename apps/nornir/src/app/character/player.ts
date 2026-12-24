@@ -260,11 +260,15 @@ export class PlayerFigure {
     this.want(AHEAD, true);
   }
 
+  /** The files of some roles' clips for the body that is drawn: a shape's, where it is in one. */
+  private keysOf(roles: readonly ClipRole[]): string[] {
+    return (this.figure ?? this.coming)?.clipKeys(roles) ?? [];
+  }
+
   /** Asks for the clips of some roles; whether all of them are there already. */
   private want(roles: readonly ClipRole[], ahead = false): boolean {
-    const { files, clipKeys } = this.assets!;
-    const { body, people } = this.character.appearance;
-    const keys = clipKeys(body.frame, roles, people);
+    const { files } = this.assets!;
+    const keys = this.keysOf(roles);
     for (const k of keys) if (!files.has(k)) void files.want(k, ahead);
     return keys.every((k) => files.has(k));
   }
@@ -328,9 +332,8 @@ export class PlayerFigure {
     this.forget();
     if (this.want(actRoles(what))) return this.begin(f, what, options);
     const asked = (this.asked = { what, options });
-    const { files, clipKeys } = this.assets!;
-    const { body, people } = this.character.appearance;
-    const keys = clipKeys(body.frame, actRoles(what), people);
+    const { files } = this.assets!;
+    const keys = this.keysOf(actRoles(what));
     // Those that do not come are stood in for.
     void Promise.all(keys.map((k) => files.want(k))).then(() => {
       if (this.asked !== asked) return;

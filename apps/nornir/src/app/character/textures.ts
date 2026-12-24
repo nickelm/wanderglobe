@@ -23,6 +23,7 @@ import {
 } from 'three/webgpu';
 import type { Texture, TextureNode, WebGPURenderer } from 'three/webgpu';
 import { texture } from 'three/tsl';
+import { SHAPES } from '../../game/character/shapes';
 import type { CharacterAssets } from './assets';
 import type { SetPixels, TextureSizes } from './store';
 
@@ -64,6 +65,8 @@ export class CharacterTextures {
   private grown = 0;
   private gone = false;
   private readonly sizes: TextureSizes;
+  /** How many sets there are but for the shapes' own (P-056). */
+  private readonly anybodys: number;
 
   /** Without a renderer it keeps the books and draws nothing (a test). */
   constructor(
@@ -71,6 +74,11 @@ export class CharacterTextures {
     private readonly renderer: WebGPURenderer | null,
   ) {
     this.sizes = assets.sizes;
+    const { textures, skinned } = assets.manifest;
+    const beasts = new Set(SHAPES.flatMap((s) => s.parts.map((p) => p.id)));
+    const worn = new Set(skinned.filter((m) => !beasts.has(m.part)).map((m) => m.texture));
+    const only = new Set(skinned.map((m) => m.texture).filter((t) => !worn.has(t)));
+    this.anybodys = textures.length - only.size;
     // Something to compile the material with before there is a set.
     this.mask = texture(this.array('mask', 1, new Uint8Array(4), 1));
     this.surface = texture(this.array('surface', 1, new Uint8Array(4), 1));
@@ -135,7 +143,9 @@ export class CharacterTextures {
     }
     const need = this.layers.size + count;
     if (need <= this.capacity) return;
-    const all = this.assets.manifest.textures.length;
+    // The spare layer is for a set that anybody may wear: a shape's is taken as someone comes who
+    // goes into one.
+    const all = this.anybodys;
     this.grow(this.capacity === 0 ? need : Math.max(need, Math.min(need + SPARE, all)));
   }
 

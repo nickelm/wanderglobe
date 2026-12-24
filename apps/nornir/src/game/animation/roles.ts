@@ -204,7 +204,10 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
 
 const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));
 
-/** The roles a fight with this in the hands plays, spells included. */
+/**
+ * The roles a fight with this in the hands plays, spells included: also those of the empty left
+ * hand, by which everybody casts while the weapon is away.
+ */
 export function fightRoles(weapon: AnimWeaponClass, offHand: AnimOffHand = 'none'): ClipRole[] {
   const set = setOf(weapon, offHand);
   const hold =
@@ -215,7 +218,10 @@ export function fightRoles(weapon: AnimWeaponClass, offHand: AnimOffHand = 'none
         : 'cast';
   return CLIP_ROLES.map((s) => s.role).filter((role) => {
     const [use, of] = role.split('.');
-    if (use === 'cast') return role.slice(0, role.lastIndexOf('.')) === hold;
+    if (use === 'cast') {
+      const by = role.slice(0, role.lastIndexOf('.'));
+      return by === hold || by === 'cast';
+    }
     const arms = use === 'ready' || use === 'block' || use === 'draw' || use === 'sheathe';
     return (arms || use === 'attack') && (of === set || (of === offHand && set !== 'dual'));
   });

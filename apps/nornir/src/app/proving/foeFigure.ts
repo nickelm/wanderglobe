@@ -202,9 +202,8 @@ export class FoeFigure implements FoeView {
       moves: movesOf(foe),
     }));
     // What the kind plays beside its weapon's clips: the draug is not shown before it can lie.
-    const { files } = assets;
-    const keys = assets.clipKeys(appearance.body.frame, extraRoles(foe), movesOf(foe) ?? people.id);
-    const extras = Promise.all(keys.map((k) => (files.has(k) ? true : files.want(k))));
+    const plays = extraRoles(foe);
+    const extras = Promise.all(figure.clipKeys(plays).map((k) => assets.files.want(k)));
     void Promise.all([figure.ready, extras])
       .then(() => {
         this.coming = null;
@@ -238,6 +237,7 @@ export class FoeFigure implements FoeView {
             stage.group,
             foe.hamn,
             { appearance, equipment, stagger },
+            plays,
             (drive) => (drive.drawn = figure.drive.drawn),
           );
       })
@@ -271,6 +271,7 @@ export class FoeFigure implements FoeView {
         if (e.from === 'rouse') {
           this.roaring = false;
           this.stirIn = Infinity;
+          if (!this.raging) this.twin?.calm();
         }
         break;
       case 'shape':
@@ -412,6 +413,7 @@ export class FoeFigure implements FoeView {
     this.diedAt = this.clock;
     this.roaring = this.raging = false;
     this.stirIn = Infinity;
+    this.twin?.calm();
   }
 
   /** Where the target's chest is, in the figure's own frame; null where it has none. */
