@@ -10,7 +10,7 @@
  * The version of the plan's output. A stored record that was made against the rivers (the road
  * alignments, the seams) holds only for the version it was made with.
  */
-export const WATER_VERSION = 1;
+export const WATER_VERSION = 2;
 
 export const ChannelType = {
   /** Steep mountain streams: steps, pools and boulders. */

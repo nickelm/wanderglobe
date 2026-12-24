@@ -6603,3 +6603,43 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 ### D-994 · 2026-12-23 · holds (awaits review) · "The small volcanic pools" are the kettle ponds
 
 **Question.** The brief names small volcanic pools that look wrong. No feature has that name. **Decision.** Read them as the kettle ponds (WP-2.63), which stand on volcanic tuff in cold mountains and look like craters: perfect circles in cones and funnels. The caldera's crater lake is the second candidate. Stage 7 replaces both forms. **Rationale.** `docs/water/audit.md`, section 3.
+
+### D-995 · 2026-12-23 · holds (awaits review) · Channels are the edit stack's first operator
+
+**Decision.** The channel's cross-section (bed, thalweg, cut bank, point bar, scroll bars, bars between threads, boulders) is cut by the edit stack at the mesh's own spacing, from level 7 on (streams from level 8), before every other operator. The tile kernel shapes only the valley. **Rationale.** Baked tiles have 48 m samples; half the rivers are narrower than two of them. The stack already has CPU and GPU twins that agree within a centimeter, so walkers, trees and mesh see one bank. Channels come first because a road bank, a dam or a pad stands on the banks, and the protection of layer 6 still holds the water open.
+
+### D-996 · 2026-12-23 · holds (awaits review) · The plan reads the ground the terrain draws
+
+**Decision.** Before planning, the tile kernel draws the land once without water at level 3 (384 m samples, `water/drawnGround.ts`), and the plan reads heights, coasts and stream courses from it. **Rationale.** The kernel's own relief departs from the global grid by 12 m at the median and by more than 96 m in a tenth of places. A plan over the grid alone put streams in 50 to 80 m trenches and river mouths up to 3 km from the sea. **Cost.** One pass per opened world: 40 s on this session's software GPU; I estimate 1 to 2 s on a real one, unmeasured. It takes 13 to 26 MB while the world is open and is not stored. **Consequence.** The plan depends on GPU output, rounded to 0.25 m. Two GPUs that round differently could move a stream; the tiles have the same dependence today.
+
+### D-997 · 2026-12-23 · holds (awaits review) · Width follows the bankfull flood; five channel types
+
+**Decision.** Bankfull discharge is 2.5 to 10 times the annual mean, more in dry country. Width is 5·Q^0.5, depth 0.35·Q^0.32 and bank height 0.45·Q^0.27 (m, Q bankfull in m³/s), times a factor by type: cascade 0.6, lowland 1.2, braided 3, anastomosing 3.2, wash 2.2. A river braids where its slope passes 0.035·Q^−0.44 and it has gravel. **Rationale.** `water/hydraulics.ts` cites the equations. The braiding constant is higher than Earth's because this planet's rivers are a tenth as long for the same relief.
+
+### D-998 · 2026-12-23 · holds (awaits review) · Streams exist by region, made on demand
+
+**Decision.** Rivers are planned once per world. Streams below them (mean flow from about 0.055 m³/s; washes in dry country from about 11 km²) are links between global cells, each a pure function of its cell and its neighbors', built when a tile first asks. **Rationale.** This is the brief's regional pass. Neighboring regions build the same link, so no seam needs stitching. Streams stay out of `RiverIndex`, which roads and towns read: each stream there would cost the road planner a crossing.
+
+### D-999 · 2026-12-23 · holds (awaits review) · Where falls and rapids stand
+
+**Decision.** A waterfall stands where a hard bed lies over one at least 1.7 times as erodible within 8 to 22 m below, where the rock changes at a fault, and where a small valley meets a deeper one, most often a glacial trough. Drops are 3 to 90 m, each with a plunge pool and a gorge below. Rapids alternate with pools every eight widths on slopes above 0.002 to 0.005. **Rationale.** The geology record gives the rock at any depth, so each fall has a cause a player can find (pillar 1).
+
+### D-1000 · 2026-12-23 · holds (awaits review) · What a river builds at its mouth
+
+**Decision.** The river's sediment load is weighed against wave height (from the open water before the coast) and tidal range. Little load gives an estuary; otherwise the delta is cuspate where waves win, tidal where the tide wins, bird's-foot where the river outweighs both by far, and lobed between. Every river that reaches the sea ends in open water on the drawn coast. **Rationale.** Galloway's classification (1975). Waves come from fetch alone, without wind; the climate's wind could refine them.
+
+### D-1001 · 2026-12-23 · holds (awaits review) · Dams, and the hook for built ones
+
+**Decision.** Landslides dam steep valleys (about one per 60 km that suits), moraines close glacial lakes, and beavers dam small streams in taiga, moorland, wetland and temperate country. A built dam is a `BuiltDam` (a place, a height, a tag) given to `openWorld`'s `dams`: the plan makes its lake and outlet, `damWalls` its wall in the edit stack, and the water places give it back by its tag. No world has built dams yet. **Rationale.** The historian states what people built and never touches heights.
+
+### D-1002 · 2026-12-23 · holds (awaits review) · Crater lakes and hot springs replace the ponds on volcanic ground
+
+**Decision.** Kettle ponds no longer stand on volcanic rock and get irregular shores and gentle banks elsewhere. Volcanic ground gets crater lakes (maars and cones, with a rim) and hot-spring fields (terraced pools), away from towns. Lake foam is drawn near shores only. **Rationale.** Besides their shape (audit, section 3), the old pools had a drawing fault: inside a lake the shader took a negative distance to the sea for the shoreline and covered the pond with foam. Every lake seen from nearby had it.
+
+### D-1003 · 2026-12-23 · open (recommendation: yes, at the next generator bump) · Should the world graph carry the water's places?
+
+**Question.** Rule 9 makes the graph the planning interface, and the director should send players to waterfalls. **Today.** The falls, rapids, deltas, estuaries, fans, lakes, oxbows, crater lakes, hot springs and dams are one ordered list, `OpenedWorld.waterPlaces`, typed through `/edits`. The graph is part of the pinned contract, so the session left it alone. **Recommendation.** Add the list to the graph and let bridges read the plan's widths when `GENERATOR_VERSION` next moves.
+
+### D-1004 · 2026-12-23 · holds (awaits review) · Stored roads follow the water plan's version
+
+**Decision.** A world's stored alignments record the `WATER_VERSION` they crossed; another version aligns the roads again. Every world in a player's cache therefore aligns its roads once more on its next visit. **Rationale.** Rivers moved and widened, so old bridges would miss them.
