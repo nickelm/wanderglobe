@@ -5,6 +5,7 @@ import type { Appearance } from '../../src/game/character/appearance';
 import { FACE_LANDMARKS, FACE_SHAPES } from '../../src/game/character/face';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
+import { inShape, SHAPES } from '../../src/game/character/shapes';
 import {
   ARMOR_WEIGHTS,
   deriveStyle,
@@ -219,6 +220,58 @@ export function namedSheets(look: Look): Record<string, Sheet> {
       })),
       420,
       440,
+    ),
+    // A shape a sheet: from all sides, its head, and in the poses that bend it the most.
+    ...Object.fromEntries(
+      SHAPES.flatMap((s) => {
+        const beast = { frame: s.frame, appearance: inShape(s) };
+        const whole = { size: 1.25 * s.height, center: [0, 0.5 * s.height, 0] as const };
+        const turns = [0, 0.7, 1.57, 2.4, 3.14];
+        const cells: Partial<Cell>[] = [
+          ...turns.map((yaw) => ({ yaw, clip: 'Idle_Loop' })),
+          { yaw: 0.6, clip: 'Walk_Loop', at: 0.25 },
+          { yaw: 0.9, clip: 'Sprint_Loop', at: 0.3 },
+          { yaw: 0.5, clip: 'Sword_Cut', at: 0.4 },
+          { yaw: -0.6, clip: 'Sword_Cut', at: 0.7 },
+          { yaw: 0.6, clip: 'Crouch_Idle_Loop' },
+        ];
+        const head = { size: 0.62 * (s.height / 2.3), bone: 'Head' };
+        return [
+          [
+            s.id,
+            sheet(
+              5,
+              cells.map((c) => ({ ...beast, ...whole, ...c })),
+              400,
+              440,
+            ),
+          ],
+          [
+            `${s.id}.shape`,
+            sheet(
+              5,
+              cells.map((c) => ({ ...beast, ...whole, plain: true, ...c })),
+              400,
+              440,
+            ),
+          ],
+          [
+            `${s.id}.head`,
+            sheet(
+              4,
+              [0, 0.6, 1.57, 2.6].map((yaw) => ({
+                ...beast,
+                ...head,
+                yaw,
+                center: [0, 0.04, 0.1] as const,
+                clip: 'Idle_Loop',
+              })),
+              460,
+              500,
+            ),
+          ],
+        ];
+      }),
     ),
     trollwear: sheet(
       5,

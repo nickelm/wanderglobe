@@ -1,0 +1,197 @@
+/**
+ * The body of any beast on two legs (P-056), from the neck down: a barrel of a trunk under a hump,
+ * thick arms with paws that close round a haft, short legs on broad feet. In meters, in the
+ * shape's stand (`../troll/stand.ts`), +z forward, +x its left. A shape's own head stands on its
+ * neck (`HeadOf`), and its proportions (`src/game/character/shapes.ts`) make another beast of it:
+ * thinner bones a wolf, a longer neck a stag.
+ */
+import type { V3 } from '../vec';
+import { egg, limb, mix, smooth } from '../troll/sdf';
+import type { Carry, Form } from '../troll/sdf';
+import type { Stand } from '../troll/stand';
+
+export const on =
+  (bone: string): Carry =>
+  () => [[bone, 1]];
+
+/** Where a claw grows: its root, the way it points, and the way it bends to. */
+export interface Claw {
+  at: V3;
+  along: V3;
+  bend: V3;
+  long: number;
+  thick: number;
+  /** Its finger's or toe's bone, by a form of the body that hangs on it. */
+  paw: 'hand' | 'foot';
+}
+
+export interface BeastBody {
+  forms: Form[];
+  claws: Claw[];
+  /** The hips' and the neck's middle, and the shoulder and the wrist of the left arm. */
+  hip: V3;
+  neck: V3;
+  shoulder: V3;
+  wrist: V3;
+}
+
+/** Everything over this plane is the head's mesh: it leans, so that the throat goes with the head. */
+export const headSide = (b: Pick<BeastBody, 'neck'>, p: readonly number[]): number =>
+  0.8 * (p[1] - b.neck[1] + 0.055) + 0.6 * (p[2] - b.neck[2] - 0.09);
+
+export function beastBody(s: Stand): BeastBody {
+  const [, py, pz] = s.joint('pelvis');
+  const [, ny, nz] = s.joint('neck_01');
+  const spine = ['pelvis', 'spine_01', 'spine_02', 'spine_03'].map(
+    (b) => [b, s.joint(b)[1]] as const,
+  );
+  /** The trunk hands its height on from bone to bone. */
+  const trunk: Carry = (_x, y) => {
+    for (let i = spine.length - 1; i > 0; i--) {
+      const [bone, from] = spine[i];
+      const t = smooth(from - 0.12, from + 0.12, y);
+      if (t >= 1) return [[bone, 1]];
+      if (t > 0)
+        return [
+          [bone, t],
+          [spine[i - 1][0], 1 - t],
+        ];
+    }
+    return [['pelvis', 1]];
+  };
+  const forms: Form[] = [];
+  const claws: Claw[] = [];
+  const add = (name: string, at: Form['at'], join: number, carry: Carry) =>
+    forms.push({ name, at, join, carry });
+  // The feet stand close, and must not hang on each other's bones.
+  const own = (from: number, side: number) => forms.slice(from).forEach((f) => (f.side = side));
+
+  // ---- The trunk: hips, belly, chest, and the hump over the shoulders ----
+  add('trunk', egg([0, py + 0.02, pz - 0.02], [0.35, 0.24, 0.29]), 0.1, trunk);
+  add('trunk', egg([0, py + 0.24, pz + 0.075], [0.375, 0.34, 0.345]), 0.14, trunk);
+  add('trunk', egg([0, py + 0.56, pz + 0.045], [0.385, 0.33, 0.32]), 0.14, trunk);
+  add('trunk', egg([0, py + 0.77, pz - 0.13], [0.36, 0.215, 0.25]), 0.14, trunk);
+
+  for (const [side, x] of [
+    ['l', 1],
+    ['r', -1],
+  ] as const) {
+    const j = (b: string) => s.joint(`${b}_${side}`);
+    // ---- The arm ----
+    const [shoulder, elbow, wrist] = [j('upperarm'), j('lowerarm'), j('hand')];
+    const arm = (t: number, dy = 0, dz = 0): V3 => {
+      const [a, b, k] = t < 1 ? [shoulder, elbow, t] : [elbow, wrist, t - 1];
+      return [mix(a[0], b[0], k), mix(a[1], b[1], k) + dy, mix(a[2], b[2], k) + dz];
+    };
+    const slope: Carry = (px) => {
+      const t = smooth(0.12, 0.34, Math.abs(px));
+      return [
+        [`clavicle_${side}`, t],
+        ['spine_03', 1 - t],
+      ];
+    };
+    add('shoulder', limb([0.12 * x, ny - 0.1, nz - 0.03], 0.17, arm(0.05), 0.17), 0.14, slope);
+    const upper = on(`upperarm_${side}`);
+    const lower = on(`lowerarm_${side}`);
+    add('arm', limb(arm(0.03), 0.168, arm(0.55), 0.145), 0.1, upper);
+    add('arm', limb(arm(0.55), 0.145, arm(1), 0.118), 0.08, upper);
+    add('arm', limb(arm(1), 0.118, arm(1.35, -0.006), 0.128), 0.06, lower);
+    add('arm', limb(arm(1.35, -0.006), 0.128, arm(1.95), 0.088), 0.06, lower);
+    add('arm', egg(arm(1, 0, -0.06), [0.08, 0.08, 0.07]), 0.06, lower);
+
+    // ---- The paw: a broad pad and four short fingers, and a thumb that meets them ----
+    const hand = on(`hand_${side}`);
+    const palm: V3 = [wrist[0] + 0.085 * x, wrist[1] - 0.004, wrist[2] - 0.004];
+    add('paw', egg(palm, [0.125, 0.062, 0.112]), 0.07, hand);
+    for (const [i, f] of ['index', 'middle', 'ring', 'pinky'].entries()) {
+      const r = [0.034, 0.036, 0.035, 0.032][i];
+      const p = [1, 2, 3].map((n): V3 => j(`${f}_0${n}`));
+      const tip: V3 = [p[2][0] + 0.022 * x, p[2][1] - 0.002, p[2][2]];
+      const bones = [1, 2, 3].map((n) => on(`${f}_0${n}_${side}`));
+      add('paw', limb(palm, 0.045, p[0], r + 0.006), 0.035, hand);
+      add('finger', limb(p[0], r + 0.004, p[1], r), 0.02, bones[0]);
+      add('finger', limb(p[1], r + 0.001, p[2], r - 0.001), 0.02, bones[1]);
+      add('finger', limb(p[2], r, tip, r - 0.004), 0.02, bones[2]);
+      claws.push({
+        at: [tip[0] + 0.012 * x, tip[1] + 0.012, tip[2]],
+        along: [x, 0.12, 0],
+        bend: [0, -1, 0],
+        long: 0.088,
+        thick: 0.0135,
+        paw: 'hand',
+      });
+    }
+    {
+      const p = [1, 2, 3].map((n): V3 => j(`thumb_0${n}`));
+      const d = [0, 1, 2].map((k) => p[2][k] - p[1][k]);
+      const l = Math.hypot(...d);
+      const tip = p[2].map((v, k) => v + (0.02 * d[k]) / l) as unknown as V3;
+      const bones = [1, 2, 3].map((n) => on(`thumb_0${n}_${side}`));
+      add('paw', limb(p[0], 0.044, p[1], 0.039), 0.04, bones[0]);
+      add('finger', limb(p[1], 0.039, p[2], 0.035), 0.02, bones[1]);
+      add('finger', limb(p[2], 0.035, tip, 0.031), 0.015, bones[2]);
+      claws.push({
+        at: tip.map((v, k) => v + (0.008 * d[k]) / l) as unknown as V3,
+        along: [d[0] / l, d[1] / l + 0.1, d[2] / l],
+        bend: [0.4 * x, -0.9, -0.3],
+        long: 0.068,
+        thick: 0.0125,
+        paw: 'hand',
+      });
+    }
+
+    // ---- The leg ----
+    const [hip, knee, ankle, ball] = [j('thigh'), j('calf'), j('foot'), j('ball')];
+    const thigh = on(`thigh_${side}`);
+    const calf = on(`calf_${side}`);
+    const foot = on(`foot_${side}`);
+    add('leg', limb([hip[0], hip[1] - 0.03, hip[2]], 0.195, knee, 0.138), 0.1, thigh);
+    add('leg', egg([knee[0], knee[1] + 0.01, knee[2] + 0.045], [0.1, 0.1, 0.085]), 0.06, calf);
+    const shin: V3 = [knee[0], mix(knee[1], ankle[1], 0.4), knee[2] - 0.02];
+    add('leg', limb(knee, 0.134, shin, 0.132), 0.06, calf);
+    add('leg', limb(shin, 0.132, [ankle[0], ankle[1] + 0.03, ankle[2]], 0.108), 0.06, calf);
+    const first = forms.length;
+    add('foot', egg([ankle[0], 0.082, ankle[2] - 0.04], [0.115, 0.1, 0.125]), 0.07, foot);
+    add(
+      'foot',
+      egg([ankle[0] + 0.006 * x, 0.066, mix(ankle[2], ball[2], 0.68)], [0.14, 0.085, 0.19]),
+      0.07,
+      foot,
+    );
+    const toes = on(`ball_${side}`);
+    for (let i = 0; i < 5; i++) {
+      const r = [0.044, 0.045, 0.044, 0.041, 0.037][i];
+      const a: V3 = [
+        ankle[0] + x * (-0.092 + 0.05 * i),
+        r - 0.002,
+        ball[2] + 0.05 - 0.008 * (i - 1) ** 2,
+      ];
+      const b: V3 = [a[0] + 0.006 * x * (i - 1), r - 0.004, a[2] + 0.055];
+      add('toe', limb(a, r + 0.003, b, r - 0.003), 0.025, toes);
+      claws.push({
+        at: [b[0], b[1] + 0.008, b[2] + r * 0.6],
+        along: [0.06 * x * (i - 1), 0.25, 1],
+        bend: [0, -1, 0],
+        long: 0.075,
+        thick: 0.013,
+        paw: 'foot',
+      });
+    }
+    own(first, x);
+    // Flat soles.
+    add('sole', (_px, y) => y, -0.01, foot);
+  }
+
+  // ---- The neck, as thick as the head it carries ----
+  const neck: Carry = (_x, y, z) => {
+    const t = smooth(ny - 0.1, ny + 0.14, y + 0.35 * (z - nz));
+    return [
+      ['spine_03', (1 - t) * (1 - t)],
+      ['neck_01', 1 - t * t * 0.7 - (1 - t) * (1 - t)],
+      ['Head', t * t * 0.7],
+    ];
+  };
+  add('neck', limb([0, ny - 0.13, nz + 0.0], 0.275, [0, ny + 0.09, nz + 0.12], 0.205), 0.12, neck);
+  const [shoulder, wrist] = [s.joint('upperarm_l'), s.joint('hand_l')];
+  return { forms, claws, hip: [0, py, pz], neck: [0, ny, nz], shoulder, wrist };
+}
