@@ -71,7 +71,7 @@ describe('the water plan', () => {
     expect(again.features).toEqual(plan.features);
     expect(again.forms).toEqual(plan.forms);
     expect(again.salt).toBe(plan.salt);
-  }, 20_000);
+  });
 
   it('holds finite numbers only', () => {
     const { count } = plan.pool.all;
