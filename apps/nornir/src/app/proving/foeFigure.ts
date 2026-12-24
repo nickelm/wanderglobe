@@ -2,7 +2,7 @@
  * A foe on two legs as the page draws it (WP-2.161): a member of its people in its kind's gear
  * (`foeAppearance`, `foeOutfit`), drawn by the character system (`CharacterFigure`, P-051) on
  * the surface the page's characters share, and moved by the foe's rules: the bärsärk, the draug
- * and the rövare of both peoples.
+ * and the rövare of every people.
  *
  * - **Before the figure is there**, and if its files never come, a plain box of the body's size
  *   stands in: it takes the fall and fades as the figure would.

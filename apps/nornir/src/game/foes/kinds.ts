@@ -9,9 +9,10 @@
  * rules are the wolves' (`../wolves`), and the bärsärk, the draug, the bjära and the rövare,
  * whose rules are `Foes` (`foes.ts`).
  *
- * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). A hostile
- * troll or människa is a member of its people who robs: one kind, rövare, over the two peoples
- * (Niklas, 2026-12-24: "there should also be hostile trolls (and humans too, of course)").
+ * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
+ * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
+ * be able to have wild/evil individuals"): one kind, rövare, over all five peoples (D-1013), each
+ * with numbers of its own (`numbers.ts`).
  */
 
 /** A Swedish noun's gender: _en_ words are utrum, _ett_ words neutrum. */
@@ -154,24 +155,39 @@ export const FOE_KINDS: readonly FoeKind[] = [
     id: 'rovare',
     name: utrum('rövare', 'rövare', 'rövaren', 'rövarna'),
     being: 'people',
-    peoples: ['human', 'troll'],
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
     body: 'humanoid',
     lands: ['roads', 'camps', 'forest'],
     role: ['ordinary', 'elite'],
     learn: [
       {
         id: 'robbers',
-        text: 'Rövare are people who rob travelers: människor in twos and threes, now and then a troll.',
+        text: 'Rövare are people who rob travelers. Every people has some, and none is born to it.',
       },
       { id: 'shout', text: 'The first to see you shouts, and the others near it come.' },
       {
         id: 'blow',
         text: 'A rövare plants its feet to strike: step back out of its reach and the blow misses.',
       },
-      { id: 'flee', text: 'A badly hurt människa runs and comes back; a troll never runs.' },
       {
-        id: 'turn',
-        text: 'A troll is slow to turn: step behind it, and it takes a moment to find you.',
+        id: 'human',
+        text: 'Människor rob in twos and threes; one badly hurt runs, and comes back while the rest fight.',
+      },
+      {
+        id: 'dvarg',
+        text: 'A dvärg that robs wears mail behind a shield: slow, long to fell, and it never runs.',
+      },
+      {
+        id: 'alv',
+        text: 'Alver rob in pairs, quick and light: an alv gives ground when hurt and is soon back.',
+      },
+      {
+        id: 'vatte',
+        text: 'A vätte is weak alone, so vättar rob four or five to a band, and stand all round you.',
+      },
+      {
+        id: 'troll',
+        text: 'A troll never runs, but it is slow to turn: step behind it, and it has to find you.',
       },
     ],
   },

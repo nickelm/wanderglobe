@@ -1,14 +1,14 @@
 /**
  * The foes on the proving ground's page (WP-2.161): the foes' rules over the fight's combat,
  * their figures through `FoeView`, the telegraph ring under each, and what the panel's buttons
- * and the address ask for. The host of the bärsärk, the draug, the rövare of both peoples and
+ * and the address ask for. The host of the bärsärk, the draug, the rövare of every people and
  * the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
  *
  * - **Groups.** A kind's button puts its group at its spot of the proving ground
- *   (`PROVING_DOZEN`), in place of that kind's groups and of no other (`put`); `12` puts the
+ *   (`PROVING_DOZEN`, and `PROVING_ROVARE` for the peoples it leaves out), in place of that kind's groups and of no other (`put`); `12` puts the
  *   whole dozen, × takes all away, and the page's reset (R) puts every group back at its home.
  *   `?foes=` names groups in the address (`foesOf`): `barsark,draug:2,rovare.troll,bjara`, a
- *   place as `kind@x,y`, `dozen` for all twelve. A kind whose body is a wolf's is the wolves'
+ *   rövare by its people alone (`alv`), a place as `kind@x,y`, `dozen` for all twelve. A kind whose body is a wolf's is the wolves'
  *   to start (`startFoes`).
  * - **Each frame** the rules read the combat events the fight drained and step with the frame's
  *   time. Their events make and drop figures and are told to them with the combat's: a wind-up,
@@ -36,10 +36,11 @@ import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import type { Combat, CombatEvent } from '../../game/combat';
-import { foeKind, Foes, isFoeKind } from '../../game/foes';
+import { foeKind, Foes, FOES, isFoeKind } from '../../game/foes';
 import type { Foe, FoeKindId, FoeObstacles } from '../../game/foes';
+import { PEOPLES } from '../../game/character/peoples';
 import { phonemeNameSource } from '../../game/items';
-import { PROVING_DOZEN, PROVING_FOE_SPOTS } from '../../game/proving';
+import { PROVING_DOZEN, PROVING_FOE_SPOTS, PROVING_ROVARE } from '../../game/proving';
 import type { ProvingFoeSpot, ProvingGround } from '../../game/proving';
 import type { CharacterAssets } from '../character/assets';
 import type { CharacterSurface } from '../character/material';
@@ -71,7 +72,9 @@ export interface FoeAsk {
 /** The proving ground's spot of a kind on a people's bodies. */
 export function spotOf(kind: FoeKindId, people?: string): ProvingFoeSpot | undefined {
   const usual = foeKind(kind).peoples?.[0];
-  return PROVING_DOZEN.find((s) => s.kind === kind && (s.people ?? usual) === (people ?? usual));
+  return [...PROVING_DOZEN, ...PROVING_ROVARE].find(
+    (s) => s.kind === kind && (s.people ?? usual) === (people ?? usual),
+  );
 }
 
 /** The mixed dozen as asks: each kind at its spot, in the dozen's numbers. */
@@ -83,15 +86,22 @@ export function dozenAsks(): FoeAsk[] {
   }));
 }
 
-/** Other spellings of a kind in an address: the Swedish letters, and the troll that robs. */
+/** A kind's or a people's name as an address may spell it: capitals and the Swedish letters. */
 const plain = (word: string) => word.toLowerCase().replace(/[äå]/g, 'a').replace(/ö/g, 'o');
+
+/** The id of the people an address names by its id or its Swedish name. */
+const peopleOf = (word: string) =>
+  PEOPLES.find((p) => p.id === word || plain(p.name) === word)?.id ?? word;
+
+/** The most a number may ask for: the largest group there is. */
+const MOST = Math.max(...Object.values(FOES.variants).map((n) => n.group.max));
 
 const ITEM = /^([a-z]+)(?:\.([a-z]+))?(?::(\d+))?(?:@(-?\d+(?:\.\d+)?))?$/;
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
 
 /**
  * The groups `?foes=` names, in its order: kinds by their ids, a people after a dot
- * (`rovare.troll`, or `troll` alone), a number after a colon (`draug:2`), a place after an at
+ * (`rovare.troll`, or `troll` alone: a people by itself is its rövare), a number after a colon (`draug:2`), a place after an at
  * sign (`bjara@-60,-40`), and `dozen` (or `12`) for the mixed dozen. What names no kind, or a
  * people that is not the kind's, is left out.
  */
@@ -109,13 +119,15 @@ export function foesOf(text: string | null): FoeAsk[] {
     const m = ITEM.exec(word);
     if (!m) continue;
     let [, kind, people] = m as unknown as [string, string, string | undefined];
-    if (kind === 'troll' && people === undefined) [kind, people] = ['rovare', 'troll'];
+    if (people !== undefined) people = peopleOf(people);
+    else if (foeKind('rovare').peoples!.includes(peopleOf(kind)))
+      [kind, people] = ['rovare', peopleOf(kind)];
     if (!isFoeKind(kind)) continue;
     const of = foeKind(kind).peoples;
     if (people !== undefined && !of?.includes(people)) continue;
     const ask: FoeAsk = { kind };
     if (people !== undefined && people !== of?.[0]) ask.people = people;
-    if (m[3] !== undefined) ask.count = Math.max(1, Math.min(4, Number(m[3])));
+    if (m[3] !== undefined) ask.count = Math.max(1, Math.min(MOST, Number(m[3])));
     if (m[4] !== undefined) {
       // The place's second number is the next word.
       const y = words[i + 1];

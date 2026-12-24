@@ -4,8 +4,8 @@
  * the kind's own style, with the weapon and off hand of its row (`FoeNumbers.gear`). Headless:
  * the rules read the stature for the capsule, the page draws the rest.
  *
- * A foe is told by what it does and carries, never by a skin color: a rövare is any människa or
- * troll. The draug alone has a look of its own, the pallor and the worn-out gear of the dead who
+ * A foe is told by what it does and carries, never by a skin color: a rövare is any member of any
+ * people. The draug alone has a look of its own, the pallor and the worn-out gear of the dead who
  * will not lie still; it shows no wounds (the tone rules).
  */
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';

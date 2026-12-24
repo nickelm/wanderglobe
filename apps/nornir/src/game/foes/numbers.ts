@@ -9,14 +9,18 @@
  * | Variant          | Health | Blow     | Every | Wind-up | Reach | Chase   |
  * | ---------------- | ------ | -------- | ----- | ------- | ----- | ------- |
  * | rövare, människa | 110    | 14 to 18 | 2.2 s | 0.5 s   | 1.8 m | 7.5 m/s |
+ * | rövare, dvärg    | 180    | 20 to 24 | 2.8 s | 0.7 s   | 1.7 m | 6.0 m/s |
+ * | rövare, alv      | 95     | 10 to 13 | 1.6 s | 0.4 s   | 2.2 m | 8.6 m/s |
+ * | rövare, vätte    | 40     | 5 to 7   | 1.8 s | 0.45 s  | 1.4 m | 7.1 m/s |
  * | rövare, troll    | 280    | 30 to 38 | 3.0 s | 0.8 s   | 2.6 m | 6.0 m/s |
  * | bärsärk          | 150    | 15 to 19 | 2.2 s | 0.5 s   | 1.8 m | 7.5 m/s |
  * | draug            | 260    | 34 to 42 | 3.4 s | 1.0 s   | 2.4 m | 3.2 m/s |
  * | bjära            | 18     | 3 to 5   | 1.5 s | 0.4 s   | 0.6 m | 7.5 m/s |
  *
  * Against the player's 200 health, 9 m/s run and about 19 damage a second (`COMBAT`): a människa
- * rövare falls in about 6 s and a troll in about 15 s; a player who runs gets away from all of
- * them, and one who stands in a troll's or a draug's blows does not last.
+ * rövare falls in about 6 s, a dvärg in 10, an alv in 5, a vätte in 2 and a troll in 15; a player
+ * who runs gets away from all of them, and one who stands in a troll's or a draug's blows does
+ * not last.
  */
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
 import type { FoeKindId } from './kinds';
@@ -26,7 +30,7 @@ const DEG = Math.PI / 180;
 /** What a foe of a people carries: classes for the outfit's draw (`looks.ts`). */
 export interface FoeGear {
   weapon: WeaponClass | 'none';
-  /** An item type's id where the kind has one weapon (the troll's club is a maul). */
+  /** An item type's id where the row has one weapon (the troll's club is a maul). */
   type?: string;
   /** With a one-handed weapon only. */
   offHand: OffHandClass | 'none';
@@ -138,7 +142,15 @@ const TWO_LEGGED: FoeNumbers = {
 };
 
 /** The rows there are: a kind's id, or the kind's and a people's that is not its usual one. */
-export type FoeVariant = 'rovare' | 'rovare.troll' | 'barsark' | 'draug' | 'bjara';
+export type FoeVariant =
+  | 'rovare'
+  | 'rovare.dvarg'
+  | 'rovare.alv'
+  | 'rovare.vatte'
+  | 'rovare.troll'
+  | 'barsark'
+  | 'draug'
+  | 'bjara';
 
 export const FOES = {
   /** The rules' fixed step (s), the wolves'. */
@@ -151,6 +163,56 @@ export const FOES = {
   variants: {
     /** A människa who robs, in twos and threes, with a one-handed weapon. */
     rovare: TWO_LEGGED,
+    /**
+     * A dvärg who robs: in mail behind a shield, with an axe, one or two of them. It takes long to
+     * fell, stands where it stands and never flees; it is slow to come and slower to turn than a
+     * människa, and its heavy blow shows early.
+     */
+    'rovare.dvarg': {
+      ...TWO_LEGGED,
+      health: 180,
+      swing: { interval: 2.8, damage: [20, 24], windup: 0.7, arc: 120 * DEG, reach: 1.7 },
+      group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
+      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
+      accel: 7,
+      turnRate: 5,
+      body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
+      flee: { below: 0, for: 0, far: 0 },
+      gear: { weapon: 'oneHanded', type: 'axe', offHand: 'shield', weight: 'mail', wear: 0.3 },
+    },
+    /**
+     * An alv who robs: in cloth with a sword, in pairs. It is nearly as fast as the player's run,
+     * sees farther than the others and reaches farther than a människa, strikes often and lightly,
+     * and gives ground at 40% of its health, to come back soon.
+     */
+    'rovare.alv': {
+      ...TWO_LEGGED,
+      health: 95,
+      swing: { interval: 1.6, damage: [10, 13], windup: 0.4, arc: 120 * DEG, reach: 2.2 },
+      aggro: { day: 20, night: 26, every: 0.2 },
+      speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
+      accel: 14,
+      turnRate: 11,
+      body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
+      flee: { below: 0.4, for: 4, far: 12 },
+      gear: { weapon: 'oneHanded', type: 'sword', offHand: 'none', weight: 'cloth', wear: 0.2 },
+    },
+    /**
+     * A vätte who robs: weak alone, with a knife, so there are four or five to a band, and they
+     * stand all round whom they rob. Its speeds are the människa's by the vätte's gait (0.95).
+     */
+    'rovare.vatte': {
+      ...TWO_LEGGED,
+      health: 40,
+      swing: { interval: 1.8, damage: [5, 7], windup: 0.45, arc: 120 * DEG, reach: 1.4 },
+      group: { min: 1, max: 5, usual: 4, home: 8, assist: 20 },
+      speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
+      accel: 12,
+      turnRate: 10,
+      body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
+      flee: { below: 0.4, for: 8, far: 20 },
+      gear: { weapon: 'oneHanded', type: 'dagger', offHand: 'none', weight: 'cloth', wear: 0.7 },
+    },
     /**
      * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. Its speeds are the människa's by
      * the troll's gait (0.8); it is slow to turn and never flees.

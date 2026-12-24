@@ -23,7 +23,7 @@
  * of the combat on its own character controller, decisions from rng(seed, "nornir-wolves");
  * foes/, the first foes of P-054 (WP-2.161): the kinds as data with their Swedish names in four
  * forms, their numbers in one table, and the rules of the foes on two legs over the same combat
- * (rest, alert, chase, held, flee, return, dead), the rövare of two peoples on the base machine
+ * (rest, alert, chase, held, flee, return, dead), the rövare of all five peoples on the base machine
  * and a kind's own rules as an overlay (the bärsärk's shield bite, rage and spent; the draug
  * dormant in its ruin, rising, and walking by night; the bjära that roams, flees, watches and
  * bites when cornered), decisions from rng(seed, "nornir-foes");
