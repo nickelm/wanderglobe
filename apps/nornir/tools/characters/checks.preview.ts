@@ -5,8 +5,8 @@
  *
  * Env: CHECKS=skeletons,feet,held,outfits,pairs,states,costs for some; the report keeps what earlier
  * runs left. OUTFITS (48), POSES a clip (2), SHARE of the poses each outfit takes (0.5),
- * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, TAG for another
- * folder.
+ * PICTURES (6; 0 for none, which needs no GPU), PEOPLE for some of what is held, ONLY for the
+ * outfits and pairs whose name holds it (`troll`, `robe`), TAG for another folder.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
@@ -20,7 +20,7 @@ import { checkClothes, posesOf } from './checksClothes';
 import type { ClothesCheck } from './checksClothes';
 import { textureCosts, timeCosts, triangleCosts } from './checksCost';
 import { drawShots } from './checksDraw';
-import { clipSlides, moveSlides } from './checksFeet';
+import { blowSlides, clipSlides, moveSlides, slopeSlides } from './checksFeet';
 import { allHeld } from './checksHeld';
 import { assetSizes, checkSkeletons } from './checksFiles';
 import { loadForChecks } from './checksLoad';
@@ -36,6 +36,7 @@ const PARTS = ['skeletons', 'feet', 'held', 'outfits', 'pairs', 'states', 'costs
 const PICTURES = Number(env.PICTURES ?? 6);
 const wanted = new Set(env.CHECKS?.split(',') ?? PARTS);
 const file = (part: string) => join(OUT, `checks-${part}.json`);
+const only = (outfits: Outfit[]) => outfits.filter((o) => o.key.includes(env.ONLY ?? ''));
 
 let assets: CharacterAssets;
 let library: MeshLibrary;
@@ -80,7 +81,12 @@ describe('the characters', () => {
     save('skeletons', await checkSkeletons());
   });
   it.runIf(wanted.has('feet'))('feet', () => {
-    save('feet', { clips: clipSlides(assets), moves: moveSlides(assets) });
+    save('feet', {
+      clips: clipSlides(assets),
+      moves: moveSlides(assets),
+      slopes: slopeSlides(assets),
+      blows: blowSlides(assets),
+    });
   });
   it.runIf(wanted.has('held'))('held', async () => {
     const peoples = PEOPLES.filter((p) => env.PEOPLE?.split(',').includes(p.id) ?? true);
@@ -106,7 +112,7 @@ describe('the characters', () => {
     });
   });
   it.runIf(wanted.has('outfits'))('outfits', async () => {
-    const outfits = wholeOutfits(Number(env.OUTFITS ?? 48), assets.catalog, assets.available);
+    const outfits = only(wholeOutfits(Number(env.OUTFITS ?? 48), assets.catalog, assets.available));
     const found = checkClothes(assets, library, outfits, {
       most: Number(env.POSES ?? 2),
       share: Number(env.SHARE ?? 0.5),
@@ -115,8 +121,10 @@ describe('the characters', () => {
     if (PICTURES > 0) await pictures('outfits', found, outfits);
   });
   it.runIf(wanted.has('pairs'))('pairs', async () => {
-    const outfits = BODY_FRAMES.flatMap((f, i) =>
-      touchingPairs(assets.catalog.parts, assets.available, f, i ? -1 : 1),
+    const outfits = only(
+      BODY_FRAMES.flatMap((f, i) =>
+        touchingPairs(assets.catalog.parts, assets.available, f, i ? -1 : 1),
+      ),
     );
     const found = checkClothes(assets, library, outfits, { most: 2, share: 0.125 });
     save('pairs', found);
