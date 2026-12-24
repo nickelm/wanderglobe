@@ -26,7 +26,7 @@ Three things to know first:
 
 ![River A: a mountain stream near the source, before and after](images/a1-mountain-stream.webp)
 
-**River A: the wide waterfall** (`?goto=review:1`). The river used to run down the slope as a painted strip. It now falls over a hard bed into a plunge pool.
+**River A: the wide waterfall** (`?goto=review:1`). Before, the river was a painted strip down the slope, out of sight behind the forest. It now falls over a hard bed into a plunge pool.
 
 ![River A: the wide waterfall, before and after](images/a2-waterfall.webp)
 
@@ -118,7 +118,7 @@ Three things to know first:
 
 ![Beaver ponds on a stream, before and after](images/e4-beaver-ponds.webp)
 
-**A hot-spring field on volcanic ground** (`?goto=review:22`). Hot springs with pale mineral rims. From this height they read as blue ponds; their colored rims show only from nearby.
+**A hot-spring field on volcanic ground** (`?goto=review:22`). Hot springs on a pale crust of minerals, where fields and a grove lay. From this height they read as blue ponds; their colored rims show only from nearby.
 
 ![A hot-spring field on volcanic ground, before and after](images/e5-hot-springs.webp)
 
@@ -255,7 +255,7 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 - The bands of white water across a wide rapid are too regular (outwash of river C).
 - A braided belt far off turns one gray, and the change follows the edge of a terrain tile.
 - The walls of canyons and falls show the facets of the terrain mesh. Rock and grass blend over the wide fall faces.
-- Two belts that meet at a right angle leave a hard corner, as at the tallest fall.
+- Two belts that meet at a right angle leave a hard corner, as at the tallest fall. A few trees stand on the wall there.
 - Twenty-odd stored lakes touch another lake at a different level, by up to 127 m, and the water between them stands as a wall. This was so before the session, for instance at −54.890, −179.434. The lakes' oval outlines also come from the stored world, so stage 7's "shaped shores" holds for new lakes and ponds and not for the 79 stored ones.
 - Streams stand proud of their valley in places: at 29% of the points checked the ground 40 m beyond the bank lies lower than the water, and at 13% the terrain was raised by more than 5 m to carry the stream. The plan reads the ground at 384 m and the terrain draws it at 48 m.
 - Crater lakes have no stream at their outlet.
@@ -267,6 +267,7 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 - The shader reads its brush texture 36 times per pixel; its cost on a GPU is unknown.
 - On a wide fall, thin strips of rock between two streams close over, and a few dark teeth remain at its foot.
 - The shoreline of ponds and rivers can differ from the painted one by up to a cell (1.5 m near the camera).
+- At low tide the shoreline moves out over wet flats, but the sea's surface does not sink.
 - Channels under about five cells wide stay painted. Banks and trees have no reflections.
 
 **Left out**
