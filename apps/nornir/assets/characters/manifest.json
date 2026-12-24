@@ -56,8 +56,8 @@
     "troll.armplates.masculine": "skins/troll.armplates.masculine.a7b411c54d.glbz",
     "troll.pot.masculine": "skins/troll.pot.masculine.34e9c89ec6.glbz",
     "troll.cap.masculine": "skins/troll.cap.masculine.a320d42c6d.glbz",
-    "beast.masculine": "skins/beast.masculine.bf590f5acc.glbz",
-    "bear.masculine": "skins/bear.masculine.3036fc5c1f.glbz",
+    "beast.masculine": "skins/beast.masculine.7c7462bb31.glbz",
+    "bear.masculine": "skins/bear.masculine.2b5fe8365d.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -124,7 +124,7 @@
     "clips.cast": "clips/cast.749806002d.glbz",
     "clips.life": "clips/life.a72ce2955d.glbz",
     "clips.emotes": "clips/emotes.170239fb99.glbz",
-    "clips.twoHanded": "clips/twoHanded.a1233c9ffd.glbz",
+    "clips.twoHanded": "clips/twoHanded.78038a9690.glbz",
     "clips.staff": "clips/staff.00504b48e8.glbz",
     "clips.bow": "clips/bow.5d18692c57.glbz",
     "clips.dual": "clips/dual.56a77af716.glbz",
@@ -630,8 +630,8 @@
   "textures": [
     {
       "id": "beast",
-      "mask": "textures/beast.mask.7b7925273e.webp",
-      "surface": "textures/beast.surface.3165648462.webp",
+      "mask": "textures/beast.mask.761fbaed8a.webp",
+      "surface": "textures/beast.surface.2dc1b25e7a.webp",
       "colors": {
         "primary": "#5b3a22",
         "secondary": "#9a6f45",
@@ -1598,7 +1598,7 @@
       "part": "beast.body",
       "texture": "beast",
       "build": false,
-      "triangles": [4422, 1899, 640],
+      "triangles": [3900, 1699, 600],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/body.ts" }
     },
@@ -1622,7 +1622,7 @@
       "part": "bear.coat",
       "texture": "beast",
       "build": false,
-      "triangles": [6655, 1683, 252],
+      "triangles": [6006, 2080, 420],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bearCoat.ts" }
     },
@@ -1634,7 +1634,7 @@
       "part": "bear.ruff",
       "texture": "beast",
       "build": false,
-      "triangles": [2960, 771, 105],
+      "triangles": [1368, 440, 84],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/bearCoat.ts" }
     },

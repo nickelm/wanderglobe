@@ -137,7 +137,8 @@ function ruff(s: Stand, b: BeastBody, head: readonly Form[], skull: MeshData, le
     const under = smooth(hz + 0.17, hz + 0.09, p[2]) * smooth(hy - 0.15, hy - 0.23, p[1]);
     const throat = 0.75 * Math.max(under, smooth(hy - 0.21, hy - 0.25, p[1]));
     const behind = Math.max(smooth(hz + 0.1 - 0.13 * top, hz - 0.12 - 0.06 * top, p[2]), throat);
-    if (behind <= 0) return null;
+    // The crown's own paint is hair enough: tufts there stand up like a comb.
+    if (behind <= 0 || top > 0.8) return null;
     if (Math.hypot(lx - m.ear[0], p[1] - m.ear[1], p[2] - m.ear[2]) < 0.095) return null;
     return {
       keep: 0.5 + 0.5 * behind,

@@ -64,7 +64,7 @@ export class CharacterTextures {
   /** Copies made of the arrays: each array has a version of its own, by which three tells them apart. */
   private grown = 0;
   private gone = false;
-  private readonly sizes: TextureSizes;
+  readonly sizes: TextureSizes;
   /** How many sets there are but for the shapes' own (P-056). */
   private readonly anybodys: number;
 

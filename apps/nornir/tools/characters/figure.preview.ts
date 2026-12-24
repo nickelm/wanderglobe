@@ -9,7 +9,8 @@
  * bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a shape's, bear.sizes, bear.huge, bear.huge.far,
  * bear.small and bear.blades at the sizes of those who take it (`figureShapes.ts`);
  * W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the surfaces at that
- * size; OUT another folder.
+ * size; DRAFT=1 the shapes that `beasts.preview.ts` made last instead of the committed ones; OUT
+ * another folder.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

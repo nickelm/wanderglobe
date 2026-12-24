@@ -5,7 +5,7 @@ import type { TextureSet } from '../../../src/game/character/manifest';
 import { shapeBody, shapeById, SHAPES } from '../../../src/game/character/shapes';
 import type { SkinnedRecord } from '../files';
 import type { NamedMesh } from '../skinGlb';
-import { triangleCount } from '../skinMesh';
+import { triangleCount, type MeshData } from '../skinMesh';
 import { writeWebp } from '../texturesBake';
 import type { Images } from '../troll/bake';
 import { restand, standOf } from '../troll/stand';
@@ -50,7 +50,7 @@ export async function makeBeasts(
     id: `${p.part}.${frame}`,
     levels: p.levels.map((m) => {
       const stood = restand(m, stand, null);
-      return /coat|ruff/.test(p.part) ? { ...stood, position: rounded(stood.position) } : stood;
+      return /coat|ruff/.test(p.part) ? coarse(stood) : stood;
     }),
   }));
   const records = parts.map((p, i): SkinnedRecord => ({
@@ -67,9 +67,21 @@ export async function makeBeasts(
   return { images, meshes, records };
 }
 
-/** Hair needs no tenth of a millimeter: a quarter of the coat's bytes. */
-const FINE = 1 / 1024;
-const rounded = (p: Float32Array) => p.map((v) => Math.round(v / FINE) * FINE);
+/** Hair needs no tenth of a millimeter and no degree of a normal: a quarter of the coat's bytes. */
+const FINE = 1 / 512;
+const TURN = 1 / 12;
+const SHARE = 1 / 15;
+const to = (a: Float32Array, step: number) => a.map((v) => Math.round(v / step) * step);
+const coarse = (m: MeshData): MeshData => {
+  const weights = to(m.weights, SHARE);
+  return {
+    ...m,
+    position: to(m.position, FINE),
+    normal: to(m.normal, TURN),
+    weights,
+    joints: m.joints.map((j, i) => (weights[i] > 0 ? j : 0)),
+  };
+};
 
 /** Writes the set's two images under a folder; gives their bytes. */
 export async function writeBeastImages(images: Images, folder: string): Promise<number> {

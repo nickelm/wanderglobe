@@ -97,24 +97,25 @@ A foe goes into one by its kind's looks (`shape` of `KIND_LOOKS`, `src/game/foes
 
 The beasts are modeled in code, in `beasts/`, with the troll's tools (`troll/sdf.ts`, `atlas.ts`, `bake.ts`, `hair.ts`, `stand.ts`):
 
-| File          | What it has                                                                                                | Whose      |
-| ------------- | ---------------------------------------------------------------------------------------------------------- | ---------- |
-| `body.ts`     | The body from the neck down, its paws, and where claws grow                                                | all        |
-| `coat.ts`     | Sowing tufts evenly over a mesh by a rule (`Tuft`), and fur combed along the way it lies, as paint         | all        |
-| `hide.ts`     | The paint of the body; the head's own goes over it (`HeadPaint`)                                           | all        |
-| `make.ts`     | The surface, cut into body and head at a leaning plane under the ruff; charts, strips, claws, three levels | all        |
-| `bear.ts`     | The bear's head: skull, snout, mouth, ears, and the places of eyes and nose                                | the bear   |
-| `bearCoat.ts` | Where its tufts grow and how long, ruff, tail, teeth, eyes, and the paint of its face                      | the bear   |
-| `parts.ts`    | The parts, their files and their texture set for the import                                                | the import |
+| File          | What it has                                                                                                                                         | Whose      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `body.ts`     | The body from the neck down, its paws, and where claws grow                                                                                         | all        |
+| `coat.ts`     | Sowing tufts evenly over a mesh by a rule (`Tuft`), and fur combed along the way it lies, as paint, with the same tufts painted under the real ones | all        |
+| `locks.ts`    | What a tuft looks like: locks of uneven length, dark at the root, cut out of a flat card by the mask's alpha; and the cards laid over the body      | all        |
+| `hide.ts`     | The paint of the body; the head's own goes over it (`HeadPaint`)                                                                                    | all        |
+| `make.ts`     | The surface, cut into body and head at a leaning plane under the ruff; charts, strips, claws, three levels                                          | all        |
+| `bear.ts`     | The bear's head: skull, snout, mouth, ears, and the places of eyes and nose                                                                         | the bear   |
+| `bearCoat.ts` | Where its tufts grow and how long, ruff, tail, teeth, eyes, and the paint of its face                                                               | the bear   |
+| `parts.ts`    | The parts, their files and their texture set for the import                                                                                         | the import |
 
 1. Add its record to `SHAPES`: the proportions first, since the meshes are made in them. Four coats, each four colors: `coat`, `pale` (snout, ears), `bare` (nose, lips, pads) and `horn` (claws, and teeth, which are painted lighter).
 2. Write its head (`BeastHead`) beside `bear.ts`, and give it a cell in `HEAD_CELLS` (`make.ts`): the image has the body's charts in the upper rows, four cells of 512 × 224 for heads, three of them free, and the strips of fur, claws, teeth and eyes below. `makeBeasts` makes one shape today: a second one takes the body it has made and adds its head, coat and ruff. A body much unlike the bear's needs a mesh of its own (`stag.body`), since the skin is cut in the proportions of its record.
-3. `beasts.preview.ts` makes it alone in under a minute (`PAINT=0` in ten seconds, the shape alone) and writes drafts to `tools/out/characters/`; `DRAFT=1 SHEETS=bear,bear.shape,bear.near,bear.head … tools/characters/look.preview.ts` draws them.
+3. `beasts.preview.ts` makes it alone in under a minute (`PAINT=0` in ten seconds, the shape alone) and writes drafts to `tools/out/characters/`; `DRAFT=1 SHEETS=bear,bear.shape,bear.near,bear.head … tools/characters/look.preview.ts` draws them, and `DRAFT=1` before `figure.preview.ts` and `foes.preview.ts` puts the drafts in the place of the committed files, as the game shades them.
 4. `PACKS=… FROM=skinned … tools/characters/import.preview.ts` writes the committed files.
 5. `VIEWS=bear,bear.head,bear.paws,bear.furs,bear.far,bear.acts,bear.fight,bear.levels … tools/characters/figure.preview.ts` draws it as the game does, beside a människa and a troll, and `bear.sizes,bear.blades,bear.huge,bear.huge.far,bear.small` a bärsärk of each people beside itself as the bear; in the browser `gallery.html?shape=bear.black`, or `shape=none,bear` along a row.
 6. `CHECKS=held,feet PEOPLE=bear.vatte,bear.dvarg,bear.human,bear.alv,bear.troll … tools/characters/checks.preview.ts`: what it holds against its belly, and its feet, at the size of each people, the smallest vätte and the largest troll among them (`checksBodies.ts`). It plays everyone's clips on the masculine rig, and with a long haft or a bow the troll's, which go round a belly; the record's `clips` says so for each class of weapon. With a person's own a two-handed weapon went 0.22 m into the bear.
 
-Its budget is a troll's: 19,000, 6,000 and 1,600 triangles for all of it, 235 KB of meshes. Paint shades by the tone and not by the pale color, or a black coat gets spots. A chart is laid out from in front: what stands before something else (the snout before the throat) has to be a sheet of its own.
+Its budget is a troll's: 19,000, 6,000 and 1,600 triangles for all of it, 235 KB of meshes. **Fur.** A tuft is two triangles a step, however many locks the alpha cuts out of it (`TUFTS`): put hair into the strip and not into the mesh. Each lies over the next one's root, and every level has fewer and wider ones. The mask's alpha runs from `CUT` (nothing there) to 1, never lower, because a canvas gives the colors back divided by it; `cutOut` in `src/app/character/material.ts` makes the pixel's coverage of it, sharp near by and a share from afar, so that nothing glitters at 30 m. Paint shades by the tone and not by the pale color, or a black coat gets spots. A chart is laid out from in front: what stands before something else (the snout before the throat) has to be a sheet of its own.
 
 ## Add a garment for the troll
 

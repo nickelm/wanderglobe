@@ -24,7 +24,7 @@
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
  * shapefall,hamnfight,draug,night,fall,troll,bjara for some (all by default); PEOPLE= whose; W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
- * the stand-in wolf.
+ * the stand-in wolf; DRAFT=1 the shapes that `beasts.preview.ts` made last.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
