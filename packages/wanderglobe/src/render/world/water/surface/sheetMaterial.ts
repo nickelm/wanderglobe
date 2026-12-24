@@ -64,9 +64,15 @@ export const SURFACE_LOOK = {
   /** On steep faces also this many cells nearer it. */
   before: 2.5,
   /** Light lost per meter of water: rivers and lakes are greener than the sea. */
-  absorption: { fresh: [0.42, 0.13, 0.12] as const, sea: [0.35, 0.06, 0.035] as const },
+  absorption: { fresh: [0.95, 0.4, 0.34] as const, sea: [0.6, 0.12, 0.08] as const },
+  /** The share of the deep color that even shallow water has, so that it reads as water. */
+  veil: 0.3,
+  /** Depth added to fresh water's own for its color (m): running, standing. */
+  deeper: [0.35, 1.3] as const,
+  /** A wet bed is this much darker than a dry one. */
+  wet: 0.72,
   /** Deep fresh water (linear albedo): blue-green. */
-  fresh: [0.014, 0.07, 0.07] as const,
+  fresh: [0.014, 0.085, 0.108] as const,
   /** Water full of rock flour: milky turquoise. */
   flour: [0.17, 0.3, 0.3] as const,
   /** What the light strokes add to the water's color. */
@@ -75,6 +81,10 @@ export const SURFACE_LOOK = {
   /** Foam in the light and in its hollows (linear albedo). */
   foam: [0.8, 0.83, 0.82] as const,
   foamShade: [0.36, 0.5, 0.55] as const,
+  /** The exponent of the mirror's strength over the angle: 5 in nature, less shows more sky. */
+  sheen: 4,
+  /** How far the waves across the current lean, over the ripples. */
+  bands: 1.6,
   /** The brightest the sun's glint gets, over the sunlight on a white surface. */
   glint: 0.22,
 };
@@ -283,7 +293,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const along = normalize(
       flow.add(vec2(-0.38, 0.92).mul(standing.mul(0.12))).add(vec2(1e-4, 0)),
     ).toVar() as unknown as V2;
-    const fine = strokes(st, velocity, along, 16, 0.8, 5, 2.2, 0.13);
+    const fine = strokes(st, velocity, along, 16, 0.9, 4, 2.2, 0.13);
     const broad = strokes(st, velocity, along, 104, 5.5, 4, 9, 0.61);
     // Close to the eye a third, smaller brush breaks the fine strokes up.
     const small = strokes(st, velocity, along, 4.3, 0.16, 4, 1.1, 0.37);
@@ -296,6 +306,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       near,
     ).toVar();
     const broadTone = firm(broad.x as F, 2.3).toVar();
+    // Low waves that lie across the current and take the sky in bands.
+    const across = vec2(along.y.negate(), along.x) as unknown as V2;
+    const bands = strokes(st, velocity.mul(0.5) as V2, across, 52, 3.4, 4, 7, 0.83);
+    const band = firm(bands.x as F, 2.4).toVar();
 
     // Ripples: the slopes of the brushwork and, at sea, of the swell.
     const ripple = float(0.07)
@@ -307,7 +321,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .sub(0.5)
       .mul(2)
       .mul(ripple.mul(1.6))
-      .add(broad.yz.sub(0.5).mul(2).mul(ripple.mul(0.9)))
+      .add(broad.yz.sub(0.5).mul(2).mul(ripple.mul(0.5)))
+      .add(along.mul(band.sub(0.5).mul(ripple).mul(look.bands)))
       .add(small.yz.sub(0.5).mul(2).mul(ripple.mul(near).mul(1.1)))
       .toVar();
     const swelling = sea.mul(smoothstep(SWELL_DEPTH[0], SWELL_DEPTH[1], waterAt.x)).toVar();
@@ -348,10 +363,19 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       mix(float(0.5), float(1.05), stones.w.mul(0.65).add(dabs.x.mul(0.35))),
     );
     const mud = vec3(...look.mud).mul(mix(float(0.75), float(1.05), dabs.x));
-    const bed = mix(mix(sand, gravel, coarse), mud, muddy).toVar() as unknown as V3;
+    const bed = mix(mix(sand, gravel, coarse), mud, muddy)
+      .mul(look.wet)
+      .toVar() as unknown as V3;
 
     // The water over it: light lost on the way down and up, and what the water carries.
-    const path = max(shallowDepth(max(depth, 0) as F, water.reliefScale as unknown as F), 0)
+    // Fresh water counts a little deeper than it is, a lake or a pond more so: they are to read as
+    // water from afar, not as wet ground.
+    const optical = max(depth, 0).add(
+      smoothstep(0.02, 0.3, depth)
+        .mul(mix(look.deeper[0], look.deeper[1], still))
+        .mul(float(1).sub(sea)),
+    );
+    const path = max(shallowDepth(optical as F, water.reliefScale as unknown as F), 0)
       .mul(float(1).add(float(0.75).div(max(level, 0.35))))
       .toVar();
     const lost = mix(vec3(...look.absorption.fresh), vec3(...look.absorption.sea), sea);
@@ -361,7 +385,11 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       smoothstep(4, 40, depth),
     );
     const deep = mix(vec3(...look.fresh), deepSea, sea);
-    const clear = mix(deep, bed, exp(path.mul(lost).negate()));
+    const clear = mix(
+      deep,
+      bed,
+      exp(path.mul(lost).negate()).mul(smoothstep(0.05, 0.5, depth).mul(-look.veil).add(1)),
+    );
     const load = mix(
       vec3(...look.flour),
       water.siltColor as unknown as V3,
@@ -369,10 +397,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     );
     const clouded = float(1)
       .sub(exp(path.mul(pow(turbidity, 3)).mul(-7)))
-      .mul(mix(float(0.4), float(1), smoothstep(0.55, 0.95, turbidity)))
+      .mul(mix(float(0.22), float(1), smoothstep(0.55, 0.95, turbidity)))
       .mul(water.siltStrength);
     // Strokes of a lighter and a darker mix of the water's own color.
-    const strokeTone = fineTone.sub(0.5).mul(0.3).add(broadTone.sub(0.5).mul(0.75)).toVar();
+    const strokeTone = fineTone.sub(0.5).mul(0.3).add(broadTone.sub(0.5).mul(0.55)).toVar();
     const painted = mix(clear, load, clouded).toVar() as unknown as V3;
     const body = mix(
       painted,
@@ -419,7 +447,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const nDotV = max(dot(normal, v), 1e-3).toVar();
     const facing = max(dot(geometry, v), 0.02);
     const fresnel = float(0.02)
-      .add(float(0.98).mul(pow(float(1).sub(mix(facing, nDotV, 0.6)), 5)))
+      .add(float(0.98).mul(pow(float(1).sub(mix(facing, nDotV, 0.6)), look.sheen)))
       .toVar();
     const surface = mix(body, foamColor, foam) as unknown as V3;
     // Falling and broken water is lit through, from any side.

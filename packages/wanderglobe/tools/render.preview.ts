@@ -5209,7 +5209,7 @@ it('renders preview views', async () => {
       scene.observer.collide = false;
       scene.observer.setPose({ ...v.pose, altitude, fov: v.pose.fov ?? OBSERVER_DEFAULT_FOV });
     }
-    scene.beforeDraw = waterSurface ? (eye) => waterSurface.update(eye) : null;
+    scene.beforeDraw = null;
     if (stander) stander.figure.group.visible = false;
     scene.cameraMode = station ? 'observer' : 'free';
     const localAt = (day: number) =>
@@ -5453,6 +5453,14 @@ it('renders preview views', async () => {
     scene.volumetrics.cirrus.value = process.env.CIRRUS
       ? Number(process.env.CIRRUS)
       : (v.cirrus ?? 0.5);
+    if (waterSurface) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        // At time 0 in every frame, so that a still is the same each time.
+        waterSurface.update(eye, 0);
+      };
+    }
     scene.volumetrics.reset();
     scene.clouds.enabled.value = process.env.CLOUDS === '0' ? 0 : 1;
     // RIVERS=x sets how strongly sub-pixel rivers are drawn (0 = their true pixel fraction).

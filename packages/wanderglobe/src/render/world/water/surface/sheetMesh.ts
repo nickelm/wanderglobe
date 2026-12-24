@@ -162,11 +162,13 @@ export function buildSheet(
     }
   if (index.length === 0) return null;
 
-  // Heights: the water's level, at least what the terrain shows of it.
+  // Heights: the water's level, at least what the terrain shows of it. The ground beside takes the
+  // same rule where no tide lifts the sheet: the shoreline lies between a wet and a dry vertex.
   const height = new Float64Array(count);
   for (let q = 0; q < count; q++) {
     height[q] = level[q]!;
-    if (shown && cells.surface[q] !== NO_WATER) height[q] = Math.max(height[q]!, shown[q]!);
+    if (shown && (cells.surface[q] !== NO_WATER || (known[q]! > 0 && amplitude[q]! < 0.05)))
+      height[q] = Math.max(height[q]!, shown[q]!);
   }
   const middle = cellDirection(k, n, n / 2 - 0.5, n / 2 - 0.5);
   let mean = 0;

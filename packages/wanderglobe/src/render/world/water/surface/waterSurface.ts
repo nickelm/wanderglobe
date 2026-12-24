@@ -220,10 +220,10 @@ export class WaterSurface {
     });
     const t1 = performance.now();
     const off = WATER_DATA.pad - cells.border;
+    const mesh = g.meshHeight();
     const shown = new Float64Array(cells.stride ** 2);
     for (let j = 0, q = 0; j < cells.stride; j++)
-      for (let i = 0; i < cells.stride; i++, q++)
-        shown[q] = g.shown[(j + off) * g.width + i + off]!;
+      for (let i = 0; i < cells.stride; i++, q++) shown[q] = mesh[(j + off) * g.width + i + off]!;
     const sheet = buildSheet(cells, input.radius, shown);
     ms.cells += t1 - t0;
     ms.mesh += performance.now() - t1;

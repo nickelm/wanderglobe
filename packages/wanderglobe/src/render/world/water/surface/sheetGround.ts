@@ -107,6 +107,38 @@ export class SheetGround {
     return true;
   }
 
+  /**
+   * The terrain's mesh over the cells (m). Its vertices stand two cells apart, so between a bank
+   * and the water its triangles run over both, and the painted water with them: the sheet has to
+   * lie over that slope, not only over the ground at its own cells.
+   */
+  meshHeight(): Float64Array {
+    const { width: w, shown } = this;
+    const m = w / 2 + 1;
+    const at = (i: number, j: number) =>
+      shown[Math.min(w - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))]!;
+    const v = new Float64Array(m * m);
+    for (let b = 0; b < m; b++)
+      for (let a = 0; a < m; a++)
+        v[b * m + a] =
+          (at(2 * a - 1, 2 * b - 1) +
+            at(2 * a, 2 * b - 1) +
+            at(2 * a - 1, 2 * b) +
+            at(2 * a, 2 * b)) /
+          4;
+    const out = new Float64Array(w * w);
+    for (let j = 0, c = 0; j < w; j++)
+      for (let i = 0; i < w; i++, c++) {
+        const o = (j >> 1) * m + (i >> 1);
+        const fx = i & 1 ? 0.75 : 0.25;
+        const fy = j & 1 ? 0.75 : 0.25;
+        const lo = v[o]! + (v[o + 1]! - v[o]!) * fx;
+        const hi = v[o + m]! + (v[o + m + 1]! - v[o + m]!) * fx;
+        out[c] = Math.max(shown[c]!, lo + (hi - lo) * fy);
+      }
+    return out;
+  }
+
   private cell(c: number, i: number, j: number, full: boolean): boolean {
     const d = cellDirection(this.key, this.n, i, j, this.d);
     const t = tileAtLevel(d, this.key.level);
