@@ -556,6 +556,23 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       expect(of(`mainHand ${odd}`) + of(`offHand ${odd}`), odd).toBeGreaterThan(0.08);
   });
 
+  it('puts the hide of the bear it goes into on the bärsärk’s back', () => {
+    const human = peopleById('human')!;
+    const kind = foeKind('barsark');
+    const hides = new Set<string>();
+    for (const fur of ['brown', 'black', 'gray', 'pale']) {
+      const draw = (shape: { id: string; fur: string } | null) =>
+        foeOutfit(kind, human, stream('hide'), SEED, shipped, names, shape).items;
+      const { cloak, ...rest } = draw({ id: 'bear', fur });
+      hides.add(cloak!.materials.primary!);
+      expect(DYE_MATERIALS).toHaveProperty([cloak!.materials.primary!]);
+      // Nothing else it wears or bears is another for it.
+      const { cloak: _, ...plain } = draw(null);
+      expect(rest).toEqual(plain);
+    }
+    expect(hides.size).toBe(4);
+  });
+
   it('arms the troll with a maul and dresses it, poor and rough, in what was cut its size', () => {
     const troll = peopleById('troll')!;
     const kind = foeKind('rovare');

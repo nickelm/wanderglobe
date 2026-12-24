@@ -12,8 +12,9 @@
  * - **Rage**, for 12 s: it moves at 1.25 times its row's speeds (9.4 m/s in the chase: a
  *   player's run no longer leaves it behind), strikes 1.5 times as often and 1.35 times as hard,
  *   takes 1.5 times the damage of every blow, and does not flee.
- * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, strikes at 0.75 of its usual rate with
- *   its usual force, and still takes 1.5 times the damage; it may flee again, as slowly.
+ * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, strikes at 0.75 of its
+ *   usual rate with its usual force, and still takes 1.5 times the damage; it may flee again, as
+ *   slowly.
  * - **Calm** again after that, and no sooner than 30 s after one roar does the next begin. A
  *   bärsärk that goes home or falls is calm, and out of its shape, at once.
  *

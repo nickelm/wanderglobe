@@ -628,6 +628,110 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect((p.view(f) as FoeFigure).actor.drawn).toBe(true);
     }, 60_000);
 
+    /** A bärsärk in the chase, dressed, and its bear; the characters' files as they are. */
+    const berserk = async () => {
+      const p = page(assets);
+      const road = PROVING_FOE_SPOTS.road;
+      p.stand(road.x, road.y - 10);
+      p.foes.put({ kind: 'barsark', count: 1 });
+      await dressed(p);
+      const f = p.foes.rules.all[0];
+      const view = p.view(f) as FoeFigure;
+      await shaped(view);
+      return { p, f, view, twin: view.twin! };
+    };
+    /** Waits for the bear of a bärsärk. */
+    const shaped = async (view: FoeFigure) => {
+      for (let i = 0; i < 4000 && !view.twin?.ready; i++)
+        await new Promise((r) => setTimeout(r, 5));
+      expect(view.twin?.ready).toBe(true);
+    };
+
+    it('has the bear made as it is placed, warmed unseen, and out of the way until it roars', async () => {
+      const { p, f, view, twin } = await berserk();
+      const bear = twin.figure;
+      expect(bear.object.parent).toBe(view.figure!.object.parent);
+      p.tick();
+      // Drawn with nothing of it to be seen, for its first frames only.
+      expect(bear.dissolve).toBe(1);
+      p.run(0.2);
+      expect(bear.object.visible).toBe(false);
+      expect(twin.swirl.object.visible).toBe(false);
+      expect(view.figure!.object.visible).toBe(true);
+      expect(view.triangles).toBe(view.figure!.stats.triangles);
+      // The same weapons as the person's, whatever else it wears.
+      expect(bear.drive.offHand).toBe('dual');
+      expect(bear.drive.weaponClass).toBe(view.figure!.drive.weaponClass);
+      const made = bear.stats.buildMs;
+      const mesh = bear.object.children[0];
+
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the roar', () => f.mood === 'rouse', 6);
+      const seen: string[] = [];
+      const note = () => {
+        const s = `${view.figure!.object.visible ? 'person' : ''}${bear.object.visible ? 'bear' : ''}`;
+        if (seen.at(-1) !== s) seen.push(s);
+        // Somebody is always there, and whole.
+        const whole = view.figure!.object.visible || bear.dissolve === 0;
+        expect(whole).toBe(true);
+        if (twin.blend > 0 && twin.blend < 1) expect(twin.swirl.object.visible).toBe(true);
+      };
+      for (let i = 0; i < 30 / DT && f.mood !== 'calm'; i++) {
+        p.tick();
+        note();
+        if (f.mood === 'rage') {
+          expect(view.triangles).toBe(bear.stats.triangles);
+          expect(bear.flash).toBe(0);
+          expect(bear.animator.state.base).toBe(view.figure!.animator.state.base);
+          expect(bear.animator.state.actionClip).toBe(view.figure!.animator.state.actionClip);
+        }
+      }
+      expect(seen).toEqual(['person', 'personbear', 'bear', 'personbear', 'person']);
+      expect(twin.swirl.object.visible).toBe(false);
+      // Nothing was built for either change.
+      expect(bear.stats.buildMs).toBe(made);
+      expect(bear.object.children[0]).toBe(mesh);
+      p.foes.clear();
+      expect(bear.object.parent).toBeNull();
+    }, 60_000);
+
+    it('widens its ring with the bear, and falls as the person it was', async () => {
+      const { p, f, view, twin } = await berserk();
+      const anchor = p.foes.rootOf(f.id)!;
+      p.until('the chase', () => f.state === 'chase', 8);
+      const narrow = anchor.scale.x;
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the rage', () => f.mood === 'rage', 6);
+      p.run(0.5);
+      expect(anchor.scale.x / narrow).toBeCloseTo(f.capsule.radius / f.person.radius, 1);
+      expect(view.figure!.object.visible).toBe(false);
+      p.strike(f, 999);
+      p.run(1);
+      expect(f.state).toBe('dead');
+      expect(twin.blend).toBe(0);
+      expect(view.figure!.object.visible).toBe(true);
+      expect(view.figure!.animator.state.base).toBe('dead');
+      p.run(f.n.gone);
+      expect(p.foes.entries.has(f.id)).toBe(false);
+    }, 60_000);
+
+    it('rages as the person, faintly lit, while there is no bear to be had', async () => {
+      const { p, f, view, twin } = await berserk();
+      twin.ready = false;
+      p.until('the chase', () => f.state === 'chase', 8);
+      p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('the rage', () => f.mood === 'rage', 6);
+      let glow = 0;
+      for (let i = 0; i < 1.5 / DT; i++) {
+        p.tick();
+        glow = Math.max(glow, view.figure!.flash);
+        expect(view.figure!.object.visible).toBe(true);
+      }
+      expect(glow).toBeGreaterThan(0.08);
+      expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
+    }, 60_000);
+
     it('acts the roar and the rage, and dissolves the draug faster than the others fade', async () => {
       const p = page(assets);
       const road = PROVING_FOE_SPOTS.road;
@@ -636,27 +740,25 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       await dressed(p);
       const f = p.foes.rules.all[0];
       const view = p.view(f) as FoeFigure;
+      await shaped(view);
       const a = view.figure!.animator;
       p.until('the chase', () => f.state === 'chase', 8);
       p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
       p.until('the roar', () => f.mood === 'rouse', 6);
       const seen = new Set<string>();
       const struck = new Set<string>();
-      let glow = 0;
+      const twin = view.twin!;
       let roared = 0;
       for (let i = 0; i < 9 / DT && f.mood !== 'spent'; i++) {
         p.tick();
         seen.add(`${f.mood}:${a.state.action}`);
         if (f.mood === 'rouse' && a.state.actionClip === 'Rage_Roar') roared += DT;
-        if (f.mood === 'rage') glow = Math.max(glow, view.figure!.flash);
-        for (const e of view.figure!.events) if (e.type === 'impact') struck.add(e.hand);
+        for (const e of twin.figure.events) if (e.type === 'impact') struck.add(e.hand);
       }
-      // It roars by its own clip for as long as it is told, then strikes with both its hands and
-      // glows by beats.
+      // It roars by its own clip for as long as it is told, then strikes with both its hands, as
+      // the bear.
       expect(roared).toBeGreaterThan(FOES.rage.rouse - 0.1);
       expect([...struck].sort()).toEqual(['left', 'right']);
-      expect(glow).toBeGreaterThan(0.08);
-      expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
       console.log(`bärsärk, mood:action seen: ${[...seen].sort().join(' ')}`);
       // Fallen: the death is played, the figure fades late and is gone with the rules.
       p.strike(f, 999);

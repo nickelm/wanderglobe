@@ -6,6 +6,7 @@ import {
   inShape,
   shapeBody,
   shapeById,
+  shapeNamed,
   SHAPES,
 } from '../src/game/character/shapes';
 import type { Equipment, Item } from '../src/game/items';
@@ -46,6 +47,12 @@ describe('the shapes', () => {
     expect(inShape(bear, 'plaid').skin.index).toBe(0);
     for (const f of bear.furs)
       for (const c of [f.coat, f.pale, f.bare, f.horn]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('are named by an address, with a coat after a dot', () => {
+    expect(shapeNamed('bear')).toMatchObject({ id: 'bear' });
+    expect(shapeNamed('bear.black')).toEqual({ id: 'bear', fur: 'black' });
+    for (const no of ['', 'human', 'stag', '.black']) expect(shapeNamed(no), no).toBeNull();
   });
 
   it('leave what is in the hands to be seen and nothing else, drawn or not', () => {

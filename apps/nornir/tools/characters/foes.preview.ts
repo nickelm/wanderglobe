@@ -11,16 +11,17 @@
  * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
  *   the bärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
- *   at its spots of the patch, a tile a spot.
- * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and
- *   near its face; `shape`: a whole fight of one that goes into its bear and out of it, 5 m and
- *   30 m from the eye, the change itself step by step, and its fall as the bear; `draug`: dormant, the
- *   rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
+ *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
+ *   bärsärkar in their shape.
+ * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and near its face;
+ *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the
+ *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `draug`: dormant,
+ *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
- * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,spots,rage,shape,draug,night,fall,troll,bjara for some (all by default); W and H a
- * tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
+ * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
+ * shapefall,draug,night,fall,troll,bjara for some (all by default); W and H a tile's size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky
  * the stand-in wolf.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -48,6 +49,7 @@ import { CharacterFigure } from '../../src/app/character/figure';
 import { sceneSurface } from '../../src/app/character/material';
 import { BlockyWolf } from '../../src/app/proving/blockyWolf';
 import { FoeFigure } from '../../src/app/proving/foeFigure';
+import type { ShapeTwin } from '../../src/app/proving/shapeTwin';
 import { GltfWolf, loadWolfModel, WOLF_MODEL_PATH } from '../../src/app/proving/gltfWolf';
 import { provingFloor, sharedSurface } from '../../src/app/proving/hero';
 import { provingGeometry, waterSurface } from '../../src/app/proving/meshes';
@@ -616,6 +618,58 @@ it('draws the first foes', async () => {
           'the right half',
         ],
       );
+      p.close();
+    },
+
+    async rageddozen() {
+      // The dozen in the open, all of them on the människa, and the two bärsärkar roused.
+      const [x0, y0] = [-70, -66];
+      const p = await open(x0, y0, 0);
+      const round = [
+        [-7, 7],
+        [0.5, 7],
+        [5, 6],
+        [-3.5, 6],
+        [8, 8],
+        [3, 9],
+      ];
+      startFoes(
+        dozenAsks().map((a, i) => ({ ...a, at: { x: x0 + round[i][0], y: y0 + round[i][1] } })),
+        p.foes,
+        p.wolves,
+      );
+      await p.dressed();
+      const both = p.foes.rules.all.filter((f) => f.kind.id === 'barsark');
+      const twins: ShapeTwin[] = [];
+      for (const f of both) twins.push(await p.shaped(f));
+      const view: View = {
+        eye: [x0 - 1, y0 - 9.5, 4.2],
+        at: [x0, y0 + 2.5, 1],
+        fov: 44,
+        shadow: 16,
+      };
+      const tiles: Buffer[] = [];
+      const notes: string[] = [];
+      const snap = async (what: string) => {
+        tiles.push(await p.shoot(view));
+        const bears = twins.map((t) => `${(100 * t.blend).toFixed(0)}%`).join(' and ');
+        notes.push(
+          `${what}: ${p.foes.summary ?? ''}; bears ${bears}; rules ${p.foes.ms.toFixed(2)} ms, ` +
+            `figures ${p.foes.viewMs.toFixed(2)} ms, ${p.foes.triangles} triangles of foes`,
+        );
+      };
+      p.run(0.2);
+      await snap('placed');
+      for (const f of both) p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
+      p.until('a roar', () => both.some((f) => f.mood === 'rouse'), 8);
+      p.run(FOES.rage.turn + 0.1);
+      await snap('a roar, just after the turn');
+      p.until('both raging', () => both.every((f) => f.mood === 'rage'), 12);
+      p.run(0.6);
+      await snap('both raging');
+      p.run(2);
+      await snap('2 s later');
+      await write('dozen-raging', tiles, notes, 2);
       p.close();
     },
 

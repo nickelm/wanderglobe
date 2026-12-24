@@ -3,12 +3,15 @@
  * machine's tests (`foes.test.ts`): when it is roused and that its roar is told ahead; that
  * a bärsärk that roars stands and begins no blow; what the rage lays on its speed, its
  * blows and the blows it takes; that raging it does not flee and spent it may; the spent time
- * after it; the 30 s between two rages; that it is calm again when the fight is over; and the
+ * after it; the shape it goes into as it roars and what that is to its body; the 30 s between two
+ * rages; that it is calm again when the fight is over; and the
  * scripted fights against one and two.
  */
 import { describe, expect, it } from 'vitest';
+import { rng } from '@nickelm/wanderglobe/core';
 import { COMBAT } from '../src/game/combat';
-import { FOES } from '../src/game/foes';
+import { shapeById } from '../src/game/character/shapes';
+import { foeKind, foeShape, FOES } from '../src/game/foes';
 import type { Foe, FoeMood } from '../src/game/foes';
 import { fightBack, foesArena, scriptedFight, testLayout } from './foesArena';
 import type { FoesArena, FoesArenaOptions } from './foesArena';
@@ -453,6 +456,88 @@ describe('bärsärk: spent, and calm again', () => {
     expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(15);
     expect(mean(two.map((r) => r.blows))).toBeGreaterThan(2 * mean(one.map((r) => r.blows)));
     expect(mean(two.map((r) => r.lowest))).toBeLessThan(mean(one.map((r) => r.lowest)) - 30);
+  });
+
+  describe('the shape', () => {
+    const BEAR = shapeById('bear')!;
+    type ShapeEvent = Extract<FoesArena['foeEvents'][number], { type: 'shape' }>;
+    const shapes = (a: FoesArena) => a.foeEvents.filter((e): e is ShapeEvent => e.type === 'shape');
+
+    it('is gone into in the roar, and out of as it is spent', () => {
+      const { a, f, keepUp } = fight();
+      expect(f.shape).toBeNull();
+      expect(f.hamn?.id).toBe('bear');
+      const own = { ...f.capsule };
+      expect(own).toEqual({ radius: f.person.radius, height: f.person.height });
+      a.runUntil(15, () => f.mood === 'rouse', keepUp(ROW.health));
+      a.run(RAGE.turn - 0.1, keepUp(ROW.health));
+      expect(f.shape).toBeNull();
+      a.run(0.2, keepUp(ROW.health));
+      expect(f.shape).toEqual(f.hamn);
+      // What the page rings and picks by, and what the blows are measured by, is the bear's.
+      expect(f.capsule).toEqual(BEAR.capsule);
+      expect(f.fighter.spec).toMatchObject(BEAR.capsule);
+      a.runUntil(20, () => f.mood === 'spent', keepUp(ROW.health));
+      expect(f.shape).toBeNull();
+      expect(f.capsule).toEqual(own);
+      expect(f.fighter.spec).toMatchObject(own);
+      expect(shapes(a).map((e) => [e.id, e.shape, e.from])).toEqual([
+        [f.id, f.hamn, null],
+        [f.id, null, f.hamn],
+      ]);
+      const [into, out] = shapes(a);
+      expect(into.time - moodAt(a, 'rouse')).toBeCloseTo(RAGE.turn, 5);
+      expect(out.time).toBeCloseTo(moodAt(a, 'spent'), 9);
+    });
+
+    it('brings it nearer by what its body has grown, and changes no number of its blows', () => {
+      const { a, f, keepUp } = fight();
+      a.runUntil(15, () => f.mood === 'rouse', keepUp(ROW.health));
+      const before = { ...f.fighter.spec };
+      const gap = a.combat.distance(f.fighter, a.player);
+      expect(gap).toBeGreaterThan(0.5);
+      // It stands as it roars: only the body is another.
+      a.run(RAGE.turn + 0.05, keepUp(ROW.health));
+      const grown = BEAR.capsule.radius - f.person.radius;
+      expect(grown).toBeGreaterThan(0.05);
+      expect(grown).toBeLessThan(0.3);
+      expect(gap - a.combat.distance(f.fighter, a.player)).toBeCloseTo(grown, 1);
+      expect(f.fighter.spec).toEqual({ ...before, ...BEAR.capsule });
+    });
+
+    it('does not come over one that falls before it turns, and leaves one that falls in it', () => {
+      const early = fight();
+      early.a.runUntil(15, () => early.f.mood === 'rouse', early.keepUp(ROW.health));
+      early.a.run(RAGE.turn / 2);
+      early.a.combat.hurt(early.f.id, 999, 'player');
+      early.a.run(2);
+      expect(early.f.state).toBe('dead');
+      expect(shapes(early.a)).toEqual([]);
+
+      const late = fight();
+      late.a.runUntil(15, () => late.f.mood === 'rage', late.keepUp(ROW.health));
+      late.a.combat.hurt(late.f.id, 999, 'player');
+      late.a.run(0.05);
+      expect(late.f.shape).toBeNull();
+      expect(shapes(late.a).map((e) => e.shape?.id ?? null)).toEqual(['bear', null]);
+    });
+
+    it('has a coat drawn from its own seed, which the hide on its back is of', () => {
+      const kind = foeKind('barsark')!;
+      const seen = new Map<string, number>();
+      for (let i = 0; i < 400; i++) {
+        const { id, fur } = foeShape(kind, rng(1983, `coat-${i}`))!;
+        expect(id).toBe('bear');
+        expect(BEAR.furs.map((x) => x.id)).toContain(fur);
+        seen.set(fur!, (seen.get(fur!) ?? 0) + 1);
+      }
+      expect(foeShape(kind, rng(1983, 'coat-7'))).toEqual(foeShape(kind, rng(1983, 'coat-7')));
+      // Every coat there is; brown oftenest and pale seldom.
+      expect([...seen.keys()].sort()).toEqual(BEAR.furs.map((x) => x.id).sort());
+      expect(seen.get('brown')!).toBeGreaterThan(seen.get('gray')!);
+      expect(seen.get('gray')!).toBeGreaterThan(seen.get('pale')!);
+      expect(foeShape(foeKind('rovare')!, rng(1983, 'coat-7'))).toBeNull();
+    });
   });
 
   it('rages each for itself in a group of two', () => {
