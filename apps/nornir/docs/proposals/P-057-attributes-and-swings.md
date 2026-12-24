@@ -63,33 +63,30 @@ It takes the swing as it is after haste. So haste makes a style come more often 
 
 The formulas are taken as they are. Numbers are borrowed where they fit (Niklas: "I'm fine with borrowing from it"); names, texts, styles and spells are our own.
 
-### Nine attributes
+### Eight attributes, the original's
 
-| Attribute    | Feeds                                                                |
-| ------------ | -------------------------------------------------------------------- |
-| Strength     | Damage with axes, swords, hammers                                    |
-| Constitution | Health                                                               |
-| Dexterity    | Parry, block, evade; casting time; damage with bows, staves, spears  |
-| Quickness    | Swing time; evade                                                    |
-| Intelligence | Mana and damage of a mage's spells                                   |
-| Piety        | Mana and strength of a priest's prayers                              |
-| Empathy      | Mana and strength of nature's spells and the bond with beasts        |
-| Charisma     | Strength of songs and shouts                                         |
-| Wisdom       | Resisting hostile spells; how fast mana comes back, for every caster |
-
-The original has no wisdom and lets no attribute resist a spell, so wisdom fills that place and takes none from piety.
+| Attribute    | Feeds                                                               |
+| ------------ | ------------------------------------------------------------------- |
+| Strength     | Damage with axes, swords, hammers                                   |
+| Constitution | Health                                                              |
+| Dexterity    | Parry, block, evade; casting time; damage with bows, staves, spears |
+| Quickness    | Swing time; evade                                                   |
+| Intelligence | Mana and damage of a mage's spells                                  |
+| Piety        | Mana and strength of a priest's prayers                             |
+| Empathy      | Mana and strength of nature's spells and the bond with beasts       |
+| Charisma     | Strength of songs and shouts                                        |
 
 Peoples start with the original's values where it has the same kind of people:
 
-| People   | Str | Con | Dex | Qui | Int | Pie | Emp | Cha | Wis | After  |
-| -------- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ------ |
-| Människa | 60  | 60  | 60  | 60  | 60  | 60  | 60  | 60  | 60  | briton |
-| Dvärg    | 60  | 80  | 50  | 50  | 60  | 60  | 60  | 60  | 60  | dwarf  |
-| Alv      | 40  | 40  | 75  | 75  | 70  | 60  | 60  | 60  | 60  | elf    |
-| Troll    | 100 | 70  | 35  | 35  | 60  | 60  | 60  | 60  | 60  | troll  |
-| Vätte    | 50  | 50  | 70  | 70  | 60  | 60  | 60  | 60  | 60  | kobold |
+| People   | Str | Con | Dex | Qui | Int | Pie | Emp | Cha | After  |
+| -------- | --- | --- | --- | --- | --- | --- | --- | --- | ------ |
+| Människa | 60  | 60  | 60  | 60  | 60  | 60  | 60  | 60  | briton |
+| Dvärg    | 60  | 80  | 50  | 50  | 60  | 60  | 60  | 60  | dwarf  |
+| Alv      | 40  | 40  | 75  | 75  | 70  | 60  | 60  | 60  | elf    |
+| Troll    | 100 | 70  | 35  | 35  | 60  | 60  | 60  | 60  | troll  |
+| Vätte    | 50  | 50  | 70  | 70  | 60  | 60  | 60  | 60  | kobold |
 
-Every row adds up to 540. The bärsärk's attributes are strength, dexterity and constitution, in this order. Nornir has 100 levels where the original has 50, so growth over all levels needs its own look in phase 5.
+Every row adds up to 480. The bärsärk's attributes are strength, dexterity and constitution, in this order. Nornir has 100 levels where the original has 50, so growth over all levels needs its own look in phase 5.
 
 ### The swing, and slower weapons
 
@@ -126,9 +123,9 @@ Training and its spread, evade, parry and block by chance, armor and absorption,
 
 ## Decision
 
-Niklas, 2026-12-24: the original's rules are to be followed (D-1037). "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations" (D-1038): nine attributes, slower weapons with the floor now, styles with the swing tried behind a switch, vigor beside mana.
+Niklas, 2026-12-24: the original's rules are to be followed (D-1037). "Add piety and charisma. Please look up the DAoC ruleset. I'm fine with borrowing from it. I agree with your recommendations" (D-1038): slower weapons with the floor now, styles with the swing tried behind a switch, vigor beside mana.
 
-**Ours, to look at in review:** what wisdom does, and the peoples' values.
+Later the same day: "Remove wisdom since that is D&D. Just DAoC." The attributes are the original's eight.
 
 [ss]: https://camelot.allakhazam.com/Start_Stats.html
 [bg]: https://www.darkageofcamelot.com/beginners-guide-creating-your-character/
