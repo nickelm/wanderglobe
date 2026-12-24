@@ -11,8 +11,9 @@
  *
  * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710. Sight
  * is the proving ground's line of sight over its pieces and what stands on them (WP-2.127,
- * WP-2.122, D-838), and a hard landing costs health (`land`, D-701); the wolves, when the
- * page has them, step after the rules each frame with the events drained (`ProvingWolves`).
+ * WP-2.122, D-838), and a hard landing costs health (`land`, D-701); whoever hunts on the page,
+ * the wolves (`ProvingWolves`) and the other foes (`ProvingFoes`, WP-2.161), steps after the
+ * rules each frame with the events drained (`hunters`).
  */
 import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
@@ -29,12 +30,20 @@ import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
 import { FightView } from './fightView';
 import type { ProvingPlayer } from './player';
-import type { ProvingWolves } from './provingWolves';
 
 export const PLAYER = 'player';
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;
+
+/**
+ * A host of hostile fighters that are not the fight's own dummies: its rules step each frame
+ * with the combat events drained, and it says where its fighters are drawn for a click or a tap.
+ */
+export interface Hunters {
+  frame(dt: number, events: readonly CombatEvent[]): void;
+  shapes(project: Projector): PickShape[];
+}
 
 const ABILITY_KEYS: readonly [Action, AbilityId][] = [
   ['ability1', 'strike'],
@@ -49,8 +58,11 @@ export class ProvingFight {
   readonly dummies: ProvingDummy[];
   readonly view: FightView;
   readonly hud: FightHud;
-  /** The wolves (WP-2.127), stepped with the fight once the page hands them over. */
-  wolves: ProvingWolves | null = null;
+  /**
+   * The wolves (WP-2.127) and the other foes (WP-2.161), stepped with the fight in this order
+   * once the page hands them over.
+   */
+  readonly hunters: Hunters[] = [];
   /** Told each of the frame's events: the player's figure acts them. */
   onEvent: ((e: Readonly<CombatEvent>) => void) | null = null;
   /** The eye of the last frame drawn, planet-centered (m), for the projection. */
@@ -127,7 +139,7 @@ export class ProvingFight {
     for (const ask of this.asked.splice(0)) ask();
     this.combat.step(dt);
     const events = this.combat.drain();
-    this.wolves?.frame(dt, events);
+    for (const h of this.hunters) h.frame(dt, events);
     if (this.onEvent) for (const e of events) this.onEvent(e);
     this.view.apply(events, PLAYER);
     this.hud.events(events, this.now);
@@ -158,7 +170,7 @@ export class ProvingFight {
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   };
 
-  /** The dummy or wolf a click or a tap at (x, y) (CSS px) lands on, or null. */
+  /** The dummy, wolf or foe a click or a tap at (x, y) (CSS px) lands on, or null. */
   pick(x: number, y: number): string | null {
     const shown: PickShape[] = [];
     const a = new Vec3d();
@@ -181,7 +193,7 @@ export class ProvingFight {
         width: (span * 0.6) / (f.spec.height + 0.1 - 0.2),
       });
     }
-    if (this.wolves) shown.push(...this.wolves.shapes(this.project));
+    for (const h of this.hunters) shown.push(...h.shapes(this.project));
     return pickShape(x, y, shown);
   }
 }

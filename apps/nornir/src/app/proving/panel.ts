@@ -13,6 +13,8 @@ export interface FrameStats {
   pixelRatio: number;
   /** The wolves' line (WP-2.127): how many, what they do, and their rules' time a frame. */
   wolves?: string;
+  /** The other foes' line (WP-2.161): how many, what they do, their rules' and figures' time. */
+  foes?: string;
 }
 
 export class ProvingPanel {
@@ -97,6 +99,7 @@ export class ProvingPanel {
       `frame   ${stats.fps.toFixed(0)} fps, ${(stats.triangles / 1000).toFixed(1)}k tris, ×${stats.pixelRatio.toFixed(2)}`,
     ];
     if (stats.wolves) lines.push(`vargar  ${stats.wolves}`);
+    if (stats.foes) lines.push(`foes    ${stats.foes}`);
     this.body.textContent = lines.join('\n');
   }
 }
