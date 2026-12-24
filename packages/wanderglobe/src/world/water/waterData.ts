@@ -299,9 +299,13 @@ const CH = {
   chain: 31,
   /** 1 where nothing carries it on. */
   last: 32,
+  /** The part of the lattice it lies in: columns and rows, first and last. */
+  box: 33,
 } as const;
-const CH_FIELDS = 33;
-const BLOCK = 8;
+const CH_FIELDS = 37;
+const BLOCK = 4;
+/** Cells past a channel's edge that read it. */
+const BESIDE = 2.5;
 /** The most channels told apart at a cell. */
 const MOST = 24;
 
@@ -312,8 +316,6 @@ class Work {
   readonly level: Float32Array;
   /** Distance past the edge of the nearest channel's water (m). */
   readonly past: Float32Array;
-  /** That channel's level for the ground beside it, where the cells are too coarse to show it. */
-  readonly beside: Float32Array;
   readonly east: Float32Array;
   readonly north: Float32Array;
   readonly turb: Float32Array;
@@ -330,7 +332,6 @@ class Work {
     this.ground = make();
     this.level = make();
     this.past = make();
-    this.beside = make();
     this.east = make();
     this.north = make();
     this.turb = make();
@@ -394,10 +395,11 @@ export function waterCells(
   const nodes = coarseNodes(k, n, X0, Y0, W, input, lowest);
   corners(k, input, out.range);
 
-  const channels = listChannels(k, input, w, W, cell, cap, X0, Y0, total);
+  const channels = listChannels(k, input, w, W, cell, X0, Y0, total);
   const mouths = mouthsNear(k, n, input, cell);
-  readWater(input, w, W, channels, mouths, nodes, cap, k, cell);
+  readWater(input, w, W, channels, mouths, nodes, k, cell);
   const edge = shoreline(w, W, R, cap, cell, n);
+  narrowChannels(w, W, R, channels, cap, cell, n);
   finish(out, k, w, W, cap, edge, nodes);
   return out;
 }
@@ -476,7 +478,6 @@ function listChannels(
   w: Work,
   W: number,
   cell: number,
-  cap: number,
   X0: number,
   Y0: number,
   total: number,
@@ -554,7 +555,7 @@ function listChannels(
     }
 
     // The blocks of cells within reach of its edge.
-    const reach = 1.16 * Math.max(v[f + CH.half]!, v[f + CH.half + 1]!) + cap;
+    const reach = 1.16 * Math.max(v[f + CH.half]!, v[f + CH.half + 1]!) + BESIDE * cell;
     const r = reach / (0.707 * cell) + 1;
     let i0 = Infinity;
     let i1 = -Infinity;
@@ -570,12 +571,20 @@ function listChannels(
       projectToCubeFace(p, k.face, uv);
       const i = uv.u * total - 0.5 - X0;
       const j = uv.v * total - 0.5 - Y0;
-      i0 = Math.min(i0, i - r);
-      i1 = Math.max(i1, i + r);
-      j0 = Math.min(j0, j - r);
-      j1 = Math.max(j1, j + r);
+      i0 = Math.min(i0, i);
+      i1 = Math.max(i1, i);
+      j0 = Math.min(j0, j);
+      j1 = Math.max(j1, j);
     }
-    const near = reach + 6.7 * cell;
+    v[f + CH.box] = i0;
+    v[f + CH.box + 1] = i1;
+    v[f + CH.box + 2] = j0;
+    v[f + CH.box + 3] = j1;
+    i0 -= r;
+    i1 += r;
+    j0 -= r;
+    j1 += r;
+    const near = reach + 0.84 * BLOCK * cell;
     for (let b = Math.max(0, Math.floor(j0 / BLOCK)); b < B && b * BLOCK <= j1; b++)
       for (let a = Math.max(0, Math.floor(i0 / BLOCK)); a < B && a * BLOCK <= i1; a++) {
         const c =
@@ -617,13 +626,13 @@ function readWater(
   ch: Float64Array,
   mouths: readonly number[],
   nodes: Nodes,
-  cap: number,
   k: TileKey,
   cell: number,
 ): void {
   const s = WATER_DATA;
   const R = input.radius;
   const B = Math.ceil(W / BLOCK);
+  const beside = BESIDE * cell;
   const m = input.mouths ?? new Float64Array(0);
   const pools = new PoolList(input, k, W, cell);
   // The channels read at the cell: of each chain the nearest.
@@ -661,7 +670,7 @@ function readWater(
       const far = Math.sqrt(dx * dx + dy * dy + dz * dz) * R;
       const half = ch[f + CH.half]! + (ch[f + CH.half + 1]! - ch[f + CH.half]!) * t;
       const least = far - 1.16 * half;
-      if (least >= cap || least >= past + half) continue;
+      if (least >= beside || least >= past + half) continue;
       const turns = ch[f + CH.turns]! + (ch[f + CH.turns + 1]! - ch[f + CH.turns]!) * t;
       const q = far - half * raggedEdge(turns, ch[f + CH.phase]!);
       if ((type & EX_FLAGS.dry) !== 0) {
@@ -694,19 +703,23 @@ function readWater(
     let turb = 0;
     let silt = 0;
     w.past[c] = past;
-    if (best >= 0 && past < cap) {
+    if (best >= 0) {
       const f = runF[best]!;
       const t = runT[best]!;
       const type = ch[f + CH.type]!;
       level = ch[f + CH.surf]! + (ch[f + CH.surf + 1]! - ch[f + CH.surf]!) * t;
-      const half = ch[f + CH.half]! + (ch[f + CH.half + 1]! - ch[f + CH.half]!) * t;
-      w.beside[c] = half < 1.5 * cell ? level : NO_WATER;
       silt = ch[f + CH.silt]! + (ch[f + CH.silt + 1]! - ch[f + CH.silt]!) * t;
       const ice = nodes.at(NODE.ice, c);
       if (ice > 0.5) silt += s.ice * smoothstep(0.5, 0.9, ice);
       if (level < 3) silt += tidalMud(nodes.at(NODE.range, c), level);
       // Past the end of a reach that nothing carries on, standing water takes over.
-      inside = past <= 0 && level > g + s.least && !(open && (g < 0 || lake > g));
+      // So does the sea where it lies deeper than the channel's own bed ever does.
+      const bed = 1.7 * Math.max(ch[f + CH.depth]!, ch[f + CH.depth + 1]!) + 0.5;
+      const over = level - g - bed;
+      const drowned = g < 0 && over > 0 && ((type & EX_FLAGS.stream) !== 0 || level > 0.15);
+      inside = past <= 0 && level > g + s.least && !drowned && !(open && (g < 0 || lake > g));
+      // Where a deeper channel's cut took the bed away, the water falls down the ground there.
+      if (inside && g >= 0 && over > 0) level = g + bed;
       if (inside) {
         const what = channelTypeOf(type);
         kind =
@@ -746,7 +759,9 @@ function readWater(
         v /= sum;
         // Quick water over a shallow bed breaks.
         const froude = v / Math.sqrt(9.81 * Math.max(0.3, level - g));
-        turb = Math.min(1, Math.max(turb, 0.6 * smoothstep(0.55, 1.3, froude)));
+        turb = Math.max(turb, 0.6 * smoothstep(0.55, 1.3, froude));
+        if (g >= 0 && over > 0) turb = Math.max(turb, smoothstep(0, 2, over));
+        turb = Math.min(1, turb);
         const flat = Math.hypot(x, z);
         if (flat > 1e-9 && v > 0) {
           const e = (fx * z - fz * x) / flat;
@@ -937,6 +952,30 @@ class PoolList {
 const isWet = (kind: number) =>
   kind !== WaterKind.Dry && kind !== WaterKind.Wash && kind !== WaterKind.Intertidal;
 
+/** Lengths through the lattice's cells, which are sheared squares: a step of `di`, `dj` cells is `(sx·di + shear·dj, sy·dj)` m. */
+const LATTICE = { sx: 1, sy: 1, shear: 0 };
+
+/** `LATTICE` at cell `c`, from its neighbors ahead. */
+function latticeAt(D: Float64Array, W: number, R: number, c: number): void {
+  const a = 3 * c;
+  const ax = (D[a + 3]! - D[a]!) * R;
+  const ay = (D[a + 4]! - D[a + 1]!) * R;
+  const az = (D[a + 5]! - D[a + 2]!) * R;
+  const b = a + 3 * W;
+  const bx = (D[b]! - D[a]!) * R;
+  const by = (D[b + 1]! - D[a + 1]!) * R;
+  const bz = (D[b + 2]! - D[a + 2]!) * R;
+  const sx = Math.sqrt(ax * ax + ay * ay + az * az);
+  const shear = (ax * bx + ay * by + az * bz) / sx;
+  LATTICE.sx = sx;
+  LATTICE.shear = shear;
+  LATTICE.sy = Math.sqrt(Math.max(1e-12, bx * bx + by * by + bz * bz - shear * shear));
+}
+
+/** `Work.nearest` where no water is near, and where a narrow channel wrote the cell's values. */
+const NONE = -1;
+const CHANNEL = -2;
+
 /** The pieces of the water's edge: the level, the white water and the sediment on its wet side. */
 interface Edge {
   level: number[];
@@ -947,14 +986,14 @@ interface Edge {
 /**
  * Finds the water's edge between the cells (marching squares over the depth, each piece straight
  * between two crossings) and every cell's nearest piece within `cap`: `near2` its squared distance
- * and `nearest` the piece, −1 where none is.
+ * and `nearest` the piece.
  */
 function shoreline(w: Work, W: number, R: number, cap: number, cell: number, n: number): Edge {
   const edge: Edge = { level: [], turb: [], silt: [] };
   const lo = WATER_DATA.pad - WATER_DATA.border;
   const hi = lo + n + 2 * WATER_DATA.border;
   w.near2.fill(Infinity);
-  w.nearest.fill(-1);
+  w.nearest.fill(NONE);
   const wet = (c: number) => isWet(w.kind[c]!);
   /** Where the edge crosses from the wet cell `a` to the dry cell `b`, 0 to 1. */
   const cross = (a: number, b: number): number => {
@@ -1001,16 +1040,8 @@ function shoreline(w: Work, W: number, R: number, cap: number, cell: number, n: 
         ex[q] = cx[q]! + (cx[p]! - cx[q]!) * f;
         ey[q] = cy[q]! + (cy[p]! - cy[q]!) * f;
       }
-      // Squares of the lattice are sheared: lengths through its metric here.
-      const ax = (D[3 * (c + 1)]! - D[3 * c]!) * R;
-      const ay = (D[3 * (c + 1) + 1]! - D[3 * c + 1]!) * R;
-      const az = (D[3 * (c + 1) + 2]! - D[3 * c + 2]!) * R;
-      const bx = (D[3 * (c + W)]! - D[3 * c]!) * R;
-      const by = (D[3 * (c + W) + 1]! - D[3 * c + 1]!) * R;
-      const bz = (D[3 * (c + W) + 2]! - D[3 * c + 2]!) * R;
-      const sx = Math.sqrt(ax * ax + ay * ay + az * az);
-      const shear = (ax * bx + ay * by + az * bz) / sx;
-      const sy = Math.sqrt(Math.max(1e-12, bx * bx + by * by + bz * bz - shear * shear));
+      latticeAt(D, W, R, c);
+      const { sx, sy, shear } = LATTICE;
       const piece = (p: number, q: number) => {
         const id = edge.level.length;
         edge.level.push(level / wets);
@@ -1028,8 +1059,11 @@ function shoreline(w: Work, W: number, R: number, cap: number, cell: number, n: 
         for (let r = Math.max(lo, j + Math.ceil((Math.min(y0, y1) - cap) / sy)); r <= top; r++) {
           const py = sy * (r - j) - y0;
           const at = shear * (r - j);
-          const last = Math.min(hi - 1, i + Math.floor((Math.max(x0, x1) + cap - at) / sx));
-          let o = Math.max(lo, i + Math.ceil((Math.min(x0, x1) - cap - at) / sx));
+          // The row's part of the circle round the piece.
+          const off = Math.max(0, py - Math.max(0, ly), Math.min(0, ly) - py);
+          const wide = Math.sqrt(Math.max(0, cap2 - off * off));
+          const last = Math.min(hi - 1, i + Math.floor((Math.max(x0, x1) + wide - at) / sx));
+          let o = Math.max(lo, i + Math.ceil((Math.min(x0, x1) - wide - at) / sx));
           for (let u = r * W + o; o <= last; o++, u++) {
             const px = sx * (o - i) + at - x0;
             const t = (px * lx + py * ly) / l2;
@@ -1060,6 +1094,73 @@ function shoreline(w: Work, W: number, R: number, cap: number, cell: number, n: 
       }
     }
   return edge;
+}
+
+/**
+ * The channels too narrow for the cells to show: the dry ground near one takes its distance from
+ * the channel itself, with the channel's level, white water and sediment there.
+ */
+function narrowChannels(
+  w: Work,
+  W: number,
+  R: number,
+  ch: Float64Array,
+  cap: number,
+  cell: number,
+  n: number,
+): void {
+  const lo = WATER_DATA.pad - WATER_DATA.border;
+  const hi = lo + n + 2 * WATER_DATA.border;
+  for (let f = 0; f < ch.length; f += CH_FIELDS) {
+    const h0 = ch[f + CH.half]!;
+    const h1 = ch[f + CH.half + 1]!;
+    if (Math.max(h0, h1) > 1.5 * cell || (ch[f + CH.type]! & EX_FLAGS.dry) !== 0) continue;
+    // The cells round it: a little more than the circle of `reach` along it.
+    const reach = 1.05 * (cap + Math.max(h0, h1));
+    const i0 = ch[f + CH.box]!;
+    const i1 = ch[f + CH.box + 1]!;
+    const j0 = ch[f + CH.box + 2]!;
+    const j1 = ch[f + CH.box + 3]!;
+    const inside = (x: number) => Math.min(W - 2, Math.max(0, Math.round(x)));
+    latticeAt(w.dir, W, R, inside((j0 + j1) / 2) * W + inside((i0 + i1) / 2));
+    const { sx, sy, shear } = LATTICE;
+    const top = Math.min(hi - 1, Math.floor(j1 + reach / sy));
+    const ax = ch[f]!;
+    const ay = ch[f + 1]!;
+    const az = ch[f + 2]!;
+    const ux = ch[f + 3]!;
+    const uy = ch[f + 4]!;
+    const uz = ch[f + 5]!;
+    const len2 = ch[f + CH.len2]!;
+    for (let j = Math.max(lo, Math.ceil(j0 - reach / sy)); j <= top; j++) {
+      const off = Math.max(0, j0 - j, j - j1);
+      const wide =
+        (Math.sqrt(Math.max(0, reach * reach - (off * sy) ** 2)) +
+          Math.abs(shear) * (off + j1 - j0)) /
+          sx +
+        1;
+      const last = Math.min(hi - 1, Math.floor(i1 + wide));
+      let i = Math.max(lo, Math.ceil(i0 - wide));
+      for (let c = j * W + i; i <= last; i++, c++) {
+        const px = w.dir[3 * c]! - ax;
+        const py = w.dir[3 * c + 1]! - ay;
+        const pz = w.dir[3 * c + 2]! - az;
+        const along = (px * ux + py * uy + pz * uz) / len2;
+        const t = along < 0 ? 0 : along > 1 ? 1 : along;
+        const dx = px - t * ux;
+        const dy = py - t * uy;
+        const dz = pz - t * uz;
+        const far = Math.max(0, Math.sqrt(dx * dx + dy * dy + dz * dz) * R - h0 - (h1 - h0) * t);
+        if (far > cap || far * far >= w.near2[c]! || isWet(w.kind[c]!)) continue;
+        w.near2[c] = far * far;
+        w.nearest[c] = CHANNEL;
+        const mix = (o: number) => ch[f + o]! + (ch[f + o + 1]! - ch[f + o]!) * t;
+        w.level[c] = mix(CH.surf);
+        w.turb[c] = mix(CH.white);
+        w.silt[c] = mix(CH.silt);
+      }
+    }
+  }
 }
 
 /** Writes the tile's cells, with the water run on over the dry ground beside it. */
@@ -1098,16 +1199,15 @@ function finish(
         out.surface[q] = level;
       } else {
         const piece = w.nearest[c]!;
-        const beside = past > 0 && past <= shore && past < cap && w.beside[c] !== NO_WATER;
-        if (beside) {
-          shore = past;
-          level = w.beside[c]!;
-        } else if (piece >= 0) {
+        if (piece >= 0) {
           level = edge.level[piece]!;
           turb = edge.turb[piece]!;
           silt = edge.silt[piece]!;
-        } else level = NO_WATER;
-        depth = level === NO_WATER ? -s.dryDepth : -Math.max(g - level, 0.05 * Math.min(2, shore));
+        } else if (piece === NONE) level = NO_WATER;
+        depth =
+          level === NO_WATER
+            ? -s.dryDepth
+            : -Math.max(g - level, 0.005 + 0.05 * Math.min(2, shore));
         // Ground the highest tide covers, though its water may lie farther off than `cap`.
         if (g < 4.5 && g >= 0 && g < 0.5 * nodes.at(NODE.range, c) && nodes.at(NODE.sea, c) > 0) {
           kind = WaterKind.Intertidal;
@@ -1115,7 +1215,7 @@ function finish(
             level = 0;
             depth = Math.min(-1e-3, -g);
           }
-          if (piece < 0 && !beside) silt = s.sea + s.shallows * nodes.at(NODE.range, c);
+          if (piece === NONE) silt = s.sea + s.shallows * nodes.at(NODE.range, c);
         }
         depth = Math.max(-s.dryDepth, depth);
         shore = -shore;
