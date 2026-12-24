@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three/webgpu';
-import { neighborTile, tileForDirection, tileKeyString } from '../src/core/tiles';
+import { neighborTile, parentTile, tileForDirection, tileKeyString } from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { ClimateTexture } from '../src/render/common/climateTexture';
@@ -14,16 +15,29 @@ import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { LandShading } from '../src/render/world/terrain/landShading';
 import { WaterShading } from '../src/render/world/water/waterShading';
 import type { WorldScene } from '../src/render/world/worldScene';
-import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
+import { attachWaterSurface, tideUnder } from '../src/render/world/water/surface/waterSurface';
 import { brushBytes } from '../src/render/world/water/surface/brushTexture';
-import { SWELL_HEIGHT, swellAt } from '../src/render/world/water/surface/sheetMaterial';
-import { buildSheet, SHEET } from '../src/render/world/water/surface/sheetMesh';
+import {
+  BRUSHWORK,
+  SWELL_HEIGHT,
+  SWELLS,
+  swellAt,
+} from '../src/render/world/water/surface/sheetMaterial';
+import { buildSheet, drapeFaces, SHEET } from '../src/render/world/water/surface/sheetMesh';
 import type { SheetMesh } from '../src/render/world/water/surface/sheetMesh';
-import { REACH, sheetReach } from '../src/render/world/water/surface/sheetReach';
+import { channelsNear, REACH, sheetReach } from '../src/render/world/water/surface/sheetReach';
 import { SHEET_LOD, sheetTiles } from '../src/render/world/water/surface/sheetTiles';
-import { tideShare } from '../src/world/water/tides';
-import { cellIndex, NO_WATER, WATER_DATA, waterCells } from '../src/world/water/waterData';
-import { samplePoint, SAMPLE_RADIUS } from './helpers/channels';
+import { EARTH_ORBIT } from '../src/core/calendar';
+import { SegmentBins } from '../src/world/water/segmentBins';
+import { tidePhase, tideShare } from '../src/world/water/tides';
+import {
+  cellIndex,
+  NO_WATER,
+  WATER_DATA,
+  waterCells,
+  WaterKind,
+} from '../src/world/water/waterData';
+import { sampleChannels, samplePoint, SAMPLE_RADIUS, SAMPLE_RIVERS } from './helpers/channels';
 import { at, build, builtAt, input, RANGE } from './waterSheets';
 
 const R = SAMPLE_RADIUS;
@@ -169,6 +183,38 @@ describe('the water’s surface', () => {
     expect(buildSheet(waterCells(at(300, 2600, 12), 32, input), R)).toBeNull();
   });
 
+  it('gives a face the water the terrain paints on it', () => {
+    // A tile of river, whose middle column of cells drops 20 m and came out dry.
+    const k = at(-1000, 1300, 12);
+    const cells = waterCells(k, 32, input);
+    const { stride: W } = cells;
+    const cell = ((Math.PI / 2) * R) / (32 * 2 ** 12);
+    const wet = Array.from(cells.depth.keys()).filter((q) => {
+      const [i, j] = [q % W, Math.floor(q / W)];
+      if (i < 5 || i > W - 6 || j < 5 || j > W - 6) return false;
+      return [-2, -1, 0, 1, 2].every((o) => cells.kind[q + o] === WaterKind.River);
+    });
+    const q = wet[Math.floor(wet.length / 2)]!;
+    const shown = Float64Array.from(cells.level, (l, c) => l + (c % W < q % W ? 20 : 0));
+    const painted = new Float64Array(W * W).fill(6);
+    const dry = (c: number) => {
+      cells.kind[c] = WaterKind.Dry;
+      cells.depth[c] = -8;
+    };
+    dry(q);
+    // The same on level ground stays dry.
+    dry(q + 4);
+    const calm = cells.turbulence[q + 4]!;
+    drapeFaces(cells, R, shown, painted);
+    expect(20 / (2 * cell)).toBeGreaterThan(SHEET.steep);
+    expect(cells.kind[q]).toBe(WaterKind.River);
+    expect(cells.depth[q]).toBe(1);
+    expect(cells.turbulence[q]).toBe(1);
+    expect(Math.hypot(cells.flowEast[q]!, cells.flowNorth[q]!)).toBeGreaterThan(0);
+    expect(cells.kind[q + 4]).toBe(WaterKind.Dry);
+    expect(cells.turbulence[q + 4]).toBe(calm);
+  });
+
   it('reads the ground in full wherever water stands', () => {
     let wet = 0;
     let marked = 0;
@@ -220,6 +266,49 @@ describe('the water’s surface', () => {
     expect(river).toBeGreaterThan(20);
   });
 
+  it('knows how far the tide’s own edge lies on a beach', () => {
+    // Off the river the sample's beach falls 0.004 m/m and is at 0 at x = 2725 m.
+    let checked = 0;
+    for (const tide of [-1, 0, 1]) {
+      const edge = 2725 - (tide * 0.5 * RANGE) / 0.004;
+      const { sheet } = builtAt(at(edge + 20, -2500, 12));
+      const { tide: move, water, flow } = sheet!.attributes;
+      for (const [, { p, v }] of vertices(sheet!, 64)) {
+        if (flow[4 * v + 2] !== 1) continue;
+        const d = p.normalize();
+        const x = (Math.atan2(d.x, d.z) - Math.PI / 6) * R * Math.cos((20 * Math.PI) / 180) - edge;
+        // The ground past the highest tide's reach is not the sea's.
+        if (x < 0 || x > 40) continue;
+        checked++;
+        const depth = water[4 * v]! + tide * move[3 * v]!;
+        expect(Math.abs(depth * move[3 * v + 1]! - x)).toBeLessThan(0.1 * x + 1);
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it('takes the tide of the direction under the eye', () => {
+    // 89° north, where the tide has nearly died out.
+    const d = new Vec3d(Math.sin(0.0175), Math.cos(0.0175), 0);
+    const view = { planetOrbit: EARTH_ORBIT, calendar: { startDay: 0, startTimeOfDay: 0 } };
+    for (let h = 0; h < 48; h += 5) {
+      const gameTime = 3600 * h;
+      const eye = d.clone().scale(PLANET_RADIUS + 300);
+      const tide = tideUnder(eye, { ...view, gameTime });
+      expect(tide).toBeCloseTo(tidePhase(d, gameTime), 9);
+      expect(Math.abs(tide)).toBeLessThan(0.15);
+    }
+  });
+
+  it('repeats every pattern over the texture coordinates’ period', () => {
+    // Where they start over between two tiles, all lattices are at whole numbers again.
+    for (const [name, [p, q]] of Object.entries(BRUSHWORK)) {
+      expect([p, q].every(Number.isInteger), name).toBe(true);
+      expect(Math.hypot(p, q), name).toBeGreaterThan(0);
+    }
+    for (const w of SWELLS) expect(w.n.every(Number.isInteger)).toBe(true);
+  });
+
   it('lifts the sea by at most 0.4 m of swell, never under its level', () => {
     let hi = -Infinity;
     let lo = Infinity;
@@ -232,6 +321,40 @@ describe('the water’s surface', () => {
     expect(hi).toBeLessThanOrEqual(0.4);
     expect(hi).toBeGreaterThan(0.25);
     expect(lo).toBeGreaterThanOrEqual(0);
+  });
+
+  it('finds a wide river whose line passes far from a tile', () => {
+    // 460 m of water, from a source that lists its reaches by their line, as a world's does.
+    const wide = sampleChannels([{ ...SAMPLE_RIVERS[1]!, at: (s) => [s - 2000, 0], width: 460 }]);
+    const { segments, extra } = wide.source;
+    const bins = new SegmentBins(segments, R);
+    const source = { segments, extra, forTile: (k: TileKey, m: number) => bins.near(k, m) };
+    const from = { radius: R, source };
+    const beside = at(0, 210, 12);
+    expect(bins.near(beside, WATER_DATA.shoreCells)).toHaveLength(0);
+    expect(channelsNear(beside, from, 10).length).toBeGreaterThan(0);
+    expect(sheetReach(beside, 32, from, null).near).toContain(1);
+    expect(channelsNear(at(0, 700, 12), from, 10)).toHaveLength(0);
+  });
+
+  it('takes the terrain’s own tiles where it says which it draws', () => {
+    const eye = samplePoint(0, 0)
+      .clone()
+      .scale(PLANET_RADIUS + 3);
+    const home = (level: number) => tileKeyString(tileForDirection(samplePoint(0, 0), level));
+    // Split round the eye alone, down to level 14.
+    const drawn = (k: TileKey) => k.level < 14 && tileKeyString(k) === home(k.level);
+    const tiles = sheetTiles(eye, PLANET_RADIUS, 0, drawn);
+    const { coarsest, finest } = SHEET_LOD;
+    for (const { key, id } of tiles) {
+      // A leaf of the terrain's, or a tile of the coarsest level inside one.
+      const inside = tileKeyString(parentTile(key)!) === home(key.level - 1);
+      expect(key.level === coarsest || inside).toBe(true);
+      expect(key.level === finest || id !== home(key.level)).toBe(true);
+    }
+    for (let l = coarsest + 1; l < finest; l++)
+      expect(tiles.filter((t) => t.key.level === l)).toHaveLength(3);
+    expect(tiles.filter((t) => t.key.level === finest)).toHaveLength(4);
   });
 
   it('covers the ground round the eye once, with finer tiles near it', () => {
