@@ -36,7 +36,7 @@ const PARTS = ['skeletons', 'feet', 'held', 'outfits', 'pairs', 'states', 'costs
 const PICTURES = Number(env.PICTURES ?? 6);
 const wanted = new Set(env.CHECKS?.split(',') ?? PARTS);
 const file = (part: string) => join(OUT, `checks-${part}.json`);
-const only = (outfits: Outfit[]) => outfits.filter((o) => o.key.includes(env.ONLY ?? ''));
+const only = (o: Outfit) => o.key.includes(env.ONLY ?? '');
 
 let assets: CharacterAssets;
 let library: MeshLibrary;
@@ -112,21 +112,20 @@ describe('the characters', () => {
     });
   });
   it.runIf(wanted.has('outfits'))('outfits', async () => {
-    const outfits = only(wholeOutfits(Number(env.OUTFITS ?? 48), assets.catalog, assets.available));
+    const outfits = wholeOutfits(Number(env.OUTFITS ?? 48), assets.catalog, assets.available);
     const found = checkClothes(assets, library, outfits, {
       most: Number(env.POSES ?? 2),
       share: Number(env.SHARE ?? 0.5),
+      only,
     });
     save('outfits', found);
     if (PICTURES > 0) await pictures('outfits', found, outfits);
   });
   it.runIf(wanted.has('pairs'))('pairs', async () => {
-    const outfits = only(
-      BODY_FRAMES.flatMap((f, i) =>
-        touchingPairs(assets.catalog.parts, assets.available, f, i ? -1 : 1),
-      ),
+    const outfits = BODY_FRAMES.flatMap((f, i) =>
+      touchingPairs(assets.catalog.parts, assets.available, f, i ? -1 : 1),
     );
-    const found = checkClothes(assets, library, outfits, { most: 2, share: 0.125 });
+    const found = checkClothes(assets, library, outfits, { most: 2, share: 0.125, only });
     save('pairs', found);
     if (PICTURES > 0) await pictures('pairs', found, outfits);
   });
