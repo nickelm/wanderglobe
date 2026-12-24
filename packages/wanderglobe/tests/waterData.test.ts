@@ -130,6 +130,45 @@ const PLACES: [number, number][] = [
 ];
 
 describe('the water’s cells', () => {
+  it('lets a stream end in the sea, and fall where a deeper cut took its bed', () => {
+    // A stream 6 m wide from 5 m over the sea to its level, over ground that drops under it.
+    const { source: stream } = sampleChannels([
+      {
+        at: (s) => [s, 0],
+        length: 700,
+        step: 50,
+        width: 6,
+        depth: 0.5,
+        bank: 0.5,
+        level: (s) => Math.max(0, 5 - s / 60),
+        type: ChannelType.Straight,
+        flags: EX_FLAGS.stream,
+      },
+    ]);
+    const ground = (x: number) => (x < 100 ? 4 - x / 60 : x < 200 ? 0.5 : -12);
+    const c = waterCells(at(150, 0, 11), 128, {
+      radius: R,
+      source: stream,
+      ground: (d) => ground(plan(d)[0]),
+    });
+    let fallen = 0;
+    let sea = 0;
+    for (let x = 0; x < 380; x += 3) {
+      const q = near(c, x, 0);
+      if (q < 0) continue;
+      if (x > 210) {
+        expect(c.kind[q]).toBe(WaterKind.Sea);
+        expect(c.surface[q]).toBe(0);
+        sea++;
+      } else if (x > 110 && x < 190 && c.kind[q] !== WaterKind.Dry) {
+        expect(c.kind[q]).toBe(WaterKind.Stream);
+        expect(c.depth[q]!).toBeLessThanOrEqual(1.7 * 0.5 + 0.5 + 1e-3);
+        fallen++;
+      }
+    }
+    expect(Math.min(fallen, sea)).toBeGreaterThan(3);
+  });
+
   it('stand over the ground where wet, with every value in its range', () => {
     for (const [x, y] of PLACES)
       for (const level of [8, 9, 10]) {
