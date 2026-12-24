@@ -135,7 +135,7 @@ export const CRITICAL_TRACE: ClawTrace = {
   sparks: 8,
 };
 
-/** The mark of every hit that lands in a shape, critical or not, and its colors. */
+/** The mark of every hit that lands while its fighter is in a shape by the rules, and its colors. */
 export interface ShapeMark {
   strokes: ClawTrace;
   colors: TraceColors;

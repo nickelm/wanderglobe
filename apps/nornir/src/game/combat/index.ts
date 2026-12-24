@@ -4,7 +4,7 @@
  */
 export { Combat, Fighter } from './combat';
 export type { CombatOptions, FighterSpec, Side, SwingSpec, SwingState } from './combat';
-export { SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from './shapeClock';
+export { NO_GIFT, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from './shapeClock';
 export type { ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { refusalText } from './events';

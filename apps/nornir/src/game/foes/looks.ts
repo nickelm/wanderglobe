@@ -49,7 +49,12 @@ interface FoeLook {
   /** What is in both its hands: its weapon's type, and what now and then takes one's place. */
   pair?: { type: string; odd: readonly string[]; chance: number };
   /** The shape it goes into (P-056), and its coats: how often, and the leather its hide is dyed. */
-  shape?: { id: string; furs: Readonly<Record<string, { share: number; hide: string }>> };
+  shape?: {
+    id: string;
+    furs: Readonly<Record<string, { share: number; hide: string }>>;
+    /** The hide that a body wears as its own, a troll's kilt, is dyed as well. */
+    kilt?: true;
+  };
 }
 
 /** What a kind lays on its members; a kind left out is any member of its people. */
@@ -87,6 +92,8 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
         gray: { share: 0.65, hide: 'grey' },
         black: { share: 0.35, hide: 'black' },
       },
+      // On a troll the vest alone is little to tell it by from afar, beside a bärsärk's brown kilt.
+      kilt: true,
     },
   },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
@@ -202,6 +209,16 @@ export function foeShape(kind: FoeKind, stream: Rng): FigureShape | null {
   let left = stream.nextFloat() * furs.reduce((sum, [, f]) => sum + f.share, 0);
   const drawn = furs.find(([, f]) => (left -= f.share) < 0) ?? furs[0];
   return { id: shape.id, fur: drawn[0] };
+}
+
+/**
+ * The leather that a foe's own hide is dyed, the kilt a troll never takes off: its coat's, where
+ * its kind has it so; null leaves it as it is.
+ */
+export function foeKilt(kind: FoeKind, shape: FigureShape | null): string | null {
+  const look = KIND_LOOKS[kind.id]?.shape;
+  const hide = look?.kilt && shape?.fur && look.furs[shape.fur]?.hide;
+  return hide ? `leather.${hide}` : null;
 }
 
 /** One dress: the cloths by their places (`CLOTHS`), and the leather all of it is of. */

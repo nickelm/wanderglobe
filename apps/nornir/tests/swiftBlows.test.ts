@@ -93,7 +93,8 @@ describe('the blows of a rage as a wolf', () => {
     'are drawn whole, each at its time, one after the other: %s',
     async (people) => {
       const calm = await strikes(people, 1, 240, 12);
-      for (const fps of [30, 60, 240]) {
+      // Down to the slowest a page is played at.
+      for (const fps of [15, 30, 60, 240]) {
         const rage = await strikes(people, RAGING, fps, 16);
         const what = `${people} at ${fps} frames a second`;
         // As many as were announced, and each within a frame of its moment.
@@ -102,8 +103,9 @@ describe('the blows of a rage as a wolf', () => {
         rage.landed.forEach((t, i) =>
           expect(Math.abs(t - rage.due[i]), `${what}, blow ${i}`).toBeLessThan(1.5 / fps),
         );
-        // The stroke of either hand is over before the arm is drawn back again.
-        expect(rage.spare, what).toBeGreaterThan(0.05);
+        // The stroke of either hand is over before the arm is drawn back again. A frame's length
+        // is taken from what there is to spare: 0.025 s is left to an alv at 15 a second.
+        expect(rage.spare, what).toBeGreaterThan(fps === 15 ? 0 : 0.05);
         // Into the next wind-up it goes slower than any blow it strikes unhurried.
         if (fps === 240) expect(rage.turning, what).toBeLessThan(0.8 * calm.fastest);
       }

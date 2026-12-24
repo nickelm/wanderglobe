@@ -457,6 +457,29 @@ describe('a trace', () => {
     p.figure.dispose();
   });
 
+  it('has no mark for one that is only drawn as a wolf, or for a blow that lands after the shape', async () => {
+    // The mark says how fast the blows come, and that is the rules' shape's (`?shape=wolf`).
+    const p = await page('manniska', 'sword', { shape: 'wolf', style: 'auto' });
+    expect(p.actor.shape).toBe('wolf');
+    const lands = () => {
+      p.frame(1 / 60, [p.hit()]);
+      p.frame(1 / 60);
+      const { triangles } = p;
+      for (let i = 0; i < 60; i++) p.frame(1 / 60);
+      return triangles;
+    };
+    p.blow(60, 0.3);
+    expect(lands()).toBe(0);
+    p.actor.hamn = 'wolf';
+    p.blow(60, 0.3);
+    expect(lands()).toBeGreaterThan(0);
+    // Still drawn as the wolf, for the change back is not over.
+    p.blow(60, 0.3);
+    p.actor.hamn = null;
+    expect(lands()).toBe(0);
+    p.figure.dispose();
+  });
+
   it('marks every blow of a rage as a wolf, each hand’s as it lands, and costs next to nothing', async () => {
     const p = await page('alv', 'mace.axe', { style: 'auto', windup: 0.4 });
     p.actor.hamn = 'wolf';

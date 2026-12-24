@@ -45,7 +45,7 @@ import { actRoles, CombatDrive, ControllerDrive, createDrive } from '../../game/
 import type { ActorDrive, ClipRole } from '../../game/animation';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { shapeById } from '../../game/character/shapes';
-import { foeOutfit, FOES } from '../../game/foes';
+import { foeKilt, foeOutfit, FOES } from '../../game/foes';
 import type { Foe, FoeEvent, FoeState } from '../../game/foes';
 import { setDrawn } from '../../game/items';
 import type { NameSource } from '../../game/items';
@@ -210,6 +210,7 @@ export class FoeFigure implements FoeView {
       equipment,
       stagger,
       moves: movesOf(foe),
+      kilt: foeKilt(foe.kind, foe.hamn),
     }));
     // What the kind plays beside its weapon's clips: the draug is not shown before it can lie.
     const plays = extraRoles(foe);

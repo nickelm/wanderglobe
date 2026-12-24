@@ -718,7 +718,7 @@ export class StyleTraces {
       }
       case 'hit':
         this.lands(e.id, e.target, e.ability);
-        // Whoever is in a shape lands nothing else (D-1029).
+        // As a bear every hit is a critical one (D-1034); as a wolf none is, and each has its mark.
         if (e.critical) this.claw(e.id, e.target);
         else this.mark(e.id);
         break;
@@ -891,10 +891,13 @@ export class StyleTraces {
     }
   }
 
-  /** The mark of a shape beside the way of a blow that landed in it. */
+  /**
+   * The mark of a shape beside the way of a blow that landed in it. The rules' shape alone counts:
+   * one that is only drawn as a wolf strikes no faster, and the mark says that one does.
+   */
   private mark(by: string): void {
     const actor = this.actors.get(by);
-    const mark = actor && shapeMark(actor.shape ?? actor.hamn);
+    const mark = actor && shapeMark(actor.hamn);
     if (mark) actor.claw(mark.strokes, mark.colors);
   }
 

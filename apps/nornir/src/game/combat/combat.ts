@@ -22,8 +22,8 @@
  *   telegraphed lunge can later be sidestepped without changing the rules' shape.
  * - **Multipliers** (WP-2.161). A fighter's own rules may scale the damage it deals and takes
  *   and hasten or slow its auto-attack (`Fighter.dealt`, `taken`, `haste`); all are 1 otherwise.
- *   What hastens it shortens the interval and never the wind-up, so that a blow can be read and
- *   stepped out of however fast they come.
+ *   What hastens it shortens the interval and never the wind-up, so that a blow shows as long
+ *   before it lands however fast they come.
  * - **Critical hits** (D-1029). While a fighter's `critical` is over 1, every hit it lands is a
  *   critical one, a plain blow or an ability alike: that many times the blow, and the hit's event
  *   says so. Nobody has them by chance; only someone in the bear's shape has them at all
@@ -43,6 +43,7 @@ import { refusalText } from './events';
 import type { CombatAction, CombatEvent, MissReason, Refusal, TargetHow } from './events';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, CombatNumbers } from './numbers';
+import { NO_GIFT } from './shapeClock';
 
 /** Which side a fighter is on: each side is hostile to the other. */
 export type Side = 'player' | 'hostile';
@@ -419,7 +420,8 @@ export class Combat {
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
-    f.dealt = f.taken = f.haste = f.critical = f.swift = 1;
+    f.dealt = f.taken = f.haste = 1;
+    Object.assign(f, NO_GIFT);
     this.emit({ type: 'revive', time: this.time, id });
   }
 

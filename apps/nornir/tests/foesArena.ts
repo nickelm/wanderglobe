@@ -196,13 +196,15 @@ interface Hostile extends Stander {
  * ground, takes the nearest living hostile as its target and faces it, uses _Second wind_ under
  * 45% health, _Hamstring cut_ on a fleeing one in reach, and _Strike_ whenever vigor allows; the
  * auto-attack runs throughout. With `dodge`, it steps back out of every blow it sees coming whose
- * wind-up is `dodge` s or longer; with `pursue`, it runs after a target that flees.
+ * wind-up is `dodge` s or longer, `react` s after the wind-up began (at once if left out, which
+ * no person does); with `pursue`, it runs after a target that flees.
  */
 export function fightBack(
   a: FoesArena,
-  opts: { dodge?: number; pursue?: boolean } = {},
+  opts: { dodge?: number; react?: number; pursue?: boolean } = {},
 ): () => void {
-  let backUntil = -Infinity;
+  /** The blows it steps back from: from when, and until they land (s). */
+  let backs: { from: number; to: number }[] = [];
   let seen = 0;
   return () => {
     const c = a.combat;
@@ -239,9 +241,10 @@ export function fightBack(
       for (; seen < a.events.length; seen++) {
         const e = a.events[seen];
         if (e.type === 'windup' && e.target === 'player' && e.duration >= opts.dodge)
-          backUntil = Math.max(backUntil, e.time + e.duration);
+          backs.push({ from: e.time + (opts.react ?? 0), to: e.time + e.duration });
       }
-      if (c.time < backUntil) {
+      backs = backs.filter((b) => c.time < b.to);
+      if (backs.some((b) => c.time >= b.from)) {
         a.pc.input.forward = -1;
         a.pc.input.run = true;
         return;
@@ -288,6 +291,7 @@ export function scriptedFight(
   attempt: number,
   opts: {
     dodge?: number;
+    react?: number;
     pursue?: boolean;
     limit?: number;
     night?: boolean;

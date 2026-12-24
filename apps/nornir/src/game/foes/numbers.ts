@@ -230,8 +230,8 @@ const BARSARKAR = {
   },
   /**
    * By the others' rule it would have 545 health, and whoever stands before it would lose every
-   * time: its critical hits are 48 to 62, one every 2 s. With 380 one who stands wins three
-   * fights of five and is all but dead after them, and one who steps out of its blows, which
+   * time: its critical hits are 48 to 62, one every 2 s. With 380 one who stands wins about half
+   * of the fights and is all but dead after them, and one who steps out of its blows, which
    * show for 0.8 s in the rage too, is not touched.
    */
   'barsark.troll': {
@@ -251,8 +251,8 @@ const BARSARKAR = {
 
 /**
  * An ulvhedin's health against a bärsärk's of its people. At the same health a player who stands
- * and strikes beats a troll of the wolf in four fights of five, and one of the bear in just over
- * two; with a twentieth more, all five are about as hard as their bärsärkar (D-1036).
+ * and strikes beats a troll of the wolf in four fights of five, and one of the bear in about half;
+ * with a twentieth more, all five are about as hard as their bärsärkar (D-1036).
  */
 const ULVHEDIN_HEALTH = 1.05;
 

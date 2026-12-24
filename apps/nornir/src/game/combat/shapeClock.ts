@@ -11,7 +11,10 @@
  *
  * A further shape is a row of `SHAPE_GIFTS`. Where its gift is a new one, that is a field of the
  * fighter's that the rules of the fight read, its name here and what it is without a shape in
- * `NO_GIFT`.
+ * `NO_GIFT`, which `Combat.revive` lays on too. What reads the field has to be there for whoever
+ * takes the shape: `Fighter.speedFactor` moves the foes and the wolves, and nothing moves the
+ * player by it yet. A gift that is an act of its own, with a start and an arrival (a charge), has
+ * its rule with the foes or in the combat, and here only its figure.
  */
 import type { Fighter } from './combat';
 
@@ -30,7 +33,7 @@ type Gifts = Pick<Fighter, 'critical' | 'swift'>;
 export type ShapeGift = Readonly<Partial<Gifts>>;
 
 /** A fighter out of every shape. */
-const NO_GIFT: Readonly<Gifts> = { critical: 1, swift: 1 };
+export const NO_GIFT: Readonly<Gifts> = { critical: 1, swift: 1 };
 
 /**
  * What each shape is good at, by its id (`../character/shapes.ts`): the bear lands critical hits

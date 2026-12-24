@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { SHAPES } from '../src/game/character/shapes';
-import { COMBAT, Combat, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from '../src/game/combat';
+import { COMBAT, Combat, NO_GIFT, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
 
 const DT = 1 / 60;
@@ -51,6 +51,19 @@ describe('the clock of a shape', () => {
     // A shape that is good at nothing yet is a shape all the same.
     expect(c.take(600, 'stag')).toBe(true);
     expect(own()).toEqual([1, 1, 0.75, 1, 1]);
+  });
+
+  it('leaves no gift, of whatever shape, on a fighter that is revived', () => {
+    const combat = new Combat({ seed: 1, attempt: 1 });
+    const f = combat.add(combat.playerSpec());
+    // Every field a gift may lie on is in the table of none, and the revival goes by that table.
+    for (const [shape, gift] of Object.entries(SHAPE_GIFTS))
+      for (const k of Object.keys(gift)) expect(NO_GIFT, shape).toHaveProperty(k);
+    const laid = Object.fromEntries(Object.keys(NO_GIFT).map((k) => [k, 9]));
+    Object.assign(f, laid);
+    combat.hurt('player', 5000);
+    combat.revive('player');
+    expect(f).toMatchObject(NO_GIFT);
   });
 
   it('may be taken at once, lasts 30 s, and may be taken again 300 s after it was taken', () => {

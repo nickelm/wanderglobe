@@ -44,7 +44,7 @@ import type { CharacterManifest, SkinnedMesh, TextureSet } from '../../src/game/
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import type { FigureShape } from '../../src/game/character/shapes';
-import { foeAppearance, foeKind, foeOutfit, foeShape } from '../../src/game/foes';
+import { foeAppearance, foeKilt, foeKind, foeOutfit, foeShape } from '../../src/game/foes';
 import type { FoeKindId } from '../../src/game/foes';
 import {
   defaultStart,
@@ -144,7 +144,12 @@ export function cast(
   assets: CharacterAssets,
   c: Cast,
   i: number,
-): { appearance: Appearance; equipment: Equipment; shape?: FigureShape | null } {
+): {
+  appearance: Appearance;
+  equipment: Equipment;
+  shape?: FigureShape | null;
+  kilt?: string | null;
+} {
   const people = PEOPLES.find((p) => p.id === c.people)!;
   const key = c.key ?? `${c.people}/${c.frame}/${i}`;
   if (c.foe) {
@@ -156,7 +161,8 @@ export function cast(
     const outfit = rolls.fork('outfit');
     const gear = foeOutfit(kind, people, outfit, SEED, assets.catalog, names, shape);
     const equipment = setDrawn(gear, c.drawn ?? false);
-    return { appearance, equipment, shape: c.foe.shaped ? (c.shape ?? shape) : null };
+    const kilt = foeKilt(kind, shape);
+    return { appearance, equipment, shape: c.foe.shaped ? (c.shape ?? shape) : null, kilt };
   }
   const drawn = randomAppearance(rng(SEED, `figure/${key}`), people, {
     ...assets.available,

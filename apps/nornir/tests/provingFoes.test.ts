@@ -24,6 +24,7 @@ import { SWIRL } from '../src/app/proving/shapeSwirl';
 import { Combat, shapeMark } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
 import { foeKind, FOES } from '../src/game/foes';
+import { DYE_MATERIALS } from '../src/game/items';
 import type { Foe } from '../src/game/foes';
 import {
   PROVING_DOZEN,
@@ -706,6 +707,31 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       // Clearing the foes leaves the shared surface to the page.
       p.foes.clear();
       expect(p.surface.made).not.toBeNull();
+    }, 60_000);
+
+    it('draws a troll’s ulvhedin in a gray or a black kilt, and its bärsärk in the brown one', async () => {
+      const p = page(assets);
+      const plan = vi.spyOn(assets.wardrobe, 'plan');
+      const kilts = async (kind: 'barsark' | 'ulvhedin') => {
+        plan.mockClear();
+        p.foes.put({ kind, people: 'troll', count: 1 });
+        await dressed(p);
+        const own = plan.mock.results
+          .map((r) => r.value as ReturnType<typeof assets.wardrobe.plan>)
+          .flatMap(({ mesh, dyes }) =>
+            dyes.filter((_, i) => mesh.pieces[i].mesh.startsWith('troll.kilt')),
+          )
+          .map((d) => d.channels[0].color);
+        const f = p.foes.rules.all[p.foes.rules.all.length - 1];
+        return { own: [...new Set(own)], fur: f.hamn!.fur };
+      };
+      const wolf = await kilts('ulvhedin');
+      const hide = wolf.fur === 'gray' ? 'leather.grey' : 'leather.black';
+      expect(wolf.own).toEqual([DYE_MATERIALS[hide].color]);
+      const { partColors } = assets.manifest.textures.find((t) => t.id === 'troll')!;
+      expect((await kilts('barsark')).own).toEqual([partColors!.kilt.primary]);
+      plan.mockRestore();
+      p.foes.clear();
     }, 60_000);
 
     it('lays the dormant draug down, and stands it up at its rise', async () => {

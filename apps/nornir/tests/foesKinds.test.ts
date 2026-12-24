@@ -19,6 +19,7 @@ import {
   FOE_OVERLAYS,
   foeAppearance,
   foeGear,
+  foeKilt,
   foeKind,
   foeOutfit,
   FOES,
@@ -28,7 +29,7 @@ import {
   isFoeKind,
   kindLabel,
 } from '../src/game/foes';
-import type { FoeNumbers, FoeVariant } from '../src/game/foes';
+import type { FoeKindId, FoeNumbers, FoeVariant } from '../src/game/foes';
 import {
   DYE_MATERIALS,
   itemProblems,
@@ -708,6 +709,14 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       for (const fur of furs.keys()) expect(coats).toContain(fur);
     },
   );
+
+  it('dyes a troll’s own kilt after the wolf’s coat, and leaves a bärsärk’s and a rövare’s', () => {
+    const of = (kind: FoeKindId, id: string, fur: string) => foeKilt(foeKind(kind), { id, fur });
+    expect(of('ulvhedin', 'wolf', 'gray')).toBe('leather.grey');
+    expect(of('ulvhedin', 'wolf', 'black')).toBe('leather.black');
+    for (const { id } of shapeById('bear')!.furs) expect(of('barsark', 'bear', id)).toBeNull();
+    expect(foeKilt(foeKind('rovare'), null)).toBeNull();
+  });
 
   it('arms the troll with a maul and dresses it, poor and rough, in what was cut its size', () => {
     const troll = peopleById('troll')!;

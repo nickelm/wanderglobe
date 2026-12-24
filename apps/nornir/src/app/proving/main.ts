@@ -66,7 +66,8 @@
  * `ulvhedin.troll`, of a drawn one without;
  * `?foes=dozen` for the mixed dozen) and
  * `?night=1` starts after sunset; `?shape=bear` or `?shape=wolf.black` draws the character in a
- * shape (P-056), in a coat after a dot, to look at: it moves and fights as before;
+ * shape (P-056), in a coat after a dot, to look at: it moves and fights as before, so its hits
+ * have neither the bear's claws nor the wolf's mark;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
  * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
  * would undo);

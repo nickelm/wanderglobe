@@ -2,8 +2,8 @@
  * The ulvhedin (WP-2.169, P-056): the bärsärk's overlay with the wolf's shape and gift. That its
  * swing comes 1.5 times as often as the rage alone would have it, and each blow is as heavy and as
  * long in coming as before; that it does what a bärsärk does in a rage; that it is about as hard a
- * fight, of any people; that its blows can still be left; and that the bärsärk's own fights are
- * what they were before the gifts were split.
+ * fight, of any people; whose blows can still be left, and by whom; and that the bärsärk's own
+ * fights are what they were before the gifts were split.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -145,12 +145,15 @@ describe('ulvhedin: the rage', () => {
 
 describe('ulvhedin and bärsärk: as hard as each other', () => {
   const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-  const fights = (kind: Kind, people: string, opts: { dodge?: number }) => {
-    const rs = Array.from({ length: 40 }, (_, k) =>
-      scriptedFight(kind, { people }, 1983, k + 1, { pursue: true, ...opts }),
+  /** Forty fights with each seed; what is `won` is of forty as well. */
+  const fights = (kind: Kind, people: string, opts: { dodge?: number }, seeds = [1983]) => {
+    const rs = seeds.flatMap((seed) =>
+      Array.from({ length: 40 }, (_, k) =>
+        scriptedFight(kind, { people }, seed, k + 1, { pursue: true, ...opts }),
+      ),
     );
     return {
-      won: rs.filter((r) => r.won).length,
+      won: rs.filter((r) => r.won).length / seeds.length,
       time: +mean(rs.map((r) => r.time)).toFixed(1),
       left: Math.round(mean(rs.map((r) => r.health))),
       blows: +mean(rs.map((r) => r.blows)).toFixed(1),
@@ -158,11 +161,13 @@ describe('ulvhedin and bärsärk: as hard as each other', () => {
     };
   };
 
-  it('costs one who stands and strikes about the same, and one who steps back nothing', () => {
+  it('costs one who stands and strikes about the same, and one who steps back at once nothing', () => {
     const table: Record<string, ReturnType<typeof fights>> = {};
     for (const people of PEOPLES) {
       const [bear, wolf] = (['barsark', 'ulvhedin'] as const).map((kind) => {
-        const stands = (table[`${kind} ${people}, stands`] = fights(kind, people, {}));
+        // A troll is beaten about as often as not, so one seed's forty tell little of how often.
+        const seeds = people === 'troll' ? [1983, 7, 4242, 11, 99] : [1983];
+        const stands = (table[`${kind} ${people}, stands`] = fights(kind, people, {}, seeds));
         const steps = (table[`${kind} ${people}, steps back`] = fights(kind, people, {
           dodge: 0.4,
         }));
@@ -177,6 +182,34 @@ describe('ulvhedin and bärsärk: as hard as each other', () => {
     }
     console.table(table);
   }, 120_000);
+
+  it('lands on one who takes 0.25 s to step back as a bärsärk of its people does', () => {
+    // How long before it lands a blow shows is the people's: a dvärg's and a troll's can be left.
+    const landed = (kind: Kind, people: string) => {
+      const a = foesArena(testLayout(), { seed: 1983, attempt: 1 });
+      a.place(0, 0, 0);
+      const [f] = a.spawn(kind, 0, 12, { people, count: 1 }).foes;
+      const script = fightBack(a, { dodge: 0.4, react: 0.25, pursue: true });
+      const each = () => {
+        a.player.health = a.player.spec.health;
+        f.fighter.health = f.fighter.spec.health;
+        script();
+      };
+      a.runUntil(20, () => f.mood === 'rage', each);
+      const begun = a.events.length;
+      a.runUntil(40, () => f.mood === 'spent', each);
+      const of = (type: 'windup' | 'hit') =>
+        a.events.slice(begun).filter((e) => e.type === type && e.id === f.id).length;
+      expect(of('windup')).toBeGreaterThan(9);
+      return of('hit') / of('windup');
+    };
+    for (const people of PEOPLES)
+      for (const kind of ['barsark', 'ulvhedin'] as const) {
+        const share = landed(kind, people);
+        if (people === 'dvarg' || people === 'troll') expect(share, `${kind} ${people}`).toBe(0);
+        else expect(share, `${kind} ${people}`).toBeGreaterThan(0.9);
+      }
+  }, 60_000);
 });
 
 describe('the bärsärk, beside it', () => {

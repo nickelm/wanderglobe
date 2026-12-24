@@ -166,7 +166,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'rage',
-        text: 'Its blows come twice as fast then, and no heavier: each can still be stepped out of.',
+        text: 'Its blows come twice as fast then, no heavier, and each shows as long before it lands.',
       },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],
