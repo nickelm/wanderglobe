@@ -41,7 +41,7 @@ import type { SegmentPool } from './pool';
 import { channelForm, formWidth, typeOfForm } from './reaches';
 import type { SegmentBins } from './segmentBins';
 import { segmentDistance, tileCap } from './segmentBins';
-import { ChannelType, EX_FLAGS } from './types';
+import { channelTypeOf, ChannelType, EX, EX_FLAGS, EXTRA_FIELDS } from './types';
 import { valleyOf } from './valley';
 import type { Valley } from './valley';
 
@@ -67,9 +67,15 @@ export const STREAM_TUNING = {
   points: 64,
   /** The farthest a stream's valley reaches past its channel (m). */
   reach: 640,
+  /** How far from a river its valley still tells where a stream runs (m). */
+  valley: 1400,
   /** How far a stream looks for the river it joins (cells), and what a meter of climb costs (m of way). */
   join: 4,
   climbCost: 40,
+  /** Banks this near (m) run together. */
+  touch: 5,
+  /** The depth of a lake or the sea (m) past which a stream has no channel in it. */
+  drowned: 1,
   /** The least fall of a stream (m/m). */
   fall: 1e-5,
 };
@@ -78,9 +84,15 @@ export interface StreamStats {
   links: number;
   segments: number;
   ms: number;
-  /** Links that end where they met a river before their receiver. */
+  /** Links that end where they met a river or a greater stream before their receiver. */
   cutShort: number;
 }
+
+const NEAR8 = new Int32Array(8);
+
+/** How far (m) past its floor a valley changes the ground: up its side the ground as it was comes back. */
+const valleyReach = (canyon: number, trough: number): number =>
+  430 + 1270 * Math.max(trough, 0.6 * canyon);
 
 export class StreamNetwork {
   readonly stats: StreamStats = { links: 0, segments: 0, ms: 0, cutShort: 0 };
@@ -163,15 +175,18 @@ export class StreamNetwork {
       if (r < 0 || receiver[r]! < 0 || height[r]! <= 0 || this.onRiver(r)) continue;
       if (Number.isNaN(this.stillLevel(r))) this.holds[r] = 1;
     }
-    // Levels: each node under its ground by its banks and its valley, never above a donor's.
+    // Levels: each node under its ground by its banks and its valley, never above a donor's. Near
+    // a river the ground is its valley's.
     const node = new Vec3d();
     const L = this.level;
     L.fill(Infinity);
+    const beside = this.besideRivers();
     for (let i = 0; i < order.length; i++) {
       const c = order[i]!;
       if (!this.holds[c]) continue;
       this.nodeOf(c, node);
-      const g = Math.max(0, this.ground(node));
+      let g = Math.max(0, this.ground(node));
+      if (beside[c]) g = this.inValleys(node, g, this.rivers.nearPoint(node, t.valley));
       const own = g - this.cutAt(c);
       L[c] = Math.max(0, Math.min(L[c]!, own));
       const r = receiver[c]!;
@@ -198,6 +213,88 @@ export class StreamNetwork {
     const { height, drainage } = this.input;
     if (drainage.lakeDepth[c]! > 0) return height[c]! + drainage.lakeDepth[c]!;
     return drainage.basinCell?.[c] === BasinCell.Playa ? drainage.basinLevel![c]! : NaN;
+  }
+
+  /** The cells within two of a river's. */
+  private besideRivers(): Uint8Array {
+    const out = new Uint8Array(this.holds.length);
+    const nb = new Int32Array(8);
+    for (const c of this.riverLine.keys()) {
+      out[c] = 1;
+      neighbors8(this.n, c, nb);
+      for (const a of [...nb]) {
+        if (a < 0 || out[a] === 2) continue;
+        out[a] = 2;
+        neighbors8(this.n, a, nb);
+        for (const b of nb) if (b >= 0) out[b] ||= 1;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The ground (m) at `p`, `g` before any water, once the reaches `ids` have cut their valleys: the
+   * lowest of their sides there, as the tile kernel carves them (`tileWaterWgsl.ts`).
+   */
+  private inValleys(p: Readonly<Vec3d>, g: number, ids: readonly number[]): number {
+    const d = this.pool.all.data;
+    const e = this.pool.extra;
+    const R = this.radius;
+    let least = g;
+    for (const s of ids) {
+      const o = s * RIVER_SEGMENT_FIELDS;
+      const x = s * EXTRA_FIELDS;
+      if (d[o + 9]! >= least) continue;
+      const type = e[x + EX.type]!;
+      if ((type & EX_FLAGS.drowned) !== 0 || channelTypeOf(type) === ChannelType.Oxbow) continue;
+      const bx = d[o + 3]! - d[o]!;
+      const by = d[o + 4]! - d[o + 1]!;
+      const bz = d[o + 5]! - d[o + 2]!;
+      const px = p.x - d[o]!;
+      const py = p.y - d[o + 1]!;
+      const pz = p.z - d[o + 2]!;
+      const bb = Math.max(1e-30, bx * bx + by * by + bz * bz);
+      const along = (px * bx + py * by + pz * bz) / bb;
+      const t = Math.min(1, Math.max(0, along));
+      const ox = px - t * bx;
+      const oy = py - t * by;
+      const oz = pz - t * bz;
+      const off = Math.sqrt(ox * ox + oy * oy + oz * oz) * R;
+      const canyon = e[x + EX.canyon]!;
+      const trough = e[x + EX.trough]!;
+      const reach = valleyReach(canyon, trough);
+      const left =
+        p.x * (by * pz - bz * py) + p.y * (bz * px - bx * pz) + p.z * (bx * py - by * px) > 0;
+      const floor = left ? e[x + EX.floorA]! : e[x + EX.rightFloorA]!;
+      const past = Math.max(0, off - 0.5 * d[o + 6]! - floor);
+      if (past >= reach) continue;
+      const foot0 = (type & EX_FLAGS.stream) !== 0 ? 60 : 34;
+      const foot = (foot0 + (9 - foot0) * canyon) * (1 - trough) + 320 * trough;
+      const bank = 0.5 * (e[x + EX.leftA]! + e[x + EX.rightA]!);
+      const fall = d[o + 8]! - d[o + 9]!;
+      const side =
+        d[o + 8]! -
+        // Before its upper end the reach runs on as it falls.
+        (along < 0 ? Math.min(fall, 8 * Math.sqrt(bb) * R) * along : fall * t) +
+        bank +
+        (e[x + EX.wallA]! * past * past) / (past + foot);
+      if (side < g) least = Math.min(least, side + smoothstep(0, reach, past) * (g - side));
+    }
+    return least;
+  }
+
+  /** The reaches among `ids` whose valleys come within `margin` m of `p`. */
+  private reaching(p: Readonly<Vec3d>, margin: number, ids: readonly number[]): number[] {
+    const d = this.pool.all.data;
+    const e = this.pool.extra;
+    return ids.filter((s) => {
+      const x = s * EXTRA_FIELDS;
+      const most =
+        valleyReach(e[x + EX.canyon]!, e[x + EX.trough]!) +
+        0.5 * d[s * RIVER_SEGMENT_FIELDS + 6]! +
+        Math.max(e[x + EX.floorA]!, e[x + EX.rightFloorA]!);
+      return segmentDistance(d, s, p, this.radius) < margin + most;
+    });
   }
 
   /** Whether a river runs through cell `c`. */
@@ -519,19 +616,7 @@ export class StreamNetwork {
       if (best <= reach * this.cell) break;
     }
     if (at < 0) return null;
-    const o = at * RIVER_SEGMENT_FIELDS;
-    const bx = d[o + 3]! - d[o]!;
-    const by = d[o + 4]! - d[o + 1]!;
-    const bz = d[o + 5]! - d[o + 2]!;
-    const bb = bx * bx + by * by + bz * bz;
-    const t = Math.min(
-      1,
-      Math.max(0, ((a.x - d[o]!) * bx + (a.y - d[o + 1]!) * by + (a.z - d[o + 2]!) * bz) / bb),
-    );
-    const found: RiverPoint = {
-      p: new Vec3d(d[o]! + t * bx, d[o + 1]! + t * by, d[o + 2]! + t * bz).normalize(),
-      level: d[o + 10]! + (d[o + 11]! - d[o + 10]!) * t,
-    };
+    const found = this.abreast(at, a);
     this.joins.set(c, found);
     return found;
   }
@@ -540,9 +625,11 @@ export class StreamNetwork {
   link(c: number): [number, number] {
     const known = this.built.get(c);
     if (known) return known;
+    // The greater streams that end where this one does: it runs into the one it meets first.
+    const beside = this.greater(c).map((q) => this.link(q));
     const t0 = performance.now();
     const from = this.pool.all.count;
-    this.build(c);
+    this.build(c, beside);
     const range: [number, number] = [from, this.pool.all.count];
     this.built.set(c, range);
     this.stats.links++;
@@ -551,7 +638,23 @@ export class StreamNetwork {
     return range;
   }
 
-  private build(c: number): void {
+  /** The streams with the same receiver as `c` that carry more water, or as much by a lower cell. */
+  private greater(c: number): number[] {
+    const r = this.receiver[c]!;
+    if (r < 0) return [];
+    neighbors8(this.n, r, NEAR8);
+    const q = this.flow[c]!;
+    return [...NEAR8].filter(
+      (b) =>
+        b >= 0 &&
+        b !== c &&
+        this.holds[b] === 1 &&
+        this.receiver[b] === r &&
+        (this.flow[b]! > q || (this.flow[b] === q && b < c)),
+    );
+  }
+
+  private build(c: number, beside: readonly [number, number][]): void {
     const { height } = this.input;
     const { receiver, flow: discharge } = this;
     const { arid, gravel, slope: fall, sediment } = this.fields;
@@ -615,6 +718,15 @@ export class StreamNetwork {
     const type = wash ? ChannelType.Wash : typeOfForm(form);
     const silt = Math.min(3000, sediment[c]! / (31.5 * Math.max(discharge[c]!, 0.02)));
     const near = this.rivers.nearPoint(a, len + 300);
+    const cutBy =
+      near.length > 0 ? this.reaching(a, 1.2 * len, this.rivers.nearPoint(a, len + t.valley)) : [];
+    for (const [from, to] of beside)
+      for (let q = from; q < to; q++) {
+        near.push(q);
+        cutBy.push(q);
+      }
+    // What the link ends in, if that is a lake, a playa or the sea.
+    const rest = !this.holds[r] && height[r]! <= 0 ? 0 : still;
     let was: Vec3d | null = null;
     const curve = (s: number, out: Vec3d): Vec3d => {
       const s2 = s * s;
@@ -663,15 +775,19 @@ export class StreamNetwork {
       const bank = Math.max(0.2, bankHeight(q) * (wash ? 0.8 : 1));
       // The water keeps under the ground it crosses, falls all the way, and ends on its receiver.
       const cut = fan ? 0 : valley.incision + (cutTo - valley.incision) * s;
-      const g = Math.max(0, this.ground(p)) - bank - cut;
+      let land = this.ground(p);
+      const under = land < rest - t.drowned;
+      if (cutBy.length > 0) land = this.inValleys(p, land, cutBy);
+      const g = Math.max(0, land) - bank - cut;
       const chordLevel = first + (endLevel - first) * s;
       let w = Math.min(level, Math.max(endLevel, Math.min(g, chordLevel + 0.5 * cut)));
       if (fan) w = Math.min(level, first + (endLevel - first) * fanFall(s));
       if (i === 0) w = first;
       if (i === n) w = Math.min(level, endLevel);
-      // A river crossed on the way is where the stream ends.
+      // A river or a greater stream met on the way is where the stream ends.
       let hit: RiverPoint | null = null;
-      if (was && near.length > 0) hit = this.crossing(was, p, near);
+      if (was && near.length > 0 && (i < n || !this.holds[r]))
+        hit = this.crossing(was, p, near) ?? this.touching(p, 0.5 * width, first, near);
       if (hit) {
         p.copy(hit.p);
         w = Math.min(level, hit.level);
@@ -700,7 +816,8 @@ export class StreamNetwork {
       L[o + LP.bar] = 0.25 + 0.2 * bank;
       L[o + LP.station] = x;
       L[o + LP.silt] = silt;
-      L[o + LP.type] = type;
+      // Past the shore of what it ends in, no channel is cut and no bank stands in the water.
+      L[o + LP.type] = under ? type | EX_FLAGS.drowned : type;
       L[o + LP.qbf] = q;
       m++;
       if (hit) {
@@ -782,6 +899,47 @@ export class StreamNetwork {
       };
     }
     return out;
+  }
+
+  /** Where a stream's banks at `p`, `half` m to a side, touch a water no higher than `level`. */
+  private touching(
+    p: Readonly<Vec3d>,
+    half: number,
+    level: number,
+    ids: readonly number[],
+  ): RiverPoint | null {
+    const d = this.pool.all.data;
+    const e = this.pool.extra;
+    let best = STREAM_TUNING.touch;
+    let at = -1;
+    for (const s of ids) {
+      const o = s * RIVER_SEGMENT_FIELDS;
+      if (d[o + 10]! > level || channelTypeOf(e[s * EXTRA_FIELDS + EX.type]!) === ChannelType.Oxbow)
+        continue;
+      const x = segmentDistance(d, s, p, this.radius) - half - 0.5 * d[o + 6]!;
+      if (x >= best) continue;
+      best = x;
+      at = s;
+    }
+    return at < 0 ? null : this.abreast(at, p);
+  }
+
+  /** The point of segment `s` nearest to `p`. */
+  private abreast(s: number, p: Readonly<Vec3d>): RiverPoint {
+    const d = this.pool.all.data;
+    const o = s * RIVER_SEGMENT_FIELDS;
+    const bx = d[o + 3]! - d[o]!;
+    const by = d[o + 4]! - d[o + 1]!;
+    const bz = d[o + 5]! - d[o + 2]!;
+    const bb = Math.max(1e-30, bx * bx + by * by + bz * bz);
+    const t = Math.min(
+      1,
+      Math.max(0, ((p.x - d[o]!) * bx + (p.y - d[o + 1]!) * by + (p.z - d[o + 2]!) * bz) / bb),
+    );
+    return {
+      p: new Vec3d(d[o]! + t * bx, d[o + 1]! + t * by, d[o + 2]! + t * bz).normalize(),
+      level: d[o + 10]! + (d[o + 11]! - d[o + 10]!) * t,
+    };
   }
 
   /** The stream cells whose links may come within `margin` m of tile `k`. */

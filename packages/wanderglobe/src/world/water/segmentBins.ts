@@ -59,7 +59,10 @@ export function segmentDistance(
   const pz = c.z - az;
   const bb = bx * bx + by * by + bz * bz;
   const t = bb > 0 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / bb)) : 0;
-  return Math.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
+  const x = px - t * bx;
+  const y = py - t * by;
+  const z = pz - t * bz;
+  return Math.sqrt(x * x + y * y + z * z) * radius;
 }
 
 export class SegmentBins {

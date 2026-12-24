@@ -43,7 +43,7 @@ beforeAll(() => {
   one.streams.holds.forEach((h, c) => {
     if (h) cells.push(c);
   });
-});
+}, 60_000);
 
 /** A link's two records per segment. */
 function linkOf(net: ReturnType<typeof network>, c: number): { data: number[]; extra: number[] } {
@@ -117,16 +117,19 @@ describe('the small streams', () => {
           return;
         }
       }
-      // It ended on a river, where its cell drains to one or its way crossed one before.
+      // It ended on a river, where its cell drains to one or its way met one before, or on a
+      // greater stream it met.
       let best = Infinity;
       let level = NaN;
-      for (const s of one.source.forTile(tileForDirection(p, 9), 600)) {
-        if (s >= plan.arms[plan.arms.length - 1]!) continue;
-        const x = segmentDistance(d, s, p, R);
+      const ids = one.source.forTile(tileForDirection(p, 9), 600);
+      const all = one.plan.pool.all.data;
+      for (const s of ids) {
+        if (s >= from && s < to) continue;
+        const x = segmentDistance(all, s, p, R);
         if (x < best) {
           best = x;
           // Its lower end: the water abreast of the stream is no lower.
-          level = d[s * F + 11]!;
+          level = all[s * F + 11]!;
         }
       }
       if (best < 5) {

@@ -703,6 +703,11 @@
   type WalkerBody
   WalkerFigure
   referenceSpec
+@nickelm/wanderglobe/testing/channels
+  SAMPLE_RADIUS
+  SAMPLE_RIVERS
+  sampleChannels
+  samplePoint
 @nickelm/wanderglobe/testing/legacyEdits
   CORRIDOR_INDEX_LEVEL
   CORRIDOR_MAX_SEGMENT
@@ -763,6 +768,15 @@
   tapeGround
   tunnelFromJson
   tunnelToJson
+@nickelm/wanderglobe/testing/waterInput
+  WATER_TEST
+  waterInput
+@nickelm/wanderglobe/testing/waterLine
+  LINE_RADIUS
+  type LineCase
+  column
+  highestRise
+  waterLine
 @nickelm/wanderglobe/testing/weatherWorld
   RADIUS
   syntheticConfig
