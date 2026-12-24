@@ -42,6 +42,11 @@ export interface ProvingPlace {
   feet: number;
   /** The packs at the den, by size (D-712: the wolves themselves are not saved). */
   packs: number[];
+  /**
+   * Which of `packs` a jättevarg leads (WP-2.161), by place in it; a slot from before this was
+   * written holds none and reads as false, so the version stays as it was.
+   */
+  led: boolean[];
 }
 
 /** A save on the proving ground. */
@@ -81,6 +86,13 @@ export function readProvingSave(raw: unknown): SaveRead<ProvingSave> {
   if (!finite(p.x) || !finite(p.y) || !finite(p.heading))
     return { ok: false, reason: 'The save has no place this build can read.' };
   if (!r.game.attempt) return { ok: false, reason: 'The save names no attempt.' };
+  const [packs, led]: [number[], boolean[]] = [[], []];
+  if (Array.isArray(p.packs))
+    (p.packs as unknown[]).forEach((n, i) => {
+      if (!finite(n) || n < 2 || n > 4) return;
+      packs.push(n);
+      led.push(Array.isArray(p.led) && p.led[i] === true);
+    });
   const place: ProvingPlace = {
     v: PROVING_PLACE_VERSION,
     layout: typeof p.layout === 'string' ? p.layout : '',
@@ -88,9 +100,8 @@ export function readProvingSave(raw: unknown): SaveRead<ProvingSave> {
     y: p.y,
     heading: p.heading,
     feet: finite(p.feet) ? p.feet : 0,
-    packs: Array.isArray(p.packs)
-      ? p.packs.filter((n): n is number => finite(n) && n >= 2 && n <= 4)
-      : [],
+    packs,
+    led,
   };
   return { ok: true, save: { ...r, proving: place } as ProvingSave, notes: m.notes };
 }

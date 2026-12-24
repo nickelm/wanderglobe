@@ -46,7 +46,9 @@ export interface ProvingSnapshot {
   feet: number;
   health: number;
   vigor: number;
+  /** The packs' sizes, and which of them a jättevarg leads. */
   packs: number[];
+  led: boolean[];
   /** The player's character as drawn; absent, the slot holds none. */
   character?: CharacterRecord;
 }
@@ -209,6 +211,7 @@ export class ProvingSession {
       heading: s.heading,
       feet: s.feet,
       packs: [...s.packs],
+      led: [...s.led],
     };
     const wall = this.host.wall();
     return {

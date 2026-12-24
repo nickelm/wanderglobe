@@ -36,8 +36,8 @@
  * read the attempt's one slot; a save in a fight is refused with the reason where the fight's
  * refusals show; the game saves itself every 60 s of play, at the end of a fight survived and at
  * the fall, which closes the attempt; a load (or the page reopened, which resumes the newest open
- * attempt) puts back the place, heading, health, vigor and the pack at the den, and the wolves
- * take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt. The slot
+ * attempt) puts back the place, heading, health, vigor and the pack at the den, its jättevarg
+ * too, and the wolves take no aggro for 60 s. R, Reset and the rise after a fall begin the next attempt. The slot
  * holds the character too: the people, looks and gear it was saved with come back, unless the
  * creator has kept another since; the page never writes its character to what the creator keeps.
  *
@@ -357,6 +357,7 @@ async function start(): Promise<void> {
           health: me.health,
           vigor: me.vigor,
           packs: wolves.rules.packs.map((k) => k.size),
+          led: wolves.rules.packs.map((k) => k.leader !== null),
           // What is drawn, made in the creator or not.
           character: recordOf(currentCharacter()),
         };
@@ -389,7 +390,7 @@ async function start(): Promise<void> {
         }
         // The wolves are not saved (D-712): the pack rests at the den again, quiet a while.
         wolves.clear();
-        for (const n of p.packs.slice(0, 1)) wolves.spawn(n);
+        if (p.packs.length > 0) wolves.spawn(p.packs[0], { leader: p.led[0] });
         wolves.rules.quiet(SAVE_RULES.quiet);
       },
       wall: () => Date.now() / 1000,

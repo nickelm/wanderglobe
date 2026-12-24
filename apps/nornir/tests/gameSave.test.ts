@@ -79,6 +79,7 @@ function session(a: Arena, factory = new IDBFactory()) {
         health: a.player.health,
         vigor: a.player.vigor,
         packs: a.wolves.packs.map((k) => k.size),
+        led: a.wolves.packs.map((k) => k.leader !== null),
         ...(look.character ? { character: recordOf(look.character) } : {}),
       };
     },
@@ -96,7 +97,7 @@ function session(a: Arena, factory = new IDBFactory()) {
         a.player.vigor = save.game.vitals.vigor;
       }
       a.wolves.clear();
-      for (const n of p.packs) a.spawn(DEN.x, DEN.y, n);
+      p.packs.forEach((n, i) => a.spawn(DEN.x, DEN.y, n, { leader: p.led[i] }));
       a.wolves.quiet(SAVE_RULES.quiet);
     },
     wall: () => clock.t,
@@ -560,6 +561,33 @@ describe('the quiet after a load', () => {
     expect(b.wolves.quietLeft).toBe(SAVE_RULES.quiet);
     b.run(30, again.each());
     expect(b.wolfEvents.filter((e) => e.type === 'howl')).toEqual([]);
+  });
+
+  it('puts back a pack’s jättevarg, and reads a slot from before it was saved as one without', async () => {
+    const a = arena(testLayout());
+    a.place(-8, 30, 90);
+    a.spawn(DEN.x, DEN.y, 3, { leader: true });
+    a.wolves.quiet(1);
+    const { s, saves } = session(a);
+    await s.open(true);
+    expect((await s.save()).ok).toBe(true);
+    a.wolves.clear();
+    expect((await s.load()).ok).toBe(true);
+    expect(a.wolves.packs.map((p) => p.size)).toEqual([3]);
+    expect(a.wolves.all.map((w) => w.leader)).toEqual([false, false, false, true]);
+    const read = await saves.slot(1);
+    if (!read?.ok) throw new Error('the slot cannot be read');
+    const place = (over: object) => {
+      const r = readProvingSave({ ...read.save, proving: { ...read.save.proving, ...over } });
+      if (!r.ok) throw new Error(r.reason);
+      return [r.save.proving.packs, r.save.proving.led];
+    };
+    expect(place({ led: undefined })).toEqual([[3], [false]]);
+    // A size it cannot read is left out with its leader.
+    expect(place({ packs: [9, 2, 4], led: [true, true] })).toEqual([
+      [2, 4],
+      [true, false],
+    ]);
   });
 });
 
