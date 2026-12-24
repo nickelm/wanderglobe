@@ -25,6 +25,13 @@ export const REFINE = {
   end: 40,
   /** A turn this small (m off the straight line) is left out of the line. */
   slack: 0.5,
+  /**
+   * Moves steeper than this share of the climb limit are read again every `probe` m, as a body
+   * reads the rise ahead of it; none of these may take more than `spare` of the limit.
+   */
+  look: 0.5,
+  probe: 0.6,
+  spare: 0.95,
 } as const;
 
 /** A way as it is walked: unit directions and heights, with what it takes. */
@@ -188,6 +195,22 @@ function stretch(
             ? 4
             : 1);
   };
+  /** Whether a steep move climbs no steeper on its way: a body reads the rise just ahead of it. */
+  const steady = (ix: number, iy: number, mx: number, my: number, z: number, run: number) => {
+    const n = Math.round(run / REFINE.probe);
+    const rise = (REFINE.spare * limits.climb * run) / n;
+    let last = z;
+    for (let i = 1; i <= n; i++) {
+      const h =
+        i === n
+          ? height[nodeAt(ix + mx, iy + my)]!
+          : (field.frame.toSphere(planeX(ix + (mx * i) / n), planeY(iy + (my * i) / n), p),
+            ground.height(d.set(p[0], p[1], p[2])) ?? Infinity);
+      if (h - last > rise) return false;
+      last = h;
+    }
+    return true;
+  };
   /** The open node nearest a place, within `REFINE.end`. */
   const nearest = (q: readonly [number, number]): number => {
     const ix = Math.floor(q[0] / fine) - f.ox * F;
@@ -287,6 +310,7 @@ function stretch(
       const t = (run * gradeTime(grade, least) * 0.5 * (slow[n]! + slow[q]!)) / gait.speed;
       const ng = g[n]! + t;
       if (ng >= g[q]!) continue;
+      if (grade > REFINE.look * limits.climb && !steady(ix, iy, mx, my, z, run)) continue;
       g[q] = ng;
       back[q] = n;
       open.push(ng + (b >= 0 ? left(ix + mx, iy + my) : 0), q);

@@ -40,6 +40,22 @@ export const newWalkSample = (): WalkSample => ({ height: NaN, slope: NaN, depth
 
 const side = new Vec3d();
 
+/** Rise over run of the full gradient over the footprint at `d`; NaN where it is not known. */
+export function slopeAround(
+  ground: Pick<WalkGround, 'height'>,
+  d: Readonly<Vec3d>,
+  radius: number,
+  footprint: number,
+): number {
+  const { east, north } = localFrame(d);
+  const k = footprint / radius;
+  const at = (axis: Readonly<Vec3d>, s: number): number =>
+    ground.height(side.copy(d).addScaled(axis, s).normalize()) ?? NaN;
+  const gx = at(east, k) - at(east, -k);
+  const gy = at(north, k) - at(north, -k);
+  return Math.hypot(gx, gy) / (2 * footprint);
+}
+
 /** Reads the ground at `d` into `out`. */
 export function sampleWalk(
   ground: WalkGround,
@@ -55,13 +71,7 @@ export function sampleWalk(
   if (h === null) return out;
   const w = ground.waterLevel?.(d) ?? null;
   if (w !== null && w > h) out.depth = w - h;
-  const { east, north } = localFrame(d);
-  const k = footprint / radius;
-  const at = (axis: Readonly<Vec3d>, s: number): number =>
-    ground.height(side.copy(d).addScaled(axis, s).normalize()) ?? NaN;
-  const gx = at(east, k) - at(east, -k);
-  const gy = at(north, k) - at(north, -k);
-  out.slope = Math.hypot(gx, gy) / (2 * footprint);
+  out.slope = slopeAround(ground, d, radius, footprint);
   return out;
 }
 
