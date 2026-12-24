@@ -331,8 +331,8 @@ const CROSSED: DualStance = {
   hipsTurn: [-8, 4, 0],
   chest: [-2, 10, 0],
   head: [0, 8, 0],
-  r: { grip: [-0.16, 1.05, 0.36], haft: [0.52, 0.84, 0.08], elbow: [-1, -0.7, 0] },
-  l: { grip: [0.17, 1.05, 0.48], haft: [-0.52, 0.8, 0.3], elbow: [1, -0.7, 0] },
+  r: { grip: [-0.16, 1.05, 0.36], haft: [0.52, 0.84, 0.05], elbow: [-1, -0.7, 0] },
+  l: { grip: [0.17, 1.05, 0.52], haft: [-0.52, 0.8, 0.32], elbow: [1, -0.7, 0] },
 };
 
 /** What a body fights with two weapons by. A blow's `impact` is when its first weapon lands (s). */
@@ -497,7 +497,7 @@ export function dualRecipes(base: DenseClip, down: HandsDown, sway: Tracks): Rec
       seconds: 1,
       base,
       release: 0.31,
-      second: 0.4,
+      second: 0.55,
       easeIn: 0.2,
       tracks: {
         hips: [at(0, 0, 0, 0), at(0.32, 0, -0.06, 0), at(1, DUAL.hips)],
@@ -535,28 +535,31 @@ export function dualRecipes(base: DenseClip, down: HandsDown, sway: Tracks): Rec
         fistR: [at(0, 1), at(0.14, 0.35), at(0.28, 1)],
         gripL: [
           at(0, down.l.at),
-          at(0.12, 0.3, 0.86, 0.16),
-          at(0.34, -0.18, 0.95, 0.14),
-          at(0.4, -0.18, 0.95, 0.14),
-          at(0.54, -0.1, 1.08, 0.42),
-          at(0.68, 0.2, 1.2, 0.5),
+          // It waits beside the hip until the right blade is out from under it.
+          at(0.12, 0.32, 0.88, 0.16),
+          at(0.26, 0.38, 0.9, 0.24),
+          at(0.4, 0.34, 0.92, 0.3),
+          at(0.51, -0.18, 0.95, 0.15),
+          at(0.55, -0.18, 0.95, 0.14),
+          at(0.67, -0.1, 1.08, 0.42),
+          at(0.79, 0.2, 1.2, 0.5),
           at(1, DUAL.l.grip),
         ],
         haftL: [
           at(0, down.l.haft),
-          at(0.34, -0.12, -0.55, -0.82),
-          at(0.44, -0.12, -0.5, -0.85),
-          at(0.58, -0.85, 0.1, 0.3),
-          at(0.7, -0.1, 0.8, 0.6),
+          at(0.5, -0.12, -0.55, -0.82),
+          at(0.59, -0.12, -0.5, -0.85),
+          at(0.71, -0.85, 0.1, 0.3),
+          at(0.81, -0.1, 0.8, 0.6),
           at(1, DUAL.l.haft),
         ],
         elbowL: [
           at(0, 0.5, -0.6, -0.6),
-          at(0.32, 0.9, -0.4, 0.4),
-          at(0.62, 1, -0.4, 0),
+          at(0.48, 0.9, -0.4, 0.4),
+          at(0.74, 1, -0.4, 0),
           at(1, DUAL.l.elbow),
         ],
-        fistL: [at(0, 1), at(0.18, 0.35), at(0.37, 1)],
+        fistL: [at(0, 1), at(0.3, 0.35), at(0.52, 1)],
       },
     },
   ];

@@ -27,7 +27,7 @@ const CROSSED: DualStance = {
   head: [0, 6, 0],
   // Low and ahead: where a person's would cross, there hangs its head.
   r: { grip: [-0.45, 1.18, 1.02], haft: [0.74, 0.44, 0.5], elbow: [-1, -0.6, 0] },
-  l: { grip: [0.42, 1.2, 1.24], haft: [-0.7, 0.42, 0.58], elbow: [1, -0.6, 0] },
+  l: { grip: [0.42, 1.2, 1.3], haft: [-0.7, 0.42, 0.62], elbow: [1, -0.6, 0] },
 };
 
 /** Heaved over the right shoulder and let fall across to the left foot. */
@@ -340,8 +340,9 @@ export function trollDualRecipes(idle: DenseClip, down: HandsDown): Recipe[] {
           at(0.4, 0.42, 1.48, 0.5),
           at(0.45, 0.42, 1.48, 0.5),
           at(0.68, 0.5, 1.5, 1.05),
-          at(0.88, -0.2, 1.36, 1.32),
-          at(1.08, -0.98, 1.36, 0.85),
+          at(0.88, -0.24, 1.36, 1.42),
+          at(1.08, -1.04, 1.5, 0.95),
+          at(1.3, -1.0, 1.5, 1.0),
           at(1.9, home.r.grip),
         ],
         haftR: [
@@ -362,8 +363,8 @@ export function trollDualRecipes(idle: DenseClip, down: HandsDown): Recipe[] {
         fistR: [at(0, 1), at(0.18, 0.3), at(0.42, 1)],
         gripL: [
           at(0, down.l.at),
-          at(0.4, 1.0, 1.25, 0.4),
-          at(0.62, 0.95, 1.25, 0.6),
+          at(0.4, 1.12, 1.45, 0.55),
+          at(0.62, 1.05, 1.45, 0.7),
           at(0.8, 0.5, 1.3, 0.95),
           at(0.98, -0.42, 1.44, 0.5),
           at(1.04, -0.42, 1.44, 0.5),

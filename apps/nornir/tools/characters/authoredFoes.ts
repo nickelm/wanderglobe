@@ -47,7 +47,7 @@ export const PERSON_FRENZY: FrenzyShape = {
     chest: [-2, 26, 0],
     head: [0, 24, 0],
     r: { grip: [-0.14, 1.0, 0.36], haft: [0.62, 0.76, 0.1], elbow: [-1, -0.5, 0] },
-    l: { grip: [0.15, 1.0, 0.48], haft: [-0.62, 0.7, 0.35], elbow: [1, -0.5, 0] },
+    l: { grip: [0.15, 1.0, 0.52], haft: [-0.62, 0.7, 0.35], elbow: [1, -0.5, 0] },
   },
   roar: {
     hips: [0, -0.08, 0.06],

@@ -5,7 +5,7 @@
 import type { CharacterAssets } from '../../src/app/character/assets';
 import { bodyProportions, carriageOf } from '../../src/app/character/carriage';
 import { CharacterAnimator, createDrive, GAITS, measureFootSlide } from '../../src/game/animation';
-import type { AnimWeaponClass, AttackVariant, GroundProbe } from '../../src/game/animation';
+import type { AnimSet, AttackVariant, GroundProbe } from '../../src/game/animation';
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { CHARACTER_TUNING, uphillShare } from '../../src/game/character/movement';
 import { BODY_FRAMES, PEOPLES } from '../../src/game/character/peoples';
@@ -214,14 +214,14 @@ export interface BlowSlide {
 const BLOW = 3;
 
 /**
- * Each people's blows with what it holds in both hands, standing on flat ground: a foot that
+ * Each people's blows with what it holds in both hands, one weapon or two, standing on flat ground: a foot that
  * steps in a blow is held by the solver until the clip lifts it, and one that steps too low is
  * dragged after it.
  */
 export function blowSlides(
   assets: CharacterAssets,
   peoples: readonly People[] = PEOPLES,
-  weapons: readonly Exclude<AnimWeaponClass, 'unarmed'>[] = ['twoHanded', 'staff'],
+  sets: readonly Exclude<AnimSet, 'unarmed'>[] = ['twoHanded', 'staff', 'dual'],
 ): BlowSlide[] {
   return peoples.flatMap((people) => {
     const a = defaultAppearance(people, assets.available);
@@ -229,12 +229,13 @@ export function blowSlides(
     const clips = own[people.id] ?? plain;
     const proportions = bodyProportions(rig, a, people, measures);
     const carriage = carriageOf(rig, people) ?? undefined;
-    return weapons.flatMap((weapon) =>
+    return sets.flatMap((weapon) =>
       ([1, 2, 3] as const).map((blow): BlowSlide => {
         const animator = new CharacterAnimator(clips, { proportions, carriage });
         const drive = createDrive();
         drive.stance = 'combat';
-        drive.weaponClass = weapon;
+        drive.weaponClass = weapon === 'dual' ? 'oneHanded' : weapon;
+        if (weapon === 'dual') drive.offHand = 'dual';
         drive.drawn = true;
         for (let t = 0; t < 1; t += DT) animator.update(drive, DT);
         drive.events.push({ type: 'attack', windup: 0.35, variant: blow });
