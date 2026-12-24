@@ -72,6 +72,7 @@ import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { emptyWaterBlock } from '../water/tileWater';
+import { FORESHORE, foreshoreWgsl, tideWords } from '../water/foreshore';
 import type { TileWater } from '../water/tileWater';
 import { poolsWgsl } from '../water/poolsWgsl';
 import { tileWaterWgsl } from '../water/tileWaterWgsl';
@@ -409,6 +410,8 @@ export const TILE_SYNTH_TUNING = {
   beachHeight: 6,
   beachPower: 1.8,
   beachSand: 2.5,
+  /** Share of the flats between the tides (`water/foreshore.ts`), which need a water plan. */
+  foreshore: 1,
   /**
    * Marshes: on ground with aridity below `marshArid` (fading between),
    * global slope below `marshSlope` m/m, up to `marshRise` m above the water table, in
@@ -1042,6 +1045,8 @@ export function sampleSpacing(level: number, radius: number): number {
 export class TileSynthesizer {
   readonly tuning: typeof TILE_SYNTH_TUNING;
   private readonly pipeline: GPUComputePipeline;
+  /** The global cells' words before the tide's bits, until a plan brings them (water/foreshore.ts). */
+  private words: Uint32Array | null = null;
   /** The rivers, and the plan's reaches; whether the kernel was built for a plan and its pools. */
   private index: RiverIndex;
   private water: TileWater | null;
@@ -1181,7 +1186,10 @@ export class TileSynthesizer {
         depth > 0 ? opts.height[c]! + depth : playa ? opts.basinLevel![c]! : NO_LAKE_HALF;
       packed[c * 5 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
     }
+    // Bits 8-15 and 20-23: the tide, once a water plan gives it (water/foreshore.ts).
     this.material = gpu.storageFrom(packed, 'tiles.globalMaterial');
+    if (this.planned && t.foreshore > 0) this.words = packed;
+    this.joinTide();
     this.masks = buildLandformMasks(
       grid,
       opts.biome,
@@ -1196,7 +1204,9 @@ struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u3
   deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32,
   // The water plan's block (water/tileWater.ts) and its pools' (water/pools.ts): their first words
   // in segs.
-  water: u32, pools: u32 };
+  water: u32, pools: u32,
+  // 1 where the coast has its foreshore: with the plan's tide (water/foreshore.ts).
+  tide: u32 };
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
@@ -1418,6 +1428,7 @@ fn stampAnchor(c: vec3f) -> f32 {
 ${layeredWgsl}
 
 ${water ? tileWaterWgsl({ stride: TILE_STRIDE, border: TILE_BORDER }) : ''}
+${water && t.foreshore > 0 ? foreshoreWgsl(f) : ''}
 ${pools ? poolsWgsl(stamps ? 'stampAnchor' : null) : ''}
 // River channels: every segment within reach cuts the ground down to
 // its channel, whose water surface comes from the river index's profile and never
@@ -1522,7 +1533,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var riverHalf = 0.0;
   var riverSurf = NO_LAKE;
   var globalSlope = 0.0;
-  ${water ? 'var reaches = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0u, 0u, 0u);\n  ' : ''}// The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
+  ${water ? 'var reaches = WaterNear(1.0, 1.0, 1.0, 1.0e9, 0.0, NO_LAKE, 0.0, 0.0, 0u, 0u, 0u);\n  ' : ''}// The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
   var strataWord = 0u;${
     pools
       ? `
@@ -1540,11 +1551,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 ${
   water
     ? `  if (base <= 0.0) {
-    // Over the sea only the land the water built.
-    let bin = waterBin(tile, sx, sy);
-    reaches.first = bin.x;
-    reaches.last = bin.y;
-    reaches.recs = bin.z;
+    // Over the sea only the land the water built, and how near a river runs out.
+    reaches = waterNear(d, tile, sx, sy, sampleSpacing);
   }`
     : ''
 }
@@ -1945,7 +1953,15 @@ ${
   // about coastShift m (scaled by the local slope): headlands, coves, inlets and
   // offshore rocks. Not in lakes.
   var beachW = 0.0;
-  var rockyShore = 0.0;
+  var rockyShore = 0.0;${
+    water && t.foreshore > 0
+      ? `
+  // How much of a foreshore lies here, how steep it is to the ground before it, the tidal range (m).
+  var foreshore = 0.0;
+  var foreshoreK = 1.0;
+  var tideRange = 0.0;`
+      : ''
+  }
   let coastW = select(smoothstep(0.55, 0.95, masks.w), smoothstep(0.3, 0.8, masks.z), base <= 0.0)
     * select(1.0, 0.0, lakeLevel > NO_LAKE * 0.5);
   if (coastW > 0.0) {
@@ -1993,7 +2009,27 @@ ${
     if (beachW > 0.0 && abs(h) < hb) {
       h = sign(h) * hb * pow(abs(h) / hb, mix(1.0, ${f(t.beachPower)}, beachW));
     }
-    // Rock above water off the shore: stacks off headlands, islets in the sea.
+${
+  water && t.foreshore > 0
+    ? `    // The flat between the tides (water/foreshore.ts), to the slope the beach has already: not
+    // by a river, whose banks and forms are the plan's, nor in a town.
+    if (tile.tide != 0u) {
+      let near = select(smoothstep(0.55, 0.8, masks.w), smoothstep(0.3, 0.6, masks.z), base <= 0.0);
+      foreshore = near * (1.0 - smoothstep(${f(FORESHORE.relief[0])}, ${f(FORESHORE.relief[1])}, relief))
+        * (1.0 - headland * smoothstep(${f(FORESHORE.headland[0])}, ${f(FORESHORE.headland[1])}, relief))
+        * reaches.fade * (1.0 - reaches.form) * ${f(t.foreshore)};
+      if (foreshore > 0.0) {
+        let tide = tideAt(d);
+        let p = mix(1.0, ${f(t.beachPower)}, beachW);
+        let s = ${f(FORESHORE.slope)} * cslope * pow(clamp(0.5 * tide.x / hb, 0.01, 1.0), 1.0 - 1.0 / p);
+        foreshoreK = foreshoreSlope(tide, s);
+        tideRange = tide.x;
+        ${t.hillRelief > 0 ? 'foreshore *= 1.0 - settlementFold(d, tile);' : ''}
+      }
+    }
+`
+    : ''
+}    // Rock above water off the shore: stacks off headlands, islets in the sea.
     if (h > 0.0 && (base <= 0.0 || cliffW > 0.5)) { rockyShore = 1.0; }
   }
 
@@ -2110,6 +2146,7 @@ ${
   // deep and the open sea beyond; low points of the crest break the surface as
   // sand islets. Fringing reefs hug the shore, barrier reefs stand kilometers out.
   let warmCoast = landformMasks2(d).x;
+  var reefed = 0.0;
   if (base <= 0.0 && skerry <= 0.0 && warmCoast > 0.1 && h < 0.0) {
     let cellKm = 2.0 * QUARTER_PI * R / f32(N) / 1000.0;
     let distKm = log(max(masks.z, 1e-4)) / log(${f(0.86)}) * cellKm;
@@ -2128,12 +2165,21 @@ ${
     let w = smoothstep(0.1, 0.35, warmCoast) * max(lagoon, crest * patches)
       * smoothstep(0.0, ${f(t.reefResolve)}, ${f(t.reefWidth)} / sampleSpacing);
     h = mix(h, max(h, reef), w);
+    reefed = w;
     if (h > 0.0) { biomeOut = ${Biome.HotDesert}u; forest = 0.0; }
   }
 
 ${
   water
-    ? `  // The land the water built: delta arms, fans, debris (water/forms.ts).
+    ? `${
+        t.foreshore > 0
+          ? `  // The tide's flats leave the shoreline where it is, so they come after all that moves it but
+  // the rivers' own land; rock and coral have none.
+  foreshore *= (1.0 - skerry) * (1.0 - reefed);
+  if (foreshore > 0.0) { h = foreshoreHeight(h, tideRange, mix(1.0, foreshoreK, foreshore)); }
+`
+          : ''
+      }  // The land the water built: delta arms, fans, debris (water/forms.ts).
   let built = raiseForms(d, h, reaches);
   h = built.x;
   fertile = max(fertile, built.y);
@@ -2213,7 +2259,13 @@ ${
         * (1.0 - smoothstep(1.5, ${f(t.marshRise)}, h - water));
     }
     // Low coasts: salt marsh (mangroves where the coast is warm), not on beaches.
-    let coastNear = smoothstep(0.6, 0.9, masks.w) * (1.0 - smoothstep(1.2, 2.5, h)) * (1.0 - beachW);
+    let coastNear = smoothstep(0.6, 0.9, masks.w) * (1.0 - smoothstep(1.2, 2.5, h)) * (1.0 - beachW)${
+      water && t.foreshore > 0
+        ? `
+      // The tide's flat is bare up to where only the highest waters reach.
+      * mix(1.0, smoothstep(0.1 * tideRange, 0.4 * tideRange, h + 1e-3), foreshore)`
+        : ''
+    };
     var salt = 0.0;
     if (coastNear > near) {
       water = 0.25;
@@ -2369,6 +2421,17 @@ ${
     this.index = index;
     this.water = water;
     this.joinPools();
+    this.joinTide();
+  }
+
+  /** Gives the global cells the plan's tide. */
+  private joinTide(): void {
+    if (!this.water || !this.words) return;
+    const { words } = this;
+    const tide = tideWords(this.water.coast, this.opts.height, this.grid.n);
+    for (let c = 0; c < tide.length; c++) words[c * 5] = words[c * 5]! | tide[c]!;
+    this.grid.gpu.write(this.material, words);
+    this.words = null;
   }
 
   private joinPools(): void {
@@ -2457,7 +2520,7 @@ ${
     const t = this.tuning;
     const water = bare ? null : this.water;
     if (this.planned && !bare && !water) throw new Error('The water plan has not come yet');
-    const TILE_WORDS = 13;
+    const TILE_WORDS = 14;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     // Each tile's river segments, simplified to its texel (a migrated river's fine
     // segments would otherwise cost a coarse tile a thousand per sample).
@@ -2524,6 +2587,8 @@ ${
           return block;
         })
       : [];
+    if (water && t.foreshore > 0)
+      for (let slot = 0; slot < keys.length; slot++) tileWords[slot * TILE_WORDS + 13] = 1;
     const segData = new Float32Array(words);
     blocks.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 11]!));
     pools.forEach((b, slot) => segData.set(b, tileWords[slot * TILE_WORDS + 12]!));

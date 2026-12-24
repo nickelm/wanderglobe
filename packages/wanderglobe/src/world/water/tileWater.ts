@@ -11,6 +11,7 @@ import { texelSizeAtLevel, tileSampleDirection, TILE_TEXELS } from '../../core/t
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import type { Coast } from './coast';
 import { FORM_FAN, FORM_STRIP } from './forms';
 import type { Fan, WaterForm } from './forms';
 import type { SegmentPool } from './pool';
@@ -236,6 +237,11 @@ export class TileWater {
     private readonly streams: StreamLinks | null,
     private readonly radius: number,
   ) {}
+
+  /** The sea at the coasts, whose tide the kernel lays the foreshores by. */
+  get coast(): Coast {
+    return this.plan.coast;
+  }
 
   private level(level: number): LevelRecords {
     const known = this.levels.get(level);

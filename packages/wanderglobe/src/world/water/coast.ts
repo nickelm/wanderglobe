@@ -161,9 +161,10 @@ export class Coast {
 
   /**
    * The height of the waves that reach the coast at `d` in an ordinary storm (m), from the open
-   * water in every direction.
+   * water in every direction. `sea` reads the ground's height; the fields made of thousands of
+   * coasts give a cheaper one.
    */
-  waveHeight(d: Readonly<Vec3d>): number {
+  waveHeight(d: Readonly<Vec3d>, sea = this.sea): number {
     const t = COAST_TUNING;
     const e = new Vec3d(0, 1, 0).cross(d);
     if (e.length() < 1e-9) e.set(1, 0, 0);
@@ -183,7 +184,7 @@ export class Coast {
           .scale(Math.cos(th))
           .addScaled(e, Math.sin(th) * cx)
           .addScaled(n, Math.sin(th) * sx);
-        if (this.sea(p) > 0) break;
+        if (sea(p) > 0) break;
         x = s;
       }
       sum += Math.sqrt(x);
