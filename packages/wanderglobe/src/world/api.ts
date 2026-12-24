@@ -8,7 +8,8 @@
  * `GENERATOR_VERSION`, and the object stores a game names in the cache's database (`GameStore`),
  * where Nornir keeps its saves (D-685). The world facts a game plans with beside the graph: the
  * settlement tiers, the zones' settlements, the rivers' index, the arches' names, the highest
- * summit and the layered rock's landforms. The weather, `WeatherPreset` included, is on
+ * summit and the layered rock's landforms; the water of a tile for a renderer or a game that asks
+ * about water, and the tide (`docs/water/water-data.md`). The weather, `WeatherPreset` included, is on
  * `/weather` (D-805).
  */
 export { buildWorld } from './worldBuild';
@@ -46,3 +47,20 @@ export { nameArches } from './names';
 export { namedSummit } from './geography/finalRelief';
 export { findLandformSites } from './geology/landformSites';
 export type { LandformSite, Summit } from './geology/landformSites';
+/** The planned rivers, and the water of any tile as cells and as texture layers, with the tide. */
+export { WaterIndex } from './water/waterIndex';
+export {
+  cellDirection,
+  cellIndex,
+  makeWaterCells,
+  NO_WATER,
+  sedimentOf,
+  turbidityOf,
+  waterCells,
+  waterDataInput,
+  WaterKind,
+} from './water/waterData';
+export type { WaterCells, WaterDataInput } from './water/waterData';
+export { packWaterCells, packWaterFloats } from './water/waterPack';
+export type { PackedWater } from './water/waterPack';
+export { tideLevel, tidePhase, tideShare } from './water/tides';

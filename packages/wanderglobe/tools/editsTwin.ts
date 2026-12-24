@@ -9,12 +9,17 @@ import type { CubeFaceUv } from '../src/core/coords';
 import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import type { WorldSeed } from '../src/core/rng';
-import { tileForDirection, tileKeyString, TILE_TEXELS } from '../src/core/tiles';
+import { tileForDirection, tileKeyString, tileSampleIndex, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { TerrainEdits } from '../src/world/edits/terrainEdits';
 import type { TileData, TileSynthesizer } from '../src/world/gpu/tileSynth';
-import { dataTileFor, facetSampler, surfaceSampler } from '../src/render/common/terrain/tileMesh';
+import {
+  dataTileFor,
+  facetSampler,
+  lakeSampler,
+  surfaceSampler,
+} from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions, SurfaceSampler } from '../src/render/common/terrain/tileMesh';
 import type { EditSurfaces } from '../src/world/edits/checks';
 
@@ -24,6 +29,7 @@ export const TWIN_LEVEL = 12;
 export class EditsTwin implements EditSurfaces {
   private readonly data = new Map<string, TileData>();
   private readonly bases = new Map<string, SurfaceSampler>();
+  private readonly lakes = new Map<string, (sx: number, sy: number) => number>();
   private readonly facets = new Map<string, (d: Readonly<Vec3d>) => number>();
   private readonly opts: MeshOptions;
   private readonly plain: MeshOptions;
@@ -61,6 +67,7 @@ export class EditsTwin implements EditSurfaces {
     }
     if (this.bases.size > 4096) this.bases.clear();
     if (this.facets.size > 4096) this.facets.clear();
+    if (this.lakes.size > 4096) this.lakes.clear();
   }
 
   /** Data tiles held. */
@@ -98,6 +105,32 @@ export class EditsTwin implements EditSurfaces {
   final(dir: Readonly<Vec3d>): number {
     const h = this.base(dir);
     return this.edits.apply(dir, h, this.lastHigh);
+  }
+
+  /** The river's level at the last `final` read; −Infinity where no channel holds water. */
+  get river(): number {
+    return this.edits.water;
+  }
+
+  /** The lake level at `dir` (NO_LAKE where none stands), as the finest tiles read it. */
+  lake(dir: Readonly<Vec3d>): number {
+    const t = tileForDirection(dir, TWIN_LEVEL);
+    const key = tileKeyString(t);
+    let s = this.lakes.get(key);
+    if (!s) this.lakes.set(key, (s = lakeSampler(t, this.dataFor(t))));
+    directionToCubeFace(dir, this.uv);
+    const n = TILE_TEXELS * (1 << TWIN_LEVEL);
+    return s(this.uv.u * n - t.x * TILE_TEXELS, this.uv.v * n - t.y * TILE_TEXELS);
+  }
+
+  /** The packed material of the data sample nearest `dir` (tileSynth.ts): its cover and forest. */
+  material(dir: Readonly<Vec3d>): number {
+    const d = this.dataFor(tileForDirection(dir, TWIN_LEVEL));
+    directionToCubeFace(dir, this.uv);
+    const n = TILE_TEXELS * (1 << d.key.level);
+    const x = Math.round(this.uv.u * n - d.key.x * TILE_TEXELS);
+    const y = Math.round(this.uv.v * n - d.key.y * TILE_TEXELS);
+    return d.material[tileSampleIndex(x, y)]!;
   }
 
   /** The surface level `level`'s mesh draws at morph 1, with the edits (physical m; sea at 0). */

@@ -19,6 +19,7 @@ import { fineReliefOf } from '../world/fineRelief';
 import { nameArches } from '../world/names';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import { meanGround } from '../world/weather/climate';
+import { WaterIndex } from '../world/water/waterIndex';
 import type { WeatherGrid } from '../world/weather/grid';
 import type { World } from '../world/pipeline';
 import type { OpenedWorld } from '../world/open/openWorld';
@@ -100,6 +101,9 @@ export function showWorld(
     n: global.n,
     biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
+    ...(riverIndex instanceof WaterIndex
+      ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
+      : {}),
     recordOf: recordsOf(infra.sites),
     roads: infra.roadLines,
   });

@@ -171,3 +171,7 @@ export type {
   RecordReport,
 } from './deform';
 export { atLimit, deformStressSet } from './deformStress';
+// The water's places and the hook for built dams (docs/water/): plain values over the plan.
+export type { BuiltDam, DamKind } from '../water/dams';
+export { DAM_WALL, damWalls } from '../water/damWalls';
+export type { FallCause, WaterFeature, WaterFeatureKind } from '../water/features';

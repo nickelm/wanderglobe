@@ -44,9 +44,11 @@ import { applyPreset } from '../src/world/weather/presets';
 import type { WeatherPreset } from '../src/world/weather/presets';
 import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
+import { riverTerrain } from '../src/world/water/worldRivers';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { previewWorld } from './previewWorld';
 import { tileTuningFromEnv } from './tileTuning';
+import { keptGround } from './keptGround';
 
 export interface BenchScene {
   scene: WorldScene;
@@ -105,41 +107,44 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   scene.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
   // The app's default (GUI → Tile memory).
   scene.terrain.budgetMiB = (o.profile ?? GROUND_PROFILE).budgets.tileMemoryMiB;
-  const riverIndex = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    channels: global.finish.channels,
-  });
   const wonders = sitedWonders(
     built.graph,
     params.radius,
     globalMapSampler(global.height, global.n),
     wonderWet(global),
   );
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: global.finish.biome,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    height: global.height,
-    forest: global.finish.forest,
-    treeline: global.finish.treeline,
-    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    valleyFloor: global.finish.display.valleyFloor,
-    lithology: global.finish.lithology,
-    geology: global.geology,
-    province: global.finish.province,
-    basinCell: global.finish.drainage.basinCell,
-    basinLevel: global.finish.drainage.basinLevel,
-    index: riverIndex,
-    wonders: tileWonders(wonders),
-    settlements: tileSettlements(built.graph.settlements),
-    // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
-    tuning: tileTuningFromEnv(),
+  const settlements = tileSettlements(built.graph.settlements);
+  const make = (index: RiverIndex, water: 'planned' | undefined) =>
+    new TileSynthesizer(global.grid, {
+      water,
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+      wonders: tileWonders(wonders),
+      settlements,
+      // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
+      tuning: tileTuningFromEnv(),
+    });
+  // The rivers the app draws; WATER=0 those of before the water plan.
+  const { index: riverIndex, synth } = await riverTerrain(global, params, make, {
+    planned: process.env.WATER !== '0',
+    settlements,
+    ...keptGround(params.seed, global.n),
   });
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';

@@ -24,7 +24,12 @@ import {
   tileSettlements,
 } from '../gpu/tileSynth';
 import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
-import { RiverIndex } from '../riverIndex';
+import type { RiverIndex } from '../riverIndex';
+import type { BuiltDam } from '../water/dams';
+import { damWalls } from '../water/damWalls';
+import type { WaterFeature } from '../water/features';
+import { waterOnGraph } from '../water/onGraph';
+import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import { zoneSettlements } from '../zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
@@ -74,6 +79,7 @@ import { decodeSeams, encodeSeams } from '../edits/seams';
 import type { Seam } from '../edits/seams';
 import { saveFirst } from './saveFirst';
 import { AlignmentPool } from '../../workers/alignmentPool';
+import { endWaterWorkers, planInWorker } from '../../workers/waterClient';
 import { GenerationCancelled } from '../../workers/worldgenClient';
 import type { WorldgenClient } from '../../workers/worldgenClient';
 
@@ -86,6 +92,11 @@ export interface WorldSwitches {
   align: boolean;
   /** `?alignWorkers=n`: the size of the alignment's and the seams' pools (at most 64); null the default (D-085). */
   alignWorkers: number | null;
+  /**
+   * `?water=0`: the rivers of before the water plan (`world/water/`), without streams and carved
+   * valleys. The roads are aligned on the rivers drawn, so the switch aligns a stored world anew.
+   */
+  water: boolean;
   /** The organic roads' parts (WP-2.104a, D-726): `?organic=`, `?roadWobble=`, `?roadUndulation=`, `?roadCamber=`, `?roadWidth=`. */
   organic: OrganicSwitches;
   /** `?terraces=0`: no terraces planned (WP-2.64b). */
@@ -128,6 +139,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
   return {
     align: get('align') !== '0',
     alignWorkers: wanted >= 1 ? Math.min(wanted, 64) : null,
+    water: get('water') !== '0',
     organic: organicSwitches((k) =>
       get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
     ),
@@ -210,6 +222,8 @@ export interface OpenWorldOptions {
   worldgen: WorldgenClient;
   /** The assembly's switches; the defaults where absent. */
   switches?: Partial<WorldSwitches>;
+  /** Dams the world's peoples have built (`water/dams.ts`): the plan makes their lakes, the edits their walls. */
+  dams?: readonly BuiltDam[];
   /** The build screen's and the reports' title (`World <seed>`). */
   label?: string;
   /**
@@ -257,9 +271,10 @@ export function buildCancelled(err: unknown): boolean {
   );
 }
 
-/** Ends the workers of every alignment pool still running (the page closing, D-642). */
+/** Ends the workers of every alignment pool and water plan still running (the page closing, D-642). */
 export function endAlignmentWorkers(): void {
   AlignmentPool.disposeAll();
+  endWaterWorkers();
 }
 
 /** The tile kernel's switches among the benchmark's ?benchOff layers (WP-2.62, WP-2.63). */
@@ -271,7 +286,17 @@ function tileTuningOff(off: readonly string[]) {
   };
 }
 
-type Terrain = { riverIndex: RiverIndex; synth: TileSynthesizer; wonders: SitedWonder[] };
+/** The share of the terrain phase's bar that goes to the global pass; the rest is the water plan's. */
+const BEFORE_WATER = 0.8;
+
+type Terrain = {
+  riverIndex: RiverIndex;
+  places: readonly WaterFeature[];
+  /** The rivers' version (`WorldRivers`), which a stored alignment must match. */
+  water: number;
+  synth: TileSynthesizer;
+  wonders: SitedWonder[];
+};
 
 /**
  * Builds or loads the world of `options.params`: from the cache when it holds it, else generated.
@@ -290,6 +315,13 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   const status = (stage: string, f: number, phase = -1, note = stage) => {
     if (cancelled()) return;
     options.onProgress?.(stage, f, phase, note);
+  };
+  /** Tells of the water plan, the last part of phase `phase`, which stands at `from` before it. */
+  const planning = (phase: number, from: number) => {
+    const note = 'planning the rivers, streams and lakes';
+    status(note, from, phase);
+    return (stage: string, share: number) =>
+      status(`${note} (${stage} done)`, from + (1 - from) * share, phase, note);
   };
   const step = (s: BuildStep) => options.onStep?.(s);
   const phaseDone = (phase: number, note: string) => options.onPhaseDone?.(phase, note);
@@ -375,53 +407,67 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   };
 
   /** The river index, the sited wonders and the tile synthesizer of a global world. The
-   * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. */
-  const terrainOf = (
+   * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. The water
+   * plan is made in a worker; `planning` hears how far it is (0 to 1). The graph takes the plan's
+   * places and widths (`waterOnGraph`). */
+  const terrainOf = async (
     global: GlobalWorld,
     params: PlanetParams,
     gw: GraphWorld,
     tectonic: World,
-  ): Terrain => {
-    const riverIndex = new RiverIndex(global.finish.rivers, {
-      height: global.height,
-      radius: params.radius,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      channels: global.finish.channels,
-    });
+    planning: (stage: string, share: number) => void,
+  ): Promise<Terrain> => {
+    const settlements = tileSettlements(gw.graph.settlements);
     const wonders = sitedWonders(
       gw.graph,
       params.radius,
       globalMapSampler(global.height, global.n),
       wonderWet(global),
     );
-    const tiles = new TileSynthesizer(global.grid, {
-      seed: params.seed,
-      reliefScale: params.reliefScale,
-      radius: params.radius,
-      biome: global.finish.biome,
-      lakeDepth: global.finish.drainage.lakeDepth,
-      height: global.height,
-      forest: global.finish.forest,
-      treeline: global.finish.treeline,
-      // The prevailing wind of the climate stage, on the tectonic grid where it was
-      // computed, for the tree line's lee shelter (WP-2.108, D-559).
-      windEast: tectonic.maps.windEast,
-      windNorth: tectonic.maps.windNorth,
-      valleyFloor: global.finish.display.valleyFloor,
-      lithology: global.finish.lithology,
-      geology: global.geology,
-      province: global.finish.province,
-      basinCell: global.finish.drainage.basinCell,
-      basinLevel: global.finish.drainage.basinLevel,
-      index: riverIndex,
-      wonders: tileWonders(wonders),
-      settlements: tileSettlements(gw.graph.settlements),
-      // The benchmark's ?benchOff=microRelief (WP-2.62): the tiles without the relief at 50
-      // to 500 m, as generator 20 drew them; ?benchOff=stamps (WP-2.63): without the landform
-      // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
-      tuning: tileTuningOff(sw.tileOff),
+    const make = (index: RiverIndex, water: 'planned' | undefined) =>
+      new TileSynthesizer(global.grid, {
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: params.radius,
+        biome: global.finish.biome,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        height: global.height,
+        forest: global.finish.forest,
+        treeline: global.finish.treeline,
+        // The prevailing wind of the climate stage, on the tectonic grid where it was
+        // computed, for the tree line's lee shelter (WP-2.108, D-559).
+        windEast: tectonic.maps.windEast,
+        windNorth: tectonic.maps.windNorth,
+        valleyFloor: global.finish.display.valleyFloor,
+        lithology: global.finish.lithology,
+        geology: global.geology,
+        province: global.finish.province,
+        basinCell: global.finish.drainage.basinCell,
+        basinLevel: global.finish.drainage.basinLevel,
+        index,
+        water,
+        wonders: tileWonders(wonders),
+        settlements,
+        // The benchmark's ?benchOff=microRelief (WP-2.62): the tiles without the relief at 50
+        // to 500 m, as generator 20 drew them; ?benchOff=stamps (WP-2.63): without the landform
+        // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
+        tuning: tileTuningOff(sw.tileOff),
+      });
+    const rivers = await riverTerrain(global, params, make, {
+      planned: sw.water,
+      settlements,
+      dams: options.dams,
+      elsewhere: (input, wanted) => planInWorker(input, wanted, cancelled),
+      onStage: planning,
     });
-    return { riverIndex, synth: tiles, wonders };
+    waterOnGraph(gw.graph, rivers.water, tectonic.maps.discharge);
+    return {
+      riverIndex: rivers.index,
+      water: rivers.version,
+      places: rivers.water?.places ?? [],
+      synth: rivers.synth,
+      wonders,
+    };
   };
   /**
    * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112), every path
@@ -497,6 +543,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       alignService.profileMs = pool.profileMs;
       alignService.slowestMs = pool.slowestMs;
       al.wobble = pool.wobble;
+      al.water = terrain.water;
       const m = matchBridges(al, { road: gw.graph.bridges });
       const s = alignmentStats(al);
       console.info(
@@ -586,6 +633,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       mouths: alignments ? mouthTerraform(alignments) : [],
       bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
       interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
+      operators: damWalls(terrain.places, params.radius),
       ...deform,
     });
     // Layer 0's line (WP-2.101b); its check is one of the build's checks (`checkWorld`).
@@ -791,6 +839,14 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       laps.push({ stage, ms: performance.now() - s0 });
     }
   };
+  const timedWait = async <T>(stage: string, fn: () => Promise<T>): Promise<T> => {
+    const s0 = performance.now();
+    try {
+      return await fn();
+    } finally {
+      laps.push({ stage, ms: performance.now() - s0 });
+    }
+  };
   /** Writes the world's record and waits for it (`saveFirst`), timed for the report. */
   const keep = async (record: StoredWorld): Promise<void> => {
     step('saving');
@@ -809,17 +865,19 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (stored?.map) {
     const graphWorld = stored.map;
     options.onBegin?.(label, ['Stored world', 'Roads', 'Tunnel seams']);
-    phaseDone(0, "loaded from the browser's world cache");
     timed('show the coarse world', () => options.onCoarse?.(stored.tectonic));
     const restored = timed('restore the global maps', () =>
       restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
     );
-    const terrain = timed('river index, wonders, tile synthesizer', () =>
-      terrainOf(restored, params, graphWorld, stored.tectonic),
+    const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
+      terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0)),
     );
+    if (cancelled()) return null;
+    phaseDone(0, "loaded from the browser's world cache");
     const current =
       stored.alignments?.version === ALIGNMENT_VERSION &&
-      (stored.alignments.wobble ?? false) === organic.wobble
+      (stored.alignments.wobble ?? false) === organic.wobble &&
+      (stored.alignments.water ?? 0) === terrain.water
         ? stored.alignments
         : undefined;
     if (current) phaseDone(1, 'stored with the world');
@@ -898,22 +956,25 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     // The zones read the graph's settlements: every settled zone holds a village (D-141).
     finish: (input) => worldgen.finish({ ...input, settlements: zoneSettlements(map.graph) }),
     rockMap: (geology, n) => worldgen.rockMap(geology, n),
-    onProgress: (stage, f) => status(stage, f, 1),
+    onProgress: (stage, f) => status(stage, BEFORE_WATER * f, 1),
     cancelled,
   });
   if (cancelled()) {
     global.grid.dispose();
     return null;
   }
-  phaseDone(1, `${global.finish.rivers.count} rivers`);
   // The named relief on the final world (WP-2.87): found before the synthesizer, which
   // shapes the wonders by their feature ids; the peaks' tops then read from the tiles.
   const relief = timed('named relief on the final grid', () =>
     finalReliefOf(map.graph, global, params),
   );
-  const terrain = timed('river index, wonders, tile synthesizer', () =>
-    terrainOf(global, params, map, tectonic),
+  const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
+    terrainOf(global, params, map, tectonic, planning(1, BEFORE_WATER)).catch((err: unknown) => {
+      global.grid.dispose();
+      throw err;
+    }),
   );
+  if (!cancelled()) phaseDone(1, `${global.finish.rivers.count} rivers`);
   const peaks0 = performance.now();
   await peaksOnTiles(map.graph, terrain.synth, params.radius);
   laps.push({

@@ -41,6 +41,7 @@ import {
   tropicalShare,
 } from '../canopy';
 import { naturalBank, waterDistance } from '../channels/naturalBanks';
+import { EDGE_REACH } from '../water/plannedWater';
 import { earthElevation, LAPSE_RATE } from '../climate';
 import { FIELD_BIOMES } from '../farmland/furlongs';
 import { TREELINE_WARMEST_MONTH } from '../forest';
@@ -757,7 +758,7 @@ export function* treePlanter(
   // hot, dry land, where the gallery may be the only trees.
   for (const st of stretches) {
     const length = st.a.distanceTo(st.b) * R;
-    if (length < 1) continue;
+    if (length < 1 || st.bare) continue;
     const ab = st.b.clone().sub(st.a);
     const across = st.a.clone().cross(ab).normalize();
     const steps = Math.floor(length / GALLERY_SPACING);
@@ -781,7 +782,9 @@ export function* treePlanter(
             on,
           );
           const rr = R + Math.max(h0, 0);
-          const bank = naturalBank(on.x * rr, on.y * rr, on.z * rr, st.width / 2);
+          const bank = st.edge
+            ? { offset: 0, swell: 1 + EDGE_REACH, rough: 0 }
+            : naturalBank(on.x * rr, on.y * rr, on.z * rr, st.width / 2);
           const out =
             (st.width / 2) * bank.swell +
             Math.max(bank.rough, 0) +

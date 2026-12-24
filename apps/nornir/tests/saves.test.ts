@@ -205,8 +205,14 @@ describe('saves written before the move', () => {
     expect((await saves.get(a!.id))!.character.position).toEqual(a!.character.position);
     expect((await saves.list()).map((s) => s.id)).toEqual([b!.id, a!.id]);
     expect((await saves.list('someone-else')).map((s) => s.id)).toEqual([other!.id]);
-    // The same world, found in the cache under the same key.
-    expect(PRE_MOVE.saves.map(saveWorldKey)).toEqual(PRE_MOVE.worldKeys);
+    // The same world, found in the cache under the same key while the generator is the one that
+    // wrote it; a later generator's key is another, and its world is made again from the seed.
+    const keyAt = ({ world: w }: (typeof PRE_MOVE.saves)[number]) =>
+      worldKey(w.params, w.tectonicN, w.globalN, w.generatorVersion);
+    expect(PRE_MOVE.saves.map(keyAt)).toEqual(PRE_MOVE.worldKeys);
+    expect(PRE_MOVE.saves.map((s) => saveWorldKey(s) !== keyAt(s))).toEqual(
+      PRE_MOVE.saves.map((s) => saveIsStale(s)),
+    );
     expect(saveIsStale(a!)).toBe(a!.world.generatorVersion !== GENERATOR_VERSION);
     expect(await worlds.keys()).toEqual([PRE_MOVE.worldKeys[0]]);
     // A save written after the move sits beside them; nothing was upgraded or renamed.

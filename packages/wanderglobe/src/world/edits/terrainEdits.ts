@@ -69,10 +69,18 @@ import type { EditOperator, StackLists } from './stack';
  * The edited height at `dir` over the unedited `h`, whose high band at the edits' cutoff is `hi`
  * (the render detail's share, WP-2.102; 0 or absent where the ground carries none).
  */
-export type EditFn = (dir: Readonly<Vec3d>, h: number, hi?: number) => number;
+export interface EditFn {
+  (dir: Readonly<Vec3d>, h: number, hi?: number): number;
+  /** The river's level (m) at the point last asked at; −Infinity where no channel holds water. */
+  water?: number;
+}
 
 /** The edits that reach one tile (`TerrainEdits.tileLists`), for the GPU twin (gpuEdits.ts). */
 export type TileEditLists = StackLists;
+
+const NO_SECTIONS: readonly number[] = [];
+/** The level whose tiles' sections a point query reads: 1.5 km across, a few dozen each. */
+const SECTION_QUERY_LEVEL = 9;
 
 /** Coarsest mesh level that draws the edits: level-5 vertices are about 380 m apart. */
 export const CORRIDOR_MIN_LEVEL = EDIT_MIN_LEVEL;
@@ -305,12 +313,44 @@ export class TerrainEdits {
    * WP-2.102; 0 for a ground without render detail, as the height service's).
    */
   apply(dir: Readonly<Vec3d>, h: number, hi = 0): number {
+    this.stack.water = -Infinity;
     if (h <= 0) return h;
+    const ground = this.stack.carve(this.pointSections(dir), dir, h);
     const pieces = this.stack.piecesAt(dir);
-    if (pieces.length === 0) return h;
-    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h, hi);
+    if (pieces.length === 0) return ground;
+    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, ground, hi);
     return this.residualPages ? e + this.residualPages.sample(dir) : e;
   }
+
+  /** The unedited height `h` at `dir` with the plan's channel in it, before any other edit. */
+  carved(dir: Readonly<Vec3d>, h: number): number {
+    return h <= 0 ? h : this.stack.carve(this.pointSections(dir), dir, h);
+  }
+
+  /** The river's level (m) where `apply` was last asked; −Infinity where no channel holds water. */
+  get water(): number {
+    return this.stack.water;
+  }
+
+  /** The channels' sections near a point, by its level-9 tile's list (cached per tile). */
+  private pointSections(dir: Readonly<Vec3d>): readonly number[] {
+    if (!this.stack.sections) return NO_SECTIONS;
+    return this.sectionsOf(tileForDirection(dir, SECTION_QUERY_LEVEL));
+  }
+
+  /** The channels' sections of a tile, the last few thousand tiles' kept. */
+  private sectionsOf(t: TileKey): readonly number[] {
+    if (!this.stack.sections) return NO_SECTIONS;
+    const key = tileKeyString(t);
+    let ids = this.sectionCache.get(key);
+    if (!ids) {
+      if (this.sectionCache.size >= 4096) this.sectionCache.clear();
+      this.sectionCache.set(key, (ids = this.stack.sectionsFor(t)));
+    }
+    return ids;
+  }
+
+  private readonly sectionCache = new Map<string, readonly number[]>();
 
   /** How much of the ground at `dir` is bare formation: 1 on a pad or a corridor's formation. */
   cover(dir: Readonly<Vec3d>): number {
@@ -322,11 +362,23 @@ export class TerrainEdits {
    * The edits restricted to those that reach tile `t` (any level), or null
    * when none does, so unedited tiles pay nothing.
    */
-  forTile(t: TileKey): EditFn | null {
-    const lists = this.tileLists(t);
+  forTile(t: TileKey, carved = true): EditFn | null {
+    const lists = this.tileLists(t, carved);
     if (!lists) return null;
     const { pieces, channels } = lists;
     const res = this.residualPages;
+    const sections = lists.sections ?? NO_SECTIONS;
+    if (sections.length > 0) {
+      const fn: EditFn = (dir, h, hi = 0) => {
+        fn.water = -Infinity;
+        if (h <= 0) return h;
+        const ground = this.stack.carve(sections, dir, h);
+        fn.water = this.stack.water;
+        const e = this.stack.evaluate(pieces, channels, dir, ground, hi);
+        return res ? e + res.sample(dir) : e;
+      };
+      return fn;
+    }
     if (res)
       return (dir, h, hi = 0) =>
         h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h, hi) + res.sample(dir);
@@ -337,11 +389,13 @@ export class TerrainEdits {
    * What `forTile(t)` applies, as lists (null where it is null), for the GPU twin; with the
    * deformation records and pins that reach the tile (`warps`, `pins`), where any does.
    */
-  tileLists(t: TileKey): TileEditLists | null {
+  tileLists(t: TileKey, carved = true): TileEditLists | null {
     const pieces = this.stack.piecesForTile(t);
     const warps = this.deform?.forTile(t);
-    if (pieces.length === 0 && !warps?.length) return null;
+    const sections = carved ? this.sectionsOf(t) : NO_SECTIONS;
+    if (pieces.length === 0 && !warps?.length && sections.length === 0) return null;
     const lists: TileEditLists = { pieces, channels: this.stack.channelLister(t) };
+    if (sections.length > 0) lists.sections = sections;
     if (warps?.length) {
       lists.warps = warps;
       lists.pins = this.deform!.pinsForTile(t);

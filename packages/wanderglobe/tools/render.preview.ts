@@ -146,7 +146,7 @@
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
  *          their own times (-noon and -low in the names; the golden variants dropped),
- *        SCENE=map draws the map view (WorldMapScene) instead,
+ *        SCENE=map draws the map view (WorldMapScene) instead (MAP_AT=lat,lon centers its views),
  *          from MAP_PREVIEW_VIEWS (globe, night, continent, region, floor, cities, capital, front, winter,
  *          and sharp at 1920 × 1080; with clouds, tile counts and frame times per view;
  *          CVD=1 also writes each image as seen with protanopia, deuteranopia, tritanopia;
@@ -265,11 +265,16 @@ import { previewSeams } from './previewSeams';
 import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
+import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
-import { RiverIndex } from '../src/world/riverIndex';
+import type { RiverIndex } from '../src/world/riverIndex';
+import { WATER_VERSION } from '../src/world/water/types';
+import { WaterIndex } from '../src/world/water/waterIndex';
+import { riverTerrain } from '../src/world/water/worldRivers';
+import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
@@ -3143,6 +3148,11 @@ it('renders preview views', async () => {
   const alignments = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
     : null;
+  const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
+  if (alignments && (alignments.water ?? 0) !== rivers)
+    throw new Error(
+      `ALIGNMENTS crosses the rivers of water version ${alignments.water ?? 0}, and this draws ${rivers}: align again (tools/alignment.preview.ts)`,
+    );
   const infra = new InfraScene(built.graph, params.radius, alignments);
 
   if (map) {
@@ -3211,6 +3221,11 @@ it('renders preview views', async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
+  // WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), as the app's
+  // ?waterSurface=1; WATER_TIDE=-1..1 its tide as a share of half the range.
+  const waterSurface =
+    process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
+  if (waterSurface && process.env.WATER_TIDE) waterSurface.tide = Number(process.env.WATER_TIDE);
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
   // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
   // with every material's color replaced by its packed view depth.
@@ -3268,6 +3283,8 @@ it('renders preview views', async () => {
   scene.builds.budgetMs = 10_000;
   // PAGES=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   scene.terrain.usePages = process.env.PAGES !== '0';
+  // A still waits for every tile: no need to spread the streams over its frames.
+  scene.terrain.streamBudget = Infinity;
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
   // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.
@@ -3290,12 +3307,7 @@ it('renders preview views', async () => {
   // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
   if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
   scene.terrain.budgetMiB = BUDGET.budgets.tileMemoryMiB; // the app's (GUI → Tile memory)
-  const riverIndex = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    channels: global.finish.channels,
-  });
+  // WATER=0: the rivers of before the water plan, as ?water=0 in the app.
   const wonders = sitedWonders(
     built.graph,
     params.radius,
@@ -3306,31 +3318,38 @@ it('renders preview views', async () => {
     console.log(
       `wonder ${w.feature}: sited ${(w.moved / 1000).toFixed(0)} km from its anchor, on ${w.base.toFixed(0)} m, ground ±${w.uneven.toFixed(0)} m`,
     );
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: global.finish.biome,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    height: global.height,
-    forest: global.finish.forest,
-    treeline: global.finish.treeline,
-    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    valleyFloor: global.finish.display.valleyFloor,
-    lithology: global.finish.lithology,
-    geology: global.geology,
-    province: global.finish.province,
-    basinCell: global.finish.drainage.basinCell,
-    basinLevel: global.finish.drainage.basinLevel,
-    index: riverIndex,
-    // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
-    wonders: tileWonders(wonders),
+  const makeSynth = (index: RiverIndex, water: 'planned' | undefined) =>
+    new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+      water,
+      // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
+      wonders: tileWonders(wonders),
+      settlements: tileSettlements(built.graph.settlements),
+      // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning; generator10 and
+      // generator11 draw those generators' tiles (tools/tileTuning.ts).
+      tuning: tileTuningFromEnv(),
+    });
+  const { index: riverIndex, synth } = await riverTerrain(global, params, makeSynth, {
+    planned: process.env.WATER !== '0',
     settlements: tileSettlements(built.graph.settlements),
-    // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning; generator10 and
-    // generator11 draw those generators' tiles (tools/tileTuning.ts).
-    tuning: tileTuningFromEnv(),
+    ...keptGround(params.seed, global.n),
   });
   // The Places list's summit and landforms (VIEWS=places, WP-2.85), as the app finds them.
   let placesCache: Place[] | null = null;
@@ -3542,6 +3561,9 @@ it('renders preview views', async () => {
     n: global.n,
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
+    ...(riverIndex instanceof WaterIndex
+      ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
+      : {}),
     recordOf: recordsOf(infra.sites),
     roads: infra.roadLines,
   });
@@ -5443,6 +5465,14 @@ it('renders preview views', async () => {
     scene.volumetrics.cirrus.value = process.env.CIRRUS
       ? Number(process.env.CIRRUS)
       : (v.cirrus ?? 0.5);
+    if (waterSurface) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        // At time 0 in every frame, so that a still is the same each time.
+        waterSurface.update(eye, 0);
+      };
+    }
     scene.volumetrics.reset();
     scene.clouds.enabled.value = process.env.CLOUDS === '0' ? 0 : 1;
     // RIVERS=x sets how strongly sub-pixel rivers are drawn (0 = their true pixel fraction).
@@ -5501,7 +5531,8 @@ it('renders preview views', async () => {
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
-        (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0);
+        (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
+        (waterSurface?.stats.pending ?? 0);
       const idle = s.pending === 0 && treesPending === 0;
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
@@ -6166,6 +6197,15 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (waterSurface) {
+        const w = waterSurface.stats;
+        const ms = (x: number) => (x / Math.max(1, w.built)).toFixed(1);
+        console.log(
+          `  water surface: ${w.drawn} sheets, ${(w.triangles / 1e6).toFixed(2)} M triangles; ` +
+            `${w.built} tiles built, per tile ground ${ms(w.ms.ground)}, cells ${ms(w.ms.cells)}, ` +
+            `mesh ${ms(w.ms.mesh)} ms`,
+        );
+      }
       if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its
       // measurement come from one run. The still is already on disk and the next read
@@ -6345,6 +6385,12 @@ it('renders preview views', async () => {
           `  ${v.name}: meshes ${ts.gpuMeshes} from pages and ${ts.cpuMeshes} on the CPU so far; ` +
             `tiles ${ts.pagedOnly} paged only and ${ts.readBack} read back; ${ts.pages} pages resident`,
         );
+        const wl = scene.terrain.waterLists;
+        if (wl)
+          console.log(
+            `  water: ${wl.lists} lists of ${wl.records} records, ${wl.built} made in ${wl.ms.toFixed(0)} ms, ` +
+              `${wl.evicted} given up, ${wl.refused} refused; a visible tile draws ${ts.lists.riverMean.toFixed(0)} at the mean, ${ts.lists.riverMax} at most`,
+          );
       }
       if (v.study) studyTiles[v.study.row]![v.study.col] = rgb.slice();
       // FRAMES=n: n more frames with the clocks running (FRAME_DT real seconds each, default
@@ -6516,42 +6562,44 @@ async function renderMap(
     },
     info: { ...world.info, maxHeight },
   };
-  const riverIndex = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    channels: global.finish.channels,
-  });
+  // WATER=0: the rivers of before the water plan, as ?water=0 in the app.
   // The relief mesh from the same synthesizer as the terrain.
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: params.radius,
-    biome: global.finish.biome,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    height: global.height,
-    forest: global.finish.forest,
-    treeline: global.finish.treeline,
-    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
-    windEast: world.maps.windEast,
-    windNorth: world.maps.windNorth,
-    valleyFloor: global.finish.display.valleyFloor,
-    lithology: global.finish.lithology,
-    geology: global.geology,
-    province: global.finish.province,
-    basinCell: global.finish.drainage.basinCell,
-    basinLevel: global.finish.drainage.basinLevel,
-    index: riverIndex,
-    // The chosen wonders shaped in the tiles, as the app's synthesizer does.
-    wonders: tileWonders(
-      sitedWonders(
-        built.graph,
-        params.radius,
-        globalMapSampler(global.height, global.n),
-        wonderWet(global),
+  const makeSynth = (index: RiverIndex, water: 'planned' | undefined) =>
+    new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+      water,
+      // The chosen wonders shaped in the tiles, as the app's synthesizer does.
+      wonders: tileWonders(
+        sitedWonders(
+          built.graph,
+          params.radius,
+          globalMapSampler(global.height, global.n),
+          wonderWet(global),
+        ),
       ),
-    ),
+      settlements: tileSettlements(built.graph.settlements),
+    });
+  const { index: riverIndex, synth } = await riverTerrain(global, params, makeSynth, {
+    planned: process.env.WATER !== '0',
     settlements: tileSettlements(built.graph.settlements),
+    ...keptGround(params.seed, global.n),
   });
   // The named peaks' tops as the tiles draw them (WP-2.87), for their labels.
   await peaksOnTiles(built.graph, synth, params.radius);
@@ -6641,6 +6689,9 @@ async function renderMap(
           cam.lon = Math.atan2(s.points[big * 3]!, s.points[big * 3 + 2]!) + v.dLon;
         }
       }
+      // MAP_AT=lat,lon (deg): the views' center.
+      const mapAt = process.env.MAP_AT?.split(',').map((x) => Number(x) * DEG);
+      if (mapAt) [cam.lat, cam.lon] = [mapAt[0]!, mapAt[1]!];
       cam.altitude = cam.targetAltitude = v.altitude;
       cam.heading = v.heading;
       // The sun, season and weather at the view's local time and day.

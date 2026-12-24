@@ -6589,3 +6589,95 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 **Question** (P-052). In the 17 measured zones named forest, woods or jungle, something is in view 9 to 32% of the time. Is an opening a rule of the world or a later tool of the director? **Recommendation.** A rule of the world: along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range (WP-2.156).
 
 **Decided** 2026-12-23 (Niklas: "Accept the epic terrain proposal with your recommendations"). Holds as recommended.
+
+## The overnight water session (2026-12-23)
+
+Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the terrain naturally; choose where the brief is ambiguous, record it here and continue. The entries D-993 onward in this section are the session's choices. They hold on the branch `ccr-53dac411-bt2g4y` and **await Niklas's review**. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the branch renumbers at the merge if another session took them. `docs/water/overnight-report.md` lists them with the results.
+
+### D-993 · 2026-12-23 · holds (awaits review) · The water stage works on top of the stored world
+
+**Decision.** The coarse pass, the global grid, the drainage, the world graph, `rivers.ts` and `GENERATOR_VERSION` (38) stay as they are (the graph until D-1003 was decided, 2026-12-24). A new stage, `packages/wanderglobe/src/world/water/`, derives a water plan from the stored fields and gives it to the river index, the tile kernel and the edit stack. It has its own `WATER_VERSION`. Without a plan, every reader behaves as before.
+
+**Rationale.** The contract's digests move only with Niklas's approval (D-601), and Niklas is asleep. The global network is sound; its widths, forms and banks are not. The cost: the graph still believes the narrow widths (`GraphRiver.width`), so its bridge records understate the spans until a generator bump lets it read the plan.
+
+### D-994 · 2026-12-23 · holds (awaits review) · "The small volcanic pools" are the kettle ponds
+
+**Question.** The brief names small volcanic pools that look wrong. No feature has that name. **Decision.** Read them as the kettle ponds (WP-2.63), which stand on volcanic tuff in cold mountains and look like craters: perfect circles in cones and funnels. The caldera's crater lake is the second candidate. Stage 7 replaces both forms. **Rationale.** `docs/water/audit.md`, section 3.
+
+### D-995 · 2026-12-23 · holds (awaits review) · Channels are the edit stack's first operator
+
+**Decision.** The channel's cross-section (bed, thalweg, cut bank, point bar, scroll bars, bars between threads, boulders) is cut by the edit stack at the mesh's own spacing, from level 7 on (streams from level 8), before every other operator. The tile kernel shapes only the valley. **Rationale.** Baked tiles have 48 m samples; half the rivers are narrower than two of them. The stack already has CPU and GPU twins that agree within a centimeter, so walkers, trees and mesh see one bank. Channels come first because a road bank, a dam or a pad stands on the banks, and the protection of layer 6 still holds the water open.
+
+### D-996 · 2026-12-23 · holds (awaits review) · The plan reads the ground the terrain draws
+
+**Decision.** Before planning, the tile kernel draws the land once without water at level 3 (384 m samples, `water/drawnGround.ts`), and the plan reads heights, coasts and stream courses from it. **Rationale.** The kernel's own relief departs from the global grid by 12 m at the median and by more than 96 m in a tenth of places. A plan over the grid alone put streams in 50 to 80 m trenches and river mouths up to 3 km from the sea. **Cost.** One pass per opened world: 40 s on this session's software GPU; I estimate 1 to 2 s on a real one, unmeasured. It takes 13 to 26 MB while the world is open and is not stored. **Consequence.** The plan depends on GPU output, rounded to 0.25 m. Two GPUs that round differently could move a stream; the tiles have the same dependence today.
+
+### D-997 · 2026-12-23 · holds (awaits review) · Width follows the bankfull flood; five channel types
+
+**Decision.** Bankfull discharge is 2.5 to 10 times the annual mean, more in dry country. Width is 5·Q^0.5, depth 0.35·Q^0.32 and bank height 0.45·Q^0.27 (m, Q bankfull in m³/s), times a factor by type: cascade 0.6, lowland 1.2, braided 3, anastomosing 3.2, wash 2.2. A river braids where its slope passes 0.035·Q^−0.44 and it has gravel. **Rationale.** `water/hydraulics.ts` cites the equations. The braiding constant is higher than Earth's because this planet's rivers are a tenth as long for the same relief.
+
+### D-998 · 2026-12-23 · holds (awaits review) · Streams exist by region, made on demand
+
+**Decision.** Rivers are planned once per world. Streams below them (mean flow from about 0.055 m³/s; washes in dry country from about 11 km²) are links between global cells, each a pure function of its cell and its neighbors', built when a tile first asks. **Rationale.** This is the brief's regional pass. Neighboring regions build the same link, so no seam needs stitching. Streams stay out of `RiverIndex`, which roads and towns read: each stream there would cost the road planner a crossing.
+
+### D-999 · 2026-12-23 · holds (awaits review) · Where falls and rapids stand
+
+**Decision.** A waterfall stands where a hard bed lies over one at least 1.7 times as erodible within 8 to 22 m below, where the rock changes at a fault, and where a small valley meets a deeper one, most often a glacial trough. Drops are 3 to 90 m, each with a plunge pool and a gorge below. Rapids alternate with pools every eight widths on slopes above 0.002 to 0.005. **Rationale.** The geology record gives the rock at any depth, so each fall has a cause a player can find (pillar 1).
+
+### D-1000 · 2026-12-23 · holds (awaits review) · What a river builds at its mouth
+
+**Decision.** The river's sediment load is weighed against wave height (from the open water before the coast) and tidal range. Little load gives an estuary; otherwise the delta is cuspate where waves win, tidal where the tide wins, bird's-foot where the river outweighs both by far, and lobed between. Every river that reaches the sea ends in open water on the drawn coast. **Rationale.** Galloway's classification (1975). Waves come from fetch alone, without wind; the climate's wind could refine them.
+
+### D-1001 · 2026-12-23 · holds (awaits review) · Dams, and the hook for built ones
+
+**Decision.** Landslides dam steep valleys (about one per 60 km that suits), moraines close glacial lakes, and beavers dam small streams in taiga, moorland, wetland and temperate country. A built dam is a `BuiltDam` (a place, a height, a tag) given to `openWorld`'s `dams`: the plan makes its lake and outlet, `damWalls` its wall in the edit stack, and the water places give it back by its tag. No world has built dams yet. **Rationale.** The historian states what people built and never touches heights.
+
+### D-1002 · 2026-12-23 · holds (awaits review) · Crater lakes and hot springs replace the ponds on volcanic ground
+
+**Decision.** Kettle ponds no longer stand on volcanic rock and get irregular shores and gentle banks elsewhere. Volcanic ground gets crater lakes (maars and cones, with a rim) and hot-spring fields (terraced pools), away from towns. Lake foam is drawn near shores only. **Rationale.** Besides their shape (audit, section 3), the old pools had a drawing fault: inside a lake the shader took a negative distance to the sea for the shoreline and covered the pond with foam. Every lake seen from nearby had it.
+
+### D-1003 · 2026-12-23 · holds · The world graph carries the water's places and the planned rivers' widths
+
+**Question.** Rule 9 makes the graph the planning interface, and the director should send players to waterfalls. **Today.** The falls, rapids, deltas, estuaries, fans, lakes, oxbows, crater lakes, hot springs and dams are one ordered list, `OpenedWorld.waterPlaces`, typed through `/edits`. The graph is part of the pinned contract, so the session left it alone. **Recommendation.** Add the list to the graph and let bridges read the plan's widths when `GENERATOR_VERSION` next moves.
+
+**Decided** 2026-12-24 (Niklas: "Yes. Please use this and merge to main with a generator version bump."). Holds as recommended, at `GENERATOR_VERSION` 39. `WorldGraph.water` is the list, and `OpenedWorld.waterPlaces` is gone. The coarse pass leaves it empty; `water/onGraph.ts` fills it when a world is opened, and gives each bridge and crossing site the width of its planned river, and each bridge its span. The contract's graph digests moved for the new field alone: without it, seeds 1983, 4 and 7 give the digests of before. Coarse fields and heights did not move. **What follows.** The list inherits D-1010: two browsers may differ in it, so D-1010's cure comes before a history or a director builds on it.
+
+### D-1004 · 2026-12-23 · holds (awaits review) · Stored roads follow the water plan's version
+
+**Decision.** A world's stored alignments record the `WATER_VERSION` they crossed; another version aligns the roads again. Every world in a player's cache therefore aligns its roads once more on its next visit. **Rationale.** Rivers moved and widened, so old bridges would miss them.
+
+### D-1005 · 2026-12-23 · holds (awaits review) · Water data on demand, a tide and a foreshore
+
+**Decision.** `waterCells` gives a renderer or a game the water of any tile, on the CPU: surface, level, depth, flow, turbulence, turbidity, distance to the shore and kind (`docs/water/water-data.md`). Nothing is stored. The turbidity is a logarithm of the suspended sediment c in mg/l, `ln(1 + c/10) / ln(401)`, because the eye tells 10 from 50 mg/l better than 1,010 from 1,050. The tide has one phase per view from the moon and the sun, and a range per coast from the shelf's width and the coast's shape, 0.15 to 3.8 m on seed 1983. Gentle coasts get a flat between the tides of 1:40 (waves rule) to 1:150 (the tide rules). Steep coasts, skerries, reefs, towns, river banks and deltas keep their ground. **Rationale.** The plan already knows every value, so an array per tile is a few milliseconds of evaluation, against gigabytes for a stored world. **Cost.** The flat changes little of seed 1983, whose warm coasts are flatter than that already.
+
+### D-1006 · 2026-12-23 · holds (awaits review) · The budget for making water
+
+**Decision.** A region is a level-6 tile (12 km). Its water may take 250 ms of one CPU core in the median, 200 of them for its small streams, and a world's plan 30 s of one core. `docs/water/budgets.md` has the measurements and `tools/waterChecks.preview.ts` checks them. Streams exist from level 6 on. A frame spends at most 5 ms on them (`TerrainRenderer.streamBudget`), and a tile whose streams are not ready waits for a later frame while its parent stands in. **Rationale.** The brief asks for a budget and for nothing per frame. A region's streams took up to 0.5 s inside one frame before the split.
+
+### D-1007 · 2026-12-23 · holds (awaits review) · Houses keep out of streams, towns do not plan around them
+
+**Decision.** The settlement planner gets the small streams near a town (`SettlementInput.brooks`) and drops a building that would stand in one. Streets, plots and walls run over streams as before. **Rationale.** Nine of the 1,066 buildings of the first plans looked at stood in a stream. Laying a town out along its brook would change every plan, and roads would need culverts, which belong to a package of their own.
+
+### D-1008 · 2026-12-23 · holds (awaits review) · Two drawing faults are mended for every world, plan or not
+
+**Decision.** `?water=0` (`OpenWorldOptions.water: false`) opens a world with the rivers of before this session: their courses, widths and ground. Two repairs in `waterShading.ts` hold there too: lakes no longer fill with the sea's surf (D-1002), and still water no longer throws white glints over its whole surface at low angles. **Rationale.** Both were faults and not a look anyone chose. D-993's "every reader behaves as before" means the ground and the rivers, not these two.
+
+### D-1009 · 2026-12-23 · holds (awaits review) · The water's surface is a layer of its own over the painted water, off by default
+
+**Decision** Stage 9 draws the sea, the lakes and the rivers as sheets of their own over the terrain's painted water, from the cells of `water-data.md`, in `src/render/world/water/surface/`. `?waterSurface=1` turns it on; without it no object is made. The painted water stays under it, and shows where a sheet is missing or too coarse for a narrow channel. At low tide the sheet does not sink under level 0, where the terrain draws its sea: it paints the bared ground as wet sand instead. `docs/water/water-surface.md` describes it.
+
+**Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
+
+### D-1010 · 2026-12-23 · holds (awaits review) · The water plan is made in a worker, and may differ in its last bits between browsers
+
+**Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
+
+**Rationale** The plan took 17 s of one core and froze the page. The difference between engines breaks Rule 5's promise that a seed gives the same world on every machine. The stored world has the same weakness, since its kernels run on whatever GPU there is, so a cure belongs to the whole generator: versions of our own of these functions, in `core`. A browser's update can move rivers under stored roads meanwhile, and `WATER_VERSION` does not notice.
+
+### D-1011 · 2026-12-23 · holds (awaits review) · A river gives way to a lake only where the drawn lake is
+
+**Decision.** Where a river's line crosses a lake's cells, the drawn ground decides: 0.5 m or more under the lake's level it is in the lake, and the lake is drawn. Elsewhere the river runs in a channel of its own, with a bank of 0.6 m at least on land and none to speak of in the shallows, down to the next lake's level. A moraine dams a lake only where the river then runs 4 km without another. **Rationale.** A stored lake is made of 1.5 km cells and the drawn one is smaller. Rivers between the lakes of a chain had vanished. The lakes themselves keep the outlines the terrain gives them, since those come from the stored world.
+
+### D-1012 · 2026-12-23 · holds (awaits review) · Outside its falls a river drops at most 35 in 100
+
+**Decision.** From every lake and every junction upstream, a river's level rises by at most 0.35 m per meter except over a waterfall; where the land rises faster, the river cuts a gorge. A hanging fall is 144 m at most, stands far enough from the junction for its plunge pool, and the river comes down to its lip through such a gorge. **Rationale.** Hanging falls were capped at 144 m without a place for the rest of the height, so two rivers dropped 210 and 290 m within their last segment, and 20 others fell off a wall into a lake. `tools/waterChecks.preview.ts` now counts steep drops that are no fall, and seed 1983 has none. Stored lakes that touch at different levels keep a wall of water between them; that comes from the stored world.

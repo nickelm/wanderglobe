@@ -5,7 +5,7 @@
  * - **JavaScript** by Rolldown (Vite 8's bundler, used directly: Vite's library mode inlines
  *   the workers and the `new URL` assets as data URLs): ESM, ES2022, one output module per
  *   source module (`preserveModules`), every dependency external, into `dist/`, which mirrors
- *   `src/` (`src/core/rng.ts` → `dist/core/rng.js`). The six workers are entries of their own;
+ *   `src/` (`src/core/rng.ts` → `dist/core/rng.js`). The seven workers are entries of their own;
  *   their `new URL('./x.worker.ts', import.meta.url)` call sites are rewritten to `.js`. The
  *   fonts stay in `assets/fonts/`, which `new URL('../../../../assets/fonts/…', import.meta.url)`
  *   reaches from `dist/` as from `src/`. `tests/helpers/` builds into `dist/testing/` (the

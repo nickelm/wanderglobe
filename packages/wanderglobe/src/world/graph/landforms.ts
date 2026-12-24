@@ -108,6 +108,11 @@ export const GATE_ICE = 32;
  * belong to the lowland the ice spread over and would push a steep slope past 45°.
  */
 export const GATE_RUGGED = 64;
+/**
+ * Ground no ice sheet melted from (set only with `StampGateInput.iceSheetKettles`, the water
+ * stage's): no kettle and no kame, whatever the climate's own ice.
+ */
+export const GATE_NO_KETTLE = 128;
 /** Cells from the sea within which `GATE_SHORE` holds. */
 const SHORE_CELLS = 5;
 
@@ -123,6 +128,12 @@ export interface StampGateInput {
   province?: Uint8Array;
   /** Villages, towns and cities (unit direction, built-up radius m), as `tileSettlements` gives. */
   settlements?: readonly { dir: readonly [number, number, number]; radius: number }[];
+  /**
+   * Keeps kettles and kames to the glaciated lowlands in a cold climate (`GATE_NO_KETTLE`): a
+   * kettle is where a block of a melting ice sheet lay, so a cold volcanic arc has none, nor a
+   * range's own snow, nor ground that is warm today.
+   */
+  iceSheetKettles?: boolean;
 }
 
 /** Glaciation per biome and below the tree line, as the landform masks have it. */
@@ -169,6 +180,17 @@ const AGE: Record<number, number> = {
   [Province.SoftSediment]: 0.5,
   [Province.GlaciatedLowland]: 1,
 };
+
+/** The cold climates an ice sheet's lowland keeps its kettles in, and the rocks that never do. */
+const KETTLE_BIOMES: ReadonlySet<number> = new Set([
+  Biome.Tundra,
+  Biome.Taiga,
+  Biome.Moorland,
+  Biome.Wetland,
+  Biome.TemperateGrassland,
+  Biome.TemperateForest,
+]);
+const VOLCANIC_ROCK: ReadonlySet<number> = new Set([Rock.Basalt, Rock.Ash]);
 
 const grids = new Map<number, CubeGrid>();
 function cubeGrid(n: number): CubeGrid {
@@ -258,6 +280,7 @@ export function kindGate(kind: number, w0: number, w1: number): number {
       mul15(32767 - ramp15(hard, D.soft[0], D.soft[1]), unlayered),
     );
   }
+  if ((flags & GATE_NO_KETTLE) !== 0) return 0;
   const K = G.kettle;
   let g = mul15(
     ramp15(ice, K.ice[0], K.ice[1]),
@@ -349,6 +372,14 @@ export function buildStampGates(input: StampGateInput): Uint32Array {
       }
     }
   }
+  if (input.iceSheetKettles)
+    for (let c = 0; c < count; c++)
+      if (
+        input.province?.[c] !== Province.GlaciatedLowland ||
+        !KETTLE_BIOMES.has(input.biome[c]!) ||
+        (input.lithology && VOLCANIC_ROCK.has(rockOf(input.lithology[c]!)))
+      )
+        flags[c] |= GATE_NO_KETTLE;
   // The shore: within a few cells of the sea, by steps over the neighbors.
   let front: number[] = [];
   const shore = new Uint8Array(count);

@@ -80,6 +80,14 @@ export function archCount(
   return Math.max(1, Math.round(span / t.archSpan));
 }
 
+/** The span (m) of a bridge over a river `width` m wide: the river and the abutments. */
+export function bridgeSpan(
+  width: number,
+  t: Pick<typeof BRIDGE_TUNING, 'riverSpan' | 'abutments'> = BRIDGE_TUNING,
+): number {
+  return t.riverSpan * width + t.abutments;
+}
+
 /** Empty description arrays for a bridge list of `n` (filled by `describeBridges`). */
 export function bridgeFields(
   n: number,
@@ -119,7 +127,6 @@ export function describeBridges(
 
   for (let i = 0; i < b.cells.length; i++) {
     const c = b.cells[i]!;
-    const w = b.riverWidth[i]!;
     // The land at the crossing: the cell and its banks, wooded or cold.
     let forest = ctx.forest[c]!;
     let cold = coldBiome(ctx.biome[c]!);
@@ -131,7 +138,7 @@ export function describeBridges(
       cold ||= coldBiome(ctx.biome[x]!);
       cells++;
     }
-    const span = t.riverSpan * w + t.abutments;
+    const span = bridgeSpan(b.riverWidth[i]!, t);
     const kind = bridgeKind(
       { span, main: b.roadClass[i]! === RoadClass.Main, forest: forest / cells, cold },
       t,

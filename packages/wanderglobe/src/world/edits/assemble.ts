@@ -12,6 +12,7 @@ import type { DeformOperator, DeformPin } from './deform';
 import type { MouthEdit } from './mouth';
 import type { BermShape } from './operators';
 import type { RetainingWall } from './retaining';
+import type { EditOperator } from './stack';
 import type { TerraceFlight } from './terrace';
 import { TerrainEdits } from './terrainEdits';
 
@@ -46,6 +47,8 @@ export function terrainEditsFor(o: {
    * absent (`RETAIN.enabled`); an excerpt passes its own.
    */
   walls?: readonly RetainingWall[];
+  /** Further operators of the stack: the walls of built dams (`water/damWalls.ts`). */
+  operators?: readonly EditOperator[];
 }): TerrainEdits {
   return new TerrainEdits({
     radius: o.radius,
@@ -58,6 +61,7 @@ export function terrainEditsFor(o: {
     berms: o.berms ?? [],
     terraces: o.terraces ?? [],
     ...(o.walls ? { walls: o.walls } : {}),
+    ...(o.operators ? { operators: o.operators } : {}),
     ...(o.deform?.length ? { deform: o.deform, pins: o.pins ?? [] } : {}),
   });
 }
