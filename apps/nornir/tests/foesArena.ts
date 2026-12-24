@@ -26,6 +26,8 @@ export interface FoesArenaOptions {
   run?: number;
   /** Whether the layout's trunks, boulders and dummies stand in the way. */
   obstacles?: boolean;
+  /** The bodies the obstacles are told to follow, for a test that asks. */
+  followed?: Set<unknown>;
   /** The kinds' overlays, for a test of its own; the shipped ones if left out. */
   overlays?: Partial<Record<FoeKindId, FoeOverlay>>;
 }
@@ -42,6 +44,13 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
   const combat = new Combat({ seed, attempt });
   combat.add(combat.playerSpec());
   const field = opts.obstacles ? provingObstacles(ground) : null;
+  if (field && opts.followed) {
+    const { followed } = opts;
+    const follow = field.follow.bind(field);
+    const unfollow = field.unfollow.bind(field);
+    field.follow = (b) => (followed.add(b), follow(b));
+    field.unfollow = (b) => (followed.delete(b), unfollow(b));
+  }
   combat.sight = provingSight(ground, field);
   const shared = { combat, ground, radius: ground.radius, seed, attempt, obstacles: field };
   const wolves = new Wolves(shared);

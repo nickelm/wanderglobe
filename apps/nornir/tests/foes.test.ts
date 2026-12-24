@@ -433,6 +433,48 @@ describe('foes: refuges', () => {
     expect(a.foes.hunting('player')).toBe(0);
   });
 
+  it('climb what the player climbs: up a 40° ramp, and not up one of 46°', () => {
+    /** The player on a ramp's top, 4 m up; the camp north of its foot. What the rövare reached. */
+    const ramp = (deg: number) => {
+      const a = foesArena(
+        testLayout([
+          {
+            kind: 'ramp',
+            x: 0,
+            y: 20,
+            heading: Math.PI,
+            width: 6,
+            rise: 4,
+            angle: deg * DEG,
+            top: 4,
+          },
+        ]),
+      );
+      const run = 4 / Math.tan(deg * DEG);
+      a.place(0, 20 - run - 2, 0);
+      expect(a.feetOver()).toBeCloseTo(4, 3);
+      const group = a.spawn('rovare', 0, 31, { count: 2 });
+      let highest = 0;
+      let held = false;
+      a.run(15, () => {
+        for (const f of group.foes) {
+          highest = Math.max(highest, a.feetOver(f));
+          if (f.state === 'held') held = true;
+        }
+      });
+      return { highest, held, blows: hitsOnPlayer(a).length, shouted: shouts(a).length };
+    };
+    const up = ramp(40);
+    expect(up.shouted).toBe(1);
+    expect(up.highest).toBeGreaterThan(3.9);
+    expect(up.blows).toBeGreaterThan(0);
+    const steep = ramp(46);
+    expect(steep.shouted).toBe(1);
+    expect(steep.highest).toBeLessThan(0.5);
+    expect(steep.held).toBe(true);
+    expect(steep.blows).toBe(0);
+  });
+
   it("stop at the pool's wade line and do not swim", () => {
     // A pool 2 m deep, its beach shelving toward the camp in the north.
     const a = foesArena(
@@ -461,6 +503,39 @@ describe('foes: refuges', () => {
     // A troll wades deeper than a människa, and no deeper than its own line.
     expect(trollDeepest).toBeLessThanOrEqual(TROLL.body.wade + 1e-6);
     expect(trollDeepest).toBeGreaterThan(deepest);
+  });
+});
+
+describe('foes: what stands on the ground', () => {
+  it('keep a body off a trunk, and tell the records which bodies to follow', () => {
+    const followed = new Set<unknown>();
+    const trunk = { x: 0, y: 7, r: 0.5 };
+    const a = foesArena(
+      testLayout([{ kind: 'trunk', x: trunk.x, y: trunk.y, radius: trunk.r, height: 6 }]),
+      { obstacles: true, followed },
+    );
+    a.place(0, 0, 0);
+    const group = a.spawn('rovare', 0, 14, { count: 2 });
+    const [troll] = a.spawn('rovare', 3, 15, { people: 'troll' }).foes;
+    expect([...followed]).toEqual(a.foes.all.map((f) => f.controller.body));
+    const nearest = new Map(a.foes.all.map((f) => [f, Infinity]));
+    a.runUntil(
+      15,
+      () => new Set(hitsOnPlayer(a).map((b) => b.id)).size === 3,
+      () => {
+        for (const f of a.foes.all) {
+          const p = a.at(f);
+          nearest.set(f, Math.min(nearest.get(f)!, Math.hypot(p.x - trunk.x, p.y - trunk.y)));
+        }
+      },
+    );
+    // Round it and at the player, never nearer than the two radii.
+    expect(new Set(hitsOnPlayer(a).map((b) => b.id)).size).toBe(3);
+    for (const f of group.foes)
+      expect(nearest.get(f)!).toBeGreaterThan(trunk.r + f.controller.tuning.radius - 0.02);
+    expect(nearest.get(troll)!).toBeGreaterThan(trunk.r + troll.capsule.radius - 0.02);
+    a.foes.clear();
+    expect(followed.size).toBe(0);
   });
 });
 
@@ -610,6 +685,13 @@ describe('foes: flee, leash and death', () => {
       ['rovare', 'troll', 'rest', TROLL.health],
     ]);
     expect(a.apart(all[2]) - Math.hypot(40, 60)).toBeLessThan(1);
+    // A group fallen to the last foe and gone from the scene comes back too.
+    a.combat.hurt(all[2].id, 500, 'player');
+    a.run(TROLL.gone + 0.2);
+    expect(a.foes.groups).toHaveLength(1);
+    a.foes.reset();
+    expect(a.foes.all.map((x) => x.people?.id)).toEqual(['human', 'human', 'troll']);
+    expect(a.foes.groups.map((g) => g.id)).toEqual([4, 5]);
     a.foes.clear();
     expect(a.foes.all).toHaveLength(0);
     expect([...a.combat.fighters.keys()]).toEqual(['player']);

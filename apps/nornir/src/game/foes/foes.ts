@@ -330,6 +330,8 @@ export class Foes {
   private acc = 0;
   private groupCount = 0;
   private events: FoeEvent[] = [];
+  /** What was spawned since the last clear, for the reset: the fallen groups too. */
+  private placed: { kind: FoeKindId; home: Vec3d; opts: SpawnOptions }[] = [];
 
   constructor(opts: FoesOptions) {
     this.numbers = opts.numbers ?? FOES;
@@ -463,6 +465,11 @@ export class Foes {
       overlay?.spawned?.(f, this);
     }
     this.groups.push(group);
+    this.placed.push({
+      kind,
+      home: group.home.clone(),
+      opts: { count: size, people: people?.id, ruin: opts.ruin },
+    });
     return group;
   }
 
@@ -470,17 +477,17 @@ export class Foes {
   clear(): void {
     for (const g of this.groups) for (const f of g.foes) this.remove(f);
     this.groups.length = 0;
+    this.placed = [];
   }
 
-  /** Every group again at its home, resting at full strength (the page's reset). */
+  /**
+   * Every group spawned since the last clear again at its home, resting at full strength, those
+   * that fell to the last foe too (the page's reset).
+   */
   reset(): void {
-    const homes = this.groups.map((g) => ({
-      kind: g.kind.id,
-      home: g.home.clone(),
-      opts: { count: g.size, people: g.people?.id, ruin: g.ruin ?? undefined },
-    }));
+    const placed = this.placed;
     this.clear();
-    for (const h of homes) this.spawn(h.kind, h.home, h.opts);
+    for (const p of placed) this.spawn(p.kind, p.home, p.opts);
   }
 
   /** No resting foe looks for the player for `seconds` from now (the quiet after a load). */
