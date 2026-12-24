@@ -361,7 +361,7 @@ export class FoeFigure implements FoeView {
         twin.stir();
       }
       const { distance } = drawn;
-      twin.update(this.turned, d, { basis: this.basis, distance, fade, flash: f.flash }, dt);
+      twin.update(this.turned, f, { basis: this.basis, distance, fade, flash: f.flash }, dt);
     }
     const thin = Math.max(fade, twin?.thinned ?? 0);
     if (f.dissolve !== thin) f.dissolve = thin;

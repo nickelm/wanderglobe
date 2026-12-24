@@ -13,6 +13,7 @@
  *   with nothing of it to be seen, its shadow included, as soon as it is there and whenever its
  *   level of detail is another, and the swirl with it.
  */
+import { Vector3 } from 'three/webgpu';
 import type { Group, Matrix4 } from 'three/webgpu';
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
@@ -28,6 +29,8 @@ import { ShapeSwirl, SWIRL } from './shapeSwirl';
 
 /** Frames drawn unseen for each of the beast's meshes. */
 const WARM = 2;
+/** The dust is about the middle of who leans, a troll above all: so much of the way to its head, after so long (s). */
+const LEAN = { share: 0.5, after: 0.12 } as const;
 
 export class ShapeTwin {
   readonly figure: CharacterFigure;
@@ -40,6 +43,9 @@ export class ShapeTwin {
   private warm = 0;
   private level = -1;
   private gone = false;
+  /** How far before the feet the swirl's middle is (m), and which way. */
+  private lean = 0;
+  private readonly ahead = new Vector3();
 
   constructor(
     assets: CharacterAssets,
@@ -98,13 +104,18 @@ export class ShapeTwin {
     if (this.goal === 0 && this.blend === 0) this.swirl.calm();
   }
 
+  /** How far before its feet a figure has its head (m). */
+  private static headOf({ animator }: CharacterFigure): number {
+    return animator.model.t[animator.rig.role.head * 3 + 2];
+  }
+
   /**
-   * One frame: whether the foe is in its shape now, what the person's figure is told (before it
-   * takes that in), how it is turned, and how far a fallen one is gone.
+   * One frame: whether the foe is in its shape now, the person's figure (before it takes in what
+   * it is told), how it is turned, and how far a fallen one is gone.
    */
   update(
     turned: boolean,
-    drive: Readonly<ActorDrive>,
+    person: CharacterFigure,
     frame: { basis: Matrix4; distance: number; fade: number; flash: number },
     dt: number,
   ): void {
@@ -122,10 +133,14 @@ export class ShapeTwin {
       this.blend = goal ? Math.min(1, this.blend + by) : Math.max(0, this.blend - by);
     }
     f.object.quaternion.setFromRotationMatrix(frame.basis);
+    // Of the two the one that is seen is posed. It is there at once where a swirl begins.
+    const lean = LEAN.share * ShapeTwin.headOf(this.person ? person : f);
+    this.lean += (lean - this.lean) * (swirl.time <= dt ? 1 : 1 - Math.exp(-dt / LEAN.after));
+    this.ahead.setFromMatrixColumn(frame.basis, 2);
     swirl.object.quaternion.copy(f.object.quaternion);
     f.dissolve = Math.max(1 - 2 * this.blend, frame.fade);
     f.flash = frame.flash;
-    tell(drive, f.drive);
+    tell(person.drive, f.drive);
     f.update(dt, { distance: frame.distance, visible: this.beast });
     if (f.stats.level !== this.level) {
       this.level = f.stats.level;
@@ -144,6 +159,7 @@ export class ShapeTwin {
     if (!this.ready) return;
     placeCameraRelative(this.figure.object, feet, eye);
     placeCameraRelative(this.swirl.object, feet, eye);
+    this.swirl.object.position.addScaledVector(this.ahead, this.lean);
     if (this.warm > 0) this.warm--;
   }
 

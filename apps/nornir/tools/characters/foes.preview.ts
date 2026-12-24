@@ -780,8 +780,8 @@ it('draws the first foes', async () => {
           tiles.push(
             await p.shoot({
               eye: [-78 + far, y - 0.25 * far, 0.75 * tall + 0.4],
-              at: [-78, y, 0.52 * tall],
-              fov: 34,
+              at: [-78, y + 0.12 * tall, 0.52 * tall],
+              fov: 36,
             }),
           );
           notes.push(`${what}: ${says(p, f)}, ${twin.figure.animator.state.actionClip ?? '-'}`);
