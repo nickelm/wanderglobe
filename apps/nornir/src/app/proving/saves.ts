@@ -40,7 +40,10 @@ export interface ProvingPlace {
   heading: number;
   /** The feet over the patch's ground (m): for the readout; the place puts it on the floor there. */
   feet: number;
-  /** The packs at the den, by size (D-712: the wolves themselves are not saved). */
+  /**
+   * The packs at the den, by size (D-712: the wolves themselves are not saved); a jättevarg's
+   * pack is left out.
+   */
   packs: number[];
 }
 

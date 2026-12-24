@@ -198,6 +198,16 @@ describe('the jättevarg: the host', () => {
     return { ground, combat, wolves, looks };
   };
 
+  it('keeps a pack of vargar for a save, and never a jättevarg’s', () => {
+    const { wolves } = host();
+    wolves.spawn(3, { leader: true });
+    expect(wolves.kept).toEqual([]);
+    wolves.spawnAt(20, 20, 2);
+    expect(wolves.kept).toEqual([2]);
+    wolves.spawn(4);
+    expect(wolves.kept).toEqual([4]);
+  });
+
   it('starts a pack under a leader at the den and gives each figure its look', () => {
     const { wolves, looks } = host();
     wolves.spawn(2, { leader: true });

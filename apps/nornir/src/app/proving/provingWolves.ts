@@ -130,6 +130,14 @@ export class ProvingWolves implements SceneExtra {
     this.sync();
   }
 
+  /**
+   * The packs a save keeps, by size: those of vargar alone. A jättevarg's pack is one of the
+   * page's foes, which a load takes away.
+   */
+  get kept(): number[] {
+    return this.rules.packs.filter((k) => !k.leader).map((k) => k.size);
+  }
+
   /** Every pack back at its den, resting (the page's reset). */
   reset(): void {
     this.rules.reset();

@@ -37,7 +37,8 @@
  * puts the mixed dozen (the dvärgar, alver and vättar are not in it), × takes all away. _Night_
  * is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a phone the
  * row is folded under its label. Tab, a click or a tap and the abilities work on them as on
- * wolves; R puts every group back at its home. They are not saved: a load takes them away.
+ * wolves; R puts every group back at its home. They are not saved, nor is the pack under a
+ * jättevarg: a load takes them away.
  *
  * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
  * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
@@ -460,7 +461,7 @@ async function start(): Promise<void> {
           feet: c.height - ground.elevation,
           health: me.health,
           vigor: me.vigor,
-          packs: wolves.rules.packs.map((k) => k.size),
+          packs: wolves.kept,
           // What is drawn, made in the creator or not.
           character: recordOf(currentCharacter()),
         };
