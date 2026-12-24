@@ -13,6 +13,7 @@ import {
 } from 'three/webgpu';
 import { Vec3d } from '../../core/vec3d';
 import { placeCameraRelative } from '../common/cameraRelative';
+import { dropMesh, forgetMesh } from '../common/dropMesh';
 
 /** Segments to draw: xyz per vertex relative to `anchor` (m), two per segment, rgb per vertex. */
 export interface DebugLineSet {
@@ -47,12 +48,12 @@ export class DebugLineLayer {
   /** Replaces what is drawn (null clears it). */
   set(set: DebugLineSet | null): void {
     if (this.lines) {
-      this.group.remove(this.lines);
-      this.lines.geometry.dispose();
+      dropMesh(this.lines);
       this.lines = null;
     }
     if (this.ghost) {
       this.group.remove(this.ghost);
+      forgetMesh(this.ghost);
       this.ghost = null;
     }
     if (!set || set.positions.length === 0) return;

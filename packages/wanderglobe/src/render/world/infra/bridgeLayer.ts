@@ -46,6 +46,7 @@ import type { StructureItem } from '../../../world/obstacles';
 import { placeBridge } from '../../../world/structures/bridges';
 import { assembleRetainingWall, placeRetainingWall, retainingWallExtent } from './retainingWalls';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
 
@@ -188,8 +189,7 @@ export class BridgeLayer {
       if (b.lastUsed === this.frame) continue;
       b.mesh.visible = false;
       if (this.frame - b.lastUsed > 300) {
-        this.group.remove(b.mesh);
-        b.mesh.geometry.dispose();
+        dropMesh(b.mesh);
         this.built.delete(i);
       }
     }
@@ -246,8 +246,7 @@ export class BridgeLayer {
     this.wallsOf = walls;
     for (const [i, b] of this.built)
       if (i < 0) {
-        this.group.remove(b.mesh);
-        b.mesh.geometry.dispose();
+        dropMesh(b.mesh);
         this.built.delete(i);
       }
     const R = (this.wallRadius = this.terrain.meshOptions()?.radius ?? this.radius);
@@ -333,10 +332,7 @@ export class BridgeLayer {
   }
 
   clear(): void {
-    for (const b of this.built.values()) {
-      this.group.remove(b.mesh);
-      b.mesh.geometry.dispose();
-    }
+    for (const b of this.built.values()) dropMesh(b.mesh);
     this.built.clear();
     this.near = [];
   }

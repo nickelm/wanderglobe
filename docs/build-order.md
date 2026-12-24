@@ -2965,6 +2965,12 @@ In the first row "before" still climbs with every road, and "after" levels out a
 
 **The sixth test on the phone** (2026-12-24, build 72f5e0d, with the roads fix and the water plan): the walk works. Niklas: "It's amazing. Now works with good fps without having to turn off anything! Did not disable water." His screenshot shows 42.6 ms a frame on average, 102 ms at most, 23 frames a second, at 1.5 pixels per CSS pixel. How long a walk holds is not known yet, nor whether a world made anew on the phone now gets through its roads in one visit.
 
+**The seventh test on the phone** (2026-12-24, after the sign-off): "Worked, but then I was swimming near Grarn Glacier and had the white flash: last visit ended without closing just now, while you were walking (world 1983), with 497 MiB of graphics memory in use (at most 534)." The sentence names no frames, so the walk had drawn at least 60, and the graphics memory was steady. The page's own memory grew: three's renderer (r187) keeps a record of every mesh it has drawn, with its geometry's arrays, until the mesh or its material sends `dispose`, while the layers took a dropped mesh out of the scene and freed its geometry alone. The grass carpet makes a new mesh every 4 m, so each kilometer left about 120 MiB behind, over 1 MiB a second at a run. The figures come from the bench; the phone gives no reason for its reset.
+
+`dropMesh` (`render/common/dropMesh.ts`) now lets a mesh go for good in every layer of the world view and the map: the carpet, the trees, the towns, the buildings, the water's sheets, the walls, the bridges, the tunnels and the map's tiles, lights and glyphs. Over a swim of 18 km from the glacier (seed 1983, the device budget, without the terraces) the renderer's records fell from 87 to 28, and the live heap ended at 1,139 MiB instead of 1,198, with 1 MiB more over the last 3 km. That swim moved 300 m a frame and so made 59 carpets; walked, the same distance makes about 4,400.
+
+The water's pool had a jump of its own: once its spare room was used, the next stream copied all 112 MiB into a pool 40% larger. The plan now leaves room for 65,536 segments, which a swim of 20 km did not fill (48,000), and the pool grows by as many at a time.
+
 **Still open here.** The plan keeps about 245 MiB in the walk that a world without water does not (`?water=0`); the largest parts are the segments' two records (99 MiB), the streams' and the fields' global maps (62 MiB) and the bare ground (25 MiB). While the player travels the streams still accumulate, about 1 MiB per data tile of 12 km: nothing for a walk, and up to the 1.4 GB above for a flight round the world. Letting them go there needs the renderer's kept edit functions to watch `era` too.
 
 **Signed off** 2026-12-24 (Niklas: "Signing off. Will try it all end to end as well as the tablet later."); its open questions hold as D-1041 to D-1043. Owed: a long walk, a world made anew on the phone, the start screen's and the creator's fit, and the Galaxy Tab.
@@ -2998,6 +3004,79 @@ World track, after WP-2.73 (P-052, D-963). Meshes a height field cannot hold, ea
 Engine, on WP-2.118 and WP-2.119. For a region, a grid at 16 m from the drawn ground (6.25 million cells for 40 × 40 km, about 6 MB), refined to 4 m along a route's corridor and the edits' banks: each cell's slope class under the movement rules (the limits are parameters the game passes), water depth and the share of it obstacles block (trees as a share, not as blocked cells, so D-557's 4 m lanes do not alias); off-grid links for tunnels, bridges and fords. A reachability query and a route between two points (A* over the slope classes with Tobler's cost, on the heap of `src/world/networks/router.ts`), built in a worker and cached in Nornir's store, keyed by the limits. Phase 4's travel plans read the graph, not the field (Rule 9). D-704.
 
 **Done when:** on seeds 1983, 4, 7 and 27, a 40 × 40 km region builds in a worker within a minute on the G14 and its cache reloads in under a second; a test on synthetic ground finds a switchback route up a slope whose fall line is too steep; the field's slope classes agree with the controller's on 1,000 sampled cells; a report of each seed's upland share by slope class, so D-700's numbers can be judged.
+
+**Handover** (2026-12-24, `claude/vigilant-bohr-26kl2c`, from 00c8b4c; world track; nothing under `apps/nornir` changed; no new decision ids; no generator, alignment or contract version moved). **Built.**
+
+- **The field** (`packages/wanderglobe/src/world/walk/`, published through `@nickelm/wanderglobe/query`). `buildWalkField` fills a 16 m grid over up to 40 × 40 km from the drawn ground: a slope class under the limits passed (`climb` along a move and `stand` on the full gradient are separate, D-700), a water class, the share that trees and houses take, and the height. A cell an edit reaches is read sixteen times, 4 m apart, and takes the flattest quarter, so a road 5 m wide across a slope is a way; a cell at a river is deep where 3 of 16 samples are. The build order's 4 m refinement is these samples and the search's second pass; no 4 m grid is stored.
+- **The links.** Every run of a road or a path that the ground does not carry (tunnels, bridges, arches) and every ford, between the cells at its ends.
+- **The way** (`findWalk`). First A* over the cells with Tobler's cost along each move, on the router's heap; then A* every 4 m on the drawn ground in a corridor about that way, where the limits are closed. Where the second ends short, its cells are closed and the first goes on from what it knew, at most 48 times. The answer has the line, its length, climb and time, or a reason and the nearest place reached.
+- **The way round** (`nearWay`), WP-2.127's request: one call on the live ground and its obstacles for a body that something holds, within 40 m, at most 600 places read. It needs no field, no worker and no GPU.
+- **The build in workers** (`src/workers/walk.worker.ts`, `WalkWorkers`; `walkHostOf` in `/world` gives the main thread's half). The main thread synthesizes the data tiles, holds two rows of them at most and sends each patch with the part of the edit stack that reaches it (`EditStack.bakedFor`, new). Progress and cancel are there. `walkInline` runs the same jobs without workers.
+- **The record.** `walkFieldKey` names the world, the roads' and rivers' versions, the region and the limits; `saveWalkField` and `loadWalkField` take the game's own `GameStore`. The game names the store.
+- **The tool**, `tools/walkability.preview.ts`: the build, the checks, the ways, the maps.
+
+**The done-whens.** (1) **A minute on the G14: owed.** Not measured; this machine has 4 CPUs and no GPU. Here a region takes 52 to 82 s with three workers (below), and 1 to 1.4 s of that is the main thread's own work. A cached field unpacks in 0.16 to 0.2 s in Node; IndexedDB's own time in a browser was not measured. (2) **The switchback**: `tests/walkField.test.ts` finds one up a slope whose fall line is too steep, and refuses it where the ground is a wall. (3) **The controller's classes** at 1,000 cells per seed, against `KinematicBody.slopeAt` on the whole world's edits: below. (4) **The report by slope class**: below.
+
+| Seed | Region (village to peak)           | Build | GPU's part | Workers' sum | Record, packed | Same class | Same stand or slide | Same water |
+| ---- | ---------------------------------- | ----- | ---------- | ------------ | -------------- | ---------- | ------------------- | ---------- |
+| 1983 | Lost to Mount Kaarlost, 5,526 m    | 79 s  | 2.7 s      | 226 s        | 6.4 MB         | 998        | 1,000               | 1,000      |
+| 4    | Lasapra to Mount Petio, 6,884 m    | 61 s  | 2.1 s      | 173 s        | 5.9 MB         | 990        | 1,000               | 1,000      |
+| 7    | Skenaand to Mount Bredu, 10,015 m  | 52 s  | 3.2 s      | 141 s        | 5.9 MB         | 974        | 1,000               | 1,000      |
+| 27   | Sataun to Mount Raurmanuk, 8,475 m | 82 s  | 2.7 s      | 228 s        | 6.3 MB         | 971        | 1,000               | 998        |
+
+"GPU" is lavapipe's synthesis on the CPU. Timed with nothing else running; with another program on two of the CPUs seed 1983 took 116 s. Three builds of it gave the same bytes. The field is 12.8 MB in memory. The main thread holds 6 to 9 data tiles at once; the whole Node process grew by 425 to 495 MiB, workers and lavapipe included.
+
+**The disagreements.** Nearly all are cells over 60° where the body's own samples find no floor within its reach and it answers _unknown_; it slides there too. A few are edited cells, which take their flattest quarter. The class speaks for a cell's middle: of four random places in each cell, 3,974, 3,927, 3,823 and 3,696 of 4,000 are stood on or slid off as the cell says. Of the straight 16 m walks from a cell to the next, body and field differ on 15, 15, 40 and 53 (of 976, 894, 777 and 765), which is why a way is walked again on the ground before it is given.
+
+**The regions by slope class** (%; the regions are the highest massifs with a village within 15 km, so they are each seed's steepest country, not its average):
+
+| Seed, land     | under 10° | to 20° | to 30° | to 40° | 40 to 46° | 46 to 60° | over 60° |
+| -------------- | --------- | ------ | ------ | ------ | --------- | --------- | -------- |
+| 1983, all      | 16.1      | 34.5   | 29.8   | 13.8   | 3.4       | 2.3       | 0.2      |
+| 1983, > 1500 m | 14.4      | 33.3   | 30.8   | 14.9   | 3.7       | 2.6       | 0.3      |
+| 4, all         | 33.3      | 24.9   | 17.0   | 11.0   | 5.0       | 7.5       | 1.3      |
+| 4, > 1500 m    | 5.8       | 18.4   | 25.8   | 21.8   | 10.2      | 15.3      | 2.6      |
+| 7, all         | 6.4       | 16.2   | 21.9   | 19.5   | 10.7      | 19.8      | 5.5      |
+| 7, > 1500 m    | 4.7       | 13.6   | 21.8   | 20.8   | 11.5      | 21.5      | 6.0      |
+| 27, all        | 8.8       | 19.4   | 25.6   | 19.4   | 8.4       | 14.1      | 4.3      |
+| 27, > 1500 m   | 7.3       | 18.7   | 26.1   | 20.1   | 8.7       | 14.6      | 4.5      |
+
+**The ways** (the player's limits and 9 m/s; the time is the answer's estimate, "found in" is this machine's):
+
+| Seed | From, to                     | Straight | Answer                                   | Tries, found in |
+| ---- | ---------------------------- | -------- | ---------------------------------------- | --------------- |
+| 1983 | Lost, Mount Kaarlost         | 6.1 km   | 6.5 km, 1,205 m up, 18 min               | 1, 0.9 s        |
+| 1983 | Brostak, Mount Lan (2,140 m) | 8.9 km   | 10.7 km, 2,136 m up, 31 min              | 4, 6 s          |
+| 4    | Lasapra, Mount Petio         | 14.1 km  | 24.8 km, 7,401 m up, 81 min              | 15, 20 s        |
+| 4    | Segioci, Mount Petio         | 14.3 km  | 38.8 km, 8,793 m up, 114 min             | 20, 42 s        |
+| 7    | Skenaand, Mount Bredu        | 14.0 km  | **refused**, _slope_, 243 m from the top | 6, 11 s         |
+| 27   | Sataun, Mount Raurmanuk      | 14.8 km  | 26.1 km, 6,261 m up, 78 min              | 16, 21 s        |
+
+Twenty ways per seed between places drawn at random, 4 to 10 km apart: 20, 20, 17 and 19 found on 1983, 4, 7 and 27; three on seed 7 were refused for the slope and one on 27 gave up after its 48 tries. Most took one try and 0.6 to 2 s, the worst 74 s. A body on `KinematicBody` then walked the first way of each region: of 410, 1,912, 1,835 and 1,887 straight pieces it was held on 0, 1, 2 and 0, and `nearWay` led it round each. Brostak's way to Mount Lan held it on 3 of 666.
+
+**The links on a real world.** Seed 1983 round a mountain road with tunnels (`AT=0.39114,-0.17213,-0.90409`, 20 km): nine tunnels and one bridge; a body walked all nine tunnels end to end, and the search took six and went round three and the bridge, which was quicker. Brostak's region: one bridge and one ford, both taken by a walker who does not swim.
+
+**The way round's cost**, for a wolf's limits (35° and 41°, wade 0.4 m) between places 20 m apart that a straight walk could not join: half within 3.5 to 4.2 ms, 95% within 5.3 to 6.4 ms, the worst 8 to 11 ms with nothing else running; on the loaded machine single calls took up to 116 ms. It arrives in 40 to 71% of them; the rest are walls or ways longer than its 600 places. Ask it when a wolf has been held for some tenths of a second, one wolf a frame, and let a wolf that gets no answer hold its ground.
+
+**Images** (`packages/wanderglobe/tools/out/wp2123/`, not committed): `<seed>-region.png` the 40 km region and `<seed>-way.png` the way near by; green to red the slope classes, purple over 60°, blue water, magenta links, a white line a way found, a black one a refusal, the ring the goal.
+
+**Seen on the maps, not this package's.** The generated ground has straight steep steps of about 40 m within 50 m on the lines between two cells of the 1.5 km global grid, beside great escarpments: on seed 1983 at (0.39543, −0.16587, −0.90340), several hundred meters long, and on seed 4 near Mount Petio. The raw data tile has them before any edit. They are walls to a walker and look artificial.
+
+**Limits.** A way that is found was walked on the ground; a refusal is evidence and no proof (b). Town walls and houses are a quarter share of a town's disc, not blocked cells (c). The trees and rocks on a way's 4 m line are not solid to it; a body goes round them, and `nearWay` helps. A field is built from the world as opened: a dam or a pad the game adds later is not in it unless the game puts it in the key's `also` and builds anew. A world whose ground the edits move sideways by layer 0's or the settle kernel's residual switches cannot be sent to the workers; `walkHostOf` says so with an error, and only the review switches `?deform=` and `?settle=1` do this.
+
+**Checks.** On the branch before the last two merges: the CPU suite, 246 files and 2,372 tests, passes, and of `tests/gpu/` the five files that use the edit stack or open a world (channelSection, detailKernel, fineRelief, openWorldSave, worldQuery). After merging `main` (a2a2bfe) and the phone's fix (ebf71eb): the type check, lint and the water, layering, contract, package, touch and walk tests. The contract's digests and pinned types are untouched; the listing of published names gains 38 and loses none.
+
+**Not verified.** The G14's minute. Anything in a browser: `WalkWorkers` with real Web Workers, the store in IndexedDB, a phone's memory (the tests and the tool run the same jobs in Node's worker threads, and the package's test builds the worker). A build while the player walks, and its effect on frames.
+
+**Open questions** (recommendations). (a) **12.8 MB in memory, not 6.** The second byte is the height, without which the search would read the ground for every grade. 6 MB is what the store keeps. Keep. (b) **A refusal is no proof**, and a hard summit takes up to a minute here. For WP-2.125 a candidate peak needs a found way, so a wrong refusal only costs a candidate. Keep; pass fewer `tries` where time matters. (c) **Town walls.** Ways through walled towns may cross a curtain wall. Enter the walls as closed cells with their gates open when a journey first needs it, not now. (d) **`trimStreams`** may be used only before the scenes are shown, since drawn tiles hold the streams' ids; a build during play leaves the streams of about 25 tiles until the world view trims its own. Build the field while loading. (e) **The way round's cap** of 600 places on 1.5 m. Keep until the wolves use it. (f) **"Upland"** is not defined; the report gives all land and the land over 1,500 m. Keep these two. (g) **D-700's numbers.** On these massifs 9 to 12% of the ground over 1,500 m of seeds 4, 7 and 27 lies between 40° and 46°, and 18 to 28% over 46°, yet four of the five summits above are walked up. Keep 40° and 46°, and let WP-2.124's paths open the rest. (h) **The straight steps on the global grid's lines** want a package of their own, since a fix changes the world. Recommended before the next generator bump.
+
+**Signed off** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"); its open questions (a) to (h) hold as D-1044 to D-1051. Owed: a region within a minute on the G14, and a build in a browser.
+
+### WP-2.167 The straight cuts in the ground
+
+World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.
+
+**Done when:** a measure of the steps along the grid's lines against the lines between them, on seeds 1983, 4, 7 and 27, shows no excess, and a test on synthetic maps fails without the cure; frames before and after at three of the worst cuts and at three great cliffs, with the sites as review places; the kernel's cost up at most 3%; a test puts a built dam in a portal's tile; `GENERATOR_VERSION` moves, and the contract's digests only by Niklas's approval.
 
 ### WP-2.124 Paths up the slopes
 

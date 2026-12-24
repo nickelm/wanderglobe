@@ -30,6 +30,7 @@ import { buildSheet, drapeFaces, SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
 import type { SheetTile } from './sheetTiles';
+import { dropMesh } from '../../../common/dropMesh';
 
 export interface WaterSurfaceOptions {
   /** Milliseconds of building per frame; a tile's cells and mesh, about 20 ms, are one step. */
@@ -358,9 +359,7 @@ export class WaterSurface {
   }
 
   private drop(e: Entry): void {
-    if (!e.mesh) return;
-    this.group.remove(e.mesh);
-    e.mesh.geometry.dispose();
+    if (e.mesh) dropMesh(e.mesh);
   }
 
   /** Drops every sheet. */

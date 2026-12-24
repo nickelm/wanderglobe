@@ -141,6 +141,7 @@ import type { FactsTile, RootInput } from './groundRoots';
 import { castShadows } from '../lighting/objectShadow';
 
 export * from '../../../world/placement/cover';
+import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -1388,15 +1389,12 @@ export class GroundCoverLayer {
    */
   release(): void {
     this.clear();
-    for (const m of this.meshes.values()) {
-      this.group.remove(m);
-      m.geometry.dispose();
-    }
+    for (const m of this.meshes.values()) dropMesh(m);
     this.meshes.clear();
   }
 
   dispose(): void {
-    for (const m of this.meshes.values()) m.geometry.dispose();
+    for (const m of this.meshes.values()) dropMesh(m);
     this.meshes.clear();
     this.chunks.clear();
     this.material.dispose();

@@ -46,6 +46,7 @@ import { placePlanetCentered } from '../common/cameraRelative';
 import { srgbToLinear } from '../common/palette';
 import type { Vec3d } from '../../core/vec3d';
 import { TWILIGHT_MU } from './mapDaylight';
+import { dropMesh } from '../common/dropMesh';
 
 /** Halo extent in core radii (the quad's half-size). */
 const HALO = 4;
@@ -160,8 +161,7 @@ export class MapLights {
   /** Replaces the lights (or removes them with null). */
   setLights(list: MapLightList | null): void {
     if (this.mesh) {
-      this.group.remove(this.mesh);
-      this.mesh.geometry.dispose();
+      dropMesh(this.mesh);
       this.mesh = null;
     }
     if (!list || list.count === 0) return;

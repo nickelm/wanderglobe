@@ -80,6 +80,7 @@ import { LIGHT_FLOATS, LIGHT_KINDS, lightPointMaterial, lightQuad } from './ligh
 import type { BuiltSite, InfraScene } from './infraScene';
 import { castShadows } from '../lighting/objectShadow';
 import { GROUND_PROFILE } from '../../../profiles/ground';
+import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
 
@@ -657,10 +658,7 @@ export class StructureLayer {
   }
 
   private dropTile(tile: BuiltTile): void {
-    for (const m of tile.meshes) {
-      this.group.remove(m);
-      m.geometry.dispose();
-    }
+    for (const m of tile.meshes) dropMesh(m);
   }
 
   clear(): void {
