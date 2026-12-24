@@ -38,7 +38,9 @@ import {
 } from 'three/webgpu';
 import type { Node as TslNode } from 'three/webgpu';
 import {
+  abs,
   clamp,
+  cross,
   dFdx,
   dFdy,
   Discard,
@@ -1196,6 +1198,7 @@ export class TerrainRenderer {
       const groundSteep = sqrt(max(float(1).sub(upness.mul(upness)), 0))
         .div(upness)
         .div(max(exaggeration, 1e-3));
+      const facetUp = max(abs(dot(normalize(cross(positionDx, positionDy)), radial)), 0.05).toVar();
       const onLand = offshore.not().and(this.parts.rivers.greaterThan(0.5));
       // A planned river runs on under the sea at its mouth, where it keeps the surf away.
       const byRivers = rawHeight.greaterThan(-20).and(this.parts.rivers.greaterThan(0.5));
@@ -1215,6 +1218,9 @@ export class TerrainRenderer {
               lakeWidth: lakeWidth!,
               shore: surfaceAttr.z,
               height: rawHeight,
+              steep: sqrt(max(float(1).sub(facetUp.mul(facetUp)), 0))
+                .div(facetUp)
+                .div(max(exaggeration, 1e-3)),
             })
           : null;
       const riverCover = reach

@@ -60,6 +60,12 @@ const TAU = 2 * Math.PI;
 export const CARRIED: readonly [number, number] = [1.6, 3.2];
 /** The distance to a lake's or the sea's shore (m, positive in it) over which the water is theirs. */
 const LAKE_SHORE: readonly [number, number] = [-6, -2];
+/**
+ * The rise per meter of a mesh's facet over which its standing water is none: on the face of a fall
+ * the depth runs from the pool's at the foot to the upper river's at the lip, and says nothing of
+ * what lies between.
+ */
+const FACE: readonly [number, number] = [1, 1.6];
 /** The part of a belt's width its widest thread takes, for the same test. */
 const THREAD_SHARE = 0.22;
 /** The braid's share over which the ground turns from one channel into threads (`packSections`). */
@@ -153,6 +159,8 @@ export interface PlannedInputs {
   shore: F;
   /** The ground's height (m). */
   height: F;
+  /** The rise per meter of the mesh's facet here. */
+  steep: F;
 }
 
 /** What `sample` finds, as variables of the calling shader function. */
@@ -222,6 +230,9 @@ export class PlannedShading {
     const word = (id: Node<'int'>, k: number) =>
       this.records.element(id.mul(WATER_VEC4S).add(k)) as V4;
     const fp = max(i.footprint, 0.02).toVar();
+    // No water stands on a cliff: what falls there is the river's by its line, the rest is rock.
+    const face = smoothstep(FACE[0], FACE[1], i.steep).mul(mesh).toVar();
+    out.channel.assign(face);
     const minHalf = fp.mul(style.minPixels).mul(0.5).toVar();
     // The nearest channel and the nearest belt by their drawn banks: the record, the place along
     // it, the offset from it, and the half-width with its ragged edge.
@@ -340,6 +351,7 @@ export class PlannedShading {
       const channelWidth = half.mul(2).mul(mix(float(1), float(THREAD_SHARE), belt));
       const carried = mesh
         .mul(smoothstep(CARRIED[0], CARRIED[1], channelWidth.div(max(i.spacing, 0.5))))
+        .mul(float(1).sub(face))
         .toVar();
       // A vertex in the channel lifts the mesh as far as the next ones: water stands up to a cell's
       // diagonal past the bank, and a wide river's over low ground beside it. Farther out it is

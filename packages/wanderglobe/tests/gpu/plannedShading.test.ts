@@ -41,6 +41,8 @@ interface Probe {
   shore?: number;
   /** Whether meshes carry channels. */
   carved?: boolean;
+  /** The facet's rise per meter. */
+  steep?: number;
 }
 
 const HEIGHT = 50;
@@ -91,6 +93,7 @@ async function probe(
       lakeWidth: float(0.01) as F,
       shore: float(p.shore ?? -1e4) as F,
       height: float(HEIGHT) as F,
+      steep: float(p.steep ?? 0) as F,
     });
     outBuf.element(instanceIndex).assign(vec4(...read(w)));
   })().compute(n);
@@ -203,6 +206,29 @@ describe.skipIf(!gpu)('planned rivers (TSL on Dawn)', () => {
     }
     expect(threads).toBeGreaterThan(0);
     expect(bars).toBeGreaterThan(0);
+  });
+
+  it('lets no water stand on the face of a fall but what the river pours over it', async () => {
+    const rivers = new PlannedByHand().river(line, 60, ChannelType.Meandering);
+    const points = across(line, 30, 60, 5);
+    const draw = (steep: number) =>
+      probe(
+        rivers,
+        10,
+        line[30]!,
+        // The depth the mesh interpolates between a deep pool and the river over it.
+        { points, footprint: 0.5, spacing: 3, carved: true, lake: points.map(() => 3), steep },
+        (w) => [w.cover, w.channel, w.white, w.depth],
+      );
+    const [level, face] = [await draw(0), await draw(3)];
+    points.forEach((_, i) => {
+      const x = Math.abs(-60 + i * 5);
+      // Beside the river the level ground holds a lake; the face is rock.
+      if (x > 55) expect(level[i * 4 + 1], `level, ${x} m off`).toBeLessThan(0.5);
+      expect(face[i * 4 + 1], `face, ${x} m off`).toBe(1);
+      if (x < 20) expect(face[i * 4], `face, ${x} m off`).toBeGreaterThan(0.99);
+      if (x > 40) expect(face[i * 4], `face, ${x} m off`).toBe(0);
+    });
   });
 
   it('paints a dry wash as ground, and fades a brook where a pixel swallows it', async () => {
