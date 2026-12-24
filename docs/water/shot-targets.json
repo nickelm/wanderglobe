@@ -28,8 +28,8 @@
       "at": [24.36, -48.53],
       "flow": true,
       "heading": 0,
-      "distance": 650,
-      "height": 330,
+      "distance": 520,
+      "height": 150,
       "day": 180,
       "hours": 12
     },
@@ -138,8 +138,8 @@
       "at": [-50.04, -179.518],
       "flow": true,
       "heading": 165,
-      "distance": 620,
-      "height": 60,
+      "distance": 360,
+      "height": 42,
       "day": 10,
       "hours": 16
     },
@@ -209,7 +209,7 @@
     },
     {
       "id": "e2-old-pools",
-      "title": "Volcanic pools (as they were) and what replaced them",
+      "title": "Volcanic ponds: gone from this ground",
       "at": [51.227, -114.686],
       "heading": 0,
       "distance": 420,
@@ -220,12 +220,12 @@
     {
       "id": "e4-beaver-ponds",
       "title": "Beaver ponds on a stream",
-      "at": [-40.4861, 106.7032],
+      "at": [41.6718, 105.602],
       "flow": false,
-      "heading": 200,
-      "distance": 260,
-      "height": 90,
-      "day": 10,
+      "heading": 215,
+      "distance": 330,
+      "height": 95,
+      "day": 180,
       "hours": 15
     },
     {
@@ -236,6 +236,16 @@
       "heading": 180,
       "distance": 700,
       "height": 260,
+      "day": 180,
+      "hours": 15
+    },
+    {
+      "id": "e5-hot-springs",
+      "title": "A hot-spring field on volcanic ground",
+      "at": [44.6928, 126.8154],
+      "heading": 300,
+      "distance": 560,
+      "height": 230,
       "day": 180,
       "hours": 15
     }

@@ -10,6 +10,7 @@
  * - **Built** dams come from outside: `WaterPlanInput.dams`, for the history simulation. The plan
  *   makes their water, the edit stack their walls (`damWalls.ts`).
  */
+import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
 import type { WaterForm } from './forms';
@@ -50,6 +51,8 @@ export const DAM_TUNING = {
       Biome.Moorland,
       Biome.Wetland,
     ] as number[],
+    /** Beavers live poleward of this: the wetlands and moors nearer the equator have none. */
+    latitude: 30 * DEG,
     /** Share of the streams that suit them where they live. */
     share: 0.3,
     flood: [0.15, 7] as [number, number],

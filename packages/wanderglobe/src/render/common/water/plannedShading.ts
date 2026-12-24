@@ -390,7 +390,9 @@ export class PlannedShading {
       const rapid = mix(what.y.floor().div(WHITE_STEPS), fract(what.y).div(0.99), along)
         .mul(float(1).sub(is(ChannelType.Oxbow)))
         .toVar();
-      out.broken.assign(max(out.broken, rapid.mul(shape)));
+      // A channel a few pixels wide averages its ripples and its banks' turns: it glitters no more.
+      const narrow = smoothstep(0.08, 0.5, fp.div(max(half.mul(2), 0.5)));
+      out.broken.assign(max(out.broken, max(rapid, narrow.mul(0.5)).mul(shape)));
       const edgeWidth = max(max(half.mul(0.33), min(half, 4)), fp);
       const rim = float(1).sub(smoothstep(0, 1, drawn.sub(x).div(edgeWidth)));
       out.white.assign(

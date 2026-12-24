@@ -23,7 +23,7 @@ import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { WaterPlanInput } from './plan';
-import { beaverDams, placeDam } from './dams';
+import { beaverDams, DAM_TUNING, placeDam } from './dams';
 import type { DamMark } from './dams';
 import { FAN_TUNING } from './fans';
 import { fanFall } from './forms';
@@ -663,7 +663,7 @@ export class StreamNetwork {
     }
     if (m < 2) return;
     let line: Float64Array = L.subarray(0, m * LP_FIELDS);
-    if (!wash && !fan)
+    if (!wash && !fan && Math.abs(line[1]!) > Math.sin(DAM_TUNING.beaver.latitude))
       for (const f of beaverDams(line, this.input.biome[c]!, bed, this.salt, c)) {
         const made = placeDam(line, f.s, f.height, 'beaver', 2);
         if (!made) continue;
