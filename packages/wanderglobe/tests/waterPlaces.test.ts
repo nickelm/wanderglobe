@@ -1,3 +1,4 @@
+import { WATER_VERSION } from '../src/world/water/types';
 import { waterVersion } from '../src/world/water/worldRivers';
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';

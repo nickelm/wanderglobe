@@ -1,20 +1,32 @@
 /**
- * The water's statistics per world, and the checks of its rules.
+ * The water's statistics per world: the rivers' widths, bends and banks, and what the water makes,
+ * counted by kind and cause. The checks of its rules are in `waterChecks.preview.ts`.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/water.preview.ts
  *
  * Env: SEED (default 1983), STATIONS (default 240), WATER=0 (before the water stage), TAG,
- * OUT (default tools/out/water) → `stats-<seed>-<tag>.json` and a table on the console.
+ * OUT (default tools/out/water) → `stats-<seed>-<tag>.json`, and the same as Markdown tables in
+ * `stats-<seed>-<tag>.md` and on the console.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { riverInvariants, median } from '../src/world/channels/invariants';
 import { EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
-import { bankStats, bendLengths, percentiles, reaches, stations } from './waterStats';
+import {
+  bankStats,
+  bendLengths,
+  percentiles,
+  reaches,
+  stations,
+  waterCounts,
+  waterTables,
+  widthsByType,
+} from './waterStats';
 import { waterWorld } from './waterWorld';
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
+const short = (_: string, v: unknown) => (typeof v === 'number' ? Number(v.toPrecision(6)) : v);
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 it('measures the water', async () => {
@@ -45,7 +57,7 @@ it('measures the water', async () => {
     cellSize: ((Math.PI / 2) * w.params.radius) / w.global.n,
   });
   const banks = await bankStats(w, stations(w, Number(process.env.STATIONS ?? 240)));
-  const lakes = w.global.finish.drainage.lakeDepth.reduce((a, d) => a + (d > 0 ? 1 : 0), 0);
+  const counts = waterCounts(w);
   const sorted = [...banks.heights].sort((a, b) => a - b);
   const stats = {
     seed: String(w.params.seed),
@@ -94,11 +106,12 @@ it('measures the water', async () => {
     perched_share: r2(banks.perched),
     surface_rises: inv.surfaceRises,
     junction_rises: inv.junctionRises,
-    oxbows: w.index.oxbows.length - 1,
-    deltas: w.index.deltas.length / 8,
-    lake_cells: lakes,
-    ...w.counts(),
+    width_by_type: widthsByType(w),
+    counts,
   };
-  writeFileSync(join(out, `stats-${w.params.seed}-${tag}.json`), JSON.stringify(stats, null, 1));
-  console.log(JSON.stringify(stats, null, 1));
+  const name = join(out, `stats-${w.params.seed}-${tag}`);
+  writeFileSync(`${name}.json`, JSON.stringify(stats, short, 1));
+  const tables = waterTables(stats);
+  writeFileSync(`${name}.md`, tables);
+  console.log(tables);
 }, 7_200_000);

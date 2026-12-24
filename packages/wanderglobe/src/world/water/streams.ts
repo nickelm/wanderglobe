@@ -241,13 +241,14 @@ export class StreamNetwork {
 
   /**
    * The ground (m) at `p`, `g` before any water, once the reaches `ids` have cut their valleys: the
-   * lowest of their sides there, as the tile kernel carves them (`tileWaterWgsl.ts`).
+   * lowest of their sides there, as the tile kernel carves them (`tileWaterWgsl.ts`), as far as it
+   * is under `need`.
    */
-  private inValleys(p: Readonly<Vec3d>, g: number, { ids, ball }: Balls): number {
+  private inValleys(p: Readonly<Vec3d>, g: number, { ids, ball }: Balls, need = Infinity): number {
     const d = this.pool.all.data;
     const e = this.pool.extra;
     const R = this.radius;
-    let least = g;
+    let least = Math.min(g, need);
     for (let i = 0; i < ids.length; i++) {
       if (outside(ball, i, p, 0)) continue;
       const s = ids[i]!;
@@ -828,9 +829,10 @@ export class StreamNetwork {
       const cut = fan ? 0 : valley.incision + (cutTo - valley.incision) * s;
       let land = this.ground(p);
       const under = land < rest - t.drowned;
-      if (cutBy.length > 0) land = this.inValleys(p, land, cutters);
-      const g = Math.max(0, land) - bank - cut;
       const chordLevel = first + (endLevel - first) * s;
+      const most = Math.min(level, chordLevel + 0.5 * cut);
+      if (cutBy.length > 0) land = this.inValleys(p, land, cutters, most + bank + cut + 1);
+      const g = Math.max(0, land) - bank - cut;
       let w = Math.min(level, Math.max(endLevel, Math.min(g, chordLevel + 0.5 * cut)));
       if (fan) w = Math.min(level, first + (endLevel - first) * fanFall(s));
       if (i === 0) w = first;
@@ -971,10 +973,10 @@ export class StreamNetwork {
       if (outside(ball, i, p, (half + best) / this.radius)) continue;
       const s = ids[i]!;
       const o = s * RIVER_SEGMENT_FIELDS;
-      if (d[o + 10]! > level || channelTypeOf(e[s * EXTRA_FIELDS + EX.type]!) === ChannelType.Oxbow)
-        continue;
+      if (d[o + 10]! > level) continue;
       const x = segmentDistance(d, s, p, this.radius) - half - 0.5 * d[o + 6]!;
-      if (x >= best) continue;
+      if (x >= best || channelTypeOf(e[s * EXTRA_FIELDS + EX.type]!) === ChannelType.Oxbow)
+        continue;
       best = x;
       at = s;
     }

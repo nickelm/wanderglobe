@@ -300,10 +300,11 @@ export class WaterTables {
     const limits = { tolerance: L.fineTolerance[i]!, length: L.fineLength };
     const quad = new TileQuad(k, R);
     const found: number[] = [];
-    const rivers = this.index.segments.count;
+    // The groups end with the rivers where the source knows its links, else with its last segment.
+    const last = source.run ? this.index.segments.count : source.segments.count;
     const parts: [number, number][] = [...groups]
       .sort((x, y) => x - y)
-      .map((g) => [g * GROUP, Math.min(rivers, (g + 1) * GROUP)]);
+      .map((g) => [g * GROUP, Math.min(last, (g + 1) * GROUP)]);
     for (const part of [...parts, ...runs]) {
       found.length = 0;
       this.chords(part[0], part[1], limits, found);
