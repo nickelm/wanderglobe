@@ -768,6 +768,13 @@ export class MapRelief {
     s.visited = sel.visited;
   }
 
+  /** Drops the tiles, their data and their meshes, while another view is drawn; they load again. */
+  release(): void {
+    this.data.clear();
+    this.meshes.clear();
+    this.visible.clear();
+  }
+
   dispose(): void {
     this.setWorld(null);
     this.material.dispose();

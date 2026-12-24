@@ -14,6 +14,7 @@ import {
   leanShaders,
   variableBytes,
 } from '../../src/render/common/shaderVariables';
+import { trimUploads } from '../../src/render/common/textureUploads';
 import { GpuContext } from '../../src/world/gpu/gpuContext';
 
 let cached: Promise<GpuContext | null> | null = null;
@@ -51,7 +52,9 @@ export function testGpu(): Promise<GpuContext | null> {
           maxComputeWorkgroupsPerDimension: adapter.limits.maxComputeWorkgroupsPerDimension,
         },
       });
-      return new GpuContext(env.LEAN_SHADERS === '1' ? leanShaders(refusing(device)) : device);
+      return new GpuContext(
+        env.LEAN_SHADERS === '1' ? trimUploads(leanShaders(refusing(device))) : device,
+      );
     } catch (err) {
       console.warn('No WebGPU for tests:', err);
       return null;

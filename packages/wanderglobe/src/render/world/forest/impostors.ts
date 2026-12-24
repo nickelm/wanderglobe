@@ -27,6 +27,7 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three/webgpu';
+import { dropAfterUpload } from '../../common/textureUploads';
 
 /** Frames per side of the hemi-octahedral grid (IMPOSTOR_FRAMES² views per species). */
 export const IMPOSTOR_FRAMES = 8;
@@ -368,6 +369,7 @@ export function buildImpostorAtlas(sources: ImpostorSource[]): ImpostorAtlas {
     t.magFilter = LinearFilter;
     t.flipY = false;
     t.needsUpdate = true;
+    dropAfterUpload(t);
     return t;
   };
   return {

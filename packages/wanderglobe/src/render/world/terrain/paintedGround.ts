@@ -60,6 +60,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { Vec3d } from '../../../core/vec3d';
+import { dropAfterUpload } from '../../common/textureUploads';
 import {
   ALBEDO_MAX,
   PAINT_LAYER,
@@ -390,6 +391,7 @@ export class PaintedGround {
     const set = (t: DataArrayTexture, data: Uint8Array) => {
       t.image = { data, width: kit.size, height: kit.size, depth: kit.layers };
       t.needsUpdate = true;
+      dropAfterUpload(t);
     };
     set(this.albedoTexture, kit.albedo);
     set(this.slopeTexture, kit.slope);

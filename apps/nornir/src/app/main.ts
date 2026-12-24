@@ -198,7 +198,7 @@ import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
 import { deviceBudget, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
-import { showLastVisit, VisitLog, visitStorage } from './lastVisit';
+import { followGraphics, showLastVisit, VisitLog, visitStorage } from './lastVisit';
 import { onPageClose } from './pageClose';
 
 declare global {
@@ -343,6 +343,7 @@ async function main(): Promise<void> {
   stopDrawing = () => engine.stop();
   const meter = onDevice || query.has('memory') ? meterGpuMemory(engine.gpu.device) : null;
   if (meter) visit.memory = () => ({ bytes: meter.bytes, peak: meter.peak });
+  const drawn = meter ? followGraphics(engine.gpu.device, visit) : null;
   if (meter && query.has('memory')) showMemory(meter, profile.id);
   // Adaptive resolution: the canvas backing store follows the frame time.
   const renderScale = new RenderScaleController();
@@ -701,6 +702,8 @@ async function main(): Promise<void> {
       if (was === 'map') {
         globe.resetAtmosphere();
         renderScale.reset(performance.now());
+        // A phone walks without the map's tiles; it loads them again when the map opens.
+        if (onDevice) map.release();
       }
       map.inputEnabled = false;
       start.visible = false;
@@ -2252,6 +2255,7 @@ async function main(): Promise<void> {
     // map inset (WP-2.100); it hides itself while the whole map shows (the snapshot's mode).
     if (hud.visible) hud.update(now, dt, hudState());
     visit.frame();
+    drawn?.();
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;

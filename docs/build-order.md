@@ -2918,6 +2918,26 @@ So the ground's shader could not compile on the phone, which agrees with what Ni
 
 **Merged for the test, not signed off** (2026-12-23, Niklas: "Please merge and push so I can try. You are correct that I see no ground, just sky (ground is all black at the moment before you pushed)."). That the ground was missing agrees with the finding.
 
+**The third test on the phone** (2026-12-24, iPhone 18 Pro in Chrome, 5b10922): "I started seeing the water and world surface, and then a white flash". The start screen said: 26 frames, 571 MiB of graphics memory (at most 578), and no error. So the shader fix holds, and the page still ended.
+
+**Finding.** A page that ends without an error and without losing the graphics device was most likely ended by the browser for its memory. That is an inference; the phone gives no reason. The walk was measured in Safari's script engine with the real kernels, seed 1983 and its roads, the device profile, without the map and the shell:
+
+| MiB                                               | Before | After |
+| ------------------------------------------------- | ------ | ----- |
+| Typed arrays alive once the scene is built        | 859    | 697   |
+| Typed arrays alive after the walk's frames        | 945    | 750   |
+| Handed over to upload the ground's painted layers | 182    | 16    |
+
+**The savings.** Nothing drawn changes: a walled city from its road and a walled town at dusk differ in no pixel.
+
+- **The road tables.** The roads, the banks' exposure, the openings and the paths are four tables, each beginning with a copy of the one before. The last one is uploaded; the others now read its memory (`shareTables`), as does the world's own exposure block.
+- **Texels kept after upload.** The painted ground and the trees' impostor atlas let go of theirs (`dropAfterUpload`).
+- **Whole arrays per layer.** three passes the whole array for each layer it writes, and WebKit is understood to copy all it is given. On WebKit each write now passes its own part (`trimUploads`).
+- **Tiles read back.** A batch was copied three times on its way from the graphics memory; it is unpacked where it is mapped.
+- **The map.** Its frame target (39 MiB at 1.5 pixels per CSS pixel) stayed through the first walk, on every machine; the first walk frees it now. A device also drops the map's relief tiles on entering the walk and loads them again when the map opens.
+
+**What the next reset would say.** The start screen's sentence now also gives the seconds since the walk began, how many frames the graphics process finished, how many pipelines were asked for and the last one's name.
+
 ### WP-2.154 The snow lip's stray pixels
 
 World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft snow edge shows single pixels of pink, gray and blue: the lip of WP-2.45 reads its slope from screen derivatives too small to be exact there. Fade the lip out where the edge is wider than the lip can mean anything.
