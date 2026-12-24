@@ -138,6 +138,9 @@ export async function trollClips(
   const ready = (name: string, tracks: Tracks) =>
     make({ name, seconds: breath, loop: true, base: idle, plays: true, tracks });
   const home = (t: number): Moment => ({ t });
+  // The left foot steps into every blow, a third of a meter and more. It is lifted a hand and a
+  // half on its way (`footL`, the second number): under half of that the solver still holds it
+  // to the ground (`IK_TUNING.liftOff` for a body of this size) and it is dragged, not set.
 
   // --- Two-handed ---------------------------------------------------------------------------
   ready('TwoHanded_Ready', swing(TWO, OFFHAND.twoHanded, [home(0)]));
@@ -192,7 +195,7 @@ export async function trollClips(
       haft: [-0.45, 0.4, -0.8],
       elbowR: [-1, 0, -0.2],
       elbowL: [0.4, -0.6, 0.8],
-      footL: [0, 0.05, 0.08],
+      footL: [0, 0.14, 0.08],
     },
     {
       t: 0.72,
@@ -203,7 +206,7 @@ export async function trollClips(
       haft: [-0.2, 0.9, 0.4],
       elbowR: [-1, -0.3, 0],
       elbowL: [0.7, -0.6, 0.4],
-      footL: [0.03, 0.08, 0.26],
+      footL: [0.03, 0.18, 0.26],
     },
     {
       t: 0.8,
@@ -256,7 +259,7 @@ export async function trollClips(
       chest: [6, 14, 0],
       grip: [-0.1, 1.1, 0.95],
       haft: [0, 0.6, 0.8],
-      footL: [0.01, 0.06, 0.16],
+      footL: [0.01, 0.14, 0.16],
     },
     home(2.3),
   ]);
@@ -302,7 +305,7 @@ export async function trollClips(
       haft: [0.9, 0.2, 0.3],
       elbowR: [-0.8, -0.6, 0.2],
       elbowL: [1, -0.4, 0],
-      footL: [0, 0.05, 0.1],
+      footL: [0, 0.14, 0.1],
     },
     {
       t: 0.8,
@@ -348,7 +351,7 @@ export async function trollClips(
       elbowL: [0.3, -0.8, 0.7],
       footL: [0, 0, 0.16],
     },
-    { t: 2, footL: [0, 0.05, 0.06] },
+    { t: 2, footL: [0, 0.12, 0.06] },
     home(2.3),
   ]);
   // Straight down from over the head into the ground before it.
@@ -376,7 +379,7 @@ export async function trollClips(
       haft: [-0.12, 0.3, -0.94],
       elbowR: [-0.9, 0, 0.5],
       elbowL: [0.9, 0, 0.6],
-      footL: [0, 0.06, 0.08],
+      footL: [0, 0.14, 0.08],
     },
     {
       t: 0.76,
@@ -387,7 +390,7 @@ export async function trollClips(
       haft: [0.05, 0.92, 0.4],
       elbowR: [-0.9, -0.3, 0.3],
       elbowL: [0.9, -0.3, 0.3],
-      footL: [0.03, 0.08, 0.3],
+      footL: [0.03, 0.18, 0.3],
     },
     {
       t: 0.85,
@@ -437,7 +440,14 @@ export async function trollClips(
       elbowL: [1, -0.4, -0.2],
       footL: [0.03, 0, 0.4],
     },
-    { t: 1.82, grip: [-0.42, 1.08, 1.2], haft: [0.4, 0.35, 0.86], elbowR: [-1, -0.4, -0.2] },
+    // A moment without the foot has it at home: it stays out here until the body comes up.
+    {
+      t: 1.82,
+      grip: [-0.42, 1.08, 1.2],
+      haft: [0.4, 0.35, 0.86],
+      elbowR: [-1, -0.4, -0.2],
+      footL: [0.03, 0, 0.4],
+    },
     {
       t: 2.05,
       hips: [0.01, -0.16, 0.1],
@@ -448,7 +458,7 @@ export async function trollClips(
       haft: [-0.1, 0.78, 0.6],
       elbowR: [-1, -0.5, -0.2],
       elbowL: [0.9, -0.6, -0.1],
-      footL: [0.02, 0.07, 0.18],
+      footL: [0.02, 0.14, 0.18],
     },
     home(2.4),
   ]);
@@ -498,7 +508,7 @@ export async function trollClips(
         haft: [-0.58, 0.6, -0.55],
         elbowR: [-1, -0.1, -0.2],
         elbowL: [0.5, -0.8, 0.6],
-        footL: [0, 0.05, 0.06],
+        footL: [0, 0.14, 0.06],
       },
       {
         t: 0.7,
@@ -509,7 +519,7 @@ export async function trollClips(
         haft: [-0.6, 0.7, 0.4],
         elbowR: [-1, -0.4, 0],
         elbowL: [0.7, -0.7, 0.3],
-        footL: [0, 0.07, 0.18],
+        footL: [0, 0.16, 0.18],
       },
       {
         t: 0.78,
@@ -550,7 +560,7 @@ export async function trollClips(
         chest: [2, 9, 0],
         grip: [-0.2, 1.36, 0.98],
         haft: [-0.62, 0.62, 0.35],
-        footL: [0, 0.06, 0.1],
+        footL: [0, 0.14, 0.1],
       },
       home(2.2),
     ]),
@@ -582,7 +592,7 @@ export async function trollClips(
         haft: [-0.93, 0.22, 0.26],
         elbowR: [-1, -0.5, -0.6],
         elbowL: [0.9, -0.4, -0.4],
-        footL: [0, 0.05, 0.05],
+        footL: [0, 0.14, 0.05],
       },
       {
         t: 0.74,
@@ -623,7 +633,7 @@ export async function trollClips(
         chest: [2, 8, 0],
         grip: [-0.25, 1.4, 1.02],
         haft: [-0.68, 0.6, 0.35],
-        footL: [0, 0.06, 0.12],
+        footL: [0, 0.14, 0.12],
       },
       home(2.1),
     ]),
@@ -657,7 +667,7 @@ export async function trollClips(
         haft: [-0.34, 0.2, -0.92],
         elbowR: [-0.9, 0, 0.5],
         elbowL: [0.9, 0, 0.6],
-        footL: [0, 0.06, 0.08],
+        footL: [0, 0.14, 0.08],
       },
       {
         t: 0.75,
@@ -668,7 +678,7 @@ export async function trollClips(
         haft: [-0.8, 0.6, 0.12],
         elbowR: [-0.9, -0.3, 0.3],
         elbowL: [0.9, -0.3, 0.3],
-        footL: [0.02, 0.08, 0.26],
+        footL: [0.02, 0.18, 0.26],
       },
       {
         t: 0.84,
@@ -726,7 +736,7 @@ export async function trollClips(
         head: [0, 4, 0],
         grip: [-0.18, 1.32, 1.06],
         haft: [-0.6, 0.55, 0.5],
-        footL: [0.01, 0.07, 0.16],
+        footL: [0.01, 0.14, 0.16],
       },
       home(2.3),
     ]),
