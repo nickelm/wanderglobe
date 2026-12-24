@@ -2961,6 +2961,8 @@ In the first row "before" still climbs with every road, and "after" levels out a
 
 **The roads fix merged for the test, not signed off** (2026-12-24, Niklas: "Yes, merge the roads fix to main and push").
 
+**The fifth test on the phone** (2026-12-24, `main` before the roads fix was deployed): "I saw a lot but it crashed", "while you were walking, after 58 frames in 11 s, 55 of them finished, 39 pipelines, the last "MeshBasicNodeMaterial" (world 1983), with 526 MiB of graphics memory in use (at most 543)." The roads were laid, the walk drew for 11 s, and the graphics process kept up to the end, so the page's own memory stays the suspect. That build held the streams of the terraces' tiles, and in a visit that laid the roads theirs too: at least 310 MiB more in the walk than the build deployed since. In the bench the heap grows from 1,037 to 1,157 MiB over the walk's first 30 frames as towns, ground and grass arrive. The forest's texture bake makes it jump to 2.4 GiB there, which the app does not see: it bakes in a worker, whose own heap peaks at 23 MiB (the painted ground's at 61).
+
 **Still open here.** The plan keeps about 245 MiB in the walk that a world without water does not (`?water=0`); the largest parts are the segments' two records (99 MiB), the streams' and the fields' global maps (62 MiB) and the bare ground (25 MiB). While the player travels the streams still accumulate, about 1 MiB per data tile of 12 km: nothing for a walk, and up to the 1.4 GB above for a flight round the world. Letting them go there needs the renderer's kept edit functions to watch `era` too.
 
 ### WP-2.154 The snow lip's stray pixels
