@@ -61,6 +61,8 @@ export type CombatEvent =
       amount: number;
       /** The target's health after the blow. */
       health: number;
+      /** There, and true, on a critical hit (`Fighter.critical`); `amount` has it in already. */
+      critical?: true;
     }
   | {
       type: 'miss';

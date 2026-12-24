@@ -11,7 +11,8 @@
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
  *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
- * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them.
+ * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them. A
+ *   critical hit's is larger and of a color of its own, whoever landed it (D-1029).
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
@@ -36,6 +37,8 @@ interface Float {
 
 const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
+/** How many hits the log keeps. */
+const HIT_LOG = 200;
 
 const SWING_WORDS: Record<SwingState, string> = {
   swinging: 'attacking',
@@ -52,6 +55,14 @@ export class FightHud {
   readonly el: HTMLDivElement;
   /** Every refusal shown, oldest first, for the browser tools (`?dev`). */
   readonly refusalLog: { time: number; action: string; reason: string; text: string }[] = [];
+  /** The last hits, oldest first, for the browser tools (`?dev`): who, whom, how much, critical. */
+  readonly hitLog: {
+    time: number;
+    id: string;
+    target: string;
+    amount: number;
+    critical: boolean;
+  }[] = [];
   /** What a fighter's host says of its mood, for the target's line; null for nothing to say. */
   moodOf: ((id: string) => string | null) | null = null;
   private readonly playerHealth: Bar;
@@ -159,9 +170,15 @@ export class FightHud {
           this.refusalAt = now;
           this.refusalLog.push({ time: e.time, action: e.action, reason: e.reason, text: e.text });
           break;
-        case 'hit':
-          this.float(e.target, `${e.amount}`, e.target === this.playerId ? 'hurt' : 'dealt', now);
+        case 'hit': {
+          const { time, id, target, amount } = e;
+          const critical = e.critical === true;
+          const kind = target === this.playerId ? 'hurt' : 'dealt';
+          this.float(target, `${amount}`, critical ? `${kind} pg-critical` : kind, now);
+          this.hitLog.push({ time, id, target, amount, critical });
+          if (this.hitLog.length > HIT_LOG) this.hitLog.shift();
           break;
+        }
         case 'fall':
           this.float(e.id, `${e.amount}`, 'hurt', now);
           break;
