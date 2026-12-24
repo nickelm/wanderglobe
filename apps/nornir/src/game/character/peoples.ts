@@ -390,7 +390,7 @@ export const PEOPLES: readonly People[] = [
   {
     id: 'troll',
     name: 'Troll',
-    plural: 'Trolls',
+    plural: 'Troll',
     frames: ['masculine'],
     build: { min: 0.1, max: 1 },
     height: { min: 2.6, max: 3.2, mean: 2.9 },

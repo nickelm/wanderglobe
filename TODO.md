@@ -190,6 +190,8 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-1016** the surface maps at full size on the desktop: accepted as recommended (Niklas, 2026-12-24), which leaves one look on the G14, in the creator at its closest zoom with and without `?surface=512`; if skin gains nothing, back to 512.
+- [x] **D-1017** to **D-1021** (Niklas, 2026-12-24): the newer character wins on the proving ground, the wolf's source stays in the repository, the jättevarg's numbers for the first play, the three combat multipliers, and the names' forms, with _troll_ in the plural.
 - [x] **D-1015** who is hostile (Niklas, 2026-12-24): bands (rövare), tribes outside the factions, and hostile factions; no people is hostile by birth. Section 20 of the design document has the paragraph.
 - [x] **P-055, beings of the far lands** (Niklas, 2026-12-23): the fifteen of `apps/nornir/docs/proposals/P-055-far-lands-bestiary.md` stand (D-916, D-991); the four weakest sources (xingxing, crocotta, Noon Woman, empusa) are checked again before they are built.
 - [x] **P-054, Norse mythology** (Niklas, 2026-12-23): the five questions of `apps/nornir/docs/proposals/P-054-norse-mythology.md` answered (D-916, D-974); the first four monsters (bärsärk, draug, jättevarg, bjära) are WP-2.161 on the game track.
