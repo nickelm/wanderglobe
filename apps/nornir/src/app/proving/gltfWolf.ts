@@ -19,6 +19,10 @@
  *   roamer, _Idle_ for a wolf howling or at bay. Over it, once: _Attack_ for a bite, timed so its
  *   snap lands when the rules' wind-up ends (`ATTACK_SNAP`); _Idle_HitReact1_ and _2_, in turn,
  *   for a hit taken standing; _Death_, held on its last frame, then the fade.
+ * - **Another look** (`look`, WP-2.161: the jättevarg). The same file and clips, the figure
+ *   scaled by the look's size and its two fur materials (`Main`, `Main_Light`) in the look's
+ *   coat; a larger wolf's strides are longer, so its clips keep their pace at speeds higher by
+ *   its size, and it breaks into the gallop later (by the root of its size, as longer legs do).
  */
 import {
   AnimationMixer,
@@ -38,7 +42,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { unpacked } from '../character/packed';
 import { FADE, LIE, TOPPLE } from './wolfView';
-import type { WolfCue, WolfPose, WolfView } from './wolfView';
+import type { WolfCue, WolfLook, WolfPose, WolfView } from './wolfView';
 
 /**
  * The file under the site's base (Vite's `publicDir` is `apps/nornir/assets`): a gzipped GLB with
@@ -145,6 +149,10 @@ export class GltfWolf implements WolfView {
   private readonly mixer: AnimationMixer;
   private readonly actions = new Map<ClipName, AnimationAction>();
   private readonly materials: MeshLambertNodeMaterial[] = [];
+  private readonly figure: Object3D;
+  /** The scale that gives the figure a varg's length, and its size against a varg's. */
+  private readonly unit: number;
+  private size = 1;
   private base: AnimationAction | null = null;
   private baseName: ClipName | null = null;
   private once: AnimationAction | null = null;
@@ -158,6 +166,8 @@ export class GltfWolf implements WolfView {
 
   constructor(model: WolfModel) {
     const figure = cloneSkinned(model.scene);
+    this.figure = figure;
+    this.unit = model.scale;
     figure.scale.setScalar(model.scale);
     // Its +z is the page's forward, +x.
     figure.rotation.y = Math.PI / 2;
@@ -170,6 +180,8 @@ export class GltfWolf implements WolfView {
           flatShading: true,
           side: DoubleSide,
         });
+        // The file's name for it: a look's coat goes by it.
+        n.name = m.name;
         this.materials.push(n);
         return n;
       };
@@ -190,6 +202,16 @@ export class GltfWolf implements WolfView {
 
   get done(): boolean {
     return this.faded;
+  }
+
+  look(l: WolfLook): void {
+    this.size = l.size;
+    this.figure.scale.setScalar(this.unit * l.size);
+    if (!l.coat) return;
+    for (const m of this.materials) {
+      if (m.name === 'Main') m.color.setHex(l.coat.main);
+      else if (m.name === 'Main_Light') m.color.setHex(l.coat.light);
+    }
   }
 
   cue(c: WolfCue): void {
@@ -280,9 +302,8 @@ export class GltfWolf implements WolfView {
 
   /** The base clip for the pose, and how fast it plays. */
   private baseFor(pose: WolfPose): { name: ClipName; scale: number } {
-    const v = pose.speed;
-    if (v > GALLOP_FROM) return { name: 'Gallop', scale: clamp(v / GALLOP_SPEED, 0.7, 1.6) };
-    if (v > 0.25) return { name: 'Walk', scale: clamp(v / WALK_SPEED, 0.5, 2.2) };
+    const gait = gaitFor(pose.speed, this.size);
+    if (gait) return gait;
     if (pose.state === 'rest') {
       if (pose.activity === 'sit') return { name: 'Idle_2_HeadLow', scale: 1 };
       if (pose.activity === 'sniff') return { name: 'Eating', scale: 1 };
@@ -306,6 +327,21 @@ export class GltfWolf implements WolfView {
     this.once = a;
     this.onceEnds = this.clock + a.getClip().duration / Math.max(0.05, timeScale) - 0.12;
   }
+}
+
+/**
+ * The moving clip for a wolf `size` times a varg at `speed` m/s, and how fast it plays; null
+ * when it stands. A larger wolf covers more ground a stride, so its clips keep their pace at
+ * speeds higher by its size, and it gallops from a speed higher by the root of its size.
+ */
+export function gaitFor(
+  speed: number,
+  size: number,
+): { name: 'Walk' | 'Gallop'; scale: number } | null {
+  if (speed > GALLOP_FROM * Math.sqrt(size))
+    return { name: 'Gallop', scale: clamp(speed / (GALLOP_SPEED * size), 0.7, 1.6) };
+  if (speed > 0.25) return { name: 'Walk', scale: clamp(speed / (WALK_SPEED * size), 0.5, 2.2) };
+  return null;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

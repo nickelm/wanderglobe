@@ -25,7 +25,8 @@
  * The wolves (WP-2.127): the panel's buttons start a pack of 2, 3 or 4 resting at the den north
  * of the ramps (× takes it away); walk within 18 m in its sight and it comes. Tab, a click or a
  * tap and the abilities work on wolves as on dummies; the steeper ramps, the ledges and the pool
- * are refuges. R puts the packs back at the den with the character at the start.
+ * are refuges. R puts the packs back at the den with the character at the start. The J button
+ * starts a pack of three under a jättevarg (WP-2.161), which howls for it and holds back at first.
  *
  * Moving (WP-2.122): the 46° ramp holds and is not climbed, the 55° one slides; the ledges hurt
  * from 6 m; trunks, boulders and dummies stop the character and everyone else; the pool is swum,
@@ -43,7 +44,8 @@
  * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
  * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
  * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
- * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den;
+ * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
+ * a `j` after the number (`?wolves=3j`) under a jättevarg;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=` and the
  * wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume would undo);
  * `?timescale=k` runs the page's clock at k times real time (0 stops it);
@@ -80,7 +82,7 @@ import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
-import { ProvingWolves } from './provingWolves';
+import { packOf, ProvingWolves } from './provingWolves';
 import { playerOf, recordOf } from '../../game/character/player';
 import { fightState, SAVE_RULES } from '../../game/save';
 import { SaveStore } from '../saves';
@@ -270,6 +272,7 @@ async function start(): Promise<void> {
   };
   for (const n of [2, 3, 4])
     wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
+  wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.spawn(3, { leader: true }));
   wolfButton('×', 'No vargar', () => wolves.clear());
   panel.addRow(wolfRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the
@@ -442,8 +445,8 @@ async function start(): Promise<void> {
       session = opening;
       notice(text, performance.now());
     });
-  const startPack = Number(query.get('wolves'));
-  if (startPack >= 2 && startPack <= 4) wolves.spawn(startPack);
+  const startPack = packOf(query.get('wolves'));
+  if (startPack) wolves.spawn(startPack.n, startPack);
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
