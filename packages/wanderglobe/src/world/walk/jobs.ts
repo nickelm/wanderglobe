@@ -10,9 +10,9 @@ import { fillPatch } from './fill';
 import type { FilledPatch, WalkPatch, WalkRegion } from './fill';
 import { walkGround, walkRelief } from './ground';
 import type { PlainGround, WalkWorldData } from './ground';
-import { refineWay } from './refine';
+import { refineWay, WalkMemory } from './refine';
 import type { RefinedWay } from './refine';
-import { cellWay } from './way';
+import { waySearch } from './way';
 import type { CellWay, WalkGait } from './way';
 
 export type WalkJob =
@@ -24,6 +24,8 @@ export type WalkJob =
       to: number;
       gait: WalkGait;
       shut: number[];
+      /** The question it is part of: what its earlier tries learned is kept for it. */
+      ask: number;
     }
   | {
       kind: 'refine';
@@ -34,12 +36,16 @@ export type WalkJob =
       gait: WalkGait;
       from: [number, number, number];
       to: [number, number, number];
-    };
+      ask: number;
+    }
+  /** The question is answered: what was kept for it goes. */
+  | { kind: 'end'; ask: number };
 
 export interface WalkResults {
   fill: FilledPatch;
   way: CellWay;
   refine: RefinedWay;
+  end: null;
 }
 
 /** Runs jobs; `size` of them at a time. */
@@ -57,14 +63,39 @@ export interface WalkRunner {
 export class WalkWorkshop {
   private data: WalkWorldData | null = null;
   private relief: ReturnType<typeof walkRelief> = null;
+  /** Per question under way: what its tries read, and its search over the cells of one field. */
+  private readonly asks = new Map<
+    number,
+    { read: WalkMemory; field: string; search: ReturnType<typeof waySearch> | null }
+  >();
 
   world(w: WalkWorldData): void {
     this.data = w;
     this.relief = walkRelief(w);
   }
 
+  private kept(ask: number) {
+    let kept = this.asks.get(ask);
+    if (!kept) this.asks.set(ask, (kept = { read: new WalkMemory(), field: '', search: null }));
+    return kept;
+  }
+
   do(job: WalkJob): WalkResults[WalkJob['kind']] {
-    if (job.kind === 'way') return cellWay(job.field, job);
+    if (job.kind === 'end') {
+      this.asks.delete(job.ask);
+      return null;
+    }
+    if (job.kind === 'way') {
+      const kept = this.kept(job.ask);
+      // The part of the field searched may have grown.
+      const { ox, oy, w, h } = job.field;
+      const field = [ox, oy, w, h].join();
+      if (kept.field !== field || !kept.search) {
+        kept.field = field;
+        kept.search = waySearch(job.field, job);
+      }
+      return kept.search(job.shut);
+    }
     if (!this.data) throw new Error('walk: a job before its world');
     const ground = walkGround(this.data, this.relief, job.ground);
     if (job.kind === 'fill') return fillPatch(ground, job.region, job.patch);
@@ -75,12 +106,14 @@ export class WalkWorkshop {
       job.gait,
       new Vec3d(...job.from),
       new Vec3d(...job.to),
+      this.kept(job.ask).read,
     );
   }
 }
 
 /** The arrays of a result, to hand over without a copy. */
 export function resultBuffers(r: WalkResults[WalkJob['kind']]): ArrayBuffer[] {
+  if (r === null) return [];
   const views =
     'patch' in r
       ? [r.cells, r.rise, r.base, r.step]

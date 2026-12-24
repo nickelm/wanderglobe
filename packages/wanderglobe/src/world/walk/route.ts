@@ -20,7 +20,7 @@ import type { CellWay, WalkGait, WayBlock } from './way';
 
 export const WALK_WAY = {
   /** How often a way is sought anew round what the refined search could not pass. */
-  tries: 12,
+  tries: 48,
   /** The first search's room round the two places: a share of their distance, and at least (m). */
   room: 0.5,
   leastRoom: 1500,
@@ -28,7 +28,7 @@ export const WALK_WAY = {
 
 export interface WalkAnswer {
   found: boolean;
-  /** Why not. */
+  /** Why not: the ground that shuts the goal off, or `effort` where the search was given up. */
   reason: WayBlock | null;
   /** The line to the goal, or to the place nearest it that was reached. */
   line: WalkLine;
@@ -45,6 +45,9 @@ export interface WalkAnswer {
   jobMs: number;
   gpuMs: number;
 }
+
+/** Questions asked so far, to tell their tries apart. */
+let asked = 0;
 
 /** The line through the cells of a way, unrefined. */
 export function cellLine(f: WalkFieldData, way: CellWay): WalkLine {
@@ -95,18 +98,28 @@ export function cellLine(f: WalkFieldData, way: CellWay): WalkLine {
  * The quickest way from `from` to `to` on the ground of `field`, which `host` made it from. Without
  * `host` the cells answer alone: at once, and only as sure as they are.
  */
-export async function findWalk(
-  field: WalkFieldData,
-  o: {
-    from: Readonly<Vec3d>;
-    to: Readonly<Vec3d>;
-    gait: WalkGait;
-    runner: WalkRunner;
-    host?: WalkHost | null;
-    tries?: number;
-    cancelled?: () => boolean;
-  },
-): Promise<WalkAnswer> {
+export async function findWalk(field: WalkFieldData, o: WalkAsk): Promise<WalkAnswer> {
+  const ask = ++asked;
+  try {
+    return await seek(field, o, ask);
+  } finally {
+    // Nothing waits for it: workers ended meanwhile have forgotten already.
+    void o.runner.run({ kind: 'end', ask }).catch(() => {});
+  }
+}
+
+/** What `findWalk` is asked. */
+export interface WalkAsk {
+  from: Readonly<Vec3d>;
+  to: Readonly<Vec3d>;
+  gait: WalkGait;
+  runner: WalkRunner;
+  host?: WalkHost | null;
+  tries?: number;
+  cancelled?: () => boolean;
+}
+
+async function seek(field: WalkFieldData, o: WalkAsk, ask: number): Promise<WalkAnswer> {
   const { from, to, gait, runner } = o;
   const host = o.host ?? null;
   const whole = new WalkField(field);
@@ -184,6 +197,7 @@ export async function findWalk(
       to: inPart(goal),
       gait,
       shut: [...shut].map(inPart).filter((c) => c >= 0),
+      ask,
     });
     answer.jobMs += ms;
     answer.closed += way.closed;
@@ -200,7 +214,7 @@ export async function findWalk(
     }
     // On the drawn ground.
     check();
-    const keys = tilesAlong(part, way.cells, (REFINE.reach + 1) * WALK_FIELD.cell);
+    const keys = tilesAlong(part, way.cells, (REFINE.wide + 1) * WALK_FIELD.cell);
     const missing = keys.filter((k) => !tiles.has(tileKeyString(k)));
     const names = new Set(keys.map(tileKeyString));
     for (const key of tiles.keys()) if (!names.has(key)) tiles.delete(key);
@@ -224,6 +238,7 @@ export async function findWalk(
       gait,
       from: [from.x, from.y, from.z],
       to: [aim.x, aim.y, aim.z],
+      ask,
     });
     answer.jobMs += fineMs;
     answer.reads += fine.reads;
@@ -241,5 +256,7 @@ export async function findWalk(
     }
     if (shut.size === before) return answer;
   }
+  // The tries ran out: there may be a way it did not come to.
+  answer.reason = 'effort';
   return answer;
 }

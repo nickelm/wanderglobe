@@ -25,7 +25,7 @@ import {
 } from '../src/world/walk';
 import type { WalkFieldData, WalkFieldRecord, WalkGround, WalkHost } from '../src/world/walk';
 import type { WalkJob } from '../src/world/walk/jobs';
-import { cellWay, gradeTime } from '../src/world/walk/way';
+import { cellWay, gradeTime, waySearch } from '../src/world/walk/way';
 import { refineWay } from '../src/world/walk/refine';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { GameStore } from '../src/world/worldStore';
@@ -312,6 +312,50 @@ describe('a way', () => {
     expect(up.found).toBe(true);
     expect(up.short).toBeLessThan(6);
     expect(up.line.length).toBeGreaterThan(1000);
+  });
+
+  it('goes on with cells closed as if it began anew', () => {
+    const g = made((x, y) => 500 + 90 * Math.sin(x / 70) * Math.cos(y / 60), {
+      water: (x) => (Math.abs(x) < 20 ? 700 : null),
+    });
+    const f = fieldOf(g, 1500);
+    const w = new WalkField(f);
+    // Two fords over the river.
+    f.links = [200, -350].map((y) => ({
+      kind: 'ford' as const,
+      a: w.cellOf(-40, y),
+      b: w.cellOf(40, y),
+      points: new Float64Array(6),
+      heights: new Float32Array(2),
+      length: 80,
+      up: 3,
+      down: 1,
+    }));
+    const ask = { from: w.cellOf(-600, 100), to: w.cellOf(600, 150), gait: GAIT };
+    const search = waySearch(f, ask);
+    const shut: number[] = [];
+    const vias = new Set<number>();
+    let last = 0;
+    let fresh = 0;
+    let went = 0;
+    for (let k = 0; k < 25; k++) {
+      const got = search(shut);
+      const anew = cellWay(f, { ...ask, shut });
+      expect(got.found).toBe(anew.found);
+      expect(got.time).toBeCloseTo(anew.time, 1);
+      if (!got.found) break;
+      expect(got.time).toBeGreaterThanOrEqual(last - 0.01);
+      last = got.time;
+      if (k > 0) fresh += anew.closed;
+      if (k > 0) went += got.closed;
+      for (const l of got.links) if (l >= 0) vias.add(l);
+      // Closes a few cells about one place of the way, its ends left open.
+      const c = got.cells[5 + ((k * 7) % (got.cells.length - 10))]!;
+      shut.push(...[c - 1, c, c + 1, c + f.w, c - f.w].filter((n) => !shut.includes(n)));
+    }
+    expect(shut.length).toBeGreaterThan(60);
+    expect(vias.size).toBe(2);
+    expect(went).toBeLessThan(0.7 * fresh);
   });
 
   it('gives the same way twice', () => {

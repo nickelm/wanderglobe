@@ -2,8 +2,8 @@
  * The walkability field of a region of a world (WP-2.123): builds it with the app's own workers,
  * packs it and reads it back, holds it against the body's rules, seeks ways from villages to the
  * named peaks near them, walks the first with a body, times the way round what holds a body, and
- * draws the region. Env: `SEED` (1983), `PAIR` (which village and peak, 0 the highest peak and the village nearest it, or names: `Brostak>Mount Lan`),
- * `SIDE` (40000 m), `WORKERS` (3), `WAYS` (how many pairs are sought, 8), `FRESH=1` builds the field
+ * draws the region. Env: `SEED` (1983), `PAIR` (which village and peak, 0 the highest peak and the village nearest it, or names: `Brostak>Mount Lan`; `towns` for the two most peopled places within 15 km of each other),
+ * `SIDE` (40000 m), `WORKERS` (3), `WAYS` (how many pairs are sought, 8), `DRAWN` (how many ways between places drawn at random, 4 to 10 km apart, 0), `FRESH=1` builds the field
  * although one is kept. Writes `tools/out/wp2123/`: `<seed>.json`, `<seed>-region.png`,
  * `<seed>-way.png` and the packed field.
  */
@@ -44,10 +44,11 @@ import { nodeWalkWorkers } from './walkWorkers';
 
 const SEED = process.env.SEED ?? '1983';
 const SIDE = Number(process.env.SIDE ?? 40_000);
+const TOWNS = process.env.PAIR === 'towns';
 const NAMED = process.env.PAIR?.includes('>') ? process.env.PAIR.split('>') : null;
 const OUT = join(import.meta.dirname, 'out/wp2123');
 /** What the files are called: a named pair's keep apart. */
-const TAG = NAMED ? `${SEED}-${NAMED[0]}` : SEED;
+const TAG = TOWNS ? `${SEED}-towns` : NAMED ? `${SEED}-${NAMED[0]}` : SEED;
 const num = (v: number, d = 1) => Number(v.toFixed(d));
 
 /** The game's numbers (Nornir's `movement.ts`, D-700): the field's limits and the body's. */
@@ -95,7 +96,15 @@ it('the walkability field', async () => {
   for (let i = 0; i < s.population.length; i++) {
     if (NAMED ? s.names[i] !== NAMED[0] : s.population[i]! < VILLAGE_MIN_POPULATION) continue;
     const from = new Vec3d(s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!);
-    for (const p of peaks) {
+    // Two places: the peak's height stands for the smaller one's people.
+    for (let k = 0; TOWNS && k < s.population.length; k++) {
+      if (s.population[k]! >= s.population[i]! || s.population[k]! < 1000) continue;
+      const to = new Vec3d(s.points[k * 3]!, s.points[k * 3 + 1]!, s.points[k * 3 + 2]!);
+      const d = 2 * R * Math.asin(from.distanceTo(to) / 2);
+      if (d >= 4000 && d <= 15_000)
+        pairs.push({ from, to, d, h: s.population[k]!, name: `${s.names[i]} to ${s.names[k]}` });
+    }
+    for (const p of TOWNS ? [] : peaks) {
       if (NAMED && f.names[p] !== NAMED[1]) continue;
       const to = new Vec3d(
         f.anchor[p * 3]!,
@@ -259,6 +268,10 @@ it('the walkability field', async () => {
       const own = slopeClass(slope, LIMITS);
       seen.cells++;
       if (own === F.slope(c)) seen.sameClass++;
+      else {
+        const pairOf = `field ${SLOPE_CLASS_NAMES[F.slope(c)]}, body ${SLOPE_CLASS_NAMES[own]}`;
+        off[pairOf] = (off[pairOf] ?? 0) + 1;
+      }
       const says = F.slope(c) <= SLOPE_CLASS.slant;
       if (stands(slope) === says) seen.sameStand++;
       else {
@@ -319,6 +332,43 @@ it('the walkability field', async () => {
     jobMs: Math.round(a.jobMs),
     gpuMs: Math.round(a.gpuMs),
   }));
+
+  // Ways between places drawn at random, on land a body stands on.
+  const drawn = Number(process.env.DRAWN ?? 0);
+  if (drawn > 0) {
+    const tally: Record<string, number> = {};
+    const took: number[] = [];
+    const foundIn: number[] = [];
+    let km = 0;
+    let straight = 0;
+    const land = (c: number) => c >= 0 && F.slope(c) <= SLOPE_CLASS.steep && F.water(c) === 0;
+    for (let k = 0; k < drawn;) {
+      const x = rng.range(-SIDE / 2, SIDE / 2);
+      const y = rng.range(-SIDE / 2, SIDE / 2);
+      const th = rng.range(0, 2 * Math.PI);
+      const d = rng.range(4000, 10_000);
+      const x1 = x + d * Math.cos(th);
+      const y1 = y + d * Math.sin(th);
+      if (!land(F.cellOf(x, y)) || !land(F.cellOf(x1, y1))) continue;
+      k++;
+      const s0 = performance.now();
+      const a = await findWalk(field, { from: at(x, y), to: at(x1, y1), gait: GAIT, runner, host });
+      took.push(performance.now() - s0);
+      const what = a.found ? 'found' : a.reason!;
+      tally[what] = (tally[what] ?? 0) + 1;
+      if (!a.found) continue;
+      foundIn.push(a.tries);
+      km += a.line.length / 1000;
+      straight += d / 1000;
+    }
+    took.sort((a, b) => a - b);
+    say('random', {
+      ...tally,
+      detour: num(km / Math.max(1, straight), 2),
+      tries: foundIn.sort((a, b) => a - b).join(' '),
+      s: took.map((t) => num(t / 1000)).join(' '),
+    });
+  }
 
   // A body walks the first way: straight from point to point, its links left out.
   const line = answers[0]!.line;

@@ -1,7 +1,8 @@
 /**
  * The walkability workers (WP-2.123): a `WalkRunner` over a few workers of one thread each, made
  * when the first job comes and ended by `dispose`, their memory with them. A job goes to the worker
- * with the fewest; a world is told to each worker before its next job.
+ * with the fewest, but the tries of one question (`ask`) to one worker, which keeps what they learn;
+ * a world is told to each worker before its next job.
  */
 import { workerFromBase } from '../core/assets';
 import type { WalkWorldData } from '../world/walk/ground';
@@ -24,6 +25,7 @@ export class WalkWorkers implements WalkRunner {
     number,
     { slot: Slot; resolve: (v: never) => void; reject: (e: Error) => void }
   >();
+  private readonly asks = new Map<number, Slot>();
   private data: WalkWorldData | null = null;
   private next = 1;
   private over = false;
@@ -41,7 +43,7 @@ export class WalkWorkers implements WalkRunner {
     job: Extract<WalkJob, { kind: K }>,
   ): Promise<{ result: WalkResults[K]; ms: number }> {
     if (this.over) return Promise.reject(new Error('walk: the workers are ended'));
-    const slot = this.slot();
+    const slot = this.slotFor(job);
     if (slot.world !== this.data && this.data) {
       slot.worker.postMessage({ world: this.data });
       slot.world = this.data;
@@ -52,6 +54,16 @@ export class WalkWorkers implements WalkRunner {
       this.waiting.set(id, { slot, resolve, reject });
       slot.worker.postMessage({ id, job });
     });
+  }
+
+  private slotFor(job: WalkJob): Slot {
+    if (job.kind === 'fill') return this.slot();
+    const kept = this.asks.get(job.ask);
+    if (job.kind === 'end') this.asks.delete(job.ask);
+    if (kept && this.slots.includes(kept)) return kept;
+    const slot = this.slot();
+    if (job.kind !== 'end') this.asks.set(job.ask, slot);
+    return slot;
   }
 
   /** The least busy worker; a new one while there are fewer than `size` and none is idle. */

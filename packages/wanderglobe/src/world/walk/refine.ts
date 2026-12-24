@@ -21,6 +21,11 @@ import type { CellWay, WalkGait, WayBlock } from './way';
 export const REFINE = {
   /** The corridor: cells to either side of the way. */
   reach: 2,
+  /** Where the way ends short, the corridor is this wide about the place, at most so often. */
+  wide: 10,
+  detours: 8,
+  /** What of the way is left as it is once a stretch goes on: all but the last so many cells. */
+  back: 24,
   /** How far from a place asked for the refined line may end (m). */
   end: 40,
   /** A turn this small (m off the straight line) is left out of the line. */
@@ -32,6 +37,8 @@ export const REFINE = {
   look: 0.5,
   probe: 0.6,
   spare: 0.95,
+  /** Cells kept between two tries (about 500 bytes each). */
+  kept: 60_000,
 } as const;
 
 /** A way as it is walked: unit directions and heights, with what it takes. */
@@ -58,6 +65,36 @@ export interface RefinedWay {
 const F = WALK_FIELD.cell / WALK_FIELD.fine;
 const FF = F * F;
 
+/** What was read of a cell's sixteen places. */
+interface Known {
+  /** State, height and slowness of each, state 0 for not read. */
+  places: Float32Array;
+  /** Per place, a bit for each of `MOVES`: whether its climb was looked at, and whether it holds. */
+  looked: Uint16Array;
+  holds: Uint16Array;
+}
+
+/** What was read of some cells, kept from one try to the next. */
+export class WalkMemory {
+  private readonly cells = new Map<string, Known>();
+
+  of(i: number, j: number): Known {
+    const key = `${i},${j}`;
+    let got = this.cells.get(key);
+    if (!got) {
+      // A new way elsewhere: what was kept is of no more use.
+      if (this.cells.size >= REFINE.kept) this.cells.clear();
+      got = {
+        places: new Float32Array(FF * 3),
+        looked: new Uint16Array(FF),
+        holds: new Uint16Array(FF),
+      };
+      this.cells.set(key, got);
+    }
+    return got;
+  }
+}
+
 /** Walks the cells of `way` again on `ground`, from `from` to `to` (unit directions). */
 export function refineWay(
   ground: WalkGround,
@@ -66,6 +103,7 @@ export function refineWay(
   gait: WalkGait,
   from: Readonly<Vec3d>,
   to: Readonly<Vec3d>,
+  memory: WalkMemory = new WalkMemory(),
 ): RefinedWay {
   const field = new WalkField(data);
   const out = new LineMaker(gait);
@@ -83,7 +121,7 @@ export function refineWay(
     const goal: [number, number] = last
       ? field.frame.toPlane(to.x, to.y, to.z)
       : linkEnd(field, l!, forward);
-    const got = stretch(ground, field, cells.subarray(a, b + 1), gait, start, goal);
+    const got = stretch(ground, field, cells.subarray(a, b + 1), gait, start, goal, memory);
     reads += got.reads;
     out.add(field, got);
     if (!got.done)
@@ -109,10 +147,18 @@ interface Stretch {
   done: boolean;
   reason: WayBlock | null;
   stuck: number[];
+  /** How far along the stretch's cells it came, −1 where it did not begin. */
+  at: number;
+  /** Per place, the stretch's cell nearest it and the time to it (s). */
+  along: number[];
+  times: number[];
   reads: number;
 }
 
-/** A* over the corridor of one stretch. */
+/**
+ * One stretch: over the corridor, and where that ends short over a wider one round the place,
+ * again and again while that brings it on. What lies well behind such a place is kept as it is.
+ */
 function stretch(
   ground: WalkGround,
   field: WalkField,
@@ -120,6 +166,54 @@ function stretch(
   gait: WalkGait,
   start: readonly [number, number],
   goal: readonly [number, number],
+  memory: WalkMemory,
+): Stretch {
+  const wide: number[] = [];
+  const places: number[] = [];
+  let from = start;
+  let base = 0;
+  let time = 0;
+  let reads = 0;
+  for (;;) {
+    const got = corridor(
+      ground,
+      field,
+      cells.subarray(base),
+      gait,
+      from,
+      goal,
+      memory,
+      wide.map((k) => k - base),
+    );
+    reads += got.reads;
+    const at = got.at + base;
+    if (got.done || got.at < 0 || wide.includes(at) || wide.length >= REFINE.detours) {
+      for (const v of got.places) places.push(v);
+      return { ...got, places, time: time + got.time, at, reads };
+    }
+    wide.push(at);
+    // The last place at least `back` cells behind.
+    let k = got.along.length - 1;
+    while (k > 0 && got.along[k]! > got.at - REFINE.back) k--;
+    if (k > 0) {
+      for (let i = 0; i < k * 3; i++) places.push(got.places[i]!);
+      time += got.times[k]!;
+      from = [got.places[k * 3]!, got.places[k * 3 + 1]!];
+      base += got.along[k]!;
+    }
+  }
+}
+
+/** A* over the corridor of one stretch, `wide` the places of the way where it is wider. */
+function corridor(
+  ground: WalkGround,
+  field: WalkField,
+  cells: Int32Array,
+  gait: WalkGait,
+  start: readonly [number, number],
+  goal: readonly [number, number],
+  memory: WalkMemory,
+  wide: readonly number[],
 ): Stretch {
   const f = field.data;
   const { limits, radius } = f;
@@ -128,28 +222,36 @@ function stretch(
   const slotOf = new Map<number, number>();
   const slotCell: number[] = [];
   const along: number[] = [];
-  const reach = REFINE.reach;
+  // A cell counts for the place of the way nearest it.
+  const off: number[] = [];
   cells.forEach((c, k) => {
     const i0 = c % f.w;
     const j0 = Math.floor(c / f.w);
+    let reach: number = REFINE.reach;
+    for (const at of wide) if (Math.abs(at - k) <= REFINE.wide / 2) reach = REFINE.wide;
     for (let dj = -reach; dj <= reach; dj++)
       for (let di = -reach; di <= reach; di++) {
         const i = i0 + di;
         const j = j0 + dj;
         if (i < 0 || j < 0 || i >= f.w || j >= f.h) continue;
         const n = j * f.w + i;
-        if (slotOf.has(n)) {
-          if (di === 0 && dj === 0) along[slotOf.get(n)!] = k;
+        const far = Math.hypot(di, dj);
+        const sl = slotOf.get(n);
+        if (sl !== undefined) {
+          if (far <= off[sl]!) {
+            off[sl] = far;
+            along[sl] = k;
+          }
           continue;
         }
         slotOf.set(n, slotCell.length);
         slotCell.push(n);
         along.push(k);
+        off.push(far);
       }
   });
   const N = slotCell.length * FF;
   const height = new Float32Array(N).fill(NaN);
-  const slope = new Float32Array(N);
   /** 0 not read, 1 open, 2 a body slides, 3 too deep, 4 all blocked, 5 not known. */
   const state = new Uint8Array(N);
   const slow = new Float32Array(N);
@@ -173,17 +275,24 @@ function stretch(
   };
   const read = (n: number): number => {
     if (state[n] !== 0) return state[n]!;
+    const c = slotCell[Math.floor(n / FF)]!;
+    const kept = memory.of(f.ox + (c % f.w), f.oy + Math.floor(c / f.w)).places;
+    const m = (n % FF) * 3;
+    if (kept[m] !== 0) {
+      height[n] = kept[m + 1]!;
+      slow[n] = kept[m + 2]!;
+      return (state[n] = kept[m]!);
+    }
     reads++;
     field.frame.toSphere(planeX(nodeX(n)), planeY(nodeY(n)), p);
     d.set(p[0], p[1], p[2]);
     sampleWalk(ground, d, radius, limits.footprint, s);
     height[n] = s.height;
-    slope[n] = s.slope;
     const share = ground.blocked?.(d) ?? 0;
     const deep = s.depth > limits.wade;
     slow[n] =
       blockedTime(Math.min(0.9, share)) * (deep ? gait.speed / Math.max(1e-6, gait.swim) : 1);
-    return (state[n] = Number.isNaN(s.slope)
+    state[n] = Number.isNaN(s.slope)
       ? 5
       : deep
         ? gait.swim > 0
@@ -193,19 +302,33 @@ function stretch(
           ? 2
           : share >= 1
             ? 4
-            : 1);
+            : 1;
+    // Ground a tile was missing for may be there the next time.
+    if (state[n] !== 5) {
+      kept[m] = state[n]!;
+      kept[m + 1] = height[n]!;
+      kept[m + 2] = slow[n]!;
+    }
+    return state[n]!;
   };
-  /** Whether a steep move climbs no steeper on its way: a body reads the rise just ahead of it. */
-  const steady = (ix: number, iy: number, mx: number, my: number, z: number, run: number) => {
+  /** Whether steep move `m` climbs no steeper on its way: a body reads the rise just ahead of it. */
+  const steady = (from: number, ix: number, iy: number, m: number, run: number): boolean => {
+    const c = slotCell[Math.floor(from / FF)]!;
+    const kept = memory.of(f.ox + (c % f.w), f.oy + Math.floor(c / f.w));
+    const at = from % FF;
+    if ((kept.looked[at]! & (1 << m)) === 0) {
+      kept.looked[at]! |= 1 << m;
+      if (climbs(height[from]!, ix, iy, MOVES[m]![0], MOVES[m]![1], run)) kept.holds[at]! |= 1 << m;
+    }
+    return (kept.holds[at]! & (1 << m)) !== 0;
+  };
+  const climbs = (z: number, ix: number, iy: number, mx: number, my: number, run: number) => {
     const n = Math.round(run / REFINE.probe);
     const rise = (REFINE.spare * limits.climb * run) / n;
     let last = z;
     for (let i = 1; i <= n; i++) {
-      const h =
-        i === n
-          ? height[nodeAt(ix + mx, iy + my)]!
-          : (field.frame.toSphere(planeX(ix + (mx * i) / n), planeY(iy + (my * i) / n), p),
-            ground.height(d.set(p[0], p[1], p[2])) ?? Infinity);
+      field.frame.toSphere(planeX(ix + (mx * i) / n), planeY(iy + (my * i) / n), p);
+      const h = ground.height(d.set(p[0], p[1], p[2])) ?? Infinity;
       if (h - last > rise) return false;
       last = h;
     }
@@ -232,7 +355,13 @@ function stretch(
     }
     return -1;
   };
-  const fail = (k: number, reason: WayBlock, places: number[], time: number): Stretch => {
+  const line = (nodes: number[]) => ({
+    places: nodes.flatMap((n) => [planeX(nodeX(n)), planeY(nodeY(n)), height[n]!]),
+    along: nodes.map((n) => along[Math.floor(n / FF)]!),
+    times: nodes.map((n) => g[n]!),
+    time: nodes.length > 0 ? g[nodes[nodes.length - 1]!]! : 0,
+  });
+  const fail = (k: number, reason: WayBlock, nodes: number[]): Stretch => {
     // The corridor's cells just past where it came that it did not get into, and those it found shut.
     const stuck: number[] = [];
     slotCell.forEach((c, sl) => {
@@ -247,12 +376,12 @@ function stretch(
       const next = along[sl]! >= k && along[sl]! < k + 3;
       if (!into && (next || (seen >= FF / 2 && open * 4 < seen))) stuck.push(c);
     });
-    return { places, time, done: false, reason, stuck, reads };
+    return { ...line(nodes), done: false, reason, stuck, at: k - 1, reads };
   };
   const why = (st: number): WayBlock =>
     st === 3 ? 'water' : st === 4 ? 'obstacle' : st === 5 ? 'outside' : 'slope';
   const a = nearest(start);
-  if (a < 0) return fail(0, why(read(Math.max(0, nodeAt(...lattice(f, start))))), [], 0);
+  if (a < 0) return fail(0, why(read(Math.max(0, nodeAt(...lattice(f, start))))), []);
   const b = nearest(goal);
   const target = b >= 0 ? b : a;
   const gx = nodeX(target);
@@ -285,7 +414,8 @@ function stretch(
       break;
     }
     const z = height[n]!;
-    for (const [mx, my] of MOVES) {
+    for (let m = 0; m < MOVES.length; m++) {
+      const [mx, my] = MOVES[m]!;
       const q = nodeAt(ix + mx, iy + my);
       if (q < 0 || done[q] || read(q) !== 1) continue;
       const run = Math.hypot(mx, my) * fine;
@@ -310,7 +440,7 @@ function stretch(
       const t = (run * gradeTime(grade, least) * 0.5 * (slow[n]! + slow[q]!)) / gait.speed;
       const ng = g[n]! + t;
       if (ng >= g[q]!) continue;
-      if (grade > REFINE.look * limits.climb && !steady(ix, iy, mx, my, z, run)) continue;
+      if (grade > REFINE.look * limits.climb && !steady(n, ix, iy, m, run)) continue;
       g[q] = ng;
       back[q] = n;
       open.push(ng + (b >= 0 ? left(ix + mx, iy + my) : 0), q);
@@ -320,8 +450,7 @@ function stretch(
   const nodes: number[] = [];
   for (let n = end; n >= 0; n = back[n]!) nodes.push(n);
   nodes.reverse();
-  const places = nodes.flatMap((n) => [planeX(nodeX(n)), planeY(nodeY(n)), height[n]!]);
-  if (found) return { places, time: g[end]!, done: true, reason: null, stuck: [], reads };
+  if (found) return { ...line(nodes), done: true, reason: null, stuck: [], at: 0, reads };
   // What closed the corridor: the most of the places about where it came to.
   const tally = [0, 0, 0, 0, 0, 0];
   for (let dy = -4; dy <= 4; dy++)
@@ -331,7 +460,7 @@ function stretch(
     }
   let worst = 2;
   for (const st of [3, 4, 5]) if (tally[st]! > tally[worst]!) worst = st;
-  return fail(farAt + 1, why(worst), places, g[end]!);
+  return fail(farAt + 1, why(worst), nodes);
 }
 
 const lattice = (f: WalkFieldData, q: readonly [number, number]): [number, number] => [
