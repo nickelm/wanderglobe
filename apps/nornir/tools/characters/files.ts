@@ -75,7 +75,7 @@ function groupOf(role: ClipRole): string {
       if (which === 'unarmed') return 'base';
       return which === 'shield' || which === 'focus' ? 'oneHanded' : which;
     case 'cast':
-      return which === 'staff' || which === 'bow' ? which : 'cast';
+      return which === 'staff' || which === 'bow' || which === 'dual' ? which : 'cast';
     case 'life':
     case 'sit':
     case 'ground':

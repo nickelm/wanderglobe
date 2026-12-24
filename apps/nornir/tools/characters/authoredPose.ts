@@ -235,7 +235,7 @@ export interface Recipe {
   tracks: Tracks;
   impact?: number;
   release?: number;
-  /** Which hand strikes where it is not the right one, and when the left does after it (s). */
+  /** Which hand strikes, and when the left one acts by itself (`ClipMarkers`). */
   strikes?: Striking;
   second?: number;
   /** How long the arms take from the base clip's pose at the start and back into it (s). */

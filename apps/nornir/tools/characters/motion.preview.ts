@@ -4,7 +4,7 @@
  * time. One PNG a movement into `tools/out/motion/`, and the figures of its feet on the console.
  *
  * `set` runs a weapon class's whole set through (WEAPON: ready, three blows, the block, a spell,
- * blows taken, a stun, sheathing), `life` and `emotes` what there is outside a fight. `frenzy` is
+ * blows taken, a stun, sheathing), `blows` four of its blows on end, `life` and `emotes` what there is outside a fight. `frenzy` is
  * the bärsärk's (OFF=oneHanded: a weapon in each hand), and OF=draug WEAPON=twoHanded films with the draug's own clips:
  * `foeStands`, `foeRises`, `foeWalks` and `foeChases` as fast as the rules have it go.
  *
@@ -233,6 +233,18 @@ const MOVES: Record<string, Move> = {
         shots: [0.3, 0.6, 0.9, 1.3],
         lasts: 1.6,
       },
+    ],
+  ),
+  // Four plain blows at the player's pace, each the set's own choice after the last.
+  blows: scene(
+    [20, 1.3, 3.6],
+    [
+      { tell: armed, shots: [], lasts: 1.8 },
+      ...Array.from({ length: 4 }, () => ({
+        tell: { type: 'attack', windup: 0.35 } as const,
+        shots: [0.1, 0.2, 0.28, 0.35, 0.42, 0.5, 0.65, 0.85, 1.1],
+        lasts: 2.4,
+      })),
     ],
   ),
   // Before the half-meter box, its edge at the heels.

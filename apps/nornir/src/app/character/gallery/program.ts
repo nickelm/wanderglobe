@@ -653,8 +653,8 @@ export function clipProgram(clip: AnimClip, clips: ClipSet): Program {
 export function fightRoles(weapon: AnimSet): ClipRole[] {
   const roles = CLIP_ROLES.map((s) => s.role);
   const own = roles.filter((r) => classOf(r) === weapon);
-  // A spell of the hands, but where the class has casts of its own; two weapons cast as a blade.
-  const casts = weapon === 'dual' ? roles.filter((r) => r.startsWith('cast.blade')) : own.some((r) => r.startsWith('cast'))
+  // A spell of the hands, but where the class has casts of its own.
+  const casts = own.some((r) => r.startsWith('cast'))
     ? []
     : roles.filter((r) => r.startsWith('cast') && !classOf(r));
   const all = roles.filter((r) => /^(hit|stun|death|revive)/.test(r));

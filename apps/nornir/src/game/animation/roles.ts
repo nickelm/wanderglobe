@@ -52,7 +52,7 @@ export type HitSide = (typeof HIT_SIDES)[number];
 export type AttackVariant = 1 | 2 | 3;
 export type CastPhase = 'start' | 'loop' | 'release';
 /** What casts another way than with the empty left hand. */
-export type CastHold = 'staff' | 'blade' | 'bow';
+export type CastHold = 'staff' | 'blade' | 'bow' | 'dual';
 
 export type ClipRole =
   | 'locomotion.idle'
@@ -168,6 +168,10 @@ export const CLIP_ROLES: readonly RoleSpec[] = [
     spec(`cast.${h}.loop`, true, ['cast.loop']),
     spec(`cast.${h}.release`, false, ['cast.release']),
   ]),
+  // The right blade throws it here too, the left one drawn back out of its way.
+  spec('cast.dual.start', false, ['cast.blade.start']),
+  spec('cast.dual.loop', true, ['cast.blade.loop']),
+  spec('cast.dual.release', false, ['cast.blade.release']),
   spec('hit.front', false, [], true),
   spec('hit.back', false, ['hit.front'], true),
   spec('hit.left', false, ['hit.front'], true),
@@ -204,9 +208,9 @@ const SPEC_OF = new Map(CLIP_ROLES.map((s) => [s.role, s]));
 export function fightRoles(weapon: AnimWeaponClass, offHand: AnimOffHand = 'none'): ClipRole[] {
   const set = setOf(weapon, offHand);
   const hold =
-    weapon === 'staff' || weapon === 'bow'
-      ? `cast.${weapon}`
-      : weapon === 'twoHanded' || offHand === 'shield' || set === 'dual'
+    set === 'staff' || set === 'bow' || set === 'dual'
+      ? `cast.${set}`
+      : set === 'twoHanded' || offHand === 'shield'
         ? 'cast.blade'
         : 'cast';
   return CLIP_ROLES.map((s) => s.role).filter((role) => {
@@ -226,8 +230,9 @@ export interface ClipMapping {
   pick?: number;
   nock?: number;
   hold?: [number, number];
-  /** Which hand strikes, where it is not the right one; with both, `second` is when the left does. */
+  /** Which hand strikes, where it is not the right one. */
   strikes?: Striking;
+  /** When the left hand strikes, draws or puts away, where it does not with the right (s). */
   second?: number;
   /** Only this part of the clip (s), and backward; the moments above are in the part. */
   from?: number;

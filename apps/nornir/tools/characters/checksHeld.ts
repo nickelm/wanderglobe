@@ -3,7 +3,9 @@
  * whole set at the rules' own times, the drawn mesh of the weapon against the drawn mesh of the
  * bare body, as the figure draws them. A point of the weapon is inside where most ways out of it
  * leave the body through its back faces; how deep is the shortest of them. Hands and forearms do
- * not count: they hold it.
+ * not count: they hold it. Of a weapon in each hand (WP-2.164) each has only its own arm left out,
+ * and the two are held against each other: for how long they touch, and whether one goes through
+ * the other, from one side of it to the other between two frames.
  */
 import type { SkinnedMesh } from 'three/webgpu';
 import type { EntitySkeleton } from '@nickelm/wanderglobe/render';
@@ -17,11 +19,13 @@ import { defaultAppearance } from '../../src/game/character/appearance';
 import type { Appearance } from '../../src/game/character/appearance';
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { People } from '../../src/game/character/peoples';
-import { emptyEquipment } from '../../src/game/items';
+import { defaultStart, emptyEquipment, NOTHING, startingEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
 import { cast } from './figureStage';
 import { bareSurface } from './checksLoad';
 import { PosedTree } from './checksTree';
+import { cross, dot, sub } from './vec';
+import type { V3 } from './vec';
 
 export interface HeldDepth {
   people: string;
@@ -38,7 +42,27 @@ export interface HeldDepth {
   legs: number;
   /** For how long it was deeper in them than `HELD_BOUND` (s). */
   long: number;
+  /** Of a weapon in each hand: which of them went that deep. */
+  hand?: 'right' | 'left';
 }
+
+/** What the two weapons of one fighter do to each other in one of the set's acts. */
+export interface HeldPair {
+  people: string;
+  frame: string;
+  weapon: string;
+  doing: string;
+  /** For how long their meshes are in each other (s), the longest at a stretch, and from when. */
+  touch: number;
+  stretch: number;
+  at: number;
+  /** How often one passes through the other, and when first (s). */
+  passes: number;
+  passed: number;
+}
+
+/** What is tried: a class's weapon, or two alike: the starting axes, and two swords. */
+export type HeldWeapon = Exclude<AnimWeaponClass, 'unarmed'> | 'axes' | 'swords';
 
 /** How deep in the legs and the hips a held thing may be seen (m). */
 export const HELD_BOUND = 0.025;
@@ -59,6 +83,12 @@ const SET: readonly { doing: string; lasts: number; tell: readonly DriveEvent[] 
   { doing: 'cast release', lasts: 1.2, tell: [{ type: 'castRelease' }] },
   { doing: 'sheathe', lasts: 1.1, tell: [{ type: 'sheathe' }] },
 ];
+/** What only a fighter with two weapons does (`ROAR` in `authoredFoes.ts`). */
+const ROAR: (typeof SET)[number] = {
+  doing: 'roar',
+  lasts: 2,
+  tell: [{ type: 'frenzy', phase: 'roar' }],
+};
 const DT = 1 / 60;
 /** Every so many frames are looked at. */
 const EVERY = 2;
@@ -107,10 +137,19 @@ const WAYS = [-1, 0, 1]
 export function heldCast(
   assets: CharacterAssets,
   people: People,
-  weapon: Exclude<AnimWeaponClass, 'unarmed'>,
+  weapon: HeldWeapon,
   frame = people.frames[0],
 ): { appearance: Appearance; equipment: Equipment } {
   const appearance = { ...defaultAppearance(people, assets.available), body: { frame } };
+  if (weapon === 'axes' || weapon === 'swords') {
+    const arms = weapon === 'axes' ? 'dual' : 'sword';
+    const start = { ...defaultStart(), set: NOTHING, arms };
+    const held = startingEquipment(start, people, assets.catalog);
+    const { mainHand } = held.items;
+    if (!held.items.offHand && mainHand)
+      held.items.offHand = { ...mainHand, id: `${mainHand.id}-second` };
+    return { appearance, equipment: held };
+  }
   const armed = cast(assets, { people: people.id, frame, weapon, offHand: 'none' }, 3).equipment;
   const equipment = emptyEquipment();
   equipment.items.mainHand = armed.items.mainHand;
@@ -127,7 +166,9 @@ export function throughSet(
 ): void {
   figure.drive.stance = 'combat';
   figure.update(DT, { distance: 0, visible: true });
-  for (const { doing, lasts, tell } of SET) {
+  const last = SET.length - 1;
+  const all = figure.drive.offHand === 'dual' ? [...SET.slice(0, last), ROAR, SET[last]] : SET;
+  for (const { doing, lasts, tell } of all) {
     figure.drive.events.push(...tell.map((e) => ({ ...e })));
     if (doing === 'draw') figure.drive.drawn = true;
     if (doing === 'sheathe') figure.drive.drawn = false;
@@ -138,21 +179,36 @@ export function throughSet(
   }
 }
 
+/** What one people does to itself with one kind of weapon, bare. */
+export interface HeldFound {
+  depths: HeldDepth[];
+  pairs: HeldPair[];
+}
+
+/** One held thing: its bone in the palette, points on it, and the body it can go into. */
+interface Probe {
+  entry: number;
+  hand: 'right' | 'left';
+  points: Float32Array;
+  body: number[];
+  tree: PosedTree | null;
+}
+
 /** One people with one class of weapon, bare. */
-export async function heldDepths(
+export async function heldFound(
   assets: CharacterAssets,
   library: MeshLibrary,
   people: People,
-  weapon: Exclude<AnimWeaponClass, 'unarmed'>,
+  weapon: HeldWeapon,
   frame = people.frames[0],
-): Promise<HeldDepth[]> {
+): Promise<HeldFound> {
   const { appearance, equipment } = heldCast(assets, people, weapon, frame);
   const plan = assets.wardrobe.plan(appearance, people, equipment);
   const built = buildLevel(plan.mesh, library, 0);
   const figure = new CharacterFigure(assets, bareSurface(assets), { appearance, equipment });
   await figure.ready;
   const { rig } = figure.animator;
-  const entry = rig.count + HELD_SLOTS.indexOf('mainHand');
+  const two = equipment.items.offHand !== undefined;
 
   // Which triangles are the body, and which vertices the weapon.
   const { joints, weights, position, index } = built;
@@ -161,23 +217,33 @@ export async function heldDepths(
     for (let k = v * 4; k < v * 4 + 4; k++) if (weights[k] > weights[best]) best = k;
     return joints[best];
   };
-  const body: number[] = [];
+  const probes = (['mainHand', 'offHand'] as const)
+    .filter((slot) => equipment.items[slot])
+    .map((slot): Probe => {
+      const entry = rig.count + HELD_SLOTS.indexOf(slot);
+      const own = (v: number) => joints[v * 4] === entry && weights[v * 4] === 255;
+      return {
+        entry,
+        hand: slot === 'mainHand' ? 'right' : 'left',
+        points: pointsOn(position, index, own),
+        body: [],
+        tree: null,
+      };
+    });
+  const arm = /^(lowerarm|hand|index|middle|ring|pinky|thumb)/;
   let t = 0;
   for (const piece of plan.mesh.pieces) {
     const n = shownTriangles(piece, library.get(piece.mesh, 0)!).length;
     const mine = /^(body|troll\.body)/.test(piece.mesh);
     for (let i = 0; i < n; i++, t++) {
+      if (!mine) continue;
       const bone = rig.names[strongest(index[t * 3])] ?? '';
-      if (mine && !/^(lowerarm|hand|index|middle|ring|pinky|thumb)/.test(bone))
-        body.push(index[t * 3], index[t * 3 + 1], index[t * 3 + 2]);
+      for (const p of probes)
+        if (!arm.test(bone) || (two && !bone.endsWith(p.hand === 'right' ? '_r' : '_l')))
+          p.body.push(index[t * 3], index[t * 3 + 1], index[t * 3 + 2]);
     }
   }
-  const points = pointsOn(
-    position,
-    index,
-    (v) => joints[v * 4] === entry && weights[v * 4] === 255,
-  );
-  const verts = [...new Set(body)];
+  const verts = [...new Set(probes.flatMap((p) => p.body))];
   const place = new Float32Array(position.length);
   const skin = (m: Float32Array) => {
     for (const v of verts) {
@@ -193,37 +259,67 @@ export async function heldDepths(
     }
   };
   const { palette } = (figure.object.children[0] as SkinnedMesh).skeleton as EntitySkeleton;
-  let tree: PosedTree | null = null;
+  const blades = two ? new Blades(position, index, joints, weights, probes) : null;
 
-  const out: HeldDepth[] = [];
-  let worst: HeldDepth | null = null;
+  const depths: HeldDepth[] = [];
+  const pairs: HeldPair[] = [];
+  let worst: HeldDepth[] = [];
+  let pair: HeldPair | null = null;
+  let stretch = 0;
   let frames = 0;
   throughSet(figure, (doing, at) => {
-    if (doing !== worst?.doing) {
-      worst = {
-        people: people.id,
-        frame,
-        weapon,
-        doing,
+    if (doing !== worst[0]?.doing) {
+      const what = { people: people.id, frame, weapon, doing };
+      worst = probes.map((p) => ({
+        ...what,
         depth: 0,
         at: 0,
         bone: '',
         clip: '',
         legs: 0,
         long: 0,
-      };
-      out.push(worst);
+        ...(two ? { hand: p.hand } : {}),
+      }));
+      depths.push(...worst);
+      if (blades) {
+        pair = { ...what, touch: 0, stretch: 0, at: 0, passes: 0, passed: 0 };
+        pairs.push(pair);
+        stretch = 0;
+      }
       frames = 0;
     }
-    if (!tree) {
+    const { weaponInHand, otherInHand } = figure.animator;
+    // Two weapons can pass each other between the frames that are looked at: here every one is.
+    if (blades && pair) {
+      const both = weaponInHand && otherInHand;
+      const { touching, passed } = blades.look(palette, both);
+      stretch = touching ? stretch + DT : 0;
+      if (touching) pair.touch += DT;
+      if (stretch > pair.stretch) Object.assign(pair, { stretch, at: at - stretch + DT });
+      if (passed && pair.passes++ === 0) pair.passed = at;
+    }
+    if (probes[0].tree === null) {
       skin(palette);
-      tree = new PosedTree(place, body, new Uint8Array(body.length / 3));
+      for (const p of probes)
+        p.tree = new PosedTree(place, p.body, new Uint8Array(p.body.length / 3));
     }
     // At rest on the back or the hip it lies against the body by design.
-    if (frames++ % EVERY !== 0 || !figure.animator.weaponInHand) return;
+    if (frames++ % EVERY !== 0) return;
     skin(palette);
+    probes.forEach((p, i) => {
+      if (!(p.hand === 'right' ? weaponInHand : otherInHand)) return;
+      goesIn(p, worst[i], at);
+    });
+  });
+  figure.dispose();
+  return { depths: depths.filter((h) => h.depth > 0.02), pairs };
+
+  /** How deep `p` is in the body now, where that is more than `most` has. */
+  function goesIn(p: Probe, most: HeldDepth, at: number): void {
+    const { points, body } = p;
+    const tree = p.tree!;
     tree.refit(place);
-    const o = entry * 16;
+    const o = p.entry * 16;
     const m = palette;
     let legs = 0;
     for (let i = 0; i < points.length; i += 3) {
@@ -242,31 +338,141 @@ export async function heldDepths(
       if (open < WAYS.length * 0.7) continue;
       const bone = rig.names[strongest(body[tri * 3])];
       if (LEGS.test(bone)) legs = Math.max(legs, way);
-      if (way <= worst.depth) continue;
+      if (way <= most.depth) continue;
       const { state } = figure.animator;
-      Object.assign(worst, {
+      Object.assign(most, {
         depth: way,
         at,
         bone,
         clip: `${state.actionClip ?? state.baseClip ?? 'ready'} ${state.actionTime.toFixed(2)}`,
       });
     }
-    worst.legs = Math.max(worst.legs, legs);
-    if (legs > HELD_BOUND) worst.long += EVERY * DT;
-  });
-  figure.dispose();
-  return out.filter((h) => h.depth > 0.02);
+    most.legs = Math.max(most.legs, legs);
+    if (legs > HELD_BOUND) most.long += EVERY * DT;
+  }
 }
 
-/** Every people's first frame with a weapon in both hands, and one in one. */
+/** The two weapons of one fighter against each other, frame by frame. */
+class Blades {
+  private readonly verts: [number[], number[]];
+  private readonly entries: [number, number];
+  /** The edges and the faces of each: the edges of one are looked for in the faces of the other. */
+  private readonly edges: number[][][];
+  private readonly faces: number[][];
+  /** Each haft from its butt to its tip, in the weapon's own frame. */
+  private readonly ends: { butt: V3; tip: V3 }[];
+  private readonly posed: Float32Array;
+  private trees: PosedTree[] | null = null;
+  /** Which side of the other the first lay on in the last frame; 0 for beside it. */
+  private side = 0;
+
+  constructor(
+    private readonly position: Float32Array,
+    index: ArrayLike<number>,
+    joints: ArrayLike<number>,
+    weights: ArrayLike<number>,
+    probes: readonly Probe[],
+  ) {
+    const own = (e: number) => (v: number) => joints[v * 4] === e && weights[v * 4] === 255;
+    this.entries = [probes[0].entry, probes[1].entry];
+    const faces = this.entries.map((e) => {
+      const mine = own(e);
+      const out: number[] = [];
+      for (let t = 0; t < index.length; t += 3)
+        if (mine(index[t])) out.push(index[t], index[t + 1], index[t + 2]);
+      return out;
+    });
+    this.verts = faces.map((f) => [...new Set(f)]) as [number[], number[]];
+    this.faces = faces;
+    this.edges = faces.map((f) => {
+      const seen = new Map<string, number[]>();
+      f.forEach((v, i) => {
+        const w = i % 3 === 2 ? f[i - 2] : f[i + 1];
+        seen.set(v < w ? `${v},${w}` : `${w},${v}`, [v, w]);
+      });
+      return [...seen.values()];
+    });
+    this.ends = this.verts.map((vs) => {
+      const y = vs.map((v) => position[v * 3 + 1]);
+      return { butt: [0, Math.min(...y), 0], tip: [0, Math.max(...y), 0] };
+    });
+    this.posed = new Float32Array(position.length);
+  }
+
+  look(m: Float32Array, both: boolean): { touching: boolean; passed: boolean } {
+    if (!both) {
+      this.side = 0;
+      return { touching: false, passed: false };
+    }
+    const at = (entry: number, x: number, y: number, z: number): V3 => {
+      const o = entry * 16;
+      return [0, 1, 2].map(
+        (r) => m[o + r] * x + m[o + 4 + r] * y + m[o + 8 + r] * z + m[o + 12 + r],
+      ) as unknown as V3;
+    };
+    this.verts.forEach((vs, i) => {
+      for (const v of vs) {
+        const p = this.position;
+        this.posed.set(at(this.entries[i], p[v * 3], p[v * 3 + 1], p[v * 3 + 2]), v * 3);
+      }
+    });
+    const { posed } = this;
+    this.trees ??= this.faces.map((f) => new PosedTree(posed, f, new Uint8Array(f.length / 3)));
+    const goesIn = (edges: readonly number[][], tree: PosedTree) => {
+      tree.refit(posed);
+      return edges.some(([v, w]) => {
+        const d = [0, 1, 2].map((k) => posed[w * 3 + k] - posed[v * 3 + k]);
+        const n = Math.hypot(...d);
+        const [x, y, z] = [posed[v * 3], posed[v * 3 + 1], posed[v * 3 + 2]];
+        return n > 1e-6 && tree.ray(x, y, z, d[0] / n, d[1] / n, d[2] / n, n, 0, 1);
+      });
+    };
+    const touching = goesIn(this.edges[0], this.trees[1]) || goesIn(this.edges[1], this.trees[0]);
+    // Which side of the other's plane it is on, where the two cross at all, seen across both.
+    const [a, b] = this.ends.map(({ butt, tip }, i) => {
+      const from = at(this.entries[i], ...butt);
+      return { from, way: sub(at(this.entries[i], ...tip), from) };
+    });
+    const n = cross(a.way, b.way);
+    const nn = dot(n, n);
+    const r = sub(b.from, a.from);
+    const s = dot(cross(r, b.way), n) / nn;
+    const u = dot(cross(r, a.way), n) / nn;
+    const crosses = nn > 1e-8 && s > 0 && s < 1 && u > 0 && u < 1;
+    // The normal turns over with the angle between them: it is counted from a's own frame.
+    const side = crosses ? Math.sign(dot(r, n)) * this.turn(n) : 0;
+    const passed = side !== 0 && this.side !== 0 && side !== this.side;
+    this.side = side;
+    return { touching, passed };
+  }
+
+  private last: V3 = [0, 0, 0];
+  /** Keeps the normal on the side it was on in the frame before. */
+  private turn(n: V3): number {
+    const same = dot(n, this.last) >= 0 ? 1 : -1;
+    this.last = [n[0] * same, n[1] * same, n[2] * same];
+    return same;
+  }
+}
+
+/** One people with one class of weapon, bare: how deep it goes. */
+export async function heldDepths(...of: Parameters<typeof heldFound>): Promise<HeldDepth[]> {
+  return (await heldFound(...of)).depths;
+}
+
+/** Every people's first frame with each kind of weapon, and with two alike. */
 export async function allHeld(
   assets: CharacterAssets,
   library: MeshLibrary,
   peoples: readonly People[] = PEOPLES,
-): Promise<HeldDepth[]> {
-  const out: HeldDepth[] = [];
+  weapons: readonly HeldWeapon[] = ['twoHanded', 'staff', 'oneHanded', 'bow', 'axes', 'swords'],
+): Promise<HeldFound> {
+  const out: HeldFound = { depths: [], pairs: [] };
   for (const p of peoples)
-    for (const w of ['twoHanded', 'staff', 'oneHanded', 'bow'] as const)
-      out.push(...(await heldDepths(assets, library, p, w)));
+    for (const w of weapons) {
+      const { depths, pairs } = await heldFound(assets, library, p, w);
+      out.depths.push(...depths);
+      out.pairs.push(...pairs);
+    }
   return out;
 }

@@ -197,7 +197,7 @@ const LEFT: readonly DualMoment[] = [
     hips: [0, -0.15, 0.1],
     hipsTurn: [-16, 7, 0],
     chest: [-12, 16, -1],
-    l: { grip: [0.15, 1.2, 0.62], haft: [-0.12, 0.52, 0.84], elbow: [0.9, -0.6, 0] },
+    l: { grip: [0.1, 1.2, 0.62], haft: [-0.2, 0.52, 0.83], elbow: [0.9, -0.6, 0] },
     r: { grip: [-0.4, 1.14, 0.16], haft: [-0.3, 0.92, 0.15], elbow: [-0.9, -0.6, -0.4] },
     step: [0.01, 0, 0.16],
   },
@@ -206,7 +206,7 @@ const LEFT: readonly DualMoment[] = [
     hips: [-0.02, -0.17, 0.1],
     hipsTurn: [-26, 8, 0],
     chest: [-30, 19, -4],
-    l: { grip: [-0.08, 0.96, 0.56], haft: [-0.4, 0, 0.92], elbow: [1, -0.2, 0.2] },
+    l: { grip: [-0.16, 0.98, 0.52], haft: [-0.62, 0.02, 0.78], elbow: [1, -0.2, 0.2] },
     r: { grip: [-0.47, 1.2, -0.02], haft: [-0.38, 0.9, -0.15], elbow: [-0.9, -0.6, -0.4] },
     step: [0.01, 0, 0.16],
   },
@@ -215,7 +215,7 @@ const LEFT: readonly DualMoment[] = [
     hips: [-0.02, -0.17, 0.1],
     hipsTurn: [-27, 8, 0],
     chest: [-32, 18, -4],
-    l: { grip: [-0.13, 0.92, 0.5], haft: [-0.6, -0.18, 0.78], elbow: [1, -0.1, 0.2] },
+    l: { grip: [-0.22, 0.94, 0.45], haft: [-0.8, -0.14, 0.58], elbow: [1, -0.1, 0.2] },
     r: { grip: [-0.48, 1.26, -0.08], haft: [-0.34, 0.9, -0.28], elbow: [-0.9, -0.6, -0.3] },
     step: [0.01, 0, 0.16],
   },
@@ -224,7 +224,7 @@ const LEFT: readonly DualMoment[] = [
     hips: [-0.02, -0.16, 0.08],
     hipsTurn: [-25, 7, 0],
     chest: [-28, 16, -3],
-    l: { grip: [-0.08, 0.94, 0.52], haft: [-0.5, 0.05, 0.86], elbow: [1, -0.2, 0.2] },
+    l: { grip: [-0.16, 0.96, 0.48], haft: [-0.7, 0.06, 0.7], elbow: [1, -0.2, 0.2] },
     r: { grip: [-0.47, 1.25, -0.04], haft: [-0.3, 0.93, -0.2], elbow: [-0.9, -0.6, -0.3] },
     step: [0.01, 0, 0.16],
   },
@@ -325,14 +325,14 @@ const BOTH: readonly DualMoment[] = [
   { t: 1.35 },
 ];
 
-/** The hafts crossed before the breast, the right one outside. */
+/** The hafts crossed before the breast, the left one outside: it leads in the stance already. */
 const CROSSED: DualStance = {
   hips: [0, -0.16, -0.03],
   hipsTurn: [-8, 4, 0],
   chest: [-2, 10, 0],
   head: [0, 8, 0],
-  r: { grip: [-0.2, 1.06, 0.48], haft: [0.5, 0.84, 0.16], elbow: [-1, -0.7, 0] },
-  l: { grip: [0.21, 1.06, 0.4], haft: [-0.5, 0.84, 0.16], elbow: [1, -0.7, 0] },
+  r: { grip: [-0.16, 1.05, 0.36], haft: [0.52, 0.84, 0.08], elbow: [-1, -0.7, 0] },
+  l: { grip: [0.17, 1.05, 0.48], haft: [-0.52, 0.8, 0.3], elbow: [1, -0.7, 0] },
 };
 
 /** What a body fights with two weapons by. A blow's `impact` is when its first weapon lands (s). */
@@ -342,11 +342,36 @@ export interface DualSet {
   right: { impact: number; moments: readonly DualMoment[] };
   left: { impact: number; moments: readonly DualMoment[] };
   both: { impact: number; second: number; moments: readonly DualMoment[] };
+  /** A spell gathered on the right blade and thrown from it: the poses, and how long it takes (s). */
+  spell: {
+    held: DualStance;
+    thrown: DualStance;
+    step: V3;
+    times: { enter: number; loop: number; throws: number; until: number; back: number };
+  };
 }
+
+/** A stance as a moment of one's own. */
+const poseAt = (t: number, p: DualStance, step?: V3): DualMoment => ({ t, ...p, step });
 
 /** The stance, the three blows and the crossed guard of a body. `sway`: how a guard breathes. */
 export function dualFight(base: DenseClip, set: DualSet, sway: Tracks): Recipe[] {
-  const { stance, crossed } = set;
+  const { stance, crossed, spell } = set;
+  const { enter, loop, throws, until, back } = spell.times;
+  const { held, thrown } = spell;
+  /** The raised blade drawing a small round over the breath. */
+  const round = (a: number): DualStance => ({
+    ...held,
+    chest: [held.chest[0] + Math.cos(a), held.chest[1] + Math.sin(a), held.chest[2]],
+    r: {
+      ...held.r,
+      grip: [
+        held.r.grip[0] + 0.02 * Math.cos(a),
+        held.r.grip[1] + 0.025 * Math.sin(a),
+        held.r.grip[2],
+      ],
+    },
+  });
   const blow = (name: string, strikes: Striking, of: DualSet['right']): Recipe => ({
     name,
     strikes,
@@ -378,7 +403,59 @@ export function dualFight(base: DenseClip, set: DualSet, sway: Tracks): Recipe[]
         chest: sway.chest!.map((k) => at(k[0], add3(k, crossed.chest))),
       },
     },
+    {
+      name: 'Dual_Cast_Enter',
+      seconds: enter,
+      base,
+      tracks: dualTracks(stance, [{ t: 0 }, poseAt(enter, round(0))]),
+    },
+    {
+      name: 'Dual_Cast_Loop',
+      seconds: loop,
+      loop: true,
+      base,
+      tracks: dualTracks(
+        stance,
+        Array.from({ length: 9 }, (_, i) => poseAt((i / 8) * loop, round((i / 4) * Math.PI))),
+      ),
+    },
+    {
+      name: 'Dual_Cast_Release',
+      seconds: back,
+      base,
+      release: throws,
+      tracks: dualTracks(stance, [
+        poseAt(0, round(0)),
+        poseAt(throws / 2, mean(held, thrown), [
+          spell.step[0] / 2,
+          0.3 * spell.step[2],
+          spell.step[2] / 2,
+        ]),
+        poseAt(throws, thrown, spell.step),
+        poseAt(until, thrown, spell.step),
+        { t: (until + back) / 2, step: [0, 0.3 * spell.step[2], spell.step[2] / 2] },
+        { t: back },
+      ]),
+    },
   ];
+}
+
+/** Halfway between two poses. */
+function mean(a: DualStance, b: DualStance): DualStance {
+  const half = (x: V3, y: V3): V3 => [0, 1, 2].map((k) => (x[k] + y[k]) / 2) as unknown as V3;
+  const arm = (x: Arm, y: Arm): Arm => ({
+    grip: half(x.grip, y.grip),
+    haft: half(x.haft, y.haft),
+    elbow: half(x.elbow, y.elbow),
+  });
+  return {
+    hips: half(a.hips, b.hips),
+    hipsTurn: half(a.hipsTurn, b.hipsTurn),
+    chest: half(a.chest, b.chest),
+    head: half(a.head, b.head),
+    r: arm(a.r, b.r),
+    l: arm(a.l, b.l),
+  };
 }
 
 /** Where the hands of one at ease hang, for the drawing to begin at. */
@@ -392,6 +469,25 @@ export function dualRecipes(base: DenseClip, down: HandsDown, sway: Tracks): Rec
     right: { impact: 0.43, moments: RIGHT },
     left: { impact: 0.43, moments: LEFT },
     both: { impact: 0.5, second: 0.6, moments: BOTH },
+    spell: {
+      held: {
+        ...DUAL,
+        hipsTurn: [-14, 2, 0],
+        chest: [-12, 2, 0],
+        r: { grip: [-0.48, 1.34, 0.2], haft: [-0.16, 0.97, 0.1], elbow: [-0.8, -0.8, -0.1] },
+        l: { grip: [0.24, 1.08, 0.46], haft: [0.2, 0.8, 0.55], elbow: [0.5, -1, -0.2] },
+      },
+      thrown: {
+        ...DUAL,
+        hips: [0.01, -0.12, 0.05],
+        hipsTurn: [2, 5, 0],
+        chest: [14, 12, 0],
+        r: { grip: [-0.18, 1.24, 0.58], haft: [0.04, 0.42, 0.9], elbow: [-0.9, -0.7, 0] },
+        l: { grip: [0.42, 1.12, 0.2], haft: [0.4, 0.88, 0.1], elbow: [0.8, -0.8, -0.4] },
+      },
+      step: [0, 0, 0.1],
+      times: { enter: 0.45, loop: 2, throws: 0.14, until: 0.5, back: 0.95 },
+    },
   };
   return [
     ...dualFight(base, set, sway),
@@ -400,7 +496,8 @@ export function dualRecipes(base: DenseClip, down: HandsDown, sway: Tracks): Rec
       name: 'Dual_Draw',
       seconds: 1,
       base,
-      release: 0.32,
+      release: 0.31,
+      second: 0.4,
       easeIn: 0.2,
       tracks: {
         hips: [at(0, 0, 0, 0), at(0.32, 0, -0.06, 0), at(1, DUAL.hips)],
@@ -424,8 +521,8 @@ export function dualRecipes(base: DenseClip, down: HandsDown, sway: Tracks): Rec
         haftR: [
           at(0, down.r.haft),
           at(0.24, 0.12, -0.55, -0.82),
-          at(0.36, 0.12, -0.5, -0.85),
-          at(0.47, 0.8, 0.1, 0.2),
+          at(0.4, 0.14, -0.5, -0.85),
+          at(0.49, 0.8, 0.1, 0.3),
           at(0.59, 0.05, 0.86, 0.5),
           at(1, DUAL.r.haft),
         ],

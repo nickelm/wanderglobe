@@ -26,7 +26,10 @@ export interface ClipMarkers {
   impact?: number;
   /** Which hand strikes, the right one where left out; of both the right lands on `impact`. */
   strikes?: Striking;
-  /** When the left hand's weapon lands after the right one's, where both strike (s). */
+  /**
+   * When the left hand does it, where it does not with the right (s): its weapon lands after the
+   * right one's, or is drawn or put away at a time of its own.
+   */
   second?: number;
   /** When an arrow, a spell or a drawn weapon leaves (s). */
   release?: number;

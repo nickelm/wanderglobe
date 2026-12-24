@@ -405,11 +405,7 @@ export const WHILE_WALKING: ReadonlySet<Doing> = new Set<Doing>([
   'laugh',
 ]);
 /** What goes round until it is stopped. */
-const GOES_ON: ReadonlySet<Doing | null> = new Set<Doing | null>([
-  'talk1',
-  'talk2',
-  'dance',
-]);
+const GOES_ON: ReadonlySet<Doing | null> = new Set<Doing | null>(['talk1', 'talk2', 'dance']);
 const real = (v: number) => (Number.isFinite(v) ? v : 0);
 
 /** What a ready stance is looked up by: the set, or what is on the left arm. */
@@ -794,6 +790,15 @@ export class CharacterAnimator {
     return this.act('block', clip ?? clips.get(`block.${this.hand()}`));
   }
 
+  /** Whether the off hand has its weapon: the two are not drawn at the same moment. */
+  get otherInHand(): boolean {
+    const { action } = this.state;
+    const second = this.actionClip?.markers.second;
+    if (second === undefined || (action !== 'draw' && action !== 'sheathe'))
+      return this.weaponInHand;
+    return this.actionTime >= second === (action === 'draw');
+  }
+
   /** The off hand's own set, or null: all of them go with a one-handed weapon. */
   private guard(): Exclude<AnimOffHand, 'none'> | null {
     if (!this.weaponInHand || this.other === 'none') return null;
@@ -805,8 +810,8 @@ export class CharacterAnimator {
     const { clips } = this;
     const held = this.hand();
     const guard = this.guard();
-    if (guard === 'shield' || guard === 'dual' || held === 'twoHanded')
-      return clips.get(`cast.blade.${phase}`);
+    if (guard === 'dual') return clips.get(`cast.dual.${phase}`);
+    if (guard === 'shield' || held === 'twoHanded') return clips.get(`cast.blade.${phase}`);
     return clips.get(
       held === 'staff' || held === 'bow' ? `cast.${held}.${phase}` : `cast.${phase}`,
     );

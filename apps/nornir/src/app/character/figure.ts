@@ -105,6 +105,8 @@ export const FIGURE_TUNING = {
 /** What a hanging item is moved by: its place in the hand and its place of rest. */
 interface Hold {
   entry: number;
+  /** In the off hand, which draws at its own moment. */
+  other: boolean;
   /** Whether it is kept out of the legs while it is in the hand: not a shield, which is strapped on. */
   clear: boolean;
   /** How it is turned for that (rad, along the turn's axis, the model's space). */
@@ -368,9 +370,10 @@ export class CharacterFigure {
         this.hide(palette, h.entry);
         continue;
       }
-      this.hang(body.weaponInHand ? h.drawn : h.sheathed, palette, h.entry * 16);
+      const inHand = h.other ? body.otherInHand : body.weaponInHand;
+      this.hang(inHand ? h.drawn : h.sheathed, palette, h.entry * 16);
       const slot = h.entry - body.rig.count;
-      if (body.weaponInHand && h.clear && this.limbs)
+      if (inHand && h.clear && this.limbs)
         clearOfBody(
           palette,
           h.entry * 16,
@@ -603,6 +606,7 @@ export class CharacterFigure {
     this.rehang = true;
     this.holds = plan.held.map((h) => ({
       entry: rig.count + HELD_SLOTS.indexOf(h.slot),
+      other: h.slot === 'offHand',
       clear: itemType(h.item.type)?.offHandClass !== 'shield',
       turned: new Float32Array(3),
       drawn: hang(h.drawn),

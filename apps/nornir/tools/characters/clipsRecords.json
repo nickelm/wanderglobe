@@ -601,6 +601,22 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
     },
     {
+      "name": "Dual_Cast_Enter",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_Cast_Loop",
+      "loop": true,
+      "speed": { "x": 0, "z": 0 },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
+      "name": "Dual_Cast_Release",
+      "loop": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
+    },
+    {
       "name": "Dual_Draw",
       "loop": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authored.ts" }
@@ -658,10 +674,10 @@
     "ready.dual": { "clip": "Dual_Ready" },
     "attack.dual.1": { "clip": "Dual_CutRight", "impact": 0.43, "strikes": "right" },
     "attack.dual.2": { "clip": "Dual_CutLeft", "impact": 0.43, "strikes": "left" },
-    "attack.dual.3": { "clip": "Dual_CutBoth", "impact": 0.5, "strikes": "both", "second": 0.6 },
+    "attack.dual.3": { "clip": "Dual_CutBoth", "impact": 0.5, "second": 0.6, "strikes": "both" },
     "block.dual": { "clip": "Dual_Block" },
-    "draw.dual": { "clip": "Dual_Draw", "release": 0.32 },
-    "sheathe.dual": { "clip": "Dual_Draw", "reverse": true, "release": 0.68 },
+    "draw.dual": { "clip": "Dual_Draw", "release": 0.31, "second": 0.4 },
+    "sheathe.dual": { "clip": "Dual_Draw", "reverse": true, "release": 0.69, "second": 0.6 },
     "ready.twoHanded": { "clip": "TwoHanded_Ready" },
     "attack.twoHanded.1": { "clip": "TwoHanded_Cut", "impact": 0.6 },
     "attack.twoHanded.2": { "clip": "TwoHanded_Sweep", "impact": 0.6 },
@@ -710,6 +726,9 @@
     "cast.blade.start": { "clip": "Sword_Cast_Enter" },
     "cast.blade.loop": { "clip": "Sword_Cast_Loop" },
     "cast.blade.release": { "clip": "Sword_Cast_Release", "release": 0.14 },
+    "cast.dual.start": { "clip": "Dual_Cast_Enter" },
+    "cast.dual.loop": { "clip": "Dual_Cast_Loop" },
+    "cast.dual.release": { "clip": "Dual_Cast_Release", "release": 0.14 },
     "cast.bow.start": { "clip": "Bow_Cast_Enter" },
     "cast.bow.loop": { "clip": "Bow_Cast_Loop" },
     "cast.bow.release": { "clip": "Bow_Cast_Release", "release": 0.12 },
@@ -920,6 +939,22 @@
           "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
         },
         {
+          "name": "Troll_Dual_Cast_Enter",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_Cast_Loop",
+          "loop": true,
+          "speed": { "x": 0, "z": 0 },
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
+          "name": "Troll_Dual_Cast_Release",
+          "loop": false,
+          "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
+        },
+        {
           "name": "Troll_Dual_Draw",
           "loop": false,
           "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/authoredTroll.ts" }
@@ -943,12 +978,20 @@
         "attack.dual.3": {
           "clip": "Troll_Dual_CutBoth",
           "impact": 0.85,
-          "strikes": "both",
-          "second": 0.99
+          "second": 0.99,
+          "strikes": "both"
         },
         "block.dual": { "clip": "Troll_Dual_Block" },
-        "draw.dual": { "clip": "Troll_Dual_Draw", "release": 0.45 },
-        "sheathe.dual": { "clip": "Troll_Dual_Draw", "reverse": true, "release": 1.45 },
+        "draw.dual": { "clip": "Troll_Dual_Draw", "release": 0.45, "second": 1.04 },
+        "sheathe.dual": {
+          "clip": "Troll_Dual_Draw",
+          "reverse": true,
+          "release": 1.45,
+          "second": 0.86
+        },
+        "cast.dual.start": { "clip": "Troll_Dual_Cast_Enter" },
+        "cast.dual.loop": { "clip": "Troll_Dual_Cast_Loop" },
+        "cast.dual.release": { "clip": "Troll_Dual_Cast_Release", "release": 0.2 },
         "cast.bow.start": { "clip": "Troll_Bow_Cast_Enter" },
         "cast.bow.loop": { "clip": "Troll_Bow_Cast_Loop" },
         "cast.bow.release": { "clip": "Troll_Bow_Cast_Release", "release": 0.2 },
