@@ -105,7 +105,12 @@ export function segments(record: HistoryRecord, text: string, year: number): Seg
   for (const m of text.matchAll(/\{([a-z]+\/\d+)\}/g)) {
     if (m.index > at) out.push(text.slice(at, m.index));
     const ref = m[1] as EntityRef;
-    out.push({ ref, text: nameOf(record, ref, year) });
+    let name = nameOf(record, ref, year);
+    // "the {faith/3}" of a faith called "the Quiet Road" says "the" once.
+    const before = out[out.length - 1];
+    if (typeof before === 'string' && /\bthe $/i.test(before) && name.startsWith('the '))
+      name = name.slice(4);
+    out.push({ ref, text: name });
     at = m.index + m[0].length;
   }
   if (at < text.length) out.push(text.slice(at));

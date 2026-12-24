@@ -1,0 +1,516 @@
+/**
+ * The state of a run: the record as it grows, the values of the present year, and the few ways of
+ * changing either. Every stage works through `Sim`, so that a change always has its event, an event
+ * always has its causes, and the causes know what they led to.
+ */
+import { rng } from '@nickelm/wanderglobe/core';
+import type { Rng } from '@nickelm/wanderglobe/core';
+import type { NamingService, NameId, NameReason, NameType } from '../../naming/types';
+import { clamp, clamp01 } from '../maths';
+import type {
+  Age,
+  Cause,
+  ChangeLog,
+  Culture,
+  Deed,
+  Dynasty,
+  Effect,
+  EventKind,
+  Faith,
+  FeatureNames,
+  HistoryEvent,
+  Participant,
+  Person,
+  Realm,
+  Settlement,
+  SettlementState,
+  Shard,
+  Treaty,
+  War,
+} from '../record/types';
+import type { Land, Site } from './land';
+import type { Monument, Road } from './works';
+
+export const YEARS = 3000;
+/** Growth, migration and borders move in steps of this many years; people and wars year by year. */
+export const TICK = 5;
+export const SAMPLE_YEARS = 25;
+
+/** Something that hurt or helped, kept to be named as a cause later. */
+export interface Blow {
+  event: number;
+  year: number;
+  /** Completes "because …". */
+  how: string;
+  /** How hard it struck, 0..1; it fades by half in 25 years. */
+  force: number;
+}
+
+export interface LiveRealm {
+  id: number;
+  rec: Realm;
+  regions: number[];
+  capital: number;
+  capitalRegion: number;
+  /** Travel cost from the capital, over land that is not another's and by sea. */
+  far: Float64Array;
+  /** The mutable twins of the record's fields. */
+  ruler: number;
+  dynasty: number;
+  /** The event that brought the ruler to power. */
+  since: number;
+  stress: number;
+  cohesion: number;
+  people: number;
+  overlord: number;
+  vassals: Set<number>;
+  wars: Set<number>;
+  /** What has befallen it. */
+  blows: Blow[];
+  /** Year of its last war's end, and of its last great work. */
+  lastWar: number;
+  lastWork: number;
+  /** Neighbors: realm id → regions of theirs that touch ours. */
+  neighbors: Map<number, number>;
+  /** Regions taken by war from others since it was founded, by the loser. */
+  conquered: Map<number, number>;
+  goods: string[];
+  /** The last event that took land from it, −1 for none. */
+  lastLoss: number;
+  /** The bare name its titles are made with: "the Kingdom of {country}". */
+  country: NameId;
+}
+
+export interface LivePerson {
+  rec: Person;
+  /** Gifts, 0..1: for war, for rule, for the unseen. */
+  martial: number;
+  craft: number;
+  piety: number;
+  children: number[];
+  /** Whether their children have been settled on. */
+  knownChildren: boolean;
+  /** The year age would take them. */
+  ends: number;
+}
+
+/** How two realms stand. */
+export interface Relation {
+  a: number;
+  b: number;
+  /** −1..1. */
+  opinion: number;
+  truce: number;
+  alliance: number;
+  trade: number;
+  /** Land one holds that the other lost, or a throne it could inherit. */
+  claims: { by: number; region: number; event: number; how: string; kind: 'land' | 'throne' }[];
+}
+
+export interface LiveSettlement {
+  rec: Settlement;
+  site: Site;
+  people: number;
+  state: SettlementState;
+  /** The people count last written down. */
+  noted: number;
+  /** The realm that held it when it was left, −1 for none. */
+  under: number;
+}
+
+export interface LiveCulture {
+  rec: Culture;
+  regions: number;
+  people: number;
+  lastSplit: number;
+  /** The event in which it took up its school, −1 before. */
+  schooled: number;
+  /** The region it is told from: the most peopled one of its homeland. */
+  heart: number;
+}
+
+export interface LiveFaith {
+  rec: Faith;
+  regions: number;
+  people: number;
+  lastSchism: number;
+}
+
+export interface LiveShard {
+  rec: Shard;
+  /** Travel cost from it (km), Infinity where none leads. */
+  far: Float64Array;
+  /** Reach and strength of its corruption now, the strength it rests at, and when it calms. */
+  strength: number;
+  rest: number;
+  calms: number;
+  pulse: number;
+  fall: number;
+}
+
+class Log {
+  private readonly years: number[] = [];
+  private readonly regions: number[] = [];
+  private readonly values: number[] = [];
+  private readonly events: number[] = [];
+
+  add(year: number, region: number, value: number, event: number): void {
+    this.years.push(year);
+    this.regions.push(region);
+    this.values.push(value);
+    this.events.push(event);
+  }
+
+  done(): ChangeLog {
+    return {
+      year: Int16Array.from(this.years),
+      region: Int16Array.from(this.regions),
+      value: Int16Array.from(this.values),
+      event: Int32Array.from(this.events),
+    };
+  }
+}
+
+export interface EventExtras {
+  who?: (readonly [role: string, ref: Participant['ref']])[];
+  because: readonly Cause[];
+  effects?: readonly Effect[];
+  weight?: number;
+  settlement?: number;
+  war?: number;
+  name?: NameId;
+}
+
+export class Sim {
+  year = 0;
+
+  // The record.
+  readonly events: HistoryEvent[] = [];
+  readonly shards: LiveShard[] = [];
+  readonly cultures: LiveCulture[] = [];
+  readonly faiths: LiveFaith[] = [];
+  readonly settlements: LiveSettlement[] = [];
+  readonly realms: LiveRealm[] = [];
+  readonly dynasties: Dynasty[] = [];
+  readonly persons: LivePerson[] = [];
+  readonly wars: War[] = [];
+  readonly treaties: Treaty[] = [];
+  readonly deeds: Deed[] = [];
+  readonly features: FeatureNames[] = [];
+  readonly ages: Age[] = [];
+  readonly ownerLog = new Log();
+  readonly cultureLog = new Log();
+  readonly faithLog = new Log();
+  god: NameId = 0;
+
+  // The present, per region.
+  readonly people: Float64Array;
+  readonly owner: Int16Array;
+  readonly culture: Int16Array;
+  readonly faith: Int16Array;
+  /** The event of each region's last change of owner, −1 before the first. */
+  readonly lastOwnerEvent: Int32Array;
+  /** The strongest shard's corruption, 0..1, and which shard's it is. */
+  readonly corruption: Float32Array;
+  readonly corrupter: Int16Array;
+  /** The largest minority and its share. */
+  readonly minority: Int16Array;
+  readonly minorityShare: Float32Array;
+  /** How laid waste the land is, 0..1; it heals. */
+  readonly waste: Float32Array;
+  /** What the climate leaves of the harvest, 1 in a common year. */
+  readonly harvest: Float32Array;
+  readonly blows: Blow[][];
+  /** Settlements that stand, and those that fell, by region. */
+  readonly standing: number[][];
+  readonly ruined: number[][];
+  readonly relations = new Map<number, Relation>();
+  readonly monuments: Monument[] = [];
+  readonly roads: Road[] = [];
+  /** Where each battle was fought: the name of the place, and the side the attacker came from. */
+  readonly fields = new Map<number, { place: NameId; from: number }>();
+  /** Cults not yet broken. */
+  cults: { region: number; settlement: number; shard: number; event: number; year: number }[] = [];
+  /** Words plagues have been named by, so that no two share one while there are others. */
+  readonly usedPlagues = new Set<string>();
+  /** Realms that stand, in order of founding. */
+  living: LiveRealm[] = [];
+
+  private readonly streams = new Map<string, Rng>();
+  private readonly usedNames = new Set<string>();
+
+  constructor(
+    readonly land: Land,
+    readonly names: NamingService,
+    readonly seed: string,
+    readonly end: number,
+  ) {
+    const n = land.count;
+    this.people = new Float64Array(n);
+    this.owner = new Int16Array(n).fill(-1);
+    this.lastOwnerEvent = new Int32Array(n).fill(-1);
+    this.culture = new Int16Array(n).fill(-1);
+    this.faith = new Int16Array(n).fill(-1);
+    this.corruption = new Float32Array(n);
+    this.corrupter = new Int16Array(n).fill(-1);
+    this.minority = new Int16Array(n).fill(-1);
+    this.minorityShare = new Float32Array(n);
+    this.waste = new Float32Array(n);
+    this.harvest = new Float32Array(n).fill(1);
+    this.blows = Array.from({ length: n }, () => []);
+    this.standing = Array.from({ length: n }, () => []);
+    this.ruined = Array.from({ length: n }, () => []);
+  }
+
+  /** One stream per stage, so that a stage's draws never move another's. */
+  rng(stage: string): Rng {
+    let r = this.streams.get(stage);
+    if (!r) this.streams.set(stage, (r = rng(this.seed, `history/${stage}`)));
+    return r;
+  }
+
+  // ---- Events ----
+
+  emit(kind: EventKind, region: number, text: string, x: EventExtras): HistoryEvent {
+    const because: Cause[] = [];
+    for (const c of x.because)
+      if (!('event' in c) || !because.some((d) => 'event' in d && d.event === c.event))
+        because.push(c);
+    const e: HistoryEvent = {
+      id: this.events.length,
+      year: this.year,
+      kind,
+      region,
+      who: (x.who ?? []).map(([role, ref]) => ({ role, ref })),
+      because,
+      effects: [...(x.effects ?? [])],
+      led: [],
+      weight: clamp01(x.weight ?? 0.1),
+      text,
+    };
+    if (x.settlement !== undefined) e.settlement = x.settlement;
+    if (x.war !== undefined) e.war = x.war;
+    if (x.name !== undefined) e.name = x.name;
+    for (const c of because) if ('event' in c) this.events[c.event].led.push(e.id);
+    this.events.push(e);
+    return e;
+  }
+
+  // ---- Memory: what befell a realm or a region, to be named as a cause ----
+
+  /** Notes a blow to a region and the realm that holds it. */
+  strike(region: number, event: number, how: string, force: number): void {
+    const list = this.blows[region];
+    list.push({ event, year: this.year, how, force });
+    if (list.length > 6) list.shift();
+  }
+
+  strikeRealm(realm: LiveRealm, event: number, how: string, force: number): void {
+    if (realm.blows.some((b) => b.event === event)) return;
+    realm.blows.push({ event, year: this.year, how, force });
+    if (realm.blows.length > 12) realm.blows.shift();
+  }
+
+  /** How much of a blow is left to feel. */
+  felt(b: Blow): number {
+    return b.force * Math.max(0, 1 - (this.year - b.year) / 60);
+  }
+
+  /** The heaviest blows still felt, as causes; at most `most`. */
+  causesOf(blows: readonly Blow[], most = 3, least = 0.08): Cause[] {
+    return blows
+      .map((b) => ({ b, f: this.felt(b) }))
+      .filter((x) => x.f >= least)
+      .sort((x, y) => y.f - x.f || x.b.event - y.b.event)
+      .slice(0, most)
+      .map((x) => ({ event: x.b.event, how: x.b.how }));
+  }
+
+  // ---- Regions ----
+
+  setOwner(region: number, realm: number, event: number): void {
+    const old = this.owner[region];
+    if (old === realm) return;
+    if (old >= 0) {
+      const list = this.realms[old].regions;
+      list.splice(list.indexOf(region), 1);
+    }
+    this.owner[region] = realm;
+    this.lastOwnerEvent[region] = event;
+    if (realm >= 0) {
+      const live = this.realms[realm];
+      live.regions.push(region);
+      if (live.regions.length > live.rec.peakRegions) live.rec.peakRegions = live.regions.length;
+    }
+    this.ownerLog.add(this.year, region, realm, event);
+  }
+
+  setCulture(region: number, culture: number, event: number): void {
+    const old = this.culture[region];
+    if (old === culture) return;
+    if (old >= 0) this.cultures[old].regions--;
+    if (culture >= 0) this.cultures[culture].regions++;
+    this.culture[region] = culture;
+    this.cultureLog.add(this.year, region, culture, event);
+  }
+
+  setFaith(region: number, faith: number, event: number): void {
+    const old = this.faith[region];
+    if (old === faith) return;
+    if (old >= 0) this.faiths[old].regions--;
+    if (faith >= 0) this.faiths[faith].regions++;
+    this.faith[region] = faith;
+    this.faithLog.add(this.year, region, faith, event);
+  }
+
+  /** What the region can carry this year. */
+  carries(region: number): number {
+    const skill = 0.5 + 0.5 * clamp01(this.year / 2400);
+    return (
+      this.land.capacity[region] *
+      skill *
+      this.harvest[region] *
+      (1 - 0.75 * this.corruption[region]) *
+      (1 - 0.6 * this.waste[region])
+    );
+  }
+
+  /** The largest settlement that stands in a region, −1 for none. */
+  seatOf(region: number): number {
+    let best = -1;
+    for (const s of this.standing[region])
+      if (best < 0 || this.settlements[s].people > this.settlements[best].people) best = s;
+    return best;
+  }
+
+  /** How to speak of a region in a sentence. */
+  place(region: number): string {
+    const seat = this.seatOf(region);
+    return seat >= 0 ? `the country round {settlement/${seat}}` : `{region/${region}}`;
+  }
+
+  private readonly news = new Map<string, number>();
+  /** Whether something is new: the first of its key in so many years. Notes it if so. */
+  isNews(key: string, years: number): boolean {
+    const last = this.news.get(key);
+    if (last !== undefined && this.year - last < years) return false;
+    this.news.set(key, this.year);
+    return true;
+  }
+
+  // ---- Relations ----
+
+  private static key(a: number, b: number): number {
+    return a < b ? a * 32768 + b : b * 32768 + a;
+  }
+
+  relation(a: number, b: number): Relation {
+    const key = Sim.key(a, b);
+    let rel = this.relations.get(key);
+    if (!rel) {
+      const x = this.realms[a].rec.culture === this.realms[b].rec.culture ? 0.15 : -0.1;
+      rel = {
+        a: Math.min(a, b),
+        b: Math.max(a, b),
+        opinion: x,
+        truce: -1,
+        alliance: -1,
+        trade: -1,
+        claims: [],
+      };
+      this.relations.set(key, rel);
+    }
+    return rel;
+  }
+
+  known(a: number, b: number): Relation | undefined {
+    return this.relations.get(Sim.key(a, b));
+  }
+
+  sour(a: number, b: number, by: number): void {
+    const rel = this.relation(a, b);
+    rel.opinion = clamp(rel.opinion + by, -1, 1);
+  }
+
+  isAlive(realm: number): boolean {
+    return realm >= 0 && this.realms[realm].rec.died < 0;
+  }
+
+  alive(person: number): boolean {
+    return person >= 0 && this.persons[person].rec.died < 0;
+  }
+
+  age(person: number): number {
+    return this.year - this.persons[person].rec.born;
+  }
+
+  // ---- Names ----
+
+  language(culture: number): number {
+    return this.cultures[culture].rec.language;
+  }
+
+  /** A language that still has speakers, to name in: the culture's own or, once it is gone, a neighbor's. */
+  tongue(culture: number): number {
+    const own = this.language(culture);
+    if (this.names.languages[own].died < 0) return own;
+    let best = own;
+    let most = -1;
+    for (const c of this.cultures)
+      if (c.rec.died < 0 && this.names.languages[c.rec.language].died < 0 && c.people > most)
+        [best, most] = [c.rec.language, c.people];
+    return best;
+  }
+
+  /** An English name made of parts. */
+  compose(
+    entity: string,
+    type: NameType,
+    culture: number,
+    reason: NameReason,
+    template: string,
+    parts: Parameters<NamingService['compose']>[0]['parts'],
+  ): NameId {
+    return this.names.compose({
+      entity,
+      type,
+      language: this.tongue(culture),
+      year: this.year,
+      reason,
+      template,
+      parts,
+    }).id;
+  }
+
+  /** Whether an English name is still free; takes it if so. */
+  claimText(text: string): boolean {
+    if (this.usedNames.has(text)) return false;
+    this.usedNames.add(text);
+    return true;
+  }
+
+  settlementName(id: number): NameId {
+    const names = this.settlements[id].rec.names;
+    return names[names.length - 1].name;
+  }
+
+  realmName(id: number): NameId {
+    const names = this.realms[id].rec.names;
+    return names[names.length - 1].name;
+  }
+}
+
+/** Index of a weighted draw, −1 when all weights are 0. */
+export function draw(r: Rng, weights: readonly number[]): number {
+  let sum = 0;
+  for (const w of weights) if (w > 0) sum += w;
+  if (sum <= 0) return -1;
+  let at = r.nextFloat() * sum;
+  for (let i = 0; i < weights.length; i++) {
+    if (weights[i] <= 0) continue;
+    at -= weights[i];
+    if (at < 0) return i;
+  }
+  for (let i = weights.length - 1; i >= 0; i--) if (weights[i] > 0) return i;
+  return -1;
+}

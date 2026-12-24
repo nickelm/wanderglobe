@@ -59,6 +59,7 @@ export type EventKind =
   | 'realm-joins'
   | 'realm-secedes'
   | 'realm-falls'
+  | 'crown-taken'
   | 'empire-proclaimed'
   | 'capital-moved'
   | 'accession'
