@@ -55,9 +55,13 @@ interface Cut {
   at: [number, number, number];
   length: number;
   step: number;
+  phase: number;
   on: boolean;
   tile: string;
 }
+
+/** The cuts are counted again by their mean step (m). */
+const SIZES = [10, 15, 20, 30, 50, 80];
 
 /** What is counted per phase, the samples' place between two of the grid's lines. */
 class Phases {
@@ -108,6 +112,7 @@ class Phases {
               at: [num(d.x, 6), num(d.y, 6), num(d.z, 6)],
               length: Math.round(Math.abs(run) * this.spacing),
               step: num(sum / Math.abs(run), 1),
+              phase,
               on: phase === 0 || phase === 1,
               tile: tileKeyString(key),
             });
@@ -195,6 +200,13 @@ class Phases {
       bendRms: row(rms(this.bend), rms(this.bend)[0]!, 4),
       bendsOver: row(this.bendOver, this.bendOver[0]!, 1),
       samples: Math.round(on(this.count)),
+      bySize: Object.fromEntries(
+        SIZES.map((size) => {
+          const a = new Float64Array(n);
+          for (const c of this.cuts) if (c.step >= size) a[c.phase]!++;
+          return [size, row(a, Math.max(a[0]!, a[1]!), 1)];
+        }),
+      ),
       phases: { cuts: Array.from(this.runs), stepsOver: Array.from(this.over) },
       cliffs: {
         relief: num(this.cliffs.relief / Math.max(1, this.cliffs.tiles), 1),
@@ -268,7 +280,7 @@ it.skipIf(AT)('the steps along the grid lines', async () => {
       worstBetween: p.cuts.filter((c) => !c.on).slice(0, 6),
     };
     console.log(
-      `seed ${seed}, ${keys.length} tiles, line / between (most): ${line(table)}; cliffs ${JSON.stringify(table.cliffs)}`,
+      `seed ${seed}, ${keys.length} tiles, line / between (most): ${line(table)}; by size ${JSON.stringify(table.bySize)}; cliffs ${JSON.stringify(table.cliffs)}`,
     );
     writeFileSync(
       join(OUT, `steps-${TAG}-${SEEDS.join('-')}.json`),

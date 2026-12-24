@@ -26,8 +26,8 @@ import type { World } from './pipeline';
 /**
  * Bump whenever generation output changes, so cached worlds are regenerated. 40: the
  * tiles read the global grid by a spline that is continuous with its slope (WP-2.167, D-1051), where
- * a clamp had left straight cuts on the grid's lines beside great steps: the drawn ground changes
- * between the cells' centers, and with it the water plan, the roads, the terraces and the seams;
+ * a clamp had left straight cuts on the grid's lines beside great steps, and a diagonal lake's share
+ * of the ground is continuous on them too: the drawn ground changes between the cells' centers, and with it the water plan, the roads, the terraces and the seams;
  * the global maps and the graph of the coarse pass are unchanged. 39: the world graph
  * carries the water's places, and its bridges and crossing sites the planned rivers' widths
  * (D-1003, `water/onGraph.ts`); the physical world and the rest of the graph are unchanged. 38: the terraces
