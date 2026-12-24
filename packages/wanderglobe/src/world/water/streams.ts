@@ -93,6 +93,14 @@ export interface StreamStats {
 
 const NEAR8 = new Int32Array(8);
 
+/** Where a node looks for lower ground: two rings of six places round it (m), by their share of the reach. */
+const DELL = Array.from({ length: 12 }, (_, k) => {
+  const far = k < 6 ? 0.45 : 1;
+  const a = (Math.PI / 3) * (k < 6 ? k : k + 0.5);
+  const reach = far * STREAM_TUNING.dell;
+  return { far, x: reach * Math.cos(a), y: reach * Math.sin(a) };
+});
+
 /** Words of a stream's meeting with its river in `StreamState.joins`. */
 const JOIN = 6;
 
@@ -595,11 +603,7 @@ export class StreamNetwork {
     let bx = 0;
     let by = 0;
     const q = new Vec3d();
-    for (let k = 0; k < 12; k++) {
-      const far = k < 6 ? 0.45 : 1;
-      const a = (Math.PI / 3) * (k < 6 ? k : k + 0.5);
-      const x = far * t.dell * Math.cos(a);
-      const y = far * t.dell * Math.sin(a);
+    for (const { far, x, y } of DELL) {
       q.copy(p)
         .addScaled(e, x / this.radius)
         .addScaled(north, y / this.radius)

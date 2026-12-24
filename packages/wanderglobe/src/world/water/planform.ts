@@ -82,17 +82,20 @@ export function resampleCurve(
   if (n < 2) return line.map((p) => [...p]);
   const out: PlanPoint[] = [];
   let s = 0;
-  const total = stationsOf(line, radius)[n - 1]!;
+  // The span before each point, with none before the first and after the last.
+  const spans = new Float64Array(n + 1);
+  let total = 0;
+  for (let i = 1; i < n; i++) total += spans[i] = gap(line[i - 1]!, line[i]!, radius);
   for (let i = 0; i + 1 < n; i++) {
     const p0 = line[Math.max(0, i - 1)]!;
     const p1 = line[i]!;
     const p2 = line[i + 1]!;
     const p3 = line[Math.min(n - 1, i + 2)]!;
-    const len = gap(p1, p2, radius);
+    const len = spans[i + 1]!;
     const cuts = Math.max(1, Math.ceil(len / step(0.5 * (p1[3]! + p2[3]!))));
     // Centripetal-like tangents scaled to the span, so uneven spacing makes no loops.
-    const la = Math.max(gap(p0, p1, radius), 1e-6);
-    const lb = Math.max(gap(p2, p3, radius), 1e-6);
+    const la = Math.max(spans[i]!, 1e-6);
+    const lb = Math.max(spans[i + 2]!, 1e-6);
     const ka = i === 0 ? 1 : len / (la + len);
     const kb = i + 2 >= n ? 1 : len / (lb + len);
     for (let c = i === 0 ? 0 : 1; c <= cuts; c++) {

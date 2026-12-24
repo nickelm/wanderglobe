@@ -110,18 +110,18 @@ export class Coast {
     // Shares of land and of shelf round each cell: box means over the neighbor graph.
     let land = Float32Array.from(depth, (z) => (z <= 0 ? 1 : 0));
     let shelf = Float32Array.from(depth, (z) => (z > 0 && z < t.shelf ? 1 : 0));
-    const spread = (v: Float32Array): Float32Array<ArrayBuffer> => {
-      const w = new Float32Array(count);
-      for (let c = 0; c < count; c++) {
-        let s = 2 * v[c]!;
-        for (let k = 0; k < 4; k++) s += v[grid.neighbors4[4 * c + k]!]!;
-        w[c] = s / 6;
-      }
-      return w;
+    const near = grid.neighbors4;
+    const spread = (v: Float32Array, w: Float32Array): void => {
+      for (let c = 0, k = 0; c < count; c++, k += 4)
+        w[c] =
+          (2 * v[c]! + v[near[k]!]! + v[near[k + 1]!]! + v[near[k + 2]!]! + v[near[k + 3]!]!) / 6;
     };
+    let spare = new Float32Array(count);
     for (let i = 0; i < 2 * reach * reach; i++) {
-      land = spread(land);
-      shelf = spread(shelf);
+      spread(land, spare);
+      [land, spare] = [spare, land];
+      spread(shelf, spare);
+      [shelf, spare] = [spare, shelf];
     }
     let out = new Float32Array(count);
     const known = new Uint8Array(count);

@@ -233,13 +233,14 @@ export function placeFalls(
   if (falls.length === 0) return { line: L, marks: [] };
   const t = FALL_TUNING;
   const m = L.length / LP_FIELDS;
-  const rows: Float64Array[] = [];
+  /** The new line's points: a row of its own, or the number of the old line's that stays as it is. */
+  const rows: (Float64Array | number)[] = [];
   const marks: FallMark[] = [];
   const row = (i: number) => L.slice(i * LP_FIELDS, (i + 1) * LP_FIELDS);
   let i = 0;
   for (const f of falls) {
     const j = Math.max(1, pointPast(L, f.s, i));
-    while (i < j) rows.push(row(i++));
+    while (i < j) rows.push(i++);
     const lip = rowAt(L, j, f.s);
     const level = lip[LP.surf]!;
     const width = lip[LP.width]!;
@@ -248,7 +249,8 @@ export function placeFalls(
     if (f.s + face + length + 4 >= st(L, m - 1)) continue;
     // The face runs straight on from the reach above it.
     const before = rows[rows.length - 1]!;
-    if (lip[LP.station]! - before[LP.station]! < 1.5 && rows.length > 1) rows.pop();
+    const last = typeof before === 'number' ? st(L, before) : before[LP.station]!;
+    if (lip[LP.station]! - last < 1.5 && rows.length > 1) rows.pop();
     const pool = Math.min(t.poolDepth[1], t.poolDepth[0] * f.drop);
     const foot = (s: number) => level - f.drop - t.grade * Math.max(0, s - f.s - face);
     const close = (r: Float64Array): boolean => {
@@ -313,9 +315,20 @@ export function placeFalls(
       i++;
     }
   }
-  while (i < m) rows.push(row(i++));
+  while (i < m) rows.push(i++);
   const line = new Float64Array(rows.length * LP_FIELDS);
-  rows.forEach((r, k) => line.set(r, k * LP_FIELDS));
+  for (let k = 0; k < rows.length;) {
+    const r = rows[k]!;
+    if (typeof r !== 'number') {
+      line.set(r, k++ * LP_FIELDS);
+      continue;
+    }
+    // The old line's points in one piece, as far as they follow on each other.
+    let run = 1;
+    while (rows[k + run] === r + run) run++;
+    line.set(L.subarray(r * LP_FIELDS, (r + run) * LP_FIELDS), k * LP_FIELDS);
+    k += run;
+  }
   // Nothing rises at the seams.
   let prev = Infinity;
   for (let k = 0; k < rows.length; k++) {

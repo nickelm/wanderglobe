@@ -796,17 +796,10 @@ function relaxProfile(raw: Float64Array, L: Float64Array, s: Float64Array): void
       const o = i * LP_FIELDS;
       const r = Math.min(reach, s[i]!, total - s[i]!);
       if (r < 1 || (L[o + LP.type]! & EX_FLAGS.drowned) !== 0) continue;
-      const read = (x: number, from: number): [number, number] => {
-        let j = from;
-        while (j > 0 && s[j]! > x) j--;
-        while (j + 2 < m && s[j + 1]! < x) j++;
-        const f = Math.min(1, Math.max(0, (x - s[j]!) / Math.max(1e-9, s[j + 1]! - s[j]!)));
-        return [v[j]! + (v[j + 1]! - v[j]!) * f, j];
-      };
-      let before: number;
-      let after: number;
-      [before, lo] = read(s[i]! - r, lo);
-      [after, hi] = read(s[i]! + r, hi);
+      lo = spanAt(s, s[i]! - r, lo);
+      hi = spanAt(s, s[i]! + r, hi);
+      const before = between(v, s, lo, s[i]! - r);
+      const after = between(v, s, hi, s[i]! + r);
       const q = L[o + LP.qbf]!;
       const cap = PLAN_TUNING.cut[0] + PLAN_TUNING.cut[1] * Math.sqrt(q);
       w[i] = Math.max(raw[i]! - cap, Math.min(v[i]!, 0.5 * (before + after)));
@@ -818,6 +811,19 @@ function relaxProfile(raw: Float64Array, L: Float64Array, s: Float64Array): void
     prev = Math.min(prev, v[i]!);
     L[i * LP_FIELDS + LP.surf] = prev;
   }
+}
+
+/** The span of stations `s` that holds station `x`, looked for from span `j` on. */
+function spanAt(s: Float64Array, x: number, j: number): number {
+  while (j > 0 && s[j]! > x) j--;
+  while (j + 2 < s.length && s[j + 1]! < x) j++;
+  return j;
+}
+
+/** The value of `v` at station `x` of span `j`. */
+function between(v: Float64Array, s: Float64Array, j: number, x: number): number {
+  const f = Math.min(1, Math.max(0, (x - s[j]!) / Math.max(1e-9, s[j + 1]! - s[j]!)));
+  return v[j]! + (v[j + 1]! - v[j]!) * f;
 }
 
 /**
