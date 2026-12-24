@@ -487,6 +487,22 @@ export class Foes {
   }
 
   /**
+   * Takes the groups of `kind` out of the fight and the scene, and the fallen ones out of the
+   * reset: of `people`'s bodies where one is named, of the kind's usual people otherwise (the
+   * page puts a kind's group anew and leaves the others as they are).
+   */
+  dismiss(kind: FoeKindId, people?: string): void {
+    const of = people ?? foeKind(kind).peoples?.[0];
+    for (let i = this.groups.length - 1; i >= 0; i--) {
+      const g = this.groups[i];
+      if (g.kind.id !== kind || (g.people?.id ?? undefined) !== of) continue;
+      for (const f of g.foes) this.remove(f);
+      this.groups.splice(i, 1);
+    }
+    this.placed = this.placed.filter((p) => p.kind !== kind || p.opts.people !== of);
+  }
+
+  /**
    * Every group spawned since the last clear again at its home, resting at full strength, those
    * that fell to the last foe too (the page's reset).
    */

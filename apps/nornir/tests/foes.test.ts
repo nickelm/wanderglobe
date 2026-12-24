@@ -702,6 +702,31 @@ describe('foes: flee, leash and death', () => {
     expect(a.foes.all).toHaveLength(0);
     expect([...a.combat.fighters.keys()]).toEqual(['player']);
   });
+
+  it('dismiss a kind of a people: its groups leave, the others stay as they are', () => {
+    const { a, f } = fight();
+    const troll = a.spawn('rovare', 40, 60, { people: 'troll' }).foes[0];
+    const draug = a.spawn('draug', -40, 60, { count: 2 }).foes[0];
+    a.run(1);
+    const state = f.state;
+    a.foes.dismiss('rovare', 'troll');
+    expect(troll.removed).toBe(true);
+    expect(a.combat.fighters.has(troll.id)).toBe(false);
+    expect(a.foes.drain().some((e) => e.type === 'gone' && e.id === troll.id)).toBe(true);
+    expect(a.foes.all.map((x) => x.variant)).toEqual(['rovare', 'rovare', 'draug', 'draug']);
+    // The människor fight on where they were; the usual people is meant where none is named.
+    expect(f.state).toBe(state);
+    a.foes.dismiss('rovare');
+    expect(a.foes.all.map((x) => x.variant)).toEqual(['draug', 'draug']);
+    expect(draug.removed).toBe(false);
+    // What was dismissed does not come back with the reset; a fallen group of another kind does.
+    a.combat.hurt(a.foes.all[0].id, 999, 'player');
+    a.combat.hurt(a.foes.all[1].id, 999, 'player');
+    a.run(FOES.variants.draug.gone + 0.2);
+    expect(a.foes.groups).toHaveLength(0);
+    a.foes.reset();
+    expect(a.foes.all.map((x) => x.variant)).toEqual(['draug', 'draug']);
+  });
 });
 
 describe('foes: the troll that robs', () => {
@@ -1071,8 +1096,8 @@ describe('foes: the dozen on the proving ground', () => {
     for (const s of PROVING_DOZEN) {
       const home = a.ground.direction(s.x, s.y);
       if (foeKind(s.kind).body === 'wolf') {
-        // The jättevarg's pack is the wolves' to spawn (its leader comes with their rules).
-        a.wolves.spawn(home, s.count + (s.pack ?? 0));
+        // The jättevarg's pack is the wolves' to spawn: its vargar, and the leader above them.
+        a.wolves.spawn(home, s.pack ?? 0, { leader: true });
         continue;
       }
       const group = a.spawn(s.kind, s.x, s.y, { count: s.count, people: s.people, ruin: s.ruin });
@@ -1127,9 +1152,9 @@ describe('foes: cost', () => {
     ];
     PROVING_DOZEN.forEach((s, i) => {
       const [x, y] = round[i];
-      // The jättevarg's pack is the wolves' to spawn: four of them stand for it here.
+      // The jättevarg's pack is the wolves' to spawn: three vargar under their leader.
       if (foeKind(s.kind).body === 'wolf')
-        a.wolves.spawn(a.ground.direction(x, y), s.count + (s.pack ?? 0));
+        a.wolves.spawn(a.ground.direction(x, y), s.pack ?? 0, { leader: true });
       else a.spawn(s.kind, x, y, { count: s.count, people: s.people, ruin: s.ruin });
     });
     expect(a.foes.all.length + a.wolves.all.length).toBe(12);
@@ -1170,7 +1195,7 @@ describe('foes: cost', () => {
     expect(states).toEqual(expect.arrayContaining(['rise', 'cornered', 'flee']));
     expect(engaged()).toBeGreaterThanOrEqual(11);
     console.info(
-      `the mixed dozen (four vargar, two bärsärkar, two draugar, two rövare, a troll, a bjära): ` +
+      `the mixed dozen (a jättevarg over three vargar, two bärsärkar, two draugar, two rövare, a troll, a bjära): ` +
         `${ms.toFixed(3)} ms a frame (Node, this machine's CPU)`,
     );
     expect(ms).toBeLessThan(4);
