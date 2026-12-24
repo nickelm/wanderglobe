@@ -65,8 +65,11 @@ export interface CharacterAssets {
   build(plan: MeshPlan): Promise<BuiltCharacter>;
 }
 
-/** What every character on its feet plays: it is not shown before these are there. */
-export const BASE_ROLES: readonly ClipRole[] = ['locomotion.idle'];
+/**
+ * What every character on its feet plays: it is not shown before these are there. Both lie in
+ * `clips/base`, but for a foe that stands in its own way and falls in everyone's.
+ */
+export const BASE_ROLES: readonly ClipRole[] = ['locomotion.idle', 'death'];
 
 export interface LoadOptions {
   /** The URL of the characters' folder, with its slash at the end. */
