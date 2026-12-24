@@ -54,12 +54,11 @@ import type { FoeDrawn, FoeView } from './foeView';
 import type { SurfaceSource } from './hero';
 import type { SceneExtra } from './scene';
 
-/** How large the rings under a foe are, for the body it has now. */
-const ringScale = (f: Foe): number => Math.max(0.55, Math.min(2, f.capsule.radius / RING_BODY));
-
 const TELEGRAPH = 0xe0603a;
 /** The ring is made for a body of this radius (m), and is larger or smaller by the foe's. */
 const RING_BODY = 0.35;
+/** How large the rings under a foe are, for the body it has now. */
+const ringScale = (f: Foe): number => Math.max(0.55, Math.min(2, f.capsule.radius / RING_BODY));
 
 /** A group as the page is asked for it. */
 export interface FoeAsk {

@@ -61,7 +61,8 @@
  * `?foes=barsark,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at their
  * spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`, `alv`,
  * `vatte:5`, `troll`; `?foes=dozen` for the mixed dozen) and
- * `?night=1` starts after sunset;
+ * `?night=1` starts after sunset; `?shape=bear` or `?shape=bear.black` draws the character in a
+ * shape (P-056), to look at: it moves and fights as before;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
  * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
  * would undo);
@@ -92,6 +93,7 @@ import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
 import { peopleById } from '../../game/character/peoples';
+import { shapeNamed } from '../../game/character/shapes';
 import { foeKind, kindLabel } from '../../game/foes';
 import { startingChoiceOf } from '../../game/items';
 import { ActionMenu } from '../character/actionMenu';
@@ -225,7 +227,8 @@ async function start(): Promise<void> {
   // One surface for the page's characters, the hero and the foes: one material, one set of
   // texture arrays (WP-2.161).
   const surface = sharedSurface((assets) => sceneSurface(assets, scene.sun, scene.renderer));
-  const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER, {}, surface);
+  const look = { shape: shapeNamed(query.get('shape') ?? '') };
+  const hero = new ProvingHero(scene, fight.combat, fight.obstacles, PLAYER, look, surface);
   fight.onEvent = hero.take;
   const fitBody = (b: PlayerBody) => {
     player.controller.tuning = b.tuning;

@@ -1,7 +1,8 @@
 /**
  * The swirl a change of shape goes on in (WP-2.165, P-056): dust off the ground and tufts of the
- * beast's fur, going round the body as they rise and gone in a second. Two instanced meshes in the
- * page's flat-shaded style, the same every time; nothing in it is torn and nothing stays.
+ * beast's fur, going round the body as they rise and gone in a second. Two instanced meshes, the
+ * same every time: puffs that are thick in the middle and nothing at their rims, and flat-shaded
+ * tufts. Nothing in it is torn and nothing stays.
  */
 import {
   Color,
@@ -15,15 +16,18 @@ import {
   Quaternion,
   Vector3,
 } from 'three/webgpu';
+import { normalView, positionViewDirection, uniform, vec3 } from 'three/tsl';
 import type { Fur } from '../../game/character/peoples';
 
 export const SWIRL = {
   /** It lasts (s), and is thick enough to change in from `thick` to `thin`. */
   lasts: 1.25,
   thick: 0.35,
-  thin: 0.7,
-  dust: 34,
-  tufts: 26,
+  thin: 0.62,
+  dust: 64,
+  tufts: 34,
+  /** How much a puff hides where it is thickest. */
+  dense: 0.8,
   /** How high it goes for a beast of a meter (m), and how wide. */
   tall: 0.95,
   wide: 0.42,
@@ -50,6 +54,7 @@ export class ShapeSwirl {
   readonly object = new Group();
   /** Since it began (s); at `SWIRL.lasts` it is over. */
   time: number = SWIRL.lasts;
+  private readonly density = uniform(0);
   private readonly dust: InstancedMesh;
   private readonly tufts: InstancedMesh;
 
@@ -58,14 +63,20 @@ export class ShapeSwirl {
     private readonly height: number,
     fur: Fur,
   ) {
-    const material = () => new MeshLambertNodeMaterial({ flatShading: true });
-    const tuft = new ConeGeometry(0.035, 0.22, 4);
-    this.dust = new InstancedMesh(new IcosahedronGeometry(1, 1), material(), SWIRL.dust);
-    this.tufts = new InstancedMesh(tuft, material(), SWIRL.tufts);
+    const haze = new MeshLambertNodeMaterial({ transparent: true, depthWrite: false });
+    haze.opacityNode = normalView.dot(positionViewDirection).saturate().pow(1.6).mul(this.density);
+    // Light goes through dust: its far side is no darker than the ground.
+    haze.emissiveNode = vec3(0.12, 0.095, 0.06);
+    // A lock of hair: thin, flat and pointed.
+    const lock = new ConeGeometry(0.024, 0.17, 4).scale(1, 1, 0.3);
+    const hair = new MeshLambertNodeMaterial({ flatShading: true });
+    this.dust = new InstancedMesh(new IcosahedronGeometry(1, 3), haze, SWIRL.dust);
+    this.tufts = new InstancedMesh(lock, hair, SWIRL.tufts);
     const color = new Color();
+    const pale = new Color(fur.pale);
     for (let i = 0; i < SWIRL.dust; i++) this.dust.setColorAt(i, color.set(DUST[i % 2]));
     for (let i = 0; i < SWIRL.tufts; i++)
-      this.tufts.setColorAt(i, color.set(i % 3 === 0 ? fur.pale : fur.coat));
+      this.tufts.setColorAt(i, color.set(fur.coat).lerp(pale, 0.2 * (i % 3)));
     for (const mesh of [this.dust, this.tufts]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
@@ -114,11 +125,11 @@ export class ShapeSwirl {
       const up = (i + 0.5) / dust;
       const q = (t - 0.16 * up) / 0.8;
       const a = i * GOLDEN + turn * this.time;
-      const out = h * wide * (0.62 + 0.13 * ((i * 7) % 5) + 0.3 * t);
+      const out = h * wide * (0.2 + 0.2 * ((i * 7) % 5) + 0.35 * t);
       at.set(Math.cos(a) * out, h * tall * (up * 0.95 + 0.12 * t), Math.sin(a) * out);
       spin.setFromAxisAngle(axis.set(0.3, 1, 0.2).normalize(), a);
-      const r = h * (0.085 + 0.02 * ((i * 3) % 4)) * puff(q);
-      this.dust.setMatrixAt(i, m.compose(at, spin, size.set(r, 0.85 * r, r)));
+      const r = h * (0.11 + 0.025 * ((i * 3) % 4)) * (0.55 + 0.75 * t) * Math.min(1, 1.5 * puff(q));
+      this.dust.setMatrixAt(i, m.compose(at, spin, size.set(r, 0.8 * r, r)));
     }
     for (let i = 0; i < tufts; i++) {
       const up = ((i * 11) % tufts) / tufts;
@@ -133,6 +144,8 @@ export class ShapeSwirl {
       const k = Math.min(1, 1.6 * puff(q));
       this.tufts.setMatrixAt(i, m.compose(at, spin, size.setScalar(k)));
     }
+    // Thick at the change, and thinning as it spreads.
+    this.density.value = SWIRL.dense * Math.min(1, 1.6 * puff(t));
     this.dust.instanceMatrix.needsUpdate = this.tufts.instanceMatrix.needsUpdate = true;
   }
 }

@@ -17,7 +17,8 @@
  *   step or blow breaks off the way back. While the clip is not there, it cheers and trembles.
  * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear with the same
  *   two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home or falls. The
- *   bear is made with the person, long before it is wanted, and glows faintly while it rages.
+ *   bear is made with the person, long before it is wanted. Where its files do not come, the
+ *   person rages as it is and glows faintly.
  * - **The draug** has the stance and the gait of the dead (`clips/draug`). It lies in its ruin
  *   while it is dormant, gets up when it rises and lies down again at home; until it stands, the
  *   long blade on its back, which would go through its hip and the ground, is not drawn. When it
@@ -336,7 +337,9 @@ export class FoeFigure implements FoeView {
     d.lookAt = this.gaze(foe);
     const { glow } = FOE_FIGURE;
     const beat = 0.5 - 0.5 * Math.cos(this.clock * glow.rate * 2 * Math.PI);
-    const glows = this.raging && t < 0 ? glow.from + (glow.to - glow.from) * beat : 0;
+    // The bear says it better, and light on its fur would only gray it.
+    const glows =
+      this.raging && !this.twin?.ready && t < 0 ? glow.from + (glow.to - glow.from) * beat : 0;
     f.flash = Math.max(this.flash, glows);
     if (f.dissolve !== fade) f.dissolve = fade;
     // One struck down before it stood keeps it hidden.
