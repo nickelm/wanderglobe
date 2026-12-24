@@ -15,6 +15,7 @@ import { ROCK_PROFILES } from '../geology/rocks';
 import { hash3 } from './hash';
 import { smoothstep } from './hydraulics';
 import type { FallCause } from './features';
+import { hypot3 } from './hypot';
 import { ChannelType, EX_FLAGS } from './types';
 import { LP, LP_FIELDS } from './lines';
 
@@ -214,7 +215,7 @@ function rowAt(L: Float64Array, i: number, s: number): Float64Array {
   const row = new Float64Array(LP_FIELDS);
   for (let k = 0; k < LP_FIELDS; k++) row[k] = L[a + k]! + (L[b + k]! - L[a + k]!) * f;
   row[LP.type] = L[a + LP.type]!;
-  const l = Math.hypot(row[0]!, row[1]!, row[2]!);
+  const l = hypot3(row[0]!, row[1]!, row[2]!);
   row[0]! /= l;
   row[1]! /= l;
   row[2]! /= l;

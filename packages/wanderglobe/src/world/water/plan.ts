@@ -24,6 +24,7 @@ import { planGround } from './drawnGround';
 import type { DrawnGround } from './drawnGround';
 import { waterSalt } from './hash';
 import { flowSpeed, smoothstep } from './hydraulics';
+import { hypot3 } from './hypot';
 import { meanderRate, migrateRiver, riverRooms } from './meanders';
 import { RockFunction } from '../geology/rockAt';
 import { chooseFalls, hangingFall, placeFalls, rockFalls, stepRapids } from './falls';
@@ -564,7 +565,7 @@ function assignDams(
     let s = 0;
     lines.forEach((L, k) => {
       for (let o = 0; o < L.length; o += LP_FIELDS) {
-        const d = Math.hypot(L[o]! - dam.at.x, L[o + 1]! - dam.at.y, L[o + 2]! - dam.at.z);
+        const d = hypot3(L[o]! - dam.at.x, L[o + 1]! - dam.at.y, L[o + 2]! - dam.at.z);
         if (d < best) {
           best = d;
           river = k;
@@ -734,7 +735,7 @@ function axisOffset(p: PlanPoint, axis: ValleyAxis, radius: number): number {
   const nx = a[1]! * tz - a[2]! * ty;
   const ny = a[2]! * tx - a[0]! * tz;
   const nz = a[0]! * ty - a[1]! * tx;
-  const l = Math.hypot(nx, ny, nz);
+  const l = hypot3(nx, ny, nz);
   if (!(l > 0)) return 0;
   return (((p[0]! - a[0]!) * nx + (p[1]! - a[1]!) * ny + (p[2]! - a[2]!) * nz) / l) * radius;
 }
@@ -845,7 +846,12 @@ export function bends(L: Float64Array, radius: number): void {
   }
   if (m < 3) return;
   const raw = new Float64Array(m);
-  const st = (i: number) => L[i * LP_FIELDS + LP.station]!;
+  // The stations by themselves: the smoothing below reads each a dozen times.
+  const s = new Float64Array(m);
+  for (let i = 0; i < m; i++) s[i] = L[i * LP_FIELDS + LP.station]!;
+  const st = (i: number) => s[i]!;
+  const F = LP_FIELDS;
+  let lu = hypot3(L[F]! - L[0]!, L[F + 1]! - L[1]!, L[F + 2]! - L[2]!);
   for (let i = 1; i + 1 < m; i++) {
     const a = (i - 1) * LP_FIELDS;
     const o = i * LP_FIELDS;
@@ -861,11 +867,11 @@ export function bends(L: Float64Array, radius: number): void {
       (uy * vz - uz * vy) * L[o]! +
       (uz * vx - ux * vz) * L[o + 1]! +
       (ux * vy - uy * vx) * L[o + 2]!;
-    const lu = Math.hypot(ux, uy, uz);
-    const lv = Math.hypot(vx, vy, vz);
+    const lv = hypot3(vx, vy, vz);
     const k = (2 * turn) / Math.max(1e-30, lu * lv * (lu + lv)) / radius;
     // The outer bank is the right one where the river turns left.
     raw[i] = -k * L[o + LP.width]! * 2.2;
+    lu = lv;
   }
   for (let i = 0; i < m; i++) {
     const w = L[i * LP_FIELDS + LP.width]!;
@@ -963,9 +969,9 @@ function neededPoints(L: Float64Array, radius: number): Uint8Array {
         Math.abs(P[o + 7]! - (white + dWhite * f)) / 0.3,
         P[o + 8] !== type ? 2 - Math.abs(f - 0.5) : 0,
       );
-      // `Math.hypot` is slow: only for a point that may be the farthest.
+      // The exact length only for a point that may be the farthest.
       if (Math.sqrt(x * x + y * y + z * z) * radius > 0.999999 * tol * worst)
-        e = Math.max(e, (Math.hypot(x, y, z) * radius) / tol);
+        e = Math.max(e, (hypot3(x, y, z) * radius) / tol);
       if (e > worst) {
         worst = e;
         far = q;

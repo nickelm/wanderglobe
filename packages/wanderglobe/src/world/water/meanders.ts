@@ -23,6 +23,7 @@
 import type { ValleyAxis } from './axis';
 import { hash3, noise1 } from './hash';
 import { smoothstep } from './hydraulics';
+import { hypot3 } from './hypot';
 import type { PlanPoint } from './planform';
 
 export interface MeanderContext {
@@ -183,7 +184,7 @@ class Plane {
     at: readonly number[],
     private readonly radius: number,
   ) {
-    const l = Math.hypot(at[0]!, at[1]!, at[2]!);
+    const l = hypot3(at[0]!, at[1]!, at[2]!);
     const c: [number, number, number] = [at[0]! / l, at[1]! / l, at[2]! / l];
     // East is the pole × up, or any direction at a pole.
     const el = Math.hypot(c[2], c[0]);
@@ -212,7 +213,7 @@ class Plane {
     const x0 = w * c[0] + k * (x * e[0] + y * n[0]);
     const y0 = w * c[1] + k * (x * e[1] + y * n[1]);
     const z0 = w * c[2] + k * (x * e[2] + y * n[2]);
-    const l = Math.hypot(x0, y0, z0);
+    const l = hypot3(x0, y0, z0);
     return [x0 / l, y0 / l, z0 / l];
   }
 }
@@ -1072,7 +1073,7 @@ export function riverRooms(
       let tx = b[0]! - a[0]!;
       let ty = b[1]! - a[1]!;
       let tz = b[2]! - a[2]!;
-      const tl = Math.hypot(tx, ty, tz) || 1;
+      const tl = hypot3(tx, ty, tz) || 1;
       tx /= tl;
       ty /= tl;
       tz /= tl;

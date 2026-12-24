@@ -11,12 +11,13 @@
 import { chaikin, smoothPlanform } from '../riverIndex';
 import type { Rivers } from '../rivers';
 import { hash3, noise1 } from './hash';
+import { hypot3 } from './hypot';
 
 export type PlanPoint = number[];
 
 /** Angle-length (m) between two points. */
 export function gap(a: readonly number[], b: readonly number[], radius: number): number {
-  return Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!) * radius;
+  return hypot3(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!) * radius;
 }
 
 /** Cumulative lengths (m) along a line. */
@@ -33,7 +34,7 @@ export function networkSpacing(rivers: Rivers, radius: number): number {
   for (let k = 0; k < rivers.count; k++)
     for (let i = rivers.offsets[k]! + 1; i < rivers.offsets[k + 1]!; i++)
       gaps.push(
-        Math.hypot(
+        hypot3(
           p[i * 3]! - p[i * 3 - 3]!,
           p[i * 3 + 1]! - p[i * 3 - 2]!,
           p[i * 3 + 2]! - p[i * 3 - 1]!,
@@ -117,7 +118,7 @@ export function resampleCurve(
       q[4] = p1[4]! + (p2[4]! - p1[4]!) * t;
       // The section and, where the line has it, the ground lately crossed (`meanders.ts`).
       for (let d = 5; d < p1.length; d++) q[d] = p1[d]! + (p2[d]! - p1[d]!) * t;
-      const l = Math.hypot(q[0]!, q[1]!, q[2]!);
+      const l = hypot3(q[0]!, q[1]!, q[2]!);
       q[0]! /= l;
       q[1]! /= l;
       q[2]! /= l;
@@ -134,7 +135,7 @@ export function resampleCurve(
         let nx = q[1]! * tz - q[2]! * ty;
         let ny = q[2]! * tx - q[0]! * tz;
         let nz = q[0]! * ty - q[1]! * tx;
-        const nl = Math.hypot(nx, ny, nz) || 1;
+        const nl = hypot3(nx, ny, nz) || 1;
         nx /= nl;
         ny /= nl;
         nz /= nl;

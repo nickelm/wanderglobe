@@ -15,6 +15,7 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
+import { hypot3 } from './hypot';
 
 export const BIN_LEVEL = 6;
 
@@ -123,7 +124,7 @@ export class SegmentBins {
       const bx = d[o + 3]! - ax;
       const by = d[o + 4]! - ay;
       const bz = d[o + 5]! - az;
-      const len = Math.hypot(bx, by, bz) * radius;
+      const len = hypot3(bx, by, bz) * radius;
       const cuts = Math.max(1, Math.ceil(len / step));
       for (let i = 0; i <= cuts; i++) {
         const t = i / cuts;
