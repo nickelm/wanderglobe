@@ -37,9 +37,10 @@ export function probeWords(seed: number): () => number {
 
 /**
  * Triples (a, b, c) of f32 bits, each zero or a normal number mostly between 2⁻⁷⁰ and 2³⁸ in
- * magnitude, so that no sum of products overflows, in turn: any; c next to −a·b, so a fused product shows; b next to −a;
- * sums that tie; products that tie; products about the smallest normal number; one binade for all;
- * zeros, powers of two and full mantissas.
+ * magnitude, so that no sum of products overflows, in turn: any; c next to −a·b, so a fused
+ * product shows; b next to −a; sums that tie; products that tie; products about the least
+ * magnitude and sums that leave only its last places; one binade for all; zeros, powers of two
+ * and full mantissas.
  */
 export function probeTriples(count: number, seed = 0x1010): Uint32Array {
   const next = probeWords(seed);
@@ -80,10 +81,14 @@ export function probeTriples(count: number, seed = 0x1010): Uint32Array {
         a = join(sign(), e - 90, next() >>> 9);
         b = join(
           sign(),
-          -36 - e - (next() % 3),
+          -12 - e - (next() % 3),
           next() & 1 ? next() >>> 9 : 0x7ffffe + (next() & 1),
         );
-        c = some(-126, -100);
+        c = some(-102, -78);
+        if (next() & 1) {
+          a = some(-102, -100);
+          b = near(-f32FromBits(a), step);
+        }
         break;
       }
       case 6: {

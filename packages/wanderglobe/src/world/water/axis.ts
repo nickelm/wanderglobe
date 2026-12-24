@@ -9,7 +9,7 @@
 import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
 import { Vec3d as Vec } from '../../core/vec3d';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 import { gap } from './planform';
 import type { PlanPoint } from './planform';
 

@@ -777,7 +777,7 @@ export function stationsIn(
 }
 
 /** A data tile's height at `d`, between its samples. */
-function tileHeight(t: TileData, d: Readonly<Vec3d>): number {
+function tileHeight(t: Pick<TileData, 'key' | 'height'>, d: Readonly<Vec3d>): number {
   const { u, v } = projectToCubeFace(d, t.key.face);
   const m = TILE_TEXELS * (1 << t.key.level);
   const x = u * m - t.key.x * TILE_TEXELS;

@@ -4,6 +4,7 @@
  * stands in for the device, notes what the CPU gives the kernels, and gives back the maps that a
  * real GPU read out when the dump was made.
  */
+import { finalReliefOf } from '../../src/world/geography/finalRelief';
 import { buildRockMap } from '../../src/world/geology/rockMap';
 import { RockFunction } from '../../src/world/geology/rockAt';
 import { globalMapSampler } from '../../src/world/edits/samplers';
@@ -23,6 +24,8 @@ import { waterOnGraph } from '../../src/world/water/onGraph';
 import { WaterIndex, waterInputOf } from '../../src/world/water/waterIndex';
 import { buildWorld } from '../../src/world/worldBuild';
 import { zoneSettlements } from '../../src/world/zones';
+import { prepareExact } from '../../src/world/gpu/exact/exactKernel';
+import { EXACT_NAMES, exactLibrary } from '../../src/world/gpu/exact/exactLib';
 import type { GpuContext } from '../../src/world/gpu/gpuContext';
 import { needGpuConstants, playbackGpu } from './playback';
 import type { Notes } from './playback';
@@ -169,6 +172,12 @@ export async function runStages(
     ['node finish', dump.finish],
   ];
   say('inputs', 0, inputs);
+  // The exact kernels' arithmetic in both its modes; the kernels below are written in the first.
+  say(
+    'exact library',
+    0,
+    (['guarded', 'integer'] as const).map((mode) => [mode, exactLibrary(EXACT_NAMES, mode)]),
+  );
 
   lap();
   const built = buildWorld(params, { resolution: dump.tectonicN });
@@ -181,6 +190,8 @@ export async function runStages(
   // The global pass as it runs in the app, over the played-back GPU.
   const rockMaps: [string, unknown][] = [];
   const first = playbackGpu(dump.maps);
+  // Nothing here computes, so nothing can be probed: the mode is said.
+  await prepareExact(first.gpu, 'guarded');
   let rockMs = 0;
   let finishMs = 0;
   lap();
@@ -213,8 +224,9 @@ export async function runStages(
   // The tile kernel's bare ground, tile by tile.
   const { height, finish } = isolated ? dump : made;
   const second = playbackGpu({});
+  await prepareExact(second.gpu, 'guarded');
   lap();
-  const global = restoreGlobalWorld(
+  const global = await restoreGlobalWorld(
     second.gpu as GpuContext,
     { n, height, uplift: dump.maps.uplift, finish },
     world.info.geology,
@@ -266,4 +278,11 @@ export async function runStages(
   count('river lines', made.finish.rivers.count);
   count('river segments', handed.count);
   count('water places', handed.places.length);
+
+  // Last, for it writes into the graph. In the app the peaks' tops on the tiles follow, a step of
+  // the GPU's.
+  lap();
+  const relief = finalReliefOf(graph, global, params);
+  ms = lap();
+  say('named relief', ms, [...flat(relief), ...flat({ features: graph.features }, ['features'])]);
 }

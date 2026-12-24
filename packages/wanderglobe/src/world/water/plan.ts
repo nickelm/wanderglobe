@@ -25,7 +25,7 @@ import { planGround } from './drawnGround';
 import type { DrawnGround } from './drawnGround';
 import { waterSalt } from './hash';
 import { flowSpeed, smoothstep } from './hydraulics';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 import { meanderRate, migrateRiver, riverRooms } from './meanders';
 import { RockFunction } from '../geology/rockAt';
 import {

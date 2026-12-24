@@ -16,7 +16,7 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 
 export const BIN_LEVEL = 6;
 

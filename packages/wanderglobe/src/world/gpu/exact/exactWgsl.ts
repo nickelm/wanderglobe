@@ -20,12 +20,16 @@
  * One thing about them is open: which zero they give. A compiler may turn select(-1.0, 0.0, c)
  * into a -0 and min(-0.0, 0.0) into either. The library never reads a zero's sign, so a value is
  * settled where its bits leave the arithmetic: on the way into a storage buffer and in a bitcast
- * to an integer, by the library's exFlush, unless it is a result of the library already.
+ * to an integer, by the library's exFlush, unless it is a result of the library already. A sum
+ * is settled too: that of two zeros has their sign.
  *
  * Constant expressions are folded here, since an implementation may evaluate them in a precision
  * of its choice: abstract floats in doubles, f32 with a rounding after every operation, results
- * up to the least normal f32 to 0. Float constants print as the exact f32 value.
+ * under the library's least magnitude to 0. Float constants print as the exact f32 value.
+ *
+ * A smoothstep between constant edges multiplies by their folded inverse distance (`exRamp`).
  */
+import { EX_LEAST } from './exactF32';
 
 export interface ExactKernel {
   /** The rewritten module, without the library's text. */
@@ -586,9 +590,6 @@ function number(s: string, line: number): Expr {
 /** A constant: a scalar, a vector's components or an array's elements. */
 type Const = number | boolean | Const[];
 
-/** 2⁻¹²⁶. */
-const LEAST_NORMAL = 1.1754943508222875e-38;
-
 const BITS = new DataView(new ArrayBuffer(4));
 /** Whether an f32 is ± a power of two whose reciprocal is over the least normal. */
 function isPowerOfTwo(x: number): boolean {
@@ -598,11 +599,11 @@ function isPowerOfTwo(x: number): boolean {
   return (bits & 0x7fffff) === 0 && exponent >= 1 && exponent <= 252;
 }
 
-/** The f32 nearest v, and 0 up to the least normal f32, as in the library. */
+/** The f32 nearest v, and 0 for what is under the library's least magnitude. */
 function toF32(v: number, line: number): number {
   const r = Math.fround(v);
   if (!Number.isFinite(r)) fail(line, `the constant ${v} is out of f32's range`);
-  return Math.abs(r) <= LEAST_NORMAL ? 0 : r;
+  return Math.abs(r) < EX_LEAST ? 0 : r;
 }
 
 function convertConst(v: number | boolean, from: Kind, to: Kind, line: number): number | boolean {
@@ -1187,7 +1188,10 @@ class Rewriter {
       if (!once) fail(line, 'an index with a call in the head of a for is not supported');
       once.push(...hoisted);
     }
-    if (float(left.t)) return `${this.text(left)} = ${this.text(sum)}`;
+    if (float(left.t)) {
+      const settled = this.inStorage(a) ? this.settleBits(sum, line) : sum;
+      return `${this.text(left)} = ${this.text(settled)}`;
+    }
     const t = left.t as NumType;
     const kind = binary === '<<' || binary === '>>' ? 'u32' : t.kind;
     const value = isAbstract(right.t) ? this.toKind(right, kind, line) : right;
@@ -1270,7 +1274,8 @@ class Rewriter {
 
   private library(name: string, args: Value[], t: Type): Value {
     this.uses.add(name);
-    return this.value(t, `${name}(${args.map((a) => this.text(a)).join(', ')})`, true, true);
+    const text = `${name}(${args.map((a) => this.text(a)).join(', ')})`;
+    return this.value(t, text, true, !/^ex(Add|Sub)/.test(name));
   }
 
   /** The value with the bits of its zeros settled, for where they are read. */
@@ -1387,12 +1392,7 @@ class Rewriter {
       if (op !== '%') return this.library(`${ARITHMETIC[op]}${suffix}`, [x, y], t);
       this.remainders.add(n);
       for (const f of ['exSub', 'exMul', 'exDiv']) this.uses.add(f + suffix);
-      return this.value(
-        t,
-        `${ARITHMETIC[op]}${suffix}(${this.text(x)}, ${this.text(y)})`,
-        true,
-        true,
-      );
+      return this.value(t, `${ARITHMETIC[op]}${suffix}(${this.text(x)}, ${this.text(y)})`);
     }
     if (COMPARE.has(op)) {
       if (kind === 'bool' && op !== '==' && op !== '!=') wrong();
@@ -1437,6 +1437,15 @@ class Rewriter {
     if (!list.every(isPowerOfTwo)) return undefined;
     const inverse = list.map((x) => 1 / x);
     return this.folded(v.t, Array.isArray(v.c) ? inverse : inverse[0]);
+  }
+
+  /** 1 / (hi − lo) for constant edges, each step rounded; not where they are equal or too far apart. */
+  private inverseSpan(lo: Value, hi: Value): Value | undefined {
+    if (lo.c === undefined || hi.c === undefined) return undefined;
+    const at = (v: Value) => (Array.isArray(v.c) ? v.c : [v.c]) as number[];
+    const inverse = at(hi).map((x, i) => Math.fround(1 / Math.fround(x - at(lo)[i])));
+    if (!inverse.every((x) => Number.isFinite(x) && Math.abs(x) >= EX_LEAST)) return undefined;
+    return this.folded(lo.t, Array.isArray(lo.c) ? inverse : inverse[0]);
   }
 
   private shift(op: string, a: Value, by: Value, line: number): Value {
@@ -1686,6 +1695,11 @@ class Rewriter {
       }
       const list = float(args);
       const n = widths(list);
+      if (name === 'smoothstep') {
+        const inverse = this.inverseSpan(list[0], list[1]);
+        if (inverse)
+          return this.library(`exRamp${suffix(n)}`, [list[0], inverse, list[2]], list[2].t);
+      }
       // exExp2, exLog2 and exAtan2 are exp2, log2 and atan2 of a scalar.
       const taken = n === 2 && (name === 'exp' || name === 'log' || name === 'atan');
       if (taken) return this.library(`${f.ex}V2`, list, num('f32', 2));

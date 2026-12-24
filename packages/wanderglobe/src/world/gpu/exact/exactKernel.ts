@@ -25,13 +25,16 @@ interface ExactState {
 const states = new WeakMap<GpuContext, Promise<ExactState>>();
 const ready = new WeakMap<GpuContext, ExactState>();
 
-/** Probes a device, once; every stage with exact kernels awaits it. Resolves to the mode. */
+/**
+ * Probes a device, once; every stage with exact kernels awaits it. Resolves to the mode. Tests may
+ * force a mode, for the kernels compiled from then on.
+ */
 export async function prepareExact(gpu: GpuContext, force?: ExactMode): Promise<ExactMode> {
   let p = force ? undefined : states.get(gpu);
   if (!p) {
     p = (async () => {
       const mode = force ?? ((await probeExact(gpu)) ? 'guarded' : 'integer');
-      if (mode === 'integer')
+      if (mode === 'integer' && !force)
         console.warn('Exact kernels: this GPU rounds its own way; in integers');
       const state: ExactState = {
         mode,
@@ -42,8 +45,18 @@ export async function prepareExact(gpu: GpuContext, force?: ExactMode): Promise<
       return state;
     })();
     states.set(gpu, p);
+    // A probe that could not be read back may be tried again.
+    p.catch(() => states.delete(gpu));
   }
   return (await p).mode;
+}
+
+/** Lets the exact kernels go once a world is made; the next world compiles them again. */
+export function releaseExact(gpu: GpuContext): void {
+  const state = ready.get(gpu);
+  if (!state) return;
+  for (const p of state.kernels.values()) gpu.forget(p);
+  state.kernels.clear();
 }
 
 /** The WGSL of an exact kernel in a mode, and where its zero is bound. */

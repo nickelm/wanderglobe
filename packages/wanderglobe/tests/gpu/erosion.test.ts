@@ -3,6 +3,7 @@ import { neighborCell } from '../../src/core/faceAdjacency';
 import { NEIGHBOR_OFFSETS } from '../../src/core/cubeGrid';
 import { runDetailStage } from '../../src/world/gpu/detailStage';
 import { runErosion } from '../../src/world/gpu/erosion';
+import { prepareExact } from '../../src/world/gpu/exact/exactKernel';
 import { LINEAR_ID_WGSL } from '../../src/world/gpu/gpuContext';
 import { RockFunction } from '../../src/world/geology/rockAt';
 import { buildRockMap, ROCK_MAP_WGSL, surfaceRockAt } from '../../src/world/geology/rockMap';
@@ -14,6 +15,7 @@ import { generateWorld } from '../../src/world/pipeline';
 import { expectNoGpuErrors, testGpu } from './device';
 
 const gpu = await testGpu();
+if (gpu) await prepareExact(gpu);
 
 describe.skipIf(!gpu)('erosion (GPU)', () => {
   const T = 48;

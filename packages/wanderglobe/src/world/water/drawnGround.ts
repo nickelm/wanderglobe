@@ -12,24 +12,32 @@ import type { CubeFace, CubeFaceUv } from '../../core/coords';
 import { tileSampleIndex, TILE_TEXELS } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
-import type { TileData } from '../gpu/tileSynth';
+import type { GpuContext } from '../gpu/gpuContext';
 import { bicubicMapSampler, catmullRom } from './ground';
 
 export const DRAWN_GROUND = {
   level: 3,
-  /** Tiles generated at once. */
-  batch: 8,
+  /** Tiles generated at once: few, so that a phone's GPU is never held for long. */
+  batch: 4,
   /** Meters per unit of the stored heights. */
   unit: 0.25,
   /** Counts up with every change of the stored form or of the kernel's ground without water. */
-  version: 1,
+  version: 2,
 };
 
 export type Ground = (d: Readonly<Vec3d>) => number;
 
+/** The bare ground of a tile: `TILE_STRIDE`² heights (m), as `TileData` has them. */
+export interface BareTile {
+  key: TileKey;
+  height: Float32Array;
+}
+
 /** What gives the kernel's bare ground: a tile synthesizer whose water is still to come. */
 export interface BareTiles {
-  bare(keys: readonly TileKey[]): Promise<TileData[]>;
+  bare(keys: readonly TileKey[]): Promise<BareTile[]>;
+  /** The GPU it runs on: an error it raises meanwhile fails the ground. */
+  readonly gpu?: Pick<GpuContext, 'mark' | 'check'>;
 }
 
 export class DrawnGround {
@@ -110,6 +118,7 @@ export async function drawnGround(
   height: Float32Array,
   n: number,
 ): Promise<DrawnGround> {
+  const since = source.gpu?.mark() ?? 0;
   const per = 1 << DRAWN_GROUND.level;
   const cells = n / per;
   const tiles: (Int16Array | null)[] = new Array<Int16Array | null>(6 * per * per).fill(null);
@@ -142,6 +151,7 @@ export async function drawnGround(
         }
       tiles[(key.face * per + key.y) * per + key.x] = out;
     }
+  await source.gpu?.check(since, 'The drawn ground');
   return new DrawnGround(tiles);
 }
 

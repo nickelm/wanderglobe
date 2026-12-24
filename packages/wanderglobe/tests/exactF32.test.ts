@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  EX_LEAST,
   EX_PI,
   EX_TURN_MOST,
   F32_MOST,
@@ -30,6 +31,7 @@ import {
   exNormalize,
   exPack4x8unorm,
   exPow,
+  exRamp,
   exSin,
   exSmoothstep,
   exSqrt,
@@ -37,6 +39,7 @@ import {
   exTan,
   exUnpack2x16float,
   exUnpack4x8unorm,
+  exactFloats,
   exactMirror,
   f32Bits,
   f32FromBits,
@@ -99,11 +102,10 @@ describe('the exact operations', () => {
       const a = values[3 * k]!;
       const b = values[3 * k + 1]!;
       const same = (got: number, want: number): void => {
-        // A result of the smallest normal number or less is a zero.
-        if (!Object.is(got, Math.abs(f(want)) > F32_TINY ? f(want) : 0)) wrong++;
+        // A product or a quotient under the least magnitude is a zero.
+        if (!Object.is(got, Math.abs(f(want)) >= EX_LEAST ? f(want) : 0)) wrong++;
       };
-      same(exAdd(a, b), a + b);
-      same(exSub(a, b), a - b);
+      if (!Object.is(exAdd(a, b), f(a + b)) || !Object.is(exSub(a, b), f(a - b))) wrong++;
       same(exMul(a, b), a * b);
       if (b !== 0) same(exDiv(a, b), f(a / b));
       same(exSqrt(Math.abs(a)), f(Math.sqrt(Math.abs(a))));
@@ -123,8 +125,37 @@ describe('the exact operations', () => {
     expect(exSqrt(-4)).toBe(0);
     expect(exInverseSqrt(0)).toBe(F32_MOST);
     expect(exInverseSqrt(16)).toBe(0.25);
-    expect(exMul(F32_TINY, 1)).toBe(0);
-    expect(exMul(f(1.5 * F32_TINY), 1)).toBe(f(1.5 * F32_TINY));
+    expect(exMul(f(0.999 * EX_LEAST), 1)).toBe(0);
+    expect(exMul(EX_LEAST, 1)).toBe(EX_LEAST);
+  });
+
+  it('never leave a subnormal number, nor the least normal one', () => {
+    // The smallest values there are and their neighbors: sums of them are multiples of 2⁻¹²⁵.
+    const next = probeWords(11);
+    let wrong = 0;
+    let least = 1;
+    for (let k = 0; k < N; k++) {
+      const bits = f32Bits(EX_LEAST) + (next() % 0x1000000);
+      const a = f32FromBits(bits);
+      const b = f32FromBits(bits + (next() % 4));
+      const c = f32FromBits(f32Bits(EX_LEAST) + (next() % 0x1000000));
+      const d = exSub(a, b);
+      for (const sum of [d, exSub(exAdd(d, c), c), exAdd(exSub(c, a), exSub(b, c))]) {
+        if (sum === 0) continue;
+        least = Math.min(least, Math.abs(sum));
+        if (Math.abs(sum) < 2 * F32_TINY || exMul(sum, 0.75) !== 0) wrong++;
+      }
+    }
+    expect(wrong).toBe(0);
+    expect(least).toBe(2 * F32_TINY);
+  });
+
+  it('takes floats with the tiny ones out', () => {
+    const plain = new Float32Array([0, 1, -EX_LEAST, 3e-30, -5]);
+    expect(exactFloats(plain)).toBe(plain);
+    const tiny = new Float32Array([1, 1e-31, -1e-40, -2]);
+    expect([...exactFloats(tiny)]).toEqual([1, 0, 0, -2]);
+    expect(tiny[1]).toBeGreaterThan(0);
   });
 });
 
@@ -140,8 +171,9 @@ describe('the exact functions', () => {
   };
 
   it('are within 4 units in the last place', () => {
-    bound('exp', spread(-87, 88.7), exExp, Math.exp);
-    bound('exp2', spread(-125.9, 127.9), exExp2, (x) => 2 ** x);
+    // Down to the least magnitude, under which all is 0.
+    bound('exp', spread(-70.7, 88.7), exExp, Math.exp);
+    bound('exp2', spread(-102, 127.9), exExp2, (x) => 2 ** x);
     bound('log', spread(1e-6, 1e8), exLog, Math.log);
     bound('log near 1', spread(0.5, 2), exLog, Math.log);
     bound('log2', spread(1e-6, 1e8), exLog2, Math.log2);
@@ -199,7 +231,7 @@ describe('the exact functions', () => {
       const x = f(10 ** (-6 + 14 * unit()));
       const y = f(16 * unit() - 8);
       const w = x ** y;
-      if (w > 2 * F32_TINY && w < F32_MOST) most = Math.max(most, Math.abs(exPow(x, y) / w - 1));
+      if (w > 2 * EX_LEAST && w < F32_MOST) most = Math.max(most, Math.abs(exPow(x, y) / w - 1));
       // An exponent next to 1 goes the long way round.
       const beside = f(1 + 2 ** -23);
       first = Math.max(first, Math.abs(exPow(x, beside) / x ** beside - 1));
@@ -223,6 +255,9 @@ describe('the exact functions', () => {
     expect(exExp(88.8)).toBe(F32_MOST);
     expect(exExp(1e30)).toBe(F32_MOST);
     expect(exExp2(10)).toBe(1024);
+    expect(exExp(-71)).toBe(0);
+    expect(exExp2(-102)).toBe(EX_LEAST);
+    expect(exExp2(-103)).toBe(0);
     expect(exExp2(-126)).toBe(0);
     expect(exExp2(128)).toBe(F32_MOST);
     expect(exLog(1)).toBe(0);
@@ -239,6 +274,14 @@ describe('the exact functions', () => {
 
 describe('the exact blends, vectors and packings', () => {
   it('follow their formulas', () => {
+    // The one with its inverse known differs by a rounding or two.
+    expect(exRamp(0, 0.5, 1)).toBe(0.5);
+    expect(exRamp(3, f(-1 / 5), 4)).toBe(0);
+    expect(exRamp(3, f(-1 / 5), -3)).toBe(1);
+    for (const x of spread(-3, 4, 20_000))
+      expect(Math.abs(exRamp(-2.5, f(1 / 5.75), x) - exSmoothstep(-2.5, 3.25, x))).toBeLessThan(
+        3e-7,
+      );
     expect(exSmoothstep(0, 2, 1)).toBe(0.5);
     expect(exSmoothstep(3, -2, 4)).toBe(0);
     expect(exSmoothstep(3, -2, -3)).toBe(1);

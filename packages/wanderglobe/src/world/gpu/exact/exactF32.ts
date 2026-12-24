@@ -6,16 +6,20 @@
  * approximate is used.
  *
  * The arithmetic, which holds in both places:
- *  - Arguments are finite, and zero or normal. The sign of a zero is never read.
- *  - Every operation rounds to nearest, ties to even. A result of magnitude 2⁻¹²⁶ (the smallest
- *    normal number) or less is +0. The smallest normal is taken along because GPUs that flush
- *    differ in whether a value just under it rounds up to it first.
+ *  - Arguments are finite, and zero or of a magnitude of `EX_LEAST`, 2⁻¹⁰², or more. The sign of
+ *    a zero is never read.
+ *  - Every operation rounds to nearest, ties to even. A product, a quotient or an exponential of
+ *    a magnitude under `EX_LEAST` is +0. All values are then whole multiples of 2⁻¹²⁵, and so is
+ *    every sum of them: a sum is 0 or a normal number, and needs no care for the subnormal ones,
+ *    which GPUs treat each in its own way.
  *  - A sum or a product past the largest finite value is infinite, as in hardware; the kernels
  *    never reach it. Quotients, roots, exp, exp2, pow and log stop at the largest finite value.
  */
 
-/** The smallest normal f32: results of this magnitude or less become +0. */
+/** The smallest normal f32. */
 export const F32_TINY = 2 ** -126;
+/** Products, quotients and exponentials of a smaller magnitude are +0. */
+export const EX_LEAST = 2 ** -102;
 /** The largest finite f32. */
 export const F32_MOST = (2 - 2 ** -23) * 2 ** 127;
 
@@ -85,14 +89,23 @@ export function f32FromBits(bits: number): number {
   return real[0]!;
 }
 
-/** Rounds to f32; the tiny become +0. */
+/** Rounds to f32; what is under `EX_LEAST` becomes +0. */
 export function exFlush(x: number): number {
   const r = f(x);
-  return Math.abs(r) > F32_TINY ? r : 0;
+  return Math.abs(r) >= EX_LEAST ? r : 0;
 }
 
-export const exAdd = (a: number, b: number): number => exFlush(a + b);
-export const exSub = (a: number, b: number): number => exFlush(a - b);
+/**
+ * Floats as a kernel may be given them: with 0 for every value under `EX_LEAST` in magnitude. The
+ * array itself where it holds none, which is nearly always.
+ */
+export function exactFloats(data: Float32Array): Float32Array {
+  const small = (x: number): boolean => x !== 0 && x < EX_LEAST && x > -EX_LEAST;
+  return data.some(small) ? data.map((x) => (small(x) ? 0 : x)) : data;
+}
+
+export const exAdd = (a: number, b: number): number => f(a + b);
+export const exSub = (a: number, b: number): number => f(a - b);
 export const exMul = (a: number, b: number): number => exFlush(a * b);
 
 /** The rounded quotient. a / 0 is the largest finite value with a's sign, and 0 / 0 is 0. */
@@ -297,6 +310,12 @@ export function exSmoothstep(lo: number, hi: number, x: number): number {
   return exMul(exMul(t, t), exSub(3, exMul(2, t)));
 }
 
+/** The smoothstep from lo to lo + 1 / k. */
+export function exRamp(lo: number, k: number, x: number): number {
+  const t = clamp(exMul(exSub(x, lo), k), 0, 1);
+  return exMul(exMul(t, t), exSub(3, exMul(2, t)));
+}
+
 type Vector = readonly number[];
 
 /** The products summed from the first component on. */
@@ -376,6 +395,7 @@ const MIRRORS: Readonly<Record<string, Mirror>> = {
   exFract: each(exFract),
   exMix: each(exMix),
   exSmoothstep: each(exSmoothstep),
+  exRamp: each(exRamp),
   exDot: (a, b) => [exDot(a, b)],
   exLength: (v) => [exLength(v)],
   exDistance: (a, b) => [exDistance(a, b)],

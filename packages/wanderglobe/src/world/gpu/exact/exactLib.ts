@@ -22,6 +22,10 @@
  * That file also states the arithmetic's rules (tiny results are +0) and each function's value at
  * the edges.
  *
+ * Quotients and roots cost several times a product. `exRamp(lo, k, x)` is the smoothstep whose
+ * inverse distance of the edges, k = 1 / (hi - lo), is known beforehand; the rewriter calls it for
+ * constant edges. It is within a rounding or two of `exSmoothstep`.
+ *
  * A module that includes the library declares `var<uniform> exactZero: vec4u`; every function
  * of the library reads it.
  *
@@ -35,6 +39,7 @@ import {
   EX_COS,
   EX_EXP,
   EX_HALF_PI,
+  EX_LEAST,
   EX_LN2,
   EX_LN2_HI,
   EX_LN2_LO,
@@ -49,6 +54,7 @@ import {
   EX_TURN_MOST,
   EX_TWO_OVER_PI,
   F32_MOST,
+  f32Bits,
 } from './exactF32';
 
 export type ExactMode = 'guarded' | 'integer';
@@ -88,27 +94,32 @@ type Source = string | Readonly<Record<ExactMode, string>>;
 /** Every function by name, after those it calls. */
 const LIBRARY = new Map<string, Source>();
 
-/** Bits to f32 past the compiler, a tiny value as +0. */
+/** Bits to f32 past the compiler: `exG` as they are, `exK` with what is under `EX_LEAST` as +0. */
 function guard(n: Width): void {
   const t = typesOf(n);
+  const least = `0x${f32Bits(EX_LEAST).toString(16).padStart(8, '0')}u`;
   LIBRARY.set(
     `exG${t.n}`,
-    `fn exG${t.n}(bits: ${t.u}) -> ${t.f} {
+    `fn exG${t.n}(bits: ${t.u}) -> ${t.f} { return bitcast<${t.f}>(bits ^ ${t.zero}); }`,
+  );
+  LIBRARY.set(
+    `exK${t.n}`,
+    `fn exK${t.n}(bits: ${t.u}) -> ${t.f} {
   let r = bits ^ ${t.zero};
-  return bitcast<${t.f}>(select(${t.U('0u')}, r, (r & ${t.U('0x7fffffffu')}) > ${t.U('0x00800000u')}));
+  return bitcast<${t.f}>(select(${t.U('0u')}, r, (r & ${t.U('0x7fffffffu')}) >= ${t.U(least)}));
 }`,
   );
   LIBRARY.set(
     `exFlush${t.n}`,
-    `fn exFlush${t.n}(x: ${t.f}) -> ${t.f} { return exG${t.n}(bitcast<${t.u}>(x)); }`,
+    `fn exFlush${t.n}(x: ${t.f}) -> ${t.f} { return exK${t.n}(bitcast<${t.u}>(x)); }`,
   );
 }
 
 function arithmetic(n: Width): void {
   const t = typesOf(n);
   const { U, I } = t;
-  const hardware = (name: string, op: string): string =>
-    `fn ${name}${t.n}(a: ${t.f}, b: ${t.f}) -> ${t.f} { return exG${t.n}(bitcast<${t.u}>(a ${op} b)); }`;
+  const hardware = (name: string, op: string, guard = 'exG'): string =>
+    `fn ${name}${t.n}(a: ${t.f}, b: ${t.f}) -> ${t.f} { return ${guard}${t.n}(bitcast<${t.u}>(a ${op} b)); }`;
   LIBRARY.set(`exAdd${t.n}`, {
     guarded: hardware('exAdd', '+'),
     // The larger magnitude first; three bits below the last place, the lowest sticky.
@@ -142,7 +153,7 @@ function arithmetic(n: Width): void {
 }`,
   });
   LIBRARY.set(`exMul${t.n}`, {
-    guarded: hardware('exMul', '*'),
+    guarded: hardware('exMul', '*', 'exK'),
     // The mantissas' 48-bit product from four of 12 by 12 bits, as two halves of 24.
     integer: `fn exMul${t.n}(a: ${t.f}, b: ${t.f}) -> ${t.f} {
   let ia = bitcast<${t.u}>(a);
@@ -164,7 +175,7 @@ function arithmetic(n: Width): void {
   let e = bitcast<${t.i}>(ea + eb + select(${U('0u')}, ${U('1u')}, full)) - ${I('127i')};
   let size = min((bitcast<${t.u}>(e - ${I('1i')}) << ${U('23u')}) + m + up, ${U('0x7f800000u')});
   let none = (ea == ${U('0u')}) | (eb == ${U('0u')}) | (e <= ${I('0i')});
-  return exG${t.n}(select(size | ((ia ^ ib) & ${U('0x80000000u')}), ${U('0u')}, none));
+  return exK${t.n}(select(size | ((ia ^ ib) & ${U('0x80000000u')}), ${U('0u')}, none));
 }`,
   });
 }
@@ -191,7 +202,7 @@ ${quotient}
   let most = select(size, ${U('0x7f7fffffu')}, e > ${I('254i')});
   let none = (ea == ${U('0u')}) | (e <= ${I('0i')});
   let sign = (ia ^ select(ib, ${U('0u')}, zero)) & ${U('0x80000000u')};
-  return exG${t.n}(select(most | sign, ${U('0u')}, none));
+  return exK${t.n}(select(most | sign, ${U('0u')}, none));
 }`;
 }
 
@@ -296,7 +307,7 @@ fn exScale(p: f32, n: i32) -> f32 {
   let bits = bitcast<u32>(p);
   let e = i32(bits >> 23u) + n;
   let size = select(bits + (bitcast<u32>(n) << 23u), 0x7f7fffffu, e >= 255i);
-  return exG(select(size, 0u, e <= 0i));
+  return exK(select(size, 0u, e <= 0i));
 }`,
   );
   add(
@@ -573,6 +584,18 @@ function blends(n: Width): void {
   );
 }
 
+function ramps(n: Width): void {
+  const t = typesOf(n);
+  const { F } = t;
+  LIBRARY.set(
+    `exRamp${t.n}`,
+    `fn exRamp${t.n}(lo: ${t.f}, k: ${t.f}, x: ${t.f}) -> ${t.f} {
+  let t = min(max(exMul${t.n}(exSub${t.n}(x, lo), k), ${F('0.0f')}), ${F('1.0f')});
+  return exMul${t.n}(exMul${t.n}(t, t), exSub${t.n}(${F('3.0f')}, exMul${t.n}(${F('2.0f')}, t)));
+}`,
+  );
+}
+
 function vectors(n: Width): void {
   const t = typesOf(n);
   if (n === 1) {
@@ -633,7 +656,7 @@ function packing(): void {
   let up = countLeadingZeros(m) - vec2u(8u);
   let small = select(((vec2u(125u) - up) << vec2u(23u)) + (m << (up & vec2u(31u))), vec2u(0u), m == vec2u(0u));
   let size = select((m << vec2u(13u)) + vec2u(0x38000000u), small, m < vec2u(0x400u));
-  return exG2(size | ((h & vec2u(0x8000u)) << vec2u(16u)));
+  return exK2(size | ((h & vec2u(0x8000u)) << vec2u(16u)));
 }`,
   );
 }
@@ -643,10 +666,11 @@ for (const n of WIDTHS) arithmetic(n);
 for (const n of WIDTHS) quotients(n);
 scalars();
 for (const n of WIDTHS) blends(n);
+for (const n of WIDTHS) ramps(n);
 for (const n of WIDTHS) vectors(n);
 packing();
 
-const INNER = /^ex(G\d?|ExpCore|Scale|LogParts|MulHigh|Turn|SinCore|CosCore|SinTurn|AsinCore)$/;
+const INNER = /^ex([GK]\d?|ExpCore|Scale|LogParts|MulHigh|Turn|SinCore|CosCore|SinTurn|AsinCore)$/;
 
 /** The names a kernel may call, in the library's order. */
 export const EXACT_NAMES: readonly string[] = [...LIBRARY.keys()].filter((k) => !INNER.test(k));

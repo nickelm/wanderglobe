@@ -501,6 +501,14 @@ export function layeredRockNoise(r: GeologyRecord): Noise3 {
 
 const fl = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
+/** Whether tiles of this sample spacing (m) draw any unit's beds. */
+function bedsResolved(r: GeologyRecord, spacing: number): boolean {
+  const table = unitRemapTable(r);
+  for (let w = 0; w < table.length; w += UNIT_WORDS)
+    if (table[w + 6]! > 0 && 1.001 * T.resolve[1] * table[w + 7]! >= spacing) return true;
+  return false;
+}
+
 /**
  * WGSL for the rock function's lookup and the remap. The including kernel provides `perm`
  * (`array<u32>`) holding the warp's permutation at `noiseBase` and the packed record at `base`
@@ -508,13 +516,19 @@ const fl = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  * `layeredRemap(d, h, base, kBed, kContact, spacing)`, which returns (the lowering, the
  * stratigraphic coordinate s = h − P of the dominant domain, its column + 1, or 0 for none and
  * 0xffff inside an intrusion, as f32).
+ *
+ * `spacing`: the sample spacing (m) of the only tiles the kernel draws, where it wants the lowering
+ * alone. The text then leaves out the coordinate, and the beds where those tiles cannot draw them.
  */
 export function layeredRockWgsl(
   r: GeologyRecord,
   layout: LayeredRockLayout,
   base: number,
   noiseBase: number,
+  spacing: number | null = null,
 ): string {
+  const heights = spacing !== null;
+  const beds = spacing === null || bedsResolved(r, spacing);
   const at = (o: number) => `${base + o}u`;
   return /* wgsl */ `
 const GEO_N: i32 = ${r.n};
@@ -610,12 +624,19 @@ fn geoIntrusion(d: vec3f, ground: f32) -> f32 {
     let i1 = (slots >> (16u * s)) & 0xffffu;
     if (i1 == 0u) { continue; }
     let roof = geoF(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 9u);
+    // Those without a top carry 3e38, where roof + 300 and roof - 300 are one number and WGSL leaves
+    // the ramp between them open; their beds are drawn through them.
+    if (roof > 1.0e30) { continue; }
     let below = smoothstep(roof + ${fl(T.intrusionBlend)}, roof - ${fl(T.intrusionBlend)}, ground);
     if (below > 0.0) {
       let share = below * geoIntrusionPlan(i1 - 1u, d);
       if (share > m) {
-        m = share;
-        geoIntrusionRock = geoU(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 10u);
+        m = share;${
+          heights
+            ? ''
+            : `
+        geoIntrusionRock = geoU(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 10u);`
+        }
       }
     }
   }
@@ -636,7 +657,9 @@ fn columnLowering(col: u32, z: f32, kBed: f32, kContact: f32, spacing: f32) -> f
   let top = geoF(w);
   let t = geoF(w + 1u);
   if (q + 1u == len && z >= top + t) { return 0.0; }
-  var lowerBed = 0.0;
+  ${beds ? 'var' : 'let'} lowerBed = 0.0;${
+    beds
+      ? `
   let bed = geoF(w + 7u);
   let bedK = kBed * geoF(w + 6u) * smoothstep(${fl(T.resolve[1])} * bed, ${fl(T.resolve[0])} * bed, spacing);
   if (bedK > 0.0 && q + 1u < len) {
@@ -645,6 +668,8 @@ fn columnLowering(col: u32, z: f32, kBed: f32, kContact: f32, spacing: f32) -> f
     let u = 1.0 - (x - k);
     let p = ${fl(T.bedPower[0])} + ${fl(T.bedPower[1] - T.bedPower[0])} * hash1(k + 977.0 * f32(q));
     lowerBed = bedK * bed * (u - pow(u, p));
+  }`
+      : ''
   }
   let z1 = z + lowerBed;
   let v = clamp(1.0 - (z1 - top) / t, 0.0, 1.0);
@@ -691,9 +716,13 @@ fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing
   let structure = geoBilinear(d, 1u);
   let intr = geoIntrusion(d, ground);
   var lower = 0.0;
-  var best = -1.0;
-  var s = 0.0;
-  var col = 0.0;
+${
+  heights
+    ? ''
+    : `  var best = -1.0;
+`
+}  ${heights ? 'let' : 'var'} s = 0.0;
+  ${heights ? 'let' : 'var'} col = 0.0;
   for (var c = 0; c < 4; c++) {
     if (wt[c] <= 0.0) { continue; }
     let k = dom[c];
@@ -706,14 +735,18 @@ fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing
       let gradP = length(vec3f(geoF(wdm + 4u), geoF(wdm + 5u), geoF(wdm + 6u)))
         + geoF(wdm + 7u) * TWO_PI / max(geoF(wdm + 11u), 1.0);
       lower += wt[c] * (1.0 - intr)
-        * columnLowering(column, plane - h, kBed * smoothstep(${fl(T.bedDip[1])}, ${fl(T.bedDip[0])}, gradP),
+        * columnLowering(column, plane - h, ${beds ? `kBed * smoothstep(${fl(T.bedDip[1])}, ${fl(T.bedDip[0])}, gradP)` : '0.0'},
           kContact, spacing * max(1.0, gradP));
-    }
+    }${
+      heights
+        ? ''
+        : `
     if (wt[c] > best) {
       best = wt[c];
       s = h - plane;
       let code = select(k + 1u, 0u, k + 1u >= ${STRATA_INTRUSION}u);
       col = select(select(f32(code), f32(${STRATA_INTRUSION}u + geoIntrusionRock), intr > 0.5), 0.0, ocean);
+    }`
     }
   }
   // The local floor: no more than floorShare of the ground's height over the lowest of the global

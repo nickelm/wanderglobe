@@ -94,14 +94,65 @@ const GRAPHICS_PACKAGES = [
   { name: 'three/tsl', message: 'Headless layers must not depend on shader code.' },
   { name: 'lil-gui', message: 'Debug UI belongs in src/app.' },
 ];
-const NO_MATH_RANDOM = [
+const MATH_RANDOM = {
+  object: 'Math',
+  property: 'random',
+  message: 'Non-deterministic. Use rng(worldSeed, "stream-name") from src/core/rng.ts.',
+};
+const NO_MATH_RANDOM = ['error', MATH_RANDOM];
+
+/**
+ * The generator's own arithmetic (D-1010): ECMAScript leaves the last bits of these functions and of
+ * `**` to the engine, so core, world and the workers take them from src/core/exact.ts, and a seed
+ * gives the same world in every browser. What is left of `Math` is exact everywhere.
+ */
+const INEXACT_MATH = [
+  ...['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2'],
+  ...['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'],
+  ...['exp', 'expm1', 'log', 'log1p', 'log2', 'log10', 'pow', 'cbrt', 'hypot'],
+];
+const ENGINES_DIFFER =
+  "JavaScript engines round it differently, so a seed's world would depend on the browser (D-1010).";
+const EXACT_PROPERTIES = [
   'error',
-  {
+  MATH_RANDOM,
+  ...INEXACT_MATH.map((name) => ({
     object: 'Math',
-    property: 'random',
-    message: 'Non-deterministic. Use rng(worldSeed, "stream-name") from src/core/rng.ts.',
+    property: name,
+    message: /^a(sin|cos|tan)h$/.test(name)
+      ? `${ENGINES_DIFFER} Write it with the log and log1p of src/core/exact.ts.`
+      : `${ENGINES_DIFFER} Use exact.${name} from src/core/exact.ts.`,
+  })),
+];
+/** A power, but for 2 to a whole literal, which every engine gives exactly (10 ** -5 it need not). */
+const POWER_MESSAGE = `${ENGINES_DIFFER} Use exact.pow from src/core/exact.ts, or a product; only 2 to a whole literal is exact.`;
+const TWO_TO_A_LITERAL = `[left.raw='2'][right.type='Literal'][right.raw=/^[0-9]+$/]`;
+const TWO_TO_MINUS_A_LITERAL = `[left.raw='2'][right.type='UnaryExpression'][right.operator='-'][right.argument.raw=/^[0-9]+$/]`;
+/** `Math` itself, taken anywhere but as `Math.name`, hides the name from the rule above. */
+const MATH_PASSED_ON = [
+  {
+    selector: "Identifier[name='Math']:not(MemberExpression > Identifier.object)",
+    message: 'Write Math.name out: lint cannot see which function an alias of Math gives (D-1010).',
+  },
+  {
+    selector: "MemberExpression[computed=true][object.name='Math']:not([property.type='Literal'])",
+    message: 'Write Math.name out: lint cannot see which function Math[name] gives (D-1010).',
   },
 ];
+const EXACT_SYNTAX = [
+  'error',
+  {
+    selector: `BinaryExpression[operator='**']:not(${TWO_TO_A_LITERAL}):not(${TWO_TO_MINUS_A_LITERAL})`,
+    message: POWER_MESSAGE,
+  },
+  { selector: "AssignmentExpression[operator='**=']", message: POWER_MESSAGE },
+  ...MATH_PASSED_ON,
+];
+/** Both rules; a block for a folder inside one of these layers repeats them if it sets either. */
+const EXACT_MATH = {
+  'no-restricted-properties': EXACT_PROPERTIES,
+  'no-restricted-syntax': EXACT_SYNTAX,
+};
 
 export default tseslint.config(
   { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/tools/out/**'] },
@@ -155,7 +206,7 @@ export default tseslint.config(
           ],
         },
       ],
-      'no-restricted-properties': NO_MATH_RANDOM,
+      ...EXACT_MATH,
     },
   },
   {
@@ -169,7 +220,7 @@ export default tseslint.config(
           patterns: [RENDER_APP, ABOVE_WORLD, NO_PROFILES, NO_GAME],
         },
       ],
-      'no-restricted-properties': NO_MATH_RANDOM,
+      ...EXACT_MATH,
     },
   },
   {
@@ -193,7 +244,7 @@ export default tseslint.config(
           ],
         },
       ],
-      'no-restricted-properties': NO_MATH_RANDOM,
+      ...EXACT_MATH,
     },
   },
   {
@@ -201,7 +252,23 @@ export default tseslint.config(
     files: [`${ENGINE}/src/workers/**`],
     rules: {
       'no-restricted-imports': ['error', { patterns: [RENDER_APP, NO_GAME] }],
-      'no-restricted-properties': NO_MATH_RANDOM,
+      ...EXACT_MATH,
+    },
+  },
+  {
+    // The kernels' exact arithmetic scales by 2 to a power it computes, always a whole one, which
+    // every engine gives exactly. core/exact.ts needs no exemption: it calls none of these.
+    files: [`${ENGINE}/src/world/gpu/exact/**`],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "BinaryExpression[operator='**']:not([left.raw='2'])",
+          message: POWER_MESSAGE,
+        },
+        { selector: "AssignmentExpression[operator='**=']", message: POWER_MESSAGE },
+        ...MATH_PASSED_ON,
+      ],
     },
   },
   {

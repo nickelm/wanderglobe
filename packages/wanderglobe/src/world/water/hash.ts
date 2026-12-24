@@ -2,9 +2,11 @@
 import { hashString64 } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 
-/** A 32-bit salt for the water stage from the world's seed. */
+/** A 32-bit salt for the water stage from the world's seed, one for every spelling of it. */
 export function waterSalt(seed: WorldSeed): number {
-  return Number(hashString64(`${String(seed)}/water`) & 0xffffffffn) | 0;
+  const text = String(seed).trim();
+  const plain = /^\d+$/.test(text) ? String(BigInt(text)) : text;
+  return Number(hashString64(`${plain}/water`) & 0xffffffffn) | 0;
 }
 
 /** Deterministic hash of three integers to [0, 1). */

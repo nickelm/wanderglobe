@@ -3,6 +3,7 @@
  * `audit` reads the output again with a small typed parser of its own, which shares nothing with
  * the rewriter, and lists every native float operation it finds.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EXACT_NAMES } from '../src/world/gpu/exact/exactLib';
 import { exactWgsl } from '../src/world/gpu/exact/exactWgsl';
@@ -330,7 +331,7 @@ describe('exactWgsl: expressions', () => {
     expect(expr('normalize(cross(v, w))')).toBe('exNormalize3(exCross(v, w))');
     expect(expr('distance(v, w)')).toBe('exDistance3(v, w)');
     expect(expr('pow(atan2(a, b), 2)')).toBe('exPow(exAtan2(a, b), 2.0)');
-    expect(expr('smoothstep(0, 1.5, a)')).toBe('exSmoothstep(0.0, 1.5, a)');
+    expect(expr('smoothstep(0, b, a)')).toBe('exSmoothstep(0.0, b, a)');
     expect(expr('unpack2x16float(u).y')).toBe('exUnpack2x16float(u).y');
     expect(expr('unpack4x8unorm(u) * a')).toBe('exMul4(exUnpack4x8unorm(u), vec4f(a))');
     expect(expr('pack4x8unorm(vec4f(v, 1.0))')).toBe('exPack4x8unorm(vec4f(v, 1.0))');
@@ -338,6 +339,22 @@ describe('exactWgsl: expressions', () => {
     expect(expr('exp(v.xy)')).toBe('exExpV2(v.xy)');
     expect(expr('exp2(a)')).toBe('exExp2(a)');
     expect(expr('fract(v)')).toBe('exFract3(v)');
+  });
+
+  it('multiplies by the folded inverse where the edges of a smoothstep are constant', () => {
+    expect(expr('smoothstep(0, 1.5, a)')).toBe(`exRamp(0.0, ${Math.fround(1 / 1.5)}, a)`);
+    // Falling, and with each step rounded to f32.
+    const [lo, hi] = [Math.fround(0.9), Math.fround(0.2)];
+    const inverse = Math.fround(1 / Math.fround(hi - lo));
+    expect(expr('smoothstep(LO, 0.2, a)', 'const LO: f32 = 0.9;\n')).toBe(
+      `exRamp(LO, ${inverse}, a)`,
+    );
+    expect(expr('smoothstep(vec2f(0, 1), vec2f(2, 5), v.xy)')).toBe(
+      'exRamp2(vec2f(0.0, 1.0), vec2f(0.5, 0.25), v.xy)',
+    );
+    // A step stays what the library makes of it.
+    expect(expr('smoothstep(2.0, 2.0, a)')).toBe('exSmoothstep(2.0, 2.0, a)');
+    expect(expr('smoothstep(3e38 + 300.0, 3e38 - 300.0, a)')).toMatch(/^exSmoothstep\(/);
   });
 
   it('calls only what the library has', () => {
@@ -399,6 +416,8 @@ describe('exactWgsl: constants', () => {
     expect(expr('vec2f(1, 2.5)')).toBe('vec2f(1.0, 2.5)');
     expect(expr('3.4e38')).toBe('3.3999999521443642e+38');
     expect(expr('1e-40 + a')).toBe('exAdd(0.0, a)');
+    expect(expr('1e-31 + a')).toBe('exAdd(0.0, a)');
+    expect(expr('1e-30 + a')).toBe(`exAdd(${Math.fround(1e-30)}, a)`);
     expect(expr('-0.0')).toBe('0.0');
     expect(expr('a - 1e-9')).toBe('exSub(a, 9.999999717180685e-10)');
     expect(expr('vec3f(0.1)')).toBe('vec3f(0.10000000149011612)');
@@ -465,7 +484,7 @@ describe('exactWgsl: statements', () => {
     expect(rewrite('v.y += a;')).toBe('v.y = exAdd(v.y, a);');
     expect(rewrite('v[i] -= a;')).toBe('v[i] = exSub(v[i], a);');
     expect(rewrite('out[u * 2u + 1u] += a;')).toBe(
-      'out[(u * 2u) + 1u] = exAdd(out[(u * 2u) + 1u], a);',
+      'out[(u * 2u) + 1u] = exFlush(exAdd(out[(u * 2u) + 1u], a));',
     );
     expect(rewrite('i += 2; i <<= 1;')).toBe('i += 2;\ni <<= 1u;');
   });
@@ -473,7 +492,7 @@ describe('exactWgsl: statements', () => {
   it('evaluates an index that calls a function once', () => {
     const module = 'var<private> n: i32;\nfn next() -> i32 { n++; return n; }\n';
     expect(rewrite('out[next()] += a;', module)).toBe(
-      '{ let exactAt0 = next(); out[exactAt0] = exAdd(out[exactAt0], a); }',
+      '{ let exactAt0 = next(); out[exactAt0] = exFlush(exAdd(out[exactAt0], a)); }',
     );
     expect(rewrite('out[next()] = a;', module)).toBe('out[next()] = exFlush(a);');
     expect(() => rewrite('for (; a < b; out[next()] += a) { }', module)).toThrow(/line 10: .*for/);
@@ -486,8 +505,9 @@ describe('exactWgsl: statements', () => {
     expect(rewrite('out[1] = a * b; out[2] = 1; q = -a;')).toBe(
       'out[1] = exMul(a, b);\nout[2] = 1.0;\nq = -a;',
     );
+    // A sum is -0 where both of its terms are.
     expect(rewrite('u = bitcast<u32>(min(a, 0)); u = bitcast<u32>(a + b);')).toBe(
-      'u = bitcast<u32>(exFlush(min(a, 0.0)));\nu = bitcast<u32>(exAdd(a, b));',
+      'u = bitcast<u32>(exFlush(min(a, 0.0)));\nu = bitcast<u32>(exFlush(exAdd(a, b)));',
     );
     const module = `struct S { k: u32, f: f32 }
 @group(0) @binding(1) var<storage, read_write> s: array<S>;
@@ -686,5 +706,24 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       'return exNormalize3(exAdd3(exAdd3(FACE_NORMAL[face], exMul3(vec3f(su), FACE_U[face])), exMul3(vec3f(sv), FACE_V[face])));',
     );
     expect(code).toContain('const QUARTER_PI: f32 = 0.7853981852531433;');
+  });
+});
+
+describe('the stages before the rivers', () => {
+  // CI has no GPU to take the fingerprints of tests/gpu/exact*.test.ts, so this guards them there.
+  const read = (file: string) =>
+    readFileSync(new URL(`../src/world/gpu/${file}`, import.meta.url), 'utf8');
+
+  it('compile their kernels exact', () => {
+    for (const file of ['detailStage.ts', 'upsample.ts', 'erosion.ts', 'landformMasks.ts']) {
+      const text = read(file);
+      expect(text, file).toContain('exactKernel(');
+      expect(text, file).not.toMatch(/\.kernel\(|createComputePipeline/);
+    }
+    // The tile synthesizer: the bare ground is exact but where a comparison asks otherwise.
+    expect(read('tileSynth.ts').match(/gpu\.kernel\(.*/g)).toEqual([
+      'gpu.kernel(text);',
+      'gpu.kernel(code) : exactKernel(gpu, code);',
+    ]);
   });
 });

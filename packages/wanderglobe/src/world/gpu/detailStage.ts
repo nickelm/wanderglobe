@@ -21,6 +21,8 @@ import { rng } from '../../core/rng';
 import { landformScale, PLANET_RADIUS } from '../../core/units';
 import type { WorldSeed } from '../../core/rng';
 import type { GlobalGrid } from './globalGrid';
+import { exactFloats } from './exact/exactF32';
+import { exactKernel } from './exact/exactKernel';
 import { LINEAR_ID_WGSL } from './gpuContext';
 import { bicubicSamplerWgsl, gridWgsl } from './gridWgsl';
 import { NOISE_WGSL, PERMUTATION_SIZE, packPermutations } from './noiseWgsl';
@@ -100,7 +102,8 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
 /**
  * Fills `grid` maps "height" (physical m) and "uplift" (reference m) from the
- * tectonic maps. Returns once the work is recorded; read a map to wait for it.
+ * tectonic maps. Returns once the work is recorded; read a map to wait for it. The kernel is an
+ * exact one (D-1010): `prepareExact(gpu)` must have resolved.
  */
 export function runDetailStage(
   grid: GlobalGrid,
@@ -206,14 +209,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
 }`;
 
   const perm = gpu.storageFrom(packPermutations([warp, ridged, gentle]), 'detail.perm');
-  const tHeight = gpu.storageFrom(tectonic.height, 'tectonic.height');
-  const tUplift = gpu.storageFrom(tectonic.uplift, 'tectonic.uplift');
+  const tHeight = gpu.storageFrom(exactFloats(tectonic.height), 'tectonic.height');
+  const tUplift = gpu.storageFrom(exactFloats(tectonic.uplift), 'tectonic.uplift');
   const tFault = gpu.storageFrom(
-    tectonic.faultBlocks ?? new Float32Array(tectonic.height.length),
+    exactFloats(tectonic.faultBlocks ?? new Float32Array(tectonic.height.length)),
     'tectonic.faultBlocks',
   );
   gpu.dispatchLinear(
-    gpu.kernel(code),
+    exactKernel(gpu, code),
     [perm, tHeight, tUplift, grid.map('height'), grid.map('uplift'), tFault],
     grid.cellCount,
   );

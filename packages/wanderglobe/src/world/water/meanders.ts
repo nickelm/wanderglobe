@@ -24,7 +24,7 @@ import * as exact from '../../core/exact';
 import type { ValleyAxis } from './axis';
 import { hash3, noise1 } from './hash';
 import { smoothstep } from './hydraulics';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 import type { PlanPoint } from './planform';
 
 export interface MeanderContext {

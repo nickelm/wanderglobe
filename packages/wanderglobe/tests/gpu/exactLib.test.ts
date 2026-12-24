@@ -4,7 +4,7 @@
  * among them; the probe; and what the guard is for.
  */
 import { describe, expect, it } from 'vitest';
-import { exactMirror, f32FromBits } from '../../src/world/gpu/exact/exactF32';
+import { EX_LEAST, exMul, exactMirror, f32FromBits } from '../../src/world/gpu/exact/exactF32';
 import { EXACT_NAMES, type ExactMode, exactLibrary } from '../../src/world/gpu/exact/exactLib';
 import { probeExact, probeTriples, probeWords } from '../../src/world/gpu/exact/exactProbe';
 import type { GpuContext } from '../../src/world/gpu/gpuContext';
@@ -64,6 +64,7 @@ const DRAWS: Readonly<Record<string, readonly Draw[]>> = {
     oneOf(within(-10, 10), within(-10, 10), plain),
     oneOf(within(-12, 12), plain),
   ],
+  exRamp: [within(-10, 10), oneOf(within(-3, 3), scales(-10, 10), plain), within(-12, 12)],
   exNormalize: [oneOf(scales(-10, 10), scales(-50, 50), plain)],
   exLength: [oneOf(scales(-10, 10), scales(-50, 50), plain)],
   exDistance: [oneOf(within(-1, 1), scales(-50, 50), plain), oneOf(within(-1, 1), plain)],
@@ -85,7 +86,7 @@ function given(base: string): Uint32Array {
     for (let a = 0; a < 3; a++) {
       const x = draws ? (draws[a]?.() ?? 0) : triples[3 * k + a]!;
       const r = Math.fround(x);
-      values[a * COUNT + k] = Math.abs(r) < 2 ** -126 && r !== 0 ? 0 : r;
+      values[a * COUNT + k] = Math.abs(r) < EX_LEAST ? 0 : r;
     }
   return out;
 }
@@ -271,7 +272,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     const words = 24_000;
     const want = bitsOf(
       Array.from(values.subarray(0, words), (a) =>
-        Math.fround(Math.fround(a * Math.fround(0.7)) * Math.fround(1.9)),
+        exMul(exMul(a, Math.fround(0.7)), Math.fround(1.9)),
       ),
       false,
     );

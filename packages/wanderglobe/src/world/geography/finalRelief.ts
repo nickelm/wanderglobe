@@ -22,7 +22,8 @@
  *   feature's region (the land node nearest, from the land layer), never a name the graph
  *   already holds. The coarse relief's names were drawn first from the features' stream, so
  *   no other name changes.
- * - **On the tiles** (`peaksOnTiles`): each peak's top as the level-6 tiles draw it within
+ * - **On the tiles** (`peaksOnTiles`): each peak's top on the level-6 tiles' ground before any
+ *   water, which is the same on every GPU (`TileSynthesizer.bare`, D-1010), within
  *   `SUMMIT_TILES.reach` of its highest global cell (`topOnTiles`, the summit's search of
  *   WP-2.85), the peak moved there with the tiles' height; a range's highest point follows.
  *
@@ -31,6 +32,7 @@
 import { CubeGrid } from '../../core/cubeGrid';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
+import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { earthElevation } from '../climate';
 import { cellCenterDirection } from '../rivers';
@@ -337,22 +339,28 @@ export function nameRelief(graph: WorldGraph, offset: number, seed: WorldSeed): 
   }
 }
 
+/** The tiles a peak's top is read from: the synthesizer's bare ones where it has them. */
+export interface PeakTiles extends SightTiles {
+  bare?(keys: readonly TileKey[]): Promise<readonly { key: TileKey; height: Float32Array }[]>;
+}
+
 /**
- * The peaks on the tiles: each peak's top as the level-6 tiles draw it (`topOnTiles`) round its
+ * The peaks on the tiles: each peak's top on the level-6 tiles' ground (`topOnTiles`) round its
  * anchor, the peak moved there with the tiles' height; a range's highest point is at least its
  * peaks'. Returns the peaks' lift over the global grid (m), by feature id.
  */
 export async function peaksOnTiles(
   graph: WorldGraph,
-  synth: SightTiles,
+  synth: PeakTiles,
   radius: number,
 ): Promise<Map<number, number>> {
+  const ground: SightTiles = { generate: (keys) => synth.bare?.(keys) ?? synth.generate(keys) };
   const f = graph.features;
   const lift = new Map<number, number>();
   for (let i = 0; i < f.count; i++) {
     if (f.kind[i] !== FeatureKind.Peak) continue;
     const at = new Vec3d(f.anchor[i * 3]!, f.anchor[i * 3 + 1]!, f.anchor[i * 3 + 2]!);
-    const top = await topOnTiles(synth, at, radius);
+    const top = await topOnTiles(ground, at, radius);
     lift.set(i, top.height - f.height[i]!);
     f.anchor[i * 3] = top.at.x;
     f.anchor[i * 3 + 1] = top.at.y;

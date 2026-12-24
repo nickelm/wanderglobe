@@ -16,7 +16,7 @@ import { ROCK_PROFILES } from '../geology/rocks';
 import { hash3 } from './hash';
 import { smoothstep } from './hydraulics';
 import type { FallCause } from './features';
-import { hypot3 } from './hypot';
+import { hypot as hypot3 } from '../../core/exact';
 import { ChannelType, EX_FLAGS } from './types';
 import { LP, LP_FIELDS } from './lines';
 
