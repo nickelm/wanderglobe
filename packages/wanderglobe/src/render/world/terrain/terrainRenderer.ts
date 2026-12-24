@@ -136,7 +136,7 @@ import {
   ruralSpeckle,
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
-import { takeOpenings, TunnelTables } from '../infra/tunnelTables';
+import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
 import { PathTables } from '../infra/pathTables';
 import { segmentAttribute } from '../infra/roadShading';
@@ -2166,6 +2166,14 @@ export class TerrainRenderer {
       mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
       this.paths && roadBase ? new PathTables(this.paths, this.tunnels ?? roadBase) : null;
+    const merged = this.pathAll ?? this.tunnels ?? this.exposed;
+    if (merged) for (const t of [this.tunnels, this.exposed, this.roads]) shareTables(merged, t);
+    // The world's own exposure block is read there too: 29 MB on seed 1983.
+    if (merged && this.exposed && world?.infra?.exposure) {
+      const block = world.infra.exposure;
+      const at = this.exposed.layout.segAt * 4;
+      block.segments = merged.segments.subarray(at, at + block.segments.length);
+    }
     this.collarStreak.clear();
     this.lights = world?.infra
       ? new LightTables(

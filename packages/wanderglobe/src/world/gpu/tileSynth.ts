@@ -2460,9 +2460,9 @@ ${
   async generate(keys: readonly TileKey[]): Promise<TileData[]> {
     if (keys.length === 0) return [];
     const out = this.dispatchBatch(keys);
-    const raw = await this.grid.gpu.read(out);
+    const data = await this.grid.gpu.readWith(out, out.size, 0, (raw) => this.unpack(keys, raw));
     out.destroy();
-    return this.unpack(keys, raw);
+    return data;
   }
 
   /**
@@ -2500,13 +2500,16 @@ ${
       gpu.copy(out, samplePool.buffer, SAMPLES * 16, slot * SAMPLES * 16, e * SAMPLES * 16);
     });
     gpu.flush();
-    const [raw, sums] = await Promise.all([
-      cpuCount > 0 ? gpu.read(out, cpuCount * SAMPLES * 16) : Promise.resolve(null),
+    const [data, sums] = await Promise.all([
+      cpuCount > 0
+        ? gpu.readWith(out, cpuCount * SAMPLES * 16, 0, (raw) =>
+            this.unpack(keys.slice(0, cpuCount), raw),
+          )
+        : Promise.resolve<TileData[]>([]),
       summaries ? gpu.read(summaries) : Promise.resolve(null),
     ]);
     out.destroy();
     summaries?.destroy();
-    const data = raw ? this.unpack(keys.slice(0, cpuCount), raw) : [];
     const sumF = sums ? new Float32Array(sums) : null;
     const results: TileResult[] = new Array<TileResult>(requests.length);
     let j = 0;
@@ -2648,34 +2651,22 @@ ${
   private unpack(keys: readonly TileKey[], raw: ArrayBuffer): TileData[] {
     const asF32 = new Float32Array(raw);
     const asU32 = new Uint32Array(raw);
-    const heights = new Float32Array(keys.length * SAMPLES);
-    const lakes = new Float32Array(keys.length * SAMPLES);
-    const materials = new Uint32Array(keys.length * SAMPLES);
-    const strata = new Uint32Array(keys.length * SAMPLES);
-    for (let i = 0; i < heights.length; i++) {
-      heights[i] = asF32[i * 4]!;
-      lakes[i] = asF32[i * 4 + 1]!;
-      materials[i] = asU32[i * 4 + 2]!;
-      strata[i] = asU32[i * 4 + 3]!;
-    }
-
     return keys.map((key, slot) => {
-      const height = heights.slice(slot * SAMPLES, (slot + 1) * SAMPLES);
+      const height = new Float32Array(SAMPLES);
+      const lake = new Float32Array(SAMPLES);
+      const material = new Uint32Array(SAMPLES);
+      const strata = new Uint32Array(SAMPLES);
       let lo = Infinity;
       let hi = -Infinity;
-      for (const h of height) {
+      for (let i = 0, at = slot * SAMPLES * 4; i < SAMPLES; i++, at += 4) {
+        const h = (height[i] = asF32[at]!);
+        lake[i] = asF32[at + 1]!;
+        material[i] = asU32[at + 2]!;
+        strata[i] = asU32[at + 3]!;
         if (h < lo) lo = h;
         if (h > hi) hi = h;
       }
-      return {
-        key,
-        height,
-        material: materials.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
-        lake: lakes.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
-        strata: strata.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
-        minHeight: lo,
-        maxHeight: hi,
-      };
+      return { key, height, material, lake, strata, minHeight: lo, maxHeight: hi };
     });
   }
 

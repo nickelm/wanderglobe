@@ -5,7 +5,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILD_STEPS } from '@nickelm/wanderglobe/world';
-import { VISIT_BEAT_MS, VISIT_KEY, VisitLog, visitSentence } from '../src/app/lastVisit';
+import {
+  followGraphics,
+  VISIT_BEAT_MS,
+  VISIT_KEY,
+  VisitLog,
+  visitSentence,
+} from '../src/app/lastVisit';
 import type { VisitStorage } from '../src/app/lastVisit';
 
 function memoryStorage(): VisitStorage & { size: number } {
@@ -73,12 +79,45 @@ describe('the last step reached (WP-2.153)', () => {
     log.reach('map');
     expect(said()).toContain('while the map was open, before its first frame (world 7)');
     log.frame();
-    expect(said()).toContain('after 1 frame (');
+    expect(said()).toContain('after 1 frame in 0 s (');
     log.frame();
-    expect(said()).toContain('after 2 frames (');
+    expect(said()).toContain('after 2 frames in 0 s (');
     for (let i = 0; i < 100; i++) log.frame();
     log.beat();
     expect(said()).toContain('while the map was open (world 7)');
+  });
+
+  it('tells the frames the graphics finished, and the pipeline asked for last', async () => {
+    const storage = memoryStorage();
+    let now = T0;
+    const log = new VisitLog(storage, () => now);
+    const done: (() => void)[] = [];
+    const device = {
+      createRenderPipeline: () => ({}),
+      createRenderPipelineAsync: () => Promise.resolve({}),
+      queue: { onSubmittedWorkDone: () => new Promise<void>((r) => done.push(r)) },
+    } as unknown as GPUDevice;
+    const drawn = followGraphics(device, log);
+    log.reach('walk', '1983');
+    device.createRenderPipeline({ label: 'renderPipeline_sky_3' } as GPURenderPipelineDescriptor);
+    device.createRenderPipeline({
+      label: 'renderPipeline_ground depth_12',
+    } as GPURenderPipelineDescriptor);
+    for (let i = 0; i < 3; i++) {
+      now += 2000;
+      log.frame();
+      drawn();
+    }
+    done[0]!();
+    await Promise.resolve();
+    expect(visitSentence(new VisitLog(storage).last!, now)).toContain(
+      'walking, after 3 frames in 6 s, 1 of them finished, 2 pipelines, the last "ground depth" (',
+    );
+    // Another step's frames are not this one's.
+    log.reach('map');
+    done[1]!();
+    await Promise.resolve();
+    expect(new VisitLog(storage).last!.finished).toBeUndefined();
   });
 
   it('puts the reasons a pipeline failed in the place of the errors that followed', () => {
