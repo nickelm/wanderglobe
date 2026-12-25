@@ -23,7 +23,7 @@ import {
   crestForm,
   crestLine,
 } from './boar';
-import type { CrestPoint } from './boar';
+import type { CrestPoint, Tusk } from './boar';
 import type { BeastBody } from './body';
 import { sow } from './coat';
 import { eyesOf, FACE } from './features';
@@ -48,8 +48,10 @@ function tintedAt(u: number, v: number): TuftSpot {
   const hair = t.tone - 0.43;
   if (k >= 6) return { ...t, tone: 0.25 + 0.6 * hair, g: 0 };
   const tip = smooth(0.62, 0.86, t.along);
-  if (k >= 4) return { ...t, tone: t.tone + 0.03 * tip, g: 0.12 + 0.55 * tip };
-  return { ...t, tone: mix(0.2 + 0.5 * hair, 0.4 + hair, tip), g: 0.5 * tip };
+  if (k >= 4) return { ...t, tone: t.tone + 0.03 * tip, g: 0.12 + 0.42 * tip };
+  // Blunt: the last of a lock is a hair as thin as a wire, which stands in the air alone.
+  const there = t.there && t.along < 0.92;
+  return { ...t, there, tone: mix(0.2 + 0.5 * hair, 0.4 + hair, tip), g: 0.5 * tip };
 }
 
 /** How dark the coat is at a place of the body, 0 to 1: legs and arms toward their ends, and the spine. */
@@ -154,6 +156,8 @@ function coat(
     const legs = dark(p, n) > 0.5 + 0.45 * (toss - 0.5);
     // The tail is thin: only its tuft is hair.
     if (lx < 0.07 && z < pz - 0.27 && y < py + 0.12) return null;
+    // Nor does anything hang down between its legs as it crouches to strike.
+    if (lx < 0.13 && y < py - 0.02 && y > py - 0.45 && (n[1] < -0.2 || lx < 0.05)) return null;
     // The crest has the middle of the back.
     if (lx < 0.05 && n[2] < 0 && y > mix(py, ny, 0.32)) return null;
     if (lx > reach + 0.04 && (y > sy - 0.19 || lx > reach + 0.15)) {
@@ -177,7 +181,7 @@ function coat(
     }
     if (y < 0.17) {
       // Down over the foot to the hooves.
-      if (y < 0.095 || n[1] < -0.2 || z > ball + 0.03) return null;
+      if (y < 0.095 || n[1] < -0.2 || z > ball - 0.05) return null;
       return {
         keep: 0.9,
         long: 0.07,
@@ -212,7 +216,13 @@ function coat(
       wide: 0.035 + 0.01 * high,
       lie: [0.35 * side * high, -1, -0.15 * back],
       lift: far(0.05 + 0.12 * high * Math.max(back, 0.4)),
-      strip: legs ? CREST : high > 0.3 && toss > 0.6 ? GRIZZLED : undefined,
+      strip: legs
+        ? level < 2
+          ? CREST
+          : DARK
+        : level < 1 && high > 0.3 && toss > 0.6
+          ? GRIZZLED
+          : undefined,
     };
   });
   return layCards(s, forms, locks, COAT[level], LOCK_PATCH, 'boar/coat', seen);
@@ -272,10 +282,10 @@ function ruff(
       lie: [way[0] + 0.8 * side * cheek, way[1] - 0.3 * cheek, way[2] - 0.2 * cheek],
       lift: 0.08 + 0.25 * Math.max(cheek, 0.6 * nape),
       hang: 0.25,
-      strip: cheek > 0.35 || toss > 0.6 ? GRIZZLED : undefined,
+      strip: level < 2 && (cheek > 0.35 || toss > 0.6) ? GRIZZLED : undefined,
     };
   });
-  const own = [...locks, ...(level < 2 ? crest(line) : []), ...tuft(b)];
+  const own = [...locks, ...(level < 2 ? crest(line) : []), ...tuft(b, level < 2 ? CREST : DARK)];
   const cards = layCards(s, forms, own, COAT[level], LOCK_PATCH, 'boar/ruff', seen);
   return level < 2 ? cards : mergeMeshes([cards, farCrest(s, forms, line)]);
 }
@@ -297,7 +307,7 @@ function crestAt(line: readonly CrestPoint[], t: number) {
     up: unit(between(a.up, b.up)),
     back: unit(b.at.map((v, k) => v - a.at[k]) as unknown as V3),
     // Short on the brow and where it runs out.
-    tall: smooth(-0.08, 0.26, t) * smooth(1.1, 0.75, t),
+    tall: smooth(0.02, 0.36, t) * smooth(1.1, 0.75, t),
   };
 }
 const lengthOf = (line: readonly CrestPoint[]) =>
@@ -327,26 +337,35 @@ function crest(line: readonly CrestPoint[]): Card[] {
 
     const t = (Math.floor(i / ROWS.length) + 0.5 * rand(i) + 0.25 * row) / n;
     const { at, up, back, tall } = crestAt(line, t);
-    const { x, out } = ROWS[row];
-    // On the brow the middle ones stand up as well: they are what is seen from in front.
-    const lean = ROWS[row].lean * (row === 2 ? 0.25 + 0.75 * smooth(0.25, 0.55, t) : 1);
+    // Between the ears it is a comb, and a fan over the neck and the shoulders.
+    const fan = 0.35 * smooth(0, 0.2, t) + 0.65 * smooth(0.36, 0.6, t);
+    const x = fan * ROWS[row].x;
+    const out = fan * ROWS[row].out;
+    // They lie back on the brow, stand up over the crown, the middle ones the most, since they are
+    // what is seen from in front, and lie down again toward the end.
+    const lean =
+      ROWS[row].lean * (row === 2 ? 0.25 + 0.75 * smooth(0.35, 0.6, t) : 1) +
+      1.3 * smooth(0.2, 0.02, t) +
+      0.7 * smooth(0.62, 0.95, t);
+    const fall = 0.14 + 0.2 * smooth(0.62, 0.95, t);
     return {
       root: [at[0] + x, at[1], at[2]],
       start: [out + 0.14 * (rand(i + 500) - 0.5), up[1] + lean * back[1], up[2] + lean * back[2]],
-      fall: [0, 0.14 * back[1], 0.14 * back[2]],
-      length: (0.085 + 0.18 * tall) * (row < 2 ? 1 : 0.85) * (0.8 + 0.4 * rand(i + 900)),
-      wide: 0.036 + 0.012 * tall,
+      fall: [0, fall * back[1], fall * back[2]],
+      length: (0.07 + 0.195 * tall) * (row < 2 ? 1 : 0.85) * (0.8 + 0.4 * rand(i + 900)),
+      // It begins as a thin dark line between the eyes.
+      wide: (0.036 + 0.012 * tall) * (0.4 + 0.6 * smooth(0.02, 0.2, t)),
       off: 0.004,
       short: false,
-      strip: CREST,
+      strip: t < 0.13 + 0.06 * rand(i + 1700) ? DARK : CREST,
       roll: 0.5 * (rand(i + 1300) - 0.5),
-      stays: row < 2 && i % 2 === 0,
+      stays: row < 2,
     };
   });
 }
 
 /** Where a tuft stands across the ribbon, for who comes from before or behind. */
-const ACROSS = [0.04, 0.2, 0.36, 0.52, 0.7];
+const ACROSS = [0.2, 0.32, 0.45, 0.58, 0.72];
 /** The ribbon's tufts along the ridge, and how deep they are rooted (m). */
 const ALONG = 13;
 const SUNK = 0.05;
@@ -356,8 +375,9 @@ const SUNK = 0.05;
  * both sides: a few cards on so coarse a skin would be scraps in the air.
  */
 function farCrest(s: Stand, forms: readonly Form[], line: readonly CrestPoint[]): MeshData {
-  const [u0, v0, u1, v1] = CREST.patch;
-  const cell = (u1 - u0) / CREST.of;
+  // Without the pale ends: a thin one is a light in the air at 30 m.
+  const [u0, v0, u1, v1] = DARK.patch;
+  const cell = (u1 - u0) / DARK.of;
   const position: number[] = [];
   const normal: number[] = [];
   const uv: number[] = [];
@@ -380,7 +400,7 @@ function farCrest(s: Stand, forms: readonly Form[], line: readonly CrestPoint[])
           const to = high ? tall * (0.13 + 0.19 * at.tall) : -SUNK;
           position.push(x * (0.75 + 0.5 * high), at.at[1] + to * way[1], at.at[2] + to * way[2]);
           normal.push(...unit([0, 1, 2].map((k) => face[k] + 0.6 * up[k]) as unknown as V3));
-          uv.push(u0 + cell * ((design % CREST.count) + e), high ? v1 : v0);
+          uv.push(u0 + cell * (DARK.from + (design % DARK.count) + e), high ? v1 : v0);
           joints.push(...bones.joints);
           weights.push(...bones.weights);
         }
@@ -401,10 +421,10 @@ function farCrest(s: Stand, forms: readonly Form[], line: readonly CrestPoint[])
     stand(
       i,
       [
-        [t, 0.1],
-        [t, -0.1],
+        [t, t < 0.5 ? 0.065 : 0.1],
+        [t, t < 0.5 ? -0.065 : -0.1],
       ],
-      0.9,
+      0.75,
     );
   return {
     position: Float32Array.from(position),
@@ -417,7 +437,7 @@ function farCrest(s: Stand, forms: readonly Form[], line: readonly CrestPoint[])
 }
 
 /** The tuft at the tail's end. */
-function tuft(b: BeastBody): Card[] {
+function tuft(b: BeastBody, strip: Strip): Card[] {
   const tail = boarTail(b);
   return Array.from({ length: 10 }, (_, i): Card => {
     const a = i * 2.4;
@@ -430,7 +450,7 @@ function tuft(b: BeastBody): Card[] {
       wide: 0.03,
       off: 0.004,
       short: false,
-      strip: CREST,
+      strip,
       roll: rand(i + 60) - 0.5,
       stays: i % 2 === 0,
     };
@@ -449,10 +469,15 @@ function tusks(s: Stand, head: readonly Form[], level: number): MeshData {
       [lower, [3, 2, 1]],
       [upper, [2, 1, 1]],
     ] as const) {
-      const path = level === 2 ? line.filter((_, i) => i % 2 === 0 || i === line.length - 1) : line;
+      // The right one is a little more worn.
+      const [gum] = line;
+      const worn = x > 0 ? 1 : 0.9;
+      const own = line.map((q) => q.map((v, k) => (k < 3 ? mix(gum[k], v, worn) : v)) as Tusk[0]);
+      const path = level === 2 ? own.filter((_, i) => i % 2 === 0 || i === own.length - 1) : own;
       g.tube(
         rope(path, steps[level]).map(([a, y, z, r], i, all) => {
-          const wide = i === all.length - 1 ? 0 : Math.max(r, 0.002);
+          // They are what it is known by from afar.
+          const wide = i === all.length - 1 ? 0 : Math.max(r, 0.002) * [1, 1.1, 1.4][level];
           return { at: [x * a, y, z] as V3, wide, thick: wide };
         }),
         [0, 0, 1],
@@ -468,7 +493,14 @@ function paintOf(s: Stand): HeadPaint {
   const m = boarMarks(s);
   const [, hy, hz] = m.head;
   const line = boarLips(s);
-  const lips = Array.from({ length: 31 }, (_, i) => line((i / 15 - 1) * 0.97));
+  const [, gum] = boarTusks(s).upper;
+  const lips = Array.from({ length: 31 }, (_, i) => line(i / 15 - 1));
+  // The corner of the mouth runs on into the cheek as a crease, up and back.
+  const [corner] = lips;
+  const crease = Array.from({ length: 9 }, (_, i): V3 => {
+    const t = i / 8;
+    return [corner[0] - 0.036 * t, corner[1] + 0.03 * t * t, corner[2] - 0.095 * t];
+  });
   return ([x, y, z], n, share, fur) => {
     const lx = Math.abs(x);
     const side = Math.sign(x) || 1;
@@ -481,12 +513,13 @@ function paintOf(s: Stand): HeadPaint {
     const cheek =
       smooth(0.06, 0.12, lx + rag) *
       smooth(m.eye[1] - 0.01, m.eye[1] - 0.07, y + rag) *
-      smooth(hz - 0.12, hz + 0.02, z) *
+      smooth(hz - 0.05, hz + 0.05, z) *
       smooth(hy - 0.23, hy - 0.13, y + rag) *
       smooth(hz + 0.27, hz + 0.16, z + rag);
     const ridge = smooth(0.05, 0.015, lx + rag) * smooth(0, 0.5, n[1] - n[2]);
     tone -= 0.13 * Math.max(smooth(hz + 0.2, hz + 0.38, z + rag), 0.8 * ridge);
-    g = Math.max(g, 0.55 * cheek * smooth(0.36, 0.5, fur.tone));
+    g = Math.max(g, 0.68 * cheek * smooth(0.33, 0.47, fur.tone));
+    tone += 0.05 * cheek;
     const eye = Math.hypot(lx - m.eye[0], (y - m.eye[1]) * 1.25, (z - m.eye[2]) * 0.7);
     tone = mix(tone, 0.25, 0.75 * smooth(0.045, 0.02, eye));
     g *= 1 - smooth(0.045, 0.02, eye);
@@ -505,17 +538,25 @@ function paintOf(s: Stand): HeadPaint {
 
     // ---- What is bare ----
     const away = Math.min(...lips.map((q) => Math.hypot(x - q[0], y - q[1], z - q[2])));
-    const lip = smooth(0.03, 0.021, away);
-    const inside = smooth(0.02, 0.013, away);
+    // The lip is dark round the upper tusk's root too, or that would lie on the pale cheek.
+    const root = Math.hypot(lx - gum[0], y - gum[1], z - gum[2]);
+    const lip = Math.max(smooth(0.03, 0.021, away), smooth(0.05, 0.036, root));
+    const inside = smooth(0.024, 0.016, away);
     const disc =
       clamp01(1.5 * share('disc') - 0.25) * smooth(m.nose[2] - 0.03, m.nose[2] - 0.012, z);
     const rim = smooth(0.028, 0.022, eye);
     const bare = Math.max(lip, disc, rim);
-    tone = mix(tone, mix(0.3, 0.56, disc), bare);
+    // The disc is darker inside its rim, and never one flat color.
+    const inner = smooth(0.078, 0.055, Math.hypot(lx, y - m.nose[1]));
+    const wet = 0.55 - 0.08 * inner + 0.09 * (noise(x * 70, y * 70, z * 70, 89) - 0.5);
+    tone = mix(tone, mix(0.3, wet, disc), bare);
     tone = mix(tone, 0.22, inside);
     // The holes of the disc.
     const hole = smooth(0.024, 0.014, Math.hypot(lx - 0.0295, (y - m.nose[1]) * 0.75)) * disc;
     tone = mix(tone, 0.16, hole);
+    const fold = Math.min(...crease.map((q) => Math.hypot(-lx - q[0], y - q[1], z - q[2])));
+    tone = mix(tone, 0.2, 0.85 * smooth(0.027, 0.008, fold));
+    g *= 1 - smooth(0.03, 0.012, fold);
     height *= 1 - bare;
     g = mix(g, 1, bare);
     b = mix(b, 1, bare);

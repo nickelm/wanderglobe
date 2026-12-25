@@ -17,6 +17,7 @@ import type { BeastBody, Build } from './body';
 import { outTo } from './features';
 import { leaf } from './wolf';
 
+/** `beastBody` makes a paw of `heel` to `apart`, whose place the trotters take (`boarBody`). */
 const DEEP: Build = {
   trunk: [
     { up: 0.0, fore: -0.03, r: [0.285, 0.21, 0.235], join: 0.1 },
@@ -50,11 +51,11 @@ export function boarTail(b: Pick<BeastBody, 'hip'>): [number, number, number, nu
   const [, py, pz] = b.hip;
   return rope(
     [
-      [0, py + 0.08, pz - 0.18, 0.034],
-      [0.004, py + 0.12, pz - 0.29, 0.022],
-      [0.03, py + 0.13, pz - 0.38, 0.0165],
-      [0.075, py + 0.07, pz - 0.43, 0.0145],
-      [0.105, py - 0.01, pz - 0.425, 0.013],
+      [0, py + 0.08, pz - 0.18, 0.044],
+      [0.004, py + 0.12, pz - 0.29, 0.03],
+      [0.03, py + 0.13, pz - 0.38, 0.024],
+      [0.075, py + 0.07, pz - 0.43, 0.021],
+      [0.105, py - 0.01, pz - 0.425, 0.018],
     ],
     3,
   );
@@ -62,6 +63,8 @@ export function boarTail(b: Pick<BeastBody, 'hip'>): [number, number, number, nu
 
 export function boarBody(s: Stand): BeastBody {
   const b = beastBody(s, DEEP);
+  // Its feet are no paws.
+  b.forms = b.forms.filter((f) => !['foot', 'toe', 'sole'].includes(f.name));
   for (const side of ['l', 'r'] as const) {
     const j = (n: string) => s.joint(`${n}_${side}`);
     const [hip, knee, ankle, ball] = [j('thigh'), j('calf'), j('foot'), j('ball')];
@@ -78,12 +81,29 @@ export function boarBody(s: Stand): BeastBody {
       join: 0.06,
       carry: on(`thigh_${side}`),
     });
-    // ---- A cloven hoof: two wedges side by side, and two small ones behind that hang ----
+    // ---- A trotter: a short pastern from the shin down to two blunt hooves side by side. It goes on
+    // them alone; the heel is off the ground, and two small hooves hang behind it ----
+    b.forms.push({
+      name: 'foot',
+      at: limb(
+        [ankle[0], ankle[1] + 0.01, ankle[2] - 0.012],
+        0.072,
+        [ankle[0], 0.088, ball[2] - 0.02],
+        0.066,
+      ),
+      join: 0.05,
+      carry: on(`foot_${side}`),
+      side: x,
+    });
     for (const t of [-1, 1]) {
-      const at: V3 = [ankle[0] + 0.056 * t, 0.064, ball[2] + 0.04];
       b.forms.push({
         name: 'hoof',
-        at: limb(at, 0.056, [at[0] - 0.007 * t, 0.024, at[2] + 0.13], 0.024),
+        at: limb(
+          [ankle[0] + 0.045 * t, 0.082, ball[2] - 0.012],
+          0.049,
+          [ankle[0] + 0.052 * t, 0.03, ball[2] + 0.064],
+          0.039,
+        ),
         join: 0.008,
         carry: on(`ball_${side}`),
         side: x,
@@ -91,10 +111,10 @@ export function boarBody(s: Stand): BeastBody {
       b.forms.push({
         name: 'hoof',
         at: limb(
-          [ankle[0] + 0.05 * t, 0.085, ankle[2] - 0.085],
-          0.024,
-          [ankle[0] + 0.062 * t, 0.05, ankle[2] - 0.125],
-          0.014,
+          [ankle[0] + 0.04 * t, 0.115, ankle[2] - 0.055],
+          0.025,
+          [ankle[0] + 0.052 * t, 0.07, ankle[2] - 0.1],
+          0.016,
         ),
         join: 0.012,
         carry: on(`foot_${side}`),
@@ -191,13 +211,21 @@ export function boarForms(s: Stand): Form[] {
     add('muzzle', egg(h(0.062 * x, -0.1, 0.232), [0.026, 0.026, 0.044]), 0.03);
   add('jaw', limb(h(0, -0.142, 0.06), 0.068, h(0, -0.17, 0.262), 0.036), 0.03);
   add('mouth', chain(rope(gape(h), 3)), -0.01);
+  // The lips lie round the roots of the tusks, or those would hang on the cheek.
+  for (const x of [1, -1]) {
+    add('muzzle', egg(h(0.086 * x, -0.088, 0.212), [0.026, 0.02, 0.028]), 0.02);
+    add('jaw', egg(h(0.064 * x, -0.15, 0.257), [0.027, 0.018, 0.032]), 0.025);
+  }
   // ---- The disc, wider than what carries it, with two round holes ----
   const disc = (a: number, b: number, c: number): V3 =>
     [0, 1, 2].map(
       (k) => m.nose[k] + a * DISC[0][k] + b * DISC[1][k] + c * DISC[2][k],
     ) as unknown as V3;
-  add('disc', egg(disc(0, 0, 0), [0.08, 0.071, 0.024], DISC), 0.014);
-  add('discCup', egg(disc(0, 0, 0.029), [0.067, 0.059, 0.0125], DISC), -0.008);
+  // Broader above than below: a round one would be a plate.
+  add('disc', egg(disc(0, -0.01, 0), [0.062, 0.062, 0.024], DISC), 0.014);
+  for (const x of [1, -1])
+    add('disc', egg(disc(0.021 * x, 0.012, 0), [0.056, 0.053, 0.024], DISC), 0.012);
+  add('discCup', egg(disc(0, 0.002, 0.029), [0.063, 0.055, 0.0125], DISC), -0.008);
   for (const x of [1, -1])
     add('nostril', egg(disc(0.028 * x, 0.001, 0.022), [0.0145, 0.02, 0.02], DISC), -0.007);
   // ---- Eyes ----
@@ -242,9 +270,8 @@ export function boarForms(s: Stand): Form[] {
 /** The gap between the lips, from corner to corner, with its depth. */
 function gape(h: (x: number, y: number, z: number) => V3): [number, number, number, number][] {
   const points: [number, number, number, number][] = [
-    [-0.092, -0.108, 0.105, 0.005],
-    [-0.088, -0.118, 0.15, 0.008],
-    [-0.08, -0.126, 0.2, 0.0105],
+    // Behind this the lips lie closed: a gap in the heavy cheek was a hole of its own.
+    [-0.083, -0.127, 0.2, 0.009],
     [-0.066, -0.136, 0.26, 0.012],
     [-0.036, -0.146, 0.315, 0.0115],
     [0, -0.148, 0.332, 0.011],
@@ -289,17 +316,17 @@ export function boarTusks(s: Stand): { lower: Tusk; upper: Tusk } {
     ]);
   return {
     lower: of([
-      [0.04, -0.15, 0.25, 0.017],
+      [0.06, -0.15, 0.255, 0.015],
       [0.079, -0.135, 0.262, 0.0175],
       [0.112, -0.095, 0.268, 0.0155],
       [0.124, -0.045, 0.262, 0.0115],
       [0.114, 0.006, 0.247, 0],
     ]),
     upper: of([
-      [0.05, -0.11, 0.21, 0.0145],
-      [0.084, -0.122, 0.214, 0.0145],
-      [0.108, -0.1, 0.212, 0.01],
-      [0.114, -0.07, 0.205, 0],
+      [0.05, -0.088, 0.21, 0.016],
+      [0.086, -0.092, 0.214, 0.0155],
+      [0.108, -0.074, 0.212, 0.0115],
+      [0.115, -0.04, 0.203, 0],
     ]),
   };
 }
@@ -317,7 +344,8 @@ export function crestLine(s: Stand, b: BeastBody, head: readonly Form[]): CrestP
   const [, py, pz] = b.hip;
   const [, ny, nz] = b.neck;
   const from: [V3, V3][] = [
-    [m.head, [0, 0.8, 0.6]],
+    [m.head, [0, 0.62, 0.8]],
+    [m.head, [0, 0.84, 0.52]],
     [m.head, [0, 1, 0.12]],
     [m.head, [0, 0.9, -0.5]],
     [
@@ -354,8 +382,8 @@ export function crestForm(line: readonly CrestPoint[], over: readonly Form[]): F
   const at = chain(
     rope(
       line.map(({ at: p }, i): [number, number, number, number] => {
-        const t = Math.min(1, 0.12 + 1.02 * (i / n));
-        return [...p, 0.02 + 0.036 * Math.sin(Math.PI * t) ** 0.8];
+        const t = Math.min(1, 0.02 + 1.12 * (i / n));
+        return [...p, 0.014 + 0.042 * Math.sin(Math.PI * t) ** 0.8];
       }),
       3,
     ),
