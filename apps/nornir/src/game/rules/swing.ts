@@ -7,9 +7,13 @@
  *     blow  = damage a second × speed × (0.94 + 0.03 × speed) × (1.1 + 0.005 × training, both hands)
  *             × (1 + attribute / 200), against the same at an attribute of 60
  *             × a draw of 1.25 to 1.75, against its mean
+ *     style = (base + (training − the style's level) × growth) × swing × the same attribute and draw,
+ *             on top of the blow
  *
  * Haste is in the first and not in the second: a hasted fighter strikes as hard, more often. It is a
- * fraction, and what comes from several sources adds; one that is slowed has a negative one.
+ * fraction, and what comes from several sources adds; one that is slowed has a negative one. The style
+ * (WP-2.173) takes the swing as it is after haste and the floor, so that haste brings it oftener and
+ * makes it the lighter.
  */
 import { RULES, SPREAD, WEAPONS } from './numbers';
 import type { Attributes, AttributeId, WeaponRule, WeaponTypeId } from './numbers';
@@ -132,8 +136,46 @@ export function weaponSwing(
 export function weaponSeconds(swing: SwingSpec, seconds: number): number {
   const { made } = swing;
   if (!made) return (seconds * mean(swing.damage)) / swing.interval;
-  return seconds * made.perSecond * attributeFactor(attributeFor(made.weapons, made.attributes));
+  return seconds * made.perSecond * attributeShare(swing);
 }
+
+/** What the attributes make of whatever `swing` strikes with: 1 for one without a weapon. */
+export const attributeShare = ({ made }: SwingSpec): number =>
+  made ? attributeFactor(attributeFor(made.weapons, made.attributes)) : 1;
+
+/** What a style adds to the blow of the swing it goes with. */
+export interface StyleRule {
+  /**
+   * Points for each second of the swing. The original's own scale, a tenth of level and class, is in
+   * it, as it is in our weapons' damage a second.
+   */
+  readonly base: number;
+  /** The points of training it is learned at, and what each further point adds to `base`. */
+  readonly level?: number;
+  readonly growth?: number;
+}
+
+/**
+ * What a style adds (points) to a blow whose swing takes `every` s after haste and the floor.
+ * `modifier` is what the blow has too: its attribute's share and its draw against the mean.
+ */
+export function styleDamage(
+  { base, level = 0, growth = 0 }: StyleRule,
+  every: number,
+  modifier: number,
+  training: number = RULES.blow.training,
+): number {
+  return (base + (training - level) * growth) * every * modifier;
+}
+
+/**
+ * What a style costs (whole points of vigor) with a swing that takes `every` s after haste and the
+ * floor, at `perSecond` for each second of it. This is the one place where it is rounded, and it is
+ * rounded down: at no more a second than comes back, a style on every swing pays for itself, however
+ * short the swing.
+ */
+export const styleVigor = (perSecond: number, every: number): number =>
+  Math.floor(perSecond * every + 1e-6);
 
 /** What a critical hit does to a blow, for a draw from 0 to 1: 1.1 to 2 times. */
 export function criticalFactor(draw: number): number {

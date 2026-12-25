@@ -178,7 +178,7 @@ export class ProvingWolves implements SceneExtra {
         const by = this.entries.get(ev.id);
         if (by) by.view.cue({ type: 'bite' });
         if (ev.type === 'hit') this.entries.get(ev.target)?.view.cue({ type: 'hit' });
-      } else if (ev.type === 'slow') {
+      } else if (ev.type === 'slow' && !ev.hit) {
         this.entries.get(ev.target)?.view.cue({ type: 'hit' });
       } else if (ev.type === 'death') {
         this.entries.get(ev.id)?.view.cue({ type: 'death' });

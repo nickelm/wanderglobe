@@ -183,6 +183,8 @@ export class FightView implements SceneExtra {
         case 'hit':
         case 'miss':
         case 'slow': {
+          // The cut that goes with the swing is one blow, told of as a hit already.
+          if (e.type === 'slow' && e.hit) break;
           // The striker's blow lands: thrown forward out of its wind-up.
           if (e.id === playerId) {
             this.playerWindup = null;
