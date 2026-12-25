@@ -42,16 +42,19 @@ const DEEP: Build = {
   claws: { finger: 0.052, thumb: 0.044, toe: 0, thick: 0.02 },
 };
 
-/** The tail's middle line, from its root on the hips to its tuft, with its radius. */
+/**
+ * The tail's middle line, from its root on the hips to its tuft, with its radius. It is carried high
+ * and to a side, as an angry boar's is, so that nothing of it hangs between the legs from in front.
+ */
 export function boarTail(b: Pick<BeastBody, 'hip'>): [number, number, number, number][] {
   const [, py, pz] = b.hip;
   return rope(
     [
       [0, py + 0.08, pz - 0.18, 0.034],
-      [0, py + 0.07, pz - 0.3, 0.022],
-      [0.012, py - 0.05, pz - 0.37, 0.0165],
-      [0.03, py - 0.2, pz - 0.365, 0.0145],
-      [0.02, py - 0.33, pz - 0.36, 0.013],
+      [0.004, py + 0.12, pz - 0.29, 0.022],
+      [0.03, py + 0.13, pz - 0.38, 0.0165],
+      [0.075, py + 0.07, pz - 0.43, 0.0145],
+      [0.105, py - 0.01, pz - 0.425, 0.013],
     ],
     3,
   );

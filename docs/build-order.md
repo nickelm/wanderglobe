@@ -3522,7 +3522,7 @@ Nornir, after WP-2.173 (P-056, D-1034, D-1035). The galthamn: a wild boar on two
 
 **In work.** The beast is built; the charge and its bearer are not told of here yet.
 
-- **The boar** (`tools/characters/beasts/boar.ts`, `boarCoat.ts`): 15,350 triangles near, 5,625 at the middle distance, 1,360 far; four coats (black-brown, rust, gray, pale); 224 KB of meshes and 291 KB of textures. It has a body and a texture set of its own, since on the bear's body it had the bear's outline from the front and from behind (D-1072). A crest of bristles from the brow down the spine is its mark from afar, one ribbon at the far level so that it does not break into scraps. The files of the bear and the wolf keep their digests.
+- **The boar** (`tools/characters/beasts/boar.ts`, `boarCoat.ts`): 15,447 triangles near, 5,657 at the middle distance, 1,386 far; four coats (black-brown, rust, gray, pale); 225 KB of meshes and 326 KB of textures. It has a body and a texture set of its own, since on the bear's body it had the bear's outline from the front and from behind (D-1072). A crest of bristles from the brow down the spine is its mark from afar, one ribbon at the far level so that it does not break into scraps. The files of the bear and the wolf keep their digests.
 - **To look at.** `/gallery.html?shape=boar`, `?shape=boar.rust`, `?shape=none,bear,wolf,boar`; `VIEWS=boar,shapes,shapes.far … tools/characters/figure.preview.ts` draws the stills.
 
 ## Phase 2 polish — later

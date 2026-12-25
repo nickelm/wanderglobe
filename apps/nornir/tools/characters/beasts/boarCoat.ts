@@ -426,7 +426,7 @@ function tuft(b: BeastBody): Card[] {
       root: [x, y + 0.01, z],
       start: [0.35 * Math.cos(a), -1, 0.35 * Math.sin(a)],
       fall: [0, -0.8, 0],
-      length: 0.13 + 0.05 * rand(i + 40),
+      length: 0.12 + 0.04 * rand(i + 40),
       wide: 0.03,
       off: 0.004,
       short: false,
