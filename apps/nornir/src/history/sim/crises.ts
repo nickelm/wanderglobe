@@ -107,7 +107,13 @@ function erupt(sim: Sim): void {
   );
   for (const i of hit) sim.strike(i, e.id, 'ash had buried the fields', 0.8);
   for (const realm of new Set(hit.map((i) => sim.owner[i])))
-    if (realm >= 0) sim.strikeRealm(sim.realms[realm], e.id, 'ash had buried its fields', 0.5);
+    if (realm >= 0)
+      sim.strikeRealm(
+        sim.realms[realm],
+        e.id,
+        `ash had buried the fields of {realm/${realm}}`,
+        0.5,
+      );
   if (r.chance(0.6)) coldYears(sim, e.id);
 }
 
@@ -216,7 +222,7 @@ export function harvests(sim: Sim): void {
       );
       for (const i of live.regions)
         if (w.left[i] < 0.92) sim.strike(i, e.id, 'the harvests had failed', 0.5);
-      sim.strikeRealm(live, e.id, 'its people had starved', 0.3 + share);
+      sim.strikeRealm(live, e.id, `the people of {realm/${live.id}} had starved`, 0.3 + share);
       live.stress = clamp01(live.stress + 0.08 + 0.5 * share);
     }
 }
@@ -331,7 +337,12 @@ function visit(sim: Sim, p: Plague): void {
     const live = sim.realms[realm];
     if (p.told.has(realm) || p.struck.get(realm)! < live.regions.length * 0.3) continue;
     p.told.add(realm);
-    sim.strikeRealm(live, p.event, `{event/${p.event}} had come through`, 0.35 + share);
+    sim.strikeRealm(
+      live,
+      p.event,
+      `{event/${p.event}} had come through {realm/${live.id}}`,
+      0.35 + share,
+    );
     live.stress = clamp01(live.stress + 0.25 * share);
     live.cohesion = clamp01(live.cohesion - 0.2 * share);
     if (!lives(sim, live.ruler) || !r.chance(0.35 * share + 0.05)) continue;

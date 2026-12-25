@@ -70,7 +70,7 @@ export type EventKind =
   | 'alliance'
   | 'alliance-ends'
   | 'trade'
-  | 'trade-ends'
+  | 'trade-ends' // not emitted: a war ends a trade, and its `war-begins` says so
   | 'submission'
   // war
   | 'war-begins'
@@ -257,6 +257,7 @@ export interface Dynasty {
   founder: number;
   realms: number[];
   born: number;
+  /** When the last of it died (`dynasty-ends`), or when it last ruled if its realms are gone. */
   died: number;
 }
 
@@ -269,6 +270,7 @@ export interface Person {
   /** −1 while they live. */
   died: number;
   deathEvent: number;
+  /** What they died of: 'of age', 'of a fever', 'slain in battle'; empty where nobody wrote it down. */
   death: string;
   dynasty: number;
   parents: number[];

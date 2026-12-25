@@ -234,7 +234,84 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     !record.factions.some((f) => f.attitudes.some((a) => a.stance === 'hostile'))
   )
     say('no two factions are enemies');
+  checkHouses(record, say);
+  checkRealms(record, say);
   return wrong;
+}
+
+/** Kin and houses: who can be whose child or spouse, and when a house is gone. */
+function checkHouses(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, persons, dynasties } = record;
+  const goneBy = (p: number, year: number): boolean =>
+    persons[p].died >= 0 && persons[p].died < year;
+  for (const p of persons) {
+    for (const x of p.parents)
+      if (goneBy(x, p.born)) say(`person ${p.id} is born after the death of ${x}`);
+    if (p.spouse >= 0 && persons[p.spouse].spouse !== p.id) say(`person ${p.id} is wed alone`);
+    if (p.spouse >= 0 && p.parents.some((x) => persons[p.spouse].parents.includes(x)))
+      say(`person ${p.id} is wed to a child of the same parent`);
+    if (p.death === 'of age' && p.died - p.born < 58)
+      say(`person ${p.id} died of age at ${p.died - p.born}`);
+  }
+  // A house has ended when nobody of it lives.
+  const ended = new Map<number, number>();
+  for (const e of events)
+    if (e.kind === 'dynasty-ends')
+      for (const x of e.effects)
+        if (x.what === 'ended') ended.set(Number(x.ref.slice('dynasty/'.length)), e.year);
+  for (const p of persons) {
+    const year = ended.get(p.dynasty);
+    if (year !== undefined && !(p.died >= 0 && p.died <= year))
+      say(`person ${p.id} outlives dynasty ${p.dynasty}, which ended in ${year}`);
+  }
+  for (const [d, year] of ended)
+    if (dynasties[d].died !== year) say(`dynasty ${d} ended in ${year} and died otherwise`);
+}
+
+/** Wars and treaties say what the maps say, and change something. */
+function checkRealms(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, wars, regions } = record;
+  const CHANGES = new Set([
+    'war-begins',
+    'war-ends',
+    'trade',
+    'alliance',
+    'alliance-ends',
+    'marriage',
+  ]);
+  /** Every realm that has held each region, and since when. */
+  const held = new Map<number, number>();
+  regions.owner.region.forEach((r, i) => {
+    const key = r * 32768 + regions.owner.value[i];
+    if (regions.owner.value[i] >= 0 && !held.has(key)) held.set(key, regions.owner.year[i]);
+  });
+  const names = (e: HistoryEvent, role: string, ref: EntityRef): boolean =>
+    e.who.some((w) => w.role === role && w.ref === ref);
+  for (const e of events) {
+    const at = `event ${e.id} (${e.kind}, ${e.year})`;
+    if (CHANGES.has(e.kind) && e.effects.length === 0) say(`${at} changes nothing`);
+    for (const c of e.because) {
+      if (!('event' in c)) continue;
+      const cause = events[c.event];
+      const near = /^(\{realm\/\d+\}), the neighbor of/.exec(c.how);
+      if (near && cause.kind !== 'realm-falls') say(`${at} cites a fall that was none`);
+      if (e.kind === 'empire-proclaimed' && c.how.startsWith('it had won')) {
+        const own = e.who.find((w) => w.role === 'realm')!.ref;
+        if (!names(cause, 'attacker', own) && !names(cause, 'victor', own))
+          say(`${at} cites the victory of another`);
+      }
+    }
+  }
+  for (const w of wars) {
+    const begin = events[w.events[0]];
+    if (begin.text.includes(' marched to take back ')) {
+      const since = held.get(w.goal * 32768 + w.attackers[0]);
+      if (since === undefined || since > w.start) say(`war ${w.id} takes back what was never held`);
+    }
+    const end = events[w.events[w.events.length - 1]];
+    if (w.end >= 0 && (end.kind !== 'war-ends' || end.year !== w.end))
+      say(`war ${w.id} has no last word`);
+  }
 }
 
 /** What is wrong with a name: no meaning, a letter outside ASCII, a gap where a word should be. */

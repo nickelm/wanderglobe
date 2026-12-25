@@ -77,6 +77,23 @@ describe('a history of seed 1983', () => {
     expect(there.length / peopled).toBeGreaterThan(0.95);
   });
 
+  it('tells wars by their own reasons, and calls sworn allies to both sides', () => {
+    const begin = record.events.filter((e) => e.kind === 'war-begins');
+    const end = record.events.filter((e) => e.kind === 'war-ends');
+    const hows = new Set(
+      end.flatMap((e) => e.because.map((c) => ('how' in c ? c.how : c.fact).replace(/\d+/g, '#'))),
+    );
+    expect(hows.size).toBeGreaterThan(4);
+    const lords = (x: number): number[] => record.realms[x].overlords.map((o) => o.realm);
+    const ally = record.wars.some((w) =>
+      w.attackers.slice(1).some((x) => !lords(x).includes(w.attackers[0])),
+    );
+    expect(ally).toBe(true);
+    expect(begin.some((e) => e.because.some((c) => 'how' in c && /had sworn/.test(c.how)))).toBe(
+      true,
+    );
+  });
+
   it('offers deeds nobody signed', () => {
     expect(record.deeds.length).toBeGreaterThan(200);
     for (const d of record.deeds) expect(record.events[d.event].kind).toBe('deed');

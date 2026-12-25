@@ -5,7 +5,7 @@
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
 import { clamp, ramp } from '../maths';
-import type { Aspect, PeopleKind, Traits } from '../record/types';
+import type { Aspect, Cause, PeopleKind, Traits } from '../record/types';
 import type { BiomeName, RockName } from '../snapshot/tables';
 import type { Land } from './land';
 import type { LiveCulture, Sim } from './state';
@@ -49,6 +49,57 @@ const BENDS: Record<Aspect, Partial<Traits>> = {
   sand: { trade: 0.12, zeal: 0.08 },
 };
 
+/** How far each shard has bent each culture since its birth, by axis: shard → axis → by. */
+const bends = new WeakMap<LiveCulture, Map<number, Partial<Traits>>>();
+
+/** How unlike two peoples are: the mean difference of their traits, 0..2. */
+export function apart(a: Traits, b: Traits): number {
+  let sum = 0;
+  for (const k of AXES) sum += Math.abs(a[k] - b[k]);
+  return sum / AXES.length;
+}
+
+export interface Bent {
+  axis: keyof Traits;
+  /** How far the axis lies from where it was at the culture's birth, 0..2. */
+  by: number;
+  /** What it has made them, in a word: "fervent". */
+  word: string;
+  shard: number;
+}
+
+/** What long years by a shard have made of a culture, null where none has changed it much. */
+export function bentBy(sim: Sim, culture: number): Bent | null {
+  const { rec } = sim.cultures[culture];
+  const from = bends.get(sim.cultures[culture]);
+  if (!from) return null;
+  let best: Bent | null = null;
+  for (const axis of AXES) {
+    const moved = rec.traits[axis] - rec.traitsAtBirth[axis];
+    const by = Math.abs(moved);
+    if (by <= 0.3 || (best && by <= best.by)) continue;
+    let shard = -1;
+    let most = by / 3;
+    for (const [id, on] of from) {
+      const push = (on[axis] ?? 0) * Math.sign(moved);
+      if (push > most) [shard, most] = [id, push];
+    }
+    const [, high, low] = CHARACTERS.find((c) => c[0] === axis)!;
+    const word = moved < 0 ? low : axis === 'trade' ? 'keen on gain' : high;
+    if (shard >= 0) best = { axis, by, word, shard };
+  }
+  return best;
+}
+
+/** The same as a cause: the shard's last stirring, or its fall, and what it did to them. */
+export function bentCause(sim: Sim, culture: number, bent: Bent, so = ''): Cause {
+  const { rec, fall } = sim.shards[bent.shard];
+  return {
+    event: rec.events[rec.events.length - 1] ?? fall,
+    how: `long years by {shard/${bent.shard}} had made the {culture/${culture}} ${bent.word}${so}`,
+  };
+}
+
 /** Drifts the living cultures by a quarter of a century. */
 export function driftCultures(sim: Sim): void {
   const n = sim.cultures.length;
@@ -61,13 +112,21 @@ export function driftCultures(sim: Sim): void {
     if (sim.corrupter[i] >= 0) near[sim.corrupter[i]][c] += sim.corruption[i];
   }
   const r = sim.rng('drift');
-  for (const { rec } of sim.cultures) {
+  for (const live of sim.cultures) {
+    const { rec } = live;
     if (rec.died >= 0 || count[rec.id] === 0) continue;
+    let from = bends.get(live);
+    if (!from) bends.set(live, (from = new Map()));
     for (const k of AXES) rec.traits[k] += r.range(-0.015, 0.015);
     for (const shard of sim.shards) {
       const dose = near[shard.rec.id][rec.id] / count[rec.id];
-      for (const [k, by] of Object.entries(BENDS[shard.rec.aspect]) as [keyof Traits, number][])
+      if (dose <= 0) continue;
+      const on = from.get(shard.rec.id) ?? {};
+      from.set(shard.rec.id, on);
+      for (const [k, by] of Object.entries(BENDS[shard.rec.aspect]) as [keyof Traits, number][]) {
         rec.traits[k] += by * dose * 0.25;
+        on[k] = (on[k] ?? 0) + by * dose * 0.25;
+      }
     }
     for (const k of AXES) rec.traits[k] = clamp(rec.traits[k], -1, 1);
   }
@@ -89,19 +148,21 @@ export function valuesOf(t: Traits): string[] {
     .map((x) => x.words);
 }
 
+const CHARACTERS: [axis: keyof Traits, high: string, low: string][] = [
+  ['zeal', 'fervent', 'easygoing'],
+  ['insularity', 'closed', 'hospitable'],
+  ['martial', 'warlike', 'peaceable'],
+  ['trade', 'trading', 'thrifty'],
+  ['piety', 'pious', 'irreverent'],
+  ['openness', 'curious', 'tradition-bound'],
+];
+
 /** A culture in one word, for sentences: "warlike", "pious". */
 export function characterOf(t: Traits): string {
-  const words: [keyof Traits, string, string][] = [
-    ['zeal', 'fervent', 'easygoing'],
-    ['insularity', 'closed', 'hospitable'],
-    ['martial', 'warlike', 'peaceable'],
-    ['trade', 'trading', 'thrifty'],
-    ['piety', 'pious', 'irreverent'],
-    ['openness', 'curious', 'tradition-bound'],
-  ];
-  return words
-    .map(([k, high, low]) => ({ word: t[k] > 0 ? high : low, by: Math.abs(t[k]) }))
-    .sort((a, b) => b.by - a.by || (a.word < b.word ? -1 : 1))[0].word;
+  return CHARACTERS.map(([k, high, low]) => ({
+    word: t[k] > 0 ? high : low,
+    by: Math.abs(t[k]),
+  })).sort((a, b) => b.by - a.by || (a.word < b.word ? -1 : 1))[0].word;
 }
 
 const STONE_WORDS: Partial<Record<RockName, string>> = {
