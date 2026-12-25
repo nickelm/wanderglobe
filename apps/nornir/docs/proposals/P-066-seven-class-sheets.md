@@ -77,6 +77,8 @@ Two lines differ in where these stand, and that is what gives a weapon its chara
 | Bågskytt    | Hunter       | 2      | Leather | Bow; spear                             | Distance, the wolf, evasion | The shot from hiding                   |
 | Lönnmördare | Shadowblade  | 2.8    | Leather | Two weapons; a two-handed one to open  | Evasion, hiding             | The opening blow, and poison           |
 
+**How hard each strikes** is a table of its own in the original, which this proposal first left out ([damage][dt], D-1215): huskarl 23, bärsärk 22, bågskytt 22 with the bow and 19 with sword, axe and spear, lönnmördare 18, a mage 14 with the staff. Two with the same weapon, attributes and training strike as these numbers are to each other. A people adds its attributes and nothing else (D-1216).
+
 Attributes and health stay as in P-003, with one correction: the Shadowblade's health value is 19 and not 18 ([table][hp]).
 
 **Who does what in a group** (●: does it best; ○: can)
@@ -300,6 +302,7 @@ Niklas, 2026-12-25: "This is a good design.", then "I agree with your recommenda
 [sm]: https://www.darkageofcamelot.com/class-library-spiritmaster/
 [hu]: https://www.darkageofcamelot.com/class-library-hunter/
 [road]: https://varnarok.games/dark-age-of-camelot/guides/the-road-to-level-50-a-beginners-survival-guide-to-dark-age-of-camelot
+[dt]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
 [hp]: https://varnarok.games/dark-age-of-camelot/resources/class-hit-point-table
 [ar]: https://varnarok.games/dark-age-of-camelot/class-profiles/armsman
 [gd]: https://camelot.allakhazam.com/db/skills.html?cskill=38

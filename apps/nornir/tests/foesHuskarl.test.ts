@@ -106,12 +106,16 @@ describe('huskarl: how hard it is', () => {
     );
 
   it.each(PEOPLES.flatMap((p) => (['atOnce', 'swing'] as const).map((m) => [p, m] as const)))(
-    'costs one who stands and strikes about what its people’s bärsärk does: %s, %s',
+    'is a fight one who stands and strikes can win, and no worse than a troll that rages: %s, %s',
     (people, styles) => {
       const own = fights('huskarl', people, styles);
       expect(own.every((r) => r.fled === 0)).toBe(true);
+      // Its damage is by the classes' table and tuned to nothing (D-1215).
+      const other = fights('barsark', people, styles);
       const left = (rs: typeof own) => mean(rs.map((r) => r.health));
-      expect(Math.abs(left(own) - left(fights('barsark', people, styles)))).toBeLessThan(25);
+      const won = (rs: typeof own) => mean(rs.map((r) => +r.won));
+      expect(left(own) - left(other)).toBeGreaterThan(-45);
+      expect(won(own)).toBeGreaterThanOrEqual(won(other));
     },
     30_000,
   );

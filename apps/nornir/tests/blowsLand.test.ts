@@ -52,30 +52,30 @@ function runsFromBlows(a: FoesArena, id: (id: string) => boolean) {
  */
 const FARTHEST: Record<string, number> = {
   'rovare human': 3.75,
-  'rovare dvarg': 5,
-  'rovare alv': 3.4,
-  'rovare vatte': 3.8,
-  'rovare troll': 5.65,
-  'barsark human': 3.85,
-  'barsark dvarg': 5.2,
-  'barsark alv': 3.7,
-  'barsark vatte': 3.8,
-  'barsark troll': 6.7,
-  'ulvhedin human': 4,
-  'ulvhedin dvarg': 5.4,
-  'ulvhedin alv': 3.7,
-  'ulvhedin vatte': 3.8,
-  'ulvhedin troll': 6.95,
-  'galtbarsark human': 3.85,
-  'galtbarsark dvarg': 6.7,
-  'galtbarsark alv': 3.7,
-  'galtbarsark vatte': 3.8,
-  'galtbarsark troll': 6.7,
-  'huskarl human': 3.85,
-  'huskarl dvarg': 5.2,
-  'huskarl alv': 3.7,
-  'huskarl vatte': 3.8,
-  'huskarl troll': 5.65,
+  'rovare dvarg': 3.97,
+  'rovare alv': 3.76,
+  'rovare vatte': 3.6,
+  'rovare troll': 4.56,
+  'barsark human': 3.86,
+  'barsark dvarg': 4.59,
+  'barsark alv': 3.85,
+  'barsark vatte': 3.56,
+  'barsark troll': 5.97,
+  'ulvhedin human': 4.01,
+  'ulvhedin dvarg': 4.63,
+  'ulvhedin alv': 3.96,
+  'ulvhedin vatte': 3.56,
+  'ulvhedin troll': 6.84,
+  'galtbarsark human': 3.82,
+  'galtbarsark dvarg': 4.75,
+  'galtbarsark alv': 3.77,
+  'galtbarsark vatte': 3.56,
+  'galtbarsark troll': 5.95,
+  'huskarl human': 3.75,
+  'huskarl dvarg': 3.97,
+  'huskarl alv': 3.76,
+  'huskarl vatte': 3.6,
+  'huskarl troll': 4.56,
   draug: 8.85,
 };
 
@@ -185,8 +185,7 @@ describe('one who is out of reach before a swing is due', () => {
     a.runUntil(15, () => hits() > before);
     expect(hits()).toBe(before + 1);
     const begun = of();
-    // Calm, it is slower than a player who is off before its next swing is due. One who runs as the
-    // last blow lands is not off yet from an alv, who is slower by 0.4 m/s only.
+    // Calm, it is slower than a player who is off before its next swing is due.
     const p = a.at();
     a.place(p.x, p.y - 4, 180);
     a.run(6, () => a.runToward(180));

@@ -59,6 +59,14 @@ export const RULES = {
 export const SPREAD =
   (RULES.spread.most - RULES.spread.least) / (RULES.spread.most + RULES.spread.least);
 
+/**
+ * How hard a class strikes with its own weapons, all else equal: the original's damage table
+ * (Warrior 23, Berserker 22, Hunter's bow 22, Shadowblade 18; D-1215). Of two fighters with the same
+ * weapon and attributes, their blows are as these to each other. Runristare, besvärjare and helare
+ * live by spells and get theirs with their sheets (P-066).
+ */
+export const CLASS_DAMAGE = { tank: 23, lightTank: 22, archer: 22, assassin: 18 } as const;
+
 /** What the rules know of a type of weapon. */
 export interface WeaponRule {
   /** Its swing (s) in the hands of one with a quickness of 50 and without haste. */

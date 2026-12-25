@@ -254,14 +254,15 @@ describe('the bärsärk, beside it', () => {
 
 /**
  * The fights above; new with WP-2.172, which changed every swing in them, and with D-1066, by which a
- * blow lands and is begun from as far as the player's.
+ * blow lands and is begun from as far as the player's. The other peoples' again with D-1214, by which they
+ * all move as a människa does, whose own fight is as it was.
  */
 const DIGESTS = {
   human: '3567c4b590cc',
-  dvarg: 'ba3350ffbd70',
-  alv: '06a767968220',
-  vatte: '5b7ca7b93bc5',
-  troll: 'f33aeed805f0',
+  dvarg: 'c6c8a7355998',
+  alv: 'edc037bc6646',
+  vatte: '60f6d8810f89',
+  troll: 'b4d70208aa81',
 };
 
 describe('the ulvhednar’s spots', () => {

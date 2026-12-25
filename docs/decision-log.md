@@ -6196,7 +6196,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
 
-### D-918 · 2026-12-23 · holds · A troll moves at 0.8 of a man's speed; the small peoples keep his
+### D-918 · 2026-12-23 · superseded · A troll moves at 0.8 of a man's speed; the small peoples keep his
+
+_Superseded by D-1214, 2026-12-25: every people moves as fast as a människa._ Its size of step, capsule and camera stand.
 
 **Question** (WP-2.148). The brief asks for a slow troll. It walks at 2.0 and runs at 7.2 m/s, starts and stops more slowly, jumps lower and steps higher, with a capsule and a camera of its size. The hill people keep 2.5 and 9 m/s, and the river people 0.95 of them, so that a small people is no handicap. A body of a man's size keeps WP-2.122's numbers exactly. **Recommendation.** Keep, and judge it in play.
 
@@ -7420,14 +7422,34 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 - **It turns** at 35% of its health, 0.7 s after it bellows, and fights on meanwhile: no blow of its own is delayed. It stands unwarded in that time, unlike a bärsärk that roars.
 - **The health** comes at once: a fifth of its full health on top of what it has left. After 30 s it keeps what it has, up to its own full health. The pages we read say how much health the original's stag gives and not what becomes of it afterward.
 - **It never flees**, wears mail (a troll hides, for no mail fits it), and has a shield with a sword, an axe or a mace (55%), or a greatsword, a greataxe or a maul. A shield does nothing until part B of P-066 brings the block.
-- **It is about as hard as the bärsärk of its people**, with as much health and 0.8 times the damage a second; a troll has 1.1 times the health and as much damage. Eighty fights of each over eight seeds; seconds, health left of 200, and the share won where it is not all:
+- **How hard it is** follows from D-1215 and no number of its own: its people's bärsärk's health, and 23/22 of its damage a second. Eighty fights of each over eight seeds; seconds, health left of 200, and the share won where it is not all:
 
 | One foe  | Styles at once: bärsärk | huskarl               | With the swing: bärsärk | huskarl               |
 | -------- | ----------------------- | --------------------- | ----------------------- | --------------------- |
-| människa | 9.2 s, 115 left         | 12.3 s, 132 left      | 9.4 s, 149 left         | 12.8 s, 129 left      |
-| dvärg    | 13.5 s, 85 left         | 19.8 s, 94 left       | 13.5 s, 95 left         | 20.1 s, 95 left       |
-| alv      | 6.5 s, 142 left         | 9.2 s, 159 left       | 7.5 s, 170 left         | 9.8 s, 156 left       |
-| vätte    | 4.0 s, 191 left         | 4.0 s, 191 left       | 4.6 s, 194 left         | 4.6 s, 194 left       |
-| troll    | 13.7 s, 30 left (63%)   | 23.5 s, 26 left (82%) | 14.2 s, 17 left (42%)   | 23.3 s, 23 left (74%) |
+| människa | 9.2 s, 115 left         | 12.3 s, 111 left      | 9.4 s, 149 left         | 12.8 s, 108 left      |
+| dvärg    | 13.3 s, 85 left         | 19.5 s, 89 left       | 13.3 s, 95 left         | 19.9 s, 92 left       |
+| alv      | 6.6 s, 142 left         | 9.3 s, 147 left       | 7.6 s, 170 left         | 10.0 s, 144 left      |
+| vätte    | 4.0 s, 191 left         | 3.9 s, 188 left       | 4.5 s, 194 left         | 4.5 s, 193 left       |
+| troll    | 13.5 s, 30 left (63%)   | 20.6 s, 40 left (88%) | 14.0 s, 17 left (42%)   | 20.7 s, 36 left (81%) |
 
 **Recommendation:** as built, and measured again once part B gives its shield a use.
+
+### D-1214 · 2026-12-25 · holds · Every people moves alike
+
+**Decision** (Niklas, 2026-12-25): "Movement speed should be the same, honestly; I can't stand running slow." Every people walks at 2.5, runs at 9 and swims at 4 m/s, and starts, stops and jumps alike; D-918's 0.8 for the troll and 0.95 for the vätte are gone. A troll's step stays higher, for its legs are longer. The foes of every people chase at a människa's 7.5 m/s and get going like it (they had 6 to 8.6). **What follows.** A blow begun lands less far off from one who runs, a troll's at 4.3 m between the bodies where it was up to 5.7; a troll no longer falls behind one who backs away from it. It still turns slowly, at 2 rad/s, which D-1066 leaves open.
+
+### D-1215 · 2026-12-25 · holds · A class strikes by the original's damage table
+
+**Decision** (Niklas, 2026-12-25): "warriors/huskarls ... are on a specific dmg table according to DAoC; more dmg than the others." P-066 had left the table out. A class has a factor for its weapons, and all else equal the blows of two classes are as their factors ([class damage potential](https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential)): huskarl 23, which no other class of Midgard has; bärsärk 22; bågskytt 22 with the bow and 19 with sword, axe and spear; lönnmördare 18 with sword and axe; a mage 14 with a staff and 5 with any other weapon; the skald, should there be one, 19. `CLASS_DAMAGE` has the four who fight with weapons; a foe huskarl goes by it since WP-2.171, and every fighter from part A of P-066 on, when it has a class. The health factor (P-003) is another table; huskarl and bärsärk share 22 there.
+
+### D-1216 · 2026-12-25 · holds · A people is its attributes, and nothing more
+
+**Decision** (Niklas, 2026-12-25): "there is nothing magic about a troll or vatte; they just have more or less strength, so their base damage is different." What a people adds to a fight comes from its attributes alone (`PEOPLE_ATTRIBUTES`): strength for the blow, constitution for health, quickness for the swing, dexterity for defense. **Today** that holds for the player. The foes' rows still give each people health and damage by hand: a vätte that robs has 40 health and a troll 280, where constitution would set them at 50 to 70. **When.** Part A of P-066 gives every fighter a class, a level and attributes, and the rows then follow from these: a band of vättar is weak by its level and not by its people. Until then the rows of the signed-off kinds stay; the huskarl's own exception for the troll is gone.
+
+### D-1217 · 2026-12-25 · open · A class of music: the skald
+
+**Question** (Niklas, 2026-12-25): "do we need a music class, like a bard or skald or minstrel?" The original has one a realm: the Bard, a healer with instruments who also quiets crowds; the Minstrel, half a rogue, who charms a beast; and the Skald, a fighter in chain whose songs quicken the group's run, heal between fights and add damage, and whose shouts wound and snare ([Skald](https://www.darkageofcamelot.com/class-library-skald/)). D-1152 put a skald after the seven. **Recommendation:** yes, the skald, as the eighth class. It is Midgard's (D-1200); it gives charisma a use, which no class of the seven has; and its song of travel helps a whole group, while the runristare's is one of many runes. Kämpe is its base, health 19 and damage 19, chain, a weapon with parry, one song at a time. It heals little and holds no foe, so it takes no other class's one thing. Its sheet is written with P-066's phase-5 parts, after the seven; parts A to D need nothing for it but that a class can sing while it fights.
+
+### D-1218 · 2026-12-25 · open · Huskarl or hirdman
+
+**Question** (Niklas, 2026-12-25): "warriors/huskarls (could also be hirdman)". Both are a lord's sworn men: the _huskarl_ one of his house, the _hirdman_ one of his _hird_, his retinue. **Recommendation:** huskarl stays the class. Hirdman goes to people in the world: the guards of a town's or a keep's lord, whatever their class.

@@ -224,7 +224,9 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **P-066, the seven classes designed as one set** (2026-12-25): decided as recommended, D-1200 to D-1211, with the names runristare, besvärjare and helare (D-1212). `design.md`, Section 12, still has the old three names. The frame: one model a class, Midgard's (D-1200); every level doubled (D-1201); a base class as a shared library of lines (D-1202); lines by weapon (D-1203); a fixed pattern of sixteen styles a line (D-1204). In it: the stag with the huskarl and with health (D-1205, D-1206, in place of D-1132 and D-1133), charge for every bärsärk (D-1207), the priest's _frid_ (D-1208), the summoner's draining (D-1209), the archer's wolf (D-1210), and the order, parts A to D first (D-1211).
 - [x] **D-1068** a style's vigor grows with the swing: decided 2026-12-25 on Niklas's word that a slow and a fast weapon do the same damage at different speeds; that the cost goes in proportion is our reading of it. With the swing _Strike_ costs 10 points for each second of it after haste, 35 for a människa's sword; at once it stays at 35. To look up still: whether a source has the original's own cost.
 - [ ] **D-1134** the stag has a body and a texture set of its own, as the wolf and the boar. Recommended: kept.
-- [ ] **D-1213** the huskarl that is met turns at 35% of its health, never flees, and is about as hard as its people's bärsärk; what is left of the stag's health stays, up to its own full. Recommended: as built.
+- [ ] **D-1213** the huskarl that is met turns at 35% of its health, never flees; what is left of the stag's health stays, up to its own full. Recommended: as built.
+- [ ] **D-1217** a class of music. Recommended: the skald, as the eighth class, after the seven.
+- [ ] **D-1218** huskarl or hirdman. Recommended: huskarl is the class; hirdman a lord's guard, of any class.
 - [x] **D-1069** how much _Strike_ adds with the swing: 13 points for each second of it (Niklas, 2026-12-25), so that fights last about as long as at once.
 - [x] **D-1071** the galtbärsärk bears the boar: decided 2026-12-25 as built, its name with it; it is met singly or beside others. Its numbers follow D-1067: if the swing stays, 260 health and 4.5 a second for the människa, 205 and 4.6 for the alv.
 - [x] **D-1131** the arriving charge does not stun, and there is one charge each time the shape is taken (D-1070): decided 2026-12-25.
@@ -330,7 +332,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - D-967 to D-971, WP-2.158 to WP-2.160: `claude/vigilant-bohr-26kl2c`, spares for the epic terrain's packages (P-052), 2026-12-23.
-- D-1214 to D-1219: `claude/dazzling-bohr-upjos0`, spares for the classes (P-066), 2026-12-25.
+- D-1219: `claude/dazzling-bohr-upjos0`, spares for the classes (P-066), 2026-12-25.
 - D-1057 to D-1064: `claude/vigilant-bohr-26kl2c`, spares for the paths up the slopes (WP-2.124), 2026-12-24.
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
 

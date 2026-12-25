@@ -263,30 +263,30 @@ describe('foe numbers: one table', () => {
     ];
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
       rovare: [110, 6.8, 0.5, 1.4, 120, 7.5],
-      'rovare.dvarg': [180, 7.5, 0.7, 1.3, 120, 6],
-      'rovare.alv': [95, 7.1, 0.4, 1.8, 120, 8.6],
-      'rovare.vatte': [40, 3.3, 0.45, 1, 120, 7.1],
-      'rovare.troll': [280, 8.3, 0.8, 2.2, 120, 6],
+      'rovare.dvarg': [180, 7.5, 0.7, 1.3, 120, 7.5],
+      'rovare.alv': [95, 7.1, 0.4, 1.8, 120, 7.5],
+      'rovare.vatte': [40, 3.3, 0.45, 1, 120, 7.5],
+      'rovare.troll': [280, 8.3, 0.8, 2.2, 120, 7.5],
       barsark: [235, 6.4, 0.5, 1.4, 120, 7.5],
-      'barsark.dvarg': [350, 6.6, 0.7, 1.3, 120, 6],
-      'barsark.alv': [185, 5.1, 0.4, 1.8, 120, 8.6],
-      'barsark.vatte': [80, 2.4, 0.45, 1, 120, 7.1],
-      'barsark.troll': [380, 8.2, 0.8, 2.2, 120, 6],
+      'barsark.dvarg': [350, 6.6, 0.7, 1.3, 120, 7.5],
+      'barsark.alv': [185, 5.1, 0.4, 1.8, 120, 7.5],
+      'barsark.vatte': [80, 2.4, 0.45, 1, 120, 7.5],
+      'barsark.troll': [380, 8.2, 0.8, 2.2, 120, 7.5],
       ulvhedin: [245, 6.7, 0.5, 1.4, 120, 7.5],
-      'ulvhedin.dvarg': [370, 6.9, 0.7, 1.3, 120, 6],
-      'ulvhedin.alv': [195, 5.4, 0.4, 1.8, 120, 8.6],
-      'ulvhedin.vatte': [85, 2.5, 0.45, 1, 120, 7.1],
-      'ulvhedin.troll': [400, 8.6, 0.8, 2.2, 120, 6],
+      'ulvhedin.dvarg': [370, 6.9, 0.7, 1.3, 120, 7.5],
+      'ulvhedin.alv': [195, 5.4, 0.4, 1.8, 120, 7.5],
+      'ulvhedin.vatte': [85, 2.5, 0.45, 1, 120, 7.5],
+      'ulvhedin.troll': [400, 8.6, 0.8, 2.2, 120, 7.5],
       galtbarsark: [315, 6.7, 0.5, 1.4, 120, 7.5],
-      'galtbarsark.dvarg': [475, 6.9, 0.7, 1.3, 120, 6],
-      'galtbarsark.alv': [250, 5.4, 0.4, 1.8, 120, 8.6],
-      'galtbarsark.vatte': [110, 2.5, 0.45, 1, 120, 7.1],
-      'galtbarsark.troll': [515, 8.6, 0.8, 2.2, 120, 6],
-      huskarl: [235, 5.1, 0.5, 1.4, 120, 7.5],
-      'huskarl.dvarg': [350, 5.3, 0.7, 1.3, 120, 6],
-      'huskarl.alv': [185, 4.1, 0.4, 1.8, 120, 8.6],
-      'huskarl.vatte': [80, 1.9, 0.45, 1, 120, 7.1],
-      'huskarl.troll': [420, 8.2, 0.8, 2.2, 120, 6],
+      'galtbarsark.dvarg': [475, 6.9, 0.7, 1.3, 120, 7.5],
+      'galtbarsark.alv': [250, 5.4, 0.4, 1.8, 120, 7.5],
+      'galtbarsark.vatte': [110, 2.5, 0.45, 1, 120, 7.5],
+      'galtbarsark.troll': [515, 8.6, 0.8, 2.2, 120, 7.5],
+      huskarl: [235, 6.7, 0.5, 1.4, 120, 7.5],
+      'huskarl.dvarg': [350, 6.9, 0.7, 1.3, 120, 7.5],
+      'huskarl.alv': [185, 5.3, 0.4, 1.8, 120, 7.5],
+      'huskarl.vatte': [80, 2.5, 0.45, 1, 120, 7.5],
+      'huskarl.troll': [380, 8.6, 0.8, 2.2, 120, 7.5],
       draug: [260, 7.5, 1, 2, 150, 3.2],
       bjara: [18, 3, 5, 1.5, 0.4, 0.2, 120, 7.5],
     });
@@ -351,15 +351,14 @@ describe('foe numbers: one table', () => {
       const row: FoeNumbers = FOES.variants[`barsark${p}`];
       const { health: bear, blow: heavy, flee: _flees, gear: _pair, ...rest } = row;
       const dps = (b: FoeNumbers['blow']) => ('perSecond' in b ? b.perSecond : NaN);
-      const [more, harder] = p === '.troll' ? [1.1, 1] : [1, 0.8];
-      expect(Math.abs(dps(blow) - harder * dps(heavy)), p).toBeLessThanOrEqual(0.05 + 1e-9);
+      expect(Math.abs(dps(blow) - (23 / 22) * dps(heavy)), p).toBeLessThanOrEqual(0.05 + 1e-9);
       expect(stag, p).toEqual(rest);
       expect([flee.below, gear?.offHand, gear?.weight], p).toEqual([
         0,
         'shield',
         p === '.troll' ? 'leather' : 'mail',
       ]);
-      expect(Math.abs(health - more * bear), p).toBeLessThanOrEqual(2.5);
+      expect(Math.abs(health - bear), p).toBeLessThanOrEqual(2.5);
     }
     expect(rows.filter(([, n]) => n.atOnce).every(([id]) => id.startsWith('galtbarsark'))).toBe(
       true,
@@ -440,13 +439,11 @@ describe('foe numbers: one table', () => {
       expect(n.gone, id).toBeGreaterThan(0);
     }
     expect(FOES.rage.speed).toBeLessThanOrEqual(FOES.burst);
-    // A troll that robs moves at a människa's speeds by the troll's gait.
-    const gait = peopleById('troll')!.gait.speed;
-    const r = FOES.variants.rovare.speed;
-    const t = FOES.variants['rovare.troll'].speed;
-    expect(t.chase).toBeCloseTo(r.chase * gait, 6);
-    expect(t.walk).toBeCloseTo(r.walk * gait, 6);
-    expect(t.flee).toBeCloseTo(r.flee * gait, 6);
+    // Every people moves alike (D-1214).
+    const r = FOES.variants.rovare;
+    for (const [id, n] of rows)
+      if (id !== 'draug' && id !== 'bjara')
+        expect([n.speed, n.accel], id).toEqual([r.speed, r.accel]);
   });
 
   it('registers no overlay for the rövare: it is the base machine as it is', () => {
