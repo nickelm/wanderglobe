@@ -321,6 +321,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - D-967 to D-971, WP-2.158 to WP-2.160: `claude/vigilant-bohr-26kl2c`, spares for the epic terrain's packages (P-052), 2026-12-23.
 - D-1070 to D-1072: `claude/dazzling-bohr-upjos0`, spares for the styles with the swing (P-057, WP-2.173), 2026-12-24.
+- D-1131 to D-1134: `claude/dazzling-bohr-upjos0`, the boar and its charge (P-056, WP-2.170), 2026-12-25.
 - D-1056: `claude/vigilant-bohr-26kl2c`, a spare for the world track, 2026-12-24.
 - D-1057 to D-1064: `claude/vigilant-bohr-26kl2c`, spares for the paths up the slopes (WP-2.124), 2026-12-24.
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
