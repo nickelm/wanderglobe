@@ -11,7 +11,7 @@
  * bearer (`inShape`, `capsuleInShape`, `eyesInShape`), and the proportions between them stay the
  * beast's. What it holds stays as large as it was in the bearer's own hands.
  *
- * The bear, the wolf and the boar are here (D-1028); a stag is to come.
+ * The bear, the wolf, the boar and the stag are here (D-1028).
  */
 import { bodyCapsule, defaultAppearance } from './appearance';
 import type { Appearance } from './appearance';
@@ -313,6 +313,83 @@ export const SHAPES: readonly Shape[] = [
       },
     ],
     eyes: '#c0561d',
+    shows: HANDS,
+  },
+  {
+    id: 'stag',
+    name: 'hjorthamn',
+    beast: 'hjort',
+    frame: 'masculine',
+    made: 2.3,
+    eyeHeight: 2.02,
+    // Tall and slight: a long neck and long shins, two thirds of the bear across.
+    proportions: {
+      pelvis: bone(1.02, 1.75),
+      spine: bone(1.26, 1.3),
+      neck: bone(2.3, 1.6),
+      head: bone(1.35, 1.35),
+      clavicle: bone(1.36, 1.4),
+      upperArm: bone(1.22, 1.3),
+      lowerArm: bone(1.27, 1.3),
+      hand: bone(1.5, 1.5),
+      thigh: bone(1.05, 1.35),
+      calf: bone(1.16, 1.3),
+      foot: bone(1.3, 1.3),
+    },
+    // Upright, its neck a little forward out of the shoulders and its head level on it.
+    posture: {
+      spine: [0.05, 0, 0],
+      neck: [0.2, 0, 0],
+      head: [-0.18, 0, 0],
+      upperArm: [-0.06, 0, 0],
+    },
+    // It bells: its neck goes out to the front and its muzzle up, and the antlers stay off its back.
+    cry: { neck: [0.12, 0, 0], head: [-0.2, 0, 0], upperArm: [0, 0, -0.12] },
+    capsule: { radius: 0.42, height: 2.3 },
+    held: { size: 1.05, hand: 1.55, trunk: 1.4 },
+    clips: { twoHanded: 'troll', staff: 'troll', bow: 'troll' },
+    parts: [
+      { id: 'stag.body', name: 'Body', dye: 'fur' },
+      { id: 'stag.head', name: 'Head', dye: 'fur' },
+      { id: 'stag.coat', name: 'Coat', dye: 'fur' },
+      { id: 'stag.ruff', name: 'Ruff', dye: 'fur' },
+      { id: 'stag.eyes', name: 'Eyes', dye: 'eyes' },
+    ],
+    furs: [
+      {
+        id: 'red',
+        name: 'Red-brown',
+        coat: '#80492a',
+        pale: '#cfac7e',
+        bare: '#1f1a19',
+        horn: '#5b4633',
+      },
+      {
+        id: 'brown',
+        name: 'Dark brown',
+        coat: '#4b3527',
+        pale: '#b0946f',
+        bare: '#181516',
+        horn: '#4d3e30',
+      },
+      {
+        id: 'gray',
+        name: 'Gray',
+        coat: '#77706a',
+        pale: '#c4b9a7',
+        bare: '#1f1d1e',
+        horn: '#544a40',
+      },
+      {
+        id: 'pale',
+        name: 'Pale',
+        coat: '#c0a988',
+        pale: '#ece0c8',
+        bare: '#2b2422',
+        horn: '#6d5b46',
+      },
+    ],
+    eyes: '#4a2a14',
     shows: HANDS,
   },
 ];
