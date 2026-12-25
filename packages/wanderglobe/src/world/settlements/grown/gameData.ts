@@ -20,6 +20,8 @@ const WALK = {
   /** The grid a way from a door is sought on, and half a body's width (m). */
   cell: 0.5,
   body: 0.32,
+  /** The half-width that is tried last, for a door only a gap between two houses leads to. */
+  slim: 0.22,
   /** Most a foot climbs between two cells (m). */
   climb: 0.42,
   /** What crossing a fence costs, in meters walked: a gate has to be made. */
@@ -241,7 +243,8 @@ const BLOCKS = Taken.House | Taken.Terrace | Taken.Wall | Taken.Prop;
 
 /**
  * The way from a door to the nearest street over open ground, as points from the door outward, or
- * null. Fences may be crossed at a price; those crossed, and the gates used, are given in `gates`.
+ * null: for a body `body` (m) wide to either side that keeps `gap` clear. Fences may be crossed
+ * at a price; those crossed, and the gates used, are given in `gates`.
  */
 function wayFrom(
   o: GameDataInput,
@@ -249,6 +252,7 @@ function wayFrom(
   goal: readonly [number, number, number, number],
   out: number,
   gap: number,
+  body: number,
   grid: Grid,
 ): { points: number[]; gates: number[] } | null {
   const h = WALK.cell;
@@ -329,7 +333,7 @@ function wayFrom(
       const q = k + di + dj * N;
       if (done[q] === turn) continue;
       const [u, v] = at(q);
-      const f = footprint(u, v, angle, WALK.body, WALK.body);
+      const f = footprint(u, v, angle, body, body);
       if (!o.room.dry(u, v) || o.room.meets(f, gap, BLOCKS)) continue;
       const up = o.ground(u, v);
       const long = h * (di && dj ? Math.SQRT2 : 1);
@@ -414,9 +418,13 @@ export function gameData(o: GameDataInput): GameData {
       if (d.main) frontDoor[k] = door;
       // A broad ramp or a trough before a barn may leave no room close by, a passage none to spare.
       let way: ReturnType<typeof wayFrom> = null;
-      for (const gap of [0.12, 0])
+      for (const [gap, body] of [
+        [0.12, WALK.body],
+        [0, WALK.body],
+        [0, WALK.slim],
+      ] as const)
         for (const out of [0.75, 1.5, 2.25])
-          way ??= wayFrom(o, { x, y, ox, oy }, f, out, gap, grid);
+          way ??= wayFrom(o, { x, y, ox, oy }, f, out, gap, body, grid);
       if (!way) {
         // Nothing leads there: its step stands alone, and no path is promised.
         net.node(x + ox * 0.75, y + oy * 0.75);
