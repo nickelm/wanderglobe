@@ -7165,7 +7165,7 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 The share is the player's. **Two at once are harder:** of two människor the player wins 10% (5% with the swing), against two bärsärkar 57% (85%) and two ulvhednar 36% (57%), since both rage from the first blow. **Recommended:** meet them one at a time, or beside others.
 
-**The row and the swing.** No one row makes the two alike under both rules. If the swing stays, 260 health and 4.5 a second for the människa and 205 and 4.6 for the alv would (144 and 172 left with the swing, against the bärsärk's 149 and 170), but with styles at once they would leave 149 and 172, against 115 and 142: too easy. **Recommended:** leave the row until D-1067 is decided, and take those four numbers if the swing stays.
+**The row and the swing.** None of the rows tried (1.1, 1.2 and 1.35 times the health, 0.7 to 1.05 times the damage) makes the two alike under both rules. If the swing stays, 260 health and 4.5 a second for the människa and 205 and 4.6 for the alv would (144 and 172 left with the swing, against the bärsärk's 149 and 170), but with styles at once they would leave 149 and 172, against 115 and 142: too easy. **Recommended:** leave the row until D-1067 is decided, and take those four numbers if the swing stays.
 
 **Who escapes.** One who runs at 9 m/s as soon as it is seen, 8 m off, is caught by every people. The roar gives a runner about 13 m, so from 10 m a människa and a troll still catch it and a dvärg and a vätte do not; an alv, whose chase is the fastest, catches it from 16 m too. Where it would not get there before the leash takes it home it does not set out.
 
