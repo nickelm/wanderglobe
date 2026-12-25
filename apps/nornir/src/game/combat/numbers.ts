@@ -88,8 +88,8 @@ export const COMBAT = {
        */
       seconds: 4.1,
       windup: 0.3,
-      /** With the swing: 35 points on a sword's 3.53 s, and 10 a second with every weapon (D-1069). */
-      base: 10,
+      /** With the swing: 46 points on a sword's 3.53 s, and 13 a second with every weapon (D-1069). */
+      base: 13,
     },
     hamstring: {
       name: 'Hamstring cut',

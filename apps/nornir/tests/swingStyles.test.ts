@@ -63,14 +63,14 @@ describe('what a style adds', () => {
   it('is the original’s formula, worked by hand', () => {
     // (12 + (20 − 5) × 0.4) × 3.5 s × 1.1 = 18 × 3.85.
     expect(styleDamage({ base: 12, level: 5, growth: 0.4 }, 3.5, 1.1, 20)).toBeCloseTo(69.3, 10);
-    // A människa's sword: 3.6 × 0.98 = 3.528 s, and 10 a second of it, about the 35 of today.
+    // A människa's sword: 3.6 × 0.98 = 3.528 s, and 13 a second of it (D-1069).
     const sword = swingTime(3.6, 60);
-    expect(styleDamage(strike, sword, 1)).toBeCloseTo(35.28, 10);
+    expect(styleDamage(strike, sword, 1)).toBeCloseTo(45.864, 10);
     // A troll's maul: 5.5 × 1.03 = 5.665 s, by a strength of 100, 1.5 / 1.3.
-    expect(styleDamage(strike, swingTime(5.5, 35), attributeFactor(100))).toBeCloseTo(65.37, 2);
+    expect(styleDamage(strike, swingTime(5.5, 35), attributeFactor(100))).toBeCloseTo(84.975, 10);
     // Haste makes it the lighter, down to the floor of 1.5 s and no further.
-    expect(styleDamage(strike, hasted(sword, 1 / 3), 1)).toBeCloseTo(23.52, 10);
-    expect(styleDamage(strike, hasted(sword, 0.9), 1)).toBe(15);
+    expect(styleDamage(strike, hasted(sword, 1 / 3), 1)).toBeCloseTo(30.576, 10);
+    expect(styleDamage(strike, hasted(sword, 0.9), 1)).toBe(19.5);
     expect(styleDamage(hamstring, sword, 1)).toBe(0);
   });
 
@@ -90,7 +90,7 @@ describe('what a style adds', () => {
       some++;
       // The same seed has the same draws: the rest of the hit is the plain fight's blow.
       expect(Math.abs(h.amount - h.style! - plain[k].amount)).toBeLessThanOrEqual(1);
-      expect(Math.abs(h.style! / 35.28 - plain[k].amount / mean)).toBeLessThan(0.04);
+      expect(Math.abs(h.style! / 45.864 - plain[k].amount / mean)).toBeLessThan(0.04);
     });
     expect(some).toBeGreaterThan(10);
   });
@@ -126,9 +126,9 @@ describe('a style held for the next swing', () => {
     a.run(8);
     expect(a.begun()).toEqual(['strike', 'auto', 'auto']);
     expect(a.all('windup').every((e) => e.duration === COMBAT.weapon.windup)).toBe(true);
-    // 32.36 and 35.28 in one number.
+    // 32.33 and 45.86 in one number.
     const [first, ...rest] = a.all('hit');
-    expect([first.ability, first.amount, first.style]).toEqual(['strike', 68, 35]);
+    expect([first.ability, first.amount, first.style]).toEqual(['strike', 78, 46]);
     expect(rest.map((h) => [h.ability, h.amount])).toEqual([
       ['auto', 32],
       ['auto', 32],
@@ -170,7 +170,7 @@ describe('a style held for the next swing', () => {
         blows.map((e) => e.ability === 'strike'),
         `${k}`,
       ).toEqual(times.map((_, i) => i === next));
-      expect(a.all('hit').filter((h) => h.style === 35).length, `${k}`).toBe(1);
+      expect(a.all('hit').filter((h) => h.style === 46).length, `${k}`).toBe(1);
     }
   });
 
@@ -377,7 +377,7 @@ describe('the vigor of a held style', () => {
     a.steps(16);
     expect([a.all('hit').length, a.player.vigor]).toEqual([0, 100]);
     a.steps(1);
-    expect(a.all('hit').map((h) => h.style)).toEqual([35]);
+    expect(a.all('hit').map((h) => h.style)).toEqual([46]);
     expect(a.player.vigor).toBeCloseTo(65 + 10 * DT, 9);
   });
 
@@ -498,13 +498,13 @@ describe('a held style waits', () => {
     a.combat.clear('player');
     a.combat.select('player', 'foe');
     expect(a.player.held).toBe('strike');
-    // The plain blow is the maul's, and the style ten points for each of its 5.39 s.
-    const adds = Math.round(10 * maul.interval);
+    // The plain blow is the maul's, and the style 13 points for each of its 5.39 s.
+    const adds = Math.round(13 * maul.interval);
     expect(a.combat.styleAccount('player', 'strike').adds).toEqual([adds, adds]);
     a.run(4);
     const hit = a.all('hit').at(-1)!;
     expect(hit.style).toBe(adds);
-    expect(hit.amount).toBe(Math.round(maul.damage[0] + 10 * maul.interval));
+    expect(hit.amount).toBe(Math.round(maul.damage[0] + 13 * maul.interval));
   });
 
   it('and says beforehand what it takes, what it adds and when it goes', () => {
@@ -515,8 +515,8 @@ describe('a held style waits', () => {
     const s = a.combat.styleAccount('player', 'strike');
     expect(s).toMatchObject({ held: false, vigor: 35, enough: true, state: 'swinging' });
     expect(s.due).toBeCloseTo(3.528 - 61 * DT, 9);
-    // A sixth either side of 35.28.
-    expect(s.adds).toEqual([29, 41]);
+    // A sixth either side of 45.86.
+    expect(s.adds).toEqual([38, 54]);
     expect(a.combat.styleAccount('player', 'hamstring')).toMatchObject({ vigor: 25, adds: [0, 0] });
   });
 });
@@ -564,13 +564,13 @@ describe('a style in a shape', () => {
   it('is critical with the blow as a whole, and no might makes it heavier', () => {
     const { hits } = rage('bear', 'sword');
     const blow = playerSwing(['sword'], 'human', EVEN).damage[0];
-    const share = 35.28 / (1.5 * blow + 35.28);
+    const share = 45.864 / (1.5 * blow + 45.864);
     for (const h of hits) {
       expect(h.critical).toBe(true);
       // One draw for both parts: the style's share of the hit is the same whatever it is.
       expect(Math.abs(h.style! - share * h.amount)).toBeLessThanOrEqual(1);
-      expect(h.amount).toBeGreaterThanOrEqual(Math.round(1.1 * (1.5 * blow + 35.28)));
-      expect(h.amount).toBeLessThanOrEqual(Math.round(2 * (1.5 * blow + 35.28)));
+      expect(h.amount).toBeGreaterThanOrEqual(Math.round(1.1 * (1.5 * blow + 45.864)));
+      expect(h.amount).toBeLessThanOrEqual(Math.round(2 * (1.5 * blow + 45.864)));
     }
   });
 
@@ -597,7 +597,7 @@ describe('a style in a shape', () => {
     a.combat.select('player', 'foe');
     a.use('strike');
     a.run(1);
-    expect(a.all('hit').map((h) => [h.amount, h.style])).toEqual([[101, 53]]);
+    expect(a.all('hit').map((h) => [h.amount, h.style])).toEqual([[117, 69]]);
   });
 });
 
@@ -642,7 +642,7 @@ describe('the damage a second with a Strike on every swing', () => {
     const { interval, damage } = playerSwing(HANDS[hands], 'human');
     const every = hasted(interval, shape === 'wolf' ? 1 / 3 : 0);
     const blow = ((damage[0] + damage[1]) / 2) * (shape === 'bear' ? 1.5 : 1);
-    return ((blow + 10 * every) / every) * (shape ? 1.55 : 1);
+    return ((blow + COMBAT.abilities.strike.base * every) / every) * (shape ? 1.55 : 1);
   };
 
   it.each([null, 'bear', 'wolf'])('is about one for every weapon in one hand (%s)', (shape) => {
@@ -657,10 +657,10 @@ describe('the damage a second with a Strike on every swing', () => {
       expect(Math.abs(reckoned(hands, shape) / sword - 1), hands).toBeLessThan(0.025);
     // What the original's own formula gives a slow weapon and one for both hands.
     const more = (hands: Hands) => reckoned(hands, shape) / sword - 1;
-    expect(more('greatsword')).toBeGreaterThan(0.06);
-    expect(more('greatsword')).toBeLessThan(0.09);
-    expect(more('maul')).toBeGreaterThan(0.07);
-    expect(more('maul')).toBeLessThan(0.11);
+    expect(more('greatsword')).toBeGreaterThan(0.05);
+    expect(more('greatsword')).toBeLessThan(0.08);
+    expect(more('maul')).toBeGreaterThan(0.06);
+    expect(more('maul')).toBeLessThan(0.1);
   });
 
   it('the plain blow alone has that gain in it, and the style none', () => {
@@ -733,7 +733,7 @@ describe('a held style is let go', () => {
     a.run(1);
     expect(a.all('hit').map((h) => [h.amount, h.style])).toEqual([
       [35, undefined],
-      [68, 35],
+      [78, 46],
     ]);
   });
 });

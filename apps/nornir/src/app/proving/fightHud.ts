@@ -23,7 +23,7 @@
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
  * - **Numbers.** Damage, heals and a slow float up from the head of whoever took them. A
  *   critical hit's is larger and of a color of its own, whoever landed it (D-1029). A hit that a
- *   style went with is one number, with the style's part in small under it (_Strike +35_), or that
+ *   style went with is one number, with the style's part in small under it (_Strike +46_), or that
  *   it slowed.
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */

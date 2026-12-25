@@ -144,11 +144,11 @@ export function swingLook(combat: Combat, id: string): SwingLook {
 export interface HitWords {
   /** The whole hit, one number. */
   amount: string;
-  /** Under it, the part that is the style's: `Strike +35`; empty where there is none. */
+  /** Under it, the part that is the style's: `Strike +46`; empty where there is none. */
   part: string;
   /** The style's color, or null. */
   color: string | null;
-  /** In one line: `Strike 67 (35 of it the style)`. */
+  /** In one line: `Strike 78 (46 of it the style)`. */
   log: string;
 }
 

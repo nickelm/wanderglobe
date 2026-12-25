@@ -7036,14 +7036,14 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 2. **The vigor** goes by the swing after haste (D-1068): 10 points for each second of it for _Strike_ and 7.1 for _Hamstring cut_, in whole points rounded down, so 35 and 25 with a människa's sword. It is settled as the swing begins and paid as the blow lands. A blow that comes to nothing costs none.
 3. **Short of vigor as the swing begins**, a plain blow goes, the refusal is told and the style is let go. It comes up in play where a heavier weapon taken in hand, or haste that ends, makes a held style dearer than the vigor there is; the button says _short_ from then on.
 4. **It stays held** when the target is lost, cleared or changed, and when the weapon is changed, and goes as that weapon's, at that weapon's cost. Death, a revival (a reset, a load) and a change of the rule let it go.
-5. **_Strike_ adds 10 points for each second of the swing** and _Hamstring cut_ none: that one is the plain blow with the slow on top. A människa's sword so adds 35.3 every 3.53 s, a dagger 23.5 every 2.35 s and a maul 53.9 every 5.39 s.
+5. **_Strike_ adds 13 points for each second of the swing** (10 as built; D-1069) and _Hamstring cut_ none: that one is the plain blow with the slow on top. A människa's sword so adds 45.9 every 3.53 s, a dagger 30.6 every 2.35 s and a maul 70.1 every 5.39 s.
 6. **In a shape** a critical hit is one as a whole, and the bear's 1.5 is on the plain blow alone, as D-1040 has it.
 
 _Second wind_ goes off at once with its own cooldown and the global one, which no style asks about under this rule.
 
 **On the page** the panel's row _Styles_ or `?styles=swing` turns it on. A style's button shows what it costs with the weapon and the haste of now. The held one's is lit in the color of its trace and says _next_, _waits_ or _short_, the line of the swing takes that color, and the hit is one number with the style's part under it.
 
-**Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go; and how much _Strike_ adds, D-1069. What a style costs is decided (D-1068). **Recommended:** the swing, as the original has it, with the style kept.
+**Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go. What a style costs and how much _Strike_ adds are decided (D-1068, D-1069). **Recommended:** the swing, as the original has it, with the style kept.
 
 [gb]: https://www.darkageofcamelot.com/article/friday-grab-bag-04302021
 [cd]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
@@ -7097,9 +7097,11 @@ _Second wind_ goes off at once with its own cooldown and the global one, which n
 
 **Beside it.** Every weapon now carries _Strike_ on every swing, and the vigor stands at 74 to 93 of 100 on average, where the rule at once keeps it at about 20. Vigor then limits nobody but by _Hamstring cut_. **Recommended:** left for the first play; more styles and training (phase 5) will want it.
 
-### D-1069 · 2026-12-25 · open · How much Strike adds with the swing
+### D-1069 · 2026-12-25 · holds · How much Strike adds with the swing
 
-**Question** (WP-2.173). **The code today:** 10 points a second of the swing, so that a människa with a sword does the damage a second of today's rule over a long fight, 19.1 for 19.4. A short fight is another matter. Today's rule opens with a blow and two _Strikes_ inside two seconds from the full vigor; with the swing there is one blow each 3.5 s, so the opening is gone, and the fights of `tests/foesBalance.test.ts`'s scripted player last 23% longer on average.
+**Decision** (Niklas, 2026-12-25: "Yes, raise Strike to 13"): 13 points for each second of the swing, 46 on a människa's sword. The rule at once keeps its 35. What follows was written before.
+
+**Question** (WP-2.173). **The code then:** 10 points a second of the swing, so that a människa with a sword does the damage a second of today's rule over a long fight, 19.1 for 19.4. A short fight is another matter. Today's rule opens with a blow and two _Strikes_ inside two seconds from the full vigor; with the swing there is one blow each 3.5 s, so the opening is gone, and the fights of `tests/foesBalance.test.ts`'s scripted player last 23% longer on average.
 
 | Against                 | At once          | Swing, 10 a second | Swing, 13 a second |
 | ----------------------- | ---------------- | ------------------ | ------------------ |

@@ -153,7 +153,7 @@ describe('a style’s button with the swing', () => {
     const a = duel('swing', 30);
     expect(a.look('strike')).toMatchObject({ held: false, badge: '', short: false, out: false });
     expect(a.look('strike').title).toBe(
-      'Strike (1): goes with your next swing and adds 29–41, for 35 vigor as it lands',
+      'Strike (1): goes with your next swing and adds 38–54, for 35 vigor as it lands',
     );
     a.combat.use('player', 'strike');
     // Nobody to strike, and then one too far off: it waits, and nothing is red.

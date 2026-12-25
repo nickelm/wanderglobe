@@ -132,7 +132,7 @@ Training and its spread, evade, parry and block by chance, armor and absorption,
 
 **Niklas's word** (2026-12-25): "Remember that DAoC has DPS, so a slow and fast weapon have the same dmg but at different speeds. But fast is better because more hits mean that parry or evade or block has less impact. But big dmg can be good for burst."
 
-**What holds of it now.** The weapons for one hand lie within 2% of a sword's damage a second, calm and in a rage, with a style on every swing (D-1068). A greatsword does 6 to 8% more and a maul 8 to 9%, which is the original's own formula. Nobody avoids a blow by chance yet, so the second half of his word waits for phase 5, which brings evade, parry and block.
+**What holds of it now.** The weapons for one hand lie within 2% of a sword's damage a second, calm and in a rage, with a style on every swing (D-1068). A greatsword does 6 to 7% more and a maul 7 to 8% (with a _Strike_ of 13 points a second, D-1069), which is the original's own formula. Nobody avoids a blow by chance yet, so the second half of his word waits for phase 5, which brings evade, parry and block.
 
 **What follows, by our reckoning.** With the same chance of being avoided, a fast and a slow weapon lose the same share of their damage on average: a quarter avoided is a quarter lost with either. What differs is how evenly it falls. One avoided swing is a ninth of a dagger's 20 s and a fourth of a maul's, so the fast weapon's damage is the steadier; and a hit of the slow one is worth two and a half of the fast one's, for burst.
 
@@ -143,6 +143,8 @@ An example: 4,000 simulated fights of a calm människa, a _Strike_ on every swin
 | Dagger | 9      | 44    | 399         | 300  | 58                 | 19%         | under 220, over 369          |
 | Sword  | 6      | 68    | 406         | 303  | 73                 | 24%         | under 203, over 401          |
 | Maul   | 4      | 111   | 445         | 331  | 98                 | 30%         | under 210, over 457          |
+
+_Strike_ has added 13 a second since (D-1069): every hit is then larger, and the deviation as a share of the mean, which goes by the number of swings, stays about the same.
 
 The first swing goes at once, so each weapon has about 21 s of its damage in them, and the maul's lead in the mean is the formula's, not the avoiding's. The deviation as a share of the mean falls with the root of the number of swings: it matters in a short fight and little in a long one. If fast weapons are to be better on average too, and not only steadier, phase 5 needs a rule that says so; equal chances do not give it.
 
