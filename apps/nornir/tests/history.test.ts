@@ -68,6 +68,16 @@ describe('a history of seed 1983', () => {
     }
   });
 
+  it('empties the old places one by one, and for good', () => {
+    const left = record.traces.filter((t) => t.kind === 'ruin').map((t) => t.left);
+    for (let year = 0; year < record.endYear; year += 100)
+      expect(left.filter((y) => y >= year && y < year + 100).length).toBeLessThan(
+        left.length * 0.15,
+      );
+    const count = (kind: string): number => record.events.filter((e) => e.kind === kind).length;
+    expect(count('settlement-refounded')).toBeLessThan(count('settlement-abandoned') * 0.1);
+  });
+
   it('leaves every settlement of today but a few standing, and the old sites empty', () => {
     const there = record.settlements.filter(
       (s) => s.states[s.states.length - 1].state !== 'ruined',
@@ -100,6 +110,92 @@ describe('other seeds and other ground', () => {
     const record = simulateHistory(moved, { seed: 'moved' });
     expect(checkRecord(record)).toEqual([]);
   }, 120_000);
+});
+
+describe('a small land and a short time', () => {
+  const whole = decodeSnapshot(text);
+
+  /** The regions nearest one of them, with what lies on them, as a snapshot of its own. */
+  function part(from: number, size: number): typeof whole {
+    const { edges } = whole;
+    const kept = [from];
+    for (let k = 0; k < kept.length; k++)
+      for (let e = 0; e < edges.count; e++)
+        for (const [x, y] of [
+          [edges.a[e], edges.b[e]],
+          [edges.b[e], edges.a[e]],
+        ])
+          if (x === kept[k] && !kept.includes(y) && kept.length < size) kept.push(y);
+    const at = new Map(kept.map((r, i) => [r, i]));
+    /** The rows of a struct of arrays, with its columns of regions numbered anew. */
+    const rows = <T extends { count: number }>(
+      of: T,
+      keep: number[],
+      renumber: (keyof T)[] = [],
+    ): T => {
+      const out: Record<string, unknown> = { ...of, count: keep.length };
+      for (const [key, column] of Object.entries(of)) {
+        if (!ArrayBuffer.isView(column)) continue;
+        const all = column as unknown as Float32Array;
+        const wide = all.length / of.count;
+        const values = keep.flatMap((r) => [...all.subarray(r * wide, (r + 1) * wide)]);
+        out[key] = (all.constructor as Float32ArrayConstructor).from(
+          renumber.includes(key as keyof T) ? values.map((r) => at.get(r)!) : values,
+        );
+      }
+      return out as unknown as T;
+    };
+    const which = (count: number, test: (k: number) => boolean): number[] =>
+      Array.from({ length: count }, (_, k) => k).filter(test);
+    const links = <T extends { count: number; a: Int16Array; b: Int16Array }>(of: T): T =>
+      rows(
+        of,
+        which(of.count, (k) => at.has(of.a[k]) && at.has(of.b[k])),
+        ['a', 'b'],
+      );
+    const places = <T extends { count: number; region: Int16Array }>(of: T): T =>
+      rows(
+        of,
+        which(of.count, (k) => at.has(of.region[k])),
+        ['region'],
+      );
+    return {
+      ...whole,
+      regions: rows(whole.regions, kept),
+      edges: links(whole.edges),
+      crossings: links(whole.crossings),
+      sites: places(whole.sites),
+      oldSites: places(whole.oldSites),
+      features: whole.features.map((f) => ({
+        ...f,
+        regions: f.regions.filter((r) => at.has(r)).map((r) => at.get(r)!),
+      })),
+    };
+  }
+
+  it.each([1, 3, 40])('runs on a land of %i regions', (size) => {
+    const record = simulateHistory(part(300, size), { seed: 1 });
+    expect(checkRecord(record)).toEqual([]);
+    if (size < 40) return;
+    expect(record.cultures.length).toBeGreaterThan(1);
+    expect(record.shards.length).toBeGreaterThan(1);
+  });
+
+  it('runs on a land the engine settles nowhere', () => {
+    const land = part(300, 40);
+    land.regions.people.fill(0);
+    const empty = { ...land, sites: { ...land.sites, count: 0 } };
+    const record = simulateHistory(empty, { seed: 1 });
+    expect(checkRecord(record)).toEqual([]);
+    expect(record.regions.capacity.every((c) => c >= 0)).toBe(true);
+  });
+
+  it('ends sooner if asked, with the old places empty all the same', () => {
+    const record = simulateHistory(whole, { seed: 1, years: 1500 });
+    expect(checkRecord(record)).toEqual([]);
+    const count = (kind: string): number => record.events.filter((e) => e.kind === kind).length;
+    expect(count('settlement-refounded')).toBeLessThan(count('settlement-abandoned') * 0.1);
+  }, 60_000);
 });
 
 describe('the source', () => {
