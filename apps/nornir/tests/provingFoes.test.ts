@@ -160,6 +160,11 @@ describe('the proving ground’s foes: what the address names', () => {
     expect(spotOf('ulvhedin', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.clearing));
     expect(spotOf('ulvhedin', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.hollow));
     expect(spotOf('ulvhedin', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.ridge));
+    expect(spotOf('galtbarsark')).toMatchObject(xy(PROVING_FOE_SPOTS.mire));
+    expect(spotOf('galtbarsark', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.wallow));
+    expect(foesOf('galtbarsark.dvarg:2')).toEqual([
+      { kind: 'galtbarsark', people: 'dvarg', count: 2 },
+    ]);
   });
 
   it('begins a new attempt where the address names foes or the night', () => {

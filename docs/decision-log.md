@@ -7136,6 +7136,56 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 **Options:** 10 a second, and longer fights; 13, with which they last 7% longer than today and leave 2 points of health more on average; or 10 with less health to the foes, which would change today's rule too. **Recommended:** 13 for the first play, so that the two rules are compared in fights of one length. The damage a second over a long fight is then 22, 14% over today's.
 
+### D-1070 · 2026-12-25 · holds · The charge: a rush at one target that nothing holds
+
+**Decision** (Niklas, 2026-12-24: "galt is charge"; 2026-12-25: "Yes, charge cannot be CC:ed; it should be like the charge speed that WoW had (on a specific target)."). The boar's gift (D-1034) is a rush at one chosen target, far above any run and over in about a second. While it lasts no crowd control stops, slows or holds the charger: a slow it already has has no effect until the charge is over, and one that lands does not take, though the damage beside it does. The immunity ends with the charge. By D-1066 nobody sidesteps it: it goes to its target, wherever that moves.
+
+**The rule** (WP-2.170; `COMBAT.charge`, `Combat.charge`, `src/game/character/rush.ts`), for any fighter, the player's class of phase 5 among them. It begins at a hostile target ahead, in sight and 7 to 23 m off, with ground a body can cross straight to it. It ends at the target, where the charger stands to fight; where the ground lets it no farther; as the target falls, leaves or is changed; as the charger falls or goes home; or after 3 s, a guard and no more. It does no damage, stuns nobody and touches no swing: the charger's next blow falls when it was due anyway. It leaps off no ledge, enters no deep water and passes through no wall, since its 0.42 m a step is divided by three.
+
+**What the sources give.** World of Warcraft's Charge goes 8 to 25 yards, 7.3 to 22.9 m, which is our range. No source found gives its speed as a number, so our 25 m/s, against a run of 9, is a tuning value to be judged by eye: 11 m take 0.4 s and 21 m, at one who runs from it, 1.2. Dark Age of Camelot's Charge is a sprint at one enemy of 10 s, later 15, every 5 minutes, ends when the target is changed, and in its later form is immune to roots, stuns, snares and mesmerizing, though not to damage. From there come the one target, the ends and the rarity.
+
+**Ours, for Niklas to confirm:** one charge for each time the shape is taken, hence one in five minutes. **Recommended:** once a shape. Otherwise it may charge again after a wait, within the shape's 30 s.
+
+### D-1071 · 2026-12-25 · open · The galtbärsärk bears the boar, and rages from the first
+
+**Question** (WP-2.170). Who bears the galthamn, and how does it fight? **The code today:** a foe kind of its own, `galtbarsark`, of all five peoples, with the rage, the roar, the rest and the rule of time of the bärsärk. Where a bärsärk waits until it is hurt, it is roused as its fight begins: it roars in place of its shout, 1.6 s, and charges as the roar ends. A charge is for one who is far off, and by the time a bärsärk rages its target stands before it. Against one who stands nearer than 7 m it keeps the charge until that one runs. It is told from the others before it changes by a red-brown or tan hide, clothes of moss, ochre and undyed wool, and a mace in each hand. No part of the wardrobe can stand for a helmet with a boar on its crest, so it is bareheaded.
+
+**Its numbers.** 1.35 times the health of its people's bärsärk and 1.05 times its damage a second: it takes half as much again from every blow of the fight, and not only from the later ones. For one who stands and strikes the two are about as hard. Eighty fights of each over eight seeds, all won where no share is given; seconds and health left of 200:
+
+| One foe    | Styles at once: bärsärk | galtbärsärk      | With the swing: bärsärk | galtbärsärk      |
+| ---------- | ----------------------- | ---------------- | ----------------------- | ---------------- |
+| människa   | 9.2 s, 115 left         | 8.7 s, 112 left  | 9.4 s, 149 left         | 9.5 s, 112 left  |
+| dvärg      | 13.5 s, 85 left         | 13.2 s, 84 left  | 13.5 s, 95 left         | 15.1 s, 78 left  |
+| alv        | 6.5 s, 142 left         | 6.1 s, 157 left  | 7.5 s, 170 left         | 8.7 s, 142 left  |
+| vätte      | 4.0 s, 191 left         | 3.6 s, 186 left  | 4.6 s, 194 left         | 3.7 s, 194 left  |
+| troll      | 13.7 s, wins 63%        | 14.4 s, wins 64% | 14.2 s, wins 43%        | 15.3 s, wins 45% |
+| troll, 320 | 13.7 s, wins 58%        | 14.5 s, wins 69% | 14.4 s, wins 44%        | 15.5 s, wins 54% |
+
+The share is the player's. **Two at once are harder:** of two människor the player wins 10% (5% with the swing), against two bärsärkar 57% (85%) and two ulvhednar 36% (57%), since both rage from the first blow. **Recommended:** meet them one at a time, or beside others, and leave the row.
+
+**Who escapes.** One who runs at 9 m/s as soon as it is seen, 8 m off, is caught by every people. The roar gives a runner about 13 m, so from 10 m a människa and a troll still catch it and a dvärg and a vätte do not; an alv, whose chase is the fastest, catches it from 16 m, as far as it sees.
+
+**The name** is provisional: galtbärsärk, galtbärsärkar, galtbärsärken, galtbärsärkarna, made of words Niklas has accepted. P-056's sources have a word for the wolf's warrior, _ulvhedin_, and none for the boar's. **Recommended:** galtbärsärk.
+
+### D-1131 · 2026-12-25 · open · Whether a charge that arrives also stuns
+
+**Question** (WP-2.170). Should the arriving charge stun its target? P-056's table first had it knock down; the old World of Warcraft's stuns for 1 s, and no source gives Dark Age of Camelot's an effect. **The code today:** no. **Measured** with a throwaway patch, 160 fights a row, one galtbärsärk 12 m off, the player unable to act for 1, 2 or 3 s from the arrival. For a player who has just swung as it comes into reach a stun is nearly free: it falls between two swings of 3.5 s, and where styles go with the swing no fight against one changes at all. For one who has not:
+
+| The player's swing held from the charge on | No stun  | 1 s      | 2 s      | 3 s      |
+| ------------------------------------------ | -------- | -------- | -------- | -------- |
+| människa, styles at once                   | 114 left | 89 left  | 95 left  | 91 left  |
+| människa, with the swing                   | 114 left | 73 left  | 82 left  | 91 left  |
+| dvärg, styles at once                      | 86 left  | 60 left  | 62 left  | 70 left  |
+| dvärg, with the swing                      | 84 left  | 89 left  | 49 left  | 53 left  |
+| alv, styles at once                        | 158 left | 138 left | 138 left | 128 left |
+| alv, with the swing                        | 143 left | 110 left | 110 left | 111 left |
+| vätte, styles at once                      | 185 left | 185 left | 185 left | 172 left |
+| vätte, with the swing                      | 185 left | 180 left | 180 left | 180 left |
+| troll, styles at once                      | wins 71% | wins 68% | wins 58% | wins 26% |
+| troll, with the swing                      | wins 52% | wins 51% | wins 54% | wins 3%  |
+
+A stun lengthens the fight by about its own length and lets in up to one blow more; which one it is turns on where the swings fall. **Recommended:** no stun for now. The rush is told and seen without it, and a stun is a rule of its own that wants its counters (immunity after one, what breaks it) and belongs with crowd control in phase 5. If one is wanted, 1 s.
+
 ### D-1072 · 2026-12-25 · open · The boar has a body and a texture set of its own
 
 **Question** (WP-2.170). D-1039 has the boar try the bear's body first, since it is as heavy. Does it keep that body? **The code today:** no, it has a body and a texture set of its own, as the wolf has. On the bear's body, in the boar's own proportions, it had the bear's outline at 30 m from the front and from behind; the tusks, the ears and the crest told it from the bear, and the trunk and the legs did not. Its own body has a deep chest, high shoulders, narrow haunches, thin legs on cloven hooves and a thin tail. The common set has a free cell for its head, but its body's paint is the bear's: no dark legs, no stripe down the back and no strips for bristles and grizzled tufts. **What it costs.** 224 KB of meshes, of which the body is about 70 KB that the bear's would have saved whoever meets both, 324 KB of textures, and a texture layer of 11.2 MB on a desktop's GPU (2.8 on a touch screen's) from the first boar until the page closes. A player who meets no boar pays nothing. A fight with bear, wolf and boar at once holds three such layers, 33.6 MB on a desktop. **Recommended:** both stay.
