@@ -1071,8 +1071,10 @@ it('draws the first foes', async () => {
             }
             const [a, b] = [p.at(f), ground.local(p.player.feet)];
             const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+            // Both in the picture, however far the player has got.
+            const apart = Math.hypot(a.x - b.x, a.y - b.y);
             const picture = await p.shoot({
-              eye: [x + 2.6 * tall + 2, y, 0.6 * tall + 0.4],
+              eye: [x + Math.max(2.6 * tall + 2, 1.3 * apart + 3), y, 0.6 * tall + 0.4],
               at: [x, y, 0.45 * tall],
               fov: 44,
             });
