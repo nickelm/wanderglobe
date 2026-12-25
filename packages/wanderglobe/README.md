@@ -162,6 +162,7 @@ const query = new WorldQuery({
   rivers: opened.riverIndex, // the rivers' water
   roads: opened.alignments, // the road under the feet
   geology: opened.global.geology, // the rock under the feet
+  tide: { now: () => time, orbit, calendar }, // the sea at the tide's level; without it at its mean
 });
 
 // Directions are unit vectors from the planet's center, positions planet-centered (m), heights over the sea (m).
@@ -186,7 +187,7 @@ const body = new KinematicBody(radius, query.bodyGround(0.3), spec);
 - **The water** of a lake and the sea is the level its tile holds, over the ground as the bed. A river's surface is the ground the world paints it on, between its natural banks, and its bed is that less the channel's profile (`channelDepth`); the river index's own surface elevations are the generator's and may stand far off the drawn ground.
 - **`raycast`** finds the ground, a tunnel's inside, the water where asked and what `query.obstacles` holds (WP-2.119). `known` is false where part of the ray ran over ground no source knew. It steps by a share of the room round it, at least 0.75 m, and may pass a spire thinner than its step.
 - **`sight`** is the contract's `lineOfSight` in pieces of 32 m (a sample a meter), and a ray past 256 m or within reach of a tunnel.
-- **The cost** in Node, on the finest tiles of seed 1983's walk path: `ground` and `water` about 1.5 µs, `slope` 6, `surface` 3 to 6, `walkable` 10, a 60 m ray 80, a sight line of 20 to 60 m 50; a dozen wolves asking at once about 0.6 ms, and 5 ms the first time over ground not read before (`tools/worldQuery.preview.ts`).
+- **The cost** in Node, on the finest tiles of seed 1983's walk path: `ground` and `water` about 1.5 µs, `slope` 6, `surface` 3 to 6, `walkable` 10, a 60 m ray 80, a sight line of 20 to 60 m 50; a dozen wolves asking at once about 0.6 ms, and 5 ms the first time over ground not read before (`tools/worldQuery.preview.ts`). With a `tide`, on a coast, `water` costs up to 0.7 µs more and `walkable` up to 5.
 
 ### Where a walker can go
 

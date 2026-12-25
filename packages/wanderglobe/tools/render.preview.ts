@@ -3224,7 +3224,8 @@ it('renders preview views', async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
-  // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range.
+  // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
+  // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
     process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
   const waterTides = process.env.WATER_TIDE?.split(',').map(Number) ?? [];
@@ -5479,6 +5480,12 @@ it('renders preview views', async () => {
         placed?.(eye);
         // At time 0 in every frame but a film's, so that a still is the same each time.
         waterSurface.update(waterEye.copy(eye), waterClock);
+      };
+    } else if (process.env.WATER_TIDE) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        scene.paintTide(eye, waterTides[0]!);
       };
     }
     scene.volumetrics.reset();

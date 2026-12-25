@@ -431,6 +431,7 @@
   type PhaseEvent
   type PutSolid
   type QueryObstacles
+  type QueryTide
   ROCK_KIND_NAMES
   type RayAnswer
   type RayHit
@@ -448,6 +449,7 @@
   type StandBlock
   type SurfaceAnswer
   type ThunderEvent
+  type TideCoast
   type TileGroundOptions
   WALK_FIELD
   WATER_CLASS

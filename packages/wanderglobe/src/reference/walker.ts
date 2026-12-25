@@ -100,10 +100,17 @@ export class Walker<B extends WalkerBody = ReferenceController> {
    * body found in the rock is lifted to; null with `layersAt` null (the surface then).
    */
   aboveAt: ((d: Readonly<Vec3d>, feet: number) => number | null) | null = null;
+  /**
+   * The sea's level at a direction (m), where the feet are under it: the figure and the camera keep
+   * over it while the body swims. −Infinity on dry ground; 0, the mean sea, by default.
+   */
+  seaAt: (d: Readonly<Vec3d>) => number = () => 0;
   /** The pose drawn this frame, between the last two steps (`pose`). */
   readonly renderSpot = new Vec3d(0, 0, 1);
   renderHeading = 0;
   renderGround = 0;
+  /** `renderGround`, or the sea's level where that lies higher (m). */
+  renderBase = 0;
   private readonly prevSpot = new Vec3d(0, 0, 1);
   private prevHeading = 0;
   private prevGround = 0;
@@ -185,7 +192,8 @@ export class Walker<B extends WalkerBody = ReferenceController> {
 
   /** The feet, planet-centered (m). */
   feet(out = new Vec3d()): Vec3d {
-    return out.copy(this.body.spot).scale(this.radius + Math.max(0, this.body.height));
+    const { spot, height } = this.body;
+    return out.copy(spot).scale(this.radius + Math.max(this.seaAt(spot), height));
   }
 
   /** Steps by `dt` seconds and writes the chase camera's target (a step and its pose). */
@@ -224,6 +232,7 @@ export class Walker<B extends WalkerBody = ReferenceController> {
     dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
     this.renderHeading = this.prevHeading + dh * a;
     this.renderGround = this.prevGround + (this.body.height - this.prevGround) * a;
+    this.renderBase = Math.max(this.seaAt(this.renderSpot), this.renderGround);
     const { east, north } = localFrame(this.renderSpot);
     const sh = Math.sin(this.renderHeading);
     const ch = Math.cos(this.renderHeading);
@@ -231,7 +240,7 @@ export class Walker<B extends WalkerBody = ReferenceController> {
     target.up.copy(this.renderSpot);
     target.pos
       .copy(this.renderSpot)
-      .scale(this.radius + Math.max(0, this.renderGround))
+      .scale(this.radius + this.renderBase)
       .addScaled(this.renderSpot, EYE_REF);
     target.velocity.copy(target.forward).scale(this.speed);
     target.onGround = this.body.onGround;
@@ -285,7 +294,7 @@ export class WalkerFigure {
 
   /** Places the figure at the walker's feet, facing its heading. */
   place(walker: Walker<WalkerBody>, eye: Readonly<Vec3d>): void {
-    this.feet.copy(walker.renderSpot).scale(walker.radius + Math.max(0, walker.renderGround));
+    this.feet.copy(walker.renderSpot).scale(walker.radius + walker.renderBase);
     // A small bob while moving, on the stride.
     if (walker.speed > 0.05)
       this.feet.addScaled(walker.renderSpot, 0.03 * Math.abs(Math.sin(walker.walked * 4)));

@@ -5,10 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { LOW_SEA, LowSea, seaDrop } from '../src/render/world/water/seaLevel';
+import { LOW_SEA, LowSea, paintedSea, seaDrop } from '../src/render/world/water/seaLevel';
 import { SHEET_LOD } from '../src/render/world/water/surface/sheetTiles';
 import { localFrame } from '../src/world/edits/frame';
-import { tideShare } from '../src/world/water/tides';
+import { tideMove, tideShare } from '../src/world/water/tides';
 
 const R = PLANET_RADIUS;
 const eye = new Vec3d(0.3, 0.5, 0.8).normalize();
@@ -77,8 +77,28 @@ describe('the painted sea at low tide', () => {
     expect(low.drop.value).toBe(0);
     low.set({ drop: 2, high: 2.2 });
     expect([low.drop.value, low.high.value]).toEqual([2, 2.2]);
+    low.set({ drop: 0, high: 2.2, rise: 1.5 });
+    // High tide: the sea stands over its level, and nothing has sunk.
+    expect([low.drop.value, low.sunk]).toEqual([-1.5, 0]);
     low.set(null);
-    expect(low.drop.value).toBe(0);
+    expect([low.drop.value, low.sunk]).toEqual([0, 0]);
     expect(low.high.value).toBeGreaterThan(0);
+  });
+});
+
+describe('the painted sea where no surface of its own is drawn over it', () => {
+  it('stands at the level a body floats at, under the mean and over it', () => {
+    expect(paintedSea(coast, eye, 0)).toBeNull();
+    expect(paintedSea(null, eye, -1)).toBeNull();
+    for (const tide of [-1, -0.4, 0.4, 1]) {
+      const { drop, rise, high } = paintedSea(coast, eye, tide)!;
+      expect(Math.min(drop, rise)).toBe(0);
+      const range = coast.tidalRange(eye);
+      for (let level = 0; level < 4; level += 0.25) {
+        // As `LowSea.sink` moves a deep vertex.
+        const share = Math.min(1, Math.max(0, 1 - level / high));
+        expect((rise - drop) * share).toBeCloseTo(tideMove(level, 100, range, tide, 1), 9);
+      }
+    }
   });
 });

@@ -94,7 +94,7 @@ level = level + 0.5 * range * share * phase; // per vertex or fragment
 - One phase serves a whole view: over 10 km it moves by 0.04 at most.
 - `range` comes per tile corner; interpolate it. `share` is 1 for the sea, and `tideShare(level, range)` for a river: the tide runs up an estuary until the river stands over high water.
 - The data is that of the mean level. With the tide's level z added, a sea cell is wet where `depth + z > 0`. Intertidal cells (kind 8) hold level 0 and the depth −h for this, however far the water's edge is.
-- The game's own questions (is this place under water now?) use `tideLevel` with the ground's height.
+- The game's own questions (is this place under water now?) go to `WorldQuery`, which follows the tide where the host gives it the world's clock (`tide`, `src/world/query/tide.ts`) and has the rules above for channels and flooded ground.
 
 ## 5. The foreshore
 

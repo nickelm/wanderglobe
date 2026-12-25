@@ -562,6 +562,9 @@ async function main(): Promise<void> {
   const walker = new Walker(radius, () => new CharacterController(radius, walk.ground));
   walker.body.obstacles = globe.obstacles;
   walk.follow(walker.body);
+  // The character, its figure and the cameras follow the tide the world queries answer with.
+  walker.seaAt = (d) => walk.seaAt(d);
+  globe.tideSurface = (d) => walk.tideSurface(d);
   /** Where the ground troubles the walk, in development builds (D-715). */
   let trouble: TroubleLog | null = null;
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
@@ -859,11 +862,10 @@ async function main(): Promise<void> {
     walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
+  /** The character's feet, or the sea's level where it swims under it (m). */
+  const standHeight = () => Math.max(walk.seaAt(walker.spot), walker.body.height);
   /** Where the world's events are watched from: the character's eyes. */
-  const eventPlace = () => ({
-    dir: walker.spot,
-    height: Math.max(0, walker.body.height) + hero.body.eye,
-  });
+  const eventPlace = () => ({ dir: walker.spot, height: standHeight() + hero.body.eye });
   /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
   let mapFrom: 'fly' | 'walk' | null = null;
   /**
@@ -1500,6 +1502,7 @@ async function main(): Promise<void> {
             const v = weatherFeed.update(t);
             return v?.ready ? v.report(d, t) : null;
           },
+          now: () => gameTime,
         },
         (d) => (heights ? heights.height(d) * globe.terrain.exaggerationUniform.value : null),
       );
@@ -2272,7 +2275,7 @@ async function main(): Promise<void> {
       challenge.frame(
         dt,
         gameTime,
-        { spot: walker.spot, feet: walker.body.height, eye: hero.body.eye },
+        { spot: walker.spot, feet: standHeight(), eye: hero.body.eye },
         headingOf(globe.chase.eye, globe.chase.forward),
         viewParams.mode === 'walk',
       );
@@ -2290,7 +2293,7 @@ async function main(): Promise<void> {
         }
         figure.place(walker, eye);
         // A swimmer at sea hangs in the water; the walker's figure stands on the sea's level.
-        const under = walker.renderGround;
+        const under = walker.renderGround - walker.renderBase;
         if (under < 0) {
           const up = walker.renderSpot;
           const p = figure.group.position;
@@ -2303,6 +2306,13 @@ async function main(): Promise<void> {
         globe.beforeDraw = (eye) => {
           figures(eye);
           waterSurface.update(eye);
+        };
+      } else {
+        // No surface of its own over the painted sea: the paint follows the tide, as the walk does.
+        const figures = globe.beforeDraw;
+        globe.beforeDraw = (eye) => {
+          figures(eye);
+          globe.paintTide(eye);
         };
       }
     } else globe.beforeDraw = null;

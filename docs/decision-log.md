@@ -6684,6 +6684,8 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Since** 2026-12-25 the terrain gives way at low tide (its painted sea sinks to the bed, `water/seaLevel.ts`), so the tide does go out; the app draws the layer by itself on computers, `?waterSurface=0` without it, and leaves it off on phones and tablets; and a worker builds the sheets. The water is still shaded twice.
 
+**Decided** 2026-12-25 (Niklas: "Yes, let the walking rules follow the tide"), on the recommendation that they do so on every device, phones included, so that one world has one rule. `WorldQuery` takes the world's clock and moves its water as the sheet moves (`src/world/query/tide.ts`), so a flat is walked on at low tide and swum over at high. Where the layer is not drawn, the painted sea sinks and rises with the tide, though its shoreline does not move inland at high tide. The ground's height, the stored walkability and the obstacles stay as they were, and so does every query without a clock.
+
 ### D-1010 · 2026-12-23 · holds · The water plan is made in a worker, and may differ in its last bits between browsers
 
 **Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
