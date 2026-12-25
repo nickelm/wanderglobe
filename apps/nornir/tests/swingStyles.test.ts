@@ -7,7 +7,7 @@
  * its tests in `combat.test.ts`, and none of them is touched by this one.
  */
 import { describe, expect, it } from 'vitest';
-import { Vec3d } from '@nickelm/wanderglobe/core';
+import { rng, Vec3d } from '@nickelm/wanderglobe/core';
 import { Combat, COMBAT, playerSwing, SHAPE_RULE, ShapeClock } from '../src/game/combat';
 import type { CombatEvent, CombatNumbers, StyleId, StyleMode } from '../src/game/combat';
 import { attributeFactor, hasted, styleDamage, styleVigor, swingTime } from '../src/game/rules';
@@ -379,6 +379,47 @@ describe('the vigor of a held style', () => {
     a.steps(1);
     expect(a.all('hit').map((h) => h.style)).toEqual([35]);
     expect(a.player.vigor).toBeCloseTo(65 + 10 * DT, 9);
+  });
+
+  it('is paid once, as told when the swing began, whatever weapon and shape come meanwhile', () => {
+    const HANDS: WeaponTypeId[][] = [['dagger'], ['sword'], ['maul'], ['sword', 'dagger']];
+    let paidFor = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = rng(seed, 'styles-at-random');
+      const a = duel({ health: 1e9, seed });
+      const { combat, player } = a;
+      let clock: ShapeClock | null = null;
+      let owed: number | null = null;
+      combat.select('player', 'foe');
+      for (let k = 0; k < 3600; k++) {
+        if (r.nextFloat() < 0.03)
+          combat.wield('player', playerSwing(HANDS[Math.floor(r.nextFloat() * 4)], 'human'));
+        if (r.nextFloat() < 0.01) {
+          clock?.leave();
+          clock = clock ? null : new ShapeClock({ lasts: 1e9, every: 1e9 }, player);
+          clock?.take(0, r.nextFloat() < 0.5 ? 'bear' : 'wolf');
+        }
+        if (r.nextFloat() < 0.1) a.use(r.nextFloat() < 0.7 ? 'strike' : 'hamstring');
+        const told = player.held && combat.styleAccount('player', player.held);
+        const [was, seen] = [player.vigor, a.events.length];
+        a.steps(1);
+        let paid = 0;
+        for (const e of a.events.slice(seen)) {
+          if (e.type === 'held' && e.how === 'struck') {
+            expect([owed, told && told.enough]).toEqual([null, true]);
+            owed = told && told.vigor;
+          }
+          if (e.type === 'hit' && e.style !== undefined) {
+            paid += owed!;
+            owed = null;
+            paidFor++;
+          }
+        }
+        expect(was - paid).toBeGreaterThanOrEqual(-1e-6);
+        expect(player.vigor).toBeCloseTo(Math.min(100, was - paid + 10 * DT), 6);
+      }
+    }
+    expect(paidFor).toBeGreaterThan(100);
   });
 
   it('may be too much with a heavier weapon taken in hand: then a plain blow goes', () => {
