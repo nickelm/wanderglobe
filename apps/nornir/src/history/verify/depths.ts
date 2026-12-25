@@ -171,7 +171,8 @@ function checkHolders(record: HistoryRecord, say: Say): void {
         if (!held.has(s.region)) held.set(s.region, []);
         held.get(s.region)!.push({ id: s.id, from: x.event, to: x.end < 0 ? Infinity : x.end });
       }
-      if (f.again >= 0) opened(s.states.find((x) => x.event > f.event)!.event, 'those who came back');
+      const back = f.again >= 0 && s.states.find((x) => x.event > f.event);
+      if (back) opened(back.event, 'those who came back');
       before = f.event;
     } // prettier-ignore
   }

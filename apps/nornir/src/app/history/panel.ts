@@ -28,6 +28,8 @@ import type {
   FloorState,
   HallHistory,
   HistoryEvent,
+  HistoryRecord,
+  ProposedEdit,
   Settlement,
   SiegeEnd,
   Traits,
@@ -559,6 +561,7 @@ export class Panel {
     unit: (v: number) => string,
     color: Rgb,
     step = false,
+    most = 0,
   ): HTMLElement | null {
     if (points.length < 2) return null;
     const [w, hgt] = [320, 46];
@@ -597,7 +600,11 @@ export class Panel {
       h(
         'figcaption',
         {},
-        h('span', {}, `${label}, at most ${unit(peak.value)} in ${peak.year}`),
+        h(
+          'span',
+          {},
+          `${label}, at most ${unit(Math.max(most, peak.value))}${unit(most) === unit(peak.value) || most < peak.value ? ` in ${peak.year}` : ''}`,
+        ),
         said,
       ),
       svg(
@@ -1094,7 +1101,8 @@ export class Panel {
           '.',
         ];
       }),
-      this.spark(points, 'People', about, [140, 112, 72]),
+      // Its peak may lie between two of the counts that were written down.
+      this.spark(points, 'People', about, [140, 112, 72], false, s.peak),
       this.facts([
         ['Built by', this.link(`culture/${s.culture}`)],
         [
@@ -1670,25 +1678,9 @@ export class Panel {
   private trace(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { record } = this.model;
     const t = record.traces[id];
-    const { call, ...edit } = t.edit;
+    const { call } = t.edit;
     const work = record.works.find((w) => w.trace === id);
-    const size = Object.entries(edit)
-      .map(([k, v]) =>
-        Array.isArray(v)
-          ? typeof v[0] === 'number'
-            ? `${k} ${plural(v.length / 3, 'point')}`
-            : `${k} ${plural(v.length, 'stretch', 'stretches')}`
-          : typeof v === 'number'
-            ? k === 'built'
-              ? `built ${Math.round(100 * v)}%`
-              : `${k} ${count(v)}${NO_METERS.has(k) ? '' : ' m'}`
-            : typeof v === 'boolean'
-              ? v
-                ? k
-                : `no ${k}`
-              : `${v as string}`,
-      )
-      .join(', ');
+    const size = editWords(record, t.edit);
     return [
       this.header(
         `trace/${id}`,
@@ -1732,7 +1724,10 @@ export class Panel {
         ['Made by', t.origin >= 0 && this.brief(t.origin)],
         ['Left by', t.cause >= 0 && t.cause !== t.origin && this.brief(t.cause)],
         ['The work', work && this.link(`work/${work.id}`, t.made)],
-        ['Asks the ground for', [h('code', {}, call), ` ${size}`]],
+        [
+          'Asks the ground for',
+          [h('code', {}, call), ' ', this.sentence(size, this.model.end, false)],
+        ],
       ]),
       this.events(events),
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
@@ -1762,7 +1757,10 @@ export class Panel {
     const share = record.regions.minority[id] >= 0 ? record.regions.minorityShare[id] / 255 : 0;
     const caves = record.caves.filter((c) => c.region === id);
     const beneath = t.beneath(id);
-    const terms = record.tenancies.filter((x) => x.regions.some((y) => y.region === id)).slice(-4);
+    const terms = record.tenancies
+      .flatMap((x) => x.regions.filter((y) => y.region === id).map((y) => ({ ...x, ...y })))
+      .sort((a, b) => a.from - b.from)
+      .slice(-4);
     return [
       this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² of ${BIOMES[s.biome[id]]}`),
       this.live((year) => {
@@ -1813,7 +1811,7 @@ export class Panel {
             beneath.owner < 0
               ? ', under no realm'
               : [', under ', this.link(`realm/${beneath.owner}`)],
-            beneath.faith < 0 ? null : [', of the ', this.link(`faith/${beneath.faith}`)],
+            beneath.faith < 0 ? null : [', of ', this.link(`faith/${beneath.faith}`)],
           ],
         ],
         [
@@ -2290,6 +2288,47 @@ export class Panel {
 
 /** Numbers of an edit that are no lengths. */
 const NO_METERS: ReadonlySet<string> = new Set(['walls', 'neck', 'dam', 'steps']);
+/** What an edit asks of the ground, in words; places and caves as references (`{settlement/3}`). */
+export function editWords(record: HistoryRecord, edit: ProposedEdit): string {
+  const nth = (n: number): string => `${n}${ordinal(n)}`;
+  const span = ([a, b]: readonly [number, number]): string =>
+    a === b ? `the ${nth(a)} level` : `the ${nth(a)} to the ${nth(b)} level`;
+  const cave = (id: number): string =>
+    record.caves.some((c) => c.cave === id) ? `{cave/${id}}` : 'a cave';
+  const own: Partial<Record<string, (v: never) => string>> = {
+    ends: (v: [number, number]) => `from {settlement/${v[0]}} to {settlement/${v[1]}}`,
+    // A direction, and what each kind of work calls its line.
+    out: () => 'facing outward',
+    levels: (n: number) => plural(n, 'level'),
+    cave: (id: number) => `opening into ${cave(id)}`,
+    floors: (v: { level: number; state: FloorState }[]) =>
+      v.map((f) => `the ${nth(f.level)} level ${FLOOR_WORDS[f.state]}`).join(', '),
+    gates: (v: { kind: string; state: string; cave?: number; to?: number }[]) =>
+      v
+        .map(
+          (g) =>
+            `${g.kind === 'gate' ? 'the gate' : `a ${g.kind}`}${g.cave === undefined ? '' : ` through ${cave(g.cave)}`}${g.to === undefined ? '' : ` to {settlement/${g.to}}`} ${g.state}`,
+        )
+        .join(', '),
+    holder: (x: { name: string; levels: [number, number] }) => `${x.name} on ${span(x.levels)}`,
+    fell: (cause: FallCause) => `fallen by ${FALL_WORDS[cause]}`,
+    built: (n: number) => `built ${Math.round(100 * n)}%`,
+  };
+  return Object.entries(edit)
+    .filter(([k]) => k !== 'call')
+    .map(([k, v]) => {
+      const say = own[k];
+      if (say) return say(v as never);
+      if (Array.isArray(v))
+        return typeof v[0] === 'number'
+          ? `${k} of ${plural(v.length / 3, 'point')}`
+          : `${k} in ${plural(v.length, 'stretch', 'stretches')}`;
+      if (typeof v === 'number') return `${k} ${count(v)}${NO_METERS.has(k) ? '' : ' m'}`;
+      if (typeof v === 'boolean') return v ? k : `no ${k}`;
+      return String(v);
+    })
+    .join(', ');
+}
 
 const USE_WORDS: Readonly<Record<CaveUse, string>> = {
   home: 'a home',
