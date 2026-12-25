@@ -61,7 +61,7 @@ Three parts, joined by data.
 
 - Settlements in the Nordic and Western styles use the new generator, which is 97% of seed 1983. The other three styles keep today's planner until they have packs.
 - 60 FPS cannot be measured here: this machine has no GPU. The report gives draw calls and triangles, and `npm run bench` on the G14 settles the rest.
-- Interiors stop at one enterable inn per settlement that has one.
+- Interiors stop at one enterable inn per settlement that has one. Guild halls may follow (D-1183, open).
 - The world graph and the `/contract` entry do not change, so their digests hold.
 
 ## Stages

@@ -7239,3 +7239,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1182 · 2026-12-25 · holds (awaits review) · The map's cities grow too
 
 **Decision.** The cities planned ahead for the world map are grown on the drawn ground like any other, one at a time in the worker, and the settlements near the player go first. **Rationale.** A city drawn from the ward planner on the map would not match the town a traveler finds. **Cost.** A city takes about five seconds in the worker, against a fraction of a second before, so the map fills in more slowly after a world opens.
+
+### D-1183 · 2026-12-25 · open · Interiors for guild halls
+
+**Question.** Do guild halls get interiors, as the inns have? (Niklas, 2026-12-25: "Eventually at least the town inns and maybe guild halls (training halls) should have interiors"). The inns have theirs in WP-2.190. **Recommendation.** Yes, as a package of its own after this one's sign-off. **What the code has.** A house type with an `interior` rule in its pack gets an open door, a room, its solids and an `enters` id in the game data (`grown/interior.ts`); the one room written is the inn's common room, and there is no guild hall type yet. **What it takes.** A type `guildhall` in the pack with its trade or calling, a rule for which settlements have one, and a second room: a sparring floor, racks, a dais for the trainer, a gallery.

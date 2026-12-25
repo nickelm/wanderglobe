@@ -83,6 +83,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
+import { ROOM_REACH, RoomLight } from './roomLight';
 
 /** Composed houses kept per plan, so that a house's levels are composed once. */
 const SHAPES_KEPT = 96;
@@ -120,6 +121,8 @@ interface PlanState {
   level: number;
   lanterns: Mesh | null;
   covered: boolean;
+  /** The houses with a room one can enter. */
+  rooms: number[];
 }
 
 export interface GrownStats {
@@ -179,6 +182,7 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       lit: build.lit,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
       moss: Math.max(left, age * 0.3),
+      room: build.interior,
     };
   };
 }
@@ -222,6 +226,8 @@ export class GrownLayer {
   private readonly lanternRange = uniform(900);
   /** Strength of the lanterns' glow. */
   readonly lanternBrightness = uniform(1.5);
+  /** The light in the enterable room nearest the eye. */
+  private readonly room = new RoomLight();
   private readonly smokes = new Set<string>();
   private smokeEye = new Vec3d(Infinity, 0, 0);
   private loading = false;
@@ -238,9 +244,12 @@ export class GrownLayer {
   ) {
     const w = weather ? landWeather(weather.land, weather.climate) : null;
     this.modeler = grammarModeler(null);
-    this.shell = shellMaterial(lighting, w);
+    this.shell = shellMaterial(lighting, w, false, this.room);
     this.paving = shellMaterial(lighting, w, true);
-    this.parts = new KitPools(instanceMaterial(lighting, w, this.slots), this.nearBand);
+    this.parts = new KitPools(
+      instanceMaterial(lighting, w, this.slots, 'built', this.room),
+      this.nearBand,
+    );
     this.plants = new KitPools(
       instanceMaterial(lighting, w, this.slots, 'tree'),
       this.plantBand,
@@ -360,6 +369,7 @@ export class GrownLayer {
       level: 1,
       lanterns: null,
       covered: false,
+      rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
       source: {
         plan,
         pack,
@@ -487,6 +497,7 @@ export class GrownLayer {
     this.build(queue);
     this.impostors?.update(eye);
     for (const s of this.plans.values()) this.place(s, eye);
+    this.lightRoom(eye);
     this.updateSmoke(eye);
     this.measure(eye, view);
     stats.pending += queue.length + (this.impostors?.pending ?? 0) + (this.loading ? 1 : 0);
@@ -609,6 +620,32 @@ export class GrownLayer {
           );
       }
     if (s.lanterns) placeCameraRelative(s.lanterns, s.origin, eye);
+  }
+
+  /** Lights the nearest room a body can enter, its house once near enough to show its inside. */
+  private lightRoom(eye: Readonly<Vec3d>): void {
+    let best = ROOM_REACH;
+    let at: { s: PlanState; index: number } | null = null;
+    for (const s of this.plans.values()) {
+      if (!s.contents.size) continue;
+      const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
+      const ez = eye.length() - s.frame.radius;
+      for (const index of s.rooms) {
+        const h = s.plan.grown.houses[index]!;
+        const d = Math.hypot(h.x - ex, h.y - ey, h.floorZ - ez);
+        if (d < best) {
+          best = d;
+          at = { s, index };
+        }
+      }
+    }
+    const shape = at?.s.source.shape(at.index);
+    this.room.set(
+      shape?.room ?? null,
+      at ? at.s.plan.grown.houses[at.index]! : null,
+      at?.s.frame ?? null,
+      eye,
+    );
   }
 
   /** The glow of a plan's lit lanterns, one draw; which are lit follows its lighting level. */

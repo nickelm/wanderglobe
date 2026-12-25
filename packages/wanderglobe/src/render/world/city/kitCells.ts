@@ -14,6 +14,7 @@
  * Cell sizes nest (Near in Mid in Far), so a coarser cell gives way to a finer level only when
  * every finer cell it needs is built. The distances are `GrownRanges`.
  */
+import type { LitRoom } from './roomLight';
 import { BufferGeometry, Mesh, Vector4 } from 'three/webgpu';
 import { Sphere, Vector3 } from 'three/webgpu';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
@@ -129,6 +130,8 @@ export interface HouseShape {
   /** 0..1. */
   soot: number;
   moss: number;
+  /** The room one can enter, and what lights it. */
+  room?: LitRoom | null;
 }
 
 /** What a house's composer is told besides its record. */

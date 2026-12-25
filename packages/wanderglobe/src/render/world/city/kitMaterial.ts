@@ -67,6 +67,7 @@ import { CROWN_RECEIVE } from '../lighting/objectShadow';
 import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
+import type { RoomLight } from './roomLight';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -178,7 +179,12 @@ interface Surface {
 }
 
 /** The lit surface of a built part. Call it in the fragment stage, in uniform control flow. */
-function shadeBuilt(L: PlanetLighting, weather: KitWeather | null, s: Surface): V3 {
+function shadeBuilt(
+  L: PlanetLighting,
+  weather: KitWeather | null,
+  s: Surface,
+  room: RoomLight | null,
+): V3 {
   const relative = positionWorld as unknown as V3;
   const at = L.at(relative, s.normal);
   const up = at.up;
@@ -213,7 +219,7 @@ function shadeBuilt(L: PlanetLighting, weather: KitWeather | null, s: Surface): 
     .mul(after)
     .mul(share)
     .mul(isPane);
-  const room = s.color.mul(at.sky).mul(KIT_LOOK.room).mul(isPane).mul(share);
+  const behind = s.color.mul(at.sky).mul(KIT_LOOK.room).mul(isPane).mul(share);
   // The ground below throws the light it takes back up, more on eaves than on walls.
   const ground = L.shadeDiffuse(
     vec3(...KIT_LOOK.bounceAlbedo) as V3,
@@ -230,11 +236,12 @@ function shadeBuilt(L: PlanetLighting, weather: KitWeather | null, s: Surface): 
   const fill = albedo
     .mul(at.sunlight)
     .mul(max(least.sub(max(dot(s.normal, L.sunDirection), 0)), 0));
-  return L.applyAerial(
-    lightOn.add(fill).add(bounce).add(glow).add(room) as V3,
-    s.inscatter,
-    s.transmittance,
-  );
+  const outside = lightOn.add(fill).add(bounce) as V3;
+  const inside = room?.shade(relative, s.normal);
+  const taken = inside
+    ? (outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3)
+    : outside;
+  return L.applyAerial(taken.add(glow).add(behind) as V3, s.inscatter, s.transmittance);
 }
 
 /** Per-vertex snow and the air between a vertex and the eye, into varyings. */
@@ -266,6 +273,7 @@ export function shellMaterial(
   L: PlanetLighting,
   weather: KitWeather | null,
   ground = false,
+  room: RoomLight | null = null,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   m.name = ground ? 'kitGround' : 'kitShell';
@@ -296,17 +304,22 @@ export function shellMaterial(
   const vId = varying(attribute('kitId', 'vec4'), 'vKitId') as V4;
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
-    return shadeBuilt(L, weather, {
-      color: vColor,
-      normal: normalize(vNormal.xyz) as V3,
-      uv: vUv,
-      id: vId,
-      pane: vNormal.w as F,
-      snow: air.snow,
-      level: level as unknown as F,
-      inscatter: air.inscatter,
-      transmittance: air.transmittance,
-    });
+    return shadeBuilt(
+      L,
+      weather,
+      {
+        color: vColor,
+        normal: normalize(vNormal.xyz) as V3,
+        uv: vUv,
+        id: vId,
+        pane: vNormal.w as F,
+        snow: air.snow,
+        level: level as unknown as F,
+        inscatter: air.inscatter,
+        transmittance: air.transmittance,
+      },
+      room,
+    );
   })();
   return m;
 }
@@ -413,6 +426,7 @@ export function instanceMaterial(
   weather: KitWeather | null,
   slots: KitSlots,
   family: InstanceFamily = 'built',
+  room: RoomLight | null = null,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   m.name = family === 'tree' ? 'kitTree' : 'kitPart';
@@ -507,17 +521,22 @@ export function instanceMaterial(
       );
       return L.applyAerial(lit, air.inscatter, air.transmittance);
     }
-    return shadeBuilt(L, weather, {
-      color: vColor,
-      normal,
-      uv: vUv,
-      id: vId,
-      pane: vNormal.w as F,
-      snow: air.snow,
-      level: max(vLocal.w, 0) as F,
-      inscatter: air.inscatter,
-      transmittance: air.transmittance,
-    });
+    return shadeBuilt(
+      L,
+      weather,
+      {
+        color: vColor,
+        normal,
+        uv: vUv,
+        id: vId,
+        pane: vNormal.w as F,
+        snow: air.snow,
+        level: max(vLocal.w, 0) as F,
+        inscatter: air.inscatter,
+        transmittance: air.transmittance,
+      },
+      room,
+    );
   })();
   return m;
 }
