@@ -270,7 +270,7 @@ export function stirShards(sim: Sim): void {
         sim.strikeRealm(
           live,
           e.id,
-          `{shard/${rec.id}} had stirred in its lands`,
+          `{shard/${rec.id}} had stirred in the lands of {realm/${realm}}`,
           0.3 + 0.6 * share,
         );
         live.stress += 0.25 * share;

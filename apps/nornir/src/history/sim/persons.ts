@@ -1,4 +1,5 @@
 /** The people whose names are remembered: rulers, their heirs and spouses, commanders, prophets. */
+import type { Name } from '../../naming/types';
 import type { Government, Person } from '../record/types';
 import type { LivePerson, LiveRealm, Sim } from './state';
 
@@ -34,14 +35,20 @@ export function makePerson(sim: Sim, o: NewPerson): LivePerson {
     roles: [],
   };
   const people = sim.cultures[o.culture].rec;
-  rec.name = sim.names.coin({
-    entity: `person/${id}`,
-    type: 'person',
-    language: sim.tongue(o.culture),
-    year: born,
-    reason: { fact: `the name ${sex === 'f' ? 'she' : 'he'} was given as a child` },
-    sex,
-  }).id;
+  const coin = (): Name =>
+    sim.names.coin({
+      entity: `person/${id}`,
+      type: 'person',
+      language: sim.tongue(o.culture),
+      year: born,
+      reason: { fact: `the name ${sex === 'f' ? 'she' : 'he'} was given as a child` },
+      sex,
+    });
+  let name = coin();
+  // No child is called what a parent is: nobody could tell the two apart in a list of rulers.
+  if (rec.parents.some((p) => sim.names.names[sim.persons[p].rec.name].text === name.text))
+    name = coin();
+  rec.name = name.id;
   // A person is called by the name they were given, however speech changes round them.
   sim.names.freeze(rec.name, born);
   const live: LivePerson = {
@@ -54,7 +61,9 @@ export function makePerson(sim: Sim, o: NewPerson): LivePerson {
     craft: r.nextFloat(),
     piety: Math.min(1, Math.max(0, r.nextFloat() + people.traits.piety * 0.25)),
     children: [],
-    knownChildren: false,
+    wanted: -1,
+    settled: born + 17,
+    wed: -1,
     ends: born + span,
   };
   sim.persons.push(live);
@@ -66,33 +75,87 @@ export function makePerson(sim: Sim, o: NewPerson): LivePerson {
 export const lives = (sim: Sim, person: number): boolean =>
   person >= 0 && sim.persons[person].rec.died < 0 && sim.persons[person].ends > sim.year;
 
-/** Their children who grew up; who they are is settled the first time it matters, two at most. */
-export function childrenOf(sim: Sim, person: number): number[] {
+/** The last year someone lived, or will. */
+const lastYear = (p: LivePerson): number => (p.rec.died >= 0 ? p.rec.died : p.ends);
+
+/**
+ * Settles whose children were born up to this year, or to their death: year by year from where it
+ * was last settled, so that a match made late still has its children. A couple's are settled for
+ * both at once.
+ */
+export function settleChildren(sim: Sim, person: number): void {
+  const r = sim.rng('children');
   const p = sim.persons[person];
-  const age = sim.year - p.rec.born;
-  if (!p.knownChildren && age >= 18) {
-    p.knownChildren = true;
-    const r = sim.rng('children');
-    const fertile = Math.min(age, 44) - 18;
-    const count = r.chance(Math.min(0.86, fertile / 14)) ? (r.chance(0.45) ? 2 : 1) : 0;
-    const ages = Array.from(
-      { length: count },
-      () => r.int(Math.max(1, fertile + 1)) + age - 18 - fertile,
-    )
-      .map((a) => Math.max(0, a))
-      .sort((a, b) => b - a);
-    const spouse = p.rec.spouse;
-    for (const a of ages) {
-      const both = spouse >= 0 && sim.year - a - sim.persons[spouse].rec.born >= 17;
-      makePerson(sim, {
-        culture: p.rec.culture,
-        age: a,
-        dynasty: p.rec.dynasty,
-        parents: both ? [person, spouse] : [person],
-      });
-    }
+  const want = (x: LivePerson): number =>
+    x.wanted >= 0 ? x.wanted : (x.wanted = r.chance(0.12) ? 0 : r.chance(0.45) ? 2 : 1);
+  const until = Math.min(sim.year, lastYear(p));
+  for (let y = p.settled + 1; y <= until; y++) {
+    const s =
+      p.rec.spouse >= 0 && y > p.wed && y <= lastYear(sim.persons[p.rec.spouse])
+        ? sim.persons[p.rec.spouse]
+        : null;
+    if (p.children.length >= Math.max(want(p), s ? want(s) : 0)) continue;
+    const fertile = (x: LivePerson): boolean => {
+      const age = y - x.rec.born;
+      return age >= 18 && age <= (s && x.rec.sex === 'm' ? 58 : 44);
+    };
+    if (!fertile(p) || (s && !fertile(s)) || !r.chance(0.13)) continue;
+    // The child is of the house that rules, where one parent does.
+    const rules = (x: LivePerson): boolean => sim.living.some((l) => l.ruler === x.rec.id);
+    const house = s && rules(s) && !rules(p) ? s : p;
+    makePerson(sim, {
+      culture: house.rec.culture,
+      age: sim.year - y,
+      dynasty: house.rec.dynasty,
+      parents: s ? [person, s.rec.id] : [person],
+    });
   }
-  return p.children.filter((c) => lives(sim, c));
+  p.settled = Math.max(p.settled, until);
+  if (p.rec.spouse >= 0) {
+    const s = sim.persons[p.rec.spouse];
+    s.settled = Math.max(s.settled, Math.min(until, lastYear(s)));
+  }
+}
+
+/** Their children who live, the eldest first; two at most for most. */
+export function childrenOf(sim: Sim, person: number): number[] {
+  settleChildren(sim, person);
+  return sim.persons[person].children
+    .filter((c) => lives(sim, c))
+    .sort((a, b) => sim.persons[a].rec.born - sim.persons[b].rec.born || a - b);
+}
+
+/** Living kin of the same house, the nearest first, and what each is to them. */
+export function kinOf(sim: Sim, person: number): { person: number; word: string }[] {
+  const of = sim.persons[person].rec;
+  if (of.dynasty < 0) return [];
+  const parents = (x: number): number[] => sim.persons[x].rec.parents;
+  const meet = (a: readonly number[], b: readonly number[]): boolean =>
+    a.some((x) => b.includes(x));
+  const found: { person: number; word: string; near: number }[] = [];
+  for (const { rec } of sim.persons) {
+    if (rec.dynasty !== of.dynasty || rec.id === person || !lives(sim, rec.id)) continue;
+    const f = rec.sex === 'f';
+    const above = rec.parents.flatMap(parents);
+    const [near, word] = rec.parents.includes(person)
+      ? [0, f ? 'daughter' : 'son']
+      : above.includes(person)
+        ? [1, f ? 'granddaughter' : 'grandson']
+        : meet(rec.parents, of.parents)
+          ? [2, f ? 'sister' : 'brother']
+          : meet(above, of.parents)
+            ? [3, f ? 'niece' : 'nephew']
+            : meet(rec.parents, of.parents.flatMap(parents))
+              ? [4, f ? 'aunt' : 'uncle']
+              : [5, f ? 'kinswoman' : 'kinsman'];
+    found.push({ person: rec.id, word, near });
+  }
+  return found.sort(
+    (a, b) =>
+      a.near - b.near ||
+      sim.persons[a.person].rec.born - sim.persons[b.person].rec.born ||
+      a.person - b.person,
+  );
 }
 
 export function title(government: Government, sex: 'f' | 'm'): string {
@@ -150,6 +213,27 @@ export function leaveOffice(sim: Sim, realm: LiveRealm): void {
     for (const r of sim.persons[realm.ruler].rec.roles)
       if (r.to < 0 && r.ref === `realm/${realm.id}`) r.to = sim.year;
   realm.ruler = -1;
+  endRegency(sim, realm);
+}
+
+/** Someone grown rules for a child until the child is `GROWN`. */
+export const GROWN = 16;
+export function beginRegency(sim: Sim, realm: LiveRealm, regent: number): void {
+  realm.regent = regent;
+  sim.persons[regent].rec.roles.push({
+    role: 'regent',
+    ref: `realm/${realm.id}`,
+    from: sim.year,
+    to: -1,
+  });
+}
+
+export function endRegency(sim: Sim, realm: LiveRealm): void {
+  if (realm.regent < 0) return;
+  for (const r of sim.persons[realm.regent].rec.roles)
+    if (r.to < 0 && r.role === 'regent' && r.ref === `realm/${realm.id}`)
+      r.to = Math.min(sim.year, lastYear(sim.persons[realm.regent]));
+  realm.regent = -1;
 }
 
 export function makeDynasty(sim: Sim, founder: number, event: number): number {
@@ -175,12 +259,42 @@ export function makeDynasty(sim: Sim, founder: number, event: number): number {
   return id;
 }
 
+/**
+ * What took someone nobody killed: age from `OLD` on, before that one of the common deaths. `how`
+ * follows "died", `why` completes "because …".
+ */
+export const OLD = 58;
+export function deathOf(sim: Sim, person: number, harbor: number): { how: string; why: string } {
+  const p = sim.persons[person].rec;
+  const age = sim.year - p.born;
+  const x = `{person/${person}}`;
+  if (age >= OLD) return { how: 'of age', why: `${x} was old` };
+  const r = sim.rng('deaths');
+  const ways: { how: string; why: string }[] = [
+    { how: 'of a fever', why: `a fever had come over ${x} and did not break` },
+    { how: 'of a wasting sickness', why: `no healer could name what ailed ${x}` },
+    { how: 'in a fire', why: `the hall had caught fire while ${x} slept` },
+  ];
+  if (age >= 12)
+    ways.push(
+      { how: 'of a fall from a horse', why: `the horse of ${x} had stumbled` },
+      { how: 'on a hunt', why: `the quarry had turned on ${x}` },
+    );
+  if (age >= 12 && harbor > 0.3)
+    ways.push({ how: 'at sea', why: `a squall had caught the boat ${x} was in` });
+  if (p.sex === 'f' && age >= 18 && age < 44) {
+    const birth = { how: 'in childbirth', why: `the birth had gone badly, and the child died too` };
+    ways.push(birth, birth);
+  }
+  return r.pick(ways);
+}
+
 /** Closes the lives of those who are not remembered to have died of anything but age. */
 export function closePersons(sim: Sim): void {
   for (const p of sim.persons) {
     if (p.rec.died >= 0 || p.ends > sim.year) continue;
     p.rec.died = p.ends;
-    p.rec.death = 'of age';
+    p.rec.death = p.ends - p.rec.born >= OLD ? 'of age' : '';
     for (const r of p.rec.roles) if (r.to < 0) r.to = p.ends;
   }
   const rules = new Set(sim.living.map((r) => r.dynasty));

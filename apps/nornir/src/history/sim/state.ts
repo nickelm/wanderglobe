@@ -35,6 +35,8 @@ export const YEARS = 3000;
 /** Growth, migration and borders move in steps of this many years; people and wars year by year. */
 export const TICK = 5;
 export const SAMPLE_YEARS = 25;
+/** The longest crossing (km of travel) that makes neighbors of two shores, and that armies dare. */
+export const STRAIT = 90;
 
 /** Something that hurt or helped, kept to be named as a cause later. */
 export interface Blow {
@@ -72,11 +74,11 @@ export interface LiveRealm {
   lastWork: number;
   /** Neighbors: realm id → regions of theirs that touch ours. */
   neighbors: Map<number, number>;
-  /** Regions taken by war from others since it was founded, by the loser. */
-  conquered: Map<number, number>;
+  /** Regions taken by war from others since it was founded, by the loser, and the last such event. */
+  conquered: Map<number, { n: number; event: number }>;
   goods: string[];
-  /** The last event that took land from it, −1 for none. */
-  lastLoss: number;
+  /** Who rules for a ruler not yet grown, −1 for none. */
+  regent: number;
   /** The bare name its titles are made with: "the Kingdom of {country}". */
   country: NameId;
 }
@@ -90,8 +92,11 @@ export interface LivePerson {
   craft: number;
   piety: number;
   children: number[];
-  /** Whether their children have been settled on. */
-  knownChildren: boolean;
+  /** How many children they would have, −1 until asked, and the year up to which births are settled. */
+  wanted: number;
+  settled: number;
+  /** The year they married, −1 before. */
+  wed: number;
   /** The year age would take them. */
   ends: number;
 }
@@ -106,7 +111,21 @@ export interface Relation {
   alliance: number;
   trade: number;
   /** Land one holds that the other lost, or a throne it could inherit. */
-  claims: { by: number; region: number; event: number; how: string; kind: 'land' | 'throne' }[];
+  claims: Claim[];
+  /** What one of two allies has not forgiven the other. */
+  grudge?: { event: number; how: string };
+}
+
+export interface Claim {
+  by: number;
+  region: number;
+  event: number;
+  how: string;
+  kind: 'land' | 'throne';
+  /** The realm both claim to follow, for heirs of one realm who never held the land. */
+  heirOf?: number;
+  /** The two houses a marriage joined, for a throne: once one is gone or put away, so is the claim. */
+  houses?: [number, number];
 }
 
 export interface LiveSettlement {
@@ -344,7 +363,11 @@ export class Sim {
   }
 
   strikeRealm(realm: LiveRealm, event: number, how: string, force: number): void {
-    if (realm.blows.some((b) => b.event === event)) return;
+    const same = realm.blows.find((b) => b.event === event);
+    if (same) {
+      if (force > same.force) [same.how, same.force] = [how, force];
+      return;
+    }
     realm.blows.push({ event, year: this.year, how, force });
     if (realm.blows.length > 12) realm.blows.shift();
   }
