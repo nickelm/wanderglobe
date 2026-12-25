@@ -827,6 +827,8 @@ export class Panel {
         return this.faith(id, events);
       case 'faction':
         return this.faction(id, events);
+      case 'tribe':
+        return this.tribe(id, events);
       case 'trace':
         return this.trace(id, events);
       case 'region':
@@ -1520,6 +1522,42 @@ export class Panel {
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
   }
 
+  private tribe(id: number, events: HistoryEvent[]): HTMLElement[] {
+    const { model } = this;
+    const t = model.record.tribes[id];
+    return [
+      this.header(`tribe/${id}`, 'Tribe of the present', `as of ${model.end}`),
+      h('p', {}, this.sentence(t.text, model.end)),
+      this.facts([
+        ['Home', this.link(`region/${t.home}`)],
+        ['People', `${about(t.people)}, ${t.kind}`],
+        ['Of the', this.link(`culture/${t.culture}`)],
+        ['Faith', t.faith >= 0 && this.link(`faith/${t.faith}`)],
+        ['Land', plural(t.regions.length, 'region')],
+      ]),
+      t.stances.length > 0 &&
+        this.section(
+          'How it stands with the factions beside it',
+          h(
+            'ul',
+            { class: 'rows' },
+            t.stances.map((a) =>
+              h(
+                'li',
+                {},
+                h('span', { class: `stance ${a.stance}` }, cap(a.stance)),
+                ' toward ',
+                this.link(`faction/${a.faction}`),
+                ': ',
+                this.sentence(a.because, model.end),
+              ),
+            ),
+          ),
+        ),
+      this.events(events, 'How it came to be'),
+    ].filter((x): x is HTMLElement => x instanceof HTMLElement);
+  }
+
   private trace(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { record } = this.model;
     const t = record.traces[id];
@@ -1527,7 +1565,7 @@ export class Panel {
     const size = Object.entries(edit)
       .map(([k, v]) =>
         Array.isArray(v)
-          ? `${v.length / 3} points`
+          ? `${k} ${plural(v.length, 'stretch', 'stretches')}`
           : typeof v === 'number'
             ? `${k} ${count(v)}${k === 'walls' ? '' : ' m'}`
             : `${v as string}`,
@@ -1551,7 +1589,8 @@ export class Panel {
                   t.realm >= 0 || t.culture >= 0 ? ', ' : '',
                 ]
               : null,
-            t.realm >= 0
+            // A realm that held a town when it was left did not build it.
+            t.realm >= 0 && t.settlement < 0
               ? this.link(`realm/${t.realm}`, t.made)
               : t.culture >= 0
                 ? this.link(`culture/${t.culture}`)
@@ -1559,6 +1598,7 @@ export class Panel {
           ],
         ],
         ['People', t.realm >= 0 && t.culture >= 0 && this.link(`culture/${t.culture}`)],
+        ['Last under', t.settlement >= 0 && t.realm >= 0 && this.link(`realm/${t.realm}`, t.left)],
         ['Was', t.settlement >= 0 && this.link(`settlement/${t.settlement}`, t.made)],
         ['Stone', t.stone],
         ['Region', this.link(`region/${t.region}`)],
@@ -1588,6 +1628,7 @@ export class Panel {
       value: record.regions.people[k * model.regions + id],
     }));
     const t = model.timeline;
+    const tribe = record.tribes.find((x) => x.regions.includes(id));
     return [
       this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² of ${BIOMES[s.biome[id]]}`),
       this.live((year) => {
@@ -1622,6 +1663,7 @@ export class Panel {
             s.coast[id] > 0 ? `${s.river[id] > 5 ? ', ' : ''}on the sea` : null,
           ],
         ],
+        ['Home of', tribe !== undefined && this.link(`tribe/${tribe.id}`)],
         ['Could feed', `${about(record.regions.capacity[id])} people`],
         [
           'Named lands',
