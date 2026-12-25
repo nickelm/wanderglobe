@@ -509,8 +509,15 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
 }
 
 /** People of one region come to live in another. */
-function arrive(sim: Sim, from: number, to: number, count: number): void {
-  const culture = sim.culture[from];
+export function arrive(
+  sim: Sim,
+  from: number,
+  to: number,
+  count: number,
+  culture = sim.culture[from],
+  /** Why they dig beneath the people of `to`, for a band that comes to live there under the ground. */
+  beneath?: Cause[],
+): void {
   const was = sim.people[to];
   sim.people[to] = was + count;
   if (sim.culture[to] < 0) {
@@ -540,11 +547,14 @@ function arrive(sim: Sim, from: number, to: number, count: number): void {
     sim.minorityShare[to] *= was / (was + count);
     return;
   }
-  addMinority(sim, to, culture, count / (was + count));
+  if (beneath && !lodges(sim, to) && sim.minority[to] !== culture)
+    [sim.minority[to], sim.minorityShare[to]] = [culture, count / (was + count)];
+  else addMinority(sim, to, culture, count / (was + count));
+  if (beneath) settle(sim, to, beneath, culture, from);
 }
 
 /** Whether the minority of a region has a home of its own there, under the ground beside the others. */
-function lodges(sim: Sim, region: number): boolean {
+export function lodges(sim: Sim, region: number): boolean {
   const m = sim.minority[region];
   if (m < 0 || sim.culture[region] < 0) return false;
   const own = DWELLS[sim.cultures[m].rec.people];
@@ -1071,7 +1081,7 @@ const AGAIN: Readonly<Record<Dwelling, readonly [long: string, short: string]>> 
   bank: ['dug out the old rooms', 'swept the empty rooms'],
 };
 
-function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
+export function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
   const s = sim.settlements[id];
   const { region } = s.rec;
   const left = lastState(s);

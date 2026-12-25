@@ -42,7 +42,7 @@ export const UNDER_TUNING = {
   /** The share of a mixed district that shifts in a tick toward what each of its peoples can live on. */
   shift: 0.02,
   /** What vättar are of a district of others, once they have a home there. */
-  lodgers: 0.16,
+  lodgers: 0.24,
 } as const;
 
 interface Supplier {

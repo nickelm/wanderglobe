@@ -6,6 +6,7 @@
 import type { NamePart } from '../../naming/types';
 import { clamp01, exp, log, ramp } from '../maths';
 import type { Cause, Effect, HistoryEvent, War, WarKind } from '../record/types';
+import { fieldsLost } from './below';
 import { ruin } from './peoples';
 import { counted } from '../chronicle/prose';
 import { bentBy } from './culture';
@@ -964,7 +965,10 @@ function take(
   // Without its seat and any other town a realm is gone: the wilds round it have nobody to answer to.
   const rest = foe.regions.filter((i) => !taken.includes(i));
   if (capital && rest.every((i) => sim.seatOf(i) < 0)) taken.push(...rest);
+  // A realm that goes on elsewhere may still hold the halls beneath what it lost.
+  const goesOn = taken.length < foe.regions.length;
   for (const i of taken) {
+    if (goesOn && i !== foe.capitalRegion) fieldsLost(sim, i, foe, lead, e.id);
     sim.setOwner(i, lead.id, e.id);
     if (!us.lost.delete(i)) them.lost.set(i, foe.id);
   }

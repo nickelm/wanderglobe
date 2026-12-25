@@ -27,12 +27,14 @@ import type {
   SettlementState,
   Shard,
   Traits,
+  Tenancy,
   Treaty,
   War,
   PeopleKind,
 } from '../record/types';
 import type { LiveWork } from './greatWorks';
 import type { Dwelling, Land, Site } from './land';
+import type { Stratum } from './below';
 import { DWELLS, UnderLand } from './under';
 import { WorkedLand } from './workedLand';
 import type { Monument, Road } from './works';
@@ -301,6 +303,10 @@ export class Sim {
   readonly ownerLog = new Log();
   readonly cultureLog = new Log();
   readonly faithLog = new Log();
+  /** The stratum below, where a people lives beneath others or has another lord than they: `below.ts`. */
+  readonly belowLog = { owner: new Log(), culture: new Log(), faith: new Log() };
+  readonly below: (Stratum | null)[];
+  readonly tenancies: Tenancy[] = [];
   god: NameId = 0;
 
   // The present, per region.
@@ -331,6 +337,10 @@ export class Sim {
   readonly harvest: Float32Array;
   /** People a region feeds beyond its fields: the court, the ships and the carts bring the bread. */
   readonly fed: Float32Array;
+  /** What good terms with those beneath add to what a region feeds, as a share. */
+  readonly gives: Float32Array;
+  /** When a region last drove out those who lived beneath it. */
+  readonly shut = new Map<number, number>();
   /** What people under the ground live on beside the fields: `under.ts`. */
   readonly under: UnderLand;
   readonly blows: Blow[][];
@@ -384,6 +394,8 @@ export class Sim {
     this.waste = new Float32Array(n);
     this.harvest = new Float32Array(n).fill(1);
     this.fed = new Float32Array(n);
+    this.gives = new Float32Array(n);
+    this.below = Array.from({ length: n }, () => null);
     this.blows = Array.from({ length: n }, () => []);
     this.standing = Array.from({ length: n }, () => []);
     this.ruined = Array.from({ length: n }, () => []);
@@ -527,7 +539,8 @@ export class Sim {
     return (
       (this.under.feeds(region, fields, kind) + this.fed[region]) *
       (1 - 0.75 * this.corruption[region]) *
-      (1 - 0.6 * this.waste[region])
+      (1 - 0.6 * this.waste[region]) *
+      (1 + this.gives[region])
     );
   }
 

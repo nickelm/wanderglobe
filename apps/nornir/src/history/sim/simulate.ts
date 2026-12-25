@@ -11,6 +11,7 @@ import type { HistoryOptions, HistoryRecord } from '../record/types';
 import { RECORD_FORMAT, RECORD_VERSION } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 import { tellAges } from './ages';
+import { nestle, tend } from './below';
 import { useCaves } from './caves';
 import { befall, harvests } from './crises';
 import { driftCultures, foundSchools, learnCrafts } from './culture';
@@ -115,6 +116,7 @@ export function simulateHistory(
       harvests(sim);
       sim.under.buy();
       growPeoples(sim);
+      nestle(sim);
       growSettlements(sim);
       raiseChiefs(sim);
       surveyBorders(sim);
@@ -122,6 +124,7 @@ export function simulateHistory(
       weighRealms(sim);
       strainRealms(sim);
       surveyBorders(sim);
+      tend(sim);
       raiseCrowns(sim);
       dealWithNeighbors(sim);
       if (year < end) beginWars(sim);
@@ -184,11 +187,19 @@ export function simulateHistory(
     features: sim.features,
     caves: [...sim.caves.values()].sort((a, b) => a.cave - b.cave),
     works: sim.works.map((x) => x.rec),
+    halls: [],
+    deepRoads: [],
+    tenancies: sim.tenancies,
     ages,
     regions: {
       owner: sim.ownerLog.done(),
       culture: sim.cultureLog.done(),
       faith: sim.faithLog.done(),
+      below: {
+        owner: sim.belowLog.owner.done(),
+        culture: sim.belowLog.culture.done(),
+        faith: sim.belowLog.faith.done(),
+      },
       sampleYears: Int16Array.from(sampleYears),
       people: Uint32Array.from(people),
       under: Uint32Array.from(under),

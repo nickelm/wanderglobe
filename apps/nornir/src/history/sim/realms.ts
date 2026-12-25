@@ -3,6 +3,7 @@
  * parent to child, trade, marry and swear to each other, and how they tire, split and fall.
  */
 import type { NameId } from '../../naming/types';
+import { countBelow, lordGone } from './below';
 import { clamp, clamp01, ramp } from '../maths';
 import type { Cause, Government, HistoryEvent, TreatyKind } from '../record/types';
 import { counted } from '../chronicle/prose';
@@ -745,6 +746,7 @@ export function endRealm(sim: Sim, live: LiveRealm, event: number): void {
   leaveOffice(sim, live);
   live.rec.died = sim.year;
   live.rec.endEvent = event;
+  lordGone(sim, live.id, event);
   sim.living = sim.living.filter((x) => x !== live);
   closeWars(sim, live);
   if (live.overlord >= 0) setOverlord(sim, live, -1);
@@ -780,6 +782,7 @@ export function surveyBorders(sim: Sim): void {
         live.neighbors.set(b, (live.neighbors.get(b) ?? 0) + 1);
     }
   }
+  countBelow(sim);
 }
 
 /** Unclaimed land beside a realm comes under it, as far as its capital can rule. */
