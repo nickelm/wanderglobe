@@ -114,7 +114,7 @@ Weapons get speeds of 2.4 s (a dagger) to 5.5 s (a maul), and the floor is 1.5 s
 | 3.6 s        | 3.53 s       | 2.35 s       | 1.00                                     |
 | 5.0 s        | 4.90 s       | 3.27 s       | 1.00                                     |
 
-(For a människa, with or without styles.) Only a weapon whose calm swing is under 2.25 s brings the wolf to the floor. More haste from songs or gear would bring it there sooner, and then heavy weapons suit the wolf better.
+(For a människa, with a style on every swing or on none.) At today's cost of 35 a style the vigor does not pay for one on every swing under 3.5 s, and the wolf then does 0.87 to 0.89 of the bear's damage with a dagger, a sword or two weapons, and 1.00 with a maul; whether the cost grows with the swing is open (D-1068). Only a weapon whose calm swing is under 2.25 s brings the wolf to the floor. More haste from songs or gear would bring it there sooner, and then heavy weapons suit the wolf better.
 
 ### Styles go with the swing
 

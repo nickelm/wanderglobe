@@ -7071,7 +7071,7 @@ _Second wind_ goes off at once with its own cooldown and the global one, which n
 
 **A third way**, in proportion to the weapon's own swing before haste, makes the calm weapons equal and leaves the wolf at 0.86 to 0.88 of the bear with every weapon.
 
-**Recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. The cost of a style would then be told for the weapon in hand: 23 for a dagger, 35 for a sword, 54 for a maul. If the original's own rule is found first, that one goes before. **To look up:** a recollection without a source, not checked, has it that an open-source server for the original multiplies a style's cost by the weapon's speed before haste. That would be the third way, and "Just DAoC" and D-1040 would then disagree.
+**Recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. The cost of a style would then be told for the weapon in hand: 23 for a dagger, 35 for a sword, 53 for a maul. If the original's own rule is found first, that one goes before. **To look up:** a recollection without a source, not checked, has it that an open-source server for the original multiplies a style's cost by the weapon's speed before haste. That would be the third way, and "Just DAoC" and D-1040 would then disagree.
 
 **Beside it.** Under either cost a sword and a maul carry _Strike_ on every swing, and the vigor stands at 74 to 89 of 100 on average, where today's rule keeps it at 20. Vigor then limits nobody but by _Hamstring cut_. **Recommended:** left for the first play; more styles and training (phase 5) will want it.
 
