@@ -187,6 +187,7 @@
   tideLevel
   tidePhase
   tideShare
+  trailLayerOf
   turbidityOf
   walkHostOf
   waterCells
@@ -429,6 +430,9 @@
   type ObstacleSource
   PATH_LIMITS
   PHASE_ANGLES
+  type PeakTrailAnswer
+  PeakTrailLayer
+  type PeakTrailRecord
   type PeakTrailsAsk
   type PeakTrailsStats
   type PhaseAngles
@@ -450,11 +454,19 @@
   type Solid
   type SolidClass
   type StandBlock
+  type StoredTrail
   type SurfaceAnswer
+  TRAIL_DRAWN_UNDER
+  TRAIL_REACH
+  TRAIL_VERSION
   type ThunderEvent
   type TileGroundOptions
   type TrailBlock
   type TrailFail
+  type TrailGroundKey
+  type TrailLayerOptions
+  type TrailProgress
+  type TrailShelf
   WALK_FIELD
   WATER_CLASS
   type WalkAnswer
@@ -495,12 +507,14 @@
   loadWalkField
   nearWay
   packWalkField
+  peakTrailOf
   saveWalkField
   slopeClass
   solidBox
   solidDisc
   sunAngle
   tileGround
+  trailDrawn
   unpackWalkField
   walkFieldBytes
   walkFieldKey

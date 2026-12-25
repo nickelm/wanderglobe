@@ -22,6 +22,7 @@ import type { StoredSeams } from './networks/seamBake';
 import type { FinishResult } from './finishWorld';
 import type { PlanetParams } from './params';
 import type { World } from './pipeline';
+import type { StoredTrail } from './walk/trailRecord';
 
 /**
  * Bump whenever generation output changes, so cached worlds are regenerated. 42: the world graph
@@ -112,6 +113,11 @@ export const DB_NAME = 'wanderglobe-worlds';
 export const DB_VERSION = 2;
 /** The world cache's object store; a game may not name it. */
 const STORE = 'worlds';
+/**
+ * The trails up the peaks (WP-2.124a), one record each, beside the worlds they are of: they are laid
+ * after the world is stored. The store is made when the first trail is asked for.
+ */
+const TRAILS: GameStoreSpec = { name: 'trails', keyPath: 'key' };
 
 /** An object store a game names in the world database: its name and its records' key path. */
 export interface GameStoreSpec {
@@ -254,8 +260,13 @@ function complete(tx: IDBTransaction): Promise<void> {
   });
 }
 
+/** The world cache's object stores a database has. */
+const cacheStores = (db: IDBDatabase): string[] =>
+  [STORE, TRAILS.name].filter((name) => db.objectStoreNames.contains(name));
+
 export class WorldStore {
   private readonly connection: Connection;
+  private readonly trails: Connection;
   private closed = false;
 
   /**
@@ -265,6 +276,7 @@ export class WorldStore {
    */
   constructor(factory: IDBFactory = indexedDB, gameStores: readonly GameStoreSpec[] = []) {
     this.connection = new Connection(factory, gameStores);
+    this.trails = new Connection(factory, [TRAILS, ...gameStores]);
   }
 
   private open(): Promise<IDBDatabase> {
@@ -296,9 +308,36 @@ export class WorldStore {
     return (await request(db.transaction(STORE).objectStore(STORE).getAllKeys())) as string[];
   }
 
+  /** Deletes a world and its trails. */
   async delete(key: string): Promise<void> {
     const db = await this.open();
-    await request(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key));
+    const tx = db.transaction(cacheStores(db), 'readwrite');
+    tx.objectStore(STORE).delete(key);
+    if (db.objectStoreNames.contains(TRAILS.name)) {
+      const trails = tx.objectStore(TRAILS.name);
+      for (const k of (await request(trails.getAllKeys())) as string[])
+        if (k.startsWith(`${key}/`)) trails.delete(k);
+    }
+    await complete(tx);
+  }
+
+  /** Writes a trail's record (`trailRecord.ts`). Nothing once the store is closed. */
+  async saveTrail(trail: StoredTrail): Promise<void> {
+    if (this.closed) return;
+    const db = await this.trails.open();
+    if (this.closed) return;
+    const tx = db.transaction(TRAILS.name, 'readwrite');
+    tx.objectStore(TRAILS.name).put(trail);
+    await complete(tx);
+  }
+
+  /** The trails' records under `keys`, in their order; null for one there is none of. */
+  async loadTrails(keys: readonly string[]): Promise<(StoredTrail | null)[]> {
+    if (this.closed || keys.length === 0) return keys.map(() => null);
+    const db = await this.trails.open();
+    const from = db.transaction(TRAILS.name).objectStore(TRAILS.name);
+    const got = await Promise.all(keys.map((k) => request(from.get(k))));
+    return got.map((r) => (r as StoredTrail | undefined) ?? null);
   }
 
   /**
@@ -308,12 +347,15 @@ export class WorldStore {
   close(): void {
     this.closed = true;
     this.connection.close();
+    this.trails.close();
   }
 
-  /** Empties the world cache; a game's stores stay. */
+  /** Empties the world cache, its trails with it; a game's stores stay. */
   async clear(): Promise<void> {
     const db = await this.open();
-    await request(db.transaction(STORE, 'readwrite').objectStore(STORE).clear());
+    const tx = db.transaction(cacheStores(db), 'readwrite');
+    for (const name of cacheStores(db)) tx.objectStore(name).clear();
+    await complete(tx);
   }
 }
 
@@ -332,7 +374,8 @@ export class GameStore<T> {
     readonly spec: GameStoreSpec,
     factory: IDBFactory = indexedDB,
   ) {
-    if (spec.name === STORE) throw new Error(`The object store "${STORE}" is the world cache's.`);
+    if (spec.name === STORE || spec.name === TRAILS.name)
+      throw new Error(`The object store "${spec.name}" is the world cache's.`);
     this.connection = new Connection(factory, [spec]);
   }
 
