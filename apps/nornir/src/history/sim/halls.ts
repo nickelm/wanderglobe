@@ -278,6 +278,7 @@ export function trouble(sim: Sim): void {
       if (h) {
         relight(sim, h, s);
         rehang(sim, h, s, r);
+        if (!h.trouble) reclaim(sim, h, s, r);
       }
       if (h?.trouble) {
         const roll = r.nextFloat();
@@ -334,6 +335,46 @@ function rehang(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
   );
   s.rec.events.push(e.id);
   setGate(sim, h, 'open', e.id);
+}
+
+/** Floors that an old trouble took are won back one day, when there are people for them. */
+function reclaim(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
+  const { id, region, levels } = s.rec;
+  if (s.state === 'declining' || s.people < 200) return;
+  const floors = floorsOf(h.rec, levels);
+  const wet = floors.includes('drowned');
+  if ((!wet && !floors.includes('collapsed')) || !r.chance(wet ? 0.035 : 0.02)) return;
+  const level = wet ? floors.indexOf('drowned') + 1 : floors.indexOf('collapsed') + 1;
+  const at = `{settlement/${id}}`;
+  const n = floors.filter((f) => f === 'drowned').length;
+  const text = wet
+    ? r.pick([
+        `After ${counted(2 + r.int(9), 'year')} of buckets the people of ${at} stood on the floor of ${n > 1 ? 'the drowned levels' : `the ${ordinal(level)} level`} again`,
+        `A drain was driven in to ${at} from the valley, and one spring the water ran out of ${n > 1 ? 'the drowned levels' : `the ${ordinal(level)} level`}`,
+      ])
+    : r.pick([
+        `The people of ${at} carried the fallen rock out of the ${ordinal(level)} level, basket by basket, and found the tools still hanging there`,
+        `The ${ordinal(level)} level of ${at} was dug out again, and vaulted this time`,
+      ]);
+  const e = sim.emit('hall-mended', region, text, {
+    who: [['place', `settlement/${id}`]],
+    because: [
+      {
+        fact: r.pick([
+          `there were ${counted(Math.round(s.people / 50) * 50, 'soul')} in the levels above, and no room to lay a table`,
+          'the old maps showed ore down there',
+          'nobody had liked to sleep over it',
+        ]),
+      },
+    ],
+    effects: [{ what: 'gained', ref: `settlement/${id}`, text: 'a part of the old halls again' }],
+    weight: 0.06,
+    settlement: id,
+  });
+  s.rec.events.push(e.id);
+  floors.forEach((f, k) => {
+    if (wet ? f === 'drowned' : k + 1 === level) setFloor(sim, h, k + 1, 'open', e.id);
+  });
 }
 
 /** Whether a hall is dug deeper now: not while it is in trouble, half empty, or below water. */
@@ -948,6 +989,8 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
   const end = (event: number, by: EntityRef): void => {
     [x.to, x.end, x.by] = [sim.year, event, by];
     sim.heldHalls.delete(region);
+    // Another hall of the same mountain may have something in it still.
+    for (const id of sim.ruined[region]) if (heldBy(sim, id)) sim.heldHalls.set(region, id);
     sim.settlements[id].rec.events.push(event);
     setGate(sim, h, 'open', event, { by });
   };
@@ -955,6 +998,8 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
     const live = claimant(sim, id, region);
     if (!live) return;
     const own = sim.cultures[live.rec.culture].rec.people === 'dvärgar';
+    // Nobody asks a gruvrå for a mine with nothing left in it.
+    if (x.being === 'gruvrå' && f.cause === 'vein') return;
     const e = sim.emit(
       'hall-retaken',
       region,
@@ -1037,6 +1082,13 @@ function resettle(sim: Sim, id: number, f: HallFall, live: LiveRealm, event: num
   const beside = sim.ground.ways[region].some((w) => sim.owner[w.to] === live.id);
   if (sim.owner[region] < 0 && beside)
     sim.setOwner(region, live.id, sim.settlements[id].rec.states.at(-1)!.event);
+}
+
+/** Who freed a fallen hall, for those who come to live there: within living memory, or null. */
+export function freedBy(sim: Sim, id: number): Cause | null {
+  const x = lying(sim.halls.get(id))?.holders.at(-1);
+  if (!x || x.to < 0 || sim.year - x.to > 90) return null;
+  return { event: x.end, how: `it was free of ${x.words}` };
 }
 
 /** A fallen hall is lived in again. */

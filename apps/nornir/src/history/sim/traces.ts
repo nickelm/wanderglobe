@@ -110,7 +110,7 @@ export function leaveTraces(sim: Sim): Trace[] {
         template: 'the Ruins of {0}',
         base: sim.settlementName(s.rec.id),
         text: s.rec.under
-          ? `The houses of {settlement/${s.rec.id}} that stood ${s.site.dwelling === 'hall' ? 'outside the gate' : 'on the hill'}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event)}`
+          ? `The ${s.site.dwelling === 'hall' ? 'village outside the gate' : 'yard on the hill over the rooms'} of {settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event)}`
           : `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}${leftWords(sim, last.event)}`,
         edit: (state) => ({
           call: 'addRuin',

@@ -1077,7 +1077,7 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
   const nth = ordinal(Math.max(1, years));
   const count = hallOf(sim, seat).rec.sieges.length;
   const turn = (ways: readonly string[]): string => ways[(seat + count) % ways.length];
-  const home = `{person/${cb}} had not opened the gate for ${B} once`;
+  const home = `{person/${cb}} of ${B} had not opened the gate once`;
   const text = {
     gate: turn([
       `After ${time} {person/${ca}} of ${A} burned through the third door of ${at} and took it from {person/${cb}} of ${B}`,
@@ -1388,6 +1388,10 @@ function conquer(by: LiveRealm, from: LiveRealm, n: number, event: number): void
   by.conquered.set(from.id, { n: (by.conquered.get(from.id)?.n ?? 0) + n, event });
 }
 
+/** The town a district is known by, or the district where nobody is left in one. */
+const lostPlace = (sim: Sim, region: number): string =>
+  sim.seatOf(region) >= 0 ? `{settlement/${sim.seatOf(region)}}` : `{region/${region}}`;
+
 /** A court that lost its capital goes to the greatest town it has left. */
 function flee(sim: Sim, foe: LiveRealm, e: HistoryEvent): void {
   const best = greatestTown(sim, foe);
@@ -1436,7 +1440,7 @@ function fall(
         {
           event: e.id,
           how: whole
-            ? `{settlement/${sim.seatOf(by.id === sim.owner[w.rec.goal] ? w.rec.goal : foe.capitalRegion)}} was lost`
+            ? `${lostPlace(sim, by.id === sim.owner[w.rec.goal] ? w.rec.goal : foe.capitalRegion)} was lost`
             : 'its last district was taken',
         },
         ...sim.causesOf(foe.blows, 2).filter((c) => 'event' in c && c.event !== e.id),

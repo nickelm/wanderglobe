@@ -5,7 +5,7 @@
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
 import { closeRoads } from './deepRoads';
-import { barred, digsOn, hallAgain, hasDark, isDeep, light } from './halls';
+import { barred, digsOn, freedBy, hallAgain, hasDark, isDeep, light } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
@@ -1090,6 +1090,8 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
   const left = lastState(s);
   const long = sim.year - left.year > 90;
   const words = AGAIN[s.site.dwelling];
+  // Where something was driven out of it in living memory, that is why.
+  const free = freedBy(sim, id);
   const e = sim.emit(
     'settlement-refounded',
     region,
@@ -1099,7 +1101,7 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
     {
       who: [['founder', `culture/${settlers}`]],
       because: [
-        ...because,
+        ...(free ? [free] : because),
         { event: left.event, how: `the place had stood empty since ${left.year}` },
       ],
       effects: [{ what: 'founded', ref: `settlement/${id}`, text: 'again' }],
