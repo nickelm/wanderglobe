@@ -1,10 +1,10 @@
 /**
  * The galtbärsärk (WP-2.170, D-1071): the bärsärk's overlay with the boar's shape and its gift, the
- * charge (D-1070, `charge.test.ts`). That it is roused as its fight begins and charges from the end of
- * its roar; that nothing slows it on its way and nobody outruns it; when it does not charge, and that
- * it keeps the charge for later; every end of one on the ground; that no swing is won or lost by it;
- * two of them; and that it is about as hard a fight as the bärsärk of its people, under both rules of
- * when the player's styles strike.
+ * charge (D-1070, `charge.test.ts`). That it is roused as its fight begins and charges from the end
+ * of its roar; that nothing slows it on its way and nobody outruns it; when it does not charge, and
+ * that it keeps the charge for later; every end of one on the ground; that no swing is won or lost
+ * by it; two of them; and that it is about as hard a fight as the bärsärk of its people, under both
+ * rules of when the player's styles strike.
  */
 import { describe, expect, it } from 'vitest';
 import { capsuleInShape, shapeById } from '../src/game/character/shapes';

@@ -1,9 +1,9 @@
 /**
  * Where the first foes stand on the proving ground (WP-2.161): a spot for each kind on its open
- * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`,
- * the dozen that the package's budget is measured on, the rövare and the bärsärkar of the other
- * peoples, and the ulvhednar and the galtbärsärkar of all five. Suggestions for the page: no mesh marks a camp or a ruin
- * yet.
+ * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`, the
+ * dozen that the package's budget is measured on, the rövare and the bärsärkar of the other
+ * peoples, and the ulvhednar and the galtbärsärkar of all five. Suggestions for the page: no mesh
+ * marks a camp or a ruin yet.
  */
 import type { FoeKindId } from '../foes';
 

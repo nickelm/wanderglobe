@@ -3,9 +3,10 @@
  * (`kinds.ts`); the numbers in one table (`numbers.ts`); headless rules over WP-2.126's combat for
  * the foes on two legs and the bjära, each on its own character controller (`foes.ts`), with a
  * kind's own rules as an overlay (`overlays.ts`: the bärsärk's, the ulvhedin's and the
- * galtbärsärk's in `berserk.ts`, the draug's in `draug.ts`, the bjära's in `bjara.ts`); the events their host draws (`events.ts`);
- * what a foe of a people looks like and carries (`looks.ts`); and the steering they share
- * (`steer.ts`). The varg's and the jättevarg's rules are the wolves' (`../wolves`).
+ * galtbärsärk's in `berserk.ts`, the draug's in `draug.ts`, the bjära's in `bjara.ts`); the events
+ * their host draws (`events.ts`); what a foe of a people looks like and carries (`looks.ts`); and
+ * the steering they share (`steer.ts`). The varg's and the jättevarg's rules are the wolves'
+ * (`../wolves`).
  */
 export { FOE_KIND_IDS, FOE_KINDS, foeKind, isFoeKind, kindLabel } from './kinds';
 export type { FoeKind, FoeKindId, Gender, KindLore, KindName } from './kinds';

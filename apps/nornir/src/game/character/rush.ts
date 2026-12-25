@@ -1,14 +1,14 @@
 /**
  * How a body charges (WP-2.170, D-1070): straight at a point that may move, at a speed no gait has,
- * and dead still where it arrives. For any body on a `CharacterController`, a foe's or the player's.
- * Whether and how long one may is the combat's rule (`Combat.charge`).
+ * and dead still where it arrives. For any body on a `CharacterController`, a foe's or the
+ * player's. Whether and how long one may is the combat's rule (`Combat.charge`).
  *
  * At 25 m/s a body goes 0.42 m in a step of the rules. `rush` divides that, so that it reads the
  * ground and meets what stands on it as often as one who walks, and passes through nothing. It does
- * not ease: it goes at the full speed at once and turns with its target at once, whatever its people's
- * turning. It goes round a trunk as anybody who runs into its side does, steps up what the body steps
- * up, and stops at a wall, a slope too steep to climb, water its body may not enter, and the edge of
- * a drop it would fall from. A slope does not slow it.
+ * not ease: it goes at the full speed at once and turns with its target at once, whatever its
+ * people's turning. It goes round a trunk as anybody who runs into its side does, steps up what the
+ * body steps up, and stops at a wall, a slope too steep to climb, water its body may not enter, and
+ * the edge of a drop it would fall from. A slope does not slow it.
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
@@ -40,9 +40,9 @@ function wayTo(c: CharacterController, to: Readonly<Vec3d>): number {
 }
 
 /**
- * `dt` seconds of a rush at `to` (planet-centered, m), in place of the controller's own step. Where it
- * says `there` or `stopped` the body stands still; one whose rush is broken off keeps the speed it has
- * (`endRush`).
+ * `dt` seconds of a rush at `to` (planet-centered, m), in place of the controller's own step. Where
+ * it says `there` or `stopped` the body stands still; one whose rush is broken off keeps the speed
+ * it has (`endRush`).
  */
 export function rush(
   c: CharacterController,
@@ -93,9 +93,10 @@ export function endRush(c: CharacterController, most = 0): void {
 const LOOK = { dt: 1 / 60, detour: 1.15, near: 0.3 };
 
 /**
- * Whether a body can rush to `to` as things stand: one like it goes there now, by the same steps, and
- * then on to its target's `feet`, over the bare ground, for one who stands on a ledge at arm's length
- * is not reached. Going round a trunk is a way; one much longer than the straight line is none.
+ * Whether a body can rush to `to` as things stand: one like it goes there now, by the same steps,
+ * and then on to its target's `feet`, over the bare ground, for one who stands on a ledge at arm's
+ * length is not reached. Going round a trunk is a way; one much longer than the straight line is
+ * none.
  */
 export function wayOpen(
   c: CharacterController,

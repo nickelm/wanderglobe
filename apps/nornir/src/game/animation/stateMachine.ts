@@ -366,9 +366,9 @@ export const ANIMATOR_TUNING = {
     beast: { every: 1.9, tilt: 0.065, reach: 0.035, turn: 0.2, breath: 1.6 },
   },
   /**
-   * A charge (WP-2.170): no stride keeps up with 25 m/s, so the feet are not held to the ground, and
-   * what says how fast it goes is the body, that lies forward by `lean` (rad) over a long stride of
-   * `stride` rounds a second. It comes and goes by half in `halflife` s.
+   * A charge (WP-2.170): no stride keeps up with 25 m/s, so the feet are not held to the ground,
+   * and what says how fast it goes is the body, that lies forward by `lean` (rad) over a long
+   * stride of `stride` rounds a second. It comes and goes by half in `halflife` s.
    */
   charge: { lean: 0.3, stride: 1.9, halflife: { in: 0.045, out: 0.08 } },
 };

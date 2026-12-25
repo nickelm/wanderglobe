@@ -44,8 +44,9 @@ const DEEP: Build = {
 };
 
 /**
- * The tail's middle line, from its root on the hips to its tuft, with its radius. It is carried high
- * and to a side, as an angry boar's is, so that nothing of it hangs between the legs from in front.
+ * The tail's middle line, from its root on the hips to its tuft, with its radius. It is carried
+ * high and to a side, as an angry boar's is, so that nothing of it hangs between the legs from in
+ * front.
  */
 export function boarTail(b: Pick<BeastBody, 'hip'>): [number, number, number, number][] {
   const [, py, pz] = b.hip;

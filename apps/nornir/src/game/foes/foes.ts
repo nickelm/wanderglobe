@@ -46,10 +46,11 @@
  * side; one who runs so as to stay at its back is seldom struck. A group is of one people.
  *
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
- * each step, at a sighting, at a blow, at the flight and at every change of state, over the
- * methods of `Foes` marked as the overlays'. The bärsärk, the ulvhedin and the galtbärsärk roar,
- * rage and are spent, and the last charges (`berserk.ts`); the draug lies dormant in its ruin, rises, and walks by night (`draug.ts`); the
- * bjära roams, flees, watches and bites when cornered (`bjara.ts`).
+ * each step, at a sighting, at a blow, at the flight and at every change of state, over the methods
+ * of `Foes` marked as the overlays'. The bärsärk, the ulvhedin and the galtbärsärk roar, rage and
+ * are spent, and the last charges (`berserk.ts`); the draug lies dormant in its ruin, rises, and
+ * walks by night (`draug.ts`); the bjära roams, flees, watches and bites when cornered
+ * (`bjara.ts`).
  *
  * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
  * 1/60 s, and hands them the combat events it drains (`observe`); it reads each foe's pose

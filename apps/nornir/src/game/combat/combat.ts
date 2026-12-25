@@ -40,15 +40,15 @@
  *   own, and the hit's event says so. Nobody has them by chance; who is in a shape has them, in
  *   whichever (`shapeClock.ts`). The bear's gift is `might`, a heavier blow of the weapon, which no
  *   ability has a part in; the wolf's is `swift`, more haste.
- * - **The charge** (WP-2.170, D-1070), the boar's gift: a rush at one target, for any fighter that has
- *   `charges`. `charge` begins it at a hostile target that is ahead, in sight and 7 to 23 m off, and
- *   takes one of them. The rules hold it to that target: it ends as the target falls or leaves, as the
- *   charger takes another, falls or is stood up anew, or after 3 s. Who moves the body does so at the
- *   charge's own speed (`rush`, `../character/rush.ts`) and tells its end (`endCharge`): at the
- *   target, or where the ground lets it no farther. While it lasts nothing holds the charger
- *   (`Fighter.unstoppable`): a slow already on it has no effect until it is over, and one that lands
- *   does not take (`immune`), though the damage beside it does. It gives no damage of its own and
- *   touches no swing.
+ * - **The charge** (WP-2.170, D-1070), the boar's gift: a rush at one target, for any fighter that
+ *   has `charges`. `charge` begins it at a hostile target that is ahead, in sight and 7 to 23 m
+ *   off, and takes one of them. The rules hold it to that target: it ends as the target falls or
+ *   leaves, as the charger takes another, falls or is stood up anew, or after 3 s. Who moves the
+ *   body does so at the charge's own speed (`rush`, `../character/rush.ts`) and tells its end
+ *   (`endCharge`): at the target, or where the ground lets it no farther. While it lasts nothing
+ *   holds the charger (`Fighter.unstoppable`): a slow already on it has no effect until it is over,
+ *   and one that lands does not take (`immune`), though the damage beside it does. It gives no
+ *   damage of its own and touches no swing.
  * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
@@ -195,8 +195,8 @@ export class Fighter {
   }
 
   /**
-   * Whether nothing may hold it: while it charges. Whatever comes to slow, root, stun or mesmerize a
-   * fighter asks this first, and does not take.
+   * Whether nothing may hold it: while it charges. Whatever comes to slow, root, stun or mesmerize
+   * a fighter asks this first, and does not take.
    */
   get unstoppable(): boolean {
     return this.charging !== null;
@@ -530,8 +530,8 @@ export class Combat {
   }
 
   /**
-   * Why a fighter may not begin a charge at its target now, or null if it may. Whether a body can get
-   * there is its mover's to say (`wayOpen`).
+   * Why a fighter may not begin a charge at its target now, or null if it may. Whether a body can
+   * get there is its mover's to say (`wayOpen`).
    */
   chargeRefusal(id: string): Refusal | null {
     const f = this.get(id);
@@ -878,8 +878,8 @@ export class Combat {
   }
 
   /**
-   * Hamstring cut's: the target goes at a share of its speed for a while, unless nothing may hold it
-   * now. `hit`: a hit was told.
+   * Hamstring cut's: the target goes at a share of its speed for a while, unless nothing may hold
+   * it now. `hit`: a hit was told.
    */
   private slow(from: Fighter, to: Fighter, hit = false): void {
     const { slow: factor, duration } = this.n.abilities.hamstring;

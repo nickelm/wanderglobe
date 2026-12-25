@@ -6,8 +6,8 @@
  * The individuals (which draug, whose farm) are generated.
  *
  * The ids are plain letters. The eight here are the first zone's: the varg and the jättevarg, whose
- * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the draug, the
- * bjära and the rövare, whose rules are `Foes` (`foes.ts`).
+ * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the draug,
+ * the bjära and the rövare, whose rules are `Foes` (`foes.ts`).
  *
  * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
  * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should

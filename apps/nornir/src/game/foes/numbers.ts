@@ -325,9 +325,9 @@ const ulvhedin = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
 
 /**
  * A galtbärsärk's health and damage a second against those of a bärsärk of its people, so that for
- * one who stands and strikes it is about as hard (D-1071). It rages from the first blow to the last,
- * and each hurts it half as much again; the bärsärk is calm until it is hurt and then strikes half
- * again as hard. The charge weighs nothing in such a fight.
+ * one who stands and strikes it is about as hard (D-1071). It rages from the first blow to the
+ * last, and each hurts it half as much again; the bärsärk is calm until it is hurt and then strikes
+ * half again as hard. The charge weighs nothing in such a fight.
  */
 const GALTBARSARK = { health: 1.35, blow: 1.05 };
 
@@ -484,7 +484,8 @@ export const FOES = {
    * not feel the half of them). `turn` s into the roar it goes into its shape, a bear's or a
    * wolf's, for as long as the rule of all shapes has it (`shape`: 30 s, at most once in 300) and
    * with that shape's gift (`SHAPE_GIFTS`), and rages in it (moving faster, hurt more easily, never
-   * fleeing, with every hit a critical one). The galtbärsärk roars as its fight begins (`atOnce`). Then it is a person again, and spent for `spent.for` s.
+   * fleeing, with every hit a critical one). The galtbärsärk roars as its fight begins (`atOnce`).
+   * Then it is a person again, and spent for `spent.for` s.
    */
   rage: {
     below: 0.6,

@@ -1,9 +1,9 @@
 /**
  * The charge (WP-2.170, D-1070), the boar's gift, on fighters that are no foes: when one may begin
  * (`Combat.charge`), every way it ends, that nothing holds whoever is in it, and that it is neither
- * a blow nor a swing; then how a body goes (`src/game/character/rush.ts`): straight at a target that
- * may move, dead still where it arrives, round a trunk, and not through a wall, over an edge or into
- * the deep. The galtbärsärk's own are in `foesGaltbarsark.test.ts`.
+ * a blow nor a swing; then how a body goes (`src/game/character/rush.ts`): straight at a target
+ * that may move, dead still where it arrives, round a trunk, and not through a wall, over an edge
+ * or into the deep. The galtbärsärk's own are in `foesGaltbarsark.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
@@ -158,8 +158,8 @@ describe('the charge: the rule', () => {
   });
 
   /**
-   * One that charges the player, or stands before it, and gets its Hamstring cut: at once, where the
-   * cut is a slow and no more, or with the swing, where it goes with a blow.
+   * One that charges the player, or stands before it, and gets its Hamstring cut: at once, where
+   * the cut is a slow and no more, or with the swing, where it goes with a blow.
    */
   const cut = (charges: boolean, styles: 'atOnce' | 'swing' = 'swing') => {
     const f = field(2);

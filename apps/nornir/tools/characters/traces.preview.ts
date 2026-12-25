@@ -7,11 +7,12 @@
  *
  * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical,
  * criticalStrike,auto,swift,swiftStrike,tusk,tuskStrike (critical is a plain blow in the bear's
- * shape, swift one in the wolf's, tusk one in the boar's); RULE=swing the styles go with the swing (WP-2.173); PEOPLE=manniska,…;
- * ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night; CAM=side,chase (behind the
- * fighter, as the page has it); FPS=60 the page's frames; W and H a tile's size; SIZE=full the
- * textures of a desk screen; AT=0.05,0.2 other moments (s after the blow lands, or the use);
- * COST=1 the bands' time a frame on the main thread, for one fighter and for a dozen, no pictures.
+ * shape, swift one in the wolf's, tusk one in the boar's); RULE=swing the styles go with the swing
+ * (WP-2.173); PEOPLE=manniska,…; ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night;
+ * CAM=side,chase (behind the fighter, as the page has it); FPS=60 the page's frames; W and H a
+ * tile's size; SIZE=full the textures of a desk screen; AT=0.05,0.2 other moments (s after the blow
+ * lands, or the use); COST=1 the bands' time a frame on the main thread, for one fighter and for a
+ * dozen, no pictures.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

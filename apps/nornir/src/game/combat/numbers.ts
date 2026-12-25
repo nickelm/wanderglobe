@@ -118,8 +118,8 @@ export const COMBAT = {
   },
   /**
    * The charge, the boar's gift (WP-2.170, D-1070): a rush at one target, over in about a second.
-   * Niklas named World of Warcraft's as the model: the range is that one's 8 to 25 yards. Its speed is
-   * in none of the sources as a number, and ours, like all the rest here, is a tuning value.
+   * Niklas named World of Warcraft's as the model: the range is that one's 8 to 25 yards. Its speed
+   * is in none of the sources as a number, and ours, like all the rest here, is a tuning value.
    */
   charge: {
     /** Its speed (m/s): whoever runs goes 9. */

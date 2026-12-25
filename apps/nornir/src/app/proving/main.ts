@@ -65,26 +65,23 @@
  * the creator has kept another since; the page never writes its character to what the creator
  * keeps.
  *
- * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
- * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
- * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
- * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
- * a `j` after the number (`?wolves=3j`) under a jättevarg;
+ * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg` degrees
+ * from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the device;
+ * `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's rolls (1983
+ * and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with a `j` after the
+ * number (`?wolves=3j`) under a jättevarg;
  * `?foes=barsark.troll,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at
  * their spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`,
  * `alv`, `vatte:5`, `troll`; a bärsärk, an ulvhedin or a galtbärsärk of a people as `barsark.alv`,
- * `ulvhedin.troll`, `galtbarsark.vatte`, of a drawn one without;
- * `?foes=dozen` for the mixed dozen) and
- * `?night=1` starts after sunset; `?shape=bear`, `?shape=boar` or `?shape=wolf.black` draws the character in a
- * shape (P-056), in a coat after a dot, to look at: it moves and fights as before, so its hits
- * have no shape's mark;
- * `?styles=swing` has the styles go with the swing and `?styles=once` strike at once, as without it;
- * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
- * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
- * would undo);
- * `?timescale=k` runs the page's clock at k times real time (0 stops it);
- * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
- * tools a handle (`window.proving`).
+ * `ulvhedin.troll`, `galtbarsark.vatte`, of a drawn one without; `?foes=dozen` for the mixed dozen)
+ * and `?night=1` starts after sunset; `?shape=bear`, `?shape=boar` or `?shape=wolf.black` draws the
+ * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
+ * so its hits have no shape's mark; `?styles=swing` has the styles go with the swing and
+ * `?styles=once` strike at once, as without it; `?fresh` begins a new attempt instead of resuming
+ * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
+ * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
+ * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
+ * wolf; `?dev` hands the browser tools a handle (`window.proving`).
  */
 import './proving.css';
 import { WebGPURenderer } from 'three/webgpu';

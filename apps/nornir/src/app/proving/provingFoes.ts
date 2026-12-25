@@ -2,7 +2,8 @@
  * The foes on the proving ground's page (WP-2.161): the foes' rules over the fight's combat, their
  * figures through `FoeView`, the ring of a mood under each, and what the panel's buttons and the
  * address ask for. The host of the bärsärk, the ulvhedin, the galtbärsärk, the draug, the rövare of
- * every people and the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
+ * every people and the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the
+ * jättevarg keep.
  *
  * - **Groups.** A kind's button puts its group at its spot of the proving ground (`PROVING_DOZEN`;
  *   `PROVING_ROVARE` and `PROVING_BARSARK` for the peoples it leaves out, `PROVING_ULVHEDIN` and
@@ -122,8 +123,8 @@ const NUMBER = /^-?\d+(?:\.\d+)?$/;
  * (`rovare.troll`, or `troll` alone: a people by itself is its rövare), a number after a colon
  * (`draug:2`), a place after an at sign (`bjara@-60,-40`), and `dozen` (or `12`) for the mixed
  * dozen. What names no kind, or a people that is not the kind's, is left out. A bärsärk, an
- * ulvhedin or a galtbärsärk without a people is of a drawn one, and stands in place of whoever of its kind was named
- * for the same spot before.
+ * ulvhedin or a galtbärsärk without a people is of a drawn one, and stands in place of whoever of
+ * its kind was named for the same spot before.
  */
 export function foesOf(text: string | null): FoeAsk[] {
   const out: FoeAsk[] = [];
@@ -195,7 +196,7 @@ const MOOD_WORDS = {
 /** What a kind does in place of roaring. */
 const CALLS: Partial<Record<FoeKindId, string>> = { ulvhedin: 'howls' };
 /** What it says of one that charges, and how long at the least (s): a charge may be over in 0.3. */
-const CHARGES = { word: 'charges', most: 1.2 } as const;
+const CHARGES = { word: 'charges', most: 0.8 } as const;
 
 export interface ProvingFoesOptions {
   seed: number;

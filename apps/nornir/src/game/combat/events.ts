@@ -133,7 +133,8 @@ export type CombatEvent =
     }
   | { type: 'slowEnd'; time: number; id: string }
   /**
-   * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as there.
+   * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as
+   * there.
    */
   | {
       type: 'immune';

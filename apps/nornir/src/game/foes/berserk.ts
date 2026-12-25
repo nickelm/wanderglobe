@@ -1,8 +1,8 @@
 /**
  * The rage of those who go into a shape (WP-2.161, P-054; D-1029), the bärsärk's, the ulvhedin's
- * (WP-2.169) and the galtbärsärk's (WP-2.170), an overlay over the foes' base machine (`foes.ts`): a
- * mood over its states, told to the host as it changes, with the numbers of `FOES.rage`. They differ
- * in their shape (`Foe.hamn`), and so in its gift, and in when they are roused.
+ * (WP-2.169) and the galtbärsärk's (WP-2.170), an overlay over the foes' base machine (`foes.ts`):
+ * a mood over its states, told to the host as it changes, with the numbers of `FOES.rage`. They
+ * differ in their shape (`Foe.hamn`), and so in its gift, and in when they are roused.
  *
  * - **Rouse.** In a fight (chasing, or held below a refuge), once its health is at 60% or less or
  *   the fight has lasted 10 s, and no blow of its own is under way, it stops and roars, or howls,
@@ -15,18 +15,18 @@
  *   pass before it may be taken again, by the rule of every change of shape
  *   (`../combat/shapeClock.ts`), which has every hit it lands be a critical one, a tenth to the
  *   whole of the blow on top (D-1040), and lays the shape's gift on it: as a bear its weapons
- *   strike 1.5 times as hard, as a wolf it has a third of haste and strikes 1.5 times as often, and as
- *   a boar it has one charge.
+ *   strike 1.5 times as hard, as a wolf it has a third of haste and strikes 1.5 times as often, and
+ *   as a boar it has one charge.
  * - **Rage**, from the end of the roar until the shape is worn out: it moves at 1.25 times its
  *   row's speeds (a människa at 9.4 m/s in the chase: a player's run no longer leaves it behind),
  *   takes 1.5 times the damage of every blow, and does not flee. It has no haste of its own, as the
  *   original's has none.
- * - **The charge** (D-1070). Raging, with a charge left and no blow of its own on the way, it charges
- *   as soon as the combat's rule lets it (`Combat.charge`: its target ahead, in sight and 7 to 23 m
- *   off) and a body can get there straight (`wayOpen`); farther off it runs up first, and nearer it
- *   fights. It goes at the charge's speed whatever its people, up to where it stands to fight, each of
- *   a group to its own side of the target, and its swing falls when it would have fallen anyway. A charge not made while its target was near is still
- *   there for one that runs.
+ * - **The charge** (D-1070). Raging, with a charge left and no blow of its own on the way, it
+ *   charges as soon as the combat's rule lets it (`Combat.charge`: its target ahead, in sight and 7
+ *   to 23 m off) and a body can get there straight (`wayOpen`); farther off it runs up first, and
+ *   nearer it fights. It goes at the charge's speed whatever its people, up to where it stands to
+ *   fight, each of a group to its own side of the target, and its swing falls when it would have
+ *   fallen anyway. A charge not made while its target was near is still there for one that runs.
  * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, is slowed by a third, so that
  *   its swings come at 0.75 of their usual rate, with their usual force, and still takes 1.5 times
  *   the damage; it may flee again, as slowly.

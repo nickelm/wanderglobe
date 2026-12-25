@@ -8,39 +8,42 @@
  *   a people.
  * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
- * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day,
- *   the bärsärkar, the ulvhednar, the galtbärsärkar, the människor who rob and, 20 m off, the trolls: what a kind has in common shows.
+ * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day, the
+ *   bärsärkar, the ulvhednar, the galtbärsärkar, the människor who rob and, 20 m off, the trolls:
+ *   what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
  *   bärsärkar in their shape.
  * - `rage`: the bärsärk's roar, its rage and what comes after, from the side and near its face;
- *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the
- *   eye, the changes step by step; `shapefall`: it is struck down as the bear; `hamnfight`: one of
- *   each of `PEOPLE` (vatte,human,troll) from calm to spent, with the claws of its critical hits
+ *   `shape`: a whole fight of one that goes into its bear and out of it, 5 m and 30 m from the eye,
+ *   the changes step by step; `shapefall`: it is struck down as the bear; `hamnfight`: one of each
+ *   of `PEOPLE` (vatte,human,troll) from calm to spent, with the claws of its critical hits
  *   (WP-2.166) as the page has them; `charge`: the whole opening of a galtbärsärk of each of
  *   `PEOPLE` (WP-2.170), the roar, the change, the charge from `FAR` m (15) and the first blow,
  *   `STEP` s (0.05) between two tiles, from beside its way and as the player's camera sees it
- *   (`-chase`) and from close beside it (`-near`), with `ARMS` a player who fights; `brandish`: the same of `PEOPLE`, the roar and the weapons
- *   thrust up as the shape is taken, at the times of `AT` (s into the roar), near and as from 5 m;
- *   `blows`: three blows in a row of the rage of each of `PEOPLE`, `STEP` s (0.05) between two
- *   tiles; `beside`: a bärsärk, an ulvhedin and a galtbärsärk of each of `PEOPLE` beside the människa,
- *   calm and in their shapes, from 4 m and from 30 m; `fight`: a whole fight of the player, who holds `ARMS`
- *   stands and uses _Strike_ whenever it may (`STRIKE=0` never; WP-2.172), with one of each of
- *   `PEOPLE` of `KIND`, a draug too but not a bjära, which fights no fight, from its first step to a
- *   fall, `STEP` s (0.1) between two tiles, over each the time, what was struck and how far the
- *   player is to its next swing, `STYLES=swing` with the styles going with the swing (WP-2.173) and
- *   `STYLE=hamstring` that one in place of _Strike_; `runner`: three blows of one of each of
- *   `PEOPLE` of `KIND` at a player who runs from it as each begins, seen from beside the foe, and
- *   how far off they land (D-1066); `draug`: dormant, the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
- *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
- *   `night`: the ruin by day and under the page's Night.
+ *   (`-chase`) and from close beside it (`-near`), with `ARMS` a player who fights; `brandish`: the
+ *   same of `PEOPLE`, the roar and the weapons thrust up as the shape is taken, at the times of
+ *   `AT` (s into the roar), near and as from 5 m; `blows`: three blows in a row of the rage of each
+ *   of `PEOPLE`, `STEP` s (0.05) between two tiles; `beside`: a bärsärk, an ulvhedin and a
+ *   galtbärsärk of each of `PEOPLE` beside the människa, calm and in their shapes, from 4 m and
+ *   from 30 m; `fight`: a whole fight of the player, who holds `ARMS` stands and uses _Strike_
+ *   whenever it may (`STRIKE=0` never; WP-2.172), with one of each of `PEOPLE` of `KIND`, a draug
+ *   too but not a bjära, which fights no fight, from its first step to a fall, `STEP` s (0.1)
+ *   between two tiles, over each the time, what was struck and how far the player is to its next
+ *   swing, `STYLES=swing` with the styles going with the swing (WP-2.173) and `STYLE=hamstring`
+ *   that one in place of _Strike_; `runner`: three blows of one of each of `PEOPLE` of `KIND` at a
+ *   player who runs from it as each begins, seen from beside the foe, and how far off they land
+ *   (D-1066); `draug`: dormant, the rise, a blow coming, and the dissolve; `fall`: a rövare falls
+ *   and fades; `troll`: the troll that robs winds up; `bjara`: the hare, the ball, the watch,
+ *   cornered, and the unraveling; `night`: the ruin by day and under the page's Night.
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
- * shapefall,hamnfight,charge,brandish,blows,beside,fight,runner,draug,night,fall,troll,bjara for some (all by default);
- * PEOPLE= whose; KIND=ulvhedin or galtbarsark the shots of a rage of one that goes into the wolf or the boar, and any kind
- * on two legs for `fight` (a bärsärk); ARMS=maul,sword.dagger,… the player's there (sword); W and H a tile's
- * size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky the
- * stand-in wolf; DRAFT=1 the shapes that `beasts.preview.ts` made last.
+ * shapefall,hamnfight,charge,brandish,blows,beside,fight,runner,draug,night,fall,troll,bjara for
+ * some (all by default); PEOPLE= whose; KIND=ulvhedin or galtbarsark the shots of a rage of one
+ * that goes into the wolf or the boar, and any kind on two legs for `fight` (a bärsärk);
+ * ARMS=maul,sword.dagger,… the player's there (sword); W and H a tile's size; SIZE=full the
+ * textures of a desk screen (a touch screen's by default); WOLF=blocky the stand-in wolf; DRAFT=1
+ * the shapes that `beasts.preview.ts` made last.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';

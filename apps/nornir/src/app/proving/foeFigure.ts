@@ -18,11 +18,11 @@
  *   weapons are thrust to the sky, and are up at 1.1 s, as the dust thins on the beast, until the
  *   **rage** begins, whose first blow takes over from there. It is for the eye alone: no blow waits
  *   for it. While the clip is not there, it cheers and trembles.
- * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf or
- *   a boar with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home
- *   or falls. The beast is made with the person, long before it is wanted, so its files are fetched
- *   where such a foe is placed and nowhere else. Where they do not come, or the shape has no record
- *   (`shapeById`), the person rages as it is and glows faintly.
+ * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf or a
+ *   boar with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes
+ *   home or falls. The beast is made with the person, long before it is wanted, so its files are
+ *   fetched where such a foe is placed and nowhere else. Where they do not come, or the shape has
+ *   no record (`shapeById`), the person rages as it is and glows faintly.
  * - **Its charge** (D-1070), the galtbärsärk's: a second at 25 m/s, which no run keeps up with. The
  *   body lies forward over a long stride with its brow down (`ActorDrive.charging`), kicks up dust
  *   that stays along its way (`chargeDust.ts`), and has a short streak behind it (`fx/`).

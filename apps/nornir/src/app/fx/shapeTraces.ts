@@ -2,9 +2,9 @@
  * What a shape leaves in the air that no weapon draws (WP-2.170), in the bands of the traces'
  * (`ribbons.ts`), so it adds no draw and no shader:
  *
- * - **Tusks** (`TuskMarks`): the boar's mark on whoever it hit. Two strokes that begin low before the
- *   struck one, dig in as they part, and curve up to two points. From before they are a boar's two
- *   tusks, from the side one hook that comes up from below.
+ * - **Tusks** (`TuskMarks`): the boar's mark on whoever it hit. Two strokes that begin low before
+ *   the struck one, dig in as they part, and curve up to two points. From before they are a boar's
+ *   two tusks, from the side one hook that comes up from below.
  * - **A charge** (`ChargeStreaks`, D-1070): a few thin lines behind the body, as long as the way it
  *   made in the last moment. They say which way it came and that it was no run.
  *
@@ -18,8 +18,8 @@ import type { TraceBody } from './styleTraces';
 /** Marks and charges there may be at once; the oldest gives way. */
 const MARKS = 8;
 const CHARGES = 6;
-/** Places along a tusk, and the most a charge remembers. */
-const ALONG = 18;
+/** Places along a tusk, close together or its core jogs as it narrows; and the most a charge remembers. */
+const ALONG = 48;
 const PLACES = 40;
 /** The bodies the tables' lengths are for (m). */
 const BODY = 1.8;
