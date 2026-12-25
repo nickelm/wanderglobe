@@ -7409,3 +7409,19 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 ### D-1153 · 2026-12-25 · holds · Halls in the mountain are counted beside the towns
 
 **Decision.** D-067's 40 to 80 towns count places above the ground. Halls of 1,000 people or more have a bound of their own, 10 to 140. On seed 1983 that makes 59 towns and 85 halls. Put to Niklas with this recommendation on 2026-12-25, who answered "Proceed, thanks!". **Rationale.** A dvärg hall gathers in one mountain the people that another land spreads over villages, and a few large halls make better dungeons than many small ones.
+
+### D-1154 · 2026-12-25 · holds · Sites are judged on an estimate of the finished ground
+
+**Decision.** The snapshot (version 3) reads its hall sites, low hills, caves, dam sites and necks from the coarse heights times a gain per province, and the rock from a twin of the engine's rock function. A hall needs 800 m of estimated rise. **Rationale.** The coarse grid flattens mountains, so rock told 20 m down was missing from the finished ground in 13.7% of samples; it now is in 2.0%. At 900 m, one of 30 histories kept only 0.7% dvärgar. **Consequence.** The gains were measured on seeds 1983 and 4 with generator version 41 and must be measured again when the generator changes. A neck or dam site is a candidate only: two of seed 1983's seven necks are open water on the finished grid, and the engine refuses those when it builds works (D-1142).
+
+### D-1155 · 2026-12-25 · holds · What a great work is in the simulation
+
+**Decision.** A living ruler of a realm at peace begins a canal, dam, wall, mound, causeway, terraces or drains because of an event in the record: a fleet lost on the way round, a remembered hunger, two raids by one neighbor, a conqueror's death. The ruler guesses the labor, mostly too low. The work costs hands, harvest and lives each year, and war, plague, an heir or the ground can end it. The record logs each change that a work makes to capacity, ways and ports, and `checkRecord` replays them to today's land. A work closes none of the land's own ways; a wall makes the attack harder instead. **Rationale.** D-1142's conditions: a reason, a cost, consequences, a bound. Every later event that a work led to names it as a cause.
+
+### D-1156 · 2026-12-25 · open · How many great works, and how many still stand
+
+**Question.** Over 30 histories a typical one begins 33 works, two of them canals, and finishes one canal; 3 of 30 begin no canal. Of 171 finished dams 121 have burst by the present, and of 98 causeways 72 are broken. Is that the right measure? **Recommendation.** Keep it. A canal in two histories of three makes one worth finding, mounds never vanish, and a burst dam above a drowned village is a place to explore. `GREAT_WORKS_TUNING` changes each kind on its own.
+
+### D-1157 · 2026-12-25 · open · The rock function in the contract
+
+**Question.** The historian copies the engine's rock function, because the contract does not offer it. Today the copy agrees with the engine in every sample; it will drift when the geology changes. **Recommendation.** Add the function to `@nickelm/wanderglobe/contract` with the package that builds underground sites (D-1145), which needs it too. The contract changes only with Niklas's approval (D-680).

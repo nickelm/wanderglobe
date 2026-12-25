@@ -66,7 +66,7 @@ For the engine it means **underground sites**: a plan of passages and rooms, tak
 ## Order
 
 1. The way in for towns, roads, styles and names (P-059). Built on the branch, off by default.
-2. The underground peoples and the great works in the simulation. In progress on the branch.
+2. The underground peoples (done, D-1143, D-1154) and the great works (done, D-1155) in the simulation; then rule below the ground and the fall of halls. On the branch.
 3. Operators and dams from the history, so that ruins, mounds, walls and dams stand in the walked world.
 4. Underground sites: the ground, then the mesh and light, then the history's layouts. This moves WP-2.37 and part of D-115's phase 4 ahead.
 5. Works in the ground, the canal last.
@@ -74,4 +74,4 @@ For the engine it means **underground sites**: a plan of passages and rooms, tak
 
 ## Decision
 
-The direction is Niklas's (2026-12-25; D-1140, D-1142, D-1143). Open: the mesher (D-1144), the order (D-1145), commissions (D-1146).
+The direction is Niklas's (2026-12-25; D-1140, D-1142, D-1143). Open: the bounds of a great work in the ground (D-1142), the mesher (D-1144), the order (D-1145), commissions (D-1146), how many works (D-1156), the rock function in the contract (D-1157).
