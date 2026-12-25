@@ -38,6 +38,8 @@ export interface Shape {
   posture: People['posture'];
   /** How it holds itself besides while it roars. */
   cry?: People['posture'];
+  /** How it holds itself besides while it charges (D-1070). */
+  rush?: People['posture'];
   /** The capsule round it (m). */
   capsule: People['capsule'];
   /**
@@ -258,6 +260,13 @@ export const SHAPES: readonly Shape[] = [
     },
     // It bellows with its tusks to the front, and does not throw its head back as the others do.
     cry: { neck: [0.06, 0, 0], head: [0.14, 0, 0] },
+    // Its back level, its brow down and its tusks before it; the weapons trail low behind.
+    rush: {
+      spine: [0.42, 0, 0],
+      neck: [0.22, 0, 0],
+      head: [-0.1, 0, 0],
+      upperArm: [0.85, 0, 0.3],
+    },
     capsule: { radius: 0.48, height: 2.3 },
     held: { size: 1.12, hand: 1.6, trunk: 1.8 },
     // Its chest is in the way of a long haft as the bear's belly is.
@@ -351,6 +360,7 @@ export function shapeBody(s: Shape): People {
     limits: ITS_OWN,
     posture: s.posture,
     ...(s.cry && { cry: s.cry }),
+    ...(s.rush && { rush: s.rush }),
     surface: { kind: 'fur', moss: 0, furs: s.furs },
     skin: coats,
     hairColors: coats,

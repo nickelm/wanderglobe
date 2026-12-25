@@ -1,8 +1,8 @@
 /**
  * The foes on the proving ground's page (WP-2.161): the foes' rules over the fight's combat, their
  * figures through `FoeView`, the ring of a mood under each, and what the panel's buttons and the
- * address ask for. The host of the bärsärk, the ulvhedin, the draug, the rövare of every people and
- * the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
+ * address ask for. The host of the bärsärk, the ulvhedin, the galtbärsärk, the draug, the rövare of
+ * every people and the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
  *
  * - **Groups.** A kind's button puts its group at its spot of the proving ground (`PROVING_DOZEN`;
  *   `PROVING_ROVARE` and `PROVING_BARSARK` for the peoples it leaves out, `PROVING_ULVHEDIN` and
@@ -16,7 +16,8 @@
  *   time. Their events make and drop figures and are told to them with the combat's: a wind-up,
  *   a blow, a hit, the roar, the rage, the rise, the fall. Each figure is drawn between its
  *   foe's last two steps and placed relative to the eye (Rule 4).
- * - **The ring.** Under a bärsärk's roar, an ulvhedin's howl and a draug's rise, filling as the
+ * - **The ring.** Under a bärsärk's roar (a galtbärsärk's too), an ulvhedin's howl and a draug's
+ *   rise, filling as the
  *   rage or the fight nears; one that rages keeps a faint one beating under it. A blow has none:
  *   nobody steps out of it (D-1066).
  * - **The figures** are the character system's on the page's shared surface (`foeFigure.ts`),
@@ -120,8 +121,8 @@ const NUMBER = /^-?\d+(?:\.\d+)?$/;
  * The groups `?foes=` names, in its order: kinds by their ids, a people after a dot
  * (`rovare.troll`, or `troll` alone: a people by itself is its rövare), a number after a colon
  * (`draug:2`), a place after an at sign (`bjara@-60,-40`), and `dozen` (or `12`) for the mixed
- * dozen. What names no kind, or a people that is not the kind's, is left out. A bärsärk or an
- * ulvhedin without a people is of a drawn one, and stands in place of whoever of its kind was named
+ * dozen. What names no kind, or a people that is not the kind's, is left out. A bärsärk, an
+ * ulvhedin or a galtbärsärk without a people is of a drawn one, and stands in place of whoever of its kind was named
  * for the same spot before.
  */
 export function foesOf(text: string | null): FoeAsk[] {
@@ -193,6 +194,8 @@ const MOOD_WORDS = {
 } as const;
 /** What a kind does in place of roaring. */
 const CALLS: Partial<Record<FoeKindId, string>> = { ulvhedin: 'howls' };
+/** What it says of one that charges, and how long at the least (s): a charge may be over in 0.3. */
+const CHARGES = { word: 'charges', most: 1.2 } as const;
 
 export interface ProvingFoesOptions {
   seed: number;
@@ -217,6 +220,8 @@ interface Entry {
   ringMat: MeshBasicNodeMaterial;
   /** What the kind tells ahead: the roar, the rise. */
   telegraph: { at: number; duration: number } | null;
+  /** When its last charge began (s). */
+  chargedAt: number;
   drawn: FoeDrawn & { spot: Vec3d; forward: Vec3d; feet: Vec3d };
 }
 
@@ -330,6 +335,7 @@ export class ProvingFoes implements SceneExtra {
     const e = this.entries.get(id);
     if (!e?.foe.alive) return null;
     const { mood, kind } = e.foe;
+    if (mood === 'rage' && this.clock - e.chargedAt < CHARGES.most) return CHARGES.word;
     return (mood === 'rouse' && CALLS[kind.id]) || MOOD_WORDS[mood];
   }
 
@@ -375,7 +381,13 @@ export class ProvingFoes implements SceneExtra {
       en.view.tell(e);
     }
     const now = this.combat.time;
-    for (const ev of events) for (const en of this.entries.values()) en.view.take(ev, now);
+    for (const ev of events) {
+      if (ev.type === 'charge') {
+        const en = this.entries.get(ev.id);
+        if (en) en.chargedAt = this.clock;
+      }
+      for (const en of this.entries.values()) en.view.take(ev, now);
+    }
     const a = this.rules.alpha;
     const r = this.ground.radius;
     for (const e of this.entries.values()) {
@@ -539,6 +551,7 @@ export class ProvingFoes implements SceneExtra {
       ring,
       ringMat,
       telegraph: null,
+      chargedAt: -Infinity,
       drawn,
     });
   }

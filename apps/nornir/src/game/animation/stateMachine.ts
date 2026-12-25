@@ -118,6 +118,8 @@ export interface ActorDrive {
   posture: Posture;
   seat: number | null;
   stance: 'relaxed' | 'combat';
+  /** In a charge (D-1070): faster than any run, low and head first. */
+  charging: boolean;
   weaponClass: AnimWeaponClass;
   /** Beside a one-handed weapon. */
   offHand: AnimOffHand;
@@ -143,6 +145,7 @@ export function createDrive(): ActorDrive {
     posture: 'sit',
     seat: null,
     stance: 'relaxed',
+    charging: false,
     weaponClass: 'unarmed',
     offHand: 'none',
     drawn: false,
@@ -362,6 +365,12 @@ export const ANIMATOR_TUNING = {
     person: { every: 2.7, tilt: 0.035, reach: 0.02, turn: 0.08, breath: 0.35 },
     beast: { every: 1.9, tilt: 0.065, reach: 0.035, turn: 0.2, breath: 1.6 },
   },
+  /**
+   * A charge (WP-2.170): no stride keeps up with 25 m/s, so the feet are not held to the ground, and
+   * what says how fast it goes is the body, that lies forward by `lean` (rad) over a long stride of
+   * `stride` rounds a second. It comes and goes by half in `halflife` s.
+   */
+  charge: { lean: 0.3, stride: 1.9, halflife: { in: 0.045, out: 0.08 } },
 };
 
 /** 0: everything. 1: no IK, breath, or look but level. 2: the last pose held. */
@@ -393,10 +402,10 @@ export interface AnimatorState {
 export interface Carriage {
   /**
    * Turns the pose's bones: the trunk, head and legs by `body`, the arms by `arms` of the way
-   * (0 to 1), and by `cry` what it does besides while it roars. The animator keeps the feet as far
-   * off the ground as they were.
+   * (0 to 1), and by `cry` and `rush` what it does besides while it roars and while it charges. The
+   * animator keeps the feet as far off the ground as they were.
    */
-  lay(pose: Pose, body: number, arms: number, cry?: number): void;
+  lay(pose: Pose, body: number, arms: number, cry?: number, rush?: number): void;
 }
 
 export interface AnimatorOptions {
@@ -505,6 +514,7 @@ const SPRINGS = [
   'carried',
   'armsCarried',
   'cry',
+  'rush',
   'seated',
 ] as const;
 
@@ -605,6 +615,8 @@ export class CharacterAnimator {
   private readonly armsCarried = new Spring(1);
   /** How far it is in the cry of a roar, 0 to 1. */
   private readonly cry = new Spring(0);
+  /** How far it is in a charge, 0 to 1. */
+  private readonly rush = new Spring(0);
   /** The bones from the root to the feet, parents first. */
   private readonly legs: readonly number[];
 
@@ -1396,7 +1408,14 @@ export class CharacterAnimator {
       )
         this.stopAction();
     const walks = state.base === 'locomotion';
+    const C = T.charge;
+    const rush = this.rush.to(
+      drive.charging ? 1 : 0,
+      drive.charging ? C.halflife.in : C.halflife.out,
+      dt,
+    );
     locomotion.solve(forward, right, turn);
+    if (rush > 0.5 && walks) locomotion.strideRate = C.stride;
     locomotion.advance(dt);
     this.footfallL = walks && locomotion.leftFootfall;
     this.footfallR = walks && locomotion.rightFootfall;
@@ -1603,7 +1622,8 @@ export class CharacterAnimator {
     if (body < 1e-3 && arms < 1e-3) return null;
     for (const b of this.legs) placeBone(rig, pose, proportions, model, b);
     const low = this.lowest();
-    carriage.lay(pose, body, arms, body * clamp(this.cry.to(this.cries() ? 1 : 0, 0.08, dt), 0, 1));
+    const cry = clamp(this.cry.to(this.cries() ? 1 : 0, 0.08, dt), 0, 1);
+    carriage.lay(pose, body, arms, body * cry, body * clamp(this.rush.value, 0, 1));
     return low;
   }
 
@@ -1630,6 +1650,8 @@ export class CharacterAnimator {
 
   /** How much a foot stands, from the clips that hold the legs. */
   private stand(side: 'L' | 'R', whole: number, ready: number): number {
+    // Nothing it steps on in a charge holds the foot.
+    if (this.rush.value > 0.2 && this.state.base === 'locomotion') return 0;
     let c = this.baseClip
       ? contactAt(this.baseClip, side, this.baseTime)
       : this.locomotion.contact(side);
@@ -1661,7 +1683,8 @@ export class CharacterAnimator {
     if (waits > 1e-3) this.waitPhase = (this.waitPhase + dt / way.every) % 1;
     const round = 2 * Math.PI * this.waitPhase;
     const tilts = waits * way.tilt * Math.sin(round);
-    const reaches = waits * way.reach * Math.sin(2 * round);
+    const rush = clamp(this.rush.value, 0, 1);
+    const reaches = waits * way.reach * Math.sin(2 * round) + (walks ? rush * T.charge.lean : 0);
     const turned = waits * way.turn * Math.sin(round - 0.9);
     turns.on[root] = this.lean.update(this.motion, leans, dt, scratch, tilts, reaches) ? 1 : 0;
     for (let k = 0; k < 4; k++) q[root * 4 + k] = scratch[k];
@@ -1717,7 +1740,7 @@ export class CharacterAnimator {
       const awake = (ACTS[state.base] || state.base === 'rise') && !this.asleep();
       // In a roar the head is thrown back.
       const own = this.actionName === 'dance' || state.action === 'frenzy';
-      const w = !awake || own ? 0 : state.action === 'attack' ? 0.5 : 1;
+      const w = (!awake || own ? 0 : state.action === 'attack' ? 0.5 : 1) * (1 - rush);
       // A body turned into its motion looks where it goes.
       const ahead = 1 - clamp(Math.abs(this.aimed.value) / 0.6, 0, 1);
       const to = this.detail === 0 && w * ahead > 0.02 ? drive.lookAt : null;

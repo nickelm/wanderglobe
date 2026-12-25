@@ -2,7 +2,7 @@
  * A foe on two legs as the page draws it (WP-2.161): a member of its people in its kind's gear
  * (`foeAppearance`, `foeOutfit`), drawn by the character system (`CharacterFigure`, P-051) on
  * the surface the page's characters share, and moved by the foe's rules: the bärsärk, the
- * ulvhedin, the draug and the rövare of every people.
+ * ulvhedin, the galtbärsärk, the draug and the rövare of every people.
  *
  * - **Before the figure is there**, and if its files never come, a plain box of the body's size
  *   stands in: it takes the fall and fades as the figure would.
@@ -12,16 +12,20 @@
  * - **The fight** is the combat's events through `CombatDrive`: a wind-up swings the weapon, a
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
- * - **The bärsärk's roar**, which is the ulvhedin's howl (the rules' `rouse`), lasts as long as
+ * - **The bärsärk's roar**, which is the ulvhedin's howl and the galtbärsärk's too (the rules'
+ *   `rouse`), lasts as long as
  *   they say: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
  *   weapons are thrust to the sky, and are up at 1.1 s, as the dust thins on the beast, until the
  *   **rage** begins, whose first blow takes over from there. It is for the eye alone: no blow waits
  *   for it. While the clip is not there, it cheers and trembles.
- * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear or a wolf
- *   with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home
+ * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf or
+ *   a boar with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes home
  *   or falls. The beast is made with the person, long before it is wanted, so its files are fetched
  *   where such a foe is placed and nowhere else. Where they do not come, or the shape has no record
  *   (`shapeById`), the person rages as it is and glows faintly.
+ * - **Its charge** (D-1070), the galtbärsärk's: a second at 25 m/s, which no run keeps up with. The
+ *   body lies forward over a long stride with its brow down (`ActorDrive.charging`), kicks up dust
+ *   that stays along its way (`chargeDust.ts`), and has a short streak behind it (`fx/`).
  * - **The draug** has the stance and the gait of the dead (`clips/draug`). It lies in its ruin
  *   while it is dormant, gets up when it rises and lies down again at home; until it stands, the
  *   long blade on its back, which would go through its hip and the ground, is not drawn. When it
@@ -43,6 +47,7 @@ import type { WorldSeed } from '@nickelm/wanderglobe/core';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { actRoles, CombatDrive, ControllerDrive, createDrive } from '../../game/animation';
 import type { ActorDrive, ClipRole } from '../../game/animation';
+import { SHAPE_GIFTS } from '../../game/combat';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { shapeById } from '../../game/character/shapes';
 import { foeKilt, foeOutfit, FOES } from '../../game/foes';
@@ -55,6 +60,7 @@ import type { CharacterSurface } from '../character/material';
 import { FootProbe } from '../character/playerGround';
 import type { FloorAt } from '../character/playerGround';
 import type { TraceActor } from '../fx/styleTraces';
+import { ChargeDust } from './chargeDust';
 import { SWIRL } from './shapeSwirl';
 import { ShapeTwin } from './shapeTwin';
 import { fallenFade } from './foeView';
@@ -117,6 +123,8 @@ export class FoeFigure implements FoeView {
   problem: string | null = null;
   /** The beast it goes into; null for a foe that goes into none. */
   twin: ShapeTwin | null = null;
+  /** What its charge raises; null for a foe whose shape has none. */
+  dust: ChargeDust | null = null;
   readonly standIn = new Group();
   private readonly box: Mesh;
   private readonly boxMaterial: MeshLambertNodeMaterial;
@@ -240,6 +248,10 @@ export class FoeFigure implements FoeView {
           for (let i = 0; i < 3; i++) figure.update(4, POSED);
         }
         this.standIn.visible = false;
+        if (foe.hamn && SHAPE_GIFTS[foe.hamn.id]?.charges) {
+          this.dust = new ChargeDust(appearance.height);
+          stage.group.add(this.dust.object);
+        }
         // After the person, who is seen first. A shape without a record is raged in as the person.
         if (foe.hamn && shapeById(foe.hamn.id))
           this.twin = new ShapeTwin(
@@ -352,6 +364,7 @@ export class FoeFigure implements FoeView {
     if (near) this.probe.place(drawn.spot, drawn.heading, drawn.height, dt);
     d.probe = near ? this.probe.probe : null;
     d.lookAt = this.gaze(foe);
+    d.charging = foe.fighter.charging !== null;
     const { glow } = FOE_FIGURE;
     const beat = 0.5 - 0.5 * Math.cos(this.clock * glow.rate * 2 * Math.PI);
     // The beast says it better, and light on its fur would only gray it.
@@ -371,6 +384,7 @@ export class FoeFigure implements FoeView {
       const { distance } = drawn;
       twin.update(this.turned, f, { basis: this.basis, distance, fade, flash: f.flash }, dt);
     }
+    this.dust?.update(d.charging, this.feet, this.basis, dt);
     const thin = Math.max(fade, twin?.thinned ?? 0);
     if (f.dissolve !== thin) f.dissolve = thin;
     const seen = !this.gone && (!twin || twin.person);
@@ -382,6 +396,7 @@ export class FoeFigure implements FoeView {
     const o = this.figure?.object ?? this.standIn;
     placeCameraRelative(o, this.feet, eye);
     this.twin?.place(this.feet, eye);
+    this.dust?.place(eye);
     if (this.trembles) {
       const { tremble, trembleRate } = FOE_FIGURE;
       const k = tremble * Math.sin(this.clock * trembleRate * 2 * Math.PI);
@@ -396,6 +411,7 @@ export class FoeFigure implements FoeView {
     this.figure?.dispose();
     this.figure = null;
     this.twin?.dispose();
+    this.dust?.dispose();
     this.box.geometry.dispose();
     this.boxMaterial.dispose();
     this.standIn.removeFromParent();

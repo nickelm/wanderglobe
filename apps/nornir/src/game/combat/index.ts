@@ -29,8 +29,16 @@ export type {
 } from './events';
 export { ABILITY_IDS, COMBAT, isStyle } from './numbers';
 export type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
-export { CRITICAL_COLORS, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from './traces';
+export {
+  CHARGE_TRACE,
+  CRITICAL_COLORS,
+  CRITICAL_TRACE,
+  shapeMark,
+  STYLE_TRACES,
+  traceOf,
+} from './traces';
 export type {
+  ChargeTrace,
   ClawTrace,
   EdgeTrace,
   ShapeMark,
@@ -39,4 +47,5 @@ export type {
   TraceColors,
   TraceSign,
   TraceWisp,
+  TuskTrace,
 } from './traces';
