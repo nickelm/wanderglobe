@@ -1,11 +1,13 @@
 /**
  * What makes a culture: its traits and how the shards bend them, the stone it builds in, its
- * motifs, how it buries its dead, and the school of magic it learned from the shard it lives by.
+ * motifs, how it buries its dead, the school of magic it learned from the shard it lives by, and the
+ * crafts it learns.
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
 import { clamp, ramp } from '../maths';
-import type { Aspect, PeopleKind, Traits } from '../record/types';
+import type { Aspect, Cause, Craft, PeopleKind, Traits } from '../record/types';
+import { CRAFTS } from '../record/types';
 import type { BiomeName, RockName } from '../snapshot/tables';
 import type { Land } from './land';
 import type { LiveCulture, Sim } from './state';
@@ -49,6 +51,67 @@ const BENDS: Record<Aspect, Partial<Traits>> = {
   sand: { trade: 0.12, zeal: 0.08 },
 };
 
+/** How deep a shard works on those whose faith is about it: prayer lets it in, silence keeps it out. */
+const DEVOTION = { worship: 1.6, ward: 1, shun: 0.5 } as const;
+
+/** What each shard has done to each culture so far: `culture/axis` → by shard, signed. */
+const pushes = new WeakMap<Sim, Map<string, Float64Array>>();
+function pushed(sim: Sim, culture: number, axis: keyof Traits): Float64Array {
+  let all = pushes.get(sim);
+  if (!all) pushes.set(sim, (all = new Map()));
+  const key = `${culture}/${axis}`;
+  let by = all.get(key);
+  if (!by) all.set(key, (by = new Float64Array(sim.shards.length)));
+  return by;
+}
+
+/** How far apart two peoples are in character: the mean difference over the six axes, 0..2. */
+export function apart(a: Traits, b: Traits): number {
+  let sum = 0;
+  for (const k of AXES) sum += Math.abs(a[k] - b[k]);
+  return sum / AXES.length;
+}
+
+export interface Bent {
+  axis: keyof Traits;
+  /** How far it has moved since the culture was born. */
+  by: number;
+  shard: number;
+  /** The shard's last stirring, or its fall, and what it did, as a cause. */
+  cause: { event: number; how: string };
+}
+
+/** The trait a shard has bent furthest in a culture since it was born (D-206); null if none by `least`. */
+export function bentBy(sim: Sim, culture: number, least = 0.3): Bent | null {
+  const { rec } = sim.cultures[culture];
+  let best: Bent | null = null;
+  for (const axis of AXES) {
+    const by = rec.traits[axis] - rec.traitsAtBirth[axis];
+    if (Math.abs(by) < least || (best && Math.abs(by) <= Math.abs(best.by))) continue;
+    const push = pushed(sim, culture, axis);
+    let shard = -1;
+    push.forEach((x, k) => {
+      if (x * by > 0 && (shard < 0 || Math.abs(x) > Math.abs(push[shard]))) shard = k;
+    });
+    // The shard must have done most of it.
+    if (shard < 0 || Math.abs(push[shard]) < 0.5 * Math.abs(by)) continue;
+    const { events } = sim.shards[shard].rec;
+    const [high, low] = CHARACTER[axis];
+    const now = rec.traits[axis];
+    const word = by > 0 ? (now > 0.1 ? high : `less ${low}`) : now < -0.1 ? low : `less ${high}`;
+    best = {
+      axis,
+      by,
+      shard,
+      cause: {
+        event: events[events.length - 1],
+        how: `long years by {shard/${shard}} had made the {culture/${culture}} ${word}`,
+      },
+    };
+  }
+  return best;
+}
+
 /** Drifts the living cultures by a quarter of a century. */
 export function driftCultures(sim: Sim): void {
   const n = sim.cultures.length;
@@ -58,7 +121,10 @@ export function driftCultures(sim: Sim): void {
     const c = sim.culture[i];
     if (c < 0) continue;
     count[c]++;
-    if (sim.corrupter[i] >= 0) near[sim.corrupter[i]][c] += sim.corruption[i];
+    const k = sim.corrupter[i];
+    if (k < 0) continue;
+    const f = sim.faith[i] >= 0 ? sim.faiths[sim.faith[i]].rec : null;
+    near[k][c] += sim.corruption[i] * (f && f.shard === k ? DEVOTION[f.stance] : 1);
   }
   const r = sim.rng('drift');
   for (const { rec } of sim.cultures) {
@@ -66,8 +132,10 @@ export function driftCultures(sim: Sim): void {
     for (const k of AXES) rec.traits[k] += r.range(-0.015, 0.015);
     for (const shard of sim.shards) {
       const dose = near[shard.rec.id][rec.id] / count[rec.id];
-      for (const [k, by] of Object.entries(BENDS[shard.rec.aspect]) as [keyof Traits, number][])
+      for (const [k, by] of Object.entries(BENDS[shard.rec.aspect]) as [keyof Traits, number][]) {
         rec.traits[k] += by * dose * 0.25;
+        pushed(sim, rec.id, k)[shard.rec.id] += by * dose * 0.25;
+      }
     }
     for (const k of AXES) rec.traits[k] = clamp(rec.traits[k], -1, 1);
   }
@@ -78,7 +146,7 @@ const VALUES: [axis: keyof Traits, high: string, low: string][] = [
   ['insularity', 'the hearth is for kin', 'a stranger is a story'],
   ['martial', 'a name is won in arms', 'whoever draws first has lost'],
   ['trade', 'a fair bargain is an oath', 'what matters cannot be sold'],
-  ['piety', 'the dead and the holy hear every word', 'the gods help those who mend their nets'],
+  ['piety', 'the dead and the holy hear every word', 'luck helps those who mend their nets'],
   ['openness', 'the new road is the better one', 'the old way is the way'],
 ];
 
@@ -89,19 +157,21 @@ export function valuesOf(t: Traits): string[] {
     .map((x) => x.words);
 }
 
+/** Each axis in a word, for much of it and for little. */
+const CHARACTER: Record<keyof Traits, [high: string, low: string]> = {
+  zeal: ['fervent', 'easygoing'],
+  insularity: ['closed', 'hospitable'],
+  martial: ['warlike', 'peaceable'],
+  trade: ['trading', 'thrifty'],
+  piety: ['pious', 'irreverent'],
+  openness: ['curious', 'tradition-bound'],
+};
+
 /** A culture in one word, for sentences: "warlike", "pious". */
 export function characterOf(t: Traits): string {
-  const words: [keyof Traits, string, string][] = [
-    ['zeal', 'fervent', 'easygoing'],
-    ['insularity', 'closed', 'hospitable'],
-    ['martial', 'warlike', 'peaceable'],
-    ['trade', 'trading', 'thrifty'],
-    ['piety', 'pious', 'irreverent'],
-    ['openness', 'curious', 'tradition-bound'],
-  ];
-  return words
-    .map(([k, high, low]) => ({ word: t[k] > 0 ? high : low, by: Math.abs(t[k]) }))
-    .sort((a, b) => b.by - a.by || (a.word < b.word ? -1 : 1))[0].word;
+  return AXES.map((k) => ({ word: CHARACTER[k][t[k] > 0 ? 0 : 1], by: Math.abs(t[k]) })).sort(
+    (a, b) => b.by - a.by || (a.word < b.word ? -1 : 1),
+  )[0].word;
 }
 
 const STONE_WORDS: Partial<Record<RockName, string>> = {
@@ -169,14 +239,31 @@ const MOTIFS_OF_ASPECT: Record<Aspect, string> = {
   sand: 'hourglasses',
 };
 
-export function motifsOf(sim: Sim, r: Rng, home: number, inherited: readonly string[]): string[] {
+/** What a people carves wherever it lives; the människor take theirs from the land. */
+const MOTIF_OF_PEOPLE: Partial<Record<PeopleKind, string>> = {
+  dvärgar: 'hammers and tongs',
+  alver: 'stars among branches',
+  vättar: 'small lanterns',
+  trolls: 'knotted tails',
+};
+
+export function motifsOf(
+  sim: Sim,
+  r: Rng,
+  home: number,
+  inherited: readonly string[],
+  people: PeopleKind,
+): string[] {
   const { land } = sim;
   const s = land.s;
   const pool = [...(MOTIFS_OF_BIOME[land.biome[home]] ?? ['plaited bands', 'footprints'])];
   if (s.regions.coast[home] > 0.3) pool.push('fish scales', 'ship prows');
   if (land.ruggedness(home) > 0.6) pool.push('mountain lines');
   const out: string[] = [];
-  if (inherited.length > 0) out.push(r.pick(inherited));
+  const own = MOTIF_OF_PEOPLE[people];
+  if (own) out.push(own);
+  const handed = inherited.filter((m) => m !== own);
+  if (handed.length > 0) out.push(r.pick(handed));
   if (sim.corruption[home] > 0.25)
     out.push(MOTIFS_OF_ASPECT[sim.shards[sim.corrupter[home]].rec.aspect]);
   while (out.length < 3 && pool.length > 0) {
@@ -186,7 +273,11 @@ export function motifsOf(sim: Sim, r: Rng, home: number, inherited: readonly str
   return out;
 }
 
-export function burialOf(sim: Sim, r: Rng, home: number): string {
+/** Each people's own ways come before the land's in most of its cultures (D-916). */
+const OWN_WAY = 6;
+
+export function burialOf(sim: Sim, r: Rng, home: number, people: PeopleKind): string {
+  const own = (p: PeopleKind): number => (people === p ? OWN_WAY : 0);
   const { land } = sim;
   const s = land.s.regions;
   const words = [
@@ -199,22 +290,27 @@ export function burialOf(sim: Sim, r: Rng, home: number): string {
     'in the peat, with a cup of honey',
     'in caves, painted in ochre',
     'on platforms open to the sky',
+    'in a sealed gallery of the mine, tools in hand',
+    'under a boulder nobody else can lift',
   ];
   const weights = [
     2 + (land.ruggedness(home) < 0.3 ? 1 : 0),
-    1 + 2 * land.ruggedness(home),
+    1 + 2 * land.ruggedness(home) + own('vättar'),
     1,
     1,
-    3 * s.forest[home],
+    3 * s.forest[home] + own('alver'),
     s.coast[home] > 0.3 ? 2 : 0,
     s.moisture[home] > 0.7 && s.temperature[home] < 12 ? 2 : 0,
     land.stone[home] === 'limestone' || land.stone[home] === 'dolomite' ? 3 : 0,
     land.isDry(home) || land.biome[home] === 'temperate grassland' ? 1.5 : 0,
+    own('dvärgar'),
+    own('trolls'),
   ];
   return words[draw(r, weights)];
 }
 
-export function buildingOf(sim: Sim, r: Rng, home: number): string {
+export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): string {
+  const own = (p: PeopleKind): number => (people === p ? OWN_WAY : 0);
   const { land } = sim;
   const s = land.s.regions;
   const words: [string, number][] = [
@@ -225,6 +321,10 @@ export function buildingOf(sim: Sim, r: Rng, home: number): string {
     ['houses on stilts, joined by boardwalks', land.biome[home] === 'wetland' ? 3 : 0.1],
     ['terraces with stairs between them', s.relief[home] > 40 ? 1.5 : 0.1],
     ['gabled houses along one straight street', 1],
+    ['halls cut into the rock behind a carved gate', own('dvärgar')],
+    ['open halls among living trees', own('alver')],
+    ['low houses dug under the hill, with the farm above', own('vättar')],
+    ['great rooms of unhewn stone, dark by day', own('trolls')],
   ];
   return words[
     draw(
@@ -293,4 +393,153 @@ function teach(sim: Sim, c: LiveCulture, shard: number, region: number, seat: nu
     },
   );
   c.schooled = e.id;
+}
+
+// ---- Crafts (D-209) ----
+
+interface Trade {
+  /** Chance a quarter century to come upon it, where the ground and a town allow it. */
+  chance: number;
+  /** Least people in the town, and the first year anyone could. */
+  town: number;
+  from: number;
+  /** What must be true of the region. */
+  where: (land: Land, region: number) => boolean;
+  /** The sentence, and the fact that let them. */
+  text: (people: string, town: string) => string;
+  fact: (town: string, c: LiveCulture, stone: string) => string;
+}
+
+const TRADES: Record<Craft, Trade> = {
+  watermills: {
+    chance: 0.035,
+    town: 600,
+    from: 300,
+    where: (land, i) => land.s.regions.river[i] > 5,
+    text: (people, town) =>
+      `The ${people} set a wheel in the river at ${town} and let the water grind their grain`,
+    fact: (town) => `${town} had many to feed and a river that does not fail`,
+  },
+  'masonry arches': {
+    chance: 0.025,
+    town: 1000,
+    from: 500,
+    where: (land, i) => !['shale', 'evaporite'].includes(land.stone[i]),
+    text: (people, town) =>
+      `Masons of the ${people} closed an arch at ${town} and took the props away, and it stood`,
+    fact: (town, _, stone) =>
+      `the quarries of ${town} gave ${stoneWords(stone).split(',')[0]}, and it wanted gates wider than a beam can span`,
+  },
+  'deep mining': {
+    chance: 0.03,
+    town: 300,
+    from: 400,
+    where: (land, i) => land.s.regions.ore[i] > 0.5,
+    text: (people, town) =>
+      `Miners of the ${people} at ${town} learned to drain a shaft and follow the ore down`,
+    fact: (town) => `the hills round ${town} are rich in ore`,
+  },
+  'ocean ships': {
+    chance: 0.02,
+    town: 600,
+    from: 700,
+    where: (land, i) => land.s.regions.harbor[i] > 0.4,
+    text: (people, town) =>
+      `Shipwrights of the ${people} at ${town} built a ship to sail for weeks out of sight of land`,
+    fact: (town) => `${town} has a good harbor and lives by it`,
+  },
+  'black powder': {
+    chance: 0.06,
+    town: 600,
+    from: 2400,
+    where: (land, i) => land.s.regions.ore[i] > 0.3,
+    text: (people, town) =>
+      `Miners of the ${people} at ${town} mixed a black powder that splits rock; a few carry it in iron tubes, slower than a bow and no better`,
+    fact: (_, c) => `the {culture/${c.rec.id}} are curious, and they dig deep`,
+  },
+};
+/** What the makers inside the mountain come to first (P-054). */
+const OF_DVARGAR: ReadonlySet<Craft> = new Set<Craft>(['masonry arches', 'deep mining']);
+/** Most peoples who ever have black powder: it stays a rarity (D-209). */
+const POWDER = 2;
+
+/**
+ * The crafts a people learns, one by one: by itself where the land and a town allow it, and sooner
+ * from a people it trades with. They change nothing yet but what is built.
+ */
+export function learnCrafts(sim: Sim): void {
+  const r = sim.rng('crafts');
+  const { land } = sim;
+  // The best town of each culture for each craft.
+  const best = sim.cultures.map(() => CRAFTS.map(() => -1));
+  for (let i = 0; i < land.count; i++) {
+    const c = sim.culture[i];
+    const seat = c < 0 ? -1 : sim.seatOf(i);
+    if (seat < 0) continue;
+    const { people } = sim.settlements[seat];
+    CRAFTS.forEach((craft, k) => {
+      if (people < TRADES[craft].town || !TRADES[craft].where(land, i)) return;
+      if (best[c][k] < 0 || people > sim.settlements[best[c][k]].people) best[c][k] = seat;
+    });
+  }
+  // Who trades with whom, and by which treaty.
+  const partners = new Map<number, Map<number, number>>();
+  for (const t of sim.treaties) {
+    if (t.kind !== 'trade' || t.end >= 0) continue;
+    const [a, b] = t.parties.map((x) => sim.realms[x].rec.culture);
+    if (a === b) continue;
+    for (const [x, y] of [[a, b], [b, a]]) {
+      if (!partners.has(x)) partners.set(x, new Map());
+      partners.get(x)!.set(y, t.startEvent);
+    }
+  } // prettier-ignore
+  for (const c of sim.cultures) {
+    if (c.rec.died >= 0) continue;
+    const has = (id: number, craft: Craft) =>
+      sim.cultures[id].rec.crafts.find((x) => x.craft === craft);
+    CRAFTS.forEach((craft, k) => {
+      const t = TRADES[craft];
+      const seat = best[c.rec.id][k];
+      if (seat < 0 || sim.year < t.from || has(c.rec.id, craft)) return;
+      if (craft === 'black powder') {
+        if (!has(c.rec.id, 'deep mining') || c.rec.traits.openness < 0.3) return;
+        if (sim.cultures.filter((x) => has(x.rec.id, craft)).length >= POWDER) return;
+      }
+      const teacher = [...(partners.get(c.rec.id) ?? [])].find(
+        ([id]) => sim.cultures[id].rec.died < 0 && has(id, craft),
+      );
+      const gift = c.rec.people === 'dvärgar' && OF_DVARGAR.has(craft) ? 3 : 1;
+      if (!r.chance(t.chance * gift * (teacher ? 4 : 1))) return;
+      const town = `{settlement/${seat}}`;
+      const because: Cause[] = teacher
+        ? [
+            {
+              event: has(teacher[0], craft)!.event,
+              how: sim.events[has(teacher[0], craft)!.event].who.some(
+                (x) => x.ref === `culture/${teacher[0]}`,
+              )
+                ? `the {culture/${teacher[0]}} had it already`
+                : `the {culture/${teacher[0]}} had it from their forebears`,
+            },
+            { event: teacher[1], how: 'the two peoples had opened their markets to each other' },
+          ]
+        : [{ fact: t.fact(town, c, land.stone[sim.settlements[seat].rec.region]) }];
+      const e = sim.emit(
+        'craft',
+        sim.settlements[seat].rec.region,
+        t.text(`{culture/${c.rec.id}}`, town),
+        {
+          who: [
+            ['maker', `culture/${c.rec.id}`],
+            ['place', `settlement/${seat}`],
+          ],
+          because,
+          effects: [{ what: 'gained', ref: `culture/${c.rec.id}`, text: `learned ${craft}` }],
+          weight: craft === 'black powder' ? 0.4 : 0.3,
+          settlement: seat,
+        },
+      );
+      c.rec.crafts.push({ craft, year: sim.year, event: e.id });
+    });
+  }
 }

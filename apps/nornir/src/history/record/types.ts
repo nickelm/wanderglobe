@@ -85,6 +85,7 @@ export type EventKind =
   | 'schism'
   | 'cult'
   | 'school-founded'
+  | 'craft'
   | 'monument'
   | 'road-built'
   // unnamed adventurers
@@ -160,6 +161,16 @@ export interface Traits {
   openness: number;
 }
 
+/** The crafts a people may learn, the simplest first. */
+export const CRAFTS = [
+  'watermills',
+  'masonry arches',
+  'deep mining',
+  'ocean ships',
+  'black powder',
+] as const;
+export type Craft = (typeof CRAFTS)[number];
+
 export interface Culture {
   id: number;
   name: NameId;
@@ -186,6 +197,8 @@ export interface Culture {
   burial: string;
   building: string;
   school: { shard: number; because: string } | null;
+  /** What it has learned to make (D-209), each with its year and event; a daughter keeps her parent's. */
+  crafts: { craft: Craft; year: number; event: number }[];
   bornEvent: number;
 }
 
@@ -362,6 +375,8 @@ export interface Deed {
   /** Levels the deed was fit for, and how many it took. */
   levels: [number, number];
   company: number;
+  /** How many of them did not come back; 0 for a deed that went well. */
+  fallen: number;
   /** Empty until heroes claim it. */
   claimants: string[];
   what: string;
@@ -388,6 +403,8 @@ export interface Faction {
     score: number;
     stance: 'hostile' | 'wary' | 'friendly';
     because: string;
+    /** The event the reason rests on, where it is one. */
+    event?: number;
   }[];
   text: string;
 }

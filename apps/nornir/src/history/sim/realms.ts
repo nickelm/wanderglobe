@@ -121,9 +121,13 @@ export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
   };
   sim.realms.push(live);
   sim.living.push(live);
+  // The first realm of a people says who they are.
+  const first = !sim.realms.some((x) => x !== live && x.rec.culture === culture);
+  const of = `of the {culture/${culture}}, who are ${sim.cultures[culture].rec.people},`;
   const say =
     o.text ??
-    ((realm, who, place) => `${who} gathered the villages round ${place} and founded ${realm}`);
+    ((realm, who, place) =>
+      `${who}${first ? ` ${of}` : ''} gathered the villages round ${place} and founded ${realm}`);
   const e = sim.emit(
     o.kind ?? 'realm-founded',
     region,

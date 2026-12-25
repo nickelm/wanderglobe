@@ -88,6 +88,12 @@ function raise(sim: Sim, live: LiveRealm): void {
   if (won) {
     because = [{ event: won.events[won.events.length - 1], how: `it had won {war/${won.id}}` }];
     form = r.pick(['pillar', 'arch']);
+    const arches = sim.cultures[live.rec.culture].rec.crafts.find(
+      (c) => c.craft === 'masonry arches',
+    );
+    if (!arches) form = 'pillar';
+    else if (form === 'arch')
+      because.push({ event: arches.event, how: 'its masons knew how to turn an arch' });
     what = `${form === 'arch' ? 'an arch' : 'a pillar'} for {war/${won.id}}`;
     if (sim.owner[won.goal] === live.id) region = won.goal;
   } else if (live.rec.faith >= 0) {

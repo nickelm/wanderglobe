@@ -185,10 +185,11 @@ function addCulture(
       values: valuesOf(traits),
       stone,
       stoneBecause,
-      motifs: motifsOf(sim, r, o.home, parent?.motifs ?? []),
-      burial: burialOf(sim, r, o.home),
-      building: buildingOf(sim, r, o.home),
+      motifs: motifsOf(sim, r, o.home, parent?.motifs ?? [], o.people),
+      burial: burialOf(sim, r, o.home, o.people),
+      building: buildingOf(sim, r, o.home, o.people),
       school: null,
+      crafts: [...(parent?.crafts ?? [])],
       bornEvent: 0,
     },
     regions: 0,
@@ -867,7 +868,7 @@ function divide(sim: Sim, parent: LiveCulture, part: number[], pole: number, hom
   const e = sim.emit(
     'people-divides',
     home,
-    `The people round {region/${home}} no longer called themselves {culture/${parent.rec.id}}; they were the {culture/${id}} now`,
+    `The people round {region/${home}} no longer called themselves {culture/${parent.rec.id}}; they were the {culture/${id}} now, a people of ${c.rec.people} still`,
     {
       who: [
         ['founder', `culture/${id}`],

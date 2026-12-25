@@ -12,7 +12,7 @@ import { RECORD_FORMAT, RECORD_VERSION } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 import { tellAges } from './ages';
 import { befall, harvests } from './crises';
-import { driftCultures, foundSchools } from './culture';
+import { driftCultures, foundSchools, learnCrafts } from './culture';
 import { doDeeds } from './deeds';
 import { formFactions } from './factions';
 import { moveFaiths, raiseCults } from './faiths';
@@ -121,6 +121,7 @@ export function simulateHistory(
     if (year % SAMPLE_YEARS === 0) {
       driftCultures(sim);
       foundSchools(sim);
+      learnCrafts(sim);
       divideCultures(sim, homes);
       moveFaiths(sim);
       raiseCults(sim);
