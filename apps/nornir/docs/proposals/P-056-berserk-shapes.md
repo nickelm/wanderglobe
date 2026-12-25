@@ -33,6 +33,8 @@ The three first keep to D-916 (each being true to its own sources). The word for
 | Galthamn  | A charge in a straight line that knocks down                    | A charge that misses costs it |
 | Hjorthamn | Long leaps, breaks out of a ring, reach by its antlers          | Light blows, must keep moving |
 
+_Note, 2026-12-25:_ by D-1066 no blow is stepped out of once it has begun, and so a charge goes to its target and does not miss. What it costs the galt instead is to be settled in WP-2.170.
+
 **What is drawn.** (a) A beast on two legs that keeps its weapons, on the present rig: every clip, blow and weapon works, and a new shape is a head, a coat and a tail over the same body. (b) The animal on four legs: the wolf is there, the CC0 animal pack has a stag and no bear or boar, and nothing can hold a weapon. (c) A person in the animal's skin with its head for a hood, and no change of shape.
 
 **For the player.** (a) Only a foe. (b) A class of phase 5, whose hamn is chosen once at a set level and stays. (c) A class that learns every hamn and picks one for each fight.

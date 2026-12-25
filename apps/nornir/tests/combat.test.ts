@@ -2,7 +2,7 @@
  * The slice's combat rules (WP-2.126, P-048 section 5, D-707, D-710, D-716) on the proving
  * ground's dummies: Tab's order and cone, a click and Escape, the facing and reach refusals with
  * their reasons, the auto-attack's timer, the global cooldown and vigor, each ability, health
- * back out of combat, death and rising again, a wind-up a target steps out of, the rolls'
+ * back out of combat, death and rising again, a blow that lands wherever its target goes, the rolls'
  * determinism for a seed and attempt, a fighter's own multipliers on its blows (WP-2.161), and
  * the time to kill a dummy per mix of abilities.
  */
@@ -466,21 +466,50 @@ describe('combat: health and death', () => {
 });
 
 describe('combat: wind-ups and rolls', () => {
-  it('misses a target that steps more than a meter out of reach before the blow lands', () => {
+  /** Runs the player straight away, north, from (x, y) at 9 m/s, and says where it is. */
+  const runs = (a: ReturnType<typeof arena>, x: number, y: number) => {
+    const from = a.combat.time;
+    return () => a.place(x, y + 9 * (a.combat.time - from), 0);
+  };
+
+  it('lands a blow once begun, wherever its target has gone meanwhile (D-1066)', () => {
+    // The player's Strike, begun in reach; the player turns its back and runs from it.
     const a = arena();
     a.place(...NEAR_STRAW);
     a.combat.select('player', STRAW);
     a.combat.use('player', 'strike');
-    // The player falls back 3 m during the wind-up: 4.5 m between the surfaces.
-    a.place(-8, -20.5, 180);
-    a.run(0.4);
+    a.run(0.4, runs(a, -8, -23.5));
     const ev = a.take();
-    // The Strike misses, and the auto-attack does not start out of reach.
-    expect(ev.filter((e) => e.type === 'miss')).toMatchObject([
-      { ability: 'strike', reason: 'evaded' },
+    expect(ev.filter((e) => e.type === 'hit')).toMatchObject([
+      { id: 'player', target: STRAW, ability: 'strike' },
     ]);
-    expect(ev.some((e) => e.type === 'hit')).toBe(false);
-    expect(a.combat.get(STRAW).health).toBe(70);
+    expect(ev.some((e) => e.type === 'miss')).toBe(false);
+    // The auto-attack does not start out of reach.
+    expect(ev.filter((e) => e.type === 'windup')).toHaveLength(1);
+    expect(a.combat.get(STRAW).health).toBeLessThan(70);
+  });
+
+  it('lands the sparring dummy’s blow on a player who runs from it, and begins none out of reach', () => {
+    const a = arena();
+    a.place(9, -31.5, 180);
+    a.combat.select('player', SPARRING);
+    const of = (type: 'windup' | 'hit') =>
+      a.events.filter((e) => e.type === type && e.id === SPARRING);
+    for (let k = 0; k < 1200 && !of('windup').length; k++) a.run(DT);
+    expect(of('windup')).toHaveLength(1);
+    // It cannot follow: 1.5 m or so between them, and 4.5 m run in its half second.
+    let far = 0;
+    const run = runs(a, 9, -31.5);
+    a.run(3, () => {
+      if (!of('hit').length) far = a.combat.distance(a.combat.get(SPARRING), a.player);
+      run();
+    });
+    expect(of('hit')).toHaveLength(1);
+    expect(far).toBeGreaterThan(5);
+    expect(far).toBeLessThan(a.combat.n.melee.reach + 4.5);
+    // Far off by the time the next is due, the player is not struck.
+    expect(of('windup')).toHaveLength(1);
+    expect(a.events.some((e) => e.type === 'miss')).toBe(false);
   });
 
   it('replays the same fight for the same seed and attempt, and rolls anew for another', () => {

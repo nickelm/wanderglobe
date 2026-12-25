@@ -1031,6 +1031,44 @@ describe('the animator', () => {
       }
   });
 
+  it('slides no foot more in a blow struck on the run than in the run itself (D-1066)', () => {
+    /** The most a foot that stands moves over the ground in a frame (m), of the last 1.2 s. */
+    const slides = (speed: number, blow: boolean) => {
+      const a = new Actor();
+      a.drive.weaponClass = 'oneHanded';
+      a.drive.stance = 'combat';
+      a.drive.drawn = true;
+      a.drive.probe = slope(0);
+      a.drive.velocity.forward = speed;
+      a.run(1.5);
+      if (blow) a.drive.events.push({ type: 'attack', windup: 0.5, variant: 1 });
+      const { feet, model } = a.animator;
+      const was = { L: [0, 0, 0], R: [0, 0, 0] };
+      const stood = { L: 0, R: 0 };
+      let worst = 0;
+      let struck = 0;
+      for (let k = 0; k < 144; k++) {
+        a.step();
+        if (a.animator.state.action === 'attack') struck++;
+        for (const s of ['L', 'R'] as const) {
+          const ball = at(model.t, rig.legs[s].ball);
+          if (feet.feet[s].planted && stood[s] > 0)
+            worst = Math.max(
+              worst,
+              Math.hypot(ball[0] - was[s][0], ball[2] - was[s][2] + speed * DT),
+            );
+          was[s] = ball;
+          stood[s] = feet.feet[s].planted ? stood[s] + 1 : 0;
+        }
+      }
+      expect(struck > 40).toBe(blow);
+      return worst;
+    };
+    // The troll's and the dvärg's run, the människa's, the alv's.
+    for (const speed of [6, 7.5, 8.6])
+      expect(slides(speed, true), `${speed}`).toBeLessThan(slides(speed, false) + 0.002);
+  });
+
   it('stays up beside a drop, and lifts its feet over a step ahead', () => {
     // A hole under the left foot, deeper than a leg reaches.
     const a = new Actor();
@@ -1313,8 +1351,8 @@ describe('from the rules', () => {
     expect(a.drive.events.at(-1)).toEqual({ type: 'sheathe' });
   });
 
-  it('stops a blow that is broken off, and lets one that meets nobody swing on', () => {
-    for (const reason of ['interrupted', 'evaded', 'targetDead'] as const) {
+  it('stops a blow that is broken off, and lets one whose target is dead swing on', () => {
+    for (const reason of ['interrupted', 'targetDead'] as const) {
       const a = new Actor(new CharacterAnimator(clips));
       const c = new CombatDrive({ id: 'player' });
       const blow = { time: 0, id: 'player', target: 'w', ability: 'auto' } as const;

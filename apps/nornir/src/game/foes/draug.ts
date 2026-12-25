@@ -6,8 +6,8 @@
  * - **Dormant.** It lies in its ruin, the group's home, and does not patrol. By day it wakes
  *   only for a player within 8 m that it can see; at night for one within 24 m; and whenever it
  *   is struck.
- * - **Rise.** A draug that wakes takes 1.5 s to stand: the telegraph the player sees coming
- *   (`telegraph`, `rise`). The dormant draugar of its group within the assist rise with it. It
+ * - **Rise.** A draug that wakes takes 1.5 s to stand, and the player sees it (`telegraph`,
+ *   `rise`). The dormant draugar of its group within the assist rise with it. It
  *   faces its target and no blow of its own begins meanwhile; then it walks at it (the base
  *   machine's chase, at the row's 3.2 m/s), without a shout.
  * - **By day** it keeps within 25 m of its ruin: a draug in a fight that far from the group's
@@ -62,8 +62,10 @@ export const DRAUG: FoeOverlay = {
   step(f, dt, foes) {
     const n = foes.numbers.draug;
     const me = own(f);
-    const dawn = me.night && !foes.night;
-    me.night = foes.night;
+    // It goes nowhere before its blow has landed, and hears of the night's end then.
+    const stays = f.state === 'chase' && foes.striking(f);
+    const dawn = me.night && !foes.night && !stays;
+    if (!stays) me.night = foes.night;
     switch (f.state) {
       case 'dormant': {
         const seen = foes.sees(f);
@@ -80,7 +82,7 @@ export const DRAUG: FoeOverlay = {
       }
       case 'chase':
       case 'held': {
-        if (foes.night) return false;
+        if (foes.night || stays) return false;
         // By day it keeps near its ruin, and the night's end sends it back inside.
         const out = foes.flat(f, f.group.home);
         const ruin = f.group.ruin ?? f.n.group.home;

@@ -11,20 +11,21 @@
  *   selects any fighter (`select`); Escape clears. A target out of sight for 5 s is dropped
  *   (`sight`, the host's line of sight; always clear by default).
  * - **Facing and reach.** Every attack needs its target in the front 180° and within 3.5 m
- *   between the bodies' surfaces; otherwise it does not fire and the refusal says why.
+ *   between the bodies' surfaces as it begins; otherwise it does not fire and the refusal says why.
  * - **Auto-attack.** A swing of the weapon while a hostile target is selected, faced, in reach
  *   and in sight, every so many seconds as the rules of attributes and swings have it (`../rules`,
  *   WP-2.172): by the weapon's speed, quickness and haste, never under 1.5 s. The swing's timer
  *   runs on while it waits, so the first blow after closing in lands at once.
  * - **The global cooldown** (1.5 s) follows every ability; vigor (100, 10 a second back) pays
  *   for _Strike_ and _Hamstring cut_; _Second wind_ has its own 45 s cooldown.
- * - **Wind-ups** (D-716). A blow is announced (`windup`) and lands its wind-up later; a target
- *   that has stepped more than `melee.slack` beyond reach by then is missed (`evaded`), so a
- *   telegraphed lunge can later be sidestepped without changing the rules' shape.
+ * - **Wind-ups** (D-1066). Whether a blow may be struck is settled as it begins. It is announced
+ *   (`windup`) and lands its wind-up later, wherever its target has gone meanwhile and whichever way
+ *   the striker faces by then: the wind-up is the time the drawing needs from the start of a swing to
+ *   the hit. It comes to nothing only if its striker falls first (`interrupted`) or its target is
+ *   dead already (`targetDead`).
  * - **What lies on a fighter** (WP-2.161). Its own rules may multiply the damage it deals and takes
  *   (`Fighter.dealt`, `taken`) and hasten or slow its auto-attack (`haste`, a fraction). What
- *   hastens it shortens the swing and never the wind-up, so that a blow shows as long before it
- *   lands however fast they come.
+ *   hastens it shortens the swing and never the wind-up.
  * - **Shapes** (D-1040). While a fighter is `critical`, every hit it lands is a critical one, a
  *   plain blow or an ability alike: a tenth to the whole of the blow comes on top, by a draw of its
  *   own, and the hit's event says so. Nobody has them by chance; who is in a shape has them, in
@@ -45,7 +46,7 @@ import { localFrame } from '@nickelm/wanderglobe/edits';
 import { criticalFactor, explainSwing, hasted, weaponSeconds } from '../rules';
 import type { SwingAccount, SwingSpec } from '../rules';
 import { refusalText } from './events';
-import type { CombatAction, CombatEvent, MissReason, Refusal, TargetHow } from './events';
+import type { CombatAction, CombatEvent, Refusal, TargetHow } from './events';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, CombatNumbers } from './numbers';
 import { NO_SHAPE } from './shapeClock';
@@ -93,6 +94,10 @@ export class Fighter {
   readonly up = new Vec3d(0, 0, 1);
   readonly forward = new Vec3d(1, 0, 0);
   heading = 0;
+  /** How it moves (m/s), over the last `EASE` s or so: whoever follows it keeps its pace. */
+  readonly velocity = new Vec3d();
+  /** Where the last step of the rules found its feet; null before the first. */
+  was: Vec3d | null = null;
   target: string | null = null;
   dead = false;
   diedAt = -Infinity;
@@ -167,6 +172,13 @@ export type SwingState =
 const d = new Vec3d();
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
 const EPS = 1e-9;
+/**
+ * A fighter's velocity is eased over this long (s): the host moves its bodies in steps of their
+ * own, two of them in one frame and none in the next.
+ */
+const EASE = 0.1;
+/** Nobody moves faster (m/s): who seems to has been put elsewhere, and stands there. */
+const PLACED = 100;
 
 export class Combat {
   /** The rules' clock (s). */
@@ -460,6 +472,7 @@ export class Combat {
   step(dt: number): void {
     this.time += dt;
     const now = this.time;
+    if (dt > 0) for (const f of this.fighters.values()) this.pace(f, dt);
     // Blows whose wind-up is over land, in the order they were announced.
     for (let i = 0; i < this.blows.length;) {
       const b = this.blows[i];
@@ -517,6 +530,17 @@ export class Combat {
 
   // --- Inside --------------------------------------------------------------------------------
 
+  /** Reads a fighter's velocity from where the host has put it since the last step. */
+  private pace(f: Fighter, dt: number): void {
+    if (!f.was) f.was = f.feet.clone();
+    d.copy(f.feet)
+      .sub(f.was)
+      .scale(1 / dt);
+    f.was.copy(f.feet);
+    if (d.length() > PLACED) f.velocity.set(0, 0, 0);
+    else f.velocity.addScaled(d.sub(f.velocity), Math.min(1, dt / EASE));
+  }
+
   /** Why `f` may not attack its target now, for an attack needing it within `arc` and `reach`. */
   private attackRefusal(f: Fighter, arc: number, reach: number): Refusal | null {
     if (f.dead) return { reason: 'dead' };
@@ -531,11 +555,6 @@ export class Combat {
     return null;
   }
 
-  /** The reach a blow needs (m): its own swing's for an auto-attack. */
-  private reachOf({ ability, swing }: Blow): number {
-    return (ability === 'auto' ? swing.reach : undefined) ?? this.n.melee.reach;
-  }
-
   private swingOf(f: Fighter): SwingSpec {
     return f.spec.swing ?? this.plain;
   }
@@ -546,21 +565,17 @@ export class Combat {
     this.blows.push({ from: f, to, ability, at: this.time + duration, swing });
   }
 
-  /** A blow at the end of its wind-up. */
+  /** A blow at the end of its wind-up: it lands, unless one of the two is dead by then. */
   private land(b: Blow): void {
     const { from, to, ability, swing } = b;
-    let miss: MissReason | null = null;
-    if (from.dead) miss = 'interrupted';
-    else if (to.dead) miss = 'targetDead';
-    else if (this.distance(from, to) > this.reachOf(b) + this.n.melee.slack) miss = 'evaded';
-    if (miss) {
+    if (from.dead || to.dead) {
       this.emit({
         type: 'miss',
         time: this.time,
         id: from.id,
         target: to.id,
         ability,
-        reason: miss,
+        reason: from.dead ? 'interrupted' : 'targetDead',
       });
       return;
     }

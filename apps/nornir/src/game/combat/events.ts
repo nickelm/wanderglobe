@@ -1,6 +1,6 @@
 /**
  * What the combat rules tell their host (D-054's rule: the rules lead, the animation follows).
- * The page drains these each frame and draws them: a wind-up leans the figure back (D-716), a
+ * The page drains these each frame and draws them: a wind-up leans the figure back, a
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
@@ -24,8 +24,8 @@ export type RefusalReason =
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction = AbilityId | 'tab' | 'select';
 
-/** Why a blow under way did not land. */
-export type MissReason = 'evaded' | 'targetDead' | 'interrupted';
+/** Why a blow under way did not land: nobody is there to take it, or to strike it (D-1066). */
+export type MissReason = 'targetDead' | 'interrupted';
 
 /** How a fighter's target changed. */
 export type TargetHow =

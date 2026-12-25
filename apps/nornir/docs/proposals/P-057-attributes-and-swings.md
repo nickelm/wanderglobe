@@ -1,6 +1,6 @@
 # P-057: Attributes, swings and damage after Dark Age of Camelot
 
-Status: in build order (WP-2.172, WP-2.173; attributes, classes and training wait for phase 5)
+Status: in build order (WP-2.172, built 2026-12-25, and WP-2.173; attributes, classes and training wait for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "DAoC has a ruleset we should follow. Swing speed, str/dex/qui/con/wis/emp/int, etc" (D-1037)
 Phase: 2 (the swing and the damage of a blow), 5 (attributes, classes, specialization)
@@ -17,7 +17,7 @@ As it was on 2026-12-24, before WP-2.172:
 - **Haste without a floor.** An interval is divided by `haste`. A raging alv strikes every 1.07 s and would strike every 0.71 s as a wolf.
 - **Fast weapons.** The player swings every 2.4 s; the foes every 1.6 to 3.4 s. Damage does not depend on the weapon's speed.
 - **Abilities beside the swing.** Strike and Hamstring cut fire at once on a global cooldown of 1.5 s (D-054) and cost vigor.
-- **No defense by chance.** Nobody evades, parries or blocks by the rules; a blow is escaped by stepping out of it during its wind-up (D-716).
+- **No defense by chance.** Nobody evades, parries or blocks by the rules; a blow was escaped by stepping out of it during its wind-up (D-716), which D-1066 ended on 2026-12-25.
 
 ## What the code has now
 
@@ -27,6 +27,7 @@ Since WP-2.172 (2026-12-25):
 - **Everyone fights by them.** The player's swing is that of the weapon and the people of its character, and changes with either in the middle of a fight; each foe's is that of the weapon it was drawn with. Haste shortens a swing and leaves its blow alone.
 - **A rage** gives critical hits in every shape, the bear's a blow 1.5 times as heavy and the wolf's a third of haste (D-1040).
 - **The interface.** The player's frame has the swing, the blow and what makes them; a line over the bar fills until the next swing.
+- **Blows land.** One that was begun in reach lands wherever its target goes (D-1066): dodging is no more manual than the swing is.
 - **Not yet:** a style's damage and its going with the swing (WP-2.173); training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
 
 ## The original's rules
@@ -124,7 +125,7 @@ Styles cost vigor, spells cost mana. Everyone has vigor; only those who cast hav
 
 ### What waits for phase 5
 
-Training and its spread, evade, parry and block by chance, armor and absorption, magic, creation with its 30 points, and the classes: a base class at the start and the class proper from level 5, points in lines, a respec of one line or all, by which a bärsärk also changes its hamn (D-1035). In a shape it then loses all parrying, blocking and evading, in place of today's 1.5 times the damage taken. Stepping out of a blow stays beside them: that is the player's own skill.
+Training and its spread, evade, parry and block by chance, armor and absorption, magic, creation with its 30 points, and the classes: a base class at the start and the class proper from level 5, points in lines, a respec of one line or all, by which a bärsärk also changes its hamn (D-1035). In a shape it then loses all parrying, blocking and evading, in place of today's 1.5 times the damage taken. These chances are the only way a blow in reach comes to nothing: nobody steps out of one (D-1066).
 
 ## Packages
 

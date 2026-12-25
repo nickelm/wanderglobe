@@ -369,11 +369,11 @@ describe('bjära: cornered', () => {
     a.runUntil(4, () => windups(a, f).length > 0);
     expect(windups(a, f)).toHaveLength(1);
     expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
-    // It stops for its bite: it slides to a stand within the wind-up.
+    // It goes on into its place meanwhile, half a meter at most, and stands there as it bites.
     const at = a.at(f);
     a.run(ROW.swing.windup - 2 * STEP);
     const p = a.at(f);
-    expect(Math.hypot(p.x - at.x, p.y - at.y)).toBeLessThan(0.4);
+    expect(Math.hypot(p.x - at.x, p.y - at.y)).toBeLessThan(0.6);
     expect(f.speed).toBeLessThan(0.3);
   });
 

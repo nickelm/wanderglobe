@@ -5,7 +5,7 @@
  *
  * The player's damage a second at full tilt is about 19 (D-707): a sword's blow of 32 every 3.5 s
  * (9.2 a second, as the 22 every 2.4 s of before WP-2.172) and a _Strike_ of 35 every 3.5 s, as
- * fast as 10 vigor a second pays its 35 (10 a second). Against a wolf's 70 health that is 3.7 s a
+ * fast as 10 vigor a second pays its 35 (10 a second). Against a wolf's 65 health that is 3.4 s a
  * wolf.
  */
 import { SPREAD } from '../rules';
@@ -29,11 +29,6 @@ export const COMBAT = {
     arc: 180 * DEG,
     /** Reach between the bodies' surfaces (m). */
     reach: 3.5,
-    /**
-     * At the impact, after the wind-up, a target that has moved more than this beyond reach
-     * has stepped out of the blow and the attack misses (m): the hook for D-716's telegraphs.
-     */
-    slack: 1,
   },
   /**
    * The player's weapon, whichever it is: how fast it is, how hard and by which attribute it strikes
@@ -50,7 +45,7 @@ export const COMBAT = {
     spread: SPREAD,
     /** What is in the hands of one whose weapon nobody has named, and what empty hands count as. */
     plain: 'sword' as WeaponTypeId,
-    /** The auto-attack's wind-up before the blow lands (s), D-716. */
+    /** The auto-attack's wind-up before the blow lands (s). */
     windup: 0.35,
   },
   /** The global cooldown every ability starts (s). */
@@ -105,7 +100,7 @@ export const COMBAT = {
     },
   },
   /**
-   * The training dummy (WP-2.126, D-813): a wolf's 70 health (D-708), so a kill measures
+   * The training dummy (WP-2.126, D-813): the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.
    */
@@ -116,7 +111,7 @@ export const COMBAT = {
     height: 1.8,
     /** Seconds from its fall until it stands again at full health. */
     rise: 5,
-    /** The bite of D-708: every 1.8 s for 9 to 13, after a telegraphed wind-up (D-716). */
+    /** The bite of D-708: every 1.8 s for 9 to 13, after a wind-up of 0.5 s. */
     swing: { interval: 1.8, damage: [9, 13] as const, windup: 0.5, arc: 360 * DEG },
   },
 };

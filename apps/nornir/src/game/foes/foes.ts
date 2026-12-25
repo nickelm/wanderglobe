@@ -14,10 +14,12 @@
  *   leash.
  * - **Chase.** Straight at the target at the row's speed (slowed by _Hamstring cut_); within
  *   `slot.near` m each foe takes its slot, `slot.inside` m short of its reach, the group's slots
- *   side by side round the target from where the group came, and faces the target there. The
- *   blow is the combat rules' auto-attack: its wind-up is the telegraph, and for as long as it
- *   lasts the foe has planted its feet and neither follows nor turns, so a step back out of its
- *   reach and the meter of slack leaves the blow (D-716).
+ *   side by side round the target from where the group came, and faces the target there. It slows
+ *   as it comes there, but keeps up with a target that goes on and is slower than it. The
+ *   blow is the combat rules' auto-attack, which lands once it is begun (D-1066). For as long as it
+ *   is on its way the foe keeps to its target: it turns with it, stands while the target is in its
+ *   reach, and follows as in the chase from when it is not, so that a blow does not land from far
+ *   away. It neither flees nor goes home before its blow has landed.
  * - **Held** (the wolves' rule, no routing until WP-2.123). A chasing foe that the ground
  *   refuses and that has not closed in for 1.5 s backs off to 5 m and circles there, tries again
  *   every 4 s or when the target moves 2 m, and once its group has been held for 20 s in all the
@@ -39,9 +41,9 @@
  * never fleeing; the alv fast, light and soon in flight and back; the vätte weak, four or five to
  * a band and all round its target; and the troll alone, never fleeing and slow to turn (2 rad/s).
  * The others run to their places round a target that moves; a lone troll turns where it stands
- * (`slot.keeps`), and begins no blow until it has come round. One who stands or walks round it
- * takes every blow, one who runs round it one way nearly every one, for they meet again on its
- * other side; one who runs so as to stay at its back is seldom struck. A group is of one people.
+ * (`slot.keeps`), and begins no blow until it has come round. One who
+ * stands or walks round it takes every blow, one who runs round it one way four of five, for they
+ * meet again on its other side; one who runs so as to stay at its back is seldom struck. A group is of one people.
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
  * each step, at a sighting, at a blow, at the flight and at every change of state, over the
  * methods of `Foes` marked as the overlays'. The bärsärk and the ulvhedin roar, rage and are spent
@@ -75,7 +77,7 @@ import { foeAppearance, foeShape, foeWeapons } from './looks';
 import { FOES, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
-import { drive, offset, toward, towardDir, turnTo } from './steer';
+import { along, drive, offset, toward, towardDir, turnTo } from './steer';
 import type { Offset } from './steer';
 
 /** What a resting foe does: stands at its place, or patrols round the group's home. */
@@ -234,8 +236,10 @@ export class Foe {
   readonly fleeGoal = new Vec3d(0, 0, 1);
   /** Whether it has fled in this fight: it flees once. */
   fled = false;
-  /** Until when its blow's wind-up lasts (the combat rules' clock, s): it stands meanwhile. */
+  /** Until when its blow's wind-up lasts (the combat rules' clock, s): it keeps to its target. */
   swingUntil = -Infinity;
+  /** Whether the target of the blow on its way has left its reach: it follows until the blow lands. */
+  follows = false;
   /** When it next looks for a player (s). */
   lookAt = 0;
 
@@ -582,15 +586,18 @@ export class Foes {
   }
 
   /**
-   * Reads the combat events the host drained: a foe whose blow is announced plants its feet for
-   * the wind-up, and a resting foe struck by a player turns on it.
+   * Reads the combat events the host drained: a foe whose blow is announced keeps to its target
+   * until it lands, and a resting foe struck by a player turns on it.
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
       if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
       if (e.type === 'windup') {
         const own = this.find(e.id);
-        if (own) own.swingUntil = e.time + e.duration;
+        if (own) {
+          own.swingUntil = e.time + e.duration;
+          own.follows = false;
+        }
       }
       const f = this.find(e.target);
       if (!f || !f.alive) continue;
@@ -733,15 +740,23 @@ export class Foes {
     const now = this.time;
     const t = this.targetOf(f);
     if (!t) return this.lostTarget(f);
-    if (this.planted(f)) {
-      // Its blow is under way: it stands as it stood when the blow began, however hurt it is.
-      f.bestAt = now;
-      this.halt(f, dt);
-      return;
-    }
-    if (this.wouldFlee(f)) return this.startFlee(f);
+    const striking = this.striking(f);
+    // The group has gone home, and it stayed for its blow (`goHome`).
+    if (!striking && f.group.target === null) return this.startReturn(f);
+    if (!striking && this.wouldFlee(f)) return this.startFlee(f);
     const { e, nn, dist } = this.toward(f, t.feet);
     const reach = this.combat.distance(f.fighter, t) <= n.swing.reach;
+    if (striking) {
+      // Its blow is on its way, however hurt it is: it stands facing its target, and goes after it
+      // from when it is out of reach. The held rule does not count this as a chase.
+      f.bestAt = now;
+      if (!reach) f.follows = true;
+      if (!f.follows) {
+        this.face(f, t);
+        this.halt(f, dt);
+        return;
+      }
+    }
     if (reach || dist < f.bestDist - n.held.progress) {
       f.bestDist = dist;
       f.bestAt = now;
@@ -783,10 +798,13 @@ export class Foes {
       this.halt(f, dt);
       return;
     }
-    // Round the target rather than through it: aim off the near side when the slot is behind.
     let de = se / sd;
     let dn = sn / sd;
-    if (dist > 0.1 && (se * e + sn * nn) / (sd * dist) > 0.2 && dist < ring * 2) {
+    // How fast the target goes on ahead of it (m/s): one that does is run straight after.
+    const ahead = Math.max(0, along(f.controller, t.velocity, de, dn));
+    // Round the target rather than through it: aim off the near side when the slot is behind.
+    const round = dist < ring * 2 && (sd > ring || ahead < 1);
+    if (round && dist > 0.1 && (se * e + sn * nn) / (sd * dist) > 0.2) {
       const side = e * sn - nn * se > 0 ? 1 : -1;
       de = (de - (side * nn) / dist) / 1.5;
       dn = (dn + (side * e) / dist) / 1.5;
@@ -794,7 +812,9 @@ export class Foes {
       de /= l;
       dn /= l;
     }
-    const speed = Math.min(n.speed.chase, Math.max(1.5, sd * 4)) * pace;
+    // It slows as it comes to its slot, and by as much less as the target goes on: one that backs
+    // away from a foe that is faster is caught up with.
+    const speed = Math.min(n.speed.chase * pace, Math.max(1.5, sd * 4) * pace + ahead);
     // Close by, the body turns to the target as the feet settle.
     const near = sd < 0.8 || reach;
     if (near) this.face(f, t);
@@ -990,8 +1010,8 @@ export class Foes {
     return best;
   }
 
-  /** Whether the foe's blow is under way: from its wind-up's announcement until it lands. */
-  planted(f: Foe): boolean {
+  /** Whether the foe's blow is on its way: from its wind-up's announcement until it lands. */
+  striking(f: Foe): boolean {
     return this.combat.time < f.swingUntil - 1e-9;
   }
 
@@ -1110,9 +1130,15 @@ export class Foes {
     this.setState(f, 'return');
   }
 
-  /** The group's fighting and fleeing foes go home; the fight is over for it. */
+  /**
+   * The group's fighting and fleeing foes go home; the fight is over for it. One whose blow is on
+   * its way to a living target chases it until that has landed, and goes then (`chase`).
+   */
   goHome(group: FoeGroup): void {
-    for (const f of group.foes) if (f.fighting || f.state === 'flee') this.startReturn(f);
+    for (const f of group.foes) {
+      if (f.state === 'chase' && this.striking(f) && this.targetOf(f)) continue;
+      if (f.fighting || f.state === 'flee') this.startReturn(f);
+    }
     this.close(group);
   }
 

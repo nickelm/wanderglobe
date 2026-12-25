@@ -281,16 +281,16 @@ describe('bärsärk: the rage', () => {
     expect(guarded.raged).toBeGreaterThan(before.raged);
     // The guard and the health were set for a player's blow of 22 every 2.4 s, when it raged for
     // 4.2 s here. One of 32 every 3.5 s falls just after the roar, and most fights end with it:
-    // what the health still gives is that the shortest rage is longer. 235 in place of 215 would
-    // have it rage as long as it did (D-1065).
+    // what the health still gives is that the shortest rage is longer. With 235 in place of 215 it
+    // rages about as long as it did (D-1065).
     expect(now.raged).toBeGreaterThanOrEqual(guarded.raged);
     expect(now.least).toBeGreaterThan(2 * guarded.least);
     expect(now.most).toBeGreaterThan(2 * guarded.most);
-    expect(now.least).toBeGreaterThan(1.25);
+    expect(now.least).toBeGreaterThan(2.5);
     expect(now.blows).toBeGreaterThan(0.75);
   });
 
-  it('runs at 9.4 m/s: a player running at 9 m/s no longer leaves it behind', () => {
+  it('runs at 9.4 m/s: a player running at 9 m/s no longer leaves it behind, and is struck', () => {
     const { a, f, keepUp } = fight();
     a.runUntil(15, () => f.mood === 'rage', keepUp(ROW.health));
     const from = moodAt(a, 'rage');
@@ -308,16 +308,19 @@ describe('bärsärk: the rage', () => {
     expect(ROW.speed.chase * RAGE.speed).toBeCloseTo(9.4, 1);
     expect(top).toBeGreaterThan(a.pc.tuning.run);
     // It has closed in again after the player's start, where a calm one falls 1.5 m behind every
-    // second; yet a blow needs it to plant its feet, so none lands on a player who keeps running.
-    // The player starts as a blow is wound up, 0.15 s longer than before WP-2.172: 1.35 m more.
-    expect(far).toBeLessThan(7 + 9 * (ROW.swing.windup - 0.5));
-    expect(a.apart(f)).toBeLessThan(far - 1.5);
-    expect(within(hitsBy(a, f.id), from, Infinity)).toEqual([]);
-    // The player stops: it is on them within the second.
+    // second.
+    expect(far).toBeLessThan(3.5);
+    // The blow on its way as the player starts lands, and so does the next, on the run (D-1066).
+    expect(within(hitsBy(a, f.id), from, Infinity)).toHaveLength(2);
+    // The player stops: it is on them within the second, and strikes as its next blow is due.
     const stopped = a.combat.time;
-    a.runUntil(2, () => hitsBy(a, f.id).some((h) => h.time > stopped), a.stand);
+    const { interval } = f.fighter.spec.swing!;
+    const last = hitsBy(a, f.id).at(-1)!.time;
+    a.run(1, a.stand);
+    expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
+    a.runUntil(4, () => hitsBy(a, f.id).some((h) => h.time > stopped), a.stand);
     const blow = hitsBy(a, f.id).find((h) => h.time > stopped)!;
-    expect(blow.time - stopped).toBeLessThan(1.5);
+    expect(blow.time - last).toBeLessThan(interval + 0.1);
     expect(blow.amount).toBeGreaterThanOrEqual(
       Math.round(f.fighter.spec.swing!.damage[0] * 1.5 * 1.1),
     );
@@ -499,25 +502,24 @@ describe('bärsärk: spent, and calm again', () => {
     // One falls to a player who keeps striking through its roar, before its rage has cost much.
     expect(one.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
     expect(mean(one.map((r) => r.time))).toBeLessThan(10);
-    // Two: the second rages on the player while the first is fought.
-    expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(15);
+    // Two: the second rages on the player while the first is fought. With 235 health in place of
+    // 215 each they win every third or fourth fight (D-1065).
+    expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(12);
     expect(mean(two.map((r) => r.blows))).toBeGreaterThan(2 * mean(one.map((r) => r.blows)));
     expect(mean(two.map((r) => r.lowest))).toBeLessThan(mean(one.map((r) => r.lowest)) - 30);
   });
 
-  it('is a fight that can be won against one of any people, and a troll’s blows are to be left', () => {
-    const lost = (people: string, opts: Parameters<typeof scriptedFight>[4] = {}) => {
+  it('is a fight that can be won against one of any people, though a troll’s wins as often as not', () => {
+    const lost = (people: string) => {
       const rs = Array.from({ length: 20 }, (_, k) =>
-        scriptedFight('barsark', { people, count: 1 }, 1983, k + 1, { pursue: true, ...opts }),
+        scriptedFight('barsark', { people, count: 1 }, 1983, k + 1, { pursue: true }),
       );
       return rs.filter((r) => !r.won).length / rs.length;
     };
-    // One who never moves out of a blow beats every one but the troll, whom it beats at times.
+    // One who strikes on beats every one but the troll, whom it beats about every other time.
     for (const p of ['human', 'dvarg', 'alv', 'vatte']) expect(lost(p), p).toBe(0);
     expect(lost('troll')).toBeGreaterThan(0.1);
     expect(lost('troll')).toBeLessThan(0.7);
-    // The troll's blows show long enough to step out of, in the rage too.
-    expect(lost('troll', { dodge: 0.75 })).toBe(0);
   });
 
   describe('the shape', () => {

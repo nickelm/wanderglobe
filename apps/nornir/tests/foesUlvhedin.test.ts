@@ -1,9 +1,8 @@
 /**
  * The ulvhedin (WP-2.169, P-056): the bärsärk's overlay with the wolf's shape and gift. That its
  * swing comes 1.5 times as often in the shape, and each blow, a critical one, is as heavy besides
- * and as long in coming as before; that it does what a bärsärk does in a rage; that it is about as hard a
- * fight, of any people; that whoever takes 0.25 s to step back leaves its blows; and that the
- * bärsärk's own fights stay what they are.
+ * and as long in coming as before; that it does what a bärsärk does in a rage; that it is about as
+ * hard a fight, of any people; and that the bärsärk's own fights stay what they are.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -61,7 +60,7 @@ describe('ulvhedin: the rage', () => {
     const { interval, damage } = f.fighter.spec.swing!;
     const every = (blows[blows.length - 1].time - blows[0].time) / (blows.length - 1);
     expect(every).toBeCloseTo(interval / 1.5, 1);
-    // The telegraph is the calm one's, and is over before the next begins.
+    // The wind-up is the calm one's, and is over before the next begins.
     for (const b of blows) expect(b.type === 'windup' && b.duration).toBe(n.swing.windup);
     expect(every).toBeGreaterThan(1.5 * n.swing.windup);
     for (const h of hits) {
@@ -170,10 +169,10 @@ describe('ulvhedin: the rage', () => {
 
 describe('ulvhedin and bärsärk: as hard as each other', () => {
   /** Forty fights with each seed; what is `won` is of forty as well. */
-  const fights = (kind: Kind, people: string, opts: { dodge?: number }, seeds = [1983]) => {
+  const fights = (kind: Kind, people: string, seeds = [1983]) => {
     const rs = seeds.flatMap((seed) =>
       Array.from({ length: 40 }, (_, k) =>
-        scriptedFight(kind, { people }, seed, k + 1, { pursue: true, ...opts }),
+        scriptedFight(kind, { people }, seed, k + 1, { pursue: true }),
       ),
     );
     return {
@@ -181,74 +180,41 @@ describe('ulvhedin and bärsärk: as hard as each other', () => {
       time: +mean(rs.map((r) => r.time)).toFixed(1),
       left: Math.round(mean(rs.map((r) => r.health))),
       blows: +mean(rs.map((r) => r.blows)).toFixed(1),
-      misses: +mean(rs.map((r) => r.misses)).toFixed(1),
     };
   };
 
-  it('costs one who stands and strikes about the same, and one who steps back at once nothing', () => {
+  it('costs one who stands and strikes about the same', () => {
     const table: Record<string, ReturnType<typeof fights>> = {};
     for (const people of PEOPLES) {
       const [bear, wolf] = (['barsark', 'ulvhedin'] as const).map((kind) => {
         // A troll is beaten about as often as not, so one seed's forty tell little of how often.
         const seeds = people === 'troll' ? [1983, 7, 4242, 11, 99] : [1983];
-        const stands = (table[`${kind} ${people}, stands`] = fights(kind, people, {}, seeds));
-        const steps = (table[`${kind} ${people}, steps back`] = fights(kind, people, {
-          dodge: 0.4,
-        }));
-        return { stands, steps };
+        return (table[`${kind} ${people}`] = fights(kind, people, seeds));
       });
-      // Of the player's 200; the troll beats one who stands in about half of the fights.
-      expect(Math.abs(wolf.stands.left - bear.stands.left), people).toBeLessThan(25);
-      expect(Math.abs(wolf.stands.won - bear.stands.won), people).toBeLessThanOrEqual(4);
+      // Of the player's 200; the troll beats the player in about half of the fights.
+      expect(Math.abs(wolf.left - bear.left), people).toBeLessThan(25);
+      expect(Math.abs(wolf.won - bear.won), people).toBeLessThanOrEqual(4);
       // Under two thirds of a swing of the player's: 1.5 s of 2.4 s then, 2 s of 3.5 s now.
-      expect(Math.abs(wolf.stands.time - bear.stands.time), people).toBeLessThan(2);
-      expect(wolf.steps.won, people).toBe(40);
-      expect(wolf.steps.left, people).toBeGreaterThan(190);
+      expect(Math.abs(wolf.time - bear.time), people).toBeLessThan(2);
     }
     console.table(table);
   }, 120_000);
-
-  it('lands no blow on one who takes 0.25 s to step back, and nor does a bärsärk', () => {
-    // Since WP-2.172 every people's blow shows long enough, in a rage too.
-    const landed = (kind: Kind, people: string) => {
-      const a = foesArena(testLayout(), { seed: 1983, attempt: 1 });
-      a.place(0, 0, 0);
-      const [f] = a.spawn(kind, 0, 12, { people, count: 1 }).foes;
-      const script = fightBack(a, { dodge: 0.4, react: 0.25, pursue: true });
-      const each = () => {
-        a.player.health = a.player.spec.health;
-        f.fighter.health = f.fighter.spec.health;
-        script();
-      };
-      a.runUntil(20, () => f.mood === 'rage', each);
-      const begun = a.events.length;
-      a.runUntil(40, () => f.mood === 'spent', each);
-      const of = (type: 'windup' | 'hit') =>
-        a.events.slice(begun).filter((e) => e.type === type && e.id === f.id).length;
-      expect(of('windup')).toBeGreaterThan(6);
-      return of('hit') / of('windup');
-    };
-    for (const people of PEOPLES)
-      for (const kind of ['barsark', 'ulvhedin'] as const) {
-        const share = landed(kind, people);
-        expect(share, `${kind} ${people}`).toBe(0);
-      }
-  }, 60_000);
 });
 
 describe('the bärsärk, beside it', () => {
-  it('fights event for event as it did when WP-2.172 gave it its swing', () => {
-    const of = (people: string, count: number, dodge?: number) => {
+  it('fights event for event as it did when WP-2.172 gave it its swing and D-1066 its blows', () => {
+    const of = (people: string, count: number) => {
       const a = foesArena(testLayout(), { seed: 1983, attempt: 3 });
       a.place(0, 0, 0);
       a.spawn('barsark', 0, 12, { people, count });
       a.runUntil(
         90,
         () => a.player.dead || a.foes.all.every((f) => !f.alive),
-        fightBack(a, { pursue: true, ...(dodge ? { dodge } : {}) }),
+        fightBack(a, { pursue: true }),
       );
       // By the formulas first, whatever the digest says: every blow is its weapons', heavier by
-      // half and a critical one in the shape, and none begins sooner than its swing after another.
+      // half and a critical one in the shape, none begins sooner than its swing after another, and
+      // each lands its wind-up later, unless who struck it or whom it was for is dead by then.
       for (const f of a.foes.all) {
         const { interval, damage } = f.fighter.spec.swing!;
         expect(interval).toBeGreaterThan(3);
@@ -262,6 +228,12 @@ describe('the bärsärk, beside it', () => {
         begun.slice(1).forEach((e, i) => {
           expect(e.time - begun[i].time).toBeGreaterThan(interval - 0.05);
         });
+        const { windup } = f.fighter.spec.swing!;
+        for (const w of begun) {
+          const lands = a.events.find((e) => e.type === 'hit' && e.id === f.id && e.time > w.time);
+          if (lands) expect(lands.time - w.time).toBeCloseTo(windup, 1);
+          else expect(a.player.dead || f.fighter.dead).toBe(true);
+        }
       }
       const tell = [...a.events, ...a.foeEvents].map((e) => ({
         ...e,
@@ -273,20 +245,20 @@ describe('the bärsärk, beside it', () => {
     expect({
       human: of('human', 2),
       dvarg: of('dvarg', 1),
-      alv: of('alv', 2, 0.4),
+      alv: of('alv', 2),
       vatte: of('vatte', 2),
-      troll: of('troll', 1, 0.75),
+      troll: of('troll', 1),
     }).toEqual(DIGESTS);
   });
 });
 
-/** The fights above; new with WP-2.172, which changed every swing and blow in them. */
+/** The fights above; new with WP-2.172, which changed every swing in them, and with D-1066. */
 const DIGESTS = {
-  human: '19726cc1fb3e',
+  human: '6da5b880b4d0',
   dvarg: 'eebe53cfa7e3',
-  alv: '1d279f9a057f',
-  vatte: 'b27040bb267c',
-  troll: '26270c8f32f9',
+  alv: 'e5240845af56',
+  vatte: '2df03fd1dc0e',
+  troll: '53919f4c668b',
 };
 
 describe('the ulvhednar’s spots', () => {

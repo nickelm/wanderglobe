@@ -195,17 +195,13 @@ interface Hostile extends Stander {
  * A simple scripted player (the wolves' `fightBack`, over foes and wolves alike): it stands its
  * ground, takes the nearest living hostile as its target and faces it, uses _Second wind_ under
  * 45% health, _Hamstring cut_ on a fleeing one in reach, and _Strike_ whenever vigor allows; the
- * auto-attack runs throughout. With `dodge`, it steps back out of every blow it sees coming whose
- * wind-up is `dodge` s or longer, `react` s after the wind-up began (at once if left out, which
- * no person does); with `pursue`, it runs after a target that flees.
+ * auto-attack runs throughout. With `pursue` it runs after a target that flees; with `away` it backs
+ * away from its target all the time, and strikes whenever it may.
  */
 export function fightBack(
   a: FoesArena,
-  opts: { dodge?: number; react?: number; pursue?: boolean } = {},
+  opts: { pursue?: boolean; away?: boolean } = {},
 ): () => void {
-  /** The blows it steps back from: from when, and until they land (s). */
-  let backs: { from: number; to: number }[] = [];
-  let seen = 0;
   return () => {
     const c = a.combat;
     const me = a.player;
@@ -236,19 +232,9 @@ export function fightBack(
     const p = a.at();
     const q = a.at(target);
     a.pc.heading = Math.atan2(q.x - p.x, q.y - p.y);
-    if (opts.dodge !== undefined) {
-      // A blow coming whose wind-up is long enough to read: back out of it at a run.
-      for (; seen < a.events.length; seen++) {
-        const e = a.events[seen];
-        if (e.type === 'windup' && e.target === 'player' && e.duration >= opts.dodge)
-          backs.push({ from: e.time + (opts.react ?? 0), to: e.time + e.duration });
-      }
-      backs = backs.filter((b) => c.time < b.to);
-      if (backs.some((b) => c.time >= b.from)) {
-        a.pc.input.forward = -1;
-        a.pc.input.run = true;
-        return;
-      }
+    if (opts.away && target.state !== 'flee') {
+      a.pc.input.forward = -1;
+      a.pc.input.run = true;
     }
     if (c.distance(me, target.fighter) > c.n.melee.reach) {
       if (opts.pursue && target.state === 'flee') {
@@ -290,9 +276,8 @@ export function scriptedFight(
   seed: number,
   attempt: number,
   opts: {
-    dodge?: number;
-    react?: number;
     pursue?: boolean;
+    away?: boolean;
     limit?: number;
     night?: boolean;
     off?: number;
@@ -350,7 +335,7 @@ export function scriptedPack(
   n: number,
   seed: number,
   attempt: number,
-  opts: { leader?: boolean; dodge?: number; react?: number; pursue?: boolean } = {},
+  opts: { leader?: boolean; pursue?: boolean; away?: boolean } = {},
 ): { won: boolean; time: number; health: number; lowest: number; bites: number } {
   const a = foesArena(testLayout(), { seed, attempt });
   a.place(0, 0, 0);

@@ -243,20 +243,20 @@ describe('foe numbers: one table', () => {
       n.speed.chase,
     ];
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
-      rovare: [110, 6.8, 0.65, 1.8, 120, 7.5],
+      rovare: [110, 6.8, 0.5, 1.8, 120, 7.5],
       'rovare.dvarg': [180, 7.5, 0.7, 1.7, 120, 6],
-      'rovare.alv': [95, 7.1, 0.6, 2.2, 120, 8.6],
-      'rovare.vatte': [40, 3.3, 0.6, 1.4, 120, 7.1],
+      'rovare.alv': [95, 7.1, 0.4, 2.2, 120, 8.6],
+      'rovare.vatte': [40, 3.3, 0.45, 1.4, 120, 7.1],
       'rovare.troll': [280, 8.3, 0.8, 2.6, 120, 6],
-      barsark: [215, 6.4, 0.65, 1.8, 120, 7.5],
+      barsark: [235, 6.4, 0.5, 1.8, 120, 7.5],
       'barsark.dvarg': [350, 6.6, 0.7, 1.7, 120, 6],
-      'barsark.alv': [185, 5.1, 0.65, 2.2, 120, 8.6],
-      'barsark.vatte': [80, 2.4, 0.6, 1.4, 120, 7.1],
+      'barsark.alv': [185, 5.1, 0.4, 2.2, 120, 8.6],
+      'barsark.vatte': [80, 2.4, 0.45, 1.4, 120, 7.1],
       'barsark.troll': [380, 8.2, 0.8, 2.6, 120, 6],
-      ulvhedin: [225, 6.7, 0.65, 1.8, 120, 7.5],
+      ulvhedin: [245, 6.7, 0.5, 1.8, 120, 7.5],
       'ulvhedin.dvarg': [370, 6.9, 0.7, 1.7, 120, 6],
-      'ulvhedin.alv': [195, 5.4, 0.65, 2.2, 120, 8.6],
-      'ulvhedin.vatte': [85, 2.5, 0.6, 1.4, 120, 7.1],
+      'ulvhedin.alv': [195, 5.4, 0.4, 2.2, 120, 8.6],
+      'ulvhedin.vatte': [85, 2.5, 0.45, 1.4, 120, 7.1],
       'ulvhedin.troll': [400, 8.6, 0.8, 2.6, 120, 6],
       draug: [260, 7.5, 1, 2.4, 150, 3.2],
       bjara: [18, 3, 5, 1.5, 0.4, 0.6, 120, 7.5],
@@ -283,17 +283,14 @@ describe('foe numbers: one table', () => {
       const robber: FoeNumbers = FOES.variants[`rovare${p}`];
       for (const k of ['speed', 'accel', 'turnRate', 'body', 'aggro', 'flee', 'slot'] as const)
         expect(n[k], `${p} ${k}`).toEqual(robber[k]);
-      for (const k of ['arc', 'reach'] as const)
-        expect(n.swing[k], `${p} ${k}`).toBe(robber.swing[k]);
-      // An alv's alone warns longer than its rövare, for the blow after a roar (D-1065).
-      const longer = p === '.alv' ? 0.05 : 0;
-      expect(n.swing.windup, `${p} windup`).toBeCloseTo(robber.swing.windup + longer, 9);
+      expect(n.swing, `${p} swing`).toEqual(robber.swing);
       const share = perSecond(n) / perSecond(robber);
       expect(share, p).toBeGreaterThan(0.7);
       expect(share, p).toBeLessThan(1.05);
       const more = n.health / robber.health;
       if (p === '.troll') expect(more).toBeCloseTo(1.36, 2);
-      else expect(Math.abs(more - 215 / 110)).toBeLessThan(0.05);
+      else if (p === '') expect(more).toBeCloseTo(235 / 110, 2);
+      else expect(Math.abs(more - 1.95)).toBeLessThan(0.06);
     }
     // An ulvhedin is its people's bärsärk in all but its health and its damage a second, each one
     // share of the bärsärk's for all (the second since WP-2.172).

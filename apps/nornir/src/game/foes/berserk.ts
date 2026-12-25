@@ -6,7 +6,7 @@
  *
  * - **Rouse.** In a fight (chasing, or held below a refuge), once its health is at 60% or less or
  *   the fight has lasted 10 s, and no blow of its own is under way, it stops and roars, or howls,
- *   for 1.6 s: the telegraph the player sees coming (`telegraph`, `rouse`). It stands, facing its
+ *   for 1.6 s, which tells the player of the rage (`telegraph`, `rouse`). It stands, facing its
  *   target, and no blow of its own begins meanwhile; it shrugs off half of every blow it takes
  *   (`guard`).
  * - **The shape** (P-056). It is `turn` s into the roar when it goes into its *hamn*, a bear or a
@@ -80,7 +80,7 @@ export const BERSERK: FoeOverlay = {
     switch (f.mood) {
       case 'calm': {
         if (f.state !== 'chase' && f.state !== 'held') return false;
-        if (!own(f).shape.ready(now + r.turn) || foes.planted(f)) return false;
+        if (!own(f).shape.ready(now + r.turn) || foes.striking(f)) return false;
         const hurt = me.health <= r.below * me.spec.health;
         if (!hurt && now - f.foughtSince < r.after - EPS) return false;
         // No blow of its own begins while it roars, and others' do half their damage.

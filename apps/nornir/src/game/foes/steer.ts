@@ -39,6 +39,12 @@ export function toward(c: CharacterController, p: Readonly<Vec3d>, radius: numbe
   return { e, nn, dist: Math.hypot(e, nn) };
 }
 
+/** How fast `v` (m/s, planet-centered) goes the way (`e`, `nn`), east and north, a unit offset. */
+export function along(c: CharacterController, v: Readonly<Vec3d>, e: number, nn: number): number {
+  frameAt(c.spot);
+  return v.dot(east) * e + v.dot(north) * nn;
+}
+
 /** The offset from the body to a unit direction on the ground. */
 export function towardDir(c: CharacterController, dir: Readonly<Vec3d>, radius: number): Offset {
   const spot = c.spot;

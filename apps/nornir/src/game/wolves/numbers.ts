@@ -3,8 +3,9 @@
  * is, so they are tuned in one place. SI throughout (Rule 1): meters, seconds, radians; health
  * is points. Every figure is a tuning value, chosen for feel and checked in play (WP-2.132).
  *
- * D-708's decision: packs of two to four, 70 health, a bite every 1.8 s for 9 to 13; aggro at
- * 18 m by day and 26 m after sunset with line of sight; a howl brings the pack within 25 m;
+ * D-708's decision: packs of two to four, 70 health (65 since D-1065), a bite every 1.8 s for 9
+ * to 13; aggro at 18 m by day and 26 m after sunset with line of sight; a howl brings the pack
+ * within 25 m;
  * a chase at 11 m/s within a leash of 150 m from the chase's start; flee under 20% and back
  * after 20 s if the pack still fights; a climb to 35°, a step of 0.25 m, no jump, no swimming.
  * The rest (the bite's reach and wind-up, the speeds off the chase, the slots, the held wolf's
@@ -16,15 +17,15 @@ const DEG = Math.PI / 180;
 export const WOLVES = {
   /** The body against a varg's own: 1.9 m from nose to tail's tip, 0.96 m to the ears. */
   size: 1,
-  /** A wolf's health (D-708), and its health back each second out of combat (the player's 2%). */
-  health: 70,
+  /** A wolf's health (D-708, D-1065), and its health back each second out of combat (the player's 2%). */
+  health: 65,
   regen: 0.02,
   /** The capsule the combat rules measure (m): a wolf's body, lower than a person's. */
   radius: 0.4,
   height: 0.9,
   /**
-   * The bite (D-708: every 1.8 s for 9 to 13), after a telegraphed wind-up a sidestep can
-   * leave (D-716, D-837), on a target in the front 120° within 1 m between the bodies.
+   * The bite (D-708: every 1.8 s for 9 to 13), begun at a target in the front 120° within 1 m
+   * between the bodies; it lands its wind-up later, wherever the target is by then (D-1066).
    */
   bite: {
     interval: 1.8,
