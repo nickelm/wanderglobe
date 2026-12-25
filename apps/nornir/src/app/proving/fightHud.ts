@@ -3,10 +3,15 @@
  * slice's own interface, the fight is shown in the shell's panel style (dark translucent, white
  * monospaced text, amber for what needs the eye, square corners).
  *
- * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
+ * - **Frames.** The player's health and vigor, _In combat_ while it lasts, how often it swings and
+ *   how hard, and what makes the swing (`swingText.ts`, WP-2.172); the target's name,
  *   health, its mood where its kind has one (a bärsärk roaring, an ulvhedin howling, raging or
- *   spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, and whether
- *   it fights back. The × clears the target, as Escape does.
+ *   spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, whether
+ *   it fights back, and its swing while something hastens it, slows it or gives it strength. The ×
+ *   clears the target, as Escape does.
+ * - **The next blow.** Several seconds lie between two: a thin line over the bar fills until the
+ *   weapon may swing again, and is bright where it then will, dull where the target is out of reach,
+ *   behind or not there.
  * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
  *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
@@ -17,7 +22,9 @@
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { ABILITY_IDS } from '../../game/combat';
-import type { AbilityId, Combat, CombatEvent, SwingState } from '../../game/combat';
+import type { AbilityId, Combat, CombatEvent, Fighter, SwingState } from '../../game/combat';
+import { swingsOtherwise, swingWords } from './swingText';
+import type { SwingWords } from './swingText';
 
 export interface HudActions {
   ability(a: AbilityId): void;
@@ -65,13 +72,19 @@ export class FightHud {
   }[] = [];
   /** What a fighter's host says of its mood, for the target's line; null for nothing to say. */
   moodOf: ((id: string) => string | null) | null = null;
+  /** Whether the player's hands are empty: they strike as the plain weapon does. */
+  bare = false;
   private readonly playerHealth: Bar;
   private readonly playerVigor: Bar;
   private readonly combatFlag: HTMLDivElement;
+  private readonly playerSwing: SwingLines;
+  private readonly swingLine: HTMLDivElement;
+  private readonly swingFill: HTMLDivElement;
   private readonly targetFrame: HTMLDivElement;
   private readonly targetName: HTMLDivElement;
   private readonly targetHealth: Bar;
   private readonly targetLine: HTMLDivElement;
+  private readonly targetSwing: SwingLines;
   private readonly buttons = new Map<AbilityId, AbilityButton>();
   private readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
@@ -97,7 +110,8 @@ export class FightHud {
     meName.appendChild(this.combatFlag);
     this.playerHealth = new Bar('pg-health');
     this.playerVigor = new Bar('pg-vigor');
-    me.append(meName, this.playerHealth.el, this.playerVigor.el);
+    this.playerSwing = new SwingLines();
+    me.append(meName, this.playerHealth.el, this.playerVigor.el, ...this.playerSwing.lines);
 
     this.targetFrame = div('pg-unit pg-target');
     const head = div('pg-unit-name');
@@ -114,7 +128,8 @@ export class FightHud {
     head.append(this.targetName, close);
     this.targetHealth = new Bar('pg-health pg-foe');
     this.targetLine = div('pg-unit-line');
-    this.targetFrame.append(head, this.targetHealth.el, this.targetLine);
+    this.targetSwing = new SwingLines();
+    this.targetFrame.append(head, this.targetHealth.el, this.targetLine, ...this.targetSwing.lines);
     this.targetFrame.hidden = true;
     frames.append(me, this.targetFrame);
 
@@ -130,6 +145,10 @@ export class FightHud {
     const tab = new AbilityButton('Tab', 'Target', '', () => actions.tab());
     tab.el.classList.add('pg-tab');
     bar.appendChild(tab.el);
+    this.swingLine = div('pg-swing');
+    this.swingFill = div('pg-swing-fill');
+    this.swingLine.append(this.swingFill);
+    bar.appendChild(this.swingLine);
 
     this.refusal = div('pg-refusal');
     this.floatLayer = div('pg-floats');
@@ -203,6 +222,9 @@ export class FightHud {
     this.playerVigor.set(me.vigor, c.n.vigor.max);
     this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
     this.fallen.hidden = !me.dead;
+    this.playerSwing.show(c, me, this.bare);
+    this.swingFill.style.transform = `scaleX(${c.swingShare(this.playerId).toFixed(3)})`;
+    this.swingLine.classList.toggle('pg-on', c.swingState(this.playerId) === 'swinging');
 
     const t = me.target === null ? null : c.get(me.target);
     this.targetFrame.hidden = t === null;
@@ -219,6 +241,7 @@ export class FightHud {
       if (slow > 0) parts.push(`slowed ${Math.ceil(slow)} s`);
       if (t.target === this.playerId && !t.dead) parts.push('fights back');
       setText(this.targetLine, parts.join(' · '));
+      this.targetSwing.show(c, !t.dead && swingsOtherwise(t) ? t : null);
     }
 
     for (const [id, b] of this.buttons) {
@@ -278,6 +301,25 @@ export class FightHud {
     this.floatLayer.appendChild(el);
     this.floats.push({ el, id, born: now });
     while (this.floats.length > 24) this.floats.shift()!.el.remove();
+  }
+}
+
+/** A fighter's swing and what makes it, in two lines, written anew when something of it changes. */
+class SwingLines {
+  readonly lines = [div('pg-unit-line'), div('pg-unit-line pg-swing-made')] as const;
+  private readonly last: unknown[] = [];
+
+  /** Of nobody, there are no lines. */
+  show(c: Combat, f: Fighter | null, bare = false): void {
+    const [swing, made] = this.lines;
+    const now = f ? [f.id, f.spec.swing, f.haste + f.swift, f.might, f.critical, bare] : [null];
+    if (now.length === this.last.length && now.every((x, i) => x === this.last[i])) return;
+    this.last.splice(0, this.last.length, ...now);
+    const words: SwingWords = f ? swingWords(c.explain(f.id), bare) : { swing: '', made: '' };
+    swing.textContent = words.swing;
+    made.textContent = words.made;
+    swing.hidden = words.swing === '';
+    made.hidden = words.made === '';
   }
 }
 

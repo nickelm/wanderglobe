@@ -187,6 +187,72 @@ describe('combat: timers and vigor', () => {
     }
   });
 
+  it('swings another weapon from the next blow on, and none is won or lost by the change', () => {
+    const maul = playerSwing(['maul'], 'human');
+    const dagger = playerSwing(['dagger'], 'human');
+    // Back and forth between the two at every moment there is, against the one or the other alone.
+    const fight = (swap: number) => {
+      const a = arena();
+      a.combat.get(STRAW).spec.rise = 0.01;
+      a.place(...NEAR_STRAW);
+      a.combat.select('player', STRAW);
+      let [k, held] = [0, maul];
+      a.combat.wield('player', held);
+      a.run(120, () => {
+        if (swap > 0 && ++k % swap === 0) {
+          a.combat.wield('player', (held = held === maul ? dagger : maul));
+        }
+      });
+      return a.events.filter((e) => e.type === 'hit' && e.id === 'player');
+    };
+    const mean = (s: typeof maul) => (s.damage[0] + s.damage[1]) / 2;
+    const worth = (hits: CombatEvent[]) =>
+      hits.reduce((n, e) => n + (e.type === 'hit' ? e.amount : 0), 0) / 120;
+    for (const swap of [1, 7, 42, 200, 431]) {
+      const w = worth(fight(swap));
+      const [least, most] = [dagger, maul].map((s) => mean(s) / s.interval).sort((x, y) => x - y);
+      expect(w, `every ${swap} steps`).toBeGreaterThan(0.9 * least);
+      expect(w, `every ${swap} steps`).toBeLessThan(1.08 * most);
+    }
+    // In the middle of a blow: it lands as it was struck, and its own time is waited out.
+    const a = arena();
+    a.place(...NEAR_STRAW);
+    a.combat.get(STRAW).health = 1e6;
+    a.combat.wield('player', maul);
+    a.combat.select('player', STRAW);
+    a.run(0.1);
+    a.combat.wield('player', dagger);
+    expect(a.combat.swingShare('player')).toBeCloseTo((0.1 - DT) / maul.interval, 2);
+    a.run(maul.interval + dagger.interval + 0.5);
+    const hits = a.events.filter((e) => e.type === 'hit');
+    expect(hits).toHaveLength(3);
+    const [first, second, third] = hits;
+    expect(first.type === 'hit' && first.amount).toBeGreaterThanOrEqual(Math.round(maul.damage[0]));
+    expect(second.type === 'hit' && second.amount).toBeLessThanOrEqual(
+      Math.round(dagger.damage[1]),
+    );
+    expect(second.time - first.time).toBeCloseTo(maul.interval, 1);
+    expect(third.time - second.time).toBeCloseTo(dagger.interval, 1);
+  });
+
+  it('tells how far it is to the next swing', () => {
+    const a = arena();
+    // Nothing struck yet: the first may come at once.
+    expect(a.combat.swingShare('player')).toBe(1);
+    a.place(...NEAR_STRAW);
+    a.combat.select('player', STRAW);
+    const seen: number[] = [];
+    a.run(3.4, () => seen.push(a.combat.swingShare('player')));
+    // From empty, at an even pace, to full.
+    expect(seen[1]).toBeLessThan(0.01);
+    seen.slice(2).forEach((x, i) => expect(x).toBeGreaterThan(seen[i + 1]));
+    expect(seen.at(-1)).toBeCloseTo(3.4 / 3.528, 1);
+    // Out of reach the time runs on, and it waits there full.
+    a.place(0, 0, 180);
+    a.run(1);
+    expect(a.combat.swingShare('player')).toBe(1);
+  });
+
   it('starts the 1.5 s global cooldown with every ability', () => {
     const a = arena();
     a.place(...NEAR_STRAW);

@@ -294,6 +294,34 @@ body {
   text-overflow: ellipsis;
 }
 
+/* What makes the swing (WP-2.172). */
+.pg-swing-made {
+  margin-top: 1px;
+  color: #a9b2ba;
+}
+
+/* How far it is to the next blow: a line over the bar, over the view and in no button's way. */
+.pg-swing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 5px;
+  background: rgb(0 0 0 / 0.62);
+  outline: 1px solid rgb(255 255 255 / 0.3);
+  pointer-events: none;
+}
+
+.pg-swing-fill {
+  height: 100%;
+  background: #8e959b;
+  transform-origin: left;
+}
+
+.pg-swing.pg-on .pg-swing-fill {
+  background: #ffb347;
+}
+
 .pg-bar {
   position: fixed;
   bottom: calc(16px + env(safe-area-inset-bottom));

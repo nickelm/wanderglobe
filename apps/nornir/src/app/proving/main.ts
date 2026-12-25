@@ -17,7 +17,10 @@
  *
  * The fight (WP-2.126): three training dummies south of the start. Tab cycles the ones ahead, a
  * click or a tap selects one, Escape (or the target frame's ×) clears; 1, 2 and 3 (or the bar's
- * buttons) use _Strike_, _Hamstring cut_ and _Second wind_. The sparring dummy hits back.
+ * buttons) use _Strike_, _Hamstring cut_ and _Second wind_. The sparring dummy hits back. How often
+ * the weapon swings and how hard is its own and its bearer's (WP-2.172): the player's frame says it,
+ * a line over the bar fills until the next swing, and another weapon or people (the row _Character_)
+ * changes it from the next swing on.
  *
  * The figure (P-051): Y opens the menu of emotes and rests, Z draws the weapon or puts it away;
  * the panel's rows _Fight_ and _Do_ show what no rule asks for yet (`actions.ts`).
@@ -116,7 +119,12 @@ import { packOf, ProvingWolves } from './provingWolves';
 import { playerOf, recordOf } from '../../game/character/player';
 import { fightState, SAVE_RULES } from '../../game/save';
 import { SaveStore } from '../saves';
-import { currentCharacter, recallCharacter, setCurrentCharacter } from '../character/current';
+import {
+  currentCharacter,
+  onCharacterChange,
+  recallCharacter,
+  setCurrentCharacter,
+} from '../character/current';
 import { rigFor } from '../character/playerBody';
 import type { PlayerBody } from '../character/playerBody';
 import { changed, next, wardrobeOf } from '../character/wardrobe';
@@ -233,6 +241,9 @@ async function start(): Promise<void> {
   // keeps that one.
   const dressed = changed(currentCharacter(), wardrobeOf(query));
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
+  // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
+  fight.arm(currentCharacter());
+  onCharacterChange((c) => fight!.arm(c));
   // One surface for the page's characters, the hero and the foes: one material, one set of
   // texture arrays (WP-2.161).
   const surface = sharedSurface((assets) => sceneSurface(assets, scene.sun, scene.renderer));
@@ -774,6 +785,7 @@ async function start(): Promise<void> {
     }
     panel.update(now, c, {
       fps,
+      swing: fight.combat.explain(PLAYER),
       triangles: renderer.info.render.triangles,
       pixelRatio: renderer.getPixelRatio(),
       wolves: pack.length

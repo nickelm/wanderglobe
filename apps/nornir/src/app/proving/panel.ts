@@ -3,7 +3,8 @@
  * times a second, in the shell's panel style (dark translucent, white monospaced text, amber for
  * what needs the eye). Speed, the ground's slope over the footprint, whether the body is on foot,
  * sliding, in the air or swimming and what refused or turned it, the water's depth, the last
- * landing, and the frame's cost.
+ * landing, the player's swing to a hundredth (the fight's frame has what makes it), and the frame's
+ * cost.
  */
 import type { CharacterController } from '../../game/character/controller';
 
@@ -15,6 +16,8 @@ export interface FrameStats {
   wolves?: string;
   /** The other foes' two lines (WP-2.161): how many and what they do; the time they take. */
   foes?: { doing: string; time: string };
+  /** The player's swing (WP-2.172): the time from one to the next (s) and the damage a second. */
+  swing: { every: number; perSecond: number };
 }
 
 export class ProvingPanel {
@@ -96,6 +99,7 @@ export class ProvingPanel {
       `water   ${water}`,
       `landing ${fall}`,
       `feet    ${(c.height - this.base).toFixed(2)} m`,
+      `swing   ${stats.swing.every.toFixed(2)} s, ${stats.swing.perSecond.toFixed(1)} a second`,
       `frame   ${stats.fps.toFixed(0)} fps, ${(stats.triangles / 1000).toFixed(1)}k tris, ×${stats.pixelRatio.toFixed(2)}`,
     ];
     if (stats.wolves) lines.push(`vargar  ${stats.wolves}`);

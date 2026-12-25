@@ -80,6 +80,8 @@ interface Blow {
   to: Fighter;
   ability: AttackId;
   at: number;
+  /** The auto-attack it was struck with: it lands as that, whatever is in the hands by then. */
+  swing: SwingSpec;
 }
 
 /** A fighter: its spec, where the host last put it, and its state in the fight. */
@@ -94,8 +96,9 @@ export class Fighter {
   target: string | null = null;
   dead = false;
   diedAt = -Infinity;
-  /** When the next auto-attack may start (s). */
+  /** When the next auto-attack may start, and since when it has been waited for (s). */
   swingAt = 0;
+  swungAt = -Infinity;
   /** When the global cooldown ends (s). */
   gcdUntil = 0;
   /** When each ability's own cooldown ends (s). */
@@ -215,7 +218,9 @@ export class Combat {
 
   /**
    * Gives a fighter another auto-attack from its next swing on: the player has taken another weapon
-   * in hand (`playerSwing`). A blow under way lands as the weapon that is in the hand by then.
+   * in hand (`playerSwing`). A blow under way lands as the weapon it was begun with, and the time
+   * until the next is still that weapon's. So every blow is paid for with its own weapon's swing,
+   * and changing weapons neither wins a blow nor loses one.
    */
   wield(id: string, swing: SwingSpec): void {
     this.get(id).spec.swing = swing;
@@ -226,6 +231,14 @@ export class Combat {
     const f = this.get(id);
     const { might, critical } = f;
     return explainSwing(this.swingOf(f), { haste: f.haste + f.swift, might, critical });
+  }
+
+  /** How far a fighter is on the way to its next swing: 0 as the last one begins, 1 once it may. */
+  swingShare(id: string): number {
+    const f = this.get(id);
+    const left = f.swingAt - this.time;
+    if (left <= EPS || f.swungAt === -Infinity) return 1;
+    return Math.min(1, Math.max(0, 1 - left / (f.swingAt - f.swungAt)));
   }
 
   /** Puts a fighter's feet at `feet` (planet-centered, m), facing `heading` (rad from north). */
@@ -429,6 +442,7 @@ export class Combat {
     f.gcdUntil = this.time;
     f.ready.clear();
     f.swingAt = this.time;
+    f.swungAt = -Infinity;
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
     f.heal = null;
@@ -494,8 +508,8 @@ export class Combat {
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
-      f.swingAt =
-        (now - f.swingAt <= dt + EPS ? f.swingAt : now) + hasted(s.interval, f.haste + f.swift);
+      f.swungAt = now - f.swingAt <= dt + EPS ? f.swingAt : now;
+      f.swingAt = f.swungAt + hasted(s.interval, f.haste + f.swift);
       this.fought(f, to);
       this.windup(f, to, 'auto', s.windup);
     }
@@ -517,9 +531,9 @@ export class Combat {
     return null;
   }
 
-  /** The reach a blow of `ability` from `f` needs (m): its own swing's for an auto-attack. */
-  private reachOf(f: Fighter, ability: AttackId): number {
-    return (ability === 'auto' ? f.spec.swing?.reach : undefined) ?? this.n.melee.reach;
+  /** The reach a blow needs (m): its own swing's for an auto-attack. */
+  private reachOf({ ability, swing }: Blow): number {
+    return (ability === 'auto' ? swing.reach : undefined) ?? this.n.melee.reach;
   }
 
   private swingOf(f: Fighter): SwingSpec {
@@ -528,17 +542,17 @@ export class Combat {
 
   private windup(f: Fighter, to: Fighter, ability: AttackId, duration: number): void {
     this.emit({ type: 'windup', time: this.time, id: f.id, target: to.id, ability, duration });
-    this.blows.push({ from: f, to, ability, at: this.time + duration });
+    const swing = this.swingOf(f);
+    this.blows.push({ from: f, to, ability, at: this.time + duration, swing });
   }
 
   /** A blow at the end of its wind-up. */
   private land(b: Blow): void {
-    const { from, to, ability } = b;
+    const { from, to, ability, swing } = b;
     let miss: MissReason | null = null;
     if (from.dead) miss = 'interrupted';
     else if (to.dead) miss = 'targetDead';
-    else if (this.distance(from, to) > this.reachOf(from, ability) + this.n.melee.slack)
-      miss = 'evaded';
+    else if (this.distance(from, to) > this.reachOf(b) + this.n.melee.slack) miss = 'evaded';
     if (miss) {
       this.emit({
         type: 'miss',
@@ -566,7 +580,6 @@ export class Combat {
       });
       return;
     }
-    const swing = this.swingOf(from);
     const [lo, hi] = swing.damage;
     // One draw for whatever lands: a blow of the weapon, or Strike with the weapon's own spread.
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
