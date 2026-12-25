@@ -48,8 +48,8 @@ export const abilityHelp = (mode: StyleMode): string =>
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode): string =>
   mode === 'swing'
-    ? 'tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
-    : 'the buttons strike at once';
+    ? 'Tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
+    : 'Strike and Hamstring cut strike at once';
 
 /** The color of a style's trace, which its button and the line of the swing have too. */
 export const styleColor = (style: StyleId): string => STYLE_TRACES[style].edge!.colors.body;

@@ -5,7 +5,7 @@
  */
 import type { Act, DriveEvent } from '../../game/animation';
 import type { PlayerFigure } from '../character/player';
-import { rowLabel } from './rows';
+import { panelButton, rowLabel } from './rows';
 
 const WORLD: readonly (readonly [Act, string])[] = [
   ['gather', 'Gather'],
@@ -27,18 +27,8 @@ export function actionRows(player: PlayerFigure, refused: (text: string) => void
     el.append(rowLabel(el, label, what));
     return el;
   };
-  const button = (to: HTMLElement, text: string, title: string, act: (b: HTMLElement) => void) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.title = title;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      act(b);
-    });
-    to.append(b);
-  };
+  const button = (to: HTMLElement, text: string, title: string, act: (b: HTMLElement) => void) =>
+    to.append(panelButton(text, title, act));
   const fight = row('Fight', 'what the fight has no rule for yet');
   /** A state that goes on until the button is pressed again. */
   const hold = (text: string, title: string, on: () => void, off: () => void) => {

@@ -107,7 +107,7 @@ import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
-import { rowLabel } from './rows';
+import { panelButton, rowLabel } from './rows';
 import { styleRow } from './styleRow';
 import { abilityHelp, abilityHelpTouch, stylesOf, withStyles } from './styleText';
 import { peopleById } from '../../game/character/peoples';
@@ -141,12 +141,13 @@ import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
 import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
+/** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = (mode: StyleMode) =>
-  `W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, ${abilityHelp(mode)} · Y emotes, sit · Z draw weapon`;
+  `${abilityHelp(mode)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode) =>
-  `Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · ${abilityHelpTouch(mode)} · Jump leaves the water at an edge`;
+  `${abilityHelpTouch(mode)} · Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge`;
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -341,6 +342,7 @@ async function start(): Promise<void> {
   touch.visible = touchOn;
   const help = () => (touchOn ? HELP_TOUCH : HELP_KEYS)(fight!.combat.styles);
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
+  panel.el.classList.toggle('pg-panel-touch', touchOn);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
   if (touchOn && window.innerWidth < 1000) panel.open = false;
   // The wolves' buttons: a pack of 2, 3 or 4 at the den, or none.
@@ -349,18 +351,8 @@ async function start(): Promise<void> {
   const wolfLabel = document.createElement('span');
   wolfLabel.textContent = 'Vargar';
   wolfRow.appendChild(wolfLabel);
-  const wolfButton = (text: string, title: string, act: () => void) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.title = title;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      act();
-    });
-    wolfRow.appendChild(b);
-  };
+  const wolfButton = (text: string, title: string, act: () => void) =>
+    wolfRow.append(panelButton(text, title, act));
   for (const n of [2, 3, 4])
     wolfButton(String(n), `A pack of ${n} at the den`, () => wolves.spawn(n));
   wolfButton('J', 'A pack of 3 under a jättevarg', () => wolves.spawn(3, { leader: true }));
@@ -369,19 +361,8 @@ async function start(): Promise<void> {
   // The foes' buttons (WP-2.161): a kind's group at its spot, in place of that kind only.
   const foeRow = document.createElement('div');
   foeRow.className = 'pg-wolves pg-foes';
-  const foeButton = (text: string, title: string, act: () => void) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.title = title;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      act();
-    });
-    foeRow.appendChild(b);
-    return b;
-  };
+  const foeButton = (text: string, title: string, act: () => void) =>
+    foeRow.appendChild(panelButton(text, title, act));
   foeRow.appendChild(rowLabel(foeRow, 'Foes', 'the foes'));
   const start = (asks: readonly FoeAsk[]) => startFoes(asks, foes, wolves);
   const groupButton = (ask: FoeAsk, text: string, who: (count: number) => string) => {
@@ -462,13 +443,7 @@ async function start(): Promise<void> {
   gearLabel.textContent = 'Character';
   gearRow.appendChild(gearLabel);
   for (const what of ['people', 'armor', 'weapon'] as const) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = what[0].toUpperCase() + what.slice(1);
-    b.title = `The next ${what}`;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
+    const b = panelButton(what[0].toUpperCase() + what.slice(1), `The next ${what}`, () => {
       if (what !== 'weapon') {
         const now = currentCharacter();
         setCurrentCharacter(changed(now, next(now, what)));
@@ -488,11 +463,7 @@ async function start(): Promise<void> {
   const menu = new ActionMenu(hero.player, notNow);
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
-  const styles = styleRow(fight.combat, (mode) => {
-    const text = mode === 'swing' ? 'go with the next swing' : 'strike at once';
-    notice(`Styles ${text}`, performance.now());
-  });
-  panel.addRow(styles);
+  panel.addRow(styleRow(fight.combat));
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;
@@ -588,22 +559,10 @@ async function start(): Promise<void> {
     if (!session) return;
     void session.load().then((r) => say(r.text, !r.ok));
   };
-  const saveButton = (text: string, title: string, act: () => void) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.title = title;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      act();
-    });
-    return b;
-  };
   saveRow.append(
     saveLabel,
-    saveButton('Save', 'Save this attempt (Ctrl S); refused in a fight', askSave),
-    saveButton('Load', 'Back to the last save', askLoad),
+    panelButton('Save', 'Save this attempt (Ctrl S); refused in a fight', askSave),
+    panelButton('Load', 'Back to the last save', askLoad),
     saveState,
   );
   panel.addRow(saveRow);

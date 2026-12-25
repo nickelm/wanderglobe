@@ -35,6 +35,7 @@ body {
   /* Longer than the screen is high, it scrolls. */
   max-height: calc(100dvh - 16px);
   overflow: hidden auto;
+  touch-action: pan-y;
   background: rgb(16 18 20);
   color: #f2f2f2;
   font:
@@ -46,6 +47,11 @@ body {
   box-sizing: border-box;
   z-index: 20;
   pointer-events: auto;
+}
+
+/* On a touch screen it ends over the abilities, for one held upright, and scrolls from there. */
+.pg-panel-touch {
+  max-height: calc(100dvh - 276px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
 .pg-title {
@@ -143,7 +149,7 @@ body {
     Consolas,
     monospace;
   padding: 4px 10px;
-  z-index: 20;
+  z-index: 22;
   pointer-events: none;
   overflow-wrap: anywhere;
 }
@@ -163,6 +169,10 @@ body {
   .pg-panel {
     font-size: 11px;
     padding: 6px 8px;
+  }
+  /* Beside the abilities and over the stick. */
+  .pg-panel-touch {
+    max-height: calc(100dvh - 138px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .pg-help {
     display: none;
@@ -197,14 +207,12 @@ body {
  * The fight's interim interface (WP-2.126, D-713), in the same panel style: the player's and the
  * target's frames at the top (centered on a wide screen, a column at the top right on a narrow
  * one), the abilities' bar at the bottom (on a touch screen, at the right over Jump, for the right
- * thumb), refusals in amber in the middle, the numbers floating over the heads.
+ * thumb), refusals in amber in the middle, the numbers floating over the heads. The readout, which
+ * on a phone reaches into the middle, lies over the frames and the bar and under the numbers, the
+ * refusals and the box of a fall; a notice lies over them all.
  */
 .pg-fight {
-  position: fixed;
-  inset: 0;
   pointer-events: none;
-  /* Over the readout, which on a phone reaches into the middle: a number or a refusal is never hidden. */
-  z-index: 21;
   color: #f2f2f2;
   font:
     12px/1.3 ui-monospace,
@@ -222,6 +230,7 @@ body {
   display: flex;
   gap: 8px;
   align-items: flex-start;
+  z-index: 19;
 }
 
 .pg-unit {
@@ -368,6 +377,7 @@ body {
   display: flex;
   gap: 6px;
   pointer-events: auto;
+  z-index: 19;
 }
 
 .pg-ability {
@@ -478,11 +488,13 @@ body {
   font-weight: 600;
   text-align: center;
   opacity: 0;
+  z-index: 21;
 }
 
 .pg-floats {
   position: fixed;
   inset: 0;
+  z-index: 21;
   overflow: hidden;
 }
 
@@ -537,6 +549,12 @@ body {
   font-size: 16px;
   text-align: center;
   pointer-events: auto;
+  z-index: 21;
+}
+
+/* Under the notice of the fall. */
+.pg-fight-touch .pg-fallen {
+  top: 53%;
 }
 
 .pg-fallen[hidden] {
@@ -619,6 +637,9 @@ body {
 @media (max-height: 480px) {
   .pg-fight-touch .pg-bar {
     bottom: calc(162px + env(safe-area-inset-bottom));
+  }
+  .pg-wolves {
+    margin-top: 4px;
   }
   .pg-unit {
     padding: 4px 6px;

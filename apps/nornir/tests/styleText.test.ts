@@ -3,13 +3,15 @@
  * address, what a button and the line of the swing show under each rule, a hit's number and its
  * parts; and what else listens to the fight, that one blow with a style is drawn as one.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { StyleTraces } from '../src/app/fx/styleTraces';
 import { FightView } from '../src/app/proving/fightView';
 import { asksFresh } from '../src/app/proving/session';
+import { styleRow } from '../src/app/proving/styleRow';
 import {
   abilityHelp,
+  abilityHelpTouch,
   abilityLook,
   hitWords,
   styleColor,
@@ -80,6 +82,69 @@ describe('the switch between the two rules', () => {
   it('is told in the help line', () => {
     expect(abilityHelp('atOnce')).toBe('1 2 3 abilities');
     expect(abilityHelp('swing')).toMatch(/1 2 hold a style for the next swing, again to let it go/);
+    // The other buttons a thumb has are not the styles'.
+    expect(abilityHelpTouch('atOnce')).toBe('Strike and Hamstring cut strike at once');
+    expect(abilityHelpTouch('swing')).toMatch(/^Tap Strike or Hamstring cut to hold it/);
+  });
+});
+
+/** As much of a page's element as the panel's rows use. */
+class El extends EventTarget {
+  textContent = '';
+  title = '';
+  className = '';
+  readonly children: El[] = [];
+  readonly attributes = new Map<string, string>();
+  readonly on = new Set<string>();
+  readonly classList = {
+    toggle: (c: string, on: boolean) => void (on ? this.on.add(c) : this.on.delete(c)),
+  };
+  append(...all: El[]) {
+    this.children.push(...all);
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes.set(name, value);
+  }
+  /** Sends it an event; whether the browser goes on with what it does by itself. */
+  send(type: string): boolean {
+    return this.dispatchEvent(new Event(type, { cancelable: true }));
+  }
+}
+
+describe('the panel’s row Styles', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('switches on a tap, and not where the touch scrolls the panel', () => {
+    vi.stubGlobal('document', { createElement: () => new El() });
+    const { combat, player } = duel('swing');
+    const row = styleRow(combat) as unknown as El;
+    const [, once, swing] = row.children;
+    const lit = () => [once, swing].map((b) => b.on.has('active'));
+    expect([once.textContent, swing.textContent, ...lit()]).toEqual([
+      'At once',
+      'Swing',
+      false,
+      true,
+    ]);
+    combat.use('player', 'strike');
+
+    // What a browser sends for a touch that becomes a scroll.
+    for (const type of ['pointerdown', 'touchstart', 'pointermove', 'pointercancel'])
+      once.send(type);
+    expect([combat.styles, player.held, ...lit()]).toEqual(['swing', 'strike', false, true]);
+
+    // A tap: the button takes no focus, or the next Space would press it again.
+    once.send('pointerdown');
+    expect(once.send('mousedown')).toBe(false);
+    once.send('click');
+    expect([combat.styles, player.held, ...lit()]).toEqual(['atOnce', null, true, false]);
+    expect(once.attributes.get('aria-pressed')).toBe('true');
+
+    // The rule that is on already, pressed again, lets nothing go.
+    swing.send('click');
+    combat.use('player', 'strike');
+    swing.send('click');
+    expect([combat.styles, player.held]).toEqual(['swing', 'strike']);
   });
 });
 
