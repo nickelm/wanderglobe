@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest';
+import { CubeGrid } from '@nickelm/wanderglobe/core';
+import type { Box, LabelRequest } from '../src/app/history/labels';
+import { overlaps, placeLabels, splitName } from '../src/app/history/labels';
+import { buildMesh } from '../src/app/history/mesh';
+import { contrast, factionFill, mix, realmFill, themeOf, toLab } from '../src/app/history/palette';
+import type { Dir } from '../src/app/history/projection';
+import { bestCenter, dirOf, latLonOf, Projection } from '../src/app/history/projection';
+import { lanes, TimeScale } from '../src/app/history/scale';
+
+const angle = (a: Dir, b: Dir): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** Directions spread over the sphere. */
+const spread = (count: number): Dir[] =>
+  Array.from({ length: count }, (_, k) => {
+    const y = 1 - (2 * (k + 0.5)) / count;
+    const s = Math.sqrt(1 - y * y);
+    return [s * Math.cos(k * 2.399963), y, s * Math.sin(k * 2.399963)];
+  });
+
+describe('the projection', () => {
+  const view = new Projection(35, -110, 400, 1056, 640);
+
+  it('takes a direction to a pixel and back', () => {
+    const px: [number, number] = [0, 0];
+    const back: Dir = [0, 0, 0];
+    let seen = 0;
+    for (const d of spread(500)) {
+      if (!view.project(d[0], d[1], d[2], px)) continue;
+      if (angle(d, view.c) > 1.99) continue;
+      expect(view.invert(px[0], px[1], back)).toBe(true);
+      expect(angle(d, back)).toBeLessThan(1e-6);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(450);
+  });
+
+  it('puts its center in the middle, with north up and east to the right', () => {
+    const px: [number, number] = [0, 0];
+    view.project(...view.c, px);
+    expect(px[0]).toBeCloseTo(528);
+    expect(px[1]).toBeCloseTo(320);
+    view.project(...dirOf(40, -110), px);
+    expect(px[0]).toBeCloseTo(528);
+    expect(px[1]).toBeLessThan(320);
+    view.project(...dirOf(35, -105), px);
+    expect(px[0]).toBeGreaterThan(528);
+  });
+
+  it('keeps areas: a patch covers as many pixels wherever it lies', () => {
+    const area = (lat: number, lon: number): number => {
+      const step = 0.2;
+      const corners = [
+        [lat - step, lon],
+        [lat, lon + step / Math.cos((lat * Math.PI) / 180)],
+        [lat + step, lon],
+        [lat, lon - step / Math.cos((lat * Math.PI) / 180)],
+      ].map(([a, b]) => {
+        const p: [number, number] = [0, 0];
+        view.project(...dirOf(a, b), p);
+        return p;
+      });
+      return Math.abs(
+        corners.reduce((sum, [x, y], i) => {
+          const [u, v] = corners[(i + 1) % 4];
+          return sum + (x * v - u * y) / 2;
+        }, 0),
+      );
+    };
+    const middle = area(35, -110);
+    for (const [lat, lon] of [
+      [0, -60],
+      [-30, -110],
+      [60, 60],
+    ])
+      expect(area(lat, lon) / middle).toBeCloseTo(1, 2);
+  });
+
+  it('turns until a place lies under the pointer', () => {
+    const place = dirOf(10, -80);
+    const px: [number, number] = [0, 0];
+    const turned = view.holding(place, 300, 200, 700);
+    expect(turned.scale).toBe(700);
+    turned.project(...place, px);
+    expect(px[0]).toBeCloseTo(300, 0);
+    expect(px[1]).toBeCloseTo(200, 0);
+  });
+
+  it('is nothing outside the globe', () => {
+    expect(new Projection(0, 0, 100, 1000, 600).invert(5, 5, [0, 0, 0])).toBe(false);
+  });
+
+  it('centers on where the land lies', () => {
+    const land = spread(4000).filter((d) => angle(d, dirOf(20, 50)) < 0.6);
+    const [lat, lon] = latLonOf(
+      bestCenter(
+        land.flat(),
+        land.map(() => 1),
+      ),
+    );
+    expect(Math.abs(lat - 20)).toBeLessThan(8);
+    expect(Math.abs(lon - 50)).toBeLessThan(8);
+  });
+});
+
+describe('labels', () => {
+  const bounds: Box = { x: 0, y: 0, w: 800, h: 500 };
+  const request = (item: number, x: number, y: number, rank: number): LabelRequest<number> => ({
+    item,
+    rank,
+    places: [0, 1, 2, 3].map((k) => ({
+      x: x + [6, -76, -35, -35][k],
+      y: y + [-7, -7, -20, 6][k],
+      w: 70,
+      h: 14,
+    })),
+  });
+
+  it('never lay one name over another, a taken place or the edge', () => {
+    const wanted = Array.from({ length: 400 }, (_, i) =>
+      request(i, (i * 137.5) % 800, (i * 61.8) % 500, (i * 7919) % 100),
+    );
+    const taken: Box[] = [{ x: 300, y: 200, w: 180, h: 90 }];
+    const placed = placeLabels(wanted, taken, bounds);
+    expect(placed.length).toBeGreaterThan(60);
+    const boxes = [...taken, ...placed.map((p) => p.box)];
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = 0; j < i; j++) expect(overlaps(boxes[i], boxes[j])).toBe(false);
+    for (const { box } of placed) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.w).toBeLessThanOrEqual(800);
+      expect(box.y + box.h).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it('gives the place to the higher rank, and the other the next place that is free', () => {
+    const placed = placeLabels([request(1, 400, 300, 1), request(2, 402, 300, 9)], [], bounds);
+    expect(placed.map((p) => p.item)).toEqual([2, 1]);
+    expect(placed[0].place).toBe(0);
+    expect(placed[1].place).toBeGreaterThan(0);
+  });
+
+  it('find the word that tells a name from others', () => {
+    expect(splitName('The Kingdom of Hreska')).toEqual({
+      before: 'Kingdom of',
+      core: 'Hreska',
+      after: '',
+    });
+    expect(splitName('The Bava Pomu Empire')).toEqual({
+      before: '',
+      core: 'Bava Pomu',
+      after: 'Empire',
+    });
+    expect(splitName('Kiesare')).toEqual({ before: '', core: 'Kiesare', after: '' });
+  });
+});
+
+describe('the time scale', () => {
+  const scale = new TimeScale(0, 3000, 100, 1300);
+
+  it('takes a year to a pixel and back', () => {
+    for (let y = 0; y <= 3000; y += 7) expect(scale.year(scale.x(y))).toBe(y);
+    expect(scale.year(-50)).toBe(0);
+    expect(scale.year(5000)).toBe(3000);
+  });
+
+  it('has round ticks that leave room for their numbers', () => {
+    for (const s of [scale, scale.zoomed(4, 1200, 0, 3000), scale.zoomed(200, 1200, 0, 3000)]) {
+      const ticks = s.ticks(60);
+      expect(ticks.length).toBeGreaterThan(2);
+      for (let i = 1; i < ticks.length; i++)
+        expect(s.x(ticks[i]) - s.x(ticks[i - 1])).toBeGreaterThanOrEqual(60);
+    }
+  });
+
+  it('zooms about a year, and stays within history', () => {
+    const near = scale.zoomed(4, 1200, 0, 3000);
+    expect(near.to - near.from).toBeCloseTo(750);
+    expect(near.x(1200)).toBeCloseTo(scale.x(1200));
+    const start = scale.zoomed(4, 10, 0, 3000);
+    expect(start.from).toBeGreaterThanOrEqual(0);
+    const back = near.zoomed(1 / 100, 1200, 0, 3000);
+    expect([back.from, back.to]).toEqual([0, 3000]);
+    const moved = near.showing(2900, 0, 3000);
+    expect(moved.from).toBeLessThanOrEqual(2900);
+    expect(moved.to).toBeLessThanOrEqual(3000);
+  });
+
+  it('lays wars that overlap in lanes of their own', () => {
+    const spans = Array.from({ length: 200 }, (_, i) => ({
+      start: i * 3,
+      end: i * 3 + ((i * 31) % 17),
+    }));
+    const lane = lanes(spans, 1, 5);
+    expect(Math.max(...lane)).toBeLessThan(5);
+    for (let i = 0; i < spans.length; i++)
+      for (let j = 0; j < i; j++)
+        if (lane[i] >= 0 && lane[i] === lane[j])
+          expect(spans[j].end + 1).toBeLessThanOrEqual(spans[i].start);
+  });
+});
+
+describe('the borders', () => {
+  it('lie between two regions each, and close round every region', () => {
+    const grid = new CubeGrid(16);
+    const region = Int16Array.from({ length: grid.cellCount }, (_, i) => {
+      const c = grid.centers;
+      if (c[3 * i + 1] < 0) return -1;
+      return c[3 * i] < 0 ? 0 : c[3 * i + 2] < 0 ? 1 : 2;
+    });
+    const mesh = buildMesh(grid, region);
+    // Each region's arcs, laid head to tail, leave and enter every meeting as often.
+    for (const r of [0, 1, 2]) {
+      const ends = new Map<string, number>();
+      const at = (p: number, by: number): void => {
+        const key = [0, 1, 2].map((k) => mesh.points[3 * p + k].toFixed(4)).join();
+        ends.set(key, (ends.get(key) ?? 0) + by);
+      };
+      let arcs = 0;
+      for (let k = 0; k < mesh.left.length; k++) {
+        expect(mesh.left[k]).not.toBe(mesh.right[k]);
+        const way = mesh.left[k] === r ? 1 : mesh.right[k] === r ? -1 : 0;
+        if (way === 0) continue;
+        arcs++;
+        at(mesh.offsets[k], way);
+        at(mesh.offsets[k + 1] - 1, -way);
+      }
+      expect(arcs).toBeGreaterThan(0);
+      expect([...ends.values()].every((v) => v === 0)).toBe(true);
+    }
+  });
+});
+
+describe('the colors', () => {
+  it('keep text legible on the page and on every fill', () => {
+    for (const dark of [false, true]) {
+      const t = themeOf(dark);
+      for (const c of [t.ink, t.soft, t.accent, t.war, t.shard])
+        expect(contrast(c, t.surface)).toBeGreaterThanOrEqual(4.5);
+      // A name lies on its halo, which lets a little of the fill through (mapView.ts).
+      for (let i = 0; i < 24; i++)
+        expect(contrast(t.ink, mix(realmFill(i, dark), t.halo, 0.72))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('tell the factions apart', () => {
+    for (const dark of [false, true])
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < i; j++) {
+          const [a, b] = [toLab(factionFill(i, dark)), toLab(factionFill(j, dark))];
+          expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeGreaterThan(0.12);
+        }
+  });
+});
