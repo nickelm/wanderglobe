@@ -235,9 +235,9 @@ export class LayGround {
   }
 
   /**
-   * Reads the straight way from a to b every `LAY.probe` m, b with it and a's height alone, and
-   * on steep ground the heights between. Whether all of it passes; the places that fail are added to `bad`, where given, and without
-   * it the read ends at the first.
+   * Reads the straight way from a to b every `LAY.probe` m, b with it, a not judged, and on
+   * steep ground the heights between. Whether all of it passes; the places that fail are added to
+   * `bad`, where given, and without it the read ends at the first.
    */
   passes(
     ax: number,
@@ -249,11 +249,13 @@ export class LayGround {
   ): boolean {
     const length = planeDistance(ax, ay, bx, by);
     if (length === 0) return true;
-    const n = Math.ceil(length / LAY.probe);
+    // The lattice's lengths are multiples of the spacing, and the stored form is off by millimeters:
+    // both are read at the same places.
+    const n = Math.max(1, Math.ceil(length / LAY.probe - 0.01));
     const run = length / n;
-    let z = this.height(ax, ay);
-    // The slope at the place before, where it was read.
-    let before = this.atX === ax && this.atY === ay ? this.s.slope : 0;
+    // The place it begins at is read too, but only for what lies past it: the answer for a way
+    // must not hang on what was read before.
+    let { height: z, slope: before } = this.sample(ax, ay);
     let good = true;
     for (let k = 1; k <= n; k++) {
       const x = k === n ? bx : ax + ((bx - ax) * k) / n;

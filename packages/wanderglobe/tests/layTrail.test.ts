@@ -341,6 +341,18 @@ describe('the read of a line', () => {
     expect(bad[0]!.value).toBeGreaterThan(1);
   });
 
+  it('answers for a way whatever was read before', () => {
+    // A bump between two places of one height, the first of them on a slope.
+    const h: Fn<number> = (x) =>
+      100 + (x < 0.8 ? 0.3 * Math.min(x, 0.5) : Math.max(0, 0.75 - Math.max(0, x - 1.1)));
+    const fresh = () => new LayGround(made(h), frame, noise);
+    const read = fresh();
+    read.passes(-4, 0, 0, 0, PASS);
+    expect(Math.abs(h(2, 0) - h(0, 0))).toBeLessThan(0.1);
+    expect(read.passes(0, 0, 2, 0, PASS)).toBe(false);
+    expect(fresh().passes(0, 0, 2, 0, PASS)).toBe(false);
+  });
+
   it('reads the line as the alignment record gives it back', () => {
     const dirs = Array.from({ length: 40 }, (_, i) => at(i * 173.3, i * i * 7.1));
     const link = linkOf(dirs);
@@ -457,6 +469,18 @@ describe('the trails up the peaks', () => {
     // As high as the ground outside the wall lets it, but for a cell or two of the field.
     expect(trail.under).toBeLessThan(150);
     expect(steepest(trail, h)).toBeLessThanOrEqual(PATH_LIMITS.climb + 1e-3);
+  });
+
+  it('goes down toward a peak only as far as a walker comes back', async () => {
+    // The peak is a tower on ground below the village's, past a step that can only be jumped down.
+    const tower: Fn<number> = (x, y) => (Math.hypot(x, y) < 100 ? 1300 : 0);
+    const h: Fn<number> = (x, y) =>
+      Math.max(tower(x, y), 1000 - 1.2 * Math.min(1, Math.max(0, (x + 297.4) / 0.5)));
+    const { trail } = await trailsOn(h, [-1000, 0], [0, 0]);
+    expect(trail).toMatchObject({ end: 'short', reason: 'slope', fails: [] });
+    const p = along(trail);
+    expect(Math.max(...p.map(({ x }) => x))).toBeLessThan(-297);
+    expect(p.at(-1)!.x).toBeGreaterThan(-340);
   });
 
   it('lays the same bytes inline and in one worker or three', async () => {
