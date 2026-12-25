@@ -267,6 +267,21 @@ export interface PathNetwork {
   pathClass: Uint8Array;
 }
 
+/**
+ * The trails to named peaks (peakTrails.ts, WP-2.124): each is a link of `WorldGraph.paths` of two
+ * points, the settlement's and the peak's, and the last `count` links there are these. Whether a
+ * trail reaches the top is told by the alignments, which lay it.
+ */
+export interface PeakTrails {
+  count: number;
+  /** The link in `WorldGraph.paths`. */
+  path: Int32Array;
+  /** The peak, an index in `WorldGraph.features`. */
+  peak: Int32Array;
+  /** The settlement it leaves from, an index in `WorldGraph.settlements`. */
+  settlement: Int32Array;
+}
+
 /** Mill sites (D-581): where a settlement's plan would put its mill. */
 export interface MillSites {
   count: number;
@@ -587,6 +602,11 @@ export interface WorldGraph {
    */
   paths: PathNetwork;
   /**
+   * The trails to named peaks, among `paths` (WP-2.124). Absent from the coarse pass: the peaks
+   * move until the relief is final.
+   */
+  peakTrails?: PeakTrails;
+  /**
    * Mill sites (D-581): the streamside spot each spur ends at, one per
    * settlement on a stream (two for a city), where the plan's own rule
    * would place its mill.
@@ -694,6 +714,8 @@ export function graphBuffers(g: WorldGraph): ArrayBuffer[] {
     g.paths.points.buffer,
     g.paths.pathClass.buffer,
   );
+  const pt = g.peakTrails;
+  if (pt) out.push(pt.path.buffer, pt.peak.buffer, pt.settlement.buffer);
   out.push(g.mills.points.buffer, g.mills.settlement.buffer);
   const cr = g.crossings;
   out.push(cr.cells.buffer, cr.points.buffer, cr.score.buffer, cr.riverWidth.buffer);
