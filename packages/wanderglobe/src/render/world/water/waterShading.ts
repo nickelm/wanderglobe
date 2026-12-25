@@ -69,6 +69,7 @@ import { latticeHashNode } from '../../common/latticeHash';
 import { SKY_MARCH_STEPS_COARSE } from '../atmosphere/skyView';
 import { RAMP } from '../lighting/planetLighting';
 import type { LightAt, PlanetLighting, RampClass } from '../lighting/planetLighting';
+import { LowSea } from './seaLevel';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -297,6 +298,8 @@ export class WaterShading {
   readonly flourColor = uniform(new Color(0.12, 0.2, 0.2));
   /** Water body color near the coast (linear): greener with silt and plankton. */
   readonly coastalColor = uniform(new Color(0.012, 0.05, 0.055));
+  /** How far the painted sea sinks at low tide: not at all without the water's surface over it. */
+  readonly low = new LowSea();
 
   constructor(private readonly lighting: PlanetLighting) {}
 

@@ -1,40 +1,52 @@
 /**
  * The water's surface as a layer of its own over the terrain's painted water (docs/water/
- * water-surface.md), behind a flag: `?waterSurface=1` in the app, `WATER_SURFACE=1` in the render
- * preview. Nothing is built and nothing is drawn unless `attachWaterSurface` is called.
+ * water-surface.md), behind a switch: in the app on by default on computers (`?waterSurface=0` or
+ * `1`), in the render preview `WATER_SURFACE=1`. Nothing is built and nothing is drawn unless
+ * `attachWaterSurface` is called.
  *
  * The layer keeps a sheet (`sheetMesh.ts`) for each tile round the camera that holds water
- * (`sheetTiles.ts`), built from the water's cells over the drawn ground a few milliseconds per
- * frame, and draws the last sheets it has until the new ones are ready.
+ * (`sheetTiles.ts`), built from the water's cells over the drawn ground, and draws the last sheets
+ * it has until the new ones are ready. A worker builds them (`sheetWorkers.ts`): this thread cuts a
+ * tile's part out of the world (`sheetCut.ts`) and takes the sheet. Where there is no worker, or
+ * the ground is one that cannot be cut, the sheets are built here, a few milliseconds per frame.
  */
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three/webgpu';
 import type { TileKey } from '../../../../core/tiles';
-import { parentTile, tileKeyString } from '../../../../core/tiles';
+import { parentTile, parseTileKey, tileKeyString } from '../../../../core/tiles';
 import { Vec3d } from '../../../../core/vec3d';
-import {
-  cellDirection,
-  WATER_DATA,
-  waterCells,
-  waterDataInput,
-} from '../../../../world/water/waterData';
+import { cellDirection, WATER_DATA, waterDataInput } from '../../../../world/water/waterData';
 import type { WaterDataInput } from '../../../../world/water/waterData';
 import { tidePhase } from '../../../../world/water/tides';
 import { WaterIndex } from '../../../../world/water/waterIndex';
 import { placeCameraRelative } from '../../../common/cameraRelative';
+import type { TerrainWorld } from '../../terrain/terrainRenderer';
+import { seaDrop } from '../seaLevel';
 import type { WorldScene } from '../../worldScene';
 import { coarseGround, dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
+import { canCut, cutSheet, plainSheetWorld } from './sheetCut';
+import { sheetOver } from './sheetJob';
 import { sheetMaterial } from './sheetMaterial';
 import type { SheetMaterial } from './sheetMaterial';
-import { channelsNear, openShore, sheetReach } from './sheetReach';
-import { buildSheet, drapeFaces, SHEET_ATTRIBUTES } from './sheetMesh';
+import { channelsNear, sheetReach } from './sheetReach';
+import { SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
 import type { SheetTile } from './sheetTiles';
+import { SheetWorkers, startSheetWorker } from './sheetWorkers';
+import type { SheetWorker } from './sheetWorkers';
 import { dropMesh } from '../../../common/dropMesh';
+import type { MeshOptions } from '../../../common/terrain/tileMesh';
 
 export interface WaterSurfaceOptions {
-  /** Milliseconds of building per frame; a tile's cells and mesh, about 20 ms, are one step. */
+  /**
+   * Milliseconds of this thread's work per frame. Cutting a tile for a worker is one step of a few
+   * milliseconds; without a worker a tile's cells and mesh, about 20 ms, are.
+   */
   budgetMs?: number;
+  /** Workers that build the sheets: 1, where the environment has workers; 0 builds them here. */
+  workers?: number;
+  /** Starts a worker, instead of the layer's own. */
+  startWorker?: () => SheetWorker;
   /** Tiles kept, drawn or not. */
   kept?: number;
 }
@@ -45,9 +57,15 @@ export interface WaterSurfaceStats {
   /** Sheets drawn, and their triangles. */
   drawn: number;
   triangles: number;
-  /** Tiles built so far, with water or without, and the time they took (ms): ground, cells, mesh. */
+  /**
+   * Tiles built so far, with water or without, and the time they took (ms), on whichever thread:
+   * ground, cells, mesh.
+   */
   built: number;
   ms: { ground: number; cells: number; mesh: number };
+  /** Tiles cut for a worker, and the time that took this thread (ms). */
+  cut: number;
+  cutMs: number;
 }
 
 interface Entry {
@@ -86,6 +104,9 @@ export function tideUnder(
 }
 const under = new Vec3d();
 
+/** How soon a tile's data is asked for. */
+const priorityOf = (t: SheetTile): number => 100 / (1 + t.distance / 1000);
+
 /** The highest tide anywhere (m): ground below it may flood. */
 const HIGHEST_TIDE = 4.5;
 
@@ -97,6 +118,8 @@ export class WaterSurface {
     triangles: 0,
     built: 0,
     ms: { ground: 0, cells: 0, mesh: 0 },
+    cut: 0,
+    cutMs: 0,
   };
   /** The tide to draw as a share of half its range, instead of the time's (−1 to 1). */
   tide: number | null = null;
@@ -107,6 +130,13 @@ export class WaterSurface {
   private input: WaterDataInput | null = null;
   private index: WaterIndex | null = null;
   private current: { id: string; ground: SheetGround } | null = null;
+  /** Tiles found to hold water, perhaps, and those a worker could not build. */
+  private readonly wet = new Set<string>();
+  private readonly own = new Set<string>();
+  private workers: SheetWorkers | null = null;
+  private readonly startWorkers: () => SheetWorkers | null;
+  /** The world the workers were told. */
+  private told: Pick<TerrainWorld, 'rivers' | 'edits' | 'fineRelief'> | null = null;
   private frame = 0;
   private last = Number.NaN;
 
@@ -116,6 +146,10 @@ export class WaterSurface {
   ) {
     this.budgetMs = options.budgetMs ?? 4;
     this.kept = options.kept ?? 160;
+    const { workers = 1, startWorker } = options;
+    const start = startWorker ?? (typeof Worker === 'undefined' ? null : startSheetWorker);
+    this.startWorkers = () =>
+      start && workers > 0 ? (this.workers ??= new SheetWorkers(start, workers)) : null;
     this.look = sheetMaterial({
       lighting: view.lighting,
       water: view.terrain.water,
@@ -144,20 +178,29 @@ export class WaterSurface {
       view.terrain.exaggerationUniform.value === 1;
     this.group.visible = shown;
     this.stats.drawn = this.stats.triangles = this.stats.pending = 0;
-    if (!shown || !world) return;
+    if (!shown || !world) {
+      this.lower(null);
+      return;
+    }
     this.frame++;
 
     const u = this.look.uniforms;
-    u.tide.value = this.tide ?? tideUnder(eye, view);
-    if (!view.paused && Number.isFinite(this.last))
-      u.clock.value += Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    const tide = (u.tide.value = this.tide ?? tideUnder(eye, view));
+    // The terrain's painted sea makes way for a surface that sinks.
+    this.lower(seaDrop(this.input!.coast, under.copy(eye).normalize(), world.radius, tide));
+    const passed = Number.isFinite(this.last) ? Math.max(0, (now - this.last) / 1000) : 0;
+    if (!view.paused) u.clock.value += Math.min(0.1, passed);
+    // A page out of sight draws no frames: its time away counts as one short wait.
+    this.workers?.wait(Math.min(1, passed));
     this.last = now;
 
     const ground = view.terrain.displayHeightAt(eye) ?? 0;
     // Where the terrain is drawn as a cut through its quadtree, the sheets take its tiles.
     const cut = view.terrain.drawsCut ? view.terrain.lodCut : null;
     const wanted = sheetTiles(eye, world.radius, ground, cut && ((k) => cut.node(k)?.split));
-    this.build(this.inTurn(wanted, eye, world.radius), now);
+    const away = this.away(world);
+    if (away) this.take(away);
+    this.build(this.inTurn(wanted, eye, world.radius), now, away);
     this.place(wanted, eye);
     this.evict();
   }
@@ -183,29 +226,82 @@ export class WaterSurface {
     return missing.sort((a, b) => turn.get(a)! - turn.get(b)!);
   }
 
+  /** The workers, told of the world; null where its tiles are built on this thread. */
+  private away(world: TerrainWorld): SheetWorkers | null {
+    if (!canCut(world.edits, this.index!)) return null;
+    const away = this.startWorkers();
+    if (!away || away.failed) return null;
+    const { told } = this;
+    if (
+      told?.rivers !== world.rivers ||
+      told?.edits !== world.edits ||
+      told?.fineRelief !== world.fineRelief
+    ) {
+      const opts = this.view.terrain.meshOptions(true);
+      if (!opts) return null;
+      away.setWorld(plainSheetWorld(opts, this.input!));
+      this.told = { rivers: world.rivers, edits: world.edits, fineRelief: world.fineRelief };
+    }
+    return away.failed ? null : away;
+  }
+
+  /** Takes the sheets that came back. */
+  private take(away: SheetWorkers): void {
+    const { ms } = this.stats;
+    for (const a of away.take()) {
+      if (this.entries.has(a.id)) continue;
+      if (a.error !== null) {
+        console.warn(`The water’s sheet ${a.id} is built on the main thread:`, a.error);
+        this.own.add(a.id);
+        continue;
+      }
+      ms.ground += a.ms!.ground;
+      ms.cells += a.ms!.cells;
+      ms.mesh += a.ms!.mesh;
+      this.keep(a, a.sheet);
+    }
+  }
+
   /** Works on the next tile that is missing until the frame's time is spent. */
-  private build(wanted: readonly SheetTile[], now: number): void {
+  private build(wanted: readonly SheetTile[], now: number, away: SheetWorkers | null): void {
     const { stats, view } = this;
     const input = this.input!;
     const until = now + this.budgetMs;
     let left = true;
     for (const t of wanted) {
+      if (away?.has(t.id)) {
+        stats.pending++;
+        continue;
+      }
       const loaded = this.load(t);
       if (!loaded || !left) {
         stats.pending++;
         continue;
       }
-      if (!this.mayHoldWater(t.key, input)) {
-        this.keep(t, null);
-        continue;
+      if (!this.wet.has(t.id)) {
+        if (!this.mayHoldWater(t.key, input)) {
+          this.keep(t, null);
+          left = performance.now() < until;
+          continue;
+        }
+        this.wet.add(t.id);
       }
       const opts = view.terrain.meshOptions();
       if (!opts) return;
+      if (away && !this.own.has(t.id)) {
+        stats.pending++;
+        if (away.room) this.send(t, input, opts, away);
+        left = performance.now() < until;
+        continue;
+      }
       const t0 = performance.now();
       if (this.current?.id !== t.id) {
         const n = SHEET_LOD.size;
         const reach = sheetReach(t.key, n, input, coarseGround(t.key, view.terrain));
-        this.current = { id: t.id, ground: new SheetGround(t.key, n, view.terrain, opts, reach) };
+        this.current = {
+          id: t.id,
+          ground: new SheetGround(t.key, n, view.terrain, () => opts, reach),
+        };
       }
       const g = this.current.ground;
       const whole = g.read(until);
@@ -215,43 +311,21 @@ export class WaterSurface {
         left = false;
         continue;
       }
-      this.keep(t, this.sheet(g, input));
+      this.keep(t, sheetOver(g, input, stats.ms));
       this.current = null;
       left = performance.now() < until;
     }
   }
 
-  /** The tile's sheet over the ground read. */
-  private sheet(g: SheetGround, input: WaterDataInput): SheetMesh | null {
-    const { ms } = this.stats;
+  /** Cuts a tile out of the world and gives it to a worker. */
+  private send(t: SheetTile, input: WaterDataInput, opts: MeshOptions, away: SheetWorkers): void {
     const t0 = performance.now();
-    let a = 0;
-    let b = 0;
-    const cells = waterCells(g.key, g.n, {
-      ...input,
-      ground: () => g.ground[a++]!,
-      lake: () => g.lake[b++]!,
-    });
-    const t1 = performance.now();
-    const off = WATER_DATA.pad - cells.border;
-    const shown = new Float64Array(cells.stride ** 2);
-    const painted = new Float64Array(cells.stride ** 2);
-    for (let j = 0, q = 0; j < cells.stride; j++)
-      for (let i = 0; i < cells.stride; i++, q++) {
-        const o = (j + off) * g.width + i + off;
-        shown[q] = g.shown[o]!;
-        painted[q] = g.painted[o]!;
-      }
-    drapeFaces(cells, input.radius, shown, painted);
-    const sheet = buildSheet(
-      cells,
-      input.radius,
-      shown,
-      openShore(g.key, g.n, cells.border, input),
-    );
-    ms.cells += t1 - t0;
-    ms.mesh += performance.now() - t1;
-    return sheet;
+    const { terrain } = this.view;
+    const part = cutSheet(t.key, SHEET_LOD.size, input, opts, terrain, priorityOf(t));
+    if (!part) return;
+    away.give(t.id, part, opts.edits ?? null);
+    this.stats.cut++;
+    this.stats.cutMs += performance.now() - t0;
   }
 
   /** Whether the ground's data under a tile is there; asks for what is missing. */
@@ -259,7 +333,7 @@ export class WaterSurface {
     let all = true;
     for (const k of dataTilesUnder(t.key, SHEET_LOD.size))
       if (!this.view.terrain.dataTile(k)) {
-        this.view.terrain.requestDataTile(k, 100 / (1 + t.distance / 1000));
+        this.view.terrain.requestDataTile(k, priorityOf(t));
         all = false;
       }
     return all;
@@ -285,7 +359,7 @@ export class WaterSurface {
     });
   }
 
-  private keep(t: SheetTile, sheet: SheetMesh | null): void {
+  private keep(t: Pick<SheetTile, 'id'>, sheet: SheetMesh | null): void {
     this.stats.built++;
     let mesh: Mesh | null = null;
     if (sheet) {
@@ -301,7 +375,12 @@ export class WaterSurface {
       mesh.visible = false;
       this.group.add(mesh);
     }
-    this.entries.set(t.id, { key: t.key, mesh, origin: sheet?.origin ?? null, used: this.frame });
+    this.entries.set(t.id, {
+      key: parseTileKey(t.id),
+      mesh,
+      origin: sheet?.origin ?? null,
+      used: this.frame,
+    });
   }
 
   /**
@@ -367,11 +446,23 @@ export class WaterSurface {
     for (const e of this.entries.values()) this.drop(e);
     this.entries.clear();
     this.current = null;
+    this.wet.clear();
+    this.own.clear();
+    this.workers?.forget();
+  }
+
+  /** Sinks the terrain's painted sea, and the horizon the sky reaches down to. */
+  private lower(low: ReturnType<typeof seaDrop>): void {
+    this.view.terrain.water.low.set(low);
+    this.view.lighting.atmosphere.sky.seaDrop = low?.drop ?? 0;
   }
 
   dispose(): void {
     this.clear();
+    this.workers?.dispose();
+    this.workers = null;
     this.view.scene.remove(this.group);
+    this.lower(null);
     this.look.dispose();
   }
 }

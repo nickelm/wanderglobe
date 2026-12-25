@@ -6680,6 +6680,8 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
 
+**Since** 2026-12-25 the terrain gives way at low tide (its painted sea sinks to the bed, `water/seaLevel.ts`), so the tide does go out; the app draws the layer by itself on computers, `?waterSurface=0` without it, and leaves it off on phones and tablets; and a worker builds the sheets. The water is still shaded twice.
+
 ### D-1010 · 2026-12-23 · holds · The water plan is made in a worker, and may differ in its last bits between browsers
 
 **Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.

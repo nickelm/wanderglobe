@@ -32,7 +32,9 @@ import {
   If,
   instanceIndex,
   int,
+  length,
   mix,
+  modelWorldMatrix,
   positionLocal,
   step,
   storage,
@@ -75,6 +77,7 @@ import {
 import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
 import { STRATA_S_BITS, STRATA_SCALE } from '../../../world/gpu/tileSynth';
 import { FAN_RUBBLE } from './landShading';
+import type { LowSea } from '../water/seaLevel';
 
 const STRATA_S_MASK = 2 ** STRATA_S_BITS - 1;
 const STRATA_S_HALF = 2 ** (STRATA_S_BITS - 1);
@@ -165,8 +168,11 @@ export type SurfaceLift = (p: LiftPoint) => F;
 const ZERO = new Vector3();
 const NO_TILE = new Vector4();
 
-/** Inputs from a tile mesh's attributes and its userData (`prefix` names the varyings). */
-export function meshInputs(prefix: string): TerrainInputs {
+/**
+ * Inputs from a tile mesh's attributes and its userData (`prefix` names the varyings). With `low`,
+ * the water's vertices sink at low tide, as `cutInputs` has it.
+ */
+export function meshInputs(prefix: string, low?: LowSea): TerrainInputs {
   const objectUniform = (key: string) =>
     uniform(0).onObjectUpdate(
       ({ object }) => ((object as Mesh | undefined)?.userData[key] as number | undefined) ?? 0,
@@ -194,7 +200,10 @@ export function meshInputs(prefix: string): TerrainInputs {
       );
       const p = mix(parent, own, morph) as V3;
       local.assign(p);
-      return p;
+      if (!low) return p;
+      // A vertex that morphs sinks by its own depth, not its parent's: the skirts hide the rest.
+      const distance = length(modelWorldMatrix.mul(vec4(p, 1)).xyz) as F;
+      return p.sub(up.mul(low.sink(shown as F, surface.x as F, distance))) as V3;
     },
     up,
     surface,
@@ -293,14 +302,17 @@ export interface CutBuffers {
  * drawn surface rises by it (WP-2.45: the snow's depth): evaluated at the vertex with its own
  * height and normal and, while it morphs, at the two vertices its morph target lies between with
  * the parent's, and morphed as the heights are, so tiles that share a vertex agree on it as they
- * do on the heights. `wrapped` stays on the unlifted ground. With `rubble`, the ground's color goes
- * over to a talus fan's tone (`RockPaint.rubble`) where one lies.
+ * do on the heights. `wrapped` stays on the unlifted ground. With `low`, vertices under water sink
+ * toward their bed at low tide (`LowSea.sink`), each by its own height and depth, which a tile and
+ * its parent share at sea: the bed there is the data's alone. With `rubble`, the ground's color
+ * goes over to a talus fan's tone (`RockPaint.rubble`) where one lies.
  */
 export function cutInputs(
   prefix: string,
   b: CutBuffers,
   radius: number,
   lift?: SurfaceLift,
+  low?: LowSea,
   rubble?: (code: F, unit: F, aridity: F) => V3,
 ): TerrainInputs {
   const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
@@ -491,28 +503,35 @@ export function cutInputs(
       const ground = mix(aGround.add(bGround).mul(0.5), ownGround, morphAt) as V3;
       // The position relative to the tile's face's anchor, plus the anchor's wave origin.
       wrapped.assign(origin.add(ground.sub(rel)));
-      if (!lift) return ground;
-      // The lift at a grid point: its own data, or the parent's at an even vertex.
+      if (!lift && !low) return ground;
+      // The lift at a grid point, less what it sinks by at low tide: its own data, or the parent's
+      // at an even vertex.
       const colorAt = (v: I) =>
         vec3(
           datum(v, CUT_LAYOUT.color),
           datum(v, CUT_LAYOUT.color + 1),
           datum(v, CUT_LAYOUT.color + 2),
         ) as V3;
-      const liftAt = (v: I, at: V3, dir: V3, height: F, parent: number) =>
-        lift({
-          at,
-          dir,
-          height,
-          normal: normalOf(v, parent) as V3,
-          color: colorAt(v),
-          wrapped: origin.add(at.sub(rel)) as V3,
-          hollow: hollowOf(v, parent),
-          roadStart: ranges.z as F,
-          roadCount: ranges.w as F,
-          level: (parent ? level.sub(1) : level) as Node<'int'>,
-          raw: (parent ? height : datum(v, CUT_LAYOUT.surface)) as F,
-        });
+      const liftAt = (v: I, at: V3, dir: V3, height: F, parent: number): F => {
+        const rise = lift
+          ? lift({
+              at,
+              dir,
+              height,
+              normal: normalOf(v, parent) as V3,
+              color: colorAt(v),
+              wrapped: origin.add(at.sub(rel)) as V3,
+              hollow: hollowOf(v, parent),
+              roadStart: ranges.z as F,
+              roadCount: ranges.w as F,
+              level: (parent ? level.sub(1) : level) as Node<'int'>,
+              raw: (parent ? height : datum(v, CUT_LAYOUT.surface)) as F,
+            })
+          : (float(0) as F);
+        if (!low) return rise;
+        const [shown, raw] = [datum(v, CUT_LAYOUT.shown), datum(v, CUT_LAYOUT.surface)];
+        return rise.sub(low.sink(shown, raw, length(at) as F)) as F;
+      };
       const ownLift = liftAt(vid, ownGround as V3, own.dir, here(CUT_LAYOUT.shown), 0);
       // The parent's lifts only while the vertex morphs; the same sums as the unlifted heights'.
       const la = float(0).toVar();

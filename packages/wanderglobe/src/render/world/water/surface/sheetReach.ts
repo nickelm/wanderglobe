@@ -64,6 +64,14 @@ export function channelsNear(
   });
 }
 
+/** How far from a tile, `n` cells of `cell` m wide, `sheetReach` asks `channelsNear` (m). */
+export const reachMargin = (cell: number): number => WATER_DATA.pad * cell;
+/** How far from its middle it asks for ponds (m). */
+export const reachPonds = (n: number, cell: number): number =>
+  0.75 * (n + 2 * WATER_DATA.pad) * cell;
+/** How far from a tile `openShore` asks `channelsNear` (m). */
+export const SHORE_MARGIN = 0.5 * CHANNEL_SECTION.widest + 12;
+
 /** The blocks of tile `k`'s `(n + 2·pad)²` cells that channels, ponds, lakes or the sea reach. */
 export function sheetReach(
   k: TileKey,
@@ -102,7 +110,7 @@ export function sheetReach(
       }
   };
 
-  const ids = channelsNear(k, input, pad * cell);
+  const ids = channelsNear(k, input, reachMargin(cell));
   const { data } = input.source.segments;
   const d = new Vec3d();
   for (const s of ids) {
@@ -112,7 +120,7 @@ export function sheetReach(
     mark(ax, ay, bx, by, cells(HALF * Math.max(data[o + 6]!, data[o + 7]!) + REACH.beside));
   }
   const middle = cellDirection(k, n, n / 2, n / 2);
-  for (const p of input.pools?.(middle, 0.75 * width * cell) ?? []) {
+  for (const p of input.pools?.(middle, reachPonds(n, cell)) ?? []) {
     const [x, y] = place(d.set(...p.point).normalize());
     mark(x, y, x, y, cells(1.2 * p.radius + REACH.beside));
   }
@@ -154,7 +162,7 @@ export function openShore(
   input: Pick<WaterDataInput, 'radius' | 'source'>,
 ): Float32Array {
   const { radius } = input;
-  const ids = channelsNear(k, input, 0.5 * CHANNEL_SECTION.widest + 12);
+  const ids = channelsNear(k, input, SHORE_MARGIN);
   const W = n + 2 * border;
   if (ids.length === 0) return new Float32Array(W * W).fill(1);
   const { data } = input.source.segments;

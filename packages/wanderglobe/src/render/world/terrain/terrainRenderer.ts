@@ -109,7 +109,7 @@ import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
-import { FACE, PlannedShading } from '../../common/water/plannedShading';
+import { FACE, PlannedShading, SEDIMENT } from '../../common/water/plannedShading';
 import { WaterTables } from '../../common/water/waterTables';
 import type { WaterTableStats } from '../../common/water/waterTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
@@ -296,6 +296,16 @@ interface PageEntry {
 
 /** Tiles per synthesis batch. */
 const BATCH = 8;
+/** The ground the sea leaves at low tide, by its height over the mean sea (m). */
+const FLAT = {
+  /** Where the wet ground begins, and from where it is wet all over. */
+  dry: [0.12, -0.3] as const,
+  /** Where its mud begins, and from where mud is most of it. */
+  muddy: [-0.3, -2.5] as const,
+  /** Wet sand over dry; the mud (linear albedo). */
+  wetSand: 0.52,
+  mud: [0.125, 0.103, 0.075] as const,
+};
 /**
  * The terrain's pools on the GPU, from the profile (`MemoryBudget`, WP-2.153): the shared grid's
  * slots, the baked tiles' pages and the tiles' full samples for the detail kernel.
@@ -1049,6 +1059,7 @@ export class TerrainRenderer {
             shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
             radius,
             lift,
+            this.water.low,
             shell
               ? undefined
               : (code, unit, aridity) =>
@@ -1059,7 +1070,7 @@ export class TerrainRenderer {
                     this.land.rockColor as unknown as TslNode<'vec3'>,
                   ),
           )
-        : meshInputs(prefix);
+        : meshInputs(prefix, this.water.low);
     const inputs = inputsFor('vTerrain');
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
@@ -1626,12 +1637,53 @@ export class TerrainRenderer {
         sunTint: mix(vec3(1), vec3(...RAMP.snow.sunTint!), snowShare),
         sunGain: mix(float(1), float(RAMP.snow.sunGain!), snowShare),
       };
+      // At low tide the painted sea lies lower (`LowSea`), and the ground it leaves is wet sand,
+      // farther down more and more mud, with the sky in its pools.
+      const ebb = this.water.low.lower(float(0), distance).toVar();
+      const shoreAlbedo = vec3(landAlbedo).toVar();
+      const shoreSky = vec3(0).toVar();
+      If(ebb.greaterThan(0).and(rawHeight.lessThan(FLAT.dry[0])), () => {
+        const wet = smoothstep(FLAT.dry[0], FLAT.dry[1], rawHeight).toVar();
+        // Every patch of tone fades out where a pixel is too wide to show it.
+        const patch = (cell: number) =>
+          periodicValueNoise(wrapped, cell).mul(
+            float(1).sub(smoothstep(cell / 6, cell / 2, footprint)),
+          );
+        const broad = patch(32).toVar();
+        const tone = patch(8).mul(0.6).add(broad.mul(0.4)).toVar();
+        const muddy = clamp(
+          smoothstep(FLAT.muddy[0], FLAT.muddy[1], rawHeight).add(broad.mul(0.35)),
+          0,
+          0.85,
+        );
+        const pools = smoothstep(0.1, 0.55, broad.add(tone.mul(0.4)))
+          .mul(0.6)
+          .add(0.12)
+          .toVar();
+        const flat = mix(vec3(...SEDIMENT.sand).mul(FLAT.wetSand), vec3(...FLAT.mud), muddy)
+          .mul(tone.mul(0.16).add(1))
+          .mul(float(1).sub(pools.mul(0.35)));
+        shoreAlbedo.assign(mix(shoreAlbedo, flat, wet));
+        const v = normalize(positionWorld).negate();
+        const fresnel = float(0.02).add(
+          float(0.98).mul(pow(clamp(float(1).sub(dot(radial, v)), 0, 1), 5)),
+        );
+        shoreSky.assign(
+          this.water
+            .mirroredSky(radial, v, radial, at)
+            .mul(fresnel)
+            .mul(pools)
+            .mul(wet)
+            .mul(clamp(rawHeight.add(ebb).div(heightWidth), 0, 1))
+            .mul(float(1).sub(clamp(max(river, lakeDepth.div(0.1)), 0, 1))),
+        );
+      });
       const surfaceWater = this.water.shade({
-        albedo: landAlbedo as unknown as typeof normal,
+        albedo: shoreAlbedo as unknown as typeof normal,
         bed,
         temperature: this.land.surfaceTemperature(climateHere, rawHeight, radial),
         normal: micro.normal,
-        height: rawHeight,
+        height: rawHeight.add(ebb) as typeof rawHeight,
         elevation: length(planet).sub(radius).div(max(exaggeration, 1e-3)),
         lake: lakeDepth,
         ...(lakeWidth && { lakeWidth }),
@@ -1845,6 +1897,7 @@ export class TerrainRenderer {
       const lit = withShoulders
         .add(vec3(1, 0.7, 0.38).mul(glow))
         .add(shine)
+        .add(shoreSky)
         .toVar();
       If(this.debugCover.greaterThan(0.5), () => {
         const covers = vec3(ground.rock, snow, max(ground.snowy.sub(snow), 0));
@@ -2579,7 +2632,7 @@ export class TerrainRenderer {
       const mesh = this.meshes.peek(t);
       if (!mesh) return null;
       const u = mesh.userData as { minHeight: number; maxHeight: number };
-      return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
+      return [this.lowest(u.minHeight) * x, Math.max(0, u.maxHeight) * x];
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     let sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
@@ -2773,6 +2826,11 @@ export class TerrainRenderer {
     const hi = Math.max(0, d.maxHeight);
     const x = this.exaggeration;
     return [lo * x, (hi + 0.1 * (hi - lo) + 20) * x];
+  }
+
+  /** A tile's lowest drawn point (m): the sea's level, or how far it has sunk at low tide. */
+  private lowest(minHeight: number): number {
+    return minHeight > 0 ? minHeight : -this.water.low.drop.value;
   }
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */
@@ -3496,7 +3554,7 @@ export class TerrainRenderer {
     const ready = (t: TileKey) => this.slots.has(t);
     const heightRange = (t: TileKey): [number, number] | null => {
       const e = this.slots.peek(t);
-      return e ? [Math.max(0, e.minHeight) * x, Math.max(0, e.maxHeight) * x] : null;
+      return e ? [this.lowest(e.minHeight) * x, Math.max(0, e.maxHeight) * x] : null;
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;

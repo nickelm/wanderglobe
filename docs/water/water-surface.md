@@ -1,12 +1,12 @@
 # The water's surface
 
-The terrain draws the world's water as paint: its fragments shade the sea, the lakes and the rivers on the ground's own mesh. This layer draws the water a second time, as a surface of its own over the painted one, from the cells of `water-data.md`. It is off by default. The code is in `packages/wanderglobe/src/render/world/water/surface/`; nothing else in the renderer knows of it.
+The terrain draws the world's water as paint: its fragments shade the sea, the lakes and the rivers on the ground's own mesh. This layer draws the water a second time, as a surface of its own over the painted one, from the cells of `water-data.md`. In the app it is on by default on computers and off on phones and tablets; everywhere else it is off unless asked for. The code is in `packages/wanderglobe/src/render/world/water/surface/`; nothing else in the renderer knows of it, but the terrain's painted sea has a level that this layer lowers at low tide (`water/seaLevel.ts`).
 
 ## The switch
 
 | Where            | How                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app          | `?waterSurface=1`                                                                                                                                             |
+| The app          | on where the first pointer is no finger (`drawsWaterSurface`); `?waterSurface=1` turns it on anywhere, `?waterSurface=0` off                                  |
 | Headless renders | `WATER_SURFACE=1` with `tools/render.preview.ts`; `WATER_TIDE=-1` to `1` sets the tide as a share of half its range, in place of the time's own               |
 | Another program  | `attachWaterSurface(view)` from `@nickelm/wanderglobe/render`, `update(eye)` in `WorldScene.beforeDraw` before each frame, and `dispose()` before the scene's |
 
@@ -16,11 +16,15 @@ Without the switch no object is made, no tile is built and no draw is added: the
 
 1. **Tiles** (`sheetTiles.ts`). The ground within 7 km of the camera is cut into tiles of level 7 to 12: the tiles the terrain itself draws there, so that sheet and paint come from one ground. Where the terrain draws finer than level 12 or coarser than level 7, the sheets keep to those two. A tile has 128 cells along an edge: 1.5 m at level 12.
 2. **Where water can be** (`sheetReach.ts`). Reading the drawn ground is the dearest step. Blocks of 4 × 4 cells near a channel, a pond, a lake's shore or the coast are read in full; the rest take the height of the terrain's data. The source lists a channel by its line, so its half-width counts here: the side of a wide river can fill a tile that the line never comes near.
-3. **The ground** (`sheetGround.ts`) is read at the vertices of the terrain's mesh of the tile's level, through the terrain's own sampler, channels included, and carried to the cells between them over the mesh's own triangles. So the shoreline lies within about a cell of where the terrain draws it; it is not the same line, because a cell's level comes from the channel at the cell and the mesh's from its vertices, and because the terrain blends a tile with its parent. A few rows are read per frame.
+3. **The ground** (`sheetGround.ts`) is read at the vertices of the terrain's mesh of the tile's level, through the terrain's own sampler, channels included, and carried to the cells between them over the mesh's own triangles. So the shoreline lies within about a cell of where the terrain draws it; it is not the same line, because a cell's level comes from the channel at the cell and the mesh's from its vertices, and because the terrain blends a tile with its parent.
 4. **The water** (`waterCells`). Level, depth, flow, turbulence, turbidity and the shore's distance per cell, over that ground. On faces steeper than 45° the ground falls between two of the mesh's vertices by more than the channel's level does, and cells come out dry behind painted water: they take the paint's depth, the nearest water's flow, and white water (`drapeFaces`).
 5. **The mesh** (`sheetMesh.ts`). One vertex per cell, relative to an anchor at the tile. Only triangles with water, or with ground the highest tide reaches, are kept. A vertex never lies under what the terrain shows at its place. The water's level runs on under the banks for three cells, so the shoreline is where the sheet meets the ground, not the end of a triangle. Water deeper than 8 m takes one square for 4 × 4 cells.
 
 A tile's vertices reach half a cell over its edge, and the fragment shader cuts it off at the edge itself, so tiles neither overlap nor need skirts. Between 60 and 95% of the range the sheet fades into the painted water. Where two levels meet, a gap of a few centimeters can open; behind it lies the painted water. While a tile is missing, the coarser or finer sheet kept of its place stands in, and where there is none the painted water shows.
+
+**A worker builds the sheets** (`sheet.worker.ts`), so that the main thread does not wait for steps 2 to 5. It cannot hold the world's rivers, which are far too large to copy, so the main thread cuts a tile's part out of the world (`cutSheet`): the channels and ponds near it, with an answer to each question the steps ask of them, and the nodes of the coast and the ice. The fine relief and the noise go over once per world, and each of the terrain's data tiles with its edits once; the worker keeps the last 20. It has two jobs at a time, one at work and one waiting, so that the nearest tile is always the next to go. Its sheets are byte for byte the main thread's (`tests/waterSheetWorker.test.ts`).
+
+The main thread builds the sheets itself, 4 ms per frame, where there is no worker (the headless renders), with `?deform` or `?settle`, whose ground is not the data's and the edit stack's alone (`canCut`), and once a worker has failed or has not answered for a minute. A single tile the worker cannot build is built here too.
 
 The sheet stands 3 cm over the painted water and is moved toward the eye along the line of sight, by 0.4% of its distance and on a fall's face by 2.5 cells more, because the terrain's triangles there are coarser than the sheet's. A move along the line of sight leaves every point's place in the picture alone; a lift would uncover a rim of painted water at each near shore.
 
@@ -31,7 +35,8 @@ The sheet stands 3 cm over the painted water and is moved toward the eye along t
 - **The bed** is sand, gravel where the current is fast, mud where the water is turbid and slow. It is shifted by the refracted line of sight and lost with depth: red first, so clear shallows turn turquoise and then blue-green. The sea takes the painted sea's colors.
 - **Depth added.** Fresh water counts 0.35 m deeper than it is, standing water 1.3 m, so that a shallow river or a pond reads as water from afar and not as wet ground. A deep lake darkens to blue.
 - **What the water carries** clouds it by depth and turbidity: brown silt in the warm, milky turquoise rock flour in the cold.
-- **Brushstrokes** come from one noise texture (`brushTexture.ts`), smeared along the flow at three sizes, the smallest only near the eye, and across it for the low waves that take the sky in bands. Each reads the texture on a lattice of whole numbers (`BRUSHWORK`), so it repeats within the 4096 m after which the texture coordinates start over, and no tile edge shows. The broad ones are turned against each other, and from afar patches of wind and calm 170 to 540 m wide take over from them: in one line their repeats showed as rows on open water. Two copies half a cycle apart move with the current and fade before the current draws them out of shape. Standing water has strokes across the wind.
+- **Brushstrokes** come from a texture of strokes (`brushTexture.ts`): soft noise drawn out along a line, a layer for each of 16 headings over half a turn. A pixel takes the two layers nearest the flow's heading, so strokes bend with a river without a seam. They come at three sizes, 105 m, 16 m and 4.3 m to the texture. The broad ones also carry the low waves that lie across the current and take the sky in bands. Each size reads the texture on a lattice of whole numbers (`BRUSHWORK`), so it repeats within the 4096 m after which the texture coordinates start over, and no tile edge shows. From afar patches of wind and calm 170 to 540 m wide take over from the broad ones: their repeats showed as rows on open water. Two copies half a cycle apart move with the current and fade before the current draws them out of shape; their blend is held at one strength, or the strokes would pale twice a cycle. Standing water has strokes across the wind.
+- **What a pixel cannot show** is not worked out: the small strokes where a pixel covers more than 0.16 m, the middle ones where it is 1.5 m wide the narrow way, or 6 m long, and the broad ones from 20 m, each faded out before; the bed under deep water; the swell's shading and foam lines where there are none.
 - **Sky and sun** use the scene's own `mirroredSky`, light and air. The sun lies on the water in dabs and never burns out.
 - **White water** follows the turbulence: streaks with dark water between them in rapids, nearly closed on a fall's face, in patches below it.
 - **Mouths.** A river takes on the sea's color over its last 0.4 m of fall.
@@ -40,31 +45,45 @@ The sheet stands 3 cm over the painted water and is moved toward the eye along t
 
 ## Tides
 
-The tide is one number for the frame, `tidePhase` at the camera, times half the range and the share of it that reaches a place (`tideShare`). At high tide the sheet rises, and the foreshore goes under. At low tide the terrain still draws the sea at 0, so the sheet stays there and paints the bared ground as wet sand or mud: the shoreline moves out, the surface does not sink.
+The tide is one number for the frame, `tidePhase` at the camera, times half the range and the share of it that reaches a place (`tideShare`). At high tide the sheet rises, and the foreshore goes under. At low tide it sinks, and the terrain gives way to it:
+
+- **The painted sea sinks too** (`LowSea`, `seaDrop`). A vertex of the terrain that lies under water goes down to its bed, or by `drop`, whichever is less. `drop` is a little more than the lowest water near the eye asks for, from the widest tidal range within 6.7 km, so the paint is under the sheet everywhere. Water that stands higher sinks less, as `tideShare` has it, so an estuary's painted river makes way as its sheet does. Without the layer, and at mean or high tide, `drop` is 0 and the terrain draws what it always drew, to the byte.
+- **The bared flat is the terrain's own ground**, shaded as wet sand that turns to mud farther down, with the sky in its pools.
+- **Far away nothing sinks.** Between 60 and 95% of the sheets' range, where they fade into the paint, sheet and paint rise back to the mean level together, so there is no step.
+- **The horizon sinks with the sea** (`SkyView.seaDrop`). The air's ground stays at 0, and from eye height the strip between its horizon and the sunken sea's showed as a dark line; the sky now reaches down to the sea.
+- **Stones and tufts sink with the ground they stand on.** The ground cover's cells are 24 m triangles, so by the sea some items stand on painted water. Each carries that water's depth and goes down as a vertex of the terrain does (`GroundCoverLayer`).
+- **Rivers keep running.** In a channel the sheet keeps at least 35% of its depth, or a shallow river would end as a band of mud wherever the tide reaches.
+- **Heights do not change.** The one height function, the walker, the cameras and line of sight know the mean sea alone. On a bared flat a walker stands on the real bed as far as it lies less than the swimming depth (1.1 m) under the mean sea; farther out it still swims at that depth, over bare ground.
 
 ## Costs
 
 Measured in the headless renders of seed 1983 on a machine without a GPU, four cores shared with other work, so a desktop's times should be a good deal lower:
 
-| What                                                  | Cost                                                                                                       |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Reading a tile's ground                               | 90 to 160 ms on average over the tiles built (1.1 to 1.4 s when every cell was read), 4 ms of it per frame |
-| The water's cells and the mesh, in one frame          | 15 to 23 ms and 9 to 14 ms per tile                                                                        |
-| Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                   |
-| The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles (2.6 M on a flat coast): water less than 8 m deep all round                    |
-| Vertex data                                           | 88 bytes a vertex: 1.5 MB for a tile full of shallow water, the most                                       |
-| Kept                                                  | 160 tiles, the longest unused dropped first                                                                |
+| What                                                  | Cost                                                                                                                                   |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading a tile's ground                               | 75 to 82 ms on average over the tiles built (1.1 to 1.4 s when every cell was read), in the worker                                     |
+| The water's cells and the mesh                        | 8 to 11 ms and 7 to 11 ms per tile, in the worker                                                                                      |
+| Cutting a tile on the main thread                     | 2 to 3 ms on average, 8 ms at most, with what it takes to send it                                                                      |
+| The main thread in a frame that sends or takes tiles  | 2.5 to 3.9 ms on average, 10 ms at most; 0.15 ms once the view is full                                                                 |
+| A new view of 71 to 128 tiles                         | 7 to 12 s of the worker and 0.25 to 0.37 s of the main thread; without a worker 7 to 14 s of the main thread, up to 95 ms in one frame |
+| Telling the worker the world, once                    | 2.5 MB, about 70 ms                                                                                                                    |
+| Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                                               |
+| The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles (2.6 M on a flat coast): water less than 8 m deep all round                                                |
+| Vertex data                                           | 88 bytes a vertex: 1.5 MB for a tile full of shallow water, the most                                                                   |
+| Kept                                                  | 160 tiles, the longest unused dropped first                                                                                            |
 
-At 4 ms a frame a new view on such a machine takes minutes to fill, nearest tiles first; until then the painted water shows. The cost on a GPU is not measured. The fragment shader reads the brush texture 36 times.
+The worker's and the main thread's times were taken apart from each other in Node. In Chromium, with a real worker over a small test planet, the main thread's frames cost about the same: 2.2 ms on average and 11 ms at most. A new view fills nearest tiles first; until then the painted water shows. The cost on a GPU is not measured. The fragment shader reads the brushwork's two textures at most 16 times near the eye, 12 where the small strokes have faded, 6 to 8 where the middle ones have, and 2 to 4 where a pixel covers 20 m. The two take 6 MB with their mipmaps, and 0.2 to 0.3 s to make when the layer is attached.
 
 ## Limits
 
 - The painted water is still shaded under the sheet.
 - The sheet's shadows and reflections are the painted water's: none of trees or banks, and no ripples from the wind or the rain.
 - A channel narrower than about five cells fades out of the sheet and stays paint.
-- At low tide the sea's surface does not sink. That needs the terrain to draw its sea at the tide's level.
+- Trees and grass at the water's edge stand on the ground as drawn at mean tide, and so do the obstacles a walker meets: a stone on a bared flat is drawn up to the sea's drop under the one that blocks.
+- The terrain's horizon is still the mean sea's when tiles are culled, so at low tide a strip of far flats can be missing at the horizon: a fifth of a pixel from eye height, about one from 60 cm over the water.
+- The painted water of a lake without a sheet, frozen for one, sinks as the sea does if it lies near a coast and lower than half the tidal range.
+- Past the swimming depth a walker swims through the air over a flat that low tide has bared (up to 0.9 m over it with seed 1983's widest range, 4 m). The game's water would have to follow the tide, which is a question for Niklas (`TODO.md`, WP-2.162).
 - Shores of ponds and rivers can differ from the paint's by up to a cell, so a pixel or two of painted water shows there in places.
 - On a face, strips of rock between two streams close over up to four cells from the water: the painted depth that fills the face does not know the channels' edges.
 - The brushwork jumps at the edges of the cube's faces, where the texture's axes turn.
 - A frozen lake keeps the painted ice, and the sheet is hidden while the terrain is exaggerated.
-- Tiles are built on the main thread. A worker with its own copy of the terrain's samplers would take the load off it; the steps above are plain functions of the tile and the ground, so they can move.

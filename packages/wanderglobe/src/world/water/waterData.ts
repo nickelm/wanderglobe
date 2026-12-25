@@ -129,6 +129,18 @@ export interface WaterDataInput {
   ice?(d: Readonly<Vec3d>): number;
   /** Where rivers enter standing water (`waterMouths`). */
   mouths?: Float64Array;
+  /** The tile's `waterNodes`, made elsewhere: `coast` and `ice` are then not asked. */
+  nodes?: WaterNodes;
+}
+
+/** What a tile reads of the coast and the ice (`waterNodes`). */
+export interface WaterNodes {
+  /** Per node of a coarse lattice the tide's range (m), the ice's share and whether the sea is near. */
+  values: Float64Array;
+  /** The tide's range (m) at the tile's corners. */
+  range: Float32Array;
+  /** Whether the sea was looked for. */
+  sea: boolean;
 }
 
 /** The input of a world's water, over a ground and its lakes. Make it once and keep it. */
@@ -393,8 +405,9 @@ export function waterCells(
       if (g < lowest) lowest = g;
     }
   }
-  const nodes = coarseNodes(k, n, X0, Y0, W, input, lowest);
-  corners(k, input, out.range);
+  const made = input.nodes ?? waterNodes(k, n, input, lowest <= SEA_NEAR);
+  const nodes = coarseNodes(made, X0, Y0, W, lowest);
+  out.range.set(made.range);
 
   const channels = listChannels(k, input, w, W, cell, X0, Y0, total);
   const mouths = mouthsNear(k, n, input, cell);
@@ -406,7 +419,7 @@ export function waterCells(
 }
 
 /** The tidal range at the tile's corners. */
-function corners(k: TileKey, input: WaterDataInput, out: Float32Array): void {
+function corners(k: TileKey, input: Pick<WaterDataInput, 'coast'>, out: Float32Array): void {
   const f = CUBE_FACES[k.face]!;
   const size = exact.pow(2, k.level);
   const d = new Vec3d();
@@ -421,19 +434,29 @@ function corners(k: TileKey, input: WaterDataInput, out: Float32Array): void {
 /** Fields of the nodes. */
 const NODE = { range: 0, ice: 1, sea: 2 } as const;
 
-function coarseNodes(
+/** Only a tile with ground this low (m) asks whether the sea is near. */
+const SEA_NEAR = 5;
+
+/** The first node and the number of nodes of the working square's lattice, along one edge. */
+function nodeSpan(X0: number, W: number): [number, number] {
+  const first = Math.floor(X0 / WATER_DATA.node);
+  return [first, Math.floor((X0 + W) / WATER_DATA.node) - first + 2];
+}
+
+/**
+ * What tile `k`'s cells read of the coast and the ice; with `sea`, whether the sea is near each
+ * node, which asks the coast's ground up to nine times a node.
+ */
+export function waterNodes(
   k: TileKey,
   n: number,
-  X0: number,
-  Y0: number,
-  W: number,
-  input: WaterDataInput,
-  lowest: number,
-): Nodes {
+  input: Pick<WaterDataInput, 'coast' | 'ice' | 'radius'>,
+  sea: boolean,
+): WaterNodes {
   const step = WATER_DATA.node;
-  const gx = Math.floor(X0 / step);
-  const gy = Math.floor(Y0 / step);
-  const m = Math.floor((X0 + W) / step) - gx + 2;
+  const W = n + 2 * WATER_DATA.pad;
+  const [gx, m] = nodeSpan(k.x * n - WATER_DATA.pad, W);
+  const [gy] = nodeSpan(k.y * n - WATER_DATA.pad, W);
   const v = new Float64Array(3 * m * m);
   const d = new Vec3d();
   const p = new Vec3d();
@@ -444,7 +467,7 @@ function coarseNodes(
       cellDirection(k, n, (gx + a) * step - 0.5 - k.x * n, (gy + b) * step - 0.5 - k.y * n, d);
       v[o + NODE.range] = coast ? coast.tidalRange(d) : 0;
       v[o + NODE.ice] = ice ? ice(d) : 0;
-      if (!coast || lowest > 5) continue;
+      if (!coast || !sea) continue;
       // The tide reaches ground within 1.5 km of the sea.
       const side = new Vec3d(d.y, d.z, d.x).cross(d).normalize();
       const up = side.clone().cross(d);
@@ -457,8 +480,22 @@ function coarseNodes(
         if (coast.heightAt(p.normalize()) < 0) v[o + NODE.sea] = 1;
       }
     }
+  const range = new Float32Array(4);
+  corners(k, input, range);
+  return { values: v, range, sea };
+}
+
+/** The nodes' values at the cells of a working square whose ground is at least `lowest` m high. */
+function coarseNodes(made: WaterNodes, X0: number, Y0: number, W: number, lowest: number): Nodes {
+  const step = WATER_DATA.node;
+  const [gx, m] = nodeSpan(X0, W);
+  const [gy] = nodeSpan(Y0, W);
+  const v = made.values;
+  const low = lowest <= SEA_NEAR;
+  if (low && !made.sea) throw new Error('The nodes of a tile by the sea came without the sea');
   return {
     at(field, c) {
+      if (field === NODE.sea && !low) return 0;
       const x = (X0 + (c % W) + 0.5) / step - gx;
       const y = (Y0 + Math.floor(c / W) + 0.5) / step - gy;
       const a = Math.floor(x);
@@ -472,6 +509,13 @@ function coarseNodes(
   };
 }
 
+/** How far from a tile `waterCells` asks for channels (m), with cells of `cell` m. */
+export const channelMargin = (cell: number): number =>
+  (WATER_DATA.pad + 1) * cell + CHANNEL_SECTION.widest;
+/** How far from a tile's middle it asks for ponds (m). */
+export const pondMargin = (n: number, cell: number): number =>
+  0.82 * (n + 2 * WATER_DATA.pad) * cell + 1500;
+
 /** The channels near the tile, joined end to end, and which of them each block of cells reads. */
 function listChannels(
   k: TileKey,
@@ -483,8 +527,7 @@ function listChannels(
   Y0: number,
   total: number,
 ): Float64Array {
-  const margin = (WATER_DATA.pad + 1) * cell + CHANNEL_SECTION.widest;
-  const ids = input.source.forTile(k, margin, input.radius);
+  const ids = input.source.forTile(k, channelMargin(cell), input.radius);
   // Read after the listing, which may build streams.
   const data = input.source.segments.data;
   const count = input.source.segments.count;
@@ -966,7 +1009,7 @@ class PoolList {
     const { pools, radius: R } = this.input;
     if (!pools) return [];
     const c = cellDirection(this.k, 1, 0, 0);
-    const near = pools(c, 0.82 * this.W * this.cell + 1500);
+    const near = pools(c, pondMargin(this.W - 2 * WATER_DATA.pad, this.cell));
     return near
       .flatMap((f) => (f.pools ? [...f.pools] : [f]))
       .map((p) => ({

@@ -21,7 +21,8 @@
  * alone, P-051), ?challenge (begins or goes on with the world's challenge, WP-2.125a), ?touch
  * (the walk's touch controls without a touch screen; ?touch=0 hides them), ?device=1|0 (the device
  * budget, WP-2.153: smaller pools and targets, on by itself on a phone or a tablet,
- * `deviceBudget.ts`), ?memory (what the page has asked of the GPU, in a corner).
+ * `deviceBudget.ts`), ?waterSurface=1|0 (the water's own surface over the painted water, on by
+ * itself on a computer), ?memory (what the page has asked of the GPU, in a corner).
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
@@ -198,7 +199,7 @@ import { hasTouch, TouchControls } from './touchControls';
 import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
-import { deviceBudget, showMemory, thisDevice } from './deviceBudget';
+import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
 import { followGraphics, showLastVisit, VisitLog, visitStorage } from './lastVisit';
 import { onPageClose } from './pageClose';
@@ -446,9 +447,11 @@ async function main(): Promise<void> {
   if (query.has('growth')) globe.settings.tunnelGrowth = query.get('growth') !== 'off';
   // WP-2.55b: ?softForms=off draws the objects' flat facets and per-face colors, as before.
   globe.settings.softForms = viewParams.softForms;
-  // ?waterSurface=1 draws the water's own surface over the terrain's painted water
-  // (docs/water/water-surface.md); off by default.
-  const waterSurface = query.get('waterSurface') === '1' ? attachWaterSurface(globe) : null;
+  // The water's own surface over the terrain's painted water (docs/water/water-surface.md): on by
+  // default on a computer, off on a phone or a tablet; ?waterSurface=1|0 says otherwise.
+  const waterSurface = drawsWaterSurface(query.get('waterSurface'), onDevice)
+    ? attachWaterSurface(globe)
+    : null;
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,cover,walker
   // lets the kinds listed cast (all by default).
   if (query.has('shadows')) {

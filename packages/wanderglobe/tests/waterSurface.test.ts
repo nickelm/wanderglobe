@@ -2,6 +2,7 @@
  * The water's surface (`render/world/water/surface/`) without a GPU: the mesh of a tile's water
  * over a sample of channels, a lake and a sea; the tiles round an eye; and the flag.
  */
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +18,12 @@ import { LandShading } from '../src/render/world/terrain/landShading';
 import { WaterShading } from '../src/render/world/water/waterShading';
 import type { WorldScene } from '../src/render/world/worldScene';
 import { attachWaterSurface, tideUnder } from '../src/render/world/water/surface/waterSurface';
-import { brushBytes } from '../src/render/world/water/surface/brushTexture';
+import {
+  BRUSH,
+  brushBytes,
+  strokeBytes,
+  STROKES,
+} from '../src/render/world/water/surface/brushTexture';
 import {
   BRUSHWORK,
   SWELL_HEIGHT,
@@ -420,5 +426,67 @@ describe('the water’s surface', () => {
     expect(mean[2]!).toBeCloseTo(127.5, 0);
     expect(mean[0]!).toBeGreaterThan(100);
     expect(mean[0]!).toBeLessThan(155);
+    // Byte for byte.
+    const print = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
+    expect(print(a)).toBe('e88e5b55c1ae6886');
+    expect(print(strokeBytes())).toBe('c954b38be1aa28f3');
+  });
+
+  it('holds strokes along each heading, a layer much like the next', () => {
+    const { size: n, turns } = STROKES;
+    expect(n).toBe(BRUSH.size);
+    const bytes = strokeBytes();
+    expect(bytes).toHaveLength(4 * n * n * turns);
+    const layer = 4 * n * n;
+    const value = (k: number, x: number, y: number, c: number) =>
+      bytes[(k % turns) * layer + 4 * ((((y % n) + n) % n) * n + (((x % n) + n) % n)) + c]! - 127.5;
+    /** How alike two readings are over the texture, −1 to 1. */
+    const alike = (
+      a: (x: number, y: number) => number,
+      b: (x: number, y: number) => number,
+    ): number => {
+      let [ab, aa, bb] = [0, 0, 0];
+      for (let y = 0; y < n; y += 2)
+        for (let x = 0; x < n; x += 2) {
+          const [p, q] = [a(x, y), b(x, y)];
+          ab += p * q;
+          aa += p * p;
+          bb += q * q;
+        }
+      return ab / Math.sqrt(aa * bb);
+    };
+    for (let k = 0; k < turns; k++) {
+      // The means are level, so a layer fades to nothing in its mipmaps; the bytes hold it all.
+      for (let c = 0; c < 4; c++) {
+        let sum = 0;
+        let spread = 0;
+        let cut = 0;
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const h = value(k, x, y, c);
+            sum += h;
+            spread += h * h;
+            if (Math.abs(h) === 127.5) cut++;
+          }
+        expect(Math.abs(sum / n ** 2), `layer ${k}, channel ${c}`).toBeLessThan(1);
+        expect(Math.sqrt(spread / n ** 2)).toBeGreaterThan(20);
+        expect(cut / n ** 2).toBeLessThan(0.003);
+      }
+      // The last layer's neighbor is the first: a blend of two is a stroke at every heading.
+      const own = (c: number) => (x: number, y: number) => value(k, x, y, c);
+      // The waves across are half as wide, and part sooner.
+      expect(alike(own(0), (x, y) => value(k + 1, x, y, 0))).toBeGreaterThan(0.85);
+      expect(alike(own(3), (x, y) => value(k + 1, x, y, 3))).toBeGreaterThan(0.78);
+      // Drawn out along the heading, and the low waves across it.
+      const angle = (Math.PI * k) / turns;
+      const [ds, dt] = [12 * Math.cos(angle), 12 * Math.sin(angle)].map(Math.round) as [
+        number,
+        number,
+      ];
+      const shifted = (c: number, a: number, b: number) =>
+        alike(own(c), (x, y) => value(k, x + a, y + b, c));
+      expect(shifted(0, ds, dt)).toBeGreaterThan(shifted(0, -dt, ds) + 0.2);
+      expect(shifted(3, -dt, ds)).toBeGreaterThan(shifted(3, ds, dt) + 0.2);
+    }
   });
 });

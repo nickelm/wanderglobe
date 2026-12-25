@@ -45,6 +45,32 @@ export function dataTilesUnder(k: TileKey, n: number): TileKey[] {
   return out;
 }
 
+/**
+ * The tiles of `k`'s own level that its lattice may lie on: itself and the tiles round it. By a
+ * cube face's edge, past which the lattice runs askew, they are looked for every few cells.
+ */
+export function tilesUnder(k: TileKey, n: number): TileKey[] {
+  const last = 2 ** k.level - 1;
+  if (Math.min(k.x, k.y) > 0 && Math.max(k.x, k.y) < last) {
+    const out: TileKey[] = [];
+    for (let y = -1; y <= 1; y++)
+      for (let x = -1; x <= 1; x++)
+        out.push({ face: k.face, level: k.level, x: k.x + x, y: k.y + y });
+    return out;
+  }
+  const { pad } = WATER_DATA;
+  const at = [-pad - 0.5, n + pad - 0.5];
+  for (let i = -pad; i < n + pad; i += 4) at.push(i, i + 3);
+  const out = new Map<string, TileKey>();
+  const d = new Vec3d();
+  for (const j of at)
+    for (const i of at) {
+      const t = tileAtLevel(cellDirection(k, n, i, j, d), k.level);
+      out.set(`${t.face}/${t.x}/${t.y}`, t);
+    }
+  return [...out.values()];
+}
+
 const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
 
 function tileAtLevel(d: Readonly<Vec3d>, level: number): TileKey {
@@ -87,8 +113,9 @@ export class SheetGround {
   constructor(
     readonly key: TileKey,
     readonly n: number,
-    private readonly terrain: SheetTerrain,
-    private readonly opts: MeshOptions,
+    private readonly terrain: Pick<SheetTerrain, 'dataTile'>,
+    /** How the terrain is read over a data tile. */
+    private readonly opts: (data: TileKey) => MeshOptions,
     /** The blocks of cells read in full (`sheetReach`); all of them without. */
     private readonly reach: SheetReach | null = null,
   ) {
@@ -177,10 +204,11 @@ export class SheetGround {
     const id = `${t.face}/${t.x}/${t.y}`;
     let s = this.samplers.get(id);
     if (!s) {
-      const data = this.terrain.dataTile(dataTileFor(t));
+      const under = dataTileFor(t);
+      const data = this.terrain.dataTile(under);
       if (!data) return null;
       s = {
-        ground: surfaceSampler(t, t.level, data, this.opts),
+        ground: surfaceSampler(t, t.level, data, this.opts(under)),
         coarse: coarseSampler(t, data),
         lake: lakeSampler(t, data),
       };
@@ -202,7 +230,7 @@ function coarseSampler(t: TileKey, data: TileData): (sx: number, sy: number) => 
 }
 
 /** The terrain's data under tile `k`'s lattice, for `sheetReach`; 0 where it is not resident. */
-export function coarseGround(k: TileKey, terrain: SheetTerrain): CoarseGround {
+export function coarseGround(k: TileKey, terrain: Pick<SheetTerrain, 'dataTile'>): CoarseGround {
   const samplers = new Map<
     string,
     [(x: number, y: number) => number, (x: number, y: number) => number]
