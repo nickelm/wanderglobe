@@ -76,12 +76,12 @@ const GRAPH_FIELDS = [
 type FrozenGraph = Pick<WorldGraph, (typeof GRAPH_FIELDS)[number]>;
 
 /**
- * The frozen input, as the fixtures read it: a rename or removal fails compilation. P-059 (D-1141),
- * approved by Niklas on 2026-12-25 ("I approve your proposal."), left it alone. In a form that the
- * proposal did not spell out, and that awaits his confirmation, it gave `buildWorld` the option
- * `given`, `SettlementList` the optional `given`, `culture` and `style`, and the entry the types
- * `WorldGiven`, `GivenSettlements`, `GivenCulture`, `StyleName` and `PhysicalWorld`; the digests
- * are of worlds to which nothing is given, and did not move.
+ * The frozen input, as the fixtures read it: a rename or removal fails compilation. P-059 (D-1141)
+ * left it alone. It gave `buildWorld` the option `given`, `SettlementList` the optional `given`,
+ * `culture` and `style`, and the entry the types `WorldGiven`, `GivenSettlements`, `GivenCulture`,
+ * `StyleName` and `PhysicalWorld`, all approved by Niklas on 2026-12-25 ("I approve your proposal.",
+ * "I approve the form of the contract change."); the digests are of worlds to which nothing is
+ * given, and did not move.
  */
 type FrozenInput = Pick<
   WorldGraphInput,
