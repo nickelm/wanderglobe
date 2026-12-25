@@ -1,6 +1,6 @@
 # P-057: Attributes, swings and damage after Dark Age of Camelot
 
-Status: in build order (WP-2.172, built 2026-12-25, and WP-2.173; attributes, classes and training wait for phase 5)
+Status: in build order (WP-2.172, done, and WP-2.173, in review since 2026-12-25; attributes, classes and training wait for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "DAoC has a ruleset we should follow. Swing speed, str/dex/qui/con/wis/emp/int, etc" (D-1037)
 Phase: 2 (the swing and the damage of a blow), 5 (attributes, classes, specialization)
@@ -28,7 +28,7 @@ Since WP-2.172 (2026-12-25):
 - **A rage** gives critical hits in every shape, the bear's a blow 1.5 times as heavy and the wolf's a third of haste (D-1040).
 - **The interface.** The player's frame has the swing, the blow and what makes them; a line over the bar fills until the next swing.
 - **Blows land.** One that was begun in reach lands wherever its target goes (D-1066): dodging is no more manual than the swing is. The player and the foes with weapons begin a blow from equally far, 3.5 m.
-- **Styles with the swing** as a second rule beside the global cooldown's (`Combat.styles`, WP-2.173, D-1067), headless and off by default; the switch on the page is to follow.
+- **Styles with the swing** as a second rule beside the global cooldown's (`Combat.styles`, WP-2.173, D-1067), off by default: the row _Styles_ of the proving ground's panel or `?styles=swing`. A held style lights its button and the line of the swing in the color of its trace, and its hit is one number with the style's part under it.
 - **Not yet:** training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
 
 ## The original's rules

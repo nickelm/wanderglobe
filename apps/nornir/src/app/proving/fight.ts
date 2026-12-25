@@ -9,6 +9,9 @@
  * and hands their events to the view and the interface. A click or a tap selects the dummy it
  * lands on, measured on the screen with a thumb's margin.
  *
+ * When a style strikes, at once or with the next swing (WP-2.173), is the rules' to know: a key or a
+ * button asks for the ability under either (`Combat.styles`, set by the page).
+ *
  * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710. Sight
  * is the proving ground's line of sight over its pieces and what stands on them (WP-2.127,
  * WP-2.122, D-838). The player swings what its character holds (`arm`, WP-2.172), and a hard
@@ -21,7 +24,7 @@ import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
 import { Combat, playerSwing } from '../../game/combat';
-import type { AbilityId, CombatEvent } from '../../game/combat';
+import type { AbilityId, CombatEvent, StyleMode } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
@@ -80,10 +83,10 @@ export class ProvingFight {
   constructor(
     readonly ground: ProvingGround,
     private readonly camera: PerspectiveCamera,
-    opts: { seed: number; attempt: number; touch: boolean },
+    opts: { seed: number; attempt: number; touch: boolean; styles?: StyleMode },
     rise: () => void,
   ) {
-    this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt });
+    this.combat = new Combat({ seed: opts.seed, attempt: opts.attempt, styles: opts.styles });
     this.obstacles = provingObstacles(ground, (i) => !this.combat.fighters.get(`dummy-${i}`)?.dead);
     // Line of sight over the pieces and past the trunks and boulders (D-838): the wolves' aggro,
     // Tab and attacks.

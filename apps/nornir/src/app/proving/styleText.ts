@@ -1,0 +1,168 @@
+/**
+ * The styles in words and signs for the fight's interface (WP-2.173, D-1067), under either rule
+ * (`Combat.styles`): what a style's button shows and says, what the line of the swing carries, a
+ * hit's number and the style's part of it, and the page's switch between the two rules. From the
+ * rules' own account (`Combat.styleAccount`, `Combat.check`), so that what is read is what is fought
+ * by. No DOM here.
+ */
+import { isStyle, STYLE_TRACES } from '../../game/combat';
+import type {
+  AbilityId,
+  Combat,
+  CombatEvent,
+  RefusalReason,
+  StyleId,
+  StyleMode,
+} from '../../game/combat';
+
+/** `?styles=swing` for the rule on trial, `?styles=once` or nothing for today's. */
+export const stylesOf = (query: URLSearchParams): StyleMode =>
+  query.get('styles') === 'swing' ? 'swing' : 'atOnce';
+
+/** The page's address with the rule that is on now: an address without the switch has today's. */
+export function withStyles(url: URL, mode: StyleMode): void {
+  if (stylesOf(url.searchParams) !== mode)
+    url.searchParams.set('styles', mode === 'swing' ? 'swing' : 'once');
+}
+
+/** The two rules as the page's row names them. */
+export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: string }[] = [
+  {
+    mode: 'atOnce',
+    name: 'At once',
+    title: 'Strike and Hamstring cut strike at once, beside the swing, on the global cooldown',
+  },
+  {
+    mode: 'swing',
+    name: 'Swing',
+    title: 'Strike and Hamstring cut are held and go with the next swing, in one blow',
+  },
+];
+
+/** The keys' part of the help line. */
+export const abilityHelp = (mode: StyleMode): string =>
+  mode === 'swing'
+    ? '1 2 hold a style for the next swing, again to let it go, 3 second wind'
+    : '1 2 3 abilities';
+
+/** What a thumb is told of the abilities' buttons. */
+export const abilityHelpTouch = (mode: StyleMode): string =>
+  mode === 'swing'
+    ? 'tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
+    : 'the buttons strike at once';
+
+/** The color of a style's trace, which its button and the line of the swing have too. */
+export const styleColor = (style: StyleId): string => STYLE_TRACES[style].edge!.colors.body;
+
+/** How an ability's button looks and what it says. */
+export interface AbilityLook {
+  /** Held for the next swing. */
+  held: boolean;
+  /** Beside the lit border: `next` where the swing goes as it is due, `waits` where it cannot. */
+  badge: string;
+  /** Dimmed: the vigor will not suffice, or its user is down. */
+  short: boolean;
+  /** Red: the target is out of reach, behind or not there. */
+  out: boolean;
+  /** What pressing it does now. */
+  title: string;
+}
+
+const OUT: readonly (RefusalReason | undefined)[] = [
+  'range',
+  'facing',
+  'noTarget',
+  'targetDead',
+  'sight',
+];
+
+export function abilityLook(
+  combat: Combat,
+  id: string,
+  ability: AbilityId,
+  key: string,
+): AbilityLook {
+  const n = combat.n.abilities;
+  const { name, vigor } = n[ability];
+  const head = `${name} (${key})`;
+  if (combat.styles === 'swing' && isStyle(ability)) {
+    const a = combat.styleAccount(id, ability);
+    const does = [
+      ...(a.adds[1] > 0 ? [`adds ${a.adds[0]}–${a.adds[1]}`] : []),
+      ...(ability === 'hamstring' ? ['slows'] : []),
+    ].join(' and ');
+    return {
+      held: a.held,
+      badge: a.held ? (a.state === 'swinging' ? 'next' : 'waits') : '',
+      short: !a.enough || combat.get(id).dead,
+      out: false,
+      title: a.held
+        ? `${head}: goes with your next swing. Press again to let it go`
+        : `${head}: goes with your next swing and ${does}, for ${vigor} vigor as it lands`,
+    };
+  }
+  const reason = combat.check(id, ability)?.reason;
+  const s = n.secondWind;
+  return {
+    held: false,
+    badge: '',
+    short: reason === 'vigor' || reason === 'dead',
+    out: OUT.includes(reason),
+    title:
+      ability === 'secondWind'
+        ? `${head}: ${Math.round(100 * s.heal)}% of your health back over ${s.duration} s, at once; again after ${s.cooldown} s`
+        : `${head}: strikes at once, beside the swing, for ${vigor} vigor`,
+  };
+}
+
+/** What the line of the swing shows: whether the blow goes when due, and the style it carries. */
+export interface SwingLook {
+  goes: boolean;
+  /** The rule on trial, in which a color on the line is a style. */
+  trial: boolean;
+  /** The held style's color, or null for a plain blow. */
+  color: string | null;
+}
+
+export function swingLook(combat: Combat, id: string): SwingLook {
+  const { held } = combat.get(id);
+  return {
+    goes: combat.swingState(id) === 'swinging',
+    trial: combat.styles === 'swing',
+    color: held && styleColor(held),
+  };
+}
+
+export interface HitWords {
+  /** The whole hit, one number. */
+  amount: string;
+  /** Under it, the part that is the style's: `Strike +35`; empty where there is none. */
+  part: string;
+  /** The style's color, or null. */
+  color: string | null;
+  /** In one line: `Strike 67 (35 of it the style)`. */
+  log: string;
+}
+
+type Hit = Pick<Extract<CombatEvent, { type: 'hit' }>, 'amount' | 'ability' | 'style' | 'critical'>;
+
+/** A hit in words. Only one that a style went with has a part. */
+export function hitWords(
+  { amount, ability, style, critical }: Readonly<Hit>,
+  combat: Combat,
+): HitWords {
+  const own = ability === 'auto' ? null : ability;
+  const name = own && combat.n.abilities[own].name;
+  const part = name && style ? `${name} +${style}` : '';
+  const log = [
+    `${name ?? 'Blow'} ${amount}`,
+    ...(style ? [`(${style} of it the style)`] : []),
+    ...(critical ? ['critical'] : []),
+  ].join(' ');
+  return {
+    amount: `${amount}`,
+    part,
+    color: own && style !== undefined ? styleColor(own) : null,
+    log,
+  };
+}

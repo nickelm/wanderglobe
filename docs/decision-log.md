@@ -7020,9 +7020,11 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 **Open, with a recommendation.** One who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight and walking all. Shall that be closed too? **Recommended:** after the first play. It is the troll's own weakness, and it asks for running all the time.
 
-### D-1067 · 2026-12-25 · holds, on trial with D-1038 · How a style goes with the swing
+### D-1067 · 2026-12-25 · open · How a style goes with the swing
 
-**Decision** (Niklas, 2026-12-24: "Just DAoC."; 2026-12-25: swings are not manual, D-1066). `Combat.styles` is `atOnce`, D-054's rule and the default, or `swing`, the one on trial (WP-2.173). The first is as it was, event for event, in 108 seeded fights against the code before.
+**Question** (WP-2.173, D-1038). Which of the two rules of the styles stays, and are the parts of the new one that no source gave right? Open until Niklas has played both. The direction is his (2026-12-24: "Just DAoC."; 2026-12-25: swings are not manual, D-1066).
+
+**The code today:** `Combat.styles` is `atOnce`, D-054's rule and the default, or `swing`, the one on trial (WP-2.173). The first is as it was, event for event, in 108 seeded fights against the code before.
 
 **The original's in it.** A style is queued for the next swing of the weapon, and choosing it again takes it off the queue ([the maker][gb]). It adds (base + (training − the style's level) × growth) × swing × modifier to the plain blow ([damage][cd]). The swing is the one after quickness and haste, never under 1.5 s, and the modifier has the attribute and the random spread in it, so one draw spreads the blow and the style alike. The original queues a second style for when the first one's requirement fails; none of ours has a requirement yet, so one is held, and another takes its place.
 
@@ -7036,6 +7038,10 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 6. **In a shape** a critical hit is one as a whole, and the bear's 1.5 is on the plain blow alone, as D-1040 has it.
 
 _Second wind_ goes off at once with its own cooldown and the global one, which no style asks about under this rule.
+
+**On the page** the panel's row _Styles_ or `?styles=swing` turns it on. The held style's button is lit in the color of its trace and says _next_ or _waits_, the line of the swing takes that color, and the hit is one number with the style's part under it.
+
+**Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go; and the two questions of numbers, D-1068 and D-1069. **Recommended:** the swing, as the original has it, with the style kept.
 
 [gb]: https://www.darkageofcamelot.com/article/friday-grab-bag-04302021
 [cd]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
@@ -7065,7 +7071,7 @@ _Second wind_ goes off at once with its own cooldown and the global one, which n
 
 **A third way**, in proportion to the weapon's own swing before haste, makes the calm weapons equal and leaves the wolf at 0.86 to 0.88 of the bear with every weapon.
 
-**Recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. The cost of a style would then be told for the weapon in hand: 23 for a dagger, 35 for a sword, 54 for a maul. If the original's own rule is found first, that one goes before.
+**Recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. The cost of a style would then be told for the weapon in hand: 23 for a dagger, 35 for a sword, 54 for a maul. If the original's own rule is found first, that one goes before. **To look up:** a recollection without a source, not checked, has it that an open-source server for the original multiplies a style's cost by the weapon's speed before haste. That would be the third way, and "Just DAoC" and D-1040 would then disagree.
 
 **Beside it.** Under either cost a sword and a maul carry _Strike_ on every swing, and the vigor stands at 74 to 89 of 100 on average, where today's rule keeps it at 20. Vigor then limits nobody but by _Hamstring cut_. **Recommended:** left for the first play; more styles and training (phase 5) will want it.
 

@@ -22,6 +22,11 @@
  * a line over the bar fills until the next swing, and another weapon or people (the row _Character_)
  * changes it from the next swing on.
  *
+ * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_
+ * or `?styles=swing`. 1 and 2 then hold _Strike_ or _Hamstring cut_ for the next swing, the same
+ * again lets it go and the other takes its place; the button shows what is held, the line takes its
+ * color, and the hit is one number with the style's part under it.
+ *
  * The figure (P-051): Y opens the menu of emotes and rests, Z draws the weapon or puts it away;
  * the panel's rows _Fight_ and _Do_ show what no rule asks for yet (`actions.ts`).
  *
@@ -40,7 +45,7 @@
  * the lane in the south; the bärsärkar and the ulvhednar have a word and a button a people too. 12
  * puts the mixed dozen (the dvärgar, alver, vättar and ulvhednar are not in it), × takes all away.
  * _Night_ is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a
- * phone the row is folded under its label. Tab, a click or a tap and the abilities work on them as
+ * phone this row, _Fight_ and _Do_ are folded under their labels. Tab, a click or a tap and the abilities work on them as
  * on wolves; R puts every group back at its home. They are not saved: a load takes them away, and
  * puts the first pack of wolves back at the den, with its jättevarg where it had one.
  *
@@ -71,6 +76,7 @@
  * `?night=1` starts after sunset; `?shape=bear` or `?shape=wolf.black` draws the character in a
  * shape (P-056), in a coat after a dot, to look at: it moves and fights as before, so its hits
  * have neither the bear's claws nor the wolf's mark;
+ * `?styles=swing` has the styles go with the swing and `?styles=once` strike at once, as without it;
  * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
  * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
  * would undo);
@@ -101,9 +107,13 @@ import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
+import { rowLabel } from './rows';
+import { styleRow } from './styleRow';
+import { abilityHelp, abilityHelpTouch, stylesOf, withStyles } from './styleText';
 import { peopleById } from '../../game/character/peoples';
 import { shapeNamed } from '../../game/character/shapes';
 import { foeKind, kindLabel } from '../../game/foes';
+import type { StyleMode } from '../../game/combat';
 import { startingChoiceOf } from '../../game/items';
 import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
@@ -131,12 +141,12 @@ import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
 import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
-const HELP_KEYS =
-  'W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, 1 2 3 abilities · Y emotes, sit · Z draw weapon';
+const HELP_KEYS = (mode: StyleMode) =>
+  `W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear, ${abilityHelp(mode)} · Y emotes, sit · Z draw weapon`;
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
-const HELP_TOUCH =
-  'Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge';
+const HELP_TOUCH = (mode: StyleMode) =>
+  `Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · ${abilityHelpTouch(mode)} · Jump leaves the water at an edge`;
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -233,7 +243,12 @@ async function start(): Promise<void> {
   fight = new ProvingFight(
     ground,
     scene.camera,
-    { seed: number('seed', 1983), attempt: number('attempt', 1), touch: touchOn },
+    {
+      seed: number('seed', 1983),
+      attempt: number('attempt', 1),
+      touch: touchOn,
+      styles: stylesOf(query),
+    },
     reset,
   );
   player.controller.obstacles = fight.obstacles;
@@ -324,8 +339,8 @@ async function start(): Promise<void> {
 
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
-  const help = touchOn ? HELP_TOUCH : HELP_KEYS;
-  const panel = new ProvingPanel(document.body, help, ground.elevation);
+  const help = () => (touchOn ? HELP_TOUCH : HELP_KEYS)(fight!.combat.styles);
+  const panel = new ProvingPanel(document.body, help(), ground.elevation);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
   if (touchOn && window.innerWidth < 1000) panel.open = false;
   // The wolves' buttons: a pack of 2, 3 or 4 at the den, or none.
@@ -367,15 +382,7 @@ async function start(): Promise<void> {
     foeRow.appendChild(b);
     return b;
   };
-  if (matchMedia('(max-width: 480px), (max-height: 480px)').matches) {
-    // On a phone the row begins folded, or the panel would cover the figure: a tap unfolds it.
-    foeRow.classList.add('pg-folded');
-    foeButton('Foes', 'Shows or hides the foes', () => foeRow.classList.toggle('pg-folded'));
-  } else {
-    const label = document.createElement('span');
-    label.textContent = 'Foes';
-    foeRow.appendChild(label);
-  }
+  foeRow.appendChild(rowLabel(foeRow, 'Foes', 'the foes'));
   const start = (asks: readonly FoeAsk[]) => startFoes(asks, foes, wolves);
   const groupButton = (ask: FoeAsk, text: string, who: (count: number) => string) => {
     // The spot's own number of the kind, at the spot.
@@ -480,6 +487,12 @@ async function start(): Promise<void> {
   const notNow = (text: string) => fight?.refuse(text);
   const menu = new ActionMenu(hero.player, notNow);
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
+  // When a style strikes (WP-2.173): both rules, until one is settled.
+  const styles = styleRow(fight.combat, (mode) => {
+    const text = mode === 'swing' ? 'go with the next swing' : 'strike at once';
+    notice(`Styles ${text}`, performance.now());
+  });
+  panel.addRow(styles);
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;
@@ -634,6 +647,7 @@ async function start(): Promise<void> {
     const url = new URL(location.href);
     const deg = (((heading / DEG) % 360) + 360) % 360;
     url.searchParams.set('at', `${x.toFixed(1)},${y.toFixed(1)},${deg.toFixed(0)}`);
+    withStyles(url, fight!.combat.styles);
     const text = url.toString();
     try {
       void navigator.clipboard?.writeText(text).catch(() => undefined);
@@ -760,7 +774,7 @@ async function start(): Promise<void> {
       line.textContent = cameras.free.status();
       line.hidden = false;
     } else if (now > noticeUntil) line.hidden = true;
-    panel.help = cameras.mode === 'free' ? HELP_FREE : help;
+    panel.help = cameras.mode === 'free' ? HELP_FREE : help();
     const view = cameras.view;
     // The time the body was stepped through: a longer frame drops the rest.
     const stepped = Math.min(dt, player.steps.dt * player.steps.maxSteps);
