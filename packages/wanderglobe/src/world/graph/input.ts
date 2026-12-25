@@ -7,6 +7,7 @@ import type { CubeGrid } from '../../core/cubeGrid';
 import type { WorldSeed } from '../../core/rng';
 import { Biome } from '../biomes';
 import { FOREST_BASE } from '../forest';
+import type { WorldGiven } from './given';
 import type { LandmassLabels, LandmassStats } from '../landmasses';
 
 export interface WorldGraphInput {
@@ -34,6 +35,8 @@ export interface WorldGraphInput {
   /** Terrain province and rock per cell, for natural wonders; optional. */
   province?: Uint8Array;
   lithology?: Uint8Array;
+  /** What the world's peoples have made of it; absent, the builder places and names its own (P-059). */
+  given?: WorldGiven;
 }
 
 /** Derived per-cell fields shared by the builder's stages. */

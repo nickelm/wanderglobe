@@ -6,12 +6,12 @@
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
-import { roadStart, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
 import { simplify } from './geom';
-import { styleFor, styleRegions } from './styles';
+import { settlementStyles } from './styles';
 import { tierOf } from './tiers';
 import type { SettlementInput } from './types';
 
@@ -60,13 +60,7 @@ export function settlementWorld(
   const n = s.cells.length;
   const biomes = new Uint8Array(n);
   for (let i = 0; i < n; i++) biomes[i] = biomeOf(i);
-  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
-  const styles = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const node = graph.nodes[s.node[i]!];
-    const flavor = node?.flavor ?? 4;
-    styles[i] = styleFor(flavor, regions[i]!, biomes[i]!);
-  }
+  const styles = settlementStyles(graph, (i) => biomes[i]!);
   const roadLines =
     roads ??
     Array.from({ length: graph.roads.count }, (_, k) => ({

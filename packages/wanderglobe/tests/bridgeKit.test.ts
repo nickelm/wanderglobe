@@ -528,7 +528,13 @@ describe('records', () => {
 describe('the path crossings’ flaws (WP-2.135)', () => {
   it('raises a rope deck the drawn ground would bury, and leaves a clear one hung as before', () => {
     // The record's deck 2 m over a level-5 ground of 50 m; the drawn ground stands at 51.5 m.
-    const low = line(80, 'rope', () => 52, () => 50, { width: 4 });
+    const low = line(
+      80,
+      'rope',
+      () => 52,
+      () => 50,
+      { width: 4 },
+    );
     const drawn = (d: Readonly<Vec3d>) => 51.5 + 0.02 * Math.abs(frame.toPlane(d)[0]);
     const lifted = new DeckPath({ ...low, groundAt: drawn }, R);
     const hang = ropeHang(lifted);
@@ -545,7 +551,13 @@ describe('the path crossings’ flaws (WP-2.135)', () => {
       if (p.model === 'bridge-deck-rope')
         expect(p.at.length() - R - drawn(p.at.clone().normalize())).toBeGreaterThan(0);
     // A gorge's deck far over its ground keeps the line's own hang.
-    const deep = line(130, 'rope', () => 100, (x) => (Math.abs(x) > 60 ? 99.5 : 30), { width: 9 });
+    const deep = line(
+      130,
+      'rope',
+      () => 100,
+      (x) => (Math.abs(x) > 60 ? 99.5 : 30),
+      { width: 9 },
+    );
     const path = new DeckPath(deep, R);
     const h = ropeHang(path);
     expect(h.dA).toBeCloseTo(path.deckAt(h.sA), 9);
@@ -566,7 +578,13 @@ describe('the path crossings’ flaws (WP-2.135)', () => {
 
   it('lays a ford’s stones across the drawn water on a seeded meander, at the water', () => {
     // A chord of 14 m over a stream the world draws from x = −9 to 7 m, its bed sloping.
-    const chord = line(14, 'ford', () => 200.06, () => 200, { width: 2.8, river: true, span: 12 });
+    const chord = line(
+      14,
+      'ford',
+      () => 200.06,
+      () => 200,
+      { width: 2.8, river: true, span: 12 },
+    );
     const bed = (d: Readonly<Vec3d>) => 199 + 0.05 * frame.toPlane(d)[0];
     const waterAt = (d: Readonly<Vec3d>) => {
       const x = frame.toPlane(d)[0];

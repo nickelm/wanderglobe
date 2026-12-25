@@ -12,10 +12,14 @@
  *   one, Tropical a tropical one. A gated style falls through to the next preference;
  *   Western is never gated.
  *
- * The styles are interim until the history simulation owns cultures (D-046); since
- * WP-2.4 none plans a grid, towers or microdistricts (D-068, D-171).
+ * A world given its cultures (P-059, D-046) carries each settlement's style with it, and the
+ * rules above decide only where that says nothing (`settlementStyles`). Since WP-2.4 no style
+ * plans a grid, towers or microdistricts (D-068, D-171).
  */
 import { Biome } from '../biomes';
+import { NO_STYLE } from '../graph/given';
+import { roadStart } from '../graph/graph';
+import type { WorldGraph } from '../graph/graph';
 import { Roof, Style } from './types';
 
 /** Style preference per naming flavor (worldgen/names/flavors.ts: A–D land, E islands). */
@@ -259,3 +263,18 @@ export const PALETTES: readonly StylePalette[] = [
     green: 0.5,
   },
 ];
+
+/**
+ * Style per settlement of a graph: the culture's own where the world was given one, else by
+ * naming region, style region and climate. `biomeOf(i)` gives settlement i's biome.
+ */
+export function settlementStyles(graph: WorldGraph, biomeOf: (i: number) => number): Uint8Array {
+  const s = graph.settlements;
+  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
+  return Uint8Array.from(s.cells, (_, i) => {
+    const own = s.style?.[i] ?? NO_STYLE;
+    return own !== NO_STYLE
+      ? own
+      : styleFor(graph.nodes[s.node[i]!]?.flavor ?? 4, regions[i]!, biomeOf(i));
+  });
+}

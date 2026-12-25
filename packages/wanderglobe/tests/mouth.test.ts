@@ -157,7 +157,14 @@ describe('the mouths’ terraform (D-475)', () => {
     // The cap never falls below the floor, anywhere in the mouth’s reach.
     for (let a = 0; a < 360; a += 15)
       for (const r of [0, 3, 7, 12, 20, 30, 45]) {
-        const at2 = mouthAt(climbing, frame.toSphere(-160 + r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)), R);
+        const at2 = mouthAt(
+          climbing,
+          frame.toSphere(
+            -160 + r * Math.cos((a * Math.PI) / 180),
+            r * Math.sin((a * Math.PI) / 180),
+          ),
+          R,
+        );
         if (at2) expect(at2.cap).toBeGreaterThanOrEqual(floor - 1e-9);
       }
   });
@@ -187,10 +194,7 @@ describe('the mouth meets the graded floor at the face (WP-2.91, D-511)', () => 
   };
 
   it('stands the ground at the floor across the face, climbing in or falling in', () => {
-    expect(mouthTerraform(al).map((m) => m.gradeIn)).toEqual([
-      expect.closeTo(0.2, 3),
-      0,
-    ]);
+    expect(mouthTerraform(al).map((m) => m.gradeIn)).toEqual([expect.closeTo(0.2, 3), 0]);
     for (const end of [0, 1] as const) {
       const face = t.portals[end];
       const c = tunnelDirection(t, face);

@@ -52,7 +52,6 @@ import type { BenchPath } from './path';
 
 export const BENCH_PATHS = ['walk', 'summit', 'gorge', 'glide'] as const;
 
-
 /** The paths a `bench` URL parameter names (`all` or a comma-separated list). */
 export async function loadBenchPaths(param: string): Promise<BenchPath[]> {
   const names = param === '' || param === 'all' ? [...BENCH_PATHS] : param.split(',');

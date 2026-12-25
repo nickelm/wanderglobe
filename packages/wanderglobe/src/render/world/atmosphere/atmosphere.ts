@@ -425,7 +425,11 @@ export class AtmosphereNodes {
    */
   groundAerialGain(transmittance: V3): F {
     const opacity = float(1).sub(transmittance.z);
-    return mix(this.haze.mul(this.groundInScatter), float(1), smoothstep(HAZE_OPACITY_FROM, HAZE_OPACITY_FULL, opacity)) as F;
+    return mix(
+      this.haze.mul(this.groundInScatter),
+      float(1),
+      smoothstep(HAZE_OPACITY_FROM, HAZE_OPACITY_FULL, opacity),
+    ) as F;
   }
 
   /**

@@ -2,13 +2,21 @@
  * Builds the world graph from the coarse pass. This module and its stages are
  * the only graph-facing code that reads world maps.
  *
+ * It works in two halves (P-059). The land (`graphGround`), which nobody has made:
+ *
  *   landmasses and statistics → port sites → land nodes (landmasses and
  *   archipelagos) → ocean grid, shipping routes, straits and node distances →
+ *   habitability → features (geography/), still without names → the chosen wonders
+ *
+ * and what peoples have made of it (`graphOn`), the engine's own or as given (`given.ts`):
+ *
  *   settlements (cities, towns, villages, hamlets) → movement cost, roads
  *   between the towns, cities and larger villages (with their gravity-model
  *   hierarchy) and bridges → tracks to the smaller villages and the hamlets →
- *   urban extents of towns, cities and villages → named features (geography/) → routes
- *   (pass and coast roads) → names (names/) → the chosen wonders
+ *   urban extents of towns, cities and villages → footpaths → routes
+ *   (pass and coast roads) → names (names/)
+ *
+ * A caller may work between the two, on the land, and give the second half what it found.
  *
  * Deterministic: settlements draw from rng(seed, "settlements"), urban extents
  * from rng(seed, "urban"), names from rng(seed, "names"); every other
@@ -28,7 +36,9 @@ import type { NodeBuild } from './nodes';
 import { buildRoads } from './roads';
 import { buildRoutes } from './routes';
 import { urbanExtents } from './urban';
-import { placeSettlements } from './settlements';
+import { habitability, placeSettlements, portCellsOf } from './settlements';
+import { checkGiven, givenRoutes } from './given';
+import type { WorldGiven } from './given';
 import { buildSeaLanes } from './ocean';
 import { portSites } from './sites';
 import { extractFeatures } from '../geography';
@@ -66,7 +76,40 @@ export interface GraphBuild {
   walker: CapWalker;
 }
 
-export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
+/** What the graph holds of the land before anyone has settled it; its features have no names yet. */
+export type LandGraph = Pick<
+  WorldGraph,
+  | 'resolution'
+  | 'radius'
+  | 'nodes'
+  | 'habitability'
+  | 'crossings'
+  | 'features'
+  | 'lanes'
+  | 'straits'
+  | 'nodeDistance'
+  | 'saltFlats'
+  | 'wonders'
+>;
+
+/**
+ * The first half with the state the second needs. In-process only, and good for one graph:
+ * `graphOn` writes the flavors and the names into the land's own lists.
+ */
+export interface GraphGround {
+  input: WorldGraphInput;
+  ctx: GraphContext;
+  walker: CapWalker;
+  nodes: NodeBuild;
+  ocean: ReturnType<typeof buildSeaLanes>;
+  /** Habitability 0..1 per cell, unrounded. */
+  suit: Float32Array;
+  land: LandGraph;
+  timings: { stage: string; ms: number }[];
+}
+
+/** The land half of the graph. */
+export function graphGround(input: WorldGraphInput): GraphGround {
   const timings: { stage: string; ms: number }[] = [];
   let t0 = performance.now();
   const lap = (stage: string) => {
@@ -90,32 +133,8 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
   lap('nodes');
   const ocean = buildSeaLanes(ctx, nb);
   lap('sea lanes');
-  const { settlements, habitability } = placeSettlements(
-    ctx,
-    nb.nodes,
-    nb.nodeOfLandmass,
-    walker,
-    input.seed ?? 0,
-  );
-  lap('settlements');
-  // Towns, cities and the larger villages share the aligned network; the rest have tracks.
-  const onRoads = settlementSlice(settlements, roadStart(settlements));
-  const cost = movementCost(ctx);
-  const roads = buildRoads(ctx, onRoads, cost);
-  lap('roads');
-  const tracks = buildTracks(ctx, settlements, onRoads.cells.length, roads.network, cost);
-  lap('tracks');
-  const urban = urbanExtents(
-    ctx,
-    settlementSlice(settlements, hamletStart(settlements)),
-    roads.network,
-    input.seed ?? 0,
-  );
-  lap('urban extents');
-  // Footpaths and trails grow from the settlements, the network and the
-  // drainage (WP-2.6): after the urban extents, whose area sizes the mill spurs.
-  const { paths, mills } = buildPaths(ctx, settlements, roads.network, tracks, cost, urban);
-  lap('paths');
+  const suit = habitability(ctx, portCellsOf(nb.nodes));
+  lap('habitability');
   const geo: { saltFlats?: SaltFlatSite[] } = {};
   const features = extractFeatures(
     {
@@ -129,34 +148,102 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     geo,
   );
   lap('features');
-  const routes = buildRoutes(ctx, roads.network, features, nb.nodeOfLandmass);
+  const wonders = selectWonders({ features, radius: ctx.radius }, input.seed ?? 0);
+  lap('wonders');
+  return {
+    input,
+    ctx,
+    walker,
+    nodes: nb,
+    ocean,
+    suit,
+    timings,
+    land: {
+      resolution: ctx.grid.n,
+      radius: ctx.radius,
+      nodes: nb.nodes,
+      habitability: Uint8Array.from(suit, (h) => Math.round(h * 255)),
+      crossings,
+      features,
+      lanes: ocean.lanes,
+      straits: ocean.straits,
+      nodeDistance: ocean.nodeDistance,
+      saltFlats: geo.saltFlats,
+      wonders,
+    },
+  };
+}
+
+/** The peoples' half of the graph, on its land: the engine's own, or as given. */
+export function graphOn(g: GraphGround, given: WorldGiven | undefined = g.input.given): GraphBuild {
+  const { ctx, walker, nodes: nb, land } = g;
+  if (given) checkGiven(ctx, given);
+  const seed = g.input.seed ?? 0;
+  const timings = [...g.timings];
+  let t0 = performance.now();
+  const lap = (stage: string) => {
+    const now = performance.now();
+    timings.push({ stage, ms: now - t0 });
+    t0 = now;
+  };
+  const settlements = placeSettlements(
+    ctx,
+    nb.nodes,
+    nb.nodeOfLandmass,
+    walker,
+    seed,
+    g.suit,
+    given,
+  );
+  lap('settlements');
+  // Towns, cities and the larger villages share the aligned network; the rest have tracks.
+  const onRoads = settlementSlice(settlements, roadStart(settlements));
+  const cost = movementCost(ctx);
+  const roads = buildRoads(ctx, onRoads, cost, given ? givenRoutes(ctx.grid, given) : []);
+  lap('roads');
+  const tracks = buildTracks(ctx, settlements, onRoads.cells.length, roads.network, cost);
+  lap('tracks');
+  const urban = urbanExtents(
+    ctx,
+    settlementSlice(settlements, hamletStart(settlements)),
+    roads.network,
+    seed,
+  );
+  lap('urban extents');
+  // Footpaths and trails grow from the settlements, the network and the
+  // drainage (WP-2.6): after the urban extents, whose area sizes the mill spurs.
+  const { paths, mills } = buildPaths(ctx, settlements, roads.network, tracks, cost, urban);
+  lap('paths');
+  const routes = buildRoutes(ctx, roads.network, land.features, nb.nodeOfLandmass);
   lap('routes');
   const graph: WorldGraph = {
-    resolution: ctx.grid.n,
-    radius: ctx.radius,
-    nodes: nb.nodes,
+    resolution: land.resolution,
+    radius: land.radius,
+    nodes: land.nodes,
     settlements,
-    habitability,
+    habitability: land.habitability,
     roads: roads.network,
     tracks,
     paths,
     mills,
     bridges: roads.bridges,
-    crossings,
+    crossings: land.crossings,
     routes,
     urban,
-    features,
-    lanes: ocean.lanes,
-    straits: ocean.straits,
-    nodeDistance: ocean.nodeDistance,
-    saltFlats: geo.saltFlats,
-    wonders: [],
+    features: land.features,
+    lanes: land.lanes,
+    straits: land.straits,
+    nodeDistance: land.nodeDistance,
+    saltFlats: land.saltFlats,
+    wonders: land.wonders,
     water: [],
     timings,
   };
-  nameWorld(graph, input.seed ?? 0);
+  nameWorld(graph, seed, given);
   lap('names');
-  graph.wonders = selectWonders(graph, input.seed ?? 0);
-  lap('wonders');
   return { graph, ctx, nodes: nb, walker };
+}
+
+export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
+  return graphOn(graphGround(input));
 }

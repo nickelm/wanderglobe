@@ -65,8 +65,7 @@ describe.skipIf(!gpu)('the art loop depth and sky capture', () => {
       () => head.readRgb(),
       () => gpu!.finish(),
     );
-    const bytesAt = (rgb: Uint8Array, i: number) =>
-      [rgb[i * 3]!, rgb[i * 3 + 1]!, rgb[i * 3 + 2]!];
+    const bytesAt = (rgb: Uint8Array, i: number) => [rgb[i * 3]!, rgb[i * 3 + 1]!, rgb[i * 3 + 2]!];
     try {
       for (const meters of [2, 47, 500, 5000, 50000, 400000]) {
         plane.position.z = -meters;

@@ -116,6 +116,15 @@ export interface SettlementList {
   /** SETTLEMENT_PORT | SETTLEMENT_RIVER | SETTLEMENT_COAST. */
   flags: Uint8Array;
   names: string[];
+  /**
+   * Index into the given settlements (`WorldGiven`), −1 for the hamlets and outlying villages the
+   * engine added; absent, as `style` is, in a world to which nothing was given.
+   */
+  given?: Int32Array;
+  /** Index into the given cultures, the nearest given settlement's for those the engine added; −1 for none. */
+  culture?: Int16Array;
+  /** `Style` of that culture, `NO_STYLE` where the engine's rule decides. */
+  style?: Uint8Array;
 }
 
 export const SETTLEMENT_PORT = 1;
@@ -187,6 +196,9 @@ export function settlementSlice(s: SettlementList, count: number): SettlementLis
     node: s.node.subarray(0, count),
     flags: s.flags.subarray(0, count),
     names: s.names.slice(0, count),
+    ...(s.given ? { given: s.given.subarray(0, count) } : {}),
+    ...(s.culture ? { culture: s.culture.subarray(0, count) } : {}),
+    ...(s.style ? { style: s.style.subarray(0, count) } : {}),
   };
 }
 

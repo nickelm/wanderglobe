@@ -27,8 +27,8 @@ import type { RiverSegments } from '../../../world/riverIndex';
 import { OpeningList, siteOpenings } from '../../../world/edits/openings';
 import type { Openings, OpeningSite } from '../../../world/edits/openings';
 import {
-  hamletStart,
   ROAD_WIDTH,
+  hamletStart,
   roadStart,
   RoadSurface,
   settlementKind,
@@ -65,8 +65,10 @@ function mainRoadBearings(graph: WorldGraph): Map<number, number> {
   const roads = graph.roads;
   const c3 = graph.settlements.points;
   const cellIndex = new Map<number, number>();
-  // Settlements on the roads only: those are on cell centers, one to a cell.
-  const onRoads = roadStart(graph.settlements);
+  // Settlements on the roads only: those are on cell centers, one to a cell. Where roads were
+  // given (P-059) a small village may stand on one too.
+  const { settlements } = graph;
+  const onRoads = settlements.given ? hamletStart(settlements) : roadStart(settlements);
   for (let i = 0; i < onRoads; i++) cellIndex.set(graph.settlements.cells[i]!, i);
   const best = new Map<number, { cls: number; bearing: number }>();
   const p = new Vec3d();

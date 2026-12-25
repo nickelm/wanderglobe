@@ -793,16 +793,26 @@ export interface RoadResult {
   bridges: BridgeList;
 }
 
-/** The civilian road network between settlements, and its bridges. */
+/**
+ * The civilian road network between settlements, and its bridges. `laid` are roads that exist
+ * before it (`WorldGiven.links`), as cells to pass: they come first, and the others join them.
+ */
 export function buildRoads(
   ctx: GraphContext,
   settlements: SettlementList,
   cost: Float32Array,
+  laid: readonly (readonly number[])[] = [],
 ): RoadResult {
   const builder = new RoadBuilder(ctx, cost);
   // Hub roads between towns, then local roads between neighboring
   // settlements, then feeders for anything still off the network.
   const hubs = hubSettlements(settlements);
+  // A leg with no way over land is left out.
+  for (const cells of laid)
+    for (let i = 1; i < cells.length; i++) {
+      const path = builder.route(cells[i - 1]!, cells[i]!);
+      if (path) builder.addPath(path, 1);
+    }
   routeSettlementLinks(
     builder,
     settlements,
@@ -814,7 +824,7 @@ export function buildRoads(
   const network = roadPolylines(
     ctx,
     traffic,
-    new Set(settlements.cells),
+    new Set([...settlements.cells, ...laid.flatMap((c) => [c[0]!, c[c.length - 1]!])]),
     classifyRoads(ctx, traffic),
   );
   const bridges = findBridges(ctx, builder.rivers, builder.edges, network);

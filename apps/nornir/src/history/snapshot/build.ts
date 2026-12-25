@@ -7,7 +7,7 @@
  * that world; the only random numbers are the noise that spreads ore, from
  * `rng(seed, "history-snapshot")`.
  */
-import type { BuiltWorld } from '@nickelm/wanderglobe/contract';
+import type { PhysicalWorld } from '@nickelm/wanderglobe/contract';
 import { GENERATOR_VERSION } from '@nickelm/wanderglobe/contract';
 import { CubeGrid, MinHeap, Noise3, rng } from '@nickelm/wanderglobe/core';
 import { arc, clamp01, log, ramp } from '../maths';
@@ -93,7 +93,7 @@ const tally = (counts: Map<number, number>, key: number): void => {
 };
 
 /** The ground of each cell and the bedrock beneath it, as indices into `ROCKS`. */
-function rocksOf(world: BuiltWorld): { ground: Uint8Array; bedrock: Uint8Array } {
+function rocksOf(world: PhysicalWorld): { ground: Uint8Array; bedrock: Uint8Array } {
   const { lithology, height } = world.world.maps;
   const g = world.world.info.geology;
   const n = lithology.length;
@@ -121,7 +121,7 @@ function rocksOf(world: BuiltWorld): { ground: Uint8Array; bedrock: Uint8Array }
   return { ground, bedrock };
 }
 
-export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
+export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
   const { graph } = world;
   const m = world.world.maps;
   const R = graph.radius;
@@ -513,7 +513,7 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
 }
 
 /** Regions of a feature: those of its cells, on the shore for water, along the course for a river. */
-function featuresOf(world: BuiltWorld, grid: CubeGrid, region: Int16Array): SnapshotFeature[] {
+function featuresOf(world: PhysicalWorld, grid: CubeGrid, region: Int16Array): SnapshotFeature[] {
   const f = world.graph.features;
   const chosen = new Set(world.graph.wonders);
   const cellsOf = new Map<number, number[]>();

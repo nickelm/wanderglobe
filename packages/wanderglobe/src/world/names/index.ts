@@ -25,6 +25,7 @@ import {
   WonderKind,
 } from '../graph/graph';
 import type { BridgeList, SettlementList, WorldGraph } from '../graph/graph';
+import type { WorldGiven } from '../graph/given';
 import { ISLAND_FLAVOR, LAND_FLAVORS } from './flavors';
 import { Toponymy } from './toponymy';
 
@@ -226,8 +227,21 @@ export function nameArches(
   });
 }
 
-/** Names features, settlements, corridors and pass and coast roads in place. */
-export function nameWorld(graph: WorldGraph, seed: WorldSeed): void {
+/**
+ * Names for a culture's hamlets, in the order given; those borne already are passed over the first
+ * time round. A list that runs out begins again: hamlets far apart may well be called the same.
+ */
+function folkNames(names: readonly string[], taken: ReadonlySet<string>): () => string | undefined {
+  const free = names.filter((name) => !taken.has(name));
+  let k = 0;
+  return () => (free.length > 0 ? free[k++ % free.length] : undefined);
+}
+
+/**
+ * Names features, settlements, corridors and pass and coast roads in place. What was given its
+ * name (`WorldGiven`) keeps it; the rest draws from its stream as without.
+ */
+export function nameWorld(graph: WorldGraph, seed: WorldSeed, given: WorldGiven = {}): void {
   const flavors = assignFlavors(graph, seed);
   graph.nodes.forEach((n, id) => (n.flavor = flavors[id]!));
   const flavorOf = (region: number) => (region >= 0 ? flavors[region]! : LAND_FLAVORS[0]!);
@@ -244,17 +258,28 @@ export function nameWorld(graph: WorldGraph, seed: WorldSeed): void {
       parent: f.parent[i]!,
     });
   }
+  given.featureNames?.forEach((name, i) => {
+    if (name && f.kind[i] !== FeatureKind.Wonder) f.names[i] = name;
+  });
   // Natural wonders from their own stream, so the others keep their names.
   const tw = new Toponymy(base.fork('wonders'));
   for (let i = 0; i < f.count; i++) {
     if (f.kind[i] !== FeatureKind.Wonder) continue;
-    f.names[i] = wonderName(tw, f.measure[i] as WonderKind, flavorOf(f.region[i]!));
+    f.names[i] =
+      given.featureNames?.[i] || wonderName(tw, f.measure[i] as WonderKind, flavorOf(f.region[i]!));
   }
 
   const s = graph.settlements;
   const ts = new Toponymy(base.fork('settlements'));
   const taken = new Set(f.names);
+  for (const name of given.settlements?.names ?? []) if (name) taken.add(name);
+  const pools = (given.cultures ?? []).map((c) => folkNames(c.names ?? [], taken));
   for (let i = 0; i < s.cells.length; i++) {
+    const own = given.settlements?.names?.[s.given?.[i] ?? -1] || pools[s.culture?.[i] ?? -1]?.();
+    if (own) {
+      s.names[i] = own;
+      continue;
+    }
     let name = ts.town(flavorOf(s.node[i]!));
     while (taken.has(name)) name = ts.town(flavorOf(s.node[i]!));
     taken.add(name);

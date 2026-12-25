@@ -273,14 +273,20 @@ describe('the mouths’ tree clearings', () => {
       .clone()
       .cross(ap.points[7]!.clone().sub(ap.points[5]!).normalize())
       .normalize();
-    const side = mid.clone().addScaled(acrossMid, 22 / SAMPLE_R).normalize();
+    const side = mid
+      .clone()
+      .addScaled(acrossMid, 22 / SAMPLE_R)
+      .normalize();
     expect(scene.isClear(side)).toBe(false);
     // Past the cut's end, across the road that continues there: the mouth's
     // capsules end with the cut, and the road's own verge is narrower than this.
     const last = ap.points.at(-1)!;
     const out = last.clone().sub(ap.points.at(-2)!).normalize();
     const acrossEnd = last.clone().cross(out).normalize();
-    const past = last.clone().addScaled(acrossEnd, 22 / SAMPLE_R).normalize();
+    const past = last
+      .clone()
+      .addScaled(acrossEnd, 22 / SAMPLE_R)
+      .normalize();
     expect(scene.isClear(past)).toBe(false);
   });
 });

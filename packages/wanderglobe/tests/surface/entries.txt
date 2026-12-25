@@ -10,12 +10,17 @@
   COARSE_RESOLUTION
   DEFAULT_PLANET_PARAMS
   GENERATOR_VERSION
+  type GivenCulture
+  type GivenSettlements
   GroundLayers
   HeightService
   LayeredGround
   NO_INTERIORS
+  type PhysicalWorld
   type PlanetParams
+  type StyleName
   Vec3d
+  type WorldGiven
   type WorldGraph
   type WorldGraphInput
   buildWorld

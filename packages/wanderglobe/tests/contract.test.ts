@@ -75,7 +75,12 @@ const GRAPH_FIELDS = [
 /** The frozen graph, as the fixtures read it: a rename or removal fails compilation. */
 type FrozenGraph = Pick<WorldGraph, (typeof GRAPH_FIELDS)[number]>;
 
-/** The frozen input, as the fixtures read it: a rename or removal fails compilation. */
+/**
+ * The frozen input, as the fixtures read it: a rename or removal fails compilation. `given` came
+ * with P-059 (D-1141), approved by Niklas on 2026-12-25 ("I approve your proposal."), with the types
+ * `WorldGiven`, `GivenSettlements`, `GivenCulture`, `StyleName` and `PhysicalWorld`; the digests are
+ * of worlds to which nothing is given, and did not move.
+ */
 type FrozenInput = Pick<
   WorldGraphInput,
   | 'grid'
@@ -91,6 +96,7 @@ type FrozenInput = Pick<
   | 'basinCell'
   | 'province'
   | 'lithology'
+  | 'given'
 >;
 
 /** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010 and 41 at WP-2.167, the digests unchanged). */
