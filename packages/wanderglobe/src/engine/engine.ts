@@ -144,7 +144,7 @@ export class Engine {
    * What lays the trails up the peaks near the player and shows them (WP-2.124a); null with no
    * world open, or one that lays none (`switches.trails`).
    */
-  trails: TrailFollower | null = null;
+  trailFollower: TrailFollower | null = null;
   private ownStore: WorldStore | null = null;
   private ownWorldgen: WorldgenClient | null = null;
 
@@ -241,8 +241,8 @@ export class Engine {
    */
   async openWorld(options: EngineOpenOptions): Promise<OpenedWorld | null> {
     const resolution = options.resolution ?? COARSE_RESOLUTION;
-    this.trails?.dispose();
-    this.trails = null;
+    this.trailFollower?.dispose();
+    this.trailFollower = null;
     const opened = await openWorld({
       ...options,
       resolution,
@@ -260,7 +260,7 @@ export class Engine {
       show: (world) => {
         const shown = showWorld(this.view, this.map, world, this.weatherGrid, options.onPart);
         if (world.trails)
-          this.trails = new TrailFollower(
+          this.trailFollower = new TrailFollower(
             this.view,
             this.map,
             world.trails,
@@ -271,7 +271,7 @@ export class Engine {
       },
     });
     // The trails of earlier visits are there with the first frame.
-    await (this.trails as TrailFollower | null)?.ready;
+    await (this.trailFollower as TrailFollower | null)?.ready;
     return opened;
   }
 
@@ -288,7 +288,7 @@ export class Engine {
   /** Ends the engine's own worker and closes its own world cache. */
   dispose(): void {
     this.stop();
-    this.trails?.dispose();
+    this.trailFollower?.dispose();
     this.ownWorldgen?.dispose();
     this.ownStore?.close();
   }
