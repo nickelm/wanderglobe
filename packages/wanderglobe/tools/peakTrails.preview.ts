@@ -1,0 +1,399 @@
+/**
+ * The trails up the named peaks (WP-2.124), laid on a cached world by the app's own workers: per
+ * peak its village, where the trail ends and why, its length, climb and hairpins, what it took, and
+ * every place of it, read every 2 m, that a walker does not pass. Env: `SEED` (1983), `ONLY`
+ * (peaks by name, `Stust,Kaarlost`; all by default), `WORKERS` (3), `LAY_ONLY=1` leaves out the
+ * fields for the peaks the quick search does not climb, `DRAW=1` draws the lines over the shaded
+ * ground, `BODY=1` walks a body up and down each, `ROADS=<m>` lays the roads and paths within so
+ * many meters of each peak's trail first (aligned once, then kept; slow), `KEEP=0` makes the
+ * world's water and peaks anew. Writes `tools/out/wp2124/`: `<seed>.json`, `<seed>-report.md` and
+ * `<seed>-<peak>.png`; with `ONLY` the files are named after the first peak.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import { tileKeyString } from '../src/core/tiles';
+import { Vec3d } from '../src/core/vec3d';
+import { KinematicBody } from '../src/world/body';
+import { walkHostOf } from '../src/world/open/walkHost';
+import type { WalkedWorld } from '../src/world/open/walkHost';
+import { SettlementFrame } from '../src/world/settlements/frame';
+import { layPeakTrails, PATH_LIMITS } from '../src/world/walk';
+import type { LaidTrail } from '../src/world/walk';
+import { tilesUnder } from '../src/world/walk/build';
+import { plainGround, walkGround, walkRelief } from '../src/world/walk/ground';
+import type { WalkGround } from '../src/world/walk';
+import { encodePng } from './png';
+import { walkabilityWorld } from './walkabilityWorld';
+import { nodeWalkWorkers } from './walkWorkers';
+
+const SEED = process.env.SEED ?? '1983';
+const ONLY = process.env.ONLY?.split(',').map((n) => n.trim().toLowerCase());
+const ROADS = Number(process.env.ROADS ?? 0);
+const OUT = join(import.meta.dirname, 'out/wp2124');
+const TAG = ONLY ? `${SEED}-${ONLY[0]!}` : SEED;
+const num = (v: number, d = 1) => Number(v.toFixed(d));
+
+interface Row {
+  peak: string;
+  height: number;
+  village: string;
+  km: number;
+  end: LaidTrail['end'];
+  by: LaidTrail['by'];
+  reason: LaidTrail['reason'];
+  /** The end under the ground's top near the peak, and from it to the peak's point (m). */
+  under: number;
+  short: number;
+  lengthKm: number;
+  climb: number;
+  /** The share of it over 45% (%), and what of it is footpath (%). */
+  steep: number;
+  soft: number;
+  hairpins: number;
+  points: number;
+  tries: number;
+  fixes: number;
+  reads: number;
+  coreS: number;
+  fails: { lat: number; lon: number; why: string; value: number }[];
+  /** Pieces of the line at which a body was held, going up and coming down. */
+  held?: [number, number];
+}
+
+it('the trails up the peaks', async () => {
+  mkdirSync(OUT, { recursive: true });
+  const t0 = performance.now();
+  const w = await walkabilityWorld(SEED, { kept: true });
+  const R = w.params.radius;
+  const { graph } = w.built;
+  const pairs = graph.peakTrails!;
+  const { features: f, settlements: s } = graph;
+  const nameOf = (k: number) => f.names[pairs.peak[k]!]!;
+  const asked = Array.from({ length: pairs.count }, (_, k) => k).filter(
+    (k) => !ONLY || ONLY.includes(nameOf(k).replace('Mount ', '').toLowerCase()),
+  );
+  if (asked.length === 0) throw new Error(`no such peak: ${ONLY?.join()}`);
+  const runner = await nodeWalkWorkers(Number(process.env.WORKERS ?? 3), OUT);
+  console.log(`${SEED}: ${asked.length} of ${pairs.count} pairs, open ${since(t0)} s`);
+
+  const rows: Row[] = [];
+  const took = { quickS: 0, fieldS: 0, gpuS: 0, coreS: 0, quick: 0, fields: 0, tiles: 0 };
+  const lay = async (opened: WalkedWorld, only: number[]) => {
+    const host = walkHostOf(opened, { trimStreams: true });
+    const { trails, stats } = await layPeakTrails({
+      graph,
+      alignments: opened.alignments,
+      host,
+      runner,
+      only,
+      fields: process.env.LAY_ONLY !== '1',
+      onProgress: (done, total) => done % 10 === 0 && console.log(`  ${done} of ${total}`),
+    });
+    took.quickS += stats.quickMs / 1000;
+    took.fieldS += stats.fieldMs / 1000;
+    took.gpuS += stats.gpuMs / 1000;
+    took.coreS += stats.jobMs / 1000;
+    took.quick += stats.quick;
+    took.fields += stats.fields;
+    took.tiles += stats.tiles;
+    for (const t of trails) {
+      const row = rowOf(t);
+      if (process.env.BODY === '1' || process.env.DRAW === '1') {
+        const line = await lineOf(t, opened);
+        if (process.env.BODY === '1') row.held = [walked(line, R), walked(line, R, true)];
+        if (process.env.DRAW === '1')
+          draw(t, line, join(OUT, `${SEED}-${row.peak.replace('Mount ', '')}.png`));
+      }
+      rows.push(row);
+      console.log(lineFor(row));
+    }
+    for (const k of only)
+      if (!trails.some((t) => t.path === pairs.path[k])) console.log(`${nameOf(k)}: no line`);
+  };
+
+  const rowOf = (t: LaidTrail): Row => {
+    const at = (P: Float64Array, i: number) => new Vec3d(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!);
+    const n = t.heights.length;
+    const P = Array.from({ length: n }, (_, i) => at(t.points, i));
+    let hairpins = 0;
+    let soft = 0;
+    for (let i = 1; i < n; i++) {
+      if (t.soft[i - 1]) soft += P[i]!.distanceTo(P[i - 1]!) * R;
+      if (i + 1 < n) hairpins += turned(P, i, R) ? 1 : 0;
+    }
+    const from = at(s.points, t.settlement);
+    return {
+      peak: f.names[t.peak]!,
+      height: Math.round(f.height[t.peak]!),
+      village: s.names[t.settlement]!,
+      km: num((from.distanceTo(at(f.anchor, t.peak)) * R) / 1000, 2),
+      end: t.end,
+      by: t.by,
+      reason: t.reason,
+      under: num(t.under),
+      short: num(t.short, 0),
+      lengthKm: num(t.length / 1000, 2),
+      climb: Math.round(t.climb),
+      steep: num((100 * t.steep) / Math.max(1, t.length)),
+      soft: num((100 * soft) / Math.max(1, t.length), 0),
+      hairpins,
+      points: n,
+      tries: t.tries,
+      fixes: t.fixes,
+      reads: t.reads,
+      coreS: num(t.jobMs / 1000),
+      fails: t.fails.map(({ at, why, value }) => ({
+        lat: num((Math.asin(at[1]) * 180) / Math.PI, 5),
+        lon: num((Math.atan2(at[0], at[2]) * 180) / Math.PI, 5),
+        why,
+        value: num(value, 3),
+      })),
+    };
+  };
+
+  if (ROADS > 0)
+    for (const k of asked) {
+      const p = pairs.peak[k]!;
+      const v = pairs.settlement[k]!;
+      const top = new Vec3d(f.anchor[p * 3]!, f.anchor[p * 3 + 1]!, f.anchor[p * 3 + 2]!);
+      const from = new Vec3d(s.points[v * 3]!, s.points[v * 3 + 1]!, s.points[v * 3 + 2]!);
+      const reach = (top.distanceTo(from) * R) / 2 + ROADS;
+      await lay(await w.open(top.addScaled(from, 1).normalize(), reach), [k]);
+    }
+  else await lay(w.bare(), asked);
+  runner.dispose();
+
+  const report = { seed: SEED, roads: ROADS, pairs: asked.length, took, rows };
+  writeFileSync(join(OUT, `${TAG}.json`), JSON.stringify(report, null, 1));
+  const text = markdown(rows, took);
+  writeFileSync(join(OUT, `${TAG}-report.md`), text);
+  console.log(text.slice(0, text.indexOf('| Peak')));
+  console.log(`all ${since(t0)} s`);
+}, 7_200_000);
+
+const since = (t: number) => num((performance.now() - t) / 1000);
+
+/** Whether the line turns back at a point: over 90° within 6 m to either side of it. */
+function turned(P: readonly Vec3d[], i: number, R: number): boolean {
+  const from = (step: number): Vec3d => {
+    let k = i + step;
+    while (k > 0 && k < P.length - 1 && P[k]!.distanceTo(P[i]!) * R < 6) k += step;
+    return P[k]!.clone().sub(P[i]!);
+  };
+  const [a, b] = [from(-1), from(1)];
+  if (a.dot(b) <= 0) return false;
+  // A cut corner is two or three points: the turn counts at its last.
+  const next = P[i + 1]!;
+  return next.distanceTo(P[i]!) * R >= 6 || i + 2 >= P.length;
+}
+
+function lineFor(r: Row): string {
+  const ends =
+    r.end === 'top' ? 'top' : `${r.end} (${r.reason}, ${r.under} m under, ${r.short} m off)`;
+  const held = r.held ? `, body held ${r.held.join(' and ')}` : '';
+  return (
+    `${r.peak} from ${r.village}, ${r.km} km: ${ends} by ${r.by}, ${r.lengthKm} km, climb ${r.climb} m, ` +
+    `${r.steep}% over 45%, ${r.hairpins} hairpins, ${r.points} points; tries ${r.tries}, fixes ${r.fixes}, ` +
+    `${r.reads} reads, ${r.coreS} s${held}; not walkable ${r.fails.length}`
+  );
+}
+
+function markdown(rows: readonly Row[], took: Record<string, number>): string {
+  const count = (end: Row['end']) => rows.filter((r) => r.end === end).length;
+  const by = (b: Row['by']) => rows.filter((r) => r.by === b).length;
+  const fails = rows.reduce((n, r) => n + r.fails.length, 0);
+  const km = rows.reduce((n, r) => n + r.lengthKm, 0);
+  const pins = rows.reduce((n, r) => n + r.hairpins, 0);
+  const out = [
+    `# Trails up the named peaks, seed ${SEED}${ROADS ? ', with the roads near them' : ', no roads'}`,
+    '',
+    `${rows.length} trails: ${count('top')} to the top, ${count('shoulder')} to a shoulder, ${count('short')} short. ` +
+      `By the guide ${by('guide')}, by the field at 45% ${by('field45')}, at 40° ${by('field')}. ` +
+      `${num(km)} km, ${pins} hairpins, ${rows.reduce((n, r) => n + r.points, 0)} points.`,
+    `Places read every 2 m that a walker does not pass: ${fails}.`,
+    `Wall ${num(took.quickS!)} s for the quick searches and ${num(took.fieldS!)} s for ${took.fields} fields; ` +
+      `${num(took.coreS!)} core-seconds of jobs, ${num(took.gpuS!)} s of tiles (${took.tiles} for the quick searches).`,
+    '',
+    '| Peak | Height | Village | Km | Ends | By | Under, off (m) | Length (km) | Climb (m) | Over 45% | Footpath | Hairpins | Tries | Fixes | Reads | Core-s | Not walkable |',
+    `|${' --- |'.repeat(17)}`,
+    ...rows.map((r) =>
+      [
+        '',
+        r.peak,
+        r.height,
+        r.village,
+        r.km,
+        r.reason ? `${r.end}: ${r.reason}` : r.end,
+        r.by,
+        `${r.under}, ${r.short}`,
+        r.lengthKm,
+        r.climb,
+        `${r.steep}%`,
+        `${r.soft}%`,
+        r.hairpins,
+        r.tries,
+        r.fixes,
+        r.reads,
+        r.coreS,
+        r.fails.length,
+        '',
+      ]
+        .join(' | ')
+        .trim(),
+    ),
+    '',
+  ];
+  if (fails > 0) {
+    out.push('| Peak | Latitude | Longitude | Fails by | Value |', `|${' --- |'.repeat(5)}`);
+    for (const r of rows)
+      for (const b of r.fails)
+        out.push(`| ${r.peak} | ${b.lat} | ${b.lon} | ${b.why} | ${b.value} |`);
+    out.push('');
+  }
+  return out.join('\n');
+}
+
+/** A trail in the plane of its middle, with the ground about it. */
+interface Line {
+  frame: SettlementFrame;
+  ground: WalkGround;
+  places: [number, number][];
+  box: [number, number, number, number];
+}
+
+async function lineOf(t: LaidTrail, opened: WalkedWorld): Promise<Line> {
+  const R = opened.params.radius;
+  const n = t.heights.length;
+  const at = (i: number) => new Vec3d(t.points[i * 3]!, t.points[i * 3 + 1]!, t.points[i * 3 + 2]!);
+  const m = at(0)
+    .addScaled(at(n - 1), 1)
+    .normalize();
+  const frame = new SettlementFrame([m.x, m.y, m.z], R);
+  const places = Array.from({ length: n }, (_, i) => {
+    const p = at(i);
+    return frame.toPlane(p.x, p.y, p.z);
+  });
+  const xs = places.map((p) => p[0]);
+  const ys = places.map((p) => p[1]);
+  const box: Line['box'] = [
+    Math.min(...xs) - 400,
+    Math.min(...ys) - 400,
+    Math.max(...xs) + 400,
+    Math.max(...ys) + 400,
+  ];
+  const host = walkHostOf(opened, { trimStreams: true });
+  const keys = [...tilesUnder(frame, ...box, 60).values()];
+  const tiles = new Map<string, Awaited<ReturnType<typeof host.synthesize>>[number]>();
+  for (let i = 0; i < keys.length; i += 8)
+    for (const d of await host.synthesize(keys.slice(i, i + 8))) tiles.set(tileKeyString(d.key), d);
+  const ground = walkGround(
+    host.data,
+    walkRelief(host.data),
+    plainGround(host, [...tiles.values()]),
+  );
+  return { frame, ground, places, box };
+}
+
+/** Walks a body from point to point; at how many it was held. */
+function walked({ frame, ground, places }: Line, R: number, back = false): number {
+  // The game's body (Nornir's `movement.ts`, D-700).
+  const { climb, stand, footprint } = PATH_LIMITS;
+  const body = new KinematicBody(
+    R,
+    { height: (d) => ground.height(d) ?? null, waterLevel: () => null },
+    {
+      ...{ height: 1.8, radius: 0.35, footprint, step: 0.35, stepDown: 0.3 },
+      ...{ climb: climb + 1e-5, probe: 0.6, stand: stand + 1e-5, gravity: 9.81 },
+    },
+  );
+  const P = places.map(([x, y]) => new Vec3d(...frame.toSphere(x, y)));
+  if (back) P.reverse();
+  const move = new Vec3d();
+  body.place(P[0]!);
+  let held = 0;
+  for (let i = 1; i < P.length; i++) {
+    const to = P[i]!;
+    const most = 4 * to.distanceTo(P[i - 1]!) * R + 20;
+    let left = Infinity;
+    for (let went = 0; went < most; went += 0.15) {
+      move.copy(to).addScaled(body.spot, -to.dot(body.spot)).scale(R);
+      left = move.length();
+      if (left < 0.1) break;
+      if (left > 0.15) move.scale(0.15 / left);
+      const s = body.step(move, 1 / 60);
+      if (s.moved < 0.01 && s.blocked !== null) break;
+    }
+    if (left <= 0.5) continue;
+    held++;
+    body.place(to);
+  }
+  return held;
+}
+
+/**
+ * The trail from above over the shaded ground, north up: footpath green, goat path white, over 45%
+ * orange, the places that fail red, the village and the end ringed.
+ */
+function draw(t: LaidTrail, { frame, ground, places, box }: Line, file: string): void {
+  const scale = Math.max(4, Math.max(box[2] - box[0], box[3] - box[1]) / 1100);
+  const W = Math.floor((box[2] - box[0]) / scale);
+  const H = Math.floor((box[3] - box[1]) / scale);
+  const rgb = new Uint8Array(W * H * 3);
+  const d = new Vec3d();
+  const p: [number, number, number] = [0, 0, 0];
+  const z = new Float32Array((W + 1) * (H + 1));
+  const wet = new Uint8Array((W + 1) * (H + 1));
+  for (let j = 0; j <= H; j++)
+    for (let i = 0; i <= W; i++) {
+      frame.toSphere(box[0] + i * scale, box[3] - j * scale, p);
+      d.set(p[0], p[1], p[2]);
+      const h = ground.height(d) ?? 0;
+      z[j * (W + 1) + i] = h;
+      wet[j * (W + 1) + i] = (ground.waterLevel?.(d) ?? -Infinity) > h ? 1 : 0;
+    }
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const k = j * (W + 1) + i;
+      const gx = (z[k + 1]! - z[k]!) / scale;
+      const gy = (z[k]! - z[k + W + 1]!) / scale;
+      // Light from the northwest; ground over 46° darker and red.
+      const light = (0.55 + 0.6 * gx - 0.6 * gy) / Math.sqrt(1 + gx * gx + gy * gy) + 0.2;
+      const base = wet[k]
+        ? [60, 110, 170]
+        : Math.sqrt(gx * gx + gy * gy) > PATH_LIMITS.stand
+          ? [150, 80, 80]
+          : [150, 150, 140];
+      rgb.set(
+        base.map((v) => Math.min(255, Math.max(0, v * (0.4 + light)))),
+        (j * W + i) * 3,
+      );
+    }
+  const put = (x: number, y: number, c: readonly number[], size: number) => {
+    const px = Math.round((x - box[0]) / scale - size / 2);
+    const py = Math.round((box[3] - y) / scale - size / 2);
+    for (let dy = 0; dy < size; dy++)
+      for (let dx = 0; dx < size; dx++)
+        if (px + dx >= 0 && py + dy >= 0 && px + dx < W && py + dy < H)
+          rgb.set(c, ((py + dy) * W + px + dx) * 3);
+  };
+  for (let i = 1; i < places.length; i++) {
+    const [a, b] = [places[i - 1]!, places[i]!];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const grade = Math.abs(t.heights[i]! - t.heights[i - 1]!) / Math.max(1e-6, length);
+    const c = grade > 0.45 ? [255, 170, 0] : t.soft[i - 1] ? [60, 230, 90] : [255, 255, 255];
+    const n = Math.ceil((2 * length) / scale) + 1;
+    for (let q = 0; q <= n; q++)
+      put(a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n, c, 2);
+  }
+  for (const b of t.fails) put(...frame.toPlane(...b.at), [255, 0, 0], 5);
+  for (const e of [places[0]!, places[places.length - 1]!])
+    for (let q = 0; q < 60; q++)
+      put(
+        e[0] + 9 * scale * Math.cos(q / 9.5),
+        e[1] + 9 * scale * Math.sin(q / 9.5),
+        [255, 40, 220],
+        2,
+      );
+  writeFileSync(file, encodePng(W, H, rgb));
+}
