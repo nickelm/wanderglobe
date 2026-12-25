@@ -20,6 +20,9 @@ const PARTS = {
   ruin: 3.6,
 };
 
+/** How long (years) a breach stays closed with timber alone. */
+const TIMBER = 80;
+
 export function layDefenses(
   plan: GrownPlan,
   kit: KitManifest | null,
@@ -92,11 +95,15 @@ export function layDefenses(
       const b = onLine(p, arc, ((i + 1) * length) / n);
       const x = 0.5 * (a.x + b.x);
       const y = 0.5 * (a.y + b.y);
-      const mended = marks.some(
+      const mended = marks.find(
         (m) => m.kind === 'patched' && exact.hypot(m.x - x, m.y - y) < m.length / 2,
       );
+      const since = mended ? plan.grown.past.presentYear - mended.year : 0;
       if (timber) run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y);
-      else if (mended) run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y, 1.75);
+      // Closed with timber at first; built up again in stone later, and never as high.
+      else if (mended && since < TIMBER)
+        run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y, 1.75);
+      else if (mended) run('town-wall-bay', PARTS.bay, a.x, a.y, b.x, b.y, 0.9);
       else run('town-wall-bay', PARTS.bay, a.x, a.y, b.x, b.y);
     }
     // Broken ends beside a breach: the part's whole side is its +x.

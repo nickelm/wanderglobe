@@ -316,7 +316,7 @@ export interface WalkNet {
 }
 
 /** What a siege left of a stretch of the standing wall: a gap between broken ends, or one
- * closed with timber since. */
+ * closed since, with timber and later with stone. */
 export interface WallMark {
   kind: 'breached' | 'patched';
   x: number;

@@ -7,7 +7,7 @@
  *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street, `street`, `streetnight`, and `far` in place of the stage town),
- *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach` and `inn`,
+ *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
  *
  * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
@@ -87,12 +87,23 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
     const from = [q.x + far * (ux - 0.35 * uy), q.y + far * (uy + 0.35 * ux), up];
     return { sun: [42, 215], from, to: [q.x, q.y, high], fov: 60 } as Shot;
   };
+  // From the street before a house, along the row.
+  const along = (h: { x: number; y: number; angle: number; halfWidth: number }, back: number) => {
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    const f = h.halfWidth + 5;
+    const from = [h.x + s * f - back * c, h.y - c * f - back * s, 1.9];
+    return { sun: [42, 215], from, to: [h.x + 4 * c, h.y + 4 * s, 2.4], fov: 60 } as Shot;
+  };
+  const hurt = plan.grown.houses.find((h) => h.state === 'burnt');
+  const empty = plan.grown.houses.find((h) => h.state === 'abandoned');
   const inn = plan.grown.houses.find((h) => h.type === 'inn');
   const more: typeof TOWN = {};
   const gate = plan.wall?.gates.find((g) => g.road) ?? plan.wall?.gates[0];
   if (gate) more.gate = before(gate, 26, 1.7);
   const breach = plan.grown.wallMarks?.[0];
   if (breach) more.breach = before(breach, 26, 2.5);
+  if (hurt) more.burnt = along(hurt, 16);
+  if (empty) more.empty = along(empty, 14);
   if (inn) {
     const [c, s] = [Math.cos(inn.angle), Math.sin(inn.angle)];
     const f = inn.halfWidth + 15;
