@@ -5,9 +5,9 @@
  * P-054's table (section 3); what a player can learn about it are the rules its package built.
  * The individuals (which draug, whose farm) are generated.
  *
- * The ids are plain letters. The seven here are the first zone's: the varg and the jättevarg, whose
- * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the draug, the bjära and the
- * rövare, whose rules are `Foes` (`foes.ts`).
+ * The ids are plain letters. The eight here are the first zone's: the varg and the jättevarg, whose
+ * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the draug, the
+ * bjära and the rövare, whose rules are `Foes` (`foes.ts`).
  *
  * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
  * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
@@ -42,6 +42,7 @@ export const FOE_KIND_IDS = [
   'jattevarg',
   'barsark',
   'ulvhedin',
+  'galtbarsark',
   'draug',
   'bjara',
   'rovare',
@@ -168,6 +169,38 @@ export const FOE_KINDS: readonly FoeKind[] = [
         id: 'rage',
         text: 'Its blows come half again as often then, each a critical one.',
       },
+      { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
+    ],
+  },
+  {
+    // The bärsärk of the boar's shape (P-056, D-1071): it is met where a bärsärk is. Its name is
+    // provisional, made of words Niklas has accepted.
+    id: 'galtbarsark',
+    name: utrum('galtbärsärk', 'galtbärsärkar', 'galtbärsärken', 'galtbärsärkarna'),
+    being: 'people',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    mixed: true,
+    body: 'humanoid',
+    lands: ['roads', 'camps', 'border forts'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'hide',
+        text: 'A galtbärsärk wears a red-brown or a tan hide and has a mace in each hand.',
+      },
+      {
+        id: 'rouse',
+        text: 'It roars as soon as it sees you, and until it is done it shrugs off half of every blow.',
+      },
+      {
+        id: 'shape',
+        text: 'It rages as a boar of its own height, for half a minute, and not again for five.',
+      },
+      {
+        id: 'charge',
+        text: 'Once in each rage it charges, from 7 to 23 m off: nobody outruns it, and nothing slows it.',
+      },
+      { id: 'near', text: 'It does not charge at one who stands close, nor at one on a ledge.' },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],
   },

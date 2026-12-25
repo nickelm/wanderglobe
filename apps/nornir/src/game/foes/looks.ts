@@ -115,6 +115,23 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
       kilt: true,
     },
   },
+  // Told from the other two before any changes: a hide of a boar's red-brown or tan, which hardly a
+  // bärsärk has and no ulvhedin, and a mace in each hand and nothing else. No helmet is there with a
+  // boar on its crest, so it is bareheaded as they are.
+  galtbarsark: {
+    without: ['back', 'head'],
+    always: { cloak: 'hideCloak' },
+    pair: { type: 'mace', odd: ['mace'], chance: 0 },
+    // A boar's black-brown and gray are left to those who are played: their hides are the others'.
+    shape: {
+      id: 'boar',
+      furs: {
+        rust: { share: 0.7, hide: 'chestnut' },
+        pale: { share: 0.3, hide: 'tan' },
+      },
+      kilt: true,
+    },
+  },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
   // its row dresses it in the tunic, whose sleeves end at the elbow, never the robe. A sword is
@@ -270,6 +287,15 @@ const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
     { cloth: ['undyed', 'chalk', 'soot', 'slate'], leather: ['black', 'grey'], metal: 'iron' },
     { cloth: ['chalk', 'undyed', 'soot', 'slate'], leather: ['grey', 'black'], metal: 'iron' },
     { cloth: ['pine', 'undyed', 'soot', 'chalk'], leather: ['grey', 'black'], metal: 'iron' },
+  ],
+  // The forest floor's, whatever people it is of: moss, ochre and undyed wool under red-brown and
+  // tan leather, and none of the others' black and gray.
+  galtbarsark: [
+    { cloth: ['moss', 'undyed', 'soot', 'ochre'], leather: ['chestnut', 'tan'], metal: 'iron' },
+    { cloth: ['ochre', 'undyed', 'soot', 'moss'], leather: ['chestnut', 'tan'], metal: 'iron' },
+    { cloth: ['undyed', 'chalk', 'soot', 'moss'], leather: ['tan', 'chestnut'], metal: 'iron' },
+    { cloth: ['rust', 'undyed', 'soot', 'moss'], leather: ['tan', 'chestnut'], metal: 'iron' },
+    { cloth: ['chalk', 'undyed', 'soot', 'moss'], leather: ['chestnut', 'tan'], metal: 'iron' },
   ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [

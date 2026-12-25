@@ -25,6 +25,9 @@
  * | ulvhedin          | as the bärsärk of its people, with 1.05 times its health (245, 370, 195, 85 and 400) and   |
  * |                   | damage a second (6.7, 6.9, 5.4, 2.5 and 8.6); most with a sword and a dagger, a människa's |
  * |                   | 17 to 24 every 2.94 s                                                                      |
+ * | galtbärsärk       | as the bärsärk of its people, with 1.35 times its health (315, 475, 250, 110 and 515),    |
+ * |                   | 1.05 times its damage a second (6.7, 6.9, 5.4, 2.5 and 8.6) and two maces; it rages from   |
+ * |                   | the first and charges at 25 m/s (`COMBAT.charge`)                                          |
  * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.0 m  | 3.2 m/s |
  * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.2 m  | 7.5 m/s |
  *
@@ -153,6 +156,11 @@ export interface FoeNumbers {
   gone: number;
   /** What it carries; null for a body that carries nothing. */
   gear: FoeGear | null;
+  /**
+   * One that goes into a shape does so as soon as its fight begins, in place of its shout, and does
+   * not wait until it is hurt (`rage`): its shape's gift is for one who is still far off.
+   */
+  atOnce?: true;
 }
 
 /** What every two-legged foe shares unless its row says otherwise: a människa's body. */
@@ -200,6 +208,11 @@ export type FoeVariant =
   | 'ulvhedin.alv'
   | 'ulvhedin.vatte'
   | 'ulvhedin.troll'
+  | 'galtbarsark'
+  | 'galtbarsark.dvarg'
+  | 'galtbarsark.alv'
+  | 'galtbarsark.vatte'
+  | 'galtbarsark.troll'
   | 'draug'
   | 'bjara';
 
@@ -310,6 +323,26 @@ const ulvhedin = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
   blow: { perSecond: Math.round(10 * barsark.blow.perSecond * ULVHEDIN.blow) / 10 },
 });
 
+/**
+ * A galtbärsärk's health and damage a second against those of a bärsärk of its people, so that for
+ * one who stands and strikes it is about as hard (D-1071). It rages from the first blow to the last,
+ * and each hurts it half as much again; the bärsärk is calm until it is hurt and then strikes half
+ * again as hard. The charge weighs nothing in such a fight.
+ */
+const GALTBARSARK = { health: 1.35, blow: 1.05 };
+
+/**
+ * The galtbärsärkar (WP-2.170), by one rule from the bärsärkar: each is its people's bärsärk,
+ * wind-up, pace, reach and all, with `GALTBARSARK.health` times the health, to the nearest 5, and
+ * `GALTBARSARK.blow` times the damage a second, to a tenth, and is roused at once.
+ */
+const galtbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
+  ...barsark,
+  health: 5 * Math.round((barsark.health * GALTBARSARK.health) / 5),
+  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * GALTBARSARK.blow) / 10 },
+  atOnce: true,
+});
+
 export const FOES = {
   /** The rules' fixed step (s), the wolves'. */
   step: 1 / 60,
@@ -405,6 +438,11 @@ export const FOES = {
     'ulvhedin.alv': ulvhedin(BARSARKAR['barsark.alv']),
     'ulvhedin.vatte': ulvhedin(BARSARKAR['barsark.vatte']),
     'ulvhedin.troll': ulvhedin(BARSARKAR['barsark.troll']),
+    galtbarsark: galtbarsark(BARSARKAR.barsark),
+    'galtbarsark.dvarg': galtbarsark(BARSARKAR['barsark.dvarg']),
+    'galtbarsark.alv': galtbarsark(BARSARKAR['barsark.alv']),
+    'galtbarsark.vatte': galtbarsark(BARSARKAR['barsark.vatte']),
+    'galtbarsark.troll': galtbarsark(BARSARKAR['barsark.troll']),
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
       ...TWO_LEGGED,
@@ -446,7 +484,7 @@ export const FOES = {
    * not feel the half of them). `turn` s into the roar it goes into its shape, a bear's or a
    * wolf's, for as long as the rule of all shapes has it (`shape`: 30 s, at most once in 300) and
    * with that shape's gift (`SHAPE_GIFTS`), and rages in it (moving faster, hurt more easily, never
-   * fleeing, with every hit a critical one). Then it is a person again, and spent for `spent.for` s.
+   * fleeing, with every hit a critical one). The galtbärsärk roars as its fight begins (`atOnce`). Then it is a person again, and spent for `spent.for` s.
    */
   rage: {
     below: 0.6,

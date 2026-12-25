@@ -5,7 +5,8 @@
  * the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
  *
  * - **Groups.** A kind's button puts its group at its spot of the proving ground (`PROVING_DOZEN`;
- *   `PROVING_ROVARE` and `PROVING_BARSARK` for the peoples it leaves out, and `PROVING_ULVHEDIN`),
+ *   `PROVING_ROVARE` and `PROVING_BARSARK` for the peoples it leaves out, `PROVING_ULVHEDIN` and
+ *   `PROVING_GALTBARSARK`),
  *   in place of that kind's groups and of no other (`put`); `12` puts the whole dozen, × takes all
  *   away, and the page's reset (R) puts every group back at its home.
  *   `?foes=` names groups in the address (`foesOf`): `barsark,draug:2,rovare.troll,bjara`, a rövare
@@ -45,6 +46,7 @@ import {
   PROVING_BARSARK,
   PROVING_DOZEN,
   PROVING_FOE_SPOTS,
+  PROVING_GALTBARSARK,
   PROVING_ROVARE,
   PROVING_ULVHEDIN,
 } from '../../game/proving';
@@ -83,9 +85,13 @@ export interface FoeAsk {
 /** The proving ground's spot of a kind on a people's bodies. */
 export function spotOf(kind: FoeKindId, people?: string): ProvingFoeSpot | undefined {
   const usual = foeKind(kind).peoples?.[0];
-  return [...PROVING_DOZEN, ...PROVING_ROVARE, ...PROVING_BARSARK, ...PROVING_ULVHEDIN].find(
-    (s) => s.kind === kind && (s.people ?? usual) === (people ?? usual),
-  );
+  return [
+    ...PROVING_DOZEN,
+    ...PROVING_ROVARE,
+    ...PROVING_BARSARK,
+    ...PROVING_ULVHEDIN,
+    ...PROVING_GALTBARSARK,
+  ].find((s) => s.kind === kind && (s.people ?? usual) === (people ?? usual));
 }
 
 /** The mixed dozen as asks: each kind at its spot, in the dozen's numbers. */
