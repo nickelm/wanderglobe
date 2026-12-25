@@ -3514,6 +3514,17 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 - **Not verified.** Play by hand, a real GPU, a phone in the hand, Safari and Firefox. The page was run in Chromium on software graphics driven by a script, against a dummy that does not strike back at 360 × 640, 390 × 844, 844 × 390 and 1280 × 720, and against a rövare or a bärsärk, to the player's fall too, at 390 × 844 and 844 × 390, without an error. A notice lies over the panel's edge on a phone for its two seconds, as before, and over a hit's number that comes there meanwhile. The player has no shape by the rules yet, so a critical hit with a style's part was seen in the traces' stills and in tests and not as a number on the page.
 - **Questions:** which rule stays (D-1067).
 
+### WP-2.170 The boar shape
+
+Nornir, after WP-2.173 (P-056, D-1034, D-1035). The galthamn: a wild boar on two legs whose gift is a charge. It keeps the one rule of time, stands as large as its bearer and keeps the weapons in its hands. _Files:_ `apps/nornir/tools/characters/beasts/`, `src/game/character/shapes.ts`, `src/game/combat/`, `src/game/foes/`, `src/app/proving/`.
+
+**Done when:** the shape reads as a boar at 30 m by its outline and is not taken for the bear or the wolf beside it; the charge goes by its rule and is seen; the fights of the bear and the wolf are as they were; nobody downloads it who meets no boar; frames beside a människa, the bear and the wolf; tests; `npm run check` passes.
+
+**In work.** The beast is built; the charge and its bearer are not told of here yet.
+
+- **The boar** (`tools/characters/beasts/boar.ts`, `boarCoat.ts`): 15,350 triangles near, 5,625 at the middle distance, 1,360 far; four coats (black-brown, rust, gray, pale); 224 KB of meshes and 291 KB of textures. It has a body and a texture set of its own, since on the bear's body it had the bear's outline from the front and from behind (D-1072). A crest of bristles from the brow down the spine is its mark from afar, one ribbon at the far level so that it does not break into scraps. The files of the bear and the wolf keep their digests.
+- **To look at.** `/gallery.html?shape=boar`, `?shape=boar.rust`, `?shape=none,bear,wolf,boar`; `VIEWS=boar,shapes,shapes.far … tools/characters/figure.preview.ts` draws the stills.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

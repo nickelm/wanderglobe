@@ -7136,6 +7136,10 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 **Options:** 10 a second, and longer fights; 13, with which they last 7% longer than today and leave 2 points of health more on average; or 10 with less health to the foes, which would change today's rule too. **Recommended:** 13 for the first play, so that the two rules are compared in fights of one length. The damage a second over a long fight is then 22, 14% over today's.
 
+### D-1072 · 2026-12-25 · open · The boar has a body and a texture set of its own
+
+**Question** (WP-2.170). D-1039 has the boar try the bear's body first, since it is as heavy. Does it keep that body? **The code today:** no, it has a body and a texture set of its own, as the wolf has. On the bear's body, in the boar's own proportions, it had the bear's outline at 30 m from the front and from behind; the tusks, the ears and the crest told it from the bear, and the trunk and the legs did not. Its own body has a deep chest, high shoulders, narrow haunches, thin legs on cloven hooves and a thin tail. The common set has a free cell for its head, but its body's paint is the bear's: no dark legs, no stripe down the back and no strips for bristles and grizzled tufts. **What it costs.** 224 KB of meshes, of which the body is about 70 KB that the bear's would have saved whoever meets both, 291 KB of textures, and a texture layer of 11.2 MB on a desktop's GPU (2.8 on a touch screen's) from the first boar until the page closes. A player who meets no boar pays nothing. A fight with bear, wolf and boar at once holds three such layers, 33.6 MB on a desktop. **Recommended:** both stay.
+
 ### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
 
 **Question** (P-058 (1)). May footpaths and trails be laid nearest first, in place of D-582's eager build? **Recommendation.** Yes. One queue holds the links that remain; the place the player picks goes first, and the queue run to its end is the eager build. The finished record must equal the eager one byte for byte, held by a test that lays a seed in several orders. Supersedes D-582.
