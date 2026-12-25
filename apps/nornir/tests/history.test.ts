@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { HistoryRecord } from '../src/history';
 import {
+  causeText,
   checkRecord,
   Chronicle,
   decodeSnapshot,
+  plain,
   simulateHistory,
   snapshotDigest,
   statsOf,
@@ -66,6 +68,19 @@ describe('a history of seed 1983', () => {
       expect(record.events[t.cause].because.length).toBeGreaterThan(0);
       expect(c.isRooted(t.cause)).toBe(true);
     }
+  });
+
+  it('retells a cause in the names of its own year', () => {
+    let told = 0;
+    for (const e of record.events)
+      for (const c of e.because) {
+        if (!('event' in c) || record.events[c.event].name !== undefined) continue;
+        const { text: was, year } = record.events[c.event];
+        if (told++ % 40 > 0) continue;
+        const said = plain(record, causeText(record, c), e.year).toLowerCase();
+        expect(said).toContain(plain(record, was, year).toLowerCase());
+      }
+    expect(told).toBeGreaterThan(1000);
   });
 
   it('leaves every settlement of today but a few standing, and the old sites empty', () => {

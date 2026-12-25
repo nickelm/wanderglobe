@@ -65,8 +65,11 @@ export function nameOf(record: HistoryRecord, ref: string, year = record.endYear
   }
   if (name >= 0) return nameAt(record, name, year);
   if (kind === 'region') return placeOf(record, id, year);
-  if (kind === 'event')
-    return record.events[id] ? plain(record, record.events[id].text, year) : '?';
+  if (kind === 'event') {
+    // What was done is told in the names of its own year, however late it is remembered.
+    const e = record.events[id];
+    return e ? plain(record, e.text, e.year) : '?';
+  }
   if (kind === 'treaty') return `the ${record.treaties[id]?.kind ?? 'treaty'}`;
   if (kind === 'deed') return record.deeds[id]?.what ?? '?';
   return '?';
