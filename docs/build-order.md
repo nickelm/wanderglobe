@@ -3551,6 +3551,8 @@ Nornir, after WP-2.170 (P-056, P-066, D-1205, D-1206). Begun as the bärsärk's 
 - **A shield on a cloak** (`src/app/character/stow.ts`) lies on it. It leaned as far out as a long weapon and hung in the air behind the back; the huskarl is the first who always wears both.
 - **The page.** The huskarl's button, and one a people; `?foes=huskarl`, `.dvarg`, `.alv`, `.vatte`, `.troll`; `?shape=stag`. The words beside its health are _bellows_ and _as a stag_, and its health bar has the stag's health in it.
 - **To look at.** `/proving.html?foes=huskarl`, `?foes=huskarl.troll`; `/gallery.html?shape=stag`, `?shape=none,bear,wolf,boar,stag`. `SHOTS=stagfight,many … tools/characters/foes.preview.ts` films the change and draws eight huskarlar in a row; `STYLES=tine,tineStrike … tools/characters/traces.preview.ts` the mark.
+- **Tried in the page.** In Chromium on software graphics, a människa at 1280 × 720 and a troll at 390 × 844 fought from the first blow through the bellow and the change to the fall without an error. The bar went from 47 of 235 to 94 of 282 as it turned (a troll's from 110 of 420 to 194 of 504), and its hits were not critical. The stag's three files are fetched where a huskarl is placed and not before.
+- **Not verified.** A real GPU: the frame time of the change, and the memory of the stag's own texture layer. A phone. The change at 60 frames a second, as an eye sees it. The engine's GPU tests were not run on this branch, which changes nothing of the engine's.
 - **Known faults.** A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of the third blow. The antlers sink into the ground when it falls. A shield does nothing yet: the block is part B of P-066.
 
 ## Phase 2 polish — later
