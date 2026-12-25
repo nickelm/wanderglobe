@@ -193,8 +193,11 @@ describe('the ground of some tiles, cut from the world', () => {
         const [x, y] = [cx + ((i * 37.3) % 190) - 95, cy + ((i * 53.7) % 210) - 105];
         const d = new Vec3d(...frame.toSphere(x, y));
         const h = plane.height(x, y);
-        // Where water may stand the ground itself is asked.
+        const [cornerX, cornerY] = [Math.floor(x / 8) * 8, Math.floor(y / 8) * 8];
+        const most = plane.steepest(cornerX, cornerY, 8);
+        // Where water may stand the ground itself is asked, for the whole square about it too.
         if (Number.isNaN(h)) {
+          expect(most).toBe(Infinity);
           if (sent.waterLevel!(d) !== null) wet++;
           continue;
         }
@@ -205,8 +208,6 @@ describe('the ground of some tiles, cut from the world', () => {
         const slope = plane.slope(x, y, 0.5);
         expect(Math.abs(slope - walk.slope)).toBeLessThan(5e-3);
         // No facet by the place is steeper than the square's steepest.
-        const [cornerX, cornerY] = [Math.floor(x / 8) * 8, Math.floor(y / 8) * 8];
-        const most = plane.steepest(cornerX, cornerY, 8);
         expect(slope).toBeLessThanOrEqual(most * Math.SQRT2 + 1e-9);
       }
     expect(dry).toBeGreaterThan(900);
