@@ -185,6 +185,8 @@ Amended 2026-12-23 (P-052, D-962). **World track:** WP-2.153, WP-2.123, WP-2.124
 
 Amended 2026-12-25 (P-058, D-1118 to D-1124). WP-2.124 is split: WP-2.124a, the trails, which edit no ground, and WP-2.124b, the small ledges where a mountain cannot be climbed without them. **World track:** WP-2.124a, WP-2.174a, WP-2.174b, WP-2.124b, WP-2.168, WP-2.154, then the epic terrain and on as above.
 
+Amended again 2026-12-25 (D-1056). WP-2.155, mesa country, moves up to follow the trails. **World track:** WP-2.124a, WP-2.155, WP-2.174a, WP-2.174b, WP-2.124b, WP-2.168, WP-2.154, WP-2.156, WP-2.72 and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -2985,7 +2987,7 @@ World track, after WP-2.124 (D-957). Within a few meters of the eye a wide, soft
 
 ### WP-2.155 Big forms: the frame, and mesa country
 
-World track, after WP-2.154 (P-052, D-960 to D-965). The rule is D-960's: the rock decides where a form stands, drama decides how large, under P-052's five conditions (a cause in sight, company, no twins, a foot, room). The boldness reading joins `tools/interest.preview.ts`. A record per form in the world graph (kind, place, outline, height, rock, country), its coarse shape in the tile kernel and its sharp one in the detail kernel with the CPU twin, placement by country. Kinds: mesa, butte, fin. The package starts with three frames of one country on one seed and stops there for Niklas's eye before the other seeds.
+World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960's: the rock decides where a form stands, drama decides how large, under P-052's five conditions (a cause in sight, company, no twins, a foot, room). The boldness reading joins `tools/interest.preview.ts`. A record per form in the world graph (kind, place, outline, height, rock, country), its coarse shape in the tile kernel and its sharp one in the detail kernel with the CPU twin, placement by country. Kinds: mesa, butte, fin. The package starts with three frames of one country on one seed and stops there for Niklas's eye before the other seeds.
 
 **Done when:** in mesa country a wall stands within 1 km of at least 25% of the road samples and the skyline reaches 10° on at least 30%; roads and villages keep clear of every wall; about one mesa in three has a way up that a body can walk; the detail kernel's cost per tile rises by at most a tenth; frames from standing height, 300 m and 3 km on three seeds; Niklas signs off the look. `GENERATOR_VERSION` rises, and the contract's height and graph digests come to Niklas with before and after (D-964).
 
@@ -3126,7 +3128,7 @@ Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every na
 
 ### WP-2.174 Footpaths laid after the start
 
-World track, after WP-2.124a (P-058, D-1118 to D-1124). Two parts.
+World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 
 - **WP-2.174a, the ground for it** (P-058's stages 1, 2 and 4). The timing report gets rows for roads apart from paths and for each part of the scenes. The rivers a tile holds are looked up once and not once a link, and a link whose tiles are cached does not wait for the GPU. Finished links go into a store of their own as they are laid, so an opening that ends among the roads resumes. Roads are numbered before paths, which changes the small variation of the banks once (D-1122).
 - **WP-2.174b, the paths late** (stage 5). The world opens with its roads; the queue lays the footpaths and game trails while the map is open, the nine level-5 tiles round the picked place first, and goes on behind the walk (D-1121). The map draws a straight dash until a path is laid (D-1120). The world view takes the finished record over when the player leaves the map or jumps, by the takeover WP-2.124a builds.
