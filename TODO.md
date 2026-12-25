@@ -331,6 +331,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - P-066, D-1200 to D-1219: `claude/dazzling-bohr-upjos0`, the classes designed as one set (after P-003), 2026-12-25.
 - D-1057 to D-1064: `claude/vigilant-bohr-26kl2c`, spares for the paths up the slopes (WP-2.124), 2026-12-24.
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
+- P-067, D-1220 to D-1231, WP-2.191 to WP-2.194: `claude/vigilant-bohr-26kl2c`, the dense footpaths near the player, 2026-12-25.
 
 ## Known Gaps
 
