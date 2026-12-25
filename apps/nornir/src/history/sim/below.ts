@@ -174,6 +174,7 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
   const ruled = sim.lastOwnerEvent[at];
   const before = sim.tenancies.filter((t) => t.regions.some((x) => x.region === at));
   const turn = (ways: readonly string[]): string => ways[(at + before.length) % ways.length];
+  const sieged = hall && (sim.halls.get(seat)?.rec.sieges.length ?? 0) > 0;
   const ended = before.findLast((t) => t.realm === live.id && t.end > Math.max(ruled, came.event));
   const old = sim.year - sim.events[Math.max(ruled, came.event)].year > 125;
   const because: Cause[] = ended
@@ -201,7 +202,13 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
         ...because,
         {
           fact: hall
-            ? 'an army could sit in the valley as long as it liked and not come in at the gate'
+            ? turn([
+                'an army could sit in the valley as long as it liked and not come in at the gate',
+                'nobody else in that country could make a scythe that lasted three summers',
+                'the halls wanted grain, and the valley wanted iron',
+                'the court had asked what a siege would cost, and then what a treaty would',
+                'too many had been buried before that gate, and nobody wanted to bury more',
+              ].slice(0, sieged ? 5 : 4))
             : turn([
                 'nobody could count them, and so nobody could tax them',
                 'a field over an angry neighbor sinks in the middle',
@@ -544,9 +551,10 @@ export function fieldsLost(
   const hall = sim.seatOf(i, (x) => x.site.dwelling === 'hall');
   if (hall < 0) return;
   const { people, rec } = sim.settlements[hall];
-  // A hall that was plundered this very year has no gate to shut.
+  // A hall that was itself taken or plundered this very year has no gate to shut.
   const lately = rec.events.map((x) => sim.events[x]).filter((x) => x.year === sim.year);
   if (lately.some((x) => x.kind === 'settlement-sacked')) return;
+  if (sim.events[event].kind === 'siege' && sim.events[event].settlement === hall) return;
   if (people < T.people || rec.levels < T.levels || !kin(sim, from.id, rec.culture)) return;
   if (!sim.isNews(`hall holds/${hall}`, 5)) return;
   if (kin(sim, to.id, rec.culture) || !sim.rng('below').chance(T.chance)) return;

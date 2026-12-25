@@ -806,8 +806,12 @@ function march(sim: Sim, w: LiveWar): void {
   const supply = (x: LiveRealm): number => 1 - 0.4 * clamp01((x.far[from] ?? 300) / 500);
   const sa = levy(us, ours, lead) * (0.65 + 0.7 * sim.persons[ca].martial) * supply(lead);
   const seat = sim.seatOf(at);
-  const town = seat >= 0 && sim.settlements[seat].people >= 1200;
-  const hall = seat >= 0 && besieged(sim, seat);
+  // What lies beneath these fields and is another's, or our own, is no matter of this foe's.
+  const beneath =
+    seat >= 0 && sim.settlements[seat].site.dwelling !== 'above' ? sim.below[at] : null;
+  const theirsToo = !beneath || beneath.owner === foe.id;
+  const town = theirsToo && seat >= 0 && sim.settlements[seat].people >= 1200;
+  const hall = theirsToo && seat >= 0 && besieged(sim, seat);
   // Most armies leave a gate alone and take the fields.
   // One army at a time lies before a gate.
   const siege = (town || hall) && r.chance(hall ? 0.4 : 0.65) && !(hall && camped(sim, seat));
@@ -1145,10 +1149,12 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
       { event: h.event, how: `${A} had lain before the gate for ${time}` },
       end === 'hunger'
         ? {
+            // One to go with each of the sentences above, in their order.
             fact: turn([
               `the stores behind the gate had been filled for ${counted(Math.max(1, Math.floor(h.grain)), 'year')}`,
               'a mountain does not feed all who live in it',
               'the mill inside had stood still since the winter',
+              'nothing had come up the road since the first day',
             ]),
           }
         : end === 'second mouth'
@@ -1156,8 +1162,12 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
             ? { event: known.end, how: 'an army had come in by it before, and everybody knew where it was' }
             : { fact: turn(['nobody had watched it, for nobody inside thought that it was known', 'those who had dug it were long dead, and had told nobody']) }
           : end === 'gate'
-            ? { fact: turn([`${A} could send new people every spring, and ${B} could not`, 'whoever has the valley has its timber, and a ram is timber', 'oak burns, however thick it is']) }
-            : { fact: turn(['there were stores behind the gate, and none before it', 'nobody can stand in a ditch for ever', 'the land round the gate had been eaten bare by the first summer']) },
+            ? { fact: turn(['oak burns, however thick it is', 'whoever has the valley has its timber, and a ram is timber', 'there are miners who dig for whoever pays', `${A} could send new people every spring, and ${B} could not`]) }
+            : {
+                fact: slain
+                  ? 'the ground before that gate can be seen from every window over it'
+                  : turn(['nobody can stand in a ditch for ever', 'the whole camp drank from one brook', 'those who stood in the ditches had fields of their own at home', 'there were stores behind the gate, and none before it', 'winter comes early where the camp stood']),
+              },
     ],
     effects: [
       ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),

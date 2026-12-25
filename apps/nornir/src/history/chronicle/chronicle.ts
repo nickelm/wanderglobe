@@ -75,6 +75,9 @@ export class Chronicle {
         for (const x of f.holders)
           for (const l of record.events[x.event].led)
             if (record.events[l].kind === 'hall-wastes') note(`settlement/${h.settlement}`, l);
+    // A siege may end with a war, far from the gate.
+    for (const h of record.halls)
+      for (const x of h.sieges) if (x.end >= 0) note(`settlement/${h.settlement}`, x.end);
     // What a work led to is part of its story, whoever did it.
     for (const w of record.works)
       for (const e of [w.begunEvent, w.finishedEvent, w.endedEvent])

@@ -1035,7 +1035,10 @@ export function newCapital(sim: Sim, live: LiveRealm): boolean {
   moveCapital(sim, live, best, [
     {
       event: sim.settlements[from].rec.states[sim.settlements[from].rec.states.length - 1].event,
-      how: `{settlement/${from}} was lost`,
+      how:
+        sim.settlements[from].state === 'ruined'
+          ? `nobody lived in {settlement/${from}} any more`
+          : `{settlement/${from}} was lost`,
     },
   ]);
   return true;

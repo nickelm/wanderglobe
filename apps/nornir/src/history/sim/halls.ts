@@ -673,6 +673,9 @@ function refuge(sim: Sim, from: number, folk: number, out: number, event: number
     if (sim.minority[j] >= 0) sim.minorityShare[j] = sim.kindIn(j) === 'dvärgar' ? (people[j] - mine - n) / people[j] : (mine + n) / people[j]; // prettier-ignore
     const seat = sim.seatOf(j, (s) => s.site.dwelling === 'hall');
     effects.push({ what: 'gained', ref: `settlement/${seat}`, amount: Math.round(n), text: 'people who had fled' }); // prettier-ignore
+    if (j !== to[0][1] || n < 20) continue;
+    const e = sim.events[event];
+    e.text += `${e.text.endsWith('people died') ? ', and many of the rest' : '; many of them'} went to {settlement/${seat}}`;
   }
 }
 
