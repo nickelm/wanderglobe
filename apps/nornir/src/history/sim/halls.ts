@@ -383,6 +383,9 @@ export function digsOn(sim: Sim, s: LiveSettlement): boolean {
   if (s.state === 'declining' || s.people < 0.7 * s.best.people) return false;
   const h = sim.halls.get(s.rec.id);
   if (!h) return true;
+  // Those who came back to a fallen hall have the old floors to fill first.
+  const f = last(h);
+  if (f && sim.year - f.again < 60) return false;
   return !h.trouble && !floorsOf(h.rec, s.rec.levels).some((f) => f === 'drowned' || f === 'collapsed'); // prettier-ignore
 }
 /** Whether some of its floors lie dark: whoever digs below them lights them first. */

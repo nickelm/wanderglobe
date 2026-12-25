@@ -809,7 +809,7 @@ function march(sim: Sim, w: LiveWar): void {
   // What lies beneath these fields and is another's, or our own, is no matter of this foe's.
   const beneath =
     seat >= 0 && sim.settlements[seat].site.dwelling !== 'above' ? sim.below[at] : null;
-  const theirsToo = !beneath || beneath.owner === foe.id;
+  const theirsToo = !beneath || beneath.owner === foe.id || beneath.over !== foe.id;
   const town = theirsToo && seat >= 0 && sim.settlements[seat].people >= 1200;
   const hall = theirsToo && seat >= 0 && besieged(sim, seat);
   // Most armies leave a gate alone and take the fields.
@@ -939,7 +939,8 @@ function stillShut(
     for (const region of lead.regions) {
       const s = sim.below[region];
       const foe = s && theirs.find((x) => x.id === s.owner);
-      if (!foe) continue;
+      // Until its people have been counted under the new lord, a hall that did not hold out is still written as the old one's.
+      if (!foe || s.over !== lead.id) continue;
       const seat = sim.seatOf(region, (x) => x.site.dwelling === 'hall');
       if (seat >= 0 && besieged(sim, seat) && !camped(sim, seat))
         return { lead, foe, seat, region };

@@ -1326,7 +1326,9 @@ function deepen(sim: Sim, s: LiveSettlement, levels: number): void {
       : salt[region] > 0.3
         ? [`The people of ${at} cut a ${ordinal(levels)} level, down to white salt`, 'every hall in the mountain and many outside it asked for salt']
         : [`The people of ${at} cut a ${ordinal(levels)} level under the oldest halls`, sim.rng('deeper').pick([
-            `${thousands(Math.round(s.people / 100) * 100)} souls lived there by then`,
+            s.people >= 800
+              ? `${thousands(Math.round(s.people / 100) * 100)} souls lived there by then`
+              : 'the young had no halls of their own, and wanted some',
             'there was no room left for another forge on the levels above',
             'the storerooms were full, and the children slept in the galleries',
             'the rock was sound there and dry, and the masons wanted work',
