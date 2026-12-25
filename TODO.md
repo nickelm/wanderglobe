@@ -216,11 +216,11 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **D-1066** nobody steps out of a blow (Niklas, 2026-12-25): what was in reach as a swing began is struck wherever it goes, and a foe with a weapon reaches as far as the player, 3.5 m; evade, parry and block by chance come with the attributes in phase 5.
 - [ ] **D-1066, what is left:** one who runs so as to stay behind a troll, which is slow to turn, takes one blow in ten. Recommended: decide after the first play.
 - [ ] **D-1067** which rule of the styles stays, at once or with the swing, and whether a held style is kept when its target is lost or changed: play both on the proving ground. Recommended: the swing, with the style kept.
-- [ ] **D-1148** whether the tank fights with two weapons, as Niklas's list has it and the original does not (P-003). Recommended: no, they are the light tank's.
-- [ ] **D-1149** the class at level 5 with its trainer, and the bärsärk's hamn in the same visit. Recommended: yes.
-- [ ] **D-1150** a respec of everything, for nothing, once in seven days at a trainer. Recommended: yes.
-- [ ] **D-1151** the classes' names: huskarl, bärsärk, galdrare, sejdare, gode, bågskytt, lönnmördare. Recommended: these.
-- [ ] **D-1152** charisma and empathy have no class among the seven. Recommended: a skald and a priest of nature later.
+- [x] **D-1148** whether the tank fights with two weapons, as Niklas's list has it and the original does not (P-003). Decided 2026-12-25: no, they are the light tank's and the assassin's.
+- [x] **D-1149** the class at level 5 with its trainer, and the bärsärk's hamn in the same visit. Decided 2026-12-25: yes.
+- [x] **D-1150** a respec of everything, for nothing, once in seven days at a trainer. Decided 2026-12-25: yes.
+- [x] **D-1151** the classes' names: huskarl, bärsärk, galdrare, sejdare, gode, bågskytt, lönnmördare. Decided 2026-12-25: these.
+- [x] **D-1152** charisma and empathy have no class among the seven. Decided 2026-12-25: a skald and a priest of nature later.
 - [x] **D-1068** a style's vigor grows with the swing: decided 2026-12-25 on Niklas's word that a slow and a fast weapon do the same damage at different speeds; that the cost goes in proportion is our reading of it. With the swing _Strike_ costs 10 points for each second of it after haste, 35 for a människa's sword; at once it stays at 35. To look up still: whether a source has the original's own cost.
 - [x] **D-1069** how much _Strike_ adds with the swing: 13 points for each second of it (Niklas, 2026-12-25), so that fights last about as long as at once.
 - [ ] **D-1071** the galtbärsärk bears the boar: a bärsärk that roars and charges as its fight begins, with two maces; its name is provisional. Two of them at once are much harder than two bärsärkar. Recommended: as built.

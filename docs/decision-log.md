@@ -7242,24 +7242,34 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 
 ### D-1147 · 2026-12-25 · holds · Seven classes from four bases
 
-**Decision** (Niklas, 2026-12-25): "Melee classes are the tank (s/s or dw or 2h/polearm), light tank. Caster with and without pet. Cleric/priest. Archer or assassin. DAoC has a good setup." Seven classes, then, each a place that a culture may fill in its own way: tank and light tank (the bärsärk is its first class, D-1031), mage and summoner, priest, archer and assassin. Read as four base classes: melee, caster, priest, rogue. This widens D-053's trinity, which stays the first to be built. The sources, the kits and the order are in P-003; the classes belong to phase 5, and the design document's Section 12 changes when P-003 is accepted. What the word leaves open is D-1148 to D-1152.
+**Decision** (Niklas, 2026-12-25): "Melee classes are the tank (s/s or dw or 2h/polearm), light tank. Caster with and without pet. Cleric/priest. Archer or assassin. DAoC has a good setup." Seven classes, then, each a place that a culture may fill in its own way: tank and light tank (the bärsärk is its first class, D-1031), mage and summoner, priest, archer and assassin. Read as four base classes: melee, caster, priest, rogue. This widens D-053's trinity, which stays the first to be built. The sources, the kits and the order are in P-003; the classes belong to phase 5, and the design document's Section 12 says so since P-003 was accepted the same day. What the word left open is D-1148 to D-1152.
 
-### D-1148 · 2026-12-25 · open · Whether the tank fights with two weapons
+### D-1148 · 2026-12-25 · holds · Whether the tank fights with two weapons
 
 **Question** (P-003, Open 1). Niklas's list gives the tank a shield, two weapons, or a two-handed weapon or polearm. In Dark Age of Camelot no heavy tank of any realm has a line for two weapons ([style library](https://www.darkageofcamelot.com/style-library/)); it is the light tank's answer to a shield. **The code today:** no class; anybody may hold two weapons (D-1028). **Recommendation:** as the original: two weapons for the light tank and the assassin, and the tank changes between a shield and a two-handed weapon or polearm.
 
-### D-1149 · 2026-12-25 · open · The class at level 5, and the hamn with it
+**Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
+
+### D-1149 · 2026-12-25 · holds · The class at level 5, and the hamn with it
 
 **Question** (P-003, Open 2; D-1031 and D-1035 left it open). When does a base class become a class, and a bärsärk choose its hamn? The original's first years had it at level 5; since 2008 the class is chosen at creation. **Recommendation:** at level 5, at a trainer, the hamn in the same visit.
 
-### D-1150 · 2026-12-25 · open · What a respec costs
+**Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended, which closes what D-1031 and D-1035 left open about the level.
+
+### D-1150 · 2026-12-25 · holds · What a respec costs
 
 **Question** (P-003, Open 3; D-1035). The original's first rule was one line at levels 20 and 40 and everything by a rare find; today it is everything, for nothing, once a week. **Recommendation:** today's rule, at a trainer in a town.
 
-### D-1151 · 2026-12-25 · open · The classes' names
+**Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended, which closes what D-1031 and D-1035 left open about the cost.
+
+### D-1151 · 2026-12-25 · holds · The classes' names
 
 **Question** (P-003, Open 4). **Recommendation:** huskarl (tank), bärsärk (light tank), galdrare (mage), sejdare (summoner), gode or gydja (priest), bågskytt (archer), lönnmördare (assassin); the bases kämpe, trollkunnig, läkekunnig and smygare.
 
-### D-1152 · 2026-12-25 · open · Charisma and empathy without a class
+**Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
+
+### D-1152 · 2026-12-25 · holds · Charisma and empathy without a class
 
 **Question** (P-003, Open 5). None of the seven lives by charisma or empathy, two of the eight attributes (D-1037); in the original they are the skald's and the druid's. **Recommendation:** keep them, and add a skald and a priest of nature later as the first hybrids.
+
+**Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.

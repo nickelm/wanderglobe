@@ -1,6 +1,6 @@
 # P-003: Classes and abilities
 
-Status: prioritized (the class list decided 2026-12-25, D-1147; D-1148 to D-1152 open)
+Status: prioritized (accepted 2026-12-25, D-1147 to D-1152; its packages come with phase 5)
 Date: 2026-11-26, rewritten 2026-12-25
 Origin: docs/design.md, Sections 12 and 17
 Phase: 5
@@ -93,7 +93,9 @@ A line is a skill that training points raise, with styles or spells at set ranks
 
 D-053's trinity first, since a group needs it and the population prototype counts it: tank, priest, mage. The bärsärk goes beside the tank, for most of it exists by then. Then the summoner, on the foes' code; the archer, whose bow and clips are there, together with hiding; and the assassin last, since it is made of hiding.
 
-## Open
+## Five questions, settled
+
+Niklas agreed with every recommendation below on 2026-12-25.
 
 1. **Two weapons for the tank** (D-1148). Niklas's list gives the tank sword and shield, two weapons, or a two-handed weapon. The original keeps two weapons for the light tank. (a) As the original. (b) The tank may train them too, as far as two thirds of its level. (c) In full. **Recommended: (a)**, since two weapons are what the light tank is for; with (c) the tank would have its damage under the heavier armor.
 2. **When the class is chosen, and the hamn** (D-1149). (a) At creation, as the original today. (b) A base class first and the class at level 5, as the original at first. **Recommended: (b)**, which the design's Section 12 already says; four choices at the start are easier than seven, and level 5 becomes an event with a trainer. The hamn is chosen in the same visit, for the original's berserker has its rage from level 5.
@@ -107,7 +109,7 @@ D-053's trinity first, since a group needs it and the population prototype count
 
 2026-12-24, Niklas: the attributes and the rules follow Dark Age of Camelot. Decision log D-1037; the rules and what is open are in P-057. The bärsärk is a class of the player's, out of the melee base class (D-1031), and its hamn a path that may be changed (D-1035).
 
-2026-12-25, Niklas: tank, light tank, caster with and without a pet, priest, archer, assassin, after the original's setup. Decision log D-1147.
+2026-12-25, Niklas: tank, light tank, caster with and without a pet, priest, archer, assassin, after the original's setup. Decision log D-1147. The same day, to the five questions: "Agree with your recommendations for the classes" (D-1148 to D-1152).
 
 [ng]: https://camelot.allakhazam.com/Newbie_Guide.html
 [ng2]: https://varnarok.games/dark-age-of-camelot/guides/the-road-to-level-50-a-beginners-survival-guide-to-dark-age-of-camelot
