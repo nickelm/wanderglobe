@@ -44,8 +44,10 @@ export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
 /**
  * What each shape is good at, by its id (`../character/shapes.ts`): the bear's weapon strikes half
  * again as hard, and the wolf has a third of haste, which is half again as often (D-1034, D-1040).
- * So the two are worth the same over a rage with every weapon whose calm swing is 2.25 s or more;
- * with a faster one the wolf would go under the floor of 1.5 s, and is held up.
+ * So their plain blows are worth the same over a rage with every weapon whose calm swing is 2.25 s
+ * or more; with a faster one the wolf would go under the floor of 1.5 s, and is held up. Styles
+ * that go with the swing keep them equal: what one adds and what it costs both go by the swing after
+ * haste, so the wolf's come oftener, lighter and cheaper (D-1068).
  */
 export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
   bear: { might: 1.5 },

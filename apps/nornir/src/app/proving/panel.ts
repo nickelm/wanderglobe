@@ -7,6 +7,7 @@
  * cost.
  */
 import type { CharacterController } from '../../game/character/controller';
+import { panelButton } from './rows';
 
 export interface FrameStats {
   fps: number;
@@ -38,13 +39,10 @@ export class ProvingPanel {
     const title = document.createElement('div');
     title.className = 'pg-title';
     title.textContent = 'Proving ground';
-    const toggle = document.createElement('button');
-    this.toggle = toggle;
-    toggle.type = 'button';
-    toggle.textContent = '–';
-    toggle.title = 'Show or hide the readout';
-    toggle.addEventListener('click', () => (this.open = Boolean(this.body.hidden)));
-    title.appendChild(toggle);
+    this.toggle = panelButton('–', 'Show or hide the readout', () => {
+      this.open = Boolean(this.body.hidden);
+    });
+    title.appendChild(this.toggle);
     this.body = document.createElement('pre');
     const note = document.createElement('div');
     this.note = note;

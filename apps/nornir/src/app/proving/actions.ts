@@ -5,6 +5,7 @@
  */
 import type { Act, DriveEvent } from '../../game/animation';
 import type { PlayerFigure } from '../character/player';
+import { panelButton, rowLabel } from './rows';
 
 const WORLD: readonly (readonly [Act, string])[] = [
   ['gather', 'Gather'],
@@ -20,27 +21,15 @@ export function actionRows(player: PlayerFigure, refused: (text: string) => void
     const f = player.figure;
     if (f && !(f.animator.state.base === 'dead')) f.drive.events.push(e);
   };
-  const row = (label: string) => {
+  const row = (label: string, what: string) => {
     const el = document.createElement('div');
     el.className = 'pg-wolves';
-    const name = document.createElement('span');
-    name.textContent = label;
-    el.append(name);
+    el.append(rowLabel(el, label, what));
     return el;
   };
-  const button = (to: HTMLElement, text: string, title: string, act: (b: HTMLElement) => void) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.title = title;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      act(b);
-    });
-    to.append(b);
-  };
-  const fight = row('Fight');
+  const button = (to: HTMLElement, text: string, title: string, act: (b: HTMLElement) => void) =>
+    to.append(panelButton(text, title, act));
+  const fight = row('Fight', 'what the fight has no rule for yet');
   /** A state that goes on until the button is pressed again. */
   const hold = (text: string, title: string, on: () => void, off: () => void) => {
     let held = false;
@@ -71,7 +60,7 @@ export function actionRows(player: PlayerFigure, refused: (text: string) => void
   button(fight, 'Draw', 'Draws the weapon or puts it away (Z)', () => {
     if (!player.toggleWeapon()) refused('Not now');
   });
-  const world = row('Do');
+  const world = row('Do', 'the things done in the world');
   for (const [act, text] of WORLD)
     button(world, text, `${text}, then on until you move`, () => {
       if (player.acting === act) player.stopAct();

@@ -22,6 +22,8 @@ import { changed } from '../character/wardrobe';
 
 /** Item types in the main hand, or in the other one beside a sword, or in each hand. */
 export const ARMORY = [
+  'dagger',
+  'mace',
   'greatsword',
   'greataxe',
   'maul',

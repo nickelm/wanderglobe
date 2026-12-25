@@ -5,7 +5,7 @@
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
 import { COMBAT } from './numbers';
-import type { AbilityId, AttackId } from './numbers';
+import type { AbilityId, AttackId, StyleId } from './numbers';
 
 /** Why an action did not happen. */
 export type RefusalReason =
@@ -30,6 +30,21 @@ export type CombatAction = AbilityId | 'tab' | 'select';
  */
 export type MissReason = 'targetDead' | 'interrupted';
 
+/** How the style a fighter holds for its next swing changed (WP-2.173). */
+export type HeldHow =
+  /** Chosen, in place of another or of none. */
+  | 'chosen'
+  /** Chosen again, and so let go. */
+  | 'letGo'
+  /** It has gone with the swing whose wind-up is told next. */
+  | 'struck'
+  /** The vigor did not reach as the swing began, and a plain blow went; the refusal is told too. */
+  | 'vigor'
+  | 'death'
+  | 'revive'
+  /** The rule changed (`Combat.setStyles`). */
+  | 'mode';
+
 /** How a fighter's target changed. */
 export type TargetHow =
   | 'tab'
@@ -45,7 +60,17 @@ export type TargetHow =
 
 export type CombatEvent =
   | { type: 'target'; time: number; id: string; target: string | null; how: TargetHow }
+  /** An ability went off at once. A style that goes with the swing has none: its wind-up tells of it. */
   | { type: 'use'; time: number; id: string; ability: AbilityId; vigor: number }
+  /** What is held for the next swing now, null for nothing, and what was before. */
+  | {
+      type: 'held';
+      time: number;
+      id: string;
+      style: StyleId | null;
+      was: StyleId | null;
+      how: HeldHow;
+    }
   | {
       type: 'windup';
       time: number;
@@ -66,6 +91,11 @@ export type CombatEvent =
       health: number;
       /** There, and true, on a critical hit (`Fighter.critical`); `amount` has it in already. */
       critical?: true;
+      /**
+       * There on a blow that a style went with, `ability` (WP-2.173): the points of `amount` that are
+       * the style's, 0 for one that adds none. The rest is the plain blow.
+       */
+      style?: number;
     }
   | {
       type: 'miss';
@@ -82,6 +112,8 @@ export type CombatEvent =
       target: string;
       factor: number;
       duration: number;
+      /** There where the same blow has told of a `hit` just before: a style with the swing (WP-2.173). */
+      hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
   /** A landing hurt it (D-701); `health` is what is left. */
@@ -105,6 +137,8 @@ export interface Refusal {
   reason: RefusalReason;
   /** Seconds left (cooldowns), points needed (vigor), meters away (range). */
   value?: number;
+  /** The vigor is wanted for the next swing and not for now. */
+  bySwing?: true;
 }
 
 /** The words the interface shows for a refusal. */
@@ -118,6 +152,7 @@ export function refusalText(r: Refusal, action: CombatAction): string {
     case 'cooldown':
       return `${actionName(action)} is not ready (${Math.ceil(v)} s)`;
     case 'vigor':
+      if (r.bySwing) return 'Not enough vigor by the next swing';
       return `Not enough vigor (needs ${Math.ceil(v)})`;
     case 'noTarget':
       return 'No target';
