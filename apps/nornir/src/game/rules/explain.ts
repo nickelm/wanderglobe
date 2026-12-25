@@ -31,6 +31,8 @@ export interface SwingAccount {
   floor: boolean;
   /** The time from one swing to the next. */
   every: number;
+  /** What a gift multiplies the blow by (a bear's 1.5); 1 for none. `blow` has it in it. */
+  might: number;
   /** The attribute points that the blow goes by; null without a weapon. */
   attribute: number | null;
   /** A plain hit's least and most, in whole points as it lands. */
@@ -62,6 +64,7 @@ export function explainSwing(swing: SwingSpec, on: Readonly<SwingMood> = CALM): 
     haste: { share: on.haste, adds: -interval * on.haste },
     floor: interval * (1 - on.haste) < RULES.swing.least,
     every,
+    might: on.might,
     attribute: made ? attributeFor(made.weapons, made.attributes) : null,
     blow: [Math.round(lo), Math.round(hi)],
     critical: on.critical
