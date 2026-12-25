@@ -14,7 +14,8 @@ import { PEOPLES, peopleById } from '../src/game/character/peoples';
 import type { People } from '../src/game/character/peoples';
 import { shapeBody, shapeById, SHAPES } from '../src/game/character/shapes';
 import { SHAPE_GIFTS } from '../src/game/combat';
-import { FOES, foeVariant } from '../src/game/foes';
+import { FOES, foeSwing, foeVariant } from '../src/game/foes';
+import { hasted } from '../src/game/rules';
 import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
@@ -170,8 +171,10 @@ describe('a beast on two legs', () => {
   ])(
     'keeps them out of itself and of each other as a wolf that strikes at its rage’s pace: %s, %f m',
     async (people, tall) => {
-      const { interval, windup } = FOES.variants[foeVariant('ulvhedin', people, 'human')].swing;
-      const every = interval / (FOES.rage.haste * SHAPE_GIFTS.wolf.swift!);
+      // The quickest there is: a sword and a dagger, in the shape's haste (WP-2.172).
+      const n = FOES.variants[foeVariant('ulvhedin', people, 'human')];
+      const { interval, windup } = foeSwing(n, peopleById(people)!, ['sword', 'dagger']);
+      const every = hasted(interval, SHAPE_GIFTS.wolf.swift!);
       const who = shapedBody('wolf', people, tall);
       const fur = Math.max(1, tall / shapeById('wolf')!.made);
       for (const weapon of ['swords', 'daggered'] as const) {

@@ -390,6 +390,18 @@ const offHandTypes = (c: OffHandClass): ItemType[] =>
   c === 'oneHanded' ? weaponTypes(c) : ITEM_TYPES.filter((t) => t.offHandClass === c);
 
 /**
+ * The weapon a whole outfit of `stream` has in a hand (`generateOutfit`), of a class and of those
+ * types that `may`, where the catalog can make them all: for rules that have to know the weapon and
+ * have no catalog.
+ */
+export const outfitWeapon = (
+  stream: Rng,
+  slot: 'mainHand' | 'offHand',
+  c: WeaponClass,
+  may: (type: ItemType) => boolean = () => true,
+): ItemType => stream.fork(`slot/${slot}`).fork('type').pick(weaponTypes(c).filter(may));
+
+/**
  * A whole outfit: one main weight, the style's colors, and a weapon with what belongs to it (a
  * quiver with a bow). A slot the catalog cannot fill for this people stays empty and is listed in
  * `missing`.

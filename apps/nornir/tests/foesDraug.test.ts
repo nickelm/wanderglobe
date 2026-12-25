@@ -206,20 +206,23 @@ describe('draug: strong and slow', () => {
     expect(a.foes.flat(f, f.group.home)).toBeGreaterThan(DRAUG.dayLeash + 10);
   });
 
-  it('strikes every 3.4 s for 34 to 42 after a 1 s wind-up, within 2.4 m', () => {
+  it('strikes every 4.6 s for 35 to 49 with its greatsword, after a 1 s wind-up, 2 m from its target', () => {
     const { a, f } = approach(false, 20);
-    a.run(22, keepUp(a));
+    a.run(28, keepUp(a));
+    const { made, interval } = f.fighter.spec.swing!;
+    expect(made!.weapons).toEqual(['greatsword']);
+    expect(interval).toBeCloseTo(4.7 * 0.98, 9);
     const mine = windups(a, f);
     expect(mine.length).toBeGreaterThanOrEqual(5);
     for (const w of mine) expect(w.duration).toBe(1);
     for (let i = 1; i < mine.length; i++)
-      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(ROW.swing.interval, 2);
+      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(interval, 1);
     const blows = hitsBy(a, f).map((h) => h.amount);
     expect(blows.length).toBeGreaterThanOrEqual(5);
-    expect(Math.min(...blows)).toBeGreaterThanOrEqual(34);
-    expect(Math.max(...blows)).toBeLessThanOrEqual(42);
-    expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
-    expect(a.combat.distance(f.fighter, a.player)).toBeGreaterThan(ROW.swing.reach - 0.8);
+    expect(Math.min(...blows)).toBeGreaterThanOrEqual(35);
+    expect(Math.max(...blows)).toBeLessThanOrEqual(49);
+    expect(ROW.stand).toBe(2);
+    expect(Math.abs(a.combat.distance(f.fighter, a.player) - ROW.stand)).toBeLessThan(0.45);
   });
 
   it('never flees, at a tenth of its health', () => {
@@ -237,56 +240,36 @@ describe('draug: strong and slow', () => {
     expect(hitsBy(a, f).length).toBeGreaterThan(0);
   });
 
-  it('falls to a player who steps out of its blows unhurt, and costs one who stands two blows or three', () => {
-    const fights = (dodge: number | undefined) => {
-      const out = [];
-      for (let attempt = 1; attempt <= 10; attempt++)
-        out.push(scriptedFight('draug', { count: 1, ruin: 12 }, 1983, attempt, { off: 7, dodge }));
-      return out;
-    };
-    const stood = fights(undefined);
-    const stepped = fights(0.9);
-    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-    const line = (rs: typeof stood) =>
-      `${rs.filter((r) => r.won).length} won, lowest health ` +
-      `${mean(rs.map((r) => r.lowest)).toFixed(0)}, ${mean(rs.map((r) => r.time)).toFixed(1)} s, ` +
-      `${mean(rs.map((r) => r.blows)).toFixed(1)} blows taken, ` +
-      `${mean(rs.map((r) => r.misses)).toFixed(1)} missed`;
-    console.info(`one draug, 10 attempts: standing ${line(stood)}; stepping out ${line(stepped)}`);
-    // Stepping out of the blow is the way: every such fight is won, and its blows miss.
-    expect(stepped.every((r) => r.won && r.killed === 1)).toBe(true);
-    expect(mean(stepped.map((r) => r.misses))).toBeGreaterThan(2);
-    expect(mean(stepped.map((r) => r.blows))).toBeLessThan(1);
-    // Standing in them wins too, at the price of two or three blows of 34 to 42.
-    expect(stood.every((r) => r.won && r.fled === 0)).toBe(true);
-    expect(mean(stood.map((r) => r.blows))).toBeGreaterThanOrEqual(2);
-    expect(mean(stood.map((r) => r.lowest))).toBeLessThan(0.65 * 200);
-    expect(mean(stepped.map((r) => r.lowest))).toBeGreaterThan(mean(stood.map((r) => r.lowest)));
-  });
-});
-
-describe('draug: two at night', () => {
-  it('fell a player who stands in their blows, and fall to one who steps out of them', () => {
-    const fights = (dodge: number | undefined) => {
-      const out = [];
-      for (let attempt = 1; attempt <= 10; attempt++)
-        out.push(
-          scriptedFight('draug', { count: 2, ruin: 12 }, 1983, attempt, { night: true, dodge }),
-        );
-      return out;
-    };
-    const stood = fights(undefined);
-    const stepped = fights(0.9);
-    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-    const line = (rs: typeof stood) =>
-      `${rs.filter((r) => r.won).length} won, ${mean(rs.map((r) => r.time)).toFixed(1)} s, ` +
-      `${mean(rs.map((r) => r.blows)).toFixed(1)} blows taken, ` +
-      `${mean(rs.map((r) => r.misses)).toFixed(1)} missed`;
-    console.info(
-      `two draugar at night, 10 attempts: standing ${line(stood)}; stepping out ${line(stepped)}`,
+  /** Ten scripted fights: what they came to, printed. */
+  const fights = (label: string, count: number, opts: Parameters<typeof scriptedFight>[4]) => {
+    const rs = Array.from({ length: 10 }, (_, k) =>
+      scriptedFight('draug', { count, ruin: 12 }, 1983, k + 1, opts),
     );
-    expect(stood.filter((r) => r.won).length).toBeLessThan(5);
-    expect(stepped.every((r) => r.won && r.killed === 2)).toBe(true);
+    const mean = (pick: (r: (typeof rs)[number]) => number) =>
+      rs.reduce((s, r) => s + pick(r), 0) / rs.length;
+    const out = {
+      rs,
+      won: rs.filter((r) => r.won).length,
+      blows: mean((r) => r.blows),
+      lowest: mean((r) => r.lowest),
+    };
+    console.info(
+      `${label}, 10 attempts: ${out.won} won, lowest health ${out.lowest.toFixed(0)}, ` +
+        `${mean((r) => r.time).toFixed(1)} s, ${out.blows.toFixed(1)} blows taken`,
+    );
+    return out;
+  };
+
+  it('costs the player who fells one two blows or three', () => {
+    const one = fights('one draug', 1, { off: 7 });
+    expect(one.rs.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
+    // Of 35 to 49 each.
+    expect(one.blows).toBeGreaterThanOrEqual(2);
+    expect(one.lowest).toBeLessThan(0.65 * 200);
+  });
+
+  it('fells the player with another at night', () => {
+    expect(fights('two draugar at night', 2, { night: true }).won).toBeLessThan(5);
   });
 });
 

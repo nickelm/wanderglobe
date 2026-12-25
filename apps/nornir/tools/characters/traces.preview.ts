@@ -146,7 +146,11 @@ it('draws the traces of the styles', async () => {
       } as typeof spec);
       combat.pose(id, feet, deg * DEG);
       const actor = traces.actor(id);
-      if (swift && !id.startsWith('other')) actor.hamn = 'wolf';
+      if (shape && !id.startsWith('other')) {
+        // As the shape's clock and the page have it: every hit a critical one, with the shape's mark.
+        combat.get(id).critical = true;
+        actor.hamn = shape.id;
+      }
       return { id, f, feet, acts: new CombatDrive({ id }), actor };
     };
     let tall = 1.8;
@@ -172,8 +176,6 @@ it('draws the traces of the styles', async () => {
         combat.step(dt);
         events.length = 0;
         events.push(...combat.drain());
-        if (critical)
-          for (const e of events) if (e.type === 'hit') Object.assign(e, { critical: true });
         traces.frame(dt, events);
         for (const o of all) {
           for (const e of events) o.acts.take(e, o.f.drive, combat.time);

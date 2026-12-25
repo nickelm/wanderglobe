@@ -1,7 +1,7 @@
 /**
  * The proving ground's training dummies (WP-2.126, D-813): the layout's `dummy` pieces as
  * fighters of the combat rules, standing on the ground where the layout puts them. Until the
- * slice's village exists (WP-2.125) the dummies stand here. Each has a wolf's 70 health and
+ * slice's village exists (WP-2.125) the dummies stand here. Each has 70 health and
  * stands again 5 s after it falls; one marked `strikesBack` takes whoever hits it as its target
  * and bites back with a wolf's numbers (`COMBAT.dummy`).
  */

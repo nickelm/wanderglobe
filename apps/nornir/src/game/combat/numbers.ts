@@ -3,10 +3,13 @@
  * tuned in one place. SI throughout (Rule 1): seconds, meters, radians; health and vigor are
  * points. Every figure is a tuning value, chosen for feel and checked in play (WP-2.132).
  *
- * The player's damage per second at full tilt is about 0.87 W (W = `weapon.damage`, D-707): an
- * auto-attack of W every 2.4 s (0.42 W/s) and a _Strike_ of 1.6 W every 3.5 s, as fast as 10
- * vigor a second pays its 35 (0.46 W/s). Against a wolf's 70 health that is 3.7 s a wolf.
+ * The player's damage a second at full tilt is about 19 (D-707): a sword's blow of 32 every 3.5 s
+ * (9.2 a second, as the 22 every 2.4 s of before WP-2.172) and a _Strike_ of 35 every 3.5 s, as
+ * fast as 10 vigor a second pays its 35 (10 a second). Against a wolf's 65 health that is 3.4 s a
+ * wolf.
  */
+import { SPREAD } from '../rules';
+import type { WeaponTypeId } from '../rules';
 
 const DEG = Math.PI / 180;
 
@@ -26,21 +29,23 @@ export const COMBAT = {
     arc: 180 * DEG,
     /** Reach between the bodies' surfaces (m). */
     reach: 3.5,
-    /**
-     * At the impact, after the wind-up, a target that has moved more than this beyond reach
-     * has stepped out of the blow and the attack misses (m): the hook for D-716's telegraphs.
-     */
-    slack: 1,
   },
-  /** The player's weapon (D-707: W = 22). */
+  /**
+   * The player's weapon, whichever it is: how fast it is, how hard and by which attribute it strikes
+   * are the rules' (`../rules`; `playerSwing` makes the swing of it).
+   */
   weapon: {
-    /** Weapon damage W, the mean of a roll. */
-    damage: 22,
-    /** A roll lies within this share either side of the mean, uniformly. */
-    spread: 0.1,
-    /** The auto-attack's interval (s). */
-    swing: 2.4,
-    /** The auto-attack's wind-up before the blow lands (s), D-716. */
+    /**
+     * Its damage a second (points), as the rules' formula takes it. A människa with a sword does
+     * 9.17 a second with it, W = 22 every 2.4 s as D-707 has it, in blows of 32 every 3.53 s: the
+     * formula's part for speed (1.048) and her quickness (0.98) make up the rest.
+     */
+    perSecond: 8.57,
+    /** A blow lies within this share either side of its mean, uniformly: a sixth, the original's. */
+    spread: SPREAD,
+    /** What is in the hands of one whose weapon nobody has named, and what empty hands count as. */
+    plain: 'sword' as WeaponTypeId,
+    /** The auto-attack's wind-up before the blow lands (s). */
     windup: 0.35,
   },
   /** The global cooldown every ability starts (s). */
@@ -66,8 +71,11 @@ export const COMBAT = {
       vigor: 35,
       /** Its own cooldown (s): none beyond the global one. */
       cooldown: 0,
-      /** Damage as a multiple of a weapon roll: weapon damage plus 60%. */
-      damage: 1.6,
+      /**
+       * Its damage in seconds of the weapon's damage (`weaponSeconds`): 35 points with a plain
+       * person's weapon, as D-707's 1.6 W, and no more with a slow one, whose blow is the heavier.
+       */
+      seconds: 4.1,
       windup: 0.3,
     },
     hamstring: {
@@ -92,7 +100,7 @@ export const COMBAT = {
     },
   },
   /**
-   * The training dummy (WP-2.126, D-813): a wolf's 70 health (D-708), so a kill measures
+   * The training dummy (WP-2.126, D-813): the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.
    */
@@ -103,7 +111,7 @@ export const COMBAT = {
     height: 1.8,
     /** Seconds from its fall until it stands again at full health. */
     rise: 5,
-    /** The bite of D-708: every 1.8 s for 9 to 13, after a telegraphed wind-up (D-716). */
+    /** The bite of D-708: every 1.8 s for 9 to 13, after a wind-up of 0.5 s. */
     swing: { interval: 1.8, damage: [9, 13] as const, windup: 0.5, arc: 360 * DEG },
   },
 };

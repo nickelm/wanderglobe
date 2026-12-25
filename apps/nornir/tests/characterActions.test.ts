@@ -301,6 +301,7 @@ describe('the real rules', () => {
         .scale(ground.radius + ground.elevation);
       combat.pose('player', near, 180 * DEG);
       combat.select('player', dummies[0].spec.id);
+      combat.get(dummies[0].spec.id).health = 1e6; // it stands through the test
       const acts = new CombatDrive({ id: 'player' });
       const [hits, swings]: number[][] = [[], []];
       for (let n = 0; n < 9 * rate; n++) {

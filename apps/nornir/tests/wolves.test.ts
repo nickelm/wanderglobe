@@ -186,7 +186,7 @@ describe('wolves: chase, bite and spread', () => {
     for (let i = 1; i < one.length; i++) expect(one[i] - one[i - 1]).toBeCloseTo(1.8, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === bites[0].id);
     expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.5);
-    // Between the bodies' surfaces, within the bite's reach and its slack.
+    // Between the bodies' surfaces, within the bite's reach.
     const biter = wolf(a, bites[0].id);
     expect(a.combat.distance(biter.fighter, a.player)).toBeLessThanOrEqual(WOLVES.bite.reach);
   });
@@ -859,13 +859,16 @@ describe('wolves: the jättevarg', () => {
     expect(a.wolfEvents.filter((e) => e.type === 'rout')).toEqual([
       expect.objectContaining({ id: lead.id, pack: pack.id }),
     ]);
+    // One whose bite is on its way runs once it has landed (D-1066).
+    for (const w of wolves) expect(w.state).toBe(w.biteUntil > routedAt ? 'chase' : 'flee');
+    a.run(WOLVES.bite.windup);
     expect(wolves.map((w) => w.state)).toEqual(['flee', 'flee', 'flee']);
     expect(wolves.every((w) => w.routed && w.fighter.target === null)).toBe(true);
     // They run from the player, not for the den beside it, and bite no more.
     const d0 = wolves.map((w) => off(a, w));
     a.run(3);
     wolves.forEach((w, i) => expect(off(a, w)).toBeGreaterThan(d0[i] + 20));
-    a.run(LEADER.rout - 3 - 0.1);
+    a.run(routedAt + LEADER.rout - 0.1 - a.combat.time);
     expect(wolves.map((w) => w.state)).toEqual(['flee', 'flee', 'flee']);
     a.run(0.2);
     // Then home, the one that fled before the rout too, though the fight was not 20 s old.

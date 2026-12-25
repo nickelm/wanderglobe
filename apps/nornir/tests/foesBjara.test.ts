@@ -6,7 +6,7 @@
  * cut_ and at a dead end, and its bite; its leaving the fight; and the save rule's count.
  */
 import { describe, expect, it } from 'vitest';
-import { COMBAT } from '../src/game/combat';
+import { COMBAT, playerSwing } from '../src/game/combat';
 import { FOES } from '../src/game/foes';
 import type { Foe } from '../src/game/foes';
 import { fightState, saveRefusal } from '../src/game/save';
@@ -289,8 +289,8 @@ describe('bjära: caught', () => {
         `${Math.min(...times).toFixed(1)} to ${Math.max(...times).toFixed(1)} s, mean ${mean.toFixed(1)} s`,
     );
     // The weakest auto-attack is over its health, so no blow leaves it standing.
-    const least = COMBAT.weapon.damage * (1 - COMBAT.weapon.spread);
-    expect(least).toBeCloseTo(19.8, 5);
+    const [least] = playerSwing().damage;
+    expect(least).toBeCloseTo(26.9, 1);
     expect(Math.round(least)).toBeGreaterThan(ROW.health);
   });
 
@@ -349,7 +349,7 @@ describe('bjära: cornered', () => {
     expect(mine.length).toBeGreaterThanOrEqual(2);
     for (const w of mine) expect(w.duration).toBe(0.4);
     for (let i = 1; i < mine.length; i++)
-      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(ROW.swing.interval, 2);
+      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(1.5, 2);
     const got = bites(a, f).map((h) => h.amount);
     expect(got).toHaveLength(mine.length);
     expect(Math.min(...got)).toBeGreaterThanOrEqual(3);
@@ -369,11 +369,11 @@ describe('bjära: cornered', () => {
     a.runUntil(4, () => windups(a, f).length > 0);
     expect(windups(a, f)).toHaveLength(1);
     expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
-    // It stops for its bite: it slides to a stand within the wind-up.
+    // It goes on into its place meanwhile, half a meter at most, and stands there as it bites.
     const at = a.at(f);
     a.run(ROW.swing.windup - 2 * STEP);
     const p = a.at(f);
-    expect(Math.hypot(p.x - at.x, p.y - at.y)).toBeLessThan(0.4);
+    expect(Math.hypot(p.x - at.x, p.y - at.y)).toBeLessThan(0.6);
     expect(f.speed).toBeLessThan(0.3);
   });
 

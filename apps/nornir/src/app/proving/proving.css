@@ -294,6 +294,38 @@ body {
   text-overflow: ellipsis;
 }
 
+/* The swing and what makes it (WP-2.172): nothing of either is cut off. */
+.pg-swings {
+  white-space: normal;
+}
+
+.pg-swing-made {
+  margin-top: 1px;
+  color: #a9b2ba;
+}
+
+/* How far it is to the next blow: a line over the bar, over the view and in no button's way. */
+.pg-swing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 5px;
+  background: rgb(0 0 0 / 0.62);
+  outline: 1px solid rgb(255 255 255 / 0.3);
+  pointer-events: none;
+}
+
+.pg-swing-fill {
+  height: 100%;
+  background: #8e959b;
+  transform-origin: left;
+}
+
+.pg-swing.pg-on .pg-swing-fill {
+  background: #ffb347;
+}
+
 .pg-bar {
   position: fixed;
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -431,10 +463,6 @@ body {
   color: #a9cdf5;
 }
 
-.pg-miss {
-  color: #c0c6cc;
-}
-
 .pg-fallen {
   position: fixed;
   top: 42%;
@@ -520,6 +548,19 @@ body {
   }
   .pg-unit {
     padding: 4px 6px;
+  }
+  /* Between the top and the abilities there is room for one frame, so the two stand side by side,
+     and what makes the swing is left to the screen held upright. */
+  .pg-fight-touch .pg-frames {
+    width: min(440px, calc(50vw - 8px));
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  .pg-fight-touch .pg-unit {
+    max-width: 217px;
+  }
+  .pg-fight-touch .pg-swing-made {
+    display: none;
   }
   .pg-meter {
     height: 14px;

@@ -8,7 +8,7 @@
  * The host (`ProvingWolves`) places each view's `root` at the wolf's feet, relative to the eye
  * (Rule 4), turned to its heading, in the page's model frame: +x forward, +y up, +z right. Each
  * frame it hands the view the wolf's pose (`update`), and the moments the rules announce as
- * cues (`cue`): a bite's wind-up (with its duration, the telegraph), the bite, a hit taken, the
+ * cues (`cue`): a bite's wind-up (with its duration), the bite, a hit taken, the
  * howl, fleeing and death. Once a dead wolf's figure has faded, `done` is true and the host
  * disposes it.
  *
@@ -51,7 +51,7 @@ export interface WolfLook {
 export const JATTEVARG_COAT = { main: 0x3a373b, light: 0x6c676a };
 
 export interface WolfView {
-  /** Placed by the host at the feet, turned to the heading; the rings hang from it. */
+  /** Placed by the host at the feet, turned to the heading; the target's ring hangs from it. */
   readonly root: Group;
   /** Makes the figure a wolf of another look; called once, before the first `update`. */
   look?(l: WolfLook): void;
