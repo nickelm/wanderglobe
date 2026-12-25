@@ -19,6 +19,8 @@ import type {
   WeaponClass,
 } from './types';
 import { DYE_MATERIALS } from './materials';
+import { WEAPONS } from '../rules';
+import type { WeaponTypeId } from '../rules';
 
 /** One place in an item's assembly. */
 export interface PartSlot {
@@ -38,6 +40,8 @@ export interface ItemType {
   nouns: readonly string[];
   armorWeight?: ArmorWeight;
   weaponClass?: WeaponClass;
+  /** A weapon's swing (s) before its bearer's quickness and haste: the rules' (`WEAPONS`). */
+  speed?: number;
   offHandClass?: OffHandClass;
   parts: readonly PartSlot[];
   channels: ChannelKinds;
@@ -231,13 +235,14 @@ function armor(
 }
 
 function weapon(
-  id: string,
+  id: WeaponTypeId,
   weaponClass: WeaponClass,
   nouns: readonly string[],
   channels: ChannelKinds,
   parts: readonly PartSlot[],
 ): ItemType {
-  return { id, slot: 'mainHand', nouns, weaponClass, parts, channels, trims: [] };
+  const { speed } = WEAPONS[id];
+  return { id, slot: 'mainHand', nouns, weaponClass, speed, parts, channels, trims: [] };
 }
 
 const HEADWEAR = [need('base'), may('crest'), may('brow')];
