@@ -166,6 +166,26 @@ function tell(runs: readonly Run[]): string {
       all.map((s) => Math.round(s.people)),
     ),
     spread(
+      'Settlements today',
+      all.map((s) => s.standing),
+    ),
+    spread(
+      'Cities today',
+      all.map((s) => s.cities),
+    ),
+    spread(
+      'Kinds of people, of five',
+      all.map((s) => s.peoples),
+    ),
+    spread(
+      'Hostile pairs of factions',
+      all.map((s) => s.hostilePairs),
+    ),
+    spread(
+      'Allied pairs of factions',
+      all.map((s) => s.alliedPairs),
+    ),
+    spread(
       'Ruins',
       all.map((s) => s.ruins),
     ),

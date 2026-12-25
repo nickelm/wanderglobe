@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import { describe, expect, it } from 'vitest';
 import { buildSnapshot } from '../src/history/snapshot/build';
-import { decodeSnapshot, encodeSnapshot } from '../src/history/snapshot/format';
+import { decodeSnapshot, encodeSnapshot, PLACE_KINDS } from '../src/history/snapshot/format';
 import type { HistorySnapshot } from '../src/history/snapshot/format';
 import * as tables from '../src/history/snapshot/tables';
 
@@ -43,7 +43,11 @@ function checkSnapshot(s: Readonly<HistorySnapshot>): void {
       name,
     ).toBe(true);
   }
-  expect(Math.min(...s.sites.region)).toBeGreaterThanOrEqual(0);
+  expect(new Set(s.places.region).size).toBeGreaterThan(0.95 * r.count);
+  expect(Math.max(...s.places.kind)).toBeLessThan(PLACE_KINDS.length);
+  // Geography alone: nothing of the engine's settlements or roads (D-1118).
+  expect(Object.keys(s)).not.toContain('roads');
+  expect(Object.keys(r)).not.toContain('people');
   for (const f of s.features) for (const at of f.regions) expect(at).toBeLessThan(r.count);
 }
 
@@ -65,7 +69,7 @@ describe('the snapshot of the world', () => {
   it('refuses a changed file and an unknown version', () => {
     const text = readFileSync(committed, 'utf8');
     expect(() => decodeSnapshot(text.replace('"seed":"1983"', '"seed":"1984"'))).toThrow(/digest/);
-    expect(() => decodeSnapshot(text.replace('"version":1', '"version":2'))).toThrow(/version/i);
+    expect(() => decodeSnapshot(text.replace('"version":2', '"version":3'))).toThrow(/version/i);
   });
 
   it('builds on another world, the same each time', () => {

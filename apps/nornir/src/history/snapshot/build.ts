@@ -2,33 +2,36 @@
  * Cuts a world into the regions of a history snapshot (format.ts).
  *
  * It reads the engine through the contract alone: the coarse fields the graph was built from and
- * the graph itself. Everything here is a pure function of that world; the only random numbers are
- * the noise that spreads ore, from `rng(seed, "history-snapshot")`.
+ * what the graph knows of the land (harbors, fords, habitability, features). The graph's settlements
+ * and roads are left alone: the history makes its own (D-1118). Everything here is a pure function of
+ * that world; the only random numbers are the noise that spreads ore, from
+ * `rng(seed, "history-snapshot")`.
  */
 import type { BuiltWorld } from '@nickelm/wanderglobe/contract';
 import { GENERATOR_VERSION } from '@nickelm/wanderglobe/contract';
 import { CubeGrid, MinHeap, Noise3, rng } from '@nickelm/wanderglobe/core';
 import { arc, clamp01, log, ramp } from '../maths';
-import { SNAPSHOT_FORMAT, SNAPSHOT_VERSION, snapshotDigest } from './format';
+import { PLACE_KINDS, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, snapshotDigest } from './format';
 import type {
   HistorySnapshot,
+  PlaceKind,
   SnapshotCrossings,
   SnapshotEdges,
   SnapshotFeature,
-  SnapshotOldSites,
+  SnapshotPlaces,
   SnapshotRegions,
-  SnapshotRoads,
-  SnapshotSites,
 } from './format';
 import {
   BIOMES,
   FEATURES,
   FIRST_COVER,
   LITHOLOGY_OF_ROCK,
+  PLACE_COAST,
+  PLACE_PORT,
+  PLACE_RIVER,
   PROVINCES,
   ROCK_OF_LITHOLOGY,
   ROCKS,
-  SITE_PORT,
   WONDERS,
 } from './tables';
 
@@ -42,8 +45,13 @@ export const REGION_TUNING = {
   river: 1.4,
   /** Farthest crossing by sea that counts as a link (m). */
   crossing: 420e3,
-  /** Settlements smaller than this are counted but not listed (`VILLAGE_MIN_POPULATION`). */
-  site: 100,
+  /** Good ground (km², weighted by habitability) for one place to settle, and how many a region has. */
+  placeArea: 26,
+  places: [3, 9],
+  /** Least river (m³/s) a place stands on. */
+  stream: 8,
+  /** Landmasses smaller than this (km²) are islets. */
+  islet: 2000,
 };
 
 const FOREST_SHARE: Partial<Record<(typeof BIOMES)[number], number>> = {
@@ -219,7 +227,7 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     seat: Int32Array.from(seats),
     dir: new Float32Array(count * 3),
     area: f32(),
-    node: new Int16Array(count).fill(-1),
+    landmass: new Int16Array(count).fill(-1),
     height: f32(),
     top: f32(),
     relief: f32(),
@@ -240,7 +248,6 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     habitability: f32(),
     salt: f32(),
     ore: f32(),
-    people: f32(),
   };
   const { ground, bedrock } = rocksOf(world);
   const cells: number[][] = Array.from({ length: count }, () => []);
@@ -297,74 +304,104 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
   }
   for (const flat of graph.saltFlats ?? [])
     if (region[flat.cell] >= 0) regions.salt[region[flat.cell]] = 1;
-  const nodeOfCell = new Map<number, number>();
-  graph.nodes.forEach((node) => {
+  const port = new Map<number, number>();
+  for (const node of graph.nodes)
     node.ports.cells.forEach((c, i) => {
       const r = region[c];
       if (r < 0) return;
-      regions.harbor[r] = Math.max(regions.harbor[r], node.ports.scores[i]);
+      port.set(c, Math.max(port.get(c) ?? 0, node.ports.scores[i]));
+      regions.harbor[r] = Math.max(regions.harbor[r], 0.6, node.ports.scores[i]);
     });
+  const areaOf = new Float64Array(pieces);
+  for (let r = 0; r < count; r++) areaOf[piece[seats[r]]] += regions.area[r];
+  const bySize = Array.from(areaOf, (_, i) => i).sort((a, b) => areaOf[b] - areaOf[a] || a - b);
+  const rank = new Int16Array(pieces).fill(-1);
+  bySize.forEach((p, k) => {
+    if (areaOf[p] >= T.islet) rank[p] = k;
   });
+  for (let r = 0; r < count; r++) regions.landmass[r] = rank[piece[seats[r]]];
 
-  // ---- Settlements of today, and the empty places of old ones ----
-  const S = graph.settlements;
-  const settled = new Uint8Array(N);
-  let listed = 0;
-  for (let i = 0; i < S.population.length; i++) {
-    const r = region[S.cells[i]];
-    if (S.population[i] >= T.site) {
-      listed = i + 1;
-      settled[S.cells[i]] = 1;
-    }
-    if (r < 0) continue;
-    regions.people[r] += S.population[i];
-    if (S.flags[i] & SITE_PORT) regions.harbor[r] = Math.max(regions.harbor[r], 0.6);
-    if (S.node[i] >= 0) nodeOfCell.set(piece[S.cells[i]], S.node[i]);
-  }
-  for (let r = 0; r < count; r++) regions.node[r] = nodeOfCell.get(piece[seats[r]]) ?? -1;
-  const sites: SnapshotSites = {
-    count: listed,
-    dir: Float32Array.from(S.points.subarray(0, listed * 3)),
-    region: Int16Array.from(S.cells.subarray(0, listed), (c) => region[c]),
-    population: S.population.slice(0, listed),
-    flags: S.flags.slice(0, listed),
-  };
-  const old: { c: number; kind: number }[] = [];
-  for (let r = 0; r < count; r++) {
-    const free = cells[r].filter(
-      (c) => !settled[c] && m.biome[c] !== biome('ice sheet') && m.lakeDepth[c] <= 0,
+  // ---- Places: the best harbor, ford, height, bank and cove, then the best ground between them ----
+  const ford = new Map<number, number>();
+  graph.crossings.cells.forEach((c, i) => ford.set(c, graph.crossings.score[i]));
+  const places: { c: number; r: number; kind: PlaceKind }[] = [];
+  const near = new Uint8Array(N);
+  const coastal = (c: number): boolean => neighbors(c).some((nb) => !land(nb));
+  /** Meters above the ground round it. */
+  const rises = (c: number): number => {
+    const around = neighbors(c).filter(land);
+    return (
+      m.height[c] - around.reduce((sum, nb) => sum + m.height[nb], 0) / Math.max(1, around.length)
     );
+  };
+  const kindOf = (c: number): PlaceKind =>
+    port.has(c)
+      ? 'harbor'
+      : ford.has(c)
+        ? 'ford'
+        : m.discharge[c] > T.stream
+          ? 'river bank'
+          : coastal(c)
+            ? 'cove'
+            : rises(c) > 12
+              ? 'hilltop'
+              : 'open ground';
+  for (let r = 0; r < count; r++) {
+    const dry = cells[r].filter((c) => m.biome[c] !== biome('ice sheet') && m.lakeDepth[c] <= 0);
+    let good = 0;
+    for (const c of dry) good += (graph.habitability[c] / 255) * grid.areas[c] * R * R * 1e-6;
+    const wanted = Math.max(T.places[0], Math.min(T.places[1], Math.round(good / T.placeArea)));
+    let had = 0;
+    const put = (c: number, kind: PlaceKind): void => {
+      places.push({ c, r, kind });
+      had++;
+      near[c] = 1;
+      for (const nb of neighbors(c)) near[nb] = 1;
+    };
     const best = (score: (c: number) => number): number => {
       let at = -1;
       let top = 0;
-      for (const c of free) {
-        const v = score(c);
+      for (const c of dry) {
+        const v = near[c] ? 0 : score(c);
         if (v > top) [at, top] = [c, v];
       }
       return at;
     };
-    const found = [
-      best((c) => {
-        const around = neighbors(c).filter(land);
-        const mean = around.reduce((sum, nb) => sum + m.height[nb], 0) / Math.max(1, around.length);
-        return m.height[c] - mean > 12 && m.height[c] < 1400 ? m.height[c] - mean : 0;
-      }),
-      best((c) => (m.discharge[c] > 8 ? m.discharge[c] : 0)),
-      best((c) => (neighbors(c).some((nb) => !land(nb)) ? 1 + graph.habitability[c] : 0)),
-      best((c) => graph.habitability[c]),
+    const special: [PlaceKind, (c: number) => number][] = [
+      ['harbor', (c) => port.get(c) ?? 0],
+      ['ford', (c) => ford.get(c) ?? 0],
+      ['hilltop', (c) => (m.height[c] < 1400 && rises(c) > 12 ? rises(c) : 0)],
+      ['river bank', (c) => (m.discharge[c] > T.stream ? m.discharge[c] : 0)],
+      ['cove', (c) => (coastal(c) ? 1 + graph.habitability[c] : 0)],
     ];
-    const used = new Set<number>();
-    found.forEach((c, kind) => {
-      if (c < 0 || used.has(c) || used.size >= 3) return;
-      used.add(c);
-      old.push({ c, kind });
-    });
+    for (const [kind, score] of special) {
+      const c = had < wanted ? best(score) : -1;
+      if (c >= 0) put(c, kind);
+    }
+    while (had < wanted) {
+      const c = best((x) => graph.habitability[x]);
+      if (c < 0) break;
+      put(c, kindOf(c));
+    }
+    // Poor or crowded land has one place all the same, if any of it is dry.
+    if (had === 0 && dry.length > 0) {
+      const c = dry.reduce((a, b) => (graph.habitability[b] > graph.habitability[a] ? b : a));
+      put(c, kindOf(c));
+    }
   }
-  const oldSites: SnapshotOldSites = {
-    count: old.length,
-    dir: Float32Array.from(old.flatMap(({ c }) => [P[c * 3], P[c * 3 + 1], P[c * 3 + 2]])),
-    region: Int16Array.from(old, ({ c }) => region[c]),
-    kind: Uint8Array.from(old, ({ kind }) => kind),
+  const settle: SnapshotPlaces = {
+    count: places.length,
+    dir: Float32Array.from(places.flatMap(({ c }) => [P[c * 3], P[c * 3 + 1], P[c * 3 + 2]])),
+    region: Int16Array.from(places, ({ r }) => r),
+    kind: Uint8Array.from(places, ({ kind }) => PLACE_KINDS.indexOf(kind)),
+    quality: Float32Array.from(places, ({ c }) => graph.habitability[c] / 255),
+    flags: Uint8Array.from(
+      places,
+      ({ c }) =>
+        (port.has(c) ? PLACE_PORT : 0) |
+        (m.discharge[c] > T.stream ? PLACE_RIVER : 0) |
+        (coastal(c) ? PLACE_COAST : 0),
+    ),
   };
 
   // ---- Edges between regions ----
@@ -372,7 +409,6 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     border: number;
     pass: number;
     river: number;
-    road: number;
   }
   const edgeOf = new Map<number, Edge>();
   const key = (a: number, b: number): number => Math.min(a, b) * count + Math.max(a, b);
@@ -382,19 +418,10 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
       if (nb < 0 || !land(nb) || region[nb] <= region[c]) continue;
       const id = key(region[c], region[nb]);
       let e = edgeOf.get(id);
-      if (!e) edgeOf.set(id, (e = { border: 0, pass: Infinity, river: 0, road: 0 }));
+      if (!e) edgeOf.set(id, (e = { border: 0, pass: Infinity, river: 0 }));
       e.border += cellSize;
       e.pass = Math.min(e.pass, Math.max(m.height[c], m.height[nb]));
       e.river = Math.max(e.river, Math.min(m.discharge[c], m.discharge[nb]));
-    }
-  const roadCells = graph.roads.cells;
-  for (let k = 0; k < graph.roads.count; k++)
-    for (let i = graph.roads.offsets[k] + 1; i < graph.roads.offsets[k + 1]; i++) {
-      const a = region[roadCells[i - 1]];
-      const b = region[roadCells[i]];
-      if (a < 0 || b < 0 || a === b) continue;
-      const e = edgeOf.get(key(a, b));
-      if (e) e.road = Math.max(e.road, graph.roads.roadClass[k] === 0 ? 2 : 1);
     }
   const edgeKeys = [...edgeOf.keys()].sort((a, b) => a - b);
   const seatDistance = (a: number, b: number): number => between(seats[a], seats[b]);
@@ -411,7 +438,6 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     border: Float32Array.from(edgeList, (e) => e.border),
     pass: Float32Array.from(edgeList, (e) => e.pass),
     river: Float32Array.from(edgeList, (e) => e.river),
-    road: Uint8Array.from(edgeList, (e) => e.road),
   };
 
   // ---- Crossings: which coasts face each other, by growing every coast out to sea ----
@@ -463,13 +489,6 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     distance: Float32Array.from(seaKeys, (k) => reach.get(k)!),
   };
 
-  const roads: SnapshotRoads = {
-    count: graph.roads.count,
-    offsets: graph.roads.offsets.slice(),
-    points: Float32Array.from(graph.roads.points),
-    roadClass: graph.roads.roadClass.slice(),
-  };
-
   return finish({
     format: SNAPSHOT_FORMAT,
     version: SNAPSHOT_VERSION,
@@ -488,9 +507,7 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     regions,
     edges,
     crossings,
-    sites,
-    oldSites,
-    roads,
+    places: settle,
     features: featuresOf(world, grid, region),
   });
 }

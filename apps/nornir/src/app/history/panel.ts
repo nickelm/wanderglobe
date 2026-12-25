@@ -1037,7 +1037,9 @@ export class Panel {
         ['Region', this.link(`region/${s.region}`)],
         [
           'Today',
-          s.engine >= 0 ? 'A settlement still stands on the site.' : 'Nothing stands there today.',
+          s.states[s.states.length - 1].state === 'ruined'
+            ? 'Nobody lives there.'
+            : `It still stands, ${s.kind === 'open ground' ? 'on open ground' : `by its ${s.kind}`}.`,
         ],
         [
           'Left behind',

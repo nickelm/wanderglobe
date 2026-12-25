@@ -1,7 +1,7 @@
 /**
  * The blocs of the present day (P-027, Section 6): the realms that stand gather round the shards
  * they pray to, study or live by, and draw together until three to five are left, each of a size
- * to matter, at least two of them enemies.
+ * to matter, at least two of them enemies, and those with an enemy in common often sworn allies.
  */
 import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
@@ -21,6 +21,11 @@ export const FACTION_TUNING = {
   held: 0.6,
   /** Years after which a war between two sides begins to be forgotten, and is. */
   remembered: [80, 400],
+  /** What an enemy of both is worth to two sides that think of swearing a pact, the liking a pact
+   * needs with that, and the most of the people the two may have together. */
+  foe: 0.35,
+  sworn: -0.2,
+  together: 0.7,
 } as const;
 
 /** A realm, or a part of one that is too large to stand on one side. */
@@ -636,10 +641,91 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
       show: 'english',
     }).id;
   }
+  swearPacts(sim, factions);
   for (const d of sim.deeds) {
     // Whoever lives there now remembers it, if the land has a faction.
     const f = factions.find((x) => x.regions.includes(d.region));
     if (f) d.faction = f.id;
   }
   return factions;
+}
+
+const towards = (f: Faction, other: number): Faction['attitudes'][number] =>
+  f.attitudes.find((x) => x.faction === other)!;
+
+/**
+ * Two sides swear a pact where they like each other well enough, and sooner against an enemy of both:
+ * a common foe makes friends of sides that only distrusted each other. A side has one ally at most,
+ * and no two that would hold nearly all the people are allied.
+ */
+function swearPacts(sim: Sim, factions: Faction[]): void {
+  const T = FACTION_TUNING;
+  const most = Math.min(...factions.flatMap((f) => f.attitudes.map((x) => x.score)));
+  const pairs: { a: Faction; b: Faction; foe?: Faction; liking: number }[] = [];
+  for (const a of factions)
+    for (const { faction, score } of a.attitudes) {
+      const b = factions[faction];
+      // The worst of enemies stay enemies: a border needs two sides (P-031).
+      if (b.id < a.id || score <= most || a.share + b.share > T.together) continue;
+      const [foe] = factions
+        .filter(
+          (c) =>
+            c !== a &&
+            c !== b &&
+            towards(a, c.id).stance === 'hostile' &&
+            towards(b, c.id).stance === 'hostile',
+        )
+        .sort((x, y) => y.share - x.share || x.id - y.id);
+      const liking = score + (foe ? T.foe : 0);
+      if (liking >= T.sworn && (foe || score >= 0.12)) pairs.push({ a, b, foe, liking });
+    }
+  pairs.sort((x, y) => y.liking - x.liking || x.a.id - y.a.id || x.b.id - y.b.id);
+  const sworn = new Set<number>();
+  for (const { a, b, foe } of pairs) {
+    if (sworn.has(a.id) || sworn.has(b.id)) continue;
+    sworn.add(a.id).add(b.id);
+    const was = towards(a, b.id);
+    const both = `{faction/${a.id}} and {faction/${b.id}}`;
+    const because: Cause[] = [];
+    if (foe) {
+      const formed = sim.events.findLast((e) =>
+        e.effects.some((x) => x.what === 'founded' && x.ref === `faction/${foe.id}`),
+      )!;
+      because.push({ event: formed.id, how: `{faction/${foe.id}} was the enemy of both` });
+    }
+    // What stood between them, or what they had in common already.
+    if (!foe || was.stance === 'friendly')
+      because.push(
+        was.event === undefined ? { fact: was.because } : { event: was.event, how: was.because },
+      );
+    const seat = a.capital >= 0 ? sim.settlements[a.capital].rec.region : a.regions[0];
+    const e = sim.emit(
+      'faction-pact',
+      seat,
+      foe
+        ? `${both} swore to stand together against {faction/${foe.id}}${was.stance === 'hostile' ? ', and let their own quarrel rest' : ''}`
+        : `${both} swore to stand by each other`,
+      {
+        who: [
+          ['ally', `faction/${a.id}`],
+          ['ally', `faction/${b.id}`],
+        ],
+        because,
+        effects: [
+          { what: 'gained', ref: `faction/${a.id}`, text: 'an ally' },
+          { what: 'gained', ref: `faction/${b.id}`, text: 'an ally' },
+        ],
+        weight: 0.75,
+      },
+    );
+    const told = {
+      stance: 'allied',
+      event: e.id,
+      because: foe
+        ? `they are sworn to each other against {faction/${foe.id}}`
+        : 'they are sworn to each other',
+    } as const;
+    Object.assign(was, told);
+    Object.assign(towards(b, a.id), told);
+  }
 }

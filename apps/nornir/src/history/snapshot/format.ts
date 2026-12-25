@@ -6,6 +6,9 @@
  * them, and never asks the engine for anything else, so it runs in Node, in a worker and in the
  * viewer from the same file, and a new world (a new seed, new rivers) needs only a new file.
  *
+ * It holds geography alone (D-1118): where a settlement could stand and how good the place is, never
+ * where the engine has put one, nor its roads. Which towns there are is the history's to decide.
+ *
  * The file is JSON with its typed arrays in base64. It is read-only: `decodeSnapshot` checks the
  * format, the version and the digest and freezes what can be frozen, and the simulation's tests
  * check that a run leaves the arrays as they were. `SNAPSHOT_VERSION` moves when the meaning of a
@@ -16,7 +19,7 @@
  */
 
 export const SNAPSHOT_FORMAT = 'nornir-history-snapshot';
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 
 /** The coarse grid the regions were grown on: for drawing maps and finding a place's region. */
 export interface SnapshotGrid {
@@ -43,8 +46,8 @@ export interface SnapshotRegions {
   dir: Float32Array;
   /** Area (km²). */
   area: Float32Array;
-  /** Land node of the world graph: the landmass the region lies on. −1 for islets. */
-  node: Int16Array;
+  /** The landmass the region lies on, the largest 0; −1 for islets. */
+  landmass: Int16Array;
   /** Mean and highest height (m). */
   height: Float32Array;
   top: Float32Array;
@@ -80,8 +83,6 @@ export interface SnapshotRegions {
   /** Salt from a flat of a closed basin, and the promise of ore from rock and province, 0..1. */
   salt: Float32Array;
   ore: Float32Array;
-  /** People of the engine's present-day settlements here, hamlets included. */
-  people: Float32Array;
 }
 
 /** Two regions that touch, a < b, sorted by a then b. */
@@ -97,8 +98,6 @@ export interface SnapshotEdges {
   pass: Float32Array;
   /** Largest river along or across the border (m³/s). */
   river: Float32Array;
-  /** Best road of the engine's network over the border: 0 none, 1 local, 2 main. */
-  road: Uint8Array;
 }
 
 /** Coastal regions that face each other over water. */
@@ -110,33 +109,28 @@ export interface SnapshotCrossings {
   distance: Float32Array;
 }
 
-/** The engine's settlements of at least 100 people, by their index in the world graph. */
-export interface SnapshotSites {
-  count: number;
-  dir: Float32Array;
-  region: Int16Array;
-  population: Float32Array;
-  /** `SITE_PORT | SITE_RIVER | SITE_COAST`. */
-  flags: Uint8Array;
-}
+/** What makes a place good to settle. */
+export const PLACE_KINDS = [
+  'hilltop',
+  'river bank',
+  'cove',
+  'open ground',
+  'harbor',
+  'ford',
+] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
 
-/** A place good for a settlement where the engine has none today: ruins and lost towns stand here. */
-export interface SnapshotOldSites {
+/** The places where a settlement could stand, a few in every region, some kilometers apart. */
+export interface SnapshotPlaces {
   count: number;
   dir: Float32Array;
   region: Int16Array;
-  /** 0 hilltop, 1 river bank, 2 cove, 3 open ground. */
+  /** Index into `PLACE_KINDS`. */
   kind: Uint8Array;
-}
-export const OLD_SITE_KINDS = ['hilltop', 'river bank', 'cove', 'open ground'] as const;
-
-export interface SnapshotRoads {
-  count: number;
-  /** Points of road k: [offsets[k], offsets[k + 1]). */
-  offsets: Uint32Array;
-  points: Float32Array;
-  /** 0 main, 1 local. */
-  roadClass: Uint8Array;
+  /** The engine's habitability of the ground there, 0..1: soil, slope, water, harbor and ford. */
+  quality: Float32Array;
+  /** `PLACE_PORT | PLACE_RIVER | PLACE_COAST`. */
+  flags: Uint8Array;
 }
 
 /** A named thing of the engine's geography. Its engine name is left out: the peoples name it. */
@@ -175,9 +169,7 @@ export interface HistorySnapshot {
   regions: SnapshotRegions;
   edges: SnapshotEdges;
   crossings: SnapshotCrossings;
-  sites: SnapshotSites;
-  oldSites: SnapshotOldSites;
-  roads: SnapshotRoads;
+  places: SnapshotPlaces;
   features: SnapshotFeature[];
 }
 

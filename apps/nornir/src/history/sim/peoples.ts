@@ -4,7 +4,8 @@
  */
 import type { PaletteId, Takeover } from '../../naming/types';
 import { PALETTES_OF_RING } from '../../naming/types';
-import { clamp01, ramp } from '../maths';
+import { clamp01, lerp, ramp } from '../maths';
+import { PEOPLES } from '../record/types';
 import type { Cause, PeopleKind, Settlement } from '../record/types';
 import { sizeOf } from '../record/timeline';
 import { counted } from '../chronicle/prose';
@@ -18,7 +19,9 @@ import {
   stoneWords,
   valuesOf,
 } from './culture';
+import type { PlaceKind } from '../snapshot/format';
 import type { Licensed } from './land';
+import { inForce } from './realms';
 import { draw, TICK } from './state';
 import type { LiveCulture, LiveSettlement, Sim } from './state';
 
@@ -37,12 +40,20 @@ export const PEOPLE_TUNING = {
   moves: 0.08,
   /** Fewest who set out for empty land. */
   band: 40,
+  /** People to a settlement worth a name; the rest of the region lives in hamlets round them. */
+  village: 400,
   /**
-   * The old places are given up one by one between these shares of the history: evenly, but
-   * sooner by so much when something has struck.
+   * How long a settlement of ordinary ground lasts (years, to 1/e): sooner by `struck` when
+   * something has lately befallen it, and hardly ever a seat or a large town.
    */
-  leaving: [0.36, 0.995],
-  struck: 6,
+  lasts: 6500,
+  struck: 22,
+  /** Years after which empty houses are roofed again, if what emptied them was not the ground. */
+  haunted: 350,
+  /** What a court draws of its realm's people, a port of the trade that lands there, and the most. */
+  court: 0.16,
+  landing: 0.035,
+  greatest: 26_000,
   /** Years without another loss after which a smaller town has stopped declining. */
   holds: 90,
   /** Years after which a blow no longer tells why a town is small. */
@@ -61,19 +72,19 @@ export interface Homes {
 export function findHome(sim: Sim): Homes {
   const { land } = sim;
   const s = land.s.regions;
-  const onNode = new Map<number, number>();
+  const onLand = new Map<number, number>();
   for (let i = 0; i < land.count; i++)
-    onNode.set(s.node[i], (onNode.get(s.node[i]) ?? 0) + s.area[i]);
+    onLand.set(s.landmass[i], (onLand.get(s.landmass[i]) ?? 0) + s.area[i]);
   // Islets share the number −1 and are no landmass.
-  if (onNode.size > 1) onNode.delete(-1);
-  const main = [...onNode].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  if (onLand.size > 1) onLand.delete(-1);
+  const main = [...onLand].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
   const sorted = Array.from(land.capacity).sort((a, b) => a - b);
   const well = sorted[Math.floor(sorted.length * 0.6)];
   let seat = -1;
   let best = Infinity;
   for (const least of [2, -6, -40]) {
     for (let i = 0; i < land.count; i++) {
-      if (s.node[i] !== main || land.capacity[i] < well || s.temperature[i] < least) continue;
+      if (s.landmass[i] !== main || land.capacity[i] < well || s.temperature[i] < least) continue;
       if (s.temperature[i] < best) [seat, best] = [i, s.temperature[i]];
     }
     if (seat >= 0) break;
@@ -146,36 +157,69 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
     return sim.names.found({ key: `family/${k}`, palette, ring: k === 0 ? 0 : ring, year: 0 });
   });
 
-  const kinds = new Map<PeopleKind, number>();
+  const kinds = kindsOf(sim, homelands);
   homelands.forEach((home, k) => {
     let family = 0;
     fields.forEach((f, j) => {
       if (f[home] < fields[family][home]) family = j;
     });
     if (centers.includes(k)) family = centers.indexOf(k);
-    const people = k === 0 ? 'människor' : kindFor(sim, home, kinds);
-    kinds.set(people, (kinds.get(people) ?? 0) + 1);
+    const people = kinds[k];
     const language = sim.names.split(roots[family], { key: `culture/${k}`, year: 0 });
     addCulture(sim, { home, people, language, parent: -1, ring: homes.ring[home] });
   });
 }
 
-function kindFor(sim: Sim, home: number, had: Map<PeopleKind, number>): PeopleKind {
-  const s = sim.land.s.regions;
-  const rugged = sim.land.ruggedness(home);
-  const list: [PeopleKind, number][] = [
-    ['människor', 2.5],
-    ['dvärgar', 0.3 + 2.5 * rugged + 2 * s.ore[home]],
-    ['alver', 0.3 + 2 * ramp(s.forest[home], 0.35, 0.8)],
-    ['vättar', 0.8],
-    ['trolls', 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged],
-  ];
-  return list[
-    draw(
-      sim.rng('kinds'),
-      list.map(([k, w]) => w / (1 + (k === 'människor' ? 0.35 : 1.6) * (had.get(k) ?? 0))),
-    )
-  ][0];
+/** How well a land suits each kind of people. */
+function suits(sim: Sim, home: number): Record<PeopleKind, number> {
+  const { land } = sim;
+  const s = land.s.regions;
+  const rugged = land.ruggedness(home);
+  return {
+    människor: 2.5,
+    dvärgar: 0.3 + 2.5 * rugged + 2 * s.ore[home],
+    alver: 0.3 + 2 * ramp(s.forest[home], 0.35, 0.8),
+    // Farmland with banks to dig under, and neither moor nor mountain.
+    vättar: 0.3 + 1.6 * ramp(s.habitability[home], 0.1, 0.4) * (1 - rugged),
+    trolls: 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged,
+  };
+}
+
+/**
+ * The kind of people of each homeland. The first is of människor (D-981); each other kind has the
+ * homeland that suits it best of those left, so that every history has all five where there is
+ * land for them; the rest are drawn.
+ */
+function kindsOf(sim: Sim, homelands: readonly number[]): PeopleKind[] {
+  const r = sim.rng('kinds');
+  const suit = homelands.map((h) => suits(sim, h));
+  const out: (PeopleKind | undefined)[] = homelands.map((_, k) =>
+    k === 0 ? 'människor' : undefined,
+  );
+  const others = PEOPLES.filter((k) => k !== 'människor').map((kind) => ({
+    kind,
+    at: r.nextFloat(),
+  }));
+  for (const { kind } of others.sort((a, b) => a.at - b.at)) {
+    let best = -1;
+    suit.forEach((x, k) => {
+      if (!out[k] && (best < 0 || x[kind] > suit[best][kind])) best = k;
+    });
+    if (best >= 0) out[best] = kind;
+  }
+  return out.map((kind, k) => {
+    if (kind) return kind;
+    const had = (x: PeopleKind): number => out.filter((y) => y === x).length;
+    const drawn =
+      PEOPLES[
+        draw(
+          r,
+          PEOPLES.map((x) => suit[k][x] / (1 + (x === 'människor' ? 0.35 : 1.6) * had(x))),
+        )
+      ];
+    out[k] = drawn;
+    return drawn;
+  });
 }
 
 function addCulture(
@@ -518,19 +562,32 @@ function rename(sim: Sim, id: number, how: Takeover, culture: number, event: num
 
 // ---- Settlements ----
 
-const OLD_WORDS = ['on the hilltop', 'on the river bank', 'by the cove', 'on open ground'];
+const PLACE_WORDS: Record<PlaceKind, string> = {
+  hilltop: 'on the hilltop',
+  'river bank': 'on the river bank',
+  cove: 'by the cove',
+  'open ground': 'on open ground',
+  harbor: 'on a good harbor',
+  ford: 'at the ford',
+};
+/** What the time makes of a kind of place: heights are for the early years, harbors for the late. */
+const FASHION: Partial<Record<PlaceKind, readonly [early: number, late: number]>> = {
+  hilltop: [2.2, 0.5],
+  harbor: [0.8, 2],
+  ford: [1, 1.5],
+};
 
-/** An old place on its last day, and the one of today its people go to, −1 for none. */
+/** A place on its last day, and the larger one nearby its people go to, −1 for none. */
 interface Leaving {
   sim: Sim;
   region: number;
   s: LiveSettlement;
   to: number;
 }
-/** Why people gave a place up for good, where it is true; `kind` is one of `OLD_SITE_KINDS`. */
+/** Why people gave a place up for good, where it is true, and at which kinds of place. */
 interface Ending {
   key: string;
-  kind?: number;
+  kind?: readonly PlaceKind[];
   when?: (x: Leaving) => boolean;
   why: (x: Leaving) => Cause;
 }
@@ -539,49 +596,78 @@ const site = (x: Leaving): LiveSettlement['site'] | undefined => x.sim.settlemen
 const ENDINGS: readonly Ending[] = [
   {
     key: 'cart',
-    kind: 0,
+    kind: ['hilltop'],
     when: ({ sim, region }) => sim.owner[region] >= 0,
     why: fact(
       'the hilltop was hard to reach with a cart, and there was less to fear below by then',
     ),
   },
-  { key: 'hill well', kind: 0, why: fact('the well on the hilltop had gone dry') },
-  { key: 'wind', kind: 0, why: fact('the wind took the roofs off the hilltop once too often') },
+  { key: 'hill well', kind: ['hilltop'], why: fact('the well on the hilltop had gone dry') },
+  {
+    key: 'wind',
+    kind: ['hilltop'],
+    why: fact('the wind took the roofs off the hilltop once too often'),
+  },
   {
     key: 'slide',
-    kind: 0,
+    kind: ['hilltop'],
     when: ({ sim, region }) => sim.land.s.regions.relief[region] > 25,
     why: fact('the slope had slid and taken the lower houses with it'),
   },
-  { key: 'bed', kind: 1, why: fact('the river had moved its bed and the landing silted up') },
-  { key: 'flood', kind: 1, why: fact('the river had come into the houses three springs in a row') },
-  { key: 'bank', kind: 1, why: fact('the river had eaten its bank away up to the doorsteps') },
+  {
+    key: 'bed',
+    kind: ['river bank', 'ford'],
+    why: fact('the river had moved its bed and the landing silted up'),
+  },
+  {
+    key: 'flood',
+    kind: ['river bank', 'ford'],
+    why: fact('the river had come into the houses three springs in a row'),
+  },
+  {
+    key: 'bank',
+    kind: ['river bank', 'ford'],
+    why: fact('the river had eaten its bank away up to the doorsteps'),
+  },
   {
     key: 'fever',
-    kind: 1,
+    kind: ['river bank', 'ford'],
     when: ({ sim, region }) => sim.land.s.regions.temperature[region] > 14,
     why: fact('a fever came up off the water meadows there every summer'),
   },
-  { key: 'silt', kind: 2, why: fact('the cove had silted up and boats no longer came') },
-  { key: 'surge', kind: 2, why: fact('the sea had taken the lowest houses in an autumn storm') },
-  { key: 'fish', kind: 2, why: fact('the fish no longer came into the cove') },
+  {
+    key: 'harbor',
+    kind: ['harbor'],
+    why: fact('the harbor had silted up, and the ships went elsewhere'),
+  },
+  { key: 'silt', kind: ['cove'], why: fact('the cove had silted up and boats no longer came') },
+  {
+    key: 'surge',
+    kind: ['cove'],
+    why: fact('the sea had taken the lowest houses in an autumn storm'),
+  },
+  { key: 'fish', kind: ['cove'], why: fact('the fish no longer came into the cove') },
   {
     key: 'keels',
-    kind: 2,
+    kind: ['cove'],
     when: ({ sim }) => sim.year > 0.4 * sim.end,
     why: fact('the ships of the day drew too much water for the cove'),
   },
-  { key: 'wells', kind: 3, why: fact('the wells there gave out') },
-  { key: 'soil', kind: 3, why: fact('its fields were worn out and gave less each year') },
+  { key: 'wells', kind: ['open ground'], why: fact('the wells there gave out') },
+  {
+    key: 'soil',
+    kind: ['open ground'],
+    why: fact('its fields were worn out and gave less each year'),
+  },
   {
     key: 'dust',
-    kind: 3,
+    kind: ['open ground'],
     when: ({ sim, region }) => sim.land.s.regions.moisture[region] < 0.35,
     why: fact('the dust blew over its fields faster than they could be dug out'),
   },
   {
     key: 'wet',
-    kind: 3,
+    kind: ['open ground'],
     when: ({ sim, region }) => sim.land.s.regions.moisture[region] > 0.6,
     why: fact('it lay low, and the water stood between the houses every spring'),
   },
@@ -605,20 +691,20 @@ const ENDINGS: readonly Ending[] = [
   },
   {
     key: 'road',
-    when: ({ sim, region, to }) =>
-      to >= 0 && sim.land.ways[region].some((w) => !w.bySea && sim.land.s.edges.road[w.edge] === 2),
-    why: ({ to }) => ({
-      fact: `the great road went by {settlement/${to}}, and nobody came past the old place any more`,
+    when: ({ sim, to }) => to >= 0 && sim.roads.some((x) => x.ends.includes(to)),
+    why: ({ sim, to }) => ({
+      event: sim.roads.findLast((x) => x.ends.includes(to))!.event,
+      how: `the new road went by {settlement/${to}}, and nobody came past the old place any more`,
     }),
   },
   {
     key: 'port',
-    when: (x) => site(x)?.port === true,
+    when: (x) => !x.s.site.port && site(x)?.port === true,
     why: ({ to }) => ({ fact: `the ships put in at {settlement/${to}}, and the trade was there` }),
   },
   {
     key: 'mill',
-    when: (x) => x.s.site.kind !== 1 && site(x)?.river === true,
+    when: (x) => !x.s.site.river && site(x)?.river === true,
     why: ({ to }) => ({ fact: `{settlement/${to}} had the river to turn its mills` }),
   },
   {
@@ -641,21 +727,19 @@ const ENDINGS: readonly Ending[] = [
 
 /**
  * How an old place ends: by the last thing that struck it, or else by one of the endings that are
- * true of it, and not one that a place near it had. Notes that its ground is given up for good.
+ * true of it, and not one that a place near it had. Those give the ground up for good; a place that was
+ * struck may be lived in again.
  */
 function endingOf(x: Leaving, hit: readonly Cause[]): Cause[] {
   const { sim, region, s } = x;
-  if (hit.length > 0) {
-    s.spent = 'struck';
-    return [...hit];
-  }
+  if (hit.length > 0) return [...hit];
   const near = new Set(
     [region, ...sim.land.ways[region].map((w) => w.to)].flatMap((i) =>
       sim.ruined[i].map((id) => sim.settlements[id].spent),
     ),
   );
   const fits = ENDINGS.filter(
-    (e) => (e.kind === undefined || e.kind === s.site.kind) && (!e.when || e.when(x)),
+    (e) => (e.kind === undefined || e.kind.includes(s.site.kind)) && (!e.when || e.when(x)),
   );
   const fresh = fits.filter((e) => !near.has(e.key));
   const pool = fresh.length > 0 ? fresh : fits;
@@ -679,21 +763,19 @@ export function settle(
   const r = sim.rng('settling');
   const sites = sim.land.sites[region];
   const stands = new Set(sim.standing[region].map((id) => sim.settlements[id].site));
-  const era = ramp(sim.year, 0.83 * sim.end, 0.4 * sim.end);
-  const spent = new Set(
-    sim.ruined[region]
-      .filter((id) => sim.settlements[id].spent || lastState(sim.settlements[id]).year === sim.year)
-      .map((id) => sim.settlements[id].site),
+  const late = sim.year / sim.end;
+  const empty = new Map(
+    sim.ruined[region].map((id) => [sim.settlements[id].site, sim.settlements[id]]),
   );
   const at = draw(
     r,
-    sites.map((s) =>
-      stands.has(s) || spent.has(s)
-        ? 0
-        : s.engine >= 0
-          ? Math.sqrt(s.weight)
-          : Math.sqrt(s.weight) * 0.55 * era,
-    ),
+    sites.map((s) => {
+      const old = empty.get(s);
+      if (stands.has(s) || old?.spent) return 0;
+      if (old && sim.year - lastState(old).year < PEOPLE_TUNING.haunted) return 0;
+      const [first, last] = FASHION[s.kind] ?? [1, 1];
+      return s.weight * lerp(first, last, late) * (old ? 0.35 : 1);
+    }),
   );
   if (at < 0) return 0;
   const site = sites[at];
@@ -701,7 +783,7 @@ export function settle(
   if (ruin !== undefined) return refound(sim, ruin, settlers, because) + 1;
   const id = sim.settlements.length;
   const first = sim.standing[region].length === 0 && sim.culture[region] < 0;
-  const where = site.engine < 0 ? ` ${OLD_WORDS[site.kind]}` : '';
+  const where = ` ${PLACE_WORDS[site.kind]}`;
   const e = sim.emit(
     'settlement-founded',
     region,
@@ -731,7 +813,8 @@ export function settle(
     rec: {
       id,
       names: [{ year: sim.year, name: name.id }],
-      engine: site.engine,
+      place: site.place,
+      kind: site.kind,
       region,
       dir: [...site.dir],
       founded: sim.year,
@@ -742,6 +825,8 @@ export function settle(
       events: [e.id],
     },
     site,
+    // Some places have luck, and the first in a region has a start on the rest.
+    pull: site.weight * r.range(0.45, 1.55) * (first ? 1.5 : 1),
     people: 0,
     state: 'thriving',
     noted: -1,
@@ -891,8 +976,8 @@ const sizeWords = (n: number): string => {
  */
 function joinIn(sim: Sim, region: number, id: number): void {
   const list = sim.standing[region];
-  const sum = list.reduce((n, x) => n + sim.settlements[x].site.weight, 0);
-  const left = sum / (sum + sim.settlements[id].site.weight);
+  const sum = list.reduce((n, x) => n + sim.settlements[x].pull, 0);
+  const left = sum / (sum + sim.settlements[id].pull);
   for (const x of list) {
     const { best, least } = sim.settlements[x];
     best.people *= left;
@@ -905,10 +990,10 @@ function joinIn(sim: Sim, region: number, id: number): void {
 function share(sim: Sim, region: number): void {
   const list = sim.standing[region];
   let sum = 0;
-  for (const id of list) sum += sim.settlements[id].site.weight;
+  for (const id of list) sum += sim.settlements[id].pull;
   for (const id of list) {
     const s = sim.settlements[id];
-    s.people = (sim.people[region] * 0.92 * s.site.weight) / sum;
+    s.people = (sim.people[region] * 0.92 * s.pull) / sum;
     if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
     if (s.people > s.best.people) measure(sim, s);
     if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
@@ -923,22 +1008,65 @@ function note(sim: Sim, s: LiveSettlement): void {
   else list.push(entry);
 }
 
+/**
+ * The bread that comes from elsewhere, and so where cities can be: a realm feeds its court, and
+ * trade the port it lands in. A town grows into its share slowly and loses it faster.
+ */
+function feedTowns(sim: Sim): void {
+  const T = PEOPLE_TUNING;
+  const due = new Float64Array(sim.land.count);
+  for (const live of sim.living) {
+    const rest = Math.max(0, live.people - sim.people[live.capitalRegion]);
+    due[live.capitalRegion] += T.court * rest * (0.6 + 0.8 * live.cohesion);
+    let partners = 0;
+    for (const id of live.neighbors.keys()) {
+      const rel = sim.known(live.id, id);
+      if (rel && inForce(sim, rel.trade)) partners++;
+    }
+    if (partners === 0) continue;
+    let port = -1;
+    const { harbor } = sim.land.s.regions;
+    for (const i of live.regions)
+      if (
+        harbor[i] > 0.4 &&
+        (port < 0 || harbor[i] * sim.people[i] > harbor[port] * sim.people[port])
+      )
+        port = i;
+    if (port >= 0) due[port] += T.landing * live.people * Math.min(3, partners);
+  }
+  for (let i = 0; i < due.length; i++) {
+    const to = Math.min(T.greatest, due[i]);
+    sim.fed[i] += (to - sim.fed[i]) * (to > sim.fed[i] ? 0.08 : 0.2);
+  }
+  // Within a region, the seat and the port draw the people, and a road brings them.
+  const onRoad = new Set(sim.roads.flatMap((x) => x.ends));
+  for (let i = 0; i < due.length; i++)
+    for (const id of sim.standing[i]) {
+      const s = sim.settlements[id];
+      const want =
+        s.site.weight *
+        (isCapital(sim, id) ? 12 : 1) *
+        (s.site.port ? 1.5 : 1) *
+        (onRoad.has(id) ? 1.4 : 1);
+      if (want > s.pull) s.pull += (want - s.pull) * 0.06;
+    }
+}
+
 /** Settlements founded where the people have room to spread, and left where they have not. */
 export function growSettlements(sim: Sim): void {
   const { land } = sim;
+  const T = PEOPLE_TUNING;
   const r = sim.rng('settlements');
-  // Every old place has the same chance of being left in any year of the span, so that the ruins
-  // are of all ages and the last are empty before the present.
-  const [from, until] = PEOPLE_TUNING.leaving.map((x) => x * sim.end);
-  const leaving = sim.year < from ? 0 : TICK / Math.max(TICK, until - sim.year);
+  feedTowns(sim);
   for (let i = 0; i < land.count; i++) {
     const p = sim.people[i];
     if (p <= 0 || sim.culture[i] < 0) continue;
     const sites = land.sites[i];
-    const engines = land.engineSites[i];
-    const total = engines + (sim.year < 0.8 * sim.end ? (sites.length - engines) * 0.25 : 0);
-    const share01 = clamp01(p / (0.62 * land.capacity[i]));
-    const wanted = Math.max(1, Math.min(sites.length, Math.round(total * share01)));
+    // A city's people live in the city, and ask for no more villages.
+    const wanted = Math.max(
+      1,
+      Math.min(sites.length, Math.round(Math.max(0, p - sim.fed[i]) / T.village)),
+    );
     const list = sim.standing[i];
     if (list.length === 0 && p >= 25) settle(sim, i, [{ fact: 'the farms had grown together' }]);
     else if (list.length < wanted && p > 90 * (list.length + 1) && r.chance(0.3)) {
@@ -949,9 +1077,9 @@ export function growSettlements(sim: Sim): void {
         },
       ]);
     } else if (list.length > wanted + 1 && r.chance(0.04)) {
-      const least = list.reduce((a, b) =>
-        sim.settlements[b].people < sim.settlements[a].people ? b : a,
-      );
+      const least = list
+        .filter((id) => !isCapital(sim, id))
+        .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
       const why = sim.causesOf(sim.blows[i], 2);
       abandon(
         sim,
@@ -963,69 +1091,31 @@ export function growSettlements(sim: Sim): void {
     }
     for (const id of [...sim.standing[i]]) {
       const s = sim.settlements[id];
-      if (s.site.engine >= 0) continue;
+      // Nobody gives up a place they have just built, a seat, or the only one there is.
+      if (sim.standing[i].length < 2 || isCapital(sim, id)) continue;
+      if (sim.year - lastState(s).year < 40) continue;
       const hit = sim.causesOf(sim.blows[i], 1, 0.3);
-      if (!r.chance(leaving * (hit.length > 0 ? PEOPLE_TUNING.struck : 1))) continue;
-      // Nobody gives up a place they have just built, but in the last years of all.
-      if (leaving < 1 && sim.year - s.rec.states[s.rec.states.length - 1].year < 40) continue;
-      if (engines > 0 && todays(sim, i) < 0) settleEngine(sim, i, id);
-      const to = todays(sim, i);
-      if (engines > 0 && to < 0 && leaving < 1) continue;
+      const firm =
+        (s.people > 1000 ? 4 : s.people > 400 ? 2 : 1) * (0.5 + 2 * land.quality(s.site));
+      const [first, last] = FASHION[s.site.kind] ?? [1, 1];
+      const rate = TICK / (T.lasts * firm * lerp(first, last, sim.year / sim.end));
+      if (!r.chance(rate * (hit.length > 0 ? T.struck : 1))) continue;
+      const to = sim.standing[i].reduce(
+        (a, b) =>
+          b !== id && (a < 0 || sim.settlements[b].people > sim.settlements[a].people) ? b : a,
+        -1,
+      );
       const why = endingOf({ sim, region: i, s, to }, hit);
-      if (isCapital(sim, id) && to >= 0) moveSeat(sim, i, id, to, why);
-      abandon(sim, id, [
-        ...why,
-        {
-          fact:
-            to >= 0
-              ? `there was room for them in {settlement/${to}}`
-              : 'there was land for single farms, and they went to live on it',
-        },
-      ]);
+      abandon(sim, id, [...why, { fact: `there was room for them in {settlement/${to}}` }]);
     }
     share(sim, i);
     for (const id of sim.standing[i]) markSize(sim, id);
   }
 }
 
-/** The first of today's settlements that stands in a region, −1 for none. */
-const todays = (sim: Sim, region: number): number =>
-  sim.standing[region].find((x) => sim.settlements[x].site.engine >= 0) ?? -1;
-
-/** Founds the best place of today's that is still free, for the people of an old one. */
-function settleEngine(sim: Sim, region: number, old: number): void {
-  const before = sim.standing[region].map((id) => sim.settlements[id].site);
-  const free = sim.land.sites[region].some((s) => s.engine >= 0 && !before.includes(s));
-  if (!free) return;
-  settle(sim, region, [
-    {
-      event: sim.settlements[old].rec.states[0].event,
-      how: `the people of {settlement/${old}} were looking for better ground`,
-    },
-  ]);
-}
-
 function isCapital(sim: Sim, id: number): boolean {
   const realm = sim.owner[sim.settlements[id].rec.region];
   return realm >= 0 && sim.realms[realm].capital === id;
-}
-
-function moveSeat(sim: Sim, region: number, from: number, to: number, because: Cause[]): void {
-  const live = sim.realms[sim.owner[region]];
-  live.capital = to;
-  live.rec.capitals.push({ year: sim.year, settlement: to });
-  sim.emit(
-    'capital-moved',
-    region,
-    `The court of {realm/${live.id}} moved from {settlement/${from}} to {settlement/${to}}`,
-    {
-      who: [['realm', `realm/${live.id}`]],
-      because,
-      effects: [{ what: 'gained', ref: `settlement/${to}`, text: 'became the capital' }],
-      weight: 0.2,
-      settlement: to,
-    },
-  );
 }
 
 /** Marks when a settlement becomes a city, declines, and recovers. */

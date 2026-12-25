@@ -120,7 +120,7 @@ export const WONDERS = [
   'basalt causeway',
 ] as const;
 
-/** `SETTLEMENT_PORT | SETTLEMENT_RIVER | SETTLEMENT_COAST`, graph/graph.ts. */
-export const SITE_PORT = 1;
-export const SITE_RIVER = 2;
-export const SITE_COAST = 4;
+/** Flags of a place: a harbor for ships, a river, the sea. The same bits as a settlement's in graph/graph.ts. */
+export const PLACE_PORT = 1;
+export const PLACE_RIVER = 2;
+export const PLACE_COAST = 4;

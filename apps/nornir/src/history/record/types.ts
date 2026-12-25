@@ -12,6 +12,7 @@
  * record changes without one.
  */
 import type { Language, Name, NameId } from '../../naming/types';
+import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
 export const RECORD_VERSION = 1;
@@ -93,6 +94,7 @@ export type EventKind =
   // unnamed adventurers
   | 'deed'
   | 'faction-formed'
+  | 'faction-pact'
   | 'tribe-named';
 
 /** A cause: an earlier event, or a fact that no one did. `how` completes "because …". */
@@ -234,8 +236,9 @@ export interface Settlement {
   id: number;
   /** Its names over time; the last is today's. */
   names: { year: number; name: NameId }[];
-  /** The engine's settlement it stands on (index in the world graph), −1 on an old site. */
-  engine: number;
+  /** The place it stands on: an index into the snapshot's `places`, and what is good about it. */
+  place: number;
+  kind: PlaceKind;
   region: number;
   dir: [number, number, number];
   founded: number;
@@ -358,7 +361,7 @@ export type ProposedEdit =
       class: 'road' | 'track';
       /**
        * Waypoints from town to town for the engine's aligner, xyz interleaved: the stretches to
-       * lay, and those where a road runs already (today's, or one an earlier trace asks for), which
+       * lay, and those where a road runs already, which an earlier trace asks for and which
        * ask nothing of the ground.
        */
       legs: number[][];
@@ -440,7 +443,8 @@ export interface Faction {
   attitudes: {
     faction: number;
     score: number;
-    stance: 'hostile' | 'wary' | 'friendly';
+    /** Allied factions are sworn to each other, by the event the reason rests on (D-1120). */
+    stance: 'hostile' | 'wary' | 'friendly' | 'allied';
     because: string;
     /** The event the reason rests on, where it is one. */
     event?: number;

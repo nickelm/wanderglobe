@@ -31,7 +31,7 @@ it(`writes the snapshot of seed ${seed}`, () => {
     [
       `${file}: ${(text.length / 1e6).toFixed(2)} MB, digest ${s.digest}, generator ${s.source.generator}`,
       `${s.regions.count} regions of ${(area / s.regions.count).toFixed(0)} km² on average, ${s.edges.count} borders, ${s.crossings.count} sea crossings`,
-      `${s.sites.count} settlements of today, ${s.oldSites.count} empty sites, ${s.features.length} features`,
+      `${s.places.count} places to settle, ${s.features.length} features`,
     ].join('\n'),
   );
 });

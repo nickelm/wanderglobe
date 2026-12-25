@@ -14,6 +14,8 @@
  */
 export * from './chronicle/chronicle';
 export * from './chronicle/prose';
+export { settlementPlan } from './plan';
+export type { PlannedRoad, PlannedSettlement, SettlementPlan } from './plan';
 export * from './record/timeline';
 export * from './record/types';
 export { simulateHistory } from './sim/simulate';

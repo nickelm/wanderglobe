@@ -242,8 +242,7 @@ export function leaveTraces(sim: Sim): Trace[] {
   /** Stretches a road of the past has asked for already, by their two regions. */
   const laid = new Set<number>();
   for (const road of sim.roads) {
-    // Where most of it runs beside a road of today, people still walk it.
-    let today = 0;
+    // Where both its towns stand and some realm holds the land between, people still walk it.
     const legs: number[][] = [];
     const kept: number[][] = [];
     const point = (k: number): Dir =>
@@ -255,16 +254,17 @@ export function leaveTraces(sim: Sim): Trace[] {
     let runs: number[][] | null = null;
     for (let k = 1; k < road.path.length; k++) {
       const way = land.ways[road.path[k - 1]].find((w) => w.to === road.path[k] && !w.bySea)!;
-      const engine = land.s.edges.road[way.edge] > 0;
-      if (engine) today++;
-      const into = engine || laid.has(way.edge) ? kept : legs;
+      const into = laid.has(way.edge) ? kept : legs;
       laid.add(way.edge);
       if (into !== runs) into.push([...point(k - 1)]);
       runs = into;
       into[into.length - 1].push(...point(k));
     }
     const realm = sim.realms[road.realm].rec;
-    const used = today >= (road.path.length - 1) * 0.6 || realm.died < 0;
+    const used =
+      realm.died < 0 ||
+      (road.ends.every((id) => sim.settlements[id].state !== 'ruined') &&
+        road.path.every((i) => sim.owner[i] >= 0));
     const mid = road.path[road.path.length >> 1];
     add({
       kind: 'road',

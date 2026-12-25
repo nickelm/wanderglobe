@@ -856,7 +856,7 @@ function sack(
   const s = sim.settlements[seat];
   const region = s.rec.region;
   const lost = sim.people[region] * r.range(0.25, 0.55);
-  const gone = r.chance(s.site.engine < 0 ? 0.6 : 0.16) && sim.standing[region].length > 1;
+  const gone = r.chance(s.people < 700 ? 0.45 : 0.12) && sim.standing[region].length > 1;
   const e = sim.emit(
     'settlement-sacked',
     region,

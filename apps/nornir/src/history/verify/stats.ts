@@ -1,5 +1,5 @@
 /** The shape of a history in numbers, and whether it went flat: one realm over all, or no events. */
-import { RegionMap } from '../record/timeline';
+import { RegionMap, settlementPeopleAt, sizeOf } from '../record/timeline';
 import type { HistoryRecord } from '../record/types';
 
 export interface HistoryStats {
@@ -27,14 +27,18 @@ export interface HistoryStats {
   /** Shares of the people, the largest first. */
   factions: number[];
   hostilePairs: number;
+  alliedPairs: number;
+  /** Kinds of people that ever had a culture, of the five. */
+  peoples: number;
   ruins: number;
   deeds: number;
   /** Largest share of the peopled land one realm ever held, when, and its share today. */
   dominance: { most: number; year: number; now: number; years: number };
   /** Longest stretch after year 500 without a war beginning or an event of weight 0.5. */
   quiet: { years: number; from: number };
-  /** Settlements of the engine that stand in the record, and all it has with 100 people. */
-  covered: number;
+  /** Settlements that stand today, and those of 10,000 people and more. */
+  standing: number;
+  cities: number;
   flags: string[];
 }
 
@@ -77,10 +81,11 @@ export function statsOf(record: HistoryRecord): HistoryStats {
 
   let people = 0;
   for (let r = 0; r < n; r++) people += regions.people[last * n + r];
-  const hostile = record.factions.reduce(
-    (s, f) => s + f.attitudes.filter((a) => a.stance === 'hostile').length,
-    0,
-  );
+  const pairs = (stance: string): number =>
+    record.factions.reduce(
+      (sum, f) => sum + f.attitudes.filter((a) => a.stance === stance).length,
+      0,
+    ) / 2;
   const ruins = record.settlements.filter((s) => s.states[s.states.length - 1].state === 'ruined');
   const stats: HistoryStats = {
     seed: record.seed,
@@ -107,12 +112,17 @@ export function statsOf(record: HistoryRecord): HistoryStats {
     faiths: record.faiths.length,
     livingFaiths: record.faiths.filter((f) => f.died < 0).length,
     factions: record.factions.map((f) => f.share).sort((a, b) => b - a),
-    hostilePairs: hostile / 2,
+    hostilePairs: pairs('hostile'),
+    alliedPairs: pairs('allied'),
+    peoples: new Set(record.cultures.map((c) => c.people)).size,
+    standing: record.settlements.length - ruins.length,
+    cities: record.settlements.filter(
+      (s) => sizeOf(settlementPeopleAt(s, record.endYear)) === 'city',
+    ).length,
     ruins: ruins.length,
     deeds: record.deeds.length,
     dominance,
     quiet,
-    covered: record.settlements.length - ruins.length,
     flags: [],
   };
   const { flags } = stats;
@@ -120,6 +130,7 @@ export function statsOf(record: HistoryRecord): HistoryStats {
   if (dominance.years >= 300) flags.push(`one realm held over half for ${dominance.years} years`);
   if (quiet.years >= 150) flags.push(`nothing of note from ${quiet.from} for ${quiet.years} years`);
   if (stats.wars < 30) flags.push(`only ${stats.wars} wars`);
+  if (stats.standing < 1000) flags.push(`only ${stats.standing} settlements today`);
   if (stats.living < 5) flags.push(`only ${stats.living} realms today`);
   if (stats.factions.length < 3 || stats.factions.length > 5)
     flags.push(`${stats.factions.length} factions`);

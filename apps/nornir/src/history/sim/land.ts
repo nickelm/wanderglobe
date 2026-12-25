@@ -6,9 +6,9 @@
 import { MinHeap } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
 import { clamp01, lerp, log, ramp } from '../maths';
-import type { HistorySnapshot } from '../snapshot/format';
-import { OLD_SITE_KINDS } from '../snapshot/format';
-import { BIOMES, PROVINCES, ROCKS, SITE_COAST, SITE_PORT, SITE_RIVER } from '../snapshot/tables';
+import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
+import { PLACE_KINDS } from '../snapshot/format';
+import { BIOMES, PROVINCES, ROCKS, PLACE_COAST, PLACE_PORT, PLACE_RIVER } from '../snapshot/tables';
 import type { BiomeName, ProvinceName, RockName } from '../snapshot/tables';
 
 export type Licensed = [concept: ConceptId, weight: number][];
@@ -44,12 +44,10 @@ const DRY = new Set<BiomeName>([
 ]);
 
 export const LAND_TUNING = {
-  /** The land's best state carries this many times the people the engine settles today. */
-  fullness: 1.3,
-  /** Share of the capacity that follows the engine's settlements; the rest follows the land. */
-  engineShare: 0.5,
-  /** People a square kilometer of the best land carries where the engine settles nobody. */
-  bare: 6,
+  /** People a square kilometer of the best land feeds in its best state. */
+  feeds: 6.5,
+  /** Share of that which follows the engine's habitability of the ground; the rest follows the climate. */
+  ground: 0.5,
   /** Cost of taking ship (km) and of a kilometer at sea against one on foot. */
   embark: 18,
   sea: 0.55,
@@ -67,17 +65,16 @@ export interface Way {
 
 /** A place where a settlement can stand. */
 export interface Site {
-  /** Index in the world graph, −1 for an old site. */
-  engine: number;
+  /** Index into the snapshot's places. */
+  place: number;
   dir: [number, number, number];
   region: number;
-  /** How many people it draws, relative to the others of its region. */
+  /** How good the ground is, relative to the others of its region. */
   weight: number;
   port: boolean;
   river: boolean;
   coast: boolean;
-  /** One of `OLD_SITE_KINDS`, −1 for an engine site. */
-  kind: number;
+  kind: PlaceKind;
 }
 
 export class Land {
@@ -85,10 +82,8 @@ export class Land {
   readonly ways: readonly (readonly Way[])[];
   /** People each region can carry in its best state. */
   readonly capacity: Float32Array;
-  /** Sites of each region, the best first; old sites after the engine's. */
+  /** Sites of each region, the best first. */
   readonly sites: readonly (readonly Site[])[];
-  /** How many of them are the engine's. */
-  readonly engineSites: Uint8Array;
   readonly biome: readonly BiomeName[];
   readonly stone: readonly RockName[];
   readonly province: readonly ProvinceName[];
@@ -106,10 +101,6 @@ export class Land {
     this.ways = this.makeWays();
     this.capacity = this.makeCapacity();
     this.sites = this.makeSites();
-    this.engineSites = Uint8Array.from(
-      this.sites,
-      (list) => list.filter((x) => x.engine >= 0).length,
-    );
     const features: number[][] = Array.from({ length: this.count }, () => []);
     s.features.forEach((f, i) => f.regions.forEach((q) => q >= 0 && features[q].push(i)));
     this.features = features;
@@ -129,9 +120,8 @@ export class Land {
       const climb = Math.max(0, e.pass[i] - Math.min(r.height[a], r.height[b]));
       const cold = Math.max(0, -5 - (r.temperature[a] + r.temperature[b]) / 2) / 25;
       const dry = (DRY.has(this.biome[a]) ? 0.3 : 0) + (DRY.has(this.biome[b]) ? 0.3 : 0);
-      const road = e.road[i] === 2 ? 0.75 : e.road[i] === 1 ? 0.88 : 1;
       const cost =
-        (e.distance[i] / 1000) * (1 + climb / 250 + Math.min(1.5, cold) + dry) * road +
+        (e.distance[i] / 1000) * (1 + climb / 250 + Math.min(1.5, cold) + dry) +
         ramp(e.river[i], 20, 400) * 8;
       ways[a].push({ to: b, cost, bySea: false, edge: i });
       ways[b].push({ to: a, cost, bySea: false, edge: i });
@@ -151,8 +141,6 @@ export class Land {
   private makeCapacity(): Float32Array {
     const r = this.s.regions;
     const land = new Float64Array(this.count);
-    let sumLand = 0;
-    let sumEngine = 0;
     for (let i = 0; i < this.count; i++) {
       const biome = this.biome[i];
       const water = clamp01(log(1 + r.river[i]) / log(300));
@@ -167,63 +155,33 @@ export class Land {
       if (r.coast[i] > 0) y += 0.12 + 0.2 * r.harbor[i];
       y += 0.1 * Math.min(1, r.lake[i] * 4);
       if (biome === 'ice sheet') y = 0;
-      land[i] = y * r.area[i];
-      sumLand += land[i];
-      sumEngine += r.people[i];
+      const { feeds, ground } = LAND_TUNING;
+      land[i] = Math.round(
+        feeds * r.area[i] * (y * (1 - ground) + 1.6 * r.habitability[i] * ground),
+      );
     }
-    const total = sumEngine > 0 ? sumEngine * LAND_TUNING.fullness : sumLand * LAND_TUNING.bare;
-    // Land nobody settles today, or that bears nothing, is told by the other of the two alone.
-    const share = sumEngine <= 0 ? 0 : sumLand <= 0 ? 1 : LAND_TUNING.engineShare;
-    return Float32Array.from(land, (x, i) =>
-      Math.round(
-        total *
-          ((x / Math.max(1e-9, sumLand)) * (1 - share) +
-            (r.people[i] / Math.max(1e-9, sumEngine)) * share),
-      ),
-    );
+    return Float32Array.from(land);
   }
 
   private makeSites(): Site[][] {
-    const { sites, oldSites } = this.s;
+    const { places: p } = this.s;
     const out: Site[][] = Array.from({ length: this.count }, () => []);
-    const dirOf = (a: Float32Array, i: number): [number, number, number] => [
-      a[i * 3],
-      a[i * 3 + 1],
-      a[i * 3 + 2],
-    ];
-    for (let i = 0; i < sites.count; i++) {
-      const flags = sites.flags[i];
-      out[sites.region[i]]?.push({
-        engine: i,
-        dir: dirOf(sites.dir, i),
-        region: sites.region[i],
-        weight: sites.population[i],
-        port: (flags & SITE_PORT) !== 0,
-        river: (flags & SITE_RIVER) !== 0,
-        coast: (flags & SITE_COAST) !== 0,
-        kind: -1,
+    for (let i = 0; i < p.count; i++) {
+      const flags = p.flags[i];
+      const kind = PLACE_KINDS[p.kind[i]];
+      out[p.region[i]]?.push({
+        place: i,
+        dir: [p.dir[i * 3], p.dir[i * 3 + 1], p.dir[i * 3 + 2]],
+        region: p.region[i],
+        // A harbor or a ford draws people beyond what its fields would.
+        weight: (0.1 + p.quality[i]) * (kind === 'harbor' ? 1.8 : kind === 'ford' ? 1.4 : 1),
+        port: (flags & PLACE_PORT) !== 0,
+        river: (flags & PLACE_RIVER) !== 0,
+        coast: (flags & PLACE_COAST) !== 0,
+        kind,
       });
     }
-    for (const list of out) list.sort((a, b) => b.weight - a.weight || a.engine - b.engine);
-    for (let i = 0; i < oldSites.count; i++) {
-      const region = oldSites.region[i];
-      const list = out[region];
-      if (!list) continue;
-      const kind = OLD_SITE_KINDS[oldSites.kind[i]];
-      // As good as the region's middling villages: good enough to begin at, not to last.
-      const others = list.filter((x) => x.engine >= 0);
-      const middling = others[others.length >> 1]?.weight ?? 160;
-      list.push({
-        engine: -1,
-        dir: dirOf(oldSites.dir, i),
-        region,
-        weight: Math.max(120, Math.min(900, middling)) * 0.9,
-        port: false,
-        river: kind === 'river bank',
-        coast: kind === 'cove',
-        kind: oldSites.kind[i],
-      });
-    }
+    for (const list of out) list.sort((a, b) => b.weight - a.weight || a.place - b.place);
     return out;
   }
 
@@ -282,6 +240,11 @@ export class Land {
     return ramp(this.s.regions.relief[region], 12, 90);
   }
 
+  /** The habitability of a site's own ground, 0..1. */
+  quality(site: Site): number {
+    return this.s.places.quality[site.place];
+  }
+
   isDry(region: number): boolean {
     return DRY.has(this.biome[region]);
   }
@@ -322,11 +285,12 @@ export class Land {
     const t = r.temperature[region];
     const has = (id: ConceptId): boolean => out.some((x) => x[0] === id);
     if (site) {
-      if (site.river || (site.engine < 0 && site.kind === 1)) add(3, 'river', 'ford', 'stream');
+      if (site.river) add(2.5, 'river', 'stream');
+      if (site.kind === 'ford') add(4, 'ford');
       if (site.port) add(3, 'harbor', 'ship');
-      if (site.coast || site.kind === 2) add(2, 'bay', 'coast', 'sea');
-      if (site.kind === 0) add(3, 'hill', 'high', 'ridge', 'watch');
-      if (site.kind === 3) add(2, 'field', 'farm');
+      if (site.coast) add(2, 'bay', 'coast', 'sea');
+      if (site.kind === 'hilltop') add(3, 'hill', 'high', 'ridge', 'watch');
+      if (site.kind === 'open ground') add(2, 'field', 'farm');
     } else {
       if (r.river[region] > 3) add(2, 'river');
       if (r.coast[region] > 0.2) add(2, 'coast', 'sea');

@@ -9,6 +9,7 @@ import {
   Chronicle,
   decodeSnapshot,
   plain,
+  settlementPlan,
   simulateHistory,
   snapshotDigest,
   statsOf,
@@ -70,14 +71,13 @@ describe('a history of seed 1983', () => {
     }
   });
 
-  it('empties the old places one by one, and for good', () => {
+  it('leaves ruins of every age', () => {
     const left = record.traces.filter((t) => t.kind === 'ruin').map((t) => t.left);
     for (let year = 0; year < record.endYear; year += 100)
       expect(left.filter((y) => y >= year && y < year + 100).length).toBeLessThan(
-        left.length * 0.15,
+        left.length * 0.25,
       );
-    const count = (kind: string): number => record.events.filter((e) => e.kind === kind).length;
-    expect(count('settlement-refounded')).toBeLessThan(count('settlement-abandoned') * 0.1);
+    expect(left.filter((y) => y < 1500).length).toBeGreaterThan(left.length * 0.1);
   });
 
   it('retells a cause in the names of its own year', () => {
@@ -93,13 +93,39 @@ describe('a history of seed 1983', () => {
     expect(told).toBeGreaterThan(1000);
   });
 
-  it('leaves every settlement of today but a few standing, and the old sites empty', () => {
-    const there = record.settlements.filter(
-      (s) => s.states[s.states.length - 1].state !== 'ruined',
-    );
-    expect(there.every((s) => s.engine >= 0)).toBe(true);
-    const peopled = snapshot.sites.count;
-    expect(there.length / peopled).toBeGreaterThan(0.95);
+  it('decides itself where the towns are, and hands the world’s builder a plan of them', () => {
+    const { settlements, roads } = settlementPlan(record, snapshot);
+    expect(settlements.length).toBeGreaterThan(2000);
+    expect(settlements.length).toBeLessThan(0.85 * snapshot.places.count);
+    const of = (least: number): number => settlements.filter((s) => s.people >= least).length;
+    // Few cities, some towns and many villages, by the history's own doing.
+    expect(of(6_000)).toBeGreaterThan(2);
+    expect(of(1_000)).toBeGreaterThan(100);
+    expect(of(1_000)).toBeLessThan(0.25 * settlements.length);
+    expect(new Set(settlements.map((s) => s.kind)).size).toBe(6);
+    expect(settlements.every((s) => s.name !== '' && s.culture >= 0 && s.age >= 0)).toBe(true);
+    // The capitals are among the large ones: a court feeds its town.
+    const seats = settlements.filter((s) => s.capitalOf >= 0);
+    expect(seats.length).toBe(record.realms.filter((x) => x.died < 0).length);
+    const median = settlements[settlements.length >> 1].people;
+    expect(seats.filter((s) => s.people > 2 * median).length).toBeGreaterThan(seats.length / 2);
+    expect(roads.length).toBeGreaterThan(10);
+  });
+
+  it('places other towns on the same land from another seed', () => {
+    const other = simulateHistory(snapshot, { seed: 'elsewhere' });
+    const places = (r: HistoryRecord): Set<number> =>
+      new Set(
+        settlementPlan(r, snapshot)
+          .settlements.slice(0, 100)
+          .map((s) => r.settlements[s.id].place),
+      );
+    const [a, b] = [places(record), places(other)];
+    expect([...a].filter((x) => b.has(x)).length).toBeLessThan(50);
+  }, 60_000);
+
+  it('has all five kinds of people, vättar among them', () => {
+    expect(new Set(record.cultures.map((c) => c.people)).size).toBe(5);
   });
 
   it('tells wars by their own reasons, and calls sworn allies to both sides', () => {
@@ -220,8 +246,7 @@ describe('a small land and a short time', () => {
       regions: rows(whole.regions, kept),
       edges: links(whole.edges),
       crossings: links(whole.crossings),
-      sites: places(whole.sites),
-      oldSites: places(whole.oldSites),
+      places: places(whole.places),
       features: whole.features.map((f) => ({
         ...f,
         regions: f.regions.filter((r) => at.has(r)).map((r) => at.get(r)!),
@@ -237,20 +262,17 @@ describe('a small land and a short time', () => {
     expect(record.shards.length).toBeGreaterThan(1);
   });
 
-  it('runs on a land the engine settles nowhere', () => {
+  it('runs on a land with no place to settle', () => {
     const land = part(300, 40);
-    land.regions.people.fill(0);
-    const empty = { ...land, sites: { ...land.sites, count: 0 } };
+    const empty = { ...land, places: { ...land.places, count: 0 } };
     const record = simulateHistory(empty, { seed: 1 });
     expect(checkRecord(record)).toEqual([]);
     expect(record.regions.capacity.every((c) => c >= 0)).toBe(true);
   });
 
-  it('ends sooner if asked, with the old places empty all the same', () => {
+  it('ends sooner if asked', () => {
     const record = simulateHistory(whole, { seed: 1, years: 1500 });
     expect(checkRecord(record)).toEqual([]);
-    const count = (kind: string): number => record.events.filter((e) => e.kind === kind).length;
-    expect(count('settlement-refounded')).toBeLessThan(count('settlement-abandoned') * 0.1);
   }, 60_000);
 });
 

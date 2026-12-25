@@ -231,6 +231,16 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     !record.factions.some((f) => f.attitudes.some((a) => a.stance === 'hostile'))
   )
     say('no two factions are enemies');
+  for (const f of record.factions) {
+    const allies = f.attitudes.filter((a) => a.stance === 'allied');
+    if (allies.length > 1) say(`faction ${f.id} is sworn to ${allies.length} others`);
+    for (const a of allies) {
+      const back = record.factions[a.faction].attitudes.find((x) => x.faction === f.id)!;
+      if (back.stance !== 'allied') say(`faction ${a.faction} is not sworn to ${f.id} in turn`);
+      if (a.event === undefined || events[a.event].kind !== 'faction-pact')
+        say(`factions ${f.id} and ${a.faction} are allied by no pact`);
+    }
+  }
   // ---- Faiths, crafts, factions' reasons and deeds that went badly ----
   for (const f of faiths) {
     const at = `faith ${f.id}`;
@@ -392,8 +402,13 @@ function checkLand(record: HistoryRecord, say: (text: string) => void): void {
           say(`${at} is lived in again and does not say since when it stood empty`);
       }
     });
-    if (s.engine < 0 && s.states[s.states.length - 1].state !== 'ruined')
-      say(`${at} stands on an old site today`);
+  }
+
+  const at = new Map<number, number>();
+  for (const s of settlements) {
+    const other = at.get(s.place);
+    if (other !== undefined) say(`settlements ${other} and ${s.id} have one place`);
+    at.set(s.place, s.id);
   }
 
   const laid = new Set<string>();

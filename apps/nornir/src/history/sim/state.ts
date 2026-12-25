@@ -136,6 +136,8 @@ export interface Claim {
 export interface LiveSettlement {
   rec: Settlement;
   site: Site;
+  /** How much it draws of its region's people, against the others there. */
+  pull: number;
   people: number;
   state: SettlementState;
   /** The people count last written down. */
@@ -298,6 +300,8 @@ export class Sim {
   readonly waste: Float32Array;
   /** What the climate leaves of the harvest, 1 in a common year. */
   readonly harvest: Float32Array;
+  /** People a region feeds beyond its fields: the court, the ships and the carts bring the bread. */
+  readonly fed: Float32Array;
   readonly blows: Blow[][];
   /** Settlements that stand, and those that fell, by region. */
   readonly standing: number[][];
@@ -336,6 +340,7 @@ export class Sim {
     this.minorityShare = new Float32Array(n);
     this.waste = new Float32Array(n);
     this.harvest = new Float32Array(n).fill(1);
+    this.fed = new Float32Array(n);
     this.blows = Array.from({ length: n }, () => []);
     this.standing = Array.from({ length: n }, () => []);
     this.ruined = Array.from({ length: n }, () => []);
@@ -450,9 +455,7 @@ export class Sim {
   carries(region: number): number {
     const skill = 0.5 + 0.5 * clamp01(this.year / (0.8 * this.end));
     return (
-      this.land.capacity[region] *
-      skill *
-      this.harvest[region] *
+      (this.land.capacity[region] * skill * this.harvest[region] + this.fed[region]) *
       (1 - 0.75 * this.corruption[region]) *
       (1 - 0.6 * this.waste[region])
     );
