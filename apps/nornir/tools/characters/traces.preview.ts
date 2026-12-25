@@ -47,7 +47,7 @@ import { PROVING_LIGHT } from '../../src/app/proving/scene';
 import { CombatDrive } from '../../src/game/animation';
 import { defaultPlayer } from '../../src/game/character/player';
 import { shapeNamed } from '../../src/game/character/shapes';
-import { Combat } from '../../src/game/combat';
+import { Combat, SHAPE_GIFTS } from '../../src/game/combat';
 import type { AbilityId, CombatEvent } from '../../src/game/combat';
 import { setDrawn } from '../../src/game/items';
 import { ProvingGround } from '../../src/game/proving';
@@ -161,8 +161,8 @@ it('draws the traces of the styles', async () => {
       combat.pose(id, feet, deg * DEG);
       const actor = traces.actor(id);
       if (shape && !id.startsWith('other')) {
-        // As the shape's clock and the page have it: every hit a critical one, with the shape's mark.
-        combat.get(id).critical = true;
+        // As the shape's clock and the page have it: the shape's mark, and its hits critical or not.
+        combat.get(id).critical = SHAPE_GIFTS[shape.id]?.critical ?? true;
         actor.hamn = shape.id;
       }
       return { id, f, feet, acts: new CombatDrive({ id }), actor };

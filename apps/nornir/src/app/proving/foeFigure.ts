@@ -13,7 +13,8 @@
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
  * - **The bärsärk's roar**, which is the ulvhedin's howl and the galtbärsärk's too (the rules'
- *   `rouse`; the huskarl, who is one for it by then, fights on through it), lasts as long as they say: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
+ *   `rouse`), lasts as long as they say, and a huskarl's bellow, in which it fights on, as long as no
+ *   blow is due: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
  *   weapons are thrust to the sky, and are up at 1.1 s, as the dust thins on the beast, until the
  *   **rage** begins, whose first blow takes over from there. It is for the eye alone: no blow waits
  *   for it. While the clip is not there, it cheers and trembles.
