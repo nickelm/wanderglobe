@@ -7,7 +7,7 @@
  *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street, `street`, `streetnight`, and `far` in place of the stage town),
- *        OUT (tools/out/kit)
+ *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
  *
  * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
  * adapter only the counts mean anything.
@@ -95,6 +95,13 @@ it('renders the kit', async () => {
   if (found) stage.layer.setKit(found.kit, found.manifest);
   console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
   const shots = site ? siteShots(site.plan, site.ground) : TOWN;
+  // `EYES=square:x,y,up,x,y,up;quay:…`: views of one's own, heights over the ground.
+  for (const e of process.env.EYES?.split(';') ?? []) {
+    const [name, at] = e.split(':');
+    const n = at!.split(',').map(Number);
+    const [a, b, c, d, f, g] = n as [number, number, number, number, number, number];
+    shots[name!] = { sun: [42, 215], from: [a, b, c], to: [d, f, g], fov: 60 };
+  }
   const names = (process.env.SHOTS ?? ['sheet', ...Object.keys(shots)].join(',')).split(',');
   const shoot = async (name: string, shot: Shot) => {
     stage.setSun(...shot.sun);

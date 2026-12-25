@@ -4,7 +4,7 @@
  * and its state. `tools/grownPlans.preview.ts` writes the pictures.
  */
 import { polyArea } from '../src/world/settlements/geom';
-import type { GroundPatch, GrownPlan, House } from '../src/world/settlements/grown/types';
+import type { GroundPatch, GrownPlan, House, Prop } from '../src/world/settlements/grown/types';
 import { patchHeight, patchWater } from '../src/world/settlements/grown/groundPatch';
 import { Canvas } from './cityDraw';
 import { encodePng } from './png';
@@ -53,6 +53,14 @@ export class PlanSheet {
   }
   disk(x: number, y: number, r: number, color: number): void {
     this.c.disk(this.px(x), this.py(y), Math.max(2, r * this.s), color);
+  }
+
+  ring(x: number, y: number, r: number, color: number): void {
+    const p = Array.from({ length: 26 }, (_, i) =>
+      i % 2 ? y + r * Math.sin((i >> 1) * 0.5236) : x + r * Math.cos((i >> 1) * 0.5236),
+    );
+    this.fill(p.slice(0, 24), color, 0.45);
+    this.line(p, 0.2, color, 0.5);
   }
 
   /** The ground: tinted by shade, contours every `step` m, water blue. */
@@ -178,6 +186,33 @@ export function viewOf(plan: GrownPlan, margin = 25): View {
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, half: Math.max(x1 - x0, y1 - y0) / 2 + margin };
 }
 
+/** What a prop covers, and its color, by the start of its part's name. */
+const PROPS: [string, number, number, number][] = [
+  ['fence-board', 2.4, 0.2, 0x5f3d20],
+  ['fence', 2.4, 0.15, 0x9a7340],
+  ['yard-wall', 2.4, 0.5, 0x777777],
+  ['hedge', 2.4, 0.8, 0x2f6a25],
+  ['garden-gate', 1.3, 0.3, 0xe04040],
+  ['garden-bed', 2.4, 1.2, 0x7a5a30],
+  ['market-stall', 3, 2.1, 0xd050a0],
+  ['pier-bay', 2.4, 2.5, 0x8a6a40],
+  ['rowboat', 1.4, 4, 0x503010],
+  ['laundry', 4, 0.4, 0xffffff],
+  ['well', 2.6, 2.2, 0x3050d0],
+  ['lantern', 0.6, 0.6, 0xffe060],
+  ['bench', 1.8, 0.45, 0xb08040],
+  ['', 1.8, 1, 0x9a5a20],
+];
+
+function drawProp(d: PlanSheet, p: Prop): void {
+  if (p.part.startsWith('tree:')) return d.ring(p.x, p.y, 5 * p.scale, 0x3f7a2c);
+  if (p.part.startsWith('plant:')) return d.disk(p.x, p.y, 0.4 * p.scale, 0x6fae3a);
+  const [, w, h, color] = PROPS.find(([id]) => p.part.startsWith(id))!;
+  const u = 0.5 * w * p.stretch * p.scale;
+  const [c, s] = [Math.cos(p.angle), Math.sin(p.angle)];
+  d.line([p.x - c * u, p.y - s * u, p.x + c * u, p.y + s * u], h, color, 0.6);
+}
+
 /** Draws a plan; `eras` colors plots and houses by when they came. */
 export function drawPlan(
   plan: GrownPlan,
@@ -241,6 +276,9 @@ export function drawPlan(
     if (h.state === 'abandoned' || h.state === 'ruined') d.disk(h.x, h.y, 1.2, 0xe8e8e8);
     if (h.state === 'new') d.disk(h.x, h.y, 0.9, 0x60e060);
   }
+  if (!o.eras) for (const p of g.props) drawProp(d, p);
+  for (let i = 0; i < g.lanterns.length; i += 3)
+    if (!o.eras) d.disk(g.lanterns[i]!, g.lanterns[i + 1]!, 0.3, 0xffd040);
   for (const l of plan.landmarks) if (l.building < 0) d.disk(l.x, l.y, 1.4, 0x2050c0);
   d.disk(g.founded.x, g.founded.y, 1.2, 0xd02020);
   return d.png();

@@ -167,6 +167,8 @@ export interface StylePack {
     /** Chance per plot or count per 100 m, by what it is; a missing one is never placed. */
     [prop: string]: number;
   };
+  /** The trees (`tree:<species>`) of greens, streets and orchards, the first the greatest. */
+  plants?: { green: string[]; street: string[]; orchard: string[] };
   names: {
     /** Inn signs: "the {adjective} {thing}". */
     signs: { adjectives: string[]; things: string[] };

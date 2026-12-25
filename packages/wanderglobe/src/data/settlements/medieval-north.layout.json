@@ -278,6 +278,11 @@
     "haystack": 0.3,
     "well": 1
   },
+  "plants": {
+    "green": ["oak", "broadleaf", "birch"],
+    "street": ["birch", "broadleaf", "broadleaf"],
+    "orchard": ["broadleaf"]
+  },
   "names": {
     "signs": {
       "adjectives": [

@@ -1,7 +1,7 @@
 {
   "kit": "medieval-north",
   "blender": "5.3.1",
-  "sha256": "ad7cabab49031066ad7ae3769f4e3f2654e0f2c4d72b0e37b09d8e026ea4a314",
+  "sha256": "53988d4729b7262c040fc50024804d7062c1ea2e32c2899a93de02378a5fd322",
   "bay": 2.4,
   "parts": {
     "barrels": {
@@ -325,6 +325,15 @@
       "slots": ["board"],
       "anchors": {}
     },
+    "garden-bed": {
+      "class": "prop",
+      "size": [2.4, 0.5, 1.3],
+      "min": [-1.207, -0.12, -0.645],
+      "max": [1.184, 0.489, 0.647],
+      "triangles": [276, 68, 14],
+      "slots": ["earth", "leaf"],
+      "anchors": {}
+    },
     "garden-gate": {
       "class": "prop",
       "size": [1.2, 2.4, 0.9],
@@ -391,6 +400,22 @@
         {
           "at": [0, 0.8, 0],
           "half": [0.8, 0.8, 1.15],
+          "kind": "block"
+        }
+      ]
+    },
+    "hedge-bay": {
+      "class": "prop",
+      "size": [2.4, 1.2, 0.8],
+      "min": [-1.2, -0.1, -0.529],
+      "max": [1.2, 1.264, 0.471],
+      "triangles": [187, 38, 10],
+      "slots": ["leaf"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.55, 0],
+          "half": [1.2, 0.55, 0.32],
           "kind": "block"
         }
       ]

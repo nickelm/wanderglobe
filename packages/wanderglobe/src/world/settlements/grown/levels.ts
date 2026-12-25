@@ -45,7 +45,7 @@ interface Strip {
   halfWidth: number;
 }
 
-type HeightAt = (x: number, y: number) => number;
+export type HeightAt = (x: number, y: number) => number;
 
 /** The ground with a set of benches and streets worked into it. */
 export function shaped(

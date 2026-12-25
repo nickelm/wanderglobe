@@ -15,11 +15,15 @@ import { erasOf } from './eras';
 import type { Era } from './eras';
 import { housed, housesFor, settle } from './growth';
 import { buildHouses, buildYards } from './houses';
-import { cutTerraces, setFloors } from './levels';
+import { composeHouse } from './compose';
+import { cutTerraces, finishedGround, setFloors } from './levels';
 import { onLine } from './lines';
+import { bringLife } from './life';
 import { linkUp } from './links';
 import { nameInns, nameStreets } from './naming';
 import { StreetNet } from './net';
+import { patchWater } from './groundPatch';
+import { kitOf } from './packs';
 import { defaultPast } from './past';
 import { layQuarters } from './quarters';
 import { townWall, wallTown } from './ramparts';
@@ -233,7 +237,7 @@ export function growSettlement(
   for (const b of buildings) b.block = parcels[b.parcel]!.block;
   const streets = streetsOf(t, beds);
   const standing = t.walls.find((w) => w.standing);
-  return {
+  const plan: GrownPlan = {
     key: input.key,
     name: input.name,
     tier: input.tier,
@@ -287,6 +291,18 @@ export function growSettlement(
       oldWalls: t.walls.filter((w) => !w.standing).map((w) => ({ ring: w.ring, year: w.year })),
     },
   };
+  const kit = kitOf(pack);
+  const life = bringLife({
+    plan,
+    builds: houses.map((h) => composeHouse(h, pack, kit, past.stone)),
+    pack,
+    kit,
+    ground: finishedGround(plan, patch),
+    wet: (x, y) => patchWater(patch, x, y),
+    rng: rng(seed, 'settlements/grown/life').fork(input.key),
+  });
+  Object.assign(plan.grown, life);
+  return plan;
 }
 
 function meanRadius(ring: readonly number[]): number {
