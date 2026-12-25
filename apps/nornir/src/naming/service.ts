@@ -106,7 +106,7 @@ const LABELS: readonly ConceptId[] = [
   'clan', 'first', 'wind', 'dawn', 'friend', 'wolf',
 ]; // prettier-ignore
 const PLACES: ReadonlySet<NameType> = new Set([
-  'settlement', 'river', 'lake', 'sea', 'mountain', 'land', 'wood', 'ruin', 'monument',
+  'settlement', 'river', 'lake', 'sea', 'mountain', 'land', 'wood', 'cave', 'ruin', 'monument',
 ]); // prettier-ignore
 const VILLAGE_LIKE: ReadonlySet<NameType> = new Set(['settlement', 'ruin']);
 /** Qualifiers one name's license denies another: no Upper village where the land is low. */
@@ -121,7 +121,7 @@ const PRAISE: Drawable = [
 ]; // prettier-ignore
 const LAW_OF: ReadonlyMap<string, Law> = new Map(LAWS.map((l) => [l.id, l]));
 const ONE_OF: Partial<Record<NameType, number>> = {
-  river: 0.35, lake: 0.2, sea: 0.25, mountain: 0.12, land: 0.1, wood: 0.12, settlement: 0.03, ruin: 0.03,
+  river: 0.35, lake: 0.2, sea: 0.25, mountain: 0.12, land: 0.1, wood: 0.12, cave: 0.12, settlement: 0.03, ruin: 0.03,
 }; // prettier-ignore
 /** Types that take a trait and the language's own suffix. */
 const AFFIXED: Partial<Record<NameType, AffixRole>> = {

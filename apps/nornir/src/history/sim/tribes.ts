@@ -20,7 +20,7 @@ export const TRIBE_TUNING = {
 } as const;
 
 export function gatherTribes(sim: Sim, factions: readonly Faction[]): Tribe[] {
-  const { land } = sim;
+  const { land, ground } = sim;
   const free = (i: number): boolean =>
     sim.owner[i] < 0 && sim.culture[i] >= 0 && sim.people[i] >= TRIBE_TUNING.people;
   const factionOf = new Map(factions.flatMap((f) => f.regions.map((i) => [i, f.id] as const)));
@@ -31,7 +31,7 @@ export function gatherTribes(sim: Sim, factions: readonly Faction[]): Tribe[] {
     const regions = [from];
     seen.add(from);
     for (let k = 0; k < regions.length; k++)
-      for (const w of land.ways[regions[k]]) {
+      for (const w of ground.ways[regions[k]]) {
         if (w.bySea || seen.has(w.to) || !free(w.to)) continue;
         if (sim.culture[w.to] !== sim.culture[from]) continue;
         seen.add(w.to);
@@ -131,7 +131,7 @@ function originOf(sim: Sim, home: number): Cause[] {
 
 /** How far the next crown is, in words. */
 function nearestLord(sim: Sim, home: number): string {
-  const far = sim.land.reach([home]);
+  const far = sim.ground.reach([home]);
   let best = -1;
   for (const live of sim.living)
     if (best < 0 || far[live.capitalRegion] < far[sim.realms[best].capitalRegion]) best = live.id;
@@ -153,7 +153,7 @@ function stancesOf(
   const mine = new Set(regions);
   const beside = new Set<number>();
   for (const i of regions)
-    for (const w of sim.land.ways[i]) {
+    for (const w of sim.ground.ways[i]) {
       const f = factionOf.get(w.to);
       if (f !== undefined) beside.add(f);
     }

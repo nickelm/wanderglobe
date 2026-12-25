@@ -11,6 +11,7 @@ import type { HistoryOptions, HistoryRecord } from '../record/types';
 import { RECORD_FORMAT, RECORD_VERSION } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 import { tellAges } from './ages';
+import { useCaves } from './caves';
 import { befall, harvests } from './crises';
 import { driftCultures, foundSchools, learnCrafts } from './culture';
 import { doDeeds } from './deeds';
@@ -20,11 +21,13 @@ import { moveFaiths, raiseCults } from './faiths';
 import { Land } from './land';
 import {
   closeCultures,
+  countAbove,
   divideCultures,
   findHome,
   foundPeoples,
   growPeoples,
   growSettlements,
+  peopleUnder,
   settleHomelands,
 } from './peoples';
 import { closePersons } from './persons';
@@ -89,10 +92,12 @@ export function simulateHistory(
 
   const sampleYears: number[] = [];
   const people: number[] = [];
+  const under: number[] = [];
   const corruption: number[] = [];
   const sample = (): void => {
     sampleYears.push(sim.year);
     for (const p of sim.people) people.push(Math.round(p));
+    for (let i = 0; i < land.count; i++) under.push(Math.round(peopleUnder(sim, i)));
     for (const c of sim.corruption) corruption.push(Math.round(c * 255));
   };
   sample();
@@ -106,6 +111,7 @@ export function simulateHistory(
     if (year % TICK === 0) {
       spreadCorruption(sim);
       harvests(sim);
+      sim.under.buy();
       growPeoples(sim);
       growSettlements(sim);
       raiseChiefs(sim);
@@ -118,6 +124,7 @@ export function simulateHistory(
       dealWithNeighbors(sim);
       if (year < end) beginWars(sim);
       buildWorks(sim);
+      useCaves(sim);
       noteKeepers(sim);
     }
     if (year % SAMPLE_YEARS === 0) {
@@ -137,6 +144,7 @@ export function simulateHistory(
   sim.year = end;
 
   surveyBorders(sim);
+  countAbove(sim);
   const factions = formFactions(sim);
   const tribes = gatherTribes(sim, factions);
   const traces = leaveTraces(sim);
@@ -170,6 +178,7 @@ export function simulateHistory(
     traces,
     deeds: sim.deeds,
     features: sim.features,
+    caves: [...sim.caves.values()].sort((a, b) => a.cave - b.cave),
     ages,
     regions: {
       owner: sim.ownerLog.done(),
@@ -177,8 +186,13 @@ export function simulateHistory(
       faith: sim.faithLog.done(),
       sampleYears: Int16Array.from(sampleYears),
       people: Uint32Array.from(people),
+      under: Uint32Array.from(under),
+      minority: Int16Array.from(sim.minority),
+      minorityShare: Uint8Array.from(sim.minorityShare, (x, i) =>
+        sim.minority[i] >= 0 && sim.culture[i] >= 0 ? Math.round(255 * x) : 0,
+      ),
       corruption: Uint8Array.from(corruption),
-      capacity: Float32Array.from(land.capacity),
+      capacity: Float32Array.from(land.naturalCapacity),
     },
   };
 }

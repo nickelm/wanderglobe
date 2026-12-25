@@ -511,7 +511,7 @@ function sea(sim: Sim, ring: Uint8Array): Deed | null {
   const s = sim.land.s.regions;
   const at = draw(
     r,
-    Array.from(s.harbor, (h, i) => (h > 0.4 && sim.people[i] > 300 ? h : 0)),
+    Array.from(sim.ground.harbor, (h, i) => (h > 0.4 && sim.people[i] > 300 ? h : 0)),
   );
   const seat = seatIn(sim, at);
   if (seat < 0) return null;
@@ -567,7 +567,7 @@ function great(sim: Sim): Deed | null {
   const at = draw(
     r,
     Array.from(sim.people, (p, i) =>
-      p < 200 ? 0 : water ? ramp(s.harbor[i], 0.4, 0.8) : ramp(s.top[i], 1200, 2600),
+      p < 200 ? 0 : water ? ramp(sim.ground.harbor[i], 0.4, 0.8) : ramp(s.top[i], 1200, 2600),
     ),
   );
   const seat = seatIn(sim, at);

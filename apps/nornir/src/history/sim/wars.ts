@@ -53,6 +53,8 @@ interface LiveWar {
   turn: 0 | 1;
   /** Travel cost to the goal, to steer the march. */
   toGoal: Float64Array;
+  /** Which state of the ways it was measured over (`WorkedLand.revision`). */
+  surveyed: number;
   held: number;
   /** Fights won in it, by who led. */
   wins: Map<number, number>;
@@ -168,15 +170,15 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
   for (const good of ['salt', 'ore', 'marble', 'amber']) {
     if (a.goods.includes(good) || !b.goods.includes(good)) continue;
     const holds = (x: LiveRealm): number =>
-      x.regions.filter((i) => sim.land.goods(i).slice(0, 2).includes(good)).length;
+      x.regions.filter((i) => sim.ground.goods(i).slice(0, 2).includes(good)).length;
     const own = holds(a);
     if (own * 2 >= holds(b)) continue;
     if (inForce(sim, rel.trade) && sim.treaties[rel.trade].goods?.includes(good)) continue;
     let goal = -1;
     let near = Infinity;
     for (const i of b.regions)
-      if (sim.land.goods(i)[0] === good && a.far[i] < near) [goal, near] = [i, a.far[i]];
-    if (goal < 0) goal = b.regions.find((i) => sim.land.goods(i)[0] === good) ?? -1;
+      if (sim.ground.goods(i)[0] === good && a.far[i] < near) [goal, near] = [i, a.far[i]];
+    if (goal < 0) goal = b.regions.find((i) => sim.ground.goods(i)[0] === good) ?? -1;
     if (goal < 0) continue;
     const hurt = sim
       .causesOf(
@@ -278,7 +280,7 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
   let border = -1;
   for (const i of b.regions)
     if (
-      sim.land.ways[i].some((w) => sim.owner[w.to] === a.id) &&
+      sim.ground.ways[i].some((w) => sim.owner[w.to] === a.id) &&
       (border < 0 || sim.people[i] > sim.people[border])
     )
       border = i;
@@ -594,7 +596,8 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
     begin: e.id,
     sides: [side(attackers), side(defenders)],
     turn: 0,
-    toGoal: sim.land.reach([w.goal], 900),
+    toGoal: sim.ground.reach([w.goal], 900),
+    surveyed: sim.ground.revision,
     held: 0,
     wins: new Map(),
     over: false,
@@ -633,13 +636,17 @@ function march(sim: Sim, w: LiveWar): void {
     return;
   }
   const isOurs = new Set(ours.map((x) => x.id));
+  if (w.surveyed !== sim.ground.revision) {
+    w.toGoal = sim.ground.reach([w.rec.goal], 900);
+    w.surveyed = sim.ground.revision;
+  }
   // The front: their regions beside ours, the likeliest way to the goal first.
   let at = -1;
   let from = -1;
   let score = 0;
   for (const enemy of theirs)
     for (const i of enemy.regions)
-      for (const x of sim.land.ways[i]) {
+      for (const x of sim.ground.ways[i]) {
         if (!isOurs.has(sim.owner[x.to]) || (x.bySea && x.cost >= STRAIT)) continue;
         const goal = w.toGoal[i] === Infinity ? 900 : w.toGoal[i];
         const lost = us.lost.has(i) ? 2 : 1;
@@ -902,7 +909,7 @@ function take(
   const more =
     2 + r.int(4) + Math.floor(lead.regions.length / 15) + (conquering(sim, lead) ? 5 : 0);
   const taken = [at];
-  for (const x of sim.land.ways[at])
+  for (const x of sim.ground.ways[at])
     if (
       taken.length <= more &&
       !x.bySea &&

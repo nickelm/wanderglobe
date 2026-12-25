@@ -71,7 +71,7 @@ export function befall(sim: Sim): void {
 }
 
 function erupt(sim: Sim): void {
-  const { land } = sim;
+  const { land, ground } = sim;
   const r = sim.rng('eruptions');
   const s = land.s.regions;
   const at = draw(
@@ -83,7 +83,7 @@ function erupt(sim: Sim): void {
     ),
   );
   if (at < 0) return;
-  const near = land.reach([at], 75);
+  const near = ground.reach([at], 75);
   let lost = 0;
   const hit: number[] = [];
   const deadOf: [region: number, dead: number][] = [];
@@ -199,7 +199,7 @@ function coldest(sim: Sim): number {
 }
 
 function drought(sim: Sim): void {
-  const { land } = sim;
+  const { land, ground } = sim;
   const r = sim.rng('weather');
   const s = land.s.regions;
   const at = draw(
@@ -212,7 +212,7 @@ function drought(sim: Sim): void {
   const years = Math.min(3 + r.int(8), sim.end - sim.year);
   const hard = r.range(0.25, 0.6);
   const size = r.range(120, 330);
-  const near = land.reach([at], size);
+  const near = ground.reach([at], size);
   const left = Float32Array.from(near, (d, i) =>
     d === Infinity ? 1 : 1 - hard * (1 - d / size / 1.3) * ramp(s.moisture[i], 1, 0.4),
   );
@@ -325,13 +325,13 @@ const PLAGUE_KINDS = [
 
 /** Breaks out where many live and many pass, and travels from there year by year. */
 function breakOut(sim: Sim): void {
-  const { land } = sim;
+  const { land, ground } = sim;
   const r = sim.rng('plagues');
   const s = land.s.regions;
   const at = draw(
     r,
     Array.from(sim.people, (p, i) =>
-      p > 500 ? p * (1 + 2 * s.harbor[i]) * (1 + ramp(s.temperature[i], 5, 22)) : 0,
+      p > 500 ? p * (1 + 2 * sim.ground.harbor[i]) * (1 + ramp(s.temperature[i], 5, 22)) : 0,
     ),
   );
   if (at < 0) return;
@@ -345,7 +345,7 @@ function breakOut(sim: Sim): void {
   for (let y = 1; y < 25 && sim.year + y <= sim.end && wave.length > 0; y++) {
     const next: number[] = [];
     for (const i of wave)
-      for (const w of land.ways[i]) {
+      for (const w of ground.ways[i]) {
         if (reached[w.to] >= 0 || sim.people[w.to] < 60) continue;
         const crowd = ramp(sim.people[w.to], 80, 1600);
         const owner = sim.owner[w.to];
@@ -385,7 +385,7 @@ function breakOut(sim: Sim): void {
   const e = sim.emit('plague', at, text(lost), {
     who: seat >= 0 ? [['place', `settlement/${seat}`]] : [],
     because: [
-      s.harbor[at] > 0.4
+      sim.ground.harbor[at] > 0.4
         ? { fact: 'it came with a ship, and ships went on from there' }
         : { fact: 'many lived close there, and the roads met' },
     ],

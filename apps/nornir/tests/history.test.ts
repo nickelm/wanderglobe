@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { HistoryRecord } from '../src/history';
+import { PLACE_KINDS } from '../src/history/snapshot/format';
 import {
   causeText,
   checkRecord,
@@ -44,7 +45,7 @@ describe('a history of seed 1983', () => {
   }, 120_000);
 
   it('has something of every layer', () => {
-    const s = statsOf(record);
+    const s = statsOf(record, snapshot);
     expect(s.flags).toEqual([]);
     expect(record.shards.length).toBeGreaterThanOrEqual(5);
     expect(s.livingCultures).toBeGreaterThanOrEqual(8);
@@ -57,7 +58,17 @@ describe('a history of seed 1983', () => {
         kind,
       ).toBe(true);
     const kinds = new Set(record.traces.map((t) => t.kind));
-    for (const kind of ['ruin', 'battlefield', 'tomb', 'road', 'monument'] as const)
+    for (const kind of [
+      'ruin',
+      'battlefield',
+      'tomb',
+      'road',
+      'monument',
+      'hall',
+      'dwelling',
+      'cave',
+      'mine',
+    ] as const)
       expect(kinds.has(kind), kind).toBe(true);
   });
 
@@ -101,10 +112,14 @@ describe('a history of seed 1983', () => {
     // Few cities, some towns and many villages, by the history's own doing.
     // D-067 asks for 40 to 80 towns, 4 to 8 cities and 1,500 to 3,000 villages.
     expect(of(6_000)).toBeGreaterThan(2);
-    expect(of(1_000)).toBeGreaterThan(40);
-    expect(of(1_000)).toBeLessThan(140);
+    // Halls are counted apart: all who live in a mountain live in one of a few of them.
+    const halls = settlements.filter((s) => s.kind === 'mountain hall' && s.people >= 1_000).length;
+    expect(of(1_000) - halls).toBeGreaterThan(40);
+    expect(of(1_000) - halls).toBeLessThan(140);
+    expect(halls).toBeGreaterThan(10);
+    expect(halls).toBeLessThan(140);
     expect(of(100)).toBeLessThan(3_300);
-    expect(new Set(settlements.map((s) => s.kind)).size).toBe(6);
+    expect(new Set(settlements.map((s) => s.kind))).toEqual(new Set(PLACE_KINDS));
     expect(settlements.every((s) => s.name !== '' && s.culture >= 0 && s.age >= 0)).toBe(true);
     // The capitals are among the large ones: a court feeds its town.
     const seats = settlements.filter((s) => s.capitalOf >= 0);
@@ -256,12 +271,18 @@ describe('a small land and a short time', () => {
         which(of.count, (k) => at.has(of.region[k])),
         ['region'],
       );
+    /** Caves are left out, and with them what a place says of its cave; so are necks and dams. */
+    const none = <T extends { count: number }>(of: T): T => rows(of, []);
+    const here = places(whole.places);
     return {
       ...whole,
       regions: rows(whole.regions, kept),
       edges: links(whole.edges),
       crossings: links(whole.crossings),
-      places: places(whole.places),
+      places: { ...here, cave: here.cave.map(() => -1) },
+      caves: none(whole.caves),
+      necks: none(whole.necks),
+      dams: none(whole.dams),
       features: whole.features.map((f) => ({
         ...f,
         regions: f.regions.filter((r) => at.has(r)).map((r) => at.get(r)!),

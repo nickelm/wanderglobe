@@ -7288,7 +7288,7 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 ### D-1143 · 2026-12-25 · holds · Dvärgar and vättar live under the ground
 
-**Decision** (Niklas, 2026-12-25: "remember that dwarves and vättar dwell primarily underground. This should affect geography and history."). The snapshot tells where rock, hills and caves allow it; dvärgar settle in halls in the mountains and vättar in dwellings under low hills and farmland, with food, trade and dangers of their own. A minority may live above. **Rationale.** A people's homeland was drawn before its kind, and the dvärgar of seed 1983 were lowland farmers. **Status.** Being built on the branch's simulation side (P-060, order 2); until it lands, the homeland is still drawn first.
+**Decision** (Niklas, 2026-12-25: "remember that dwarves and vättar dwell primarily underground. This should affect geography and history."). The snapshot tells where rock, hills and caves allow it; dvärgar settle in halls in the mountains and vättar in dwellings under low hills and farmland, with food, trade and dangers of their own. A minority may live above. **Rationale.** A people's homeland was drawn before its kind, and the dvärgar of seed 1983 were lowland farmers. **Consequence.** The engine builds only the gate village or the yard over a hall or dwelling, and nothing where fewer than 12 people live above; the rest waits for the underground sites (D-1145).
 
 ### D-1144 · 2026-12-25 · open · One mesher for caves and halls
 
@@ -7301,3 +7301,7 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 ### D-1146 · 2026-12-25 · open · The director commissions a history
 
 **Question.** How does the historian "create specific possibilities" (Niklas, 2026-12-25) for the game? **Recommendation.** The director gives a list of wishes before the history starts. Wishes raise the weight of motives, and the game keeps, of several histories told from sub-seeds, the one that grants the most. No event is ever ordered.
+
+### D-1153 · 2026-12-25 · holds · Halls in the mountain are counted beside the towns
+
+**Decision.** D-067's 40 to 80 towns count places above the ground. Halls of 1,000 people or more have a bound of their own, 10 to 140. On seed 1983 that makes 59 towns and 85 halls. Put to Niklas with this recommendation on 2026-12-25, who answered "Proceed, thanks!". **Rationale.** A dvärg hall gathers in one mountain the people that another land spreads over villages, and a few large halls make better dungeons than many small ones.

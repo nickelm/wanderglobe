@@ -2,11 +2,13 @@
  * What the viewer knows: the snapshot, the record and the ways of asking both, with the lists
  * that the map, the timeline and the panel share. Nothing here draws.
  */
+import { CAVE_KINDS } from '../../history/snapshot/format';
 import type { HistorySnapshot } from '../../history/snapshot/format';
 import { Chronicle } from '../../history/chronicle/chronicle';
 import { nameIdOf, nameOf, plain, splitRef } from '../../history/chronicle/prose';
 import { aliveAt, lastAt, Timeline } from '../../history/record/timeline';
 import type {
+  CaveHistory,
   Deed,
   Effect,
   EntityKind,
@@ -288,6 +290,11 @@ export class Model {
     return [...taken].map(([realm, regions]) => ({ realm, regions: regions.size }));
   }
 
+  /** A cave of the record by the snapshot's number. */
+  cave(id: number): CaveHistory | undefined {
+    return this.record.caves.find((c) => c.cave === id);
+  }
+
   /** When an entity was, first year and last; the last is the end where it still is. */
   spanOf(ref: EntityRef): [from: number, to: number] | null {
     const [kind, id] = splitRef(ref);
@@ -318,6 +325,11 @@ export class Model {
         return [r.wars[id].start, r.wars[id].end < 0 ? this.end : r.wars[id].end];
       case 'trace':
         return [r.traces[id].made, this.end];
+      case 'cave': {
+        const uses = this.cave(id)?.uses ?? [];
+        const last = uses[uses.length - 1];
+        return last ? [uses[0].from, last.to < 0 ? this.end : last.to] : null;
+      }
       case 'event':
         return [r.events[id].year, r.events[id].year];
       case 'deed':
@@ -392,6 +404,8 @@ export class Model {
         return r.shards[id].dir;
       case 'trace':
         return r.traces[id].dir;
+      case 'cave':
+        return this.cave(id)?.dir ?? null;
       case 'event':
         return r.events[id].region >= 0 ? this.whereIs(r.events[id]) : null;
       case 'deed':
@@ -504,7 +518,10 @@ export class Model {
       const role = x.roles[0]?.role;
       put('person', x.id, `${role ? `${role}, ` : ''}${years(x.born, x.died)}`, role ? 0.8 : 0.2);
     }
-    for (const x of r.traces) put('trace', x.id, `${x.kind}, ${x.made}`, 0.3);
+    // A cave has a page of its own, which its trace would only say again.
+    for (const x of r.traces)
+      if (x.kind !== 'cave') put('trace', x.id, `${x.kind}, ${x.made}`, 0.3);
+    for (const x of r.caves) put('cave', x.cave, CAVE_KINDS[this.snapshot.caves.kind[x.cave]], 0.4);
     for (const x of r.deeds) put('deed', x.id, `deed, ${x.year}, ${deedLevels(x)}`, 0.3);
     for (const x of r.features) {
       const f = this.snapshot.features.find((g) => g.id === x.feature);
@@ -530,6 +547,8 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   'settlement-sacked': 'sack',
   'settlement-refounded': 'refounding',
   'settlement-declines': 'decline',
+  'cave-used': 'a cave taken',
+  'cave-left': 'a cave left',
   'tribe-named': 'a tribe',
   'realm-joins': 'union',
   'realm-secedes': 'secession',

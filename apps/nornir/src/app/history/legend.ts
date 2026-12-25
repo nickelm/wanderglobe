@@ -1,6 +1,7 @@
 /** The map's key: what its colors mean, and its marks, each with a switch. */
 import { splitRef } from '../../history/chronicle/prose';
 import type { EntityRef } from '../../history/record/types';
+import { CAVE_KINDS } from '../../history/snapshot/format';
 import { about, cap, count, h } from './dom';
 import { drawCapital, drawFight, drawPlace, drawRuin, drawShard, drawTrace } from './glyphs';
 import { DENSITY_TOP } from './mapView';
@@ -278,6 +279,7 @@ export class Legend {
       );
     if (kind === 'shard') lines.push(`shard of ${record.shards[id].aspect}`);
     if (kind === 'trace') lines.push(`${record.traces[id].kind}, ${traceAge(record.traces[id])}`);
+    if (kind === 'cave') lines.push(CAVE_KINDS[model.snapshot.caves.kind[id]]);
     if (region >= 0) {
       if (kind !== 'region' && kind !== 'settlement')
         lines.push(cap(model.name(`region/${region}`, year)));

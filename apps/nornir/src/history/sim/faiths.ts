@@ -312,7 +312,7 @@ function found(
 /** Those who heard the founder: the district and those of the same people beside it. */
 function firstFlock(sim: Sim, region: number): number[] {
   const out = [region];
-  for (const w of sim.land.ways[region])
+  for (const w of sim.ground.ways[region])
     if (!w.bySea && sim.culture[w.to] === sim.culture[region] && sim.people[w.to] > 40)
       out.push(w.to);
   return out;
@@ -321,7 +321,7 @@ function firstFlock(sim: Sim, region: number): number[] {
 // ---- Spreading ----
 
 function spreadFaiths(sim: Sim): void {
-  const { land } = sim;
+  const { land, ground } = sim;
   const r = sim.rng('conversion');
   const turned = new Map<number, number[]>();
   for (let i = 0; i < land.count; i++) {
@@ -332,7 +332,7 @@ function spreadFaiths(sim: Sim): void {
     let best = -1;
     let score = 0;
     const seen = new Map<number, number>();
-    for (const w of land.ways[i]) {
+    for (const w of ground.ways[i]) {
       const f = sim.faith[w.to];
       if (f < 0 || f === own) continue;
       const kin = sim.culture[w.to] === sim.culture[i] ? 1 : 0.35;

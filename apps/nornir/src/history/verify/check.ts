@@ -7,6 +7,7 @@
 import { Chronicle } from '../chronicle/chronicle';
 import { splitRef } from '../chronicle/prose';
 import { burialForm } from '../sim/burials';
+import { UNDER_KINDS } from '../snapshot/format';
 import type { Name } from '../../naming/types';
 import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
 
@@ -209,6 +210,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     age: record.ages,
   }))
     list.forEach((x: { name: number }, i: number) => need(`${what} ${i}`, x.name));
+  for (const c of record.caves) c.names.forEach((n) => need(`cave ${c.cave}`, n.name));
   for (const f of record.features) f.names.forEach((n) => need(`feature ${f.feature}`, n.name));
 
   // ---- Deeds and factions ----
@@ -291,6 +293,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkHouses(record, say);
   checkRealms(record, say);
   checkLand(record, say);
+  checkUnder(record, say);
   checkCrowns(record, say);
 
   checkReasons(record, say);
@@ -391,6 +394,8 @@ const CHANGES = new Set<HistoryEvent['kind']>([
   'settlement-abandoned',
   'settlement-sacked',
   'settlement-refounded',
+  'cave-used',
+  'cave-left',
   'monument',
   'road-built',
   'tribe-named',
@@ -434,8 +439,13 @@ function checkLand(record: HistoryRecord, say: (text: string) => void): void {
       const mound = ['mound', 'chamber'].includes(burialForm(t.text).word);
       if (mound !== (edit.call === 'addMound')) say(`${at} asks for ${edit.call}: "${t.text}"`);
     }
-    if (t.settlement >= 0 && t.kind !== 'ruin' && same(t.dir, settlements[t.settlement].dir))
-      say(`${at} lies in the middle of its ruin`);
+    // Under the ground its halls are the place itself; above it, the ruin is.
+    const itself =
+      t.settlement >= 0 && settlements[t.settlement].under ? ['hall', 'dwelling'] : ['ruin'];
+    if (t.settlement >= 0 && itself.includes(t.kind) !== same(t.dir, settlements[t.settlement].dir))
+      say(
+        `${at} lies ${itself.includes(t.kind) ? 'away from its settlement' : 'in the middle of its settlement'}`,
+      );
     if (edit.call === 'addRoad') {
       const towns = events[t.origin].who.filter((w) => w.role === 'place');
       const lines = [...edit.legs, ...edit.kept];
@@ -471,6 +481,61 @@ function checkLand(record: HistoryRecord, say: (text: string) => void): void {
     }
     for (const s of t.stances)
       if (!record.factions[s.faction] || !s.because) say(`${at} meets faction ${s.faction}`);
+  }
+}
+
+const UNDER: ReadonlySet<string> = UNDER_KINDS;
+/** Which peoples dig, and at which places. */
+const DIGS: Readonly<Record<string, readonly string[]>> = {
+  dvärgar: ['mountain hall', 'cave'],
+  vättar: ['low hill', 'cave'],
+};
+
+/** Life under the ground: who digs and where, how deep, who lives over it; and what the caves were for. */
+function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, settlements, cultures, regions } = record;
+  const halls = new Set(record.traces.filter((t) => t.kind === 'hall' || t.kind === 'dwelling').map((t) => t.settlement)); // prettier-ignore
+  for (const s of settlements) {
+    const at = `settlement ${s.id}`;
+    const { people } = cultures[s.culture];
+    const last = s.states[s.states.length - 1].state;
+    if (s.under !== UNDER.has(s.kind)) say(`${at} is on a ${s.kind} and ${s.under ? '' : 'not '}under it`); // prettier-ignore
+    // Neither dvärgar nor vättar build a village of their own in the open, and nobody else digs one.
+    if (s.under !== people in DIGS || (s.under && !DIGS[people].includes(s.kind)))
+      say(`${at} was built by ${people} on a ${s.kind}`);
+    if (s.under !== s.levels > 0 || s.under !== s.depth > 0)
+      say(`${at} has ${s.levels} levels down to ${s.depth} m`);
+    const count = s.people[s.people.length - 1]?.people ?? 0;
+    if (s.above < 0 || s.above > count) say(`${at} has ${s.above} over it of ${count}`);
+    if (s.above > 0 && (!s.under || last === 'ruined')) say(`${at} has people over it`);
+    s.digs.forEach((d, k) => {
+      if (k > 0 && (d.levels <= s.digs[k - 1].levels || d.year < s.digs[k - 1].year))
+        say(`${at} fills its rooms in`);
+    });
+    if (s.under && (s.digs[0]?.year !== s.founded || s.digs.at(-1)!.levels !== s.levels))
+      say(`${at} was not dug as deep as it is`);
+    if (s.under && s.peak >= 90 && !halls.has(s.id)) say(`${at} has left no rooms`);
+    const cave = s.cave >= 0 ? record.caves.find((c) => c.cave === s.cave) : undefined;
+    if (s.cave >= 0 && (!s.under || cave?.region !== s.region)) say(`${at} is in no cave there`);
+    if (cave && last !== 'ruined' && cave.uses[cave.uses.length - 1].by !== `settlement/${s.id}`)
+      say(`${at} stands in a cave that is not its own`);
+  }
+  const n = regions.capacity.length;
+  regions.under.forEach((x, k) => {
+    if (x > regions.people[k]) say(`region ${k % n} has more people under it than it has`);
+  });
+  for (const c of record.caves) {
+    const at = `cave ${c.cave}`;
+    if (c.uses.length === 0) say(`${at} was used for nothing`);
+    c.uses.forEach((u, k) => {
+      const [begun, end] = [events[u.event], events[u.end]];
+      if (begun?.year !== u.from || begun.region !== c.region) say(`${at} is ${u.use} by no event`);
+      if (u.to >= 0 && (end?.year !== u.to || u.to < u.from)) say(`${at} is left by no event`);
+      if (u.to < 0 && (u.end >= 0 || k < c.uses.length - 1)) say(`${at} has two uses at once`);
+      if (k > 0 && u.from < c.uses[k - 1].to) say(`${at} is ${u.use} before it was free`);
+      if ((u.use === 'lair') !== (u.being !== undefined) || (u.use !== 'lair' && !u.by))
+        say(`${at} is ${u.use} of nobody`);
+    });
   }
 }
 

@@ -7,7 +7,7 @@ import type { PhysicalWorld } from '@nickelm/wanderglobe/contract';
 import { describe, expect, it } from 'vitest';
 import { historyKey, settlementPlan, simulateHistory, worldGiven } from '../src/history';
 import type { HistoryRecord, HistorySnapshot } from '../src/history';
-import { styleOf } from '../src/history/given';
+import { peopleAbove, styleOf } from '../src/history/given';
 import { buildSnapshot } from '../src/history/snapshot/build';
 
 let land!: PhysicalWorld;
@@ -36,13 +36,17 @@ describe('a world settled by its history', () => {
   });
 
   it('builds every place of the plan, with its people and its name, and no town of its own', () => {
-    const plan = settlementPlan(record, snapshot).settlements;
+    const whole = settlementPlan(record, snapshot).settlements;
+    const plan = whole.filter((p) => !p.under || p.above >= 12);
+    // What it leaves out lies under the ground, with hardly anyone above.
+    expect(whole.length).toBeGreaterThan(plan.length);
+    expect(plan.some((p) => p.under)).toBe(true);
     const built = new Map([...s.given!].flatMap((k, i) => (k < 0 ? [] : [[k, i] as const])));
     expect(built.size).toBe(plan.length);
     plan.forEach((p, k) => {
       const i = built.get(k)!;
       expect(s.names[i]).toBe(p.name);
-      expect(s.population[i]).toBeCloseTo(p.people, 0);
+      expect(s.population[i]).toBeCloseTo(peopleAbove(p), 0);
       expect(s.culture![i]).toBe(p.culture);
     });
     // What the engine adds is no larger than an outlying village.
@@ -91,7 +95,7 @@ describe('a world settled by its history', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
     expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
-    expect(historyKey()).toBe('nornir-1');
-    expect(historyKey('x')).toBe('nornir-1-x');
+    expect(historyKey()).toBe('nornir-2');
+    expect(historyKey('x')).toBe('nornir-2-x');
   });
 });

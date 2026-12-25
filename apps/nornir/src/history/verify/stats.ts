@@ -1,6 +1,8 @@
 /** The shape of a history in numbers, and whether it went flat: one realm over all, or no events. */
 import { RegionMap, settlementPeopleAt, sizeOf } from '../record/timeline';
-import type { HistoryRecord } from '../record/types';
+import { PEOPLES } from '../record/types';
+import type { HistoryRecord, PeopleKind } from '../record/types';
+import type { HistorySnapshot } from '../snapshot/format';
 
 export interface HistoryStats {
   seed: string;
@@ -30,6 +32,20 @@ export interface HistoryStats {
   alliedPairs: number;
   /** Kinds of people that ever had a culture, of the five. */
   peoples: number;
+  /** The share each kind has of the people today, minorities counted. */
+  kinds: Record<PeopleKind, number>;
+  /**
+   * Of the dvärgar and of the vättar, how many live under the ground, how many of those in a
+   * settlement with a name; and the settlements they have there.
+   */
+  under: Record<'dvärgar' | 'vättar', { share: number; named: number; settlements: number }>;
+  /** Levels of the halls that stand, sorted. */
+  levels: number[];
+  /** Median local relief (m) of the land dvärgar live in, by people, and of all peopled land; with a snapshot. */
+  relief?: { dvärgar: number; land: number };
+  /** Caves ever used and used today, and halls that went hungry when a war cut their roads. */
+  caves: { used: number; today: number };
+  hungry: number;
   ruins: number;
   deeds: number;
   /** Largest share of the peopled land one realm ever held, when, and its share today. */
@@ -45,7 +61,81 @@ export interface HistoryStats {
 export const quantile = (sorted: readonly number[], q: number): number =>
   sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 
-export function statsOf(record: HistoryRecord): HistoryStats {
+/** The least value that half of the weight lies at or under. */
+function median(values: readonly (readonly [value: number, weight: number])[]): number {
+  const list = values.filter((x) => x[1] > 0).sort((a, b) => a[0] - b[0]);
+  const half = list.reduce((sum, x) => sum + x[1], 0) / 2;
+  let sum = 0;
+  for (const [value, weight] of list) if ((sum += weight) >= half) return value;
+  return 0;
+}
+
+/** Where the peoples live today: the five kinds' shares, and who of them lives under the ground. */
+function countKinds(
+  record: HistoryRecord,
+  snapshot: Readonly<HistorySnapshot> | undefined,
+): Pick<HistoryStats, 'kinds' | 'under' | 'levels' | 'relief'> {
+  const { regions, cultures, settlements } = record;
+  const n = regions.capacity.length;
+  const at = (regions.sampleYears.length - 1) * n;
+  const now = new RegionMap(regions.culture, n).at(record.endYear, new Int16Array(n));
+  const kinds = Object.fromEntries(PEOPLES.map((k) => [k, 0])) as Record<PeopleKind, number>;
+  const dug = { dvärgar: 0, vättar: 0 };
+  /** Those of the two kinds in districts where only one of them lives, so that `under` is theirs. */
+  const alone = { dvärgar: 0, vättar: 0 };
+  const heights: [number, number][] = [];
+  const land: [number, number][] = [];
+  for (let r = 0; r < n; r++) {
+    const people = regions.people[at + r];
+    if (now[r] < 0 || people === 0) continue;
+    const less = regions.minority[r] >= 0 ? regions.minorityShare[r] / 255 : 0;
+    const here = new Map<PeopleKind, number>([[cultures[now[r]].people, people * (1 - less)]]);
+    if (less > 0) {
+      const kind = cultures[regions.minority[r]].people;
+      here.set(kind, (here.get(kind) ?? 0) + people * less);
+    }
+    for (const [kind, x] of here) kinds[kind] += x;
+    const both = here.has('dvärgar') && here.has('vättar');
+    for (const kind of ['dvärgar', 'vättar'] as const) {
+      const x = here.get(kind) ?? 0;
+      if (both || x === 0) continue;
+      alone[kind] += x;
+      dug[kind] += Math.min(x, regions.under[at + r]);
+    }
+    if (!snapshot) continue;
+    land.push([snapshot.regions.relief[r], 1]);
+    heights.push([snapshot.regions.relief[r], here.get('dvärgar') ?? 0]);
+  }
+  const all = Math.max(
+    1,
+    PEOPLES.reduce((sum, k) => sum + kinds[k], 0),
+  );
+  const standing = settlements.filter(
+    (s) => s.under && s.states[s.states.length - 1].state !== 'ruined',
+  );
+  const underOf = (kind: 'dvärgar' | 'vättar'): HistoryStats['under']['dvärgar'] => {
+    const own = standing.filter((s) => cultures[s.culture].people === kind);
+    const named = own.reduce((sum, s) => sum + settlementPeopleAt(s, record.endYear) - s.above, 0);
+    return {
+      share: dug[kind] / Math.max(1, alone[kind]),
+      named: Math.min(1, named / Math.max(1, kinds[kind])),
+      settlements: own.length,
+    };
+  };
+  const under = { dvärgar: underOf('dvärgar'), vättar: underOf('vättar') };
+  for (const k of PEOPLES) kinds[k] /= all;
+  return {
+    kinds,
+    under,
+    levels: standing
+      .filter((s) => cultures[s.culture].people === 'dvärgar')
+      .map((s) => s.levels)
+      .sort((a, b) => a - b),
+    ...(snapshot ? { relief: { dvärgar: median(heights), land: median(land) } } : {}),
+  };
+}
+
+export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapshot>): HistoryStats {
   const { regions, events, realms, wars } = record;
   const n = regions.capacity.length;
   const last = regions.sampleYears.length - 1;
@@ -119,6 +209,12 @@ export function statsOf(record: HistoryRecord): HistoryStats {
     cities: record.settlements.filter(
       (s) => sizeOf(settlementPeopleAt(s, record.endYear)) === 'city',
     ).length,
+    ...countKinds(record, snapshot),
+    caves: {
+      used: record.caves.length,
+      today: record.caves.filter((c) => c.uses[c.uses.length - 1].to < 0).length,
+    },
+    hungry: events.filter((e) => e.kind === 'famine' && e.war !== undefined).length,
     ruins: ruins.length,
     deeds: record.deeds.length,
     dominance,
@@ -137,5 +233,13 @@ export function statsOf(record: HistoryRecord): HistoryStats {
   if ((stats.factions[0] ?? 0) > 0.6) flags.push('one faction has over 60% of the people');
   if ((stats.factions[stats.factions.length - 1] ?? 0) < 0.1)
     flags.push('a faction has under 10% of the people');
+  for (const kind of PEOPLES)
+    if (stats.kinds[kind] < 0.002) flags.push(`there are no ${kind} today`);
+  for (const kind of ['dvärgar', 'vättar'] as const)
+    if (stats.kinds[kind] > 0 && stats.under[kind].share < 0.7)
+      flags.push(`${Math.round(100 * stats.under[kind].share)}% of ${kind} live under the ground`);
+  if (stats.kinds.dvärgar > 0.25) flags.push('over a quarter of all people are dvärgar');
+  if (stats.relief && stats.kinds.dvärgar > 0 && stats.relief.dvärgar < 2 * stats.relief.land)
+    flags.push('dvärgar live in the lowlands');
   return stats;
 }

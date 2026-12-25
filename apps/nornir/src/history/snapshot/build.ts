@@ -11,10 +11,18 @@ import type { PhysicalWorld } from '@nickelm/wanderglobe/contract';
 import { GENERATOR_VERSION } from '@nickelm/wanderglobe/contract';
 import { CubeGrid, MinHeap, Noise3, rng } from '@nickelm/wanderglobe/core';
 import { arc, clamp01, log, ramp } from '../maths';
-import { PLACE_KINDS, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, snapshotDigest } from './format';
+import { potentialCaves } from './caves';
+import {
+  CAVE_KINDS,
+  PLACE_KINDS,
+  SNAPSHOT_FORMAT,
+  SNAPSHOT_VERSION,
+  snapshotDigest,
+} from './format';
 import type {
   HistorySnapshot,
   PlaceKind,
+  SnapshotCaves,
   SnapshotCrossings,
   SnapshotEdges,
   SnapshotFeature,
@@ -25,15 +33,15 @@ import {
   BIOMES,
   FEATURES,
   FIRST_COVER,
-  LITHOLOGY_OF_ROCK,
   PLACE_COAST,
   PLACE_PORT,
   PLACE_RIVER,
   PROVINCES,
-  ROCK_OF_LITHOLOGY,
   ROCKS,
   WONDERS,
 } from './tables';
+import { CoarseGround } from './ground';
+import { damSites, necksOf, SITE_TUNING, underSites } from './sites';
 
 /** Region sizes and what stands in a border's way. Tuning values. */
 export const REGION_TUNING = {
@@ -49,7 +57,7 @@ export const REGION_TUNING = {
   placeArea: 26,
   places: [3, 9],
   /** Least river (m³/s) a place stands on. */
-  stream: 8,
+  stream: SITE_TUNING.stream,
   /** Landmasses smaller than this (km²) are islets. */
   islet: 2000,
 };
@@ -91,35 +99,6 @@ function commonest(counts: Map<number, number>): [key: number, count: number] {
 const tally = (counts: Map<number, number>, key: number): void => {
   counts.set(key, (counts.get(key) ?? 0) + 1);
 };
-
-/** The ground of each cell and the bedrock beneath it, as indices into `ROCKS`. */
-function rocksOf(world: PhysicalWorld): { ground: Uint8Array; bedrock: Uint8Array } {
-  const { lithology, height } = world.world.maps;
-  const g = world.world.info.geology;
-  const n = lithology.length;
-  const ground = new Uint8Array(n);
-  const bedrock = new Uint8Array(n);
-  for (let c = 0; c < n; c++) {
-    if (height[c] <= 0) continue;
-    const byte = lithology[c] & 0x7f;
-    ground[c] = ROCK_OF_LITHOLOGY[byte];
-    bedrock[c] = ground[c] >= FIRST_COVER ? 0 : ground[c];
-    if (!g) continue;
-    if (g.cover[c]) ground[c] = g.cover[c];
-    const column = g.domainColumn[g.domain[c]];
-    const first = g.columnStart[column];
-    // The highest unit of the column whose rock the byte names; under a cover, the highest at all.
-    for (let u = first; u < first + g.columnLength[column]; u++) {
-      const kind = g.unitRock[u];
-      if (bedrock[c] !== 0 && LITHOLOGY_OF_ROCK[kind] !== byte) continue;
-      bedrock[c] = kind;
-      break;
-    }
-    if (bedrock[c] === 0) bedrock[c] = rock('gneiss');
-    if (ground[c] < FIRST_COVER) ground[c] = bedrock[c];
-  }
-  return { ground, bedrock };
-}
 
 export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
   const { graph } = world;
@@ -231,6 +210,7 @@ export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
     height: f32(),
     top: f32(),
     relief: f32(),
+    rise: f32(),
     temperature: f32(),
     season: f32(),
     rain: f32(),
@@ -242,6 +222,7 @@ export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
     province: u8(),
     forest: f32(),
     river: f32(),
+    marsh: f32(),
     lake: f32(),
     coast: f32(),
     harbor: f32(),
@@ -249,7 +230,8 @@ export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
     salt: f32(),
     ore: f32(),
   };
-  const { ground, bedrock } = rocksOf(world);
+  const rocks = new CoarseGround(world, grid, region);
+  const { surface: ground, bedrock } = rocks;
   const cells: number[][] = Array.from({ length: count }, () => []);
   for (const c of landCells) cells[region[c]].push(c);
   const ore = new Noise3(rng(world.seed, 'history-snapshot').fork('ore'));
@@ -272,6 +254,9 @@ export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
       regions.habitability[r] += graph.habitability[c] / 255 / own.length;
       regions.forest[r] += (FOREST_SHARE[BIOMES[m.biome[c]]] ?? 0) / own.length;
       regions.river[r] = Math.max(regions.river[r], m.discharge[c]);
+      regions.rise[r] = Math.max(regions.rise[r], rocks.rise(c, 2));
+      if (m.biome[c] === biome('wetland') || m.biome[c] === biome('mangrove'))
+        regions.marsh[r] += 1 / own.length;
       if (m.lakeDepth[c] > 0) regions.lake[r] += 1 / own.length;
       if (neighbors(c).some((nb) => !land(nb))) regions.coast[r] += 1 / own.length;
       for (const nb of neighbors(c))
@@ -389,19 +374,41 @@ export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
       put(c, kindOf(c));
     }
   }
+
+  // ---- Under the ground: caves, and slopes and banks to dig into, clear of the places above ----
+  const holes = potentialCaves(rocks);
+  const caves: SnapshotCaves = {
+    count: holes.length,
+    dir: Float32Array.from(holes.flatMap(({ cell }) => rocks.dir(cell))),
+    region: Int16Array.from(holes, ({ cell }) => region[cell]),
+    kind: Uint8Array.from(holes, ({ kind }) => CAVE_KINDS.indexOf(kind)),
+    rock: Uint8Array.from(holes, (x) => ROCKS.indexOf(x.rock)),
+    length: Float32Array.from(holes, (x) => x.length),
+    levels: Uint8Array.from(holes, (x) => x.levels),
+    overhead: Float32Array.from(holes, (x) => x.overhead),
+    water: Float32Array.from(holes, (x) => x.water),
+  };
+  const under = underSites(rocks, cells, holes, new Set(places.map(({ c }) => c)));
+  const all = [
+    ...places.map((x) => ({ ...x, quality: graph.habitability[x.c] / 255, overhead: 0, cave: -1 })),
+    ...under.map((x) => ({ ...x, c: x.cell, r: x.region })),
+  ];
   const settle: SnapshotPlaces = {
-    count: places.length,
-    dir: Float32Array.from(places.flatMap(({ c }) => [P[c * 3], P[c * 3 + 1], P[c * 3 + 2]])),
-    region: Int16Array.from(places, ({ r }) => r),
-    kind: Uint8Array.from(places, ({ kind }) => PLACE_KINDS.indexOf(kind)),
-    quality: Float32Array.from(places, ({ c }) => graph.habitability[c] / 255),
+    count: all.length,
+    dir: Float32Array.from(all.flatMap(({ c }) => rocks.dir(c))),
+    region: Int16Array.from(all, ({ r }) => r),
+    kind: Uint8Array.from(all, ({ kind }) => PLACE_KINDS.indexOf(kind)),
+    quality: Float32Array.from(all, ({ quality }) => quality),
     flags: Uint8Array.from(
-      places,
+      all,
       ({ c }) =>
         (port.has(c) ? PLACE_PORT : 0) |
         (m.discharge[c] > T.stream ? PLACE_RIVER : 0) |
         (coastal(c) ? PLACE_COAST : 0),
     ),
+    bedrock: Uint8Array.from(all, ({ c }) => bedrock[c]),
+    overhead: Float32Array.from(all, ({ overhead }) => overhead),
+    cave: Int16Array.from(all, ({ cave }) => cave),
   };
 
   // ---- Edges between regions ----
@@ -508,6 +515,9 @@ export function buildSnapshot(world: PhysicalWorld): HistorySnapshot {
     edges,
     crossings,
     places: settle,
+    caves,
+    necks: necksOf(rocks),
+    dams: damSites(rocks),
     features: featuresOf(world, grid, region),
   });
 }

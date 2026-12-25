@@ -15,7 +15,7 @@ import type { Language, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2;
 
 export type EntityKind =
   | 'region'
@@ -33,7 +33,8 @@ export type EntityKind =
   | 'faction'
   | 'tribe'
   | 'deed'
-  | 'feature';
+  | 'feature'
+  | 'cave';
 export type EntityRef = `${EntityKind}/${number}`;
 
 export type EventKind =
@@ -57,6 +58,8 @@ export type EventKind =
   | 'settlement-abandoned'
   | 'settlement-sacked'
   | 'settlement-refounded'
+  | 'cave-used'
+  | 'cave-left'
   // realms
   | 'realm-founded'
   | 'realm-joins'
@@ -249,6 +252,45 @@ export interface Settlement {
   people: { year: number; people: number }[];
   peak: number;
   events: number[];
+  /** Whether people live inside the ground there: in halls in a mountain, under a bank, in a cave. */
+  under: boolean;
+  /** The snapshot's cave it began in, −1 for none. */
+  cave: number;
+  /** Its levels under the ground, as they are today or were left, and how deep the lowest lies (m); 0 above ground. */
+  levels: number;
+  depth: number;
+  /** When each level was reached, the first with its founding; empty above ground. */
+  digs: { year: number; levels: number }[];
+  /**
+   * People who live over it today, of the settlement's people: the gate village of a hall, the yard of
+   * a dwelling; 0 for a settlement above ground, which has no other, and for a ruin.
+   */
+  above: number;
+}
+
+/** What people, or something else, had a cave for. */
+export type CaveUse = 'home' | 'shrine' | 'refuge' | 'burial' | 'lair';
+
+/** A cave that someone has used, by the snapshot's number, with its names and all its uses in order. */
+export interface CaveHistory {
+  /** Index into the snapshot's caves. */
+  cave: number;
+  region: number;
+  dir: [number, number, number];
+  names: { year: number; name: NameId }[];
+  uses: {
+    use: CaveUse;
+    from: number;
+    /** −1 while it lasts. */
+    to: number;
+    /** The event that began it, and the one that ended it, −1 while it lasts. */
+    event: number;
+    end: number;
+    /** Whose it is: a settlement, a faith, a people; none for a beast's. */
+    by?: EntityRef;
+    /** What lives there, for a lair. */
+    being?: string;
+  }[];
 }
 
 export type Government = 'chiefdom' | 'kingdom' | 'league' | 'theocracy' | 'empire';
@@ -346,6 +388,8 @@ export type TraceKind =
   | 'mine'
   | 'crypt'
   | 'hall'
+  | 'dwelling'
+  | 'cave'
   | 'cistern';
 export type TraceState = 'standing' | 'weathered' | 'broken' | 'overgrown' | 'buried';
 
@@ -378,9 +422,13 @@ export type ProposedEdit =
   | { call: 'addMine'; depth: number; radius: number }
   | {
       call: 'addUnderground';
-      form: 'crypt' | 'hall' | 'cistern' | 'cave';
+      form: 'crypt' | 'hall' | 'dwelling' | 'cistern' | 'cave';
       depth: number;
       radius: number;
+      /** Floors one over the other, for halls and dwellings. */
+      levels?: number;
+      /** The snapshot's cave it opens into. */
+      cave?: number;
     };
 
 export interface Trace {
@@ -497,9 +545,14 @@ export interface RegionHistory {
   sampleYears: Int16Array;
   /** People. */
   people: Uint32Array;
+  /** Those of them who live under the ground: in halls, in dwellings, and in the single rooms round them. */
+  under: Uint32Array;
+  /** The largest minority of each region today, a culture, −1 for none, and its share of the people, 0..255. */
+  minority: Int16Array;
+  minorityShare: Uint8Array;
   /** Corruption by the nearest shard, 0..255. */
   corruption: Uint8Array;
-  /** People the land can carry in its best state, per region. */
+  /** People the land can carry in its best state without works, per region. */
   capacity: Float32Array;
 }
 
@@ -542,6 +595,7 @@ export interface HistoryRecord {
   traces: Trace[];
   deeds: Deed[];
   features: FeatureNames[];
+  caves: CaveHistory[];
   ages: Age[];
   regions: RegionHistory;
 }

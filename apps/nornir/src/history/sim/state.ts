@@ -9,6 +9,7 @@ import type { ConceptId, NamingService, NameId, NameReason, NameType } from '../
 import { clamp, clamp01 } from '../maths';
 import type {
   Age,
+  CaveHistory,
   Cause,
   ChangeLog,
   Culture,
@@ -28,8 +29,11 @@ import type {
   Traits,
   Treaty,
   War,
+  PeopleKind,
 } from '../record/types';
-import type { Land, Site } from './land';
+import type { Dwelling, Land, Site } from './land';
+import { DWELLS, UnderLand } from './under';
+import { WorkedLand } from './workedLand';
 import type { Monument, Road } from './works';
 
 export const YEARS = 3000;
@@ -78,6 +82,8 @@ export interface LiveRealm {
   /** Regions taken by war from others since it was founded, by the loser, and the last such event. */
   conquered: Map<number, { n: number; event: number }>;
   goods: string[];
+  /** Which state of the ways `far` was measured over (`WorkedLand.revision`). */
+  surveyed: number;
   /** Who rules for a ruler not yet grown, −1 for none. */
   regent: number;
   /** The grown heir a usurper put aside last, and the event. */
@@ -150,7 +156,9 @@ export interface LiveSettlement {
   best: { people: number; year: number; events: number };
   least: { people: number; year: number };
   /** The realm that held it when it was left, −1 for none. */
-  under: number;
+  leftBy: number;
+  /** Years of people's lives spent digging it out, in all; none above ground. */
+  dug: number;
   /** Why its ground was given up for good; '' while people may come back to it. */
   spent: string;
 }
@@ -262,6 +270,8 @@ function drawTemper(r: Rng): Temper {
 
 export class Sim {
   year = 0;
+  /** The land as works have left it: ways, travel, capacity, harbors and goods are asked of it. */
+  readonly ground: WorkedLand;
   readonly temper: Temper;
 
   // The record.
@@ -277,6 +287,8 @@ export class Sim {
   readonly treaties: Treaty[] = [];
   readonly deeds: Deed[] = [];
   readonly features: FeatureNames[] = [];
+  /** Caves that someone has used, by the snapshot's number. */
+  readonly caves = new Map<number, CaveHistory>();
   readonly ages: Age[] = [];
   readonly ownerLog = new Log();
   readonly cultureLog = new Log();
@@ -290,6 +302,9 @@ export class Sim {
   readonly faith: Int16Array;
   /** The event of each region's last change of owner, −1 before the first. */
   readonly lastOwnerEvent: Int32Array;
+  /** The same for its people and its faith. */
+  readonly lastCultureEvent: Int32Array;
+  readonly lastFaithEvent: Int32Array;
   /** The strongest shard's corruption, 0..1, and which shard's it is. */
   readonly corruption: Float32Array;
   readonly corrupter: Int16Array;
@@ -302,6 +317,8 @@ export class Sim {
   readonly harvest: Float32Array;
   /** People a region feeds beyond its fields: the court, the ships and the carts bring the bread. */
   readonly fed: Float32Array;
+  /** What people under the ground live on beside the fields: `under.ts`. */
+  readonly under: UnderLand;
   readonly blows: Blow[][];
   /** Settlements that stand, and those that fell, by region. */
   readonly standing: number[][];
@@ -328,10 +345,14 @@ export class Sim {
     readonly end: number,
   ) {
     const n = land.count;
+    this.ground = new WorkedLand(land);
+    this.under = new UnderLand(this);
     this.temper = drawTemper(this.rng('temper'));
     this.people = new Float64Array(n);
     this.owner = new Int16Array(n).fill(-1);
     this.lastOwnerEvent = new Int32Array(n).fill(-1);
+    this.lastCultureEvent = new Int32Array(n).fill(-1);
+    this.lastFaithEvent = new Int32Array(n).fill(-1);
     this.culture = new Int16Array(n).fill(-1);
     this.faith = new Int16Array(n).fill(-1);
     this.corruption = new Float32Array(n);
@@ -439,6 +460,7 @@ export class Sim {
     if (old >= 0) this.cultures[old].regions--;
     if (culture >= 0) this.cultures[culture].regions++;
     this.culture[region] = culture;
+    this.lastCultureEvent[region] = event;
     this.cultureLog.add(this.year, region, culture, event);
   }
 
@@ -448,17 +470,52 @@ export class Sim {
     if (old >= 0 && --this.faiths[old].regions === 0) this.faiths[old].emptied = event;
     if (faith >= 0) this.faiths[faith].regions++;
     this.faith[region] = faith;
+    this.lastFaithEvent[region] = event;
     this.faithLog.add(this.year, region, faith, event);
   }
 
-  /** What the region can carry this year. */
-  carries(region: number): number {
-    const skill = 0.5 + 0.5 * clamp01(this.year / (0.8 * this.end));
+  /** How much of what the land could give its people have learned to get from it, 0.5..1. */
+  get skill(): number {
+    return 0.5 + 0.5 * clamp01(this.year / (0.8 * this.end));
+  }
+
+  /** The kind of people most of a region are, or of the culture named; undefined where nobody lives. */
+  kindIn(region: number): PeopleKind | undefined {
+    const c = this.culture[region];
+    return c >= 0 ? this.cultures[c].rec.people : undefined;
+  }
+
+  /**
+   * What the region can carry this year, for the people who live there, or for a kind that thinks of
+   * moving in.
+   */
+  carries(region: number, kind = this.kindIn(region)): number {
+    const fields = this.ground.capacity[region] * this.skill * this.harvest[region];
     return (
-      (this.land.capacity[region] * skill * this.harvest[region] + this.fed[region]) *
+      (this.under.feeds(region, fields, kind) + this.fed[region]) *
       (1 - 0.75 * this.corruption[region]) *
       (1 - 0.6 * this.waste[region])
     );
+  }
+
+  /** The share of a region's people who live in this way: those of the most, and the minority. */
+  shareOf(region: number, dwelling: Dwelling): number {
+    const c = this.culture[region];
+    if (c < 0 || this.under.can[dwelling][region] === 0) return 0;
+    const m = this.minority[region];
+    const less = m >= 0 ? this.minorityShare[region] : 0;
+    return (
+      (DWELLS[this.cultures[c].rec.people] === dwelling ? 1 - less : 0) +
+      (less > 0 && DWELLS[this.cultures[m].rec.people] === dwelling ? less : 0)
+    );
+  }
+
+  /** The settlements of a region where people live in this way. */
+  standingOf(region: number, dwelling: Dwelling): readonly number[] {
+    const all = this.standing[region];
+    // In most districts all live in one way, and this is asked for every one of them at every step.
+    const other = all.some((id) => this.settlements[id].site.dwelling !== dwelling);
+    return other ? all.filter((id) => this.settlements[id].site.dwelling === dwelling) : all;
   }
 
   /** The largest settlement that stands in a region, −1 for none. */

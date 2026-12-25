@@ -5,6 +5,7 @@
  */
 import type { StyleName, WorldGiven } from '@nickelm/wanderglobe/contract';
 import { settlementPlan } from './plan';
+import type { PlannedSettlement } from './plan';
 import type { HistoryRecord } from './record/types';
 import { stockEntity } from './sim/gazetteer';
 import type { HistorySnapshot } from './snapshot/format';
@@ -20,11 +21,19 @@ const STYLE_OF: readonly (readonly [words: RegExp, style: StyleName])[] = [
 export const styleOf = (building: string): StyleName | undefined =>
   STYLE_OF.find(([words]) => words.test(building))?.[1];
 
+/** The fewest people over a hall or dwelling that a place is built for (the engine's smallest hamlet). */
+const LEAST_ABOVE = 12;
+/** Those of a settlement who live under the open sky. */
+export const peopleAbove = (s: Pick<PlannedSettlement, 'people' | 'under' | 'above'>): number =>
+  s.under ? s.above : s.people;
+
 export function worldGiven(
   record: HistoryRecord,
   snapshot: Readonly<HistorySnapshot>,
 ): Required<WorldGiven> {
-  const { settlements, roads } = settlementPlan(record, snapshot);
+  const { settlements: all, roads } = settlementPlan(record, snapshot);
+  // Of a hall in the mountain the engine builds what stands over it: the gate village.
+  const settlements = all.filter((s) => !s.under || s.above >= LEAST_ABOVE);
   const byEntity = new Map(record.names.map((n) => [n.entity, n.text]));
   const stock = (what: 'hamlet' | 'country', culture: number): string[] => {
     const out: string[] = [];
@@ -40,7 +49,7 @@ export function worldGiven(
   return {
     settlements: {
       points: Float64Array.from(settlements.flatMap((s) => s.dir)),
-      population: Float32Array.from(settlements, (s) => s.people),
+      population: Float32Array.from(settlements, peopleAbove),
       names: settlements.map((s) => s.name),
       culture: Int16Array.from(settlements, (s) => s.culture),
     },

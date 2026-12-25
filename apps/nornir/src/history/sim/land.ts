@@ -1,13 +1,13 @@
 /**
- * The land as the historian sees it: what each region can carry, how far it is from its neighbors
+ * The land as the historian finds it: what each region can carry, how far it is from its neighbors
  * on foot and by sea, what it is rich in, and which words are true of it. Everything here follows
- * from the snapshot and never changes during a run.
+ * from the snapshot and never changes during a run; what its peoples make of it is `workedLand.ts`,
+ * which is where the stages ask for ways, capacity, harbors and goods.
  */
-import { MinHeap } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
 import { clamp01, lerp, log, ramp } from '../maths';
-import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
-import { PLACE_KINDS } from '../snapshot/format';
+import type { CaveKind, HistorySnapshot, PlaceKind } from '../snapshot/format';
+import { CAVE_KINDS, PLACE_KINDS } from '../snapshot/format';
 import { BIOMES, PROVINCES, ROCKS, PLACE_COAST, PLACE_PORT, PLACE_RIVER } from '../snapshot/tables';
 import type { BiomeName, ProvinceName, RockName } from '../snapshot/tables';
 
@@ -53,14 +53,20 @@ export const LAND_TUNING = {
   sea: 0.55,
 } as const;
 
+/** Where people live: over the ground, in halls inside a mountain, or in rooms under a bank or a low hill. */
+export const DWELLINGS = ['above', 'hall', 'bank'] as const;
+export type Dwelling = (typeof DWELLINGS)[number];
+
 /** One way out of a region. */
 export interface Way {
   to: number;
   /** Kilometers of easy walking it is worth. */
   cost: number;
   bySea: boolean;
-  /** Index into the snapshot's edges, or crossings by sea. */
+  /** Index into the snapshot's edges, or crossings by sea; −1 for a way that a work opened. */
   edge: number;
+  /** The work that opened it, −1 for the land's own. */
+  work: number;
 }
 
 /** A place where a settlement can stand. */
@@ -75,15 +81,38 @@ export interface Site {
   river: boolean;
   coast: boolean;
   kind: PlaceKind;
+  dwelling: Dwelling;
+  /** The snapshot's cave that opens there, −1 for none. */
+  cave: number;
 }
+
+/** A cave there may be, as the snapshot tells of it. */
+export interface Cave {
+  id: number;
+  region: number;
+  dir: [number, number, number];
+  kind: CaveKind;
+  rock: RockName;
+  length: number;
+  levels: number;
+  overhead: number;
+  water: number;
+}
+
+/** Ground over a cave from which a hall can be made of it, and not only a dwelling (m). */
+const HALL_COVER = 30;
 
 export class Land {
   readonly count: number;
-  readonly ways: readonly (readonly Way[])[];
-  /** People each region can carry in its best state. */
-  readonly capacity: Float32Array;
+  /** The ways nature left, and the people each region can carry in its best state without works. */
+  readonly naturalWays: readonly (readonly Way[])[];
+  readonly naturalCapacity: Float32Array;
   /** Sites of each region, the best first. */
   readonly sites: readonly (readonly Site[])[];
+  private readonly sitesBy: Readonly<Record<Dwelling, readonly (readonly Site[])[]>>;
+  readonly caves: readonly Cave[];
+  /** Caves of each region, by index into `caves`. */
+  readonly cavesIn: readonly (readonly number[])[];
   readonly biome: readonly BiomeName[];
   readonly stone: readonly RockName[];
   readonly province: readonly ProvinceName[];
@@ -98,15 +127,22 @@ export class Land {
     this.biome = Array.from(r.biome, (b) => BIOMES[b]);
     this.stone = Array.from(r.stone, (b) => ROCKS[b]);
     this.province = Array.from(r.province, (b) => PROVINCES[b]);
-    this.ways = this.makeWays();
-    this.capacity = this.makeCapacity();
+    this.naturalWays = this.makeWays();
+    this.naturalCapacity = this.makeCapacity();
     this.sites = this.makeSites();
+    const by = (dwelling: Dwelling): Site[][] =>
+      this.sites.map((list) => list.filter((s) => s.dwelling === dwelling));
+    this.sitesBy = { above: by('above'), hall: by('hall'), bank: by('bank') };
+    this.caves = this.makeCaves();
+    const cavesIn: number[][] = Array.from({ length: this.count }, () => []);
+    for (const c of this.caves) cavesIn[c.region]?.push(c.id);
+    this.cavesIn = cavesIn;
     const features: number[][] = Array.from({ length: this.count }, () => []);
     s.features.forEach((f, i) => f.regions.forEach((q) => q >= 0 && features[q].push(i)));
     this.features = features;
     let sum = 0;
     let n = 0;
-    for (const list of this.ways)
+    for (const list of this.naturalWays)
       for (const w of list) if (!w.bySea) [sum, n] = [sum + w.cost, n + 1];
     this.step = n > 0 ? sum / n : 30;
   }
@@ -123,8 +159,8 @@ export class Land {
       const cost =
         (e.distance[i] / 1000) * (1 + climb / 250 + Math.min(1.5, cold) + dry) +
         ramp(e.river[i], 20, 400) * 8;
-      ways[a].push({ to: b, cost, bySea: false, edge: i });
-      ways[b].push({ to: a, cost, bySea: false, edge: i });
+      ways[a].push({ to: b, cost, bySea: false, edge: i, work: -1 });
+      ways[b].push({ to: a, cost, bySea: false, edge: i, work: -1 });
     }
     for (let i = 0; i < c.count; i++) {
       const a = c.a[i];
@@ -132,8 +168,8 @@ export class Land {
       const harbor = Math.max(0.2, (r.harbor[a] + r.harbor[b]) / 2);
       const cost =
         (c.distance[i] / 1000) * LAND_TUNING.sea + LAND_TUNING.embark * (1.6 - Math.min(1, harbor));
-      ways[a].push({ to: b, cost, bySea: true, edge: i });
-      ways[b].push({ to: a, cost, bySea: true, edge: i });
+      ways[a].push({ to: b, cost, bySea: true, edge: i, work: -1 });
+      ways[b].push({ to: a, cost, bySea: true, edge: i, work: -1 });
     }
     return ways;
   }
@@ -179,55 +215,37 @@ export class Land {
         river: (flags & PLACE_RIVER) !== 0,
         coast: (flags & PLACE_COAST) !== 0,
         kind,
+        dwelling:
+          kind === 'mountain hall' || (kind === 'cave' && p.overhead[i] >= HALL_COVER)
+            ? 'hall'
+            : kind === 'low hill' || kind === 'cave'
+              ? 'bank'
+              : 'above',
+        cave: p.cave[i],
       });
     }
     for (const list of out) list.sort((a, b) => b.weight - a.weight || a.place - b.place);
     return out;
   }
 
-  /**
-   * Travel cost (km) from a set of regions, out to `limit`; Infinity beyond. `through` says which
-   * regions may be crossed, `sea` how much a crossing costs against its own cost.
-   */
-  reach(
-    from: Iterable<number>,
-    limit = Infinity,
-    through?: (region: number) => boolean,
-    sea = 1,
-    came?: Int32Array,
-  ): Float64Array {
-    const cost = new Float64Array(this.count).fill(Infinity);
-    const done = new Uint8Array(this.count);
-    const heap = new MinHeap();
-    for (const f of from) {
-      cost[f] = 0;
-      heap.push(0, f);
-    }
-    came?.fill(-1);
-    while (heap.size > 0) {
-      const at = heap.pop();
-      if (done[at]) continue;
-      done[at] = 1;
-      for (const w of this.ways[at]) {
-        if (done[w.to] || (through && !through(w.to))) continue;
-        const c = cost[at] + w.cost * (w.bySea ? sea : 1);
-        if (c > limit || c >= cost[w.to]) continue;
-        cost[w.to] = c;
-        if (came) came[w.to] = at;
-        heap.push(c, w.to);
-      }
-    }
-    return cost;
+  private makeCaves(): Cave[] {
+    const c = this.s.caves;
+    return Array.from({ length: c.count }, (_, i) => ({
+      id: i,
+      region: c.region[i],
+      dir: [c.dir[i * 3], c.dir[i * 3 + 1], c.dir[i * 3 + 2]],
+      kind: CAVE_KINDS[c.kind[i]],
+      rock: ROCKS[c.rock[i]],
+      length: c.length[i],
+      levels: c.levels[i],
+      overhead: c.overhead[i],
+      water: c.water[i],
+    }));
   }
 
-  /** The regions on the cheapest way from a to b, ends included; empty if there is none. */
-  path(a: number, b: number, limit = Infinity, through?: (region: number) => boolean): number[] {
-    const came = new Int32Array(this.count);
-    const cost = this.reach([a], limit, through, 1, came);
-    if (cost[b] === Infinity) return [];
-    const out = [b];
-    for (let at = b; at !== a;) out.push((at = came[at]));
-    return out.reverse();
+  /** Sites of a region where people can live so. */
+  sitesOf(region: number, dwelling: Dwelling): readonly Site[] {
+    return this.sitesBy[dwelling][region];
   }
 
   dir(region: number): [number, number, number] {
@@ -245,17 +263,17 @@ export class Land {
     return this.s.places.quality[site.place];
   }
 
+  /** The rock beneath a site. */
+  rockOf(site: Site): RockName {
+    return ROCKS[this.s.places.bedrock[site.place]];
+  }
+
   isDry(region: number): boolean {
     return DRY.has(this.biome[region]);
   }
 
-  /** Goods the region is known for, the best first. */
-  goods(region: number): readonly string[] {
-    return (this.goodsOf[region] ??= this.findGoods(region));
-  }
-  private readonly goodsOf: (readonly string[])[] = [];
-
-  private findGoods(region: number): string[] {
+  /** Goods a region is known for where it can carry so many people, the best first. */
+  goodsAt(region: number, capacity: number): string[] {
     const r = this.s.regions;
     const biome = this.biome[region];
     const out: [string, number][] = [];
@@ -268,7 +286,7 @@ export class Land {
     add('fish', r.coast[region] > 0.3 ? 0.35 : 0);
     add('amber', biome === 'taiga' && r.coast[region] > 0.4 ? 0.75 : 0);
     add('horses', biome === 'temperate grassland' || biome === 'savanna' ? 0.45 : 0);
-    add('grain', this.capacity[region] > 1500 && !this.isDry(region) ? 0.4 : 0);
+    add('grain', capacity > 1500 && !this.isDry(region) ? 0.4 : 0);
     add('spice', biome === 'tropical rainforest' || biome === 'cloud forest' ? 0.5 : 0);
     add('wool', biome === 'moorland and heath' || biome === 'alpine meadow' ? 0.5 : 0);
     add('dates', this.isDry(region) && r.river[region] > 5 ? 0.4 : 0);
@@ -291,6 +309,9 @@ export class Land {
       if (site.coast) add(2, 'bay', 'coast', 'sea');
       if (site.kind === 'hilltop') add(3, 'hill', 'high', 'ridge', 'watch');
       if (site.kind === 'open ground') add(2, 'field', 'farm');
+      if (site.dwelling === 'hall') add(3, 'hall', 'mountain', 'deep', 'gate', 'stone');
+      if (site.dwelling === 'bank') add(3, 'hill', 'hidden', 'low');
+      if (site.cave >= 0) add(4, 'cave');
     } else {
       if (r.river[region] > 3) add(2, 'river');
       if (r.coast[region] > 0.2) add(2, 'coast', 'sea');
