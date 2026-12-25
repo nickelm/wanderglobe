@@ -30,6 +30,7 @@ import type {
   War,
 } from '../record/types';
 import type { Land, Site } from './land';
+import { WorkedLand } from './workedLand';
 import type { Monument, Road } from './works';
 
 export const YEARS = 3000;
@@ -78,6 +79,8 @@ export interface LiveRealm {
   /** Regions taken by war from others since it was founded, by the loser, and the last such event. */
   conquered: Map<number, { n: number; event: number }>;
   goods: string[];
+  /** Which state of the ways `far` was measured over (`WorkedLand.revision`). */
+  surveyed: number;
   /** Who rules for a ruler not yet grown, −1 for none. */
   regent: number;
   /** The grown heir a usurper put aside last, and the event. */
@@ -262,6 +265,8 @@ function drawTemper(r: Rng): Temper {
 
 export class Sim {
   year = 0;
+  /** The land as works have left it: ways, travel, capacity, harbors and goods are asked of it. */
+  readonly ground: WorkedLand;
   readonly temper: Temper;
 
   // The record.
@@ -328,6 +333,7 @@ export class Sim {
     readonly end: number,
   ) {
     const n = land.count;
+    this.ground = new WorkedLand(land);
     this.temper = drawTemper(this.rng('temper'));
     this.people = new Float64Array(n);
     this.owner = new Int16Array(n).fill(-1);
@@ -455,7 +461,7 @@ export class Sim {
   carries(region: number): number {
     const skill = 0.5 + 0.5 * clamp01(this.year / (0.8 * this.end));
     return (
-      (this.land.capacity[region] * skill * this.harvest[region] + this.fed[region]) *
+      (this.ground.capacity[region] * skill * this.harvest[region] + this.fed[region]) *
       (1 - 0.75 * this.corruption[region]) *
       (1 - 0.6 * this.waste[region])
     );

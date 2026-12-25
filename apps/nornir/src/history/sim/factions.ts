@@ -191,11 +191,11 @@ function cut(sim: Sim, b: Bloc): boolean {
   const inside = new Set(whole.regions);
   const through = (i: number): boolean => inside.has(i);
   const farthest = (from: number): number => {
-    const d = sim.land.reach([from], Infinity, through);
+    const d = sim.ground.reach([from], Infinity, through);
     return whole.regions.reduce((x, i) => (d[i] > d[x] ? i : x), from);
   };
   const one = farthest(sim.realms[whole.realm].capitalRegion);
-  const ends = [farthest(one), one].map((i) => sim.land.reach([i], Infinity, through));
+  const ends = [farthest(one), one].map((i) => sim.ground.reach([i], Infinity, through));
   const there = whole.regions.filter((i) => ends[1][i] < ends[0][i]);
   const here = whole.regions.filter((i) => !there.includes(i));
   if (here.length === 0 || there.length === 0) return false;
@@ -219,7 +219,7 @@ function split(sim: Sim, b: Bloc): Bloc | null {
   const goal = b.people * 0.42;
   leave(b, seed);
   join(out, seed);
-  const near = sim.land.reach([sim.realms[seed.realm].capitalRegion]);
+  const near = sim.ground.reach([sim.realms[seed.realm].capitalRegion]);
   const rest = order
     .slice(1)
     .sort((u, v) => near[u.regions[0]] - near[v.regions[0]] || u.regions[0] - v.regions[0]);

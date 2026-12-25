@@ -374,7 +374,7 @@ const nameType = (kind: TraceKind): 'ruin' | 'monument' | 'battle' | 'land' =>
 
 function nearestCulture(sim: Sim, region: number): number {
   if (sim.culture[region] >= 0) return sim.culture[region];
-  const far = sim.land.reach([region]);
+  const far = sim.ground.reach([region]);
   let best = 0;
   let least = Infinity;
   for (let i = 0; i < sim.land.count; i++)
@@ -417,7 +417,7 @@ function beside(
   near = 0.06,
   far = 0.3,
 ): Dir {
-  const all = sim.land.ways[region];
+  const all = sim.ground.ways[region];
   const ways = all.filter((w) => !w.bySea);
   if (all.length === 0) return start;
   const r = sim.rng('beside').fork(key);

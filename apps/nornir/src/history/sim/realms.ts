@@ -123,6 +123,7 @@ export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
     neighbors: new Map(),
     conquered: new Map(),
     goods: [],
+    surveyed: 0,
     regent: -1,
     country: 0,
   };
@@ -169,7 +170,7 @@ export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
 
 /** The palette index least seen among the realms nearby. */
 function colorFor(sim: Sim, regions: readonly number[]): number {
-  const cost = sim.land.reach(regions.slice(0, 1), 700);
+  const cost = sim.ground.reach(regions.slice(0, 1), 700);
   const seen = new Float64Array(REALM_TUNING.colors);
   for (const x of sim.living) {
     const d = cost[x.capitalRegion];
@@ -207,7 +208,7 @@ export function nameRealm(sim: Sim, live: LiveRealm, event: number): void {
         year: sim.year,
         reason: { event },
         licensed: [
-          ...sim.land.concepts(live.capitalRegion),
+          ...sim.ground.concepts(live.capitalRegion),
           ['land', 3],
           ['king', 0.7],
           ['free', 0.5],
@@ -231,15 +232,16 @@ export function nameRealm(sim: Sim, live: LiveRealm, event: number): void {
 
 /** The travel cost from the capital over its own and unclaimed land, and the goods it holds. */
 export function surveyRealm(sim: Sim, live: LiveRealm): void {
-  live.far = sim.land.reach(
+  live.far = sim.ground.reach(
     [live.capitalRegion],
     reachOf(sim, live) * 1.7,
     (i) => sim.owner[i] === live.id || sim.owner[i] < 0,
     1.2,
   );
+  live.surveyed = sim.ground.revision;
   const goods = new Map<string, number>();
   for (const i of live.regions)
-    sim.land
+    sim.ground
       .goods(i)
       .slice(0, 2)
       .forEach((g, k) => goods.set(g, (goods.get(g) ?? 0) + (k === 0 ? 2 : 1)));
@@ -256,7 +258,7 @@ export function raiseChiefs(sim: Sim): void {
     if (sim.owner[i] >= 0 || sim.people[i] < REALM_TUNING.people || sim.culture[i] < 0) continue;
     const seat = sim.seatOf(i);
     if (seat < 0) continue;
-    const beside = sim.land.ways[i].find((w) => !w.bySea && sim.owner[w.to] >= 0);
+    const beside = sim.ground.ways[i].find((w) => !w.bySea && sim.owner[w.to] >= 0);
     const chance =
       (TICK / 900) *
       ramp(sim.people[i], 200, 1200) *
@@ -265,7 +267,7 @@ export function raiseChiefs(sim: Sim): void {
       (1 - sim.corruption[i]);
     if (!r.chance(chance)) continue;
     const regions = [i];
-    for (const w of sim.land.ways[i])
+    for (const w of sim.ground.ways[i])
       if (
         !w.bySea &&
         regions.length < 3 &&
@@ -318,7 +320,7 @@ export function succeed(sim: Sim, live: LiveRealm, slain: HistoryEvent | null): 
   const years = reign(sim, live);
   const end = slain
     ? { how: '', why: '' }
-    : deathOf(sim, old, sim.land.s.regions.harbor[live.capitalRegion]);
+    : deathOf(sim, old, sim.ground.harbor[live.capitalRegion]);
   const because: Cause[] = slain
     ? [{ event: slain.id, how: `${gone} was dead` }]
     : [
@@ -577,7 +579,7 @@ function nextRegent(sim: Sim, live: LiveRealm, gone: number): void {
   const told = rec.died >= 0;
   const end = told
     ? { how: '', why: '' }
-    : deathOf(sim, gone, sim.land.s.regions.harbor[live.capitalRegion]);
+    : deathOf(sim, gone, sim.ground.harbor[live.capitalRegion]);
   const died = told ? 'was dead' : `died ${end.how === 'of age' ? '' : `${end.how} `}`;
   const e = sim.emit(
     'death',
@@ -762,7 +764,7 @@ export function surveyBorders(sim: Sim): void {
     if (a < 0) continue;
     const live = sim.realms[a];
     live.people += sim.people[i];
-    for (const w of sim.land.ways[i]) {
+    for (const w of sim.ground.ways[i]) {
       const b = sim.owner[w.to];
       if (b >= 0 && b !== a && (!w.bySea || w.cost < STRAIT))
         live.neighbors.set(b, (live.neighbors.get(b) ?? 0) + 1);
@@ -774,7 +776,8 @@ export function surveyBorders(sim: Sim): void {
 export function spreadRealms(sim: Sim): void {
   const r = sim.rng('spreading');
   for (const live of sim.living) {
-    if (sim.year % 50 === (live.id % 10) * TICK) surveyRealm(sim, live);
+    if (sim.year % 50 === (live.id % 10) * TICK || live.surveyed !== sim.ground.revision)
+      surveyRealm(sim, live);
     const reach = reachOf(sim, live);
     const tries = 1 + Math.floor(live.regions.length / 10);
     const eager = 0.4 * clamp01(live.cohesion + 0.1) * (live.wars.size > 0 ? 0.4 : 1);
@@ -785,7 +788,7 @@ export function spreadRealms(sim: Sim): void {
       const from = live.regions[r.int(live.regions.length)];
       let to = -1;
       let score = 0;
-      for (const w of sim.land.ways[from]) {
+      for (const w of sim.ground.ways[from]) {
         if (sim.owner[w.to] >= 0 || sim.people[w.to] < 30 || taken.includes(w.to)) continue;
         const far = live.far[from] + w.cost * (w.bySea ? 1.2 : 1);
         if (!(far < reach)) continue;
@@ -813,7 +816,7 @@ export function spreadRealms(sim: Sim): void {
     });
     for (const i of taken) {
       sim.setOwner(i, live.id, event);
-      for (const w of sim.land.ways[i])
+      for (const w of sim.ground.ways[i])
         live.far[i] = Math.min(live.far[i], live.far[w.to] + w.cost);
     }
   }
@@ -1078,8 +1081,8 @@ function joinGreater(sim: Sim, live: LiveRealm): void {
 /** Regions of a realm in one piece round a seed that answer to it sooner than to the capital. */
 function part(sim: Sim, live: LiveRealm, seed: number): number[] {
   const mine = (i: number): boolean => sim.owner[i] === live.id;
-  const here = sim.land.reach([seed], reachOf(sim, live), mine);
-  const home = sim.land.reach([live.capitalRegion], Infinity, mine);
+  const here = sim.ground.reach([seed], reachOf(sim, live), mine);
+  const home = sim.ground.reach([live.capitalRegion], Infinity, mine);
   const culture = sim.culture[seed];
   return live.regions.filter((i) => {
     const pull = sim.culture[i] === culture && culture !== live.rec.culture ? 1.6 : 1;
@@ -1244,11 +1247,11 @@ export function collapse(sim: Sim, live: LiveRealm, because: Cause[]): void {
     .sort((a, b) => sim.people[b] - sim.people[a] || a - b);
   for (const i of ranked) {
     if (seeds.length >= wanted) break;
-    const d = sim.land.reach([i], 75);
+    const d = sim.ground.reach([i], 75);
     if (seeds.every((s) => d[s] === Infinity)) seeds.push(i);
   }
   const mine = new Set(regions);
-  const costs = seeds.map((s) => sim.land.reach([s], 260, (i) => mine.has(i)));
+  const costs = seeds.map((s) => sim.ground.reach([s], 260, (i) => mine.has(i)));
   seeds.forEach(() => parts.push([]));
   for (const i of regions) {
     let to = -1;
@@ -1320,7 +1323,7 @@ export function raiseCrowns(sim: Sim): void {
       );
       let to: Government = 'kingdom';
       if (holy && t.piety + t.zeal > 0.2) to = 'theocracy';
-      else if (t.trade > 0.3 && sim.land.s.regions.harbor[live.capitalRegion] > 0.2) to = 'league';
+      else if (t.trade > 0.3 && sim.ground.harbor[live.capitalRegion] > 0.2) to = 'league';
       crown(sim, live, to, holy ? holy.rec.id : -1);
     } else if (g !== 'empire' && n >= REALM_TUNING.empire && live.cohesion > 0.42 && r.chance(0.12))
       crown(sim, live, 'empire', -1);

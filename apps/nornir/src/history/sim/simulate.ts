@@ -176,7 +176,7 @@ export function simulateHistory(
       sampleYears: Int16Array.from(sampleYears),
       people: Uint32Array.from(people),
       corruption: Uint8Array.from(corruption),
-      capacity: Float32Array.from(land.capacity),
+      capacity: Float32Array.from(land.naturalCapacity),
     },
   };
 }

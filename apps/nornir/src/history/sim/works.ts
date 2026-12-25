@@ -232,11 +232,11 @@ function buildRoad(sim: Sim, live: LiveRealm): void {
   );
   if (at < 0) return;
   const to = live.regions[at];
-  const path = sim.land.path(live.capitalRegion, to, 500, (i) => sim.owner[i] === live.id);
+  const path = sim.ground.path(live.capitalRegion, to, 500, (i) => sim.owner[i] === live.id);
   if (path.length < 3) return;
   // A road does not go to sea.
   for (let k = 1; k < path.length; k++)
-    if (!sim.land.ways[path[k - 1]].some((w) => w.to === path[k] && !w.bySea)) return;
+    if (!sim.ground.ways[path[k - 1]].some((w) => w.to === path[k] && !w.bySea)) return;
   const seat = sim.seatOf(to);
   if (seat < 0) return;
   const conquered = [...live.conquered.keys()].some((x) =>

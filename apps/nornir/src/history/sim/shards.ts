@@ -112,7 +112,7 @@ export function dropShards(sim: Sim, sundering: number): void {
 }
 
 function addShard(sim: Sim, aspect: Aspect, region: number, sundering: number): void {
-  const { land } = sim;
+  const { land, ground } = sim;
   const id = sim.shards.length;
   const s = land.s.regions;
   const words = ASPECT_WORDS[aspect];
@@ -138,7 +138,7 @@ function addShard(sim: Sim, aspect: Aspect, region: number, sundering: number): 
       weight: 0.9,
     },
   );
-  const far = land.reach([region]);
+  const far = ground.reach([region]);
   const rest = 0.55 + 0.3 * sim.rng('shards').nextFloat();
   sim.shards.push({
     rec: {

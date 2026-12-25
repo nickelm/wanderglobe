@@ -27,13 +27,12 @@ const LEANINGS: Record<PeopleKind, Partial<Traits>> = {
 
 export function makeTraits(sim: Sim, r: Rng, people: PeopleKind, home: number): Traits {
   const { land } = sim;
-  const s = land.s.regions;
   const t: Traits = { zeal: 0, insularity: 0, martial: 0, trade: 0, piety: 0, openness: 0 };
   for (const k of AXES) t[k] = r.range(-0.45, 0.45) + (LEANINGS[people][k] ?? 0);
   const rugged = land.ruggedness(home);
   t.insularity += 0.25 * rugged;
-  t.trade += 0.3 * s.harbor[home] - 0.15 * rugged;
-  t.openness += 0.2 * s.harbor[home];
+  t.trade += 0.3 * sim.ground.harbor[home] - 0.15 * rugged;
+  t.openness += 0.2 * sim.ground.harbor[home];
   if (land.biome[home] === 'temperate grassland' || land.biome[home] === 'savanna')
     t.martial += 0.2;
   if (land.isDry(home)) t.piety += 0.2;
@@ -408,7 +407,7 @@ interface Trade {
   town: number;
   from: number;
   /** What must be true of the region. */
-  where: (land: Land, region: number) => boolean;
+  where: (sim: Sim, region: number) => boolean;
   /** The sentence, and the fact that let them. */
   text: (people: string, town: string) => string;
   fact: (town: string, c: LiveCulture, stone: string) => string;
@@ -419,7 +418,7 @@ const TRADES: Record<Craft, Trade> = {
     chance: 0.035,
     town: 600,
     from: 300,
-    where: (land, i) => land.s.regions.river[i] > 5,
+    where: (sim, i) => sim.land.s.regions.river[i] > 5,
     text: (people, town) =>
       `The ${people} set a wheel in the river at ${town} and let the water grind their grain`,
     fact: (town) => `${town} had many to feed and a river that does not fail`,
@@ -428,7 +427,7 @@ const TRADES: Record<Craft, Trade> = {
     chance: 0.025,
     town: 1000,
     from: 500,
-    where: (land, i) => !['shale', 'evaporite'].includes(land.stone[i]),
+    where: (sim, i) => !['shale', 'evaporite'].includes(sim.land.stone[i]),
     text: (people, town) =>
       `Masons of the ${people} closed an arch at ${town} and took the props away, and it stood`,
     fact: (town, _, stone) =>
@@ -438,7 +437,7 @@ const TRADES: Record<Craft, Trade> = {
     chance: 0.03,
     town: 300,
     from: 400,
-    where: (land, i) => land.s.regions.ore[i] > 0.5,
+    where: (sim, i) => sim.land.s.regions.ore[i] > 0.5,
     text: (people, town) =>
       `Miners of the ${people} at ${town} learned to drain a shaft and follow the ore down`,
     fact: (town) => `the hills round ${town} are rich in ore`,
@@ -447,7 +446,7 @@ const TRADES: Record<Craft, Trade> = {
     chance: 0.02,
     town: 600,
     from: 700,
-    where: (land, i) => land.s.regions.harbor[i] > 0.4,
+    where: (sim, i) => sim.ground.harbor[i] > 0.4,
     text: (people, town) =>
       `Shipwrights of the ${people} at ${town} built a ship to sail for weeks out of sight of land`,
     fact: (town) => `${town} has a good harbor and lives by it`,
@@ -456,7 +455,7 @@ const TRADES: Record<Craft, Trade> = {
     chance: 0.06,
     town: 600,
     from: 2400,
-    where: (land, i) => land.s.regions.ore[i] > 0.3,
+    where: (sim, i) => sim.land.s.regions.ore[i] > 0.3,
     text: (people, town) =>
       `Miners of the ${people} at ${town} mixed a black powder that splits rock; a few carry it in iron tubes, slower than a bow and no better`,
     fact: (_, c) => `the {culture/${c.rec.id}} are curious, and they dig deep`,
@@ -482,7 +481,7 @@ export function learnCrafts(sim: Sim): void {
     if (seat < 0) continue;
     const { people } = sim.settlements[seat];
     CRAFTS.forEach((craft, k) => {
-      if (people < TRADES[craft].town || !TRADES[craft].where(land, i)) return;
+      if (people < TRADES[craft].town || !TRADES[craft].where(sim, i)) return;
       if (best[c][k] < 0 || people > sim.settlements[best[c][k]].people) best[c][k] = seat;
     });
   }

@@ -75,7 +75,7 @@ export interface Homes {
 
 /** The home seat: the coldest temperate, well-peopled region of the largest landmass (D-981). */
 export function findHome(sim: Sim): Homes {
-  const { land } = sim;
+  const { land, ground } = sim;
   const s = land.s.regions;
   const onLand = new Map<number, number>();
   for (let i = 0; i < land.count; i++)
@@ -83,47 +83,47 @@ export function findHome(sim: Sim): Homes {
   // Islets share the number −1 and are no landmass.
   if (onLand.size > 1) onLand.delete(-1);
   const main = [...onLand].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-  const sorted = Array.from(land.capacity).sort((a, b) => a - b);
+  const sorted = Array.from(ground.capacity).sort((a, b) => a - b);
   const well = sorted[Math.floor(sorted.length * 0.6)];
   let seat = -1;
   let best = Infinity;
   for (const least of [2, -6, -40]) {
     for (let i = 0; i < land.count; i++) {
-      if (s.landmass[i] !== main || land.capacity[i] < well || s.temperature[i] < least) continue;
+      if (s.landmass[i] !== main || ground.capacity[i] < well || s.temperature[i] < least) continue;
       if (s.temperature[i] < best) [seat, best] = [i, s.temperature[i]];
     }
     if (seat >= 0) break;
   }
-  if (seat < 0) seat = land.capacity.indexOf(Math.max(...land.capacity));
-  const cost = land.reach([seat]);
+  if (seat < 0) seat = ground.capacity.indexOf(Math.max(...ground.capacity));
+  const cost = ground.reach([seat]);
   const order = Array.from({ length: land.count }, (_, i) => i).sort(
     (a, b) => cost[a] - cost[b] || a - b,
   );
   let total = 0;
-  for (const c of land.capacity) total += c;
+  for (const c of ground.capacity) total += c;
   const ring = new Uint8Array(land.count);
   let sum = 0;
   for (const i of order) {
     ring[i] = RING_SHARES.findIndex((x) => sum <= x * total);
-    sum += land.capacity[i];
+    sum += ground.capacity[i];
   }
   return { seat, ring };
 }
 
 /** The founding peoples: homelands apart, in families of neighbors, each with a daughter tongue. */
 export function foundPeoples(sim: Sim, homes: Homes): void {
-  const { land } = sim;
+  const { land, ground } = sim;
   const r = sim.rng('peoples');
   const [least, most] = PEOPLE_TUNING.cultures;
   const wanted = least + r.int(most - least + 1);
   const homelands = [homes.seat];
-  let near = land.reach([homes.seat]);
+  let near = ground.reach([homes.seat]);
   let apart: number = PEOPLE_TUNING.apart;
   const enough = Math.min(least, 1 + Math.floor(land.count / PEOPLE_TUNING.peopleOf));
   while (homelands.length < wanted) {
     const at = draw(
       r,
-      Array.from(land.capacity, (c, i) =>
+      Array.from(ground.capacity, (c, i) =>
         near[i] < apart || c < 400 ? 0 : c * (0.4 + land.s.regions.habitability[i]),
       ),
     );
@@ -133,14 +133,14 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
       continue;
     }
     homelands.push(at);
-    near = land.reach(homelands);
+    near = ground.reach(homelands);
   }
 
   // Families: the first homeland, then each time the one farthest from those before.
   const [few, many] = PEOPLE_TUNING.families;
   const families = Math.min(homelands.length, few + r.int(many - few + 1));
   const centers = [0];
-  const fields = [land.reach([homelands[0]])];
+  const fields = [ground.reach([homelands[0]])];
   while (centers.length < families) {
     let next = -1;
     let far = -1;
@@ -150,7 +150,7 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
       if (d > far) [next, far] = [k, d];
     });
     centers.push(next);
-    fields.push(land.reach([homelands[next]]));
+    fields.push(ground.reach([homelands[next]]));
   }
   const taken = new Set<PaletteId>();
   const roots = centers.map((c, k) => {
@@ -238,7 +238,7 @@ function addCulture(
   if (parent)
     for (const k of Object.keys(traits) as (keyof typeof traits)[])
       traits[k] = parent.traits[k] * 0.65 + traits[k] * 0.35;
-  const near = sim.land.ways[o.home].filter((w) => !w.bySea).map((w) => w.to);
+  const near = sim.ground.ways[o.home].filter((w) => !w.bySea).map((w) => w.to);
   const [stone, stoneBecause] = stoneOf(sim.land, o.home, near);
   const live: LiveCulture = {
     rec: {
@@ -317,7 +317,7 @@ export function settleHomelands(sim: Sim, sundering: number): void {
   const told = ARRIVALS.map(() => 0);
   for (const c of [...sim.cultures]) {
     const home = c.rec.homeland;
-    sim.people[home] = Math.min(1500, Math.max(300, sim.land.capacity[home] * 0.45));
+    sim.people[home] = Math.min(1500, Math.max(300, sim.ground.capacity[home] * 0.45));
     // The way least told so far, the first of them that is true of the land.
     let way = -1;
     ARRIVALS.forEach(([fits], k) => {
@@ -350,7 +350,7 @@ function homeWords(sim: Sim, i: number): string {
   const s = sim.land.s.regions;
   const parts: string[] = [];
   if (s.river[i] > 5) parts.push('a river that does not fail');
-  if (s.harbor[i] > 0.4) parts.push('a good harbor');
+  if (sim.ground.harbor[i] > 0.4) parts.push('a good harbor');
   if (s.ore[i] > 0.4) parts.push('ore in the hills');
   if (s.salt[i] > 0.3) parts.push('salt');
   if (s.forest[i] > 0.4) parts.push('timber');
@@ -369,7 +369,7 @@ interface Flip {
 }
 
 export function growPeoples(sim: Sim): void {
-  const { land, people } = sim;
+  const { land, ground, people } = sim;
   const r = sim.rng('growth');
   const T = PEOPLE_TUNING;
   const n = land.count;
@@ -397,7 +397,7 @@ export function growPeoples(sim: Sim): void {
     let to = -1;
     let score = 0;
     let cost = 1;
-    for (const w of land.ways[i]) {
+    for (const w of ground.ways[i]) {
       if (w.bySea && w.cost > seaReach) continue;
       const k = sim.carries(w.to);
       if (k < 30) continue;
@@ -557,7 +557,7 @@ function rename(sim: Sim, id: number, how: Takeover, culture: number, event: num
     language: sim.tongue(culture),
     year: sim.year,
     reason: { event },
-    licensed: sim.land.concepts(s.rec.region, s.site),
+    licensed: sim.ground.concepts(s.rec.region, s.site),
     from: sim.settlementName(id),
     how,
   });
@@ -704,7 +704,7 @@ const ENDINGS: readonly Ending[] = [
   },
   {
     key: 'port',
-    when: (x) => !x.s.site.port && site(x)?.port === true,
+    when: (x) => !x.sim.ground.isPort(x.s.site) && x.sim.ground.isPort(site(x)),
     why: ({ to }) => ({ fact: `the ships put in at {settlement/${to}}, and the trade was there` }),
   },
   {
@@ -739,7 +739,7 @@ function endingOf(x: Leaving, hit: readonly Cause[]): Cause[] {
   const { sim, region, s } = x;
   if (hit.length > 0) return [...hit];
   const near = new Set(
-    [region, ...sim.land.ways[region].map((w) => w.to)].flatMap((i) =>
+    [region, ...sim.ground.ways[region].map((w) => w.to)].flatMap((i) =>
       sim.ruined[i].map((id) => sim.settlements[id].spent),
     ),
   );
@@ -812,7 +812,7 @@ export function settle(
     language: sim.tongue(settlers),
     year: sim.year,
     reason: { event: e.id },
-    licensed: sim.land.concepts(region, site),
+    licensed: sim.ground.concepts(region, site),
   });
   sim.settlements.push({
     rec: {
@@ -1044,7 +1044,7 @@ function feedTowns(sim: Sim): void {
     }
     if (partners === 0) continue;
     let port = -1;
-    const { harbor } = sim.land.s.regions;
+    const { harbor } = sim.ground;
     for (const i of live.regions)
       if (
         harbor[i] > 0.4 &&
@@ -1065,7 +1065,7 @@ function feedTowns(sim: Sim): void {
       const want =
         s.site.weight *
         (isCapital(sim, id) ? 16 : 1) *
-        (s.site.port ? 1.5 : 1) *
+        (sim.ground.isPort(s.site) ? 1.5 : 1) *
         (onRoad.has(id) ? 1.4 : 1);
       if (want > s.pull) s.pull += (want - s.pull) * 0.06;
       // A town outlives its court by some generations, and then it is a town like others.
@@ -1245,7 +1245,7 @@ export function divideCultures(sim: Sim, homes: Homes): void {
       continue;
     const inside = (i: number): boolean => sim.culture[i] === c.rec.id;
     const heart = mine.reduce((a, b) => (sim.people[b] > sim.people[a] ? b : a));
-    const near = sim.land.reach([heart], Infinity, inside);
+    const near = sim.ground.reach([heart], Infinity, inside);
     let pole = -1;
     let far = 0;
     for (const i of mine) {
@@ -1253,7 +1253,7 @@ export function divideCultures(sim: Sim, homes: Homes): void {
       if (d > far) [pole, far] = [i, d];
     }
     if (pole < 0 || far < 330) continue;
-    const away = sim.land.reach([pole], Infinity, inside);
+    const away = sim.ground.reach([pole], Infinity, inside);
     const part = mine.filter((i) => away[i] * 1.1 < near[i]);
     if (part.length < 14) continue;
     divide(sim, c, part, pole, homes);

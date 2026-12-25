@@ -499,7 +499,7 @@ export interface RegionHistory {
   people: Uint32Array;
   /** Corruption by the nearest shard, 0..255. */
   corruption: Uint8Array;
-  /** People the land can carry in its best state, per region. */
+  /** People the land can carry in its best state without works, per region. */
   capacity: Float32Array;
 }
 
