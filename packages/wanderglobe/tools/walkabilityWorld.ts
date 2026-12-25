@@ -113,7 +113,7 @@ export async function walkabilityWorld(
   const key = worldKey(params, COARSE_RESOLUTION, gres);
   const early = keep ? keptWater(key) : null;
   const finished = early?.water() ?? null;
-  const { index, water, synth, drawn } = await riverTerrain(
+  const { index, water, version, synth, drawn } = await riverTerrain(
     global,
     params,
     (rivers, planned) =>
@@ -262,7 +262,7 @@ export async function walkabilityWorld(
     edits: terrainEditsFor({ radius: R, channels: index, operators: dams }),
   });
   const open = async (center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld> => {
-    const al = await alignments(center, reach);
+    const al = { ...(await alignments(center, reach)), water: version };
     const terraces = await terracesOf(al, kept('terraces', center, reach));
     water?.trimStreams(0, BUILD_STREAMS);
     const tunnels = tunnelRecords(al);
