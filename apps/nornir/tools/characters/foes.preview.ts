@@ -420,6 +420,13 @@ it('draws the first foes', async () => {
     return `${where}, ${a.state.base}/${a.state.action}, hips ${hips.toFixed(2)} m, feet ${over.toFixed(2)} m over the patch, ${view.figure.stats.triangles} triangles`;
   };
 
+  /** The figure that is drawn of a foe now: the beast's while it is in its shape. */
+  const drawnOf = (p: Page, f: Foe): CharacterFigure | null => {
+    const view = p.foes.entries.get(f.id)?.view;
+    if (!(view instanceof FoeFigure)) return null;
+    return (f.shape && view.twin?.figure) || view.figure;
+  };
+
   /** A view from the south onto two standing side by side round local (x, y). */
   const front = (x: number, y: number, tall: number, far = 5.2): View => ({
     eye: [x + 0.9, y - far, 0.9 * tall + 0.35],
@@ -1270,8 +1277,13 @@ it('draws the first foes', async () => {
           const mood = `${gone().toFixed(1)} s, ${apart.toFixed(1)} m${there ? ', hit' : ''}`;
           const view = { eye: [-60 - far, mid - 1, 2.2], at: [-60, mid, 0.6 * tall] } as View;
           sides.push(await label(await p.shoot({ ...view, shadow: 30 }), mood));
+          // The beast's stride, drawn out by `warp`: past the most that it may be, the feet slide.
+          const legs = drawnOf(p, f)?.animator.locomotion;
+          const stride = legs
+            ? `, ${legs.strideRate.toFixed(1)} strides a second drawn out ${legs.warp.toFixed(2)}`
+            : '';
           notes.push(
-            `${mood}: ${says(p, f)}, ${f.speed.toFixed(1)} m/s, player at ${b.y.toFixed(0)}`,
+            `${mood}: ${says(p, f)}, ${f.speed.toFixed(1)} m/s${stride}, player at ${b.y.toFixed(0)}`,
           );
         }
         await write(`stagrun-${people}`, sides, notes, Number(env.WIDE ?? 6));
