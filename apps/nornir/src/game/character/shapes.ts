@@ -11,7 +11,7 @@
  * bearer (`inShape`, `capsuleInShape`, `eyesInShape`), and the proportions between them stay the
  * beast's. What it holds stays as large as it was in the bearer's own hands.
  *
- * The bear and the wolf are here (D-1028); a boar and a stag are proposed.
+ * The bear, the wolf and the boar are here (D-1028); a stag is to come.
  */
 import { bodyCapsule, defaultAppearance } from './appearance';
 import type { Appearance } from './appearance';
@@ -226,6 +226,84 @@ export const SHAPES: readonly Shape[] = [
       },
     ],
     eyes: '#d08a1e',
+    shows: HANDS,
+  },
+  {
+    id: 'boar',
+    name: 'galthamn',
+    beast: 'galt',
+    frame: 'masculine',
+    made: 2.3,
+    eyeHeight: 1.92,
+    // All in front: a deep chest and a long, heavy head over narrower haunches.
+    proportions: {
+      pelvis: bone(1.18, 1.95),
+      spine: bone(1.62, 1.8),
+      neck: bone(1.25, 2),
+      head: bone(1.6, 1.6),
+      clavicle: bone(1.6, 1.75),
+      upperArm: bone(1.28, 1.75),
+      lowerArm: bone(1.24, 1.7),
+      hand: bone(1.6, 1.6),
+      thigh: bone(0.94, 1.6),
+      calf: bone(0.88, 1.5),
+      foot: bone(1.15, 1.3),
+    },
+    // It carries its head low before high shoulders, and looks out from under its brow.
+    posture: {
+      spine: [0.13, 0, 0],
+      neck: [0.3, 0, 0],
+      head: [-0.36, 0, 0],
+      upperArm: [-0.1, 0, 0.17],
+    },
+    // It bellows with its tusks to the front, and does not throw its head back as the others do.
+    cry: { neck: [0.06, 0, 0], head: [0.14, 0, 0] },
+    capsule: { radius: 0.48, height: 2.3 },
+    held: { size: 1.12, hand: 1.6, trunk: 1.8 },
+    // Its chest is in the way of a long haft as the bear's belly is.
+    clips: { twoHanded: 'troll', staff: 'troll', bow: 'troll' },
+    parts: [
+      { id: 'boar.body', name: 'Body', dye: 'fur' },
+      { id: 'boar.head', name: 'Head', dye: 'fur' },
+      { id: 'boar.coat', name: 'Coat', dye: 'fur' },
+      { id: 'boar.ruff', name: 'Ruff', dye: 'fur' },
+      { id: 'boar.eyes', name: 'Eyes', dye: 'eyes' },
+    ],
+    furs: [
+      {
+        id: 'black',
+        name: 'Black-brown',
+        coat: '#3f322a',
+        pale: '#a8957a',
+        bare: '#5b4541',
+        horn: '#4b4038',
+      },
+      {
+        id: 'rust',
+        name: 'Rust',
+        coat: '#6f4229',
+        pale: '#c29c70',
+        bare: '#6b4a43',
+        horn: '#4f3d30',
+      },
+      {
+        id: 'gray',
+        name: 'Gray',
+        coat: '#66625e',
+        pale: '#b5ac9e',
+        bare: '#564a4a',
+        horn: '#474340',
+      },
+      {
+        id: 'pale',
+        name: 'Pale',
+        coat: '#b09c7d',
+        pale: '#e0d2b6',
+        bare: '#8c635b',
+        horn: '#6b5d4c',
+      },
+    ],
+    eyes: '#c0561d',
     shows: HANDS,
   },
 ];

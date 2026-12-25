@@ -80,6 +80,9 @@ describe('a beast on two legs', () => {
     ['bear', 'troll', 3.2],
     ['wolf', 'alv', 2.05],
     ['wolf', 'troll', 3.2],
+    ['boar', 'vatte', 0.95],
+    ['boar', 'human', 1.75],
+    ['boar', 'troll', 3.2],
   ])(
     'keeps what a bärsärk swings out of its belly and its legs: a %s, %s, %f m',
     async (shape, people, tall) => {
@@ -131,6 +134,9 @@ describe('a beast on two legs', () => {
     ['wolf', 'vatte', 0.95],
     ['wolf', 'human', 1.75],
     ['wolf', 'troll', 3.2],
+    ['boar', 'vatte', 0.95],
+    ['boar', 'human', 1.75],
+    ['boar', 'troll', 3.2],
   ])(
     'keeps two weapons out of its arms and its head, as a bärsärk fights, and of each other: a %s, %s, %f m',
     async (shape, people, tall) => {
@@ -219,7 +225,7 @@ describe('a beast on two legs', () => {
     60_000,
   );
 
-  it('howls as a wolf, its muzzle to the sky, and roars as a bear', () => {
+  it('howls as a wolf, its muzzle to the sky, and roars as a bear and a boar', () => {
     /** How far up the head looks 1.1 s into the roar, and where it has ended (degrees). */
     const looksUp = (id: string): number[] => {
       const { actor, drive, run } = body(shapeBody(shapeById(id)!));
@@ -240,10 +246,13 @@ describe('a beast on two legs', () => {
     };
     const [wolf, wolfAfter] = looksUp('wolf');
     const [bear] = looksUp('bear');
+    const [boar] = looksUp('boar');
     expect(wolf).toBeGreaterThan(55);
     expect(wolf).toBeLessThan(65);
     expect(Math.abs(wolfAfter)).toBeLessThan(10);
     expect(bear).toBeLessThan(35);
+    expect(boar).toBeLessThan(35);
+    expect(boar).toBeGreaterThan(5);
   });
 
   it.each(SHAPES)('stands on its feet with its eyes where its record has them: a $id', (shape) => {
