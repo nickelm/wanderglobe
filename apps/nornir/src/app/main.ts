@@ -96,6 +96,7 @@ import {
   adapterFacts,
   adapterLine,
   applyAtmosphere,
+  clockTime,
   EditsDebugView,
   enableSagaStudy,
   FOREST_PAINT_PARTS,
@@ -1294,10 +1295,11 @@ async function main(): Promise<void> {
     if (!globe.terrainReady) return;
     lastJump = places.indexOf(p);
     panel.list.select(p);
-    // A review place across the globe is often in the dark, and a phone has no [ ] at hand: its
-    // clock goes on to mid-afternoon there.
-    if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
-      const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    // A place may bring its time (a coast at low tide). Another review place across the globe is
+    // often in the dark, and a phone has no [ ] at hand: its clock goes on to mid-afternoon there.
+    const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    if (p.view.clock) jumpTime(clockTime(p.view.clock, lon, orbitParams, calendar));
+    else if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
       const day = orbitParams.solarDay;
       const on = REVIEW_HOUR * HOUR - localSolarTime(gameTime, lon, orbitParams, calendar);
       jumpTime(gameTime + (((on % day) + day) % day));

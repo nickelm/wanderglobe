@@ -1,5 +1,5 @@
 {
-  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
   "places": [
     {
       "seed": "4",
@@ -19,208 +19,307 @@
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
+      "name": "the water's surface: a river from its bank",
+      "look": "Brushstrokes run with the current, from your feet to the far bank. The bank's edge shows the facets of the terrain mesh. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": 32.87724,
+        "lon": -59.159403,
+        "height": 1.7,
+        "heading": 265,
+        "pitch": -11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
+      "name": "the water's surface: a waterfall's face",
+      "look": "The wide fall of river A from its pool: one curtain with narrow dark gaps, most of them at the lip, and streaks of foam on the pool. A few dark teeth stand at its foot. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "22.888935,-49.553566,1445.00,266.86,8.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
+      "name": "the water's surface: white water",
+      "look": "Rapids: streaks of foam with dark water between them, drawn out along the current, around low bars. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": 26.134237,
+        "lon": -87.96195,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -8
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
+      "name": "the water's surface: a lake's shallow shore",
+      "look": "Clear water at the shore: the bed shows, then turns turquoise and is lost as it deepens. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": 14.094692,
+        "lon": -57.423563,
+        "height": 1.7,
+        "heading": 72,
+        "pitch": -16
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
+      "name": "the water's surface: a delta at low tide",
+      "look": "The jump sets the clock to low tide. The sea has drawn back from river B's delta: brown flats lie bare at its edge, widest at the far right, and the arms still run. Compare the next place. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "33.715000,-79.450000,450.00,8.00,-22.00,55.0",
+      "clock": {
+        "day": 159,
+        "hour": 8.5
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
+      "name": "the water's surface: the same delta at high tide",
+      "look": "The same view six hours later. The flats are under water, and the sea has come in over the sand at the arms' ends, where trees now stand in it. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "33.715000,-79.450000,450.00,8.00,-22.00,55.0",
+      "clock": {
+        "day": 159,
+        "hour": 14.5
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
+      "name": "the water's surface: a flat to walk on at low tide",
+      "look": "The jump sets the clock to low tide. A wet flat lies bare below the grass, with a pool on it and the sea beyond. Press T to stand here and walk out; six hours later it is under water. The walk follows the tide on every device. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": -47.90051,
+        "lon": 178.78506,
+        "height": 1.7,
+        "heading": 125,
+        "pitch": -8
+      },
+      "clock": {
+        "day": 321,
+        "hour": 8.5
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-25",
       "name": "River A: a mountain stream near the source",
-      "look": "Near its source the river was a strip of water that followed the slope. It now winds over a valley floor, with a gravel bar along the inside of the bend.",
-      "cam": "20.630144,-50.002330,1755.56,209.77,-11.33,50.0",
+      "look": "Near its source the river winds over an open valley floor, with a strip of gravel along the inside of the bend.",
+      "cam": "20.628213,-49.998999,1755.09,213.61,-11.33,50.0",
       "view": "a1-mountain-stream"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River A: the wide waterfall",
-      "look": "Before, the river was a painted strip down the slope, out of sight behind the forest. It now falls 17 m over a hard bed, 120 m wide, into a plunge pool.",
-      "cam": "22.893254,-49.503256,1486.16,270.11,-5.46,50.0",
+      "look": "The river falls 17 m over a hard bed, 120 m wide, into a plunge pool.",
+      "cam": "22.901315,-49.503931,1473.44,263.00,-6.60,50.0",
       "view": "a2-waterfall"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River A: the gorge",
       "look": "The river runs in a gorge with rapids. The forest hides most of the walls, so the depth hardly shows from here.",
-      "cam": "24.256930,-48.430948,1043.83,2.00,-16.75,50.0",
+      "cam": "24.256930,-48.430948,1043.81,2.00,-16.75,50.0",
       "view": "a3-gorge"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River A: the valley below the mountains",
-      "look": "A gray strip became a river of about 120 m with sandbars and rapids, on a valley floor of its own.",
-      "cam": "28.489295,-48.356236,673.38,63.96,-15.72,50.0",
+      "look": "The river, about 120 m wide, runs from open ground into a narrower wooded valley between slopes of bare rock.",
+      "cam": "28.520134,-48.380866,675.62,71.21,-15.72,50.0",
       "view": "a4-valley"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River A: lowland meanders",
-      "look": "A straight line became a river whose bends differ in size and shape, on a valley floor of its own.",
-      "cam": "31.650462,-48.405910,1390.29,135.40,-22.27,50.0",
+      "look": "The river winds over a green valley floor through dry land. Left of the near bend lies an old loop it has cut off.",
+      "cam": "31.176844,-48.468578,1391.32,60.58,-22.27,50.0",
       "view": "a5-meanders"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River A: the bird's-foot delta",
-      "look": "The straight mouth became a delta with arms, in the bird's-foot form that much sediment and little wave energy give.",
-      "cam": "33.099740,-46.254077,2820.35,19.83,-23.62,50.0",
+      "look": "The river splits into thin arms at the head of a shallow bay, in the bird's-foot form that much sediment and little wave energy give.",
+      "cam": "33.099740,-46.254077,2821.09,19.83,-23.62,50.0",
       "view": "a6-delta"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River B: the headwater stream",
       "look": "A headwater stream with white water, between gravel banks in a wooded valley.",
-      "cam": "22.783076,-76.681104,962.03,199.65,-11.33,50.0",
+      "cam": "22.784793,-76.683370,958.36,195.57,-11.33,50.0",
       "view": "b1-mountain-stream"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River B: a waterfall of the gorge",
-      "look": "A fall of 48 m over hard rock in the gorge of river B. The gray bowl is the bare rock the fall has cut back.",
-      "cam": "23.191920,-76.780838,595.62,149.23,-6.60,50.0",
+      "look": "A fall of 48 m over hard rock in the gorge of river B. The gray walls beside it are the bare rock the fall has cut back.",
+      "cam": "23.195640,-76.771911,596.51,157.62,-6.60,50.0",
       "view": "b2-waterfall"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River B: the braided reach at the mountain front",
       "look": "Where the river leaves the mountains it spreads into threads between gravel bars.",
-      "cam": "24.128111,-78.763092,602.11,59.38,-17.97,50.0",
+      "cam": "24.082466,-78.720642,601.44,35.08,-17.97,50.0",
       "view": "b3-gravel-reach"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River B: meanders between bluffs",
       "look": "The sawtooth line became a river of about 200 m whose bends differ in size and shape, on a green valley floor through dry land. The brown patches are bare bluffs at the floor's edge.",
-      "cam": "28.244571,-77.060719,1751.67,327.82,-22.24,50.0",
+      "cam": "28.258837,-77.036365,1751.75,325.49,-22.24,50.0",
       "view": "b4-meanders"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River B: the tidal delta",
       "look": "The river spreads into arms over land it has built out into the sea.",
-      "cam": "33.153036,-79.520732,2801.13,8.00,-27.23,50.0",
+      "cam": "33.318986,-78.924363,2801.00,317.53,-27.23,50.0",
       "view": "b5-delta"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River C: glacial outwash",
-      "look": "Threads and bars on glacial gravel. The bands of white water across the belt are too regular; see the open points.",
-      "cam": "-50.811324,-178.869315,736.78,298.91,-17.82,50.0",
+      "look": "Threads and bars on glacial gravel, with a patch of white water where the belt narrows.",
+      "cam": "-50.795988,-178.855672,745.05,292.47,-17.82,50.0",
       "view": "c1-outwash"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "the tallest waterfall: 144 m from a hanging valley",
       "look": "The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. The wall's foot shows the facets of the terrain mesh.",
-      "cam": "-52.422120,-176.261191,874.65,36.94,-2.52,50.0",
+      "cam": "-52.426257,-176.250966,882.30,32.78,-2.52,50.0",
       "view": "c2-tallest-fall"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "River C: the estuary",
-      "look": "Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt of threads.",
-      "cam": "-48.528611,178.786134,1901.00,337.72,-21.06,50.0",
+      "look": "Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt, among islands and flooded hollows.",
+      "cam": "-48.505618,178.796062,1901.00,335.92,-21.06,50.0",
       "view": "c3-estuary"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a braided river on a gravel plain",
-      "look": "A braided belt of about 300 m where a single strip lay. Farther off, where the threads are narrower than a pixel, the belt turns one gray.",
-      "cam": "-62.630058,-139.482058,1040.87,96.68,-22.36,50.0",
+      "look": "A braided river: threads between long bars of gravel, in a belt that bends away up the valley.",
+      "cam": "-62.512062,-139.376762,1040.46,128.26,-22.36,50.0",
       "view": "d1-braided"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a lake district",
-      "look": "The sawtooth river between the lakes is gone. It has its own channel now and enters each lake at the lake's level.",
-      "cam": "-52.352871,175.300875,3898.81,20.35,-28.80,50.0",
+      "look": "The river runs from lake to lake in a channel of its own and enters each at the lake's level. The lakes keep the straight outlines of the stored world.",
+      "cam": "-52.352871,175.300875,3874.80,20.35,-28.80,50.0",
       "view": "d2-lakes"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a desert wash",
-      "look": "A desert wash: a wide dry bed of sand and gravel with bars, that carries water only in floods.",
-      "cam": "-22.127330,109.344063,484.33,71.11,-17.48,50.0",
+      "look": "A wide dry bed of sand and gravel with low bars, which carries water only in floods. A smaller one joins it from the left.",
+      "cam": "-22.109907,109.338734,486.34,80.03,-17.48,50.0",
       "view": "d3-wash"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a river of many channels in a wetland",
-      "look": "Several channels around islands, in a wet lowland. The thin line was a tenth as wide.",
-      "cam": "8.398719,71.720886,1526.27,356.81,-22.80,50.0",
+      "look": "Several channels around long islands, in a wet lowland with ponds beside them.",
+      "cam": "8.407378,71.596824,1521.38,4.10,-22.80,50.0",
       "view": "d4-wetland"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a crater lake",
-      "look": "A round lake in a crater on volcanic ground. Nothing was there before.",
-      "cam": "19.748423,-34.666091,446.59,29.99,-30.53,50.0",
+      "look": "A deep lake in a crater, on wooded volcanic ground.",
+      "cam": "19.748423,-34.666091,446.65,29.99,-30.53,50.0",
       "view": "e1-crater-lake"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "volcanic ponds: gone from this ground",
-      "look": "The pale ponds on volcanic ash are gone; the ground there drains into small streams.",
+      "look": "Pale ponds on volcanic ash stood here. They are gone, and small streams drain the forest.",
       "cam": "51.817409,114.160000,641.04,360.00,-22.83,50.0",
       "view": "e2-old-pools"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a lake behind a landslide",
-      "look": "A landslide dams the valley. The lake behind it leaves over the dam as a rapid.",
-      "cam": "-1.964133,96.980596,416.89,41.33,-20.41,50.0",
+      "look": "A landslide dams the valley. The lake behind it spills over the dam in a short white drop.",
+      "cam": "-1.966163,96.982998,396.27,39.06,-20.41,50.0",
       "view": "e3-landslide-lake"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "beaver ponds on a stream",
       "look": "Beavers dam a small stream. From here one pond shows above its dam.",
-      "cam": "41.702773,105.631051,600.01,215.02,-16.08,50.0",
+      "cam": "41.702773,105.631051,600.75,215.02,-16.08,50.0",
       "view": "e4-beaver-ponds"
     },
     {
       "seed": "1983",
       "package": "WP-2.162",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "name": "a hot-spring field on volcanic ground",
       "look": "Hot springs on a pale crust of minerals, where fields and a grove lay. From this height they read as blue ponds; their colored rims show only from nearby.",
-      "cam": "44.660688,126.893532,941.59,300.05,-22.36,50.0",
+      "cam": "44.660688,126.893532,942.44,300.05,-22.36,50.0",
       "view": "e5-hot-springs"
     },
     {

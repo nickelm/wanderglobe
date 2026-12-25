@@ -1,8 +1,9 @@
 /**
  * The water's surface on Dawn: its material compiles in both stages with the scene's own light,
  * water and climate, and draws a mouth at high and at low tide without a validation error; the
- * foam lies at the tide's own edge; no angle of view gives a pixel that is not a number; and the
- * shader keeps to its reads of the brushwork and to Safari's limit on variables.
+ * foam lies at the tide's own edge; the strokes move with the river; no angle of view gives a
+ * pixel that is not a number; and the shader keeps to its reads of the brushwork and to Safari's
+ * limit on variables.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -222,6 +223,43 @@ describe.skipIf(!gpu)('the water’s surface (TSL on Dawn)', () => {
     // So narrow a view that line of sight and up are one direction but for float32's last bits.
     const picture = await view([at(3300, -2500)], [3300, -2500], 60, 90, 0.1)(0, 0);
     expect(share(picture, (r, g, b) => r + g + b < 12)).toBe(0);
+  }, 300_000);
+
+  it('moves the strokes with the river, and never shows the same ones at a place again', async () => {
+    // Straight down on the sample's river, which runs east at 0.8 m/s: 0.29 m to the pixel.
+    const draw = view([at(1200, -900)], [1200, -900], 30, 90, 50);
+    const clocks = [10, 11, 109, 20, 31, 42, 53, 64, 75, 86];
+    const all: Uint8Array[] = [];
+    for (const clock of clocks) all.push(await draw(0, clock));
+    // What stands still, the bed and the depth, is the mean over time.
+    const moving = all.map((a) =>
+      Array.from({ length: W * H }, (_, q) => {
+        const mean = all.reduce((sum, p) => sum + p[3 * q + 1]!, 0) / all.length;
+        return a[3 * q + 1]! - mean;
+      }),
+    );
+    /** How alike two pictures are, the second taken `shift` pixels farther east, −1 to 1. */
+    const alike = (a: number[], b: number[], shift: number) => {
+      let [ab, aa, bb] = [0, 0, 0];
+      for (let r = 0; r < H; r++)
+        for (let c = 16; c < W - 16; c++) {
+          const x = a[r * W + c]!;
+          const y = b[r * W + c + shift]!;
+          ab += x * y;
+          aa += x * x;
+          bb += y * y;
+        }
+      return ab / Math.sqrt(aa * bb);
+    };
+    const shifts = Array.from({ length: 25 }, (_, i) => i - 12);
+    const fits = shifts.map((s) => alike(moving[0]!, moving[1]!, s));
+    const best = shifts[fits.indexOf(Math.max(...fits))]!;
+    const meters = (best * 2 * 30 * Math.tan(25 * DEG)) / H;
+    expect(meters, 'the way in a second').toBeGreaterThan(0.5);
+    expect(meters, 'the way in a second').toBeLessThan(1.4);
+    // After whole cycles of the fine and the broad strokes, 99 s.
+    expect(alike(moving[0]!, moving[2]!, 0)).toBeLessThan(0.5);
+    expect(gpu!.errors).toEqual([]);
   }, 300_000);
 
   it('reads the brushwork 16 times at most, and each size of stroke only where it shows', async () => {

@@ -3074,6 +3074,19 @@ Twenty ways per seed between places drawn at random, 4 to 10 km apart: 20, 20, 1
 
 **Signed off** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"); its open questions (a) to (h) hold as D-1044 to D-1051. Owed: a region within a minute on the G14, and a build in a browser.
 
+### WP-2.162 The water stage
+
+World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts that carve the terrain. It takes in WP-2.65 and most of WP-2.106. Built in nine stages on seed 1983, merged on 2026-12-24 (D-993 to D-1012); `docs/water/overnight-report.md` has the pictures, the numbers and the open points.
+
+**The water's surface, step 1** (2026-12-25, `docs/water/water-surface.md`). Stage 9's surface is on by default on computers; phones and tablets keep the painted water, and `?waterSurface=1` or `0` overrides either.
+
+- A worker builds the sheets, byte for byte the main thread's, which stays as the fallback. The shader reads its brushwork at most 16 times a pixel instead of 36.
+- At low tide the drawn sea sinks and the terrain's own bed shows as wet flats.
+- A waterfall reads as one curtain, without the dark patch and the flat edge.
+- Seven review places stand before the older 23, which were laid out again on generator 41. A review place can set the world's clock (`clock`), so that a coast opens at low or at high tide.
+
+**Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. Reflections of banks and trees and ripples from wind and rain are missing. Whether phones draw it waits for the measurement.
+
 ### WP-2.167 The straight cuts in the ground
 
 World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.
