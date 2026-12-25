@@ -63,6 +63,7 @@ const RINGED: readonly EntityKind[] = [
   'settlement',
   'shard',
   'trace',
+  'work',
   'cave',
   'event',
   'deed',

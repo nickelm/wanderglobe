@@ -237,6 +237,55 @@ export function drawTrace(g: Ctx, x: number, y: number, kind: TraceKind, theme: 
         g.lineTo(x + 3, y - 2.6);
         g.lineTo(x + 3, y + 3);
         break;
+      case 'canal':
+      case 'dam':
+      case 'causeway':
+        // Two banks and what goes between them.
+        g.moveTo(x - 4, y - 2.2);
+        g.lineTo(x + 4, y - 2.2);
+        g.moveTo(x - 4, y + 2.2);
+        g.lineTo(x + 4, y + 2.2);
+        if (kind === 'dam') {
+          g.moveTo(x, y - 3.8);
+          g.lineTo(x, y + 3.8);
+        }
+        break;
+      case 'wall':
+        // Battlements.
+        g.moveTo(x - 4.4, y + 2);
+        for (const [dx, dy] of [
+          [-4.4, -2],
+          [-2.2, -2],
+          [-2.2, 0],
+          [0, 0],
+          [0, -2],
+          [2.2, -2],
+          [2.2, 0],
+          [4.4, 0],
+          [4.4, 2],
+        ])
+          // prettier-ignore
+          g.lineTo(x + dx, y + dy);
+        g.closePath();
+        break;
+      case 'terraces':
+        g.moveTo(x - 4, y + 3);
+        for (const [dx, dy] of [
+          [-1.4, 3],
+          [-1.4, 0.4],
+          [1.2, 0.4],
+          [1.2, -2.4],
+          [4, -2.4],
+        ])
+          // prettier-ignore
+          g.lineTo(x + dx, y + dy);
+        break;
+      case 'drain':
+        for (const dx of [-3, 0, 3]) {
+          g.moveTo(x + dx - 1, y + 3);
+          g.lineTo(x + dx + 1, y - 3);
+        }
+        break;
       case 'cave':
         // The arch of its mouth.
         g.moveTo(x - 3.6, y + 3);

@@ -19,6 +19,8 @@ import type {
   Realm,
   Trace,
   War,
+  WorkFate,
+  WorkKind,
 } from '../../history/record/types';
 import { about, plural } from './dom';
 
@@ -325,6 +327,10 @@ export class Model {
         return [r.wars[id].start, r.wars[id].end < 0 ? this.end : r.wars[id].end];
       case 'trace':
         return [r.traces[id].made, this.end];
+      case 'work': {
+        const w = r.works[id];
+        return [w.begun, w.ended < 0 ? this.end : w.ended];
+      }
       case 'cave': {
         const uses = this.cave(id)?.uses ?? [];
         const last = uses[uses.length - 1];
@@ -361,6 +367,8 @@ export class Model {
         return this.record.factions[id].regions;
       case 'tribe':
         return this.record.tribes[id].regions;
+      case 'work':
+        return [...new Set([...this.record.works[id].regions, ...this.record.works[id].reach])];
       case 'war':
         return [...this.warRegions[id]];
       case 'feature':
@@ -404,6 +412,8 @@ export class Model {
         return r.shards[id].dir;
       case 'trace':
         return r.traces[id].dir;
+      case 'work':
+        return r.works[id].dir;
       case 'cave':
         return this.cave(id)?.dir ?? null;
       case 'event':
@@ -518,9 +528,12 @@ export class Model {
       const role = x.roles[0]?.role;
       put('person', x.id, `${role ? `${role}, ` : ''}${years(x.born, x.died)}`, role ? 0.8 : 0.2);
     }
-    // A cave has a page of its own, which its trace would only say again.
+    for (const x of r.works)
+      put('work', x.id, `${WORK_WORDS[x.kind]}, ${FATE_WORDS[x.fate]}, begun ${x.begun}`, 1.6);
+    // A cave has a page of its own, and a work too, which their traces would only say again.
+    const built = new Set(r.works.map((x) => x.trace));
     for (const x of r.traces)
-      if (x.kind !== 'cave') put('trace', x.id, `${x.kind}, ${x.made}`, 0.3);
+      if (x.kind !== 'cave' && !built.has(x.id)) put('trace', x.id, `${x.kind}, ${x.made}`, 0.3);
     for (const x of r.caves) put('cave', x.cave, CAVE_KINDS[this.snapshot.caves.kind[x.cave]], 0.4);
     for (const x of r.deeds) put('deed', x.id, `deed, ${x.year}, ${deedLevels(x)}`, 0.3);
     for (const x of r.features) {
@@ -534,6 +547,22 @@ export class Model {
     return out;
   }
 }
+
+export const WORK_WORDS: Readonly<Record<WorkKind, string>> = {
+  canal: 'ship canal',
+  dam: 'dam',
+  wall: 'long wall',
+  mound: 'great mound',
+  causeway: 'causeway',
+  terraces: 'terraces',
+  drain: 'drained marsh',
+};
+export const FATE_WORDS: Readonly<Record<WorkFate, string>> = {
+  building: 'still being built',
+  'given up': 'never finished',
+  standing: 'standing',
+  failed: 'lost',
+};
 
 /** Kinds of event whose code does not read as English. */
 const KIND_WORDS: Partial<Record<EventKind, string>> = {
@@ -559,6 +588,11 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   submission: 'homage',
   'war-ends': 'peace',
   'road-built': 'road',
+  'fleet-lost': 'a fleet lost',
+  'work-begun': 'a great work begun',
+  'work-finished': 'a great work done',
+  'work-given-up': 'a great work given up',
+  'work-fails': 'a great work lost',
 };
 export const kindWord = (kind: EventKind): string => KIND_WORDS[kind] ?? kind.replaceAll('-', ' ');
 
@@ -576,6 +610,7 @@ const BEGAN: Partial<Record<EntityKind, string>> = {
   tribe: 'came to be',
   faction: 'came to be',
   war: 'began',
+  work: 'was begun',
 };
 const ENDED: Partial<Record<EntityKind, string>> = {
   realm: 'came to an end',
