@@ -105,15 +105,6 @@ export class TileCache<T> {
     return n;
   }
 
-  /** Evicts the tile, if it is cached. */
-  delete(tile: TileKey): void {
-    const e = this.entries.get(tileKeyString(tile));
-    if (!e) return;
-    this.entries.delete(e.key);
-    this.total -= e.bytes;
-    this.onEvict(e);
-  }
-
   values(): IterableIterator<CacheEntry<T>> {
     return this.entries.values();
   }

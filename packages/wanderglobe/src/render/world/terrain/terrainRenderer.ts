@@ -2030,7 +2030,7 @@ export class TerrainRenderer {
    * Draws the path segments the world's roads' scene got from `first` on (`InfraScene.addWalks`,
    * WP-2.124a) without setting the world again: a walk changes no ground, so the tiles keep their
    * meshes and take the longer lists, and only those whose canopy shell the walk lowers build
-   * again. False, with nothing changed, where the tables have no room: the caller sets the world.
+   * again, each drawn as it was until then. False, with nothing changed, where the tables have no room: the caller sets the world.
    */
   addWalks(first: number, near: WalkTiles): boolean {
     const w = this.world;
@@ -2042,25 +2042,39 @@ export class TerrainRenderer {
     uploadSpan(listAttribute(this.pathAll), spans.lists.start, spans.lists.count);
     const lowered = (t: TileKey) =>
       this.lanesFor(t) && near.touches(t, vertexSpacing(t.level, w.radius) / 2 + 2);
-    for (const { tile, value } of [...this.slots.values()]) {
-      if (lowered(tile)) this.slots.delete(tile);
-      else {
-        const r = this.pathAll.rangeFor(tile);
-        value.ranges.splice(PATH_RANGE, 2, r.start, r.count);
-      }
+    for (const { key, tile, value } of this.slots.values()) {
+      const r = this.pathAll.rangeFor(tile);
+      value.ranges.splice(PATH_RANGE, 2, r.start, r.count);
+      if (lowered(tile)) this.stale.add(key);
     }
-    for (const { tile, value } of [...this.meshes.values()]) {
-      if (lowered(tile)) {
-        this.visible.delete(value);
-        this.meshes.delete(tile);
-        continue;
-      }
+    for (const { key, tile, value } of this.meshes.values()) {
       const r = this.pathAll.rangeFor(tile);
       value.userData.pathStart = r.start;
       value.userData.pathCount = r.count;
+      if (lowered(tile)) this.stale.add(key);
     }
     this.furlongs?.refresh();
     return true;
+  }
+
+  /** The tiles whose shell a walk lowered since they were built (their keys). */
+  private readonly stale = new Set<string>();
+
+  /** Builds those of `tiles` that are there and that a walk made stale, within the frame's budget. */
+  private renew(
+    tiles: readonly TileKey[],
+    there: (t: TileKey) => boolean,
+    lease: { next(): boolean },
+    build: (t: TileKey) => boolean,
+  ): void {
+    if (this.stale.size === 0) return;
+    for (const t of tiles) {
+      const key = tileKeyString(t);
+      if (!this.stale.has(key) || !there(t)) continue;
+      // After the tiles that are missing altogether.
+      if (!this.canBuild(t)) this.requestData(t, 0);
+      else if (lease.next() && build(t)) this.stale.delete(key);
+    }
   }
 
   /** The current world (null before one is set). */
@@ -2245,6 +2259,7 @@ export class TerrainRenderer {
       this.mouthDepthMaterial,
     ];
     this.slots.clear();
+    this.stale.clear();
     this.lodCut.reset();
     this.disposeCut();
     // The shared grid (WP-2.13c) needs its buffers before the materials that read them.
@@ -2636,6 +2651,7 @@ export class TerrainRenderer {
         this.requestData(w.tile, w.priority);
       }
     }
+    this.renew(sel.keep, ready, lease, (t) => this.buildMesh(t) !== null);
     lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
     let waiting = 0;
@@ -3555,6 +3571,7 @@ export class TerrainRenderer {
         waiting++;
       }
     }
+    this.renew(r.keep, ready, lease, (t) => this.buildSlot(t, c));
     lease.close();
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
