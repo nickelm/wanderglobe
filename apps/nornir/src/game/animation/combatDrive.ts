@@ -84,6 +84,7 @@ export class CombatDrive {
         drive.events.push({ type: 'revive' });
         break;
       case 'target':
+      case 'held':
       case 'slow':
       case 'slowEnd':
       case 'heal':

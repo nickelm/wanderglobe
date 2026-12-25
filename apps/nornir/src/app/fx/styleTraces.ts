@@ -724,7 +724,8 @@ export class StyleTraces {
         this.mark(e.id, e.target, e.critical === true);
         break;
       case 'slow':
-        this.lands(e.id, e.target, 'hamstring');
+        // One that goes with the swing has landed as a hit already.
+        if (!e.hit) this.lands(e.id, e.target, 'hamstring');
         this.wisp(e.target, STYLE_TRACES.hamstring);
         break;
       case 'slowEnd':
