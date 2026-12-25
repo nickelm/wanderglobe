@@ -14,7 +14,7 @@
  * | ----------------- | ------ | -------- | --------------- | -------- | ------ | ------- | ----- | ------- |
  * | rövare, människa  | 110    | 6.8      | a sword         | 21 to 30 | 3.53 s | 0.65 s  | 1.8 m | 7.5 m/s |
  * | rövare, dvärg     | 180    | 7.5      | an axe          | 25 to 35 | 3.80 s | 0.7 s   | 1.7 m | 6.0 m/s |
- * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.65 s  | 2.2 m | 8.6 m/s |
+ * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.6 s   | 2.2 m | 8.6 m/s |
  * | rövare, vätte     | 40     | 3.3      | a dagger        | 6 to 9   | 2.30 s | 0.6 s   | 1.4 m | 7.1 m/s |
  * | rövare, troll     | 280    | 8.3      | a maul          | 53 to 75 | 5.67 s | 0.8 s   | 2.6 m | 6.0 m/s |
  * | bärsärk, människa | 215    | 6.4      | two axes        | 21 to 30 | 3.72 s | 0.65 s  | 1.8 m | 7.5 m/s |
@@ -28,8 +28,8 @@
  * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.4 m | 3.2 m/s |
  * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.6 m | 7.5 m/s |
  *
- * A wind-up is as long as one who takes 0.25 s to step back needs to be out of the reach, calm and
- * in a rage, and no quicker for a troll or a draug than it was.
+ * A wind-up is as long as one who runs at a människa's pace and takes 0.25 s to step back needs to be
+ * out of the reach, calm and in a rage, and no quicker for a troll or a draug than it was (D-1065).
  *
  * Against the player's 200 health, 9 m/s run and about 19 damage a second (`COMBAT`): a människa
  * rövare falls in about 6 s, a dvärg in 7, an alv in 6, a vätte in 2 and a troll in 13; a player
@@ -231,6 +231,7 @@ const BARSARKAR = {
     ...TWO_LEGGED,
     health: 185,
     blow: { perSecond: 5.1 },
+    // At 0.6 s, its rövare's, the first blow after the roar lands: it stands closest then.
     swing: { windup: 0.65, arc: 120 * DEG, reach: 2.2 },
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     aggro: { day: 20, night: 26, every: 0.2 },
@@ -334,7 +335,7 @@ export const FOES = {
       ...TWO_LEGGED,
       health: 95,
       blow: { perSecond: 7.1 },
-      swing: { windup: 0.65, arc: 120 * DEG, reach: 2.2 },
+      swing: { windup: 0.6, arc: 120 * DEG, reach: 2.2 },
       aggro: { day: 20, night: 26, every: 0.2 },
       speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
       accel: 14,

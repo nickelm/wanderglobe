@@ -339,3 +339,33 @@ export function scriptedFight(
     fled: a.foeEvents.filter((e) => e.type === 'state' && e.state === 'flee').length,
   };
 }
+
+/**
+ * A fight to the end against a pack of `n` vargar 12 m off, a jättevarg above them if `leader`, by
+ * the same scripted player as the foes' (`scriptedFight`): with `pursue` it runs after a varg that
+ * flees, as most who play do, and is bitten by the others meanwhile. The wolves' own script
+ * (`wolvesArena.ts`) stands and heals until the last of them comes back.
+ */
+export function scriptedPack(
+  n: number,
+  seed: number,
+  attempt: number,
+  opts: { leader?: boolean; dodge?: number; react?: number; pursue?: boolean } = {},
+): { won: boolean; time: number; health: number; lowest: number; bites: number } {
+  const a = foesArena(testLayout(), { seed, attempt });
+  a.place(0, 0, 0);
+  a.wolves.spawn(a.ground.direction(0, 12), n, { leader: opts.leader ?? false });
+  const script = fightBack(a, opts);
+  let lowest = a.player.health;
+  const each = () => {
+    script();
+    lowest = Math.min(lowest, a.player.health);
+  };
+  const t0 = a.runUntil(5, () => a.wolves.all.some((w) => w.fighting), each);
+  const over = () =>
+    a.player.dead ||
+    a.wolves.all.every((w) => w.removed || !w.alive || w.state === 'rest' || w.state === 'return');
+  const t = t0 + a.runUntil(120, over, each);
+  const bites = a.events.filter((e) => e.type === 'hit' && e.target === 'player').length;
+  return { won: !a.player.dead, time: t, health: a.player.health, lowest, bites };
+}
