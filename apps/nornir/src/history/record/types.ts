@@ -409,6 +409,8 @@ export interface DeepRoad {
   regions: [number, number];
   /** Meters under the mountain. */
   length: number;
+  /** When the digging began, and when the two crews met. */
+  begun: number;
   made: number;
   event: number;
   /** When it was closed for good, and by which event; −1 while it is walked. */
@@ -426,8 +428,11 @@ export interface Tenancy {
   dwelling: 'hall' | 'bank';
   /** What it gave: "kept the drains under the fields open". */
   pays: string;
-  /** The districts it held for, each from the year it came under it. */
-  regions: { region: number; from: number }[];
+  /**
+   * The districts it held for, each from the year it came under it until it was lost to it or the terms
+   * ended, and by which event (−1 while it holds there). One that came back is listed again.
+   */
+  regions: { region: number; from: number; to: number; end: number }[];
   from: number;
   event: number;
   /** −1 while it holds. */
