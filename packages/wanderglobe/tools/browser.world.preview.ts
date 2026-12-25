@@ -17,21 +17,22 @@
  *
  * The record is what the app stores after generating the seed: the coarse pass with its
  * validity retries, the tectonic world of the seed that passed, and the global pass, at
- * the app's coarse resolution and default parameters, under the key the app computes.
+ * the app's coarse resolution and default parameters, under the key the app computes. Its graph
+ * has what the app gives it after them, by `openWorld`'s own steps (walkabilityWorld.ts): the named
+ * relief of the final world, the water's places and the pairs of the peaks' trails.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { testGpu } from '../tests/gpu/device';
-import { buildWorld, graphWorld } from '../src/world/worldBuild';
+import { graphWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
 import type { Alignments } from '../src/world/networks/alignments';
-import { previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { walkabilityWorld } from './walkabilityWorld';
 
 /** A value as JSON; typed arrays go to `chunks` and leave a reference. */
 function flatten(value: unknown, chunks: Uint8Array[], size: { bytes: number }): unknown {
@@ -58,19 +59,10 @@ function flatten(value: unknown, chunks: Uint8Array[], size: { bytes: number }):
 }
 
 it('writes a world for the browser', async () => {
-  const gpu = await testGpu();
-  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = process.env.SEED ?? '1983';
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const out = process.env.OUT ?? join(import.meta.dirname, 'out', 'browser');
-  // As the app's worldgen worker does: the coarse pass with retries, at COARSE_RESOLUTION.
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
-  const { global } = await previewWorld(
-    gpu,
-    { ...DEFAULT_PLANET_PARAMS, seed: built.seed },
-    COARSE_RESOLUTION,
-    gres,
-  );
+  const { built, global } = await walkabilityWorld(seed, { kept: true });
   // The key the app looks the world up by: its parameters as the debug panel holds them
   // (the default relief scale unrounded, the coarse resolution; WP-2.4a found this tool
   // still keyed 256 cells and a rounded relief scale, so the app never found its world).
