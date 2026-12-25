@@ -304,9 +304,16 @@ export class FightHud {
   }
 }
 
+/** A line that breaks between its facts alone: a range and a number's name stay in one piece. */
+const whole = (text: string): string =>
+  text.replaceAll('–', '\u2060–\u2060').replace(/ (?=[−+\d]|s\b)/g, '\u00a0');
+
 /** A fighter's swing and what makes it, in two lines, written anew when something of it changes. */
 class SwingLines {
-  readonly lines = [div('pg-unit-line'), div('pg-unit-line pg-swing-made')] as const;
+  readonly lines = [
+    div('pg-unit-line pg-swings'),
+    div('pg-unit-line pg-swings pg-swing-made'),
+  ] as const;
   private readonly last: unknown[] = [];
 
   /** Of nobody, there are no lines. */
@@ -316,8 +323,8 @@ class SwingLines {
     if (now.length === this.last.length && now.every((x, i) => x === this.last[i])) return;
     this.last.splice(0, this.last.length, ...now);
     const words: SwingWords = f ? swingWords(c.explain(f.id), bare) : { swing: '', made: '' };
-    swing.textContent = words.swing;
-    made.textContent = words.made;
+    swing.textContent = whole(words.swing);
+    made.textContent = whole(words.made);
     swing.hidden = words.swing === '';
     made.hidden = words.made === '';
   }

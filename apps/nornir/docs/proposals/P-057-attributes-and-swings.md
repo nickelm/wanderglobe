@@ -9,13 +9,25 @@ Phase: 2 (the swing and the damage of a blow), 5 (attributes, classes, specializ
 
 Which of that game's rules does Nornir take, with which numbers, and what must the slice's combat change now? The answer fills in P-003 (classes and abilities) and P-004 (combat rules).
 
-## What the code has today
+## What the code had
+
+As it was on 2026-12-24, before WP-2.172:
 
 - **No attributes.** A fighter has health, a swing (interval, least and most damage, wind-up) and multipliers (`dealt`, `taken`, `haste`, `critical`).
 - **Haste without a floor.** An interval is divided by `haste`. A raging alv strikes every 1.07 s and would strike every 0.71 s as a wolf.
 - **Fast weapons.** The player swings every 2.4 s; the foes every 1.6 to 3.4 s. Damage does not depend on the weapon's speed.
 - **Abilities beside the swing.** Strike and Hamstring cut fire at once on a global cooldown of 1.5 s (D-054) and cost vigor.
 - **No defense by chance.** Nobody evades, parries or blocks by the rules; a blow is escaped by stepping out of it during its wind-up (D-716).
+
+## What the code has now
+
+Since WP-2.172 (2026-12-25):
+
+- **The rules** as headless functions (`src/game/rules/`), with their numbers in one table: the eight attributes and the five peoples' starting values, the swing with its floor of 1.5 s, the blow, two weapons, the critical hit, and the account of what makes a swing (`explainSwing`).
+- **Everyone fights by them.** The player's swing is that of the weapon and the people of its character, and changes with either in the middle of a fight; each foe's is that of the weapon it was drawn with. Haste shortens a swing and leaves its blow alone.
+- **A rage** gives critical hits in every shape, the bear's a blow 1.5 times as heavy and the wolf's a third of haste (D-1040).
+- **The interface.** The player's frame has the swing, the blow and what makes them; a line over the bar fills until the next swing.
+- **Not yet:** a style's damage and its going with the swing (WP-2.173); training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
 
 ## The original's rules
 

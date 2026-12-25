@@ -294,7 +294,11 @@ body {
   text-overflow: ellipsis;
 }
 
-/* What makes the swing (WP-2.172). */
+/* The swing and what makes it (WP-2.172): nothing of either is cut off. */
+.pg-swings {
+  white-space: normal;
+}
+
 .pg-swing-made {
   margin-top: 1px;
   color: #a9b2ba;
@@ -548,6 +552,19 @@ body {
   }
   .pg-unit {
     padding: 4px 6px;
+  }
+  /* Between the top and the abilities there is room for one frame, so the two stand side by side,
+     and what makes the swing is left to the screen held upright. */
+  .pg-fight-touch .pg-frames {
+    width: min(440px, calc(50vw - 8px));
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  .pg-fight-touch .pg-unit {
+    max-width: 217px;
+  }
+  .pg-fight-touch .pg-swing-made {
+    display: none;
   }
   .pg-meter {
     height: 14px;
