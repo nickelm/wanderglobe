@@ -1,0 +1,142 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Vec3d } from '@nickelm/wanderglobe/core';
+import { terrainEditsFor } from '@nickelm/wanderglobe/contract';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Ground, HistoryRecord, Trace, Written } from '../src/history';
+import { decodeSnapshot, simulateHistory, writeTrace } from '../src/history';
+import { sine } from '../src/history/maths';
+import { offsetBy } from '../src/history/writer/site';
+
+/** A rolling country with a river along the meridian of `at`, the same for the same direction. */
+function country(at: Vec3d, radius: number): Ground & { river: number } {
+  const east = offsetBy(at, 1, 0, radius).sub(at).normalize();
+  const north = offsetBy(at, 0, 1, radius).sub(at).normalize();
+  const river = 25;
+  return {
+    radius,
+    river,
+    height: (d) => {
+      const x = d.dot(east) * radius;
+      const y = d.dot(north) * radius;
+      return 60 + 9 * Math.sin(x / 700) + 6 * Math.cos(y / 900) + 0.01 * x;
+    },
+    wet: (d) => Math.abs(d.dot(east) * radius) < river,
+  };
+}
+
+describe("the historian's writer", () => {
+  let record: HistoryRecord;
+  let radius = 0;
+  beforeAll(() => {
+    const snapshot = decodeSnapshot(
+      readFileSync(join(import.meta.dirname, '../assets/history/snapshot-1983.json'), 'utf8'),
+    );
+    radius = snapshot.source.radius;
+    record = simulateHistory(snapshot, { years: 1500 });
+  }, 60_000);
+
+  const first = (call: Trace['edit']['call'], also: (t: Trace) => boolean = () => true): Trace =>
+    record.traces.find((t) => t.edit.call === call && also(t))!;
+  const write = (t: Trace, line?: Parameters<typeof writeTrace>[3]): [Written, Ground] => {
+    const ground = country(new Vec3d(...t.dir), radius);
+    const w = writeTrace(record, t, ground, line);
+    if (typeof w === 'string') throw new Error(w);
+    return [w, ground];
+  };
+  /** The ground with the marks on it, less the ground without. */
+  const raised = (w: Written, ground: Ground): ((d: Vec3d) => number) => {
+    const edits = terrainEditsFor({ radius, operators: w.operators });
+    return (d) => edits.apply(d, ground.height(d)) - ground.height(d);
+  };
+
+  it('writes the same marks for the same trace', () => {
+    const t = first('addRuin');
+    expect(write(t)[0]).toEqual(write(t)[0]);
+  });
+
+  it('puts a ruin on dry ground, by the water where it was a river town', () => {
+    const t = first('addRuin', (x) => record.settlements[x.settlement].kind === 'river bank');
+    const [w, ground] = write(t);
+    const at = new Vec3d(...w.dir);
+    const edge = Array.from({ length: 24 }, (_, k) =>
+      offsetBy(at, w.radius * sine(k / 3.82), w.radius * sine(k / 3.82 + Math.PI / 2), radius),
+    );
+    expect(edge.some((d) => ground.wet(d))).toBe(false);
+    expect(
+      Math.abs(at.dot(offsetBy(new Vec3d(...t.dir), 1, 0, radius).sub(new Vec3d(...t.dir)))) *
+        radius,
+    ).toBeLessThan(w.radius + 90 + 25 + 1);
+    expect(w.moved).toBeLessThanOrEqual(3000);
+  });
+
+  it('rings a walled ruin with a bank that has its gates, and leaves the land outside alone', () => {
+    const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.walls > 0);
+    const [w, ground] = write(t);
+    const up = raised(w, ground);
+    const at = new Vec3d(...w.dir);
+    const crest = Array.from({ length: 180 }, (_, k) => {
+      const a = (k / 180) * 2 * Math.PI;
+      // The ring is not quite round: the highest a little either side of its radius.
+      return Math.max(
+        ...[0.88, 0.94, 1, 1.06, 1.12].map((f) =>
+          up(offsetBy(at, f * w.radius * sine(a), f * w.radius * sine(a + Math.PI / 2), radius)),
+        ),
+      );
+    });
+    expect(crest.filter((h) => h > 0.4).length).toBeGreaterThan(100);
+    expect(crest.filter((h) => h < 0.15).length).toBeGreaterThan(1);
+    expect(Math.max(...crest)).toBeLessThan(4.5);
+    expect(up(offsetBy(at, 1.5 * w.radius, 0, radius))).toBeCloseTo(0, 6);
+    expect(w.stones.every((s) => s.size.every((x) => x > 0))).toBe(true);
+  });
+
+  it('raises a mound of the height asked for, less what the years took, with a ditch round it', () => {
+    const t = first('addMound');
+    if (t.edit.call !== 'addMound') throw new Error();
+    const [w, ground] = write(t);
+    const up = raised(w, ground);
+    const at = new Vec3d(...w.dir);
+    expect(up(at)).toBeGreaterThan(0.65 * t.edit.height);
+    expect(up(at)).toBeLessThanOrEqual(1.001 * t.edit.height);
+    const across = Array.from({ length: 80 }, (_, k) =>
+      up(offsetBy(at, k * 0.05 * w.radius, 0, radius)),
+    );
+    expect(Math.min(...across)).toBeLessThan(-0.05);
+    expect(across[79]).toBeCloseTo(0, 6);
+  });
+
+  it('lays an old road along its line, broken where the years took it, and not over water', () => {
+    const t = first('addRoad', (x) => x.edit.call === 'addRoad' && x.edit.legs.length > 0);
+    const at = new Vec3d(...t.dir);
+    const ground = country(at, radius);
+    const n = 300;
+    const points = new Float64Array(n * 3);
+    const design = new Float64Array(n);
+    const carried = new Uint8Array(n);
+    for (let k = 0; k < n; k++) {
+      const d = offsetBy(at, (k - n / 2) * 50, 400, radius);
+      points.set([d.x, d.y, d.z], 3 * k);
+      design[k] = ground.height(d);
+      carried[k] = Math.abs((k - n / 2) * 50) < 100 ? 1 : 0;
+    }
+    expect(writeTrace(record, t, ground)).toMatch(/aligner/);
+    const w = writeTrace(record, t, ground, { points, design, carried }) as Written;
+    const up = raised(w, ground);
+    const over = Array.from({ length: n }, (_, k) =>
+      up(new Vec3d(points[3 * k], points[3 * k + 1], points[3 * k + 2])),
+    );
+    const laid = over.filter((h) => h > 0.1).length;
+    expect(laid).toBeGreaterThan(0.2 * n);
+    expect(laid).toBeLessThan(n);
+    expect(Math.abs(over[n / 2])).toBeLessThan(1e-6);
+    expect(w.notes.join()).toMatch(/1 crossings left open/);
+  });
+
+  it('says why where a trace cannot be written', () => {
+    const t = first('addRuin');
+    const sea: Ground = { radius, height: () => -5, wet: () => true };
+    expect(writeTrace(record, t, sea)).toMatch(/no dry/);
+    expect(writeTrace(record, first('addScar'), sea)).toMatch(/no hand/);
+  });
+});

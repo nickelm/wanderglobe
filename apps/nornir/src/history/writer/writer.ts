@@ -1,0 +1,386 @@
+/**
+ * The historian's writer (P-047, P-058): a trace the history proposed, turned into operators of the
+ * engine's one edit stack and the stones that stand on them. Pure: the same trace on the same
+ * ground gives the same marks. It asks the ground where things fit and changes nothing itself;
+ * whoever assembles the world's edits passes `operators` on (`terrainEditsFor`).
+ */
+import { rng, Vec3d } from '@nickelm/wanderglobe/core';
+import type { Rng } from '@nickelm/wanderglobe/core';
+import { bermOperator, corridorOperator, LAYER } from '@nickelm/wanderglobe/edits';
+import type { EditOperator } from '@nickelm/wanderglobe/edits';
+import { lerp, sine } from '../maths';
+import type { HistoryRecord, Trace, TraceState } from '../record/types';
+import { findSite, offsetBy, ringAt } from './site';
+import type { Ground } from './site';
+
+/** A block of worked stone or a boulder, standing on the edited ground. */
+export interface Stone {
+  dir: [number, number, number];
+  /** Clockwise from north (rad), the way its length runs. */
+  heading: number;
+  /** Length, thickness and height above the ground (m); as much again of a third goes under it. */
+  size: [number, number, number];
+  /** How far it leans over (rad). */
+  lean: number;
+  what: 'wall' | 'kerb' | 'marker' | 'milestone';
+}
+
+export interface Written {
+  trace: number;
+  kind: Trace['kind'];
+  /** Where it went, and how far that is from the place the history named (m). */
+  dir: [number, number, number];
+  moved: number;
+  radius: number;
+  operators: EditOperator[];
+  stones: Stone[];
+  /** What the writer could not do, or left out, in words. */
+  notes: string[];
+}
+
+/** A road's line on the ground, as the engine's aligner gives it back. */
+export interface RoadLine {
+  /** Unit directions, xyz interleaved, and the height the road would have there (m). */
+  points: ArrayLike<number>;
+  design: ArrayLike<number>;
+  /** 1 where the aligner carries it over water or a valley: no earth is moved there. */
+  carried: ArrayLike<number>;
+}
+
+/** What the years leave: of a bank's height, of the walls' length and height, of a road's length. */
+export const LEFT: Record<TraceState, { bank: number; walls: number; tall: number; road: number }> =
+  {
+    standing: { bank: 1, walls: 0.85, tall: 1, road: 1 },
+    weathered: { bank: 0.8, walls: 0.6, tall: 0.65, road: 0.9 },
+    broken: { bank: 0.6, walls: 0.35, tall: 0.4, road: 0.75 },
+    overgrown: { bank: 0.45, walls: 0.2, tall: 0.25, road: 0.6 },
+    buried: { bank: 0.3, walls: 0.05, tall: 0.12, road: 0.35 },
+  };
+
+export const WRITER_TUNING = {
+  /** The town bank: its height new, half its top's width, its flanks' fall (m, m, m per m). */
+  bank: { height: 3.4, top: 3, tan: 0.55 },
+  /** A gate's width in the bank (m), and the ground a house and its yard took (m²). */
+  gate: 16,
+  plot: 420,
+  houses: 36,
+  /** The house's low platform, raised by its own rubble (m). */
+  platform: 0.7,
+  /** The ditch round a mound: its share of the mound's radius and of its height. */
+  ditch: { wide: 0.35, deep: 0.12 },
+  /** The old road's bank over the ground (m), and the length of its stretches kept or lost (m). */
+  agger: 0.7,
+  stretch: 220,
+} as const;
+
+const PI = Math.PI;
+const cosine = (x: number): number => sine(x + PI / 2);
+const plain = (d: Readonly<Vec3d>): [number, number, number] => [d.x, d.y, d.z];
+
+/** A shape that raises (or, with less than 0, lowers) the ground so far by `delta`. */
+const raise = (
+  center: Vec3d,
+  shape: { radius: number } | { along: number; across: number; heading: number },
+  delta: number,
+  fade: number,
+  ref: number,
+): EditOperator => ({
+  layer: LAYER.landform,
+  priority: 0,
+  source: { kind: 'terraform', ref },
+  footprint:
+    'radius' in shape
+      ? { kind: 'disc', center, radius: shape.radius }
+      : {
+          kind: 'polygon',
+          center,
+          heading: shape.heading,
+          ring: Float64Array.from([
+            ...[-shape.along, -shape.across, shape.along, -shape.across],
+            ...[shape.along, shape.across, -shape.along, shape.across],
+          ]),
+          cornerRadius: 0,
+        },
+  target: { kind: 'offset', delta },
+  blend: 'add',
+  falloff: { inner: 0, outer: fade, curve: 'smoother' },
+});
+
+/** The marks of `trace` on `ground`, or in words why none can be made. */
+export function writeTrace(
+  record: HistoryRecord,
+  trace: Trace,
+  ground: Ground,
+  line?: RoadLine,
+): Written | string {
+  const r = rng(record.seed, 'writer').fork(String(trace.id));
+  const { edit } = trace;
+  const base = { trace: trace.id, kind: trace.kind };
+  switch (edit.call) {
+    case 'addRuin': {
+      const kind = record.settlements[trace.settlement].kind;
+      const site = findSite(ground, new Vec3d(...trace.dir), edit.radius, kind, sine);
+      if (!site) return `no dry, even ground of ${2 * edit.radius} m within reach`;
+      const marks = ruin(site.dir, edit, ground.radius, trace.id, r);
+      return { ...base, dir: plain(site.dir), moved: site.moved, radius: edit.radius, ...marks };
+    }
+    case 'addMound': {
+      const at = new Vec3d(...trace.dir);
+      const site = findSite(ground, at, edit.radius * 1.4, 'height', sine);
+      if (!site) return `no dry, even ground of ${3 * edit.radius} m within reach`;
+      const marks = mound(site.dir, edit, ground.radius, trace.id, r);
+      return { ...base, dir: plain(site.dir), moved: site.moved, radius: edit.radius, ...marks };
+    }
+    case 'addRoad':
+      if (edit.legs.length === 0) return 'an older road runs the whole way: nothing to lay';
+      if (!line) return 'a road needs its line from the aligner';
+      return {
+        ...base,
+        dir: trace.dir,
+        moved: 0,
+        radius: edit.width / 2,
+        ...road(line, edit, ground.radius, trace.id, r),
+      };
+    default:
+      return `the writer has no hand for ${edit.call} yet`;
+  }
+}
+
+type Marks = Pick<Written, 'operators' | 'stones' | 'notes'>;
+
+function ruin(
+  center: Vec3d,
+  edit: { radius: number; walls: number; state: TraceState },
+  R: number,
+  ref: number,
+  r: Rng,
+): Marks {
+  const T = WRITER_TUNING;
+  const left = LEFT[edit.state];
+  const operators: EditOperator[] = [];
+  const stones: Stone[] = [];
+  const at = (a: number, far: number): Vec3d => offsetBy(center, far * sine(a), far * cosine(a), R);
+  const wall = (dir: Vec3d, heading: number, long: number, thick: number, tall: number): void => {
+    // A wall comes down stretch by stretch: what stands is lower the more of it has gone.
+    if (r.nextFloat() > left.walls) return;
+    const height = tall * left.tall * r.range(0.45, 1);
+    if (height < 0.25) return;
+    const lean = r.range(-0.06, 0.06) * (1.4 - left.tall);
+    stones.push({ dir: plain(dir), heading, size: [long, thick, height], lean, what: 'wall' });
+  };
+
+  const gates = edit.walls > 0 ? 2 + r.int(3) : 3;
+  const first = r.range(0, 2 * PI);
+  const gateAt = (k: number): number => first + (k * 2 * PI) / gates;
+  const wave = r.range(0, 2 * PI);
+  const rings = [edit.radius, edit.radius * 0.38].slice(0, edit.walls);
+  for (const [i, ring] of rings.entries()) {
+    const far = (a: number): number =>
+      ring * (1 + 0.06 * sine(3 * a + wave) + 0.035 * sine(5 * a - wave));
+    const open = T.gate / 2 / ring;
+    // The inner ring has one gate only, on the side of the town's first.
+    const count = i === 0 ? gates : 1;
+    for (let k = 0; k < count; k++) {
+      const from = gateAt(k) + open;
+      const to = gateAt(k + 1) - open + (i === 0 ? 0 : 2 * PI * (1 - 1 / gates));
+      const n = Math.max(6, Math.ceil(((to - from) * ring) / 9));
+      const angle = (q: number): number => lerp(from, to, q / (n - 1));
+      const points = new Float64Array(n * 3);
+      const height = new Float64Array(n);
+      for (let q = 0; q < n; q++) {
+        points.set(plain(at(angle(q), far(angle(q)))), q * 3);
+        // Its ends run out at the gates, and it has slumped more in some places than in others.
+        const end = Math.min(1, q / 1.5, (n - 1 - q) / 1.5);
+        height[q] = Math.max(0.05, T.bank.height * left.bank * end * r.range(0.75, 1.1));
+      }
+      operators.push(
+        bermOperator(
+          {
+            points,
+            height,
+            top: new Float64Array(n).fill(T.bank.top),
+            tan: new Float64Array(n).fill(T.bank.tan),
+            reach: (1.4 * T.bank.height) / T.bank.tan,
+          },
+          ref,
+        ),
+      );
+      for (let q = 1; q < n - 1; q++)
+        wall(at(angle(q), far(angle(q))), angle(q) + PI / 2, r.range(5, 9), 1.8, 4.2);
+    }
+  }
+
+  // Houses in rings round the middle, their doors to it, with the ways to the gates left open.
+  const most = Math.min(T.houses, Math.floor((PI * edit.radius * edit.radius) / T.plot));
+  let built = 0;
+  for (
+    let far = edit.radius * (edit.walls > 1 ? 0.56 : 0.25);
+    far < edit.radius * 0.86;
+    far += 21
+  ) {
+    const n = Math.floor((2 * PI * far) / 19);
+    for (let k = 0; k < n && built < most; k++) {
+      const a = first + ((k + 0.5) * 2 * PI) / n;
+      const onStreet = Array.from({ length: gates }, (_, g) =>
+        Math.abs(sine((a - gateAt(g)) / 2)),
+      ).some((s) => 2 * s * far < 9);
+      if (onStreet || r.nextFloat() < 0.25) continue;
+      built++;
+      house(at(a, far + r.range(-2, 2)), a + r.range(-0.12, 0.12), r.range(4, 6.5), r.range(3, 4));
+    }
+  }
+  if (edit.walls > 1) house(center, first, 11, 7);
+
+  function house(dir: Vec3d, heading: number, along: number, across: number): void {
+    const delta = T.platform * (0.5 + 0.5 * left.bank);
+    operators.push(raise(dir, { along, across, heading }, delta, 3.5, ref));
+    const s = [sine(heading), cosine(heading)];
+    const side = (x: number, y: number): Vec3d =>
+      offsetBy(dir, x * s[0] + y * s[1], x * s[1] - y * s[0], R);
+    const tall = along > 8 ? 7 : 3;
+    for (const e of [-1, 1]) {
+      wall(side(e * along, 0), heading + PI / 2, 2 * across, 0.8, tall);
+      // The long sides in two pieces each, so that a corner may be all that is left.
+      for (const half of [-1, 1])
+        wall(side((half * along) / 2, e * across), heading, along, 0.8, tall);
+    }
+  }
+  return { operators, stones, notes: [] };
+}
+
+function mound(
+  center: Vec3d,
+  edit: { height: number; radius: number; state: TraceState; kerb: boolean },
+  R: number,
+  ref: number,
+  r: Rng,
+): Marks {
+  const { ditch } = WRITER_TUNING;
+  const left = LEFT[edit.state];
+  // Earth keeps its height better than walls do; most of what it loses fills the ditch.
+  const height = edit.height * lerp(1, left.bank, 0.4);
+  const deep = edit.height * ditch.deep * left.bank;
+  const wide = edit.radius * ditch.wide;
+  const flat = edit.radius * 0.16;
+  const operators = [
+    // The ditch is what the earth came from: a dished ring, by lowering a disc and filling it again.
+    raise(center, { radius: edit.radius + wide * 0.5 }, -deep, wide * 0.5, ref),
+    raise(center, { radius: edit.radius - wide * 0.2 }, deep, wide * 0.7, ref),
+    raise(center, { radius: flat }, height, edit.radius - flat, ref),
+  ];
+  const stones: Stone[] = [];
+  if (edit.kerb) {
+    const n = Math.round((2 * PI * edit.radius) / 3.2);
+    ringAt(center, edit.radius * 0.97, n, R, sine).forEach((d, k) => {
+      if (r.nextFloat() > 0.35 + 0.65 * left.walls) return;
+      stones.push({
+        dir: plain(d),
+        heading: (k / n) * 2 * PI + PI / 2,
+        size: [r.range(1.4, 2.6), r.range(0.6, 1), r.range(0.7, 1.4)],
+        lean: r.range(-0.2, 0.2),
+        what: 'kerb',
+      });
+    });
+  }
+  stones.push({
+    dir: plain(center),
+    heading: r.range(0, 2 * PI),
+    size: [1.1, 0.55, 1.2 + 0.22 * edit.height],
+    lean: r.range(0.04, 0.22) * (1.3 - left.tall),
+    what: 'marker',
+  });
+  return { operators, stones, notes: [] };
+}
+
+function road(
+  line: RoadLine,
+  edit: { width: number; state: TraceState },
+  R: number,
+  ref: number,
+  r: Rng,
+): Marks {
+  const T = WRITER_TUNING;
+  const left = LEFT[edit.state];
+  const count = line.design.length;
+  const point = (q: number): Vec3d =>
+    new Vec3d(line.points[q * 3], line.points[q * 3 + 1], line.points[q * 3 + 2]);
+  const operators: EditOperator[] = [];
+  const stones: Stone[] = [];
+  let kept = 0;
+  let gone = 0;
+  let crossings = 0;
+  let q = 0;
+  while (q < count - 1) {
+    if (line.carried[q]) {
+      if (q === 0 || !line.carried[q - 1]) crossings++;
+      q++;
+      continue;
+    }
+    // A stretch at a time: the plow, the forest and the slope took some of them whole.
+    const want = T.stretch * r.range(0.5, 2);
+    const here = r.nextFloat() < left.road;
+    let end = q;
+    let long = 0;
+    while (end < count - 1 && !line.carried[end + 1] && long < want) {
+      long +=
+        Math.sqrt(
+          point(end)
+            .sub(point(end + 1))
+            .lengthSq(),
+        ) * R;
+      end++;
+    }
+    if (end === q) {
+      q++;
+      continue;
+    }
+    if (here) kept += long;
+    else gone += long;
+    if (here) {
+      const n = end - q + 1;
+      const points = new Float64Array(n * 3);
+      const elevation = new Float64Array(n);
+      for (let k = 0; k < n; k++) {
+        points.set(plain(point(q + k)), k * 3);
+        elevation[k] = line.design[q + k] + T.agger * left.bank;
+      }
+      operators.push(
+        corridorOperator(
+          {
+            points,
+            elevation,
+            halfWidth: edit.width / 2 + 0.8,
+            fillRun: 2.6,
+            cutRun: 1.8,
+            reach: edit.width / 2 + 16,
+            fade: 6,
+            priority: 0,
+          },
+          ref,
+        ),
+      );
+      const [a, b] = [point(q), point(q + 1)];
+      const [e, north] = [offsetBy(a, 1, 0, R), offsetBy(a, 0, 1, R)];
+      const x = (b.dot(e) - b.dot(a)) * R;
+      const y = (b.dot(north) - b.dot(a)) * R;
+      const len = Math.sqrt(x * x + y * y) || 1;
+      const off = edit.width / 2 + 2.2;
+      stones.push({
+        dir: plain(offsetBy(a, (off * y) / len, (-off * x) / len, R)),
+        heading: r.range(0, 2 * PI),
+        size: [0.6, 0.45, r.range(0.8, 1.6)],
+        lean: r.range(0, 0.35),
+        what: 'milestone',
+      });
+    }
+    q = end;
+  }
+  const notes = [
+    `${(kept / 1000).toFixed(1)} km of it can still be followed, ${(gone / 1000).toFixed(1)} km are gone`,
+  ];
+  if (crossings > 0)
+    notes.push(
+      `${crossings} crossings left open: the trace does not say what carried the road there`,
+    );
+  return { operators, stones, notes };
+}

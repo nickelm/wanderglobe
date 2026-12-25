@@ -15,11 +15,15 @@ interface BurialForm {
   edit: (height: number, state: TraceState) => ProposedEdit;
 }
 
-const mound = (height: number): ProposedEdit => ({
-  call: 'addMound',
-  height: Math.round(height),
-  radius: Math.round(height * 2.4),
-});
+const mound =
+  (kerb: boolean) =>
+  (height: number, state: TraceState): ProposedEdit => ({
+    call: 'addMound',
+    height: Math.round(height),
+    radius: Math.round(height * 2.4),
+    state,
+    kerb,
+  });
 const monument =
   (form: string, share: number, least: number, most: number, wide: number) =>
   (height: number, state: TraceState): ProposedEdit => {
@@ -40,8 +44,8 @@ const cave = (height: number): ProposedEdit => ({
 });
 
 const BURIALS: readonly BurialForm[] = [
-  { word: 'mound', name: 'the Mound of {0}', sign: '', edit: mound },
-  { word: 'chamber', name: 'the Tomb of {0}', sign: '', edit: mound },
+  { word: 'mound', name: 'the Mound of {0}', sign: '', edit: mound(false) },
+  { word: 'chamber', name: 'the Tomb of {0}', sign: '', edit: mound(true) },
   { word: 'cairn', name: 'the Cairn of {0}', sign: '', edit: monument('cairn', 0.4, 2, 5, 0.8) },
   { word: 'grove', name: 'the Grove of {0}', sign: '', edit: monument('grove', 0.3, 3, 4, 6) },
   { word: 'gallery', name: 'the Gallery of {0}', sign: '', edit: cave },

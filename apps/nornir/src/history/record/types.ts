@@ -370,7 +370,8 @@ export type ProposedEdit =
       state: TraceState;
     }
   | { call: 'addMonument'; form: string; height: number; radius: number; state: TraceState }
-  | { call: 'addMound'; height: number; radius: number }
+  /** `kerb`: a ring of stones round its foot, for a mound with a chamber in it. */
+  | { call: 'addMound'; height: number; radius: number; state: TraceState; kerb: boolean }
   | { call: 'addScar'; aspect: Aspect; radius: number; depth: number }
   | { call: 'addMine'; depth: number; radius: number }
   | {

@@ -75,6 +75,23 @@ export function asin(x: number): number {
   return sign * sum * 8;
 }
 
+const PI = 3.141592653589793;
+
+/** Sine for angles of a few turns, by folding them to a quarter turn and the series. */
+export function sine(x: number): number {
+  let y = x - 2 * PI * Math.round(x / (2 * PI));
+  if (y > PI / 2) y = PI - y;
+  if (y < -PI / 2) y = -PI - y;
+  const y2 = y * y;
+  let term = y;
+  let sum = y;
+  for (let k = 1; k < 10; k++) {
+    term *= -y2 / (2 * k * (2 * k + 1));
+    sum += term;
+  }
+  return sum;
+}
+
 /** Great-circle distance in meters between two unit directions, on a sphere of `radius`. */
 export function arc(
   ax: number,

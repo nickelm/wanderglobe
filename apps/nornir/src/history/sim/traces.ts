@@ -182,10 +182,12 @@ export function leaveTraces(sim: Sim): Trace[] {
       template: 'the Field of {0}',
       base: field.place,
       text: `About ${Math.round(fallen / 50) * 50} fell here in {war/${e.war}}; the mound over them is still grazed round, not on`,
-      edit: () => ({
+      edit: (state) => ({
         call: 'addMound',
         height: Math.round((1.5 + Math.sqrt(fallen) / 14) * 10) / 10,
         radius: Math.round(6 + Math.sqrt(fallen) / 2.5),
+        state,
+        kerb: false,
       }),
     });
   }

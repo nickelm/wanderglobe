@@ -1,0 +1,120 @@
+/**
+ * Where exactly a trace goes. The history knows a place to within a cell of its map, a few
+ * kilometers; the drawn ground has a river, a bank and a knoll there that the map had not. The
+ * writer looks at that ground and picks the spot the text asks for: dry, even enough, by the water
+ * or on a height where the place was called so.
+ */
+import { Vec3d } from '@nickelm/wanderglobe/core';
+import type { PlaceKind } from '../snapshot/format';
+
+/** The drawn ground, as the writer asks for it. */
+export interface Ground {
+  /** The planet's radius (m). */
+  radius: number;
+  /** Height above the sea (m) at a unit direction. */
+  height(dir: Readonly<Vec3d>): number;
+  /** Whether water stands or flows there. */
+  wet(dir: Readonly<Vec3d>): boolean;
+}
+
+export interface Site {
+  dir: Vec3d;
+  /** How far from the place the history named (m). */
+  moved: number;
+  /** Lowest to highest ground under the footprint (m). */
+  uneven: number;
+}
+
+export const SITE_TUNING = {
+  /** How far the search goes, half a cell of the history's map, and its step (m). */
+  reach: 3000,
+  step: 150,
+  /** The steepest mean fall over a footprint that a town or a mound is put on (m per m). */
+  steep: 0.22,
+  /** What the wishes are worth: evenness, nearness, water at hand, a rise over the land around. */
+  even: 8,
+  near: 1,
+  water: 2,
+  rise: 1.5,
+} as const;
+
+const turn = 2 * Math.PI;
+
+/** The tangent directions east and north at `dir`. */
+function frame(dir: Readonly<Vec3d>): [Vec3d, Vec3d] {
+  const pole = Math.abs(dir.y) > 0.999 ? new Vec3d(1, 0, 0) : new Vec3d(0, 1, 0);
+  const east = pole.cross(dir).normalize();
+  return [east, dir.clone().cross(east).normalize()];
+}
+
+/** The direction `east` and `north` meters from `dir`. */
+export function offsetBy(dir: Readonly<Vec3d>, east: number, north: number, radius: number): Vec3d {
+  const [e, n] = frame(dir);
+  return dir
+    .clone()
+    .addScaled(e, east / radius)
+    .addScaled(n, north / radius)
+    .normalize();
+}
+
+/** A ring of `n` points at `r` meters round `dir`, clockwise from north. */
+export function ringAt(
+  dir: Readonly<Vec3d>,
+  r: number | ((k: number) => number),
+  n: number,
+  radius: number,
+  sin: (x: number) => number,
+): Vec3d[] {
+  return Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * turn;
+    const far = typeof r === 'number' ? r : r(k);
+    return offsetBy(dir, far * sin(a), far * sin(a + turn / 4), radius);
+  });
+}
+
+/** The best spot for a footprint of `size` meters round `dir`, or null where none is dry and even. */
+export function findSite(
+  ground: Ground,
+  dir: Readonly<Vec3d>,
+  size: number,
+  kind: PlaceKind | 'height' | 'any',
+  sin: (x: number) => number,
+): Site | null {
+  const T = SITE_TUNING;
+  const { radius } = ground;
+  const wet = (d: Readonly<Vec3d>): boolean => ground.wet(d) || ground.height(d) < 0.5;
+  const wantsWater =
+    kind === 'river bank' || kind === 'ford' || kind === 'cove' || kind === 'harbor';
+  const wantsHeight = kind === 'hilltop' || kind === 'height';
+  let best: Site | null = null;
+  let least = Infinity;
+  const steps = Math.floor(T.reach / T.step);
+  for (let j = -steps; j <= steps; j++)
+    for (let i = -steps; i <= steps; i++) {
+      const moved = T.step * Math.sqrt(i * i + j * j);
+      if (moved > T.reach) continue;
+      // Nothing under this cost can be left once a spot is nearer than its wishes are worth.
+      const far = (T.near * moved) / T.reach;
+      if (far - (wantsHeight ? T.rise : 0) >= least) continue;
+      const at = offsetBy(dir, i * T.step, j * T.step, radius);
+      if (wet(at)) continue;
+      const spots = [
+        at,
+        ...ringAt(at, size * 0.5, 6, radius, sin),
+        ...ringAt(at, size * 1.15, 12, radius, sin),
+      ];
+      if (spots.some(wet)) continue;
+      const heights = spots.map((d) => ground.height(d));
+      const uneven = Math.max(...heights) - Math.min(...heights);
+      if (uneven > 2 * size * T.steep) continue;
+      let cost = far + (T.even * uneven) / (2 * size);
+      if (wantsWater && !ringAt(at, size + 90, 12, radius, sin).some(wet)) cost += T.water;
+      if (wantsHeight) {
+        const round = ringAt(at, size + 200, 8, radius, sin).map((d) => ground.height(d));
+        const mean = round.reduce((a, b) => a + b, 0) / round.length;
+        cost -= T.rise * Math.max(0, Math.min(1, (heights[0] - mean) / 15));
+      }
+      if (cost < least) [best, least] = [{ dir: at, moved, uneven }, cost];
+    }
+  return best;
+}
