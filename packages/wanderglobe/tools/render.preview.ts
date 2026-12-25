@@ -158,6 +158,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -3552,6 +3553,8 @@ it('renders preview views', async () => {
   scene.setInfrastructure(infra);
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
+  // The kit from the disk: Node does not fetch a file.
+  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,

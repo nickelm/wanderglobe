@@ -805,6 +805,11 @@ export class TerrainRenderer {
     this.cutMouthDepth.renderOrder = -1;
   }
 
+  /** Loads the tiles asked for while the world view stands still (the map's cities, P-065). */
+  serveRequests(): void {
+    this.loadBatch();
+  }
+
   /**
    * Starts the next synthesis batch if none is running: the highest-priority requests for
    * pages and for CPU data together, one synthesis per tile whichever it is asked for.

@@ -58,6 +58,7 @@ import { TerrainRenderer } from './terrain/terrainRenderer';
 import { MotionEstimate } from '../common/terrain/prefetch';
 import { OrbitCamera, attachOrbitInput } from '../common/orbitCamera';
 import { CityLayer } from './city/cityLayer';
+import { GrownLayer } from './city/grownLayer';
 import { EffectsSystem } from './effects/effectsSystem';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
@@ -173,6 +174,7 @@ export class WorldScene {
   readonly structures: StructureLayer;
   /** Settlements drawn from their plans. */
   readonly cities: CityLayer;
+  readonly grown: GrownLayer;
   /**
    * The one main-thread build budget the terrain, trees, ground cover, buildings and
    * settlements share each frame (WP-2.12a, D-094).
@@ -343,6 +345,14 @@ export class WorldScene {
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
+    // The settlements that grew, near the eye; the city layer's boxes take over farther out (P-065).
+    this.grown = new GrownLayer(
+      this.lighting,
+      { land: this.terrain.land, climate: this.climate },
+      this.terrain.exaggerationUniform,
+    );
+    this.cities.grown = this.grown;
+    this.cities.group.add(this.grown.group);
     this.fieldBoundaries = new FieldBoundaryLayer(this.terrain, this.lighting);
     for (const layer of [
       this.terrain,
@@ -350,6 +360,7 @@ export class WorldScene {
       this.groundCover,
       this.structures,
       this.cities,
+      this.grown,
       this.fieldBoundaries,
     ])
       layer.builds = this.builds;
@@ -391,6 +402,7 @@ export class WorldScene {
     this.effects.groundAt = (d) =>
       this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : 0;
     this.cities.effects = this.effects;
+    this.grown.effects = this.effects;
     this.scene.add(this.effects.group);
 
     // Scene lights serve only the M1 grid mesh (a debug view); the terrain lights itself.
@@ -750,6 +762,7 @@ export class WorldScene {
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
       this.structures.towns = !this.cities.enabled;
       this.structures.update(o.eye, aboveGround, cull);
+      this.grown.update(o.eye, aboveGround, cull);
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
       this.obstacleHost.update();
@@ -950,6 +963,7 @@ export class WorldScene {
     this.grass.dispose();
     this.structures.dispose();
     this.cities.dispose();
+    this.grown.dispose();
     this.bridges.dispose();
     this.fieldBoundaries.dispose();
     this.tunnels.dispose();

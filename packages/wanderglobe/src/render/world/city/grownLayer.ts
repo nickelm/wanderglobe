@@ -271,11 +271,14 @@ export class GrownLayer {
     this.impostors?.setRanges(r);
   }
 
+  /** Reads a kit; the headless tools, which cannot fetch a file, put their own here. */
+  readKit: (id: string) => Promise<Kit | null> = loadKit;
+
   /** Loads a kit by id in the background; boxes stand in until it is there, and if it fails. */
   async useKit(id: string, manifest: KitManifest | null): Promise<void> {
     this.loading = true;
     try {
-      const kit = await loadKit(id);
+      const kit = await this.readKit(id);
       if (kit) this.setKit(kit, manifest);
     } finally {
       this.loading = false;
