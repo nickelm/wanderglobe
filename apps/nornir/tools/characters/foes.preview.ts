@@ -25,10 +25,10 @@
  *   stands and uses _Strike_ whenever it may (`STRIKE=0` never; WP-2.172), with one of each of
  *   `PEOPLE` of `KIND`, a draug too but not a bjära, which fights no fight, from its first step to a
  *   fall, `STEP` s (0.1) between two tiles, over each the time, what was struck and how far the
- *   player is to its next swing; `runner`: three blows of one of each of `PEOPLE` of `KIND` at a
- *   player who runs from it as each begins, seen from beside the foe, and how far off they land
- *   (D-1066); `draug`: dormant,
- *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
+ *   player is to its next swing, `STYLES=swing` with the styles going with the swing (WP-2.173) and
+ *   `STYLE=hamstring` that one in place of _Strike_; `runner`: three blows of one of each of
+ *   `PEOPLE` of `KIND` at a player who runs from it as each begins, seen from beside the foe, and
+ *   how far off they land (D-1066); `draug`: dormant, the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
@@ -79,7 +79,8 @@ import { CharacterController } from '../../src/game/character/controller';
 import { CombatDrive, ControllerDrive } from '../../src/game/animation';
 import { defaultPlayer } from '../../src/game/character/player';
 import { Combat, playerSwing } from '../../src/game/combat';
-import type { CombatEvent } from '../../src/game/combat';
+import type { CombatEvent, StyleId } from '../../src/game/combat';
+import { styleColor } from '../../src/app/proving/styleText';
 import { foeKind, FOES, isFoeKind } from '../../src/game/foes';
 import type { Foe } from '../../src/game/foes';
 import { heldWeapons, setDrawn } from '../../src/game/items';
@@ -103,6 +104,9 @@ const H = Number(env.H ?? 520);
 const RAGES = env.KIND === 'ulvhedin' ? 'ulvhedin' : 'barsark';
 /** What the pictures of a rage are called: the bärsärk's as they were. */
 const OF = RAGES === 'barsark' ? '' : `${RAGES}-`;
+/** When the player's styles strike, and which it uses in `fight`. */
+const STYLES = env.STYLES === 'swing' ? 'swing' : 'atOnce';
+const STYLE: StyleId = env.STYLE === 'hamstring' ? 'hamstring' : 'strike';
 const DT = 1 / 60;
 const SEED = 1983;
 const PLAYER = 'player';
@@ -182,7 +186,7 @@ it('draws the first foes', async () => {
 
   /** A page of its own for a shot: the fight, the hosts and the människa, who fights with `arms`. */
   const open = async (x: number, y: number, facing: number, arms?: string) => {
-    const combat = new Combat({ seed: SEED, attempt: 1 });
+    const combat = new Combat({ seed: SEED, attempt: 1, styles: STYLES });
     const obstacles = provingObstacles(ground, () => true);
     combat.sight = provingSight(ground, obstacles);
     combat.add(combat.playerSpec());
@@ -996,14 +1000,16 @@ it('draws the first foes', async () => {
         for (let k = 0; k < 400 && after < 8; k++) {
           const told: string[] = [];
           while (p.combat.time - from < k * step - 1e-6) {
-            if (env.STRIKE !== '0' && p.combat.check(PLAYER, 'strike') === null)
-              p.combat.use(PLAYER, 'strike');
+            // Held already, the same again would let it go.
+            const free = p.player.held === null && p.combat.check(PLAYER, STYLE) === null;
+            if (env.STRIKE !== '0' && free) p.combat.use(PLAYER, STYLE);
             p.tick();
             for (const e of p.events)
               if (e.type === 'hit') {
                 const who = e.id === PLAYER ? 'player' : 'foe';
                 const style = e.ability === 'auto' ? '' : ` ${e.ability}`;
-                told.push(`${who}${style} ${e.amount}${e.critical ? ' critical' : ''}`);
+                const part = e.style ? ` (${e.style})` : '';
+                told.push(`${who}${style} ${e.amount}${part}${e.critical ? ' critical' : ''}`);
               }
           }
           // To a fall, or until one of them has run.
@@ -1016,7 +1022,9 @@ it('draws the first foes', async () => {
           });
           const share = p.combat.swingShare(PLAYER);
           const words = `${(k * step).toFixed(1)} s ${told.join(', ')}`;
-          const over = `<svg width="${W}" height="${H}"><rect width="${share * W}" height="5" fill="#ffb347"/>
+          const { held } = p.player;
+          const line = held ? styleColor(held) : '#ffb347';
+          const over = `<svg width="${W}" height="${H}"><rect width="${share * W}" height="5" fill="${line}"/>
             <text x="6" y="24" font-family="sans-serif" font-size="16" font-weight="bold">${words}</text></svg>`;
           tiles.push(
             await sharp(picture)
@@ -1028,7 +1036,7 @@ it('draws the first foes', async () => {
             notes.push(`${words}: player ${p.player.health}, foe ${f.fighter.health}`);
         }
         await write(
-          `fight-${arms}-${kind}${f.people ? `-${people}` : ''}`,
+          `fight-${arms}-${kind}${f.people ? `-${people}` : ''}${STYLES === 'swing' ? `-swing-${STYLE}` : ''}`,
           tiles,
           notes,
           Number(env.WIDE ?? 12),
