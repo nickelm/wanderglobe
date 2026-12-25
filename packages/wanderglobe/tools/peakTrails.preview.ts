@@ -1,10 +1,10 @@
 /**
  * The trails up the named peaks (WP-2.124), laid on a cached world by the app's own workers: per
  * peak its village, where the trail ends and why, its length, climb and hairpins, what it took, and
- * every place of it, read every 2 m, that a walker does not pass. Env: `SEED` (1983), `ONLY`
+ * every place of it, read every meter, that a walker does not pass. Env: `SEED` (1983), `ONLY`
  * (peaks by name, `Stust,Kaarlost`; all by default), `WORKERS` (3), `FIELDS=1` also asks the
  * walkability field for the peaks whose trail is short (minutes each), `DRAW=1` draws the lines over the shaded
- * ground, `BODY=1` walks a body up and down each, `ROADS=<m>` lays the roads and paths within so
+ * ground, `BODY=1` walks a body up and down each, its aim half a meter ahead on the line, `ROADS=<m>` lays the roads and paths within so
  * many meters of each peak's trail first (aligned once, then kept; slow), `KEEP=0` makes the
  * world's water and peaks anew. Writes `tools/out/wp2124/`: `<seed>.json`, `<seed>-report.md` and
  * `<seed>-<peak>.png`; with `ONLY` the files are named after the first peak.
@@ -40,7 +40,7 @@ interface Held {
   lat: number;
   lon: number;
   why: string;
-  /** The steepest rise over 0.6 m on the next 2 m of its way there. */
+  /** The rise over the next 0.6 m of its way there (rise over run). */
   grade: number;
 }
 
@@ -61,12 +61,14 @@ interface Row {
   steep: number;
   soft: number;
   hairpins: number;
+  /** Turns of 90° and more at a radius under 1 m. */
+  sharp: number;
   points: number;
   tries: number;
   fixes: number;
   reads: number;
   coreS: number;
-  fails: { lat: number; lon: number; why: string; value: number }[];
+  fails: { lat: number; lon: number; why: string; value: number; climb: number }[];
   /** Where a body was held on its way up and coming down, and by what. */
   held?: [Held[], Held[]];
 }
@@ -150,15 +152,17 @@ it('the trails up the peaks', async () => {
       steep: num((100 * t.steep) / Math.max(1, t.length)),
       soft: num((100 * soft) / Math.max(1, t.length), 0),
       hairpins: hairpinsOf(P, R),
+      sharp: t.sharp,
       points: n,
       tries: t.tries,
       fixes: t.fixes,
       reads: t.reads,
       coreS: num(t.jobMs / 1000),
-      fails: t.fails.map(({ at, why, value }) => ({
+      fails: t.fails.map(({ at, why, value, climb }) => ({
         ...latLon(...at),
         why,
         value: num(value, 3),
+        climb: num(climb, 3),
       })),
     };
   };
@@ -228,7 +232,7 @@ function lineFor(r: Row): string {
   const held = r.held ? `, body held ${r.held.map((h) => h.length).join(' and ')}` : '';
   return (
     `${r.peak} from ${r.village}, ${r.km} km: ${ends} by ${r.by}, ${r.lengthKm} km, climb ${r.climb} m, ` +
-    `${r.steep}% over 45%, ${r.hairpins} hairpins, ${r.points} points; tries ${r.tries}, fixes ${r.fixes}, ` +
+    `${r.steep}% over 45%, ${r.hairpins} hairpins, ${r.sharp} sharp, ${r.points} points; tries ${r.tries}, fixes ${r.fixes}, ` +
     `${r.reads} reads, ${r.coreS} s${held}; not walkable ${r.fails.length}`
   );
 }
@@ -241,19 +245,34 @@ function markdown(rows: readonly Row[], took: Record<string, number>): string {
   const coreOf = (b: Row['by']) => num(rows.reduce((n, r) => n + (r.by === b ? r.coreS : 0), 0));
   const slowest = rows.reduce((a, r) => (r.coreS > a.coreS ? r : a));
   const pins = rows.reduce((n, r) => n + r.hairpins, 0);
+  const sharp = rows.reduce((n, r) => n + r.sharp, 0);
+  const capped = rows.filter((r) => r.reason === 'effort').map((r) => r.peak);
+  const heldOf = (on: readonly Row[], k: 0 | 1) =>
+    on.reduce((n, r) => n + (r.held?.[k].length ?? 0), 0);
+  const clean = rows.filter((r) => r.fails.length === 0);
   const out = [
     `# Trails up the named peaks, seed ${SEED}${ROADS ? ', with the roads near them' : ', no roads'}`,
     '',
     `${rows.length} trails: ${count('top')} to the top, ${count('shoulder')} to a shoulder, ${count('short')} short. ` +
       `By a guide ${by('guide')}, over the whole lattice ${by('wide')}, by a field ${by('field45') + by('field')}. ` +
       `${num(km)} km, ${pins} hairpins, ${rows.reduce((n, r) => n + r.points, 0)} points.`,
-    `Places read every 2 m that a walker does not pass: ${fails}.`,
+    `Turns of 90° and more at a radius under 1 m: ${sharp}.`,
+    `Places read every meter that a walker does not pass: ${fails}, on ${rows.length - clean.length} trails.`,
+    ...(capped.length > 0
+      ? [`Not settled, the search stopped at its count: ${capped.join(', ')}.`]
+      : []),
+    ...(rows.some((r) => r.held)
+      ? [
+          `A body was held ${heldOf(rows, 0)} times going up and ${heldOf(rows, 1)} coming down; ` +
+            `on the ${clean.length} trails without such a place ${heldOf(clean, 0)} and ${heldOf(clean, 1)}.`,
+        ]
+      : []),
     `Wall ${num(took.layS!)} s for the searches and ${num(took.fieldS!)} s for ${took.fields} fields; ` +
       `${num(took.coreS!)} core-seconds of jobs (${coreOf('guide')} along guides, ${coreOf('wide')} over the lattice), ` +
       `${num(took.gpuS!)} s of tiles (${took.tiles}). Slowest: ${slowest.peak}, ${slowest.coreS} s.`,
     '',
-    '| Peak | Height | Village | Km | Ends | By | Under, off (m) | Length (km) | Climb (m) | Over 45% | Footpath | Hairpins | Tries | Fixes | Reads | Core-s | Not walkable |',
-    `|${' --- |'.repeat(17)}`,
+    '| Peak | Height | Village | Km | Ends | By | Under, off (m) | Length (km) | Climb (m) | Over 45% | Footpath | Hairpins | Sharp | Tries | Fixes | Reads | Core-s | Not walkable |',
+    `|${' --- |'.repeat(18)}`,
     ...rows.map((r) =>
       [
         '',
@@ -269,6 +288,7 @@ function markdown(rows: readonly Row[], took: Record<string, number>): string {
         `${r.steep}%`,
         `${r.soft}%`,
         r.hairpins,
+        r.sharp,
         r.tries,
         r.fixes,
         r.reads,
@@ -282,10 +302,13 @@ function markdown(rows: readonly Row[], took: Record<string, number>): string {
     '',
   ];
   if (fails > 0) {
-    out.push('| Peak | Latitude | Longitude | Fails by | Value |', `|${' --- |'.repeat(5)}`);
+    out.push(
+      '| Peak | Latitude | Longitude | Fails by | Value | Climb |',
+      `|${' --- |'.repeat(6)}`,
+    );
     for (const r of rows)
       for (const b of r.fails)
-        out.push(`| ${r.peak} | ${b.lat} | ${b.lon} | ${b.why} | ${b.value} |`);
+        out.push(`| ${r.peak} | ${b.lat} | ${b.lon} | ${b.why} | ${b.value} | ${b.climb} |`);
     out.push('');
   }
   return out.join('\n');
@@ -332,7 +355,10 @@ async function lineOf(t: LaidTrail, opened: WalkedWorld): Promise<Line> {
   return { frame, ground, places, box };
 }
 
-/** Walks a body from point to point; where it was held it starts again from the next point. */
+/**
+ * Walks a body along a line, its aim half a meter ahead on it, as a player's is; where it is held it
+ * starts again 2 m further on.
+ */
 function walked({ frame, ground, places }: Line, R: number, back = false): Held[] {
   // The game's body (Nornir's `movement.ts`, D-700).
   const { climb, stand, footprint } = PATH_LIMITS;
@@ -344,42 +370,44 @@ function walked({ frame, ground, places }: Line, R: number, back = false): Held[
       ...{ climb: climb + 1e-5, probe: 0.6, stand: stand + 1e-5, gravity: 9.81 },
     },
   );
-  const P = places.map(([x, y]) => new Vec3d(...frame.toSphere(x, y)));
-  if (back) P.reverse();
-  const move = new Vec3d();
-  body.place(P[0]!);
+  const P = back ? [...places].reverse() : places;
+  const s = [0];
+  for (let i = 1; i < P.length; i++)
+    s.push(s[i - 1]! + Math.hypot(P[i]![0] - P[i - 1]![0], P[i]![1] - P[i - 1]![1]));
+  const total = s[s.length - 1]!;
+  let k = 1;
+  const at = (m: number): Vec3d => {
+    while (k < P.length - 1 && s[k]! < m) k++;
+    while (k > 1 && s[k - 1]! > m) k--;
+    const t = Math.min(1, (m - s[k - 1]!) / Math.max(1e-9, s[k]! - s[k - 1]!));
+    const [a, b] = [P[k - 1]!, P[k]!];
+    return new Vec3d(...frame.toSphere(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t));
+  };
+  const [ahead, stride] = [0.5, 0.15];
   const held: Held[] = [];
-  for (let i = 1; i < P.length; i++) {
-    const to = P[i]!;
-    const most = 4 * to.distanceTo(P[i - 1]!) * R + 20;
-    let left = Infinity;
-    let why = 'time';
-    for (let went = 0; went < most; went += 0.15) {
-      move.copy(to).addScaled(body.spot, -to.dot(body.spot)).scale(R);
-      left = move.length();
-      if (left < 0.1) break;
-      if (left > 0.15) move.scale(0.15 / left);
-      const s = body.step(move, 1 / 60);
-      if (s.moved < 0.01 && s.blocked !== null) {
-        why = s.blocked;
-        break;
-      }
+  const move = new Vec3d();
+  body.place(at(0));
+  let aim = ahead;
+  for (let ticks = 0; aim < total && ticks < 20 * total; ticks++) {
+    const to = at(aim);
+    move.copy(to).addScaled(body.spot, -to.dot(body.spot)).scale(R);
+    const left = move.length();
+    if (left < ahead - 0.1) {
+      aim += 0.1;
+      continue;
     }
-    if (left <= 0.5) continue;
-    let grade = 0;
-    let last = body.height;
-    for (let q = 0.6; q <= 2 && q < left; q += 0.6) {
-      const p = body.spot
-        .clone()
-        .addScaled(move, q / move.length() / R)
-        .normalize();
-      const h = ground.height(p) ?? NaN;
-      grade = Math.max(grade, (h - last) / 0.6);
-      last = h;
-    }
-    held.push({ ...latLon(body.spot.x, body.spot.y, body.spot.z), why, grade: num(grade, 3) });
-    body.place(to);
+    const was = body.height;
+    const spot = body.spot.clone();
+    const step = body.step(move.clone().scale(stride / left), 1 / 60);
+    if (step.moved >= 0.01 || step.blocked === null) continue;
+    const on = spot.addScaled(move, 0.6 / left / R).normalize();
+    const grade = ((ground.height(on) ?? NaN) - was) / 0.6;
+    const { x, y, z } = body.spot;
+    held.push({ ...latLon(x, y, z), why: step.blocked, grade: num(grade, 3) });
+    aim += 2;
+    body.place(at(aim - ahead));
   }
+  if (aim < total) throw new Error('a body did not come to the end of its line');
   return held;
 }
 
