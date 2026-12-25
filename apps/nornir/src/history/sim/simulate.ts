@@ -41,6 +41,7 @@ import {
 import { dropShards, nameShards, noteKeepers, spreadCorruption, stirShards } from './shards';
 import { SAMPLE_YEARS, Sim, TICK, YEARS } from './state';
 import { leaveTraces } from './traces';
+import { gatherTribes } from './tribes';
 import { beginWars, campaign } from './wars';
 import { buildWorks } from './works';
 
@@ -135,6 +136,7 @@ export function simulateHistory(
 
   surveyBorders(sim);
   const factions = formFactions(sim);
+  const tribes = gatherTribes(sim, factions);
   const traces = leaveTraces(sim);
   const ages = tellAges(sim);
   closePersons(sim);
@@ -161,6 +163,7 @@ export function simulateHistory(
     wars: sim.wars,
     treaties: sim.treaties,
     factions,
+    tribes,
     traces,
     deeds: sim.deeds,
     features: sim.features,

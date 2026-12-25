@@ -227,6 +227,9 @@ export function drawTrace(g: Ctx, x: number, y: number, kind: TraceKind, theme: 
         g.lineTo(x + 4, y + 2.4);
         break;
       case 'mine':
+      case 'crypt':
+      case 'hall':
+      case 'cistern':
         // The mouth of a gallery.
         g.moveTo(x - 3, y + 3);
         g.lineTo(x - 3, y - 2.6);

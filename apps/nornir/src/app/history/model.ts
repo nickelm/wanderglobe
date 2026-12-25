@@ -152,14 +152,15 @@ export class Model {
         sick.set(e.id, o);
         o.events.push(e.id);
         o.to = Math.max(o.to, e.year);
-        const add = (r: number): void => {
-          if (r >= 0 && !o.regions.has(r)) o.regions.set(r, e.year);
+        const add = (r: number, year = e.year): void => {
+          if (r >= 0 && !o.regions.has(r)) o.regions.set(r, year);
+          o.to = Math.max(o.to, year);
         };
         add(e.region);
         for (const x of e.effects) {
           const [kind, id] = splitRef(x.ref);
-          if (kind === 'region') add(id);
-          else if (kind === 'settlement') add(record.settlements[id].region);
+          if (kind === 'region') add(id, x.year);
+          else if (kind === 'settlement') add(record.settlements[id].region, x.year);
         }
       }
     }
@@ -322,13 +323,21 @@ export class Model {
         return where(s.faith);
       case 'faction':
         return this.record.factions[id].regions;
+      case 'tribe':
+        return this.record.tribes[id].regions;
       case 'war':
         return [...this.warRegions[id]];
       case 'feature':
         return this.snapshot.features.find((f) => f.id === id)?.regions ?? [];
       case 'event': {
         const o = this.outbreaks.find((x) => x.events.includes(id));
-        return o ? [...o.regions.keys()] : [];
+        if (o) return [...o.regions.keys()];
+        // What it struck, district by district: an eruption, a stirring shard.
+        const struck = this.record.events[id].effects
+          .map((x) => splitRef(x.ref))
+          .filter(([k]) => k === 'region')
+          .map(([, r]) => r);
+        return struck.length > 1 ? [...new Set(struck)] : [];
       }
       default:
         return [];
@@ -350,6 +359,8 @@ export class Model {
         return r.events[id].region >= 0 ? this.whereIs(r.events[id]) : null;
       case 'deed':
         return this.regionDir(r.deeds[id].region);
+      case 'tribe':
+        return this.regionDir(r.tribes[id].home);
       case 'realm': {
         const capital = lastAt(r.realms[id].capitals, year) ?? r.realms[id].capitals[0];
         return capital && capital.settlement >= 0 ? r.settlements[capital.settlement].dir : null;
@@ -416,6 +427,7 @@ export class Model {
       put('realm', x.id, `${x.government}, ${years(x.born, x.died)}`, 1 + x.peakRegions / 100);
     for (const x of r.shards) put('shard', x.id, `shard of ${x.aspect}`, 2.5);
     for (const x of r.factions) put('faction', x.id, 'faction today', 2.4);
+    for (const x of r.tribes) put('tribe', x.id, 'tribe today', 1.5);
     for (const x of r.cultures) put('culture', x.id, `people, ${years(x.born, x.died)}`, 2);
     for (const x of r.faiths) put('faith', x.id, `faith, ${years(x.born, x.died)}`, 1.8);
     for (const x of r.wars) put('war', x.id, `war, ${years(x.start, x.end)}`, 1.2);
@@ -457,6 +469,8 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   'settlement-abandoned': 'abandonment',
   'settlement-sacked': 'sack',
   'settlement-refounded': 'refounding',
+  'settlement-declines': 'decline',
+  'tribe-named': 'a tribe',
   'realm-joins': 'union',
   'realm-secedes': 'secession',
   'realm-falls': 'fall of a realm',

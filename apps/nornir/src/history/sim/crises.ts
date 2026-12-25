@@ -3,10 +3,12 @@
  * famine where the harvest no longer feeds the people, and plagues that travel the trade ways.
  */
 import type { ConceptId } from '../../naming/types';
+import { counted } from '../chronicle/prose';
 import { clamp01, ramp } from '../maths';
+import type { Effect, HistoryEvent } from '../record/types';
 import { die, lives } from './persons';
 import { succeed } from './realms';
-import { lostWords } from './shards';
+import { losses, lostWords } from './shards';
 import type { Sim } from './state';
 import { draw } from './state';
 
@@ -34,6 +36,11 @@ interface Plague {
   next: number;
   struck: Map<number, number>;
   told: Set<number>;
+  /** The dead it has taken, and what the event says of each realm. */
+  dead: number;
+  tolls: Map<number, Effect>;
+  /** The sentence, by the number of the dead. */
+  text: (dead: number) => string;
 }
 interface Crises {
   weather: Weather[];
@@ -56,7 +63,10 @@ export function befall(sim: Sim): void {
     if (r.chance(CRISIS_TUNING.plague * sim.temper.sickness)) breakOut(sim);
   }
   const s = state(sim);
-  for (const p of s.plagues) visit(sim, p);
+  for (const p of s.plagues) {
+    visit(sim, p);
+    if (p.next >= p.visits.length) sim.events[p.event].text = p.text(p.dead);
+  }
   s.plagues = s.plagues.filter((p) => p.next < p.visits.length);
 }
 
@@ -76,6 +86,7 @@ function erupt(sim: Sim): void {
   const near = land.reach([at], 75);
   let lost = 0;
   const hit: number[] = [];
+  const deadOf: [region: number, dead: number][] = [];
   for (let i = 0; i < land.count; i++) {
     if (near[i] === Infinity) continue;
     const share = 0.65 * (1 - near[i] / 90);
@@ -84,6 +95,7 @@ function erupt(sim: Sim): void {
     lost += dead;
     sim.waste[i] = Math.min(1, sim.waste[i] + share);
     hit.push(i);
+    deadOf.push([i, dead]);
   }
   const peak = land.features[at].find((f) => ['peak', 'range'].includes(land.s.features[f].kind));
   const what =
@@ -93,7 +105,7 @@ function erupt(sim: Sim): void {
   const e = sim.emit(
     'eruption',
     at,
-    `Fire broke out of ${what} by ${sim.place(at)}` +
+    `Fire broke out of ${what} ${sim.seatOf(at) >= 0 ? 'by' : 'in'} ${sim.place(at)}` +
       (lost > 5 ? `; the ash buried the fields and ${lostWords(lost)} died or fled` : ''),
     {
       because: [
@@ -101,7 +113,10 @@ function erupt(sim: Sim): void {
           fact: `the ground there is a ${land.province[at] === 'hotspot' ? 'hot spot' : land.province[at]}`,
         },
       ],
-      effects: [],
+      effects: [
+        { what: 'changed', ref: `region/${at}`, text: 'lay under ash' },
+        ...losses(sim, deadOf),
+      ],
       weight: 0.3 + Math.min(0.3, lost / 30_000),
     },
   );
@@ -117,21 +132,50 @@ function erupt(sim: Sim): void {
   if (r.chance(0.6)) coldYears(sim, e.id);
 }
 
+/** The realms a bad run of weather struck, by the share of their harvests it took. */
+function hungry(sim: Sim, left: Float32Array): Effect[] {
+  const out: { realm: number; lost: number }[] = [];
+  for (const live of sim.living) {
+    let people = 0;
+    let lost = 0;
+    for (const i of live.regions) {
+      people += sim.people[i];
+      lost += sim.people[i] * (1 - left[i]);
+    }
+    const share = people > 0 ? lost / people : 0;
+    if (share >= 0.1) out.push({ realm: live.id, lost: Math.round(share * 100) / 100 });
+  }
+  return out
+    .sort((a, b) => b.lost - a.lost || a.realm - b.realm)
+    .map((x) => ({
+      what: 'lost',
+      ref: `realm/${x.realm}`,
+      amount: x.lost,
+      text: `${Math.round(x.lost * 100)}% of its harvests`,
+    }));
+}
+
 function coldYears(sim: Sim, eruption: number): void {
   const r = sim.rng('weather');
-  const years = 3 + r.int(7);
+  const years = Math.min(3 + r.int(7), sim.end - sim.year);
   const hard = r.range(0.2, 0.5);
   const s = sim.land.s.regions;
   const left = Float32Array.from(s.temperature, (t) => 1 - hard * (0.35 + 0.65 * ramp(t, 14, 0)));
+  if (years < 2) return;
+  const struck = hungry(sim, left);
   const e = sim.emit(
     'cold-years',
     -1,
-    `For ${years} years the summers stayed cold, and the grain did not ripen in the north and the hills`,
+    `For ${counted(years, 'year')} the summers stayed cold, and the grain did not ripen in the cold lands and the hills`,
     {
       because:
         eruption >= 0
           ? [{ event: eruption, how: 'its ash hung in the high air' }]
           : [{ fact: 'the sun stood pale, and nobody knew why' }],
+      effects:
+        struck.length > 0
+          ? struck
+          : [{ what: 'changed', ref: `region/${coldest(sim)}`, text: 'had no harvest' }],
       weight: 0.4 + 0.3 * hard,
     },
   );
@@ -142,6 +186,16 @@ function coldYears(sim: Sim, eruption: number): void {
     how: 'the summers had failed',
     starved: new Set(),
   });
+}
+
+/** The coldest district anyone lives in. */
+function coldest(sim: Sim): number {
+  const t = sim.land.s.regions.temperature;
+  let at = -1;
+  sim.people.forEach((p, i) => {
+    if (p > 0 && (at < 0 || t[i] < t[at])) at = i;
+  });
+  return Math.max(0, at);
 }
 
 function drought(sim: Sim): void {
@@ -155,19 +209,36 @@ function drought(sim: Sim): void {
     ),
   );
   if (at < 0) return;
-  const years = 3 + r.int(8);
+  const years = Math.min(3 + r.int(8), sim.end - sim.year);
   const hard = r.range(0.25, 0.6);
   const size = r.range(120, 330);
   const near = land.reach([at], size);
   const left = Float32Array.from(near, (d, i) =>
     d === Infinity ? 1 : 1 - hard * (1 - d / size / 1.3) * ramp(s.moisture[i], 1, 0.4),
   );
+  if (years < 2) return;
   const e = sim.emit(
     'drought',
     at,
-    `For ${years} years the rain stayed away from ${sim.place(at)} and the land round it`,
+    `For ${counted(years, 'year')} the rain stayed away from ${sim.place(at)} and the land round it`,
     {
-      because: [{ fact: 'the rains fail there now and then: the land is dry as it is' }],
+      because: [
+        {
+          fact:
+            s.moisture[at] < 0.4
+              ? 'the rains fail there now and then: the land is dry as it is'
+              : 'the winds that bring the rain there had turned',
+        },
+      ],
+      effects: [
+        {
+          what: 'lost',
+          ref: `region/${at}`,
+          amount: Math.round((1 - left[at]) * 100) / 100,
+          text: `${Math.round((1 - left[at]) * 100)}% of its harvests`,
+        },
+        ...hungry(sim, left),
+      ],
       weight: 0.18 + 0.2 * hard,
     },
   );
@@ -269,7 +340,7 @@ function breakOut(sim: Sim): void {
   let wave = [at];
   const visits = [{ year: sim.year, region: at, share: deadly }];
   let lost = sim.people[at] * deadly;
-  for (let y = 1; y < 25 && wave.length > 0; y++) {
+  for (let y = 1; y < 25 && sim.year + y <= sim.end && wave.length > 0; y++) {
     const next: number[] = [];
     for (const i of wave)
       for (const w of land.ways[i]) {
@@ -306,29 +377,60 @@ function breakOut(sim: Sim): void {
     [{ concept: word, as: 'modifier' }],
   );
   const years = visits[visits.length - 1].year - sim.year;
-  const e = sim.emit(
-    'plague',
-    at,
-    `{event/${id}} broke out ${seat >= 0 ? `at {settlement/${seat}}` : `in ${sim.place(at)}`} and in ${Math.max(1, years)} years killed ${lostWords(lost)}`,
-    {
-      who: seat >= 0 ? [['place', `settlement/${seat}`]] : [],
-      because: [
-        s.harbor[at] > 0.4
-          ? { fact: 'it came with a ship, and ships went on from there' }
-          : { fact: 'many lived close there, and the roads met' },
-      ],
-      weight: 0.35 + Math.min(0.55, lost / 220_000),
-      name,
-      ...(seat >= 0 ? { settlement: seat } : {}),
-    },
-  );
-  state(sim).plagues.push({ event: e.id, visits, next: 0, struck: new Map(), told: new Set() });
+  const where = seat >= 0 ? `at {settlement/${seat}}` : `in ${sim.place(at)}`;
+  const text = (dead: number): string =>
+    `{event/${id}} broke out ${where} and in ${counted(Math.max(1, years), 'year')} killed ${lostWords(dead)}`;
+  const e = sim.emit('plague', at, text(lost), {
+    who: seat >= 0 ? [['place', `settlement/${seat}`]] : [],
+    because: [
+      s.harbor[at] > 0.4
+        ? { fact: 'it came with a ship, and ships went on from there' }
+        : { fact: 'many lived close there, and the roads met' },
+    ],
+    weight: 0.35 + Math.min(0.55, lost / 220_000),
+    name,
+    ...(seat >= 0 ? { settlement: seat } : {}),
+  });
+  state(sim).plagues.push({
+    event: e.id,
+    visits,
+    next: 0,
+    struck: new Map(),
+    told: new Set(),
+    dead: 0,
+    tolls: new Map(),
+    text,
+  });
+}
+
+/** Writes a plague's dead of one district into its event: for the realm, and for the district. */
+function count(sim: Sim, p: Plague, e: HistoryEvent, region: number, dead: number): void {
+  p.dead += dead;
+  const amount = Math.round(dead);
+  if (amount < 1) return;
+  const at = {
+    what: 'lost',
+    text: 'people',
+    ...(sim.year > e.year ? { year: sim.year } : {}),
+  } as const;
+  e.effects.push({ ...at, ref: `region/${region}`, amount });
+  const realm = sim.owner[region];
+  // A realm born while it raged is told of by its districts.
+  if (realm < 0 || sim.realms[realm].rec.bornEvent > p.event) return;
+  const toll = p.tolls.get(realm);
+  if (toll) toll.amount! += amount;
+  else {
+    const first: Effect = { ...at, ref: `realm/${realm}`, amount };
+    e.effects.splice(p.tolls.size, 0, first);
+    p.tolls.set(realm, first);
+  }
 }
 
 function visit(sim: Sim, p: Plague): void {
   const r = sim.rng('plagues');
   for (; p.next < p.visits.length && p.visits[p.next].year <= sim.year; p.next++) {
     const { region, share } = p.visits[p.next];
+    count(sim, p, sim.events[p.event], region, sim.people[region] * share);
     sim.people[region] *= 1 - share;
     sim.strike(region, p.event, `{event/${p.event}} had emptied the houses`, 0.35 + share);
     const realm = sim.owner[region];

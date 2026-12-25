@@ -807,19 +807,21 @@ export class MapView {
     for (const t of model.record.traces) {
       if (t.edit.call !== 'addRoad' || t.made > year) continue;
       const picked = this.selection === `trace/${t.id}`;
-      const line = t.edit.line;
+      const lines = [...t.edit.legs, ...t.edit.kept];
       const at: [number, number] = [0, 0];
       const draw = (): void => {
         g.beginPath();
-        let up = true;
-        let [px, py] = [0, 0];
-        for (let k = 0; k + 2 < line.length; k += 3) {
-          if (!view.project(line[k], line[k + 1], line[k + 2], at)) continue;
-          if (!up && Math.abs(at[0] - px) + Math.abs(at[1] - py) > view.scale * 0.5) up = true;
-          [px, py] = at;
-          if (up) g.moveTo(px, py);
-          else g.lineTo(px, py);
-          up = false;
+        for (const line of lines) {
+          let up = true;
+          let [px, py] = [0, 0];
+          for (let k = 0; k + 2 < line.length; k += 3) {
+            if (!view.project(line[k], line[k + 1], line[k + 2], at)) continue;
+            if (!up && Math.abs(at[0] - px) + Math.abs(at[1] - py) > view.scale * 0.5) up = true;
+            [px, py] = at;
+            if (up) g.moveTo(px, py);
+            else g.lineTo(px, py);
+            up = false;
+          }
         }
       };
       draw();
@@ -832,8 +834,7 @@ export class MapView {
       g.lineWidth = picked ? 2.2 : 1.1;
       g.stroke();
       g.setLineDash([]);
-      const mid = 3 * Math.floor(line.length / 6);
-      if (line.length >= 6 && this.place([line[mid], line[mid + 1], line[mid + 2]]))
+      if (this.place(t.dir))
         this.hits.push({ x: this.at[0], y: this.at[1], r: 9, ref: `trace/${t.id}` });
     }
     // One mark a spot: the rest show as the map comes nearer.
@@ -859,7 +860,8 @@ export class MapView {
     ] as const) {
       if (!ref) continue;
       const [kind] = splitRef(ref);
-      if (!['settlement', 'shard', 'trace', 'event', 'deed', 'person'].includes(kind)) continue;
+      if (!['settlement', 'shard', 'trace', 'event', 'deed', 'person', 'tribe'].includes(kind))
+        continue;
       const d = this.model.placeOf(ref, this.year);
       if (!d || !this.place(d)) continue;
       const [x, y] = this.at;

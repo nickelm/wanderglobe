@@ -6,6 +6,7 @@
  */
 import { Chronicle } from '../chronicle/chronicle';
 import { splitRef } from '../chronicle/prose';
+import { burialForm } from '../sim/burials';
 import type { Name } from '../../naming/types';
 import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
 
@@ -126,11 +127,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     const at = `settlement ${s.id}`;
     if (s.states[0]?.year !== s.founded) say(`${at} has no founding`);
     s.states.forEach((x) => {
-      if (
-        events[x.event].region !== s.region &&
-        events[x.event].region >= 0 &&
-        x.state !== 'declining'
-      )
+      if (events[x.event].region !== s.region && events[x.event].region >= 0)
         say(`${at} changes by event ${x.event}, which is elsewhere`);
     });
   }
@@ -236,6 +233,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     say('no two factions are enemies');
   checkHouses(record, say);
   checkRealms(record, say);
+  checkLand(record, say);
   return wrong;
 }
 
@@ -312,6 +310,111 @@ function checkRealms(record: HistoryRecord, say: (text: string) => void): void {
     if (w.end >= 0 && (end.kind !== 'war-ends' || end.year !== w.end))
       say(`war ${w.id} has no last word`);
   }
+}
+
+/** Kinds of event that always change something, and say what. */
+const CHANGES = new Set<HistoryEvent['kind']>([
+  'shard-fall',
+  'eruption',
+  'cold-years',
+  'drought',
+  'famine',
+  'plague',
+  'corruption',
+  'people-arises',
+  'migration',
+  'people-divides',
+  'culture-fades',
+  'settlement-founded',
+  'settlement-grows',
+  'settlement-declines',
+  'settlement-abandoned',
+  'settlement-sacked',
+  'settlement-refounded',
+  'monument',
+  'road-built',
+  'tribe-named',
+]);
+
+/** The land and what is left on it: places, works, traces and tribes. */
+function checkLand(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, settlements, cultures } = record;
+  const same = (a: readonly number[], b: readonly number[]): boolean =>
+    a.every((x, k) => Math.abs(x - b[k]) < 1e-9);
+
+  for (const e of events)
+    if (CHANGES.has(e.kind) && e.effects.length === 0)
+      say(`event ${e.id} (${e.kind}, ${e.year}) changes nothing`);
+  for (const s of settlements) {
+    const at = `settlement ${s.id}`;
+    s.states.forEach((x, k) => {
+      if (events[x.event].year !== x.year) say(`${at} is ${x.state} by an event of another year`);
+      if (k > 0 && s.states[k - 1].state === 'ruined') {
+        const left = s.states[k - 1].event;
+        if (!events[x.event].because.some((c) => 'event' in c && c.event === left))
+          say(`${at} is lived in again and does not say since when it stood empty`);
+      }
+    });
+    if (s.engine < 0 && s.states[s.states.length - 1].state !== 'ruined')
+      say(`${at} stands on an old site today`);
+  }
+
+  const laid = new Set<string>();
+  for (const t of record.traces) {
+    const at = `trace ${t.id} (${t.kind})`;
+    const { edit } = t;
+    if (t.culture >= 0 && cultures[t.culture].born > t.made)
+      say(`${at} is by culture ${t.culture}, born after it`);
+    if (t.kind === 'tomb') {
+      const mound = ['mound', 'chamber'].includes(burialForm(t.text).word);
+      if (mound !== (edit.call === 'addMound')) say(`${at} asks for ${edit.call}: "${t.text}"`);
+    }
+    if (t.settlement >= 0 && t.kind !== 'ruin' && same(t.dir, settlements[t.settlement].dir))
+      say(`${at} lies in the middle of its ruin`);
+    if (edit.call === 'addRoad') {
+      const towns = events[t.origin].who.filter((w) => w.role === 'place');
+      const lines = [...edit.legs, ...edit.kept];
+      if (lines.some((l) => l.length < 6 || l.length % 3 !== 0))
+        say(`${at} has a leg of no length`);
+      for (const w of towns) {
+        const { dir } = settlements[splitRef(w.ref)[1]];
+        if (!lines.some((l) => same(dir, l) || same(dir, l.slice(-3))))
+          say(`${at} does not reach ${w.ref}`);
+      }
+      for (const l of edit.legs)
+        for (let k = 3; k + 2 < l.length; k += 3) {
+          const ends = [l.slice(k - 3, k).join(), l.slice(k, k + 3).join()].sort().join('|');
+          if (laid.has(ends)) say(`${at} lays a stretch that is laid already`);
+          laid.add(ends);
+        }
+    }
+  }
+
+  const rules = new Set(holders(record));
+  const taken = new Set(record.factions.flatMap((f) => f.regions));
+  for (const t of record.tribes) {
+    const at = `tribe ${t.id}`;
+    if (!record.names[t.name]) say(`${at} has no name`);
+    if (events[t.event]?.kind !== 'tribe-named') say(`${at} has no beginning`);
+    if (!t.regions.includes(t.home) || t.regions.length < 3) say(`${at} has no home`);
+    if (!(t.people > 0)) say(`${at} is nobody`);
+    if (t.origin.length === 0) say(`${at} has no past`);
+    if (t.regions.some((r) => rules.has(r))) say(`${at} is under a realm`);
+    for (const r of t.regions) {
+      if (taken.has(r)) say(`region ${r} of ${at} is in a faction or another tribe`);
+      taken.add(r);
+    }
+    for (const s of t.stances)
+      if (!record.factions[s.faction] || !s.because) say(`${at} meets faction ${s.faction}`);
+  }
+}
+
+/** The regions a realm holds at the end. */
+function holders(record: HistoryRecord): number[] {
+  const { region, value } = record.regions.owner;
+  const now = new Map<number, number>();
+  region.forEach((r, k) => now.set(r, value[k]));
+  return [...now].filter(([, v]) => v >= 0).map(([r]) => r);
 }
 
 /** What is wrong with a name: no meaning, a letter outside ASCII, a gap where a word should be. */

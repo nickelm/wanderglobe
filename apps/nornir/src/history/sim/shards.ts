@@ -4,8 +4,9 @@
  */
 import type { ConceptId } from '../../naming/types';
 import { clamp01, exp, ramp } from '../maths';
+import { counted } from '../chronicle/prose';
 import { ASPECTS } from '../record/types';
-import type { Aspect, Cause } from '../record/types';
+import type { Aspect, Cause, Effect } from '../record/types';
 import type { Land } from './land';
 import { draw } from './state';
 import type { LiveShard, Sim } from './state';
@@ -14,6 +15,10 @@ export const SHARD_TUNING = {
   count: [4, 8],
   /** Least travel cost between two shards (km). */
   apart: 380,
+  /** How well the land must suit a shard, 0..1. */
+  suits: 0.45,
+  /** On a small land both are let go of, until there is a shard for so many regions. */
+  shardOf: 15,
   /** Corruption falls to 1/e over this much travel (km). */
   fades: 85,
   /** Chance a year that a resting shard stirs by itself, and that a school wakes it. */
@@ -73,17 +78,25 @@ export function dropShards(sim: Sim, sundering: number): void {
   const count = least + r.int(most - least + 1);
   const nearest = new Float64Array(land.count).fill(Infinity);
   const free = new Set<Aspect>(ASPECTS);
+  const enough = Math.min(least, 1 + Math.floor(land.count / SHARD_TUNING.shardOf));
+  let eased = 1;
   while (sim.shards.length < count && free.size > 0) {
     const tries: { aspect: Aspect; region: number; score: number }[] = [];
     for (const aspect of free) {
       const scores = Array.from({ length: land.count }, (_, i) => {
         const s = suits(land, i, aspect);
-        return nearest[i] < SHARD_TUNING.apart || s < 0.45 ? 0 : s * s * s;
+        return nearest[i] < SHARD_TUNING.apart * eased || s < SHARD_TUNING.suits * eased
+          ? 0
+          : s * s * s;
       });
       const region = draw(r, scores);
       if (region >= 0) tries.push({ aspect, region, score: suits(land, region, aspect) });
     }
-    if (tries.length === 0) break;
+    if (tries.length === 0) {
+      if (sim.shards.length >= enough || eased < 0.1) break;
+      eased *= 0.7;
+      continue;
+    }
     const pick =
       tries[
         draw(
@@ -205,8 +218,10 @@ export function stirShards(sim: Sim): void {
     }
     shard.strength += (shard.rest - shard.strength) * 0.02;
     const keeper = rec.keepers[rec.keepers.length - 1]?.realm ?? -1;
-    const school = sim.cultures.find((c) => c.rec.died < 0 && c.rec.school?.shard === rec.id);
-    const drawn = keeper >= 0 && sim.isAlive(keeper) && school !== undefined;
+    // The people who rule there, if they have a school of it.
+    const school =
+      keeper >= 0 && sim.isAlive(keeper) ? sim.cultures[sim.realms[keeper].rec.culture] : undefined;
+    const drawn = school?.rec.school?.shard === rec.id;
     const lately = sim.blows[rec.region].filter((b) => sim.felt(b) > 0.25 && b.how !== '');
     const chance =
       sim.temper.stir * (SHARD_TUNING.stirs + (drawn ? SHARD_TUNING.wakes : 0)) +
@@ -214,7 +229,10 @@ export function stirShards(sim: Sim): void {
     if (sim.year < 120 || !r.chance(chance)) continue;
     const because: Cause[] = sim.causesOf(lately, 2);
     if (drawn && r.chance(0.7)) {
-      because.push({ event: school.schooled, how: `{realm/${keeper}} drew on it for its school` });
+      because.push({
+        event: school!.schooled,
+        how: `the {culture/${school!.rec.id}} drew on it under {realm/${keeper}}, for their school`,
+      });
     }
     if (because.length === 0)
       because.push({ fact: 'a shard stirs by itself every few centuries, and nobody knows why' });
@@ -224,6 +242,7 @@ export function stirShards(sim: Sim): void {
     let struck = 0;
     const fall = fallOf(shard);
     const hit: number[] = [];
+    const deadOf: [region: number, dead: number][] = [];
     for (let i = 0; i < fall.length; i++) {
       const more = Math.min(1, shard.strength * fall[i]) - sim.corruption[i];
       if (more < 0.12 || sim.people[i] <= 0) continue;
@@ -232,13 +251,13 @@ export function stirShards(sim: Sim): void {
       lost += dead;
       struck++;
       hit.push(i);
+      deadOf.push([i, dead]);
     }
-    const seat = sim.seatOf(hit[0] ?? rec.region);
     const e = sim.emit(
       'corruption',
       rec.region,
       `{shard/${rec.id}} stirred and ${ASPECT_WORDS[rec.aspect].does} the land round it` +
-        (struck > 0 ? `; ${lostWords(lost)} died or fled from ${struck} districts` : ''),
+        (struck > 0 ? `; ${lostWords(lost)} died or fled from ${counted(struck, 'district')}` : ''),
       {
         who: [
           ['shard', `shard/${rec.id}`],
@@ -247,15 +266,7 @@ export function stirShards(sim: Sim): void {
         because,
         effects: [
           { what: 'changed', ref: `shard/${rec.id}`, amount: shard.strength, text: 'stirred' },
-          ...(seat >= 0
-            ? [
-                {
-                  what: 'lost' as const,
-                  ref: `settlement/${seat}` as const,
-                  amount: Math.round(lost),
-                },
-              ]
-            : []),
+          ...losses(sim, deadOf),
         ],
         weight: 0.45 + Math.min(0.4, lost / 60_000),
       },
@@ -270,12 +281,37 @@ export function stirShards(sim: Sim): void {
         sim.strikeRealm(
           live,
           e.id,
-          `{shard/${rec.id}} had stirred in the lands of {realm/${realm}}`,
+          `{shard/${rec.id}} had stirred in the lands of {realm/${live.id}}`,
           0.3 + 0.6 * share,
         );
         live.stress += 0.25 * share;
       }
   }
+}
+
+/**
+ * Who lost how many, as effects: the realms first, then the districts, the worst first. `what`
+ * says what became of them.
+ */
+export function losses(
+  sim: Sim,
+  dead: readonly (readonly [region: number, dead: number])[],
+  text = 'people',
+): Effect[] {
+  const realms = new Map<number, number>();
+  for (const [i, n] of dead)
+    if (sim.owner[i] >= 0) realms.set(sim.owner[i], (realms.get(sim.owner[i]) ?? 0) + n);
+  const list = (kind: 'realm' | 'region', of: Iterable<readonly [number, number]>): Effect[] =>
+    [...of]
+      .map(([id, n]): Effect => ({
+        what: 'lost',
+        ref: `${kind}/${id}`,
+        amount: Math.round(n),
+        text,
+      }))
+      .filter((x) => x.amount! > 0)
+      .sort((a, b) => b.amount! - a.amount!);
+  return [...list('realm', realms), ...list('region', dead)];
 }
 
 /** "about 1,200 people". */

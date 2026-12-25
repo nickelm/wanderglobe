@@ -723,7 +723,7 @@ function march(sim: Sim, w: LiveWar): void {
     ...(name === undefined ? {} : { name }),
   });
   w.rec.events.push(e.id);
-  sim.fields.set(e.id, { place, from });
+  sim.fields.set(e.id, { place, from, culture: lead.rec.culture });
   sim.people[at] = Math.max(10, sim.people[at] - dead * 0.3);
   sim.people[lead.capitalRegion] = Math.max(10, sim.people[lead.capitalRegion] - dead * 0.2);
   sim.waste[at] = Math.min(1, sim.waste[at] + 0.25);
@@ -847,7 +847,7 @@ function sack(
     'settlement-sacked',
     region,
     `{settlement/${seat}} was plundered and its walls thrown down; ${lostWords(lost)} fled or died` +
-      (gone ? ', and nobody came back' : ''),
+      (gone ? ', and it was left empty' : ''),
     {
       who: [
         ['attacker', `realm/${lead.id}`],
