@@ -733,14 +733,23 @@ function routeLocalLinks(
   }
 }
 
+/** The traffic of a feeder from a laid road, as of a place of 300 people. */
+const LAID_FEEDER_TRAFFIC = 0.3;
+
 /**
  * Feeder roads, the fallback for settlements that local links left off the
  * hub network: each road component without a hub settlement, and each
  * settlement on no road, largest first, takes the cheapest route from its
  * largest settlement to the hub network (or failing that any road) within
- * FEEDER_MAX_COST.
+ * FEEDER_MAX_COST. So does, after them, a road that was laid (`laid`, its cells) between
+ * places too small to be settlements here.
  */
-function routeFeeders(builder: RoadBuilder, s: SettlementList, hubs: Set<number>): void {
+function routeFeeders(
+  builder: RoadBuilder,
+  s: SettlementList,
+  hubs: Set<number>,
+  laid: readonly number[] = [],
+): void {
   // Union-find over road cells.
   const parent = new Map<number, number>();
   const find = (x: number): number => {
@@ -767,8 +776,9 @@ function routeFeeders(builder: RoadBuilder, s: SettlementList, hubs: Set<number>
   const mainRoots = new Set<number>();
   for (const i of hubs) mainRoots.add(find(s.cells[i]!));
   const order = [...s.cells.keys()].sort((a, b) => s.population[b]! - s.population[a]! || a - b);
-  for (const i of order) {
-    const c = s.cells[i]!;
+  const origins = order.map((i) => ({ c: s.cells[i]!, traffic: s.population[i]! / 1000 }));
+  for (const c of laid) if (parent.has(c)) origins.push({ c, traffic: LAID_FEEDER_TRAFFIC });
+  for (const { c, traffic } of origins) {
     if (mainRoots.has(find(c))) continue;
     const own = find(c);
     let path = builder.route(
@@ -780,7 +790,7 @@ function routeFeeders(builder: RoadBuilder, s: SettlementList, hubs: Set<number>
     // No hub network in reach (an island of villages): join any other road.
     path ??= builder.route(c, -1, (x) => builder.hasRoadAt(x) && find(x) !== own, FEEDER_MAX_COST);
     if (!path) continue;
-    builder.addPath(path, s.population[i]! / 1000);
+    builder.addPath(path, traffic);
     const joinsMain = mainRoots.has(find(path[path.length - 1]!));
     for (let k = 1; k < path.length; k++) union(path[k - 1]!, path[k]!);
     if (joinsMain) mainRoots.add(find(c));
@@ -807,8 +817,11 @@ export function buildRoads(
   // Hub roads between towns, then local roads between neighboring
   // settlements, then feeders for anything still off the network.
   const hubs = hubSettlements(settlements);
-  // A leg with no way over land is left out.
-  for (const cells of laid)
+  // A waypoint in the water is passed by, and a leg with no way over land is left out.
+  const lines = laid
+    .map((cells) => cells.filter((c) => Number.isFinite(cost[c]!)))
+    .filter((cells) => cells.length > 1);
+  for (const cells of lines)
     for (let i = 1; i < cells.length; i++) {
       const path = builder.route(cells[i - 1]!, cells[i]!);
       if (path) builder.addPath(path, 1);
@@ -819,12 +832,12 @@ export function buildRoads(
     settlementLinks(ctx, settlements, (i) => hubs.has(i)),
   );
   routeLocalLinks(builder, settlements, localLinks(ctx, settlements));
-  routeFeeders(builder, settlements, hubs);
+  routeFeeders(builder, settlements, hubs, lines.flat());
   const traffic = gravityTraffic(ctx, builder.edges, cost, settlements, [...hubs]);
   const network = roadPolylines(
     ctx,
     traffic,
-    new Set([...settlements.cells, ...laid.flatMap((c) => [c[0]!, c[c.length - 1]!])]),
+    new Set([...settlements.cells, ...lines.flatMap((c) => [c[0]!, c[c.length - 1]!])]),
     classifyRoads(ctx, traffic),
   );
   const bridges = findBridges(ctx, builder.rivers, builder.edges, network);

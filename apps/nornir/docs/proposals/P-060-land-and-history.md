@@ -46,7 +46,7 @@ I propose five conditions for a **great work**:
 - **It is bounded.** Each work is a set of operators of the edit stack, or a dam of the water plan, with an extent and a depth limit. Plates, erosion, climate and the course of rivers are never computed again.
 - **It is refused openly.** If the ground cannot take it, the chronicle must not claim that it stands.
 
-The simulation comes first: a canal that exists only in the record already changes who trades with whom. In the ground, the mound, the wall and the causeway need only operators we have. Dams have been in the engine since P-057's water plan. The ship canal is hardest, because the engine never edits ground at or below sea level (D-124), so a cut needs its own exception and a sea lane that uses it.
+The simulation comes first: a canal that exists only in the record already changes who trades with whom. In the ground, the mound, the wall and the causeway need only operators we have. Dams have been in the engine since the water stage (WP-2.162, D-1001). The ship canal is hardest, because the engine never edits ground at or below sea level (D-124), so a cut needs its own exception and a sea lane that uses it.
 
 ## Commissions: possibilities on purpose
 

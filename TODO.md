@@ -472,7 +472,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 **A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130 and D-1140 to D-1146): a thin version of every layer from the world snapshot to the viewer (`/history.html`), without a package number. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/towns-and-traces-report.md` has the results, and `overnight-report.md` the first version.
 
-- [x] **D-1130, P-059** how the engine takes a history's towns, roads and names: accepted 2026-12-25 with its contract change, built on the branch and off by default (D-1141). It merges after WP-2.124a and WP-2.174, which edit the same files.
+- [x] **D-1130, P-059** how the engine takes a history's towns, roads and names: accepted 2026-12-25 with its contract change, built on the branch and off by default (D-1141). To confirm: the contract's form, `buildWorld`'s option `given` and three optional fields of `SettlementList` in place of an input field. It merges after WP-2.124a and WP-2.174, which edit the same files.
 - [ ] **P-060, D-1142** the bounds within which great works may shape the land.
 - [ ] **D-1144, D-1145, D-1146** one mesher for caves and halls; underground sites ahead in the order; commissions from the director. A recommendation stands with each.
 - [ ] **D-1129** the writer that turns traces into terrain edits: awaits review.

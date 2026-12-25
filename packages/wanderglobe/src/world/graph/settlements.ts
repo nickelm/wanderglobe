@@ -385,7 +385,10 @@ export function placeSettlements(
       (x) => (inParish[x] = 1),
       (x) => label[x] === label[c],
     );
-  for (const c of centers) claim(c);
+  // Among the given places are hamlets too; those have no parish to offer.
+  centers.forEach((c, i) => {
+    if (!given || given.population[i]! >= VILLAGE_MIN_POPULATION) claim(c);
+  });
   // A hamlet with no village, town or city within reach is a village itself.
   const promoted: number[] = [];
   const hamlets: number[] = [];

@@ -26,6 +26,10 @@ export class CountryNames {
 
   /** The next name of the culture nearest a unit direction; undefined when it has none left. */
   at(d: Readonly<Vec3d>): string | undefined {
+    return this.stock(d)?.pop();
+  }
+
+  private stock(d: Readonly<Vec3d>): string[] | undefined {
     const { points, culture } = this.given.settlements ?? {};
     if (!points || !culture) return undefined;
     let near = -1;
@@ -34,13 +38,17 @@ export class CountryNames {
       const dot = points[i * 3]! * d.x + points[i * 3 + 1]! * d.y + points[i * 3 + 2]! * d.z;
       if (dot > best) [near, best] = [i, dot];
     }
-    return near < 0 ? undefined : this.free[culture[near]!]?.pop();
+    return near < 0 ? undefined : this.free[culture[near]!];
   }
 
-  /** Makes `t` ask here first for the names of something at `xyz[o..o+2]`, then make up its own. */
-  serve(t: Toponymy, xyz: ArrayLike<number>, o: number): void {
-    const d = new Vec3d(xyz[o]!, xyz[o + 1]!, xyz[o + 2]!);
-    t.native = () => this.at(d);
+  /**
+   * Makes `t` ask here first for the names of something at `xyz[o..o+2]`, then make up its own.
+   * False when the culture there has no name to give.
+   */
+  serve(t: Toponymy, xyz: ArrayLike<number>, o: number): boolean {
+    const free = this.stock(new Vec3d(xyz[o]!, xyz[o + 1]!, xyz[o + 2]!));
+    t.native = () => free?.pop();
+    return !!free?.length;
   }
 }
 

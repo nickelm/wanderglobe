@@ -781,12 +781,14 @@ async function main(): Promise<void> {
     globe.inputEnabled = listening;
   }
 
+  // Whether the world on screen, or being built, is one its history settled: the box, as it was at Generate.
+  let told = false;
   const writeUrl = () => {
     const url = new URL(location.href);
     url.searchParams.set('seed', worldParams.seed);
     url.searchParams.set('gres', String(worldParams.globalResolution));
     url.searchParams.set('mode', viewParams.mode);
-    if (start.options.history) url.searchParams.set('history', '1');
+    if (told) url.searchParams.set('history', '1');
     else url.searchParams.delete('history');
     // A challenge comes back from its slot, not from a place in the URL.
     if (challenge.playing) url.searchParams.set('challenge', '');
@@ -1432,7 +1434,8 @@ async function main(): Promise<void> {
       erosionStrength: worldParams.erosionStrength,
     };
     const resolution = worldParams.resolution;
-    const history = start.options.history ? historyKey() : undefined;
+    told = start.options.history;
+    const history = told ? historyKey() : undefined;
     const key = worldKey(params, resolution, worldParams.globalResolution, undefined, history);
     globe.terrainReady = false;
     heights = null;
@@ -1619,7 +1622,9 @@ async function main(): Promise<void> {
               key: history,
               settle: (land) =>
                 settleLand(land, {
-                  progress: (f, year) => status('its history', f, 0, `its history: year ${year}`),
+                  // The coarse pass has reached 0.85 of its bar when the land is known.
+                  progress: (f, year) =>
+                    status(`its history: year ${year}`, 0.85 + 0.15 * f, 0, 'its history'),
                   cancelled: () => token !== generation,
                 }),
             }

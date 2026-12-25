@@ -13,11 +13,13 @@ import { buildSnapshot } from '../src/history/snapshot/build';
 let land!: PhysicalWorld;
 let snapshot!: HistorySnapshot;
 let record!: HistoryRecord;
+let unnamed = false;
 const world = buildWorld(
   { ...DEFAULT_PLANET_PARAMS, seed: 1983 },
   {
     given: (l) => {
       land = l;
+      unnamed = l.graph.features.names.every((name) => name === '');
       snapshot = buildSnapshot(l);
       record = simulateHistory(snapshot);
       return worldGiven(record, snapshot);
@@ -30,9 +32,10 @@ describe('a world settled by its history', () => {
   it('has no town, road or name before its history', () => {
     const { graph } = land;
     expect('settlements' in graph || 'roads' in graph).toBe(false);
+    expect(unnamed).toBe(true);
   });
 
-  it('builds every place of the plan, with its people and its name, and nothing else on roads', () => {
+  it('builds every place of the plan, with its people and its name, and no town of its own', () => {
     const plan = settlementPlan(record, snapshot).settlements;
     const built = new Map([...s.given!].flatMap((k, i) => (k < 0 ? [] : [[k, i] as const])));
     expect(built.size).toBe(plan.length);
@@ -42,8 +45,8 @@ describe('a world settled by its history', () => {
       expect(s.population[i]).toBeCloseTo(p.people, 0);
       expect(s.culture![i]).toBe(p.culture);
     });
-    // The largest cities of the world are the history's.
-    expect([...s.given!.subarray(0, 50)].every((k) => k >= 0)).toBe(true);
+    // What the engine adds is no larger than an outlying village.
+    s.given!.forEach((k, i) => k < 0 && expect(s.population[i]).toBeLessThan(650));
     expect(roads.count).toBeGreaterThan(300);
     expect(bridges.names.every((n) => n !== '')).toBe(true);
   });
@@ -60,6 +63,16 @@ describe('a world settled by its history', () => {
       hamlets++;
     });
     expect(hamlets).toBeGreaterThan(5000);
+    // Namesakes live well apart.
+    const near = Math.cos(10e3 / world.graph.radius);
+    const bearers = new Map<string, number[]>();
+    s.names.forEach((n, i) => bearers.set(n, [...(bearers.get(n) ?? []), i]));
+    const dot = (i: number, j: number) =>
+      [0, 1, 2].reduce((sum, k) => sum + s.points[i * 3 + k]! * s.points[j * 3 + k]!, 0);
+    for (const [name, at] of bearers)
+      at.forEach((i, k) =>
+        at.slice(0, k).forEach((j) => expect(dot(i, j), name).toBeLessThan(near)),
+      );
   });
 
   it('calls rivers, ranges and seas as the people who found them do', () => {
@@ -77,6 +90,7 @@ describe('a world settled by its history', () => {
   it('gives the same answer each time, and a key that is known beforehand', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
+    expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
     expect(historyKey()).toBe('nornir-1');
     expect(historyKey('x')).toBe('nornir-1-x');
   });

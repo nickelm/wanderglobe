@@ -163,6 +163,7 @@
   type PlanetParams
   RiverIndex
   type SettleInput
+  type SettleLand
   type StoredWorld
   type Summit
   WalkWorkers

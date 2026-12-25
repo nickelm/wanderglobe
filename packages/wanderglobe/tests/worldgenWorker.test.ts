@@ -12,14 +12,14 @@ import { GenerationCancelled, WorldgenClient } from '../src/workers/worldgenClie
 import { graphFingerprint } from './helpers/syntheticWorld';
 
 const params = { ...DEFAULT_PLANET_PARAMS, seed: 1983 };
-const started: { terminated: boolean; sent: string[] }[] = [];
+const started: { terminated: boolean; sent: string[]; heard: string[] }[] = [];
 
 beforeAll(() => {
   // A worker is the module on a scope of its own; one that was ended hears and says nothing.
   class InThread {
     onmessage: ((e: { data: unknown }) => void) | null = null;
     onerror: unknown = null;
-    readonly record = { terminated: false, sent: [] as string[] };
+    readonly record = { terminated: false, sent: [] as string[], heard: [] as string[] };
     private readonly scope: { onmessage?: (e: { data: unknown }) => void; postMessage: unknown };
     private readonly ready: Promise<unknown>;
     constructor() {
@@ -35,7 +35,8 @@ beforeAll(() => {
       vi.stubGlobal('self', this.scope);
       this.ready = import('../src/workers/worldgen.worker');
     }
-    postMessage(data: unknown, transfer?: Transferable[]) {
+    postMessage(data: { type: string }, transfer?: Transferable[]) {
+      this.record.heard.push(data.type);
       const copy = structuredClone(data, { transfer });
       void this.ready.then(() => !this.record.terminated && this.scope.onmessage!({ data: copy }));
     }
@@ -102,19 +103,27 @@ describe('the worldgen worker', () => {
   it('gives up while the history runs, and hears its late answer no more', async () => {
     let answer: (g: WorldGiven) => void = () => {};
     let land: PhysicalWorld | null = null;
+    let run!: Promise<unknown>;
     const asked = new Promise<void>((resolve) => {
-      const run = client.generate(params, COARSE_RESOLUTION, undefined, (l) => {
+      run = client.generate(params, COARSE_RESOLUTION, undefined, (l) => {
         land = l;
         resolve();
         return new Promise((r) => (answer = r));
       });
-      run.catch((err: unknown) => expect(err).toBeInstanceOf(GenerationCancelled));
     });
     await asked;
+    const ended = started.at(-1)!;
+    const before = ended.heard.length;
     client.cancel();
+    await expect(run).rejects.toBeInstanceOf(GenerationCancelled);
+    expect(ended.terminated).toBe(true);
     const next = client.generate(params, COARSE_RESOLUTION);
     answer(town(land!));
     expect(graphFingerprint((await next).map.graph)).toBe(plain);
+    // Neither the worker that was ended nor its successor was given anything.
+    expect(ended.heard.slice(before)).toEqual([]);
+    expect(started.at(-1)!.heard).not.toContain('given');
+    expect(started.at(-1)).not.toBe(ended);
     client.dispose();
   });
 });

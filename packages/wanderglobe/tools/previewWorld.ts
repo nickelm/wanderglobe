@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
 import { finishWorld } from '../src/world/finishWorld';
+import { finalReliefOf } from '../src/world/geography/finalRelief';
 import { buildGlobalWorld, restoreGlobalWorld } from '../src/world/globalPipeline';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { PlanetParams } from '../src/world/params';
@@ -73,7 +74,11 @@ export async function previewWorld(
     n: globalN,
     finish: async (input) => finishWorld({ ...input, settlements: zoneSettlements(built.graph) }),
   });
-  if (previewGiven) nameZones(global.finish.zones?.records ?? [], built.graph, previewGiven);
+  if (previewGiven) {
+    // As `openWorld` does it: the heights take their names first, the zones what is left.
+    finalReliefOf(built.graph, global, params, previewGiven);
+    nameZones(global.finish.zones?.records ?? [], built.graph, previewGiven);
+  }
   console.log(`world ${key}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   const stored: StoredWorld = {
     key,

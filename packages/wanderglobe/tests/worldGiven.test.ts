@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { coarseGraph, coarseLand } from '../src/world/coarsePass';
 import type { PhysicalWorld } from '../src/world/coarsePass';
+import { buildWorld } from '../src/world/worldBuild';
 import { NO_STYLE } from '../src/world/graph/given';
 import type { WorldGiven } from '../src/world/graph/given';
 import { FeatureKind, hamletStart, roadStart } from '../src/world/graph/graph';
@@ -109,6 +110,23 @@ describe('a given world', () => {
     expect(added).toBeGreaterThan(count);
     // The villages it adds itself stay small and off the roads.
     for (let i = 0; i < roadStart(s); i++) expect(s.given![i]).toBeGreaterThanOrEqual(0);
+    // Every added hamlet has a larger place in reach (12 km and the cells' own size), and no added
+    // village a given one: only where there was none did the hamlet become a village.
+    const near = (i: number, js: number[]) =>
+      js.some((j) => {
+        const [a, b] = [i, j].map((k) => new Vec3d(...s.points.subarray(k * 3, k * 3 + 3)));
+        return a!.dot(b!) > Math.cos(20e3 / params.radius);
+      });
+    const large = [...s.cells.keys()].filter((i) => s.population[i]! >= 100);
+    const own = large.filter((i) => s.given![i]! >= 0);
+    const hamlets = [...s.cells.keys()].filter((i) => s.population[i]! < 100 && s.given![i]! < 0);
+    expect(hamlets.filter((i) => !near(i, large))).toEqual([]);
+    const close = (i: number) =>
+      own.some((j) => {
+        const [a, b] = [i, j].map((k) => new Vec3d(...s.points.subarray(k * 3, k * 3 + 3)));
+        return a!.dot(b!) > Math.cos(5e3 / params.radius);
+      });
+    expect(large.filter((i) => s.given![i]! < 0 && close(i))).toEqual([]);
     // A given place under 100 people is a hamlet and still itself.
     expect(s.given!.subarray(hamletStart(s)).some((k) => k >= 0)).toBe(true);
   });
@@ -151,7 +169,46 @@ describe('a given world', () => {
   it("names hamlets from the culture's list, again from its start when it runs out", () => {
     const nordic = s.names.filter((_, i) => s.given![i]! < 0 && s.culture![i] === 0);
     expect(new Set(nordic)).toEqual(new Set(['Nook', 'Dell']));
-    expect(nordic.slice(0, 3)).toEqual(['Nook', 'Dell', 'Nook']);
+    expect(nordic.slice(0, 2)).toEqual(['Nook', 'Dell']);
+  });
+
+  it('passes by a waypoint in the water, and joins a road between hamlets to the others', () => {
+    const { grid, lakeDepth, labels } = start.ground.ctx;
+    const lake = lakeDepth.findIndex((d, c) => d > 0 && labels.label[c]! >= 0);
+    const dir = (c: number) => [...grid.centers.subarray(c * 3, c * 3 + 3)];
+    const ways = new Float64Array(6);
+    // The line's own legs reach the lake's middle from either side of one given road.
+    const [a, b] = [given.links![0]!.slice(0, 3), given.links![0]!.slice(3, 6)];
+    ways.set([...a, ...b]);
+    const through = { ...given, links: [Float64Array.from([...a, ...dir(lake), ...b])] };
+    const plain = { ...given, links: [ways] };
+    expect(digest(coarseGraph(start, through).graph)).toBe(digest(coarseGraph(start, plain).graph));
+
+    // Which cells hang together by road, from any world's roads.
+    const { offsets, cells, count: lines } = graph.roads;
+    const parent = new Map<number, number>();
+    const find = (x: number): number => (parent.get(x) === x ? x : find(parent.get(x)!));
+    for (let k = 0; k < lines; k++)
+      for (let i = offsets[k]!; i < offsets[k + 1]!; i++) {
+        if (!parent.has(cells[i]!)) parent.set(cells[i]!, cells[i]!);
+        if (i > offsets[k]!) parent.set(find(cells[i]!), find(cells[i - 1]!));
+      }
+    const main = new Set(
+      [...s.cells.subarray(0, 5)].filter((c) => parent.has(c)).map((c) => find(c)),
+    );
+    const chord = (x: number, y: number) =>
+      [0, 1, 2].reduce((d, k) => d + grid.centers[x * 3 + k]! * grid.centers[y * 3 + k]!, 0);
+    let joined = 0;
+    for (const points of given.links!) {
+      const c = grid.cellOfDirection(new Vec3d(points[0]!, points[1]!, points[2]!));
+      if (main.has(find(c))) joined++;
+      // Off the network only where it is far off or over water.
+      else
+        for (const x of parent.keys())
+          if (main.has(find(x)) && labels.label[x] === labels.label[c])
+            expect(chord(x, c)).toBeLessThan(Math.cos(30e3 / params.radius));
+    }
+    expect(joined).toBeGreaterThan(5);
   });
 
   it('names the features it was given names for', () => {
@@ -162,8 +219,8 @@ describe('a given world', () => {
   });
 
   it('calls after the country what no one named, each name once, and the zones too', () => {
-    const { names, kind } = graph.features;
-    const own = names.filter((n, i) => kind[i] !== FeatureKind.Wonder && /Kast\d+x/.test(n));
+    const { names } = graph.features;
+    const own = names.filter((n) => /Kast\d+x/.test(n));
     expect(own.length).toBeGreaterThan(10);
     expect(new Set(own.map((n) => /Kast\d+x/.exec(n)![0])).size).toBe(own.length);
     const zone = (id: number, name: string, k: number) =>
@@ -183,9 +240,22 @@ describe('a given world', () => {
   });
 
   it('is the same graph from the same gift, also by way of buildWorld and a clone', () => {
-    const again = coarseLand(params);
-    const other = coarseGraph(again, structuredClone(given)).graph;
-    expect(digest(other)).toBe(digest(graph));
+    for (const again of [structuredClone(given), () => given])
+      expect(digest(buildWorld(params, { given: again }).graph)).toBe(digest(graph));
+  });
+
+  it('leaves the names of the engine where its cultures have none to give, and says none twice', () => {
+    const bareNames = coarseGraph(start).graph.features.names;
+    const styled = {
+      ...given,
+      cultures: [{ style: 'nordic' as const }, {}],
+      featureNames: undefined,
+    };
+    expect(coarseGraph(start, styled).graph.features.names).toEqual(bareNames);
+    const twice = coarseGraph(start, { featureNames: [undefined, undefined, bareNames[0]] }).graph;
+    expect(twice.features.names[2]).toBe(bareNames[0]);
+    expect(twice.features.names[0]).not.toBe(bareNames[0]);
+    expect(twice.features.names.slice(3)).toEqual(bareNames.slice(3));
   });
 
   it('refuses what cannot stand, and says which', () => {

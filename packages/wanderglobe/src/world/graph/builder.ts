@@ -175,7 +175,7 @@ export function graphGround(input: WorldGraphInput): GraphGround {
 }
 
 /** The peoples' half of the graph, on its land: the engine's own, or as given. */
-export function graphOn(g: GraphGround, given: WorldGiven | undefined = g.input.given): GraphBuild {
+export function graphOn(g: GraphGround, given?: WorldGiven): GraphBuild {
   const { ctx, walker, nodes: nb, land } = g;
   if (given) checkGiven(ctx, given);
   const seed = g.input.seed ?? 0;
@@ -219,7 +219,8 @@ export function graphOn(g: GraphGround, given: WorldGiven | undefined = g.input.
   const graph: WorldGraph = {
     resolution: land.resolution,
     radius: land.radius,
-    nodes: land.nodes,
+    // Named below: the land keeps its own, without names.
+    nodes: land.nodes.map((n) => ({ ...n })),
     settlements,
     habitability: land.habitability,
     roads: roads.network,
@@ -230,7 +231,7 @@ export function graphOn(g: GraphGround, given: WorldGiven | undefined = g.input.
     crossings: land.crossings,
     routes,
     urban,
-    features: land.features,
+    features: { ...land.features, names: [...land.features.names] },
     lanes: land.lanes,
     straits: land.straits,
     nodeDistance: land.nodeDistance,
