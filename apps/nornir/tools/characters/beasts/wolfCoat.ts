@@ -3,7 +3,6 @@
  * its tail, teeth and eyes, and its paint: dark guard hairs in a saddle over the back, pale on the
  * muzzle's sides, the throat and the belly, all from the four dyes of a coat.
  */
-import { TriangleTree } from '../fitGeometry';
 import { mergeMeshes } from '../skinMesh';
 import type { MeshData } from '../skinMesh';
 import { noise } from '../troll/noise';
@@ -19,7 +18,7 @@ import { sow } from './coat';
 import { eyesOf, FACE, rooted, teethOf } from './features';
 import type { Tooth } from './features';
 import type { HeadPaint } from './hide';
-import { layCards, tuftAt } from './locks';
+import { groundFor, layCards, tuftAt } from './locks';
 import type { CardLevel, Drawn, Strip, TuftSpot } from './locks';
 import { LOCK_PATCH, px } from './make';
 import type { BeastHead } from './make';
@@ -148,11 +147,6 @@ export function wolfHead(s: Stand, body: BeastBody): BeastHead {
     eyes: (level) => eyesOf(s, m, [0.42, 0.04, 1], level),
   };
 }
-
-const groundFor = (mesh: MeshData): Drawn => ({
-  mesh,
-  tree: new TriangleTree(mesh.position, mesh.index),
-});
 
 const COAT: readonly CardLevel[] = [
   { rings: 4, keep: 1, wide: 1, long: 1 },

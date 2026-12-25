@@ -59,6 +59,7 @@
     "beast.masculine": "skins/beast.masculine.7c7462bb31.glbz",
     "bear.masculine": "skins/bear.masculine.2b5fe8365d.glbz",
     "wolf.masculine": "skins/wolf.masculine.f08c4344b5.glbz",
+    "boar.masculine": "skins/boar.masculine.70c3e7063e.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -640,6 +641,18 @@
         "accent": "#211a18"
       },
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/hide.ts" }
+    },
+    {
+      "id": "boar",
+      "mask": "textures/boar.mask.4b7d6d1c3a.webp",
+      "surface": "textures/boar.surface.0f8cd5c8a1.webp",
+      "colors": {
+        "primary": "#3f322a",
+        "secondary": "#a8957a",
+        "metal": "#4b4038",
+        "accent": "#5b4541"
+      },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/boarCoat.ts" }
     },
     {
       "id": "body.feminine",
@@ -1722,6 +1735,66 @@
       "triangles": [252, 80, 10],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/wolfCoat.ts" }
+    },
+    {
+      "id": "boar.body.masculine",
+      "frame": "masculine",
+      "file": "boar.masculine",
+      "kind": "extra",
+      "part": "boar.body",
+      "texture": "boar",
+      "build": false,
+      "triangles": [3900, 1700, 600],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/boar.ts" }
+    },
+    {
+      "id": "boar.head.masculine",
+      "frame": "masculine",
+      "file": "boar.masculine",
+      "kind": "extra",
+      "part": "boar.head",
+      "texture": "boar",
+      "build": false,
+      "triangles": [3659, 1199, 380],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/boar.ts" }
+    },
+    {
+      "id": "boar.coat.masculine",
+      "frame": "masculine",
+      "file": "boar.masculine",
+      "kind": "extra",
+      "part": "boar.coat",
+      "texture": "boar",
+      "build": false,
+      "triangles": [4954, 1758, 208],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/boarCoat.ts" }
+    },
+    {
+      "id": "boar.ruff.masculine",
+      "frame": "masculine",
+      "file": "boar.masculine",
+      "kind": "extra",
+      "part": "boar.ruff",
+      "texture": "boar",
+      "build": false,
+      "triangles": [2522, 816, 160],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/boarCoat.ts" }
+    },
+    {
+      "id": "boar.eyes.masculine",
+      "frame": "masculine",
+      "file": "boar.masculine",
+      "kind": "extra",
+      "part": "boar.eyes",
+      "texture": "boar",
+      "build": false,
+      "triangles": [252, 80, 10],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/boarCoat.ts" }
     },
     {
       "id": "body.feminine",

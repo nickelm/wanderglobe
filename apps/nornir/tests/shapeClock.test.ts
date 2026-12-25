@@ -27,7 +27,10 @@ describe('the clock of a shape', () => {
 
   it('has a gift for every shape there is, one each, and each its own', () => {
     expect(SHAPE_GIFTS).toEqual({ bear: { might: 1.5 }, wolf: { swift: 1 / 3 } });
-    for (const s of SHAPES) expect(Object.keys(SHAPE_GIFTS[s.id]), s.id).toHaveLength(1);
+    // The boar's body is there before its charge (WP-2.170), and until then nobody takes it.
+    expect(SHAPE_GIFTS.boar).toBeUndefined();
+    for (const s of SHAPES.filter((x) => x.id !== 'boar'))
+      expect(Object.keys(SHAPE_GIFTS[s.id]), s.id).toHaveLength(1);
   });
 
   it('lays on critical hits and the gift of the shape that is taken, nothing else, and takes them off', () => {

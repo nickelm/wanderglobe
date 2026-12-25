@@ -168,12 +168,12 @@ describe('the plan', () => {
     expect(p.mesh.face).toEqual({});
     expect(p.held.map((h) => h.slot)).toContain('mainHand');
     // Another coat is other colors on the same mesh.
-    const black = seen('black');
-    expect(black.mesh.key).toBe(p.mesh.key);
-    expect(black.dyes[0].channels.map((c) => c.color)).toEqual(
+    const other = seen(shape.furs[1].id);
+    expect(other.mesh.key).toBe(p.mesh.key);
+    expect(other.dyes[0].channels.map((c) => c.color)).toEqual(
       (['coat', 'pale', 'horn', 'bare'] as const).map((k) => shape.furs[1][k]),
     );
-    for (const c of black.dyes[0].channels) expect(c.metalness).toBe(0);
+    for (const c of other.dyes[0].channels) expect(c.metalness).toBe(0);
   });
 
   it('keeps every outfit within the pieces the color table has room for', () => {
