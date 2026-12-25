@@ -4,8 +4,9 @@
  */
 import type { ConceptId } from '../../naming/types';
 import { clamp01, ramp } from '../maths';
-import type { Aspect, Cause, Stance } from '../record/types';
-import { characterOf } from './culture';
+import type { Aspect, Cause, Faith, Stance } from '../record/types';
+import { counted } from '../chronicle/prose';
+import { apart, bentBy, characterOf } from './culture';
 import { earn, lives, makePerson } from './persons';
 import { ASPECT_WORDS } from './shards';
 import type { LiveFaith, Sim } from './state';
@@ -54,14 +55,71 @@ const COMMON = [
   'who can read shall read aloud',
   'no weapon is carried past the threshold',
   'the seventh day is for mending',
+  'whoever eats at your table is under your roof',
+  'a debt is paid before the winter',
+  'nobody prays for another in secret',
 ];
+/** What the faiths of the land teach, each with its first tenet and a word for its name. */
+const LAND: readonly (readonly [taught: string, tenet: string, word: ConceptId])[] = [
+  ['that the land itself is to be thanked', 'the land remembers whoever is kind to it', 'land'],
+  [
+    'that the dead, not the land, are to be thanked',
+    'the dead keep the land, and are to be fed',
+    'grave',
+  ],
+  ['that the land has no owner, and owns all who live on it', 'no field is sold for ever', 'field'],
+  ['that only the untilled wild is holy', 'one field in seven is left to the wild', 'forest'],
+  ['that the land is hurt and has to be healed', 'for each tree felled, two are planted', 'spring'],
+  ['that no roof should stand between people and the sky', 'pray in the open or not at all', 'sky'],
+  [
+    'that the rivers carry every prayer to the sea',
+    'nothing foul goes into running water',
+    'river',
+  ],
+];
+
+/** What a faith teaches: "that {shard/2} must be watched and kept in". */
+function taughtBy(f: Pick<Faith, 'shard' | 'stance' | 'tenets'>): string {
+  if (f.shard < 0) return (LAND.find((x) => x[1] === f.tenets[0]) ?? LAND[0])[0];
+  if (f.stance === 'worship') return `that {shard/${f.shard}} is the god, waiting`;
+  return f.stance === 'ward'
+    ? `that {shard/${f.shard}} must be watched and kept in`
+    : `that {shard/${f.shard}} must be left alone and never named`;
+}
+
+/** First tenets nobody alive teaches: a new faith says something new. */
+function freeTenets(sim: Sim, shard: number): Map<string, Stance> {
+  const held = new Set(sim.faiths.filter((f) => f.rec.died < 0).map((f) => f.rec.tenets[0]));
+  const all: [string, Stance][] =
+    shard < 0
+      ? LAND.map((x) => [x[1], 'ward'])
+      : (['worship', 'ward', 'shun'] as const).map((s) => [
+          TENETS[s][sim.shards[shard].rec.aspect],
+          s,
+        ]);
+  return new Map(all.filter(([t]) => !held.has(t)));
+}
 
 export function moveFaiths(sim: Sim): void {
   foundFaiths(sim);
   spreadFaiths(sim);
   convertRealms(sim);
   partFaiths(sim);
-  for (const f of sim.faiths) if (f.rec.died < 0 && f.regions === 0) f.rec.died = sim.year;
+  for (const f of sim.faiths) if (f.rec.died < 0 && f.regions === 0) forget(sim, f);
+}
+
+/** A faith ends with the event that took its last district. */
+function forget(sim: Sim, f: LiveFaith): void {
+  const e = sim.events[f.emptied];
+  const ref = `faith/${f.rec.id}` as const;
+  f.rec.died = e.year;
+  e.effects.push({ what: 'ended', ref, text: 'had no followers left' });
+  for (const live of sim.living)
+    if (live.rec.faith === f.rec.id) {
+      live.rec.faith = -1;
+      if (live.rec.bornEvent < e.id)
+        e.effects.push({ what: 'lost', ref: `realm/${live.id}`, text: 'was left without a faith' });
+    }
 }
 
 // ---- Founding ----
@@ -85,11 +143,19 @@ function foundFaiths(sim: Sim): void {
     );
     if (at < 0) continue;
     const t = sim.cultures[sim.culture[at]].rec.traits;
-    const stance = (['worship', 'ward', 'shun'] as const)[
-      draw(r, [0.6 + 0.6 * t.zeal, 0.8 + 0.4 * t.piety, 0.5 + 0.5 * t.insularity])
-    ];
+    const free = freeTenets(sim, shard.rec.id);
+    const lean = { worship: 0.6 + 0.6 * t.zeal, ward: 0.8 + 0.4 * t.piety, shun: 0.5 + 0.5 * t.insularity }; // prettier-ignore
+    const open = [...free];
+    const [tenet, stance] =
+      open[
+        draw(
+          r,
+          open.map((x) => lean[x[1]]),
+        )
+      ] ?? [];
+    if (!tenet || !stance) continue;
     const stirred = shard.pulse >= 0 ? shard.pulse : shard.fall;
-    found(sim, at, shard.rec.id, stance, -1, [
+    found(sim, at, shard.rec.id, stance, tenet, -1, [
       {
         event: stirred,
         how:
@@ -107,9 +173,15 @@ function foundFaiths(sim: Sim): void {
     const at = c.rec.homeland;
     if (sim.culture[at] !== c.rec.id || sim.faith[at] >= 0 || sim.people[at] < 200) continue;
     if (!r.chance(0.05)) continue;
-    found(sim, at, -1, 'ward', -1, [
+    const free = [...freeTenets(sim, -1).keys()];
+    if (free.length === 0) continue;
+    found(sim, at, -1, 'ward', r.pick(free), -1, [
       {
-        fact: `the {culture/${c.rec.id}} are pious, and no shard lay near enough to pray to or against`,
+        fact:
+          `the {culture/${c.rec.id}} are pious, and ` +
+          (sim.corruption[at] < 0.1
+            ? 'no shard lay near enough to pray to or against'
+            : `would not give their prayers to {shard/${sim.corrupter[at]}}`),
       },
     ]);
     living++;
@@ -121,6 +193,7 @@ function found(
   region: number,
   shard: number,
   stance: Stance,
+  tenet: string,
   parent: number,
   because: Cause[],
   regions: number[] = firstFlock(sim, region),
@@ -130,10 +203,10 @@ function found(
   const culture = sim.culture[region];
   const founder = makePerson(sim, { culture, age: 26 + r.int(30) }).rec;
   const aspect = shard >= 0 ? sim.shards[shard].rec.aspect : null;
-  const tenets = [
-    ...(aspect ? [TENETS[stance][aspect]] : ['the land remembers whoever is kind to it']),
-    r.pick(COMMON),
-  ];
+  // Its second tenet is not its parent's either, nor that of a faith that left the same parent.
+  const kin = sim.faiths.filter((f) => parent >= 0 && [f.rec.id, f.rec.parent].includes(parent));
+  const others = COMMON.filter((x) => !kin.some((f) => f.rec.tenets.includes(x)));
+  const tenets = [tenet, r.pick(others.length > 0 ? others : COMMON)];
   const live: LiveFaith = {
     rec: {
       id,
@@ -151,21 +224,16 @@ function found(
     regions: 0,
     people: 0,
     lastSchism: sim.year,
+    temper: { ...sim.cultures[culture].rec.traits },
+    emptied: -1,
   };
   sim.faiths.push(live);
-  const taught =
-    shard < 0
-      ? 'that the land itself is to be thanked'
-      : stance === 'worship'
-        ? `that {shard/${shard}} is the god, waiting`
-        : stance === 'ward'
-          ? `that {shard/${shard}} must be watched and kept in`
-          : `that {shard/${shard}} must be left alone and never named`;
+  const taught = taughtBy(live.rec);
   const e = sim.emit(
     parent >= 0 ? 'schism' : 'faith-founded',
     region,
     parent >= 0
-      ? `{person/${founder.id}} broke with the {faith/${parent}} in ${sim.place(region)} and taught ${taught}; ${regions.length} districts followed`
+      ? `In ${sim.place(region)}, {person/${founder.id}} broke with the {faith/${parent}}, which taught ${taughtBy(sim.faiths[parent].rec)}, and taught ${taught}; ${counted(regions.length, 'district')} followed`
       : `In ${sim.place(region)}, {person/${founder.id}} began to teach ${taught}`,
     {
       who: [
@@ -196,8 +264,8 @@ function found(
   const words: [ConceptId, number][] = aspect
     ? ASPECT_WORDS[aspect].concepts.map((c, k) => [c, 3 - 0.5 * k])
     : [
-        ['land', 2],
-        ['field', 1],
+        [LAND.find((x) => x[1] === tenet)![2], 2],
+        ['land', 1],
         ['dawn', 1],
       ];
   live.rec.name = sim.names.coin({
@@ -275,15 +343,21 @@ function spreadFaiths(sim: Sim): void {
   }
   for (const [f, regions] of turned) {
     const at = regions.reduce((a, b) => (sim.people[b] > sim.people[a] ? b : a));
-    const more = regions.length > 1 ? ` and ${regions.length - 1} more districts` : '';
+    const more = regions.length > 1 ? ` and ${counted(regions.length - 1, 'district')} more` : '';
     const last = lastSpread(sim).get(f) ?? sim.faiths[f].rec.bornEvent;
+    const realm = sim.owner[at];
     const e = sim.emit(
       'conversion',
       at,
       `The people of ${sim.place(at)}${more} took up the {faith/${f}}`,
       {
         who: [['faith', `faith/${f}`]],
-        because: [{ event: last, how: 'its preachers had come so far' }],
+        because: [
+          { event: last, how: 'its preachers had come so far' },
+          ...(realm >= 0 && sim.realms[realm].rec.faith === f
+            ? [{ fact: `{realm/${realm}}, which ruled there, held to it` }]
+            : []),
+        ],
         effects: [{ what: 'gained', ref: `faith/${f}`, amount: regions.length, text: 'districts' }],
         weight: 0.04 + Math.min(0.2, regions.length / 150),
       },
@@ -363,10 +437,12 @@ function partFaiths(sim: Sim): void {
     for (const live of sim.living) {
       if (live.rec.faith !== f.rec.id || live.id === site || live.regions.length < 6) continue;
       const opinion = site >= 0 ? (sim.known(site, live.id)?.opinion ?? 0) : 0;
+      // A people whose ways are no longer the founder's reads the same words otherwise (D-206).
       const v =
         opinion -
         live.regions.length / 200 -
-        (live.rec.culture === sim.persons[f.rec.founder].rec.culture ? 0 : 0.2);
+        (live.rec.culture === sim.persons[f.rec.founder].rec.culture ? 0 : 0.2) -
+        0.4 * apart(sim.cultures[live.rec.culture].rec.traits, f.temper);
       if (v < least) [rebel, least] = [live.id, v];
     }
     if (rebel < 0) continue;
@@ -382,8 +458,9 @@ function partFaiths(sim: Sim): void {
         regions.push(...other.regions.filter((i) => sim.faith[i] === f.rec.id && r.chance(0.6)));
     if (regions.length < 6) continue;
     const at = regions.reduce((a, b) => (sim.people[b] > sim.people[a] ? b : a));
-    const stances: Stance[] = ['worship', 'ward', 'shun'];
-    const stance = f.rec.shard < 0 ? 'ward' : r.pick(stances.filter((s) => s !== f.rec.stance));
+    const free = [...freeTenets(sim, f.rec.shard)];
+    if (free.length === 0) continue;
+    const [tenet, stance] = r.pick(free);
     const war = site >= 0 ? sim.known(site, rebel) : undefined;
     const grudge = war?.claims.filter((c) => c.kind === 'land').pop();
     const pulse = f.rec.shard >= 0 ? sim.shards[f.rec.shard].pulse : -1;
@@ -394,6 +471,9 @@ function partFaiths(sim: Sim): void {
         how: 'the shard had stirred, and the old prayers had not held it',
       });
     if (grudge) because.push({ event: grudge.event, how: grudge.how });
+    const bent = bentBy(sim, live.rec.culture, 0.2);
+    if (bent && apart(sim.cultures[live.rec.culture].rec.traits, f.temper) > 0.15)
+      because.push(bent.cause);
     if (because.length === 0)
       because.push(
         {
@@ -404,7 +484,7 @@ function partFaiths(sim: Sim): void {
           fact: `{realm/${rebel}} would not take its priests from ${site >= 0 ? `{realm/${site}}` : 'so far away'}`,
         },
       );
-    const born = found(sim, at, f.rec.shard, stance, f.rec.id, because, regions);
+    const born = found(sim, at, f.rec.shard, stance, tenet, f.rec.id, because, regions);
     f.lastSchism = sim.year;
     living++;
     live.rec.faith = born.rec.id;
@@ -412,39 +492,57 @@ function partFaiths(sim: Sim): void {
   }
 }
 
-/** Small circles that pray to what others fear, when a shard stirs. Adventurers break some. */
+/**
+ * Small circles that pray to what others fear, when a shard stirs or has long bent a people to it
+ * (D-206). Adventurers break some.
+ */
 export function raiseCults(sim: Sim): void {
   const r = sim.rng('cults');
+  for (const c of sim.cultures) {
+    if (c.rec.died >= 0) continue;
+    const bent = bentBy(sim, c.rec.id, 0.35);
+    if (bent && r.chance(0.04)) gather(sim, bent.shard, bent.cause, c.rec.id);
+  }
   for (const shard of sim.shards) {
     if (shard.pulse < 0 || !r.chance(0.2)) continue;
-    const at = draw(
-      r,
-      Array.from(sim.people, (p, i) =>
-        p > 150 && sim.corrupter[i] === shard.rec.id && sim.corruption[i] > 0.25 ? 1 : 0,
-      ),
-    );
-    const seat = at < 0 ? -1 : sim.seatOf(at);
-    if (seat < 0 || sim.cults.some((c) => c.region === at)) continue;
-    const e = sim.emit(
-      'cult',
-      at,
-      `In {settlement/${seat}}, some began to meet by night and pray to {shard/${shard.rec.id}}`,
-      {
-        who: [
-          ['place', `settlement/${seat}`],
-          ['shard', `shard/${shard.rec.id}`],
-        ],
-        because: [{ event: shard.pulse, how: 'the shard had stirred, and fear goes both ways' }],
-        weight: 0.1,
-        settlement: seat,
-      },
-    );
-    sim.cults.push({
-      region: at,
-      settlement: seat,
-      shard: shard.rec.id,
-      event: e.id,
-      year: sim.year,
+    gather(sim, shard.rec.id, {
+      event: shard.pulse,
+      how: 'the shard had stirred, and fear goes both ways',
     });
   }
+}
+
+/** A circle meets where a shard is felt, among one people if `culture` says so. */
+function gather(sim: Sim, shard: number, why: Cause, culture = -1): void {
+  const at = draw(
+    sim.rng('cults'),
+    Array.from(sim.people, (p, i) =>
+      p > 150 &&
+      sim.corrupter[i] === shard &&
+      sim.corruption[i] > 0.25 &&
+      (culture < 0 || sim.culture[i] === culture)
+        ? 1
+        : 0,
+    ),
+  );
+  const seat = at < 0 ? -1 : sim.seatOf(at);
+  if (seat < 0 || sim.cults.some((c) => c.region === at)) return;
+  const e = sim.emit(
+    'cult',
+    at,
+    `In {settlement/${seat}}, some began to meet by night and pray to {shard/${shard}}`,
+    {
+      who: [
+        ['place', `settlement/${seat}`],
+        ['shard', `shard/${shard}`],
+      ],
+      because: [why],
+      effects: [
+        { what: 'changed', ref: `settlement/${seat}`, text: 'had a circle that met by night' },
+      ],
+      weight: 0.1,
+      settlement: seat,
+    },
+  );
+  sim.cults.push({ region: at, settlement: seat, shard, event: e.id, year: sim.year });
 }

@@ -200,7 +200,9 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
   for (const shard of sim.shards) {
     if (sim.owner[shard.rec.region] !== b.id) continue;
     const learned = ca.school?.shard === shard.rec.id;
-    const holds = a.rec.faith >= 0 && sim.faiths[a.rec.faith].rec.shard === shard.rec.id;
+    const own = a.rec.faith >= 0 ? sim.faiths[a.rec.faith].rec : null;
+    // A faith that will not have the shard named sends nobody to fetch it.
+    const holds = own !== null && own.shard === shard.rec.id && own.stance !== 'shun';
     if (!learned && !holds) continue;
     wishes.push({
       kind: 'shard',
