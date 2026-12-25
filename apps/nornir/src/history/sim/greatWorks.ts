@@ -295,10 +295,16 @@ function canal(sim: Sim, live: LiveRealm, n: Neck): Plan | null {
     const treaty = [far, near].find((c) => c.treaty >= 0);
     if (treaty) {
       const t = sim.treaties[treaty.treaty];
-      cause.push({
-        event: t.startEvent,
-        how: `{realm/${live.id}} and {realm/${sim.owner[treaty.region]}} ${t.kind === 'trade' ? `traded ${t.goods!.join(' for ')}` : 'were sworn friends'}, and their ports lay on two waters`,
-      });
+      const bond = `{realm/${live.id}} and {realm/${sim.owner[treaty.region]}} ${t.kind === 'trade' ? `traded ${t.goods!.join(' for ')}` : 'were sworn friends'}`;
+      // What was agreed before anyone's grandparents were born is no news: a new ruler is.
+      cause.push(
+        recent(sim, t.startEvent, 120)
+          ? { event: t.startEvent, how: `${bond}, and their ports lay on two waters` }
+          : {
+              event: live.since,
+              how: `{person/${live.ruler}} had come to rule in a time when ${bond} as they always had, over two waters`,
+            },
+      );
     } else {
       const last = Math.max(...[near, far].map((c) => sim.lastOwnerEvent[c.region]));
       if (recent(sim, last, 80)) {
