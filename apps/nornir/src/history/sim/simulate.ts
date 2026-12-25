@@ -17,6 +17,7 @@ import { driftCultures, foundSchools, learnCrafts } from './culture';
 import { doDeeds } from './deeds';
 import { formFactions } from './factions';
 import { stockNames } from './gazetteer';
+import { considerWorks, labor, wear } from './greatWorks';
 import { moveFaiths, raiseCults } from './faiths';
 import { Land } from './land';
 import {
@@ -108,6 +109,7 @@ export function simulateHistory(
     stirShards(sim);
     passYears(sim);
     campaign(sim);
+    labor(sim);
     if (year % TICK === 0) {
       spreadCorruption(sim);
       harvests(sim);
@@ -123,6 +125,8 @@ export function simulateHistory(
       raiseCrowns(sim);
       dealWithNeighbors(sim);
       if (year < end) beginWars(sim);
+      wear(sim);
+      considerWorks(sim);
       buildWorks(sim);
       useCaves(sim);
       noteKeepers(sim);
@@ -179,6 +183,7 @@ export function simulateHistory(
     deeds: sim.deeds,
     features: sim.features,
     caves: [...sim.caves.values()].sort((a, b) => a.cave - b.cave),
+    works: sim.works.map((x) => x.rec),
     ages,
     regions: {
       owner: sim.ownerLog.done(),
@@ -193,6 +198,8 @@ export function simulateHistory(
       ),
       corruption: Uint8Array.from(corruption),
       capacity: Float32Array.from(land.naturalCapacity),
+      capacityNow: Float32Array.from(sim.ground.capacity),
+      changes: [...sim.ground.changes],
     },
   };
 }

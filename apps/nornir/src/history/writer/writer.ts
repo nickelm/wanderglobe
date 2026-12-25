@@ -133,6 +133,9 @@ export function writeTrace(
       return { ...base, dir: plain(site.dir), moved: site.moved, radius: edit.radius, ...marks };
     }
     case 'addMound': {
+      // Great works stay in the simulation until the engine has accepted them (D-1142).
+      if (record.works.some((w) => w.trace === trace.id))
+        return 'the writer has no hand for a great mound yet';
       const at = new Vec3d(...trace.dir);
       const site = findSite(ground, at, edit.radius * 1.4, 'height', sine);
       if (!site) return `no dry, even ground of ${3 * edit.radius} m within reach`;

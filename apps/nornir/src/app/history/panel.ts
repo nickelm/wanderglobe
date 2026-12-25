@@ -4,7 +4,13 @@
  * causes and for what came of it.
  */
 import type { Why } from '../../history/chronicle/chronicle';
-import { nameIdOf, segments, settlementsByRegion, splitRef } from '../../history/chronicle/prose';
+import {
+  causeText,
+  nameIdOf,
+  segments,
+  settlementsByRegion,
+  splitRef,
+} from '../../history/chronicle/prose';
 import {
   lastAt,
   rulerAt,
@@ -21,13 +27,14 @@ import type {
   HistoryEvent,
   Settlement,
   Traits,
+  WorkKind,
 } from '../../history/record/types';
 import { CAVE_KINDS } from '../../history/snapshot/format';
 import type { PlaceKind } from '../../history/snapshot/format';
 import { BIOMES, PROVINCES, ROCKS } from '../../history/snapshot/tables';
 import { about, cap, count, h, plural, svg } from './dom';
 import type { Child } from './dom';
-import { deedLevels, effectWords, eventWord, traceAge } from './model';
+import { deedLevels, effectWords, eventWord, FATE_WORDS, traceAge, WORK_WORDS } from './model';
 import type { Model } from './model';
 import { css, factionFill } from './palette';
 import type { Rgb } from './palette';
@@ -854,6 +861,8 @@ export class Panel {
         return this.feature(id, events);
       case 'cave':
         return this.cave(id, events);
+      case 'work':
+        return this.work(id, events);
       default:
         return [h('p', {}, 'Nothing is written of this.')];
     }
@@ -1588,13 +1597,22 @@ export class Panel {
     const { record } = this.model;
     const t = record.traces[id];
     const { call, ...edit } = t.edit;
+    const work = record.works.find((w) => w.trace === id);
     const size = Object.entries(edit)
       .map(([k, v]) =>
         Array.isArray(v)
-          ? `${k} ${plural(v.length, 'stretch', 'stretches')}`
+          ? typeof v[0] === 'number'
+            ? `${k} ${plural(v.length / 3, 'point')}`
+            : `${k} ${plural(v.length, 'stretch', 'stretches')}`
           : typeof v === 'number'
-            ? `${k} ${count(v)}${k === 'walls' ? '' : ' m'}`
-            : `${v as string}`,
+            ? k === 'built'
+              ? `built ${Math.round(100 * v)}%`
+              : `${k} ${count(v)}${NO_METERS.has(k) ? '' : ' m'}`
+            : typeof v === 'boolean'
+              ? v
+                ? k
+                : `no ${k}`
+              : `${v as string}`,
       )
       .join(', ');
     return [
@@ -1639,6 +1657,7 @@ export class Panel {
         ['Region', this.link(`region/${t.region}`)],
         ['Made by', t.origin >= 0 && this.brief(t.origin)],
         ['Left by', t.cause >= 0 && t.cause !== t.origin && this.brief(t.cause)],
+        ['The work', work && this.link(`work/${work.id}`, t.made)],
         ['Asks the ground for', [h('code', {}, call), ` ${size}`]],
       ]),
       this.events(events),
@@ -1954,6 +1973,91 @@ export class Panel {
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
   }
 
+  /** A great work: who began it and why, what it cost, how far it came, and what came of it. */
+  private work(id: number, events: HistoryEvent[]): HTMLElement[] {
+    const { record, end } = this.model;
+    const w = record.works[id];
+    const began = record.events[w.begunEvent];
+    const own = new Set([w.begunEvent, w.finishedEvent, w.endedEvent]);
+    const after = events.filter((e) => !own.has(e.id));
+    const later = record.works.find((x) => x.after === id);
+    const tall: Readonly<Record<WorkKind, string>> = {
+      canal: 'deep',
+      dam: 'high',
+      wall: 'high',
+      mound: 'high',
+      causeway: 'high',
+      terraces: 'high, step by step',
+      drain: 'deep',
+    };
+    const long =
+      w.line.length > 0
+        ? `${(w.length / 1000).toFixed(1)} km long, `
+        : w.kind === 'dam'
+          ? ''
+          : `${count(2 * w.length)} m across, `;
+    const last = w.ended >= 0 ? w.ended : end;
+    return [
+      this.header(
+        `work/${id}`,
+        cap(WORK_WORDS[w.kind]),
+        `begun ${w.begun}${w.finished >= 0 ? `, done ${w.finished}` : ''}${w.ended >= 0 ? `, ${w.fate === 'failed' ? 'lost' : 'given up'} ${w.ended}` : ''}`,
+      ),
+      this.facts([
+        [
+          'Begun by',
+          [
+            this.link(`person/${w.builders[0].person}`, w.begun),
+            ', ',
+            this.link(`realm/${w.realm}`, w.begun),
+          ],
+        ],
+        [
+          'Gone on with by',
+          w.builders.length > 1 &&
+            this.list(
+              w.builders
+                .slice(1)
+                .map((b) => [
+                  h('span', { class: 'years' }, b.from),
+                  this.link(`person/${b.person}`, b.from),
+                ]),
+              'builders',
+            ),
+        ],
+        ['For', w.person >= 0 && this.link(`person/${w.person}`, w.begun)],
+        ['Size', `${long}${w.height} m ${tall[w.kind]}`],
+        [
+          'Price',
+          `${count(w.done)} years of labor by up to ${plural(w.hands, 'person', 'people')} at a time, ${w.dead === 0 ? 'and no deaths' : `and ${plural(w.dead, 'death')}`}`,
+        ],
+        [
+          'Progress',
+          w.finished >= 0
+            ? `done in ${plural(w.finished - w.begun, 'year')}`
+            : `${Math.floor((100 * w.done) / w.need)}% after ${plural(last - w.begun, 'year')}`,
+        ],
+        ['Today', FATE_WORDS[w.fate]],
+        ['Took up', w.after >= 0 && this.link(`work/${w.after}`, w.begun)],
+        ['Taken up by', later && this.link(`work/${later.id}`, later.begun)],
+        ['Region', this.link(`region/${w.region}`, w.begun)],
+        ['On the ground', w.trace >= 0 && this.link(`trace/${w.trace}`)],
+      ]),
+      this.section(
+        'Why',
+        this.list(
+          began.because.map((c) => this.sentence(causeText(record, c), w.begun)),
+          'why',
+        ),
+      ),
+      this.events(
+        events.filter((e) => own.has(e.id)),
+        'Its story',
+      ),
+      after.length > 0 ? this.events(after, 'What came of it') : null,
+    ].filter((x): x is HTMLElement => x instanceof HTMLElement);
+  }
+
   private feature(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { model } = this;
     const f = model.snapshot.features.find((x) => x.id === id);
@@ -1989,6 +2093,9 @@ export class Panel {
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
   }
 }
+
+/** Numbers of an edit that are no lengths. */
+const NO_METERS: ReadonlySet<string> = new Set(['walls', 'neck', 'dam', 'steps']);
 
 const USE_WORDS: Readonly<Record<CaveUse, string>> = {
   home: 'a home',

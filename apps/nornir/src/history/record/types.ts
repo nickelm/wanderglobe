@@ -15,7 +15,7 @@ import type { Language, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 2;
+export const RECORD_VERSION = 3;
 
 export type EntityKind =
   | 'region'
@@ -34,7 +34,8 @@ export type EntityKind =
   | 'tribe'
   | 'deed'
   | 'feature'
-  | 'cave';
+  | 'cave'
+  | 'work';
 export type EntityRef = `${EntityKind}/${number}`;
 
 export type EventKind =
@@ -95,6 +96,12 @@ export type EventKind =
   | 'craft'
   | 'monument'
   | 'road-built'
+  // great works
+  | 'fleet-lost'
+  | 'work-begun'
+  | 'work-finished'
+  | 'work-given-up'
+  | 'work-fails'
   // unnamed adventurers
   | 'deed'
   | 'faction-formed'
@@ -391,7 +398,14 @@ export type TraceKind =
   | 'hall'
   | 'dwelling'
   | 'cave'
-  | 'cistern';
+  | 'cistern'
+  // great works
+  | 'canal'
+  | 'dam'
+  | 'wall'
+  | 'causeway'
+  | 'terraces'
+  | 'drain';
 export type TraceState = 'standing' | 'weathered' | 'broken' | 'overgrown' | 'buried';
 
 /**
@@ -417,8 +431,70 @@ export type ProposedEdit =
       state: TraceState;
     }
   | { call: 'addMonument'; form: string; height: number; radius: number; state: TraceState }
-  /** `kerb`: a ring of stones round its foot, for a mound with a chamber in it. */
-  | { call: 'addMound'; height: number; radius: number; state: TraceState; kerb: boolean }
+  /**
+   * `kerb`: a ring of stones round its foot, for a mound with a chamber in it. `steps`: the terraces
+   * a great mound rises in, 0 or left out for a round one.
+   */
+  | {
+      call: 'addMound';
+      height: number;
+      radius: number;
+      state: TraceState;
+      kerb: boolean;
+      steps?: number;
+    }
+  // The great works (D-1142): each bounded, `built` the share of it that was ever made, 0..1.
+  /** A cut through a neck of land for ships; `neck` is the snapshot's. Lengths in meters. */
+  | {
+      call: 'addCanal';
+      neck: number;
+      /** From shore to shore, xyz interleaved unit directions; dug from the first toward the second. */
+      line: number[];
+      length: number;
+      width: number;
+      depth: number;
+      built: number;
+      state: TraceState;
+    }
+  /** A dam at a site of the snapshot, at most as high as its slopes bear; a burst one holds nothing. */
+  | {
+      call: 'addDam';
+      dam: number;
+      height: number;
+      built: number;
+      holds: boolean;
+      state: TraceState;
+    }
+  /** A wall and the ditch before it, along `line`; `out` points to the side it was built against. */
+  | {
+      call: 'addWall';
+      line: number[];
+      out: [number, number, number];
+      length: number;
+      height: number;
+      ditch: number;
+      built: number;
+      state: TraceState;
+    }
+  | {
+      call: 'addCauseway';
+      line: number[];
+      length: number;
+      width: number;
+      built: number;
+      state: TraceState;
+    }
+  /** Steps in a slope within `radius` of the place, each so high. */
+  | { call: 'addTerraces'; radius: number; step: number; built: number; state: TraceState }
+  /** Ditches through wet ground within `radius` of the place, so far apart. */
+  | {
+      call: 'addDrains';
+      radius: number;
+      spacing: number;
+      depth: number;
+      built: number;
+      state: TraceState;
+    }
   | { call: 'addScar'; aspect: Aspect; radius: number; depth: number }
   | { call: 'addMine'; depth: number; radius: number }
   | {
@@ -456,6 +532,119 @@ export interface Trace {
   edit: ProposedEdit;
   text: string;
 }
+
+export const WORK_KINDS = [
+  'canal',
+  'dam',
+  'wall',
+  'mound',
+  'causeway',
+  'terraces',
+  'drain',
+] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+/**
+ * Why a work was begun: ships of two shores with a long way round, or none, between them; a fleet
+ * lost on that way; hunger that came back; an enemy who did; a dead ruler to be buried, or one who
+ * would not leave that to others; a holy place, a court or a neighbor across the water; a full land
+ * beside a marsh.
+ */
+export type WorkMotive =
+  | 'way round'
+  | 'lost fleet'
+  | 'hunger'
+  | 'raids'
+  | 'burial'
+  | 'own tomb'
+  | 'holy place'
+  | 'court'
+  | 'crossing'
+  | 'crowding';
+/** 'building' at the present year; 'given up' before it was done; 'standing'; 'failed' after it stood. */
+export type WorkFate = 'building' | 'given up' | 'standing' | 'failed';
+
+/**
+ * A great work: what a ruler had many people do for many years (D-1140, D-1142). It is a candidate
+ * until the engine has looked at the ground: `neck` and `dam` say which site of the snapshot it
+ * needs, so that a world that refuses the site can say so.
+ */
+export interface GreatWork {
+  id: number;
+  kind: WorkKind;
+  name: NameId;
+  motive: WorkMotive;
+  /** Who began it, and those who went on with it, each from a year. */
+  realm: number;
+  culture: number;
+  builders: { person: number; from: number }[];
+  /** Whom a mound is for, −1 for any other work. */
+  person: number;
+  /** The snapshot's neck or dam site, −1 for none. */
+  neck: number;
+  dam: number;
+  /** The region it is told from, all it stands in, and those it changes. */
+  region: number;
+  regions: number[];
+  reach: number[];
+  /** Its middle, and its course where it has one, xyz interleaved unit directions; empty otherwise. */
+  dir: [number, number, number];
+  line: number[];
+  /**
+   * Meters: the length of a canal, wall or causeway, the radius of what is round; the height of a dam,
+   * wall or mound over the ground, or the depth of a canal or drain under it.
+   */
+  length: number;
+  height: number;
+  /** Years of one person's work it needed as begun, and was given. */
+  need: number;
+  done: number;
+  /** Most people at work on it in a year, and those who died at it. */
+  hands: number;
+  dead: number;
+  fate: WorkFate;
+  begun: number;
+  finished: number;
+  /** When it was given up or failed. */
+  ended: number;
+  /** The events of the three, −1 for none. */
+  begunEvent: number;
+  finishedEvent: number;
+  endedEvent: number;
+  /** An older work on the same ground that this one went on with, −1 for none. */
+  after: number;
+  /** What it left on the ground, −1 where a later work took its place. */
+  trace: number;
+}
+
+/**
+ * A change a work made to what the land allows, or took back: the only way capacity, ways and ports
+ * ever change. Replayed from the first, they give the land of any year.
+ */
+export type LandChange = { year: number; event: number; work: number } & (
+  | {
+      what: 'capacity';
+      region: number;
+      /** People more (or fewer, below 0) the region carries for this work from now on; 0 takes it back. */
+      people: number;
+    }
+  | {
+      what: 'way';
+      open: boolean;
+      a: number;
+      b: number;
+      /** Kilometers of easy walking it is worth. */
+      cost: number;
+      bySea: boolean;
+    }
+  | {
+      what: 'port';
+      open: boolean;
+      region: number;
+      harbor: number;
+      /** The snapshot's place where ships land now, −1 for none. */
+      place: number;
+    }
+);
 
 /** A deed by adventurers nobody named, for heroes to claim (P-027, Section 2). */
 export interface Deed {
@@ -553,8 +742,11 @@ export interface RegionHistory {
   minorityShare: Uint8Array;
   /** Corruption by the nearest shard, 0..255. */
   corruption: Uint8Array;
-  /** People the land can carry in its best state without works, per region. */
+  /** People the land can carry in its best state without works, per region, and today with them. */
   capacity: Float32Array;
+  capacityNow: Float32Array;
+  /** Every change works made to capacity, ways and ports, in order. */
+  changes: LandChange[];
 }
 
 export interface FeatureNames {
@@ -597,6 +789,7 @@ export interface HistoryRecord {
   deeds: Deed[];
   features: FeatureNames[];
   caves: CaveHistory[];
+  works: GreatWork[];
   ages: Age[];
   regions: RegionHistory;
 }

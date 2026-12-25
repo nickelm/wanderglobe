@@ -7,6 +7,7 @@
 import { Chronicle } from '../chronicle/chronicle';
 import { splitRef } from '../chronicle/prose';
 import { burialForm } from '../sim/burials';
+import { DAM_MOST } from '../sim/workSites';
 import { UNDER_KINDS } from '../snapshot/format';
 import type { Name } from '../../naming/types';
 import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
@@ -298,6 +299,8 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkCrowns(record, say);
 
   checkReasons(record, say);
+  checkWorks(record, say);
+  checkChanges(record, say);
   return wrong;
 }
 
@@ -400,6 +403,11 @@ const CHANGES = new Set<HistoryEvent['kind']>([
   'cave-left',
   'monument',
   'road-built',
+  'fleet-lost',
+  'work-begun',
+  'work-finished',
+  'work-given-up',
+  'work-fails',
   'tribe-named',
 ]);
 
@@ -742,3 +750,138 @@ function checkReasons(record: HistoryRecord, say: (text: string) => void): void 
 }
 
 const how = (c: HistoryEvent['because'][number]): string => ('fact' in c ? c.fact : c.how);
+
+/** Great works: a ruler with a reason and a site, the labor paid, and an end the events agree on. */
+function checkWorks(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, realms, persons, traces } = record;
+  const owner = new RegionMap(record.regions.owner, record.regions.capacity.length);
+  const held = new Int16Array(record.regions.capacity.length);
+  const told = new Set<number>();
+  const pairs = [
+    ['begun', 'begunEvent', 'work-begun'],
+    ['finished', 'finishedEvent', 'work-finished'],
+  ] as const;
+  record.works.forEach((w, i) => {
+    const at = `work ${i} (${w.kind}, ${w.fate})`;
+    if (w.id !== i) say(`${at} has id ${w.id}`);
+    if (!record.names[w.name]) say(`${at} has no name`);
+    for (const [year, event, kind] of pairs) {
+      if (w[year] < 0 !== w[event] < 0) say(`${at} is ${year} without an event`);
+      if (w[year] < 0) continue;
+      const e = events[w[event]];
+      told.add(e.id);
+      if (e.kind !== kind || e.year !== w[year]) say(`${at} is ${year} by event ${e.id}`);
+    }
+    const gone = w.fate === 'given up' || w.fate === 'failed';
+    if (gone !== w.ended >= 0 || gone !== w.endedEvent >= 0) say(`${at} has a wrong end`);
+    if (gone) {
+      const e = events[w.endedEvent];
+      told.add(e.id);
+      if (e.kind !== (w.fate === 'failed' ? 'work-fails' : 'work-given-up') || e.year !== w.ended)
+        say(`${at} ends by event ${e.id}`);
+      const from = w.fate === 'failed' ? w.finishedEvent : w.begunEvent;
+      if (!e.because.some((c) => 'event' in c && c.event === from))
+        say(`${at} ends without its beginning`);
+      if (e.because.length < 2) say(`${at} ends and nobody says why`);
+    }
+    if (w.finished >= 0 !== (w.fate === 'standing' || w.fate === 'failed'))
+      say(`${at} has a wrong fate`);
+    // Its price: a work that is done has had all its labor, and one given up has not.
+    if (!(w.need > 0) || w.done > w.need || w.finished >= 0 !== w.done >= w.need)
+      say(`${at} has ${w.done} of ${w.need} years of labor`);
+    if (w.done > 0 && !(w.hands > 0)) say(`${at} was made by nobody`);
+    const begin = events[w.begunEvent];
+    if (!begin.because.some((c) => 'event' in c)) say(`${at} is begun for no reason in the record`);
+    const [first] = w.builders;
+    const rules = realms[w.realm].rulers.some((r) => r.person === first?.person && r.from <= w.begun && (r.to < 0 || r.to >= w.begun)); // prettier-ignore
+    if (!rules) say(`${at} is begun by someone who does not rule ${w.realm}`);
+    if (w.builders.some((b) => !realms[w.realm].rulers.some((r) => r.person === b.person)))
+      say(`${at} is gone on with by someone who never ruled`);
+    owner.at(w.begun, held);
+    // The year may have changed hands again after it was begun.
+    const own = (r: number): boolean => held[r] === w.realm || owner.at(w.begun - 1)[r] === w.realm;
+    for (const r of w.regions) if (!own(r)) say(`${at} is begun on the land of another`);
+    if (!w.regions.includes(w.region)) say(`${at} is not where it is`);
+    if (w.kind === 'canal' && (w.neck < 0 || w.reach.length < 2)) say(`${at} goes through no neck`);
+    if (w.kind === 'dam' && (w.dam < 0 || !(w.height > 0 && w.height <= DAM_MOST)))
+      say(`${at} is ${w.height} m high at site ${w.dam}`);
+    if (['canal', 'wall', 'causeway'].includes(w.kind) && (w.line.length < 6 || w.line.length % 3))
+      say(`${at} has no line`);
+    if (
+      w.kind === 'mound' &&
+      (w.person < 0 ||
+        (w.motive === 'burial') !==
+          (persons[w.person].died >= 0 && persons[w.person].died <= w.begun))
+    )
+      // prettier-ignore
+      say(`${at} is for person ${w.person}`);
+    if (
+      w.after >= 0 &&
+      !(record.works[w.after].ended >= 0 && record.works[w.after].ended <= w.begun)
+    )
+      say(`${at} takes up a work that had not ended`);
+    const later = record.works.some((x) => x.after === i);
+    if (w.trace < 0 !== later)
+      say(`${at} ${later ? 'has a trace beside a later one' : 'left no trace'}`);
+    if (w.trace >= 0) {
+      const t = traces[w.trace];
+      if (t.name !== w.name || t.origin !== w.begunEvent || t.region !== w.region)
+        say(`${at} has the trace of another`);
+      if (gone && t.left !== w.ended) say(`${at} was not left when it ended`);
+    }
+  });
+  for (const e of events)
+    if (e.kind.startsWith('work-') && !told.has(e.id))
+      say(`event ${e.id} (${e.kind}) is of no work`);
+}
+
+/** What works changed of the land: every change by a work's own event, and all of them give today's land. */
+function checkChanges(record: HistoryRecord, say: (text: string) => void): void {
+  const { changes, capacity, capacityNow } = record.regions;
+  /** By work: people by region, open ways and open ports. */
+  const feeds = new Map<string, number>();
+  const ways = new Map<string, number>();
+  const ports = new Map<string, number>();
+  let last = -1;
+  changes.forEach((c, k) => {
+    const at = `change ${k} (${c.what}, ${c.year})`;
+    const w = record.works[c.work];
+    if (!w) return say(`${at} is by no work`);
+    if (c.event < last) say(`${at} is out of order`);
+    last = c.event;
+    if (c.event !== w.finishedEvent && c.event !== w.endedEvent)
+      say(`${at} is not by an event of work ${c.work}`); // prettier-ignore
+    else if (record.events[c.event].year !== c.year) say(`${at} is of another year than its event`);
+    const opens = c.event === w.finishedEvent;
+    if (c.what === 'capacity') {
+      if (opens !== (c.people !== 0)) say(`${at} feeds ${c.people}`);
+      if (!opens && !feeds.get(`${c.region}/${c.work}`)) say(`${at} takes back what it never fed`);
+      feeds.set(`${c.region}/${c.work}`, c.people);
+      return;
+    }
+    if (c.open !== opens) say(`${at} is ${c.open ? 'opened' : 'closed'} by the wrong event`);
+    const [map, key] =
+      c.what === 'way'
+        ? [ways, `${c.work}/${Math.min(c.a, c.b)}/${Math.max(c.a, c.b)}/${c.cost}`]
+        : [ports, `${c.work}/${c.region}/${c.place}`];
+    const n = (map.get(key) ?? 0) + (c.open ? 1 : -1);
+    if (n < 0 || n > 1) say(`${at} is ${c.open ? 'opened twice' : 'closed and was not open'}`);
+    map.set(key, n);
+  });
+  const sum = Float64Array.from(capacity);
+  for (const [key, people] of feeds) sum[Number(key.split('/')[0])] += people;
+  for (let r = 0; r < sum.length; r++)
+    if (Math.abs(Math.max(0, sum[r]) - capacityNow[r]) > 1e-3 * (1 + capacityNow[r]))
+      say(`region ${r} carries ${capacityNow[r]} today, and the changes give ${sum[r]}`);
+  const open = (map: Map<string, number>, work: number): boolean =>
+    [...map].some(([key, n]) => n > 0 && key.startsWith(`${work}/`));
+  for (const w of record.works) {
+    const stands = w.fate === 'standing';
+    if ((w.kind === 'canal' || w.kind === 'causeway') && open(ways, w.id) !== stands)
+      say(`work ${w.id} (${w.kind}, ${w.fate}) ${stands ? 'opens no way' : 'leaves a way open'}`);
+    if (!stands && open(ports, w.id)) say(`work ${w.id} (${w.kind}, ${w.fate}) leaves a port open`);
+    const fed = [...feeds].some(([key, n]) => n !== 0 && key.endsWith(`/${w.id}`));
+    if (['dam', 'terraces', 'drain'].includes(w.kind) ? fed !== stands : fed)
+      say(`work ${w.id} (${w.kind}, ${w.fate}) ${fed ? 'still feeds' : 'feeds nobody'}`);
+  }
+}

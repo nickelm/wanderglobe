@@ -69,6 +69,10 @@ export class Chronicle {
       for (const w of e.who) note(w.ref, e.id);
       for (const x of e.effects) note(x.ref, e.id);
     }
+    // What a work led to is part of its story, whoever did it.
+    for (const w of record.works)
+      for (const e of [w.begunEvent, w.finishedEvent, w.endedEvent])
+        if (e >= 0) for (const l of record.events[e].led) note(`work/${w.id}`, l);
     // What has no events of its own is told by those of its makers.
     for (const t of record.traces) {
       note(`trace/${t.id}`, t.origin);
@@ -206,6 +210,7 @@ export class Chronicle {
       faction: r.factions.length,
       tribe: r.tribes.length,
       deed: r.deeds.length,
+      work: r.works.length,
     };
     if (kind === 'cave') return r.caves.some((c) => c.cave === id);
     if (kind === 'feature') return r.features.some((f) => f.feature === id);

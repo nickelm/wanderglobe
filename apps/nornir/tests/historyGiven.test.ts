@@ -38,8 +38,8 @@ describe('a world settled by its history', () => {
   it('builds every place of the plan, with its people and its name, and no town of its own', () => {
     const whole = settlementPlan(record, snapshot).settlements;
     const plan = whole.filter((p) => !p.under || p.above >= 12);
-    // What it leaves out lies under the ground, with hardly anyone above.
-    expect(whole.length).toBeGreaterThan(plan.length);
+    // What it leaves out lies under the ground, with hardly anyone above: none to three places a history.
+    expect(whole.length - plan.length).toBeLessThan(10);
     expect(plan.some((p) => p.under)).toBe(true);
     const built = new Map([...s.given!].flatMap((k, i) => (k < 0 ? [] : [[k, i] as const])));
     expect(built.size).toBe(plan.length);
@@ -95,7 +95,7 @@ describe('a world settled by its history', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
     expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
-    expect(historyKey()).toBe('nornir-3');
-    expect(historyKey('x')).toBe('nornir-3-x');
+    expect(historyKey()).toBe('nornir-4');
+    expect(historyKey('x')).toBe('nornir-4-x');
   });
 });

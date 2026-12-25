@@ -5,6 +5,7 @@
  * fails. Every stage asks here, never `Land`, so that no two of them disagree about the present.
  */
 import { MinHeap } from '@nickelm/wanderglobe/core';
+import type { LandChange } from '../record/types';
 import type { Land, Licensed, Site, Way } from './land';
 
 interface Port {
@@ -15,6 +16,8 @@ interface Port {
   place: number;
 }
 
+type Bare<T> = T extends unknown ? Omit<T, 'year' | 'event' | 'work'> : never;
+
 export class WorkedLand {
   /** Ways out of each region: the land's own first, then those works opened, the oldest first. */
   readonly ways: (readonly Way[])[];
@@ -22,6 +25,8 @@ export class WorkedLand {
   readonly capacity: Float32Array;
   /** How good a harbor each region has, 0..1. */
   readonly harbor: Float32Array;
+  /** Every change, in order: what the record keeps of it. */
+  readonly changes: LandChange[] = [];
   /** Goes up with every change of the ways: a travel cost kept from an earlier one is out of date. */
   revision = 0;
 
@@ -38,11 +43,24 @@ export class WorkedLand {
 
   // ---- What works change ----
 
+  private year = 0;
+  private event = -1;
+  /** Says when and by which event the land changes from here on. */
+  by(year: number, event: number): this {
+    [this.year, this.event] = [year, event];
+    return this;
+  }
+
+  private note(work: number, change: Bare<LandChange>): void {
+    this.changes.push({ year: this.year, event: this.event, work, ...change });
+  }
+
   /** Opens a way between two regions, both ways: a canal, a causeway, a road under a mountain. */
   openWay(work: number, a: number, b: number, cost: number, bySea: boolean): void {
     this.ways[a] = [...this.ways[a], { to: b, cost, bySea, edge: -1, work }];
     this.ways[b] = [...this.ways[b], { to: a, cost, bySea, edge: -1, work }];
     this.revision++;
+    this.note(work, { what: 'way', open: true, a, b, cost, bySea });
   }
 
   /** Closes every way a work opened. */
@@ -51,6 +69,9 @@ export class WorkedLand {
     this.ways.forEach((list, i) => {
       if (!list.some((w) => w.work === work)) return;
       this.ways[i] = list.filter((w) => w.work !== work);
+      for (const { to: b, cost, bySea, work: of } of list)
+        if (of === work && i < b)
+          this.note(work, { what: 'way', open: false, a: i, b, cost, bySea });
       closed = true;
     });
     if (closed) this.revision++;
@@ -60,24 +81,36 @@ export class WorkedLand {
   feed(work: number, region: number, people: number): void {
     let gains = this.gains.get(region);
     if (!gains) this.gains.set(region, (gains = new Map()));
+    if ((gains.get(work) ?? 0) === people) return;
     if (people === 0) gains.delete(work);
     else gains.set(work, people);
     let sum = this.land.naturalCapacity[region];
     for (const g of gains.values()) sum += g;
     this.capacity[region] = Math.max(0, sum);
     this.goodsOf[region] = undefined;
+    this.note(work, { what: 'capacity', region, people });
   }
 
   /** Gives a region a harbor at least this good, and one of its places a landing for ships. */
   openPort(work: number, region: number, harbor: number, place = -1): void {
     this.ports.push({ work, region, harbor, place });
     this.weighHarbor(region);
+    this.note(work, { what: 'port', open: true, region, harbor, place });
   }
 
   closePort(work: number): void {
     const gone = this.ports.filter((p) => p.work === work);
     this.ports = this.ports.filter((p) => p.work !== work);
-    for (const p of gone) this.weighHarbor(p.region);
+    for (const p of gone) {
+      this.weighHarbor(p.region);
+      this.note(work, {
+        what: 'port',
+        open: false,
+        region: p.region,
+        harbor: p.harbor,
+        place: p.place,
+      });
+    }
   }
 
   private weighHarbor(region: number): void {

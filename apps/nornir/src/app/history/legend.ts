@@ -6,7 +6,7 @@ import { about, cap, count, h } from './dom';
 import { drawCapital, drawFight, drawPlace, drawRuin, drawShard, drawTrace } from './glyphs';
 import { DENSITY_TOP } from './mapView';
 import type { MapView, MarkKind, Shown } from './mapView';
-import { traceAge } from './model';
+import { FATE_WORDS, traceAge, WORK_WORDS } from './model';
 import type { Layer, Model } from './model';
 import { corruptionRamp, css, factionFill, peopleRamp, themeOf, tribeFill } from './palette';
 import type { Ramp, Theme } from './palette';
@@ -279,6 +279,10 @@ export class Legend {
       );
     if (kind === 'shard') lines.push(`shard of ${record.shards[id].aspect}`);
     if (kind === 'trace') lines.push(`${record.traces[id].kind}, ${traceAge(record.traces[id])}`);
+    if (kind === 'work') {
+      const w = record.works[id];
+      lines.push(`${WORK_WORDS[w.kind]}, ${FATE_WORDS[w.fate]}, begun ${w.begun}`);
+    }
     if (kind === 'cave') lines.push(CAVE_KINDS[model.snapshot.caves.kind[id]]);
     if (region >= 0) {
       if (kind !== 'region' && kind !== 'settlement')

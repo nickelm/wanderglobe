@@ -20,6 +20,7 @@ import {
   quantile,
   simulateHistory,
   statsOf,
+  WORK_KINDS,
 } from '../../src/history';
 
 const file = resolve(
@@ -234,6 +235,59 @@ function tell(runs: readonly Run[]): string {
       'Caves used today',
       all.map((s) => s.caves.today),
     ),
+    ...WORK_KINDS.flatMap((kind) =>
+      (
+        [
+          ['begun', 'begun'],
+          ['finished', 'finished'],
+          ['givenUp', 'given up'],
+          ['failed', 'failed after they were done'],
+        ] as const
+      ).map(([key, words]) =>
+        spread(
+          `Works ${words}: ${kind}`,
+          all.map((s) => s.works[kind][key]),
+        ),
+      ),
+    ),
+    spread(
+      'Works begun in all',
+      all.map((s) => WORK_KINDS.reduce((n, k) => n + s.works[k].begun, 0)),
+    ),
+    spread(
+      'Fleets lost on the way round a neck',
+      all.map((s) => s.fleets.lost),
+    ),
+    spread(
+      'Canals dug for a lost fleet',
+      all.map((s) => s.fleets.canals),
+    ),
+    spread(
+      'Events that name a canal or causeway as a cause (its end and tombs aside)',
+      all.map((s) => s.ledBy.ways),
+    ),
+    spread(
+      'Events that name any work so',
+      all.map((s) => s.ledBy.works),
+    ),
+    spread(
+      'Share of the events that are about works',
+      all.map((s) => s.workShare.events),
+      fine,
+    ),
+    spread(
+      'Districts whose capacity a work changes today',
+      all.map((s) => s.workShare.regions),
+      fine,
+    ),
+    spread(
+      'Most people at one work',
+      all.map((s) => s.labor.most),
+    ),
+    spread(
+      'Dead at works',
+      all.map((s) => s.labor.dead),
+    ),
     spread(
       'Time of a run (s)',
       runs.map((r) => r.ms / 1000),
@@ -255,6 +309,8 @@ function tell(runs: readonly Run[]): string {
       'Unclaimed deeds',
       all.map((s) => s.deeds),
     ),
+    '',
+    `${all.filter((s) => s.works.canal.begun > 0).length} of ${all.length} histories began a canal, ${all.filter((s) => s.works.canal.finished > 0).length} finished one, ${all.filter((s) => s.ledBy.ways > 0).length} have an event that follows from a way a work opened.`,
     '',
     row([
       'Seed',

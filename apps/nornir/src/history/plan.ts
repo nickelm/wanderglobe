@@ -5,7 +5,7 @@
  * the engine can take it as it takes the dams its peoples have built (P-059).
  */
 import { settlementPeopleAt } from './record/timeline';
-import type { HistoryRecord } from './record/types';
+import type { HistoryRecord, WorkFate, WorkKind } from './record/types';
 import { DWELLS } from './sim/under';
 import type { HistorySnapshot, PlaceKind } from './snapshot/format';
 import { PLACE_COAST, PLACE_PORT, PLACE_RIVER } from './snapshot/tables';
@@ -49,10 +49,31 @@ export interface PlannedRoad {
   width: number;
 }
 
+/** A great work the history says was made or begun: a proposal, which the engine may refuse (D-1142). */
+export interface PlannedWork {
+  /** The work and its trace in the record. */
+  work: number;
+  trace: number;
+  kind: WorkKind;
+  fate: WorkFate;
+  /** The snapshot's neck a canal runs through and the site a dam stands on, −1 for none. */
+  neck: number;
+  dam: number;
+  dir: [number, number, number];
+  /** Points it runs along, xyz interleaved unit directions; empty for a work at one place. */
+  line: number[];
+  /** Meters, as in the record's work; `built` is the share of the labor that was done. */
+  length: number;
+  height: number;
+  built: number;
+}
+
 export interface SettlementPlan {
   /** The largest first. */
   settlements: PlannedSettlement[];
   roads: PlannedRoad[];
+  /** Those the ground still shows, one to a site: a later work at the same site stands for the earlier. */
+  works: PlannedWork[];
 }
 
 export function settlementPlan(
@@ -74,6 +95,12 @@ export function settlementPlan(
       .filter((r) => r.died < 0)
       .map((r) => [r.capitals[r.capitals.length - 1].settlement, r.id]),
   );
+  /** Places where a work gave ships a landing that is still open. */
+  const landings = new Set<number>();
+  for (const c of record.regions.changes)
+    if (c.what === 'port' && c.place >= 0)
+      if (c.open) landings.add(c.place);
+      else landings.delete(c.place);
   const settlements = record.settlements
     .filter((s) => s.states[s.states.length - 1].state !== 'ruined')
     .map((s): PlannedSettlement => {
@@ -84,7 +111,7 @@ export function settlementPlan(
         dir: [...s.dir],
         people: settlementPeopleAt(s, endYear),
         kind: s.kind,
-        port: (flags & PLACE_PORT) !== 0,
+        port: (flags & PLACE_PORT) !== 0 || landings.has(s.place),
         river: (flags & PLACE_RIVER) !== 0,
         coast: (flags & PLACE_COAST) !== 0,
         age: endYear - s.founded,
@@ -104,5 +131,20 @@ export function settlementPlan(
       ? [{ trace: t.id, ends: t.edit.ends, legs: t.edit.legs, width: t.edit.width }]
       : [],
   );
-  return { settlements, roads };
+  const works = record.works
+    .filter((w) => w.trace >= 0)
+    .map((w): PlannedWork => ({
+      work: w.id,
+      trace: w.trace,
+      kind: w.kind,
+      fate: w.fate,
+      neck: w.neck,
+      dam: w.dam,
+      dir: [...w.dir],
+      line: [...w.line],
+      length: w.length,
+      height: w.height,
+      built: Math.min(1, w.done / w.need),
+    }));
+  return { settlements, roads, works };
 }

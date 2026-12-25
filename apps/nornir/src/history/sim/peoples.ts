@@ -25,6 +25,7 @@ import type { Licensed } from './land';
 import { DWELLINGS } from './land';
 import type { Dwelling } from './land';
 import { leaveHome, makeHome, openCave } from './caves';
+import { atMouth, atMouths, fedBy, tolls } from './greatWorks';
 import { inForce } from './realms';
 import { draw, TICK } from './state';
 import type { LiveCulture, LiveSettlement, Sim } from './state';
@@ -969,6 +970,7 @@ export function settle(
   because: Cause[],
   settlers = sim.culture[region],
   from = -1,
+  only?: LiveSettlement['site'],
 ): number {
   const r = sim.rng('settling');
   const dwelling = DWELLS[sim.cultures[settlers].rec.people];
@@ -982,7 +984,7 @@ export function settle(
     r,
     sites.map((s) => {
       const old = empty.get(s);
-      if (stands.has(s) || old?.spent) return 0;
+      if (stands.has(s) || old?.spent || (only && s !== only)) return 0;
       if (old && sim.year - lastState(old).year < PEOPLE_TUNING.haunted) return 0;
       const [first, last] = FASHION[s.kind] ?? [1, 1];
       return s.weight * lerp(first, last, late) * (old ? 0.35 : 1);
@@ -1384,12 +1386,14 @@ function feedTowns(sim: Sim): void {
         port = i;
     if (port >= 0) due[port] += T.landing * live.people * Math.min(3, partners);
   }
+  tolls(sim, due);
   for (let i = 0; i < due.length; i++) {
     const to = Math.min(T.greatest, due[i]);
     sim.fed[i] += (to - sim.fed[i]) * (to > sim.fed[i] ? 0.08 : 0.2);
   }
   // Within a region, the seat and the port draw the people, and a road brings them.
   const onRoad = new Set(sim.roads.flatMap((x) => x.ends));
+  const mouths = atMouths(sim);
   for (let i = 0; i < due.length; i++)
     for (const id of sim.standing[i]) {
       const s = sim.settlements[id];
@@ -1397,7 +1401,8 @@ function feedTowns(sim: Sim): void {
         s.site.weight *
         (isCapital(sim, id) ? 16 : 1) *
         (sim.ground.isPort(s.site) ? 1.5 : 1) *
-        (onRoad.has(id) ? 1.4 : 1);
+        (onRoad.has(id) ? 1.4 : 1) *
+        (mouths.has(id) ? 3 : 1);
       if (want > s.pull) s.pull += (want - s.pull) * 0.06;
       // A town outlives its court by some generations, and then it is a town like others.
       else if (s.pull > T.faded * want) s.pull += (T.faded * want - s.pull) * 0.05;
@@ -1445,7 +1450,7 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     const how = `{settlement/${from}} had grown and ${FULL[dwelling]}`;
     const { year, event, state } = lastState(full);
     const why = state === 'thriving' && sim.year - year <= T.told ? { event, how } : { fact: how };
-    settle(sim, i, [why], settlers);
+    settle(sim, i, [...fedBy(sim, i), why], settlers);
   } else if (list.length > wanted + 1 && r.chance(0.04)) {
     const least = list
       .filter((id) => !isCapital(sim, id))
@@ -1572,6 +1577,7 @@ function markSize(sim: Sim, id: number): void {
       who: [['place', `settlement/${id}`]],
       because: [
         { event: s.rec.states[0].event, how: 'it had been founded in a good place' },
+        ...atMouth(sim, id),
         { fact: homeWords(sim, region) },
       ],
       effects: [

@@ -130,7 +130,13 @@ describe("the historian's writer", () => {
     );
     expect(ruins.length).toBeGreaterThan(2);
     expect(ruins.length).toBeGreaterThanOrEqual(
-      record.traces.filter((t) => t.edit.call === 'addRuin' && ended.has(t.settlement)).length,
+      record.traces.filter(
+        (t) =>
+          t.edit.call === 'addRuin' &&
+          ended.has(t.settlement) &&
+          // A hall's ruin above the ground lies beside it, and the road went to its gate.
+          !record.settlements[t.settlement].under,
+      ).length,
     );
     for (const t of ruins.slice(0, 8)) {
       const [here, next] = from(t)[0];

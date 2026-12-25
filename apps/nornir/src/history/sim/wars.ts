@@ -9,6 +9,7 @@ import type { Cause, Effect, HistoryEvent, War, WarKind } from '../record/types'
 import { ruin } from './peoples';
 import { counted } from '../chronicle/prose';
 import { bentBy } from './culture';
+import { breach, broughtTogether, cameBy, heldBehind, tollsOf, wallBefore } from './greatWorks';
 import { die, earn, GROWN, lives, makePerson } from './persons';
 import {
   greatestTown,
@@ -79,6 +80,8 @@ export function strength(sim: Sim, live: LiveRealm): number {
     WAR_TUNING.levy *
     (0.8 + 0.35 * t.martial) *
     (0.45 + 0.65 * live.cohesion) *
+    // Who digs does not march.
+    (1 - Math.min(0.4, live.hands / (live.people * WAR_TUNING.levy * 2 + 1))) *
     (conquering(sim, live) ? 2.2 : 1) *
     (live.rec.government === 'empire' ? 0.8 : live.rec.government === 'chiefdom' ? 1.1 : 1)
   );
@@ -207,6 +210,16 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
     });
     break;
   }
+  const toll = tollsOf(sim, a, b);
+  if (toll)
+    wishes.push({
+      kind: 'wealth',
+      want: 0.5,
+      goal: toll.region,
+      good: 'tolls',
+      because: [toll.cause],
+      text: `${A} went to war with ${B} for ${toll.work} and its tolls`,
+    });
   const bent = bentBy(sim, ca.id);
   if (a.rec.faith >= 0 && a.rec.faith !== b.rec.faith) {
     const f = sim.faiths[a.rec.faith].rec;
@@ -427,6 +440,7 @@ function nameWar(sim: Sim, id: number, w: Wish, a: LiveRealm, b: LiveRealm, even
     ore: 'Iron',
     marble: 'Quarry',
     amber: 'Amber',
+    tolls: 'Toll',
   };
   const pick = ((): [string, NamePart] => {
     switch (w.kind) {
@@ -545,7 +559,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
         if (w.kind === 'wealth' && x === a.id && y === b.id)
           oaths.push({
             event: startEvent,
-            how: `{realm/${parties[0]}} and {realm/${parties[1]}} traded ${goods[0]} for ${goods[1]}, and ${w.good} was not among it`,
+            how: `{realm/${parties[0]}} and {realm/${parties[1]}} traded ${goods[0]} for ${goods[1]}, and ${w.good === 'tolls' ? 'the tolls ate up what it brought' : `${w.good} was not among it`}`,
           });
       }
     }
@@ -567,7 +581,13 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
         ...attackers.map((x) => ['attacker', `realm/${x}`] as const),
         ...defenders.map((x) => ['defender', `realm/${x}`] as const),
       ],
-      because: [...w.because, ...oaths],
+      because: [
+        ...w.because,
+        ...(sim.joined.size > 0
+          ? broughtTogether(sim, a.id, b.id).filter((c) => 'how' in c && /neighbors/.test(c.how))
+          : []),
+        ...oaths,
+      ],
       effects: [{ what: 'founded', ref: `war/${id}`, text: 'the war' }, ...broken],
       weight: 0.22 + Math.min(0.3, size / 200) + 0.03 * helpers.length,
       war: id,
@@ -656,7 +676,8 @@ function march(sim: Sim, w: LiveWar): void {
           ((lost * (1 + Math.sqrt(sim.people[i]) / 40)) /
             (1 + goal / 60) /
             (1 + sim.land.ruggedness(i)) /
-            (x.bySea ? 2 : 1)) *
+            (x.bySea ? 2 : 1) /
+            (sim.works.length > 0 && wallBefore(sim, i, x.to) ? 1.6 : 1)) *
           (0.6 + 0.8 * r.nextFloat());
         if (v > score) [at, from, score] = [i, x.to, v];
       }
@@ -672,6 +693,8 @@ function march(sim: Sim, w: LiveWar): void {
   }
   const lead = sim.realms[sim.owner[from]];
   const foe = sim.realms[sim.owner[at]];
+  const barred = wallBefore(sim, at, from);
+  const came = cameBy(sim, from, at, lead.id);
   const levy = (side: Side, list: LiveRealm[], first: LiveRealm): number =>
     list.reduce((s, x) => s + strength(sim, x) * (x === first ? 1 : 0.6), 0) *
     (1 - 0.6 * clamp01(side.spent));
@@ -686,10 +709,11 @@ function march(sim: Sim, w: LiveWar): void {
     levy(them, theirs, foe) *
     (0.65 + 0.7 * sim.persons[cb].martial) *
     (1 + 0.5 * sim.land.ruggedness(at)) *
-    (siege ? 1.3 : 1);
+    (siege ? 1.3 : 1) *
+    (barred ? 1.5 : 1);
   const p = pow(sa, 1.7) / (pow(sa, 1.7) + pow(sb, 1.7) + 1e-9);
   if (!siege && p > 0.82 && r.chance(0.6)) {
-    walkIn(sim, w, us, them, lead, foe, at);
+    walkIn(sim, w, us, them, lead, foe, at, came);
     return;
   }
   const won = r.chance(p);
@@ -736,6 +760,8 @@ function march(sim: Sim, w: LiveWar): void {
     because: [
       { event: w.begin, how: 'the war had brought them there' },
       ...(last !== w.begin ? [{ event: last, how: opened(sim, us, last, lead) }] : []),
+      ...came,
+      ...(barred ? [heldBehind(barred, foe.id)] : []),
     ],
     effects: [
       ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),
@@ -761,6 +787,7 @@ function march(sim: Sim, w: LiveWar): void {
   w.wins.set(victor, wins);
   if (wins === 3) earn(sim, victor, 'the Victorious', e.id);
   if (won) {
+    if (barred) breach(sim, barred, lead, e);
     if (siege) sack(sim, w, lead, foe, seat, e);
     take(sim, w, us, them, lead, foe, at, e);
     w.turn = r.chance(0.75) ? w.turn : w.turn === 0 ? 1 : 0;
@@ -801,6 +828,7 @@ function walkIn(
   lead: LiveRealm,
   foe: LiveRealm,
   at: number,
+  came: readonly Cause[],
 ): void {
   const last = w.rec.events[w.rec.events.length - 1];
   const e = sim.emit(
@@ -814,6 +842,7 @@ function walkIn(
       ],
       because: [
         { event: last, how: last === w.begin ? 'the war had begun' : opened(sim, us, last, lead) },
+        ...came,
         { fact: `{realm/${foe.id}} had too few left to send` },
       ],
       effects: [],

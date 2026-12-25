@@ -6,6 +6,7 @@ import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
 import { clamp01, ramp } from '../maths';
 import type { Effect, HistoryEvent } from '../record/types';
+import { lostTo, water } from './greatWorks';
 import { die, lives } from './persons';
 import { succeed } from './realms';
 import { losses, lostWords } from './shards';
@@ -258,6 +259,7 @@ export function harvests(sim: Sim): void {
   sim.harvest.fill(1);
   for (const w of s.weather)
     for (let i = 0; i < sim.harvest.length; i++) sim.harvest[i] *= w.left[i];
+  water(sim);
   for (const w of s.weather)
     for (const live of [...sim.living]) {
       if (w.starved.has(live.id)) continue;
@@ -283,6 +285,7 @@ export function harvests(sim: Sim): void {
           who: [['sufferer', `realm/${live.id}`]],
           because: [
             { event: w.event, how: w.how },
+            ...lostTo(sim, worst),
             { fact: 'the land had been as full as it could be' },
           ],
           effects: [
@@ -342,6 +345,8 @@ function breakOut(sim: Sim): void {
   let wave = [at];
   const visits = [{ year: sim.year, region: at, share: deadly }];
   let lost = sim.people[at] * deadly;
+  /** Works whose ways it took, and that it reached new land by. */
+  const carried = new Set<number>();
   for (let y = 1; y < 25 && sim.year + y <= sim.end && wave.length > 0; y++) {
     const next: number[] = [];
     for (const i of wave)
@@ -354,6 +359,9 @@ function breakOut(sim: Sim): void {
         const p = catching * (0.35 + 0.75 * crowd + open) * Math.min(1, 45 / w.cost + 0.25);
         if (!r.chance(p)) continue;
         reached[w.to] = sim.year + y;
+        // Only where it had no other way there does a work answer for it.
+        if (w.work >= 0 && !ground.ways[w.to].some((x) => x.work < 0 && reached[x.to] >= 0))
+          carried.add(w.work);
         next.push(w.to);
         const share = deadly * r.range(0.6, 1.25);
         visits.push({ year: sim.year + y, region: w.to, share });
@@ -389,6 +397,10 @@ function breakOut(sim: Sim): void {
       port >= 0
         ? { fact: 'it came with a ship, and ships went on from there' }
         : { fact: 'many lived close there, and the roads met' },
+      ...[...carried].slice(0, 2).map((id) => ({
+        event: sim.works[id].rec.finishedEvent,
+        how: `it was carried ${sim.works[id].rec.kind === 'canal' ? 'through' : 'over'} {work/${id}}`,
+      })),
     ],
     weight: 0.35 + Math.min(0.55, lost / 220_000),
     name,

@@ -1,7 +1,7 @@
 /** The shape of a history in numbers, and whether it went flat: one realm over all, or no events. */
 import { RegionMap, settlementPeopleAt, sizeOf } from '../record/timeline';
-import { PEOPLES } from '../record/types';
-import type { HistoryRecord, PeopleKind } from '../record/types';
+import { PEOPLES, WORK_KINDS } from '../record/types';
+import type { HistoryRecord, PeopleKind, WorkKind } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 
 export interface HistoryStats {
@@ -48,6 +48,16 @@ export interface HistoryStats {
   /** Caves ever used and used today, and halls that went hungry when a war cut their roads. */
   caves: { used: number; today: number };
   hungry: number;
+  /** Great works by kind: how many were begun, done, given up, and lost after they were done. */
+  works: Record<WorkKind, { begun: number; finished: number; givenUp: number; failed: number }>;
+  /** Fleets lost on the long way round a neck, and canals dug for that. */
+  fleets: { lost: number; canals: number };
+  /** Events after a canal or a causeway was done, its own end aside, that name it as a cause; and of all works. */
+  ledBy: { ways: number; works: number };
+  /** Share of the events that are about works, and of the districts that feed more or fewer today for one. */
+  workShare: { events: number; regions: number };
+  /** The most people at work in one realm in a year, and those all works killed. */
+  labor: { most: number; dead: number };
   ruins: number;
   deeds: number;
   /** Largest share of the peopled land one realm ever held, when, and its share today. */
@@ -137,6 +147,52 @@ function countKinds(
   };
 }
 
+/** What was built, and what others made of it. */
+function countWorks(
+  record: HistoryRecord,
+): Pick<HistoryStats, 'works' | 'fleets' | 'ledBy' | 'workShare' | 'labor'> {
+  const { events, regions } = record;
+  const works = Object.fromEntries(
+    WORK_KINDS.map((k) => {
+      const all = record.works.filter((w) => w.kind === k);
+      return [
+        k,
+        {
+          begun: all.length,
+          finished: all.filter((w) => w.finished >= 0).length,
+          givenUp: all.filter((w) => w.fate === 'given up').length,
+          failed: all.filter((w) => w.fate === 'failed').length,
+        },
+      ];
+    }),
+  ) as HistoryStats['works'];
+  const led = (ways: boolean): number =>
+    record.works
+      .filter((w) => w.finished >= 0 && (!ways || w.kind === 'canal' || w.kind === 'causeway'))
+      .flatMap((w) => events[w.finishedEvent].led)
+      .filter((e) => !events[e].kind.startsWith('work-') && events[e].kind !== 'monument').length;
+  const changed = regions.capacity.reduce(
+    (n, c, i) => n + (c !== regions.capacityNow[i] ? 1 : 0),
+    0,
+  );
+  return {
+    works,
+    fleets: {
+      lost: events.filter((e) => e.kind === 'fleet-lost').length,
+      canals: record.works.filter((w) => w.motive === 'lost fleet').length,
+    },
+    ledBy: { ways: led(true), works: led(false) },
+    workShare: {
+      events: events.filter((e) => e.kind.startsWith('work-')).length / events.length,
+      regions: changed / regions.capacity.length,
+    },
+    labor: {
+      most: Math.max(0, ...record.works.map((w) => w.hands)),
+      dead: record.works.reduce((s, w) => s + w.dead, 0),
+    },
+  };
+}
+
 export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapshot>): HistoryStats {
   const { regions, events, realms, wars } = record;
   const n = regions.capacity.length;
@@ -216,6 +272,7 @@ export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapsh
       used: record.caves.length,
       today: record.caves.filter((c) => c.uses[c.uses.length - 1].to < 0).length,
     },
+    ...countWorks(record),
     hungry: events.filter((e) => e.kind === 'famine' && e.war !== undefined).length,
     ruins: ruins.length,
     deeds: record.deeds.length,

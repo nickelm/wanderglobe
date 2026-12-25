@@ -31,6 +31,7 @@ import type {
   War,
   PeopleKind,
 } from '../record/types';
+import type { LiveWork } from './greatWorks';
 import type { Dwelling, Land, Site } from './land';
 import { DWELLS, UnderLand } from './under';
 import { WorkedLand } from './workedLand';
@@ -79,6 +80,11 @@ export interface LiveRealm {
   /** Year of its last war's end, and of its last great work. */
   lastWar: number;
   lastWork: number;
+  /** Year it last began or ended one of the great works, and the people at work on one now. */
+  lastGreat: number;
+  hands: number;
+  /** The last fleet it lost on the long way round a neck of its own. */
+  fleet?: { neck: number; event: number; war: number };
   /** Neighbors: realm id → regions of theirs that touch ours. */
   neighbors: Map<number, number>;
   /** Regions taken by war from others since it was founded, by the loser, and the last such event. */
@@ -334,6 +340,11 @@ export class Sim {
   readonly relations = new Map<number, Relation>();
   readonly monuments: Monument[] = [];
   readonly roads: Road[] = [];
+  /** Great works, begun, done and lost, and the pairs of realms that meet by a way one opened. */
+  readonly works: LiveWork[] = [];
+  readonly joined = new Map<number, number>();
+  /** How much the rulers of this world build, against others. */
+  readonly industry: number;
   /** Where each battle was fought: the name of the place, and the side the attacker came from. */
   readonly fields = new Map<number, { place: NameId; from: number; culture: number }>();
   /** Cults not yet broken. */
@@ -356,6 +367,7 @@ export class Sim {
     this.ground = new WorkedLand(land);
     this.under = new UnderLand(this);
     this.temper = drawTemper(this.rng('temper'));
+    this.industry = this.rng('great works/temper').range(0.5, 1.6);
     this.people = new Float64Array(n);
     this.owner = new Int16Array(n).fill(-1);
     this.lastOwnerEvent = new Int32Array(n).fill(-1);

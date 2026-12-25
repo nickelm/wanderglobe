@@ -51,6 +51,8 @@ function bury(sim: Sim, live: LiveRealm): void {
   const p = sim.persons[last.person].rec;
   if (!p.epithet || p.died < 0 || p.deathEvent < 0) return;
   if (sim.monuments.some((m) => m.person === p.id)) return;
+  // A great mound is a grave too, or was to be one.
+  if (sim.works.some((w) => w.rec.person === p.id)) return;
   if (['the Usurper', 'the Last'].includes(p.epithet.text) && live.regions.length < 20) return;
   // Long rule alone is remembered with a tomb only now and then; the lot falls once a person.
   if (p.epithet.text === 'the Old' && !sim.rng('tombs').fork(`old/${p.id}`).chance(0.3)) return;
