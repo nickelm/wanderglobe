@@ -140,3 +140,9 @@ export function causeText(record: HistoryRecord, cause: Cause): string {
 export function eventLine(record: HistoryRecord, e: HistoryEvent): string {
   return `${e.year}: ${plain(record, e.text, e.year)}.`;
 }
+
+const SMALL = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** "one district", "three districts", "42 districts". */
+export function counted(n: number, one: string, many = `${one}s`): string {
+  return `${SMALL[n] ?? n} ${n === 1 ? one : many}`;
+}
