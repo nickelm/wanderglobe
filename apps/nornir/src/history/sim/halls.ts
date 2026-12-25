@@ -13,7 +13,7 @@
  *
  * Only halls with troubles have a `HallHistory`; all chance is drawn from streams of its own.
  */
-import { counted } from '../chronicle/prose';
+import { counted, thousands } from '../chronicle/prose';
 import { clamp01, ramp } from '../maths';
 import type {
   Cause,
@@ -259,7 +259,7 @@ function asks(sim: Sim, s: LiveSettlement): Record<Sign, number> {
   return {
     water: (0.4 + deep) * (ramp(moisture[region], 0.25, 0.7) + (cave?.water ?? 0)),
     collapse: (0.35 + 0.7 * deep) * (0.7 + 0.5 * ramp(sim.land.s.regions.relief[region], 30, 90)),
-    greed: 1.5 * deep * ramp(s.people, 400, 1500) * (0.4 + 1.2 * ore[region]),
+    greed: 3 * deep * ramp(s.people, 400, 1500) * (0.4 + 1.2 * ore[region]),
     vein: ore[region] > 0.1 ? 2.4 * deep : 0,
   };
 }
@@ -361,7 +361,7 @@ function reclaim(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
     because: [
       {
         fact: r.pick([
-          `there were ${counted(Math.round(s.people / 50) * 50, 'soul')} in the levels above, and no room to lay a table`,
+          `there were ${thousands(Math.round(s.people / 50) * 50)} souls in the levels above, and no room to lay a table`,
           'the old maps showed ore down there',
           'nobody had liked to sleep over it',
         ]),
@@ -792,7 +792,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     deed: [['kept the jättar of {at} asking riddles until the sun came in at the gate', 'outsat the jättar of {at}']],
   },
   rövare: {
-    words: (n) => `a band of ${n * 3} robbers`,
+    words: (n) => `a band of ${counted(n * 3, 'robber')}`,
     comes: ['Robbers found {at} empty, and it had room for more than they could steal', 'A band of robbers moved into {at}; three could hold its gate against fifty'],
     why: 'a road went by below it, and nobody watched the gate',
     preys: ['The robbers of {at} stopped every cart on the way to {near}', 'The robbers of {at} came down on {near} at harvest time and took a third of it', 'The robbers of {at} let it be known in {near} what a quiet winter would cost'],
@@ -858,11 +858,14 @@ function moveIn(sim: Sim, id: number, being: HallBeing, event?: number): void {
   const cold = sim.land.s.regions.temperature[region] < 2;
   const kind = cold ? 'Rimtursar' : 'Bergresar';
   const words = being === 'jättar' ? `${counted(count, '', '').trim()} ${kind.toLowerCase()}` : being === 'draugar' ? `some ${count} draugar` : T.words(count); // prettier-ignore
+  const gone = f.holders.at(-1);
   let e = event;
   if (e === undefined) {
     const x = sim.emit('hall-held', region, r.pick(T.comes).replace('{at}', at).replace('{Jättar}', kind), {
       because: [
-        { event: f.event, how: `the halls had stood empty for ${counted(sim.year - f.year, 'year')}` },
+        gone
+          ? { event: gone.end, how: `the halls had stood empty since they were free of ${gone.words}` }
+          : { event: f.event, how: `the halls had stood empty for ${counted(sim.year - f.year, 'year')}` },
         { fact: T.why },
       ],
       effects: [{ what: 'changed', ref: `settlement/${id}`, text: `was held by ${words}` }],

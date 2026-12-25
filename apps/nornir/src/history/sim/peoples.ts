@@ -11,7 +11,7 @@ import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
 import type { Cause, PeopleKind, Settlement } from '../record/types';
 import { sizeOf } from '../record/timeline';
-import { counted } from '../chronicle/prose';
+import { counted, thousands } from '../chronicle/prose';
 import {
   buildingOf,
   burialOf,
@@ -1102,7 +1102,10 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
       who: [['founder', `culture/${settlers}`]],
       because: [
         ...(free ? [free] : because),
-        { event: left.event, how: `the place had stood empty since ${left.year}` },
+        {
+          event: left.event,
+          how: `${free ? 'nobody had lived there' : 'the place had stood empty'} since ${left.year}`,
+        },
       ],
       effects: [{ what: 'founded', ref: `settlement/${id}`, text: 'again' }],
       weight: 0.12,
@@ -1218,7 +1221,7 @@ export function abandon(sim: Sim, id: number, because: readonly Cause[], weight 
 
 const sizeWords = (n: number): string => {
   const x = n >= 10_000 ? Math.round(n / 1000) * 1000 : Math.round(n / 100) * 100;
-  return `${String(x).replace(/\B(?=(\d{3})+$)/g, ',')} people`;
+  return `${thousands(x)} people`;
 };
 
 /**
@@ -1323,7 +1326,7 @@ function deepen(sim: Sim, s: LiveSettlement, levels: number): void {
       : salt[region] > 0.3
         ? [`The people of ${at} cut a ${ordinal(levels)} level, down to white salt`, 'every hall in the mountain and many outside it asked for salt']
         : [`The people of ${at} cut a ${ordinal(levels)} level under the oldest halls`, sim.rng('deeper').pick([
-            `${counted(Math.round(s.people / 100) * 100, 'soul')} lived there by then`,
+            `${thousands(Math.round(s.people / 100) * 100)} souls lived there by then`,
             'there was no room left for another forge on the levels above',
             'the storerooms were full, and the children slept in the galleries',
             'the rock was sound there and dry, and the masons wanted work',

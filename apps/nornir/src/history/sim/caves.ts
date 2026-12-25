@@ -298,7 +298,10 @@ function leave(sim: Sim, cave: Cave, use: CaveHistory['uses'][number]): void {
     // A people or a faith that is gone by now takes part in nothing.
     const here = who.filter(([, ref]) => {
       const [kind, id] = splitRef(ref);
-      return (kind === 'faith' ? sim.faiths[id] : sim.cultures[id]).rec.died < 0;
+      // A faith without a district is told of as gone at the next count, and was gone from then on.
+      return kind === 'faith'
+        ? sim.faiths[id].rec.died < 0 && sim.faiths[id].regions > 0
+        : sim.cultures[id].rec.died < 0;
     });
     const e = tell(sim, 'cave-left', cave, text, because, here, word, weight);
     [use.to, use.end] = [sim.year, e.id];

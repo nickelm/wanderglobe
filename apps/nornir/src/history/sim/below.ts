@@ -544,6 +544,9 @@ export function fieldsLost(
   const hall = sim.seatOf(i, (x) => x.site.dwelling === 'hall');
   if (hall < 0) return;
   const { people, rec } = sim.settlements[hall];
+  // A hall that was plundered this very year has no gate to shut.
+  const lately = rec.events.map((x) => sim.events[x]).filter((x) => x.year === sim.year);
+  if (lately.some((x) => x.kind === 'settlement-sacked')) return;
   if (people < T.people || rec.levels < T.levels || !kin(sim, from.id, rec.culture)) return;
   if (!sim.isNews(`hall holds/${hall}`, 5)) return;
   if (kin(sim, to.id, rec.culture) || !sim.rng('below').chance(T.chance)) return;

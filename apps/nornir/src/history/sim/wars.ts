@@ -346,9 +346,18 @@ function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
   const out: Wish[] = [];
   const [A, B] = [`{realm/${a.id}}`, `{realm/${b.id}}`];
   let fed: { hall: number; goal: number; share: number; hunger: Cause | null } | null = null;
-  let ore: { hall: number; goal: number; sign: number } | null = null;
+  let ore: { hall: number; goal: number; sign: number; gone: boolean } | null = null;
+  const seams = (): number => b.regions.filter((j) => sim.land.s.regions.ore[j] > 0.25 && a.far[j] < Infinity).reduce((x, y) => (x < 0 || a.far[y] < a.far[x] ? y : x), -1);
   for (const i of a.regions) {
     if (sim.under.can.hall[i] === 0) continue;
+    // A mine that ran out is remembered for as long as those who dug there live.
+    const mines: readonly number[] = ore ? [] : sim.ruined[i];
+    for (const id of mines) {
+      const f = sim.halls.get(id)?.rec.falls.at(-1);
+      if (f?.cause !== 'vein' || f.again >= 0 || sim.year - f.year > 60) continue;
+      const goal = seams();
+      if (goal >= 0) ore = { hall: id, goal, sign: f.event, gone: true };
+    }
     const hall = sim.seatOf(i, (s) => s.site.dwelling === 'hall');
     if (hall < 0 || sim.settlements[hall].people < 400) continue;
     const theirs = sim.under.eats.get(i)?.filter((x) => sim.owner[x.region] === b.id) ?? [];
@@ -361,8 +370,8 @@ function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
     }
     const trouble = sim.halls.get(hall)?.trouble;
     if (trouble?.cause === 'vein' && !ore) {
-      const goal = b.regions.filter((j) => sim.land.s.regions.ore[j] > 0.25 && a.far[j] < Infinity).reduce((x, y) => (x < 0 || a.far[y] < a.far[x] ? y : x), -1);
-      if (goal >= 0) ore = { hall, goal, sign: trouble.events[trouble.events.length - 1] };
+      const goal = seams();
+      if (goal >= 0) ore = { hall, goal, sign: trouble.events[trouble.events.length - 1], gone: false };
     }
   }
   if (fed && (fed.hunger || fed.share > 0.1))
@@ -386,7 +395,7 @@ function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
       want: 0.8,
       goal: ore.goal,
       because: [
-        { event: ore.sign, how: `the vein under {settlement/${ore.hall}} had grown thin` },
+        { event: ore.sign, how: `the vein under {settlement/${ore.hall}} had ${ore.gone ? 'run out' : 'grown thin'}` },
         { fact: `there was ore in ${sim.place(ore.goal)}, and ${B} had it` },
       ],
       text: `${A} went to war with ${B} for the vein of ${sim.place(ore.goal)}`,
@@ -982,7 +991,7 @@ function encamp(
             : {
                 fact: turn([
                   `the gate of ${at} is ${counted(3, 'door')}, one behind the other, and rock on every other side`,
-                  `there were ${counted(levels, 'level')} behind that gate, and one way in that anybody knew`,
+                  `there were ${counted(levels, 'level')} behind that gate, and ${hallOf(sim, seat).rec.gates.some((g) => g.kind === 'second mouth') ? 'the second mouth had been walled up' : 'one way in that anybody knew'}`,
                   'no ladder is long enough for a mountain',
                   'the road up to the gate was wide enough for one cart',
                   'the last army that ran at that gate had been counted from above',
@@ -1051,10 +1060,12 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
   const odds = sa / (sa + sb + 1);
   sim.under.bread[region] *= 0.35;
   const caves = sim.land.cavesIn[region].filter((c) => sim.land.caves[c].length > 300);
+  // A mouth that an army came in by once is watched and walled ever after.
+  const known = hallOf(sim, seat).rec.sieges.findLast((x) => x.outcome === 'second mouth');
   const ends = [
     ['gate', 0.05 + 0.24 * ramp(odds, 0.45, 0.9)],
     ['hunger', years > h.grain ? 0.4 : 0],
-    ['second mouth', caves.length > 0 ? 0.13 : 0.02],
+    ['second mouth', known ? 0.03 : caves.length > 0 ? 0.13 : 0.02],
     ['lifted', 0.1 + 0.05 * years + 0.35 * ramp(odds, 0.5, 0.15)],
   ] as const;
   const roll = r.nextFloat();
@@ -1091,8 +1102,12 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
       `In the ${nth} year they ate the ponies in ${at}, and then the harness, and then {person/${cb}} of ${B} sent for {person/${ca}} of ${A}`,
       `{person/${cb}} of ${B} came out of ${at} after ${time} with an empty flour sack on a pole, and {person/${ca}} of ${A} went in`,
     ]),
-    'second mouth':
-      cave === undefined
+    'second mouth': known
+      ? turn([
+          `The wall that had closed the second mouth of ${at} was a poor one: {person/${ca}} of ${A} had it down in a night, and {person/${cb}} of ${B} was taken from behind`,
+          `Someone in ${at} left the second mouth unbarred for {person/${ca}} of ${A}, and {person/${cb}} of ${B} was taken from behind`,
+        ])
+      : cave === undefined
         ? turn([
             `A herder showed {person/${ca}} of ${A} a second mouth of ${at}, an old air shaft under a thorn bush, and those who watched the gate for {person/${cb}} of ${B} were taken from behind`,
             `Smoke rose from a hillside where nobody lived, and {person/${ca}} of ${A} had it dug up: an air shaft of ${at}, by which {person/${cb}} of ${B} was taken from behind`,
@@ -1137,7 +1152,9 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
             ]),
           }
         : end === 'second mouth'
-          ? { fact: turn(['nobody had watched it, for nobody inside thought that it was known', 'those who had dug it were long dead, and had told nobody']) }
+          ? known
+            ? { event: known.end, how: 'an army had come in by it before, and everybody knew where it was' }
+            : { fact: turn(['nobody had watched it, for nobody inside thought that it was known', 'those who had dug it were long dead, and had told nobody']) }
           : end === 'gate'
             ? { fact: turn([`${A} could send new people every spring, and ${B} could not`, 'whoever has the valley has its timber, and a ram is timber', 'oak burns, however thick it is']) }
             : { fact: turn(['there were stores behind the gate, and none before it', 'nobody can stand in a ditch for ever', 'the land round the gate had been eaten bare by the first summer']) },

@@ -156,6 +156,9 @@ export function eventLine(record: HistoryRecord, e: HistoryEvent): string {
 }
 
 const SMALL = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** "2,400". */
+export const thousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+
 /** "one district", "three districts", "42 districts". */
 export function counted(n: number, one: string, many = `${one}s`): string {
   return `${SMALL[n] ?? n} ${n === 1 ? one : many}`;
