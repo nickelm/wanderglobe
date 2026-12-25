@@ -390,7 +390,13 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
   };
   const under = underSites(rocks, cells, holes, new Set(places.map(({ c }) => c)));
   const all = [
-    ...places.map((x) => ({ ...x, quality: graph.habitability[x.c] / 255, overhead: 0, cave: -1 })),
+    ...places.map((x) => ({
+      ...x,
+      quality: graph.habitability[x.c] / 255,
+      overhead: 0,
+      deep: 0,
+      cave: -1,
+    })),
     ...under.map((x) => ({ ...x, c: x.cell, r: x.region })),
   ];
   const settle: SnapshotPlaces = {
@@ -408,6 +414,7 @@ export function buildSnapshot(world: BuiltWorld): HistorySnapshot {
     ),
     bedrock: Uint8Array.from(all, ({ c }) => bedrock[c]),
     overhead: Float32Array.from(all, ({ overhead }) => overhead),
+    deep: Float32Array.from(all, ({ deep }) => deep),
     cave: Int16Array.from(all, ({ cave }) => cave),
   };
 

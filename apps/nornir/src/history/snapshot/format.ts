@@ -17,6 +17,13 @@
  * check that a run leaves the arrays as they were. `SNAPSHOT_VERSION` moves when the meaning of a
  * field does; a reader refuses a version it does not know.
  *
+ * **Heights.** The builder reads the coarse pass, whose heights are those before erosion. `grid`,
+ * `regions` and `edges` give them as they are (but `regions.rise`): good for telling high land from
+ * low, and on the finished ground about six times as much. What version 3 added (`regions.rise`,
+ * `overhead`, `deep`, a neck's `top`, a dam's `height` and `water`) is an estimate of the finished
+ * ground in meters (`GAIN` in ground.ts). An estimate is all it is: over a cell of 6 km the finished
+ * ground can lie far above or below it, so the engine must confirm a site before it builds there.
+ *
  * Units are SI but for the packed bytes, which say what they hold. Directions are unit vectors
  * from the planet's center (+Y north), as in the engine.
  */
@@ -56,7 +63,7 @@ export interface SnapshotRegions {
   top: Float32Array;
   /** Mean height difference between neighboring cells (m). */
   relief: Float32Array;
-  /** The most the ground rises within 12 km of any place in it (m): its steepest side. */
+  /** The most the finished ground rises within 12 km of any place in it (m), estimated: its steepest side. */
   rise: Float32Array;
   /** Annual mean temperature and the half-range between seasons (°C). */
   temperature: Float32Array;
@@ -130,7 +137,11 @@ export const PLACE_KINDS = [
   'cave',
 ] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
-/** Places to live under the ground: into a mountain, under a bank or a low hill, in a cave. */
+/**
+ * Places to live under the ground: into a mountain, under a bank or low hill, in a cave. A `low hill`
+ * is dry, farmed ground that rises a little within a few kilometers, enough for a bank to dig into:
+ * most farmland has one, and the engine finds the bank.
+ */
 export const UNDER_KINDS: ReadonlySet<PlaceKind> = new Set(['mountain hall', 'low hill', 'cave']);
 
 /** The places where a settlement could stand, a few in every region, some kilometers apart. */
@@ -147,10 +158,15 @@ export interface SnapshotPlaces {
   /** The rock beneath, an index into `ROCKS`, never a loose cover. */
   bedrock: Uint8Array;
   /**
-   * Rock and earth over a room dug level into the slope (m), judged from the coarse ground: half the
-   * rise near it. 0 for places above ground.
+   * Rock and earth over a room dug level into the slope (m), estimated: half the rise near it. 0 for
+   * places above ground.
    */
   overhead: Float32Array;
+  /**
+   * How far down from the door people could dig (m), estimated: through rock that stands, and not
+   * below the sea. 0 for places above ground.
+   */
+  deep: Float32Array;
   /** The cave that opens there, an index into `caves`; −1 for none. */
   cave: Int16Array;
 }
@@ -184,17 +200,17 @@ export const NECK_COASTS = 8;
 /** Where two seas, or two shores of one sea that are far apart by ship, have little land between them. */
 export interface SnapshotNecks {
   count: number;
-  /** Unit directions of the two shores, `from` and `to`. */
+  /** Unit directions of the two shores, `from` and `to`, each between the last cell of land and its water. */
   from: Float32Array;
   to: Float32Array;
   /** The regions its line crosses, from the first shore, `NECK_WIDTH` a neck, −1 for none. */
   regions: Int16Array;
-  /** Length over land and the highest ground on the line (m). */
+  /** Length over land from shore to shore, and the highest ground on the line (m), estimated. */
   length: Float32Array;
   top: Float32Array;
   /** Largest river on the line (m³/s). */
   river: Float32Array;
-  /** The way round by sea (m), −1 where no ship can go round. */
+  /** The length of the way round by sea (m), −1 where no ship can go round. A ship keeps out of the ice where it can. */
   detour: Float32Array;
   /** Coasts that lie nearest by sea off each shore, `NECK_COASTS` a neck, −1 for none; and how far (m). */
   fromCoasts: Int16Array;
@@ -206,15 +222,18 @@ export interface SnapshotNecks {
 /** Columns a dam site has for the regions along the river above and below it. */
 export const DAM_REACH = 4;
 
-/** Where a river passes between two slopes that could hold a dam; candidates only. */
+/** Where a river passes between two slopes, one on each bank, that could hold a dam; candidates only. */
 export interface SnapshotDams {
   count: number;
   dir: Float32Array;
   region: Int16Array;
-  /** The river there (m³/s), and the greatest height the slopes would bear (m). */
+  /** The river there (m³/s), and the greatest height the slopes would bear (m), estimated. */
   river: Float32Array;
   height: Float32Array;
-  /** How far up the river the water would stand at that height (m). */
+  /**
+   * How far up the river the water would stand at that height (m), estimated: to where its bed is as
+   * high. Often a few kilometers, less than a cell, and then in the dam's own region alone.
+   */
   water: Float32Array;
   /** Regions along the river: those the water would stand in, then those below, nearest first; −1 for none. */
   above: Int16Array;
