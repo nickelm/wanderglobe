@@ -7200,6 +7200,49 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 
 **Decided** (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue."). Both stay.
 
+### D-1132 · 2026-12-25 · open · The stag's gift: 1.3 times the speed, and nothing else
+
+**Question** (WP-2.171, D-1034). Niklas, 2026-12-24: "stag is movement speed while turned?" How much, and is speed all of it? **The code today:** in the hjorthamn a fighter moves at 1.3 times whatever its speed would be (`SHAPE_GIFTS.stag`, `Fighter.fleet`). A slow still holds it: a hamstring cut leaves it half of the 1.3. The critical hits are every shape's (D-1040).
+
+**Where 1.3 comes from.** It is Dark Age of Camelot's sprint: "Sprinting gives you a 30% bonus to your current velocity" ([Grab Bag, 2007-11-02](https://www.darkageofcamelot.com/grab-bag-november-2-2007/)) and "The normal player sprint speed is 130% of this value" ([Grab Bag, 2008-02-29](https://www.darkageofcamelot.com/grab-bag-february-29-2008/)). A sprint costs the original's player endurance; the stag has it free for its 30 s.
+
+**The original has a stag.** P-056 calls the stag our own invention, and as Norse lore it is. Camelot itself has one: its Hero of Hibernia can "morph into a large, intimidating stag, which gives a short burst of health" ([class page](https://www.darkageofcamelot.com/class-library-hero/)). The [Hero Guide](https://camelot.allakhazam.com/Hero_Guide.html) gives 20, 30, 40 or 50% more hit points by rank, once in 30 minutes, and no speed. Niklas chose speed before this was found.
+
+**Recommended:** speed alone. Each shape then keeps one gift, and the four stay apart: strength, haste, a charge, pace. Health in place of it, or a fifth more beside it, is a line in the table if Niklas wants the original's.
+
+**For the player** nothing moves by it yet: nobody but a foe takes a shape by the rules before the class arrives in phase 5, and the character controller then has to read `Fighter.speedFactor`.
+
+### D-1133 · 2026-12-25 · open · The hjortbärsärk bears the stag, and one who runs rouses it
+
+**Question** (WP-2.171). Who bears the hjorthamn, and how does it fight? **The code today:** a foe kind of its own, `hjortbarsark`, of all five peoples, with the rage, the roar, the rest and the rule of time of the bärsärk. Speed is worth nothing against one who stands, so two things let it use its gift. It is roused as a bärsärk is, hurt or after 10 s, **and also as its target gets 3 m farther off than it has been in this chase**; and its leash is 150 m, where the others' is 100. It is told from the others before it changes by an oxblood or umber hide, clothes of heather, pine and chalk, and a sword in one hand and an axe in the other.
+
+**Its numbers.** 1.1 times the health of its people's bärsärk and 1.2 times its damage a second: about as hard for one who stands and strikes. Eighty fights of each over eight seeds, all won where no share is given; seconds and health left of 200:
+
+| One foe       | Styles at once: bärsärk | hjortbärsärk     | With the swing: bärsärk | hjortbärsärk     |
+| ------------- | ----------------------- | ---------------- | ----------------------- | ---------------- |
+| människa      | 9.2 s, 115 left         | 10.0 s, 118 left | 9.4 s, 149 left         | 10.1 s, 132 left |
+| dvärg         | 13.5 s, 85 left         | 14.8 s, 89 left  | 13.5 s, 95 left         | 15.1 s, 89 left  |
+| alv           | 6.5 s, 142 left         | 6.7 s, 144 left  | 7.5 s, 170 left         | 8.7 s, 158 left  |
+| vätte         | 4.0 s, 191 left         | 5.1 s, 189 left  | 4.6 s, 194 left         | 5.7 s, 190 left  |
+| troll         | 13.7 s, wins 63%        | 15.8 s, wins 63% | 14.2 s, wins 43%        | 16.3 s, wins 60% |
+| two människor | 17.0 s, wins 57%        | 18.0 s, wins 46% | 17.2 s, wins 85%        | 18.1 s, wins 70% |
+
+The share is the player's.
+
+**Who escapes.** The chase in its rage is 12.2 m/s for a människa, 14.0 for an alv, 11.5 for a vätte and 9.7 for a dvärg and a troll; the player runs at 9. The roar takes 1.6 s and gives a runner its start, so nobody is caught at once:
+
+| One who runs at 9 m/s                | människa           | alv   | vätte | dvärg, troll |
+| ------------------------------------ | ------------------ | ----- | ----- | ------------ |
+| as soon as it is seen, 8 m off       | caught after 123 m | 137 m | 141 m | not caught   |
+| from a fight of 3 s                  | caught after 99 m  | 42 m  | 23 m  | not caught   |
+| as the first, with a cut in the rage | escapes            |       |       |              |
+
+The människa's bärsärk catches none of these runners. With a leash of 100 m nearly all of them reached its end first, which is why it is 150. A dvärg and a troll gain about 0.7 m/s and would need a longer way than any leash gives.
+
+**The name** is provisional: hjortbärsärk, hjortbärsärkar, hjortbärsärken, hjortbärsärkarna, after the galtbärsärk.
+
+**Recommended:** all of it as built. The lesson it teaches is the opposite of the others': do not run from this one, or cut its legs first.
+
 ### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
 
 **Question** (P-058 (1)). May footpaths and trails be laid nearest first, in place of D-582's eager build? **Recommendation.** Yes. One queue holds the links that remain; the place the player picks goes first, and the queue run to its end is the eager build. The finished record must equal the eager one byte for byte, held by a test that lays a seed in several orders. Supersedes D-582.
