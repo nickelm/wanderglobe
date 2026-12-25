@@ -1,5 +1,7 @@
 # Overnight report: the historian
 
+> **Superseded in part, 2026-12-25.** This report describes the historian at commit `f4794150`. Since then the history decides its own towns, vättar live in every history, factions can be allied, and three traces stand in the terrain. The default history has other names and numbers now: see [the second report](towns-and-traces-report.md).
+
 Session of 2026-12-25, seed 1983, branch `claude/quirky-noether-jmjqxs`. Nothing went to `main`, and no code of the engine, the terrain, the water, the renderer or the gameplay slice changed.
 
 All nine stages run end to end. From a snapshot of the world and a seed, the historian simulates 3,000 years in about ten seconds in Node and writes one record: peoples, shards, realms, wars, plagues, faiths, traces and today's factions, each with its causes. A viewer page shows the record on a globe with a timeline. Thirty history seeds on seed 1983 broke no invariant, and none was flagged for a realm that dominates or for a long stretch in which nothing happens.

@@ -26,17 +26,17 @@ I bundled a copy of the graph builder in which `placeSettlements` takes its town
 
 | World 1983              | The engine's own settlements | The history's |
 | ----------------------- | ---------------------------- | ------------- |
-| Cities                  | 6                            | 2             |
-| Towns                   | 65                           | 94            |
-| Villages                | 2,863                        | 3,450         |
-| Hamlets                 | 11,877                       | 12,089        |
-| Roads to be aligned     | 850                          | 342           |
-| Bridges                 | 83                           | 56            |
-| Tracks                  | 13,796                       | 14,804        |
-| Ports                   | 32                           | 32            |
-| Time of the graph stage | 7.2 s                        | 7.5 s         |
+| Cities                  | 6                            | 4             |
+| Towns                   | 65                           | 71            |
+| Villages                | 2,863                        | 3,560         |
+| Hamlets                 | 11,877                       | 11,968        |
+| Roads to be aligned     | 850                          | 280           |
+| Bridges                 | 83                           | 47            |
+| Tracks                  | 13,796                       | 14,744        |
+| Ports                   | 32                           | 28            |
+| Time of the graph stage | 10.4 s                       | 9.9 s         |
 
-Of the 3,132 settlements in the plan, 3,131 came through with their place and their people. The villages include 414 that the engine adds itself, where a hamlet has no village within reach. Only 13 of the history's 96 towns and cities stand on a cell where the engine puts a town. The roads are fewer because the engine aligns roads to places of 650 people and up (D-140), and the history's villages are smaller; the 171 roads that the history itself laid were not used in the trial.
+All 3,103 settlements in the plan came through with their place and their people. The villages include 532 that the engine adds itself, where a hamlet has no village within reach. Only 10 of the history's 75 towns and cities stand on a cell where the engine puts a town. The roads are fewer because the engine aligns roads to places of 650 people and up (D-140), and the history's villages are smaller; the 154 roads that the history itself laid were not used in the trial.
 
 No later stage needed a change.
 
@@ -52,7 +52,7 @@ Option 1, as a package on the world track, in these steps:
 
 1. `WorldGraphInput.settlements` (optional), read by `placeSettlements`. About 25 lines.
 2. The coarse pass split in two, so that the history can run between them: the physical fields, then the graph. The historian needs crossings and ports, which the builder finds before the settlements; it needs neither roads nor names.
-3. `OpenWorldOptions.operators`, passed to `terrainEditsFor` beside the dam walls, for ruins, mounds and old roads. About 5 lines, and it can land first.
+3. `OpenWorldOptions.operators`, passed to `terrainEditsFor` beside the dam walls, for ruins, mounds and old roads. It can land first. The operators need a source kind of their own, as dams have: `editsExcerpt` (`world/networks/seamBake.ts`) reads the references of the kinds `road` and `terraform` as indices into the engine's own lists, so near a tunnel's mouth a trace would select the wrong record.
 4. `worldKey` takes the digest of what was given, so that a cached world is never paired with another history.
 5. Names: the history's names replace the engine's for settlements.
 6. Roads: the roads in the plan that are still in use count as links, whatever the size of the places they join.

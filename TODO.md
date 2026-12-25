@@ -467,7 +467,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 ## Next: Phase 3, History Simulation
 
-**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1130): a thin version of every layer from the world snapshot to the viewer (`/history.html`), without a package number. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/overnight-report.md` has the results.
+**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1130): a thin version of every layer from the world snapshot to the viewer (`/history.html`), without a package number. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/towns-and-traces-report.md` has the results, and `overnight-report.md` the first version.
 
 - [ ] **D-1130, P-059** how the engine takes a history's towns, roads and traces: recommended, an optional input of the graph builder and an `operators` option in `openWorld`, as a package on the world track. It changes the contract (D-680).
 - [ ] **D-1129** the writer that turns traces into terrain edits: awaits review.
