@@ -371,6 +371,8 @@ class TrailSearch {
     let shut: ReadonlyMap<number, number> | null = null;
     /** What shuts an end in, where every place about it was looked at. */
     let closed: WayBlock | null = null;
+    /** Whether a search for the way out of a place stopped at its count. */
+    let spent = false;
     /** Moves an end out of the place it is shut in at. */
     const leave = (end: 'from' | 'to', most: number): 'open' | 'moved' | 'shut' => {
       const pocket = wide.pocket(end === 'from' ? from : to, most);
@@ -379,6 +381,7 @@ class TrailSearch {
       if (typeof way === 'string') {
         if (end === 'to') shut = pocket;
         if (way === 'none') closed ??= wide.closing(pocket);
+        else spent = true;
         return 'shut';
       }
       const places = way.places.slice(0, -1);
@@ -406,7 +409,7 @@ class TrailSearch {
     for (const end of ['to', 'from'] as const)
       if (!got.found && leave(end, WIDE.terrace) === 'moved') got = wide.find(from, to);
     if (got.found) return [...lineOf(got.nodes), ...tail];
-    if (!got.spent) closed ??= got.reason;
+    if (!got.spent && !spent) closed ??= got.reason;
     // No way for a walker was found: one with a few places over the limits.
     got = wide.find(from, to, true);
     // What stops a walker is known only where there was nothing left to look at.

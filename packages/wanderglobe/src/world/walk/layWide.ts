@@ -170,7 +170,7 @@ export class WideSearch {
       },
       within: (x, y) => {
         const near = nodeAt(x, y);
-        return !pocket.has(near) || !inner(near);
+        return this.guide.holds(x, y) && (!pocket.has(near) || !inner(near));
       },
     });
     if (!places) return this.spent ? 'spent' : 'none';
