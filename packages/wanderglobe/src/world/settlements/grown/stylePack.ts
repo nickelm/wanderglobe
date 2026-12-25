@@ -1,0 +1,155 @@
+/**
+ * The style pack (P-065): everything that makes a settlement look and lie as it does, as data.
+ * One generator and one grammar read it; neither may ask for a pack by name. Packs are JSON
+ * files in `src/data/settlements/`, checked by `validatePack`.
+ */
+import type { HouseType, QuarterKind, StreetRole, Surface } from './types';
+
+export type Range = [number, number];
+
+/** A material slot of the kit: what a part's faces are made of, tinted per house. */
+export type Slot =
+  | 'post'
+  | 'board'
+  | 'plaster'
+  | 'stone'
+  | 'thatch'
+  | 'ridge'
+  | 'shingle'
+  | 'turf'
+  | 'paint'
+  | 'iron'
+  | 'pane'
+  | 'cloth'
+  | 'canvas'
+  | 'leaf'
+  | 'earth';
+
+export interface StreetRule {
+  halfWidth: number;
+  /** Steepest grade (rise over run); steeper stretches become steps. */
+  maxGrade: number;
+  surface: Surface;
+  /** Share of its length cobbled, from the heart outward, at wealth 0 and 1. */
+  cobbled: Range;
+}
+
+export interface PlotRule {
+  /** Along the street, back from it, and from the street's edge to the front wall (m). */
+  frontage: Range;
+  depth: Range;
+  setback: Range;
+  /** Between neighbors (m); 0 shares a party wall. */
+  gap: Range;
+}
+
+/** One building type's grammar: masses, roof and the parts that dress it. */
+export interface HouseRule {
+  /** Footprint (m), ridge along the length. */
+  length: Range;
+  width: Range;
+  stories: Range;
+  /** Wall height (m) of the ground floor and of each upper one. */
+  ground: number;
+  upper: number;
+  /** Plinth height above the finished ground on the floor's side (m). */
+  plinth: number;
+  /** Whether the ridge runs along the street or the gable faces it. */
+  ridge: 'along' | 'across' | 'either';
+  /** Roof material by wealth: [material, up to this wealth], ascending. */
+  roof: [RoofMaterial, number][];
+  /** Wall treatments with weights. */
+  walls: { part: 'board' | 'plaster' | 'log' | 'stone'; weight: number }[];
+  /** Overhang (m) of upper stories over the street. */
+  jetty: number;
+  /** Chance or count of each feature. */
+  wing: number;
+  dormers: Range;
+  porch: 'none' | 'small' | 'wide';
+  leanTo: number;
+  chimneys: Range;
+  /** Part ids. */
+  door: string;
+  window: string;
+  /** Further parts of this type (a forge's hood, a mill's wheel, a shop's counter). */
+  extras: string[];
+}
+
+export type RoofMaterial = 'thatch' | 'shingle' | 'turf' | 'slate';
+
+export interface RoofRule {
+  /** Pitch (rad) and the eaves' and gables' overhang (m). */
+  pitch: number;
+  eaves: number;
+  gable: number;
+  /** Kit parts: the eave strip, the field, the ridge and the verge; null draws plain planes. */
+  parts: { eave: string; field: string; ridge: string; verge: string } | null;
+}
+
+/** How the assembled house is bent (`warp.ts`): hand-made, never seamed. */
+export interface WarpRule {
+  /** Ridge sag as a share of the length, and at most (m). */
+  sag: Range;
+  sagMax: number;
+  /** Lean of the whole house (rad). */
+  lean: Range;
+  bulge: number;
+  wobble: number;
+}
+
+export interface StylePack {
+  id: string;
+  title: string;
+  /** The kit's id (`assets/kits/<id>.glb`), or null: every part is a gray box. */
+  kit: string | null;
+  layout: {
+    /** 'organic' streets follow paths and contours; 'grid' lays straight blocks. */
+    plan: 'organic' | 'grid';
+    streets: Record<StreetRole, StreetRule>;
+    /** Cost of climbing against going round, and pull toward the contour (streets.ts). */
+    climb: number;
+    contour: number;
+    /** Spacing between parallel streets at the heart and at the edge (m). */
+    spacing: Range;
+    /** People per house. */
+    household: number;
+    /** Plot rules by quarter. */
+    plots: Record<QuarterKind, PlotRule>;
+    /** What stands on a quarter's plots, with weights. */
+    mix: Record<QuarterKind, Partial<Record<HouseType, number>>>;
+    /** One of each per so many people; the first from the least size named. */
+    services: { type: HouseType; trade: string | null; per: number; from: number }[];
+  };
+  levels: {
+    /** Highest step between neighboring benches before a second wall (m). */
+    step: number;
+    /** Least footprint relief that a bench is cut for (m). */
+    from: number;
+    /** Riser and tread of steps (m). */
+    riser: number;
+    tread: number;
+  };
+  defenses: {
+    /** Least population for a palisade and for a stone wall. */
+    palisade: number;
+    wall: number;
+    height: number;
+    thickness: number;
+    towerSpacing: number;
+  };
+  houses: Partial<Record<HouseType, HouseRule>>;
+  roofs: Partial<Record<RoofMaterial, RoofRule>>;
+  warp: WarpRule;
+  /** Colors (sRGB hex) to draw from per slot; 'stone' is the settlement's own rock. */
+  palette: Partial<Record<Slot, string[]>>;
+  life: {
+    /** Chance per plot or count per 100 m, by what it is; a missing one is never placed. */
+    [prop: string]: number;
+  };
+  names: {
+    /** Inn signs: "the {adjective} {thing}". */
+    signs: { adjectives: string[]; things: string[] };
+    /** Street words by role. */
+    streets: Record<StreetRole, string[]>;
+  };
+}

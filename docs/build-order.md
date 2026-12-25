@@ -3516,6 +3516,21 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 - **Not verified.** Play by hand, a real GPU, a phone in the hand, Safari and Firefox. The page was run in Chromium on software graphics driven by a script, against a dummy that does not strike back at 360 × 640, 390 × 844, 844 × 390 and 1280 × 720, and against a rövare or a bärsärk, to the player's fall too, at 390 × 844 and 844 × 390, without an error. A notice lies over the panel's edge on a phone for its two seconds, as before, and over a hit's number that comes there meanwhile. The player has no shape by the rules yet, so a critical hit with a style's part was seen in the traces' stills and in tests and not as a number on the page.
 - **Questions:** which rule stays (D-1067).
 
+### WP-2.190 Grown settlements
+
+P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+
+- **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
+- **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
+- **c. Slopes**: benches, retaining walls, steps and exposed lower stories through the edit stack (`EditStack.adopt`).
+- **d. Buildings**: a grammar per type, the warp, the kit's renderer, the `modern` stub.
+- **e. Life**: greens, markets, gardens, hedges, fences, orchards, trees, woodpiles, laundry, lanterns.
+- **f. Sizes**: hamlet to city, districts, walls and gates.
+- **g. History**: `SettlementPast`, its stub, and the traces of fires, sieges and booms.
+- **h. Game data**: doors, shops, spawn points, walkable net, names; one enterable inn.
+
+_Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

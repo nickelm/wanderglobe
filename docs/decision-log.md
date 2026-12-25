@@ -7183,3 +7183,47 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 **Question.** Which package after the trails makes the rock of the world most visible? **Recommendation.** WP-2.155, the big forms' frame and mesa country, right after WP-2.124a: cliffs, mesas and skylines whose place the rock decides (D-960). It stops at three frames for Niklas's eye. The footpaths laid after the start (WP-2.174a and b), the ledges (WP-2.124b) and the cut at a cube face's edge (WP-2.168) each come one package later. This amends the order of D-962 and P-058.
 
 **Decided** 2026-12-25 (Niklas: "Yes, right after. Thanks!"). Holds as recommended.
+
+## The grown settlements (2026-12-25)
+
+Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open, and they await his review.
+
+### D-1170 · 2026-12-25 · holds (awaits review) · A settlement kit made by Blender scripts ships in the engine
+
+**Decision.** The engine loads one GLB per style pack from `assets/kits/`, made by Python scripts in `tools/settlementKit/` that Blender runs headless. This amends D-014 and D-698 for the settlement kit alone; every other engine model stays a JSON spec. The parts carry geometry, material slots and vertex colors, and no image textures. **Rationale.** The brief asks for Blender and for committed GLBs. The scripts keep the parts generated and reviewable as text, which was D-014's reason. By Rule 16's test another game on this world would want its towns, so the kit is the engine's.
+
+### D-1171 · 2026-12-25 · holds (awaits review) · `medieval-north` serves the Nordic and Western styles
+
+**Decision.** Settlements of `Style.Nordic` and `Style.Western` use the grown generator with `medieval-north`. Mediterranean, Arid and Tropical keep today's planner and look. **Rationale.** No city on seed 1983 is Nordic, and the brief wants a city. The two styles cover 97% of its settlements. `Style` itself does not change (D-171), so the historian's mapping stays valid. **Cost.** Western cities in a savanna get thatch and turf until the south has a pack.
+
+### D-1172 · 2026-12-25 · holds (awaits review) · Settlement ground joins the live edit stack
+
+**Decision.** `EditStack.adopt` adds a settlement's operators when its plan arrives, and the terrain rebuilds only the tiles they reach, drawing the old ones meanwhile. Plans read the ground without any settlement's edits, so the order of arrival cannot matter. **Rationale.** Planning 2,934 settlements at world open would need some 2,900 fine tiles first, minutes on this machine. Planning only a chosen few would make the ground depend on the list. **Limit.** A reader far from the camera sees the ground without a settlement's edits until that settlement is planned.
+
+### D-1173 · 2026-12-25 · holds (awaits review) · Steps are parts that stand on a ramp
+
+**Decision.** The edits lay a smooth ramp under a flight of steps, and the kit's steps stand on it. This is D-505's option (b). **Rationale.** The terrain mesh is 3 m at its finest and cannot draw a tread.
+
+### D-1174 · 2026-12-25 · holds (awaits review) · Retaining walls stay low
+
+**Decision.** A retaining wall is at most 2.5 m high; a greater drop takes two walls or a house with a lower story. **Rationale.** D-745 switched the road kit's walls off because they read as dark monoliths.
+
+### D-1175 · 2026-12-25 · holds (awaits review) · The engine makes a past where no historian gives one
+
+**Decision.** `SettlementPast` is an optional input. Without it the engine derives one from the site and the seed, on its own random stream. It follows the record on `claude/quirky-noether-jmjqxs` field by field, and adds wealth, trades and fires. It is on neither the world graph nor `/contract` (D-601, D-680). **Rationale.** The historian is not on `main`, and a game without a history still needs towns.
+
+### D-1176 · 2026-12-25 · open · Does `SettlementPast` join the contract?
+
+**Question.** P-047 says the historian's record types join `/contract` when its writer arrives. Should `SettlementPast` go with them? **Today.** It is exported beside the generator. **Recommendation.** Yes, when the historian merges, in one commit with its `WorldGiven`.
+
+### D-1177 · 2026-12-25 · holds (awaits review) · The `modern` pack is a test fixture
+
+**Decision.** `modern` lays a grid of gray boxes and is reachable from tests and tools only. **Rationale.** The brief asks for it as a proof of the interface; D-043 and D-171 keep modern content out of every world.
+
+### D-1178 · 2026-12-25 · holds (awaits review) · Streets and inns get plain English names from facts of the plan
+
+**Decision.** "Ford Street", "Steep Steps", "the Lame Heron": words come from the pack's lists and from what stands there, never from syllables, and each name carries its reason and a stable key. **Rationale.** P-053 wants every name to have provenance, and lets the game's names lie over the engine's by key.
+
+### D-1179 · 2026-12-25 · holds (awaits review) · The ids of this package are reserved on its branch
+
+**Decision.** P-065, WP-2.190 and D-1170 to D-1199 stand in `TODO.md` on `claude/determined-shannon-sj1739` alone. **Rationale.** D-133 reserves by a push to `main`; the brief says never to push there. The numbers leave a gap above every id in use on 2026-12-25.

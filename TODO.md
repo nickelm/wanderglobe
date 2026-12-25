@@ -324,6 +324,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1147 to D-1152: `claude/dazzling-bohr-upjos0`, the classes (P-003), 2026-12-25.
 - D-1057 to D-1064: `claude/vigilant-bohr-26kl2c`, spares for the paths up the slopes (WP-2.124), 2026-12-24.
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
+- P-065, WP-2.190, D-1170 to D-1199: `claude/determined-shannon-sj1739`, the grown settlements, 2026-12-25. Reserved on the branch only, since Niklas ruled out any push to `main`; renumber here if `main` takes them first.
 
 ## Known Gaps
 
