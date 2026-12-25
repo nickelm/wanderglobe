@@ -40,6 +40,7 @@ export type NameType =
   | 'mountain'
   | 'land'
   | 'wood'
+  | 'cave'
   | 'people'
   | 'person'
   | 'dynasty'

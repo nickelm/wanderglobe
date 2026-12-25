@@ -2,6 +2,7 @@
  * Peoples: where they begin, how they grow to what the land carries, move on, mingle, divide and
  * fade, and the settlements they found, leave and come back to.
  */
+import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
@@ -21,9 +22,13 @@ import {
 } from './culture';
 import type { PlaceKind } from '../snapshot/format';
 import type { Licensed } from './land';
+import { DWELLINGS } from './land';
+import type { Dwelling } from './land';
+import { leaveHome, makeHome, openCave } from './caves';
 import { inForce } from './realms';
 import { draw, TICK } from './state';
 import type { LiveCulture, LiveSettlement, Sim } from './state';
+import { DWELLS, outside, roomsOf, UNDER_TUNING } from './under';
 
 export const PEOPLE_TUNING = {
   cultures: [8, 12],
@@ -45,12 +50,21 @@ export const PEOPLE_TUNING = {
   /** The farmers one village holds, and the share of those past that number who still live in it. */
   near: 420,
   crowd: 0.22,
+  /** People to a hall worth another, and to a dwelling; those one dwelling holds, and the rest's share. */
+  hall: 1000,
+  bank: 420,
+  warren: 260,
+  burrows: 0.2,
   /**
    * How long a settlement of ordinary ground lasts (years, to 1/e): sooner by `struck` when
    * something has lately befallen it, and hardly ever a seat or a large town.
    */
   lasts: 6500,
   struck: 22,
+  /** Bands that leave a full hall for another mountain: how often a tick, how far (km), and how many go. */
+  treks: 0.1,
+  trek: 320,
+  trekkers: 160,
   /** Years after which empty houses are roofed again, if what emptied them was not the ground. */
   haunted: 350,
   /** What a court draws of its realm's people, a port of the trade that lands there, and the most. */
@@ -110,16 +124,53 @@ export function findHome(sim: Sim): Homes {
   return { seat, ring };
 }
 
-/** The founding peoples: homelands apart, in families of neighbors, each with a daughter tongue. */
+/** Travel cost between two homelands, against the common one, where one of them is under the ground. */
+const BENEATH = 0.4;
+
+/**
+ * The founding peoples: homelands apart, in families of neighbors, each with a daughter tongue. The
+ * first is of människor (D-981); then each other kind has one where there is land for it, so that
+ * every history has all five, a land that suits it; the rest are drawn, with their kinds.
+ */
 export function foundPeoples(sim: Sim, homes: Homes): void {
-  const { land, ground } = sim;
+  const { land, ground, under } = sim;
   const r = sim.rng('peoples');
+  const kindly = sim.rng('kinds');
   const [least, most] = PEOPLE_TUNING.cultures;
   const wanted = least + r.int(most - least + 1);
   const homelands = [homes.seat];
+  const kinds: PeopleKind[] = ['människor'];
   let near = ground.reach([homes.seat]);
-  let apart: number = PEOPLE_TUNING.apart;
   const enough = Math.min(least, 1 + Math.floor(land.count / PEOPLE_TUNING.peopleOf));
+  const fits = Array.from({ length: land.count }, (_, i) => suits(sim, i));
+  const settleIn = (at: number, kind: PeopleKind): void => {
+    homelands.push(at);
+    kinds.push(kind);
+    near = ground.reach(homelands);
+  };
+  /** What a region is worth to a people that looks for a home. */
+  const worth = (i: number, kind: PeopleKind): number => {
+    const feeds = under.feeds(i, ground.capacity[i], kind);
+    return feeds < 400 || !under.suits(i, kind) ? 0 : feeds * fits[i][kind];
+  };
+  const digs = (kind: PeopleKind): boolean => DWELLS[kind] !== 'above';
+
+  // The kinds with the fewest lands choose first.
+  for (const kind of ['dvärgar', 'trolls', 'alver', 'vättar'] as const) {
+    for (let apart: number = PEOPLE_TUNING.apart; ; apart *= 0.7) {
+      const gap = apart * (digs(kind) ? BENEATH : 1);
+      const at = draw(
+        r,
+        fits.map((x, i) => (near[i] < gap ? 0 : worth(i, kind) * x[kind])),
+      );
+      if (at >= 0) {
+        settleIn(at, kind);
+        break;
+      }
+      if (homelands.length >= enough || apart <= PEOPLE_TUNING.close) break;
+    }
+  }
+  let apart: number = PEOPLE_TUNING.apart;
   while (homelands.length < wanted) {
     const at = draw(
       r,
@@ -132,8 +183,12 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
       apart *= 0.7;
       continue;
     }
-    homelands.push(at);
-    near = ground.reach(homelands);
+    const had = (x: PeopleKind): number => kinds.filter((y) => y === x).length;
+    const weights = PEOPLES.map((x) =>
+      worth(at, x) > 0 ? fits[at][x] / (1 + (x === 'människor' ? 0.35 : 1.6) * had(x)) : 0,
+    );
+    const drawn = draw(kindly, weights);
+    settleIn(at, drawn >= 0 ? PEOPLES[drawn] : 'människor');
   }
 
   // Families: the first homeland, then each time the one farthest from those before.
@@ -162,7 +217,6 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
     return sim.names.found({ key: `family/${k}`, palette, ring: k === 0 ? 0 : ring, year: 0 });
   });
 
-  const kinds = kindsOf(sim, homelands);
   homelands.forEach((home, k) => {
     let family = 0;
     fields.forEach((f, j) => {
@@ -184,47 +238,10 @@ function suits(sim: Sim, home: number): Record<PeopleKind, number> {
     människor: 2.5,
     dvärgar: 0.3 + 2.5 * rugged + 2 * s.ore[home],
     alver: 0.3 + 2 * ramp(s.forest[home], 0.35, 0.8),
-    // Farmland with banks to dig under, and neither moor nor mountain.
+    // Farmland with banks to dig under, and no mountain.
     vättar: 0.3 + 1.6 * ramp(s.habitability[home], 0.1, 0.4) * (1 - rugged),
     trolls: 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged,
   };
-}
-
-/**
- * The kind of people of each homeland. The first is of människor (D-981); each other kind has the
- * homeland that suits it best of those left, so that every history has all five where there is
- * land for them; the rest are drawn.
- */
-function kindsOf(sim: Sim, homelands: readonly number[]): PeopleKind[] {
-  const r = sim.rng('kinds');
-  const suit = homelands.map((h) => suits(sim, h));
-  const out: (PeopleKind | undefined)[] = homelands.map((_, k) =>
-    k === 0 ? 'människor' : undefined,
-  );
-  const others = PEOPLES.filter((k) => k !== 'människor').map((kind) => ({
-    kind,
-    at: r.nextFloat(),
-  }));
-  for (const { kind } of others.sort((a, b) => a.at - b.at)) {
-    let best = -1;
-    suit.forEach((x, k) => {
-      if (!out[k] && (best < 0 || x[kind] > suit[best][kind])) best = k;
-    });
-    if (best >= 0) out[best] = kind;
-  }
-  return out.map((kind, k) => {
-    if (kind) return kind;
-    const had = (x: PeopleKind): number => out.filter((y) => y === x).length;
-    const drawn =
-      PEOPLES[
-        draw(
-          r,
-          PEOPLES.map((x) => suit[k][x] / (1 + (x === 'människor' ? 0.35 : 1.6) * had(x))),
-        )
-      ];
-    out[k] = drawn;
-    return drawn;
-  });
 }
 
 function addCulture(
@@ -287,9 +304,17 @@ function nameCulture(sim: Sim, c: LiveCulture, event: number): void {
 }
 
 /** How a people came through the first dark, where the land allows it. */
-const ARRIVALS: [(sim: Sim, i: number) => boolean, string][] = [
+const ARRIVALS: [(sim: Sim, i: number, kind: PeopleKind) => boolean, string][] = [
   [
-    (sim, i) => ['limestone', 'dolomite', 'marble'].includes(sim.land.stone[i]),
+    (_, __, kind) => kind === 'dvärgar',
+    'had shut themselves in the mountain before the dark, and opened their gate again in',
+  ],
+  [
+    (_, __, kind) => kind === 'vättar',
+    'had sat out the dark under the hills with their seed corn, and opened their doors again in',
+  ],
+  [
+    (sim, i) => sim.land.cavesIn[i].length > 0,
     'had sat out the dark in caves, and lit their first fires under the sky in',
   ],
   [
@@ -312,16 +337,20 @@ const ARRIVALS: [(sim: Sim, i: number) => boolean, string][] = [
   [() => true, 'gathered in the dark after the sundering and lit their fires in'],
 ];
 
+/** How many of them are one kind's own. */
+const OWN_ARRIVALS = 2;
+
 /** The founding peoples step out of the dark after the sundering. */
 export function settleHomelands(sim: Sim, sundering: number): void {
   const told = ARRIVALS.map(() => 0);
   for (const c of [...sim.cultures]) {
     const home = c.rec.homeland;
-    sim.people[home] = Math.min(1500, Math.max(300, sim.ground.capacity[home] * 0.45));
-    // The way least told so far, the first of them that is true of the land.
+    sim.people[home] = Math.min(1500, Math.max(300, sim.carries(home, c.rec.people) * 0.9));
+    // The way least told so far, the first of them that is true of the land; those of one kind alone first.
     let way = -1;
     ARRIVALS.forEach(([fits], k) => {
-      if ((way < 0 || told[k] < told[way]) && fits(sim, home)) way = k;
+      if (way >= 0 && (way < OWN_ARRIVALS || told[k] >= told[way])) return;
+      if (fits(sim, home, c.rec.people)) way = k;
     });
     told[way]++;
     const e = sim.emit(
@@ -340,6 +369,8 @@ export function settleHomelands(sim: Sim, sundering: number): void {
     );
     nameCulture(sim, c, e.id);
     sim.setCulture(home, c.rec.id, e.id);
+    // Those who sat out the dark in a cave remember which.
+    if (ARRIVALS[way][1].includes('in caves')) openCave(sim, sim.land.cavesIn[home][0], e.id);
     settle(sim, home, [{ event: e.id, how: 'the people had come through the dark there' }]);
     nameFeatures(sim, home, e.id);
   }
@@ -391,15 +422,25 @@ export function growPeoples(sim: Sim): void {
   // Those the land no longer feeds, or who flee it, go where there is room.
   const seaReach = 40 + sim.year * 0.14;
   const arrivals: { from: number; to: number; count: number }[] = [];
+  /** How many a region would feed if some of a kind came to it; none where they cannot live. */
+  const roomFor = (to: number, kind: PeopleKind): number => {
+    if (!sim.under.suits(to, kind)) return 0;
+    const there = sim.kindIn(to);
+    if (there === undefined || there === kind) return sim.carries(to, kind);
+    // Those who are there already eat too; who digs has room beneath them.
+    const now = sim.carries(to);
+    return kind === 'dvärgar' ? Math.max(now, sim.carries(to, kind)) : now;
+  };
   for (let i = 0; i < n; i++) {
     const p = people[i];
     if (p < 100 || full[i] < 0.25) continue;
     let to = -1;
     let score = 0;
     let cost = 1;
+    const kind = sim.kindIn(i)!;
     for (const w of ground.ways[i]) {
       if (w.bySea && w.cost > seaReach) continue;
-      const k = sim.carries(w.to);
+      const k = roomFor(w.to, kind);
       if (k < 30) continue;
       const room = full[i] - people[w.to] / k;
       if (room < 0.15) continue;
@@ -409,7 +450,7 @@ export function growPeoples(sim: Sim): void {
       if (v > score) [to, score, cost] = [w.to, v, w.cost];
     }
     if (to < 0) continue;
-    const room = Math.min(1, full[i] - people[to] / Math.max(1, sim.carries(to)));
+    const room = Math.min(1, full[i] - people[to] / Math.max(1, roomFor(to, kind)));
     let count = p * T.moves * room * Math.min(1, land.step / cost);
     if (people[to] <= 0) {
       // Empty land is settled by a band that sets out together, or not at all.
@@ -423,7 +464,43 @@ export function growPeoples(sim: Sim): void {
     people[a.from] -= count;
     arrive(sim, a.from, a.to, count);
   }
+  trek(sim, full, seaReach);
   mingle(sim);
+}
+
+/**
+ * A full mountain sends a band to another one, days away over land that has none: halls lie
+ * scattered, and their people spread from height to height where farmers spread from field to field.
+ */
+function trek(sim: Sim, full: Float64Array, seaReach: number): void {
+  const T = PEOPLE_TUNING;
+  const r = sim.rng('treks');
+  const { people, under, ground } = sim;
+  for (let i = 0; i < sim.land.count; i++) {
+    if (people[i] < 4 * T.trekkers || full[i] < 0.8 || sim.shareOf(i, 'hall') < 0.5) continue;
+    if (sim.kindIn(i) !== 'dvärgar' || !r.chance(T.treks)) continue;
+    const far = ground.reach([i], Math.min(T.trek, 120 + seaReach));
+    const at = draw(
+      r,
+      Array.from(far, (d, j) => {
+        if (j === i || d === Infinity || !under.can.hall[j]) return 0;
+        const there = sim.kindIn(j);
+        // A mountain that has its people already, or whose folk just moved in, is not empty rock.
+        if (sim.shareOf(j, 'hall') > 0.02) return 0;
+        const room =
+          sim.carries(j, 'dvärgar') - (there === undefined ? people[j] : 0.5 * people[j]);
+        return room < 2 * T.trekkers ? 0 : room / (60 + d);
+      }),
+    );
+    if (at < 0) continue;
+    people[i] -= T.trekkers;
+    if (sim.culture[at] >= 0) {
+      const culture = sim.culture[i];
+      arrive(sim, i, at, T.trekkers);
+      if (sim.minority[at] === culture && sim.standingOf(at, 'hall').length === 0)
+        settle(sim, at, [{ fact: `the halls of ${sim.place(i)} were full, and there was rock here nobody had cut` }], culture, i); // prettier-ignore
+    } else arrive(sim, i, at, T.trekkers);
+  }
 }
 
 /** People of one region come to live in another. */
@@ -461,13 +538,42 @@ function arrive(sim: Sim, from: number, to: number, count: number): void {
   addMinority(sim, to, culture, count / (was + count));
 }
 
+/** Whether the minority of a region has a home of its own there, under the ground beside the others. */
+function lodges(sim: Sim, region: number): boolean {
+  const m = sim.minority[region];
+  if (m < 0 || sim.culture[region] < 0) return false;
+  const own = DWELLS[sim.cultures[m].rec.people];
+  return own !== DWELLS[sim.kindIn(region)!] && sim.standingOf(region, own).length > 0;
+}
+
 function addMinority(sim: Sim, region: number, culture: number, share: number): void {
   if (sim.minority[region] === culture)
     sim.minorityShare[region] = sim.minorityShare[region] * (1 - share) + share;
-  else if (sim.minorityShare[region] < share || sim.minority[region] < 0) {
+  else if (
+    sim.minority[region] < 0 ||
+    (sim.minorityShare[region] < share && !lodges(sim, region))
+  ) {
     sim.minority[region] = culture;
     sim.minorityShare[region] = Math.max(share, 0.01);
-  } else sim.minorityShare[region] -= share * 0.5;
+  }
+  // Who has halls or fields of their own beside a people of the other sort does not melt into it.
+  else if (!lodges(sim, region)) sim.minorityShare[region] -= share * 0.5;
+}
+
+/** Two peoples share a district, one over the ground and one under it: each comes to what it can live on. */
+function abide(sim: Sim, i: number): void {
+  const { fields } = UNDER_TUNING;
+  const kind = sim.kindIn(i)!;
+  const less = sim.cultures[sim.minority[i]].rec.people;
+  let to: number = UNDER_TUNING.lodgers;
+  if (kind === 'dvärgar' || less === 'dvärgar') {
+    // The mountain feeds the one, the fields the other.
+    const above = sim.ground.capacity[i] * sim.skill;
+    const under = sim.under.table[i] * sim.skill + sim.under.bread[i];
+    const halls = (under + 0.1 * fields * above) / Math.max(1, under + above);
+    to = Math.min(0.9, less === 'dvärgar' ? halls : 1 - halls);
+  }
+  sim.minorityShare[i] += (to - sim.minorityShare[i]) * UNDER_TUNING.shift;
 }
 
 /** Subjects take the speech of those who rule them, and settlers in number bring their own. */
@@ -478,18 +584,25 @@ function mingle(sim: Sim): void {
     if (c < 0) continue;
     const realm = sim.owner[i];
     const ruling = realm >= 0 ? sim.realms[realm].rec.culture : -1;
-    if (ruling >= 0 && ruling !== c) {
+    // A rule does not make diggers of farmers, nor farmers of those who live in the mountain.
+    const teaches =
+      ruling >= 0 &&
+      ruling !== c &&
+      DWELLS[sim.cultures[ruling].rec.people] === DWELLS[sim.cultures[c].rec.people];
+    if (teaches) {
       // Faster in an open culture and near the capital, slower among the insular.
       const near = 1 - 0.6 * clamp01(sim.realms[realm].far[i] / 400);
       const yields = 1 - 0.5 * Math.max(0, sim.cultures[c].rec.traits.insularity);
       addMinority(sim, i, ruling, 0.018 * near * yields);
-    } else if (sim.minority[i] >= 0) {
+    }
+    if (sim.minority[i] >= 0 && lodges(sim, i)) abide(sim, i);
+    else if (sim.minority[i] >= 0 && !teaches) {
       sim.minorityShare[i] *= 0.985;
       if (sim.minorityShare[i] < 0.005) sim.minority[i] = -1;
     }
     if (sim.minorityShare[i] <= 0.5) continue;
     const to = sim.minority[i];
-    if (sim.cultures[to].rec.died >= 0) {
+    if (sim.cultures[to].rec.died >= 0 || !sim.under.suits(i, sim.cultures[to].rec.people)) {
       sim.minority[i] = -1;
       sim.minorityShare[i] = 0;
       continue;
@@ -539,8 +652,11 @@ export function turnRegion(sim: Sim, i: number, to: number, event: number): void
   sim.minority[i] = old;
   sim.minorityShare[i] = Math.min(0.45, Math.max(0, 1 - sim.minorityShare[i]));
   const r = sim.rng('takeover');
+  const dwelling = DWELLS[sim.cultures[to].rec.people];
   for (const id of sim.standing[i]) {
     const s = sim.settlements[id];
+    // Whoever still lives under the others, or over them, keeps the name they gave it.
+    if (s.site.dwelling !== dwelling) continue;
     // A great town keeps its name more often than a village does.
     const keep = 1 + ramp(s.people, 500, 8000) * 2;
     const how: Takeover[] = ['adopted', 'reinterpreted', 'translated', 'replaced'];
@@ -596,6 +712,8 @@ interface Leaving {
 interface Ending {
   key: string;
   kind?: readonly PlaceKind[];
+  /** True only of places above the ground. */
+  sky?: true;
   when?: (x: Leaving) => boolean;
   why: (x: Leaving) => Cause;
 }
@@ -679,9 +797,61 @@ const ENDINGS: readonly Ending[] = [
     when: ({ sim, region }) => sim.land.s.regions.moisture[region] > 0.6,
     why: fact('it lay low, and the water stood between the houses every spring'),
   },
+  {
+    key: 'vein',
+    kind: ['mountain hall'],
+    when: ({ sim, region }) => sim.land.s.regions.ore[region] > 0.1,
+    why: fact('the vein they had followed into the mountain ran out'),
+  },
+  {
+    key: 'flood',
+    kind: ['mountain hall', 'cave'],
+    when: ({ sim, region }) => sim.land.s.regions.moisture[region] > 0.35,
+    why: fact('water rose in the lower halls faster than it could be carried out'),
+  },
+  {
+    key: 'roof',
+    kind: ['mountain hall'],
+    why: fact('a roof came down in the oldest hall, and nobody trusted the others after'),
+  },
+  {
+    key: 'smoke',
+    kind: ['mountain hall', 'cave'],
+    why: fact('the shafts had closed, and the smoke of the fires no longer found its way out'),
+  },
+  {
+    key: 'carts',
+    kind: ['mountain hall', 'cave'],
+    when: ({ sim, region }) => sim.under.bread[region] < 60,
+    why: fact('few carts of grain came so far up, and the herds did not feed them all'),
+  },
+  {
+    key: 'slip',
+    kind: ['low hill'],
+    why: fact('the bank slid one wet spring and closed half the doors'),
+  },
+  {
+    key: 'seep',
+    kind: ['low hill'],
+    when: ({ sim, region }) => sim.land.s.regions.moisture[region] > 0.45,
+    why: fact('water seeped through the roofs every spring'),
+  },
+  {
+    key: 'plow',
+    kind: ['low hill'],
+    when: ({ sim, region }) => sim.year > 0.3 * sim.end && sim.people[region] > 600,
+    why: fact('the fields above were plowed deeper every year, until roots and light came in'),
+  },
+  {
+    key: 'roots',
+    kind: ['low hill'],
+    when: ({ sim, region }) => sim.land.s.regions.forest[region] > 0.3,
+    why: fact('the roots of the wood had broken the roofs'),
+  },
   // What the land and the time do to any place.
   {
     key: 'fire',
+    sky: true,
     when: ({ sim, region }) => sim.land.s.regions.moisture[region] < 0.7,
     why: fact('it had burned down one dry night, and nobody built it up again'),
   },
@@ -707,11 +877,13 @@ const ENDINGS: readonly Ending[] = [
   },
   {
     key: 'port',
+    sky: true,
     when: (x) => !x.sim.ground.isPort(x.s.site) && x.sim.ground.isPort(site(x)),
     why: ({ to }) => ({ fact: `the ships put in at {settlement/${to}}, and the trade was there` }),
   },
   {
     key: 'mill',
+    sky: true,
     when: (x) => !x.s.site.river && site(x)?.river === true,
     why: ({ to }) => ({ fact: `{settlement/${to}} had the river to turn its mills` }),
   },
@@ -747,7 +919,10 @@ function endingOf(x: Leaving, hit: readonly Cause[]): Cause[] {
     ),
   );
   const fits = ENDINGS.filter(
-    (e) => (e.kind === undefined || e.kind.includes(s.site.kind)) && (!e.when || e.when(x)),
+    (e) =>
+      (e.kind === undefined || e.kind.includes(s.site.kind)) &&
+      !(e.sky && s.rec.under) &&
+      (!e.when || e.when(x)),
   );
   const fresh = fits.filter((e) => !near.has(e.key));
   const pool = fresh.length > 0 ? fresh : fits;
@@ -769,7 +944,8 @@ export function settle(
   from = -1,
 ): number {
   const r = sim.rng('settling');
-  const sites = sim.land.sites[region];
+  const dwelling = DWELLS[sim.cultures[settlers].rec.people];
+  const sites = sim.land.sitesOf(region, dwelling);
   const stands = new Set(sim.standing[region].map((id) => sim.settlements[id].site));
   const late = sim.year / sim.end;
   const empty = new Map(
@@ -791,12 +967,13 @@ export function settle(
   if (ruin !== undefined) return refound(sim, ruin, settlers, because) + 1;
   const id = sim.settlements.length;
   const first = sim.standing[region].length === 0 && sim.culture[region] < 0;
+  const beside = !first && sim.culture[region] >= 0 && settlers !== sim.culture[region];
   const where = ` ${PLACE_WORDS[site.kind]}`;
   const e = sim.emit(
     'settlement-founded',
     region,
     from >= 0
-      ? `The {culture/${settlers}} came from ${sim.place(from)} into empty land and founded {settlement/${id}}${where}`
+      ? `The {culture/${settlers}} came from ${sim.place(from)} ${beside ? `among the {culture/${sim.culture[region]}}` : 'into empty land'} and founded {settlement/${id}}${where}`
       : `The {culture/${settlers}} founded {settlement/${id}}${where}`,
     {
       who: [
@@ -831,6 +1008,12 @@ export function settle(
       people: [],
       peak: 0,
       events: [e.id],
+      under: dwelling !== 'above',
+      cave: site.cave,
+      levels: 0,
+      depth: 0,
+      digs: [],
+      above: 0,
     },
     site,
     // Some places have luck, and the first in a region has a start on the rest.
@@ -840,26 +1023,37 @@ export function settle(
     noted: -1,
     best: { people: 0, year: sim.year, events: sim.events.length },
     least: { people: 0, year: sim.year },
-    under: -1,
+    leftBy: -1,
+    dug: 0,
     spent: '',
   });
+  dig(sim, sim.settlements[id], 0);
+  makeHome(sim, sim.settlements[id], settlers, e);
   joinIn(sim, region, id);
   if (sim.culture[region] < 0) sim.setCulture(region, settlers, e.id);
   share(sim, region);
   return id + 1;
 }
 
+/** What is done to a place to live in it again: after generations, and after some years. */
+const AGAIN: Readonly<Record<Dwelling, readonly [long: string, short: string]>> = {
+  above: ['built on the old footings', 'roofed the empty houses'],
+  hall: ['cleared the fallen gate', 'lit the fires in the dark halls'],
+  bank: ['dug out the old rooms', 'swept the empty rooms'],
+};
+
 function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
   const s = sim.settlements[id];
   const { region } = s.rec;
   const left = lastState(s);
   const long = sim.year - left.year > 90;
+  const words = AGAIN[s.site.dwelling];
   const e = sim.emit(
     'settlement-refounded',
     region,
     long
-      ? `The {culture/${settlers}} built on the old footings of {settlement/${id}} and lived there again`
-      : `The {culture/${settlers}} roofed the empty houses of {settlement/${id}} and lived there again`,
+      ? `The {culture/${settlers}} ${words[0]} of {settlement/${id}} and lived there again`
+      : `The {culture/${settlers}} ${words[1]} of {settlement/${id}} and lived there again`,
     {
       who: [['founder', `culture/${settlers}`]],
       because: [
@@ -872,6 +1066,7 @@ function refound(sim: Sim, id: number, settlers: number, because: Cause[]): numb
     },
   );
   setState(sim, s, 'thriving', e.id);
+  makeHome(sim, s, settlers, e);
   sim.ruined[region].splice(sim.ruined[region].indexOf(id), 1);
   joinIn(sim, region, id);
   if (sim.culture[region] < 0) sim.setCulture(region, settlers, e.id);
@@ -887,7 +1082,7 @@ function refound(sim: Sim, id: number, settlers: number, because: Cause[]): numb
   );
   // Under a new name, the sentence says which place it was.
   if (sim.names.formAt(sim.settlementName(id), sim.year) !== was)
-    e.text = `The {culture/${settlers}} ${long ? 'built on the old footings' : 'roofed the empty houses'} of ${was}, and called the place {settlement/${id}}`;
+    e.text = `The {culture/${settlers}} ${words[long ? 0 : 1]} of ${was}, and called the place {settlement/${id}}`;
   share(sim, region);
   return id;
 }
@@ -915,7 +1110,9 @@ export function ruin(sim: Sim, id: number, event: number): void {
   const { region } = s.rec;
   setState(sim, s, 'ruined', event);
   s.people = 0;
-  s.under = sim.owner[region];
+  leaveHome(sim, s, event);
+  s.leftBy = sim.owner[region];
+  s.rec.above = 0;
   note(sim, s);
   sim.standing[region].splice(sim.standing[region].indexOf(id), 1);
   sim.ruined[region].push(id);
@@ -983,43 +1180,114 @@ const sizeWords = (n: number): string => {
  * so what they are measured by shrinks with them.
  */
 function joinIn(sim: Sim, region: number, id: number): void {
-  const list = sim.standing[region];
+  const { dwelling } = sim.settlements[id].site;
+  const list = [...sim.standingOf(region, dwelling)];
   const sum = list.reduce((n, x) => n + sim.settlements[x].pull, 0);
   const after = sum + sim.settlements[id].pull;
   for (const x of list) {
     const { best, least, pull } = sim.settlements[x];
-    const before = housed(sim, region, pull / sum);
-    const left = before > 0 ? housed(sim, region, pull / after) / before : 1;
+    const before = housed(sim, region, dwelling, pull / sum);
+    const left = before > 0 ? housed(sim, region, dwelling, pull / after) / before : 1;
     best.people *= left;
     least.people *= left;
   }
-  list.push(id);
+  sim.standing[region].push(id);
+}
+
+/** How the people live to whom the bread of other regions comes: those of the capital, or the most. */
+function townOf(sim: Sim, region: number): Dwelling {
+  const realm = sim.owner[region];
+  const seat = realm >= 0 && sim.realms[realm].capitalRegion === region ? sim.realms[realm].capital : -1; // prettier-ignore
+  if (seat >= 0 && sim.settlements[seat].state !== 'ruined') return sim.settlements[seat].site.dwelling; // prettier-ignore
+  const kind = sim.kindIn(region);
+  return kind ? DWELLS[kind] : 'above';
 }
 
 /**
- * How many live in a settlement that has this share of its region. Farmers live within a walk of
- * their fields: past so many the rest have hamlets of their own. Whoever eats the bread of other
+ * How many live in a settlement that has this share of those of its region who live as it does.
+ * Farmers live within a walk of their fields: past so many the rest have hamlets of their own; so do
+ * vättar under a bank. A hall holds nearly all the dvärgar there are. Whoever eats the bread of other
  * regions lives in the town it comes to.
  */
-function housed(sim: Sim, region: number, share: number): number {
-  const { near, crowd } = PEOPLE_TUNING;
-  const townsfolk = Math.min(sim.fed[region], sim.people[region] * 0.85);
-  const farm = (sim.people[region] - townsfolk) * 0.92 * share;
+function housed(sim: Sim, region: number, dwelling: Dwelling, share: number): number {
+  const { near, crowd, warren, burrows } = PEOPLE_TUNING;
+  const all = sim.people[region];
+  const part = sim.shareOf(region, dwelling);
+  const town = townOf(sim, region);
+  // A capital of one kind among the other draws some of all; else the town is fed from its own.
+  const own = sim.shareOf(region, town);
+  const fed = Math.min(sim.fed[region], all * 0.85 * Math.max(own, 0.3));
+  const townsfolk = town === dwelling ? fed : 0;
+  const rest = (own < 0.3 ? (all - fed) * part : all * part - townsfolk) * share;
+  if (dwelling === 'hall') return townsfolk * share + rest * 0.97;
+  // Nobody packs a town under a farm: the court's people have rooms in every hill round it.
+  if (dwelling === 'bank') {
+    const all = townsfolk * share + rest * 0.92;
+    return all > warren ? warren + (all - warren) * burrows : all;
+  }
+  const farm = rest * 0.92;
   return townsfolk * share + (farm > near ? near + (farm - near) * crowd : farm);
 }
 
 /** Shares a region's people out over its settlements; the rest live in hamlets and farms. */
 function share(sim: Sim, region: number): void {
-  const list = sim.standing[region];
-  let sum = 0;
-  for (const id of list) sum += sim.settlements[id].pull;
-  for (const id of list) {
-    const s = sim.settlements[id];
-    s.people = housed(sim, region, s.pull / sum);
-    if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
-    if (s.people > s.best.people) measure(sim, s);
-    if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
+  for (const dwelling of DWELLINGS) {
+    const list = sim.standingOf(region, dwelling);
+    let sum = 0;
+    for (const id of list) sum += sim.settlements[id].pull;
+    for (const id of list) {
+      const s = sim.settlements[id];
+      s.people = housed(sim, region, dwelling, s.pull / sum);
+      if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
+      if (s.people > s.best.people) measure(sim, s);
+      if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
+    }
   }
+}
+
+/** Those who live in a place dig on for so many years. */
+function dig(sim: Sim, s: LiveSettlement, years: number): void {
+  const { rec, site } = s;
+  if (!rec.under) return;
+  s.dug += s.people * years;
+  const cave = site.cave >= 0 ? sim.land.caves[site.cave] : undefined;
+  const { levels, depth } = roomsOf({
+    dwelling: site.dwelling,
+    dug: s.dug,
+    rock: sim.land.rockOf(site),
+    cave: cave?.kind === 'karst cave' ? cave.levels : 0,
+  });
+  if (levels <= rec.levels) return;
+  [rec.levels, rec.depth] = [levels, depth];
+  rec.digs.push({ year: sim.year, levels });
+}
+
+/** People of a region who live under the ground today. */
+export function peopleUnder(sim: Sim, region: number): number {
+  const late = sim.year / sim.end;
+  let sum = 0;
+  for (const dwelling of ['hall', 'bank'] as const) {
+    let rest = sim.people[region] * sim.shareOf(region, dwelling);
+    if (rest <= 0) continue;
+    for (const id of sim.standingOf(region, dwelling)) {
+      const s = sim.settlements[id];
+      sum += s.people * (1 - outside(dwelling, sim.land.quality(s.site), late));
+      rest -= s.people;
+    }
+    // Vättar who live alone have a room under some farm; dvärgar outside a hall are herders.
+    if (dwelling === 'bank') sum += Math.max(0, rest) * 0.85;
+  }
+  return Math.min(sum, sim.people[region]);
+}
+
+/** Writes down how many live over each settlement under the ground, at the end. */
+export function countAbove(sim: Sim): void {
+  for (const s of sim.settlements)
+    if (s.rec.under && s.state !== 'ruined')
+      s.rec.above = Math.round(
+        s.rec.people[s.rec.people.length - 1].people *
+          outside(s.site.dwelling, sim.land.quality(s.site), sim.year / sim.end),
+      );
 }
 
 function note(sim: Sim, s: LiveSettlement): void {
@@ -1076,55 +1344,101 @@ function feedTowns(sim: Sim): void {
     }
 }
 
+/** The settlements of those in a region who live in one way: one more, or one fewer. */
+function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
+  const T = PEOPLE_TUNING;
+  const part = sim.shareOf(i, dwelling);
+  if (part <= 0 && sim.standing[i].length === 0) return;
+  const list = sim.standingOf(i, dwelling);
+  const p = sim.people[i];
+  if (part <= 0) {
+    // Their kind is gone from the district, and the last of them leave.
+    for (const id of [...list])
+      if (!isCapital(sim, id) && r.chance(0.3)) {
+        const why = sim.causesOf(sim.blows[i], 1, 0.3);
+        abandon(sim, id, [...why, { fact: `nobody was left there but the {culture/${sim.culture[i]}}, who live otherwise` }]); // prettier-ignore
+      }
+    return;
+  }
+  const mine = DWELLS[sim.kindIn(i)!] === dwelling;
+  const settlers = mine ? sim.culture[i] : sim.minority[i];
+  // A city's people live in the city, and ask for no more villages.
+  const heads = Math.max(0, p - sim.fed[i]) * part;
+  const each = dwelling === 'hall' ? T.hall : dwelling === 'bank' ? T.bank : T.village;
+  const wanted = Math.max(
+    1,
+    Math.min(sim.land.sitesOf(i, dwelling).length, Math.round(heads / each)),
+  );
+  if (list.length === 0) {
+    if (p * part >= (mine ? 25 : 90)) settle(sim, i, [{ fact: FIRST[dwelling] }], settlers);
+  } else if (
+    list.length < wanted &&
+    p * part > (dwelling === 'hall' ? 500 : 90) * (list.length + 1) &&
+    r.chance(0.3)
+  ) {
+    settle(
+      sim,
+      i,
+      [
+        {
+          event: sim.settlements[list[0]].rec.states[0].event,
+          how: `{settlement/${list[0]}} had grown and ${FULL[dwelling]}`,
+        },
+      ],
+      settlers,
+    );
+  } else if (list.length > wanted + 1 && r.chance(0.04)) {
+    const least = list
+      .filter((id) => !isCapital(sim, id))
+      .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
+    const most = list.reduce((a, b) =>
+      sim.settlements[b].people > sim.settlements[a].people ? b : a,
+    );
+    const why = sim.causesOf(sim.blows[i], 2);
+    abandon(
+      sim,
+      least,
+      why.length > 0 ? why : [{ fact: `its young people had gone to {settlement/${most}}` }],
+    );
+  }
+}
+const FIRST: Readonly<Record<Dwelling, string>> = {
+  above: 'the farms had grown together',
+  hall: 'the herders had cut rooms into the slope, one beside the other',
+  bank: 'one family had dug beside another under the same hill',
+};
+const FULL: Readonly<Record<Dwelling, string>> = {
+  above: 'its fields were far to walk',
+  hall: 'its halls were full',
+  bank: 'its hill had no room for another door',
+};
+
 /** Settlements founded where the people have room to spread, and left where they have not. */
 export function growSettlements(sim: Sim): void {
   const { land } = sim;
   const T = PEOPLE_TUNING;
   const r = sim.rng('settlements');
+  const late = sim.year / sim.end;
   feedTowns(sim);
   for (let i = 0; i < land.count; i++) {
     const p = sim.people[i];
     if (p <= 0 || sim.culture[i] < 0) continue;
-    const sites = land.sites[i];
-    // A city's people live in the city, and ask for no more villages.
-    const wanted = Math.max(
-      1,
-      Math.min(sites.length, Math.round(Math.max(0, p - sim.fed[i]) / T.village)),
-    );
-    const list = sim.standing[i];
-    if (list.length === 0 && p >= 25) settle(sim, i, [{ fact: 'the farms had grown together' }]);
-    else if (list.length < wanted && p > 90 * (list.length + 1) && r.chance(0.3)) {
-      settle(sim, i, [
-        {
-          event: sim.settlements[list[0]].rec.states[0].event,
-          how: `{settlement/${list[0]}} had grown and its fields were far to walk`,
-        },
-      ]);
-    } else if (list.length > wanted + 1 && r.chance(0.04)) {
-      const least = list
-        .filter((id) => !isCapital(sim, id))
-        .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
-      const why = sim.causesOf(sim.blows[i], 2);
-      abandon(
-        sim,
-        least,
-        why.length > 0
-          ? why
-          : [{ fact: `its young people had gone to {settlement/${sim.seatOf(i)}}` }],
-      );
-    }
+    for (const dwelling of DWELLINGS) spread(sim, i, dwelling, r);
     for (const id of [...sim.standing[i]]) {
       const s = sim.settlements[id];
       // Nobody gives up a place they have just built, a seat, or the only one there is.
-      if (sim.standing[i].length < 2 || isCapital(sim, id)) continue;
-      if (sim.year - lastState(s).year < 40) continue;
+      if (sim.year - lastState(s).year < 40 || isCapital(sim, id)) continue;
+      const beside = sim.standingOf(i, s.site.dwelling);
+      if (beside.length < 2) continue;
       const hit = sim.causesOf(sim.blows[i], 1, 0.3);
       const firm =
-        (s.people > 1000 ? 4 : s.people > 400 ? 2 : 1) * (0.5 + 2 * land.quality(s.site));
+        (s.people > 1000 ? 4 : s.people > 400 ? 2 : 1) *
+        (0.5 + 2 * land.quality(s.site)) *
+        (s.site.dwelling === 'hall' ? 2 : 1);
       const [first, last] = FASHION[s.site.kind] ?? [1, 1];
-      const rate = TICK / (T.lasts * firm * lerp(first, last, sim.year / sim.end));
+      const rate = TICK / (T.lasts * firm * lerp(first, last, late));
       if (!r.chance(rate * (hit.length > 0 ? T.struck : 1))) continue;
-      const to = sim.standing[i].reduce(
+      const to = beside.reduce(
         (a, b) =>
           b !== id && (a < 0 || sim.settlements[b].people > sim.settlements[a].people) ? b : a,
         -1,
@@ -1133,7 +1447,10 @@ export function growSettlements(sim: Sim): void {
       abandon(sim, id, [...why, { fact: `there was room for them in {settlement/${to}}` }]);
     }
     share(sim, i);
-    for (const id of sim.standing[i]) markSize(sim, id);
+    for (const id of sim.standing[i]) {
+      dig(sim, sim.settlements[id], TICK);
+      markSize(sim, id);
+    }
   }
 }
 
@@ -1395,10 +1712,7 @@ function nameFeatures(sim: Sim, region: number, event: number): void {
     named(sim).add(f);
     const own = WORDS_OF[feature.kind] ?? [['land', 1]];
     // What is true of the region is only half as true of the whole river or range.
-    const local = sim.land
-      .concepts(region)
-      .filter(([c]) => !HEADS.has(c))
-      .map(([c, w]) => [c, w * 0.5] as Licensed[number]);
+    const local = landWords(sim, region).map(([c, w]) => [c, w * 0.5] as Licensed[number]);
     const name = sim.names.coin({
       entity: `feature/${f}`,
       type: TYPE_OF[feature.kind] ?? 'land',
@@ -1410,6 +1724,10 @@ function nameFeatures(sim: Sim, region: number, event: number): void {
     sim.features.push({ feature: f, names: [{ year: sim.year, name: name.id }] });
   }
 }
+/** What is true of a region, for the name of something in it that is no settlement. */
+export const landWords = (sim: Sim, region: number): Licensed =>
+  sim.ground.concepts(region).filter(([c]) => !HEADS.has(c));
+
 /** Words for places that a river or a range is not. */
 const HEADS = new Set<string>([
   'river', 'stream', 'ford', 'lake', 'marsh', 'sea', 'bay', 'harbor', 'coast', 'mountain', 'hill',

@@ -6,8 +6,8 @@
  */
 import type { ConceptId } from '../../naming/types';
 import { clamp01, lerp, log, ramp } from '../maths';
-import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
-import { PLACE_KINDS, UNDER_KINDS } from '../snapshot/format';
+import type { CaveKind, HistorySnapshot, PlaceKind } from '../snapshot/format';
+import { CAVE_KINDS, PLACE_KINDS } from '../snapshot/format';
 import { BIOMES, PROVINCES, ROCKS, PLACE_COAST, PLACE_PORT, PLACE_RIVER } from '../snapshot/tables';
 import type { BiomeName, ProvinceName, RockName } from '../snapshot/tables';
 
@@ -53,6 +53,10 @@ export const LAND_TUNING = {
   sea: 0.55,
 } as const;
 
+/** Where people live: over the ground, in halls inside a mountain, or in rooms under a bank or a low hill. */
+export const DWELLINGS = ['above', 'hall', 'bank'] as const;
+export type Dwelling = (typeof DWELLINGS)[number];
+
 /** One way out of a region. */
 export interface Way {
   to: number;
@@ -77,7 +81,26 @@ export interface Site {
   river: boolean;
   coast: boolean;
   kind: PlaceKind;
+  dwelling: Dwelling;
+  /** The snapshot's cave that opens there, −1 for none. */
+  cave: number;
 }
+
+/** A cave there may be, as the snapshot tells of it. */
+export interface Cave {
+  id: number;
+  region: number;
+  dir: [number, number, number];
+  kind: CaveKind;
+  rock: RockName;
+  length: number;
+  levels: number;
+  overhead: number;
+  water: number;
+}
+
+/** Ground over a cave from which a hall can be made of it, and not only a dwelling (m). */
+const HALL_COVER = 30;
 
 export class Land {
   readonly count: number;
@@ -86,6 +109,10 @@ export class Land {
   readonly naturalCapacity: Float32Array;
   /** Sites of each region, the best first. */
   readonly sites: readonly (readonly Site[])[];
+  private readonly sitesBy: Readonly<Record<Dwelling, readonly (readonly Site[])[]>>;
+  readonly caves: readonly Cave[];
+  /** Caves of each region, by index into `caves`. */
+  readonly cavesIn: readonly (readonly number[])[];
   readonly biome: readonly BiomeName[];
   readonly stone: readonly RockName[];
   readonly province: readonly ProvinceName[];
@@ -103,6 +130,13 @@ export class Land {
     this.naturalWays = this.makeWays();
     this.naturalCapacity = this.makeCapacity();
     this.sites = this.makeSites();
+    const by = (dwelling: Dwelling): Site[][] =>
+      this.sites.map((list) => list.filter((s) => s.dwelling === dwelling));
+    this.sitesBy = { above: by('above'), hall: by('hall'), bank: by('bank') };
+    this.caves = this.makeCaves();
+    const cavesIn: number[][] = Array.from({ length: this.count }, () => []);
+    for (const c of this.caves) cavesIn[c.region]?.push(c.id);
+    this.cavesIn = cavesIn;
     const features: number[][] = Array.from({ length: this.count }, () => []);
     s.features.forEach((f, i) => f.regions.forEach((q) => q >= 0 && features[q].push(i)));
     this.features = features;
@@ -171,7 +205,6 @@ export class Land {
     for (let i = 0; i < p.count; i++) {
       const flags = p.flags[i];
       const kind = PLACE_KINDS[p.kind[i]];
-      if (UNDER_KINDS.has(kind)) continue;
       out[p.region[i]]?.push({
         place: i,
         dir: [p.dir[i * 3], p.dir[i * 3 + 1], p.dir[i * 3 + 2]],
@@ -182,10 +215,37 @@ export class Land {
         river: (flags & PLACE_RIVER) !== 0,
         coast: (flags & PLACE_COAST) !== 0,
         kind,
+        dwelling:
+          kind === 'mountain hall' || (kind === 'cave' && p.overhead[i] >= HALL_COVER)
+            ? 'hall'
+            : kind === 'low hill' || kind === 'cave'
+              ? 'bank'
+              : 'above',
+        cave: p.cave[i],
       });
     }
     for (const list of out) list.sort((a, b) => b.weight - a.weight || a.place - b.place);
     return out;
+  }
+
+  private makeCaves(): Cave[] {
+    const c = this.s.caves;
+    return Array.from({ length: c.count }, (_, i) => ({
+      id: i,
+      region: c.region[i],
+      dir: [c.dir[i * 3], c.dir[i * 3 + 1], c.dir[i * 3 + 2]],
+      kind: CAVE_KINDS[c.kind[i]],
+      rock: ROCKS[c.rock[i]],
+      length: c.length[i],
+      levels: c.levels[i],
+      overhead: c.overhead[i],
+      water: c.water[i],
+    }));
+  }
+
+  /** Sites of a region where people can live so. */
+  sitesOf(region: number, dwelling: Dwelling): readonly Site[] {
+    return this.sitesBy[dwelling][region];
   }
 
   dir(region: number): [number, number, number] {
@@ -201,6 +261,11 @@ export class Land {
   /** The habitability of a site's own ground, 0..1. */
   quality(site: Site): number {
     return this.s.places.quality[site.place];
+  }
+
+  /** The rock beneath a site. */
+  rockOf(site: Site): RockName {
+    return ROCKS[this.s.places.bedrock[site.place]];
   }
 
   isDry(region: number): boolean {
@@ -244,6 +309,9 @@ export class Land {
       if (site.coast) add(2, 'bay', 'coast', 'sea');
       if (site.kind === 'hilltop') add(3, 'hill', 'high', 'ridge', 'watch');
       if (site.kind === 'open ground') add(2, 'field', 'farm');
+      if (site.dwelling === 'hall') add(3, 'hall', 'mountain', 'deep', 'gate', 'stone');
+      if (site.dwelling === 'bank') add(3, 'hill', 'hidden', 'low');
+      if (site.cave >= 0) add(4, 'cave');
     } else {
       if (r.river[region] > 3) add(2, 'river');
       if (r.coast[region] > 0.2) add(2, 'coast', 'sea');

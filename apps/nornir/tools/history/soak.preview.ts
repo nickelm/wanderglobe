@@ -13,7 +13,14 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { HistoryRecord, HistoryStats } from '../../src/history';
-import { checkRecord, decodeSnapshot, quantile, simulateHistory, statsOf } from '../../src/history';
+import {
+  checkRecord,
+  decodeSnapshot,
+  PEOPLES,
+  quantile,
+  simulateHistory,
+  statsOf,
+} from '../../src/history';
 
 const file = resolve(
   process.env.SNAPSHOT ?? join(import.meta.dirname, '../../assets/history/snapshot-1983.json'),
@@ -46,7 +53,7 @@ describe('histories', () => {
     const ms = performance.now() - t0;
     const digest = digestOf(record);
     if (process.env.TWICE) expect(digestOf(simulateHistory(snapshot, { seed }))).toBe(digest);
-    const run: Run = { stats: statsOf(record), wrong: checkRecord(record), digest, ms };
+    const run: Run = { stats: statsOf(record, snapshot), wrong: checkRecord(record), digest, ms };
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, `${seed}.json`), JSON.stringify(run));
     expect(run.wrong).toEqual([]);
@@ -66,6 +73,7 @@ describe('histories', () => {
 function tell(runs: readonly Run[]): string {
   const all = runs.map((r) => r.stats);
   const pct = (x: number): string => `${Math.round(100 * x)}%`;
+  const fine = (x: number): string => `${(100 * x).toFixed(1)}%`;
   const row = (cells: readonly (string | number)[]): string => `| ${cells.join(' | ')} |`;
   const rule = (n: number): string => row(Array.from({ length: n }, () => '---'));
   const spread = (
@@ -176,6 +184,60 @@ function tell(runs: readonly Run[]): string {
     spread(
       'Kinds of people, of five',
       all.map((s) => s.peoples),
+    ),
+    ...PEOPLES.map((kind) =>
+      spread(
+        `Share of the people: ${kind}`,
+        all.map((s) => s.kinds[kind]),
+        fine,
+      ),
+    ),
+    ...(['dvärgar', 'vättar'] as const).flatMap((kind) => [
+      spread(
+        `Under the ground, of the ${kind}`,
+        all.map((s) => s.under[kind].share),
+        pct,
+      ),
+      spread(
+        `In a named settlement there, of the ${kind}`,
+        all.map((s) => s.under[kind].named),
+        pct,
+      ),
+      spread(
+        `Settlements under the ground: ${kind}`,
+        all.map((s) => s.under[kind].settlements),
+      ),
+    ]),
+    spread(
+      'Levels of a hall today',
+      flat((s) => s.levels),
+    ),
+    spread(
+      'Median relief where dvärgar live (m)',
+      all.map((s) => s.relief!.dvärgar),
+      (x) => x.toFixed(1),
+    ),
+    spread(
+      'Median relief of the peopled land (m)',
+      all.map((s) => s.relief!.land),
+      (x) => x.toFixed(1),
+    ),
+    spread(
+      'Halls a war left hungry',
+      all.map((s) => s.hungry),
+    ),
+    spread(
+      'Caves ever used',
+      all.map((s) => s.caves.used),
+    ),
+    spread(
+      'Caves used today',
+      all.map((s) => s.caves.today),
+    ),
+    spread(
+      'Time of a run (s)',
+      runs.map((r) => r.ms / 1000),
+      (x) => x.toFixed(1),
     ),
     spread(
       'Hostile pairs of factions',

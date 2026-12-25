@@ -1,14 +1,22 @@
 /**
- * What the past left on the ground: ruins, battlefields, tombs, old roads, monuments, scars and
- * mines, each as a proposed change to the terrain with its place, age, builder and cause. The
+ * What the past left on the ground and under it: ruins, battlefields, tombs, old roads, monuments,
+ * scars and mines, halls and dwellings, those lived in too, and caves that were used, each as a proposed change to the terrain with its place, age, builder and cause. The
  * record proposes; the edit writer of P-047 is what will one day apply them.
  */
-import { counted } from '../chronicle/prose';
+import { counted, splitRef } from '../chronicle/prose';
 import { ramp } from '../maths';
-import type { ProposedEdit, Settlement, Trace, TraceKind, TraceState } from '../record/types';
+import type {
+  CaveHistory,
+  ProposedEdit,
+  Settlement,
+  Trace,
+  TraceKind,
+  TraceState,
+} from '../record/types';
 import { burialForm } from './burials';
+import { outside } from './under';
 import { again } from './wars';
-import type { Sim } from './state';
+import type { LiveSettlement, Sim } from './state';
 
 export const TRACE_TUNING = {
   /** Least peak of people for a ruin, and of fallen for a field that is still known. */
@@ -66,54 +74,68 @@ export function leaveTraces(sim: Sim): Trace[] {
   };
 
   for (const s of sim.settlements) {
-    if (s.state !== 'ruined' || s.rec.peak < TRACE_TUNING.ruin) continue;
+    const stands = s.state !== 'ruined';
+    if ((stands && !s.rec.under) || s.rec.peak < TRACE_TUNING.ruin) continue;
     const first = s.rec.states[0];
     const last = s.rec.states[s.rec.states.length - 1];
-    const radius = Math.round(18 + 2.1 * Math.sqrt(s.rec.peak));
+    /** What of it stood in the open: all of it, or the gate village of a hall. */
+    const open =
+      s.rec.peak * (s.rec.under ? outside(s.site.dwelling, land.quality(s.site), 0.5) : 1);
+    const radius = Math.round(18 + 2.1 * Math.sqrt(open));
     const stone = sim.cultures[s.rec.culture].rec.stone;
     const ore = land.s.regions.ore[s.rec.region];
     const common = {
       region: s.rec.region,
       dir: [...s.rec.dir] as Dir,
       made: first.year,
-      left: last.year,
+      left: stands ? -1 : last.year,
       culture: s.rec.culture,
-      realm: s.under,
+      realm: stands ? sim.owner[s.rec.region] : s.leftBy,
       person: -1,
       settlement: s.rec.id,
-      cause: last.event,
+      cause: stands ? first.event : last.event,
       origin: first.event,
       stone,
     };
-    add({
-      ...common,
-      kind: 'ruin',
-      template: 'the Ruins of {0}',
-      base: sim.settlementName(s.rec.id),
-      text: `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}${leftWords(sim, last.event)}`,
-      edit: (state) => ({
-        call: 'addRuin',
-        radius,
-        walls: s.rec.peak >= 1000 ? 2 : s.rec.peak >= 300 ? 1 : 0,
-        state,
-      }),
-    });
-    if (ore > 0.5 && s.rec.peak >= 250)
+    if (s.rec.under) add(rooms(sim, s, common));
+    if (ore > 0.5 && s.rec.peak >= 250 && (!stands || s.site.dwelling === 'hall')) add(mine());
+    if (stands) continue;
+    if (open >= TRACE_TUNING.ruin / 2)
       add({
         ...common,
-        dir: beside(sim, s.rec.region, `${last.event}/mine`, s.rec.dir),
+        dir: s.rec.under
+          ? beside(sim, s.rec.region, `${last.event}/gate`, s.rec.dir, 0.02, 0.05)
+          : common.dir,
+        kind: 'ruin',
+        template: 'the Ruins of {0}',
+        base: sim.settlementName(s.rec.id),
+        text: s.rec.under
+          ? `The houses of {settlement/${s.rec.id}} that stood ${s.site.dwelling === 'hall' ? 'outside the gate' : 'on the hill'}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event)}`
+          : `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}${leftWords(sim, last.event)}`,
+        edit: (state) => ({
+          call: 'addRuin',
+          radius,
+          walls: open >= 1000 ? 2 : open >= 300 ? 1 : 0,
+          state,
+        }),
+      });
+    function mine(): Parameters<typeof add>[0] {
+      return {
+        ...common,
+        dir: beside(sim, s.rec.region, `${stands ? first.event : last.event}/mine`, s.rec.dir),
         kind: 'mine',
         template: 'the Mines of {0}',
         base: sim.settlementName(s.rec.id),
-        text: `The people of {settlement/${s.rec.id}} dug ore here`,
+        text: `The people of {settlement/${s.rec.id}} ${stands ? 'dig' : 'dug'} ore here`,
         edit: () => ({
           call: 'addMine',
           depth: Math.round(20 + 60 * ore),
           radius: Math.round(3 + ore * 4),
         }),
-      });
+      };
+    }
     const below = (
-      kind: 'crypt' | 'hall' | 'cistern',
+      kind: 'crypt' | 'cistern',
       template: string,
       text: string,
       depth: number,
@@ -133,16 +155,8 @@ export function leaveTraces(sim: Sim): Trace[] {
           radius: Math.round(wide * Math.sqrt(s.rec.peak)),
         }),
       });
-    const { people, burial } = sim.cultures[s.rec.culture].rec;
+    const { burial } = sim.cultures[s.rec.culture].rec;
     const what = `{settlement/${s.rec.id}}`;
-    if (people === 'dvärgar' && s.rec.peak >= 300 && land.ruggedness(s.rec.region) > 0.6)
-      below(
-        'hall',
-        'the Halls under {0}',
-        `The dvärgar of ${what} cut halls into the rock here, and lived in them as much as above`,
-        40,
-        1.2,
-      );
     if (land.isDry(s.rec.region) && s.rec.peak >= 500)
       below(
         'cistern',
@@ -159,6 +173,46 @@ export function leaveTraces(sim: Sim): Trace[] {
         9,
         0.4,
       );
+  }
+
+  for (const c of [...sim.caves.values()].sort((a, b) => a.cave - b.cave)) {
+    const cave = land.caves[c.cave];
+    // A cave that was only ever a settlement's is that settlement's halls or rooms.
+    if (c.uses.every((u) => u.use === 'home')) continue;
+    const first = c.uses[0];
+    const last = c.uses[c.uses.length - 1];
+    // The mouth of a cave that a settlement opens in lies in that settlement.
+    const shared = c.uses.some((u) => u.use === 'home');
+    const id = out.length;
+    const age = sim.end - (last.to >= 0 ? last.to : first.from);
+    const by = first.by ? splitRef(first.by) : ['', -1];
+    out.push({
+      id,
+      kind: 'cave',
+      name: c.names[c.names.length - 1].name,
+      region: c.region,
+      dir: shared ? beside(sim, c.region, `cave/${c.cave}`, c.dir, 0.01, 0.03) : [...c.dir],
+      made: first.from,
+      left: last.to,
+      age,
+      culture: by[0] === 'culture' ? Number(by[1]) : -1,
+      realm: -1,
+      person: -1,
+      settlement: -1,
+      cause: last.to >= 0 ? last.end : last.event,
+      origin: first.event,
+      stone: cave.rock,
+      state: weathering(sim, c.region, age, last.to < 0),
+      edit: {
+        call: 'addUnderground',
+        form: 'cave',
+        depth: Math.round(Math.min(cave.overhead, 12 * cave.levels)),
+        radius: Math.round(4 + Math.sqrt(cave.length) / 4),
+        levels: cave.levels,
+        cave: c.cave,
+      },
+      text: `A ${cave.kind} in ${cave.rock}: ${usesWords(c)}`,
+    });
   }
 
   for (const [id, field] of sim.fields) {
@@ -357,6 +411,52 @@ export function leaveTraces(sim: Sim): Trace[] {
   return out;
 }
 
+type Made = Omit<Trace, 'id' | 'name' | 'age' | 'state' | 'edit'>;
+
+/** The halls or the rooms of a settlement under the ground, lived in or left. */
+function rooms(
+  sim: Sim,
+  s: LiveSettlement,
+  common: Omit<Made, 'kind' | 'text'>,
+): Made & { template: string; base: number; edit: () => ProposedEdit } {
+  const { rec } = s;
+  const hall = s.site.dwelling === 'hall';
+  const what = `{settlement/${rec.id}}`;
+  const floors = counted(rec.levels, 'level');
+  const cave = rec.cave >= 0 ? `, begun in {cave/${rec.cave}}` : '';
+  const stands = common.left < 0;
+  const people = sim.cultures[rec.culture].rec.people;
+  return {
+    ...common,
+    kind: hall ? 'hall' : 'dwelling',
+    template: hall ? 'the Halls of {0}' : 'the Rooms of {0}',
+    base: sim.settlementName(rec.id),
+    text: hall
+      ? `The ${people} of ${what} ${stands ? 'live here in' : 'cut'} halls on ${floors} into the ${sim.land.rockOf(s.site)}${cave}`
+      : `The ${people} of ${what} ${stands ? 'live' : 'lived'} here in rooms on ${floors} under the hill${cave}`,
+    edit: () => ({
+      call: 'addUnderground',
+      form: hall ? 'hall' : 'dwelling',
+      depth: rec.depth,
+      // Floor for each of them, over as many levels as there are.
+      radius: Math.round(5 + Math.sqrt((4 * rec.peak) / rec.levels)),
+      levels: rec.levels,
+      ...(rec.cave >= 0 ? { cave: rec.cave } : {}),
+    }),
+  };
+}
+
+/** What a cave was, in order: "a refuge from 312 to 320, then the lair of a lindorm since 2950". */
+function usesWords(c: CaveHistory): string {
+  const words = c.uses.map((u) => {
+    const what =
+      u.use === 'lair' ? `the lair of ${u.being}` : u.use === 'shrine' ? `a shrine of {${u.by!}}` : u.use === 'home' ? `the home of {${u.by!}}` : u.use === 'refuge' ? 'a refuge' : 'a place for the dead'; // prettier-ignore
+    return `${what} ${u.to < 0 ? `since ${u.from}` : u.to > u.from ? `from ${u.from} to ${u.to}` : `in ${u.from}`}`;
+  });
+  // The long story of a busy cave is in its page; here its beginning and its last two uses.
+  return (words.length > 4 ? [words[0], 'others', ...words.slice(-2)] : words).join(', then ');
+}
+
 const holderAt = (keepers: { year: number; realm: number }[], year: number): number => {
   let out = -1;
   for (const k of keepers) if (k.year <= year) out = k.realm;
@@ -364,7 +464,7 @@ const holderAt = (keepers: { year: number; realm: number }[], year: number): num
 };
 
 const nameType = (kind: TraceKind): 'ruin' | 'monument' | 'battle' | 'land' =>
-  ['ruin', 'mine', 'crypt', 'hall', 'cistern'].includes(kind)
+  ['ruin', 'mine', 'crypt', 'hall', 'dwelling', 'cistern'].includes(kind)
     ? 'ruin'
     : kind === 'battlefield'
       ? 'battle'

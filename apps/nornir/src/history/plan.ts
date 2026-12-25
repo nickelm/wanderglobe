@@ -26,6 +26,13 @@ export interface PlannedSettlement {
   builders: number;
   /** The realm it is the capital of, −1 for none. */
   capitalOf: number;
+  /** Whether it lies under the ground, and how: levels, the depth of the lowest (m), and its cave (−1 for none). */
+  under: boolean;
+  levels: number;
+  depth: number;
+  cave: number;
+  /** Of its people, those who live over it, by the gate or in the yard; 0 for a settlement above ground. */
+  above: number;
 }
 
 export interface PlannedRoad {
@@ -74,6 +81,11 @@ export function settlementPlan(
         culture: culture[s.region],
         builders: s.culture,
         capitalOf: seats.get(s.id) ?? -1,
+        under: s.under,
+        levels: s.levels,
+        depth: s.depth,
+        cave: s.cave,
+        above: s.above,
       };
     })
     .sort((a, b) => b.people - a.people || a.id - b.id);

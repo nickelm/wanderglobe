@@ -29,6 +29,8 @@ export function nameIdOf(record: HistoryRecord, ref: string, year = record.endYe
       return of(record.realms[id]?.names);
     case 'feature':
       return of(record.features.find((f) => f.feature === id)?.names);
+    case 'cave':
+      return of(record.caves.find((c) => c.cave === id)?.names);
     case 'culture':
       return record.cultures[id]?.name ?? -1;
     case 'faith':
