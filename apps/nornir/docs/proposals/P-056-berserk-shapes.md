@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, and WP-2.170, the boar, done; WP-2.171, the stag, held for P-066, which would give it to the huskarl; the class waits for phase 5)
+Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, and WP-2.170, the boar, done; WP-2.171, the stag, is the huskarl's since P-066, D-1205; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)
@@ -35,7 +35,7 @@ The three first keep to D-916 (each being true to its own sources). The word for
 
 _Settled, 2026-12-25 (WP-2.170):_ the galt's row above is the first sketch. By D-1066 no blow is stepped out of once it has begun, so a charge goes to its target, wherever that moves, and does not miss. It is a rush at 25 m/s at one target 7 to 23 m off that nothing slows or holds, once each time the shape is taken (D-1070): Niklas asked for World of Warcraft's [Charge](https://breezewiki.discard.no/wowpedia/wiki/Charge), whose range it has, and Dark Age of Camelot's [Charge](https://camelot.allakhazam.com/ability.html?cabil=114) ([as it came](https://camelot.allakhazam.com/story/1112)) gives the one target and the rarity. It knocks nobody down; nor does it stun (D-1131). Its bearer is the galtbärsärk (D-1071).
 
-_Built, 2026-12-25 (WP-2.171):_ the hjort's row above is the first sketch as well. Its gift is speed, 1.3 times whatever it would be (D-1132), after Dark Age of Camelot's [sprint](https://www.darkageofcamelot.com/grab-bag-november-2-2007/); its bearer is the hjortbärsärk, which one who runs from it rouses (D-1133).
+_Decided, 2026-12-25 (P-066):_ the stag is no hamn of the bärsärk's. It is the huskarl's, with more health for half a minute in thirty (D-1205), and a foe huskarl bears it (WP-2.171, D-1206). The bärsärk's hamnar are three: björn, varg and galt (D-1207).
 
 **What is drawn.** (a) A beast on two legs that keeps its weapons, on the present rig: every clip, blow and weapon works, and a new shape is a head, a coat and a tail over the same body. (b) The animal on four legs: the wolf is there, the CC0 animal pack has a stag and no bear or boar, and nothing can hold a weapon. (c) A person in the animal's skin with its head for a hood, and no change of shape.
 
@@ -58,7 +58,7 @@ Niklas, 2026-12-24:
 - The bärsärk is a class of the player's, out of the melee base class (D-1031).
 - "Love the galt": the boar stands.
 - The words stand: hamn, björnhamn, varghamn, galthamn, ulvhedin.
-- Every hit of the rage is a critical one, whichever the shape (D-1040), and each shape has one gift beside it: the bear a heavier blow, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). The stag is in, as our own invention.
+- Every hit of the rage is a critical one, whichever the shape (D-1040), and each shape has one gift beside it: the bear a heavier blow, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). _The stag is the huskarl's since D-1205, with health for its gift._
 - The weapons are brandished to the sky as the shape is taken, for the eye alone.
 
 - The order after the bear is wolf, boar, stag; and a hamn is a path the player chooses and may change by a respec (D-1035).

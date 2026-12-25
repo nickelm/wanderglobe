@@ -2,12 +2,12 @@
  * The foes on the proving ground's page (WP-2.161): the foes' rules over the fight's combat, their
  * figures through `FoeView`, the ring of a mood under each, and what the panel's buttons and the
  * address ask for. The host of the bärsärk, the ulvhedin, the galtbärsärk, the
- * hjortbärsärk, the draug, the rövare of every people and the bjära, beside the wolves'
+ * huskarl, the draug, the rövare of every people and the bjära, beside the wolves'
  * (`ProvingWolves`), whose rules the varg and the jättevarg keep.
  *
  * - **Groups.** A kind's button puts its group at its spot of the proving ground (`PROVING_DOZEN`;
  *   `PROVING_ROVARE` and `PROVING_BARSARK` for the peoples it leaves out, `PROVING_ULVHEDIN`,
- *   `PROVING_GALTBARSARK` and `PROVING_HJORTBARSARK`), in place of that kind's groups and of no
+ *   `PROVING_GALTBARSARK` and `PROVING_HUSKARL`), in place of that kind's groups and of no
  *   other (`put`); `12` puts the whole dozen, × takes all
  *   away, and the page's reset (R) puts every group back at its home.
  *   `?foes=` names groups in the address (`foesOf`): `barsark,draug:2,rovare.troll,bjara`, a rövare
@@ -17,7 +17,7 @@
  *   time. Their events make and drop figures and are told to them with the combat's: a wind-up,
  *   a blow, a hit, the roar, the rage, the rise, the fall. Each figure is drawn between its
  *   foe's last two steps and placed relative to the eye (Rule 4).
- * - **The ring.** Under a bärsärk's roar (a galtbärsärk's and a hjortbärsärk's too), an ulvhedin's howl
+ * - **The ring.** Under a bärsärk's roar (a galtbärsärk's and a huskarl's bellow too), an ulvhedin's howl
  *   and a draug's rise, filling as the rage or the fight nears; one that rages keeps a faint one beating under it. A blow has none:
  *   nobody steps out of it (D-1066).
  * - **The figures** are the character system's on the page's shared surface (`foeFigure.ts`),
@@ -48,7 +48,7 @@ import {
   PROVING_DOZEN,
   PROVING_FOE_SPOTS,
   PROVING_GALTBARSARK,
-  PROVING_HJORTBARSARK,
+  PROVING_HUSKARL,
   PROVING_ROVARE,
   PROVING_ULVHEDIN,
 } from '../../game/proving';
@@ -93,7 +93,7 @@ export function spotOf(kind: FoeKindId, people?: string): ProvingFoeSpot | undef
     ...PROVING_BARSARK,
     ...PROVING_ULVHEDIN,
     ...PROVING_GALTBARSARK,
-    ...PROVING_HJORTBARSARK,
+    ...PROVING_HUSKARL,
   ].find((s) => s.kind === kind && (s.people ?? usual) === (people ?? usual));
 }
 
@@ -124,7 +124,7 @@ const NUMBER = /^-?\d+(?:\.\d+)?$/;
  * (`rovare.troll`, or `troll` alone: a people by itself is its rövare), a number after a colon
  * (`draug:2`), a place after an at sign (`bjara@-60,-40`), and `dozen` (or `12`) for the mixed
  * dozen. What names no kind, or a people that is not the kind's, is left out. A bärsärk, an
- * ulvhedin, a galtbärsärk or a hjortbärsärk without a people is of a drawn one, and stands in place of whoever of
+ * ulvhedin, a galtbärsärk or a huskarl without a people is of a drawn one, and stands in place of whoever of
  * its kind was named for the same spot before.
  */
 export function foesOf(text: string | null): FoeAsk[] {
@@ -194,10 +194,12 @@ const MOOD_WORDS = {
   rage: 'raging',
   spent: 'spent',
 } as const;
+/** What it says of one in a shape that does not rage in it, by the shape. */
+const SHAPE_WORDS: Readonly<Record<string, string>> = { stag: 'as a stag' };
 /** What a kind does in place of roaring. */
 const CALLS: Partial<Record<FoeKindId, string>> = {
   ulvhedin: 'howls',
-  hjortbarsark: 'bellows',
+  huskarl: 'bellows',
 };
 /** What it says of one that charges, and how long at the least (s): a charge may be over in 0.3. */
 const CHARGES = { word: 'charges', most: 0.8 } as const;
@@ -339,8 +341,10 @@ export class ProvingFoes implements SceneExtra {
   moodOf(id: string): string | null {
     const e = this.entries.get(id);
     if (!e?.foe.alive) return null;
-    const { mood, kind } = e.foe;
+    const { mood, kind, shape } = e.foe;
     if (mood === 'rage' && this.clock - e.chargedAt < CHARGES.most) return CHARGES.word;
+    // A huskarl has no mood in its shape.
+    if (mood === 'calm' && shape) return SHAPE_WORDS[shape.id] ?? null;
     return (mood === 'rouse' && CALLS[kind.id]) || MOOD_WORDS[mood];
   }
 

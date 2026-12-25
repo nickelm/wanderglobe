@@ -28,6 +28,8 @@
  * | galtbärsärk       | as the bärsärk of its people, with 1.35 times its health (315, 475, 250, 110 and 515),    |
  * |                   | 1.05 times its damage a second (6.7, 6.9, 5.4, 2.5 and 8.6) and two maces; it rages from   |
  * |                   | the first and charges at 25 m/s (`COMBAT.charge`)                                          |
+ * | huskarl           | as the bärsärk of its people, with its health and 0.8 times its damage a second (5.1, 5.3, |
+ * |                   | 4.1, 1.9 and, a troll, 420 health and 8.2); with a shield, or with a weapon for both hands |
  * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.0 m  | 3.2 m/s |
  * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.2 m  | 7.5 m/s |
  *
@@ -40,7 +42,7 @@
  * rövare falls in about 6 s, a dvärg in 7, an alv in 6, a vätte in 2 and a troll in 13; a player
  * who runs gets away from all of them but one that rages, and from no blow that has begun.
  */
-import { COMBAT, SHAPE_RULE } from '../combat';
+import { COMBAT, SHAPE_RULE, STAG_RULE } from '../combat';
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
 import type { FoeKindId } from './kinds';
 
@@ -161,11 +163,6 @@ export interface FoeNumbers {
    * not wait until it is hurt (`rage`): its shape's gift is for one who is still far off.
    */
   atOnce?: true;
-  /**
-   * One that goes into a shape does so, too, when its target gets away from it: once it is this
-   * much farther off (m) than it has been in this chase. The stag's gift is for one who runs.
-   */
-  fled?: number;
 }
 
 /** What every two-legged foe shares unless its row says otherwise: a människa's body. */
@@ -218,11 +215,11 @@ export type FoeVariant =
   | 'galtbarsark.alv'
   | 'galtbarsark.vatte'
   | 'galtbarsark.troll'
-  | 'hjortbarsark'
-  | 'hjortbarsark.dvarg'
-  | 'hjortbarsark.alv'
-  | 'hjortbarsark.vatte'
-  | 'hjortbarsark.troll'
+  | 'huskarl'
+  | 'huskarl.dvarg'
+  | 'huskarl.alv'
+  | 'huskarl.vatte'
+  | 'huskarl.troll'
   | 'draug'
   | 'bjara';
 
@@ -355,24 +352,31 @@ const galtbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => 
 });
 
 /**
- * A hjortbärsärk's health and damage a second against those of a bärsärk of its people, so that for
- * one who stands and strikes it is about as hard (D-1133): its gift weighs nothing in such a fight.
+ * A huskarl's health and damage a second against those of a bärsärk of its people, so that for one
+ * who stands and strikes it is about as hard. It lasts longer and strikes lighter: it is never
+ * easier to hurt, as one that rages is, and the stag comes on top. A troll's are more, for a troll
+ * that rages has less than the others' rule would give it (`barsark.troll`).
  */
-const HJORTBARSARK = { health: 1.1, blow: 1.2 };
+const HUSKARL = { health: 1, blow: 0.8 };
+const HUSKARL_TROLL = { health: 1.1, blow: 1 };
 
 /**
- * The hjortbärsärkar (WP-2.171), by one rule from the bärsärkar: each is its people's bärsärk,
- * wind-up, pace, reach and all, with `HJORTBARSARK.health` times the health, to the nearest 5, and
- * `HJORTBARSARK.blow` times the damage a second, to a tenth. One that runs from it rouses it too,
- * and it follows half as far again before its leash takes it home: from its roar on it needs the way
- * to catch up.
+ * The huskarlar (WP-2.171, D-1206), by one rule from the bärsärkar: each moves, reaches and winds
+ * up as its people's bärsärk does, with its share of that one's health, to the nearest 5, and of
+ * its damage a second, to a tenth. It never flees, and it is in mail; a troll, whom none fits, in
+ * hides. The row has the shield; about half have a two-handed weapon in its place (`arms` in
+ * `looks.ts`). Until there are blocks (P-066, part B) a shield does nothing.
  */
-const hjortbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
+const huskarl = (
+  barsark: FoeNumbers & { blow: WeaponBlow },
+  weight: ArmorWeight = 'mail',
+  { health, blow } = HUSKARL,
+): FoeNumbers => ({
   ...barsark,
-  health: 5 * Math.round((barsark.health * HJORTBARSARK.health) / 5),
-  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * HJORTBARSARK.blow) / 10 },
-  fled: 3,
-  leash: 150,
+  health: 5 * Math.round((barsark.health * health) / 5),
+  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * blow) / 10 },
+  flee: { below: 0, for: 0, far: 0 },
+  gear: { weapon: 'oneHanded', offHand: 'shield', weight, wear: 0.2 },
 });
 
 export const FOES = {
@@ -380,9 +384,9 @@ export const FOES = {
   step: 1 / 60,
   /**
    * A body's fastest speed against the fastest in its row: room for a kind's own pace (a rage's
-   * 1.25) and a shape's (the stag's 1.3) over the table's speeds.
+   * 1.25) over the table's speeds.
    */
-  burst: 1.65,
+  burst: 1.5,
   variants: {
     /** A människa who robs, in twos and threes, with a one-handed weapon. */
     rovare: TWO_LEGGED,
@@ -475,11 +479,11 @@ export const FOES = {
     'galtbarsark.alv': galtbarsark(BARSARKAR['barsark.alv']),
     'galtbarsark.vatte': galtbarsark(BARSARKAR['barsark.vatte']),
     'galtbarsark.troll': galtbarsark(BARSARKAR['barsark.troll']),
-    hjortbarsark: hjortbarsark(BARSARKAR.barsark),
-    'hjortbarsark.dvarg': hjortbarsark(BARSARKAR['barsark.dvarg']),
-    'hjortbarsark.alv': hjortbarsark(BARSARKAR['barsark.alv']),
-    'hjortbarsark.vatte': hjortbarsark(BARSARKAR['barsark.vatte']),
-    'hjortbarsark.troll': hjortbarsark(BARSARKAR['barsark.troll']),
+    huskarl: huskarl(BARSARKAR.barsark),
+    'huskarl.dvarg': huskarl(BARSARKAR['barsark.dvarg']),
+    'huskarl.alv': huskarl(BARSARKAR['barsark.alv']),
+    'huskarl.vatte': huskarl(BARSARKAR['barsark.vatte']),
+    'huskarl.troll': huskarl(BARSARKAR['barsark.troll'], 'leather', HUSKARL_TROLL),
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
       ...TWO_LEGGED,
@@ -535,6 +539,11 @@ export const FOES = {
     taken: 1.5,
     spent: { for: 6, speed: 0.6, haste: -1 / 3, taken: 1.5 },
   },
+  /**
+   * The huskarl's stag (`huskarl.ts`): at or under `below` of its own health in a fight it bellows,
+   * and `turn` s later it is in its shape, for as long and as seldom as `shape` has it.
+   */
+  huskarl: { below: 0.35, turn: 0.7, shape: STAG_RULE },
   /**
    * The draug's day and night: dormant in its ruin, by day it wakes only for a player within
    * `wake` m (the row's `aggro.day`), takes `rise` s to stand (the telegraph) and keeps within

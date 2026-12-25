@@ -3536,6 +3536,22 @@ Nornir, after WP-2.173 (P-056, D-1034, D-1035). The galthamn: a wild boar on two
 - **Not verified.** A real GPU: the frame time of the change and the dust, and of the boar's own texture layer (11.2 MB on a desktop, 2.8 on a touch screen, kept until the page closes). The charge at 60 frames a second, as an eye sees it: it was judged from stills a twentieth of a second apart. The engine's own tests were not run on this branch, which changes nothing of the engine's. Known faults: the mouth is still in the roar, as the bear's (D-1033); for the last tenth of a second a charge at the player is partly behind the player's own figure.
 - **Decided at the sign-off:** the bearer and its name stand (D-1071), the body stays (D-1072), no stun on arrival (D-1131), and one charge each time the shape is taken (D-1070).
 
+### WP-2.171 The huskarl and its stag
+
+Nornir, after WP-2.170 (P-056, P-066, D-1205, D-1206). Begun as the bärsärk's fourth shape, with speed for its gift; P-066 gave the stag to the huskarl, the tank, as the original has it. _Files:_ `apps/nornir/tools/characters/beasts/`, `src/game/character/shapes.ts`, `src/game/combat/`, `src/game/foes/`, `src/app/proving/`.
+
+**Done when:** the shape reads as a stag at 30 m and is not taken for the bear, the wolf or the boar beside it; it gives health by its own rule and nothing else; a foe huskarl of every people bears it, with a shield or a two-handed weapon, and does not rage; the fights of the others are as they were; nobody downloads it who meets no stag; frames beside a människa and the other three; tests; `npm run check` passes.
+
+**Built 2026-12-25 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+
+- **The stag** (`tools/characters/beasts/stag.ts`, `stagCoat.ts`): 14,406 triangles near, 5,312 at the middle distance, 1,388 far; four coats (red, brown, gray, pale); 205 KB of meshes and 305 KB of textures, a body and a texture set of its own (D-1134). Antlers, long legs and a narrow muzzle are its marks.
+- **Its gift** (D-1205; `src/game/combat/shapeClock.ts`): a fifth more of the full health at once, for 30 s, once in 1800 s (`STAG_RULE`). No critical hits and no speed. `STAG_HEALTH` has the original's four ranks at levels 30, 50, 70 and 90; nobody has a level yet, so the first stands. The speed of D-1132 is out of the code. Tests: `shapeClock.test.ts`.
+- **The huskarl** (D-1206, D-1213; `src/game/foes/huskarl.ts`): of five peoples, in mail with a helmet and a stag's hide on its back, with a shield and a one-handed weapon or with a two-handed one. It takes the hjortbärsärk's place. At 35% of its health it bellows, and 0.7 s later it is the stag; it fights on through the change. It does not rage, is not spent and never flees. Tests: `foesHuskarl.test.ts`.
+- **As drawn.** The dust, the fur and the thrust of the weapons are the bärsärk's; where a blow is due, the thrust gives way to it. Five thin violet strokes, an antler's tines, mark its hits (`MARKS.stag`).
+- **The page.** The huskarl's button, and one a people; `?foes=huskarl`, `.dvarg`, `.alv`, `.vatte`, `.troll`; `?shape=stag`. The words beside its health are _bellows_ and _as a stag_, and its health bar has the stag's health in it.
+- **To look at.** `/proving.html?foes=huskarl`, `?foes=huskarl.troll`; `/gallery.html?shape=stag`, `?shape=none,bear,wolf,boar,stag`. `SHOTS=stagfight,many … tools/characters/foes.preview.ts` films the change and draws eight huskarlar in a row; `STYLES=tine,tineStrike … tools/characters/traces.preview.ts` the mark.
+- **Known faults.** A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of the third blow. The antlers sink into the ground when it falls. A shield does nothing yet: the block is part B of P-066.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

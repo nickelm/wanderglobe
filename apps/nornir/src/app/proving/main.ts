@@ -39,14 +39,14 @@
  * The first foes (WP-2.161, P-054): the panel's row _Foes_ puts a kind's group at its spot of the
  * patch, in place of that kind and of no other: a jättevarg over three vargar at the den, two
  * bärsärkar on the road in the west, an ulvhedin at the birches in the northwest, a galtbärsärk
- * at the mire north of the pool, which charges from up to 23 m off (WP-2.170), a hjortbärsärk on
- * the heath by the stairs, which runs down whoever runs from it (WP-2.171), two draugar in the ruin
+ * at the mire north of the pool, which charges from up to 23 m off (WP-2.170), a huskarl on
+ * the heath by the stairs, which turns into a stag when it is badly hurt (WP-2.171), two draugar in the ruin
  * in the east, a bjära in the field in the southwest; and, after the word _Rövare_, those
  * of each people who rob: two människor at the camp in the north and a troll at its edge, two
  * dvärgar at the quarry in the northeast, two alver at the grove in the southeast, five vättar at
  * the lane in the south; the bärsärkar, the ulvhednar, the galtbärsärkar and the
- * hjortbärsärkar have a word and a button a people too. 12 puts the mixed dozen (the dvärgar,
- * alver, vättar, ulvhednar, galtbärsärkar and hjortbärsärkar are not in it), × takes all away.
+ * huskarlar have a word and a button a people too. 12 puts the mixed dozen (the dvärgar,
+ * alver, vättar, ulvhednar, galtbärsärkar and huskarlar are not in it), × takes all away.
  * _Night_ is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a
  * phone this row, _Fight_ and _Do_ are folded under their labels. Tab, a click or a tap and the abilities work on them as
  * on wolves; R puts every group back at its home. They are not saved: a load takes them away, and
@@ -73,8 +73,8 @@
  * number (`?wolves=3j`) under a jättevarg;
  * `?foes=barsark.troll,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at
  * their spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`,
- * `alv`, `vatte:5`, `troll`; a bärsärk, an ulvhedin, a galtbärsärk or a hjortbärsärk of a
- * people as `barsark.alv`, `ulvhedin.troll`, `galtbarsark.vatte`, `hjortbarsark.dvarg`, of a drawn
+ * `alv`, `vatte:5`, `troll`; a bärsärk, an ulvhedin, a galtbärsärk or a huskarl of a
+ * people as `barsark.alv`, `ulvhedin.troll`, `galtbarsark.vatte`, `huskarl.dvarg`, of a drawn
  * one without; `?foes=dozen` for the mixed dozen)
  * and `?night=1` starts after sunset; `?shape=bear`, `?shape=stag` or `?shape=wolf.black` draws the
  * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
@@ -378,7 +378,7 @@ async function start(): Promise<void> {
     'barsark',
     'ulvhedin',
     'galtbarsark',
-    'hjortbarsark',
+    'huskarl',
     'draug',
     'bjara',
   ] as const) {
@@ -410,16 +410,16 @@ async function start(): Promise<void> {
     wolves.rules.night = foes.night = scene.night = on;
     nightButton.classList.toggle('active', on);
   };
-  // The rövare, the bärsärkar, the ulvhednar, the galtbärsärkar and the hjortbärsärkar, a button a
+  // The rövare, the bärsärkar, the ulvhednar, the galtbärsärkar and the huskarlar, a button a
   // people: no people is hostile by birth, and any has members who rob or rage.
   const DOES = {
     rovare: ['robs', 'rob'],
     barsark: ['rages', 'rage'],
     ulvhedin: ['rages as a wolf', 'rage as wolves'],
     galtbarsark: ['charges as a boar', 'charge as boars'],
-    hjortbarsark: ['runs as a stag', 'run as stags'],
+    huskarl: ['turns into a stag', 'turn into stags'],
   };
-  for (const kind of ['rovare', 'barsark', 'ulvhedin', 'galtbarsark', 'hjortbarsark'] as const) {
+  for (const kind of ['rovare', 'barsark', 'ulvhedin', 'galtbarsark', 'huskarl'] as const) {
     const k = foeKind(kind);
     const label = document.createElement('span');
     label.textContent = kindLabel(k);

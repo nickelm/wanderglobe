@@ -1104,7 +1104,7 @@ describe('foes: the overlays’ seam', () => {
       'bjara',
       'draug',
       'galtbarsark',
-      'hjortbarsark',
+      'huskarl',
       'ulvhedin',
     ]);
   });

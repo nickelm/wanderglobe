@@ -2,7 +2,7 @@
  * Where the first foes stand on the proving ground (WP-2.161): a spot for each kind on its open
  * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`, the
  * dozen that the package's budget is measured on, the rövare and the bärsärkar of the other
- * peoples, and the ulvhednar, the galtbärsärkar and the hjortbärsärkar of all five. Suggestions for the
+ * peoples, and the ulvhednar, the galtbärsärkar and the huskarlar of all five. Suggestions for the
  * page: no mesh marks a camp or a ruin yet.
  */
 import type { FoeKindId } from '../foes';
@@ -59,7 +59,7 @@ export const PROVING_FOE_SPOTS = {
   oakwood: { x: -67, y: 89 },
   thicket: { x: -41, y: 1 },
   wallow: { x: -89, y: -89 },
-  /** The hjortbärsärkar's, in the open: a heath by the stairs, … */
+  /** The huskarlar's, in the open: a heath by the stairs, … */
   heath: { x: 34, y: 11 },
   glade: { x: 56, y: 44 },
   meadow: { x: -48, y: 48 },
@@ -117,13 +117,13 @@ export const PROVING_GALTBARSARK: readonly ProvingFoeSpot[] = [
   { kind: 'galtbarsark', people: 'troll', count: 1, ...S.wallow, label: 'wallow' },
 ];
 
-/** The hjortbärsärkar, who are not in the dozen either: whoever asks for just one gets the heath. */
-export const PROVING_HJORTBARSARK: readonly ProvingFoeSpot[] = [
-  { kind: 'hjortbarsark', people: 'human', count: 1, ...S.heath, label: 'heath' },
-  { kind: 'hjortbarsark', people: 'dvarg', count: 1, ...S.glade, label: 'glade' },
-  { kind: 'hjortbarsark', people: 'alv', count: 1, ...S.meadow, label: 'meadow' },
-  { kind: 'hjortbarsark', people: 'vatte', count: 2, ...S.brake, label: 'brake' },
-  { kind: 'hjortbarsark', people: 'troll', count: 1, ...S.fell, label: 'fell' },
+/** The huskarlar, who are not in the dozen either: whoever asks for just one gets the heath. */
+export const PROVING_HUSKARL: readonly ProvingFoeSpot[] = [
+  { kind: 'huskarl', people: 'human', count: 1, ...S.heath, label: 'heath' },
+  { kind: 'huskarl', people: 'dvarg', count: 1, ...S.glade, label: 'glade' },
+  { kind: 'huskarl', people: 'alv', count: 1, ...S.meadow, label: 'meadow' },
+  { kind: 'huskarl', people: 'vatte', count: 2, ...S.brake, label: 'brake' },
+  { kind: 'huskarl', people: 'troll', count: 1, ...S.fell, label: 'fell' },
 ];
 
 /** How many fighters a list of spots puts on the ground. */

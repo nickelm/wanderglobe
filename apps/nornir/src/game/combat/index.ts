@@ -13,8 +13,16 @@ export type {
 } from './combat';
 export { playerSwing } from './weapon';
 export type { SwingAccount, SwingSpec } from '../rules';
-export { IN_SHAPE, NO_SHAPE, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from './shapeClock';
-export type { ShapeGift, ShapeRule } from './shapeClock';
+export {
+  IN_SHAPE,
+  NO_SHAPE,
+  SHAPE_GIFTS,
+  SHAPE_RULE,
+  ShapeClock,
+  STAG_HEALTH,
+  STAG_RULE,
+} from './shapeClock';
+export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { refusalText } from './events';
 export type {

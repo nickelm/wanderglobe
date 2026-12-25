@@ -1,6 +1,6 @@
 # P-003: Classes and abilities
 
-Status: prioritized (accepted 2026-12-25, D-1147 to D-1152; its packages come with phase 5; the classes' sheets are in P-066, open, which would amend the lines, the summoner's bolt and the assassin's health value)
+Status: prioritized (accepted 2026-12-25, D-1147 to D-1152; its packages come with phase 5; the classes' sheets are in P-066, which amends the lines, the summoner's bolt, the assassin's health value and three names, D-1200 to D-1212)
 Date: 2026-11-26, rewritten 2026-12-25
 Origin: docs/design.md, Sections 12 and 17
 Phase: 5
@@ -11,7 +11,7 @@ Which classes does the player choose from, what are their attributes and resourc
 
 ## What the code has today
 
-No class. The proving ground's fighter is every fighter: the eight attributes stand at the people's starting values, the swing and the blow go by P-057's formulas, _Strike_ and _Hamstring cut_ cost vigor, and nobody evades, parries or blocks. Two classes have parts already: the bärsärk has its four hamnar (bear and wolf built, the boar in WP-2.170, the stag in WP-2.171), and whoever holds a shield, two weapons, a two-handed weapon, a bow or a staff has the clips for it. There is no polearm in the catalog, no spell, no pet and no stealth.
+No class. The proving ground's fighter is every fighter: the eight attributes stand at the people's starting values, the swing and the blow go by P-057's formulas, _Strike_ and _Hamstring cut_ cost vigor, and nobody evades, parries or blocks. Two classes have parts already: the bärsärk has its three hamnar and the huskarl its stag (D-1205), and whoever holds a shield, two weapons, a two-handed weapon, a bow or a staff has the clips for it. There is no polearm in the catalog, no spell, no pet and no stealth.
 
 ## Niklas's list
 
@@ -58,7 +58,7 @@ What makes the places work together, from the maker's pages unless marked:
 | Caster | Summoner   | Int, Dex, Qui | 14           | 1              | Cloth    | Mana  | Damage; its pet a tank for want of one |
 | Priest | Priest     | Pie, Con, Str | 18           | 1              | Mail     | Mana  | Healer                                 |
 | Rogue  | Archer     | Dex, Qui, Str | 18           | 2              | Leather  | Vigor | Damage                                 |
-| Rogue  | Assassin   | Dex, Qui, Str | 18           | 2.8            | Leather  | Vigor | Damage                                 |
+| Rogue  | Assassin   | Dex, Qui, Str | 19           | 2.8            | Leather  | Vigor | Damage                                 |
 
 The attributes, health values and points are the original's: warrior, berserker, eldritch and enchanter (whose magic goes by intelligence, as P-057 has it), healer, hunter, and shadowblade as it is since 2016. Health follows P-057's formula, so with equal constitution a mage's life grows about two thirds as fast as a tank's.
 
@@ -76,7 +76,7 @@ A line is a skill that training points raise, with styles or spells at set ranks
 | Archer     | Bow, stealth, one-handed                              | The shot from hiding                         |
 | Assassin   | Hidden strike, two weapons, poisons, stealth          | The opening blow, and getting away           |
 
-**Spells fit without a list of their own.** P-030 generates spells from a school and a form: bolt, burst, ward, mend, snare, summon, step. A class gets forms, and the world gives the schools. The mage has bolt, burst, snare and step; the summoner has summon, mend, snare and a weaker bolt; the priest has mend, ward and strengthening. A mage of a fire people and one of a frost people are then the same class with different magic, and the summoner's companion is a being of its school.
+**Spells fit without a list of their own.** P-030 generates spells from a school and a form: bolt, burst, ward, mend, snare, summon, step. A class gets forms, and the world gives the schools. The mage has bolt, burst, snare and step; the summoner has summon, mend, snare and a draining of life (D-1209); the priest has mend, ward and strengthening. A mage of a fire people and one of a frost people are then the same class with different magic, and the summoner's companion is a being of its school.
 
 **The light tank is a place, and the bärsärk its first class.** Later cultures may fill the same place otherwise, as the original's realms do, and the same holds for every row. The simulation counts places (P-027's strata), so a new class in a place changes none of its numbers.
 
@@ -100,7 +100,7 @@ Niklas agreed with every recommendation below on 2026-12-25.
 1. **Two weapons for the tank** (D-1148). Niklas's list gives the tank sword and shield, two weapons, or a two-handed weapon. The original keeps two weapons for the light tank. (a) As the original. (b) The tank may train them too, as far as two thirds of its level. (c) In full. **Recommended: (a)**, since two weapons are what the light tank is for; with (c) the tank would have its damage under the heavier armor.
 2. **When the class is chosen, and the hamn** (D-1149). (a) At creation, as the original today. (b) A base class first and the class at level 5, as the original at first. **Recommended: (b)**, which the design's Section 12 already says; four choices at the start are easier than seven, and level 5 becomes an event with a trainer. The hamn is chosen in the same visit, for the original's berserker has its rage from level 5.
 3. **What a respec costs** (D-1150). (a) As the original at first: one line at set levels, everything by a rare find. (b) As today: everything, for nothing, once a week. **Recommended: (b)**, at a trainer in a town, with seven days of the world between; it is the player's own game, and nobody needs protection from a change of mind.
-4. **The names** (D-1151). The bärsärk has set the manner: Norse and Swedish words. **Proposed:** _huskarl_ (tank), _bärsärk_ (light tank), _galdrare_ (mage, from galder, the sung spell), _sejdare_ (summoner, from sejd, the calling of spirits), _gode_ (priest; gydja for a woman), _bågskytt_ (archer), _lönnmördare_ (assassin); the base classes _kämpe_, _trollkunnig_, _läkekunnig_ and _smygare_. The priest serves the world's own generated faiths; no god of the myths is named (D-974).
+4. **The names** (D-1151). The bärsärk has set the manner: Norse and Swedish words. **Proposed:** _huskarl_ (tank), _bärsärk_ (light tank), _galdrare_ (mage, from galder, the sung spell), _sejdare_ (summoner, from sejd, the calling of spirits), _gode_ (priest; gydja for a woman), _bågskytt_ (archer), _lönnmördare_ (assassin); the base classes _kämpe_, _trollkunnig_, _läkekunnig_ and _smygare_. The priest serves the world's own generated faiths; no god of the myths is named (D-974). _Since D-1212 the mage is the runristare, the summoner the besvärjare and the priest the helare._
 5. **Charisma and empathy** (D-1152). No class of the seven lives by them; in the original they are the skald's and the bard's, and the druid's. **Recommended:** keep all eight attributes, and add two classes later, a skald (songs, speed for a group) and a priest of nature with an animal, as the first hybrids.
 
 ## Decision

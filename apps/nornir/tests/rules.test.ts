@@ -399,7 +399,7 @@ describe('every fighter there is', () => {
           expect(weapons.length).toBeGreaterThan(0);
           if (id === 'ulvhedin') expect(weapons).not.toContain('axe');
           if (id === 'galtbarsark') expect(weapons).toEqual(['mace', 'mace']);
-          if (id === 'hjortbarsark') expect([...weapons].sort()).toEqual(['axe', 'sword']);
+          if (id === 'huskarl') expect(weapons).toHaveLength(1);
           seen++;
         }
       }
@@ -413,7 +413,7 @@ describe('every fighter there is', () => {
       'barsark',
       'ulvhedin',
       'galtbarsark',
-      'hjortbarsark',
+      'huskarl',
       'draug',
       'bjara',
     ] as const) {

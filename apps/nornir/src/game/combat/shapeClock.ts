@@ -1,20 +1,21 @@
 /**
  * The rule of a change of shape (D-1029, P-056): for how long one stays in it and how long it is
- * before the next, the same for every shape; and what each shape is good at, its gift (D-1034).
- * It knows no foe and no body, so that the bärsärk that is met (`../foes/berserk.ts`) and the
- * bärsärk that is played (phase 5, D-1031) go by the same one.
+ * before the next; and what each shape is good at, its gift (D-1034). The bärsärk's three, the
+ * bear, the wolf and the boar, go by one rule (`SHAPE_RULE`), and the huskarl's stag by another
+ * (`STAG_RULE`, D-1205). It knows no foe and no body, so that those who are met
+ * (`../foes/berserk.ts`, `../foes/huskarl.ts`) and those who are played (phase 5, D-1031) go by the
+ * same ones.
  *
  * Whoever keeps a `ShapeClock` asks it whether a shape may be taken, tells it which and when, and
- * tells it when it is left: early, or once it is `over`. The clock lays on the fighter what every
- * shape has (`IN_SHAPE`: each of its hits is a critical one, D-1040) and the shape's own gift, and
- * takes both off again; what else a shape does to a body or a fight is its owner's (`Fighter.taken`
- * and `haste`, which no gift touches).
+ * tells it when it is left: early, or once it is `over`. The clock lays on the fighter what the
+ * shapes have in common (`IN_SHAPE`: each of its hits is a critical one, D-1040, which the stag
+ * alone has not) and the shape's own gift, and takes both off again; what else a shape does to a
+ * body or a fight is its owner's (`Fighter.taken` and `haste`, which no gift touches).
  *
  * A further shape is a row of `SHAPE_GIFTS`. Where its gift is a new one, that is a field of the
  * fighter's that the rules of the fight read, its name here and what it is without a shape in
  * `NO_SHAPE`, which `Combat.revive` lays on too. What reads the field has to be there for whoever
- * takes the shape: `Fighter.speedFactor` moves the foes and the wolves, and nothing moves the
- * player by it yet, by a slow or by the stag's gift (phase 5). The boar's gift is an act of its own, with a start and an arrival: here is only
+ * takes the shape. The boar's gift is an act of its own, with a start and an arrival: here is only
  * how many charges the shape brings, and the charge's rule is the combat's (`Combat.charge`).
  */
 import type { Fighter } from './combat';
@@ -26,25 +27,39 @@ export interface ShapeRule {
   every: number;
 }
 
-/** Niklas's figures: half a minute in every five (D-1029). */
+/** The bärsärk's shapes, by Niklas's figures: half a minute in every five (D-1029). */
 export const SHAPE_RULE: ShapeRule = { lasts: 30, every: 300 };
 
+/** The huskarl's stag, by the original's: half a minute in every thirty (D-1205). */
+export const STAG_RULE: ShapeRule = { lasts: 30, every: 1800 };
+
+/**
+ * What the stag multiplies a huskarl's full health by, from which level on: the original's four
+ * ranks at twice its levels (D-1201, D-1205). Nobody has a level yet, so its gift is the first.
+ */
+export const STAG_HEALTH = [
+  { level: 30, hale: 1.2 },
+  { level: 50, hale: 1.3 },
+  { level: 70, hale: 1.4 },
+  { level: 90, hale: 1.5 },
+] as const;
+
 /** What a gift may be: the fighter's own fields that a shape lays its figure on. */
-type Gifts = Pick<Fighter, 'might' | 'swift' | 'fleet' | 'charges'>;
-export type ShapeGift = Readonly<Partial<Gifts>>;
-/** All that a shape lays on a fighter. */
-type Shaped = Gifts & Pick<Fighter, 'critical'>;
+type Shaped = Pick<Fighter, 'critical' | 'might' | 'swift' | 'charges' | 'hale'>;
+export type ShapeGift = Readonly<Partial<Shaped>>;
+/** What the clock has to do with of a fighter: what a shape lays on it, and its health. */
+export type ShapeBearer = Shaped & { health: number; readonly spec: { readonly health: number } };
 
 /** A fighter out of every shape. */
 export const NO_SHAPE: Readonly<Shaped> = {
   critical: false,
   might: 1,
   swift: 0,
-  fleet: 1,
   charges: 0,
+  hale: 1,
 };
 
-/** What every shape gives whoever is in it, before its own gift: critical hits, as in the original. */
+/** What a shape gives whoever is in it unless its row says otherwise: the original's critical hits. */
 export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
 
 /**
@@ -55,14 +70,14 @@ export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
  * that go with the swing keep them equal: what one adds and what it costs both go by the swing
  * after haste, so the wolf's come oftener, lighter and cheaper (D-1068). The boar strikes as a
  * person does and has one charge for as long as it is in its shape, hence one in five minutes
- * (D-1070). The stag moves at 1.3 times whatever its speed is otherwise, as the original's sprint
- * does, for as long as the shape lasts and at no cost (D-1132); its blows are a person's too.
+ * (D-1070). The stag, whose bearer does not rage, has more health and nothing else: neither
+ * critical hits nor speed (D-1205).
  */
 export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
   bear: { might: 1.5 },
   wolf: { swift: 1 / 3 },
   boar: { charges: 1 },
-  stag: { fleet: 1.3 },
+  stag: { critical: false, hale: STAG_HEALTH[0].hale },
 };
 
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
@@ -77,7 +92,7 @@ export class ShapeClock {
 
   constructor(
     readonly rule: ShapeRule,
-    private readonly fighter: Shaped,
+    private readonly fighter: ShapeBearer,
   ) {}
 
   /** Whether it may be taken at `at`: now, or a moment ahead that a roar leads up to. */
@@ -102,20 +117,28 @@ export class ShapeClock {
 
   /**
    * Goes into the shape of an id; false, and nothing changes, where none may be taken yet. One
-   * clock for all of them: whoever has another shape by then waits for it as long.
+   * clock for all of them: whoever has another shape by then waits for it as long. What a gift adds
+   * to its full health it has at once.
    */
   take(now: number, shape: string): boolean {
     if (!this.ready(now)) return false;
     this.takenAt = now;
     this.on = true;
-    Object.assign(this.fighter, NO_SHAPE, IN_SHAPE, SHAPE_GIFTS[shape]);
+    const f = this.fighter;
+    Object.assign(f, NO_SHAPE, IN_SHAPE, SHAPE_GIFTS[shape]);
+    f.health += (f.hale - 1) * f.spec.health;
     return true;
   }
 
-  /** Out of it, worn out or before. The next is no sooner for it. */
+  /**
+   * Out of it, worn out or before. The next is no sooner for it. It keeps the health it has, up to
+   * its own full health.
+   */
   leave(): void {
     if (!this.on) return;
     this.on = false;
-    Object.assign(this.fighter, NO_SHAPE);
+    const f = this.fighter;
+    Object.assign(f, NO_SHAPE);
+    f.health = Math.min(f.health, f.spec.health);
   }
 }

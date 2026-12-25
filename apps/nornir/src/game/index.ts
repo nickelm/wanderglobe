@@ -26,7 +26,7 @@
  * forms, their numbers in one table, and the rules of the foes on two legs over the same combat
  * (rest, alert, chase, held, flee, return, dead), the rövare of all five peoples on the base machine
  * and a kind's own rules as an overlay (the bärsärk's roar, rage and spent, the ulvhedin's, the
- * galtbärsärk's with its charge and the hjortbärsärk's with its pace; the draug dormant in its ruin,
+ * galtbärsärk's with its charge and the huskarl's that turns into a stag; the draug dormant in its ruin,
  * rising, and walking by night; the bjära that roams, flees, watches and bites when cornered), decisions from rng(seed, "nornir-foes");
  * save/, the save's versioned game field and the rules of saving (WP-2.130, D-712): no save in a
  * fight, one slot per attempt overwritten at the fall, the autosave every 60 s and at success and

@@ -6811,7 +6811,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1034 · 2026-12-24 · holds · What each shape is good at, and the brandish
 
-**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035. **Amended** the same day by D-1040: critical hits belong to the rage of every path, and the bear's gift is a heavier blow.
+**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035. **Amended** the same day by D-1040: critical hits belong to the rage of every path, and the bear's gift is a heavier blow. **Amended** again 2026-12-25 by D-1205: the stag is the huskarl's and gives health, neither speed nor critical hits; the bärsärk's shapes are the bear, the wolf and the boar.
 
 ### D-1035 · 2026-12-24 · holds · A hamn is a path one chooses, and may choose anew
 
@@ -7200,9 +7200,9 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 
 **Decided** (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue."). Both stay.
 
-### D-1132 · 2026-12-25 · open · The stag's gift: 1.3 times the speed, and nothing else
+### D-1132 · 2026-12-25 · superseded · The stag's gift: 1.3 times the speed, and nothing else
 
-_Held, 2026-12-25 (P-066):_ D-1205 recommends the original's health in place of this speed, and the stag for the huskarl.
+_Superseded by D-1205, 2026-12-25 (P-066):_ the stag is the huskarl's and gives health, as the original's does.
 
 **Question** (WP-2.171, D-1034). Niklas, 2026-12-24: "stag is movement speed while turned?" How much, and is speed all of it? **The code today:** in the hjorthamn a fighter moves at 1.3 times whatever its speed would be (`SHAPE_GIFTS.stag`, `Fighter.fleet`). A slow still holds it: a hamstring cut leaves it half of the 1.3. The critical hits are every shape's (D-1040).
 
@@ -7214,9 +7214,9 @@ _Held, 2026-12-25 (P-066):_ D-1205 recommends the original's health in place of 
 
 **For the player** nothing moves by it yet: nobody but a foe takes a shape by the rules before the class arrives in phase 5, and the character controller then has to read `Fighter.speedFactor`.
 
-### D-1133 · 2026-12-25 · open · The hjortbärsärk bears the stag, and one who runs rouses it
+### D-1133 · 2026-12-25 · superseded · The hjortbärsärk bears the stag, and one who runs rouses it
 
-_Held, 2026-12-25 (P-066):_ D-1206 recommends a foe huskarl in place of the hjortbärsärk.
+_Superseded by D-1206, 2026-12-25 (P-066):_ a foe huskarl bears it.
 
 **Question** (WP-2.171). Who bears the hjorthamn, and how does it fight? **The code today:** a foe kind of its own, `hjortbarsark`, of all five peoples, with the rage, the roar, the rest and the rule of time of the bärsärk. Speed is worth nothing against one who stands, so two things let it use its gift. It is roused as a bärsärk is, hurt or after 10 s, **and also as its target gets 3 m farther off than it has been in this chase**; and its leash is 150 m, where the others' is 100. It is told from the others before it changes by an oxblood or umber hide, clothes of heather, pine and chalk, and a sword in one hand and an axe in the other.
 
@@ -7249,7 +7249,7 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 ### D-1134 · 2026-12-25 · open · The stag has a body and a texture set of its own
 
-**Question** (WP-2.171). Does the hjorthamn get a mesh and textures of its own, as the wolf and the boar have, or a recolored body of another beast? **The code today:** its own. Antlers, long legs and a narrow muzzle come from no other beast's body. Near it has 14,406 triangles, in the middle 5,312, far 1,388, about as many as the boar; the files are 205 KB for the meshes and 305 KB for the textures. One more texture set is 11.2 MB on a desktop's GPU and 2.8 MB on a touch screen by the figure in `tools/characters/README.md`, not measured. **What it can hold:** sword and shield, and one or two one-handed weapons, clear the antlers in every stance and blow. A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of its third blow, which a clip of its own would cure. **Recommendation:** keep it. The body serves the huskarl of P-066 as it is, and the graze can wait until the class is decided.
+**Question** (WP-2.171). Does the hjorthamn get a mesh and textures of its own, as the wolf and the boar have, or a recolored body of another beast? **The code today:** its own. Antlers, long legs and a narrow muzzle come from no other beast's body. Near it has 14,406 triangles, in the middle 5,312, far 1,388, about as many as the boar; the files are 205 KB for the meshes and 305 KB for the textures. One more texture set is 11.2 MB on a desktop's GPU and 2.8 MB on a touch screen by the figure in `tools/characters/README.md`, not measured. **What it can hold:** sword and shield, and one or two one-handed weapons, clear the antlers in every stance and blow. A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of its third blow, which a clip of its own would cure. About half of the huskarlar have one. **Recommendation:** keep the body, and leave the graze until play shows it.
 
 ### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
 
@@ -7323,6 +7323,8 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 ### D-1151 · 2026-12-25 · holds · The classes' names
 
+_Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the besvärjare, the priest the helare._
+
 **Question** (P-003, Open 4). **Recommendation:** huskarl (tank), bärsärk (light tank), galdrare (mage), sejdare (summoner), gode or gydja (priest), bågskytt (archer), lönnmördare (assassin); the bases kämpe, trollkunnig, läkekunnig and smygare.
 
 **Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
@@ -7333,50 +7335,99 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 **Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
 
-### D-1200 · 2026-12-25 · open · How classes are designed
+### D-1200 · 2026-12-25 · holds · How classes are designed
 
 **Question** (P-066). Niklas, 2026-12-25: "we are a bit piecemeal with the class design. Let's be deliberate and methodical." **The code today:** four shapes for the bärsärk and nothing for the other six classes. **Recommendation:** each class has one class of Dark Age of Camelot as its model, Midgard's where the realms differ; one sheet with the same fields for all seven; departures from the model only by a decision; every job in a group borne by somebody; shared parts built once. Models: Warrior, Berserker, Runemaster, Spiritmaster, Healer, Hunter, Shadowblade.
 
-### D-1201 · 2026-12-25 · open · Fifty levels become a hundred
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1201 · 2026-12-25 · holds · Fifty levels become a hundred
 
 **Question** (P-066). The original has 50 levels, Nornir 100. **Recommendation:** double every rank and level of the original; the class itself stays at 5 (D-1149). A level gives its own number times the class's figure in points, and rank n costs n, so a figure of 2 fills two lines with either count.
 
-### D-1202 · 2026-12-25 · open · A base class is a shared library
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1202 · 2026-12-25 · holds · A base class is a shared library
 
 **Question** (P-066). What is a base class beyond the first four levels? In the original, classes of one base share whole lists: the Runemaster's and the Spiritmaster's 56 spells of _Darkness_ and _Suppression_ are the same ([one](https://www.darkageofcamelot.com/class-library-runemaster/), [other](https://www.darkageofcamelot.com/class-library-spiritmaster/)). **Recommendation:** the base owns the lines its classes share, and a class adds its own.
 
-### D-1203 · 2026-12-25 · open · Weapon lines by weapon
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1203 · 2026-12-25 · holds · Weapon lines by weapon
 
 **Question** (P-066). P-003 has lines by hands: one-handed, two-handed with polearms. Midgard has them by weapon, and one training serves both sizes. **Recommendation:** sword, axe and hammer, each for one hand and for two; the spear, always for two, is the tank's polearm and the archer's weapon. This amends P-003's table of lines.
 
-### D-1204 · 2026-12-25 · open · The pattern of a style line
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1204 · 2026-12-25 · holds · The pattern of a style line
 
 **Question** (P-066). The original's 18 weapon lines learn a style at the same sixteen ranks and share out openings, follow-ups, taunts, stuns and snares in the same way (counted in P-066). **Recommendation:** every line of ours fills these sixteen places, with names of our own, and a test holds it to the pattern.
 
-### D-1205 · 2026-12-25 · open · The stag is the huskarl's and gives health
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1205 · 2026-12-25 · holds · The stag is the huskarl's and gives health
 
 **Question** (P-066). Niklas, 2026-12-25: "Stag form is good for heroes, yes. I guess we keep that." Read as the original's Hero, the tank of Hibernia. **The code today:** the stag is a fourth hamn of the bärsärk's rule, with 1.3 times the speed (D-1132). **Recommendation:** every huskarl has it from level 30, for 30 s in 30 min, with 20, 30, 40 and 50% more health at levels 30, 50, 70 and 90, as the [Hero](https://camelot.allakhazam.com/Hero_Guide.html) has at 15 to 45; no speed and no critical hits. Would replace D-1132 and amend D-1034.
 
-### D-1206 · 2026-12-25 · open · Which foe bears the stag
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1206 · 2026-12-25 · holds · Which foe bears the stag
 
 **Question** (P-066). **The code today:** the hjortbärsärk, roused by one who runs (D-1133), made to give the speed a use. **Recommendation:** a foe huskarl in its place, with a shield or a two-handed weapon, no rage, and the shape when it is badly hurt. Would replace D-1133.
 
-### D-1207 · 2026-12-25 · open · Charge for every bärsärk
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1207 · 2026-12-25 · holds · Charge for every bärsärk
 
 **Question** (P-066). In the original all four light tanks have [Charge](https://www.darkageofcamelot.com/1121-live-patch-notes/) at 30 to 50: 15 s of running that nothing holds, every 15 min and at last every 90 s. **The code today:** only the galt has a charge, at one target (D-1070). **Recommendation:** every bärsärk has the original's from 60 to 100; the galt keeps its own from 5 as its gift; the hamnar are three, björn, varg and galt.
 
-### D-1208 · 2026-12-25 · open · The priest's third line is frid
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1208 · 2026-12-25 · holds · The priest's third line is frid
 
 **Question** (P-066). P-003 gives the priest healing, strengthening and wards, and no class of the seven holds a crowd. The Healer's third line is Pacification: sleep, stuns, a slower swing, forgetting. **Recommendation:** that, as _frid_, the peace a gode upheld at the thing; wards go to strengthening.
 
-### D-1209 · 2026-12-25 · open · The summoner drains and has no bolt
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1209 · 2026-12-25 · holds · The summoner drains and has no bolt
 
 **Question** (P-066). P-003 gives the summoner a weaker bolt. No caster with a lasting pet has one in the original; the Spiritmaster and the Cabalist drain life. **Recommendation:** draining and curses beside the companion.
 
-### D-1210 · 2026-12-25 · open · The archer has a wolf
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1210 · 2026-12-25 · holds · The archer has a wolf
 
 **Question** (P-066). The realms' archers differ: the Hunter has a wolf and a spear, the Scout a shield, the Ranger two weapons. P-003 left it open. **Recommendation:** the Hunter's, by D-1200; the companion's code serves the summoner and the archer.
 
-### D-1211 · 2026-12-25 · open · The order, and what begins now
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1211 · 2026-12-25 · holds · The order, and what begins now
 
 **Question** (P-066). **Recommendation:** parts A to D of P-066 (classes as data, block, parry and evade, conditions and effects of styles, whom a foe attacks and guard) now, on the proving ground, as the combat rules were; they finish the huskarl and the bärsärk. Casting and what follows in phase 5: gode, galdrare, sejdare, bågskytt, lönnmördare.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1212 · 2026-12-25 · holds · Runristare, besvärjare, helare
+
+**Question** (Niklas, 2026-12-25): "Galdare and Sejdare are not good. Other ideas from magic: runkarvare or trollkarl or spåmästare? Helare or læknir." D-1151 had galdrare, sejdare and gode. **Recommendation:** _runristare_ for the mage, the established word for one who carves runes; _besvärjare_ for the summoner, one who calls spirits by incantation; _helare_ for the priest, which needs no form for a woman. _Trollkarl_ would read as one of the trolls and names a man alone; _spåmästare_ sees the future, which neither class does, and is kept for a later seer.
+
+**Decided** 2026-12-25 (Niklas: "I agree with your recommendations"). Holds as recommended.
+
+### D-1213 · 2026-12-25 · open · The huskarl that is met: when it turns, and how hard it is
+
+**Question** (WP-2.171, D-1205, D-1206). When is a huskarl "badly hurt", what does it do otherwise, and how strong is it? **The code today:**
+
+- **It turns** at 35% of its health, 0.7 s after it bellows, and fights on meanwhile: no blow of its own is delayed. It stands unwarded in that time, unlike a bärsärk that roars.
+- **The health** comes at once: a fifth of its full health on top of what it has left. After 30 s it keeps what it has, up to its own full health. The pages we read say how much health the original's stag gives and not what becomes of it afterward.
+- **It never flees**, wears mail (a troll hides, for no mail fits it), and has a shield with a sword, an axe or a mace (55%), or a greatsword, a greataxe or a maul. A shield does nothing until part B of P-066 brings the block.
+- **It is about as hard as the bärsärk of its people**, with as much health and 0.8 times the damage a second; a troll has 1.1 times the health and as much damage. Eighty fights of each over eight seeds; seconds, health left of 200, and the share won where it is not all:
+
+| One foe  | Styles at once: bärsärk | huskarl               | With the swing: bärsärk | huskarl               |
+| -------- | ----------------------- | --------------------- | ----------------------- | --------------------- |
+| människa | 9.2 s, 115 left         | 12.3 s, 132 left      | 9.4 s, 149 left         | 12.8 s, 129 left      |
+| dvärg    | 13.5 s, 85 left         | 19.8 s, 94 left       | 13.5 s, 95 left         | 20.1 s, 95 left       |
+| alv      | 6.5 s, 142 left         | 9.2 s, 159 left       | 7.5 s, 170 left         | 9.8 s, 156 left       |
+| vätte    | 4.0 s, 191 left         | 4.0 s, 191 left       | 4.6 s, 194 left         | 4.6 s, 194 left       |
+| troll    | 13.7 s, 30 left (63%)   | 23.5 s, 26 left (82%) | 14.2 s, 17 left (42%)   | 23.3 s, 23 left (74%) |
+
+**Recommendation:** as built, and measured again once part B gives its shield a use.

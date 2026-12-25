@@ -1,6 +1,6 @@
 # P-066: Seven classes, one design
 
-Status: open (written 2026-12-25; D-1200 to D-1211 wait for Niklas)
+Status: in build order (accepted 2026-12-25, D-1200 to D-1212; parts A to D now, the rest with phase 5)
 Date: 2026-12-25
 Origin: Niklas, 2026-12-25: "Stag form is good for heroes, yes. I guess we keep that. But we are a bit piecemeal with the class design. Let's be deliberate and methodical."
 Phase: 5 (the classes), 2 (what the proving ground has of them already)
@@ -71,9 +71,9 @@ Two lines differ in where these stand, and that is what gives a weapon its chara
 | ----------- | ------------ | ------ | ------- | -------------------------------------- | --------------------------- | -------------------------------------- |
 | Huskarl     | Warrior      | 2      | Plate   | Weapon and large shield; or two-handed | Block, parry                | Guards a friend; the longest stun      |
 | Bärsärk     | Berserker    | 2      | Leather | Two weapons; or two-handed             | Evasion, parry; none raging | The rage in its hamn                   |
-| Galdrare    | Runemaster   | 1      | Cloth   | Staff                                  | Distance, root, snares      | The bolt from farthest away, the burst |
-| Sejdare     | Spiritmaster | 1      | Cloth   | Staff                                  | The companion, draining     | A lasting companion of its school      |
-| Gode, gydja | Healer       | 1      | Mail    | Hammer and small shield, no styles     | Stun, instant heals         | Heals a whole group; quiets a crowd    |
+| Runristare  | Runemaster   | 1      | Cloth   | Staff                                  | Distance, root, snares      | The bolt from farthest away, the burst |
+| Besvärjare  | Spiritmaster | 1      | Cloth   | Staff                                  | The companion, draining     | A lasting companion of its school      |
+| Helare      | Healer       | 1      | Mail    | Hammer and small shield, no styles     | Stun, instant heals         | Heals a whole group; quiets a crowd    |
 | Bågskytt    | Hunter       | 2      | Leather | Bow; spear                             | Distance, the wolf, evasion | The shot from hiding                   |
 | Lönnmördare | Shadowblade  | 2.8    | Leather | Two weapons; a two-handed one to open  | Evasion, hiding             | The opening blow, and poison           |
 
@@ -81,22 +81,22 @@ Attributes and health stay as in P-003, with one correction: the Shadowblade's h
 
 **Who does what in a group** (●: does it best; ○: can)
 
-| Job                       | Huskarl | Bärsärk | Galdrare | Sejdare | Gode | Bågskytt | Lönnmördare |
-| ------------------------- | ------- | ------- | -------- | ------- | ---- | -------- | ----------- |
-| Holds a foe on itself     | ●       | ○       |          | ○ (pet) |      | ○ (wolf) |             |
-| Takes blows for a friend  | ●       | ○       |          | ○ (pet) |      |          |             |
-| Damage to one, close      | ○       | ●       |          |         |      | ○        | ○           |
-| Damage to one, at once    |         |         | ○        |         |      | ○        | ●           |
-| Damage to one, far        |         |         | ●        | ○       |      | ●        |             |
-| Damage to many            |         |         | ●        | ○       |      | ○        |             |
-| Quiets a crowd            |         |         |          | ○       | ●    |          |             |
-| Roots and snares          | ○       | ○       | ●        | ○       | ○    |          | ○           |
-| Stuns one                 | ●       | ○       |          | ○ (pet) | ●    | ○        | ○           |
-| Heals and raises          |         |         |          | ○       | ●    |          |             |
-| Strengthens friends       |         |         | ○        |         | ●    |          |             |
-| Weakens foes              | ○       | ○       | ○        | ●       | ○    |          | ○           |
-| Speeds the group's travel |         |         | ●        |         |      |          |             |
-| Goes unseen               |         |         |          |         |      | ○        | ●           |
+| Job                       | Huskarl | Bärsärk | Runristare | Besvärjare | Helare | Bågskytt | Lönnmördare |
+| ------------------------- | ------- | ------- | ---------- | ---------- | ------ | -------- | ----------- |
+| Holds a foe on itself     | ●       | ○       |            | ○ (pet)    |        | ○ (wolf) |             |
+| Takes blows for a friend  | ●       | ○       |            | ○ (pet)    |        |          |             |
+| Damage to one, close      | ○       | ●       |            |            |        | ○        | ○           |
+| Damage to one, at once    |         |         | ○          |            |        | ○        | ●           |
+| Damage to one, far        |         |         | ●          | ○          |        | ●        |             |
+| Damage to many            |         |         | ●          | ○          |        | ○        |             |
+| Quiets a crowd            |         |         |            | ○          | ●      |          |             |
+| Roots and snares          | ○       | ○       | ●          | ○          | ○      |          | ○           |
+| Stuns one                 | ●       | ○       |            | ○ (pet)    | ●      | ○        | ○           |
+| Heals and raises          |         |         |            | ○          | ●      |          |             |
+| Strengthens friends       |         |         | ○          |            | ●      |          |             |
+| Weakens foes              | ○       | ○       | ○          | ●          | ○      |          | ○           |
+| Speeds the group's travel |         |         | ●          |            |        |          |             |
+| Goes unseen               |         |         |            |            |        | ○        | ●           |
 
 Every job has a best. P-003 left the row _quiets a crowd_ empty; the Healer fills it.
 
@@ -141,7 +141,7 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 - **Departs:** the choice of three hamnar with a gift each (D-1034), their clock of 30 s in 5 min (D-1029), the galt's charge at one target (D-1070).
 
-### Galdrare, the mage
+### Runristare, the mage
 
 - **Model:** Runemaster. **In a group:** damage.
 - **A fight:** opens with a bolt at the longest range, then strikes that slow the foe as it comes; roots it and steps back; a blow ends the cast.
@@ -163,10 +163,10 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 - **Departs:** intelligence in place of the Runemaster's piety (P-003); the schools of the shards in place of rune types (P-030).
 
-### Sejdare, the summoner
+### Besvärjare, the summoner
 
 - **Model:** Spiritmaster. **In a group:** damage; its companion holds a foe when there is no tank.
-- **A fight:** the companion goes first; the sejdare curses the foe, drains its life and mends the companion.
+- **A fight:** the companion goes first; the besvärjare curses the foe, drains its life and mends the companion.
 - **Lines:** the companion, draining, binding.
 - **Weak to:** losing the companion; a new one takes 6 s to call.
 
@@ -183,7 +183,7 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 - **Departs:** intelligence (P-003); the companion is a being of its school (P-030). P-003 gave it "a weaker bolt"; no pet caster of the original has one, and draining takes its place.
 
-### Gode or gydja, the priest
+### Helare, the priest
 
 - **Model:** Healer. **In a group:** healer.
 - **A fight:** keeps out of it; quiets those who are too many, stuns whoever comes close, heals the one who bleeds.
@@ -200,7 +200,7 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 | 32 (16)                         | Heals the group                                                                   |
 | 36 (18)                         | The group swings faster for 20 s                                                  |
 
-- **Departs:** nothing. The Healer's group speed is left to the galdrare.
+- **Departs:** nothing. The Healer's group speed is left to the runristare.
 
 ### Bågskytt, the archer
 
@@ -250,22 +250,22 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 ## What has to be built, and in which order
 
-| Part                                                                                       | Huskarl | Bärsärk | Gode | Galdrare | Sejdare | Bågskytt | Lönnm. |
-| ------------------------------------------------------------------------------------------ | ------- | ------- | ---- | -------- | ------- | -------- | ------ |
-| A. Classes as data: sheets, levels, points, lines and their pattern, attributes            | ×       | ×       | ×    | ×        | ×       | ×        | ×      |
-| B. Block, parry, evade by chance; armor                                                    | ×       | ×       | ×    |          | ×       | ×        | ×      |
-| C. Styles by place, after a defense, after a style; bleeding, slower swing, stun, immunity | ×       | ×       |      |          |         | ×        | ×      |
-| D. Whom a foe attacks; guard, protect, intercept                                           | ×       | ×       |      |          | ×       | ×        |        |
-| E. Casting: time, interruption, quick cast, mana                                           |         |         | ×    | ×        | ×       | ×        |        |
-| F. Spells on friends: heal, raise, strengthen                                              |         |         | ×    |          | ×       |          |        |
-| G. Sleep, root                                                                             |         |         | ×    | ×        | ×       |          |        |
-| H. Bolts and areas                                                                         |         |         |      | ×        | ×       | ×        |        |
-| I. Companions with three stances                                                           |         |         |      |          | ×       | ×        |        |
-| J. Hiding                                                                                  |         |         |      |          |         | ×        | ×      |
-| K. Poison                                                                                  |         |         |      |          |         |          | ×      |
-| L. Shapes (built)                                                                          | ×       | ×       |      |          |         |          |        |
+| Part                                                                                       | Huskarl | Bärsärk | Helare | Runristare | Besvärjare | Bågskytt | Lönnm. |
+| ------------------------------------------------------------------------------------------ | ------- | ------- | ------ | ---------- | ---------- | -------- | ------ |
+| A. Classes as data: sheets, levels, points, lines and their pattern, attributes            | ×       | ×       | ×      | ×          | ×          | ×        | ×      |
+| B. Block, parry, evade by chance; armor                                                    | ×       | ×       | ×      |            | ×          | ×        | ×      |
+| C. Styles by place, after a defense, after a style; bleeding, slower swing, stun, immunity | ×       | ×       |        |            |            | ×        | ×      |
+| D. Whom a foe attacks; guard, protect, intercept                                           | ×       | ×       |        |            | ×          | ×        |        |
+| E. Casting: time, interruption, quick cast, mana                                           |         |         | ×      | ×          | ×          | ×        |        |
+| F. Spells on friends: heal, raise, strengthen                                              |         |         | ×      |            | ×          |          |        |
+| G. Sleep, root                                                                             |         |         | ×      | ×          | ×          |          |        |
+| H. Bolts and areas                                                                         |         |         |        | ×          | ×          | ×        |        |
+| I. Companions with three stances                                                           |         |         |        |            | ×          | ×        |        |
+| J. Hiding                                                                                  |         |         |        |            |            | ×        | ×      |
+| K. Poison                                                                                  |         |         |        |            |            |          | ×      |
+| L. Shapes (built)                                                                          | ×       | ×       |        |            |            |          |        |
 
-A, B, C and D finish the huskarl and the bärsärk; E, F and G the gode; H the galdrare; I the sejdare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
+A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 
 **How a class is checked.** Its sheet is a table in the code. Tests check that every line follows the pattern, that each thing in a sheet has its rule, and that the class's points reach what the sheet promises. Then headless fights, 80 for each case as so far: alone against one foe of its level, and in a group of three.
 
@@ -294,7 +294,7 @@ The rules of guard's chance, how much attention protect takes, the wait of _Quic
 
 ## Decision
 
-Open.
+Niklas, 2026-12-25: "This is a good design.", then "I agree with your recommendations": D-1200 to D-1211 hold. The mage, the summoner and the priest were first called galdrare, sejdare and gode (D-1151); "Galdare and Sejdare are not good", and they became runristare, besvärjare and helare (D-1212).
 
 [rm]: https://www.darkageofcamelot.com/class-library-runemaster/
 [sm]: https://www.darkageofcamelot.com/class-library-spiritmaster/

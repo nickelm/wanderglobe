@@ -6,7 +6,7 @@
  * - **Frames.** The player's health and vigor, _In combat_ while it lasts, how often it swings and
  *   how hard, and what makes the swing (`swingText.ts`, WP-2.172); the target's name, health, its
  *   mood where its kind has one (a bärsärk roaring, an ulvhedin howling, a galtbärsärk charging,
- *   a hjortbärsärk bellowing, raging or spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds,
+ *   raging or spent, a huskarl as a stag, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds,
  *   whether it fights back, and its swing while something hastens it, slows it or gives it
  *   strength. The × clears the target, as Escape does.
  * - **The next blow.** Several seconds lie between two: a thin line over the bar fills until the
@@ -248,7 +248,7 @@ export class FightHud {
   update(now: number, project: Projector): void {
     const c = this.combat;
     const me = c.get(this.playerId);
-    this.playerHealth.set(me.health, me.spec.health);
+    this.playerHealth.set(me.health, me.full);
     this.playerVigor.set(me.vigor, c.n.vigor.max);
     this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
     this.fallen.hidden = !me.dead;
@@ -264,7 +264,7 @@ export class FightHud {
     this.targetFrame.hidden = t === null;
     if (t) {
       this.targetName.textContent = t.name;
-      this.targetHealth.set(t.health, t.spec.health);
+      this.targetHealth.set(t.health, t.full);
       // The mood first: the line is cut short where it runs out of the frame.
       const mood = t.dead ? null : this.moodOf?.(t.id);
       const parts = mood ? [mood] : [];

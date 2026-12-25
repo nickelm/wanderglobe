@@ -6,8 +6,8 @@
  * The individuals (which draug, whose farm) are generated.
  *
  * The ids are plain letters. The nine here are the first zone's: the varg and the jättevarg, whose
- * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the draug,
- * the bjära and the rövare, whose rules are `Foes` (`foes.ts`).
+ * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the
+ * huskarl, the draug, the bjära and the rövare, whose rules are `Foes` (`foes.ts`).
  *
  * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
  * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
@@ -43,7 +43,7 @@ export const FOE_KIND_IDS = [
   'barsark',
   'ulvhedin',
   'galtbarsark',
-  'hjortbarsark',
+  'huskarl',
   'draug',
   'bjara',
   'rovare',
@@ -206,10 +206,10 @@ export const FOE_KINDS: readonly FoeKind[] = [
     ],
   },
   {
-    // The bärsärk of the stag's shape (P-056, D-1133), our own invention: no saga has a warrior who
-    // goes in a stag's. Its name is provisional, after the galtbärsärk's.
-    id: 'hjortbarsark',
-    name: utrum('hjortbärsärk', 'hjortbärsärkar', 'hjortbärsärken', 'hjortbärsärkarna'),
+    // The tank among the classes (P-066, D-1206), whose shape is the stag's. A huskarl was a lord's
+    // sworn guard; whose it is, and why it is hostile, is the world's to say.
+    id: 'huskarl',
+    name: utrum('huskarl', 'huskarlar', 'huskarlen', 'huskarlarna'),
     being: 'people',
     peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
     mixed: true,
@@ -218,20 +218,19 @@ export const FOE_KINDS: readonly FoeKind[] = [
     role: ['ordinary', 'elite'],
     learn: [
       {
-        id: 'hide',
-        text: 'A hjortbärsärk wears a dark red or a brown hide, with a sword in one hand and an axe in the other.',
+        id: 'arms',
+        text: 'A huskarl wears mail and has a shield, or a sword, an axe or a hammer for both hands.',
       },
       {
-        id: 'rouse',
-        text: 'Hurt, or left behind by one who runs, it roars, and until it is done it shrugs off half of every blow.',
+        id: 'steady',
+        text: 'It neither rages nor flees: it strikes as hard at the end as it did at first.',
       },
+      { id: 'hide', text: 'It has a dark red or a brown hide down its back, the coat of a stag.' },
       {
         id: 'shape',
-        text: 'It rages as a stag of its own height, for half a minute, and not again for five.',
+        text: 'Badly hurt, it turns into a stag of its own height, with a fifth more health for half a minute.',
       },
-      { id: 'swift', text: 'As a stag it runs a third faster than in any other rage.' },
-      { id: 'cut', text: 'A cut hamstring slows it as it slows anybody.' },
-      { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
+      { id: 'once', text: 'It turns only once in half an hour.' },
     ],
   },
   {

@@ -13,7 +13,7 @@ import { fightBack, foesArena, testLayout } from './foesArena';
 import type { FoesArena } from './foesArena';
 
 const SEEDS = [1983, 7, 4242];
-type Robber = 'rovare' | 'barsark' | 'ulvhedin' | 'galtbarsark' | 'hjortbarsark';
+type Robber = 'rovare' | 'barsark' | 'ulvhedin' | 'galtbarsark' | 'huskarl';
 
 /** Runs straight away from `id` while one of its blows is on its way, and stands otherwise. */
 function runsFromBlows(a: FoesArena, id: (id: string) => boolean) {
@@ -71,17 +71,17 @@ const FARTHEST: Record<string, number> = {
   'galtbarsark alv': 3.7,
   'galtbarsark vatte': 3.8,
   'galtbarsark troll': 6.7,
-  'hjortbarsark human': 3.85,
-  'hjortbarsark dvarg': 5.2,
-  'hjortbarsark alv': 3.7,
-  'hjortbarsark vatte': 3.8,
-  'hjortbarsark troll': 6.7,
+  'huskarl human': 3.85,
+  'huskarl dvarg': 5.2,
+  'huskarl alv': 3.7,
+  'huskarl vatte': 3.8,
+  'huskarl troll': 5.65,
   draug: 8.85,
 };
 
 const EVERYBODY = [
-  ...(['rovare', 'barsark', 'ulvhedin', 'galtbarsark', 'hjortbarsark'] as Robber[]).flatMap(
-    (kind) => foeKind(kind).peoples!.map((people) => [kind, people] as const),
+  ...(['rovare', 'barsark', 'ulvhedin', 'galtbarsark', 'huskarl'] as Robber[]).flatMap((kind) =>
+    foeKind(kind).peoples!.map((people) => [kind, people] as const),
   ),
   ['draug', undefined] as const,
 ];
@@ -108,7 +108,8 @@ describe('a blow once begun', () => {
       expect(run.begun() - landed.length, `${seed}`).toBeLessThanOrEqual(1);
       all.push(...landed);
     }
-    if (kind !== 'rovare' && kind !== 'draug') expect(moods.has('rage')).toBe(true);
+    if (kind !== 'rovare' && kind !== 'huskarl' && kind !== 'draug')
+      expect(moods.has('rage')).toBe(true);
     const id = people ? `${kind} ${people}` : kind;
     const most = Math.max(...all);
     expect(most, id).toBeLessThan(FARTHEST[id]);
@@ -169,9 +170,9 @@ describe('one who is out of reach before a swing is due', () => {
     const [f] = a.spawn(kind, 0, 12, { people, count: 1 }).foes;
     const of = () => a.events.filter((e) => e.type === 'windup' && e.id === f.id).length;
     const hits = () => a.events.filter((e) => e.type === 'hit' && e.id === f.id).length;
-    // A galtbärsärk rages as its fight begins, and a hjortbärsärk would as the player runs: each is
-    // calm once the shape and the rest after it are over.
-    const rages = f.n.atOnce || f.n.fled;
+    // A galtbärsärk rages as its fight begins: it is calm once the shape and the rest after it are
+    // over.
+    const rages = f.n.atOnce;
     if (rages) {
       const keepUp = () => {
         a.player.health = a.player.spec.health;

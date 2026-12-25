@@ -9,8 +9,8 @@
  *   bear with three claws in its color (D-1029), the wolf with two thin streaks of pale silver,
  *   there and gone, so that it is seen how fast they come (WP-2.169), the boar with two tusks that
  *   curve up from below (WP-2.170), the stag with the five thin tines of an antler (WP-2.171). The
- *   mark is the shape's and not the critical hit's, for every hit of every shape is one (D-1040);
- *   that a hit is critical is told by its number. A critical hit outside every shape has claws in gold; nothing has it yet.
+ *   mark is the shape's and not the critical hit's: every hit of the bärsärk's three is one
+ *   (D-1040) and none of the stag's (D-1205), and that a hit is critical is told by its number. A critical hit outside every shape has claws in gold; nothing has it yet.
  * - **A charge** (D-1070) leaves a short streak behind the body for as long as it lasts
  *   (`CHARGE_TRACE`).
  * - **Light, never blood.** No trace is red.
