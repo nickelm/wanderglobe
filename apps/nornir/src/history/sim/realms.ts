@@ -128,9 +128,13 @@ export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
   };
   sim.realms.push(live);
   sim.living.push(live);
+  // The first realm of a people says who they are.
+  const first = !sim.realms.some((x) => x !== live && x.rec.culture === culture);
+  const of = `of the {culture/${culture}}, who are ${sim.cultures[culture].rec.people},`;
   const say =
     o.text ??
-    ((realm, who, place) => `${who} gathered the villages round ${place} and founded ${realm}`);
+    ((realm, who, place) =>
+      `${who}${first ? ` ${of}` : ''} gathered the villages round ${place} and founded ${realm}`);
   const e = sim.emit(
     o.kind ?? 'realm-founded',
     region,
@@ -812,7 +816,7 @@ export function weighRealms(sim: Sim): void {
       0.22 * zeal * (other / p) -
       0.62 * live.stress -
       // A people a shard has changed no longer keeps the ways its realm was built on (D-206).
-      0.15 * Math.min(1, Math.max(0, (bends[live.rec.culture]?.by ?? 0) - 0.3)) +
+      0.15 * Math.min(1, Math.max(0, Math.abs(bends[live.rec.culture]?.by ?? 0) - 0.3)) +
       0.26 * (ruler - 0.5) +
       government[live.rec.government] +
       sim.temper.grip +
@@ -903,10 +907,8 @@ export function crowding(sim: Sim, live: LiveRealm): number {
 /** What the shards have made of the ruling people, or of the largest other one, as a cause (D-206). */
 function drifted(sim: Sim, live: LiveRealm): Cause[] {
   const own = bentBy(sim, live.rec.culture);
-  if (own && own.by > 0.4)
-    return [
-      bentCause(sim, live.rec.culture, own, ', and the old laws of the realm did not fit them'),
-    ];
+  if (own && Math.abs(own.by) > 0.4)
+    return [bentCause(own, ', and the old laws of the realm did not fit them')];
   const by = new Map<number, number>();
   for (const i of live.regions)
     if (sim.culture[i] >= 0 && sim.culture[i] !== live.rec.culture)
@@ -916,9 +918,7 @@ function drifted(sim: Sim, live: LiveRealm): Cause[] {
   const bent = bentBy(sim, most[0]);
   const [mine, theirs] = [live.rec.culture, most[0]].map((c) => sim.cultures[c].rec.traits);
   if (!bent || apart(mine, theirs) < 0.3) return [];
-  return [
-    bentCause(sim, most[0], bent, `, and strange to the {culture/${live.rec.culture}} over them`),
-  ];
+  return [bentCause(bent, `, and strange to the {culture/${live.rec.culture}} over them`)];
 }
 
 function newCapital(sim: Sim, live: LiveRealm): boolean {

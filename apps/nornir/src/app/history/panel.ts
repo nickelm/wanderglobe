@@ -1275,6 +1275,7 @@ export class Panel {
         ],
         ['Buries its dead', c.burial],
         ['Carves and weaves', c.motifs.join(', ')],
+        ['Has learned', c.crafts.length > 0 && c.crafts.map((x) => x.craft).join(', ')],
         [
           'School of magic',
           c.school && [
@@ -1813,6 +1814,7 @@ export class Panel {
         ['Remembered by', d.realm >= 0 && this.link(`realm/${d.realm}`, d.year)],
         ['Faction', d.faction >= 0 && this.link(`faction/${d.faction}`)],
         ['Fit for', `levels ${d.levels[0]} to ${d.levels[1]}, a company of ${d.company}`],
+        ['Did not come back', d.fallen > 0 && String(d.fallen)],
         ['Claimed by', d.claimants.length > 0 ? d.claimants.join(', ') : 'no one'],
       ]),
       this.events([this.model.record.events[d.event]]),

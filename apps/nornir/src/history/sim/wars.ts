@@ -8,7 +8,7 @@ import { clamp01, exp, log, ramp } from '../maths';
 import type { Cause, Effect, HistoryEvent, War, WarKind } from '../record/types';
 import { ruin } from './peoples';
 import { counted } from '../chronicle/prose';
-import { bentBy, bentCause } from './culture';
+import { bentBy } from './culture';
 import { die, earn, GROWN, lives, makePerson } from './persons';
 import {
   conquering,
@@ -222,8 +222,8 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
             ]
           : [
               { event: f.bornEvent, how: `${A} held to the {faith/${f.id}} and ${B} did not` },
-              bent?.axis === 'zeal' && t.zeal > 0
-                ? bentCause(sim, ca.id, bent)
+              bent?.axis === 'zeal' && bent.by > 0
+                ? bent.cause
                 : t.zeal > 0.25
                   ? { fact: `the {culture/${ca.id}} were a fervent people` }
                   : { fact: `each called the other's prayers an insult` },

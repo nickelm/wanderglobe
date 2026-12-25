@@ -223,8 +223,12 @@ export function stirShards(sim: Sim): void {
       keeper >= 0 && sim.isAlive(keeper) ? sim.cultures[sim.realms[keeper].rec.culture] : undefined;
     const drawn = school?.rec.school?.shard === rec.id;
     const lately = sim.blows[rec.region].filter((b) => sim.felt(b) > 0.25 && b.how !== '');
+    // Whoever prays to a shard rouses it; whoever keeps watch over it lets it rest.
+    const held = keeper >= 0 && sim.isAlive(keeper) ? sim.realms[keeper].rec.faith : -1;
+    const faith = held >= 0 && sim.faiths[held].rec.shard === rec.id ? sim.faiths[held].rec : null;
+    const devotion = faith?.stance === 'worship' ? 1.6 : faith?.stance === 'ward' ? 0.5 : 1;
     const chance =
-      sim.temper.stir * (SHARD_TUNING.stirs + (drawn ? SHARD_TUNING.wakes : 0)) +
+      devotion * sim.temper.stir * (SHARD_TUNING.stirs + (drawn ? SHARD_TUNING.wakes : 0)) +
       (lately.length > 0 ? 1 / 250 : 0);
     if (sim.year < 120 || !r.chance(chance)) continue;
     const because: Cause[] = sim.causesOf(lately, 2);
@@ -234,6 +238,11 @@ export function stirShards(sim: Sim): void {
         how: `the {culture/${school!.rec.id}} drew on it under {realm/${keeper}}, for their school`,
       });
     }
+    if (faith?.stance === 'worship')
+      because.push({
+        event: faith.bornEvent,
+        how: `{realm/${keeper}} held to the {faith/${faith.id}} and prayed for it to wake`,
+      });
     if (because.length === 0)
       because.push({ fact: 'a shard stirs by itself every few centuries, and nobody knows why' });
     shard.strength = 1.3 + 0.9 * r.nextFloat();

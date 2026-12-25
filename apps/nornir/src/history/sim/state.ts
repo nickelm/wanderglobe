@@ -25,6 +25,7 @@ import type {
   Settlement,
   SettlementState,
   Shard,
+  Traits,
   Treaty,
   War,
 } from '../record/types';
@@ -157,6 +158,9 @@ export interface LiveFaith {
   regions: number;
   people: number;
   lastSchism: number;
+  /** The traits of its founder's people when it was founded, and the event that last left it no district. */
+  temper: Traits;
+  emptied: number;
 }
 
 export interface LiveShard {
@@ -420,7 +424,7 @@ export class Sim {
   setFaith(region: number, faith: number, event: number): void {
     const old = this.faith[region];
     if (old === faith) return;
-    if (old >= 0) this.faiths[old].regions--;
+    if (old >= 0 && --this.faiths[old].regions === 0) this.faiths[old].emptied = event;
     if (faith >= 0) this.faiths[faith].regions++;
     this.faith[region] = faith;
     this.faithLog.add(this.year, region, faith, event);
