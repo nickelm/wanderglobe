@@ -9,7 +9,7 @@
  * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
  * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day, the
- *   bärsärkar, the ulvhednar, the galtbärsärkar, the människor who rob and, 20 m off, the trolls:
+ *   bärsärkar, the ulvhednar, the galtbärsärkar, the hjortbärsärkar, the människor who rob and, 20 m off, the trolls:
  *   what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen
  *   at its spots of the patch, a tile a spot; `rageddozen`: the dozen on the människa, its two
@@ -21,11 +21,14 @@
  *   (WP-2.166) as the page has them; `charge`: the whole opening of a galtbärsärk of each of
  *   `PEOPLE` (WP-2.170), the roar, the change, the charge from `FAR` m (15) and the first blow,
  *   `STEP` s (0.05) between two tiles, from beside its way and as the player's camera sees it
- *   (`-chase`) and from close beside it (`-near`), with `ARMS` a player who fights; `brandish`: the
+ *   (`-chase`) and from close beside it (`-near`), with `ARMS` a player who fights; `stagrun`:
+ *   a player who runs from a hjortbärsärk of each of `PEOPLE` as soon as it sees them (WP-2.171),
+ *   from its roar to its first blow, `STEP` s (0.5) between two tiles, from beside both and, over
+ *   `STRIDE` s (0.6) of the chase, step by step from close beside it (`-near`); `brandish`: the
  *   same of `PEOPLE`, the roar and the weapons thrust up as the shape is taken, at the times of
  *   `AT` (s into the roar), near and as from 5 m; `blows`: three blows in a row of the rage of each
- *   of `PEOPLE`, `STEP` s (0.05) between two tiles; `beside`: a bärsärk, an ulvhedin and a
- *   galtbärsärk of each of `PEOPLE` beside the människa, calm and in their shapes, from 4 m and
+ *   of `PEOPLE`, `STEP` s (0.05) between two tiles; `beside`: a bärsärk, an ulvhedin, a
+ *   galtbärsärk and a hjortbärsärk of each of `PEOPLE` beside the människa, calm and in their shapes, from 4 m and
  *   from 30 m; `fight`: a whole fight of the player, who holds `ARMS` stands and uses _Strike_
  *   whenever it may (`STRIKE=0` never; WP-2.172), with one of each of `PEOPLE` of `KIND`, a draug
  *   too but not a bjära, which fights no fight, from its first step to a fall, `STEP` s (0.1)
@@ -38,9 +41,9 @@
  *   cornered, and the unraveling; `night`: the ruin by day and under the page's Night.
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
- * shapefall,hamnfight,charge,brandish,blows,beside,fight,runner,draug,night,fall,troll,bjara for
- * some (all by default); PEOPLE= whose; KIND=ulvhedin or galtbarsark the shots of a rage of one
- * that goes into the wolf or the boar, and any kind on two legs for `fight` (a bärsärk);
+ * shapefall,hamnfight,charge,stagrun,brandish,blows,beside,fight,runner,draug,night,fall,troll,bjara for
+ * some (all by default); PEOPLE= whose; KIND=ulvhedin, galtbarsark or hjortbarsark the shots of a rage of
+ * one that goes into the wolf, the boar or the stag, and any kind on two legs for `fight` (a bärsärk);
  * ARMS=maul,sword.dagger,… the player's there (sword); W and H a tile's size; SIZE=full the
  * textures of a desk screen (a touch screen's by default); WOLF=blocky the stand-in wolf; DRAFT=1
  * the shapes that `beasts.preview.ts` made last.
@@ -106,8 +109,11 @@ const env = process.env;
 const OUT = env.OUT ?? join(import.meta.dirname, '../out/foes');
 const W = Number(env.W ?? 520);
 const H = Number(env.H ?? 520);
-/** Who rages: the bärsärk, or with `KIND` the one that goes into the wolf or the boar. */
-const RAGES = env.KIND === 'ulvhedin' || env.KIND === 'galtbarsark' ? env.KIND : 'barsark';
+/** Who rages: the bärsärk, or with `KIND` the one that goes into the wolf, the boar or the stag. */
+const RAGES =
+  env.KIND === 'ulvhedin' || env.KIND === 'galtbarsark' || env.KIND === 'hjortbarsark'
+    ? env.KIND
+    : 'barsark';
 /** Where it stands: one that rages at once so near that it does not charge (that is `charge`'s). */
 const OFF = RAGES === 'galtbarsark' ? -3 : 5;
 /** What the pictures of a rage are called: the bärsärk's as they were. */
@@ -504,6 +510,7 @@ it('draws the first foes', async () => {
         ['barsark', { kind: 'barsark', people: 'human', count: 1 }],
         ['ulvhedin', { kind: 'ulvhedin', people: 'human', count: 1 }],
         ['galtbarsark', { kind: 'galtbarsark', people: 'human', count: 1 }],
+        ['hjortbarsark', { kind: 'hjortbarsark', people: 'human', count: 1 }],
         ['draug', { kind: 'draug', count: 1 }],
         ['bjara', { kind: 'bjara', count: 1 }],
         ['jattevarg', { kind: 'jattevarg', count: 2 }],
@@ -598,6 +605,7 @@ it('draws the first foes', async () => {
         ['barsark', { kind: 'barsark' }],
         ['ulvhedin', { kind: 'ulvhedin' }],
         ['galtbarsark', { kind: 'galtbarsark' }],
+        ['hjortbarsark', { kind: 'hjortbarsark' }],
         ['rovare', { kind: 'rovare' }],
         ['troll', { kind: 'rovare', people: 'troll' }],
       ] as const) {
@@ -1209,22 +1217,85 @@ it('draws the first foes', async () => {
       }
     },
 
+    async stagrun() {
+      const step = Number(env.STEP ?? 0.5);
+      const off = Number(env.FAR ?? 8);
+      for (const people of (env.PEOPLE ?? 'vatte,human,alv').split(',')) {
+        const p = await open(-60, 88, 180, env.ARMS ?? 'sword');
+        p.foes.spawnAt('hjortbarsark', -60, 88 + off, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        await p.shaped(f);
+        const tall = Math.max(1.9, f.appearance!.height);
+        const sides: Buffer[] = [];
+        const nears: Buffer[] = [];
+        const notes: string[] = [];
+        const label = async (picture: Buffer, what: string) => {
+          const words = `<svg width="${W}" height="${H}"><text x="6" y="24" font-family="sans-serif" font-size="16" font-weight="bold">${what}</text></svg>`;
+          return sharp(picture)
+            .composite([{ input: Buffer.from(words) }])
+            .png()
+            .toBuffer();
+        };
+        const told = () => p.events.some((e) => e.type === 'hit' && e.id === f.id);
+        p.until('its sight', () => f.state === 'chase', 6);
+        p.runsFrom = f;
+        const from = p.combat.time;
+        const gone = () => p.combat.time - from;
+        /** The near row begins here, once it has its speed (s). */
+        let near = Infinity;
+        let there = false;
+        for (let k = 0; !there && k * step < 22 && f.state !== 'return'; k++) {
+          while (gone() < k * step - 1e-6) {
+            p.tick();
+            there ||= told();
+            p.player.health = p.player.spec.health;
+            const long = Number(env.STRIDE ?? 0.6);
+            if (f.mood === 'rage' && f.speed > 0.98 * f.pace * f.fighter.fleet * f.n.speed.chase)
+              near = Math.min(near, gone() + 0.5);
+            if (gone() >= near && gone() < near + long) {
+              const { x, y } = p.at(f);
+              const by = 1.6 + 1.9 * tall;
+              const view = {
+                eye: [x - by, y - 0.35 * by, 0.6 * tall],
+                at: [x, y, 0.48 * tall],
+              } as View;
+              nears.push(await label(await p.shoot(view), `${gone().toFixed(2)} s`));
+            }
+          }
+          const [a, b] = [p.at(f), ground.local(p.player.feet)];
+          const apart = Math.hypot(a.x - b.x, a.y - b.y);
+          const mid = (a.y + b.y) / 2;
+          const far = Math.max(6, ((apart / 2 + 1.8) * H) / W / Math.tan(19 * DEG));
+          const mood = `${gone().toFixed(1)} s, ${apart.toFixed(1)} m${there ? ', hit' : ''}`;
+          const view = { eye: [-60 - far, mid - 1, 2.2], at: [-60, mid, 0.6 * tall] } as View;
+          sides.push(await label(await p.shoot({ ...view, shadow: 30 }), mood));
+          notes.push(
+            `${mood}: ${says(p, f)}, ${f.speed.toFixed(1)} m/s, player at ${b.y.toFixed(0)}`,
+          );
+        }
+        await write(`stagrun-${people}`, sides, notes, Number(env.WIDE ?? 6));
+        if (nears.length) await write(`stagrun-${people}-near`, nears, [], 9);
+        p.close();
+      }
+    },
+
     async beside() {
-      // A bärsärk, an ulvhedin and a galtbärsärk of each of `PEOPLE`, beside the människa.
+      // One of each of the four who go into a shape, of each of `PEOPLE`, beside the människa.
       const [x0, y0] = [-70, -66];
       const peoples = (env.PEOPLE ?? 'vatte,human,troll').split(',');
       /** As a screen of 1080 lines shows it with the page’s lens of 50 degrees. */
       const lens = 2 * Math.atan((H / 1080) * Math.tan(25 * DEG)) * (180 / Math.PI);
       const pair = async (name: string, who: readonly string[], shaped: boolean) => {
         const gaps = who.map((q) => (q === 'troll' ? 2 : q === 'vatte' ? 0.85 : 1.2));
-        const wide = 1.2 + gaps.reduce((a, b) => a + 3 * b, 0);
+        const wide = 1.2 + gaps.reduce((a, b) => a + 4 * b, 0);
         let x = x0 - wide / 2;
         const p = await open(x, y0, 180);
         x += 1.2;
         p.foes.rules.quiet(1e6);
         const at: number[] = [];
         who.forEach((people, i) => {
-          for (const kind of ['barsark', 'ulvhedin', 'galtbarsark']) {
+          for (const kind of ['barsark', 'ulvhedin', 'galtbarsark', 'hjortbarsark']) {
             p.foes.spawnAt(kind as FoeAsk['kind'], x, y0, { count: 1, people });
             at.push(x);
             x += gaps[i];

@@ -6,8 +6,8 @@
  * `tools/out/traces/`.
  *
  * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical,
- * criticalStrike,auto,swift,swiftStrike,tusk,tuskStrike (critical is a plain blow in the bear's
- * shape, swift one in the wolf's, tusk one in the boar's); RULE=swing the styles go with the swing
+ * criticalStrike,auto,swift,swiftStrike,tusk,tuskStrike,tine,tineStrike (critical is a plain blow in
+ * the bear's shape, swift one in the wolf's, tusk one in the boar's, tine one in the stag's); RULE=swing the styles go with the swing
  * (WP-2.173); PEOPLE=manniska,…; ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night;
  * CAM=side,chase (behind the fighter, as the page has it); FPS=60 the page's frames; W and H a
  * tile's size; SIZE=full the textures of a desk screen; AT=0.05,0.2 other moments (s after the blow
@@ -72,12 +72,15 @@ const MOMENTS: Record<string, number[]> = {
   swiftStrike: [-0.02, 0.03, 0.07, 0.17, 0.3],
   tusk: [-0.02, 0.03, 0.08, 0.22, 0.4],
   tuskStrike: [-0.02, 0.03, 0.08, 0.22, 0.4],
+  tine: [-0.02, 0.03, 0.08, 0.2, 0.35],
+  tineStrike: [-0.02, 0.03, 0.08, 0.2, 0.35],
 };
 /** The styles whose user is in a shape. */
 const SHAPES = [
   ['critical', 'bear'],
   ['swift', 'wolf'],
   ['tusk', 'boar'],
+  ['tine', 'stag'],
 ] as const;
 /** At once, or with the swing. */
 const RULE = env.RULE === 'swing' ? 'swing' : 'atOnce';
@@ -275,6 +278,7 @@ it('draws the traces of the styles', async () => {
             'criticalStrike',
             'swiftStrike',
             'tuskStrike',
+            'tineStrike',
           ].includes(style)
             ? 'strike'
             : style === 'strike' || style === 'hamstring'

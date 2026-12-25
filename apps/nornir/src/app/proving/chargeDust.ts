@@ -3,6 +3,7 @@
  * where the body sets off, one after the other along its way, and once more where it stops. They
  * stay where they were raised, spread, and are gone in a second, so that whoever looks up as it
  * arrives still sees who came and from where. It hangs in the scene from where the charge began.
+ * A stag's run raises it too (WP-2.171), as `RUN_DUST` has it: thinner, and farther apart.
  */
 import { Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import type { InstancedBufferGeometry, MeshLambertNodeMaterial } from 'three/webgpu';
@@ -28,6 +29,12 @@ export const CHARGE_DUST = {
   dense: 0.62,
 } as const;
 
+/** What another than a charge changes of it. */
+export type DustOf = Partial<Record<'apart' | 'wide' | 'off' | 'stop' | 'dense', number>>;
+
+/** What a fleet body kicks up as it runs: a puff a step, and none where it begins or stops. */
+export const RUN_DUST: DustOf = { apart: 0.42, wide: 0.17, off: 0, stop: 0, dense: 0.6 };
+
 interface Puff {
   born: number;
   size: number;
@@ -43,6 +50,7 @@ export class ChargeDust {
   /** Where it began, +y up. */
   readonly object: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
   private readonly puffs: Puffs;
+  private readonly numbers: { readonly [K in keyof typeof CHARGE_DUST]: number };
   private readonly all: Puff[] = Array.from({ length: CHARGE_DUST.puffs }, () => ({
     born: -Infinity,
     size: 0,
@@ -64,9 +72,11 @@ export class ChargeDust {
   constructor(
     /** The body's height (m). */
     private readonly height: number,
+    of: DustOf = {},
   ) {
+    this.numbers = { ...CHARGE_DUST, ...of };
     this.puffs = puffsOf(CHARGE_DUST.puffs, 1);
-    this.object = new Mesh(this.puffs.geometry, dustMaterial(height, uniform(CHARGE_DUST.dense)));
+    this.object = new Mesh(this.puffs.geometry, dustMaterial(height, uniform(this.numbers.dense)));
     this.object.frustumCulled = false;
     this.object.visible = false;
     this.lay();
@@ -83,7 +93,7 @@ export class ChargeDust {
 
   /** One frame: whether the body charges, where its feet are drawn (m), and how it is turned. */
   update(charges: boolean, feet: Readonly<Vec3d>, basis: Readonly<Matrix4>, dt: number): void {
-    const D = CHARGE_DUST;
+    const D = this.numbers;
     this.time += dt;
     if (charges && !this.going) {
       if (this.time >= this.until) {
@@ -135,7 +145,7 @@ export class ChargeDust {
 
   /** One flies up at `at`, off to a side by its lot, and goes `on` with the body (share). */
   private raise(at: Readonly<Vector3>, lot: number, size: number, on: number): void {
-    const D = CHARGE_DUST;
+    const D = this.numbers;
     const h = this.height;
     const p = this.all[this.next];
     this.next = (this.next + 1) % D.puffs;
@@ -149,7 +159,7 @@ export class ChargeDust {
   }
 
   private lay(): void {
-    const D = CHARGE_DUST;
+    const D = this.numbers;
     const { at: places, lot: lots } = this.puffs;
     this.all.forEach((p, i) => {
       const q = (this.time - p.born) / D.life;

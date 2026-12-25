@@ -599,7 +599,7 @@ export class StyleTraces {
     for (const { edge, burst, wisp, sign } of Object.values(STYLE_TRACES))
       for (const c of [edge, burst, wisp, sign]) if (c) this.palette.index(c.colors);
     this.palette.index(CRITICAL_COLORS);
-    for (const id of ['bear', 'wolf', 'boar']) this.palette.index(shapeMark(id)!.colors);
+    for (const id of ['bear', 'wolf', 'boar', 'stag']) this.palette.index(shapeMark(id)!.colors);
     this.palette.index(CHARGE_TRACE.colors);
   }
 

@@ -2,7 +2,7 @@
  * A foe on two legs as the page draws it (WP-2.161): a member of its people in its kind's gear
  * (`foeAppearance`, `foeOutfit`), drawn by the character system (`CharacterFigure`, P-051) on
  * the surface the page's characters share, and moved by the foe's rules: the bärsärk, the
- * ulvhedin, the galtbärsärk, the draug and the rövare of every people.
+ * ulvhedin, the galtbärsärk, the hjortbärsärk, the draug and the rövare of every people.
  *
  * - **Before the figure is there**, and if its files never come, a plain box of the body's size
  *   stands in: it takes the fall and fades as the figure would.
@@ -12,20 +12,21 @@
  * - **The fight** is the combat's events through `CombatDrive`: a wind-up swings the weapon, a
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
- * - **The bärsärk's roar**, which is the ulvhedin's howl and the galtbärsärk's too (the rules'
- *   `rouse`), lasts as long as
- *   they say: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
+ * - **The bärsärk's roar**, which is the ulvhedin's howl and the galtbärsärk's and the hjortbärsärk's
+ *   too (the rules' `rouse`), lasts as long as they say: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
  *   weapons are thrust to the sky, and are up at 1.1 s, as the dust thins on the beast, until the
  *   **rage** begins, whose first blow takes over from there. It is for the eye alone: no blow waits
  *   for it. While the clip is not there, it cheers and trembles.
- * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf or a
- *   boar with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes
+ * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf, a
+ *   boar or a stag with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes
  *   home or falls. The beast is made with the person, long before it is wanted, so its files are
  *   fetched where such a foe is placed and nowhere else. Where they do not come, or the shape has
  *   no record (`shapeById`), the person rages as it is and glows faintly.
  * - **Its charge** (D-1070), the galtbärsärk's: a second at 25 m/s, which no run keeps up with. The
  *   body lies forward over a long stride with its brow down (`ActorDrive.charging`), kicks up dust
  *   that stays along its way (`chargeDust.ts`), and has a short streak behind it (`fx/`).
+ * - **Its run** as a stag (D-1132) raises a little of the same dust, a puff a step, while it goes
+ *   faster than any other's rage does.
  * - **The draug** has the stance and the gait of the dead (`clips/draug`). It lies in its ruin
  *   while it is dormant, gets up when it rises and lies down again at home; until it stands, the
  *   long blade on its back, which would go through its hip and the ground, is not drawn. When it
@@ -60,7 +61,7 @@ import type { CharacterSurface } from '../character/material';
 import { FootProbe } from '../character/playerGround';
 import type { FloorAt } from '../character/playerGround';
 import type { TraceActor } from '../fx/styleTraces';
-import { ChargeDust } from './chargeDust';
+import { ChargeDust, RUN_DUST } from './chargeDust';
 import { SWIRL } from './shapeSwirl';
 import { ShapeTwin } from './shapeTwin';
 import { fallenFade } from './foeView';
@@ -123,7 +124,7 @@ export class FoeFigure implements FoeView {
   problem: string | null = null;
   /** The beast it goes into; null for a foe that goes into none. */
   twin: ShapeTwin | null = null;
-  /** What its charge raises; null for a foe whose shape has none. */
+  /** What its charge raises, or a stag's run; null for a foe whose shape has neither. */
   dust: ChargeDust | null = null;
   readonly standIn = new Group();
   private readonly box: Mesh;
@@ -248,8 +249,9 @@ export class FoeFigure implements FoeView {
           for (let i = 0; i < 3; i++) figure.update(4, POSED);
         }
         this.standIn.visible = false;
-        if (foe.hamn && SHAPE_GIFTS[foe.hamn.id]?.charges) {
-          this.dust = new ChargeDust(appearance.height);
+        const gift = foe.hamn && SHAPE_GIFTS[foe.hamn.id];
+        if (gift?.charges || gift?.fleet) {
+          this.dust = new ChargeDust(appearance.height, gift.charges ? {} : RUN_DUST);
           stage.group.add(this.dust.object);
         }
         // After the person, who is seen first. A shape without a record is raged in as the person.
@@ -270,6 +272,12 @@ export class FoeFigure implements FoeView {
         this.problem = e instanceof Error ? e.message : String(e);
         console.warn('A foe could not be drawn; its stand-in stays.', e);
       });
+  }
+
+  /** Whether it runs as its shape alone lets it: faster than its rage does. */
+  private get fleet(): boolean {
+    const { fighter, speed, n } = this.foe;
+    return fighter.fleet > 1 && speed > n.speed.chase * FOES.rage.speed;
   }
 
   take(e: Readonly<CombatEvent>, now: number): void {
@@ -384,7 +392,7 @@ export class FoeFigure implements FoeView {
       const { distance } = drawn;
       twin.update(this.turned, f, { basis: this.basis, distance, fade, flash: f.flash }, dt);
     }
-    this.dust?.update(d.charging, this.feet, this.basis, dt);
+    this.dust?.update(d.charging || this.fleet, this.feet, this.basis, dt);
     const thin = Math.max(fade, twin?.thinned ?? 0);
     if (f.dissolve !== thin) f.dissolve = thin;
     const seen = !this.gone && (!twin || twin.person);
