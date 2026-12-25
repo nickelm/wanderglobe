@@ -7146,9 +7146,9 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 **As drawn.** A run's feet cannot keep up with 25 m/s, so the rule against sliding feet does not hold for that second (Niklas, 2026-12-25, asked for WoW's speed). A lean, a lowered brow, a long stride, dust along the way and a short streak say that it is a rush. **Judged on film** the speed and the range stand: 15 m take half a second and 22 m eight tenths, and the player's own camera can follow the body all the way.
 
-**Ours, for Niklas to confirm:** one charge for each time the shape is taken, hence one in five minutes. **Recommended:** once a shape. Otherwise it may charge again after a wait, within the shape's 30 s.
+**One charge** for each time the shape is taken, hence one in five minutes: ours, and confirmed (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue.").
 
-### D-1071 · 2026-12-25 · open · The galtbärsärk bears the boar, and rages from the first
+### D-1071 · 2026-12-25 · holds · The galtbärsärk bears the boar, and rages from the first
 
 **Question** (WP-2.170). Who bears the galthamn, and how does it fight? **The code today:** a foe kind of its own, `galtbarsark`, of all five peoples, with the rage, the roar, the rest and the rule of time of the bärsärk. Where a bärsärk waits until it is hurt, it is roused as its fight begins: it roars in place of its shout, 1.6 s, and charges as the roar ends. A charge is for one who is far off, and by the time a bärsärk rages its target stands before it. Against one who stands nearer than 7 m it keeps the charge until that one runs. It is told from the others before it changes by a red-brown or tan hide, clothes of moss, ochre and undyed wool, and a mace in each hand. No part of the wardrobe can stand for a helmet with a boar on its crest, so it is bareheaded.
 
@@ -7169,9 +7169,11 @@ The share is the player's. **Two at once are harder:** of two människor the pla
 
 **Who escapes.** One who runs at 9 m/s as soon as it is seen, 8 m off, is caught by every people. The roar gives a runner about 13 m, so from 10 m a människa and a troll still catch it and a dvärg and a vätte do not; an alv, whose chase is the fastest, catches it from 16 m too. Where it would not get there before the leash takes it home it does not set out.
 
-**The name** is provisional: galtbärsärk, galtbärsärkar, galtbärsärken, galtbärsärkarna, made of words Niklas has accepted. P-056's sources have a word for the wolf's warrior, _ulvhedin_, and none for the boar's. **Recommended:** galtbärsärk.
+**The name** was provisional: galtbärsärk, galtbärsärkar, galtbärsärken, galtbärsärkarna, made of words Niklas has accepted. P-056's sources have a word for the wolf's warrior, _ulvhedin_, and none for the boar's. **Recommended:** galtbärsärk.
 
-### D-1131 · 2026-12-25 · open · Whether a charge that arrives also stuns
+**Decided** (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue."). As recommended: the bearer, its opening and its name stand; it is met singly or beside others; its numbers stay until D-1067 is decided.
+
+### D-1131 · 2026-12-25 · holds · Whether a charge that arrives also stuns
 
 **Question** (WP-2.170). Should the arriving charge stun its target? P-056's table first had it knock down; the old World of Warcraft's stuns for 1 s, and no source gives Dark Age of Camelot's an effect. **The code today:** no. **Measured** with a throwaway patch, 160 fights a row, one galtbärsärk 12 m off, the player unable to act for 1, 2 or 3 s from the arrival. For a player who has just swung as it comes into reach a stun is nearly free: it falls between two swings of 3.5 s, and where styles go with the swing no fight against one changes at all. For one who has not:
 
@@ -7190,9 +7192,13 @@ The share is the player's. **Two at once are harder:** of two människor the pla
 
 A stun lengthens the fight by about its own length and lets in up to one blow more; which one it is turns on where the swings fall. **Recommended:** no stun for now. The rush is told and seen without it, and a stun is a rule of its own that wants its counters (immunity after one, what breaks it) and belongs with crowd control in phase 5. If one is wanted, 1 s.
 
-### D-1072 · 2026-12-25 · open · The boar has a body and a texture set of its own
+**Decided** (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue."). No stun.
+
+### D-1072 · 2026-12-25 · holds · The boar has a body and a texture set of its own
 
 **Question** (WP-2.170). D-1039 has the boar try the bear's body first, since it is as heavy. Does it keep that body? **The code today:** no, it has a body and a texture set of its own, as the wolf has. On the bear's body, in the boar's own proportions, it had the bear's outline at 30 m from the front and from behind; the tusks, the ears and the crest told it from the bear, and the trunk and the legs did not. Its own body has a deep chest, high shoulders, narrow haunches, thin legs on cloven hooves and a thin tail. The common set has a free cell for its head, but its body's paint is the bear's: no dark legs, no stripe down the back and no strips for bristles and grizzled tufts. **What it costs.** 224 KB of meshes, of which the body is about 70 KB that the bear's would have saved whoever meets both, 324 KB of textures, and a texture layer of 11.2 MB on a desktop's GPU (2.8 on a touch screen's) from the first boar until the page closes. A player who meets no boar pays nothing. A fight with bear, wolf and boar at once holds three such layers, 33.6 MB on a desktop. **Recommended:** both stay.
+
+**Decided** (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue."). Both stay.
 
 ### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
 

@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, done; WP-2.170, the boar, in review; WP-2.171 the stag; the class waits for phase 5)
+Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, and WP-2.170, the boar, done; WP-2.171, the stag, next; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)
@@ -33,7 +33,7 @@ The three first keep to D-916 (each being true to its own sources). The word for
 | Galthamn  | A charge in a straight line that knocks down                    | A charge that misses costs it |
 | Hjorthamn | Long leaps, breaks out of a ring, reach by its antlers          | Light blows, must keep moving |
 
-_Settled, 2026-12-25 (WP-2.170):_ the galt's row above is the first sketch. By D-1066 no blow is stepped out of once it has begun, so a charge goes to its target, wherever that moves, and does not miss. It is a rush at 25 m/s at one target 7 to 23 m off that nothing slows or holds, once each time the shape is taken (D-1070): Niklas asked for World of Warcraft's [Charge](https://breezewiki.discard.no/wowpedia/wiki/Charge), whose range it has, and Dark Age of Camelot's [Charge](https://camelot.allakhazam.com/ability.html?cabil=114) ([as it came](https://camelot.allakhazam.com/story/1112)) gives the one target and the rarity. It knocks nobody down; whether it stuns is D-1131. Its bearer is the galtbärsärk (D-1071).
+_Settled, 2026-12-25 (WP-2.170):_ the galt's row above is the first sketch. By D-1066 no blow is stepped out of once it has begun, so a charge goes to its target, wherever that moves, and does not miss. It is a rush at 25 m/s at one target 7 to 23 m off that nothing slows or holds, once each time the shape is taken (D-1070): Niklas asked for World of Warcraft's [Charge](https://breezewiki.discard.no/wowpedia/wiki/Charge), whose range it has, and Dark Age of Camelot's [Charge](https://camelot.allakhazam.com/ability.html?cabil=114) ([as it came](https://camelot.allakhazam.com/story/1112)) gives the one target and the rarity. It knocks nobody down; nor does it stun (D-1131). Its bearer is the galtbärsärk (D-1071).
 
 **What is drawn.** (a) A beast on two legs that keeps its weapons, on the present rig: every clip, blow and weapon works, and a new shape is a head, a coat and a tail over the same body. (b) The animal on four legs: the wolf is there, the CC0 animal pack has a stag and no bear or boar, and nothing can hold a weapon. (c) A person in the animal's skin with its head for a hood, and no change of shape.
 
