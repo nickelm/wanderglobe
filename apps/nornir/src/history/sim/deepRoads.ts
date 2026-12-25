@@ -70,10 +70,10 @@ export function digRoads(sim: Sim): void {
     const regions = [pick.a, pick.b].map((id) => sim.settlements[id].rec.region) as [number, number]; // prettier-ignore
     const cold = Math.min(...regions.map((i) => sim.land.s.regions.temperature[i])) < 3;
     const blow = regions
-      .flatMap((i) => sim.blows[i])
-      .find((b) => sim.year - b.year < 40 && ['siege', 'famine', 'battle'].includes(sim.events[b.event].kind));
+      .flatMap((i, k) => sim.blows[i].map((b) => ({ ...b, at: [A, B][k], kind: sim.events[b.event].kind })))
+      .find((b) => sim.year - b.year < 40 && ['siege', 'famine', 'battle'].includes(b.kind));
     const because: Cause[] = [
-      ...(blow ? [{ event: blow.event, how: blow.how }] : []),
+      ...(blow ? [{ event: blow.event, how: blow.kind === 'siege' ? `${blow.at} had been shut in, and no cart had come to it` : blow.kind === 'famine' ? `there had been no bread in ${blow.at}` : `armies had closed the road to ${blow.at}` }] : []),
       {
         fact: cold
           ? `the pass between ${A} and ${B} was under snow for five months of the year`

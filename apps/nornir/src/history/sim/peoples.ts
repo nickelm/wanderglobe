@@ -1519,14 +1519,17 @@ export function growSettlements(sim: Sim): void {
       if (sim.year - lastState(s).year < 40 || isCapital(sim, id) || isDeep(s)) continue;
       const beside = sim.standingOf(i, s.site.dwelling);
       if (beside.length < 2) continue;
-      const hit = sim.causesOf(sim.blowsOn(i, s.site.dwelling), 1, 0.3);
       const firm =
         (s.people > 1000 ? 4 : s.people > 400 ? 2 : 1) *
         (0.5 + 2 * land.quality(s.site)) *
         (s.site.dwelling === 'hall' ? 2 : 1);
       const [first, last] = FASHION[s.site.kind] ?? [1, 1];
       const rate = TICK / (T.lasts * firm * lerp(first, last, late));
-      if (!r.chance(rate * (hit.length > 0 ? T.struck : 1))) continue;
+      // What has struck it is looked up only where it could decide.
+      const roll = r.nextFloat();
+      if (roll >= rate * T.struck) continue;
+      const hit = sim.causesOf(sim.blowsOn(i, s.site.dwelling), 1, 0.3);
+      if (roll >= rate * (hit.length > 0 ? T.struck : 1)) continue;
       const to = beside.reduce(
         (a, b) =>
           b !== id && (a < 0 || sim.settlements[b].people > sim.settlements[a].people) ? b : a,
@@ -1554,18 +1557,25 @@ function markSize(sim: Sim, id: number): void {
   const region = s.rec.region;
   // Only what has struck it since it was as large as that can have made it smaller. Where nothing
   // has in a lifetime, its people have moved about as people do, and its size is what it is now.
-  const why = sim
-    .blowsOn(region, s.site.dwelling)
-    .filter((b) => b.year > s.best.year || b.event >= s.best.events)
-    .filter((b) => sim.year - b.year <= PEOPLE_TUNING.told)
-    .sort((a, b) => b.force - a.force || b.event - a.event)
-    .slice(0, 2)
-    .map((b): Cause => ({ event: b.event, how: b.how }));
-  if (s.state === 'thriving' && why.length === 0) measure(sim, s);
+  const thriving = s.state === 'thriving';
+  const hits = thriving
+    ? sim
+        .blowsOn(region, s.site.dwelling)
+        .filter(
+          (b) =>
+            (b.year > s.best.year || b.event >= s.best.events) &&
+            sim.year - b.year <= PEOPLE_TUNING.told,
+        )
+    : [];
+  if (thriving && hits.length === 0) measure(sim, s);
   if (s.state === 'declining' && s.people < 0.97 * s.least.people)
     s.least = { people: s.people, year: sim.year };
   const over = s.state === 'declining' ? recovery(sim, s) : null;
-  if (s.state === 'thriving' && s.best.people >= 800 && s.people < 0.6 * s.best.people) {
+  if (thriving && s.best.people >= 800 && s.people < 0.6 * s.best.people) {
+    const why = hits
+      .sort((a, b) => b.force - a.force || b.event - a.event)
+      .slice(0, 2)
+      .map((b): Cause => ({ event: b.event, how: b.how }));
     const e = sim.emit(
       'settlement-declines',
       region,
