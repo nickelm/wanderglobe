@@ -7202,6 +7202,8 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 
 ### D-1132 · 2026-12-25 · open · The stag's gift: 1.3 times the speed, and nothing else
 
+_Held, 2026-12-25 (P-066):_ D-1205 recommends the original's health in place of this speed, and the stag for the huskarl.
+
 **Question** (WP-2.171, D-1034). Niklas, 2026-12-24: "stag is movement speed while turned?" How much, and is speed all of it? **The code today:** in the hjorthamn a fighter moves at 1.3 times whatever its speed would be (`SHAPE_GIFTS.stag`, `Fighter.fleet`). A slow still holds it: a hamstring cut leaves it half of the 1.3. The critical hits are every shape's (D-1040).
 
 **Where 1.3 comes from.** It is Dark Age of Camelot's sprint: "Sprinting gives you a 30% bonus to your current velocity" ([Grab Bag, 2007-11-02](https://www.darkageofcamelot.com/grab-bag-november-2-2007/)) and "The normal player sprint speed is 130% of this value" ([Grab Bag, 2008-02-29](https://www.darkageofcamelot.com/grab-bag-february-29-2008/)). A sprint costs the original's player endurance; the stag has it free for its 30 s.
@@ -7213,6 +7215,8 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 **For the player** nothing moves by it yet: nobody but a foe takes a shape by the rules before the class arrives in phase 5, and the character controller then has to read `Fighter.speedFactor`.
 
 ### D-1133 · 2026-12-25 · open · The hjortbärsärk bears the stag, and one who runs rouses it
+
+_Held, 2026-12-25 (P-066):_ D-1206 recommends a foe huskarl in place of the hjortbärsärk.
 
 **Question** (WP-2.171). Who bears the hjorthamn, and how does it fight? **The code today:** a foe kind of its own, `hjortbarsark`, of all five peoples, with the rage, the roar, the rest and the rule of time of the bärsärk. Speed is worth nothing against one who stands, so two things let it use its gift. It is roused as a bärsärk is, hurt or after 10 s, **and also as its target gets 3 m farther off than it has been in this chase**; and its leash is 150 m, where the others' is 100. It is told from the others before it changes by an oxblood or umber hide, clothes of heather, pine and chalk, and a sword in one hand and an axe in the other.
 
@@ -7324,3 +7328,51 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 **Question** (P-003, Open 5). None of the seven lives by charisma or empathy, two of the eight attributes (D-1037); in the original they are the skald's and the druid's. **Recommendation:** keep them, and add a skald and a priest of nature later as the first hybrids.
 
 **Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
+
+### D-1200 · 2026-12-25 · open · How classes are designed
+
+**Question** (P-066). Niklas, 2026-12-25: "we are a bit piecemeal with the class design. Let's be deliberate and methodical." **The code today:** four shapes for the bärsärk and nothing for the other six classes. **Recommendation:** each class has one class of Dark Age of Camelot as its model, Midgard's where the realms differ; one sheet with the same fields for all seven; departures from the model only by a decision; every job in a group borne by somebody; shared parts built once. Models: Warrior, Berserker, Runemaster, Spiritmaster, Healer, Hunter, Shadowblade.
+
+### D-1201 · 2026-12-25 · open · Fifty levels become a hundred
+
+**Question** (P-066). The original has 50 levels, Nornir 100. **Recommendation:** double every rank and level of the original; the class itself stays at 5 (D-1149). A level gives its own number times the class's figure in points, and rank n costs n, so a figure of 2 fills two lines with either count.
+
+### D-1202 · 2026-12-25 · open · A base class is a shared library
+
+**Question** (P-066). What is a base class beyond the first four levels? In the original, classes of one base share whole lists: the Runemaster's and the Spiritmaster's 56 spells of _Darkness_ and _Suppression_ are the same ([one](https://www.darkageofcamelot.com/class-library-runemaster/), [other](https://www.darkageofcamelot.com/class-library-spiritmaster/)). **Recommendation:** the base owns the lines its classes share, and a class adds its own.
+
+### D-1203 · 2026-12-25 · open · Weapon lines by weapon
+
+**Question** (P-066). P-003 has lines by hands: one-handed, two-handed with polearms. Midgard has them by weapon, and one training serves both sizes. **Recommendation:** sword, axe and hammer, each for one hand and for two; the spear, always for two, is the tank's polearm and the archer's weapon. This amends P-003's table of lines.
+
+### D-1204 · 2026-12-25 · open · The pattern of a style line
+
+**Question** (P-066). The original's 18 weapon lines learn a style at the same sixteen ranks and share out openings, follow-ups, taunts, stuns and snares in the same way (counted in P-066). **Recommendation:** every line of ours fills these sixteen places, with names of our own, and a test holds it to the pattern.
+
+### D-1205 · 2026-12-25 · open · The stag is the huskarl's and gives health
+
+**Question** (P-066). Niklas, 2026-12-25: "Stag form is good for heroes, yes. I guess we keep that." Read as the original's Hero, the tank of Hibernia. **The code today:** the stag is a fourth hamn of the bärsärk's rule, with 1.3 times the speed (D-1132). **Recommendation:** every huskarl has it from level 30, for 30 s in 30 min, with 20, 30, 40 and 50% more health at levels 30, 50, 70 and 90, as the [Hero](https://camelot.allakhazam.com/Hero_Guide.html) has at 15 to 45; no speed and no critical hits. Would replace D-1132 and amend D-1034.
+
+### D-1206 · 2026-12-25 · open · Which foe bears the stag
+
+**Question** (P-066). **The code today:** the hjortbärsärk, roused by one who runs (D-1133), made to give the speed a use. **Recommendation:** a foe huskarl in its place, with a shield or a two-handed weapon, no rage, and the shape when it is badly hurt. Would replace D-1133.
+
+### D-1207 · 2026-12-25 · open · Charge for every bärsärk
+
+**Question** (P-066). In the original all four light tanks have [Charge](https://www.darkageofcamelot.com/1121-live-patch-notes/) at 30 to 50: 15 s of running that nothing holds, every 15 min and at last every 90 s. **The code today:** only the galt has a charge, at one target (D-1070). **Recommendation:** every bärsärk has the original's from 60 to 100; the galt keeps its own from 5 as its gift; the hamnar are three, björn, varg and galt.
+
+### D-1208 · 2026-12-25 · open · The priest's third line is frid
+
+**Question** (P-066). P-003 gives the priest healing, strengthening and wards, and no class of the seven holds a crowd. The Healer's third line is Pacification: sleep, stuns, a slower swing, forgetting. **Recommendation:** that, as _frid_, the peace a gode upheld at the thing; wards go to strengthening.
+
+### D-1209 · 2026-12-25 · open · The summoner drains and has no bolt
+
+**Question** (P-066). P-003 gives the summoner a weaker bolt. No caster with a lasting pet has one in the original; the Spiritmaster and the Cabalist drain life. **Recommendation:** draining and curses beside the companion.
+
+### D-1210 · 2026-12-25 · open · The archer has a wolf
+
+**Question** (P-066). The realms' archers differ: the Hunter has a wolf and a spear, the Scout a shield, the Ranger two weapons. P-003 left it open. **Recommendation:** the Hunter's, by D-1200; the companion's code serves the summoner and the archer.
+
+### D-1211 · 2026-12-25 · open · The order, and what begins now
+
+**Question** (P-066). **Recommendation:** parts A to D of P-066 (classes as data, block, parry and evade, conditions and effects of styles, whom a foe attacks and guard) now, on the proving ground, as the combat rules were; they finish the huskarl and the bärsärk. Casting and what follows in phase 5: gode, galdrare, sejdare, bågskytt, lönnmördare.

@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, and WP-2.170, the boar, done; WP-2.171, the stag, in review; the class waits for phase 5)
+Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, and WP-2.170, the boar, done; WP-2.171, the stag, held for P-066, which would give it to the huskarl; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)

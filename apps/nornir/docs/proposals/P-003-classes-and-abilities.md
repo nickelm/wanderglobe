@@ -1,6 +1,6 @@
 # P-003: Classes and abilities
 
-Status: prioritized (accepted 2026-12-25, D-1147 to D-1152; its packages come with phase 5)
+Status: prioritized (accepted 2026-12-25, D-1147 to D-1152; its packages come with phase 5; the classes' sheets are in P-066, open, which would amend the lines, the summoner's bolt and the assassin's health value)
 Date: 2026-11-26, rewritten 2026-12-25
 Origin: docs/design.md, Sections 12 and 17
 Phase: 5
