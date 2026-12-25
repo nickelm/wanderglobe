@@ -29,6 +29,7 @@ import {
   describeReport,
   EMOTES,
   forwardKinematics,
+  gatheredAt,
   guessImpact,
   IK_TUNING,
   Inertializer,
@@ -791,6 +792,30 @@ describe('the animator', () => {
       expect(Math.abs(a.animator.state.actionTime - 0.36)).toBeLessThan(DT * 3.01);
       a.run(1.2);
       expect(a.animator.state.action).toBe('none');
+    }
+  });
+
+  it('gathers through a long wind-up and strikes at the clip’s own speed', () => {
+    const marker = 0.36;
+    for (const windup of [0.35, 0.5, 0.65, 1, 1.5]) {
+      const a = new Actor().run(0.5);
+      a.drive.weaponClass = 'oneHanded';
+      a.drive.drawn = true;
+      a.step(DT, { type: 'attack', windup, variant: 1 });
+      const times: number[] = [a.animator.state.actionTime];
+      while (!a.animator.impact) times.push(a.step().animator.state.actionTime);
+      const rates = times.slice(1).map((t, i) => (t - times[i]) / DT);
+      // Never backward, and never faster than recorded where the wind-up leaves the time.
+      expect(Math.min(...rates)).toBeGreaterThanOrEqual(0);
+      if (windup > marker) expect(Math.max(...rates)).toBeLessThan(1.001);
+      const gathers = gatheredAt(a.animator.blow!, rig, marker);
+      expect(gathers).toBeGreaterThan(0.05);
+      expect(gathers).toBeLessThan(marker - 0.05);
+      // Its first steps are as quick as they were recorded, and so is the whole of the stroke.
+      expect(rates[0]).toBeGreaterThan(0.75);
+      const stroke = rates.filter((_, i) => times[i] > gathers + 0.02);
+      expect(stroke.length).toBeGreaterThan(3);
+      for (const r of stroke) expect(r).toBeCloseTo(windup < marker ? marker / windup : 1, 1);
     }
   });
 

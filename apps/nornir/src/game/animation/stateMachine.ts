@@ -67,6 +67,7 @@ import type {
   Posture,
 } from './roles';
 import { Spring } from './spring';
+import { gatheredAt } from './stroke';
 
 /** What happened to the character since the last frame. */
 export type DriveEvent =
@@ -611,6 +612,8 @@ export class CharacterAnimator {
   private startAt = 0;
   private marker = 0;
   private lead = 1;
+  /** Up to where a wind-up longer than the clip's draws the weapon back (s of the clip); else 0. */
+  private gathers = 0;
   private marked = false;
   private actionName: Doing | null = null;
   /** Whether a life action keeps going round in the middle of its clip. */
@@ -814,11 +817,9 @@ export class CharacterAnimator {
       this.marker *= k;
       this.startAt *= k;
       this.lead *= k;
+      if (action === 'attack') this.gather(clip);
     }
-    this.actionTime =
-      this.actionAge < this.windup
-        ? this.startAt + this.actionAge * this.lead
-        : this.marker + (this.actionAge - this.windup);
+    this.actionTime = this.clipTime();
   }
 
   /** After a teleport: nothing of the last pose is carried over, and no seat came along. */
@@ -892,6 +893,7 @@ export class CharacterAnimator {
     this.windup = this.marker = 0;
     this.nextIn = -1;
     this.lead = 1;
+    this.gathers = 0;
     this.marked = false;
     const T = ANIMATOR_TUNING;
     this.inertia.request(from === 'frenzy' && to !== 'attack' ? T.frenzyOut.most : T.actionIn);
@@ -999,11 +1001,7 @@ export class CharacterAnimator {
     }
     const clip = this.actionClip;
     if (!clip) return;
-    // To the marker at the rate that meets it, and on from there as recorded.
-    this.actionTime =
-      this.actionAge < this.windup
-        ? this.startAt + this.actionAge * this.lead
-        : this.marker + (this.actionAge - this.windup);
+    this.actionTime = this.clipTime();
     const { action } = this.state;
     if (action === 'life' || action === 'frenzy') this.goRound(clip, dt);
     if (!this.marked && this.actionAge >= this.windup - 1e-6) this.mark(action, drive);
@@ -1099,6 +1097,7 @@ export class CharacterAnimator {
     this.lastBlow = v;
     this.strikes = clip.markers.strikes ?? 'right';
     this.aimAt(clip, markerOf('attack', clip), windup);
+    this.gather(clip);
     if (this.windup === 0) this.mark('attack', drive);
   }
 
@@ -1110,6 +1109,29 @@ export class CharacterAnimator {
     this.startAt = Math.max(0, this.marker - this.windup * T.maxWindupRate);
     this.lead = this.windup > 0 ? (this.marker - this.startAt) / this.windup : 1;
     this.actionTime = this.windup > 0 ? this.startAt : this.marker;
+  }
+
+  /** A wind-up longer than the clip's own is spent on the drawing back (`clipTime`). */
+  private gather(clip: AnimClip): void {
+    this.gathers =
+      this.windup > this.marker + 1e-6 && this.marker > 0
+        ? Math.min(this.marker, gatheredAt(clip, this.rig, markerOf('attack', clip)))
+        : 0;
+  }
+
+  /**
+   * Where the action's clip is by now (s): at its marker as the wind-up ends, and on from there as
+   * recorded. A short wind-up plays it at the one rate that meets the marker. In a long one the
+   * weapon goes back as fast as it was recorded at first, comes to rest in the gathered pose, and
+   * strikes from there at the clip's own speed: no stroke is slower for a longer warning.
+   */
+  private clipTime(): number {
+    const { actionAge: age, windup, marker, gathers } = this;
+    if (age >= windup) return marker + (age - windup);
+    if (gathers <= 0) return this.startAt + age * this.lead;
+    const back = windup - (marker - gathers);
+    if (age >= back) return marker - (windup - age);
+    return gathers * (1 - (1 - age / back) ** (back / gathers));
   }
 
   /** What cuts a drawing or sheathing short finds in the hands what they will have after it. */

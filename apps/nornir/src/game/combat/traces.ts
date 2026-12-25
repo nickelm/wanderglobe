@@ -5,11 +5,11 @@
  * (`app/fx/styleTraces.ts`); it changes no rule.
  *
  * - **Every ability has one** and the plain blow has none, so that a trace always means a style.
- * - **A critical hit** has a mark of its own beside the style's (D-1029): three claws in the
- *   beast's color. A plain blow that is critical has the claws alone.
- * - **A blow as a wolf** has another in their place (WP-2.169): two thin streaks of pale silver,
- *   there and gone, so that it is seen how fast they come. All its hits are critical ones as well
- *   (D-1040), and claws on every one, so close on each other, would hide the fight.
+ * - **A shape** marks every hit that lands in it, beside the style's or alone (`shapeMark`): the
+ *   bear with three claws in its color (D-1029), the wolf with two thin streaks of pale silver,
+ *   there and gone, so that it is seen how fast they come (WP-2.169). The mark is the shape's and
+ *   not the critical hit's, for every hit of every shape is one (D-1040); that a hit is critical is
+ *   told by its number. A critical hit outside every shape has claws in gold; nothing has it yet.
  * - **Light, never blood.** No trace is red.
  *
  * Lengths are for a body of 1.8 m and grow with it.
@@ -104,10 +104,7 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
   },
 };
 
-/**
- * Strokes beside the weapon's own path as a hit lands: the claws of a critical one, in the colors
- * of the beast (`clawColors`), or a shape's own mark (`shapeMark`).
- */
+/** Strokes beside the weapon's own path as a hit lands: a shape's mark, or a critical hit's claws. */
 export interface ClawTrace {
   claws: number;
   /** Between two of them, and from the weapon's own path (m). */
@@ -123,6 +120,7 @@ export interface ClawTrace {
   sparks: number;
 }
 
+/** Three claws: the bear's, and those of a critical hit that no shape has a part in. */
 export const CRITICAL_TRACE: ClawTrace = {
   claws: 3,
   apart: 0.24,
@@ -134,18 +132,23 @@ export const CRITICAL_TRACE: ClawTrace = {
   into: 0.075,
   sparks: 8,
 };
+/** The colors of a critical hit's claws outside every shape. */
+export const CRITICAL_COLORS: TraceColors = { core: '#ffeab8', body: '#d8b060', rim: '#8a6a34' };
 
-/**
- * The mark of every hit that lands while its fighter is in a shape by the rules, in place of a
- * critical hit's claws, and its colors.
- */
+/** The mark of every hit that lands while its fighter is in a shape by the rules, and its colors. */
 export interface ShapeMark {
   strokes: ClawTrace;
   colors: TraceColors;
 }
 
-/** A shape left out has none: its hits, which are critical ones, have the claws. */
+/** Each shape's own, by its id. One without a row has a critical hit's claws. */
 const MARKS: Readonly<Record<string, ShapeMark>> = {
+  bear: {
+    strokes: CRITICAL_TRACE,
+    // What glows in its coat, not the coat, which may be black: bone in a dark brown, which stands
+    // out beside the strike's own orange.
+    colors: { core: '#ffe6c2', body: '#7d3c10', rim: '#2e1405' },
+  },
   // Its next blow comes 1.8 s later at the soonest: each is gone long before that.
   wolf: {
     strokes: {
@@ -166,16 +169,6 @@ const MARKS: Readonly<Record<string, ShapeMark>> = {
 
 export const shapeMark = (shape: string | null): ShapeMark | null =>
   (shape !== null && MARKS[shape]) || null;
-
-/** A shape's own color in the air: what glows in its coat, not the coat, which may be black. */
-const BEASTS: Readonly<Record<string, TraceColors>> = {
-  // Bone in a dark brown, which stands out beside the strike's own orange.
-  bear: { core: '#ffe6c2', body: '#7d3c10', rim: '#2e1405' },
-};
-const ANY_BEAST: TraceColors = { core: '#ffeab8', body: '#d8b060', rim: '#8a6a34' };
-
-export const clawColors = (shape: string | null): TraceColors =>
-  (shape !== null && BEASTS[shape]) || ANY_BEAST;
 
 /** The trace of an attack; null for the plain blow. */
 export const traceOf = (attack: AttackId): StyleTrace | null =>

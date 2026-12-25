@@ -20,7 +20,7 @@ export type {
 } from './events';
 export { ABILITY_IDS, COMBAT } from './numbers';
 export type { AbilityId, AttackId, CombatNumbers } from './numbers';
-export { clawColors, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from './traces';
+export { CRITICAL_COLORS, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from './traces';
 export type {
   ClawTrace,
   EdgeTrace,

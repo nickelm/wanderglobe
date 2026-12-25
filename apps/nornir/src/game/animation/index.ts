@@ -43,6 +43,8 @@ export type { BodyMotion, FootState, GroundHit, GroundProbe, TwoBoneResult } fro
 export { HaftHold } from './haft';
 export { Inertializer } from './inertialize';
 export { wrapAngle } from './math';
+export { gatheredAt, STROKE, strokeOf } from './stroke';
+export type { Stroke } from './stroke';
 export {
   addAdditive,
   addClip,

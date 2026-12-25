@@ -22,7 +22,7 @@ import { defaultPlayer } from '../src/game/character/player';
 import { shapeNamed } from '../src/game/character/shapes';
 import {
   ABILITY_IDS,
-  clawColors,
+  CRITICAL_COLORS,
   Combat,
   CRITICAL_TRACE,
   shapeMark,
@@ -168,9 +168,9 @@ describe('the table', () => {
       colors.add(c.body);
       noBlood(c);
     }
-    // The claws of a critical hit are drawn on whoever was struck.
-    for (const shape of ['bear', null]) noBlood(clawColors(shape));
-    noBlood(shapeMark('wolf')!.colors);
+    // The mark of a hit is drawn on whoever was struck.
+    noBlood(CRITICAL_COLORS);
+    for (const shape of ['bear', 'wolf']) noBlood(shapeMark(shape)!.colors);
     expect(colors.size).toBe(ABILITY_IDS.length);
     const { strike, hamstring } = STYLE_TRACES;
     expect(strike.edge!.width).toBeGreaterThan(1.5 * hamstring.edge!.width);
@@ -180,7 +180,9 @@ describe('the table', () => {
   });
 
   it('has a mark for the wolf’s blows, fainter and shorter than any style’s, and without a hue', () => {
-    expect(shapeMark('bear')).toBeNull();
+    // The bear's own is the claws, in a color of its own.
+    expect(shapeMark('bear')!.strokes).toBe(CRITICAL_TRACE);
+    expect(shapeMark('bear')!.colors).not.toEqual(CRITICAL_COLORS);
     expect(shapeMark(null)).toBeNull();
     const { strokes, colors } = shapeMark('wolf')!;
     expect(strokes.claws).toBeLessThanOrEqual(2);
@@ -400,9 +402,10 @@ describe('a trace', () => {
     p.figure.dispose();
   });
 
-  it('has claws beside it for a critical hit in a shape, with a style or without', async () => {
+  it('has claws beside it for a hit in the bear’s shape, with a style or without', async () => {
     for (const style of ['auto', 'strike'] as const) {
       const p = await page('troll', 'mace.axe', { shape: 'bear', style });
+      p.actor.hamn = 'bear';
       p.blow(60, 0.3);
       expect(p.triangles > 0).toBe(style === 'strike');
       const before = p.triangles;
@@ -411,11 +414,22 @@ describe('a trace', () => {
       p.frame(1 / 60);
       const clawed = p.traces.strands.filter((s) => s.claws);
       expect(clawed).toHaveLength(1);
+      expect(clawed[0].claws).toBe(shapeMark('bear')!.colors);
       expect(p.triangles).toBeGreaterThan(before + 60);
       for (let i = 0; i < 90; i++) p.frame(1 / 60);
       expect(p.triangles).toBe(0);
       p.figure.dispose();
     }
+  });
+
+  it('has claws in gold for a critical hit that no shape has a part in', async () => {
+    const p = await page('manniska', 'sword', { shape: 'bear', style: 'auto' });
+    p.blow(60, 0.3);
+    p.frame(1 / 60, [p.hit(true)]);
+    p.frame(1 / 60);
+    const [clawed] = p.traces.strands.filter((s) => s.claws);
+    expect([clawed.strokes, clawed.claws]).toEqual([CRITICAL_TRACE, CRITICAL_COLORS]);
+    p.figure.dispose();
   });
 
   it('marks every blow that lands as a wolf, and none of anybody else’s', async () => {
