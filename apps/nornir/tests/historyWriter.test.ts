@@ -33,7 +33,7 @@ describe("the historian's writer", () => {
       readFileSync(join(import.meta.dirname, '../assets/history/snapshot-1983.json'), 'utf8'),
     );
     radius = snapshot.source.radius;
-    record = simulateHistory(snapshot, { years: 1500 });
+    record = simulateHistory(snapshot, { years: 2000 });
   }, 60_000);
 
   const first = (call: Trace['edit']['call'], also: (t: Trace) => boolean = () => true): Trace =>

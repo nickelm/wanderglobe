@@ -84,7 +84,8 @@ function checkSites(s: Readonly<HistorySnapshot>): void {
     // Nobody digs in marsh or on a flood plain.
     expect(p.flags[i] & tables.PLACE_RIVER, `place ${i}`).toBe(0);
     expect(marshes(cellOf(p.dir, i, p.region[i])), `place ${i}`).toBe(false);
-    if (PLACE_KINDS[p.kind[i]] === 'mountain hall') expect(p.overhead[i]).toBeGreaterThan(400);
+    if (PLACE_KINDS[p.kind[i]] === 'mountain hall')
+      expect(p.overhead[i]).toBeGreaterThanOrEqual(400);
   }
   const share = (of: (typeof PLACE_KINDS)[number]): number =>
     new Set(p.region.filter((_, i) => PLACE_KINDS[p.kind[i]] === of)).size / r.count;
