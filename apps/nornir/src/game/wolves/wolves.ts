@@ -556,12 +556,7 @@ export class Wolves {
     const now = this.time;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
-    // A bite on its way lands first: until then it stays, though its leader has fallen (`rout`) or
-    // its pack has gone home (`goHome`).
-    if (!this.biting(w)) {
-      if (w.routed || this.flees(w)) return this.startFlee(w);
-      if (w.pack.target === null) return this.startReturn(w);
-    }
+    if (this.leaves(w)) return;
     const { e, nn, dist } = this.toward(w, t.feet);
     const reach = this.combat.distance(w.fighter, t) <= n.bite.reach;
     if (reach || dist < w.bestDist - n.held.progress) {
@@ -621,7 +616,7 @@ export class Wolves {
     const now = this.time;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
-    if (this.flees(w)) return this.startFlee(w);
+    if (this.leaves(w)) return;
     d.copy(t.feet).sub(w.heldAnchor);
     if (now >= w.retryAt || d.length() > n.held.moved) {
       this.startChase(w);
@@ -638,6 +633,7 @@ export class Wolves {
     const h = this.leading.hold;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
+    if (this.leaves(w)) return;
     if (!this.holdsBack(w, this.time - w.since)) return this.startChase(w);
     const { e, nn, dist } = this.toward(w, t.feet);
     if (dist > h.standoff + h.near) {
@@ -653,6 +649,18 @@ export class Wolves {
     const pack = w.pack;
     if (pack.fallen > 0 || held >= this.leading.hold.for) return false;
     return pack.wolves.some((o) => o !== w && o.fighting);
+  }
+
+  /**
+   * Whether the wolf leaves the fight now, and it does: hurt, or since its leader has fallen (`rout`)
+   * or its pack has gone home (`goHome`). A bite on its way lands first.
+   */
+  private leaves(w: Wolf): boolean {
+    if (this.biting(w)) return false;
+    if (w.routed || this.flees(w)) this.startFlee(w);
+    else if (w.pack.target === null) this.startReturn(w);
+    else return false;
+    return true;
   }
 
   /** Whether the wolf's health sends it running; a leader never flees. */
@@ -773,7 +781,7 @@ export class Wolves {
 
   /** Whether it is about to bite a living target: it chases it until that has landed. */
   private staysToBite(w: Wolf): boolean {
-    return w.state === 'chase' && this.biting(w) && this.targetOf(w) !== null;
+    return w.fighting && this.biting(w) && this.targetOf(w) !== null;
   }
 
   /** The pack's leader `w` fell: its fighting and fleeing wolves run from their target. */

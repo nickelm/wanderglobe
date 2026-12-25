@@ -252,13 +252,16 @@ describe('the bärsärk, beside it', () => {
   });
 });
 
-/** The fights above; new with WP-2.172, which changed every swing in them, and with D-1066. */
+/**
+ * The fights above; new with WP-2.172, which changed every swing in them, and with D-1066, by which a
+ * blow lands and is begun from as far as the player's.
+ */
 const DIGESTS = {
-  human: '6da5b880b4d0',
-  dvarg: 'eebe53cfa7e3',
-  alv: 'e5240845af56',
-  vatte: '2df03fd1dc0e',
-  troll: '53919f4c668b',
+  human: '3567c4b590cc',
+  dvarg: 'ba3350ffbd70',
+  alv: '06a767968220',
+  vatte: '5b7ca7b93bc5',
+  troll: 'f33aeed805f0',
 };
 
 describe('the ulvhednar’s spots', () => {

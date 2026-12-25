@@ -144,6 +144,12 @@ function biting(f: Foe, dt: number, foes: Foes): true {
     foes.halt(f, dt);
     return true;
   }
+  // Its fight was over while its bite was on its way (`Foes.goHome`).
+  if (!foes.striking(f) && f.group.target === null) {
+    foes.startReturn(f);
+    foes.halt(f, dt);
+    return true;
+  }
   // A bite on its way lands first; it keeps to its target meanwhile, as before it.
   if (!foes.striking(f) && foes.time - f.since >= b.cornered.for - EPS) {
     bolt(f, t.id, foes);
@@ -153,7 +159,7 @@ function biting(f: Foe, dt: number, foes: Foes): true {
   const { e, nn, dist } = foes.toward(f, t.feet);
   const gap = foes.combat.distance(f.fighter, t);
   foes.face(f, t);
-  if (gap <= Math.max(0.1, n.swing.reach - n.slot.inside) || dist < 1e-3) {
+  if (gap <= n.stand || dist < 1e-3) {
     foes.halt(f, dt);
     return true;
   }

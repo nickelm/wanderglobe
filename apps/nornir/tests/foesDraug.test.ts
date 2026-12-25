@@ -206,7 +206,7 @@ describe('draug: strong and slow', () => {
     expect(a.foes.flat(f, f.group.home)).toBeGreaterThan(DRAUG.dayLeash + 10);
   });
 
-  it('strikes every 4.6 s for 35 to 49 with its greatsword, after a 1 s wind-up, within 2.4 m', () => {
+  it('strikes every 4.6 s for 35 to 49 with its greatsword, after a 1 s wind-up, 2 m from its target', () => {
     const { a, f } = approach(false, 20);
     a.run(28, keepUp(a));
     const { made, interval } = f.fighter.spec.swing!;
@@ -221,8 +221,8 @@ describe('draug: strong and slow', () => {
     expect(blows.length).toBeGreaterThanOrEqual(5);
     expect(Math.min(...blows)).toBeGreaterThanOrEqual(35);
     expect(Math.max(...blows)).toBeLessThanOrEqual(49);
-    expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
-    expect(a.combat.distance(f.fighter, a.player)).toBeGreaterThan(ROW.swing.reach - 0.8);
+    expect(ROW.stand).toBe(2);
+    expect(Math.abs(a.combat.distance(f.fighter, a.player) - ROW.stand)).toBeLessThan(0.45);
   });
 
   it('never flees, at a tenth of its health', () => {

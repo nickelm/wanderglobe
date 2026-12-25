@@ -5,9 +5,9 @@
  *
  * D-708's decision: packs of two to four, 70 health (65 since D-1065), a bite every 1.8 s for 9
  * to 13; aggro at 18 m by day and 26 m after sunset with line of sight; a howl brings the pack
- * within 25 m;
- * a chase at 11 m/s within a leash of 150 m from the chase's start; flee under 20% and back
- * after 20 s if the pack still fights; a climb to 35°, a step of 0.25 m, no jump, no swimming.
+ * within 25 m; a chase at 11 m/s within a leash of 150 m from the chase's start; flee under 20%
+ * and back after 20 s if the pack still fights; a climb to 35°, a step of 0.25 m, no jump, no
+ * swimming.
  * The rest (the bite's reach and wind-up, the speeds off the chase, the slots, the held wolf's
  * standoff and the give-up) are this package's own, listed as open questions in its handover.
  */

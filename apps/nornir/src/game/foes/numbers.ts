@@ -10,36 +10,44 @@
  * the next follow from the weapons in its hands and its people's attributes (`../rules`, WP-2.172).
  * They stand here for the weapons that most of the row carry:
  *
- * | Variant           | Health | A second | With            | Blow     | Every  | Wind-up | Reach | Chase   |
- * | ----------------- | ------ | -------- | --------------- | -------- | ------ | ------- | ----- | ------- |
- * | rövare, människa  | 110    | 6.8      | a sword         | 21 to 30 | 3.53 s | 0.5 s   | 1.8 m | 7.5 m/s |
- * | rövare, dvärg     | 180    | 7.5      | an axe          | 25 to 35 | 3.80 s | 0.7 s   | 1.7 m | 6.0 m/s |
- * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.4 s   | 2.2 m | 8.6 m/s |
- * | rövare, vätte     | 40     | 3.3      | a dagger        | 6 to 9   | 2.30 s | 0.45 s  | 1.4 m | 7.1 m/s |
- * | rövare, troll     | 280    | 8.3      | a maul          | 53 to 75 | 5.67 s | 0.8 s   | 2.6 m | 6.0 m/s |
- * | bärsärk, människa | 235    | 6.4      | two axes        | 21 to 30 | 3.72 s | 0.5 s   | 1.8 m | 7.5 m/s |
- * | bärsärk, dvärg    | 350    | 6.6      | two axes        | 22 to 31 | 3.80 s | 0.7 s   | 1.7 m | 6.0 m/s |
- * | bärsärk, alv      | 185    | 5.1      | two axes        | 16 to 22 | 3.61 s | 0.4 s   | 2.2 m | 8.6 m/s |
- * | bärsärk, vätte    | 80     | 2.4      | two axes        | 8 to 11  | 3.65 s | 0.45 s  | 1.4 m | 7.1 m/s |
- * | bärsärk, troll    | 380    | 8.2      | two axes        | 32 to 44 | 3.91 s | 0.8 s   | 2.6 m | 6.0 m/s |
+ * | Variant           | Health | A second | With            | Blow     | Every  | Wind-up | Stands | Chase   |
+ * | ----------------- | ------ | -------- | --------------- | -------- | ------ | ------- | ------ | ------- |
+ * | rövare, människa  | 110    | 6.8      | a sword         | 21 to 30 | 3.53 s | 0.5 s   | 1.4 m  | 7.5 m/s |
+ * | rövare, dvärg     | 180    | 7.5      | an axe          | 25 to 35 | 3.80 s | 0.7 s   | 1.3 m  | 6.0 m/s |
+ * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.4 s   | 1.8 m  | 8.6 m/s |
+ * | rövare, vätte     | 40     | 3.3      | a dagger        | 6 to 9   | 2.30 s | 0.45 s  | 1.0 m  | 7.1 m/s |
+ * | rövare, troll     | 280    | 8.3      | a maul          | 53 to 75 | 5.67 s | 0.8 s   | 2.2 m  | 6.0 m/s |
+ * | bärsärk, människa | 235    | 6.4      | two axes        | 21 to 30 | 3.72 s | 0.5 s   | 1.4 m  | 7.5 m/s |
+ * | bärsärk, dvärg    | 350    | 6.6      | two axes        | 22 to 31 | 3.80 s | 0.7 s   | 1.3 m  | 6.0 m/s |
+ * | bärsärk, alv      | 185    | 5.1      | two axes        | 16 to 22 | 3.61 s | 0.4 s   | 1.8 m  | 8.6 m/s |
+ * | bärsärk, vätte    | 80     | 2.4      | two axes        | 8 to 11  | 3.65 s | 0.45 s  | 1.0 m  | 7.1 m/s |
+ * | bärsärk, troll    | 380    | 8.2      | two axes        | 32 to 44 | 3.91 s | 0.8 s   | 2.2 m  | 6.0 m/s |
  * | ulvhedin          | as the bärsärk of its people, with 1.05 times its health (245, 370, 195, 85 and 400) and   |
  * |                   | damage a second (6.7, 6.9, 5.4, 2.5 and 8.6); most with a sword and a dagger, a människa's |
  * |                   | 17 to 24 every 2.94 s                                                                      |
- * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.4 m | 3.2 m/s |
- * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.6 m | 7.5 m/s |
+ * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.0 m  | 3.2 m/s |
+ * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.2 m  | 7.5 m/s |
  *
- * A wind-up is the drawing's time from the start of a swing to the hit: nobody steps out of a blow
+ * _Stands_ is how far from its target a foe stands to fight, between the bodies. It begins a blow at
+ * 3.5 m, as the player does (the bjära, with its teeth, at 0.6 m), and closes in as the blow comes. A
+ * wind-up is the drawing's time from the start of a swing to the hit: nobody steps out of a blow
  * (D-1066).
  *
  * Against the player's 200 health, 9 m/s run and about 19 damage a second (`COMBAT`): a människa
  * rövare falls in about 6 s, a dvärg in 7, an alv in 6, a vätte in 2 and a troll in 13; a player
- * who runs gets away from all of them before a blow begins, but not from one that has begun.
+ * who runs gets away from all of them but one that rages, and from no blow that has begun.
  */
-import { SHAPE_RULE } from '../combat';
+import { COMBAT, SHAPE_RULE } from '../combat';
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
 import type { FoeKindId } from './kinds';
 
 const DEG = Math.PI / 180;
+
+/**
+ * The reach of a weapon (m between the bodies) is one for all, the player's: who can strike a foe
+ * can be struck by it (D-1066). A people's arms and legs tell in where it stands (`stand`).
+ */
+const REACH = COMBAT.melee.reach;
 
 /** What a foe of a people carries: classes for the outfit's draw (`looks.ts`). */
 export interface FoeGear {
@@ -87,6 +95,8 @@ export interface FoeNumbers {
    * bodies as the swing begins, landing `windup` s later (D-1066).
    */
   swing: { windup: number; arc: number; reach: number };
+  /** How far from its target it stands to fight (m between the bodies), well within its reach. */
+  stand: number;
   /**
    * A group: `min` to `max` of them, `usual` when no count is given, resting within `home` m of
    * their place; a shout reaches `assist` m.
@@ -111,13 +121,13 @@ export interface FoeNumbers {
     wade: number;
   };
   /**
-   * Closing in: within `near` m a foe leaves the straight line for its slot, `inside` m short of
-   * its reach between the bodies' surfaces, the group's slots `spacing` rad apart round the
-   * target from the side it came from; it holds within `hold` m of the slot. With `keeps`, one
-   * that fights alone has its slot wherever it stands: it turns to a target that goes round it
-   * (at `turnRate`), and does not run round it back to the side it came from.
+   * Closing in: within `near` m a foe leaves the straight line for its slot, `stand` m from its
+   * target, the group's slots `spacing` rad apart round the target from the side it came from; it
+   * holds within `hold` m of the slot. With `keeps`, one that fights alone has its slot wherever it
+   * stands: it turns to a target that goes round it (at `turnRate`), and does not run round it back
+   * to the side it came from.
    */
-  slot: { near: number; inside: number; spacing: number; hold: number; keeps?: boolean };
+  slot: { near: number; spacing: number; hold: number; keeps?: boolean };
   /**
    * Fleeing: under `below` of its health (0: never) it runs `far` m past its home, away from its
    * target, and comes back after `for` s if its group still fights.
@@ -150,7 +160,8 @@ const TWO_LEGGED: FoeNumbers = {
   health: 110,
   regen: 0.02,
   blow: { perSecond: 6.8 },
-  swing: { windup: 0.5, arc: 120 * DEG, reach: 1.8 },
+  swing: { windup: 0.5, arc: 120 * DEG, reach: REACH },
+  stand: 1.4,
   group: { min: 1, max: 3, usual: 2, home: 8, assist: 20 },
   aggro: { day: 16, night: 20, every: 0.2 },
   shout: 0.8,
@@ -160,7 +171,7 @@ const TWO_LEGGED: FoeNumbers = {
   turnRate: 8,
   // The player's own body (`CHARACTER_TUNING`): a 40° climb, a 0.35 m step; it does not jump.
   body: { climb: 40 * DEG, step: 0.35, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.9 },
-  slot: { near: 6, inside: 0.4, spacing: 75 * DEG, hold: 0.35 },
+  slot: { near: 6, spacing: 75 * DEG, hold: 0.35 },
   flee: { below: 0.25, for: 12, far: 25 },
   leash: 100,
   held: { after: 1.5, progress: 0.5, standoff: 5, retry: 4, moved: 2, giveUp: 20 },
@@ -204,7 +215,8 @@ const BARSARKAR = {
     ...TWO_LEGGED,
     health: 235,
     blow: { perSecond: 6.4 },
-    swing: { windup: 0.5, arc: 120 * DEG, reach: 1.8 },
+    swing: { windup: 0.5, arc: 120 * DEG, reach: REACH },
+    stand: 1.4,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
   },
@@ -217,7 +229,8 @@ const BARSARKAR = {
     ...TWO_LEGGED,
     health: 350,
     blow: { perSecond: 6.6 },
-    swing: { windup: 0.7, arc: 120 * DEG, reach: 1.7 },
+    swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
+    stand: 1.3,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
     accel: 7,
@@ -230,7 +243,8 @@ const BARSARKAR = {
     ...TWO_LEGGED,
     health: 185,
     blow: { perSecond: 5.1 },
-    swing: { windup: 0.4, arc: 120 * DEG, reach: 2.2 },
+    swing: { windup: 0.4, arc: 120 * DEG, reach: REACH },
+    stand: 1.8,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     aggro: { day: 20, night: 26, every: 0.2 },
     speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
@@ -244,7 +258,8 @@ const BARSARKAR = {
     ...TWO_LEGGED,
     health: 80,
     blow: { perSecond: 2.4 },
-    swing: { windup: 0.45, arc: 120 * DEG, reach: 1.4 },
+    swing: { windup: 0.45, arc: 120 * DEG, reach: REACH },
+    stand: 1,
     group: { min: 1, max: 4, usual: 2, home: 8, assist: 20 },
     speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
     accel: 12,
@@ -262,7 +277,8 @@ const BARSARKAR = {
     ...TWO_LEGGED,
     health: 380,
     blow: { perSecond: 8.2 },
-    swing: { windup: 0.8, arc: 120 * DEG, reach: 2.6 },
+    swing: { windup: 0.8, arc: 120 * DEG, reach: REACH },
+    stand: 2.2,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
     accel: 6,
@@ -314,7 +330,8 @@ export const FOES = {
       ...TWO_LEGGED,
       health: 180,
       blow: { perSecond: 7.5 },
-      swing: { windup: 0.7, arc: 120 * DEG, reach: 1.7 },
+      swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
+      stand: 1.3,
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
       speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
       accel: 7,
@@ -325,14 +342,15 @@ export const FOES = {
     },
     /**
      * An alv who robs: in leather with a sword, in pairs. It is nearly as fast as the player's run,
-     * sees farther than the others and reaches farther than a människa, strikes sooner than the others
-     * with the same sword, and gives ground at 40% of its health, to come back soon.
+     * sees farther than the others and stands farther off than a människa, strikes sooner than the
+     * others with the same sword, and gives ground at 40% of its health, to come back soon.
      */
     'rovare.alv': {
       ...TWO_LEGGED,
       health: 95,
       blow: { perSecond: 7.1 },
-      swing: { windup: 0.4, arc: 120 * DEG, reach: 2.2 },
+      swing: { windup: 0.4, arc: 120 * DEG, reach: REACH },
+      stand: 1.8,
       aggro: { day: 20, night: 26, every: 0.2 },
       speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
       accel: 14,
@@ -350,7 +368,8 @@ export const FOES = {
       ...TWO_LEGGED,
       health: 40,
       blow: { perSecond: 3.3 },
-      swing: { windup: 0.45, arc: 120 * DEG, reach: 1.4 },
+      swing: { windup: 0.45, arc: 120 * DEG, reach: REACH },
+      stand: 1,
       group: { min: 1, max: 5, usual: 4, home: 8, assist: 20 },
       speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
       accel: 12,
@@ -369,7 +388,8 @@ export const FOES = {
       ...TWO_LEGGED,
       health: 280,
       blow: { perSecond: 8.3 },
-      swing: { windup: 0.8, arc: 120 * DEG, reach: 2.6 },
+      swing: { windup: 0.8, arc: 120 * DEG, reach: REACH },
+      stand: 2.2,
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
       speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
       accel: 6,
@@ -391,7 +411,8 @@ export const FOES = {
       health: 260,
       regen: 0.05,
       blow: { perSecond: 7.5 },
-      swing: { windup: 1, arc: 150 * DEG, reach: 2.4 },
+      swing: { windup: 1, arc: 150 * DEG, reach: REACH },
+      stand: 2,
       group: { min: 1, max: 3, usual: 1, home: 6, assist: 20 },
       aggro: { day: 8, night: 24, every: 0.2 },
       speed: { chase: 3.2, walk: 1.6, back: 1.6, flee: 3.2, circle: 1.6 },
@@ -408,6 +429,7 @@ export const FOES = {
       capsule: { radius: 0.2, height: 0.4 },
       blow: { interval: 1.5, damage: [3, 5] },
       swing: { windup: 0.4, arc: 120 * DEG, reach: 0.6 },
+      stand: 0.2,
       group: { min: 1, max: 1, usual: 1, home: 12, assist: 0 },
       aggro: { day: 10, night: 10, every: 0.2 },
       speed: { chase: 7.5, walk: 1.5, back: 3, flee: 7.5, circle: 3 },

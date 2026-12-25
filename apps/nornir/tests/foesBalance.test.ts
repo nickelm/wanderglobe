@@ -53,10 +53,10 @@ const BEFORE: Record<string, Row> = {
   draug: [1, 12.49, 114.6],
 };
 /**
- * The fight whose length is not within a tenth of what it was, and how far off it may be: it is of
- * so few blows that one more or less is over a tenth, whatever a rövare's damage.
+ * The fights whose length is not within a tenth of what it was, and how far off they may be: they
+ * are of so few blows that one more or less is over a tenth, whatever a foe's damage.
  */
-const APART: Record<string, number> = { 'rovare human': 0.15 };
+const APART: Record<string, number> = { 'rovare human': 0.15, 'barsark vatte': 0.2 };
 
 describe('the fights since the swings are slower', () => {
   it('last about as long as they did, and cost about as much', () => {
@@ -90,15 +90,15 @@ describe('the fights since the swings are slower', () => {
       table[`${count} ${id}`] = { stands: show(stands), 'backs away': show(away) };
       return { stands, away };
     };
-    // It takes the player's blow, comes on and strikes, as it does one who stands.
-    for (const id of ['rovare human', 'barsark human']) {
+    // It comes on and strikes as often as it does one who stands.
+    for (const id of ['rovare human', 'rovare dvarg', 'barsark human']) {
       const { stands, away } = row(id);
       expect(away.blows, id).toBeGreaterThan(stands.blows - 0.5);
       expect(away.left, id).toBeLessThan(stands.left + 10);
     }
-    // The heavy one lands one blow less, and is not felled at all: it goes home at its leash.
+    // A troll too, and it is not felled at all: it goes home at its leash.
     const troll = row('rovare troll');
-    expect(troll.away.blows).toBeGreaterThan(0.5);
+    expect(troll.away.blows).toBeGreaterThan(1.5);
     expect(troll.away.killed).toBeLessThan(0.1);
     // A draug is slower than a player who walks backward: neither strikes the other.
     const draug = row('draug');

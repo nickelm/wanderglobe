@@ -27,7 +27,7 @@ Since WP-2.172 (2026-12-25):
 - **Everyone fights by them.** The player's swing is that of the weapon and the people of its character, and changes with either in the middle of a fight; each foe's is that of the weapon it was drawn with. Haste shortens a swing and leaves its blow alone.
 - **A rage** gives critical hits in every shape, the bear's a blow 1.5 times as heavy and the wolf's a third of haste (D-1040).
 - **The interface.** The player's frame has the swing, the blow and what makes them; a line over the bar fills until the next swing.
-- **Blows land.** One that was begun in reach lands wherever its target goes (D-1066): dodging is no more manual than the swing is.
+- **Blows land.** One that was begun in reach lands wherever its target goes (D-1066): dodging is no more manual than the swing is. The player and the foes with weapons begin a blow from equally far, 3.5 m.
 - **Not yet:** a style's damage and its going with the swing (WP-2.173); training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
 
 ## The original's rules

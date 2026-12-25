@@ -148,7 +148,7 @@ describe('the rövare of every people: the fight, by its row', () => {
       expect(blows[i].time - blows[i - 1].time).toBeCloseTo(interval, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === f.id);
     expect(w && w.type === 'windup' ? w.duration : 0).toBe(n.swing.windup);
-    expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(n.swing.reach);
+    expect(a.combat.distance(f.fighter, a.player)).toBeLessThan(n.stand + n.slot.hold + 0.1);
   });
 
   it.each(PEOPLES)('%s: a player who runs gets away', (people) => {

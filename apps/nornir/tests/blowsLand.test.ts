@@ -3,12 +3,13 @@
  * Against every kind and people of foe, calm and in a rage, a varg and a jättevarg, the player
  * stands until a blow is announced and then runs straight away from it at 9 m/s; each lands, and
  * from how far is bounded. The other way about, the player's own blows land on a foe that runs from
- * them. And who is out of reach before a swing is due is not struck. The dummy's blow is in
- * `combat.test.ts`, the troll one runs round in `foes.test.ts`.
+ * them. Who is out of reach before a swing is due is not struck, but then does not strike either:
+ * one reach is for both, and no way of moving about a foe that strikes it avoids its blows. The dummy's
+ * blow is in `combat.test.ts`, the troll one runs round in `foes.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { foeKind } from '../src/game/foes';
-import { foesArena, testLayout } from './foesArena';
+import { FOES, foeKind } from '../src/game/foes';
+import { fightBack, foesArena, testLayout } from './foesArena';
 import type { FoesArena } from './foesArena';
 
 const SEEDS = [1983, 7, 4242];
@@ -47,25 +48,25 @@ function runsFromBlows(a: FoesArena, id: (id: string) => boolean) {
 
 /**
  * The most meters between the bodies as a blow lands on one who runs from it: a quarter of a meter
- * over what the seeds give. The kind's reach, and what the player gains on it in the wind-up.
+ * over what the seeds give. Where the foe stood, and what the player gains on it in the wind-up.
  */
 const FARTHEST: Record<string, number> = {
-  'rovare human': 3.8,
-  'rovare dvarg': 4.7,
-  'rovare alv': 3.6,
-  'rovare vatte': 3.1,
-  'rovare troll': 5.6,
-  'barsark human': 4,
-  'barsark dvarg': 5.45,
-  'barsark alv': 3.75,
-  'barsark vatte': 3.35,
-  'barsark troll': 6.8,
-  'ulvhedin human': 4.05,
-  'ulvhedin dvarg': 5.45,
-  'ulvhedin alv': 3.75,
-  'ulvhedin vatte': 3.45,
+  'rovare human': 3.75,
+  'rovare dvarg': 5,
+  'rovare alv': 3.4,
+  'rovare vatte': 3.8,
+  'rovare troll': 5.65,
+  'barsark human': 3.85,
+  'barsark dvarg': 5.2,
+  'barsark alv': 3.7,
+  'barsark vatte': 3.8,
+  'barsark troll': 6.7,
+  'ulvhedin human': 4,
+  'ulvhedin dvarg': 5.4,
+  'ulvhedin alv': 3.7,
+  'ulvhedin vatte': 3.8,
   'ulvhedin troll': 6.95,
-  draug: 8.4,
+  draug: 8.85,
 };
 
 const EVERYBODY = [
@@ -161,12 +162,90 @@ describe('one who is out of reach before a swing is due', () => {
     a.runUntil(15, () => hits() > 0);
     expect(hits()).toBe(1);
     const begun = of();
-    // Calm, it is slower than the player who runs from it as its last blow lands.
+    // Calm, it is slower than a player who is off before its next swing is due. One who runs as the
+    // last blow lands is not off yet from an alv, who is slower by 0.4 m/s only.
+    const p = a.at();
+    a.place(p.x, p.y - 4, 180);
     a.run(6, () => a.runToward(180));
     expect(f.mood === 'calm' || f.mood === undefined).toBe(true);
     expect(of()).toBe(begun);
     expect(hits()).toBe(1);
     expect(a.combat.distance(f.fighter, a.player)).toBeGreaterThan(f.n.swing.reach);
+  });
+
+  /** Foes that neither fall, nor flee, nor go home from a player who keeps moving off. */
+  const TIRELESS = {
+    ...FOES,
+    variants: Object.fromEntries(
+      Object.entries(FOES.variants).map(([id, n]) => [
+        id,
+        { ...n, health: 1e5, leash: 1e6, flee: { ...n.flee, below: 0 } },
+      ]),
+    ),
+  } as unknown as typeof FOES;
+  /** What the player does about a foe that is alive and before it; `strikes` when it may at all. */
+  const WAYS = {
+    stands: () => {},
+    // Round and round it, facing it, 3 m between the bodies.
+    'goes round it': ({ a, to, gap }: Step) => {
+      a.pc.heading = to;
+      a.pc.input.sidestep = 1;
+      a.pc.input.forward = Math.max(-1, Math.min(1, gap - 3));
+    },
+    // Side on to it, 3 m off, and off as it comes.
+    'keeps 3 m off': ({ a, to, gap }: Step) => {
+      a.pc.heading = to + Math.PI / 2 - 0.02;
+      a.pc.input.sidestep = gap > 8 ? 0 : Math.max(-0.6, Math.min(1, (3 - gap) * 2 + 0.8));
+    },
+    // Off after each blow of its own, and back as the next is due.
+    'strikes and runs off': ({ a, to, gap }: Step) => {
+      const due = a.player.swingAt <= a.combat.time + 0.3;
+      a.pc.heading = due ? to : to + Math.PI;
+      a.pc.input.forward = (due ? gap > 3.3 : gap <= 7) ? 1 : 0;
+    },
+    // Facing it, back and forth where its own reach ends.
+    'keeps at the end of its reach': ({ a, to, gap }: Step) => {
+      a.pc.heading = to;
+      a.pc.input.forward = gap < 3.3 ? -1 : gap > 3.5 ? 0.3 : 0;
+    },
+  };
+  interface Step {
+    a: FoesArena;
+    /** The bearing of the foe (rad) and the distance between the bodies (m). */
+    to: number;
+    gap: number;
+  }
+
+  it.each(EVERYBODY)('does not strike either, wherever it moves: %s, %s', (kind, people) => {
+    const struck: Record<string, number> = {};
+    const mine: Record<string, number> = {};
+    for (const [way, move] of Object.entries(WAYS)) {
+      const a = foesArena(testLayout([], 400), { numbers: TIRELESS });
+      a.foes.night = true;
+      a.place(0, 0, 0);
+      const [f] = a.spawn(kind, 0, 12, { people, count: 1 }).foes;
+      const script = fightBack(a, { pursue: true });
+      a.run(40, () => {
+        a.player.health = a.player.spec.health;
+        f.fighter.health = f.fighter.spec.health;
+        script();
+        if (!f.fighting) return;
+        const { e, nn } = a.foes.toward(f, a.player.feet);
+        a.pc.input.run = true;
+        move({ a, to: Math.atan2(-e, -nn), gap: a.combat.distance(f.fighter, a.player) });
+      });
+      const of = (id: string) => a.events.filter((e) => e.type === 'hit' && e.id === id).length;
+      struck[way] = of(f.id);
+      mine[way] = of('player');
+    }
+    // About as often as one who stands. Who runs off for the time between is struck less by the
+    // slowest (5 for 8 by the draug) and those quickest to strike (11 for 17), never by none.
+    const { stands, 'strikes and runs off': off, ...near } = struck;
+    expect(stands).toBeGreaterThan(5);
+    for (const [way, n] of Object.entries(near)) expect(n, way).toBeGreaterThanOrEqual(stands - 1);
+    expect(off).toBeGreaterThanOrEqual(0.6 * stands);
+    // And each way strikes the foe as often as one who stands.
+    for (const [way, n] of Object.entries(mine)) expect(n, way).toBeGreaterThanOrEqual(22);
   });
 
   it('is not bitten', () => {

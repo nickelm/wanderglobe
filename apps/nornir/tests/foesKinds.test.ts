@@ -238,28 +238,28 @@ describe('foe numbers: one table', () => {
       n.health,
       ...('perSecond' in n.blow ? [n.blow.perSecond] : [...n.blow.damage, n.blow.interval]),
       n.swing.windup,
-      n.swing.reach,
+      n.stand,
       Math.round(n.swing.arc / DEG),
       n.speed.chase,
     ];
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
-      rovare: [110, 6.8, 0.5, 1.8, 120, 7.5],
-      'rovare.dvarg': [180, 7.5, 0.7, 1.7, 120, 6],
-      'rovare.alv': [95, 7.1, 0.4, 2.2, 120, 8.6],
-      'rovare.vatte': [40, 3.3, 0.45, 1.4, 120, 7.1],
-      'rovare.troll': [280, 8.3, 0.8, 2.6, 120, 6],
-      barsark: [235, 6.4, 0.5, 1.8, 120, 7.5],
-      'barsark.dvarg': [350, 6.6, 0.7, 1.7, 120, 6],
-      'barsark.alv': [185, 5.1, 0.4, 2.2, 120, 8.6],
-      'barsark.vatte': [80, 2.4, 0.45, 1.4, 120, 7.1],
-      'barsark.troll': [380, 8.2, 0.8, 2.6, 120, 6],
-      ulvhedin: [245, 6.7, 0.5, 1.8, 120, 7.5],
-      'ulvhedin.dvarg': [370, 6.9, 0.7, 1.7, 120, 6],
-      'ulvhedin.alv': [195, 5.4, 0.4, 2.2, 120, 8.6],
-      'ulvhedin.vatte': [85, 2.5, 0.45, 1.4, 120, 7.1],
-      'ulvhedin.troll': [400, 8.6, 0.8, 2.6, 120, 6],
-      draug: [260, 7.5, 1, 2.4, 150, 3.2],
-      bjara: [18, 3, 5, 1.5, 0.4, 0.6, 120, 7.5],
+      rovare: [110, 6.8, 0.5, 1.4, 120, 7.5],
+      'rovare.dvarg': [180, 7.5, 0.7, 1.3, 120, 6],
+      'rovare.alv': [95, 7.1, 0.4, 1.8, 120, 8.6],
+      'rovare.vatte': [40, 3.3, 0.45, 1, 120, 7.1],
+      'rovare.troll': [280, 8.3, 0.8, 2.2, 120, 6],
+      barsark: [235, 6.4, 0.5, 1.4, 120, 7.5],
+      'barsark.dvarg': [350, 6.6, 0.7, 1.3, 120, 6],
+      'barsark.alv': [185, 5.1, 0.4, 1.8, 120, 8.6],
+      'barsark.vatte': [80, 2.4, 0.45, 1, 120, 7.1],
+      'barsark.troll': [380, 8.2, 0.8, 2.2, 120, 6],
+      ulvhedin: [245, 6.7, 0.5, 1.4, 120, 7.5],
+      'ulvhedin.dvarg': [370, 6.9, 0.7, 1.3, 120, 6],
+      'ulvhedin.alv': [195, 5.4, 0.4, 1.8, 120, 8.6],
+      'ulvhedin.vatte': [85, 2.5, 0.45, 1, 120, 7.1],
+      'ulvhedin.troll': [400, 8.6, 0.8, 2.2, 120, 6],
+      draug: [260, 7.5, 1, 2, 150, 3.2],
+      bjara: [18, 3, 5, 1.5, 0.4, 0.2, 120, 7.5],
     });
     const r = FOES.variants.rovare;
     expect([r.aggro.day, r.aggro.night, r.shout, r.group.assist]).toEqual([16, 20, 0.8, 20]);
@@ -358,9 +358,11 @@ describe('foe numbers: one table', () => {
       // Shorter than the shortest swing there can be: a blow is over before the next is announced.
       expect(n.swing.windup, id).toBeLessThan(RULES.swing.least);
       expect(n.swing.arc, id).toBeLessThanOrEqual(Math.PI);
-      // The slot lies inside the reach, and the reach inside the player's.
-      expect(n.slot.inside, id).toBeLessThan(n.swing.reach);
-      expect(n.swing.reach, id).toBeLessThan(COMBAT.melee.reach);
+      // One stands well inside its reach, which is the player's own for whoever has a weapon.
+      expect(n.stand, id).toBeGreaterThan(0);
+      expect(n.stand + n.slot.hold, id).toBeLessThan(n.swing.reach);
+      if ('perSecond' in n.blow) expect(n.swing.reach, id).toBe(COMBAT.melee.reach);
+      else expect(n.swing.reach, id).toBeLessThan(COMBAT.melee.reach);
       expect(n.aggro.day, id).toBeLessThanOrEqual(n.aggro.night);
       expect(n.group.min, id).toBeLessThanOrEqual(n.group.usual);
       expect(n.group.usual, id).toBeLessThanOrEqual(n.group.max);

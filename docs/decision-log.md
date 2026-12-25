@@ -5828,6 +5828,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
 
+**Amended** 2026-12-25 by D-1066: it holds for the vargar. A foe on two legs has the player's own reach, so at the ledge's edge the two strike each other; two steps back neither sees the other, and it is held below as before.
+
 ### D-857 · 2026-12-21 · holds · A running wolf's step
 
 **Question** (WP-2.127, (g). A wolf at a run can step a 0.3 m box, since the body's sweep allows a rise of the step plus the distance times the climb (D-822). **Recommendation.** Keep.
@@ -6799,7 +6801,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1032 · 2026-12-24 · open · The numbers of the bärsärk of five peoples
 
-**Question** (WP-2.165, D-1029). How strong is a bärsärk who is no människa? **The code today:** its numbers follow its people's as the rövare's do (D-1022), with one exception: a troll's has 380 health where the rule gives 545. Over 40 simulated fights of each, a player who stands and strikes beats one bärsärk of any people but the troll, loses to a troll's every time at 545 and in about half at 380 (over five seeds; 40% at the one first tried), and loses to two dvärgar every time, as before D-1029; a player who steps back from the long wind-ups loses none. The dozen keeps two människor. **Recommendation:** keep for the first play.
+**Question** (WP-2.165, D-1029). How strong is a bärsärk who is no människa? **The code today:** its numbers follow its people's as the rövare's do (D-1022), with one exception: a troll's has 380 health where the rule gives 545. Over 40 simulated fights of each, a player who stands and strikes beats one bärsärk of any people but the troll, loses to a troll's every time at 545 and in about half at 380 (over five seeds; 40% at the one first tried), and loses to two dvärgar every time, as before D-1029; a player who steps back from the long wind-ups loses none. The dozen keeps two människor. **Recommendation:** keep for the first play. **Amended** 2026-12-25: nobody steps back out of a blow any more (D-1066), so that way of losing none is gone.
 
 ### D-1033 · 2026-12-24 · open · What the shapes and the traces still lack
 
@@ -6951,23 +6953,23 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 | ----------------------- | ----------- | ----------------------- |
 | Rövare, människa        | 4.9 → 5.6   | 184 → 175               |
 | two of them             | 9.7 → 11.1  | 134 → 126               |
-| Rövare, dvärg           | 7.1 → 7.0   | 156 → 170               |
-| Rövare, alv             | 6.2 → 5.8   | 194 → 200               |
-| two of them             | 10.6 → 9.2  | 150 → 150               |
+| Rövare, dvärg           | 7.1 → 7.0   | 156 → 142               |
+| Rövare, alv             | 6.2 → 5.8   | 194 → 175               |
+| two of them             | 10.6 → 10.3 | 150 → 122               |
 | Rövare, vätte           | 2.4 → 2.4   | 200 → 200               |
-| four of them            | 8.9 → 10.8  | 163 → 149               |
+| four of them            | 8.9 → 10.9  | 163 → 148               |
 | Rövare, troll           | 12.4 → 12.6 | 96 → 104                |
 | Bärsärk, människa       | 9.4 → 9.2   | 133 → 115               |
-| two of them             | 16.6 → 16.9 | wins 100 → 78%, 49 → 28 |
-| Bärsärk, dvärg          | 14.1 → 13.8 | 59 → 62                 |
-| Bärsärk, alv            | 7.0 → 6.5   | 169 → 140               |
-| Bärsärk, vätte          | 4.8 → 5.1   | 189 → 181               |
-| Bärsärk, troll          | 14.3 → 13.8 | wins 55 → 57%           |
-| Ulvhedin, människa      | 9.5 → 9.4   | 115 → 110               |
-| Ulvhedin, dvärg         | 14.6 → 14.0 | 71 → 67                 |
+| two of them             | 16.6 → 16.9 | wins 100 → 58%, 49 → 18 |
+| Bärsärk, dvärg          | 14.1 → 13.5 | 59 → 85                 |
+| Bärsärk, alv            | 7.0 → 6.5   | 169 → 142               |
+| Bärsärk, vätte          | 4.8 → 4.0   | 189 → 191               |
+| Bärsärk, troll          | 14.3 → 13.7 | wins 55 → 63%           |
+| Ulvhedin, människa      | 9.5 → 9.4   | 115 → 112               |
+| Ulvhedin, dvärg         | 14.6 → 14.5 | 71 → 74                 |
 | Ulvhedin, alv           | 7.0 → 6.6   | 163 → 159               |
-| Ulvhedin, vätte         | 4.8 → 5.1   | 193 → 189               |
-| Ulvhedin, troll         | 14.9 → 15.4 | wins 49 → 50%           |
+| Ulvhedin, vätte         | 4.8 → 4.6   | 193 → 192               |
+| Ulvhedin, troll         | 14.9 → 15.5 | wins 49 → 55%           |
 | Draug, at night         | 12.5 → 12.2 | 115 → 113               |
 | two vargar              | 5.7 → 5.2   | 169 → 177               |
 | three vargar            | 10.6 → 8.1  | 119 → 136               |
@@ -6976,9 +6978,9 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 **The packs** are easier than before. A varg had 70 health. A _Strike_ and a blow took 57 of it and a second blow the rest; with the slower swing they take 67, three short, and four vargar at 70 won a fight in five. At 65 the two fell most of them at once: four leave 80 health at the least on the way, where it was 68, and three under a jättevarg are beaten in 75% of the fights, where it was 65%.
 
-**Two bärsärkar are harder**, by the människa's 235 health: they win about one fight in four, where they won none. One of them lasts as long as before, and her rage is seen for 3.9 s, where 215 health had it at 1.9.
+**Two bärsärkar are harder**, by the människa's 235 health and by a reach as long as the player's (D-1066): they win two fights in five, where they won none. One of them lasts as long as before, and her rage is seen for 3.9 s, where 215 health had it at 1.9.
 
-**Where a tenth is not held.** The time a fight takes is the player's doing, and no damage of a foe changes it. A människa's rövare, one or two, two alver, four vättar and packs of three and four vargar are off by 13 to 24%: they fall to so few blows that one more or less is over a tenth. A vätte's 40 falls to a _Strike_ and a blow as it did, but much of the heavier blow is lost on it, and with four that adds up. A vätte's rövare also flees below 16 health, and one blow of a sword now leaves it 2 to 13, where it left 16 to 20: struck first it runs before it has struck at all, and the four are run after. A lower threshold does not mend it: with 10 or 8 points in place of 16 the four fall in the same 10.8 s, and only one that all but never flees (2 points) brings it back to 9.1.
+**Where a tenth is not held.** The time a fight takes is the player's doing, and no damage of a foe changes it. A människa's rövare, one or two, four vättar, a vätte's bärsärk and packs of three and four vargar are off by 14 to 24%: they fall to so few blows that one more or less is over a tenth. A vätte's 40 falls to a _Strike_ and a blow as it did, but much of the heavier blow is lost on it, and with four that adds up. A vätte's rövare also flees below 16 health, and one blow of a sword now leaves it 2 to 13, where it left 16 to 20: struck first it runs before it has struck at all, and the four are run after. A lower threshold does not mend it: with 10 or 8 points in place of 16 the four fall in the same time, and only one that all but never flees (2 points) brings it back to about what it was.
 
 **What will look odd until WP-2.173.** _Strike_ is 35 points with every weapon, as before, and the plain blow of a heavy weapon is now more than that: a människa's maul does 48 to 67 and her greatsword 48 on average. So the golden arc and the star that cost 35 vigor mark the smaller number. _Strike_ still adds its whole damage, and WP-2.173, which joins the style to the swing, ends it.
 
@@ -6996,9 +6998,15 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 **The rule** (`src/game/combat/combat.ts`). Whether a blow may be struck is settled as it begins: the target alive, hostile, in sight, in reach and ahead. From then on it lands, wherever the target goes. It comes to nothing only if the striker falls first or the target is dead by then. The rule is the same for the player's blows and abilities, for foes, beasts and dummies. Whoever is out of reach before a swing is due is not struck, since no swing begins.
 
-**A foe keeps to its target.** While its blow is on its way it turns with the target, stands while that is in reach and follows as in the chase once it is not; it neither flees nor goes home before the blow has landed. It also slows less as it comes to its place beside a target that goes on, so that a player who walks backward from a faster foe is caught up with. Before, such a foe trailed just out of its own reach and inside the player's, and took blows without striking.
+**One reach.** A foe with a weapon begins a blow from as far off as the player may, 3.5 m between the bodies, where it was 1.4 to 2.6 m. With the shorter reach a player avoided every blow of a slow foe without stepping out of any: by keeping 3 m off, by running off after each blow of its own, or by keeping at the end of its reach. Now whoever strikes such a foe can be struck by it. Where a foe stands to fight is its people's, as before: 1.0 m for a vätte, 1.3 a dvärg, 1.4 a människa, 1.8 an alv, 2.0 the draug and 2.2 a troll. It begins its first blow on the way there and lands it as it arrives. The teeth keep their own reach: a varg's 1 m, a jättevarg's 1.6 and a bjära's 0.6.
 
-**How far off a blow lands** on a player who runs straight away from its beginning, at 9 m/s, between the bodies, at the most over three seeds: a människa's 3.8 m, a dvärg's 5.2, an alv's 3.5, a vätte's 3.2, a troll's 6.7, the draug's 8.1, a varg's 1.8, a jättevarg's 3.0; a dummy, which cannot follow, 6.2. In a rage it is less, since a raging foe is faster. `tests/blowsLand.test.ts` holds each to a bound 0.2 to 0.3 m over it.
+**A foe keeps to its target.** While its blow is on its way it goes straight for the target, up to where it stands to fight, and turns with it; it neither flees nor goes home before the blow has landed. It also slows less as it comes to its place beside a target that goes on, so that a player who walks backward from a faster foe is caught up with. Before, such a foe trailed just out of its own reach and inside the player's, and took blows without striking.
+
+**A ledge** is a refuge as before for who stands back from its edge, for there neither sees the other (D-856). At the edge of a 3 m ledge the player strikes a foe on two legs below, and is struck by it. The vargar still cannot reach up.
+
+**A fight that is over** takes its blows with it: a player who is stood up anew by the reset or by a load is not struck by a blow begun before.
+
+**How far off a blow lands** on a player who runs straight away from its beginning, at 9 m/s, between the bodies, at the most over three seeds: a människa's 3.8 m, a dvärg's 5.2, an alv's 3.5, a vätte's 3.5, a troll's 6.7, the draug's 8.6, a varg's 1.8, a jättevarg's 3.0; a dummy, which cannot follow, 6.2. In a rage it is less, since a raging foe is faster. The slow ones visibly strike from afar. `tests/blowsLand.test.ts` holds each to a bound 0.2 to 0.3 m over it.
 
 **No ring.** The red ring under a foe that filled as its blow came is gone, for there is nothing to do about the blow. The ring still tells of a roar, a rise and a rage, and the figures' own wind-up stays.
 
@@ -7006,6 +7014,8 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 **Chance** takes the place of the step: evade, parry and block by the original's rules come with the attributes in phase 5 (P-057). Until then every blow lands.
 
-**What moving about still does,** measured in the same fights. One who backs away the whole time is struck about as often by a människa's rövare or bärsärk as one who stands, and wins no health by it. A heavy foe at 6 m/s takes longer to close in on a player who walks backward at 5: a troll or a raging dvärg lands one blow or two less, then reaches the end of its leash and goes home unbeaten. The draug, at 3.2 m/s, never closes in and is never struck either. Two ways to avoid blows are left, both by being where no swing begins: (a) the player reaches 3.5 m between the bodies and the foes 1.4 to 2.6 m, so one who runs round a foe at 3 m strikes it and is hardly struck; (b) one who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight.
+**What moving about still does,** measured against every people of rövare, bärsärk and ulvhedin and the draug, 40 s each, with foes that do not fall. One who goes round a foe at 3 m, keeps 3 m off or keeps at the end of its own reach is struck as often as one who stands. One who strikes, runs off and comes back as the next blow is due is struck as often by a människa's or an alv's, and less often by the slow ones and by a dagger: 5 times for 8 by the draug, 7 for 10 by a dvärg's rövare, 11 for 17 by a vätte's.
 
-**Open, with a recommendation.** Shall (a) and (b) be closed too? **Recommended:** yes for (a), by letting every foe begin its blow from as far as the player may, 3.5 m, or the player from no farther than the foes, in a package that looks at the drawing of a blow from there; (b) after the first play.
+**One who backs away the whole time**, in whole fights: a människa's, a dvärg's and an alv's rövare, and the bärsärkar of the människor and the vättar, leave the same health as to one who stands. An alv's bärsärk leaves 177 for 142, a människa's ulvhedin 140 for 112, an alv's 181 for 159, for one of their blows less lands. The heavy ones at 6 m/s come to the end of their leash and go home unbeaten: a troll's rövare after as many blows as one who stands takes, a dvärg's or a troll's bärsärk after one for three, their ulvhednar after two for five. The draug, at 3.2 m/s, is left behind, and neither strikes. So backing away can save a blow, and with the slow ones the fight is not won by it.
+
+**Open, with a recommendation.** One who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight and walking all. Shall that be closed too? **Recommended:** after the first play. It is the troll's own weakness, and it asks for running all the time.

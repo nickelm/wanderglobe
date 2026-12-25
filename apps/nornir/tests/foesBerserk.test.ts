@@ -127,10 +127,12 @@ describe('bärsärk: the roar', () => {
     expect(mine.filter((w) => w.time > from - 1e-6 && w.time < to - 1e-6)).toEqual([]);
     for (const w of mine.filter((w) => w.time < from))
       expect(w.time + w.duration).toBeLessThanOrEqual(from + 1e-6);
-    // The first blow of the rage begins as the roar ends.
-    a.run(0.2, keepUp(ROW.health));
+    // The first blow of the rage begins as the roar ends, or when the swing before it is over.
+    const { interval } = f.fighter.spec.swing!;
+    const due = Math.max(to, mine.filter((w) => w.time < from).at(-1)!.time + interval);
+    a.run(due - to + 0.2, keepUp(ROW.health));
     const first = windups(a, f).find((w) => w.time >= to - 1e-6)!;
-    expect(first.time - to).toBeLessThan(0.1);
+    expect(Math.abs(first.time - due)).toBeLessThan(0.1);
   });
 
   it('does not come to a bärsärk at rest, nor to one that shouts', () => {
@@ -317,7 +319,7 @@ describe('bärsärk: the rage', () => {
     const { interval } = f.fighter.spec.swing!;
     const last = hitsBy(a, f.id).at(-1)!.time;
     a.run(1, a.stand);
-    expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
+    expect(a.combat.distance(f.fighter, a.player)).toBeLessThan(ROW.stand + 0.45);
     a.runUntil(4, () => hitsBy(a, f.id).some((h) => h.time > stopped), a.stand);
     const blow = hitsBy(a, f.id).find((h) => h.time > stopped)!;
     expect(blow.time - last).toBeLessThan(interval + 0.1);
@@ -394,13 +396,14 @@ describe('bärsärk: spent, and calm again', () => {
     a.runUntil(55, () => f.mood === 'calm' && moods(a).length > 0, keepUp(ROW.health));
     const from = moodAt(a, 'spent');
     const to = moodAt(a, 'calm');
-    // The first blow of the spent time was set while it raged; the ones after it are slow.
-    const slow = within(windups(a, f), from, to).slice(1);
-    expect(slow.length).toBeGreaterThanOrEqual(1);
+    // Every swing begun while it is spent is slow: the one after it comes so much later.
+    a.run(6, keepUp(ROW.health));
     const all = windups(a, f);
+    const slow = within(all, from, to);
+    expect(slow.length).toBeGreaterThanOrEqual(1);
     for (const w of slow) {
-      const prev = all[all.indexOf(w) - 1];
-      expect(w.time - prev.time).toBeCloseTo(f.fighter.spec.swing!.interval / 0.75, 1);
+      const next = all[all.indexOf(w) + 1];
+      expect(next.time - w.time).toBeCloseTo(f.fighter.spec.swing!.interval / 0.75, 1);
     }
     const blows = within(hitsBy(a, f.id), from + ROW.swing.windup, to).map((h) => h.amount);
     expect(blows.length).toBeGreaterThanOrEqual(1);
@@ -503,8 +506,8 @@ describe('bärsärk: spent, and calm again', () => {
     expect(one.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
     expect(mean(one.map((r) => r.time))).toBeLessThan(10);
     // Two: the second rages on the player while the first is fought. With 235 health in place of
-    // 215 each they win every third or fourth fight (D-1065).
-    expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(12);
+    // 215 each, and a reach as long as the player's, they win two fights in five (D-1065).
+    expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(8);
     expect(mean(two.map((r) => r.blows))).toBeGreaterThan(2 * mean(one.map((r) => r.blows)));
     expect(mean(two.map((r) => r.lowest))).toBeLessThan(mean(one.map((r) => r.lowest)) - 30);
   });
