@@ -99,6 +99,36 @@ function simplifyRange(pts: Dir[], radius: number, tol: number, lo: number, hi: 
   return [...left, ...right.slice(1)];
 }
 
+/** The map line of a path of class `cls` through `pts`, simplified; null under two points. */
+function overlayLine(pts: Dir[], radius: number, cls: PathClass): OverlayLine<PathLayer> | null {
+  if (pts.length < 2) return null;
+  const kept = simplifyRange(pts, radius, PATH_SIMPLIFY, 0, pts.length - 1);
+  return {
+    layer: 'paths',
+    points: densify(Float64Array.from(kept.flatMap((i) => pts[i]!))),
+    style: PATH_STYLES[cls]!,
+    bands: REGION,
+  };
+}
+
+/** A trail up a peak as the map needs it (`LaidTrail`): unit directions, x, y, z after another. */
+export interface TrailLine {
+  readonly points: Float64Array;
+}
+
+/** The trails up the peaks as map lines, in the footpaths' style. */
+export function buildTrailOverlays(trails: readonly TrailLine[], radius: number): PathOverlays {
+  const lines = trails.flatMap(({ points }) => {
+    const pts = Array.from({ length: points.length / 3 }, (_, i): Dir => [
+      points[i * 3]!,
+      points[i * 3 + 1]!,
+      points[i * 3 + 2]!,
+    ]);
+    return overlayLine(pts, radius, PathClass.Footpath) ?? [];
+  });
+  return { lines, marks: [] };
+}
+
 /** The record's class keys of the two path classes (CLASS_KEYS indices). */
 const FOOT = CLASS_KEYS.indexOf('footpath');
 const TRAIL = CLASS_KEYS.indexOf('trail');
@@ -109,8 +139,8 @@ export function buildPathOverlays(al: Alignments): PathOverlays {
   for (let k = 0; k < al.count; k++) {
     if (al.network[k] !== NETWORK.Path) continue;
     const key = al.cls[al.offsets[k]!]!;
-    const cls = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : -1;
-    if (cls < 0) continue;
+    const cls = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : null;
+    if (cls === null) continue;
     const from = al.offsets[k]!;
     const to = al.offsets[k + 1]!;
     if (to - from < 2) continue;
@@ -122,16 +152,8 @@ export function buildPathOverlays(al: Alignments): PathOverlays {
       const l = Math.hypot(x, y, z) || 1;
       pts.push([x / l, y / l, z / l]);
     }
-    const kept = simplifyRange(pts, al.radius, PATH_SIMPLIFY, 0, pts.length - 1);
-    const flat: number[] = [];
-    for (const i of kept) flat.push(pts[i]![0], pts[i]![1], pts[i]![2]);
-    if (flat.length < 6) continue;
-    byClass[cls]!.push({
-      layer: 'paths',
-      points: densify(Float64Array.from(flat)),
-      style: PATH_STYLES[cls]!,
-      bands: REGION,
-    });
+    const line = overlayLine(pts, al.radius, cls);
+    if (line) byClass[cls]!.push(line);
   }
   return { lines: [...byClass[1]!, ...byClass[0]!], marks: [] };
 }

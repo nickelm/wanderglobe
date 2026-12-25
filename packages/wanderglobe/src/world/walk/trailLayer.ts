@@ -215,15 +215,19 @@ export class PeakTrailLayer {
     this.listeners.clear();
   }
 
+  /** Reads the trails of earlier visits, once; what is asked for waits for them. */
+  restore(): Promise<void> {
+    return (this.loading ??= this.load().then(() => {
+      this.loaded = true;
+      this.go();
+    }));
+  }
+
   /** Starts and ends lanes until there are as many as there is work and pace for. */
   private go(): void {
     if (this.over) return this.rest();
-    const asked = this.queue.length > 0 || this.wanted.size > 0;
-    if (!this.loaded && asked) {
-      this.loading ??= this.load().then(() => {
-        this.loaded = true;
-        this.go();
-      });
+    if (!this.loaded && (this.queue.length > 0 || this.wanted.size > 0)) {
+      void this.restore();
       return;
     }
     // A peak asked for alone has a lane even where the pace is none.

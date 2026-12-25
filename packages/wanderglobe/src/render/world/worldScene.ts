@@ -286,6 +286,8 @@ export class WorldScene {
    * frames, which load tiles and compile shaders, and stops sounds that were on their way.
    */
   onCut: (() => void) | null = null;
+  /** Called with the eye (planet-centered, m) on every frame, before the layers are updated. */
+  onFrame: ((eye: Readonly<Vec3d>) => void) | null = null;
   /**
    * True while the game clock stands still (set by the app): the weather's animation, the
    * particles and the lightning hold, while the camera still moves.
@@ -627,6 +629,7 @@ export class WorldScene {
       aboveGround = fc.altitude - Math.max(0, fc.groundHeight ?? 0);
     }
 
+    if (this.terrainReady) this.onFrame?.(o.eye);
     // Camera at the origin, oriented from float64 vectors.
     this.camera.position.set(0, 0, 0);
     this.camera.up.set(o.up.x, o.up.y, o.up.z);
