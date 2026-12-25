@@ -12,53 +12,47 @@
  *   (`sight`, the host's line of sight; always clear by default).
  * - **Facing and reach.** Every attack needs its target in the front 180° and within 3.5 m
  *   between the bodies' surfaces; otherwise it does not fire and the refusal says why.
- * - **Auto-attack.** A swing every 2.4 s while a hostile target is selected, faced, in reach
- *   and in sight. The swing's timer runs on while it waits, so the first blow after closing in
- *   lands at once.
+ * - **Auto-attack.** A swing of the weapon while a hostile target is selected, faced, in reach
+ *   and in sight, every so many seconds as the rules of attributes and swings have it (`../rules`,
+ *   WP-2.172): by the weapon's speed, quickness and haste, never under 1.5 s. The swing's timer
+ *   runs on while it waits, so the first blow after closing in lands at once.
  * - **The global cooldown** (1.5 s) follows every ability; vigor (100, 10 a second back) pays
  *   for _Strike_ and _Hamstring cut_; _Second wind_ has its own 45 s cooldown.
  * - **Wind-ups** (D-716). A blow is announced (`windup`) and lands its wind-up later; a target
  *   that has stepped more than `melee.slack` beyond reach by then is missed (`evaded`), so a
  *   telegraphed lunge can later be sidestepped without changing the rules' shape.
- * - **Multipliers** (WP-2.161). A fighter's own rules may scale the damage it deals and takes
- *   and hasten or slow its auto-attack (`Fighter.dealt`, `taken`, `haste`); all are 1 otherwise.
- *   What hastens it shortens the interval and never the wind-up, so that a blow shows as long
- *   before it lands however fast they come.
- * - **Critical hits** (D-1029). While a fighter's `critical` is over 1, every hit it lands is a
- *   critical one, a plain blow or an ability alike: that many times the blow, and the hit's event
- *   says so. Nobody has them by chance; only someone in the bear's shape has them at all
- *   (`shapeClock.ts`). The wolf's gift is `swift`, a swing that comes the faster.
+ * - **What lies on a fighter** (WP-2.161). Its own rules may multiply the damage it deals and takes
+ *   (`Fighter.dealt`, `taken`) and hasten or slow its auto-attack (`haste`, a fraction). What
+ *   hastens it shortens the swing and never the wind-up, so that a blow shows as long before it
+ *   lands however fast they come.
+ * - **Shapes** (D-1040). While a fighter is `critical`, every hit it lands is a critical one, a
+ *   plain blow or an ability alike: a tenth to the whole of the blow comes on top, by a draw of its
+ *   own, and the hit's event says so. Nobody has them by chance; who is in a shape has them, in
+ *   whichever (`shapeClock.ts`). The bear's gift is `might`, a heavier blow of the weapon, which no
+ *   ability has a part in; the wolf's is `swift`, more haste.
  * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
  *
  * **Rolls** (D-710) come from `rng(seed, "nornir-combat").fork(String(attempt))`, one draw per
- * blow at its impact, so the same seed, attempt and inputs replay the same fight in tests and CI.
+ * blow at its impact and one more for a critical hit, so the same seed, attempt and inputs replay
+ * the same fight in tests and CI.
  * Every number is in `numbers.ts`.
  */
 import { Vec3d, rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
+import { criticalFactor, explainSwing, hasted, weaponSeconds } from '../rules';
+import type { SwingAccount, SwingSpec } from '../rules';
 import { refusalText } from './events';
 import type { CombatAction, CombatEvent, MissReason, Refusal, TargetHow } from './events';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, CombatNumbers } from './numbers';
-import { NO_GIFT } from './shapeClock';
+import { NO_SHAPE } from './shapeClock';
+import { playerSwing } from './weapon';
 
 /** Which side a fighter is on: each side is hostile to the other. */
 export type Side = 'player' | 'hostile';
-
-/** A fighter's own auto-attack, where it differs from the player's weapon. */
-export interface SwingSpec {
-  interval: number;
-  /** The roll's least and most (points). */
-  damage: readonly [number, number];
-  windup: number;
-  /** The arc its target must be in (rad). */
-  arc: number;
-  /** Its reach between the bodies' surfaces (m); the melee reach (`melee.reach`) when left out. */
-  reach?: number;
-}
 
 export interface FighterSpec {
   id: string;
@@ -72,7 +66,7 @@ export interface FighterSpec {
   regen: number;
   /** Whether it has vigor and the player's abilities. */
   vigor?: boolean;
-  /** Its auto-attack; the player's weapon (`numbers.weapon`) when left out. */
+  /** Its auto-attack; the plain player's sword (`playerSwing`) when left out. `Combat.wield` sets it. */
   swing?: SwingSpec;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
   retaliates?: boolean;
@@ -86,6 +80,8 @@ interface Blow {
   to: Fighter;
   ability: AttackId;
   at: number;
+  /** The auto-attack it was struck with: it lands as that, whatever is in the hands by then. */
+  swing: SwingSpec;
 }
 
 /** A fighter: its spec, where the host last put it, and its state in the fight. */
@@ -100,8 +96,9 @@ export class Fighter {
   target: string | null = null;
   dead = false;
   diedAt = -Infinity;
-  /** When the next auto-attack may start (s). */
+  /** When the next auto-attack may start, and since when it has been waited for (s). */
   swingAt = 0;
+  swungAt = -Infinity;
   /** When the global cooldown ends (s). */
   gcdUntil = 0;
   /** When each ability's own cooldown ends (s). */
@@ -118,21 +115,23 @@ export class Fighter {
   unseenSince: number | null = null;
   /**
    * What a fighter's own rules lay on it for a while: the damage it deals and the damage it takes
-   * are multiplied by `dealt` and `taken`, and its auto-attack's interval is divided by `haste`.
-   * A bärsärk's rage lays the last two (its blows are `critical` instead, D-1029); `dealt` waits
-   * for spells and wounds (D-1020). All 1 unless its rules say otherwise, and 1 again when it is
+   * are multiplied by `dealt` and `taken`, and `haste` is the share its swing is the shorter by, or
+   * under 0 the longer. A rage lays `taken` on, the time after it both; `dealt` waits for spells and
+   * wounds (D-1020). Nothing (1, 1 and 0) unless its rules say otherwise, and again when it is
    * revived.
    */
   dealt = 1;
   taken = 1;
-  haste = 1;
-  /** Over 1, every hit it lands is a critical one and does this many times the damage (D-1029). */
-  critical = 1;
+  haste = 0;
+  /** Every hit it lands is a critical one (D-1040). */
+  critical = false;
+  /** What the shape it is in multiplies its weapon's blow by, and no ability's part of a hit. */
+  might = 1;
   /**
-   * What the shape it is in divides the auto-attack's interval by (D-1034), over whatever `haste`
-   * its own rules have laid on it: the two never write each other's figure.
+   * The haste of the shape it is in, added to whatever `haste` its own rules have laid on it, as the
+   * original's hastes add: the two never write each other's figure.
    */
-  swift = 1;
+  swift = 0;
 
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
@@ -176,12 +175,15 @@ export class Combat {
   readonly fighters = new Map<string, Fighter>();
   /** Whether `from` can see `to`; the host's line of sight. Always clear by default. */
   sight: (from: Fighter, to: Fighter) => boolean = () => true;
+  /** The auto-attack of who has none of its own: a plain player's sword. */
+  private readonly plain: SwingSpec;
   private readonly rolls: Rng;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
   constructor(opts: CombatOptions) {
     this.n = opts.numbers ?? COMBAT;
+    this.plain = playerSwing([], null, this.n);
     this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
   }
 
@@ -212,6 +214,31 @@ export class Combat {
     const f = this.fighters.get(id);
     if (!f) throw new Error(`Combat: no fighter ${id}`);
     return f;
+  }
+
+  /**
+   * Gives a fighter another auto-attack from its next swing on: the player has taken another weapon
+   * in hand (`playerSwing`). A blow under way lands as the weapon it was begun with, and the time
+   * until the next is still that weapon's. So every blow is paid for with its own weapon's swing,
+   * and changing weapons neither wins a blow nor loses one.
+   */
+  wield(id: string, swing: SwingSpec): void {
+    this.get(id).spec.swing = swing;
+  }
+
+  /** A fighter's swing as it is now, taken apart for the interface. */
+  explain(id: string): SwingAccount {
+    const f = this.get(id);
+    const { might, critical } = f;
+    return explainSwing(this.swingOf(f), { haste: f.haste + f.swift, might, critical });
+  }
+
+  /** How far a fighter is on the way to its next swing: 0 as the last one begins, 1 once it may. */
+  swingShare(id: string): number {
+    const f = this.get(id);
+    const left = f.swingAt - this.time;
+    if (left <= EPS || f.swungAt === -Infinity) return 1;
+    return Math.min(1, Math.max(0, 1 - left / (f.swingAt - f.swungAt)));
   }
 
   /** Puts a fighter's feet at `feet` (planet-centered, m), facing `heading` (rad from north). */
@@ -415,13 +442,15 @@ export class Combat {
     f.gcdUntil = this.time;
     f.ready.clear();
     f.swingAt = this.time;
+    f.swungAt = -Infinity;
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
-    f.dealt = f.taken = f.haste = 1;
-    Object.assign(f, NO_GIFT);
+    f.dealt = f.taken = 1;
+    f.haste = 0;
+    Object.assign(f, NO_SHAPE);
     this.emit({ type: 'revive', time: this.time, id });
   }
 
@@ -479,8 +508,8 @@ export class Combat {
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
-      f.swingAt =
-        (now - f.swingAt <= dt + EPS ? f.swingAt : now) + s.interval / (f.haste * f.swift);
+      f.swungAt = now - f.swingAt <= dt + EPS ? f.swingAt : now;
+      f.swingAt = f.swungAt + hasted(s.interval, f.haste + f.swift);
       this.fought(f, to);
       this.windup(f, to, 'auto', s.windup);
     }
@@ -502,35 +531,28 @@ export class Combat {
     return null;
   }
 
-  /** The reach a blow of `ability` from `f` needs (m): its own swing's for an auto-attack. */
-  private reachOf(f: Fighter, ability: AttackId): number {
-    return (ability === 'auto' ? f.spec.swing?.reach : undefined) ?? this.n.melee.reach;
+  /** The reach a blow needs (m): its own swing's for an auto-attack. */
+  private reachOf({ ability, swing }: Blow): number {
+    return (ability === 'auto' ? swing.reach : undefined) ?? this.n.melee.reach;
   }
 
   private swingOf(f: Fighter): SwingSpec {
-    if (f.spec.swing) return f.spec.swing;
-    const w = this.n.weapon;
-    return {
-      interval: w.swing,
-      damage: [w.damage * (1 - w.spread), w.damage * (1 + w.spread)],
-      windup: w.windup,
-      arc: this.n.melee.arc,
-    };
+    return f.spec.swing ?? this.plain;
   }
 
   private windup(f: Fighter, to: Fighter, ability: AttackId, duration: number): void {
     this.emit({ type: 'windup', time: this.time, id: f.id, target: to.id, ability, duration });
-    this.blows.push({ from: f, to, ability, at: this.time + duration });
+    const swing = this.swingOf(f);
+    this.blows.push({ from: f, to, ability, at: this.time + duration, swing });
   }
 
   /** A blow at the end of its wind-up. */
   private land(b: Blow): void {
-    const { from, to, ability } = b;
+    const { from, to, ability, swing } = b;
     let miss: MissReason | null = null;
     if (from.dead) miss = 'interrupted';
     else if (to.dead) miss = 'targetDead';
-    else if (this.distance(from, to) > this.reachOf(from, ability) + this.n.melee.slack)
-      miss = 'evaded';
+    else if (this.distance(from, to) > this.reachOf(b) + this.n.melee.slack) miss = 'evaded';
     if (miss) {
       this.emit({
         type: 'miss',
@@ -558,11 +580,15 @@ export class Combat {
       });
       return;
     }
-    const [lo, hi] = this.swingOf(from).damage;
+    const [lo, hi] = swing.damage;
+    // One draw for whatever lands: a blow of the weapon, or Strike with the weapon's own spread.
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
-    if (ability === 'strike') amount *= this.n.abilities.strike.damage;
-    amount = Math.round(amount * from.dealt * from.critical * to.taken);
-    this.damage(to, amount, from.id, ability, from.critical > 1);
+    if (ability === 'strike')
+      amount *= weaponSeconds(swing, this.n.abilities.strike.seconds) / ((lo + hi) / 2);
+    else amount *= from.might;
+    if (from.critical) amount *= criticalFactor(this.rolls.nextFloat());
+    amount = Math.round(amount * from.dealt * to.taken);
+    this.damage(to, amount, from.id, ability, from.critical);
   }
 
   private damage(

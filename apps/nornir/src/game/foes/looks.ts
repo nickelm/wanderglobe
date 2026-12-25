@@ -2,7 +2,8 @@
  * What a foe of a people looks like and carries (WP-2.161): a random member of its people from
  * the foe's own stream, with what its kind lays on it, and an outfit from the items' generator in
  * the kind's own style, with the weapon and off hand of its row (`FoeNumbers.gear`). Headless:
- * the rules read the stature for the capsule, the page draws the rest.
+ * the rules read the stature for the capsule and the weapons for the swing (`foeWeapons`), the
+ * page draws the rest.
  *
  * A foe is told by what it does and carries, never by a skin color: a rövare is any member of any
  * people, in the colors of its people's bands (`foeStyle`). The draug has a look of its own, the
@@ -15,8 +16,26 @@ import { clampAppearance, NONE, randomAppearance } from '../character/appearance
 import type { Appearance, FaceSlider } from '../character/appearance';
 import type { BodyFrame, People, Slider } from '../character/peoples';
 import type { FigureShape } from '../character/shapes';
-import { deriveStyle, equip, gearStream, generateItem, generateOutfit, SLOTS } from '../items';
-import type { Equipment, FactionStyle, Item, NameSource, PartCatalog, Slot } from '../items';
+import {
+  deriveStyle,
+  equip,
+  gearStream,
+  generateItem,
+  generateOutfit,
+  outfitWeapon,
+  SLOTS,
+} from '../items';
+import type {
+  Equipment,
+  FactionStyle,
+  Item,
+  NameSource,
+  PartCatalog,
+  Slot,
+  WeaponClass,
+} from '../items';
+import { isWeapon } from '../rules';
+import type { WeaponTypeId } from '../rules';
 import type { FoeKind, FoeKindId } from './kinds';
 import { FOES, foeVariant } from './numbers';
 import type { FoeGear } from './numbers';
@@ -300,6 +319,35 @@ export function foeGear(kind: FoeKind, people: People): FoeGear | null {
   return FOES.variants[foeVariant(kind.id, people.id, kind.peoples?.[0])].gear;
 }
 
+/** The two weapons of a kind that has a pair, the main hand's first: `stream` is its outfit's. */
+function drawPair({ type, odd, chance }: NonNullable<FoeLook['pair']>, stream: Rng) {
+  const r = stream.fork('pair');
+  const other = r.fork('odd').chance(chance) ? r.fork('type').pick(odd) : type;
+  return r.fork('hand').chance(0.5) ? [type, other] : [other, type];
+}
+
+/**
+ * The weapons a foe has in its hands, the main one's first, drawn as its outfit is and from the
+ * same `stream`, but without the catalog: the rules make its swing of them (WP-2.172), and
+ * `foeOutfit` puts the same into its hands.
+ */
+export function foeWeapons(kind: FoeKind, people: People, stream: Rng): WeaponTypeId[] {
+  const gear = foeGear(kind, people);
+  if (!gear || gear.weapon === 'none') return [];
+  const looks = looksOf(kind, people);
+  const pair = looks.find((l) => l.pair)?.pair;
+  const without = looks.flatMap((l) => l.without ?? []);
+  const draw = (slot: 'mainHand' | 'offHand', c: WeaponClass) =>
+    outfitWeapon(stream, slot, c, (t) => !without.includes(t.id)).id;
+  const types = pair
+    ? drawPair(pair, stream)
+    : [
+        gear.type ?? draw('mainHand', gear.weapon),
+        ...(gear.offHand === 'oneHanded' ? [draw('offHand', 'oneHanded')] : []),
+      ];
+  return types.filter(isWeapon);
+}
+
 const isSlot = (id: string): boolean => (SLOTS as readonly string[]).includes(id);
 
 /** The catalog as one foe's gear is drawn from it: only what its looks allow, `r` their draws. */
@@ -375,12 +423,14 @@ export function foeOutfit(
   for (const { always, pair } of looks) {
     for (const [slot, type] of Object.entries(always ?? {})) wears(`always/${slot}`, type);
     if (!pair) continue;
-    const r = stream.fork('pair');
-    const other = r.fork('odd').chance(pair.chance) ? r.fork('type').pick(pair.odd) : pair.type;
-    const left = r.fork('hand').chance(0.5);
-    wears('pair/main', left ? pair.type : other, 'mainHand');
-    wears('pair/off', left ? other : pair.type, 'offHand');
+    const [main, off] = drawPair(pair, stream);
+    wears('pair/main', main, 'mainHand');
+    wears('pair/off', off, 'offHand');
   }
+  // What the rules swing is what is seen, also where the catalog lacks some type and the outfit has
+  // drawn among fewer.
+  const [main] = foeWeapons(kind, people, stream);
+  if (main && equipment.items.mainHand?.type !== main) wears('weapon', main);
   const items: Partial<Record<Slot, Item>> = {};
   for (const [slot, item] of Object.entries(equipment.items) as [Slot, Item][])
     items[slot] = { ...item, wear: gear.wear };

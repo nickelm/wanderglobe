@@ -877,6 +877,10 @@ describe('the proving ground’s foes: the figures’ cues', () => {
             };
           }
           p.until('a blow', () => p.events.some((e) => e.type === 'hit' && e.id === f.id), 12);
+          // Roused so late that its next swing is due as the roar ends, with the weapons still up.
+          const { interval, windup } = f.fighter.spec.swing!;
+          const wait = interval - windup - FOES.rage.rouse;
+          for (let k = 0; k < Math.round(wait / DT); k++) p.tick();
           p.strike(f, Math.ceil(f.fighter.health - 0.55 * f.fighter.spec.health));
           p.until('the roar', () => f.mood === 'rouse', 6);
           const { person, beast } = { person: view.figure!, beast: twin.figure };
@@ -884,7 +888,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
           const seen: string[] = [];
           let up = 0;
           let broken = -1;
-          for (let k = 0; k < 12 / DT; k++) {
+          for (let k = 0; k < 20 / DT; k++) {
             const { action, actionTime } = beast.animator.state;
             p.tick();
             for (const e of p.events)
@@ -1085,7 +1089,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
         expect(again.shape).toBeNull();
         expect(again.fighter.health).toBe(again.fighter.spec.health);
         // Its gift is off: it strikes as a calm one.
-        expect([again.fighter.haste, again.fighter.swift]).toEqual([1, 1]);
+        expect([again.fighter.haste, again.fighter.swift]).toEqual([0, 0]);
         expect(again.capsule.radius).toBe(again.person.radius);
         await dressed(p);
         const view = p.view(again) as FoeFigure;
@@ -1126,7 +1130,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
         p.until('the rage', () => f.mood === 'rage', 8);
         expect(twin.figure.bounds.height / 1.8).toBeCloseTo(view.figure!.bounds.height / 1.8, 1);
         const landed = { one: 0, both: 0 };
-        for (let i = 0; i < 20 / DT && f.mood === 'rage'; i++) {
+        for (let i = 0; i < 30 / DT && f.mood === 'rage'; i++) {
           p.tick();
           const hit = p.events.find((e) => e.type === 'hit' && e.id === f.id);
           if (hit?.type !== 'hit') continue;
@@ -1161,7 +1165,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.until('the rage', () => f.mood === 'rage', 6);
       let glow = 0;
       let landed = 0;
-      for (let i = 0; i < 6 / DT; i++) {
+      for (let i = 0; i < 12 / DT; i++) {
         p.tick();
         // Its hits are critical ones all the same, and have their claws.
         if (p.events.some((e) => e.type === 'hit' && e.id === f.id && e.critical)) {
@@ -1177,7 +1181,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect(glow).toBeLessThanOrEqual(FOE_FIGURE.glow.to);
     }, 60_000);
 
-    it('has an ulvhedin rage as the wolf, its blows marked and not critical', async () => {
+    it('has an ulvhedin rage as the wolf, its blows critical, with the wolf’s mark', async () => {
       const p = page(assets);
       const { x, y } = spotOf('ulvhedin', 'alv')!;
       p.stand(x, y - 10);
@@ -1202,15 +1206,15 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       p.until('the rage', () => f.mood === 'rage', 3);
       expect(beast.animator.clips.get('frenzy.roar')?.name).toBe('Rage_Roar');
       let landed = 0;
-      for (let i = 0; i < 6 / DT; i++) {
+      for (let i = 0; i < 15 / DT; i++) {
         p.tick();
         if (own().length === 0) continue;
         landed++;
-        expect(own().every((e) => !('critical' in e))).toBe(true);
+        expect(own().every((e) => e.type === 'hit' && e.critical === true)).toBe(true);
         expect(marks().length).toBeGreaterThan(0);
         expect(marks().every((s) => s.strokes === shapeMark('wolf')!.strokes)).toBe(true);
       }
-      // One every 0.71 s.
+      // One every 1.9 s with a sword and a dagger.
       expect(landed).toBeGreaterThanOrEqual(7);
       expect(person.object.visible).toBe(false);
       expect(beast.inShape).toEqual(f.hamn);

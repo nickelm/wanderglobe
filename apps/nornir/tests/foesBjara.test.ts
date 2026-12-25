@@ -6,7 +6,7 @@
  * cut_ and at a dead end, and its bite; its leaving the fight; and the save rule's count.
  */
 import { describe, expect, it } from 'vitest';
-import { COMBAT } from '../src/game/combat';
+import { COMBAT, playerSwing } from '../src/game/combat';
 import { FOES } from '../src/game/foes';
 import type { Foe } from '../src/game/foes';
 import { fightState, saveRefusal } from '../src/game/save';
@@ -289,8 +289,8 @@ describe('bjära: caught', () => {
         `${Math.min(...times).toFixed(1)} to ${Math.max(...times).toFixed(1)} s, mean ${mean.toFixed(1)} s`,
     );
     // The weakest auto-attack is over its health, so no blow leaves it standing.
-    const least = COMBAT.weapon.damage * (1 - COMBAT.weapon.spread);
-    expect(least).toBeCloseTo(19.8, 5);
+    const [least] = playerSwing().damage;
+    expect(least).toBeCloseTo(26.9, 1);
     expect(Math.round(least)).toBeGreaterThan(ROW.health);
   });
 
@@ -349,7 +349,7 @@ describe('bjära: cornered', () => {
     expect(mine.length).toBeGreaterThanOrEqual(2);
     for (const w of mine) expect(w.duration).toBe(0.4);
     for (let i = 1; i < mine.length; i++)
-      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(ROW.swing.interval, 2);
+      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(1.5, 2);
     const got = bites(a, f).map((h) => h.amount);
     expect(got).toHaveLength(mine.length);
     expect(Math.min(...got)).toBeGreaterThanOrEqual(3);

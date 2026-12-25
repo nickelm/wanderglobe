@@ -5,13 +5,14 @@
  * bärsärk that is played (phase 5, D-1031) go by the same one.
  *
  * Whoever keeps a `ShapeClock` asks it whether a shape may be taken, tells it which and when, and
- * tells it when it is left: early, or once it is `over`. The clock lays the shape's gift on the
- * fighter and takes it off again; what else a shape does to a body or a fight is its owner's (a
- * rage's haste, `Fighter.haste`, which no gift touches).
+ * tells it when it is left: early, or once it is `over`. The clock lays on the fighter what every
+ * shape has (`IN_SHAPE`: each of its hits is a critical one, D-1040) and the shape's own gift, and
+ * takes both off again; what else a shape does to a body or a fight is its owner's (`Fighter.taken`
+ * and `haste`, which no gift touches).
  *
  * A further shape is a row of `SHAPE_GIFTS`. Where its gift is a new one, that is a field of the
  * fighter's that the rules of the fight read, its name here and what it is without a shape in
- * `NO_GIFT`, which `Combat.revive` lays on too. What reads the field has to be there for whoever
+ * `NO_SHAPE`, which `Combat.revive` lays on too. What reads the field has to be there for whoever
  * takes the shape: `Fighter.speedFactor` moves the foes and the wolves, and nothing moves the
  * player by it yet. A gift that is an act of its own, with a start and an arrival (a charge), has
  * its rule with the foes or in the combat, and here only its figure.
@@ -29,20 +30,26 @@ export interface ShapeRule {
 export const SHAPE_RULE: ShapeRule = { lasts: 30, every: 300 };
 
 /** What a gift may be: the fighter's own fields that a shape lays its figure on. */
-type Gifts = Pick<Fighter, 'critical' | 'swift'>;
+type Gifts = Pick<Fighter, 'might' | 'swift'>;
 export type ShapeGift = Readonly<Partial<Gifts>>;
+/** All that a shape lays on a fighter. */
+type Shaped = Gifts & Pick<Fighter, 'critical'>;
 
 /** A fighter out of every shape. */
-export const NO_GIFT: Readonly<Gifts> = { critical: 1, swift: 1 };
+export const NO_SHAPE: Readonly<Shaped> = { critical: false, might: 1, swift: 0 };
+
+/** What every shape gives whoever is in it, before its own gift: critical hits, as in the original. */
+export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
 
 /**
- * What each shape is good at, by its id (`../character/shapes.ts`): the bear lands critical hits
- * and the wolf swings faster (D-1034). The figures are ours, and the same on purpose: over a rage
- * the wolf's many light blows do about what the bear's fewer heavy ones do.
+ * What each shape is good at, by its id (`../character/shapes.ts`): the bear's weapon strikes half
+ * again as hard, and the wolf has a third of haste, which is half again as often (D-1034, D-1040).
+ * So the two are worth the same over a rage with every weapon whose calm swing is 2.25 s or more;
+ * with a faster one the wolf would go under the floor of 1.5 s, and is held up.
  */
 export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
-  bear: { critical: 1.5 },
-  wolf: { swift: 1.5 },
+  bear: { might: 1.5 },
+  wolf: { swift: 1 / 3 },
 };
 
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
@@ -57,7 +64,7 @@ export class ShapeClock {
 
   constructor(
     readonly rule: ShapeRule,
-    private readonly fighter: Gifts,
+    private readonly fighter: Shaped,
   ) {}
 
   /** Whether it may be taken at `at`: now, or a moment ahead that a roar leads up to. */
@@ -88,7 +95,7 @@ export class ShapeClock {
     if (!this.ready(now)) return false;
     this.takenAt = now;
     this.on = true;
-    Object.assign(this.fighter, NO_GIFT, SHAPE_GIFTS[shape]);
+    Object.assign(this.fighter, NO_SHAPE, IN_SHAPE, SHAPE_GIFTS[shape]);
     return true;
   }
 
@@ -96,6 +103,6 @@ export class ShapeClock {
   leave(): void {
     if (!this.on) return;
     this.on = false;
-    Object.assign(this.fighter, NO_GIFT);
+    Object.assign(this.fighter, NO_SHAPE);
   }
 }

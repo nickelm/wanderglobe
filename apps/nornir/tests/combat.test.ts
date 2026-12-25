@@ -7,7 +7,7 @@
  * the time to kill a dummy per mix of abilities.
  */
 import { describe, expect, it } from 'vitest';
-import { Combat, COMBAT } from '../src/game/combat';
+import { Combat, playerSwing } from '../src/game/combat';
 import type { AbilityId, CombatEvent } from '../src/game/combat';
 import { addProvingDummies, parseLayout, PROVING_LAYOUT, ProvingGround } from '../src/game/proving';
 
@@ -167,23 +167,90 @@ describe('combat: facing and reach', () => {
 });
 
 describe('combat: timers and vigor', () => {
-  it('swings every 2.4 s, each blow landing 0.35 s after its wind-up, for a roll of W ± 10%', () => {
+  it('swings every 3.53 s, each blow landing 0.35 s after its wind-up, for 32 within a sixth', () => {
     // The timer is ready from the start: the first wind-up comes with the first step.
     const a = arena();
     a.place(...NEAR_STRAW);
+    a.combat.get(STRAW).health = 1e6; // it stands through the test
     a.combat.select('player', STRAW);
-    a.run(7.3);
+    a.run(10.7);
     const ev = a.take();
     const winds = ev.filter((e) => e.type === 'windup' && e.ability === 'auto');
     const hits = ev.filter(
       (e): e is Extract<CombatEvent, { type: 'hit' }> => e.type === 'hit' && e.ability === 'auto',
     );
-    expect(winds.map((e) => +e.time.toFixed(3))).toEqual([0.008, 2.4, 4.8, 7.2]);
-    expect(hits.map((e) => +e.time.toFixed(3))).toEqual([0.358, 2.75, 5.15]);
+    expect(winds.map((e) => +e.time.toFixed(3))).toEqual([0.008, 3.533, 7.058, 10.592]);
+    expect(hits.map((e) => +e.time.toFixed(3))).toEqual([0.358, 3.883, 7.408]);
     for (const h of hits) {
-      expect(h.amount).toBeGreaterThanOrEqual(Math.round(22 * 0.9));
-      expect(h.amount).toBeLessThanOrEqual(Math.round(22 * 1.1));
+      expect(h.amount).toBeGreaterThanOrEqual(27);
+      expect(h.amount).toBeLessThanOrEqual(38);
     }
+  });
+
+  it('swings another weapon from the next blow on, and none is won or lost by the change', () => {
+    const maul = playerSwing(['maul'], 'human');
+    const dagger = playerSwing(['dagger'], 'human');
+    // Back and forth between the two at every moment there is, against the one or the other alone.
+    const fight = (swap: number) => {
+      const a = arena();
+      a.combat.get(STRAW).spec.rise = 0.01;
+      a.place(...NEAR_STRAW);
+      a.combat.select('player', STRAW);
+      let [k, held] = [0, maul];
+      a.combat.wield('player', held);
+      a.run(120, () => {
+        if (swap > 0 && ++k % swap === 0) {
+          a.combat.wield('player', (held = held === maul ? dagger : maul));
+        }
+      });
+      return a.events.filter((e) => e.type === 'hit' && e.id === 'player');
+    };
+    const mean = (s: typeof maul) => (s.damage[0] + s.damage[1]) / 2;
+    const worth = (hits: CombatEvent[]) =>
+      hits.reduce((n, e) => n + (e.type === 'hit' ? e.amount : 0), 0) / 120;
+    for (const swap of [1, 7, 42, 200, 431]) {
+      const w = worth(fight(swap));
+      const [least, most] = [dagger, maul].map((s) => mean(s) / s.interval).sort((x, y) => x - y);
+      expect(w, `every ${swap} steps`).toBeGreaterThan(0.9 * least);
+      expect(w, `every ${swap} steps`).toBeLessThan(1.08 * most);
+    }
+    // In the middle of a blow: it lands as it was struck, and its own time is waited out.
+    const a = arena();
+    a.place(...NEAR_STRAW);
+    a.combat.get(STRAW).health = 1e6;
+    a.combat.wield('player', maul);
+    a.combat.select('player', STRAW);
+    a.run(0.1);
+    a.combat.wield('player', dagger);
+    expect(a.combat.swingShare('player')).toBeCloseTo((0.1 - DT) / maul.interval, 2);
+    a.run(maul.interval + dagger.interval + 0.5);
+    const hits = a.events.filter((e) => e.type === 'hit');
+    expect(hits).toHaveLength(3);
+    const [first, second, third] = hits;
+    expect(first.type === 'hit' && first.amount).toBeGreaterThanOrEqual(Math.round(maul.damage[0]));
+    expect(second.type === 'hit' && second.amount).toBeLessThanOrEqual(
+      Math.round(dagger.damage[1]),
+    );
+    expect(second.time - first.time).toBeCloseTo(maul.interval, 1);
+    expect(third.time - second.time).toBeCloseTo(dagger.interval, 1);
+  });
+
+  it('tells how far it is to the next swing', () => {
+    const a = arena();
+    // Nothing struck yet: the first may come at once.
+    expect(a.combat.swingShare('player')).toBe(1);
+    a.place(...NEAR_STRAW);
+    a.combat.select('player', STRAW);
+    const seen: number[] = [];
+    a.run(3.4, () => seen.push(a.combat.swingShare('player')));
+    // From empty, at an even pace, to full.
+    expect(seen[1]).toBeLessThan(0.01);
+    seen.slice(2).forEach((x, i) => expect(x).toBeGreaterThan(seen[i + 1]));
+    expect(seen.at(-1)).toBeCloseTo(3.4 / 3.528, 1);
+    // Out of reach the time runs on, and it waits there full.
+    a.place(0, 0, 180);
+    a.run(1);
+    expect(a.combat.swingShare('player')).toBe(1);
   });
 
   it('starts the 1.5 s global cooldown with every ability', () => {
@@ -232,7 +299,7 @@ describe('combat: timers and vigor', () => {
 });
 
 describe('combat: abilities', () => {
-  it('Strike deals weapon damage plus 60% after its wind-up', () => {
+  it('Strike deals 35 within a sixth after its wind-up', () => {
     const a = arena();
     a.place(...NEAR_STRAW);
     a.combat.select('player', STRAW);
@@ -246,8 +313,8 @@ describe('combat: abilities', () => {
       (e): e is Extract<CombatEvent, { type: 'hit' }> => e.type === 'hit' && e.ability === 'strike',
     )!;
     expect(hit.time).toBeCloseTo(0.3, 2);
-    expect(hit.amount).toBeGreaterThanOrEqual(Math.round(1.6 * 22 * 0.9));
-    expect(hit.amount).toBeLessThanOrEqual(Math.round(1.6 * 22 * 1.1));
+    expect(hit.amount).toBeGreaterThanOrEqual(Math.round((1.6 * 22 * 5) / 6));
+    expect(hit.amount).toBeLessThanOrEqual(Math.round((1.6 * 22 * 7) / 6));
   });
 
   it('Hamstring cut deals nothing and slows the target by half for 8 s', () => {
@@ -337,7 +404,7 @@ describe('combat: health and death', () => {
     a.run(8);
     expect(a.player.health).toBeGreaterThan(150);
     a.combat.hurt('player', 50);
-    a.combat.select('player', STRAW); // in reach: a blow every 2.4 s
+    a.combat.select('player', STRAW); // in reach: a blow every 3.5 s
     a.run(8);
     expect(a.player.health).toBeLessThan(a.player.spec.health);
     expect(a.player.inCombat).toBe(true);
@@ -470,10 +537,10 @@ describe("combat: a fighter's own multipliers", () => {
     return { combat, foe, player: combat.get('player'), events, run, hits, windups };
   };
 
-  it('are 1 by default and change nothing', () => {
+  it('are nothing by default and change nothing', () => {
     const d = duel();
-    expect([d.foe.dealt, d.foe.taken, d.foe.haste]).toEqual([1, 1, 1]);
-    expect([d.player.dealt, d.player.taken, d.player.haste]).toEqual([1, 1, 1]);
+    expect([d.foe.dealt, d.foe.taken, d.foe.haste]).toEqual([1, 1, 0]);
+    expect([d.player.dealt, d.player.taken, d.player.haste]).toEqual([1, 1, 0]);
     d.run(5);
     // A blow of 11 at 0.5 s, 2.5 s and 4.5 s.
     expect(d.hits('foe').map((e) => e.amount)).toEqual([11, 11, 11]);
@@ -489,32 +556,39 @@ describe("combat: a fighter's own multipliers", () => {
     d.player.taken = 2;
     d.run(2);
     expect(d.hits('foe').map((e) => e.amount)).toEqual([17, 22]);
-    // The player's own blow of W ± 10% lands on a foe that takes half again as much.
+    // The player's own blow, a sixth either side of its mean, lands on a foe that takes half again as much.
     d.player.taken = 1;
     d.foe.taken = 1.5;
     d.combat.select('player', 'foe');
     d.run(1);
     const [blow] = d.hits('player');
-    expect(blow.amount).toBeGreaterThanOrEqual(Math.round(COMBAT.weapon.damage * 0.9 * 1.5));
-    expect(blow.amount).toBeLessThanOrEqual(Math.round(COMBAT.weapon.damage * 1.1 * 1.5));
+    const [lo, hi] = playerSwing().damage;
+    expect(blow.amount).toBeGreaterThanOrEqual(Math.round(lo * 1.5));
+    expect(blow.amount).toBeLessThanOrEqual(Math.round(hi * 1.5));
     // A fall is no blow: it is not scaled.
     const before = d.foe.health;
     d.combat.hurt('foe', 10);
     expect(d.foe.health).toBe(before - 10);
   });
 
-  it("divide the auto-attack's interval by the haste", () => {
+  it('shorten the swing by the haste, lengthen it by one under 0, and stop at 1.5 s', () => {
     const d = duel();
-    d.foe.haste = 2;
-    d.run(3.2);
-    expect(d.windups('foe').map((e) => Math.round(e.time * 10) / 10)).toEqual([0, 1, 2, 3]);
-    d.foe.haste = 0.5;
+    const begun = () => d.windups('foe').map((e) => Math.round(e.time * 10) / 10);
+    d.foe.haste = 0.2;
+    d.run(3.3);
+    expect(begun()).toEqual([0, 1.6, 3.2]);
+    // The swing begun at 3.2 s is followed 1.6 s later; from then 4 s apart.
+    d.foe.haste = -1;
     d.run(6);
-    // The swing begun at 3 s under the haste of 2 is followed 1 s later; from then 4 s apart.
-    expect(d.windups('foe').map((e) => Math.round(e.time * 10) / 10)).toEqual([0, 1, 2, 3, 4, 8]);
+    expect(begun()).toEqual([0, 1.6, 3.2, 4.8, 8.8]);
+    // Half the time would be 1 s, and with the shape's haste still less: no swing is so short.
+    d.foe.haste = 0.5;
+    d.foe.swift = 1 / 3;
+    d.run(6.8);
+    expect(begun().slice(5)).toEqual([12.8, 14.3, 15.8]);
   });
 
-  it('are 1 again after a revive', () => {
+  it('are nothing again after a revive', () => {
     const d = duel();
     d.player.dealt = 1.35;
     d.player.taken = 1.5;
@@ -522,7 +596,7 @@ describe("combat: a fighter's own multipliers", () => {
     d.combat.hurt('player', 1000);
     expect(d.player.dead).toBe(true);
     d.combat.revive('player');
-    expect([d.player.dealt, d.player.taken, d.player.haste]).toEqual([1, 1, 1]);
+    expect([d.player.dealt, d.player.taken, d.player.haste]).toEqual([1, 1, 0]);
   });
 });
 
@@ -565,15 +639,17 @@ describe('combat: time to kill', () => {
       };
     }
     if (process.env.TTK) console.log(JSON.stringify(table, null, 1));
-    // Auto alone: four blows, the last 3 × 2.4 s + 0.35 s after the first wind-up (three when
-    // they roll high).
-    expect(table.auto.max).toBeCloseTo(7.56, 1);
+    // Auto alone: three blows, the last 2 × 3.53 s + 0.35 s after the first wind-up (two when both
+    // roll high).
+    expect(table.auto.max).toBeCloseTo(7.41, 1);
     // With Strike from full vigor: two Strikes and a blow, inside two seconds.
     expect(table['auto + strike'].max).toBeLessThan(4.5);
-    // From empty vigor the pace is D-707's 0.87 W a second: 70 / 19 = 3.7 s, give or take a blow.
+    // From empty vigor the pace is D-707's 19 a second: 70 / 19 = 3.7 s, give or take a blow.
     expect(table['auto + strike, empty vigor'].mean).toBeGreaterThan(3);
     expect(table['auto + strike, empty vigor'].mean).toBeLessThan(6);
-    expect(COMBAT.weapon.damage).toBe(22);
+    // D-707's 22 every 2.4 s, whatever the speed of the weapon.
+    const { damage, interval } = playerSwing();
+    expect((damage[0] + damage[1]) / 2 / interval).toBeCloseTo(22 / 2.4, 2);
   });
 });
 

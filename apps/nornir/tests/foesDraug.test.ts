@@ -206,18 +206,21 @@ describe('draug: strong and slow', () => {
     expect(a.foes.flat(f, f.group.home)).toBeGreaterThan(DRAUG.dayLeash + 10);
   });
 
-  it('strikes every 3.4 s for 34 to 42 after a 1 s wind-up, within 2.4 m', () => {
+  it('strikes every 4.6 s for 35 to 49 with its greatsword, after a 1 s wind-up, within 2.4 m', () => {
     const { a, f } = approach(false, 20);
-    a.run(22, keepUp(a));
+    a.run(28, keepUp(a));
+    const { made, interval } = f.fighter.spec.swing!;
+    expect(made!.weapons).toEqual(['greatsword']);
+    expect(interval).toBeCloseTo(4.7 * 0.98, 9);
     const mine = windups(a, f);
     expect(mine.length).toBeGreaterThanOrEqual(5);
     for (const w of mine) expect(w.duration).toBe(1);
     for (let i = 1; i < mine.length; i++)
-      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(ROW.swing.interval, 2);
+      expect(mine[i].time - mine[i - 1].time).toBeCloseTo(interval, 1);
     const blows = hitsBy(a, f).map((h) => h.amount);
     expect(blows.length).toBeGreaterThanOrEqual(5);
-    expect(Math.min(...blows)).toBeGreaterThanOrEqual(34);
-    expect(Math.max(...blows)).toBeLessThanOrEqual(42);
+    expect(Math.min(...blows)).toBeGreaterThanOrEqual(35);
+    expect(Math.max(...blows)).toBeLessThanOrEqual(49);
     expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
     expect(a.combat.distance(f.fighter, a.player)).toBeGreaterThan(ROW.swing.reach - 0.8);
   });
@@ -257,7 +260,7 @@ describe('draug: strong and slow', () => {
     expect(stepped.every((r) => r.won && r.killed === 1)).toBe(true);
     expect(mean(stepped.map((r) => r.misses))).toBeGreaterThan(2);
     expect(mean(stepped.map((r) => r.blows))).toBeLessThan(1);
-    // Standing in them wins too, at the price of two or three blows of 34 to 42.
+    // Standing in them wins too, at the price of two or three blows of 35 to 49.
     expect(stood.every((r) => r.won && r.fled === 0)).toBe(true);
     expect(mean(stood.map((r) => r.blows))).toBeGreaterThanOrEqual(2);
     expect(mean(stood.map((r) => r.lowest))).toBeLessThan(0.65 * 200);

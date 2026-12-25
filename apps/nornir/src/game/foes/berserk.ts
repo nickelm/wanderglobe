@@ -12,20 +12,21 @@
  * - **The shape** (P-056). It is `turn` s into the roar when it goes into its *hamn*, a bear or a
  *   wolf as tall as itself in a coat of its own (`Foe.hamn`). It lasts 30 s from there, and 300 s
  *   pass before it may be taken again, by the rule of every change of shape
- *   (`../combat/shapeClock.ts`), which lays the shape's gift on it too: as a bear every hit it
- *   lands is a critical one, 1.5 times the blow, and as a wolf it strikes 1.5 times as often, over
- *   the rage's own haste.
+ *   (`../combat/shapeClock.ts`), which has every hit it lands be a critical one, a tenth to the
+ *   whole of the blow on top (D-1040), and lays the shape's gift on it: as a bear its weapons
+ *   strike 1.5 times as hard, and as a wolf it has a third of haste and strikes 1.5 times as often.
  * - **Rage**, from the end of the roar until the shape is worn out: it moves at 1.25 times its
  *   row's speeds (a människa at 9.4 m/s in the chase: a player's run no longer leaves it behind),
- *   strikes 1.5 times as often, takes 1.5 times the damage of every blow, and does not flee.
- * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, strikes at 0.75 of its
- *   usual rate with its usual force, and still takes 1.5 times the damage; it may flee again, as
- *   slowly.
+ *   takes 1.5 times the damage of every blow, and does not flee. It has no haste of its own, as the
+ *   original's has none.
+ * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, is slowed by a third, so that
+ *   its swings come at 0.75 of their usual rate, with their usual force, and still takes 1.5 times
+ *   the damage; it may flee again, as slowly.
  * - **Calm** again after that, and it fights on as a person: it does not roar again before it may
  *   take the shape again. One that goes home or falls is calm, and out of its shape, at once;
  *   it does not have it back any sooner for that.
  *
- * The rage is the fighter's own multipliers (`Fighter.taken` and `haste`; `critical` and `swift`
+ * The rage is what lies on the fighter (`Fighter.taken` and `haste`; `critical`, `might` and `swift`
  * are the shape's clock's to lay on it and take off) and the foe's pace (`Foe.pace`); the base
  * machine does the rest.
  */
@@ -55,7 +56,8 @@ function stand(f: Foe, dt: number, foes: Foes): true {
 /** No mood: its own pace and its blows as its row has them. */
 function calm(f: Foe, foes: Foes): void {
   f.pace = 1;
-  f.fighter.taken = f.fighter.haste = 1;
+  f.fighter.taken = 1;
+  f.fighter.haste = 0;
   foes.setMood(f, 'calm');
   leave(f, foes);
 }
@@ -94,7 +96,6 @@ export const BERSERK: FoeOverlay = {
         if (now - f.moodSince < r.rouse - EPS) return stand(f, dt, foes);
         f.pace = r.speed;
         me.taken = r.taken;
-        me.haste = r.haste;
         foes.setMood(f, 'rage');
         return false;
       case 'rage':
