@@ -8,6 +8,7 @@ import type { Aspect, Cause, Faith, Stance } from '../record/types';
 import { counted } from '../chronicle/prose';
 import { apart, bentBy, characterOf } from './culture';
 import { earn, lives, makePerson } from './persons';
+import { landClaims } from './realms';
 import { ASPECT_WORDS } from './shards';
 import type { LiveFaith, Sim } from './state';
 import { draw } from './state';
@@ -465,7 +466,7 @@ function partFaiths(sim: Sim): void {
     if (free.length === 0) continue;
     const [tenet, stance] = r.pick(free);
     const war = site >= 0 ? sim.known(site, rebel) : undefined;
-    const grudge = war?.claims.filter((c) => c.kind === 'land').pop();
+    const grudge = war && landClaims(sim, war).pop();
     const pulse = f.rec.shard >= 0 ? sim.shards[f.rec.shard].pulse : -1;
     const because: Cause[] = [];
     if (pulse >= 0)

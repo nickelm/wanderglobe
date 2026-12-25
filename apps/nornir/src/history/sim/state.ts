@@ -80,6 +80,8 @@ export interface LiveRealm {
   goods: string[];
   /** Who rules for a ruler not yet grown, −1 for none. */
   regent: number;
+  /** The grown heir a usurper put aside last, and the event. */
+  pretender?: { person: number; event: number };
   /** The bare name its titles are made with: "the Kingdom of {country}". */
   country: NameId;
 }

@@ -11,6 +11,8 @@ export interface NewPerson {
   parents?: number[];
   /** Least gift for war, for a commander. */
   martial?: number;
+  /** People told of beside them, whose names they do not share. */
+  beside?: number[];
 }
 
 export function makePerson(sim: Sim, o: NewPerson): LivePerson {
@@ -45,9 +47,11 @@ export function makePerson(sim: Sim, o: NewPerson): LivePerson {
       sex,
     });
   let name = coin();
-  // No child is called what a parent is: nobody could tell the two apart in a list of rulers.
-  if (rec.parents.some((p) => sim.names.names[sim.persons[p].rec.name].text === name.text))
-    name = coin();
+  // No child is called what a parent is, and nobody what the ruler they follow was: a reader could
+  // not tell the two apart.
+  const near = [...rec.parents, ...(o.beside ?? [])];
+  const same = (p: number): boolean => sim.names.names[sim.persons[p].rec.name].text === name.text;
+  for (let k = 0; k < 4 && near.some(same); k++) name = coin();
   rec.name = name.id;
   // A person is called by the name they were given, however speech changes round them.
   sim.names.freeze(rec.name, born);

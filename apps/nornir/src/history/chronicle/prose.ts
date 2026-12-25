@@ -61,9 +61,10 @@ export function nameOf(record: HistoryRecord, ref: string, year = record.endYear
   if (kind === 'person') {
     const p = record.persons[id];
     const said = nameAt(record, name, year);
-    return p.epithet && record.events[p.epithet.event].year <= year
-      ? `${said} ${p.epithet.text}`
-      : said;
+    if (!p.epithet) return said;
+    // Nobody was called the Usurper before they had done it.
+    const since = record.events[p.epithet.event].year + (p.epithet.text === 'the Usurper' ? 1 : 0);
+    return since <= year ? `${said} ${p.epithet.text}` : said;
   }
   if (name >= 0) return nameAt(record, name, year);
   if (kind === 'region') return placeOf(record, id, year);
