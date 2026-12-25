@@ -4,7 +4,7 @@
  * they like and in hairs, at the price of no triangle.
  */
 import { rng } from '@nickelm/wanderglobe/core';
-import type { TriangleTree } from '../fitGeometry';
+import { TriangleTree } from '../fitGeometry';
 import type { MeshData } from '../skinMesh';
 import { cross } from '../vec';
 import type { V3 } from '../vec';
@@ -173,6 +173,10 @@ export interface Drawn {
   mesh: MeshData;
   tree: TriangleTree;
 }
+export const groundFor = (mesh: MeshData): Drawn => ({
+  mesh,
+  tree: new TriangleTree(mesh.position, mesh.index),
+});
 
 /** Corners whose bones differ by more than this share go different ways as the body moves. */
 const APART = 0.25;

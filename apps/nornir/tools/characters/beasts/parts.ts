@@ -12,6 +12,8 @@ import type { Images } from '../troll/bake';
 import { restand, standOf } from '../troll/stand';
 import type { Stand } from '../troll/stand';
 import { bearHead } from './bearCoat';
+import { boarBody } from './boar';
+import { boarHead } from './boarCoat';
 import { beastBody } from './body';
 import type { BeastBody } from './body';
 import { beastSet } from './make';
@@ -59,6 +61,14 @@ const BEASTS: Readonly<Record<string, Recipe>> = {
     },
     texture: setOf('wolf', 'wolfCoat.ts', shapeById('wolf')!.furs[0]),
     files: { body: 'wolf.ts', head: 'wolf.ts', coat: 'wolfCoat.ts' },
+  },
+  boar: {
+    make: (s) => {
+      const body = boarBody(s);
+      return { body, head: boarHead(s, body) };
+    },
+    texture: setOf('boar', 'boarCoat.ts', shapeById('boar')!.furs[0]),
+    files: { body: 'boar.ts', head: 'boar.ts', coat: 'boarCoat.ts' },
   },
 };
 

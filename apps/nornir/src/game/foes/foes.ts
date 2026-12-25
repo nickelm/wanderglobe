@@ -46,10 +46,11 @@
  * side; one who runs so as to stay at its back is seldom struck. A group is of one people.
  *
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
- * each step, at a sighting, at a blow, at the flight and at every change of state, over the
- * methods of `Foes` marked as the overlays'. The bärsärk and the ulvhedin roar, rage and are spent
- * (`berserk.ts`); the draug lies dormant in its ruin, rises, and walks by night (`draug.ts`); the
- * bjära roams, flees, watches and bites when cornered (`bjara.ts`).
+ * each step, at a sighting, at a blow, at the flight and at every change of state, over the methods
+ * of `Foes` marked as the overlays'. The bärsärk, the ulvhedin and the galtbärsärk roar, rage and
+ * are spent, and the last charges (`berserk.ts`); the draug lies dormant in its ruin, rises, and
+ * walks by night (`draug.ts`); the bjära roams, flees, watches and bites when cornered
+ * (`bjara.ts`).
  *
  * The host steps the rules (`step`) with the frame's time, which they cut into fixed steps of
  * 1/60 s, and hands them the combat events it drains (`observe`); it reads each foe's pose
@@ -762,19 +763,12 @@ export class Foes {
       return;
     }
     // Close by, each foe to its own slot: side by side round the target from where they came.
-    let k = 0;
-    let engaged = 0;
-    for (const o of f.group.foes) {
-      if (!o.fighting) continue;
-      if (o === f) k = engaged;
-      engaged++;
-    }
-    const spacing = Math.min(n.slot.spacing, (2 * Math.PI) / Math.max(1, engaged));
+    const { angle, engaged } = this.slot(f);
     // Alone, one whose row says so has its place where it stands: it turns after a target that
     // goes round it, and does not run round with it. So has everyone with a blow on its way: it
     // goes straight for its target, however hurt it is, and stands once it is there.
     const stays = (striking || (n.slot.keeps === true && engaged === 1)) && dist > 0.1;
-    const a = stays ? Math.atan2(-e, -nn) : f.group.slotBase + (k - (engaged - 1) / 2) * spacing;
+    const a = stays ? Math.atan2(-e, -nn) : angle;
     const ring = t.spec.radius + f.fighter.spec.radius + n.stand;
     const se = e + Math.sin(a) * ring;
     const sn = nn + Math.cos(a) * ring;
@@ -1140,6 +1134,22 @@ export class Foes {
       if (f.fighting || f.state === 'flee') this.startReturn(f);
     }
     this.close(group);
+  }
+
+  /**
+   * Its slot round the group's target: from which side it is to come at it (rad, clockwise from
+   * north), and how many of the group are in the fight.
+   */
+  slot(f: Foe): { angle: number; engaged: number } {
+    let k = 0;
+    let engaged = 0;
+    for (const o of f.group.foes) {
+      if (!o.fighting) continue;
+      if (o === f) k = engaged;
+      engaged++;
+    }
+    const spacing = Math.min(f.n.slot.spacing, (2 * Math.PI) / Math.max(1, engaged));
+    return { angle: f.group.slotBase + (k - (engaged - 1) / 2) * spacing, engaged };
   }
 
   /** Turns the foe to face `t`, as fast as it turns. */

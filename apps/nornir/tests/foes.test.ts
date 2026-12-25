@@ -1099,7 +1099,13 @@ describe('foes: the overlays’ seam', () => {
     shipped.place(0, -100, 0);
     expect(shipped.spawn('draug', 20, 40).foes[0].state).toBe('dormant');
     expect(shipped.spawn('bjara', 0, 40).foes[0].fighter.spec.name).toBe('Bjära');
-    expect(Object.keys(FOE_OVERLAYS).sort()).toEqual(['barsark', 'bjara', 'draug', 'ulvhedin']);
+    expect(Object.keys(FOE_OVERLAYS).sort()).toEqual([
+      'barsark',
+      'bjara',
+      'draug',
+      'galtbarsark',
+      'ulvhedin',
+    ]);
   });
 });
 

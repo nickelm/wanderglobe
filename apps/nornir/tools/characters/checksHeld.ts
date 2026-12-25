@@ -22,6 +22,7 @@ import { gearInShape, shapeById, SHAPES } from '../../src/game/character/shapes'
 import type { FigureShape } from '../../src/game/character/shapes';
 import { defaultStart, emptyEquipment, NOTHING, startingEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
+import { TOOTH_PATCH } from './beasts/make';
 import { cast } from './figureStage';
 import { BODIES } from './checksBodies';
 import type { CheckedBody } from './checksBodies';
@@ -591,6 +592,95 @@ class Blades {
     return same;
   }
 }
+
+/** For how long a weapon was on a tusk in one of the set's acts (s), the last time, and which. */
+export interface TuskTouch {
+  weapon: string;
+  doing: string;
+  hand: 'right' | 'left';
+  touch: number;
+  at: number;
+}
+
+/**
+ * Whether a fighter with two weapons hits its own tusks with them, which stand out of the head and
+ * lie in the mesh of what grows on it: the edges of the tusks against the faces of the weapons, in
+ * every frame of the set.
+ */
+export async function tusksHit(
+  assets: CharacterAssets,
+  library: MeshLibrary,
+  who: CheckedBody,
+  weapon: HeldWeapon,
+): Promise<TuskTouch[]> {
+  const of = heldCast(assets, who, weapon);
+  const gear = gearInShape(shapeById(who.shape!.id)!, of.equipment);
+  const plan = assets.wardrobe.plan(who.looks, who.people, gear);
+  const { joints, weights, position, index } = buildLevel(plan.mesh, library, 0);
+  const figure = new CharacterFigure(assets, bareSurface(assets), of);
+  await figure.ready;
+  const { rig } = figure.animator;
+  const { palette } = (figure.object.children[0] as SkinnedMesh).skeleton as EntitySkeleton;
+  const edges: [number, number][] = [];
+  let t = 0;
+  for (const piece of plan.mesh.pieces) {
+    const own = library.get(piece.mesh, 0)!;
+    const shown = shownTriangles(piece, own);
+    for (let i = 0; i < shown.length; i++, t += 3) {
+      if (!piece.mesh.startsWith(`${who.shape!.id}.ruff`)) continue;
+      const corners = [0, 1, 2].map((k) => own.index[shown[i] * 3 + k]);
+      if (!corners.every((v) => isTooth(own.uv[v * 2], own.uv[v * 2 + 1]))) continue;
+      for (let e = 0; e < 3; e++) edges.push([index[t + e], index[t + ((e + 1) % 3)]]);
+    }
+  }
+  if (edges.length === 0) throw new Error(`${who.id}: no tusks`);
+  const held = (['mainHand', 'offHand'] as const).map((slot) => {
+    const entry = rig.count + HELD_SLOTS.indexOf(slot);
+    const faces = [...index].filter((v) => joints[v * 4] === entry && weights[v * 4] === 255);
+    return { faces, tree: null as PosedTree | null };
+  });
+  const verts = [...new Set([...edges.flat(), ...held.flatMap((h) => h.faces)])];
+  const place = new Float32Array(position.length);
+  const out = new Map<string, TuskTouch>();
+  throughSet(figure, (doing, at) => {
+    const { weaponInHand, otherInHand } = figure.animator;
+    for (const v of verts)
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (let k = v * 4; k < v * 4 + 4; k++) {
+          const o = joints[k] * 16 + c;
+          const [x, y, z] = [position[v * 3], position[v * 3 + 1], position[v * 3 + 2]];
+          s +=
+            weights[k] *
+            (palette[o] * x + palette[o + 4] * y + palette[o + 8] * z + palette[o + 12]);
+        }
+        place[v * 3 + c] = s / 255;
+      }
+    held.forEach((h, i) => {
+      h.tree ??= new PosedTree(place, h.faces, new Uint8Array(h.faces.length / 3));
+      if (!(i === 0 ? weaponInHand : otherInHand)) return;
+      h.tree.refit(place);
+      const hits = edges.some(([v, w]) => {
+        const d = [0, 1, 2].map((k) => place[w * 3 + k] - place[v * 3 + k]);
+        const n = Math.hypot(...d);
+        const [x, y, z] = [place[v * 3], place[v * 3 + 1], place[v * 3 + 2]];
+        return n > 1e-6 && h.tree!.ray(x, y, z, d[0] / n, d[1] / n, d[2] / n, n, 0, 1);
+      });
+      if (!hits) return;
+      const hand = i === 0 ? 'right' : 'left';
+      const key = `${doing}/${hand}`;
+      const so = out.get(key)?.touch ?? 0;
+      out.set(key, { weapon, doing, hand, touch: so + DT, at });
+    });
+  });
+  figure.dispose();
+  return [...out.values()];
+}
+const isTooth = (u: number, v: number): boolean =>
+  u > TOOTH_PATCH[0] - 0.001 &&
+  u < TOOTH_PATCH[2] + 0.001 &&
+  v > TOOTH_PATCH[1] - 0.001 &&
+  v < TOOTH_PATCH[3] + 0.001;
 
 /** One people with one class of weapon, bare: how deep it goes. */
 export async function heldDepths(...of: Parameters<typeof heldFound>): Promise<HeldDepth[]> {

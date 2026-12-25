@@ -75,11 +75,17 @@ export function carriageOf(rig: Rig, people: People): Carriage | null {
     layPosture(rig, Object.fromEntries(roles.filter(([r]) => ARMS.has(r) === arms)));
   const [trunk, limbs] = [part(false), part(true)];
   const cries = people.cry && layPosture(rig, people.cry);
+  const rushes = Object.entries(people.rush ?? {});
+  const [low, back] = [false, true].map((arms) =>
+    layPosture(rig, Object.fromEntries(rushes.filter(([r]) => ARMS.has(r) === arms))),
+  );
   return {
-    lay(pose, body, arms, cry = 0) {
+    lay(pose, body, arms, cry = 0, rush = 0) {
       addPosture(rig, trunk, pose, body);
       addPosture(rig, limbs, pose, arms);
       if (cries) addPosture(rig, cries, pose, cry);
+      addPosture(rig, low, pose, rush);
+      addPosture(rig, back, pose, rush * arms);
     },
   };
 }

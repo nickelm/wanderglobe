@@ -7,9 +7,12 @@
  * - **Every ability has one** and the plain blow has none, so that a trace always means a style.
  * - **A shape** marks every hit that lands in it, beside the style's or alone (`shapeMark`): the
  *   bear with three claws in its color (D-1029), the wolf with two thin streaks of pale silver,
- *   there and gone, so that it is seen how fast they come (WP-2.169). The mark is the shape's and
+ *   there and gone, so that it is seen how fast they come (WP-2.169), the boar with two tusks that
+ *   curve up from below (WP-2.170). The mark is the shape's and
  *   not the critical hit's, for every hit of every shape is one (D-1040); that a hit is critical is
  *   told by its number. A critical hit outside every shape has claws in gold; nothing has it yet.
+ * - **A charge** (D-1070) leaves a short streak behind the body for as long as it lasts
+ *   (`CHARGE_TRACE`).
  * - **Light, never blood.** No trace is red.
  *
  * Lengths are for a body of 1.8 m and grow with it.
@@ -135,10 +138,40 @@ export const CRITICAL_TRACE: ClawTrace = {
 /** The colors of a critical hit's claws outside every shape. */
 export const CRITICAL_COLORS: TraceColors = { core: '#ffeab8', body: '#d8b060', rim: '#8a6a34' };
 
-/** The mark of every hit that lands while its fighter is in a shape by the rules, and its colors. */
+/** Two tusks on the struck one, which go by no weapon's path. */
+export interface TuskTrace {
+  /** Their middle, as a share of the struck one's height. */
+  height: number;
+  /** How far they part, come up, and reach toward the striker (m). */
+  apart: number;
+  rise: number;
+  deep: number;
+  line: number;
+  /** They are there in this time, and seen until `life` (s). */
+  tear: number;
+  life: number;
+  sparks: number;
+}
+
+/**
+ * The mark of every hit that lands while its fighter is in a shape by the rules, and its colors:
+ * strokes beside the weapon's path, or tusks.
+ */
 export interface ShapeMark {
-  strokes: ClawTrace;
+  strokes?: ClawTrace;
+  tusks?: TuskTrace;
   colors: TraceColors;
+}
+
+/** What a charge leaves behind the body: lines, each how far to its side (radii), how high (share of
+ * the height) and how long a point of it is seen (s). */
+export interface ChargeTrace {
+  colors: TraceColors;
+  line: number;
+  /** The longest a point of it is seen (s). */
+  life: number;
+  dense: number;
+  lines: readonly (readonly [out: number, high: number, life: number])[];
 }
 
 /** Each shape's own, by its id. One without a row has a critical hit's claws. */
@@ -165,6 +198,35 @@ const MARKS: Readonly<Record<string, ShapeMark>> = {
     // Without a hue: the Hamstring cut's is the only cold trace.
     colors: { core: '#fbfaf5', body: '#c6c6c0', rim: '#83837d' },
   },
+  // Ivory, and the ochre of the ground it roots in: lighter and yellower than the bear's bone.
+  boar: {
+    tusks: {
+      height: 0.6,
+      apart: 0.34,
+      rise: 0.5,
+      deep: 0.42,
+      line: 0.34,
+      tear: 0.07,
+      life: 0.45,
+      sparks: 6,
+    },
+    colors: { core: '#fff3d2', body: '#a8823f', rim: '#4d3a1c' },
+  },
+};
+
+/** The dust it raises, caught in the light: pale, and gone within a quarter of a second. */
+export const CHARGE_TRACE: ChargeTrace = {
+  colors: { core: '#f3e7cd', body: '#cdb68d', rim: '#8f7b58' },
+  line: 0.13,
+  life: 0.24,
+  dense: 0.6,
+  lines: [
+    [-1.05, 0.3, 0.17],
+    [1.05, 0.34, 0.2],
+    [-1.15, 0.6, 0.24],
+    [1.15, 0.56, 0.18],
+    [0.1, 0.8, 0.22],
+  ],
 };
 
 export const shapeMark = (shape: string | null): ShapeMark | null =>

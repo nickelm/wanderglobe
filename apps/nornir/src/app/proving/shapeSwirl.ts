@@ -96,6 +96,40 @@ const m = new Matrix4();
 /** 0 to 1 and back over `q` from 0 to 1, soon there and slowly gone. */
 const puff = (q: number): number => (q <= 0 || q >= 1 ? 0 : Math.sin(Math.PI * q ** 0.6));
 
+/** The quads of a number of puffs, and what of them changes. */
+export interface Puffs {
+  geometry: InstancedBufferGeometry;
+  /** Each one's middle and radius (m); of no size, it is not there. */
+  at: InstancedBufferAttribute;
+  /** Its own ragged rim, whether it stays before the body, and how high the ground under it is (m). */
+  lot: InstancedBufferAttribute;
+}
+
+/** `count` puffs in the dust's colors, every `veil`-th of which stays before the body. */
+export function puffsOf(count: number, veil: number): Puffs {
+  const color = new Color();
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+  );
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  geometry.instanceCount = count;
+  const at = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const lots = new Float32Array(count * 3);
+  const tints = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    lots.set([1.7 * i, i % veil === 0 ? 1 : 0, 0], 3 * i);
+    color.set(DUST[i % DUST.length]).toArray(tints, 3 * i);
+  }
+  const lot = new InstancedBufferAttribute(lots, 3);
+  for (const a of [at, lot]) a.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('puff', at);
+  geometry.setAttribute('lot', lot);
+  geometry.setAttribute('tint', new InstancedBufferAttribute(tints, 3));
+  return { geometry, at, lot };
+}
+
 export class ShapeSwirl {
   /** At the feet, +y up. */
   readonly object = new Group();
@@ -118,27 +152,9 @@ export class ShapeSwirl {
     fur: Fur,
   ) {
     const color = new Color();
-    const quad = new InstancedBufferGeometry();
-    quad.setAttribute(
-      'position',
-      new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
-    );
-    quad.setIndex([0, 1, 2, 0, 2, 3]);
-    quad.instanceCount = SWIRL.dust;
-    this.puffs = new InstancedBufferAttribute(new Float32Array(SWIRL.dust * 4), 4);
-    this.puffs.setUsage(DynamicDrawUsage);
-    const tints = Float32Array.from(
-      { length: SWIRL.dust * 3 },
-      (_, i) => color.set(DUST[Math.floor(i / 3) % DUST.length]).toArray()[i % 3],
-    );
-    quad.setAttribute('puff', this.puffs);
-    // Its own ragged rim, and whether it stays before the body.
-    const lots = Float32Array.from({ length: SWIRL.dust * 2 }, (_, i) =>
-      i % 2 === 0 ? 0.85 * i : (i >> 1) % SWIRL.veil === 0 ? 1 : 0,
-    );
-    quad.setAttribute('lot', new InstancedBufferAttribute(lots, 2));
-    quad.setAttribute('tint', new InstancedBufferAttribute(tints, 3));
-    this.dust = new Mesh(quad, dustMaterial(height, this.density));
+    const { geometry, at } = puffsOf(SWIRL.dust, SWIRL.veil);
+    this.puffs = at;
+    this.dust = new Mesh(geometry, dustMaterial(height, this.density));
     this.tufts = new InstancedMesh(tuftOfFur(), furMaterial(), SWIRL.tufts);
     const pale = new Color(fur.pale);
     for (let i = 0; i < SWIRL.tufts; i++)
@@ -255,10 +271,10 @@ function furMaterial(): MeshLambertNodeMaterial {
 }
 
 /** Puffs that face the eye, for a beast of a height (m). */
-function dustMaterial(height: number, density: Node<'float'>): MeshLambertNodeMaterial {
+export function dustMaterial(height: number, density: Node<'float'>): MeshLambertNodeMaterial {
   const puffed = attribute('puff', 'vec4') as unknown as V4;
   const q = varying(positionGeometry.xy, 'vPuff') as unknown as V2;
-  const lot = varying(attribute('lot', 'vec2').x, 'vPuffLot') as unknown as F;
+  const lot = varying(attribute('lot', 'vec3').x, 'vPuffLot') as unknown as F;
   const material = new MeshLambertNodeMaterial({ transparent: true, depthWrite: false });
 
   const inView = (p: V3): V3 => modelViewMatrix.mul(vec4(p, 1)).xyz as unknown as V3;
@@ -270,7 +286,7 @@ function dustMaterial(height: number, density: Node<'float'>): MeshLambertNodeMa
   const shift = mix(
     float(-SWIRL.behind * height),
     float(SWIRL.before * height),
-    max(smoothstep(-0.05 * height, 0.05 * height, nearer), attribute('lot', 'vec2').y),
+    max(smoothstep(-0.05 * height, 0.05 * height, nearer), attribute('lot', 'vec3').y),
   ).min(far.mul(0.6));
   const moved = corner.mul(float(1).sub(shift.div(far)));
   const world = cameraWorldMatrix.mul(vec4(moved, 1));
@@ -278,7 +294,9 @@ function dustMaterial(height: number, density: Node<'float'>): MeshLambertNodeMa
 
   // Its own height over the ground, not that of where it is drawn.
   const high = varying(
-    modelWorldMatrixInverse.mul(cameraWorldMatrix.mul(vec4(corner, 1))).y,
+    modelWorldMatrixInverse
+      .mul(cameraWorldMatrix.mul(vec4(corner, 1)))
+      .y.sub(attribute('lot', 'vec3').z),
     'vPuffHigh',
   ) as unknown as F;
   const close = varying(smoothstep(0.5, 1.6, far), 'vPuffClose') as unknown as F;

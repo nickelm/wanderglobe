@@ -14,8 +14,8 @@
  * fighter's that the rules of the fight read, its name here and what it is without a shape in
  * `NO_SHAPE`, which `Combat.revive` lays on too. What reads the field has to be there for whoever
  * takes the shape: `Fighter.speedFactor` moves the foes and the wolves, and nothing moves the
- * player by it yet. A gift that is an act of its own, with a start and an arrival (a charge), has
- * its rule with the foes or in the combat, and here only its figure.
+ * player by it yet. The boar's gift is an act of its own, with a start and an arrival: here is only
+ * how many charges the shape brings, and the charge's rule is the combat's (`Combat.charge`).
  */
 import type { Fighter } from './combat';
 
@@ -30,13 +30,13 @@ export interface ShapeRule {
 export const SHAPE_RULE: ShapeRule = { lasts: 30, every: 300 };
 
 /** What a gift may be: the fighter's own fields that a shape lays its figure on. */
-type Gifts = Pick<Fighter, 'might' | 'swift'>;
+type Gifts = Pick<Fighter, 'might' | 'swift' | 'charges'>;
 export type ShapeGift = Readonly<Partial<Gifts>>;
 /** All that a shape lays on a fighter. */
 type Shaped = Gifts & Pick<Fighter, 'critical'>;
 
 /** A fighter out of every shape. */
-export const NO_SHAPE: Readonly<Shaped> = { critical: false, might: 1, swift: 0 };
+export const NO_SHAPE: Readonly<Shaped> = { critical: false, might: 1, swift: 0, charges: 0 };
 
 /** What every shape gives whoever is in it, before its own gift: critical hits, as in the original. */
 export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
@@ -46,12 +46,15 @@ export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
  * again as hard, and the wolf has a third of haste, which is half again as often (D-1034, D-1040).
  * So their plain blows are worth the same over a rage with every weapon whose calm swing is 2.25 s
  * or more; with a faster one the wolf would go under the floor of 1.5 s, and is held up. Styles
- * that go with the swing keep them equal: what one adds and what it costs both go by the swing after
- * haste, so the wolf's come oftener, lighter and cheaper (D-1068).
+ * that go with the swing keep them equal: what one adds and what it costs both go by the swing
+ * after haste, so the wolf's come oftener, lighter and cheaper (D-1068). The boar strikes as a
+ * person does and has one charge for as long as it is in its shape, hence one in five minutes
+ * (D-1070).
  */
 export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
   bear: { might: 1.5 },
   wolf: { swift: 1 / 3 },
+  boar: { charges: 1 },
 };
 
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */

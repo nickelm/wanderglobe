@@ -117,6 +117,26 @@ export const COMBAT = {
     },
   },
   /**
+   * The charge, the boar's gift (WP-2.170, D-1070): a rush at one target, over in about a second.
+   * Niklas named World of Warcraft's as the model: the range is that one's 8 to 25 yards. Its speed
+   * is in none of the sources as a number, and ours, like all the rest here, is a tuning value.
+   */
+  charge: {
+    /** Its speed (m/s): whoever runs goes 9. */
+    speed: 25,
+    /** The nearest and the farthest it may begin from its target, between the bodies (m). */
+    range: [7, 23] as const,
+    /** The arc its target has to be in as it begins (rad), centered on the facing. */
+    arc: 90 * DEG,
+    /**
+     * It ends after this long (s) if it has not arrived, a guard and no more: 23 m behind one who
+     * runs from it take 1.4.
+     */
+    most: 3,
+    /** The body goes no farther than this between two looks at the ground and what stands on it (m). */
+    stride: 0.2,
+  },
+  /**
    * The training dummy (WP-2.126, D-813): the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.

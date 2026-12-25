@@ -160,6 +160,11 @@ describe('the proving ground’s foes: what the address names', () => {
     expect(spotOf('ulvhedin', 'alv')).toMatchObject(xy(PROVING_FOE_SPOTS.clearing));
     expect(spotOf('ulvhedin', 'vatte')).toMatchObject(xy(PROVING_FOE_SPOTS.hollow));
     expect(spotOf('ulvhedin', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.ridge));
+    expect(spotOf('galtbarsark')).toMatchObject(xy(PROVING_FOE_SPOTS.mire));
+    expect(spotOf('galtbarsark', 'troll')).toMatchObject(xy(PROVING_FOE_SPOTS.wallow));
+    expect(foesOf('galtbarsark.dvarg:2')).toEqual([
+      { kind: 'galtbarsark', people: 'dvarg', count: 2 },
+    ]);
   });
 
   it('begins a new attempt where the address names foes or the night', () => {
@@ -1227,12 +1232,76 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       expect(marks()).toEqual([]);
     }, 60_000);
 
+    it('has a galtbärsärk charge as the boar: brow down, dust along its way, and tusks where it hits', async () => {
+      const p = page(assets);
+      const { x, y } = spotOf('galtbarsark', 'human')!;
+      // From the west: in the south is the pool, and nobody charges into water.
+      p.stand(x - 14, y);
+      p.foes.put({ kind: 'galtbarsark', people: 'human', count: 1 });
+      await dressed(p);
+      const f = p.foes.rules.all[0];
+      const view = p.view(f) as FoeFigure;
+      await shaped(view);
+      const beast = view.twin!.figure;
+      const dust = view.dust!;
+      expect(dust.running).toBe(false);
+      const told = (type: string) =>
+        p.events.some((e) => e.type === type && 'id' in e && e.id === f.id);
+      const { traces } = p.traces;
+      p.until('the roar', () => f.mood === 'rouse', 9);
+      expect(p.foes.moodOf(f.id)).toBe('roars');
+      // How upright it is: the head's height over the hips, of the way between them.
+      const { model, rig } = beast.animator;
+      const lean = () => {
+        const [head, hips] = [3 * rig.role.head, 3 * rig.role.pelvis];
+        const d = [0, 1, 2].map((k) => model.t[head + k] - model.t[hips + k]);
+        return d[1] / Math.hypot(...d);
+      };
+      p.until('the charge', () => told('charge'), 6);
+      const upright = lean();
+      const from = p.foes.feetOf(f.id)!.clone();
+      let low = upright;
+      let most = 0;
+      let [streak, ticks] = [false, 0];
+      while (!told('chargeEnd') && ticks++ < 200) {
+        p.tick();
+        // Nothing is left of the roar, whose arms are over its head.
+        if (ticks > 1) expect(beast.animator.state.action).not.toBe('frenzy');
+        low = Math.min(low, lean());
+        most = Math.max(most, dust.count);
+        streak ||= traces.charges.busy;
+        expect(p.foes.moodOf(f.id)).toBe('charges');
+      }
+      expect(p.foes.feetOf(f.id)!.distanceTo(from)).toBeGreaterThan(8);
+      expect(streak).toBe(true);
+      expect(most).toBeGreaterThan(20);
+      // From upright to its brow no higher over its hips than half the way to it.
+      expect(low).toBeLessThan(0.5);
+      expect(upright).toBeGreaterThan(0.8);
+      // It stands up again for its first blow, which has the boar's mark, and the dust is gone.
+      p.until('a hit', () => told('hit'), 6);
+      p.tick();
+      expect(traces.tusks.count).toBe(1);
+      expect(lean()).toBeGreaterThan(0.6);
+      p.run(1.2);
+      expect(dust.running).toBe(false);
+      expect(traces.charges.busy).toBe(false);
+      expect(p.foes.moodOf(f.id)).toBe('raging');
+      p.until('spent', () => f.mood === 'spent', 34);
+      expect(p.foes.moodOf(f.id)).toBe('spent');
+    }, 60_000);
+
     it('fetches a beast’s files only where one that goes into it is placed', async () => {
       for (const [kind, other] of [
         ['barsark', 'wolf'],
         ['ulvhedin', 'bear'],
         ['rovare', 'wolf'],
         ['rovare', 'bear'],
+        ['barsark', 'boar'],
+        ['ulvhedin', 'boar'],
+        ['rovare', 'boar'],
+        ['galtbarsark', 'bear'],
+        ['galtbarsark', 'wolf'],
       ] as const) {
         const read: string[] = [];
         const own = await openForChecks({
@@ -1251,6 +1320,7 @@ describe('the proving ground’s foes: the figures’ cues', () => {
         expect(of(other), kind).toEqual([]);
         if (kind === 'barsark') expect(of('bear').length).toBeGreaterThan(0);
         if (kind === 'ulvhedin') expect(of('wolf').length).toBeGreaterThan(0);
+        if (kind === 'galtbarsark') expect(of('boar').length).toBeGreaterThan(0);
         p.foes.clear();
       }
     }, 60_000);
