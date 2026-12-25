@@ -17,6 +17,7 @@ import {
 } from '@nickelm/wanderglobe/world';
 import type { StoredWorld } from '@nickelm/wanderglobe/world';
 import { defaultGameState } from '../src/game/save';
+import { historyKey } from '../src/history/version';
 import {
   DEFAULT_PROFILE,
   newSaveId,
@@ -124,6 +125,19 @@ describe('SaveStore', () => {
     expect(saveIsStale({ world: { ...back.world, generatorVersion: GENERATOR_VERSION - 1 } })).toBe(
       true,
     );
+  });
+
+  it('knows the history that settled its world, and an older telling of it', () => {
+    const own = save();
+    const told = { world: { ...own.world, history: historyKey() } };
+    expect(saveWorldKey(told)).not.toBe(saveWorldKey(own));
+    expect(saveIsStale(told)).toBe(false);
+    // Another version's world is not this build's: it is told anew.
+    const older = { world: { ...own.world, history: 'nornir-0' } };
+    expect(saveWorldKey(older)).toBe(saveWorldKey(told));
+    expect(saveIsStale(older)).toBe(true);
+    const bad = { ...own, world: { ...own.world, history: 3 } };
+    expect(readWorldSave(bad).ok).toBe(false);
   });
 
   it('refuses a newer format with its reason, lists it so, and leaves it out of the list', async () => {

@@ -14,6 +14,8 @@
  */
 export * from './chronicle/chronicle';
 export * from './chronicle/prose';
+export { worldGiven } from './given';
+export { HISTORY_VERSION, historyKey } from './version';
 export { settlementPlan } from './plan';
 export type { PlannedRoad, PlannedSettlement, SettlementPlan } from './plan';
 export * from './record/timeline';

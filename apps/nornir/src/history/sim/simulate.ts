@@ -15,6 +15,7 @@ import { befall, harvests } from './crises';
 import { driftCultures, foundSchools, learnCrafts } from './culture';
 import { doDeeds } from './deeds';
 import { formFactions } from './factions';
+import { stockNames } from './gazetteer';
 import { moveFaiths, raiseCults } from './faiths';
 import { Land } from './land';
 import {
@@ -140,6 +141,7 @@ export function simulateHistory(
   const tribes = gatherTribes(sim, factions);
   const traces = leaveTraces(sim);
   const ages = tellAges(sim);
+  stockNames(sim);
   closePersons(sim);
   closeCultures(sim);
 

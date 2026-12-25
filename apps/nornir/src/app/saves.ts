@@ -25,6 +25,7 @@ import type { GameStoreSpec, PlanetParams } from '@nickelm/wanderglobe/world';
 import type { WeatherPreset } from '@nickelm/wanderglobe/weather';
 import { CHARACTER_READERS } from '../game/character/player';
 import type { CharacterRecord } from '../game/character/record';
+import { historyKey } from '../history/version';
 import { defaultGameState, readGameState } from '../game/save';
 import type { GameState } from '../game/save';
 
@@ -69,6 +70,8 @@ export interface SaveRecord extends SaveHeader {
     globalN: number;
     /** GENERATOR_VERSION when the save was written; another one may give another world. */
     generatorVersion: number;
+    /** The key of the history that settled it (`historyKey`); absent, the engine settled it itself. */
+    history?: string;
   };
   /** The character's state; phase 5 adds class, level and gear. */
   character: {
@@ -148,7 +151,8 @@ export function readWorldSave(raw: unknown): SaveRead<SaveRecord> {
     !isObject(w.params) ||
     !finite(w.tectonicN) ||
     !finite(w.globalN) ||
-    !finite(w.generatorVersion)
+    !finite(w.generatorVersion) ||
+    (w.history !== undefined && typeof w.history !== 'string')
   )
     return { ok: false, reason: 'The save names no world this build can read.' };
   if (
@@ -164,14 +168,16 @@ export function readWorldSave(raw: unknown): SaveRead<SaveRecord> {
   return { ok: true, save: r as unknown as SaveRecord, notes: m.notes };
 }
 
-/** The cache key of a save's world under the current generator. */
+/** The cache key of a save's world under the current generator and, where it has one, history. */
 export function saveWorldKey(save: Pick<SaveRecord, 'world'>): string {
-  return worldKey(save.world.params, save.world.tectonicN, save.world.globalN);
+  const { params, tectonicN, globalN, history } = save.world;
+  return worldKey(params, tectonicN, globalN, undefined, history && historyKey());
 }
 
-/** Whether a save was written by another generator, so its world may have changed under it. */
+/** Whether another generator or history made a save's world, so it may have changed under it. */
 export function saveIsStale(save: Pick<SaveRecord, 'world'>): boolean {
-  return save.world.generatorVersion !== GENERATOR_VERSION;
+  const { generatorVersion, history } = save.world;
+  return generatorVersion !== GENERATOR_VERSION || (!!history && history !== historyKey());
 }
 
 /** A new id: the time in base 36 and a counter, unique within a session and sorted by time. */

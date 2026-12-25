@@ -27,6 +27,12 @@ export interface GivenCulture {
    * and from the start again when they run out; absent, the engine's syllables.
    */
   names?: readonly string[];
+  /**
+   * Names for the country round its settlements: the engine calls the zones and the heights it
+   * finds there after them ("the Varden Moors", "Mount Varden"), each once; when they run out,
+   * its own syllables.
+   */
+  country?: readonly string[];
 }
 
 export interface GivenSettlements {

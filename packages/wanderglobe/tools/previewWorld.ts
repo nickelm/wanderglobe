@@ -20,6 +20,7 @@ import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { PlanetParams } from '../src/world/params';
 import type { WorldGiven } from '../src/world/graph/given';
 import { buildWorld } from '../src/world/worldBuild';
+import { nameZones } from '../src/world/names/country';
 import { zoneSettlements } from '../src/world/zones';
 import type { World } from '../src/world/pipeline';
 import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
@@ -72,6 +73,7 @@ export async function previewWorld(
     n: globalN,
     finish: async (input) => finishWorld({ ...input, settlements: zoneSettlements(built.graph) }),
   });
+  if (previewGiven) nameZones(global.finish.zones?.records ?? [], built.graph, previewGiven);
   console.log(`world ${key}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   const stored: StoredWorld = {
     key,

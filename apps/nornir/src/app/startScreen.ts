@@ -16,6 +16,8 @@ export interface StartOptions {
   /** Local solar time at the chosen spot (hours). */
   timeOfDay: number;
   weather: WeatherPreset;
+  /** Whether a world's own history settles it (P-059), or the engine. */
+  history: boolean;
 }
 
 /** A save as the list shows it. */
@@ -55,9 +57,10 @@ export class StartScreen {
   readonly el: HTMLDivElement;
   /** The challenge's box: its lines and its button are its own (`challenge/`). */
   readonly offer: HTMLDivElement;
-  readonly options: StartOptions = { timeOfDay: 10, weather: 'fair' };
+  readonly options: StartOptions = { timeOfDay: 10, weather: 'fair', history: false };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
+  private readonly historyBox: HTMLInputElement;
   private readonly spotLine: HTMLDivElement;
   private readonly walkButton: HTMLButtonElement;
   private readonly todLabel: HTMLSpanElement;
@@ -84,6 +87,7 @@ export class StartScreen {
         <label>Seed <input type="text" class="wg-seed" size="14" spellcheck="false"></label>
         <button class="wg-generate">Generate</button>
       </div>
+      <div class="wg-row"><label><input type="checkbox" class="wg-history"> Towns, roads and names from the world's own history (a trial; about 10 s more)</label></div>
       <div class="wg-status wg-note"></div>
       <h2>Challenge</h2>
       <div class="wg-offer"></div>
@@ -115,6 +119,10 @@ export class StartScreen {
     this.seedInput = q<HTMLInputElement>('.wg-seed');
     this.seedInput.value = seed;
     this.status = q<HTMLDivElement>('.wg-status');
+    this.historyBox = q<HTMLInputElement>('.wg-history');
+    this.historyBox.addEventListener('change', () => {
+      this.options.history = this.historyBox.checked;
+    });
     this.spotLine = q<HTMLDivElement>('.wg-spot');
     this.walkButton = q<HTMLButtonElement>('.wg-walk');
     this.todLabel = q<HTMLSpanElement>('.wg-tod-label');
@@ -180,6 +188,11 @@ export class StartScreen {
   /** The world's places to start at (empty until its roads are aligned). */
   setPlaces(places: readonly Place[]): void {
     this.places.setPlaces(places);
+  }
+
+  /** Ticks or clears the history's box, as the world on screen has it. */
+  setHistory(on: boolean): void {
+    this.options.history = this.historyBox.checked = on;
   }
 
   /** Fills the list of saves, newest first. */

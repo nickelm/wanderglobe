@@ -72,6 +72,9 @@ export class Toponymy {
   /** Lowercase stems already used. */
   private readonly used = new Set<string>();
 
+  /** Names someone gives, asked for before any is made up (`CountryNames`). */
+  native?: () => string | undefined;
+
   constructor(private readonly r: Rng) {}
 
   /** True with probability p, from the generator's stream. */
@@ -133,6 +136,8 @@ export class Toponymy {
 
   /** A unique proper name ("Kessar"), marked as used. */
   proper(flavor: number, minSyllables = 1): string {
+    const own = this.native?.();
+    if (own) return own;
     const s = this.word(flavor, minSyllables);
     this.used.add(s);
     return capitalize(s);
@@ -140,6 +145,8 @@ export class Toponymy {
 
   /** A land or region name with the flavor's ending ("Varnmark"). */
   land(flavor: number): string {
+    const own = this.native?.();
+    if (own) return own;
     const f = FLAVORS[flavor] ?? FLAVORS[0]!;
     for (let i = 0; i < 20; i++) {
       let stem = this.word(flavor);

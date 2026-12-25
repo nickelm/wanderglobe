@@ -26,6 +26,7 @@ import {
 } from '../graph/graph';
 import type { BridgeList, SettlementList, WorldGraph } from '../graph/graph';
 import type { WorldGiven } from '../graph/given';
+import { CountryNames } from './country';
 import { ISLAND_FLAVOR, LAND_FLAVORS } from './flavors';
 import { Toponymy } from './toponymy';
 
@@ -258,9 +259,19 @@ export function nameWorld(graph: WorldGraph, seed: WorldSeed, given: WorldGiven 
       parent: f.parent[i]!,
     });
   }
-  given.featureNames?.forEach((name, i) => {
-    if (name && f.kind[i] !== FeatureKind.Wonder) f.names[i] = name;
-  });
+  // Where no one had a name for it, the feature is called after the country it lies in.
+  if (given.featureNames) f.names = f.names.map((name, i) => given.featureNames![i] || name);
+  const country = given.cultures && new CountryNames(given, graph);
+  if (country)
+    for (let i = 0; i < f.count; i++) {
+      if (given.featureNames?.[i] || f.kind[i] === FeatureKind.Wonder) continue;
+      country.serve(tf, f.anchor, i * 3);
+      f.names[i] = featureName(tf, f.kind[i] as FeatureKind, flavorOf(f.region[i]!), {
+        size: f.size[i]!,
+        measure: f.measure[i]!,
+        parent: f.parent[i]!,
+      });
+    }
   // Natural wonders from their own stream, so the others keep their names.
   const tw = new Toponymy(base.fork('wonders'));
   for (let i = 0; i < f.count; i++) {
@@ -293,6 +304,7 @@ export function nameWorld(graph: WorldGraph, seed: WorldSeed, given: WorldGiven 
     if (kind !== RouteKind.Pass && kind !== RouteKind.Coast) continue;
     const generic = kind === RouteKind.Pass ? 'Pass Road' : 'Coast Road';
     const flavor = flavorOf(rt.region[i]!);
+    country?.serve(tr, graph.roads.points, graph.roads.offsets[rt.roads[rt.offsets[i]!]!]! * 3);
     let name = `the ${tr.proper(flavor)} ${generic}`;
     while (taken.has(name)) name = `the ${tr.proper(flavor)} ${generic}`;
     taken.add(name);

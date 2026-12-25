@@ -106,6 +106,34 @@ describe('the named relief on the final world', () => {
     expect(f0.height[base]).toBeLessThan(2000);
   });
 
+  it('keeps the names its peoples gave a height, and calls the others after the country', () => {
+    const graph = structuredClone(pristine);
+    const p = pristine.features;
+    const featureNames = Array.from({ length: p.count }, (_, i) =>
+      isRelief(p.kind[i]!) ? `Known ${i}` : undefined,
+    );
+    const given = {
+      featureNames,
+      settlements: {
+        points: Float64Array.of(0, 1, 0),
+        population: Float32Array.of(100),
+        culture: Int16Array.of(0),
+      },
+      cultures: [{ country: ['Fold', 'Reach', 'Verge'] }],
+    };
+    applyFinalRelief({ ...input, graph, given });
+    const names = graph.features.names;
+    const known = names.flatMap((name, i) => (name.startsWith('Known ') ? [i] : []));
+    expect(known.length).toBeGreaterThan(featureNames.filter(Boolean).length / 3);
+    for (const i of known) {
+      const was = Number(names[i]!.slice(6));
+      expect(graph.features.kind[i]).toBe(p.kind[was]);
+      expect(arc(anchorOf(graph.features, i), anchorOf(p, was))).toBeLessThan(40_001);
+    }
+    expect(names.filter((x) => /Fold|Reach|Verge/.test(x)).length).toBe(3);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it('keeps every other feature, its name and every reference to it', () => {
     const p = pristine.features;
     const kept: number[] = [];

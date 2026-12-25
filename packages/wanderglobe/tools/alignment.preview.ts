@@ -74,7 +74,7 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
 import { TerrainEdits } from '../src/world/edits';
 import { testGpu } from '../tests/gpu/device';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { riverTerrain } from '../src/world/water/worldRivers';
@@ -95,7 +95,10 @@ if (env.ALIGN_TUNING) {
 }
 
 it('aligns the network of a world', async () => {
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
+  const built = buildWorld(
+    { ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' },
+    { given: previewGiven },
+  );
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });

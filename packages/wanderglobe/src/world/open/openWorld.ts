@@ -34,6 +34,8 @@ import { waterOnGraph } from '../water/onGraph';
 import { riverFingerprint } from '../water/fingerprint';
 import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
+import type { WorldGiven } from '../graph/given';
+import { nameZones } from '../names/country';
 import { zoneSettlements } from '../zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
 import type { GlobalWorld } from '../globalPipeline';
@@ -989,6 +991,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   // 1. The coarse pass (the tectonic world and its graph) in the worker, shown at once.
   step('planet');
   // With a history, the land is shown while its peoples settle it.
+  let given: WorldGiven | undefined;
   let landShown = false;
   const settle: SettleLand | undefined =
     history &&
@@ -997,7 +1000,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         landShown = true;
         timed('show the land', () => options.onCoarse?.(land.world));
       }
-      return timedWait('the history of the land', () => history.settle(land));
+      return (given = await timedWait('the history of the land', () => history.settle(land)));
     });
   const generated = await worldgen.generate(
     params,
@@ -1030,8 +1033,9 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   // The named relief on the final world (WP-2.87): found before the synthesizer, which
   // shapes the wonders by their feature ids; the peaks' tops then read from the tiles.
   const relief = timed('named relief on the final grid', () =>
-    finalReliefOf(map.graph, global, params),
+    finalReliefOf(map.graph, global, params, given),
   );
+  if (given) nameZones(global.finish.zones?.records ?? [], map.graph, given);
   const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
     terrainOf(global, params, map, tectonic, planning(1, BEFORE_WATER)).catch((err: unknown) => {
       global.grid.dispose();

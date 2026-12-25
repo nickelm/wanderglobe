@@ -9,12 +9,16 @@ import { describe, expect, it } from 'vitest';
 import { buildRockMap } from '../../src/world/geology/rockMap';
 import { RockFunction } from '../../src/world/geology/rockAt';
 import { finishWorld } from '../../src/world/finishWorld';
+import type { PhysicalWorld } from '../../src/world/coarsePass';
+import { highestPeak } from '../../src/world/geography/finalRelief';
+import type { WorldGiven } from '../../src/world/graph/given';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { buildWorld, graphWorld } from '../../src/world/worldBuild';
 import { WorldStore } from '../../src/world/worldStore';
 import { openWorld } from '../../src/world/open/openWorld';
 import type { BuildStep, OpenWorldOptions } from '../../src/world/open/openWorld';
-import type { WorldgenClient } from '../../src/workers/worldgenClient';
+import { coarseGraph, coarseLand } from '../../src/world/coarsePass';
+import type { SettleLand, WorldgenClient } from '../../src/workers/worldgenClient';
 import { testGpu } from './device';
 
 const gpu = await testGpu();
@@ -24,9 +28,16 @@ const N = 48;
 function inline() {
   const calls = { generate: 0, rest: 0 };
   const client = {
-    generate: async (params: typeof DEFAULT_PLANET_PARAMS, resolution: number) => {
+    generate: async (
+      params: typeof DEFAULT_PLANET_PARAMS,
+      resolution: number,
+      _onProgress: unknown,
+      settle?: SettleLand,
+    ) => {
       calls.generate++;
-      const built = buildWorld(params, { resolution });
+      const start = coarseLand(params, { resolution });
+      const given = await settle?.(structuredClone(start.land));
+      const built = { ...coarseGraph(start, given), seed: params.seed };
       return { ...built.world, map: graphWorld(built) };
     },
     finish: async (input: Parameters<typeof finishWorld>[0]) => finishWorld(input),
@@ -99,5 +110,48 @@ describe.skipIf(!gpu)('a world is saved before its scenes', () => {
     expect(dry!.graphWorld.graph.water).toEqual([]);
     expect(dry!.graphWorld.graph.crossings).toEqual(coarse.crossings);
     expect(dry!.graphWorld.graph.bridges).toEqual(coarse.bridges);
+  }, 300_000);
+
+  it('keeps a world its history settled beside the one that settled itself (P-059)', async () => {
+    const store = new WorldStore(new IDBFactory());
+    const { client, calls } = inline();
+    const shown: string[] = [];
+    let settled = 0;
+    const history = {
+      key: 'saga-1',
+      settle: async (land: PhysicalWorld): Promise<WorldGiven> => {
+        settled++;
+        shown.push('settle');
+        const { ports } = land.graph.nodes[0]!;
+        return {
+          settlements: {
+            points: ports.points.slice(0, 3),
+            population: Float32Array.of(4000),
+            names: ['Lone'],
+            culture: Int16Array.of(0),
+          },
+          cultures: [{ country: Array.from({ length: 900 }, (_, i) => `Kast${i}x`) }],
+        };
+      },
+    };
+    const told = { ...options(store, client), history, onCoarse: () => void shown.push('land') };
+    const w = await openWorld(told);
+    // The land is on the screen while its history runs.
+    expect(shown).toEqual(['land', 'settle']);
+    expect(w!.graphWorld.graph.settlements.names[0]).toBe('Lone');
+    const { records } = w!.global.finish.zones!;
+    expect(records.length).toBeGreaterThan(0);
+    expect(records.every((z) => /^the Kast\d+x [A-Z]\w+$/.test(z.name))).toBe(true);
+    const peak = highestPeak(w!.graphWorld.graph.features);
+    expect(w!.graphWorld.graph.features.names[peak]).toMatch(/^Mount Kast\d+x$/);
+    // The cache holds both, and neither answers for the other.
+    const own = await openWorld(options(store, client));
+    expect(own!.fromCache).toBe(false);
+    expect(own!.key).not.toBe(w!.key);
+    const again = await openWorld(told);
+    expect(again!.fromCache).toBe(true);
+    expect(settled).toBe(1);
+    expect(calls.generate).toBe(2);
+    expect(again!.global.finish.zones!.records).toEqual(records);
   }, 300_000);
 });

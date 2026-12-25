@@ -283,7 +283,7 @@ import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewWorld } from './previewWorld';
 import { makeDepthPass } from './artloop/depth';
 import { buildWorld } from '../src/world/worldBuild';
 import {
@@ -3137,12 +3137,12 @@ it('renders preview views', async () => {
   );
 
   // The coarse pass first: the graph the scene draws its roads and settlements from.
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed }, { given: previewGiven });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const { world, global } = await previewWorld(gpu, params, tres, gres);
   // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
   // from the tiles where a view needs them (the map, the places).
-  finalReliefOf(built.graph, global, params);
+  finalReliefOf(built.graph, global, params, previewGiven);
   // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
   const alignments = process.env.ALIGNMENTS

@@ -12,9 +12,11 @@ import { NO_STYLE } from '../src/world/graph/given';
 import type { WorldGiven } from '../src/world/graph/given';
 import { FeatureKind, hamletStart, roadStart } from '../src/world/graph/graph';
 import type { WorldGraph } from '../src/world/graph/graph';
+import { nameZones } from '../src/world/names/country';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { settlementStyles } from '../src/world/settlements/styles';
 import { Style } from '../src/world/settlements/types';
+import type { ZoneRecord } from '../src/world/zones';
 import { graphFingerprint } from './helpers/syntheticWorld';
 
 const params = { ...DEFAULT_PLANET_PARAMS, seed: 1983 };
@@ -47,7 +49,10 @@ function madeUp(land: PhysicalWorld): WorldGiven {
       names: cells.map((_, i) => (i % 10 === 9 ? '' : `Given ${i}`)),
       culture: Int16Array.from(cells, (_, i) => (i % 4 === 3 ? -1 : i % 2)),
     },
-    cultures: [{ style: 'nordic', names: ['Nook', 'Given 1', 'Dell'] }, { style: 'arid' }],
+    cultures: [
+      { style: 'nordic', names: ['Nook', 'Given 1', 'Dell'], country: ['Reach', 'Fold', 'Verge'] },
+      { style: 'arid', country: Array.from({ length: 400 }, (_, i) => `Kast${i}x`) },
+    ],
     links,
     featureNames: [undefined, 'the Made-up Sea'],
   };
@@ -149,6 +154,27 @@ describe('a given world', () => {
     expect(
       graph.features.names.filter((_, i) => graph.features.kind[i] !== FeatureKind.Wonder),
     ).not.toContain('');
+  });
+
+  it('calls after the country what no one named, each name once, and the zones too', () => {
+    const { names, kind } = graph.features;
+    const own = names.filter((n, i) => kind[i] !== FeatureKind.Wonder && /Kast\d+x/.test(n));
+    expect(own.length).toBeGreaterThan(10);
+    expect(new Set(own.map((n) => /Kast\d+x/.exec(n)![0])).size).toBe(own.length);
+    const zone = (id: number, name: string, k: number) =>
+      ({ id, name, area: 10 - id, anchor: [...made.points.slice(k * 3, k * 3 + 3)] }) as ZoneRecord;
+    // Two zones in the culture that has three names, or fewer left, one where no one has names.
+    const zones = [
+      zone(0, 'the Old Moors', 1),
+      zone(1, 'the Older Fens', 5),
+      zone(2, 'the Ur Fells', 3),
+    ];
+    nameZones(zones, graph, given);
+    expect(zones[0]!.name).toMatch(/^the Kast\d+x Moors$/);
+    expect(zones[1]!.name).toMatch(/^the Kast\d+x Fens$/);
+    expect(zones[1]!.name.slice(4, 10)).not.toBe(zones[0]!.name.slice(4, 10));
+    expect(names.join()).not.toContain(zones[0]!.name.split(' ')[1]);
+    expect(zones[2]!.name).toBe('the Ur Fells');
   });
 
   it('is the same graph from the same gift, also by way of buildWorld and a clone', () => {
