@@ -7177,3 +7177,9 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 **Question** (P-058 (7)). When are roads by region worth their packages? **Recommendation.** Not yet. They need streams released during play, an edit stack held per tile and towns that wait for their roads. Shorten the scenes first, if the timings show how, and take up the roads if the wait still bothers Niklas then or a phone still fails among them.
 
 **Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1056 · 2026-12-25 · holds · Mesa country follows the trails
+
+**Question.** Which package after the trails makes the rock of the world most visible? **Recommendation.** WP-2.155, the big forms' frame and mesa country, right after WP-2.124a: cliffs, mesas and skylines whose place the rock decides (D-960). It stops at three frames for Niklas's eye. The footpaths laid after the start (WP-2.174a and b), the ledges (WP-2.124b) and the cut at a cube face's edge (WP-2.168) each come one package later. This amends the order of D-962 and P-058.
+
+**Decided** 2026-12-25 (Niklas: "Yes, right after. Thanks!"). Holds as recommended.
