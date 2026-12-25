@@ -17,9 +17,9 @@ import { plainGround } from './ground';
 import type { WalkRunner } from './jobs';
 import type { Laid, LayAsk, TrailFail } from './lay';
 import { LAY } from './lay';
-import { byField, PEAK_TRAIL } from './trailField';
+import { byField } from './trailField';
 import type { TrailEnd } from './trailField';
-import { NearLines, pairOf, tilesOf } from './trailPair';
+import { boxOf, NearLines, pairOf, tilesOf, trailLinks } from './trailPair';
 import type { Pair } from './trailPair';
 
 /** A trail as it was laid. */
@@ -53,6 +53,13 @@ export interface LaidTrail extends TrailEnd {
   jobMs: number;
   fieldMs: number;
 }
+
+/** The most a trail may end under its peak and still be drawn, in the world view and on the map (m). */
+export const TRAIL_DRAWN_UNDER = 300;
+
+/** Whether a trail is drawn: one that ends far under its peak is kept with its reason alone. */
+export const trailDrawn = ({ under }: Pick<LaidTrail, 'under'>): boolean =>
+  under <= TRAIL_DRAWN_UNDER;
 
 export interface PeakTrailsAsk {
   graph: WorldGraph;
@@ -103,7 +110,8 @@ export async function layPeakTrails(
   };
   if (!pairs) return { trails: [], stats };
   const only = o.only ?? Array.from({ length: pairs.count }, (_, k) => k);
-  const near = new NearLines(o.alignments);
+  const near = new NearLines(o.alignments, trailLinks(graph));
+  const source: TrailSource = { graph, pairs, host, near };
   runner.world(host.data);
   const check = () => {
     if (o.cancelled?.()) throw new WalkCancelled();
@@ -121,21 +129,20 @@ export async function layPeakTrails(
     for (const k of only) {
       if (failed !== null) break;
       check();
-      const pair = pairOf(graph, pairs, k, host.radius);
       const g0 = performance.now();
-      const ask = await askOf(pair, host, near, check);
+      const { pair, ask } = await askTrail(source, k, check);
       stats.gpuMs += performance.now() - g0;
       stats.tiles += ask.ground.tiles.length;
       const job = runner
         .run({ kind: 'lay', ask })
         .then(({ result, ms }) => {
           stats.jobMs += ms;
-          const how = howOf(result);
-          if (result.found) {
-            laid.set(k, trailOf(pairs, k, result, { ...how, jobMs: ms }));
+          const trail = readTrail(pairs, k, result, ms);
+          if (trail) {
+            laid.set(k, trail);
             stats[result.by]++;
           }
-          if (o.fields && (!result.found || how.end === 'short')) {
+          if (o.fields && (!trail || trail.end === 'short')) {
             hard.push({ pair, first: result, ms });
             return;
           }
@@ -207,22 +214,36 @@ function trailOf(
   };
 }
 
-/** What a pair's job is asked. */
-async function askOf(
-  pair: Pair,
-  host: WalkHost,
-  near: NearLines,
+/** What the trails of a world are laid from. */
+export interface TrailSource {
+  graph: WorldGraph;
+  pairs: PeakTrails;
+  host: WalkHost;
+  near: NearLines;
+}
+
+/** What pair `k`'s job is asked, its tiles read `batch` at a time. */
+export async function askTrail(
+  { graph, pairs, host, near }: TrailSource,
+  k: number,
   check: () => void,
-): Promise<LayAsk> {
+  batch?: number,
+): Promise<{ pair: Pair; ask: LayAsk }> {
+  const pair = pairOf(graph, pairs, k, host.radius);
   const { a, b, frame } = pair;
-  const room = Math.max(PEAK_TRAIL.leastRoom, PEAK_TRAIL.room * pair.distance);
-  const box: LayAsk['box'] = [
-    Math.min(a[0], b[0]) - room,
-    Math.min(a[1], b[1]) - room,
-    Math.max(a[0], b[0]) + room,
-    Math.max(a[1], b[1]) + room,
-  ];
-  const tiles = await tilesOf(pair, box, host, check);
+  const box = boxOf(pair);
+  const tiles = await tilesOf(pair, box, host, check, batch);
   const center: LayAsk['center'] = [frame.cx, frame.cy, frame.cz];
-  return { ground: plainGround(host, tiles), center, box, from: a, to: b, ...near.of(frame, box) };
+  const ground = plainGround(host, tiles);
+  return { pair, ask: { ground, center, box, from: a, to: b, ...near.of(frame, box) } };
+}
+
+/** The trail a job gave pair `k`; null where it found no place to stand at one of its ends. */
+export function readTrail(
+  pairs: PeakTrails,
+  k: number,
+  line: Laid,
+  jobMs: number,
+): LaidTrail | null {
+  return line.found ? trailOf(pairs, k, line, { ...howOf(line), jobMs }) : null;
 }

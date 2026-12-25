@@ -10,13 +10,16 @@ import type { PeakTrails, WorldGraph } from '../graph/graph';
 import { STRUCTURE } from '../networks/alignment';
 import { alignedPoint, tunnelMouths } from '../networks/alignments';
 import type { Alignments } from '../networks/alignments';
-import { UNROUTED } from '../networks/link';
+import { NETWORK, UNROUTED } from '../networks/link';
 import { SettlementFrame } from '../settlements/frame';
 import { tilesUnder, WALK_BUILD } from './build';
 import type { WalkHost } from './build';
 import { LAY } from './lay';
 import type { LayAsk } from './lay';
 import { planeDistance } from './layNear';
+
+/** Room round the pair's box for the search: a share of their distance, and at least (m). */
+const TRAIL_ROOM = { share: 0.5, least: 2000 } as const;
 
 /** One pair's plane: the frame about its middle, and the two points in it. */
 export interface Pair {
@@ -44,29 +47,47 @@ export function pairOf(graph: WorldGraph, pairs: PeakTrails, k: number, radius: 
   return { k, from, to, frame, a, b, distance: planeDistance(...a, ...b) };
 }
 
-/** The tiles under a box of the pair's plane, a few at a time. */
+/** The box of a pair's plane its searches stay in (m). */
+export function boxOf({ a, b, distance }: Pair): LayAsk['box'] {
+  const room = Math.max(TRAIL_ROOM.least, TRAIL_ROOM.share * distance);
+  return [
+    Math.min(a[0], b[0]) - room,
+    Math.min(a[1], b[1]) - room,
+    Math.max(a[0], b[0]) + room,
+    Math.max(a[1], b[1]) + room,
+  ];
+}
+
+/** The tiles under a box of the pair's plane, `batch` at a time. */
 export async function tilesOf(
   pair: Pair,
   box: LayAsk['box'],
   host: WalkHost,
   check: () => void,
+  batch: number = WALK_BUILD.batch,
 ): Promise<TileData[]> {
   const keys: TileKey[] = [...tilesUnder(pair.frame, ...box, WALK_BUILD.margin).values()];
   const tiles: TileData[] = [];
-  for (let i = 0; i < keys.length; i += WALK_BUILD.batch) {
-    for (const t of await host.synthesize(keys.slice(i, i + WALK_BUILD.batch))) tiles.push(t);
+  for (let i = 0; i < keys.length; i += batch) {
+    for (const t of await host.synthesize(keys.slice(i, i + batch))) tiles.push(t);
     check();
   }
   return tiles;
 }
 
-/** The roads, the paths and the tunnel mouths of a world, cut to a box of a pair's plane. */
+/**
+ * The roads, the paths and the tunnel mouths of a world, cut to a box of a pair's plane. A trail
+ * is never read for another (`trailLinks`), so their order changes none of them.
+ */
 export class NearLines {
   private readonly mouths: Vec3d[] = [];
   /** Per link, how far its points lie from its first (m). */
   private readonly reach: Float32Array;
 
-  constructor(private readonly al: Alignments | null) {
+  constructor(
+    private readonly al: Alignments | null,
+    private readonly trails: ReadonlySet<number> = new Set(),
+  ) {
     this.reach = new Float32Array(al?.count ?? 0);
     if (!al) return;
     for (const m of tunnelMouths(al)) this.mouths.push(alignedPoint(al, m.link, m.apex));
@@ -90,7 +111,7 @@ export class NearLines {
       for (let k = 0; k < al.count; k++) {
         const first = al.offsets[k]!;
         const last = al.offsets[k + 1]!;
-        if (last - first < 2) continue;
+        if (last - first < 2 || isTrail(al, k, this.trails)) continue;
         alignedPoint(al, k, first, p);
         // A little more for the plane, which stretches with the distance.
         const more = 1.05 * this.reach[k]! + 50;
@@ -115,5 +136,13 @@ export class NearLines {
     return { rails: Float32Array.from(rails), shut: Float32Array.from(shut) };
   }
 }
+
+/** The links of `graph.paths` that are trails up the peaks. */
+export const trailLinks = ({ peakTrails }: WorldGraph): Set<number> =>
+  new Set(peakTrails ? Array.from(peakTrails.path) : []);
+
+/** Whether link `k` of a record is one of them. */
+export const isTrail = (al: Alignments, k: number, trails: ReadonlySet<number>): boolean =>
+  al.network[k] === NETWORK.Path && trails.has(al.line[k]!);
 
 const xyz = (d: Vec3d): [number, number, number] => [d.x, d.y, d.z];

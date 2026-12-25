@@ -23,9 +23,6 @@ import type { NearLines, Pair } from './trailPair';
 import type { WalkGait, WayBlock } from './way';
 
 export const PEAK_TRAIL = {
-  /** Room round the pair's box for the search: a share of their distance, and at least (m). */
-  room: 0.5,
-  leastRoom: 2000,
   /** The field's side over the distance, and past it at least (m). */
   side: 1.7,
   leastSide: 4000,

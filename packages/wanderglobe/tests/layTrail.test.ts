@@ -3,20 +3,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cubeFaceUvToDirection } from '../src/core/coords';
 import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
-import { TILE_BORDER, TILE_STRIDE, tileSampleUv } from '../src/core/tiles';
-import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { alignedPoint, packAlignments } from '../src/world/networks/alignments';
-import { NETWORK } from '../src/world/networks/link';
-import type { AlignedLink } from '../src/world/networks/link';
-import { SettlementFrame } from '../src/world/settlements/frame';
 import { layPeakTrails, PATH_LIMITS, WalkCancelled, walkInline } from '../src/world/walk';
-import type { LaidTrail, WalkGround, WalkHost } from '../src/world/walk';
+import type { LaidTrail, WalkGround } from '../src/world/walk';
 import { fillPatch } from '../src/world/walk/fill';
 import type { WalkJob, WalkRunner } from '../src/world/walk/jobs';
 import { LAY, layTrail } from '../src/world/walk/lay';
@@ -26,14 +20,11 @@ import type { BadPlace } from '../src/world/walk/layGround';
 import { checkLine, finishLine, sharpTurns, storedPoints } from '../src/world/walk/layLine';
 import { refineWay } from '../src/world/walk/refine';
 import { cellWay } from '../src/world/walk/way';
+import { at, frame, graphOf, hostOf, linkOf, R } from './madeWorld';
+import type { Fn } from './madeWorld';
 import { nodeWalkWorkers } from '../tools/walkWorkers';
 
-const R = 500_000;
-const CENTER = new Vec3d(0.3, 0.4, 0.87).normalize();
-const frame = new SettlementFrame([CENTER.x, CENTER.y, CENTER.z], R);
-const at = (x: number, y: number) => new Vec3d(...frame.toSphere(x, y));
 const noise = new Noise3(rng('lay', 'peak-trails'));
-type Fn<T> = (x: number, y: number) => T;
 
 /** A ground over the plane round the center: x east, y north (m). */
 const made = (
@@ -408,28 +399,6 @@ describe('the line of a way', () => {
   });
 });
 
-/** An aligned link through some places, on the ground but where `structure` says otherwise. */
-const linkOf = (dirs: Vec3d[], structure = new Uint8Array(dirs.length)): AlignedLink => {
-  const n = dirs.length;
-  return {
-    id: 0,
-    network: NETWORK.Path,
-    line: 0,
-    points: Float64Array.from(dirs.flatMap((d) => [d.x, d.y, d.z])),
-    design: new Float32Array(n),
-    ground: new Float32Array(n),
-    structure,
-    cls: new Uint8Array(n),
-    fellBack: 0,
-    forced: 0,
-    unrouted: 0,
-    violations: 0,
-    expansions: 0,
-    length: 0,
-    crossings: new Float64Array(0),
-  };
-};
-
 describe('the read of a line', () => {
   it('names the places that fail, and why', () => {
     const g = made(wall(), { water: (x) => (x > 100 && x < 110 ? 102 : null) });
@@ -494,49 +463,6 @@ describe('the read of a line', () => {
   });
 });
 
-/** A graph with nothing but the pairs: from a place of the plane to a peak. */
-const graphOf = (pairs: [[number, number], [number, number]][]): WorldGraph => {
-  const ends = pairs.flatMap((p) => p.map((q) => at(...q)));
-  const ids = Int32Array.from(pairs, (_, k) => k);
-  return {
-    paths: {
-      points: Float64Array.from(ends.flatMap((d) => [d.x, d.y, d.z])),
-      offsets: Uint32Array.from({ length: pairs.length + 1 }, (_, k) => k * 2),
-    },
-    peakTrails: { count: pairs.length, path: ids, peak: ids, settlement: ids },
-  } as unknown as WorldGraph;
-};
-/** The level-6 tiles of a height over the plane, as the synthesizer would give them. */
-const hostOf = (h: Fn<number>): WalkHost => ({
-  radius: R,
-  edits: null,
-  rivers: null,
-  alignments: null,
-  data: {
-    seed: 'walk',
-    radius: R,
-    relief: null,
-    settlements: { points: new Float64Array(0), population: new Float32Array(0) },
-  },
-  synthesize: (keys) => Promise.resolve(keys.map((key) => tileOf(key, h))),
-});
-const tileOf = (key: TileKey, h: Fn<number>) => {
-  const n = TILE_STRIDE * TILE_STRIDE;
-  const height = Float32Array.from({ length: n }, (_, i) => {
-    const sx = (i % TILE_STRIDE) - TILE_BORDER;
-    const sy = Math.floor(i / TILE_STRIDE) - TILE_BORDER;
-    const d = cubeFaceUvToDirection(key.face, ...tileSampleUv(key, sx, sy));
-    return d.dot(CENTER) > 0.9 ? h(...frame.toPlane(d.x, d.y, d.z)) : 100;
-  });
-  return {
-    key,
-    height,
-    material: new Uint32Array(n).fill(4),
-    lake: new Float32Array(n).fill(-1e30),
-    minHeight: 0,
-    maxHeight: 0,
-  };
-};
 /** Runs the jobs over a made ground, in place of the tiles they are given. */
 const onGround = (g: WalkGround, asked: string[] = []): WalkRunner => ({
   size: 1,
