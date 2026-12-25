@@ -34,6 +34,8 @@ export const PEAK_TRAIL = {
   /** A shoulder: at most this far under the top, and within the last ring of it (m). */
   shoulder: 100,
   rings: [250, 500, 1000],
+  /** A trail that ends short goes at least this far from its village (m). */
+  away: 500,
   /** The shoulders asked for, highest first, and the tries of each. */
   asked: 8,
   tries: 16,
@@ -134,9 +136,12 @@ export async function byField(
     if (high > best!.high) best = { answer: got, by: 'field', high, at: most };
   }
 
-  // The way that came highest, cut there.
+  // The way that came highest, cut there; one that comes no higher than its village goes on to
+  // the place nearest the peak, its own end.
   const { line } = best!.answer;
-  const n = best!.at + 1;
+  const most = line.points.subarray(best!.at * 3, best!.at * 3 + 3);
+  const off = planeDistance(...frame.toPlane(most[0]!, most[1]!, most[2]!), ...pair.a);
+  const n = off < PEAK_TRAIL.away ? line.heights.length : best!.at + 1;
   const cut = await finish({
     ...line,
     points: line.points.slice(0, n * 3),

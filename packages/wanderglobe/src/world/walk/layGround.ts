@@ -43,11 +43,12 @@ export const LAY = {
   /** A way is read every so many meters, and closed about a place that fails (m). */
   probe: 2,
   /**
-   * Where the ground rises by more than this share of the climb limit between two places read, its
-   * height is read every so many meters more, as a body reads the rise ahead of it.
+   * Where the ground is steeper than this share of the climb limit, or rises by more between two
+   * places read, the heights between are read, `steps` to each stride that a body looks ahead (m).
    */
-  look: 0.5,
-  step: 0.6,
+  look: 0.2,
+  stride: 0.6,
+  steps: 2,
   disc: 3,
   /** The most searches of one piece, and the most guides. */
   fixes: 24,
@@ -235,7 +236,7 @@ export class LayGround {
 
   /**
    * Reads the straight way from a to b every `LAY.probe` m, b with it and a's height alone, and
-   * on a rise the heights between. Whether all of it passes; the places that fail are added to `bad`, where given, and without
+   * on steep ground the heights between. Whether all of it passes; the places that fail are added to `bad`, where given, and without
    * it the read ends at the first.
    */
   passes(
@@ -251,19 +252,22 @@ export class LayGround {
     const n = Math.ceil(length / LAY.probe);
     const run = length / n;
     let z = this.height(ax, ay);
+    // The slope at the place before, where it was read.
+    let before = this.atX === ax && this.atY === ay ? this.s.slope : 0;
     let good = true;
     for (let k = 1; k <= n; k++) {
       const x = k === n ? bx : ax + ((bx - ax) * k) / n;
       const y = k === n ? by : ay + ((by - ay) * k) / n;
       let fails = this.place(x, y, limits);
-      const h = this.s.height;
+      const { height: h, slope } = this.s;
       const [px, py] = [x - (bx - ax) / n, y - (by - ay) / n];
       let grade = Math.abs(h - z) / run;
-      if (!fails && grade > LAY.look * limits.climb)
+      if (!fails && Math.max(grade, slope, before) > LAY.look * limits.climb)
         grade = Math.max(grade, this.steepest(px, py, z, x, y, h, run));
       // Between the two places.
       if (!fails && grade > limits.climb)
         fails = { x: (x + px) / 2, y: (y + py) / 2, why: 'climb', value: grade };
+      before = slope;
       z = h;
       if (!fails) continue;
       good = false;
@@ -273,7 +277,7 @@ export class LayGround {
     return good;
   }
 
-  /** The steepest grade between two places near each other, whose heights are known. */
+  /** The steepest grade over a stride between two places near each other, whose heights are known. */
   private steepest(
     ax: number,
     ay: number,
@@ -283,8 +287,8 @@ export class LayGround {
     bz: number,
     run: number,
   ): number {
-    const n = Math.round(run / LAY.step);
-    let last = az;
+    const n = Math.max(LAY.steps, Math.round((run / LAY.stride) * LAY.steps));
+    const heights = [az];
     let most = 0;
     for (let k = 1; k <= n; k++) {
       const t = k / n;
@@ -293,10 +297,10 @@ export class LayGround {
           ? bz
           : (this.ground.height(this.direction(ax + (bx - ax) * t, ay + (by - ay) * t)) ??
             Infinity);
-      most = Math.max(most, Math.abs(h - last));
-      last = h;
+      heights.push(h);
+      if (k >= LAY.steps) most = Math.max(most, Math.abs(h - heights[k - LAY.steps]!));
     }
-    return n > 0 ? (most * n) / run : 0;
+    return (most * n) / (run * LAY.steps);
   }
 }
 

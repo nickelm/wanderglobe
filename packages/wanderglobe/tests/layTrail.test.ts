@@ -10,6 +10,7 @@ import { TILE_BORDER, TILE_STRIDE, tileSampleUv } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { WorldGraph } from '../src/world/graph/graph';
+import { STRUCTURE } from '../src/world/networks/alignment';
 import { alignedPoint, packAlignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
 import type { AlignedLink } from '../src/world/networks/link';
@@ -21,6 +22,7 @@ import type { WalkJob, WalkRunner } from '../src/world/walk/jobs';
 import { LAY, layTrail } from '../src/world/walk/lay';
 import type { Laid, LayAsk } from '../src/world/walk/lay';
 import { LayGround, PASS } from '../src/world/walk/layGround';
+import type { BadPlace } from '../src/world/walk/layGround';
 import { checkLine, storedPoints } from '../src/world/walk/layLine';
 import { refineWay } from '../src/world/walk/refine';
 import { cellWay } from '../src/world/walk/way';
@@ -287,6 +289,28 @@ describe('a way found elsewhere', () => {
   });
 });
 
+/** An aligned link through some places, on the ground but where `structure` says otherwise. */
+const linkOf = (dirs: Vec3d[], structure = new Uint8Array(dirs.length)): AlignedLink => {
+  const n = dirs.length;
+  return {
+    id: 0,
+    network: NETWORK.Path,
+    line: 0,
+    points: Float64Array.from(dirs.flatMap((d) => [d.x, d.y, d.z])),
+    design: new Float32Array(n),
+    ground: new Float32Array(n),
+    structure,
+    cls: new Uint8Array(n),
+    fellBack: 0,
+    forced: 0,
+    unrouted: 0,
+    violations: 0,
+    expansions: 0,
+    length: 0,
+    crossings: new Float64Array(0),
+  };
+};
+
 describe('the read of a line', () => {
   it('names the places that fail, and why', () => {
     const g = made(wall(), { water: (x) => (x > 100 && x < 110 ? 102 : null) });
@@ -305,28 +329,22 @@ describe('the read of a line', () => {
     expect(ground.passes(-20, 0, 20, 0, PASS)).toBe(false);
   });
 
+  it('sees a step between two of its places, as a body meets it', () => {
+    // 0.6 m up within half a meter, on a slope whose places 2 m apart rise by 0.6 of their run.
+    const step = made((x) => 100 + 0.3 * x + 0.6 * Math.min(1, Math.max(0, (x - 0.6) / 0.5)));
+    const ground = new LayGround(step, frame, noise);
+    expect(ground.passes(-4, 0, 0, 0, PASS)).toBe(true);
+    expect(ground.passes(0, 0, 2, 0, PASS)).toBe(false);
+    const bad: BadPlace[] = [];
+    ground.passes(0, 0, 2, 0, PATH_LIMITS, bad);
+    expect(bad.map((b) => b.why)).toEqual(['climb']);
+    expect(bad[0]!.value).toBeGreaterThan(1);
+  });
+
   it('reads the line as the alignment record gives it back', () => {
-    const points = 40;
-    const dirs = Array.from({ length: points }, (_, i) => at(i * 173.3, i * i * 7.1));
-    const flat = Float64Array.from(dirs.flatMap((d) => [d.x, d.y, d.z]));
-    const zero = () => new Float32Array(points);
-    const link: AlignedLink = {
-      id: 0,
-      network: NETWORK.Path,
-      line: 0,
-      points: flat,
-      design: zero(),
-      ground: zero(),
-      structure: new Uint8Array(points),
-      cls: new Uint8Array(points),
-      fellBack: 0,
-      forced: 0,
-      unrouted: 0,
-      violations: 0,
-      expansions: 0,
-      length: 0,
-      crossings: new Float64Array(0),
-    };
+    const dirs = Array.from({ length: 40 }, (_, i) => at(i * 173.3, i * i * 7.1));
+    const link = linkOf(dirs);
+    const flat = link.points;
     const al = packAlignments([link], R, { ms: 0, tiles: 0 });
     const back = dirs.flatMap((_, i) => {
       const d = alignedPoint(al, 0, i);
@@ -480,6 +498,59 @@ describe('the trails up the peaks', () => {
       rmSync(dir, { recursive: true });
     }
   }, 120_000);
+
+  it('goes by the roads on the ground and keeps off the mouths of their tunnels', async () => {
+    // A road beside the way, in a tunnel from x 0 to 200 and on the ground on either side.
+    const xs = Array.from({ length: 61 }, (_, i) => -600 + i * 20);
+    const structure = Uint8Array.from(xs, (x) => (x >= 0 && x < 200 ? STRUCTURE.Tunnel : 0));
+    const roads = packAlignments(
+      [
+        linkOf(
+          xs.map((x) => at(x, 30)),
+          structure,
+        ),
+      ],
+      R,
+      {
+        ms: 0,
+        tiles: 0,
+      },
+    );
+    const jobs: LayAsk[] = [];
+    const runner = onGround(made(() => 100));
+    const { trails } = await layPeakTrails({
+      graph: graphOf([
+        [
+          [-900, 0],
+          [900, 0],
+        ],
+      ]),
+      alignments: roads,
+      host: hostOf(() => 100),
+      runner: {
+        ...runner,
+        run: (job) => {
+          const given = job as WalkJob;
+          if (given.kind === 'lay') jobs.push(given.ask);
+          return runner.run(job);
+        },
+      },
+    });
+    expect(jobs.length).toBe(1);
+    expect(jobs[0]!.shut.length).toBe(6);
+    const trail = trails[0]!;
+    expect(trail).toMatchObject({ end: 'top', by: 'guide', fails: [] });
+    const p = along(trail);
+    // On the road before the tunnel, off its mouths, and not led over the hill by it.
+    for (const { y } of p.filter(({ x }) => x > -400 && x < -200))
+      expect(Math.abs(y - 30)).toBeLessThan(1);
+    for (const mouth of [0, 200])
+      expect(Math.min(...p.map(({ x, y }) => Math.hypot(x - mouth, y - 30)))).toBeGreaterThan(
+        LAY.mouthOff - 0.1,
+      );
+    const rails = jobs[0]!.rails;
+    for (let i = 0; i < rails.length; i += 2) expect(rails[i]! > 5 && rails[i]! < 195).toBe(false);
+  });
 
   it('stops when it is told to, and passes a job on that fails', async () => {
     const graph = graphOf([
