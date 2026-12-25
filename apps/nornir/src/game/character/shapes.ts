@@ -326,7 +326,7 @@ export const SHAPES: readonly Shape[] = [
     proportions: {
       pelvis: bone(1.02, 1.75),
       spine: bone(1.26, 1.3),
-      neck: bone(2.3, 1.6),
+      neck: bone(3, 1.6),
       head: bone(1.35, 1.35),
       clavicle: bone(1.36, 1.4),
       upperArm: bone(1.22, 1.3),
@@ -346,7 +346,7 @@ export const SHAPES: readonly Shape[] = [
     // It bells: its neck goes out to the front and its muzzle up, and the antlers stay off its back.
     cry: { neck: [0.12, 0, 0], head: [-0.2, 0, 0], upperArm: [0, 0, -0.12] },
     capsule: { radius: 0.42, height: 2.3 },
-    held: { size: 1.05, hand: 1.55, trunk: 1.4 },
+    held: { size: 1.02, hand: 1.53, trunk: 1.4 },
     clips: { twoHanded: 'troll', staff: 'troll', bow: 'troll' },
     parts: [
       { id: 'stag.body', name: 'Body', dye: 'fur' },
@@ -359,7 +359,7 @@ export const SHAPES: readonly Shape[] = [
       {
         id: 'red',
         name: 'Red-brown',
-        coat: '#80492a',
+        coat: '#70462a',
         pale: '#cfac7e',
         bare: '#1f1a19',
         horn: '#5b4633',
@@ -389,7 +389,7 @@ export const SHAPES: readonly Shape[] = [
         horn: '#6d5b46',
       },
     ],
-    eyes: '#4a2a14',
+    eyes: '#38200f',
     shows: HANDS,
   },
 ];
