@@ -130,9 +130,23 @@ describe('the trails as the player goes about', () => {
     const points = Float64Array.from(
       Array.from({ length: 50 }, (_, i) => at(i * 100, 0)).flatMap((d) => [d.x, d.y, d.z]),
     );
-    const { lines } = buildTrailOverlays([{ points }, { points: points.slice(0, 3) }], R);
+    const heights = Float32Array.from({ length: 50 }, (_, i) => 1000 + 10 * i);
+    const { lines } = buildTrailOverlays(
+      [
+        { points, heights },
+        { points: points.slice(0, 3), heights },
+      ],
+      R,
+    );
     expect(lines).toHaveLength(1);
     expect(lines[0]!.bands).toEqual(['region']);
     expect([...lines[0]!.points.slice(0, 3)]).toEqual([...points.slice(0, 3)]);
+    // It lies at the trail's own heights all along, 100 m to the point.
+    const on = [...lines[0]!.heights!];
+    expect(on).toHaveLength(lines[0]!.points.length / 3);
+    expect(on.length).toBeGreaterThan(12);
+    expect(on[0]).toBe(1000);
+    expect(on.at(-1)).toBe(1490);
+    on.forEach((h, i) => expect(Math.abs(h - 1000 - (490 * i) / (on.length - 1))).toBeLessThan(6));
   });
 });

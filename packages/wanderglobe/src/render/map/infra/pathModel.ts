@@ -99,32 +99,65 @@ function simplifyRange(pts: Dir[], radius: number, tol: number, lo: number, hi: 
   return [...left, ...right.slice(1)];
 }
 
-/** The map line of a path of class `cls` through `pts`, simplified; null under two points. */
-function overlayLine(pts: Dir[], radius: number, cls: PathClass): OverlayLine<PathLayer> | null {
+/**
+ * The map line of a path of class `cls` through `pts`, simplified; null under two points. With
+ * `step`, its points lie so far apart (m) at most.
+ */
+function overlayLine(
+  pts: Dir[],
+  radius: number,
+  cls: PathClass,
+  step?: number,
+): OverlayLine<PathLayer> | null {
   if (pts.length < 2) return null;
   const kept = simplifyRange(pts, radius, PATH_SIMPLIFY, 0, pts.length - 1);
   return {
     layer: 'paths',
-    points: densify(Float64Array.from(kept.flatMap((i) => pts[i]!))),
+    points: densify(Float64Array.from(kept.flatMap((i) => pts[i]!)), step && step / radius),
     style: PATH_STYLES[cls]!,
     bands: REGION,
   };
 }
 
-/** A trail up a peak as the map needs it (`LaidTrail`): unit directions, x, y, z after another. */
+/**
+ * A trail up a peak as the map needs it (`LaidTrail`): unit directions, x, y, z after another, and
+ * the ground's height at each (m).
+ */
 export interface TrailLine {
   readonly points: Float64Array;
+  readonly heights: Float32Array;
 }
 
-/** The trails up the peaks as map lines, in the footpaths' style. */
+/** A trail's points on the map lie no farther apart (m): as near as the relief's vertices. */
+const TRAIL_STEP = 380;
+
+/**
+ * The trails up the peaks as map lines, in the footpaths' style. Each lies at its own heights: the
+ * heights of the coarse cells, on which the other lines lie, run far under a mountain's slopes.
+ */
 export function buildTrailOverlays(trails: readonly TrailLine[], radius: number): PathOverlays {
-  const lines = trails.flatMap(({ points }) => {
+  const lines = trails.flatMap(({ points, heights }) => {
     const pts = Array.from({ length: points.length / 3 }, (_, i): Dir => [
       points[i * 3]!,
       points[i * 3 + 1]!,
       points[i * 3 + 2]!,
     ]);
-    return overlayLine(pts, radius, PathClass.Footpath) ?? [];
+    const line = overlayLine(pts, radius, PathClass.Footpath, TRAIL_STEP);
+    if (!line) return [];
+    const near = (i: number): number => {
+      const [x, y, z] = line.points.subarray(i * 3, i * 3 + 3);
+      let best = 0;
+      let least = Infinity;
+      pts.forEach((p, k) => {
+        const d = (p[0] - x!) ** 2 + (p[1] - y!) ** 2 + (p[2] - z!) ** 2;
+        if (d < least) [least, best] = [d, k];
+      });
+      return heights[best]!;
+    };
+    return {
+      ...line,
+      heights: Float32Array.from({ length: line.points.length / 3 }, (_, i) => near(i)),
+    };
   });
   return { lines, marks: [] };
 }
