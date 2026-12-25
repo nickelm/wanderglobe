@@ -16,9 +16,9 @@ import type { MeshOptions } from '../../../common/terrain/tileMesh';
 import { CutSource } from './sheetCut';
 import type { PlainSheetData, PlainSheetWorld, SheetCut } from './sheetCut';
 import { coarseGround, SheetGround } from './sheetGround';
-import { buildSheet, drapeFaces } from './sheetMesh';
+import { buildSheet, drapeFaces, steepCells } from './sheetMesh';
 import type { SheetMesh } from './sheetMesh';
-import { openShore, sheetReach } from './sheetReach';
+import { fallWater, openShore, sheetReach } from './sheetReach';
 
 /** What the parts of a tile's building took (ms). */
 export interface SheetTimes {
@@ -40,15 +40,14 @@ export function sheetOver(g: SheetGround, input: WaterDataInput, ms: SheetTimes)
   const t1 = performance.now();
   const off = WATER_DATA.pad - cells.border;
   const shown = new Float64Array(cells.stride ** 2);
-  const painted = new Float64Array(cells.stride ** 2);
   for (let j = 0, q = 0; j < cells.stride; j++)
-    for (let i = 0; i < cells.stride; i++, q++) {
-      const o = (j + off) * g.width + i + off;
-      shown[q] = g.shown[o]!;
-      painted[q] = g.painted[o]!;
-    }
-  drapeFaces(cells, input.radius, shown, painted);
-  const sheet = buildSheet(cells, input.radius, shown, openShore(g.key, g.n, cells.border, input));
+    for (let i = 0; i < cells.stride; i++, q++) shown[q] = g.shown[(j + off) * g.width + i + off]!;
+  const drawn = { shown: g.shown, painted: g.painted, width: g.width, off };
+  const steep = steepCells(cells, input.radius, drawn);
+  const falls = fallWater(g.key, g.n, cells.border, input, steep);
+  drapeFaces(cells, input.radius, drawn, steep, falls);
+  const open = openShore(g.key, g.n, cells.border, input);
+  const sheet = buildSheet(cells, input.radius, shown, open, falls.half);
   ms.cells += t1 - t0;
   ms.mesh += performance.now() - t1;
   return sheet;

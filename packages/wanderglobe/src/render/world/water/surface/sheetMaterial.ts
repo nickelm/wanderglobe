@@ -105,6 +105,8 @@ export const SURFACE_LOOK = {
   strokes: [0.6, 0.42, 0.42, 0.6] as const,
   /** How far the waves across the current lean, over the ripples. */
   bands: 2.4,
+  /** The tone from which a fall's strokes are white: at its lip, at its foot. */
+  gaps: [0.27, 0.02] as const,
   /** The brightest the sun's glint gets, over the sunlight on a white surface. */
   glint: 0.22,
   /** At low tide a channel keeps at least this share of its depth: the river still runs in it. */
@@ -581,8 +583,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(broadTone.mul(0.23))
       .add(mix(fine.w, fine.x, falling).mul(0.4))
       .add(0.063);
-    // Rapids keep dark water between their crests; a fall's face closes nearly white.
-    const from = mix(mix(float(1.04), float(0.44), churn), float(0.12), falling).toVar();
+    // Rapids keep dark water between their crests; a fall has narrow gaps, fewer toward the foot.
+    const fallen = smoothstep(SHEET.brink, 1, turbulence);
+    const curtain = mix(float(look.gaps[0]), float(look.gaps[1]), fallen);
+    const from = mix(mix(float(1.04), float(0.44), churn), curtain, falling).toVar();
     const white = smoothstep(from, from.add(0.26), grain)
       .mul(smoothstep(0.03, 0.16, churn))
       .toVar();

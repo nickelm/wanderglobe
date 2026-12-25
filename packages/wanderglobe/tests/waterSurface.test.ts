@@ -30,10 +30,16 @@ import {
   SWELLS,
   swellAt,
 } from '../src/render/world/water/surface/sheetMaterial';
-import { buildSheet, drapeFaces, SHEET } from '../src/render/world/water/surface/sheetMesh';
+import {
+  buildSheet,
+  drapeFaces,
+  SHEET,
+  steepCells,
+} from '../src/render/world/water/surface/sheetMesh';
 import type { SheetMesh } from '../src/render/world/water/surface/sheetMesh';
 import {
   channelsNear,
+  fallWater,
   openShore,
   REACH,
   sheetReach,
@@ -41,8 +47,11 @@ import {
 import { SHEET_LOD, sheetTiles } from '../src/render/world/water/surface/sheetTiles';
 import { EARTH_ORBIT } from '../src/core/calendar';
 import { SegmentBins } from '../src/world/water/segmentBins';
+import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from '../src/world/water/types';
 import { tidePhase, tideShare } from '../src/world/water/tides';
 import {
+  cellDirection,
   cellIndex,
   NO_WATER,
   WATER_DATA,
@@ -195,36 +204,167 @@ describe('the water’s surface', () => {
     expect(buildSheet(waterCells(at(300, 2600, 12), 32, input), R)).toBeNull();
   });
 
-  it('gives a face the water the terrain paints on it', () => {
-    // A tile of river, whose middle column of cells drops 20 m and came out dry.
+  /**
+   * A tile of river, whose ground falls 20 m a cell over the columns `from` to `to`, and its channel
+   * as if its edge lay between the rows `last` and `last + 1`.
+   */
+  const fallAt = (from: number, to: number, last: number) => {
     const k = at(-1000, 1300, 12);
     const cells = waterCells(k, 32, input);
     const { stride: W } = cells;
     const cell = ((Math.PI / 2) * R) / (32 * 2 ** 12);
-    const wet = Array.from(cells.depth.keys()).filter((q) => {
-      const [i, j] = [q % W, Math.floor(q / W)];
-      if (i < 5 || i > W - 6 || j < 5 || j > W - 6) return false;
-      return [-2, -1, 0, 1, 2].every((o) => cells.kind[q + o] === WaterKind.River);
-    });
-    const q = wet[Math.floor(wet.length / 2)]!;
-    const shown = Float64Array.from(cells.level, (l, c) => l + (c % W < q % W ? 20 : 0));
-    const painted = new Float64Array(W * W).fill(6);
+    const [col, row] = [(q: number) => q % W, (q: number) => Math.floor(q / W)];
+    const each = <T>(f: (q: number) => T) => Array.from({ length: W * W }, (_, q) => f(q));
+    const down = (q: number) => 20 * Math.min(to - from, Math.max(0, to - col(q)));
+    const shown = Float64Array.from(each((q) => 100 + down(q)));
+    const ground = { shown, painted: new Float64Array(W * W).fill(6), width: W, off: 0 };
+    const falls = {
+      past: Float32Array.from(each((q) => (row(q) - last - 0.5) * cell)),
+      half: new Float32Array(W * W).fill(40),
+      upper: new Float32Array(W * W).fill(100 + 20 * (to - from)),
+      lower: new Float32Array(W * W).fill(100),
+    };
+    // The river by its plan: at the foot's level everywhere.
+    for (let q = 0; q < W * W; q++) {
+      cells.kind[q] = WaterKind.River;
+      cells.level[q] = cells.surface[q] = 100;
+      cells.depth[q] = 2;
+      cells.turbulence[q] = 1;
+    }
+    return { cells, W, cell, ground, falls };
+  };
+
+  it('gives a face the water the terrain paints on it, up to the channel’s edge', () => {
+    const { cells, W, cell, ground, falls } = fallAt(12, 18, 20);
+    expect(20 / cell).toBeGreaterThan(SHEET.steep);
+    const q = 10 * W + 15;
     const dry = (c: number) => {
       cells.kind[c] = WaterKind.Dry;
+      cells.surface[c] = NO_WATER;
       cells.depth[c] = -8;
     };
     dry(q);
     // The same on level ground stays dry.
-    dry(q + 4);
-    const calm = cells.turbulence[q + 4]!;
-    drapeFaces(cells, R, shown, painted);
-    expect(20 / (2 * cell)).toBeGreaterThan(SHEET.steep);
+    dry(q + 8);
+    const calm = cells.turbulence[q + 8]!;
+    const steep = steepCells(cells, R, ground);
+    expect([steep[q], steep[q + 8]]).toEqual([1, 0]);
+    drapeFaces(cells, R, ground, steep, falls);
     expect(cells.kind[q]).toBe(WaterKind.River);
-    expect(cells.depth[q]).toBe(1);
-    expect(cells.turbulence[q]).toBe(1);
-    expect(Math.hypot(cells.flowEast[q]!, cells.flowNorth[q]!)).toBeGreaterThan(0);
-    expect(cells.kind[q + 4]).toBe(WaterKind.Dry);
-    expect(cells.turbulence[q + 4]).toBe(calm);
+    expect(cells.depth[q]).toBe(SHEET.thick);
+    expect(cells.kind[q + 8]).toBe(WaterKind.Dry);
+    expect(cells.turbulence[q + 8]).toBe(calm);
+    // Its depth is 0 where the channel ends, half a cell past the last row of water.
+    const [wet, bank] = [20 * W + 15, 21 * W + 15];
+    expect(cells.depth[wet]).toBeCloseTo(0.5 * cell, 5);
+    expect(cells.depth[bank]).toBeCloseTo(-0.5 * cell, 5);
+    expect(cells.surface[bank]).toBe(NO_WATER);
+  });
+
+  it('draws a fall by the water that is shown, whiter toward the foot and straight down', () => {
+    const { cells, W, ground, falls } = fallAt(12, 18, 40);
+    drapeFaces(cells, R, ground, steepCells(cells, R, ground), falls);
+    const row = 16 * W;
+    // The plan's level is the foot's; the cells take the lip's above it and the face's between.
+    for (let i = 0; i < W; i++) expect(cells.level[row + i]).toBe(ground.shown[row + i]);
+    expect(cells.turbulence[row + 5]).toBeCloseTo(SHEET.brink, 5);
+    for (let i = 13; i < 18; i++)
+      expect(cells.turbulence[row + i]!).toBeGreaterThan(cells.turbulence[row + i - 1]!);
+    // So the sheet stands upright on the face, level over the lip, and runs down the face's axis.
+    const sheet = buildSheet(cells, R, ground.shown)!;
+    const { normal, flow } = sheet.attributes;
+    let face = 0;
+    for (const [at, { p, v }] of vertices(sheet, 32)) {
+      const up = p.normalize();
+      const upright = up.x * normal[3 * v]! + up.y * normal[3 * v + 1]! + up.z * normal[3 * v + 2]!;
+      const column = Number(at.split(',')[0]) - sheet.key.x * 32 + cells.border;
+      if (column < 11 || column > 19) expect(upright).toBeGreaterThan(0.999);
+      if (column < 13 || column > 17) continue;
+      face++;
+      expect(upright).toBeLessThan(0.3);
+      expect(flow[4 * v]!).toBeGreaterThan(0);
+      // Straight down by the ground, whose axes are askew here.
+      const askew = sheet.dualS.dot(sheet.dualT) / sheet.dualS.dot(sheet.dualS);
+      expect(flow[4 * v + 1]! / flow[4 * v]!).toBeCloseTo(askew, 1);
+    }
+    expect(face).toBeGreaterThan(100);
+  });
+
+  it('ends a fall where the channel’s own edge lies', () => {
+    const k = at(-1000, 1300, 11);
+    const cells = waterCells(k, 64, input);
+    const everywhere = new Uint8Array(cells.stride ** 2).fill(1);
+    // The sample's rivers have no falls: no bank of theirs is one, however steep.
+    const calm = fallWater(k, 64, cells.border, input, everywhere);
+    expect(calm.upper.every((u, q) => u < calm.lower[q]! && calm.half[q] === 0)).toBe(true);
+    // The same channels, all of them marked as falls.
+    const extra = input.source.extra.slice();
+    for (let e = EX.type; e < extra.length; e += EXTRA_FIELDS) extra[e]! |= EX_FLAGS.fall;
+    const marked = { radius: R, source: { ...input.source, extra } };
+    const falls = fallWater(k, 64, cells.border, marked, everywhere);
+    let checked = 0;
+    for (let q = 0; q < everywhere.length; q++) {
+      if (cells.kind[q] !== WaterKind.River) continue;
+      checked++;
+      expect(falls.past[q]!).toBeLessThan(0.01);
+      expect(falls.half[q]!).toBeGreaterThan(-falls.past[q]!);
+      expect(cells.level[q]!).toBeLessThanOrEqual(falls.upper[q]! + 1e-3);
+      expect(cells.level[q]!).toBeGreaterThanOrEqual(falls.lower[q]! - 1e-3);
+    }
+    expect(checked).toBeGreaterThan(200);
+    // Nothing is read where no face is.
+    const none = fallWater(k, 64, cells.border, marked, new Uint8Array(everywhere.length));
+    expect(Math.min(...none.past)).toBeGreaterThan(1e5);
+  });
+
+  it('gives a fall the water of the wider reaches above and below it', () => {
+    // Three reaches in a line, 100 m wide, and between them a fall of 9 m that is 60 m wide.
+    const k = at(-1000, 1300, 11);
+    const middle = cellDirection(k, 64, 32, 32);
+    const east = new Vec3d(middle.z, 0, -middle.x).normalize();
+    const place = (m: number) =>
+      middle
+        .clone()
+        .addScaled(east, m / R)
+        .normalize();
+    const reaches = [
+      [-90, 0, 100, 60, 150, 150],
+      [0, 9, 60, 60, 150, 110],
+      [9, 99, 60, 100, 110, 110],
+    ];
+    const data = new Float64Array(3 * RIVER_SEGMENT_FIELDS);
+    const extra = new Float32Array(3 * EXTRA_FIELDS);
+    reaches.forEach(([from, to, w0, w1, l0, l1], r) => {
+      const [a, b] = [place(from!), place(to!)];
+      data.set([a.x, a.y, a.z, b.x, b.y, b.z, w0!, w1!], r * RIVER_SEGMENT_FIELDS);
+      data.set([l0!, l1!], r * RIVER_SEGMENT_FIELDS + 10);
+    });
+    extra[EXTRA_FIELDS + EX.type] = EX_FLAGS.fall;
+    const source = { segments: { count: 3, data }, extra, forTile: () => [0, 1, 2] };
+    const stride = 66;
+    const falls = fallWater(k, 64, 1, { radius: R, source }, new Uint8Array(stride ** 2).fill(1));
+    let beside = 0;
+    let away = 0;
+    const north = new Vec3d(0, 1, 0).addScaled(middle, -middle.y).normalize();
+    for (let q = 0; q < stride ** 2; q++) {
+      const d = cellDirection(k, 64, (q % stride) - 1, Math.floor(q / stride) - 1);
+      const x = d.dot(east) * R;
+      const y = Math.abs(d.dot(north)) * R;
+      const [lip, foot] = [falls.upper[q]!, falls.lower[q]!];
+      // Past the fall's own edge, on a face that leans up to half as far along the river.
+      if (y > 42 && y < 70 && x > 0 && x < 20) {
+        beside++;
+        expect([lip, foot]).toEqual([150, 110]);
+        expect(falls.half[q]!).toBeGreaterThan(0);
+      }
+      // The river 60 m on is no fall, whatever its banks.
+      if (y < 40 && (x < -60 || x > 70)) {
+        away++;
+        expect(lip).toBeLessThan(foot);
+      }
+    }
+    expect(beside).toBeGreaterThan(10);
+    expect(away).toBeGreaterThan(100);
   });
 
   it('reads the ground in full wherever water stands', () => {
