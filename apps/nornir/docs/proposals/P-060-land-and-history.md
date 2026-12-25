@@ -74,4 +74,4 @@ For the engine it means **underground sites**: a plan of passages and rooms, tak
 
 ## Decision
 
-The direction is Niklas's (2026-12-25; D-1140, D-1142, D-1143). Open: the bounds of a great work in the ground (D-1142), the mesher (D-1144), the order (D-1145), commissions (D-1146), how many works (D-1156), the rock function in the contract (D-1157).
+The direction is Niklas's (2026-12-25; D-1140, D-1142, D-1143). Open: the bounds of a great work in the ground (D-1142), the mesher (D-1144), the order (D-1145), commissions (D-1146), the rock function in the contract (D-1157).

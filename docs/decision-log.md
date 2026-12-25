@@ -7418,9 +7418,11 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 **Decision.** A living ruler of a realm at peace begins a canal, dam, wall, mound, causeway, terraces or drains because of an event in the record: a fleet lost on the way round, a remembered hunger, two raids by one neighbor, a conqueror's death. The ruler guesses the labor, mostly too low. The work costs hands, harvest and lives each year, and war, plague, an heir or the ground can end it. The record logs each change that a work makes to capacity, ways and ports, and `checkRecord` replays them to today's land. A work closes none of the land's own ways; a wall makes the attack harder instead. **Rationale.** D-1142's conditions: a reason, a cost, consequences, a bound. Every later event that a work led to names it as a cause.
 
-### D-1156 · 2026-12-25 · open · How many great works, and how many still stand
+### D-1156 · 2026-12-25 · holds · How many great works, and how many still stand
 
 **Question.** Over 30 histories a typical one begins 33 works, two of them canals, and finishes one canal; 3 of 30 begin no canal. Of 171 finished dams 121 have burst by the present, and of 98 causeways 72 are broken. Is that the right measure? **Recommendation.** Keep it. A canal in two histories of three makes one worth finding, mounds never vanish, and a burst dam above a drowned village is a place to explore. `GREAT_WORKS_TUNING` changes each kind on its own.
+
+**Decided** 2026-12-25 (Niklas: "Please keep both."). Holds as recommended.
 
 ### D-1157 · 2026-12-25 · open · The rock function in the contract
 
