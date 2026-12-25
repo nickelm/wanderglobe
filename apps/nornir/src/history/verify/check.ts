@@ -711,6 +711,24 @@ function checkHalls(record: HistoryRecord, say: (text: string) => void): void {
       });
     });
   }
+  // The ground says today what the history says.
+  for (const t of record.traces) {
+    if (t.kind !== 'hall' || t.edit.call !== 'addUnderground') continue;
+    const h = by.get(t.settlement);
+    const { levels } = settlements[t.settlement];
+    const f = h?.falls.at(-1);
+    const lies = f && f.again < 0 ? f : undefined;
+    const x = lies?.holders.at(-1);
+    if (t.edit.fell !== lies?.cause) say(`trace ${t.id} (hall) fell by ${t.edit.fell}`);
+    if ((t.edit.holder?.name ?? '') !== (x && x.to < 0 ? x.words : ''))
+      say(`trace ${t.id} (hall) is held by ${t.edit.holder?.name}`);
+    if (t.edit.gates?.length !== h?.gates.length) say(`trace ${t.id} (hall) has lost a gate`);
+    for (let n = 1; n <= levels; n++) {
+      const now = h?.floors.findLast((y) => y.level === n)?.state ?? 'open';
+      if ((t.edit.floors?.find((y) => y.level === n)?.state ?? 'open') !== now)
+        say(`trace ${t.id} (hall) has floor ${n} otherwise than ${now}`);
+    }
+  }
   for (const s of settlements)
     for (const x of s.states)
       if (events[x.event].kind === 'hall-falls' && !by.get(s.id)?.falls.some((f) => f.event === x.event)) say(`settlement ${s.id} falls and has no history`); // prettier-ignore

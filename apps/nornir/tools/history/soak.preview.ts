@@ -16,8 +16,11 @@ import type { HistoryRecord, HistoryStats } from '../../src/history';
 import {
   checkRecord,
   decodeSnapshot,
+  FALL_CAUSES,
+  HALL_BEINGS,
   PEOPLES,
   quantile,
+  SIEGE_ENDS,
   simulateHistory,
   statsOf,
   WORK_KINDS,
@@ -226,6 +229,79 @@ function tell(runs: readonly Run[]): string {
     spread(
       'Halls a war left hungry',
       all.map((s) => s.hungry),
+    ),
+    ...FALL_CAUSES.map((cause) =>
+      spread(
+        `Halls that fell: ${cause}`,
+        all.map((s) => s.falls[cause]),
+      ),
+    ),
+    spread(
+      'Halls that fell in all',
+      all.map((s) => FALL_CAUSES.reduce((n, k) => n + s.falls[k], 0)),
+    ),
+    spread(
+      'Fallen halls today',
+      all.map((s) => s.fallen.today),
+    ),
+    spread(
+      'Of them held by something',
+      all.map((s) => s.fallen.held),
+    ),
+    spread(
+      'Fallen halls lived in again',
+      all.map((s) => s.fallen.again),
+    ),
+    ...HALL_BEINGS.map((being) =>
+      spread(
+        `Halls ever held by: ${being}`,
+        all.map((s) => s.holders[being]),
+      ),
+    ),
+    ...SIEGE_ENDS.map((end) =>
+      spread(
+        `Sieges of halls ended by: ${end}`,
+        all.map((s) => s.sieges[end]),
+      ),
+    ),
+    spread(
+      'Deep roads',
+      all.map((s) => s.deepRoads),
+    ),
+    spread(
+      'Wars for the valley that feeds a hall',
+      all.map((s) => s.hallWars.valley),
+    ),
+    spread(
+      'Wars for a vein',
+      all.map((s) => s.hallWars.vein),
+    ),
+    ...(['vättar', 'dvärgar'] as const).map((kind) =>
+      spread(
+        `Of the ${kind}, those who live beneath others`,
+        all.map((s) => s.below[kind]),
+        pct,
+      ),
+    ),
+    spread(
+      'Districts with a stratum below today',
+      all.map((s) => s.below.districts),
+    ),
+    spread(
+      'Of them under another lord than the fields',
+      all.map((s) => s.below.otherLord),
+    ),
+    spread(
+      'Of them under none',
+      all.map((s) => s.below.noLord),
+    ),
+    spread(
+      'Terms agreed with those below',
+      all.map((s) => s.below.tenancies),
+    ),
+    spread(
+      'Of them in force today',
+      all.map((s) => s.below.inForce),
     ),
     spread(
       'Caves ever used',

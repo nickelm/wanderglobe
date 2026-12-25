@@ -323,9 +323,14 @@ export type FloorState = 'open' | 'drowned' | 'collapsed' | 'dark';
 export type GateKind = 'gate' | 'second mouth' | 'deep road';
 export type GateState = 'open' | 'broken' | 'sealed';
 /** Water rose, the rock came down, it was dug for more than it bore, or by arms, sickness, an empty vein. */
-export type FallCause = 'water' | 'collapse' | 'greed' | 'siege' | 'plague' | 'vein';
+export const FALL_CAUSES = ['water', 'collapse', 'greed', 'siege', 'plague', 'vein'] as const;
+export type FallCause = (typeof FALL_CAUSES)[number];
 /** What lives in fallen halls (P-054). A gruvrå keeps a mine and harms nobody who greets her. */
-export type HallBeing = 'draugar' | 'lindorm' | 'drake' | 'jättar' | 'rövare' | 'gruvrå';
+export const HALL_BEINGS = ['draugar', 'lindorm', 'drake', 'jättar', 'rövare', 'gruvrå'] as const;
+export type HallBeing = (typeof HALL_BEINGS)[number];
+/** The gate was broken, bread ran out, a way round it was found, or the army went home. */
+export const SIEGE_ENDS = ['gate', 'hunger', 'second mouth', 'lifted'] as const;
+export type SiegeEnd = (typeof SIEGE_ENDS)[number];
 
 export interface HallSiege {
   /** The war it was part of, and who lay before the gate and who held it. */
@@ -337,7 +342,7 @@ export interface HallSiege {
   /** −1 while it lasts. */
   to: number;
   end: number;
-  outcome: '' | 'gate' | 'hunger' | 'second mouth' | 'lifted';
+  outcome: '' | SiegeEnd;
 }
 
 export interface HallHolder {

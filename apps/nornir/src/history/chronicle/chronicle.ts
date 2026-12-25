@@ -69,6 +69,12 @@ export class Chronicle {
       for (const w of e.who) note(w.ref, e.id);
       for (const x of e.effects) note(x.ref, e.id);
     }
+    // What came out of a fallen hall happened elsewhere, and is part of its story.
+    for (const h of record.halls)
+      for (const f of h.falls)
+        for (const x of f.holders)
+          for (const l of record.events[x.event].led)
+            if (record.events[l].kind === 'hall-wastes') note(`settlement/${h.settlement}`, l);
     // What a work led to is part of its story, whoever did it.
     for (const w of record.works)
       for (const e of [w.begunEvent, w.finishedEvent, w.endedEvent])

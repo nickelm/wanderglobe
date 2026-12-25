@@ -257,7 +257,7 @@ function asks(sim: Sim, s: LiveSettlement): Record<Sign, number> {
     water: (0.4 + deep) * (ramp(moisture[region], 0.25, 0.7) + (cave?.water ?? 0)),
     collapse: (0.35 + 0.7 * deep) * (0.7 + 0.5 * ramp(sim.land.s.regions.relief[region], 30, 90)),
     greed: 1.5 * deep * ramp(s.people, 400, 1500) * (0.4 + 1.2 * ore[region]),
-    vein: ore[region] > 0.1 ? 1.6 * deep : 0,
+    vein: ore[region] > 0.1 ? 2.4 * deep : 0,
   };
 }
 const CAUSES: readonly Sign[] = ['water', 'collapse', 'greed', 'vein'];

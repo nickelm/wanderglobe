@@ -1,7 +1,14 @@
 /** The shape of a history in numbers, and whether it went flat: one realm over all, or no events. */
 import { RegionMap, settlementPeopleAt, sizeOf } from '../record/timeline';
-import { PEOPLES, WORK_KINDS } from '../record/types';
-import type { HistoryRecord, PeopleKind, WorkKind } from '../record/types';
+import { FALL_CAUSES, HALL_BEINGS, PEOPLES, SIEGE_ENDS, WORK_KINDS } from '../record/types';
+import type {
+  FallCause,
+  HallBeing,
+  HistoryRecord,
+  PeopleKind,
+  SiegeEnd,
+  WorkKind,
+} from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 
 export interface HistoryStats {
@@ -48,6 +55,28 @@ export interface HistoryStats {
   /** Caves ever used and used today, and halls that went hungry when a war cut their roads. */
   caves: { used: number; today: number };
   hungry: number;
+  /** Halls that fell, by cause, those that lie fallen today and those something holds; and who ever held one. */
+  falls: Record<FallCause, number>;
+  fallen: { today: number; held: number; again: number };
+  holders: Record<HallBeing, number>;
+  /** Sieges of halls by how they ended, second mouths found, deep roads dug, wars for what halls live on. */
+  sieges: Record<SiegeEnd, number>;
+  deepRoads: number;
+  hallWars: { valley: number; vein: number };
+  /**
+   * Life beneath others: the share of each digging kind that lives beneath a people of another way,
+   * the districts it does so in today, those with another lord than the fields, those with none, and
+   * the terms ever agreed and in force.
+   */
+  below: {
+    vättar: number;
+    dvärgar: number;
+    districts: number;
+    otherLord: number;
+    noLord: number;
+    tenancies: number;
+    inForce: number;
+  };
   /** Great works by kind: how many were begun, done, given up, and lost after they were done. */
   works: Record<WorkKind, { begun: number; finished: number; givenUp: number; failed: number }>;
   /** Fleets lost on the long way round a neck, and canals dug for that. */
@@ -146,6 +175,64 @@ function countKinds(
     ...(snapshot ? { relief: { dvärgar: median(heights), land: median(land) } } : {}),
   };
 }
+
+/** The fate of halls, and life beneath others. */
+function countHalls(
+  record: HistoryRecord,
+): Pick<HistoryStats, 'falls' | 'fallen' | 'holders' | 'sieges' | 'deepRoads' | 'hallWars' | 'below'> {
+  const { regions, cultures } = record;
+  const tally = <K extends string>(keys: readonly K[], all: readonly string[]): Record<K, number> =>
+    Object.fromEntries(keys.map((k) => [k, all.filter((x) => x === k).length])) as Record<K, number>;
+  const falls = record.halls.flatMap((h) => h.falls);
+  const holders = falls.flatMap((f) => f.holders);
+  const n = regions.capacity.length;
+  const at = (regions.sampleYears.length - 1) * n;
+  const now = (log: HistoryRecord['regions']['owner']): Int16Array =>
+    new RegionMap(log, n).at(record.endYear, new Int16Array(n));
+  const [majority, owner] = [now(regions.culture), now(regions.owner)];
+  const [culture, lord] = [now(regions.below.culture), now(regions.below.owner)];
+  const all = { dvärgar: 0, vättar: 0 };
+  const beneath = { dvärgar: 0, vättar: 0 };
+  const below = { districts: 0, otherLord: 0, noLord: 0 };
+  for (let r = 0; r < n; r++) {
+    const people = regions.people[at + r];
+    if (majority[r] < 0 || people === 0) continue;
+    const less = regions.minority[r] >= 0 ? regions.minorityShare[r] / 255 : 0;
+    const most = cultures[majority[r]].people;
+    if (most === 'dvärgar' || most === 'vättar') all[most] += people * (1 - less);
+    const kind = less > 0 ? cultures[regions.minority[r]].people : undefined;
+    if (kind === 'dvärgar' || kind === 'vättar') {
+      all[kind] += people * less;
+      if (kind !== most) beneath[kind] += people * less;
+    }
+    if (culture[r] < 0) continue;
+    below.districts++;
+    if (lord[r] < 0) below.noLord++;
+    else if (lord[r] !== owner[r]) below.otherLord++;
+  }
+  return {
+    falls: tally(FALL_CAUSES, falls.map((f) => f.cause)),
+    fallen: {
+      today: falls.filter((f) => f.again < 0).length,
+      held: holders.filter((x) => x.to < 0).length,
+      again: falls.filter((f) => f.again >= 0).length,
+    },
+    holders: tally(HALL_BEINGS, holders.map((x) => x.being)),
+    sieges: tally(SIEGE_ENDS, record.halls.flatMap((h) => h.sieges.map((x) => x.outcome))),
+    deepRoads: record.deepRoads.length,
+    hallWars: {
+      valley: record.wars.filter((w) => w.over === 'valley').length,
+      vein: record.wars.filter((w) => w.over === 'vein').length,
+    },
+    below: {
+      ...below,
+      vättar: beneath.vättar / Math.max(1, all.vättar),
+      dvärgar: beneath.dvärgar / Math.max(1, all.dvärgar),
+      tenancies: record.tenancies.length,
+      inForce: record.tenancies.filter((t) => t.to < 0).length,
+    },
+  };
+} // prettier-ignore
 
 /** What was built, and what others made of it. */
 function countWorks(
@@ -272,6 +359,7 @@ export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapsh
       used: record.caves.length,
       today: record.caves.filter((c) => c.uses[c.uses.length - 1].to < 0).length,
     },
+    ...countHalls(record),
     ...countWorks(record),
     hungry: events.filter((e) => e.kind === 'famine' && e.war !== undefined).length,
     ruins: ruins.length,

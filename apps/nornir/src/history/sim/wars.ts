@@ -800,7 +800,8 @@ function march(sim: Sim, w: LiveWar): void {
   const town = seat >= 0 && sim.settlements[seat].people >= 1200;
   const hall = seat >= 0 && besieged(sim, seat);
   // Most armies leave a gate alone and take the fields.
-  const siege = (town || hall) && r.chance(hall ? 0.4 : 0.65);
+  // One army at a time lies before a gate.
+  const siege = (town || hall) && r.chance(hall ? 0.4 : 0.65) && !(hall && camped(sim, seat));
   if (siege && hall) {
     encamp(sim, w, us, them, lead, foe, seat, at, false, last);
     return;
@@ -910,6 +911,11 @@ const besieged = (sim: Sim, id: number): boolean => {
   return site.dwelling === 'hall' && rec.levels >= 3 && people >= 400;
 };
 
+const camped = (sim: Sim, id: number): boolean => {
+  const x = sim.halls.get(id)?.rec.sieges.at(-1);
+  return x !== undefined && x.to < 0;
+};
+
 /** A hall of theirs beneath fields that are ours already. */
 function stillShut(
   sim: Sim,
@@ -922,7 +928,8 @@ function stillShut(
       const foe = s && theirs.find((x) => x.id === s.owner);
       if (!foe) continue;
       const seat = sim.seatOf(region, (x) => x.site.dwelling === 'hall');
-      if (seat >= 0 && besieged(sim, seat)) return { lead, foe, seat, region };
+      if (seat >= 0 && besieged(sim, seat) && !camped(sim, seat))
+        return { lead, foe, seat, region };
     }
   return null;
 }
