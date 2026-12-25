@@ -112,6 +112,8 @@ export type CombatEvent =
       target: string;
       factor: number;
       duration: number;
+      /** There where the same blow has told of a `hit` just before: a style with the swing (WP-2.173). */
+      hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
   /** A landing hurt it (D-701); `health` is what is left. */
@@ -135,6 +137,8 @@ export interface Refusal {
   reason: RefusalReason;
   /** Seconds left (cooldowns), points needed (vigor), meters away (range). */
   value?: number;
+  /** The vigor is wanted for the next swing and not for now. */
+  bySwing?: true;
 }
 
 /** The words the interface shows for a refusal. */
@@ -148,6 +152,7 @@ export function refusalText(r: Refusal, action: CombatAction): string {
     case 'cooldown':
       return `${actionName(action)} is not ready (${Math.ceil(v)} s)`;
     case 'vigor':
+      if (r.bySwing) return 'Not enough vigor by the next swing';
       return `Not enough vigor (needs ${Math.ceil(v)})`;
     case 'noTarget':
       return 'No target';

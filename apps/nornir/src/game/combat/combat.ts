@@ -450,7 +450,9 @@ export class Combat {
       if (f.held === ability) return null;
       const { vigor } = this.n.abilities[ability];
       const due = Math.max(this.time, f.swingAt);
-      return this.vigorAt(f, due) < vigor - SHORT ? { reason: 'vigor', value: vigor } : null;
+      if (this.vigorAt(f, due) >= vigor - SHORT) return null;
+      const later = due > this.time + EPS;
+      return { reason: 'vigor', value: vigor, ...(later ? { bySwing: true } : {}) };
     }
     const own = (f.ready.get(ability) ?? 0) - this.time;
     const gcd = f.gcdUntil - this.time;
@@ -787,15 +789,16 @@ export class Combat {
     const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
     const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken);
     this.damage(to, scaled(amount), from.id, ability, from.critical, style && scaled(part));
-    if (style && ability === 'hamstring' && !to.dead) this.slow(from, to);
+    if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
   }
 
-  /** Hamstring cut's: the target goes at a share of its speed for a while. */
-  private slow(from: Fighter, to: Fighter): void {
+  /** Hamstring cut's: the target goes at a share of its speed for a while. `hit`: a hit was told. */
+  private slow(from: Fighter, to: Fighter, hit = false): void {
     const { slow: factor, duration } = this.n.abilities.hamstring;
     to.slowUntil = this.time + duration;
     to.slowFactor = factor;
-    this.emit({ type: 'slow', time: this.time, id: from.id, target: to.id, factor, duration });
+    const both = { time: this.time, id: from.id, target: to.id };
+    this.emit({ type: 'slow', ...both, factor, duration, ...(hit ? { hit } : {}) });
   }
 
   private damage(
