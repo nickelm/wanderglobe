@@ -287,7 +287,6 @@ function sectionLine(
   // A plunge pool ends at the face of its fall.
   if (along < 0 && (e[x0 + EX.type]! & EX_FLAGS.foot) !== 0) return false;
   const t = Math.min(1, Math.max(0, along));
-  const x = exact.hypot(px - t * ux, py - t * uy, pz - t * uz) * radius;
   const mix = (a: number, b: number) => a + (b - a) * t;
   const hw = mix(0.5 * d[o + 6]!, 0.5 * d[o + 7]!);
   const bank = mix(
@@ -298,6 +297,12 @@ function sectionLine(
   const wide = 1.16 * hw;
   const k = mix(e[x0 + EX.skewA]!, e[x0 + EX.skewB]!);
   const reach = sectionReach(wide, bank, e[x0 + EX.cut]!, canyon, k);
+  // Most segments listed lie too far off, by more than rounding hides.
+  const ox = px - t * ux;
+  const oy = py - t * uy;
+  const oz = pz - t * uz;
+  if ((ox * ox + oy * oy + oz * oz) * radius * radius > 1.0001 * reach * reach) return false;
+  const x = exact.hypot(ox, oy, oz) * radius;
   if (x >= reach) return false;
   // Left of the flow is positive: the normal of the chord's plane, up × along.
   const mx = ay * uz - az * uy;

@@ -103,6 +103,35 @@ describe('planned water', () => {
     ).toBe(false);
   });
 
+  it('stands exactly where the sections of all the channels put it', () => {
+    const p = planned();
+    const water = new RiverWater(p as unknown as ChannelSource, R);
+    // The brook is laid when a tile first asks.
+    p.source.forTile(tileForDirection(line[30]!, 9), 0);
+    const all = Array.from({ length: p.source.segments.count }, (_, i) => i);
+    expect(all.length).toBeGreaterThan(line.length);
+    const out = { depth: 0, width: 0, surface: 0 };
+    const section = { h: 0, water: 0 };
+    let wet = 0;
+    for (const [on, i] of [
+      [line, 20],
+      [line, 41],
+      [brookLine, 30],
+    ] as const)
+      for (let m = -300; m <= 300; m += on === line ? 0.7 : 0.13)
+        for (const ground of [60, 57, 40]) {
+          const d = beside(on, i, m);
+          const s = sectionsAt(p.source, all, d, ground, R, section);
+          const stands = s.water - s.h > 0.01;
+          expect(water.at(d, ground, () => 0, out)).toBe(stands);
+          if (!stands) continue;
+          wet++;
+          expect(out.depth).toBe(s.water - s.h);
+          expect(out.surface).toBe(s.water);
+        }
+    expect(wet).toBeGreaterThan(1000);
+  });
+
   it('calls the water in a carved channel a river, and stands a body on its bed', () => {
     const p = planned();
     const level = p.source.segments.data[30 * 12 + 10]!;

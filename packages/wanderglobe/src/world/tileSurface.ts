@@ -63,18 +63,25 @@ export function dataHeight(data: TileHeights, fx: number, fy: number): number {
   const yLo = Math.min(y0, Math.max(lo, -oy));
   const yHi = Math.max(y0 + 1, Math.min(hi, n - oy));
   const h = data.height;
-  const at = (i: number, j: number) => h[(j + TILE_BORDER) * TILE_STRIDE + i + TILE_BORDER]!;
   // Relative to the sample at (x0, y0), so float32 on the GPU keeps millimeters.
-  const base = at(x0, y0);
+  const base = h[(y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER]!;
+  const i0 = Math.min(xHi, Math.max(xLo, x0 - 1)) + TILE_BORDER;
+  const i1 = Math.min(xHi, Math.max(xLo, x0)) + TILE_BORDER;
+  const i2 = Math.min(xHi, Math.max(xLo, x0 + 1)) + TILE_BORDER;
+  const i3 = Math.min(xHi, Math.max(xLo, x0 + 2)) + TILE_BORDER;
+  const w0 = WX[0]!;
+  const w1 = WX[1]!;
+  const w2 = WX[2]!;
+  const w3 = WX[3]!;
   let sum = 0;
   for (let b = 0; b < 4; b++) {
-    const j = Math.min(yHi, Math.max(yLo, y0 + b - 1));
-    let row = 0;
-    for (let a = 0; a < 4; a++) {
-      const i = Math.min(xHi, Math.max(xLo, x0 + a - 1));
-      row += WX[a]! * (at(i, j) - base);
-    }
-    sum += WY[b]! * row;
+    const o = (Math.min(yHi, Math.max(yLo, y0 + b - 1)) + TILE_BORDER) * TILE_STRIDE;
+    sum +=
+      WY[b]! *
+      (w0 * (h[o + i0]! - base) +
+        w1 * (h[o + i1]! - base) +
+        w2 * (h[o + i2]! - base) +
+        w3 * (h[o + i3]! - base));
   }
   return base + sum;
 }
