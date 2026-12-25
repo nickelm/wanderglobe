@@ -7019,3 +7019,87 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 **One who backs away the whole time**, in whole fights: a människa's, a dvärg's and an alv's rövare, and the bärsärkar of the människor and the vättar, leave the same health as to one who stands. An alv's bärsärk leaves 177 for 142, a människa's ulvhedin 140 for 112, an alv's 181 for 159, for one of their blows less lands. The heavy ones at 6 m/s come to the end of their leash and go home unbeaten: a troll's rövare after as many blows as one who stands takes, a dvärg's or a troll's bärsärk after one for three, their ulvhednar after two for five. The draug, at 3.2 m/s, is left behind, and neither strikes. So backing away can save a blow, and with the slow ones the fight is not won by it.
 
 **Open, with a recommendation.** One who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight and walking all. Shall that be closed too? **Recommended:** after the first play. It is the troll's own weakness, and it asks for running all the time.
+
+### D-1067 · 2026-12-25 · holds, on trial with D-1038 · How a style goes with the swing
+
+**Decision** (Niklas, 2026-12-24: "Just DAoC."; 2026-12-25: swings are not manual, D-1066). `Combat.styles` is `atOnce`, D-054's rule and the default, or `swing`, the one on trial (WP-2.173). The first is as it was, event for event, in 108 seeded fights against the code before.
+
+**The original's in it.** A style is queued for the next swing of the weapon, and choosing it again takes it off the queue ([the maker][gb]). It adds (base + (training − the style's level) × growth) × swing × modifier to the plain blow ([damage][cd]). The swing is the one after quickness and haste, never under 1.5 s, and the modifier has the attribute and the random spread in it, so one draw spreads the blow and the style alike. The original queues a second style for when the first one's requirement fails; none of ours has a requirement yet, so one is held, and another takes its place.
+
+**Ours in it**, where no source was found:
+
+1. **Holding** asks for no target, reach, facing or global cooldown and starts none. A style is refused only to the dead, and where the vigor will not reach its cost as the next swing is due, with the styles on their way counted as paid. If the swing is due already and waits for its target, the vigor has to be there now. A refusal leaves another held style where it was.
+2. **The vigor** is paid as the blow lands. A blow that comes to nothing costs none.
+3. **Short of vigor as the swing begins**, a plain blow goes, the refusal is told and the style is let go. Nothing in the game takes vigor in between yet, so this does not come up in play.
+4. **It stays held** when the target is lost, cleared or changed, and when the weapon is changed, and goes as that weapon's. Death, a revival (a reset, a load) and a change of the rule let it go.
+5. **_Strike_ adds 10 points for each second of the swing** and _Hamstring cut_ none: that one is the plain blow with the slow on top. A människa's sword so adds 35.3 every 3.53 s, a dagger 23.5 every 2.35 s and a maul 53.9 every 5.39 s.
+6. **In a shape** a critical hit is one as a whole, and the bear's 1.5 is on the plain blow alone, as D-1040 has it.
+
+_Second wind_ goes off at once with its own cooldown and the global one, which no style asks about under this rule.
+
+[gb]: https://www.darkageofcamelot.com/article/friday-grab-bag-04302021
+[cd]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
+
+### D-1068 · 2026-12-25 · open · Whether a style's vigor grows with the swing
+
+**Question** (WP-2.173). A style adds damage by the length of its swing. Shall its cost go by that too? **The code today:** _Strike_ costs 35 with every weapon. No source was found that says how the original's cost goes with a weapon's speed.
+
+**Measured:** damage a second over 60 s by a människa against a target that does not die, _Strike_ whenever it may be, 100 vigor at first and 10 a second back; the mean of 60 seeds. In brackets, the swings that carried a style. The third column costs 35 for a sword's 3.53 s and in proportion for every other swing, after haste.
+
+| Shape | Weapon           | At once, 35 | With the swing, 35 | With the swing, in proportion |
+| ----- | ---------------- | ----------- | ------------------ | ----------------------------- |
+| Calm  | dagger           | 20.2        | 16.6 (19 of 26)    | 19.3 (26 of 26)               |
+| Calm  | sword            | 20.4        | 19.3 (17 of 17)    | 19.3 (17 of 17)               |
+| Calm  | maul             | 22.7        | 22.4 (12 of 12)    | 22.4 (12 of 12)               |
+| Calm  | sword and dagger | 20.5        | 18.7 (19 of 21)    | 19.7 (21 of 21)               |
+| Bear  | dagger           | 38.5        | 32.9 (19 of 26)    | 37.1 (26 of 26)               |
+| Bear  | sword            | 38.9        | 37.3 (17 of 17)    | 37.3 (17 of 17)               |
+| Bear  | maul             | 44.4        | 44.2 (12 of 12)    | 44.2 (12 of 12)               |
+| Bear  | sword and dagger | 39.0        | 36.3 (19 of 21)    | 37.8 (21 of 21)               |
+| Wolf  | dagger           | 38.4        | 28.9 (19 of 39)    | 37.0 (39 of 39)               |
+| Wolf  | sword            | 39.2        | 33.6 (19 of 26)    | 37.8 (26 of 26)               |
+| Wolf  | maul             | 42.6        | 41.5 (17 of 17)    | 41.5 (17 of 17)               |
+| Wolf  | sword and dagger | 38.7        | 31.2 (19 of 31)    | 37.3 (31 of 31)               |
+
+**What the flat cost does.** A swing under 3.5 s does not bring back 35 points, so a fast weapon goes without a style on some of its swings, and its styles are the light ones. Over ten minutes a dagger does 82% of a sword's damage a second. D-1040's equality of the two paths holds for the blow and for a style on every swing; with the flat cost the wolf does 0.89 of the bear's damage with a dagger, 0.87 with a sword, 0.88 with two weapons and 1.00 with a maul. In proportion to the swing it is 1.00 with each.
+
+**A third way**, in proportion to the weapon's own swing before haste, makes the calm weapons equal and leaves the wolf at 0.86 to 0.88 of the bear with every weapon.
+
+**Recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. The cost of a style would then be told for the weapon in hand: 23 for a dagger, 35 for a sword, 54 for a maul. If the original's own rule is found first, that one goes before.
+
+**Beside it.** Under either cost a sword and a maul carry _Strike_ on every swing, and the vigor stands at 74 to 89 of 100 on average, where today's rule keeps it at 20. Vigor then limits nobody but by _Hamstring cut_. **Recommended:** left for the first play; more styles and training (phase 5) will want it.
+
+### D-1069 · 2026-12-25 · open · How much Strike adds with the swing
+
+**Question** (WP-2.173). **The code today:** 10 points a second of the swing, so that a människa with a sword does the damage a second of today's rule over a long fight, 19.1 for 19.4. A short fight is another matter. Today's rule opens with a blow and two _Strikes_ inside two seconds from the full vigor; with the swing there is one blow each 3.5 s, so the opening is gone, and the fights of `tests/foesBalance.test.ts`'s scripted player last 23% longer on average.
+
+| Against                 | At once          | Swing, 10 a second | Swing, 13 a second |
+| ----------------------- | ---------------- | ------------------ | ------------------ |
+| Rövare, människa        | 5.5 s, 175 left  | 5.9 s, 172 left    | 5.9 s, 172 left    |
+| Rövare, dvärg           | 6.9 s, 143 left  | 9.7 s, 139 left    | 9.7 s, 139 left    |
+| Rövare, alv             | 5.8 s, 175 left  | 5.9 s, 175 left    | 5.7 s, 175 left    |
+| Rövare, vätte           | 2.4 s, 200 left  | 2.4 s, 200 left    | 2.4 s, 200 left    |
+| Rövare, troll           | 12.6 s, 102 left | 15.8 s, 79 left    | 13.2 s, 111 left   |
+| Bärsärk, människa       | 9.2 s, 113 left  | 10.7 s, 130 left   | 9.4 s, 149 left    |
+| Bärsärk, dvärg          | 13.5 s, 88 left  | 15.9 s, 66 left    | 13.4 s, 96 left    |
+| Bärsärk, alv            | 6.5 s, 144 left  | 9.0 s, 160 left    | 7.3 s, 172 left    |
+| Bärsärk, vätte          | 4.0 s, 191 left  | 5.9 s, 191 left    | 4.6 s, 194 left    |
+| Bärsärk, troll          | 13.7 s, wins 58% | 16.3 s, wins 20%   | 14.3 s, wins 42%   |
+| Ulvhedin, människa      | 9.4 s, 111 left  | 12.1 s, 84 left    | 9.5 s, 129 left    |
+| Ulvhedin, dvärg         | 14.6 s, 71 left  | 16.6 s, 59 left    | 14.3 s, 65 left    |
+| Ulvhedin, alv           | 6.6 s, 159 left  | 9.2 s, 141 left    | 8.2 s, 143 left    |
+| Ulvhedin, vätte         | 4.7 s, 192 left  | 5.9 s, 184 left    | 5.3 s, 187 left    |
+| Ulvhedin, troll         | 15.3 s, wins 52% | 17.0 s, wins 52%   | 15.6 s, wins 82%   |
+| Draug, at night         | 12.3 s, 110 left | 15.9 s, 82 left    | 14.9 s, 76 left    |
+| two rövare, människor   | 10.9 s, 127 left | 11.9 s, 96 left    | 11.9 s, 102 left   |
+| two rövare, alver       | 10.4 s, 121 left | 13.0 s, 128 left   | 11.8 s, 125 left   |
+| four rövare, vättar     | 10.6 s, 149 left | 12.0 s, 124 left   | 12.0 s, 124 left   |
+| two bärsärkar, människa | 17.0 s, wins 58% | 16.9 s, wins 28%   | 17.2 s, wins 80%   |
+| two vargar              | 5.2 s, 177 left  | 7.5 s, 169 left    | 4.5 s, 189 left    |
+| three vargar            | 7.9 s, 136 left  | 11.8 s, 121 left   | 8.1 s, 145 left    |
+| four vargar             | 12.1 s, 92 left  | 16.9 s, 72 left    | 11.5 s, 100 left   |
+| three under a jättevarg | 20.1 s, wins 82% | 21.7 s, wins 18%   | 19.1 s, wins 98%   |
+
+Forty fights of each over eight seeds, all won where no share is given but one of the forty against four vargar at 10. A varg's 65 health is about what a sword's blow and a style of 10 a second do together, 56 to 79, so the packs turn on whether that one hit fells it.
+
+**Options:** 10 a second, and longer fights; 13, with which they last 7% longer than today and leave 2 points of health more on average; or 10 with less health to the foes, which would change today's rule too. **Recommended:** 13 for the first play, so that the two rules are compared in fights of one length. The damage a second over a long fight is then 22, 14% over today's.

@@ -28,7 +28,8 @@ Since WP-2.172 (2026-12-25):
 - **A rage** gives critical hits in every shape, the bear's a blow 1.5 times as heavy and the wolf's a third of haste (D-1040).
 - **The interface.** The player's frame has the swing, the blow and what makes them; a line over the bar fills until the next swing.
 - **Blows land.** One that was begun in reach lands wherever its target goes (D-1066): dodging is no more manual than the swing is. The player and the foes with weapons begin a blow from equally far, 3.5 m.
-- **Not yet:** a style's damage and its going with the swing (WP-2.173); training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
+- **Styles with the swing** as a second rule beside the global cooldown's (`Combat.styles`, WP-2.173, D-1067), headless and off by default; the switch on the page is to follow.
+- **Not yet:** training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
 
 ## The original's rules
 

@@ -66,7 +66,8 @@ export const COMBAT = {
   /**
    * The three abilities (D-707). Each starts the global cooldown, but for a style that goes with the
    * swing (`Combat.styles`, WP-2.173): that one takes the swing's wind-up, and adds `base` for each
-   * second of the swing (`styleDamage`, `../rules`) in place of a damage of its own.
+   * second of the swing (`styleDamage`, `../rules`) in place of a damage of its own. Its vigor is
+   * the same with every weapon (D-1068).
    */
   abilities: {
     strike: {
@@ -81,7 +82,7 @@ export const COMBAT = {
        */
       seconds: 4.1,
       windup: 0.3,
-      /** With the swing: 35 points on a sword's 3.53 s, and 10 a second with every weapon. */
+      /** With the swing: 35 points on a sword's 3.53 s, and 10 a second with every weapon (D-1069). */
       base: 10,
     },
     hamstring: {

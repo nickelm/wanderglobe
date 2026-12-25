@@ -3485,6 +3485,14 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 
 **Done when:** the traces, the hints and the touch buttons work under both rules; no swing is lost or doubled by a style chosen late; tests; `npm run check` passes.
 
+**The rules built 2026-12-25; the switch, the interface and the traces are to follow.**
+
+- **The rule** (`src/game/combat/combat.ts`, `Combat.styles`; D-1067): `atOnce`, today's and the default, or `swing`. With the swing a style is held for the next one, may be changed or let go, asks for no target and no global cooldown, and goes in one blow with a swing that the auto-attack begins by its own rules. The vigor is paid as the blow lands. A style chosen while a blow is under way waits for the next.
+- **The formula** (`styleDamage`, `src/game/rules/swing.ts`) is the original's; _Strike_ adds 10 points for each second of the swing, _Hamstring cut_ none beyond the plain blow.
+- **For the interface:** `Fighter.held`, the event `held` with what is held, what was and how it changed, `Combat.styleAccount` (the vigor it will take, whether that will be there, what it adds, when the swing is due and whether it goes or waits), and `style` on a hit, the points of it that are the style's. A _Hamstring cut_ with the swing tells of a hit and of a slow, where at once it tells of a slow alone.
+- **Tests** (`tests/swingStyles.test.ts`): among them a style chosen at each 1/60 s of a swing goes with one swing, the next, and every swing comes when it does without styles.
+- **Questions:** whether a style's cost grows with the swing (D-1068), and how much _Strike_ adds, for the fights last 23% longer with the swing (D-1069).
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
