@@ -51,6 +51,8 @@ export interface Blow {
   how: string;
   /** How hard it struck, 0..1; it fades by half in 25 years. */
   force: number;
+  /** Of those in its region, the only ones it struck: who live in this way; all without it. */
+  dwelling?: Dwelling;
 }
 
 export interface LiveRealm {
@@ -311,6 +313,12 @@ export class Sim {
   /** The largest minority and its share. */
   readonly minority: Int16Array;
   readonly minorityShare: Float32Array;
+  /**
+   * How far the people of a region have taken up their rulers' speech, 0..1, where the minority's
+   * place is held by a people that lives under or over them; and which culture teaches them.
+   */
+  readonly taught: Float32Array;
+  readonly teacher: Int16Array;
   /** How laid waste the land is, 0..1; it heals. */
   readonly waste: Float32Array;
   /** What the climate leaves of the harvest, 1 in a common year. */
@@ -359,6 +367,8 @@ export class Sim {
     this.corrupter = new Int16Array(n).fill(-1);
     this.minority = new Int16Array(n).fill(-1);
     this.minorityShare = new Float32Array(n);
+    this.taught = new Float32Array(n);
+    this.teacher = new Int16Array(n).fill(-1);
     this.waste = new Float32Array(n);
     this.harvest = new Float32Array(n).fill(1);
     this.fed = new Float32Array(n);
@@ -404,10 +414,17 @@ export class Sim {
   // ---- Memory: what befell a realm or a region, to be named as a cause ----
 
   /** Notes a blow to a region and the realm that holds it. */
-  strike(region: number, event: number, how: string, force: number): void {
+  strike(region: number, event: number, how: string, force: number, dwelling?: Dwelling): void {
     const list = this.blows[region];
-    list.push({ event, year: this.year, how, force });
+    list.push({ event, year: this.year, how, force, ...(dwelling ? { dwelling } : {}) });
     if (list.length > 6) list.shift();
+  }
+
+  /** The blows of a region that struck those who live in one way there. */
+  blowsOn(region: number, dwelling: Dwelling): readonly Blow[] {
+    const all = this.blows[region];
+    const others = all.some((b) => b.dwelling && b.dwelling !== dwelling);
+    return others ? all.filter((b) => !b.dwelling || b.dwelling === dwelling) : all;
   }
 
   strikeRealm(realm: LiveRealm, event: number, how: string, force: number): void {
@@ -518,12 +535,25 @@ export class Sim {
     return other ? all.filter((id) => this.settlements[id].site.dwelling === dwelling) : all;
   }
 
-  /** The largest settlement that stands in a region, −1 for none. */
-  seatOf(region: number): number {
+  /** The largest settlement that stands in a region, −1 for none; of those that `fits` holds for. */
+  seatOf(region: number, fits?: (s: LiveSettlement) => boolean): number {
     let best = -1;
-    for (const s of this.standing[region])
+    for (const s of this.standing[region]) {
+      if (fits && !fits(this.settlements[s])) continue;
       if (best < 0 || this.settlements[s].people > this.settlements[best].people) best = s;
+    }
     return best;
+  }
+
+  /** Where a court of a kind of people would sit in a region: in a home like its own, or else the largest. */
+  courtIn(region: number, kind = this.kindIn(region)): number {
+    const own = kind ? this.seatOf(region, (s) => s.site.dwelling === DWELLS[kind]) : -1;
+    return own >= 0 ? own : this.seatOf(region);
+  }
+
+  /** The largest settlement of a region where ships land, −1 for none. */
+  portIn(region: number): number {
+    return this.seatOf(region, (s) => this.ground.isPort(s.site));
   }
 
   /** How to speak of a region in a sentence. */

@@ -8,6 +8,7 @@ import { counted } from '../chronicle/prose';
 import { ramp } from '../maths';
 import type { Aspect, Cause, EntityRef } from '../record/types';
 import { burialForm } from './burials';
+import type { Dwelling } from './land';
 import { draw } from './state';
 import type { Sim } from './state';
 
@@ -238,7 +239,7 @@ function cult(sim: Sim): Deed | null {
 const KILLS: readonly (readonly [text: string, what: string])[] = [
   ['killed {it} that had come down on {at}', 'killed {it} at {at}'],
   ['followed the tracks of {it} up from the fields of {at}, and the place had peace after that', 'tracked down {it} at {at}'],
-  ['met {it} on the road to {at} and left it dead there', 'killed {it} on the road to {at}'],
+  ['met {it} on the road to {at} and left {them} dead there', 'killed {it} on the road to {at}'],
   ['kept watch three nights over the folds of {at} and killed {it} on the last', 'killed {it} at the folds of {at}'],
 ]; // prettier-ignore
 
@@ -259,7 +260,11 @@ function beast(sim: Sim, ring: Uint8Array): Deed | null {
   // A far land's own beings come before those told of everywhere.
   const being = list[draw(r, list.map((x) => (x.rings ? 1.2 : x.way ? 0.6 : 1)))]; // prettier-ignore
   const place = `{settlement/${seat}}`;
-  const fill = (s: string): string => s.replace('{it}', being.name).replaceAll('{at}', place);
+  const fill = (s: string): string =>
+    s
+      .replace('{it}', being.name)
+      .replace('{them}', /^two /.test(being.name) ? 'them' : 'it')
+      .replaceAll('{at}', place);
   const [text, what] = (being.way ?? r.pick(KILLS)).map(fill);
   const near = `{shard/${shard.rec.id}}`;
   const days = Math.max(1, Math.round(shard.far[at] / 30));
@@ -414,6 +419,13 @@ function sickness(sim: Sim): Deed | null {
   };
 }
 
+/** The ways through a place and out of it, by how its people live. */
+const INSIDE: Readonly<Record<Dwelling, { ways: string; out: string }>> = {
+  above: { ways: 'streets', out: 'the drains' },
+  hall: { ways: 'halls', out: 'the air shafts' },
+  bank: { ways: 'passages', out: 'the back doors' },
+};
+
 function war(sim: Sim): Deed | null {
   const e = recent(sim, ['siege', 'battle', 'settlement-sacked'], 2);
   if (!e || sim.people[e.region] < 60) return null;
@@ -421,6 +433,7 @@ function war(sim: Sim): Deed | null {
   const seat = seatIn(sim, e.region);
   if (seat < 0 || sim.owner[e.region] < 0) return null;
   const place = `{settlement/${seat}}`;
+  const { dwelling } = sim.settlements[seat].site;
   const [text, what, tried, where] = r.pick([
     [
       `held the bridge below ${place} for a night while its people crossed`,
@@ -429,10 +442,10 @@ function war(sim: Sim): Deed | null {
       `on the bridge below ${place}`,
     ],
     [
-      `brought the children out of ${place} by the drains`,
+      `brought the children out of ${place} by ${INSIDE[dwelling].out}`,
       `brought the children out of ${place}`,
       `went back into ${place} for the last of its children`,
-      `in the streets of ${place}`,
+      `in the ${INSIDE[dwelling].ways} of ${place}`,
     ],
     [
       `stole back the banner of ${place} from the enemy camp`,
@@ -513,7 +526,7 @@ function sea(sim: Sim, ring: Uint8Array): Deed | null {
     r,
     Array.from(sim.ground.harbor, (h, i) => (h > 0.4 && sim.people[i] > 300 ? h : 0)),
   );
-  const seat = seatIn(sim, at);
+  const seat = at < 0 ? -1 : sim.portIn(at);
   if (seat < 0) return null;
   const place = `{settlement/${seat}}`;
   const [fact, text, what] = r.pick([
@@ -570,7 +583,7 @@ function great(sim: Sim): Deed | null {
       p < 200 ? 0 : water ? ramp(sim.ground.harbor[i], 0.4, 0.8) : ramp(s.top[i], 1200, 2600),
     ),
   );
-  const seat = seatIn(sim, at);
+  const seat = at < 0 ? -1 : water ? sim.portIn(at) : sim.seatOf(at, (s) => !s.rec.under);
   if (seat < 0 || !sim.isNews(water ? 'havsorm' : 'jätteörn', 300)) return null;
   const place = `{settlement/${seat}}`;
   return {

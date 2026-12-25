@@ -100,7 +100,7 @@ export interface Cave {
 }
 
 /** Ground over a cave from which a hall can be made of it, and not only a dwelling (m). */
-const HALL_COVER = 30;
+const HALL_COVER = 180;
 
 export class Land {
   readonly count: number;
@@ -261,6 +261,11 @@ export class Land {
   /** The habitability of a site's own ground, 0..1. */
   quality(site: Site): number {
     return this.s.places.quality[site.place];
+  }
+
+  /** How far down from a site's door people could dig (m). */
+  deepOf(site: Site): number {
+    return this.s.places.deep[site.place];
   }
 
   /** The rock beneath a site. */

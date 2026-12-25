@@ -10,6 +10,18 @@ const snapshot = decodeSnapshot(
 );
 const land = new Land(snapshot);
 
+/** The ways a stage could read the bare land where works may have changed it. */
+const PAST_THE_WORKS: readonly RegExp[] = [
+  /natural(Ways|Capacity)|goodsAt/,
+  /(?<!\bground\s*)\.concepts\(/,
+  /(?<!\bground\s*)\.harbor\b/,
+  /[\w)\]]\[['"`](harbor|port|edges|crossings|naturalWays|naturalCapacity)['"`]\]/,
+  // Taken out of an object, under its own name or another: only ever out of `ground`.
+  /\{[^{}]*\bharbor\b[^{}]*\}\s*=(?!\s*sim\.ground\b)/,
+  /\{[^{}]*\b(port|edges|crossings)\b[^{}'"`]*\}\s*=\s*/,
+  /\.(port|edges|crossings|flags)\b|PLACE_PORT/,
+];
+
 /** Two shores of one landmass, neither a harbor, far from each other by every way there is. */
 function farShores(ground: WorkedLand): [number, number] {
   const { coast, harbor, landmass } = snapshot.regions;
@@ -123,6 +135,28 @@ describe('the land as works leave it', () => {
     expect(stateOf(new WorkedLand(land))).toEqual(before);
   });
 
+  it('knows a stage that goes past it', () => {
+    for (const code of [
+      'const { harbor } = land.s.regions;',
+      'const { harbor: h, coast } = r;',
+      'x.s.regions.harbor[i]',
+      "r['harbor'][i]",
+      'const s = sim.land.sites[i]; if (s.port) go();',
+      'const { port, dir } = site;',
+      'sim.land.s.crossings.count',
+      'const l = sim.land; l.concepts(i)',
+      'places.flags[i] & PLACE_PORT',
+    ])
+      expect(PAST_THE_WORKS.some((x) => x.test(code)), code).toBe(true); // prettier-ignore
+    for (const code of [
+      'sim.ground.harbor[i] > 0.4',
+      'const { harbor } = sim.ground;',
+      'sim.ground.concepts(region, site)',
+      'sim.portIn(at)',
+    ])
+      expect(PAST_THE_WORKS.some((x) => x.test(code)), code).toBe(false); // prettier-ignore
+  });
+
   it('is the only one the stages ask', () => {
     // The record keeps the capacity of the land without works; everything else asks for today's.
     const dir = join(import.meta.dirname, '../src/history/sim');
@@ -132,8 +166,7 @@ describe('the land as works leave it', () => {
         /capacity: Float32Array\.from\(land\.naturalCapacity\)/,
         '',
       );
-      expect(code, file).not.toMatch(/natural(Ways|Capacity)|goodsAt|land\.concepts/);
-      expect(code, file).not.toMatch(/(regions|\bs)\.harbor|harbor[^}]*\} = .*land\.s|site\.port/);
+      for (const past of PAST_THE_WORKS) expect(code, file).not.toMatch(past);
     }
   });
 });

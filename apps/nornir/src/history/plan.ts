@@ -6,6 +6,7 @@
  */
 import { settlementPeopleAt } from './record/timeline';
 import type { HistoryRecord } from './record/types';
+import { DWELLS } from './sim/under';
 import type { HistorySnapshot, PlaceKind } from './snapshot/format';
 import { PLACE_COAST, PLACE_PORT, PLACE_RIVER } from './snapshot/tables';
 
@@ -21,7 +22,10 @@ export interface PlannedSettlement {
   coast: boolean;
   /** Years since it was founded, however often it stood empty between. */
   age: number;
-  /** The people that lives there now, and the one that built it: the look of old and new streets. */
+  /**
+   * The people that lives there now, and the one that built it: the look of old and new streets. In a
+   * district two peoples share, a hall or a dwelling has the one that lives so, and a village the other.
+   */
   culture: number;
   builders: number;
   /** The realm it is the capital of, −1 for none. */
@@ -59,6 +63,12 @@ export function settlementPlan(
   const culture = new Int32Array(regions.capacity.length).fill(-1);
   const log = regions.culture;
   for (let k = 0; k < log.region.length; k++) culture[log.region[k]] = log.value[k];
+  /** Who lives in a settlement: those of its region who live as its builders did. */
+  const livesIn = (s: HistoryRecord['settlements'][number]): number => {
+    const way = DWELLS[record.cultures[s.culture].people];
+    const here = [culture[s.region], regions.minority[s.region]];
+    return here.find((c) => c >= 0 && DWELLS[record.cultures[c].people] === way) ?? s.culture;
+  };
   const seats = new Map(
     record.realms
       .filter((r) => r.died < 0)
@@ -78,7 +88,7 @@ export function settlementPlan(
         river: (flags & PLACE_RIVER) !== 0,
         coast: (flags & PLACE_COAST) !== 0,
         age: endYear - s.founded,
-        culture: culture[s.region],
+        culture: livesIn(s),
         builders: s.culture,
         capitalOf: seats.get(s.id) ?? -1,
         under: s.under,

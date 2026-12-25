@@ -27,6 +27,7 @@ import {
 } from './persons';
 import { draw, SAMPLE_YEARS, STRAIT, TICK } from './state';
 import type { Claim, LiveRealm, Relation, Sim } from './state';
+import { DWELLS } from './under';
 
 export const REALM_TUNING = {
   /** Fewest people of a district that raises a chief. */
@@ -69,7 +70,8 @@ export interface NewRealm {
 export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
   let capital = -1;
   for (const i of o.regions) {
-    const seat = sim.seatOf(i);
+    // The people of the land found it, not those who live beneath them.
+    const seat = sim.courtIn(i);
     if (
       seat >= 0 &&
       (capital < 0 || sim.settlements[seat].people > sim.settlements[capital].people)
@@ -256,7 +258,7 @@ export function raiseChiefs(sim: Sim): void {
   const r = sim.rng('chiefs');
   for (let i = 0; i < sim.land.count; i++) {
     if (sim.owner[i] >= 0 || sim.people[i] < REALM_TUNING.people || sim.culture[i] < 0) continue;
-    const seat = sim.seatOf(i);
+    const seat = sim.courtIn(i);
     if (seat < 0) continue;
     const beside = sim.ground.ways[i].find((w) => !w.bySea && sim.owner[w.to] >= 0);
     const chance =
@@ -1000,13 +1002,23 @@ function drifted(sim: Sim, live: LiveRealm): Cause[] {
   return [bentCause(bent, `, and strange to the {culture/${live.rec.culture}} over them`)];
 }
 
-function newCapital(sim: Sim, live: LiveRealm): boolean {
+/** The greatest town of a realm, one of its own people's before a larger one of others; −1 for none. */
+export function greatestTown(sim: Sim, live: LiveRealm): number {
+  const kind = sim.cultures[live.rec.culture].rec.people;
+  const worth = (id: number): number => {
+    const { people, site } = sim.settlements[id];
+    return people * (site.dwelling === DWELLS[kind] ? 1 : 0.3);
+  };
   let best = -1;
   for (const i of live.regions) {
-    const seat = sim.seatOf(i);
-    if (seat >= 0 && (best < 0 || sim.settlements[seat].people > sim.settlements[best].people))
-      best = seat;
+    const seat = sim.courtIn(i, kind);
+    if (seat >= 0 && (best < 0 || worth(seat) > worth(best))) best = seat;
   }
+  return best;
+}
+
+function newCapital(sim: Sim, live: LiveRealm): boolean {
+  const best = greatestTown(sim, live);
   if (best < 0 || sim.settlements[best].people < 60) return false;
   const from = live.capital;
   moveCapital(sim, live, best, [
@@ -1323,7 +1335,8 @@ export function raiseCrowns(sim: Sim): void {
       );
       let to: Government = 'kingdom';
       if (holy && t.piety + t.zeal > 0.2) to = 'theocracy';
-      else if (t.trade > 0.3 && sim.ground.harbor[live.capitalRegion] > 0.2) to = 'league';
+      else if (t.trade > 0.3 && sim.ground.isPort(sim.settlements[live.capital].site))
+        to = 'league';
       crown(sim, live, to, holy ? holy.rec.id : -1);
     } else if (g !== 'empire' && n >= REALM_TUNING.empire && live.cohesion > 0.42 && r.chance(0.12))
       crown(sim, live, 'empire', -1);
@@ -1488,10 +1501,19 @@ export function opposed(sim: Sim, war: number, a: number, b: number): boolean {
   );
 }
 
+/** What one realm sells another: what the other has not. Halls always want grain, and have none to give. */
+function offer(sim: Sim, from: LiveRealm, to: LiveRealm): string | undefined {
+  const halls = (x: LiveRealm): boolean =>
+    DWELLS[sim.cultures[x.rec.culture].rec.people] === 'hall';
+  const goods = halls(from) ? from.goods.filter((g) => g !== 'grain') : from.goods;
+  if (halls(to) && goods.includes('grain')) return 'grain';
+  return goods.find((g) => !to.goods.includes(g));
+}
+
 function trade(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation, u: number): void {
   if (rel.opinion < -0.12) return;
-  const gives = a.goods.find((g) => !b.goods.includes(g));
-  const takes = b.goods.find((g) => !a.goods.includes(g));
+  const gives = offer(sim, a, b);
+  const takes = offer(sim, b, a);
   if (!gives || !takes) return;
   const ta = sim.cultures[a.rec.culture].rec.traits.trade;
   const tb = sim.cultures[b.rec.culture].rec.traits.trade;

@@ -10,6 +10,7 @@ import { burialForm } from '../sim/burials';
 import { UNDER_KINDS } from '../snapshot/format';
 import type { Name } from '../../naming/types';
 import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
+import { RegionMap } from '../record/timeline';
 
 /** Roles that speak of someone who is already dead or something already gone. */
 const PAST_PERSON = new Set(['predecessor', 'buried']);
@@ -394,6 +395,7 @@ const CHANGES = new Set<HistoryEvent['kind']>([
   'settlement-abandoned',
   'settlement-sacked',
   'settlement-refounded',
+  'hall-deepened',
   'cave-used',
   'cave-left',
   'monument',
@@ -508,6 +510,8 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
     const count = s.people[s.people.length - 1]?.people ?? 0;
     if (s.above < 0 || s.above > count) say(`${at} has ${s.above} over it of ${count}`);
     if (s.above > 0 && (!s.under || last === 'ruined')) say(`${at} has people over it`);
+    const floor = s.kind === 'low hill' || people === 'vättar' ? 1 + 3 * s.levels : 11 * s.levels;
+    if (s.under && s.depth !== floor) say(`${at} has ${s.levels} levels in ${s.depth} m`);
     s.digs.forEach((d, k) => {
       if (k > 0 && (d.levels <= s.digs[k - 1].levels || d.year < s.digs[k - 1].year))
         say(`${at} fills its rooms in`);
@@ -524,6 +528,43 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
   regions.under.forEach((x, k) => {
     if (x > regions.people[k]) say(`region ${k % n} has more people under it than it has`);
   });
+  // Today: who shares a district lives, and no settlement holds more than there are of its kind.
+  const last = regions.sampleYears.length - 1;
+  const majority = new RegionMap(regions.culture, n).at(record.endYear, new Int16Array(n));
+  const housed = new Map<number, [above: number, hall: number, bank: number, below: number]>();
+  for (const s of settlements) {
+    if (s.states[s.states.length - 1].state === 'ruined') continue;
+    if (!housed.has(s.region)) housed.set(s.region, [0, 0, 0, 0]);
+    const sum = housed.get(s.region)!;
+    const count = s.people[s.people.length - 1].people;
+    const { people } = cultures[s.culture];
+    sum[people === 'dvärgar' ? 1 : people === 'vättar' ? 2 : 0] += count;
+    if (s.under) sum[3] += count - s.above;
+  }
+  for (let r = 0; r < n; r++) {
+    const [c, m] = [majority[r], regions.minority[r]];
+    const less = m >= 0 ? regions.minorityShare[r] / 255 : 0;
+    if (less > 0 && (m === c || c < 0 || cultures[m].died >= 0))
+      say(
+        `region ${r} shares its land with culture ${m}, which is ${m === c ? 'its own' : 'gone'}`,
+      );
+    if (regions.sampleYears[last] !== record.endYear) continue;
+    const all = regions.people[last * n + r];
+    const way = (x: number): number =>
+      cultures[x].people === 'dvärgar' ? 1 : cultures[x].people === 'vättar' ? 2 : 0;
+    const share = [0, 0, 0];
+    if (c >= 0) share[way(c)] += 1 - less;
+    if (less > 0) share[way(m)] += less;
+    const sum = housed.get(r) ?? [0, 0, 0, 0];
+    share.forEach((x, k) => {
+      if (sum[k] > all * (x + 0.005) + 10)
+        say(`region ${r} houses ${sum[k]} of a kind it has ${Math.round(all * x)} of`);
+    });
+    if (sum[3] > regions.under[last * n + r] + 10)
+      say(
+        `region ${r} has ${sum[3]} in halls and rooms and ${regions.under[last * n + r]} under it`,
+      );
+  }
   for (const c of record.caves) {
     const at = `cave ${c.cave}`;
     if (c.uses.length === 0) say(`${at} was used for nothing`);

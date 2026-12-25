@@ -17,6 +17,7 @@ import { landWords } from './peoples';
 import type { Cave } from './land';
 import { draw } from './state';
 import type { Blow, LiveSettlement, Sim } from './state';
+import { DWELLS } from './under';
 
 export const CAVE_LIFE = {
   /** Chance a step that a people driven from their houses hide in a cave near them. */
@@ -160,15 +161,29 @@ const fresh = (sim: Sim, region: number): Blow | undefined =>
     (b) => sim.year - b.year < 5 && b.force >= 0.3 && FLED.has(sim.events[b.event].kind),
   );
 
+const HIDING = [
+  '{they} took their beds and beasts and hid in {cave}',
+  '{they} walled up the mouth of {cave} behind them and lived there by lamplight',
+  '{they} drove their goats into {cave} at night and kept no fire that could be seen',
+  '{they} carried their old and their seed corn up to {cave}',
+] as const;
+
 function hide(sim: Sim, cave: Cave, roll: number): boolean {
   const blow = roll < CAVE_LIFE.refuge && cave.length > 200 ? fresh(sim, cave.region) : undefined;
-  if (!blow) return false;
+  // Who lives in halls or dwellings bars the door, and has no need of a cave.
+  if (!blow || DWELLS[sim.kindIn(cave.region)!] !== 'above') return false;
+  // A cave that had served before is told of again only when nobody remembers the last time.
+  if (!sim.isNews(`refuge/${cave.id}`, 200)) return false;
   const people = `culture/${sim.culture[cave.region]}` as const;
   const e = tell(
     sim,
     'cave-used',
     cave,
-    `The people of ${sim.place(cave.region)} took their beds and beasts and hid in {cave/${cave.id}}`,
+    sim
+      .rng('refuges')
+      .pick(HIDING)
+      .replace('{they}', `The people of ${sim.place(cave.region)}`)
+      .replace('{cave}', `{cave/${cave.id}}`),
     [{ event: blow.event, how: blow.how }],
     [['settler', people]],
     'became a refuge',
@@ -210,7 +225,7 @@ function hallow(sim: Sim, cave: Cave, roll: number): boolean {
 
 function bury(sim: Sim, cave: Cave, roll: number): boolean {
   const { rec } = sim.cultures[sim.culture[cave.region]];
-  if (!/cave|gallery/.test(rec.burial) || cave.kind === 'sea cave') return false;
+  if (!/\bcaves\b/.test(rec.burial) || cave.kind === 'sea cave') return false;
   if (roll < 0.5 || roll > 0.5 + CAVE_LIFE.burial) return false;
   const people = `culture/${rec.id}` as const;
   const e = tell(

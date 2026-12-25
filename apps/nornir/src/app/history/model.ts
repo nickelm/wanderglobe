@@ -547,6 +547,7 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   'settlement-sacked': 'sack',
   'settlement-refounded': 'refounding',
   'settlement-declines': 'decline',
+  'hall-deepened': 'a hall dug deeper',
   'cave-used': 'a cave taken',
   'cave-left': 'a cave left',
   'tribe-named': 'a tribe',

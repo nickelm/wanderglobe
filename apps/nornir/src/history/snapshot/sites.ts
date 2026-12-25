@@ -15,7 +15,7 @@ import { ROCKS } from './tables';
 
 export const SITE_TUNING = {
   /** Least rise within two cells (m) of a mountain that has room for a hall, and most halls a region. */
-  hall: 900,
+  hall: 800,
   halls: 3,
   /** Rise near a bank or low hill to dig under (m), the least habitable ground round it, and most a region. */
   hill: [30, 200],
@@ -116,7 +116,7 @@ export function underSites(
           kind: 'mountain hall',
           overhead: rise / 2,
           quality: clamp01(
-            stands * (0.25 + 0.45 * ramp(rise, 600, 2700) + 0.3 * fields) + (cave >= 0 ? 0.25 : 0),
+            stands * (0.25 + 0.45 * ramp(rise, 500, 2500) + 0.3 * fields) + (cave >= 0 ? 0.25 : 0),
           ),
         });
       const near = ground.rise(c, 1);
