@@ -272,6 +272,24 @@ describe('a laid trail', () => {
     for (const p of on) expect(Math.abs(p.y - 40)).toBeLessThan(0.1);
   });
 
+  it('keeps to a path through the bends that it cut', () => {
+    // A path along y = 40 that swings 14 m aside over 60 m, twice: the way on the straight is 10 m off it there.
+    const bend = (x: number) =>
+      Math.abs(x) > 60 ? 0 : 14 * Math.sin((Math.PI * x) / 60) ** 2 * Math.sign(x);
+    const pts = Array.from({ length: 201 }, (_, i) => -400 + 4 * i);
+    const rail = Float32Array.from([...pts.flatMap((x) => [x, 40 + bend(x)]), NaN, NaN]);
+    const got = lay(
+      made(() => 100),
+      [-600, 0],
+      [600, 0],
+      { rails: rail },
+    );
+    const on = along(got).filter((p) => p.x > -200 && p.x < 200);
+    expect(on.length).toBeGreaterThan(100);
+    for (const p of on) expect(Math.abs(p.y - 40 - bend(p.x))).toBeLessThan(1);
+    expect(got.fails).toEqual([]);
+  });
+
   it('is a footpath on soil and a goat path on rock and steep ground', () => {
     const soil = lay(
       made(() => 100, { soil: (x) => x < 0 }),

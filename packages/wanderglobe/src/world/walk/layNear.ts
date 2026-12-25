@@ -149,6 +149,24 @@ export class RailIndex {
     return best;
   }
 
+  /** The place `s` m along a line, one of `spot`'s. */
+  at(line: number, s: number): readonly [number, number] {
+    const S = this.segments;
+    // The last segment of the line that begins at `s` or before.
+    let lo = 0;
+    let hi = S.length / 6 - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      const l = S[mid * 6 + 4]!;
+      if (l < line || (l === line && S[mid * 6 + 5]! <= s)) lo = mid;
+      else hi = mid - 1;
+    }
+    const [ax, ay, bx, by] = [S[lo * 6]!, S[lo * 6 + 1]!, S[lo * 6 + 2]!, S[lo * 6 + 3]!];
+    const length = planeDistance(ax, ay, bx, by);
+    const t = length === 0 ? 0 : Math.min(1, Math.max(0, (s - S[lo * 6 + 5]!) / length));
+    return [ax + (bx - ax) * t, ay + (by - ay) * t];
+  }
+
   near(x: number, y: number): boolean {
     return !this.empty && this.spot(x, y) !== null;
   }

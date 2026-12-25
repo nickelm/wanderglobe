@@ -10,7 +10,7 @@ import { thin } from '../networks/link';
 import { LAY, PASS, PATH_LIMITS } from './layGround';
 import type { BadPlace, LayGround, PassLimits } from './layGround';
 import { planeDistance } from './layNear';
-import type { RailSpot } from './layNear';
+import type { RailIndex, RailSpot } from './layNear';
 
 export const LAY_LINE = {
   /** The most points one chord leaves out, and how far it may stray from them (m). */
@@ -50,6 +50,11 @@ export const LAY_LINE = {
   /** A rail is joined where the line runs this long beside it, over this long at each end (m). */
   join: 40,
   blend: 30,
+  /**
+   * A bend of the rail that the line cuts is taken along the rail: at most so far off it (m), over
+   * so much of the line (m), and the rail so many times as long.
+   */
+  bend: { off: 20, run: 200, longer: 1.5 },
   /** Spacing of a joined line's points (m). */
   step: 6,
   /** A stretch of one class is at least this long (m). */
@@ -302,31 +307,76 @@ function joinRails(line: readonly PlanePoint[], ground: LayGround, read: Reader)
     }
     fine.push({ p, own: true, spot: rails.spot(...p) });
   });
+  const own = fine.map((f) => f.spot);
+  const bent = withBends(fine, rails);
   const out: PlanePoint[] = [];
-  for (let i = 0; i < fine.length;) {
-    const spot = fine[i]!.spot;
+  /** The run on one rail from `i` on: its last place, and its points on the rail where they pass. */
+  const run = (i: number, spots: readonly (RailSpot | null)[]) => {
+    const spot = spots[i];
     let j = i;
-    if (spot) while (j + 1 < fine.length && fine[j + 1]!.spot?.line === spot.line) j++;
+    if (spot) while (j + 1 < fine.length && spots[j + 1]?.line === spot.line) j++;
     const s = [0];
     for (let k = i + 1; k <= j; k++)
       s.push(s[s.length - 1]! + planeDistance(...fine[k - 1]!.p, ...fine[k]!.p));
     const length = s[s.length - 1]!;
     let laid: PlanePoint[] | null = null;
     if (spot && length >= LAY_LINE.join) {
-      laid = fine.slice(i, j + 1).map(({ p, spot }, k): PlanePoint => {
+      laid = fine.slice(i, j + 1).map(({ p }, k): PlanePoint => {
         const w = smooth(Math.min(s[k]!, length - s[k]!) / LAY_LINE.blend);
-        return [p[0] + (spot!.x - p[0]) * w, p[1] + (spot!.y - p[1]) * w];
+        const on = spots[i + k]!;
+        return [p[0] + (on.x - p[0]) * w, p[1] + (on.y - p[1]) * w];
       });
       // The rail's nearest place may jump at a bend: such a line is left beside it.
       const next = fine.slice(j + 1).find((f) => f.own);
       const whole = [...out.slice(-1), ...laid, ...(next ? [next.p] : [])];
       if (!whole.every((p, k) => k === 0 || read.passes(whole[k - 1]!, p))) laid = null;
     }
+    return { j, laid };
+  };
+  for (let i = 0; i < fine.length;) {
+    let { j, laid } = run(i, bent);
+    // Where the way round the bends does not pass, the line cuts them as it did.
+    if (!laid) ({ j, laid } = run(i, own));
     if (laid) out.push(...laid);
     else for (let k = i; k <= j; k++) if (fine[k]!.own) out.push(fine[k]!.p);
     i = j + 1;
   }
   return out;
+}
+
+/** The rail under each place, and through the bends that the line cuts between two places on it. */
+function withBends(
+  fine: readonly { p: PlanePoint; spot: RailSpot | null }[],
+  rails: RailIndex,
+): (RailSpot | null)[] {
+  const { off, run, longer } = LAY_LINE.bend;
+  const spots = fine.map((f) => f.spot);
+  for (let i = 1; i < fine.length; i++) {
+    const from = fine[i - 1]!.spot;
+    if (!from || fine[i]!.spot?.line === from.line) continue;
+    const s = [planeDistance(...fine[i - 1]!.p, ...fine[i]!.p)];
+    let j = i;
+    while (
+      j < fine.length &&
+      s[j - i]! <= run &&
+      fine[j]!.spot?.line !== from.line &&
+      rails.spot(...fine[j]!.p, off, from.line)
+    ) {
+      j++;
+      if (j < fine.length) s.push(s[j - i - 1]! + planeDistance(...fine[j - 1]!.p, ...fine[j]!.p));
+    }
+    const to = fine[j]?.spot;
+    const length = s[j - i]!;
+    if (to?.line !== from.line || length > run) continue;
+    if (Math.abs(to.s - from.s) > longer * length) continue;
+    for (let k = i; k < j; k++) {
+      const along = from.s + ((to.s - from.s) * s[k - i]!) / length;
+      const [x, y] = rails.at(from.line, along);
+      spots[k] = { line: from.line, s: along, off: 0, x, y };
+    }
+    i = j;
+  }
+  return spots;
 }
 
 /**
