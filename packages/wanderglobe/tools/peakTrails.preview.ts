@@ -2,8 +2,8 @@
  * The trails up the named peaks (WP-2.124), laid on a cached world by the app's own workers: per
  * peak its village, where the trail ends and why, its length, climb and hairpins, what it took, and
  * every place of it, read every 2 m, that a walker does not pass. Env: `SEED` (1983), `ONLY`
- * (peaks by name, `Stust,Kaarlost`; all by default), `WORKERS` (3), `LAY_ONLY=1` leaves out the
- * fields for the peaks the quick search does not climb, `DRAW=1` draws the lines over the shaded
+ * (peaks by name, `Stust,Kaarlost`; all by default), `WORKERS` (3), `FIELDS=1` also asks the
+ * walkability field for the peaks whose trail is short (minutes each), `DRAW=1` draws the lines over the shaded
  * ground, `BODY=1` walks a body up and down each, `ROADS=<m>` lays the roads and paths within so
  * many meters of each peak's trail first (aligned once, then kept; slow), `KEEP=0` makes the
  * world's water and peaks anew. Writes `tools/out/wp2124/`: `<seed>.json`, `<seed>-report.md` and
@@ -88,7 +88,7 @@ it('the trails up the peaks', async () => {
   console.log(`${SEED}: ${asked.length} of ${pairs.count} pairs, open ${since(t0)} s`);
 
   const rows: Row[] = [];
-  const took = { quickS: 0, fieldS: 0, gpuS: 0, coreS: 0, quick: 0, fields: 0, tiles: 0 };
+  const took = { layS: 0, fieldS: 0, gpuS: 0, coreS: 0, fields: 0, tiles: 0 };
   const lay = async (opened: WalkedWorld, only: number[]) => {
     const host = walkHostOf(opened, { trimStreams: true });
     const { trails, stats } = await layPeakTrails({
@@ -97,14 +97,13 @@ it('the trails up the peaks', async () => {
       host,
       runner,
       only,
-      fields: process.env.LAY_ONLY !== '1',
+      fields: process.env.FIELDS === '1',
       onProgress: (done, total) => done % 10 === 0 && console.log(`  ${done} of ${total}`),
     });
-    took.quickS += stats.quickMs / 1000;
+    took.layS += stats.layMs / 1000;
     took.fieldS += stats.fieldMs / 1000;
     took.gpuS += stats.gpuMs / 1000;
     took.coreS += stats.jobMs / 1000;
-    took.quick += stats.quick;
     took.fields += stats.fields;
     took.tiles += stats.tiles;
     for (const t of trails) {
@@ -131,11 +130,9 @@ it('the trails up the peaks', async () => {
     const at = (P: Float64Array, i: number) => new Vec3d(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!);
     const n = t.heights.length;
     const P = Array.from({ length: n }, (_, i) => at(t.points, i));
-    let hairpins = 0;
     let soft = 0;
     for (let i = 1; i < n; i++) {
       if (t.soft[i - 1]) soft += P[i]!.distanceTo(P[i - 1]!) * R;
-      if (i + 1 < n) hairpins += turned(P, i, R) ? 1 : 0;
     }
     const from = at(s.points, t.settlement);
     return {
@@ -152,7 +149,7 @@ it('the trails up the peaks', async () => {
       climb: Math.round(t.climb),
       steep: num((100 * t.steep) / Math.max(1, t.length)),
       soft: num((100 * soft) / Math.max(1, t.length), 0),
-      hairpins,
+      hairpins: hairpinsOf(P, R),
       points: n,
       tries: t.tries,
       fixes: t.fixes,
@@ -193,18 +190,36 @@ const latLon = (x: number, y: number, z: number) => ({
 
 const since = (t: number) => num((performance.now() - t) / 1000);
 
-/** Whether the line turns back at a point: over 90° within 6 m to either side of it. */
-function turned(P: readonly Vec3d[], i: number, R: number): boolean {
-  const from = (step: number): Vec3d => {
-    let k = i + step;
-    while (k > 0 && k < P.length - 1 && P[k]!.distanceTo(P[i]!) * R < 6) k += step;
-    return P[k]!.clone().sub(P[i]!);
+/** How often a line turns back: over 90° between the ways 15 m before and after, once per 30 m. */
+function hairpinsOf(P: readonly Vec3d[], R: number): number {
+  const s = [0];
+  for (let i = 1; i < P.length; i++) s.push(s[i - 1]! + P[i]!.distanceTo(P[i - 1]!) * R);
+  const at = (m: number): Vec3d => {
+    const k = Math.min(
+      P.length - 1,
+      Math.max(
+        1,
+        s.findIndex((v) => v >= m),
+      ),
+    );
+    const t = (m - s[k - 1]!) / Math.max(1e-6, s[k]! - s[k - 1]!);
+    return P[k - 1]!.clone()
+      .scale(1 - t)
+      .addScaled(P[k]!, t);
   };
-  const [a, b] = [from(-1), from(1)];
-  if (a.dot(b) <= 0) return false;
-  // A cut corner is two or three points: the turn counts at its last.
-  const next = P[i + 1]!;
-  return next.distanceTo(P[i]!) * R >= 6 || i + 2 >= P.length;
+  let n = 0;
+  for (let m = 15; m < s[s.length - 1]! - 15; m += 3) {
+    const p = at(m);
+    if (
+      at(m - 15)
+        .sub(p)
+        .dot(at(m + 15).sub(p)) <= 0
+    )
+      continue;
+    n++;
+    m += 27;
+  }
+  return n;
 }
 
 function lineFor(r: Row): string {
@@ -223,16 +238,19 @@ function markdown(rows: readonly Row[], took: Record<string, number>): string {
   const by = (b: Row['by']) => rows.filter((r) => r.by === b).length;
   const fails = rows.reduce((n, r) => n + r.fails.length, 0);
   const km = rows.reduce((n, r) => n + r.lengthKm, 0);
+  const coreOf = (b: Row['by']) => num(rows.reduce((n, r) => n + (r.by === b ? r.coreS : 0), 0));
+  const slowest = rows.reduce((a, r) => (r.coreS > a.coreS ? r : a));
   const pins = rows.reduce((n, r) => n + r.hairpins, 0);
   const out = [
     `# Trails up the named peaks, seed ${SEED}${ROADS ? ', with the roads near them' : ', no roads'}`,
     '',
     `${rows.length} trails: ${count('top')} to the top, ${count('shoulder')} to a shoulder, ${count('short')} short. ` +
-      `By the guide ${by('guide')}, by the field at 45% ${by('field45')}, at 40° ${by('field')}. ` +
+      `By a guide ${by('guide')}, over the whole lattice ${by('wide')}, by a field ${by('field45') + by('field')}. ` +
       `${num(km)} km, ${pins} hairpins, ${rows.reduce((n, r) => n + r.points, 0)} points.`,
     `Places read every 2 m that a walker does not pass: ${fails}.`,
-    `Wall ${num(took.quickS!)} s for the quick searches and ${num(took.fieldS!)} s for ${took.fields} fields; ` +
-      `${num(took.coreS!)} core-seconds of jobs, ${num(took.gpuS!)} s of tiles (${took.tiles} for the quick searches).`,
+    `Wall ${num(took.layS!)} s for the searches and ${num(took.fieldS!)} s for ${took.fields} fields; ` +
+      `${num(took.coreS!)} core-seconds of jobs (${coreOf('guide')} along guides, ${coreOf('wide')} over the lattice), ` +
+      `${num(took.gpuS!)} s of tiles (${took.tiles}). Slowest: ${slowest.peak}, ${slowest.coreS} s.`,
     '',
     '| Peak | Height | Village | Km | Ends | By | Under, off (m) | Length (km) | Climb (m) | Over 45% | Footpath | Hairpins | Tries | Fixes | Reads | Core-s | Not walkable |',
     `|${' --- |'.repeat(17)}`,

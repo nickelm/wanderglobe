@@ -1,8 +1,8 @@
 /**
- * The trail to a peak that the quick search did not climb (WP-2.124), by the walkability field: to
- * the top at a goat path's grade, then as steep as a walker climbs, then to a shoulder near it, and
- * else the way that came highest. What `findWalk` answers is laid by the same finish as the quick
- * search's lines and read the same way.
+ * A check on the search (WP-2.124): the trail to a peak by the walkability field, which knows all
+ * the ground round the pair and takes minutes: to the top at a goat path's grade, then as steep as
+ * a walker climbs, then to a shoulder near it, and else the way that came highest. What `findWalk`
+ * answers is laid by the same finish as the search's lines and read the same way.
  */
 import * as exact from '../../core/exact';
 import { DEG } from '../../core/units';
@@ -23,17 +23,14 @@ import type { NearLines, Pair } from './trailPair';
 import type { WalkGait, WayBlock } from './way';
 
 export const PEAK_TRAIL = {
-  /** Room round the pair's box for the quick search: a share of their distance, and at least (m). */
+  /** Room round the pair's box for the search: a share of their distance, and at least (m). */
   room: 0.5,
-  leastRoom: 1500,
+  leastRoom: 2000,
   /** The field's side over the distance, and past it at least (m). */
   side: 1.7,
   leastSide: 4000,
-  /** A trail that ends at most this far under the highest ground near the peak is at its top (m). */
-  top: 5,
-  /** A shoulder: at most this far under the top, and within the last ring of it (m). */
-  shoulder: 100,
-  rings: [250, 500, 1000],
+  /** The rings round the peak in which shoulders are sought (m). */
+  rings: [250, 500, LAY.shoulderWithin],
   /** Where a walker comes no higher this far from the village, the trail goes toward the peak (m). */
   away: 500,
   /** The shoulders asked for, highest first, and the tries of each. */
@@ -44,10 +41,10 @@ export const PEAK_TRAIL = {
 /** A walker on foot; only the ratio of its paces matters. */
 const GAIT: WalkGait = { speed: 1.4, swim: 0, least: 0.4 };
 
-/** Where a trail ends, which search gave it, and why it ends short of the top. */
+/** Where a trail ends, what gave it, and why it ends short of the top. */
 export interface TrailEnd {
   end: 'top' | 'shoulder' | 'short';
-  by: 'guide' | 'field45' | 'field';
+  by: Laid['by'] | 'field45' | 'field';
   reason: WayBlock | null;
 }
 
@@ -59,7 +56,7 @@ interface ByField extends TrailEnd {
   reads: number;
 }
 
-/** The trail of a pair that the quick search did not climb. */
+/** The trail of a pair whose search did not come to the top or a shoulder. */
 export async function byField(
   pair: Pair,
   quick: Laid,
@@ -117,7 +114,7 @@ export async function byField(
     const got = await seek(f, goal);
     if (got.found) {
       const line = await finish(got.line);
-      const top = line.under <= PEAK_TRAIL.top;
+      const top = line.under <= LAY.top;
       const [end, reason] = top ? (['top', null] as const) : (['shoulder', 'slope'] as const);
       return answer(line, { end, by, reason });
     }
@@ -160,8 +157,7 @@ export async function byField(
     count = n;
     cut = await cutAt(count);
   }
-  const shoulder =
-    cut.under <= PEAK_TRAIL.shoulder && cut.short <= PEAK_TRAIL.rings[PEAK_TRAIL.rings.length - 1]!;
+  const shoulder = cut.under <= LAY.shoulder && cut.short <= LAY.shoulderWithin;
   return answer(cut, { end: shoulder ? 'shoulder' : 'short', by: best!.by, reason });
 }
 
@@ -209,7 +205,7 @@ function shouldersOf(
   top: number,
 ): { x: number; y: number; height: number }[] {
   const field = new WalkField(data);
-  const { rings, shoulder, asked } = PEAK_TRAIL;
+  const { rings, asked } = PEAK_TRAIL;
   const reach = rings[rings.length - 1]!;
   const parts = new Map<number, { x: number; y: number; height: number }>();
   for (let y = peak[1] - reach; y <= peak[1] + reach; y += data.cell)
@@ -221,7 +217,7 @@ function shouldersOf(
       const off = planeDistance(cx, cy, ...peak);
       const ring = rings.findIndex((r) => off <= r);
       const height = field.height(c);
-      if (ring < 0 || height < top - shoulder) continue;
+      if (ring < 0 || height < top - LAY.shoulder) continue;
       const turn = (exact.atan2(cy - peak[1], cx - peak[0]) + Math.PI) / (45 * DEG);
       const part = ring * 8 + Math.min(7, Math.floor(turn));
       const had = parts.get(part);

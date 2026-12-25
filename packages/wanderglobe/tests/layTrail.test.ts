@@ -102,14 +102,14 @@ const steepest = (l: Pick<Laid, 'points'>, h: Fn<number>): number => {
   return most;
 };
 const hairpins = (l: Laid): number => {
-  // Turns over 90° between places 10 m before and after.
+  // Turns over 90° between places 30 m before and after: a turn is a few meters round.
   const p = along(l, 1);
   let n = 0;
-  for (let i = 10; i + 10 < p.length; i++) {
-    const [a, b, c] = [p[i - 10]!, p[i]!, p[i + 10]!];
+  for (let i = 30; i + 30 < p.length; i++) {
+    const [a, b, c] = [p[i - 30]!, p[i]!, p[i + 30]!];
     if ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) >= 0) continue;
     n++;
-    i += 20;
+    i += 60;
   }
   return n;
 };
@@ -135,7 +135,7 @@ describe('a laid trail', () => {
     expect(got.under).toBeLessThan(5);
     expect(got.short).toBeLessThanOrEqual(LAY.endWithin);
     expect(steepest(got, h)).toBeLessThanOrEqual(0.701);
-    expect(hairpins(got)).toBeGreaterThanOrEqual(3);
+    expect(hairpins(got)).toBeGreaterThanOrEqual(2);
     // Mostly at a goat path's grade: longer than the straight way by its own share.
     expect(got.steep / got.length).toBeLessThan(0.1);
     expect(got.length).toBeGreaterThan(1200);
@@ -165,13 +165,14 @@ describe('a laid trail', () => {
     expect(steepest(got, h)).toBeGreaterThan(5);
   });
 
-  it('answers that a closed wall has no way, in a bounded number of reads', () => {
+  it('ends before a closed wall, in a bounded number of reads', () => {
     const got = lay(made(wall()), [-600, 0], [600, 0]);
-    expect(got.found).toBe(false);
-    expect(got.points.length).toBe(0);
+    expect(got).toMatchObject({ found: true, by: 'wide', wides: 1, reason: 'slope', fails: [] });
+    // As near as the lattice comes.
+    expect(placesOf(got).at(-1)![0]).toBeLessThan(1.5);
+    expect(placesOf(got).at(-1)![0]).toBeGreaterThan(-20);
     expect(got.tries).toBeLessThanOrEqual(LAY.tries);
-    expect(got.reads).toBeLessThan(300_000);
-    // Where it would have ended, for the search that comes next.
+    expect(got.reads).toBeLessThan(8_000_000);
     expect(got.end).not.toBeNull();
     expect(got.top).toBeCloseTo(100, 3);
   });
@@ -353,6 +354,15 @@ describe('the read of a line', () => {
     expect(fresh().passes(0, 0, 2, 0, PASS)).toBe(false);
   });
 
+  it('finds a lip narrower than its steps, wherever between them it stands', () => {
+    for (let q = 0; q < 20; q++) {
+      const from = 3.1 + 0.1 * q;
+      const h: Fn<number> = (x) => 100 + (x > from && x < from + 0.25 ? 0.6 : 0);
+      const drawn = new LayGround(made(h), frame, noise, { drawn: true });
+      expect(drawn.passes(0, 0, 8, 0, PASS)).toBe(false);
+    }
+  });
+
   it('reads the line as the alignment record gives it back', () => {
     const dirs = Array.from({ length: 40 }, (_, i) => at(i * 173.3, i * i * 7.1));
     const link = linkOf(dirs);
@@ -404,7 +414,7 @@ const tileOf = (key: TileKey, h: Fn<number>) => {
     key,
     height,
     material: new Uint32Array(n).fill(4),
-    lake: new Float32Array(n).fill(-1e9),
+    lake: new Float32Array(n).fill(-1e30),
     minHeight: 0,
     maxHeight: 0,
   };
@@ -453,12 +463,57 @@ describe('the trails up the peaks', () => {
   it('ends at a shoulder where the top is walled off', async () => {
     const h = walled(0.5, 120);
     const { trail, stats } = await trailsOn(h, [-1000, 0], [0, 0]);
-    expect(stats).toMatchObject({ quick: 0, fields: 1 });
+    expect(stats).toMatchObject({ guide: 0, wide: 1, fields: 0 });
     expect(trail).toMatchObject({ end: 'shoulder', reason: 'slope', fails: [] });
-    expect(trail.by).not.toBe('guide');
+    expect(trail.by).toBe('wide');
     expect(trail.under).toBeGreaterThan(55);
     expect(trail.under).toBeLessThanOrEqual(100);
     for (const p of along(trail)) expect(Math.hypot(p.x, p.y)).toBeGreaterThan(122);
+  });
+
+  it('takes a few places over the limits and names them', async () => {
+    // A river across the way, 8 m wide, too deep to wade by a hand, then by a man's height.
+    const river =
+      (deep: number): Fn<number | null> =>
+      (x) =>
+        Math.abs(x + 402) < 4 ? 100 + deep : null;
+    const over = async (deep: number) => {
+      const ground = made((x) => 100 + Math.max(0, 0.3 * (x + 300)), { water: river(deep) });
+      const { trails } = await layPeakTrails({
+        graph: graphOf([
+          [
+            [-900, 0],
+            [0, 0],
+          ],
+        ]),
+        alignments: null,
+        host: hostOf(() => 100),
+        runner: onGround(ground),
+      });
+      return trails[0]!;
+    };
+    const ford = await over(1.3);
+    expect(ford).toMatchObject({ end: 'top', by: 'wide', reason: null });
+    expect(ford.fails.length).toBeGreaterThan(0);
+    expect(ford.fails.length).toBeLessThanOrEqual(6);
+    for (const { why, value } of ford.fails) {
+      expect(why).toBe('water');
+      expect(value).toBeCloseTo(1.3, 5);
+    }
+    const deep = await over(2);
+    expect(deep).toMatchObject({ end: 'short', by: 'wide', reason: 'water', fails: [] });
+    expect(along(deep).at(-1)!.x).toBeLessThan(-406);
+  });
+
+  it('leaves a ledge by a gap between the nodes of the lattice', async () => {
+    // A wall 30 m thick round the top with a way through 3 m wide, off every node.
+    const gap: Fn<number> = (x, y) => (x < 0 && Math.abs(y - 4) < 1.5 ? 0 : 1);
+    const h: Fn<number> = (x, y) =>
+      2000 - 0.5 * Math.hypot(x, y) + (Math.abs(Math.hypot(x, y) - 124) < 15 ? 30 * gap(x, y) : 0);
+    const { trail } = await trailsOn(h, [-1000, 0], [0, 0]);
+    expect(trail).toMatchObject({ end: 'top', fails: [] });
+    for (const p of along(trail))
+      if (Math.abs(Math.hypot(p.x, p.y) - 124) < 15) expect(Math.abs(p.y - 4)).toBeLessThan(1.5);
   });
 
   it('comes as high as it can where a wall is far under the top', async () => {

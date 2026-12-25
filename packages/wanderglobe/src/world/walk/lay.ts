@@ -2,13 +2,16 @@
  * Laying a trail up a mountain (WP-2.124): from a village to the highest place to stand at a peak,
  * on the drawn ground, by the search that suits a path. `findWalk` answers whether a walker gets
  * there and takes the quickest way; this lays a line that reads as a path, even in grade and with
- * wide hairpins, and costs less. Where it finds none, `trails.ts` asks `findWalk`.
+ * wide hairpins, and costs less.
  *
- * 1. A guide over 32 m nodes on the bare ground (`layGuide.ts`).
+ * 1. A guide over 16 m nodes on the bare ground (`layGuide.ts`).
  * 2. Pieces of about 1.2 km of it over the 8 m lattice (`layPiece.ts`), each read every 2 m.
  * 3. Where a piece cannot be done, the cells it did not get into become dear and the guide is
  *    sought anew; a piece whose corridor stays as it was is kept.
- * 4. The line straightened, joined to the roads and paths beside it and thinned (`layLine.ts`).
+ * 4. Where no guide holds a trail, a way over the whole lattice (`layWide.ts`), its pieces laid
+ *    anew: out of what shuts an end in by finer places, then with a few places over a walker's
+ *    limits, then to a shoulder beside the top.
+ * 5. The line straightened, joined to the roads and paths beside it and thinned (`layLine.ts`).
  *
  * A job is plain data and answers alone, the same on every thread. All its limits are counts.
  */
@@ -17,14 +20,16 @@ import { SettlementFrame } from '../settlements/frame';
 import type { WalkGround } from './fill';
 import type { PlainGround } from './ground';
 import { LAY, LayGround, nodeAt, nodeI, nodeId, nodeJ, PASS } from './layGround';
-import type { TrailBlock } from './layGround';
+import type { BadPlace, TrailBlock } from './layGround';
 import { Guide } from './layGuide';
 import type { GuideGround } from './layGuide';
 import { finishLine } from './layLine';
 import type { LaidLine, PlanePoint } from './layLine';
 import { planeDistance } from './layNear';
-import { PieceSearch } from './layPiece';
+import { moveOf, PieceSearch } from './layPiece';
 import type { Piece } from './layPiece';
+import { endCost, WIDE, WideSearch } from './layWide';
+import type { WayBlock } from './way';
 
 export { LAY, PATH_LIMITS } from './layGround';
 export type { TrailBlock } from './layGround';
@@ -73,9 +78,14 @@ export interface Laid {
   /** The line's end under `top`, and from it to the peak's point (m). */
   under: number;
   short: number;
-  /** Guides sought, pieces sought again, and places read. */
+  /** Whether it was found along a guide or by the search over the whole lattice, and what stopped
+   * that where it does not end at the top. */
+  by: 'guide' | 'wide';
+  reason: WayBlock;
+  /** Guides sought, pieces sought again, searches over the whole lattice, and places read. */
   tries: number;
   fixes: number;
+  wides: number;
   reads: number;
 }
 
@@ -104,8 +114,11 @@ export function layTrail(world: LayWorld, ask: Omit<LayAsk, 'ground'>): Laid {
     end: end === null ? null : [nodeI(end) * LAY.lattice, nodeJ(end) * LAY.lattice],
     under: NaN,
     short: NaN,
+    by: 'guide',
+    reason: 'slope',
     tries: 0,
     fixes: 0,
+    wides: 0,
     reads: 0,
   };
   const search = new TrailSearch(ground, world.bare, ask.box);
@@ -113,8 +126,8 @@ export function layTrail(world: LayWorld, ask: Omit<LayAsk, 'ground'>): Laid {
   if (ask.way) line = alongWay(ground, search, ask.way);
   else {
     const start = startOf(ground, ask.from);
-    const nodes = start !== null && end !== null ? search.seek(start, end) : null;
-    if (nodes) line = finishLine(fromVillage(ground, ask.from, nodes), ground);
+    if (start !== null && end !== null)
+      line = finishLine(fromVillage(ground, ask.from, search.climb(start, end, top)), ground);
   }
   if (line) {
     const n = line.heights.length;
@@ -129,6 +142,9 @@ export function layTrail(world: LayWorld, ask: Omit<LayAsk, 'ground'>): Laid {
   }
   out.tries = search.tries;
   out.fixes = search.fixes;
+  out.wides = search.wides;
+  out.by = search.wides > 0 ? 'wide' : 'guide';
+  out.reason = search.reason;
   out.reads = ground.reads;
   return out;
 }
@@ -182,9 +198,8 @@ function nodesNear(p: readonly [number, number], reach: number): number[] {
   return out;
 }
 
-/** The nodes' line, begun at the village's own point where the way from it passes. */
-function fromVillage(ground: LayGround, from: PlanePoint, nodes: readonly number[]): PlanePoint[] {
-  const line = nodes.map(placeOf);
+/** A line, begun at the village's own point where the way from it passes. */
+function fromVillage(ground: LayGround, from: PlanePoint, line: PlanePoint[]): PlanePoint[] {
   const whole = ground.place(...from, PASS) === null && ground.passes(...from, ...line[0]!, PASS);
   return whole && planeDistance(...from, ...line[0]!) > 0 ? [from, ...line] : line;
 }
@@ -213,22 +228,9 @@ function mend(
   search: TrailSearch,
   room: number,
 ): PlanePoint[] {
-  const s = [0];
-  for (let k = 1; k < line.length; k++)
-    s.push(s[k - 1]! + planeDistance(...line[k - 1]!, ...line[k]!));
-  const stretches: [number, number][] = [];
-  for (let k = 1; k < line.length; k++) {
-    if (ground.passes(...line[k - 1]!, ...line[k]!, PASS)) continue;
-    let [a, b] = [k - 1, k];
-    while (a > 0 && s[k - 1]! - s[a]! < room) a--;
-    while (b < line.length - 1 && s[b]! - s[k]! < room) b++;
-    const last = stretches[stretches.length - 1];
-    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
-    else stretches.push([a, b]);
-  }
   const out: PlanePoint[] = [];
   let from = 0;
-  for (const [a, b] of stretches) {
+  for (const [a, b] of failing(line, ground, room)) {
     out.push(...line.slice(from, a + 1));
     from = b;
     const n0 = besides(ground, line[a]!);
@@ -241,6 +243,24 @@ function mend(
   }
   out.push(...line.slice(from));
   return out.filter((p, k) => k === 0 || planeDistance(...p, ...out[k - 1]!) > 0);
+}
+
+/** The stretches of a line that do not pass, from and to points about `room` m to either side. */
+function failing(line: readonly PlanePoint[], ground: LayGround, room: number): [number, number][] {
+  const s = [0];
+  for (let k = 1; k < line.length; k++)
+    s.push(s[k - 1]! + planeDistance(...line[k - 1]!, ...line[k]!));
+  const out: [number, number][] = [];
+  for (let k = 1; k < line.length; k++) {
+    if (ground.passes(...line[k - 1]!, ...line[k]!, PASS)) continue;
+    let [a, b] = [k - 1, k];
+    while (a > 0 && s[k - 1]! - s[a]! < room) a--;
+    while (b < line.length - 1 && s[b]! - s[k]! < room) b++;
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
 }
 
 /** The nearest place to stand to which the way from `p` passes. */
@@ -256,12 +276,24 @@ function besides(ground: LayGround, p: PlanePoint): number | null {
   return got?.node ?? null;
 }
 
+const WHY: Record<TrailBlock, WayBlock> = {
+  stand: 'slope',
+  climb: 'slope',
+  water: 'water',
+  mouth: 'obstacle',
+  unknown: 'outside',
+};
+
 /** The search of one trail: guides and pieces, and what they keep from one try to the next. */
 class TrailSearch {
   tries = 0;
   fixes = 0;
+  wides = 0;
+  /** What stopped a way to the top. */
+  reason: WayBlock = 'slope';
   private readonly guide: Guide;
   private readonly pieces: PieceSearch;
+  private readonly wide: WideSearch;
   private readonly kept = new Map<string, Piece>();
 
   constructor(
@@ -271,6 +303,7 @@ class TrailSearch {
   ) {
     this.guide = new Guide(ground, bare, box);
     this.pieces = new PieceSearch(ground, this.guide);
+    this.wide = new WideSearch(ground, this.guide);
   }
 
   /** The nodes from `a` to `b`, by up to `LAY.tries` guides; null where none does. */
@@ -284,6 +317,155 @@ class TrailSearch {
       if (nodes) return nodes;
     }
     return null;
+  }
+
+  /**
+   * The way in the plane from `a` to `b`, the place to stand under the ground's `top`; where none
+   * is found, to a shoulder beside it or the best end that is reached (`endCost`).
+   */
+  climb(a: number, b: number, top: number): PlanePoint[] {
+    const { ground, wide } = this;
+    const head: PlanePoint[] = [];
+    const tail: PlanePoint[] = [];
+    let [from, to] = [a, b];
+    /** What the top is shut in with, as far as it was looked for. */
+    let shut: ReadonlyMap<number, number> | null = null;
+    /** Moves an end out of the place it is shut in at. */
+    const leave = (end: 'from' | 'to', most: number): 'open' | 'moved' | 'shut' => {
+      const pocket = wide.pocket(end === 'from' ? from : to, most);
+      if (!pocket) return 'open';
+      const way = wide.escape(pocket, most);
+      if (!way) {
+        if (end === 'to') shut = pocket;
+        return 'shut';
+      }
+      const places = way.places.slice(0, -1);
+      if (end === 'from') head.push(...places);
+      else tail.unshift(...places.reverse());
+      if (end === 'from') from = way.to;
+      else to = way.to;
+      return 'moved';
+    };
+    const lineOf = (nodes: readonly number[], before = head) => [
+      ...before,
+      ...this.better(nodes).map(placeOf),
+    ];
+    // The lattice may leave out the highest places to stand.
+    if (ground.nodeHeight(b) < top - LAY.top)
+      tail.push(...(wide.up(placeOf(b), top - LAY.top, LAY.endWithin) ?? []).slice(1));
+    const start = leave('from', WIDE.pocket);
+    const summit = leave('to', WIDE.pocket);
+    const nodes = start === 'shut' || summit === 'shut' ? null : this.seek(from, to);
+    if (nodes) return [...head, ...nodes.map(placeOf), ...tail];
+    this.wides++;
+    let got = wide.find(from, to);
+    const first = { nodes: got.nodes, before: [...head] };
+    // Either end may stand on a terrace that only finer places lead off.
+    for (const end of ['to', 'from'] as const)
+      if (!got.found && leave(end, WIDE.terrace) === 'moved') got = wide.find(from, to);
+    if (got.found) return [...lineOf(got.nodes), ...tail];
+    // A walker does not get there on foot alone: a way with a few places over the limits.
+    got = wide.find(from, to, true);
+    this.reason = got.found ? 'slope' : got.reason;
+    const rough = got.found ? this.closer([...lineOf(got.nodes), ...tail]) : [];
+    const cut = this.within(rough);
+    if (got.found && cut.length === rough.length) return rough;
+    const costOf = (x: number, y: number) =>
+      endCost(top - ground.height(x, y), planeDistance(x, y, ...placeOf(b)));
+    let best = lineOf(first.nodes, first.before);
+    let cost = costOf(...best[best.length - 1]!);
+    for (const node of this.beside(b, shut, (x, y) => costOf(x, y) < Math.min(0, cost))) {
+      got = wide.find(from, node);
+      if (!got.found) continue;
+      best = lineOf(got.nodes);
+      cost = costOf(...placeOf(node));
+      break;
+    }
+    return cut.length > 0 && costOf(...cut[cut.length - 1]!) < cost ? cut : best;
+  }
+
+  /** The best shoulders beside a top `b`, some way apart, that are not shut in, with it or alone. */
+  private beside(
+    b: number,
+    pocket: ReadonlyMap<number, number> | null,
+    good: (x: number, y: number) => boolean,
+  ): number[] {
+    const { ground, wide } = this;
+    const step = 4;
+    const reach = Math.floor(LAY.shoulderWithin / LAY.lattice / step);
+    const top = ground.nodeHeight(b);
+    const places: { node: number; cost: number }[] = [];
+    for (let j = -reach; j <= reach; j++)
+      for (let i = -reach; i <= reach; i++) {
+        const node = nodeId(nodeI(b) + i * step, nodeJ(b) + j * step);
+        const p = placeOf(node);
+        if (!ground.open(node) || !good(...p)) continue;
+        const cost = endCost(top - ground.nodeHeight(node), planeDistance(...p, ...placeOf(b)));
+        places.push({ node, cost });
+      }
+    places.sort((p, q) => p.cost - q.cost || p.node - q.node);
+    const shut = new Set(pocket?.keys());
+    const out: number[] = [];
+    for (const { node } of places) {
+      if (out.length >= WIDE.shoulders) break;
+      const p = placeOf(node);
+      if (shut.has(node) || out.some((q) => planeDistance(...p, ...placeOf(q)) < WIDE.apart))
+        continue;
+      const alone = wide.pocket(node, WIDE.pocket);
+      if (!alone) out.push(node);
+      else for (const n of alone.keys()) shut.add(n);
+    }
+    return out;
+  }
+
+  /** A line as far as a trail may go over the limits, `LAY.rough` places of it, less where none. */
+  private within(line: PlanePoint[]): PlanePoint[] {
+    const bad: BadPlace[] = [];
+    let end = line.length;
+    for (let k = 1; k < line.length && bad.length <= LAY.rough; k++)
+      if (!this.ground.passes(...line[k - 1]!, ...line[k]!, PASS, bad))
+        if (bad.length > LAY.rough) {
+          end = k;
+          this.reason = WHY[bad[LAY.rough]!.why];
+        }
+    return line.slice(0, end);
+  }
+
+  /** A line with what of it does not pass laid over finer places, where that leaves fewer such. */
+  private closer(line: PlanePoint[]): PlanePoint[] {
+    const out: PlanePoint[] = [];
+    let from = 0;
+    for (const [a, b] of failing(line, this.ground, 2 * LAY.lattice)) {
+      const way = this.wide.beside([...line[a]!], [...line[b]!]);
+      if (!way) continue;
+      out.push(...line.slice(from, a), ...way.slice(0, -1));
+      from = b;
+    }
+    return [...out, ...line.slice(from)];
+  }
+
+  /** The nodes of a way that is not the best one, laid anew in a corridor round it where one goes. */
+  private better(nodes: readonly number[]): number[] {
+    const out = [nodes[0]!];
+    let into = -1;
+    for (let i = 0; i < nodes.length - 1;) {
+      let [length, j, flat] = [0, i, Infinity];
+      for (let k = i + 1; k < nodes.length && length < 1.25 * LAY.piece; k++) {
+        length += planeDistance(...placeOf(nodes[k - 1]!), ...placeOf(nodes[k]!));
+        // The flattest node of the last part, or the way's end.
+        const slope = k === nodes.length - 1 ? -1 : this.ground.nodeSlope(nodes[k]!);
+        if (length > 0.75 * LAY.piece || slope < 0) if (slope < flat) [flat, j] = [slope, k];
+      }
+      const part = nodes.slice(i, j + 1);
+      const cells = this.guide.along(part.flatMap(placeOf));
+      const got = this.pieces.find(cells, part[0]!, part[part.length - 1]!, into);
+      this.fixes += got.fixes;
+      const laid = got.nodes ?? part;
+      for (let k = 1; k < laid.length; k++) out.push(laid[k]!);
+      into = moveOf(out[out.length - 2]!, out[out.length - 1]!);
+      i = j;
+    }
+    return out;
   }
 
   /** The nodes from `a` to `b` in the corridor round a way (x, y pairs). */

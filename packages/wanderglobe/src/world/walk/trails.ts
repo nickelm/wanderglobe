@@ -1,13 +1,8 @@
 /**
  * The trails up the named peaks (WP-2.124): one line per pair of `WorldGraph.peakTrails`, from the
- * village to the highest place to stand at the peak, else to a shoulder, else as high as a walker
- * comes. The quick search (`lay.ts`) runs as one job per peak; the peaks it finds no way up are
- * given to the walkability field, which knows whether there is one:
- *
- * 1. the way whose grade stays under 45% (`field45`),
- * 2. any way a walker can climb (`field`),
- * 3. the way to a shoulder, at most 100 m under the top and within 1 km of it,
- * 4. the way that came highest, cut there, with what stopped it.
+ * village to the highest place to stand at the peak (a top), else to a shoulder, at most 100 m
+ * under it and within 1 km of it, else as high as a walker comes (short), with what stopped it. One
+ * job per peak (`lay.ts`).
  *
  * The lines lie on the ground as `host` draws it and change nothing on it. Their order, their ends
  * and every point are the same on any number of workers: all limits are counts.
@@ -19,6 +14,7 @@ import type { WalkHost } from './build';
 import { plainGround } from './ground';
 import type { WalkRunner } from './jobs';
 import type { Laid, LayAsk, TrailFail } from './lay';
+import { LAY } from './lay';
 import { byField, PEAK_TRAIL } from './trailField';
 import type { TrailEnd } from './trailField';
 import { NearLines, pairOf, tilesOf } from './trailPair';
@@ -44,9 +40,11 @@ export interface LaidTrail extends TrailEnd {
   points: Float64Array;
   heights: Float32Array;
   soft: Uint8Array;
-  /** What it took: guides, pieces sought again, places read, and the jobs' time (ms). */
+  /** What it took: guides, pieces sought again, searches over the whole lattice, places read, and
+   * the jobs' time (ms), the field's own with it. */
   tries: number;
   fixes: number;
+  wides: number;
   reads: number;
   jobMs: number;
   fieldMs: number;
@@ -61,27 +59,28 @@ export interface PeakTrailsAsk {
   runner: WalkRunner;
   /** The pairs asked for, by their place in `graph.peakTrails`; all by default. */
   only?: readonly number[];
-  /** False leaves the peaks without a line that the quick search does not climb. */
+  /** Asks the walkability field too for the peaks whose trail is short: a check, minutes each. */
   fields?: boolean;
   onProgress?: (done: number, total: number) => void;
   cancelled?: () => boolean;
 }
 
 export interface PeakTrailsStats {
-  /** Wall time of the quick searches and of the fields, the synthesizer's and the jobs' time (ms). */
-  quickMs: number;
+  /** Wall time of the searches and of the fields, the synthesizer's and the jobs' time (ms). */
+  layMs: number;
   fieldMs: number;
   gpuMs: number;
   jobMs: number;
-  /** Peaks the quick search climbed, and those given to a field. */
-  quick: number;
+  /** Trails laid along a guide, by the search over the whole lattice, and given to a field. */
+  guide: number;
+  wide: number;
   fields: number;
   tiles: number;
 }
 
 /**
- * Lays the trails of `graph.peakTrails` in the pairs' order; a pair without a line (`fields`
- * false) is left out. Rejects with `WalkCancelled` once `cancelled` turns true.
+ * Lays the trails of `graph.peakTrails` in the pairs' order; a pair with no place to stand at its
+ * village or its peak is left out. Rejects with `WalkCancelled` once `cancelled` turns true.
  */
 export async function layPeakTrails(
   o: PeakTrailsAsk,
@@ -89,11 +88,12 @@ export async function layPeakTrails(
   const { graph, host, runner } = o;
   const pairs = graph.peakTrails;
   const stats: PeakTrailsStats = {
-    quickMs: 0,
+    layMs: 0,
     fieldMs: 0,
     gpuMs: 0,
     jobMs: 0,
-    quick: 0,
+    guide: 0,
+    wide: 0,
     fields: 0,
     tiles: 0,
   };
@@ -107,10 +107,10 @@ export async function layPeakTrails(
   let done = 0;
   const step = () => o.onProgress?.(++done, only.length);
 
-  // The quick searches, one job waiting beside those that run.
+  // One job waits beside those that run.
   let t0 = performance.now();
   const laid = new Map<number, LaidTrail>();
-  const hard: { pair: Pair; quick: Laid; ms: number }[] = [];
+  const hard: { pair: Pair; first: Laid; ms: number }[] = [];
   const running = new Set<Promise<void>>();
   let failed: unknown = null;
   try {
@@ -119,21 +119,22 @@ export async function layPeakTrails(
       check();
       const pair = pairOf(graph, pairs, k, host.radius);
       const g0 = performance.now();
-      const ask = await quickAsk(pair, host, near, check);
+      const ask = await askOf(pair, host, near, check);
       stats.gpuMs += performance.now() - g0;
       stats.tiles += ask.ground.tiles.length;
       const job = runner
         .run({ kind: 'lay', ask })
         .then(({ result, ms }) => {
           stats.jobMs += ms;
-          if (!result.found) {
-            hard.push({ pair, quick: result, ms });
+          const how = howOf(result);
+          if (result.found) {
+            laid.set(k, trailOf(pairs, k, result, { ...how, jobMs: ms }));
+            stats[result.by]++;
+          }
+          if (o.fields && (!result.found || how.end === 'short')) {
+            hard.push({ pair, first: result, ms });
             return;
           }
-          stats.quick++;
-          const end = result.under <= PEAK_TRAIL.top ? 'top' : 'shoulder';
-          const reason = end === 'top' ? null : 'slope';
-          laid.set(k, trailOf(pairs, k, result, { end, by: 'guide', reason, jobMs: ms }));
           step();
         })
         .catch((err: unknown) => {
@@ -148,30 +149,39 @@ export async function layPeakTrails(
   }
   if (failed !== null) throw failed instanceof Error ? failed : new Error('trails: a job failed');
   check();
-  stats.quickMs = performance.now() - t0;
+  stats.layMs = performance.now() - t0;
 
-  // The rest by the field, one after another: its own jobs fill the workers.
+  // The fields one after another: each one's jobs fill the workers.
   t0 = performance.now();
   hard.sort((a, b) => a.pair.k - b.pair.k);
-  if (o.fields !== false)
-    for (const { pair, quick, ms } of hard) {
-      const got = await byField(pair, quick, o, near, check);
-      const { line, end, by, reason } = got;
-      stats.fields++;
-      stats.gpuMs += got.gpuMs;
-      stats.jobMs += got.jobMs;
-      const jobMs = ms + got.jobMs;
-      const trail = trailOf(pairs, pair.k, line, { end, by, reason, jobMs });
-      trail.fieldMs = got.ms;
-      trail.tries = quick.tries;
-      trail.fixes = quick.fixes;
-      trail.reads = quick.reads + got.reads;
-      laid.set(pair.k, trail);
-      step();
-    }
+  for (const { pair, first, ms } of hard) {
+    const got = await byField(pair, first, o, near, check);
+    const { line, end, by, reason } = got;
+    stats.fields++;
+    stats.gpuMs += got.gpuMs;
+    stats.jobMs += got.jobMs;
+    const jobMs = ms + got.jobMs;
+    const had = laid.get(pair.k);
+    const better = !had || end !== 'short' || line.under < had.under;
+    const trail = better ? trailOf(pairs, pair.k, line, { end, by, reason, jobMs }) : had;
+    Object.assign(trail, { jobMs, fieldMs: got.ms, reads: first.reads + got.reads });
+    trail.tries = first.tries;
+    trail.fixes = first.fixes;
+    trail.wides = first.wides;
+    laid.set(pair.k, trail);
+    step();
+  }
   stats.fieldMs = performance.now() - t0;
   const trails = only.flatMap((k) => laid.get(k) ?? []);
   return { trails, stats };
+}
+
+/** Where a laid line ends. */
+function howOf({ under, short, by, reason }: Laid): TrailEnd {
+  const top = under <= LAY.top && short <= LAY.endWithin + LAY.lattice;
+  if (top) return { end: 'top', by, reason: null };
+  const shoulder = under <= LAY.shoulder && short <= LAY.shoulderWithin;
+  return { end: shoulder ? 'shoulder' : 'short', by, reason };
 }
 
 function trailOf(
@@ -181,20 +191,20 @@ function trailOf(
   how: TrailEnd & { jobMs: number },
 ): LaidTrail {
   const { points, heights, soft, length, climb, steep, fails, under, short } = line;
-  const { tries, fixes, reads } = line;
+  const { tries, fixes, wides, reads } = line;
   return {
     path: pairs.path[k]!,
     peak: pairs.peak[k]!,
     settlement: pairs.settlement[k]!,
     ...how,
     ...{ under, short, length, climb, steep, fails },
-    ...{ points, heights, soft, tries, fixes, reads },
+    ...{ points, heights, soft, tries, fixes, wides, reads },
     fieldMs: 0,
   };
 }
 
-/** What the quick job is asked. */
-async function quickAsk(
+/** What a pair's job is asked. */
+async function askOf(
   pair: Pair,
   host: WalkHost,
   near: NearLines,

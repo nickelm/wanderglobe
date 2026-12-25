@@ -1,13 +1,13 @@
 /**
  * From a trail's nodes to the line that is kept (WP-2.124): small zigzags straightened, corners
- * cut, a road or path beside it joined, each part footpath or goat path, thinned and rounded as the
+ * rounded, a road or path beside it joined, each part footpath or goat path, thinned and rounded as the
  * alignment record rounds it (`packAlignments`), and that line read once more every 2 m. A new
  * chord is taken only where it passes the same read.
  */
 import { Vec3d } from '../../core/vec3d';
 import { thin } from '../networks/link';
 import { LAY, PASS, PATH_LIMITS } from './layGround';
-import type { BadPlace, LayGround } from './layGround';
+import type { BadPlace, LayGround, PassLimits } from './layGround';
 import { planeDistance } from './layNear';
 import type { RailSpot } from './layNear';
 
@@ -15,12 +15,26 @@ export const LAY_LINE = {
   /** The most points one chord leaves out, and how far it may stray from them (m). */
   skip: 4,
   stray: 3,
-  /** Corners are cut this often, by this share of the shorter leg, at a hairpin at most (m). */
+  /**
+   * What is left of a corner is cut by this share of the shorter leg, at a hairpin at most (m), and
+   * the two corners that come of it again.
+   */
+  corner: 0.4,
+  hairpin: 3,
   cuts: 2,
-  corner: 0.25,
-  hairpin: 1.5,
-  /** A cut shorter than this is left (m). */
+  /** A cut or a move of a point shorter than this is left (m). */
   least: 0.3,
+  /**
+   * Corners are rounded over points this far apart, this many times, each point at most so far from
+   * its own place (m).
+   */
+  spacing: 6,
+  rounds: 20,
+  sway: 10,
+  /** A corner this near a place that fails in the kept line is not rounded (m). */
+  hold: 25,
+  /** The grade that a rounded corner may take, steeper than the legs to it. */
+  tip: 0.68,
   /** A rail is joined where the line runs this long beside it, over this long at each end (m). */
   join: 40,
   blend: 30,
@@ -48,6 +62,9 @@ class Reader {
   }
 }
 
+/** Which points of a line stay where they are. */
+type Held = (p: PlanePoint) => boolean;
+
 /** Leaves out points where the chord stays near them. */
 function straighten(line: readonly PlanePoint[], read: Reader): PlanePoint[] {
   const out: PlanePoint[] = [line[0]!];
@@ -70,11 +87,70 @@ function straighten(line: readonly PlanePoint[], read: Reader): PlanePoint[] {
   return out;
 }
 
+/**
+ * Rounds a line's corners as feet wear them: its points, `spacing` m apart, are drawn toward the
+ * middle of their neighbors, round after round, wherever both legs of a point still pass and rise
+ * no steeper than before, or than a corner may.
+ */
+function roundOff(
+  line: readonly PlanePoint[],
+  ground: LayGround,
+  read: Reader,
+  held: Held,
+): PlanePoint[] {
+  const at: PlanePoint[] = [line[0]!];
+  for (let k = 1; k < line.length; k++) {
+    const [a, b] = [line[k - 1]!, line[k]!];
+    const n = Math.round(planeDistance(...a, ...b) / LAY_LINE.spacing);
+    const parts: PlanePoint[] = [];
+    for (let q = 1; q < n; q++)
+      parts.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]);
+    parts.push(b);
+    // Its parts are read at other places than the leg was: where one fails, it stays whole.
+    const whole = !parts.every((p, q) => read.passes(q > 0 ? parts[q - 1]! : a, p));
+    at.push(...(whole ? [b] : parts));
+  }
+  const own = [...at];
+  const stays = at.map(held);
+  const height = at.map((p) => ground.height(...p));
+  const grade = (p: PlanePoint, z: number, k: number) =>
+    Math.abs(z - height[k]!) / planeDistance(...p, ...at[k]!);
+  for (let r = 0; r < LAY_LINE.rounds; r++)
+    for (let k = 1; k + 1 < at.length; k++) {
+      if (stays[k]) continue;
+      const [a, p, c] = [at[k - 1]!, at[k]!, at[k + 1]!];
+      let [dx, dy] = [(a[0] + c[0]) / 2 - p[0], (a[1] + c[1]) / 2 - p[1]];
+      // Only sideways: along the line there is nothing to round.
+      const [ux, uy] = [c[0] - a[0], c[1] - a[1]];
+      const along = (dx * ux + dy * uy) / Math.max(1, ux * ux + uy * uy);
+      dx -= along * ux;
+      dy -= along * uy;
+      const steepest = Math.max(
+        LAY_LINE.tip,
+        grade(p, height[k]!, k - 1),
+        grade(p, height[k]!, k + 1),
+      );
+      for (const share of [0.5, 0.2]) {
+        const to: PlanePoint = [p[0] + dx * share, p[1] + dy * share];
+        if (planeDistance(...p, ...to) < LAY_LINE.least / 2) break;
+        if (planeDistance(...own[k]!, ...to) > LAY_LINE.sway) continue;
+        if (planeDistance(...a, ...to) < 1 || planeDistance(...to, ...c) < 1) continue;
+        const z = ground.height(...to);
+        if (!(Math.max(grade(to, z, k - 1), grade(to, z, k + 1)) <= steepest)) continue;
+        if (!read.passes(a, to) || !read.passes(to, c)) continue;
+        at[k] = to;
+        height[k] = z;
+        break;
+      }
+    }
+  return at;
+}
+
 /** Cuts each corner once where the line that comes of it passes. */
-function cutCorners(line: readonly PlanePoint[], read: Reader): PlanePoint[] {
+function cutCorners(line: readonly PlanePoint[], read: Reader, held: Held): PlanePoint[] {
   /** A corner's two new points; null where it stays. */
   const cut: (readonly [PlanePoint, PlanePoint] | null)[] = line.map((b, k) => {
-    if (k === 0 || k === line.length - 1) return null;
+    if (k === 0 || k === line.length - 1 || held(b)) return null;
     const [a, c] = [line[k - 1]!, line[k + 1]!];
     const la = planeDistance(...a, ...b);
     const lc = planeDistance(...b, ...c);
@@ -224,10 +300,18 @@ export interface LaidLine {
 /** The line that is kept of a way over the ground; `line` in the plane (m). */
 export function finishLine(way: readonly PlanePoint[], ground: LayGround): LaidLine {
   const read = new Reader(ground);
-  let line = straighten(way, read);
-  for (let k = 0; k < LAY_LINE.cuts; k++) line = cutCorners(line, read);
-  line = joinRails(line, ground, read);
-  return keepLine(line, ground);
+  const straight = straighten(way, read);
+  const laid = (held: Held): LaidLine => {
+    let line = roundOff(straight, ground, read, held);
+    for (let k = 0; k < LAY_LINE.cuts; k++) line = cutCorners(line, read, held);
+    return keepLine(joinRails(line, ground, read), ground);
+  };
+  const best = laid(() => false);
+  if (best.bad.length === 0) return best;
+  // What is kept is read closer than the way was: a rounded corner that fails there stays as it was.
+  const { bad } = best;
+  const again = laid((p) => bad.some((b) => planeDistance(...p, b.x, b.y) < LAY_LINE.hold));
+  return again.bad.length < bad.length ? again : best;
 }
 
 /** Thins a line, and brings back what was left out where the thinned one does not pass. */
@@ -235,8 +319,10 @@ function keepLine(line: readonly PlanePoint[], ground: LayGround): LaidLine {
   const { frame } = ground;
   const R = frame.radius;
   const n = line.length;
+  // What is kept is read from the ground itself.
+  const drawn = ground.drawn();
   const dirs = line.map(([x, y]) => new Vec3d(...frame.toSphere(x, y)));
-  const heights = line.map(([x, y]) => ground.height(x, y));
+  const heights = line.map(([x, y]) => drawn.height(x, y));
   const classes = classesOf(line, ground);
   const s = [0];
   const out = { length: 0, climb: 0, steep: 0 };
@@ -253,7 +339,8 @@ function keepLine(line: readonly PlanePoint[], ground: LayGround): LaidLine {
     const at = [...kept].sort((a, b) => a - b);
     const points = Float64Array.from(at.flatMap((i) => [dirs[i]!.x, dirs[i]!.y, dirs[i]!.z]));
     const back = storedPoints(points, R);
-    const { bad, segments } = checkLine(back, ground);
+    // By the search's own limits, a little under a walker's: a body meets the ground at other places.
+    const { segments } = checkLine(back, drawn, PASS);
     let more = false;
     for (const q of segments)
       for (let i = at[q]! + 1; i < at[q + 1]!; i++) {
@@ -261,6 +348,7 @@ function keepLine(line: readonly PlanePoint[], ground: LayGround): LaidLine {
         more = true;
       }
     if (more) continue;
+    const { bad } = checkLine(back, drawn);
     return {
       ...out,
       points,
@@ -271,10 +359,11 @@ function keepLine(line: readonly PlanePoint[], ground: LayGround): LaidLine {
   }
 }
 
-/** Reads a line of unit directions every 2 m under the walker's own limits. */
+/** Reads a line of unit directions every 2 m, under the walker's own limits by default. */
 export function checkLine(
   points: ArrayLike<number>,
   ground: LayGround,
+  limits: PassLimits = PATH_LIMITS,
 ): { bad: BadPlace[]; segments: number[] } {
   const bad: BadPlace[] = [];
   const segments: number[] = [];
@@ -282,9 +371,9 @@ export function checkLine(
   for (let i = 0; i * 3 < points.length; i++) {
     const p = ground.frame.toPlane(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!);
     const before = bad.length;
-    if (last) ground.passes(...last, ...p, PATH_LIMITS, bad);
+    if (last) ground.passes(...last, ...p, limits, bad);
     else {
-      const first = ground.place(...p, PATH_LIMITS);
+      const first = ground.place(...p, limits);
       if (first) bad.push(first);
     }
     if (last && bad.length > before) segments.push(i - 1);

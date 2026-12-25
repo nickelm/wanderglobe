@@ -19,14 +19,14 @@ export const LAY_MOVES: readonly (readonly [number, number])[] = (() => {
       if ((x !== 0 || y !== 0) && gcd(Math.abs(x), Math.abs(y)) === 1) out.push([x, y]);
   return out.sort((a, b) => exact.atan2(a[1], a[0]) - exact.atan2(b[1], b[0]));
 })();
-const COUNT = LAY_MOVES.length;
-const LENGTH = LAY_MOVES.map(([x, y]) => Math.sqrt(x * x + y * y) * LAY.lattice);
+export const COUNT = LAY_MOVES.length;
+export const LENGTH = LAY_MOVES.map(([x, y]) => Math.sqrt(x * x + y * y) * LAY.lattice);
 /** Per pair of moves, one after the other: the turn between them (rad). */
-const TURN = LAY_MOVES.flatMap(([ax, ay]) =>
+export const TURN = LAY_MOVES.flatMap(([ax, ay]) =>
   LAY_MOVES.map(([bx, by]) => Math.abs(exact.atan2(ax * by - ay * bx, ax * bx + ay * by))),
 );
 /** The sharpest turn: about 157°, a hairpin (rad). */
-const SHARPEST = 2.75;
+export const SHARPEST = 2.75;
 
 /** What a meter costs more by its grade (rise over run). */
 export function gradeCost(grade: number): number {
@@ -202,7 +202,7 @@ export class PieceSearch {
 }
 
 /** The move from node `a` to node `b`. */
-function moveOf(a: number, b: number): number {
+export function moveOf(a: number, b: number): number {
   const dx = nodeI(b) - nodeI(a);
   const dy = nodeJ(b) - nodeJ(a);
   return LAY_MOVES.findIndex(([x, y]) => x === dx && y === dy);
