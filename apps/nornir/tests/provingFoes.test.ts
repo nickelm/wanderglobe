@@ -1265,6 +1265,8 @@ describe('the proving ground’s foes: the figures’ cues', () => {
       let [streak, ticks] = [false, 0];
       while (!told('chargeEnd') && ticks++ < 200) {
         p.tick();
+        // Nothing is left of the roar, whose arms are over its head.
+        if (ticks > 1) expect(beast.animator.state.action).not.toBe('frenzy');
         low = Math.min(low, lean());
         most = Math.max(most, dust.count);
         streak ||= traces.charges.busy;

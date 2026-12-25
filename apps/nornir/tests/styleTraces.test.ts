@@ -13,6 +13,8 @@ import { PlayerFigure } from '../src/app/character/player';
 import { changed } from '../src/app/character/wardrobe';
 import { EdgePath, KEPT } from '../src/app/fx/edgePath';
 import { edgesOf } from '../src/app/fx/edges';
+import type { Ribbons } from '../src/app/fx/ribbons';
+import { TuskMarks } from '../src/app/fx/shapeTraces';
 import { StyleTraces, TRACE_TUNING } from '../src/app/fx/styleTraces';
 import type { TraceBody } from '../src/app/fx/styleTraces';
 import { armedWith } from '../src/app/proving/armory';
@@ -447,6 +449,46 @@ describe('a trace', () => {
       expect(p.triangles).toBe(0);
       p.figure.dispose();
     }
+  });
+
+  it('has tusks no smaller than whoever is struck, and they go along with one who runs', () => {
+    const { tusks, colors } = shapeMark('boar')!;
+    const up = new Vec3d(0, 1, 0);
+    const body = (x: number, height: number) => ({
+      feet: new Vec3d(x, 0, 0),
+      up,
+      radius: 0.35,
+      height,
+    });
+    /** Where the bands lie by `now`: along x, toward the striker, and to the side. */
+    const laid = (marks: TuskMarks, now: number, on: ReturnType<typeof body> | null) => {
+      const [xs, zs]: number[][] = [[], []];
+      const ribbons = {
+        band: () => {},
+        line: (x: number, _: number, z: number) => (xs.push(x), zs.push(z)),
+      } as unknown as Ribbons;
+      marks.lay(ribbons, new Vec3d(), now, () => on);
+      return { x: Math.min(...xs), wide: Math.max(...zs) - Math.min(...zs) };
+    };
+    const wide = (from: number, on: number) => {
+      const marks = new TuskMarks();
+      const struck = body(0, on);
+      marks.strike(tusks!, colors, 'me', struck, body(2, from), 0);
+      return laid(marks, 0.2, struck).wide;
+    };
+    // A vätte's reach out past a människa on both sides, as a människa's do; a troll's are larger.
+    expect(wide(0.95, 1.8)).toBeCloseTo(wide(1.8, 1.8), 6);
+    expect(wide(0.95, 1.8)).toBeGreaterThan(2 * 0.35 + 0.1);
+    expect(wide(3, 1.8)).toBeGreaterThan(1.5 * wide(1.8, 1.8));
+
+    const marks = new TuskMarks();
+    const runner = body(0, 1.8);
+    marks.strike(tusks!, colors, 'me', runner, body(2, 1.8), 0);
+    const { x } = laid(marks, 0.1, runner);
+    runner.feet.x = -2;
+    expect(laid(marks, 0.3, runner).x).toBeCloseTo(x - 2, 6);
+    // One who is gone leaves it where it was last.
+    expect(laid(marks, 0.35, null).x).toBeCloseTo(x - 2, 6);
   });
 
   it('is behind one that charges, for as long as a point of it lasts', async () => {

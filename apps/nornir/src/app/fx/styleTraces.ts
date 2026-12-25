@@ -910,7 +910,7 @@ export class StyleTraces {
     if (own?.tusks) {
       if (!struck) return;
       this.settle(struck.feet);
-      this.tusks.strike(own.tusks, colors, struck, this.bodyOf(by), this.time);
+      this.tusks.strike(own.tusks, colors, on, struck, this.bodyOf(by), this.time);
       this.scatter(own.tusks.sparks, colors, struck);
       return;
     }
@@ -976,7 +976,7 @@ export class StyleTraces {
     for (const a of this.arcs) if (a.live) this.layArc(a);
     for (const w of this.wisps) if (w.id !== null) this.layWisp(w);
     for (const s of this.signs) if (s.id !== null) this.laySign(s);
-    this.tusks.lay(ribbons, this.anchor, this.time);
+    this.tusks.lay(ribbons, this.anchor, this.time, this.bodyOf);
     this.charges.lay(ribbons, this.anchor, this.time, this.bodyOf);
     ribbons.end();
   }
