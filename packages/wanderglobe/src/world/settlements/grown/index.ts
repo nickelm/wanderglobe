@@ -11,6 +11,7 @@ import { Tier } from '../types';
 import { blocksOf, buildingOf, landmarksOf, measure, placesOf, streetsOf } from './base';
 import { layBeds } from './beds';
 import type { Beds } from './beds';
+import { layDefenses } from './defenses';
 import { erasOf } from './eras';
 import type { Era } from './eras';
 import { housed, housesFor, settle } from './growth';
@@ -292,16 +293,21 @@ export function growSettlement(
     },
   };
   const kit = kitOf(pack);
+  const ground = finishedGround(plan, patch);
+  const own = rng(seed, 'settlements/grown/life').fork(input.key);
+  const works = layDefenses(plan, kit, ground, own.fork('defenses'));
   const life = bringLife({
     plan,
     builds: houses.map((h) => composeHouse(h, pack, kit, past.stone)),
     pack,
     kit,
-    ground: finishedGround(plan, patch),
+    ground,
     wet: (x, y) => patchWater(patch, x, y),
-    rng: rng(seed, 'settlements/grown/life').fork(input.key),
+    rng: own,
   });
-  Object.assign(plan.grown, life);
+  plan.grown.props = [...works.props, ...life.props];
+  plan.grown.lanterns = [...works.lanterns, ...life.lanterns];
+  plan.grown.hearths = life.hearths;
   return plan;
 }
 

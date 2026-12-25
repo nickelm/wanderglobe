@@ -140,6 +140,30 @@ describe('the grown planner', () => {
     expect(planOf('a village on the plain').plan.wall).toBeNull();
   });
 
+  it('gives a city its quarters, an outgrown wall and suburbs beyond the standing one', () => {
+    const site = place('city', 9000, plain());
+    const plan = growSettlement(site.input, site.patch, SEED, NORTH);
+    const { quarters, houses, oldWalls } = plan.grown;
+    expect(checkPlan(plan, site.patch)).toMatchObject({ overlaps: 0, onStreet: 0, unreached: 0 });
+    const kinds = new Set(quarters.map((q) => q.kind));
+    for (const k of ['market', 'heart', 'craft', 'homes', 'suburb'] as const)
+      expect(kinds).toContain(k);
+    expect(new Set(quarters.map((q) => q.name)).size).toBe(quarters.length);
+    expect(oldWalls!.length).toBeGreaterThan(0);
+    expect(plan.wall!.gates.length).toBeGreaterThanOrEqual(3);
+    // Trades keep together, and the heart is richer than the suburbs.
+    const mean = (kind: string): number => {
+      const own = houses.filter((h) => quarters[h.quarter]?.kind === kind);
+      return own.reduce((n, h) => n + h.wealth, 0) / own.length;
+    };
+    const shops = (kind: string): number => {
+      const own = houses.filter((h) => quarters[h.quarter]?.kind === kind && h.type !== 'shed');
+      return own.filter((h) => h.type === 'workshop').length / own.length;
+    };
+    expect(shops('craft')).toBeGreaterThan(2 * shops('homes'));
+    expect(mean('heart')).toBeGreaterThan(mean('suburb'));
+  });
+
   it('grows from the first era to the last', () => {
     const { eras, houses, streets } = planOf('a town on the plain').plan.grown;
     expect(eras.length).toBeGreaterThanOrEqual(3);

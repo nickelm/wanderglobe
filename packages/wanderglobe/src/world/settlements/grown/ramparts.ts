@@ -292,7 +292,7 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
   const line = [...wall.ring, wall.ring[0]!, wall.ring[1]!];
   const s = arcs(line);
   const L = s[s.length - 1]!;
-  const size = wall.stone ? 1.5 * thickness + 0.6 : 1.7;
+  const size = wall.stone ? 2.8 : 0.4;
   const gates: (WallGate & { a: number; half: number })[] = [];
   const named = new Map<string, number>();
   for (const w of t.net.ways) {
@@ -301,7 +301,7 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
       if (gates.some((g) => gapOn(g.a, x.a, L) < 18)) continue;
       const o = onLine(w.points, w.arc, x.b);
       const big = w.kind === 'road';
-      const half = (big ? 5.2 : 3.6) * (wall.stone ? 1 : 0.8);
+      const half = wall.stone ? (big ? 5.1 : 4.3) : big ? 3.1 : 2.5;
       const bearing = compass(exact.atan2(o.y - t.site.y, o.x - t.site.x));
       const base = `${bearing[0]!.toUpperCase()}${bearing.slice(1)} Gate`;
       const n = (named.get(base) ?? 0) + 1;
@@ -360,7 +360,8 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     const a0 = rings[c]!.a;
     const a1 = c + 1 < rings.length ? rings[c + 1]!.a : rings[0]!.a + L;
     if (open[Math.floor((((0.5 * (a0 + a1)) % L) / L) * n) % n]) continue;
-    const m = Math.floor((a1 - a0) / (rule.towerSpacing * 0.86));
+    // A palisade has none.
+    const m = wall.stone ? Math.floor((a1 - a0) / (rule.towerSpacing * 0.86)) : 0;
     for (let q = 1; q <= m; q++) {
       const want = a0 + ((a1 - a0) * q) / (m + 1);
       let best = want;
@@ -432,7 +433,7 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     })),
     height,
     thickness,
-    shape: TowerShape.Round,
+    shape: TowerShape.Square,
     length,
     open: gone,
     cutLanes: 0,

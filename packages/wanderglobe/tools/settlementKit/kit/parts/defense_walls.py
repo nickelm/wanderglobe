@@ -463,3 +463,42 @@ def lantern(b, s):
         b.poly(q(0.13, -0.18), "post")
         b.grid([q(0.19, 0.12), q(0.19, 0.17)], "iron", None, 1.0, 30, True)
         b.poly(q(0.19, 0.17), "iron", None, 1.1, 30, center=(0, 0.36, 0))
+
+
+@part("town-wall-ruin", "prop", (3.6, 6.4, 3.4), (420, 110, 24), ground=0.0, pose="ground",
+      solids=[solid((1.2, 1.9, 0), (0.6, 2.9, 1.05)), solid((0.1, 0.9, 0), (0.5, 1.9, 1.05)), solid((-1.0, -0.1, 0), (0.6, 0.9, 1.1))])
+def town_wall_ruin(b):
+    """Where a wall was breached: its broken end steps down from the curtain at +x, course by
+    course, to a spill of stones. Front and back are alike, so it serves either side of a gap."""
+    # Columns of masonry, each the height the shot left it: x, width, height.
+    cols = [(1.4, 0.82, 6.0), (0.72, 0.62, 4.5), (0.12, 0.66, 3.4), (-0.5, 0.66, 1.9), (-1.12, 0.66, 0.85)]
+    if b.lod == 2:
+        cols = [(1.1, 1.4, 5.2), (-0.5, 1.9, 1.7)]
+    for k, (x, w, h) in enumerate(cols):
+        r = b.rng(f"col{k}")
+        if b.lod:
+            carton_stone(b, (x, (h + DEEP) / 2, 0.0), (w + 0.06, h - DEEP, 2.1 - 0.05 * k), ("-y", "+x"))
+            continue
+        d = 1.05 + r.uniform(-0.05, 0.03)
+        top = [h + r.uniform(-0.22, 0.22) for _ in range(4)]
+        a, c = x - w / 2 - 0.02, x + w / 2 + 0.02
+        P = [(a, d), (c, d), (c, -d), (a, -d)]
+        uv = lambda i, j, p: (p[0] - p[2] + 4, p[1] + 1)
+        for i in (0, 1, 2, 3) if k == 0 else (0, 2, 3):
+            (x0, z0), (x1, z1) = P[i], P[(i + 1) % 4]
+            b.grid([[(x0, DEEP, z0 * 1.1), (x1, DEEP, z1 * 1.1)], [(x0, top[i], z0 * 0.94), (x1, top[(i + 1) % 4], z1 * 0.94)]], "stone", uv, foot_shade, 25)
+        # The core laid bare: paler, rough on top.
+        mid = (x + r.uniform(-0.1, 0.1), h + r.uniform(0.1, 0.3), r.uniform(-0.3, 0.3))
+        q = [(P[i][0], top[i], P[i][1] * 0.94) for i in range(4)]
+        for i in range(4):
+            b.poly([q[i], q[(i + 1) % 4], mid], "stone", None, r.uniform(1.05, 1.2), 10)
+    for k in range(b.pick(15, 6, 2)):
+        r = b.rng(f"spill{k}")
+        s = r.uniform(0.32, 0.72) * b.pick(1, 1.3, 1.8)
+        x = r.uniform(-1.75, 0.7) if k % 5 else r.uniform(0.6, 1.7)
+        z = r.uniform(-1.0, 1.0) if k % 3 == 0 else r.choice((-1, 1)) * r.uniform(1.05, 1.6)
+        with b.at((x, s * 0.12, z), rx=r.uniform(-0.35, 0.35), ry=r.uniform(0, 3), rz=r.uniform(-0.35, 0.35)):
+            if b.lod:
+                carton_stone(b, (0, 0.2 * s, 0), (s * 1.2, s * 0.7, s), ("-y",))
+            else:
+                hewn(b, (0, 0, 0), (s * 1.25, s * 0.75, s), "stone", f"sp{k}", 0.08, 0.05, r.uniform(0.92, 1.12))

@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import kitJson from '../src/data/settlements/medieval-north.kit.json';
 import { pointInPoly, segDist } from '../src/world/settlements/geom';
-import { finishedGround, growSettlement } from '../src/world/settlements/grown';
+import { defaultPast, finishedGround, growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
 import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
 import { footprint, footprintsMeet } from '../src/world/settlements/grown/lines';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
+import { scarred } from '../tools/grownScars';
 import { place, plain, recorded } from './grownSites';
 import type { Site } from './grownSites';
 
@@ -16,6 +17,8 @@ const SEED = 1983;
 const NORTH = PACKS['medieval-north']!;
 const kit = kitJson as unknown as KitManifest;
 const FLOATS = new Set(['pier-bay', 'rowboat']);
+/** Gates stand over their streets. */
+const GATES = new Set(['town-gate', 'palisade-gate']);
 
 const sites: [string, () => Site][] = [
   ['a town on the plain', () => place('town', 3000, plain())],
@@ -61,7 +64,7 @@ describe.each(sites)('the life of %s', (name, make) => {
     const wrong: string[] = [];
     for (const p of g.props) {
       if (!p.part.includes(':')) expect(kit.parts[p.part], p.part).toBeDefined();
-      if (FLOATS.has(p.part)) continue;
+      if (FLOATS.has(p.part) || GATES.has(p.part)) continue;
       const at = `${p.part} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`;
       const f = foot(p);
       if (patchWater(site.patch, p.x, p.y)) wrong.push(`${at} in the water`);
@@ -104,6 +107,45 @@ describe.each(sites)('the life of %s', (name, make) => {
     const again = growSettlement(site.input, site.patch, SEED, NORTH);
     expect(again.grown.props).toEqual(plan.grown.props);
     expect(again.grown.lanterns).toEqual(plan.grown.lanterns);
+  });
+});
+
+describe('the wall', () => {
+  it('closes its ring: bays from tower to tower, gates over the streets, their fronts outward', () => {
+    const { plan } = planOf(...sites[0]!);
+    const wall = plan.wall!;
+    const of = (part: string): Prop[] => plan.grown.props.filter((p) => p.part === part);
+    expect(of('town-gate')).toHaveLength(wall.gates.length);
+    expect(of('town-wall-tower')).toHaveLength(wall.towers.length);
+    const bays = of('town-wall-bay');
+    const length = bays.reduce((n, p) => n + 7.2 * p.stretch * p.scale, 0);
+    expect(length).toBeGreaterThan(wall.length);
+    expect(length).toBeLessThan(wall.length * 1.03);
+    const cx = wall.gates.reduce((n, g) => n + g.x, 0) / wall.gates.length;
+    const cy = wall.gates.reduce((n, g) => n + g.y, 0) / wall.gates.length;
+    for (const p of [...bays, ...of('town-gate')])
+      expect(Math.sin(p.angle) * (p.x - cx) - Math.cos(p.angle) * (p.y - cy)).toBeGreaterThan(0);
+  });
+
+  it('is of timber round a smaller town, and shows a siege', () => {
+    const small = place('small', 1300, plain());
+    const p = growSettlement(small.input, small.patch, SEED, NORTH);
+    expect(p.grown.palisade).toBe(true);
+    const parts = new Set(p.grown.props.map((q) => q.part));
+    expect(parts.has('palisade-bay') && parts.has('palisade-gate')).toBe(true);
+    expect(parts.has('town-wall-bay')).toBe(false);
+    const { site } = planOf(...sites[0]!);
+    const past = scarred(defaultPast(site.input, site.patch, SEED));
+    const hurt = growSettlement(site.input, site.patch, SEED, NORTH, { past });
+    const gaps = hurt.grown.wallMarks!.filter((m) => m.kind === 'breached');
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(hurt.grown.props.filter((q) => q.part === 'town-wall-ruin')).toHaveLength(
+      2 * gaps.length,
+    );
+    for (const g of gaps)
+      for (const q of hurt.grown.props)
+        if (q.part === 'town-wall-bay')
+          expect(Math.hypot(q.x - g.x, q.y - g.y)).toBeGreaterThan(g.length / 2);
   });
 });
 

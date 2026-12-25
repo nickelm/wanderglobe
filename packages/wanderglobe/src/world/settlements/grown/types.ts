@@ -315,7 +315,8 @@ export interface WalkNet {
   areas: { kind: 'square' | 'green' | 'yard' | 'quay'; outline: Poly; z: number }[];
 }
 
-/** What a siege left of a stretch of the standing wall: a gap (no curtain there) or newer masonry. */
+/** What a siege left of a stretch of the standing wall: a gap between broken ends, or one
+ * closed with timber since. */
 export interface WallMark {
   kind: 'breached' | 'patched';
   x: number;

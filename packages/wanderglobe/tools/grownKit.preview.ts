@@ -7,6 +7,7 @@
  *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street, `street`, `streetnight`, and `far` in place of the stage town),
+ *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach` and `inn`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
  *
  * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
@@ -16,13 +17,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
-import { growSettlement } from '../src/world/settlements/grown';
+import { defaultPast, growSettlement } from '../src/world/settlements/grown';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { KitStage, planOfParts, readKit, record, roll, stageTown } from './grownKit.scene';
+import { scarred } from './grownScars';
 import { loadSite } from './grownSites';
 import { encodePng } from './png';
 
@@ -52,7 +54,10 @@ const TOWN: Record<string, Shot> = {
 /** A settlement grown on a recorded site, on ground a little under the site's own. */
 function grownSite(path: string) {
   const s = loadSite(Number(basename(path)), dirname(path));
-  const plan = growSettlement(s.input, s.patch, s.seed, PACKS['medieval-north']!);
+  const past = defaultPast(s.input, s.patch, s.seed);
+  const plan = growSettlement(s.input, s.patch, s.seed, PACKS['medieval-north']!, {
+    past: process.env.SCARS ? scarred(past) : past,
+  });
   return { plan, ground: (x: number, y: number) => patchHeight(s.patch, x, y) - 0.3 };
 }
 
@@ -75,8 +80,32 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
     z[i]! + up - ground(p[i * 2]!, p[i * 2 + 1]!),
   ];
   const view = { from: at(k, 1.7), to: at(n, 2.5), fov: 60 };
+  /** From outside a point of the wall, looking in at it. */
+  const before = (q: { x: number; y: number }, far: number, up: number, high = 3) => {
+    const d = Math.hypot(q.x, q.y) || 1;
+    const [ux, uy] = [q.x / d, q.y / d];
+    const from = [q.x + far * (ux - 0.35 * uy), q.y + far * (uy + 0.35 * ux), up];
+    return { sun: [42, 215], from, to: [q.x, q.y, high], fov: 60 } as Shot;
+  };
+  const inn = plan.grown.houses.find((h) => h.type === 'inn');
+  const more: typeof TOWN = {};
+  const gate = plan.wall?.gates.find((g) => g.road) ?? plan.wall?.gates[0];
+  if (gate) more.gate = before(gate, 26, 1.7);
+  const breach = plan.grown.wallMarks?.[0];
+  if (breach) more.breach = before(breach, 26, 2.5);
+  if (inn) {
+    const [c, s] = [Math.cos(inn.angle), Math.sin(inn.angle)];
+    const f = inn.halfWidth + 15;
+    more.inn = {
+      sun: [42, 215],
+      from: [inn.x + s * f - 9 * c, inn.y - c * f - 9 * s, 2],
+      to: [inn.x, inn.y, 4],
+      fov: 60,
+    };
+  }
   const r = 260 + Math.max(...plan.grown.houses.map((h) => Math.hypot(h.x, h.y))) * 0.8;
   return {
+    ...more,
     street: { sun: [42, 215], ...view },
     streetnight: { sun: [-12, 280], ...view },
     far: { sun: [30, 235], from: [-r * 0.77, -r * 0.63, 60 + r * 0.12], to: [0, 0, 4], fov: 45 },
@@ -96,7 +125,7 @@ it('renders the kit', async () => {
   console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
   const shots = site ? siteShots(site.plan, site.ground) : TOWN;
   // `EYES=square:x,y,up,x,y,up;quay:…`: views of one's own, heights over the ground.
-  for (const e of process.env.EYES?.split(';') ?? []) {
+  for (const e of (process.env.EYES || '').split(';').filter(Boolean)) {
     const [name, at] = e.split(':');
     const n = at!.split(',').map(Number);
     const [a, b, c, d, f, g] = n as [number, number, number, number, number, number];
