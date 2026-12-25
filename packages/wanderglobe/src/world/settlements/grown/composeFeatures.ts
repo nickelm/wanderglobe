@@ -564,8 +564,11 @@ function hang(d: Draft, w: Walls, f: Features): void {
       const off = Math.max(d.shape.roof.rule.eaves + 0.45, porch + 0.2);
       const ground = door.anchor.ground;
       const tall = 1.85 + info.size[1] * grow;
+      // At the front corner nearest the door, clear of counters and windows.
+      const end = door.s > run.length / 2 ? 1 : -1;
+      const s = end > 0 ? run.length - 0.12 : 0.12;
       const at = onRun(run, s, 0, off);
-      out = [run.ax[0] * side, 0, run.ax[2] * side];
+      out = [run.ax[0] * end, 0, run.ax[2] * end];
       d.box(
         'sign post',
         'post',
