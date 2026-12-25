@@ -286,13 +286,31 @@ export function anchorsFromSites(
 }
 
 /** Light record index of each settlement in an InfraScene's light tables (sites are in record order). */
-export function recordsOf(sites: readonly { key: string }[]): (i: number) => number {
+export function recordsOf(
+  sites: readonly { key: string }[],
+  hamlets?: { first: number; record: number; count: number },
+): (i: number) => number {
   const map = new Map<number, number>();
   sites.forEach((s, k) => {
     if (s.key.startsWith('town-')) map.set(Number(s.key.slice(5)), k);
   });
-  return (i) => map.get(i) ?? -1;
+  return (i) =>
+    map.get(i) ??
+    (hamlets && i >= hamlets.first && i < hamlets.first + hamlets.count
+      ? hamlets.record + i - hamlets.first
+      : -1);
 }
+
+/** Where a world's hamlets have their ground's records (P-065): after its lights. */
+export const hamletRecords = (infra: {
+  lights: Float32Array;
+  hamlets: Float32Array;
+  firstHamlet: number;
+}): { first: number; record: number; count: number } => ({
+  first: infra.firstHamlet,
+  record: infra.lights.length / 8,
+  count: infra.hamlets.length / 8,
+});
 
 export class CityLayer {
   readonly group = new Group();

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultPast, finishedGround, growSettlement } from '../src/world/settlements/grown';
+import { pointInPoly } from '../src/world/settlements/geom';
+import { patchWater } from '../src/world/settlements/grown/groundPatch';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, SettlementPast } from '../src/world/settlements/grown/types';
 import { checkPlan } from '../tools/grownChecks';
@@ -90,7 +92,7 @@ describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
   });
 
   it('tells itself as a settlement plan', () => {
-    const { plan } = planOf(name);
+    const { site, plan } = planOf(name);
     const { houses, plots, streets, quarters } = plan.grown;
     expect(plan.buildings).toHaveLength(houses.length);
     expect(plan.streets).toHaveLength(streets.length);
@@ -101,6 +103,15 @@ describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
       expect(quarters[h.quarter]).toBeDefined();
     });
     for (const p of plan.parcels) expect(plan.blocks[p.block]).toBeDefined();
+    // The commons fill the gaps between plots, on dry ground, and lie under no plot.
+    const commons = plan.blocks.slice(1 + Math.max(...plan.parcels.map((p) => p.block)));
+    for (const b of commons) {
+      const [x0, y0, x1, y1] = [b.polygon[0]!, b.polygon[1]!, b.polygon[4]!, b.polygon[5]!];
+      for (let x = x0 + 4; x < x1; x += 8) {
+        expect(patchWater(site.patch, x, (y0 + y1) / 2)).toBe(false);
+        expect(plots.some((p) => pointInPoly(x, (y0 + y1) / 2, p.polygon))).toBe(false);
+      }
+    }
     for (const q of streets) expect(q.name && q.reason).toBeTruthy();
     // Pieces of one street bear one name, and no two streets the same.
     const names = new Map<string, string>();

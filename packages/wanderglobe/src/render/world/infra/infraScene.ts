@@ -188,6 +188,13 @@ const BUILT_INDEX_REACH = 2;
 /** Built-up kinds in the light records. */
 export const BUILT_TOWN = 0;
 export const BUILT_INDUSTRY = 1;
+/**
+ * A hamlet's ground (P-065): a disc round it which shows its plan's lanes and yards near the
+ * camera and nothing else; it shines no light and has no roofs from afar.
+ */
+export const BUILT_HAMLET = 0.25;
+/** The disc's radius (m): a hamlet's plan lies inside it at the edge noise's narrowest. */
+const HAMLET_DISC = 240;
 
 /** Urban radius (m) of a settlement: about 3.2 km at 100,000 people. */
 export function urbanRadius(population: number): number {
@@ -308,6 +315,10 @@ export class InfraScene {
   readonly openingSites: { site: OpeningSite; plug: number }[] = [];
   private nextPlug: number;
   readonly lights: Float32Array;
+  /** The hamlets' ground, records of the same shape in the settlements' order (P-065). */
+  readonly hamlets: Float32Array;
+  /** The first hamlet's index among the settlements. */
+  readonly firstHamlet: number;
   /**
    * Towns' urban extent radii (m), URBAN_VERTICES per town at evenly spaced
    * bearings counterclockwise from east, indexed from the
@@ -621,6 +632,13 @@ export class InfraScene {
       this.sites[this.sites.length - 1]!.grid = grid;
     }
     this.lights = Float32Array.from(lights);
+    this.firstHamlet = built;
+    this.hamlets = new Float32Array((s.population.length - built) * 8);
+    for (let i = built; i < s.population.length; i++)
+      this.hamlets.set(
+        [...s.points.subarray(i * 3, i * 3 + 3), 1, 0, HAMLET_DISC, BUILT_HAMLET, 0],
+        (i - built) * 8,
+      );
     this.townInfo = Float32Array.from(info);
     this.outlines = Float32Array.from(outlines.length ? outlines : [0]);
   }

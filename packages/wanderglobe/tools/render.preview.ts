@@ -293,7 +293,7 @@ import {
   settlementPoint,
   VILLAGE_MIN_POPULATION,
 } from '../src/world/graph/graph';
-import { recordsOf } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
@@ -3567,7 +3567,7 @@ it('renders preview views', async () => {
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
       : {}),
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   // The bridge kit and the carved tunnels along the alignments.

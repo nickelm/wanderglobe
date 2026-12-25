@@ -1377,7 +1377,15 @@ export class TerrainRenderer {
       // Planned towns light themselves out to the prisms' range: their disk glows on the
       // ground only beyond it, so near the camera the ground stays dark.
       const city = this.cityGround;
-      const planned = city ? { city, keep: smoothstep(10_000, 14_000, distance) } : null;
+      const planned = city
+        ? {
+            city,
+            keep: smoothstep(10_000, 14_000, distance),
+            near: float(1).sub(
+              smoothstep(lights.groundRange.mul(0.8), lights.groundRange, distance),
+            ),
+          }
+        : null;
       const built = vec4(0).toVar();
       If(isDry.and(lightCount.greaterThan(0)).and(this.parts.lights.greaterThan(0.5)), () => {
         built.assign(
@@ -2291,12 +2299,13 @@ export class TerrainRenderer {
           world.radius,
           world.infra.outlines,
           world.infra.townInfo,
+          world.infra.hamlets,
         )
       : null;
     // The planned towns' ground, one buffer set per world.
     this.cityGround = world?.infra
       ? new CityGround(
-          world.infra.lights.length / 8,
+          (world.infra.lights.length + world.infra.hamlets.length) / 8,
           world.radius,
           world.farmland ? FURLONG_TABLE_VEC4S : 0,
         )

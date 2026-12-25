@@ -1,0 +1,108 @@
+/**
+ * The commons (P-065): the ground between a settlement's plots and streets, which its animals keep
+ * as pasture. It is what a closing of the built ground adds: every gap narrower than `COMMONS.gap`
+ * across, and nothing outside the settlement's own outline. Without it the natural ground (moor,
+ * forest floor) would show through between the gardens.
+ */
+import { pointInPoly, segDist } from '../geom';
+import type { Poly } from '../geom';
+import { patchHeight, patchWater } from './groundPatch';
+import type { GroundPatch, Plot } from './types';
+import type { Street } from '../types';
+
+/** The lattice (m), the widest gap closed (m), and the steepest ground kept as pasture. */
+export const COMMONS = { cell: 8, gap: 88, steep: 0.7 } as const;
+
+function boundsOf(p: Poly): [number, number, number, number] {
+  const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    b[0] = Math.min(b[0], p[i]!);
+    b[1] = Math.min(b[1], p[i + 1]!);
+    b[2] = Math.max(b[2], p[i]!);
+    b[3] = Math.max(b[3], p[i + 1]!);
+  }
+  return b;
+}
+
+/** The commons as rows of cells: x0, y0, x1, y1 (m) each. */
+export function commonsOf(
+  plots: readonly Plot[],
+  streets: readonly Pick<Street, 'points'>[],
+  halfWidth: (street: number) => number,
+  patch: GroundPatch,
+): number[] {
+  const c = COMMONS.cell;
+  const r = Math.round(COMMONS.gap / 2 / c);
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  const boxes = plots.map((p) => boundsOf(p.polygon));
+  for (const b of boxes) {
+    x0 = Math.min(x0, b[0]);
+    y0 = Math.min(y0, b[1]);
+    x1 = Math.max(x1, b[2]);
+    y1 = Math.max(y1, b[3]);
+  }
+  if (!(x1 > x0)) return [];
+  const i0 = Math.floor(x0 / c) - r - 1;
+  const j0 = Math.floor(y0 / c) - r - 1;
+  const nx = Math.ceil(x1 / c) + r + 2 - i0;
+  const ny = Math.ceil(y1 / c) + r + 2 - j0;
+  const built = new Uint8Array(nx * ny);
+  const mid = (i: number, j: number) => [(i0 + i + 0.5) * c, (j0 + j + 0.5) * c] as const;
+  /** Marks the cells of a box whose middle passes a test. */
+  const mark = (box: readonly number[], test: (x: number, y: number) => boolean): void => {
+    for (let j = Math.floor(box[1]! / c) - j0; j <= Math.floor(box[3]! / c) - j0; j++)
+      for (let i = Math.floor(box[0]! / c) - i0; i <= Math.floor(box[2]! / c) - i0; i++) {
+        if (i < 0 || j < 0 || i >= nx || j >= ny || built[j * nx + i]) continue;
+        const [x, y] = mid(i, j);
+        if (test(x, y)) built[j * nx + i] = 1;
+      }
+  };
+  plots.forEach((p, k) => mark(boxes[k]!, (x, y) => pointInPoly(x, y, p.polygon)));
+  streets.forEach((s, k) => {
+    const w = halfWidth(k) + c / 2;
+    for (let q = 0; q + 3 < s.points.length; q += 2) {
+      const [ax, ay, bx, by] = s.points.slice(q, q + 4) as [number, number, number, number];
+      const box = [
+        Math.min(ax, bx) - w,
+        Math.min(ay, by) - w,
+        Math.max(ax, bx) + w,
+        Math.max(ay, by) + w,
+      ];
+      mark(box, (x, y) => segDist(x, y, ax, ay, bx, by).d < w);
+    }
+  });
+  const disc: [number, number][] = [];
+  for (let b = -r; b <= r; b++)
+    for (let a = -r; a <= r; a++) if (a * a + b * b <= r * r) disc.push([a, b]);
+  const near = (from: Uint8Array, value: number, i: number, j: number): boolean =>
+    disc.some(([a, b]) => {
+      const [p, q] = [i + a, j + b];
+      return p >= 0 && q >= 0 && p < nx && q < ny && from[q * nx + p] === value;
+    });
+  // Grown by the disc, then worn back by it: what is left beyond the built ground is a gap.
+  const wide = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) wide[j * nx + i] = Number(near(built, 1, i, j));
+  const out: number[] = [];
+  for (let j = 0; j < ny; j++) {
+    let from = -1;
+    for (let i = 0; i <= nx; i++) {
+      let on = false;
+      if (i < nx && !built[j * nx + i] && wide[j * nx + i] && !near(wide, 0, i, j)) {
+        const [x, y] = mid(i, j);
+        const h = patchHeight(patch, x, y);
+        const steep = Math.max(
+          Math.abs(patchHeight(patch, x + c, y) - h),
+          Math.abs(patchHeight(patch, x, y + c) - h),
+        );
+        on = !patchWater(patch, x, y) && steep < COMMONS.steep * c;
+      }
+      if (on && from < 0) from = i;
+      if (!on && from >= 0) {
+        out.push((i0 + from) * c, (j0 + j) * c, (i0 + i) * c, (j0 + j + 1) * c);
+        from = -1;
+      }
+    }
+  }
+  return out;
+}
