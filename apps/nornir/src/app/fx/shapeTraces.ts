@@ -4,7 +4,9 @@
  *
  * - **Tusks** (`TuskMarks`): the boar's mark on whoever it hit. Two strokes that begin low before
  *   the struck one, dig in as they part, and curve up to two points. From before they are a boar's
- *   two tusks, from the side one hook that comes up from below.
+ *   two tusks, from the side one hook that comes up from below. They go with the struck one, and
+ *   are never smaller than it is: a small boar's would be hidden behind it, where its player looks
+ *   from.
  * - **A charge** (`ChargeStreaks`, D-1070): a few thin lines behind the body, as long as the way it
  *   made in the last moment. They say which way it came and that it was no run.
  *
@@ -28,7 +30,10 @@ interface Tusks {
   look: TuskTrace | null;
   colors: TraceColors | null;
   at: number;
-  mid: Vec3d;
+  /** Whom it is on, where its feet were last, and the mark's middle from there. */
+  on: string;
+  feet: Vec3d;
+  off: Vec3d;
   /** Toward the striker, to the side, and up. */
   front: Vec3d;
   side: Vec3d;
@@ -41,12 +46,15 @@ export class TuskMarks {
     look: null,
     colors: null,
     at: 0,
-    mid: new Vec3d(),
+    on: '',
+    feet: new Vec3d(),
+    off: new Vec3d(),
     front: new Vec3d(),
     side: new Vec3d(),
     up: new Vec3d(),
     size: 1,
   }));
+  private readonly mid = new Vec3d();
 
   get busy(): boolean {
     return this.marks.some((m) => m.look !== null);
@@ -61,16 +69,17 @@ export class TuskMarks {
     for (const m of this.marks) m.look = null;
   }
 
-  /** On `on`, struck by `from`, at `now` (s). */
+  /** On `id`, whose body is `on`, struck by `from`, at `now` (s). */
   strike(
     look: TuskTrace,
     colors: TraceColors,
+    id: string,
     on: TraceBody,
     from: TraceBody | null,
     now: number,
-  ): Readonly<Vec3d> {
+  ): void {
     const m = this.marks.find((x) => x.look === null) ?? this.marks[0];
-    const { up, front, side, mid } = m;
+    const { up, front, side, off } = m;
     up.copy(on.up);
     front.set(1, 0, 0);
     if (from) front.copy(from.feet).sub(on.feet);
@@ -81,17 +90,24 @@ export class TuskMarks {
     m.look = look;
     m.colors = colors;
     m.at = now;
-    m.size = (from ?? on).height / BODY;
+    m.on = id;
+    m.feet.copy(on.feet);
+    m.size = Math.max(on.height, from?.height ?? 0) / BODY;
     // At the breast of the struck one, or as high as a small boar gets with its snout.
     const high = Math.min(look.height * on.height, 0.62 * (from ?? on).height);
-    mid
-      .copy(on.feet)
-      .addScaled(up, high)
+    off
+      .copy(up)
+      .scale(high)
       .addScaled(front, on.radius + 0.1);
-    return mid;
   }
 
-  lay(ribbons: Ribbons, anchor: Readonly<Vec3d>, now: number): void {
+  /** Lays each against the struck one where it is drawn by `now`; one that is gone leaves it there. */
+  lay(
+    ribbons: Ribbons,
+    anchor: Readonly<Vec3d>,
+    now: number,
+    bodyOf: (id: string) => TraceBody | null,
+  ): void {
     for (const m of this.marks) {
       const { look, colors } = m;
       if (!look || !colors) continue;
@@ -100,6 +116,9 @@ export class TuskMarks {
         m.look = null;
         continue;
       }
+      const body = bodyOf(m.on);
+      if (body) m.feet.copy(body.feet);
+      const mid = this.mid.copy(m.feet).add(m.off);
       const torn = Math.min(1, since / look.tear + 0.35);
       const old = since / look.life;
       for (const way of [-1, 1]) {
@@ -109,7 +128,7 @@ export class TuskMarks {
           const [f, s, u] = tusk(v);
           const [f1, s1, u1] = tusk(v + 0.01);
           const [k, wide, tall] = [m.size, m.size * look.apart * way, m.size * look.rise];
-          const { front: a, side: b, up: c, mid } = m;
+          const { front: a, side: b, up: c } = m;
           const at = (x: 'x' | 'y' | 'z', p: number, q: number, r: number) =>
             a[x] * p * k * look.deep + b[x] * q * wide + c[x] * r * tall;
           // Thick where it comes out of the lip, and a point.

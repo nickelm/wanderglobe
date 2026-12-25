@@ -368,7 +368,8 @@ export const ANIMATOR_TUNING = {
   /**
    * A charge (WP-2.170): no stride keeps up with 25 m/s, so the feet are not held to the ground,
    * and what says how fast it goes is the body, that lies forward by `lean` (rad) over a long
-   * stride of `stride` rounds a second. It comes and goes by half in `halflife` s.
+   * stride of `stride` rounds a second. It comes and goes by half in `halflife` s, and what is left
+   * of the roar's clip ends as it begins: the arms come down with the trunk.
    */
   charge: { lean: 0.3, stride: 1.9, halflife: { in: 0.045, out: 0.08 } },
 };
@@ -1414,6 +1415,7 @@ export class CharacterAnimator {
       drive.charging ? C.halflife.in : C.halflife.out,
       dt,
     );
+    if (drive.charging && state.action === 'frenzy') this.stopAction();
     locomotion.solve(forward, right, turn);
     if (rush > 0.5 && walks) locomotion.strideRate = C.stride;
     locomotion.advance(dt);
