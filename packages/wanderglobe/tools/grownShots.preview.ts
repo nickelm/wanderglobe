@@ -51,7 +51,8 @@ function streetScore(plan: GrownPlan, x: number, y: number, ux: number, uy: numb
   for (const p of plan.grown.props) {
     const ahead = (p.x - x) * ux + (p.y - y) * uy;
     const side = Math.abs((p.x - x) * uy - (p.y - y) * ux);
-    if (Math.abs(ahead) < 6 && side < 2.2 && p.solid) score -= 3;
+    const tree = p.part.includes(':');
+    if (Math.abs(ahead) < (tree ? 11 : 6) && side < (tree ? 4.5 : 2.2) && p.solid) score -= 3;
     else if (ahead > 4 && ahead < 40 && side < ahead) score += 0.04;
   }
   return score;

@@ -368,7 +368,10 @@ export class WorldScene {
     const cityBuilt = (d: Readonly<Vec3d>) => (this.cities.enabled ? this.cities.builtAt(d) : null);
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
-    this.cities.onNearPlan = () => this.forest.clear();
+    this.cities.onNearPlan = () => {
+      this.forest.clear();
+      this.grass.refresh();
+    };
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);

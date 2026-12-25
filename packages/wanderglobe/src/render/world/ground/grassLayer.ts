@@ -541,6 +541,11 @@ export class GrassLayer {
       (this.shells?.visible ? this.stats.shellTriangles : 0);
   }
 
+  /** The ground or what stands on it has changed: the patch is computed again, in the background. */
+  refresh(): void {
+    this.refreshIn = 0;
+  }
+
   private updateAir(ground: Vec3d, anchor: Vec3d, R: number, dt: number, a?: CoverAir): void {
     const w = airVelocity(a?.view ?? null, ground, R, a?.gameTime ?? 0, 0.5, new Vec3d());
     this.u.wind.value.set(w.x, w.y, w.z);

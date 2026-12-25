@@ -568,6 +568,9 @@ export const FOREST_FLOOR = {
   fleck: { cell: 4, from: 0.35, to: 0.6, lift: 0.9 },
 } as const;
 
+/** The least warmth of a planted tree's summer (°C; `LandShading.plantedTemperature`). */
+const PLANTED_SUMMER = 14;
+
 export class LandShading {
   /** 1 applies rock, snow, seasons and detail; 0 in debug color modes. */
   readonly enabled = uniform(1);
@@ -819,6 +822,19 @@ export class LandShading {
     const hemisphere = clamp(up.y.mul(20), -1, 1);
     const seasonal = cos(this.seasonPhase.sub(WARMEST_PHASE).mul(2 * Math.PI)).mul(hemisphere);
     return mean.add(climate.y.mul(seasonal)).add(this.temperatureOffset) as F;
+  }
+
+  /**
+   * The temperature (°C) a planted tree's leaves follow: the surface's, raised where the local
+   * summer stays under `PLANTED_SUMMER`, so that an orchard in cold land is green at midsummer
+   * and turns with its own fall.
+   */
+  plantedTemperature(climate: V4, height: F, up: V3): F {
+    const hRef = earthElevationNode(height, climate.w, this.reliefScale);
+    const warmest = climate.x.sub(hRef.mul(LAPSE_RATE)).add(climate.y);
+    return this.surfaceTemperature(climate, height, up).add(
+      max(float(PLANTED_SUMMER).sub(warmest), 0),
+    ) as F;
   }
 
   /**

@@ -99,8 +99,8 @@ export interface KitWeather {
   snow(up: V3, height: F): F;
   snowColor: V3;
   wet(albedo: V3): V3;
-  /** Surface temperature (°C), which turns the leaves. */
-  temperature(up: V3, height: F): F;
+  /** The temperature (°C) that turns a planted tree's leaves. */
+  leaves(up: V3, height: F): F;
 }
 
 /** The weather the terrain shows: the same snow line, wetness and season. */
@@ -116,7 +116,7 @@ export function landWeather(land: LandShading, climate: ClimateTexture): KitWeat
       ),
     snowColor: land.snowColor as unknown as V3,
     wet: (albedo) => land.wet(albedo),
-    temperature,
+    leaves: (up, height) => land.plantedTemperature(climate.sample(up), height, up),
   };
 }
 
@@ -474,7 +474,7 @@ export function instanceMaterial(
       let albedo = vColor.mul(mix(float(1), leaf.tone, crown)) as V3;
       if (weather) {
         const p = L.planetPosition(relative);
-        const t = weather.temperature(up, length(p).sub(L.radius) as F);
+        const t = weather.leaves(up, length(p).sub(L.radius) as F);
         const value = clamp(dot(vColor, vec3(0.2126, 0.7152, 0.0722)).div(0.09), 0.35, 1.8);
         albedo = mix(
           albedo,

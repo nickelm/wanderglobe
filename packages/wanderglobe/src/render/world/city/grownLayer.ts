@@ -131,6 +131,8 @@ export interface GrownStats {
   shadowTriangles: number;
   /** Triangles in view by level (`Level`): the merged cells alone. */
   byLevel: number[];
+  /** Draw calls in view: the merged cells by level, then the parts', the plants' and the far trees'. */
+  drawsBy: number[];
   instances: number;
   cells: number;
   plans: number;
@@ -197,6 +199,7 @@ export class GrownLayer {
     shadowDraws: 0,
     shadowTriangles: 0,
     byLevel: [0, 0, 0, 0, 0],
+    drawsBy: [0, 0, 0, 0, 0, 0, 0, 0],
     instances: 0,
     cells: 0,
     plans: 0,
@@ -473,6 +476,7 @@ export class GrownLayer {
     this.group.visible = this.enabled && flat;
     Object.assign(stats, NOTHING);
     stats.byLevel.fill(0);
+    stats.drawsBy.fill(0);
     stats.plans = this.plans.size;
     if (!this.group.visible) {
       this.updateSmoke(null);
@@ -711,11 +715,12 @@ export class GrownLayer {
           const d = center.distanceTo(eye) - sphere.radius;
           const triangles = c.mesh.geometry.index!.count / 3;
           // A cell wholly past its band, or before it, is not drawn at all.
-          c.mesh.visible = d < c.band.w;
+          c.mesh.visible = d < c.band.w && d + 2 * sphere.radius > c.band.x;
           if (c.mesh.visible && !(view && sphereOutsideView(center, sphere.radius, view))) {
             stats.draws++;
             stats.triangles += triangles;
             stats.byLevel[c.level]! += triangles;
+            stats.drawsBy[c.level]!++;
           }
           if (c.mesh.castShadow && d < SHADOW_REACH * 1.4) {
             stats.shadowDraws++;
@@ -724,11 +729,12 @@ export class GrownLayer {
         }
       if (s.lanterns?.visible && eye.distanceTo(s.origin) < s.reach + r.far) stats.draws++;
     }
-    for (const [pools, casts] of [
-      [this.parts, false],
-      [this.plants, true],
+    for (const [pools, casts, at] of [
+      [this.parts, false, 5],
+      [this.plants, true, 6],
     ] as const) {
       const n = pools.count();
+      stats.drawsBy[at] = n.draws;
       stats.draws += n.draws;
       stats.triangles += n.triangles;
       stats.instances += n.instances;
@@ -740,6 +746,7 @@ export class GrownLayer {
     const far = this.impostors?.count();
     if (far) {
       stats.draws += far.draws;
+      stats.drawsBy[7] = far.draws;
       stats.triangles += far.triangles;
     }
   }

@@ -2854,7 +2854,7 @@ function drawStats(scene: WorldScene): string {
     })
     .filter(Boolean)
     .join(', ');
-  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
+  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws; grown ${scene.grown.stats.draws} draws (near, mid, far, paving, plants' cells, parts, plants, far trees: ${scene.grown.stats.drawsBy.join(' ')}), ${(scene.grown.stats.triangles / 1e6).toFixed(3)} M tris (${scene.grown.stats.byLevel.map((n) => Math.round(n / 1000)).join(' ')} k), shadow ${scene.grown.stats.shadowDraws} draws ${(scene.grown.stats.shadowTriangles / 1e6).toFixed(3)} M`;
 }
 
 /** BUDGET=device draws under the device profile (WP-2.153). */
@@ -5540,6 +5540,11 @@ it('renders preview views', async () => {
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
       last = sig;
+      if (f === 399)
+        console.log(
+          `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
+            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
+        );
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's
     // spot within each radius (m) along the ground, the bushes apart, printed per view.

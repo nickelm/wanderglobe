@@ -464,6 +464,7 @@ export class KitImpostors {
       lighting: this.lighting,
       climate: this.climate,
       land: this.land,
+      planted: true,
       // Grown settlements stand on the ground as it is (grownLayer.ts).
       exaggeration: float(1) as Node<'float'>,
     };
