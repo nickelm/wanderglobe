@@ -307,6 +307,28 @@ export default tseslint.config(
     },
   },
   {
+    // The naming system: words from a seed, for history now and the director later. It knows neither.
+    files: [`${GAME}/src/naming/**`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: GRAPHICS_PACKAGES,
+          patterns: [
+            RENDER_APP,
+            WORLD_THROUGH_CONTRACT,
+            NO_ENGINE_PATHS,
+            {
+              group: [...layer('workers'), ...layer('game'), ...layer('history')],
+              message: 'The naming system sits below the history simulation and the game.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-properties': NO_MATH_RANDOM,
+    },
+  },
+  {
     // The history simulation: a deterministic, headless stage between the world and the game.
     files: [`${GAME}/src/history/**`],
     rules: {
