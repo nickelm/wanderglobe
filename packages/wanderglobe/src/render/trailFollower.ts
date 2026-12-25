@@ -45,7 +45,8 @@ export class TrailFollower {
     private readonly view: TrailView,
     private readonly map: TrailMap,
     private readonly trails: PeakTrailLayer,
-    private readonly radius: number,
+    /** The planet's radius (m). */
+    readonly radius: number,
     /** The workers behind the walk (`MemoryBudget.trailWorkers`). */
     private readonly behindWalk: number,
   ) {
@@ -55,6 +56,22 @@ export class TrailFollower {
     view.onFrame = (eye) => this.viewFrame(eye);
     map.onFrame = () => this.mapFrame();
     this.ready = trails.restore();
+  }
+
+  /**
+   * Lays the trail up `peak` for a player on the way there, before all others, and makes the view's
+   * next frame a cut, so the trail is there when the player is. `wait` is called where it is not
+   * laid yet. Null where the peak has no trail or it could not be laid.
+   */
+  async arrive(peak: number, wait?: () => void): Promise<LaidTrail | null> {
+    if (this.trails.peek(peak) === undefined) wait?.();
+    try {
+      return await this.trails.trail(peak);
+    } catch {
+      return null;
+    } finally {
+      this.eye = null;
+    }
   }
 
   private mapFrame(): void {

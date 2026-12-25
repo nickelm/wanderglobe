@@ -695,6 +695,7 @@
   type Place
   type PlaceKind
   type PlaceSource
+  PlaceTrip
   type PlaceView
   type PlaceWorld
   QUALITY_ORDER
@@ -708,6 +709,7 @@
   type SagaTrial
   type SoundSettings
   TOWN_VIEW
+  TRAIL_VIEW
   type TerrainCounters
   VIEW_MODES
   type WorldPlaces
@@ -767,6 +769,7 @@
   switchOn
   timeMethod
   timeSections
+  trailPlace
   typedArrayParts
   viewPose
   worldPlaces

@@ -6,11 +6,13 @@
  * walkability field for the peaks whose trail is short (minutes each), `DRAW=1` draws the lines over the shaded
  * ground, `BODY=1` walks a body up and down each, its aim half a meter ahead on the line, `ROADS=<m>` lays the roads and paths within so
  * many meters of each peak's trail first (aligned once, then kept; slow), `KEEP=0` makes the
- * world's water and peaks anew. Writes `tools/out/wp2124/`: `<seed>.json`, `<seed>-report.md` and
- * `<seed>-<peak>.png`; with `ONLY` the files are named after the first peak.
+ * world's water and peaks anew. Writes `tools/out/wp2124/`: `<seed>.json`, `<seed>-report.md`,
+ * the lines themselves (`<seed>-lines.v8`, for `peakTrailViews.preview.ts`) and `<seed>-<peak>.png`;
+ * with `ONLY` the files are named after the first peak.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { serialize } from 'node:v8';
 import { it } from 'vitest';
 import { tileKeyString } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
@@ -90,6 +92,7 @@ it('the trails up the peaks', async () => {
   console.log(`${SEED}: ${asked.length} of ${pairs.count} pairs, open ${since(t0)} s`);
 
   const rows: Row[] = [];
+  const lines: LaidTrail[] = [];
   const took = { layS: 0, fieldS: 0, gpuS: 0, coreS: 0, fields: 0, tiles: 0 };
   const lay = async (opened: WalkedWorld, only: number[]) => {
     const host = walkHostOf(opened, { trimStreams: true });
@@ -108,6 +111,7 @@ it('the trails up the peaks', async () => {
     took.coreS += stats.jobMs / 1000;
     took.fields += stats.fields;
     took.tiles += stats.tiles;
+    lines.push(...trails);
     for (const t of trails) {
       const row = rowOf(t);
       if (process.env.BODY === '1' || process.env.DRAW === '1') {
@@ -181,6 +185,7 @@ it('the trails up the peaks', async () => {
 
   const report = { seed: SEED, roads: ROADS, pairs: asked.length, took, rows };
   writeFileSync(join(OUT, `${TAG}.json`), JSON.stringify(report, null, 1));
+  writeFileSync(join(OUT, `${TAG}-lines.v8`), serialize(lines));
   const text = markdown(rows, took);
   writeFileSync(join(OUT, `${TAG}-report.md`), text);
   console.log(text.slice(0, text.indexOf('| Peak')));

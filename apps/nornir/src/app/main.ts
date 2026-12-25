@@ -116,6 +116,7 @@ import {
   parseSoftForms,
   PATH_LAYERS,
   PLACE_LABELS,
+  PlaceTrip,
   prepareTrials,
   readAtmosphere,
   resolveGoto,
@@ -1136,7 +1137,9 @@ async function main(): Promise<void> {
           return;
         }
         void withCharacter(() => {
-          if (globe.terrainReady) enterWalk(place.walk.spot, undefined, place.walk.heading);
+          trip.to(place, ({ walk: at }) => {
+            if (globe.terrainReady) enterWalk(at.spot, undefined, at.heading);
+          });
         });
       },
       character: () => void changeCharacter('Keep'),
@@ -1286,11 +1289,22 @@ async function main(): Promise<void> {
     if (p) goToPlace(p);
     else notice('No such place in this world (?goto=)');
   };
+  /** The way to a place: one that shows a trail up a peak waits until it is laid. */
+  const trip = new PlaceTrip(
+    () => engine.trailFollower,
+    (line) => {
+      notice(line);
+      free.announce(line, 2);
+    },
+  );
   /** Jumps the free camera to a place's view. */
   const goToPlace = (p: Place) => {
     if (!globe.terrainReady) return;
     lastJump = places.indexOf(p);
     panel.list.select(p);
+    trip.to(p, showPlace);
+  };
+  const showPlace = (p: Place) => {
     // A review place across the globe is often in the dark, and a phone has no [ ] at hand: its
     // clock goes on to mid-afternoon there.
     if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
