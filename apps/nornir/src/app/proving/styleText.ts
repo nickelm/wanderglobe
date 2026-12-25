@@ -56,9 +56,14 @@ export const styleColor = (style: StyleId): string => STYLE_TRACES[style].edge!.
 
 /** How an ability's button looks and what it says. */
 export interface AbilityLook {
+  /** The vigor it costs as things are, in points; empty where it costs none. */
+  cost: string;
   /** Held for the next swing. */
   held: boolean;
-  /** Beside the lit border: `next` where the swing goes as it is due, `waits` where it cannot. */
+  /**
+   * Beside the lit border: `next` where the swing goes as it is due, `waits` where it cannot, and
+   * `short` where it would go without the style, for want of vigor.
+   */
   badge: string;
   /** Dimmed: the vigor will not suffice, or its user is down. */
   short: boolean;
@@ -91,19 +96,22 @@ export function abilityLook(
       ...(a.adds[1] > 0 ? [`adds ${a.adds[0]}–${a.adds[1]}`] : []),
       ...(ability === 'hamstring' ? ['slows'] : []),
     ].join(' and ');
+    const badge = !a.enough ? 'short' : a.state === 'swinging' ? 'next' : 'waits';
     return {
+      cost: `${a.vigor}`,
       held: a.held,
-      badge: a.held ? (a.state === 'swinging' ? 'next' : 'waits') : '',
+      badge: a.held ? badge : '',
       short: !a.enough || combat.get(id).dead,
       out: false,
       title: a.held
-        ? `${head}: goes with your next swing. Press again to let it go`
-        : `${head}: goes with your next swing and ${does}, for ${vigor} vigor as it lands`,
+        ? `${head}: goes with your next swing, for ${a.vigor} vigor. Press again to let it go`
+        : `${head}: goes with your next swing and ${does}, for ${a.vigor} vigor as it lands`,
     };
   }
   const reason = combat.check(id, ability)?.reason;
   const s = n.secondWind;
   return {
+    cost: vigor > 0 ? `${vigor}` : '',
     held: false,
     badge: '',
     short: reason === 'vigor' || reason === 'dead',

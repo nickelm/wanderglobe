@@ -66,14 +66,20 @@ export const COMBAT = {
   /**
    * The three abilities (D-707). Each starts the global cooldown, but for a style that goes with the
    * swing (`Combat.styles`, WP-2.173): that one takes the swing's wind-up, and adds `base` for each
-   * second of the swing (`styleDamage`, `../rules`) in place of a damage of its own. Its vigor is
-   * the same with every weapon (D-1068).
+   * second of the swing (`styleDamage`, `../rules`) in place of a damage of its own. It costs
+   * `vigorPerSecond` for each second of the swing too (`styleVigor`), so that no weapon and no haste
+   * lacks the vigor for it that another has (D-1068).
    */
   abilities: {
     strike: {
       name: 'Strike',
-      /** Vigor spent. */
+      /** Vigor spent, at once. */
       vigor: 35,
+      /**
+       * With the swing: vigor for each second of the swing, as much as comes back in one, so that a
+       * Strike on every swing is paid for with every weapon. 35 points for a människa's sword.
+       */
+      vigorPerSecond: 10,
       /** Its own cooldown (s): none beyond the global one. */
       cooldown: 0,
       /**
@@ -88,6 +94,8 @@ export const COMBAT = {
     hamstring: {
       name: 'Hamstring cut',
       vigor: 25,
+      /** With the swing: 25 points for a människa's sword. */
+      vigorPerSecond: 7.1,
       cooldown: 0,
       /** No damage: the cut slows the target to this share of its speed... */
       damage: 0,

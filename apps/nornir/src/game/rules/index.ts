@@ -16,6 +16,7 @@ export {
   quicknessFactor,
   speedOf,
   styleDamage,
+  styleVigor,
   swingTime,
   weaponDamage,
   weaponSeconds,

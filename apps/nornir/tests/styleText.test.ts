@@ -21,7 +21,7 @@ import {
 } from '../src/app/proving/styleText';
 import { CombatDrive } from '../src/game/animation';
 import type { ActorDrive } from '../src/game/animation';
-import { Combat } from '../src/game/combat';
+import { Combat, playerSwing, SHAPE_RULE, ShapeClock } from '../src/game/combat';
 import type { AbilityId, CombatEvent, StyleMode } from '../src/game/combat';
 
 const DT = 1 / 60;
@@ -191,6 +191,37 @@ describe('a style’s button with the swing', () => {
     });
     a.combat.hurt('player', 1e6);
     expect(a.look('hamstring').short).toBe(true);
+  });
+
+  it('has the cost of the swing it would go with, by the weapon, the haste and the rule', () => {
+    const a = duel('swing');
+    const costs = () => [
+      a.look('strike').cost,
+      a.look('hamstring').cost,
+      a.look('secondWind').cost,
+    ];
+    expect(costs()).toEqual(['35', '25', '']);
+    a.combat.wield('player', playerSwing(['maul'], 'human'));
+    expect(costs()).toEqual(['53', '38', '']);
+    expect(a.look('strike').title).toMatch(/, for 53 vigor as it lands$/);
+    new ShapeClock(SHAPE_RULE, a.player).take(0, 'wolf');
+    expect(costs()).toEqual(['35', '25', '']);
+    a.combat.wield('player', playerSwing(['dagger'], 'human'));
+    expect(costs()).toEqual(['15', '11', '']);
+    // At once it is one figure for every weapon and every haste.
+    a.combat.setStyles('atOnce');
+    expect(costs()).toEqual(['35', '25', '']);
+  });
+
+  it('says short where a heavier weapon has made the held style too dear for its swing', () => {
+    const a = duel('swing');
+    a.combat.select('player', 'foe');
+    a.run(DT);
+    a.player.vigor = 5;
+    a.combat.use('player', 'strike');
+    expect(a.look('strike')).toMatchObject({ held: true, badge: 'next', short: false });
+    a.combat.wield('player', playerSwing(['maul'], 'human'));
+    expect(a.look('strike')).toMatchObject({ held: true, badge: 'short', short: true, cost: '53' });
   });
 
   it('is as it was where styles strike at once', () => {

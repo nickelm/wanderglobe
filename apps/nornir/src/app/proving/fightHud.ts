@@ -17,8 +17,9 @@
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
  *   seconds, dimmed while vigor is short, red while the target is out of reach or behind. A style
  *   that goes with the swing asks for neither target nor cooldown: its button is dim where the vigor
- *   will not suffice by the next swing, and while it is held it has a thick border in its color and
- *   a word, _next_ or _waits_ (`styleText.ts`).
+ *   will not suffice by the next swing, its cost is that of the swing it would go with, by weapon and
+ *   haste, and while it is held it has a thick border in its color and a word, _next_, _waits_ or
+ *   _short_ (`styleText.ts`).
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
  * - **Numbers.** Damage, heals and a slow float up from the head of whoever took them. A
  *   critical hit's is larger and of a color of its own, whoever landed it (D-1029). A hit that a
@@ -153,15 +154,13 @@ export class FightHud {
 
     const bar = div('pg-bar');
     ABILITY_IDS.forEach((id, i) => {
-      const a = combat.n.abilities[id];
-      const b = new AbilityButton(String(i + 1), a.name, a.vigor > 0 ? `${a.vigor}` : '', () =>
-        actions.ability(id),
-      );
+      const { name } = combat.n.abilities[id];
+      const b = new AbilityButton(String(i + 1), name, () => actions.ability(id));
       if (isStyle(id)) b.el.style.setProperty('--pg-style', styleColor(id));
       this.buttons.set(id, b);
       bar.appendChild(b.el);
     });
-    const tab = new AbilityButton('Tab', 'Target', '', () => actions.tab());
+    const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
     tab.el.classList.add('pg-tab');
     bar.appendChild(tab.el);
     this.swingLine = div('pg-swing');
@@ -399,12 +398,12 @@ class AbilityButton {
   private readonly sweep: HTMLDivElement;
   private readonly secs: HTMLDivElement;
   private readonly badge: HTMLDivElement;
+  private readonly cost: HTMLDivElement;
   private lastSecs = '';
 
   constructor(
     readonly key: string,
     name: string,
-    cost: string,
     act: () => void,
   ) {
     this.el = document.createElement('button');
@@ -414,12 +413,11 @@ class AbilityButton {
     k.textContent = key;
     const n = div('pg-name');
     n.textContent = name;
-    const c = div('pg-cost');
-    c.textContent = cost;
+    this.cost = div('pg-cost');
     this.sweep = div('pg-sweep');
     this.secs = div('pg-secs');
     this.badge = div('pg-badge');
-    this.el.append(this.sweep, k, n, c, this.secs, this.badge);
+    this.el.append(this.sweep, k, n, this.cost, this.secs, this.badge);
     this.el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       act();
@@ -432,6 +430,7 @@ class AbilityButton {
     classList.toggle('pg-out', look.out);
     classList.toggle('pg-held', look.held);
     setText(this.badge, look.badge);
+    setText(this.cost, look.cost);
     if (this.el.title !== look.title) this.el.title = look.title;
     const pressed = String(look.held);
     if (this.el.getAttribute('aria-pressed') !== pressed)

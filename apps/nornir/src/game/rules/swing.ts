@@ -168,6 +168,15 @@ export function styleDamage(
   return (base + (training - level) * growth) * every * modifier;
 }
 
+/**
+ * What a style costs (whole points of vigor) with a swing that takes `every` s after haste and the
+ * floor, at `perSecond` for each second of it. This is the one place where it is rounded, and it is
+ * rounded down: at no more a second than comes back, a style on every swing pays for itself, however
+ * short the swing.
+ */
+export const styleVigor = (perSecond: number, every: number): number =>
+  Math.floor(perSecond * every + 1e-6);
+
 /** What a critical hit does to a blow, for a draw from 0 to 1: 1.1 to 2 times. */
 export function criticalFactor(draw: number): number {
   const { least, most } = RULES.critical;

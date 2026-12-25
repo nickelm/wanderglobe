@@ -1,7 +1,8 @@
 /**
  * Styles that go with the swing (WP-2.173, D-1038, D-1067; `Combat.styles` as `swing`): the
  * original's formula by worked examples; a style held, changed and let go; that one chosen at any
- * moment goes with one swing, the next, and moves none; what it costs and when; what makes it wait;
+ * moment goes with one swing, the next, and moves none; what it costs, by weapon and haste, and when;
+ * what the weapons and the shapes do a second with it (D-1068); what makes it wait;
  * the hit and its parts, calm and in a shape; and what lets it go. The rule that strikes at once has
  * its tests in `combat.test.ts`, and none of them is touched by this one.
  */
@@ -9,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { Combat, COMBAT, playerSwing, SHAPE_RULE, ShapeClock } from '../src/game/combat';
 import type { CombatEvent, CombatNumbers, StyleId, StyleMode } from '../src/game/combat';
-import { attributeFactor, hasted, styleDamage, swingTime } from '../src/game/rules';
+import { attributeFactor, hasted, styleDamage, styleVigor, swingTime } from '../src/game/rules';
+import type { WeaponTypeId } from '../src/game/rules';
 import { scriptedFight } from './foesArena';
 
 const DT = 1 / 60;
@@ -283,10 +285,114 @@ describe('the vigor of a held style', () => {
     });
     const styled = a.all('hit').filter((h) => h.style !== undefined).length;
     expect(least).toBeGreaterThanOrEqual(0);
-    // Every one that was begun is paid for: 100 at first and 10 a second.
-    expect(styled).toBeGreaterThan(20);
-    expect(styled * 35).toBeLessThanOrEqual(100 + 1200);
+    // Every one that was begun is paid for, 15 for 1.5 s: 100 at first and 10 a second.
+    expect(styled).toBeGreaterThan(70);
+    expect(styled * 15).toBeLessThanOrEqual(100 + 1200);
     expect(a.all('held').some((e) => e.how === 'vigor')).toBe(false);
+  });
+
+  it('goes by the swing after haste, 35 and 25 for a människa’s sword, in whole points', () => {
+    const costs = (hands: WeaponTypeId[], shape?: string, haste = 0) => {
+      const a = duel();
+      a.combat.wield('player', playerSwing(hands, 'human'));
+      a.player.haste = haste;
+      if (shape) new ShapeClock(SHAPE_RULE, a.player).take(0, shape);
+      return (['strike', 'hamstring'] as const).map(
+        (s) => a.combat.styleAccount('player', s).vigor,
+      );
+    };
+    expect(costs(['sword'])).toEqual([strike.vigor, hamstring.vigor]);
+    expect(costs(['dagger'])).toEqual([23, 16]);
+    expect(costs(['axe'])).toEqual([37, 26]);
+    expect(costs(['mace'])).toEqual([38, 27]);
+    expect(costs(['greatsword'])).toEqual([46, 32]);
+    expect(costs(['maul'])).toEqual([53, 38]);
+    expect(costs(['sword', 'dagger'])).toEqual([29, 20]);
+    // The bear's swing is the calm one; the wolf's is two thirds of it.
+    expect(costs(['maul'], 'bear')).toEqual([53, 38]);
+    expect(costs(['sword'], 'wolf')).toEqual([23, 16]);
+    expect(costs(['maul'], 'wolf')).toEqual([35, 25]);
+    // Slowed it costs more, and under the floor of 1.5 s nothing less.
+    expect(costs(['sword'], undefined, -0.5)).toEqual([52, 37]);
+    expect(costs(['dagger'], 'wolf', 0.3)).toEqual([15, 10]);
+    expect(costs(['dagger'], 'wolf', 0.6)).toEqual([15, 10]);
+  });
+
+  it('is never more than comes back in the swing it goes with', () => {
+    expect(strike.vigorPerSecond).toBeLessThanOrEqual(COMBAT.vigor.regen);
+    for (let every = 1.5; every < 9; every += 0.001)
+      expect(styleVigor(strike.vigorPerSecond, every)).toBeLessThanOrEqual(
+        COMBAT.vigor.regen * every + 1e-6,
+      );
+    // A sum that falls short of a whole point by nothing but its rounding is that point.
+    expect(styleVigor(10, 2.9 + 0.1 - 1e-12)).toBe(30);
+  });
+
+  it('is refused by what the weapon in hand would make it cost', () => {
+    const a = duel();
+    a.stand(30);
+    const choose = (hands: WeaponTypeId[], vigor: number) => {
+      a.combat.wield('player', playerSwing(hands, 'human'));
+      a.player.vigor = vigor;
+      const ok = a.use('strike');
+      if (ok) a.use('strike');
+      return ok || a.all('refused').at(-1)!.text;
+    };
+    expect(choose(['maul'], 52)).toBe('Not enough vigor (needs 53)');
+    expect(choose(['maul'], 53)).toBe(true);
+    expect(choose(['dagger'], 22)).toBe('Not enough vigor (needs 23)');
+    expect(choose(['dagger'], 23)).toBe(true);
+  });
+
+  it('is another once the weapon or the shape is, and is told before the swing', () => {
+    const a = duel();
+    a.combat.select('player', 'foe');
+    a.steps(1);
+    a.use('strike');
+    const vigor = () => a.combat.styleAccount('player', 'strike').vigor;
+    expect(vigor()).toBe(35);
+    a.combat.wield('player', playerSwing(['maul'], 'human'));
+    expect([a.player.held, vigor()]).toEqual(['strike', 53]);
+    const clock = new ShapeClock(SHAPE_RULE, a.player);
+    clock.take(a.combat.time, 'wolf');
+    expect(vigor()).toBe(35);
+    clock.leave();
+    a.combat.wield('player', playerSwing(['dagger'], 'human'));
+    expect(vigor()).toBe(23);
+    // And it is what is paid.
+    const landed = () => a.all('hit').length;
+    for (let was = a.player.vigor; landed() < 2; was = a.player.vigor) {
+      a.steps(1);
+      if (landed() === 2) expect(a.player.vigor).toBeCloseTo(Math.min(100, was) - 23 + 10 * DT, 6);
+    }
+  });
+
+  it('is that of the swing it was begun with, whatever is in the hands as it lands', () => {
+    const a = duel({ numbers: EVEN });
+    a.combat.select('player', 'foe');
+    a.use('strike');
+    a.steps(5);
+    a.combat.wield('player', playerSwing(['maul'], 'human', EVEN));
+    a.player.haste = 0.5;
+    a.steps(16);
+    expect([a.all('hit').length, a.player.vigor]).toEqual([0, 100]);
+    a.steps(1);
+    expect(a.all('hit').map((h) => h.style)).toEqual([35]);
+    expect(a.player.vigor).toBeCloseTo(65 + 10 * DT, 9);
+  });
+
+  it('may be too much with a heavier weapon taken in hand: then a plain blow goes', () => {
+    const a = duel();
+    a.combat.select('player', 'foe');
+    a.steps(1);
+    a.player.vigor = 5;
+    expect(a.use('strike')).toBe(true);
+    a.combat.wield('player', playerSwing(['maul'], 'human'));
+    expect(a.combat.styleAccount('player', 'strike')).toMatchObject({ enough: false, held: true });
+    a.run(4);
+    expect(a.begun()).toEqual(['auto', 'auto']);
+    expect(a.all('refused').map((e) => e.text)).toEqual(['Not enough vigor (needs 53)']);
+    expect(a.player.held).toBe(null);
   });
 
   it('short as the swing begins: a plain blow goes, it is told, and the style is let go', () => {
@@ -295,7 +401,7 @@ describe('the vigor of a held style', () => {
     a.steps(1);
     a.use('strike');
     a.run(1);
-    // Something else has taken it meanwhile (nothing does yet).
+    // Something else has taken it meanwhile.
     a.player.vigor = 0;
     a.run(4);
     expect(a.begun()).toEqual(['auto', 'auto']);
@@ -451,6 +557,96 @@ describe('a style in a shape', () => {
     a.use('strike');
     a.run(1);
     expect(a.all('hit').map((h) => [h.amount, h.style])).toEqual([[101, 53]]);
+  });
+});
+
+/**
+ * Niklas, 2026-12-25: a slow weapon and a fast one do the same damage at different speeds. Damage a
+ * second over ten minutes against one who does not fall, with a Strike on every swing it can.
+ */
+describe('the damage a second with a Strike on every swing', () => {
+  const HANDS = {
+    dagger: ['dagger'],
+    sword: ['sword'],
+    axe: ['axe'],
+    mace: ['mace'],
+    greatsword: ['greatsword'],
+    maul: ['maul'],
+    both: ['sword', 'dagger'],
+  } satisfies Record<string, WeaponTypeId[]>;
+  type Hands = keyof typeof HANDS;
+  const ALL = Object.keys(HANDS) as Hands[];
+  const SECONDS = 600;
+
+  /** The damage a second and the swings that went without a style, over `seeds` fights. */
+  const fight = (hands: Hands, shape: string | null, seeds: number) => {
+    let sum = 0;
+    let plain = 0;
+    for (let seed = 1; seed <= seeds; seed++) {
+      const a = duel({ health: 1e9, seed });
+      a.combat.wield('player', playerSwing(HANDS[hands], 'human'));
+      const forEver = { lasts: 1e9, every: 1e9 };
+      if (shape) new ShapeClock(forEver, a.player).take(0, shape);
+      a.combat.select('player', 'foe');
+      a.run(SECONDS, () => {
+        if (!a.player.held && a.combat.check('player', 'strike') === null) a.use('strike');
+      });
+      sum += a.all('hit').reduce((s, h) => s + h.amount, 0) / SECONDS;
+      plain += a.begun().filter((b) => b === 'auto').length;
+    }
+    return { perSecond: sum / seeds, plain };
+  };
+  /** The mean damage a second by the formulas: no draw in it but the critical one's mean of 1.55. */
+  const reckoned = (hands: Hands, shape: string | null) => {
+    const { interval, damage } = playerSwing(HANDS[hands], 'human');
+    const every = hasted(interval, shape === 'wolf' ? 1 / 3 : 0);
+    const blow = ((damage[0] + damage[1]) / 2) * (shape === 'bear' ? 1.5 : 1);
+    return ((blow + 10 * every) / every) * (shape ? 1.55 : 1);
+  };
+
+  it.each([null, 'bear', 'wolf'])('is about one for every weapon in one hand (%s)', (shape) => {
+    const sword = reckoned('sword', shape);
+    for (const hands of ALL) {
+      const { perSecond, plain } = fight(hands, shape, 3);
+      // No swing goes without a style for want of vigor, and the fight is what the formulas say.
+      expect(plain, hands).toBe(0);
+      expect(Math.abs(perSecond / reckoned(hands, shape) - 1), hands).toBeLessThan(0.03);
+    }
+    for (const hands of ['dagger', 'axe', 'mace', 'both'] as const)
+      expect(Math.abs(reckoned(hands, shape) / sword - 1), hands).toBeLessThan(0.025);
+    // What the original's own formula gives a slow weapon and one for both hands.
+    const more = (hands: Hands) => reckoned(hands, shape) / sword - 1;
+    expect(more('greatsword')).toBeGreaterThan(0.06);
+    expect(more('greatsword')).toBeLessThan(0.09);
+    expect(more('maul')).toBeGreaterThan(0.07);
+    expect(more('maul')).toBeLessThan(0.11);
+  });
+
+  it('the plain blow alone has that gain in it, and the style none', () => {
+    const gain = (speed: number, hands: number) => (hands * (0.94 + 0.03 * speed)) / 1.048;
+    const blow = (hands: Hands) => {
+      const { interval, damage } = playerSwing(HANDS[hands], 'human');
+      return (damage[0] + damage[1]) / 2 / interval;
+    };
+    expect(blow('dagger') / blow('sword')).toBeCloseTo(gain(2.4, 1), 9);
+    expect(blow('mace') / blow('sword')).toBeCloseTo(gain(3.9, 1), 9);
+    expect(blow('greatsword') / blow('sword')).toBeCloseTo(gain(4.7, 1.1), 9);
+    expect(blow('maul') / blow('sword')).toBeCloseTo(gain(5.5, 1.1), 9);
+    // In the whole, by the tenth more of both hands and by the speed.
+    expect([gain(2.4, 1), gain(5.5, 1), gain(5.5, 1.1)].map((x) => +x.toFixed(3))).toEqual([
+      0.966, 1.054, 1.16,
+    ]);
+  });
+
+  it('is the same for the wolf as for the bear, where the floor is not reached (D-1040)', () => {
+    for (const hands of ALL) {
+      expect(reckoned(hands, 'wolf') / reckoned(hands, 'bear'), hands).toBeCloseTo(1, 9);
+      const [bear, wolf] = ['bear', 'wolf'].map((s) => fight(hands, s, 3).perSecond);
+      expect(Math.abs(wolf / bear - 1), hands).toBeLessThan(0.04);
+    }
+    // One whose calm swing is under 2.25 s would be held up by the floor; no weapon of ours is.
+    for (const hands of ALL)
+      expect(playerSwing(HANDS[hands], 'human').interval, hands).toBeGreaterThan(2.25);
   });
 });
 

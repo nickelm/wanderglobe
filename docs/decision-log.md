@@ -7031,49 +7031,69 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 **Ours in it**, where no source was found:
 
 1. **Holding** asks for no target, reach, facing or global cooldown and starts none. A style is refused only to the dead, and where the vigor will not reach its cost as the next swing is due, with the styles on their way counted as paid. If the swing is due already and waits for its target, the vigor has to be there now. A refusal leaves another held style where it was.
-2. **The vigor** is paid as the blow lands. A blow that comes to nothing costs none.
-3. **Short of vigor as the swing begins**, a plain blow goes, the refusal is told and the style is let go. Nothing in the game takes vigor in between yet, so this does not come up in play.
-4. **It stays held** when the target is lost, cleared or changed, and when the weapon is changed, and goes as that weapon's. Death, a revival (a reset, a load) and a change of the rule let it go.
+2. **The vigor** goes by the swing after haste (D-1068): 10 points for each second of it for _Strike_ and 7.1 for _Hamstring cut_, in whole points rounded down, so 35 and 25 with a människa's sword. It is settled as the swing begins and paid as the blow lands. A blow that comes to nothing costs none.
+3. **Short of vigor as the swing begins**, a plain blow goes, the refusal is told and the style is let go. It comes up in play where a heavier weapon taken in hand, or haste that ends, makes a held style dearer than the vigor there is; the button says _short_ from then on.
+4. **It stays held** when the target is lost, cleared or changed, and when the weapon is changed, and goes as that weapon's, at that weapon's cost. Death, a revival (a reset, a load) and a change of the rule let it go.
 5. **_Strike_ adds 10 points for each second of the swing** and _Hamstring cut_ none: that one is the plain blow with the slow on top. A människa's sword so adds 35.3 every 3.53 s, a dagger 23.5 every 2.35 s and a maul 53.9 every 5.39 s.
 6. **In a shape** a critical hit is one as a whole, and the bear's 1.5 is on the plain blow alone, as D-1040 has it.
 
 _Second wind_ goes off at once with its own cooldown and the global one, which no style asks about under this rule.
 
-**On the page** the panel's row _Styles_ or `?styles=swing` turns it on. The held style's button is lit in the color of its trace and says _next_ or _waits_, the line of the swing takes that color, and the hit is one number with the style's part under it.
+**On the page** the panel's row _Styles_ or `?styles=swing` turns it on. A style's button shows what it costs with the weapon and the haste of now. The held one's is lit in the color of its trace and says _next_, _waits_ or _short_, the line of the swing takes that color, and the hit is one number with the style's part under it.
 
-**Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go; and the two questions of numbers, D-1068 and D-1069. **Recommended:** the swing, as the original has it, with the style kept.
+**Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go; and how much _Strike_ adds, D-1069. What a style costs is decided (D-1068). **Recommended:** the swing, as the original has it, with the style kept.
 
 [gb]: https://www.darkageofcamelot.com/article/friday-grab-bag-04302021
 [cd]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
 
-### D-1068 · 2026-12-25 · open · Whether a style's vigor grows with the swing
+### D-1068 · 2026-12-25 · holds · A style's vigor grows with the swing
 
-**Question** (WP-2.173). A style adds damage by the length of its swing. Shall its cost go by that too? **The code today:** _Strike_ costs 35 with every weapon. No source was found that says how the original's cost goes with a weapon's speed.
+**Question** (WP-2.173). A style adds damage by the length of its swing. Shall its cost go by that too? When this was asked, _Strike_ cost 35 with every weapon. No source was found that says how the original's cost goes with a weapon's speed.
 
-**Measured:** damage a second over 60 s by a människa against a target that does not die, _Strike_ whenever it may be, 100 vigor at first and 10 a second back; the mean of 60 seeds. In brackets, the swings that carried a style. The third column costs 35 for a sword's 3.53 s and in proportion for every other swing, after haste.
+**Decided** 2026-12-25. Niklas: "Remember that DAoC has DPS, so a slow and fast weapon have the same dmg but at different speeds. But fast is better because more hits mean that parry or evade or block has less impact. But big dmg can be good for burst." With the swing a style therefore costs vigor in proportion to the swing after haste, and never less than for the floor of 1.5 s.
 
-| Shape | Weapon           | At once, 35 | With the swing, 35 | With the swing, in proportion |
-| ----- | ---------------- | ----------- | ------------------ | ----------------------------- |
-| Calm  | dagger           | 20.2        | 16.6 (19 of 26)    | 19.3 (26 of 26)               |
-| Calm  | sword            | 20.4        | 19.3 (17 of 17)    | 19.3 (17 of 17)               |
-| Calm  | maul             | 22.7        | 22.4 (12 of 12)    | 22.4 (12 of 12)               |
-| Calm  | sword and dagger | 20.5        | 18.7 (19 of 21)    | 19.7 (21 of 21)               |
-| Bear  | dagger           | 38.5        | 32.9 (19 of 26)    | 37.1 (26 of 26)               |
-| Bear  | sword            | 38.9        | 37.3 (17 of 17)    | 37.3 (17 of 17)               |
-| Bear  | maul             | 44.4        | 44.2 (12 of 12)    | 44.2 (12 of 12)               |
-| Bear  | sword and dagger | 39.0        | 36.3 (19 of 21)    | 37.8 (21 of 21)               |
-| Wolf  | dagger           | 38.4        | 28.9 (19 of 39)    | 37.0 (39 of 39)               |
-| Wolf  | sword            | 39.2        | 33.6 (19 of 26)    | 37.8 (26 of 26)               |
-| Wolf  | maul             | 42.6        | 41.5 (17 of 17)    | 41.5 (17 of 17)               |
-| Wolf  | sword and dagger | 38.7        | 31.2 (19 of 31)    | 37.3 (31 of 31)               |
+**His word and our reading.** His word is that a slow and a fast weapon do the same damage at different speeds. He named no formula for the cost. We read it as this one, the way recommended below, because it is the only one of the three measured with which no weapon and neither shape goes without styles for want of vigor (D-1040).
 
-**What the flat cost does.** A swing under 3.5 s does not bring back 35 points, so a fast weapon goes without a style on some of its swings, and its styles are the light ones. Over ten minutes a dagger does 82% of a sword's damage a second. D-1040's equality of the two paths holds for the blow and for a style on every swing; with the flat cost the wolf does 0.89 of the bear's damage with a dagger, 0.87 with a sword, 0.88 with two weapons and 1.00 with a maul. In proportion to the swing it is 1.00 with each.
+**The code today** (`vigorPerSecond`, `src/game/combat/numbers.ts`; `styleVigor`, `src/game/rules/swing.ts`): _Strike_ costs 10 points of vigor for each second of the swing and _Hamstring cut_ 7.1. The cost is in whole points, rounded down in that one function, so a _Strike_ on every swing never costs more than the 10 a second that come back. A människa's sword pays 35 and 25, as at once. At once (`atOnce`) both cost 35 and 25 with every weapon, as before.
 
-**A third way**, in proportion to the weapon's own swing before haste, makes the calm weapons equal and leaves the wolf at 0.86 to 0.88 of the bear with every weapon.
+**Measured under it:** damage a second over ten minutes by a människa against a target that does not die, _Strike_ on every swing it can; the mean of 20 seeds. No swing went without its _Strike_. The last three columns have 13 in place of 10 points of damage for each second of the swing (D-1069).
 
-**Recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. The cost of a style would then be told for the weapon in hand: 23 for a dagger, 35 for a sword, 53 for a maul. If the original's own rule is found first, that one goes before. **To look up:** a recollection without a source, not checked, has it that an open-source server for the original multiplies a style's cost by the weapon's speed before haste. That would be the third way, and "Just DAoC" and D-1040 would then disagree.
+| Weapon           | Swing, _Strike_ | Wolf's swing, _Strike_ | At once, calm | Calm | Bear | Wolf | Calm, 13 | Bear, 13 | Wolf, 13 |
+| ---------------- | --------------- | ---------------------- | ------------- | ---- | ---- | ---- | -------- | -------- | -------- |
+| dagger           | 2.35 s, 23      | 1.57 s, 15             | 19.1          | 18.9 | 36.2 | 36.4 | 21.9     | 40.9     | 41.0     |
+| sword and dagger | 2.94 s, 29      | 1.96 s, 19             | 19.2          | 19.0 | 36.5 | 36.6 | 22.0     | 41.2     | 41.3     |
+| sword            | 3.53 s, 35      | 2.35 s, 23             | 19.4          | 19.1 | 36.9 | 37.0 | 22.1     | 41.6     | 41.6     |
+| axe              | 3.72 s, 37      | 2.48 s, 24             | 19.5          | 19.3 | 37.3 | 37.1 | 22.3     | 42.0     | 41.8     |
+| mace             | 3.82 s, 38      | 2.55 s, 25             | 19.5          | 19.2 | 37.1 | 37.2 | 22.2     | 41.8     | 41.9     |
+| greatsword       | 4.61 s, 46      | 3.07 s, 30             | 20.7          | 20.5 | 40.0 | 39.9 | 23.5     | 44.7     | 44.6     |
+| maul             | 5.39 s, 53      | 3.59 s, 35             | 20.9          | 20.7 | 40.5 | 40.4 | 23.8     | 45.2     | 45.1     |
 
-**Beside it.** Under either cost a sword and a maul carry _Strike_ on every swing, and the vigor stands at 74 to 89 of 100 on average, where today's rule keeps it at 20. Vigor then limits nobody but by _Hamstring cut_. **Recommended:** left for the first play; more styles and training (phase 5) will want it.
+**How equal they are**, by the formulas and without a draw. Against a sword, a dagger does 98%, a sword and a dagger 99%, an axe and a mace 100%, calm, as a bear and as a wolf. A greatsword does 6% more calm and 8% more in a rage, a maul 8% and 9%. That rest is in the plain blow alone, where a greatsword does 13.5% and a maul 16% more than a sword, and comes from the original's own formula: 1.1 times for both hands, and 0.94 + 0.03 × speed, which is 1.012 for a dagger, 1.048 for a sword, 1.081 for a greatsword and 1.105 for a maul. A style has no part in it. The wolf equals the bear with every weapon, since none of ours has a calm swing under 2.25 s, where the floor would hold the wolf up; the measured pairs lie within 0.5%.
+
+**Measured before the decision:** damage a second over 60 s by a människa against a target that does not die, _Strike_ whenever it may be, 100 vigor at first and 10 a second back; the mean of 60 seeds. In brackets, the swings that carried a style. The last column is the rule as it is now.
+
+| Shape | Weapon           | At once, 35 | With the swing, 35 for all | With the swing, in proportion |
+| ----- | ---------------- | ----------- | -------------------------- | ----------------------------- |
+| Calm  | dagger           | 20.2        | 16.6 (19 of 26)            | 19.3 (26 of 26)               |
+| Calm  | sword            | 20.4        | 19.3 (17 of 17)            | 19.3 (17 of 17)               |
+| Calm  | maul             | 22.7        | 22.4 (12 of 12)            | 22.4 (12 of 12)               |
+| Calm  | sword and dagger | 20.5        | 18.7 (19 of 21)            | 19.7 (21 of 21)               |
+| Bear  | dagger           | 38.5        | 32.9 (19 of 26)            | 37.1 (26 of 26)               |
+| Bear  | sword            | 38.9        | 37.3 (17 of 17)            | 37.3 (17 of 17)               |
+| Bear  | maul             | 44.4        | 44.2 (12 of 12)            | 44.2 (12 of 12)               |
+| Bear  | sword and dagger | 39.0        | 36.3 (19 of 21)            | 37.8 (21 of 21)               |
+| Wolf  | dagger           | 38.4        | 28.9 (19 of 39)            | 37.0 (39 of 39)               |
+| Wolf  | sword            | 39.2        | 33.6 (19 of 26)            | 37.8 (26 of 26)               |
+| Wolf  | maul             | 42.6        | 41.5 (17 of 17)            | 41.5 (17 of 17)               |
+| Wolf  | sword and dagger | 38.7        | 31.2 (19 of 31)            | 37.3 (31 of 31)               |
+
+**What 35 for all did.** A swing under 3.5 s does not bring back 35 points, so a fast weapon went without a style on some of its swings, and its styles are the light ones. Over ten minutes a dagger did 82% of a sword's damage a second, and the wolf 0.89 of the bear's with a dagger, 0.87 with a sword, 0.88 with two weapons and 1.00 with a maul.
+
+**A third way**, in proportion to the weapon's own swing before haste, made the calm weapons equal and left the wolf at 0.86 to 0.88 of the bear with every weapon.
+
+**What was recommended:** in proportion to the swing after haste, since D-1040 wants the two paths equal. **Still to look up:** a recollection without a source, not checked, has it that an open-source server for the original multiplies a style's cost by the weapon's speed before haste. That would be the third way, and "Just DAoC" and D-1040 would then disagree; if a source is found, the question goes back to Niklas.
+
+**Beside it.** Every weapon now carries _Strike_ on every swing, and the vigor stands at 74 to 93 of 100 on average, where the rule at once keeps it at about 20. Vigor then limits nobody but by _Hamstring cut_. **Recommended:** left for the first play; more styles and training (phase 5) will want it.
 
 ### D-1069 · 2026-12-25 · open · How much Strike adds with the swing
 
@@ -7105,6 +7125,8 @@ _Second wind_ goes off at once with its own cooldown and the global one, which n
 | three vargar            | 7.9 s, 136 left  | 11.8 s, 121 left   | 8.1 s, 145 left    |
 | four vargar             | 12.1 s, 92 left  | 16.9 s, 72 left    | 11.5 s, 100 left   |
 | three under a jättevarg | 20.1 s, wins 82% | 21.7 s, wins 18%   | 19.1 s, wins 98%   |
+
+Measured again under the cost of D-1068, every figure is the same: the scripted player has a människa's sword, which pays 35 as before. With the other weapons 13 a second adds 3.0 a second to each, calm, and 4.7 in a rage (the table in D-1068), so it leaves them as equal as 10 does.
 
 Forty fights of each over eight seeds, all won where no share is given but one of the forty against four vargar at 10. A varg's 65 health is about what a sword's blow and a style of 10 a second do together, 56 to 79, so the packs turn on whether that one hit fells it.
 

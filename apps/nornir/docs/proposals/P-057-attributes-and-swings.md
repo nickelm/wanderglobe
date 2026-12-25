@@ -28,7 +28,7 @@ Since WP-2.172 (2026-12-25):
 - **A rage** gives critical hits in every shape, the bear's a blow 1.5 times as heavy and the wolf's a third of haste (D-1040).
 - **The interface.** The player's frame has the swing, the blow and what makes them; a line over the bar fills until the next swing.
 - **Blows land.** One that was begun in reach lands wherever its target goes (D-1066): dodging is no more manual than the swing is. The player and the foes with weapons begin a blow from equally far, 3.5 m.
-- **Styles with the swing** as a second rule beside the global cooldown's (`Combat.styles`, WP-2.173, D-1067), off by default: the row _Styles_ of the proving ground's panel or `?styles=swing`. A held style lights its button and the line of the swing in the color of its trace, and its hit is one number with the style's part under it.
+- **Styles with the swing** as a second rule beside the global cooldown's (`Combat.styles`, WP-2.173, D-1067), off by default: the row _Styles_ of the proving ground's panel or `?styles=swing`. A held style lights its button and the line of the swing in the color of its trace, and its hit is one number with the style's part under it. What it adds and what it costs both go by the swing after haste (D-1068).
 - **Not yet:** training, armor, health by constitution, defense by chance and magic (phase 5). They stand at their plain values.
 
 ## The original's rules
@@ -114,11 +114,11 @@ Weapons get speeds of 2.4 s (a dagger) to 5.5 s (a maul), and the floor is 1.5 s
 | 3.6 s        | 3.53 s       | 2.35 s       | 1.00                                     |
 | 5.0 s        | 4.90 s       | 3.27 s       | 1.00                                     |
 
-(For a människa, with a style on every swing or on none.) At today's cost of 35 a style the vigor does not pay for one on every swing under 3.5 s, and the wolf then does 0.87 to 0.89 of the bear's damage with a dagger, a sword or two weapons, and 1.00 with a maul; whether the cost grows with the swing is open (D-1068). Only a weapon whose calm swing is under 2.25 s brings the wolf to the floor. More haste from songs or gear would bring it there sooner, and then heavy weapons suit the wolf better.
+(For a människa, with styles or without.) A style with the swing costs vigor in proportion to the swing after haste (D-1068), so the wolf pays for its more frequent styles as easily as the bear for its own. Only a weapon whose calm swing is under 2.25 s brings the wolf to the floor. More haste from songs or gear would bring it there sooner, and then heavy weapons suit the wolf better.
 
 ### Styles go with the swing
 
-A style is chosen ahead and goes with the next swing, costs vigor, and adds its damage by the formula above, so that a slow weapon makes more of it. Later styles ask for another before them, or a place beside or behind the target. Spells, shouts and Second wind keep the global cooldown of D-054. It is built behind a switch on the proving ground and settled after Niklas has played both.
+A style is chosen ahead and goes with the next swing, costs vigor, and adds its damage by the formula above. Both go by the length of the swing: a slow weapon's style is the heavier and the dearer, a fast one's comes oftener, and a second of either adds and costs the same. Later styles ask for another before them, or a place beside or behind the target. Spells, shouts and Second wind keep the global cooldown of D-054. It is built behind a switch on the proving ground and settled after Niklas has played both.
 
 ### Vigor and mana
 
@@ -127,6 +127,24 @@ Styles cost vigor, spells cost mana. Everyone has vigor; only those who cast hav
 ### What waits for phase 5
 
 Training and its spread, evade, parry and block by chance, armor and absorption, magic, creation with its 30 points, and the classes: a base class at the start and the class proper from level 5, points in lines, a respec of one line or all, by which a bärsärk also changes its hamn (D-1035). In a shape it then loses all parrying, blocking and evading, in place of today's 1.5 times the damage taken. These chances are the only way a blow in reach comes to nothing: nobody steps out of one (D-1066).
+
+### Fast and slow weapons, for phase 5
+
+**Niklas's word** (2026-12-25): "Remember that DAoC has DPS, so a slow and fast weapon have the same dmg but at different speeds. But fast is better because more hits mean that parry or evade or block has less impact. But big dmg can be good for burst."
+
+**What holds of it now.** The weapons for one hand lie within 2% of a sword's damage a second, calm and in a rage, with a style on every swing (D-1068). A greatsword does 6 to 8% more and a maul 8 to 9%, which is the original's own formula. Nobody avoids a blow by chance yet, so the second half of his word waits for phase 5, which brings evade, parry and block.
+
+**What follows, by our reckoning.** With the same chance of being avoided, a fast and a slow weapon lose the same share of their damage on average: a quarter avoided is a quarter lost with either. What differs is how evenly it falls. One avoided swing is a ninth of a dagger's 20 s and a fourth of a maul's, so the fast weapon's damage is the steadier; and a hit of the slow one is worth two and a half of the fast one's, for burst.
+
+An example: 4,000 simulated fights of a calm människa, a _Strike_ on every swing at 10 points a second, the swings begun in the first 20 s, each avoided with a chance of a quarter.
+
+| Weapon | Swings | A hit | If all land | Mean | Standard deviation | Of the mean | The worst and the best tenth |
+| ------ | ------ | ----- | ----------- | ---- | ------------------ | ----------- | ---------------------------- |
+| Dagger | 9      | 44    | 399         | 300  | 58                 | 19%         | under 220, over 369          |
+| Sword  | 6      | 68    | 406         | 303  | 73                 | 24%         | under 203, over 401          |
+| Maul   | 4      | 111   | 445         | 331  | 98                 | 30%         | under 210, over 457          |
+
+The first swing goes at once, so each weapon has about 21 s of its damage in them, and the maul's lead in the mean is the formula's, not the avoiding's. The deviation as a share of the mean falls with the root of the number of swings: it matters in a short fight and little in a long one. If fast weapons are to be better on average too, and not only steadier, phase 5 needs a rule that says so; equal chances do not give it.
 
 ## Packages
 

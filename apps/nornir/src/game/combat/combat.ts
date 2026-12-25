@@ -22,7 +22,9 @@
  *   cut_, on trial (`styles`). `use` holds the style for the next swing, the same again lets it go,
  *   and another takes its place: it strikes nothing, asks for no target and starts no cooldown. The
  *   auto-attack goes by its own rules and its own timer; as it begins a swing the held style goes
- *   with it, in one blow. The vigor is paid as that lands, and not where it comes to nothing. A style
+ *   with it, in one blow. It costs vigor for each second of that swing, after haste (D-1068), so a
+ *   change of weapon, haste or shape while it is held changes what it will cost; what it costs is
+ *   settled as the swing begins, paid as the blow lands, and not where that comes to nothing. A style
  *   chosen while a blow is under way waits for the next. A target lost, cleared or changed and another
  *   weapon in hand leave it held; death, a revival and a change of the rule let it go.
  * - **Wind-ups** (D-1066). Whether a blow may be struck is settled as it begins. It is announced
@@ -56,6 +58,7 @@ import {
   explainSwing,
   hasted,
   styleDamage,
+  styleVigor,
   weaponSeconds,
 } from '../rules';
 import type { SwingAccount, SwingSpec } from '../rules';
@@ -97,7 +100,10 @@ interface Blow {
   at: number;
   /** The auto-attack it was struck with: it lands as that, whatever is in the hands by then. */
   swing: SwingSpec;
-  /** Where a style went with the swing: the vigor it costs, and the time the swing takes (s). */
+  /**
+   * Where a style went with the swing: the vigor it costs and the time the swing takes (s), both as
+   * they were when the swing began.
+   */
   style?: { vigor: number; every: number };
 }
 
@@ -193,7 +199,7 @@ export type SwingState =
 export interface StyleAccount {
   /** Whether it is the one that is held. */
   held: boolean;
-  /** The vigor it will take as it lands. */
+  /** The vigor it will take as it lands, by what the next swing takes as things are. */
   vigor: number;
   /** Whether there will be that much as the next swing is due. */
   enough: boolean;
@@ -304,10 +310,11 @@ export class Combat {
   styleAccount(id: string, style: StyleId): StyleAccount {
     const f = this.get(id);
     const at = Math.max(this.time, f.swingAt);
-    const { vigor } = this.n.abilities[style];
     const swing = this.swingOf(f);
+    const every = this.every(f);
+    const vigor = this.styleCosts(style, every);
     const [lo, hi] = swing.damage;
-    const mean = this.styleAdds(style, swing, this.every(f), 1);
+    const mean = this.styleAdds(style, swing, every, 1);
     const adds = (blow: number) => Math.round((mean * blow) / ((lo + hi) / 2));
     return {
       held: f.held === style,
@@ -448,7 +455,7 @@ export class Combat {
     if (f.dead) return { reason: 'dead' };
     if (this.withSwing(ability)) {
       if (f.held === ability) return null;
-      const { vigor } = this.n.abilities[ability];
+      const vigor = this.styleCosts(ability, this.every(f));
       const due = Math.max(this.time, f.swingAt);
       if (this.vigorAt(f, due) >= vigor - SHORT) return null;
       const later = due > this.time + EPS;
@@ -625,7 +632,7 @@ export class Combat {
       const every = this.every(f);
       f.swingAt = f.swungAt + every;
       this.fought(f, to);
-      const style = this.takeHeld(f);
+      const style = this.takeHeld(f, every);
       if (style) this.windup(f, to, style.id, s.windup, { vigor: style.vigor, every });
       else this.windup(f, to, 'auto', s.windup);
     }
@@ -691,6 +698,11 @@ export class Combat {
     return styleDamage(this.n.abilities[style], every, attributeShare(swing) * spread);
   }
 
+  /** The vigor a style costs (points) with a swing that takes `every` s. */
+  private styleCosts(style: StyleId, every: number): number {
+    return styleVigor(this.n.abilities[style].vigorPerSecond, every);
+  }
+
   /**
    * The vigor there will be at `at` (s), now or later: what comes back by then, less the styles on
    * their way. One that lands later than `at` is owed already.
@@ -725,11 +737,14 @@ export class Combat {
     this.emit({ type: 'held', time: this.time, id: f.id, style, was, how });
   }
 
-  /** The held style, for the swing that begins now; none, and the refusal is told, short of vigor. */
-  private takeHeld(f: Fighter): { id: StyleId; vigor: number } | null {
+  /**
+   * The held style, for the swing that begins now and takes `every` s; none, and the refusal is told,
+   * short of vigor.
+   */
+  private takeHeld(f: Fighter, every: number): { id: StyleId; vigor: number } | null {
     const id = f.held;
     if (id === null) return null;
-    const { vigor } = this.n.abilities[id];
+    const vigor = this.styleCosts(id, every);
     const enough = this.vigorAt(f, this.time) >= vigor - SHORT;
     if (!enough) this.refuse(f, id, { reason: 'vigor', value: vigor });
     this.hold(f, null, enough ? 'struck' : 'vigor');
