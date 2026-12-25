@@ -1639,7 +1639,7 @@ export class TerrainRenderer {
       };
       // At low tide the painted sea lies lower (`LowSea`), and the ground it leaves is wet sand,
       // farther down more and more mud, with the sky in its pools.
-      const ebb = this.water.low.lower(float(0), distance).toVar();
+      const ebb = this.water.low.ebb(distance).toVar();
       const shoreAlbedo = vec3(landAlbedo).toVar();
       const shoreSky = vec3(0).toVar();
       If(ebb.greaterThan(0).and(rawHeight.lessThan(FLAT.dry[0])), () => {
@@ -2830,7 +2830,7 @@ export class TerrainRenderer {
 
   /** A tile's lowest drawn point (m): the sea's level, or how far it has sunk at low tide. */
   private lowest(minHeight: number): number {
-    return minHeight > 0 ? minHeight : -this.water.low.drop.value;
+    return minHeight > 0 ? minHeight : -this.water.low.sunk;
   }
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */

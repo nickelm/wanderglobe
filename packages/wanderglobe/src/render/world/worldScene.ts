@@ -79,6 +79,9 @@ import { DEFAULT_TILE_MEMORY_MIB } from '../common/terrain/terrainBudget';
 import { GROUND_PROFILE } from '../../profiles/ground';
 import type { EngineProfile } from '../../profiles/profile';
 import type { WeatherView } from '../../world/weather/frame';
+import { HIGHEST_TIDE, tidePhase } from '../../world/water/tides';
+import { plannedCoast } from '../../world/query/tide';
+import { paintedSea } from './water/seaLevel';
 
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
 
@@ -501,16 +504,38 @@ export class WorldScene {
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
 
+  /**
+   * The surface at a direction where the tide moves the water or bares the bed (m), else null: the
+   * cameras keep over it. The app gives it from its world queries; without it the sea stands at 0.
+   */
+  tideSurface: ((d: Readonly<Vec3d>) => number | null) | null = null;
+
+  /** The drawn surface with its snow (WP-2.47), or the water's at the tide's level. */
+  private cameraGround(d: Readonly<Vec3d>): number | null {
+    const g = this.terrain.drawnSurfaceAt(d);
+    if (g === null || !this.tideSurface || g > HIGHEST_TIDE) return g;
+    return this.tideSurface(d) ?? g;
+  }
+
+  /**
+   * Moves the painted sea with the tide under `eye` (docs/water/water-surface.md), for a view that
+   * draws no surface of its own over it: the app calls it each frame on phones and tablets.
+   * `tide` is a share of half the range (−1 to 1) in place of the time's.
+   */
+  paintTide(eye: Readonly<Vec3d>, tide?: number): void {
+    const d = this.scratch.copy(eye).normalize();
+    const phase = tide ?? tidePhase(d, this.gameTime, this.planetOrbit, this.calendar);
+    const sea = paintedSea(plannedCoast(this.terrain.currentWorld?.rivers), d, phase);
+    this.terrain.water.low.set(sea);
+    this.lighting.atmosphere.sky.seaDrop = sea?.drop ?? 0;
+  }
+
   /** The chase camera's layered ground over the drawn surface, while the world has interiors. */
   private chaseLayers(): ((d: Readonly<Vec3d>, h: number) => GroundColumn | null) | null {
     const layers = this.terrain.edits?.layers ?? null;
     if (!layers || layers.empty) return null;
     if (this.chaseGround?.layers !== layers)
-      this.chaseGround = new LayeredGround(
-        layers,
-        (d) => this.terrain.drawnSurfaceAt(d),
-        PULL_INSET,
-      );
+      this.chaseGround = new LayeredGround(layers, (d) => this.cameraGround(d), PULL_INSET);
     const ground = this.chaseGround;
     return (d, h) => ground.at(d, h);
   }
@@ -558,7 +583,8 @@ export class WorldScene {
       ch.terrainMaxHeight = this.globe.maxDisplayedHeight;
       // The drawn surface with its snow (WP-2.47), so the eye never sinks into the snow; and the
       // layered ground over it, so the boom shortens against a tunnel's arch and walls (D-111).
-      ch.groundAt = tiles ? (d) => this.terrain.drawnSurfaceAt(d) : null;
+      ch.groundAt = tiles ? (d) => this.cameraGround(d) : null;
+      ch.lowest = this.tideSurface ? -HIGHEST_TIDE : 0;
       ch.layersAt = tiles ? this.chaseLayers() : null;
       ch.update(dt);
       this.camera.fov = ch.fov / DEG;
@@ -572,12 +598,12 @@ export class WorldScene {
       // does not pin a fine tile under the eye.
       const stand = this.observerGround;
       ob.groundAt = stand
-        ? (d) => stand(d) ?? this.terrain.drawnSurfaceAt(d)
+        ? (d) => stand(d) ?? this.cameraGround(d)
         : tiles
           ? (d) =>
               ob.height > OBSERVER_FINE_GROUND_HEIGHT
                 ? this.terrain.displayHeightAt(d)
-                : this.terrain.drawnSurfaceAt(d)
+                : this.cameraGround(d)
           : null;
       // The layered ground over the same surface (D-443): the eye flies a bore's void —
       // its floor, its crown, its walls — instead of clamping to the terrain's height.

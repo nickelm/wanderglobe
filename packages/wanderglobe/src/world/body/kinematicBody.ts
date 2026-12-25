@@ -64,7 +64,10 @@ export interface BodyGround {
    * a body in the rock is lifted to. Without it, the top surface where it is over the feet.
    */
   above?(d: Readonly<Vec3d>, feet: number): number | null;
-  /** The water's surface (m) over a direction, null where it is dry or not known (D-702). */
+  /**
+   * The water's surface (m) over a direction, null where it is dry or not known (D-702). It may
+   * move from step to step, as the tide moves it.
+   */
   waterLevel?(d: Readonly<Vec3d>): number | null;
 }
 
@@ -247,7 +250,10 @@ export class KinematicBody {
     }
     // No floor at or under `feet` (put down in the rock): the lowest one over them.
     const g = c.floor > -Infinity ? c.floor : this.floorAbove(this.spot, feet);
-    this.height = Math.max(0, g ?? 0);
+    // Under the sea, on its level: the host's float or the next step takes it from there.
+    const sea =
+      g !== null && g < 0 && this.ground.waterLevel ? this.ground.waterLevel(this.spot) : 0;
+    this.height = Math.max(Math.min(0, sea ?? g!), g ?? 0);
     this.onGround = g !== null;
     this.pending = null;
     return true;

@@ -78,4 +78,22 @@ describe('the walker’s chase camera', () => {
     c.zoomBy(-100);
     expect(c.zoom * WALKER_RIG.groundDistance).toBeCloseTo(2, 6);
   });
+
+  it('stands over a flat the tide has bared, and over a sea that has risen', () => {
+    const bare = camera(-2.5);
+    // Against the mean sea's level the eye would have no room at all.
+    bare.update(1 / 60);
+    expect(bare.eye.distanceTo(bare.target.pos)).toBeCloseTo(MIN_PULL, 6);
+    const low = camera(-2.5);
+    low.lowest = -4.5;
+    const dry = camera();
+    for (const c of [low, dry]) for (let k = 0; k < 120; k++) c.update(1 / 60);
+    expect(heightOf(low) + 2.5).toBeCloseTo(heightOf(dry), 5);
+    expect(low.height).toBeCloseTo(dry.height, 5);
+    const high = camera(2);
+    high.lowest = -4.5;
+    high.look(0, -1000, 0.005);
+    high.update(1 / 60);
+    expect(heightOf(high)).toBeGreaterThan(2);
+  });
 });

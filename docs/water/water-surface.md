@@ -1,14 +1,14 @@
 # The water's surface
 
-The terrain draws the world's water as paint: its fragments shade the sea, the lakes and the rivers on the ground's own mesh. This layer draws the water a second time, as a surface of its own over the painted one, from the cells of `water-data.md`. In the app it is on by default on computers and off on phones and tablets; everywhere else it is off unless asked for. The code is in `packages/wanderglobe/src/render/world/water/surface/`; nothing else in the renderer knows of it, but the terrain's painted sea has a level that this layer lowers at low tide (`water/seaLevel.ts`).
+The terrain draws the world's water as paint: its fragments shade the sea, the lakes and the rivers on the ground's own mesh. This layer draws the water a second time, as a surface of its own over the painted one, from the cells of `water-data.md`. In the app it is on by default on computers and off on phones and tablets; everywhere else it is off unless asked for. The code is in `packages/wanderglobe/src/render/world/water/surface/`; nothing else in the renderer knows of it, but the terrain's painted sea has a level that this layer lowers at low tide (`water/seaLevel.ts`), and that `WorldScene.paintTide` moves where the layer is not drawn.
 
 ## The switch
 
-| Where            | How                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app          | on where the first pointer is no finger (`drawsWaterSurface`); `?waterSurface=1` turns it on anywhere, `?waterSurface=0` off                                  |
-| Headless renders | `WATER_SURFACE=1` with `tools/render.preview.ts`; `WATER_TIDE=-1` to `1` sets the tide as a share of half its range, in place of the time's own               |
-| Another program  | `attachWaterSurface(view)` from `@nickelm/wanderglobe/render`, `update(eye)` in `WorldScene.beforeDraw` before each frame, and `dispose()` before the scene's |
+| Where            | How                                                                                                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app          | on where the first pointer is no finger (`drawsWaterSurface`); `?waterSurface=1` turns it on anywhere, `?waterSurface=0` off                                                                                           |
+| Headless renders | `WATER_SURFACE=1` with `tools/render.preview.ts`; `WATER_TIDE=-1` to `1` sets the tide as a share of half its range, in place of the time's own; without `WATER_SURFACE` it moves the painted sea, as a phone draws it |
+| Another program  | `attachWaterSurface(view)` from `@nickelm/wanderglobe/render`, `update(eye)` in `WorldScene.beforeDraw` before each frame, and `dispose()` before the scene's                                                          |
 
 Without the switch no object is made, no tile is built and no draw is added: the crater lake of seed 1983 renders to the same bytes as before the layer existed.
 
@@ -50,13 +50,14 @@ The sheet stands 3 cm over the painted water and is moved toward the eye along t
 
 The tide is one number for the frame, `tidePhase` at the camera, times half the range and the share of it that reaches a place (`tideShare`). At high tide the sheet rises, and the foreshore goes under. At low tide it sinks, and the terrain gives way to it:
 
-- **The painted sea sinks too** (`LowSea`, `seaDrop`). A vertex of the terrain that lies under water goes down to its bed, or by `drop`, whichever is less. `drop` is a little more than the lowest water near the eye asks for, from the widest tidal range within 6.7 km, so the paint is under the sheet everywhere. Water that stands higher sinks less, as `tideShare` has it, so an estuary's painted river makes way as its sheet does. Without the layer, and at mean or high tide, `drop` is 0 and the terrain draws what it always drew, to the byte.
+- **The painted sea sinks too** (`LowSea`, `seaDrop`). A vertex of the terrain that lies under water goes down to its bed, or by `drop`, whichever is less. `drop` is a little more than the lowest water near the eye asks for, from the widest tidal range within 6.7 km, so the paint is under the sheet everywhere. Water that stands higher sinks less, as `tideShare` has it, so an estuary's painted river makes way as its sheet does. At mean or high tide `drop` is 0 and the terrain draws what it always drew, to the byte.
 - **The bared flat is the terrain's own ground**, shaded as wet sand that turns to mud farther down, with the sky in its pools.
 - **Far away nothing sinks.** Between 60 and 95% of the sheets' range, where they fade into the paint, sheet and paint rise back to the mean level together, so there is no step.
 - **The horizon sinks with the sea** (`SkyView.seaDrop`). The air's ground stays at 0, and from eye height the strip between its horizon and the sunken sea's showed as a dark line; the sky now reaches down to the sea.
 - **Stones and tufts sink with the ground they stand on.** The ground cover's cells are 24 m triangles, so by the sea some items stand on painted water. Each carries that water's depth and goes down as a vertex of the terrain does (`GroundCoverLayer`).
 - **Rivers keep running.** In a channel the sheet keeps at least 35% of its depth, or a shallow river would end as a band of mud wherever the tide reaches.
-- **Heights do not change.** The one height function, the walker, the cameras and line of sight know the mean sea alone. On a bared flat a walker stands on the real bed as far as it lies less than the swimming depth (1.1 m) under the mean sea; farther out it still swims at that depth, over bare ground.
+- **The walk follows the tide** on every device, whether the layer is drawn or not (Niklas, 2026-12-25). The ground's height does not change; the water's level over it does. `WorldQuery` takes the world's clock (`tide`, `src/world/query/tide.ts`) and moves its water by the sheet's own formula: a flat is dry ground at low tide, low ground by the sea is under water at high tide, a channel keeps 35% of its depth, and lakes stay. A wide river near its mouth, whose bed is cut below the sea's level, stands at the river's level as the meshes draw it. The walker, the foes, the chase camera, rays and line of sight all ask it. The swell and the sheet's 3 cm of lift are looks alone. Without a clock the query answers with the mean sea.
+- **Without the layer the painted sea moves** (`WorldScene.paintTide`, `paintedSea`), so that a phone's sea stands where a body floats. At low tide it sinks as above, by the tide's own drop with no margin. At high tide its wet vertices rise, each by no more than its depth, so the shoreline stays at the mean sea's and the full level is reached where the water is as deep as the tide is high.
 
 ## Costs
 
@@ -85,7 +86,9 @@ The worker's and the main thread's times were taken apart from each other in Nod
 - Trees and grass at the water's edge stand on the ground as drawn at mean tide, and so do the obstacles a walker meets: a stone on a bared flat is drawn up to the sea's drop under the one that blocks.
 - The terrain's horizon is still the mean sea's when tiles are culled, so at low tide a strip of far flats can be missing at the horizon: a fifth of a pixel from eye height, about one from 60 cm over the water.
 - The painted water of a lake without a sheet, frozen for one, sinks as the sea does if it lies near a coast and lower than half the tidal range.
-- Past the swimming depth a walker swims through the air over a flat that low tide has bared (up to 0.9 m over it with seed 1983's widest range, 4 m). The game's water would have to follow the tide, which is a question for Niklas (`TODO.md`, WP-2.162).
+- Low ground within 1.5 km of the sea floods at high tide wherever it lies under the tide's level, a hollow behind a dune included: the cells say so, the sheet draws it, and the walk follows them.
+- Where the layer is not drawn, the ground that high tide floods is painted dry, and a body wades or floats there over dry paint. A channel's paint sinks to its bed at low tide where the walk still finds 35% of its depth.
+- The stored walkability cells (`src/world/walk/`) are those of the mean sea. They, and any query without a clock, take a river whose bed is cut below the sea's level for the sea at level 0, up to 2.7 m under the drawn river.
 - Shores of ponds and rivers can differ from the paint's by up to a cell, so a pixel or two of painted water shows there in places.
 - A fall's face carries the terrain's facets: at its foot the sheet's edge is as jagged as the mesh, and a thin white line of paint can show along the lip from below.
 - The brushwork jumps at the edges of the cube's faces, where the texture's axes turn.

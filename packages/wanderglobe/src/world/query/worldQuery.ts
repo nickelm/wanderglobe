@@ -6,9 +6,9 @@
  * It adds no source of truth (Rule 12). Every height comes from the `GroundSource`s the host
  * passes in (`ground.ts`), asked in order; the floors and ceilings under the hills from the layered
  * ground (`edits/ground.ts`); a river's water from the drawn ground and the river index
- * (`river.ts`). Where no source knows the ground an answer is null (`known` false on a ray), never
- * a guess, and each answer carries the tile level it was read at: `MAX_TILE_LEVEL` is the drawn
- * ground itself.
+ * (`river.ts`), and with a tide its level at the world's time (`tide.ts`). Where no source knows the
+ * ground an answer is null (`known` false on a ray), never a guess, and each answer carries the tile
+ * level it was read at: `MAX_TILE_LEVEL` is the drawn ground itself.
  *
  * Directions `d` are unit vectors from the planet's center, positions are planet-centered (m, Rule 3),
  * heights are meters above sea level.
@@ -27,11 +27,14 @@ import type { GeologyRecord } from '../geology/record';
 import { newRockSample, RockFunction } from '../geology/rockAt';
 import { RockKind } from '../geology/rocks';
 import type { Alignments } from '../networks/alignments';
+import { plannedSource } from '../water/plannedWater';
 import { newGroundRead } from './ground';
 import type { GroundRead, GroundSource } from './ground';
 import { RiverWater } from './river';
 import { RoadLines } from './roads';
 import type { RoadClass } from './roads';
+import { plannedCoast, TideWater } from './tide';
+import type { QueryTide } from './tide';
 
 /** Half the footprint a slope is read over (m): three samples across 1 m (D-700). */
 export const QUERY_FOOTPRINT = 0.5;
@@ -186,6 +189,11 @@ export interface WorldQueryOptions {
   geology?: GeologyRecord | null;
   /** What stands on the ground; `WorldQuery.obstacles` sets it later. */
   obstacles?: QueryObstacles | null;
+  /**
+   * The tide the water follows, with the world's clock (`tide.ts`). Without it, or without a coast
+   * to read it from, the water stands at its mean level.
+   */
+  tide?: QueryTide | null;
 }
 
 const COVER: Record<number, GroundCoverKind> = {
@@ -220,6 +228,7 @@ export class WorldQuery {
   private readonly sources: readonly GroundSource[];
   private readonly layers: GroundLayers | null;
   private readonly rivers: RiverWater | null;
+  private readonly tide: TideWater | null;
   private readonly roads: RoadLines | null;
   private readonly rocks: RockFunction | null;
   private readonly rock = newRockSample();
@@ -238,6 +247,15 @@ export class WorldQuery {
     this.sources = Array.isArray(opts.ground) ? opts.ground : [opts.ground as GroundSource];
     this.layers = opts.layers && !opts.layers.empty ? opts.layers : null;
     this.rivers = opts.rivers ? new RiverWater(opts.rivers, opts.radius) : null;
+    const coast = opts.tide ? (opts.tide.coast ?? plannedCoast(opts.rivers)) : null;
+    this.tide = coast
+      ? new TideWater(
+          opts.tide!,
+          coast,
+          opts.rivers ? plannedSource(opts.rivers) : null,
+          opts.radius,
+        )
+      : null;
     this.roads = opts.roads ? new RoadLines(opts.roads) : null;
     this.rocks = opts.geology ? new RockFunction(opts.geology) : null;
     this.obstacles = opts.obstacles ?? null;
@@ -608,8 +626,23 @@ export class WorldQuery {
     return false;
   }
 
-  /** The column at `d`; the object is reused by the next call. */
+  /**
+   * How far the open sea stands over its mean level at `d` now (m): the tide, 0 without one. For
+   * what follows the sea wherever it is, as a camera's height over the water does.
+   */
+  seaLevel(d: Readonly<Vec3d>): number {
+    return this.tide?.sea(d) ?? 0;
+  }
+
+  /** The column at `d`, its water at the tide's level; the object is reused by the next call. */
   private column(d: Readonly<Vec3d>): Column | null {
+    const c = this.meanColumn(d);
+    if (c && this.tide) this.tide.move(d, c);
+    return c;
+  }
+
+  /** The column with its water at the mean level. */
+  private meanColumn(d: Readonly<Vec3d>): Column | null {
     const c = this.at0;
     if (!this.readInto(d, c)) return null;
     if (c.water !== null) {
