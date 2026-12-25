@@ -9,7 +9,7 @@
  * how it is lost. `sim/workSites.ts` has the sites; the changes to the land go through `sim.ground`,
  * which keeps the log of them.
  */
-import { counted } from '../chronicle/prose';
+import { counted, thousands } from '../chronicle/prose';
 import { clamp, clamp01, lerp, ramp } from '../maths';
 import type {
   Cause,
@@ -116,6 +116,8 @@ interface Plan extends Pick<
   feeds?: [region: number, people: number][];
   /** For a wall: the ways it stands across, as [inside, outside]. */
   bars?: [number, number][];
+  /** The older wall it takes up. */
+  after?: number;
   steps?: number;
 }
 
@@ -323,7 +325,7 @@ function canal(sim: Sim, live: LiveRealm, n: Neck): Plan | null {
   cause.push(...before(sim, old), {
     fact:
       n.detour > 0
-        ? `ships from ${x} to ${y} went ${Math.round(n.detour / 10) * 10} km round, and the neck between the two waters was ${km(n.length)} wide`
+        ? `ships from ${x} to ${y} went ${thousands(Math.round(n.detour / 10) * 10)} km round, and the neck between the two waters was ${km(n.length)} wide`
         : `no ship could go from ${x} to ${y} at all, and the neck between the two waters was ${km(n.length)} wide`,
   });
   // Tides of earth: the channel, and the cutting down to it through what the ground rises on the way.
@@ -552,7 +554,10 @@ function wall(sim: Sim, live: LiveRealm): Plan | null {
     length: Math.round(line.km * 1000),
     height,
     need: line.km * 16 * height,
-    because: events.map((event, k) => ({ event, how: how(event, k) })),
+    because: [
+      ...events.map((event, k) => ({ event, how: how(event, k) })),
+      ...before(sim, sim.works[line.after]),
+    ],
     want: 1.6,
     name: sim.claimText(`wall/${sim.names.names[named].text}`)
       ? ["{0}'s Wall", named]
@@ -561,6 +566,7 @@ function wall(sim: Sim, live: LiveRealm): Plan | null {
     verb: 'raise',
     foe,
     bars: line.bars,
+    ...(line.after >= 0 ? { after: line.after } : {}),
   };
 }
 
@@ -568,13 +574,25 @@ function wall(sim: Sim, live: LiveRealm): Plan | null {
 const WALL_MOST = 160;
 const WALL_STEP = 60;
 
-/** A line along the border with a neighbor round one district, between its middles and theirs. */
+/** The last wall across each way between two districts, whichever side it was built from. */
+function walls(sim: Sim): ReadonlyMap<number, LiveWork> {
+  const out = new Map<number, LiveWork>();
+  for (const w of sim.works)
+    if (w.rec.kind === 'wall') for (const [a, b] of w.plan.bars!) out.set(pair(a, b), w);
+  return out;
+}
+
+/**
+ * A line along the border with a neighbor round one district, between its middles and theirs. It ends
+ * where another wall stands or lies. One such wall it may take up and go on with, if that one is lost
+ * or was never finished: `after`, −1 for none.
+ */
 function border(
   sim: Sim,
   live: LiveRealm,
   foe: number,
   start: number,
-): { points: Dir[]; bars: [number, number][]; km: number; middle: Dir } | null {
+): { points: Dir[]; bars: [number, number][]; km: number; middle: Dir; after: number } | null {
   const { land } = sim;
   const { radius } = land.s.source;
   const pairs: { bar: [number, number]; at: Dir }[] = [];
@@ -582,8 +600,18 @@ function border(
     for (const w of sim.ground.ways[i])
       if (!w.bySea && w.work < 0 && sim.owner[w.to] === foe)
         pairs.push({ bar: [i, w.to], at: between(land.dir(i), land.dir(w.to), 0.5) });
-  const first = pairs.findIndex((p) => p.bar[0] === start);
+  const old = walls(sim);
+  let after = -1;
+  const free = ({ bar }: { bar: [number, number] }): boolean => {
+    const w = old.get(pair(...bar));
+    return !w || w.rec.id === after || (after < 0 && w.rec.ended >= 0);
+  };
+  const first = pairs.findIndex((p) => p.bar[0] === start && free(p));
   if (first < 0) return null;
+  const takesUp = ({ bar }: { bar: [number, number] }): void => {
+    after = old.get(pair(...bar))?.rec.id ?? after;
+  };
+  takesUp(pairs[first]);
   const path = pairs.splice(first, 1);
   let length = 0;
   while (pairs.length > 0) {
@@ -596,7 +624,8 @@ function border(
       const d = Math.min(a, b);
       if (d < least) [pick, head, least] = [k, a < b, d];
     });
-    if (pick < 0 || length + least > WALL_MOST) break;
+    if (pick < 0 || length + least > WALL_MOST || !free(pairs[pick])) break;
+    takesUp(pairs[pick]);
     const [next] = pairs.splice(pick, 1);
     if (head) path.unshift(next);
     else path.push(next);
@@ -608,6 +637,7 @@ function border(
     bars: path.map((p) => p.bar),
     km: length,
     middle: path[path.length >> 1].at,
+    after,
   };
 }
 
@@ -904,16 +934,25 @@ function mound(
 
 // ---- The beginning ----
 
+/** The share of a wall that runs where an older one did. */
+function shared(old: LiveWork, plan: Plan): number {
+  const were = new Set(old.plan.bars!.map(([a, b]) => pair(a, b)));
+  return plan.bars!.filter(([a, b]) => were.has(pair(a, b))).length / plan.bars!.length;
+}
+
 function begin(sim: Sim, live: LiveRealm, plan: Plan): void {
   const id = sim.works.length;
   const { kind } = plan;
   const same = (w: GreatWork): boolean =>
     (kind === 'canal' && w.neck === plan.neck) || (kind === 'dam' && w.dam === plan.dam) || (['causeway', 'terraces', 'drain'].includes(kind) && w.kind === kind && w.region === plan.region); // prettier-ignore
-  const old = plan.person === undefined ? older(sim, same) : undefined;
+  const old = plan.after !== undefined ? sim.works[plan.after] : plan.person === undefined ? older(sim, same) : undefined; // prettier-ignore
+  // Of an older wall only the stretch the new one runs along is any help.
+  const along = plan.after === undefined ? 1 : shared(old!, plan);
   // What was dug before is there still, less what the years have filled in.
   const kept =
     old && old.rec.ended >= 0
-      ? (0.75 * Math.min(1, old.rec.done / old.rec.need)) / (1 + (sim.year - old.rec.ended) / 300)
+      ? (0.75 * along * Math.min(1, old.rec.done / old.rec.need)) /
+        (1 + (sim.year - old.rec.ended) / 300)
       : 0;
   const men = hands(sim, live, plan.motive);
   const work = `{work/${id}}`;
@@ -1555,8 +1594,8 @@ export function wear(sim: Sim): void {
     const { rec } = w;
     if (!standing(w) || rec.kind === 'mound' || rec.finished === sim.year) continue;
     const why = untended(sim, w);
-    if (!why) w.left = null;
-    else if (!w.left) w.left = { year: sim.year, because: why };
+    // Why nobody looks after it now, which need not be why they stopped.
+    w.left = why && { year: w.left?.year ?? sim.year, because: why };
     const [kept, left] = LOST[rec.kind];
     if (!r.chance(w.left ? left : kept)) continue;
     // A year or two without care does no harm.
@@ -1769,7 +1808,7 @@ function sendFleets(sim: Sim): void {
       const e = sim.emit(
         'fleet-lost',
         n.regions[0],
-        `{person/${live.ruler}} sent the ships of {realm/${holder}} ${Math.round(n.detour / 10) * 10} km round ${place} against {realm/${foe}}, and a storm broke them on the way; ${lostWords(drowned)} drowned`,
+        `{person/${live.ruler}} sent the ships of {realm/${holder}} ${thousands(Math.round(n.detour / 10) * 10)} km round ${place} against {realm/${foe}}, and a storm broke them on the way; ${lostWords(drowned)} drowned`,
         {
           who: [
             ['ruler', `person/${live.ruler}`],
