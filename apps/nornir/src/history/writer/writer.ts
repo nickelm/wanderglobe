@@ -1,5 +1,5 @@
 /**
- * The historian's writer (P-047, P-058): a trace the history proposed, turned into operators of the
+ * The historian's writer (P-047, P-059): a trace the history proposed, turned into operators of the
  * engine's one edit stack and the stones that stand on them. Pure: the same trace on the same
  * ground gives the same marks. It asks the ground where things fit and changes nothing itself;
  * whoever assembles the world's edits passes `operators` on (`terrainEditsFor`).

@@ -6,7 +6,7 @@
  * them, and never asks the engine for anything else, so it runs in Node, in a worker and in the
  * viewer from the same file, and a new world (a new seed, new rivers) needs only a new file.
  *
- * It holds geography alone (D-1118): where a settlement could stand and how good the place is, never
+ * It holds geography alone (D-1126): where a settlement could stand and how good the place is, never
  * where the engine has put one, nor its roads. Which towns there are is the history's to decide.
  *
  * The file is JSON with its typed arrays in base64. It is read-only: `decodeSnapshot` checks the

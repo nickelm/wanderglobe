@@ -183,6 +183,8 @@ Amended 2026-12-23 (D-957, D-958), after WP-2.15a's sign-off. **World track:** W
 
 Amended 2026-12-23 (P-052, D-962). **World track:** WP-2.153, WP-2.123, WP-2.124, WP-2.154, then the epic terrain, WP-2.155, WP-2.156 and WP-2.72, then WP-2.151, WP-2.15b, WP-2.73, WP-2.157, WP-2.38, WP-2.32 (with the G14) and on as above.
 
+Amended 2026-12-25 (P-058, D-1118 to D-1124). WP-2.124 is split: WP-2.124a, the trails, which edit no ground, and WP-2.124b, the small ledges where a mountain cannot be climbed without them. **World track:** WP-2.124a, WP-2.174a, WP-2.174b, WP-2.124b, WP-2.168, WP-2.154, then the epic terrain and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -3121,6 +3123,15 @@ Before is fd69184 (generator 39), after is the merged branch (generator 41). On 
 Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every named peak within 15 km of a village, `src/world/graph/paths.ts` routes one walkable route to its top or to a shoulder within 100 m of it, stored as a trail in the graph: it keeps going above the tree line (amending `TRAIL_BARREN`'s fade there) and becomes a goat path on rock and scree (a variant of the trail: narrow, broken, grades to 45%, switchbacks at a 1 m radius); where it must cross ground over 46° it gets D-495's steps and benches. The router uses fixed engine limits, constants in the engine that Nornir's defaults equal, never a game's; every stored point is checked against them on the drawn ground, re-routed where it fails and reported where it still fails. The density of footpaths in general goes to the proposal for many more footpaths (Niklas, 2026-12-17), built lazily per region. `GENERATOR_VERSION` and `ALIGNMENT_VERSION` bump after WP-2.135's and WP-2.64c's bumps; the contract's graph digest moves by an approval commit (WP-2.110d). D-705.
 
 **Done when:** on the four seeds every named peak within 15 km of a village has a walkable route to its top or to a shoulder 100 m under it, and the report lists any that do not with the reason; no stored path point is unwalkable under D-700's limits on the drawn ground, or it is listed; low renders show goat paths zigzagging up a scree slope and a footpath reaching a shoulder; the paths' routing time on the G14 against D-582's figures.
+
+### WP-2.174 Footpaths laid after the start
+
+World track, after WP-2.124a (P-058, D-1118 to D-1124). Two parts.
+
+- **WP-2.174a, the ground for it** (P-058's stages 1, 2 and 4). The timing report gets rows for roads apart from paths and for each part of the scenes. The rivers a tile holds are looked up once and not once a link, and a link whose tiles are cached does not wait for the GPU. Finished links go into a store of their own as they are laid, so an opening that ends among the roads resumes. Roads are numbered before paths, which changes the small variation of the banks once (D-1122).
+- **WP-2.174b, the paths late** (stage 5). The world opens with its roads; the queue lays the footpaths and game trails while the map is open, the nine level-5 tiles round the picked place first, and goes on behind the walk (D-1121). The map draws a straight dash until a path is laid (D-1120). The world view takes the finished record over when the player leaves the map or jumps, by the takeover WP-2.124a builds.
+
+**Done when:** a seed laid in today's order, in a shuffled one and outward from two starts, one with a stop and a resume, gives the same bytes; a partial set of links never opens as a complete world; Niklas has timed a new world on the G14 and on the phone, before and after; `npm run check` passes.
 
 ### WP-2.168 The cut at a cube face's edge
 

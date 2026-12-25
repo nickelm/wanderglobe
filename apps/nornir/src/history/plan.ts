@@ -1,8 +1,8 @@
 /**
  * What the history asks of the world's builder: the settlements that stand at the present, with
- * their people, the roads between them that are still walked, and who lives where (D-1118). The
+ * their people, the roads between them that are still walked, and who lives where (D-1126). The
  * engine gives the history its geography; this is the answer. Plain data, no engine types, so that
- * the engine can take it as it takes the dams its peoples have built (P-058).
+ * the engine can take it as it takes the dams its peoples have built (P-059).
  */
 import { settlementPeopleAt } from './record/timeline';
 import type { HistoryRecord } from './record/types';

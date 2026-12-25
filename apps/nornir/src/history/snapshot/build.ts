@@ -3,7 +3,7 @@
  *
  * It reads the engine through the contract alone: the coarse fields the graph was built from and
  * what the graph knows of the land (harbors, fords, habitability, features). The graph's settlements
- * and roads are left alone: the history makes its own (D-1118). Everything here is a pure function of
+ * and roads are left alone: the history makes its own (D-1126). Everything here is a pure function of
  * that world; the only random numbers are the noise that spreads ore, from
  * `rng(seed, "history-snapshot")`.
  */

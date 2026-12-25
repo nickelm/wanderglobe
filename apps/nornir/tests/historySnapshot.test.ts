@@ -45,7 +45,7 @@ function checkSnapshot(s: Readonly<HistorySnapshot>): void {
   }
   expect(new Set(s.places.region).size).toBeGreaterThan(0.95 * r.count);
   expect(Math.max(...s.places.kind)).toBeLessThan(PLACE_KINDS.length);
-  // Geography alone: nothing of the engine's settlements or roads (D-1118).
+  // Geography alone: nothing of the engine's settlements or roads (D-1126).
   expect(Object.keys(s)).not.toContain('roads');
   expect(Object.keys(r)).not.toContain('people');
   for (const f of s.features) for (const at of f.regions) expect(at).toBeLessThan(r.count);

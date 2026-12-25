@@ -444,7 +444,7 @@ export interface Faction {
   attitudes: {
     faction: number;
     score: number;
-    /** Allied factions are sworn to each other, by the event the reason rests on (D-1120). */
+    /** Allied factions are sworn to each other, by the event the reason rests on (D-1128). */
     stance: 'hostile' | 'wary' | 'friendly' | 'allied';
     because: string;
     /** The event the reason rests on, where it is one. */
