@@ -107,6 +107,8 @@ export function settleChildren(sim: Sim, person: number): void {
     // The child is of the house that rules, where one parent does.
     const rules = (x: LivePerson): boolean => sim.living.some((l) => l.ruler === x.rec.id);
     const house = s && rules(s) && !rules(p) ? s : p;
+    // A house told as ended had nobody left: what was not yet settled then did not happen.
+    if (house.rec.dynasty >= 0 && sim.dynasties[house.rec.dynasty].died >= 0) continue;
     makePerson(sim, {
       culture: house.rec.culture,
       age: sim.year - y,

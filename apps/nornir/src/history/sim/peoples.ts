@@ -57,6 +57,8 @@ export const PEOPLE_TUNING = {
   court: 0.19,
   landing: 0.035,
   greatest: 26_000,
+  /** How far a town's pull stays above its place's once court, port and road are gone. */
+  faded: 2.4,
   /** Years without another loss after which a smaller town has stopped declining. */
   holds: 90,
   /** Years after which a blow no longer tells why a town is small. */
@@ -980,13 +982,27 @@ const sizeWords = (n: number): string => {
 function joinIn(sim: Sim, region: number, id: number): void {
   const list = sim.standing[region];
   const sum = list.reduce((n, x) => n + sim.settlements[x].pull, 0);
-  const left = sum / (sum + sim.settlements[id].pull);
+  const after = sum + sim.settlements[id].pull;
   for (const x of list) {
-    const { best, least } = sim.settlements[x];
+    const { best, least, pull } = sim.settlements[x];
+    const before = housed(sim, region, pull / sum);
+    const left = before > 0 ? housed(sim, region, pull / after) / before : 1;
     best.people *= left;
     least.people *= left;
   }
   list.push(id);
+}
+
+/**
+ * How many live in a settlement that has this share of its region. Farmers live within a walk of
+ * their fields: past so many the rest have hamlets of their own. Whoever eats the bread of other
+ * regions lives in the town it comes to.
+ */
+function housed(sim: Sim, region: number, share: number): number {
+  const { near, crowd } = PEOPLE_TUNING;
+  const townsfolk = Math.min(sim.fed[region], sim.people[region] * 0.85);
+  const farm = (sim.people[region] - townsfolk) * 0.92 * share;
+  return townsfolk * share + (farm > near ? near + (farm - near) * crowd : farm);
 }
 
 /** Shares a region's people out over its settlements; the rest live in hamlets and farms. */
@@ -994,16 +1010,9 @@ function share(sim: Sim, region: number): void {
   const list = sim.standing[region];
   let sum = 0;
   for (const id of list) sum += sim.settlements[id].pull;
-  // Farmers live within a walk of their fields: past so many the rest have hamlets of their own.
-  // Whoever eats the bread of other regions lives in the town it comes to.
-  const { near, crowd } = PEOPLE_TUNING;
-  const townsfolk = Math.min(sim.fed[region], sim.people[region] * 0.85);
-  const farmers = (sim.people[region] - townsfolk) * 0.92;
   for (const id of list) {
     const s = sim.settlements[id];
-    const share = s.pull / sum;
-    const farm = farmers * share;
-    s.people = townsfolk * share + (farm > near ? near + (farm - near) * crowd : farm);
+    s.people = housed(sim, region, s.pull / sum);
     if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
     if (s.people > s.best.people) measure(sim, s);
     if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
@@ -1059,6 +1068,8 @@ function feedTowns(sim: Sim): void {
         (s.site.port ? 1.5 : 1) *
         (onRoad.has(id) ? 1.4 : 1);
       if (want > s.pull) s.pull += (want - s.pull) * 0.06;
+      // A town outlives its court by some generations, and then it is a town like others.
+      else if (s.pull > T.faded * want) s.pull += (T.faded * want - s.pull) * 0.05;
     }
 }
 

@@ -239,8 +239,21 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
       if (back.stance !== 'allied') say(`faction ${a.faction} is not sworn to ${f.id} in turn`);
       if (a.event === undefined || events[a.event].kind !== 'faction-pact')
         say(`factions ${f.id} and ${a.faction} are allied by no pact`);
+      else if (
+        ![f.id, a.faction].every((x) => events[a.event!].who.some((w) => w.ref === `faction/${x}`))
+      )
+        say(`the pact of factions ${f.id} and ${a.faction} is another pair's`);
+      const worst = Math.min(...record.factions.flatMap((x) => x.attitudes.map((y) => y.score)));
+      if (a.score <= worst)
+        say(`factions ${f.id} and ${a.faction} like each other least and are allied`);
     }
   }
+  // ---- Roads of today ----
+  for (const t of record.traces)
+    if (t.edit.call === 'addRoad' && t.left < 0)
+      for (const id of t.edit.ends)
+        if (settlements[id].states[settlements[id].states.length - 1].state === 'ruined')
+          say(`road ${t.id} is walked to this day and leads to ruined settlement ${id}`);
   // ---- Faiths, crafts, factions' reasons and deeds that went badly ----
   for (const f of faiths) {
     const at = `faith ${f.id}`;

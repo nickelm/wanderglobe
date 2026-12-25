@@ -111,7 +111,20 @@ describe('a history of seed 1983', () => {
     expect(seats.length).toBe(record.realms.filter((x) => x.died < 0).length);
     const median = settlements[settlements.length >> 1].people;
     expect(seats.filter((s) => s.people > 2 * median).length).toBeGreaterThan(seats.length / 2);
+    // The roads of today join standing towns, and every stretch of theirs is in the plan.
     expect(roads.length).toBeGreaterThan(10);
+    const standing = new Set(settlements.map((x) => x.id));
+    expect(roads.every((x) => x.ends.every((id) => standing.has(id)))).toBe(true);
+    const stretches = (legs: number[][]): string[] =>
+      legs.flatMap((l) =>
+        Array.from({ length: l.length / 3 - 1 }, (_, k) =>
+          [l.slice(3 * k, 3 * k + 3).join(), l.slice(3 * k + 3, 3 * k + 6).join()].sort().join(),
+        ),
+      );
+    const planned = new Set(roads.flatMap((x) => stretches(x.legs)));
+    for (const t of record.traces)
+      if (t.edit.call === 'addRoad' && t.left < 0)
+        expect(stretches(t.edit.kept).filter((x) => !planned.has(x))).toEqual([]);
   });
 
   it('places other towns on the same land from another seed', () => {

@@ -30,6 +30,8 @@ export const SITE_TUNING = {
   /** How far the search goes, half a cell of the history's map, and its step (m). */
   reach: 3000,
   step: 150,
+  /** The narrowest water that a chosen spot is searched for (m). */
+  stream: 10,
   /** The steepest mean fall over a footprint that a town or a mound is put on (m per m). */
   steep: 0.22,
   /** What the wishes are worth: evenness, nearness, water at hand, a rise over the land around. */
@@ -95,6 +97,15 @@ export function findSite(
   const T = SITE_TUNING;
   const { radius } = ground;
   const wet = (d: Readonly<Vec3d>): boolean => ground.wet(d) || ground.height(d) < 0.5;
+  // The spots above find slopes and lakes; a stream slips between them.
+  const allDry = (at: Readonly<Vec3d>): boolean => {
+    const n = Math.ceil((size * 1.15) / T.stream);
+    for (let j = -n; j <= n; j++)
+      for (let i = -n; i <= n; i++)
+        if (i * i + j * j <= n * n && ground.wet(offsetBy(at, i * T.stream, j * T.stream, radius)))
+          return false;
+    return true;
+  };
   const wantsWater =
     kind === 'river bank' || kind === 'ford' || kind === 'cove' || kind === 'harbor';
   const wantsHeight = kind === 'hilltop' || kind === 'height';
@@ -126,7 +137,7 @@ export function findSite(
         const mean = round.reduce((a, b) => a + b, 0) / round.length;
         cost -= T.rise * Math.max(0, Math.min(1, (heights[0] - mean) / 15));
       }
-      if (cost < least) [best, least] = [{ dir: at, moved, uneven }, cost];
+      if (cost < least && allDry(at)) [best, least] = [{ dir: at, moved, uneven }, cost];
     }
   return best;
 }

@@ -31,6 +31,8 @@ export interface PlannedSettlement {
 export interface PlannedRoad {
   /** The trace in the record: who laid it, when and why. */
   trace: number;
+  /** The settlements it joins, both standing. */
+  ends: [number, number];
   /** Waypoints from town to town, xyz interleaved unit directions; the aligner finds the way between. */
   legs: number[][];
   width: number;
@@ -77,7 +79,7 @@ export function settlementPlan(
     .sort((a, b) => b.people - a.people || a.id - b.id);
   const roads = record.traces.flatMap((t): PlannedRoad[] =>
     t.edit.call === 'addRoad' && t.left < 0 && t.edit.legs.length > 0
-      ? [{ trace: t.id, legs: t.edit.legs, width: t.edit.width }]
+      ? [{ trace: t.id, ends: t.edit.ends, legs: t.edit.legs, width: t.edit.width }]
       : [],
   );
   return { settlements, roads };

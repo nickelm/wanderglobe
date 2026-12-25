@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Ground, HistoryRecord, Trace, Written } from '../src/history';
 import { decodeSnapshot, simulateHistory, writeTrace } from '../src/history';
 import { sine } from '../src/history/maths';
-import { offsetBy } from '../src/history/writer/site';
+import { headingTo, offsetBy } from '../src/history/writer/site';
 
 /** A rolling country with a river along the meridian of `at`, the same for the same direction. */
 function country(at: Vec3d, radius: number): Ground & { river: number } {
@@ -91,20 +91,41 @@ describe("the historian's writer", () => {
     expect(w.stones.every((s) => s.size.every((x) => x > 0))).toBe(true);
   });
 
-  it('opens a gate toward the road that led there', () => {
-    const near = (a: number[], b: ArrayLike<number>, k: number): boolean =>
-      a[0] * b[k] + a[1] * b[k + 1] + a[2] * b[k + 2] > 1 - 1e-9;
-    const wayFrom = (t: Trace): number[] | undefined =>
-      record.traces
-        .flatMap((x) => (x.edit.call === 'addRoad' ? [...x.edit.kept, ...x.edit.legs] : []))
-        .find((w) => near(t.dir, w, 0));
-    const t = first('addRuin', (x) => wayFrom(x) !== undefined);
-    const way = wayFrom(t)!;
-    const [w] = write(t);
-    const next = new Vec3d(way[3], way[4], way[5]);
-    const far = w.gates.map((g) => new Vec3d(...g).sub(next).lengthSq());
-    const center = new Vec3d(...w.dir).sub(next).lengthSq();
-    expect(Math.min(...far)).toBeLessThan(center);
+  it('opens its first gate toward the oldest road that led there', () => {
+    const flat = { radius, height: () => 60, wet: () => false };
+    // Each way out of the ruin, as its first two points.
+    const from = (t: Trace): [Vec3d, Vec3d][] => {
+      const here = new Vec3d(...t.dir);
+      return record.traces.flatMap((x) =>
+        (x.edit.call === 'addRoad' ? [...x.edit.kept, ...x.edit.legs] : []).flatMap((w) => {
+          const at = (k: number): Vec3d => new Vec3d(w[3 * k], w[3 * k + 1], w[3 * k + 2]);
+          const n = w.length / 3;
+          return (
+            [
+              [at(0), at(1)],
+              [at(n - 1), at(n - 2)],
+            ] as [Vec3d, Vec3d][]
+          ).filter(([a]) => a.clone().sub(here).length() * radius < 20);
+        }),
+      );
+    };
+    const ruins = record.traces.filter((t) => t.edit.call === 'addRuin' && from(t).length > 0);
+    // As many as there are ruins at the end of a road: none is missed for the record's precision.
+    const ended = new Set(
+      record.traces.flatMap((t) => (t.edit.call === 'addRoad' ? t.edit.ends : [])),
+    );
+    expect(ruins.length).toBeGreaterThan(2);
+    expect(ruins.length).toBeGreaterThanOrEqual(
+      record.traces.filter((t) => t.edit.call === 'addRuin' && ended.has(t.settlement)).length,
+    );
+    for (const t of ruins.slice(0, 8)) {
+      const [here, next] = from(t)[0];
+      const written = writeTrace(record, t, flat);
+      if (typeof written === 'string') throw new Error(written);
+      const gate = headingTo(new Vec3d(...written.dir), new Vec3d(...written.gates[0]));
+      const off = Math.abs(gate - headingTo(here, next));
+      expect(Math.min(off, 2 * Math.PI - off)).toBeLessThan(0.02);
+    }
   });
 
   it('raises a mound of the height asked for, less what the years took, with a ditch round it', () => {

@@ -241,10 +241,23 @@ export function leaveTraces(sim: Sim): Trace[] {
     });
   }
 
-  /** Stretches a road of the past has asked for already, by their two regions. */
-  const laid = new Set<number>();
-  for (const road of sim.roads) {
-    // Where both its towns stand and some realm holds the land between, people still walk it.
+  // Where both its towns stand, and its realm or another holds the land between, people still walk it.
+  const walked = sim.roads.map(
+    (road) =>
+      road.ends.every((id) => sim.settlements[id].state !== 'ruined') &&
+      (sim.realms[road.realm].rec.died < 0 || road.path.every((i) => sim.owner[i] >= 0)),
+  );
+  /**
+   * Stretches a road has asked for already, by their two ends. Roads of today ask first, so that
+   * together they are whole, and what an old road shares with them is a road of today.
+   */
+  const laid = new Set<string>();
+  const ways = new Map<number, { legs: number[][]; kept: number[][] }>();
+  for (const today of [true, false])
+    sim.roads.forEach((road, n) => {
+      if (walked[n] === today) ways.set(n, layOut(road));
+    });
+  function layOut(road: (typeof sim.roads)[number]): { legs: number[][]; kept: number[][] } {
     const legs: number[][] = [];
     const kept: number[][] = [];
     const point = (k: number): Dir =>
@@ -255,47 +268,58 @@ export function leaveTraces(sim: Sim): Trace[] {
           : land.dir(road.path[k]);
     let runs: number[][] | null = null;
     for (let k = 1; k < road.path.length; k++) {
-      const way = land.ways[road.path[k - 1]].find((w) => w.to === road.path[k] && !w.bySea)!;
-      const into = laid.has(way.edge) ? kept : legs;
-      laid.add(way.edge);
+      // The same stretch only if it ends at the same spots: a town lies off its district's middle.
+      const spots = [point(k - 1).join(), point(k).join()].sort().join('|');
+      const into = laid.has(spots) ? kept : legs;
+      laid.add(spots);
       if (into !== runs) into.push([...point(k - 1)]);
       runs = into;
       into[into.length - 1].push(...point(k));
     }
+    return { legs, kept };
+  }
+  sim.roads.forEach((road, n) => {
+    const { legs, kept } = ways.get(n)!;
     const realm = sim.realms[road.realm].rec;
-    const used =
-      realm.died < 0 ||
-      (road.ends.every((id) => sim.settlements[id].state !== 'ruined') &&
-        road.path.every((i) => sim.owner[i] >= 0));
+    const used = walked[n];
+    // It ends with its realm, or before that with the first of its towns.
+    const lost = road.ends
+      .filter((id) => sim.settlements[id].state === 'ruined')
+      .map((id) => ({ id, ...sim.settlements[id].rec.states.at(-1)! }))
+      .sort((a, b) => a.year - b.year || a.id - b.id)
+      .find((x) => realm.died < 0 || x.year < realm.died);
     const mid = road.path[road.path.length >> 1];
     add({
       kind: 'road',
       region: mid,
       dir: land.dir(mid),
       made: road.year,
-      left: used ? -1 : realm.died,
+      left: used ? -1 : (lost?.year ?? realm.died),
       culture: road.culture,
       realm: road.realm,
       person: -1,
       settlement: -1,
-      cause: used ? road.event : realm.endEvent,
+      cause: used ? road.event : (lost?.event ?? realm.endEvent),
       origin: road.event,
       stone: sim.cultures[road.culture].rec.stone,
       template: used ? 'the {0} Road' : 'the Old {0} Road',
       base: sim.realms[road.realm].country,
       text: used
         ? `{realm/${road.realm}} laid it, and it is walked to this day`
-        : `{realm/${road.realm}} laid it, and nobody mended it once {realm/${road.realm}} was gone`,
+        : lost
+          ? `{realm/${road.realm}} laid it, and nobody mended it once {settlement/${lost.id}} lay empty`
+          : `{realm/${road.realm}} laid it, and nobody mended it once {realm/${road.realm}} was gone`,
       edit: (state) => ({
         call: 'addRoad',
         class: used ? 'road' : 'track',
+        ends: [road.ends[0], road.ends[1]],
         legs,
         kept,
         width: used ? 5 : 3.5,
         state,
       }),
     });
-  }
+  });
 
   for (const shard of sim.shards) {
     const { rec } = shard;

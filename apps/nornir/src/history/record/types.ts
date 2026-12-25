@@ -359,6 +359,8 @@ export type ProposedEdit =
   | {
       call: 'addRoad';
       class: 'road' | 'track';
+      /** The two settlements it joins. */
+      ends: [number, number];
       /**
        * Waypoints from town to town for the engine's aligner, xyz interleaved: the stretches to
        * lay, and those where a road runs already, which an earlier trace asks for and which

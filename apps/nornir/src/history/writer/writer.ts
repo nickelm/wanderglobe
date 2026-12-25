@@ -157,14 +157,16 @@ export function writeTrace(
 /** The headings in which the roads of the past left a place, the oldest first. */
 function roadsOf(record: HistoryRecord, place: Trace): number[] {
   const here = new Vec3d(...place.dir);
+  // The record's directions are of 32-bit precision: a place is itself to within a few meters.
+  const isHere = (d: Vec3d): boolean => d.sub(here).lengthSq() < 1e-10;
   const out: number[] = [];
   for (const { edit } of record.traces) {
     if (edit.call !== 'addRoad') continue;
     for (const way of [...edit.kept, ...edit.legs]) {
       const point = (k: number): Vec3d => new Vec3d(way[3 * k], way[3 * k + 1], way[3 * k + 2]);
       const last = way.length / 3 - 1;
-      if (point(0).dot(here) > 1 - 1e-9) out.push(headingTo(here, point(1)));
-      else if (point(last).dot(here) > 1 - 1e-9) out.push(headingTo(here, point(last - 1)));
+      if (isHere(point(0))) out.push(headingTo(here, point(1)));
+      else if (isHere(point(last))) out.push(headingTo(here, point(last - 1)));
     }
   }
   return out;
