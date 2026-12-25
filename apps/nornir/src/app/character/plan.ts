@@ -33,6 +33,7 @@ import {
   itemPalette,
   mixHex,
   SLOTS,
+  wornMaterial,
 } from '../../game/items';
 import type {
   BodyRegion,
@@ -288,12 +289,13 @@ export class Wardrobe {
     };
   }
 
-  /** `lacks` are the keys of the files that did not come. */
+  /** `lacks` are the keys of the files that did not come; `kilt` what its own hide is dyed. */
   plan(
     a: Appearance,
     people: People,
     wanted: Equipment,
     lacks: ReadonlySet<string> = NONE,
+    kilt: string | null = null,
   ): CharacterPlan {
     const { manifest, catalog } = this;
     const { frame } = a.body;
@@ -369,12 +371,14 @@ export class Wardrobe {
     const brows = { primary: { color: mixHex(a.hair.color, BROW, 0.62), ...FEEL.hair } };
     // The pack paints an iris light: a pale one would be lost in the white of the eye.
     const eyes = { primary: { color: mixHex(a.eyes, '#0a0a0a', 0.3), ...FEEL.eye } };
+    const hides = kilt === null ? null : wornMaterial(kilt, 0);
     type Look = readonly [PieceKind, Partial<Record<DyeChannel, Dye>>];
     const looks: Record<ReturnType<typeof lookParts>[number]['dye'], Look> = {
       skin: ['skin', skinDyes],
       hair: [fur ? 'fur' : 'hair', hair],
       eyes: ['eye', eyes],
       own: ['gear', {}],
+      hide: ['gear', hides ? { primary: hides } : {}],
     };
     // A part the files do not have replaces nothing: the body it stands in for is drawn.
     const drawn = { ...people, extras: people.extras.filter((e) => spare(e.id)) };
@@ -387,7 +391,7 @@ export class Wardrobe {
       const [kind, colors] = looks[dye];
       add(m, kind, m.kind === 'brows' ? brows : colors, {
         hide: body ? hide : 0,
-        ...(dye === 'own' ? { rank: RANK.legs + larger + HANGS } : {}),
+        ...(dye === 'own' || dye === 'hide' ? { rank: RANK.legs + larger + HANGS } : {}),
       });
     }
 

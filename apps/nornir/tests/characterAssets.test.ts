@@ -84,9 +84,11 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 const MOST: readonly (readonly [RegExp, number])[] = [
   [/^skins\/body\./, 140],
   [/^skins\/troll\.masculine/, 230],
-  // A shape: the body all of them share, and what is the bear's.
+  // A shape: the body made to be shared, and what is the bear's.
   [/^skins\/beast\.masculine/, 80],
   [/^skins\/bear\.masculine/, 160],
+  // The wolf's with a body of its own.
+  [/^skins\/wolf\.masculine/, 235],
   [/^skins\//, 80],
   [/^rigid\//, 70],
   [/^clips\/base/, 150],
@@ -117,7 +119,13 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   // Flat cards cut by the mask: what the body and the ruff have less is the coat's from afar.
   'bear.coat': [6200, 2150, 430],
   'bear.ruff': [1600, 520, 110],
+  'wolf.body': [4000, 1750, 620],
+  'wolf.head': [3900, 1250, 400],
+  'wolf.coat': [6200, 2150, 430],
+  'wolf.ruff': [1600, 520, 110],
 };
+/** The texture sets of the shapes: one made to be shared, and one of its own for the wolf. */
+const BEAST_SETS = new Set(['beast', 'wolf']);
 /** The frames of the peoples that a part is for. */
 const framesFor = (peoples: readonly string[] | null | undefined): BodyFrame[] =>
   BODY_FRAMES.filter((f) =>
@@ -249,7 +257,7 @@ describe('the files', () => {
     for (const t of manifest.textures) {
       const image = sharp(join(FOLDER, t.mask));
       const { hasAlpha } = await image.metadata();
-      expect(hasAlpha, t.id).toBe(t.id === 'beast');
+      expect(hasAlpha, t.id).toBe(BEAST_SETS.has(t.id));
       if (!hasAlpha) continue;
       const alpha = await image.extractChannel(3).raw().toBuffer();
       const count = (test: (v: number) => boolean) => alpha.filter(test).length / alpha.length;
@@ -378,6 +386,7 @@ describe('the head', () => {
       'props',
       'ranger',
       'troll',
+      'wolf',
     ]);
     // The troll's eyes are the pack's; what is modeled in code is painted with its body.
     const ofHead = manifest.skinned.filter((m) => m.kind !== 'body' && m.source.pack === 'bodies');
@@ -441,8 +450,9 @@ describe('the shapes', () => {
       expect(meshes.map((m) => m.part).sort()).toEqual(s.parts.map((p) => p.id).sort());
       for (const m of meshes) {
         expect(m.frame, m.id).toBe(s.frame);
-        expect(m.texture, m.id).toBe('beast');
+        expect(BEAST_SETS.has(m.texture), m.id).toBe(true);
       }
+      expect(new Set(meshes.map((m) => m.texture)).size, s.id).toBe(1);
       const files = new Set(meshes.map((m) => m.file));
       const others = manifest.skinned.filter((m) => !meshes.includes(m) && files.has(m.file));
       const theirs = new Set(SHAPES.flatMap((x) => x.parts.map((p) => p.id)));

@@ -12,7 +12,8 @@
  *   staff, both hands where both strike, a fist, and an arrow on its way.
  * - **Where it lands** (`burst`), what stays at the legs of the slowed (`wisp`), what goes round
  *   the user (`sign`), and the claws of a critical hit beside the weapon's own path, one after the
- *   other where both hands strike.
+ *   other where both hands strike; or, thinner and sooner gone, the mark of a shape whose every
+ *   hit has one (`shapeMark`).
  * - **The cost.** Two draws for a whole scene, none while nothing is in the air, and nothing made
  *   after the constructor. Both materials are drawn unseen in the first frames, so that no shader
  *   is compiled in a fight.
@@ -25,9 +26,10 @@ import type { Quaternion } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import type { AnimClip } from '../../game/animation';
-import { clawColors, CRITICAL_TRACE, STYLE_TRACES, traceOf } from '../../game/combat';
+import { clawColors, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from '../../game/combat';
 import type {
   AttackId,
+  ClawTrace,
   CombatEvent,
   EdgeTrace,
   StyleTrace,
@@ -103,12 +105,14 @@ class Strand {
   seed = 0;
   /** Motes shed so far. */
   shed = 0;
-  /** The claws beside it: when they were torn, and in which colors. */
+  /** The claws beside it: when they were torn, which they are, and in which colors. */
   clawed = -Infinity;
+  strokes: ClawTrace = CRITICAL_TRACE;
   claws: TraceColors | null = null;
 
-  tear(at: number, colors: TraceColors): void {
+  tear(at: number, strokes: ClawTrace, colors: TraceColors): void {
     this.clawed = at;
+    this.strokes = strokes;
     this.claws = colors;
     if (this.from === Infinity) this.from = this.path.from;
   }
@@ -158,7 +162,8 @@ interface Follow {
   edge: Edge;
   stroke: Stroke;
   strand: Strand | null;
-  /** The claws it gets as it lands, where the other hand has landed a critical hit already. */
+  /** The claws it gets as it lands, where the other hand's have been torn already. */
+  strokes: ClawTrace;
   claws: TraceColors | null;
 }
 
@@ -170,8 +175,8 @@ const NO_EDGE: Edge = { inner: [0, 0, 0], outer: [0, 0, 0] };
  * with the figure. What it left in the air fades by itself.
  */
 export class TraceActor implements HeldWatcher {
-  /** Told by the host while every hit of its fighter is a critical one, in whatever body. */
-  fierce = false;
+  /** The shape its fighter is in by the rules, told by the host, whatever body is drawn of it. */
+  hamn: string | null = null;
   private figure: CharacterFigure | null = null;
   private readonly feet = new Vec3d();
   private readonly before = new Vec3d();
@@ -193,6 +198,7 @@ export class TraceActor implements HeldWatcher {
     edge: NO_EDGE,
     stroke: { from: 0, lands: 0, to: 0 },
     strand: null,
+    strokes: CRITICAL_TRACE,
     claws: null,
   }));
   private weapons: readonly unknown[] = [];
@@ -234,10 +240,10 @@ export class TraceActor implements HeldWatcher {
   }
 
   /**
-   * The blow under way was a critical hit: claws beside each hand that strikes, the second hand's
-   * as it comes down itself. Whether there is a blow to have them.
+   * The blow under way was a critical hit, or landed in a shape with a mark: claws beside each hand
+   * that strikes, the second hand's as it comes down itself. Whether there is a blow to have them.
    */
-  claw(colors: TraceColors): boolean {
+  claw(strokes: ClawTrace, colors: TraceColors): boolean {
     let any = false;
     let hand = -1;
     const time = this.figure?.animator.state.actionTime ?? 0;
@@ -246,8 +252,10 @@ export class TraceActor implements HeldWatcher {
       if (!f.strand || f.hand === hand) continue;
       hand = f.hand;
       // The rules' landing and the first hand's are the same moment, give or take a frame.
-      if (any && this.clip && time < f.stroke.lands) f.claws = colors;
-      else f.strand.tear(this.traces.time, colors);
+      if (any && this.clip && time < f.stroke.lands) {
+        f.strokes = strokes;
+        f.claws = colors;
+      } else f.strand.tear(this.traces.time, strokes, colors);
       any = true;
     }
     return any;
@@ -279,8 +287,8 @@ export class TraceActor implements HeldWatcher {
 
   /** The rules announce a blow that lands at `at` (the traces' clock). */
   announce(trace: StyleTrace | null, at: number): void {
-    // A plain blow is followed only where it may turn out critical (D-1029).
-    if (!trace?.edge && !this.shape && !this.fierce) return;
+    // A plain blow is followed only in a shape: it may turn out critical (D-1029), or be marked.
+    if (!trace?.edge && !this.shape && !this.hamn) return;
     this.announced.trace = trace;
     this.announced.at = at;
     this.awaited = this.announced;
@@ -451,7 +459,7 @@ export class TraceActor implements HeldWatcher {
       }
       s.path.add(t, ends);
       if (f.claws && time >= f.stroke.lands) {
-        s.tear(t - (time - f.stroke.lands) * rate, f.claws);
+        s.tear(t - (time - f.stroke.lands) * rate, f.strokes, f.claws);
         f.claws = null;
       }
       if (s.from === Infinity && time >= f.stroke.from)
@@ -583,6 +591,7 @@ export class StyleTraces {
       for (const c of [edge, burst, wisp, sign]) if (c) this.palette.index(c.colors);
     this.palette.index(clawColors(null));
     this.palette.index(clawColors('bear'));
+    this.palette.index(shapeMark('wolf')!.colors);
   }
 
   /** The part of a fighter in it; the same one until it is released. */
@@ -709,8 +718,9 @@ export class StyleTraces {
       }
       case 'hit':
         this.lands(e.id, e.target, e.ability);
-        // Whoever is in a shape lands nothing else (D-1029).
+        // As a bear every hit is a critical one (D-1034); as a wolf none is, and each has its mark.
         if (e.critical) this.claw(e.id, e.target);
+        else this.mark(e.id);
         break;
       case 'slow':
         this.lands(e.id, e.target, 'hamstring');
@@ -868,7 +878,7 @@ export class StyleTraces {
   private claw(by: string, on: string): void {
     const actor = this.actors.get(by);
     const colors = clawColors(actor?.shape ?? null);
-    if (!actor?.claw(colors)) return;
+    if (!actor?.claw(CRITICAL_TRACE, colors)) return;
     const struck = this.bodyOf(on);
     if (!struck) return;
     const { a } = this;
@@ -879,6 +889,16 @@ export class StyleTraces {
       const v = () => (this.roll() - 0.5) * 7;
       this.motes.add('spark', colors, this.time, 0.3, a.x, a.y, a.z, v(), v(), v(), 0.045);
     }
+  }
+
+  /**
+   * The mark of a shape beside the way of a blow that landed in it. The rules' shape alone counts:
+   * one that is only drawn as a wolf strikes no faster, and the mark says that one does.
+   */
+  private mark(by: string): void {
+    const actor = this.actors.get(by);
+    const mark = actor && shapeMark(actor.hamn);
+    if (mark) actor.claw(mark.strokes, mark.colors);
   }
 
   private wisp(id: string, trace: StyleTrace): void {
@@ -934,8 +954,8 @@ export class StyleTraces {
     const now = this.time;
     const { edge } = s;
     const life = Math.max(edge?.life ?? 0, 0);
-    if (s.to < now - life && s.clawed < now - CRITICAL_TRACE.life) {
-      // A plain blow in a shape may still turn out critical a moment after it landed.
+    if (s.to < now - life && s.clawed < now - s.strokes.life) {
+      // A plain blow in a shape may still get its claws a moment after it landed.
       if (edge || s.to < now - 0.2) {
         s.live = false;
         for (const a of this.actors.values()) a.drop(s);
@@ -944,7 +964,7 @@ export class StyleTraces {
     }
     if (s.from >= now) return;
     if (edge) this.layEdge(s, edge);
-    if (s.claws && now - s.clawed < CRITICAL_TRACE.life) this.layClaws(s, s.claws);
+    if (s.claws && now - s.clawed < s.strokes.life) this.layClaws(s, s.claws);
   }
 
   private layEdge(s: Strand, edge: EdgeTrace): void {
@@ -1016,7 +1036,7 @@ export class StyleTraces {
 
   private layClaws(s: Strand, colors: TraceColors): void {
     const { ribbons, points, time: now } = this;
-    const C = CRITICAL_TRACE;
+    const C = s.strokes;
     const N = 26;
     // Into the struck one, and no further than the weapon has come.
     const last = s.clawed + C.into;

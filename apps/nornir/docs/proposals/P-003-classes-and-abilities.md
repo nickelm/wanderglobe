@@ -26,3 +26,5 @@ None yet. Needs the combat rules (P-004) first.
 ## Decision
 
 2026-11-26, Niklas: a classic trinity to start, with Dark Age of Camelot as the inspiration. Decision log D-053.
+
+2026-12-24, Niklas: the attributes and the rules follow Dark Age of Camelot. Decision log D-1037; the rules and what is open are in P-057.

@@ -29,61 +29,64 @@ describe('the shapes', () => {
   });
 
   it('have their eyes under their crowns, and no height of their own', () => {
-    const bear = shapeById('bear')!;
-    expect(bear.name).toBe('björnhamn');
-    expect('height' in bear).toBe(false);
+    expect(SHAPES.map((s) => [s.id, s.name, s.beast])).toEqual([
+      ['bear', 'björnhamn', 'björn'],
+      ['wolf', 'varghamn', 'varg'],
+    ]);
     for (const s of SHAPES) {
+      expect('height' in s).toBe(false);
       expect(s.eyeHeight).toBeGreaterThan(0.7 * s.made);
       expect(s.eyeHeight).toBeLessThan(s.made);
       expect(s.capsule.height).toBeGreaterThanOrEqual(s.eyeHeight);
     }
   });
 
-  it('stand as tall as whoever takes them, with that one’s build, from a vätte to a troll', () => {
-    const bear = shapeById('bear')!;
-    const { made, capsule } = bear;
+  it.each(SHAPES)('stand as tall as whoever takes them, from a vätte to a troll: $id', (s) => {
+    const { made, capsule } = s;
     let least = Infinity;
     let most = 0;
     for (const p of PEOPLES)
       for (const height of [p.height.min, p.height.mean, p.height.max]) {
         const plain = defaultAppearance(p);
         const bearer = { ...plain, height, proportions: { ...plain.proportions, build: 0.6 } };
-        const a = inShape(bear, 'black', bearer);
-        expect(a.people).toBe('bear');
+        const a = inShape(s, 'black', bearer);
+        expect(a.people).toBe(s.id);
         expect(a.height).toBe(height);
         expect(a.proportions).toEqual(bearer.proportions);
         // The body it is in takes that height and that build as they are.
         const body = bodyById(a.people)!;
         expect(clampAppearance(a, body)).toMatchObject({ height, proportions: a.proportions });
-        // Its girth and its eyes go with it: a bear's proportions at every size.
+        // Its girth and its eyes go with it: the beast's proportions at every size.
         const size = height / made;
-        const c = capsuleInShape(bear, height);
+        const c = capsuleInShape(s, height);
         expect(c.height).toBeCloseTo(height, 9);
         expect(c.radius).toBeCloseTo(capsule.radius * size, 9);
-        expect(eyesInShape(bear, height)).toBeCloseTo(bear.eyeHeight * size, 9);
+        expect(eyesInShape(s, height)).toBeCloseTo(s.eyeHeight * size, 9);
         least = Math.min(least, height);
         most = Math.max(most, height);
       }
     expect([least, most]).toEqual([0.95, 3.2]);
     // With nobody in it, it is the beast as its meshes were made.
-    expect(inShape(bear).height).toBe(made);
+    expect(inShape(s).height).toBe(made);
   });
 
   it('take the coat that is asked for, and their first for one they do not have', () => {
-    const bear = shapeById('bear')!;
-    expect(new Set(bear.furs.map((f) => f.id))).toEqual(
-      new Set(['brown', 'black', 'gray', 'pale']),
-    );
-    bear.furs.forEach((f, i) => expect(inShape(bear, f.id).skin.index).toBe(i));
-    expect(inShape(bear).skin.index).toBe(0);
-    expect(inShape(bear, 'plaid').skin.index).toBe(0);
-    for (const f of bear.furs)
-      for (const c of [f.coat, f.pale, f.bare, f.horn]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    const coats = (id: string) => shapeById(id)!.furs.map((f) => f.id);
+    expect(coats('bear')).toEqual(['brown', 'black', 'gray', 'pale']);
+    expect(coats('wolf')).toEqual(['gray', 'black', 'brown', 'pale']);
+    for (const s of SHAPES) {
+      s.furs.forEach((f, i) => expect(inShape(s, f.id).skin.index).toBe(i));
+      expect(inShape(s).skin.index).toBe(0);
+      expect(inShape(s, 'plaid').skin.index).toBe(0);
+      for (const f of s.furs)
+        for (const c of [f.coat, f.pale, f.bare, f.horn]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    }
   });
 
   it('are named by an address, with a coat after a dot', () => {
     expect(shapeNamed('bear')).toMatchObject({ id: 'bear' });
     expect(shapeNamed('bear.black')).toEqual({ id: 'bear', fur: 'black' });
+    expect(shapeNamed('wolf.pale')).toEqual({ id: 'wolf', fur: 'pale' });
     for (const no of ['', 'human', 'stag', '.black']) expect(shapeNamed(no), no).toBeNull();
   });
 
@@ -98,10 +101,12 @@ describe('the shapes', () => {
       },
       drawn: true,
     };
-    const seen = gearInShape(shapeById('bear')!, e);
-    expect(Object.keys(seen.items).sort()).toEqual(['mainHand', 'offHand']);
-    expect(seen.items.mainHand).toBe(e.items.mainHand);
-    expect(seen.drawn).toBe(true);
+    for (const s of SHAPES) {
+      const seen = gearInShape(s, e);
+      expect(Object.keys(seen.items).sort()).toEqual(['mainHand', 'offHand']);
+      expect(seen.items.mainHand).toBe(e.items.mainHand);
+      expect(seen.drawn).toBe(true);
+    }
     // The character's own gear is as it was.
     expect(Object.keys(e.items)).toHaveLength(4);
   });

@@ -284,7 +284,13 @@ export class Look {
       eyes: { color: c.eyes ?? a?.eyes ?? '#5a3a1f', ...FEEL.eye },
     };
     const accent = { color: lipColor(skin, painted), ...FEEL.skin };
-    const feel = { skin: FEEL.cloth, hair: FEEL.hair, eyes: FEEL.eye, own: FEEL.cloth };
+    const feel = {
+      skin: FEEL.cloth,
+      hair: FEEL.hair,
+      eyes: FEEL.eye,
+      own: FEEL.cloth,
+      hide: FEEL.cloth,
+    };
     const shown =
       a && people
         ? lookParts(
@@ -315,7 +321,7 @@ export class Look {
             }
           : dye === 'skin'
             ? { primary: primary.skin, accent }
-            : dye === 'own'
+            : dye === 'own' || dye === 'hide'
               ? {}
               : { primary: primary[dye] };
       if (!skinned(part, own, feel[dye], body) && part !== NONE)

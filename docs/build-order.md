@@ -3438,6 +3438,34 @@ Nornir, with WP-2.165 (D-1030; Niklas, 2026-12-24). A trace in the air behind th
 - **Review places.** Four of the 23 lost their subject and look at another now: both waterfalls of rivers A and B, the meanders of river B and the landslide lake. The others were laid out again on the new ground. The pictures in `docs/water/images/` show generator 39.
 - **Not verified.** Any hardware GPU, Safari, Firefox, the compile time and memory on a phone, and the slower integer mode there.
 
+### WP-2.169 The wolf shape
+
+Nornir, after WP-2.165 (P-056, D-1034, D-1035). The varghamn: a wolf on two legs, lean where the bear is heavy, with a body, a head, a coat and a tail of its own on a texture set of its own (planned on the shapes' common body and set, D-1039). Its bearer is the _ulvhedin_, a bärsärk of the wolf's path and a foe of any of the five peoples, who howls where the bärsärk roars and thrusts its weapons to the sky. The shape keeps the one rule of time (30 s of every 300, as large as its bearer), and its gift is a faster swing in place of critical hits; the rule takes the gift from the shape, so that the boar and the stag add theirs. _Files:_ `apps/nornir/tools/characters/beasts/`, `src/game/character/shapes.ts`, `src/game/combat/`, `src/game/foes/`, `src/app/proving/`.
+
+**Done when:** the shape reads as a wolf at 30 m by its outline and is not taken for the bear beside it; its blows come as fast as the rule says, and each is seen whole; the bear's fights are as they were; nobody downloads it who meets no ulvhedin; frames and films beside a människa and the bear; tests; `npm run check` passes.
+
+**Built 2026-12-24 (`claude/dazzling-bohr-upjos0`).** Signed off 2026-12-24 (Niklas: "Sign off on WP-2.169 … Merge to main").
+
+- **The wolf** (`tools/characters/beasts/`): 14,495 triangles near, 1,412 far; four coats; 219 KB of meshes and 318 KB of textures, fetched only where an ulvhedin is placed or the address asks (`?shape=wolf`). It has a body and a texture set of its own (D-1039). At 30 m it is told from the bear by its waist, its ears, its tail and its pale throat. The bear's files keep their digests.
+- **The rule** (`src/game/combat/shapeClock.ts`): one rule of time for every shape and a table of gifts. In the wolf's shape the auto-attack comes 1.5 times as often, 2.25 times with the rage's own pace: a blow every 0.71 s from an alv, every 1.33 s from a troll. That is under the floor of 1.5 s that D-1038 sets for WP-2.172 (D-1036). Its hits are not critical ones; each leaves two thin pale streaks, by the rules' shape and not by the body that is drawn. The bear's fights are as they were, blow for blow, in 308 seeded fights and rages.
+- **The ulvhedin**, a foe of any of the five peoples: its people's bärsärk with 1.05 times the health (D-1036), in a gray or a black hide, a troll in a kilt of it too, with a sword and most often a dagger, never an axe. It howls with its muzzle and its weapons to the sky. Five spots of its own; the dozen is unchanged.
+- **Tests.** Whole fights as the wolf, as the bear's: the same blows at the same moments with and without the howl, the weapons there exactly once, a wolf that arrives late, the fall and the reset in the shape. At its rage's pace every blow lands within 1.5 frames of its time, from 15 frames a second up, and in no order of the three blows does a weapon go into the body or the other weapon, for all five peoples.
+- **The page** in Chromium on software graphics: a troll's whole fight from calm to spent without an error; with `?foes=barsark.troll` it fetches no wolf file, with `?foes=ulvhedin.troll` the wolf's three and no bear file.
+- **To look at.** `/proving.html?foes=ulvhedin`, `?foes=ulvhedin.troll`, `?foes=barsark,ulvhedin`; `KIND=ulvhedin SHOTS=beside,brandish,blows,hamnfight … tools/characters/foes.preview.ts` draws the sheets.
+- **Not verified.** A real GPU: the frame time of the change, and of the wolf's own texture layer (11.2 MB on a desktop, 2.8 on a touch screen, kept until the page closes). The engine's own tests were not run on this branch, which changes nothing of the engine's. Known faults: the mouth is still in the howl, as the bear's (D-1033).
+
+### WP-2.172 The rules of the swing
+
+Nornir, after WP-2.169 and before the boar (P-057, D-1037, D-1038). The rules of attributes and swings as headless functions with their numbers in one table: the eight attributes of the five peoples; a swing from the weapon's speed, quickness and haste, never under 1.5 s; a blow from the weapon's damage a second, its speed and strength or dexterity; two weapons with the mean of their speeds. Weapons get their speeds, 2.4 to 5.5 s, and the player, every foe, the rage and the two shapes move to the rules. Training, armor and defense by chance wait for phase 5 and stand at their plain values. _Files:_ `src/game/rules/` (new), `src/game/combat/`, `src/game/foes/`, `src/game/items/`, `src/app/proving/`.
+
+**Done when:** each formula is held to worked examples of its source; no fighter swings under 1.5 s; simulated fights with every foe last within a tenth of what they did; every hit of a rage is a critical one, and the bear and the wolf are equal for every weapon above the floor (D-1040); a person who needs 0.25 s to react can step out of a blow of every people; the panel shows the swing and what makes it; the slower blows look right in films; tests; `npm run check` passes.
+
+### WP-2.173 Styles with the swing
+
+Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with the next swing: it is shown as held, may be changed or let go before the swing, costs its vigor as it lands, and adds its damage by the original's formula. Second wind keeps the global cooldown. It stands behind a switch on the proving ground (`?styles=swing`) beside today's rule until Niklas has played both. _Files:_ `src/game/combat/`, `src/app/proving/`, `src/app/fx/`.
+
+**Done when:** the traces, the hints and the touch buttons work under both rules; no swing is lost or doubled by a style chosen late; tests; `npm run check` passes.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
