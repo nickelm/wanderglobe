@@ -448,6 +448,7 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
       const deep = Math.max(2, Math.round(levels * r.range(0.45, 0.9)));
       const text = r.pick([
         `The water came up through ${at} floor by floor, and its people went out by the gate with what they could carry`,
+        `The river found its way into ${at}, and by morning the forges were out and the benches floated; those who could swim opened the gate`,
         `In one night the water in ${at} rose to the ${ordinal(levels - deep + 1)} level, and those who woke in time ran for the gate`,
       ]);
       fall(sim, id, 'water', { ...common, text, dead: r.range(0.03, 0.15), floors: down(deep, 'drowned') });
@@ -457,6 +458,7 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
       const from = Math.max(2, levels - r.int(Math.max(1, levels >> 1)));
       const text = r.pick([
         `The roof of the great hall of ${at} came down, and the galleries round it after it`,
+        `Rock fell for a day and a night in ${at}, and when the dust had come out of the gate its people came after it and stayed out`,
         `The mountain settled on ${at}: the ${ordinal(from)} level went first, and nobody trusted the others again`,
       ]);
       fall(sim, id, 'collapse', { ...common, text, dead: r.range(0.08, 0.35), floors: down(Math.max(1, Math.round(levels * r.range(0.25, 0.55))), 'collapsed', from) });
@@ -465,6 +467,7 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
     case 'vein': {
       const text = r.pick([
         `The last pit of ${at} ended in barren rock, and its people went where there was ore`,
+        `The hammers of ${at} stopped one after another, and in the end there was more work anywhere else`,
         `Nothing but gravel came up out of ${at} any more, and the hall was given up family by family`,
       ]);
       fall(sim, id, 'vein', { ...common, text, dead: 0, floors: [] });
@@ -666,6 +669,7 @@ export function burnOut(sim: Sim, id: number, sack: number, by: number, war: num
     text: r.pick([
       `The timber in ${at} burned for nine days, and nobody came back to light the halls again`,
       `Those who were left of ${at} went away over the mountain and did not come back`,
+      `There was nobody left in ${at} who knew how the pumps and the vents were kept, and before winter it was given up`,
     ]),
     because: [{ event: sack, how: `{realm/${by}} had broken in and plundered it` }],
     signs: [],

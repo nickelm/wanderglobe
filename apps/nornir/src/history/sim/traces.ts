@@ -585,12 +585,14 @@ function hallWords(sim: Sim, h: HallHistory, levels: number): string {
   const which = (state: FloorState): string => {
     const list = floors.flatMap((f, k) => (f === state ? [k + 1] : []));
     if (list.length === 0) return '';
-    if (list.length === levels) return 'every level';
+    if (list.length === levels) return 'every level is';
     const names = list.map(ordinal);
     const run = list.length > 2 && list.at(-1)! - list[0] === list.length - 1;
     return run
-      ? `the ${names[0]} to the ${names.at(-1)} level`
-      : `the ${names.length > 1 ? `${names.slice(0, -1).join(', the ')} and the ${names.at(-1)}` : names[0]} level`;
+      ? `the ${names[0]} to the ${names.at(-1)} level are`
+      : names.length > 1
+        ? `the ${names.slice(0, -1).join(', ')} and ${names.at(-1)} levels are`
+        : `the ${names[0]} level is`;
   };
   const fell = h.falls.at(-1);
   if (fell && fell.again < 0) out.push(`${FELL[fell.cause]} in ${fell.year}`);
@@ -599,7 +601,7 @@ function hallWords(sim: Sim, h: HallHistory, levels: number): string {
     ['collapsed', 'full of rock'],
     ['dark', 'dark'],
   ] as const)
-    if (which(state)) out.push(`${which(state)} is ${words}`);
+    if (which(state)) out.push(`${which(state)} ${words}`);
   for (const g of h.gates) {
     const { state, by, year } = g.states[g.states.length - 1];
     if (g.kind === 'gate' && state === 'sealed')

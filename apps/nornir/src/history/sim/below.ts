@@ -144,7 +144,13 @@ function dues(sim: Sim, hall: boolean, at: number, live: LiveRealm): string {
         ['gave one sack of salt in ten', 1.2 * s.salt[at]],
         ['minded the lambs in the nights of spring', ramp(s.relief[at], 10, 40) * 0.6],
       ]; // prettier-ignore
-  return all[draw(sim.rng('below'), all.map((x) => x[1]))][0]; // prettier-ignore
+  // Not what those of the district had agreed to the last two times.
+  const old = sim.tenancies
+    .filter((t) => t.regions.some((x) => x.region === at))
+    .slice(-2)
+    .map((t) => t.pays);
+  const by = all.map(([pays, w]) => (old.includes(pays) ? 0.02 * w : w));
+  return all[draw(sim.rng('below'), by)][0];
 }
 
 const LEAVE = [
@@ -158,7 +164,6 @@ const LEAVE = [
 /** Those beneath a realm's fields come to terms with it, all of one people at once. */
 function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): void {
   const hall = DWELLS[sim.cultures[culture].rec.people] === 'hall';
-  const r = sim.rng('below');
   const at = regions.reduce((a, b) => (headsBelow(sim, b) > headsBelow(sim, a) ? b : a));
   const pays = dues(sim, hall, at, live);
   const seat = sim.seatOf(at, (s) => s.site.dwelling === (hall ? 'hall' : 'bank'));
@@ -167,14 +172,25 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
   // Whichever came last: they, or the lord.
   const came = sim.settlements[seat].rec.states[0];
   const ruled = sim.lastOwnerEvent[at];
-  const because: Cause[] =
-    ruled > came.event
-      ? [{ event: ruled, how: `{realm/${live.id}} had come to rule the land over them` }]
-      : [{ event: came.event, how: `they had dug {settlement/${seat}} there` }];
+  const before = sim.tenancies.filter((t) => t.regions.some((x) => x.region === at));
+  const turn = (ways: readonly string[]): string => ways[(at + before.length) % ways.length];
+  const ended = before.findLast((t) => t.realm === live.id && t.end > Math.max(ruled, came.event));
+  const old = sim.year - sim.events[Math.max(ruled, came.event)].year > 125;
+  const because: Cause[] = ended
+    ? [{ event: ended.end, how: 'both sides had done worse without the old terms' }]
+    : old
+      ? [
+          {
+            fact: `{realm/${live.id}} had been over them, and they under it, for longer than anyone could say`,
+          },
+        ]
+      : ruled > came.event
+        ? [{ event: ruled, how: `{realm/${live.id}} had come to rule the land over them` }]
+        : [{ event: came.event, how: `they had dug {settlement/${seat}} there` }];
   const e = sim.emit(
     'tenancy-begins',
     at,
-    `${who} came to terms with {person/${live.ruler}} of {realm/${live.id}}: they ${pays}, ${r.pick(LEAVE)}`,
+    `${who} came to terms with {person/${live.ruler}} of {realm/${live.id}}: they ${pays}, ${turn(LEAVE)}`,
     {
       who: [
         ['lord', `realm/${live.id}`],
@@ -186,8 +202,10 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
         {
           fact: hall
             ? 'an army could sit in the valley as long as it liked and not come in at the gate'
-            : r.pick([
+            : turn([
                 'nobody could count them, and so nobody could tax them',
+                'a field over an angry neighbor sinks in the middle',
+                'the steward of the court had been lost under a hill for three days, and well fed there',
                 'they knew every bank and spring there, and the court did not',
                 'the farmers had no quarrel with them, and spoke for them',
               ]),
@@ -527,12 +545,17 @@ export function fieldsLost(
   if (hall < 0) return;
   const { people, rec } = sim.settlements[hall];
   if (people < T.people || rec.levels < T.levels || !kin(sim, from.id, rec.culture)) return;
+  if (!sim.isNews(`hall holds/${hall}`, 5)) return;
   if (kin(sim, to.id, rec.culture) || !sim.rng('below').chance(T.chance)) return;
   const culture = s?.culture ?? (sim.kindIn(i) === 'dvärgar' ? sim.culture[i] : sim.minority[i]);
   const e = sim.emit(
     'hall-holds',
     i,
-    `The gate of {settlement/${hall}} stayed shut: {realm/${to.id}} had the valley, and {realm/${from.id}} the halls beneath it`,
+    [
+      `The gate of {settlement/${hall}} stayed shut: {realm/${to.id}} had the valley, and {realm/${from.id}} the halls beneath it`,
+      `{realm/${to.id}} drove its cattle over the roofs of {settlement/${hall}}, and those within still answered to {realm/${from.id}}`,
+      `The reeve of {realm/${to.id}} knocked at the gate of {settlement/${hall}} and was told that it belonged to {realm/${from.id}}`,
+    ][(hall + rec.events.length) % 3],
     {
       who: [
         ['defender', `realm/${from.id}`],
@@ -541,7 +564,12 @@ export function fieldsLost(
       ],
       because: [
         { event, how: `{realm/${to.id}} had taken the land round it` },
-        { fact: `there were ${counted(rec.levels, 'level')} behind the gate, and stores on every one` },
+        {
+          fact:
+            rec.events.length % 2 === 0
+              ? `there were ${counted(rec.levels, 'level')} behind the gate, and stores on every one`
+              : 'whoever takes a field has not taken what is under it',
+        },
       ],
       effects: [{ what: 'changed', ref: `settlement/${hall}`, text: 'was held under the fields of another realm' }],
       weight: 0.12,

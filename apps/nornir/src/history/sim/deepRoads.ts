@@ -84,7 +84,11 @@ export function digRoads(sim: Sim): void {
     const e = sim.emit(
       'deep-road',
       regions[0],
-      `The miners of ${A} and ${B} met under the mountain after ${counted(years, 'year')}, less than an arm's length off, and there was a deep road between the two halls`,
+      [
+        `The miners of ${A} and ${B} met under the mountain after ${counted(years, 'year')}, less than an arm's length off, and there was a deep road between the two halls`,
+        `After ${counted(years, 'year')} of digging from both ends, a lamp from ${A} shone into the works of ${B}, and carts went under the pass from then on`,
+        `${A} and ${B} were joined by a deep road; the crews had heard each other's hammers for the last of ${counted(years, 'year')}`,
+      ][(pick.a + pick.b) % 3],
       {
         who: [
           ['realm', `realm/${live.id}`],
