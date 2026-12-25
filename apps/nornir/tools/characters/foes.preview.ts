@@ -25,13 +25,15 @@
  *   stands and uses _Strike_ whenever it may (`STRIKE=0` never; WP-2.172), with one of each of
  *   `PEOPLE` of `KIND`, a draug too but not a bjära, which fights no fight, from its first step to a
  *   fall, `STEP` s (0.1) between two tiles, over each the time, what was struck and how far the
- *   player is to its next swing; `draug`: dormant,
+ *   player is to its next swing; `runner`: three blows of one of each of `PEOPLE` of `KIND` at a
+ *   player who runs from it as each begins, seen from beside the foe, and how far off they land
+ *   (D-1066); `draug`: dormant,
  *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
  *
  * Env: OUT= another folder; SHOTS=kinds,peoples,many,bands,dozen,rageddozen,spots,rage,shape,
- * shapefall,hamnfight,brandish,blows,beside,fight,draug,night,fall,troll,bjara for some (all by default);
+ * shapefall,hamnfight,brandish,blows,beside,fight,runner,draug,night,fall,troll,bjara for some (all by default);
  * PEOPLE= whose; KIND=ulvhedin the shots of a rage of one that goes into the wolf, and any kind
  * on two legs for `fight` (a bärsärk); ARMS=maul,sword.dagger,… the player's there (sword); W and H a tile's
  * size; SIZE=full the textures of a desk screen (a touch screen's by default); WOLF=blocky the
@@ -74,7 +76,7 @@ import { ProvingWolves } from '../../src/app/proving/provingWolves';
 import { PROVING_LIGHT } from '../../src/app/proving/scene';
 import type { WolfViewFactory } from '../../src/app/proving/wolfView';
 import { CharacterController } from '../../src/game/character/controller';
-import { CombatDrive } from '../../src/game/animation';
+import { CombatDrive, ControllerDrive } from '../../src/game/animation';
 import { defaultPlayer } from '../../src/game/character/player';
 import { Combat, playerSwing } from '../../src/game/combat';
 import type { CombatEvent } from '../../src/game/combat';
@@ -212,6 +214,7 @@ it('draws the first foes', async () => {
       hero.drive.drawn = true;
       traces.actor(PLAYER).attach(hero);
     }
+    const legs = new ControllerDrive();
     const feet = new Vec3d();
     const basis = new Matrix4();
     const player = combat.get(PLAYER);
@@ -226,10 +229,16 @@ it('draws the first foes', async () => {
       get time() {
         return clock;
       },
+      /** Whom the människa runs straight away from (m/s by its tuning), or null: it stands. */
+      runsFrom: null as Foe | null,
       /** Puts the människa at local (x, y) facing `deg`. */
       place(px: number, py: number, deg: number) {
         pc.place(ground.direction(px, py), deg * DEG);
         pc.body.settle();
+        page.stands();
+      },
+      /** Takes the människa's body and figure to where its controller stands. */
+      stands() {
         feet.copy(pc.spot).scale(ground.radius + pc.height);
         combat.pose(PLAYER, feet, pc.heading);
         const f = localFrame(pc.spot);
@@ -245,6 +254,16 @@ it('draws the first foes', async () => {
         clock += DT;
         // The människa is the picture's measure: it stands through every blow.
         if (!acts) player.health = player.spec.health;
+        if (acts) {
+          const from = page.runsFrom && ground.local(page.runsFrom.controller.spot);
+          const own = ground.local(pc.spot);
+          if (from) pc.heading = Math.atan2(own.x - from.x, own.y - from.y);
+          pc.input.forward = from ? 1 : 0;
+          pc.input.run = true;
+          pc.step(DT);
+          page.stands();
+          legs.update(pc, hero.drive, DT);
+        }
         combat.pose(PLAYER, feet, pc.heading);
         combat.step(DT);
         const ev = [...extra, ...combat.drain()];
@@ -1013,6 +1032,63 @@ it('draws the first foes', async () => {
           tiles,
           notes,
           Number(env.WIDE ?? 12),
+        );
+        p.close();
+      }
+    },
+
+    async runner() {
+      const arms = env.ARMS ?? 'sword';
+      const kind = env.KIND && isFoeKind(env.KIND) ? env.KIND : 'rovare';
+      const step = Number(env.STEP ?? 0.05);
+      for (const people of (env.PEOPLE ?? 'human').split(',')) {
+        const p = await open(-78, -7, 0, arms);
+        p.foes.spawnAt(kind, -78, 5, { count: 1, people });
+        await p.dressed();
+        const f = p.foes.rules.all[0];
+        if (!f.appearance) throw new Error(`runner: a ${kind} has no body on two legs`);
+        if (f.hamn) await p.shaped(f);
+        if (kind === 'draug') p.strike(f, 1);
+        const tall = Math.max(1.9, 1.15 * f.appearance.height);
+        const tiles: Buffer[] = [];
+        const notes: string[] = [];
+        const said = (type: 'windup' | 'hit') =>
+          p.events.some((e) => e.type === type && e.id === f.id);
+        for (let blow = 1; blow <= Number(env.BLOWS ?? 3); blow++) {
+          p.until('a blow', () => said('windup'), 20);
+          const from = p.combat.time;
+          p.runsFrom = f;
+          let landed = Infinity;
+          // Until a quarter of a second after it has landed.
+          for (let k = 0; k * step < landed + 0.25; k++) {
+            while (p.combat.time - from < k * step - 1e-6) {
+              p.tick();
+              if (!said('hit')) continue;
+              landed = p.combat.time - from;
+              p.player.health = p.player.spec.health;
+              const off = p.combat.distance(f.fighter, p.player);
+              notes.push(`blow ${blow}: lands ${landed.toFixed(2)} s on, ${off.toFixed(2)} m off`);
+            }
+            const [a, b] = [p.at(f), ground.local(p.player.feet)];
+            const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+            const picture = await p.shoot({
+              eye: [x + 2.6 * tall + 2, y, 0.6 * tall + 0.4],
+              at: [x, y, 0.45 * tall],
+              fov: 44,
+            });
+            const words = `${(k * step).toFixed(2)} s${k * step >= landed ? ' landed' : ''}`;
+            const over = `<svg width="${W}" height="${H}"><text x="6" y="24" font-family="sans-serif" font-size="16" font-weight="bold">${words}</text></svg>`;
+            const label = [{ input: Buffer.from(over) }];
+            tiles.push(await sharp(picture).composite(label).png().toBuffer());
+          }
+          p.runsFrom = null;
+        }
+        const who = `${kind}${f.people ? `-${people}` : ''}`;
+        await write(
+          `runner-${who}`,
+          tiles,
+          notes,
+          Number(env.WIDE ?? Math.round(tiles.length / 3)),
         );
         p.close();
       }
