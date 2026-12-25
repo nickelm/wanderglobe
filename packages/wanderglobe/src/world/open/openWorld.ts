@@ -85,7 +85,7 @@ import { saveFirst } from './saveFirst';
 import { AlignmentPool } from '../../workers/alignmentPool';
 import { endWaterWorkers, planInWorker } from '../../workers/waterClient';
 import { GenerationCancelled } from '../../workers/worldgenClient';
-import type { WorldgenClient } from '../../workers/worldgenClient';
+import type { SettleLand, WorldgenClient } from '../../workers/worldgenClient';
 
 /**
  * The switches of a world's assembly, as the app's URL names them (`worldSwitches`). Every one
@@ -230,6 +230,12 @@ export interface OpenWorldOptions {
   worldgen: WorldgenClient;
   /** The assembly's switches; the defaults where absent. */
   switches?: Partial<WorldSwitches>;
+  /**
+   * What settles the land in the engine's place (P-059): `settle` makes the towns, roads and names
+   * out of the land the coarse pass ends its first half with, and `key` names it in the cache, so
+   * it must change with anything that would change the answer. The seed decides when absent.
+   */
+  history?: { key: string; settle: SettleLand };
   /** Dams the world's peoples have built (`water/dams.ts`): the plan makes their lakes, the edits their walls. */
   dams?: readonly BuiltDam[];
   /** The build screen's and the reports' title (`World <seed>`). */
@@ -862,7 +868,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     fromCache,
   });
 
-  const key = worldKey(params, resolution, globalN);
+  const { history } = options;
+  const key = worldKey(params, resolution, globalN, undefined, history?.key);
   options.onBegin?.(label, [
     'Planet and its graph',
     `Terrain at ${globalN}²: detail, erosion, rivers`,
@@ -981,7 +988,23 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   }
   // 1. The coarse pass (the tectonic world and its graph) in the worker, shown at once.
   step('planet');
-  const generated = await worldgen.generate(params, resolution, (stage, f) => status(stage, f, 0));
+  // With a history, the land is shown while its peoples settle it.
+  let landShown = false;
+  const settle: SettleLand | undefined =
+    history &&
+    (async (land) => {
+      if (land.world.info.resolution === resolution && !cancelled()) {
+        landShown = true;
+        timed('show the land', () => options.onCoarse?.(land.world));
+      }
+      return timedWait('the history of the land', () => history.settle(land));
+    });
+  const generated = await worldgen.generate(
+    params,
+    resolution,
+    (stage, f) => status(stage, f, 0),
+    settle,
+  );
   if (cancelled()) return null;
   const { map, ...tectonic } = generated;
   phaseDone(
@@ -989,7 +1012,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     `${(tectonic.info.landFraction * 100).toFixed(0)}% land, ${tectonic.info.landmassCount} landmasses, ` +
       `${map.graph.settlements.cells.length} settlements, ${map.graph.roads.count} roads`,
   );
-  timed('show the coarse world', () => options.onCoarse?.(tectonic));
+  if (!landShown) timed('show the coarse world', () => options.onCoarse?.(tectonic));
   // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
   step('terrain');
   const global = await buildGlobalWorld(gpu, params, tectonic, {

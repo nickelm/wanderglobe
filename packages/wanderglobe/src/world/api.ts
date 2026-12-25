@@ -22,7 +22,7 @@ export type { GlobalWorld } from './globalPipeline';
 export { GameStore, GENERATOR_VERSION, WorldStore, worldKey } from './worldStore';
 export type { GameStoreSpec, StoredWorld } from './worldStore';
 export { GenerationCancelled, WorldgenClient } from '../workers/worldgenClient';
-export type { GeneratedWorld } from '../workers/worldgenClient';
+export type { GeneratedWorld, SettleLand } from '../workers/worldgenClient';
 export {
   BUILD_STEPS,
   buildCancelled,

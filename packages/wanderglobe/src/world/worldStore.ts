@@ -138,18 +138,23 @@ export interface StoredWorld {
   seams?: StoredSeams;
 }
 
-/** Cache key for a world: parameters (sorted), resolutions and generator version, this build's unless named. */
+/**
+ * Cache key for a world: parameters (sorted), resolutions and generator version, this build's
+ * unless named. `history` names what settled the land in the engine's place (P-059), known before
+ * it runs, such as a simulation's version and seed; without it the key is the world's own as before.
+ */
 export function worldKey(
   params: PlanetParams,
   tectonicN: number,
   globalN: number,
   version = GENERATOR_VERSION,
+  history?: string,
 ): string {
   const p = params as unknown as Record<string, unknown>;
   const sorted = Object.keys(p)
     .sort()
     .map((k) => [k, typeof p[k] === 'bigint' ? String(p[k]) : p[k]]);
-  const text = JSON.stringify({ v: version, p: sorted, t: tectonicN, g: globalN });
+  const text = JSON.stringify({ v: version, p: sorted, t: tectonicN, g: globalN, h: history });
   return `${String(params.seed)}-${hashString64(text).toString(16).padStart(16, '0')}`;
 }
 

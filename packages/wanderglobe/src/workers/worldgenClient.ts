@@ -3,6 +3,8 @@
  * at a time. Starting a new one, or calling cancel(), terminates the worker
  * and rejects the pending promise with a GenerationCancelled error.
  */
+import type { PhysicalWorld } from '../world/coarsePass';
+import type { WorldGiven } from '../world/graph/given';
 import type { GraphWorld } from '../world/worldBuild';
 import type { FinishInput, FinishResult } from '../world/finishWorld';
 import type { GeologyRecord } from '../world/geology/record';
@@ -24,12 +26,16 @@ export interface GeneratedWorld extends World {
   map: GraphWorld;
 }
 
+/** What the peoples made of the land, worked out by the caller between the two halves (P-059). */
+export type SettleLand = (land: PhysicalWorld) => Promise<WorldGiven>;
+
 interface Pending {
   id: number;
   resolve: (w: GeneratedWorld) => void;
   resolveFinish?: (r: FinishResult) => void;
   resolveRock?: (r: RockMap) => void;
   reject: (e: Error) => void;
+  settle?: SettleLand;
   onProgress?: ProgressCallback;
 }
 
@@ -42,17 +48,28 @@ export class WorldgenClient {
     return this.pending !== null;
   }
 
+  /**
+   * The coarse pass in the worker. With `settle`, the worker stops at the land, which is copied
+   * here, and builds the graph on what `settle` makes of it; if that fails, so does the run.
+   */
   generate(
     params: PlanetParams,
     resolution: number,
     onProgress?: ProgressCallback,
+    settle?: SettleLand,
   ): Promise<GeneratedWorld> {
     this.cancel();
     const worker = this.ensureWorker();
     const id = this.nextId++;
     return new Promise<GeneratedWorld>((resolve, reject) => {
-      this.pending = { id, resolve, reject, onProgress };
-      worker.postMessage({ type: 'generate', id, params, resolution } satisfies ToWorldgenWorker);
+      this.pending = { id, resolve, reject, settle, onProgress };
+      worker.postMessage({
+        type: 'generate',
+        id,
+        params,
+        resolution,
+        settled: settle !== undefined,
+      } satisfies ToWorldgenWorker);
     });
   }
 
@@ -132,12 +149,29 @@ export class WorldgenClient {
     return w;
   }
 
+  /** Asks the caller what became of the land and hands the worker the answer, unless it was cancelled. */
+  private async settle(p: Pending, land: PhysicalWorld): Promise<void> {
+    try {
+      const given = await p.settle!(land);
+      if (this.pending !== p) return;
+      this.worker!.postMessage({ type: 'given', id: p.id, given } satisfies ToWorldgenWorker);
+    } catch (err) {
+      if (this.pending !== p) return;
+      // The first rejection counts; the worker, which still holds the land, goes with the run.
+      p.reject(err instanceof Error ? err : new Error(String(err)));
+      this.cancel();
+    }
+  }
+
   private onMessage(msg: FromWorldgenWorker): void {
     const p = this.pending;
     if (!p || msg.id !== p.id) return; // stale message from a cancelled run
     switch (msg.type) {
       case 'progress':
         p.onProgress?.(msg.stage, msg.fraction);
+        break;
+      case 'land':
+        void this.settle(p, msg.land);
         break;
       case 'result':
         this.pending = null;
