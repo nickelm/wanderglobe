@@ -427,6 +427,34 @@ describe('combat: health and death', () => {
     expect(a.player).toMatchObject({ dead: false, health: 200, vigor: 100 });
   });
 
+  it('takes no blow begun before it stood up anew, wherever it stands then, and strikes none', () => {
+    const a = arena();
+    a.place(9, -31.5, 180);
+    a.combat.select('player', SPARRING);
+    // Struck, the dummy bites back; the player's next blow is on its way too.
+    a.run(0.5);
+    expect(a.combat.use('player', 'strike')).toBe(true);
+    a.run(0.05);
+    const coming = a.take().filter((e) => e.type === 'windup' && e.time > 0.3);
+    expect(new Set(coming.map((e) => e.id))).toEqual(new Set([SPARRING, 'player']));
+    const health = a.combat.get(SPARRING).health;
+    a.events.length = 0;
+    // The page's reset (R) and a load: up at the start, without a target.
+    a.combat.revive('player');
+    a.combat.clear('player');
+    a.place(0, 30, 0);
+    const broken = a.take().filter((e) => e.type === 'miss');
+    expect(broken.map((e) => (e.type === 'miss' ? [e.id, e.reason] : []))).toEqual([
+      ['player', 'interrupted'],
+      [SPARRING, 'interrupted'],
+    ]);
+    a.events.length = 0;
+    a.run(3);
+    expect(a.take().filter((e) => e.type === 'hit' || e.type === 'windup')).toEqual([]);
+    expect(a.player).toMatchObject({ health: 200, inCombat: false });
+    expect(a.combat.get(SPARRING).health).toBe(health);
+  });
+
   it('the sparring dummy bites back until the player falls', () => {
     const a = arena();
     a.place(9, -31.5, 180);

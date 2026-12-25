@@ -21,8 +21,8 @@
  * - **Wind-ups** (D-1066). Whether a blow may be struck is settled as it begins. It is announced
  *   (`windup`) and lands its wind-up later, wherever its target has gone meanwhile and whichever way
  *   the striker faces by then: the wind-up is the time the drawing needs from the start of a swing to
- *   the hit. It comes to nothing only if its striker falls first (`interrupted`) or its target is
- *   dead already (`targetDead`).
+ *   the hit. It comes to nothing only if its striker falls first or one of the two is stood up anew
+ *   (`interrupted`, `revive`), or if its target is dead already (`targetDead`).
  * - **What lies on a fighter** (WP-2.161). Its own rules may multiply the damage it deals and takes
  *   (`Fighter.dealt`, `taken`) and hasten or slow its auto-attack (`haste`, a fraction). What
  *   hastens it shortens the swing and never the wind-up.
@@ -445,9 +445,14 @@ export class Combat {
     return amount;
   }
 
-  /** Stands a fighter up again at full health and vigor, its cooldowns and target cleared. */
+  /**
+   * Stands a fighter up again at full health and vigor, its cooldowns cleared. Blows on their way
+   * from it or to it come to nothing: they were of the fight before, and its host may have put it
+   * elsewhere.
+   */
   revive(id: string): void {
     const f = this.get(id);
+    this.interrupt((b) => b.from === f || b.to === f);
     f.dead = false;
     f.health = f.spec.health;
     f.vigor = f.spec.vigor ? this.n.vigor.max : 0;
@@ -565,6 +570,23 @@ export class Combat {
     this.blows.push({ from: f, to, ability, at: this.time + duration, swing });
   }
 
+  /** Breaks off the blows on their way that are `those`. */
+  private interrupt(those: (b: Blow) => boolean): void {
+    for (let i = this.blows.length - 1; i >= 0; i--) {
+      const b = this.blows[i];
+      if (!those(b)) continue;
+      this.blows.splice(i, 1);
+      this.emit({
+        type: 'miss',
+        time: this.time,
+        id: b.from.id,
+        target: b.to.id,
+        ability: b.ability,
+        reason: 'interrupted',
+      });
+    }
+  }
+
   /** A blow at the end of its wind-up: it lands, unless one of the two is dead by then. */
   private land(b: Blow): void {
     const { from, to, ability, swing } = b;
@@ -634,19 +656,7 @@ export class Combat {
     f.heal = null;
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
-    for (let i = this.blows.length - 1; i >= 0; i--)
-      if (this.blows[i].from === f) {
-        const b = this.blows[i];
-        this.blows.splice(i, 1);
-        this.emit({
-          type: 'miss',
-          time: this.time,
-          id: f.id,
-          target: b.to.id,
-          ability: b.ability,
-          reason: 'interrupted',
-        });
-      }
+    this.interrupt((b) => b.from === f);
     this.emit({ type: 'death', time: this.time, id: f.id, by });
     if (f.target !== null) this.setTarget(f, null, 'death');
     // Fighters that took it as their target because it struck them let it go.

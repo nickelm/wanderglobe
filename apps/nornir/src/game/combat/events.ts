@@ -24,7 +24,10 @@ export type RefusalReason =
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction = AbilityId | 'tab' | 'select';
 
-/** Why a blow under way did not land: nobody is there to take it, or to strike it (D-1066). */
+/**
+ * Why a blow under way did not land (D-1066): who was to take it is dead, or its striker is, or one
+ * of the two was stood up anew (`Combat.revive`).
+ */
 export type MissReason = 'targetDead' | 'interrupted';
 
 /** How a fighter's target changed. */
