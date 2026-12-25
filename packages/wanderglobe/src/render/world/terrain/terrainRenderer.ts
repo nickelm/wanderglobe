@@ -1458,6 +1458,7 @@ export class TerrainRenderer {
           fieldPoint: normalize(planet).mul(radius),
           distance,
           exposure,
+          turfed: builtCover,
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);

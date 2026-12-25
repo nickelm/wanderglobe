@@ -2,6 +2,195 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
   "places": [
     {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "the inn's doorstep, Taunmath",
+      "look": "Walk in at the open door of the Woolly Hedgehog, up the stair to the gallery and out again. This was tested without the game's camera, so watch how the camera follows inside.",
+      "eye": {
+        "lat": -20.838103,
+        "lon": -52.383409,
+        "height": 1.7,
+        "heading": 241.58,
+        "pitch": 2.0
+      },
+      "view": "inn-door"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "the inn's common room, Taunmath",
+      "look": "The hearth and the lamps light the room. Look for light that leaks through a wall and for gaps where the walls lean.",
+      "cam": "-20.8390132,-52.3838670,921.52,308.47,-3.00,65.0",
+      "view": "inn-room"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Taunmath, a town on a hillside",
+      "look": "Benches, retaining walls and steps between the streets: no house may float or sink.",
+      "eye": {
+        "lat": -20.832639,
+        "lon": -52.390009,
+        "height": 1.7,
+        "heading": 47.55,
+        "pitch": 1.72
+      },
+      "view": "street-69-taunmath"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Taunmath over the roofs",
+      "look": "Sagging ridges, thatch, shingle and turf, and the chimneys' smoke.",
+      "eye": {
+        "lat": -20.832707,
+        "lon": -52.384342,
+        "height": 13,
+        "heading": 90.74,
+        "pitch": -9.17
+      },
+      "view": "rooftop-69-taunmath"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Grauvuth, a town on the plain",
+      "look": "For the frame rate at street level: the budget is 120 draws and 600,000 triangles for the settlement.",
+      "eye": {
+        "lat": 43.244188,
+        "lon": -88.927846,
+        "height": 1.7,
+        "heading": 194.94,
+        "pitch": 1.72
+      },
+      "view": "street-23-grauvuth"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Krakoz, a city at the harbor",
+      "look": "The high street between shops. Walk on to the wall and its gates.",
+      "eye": {
+        "lat": 28.82007,
+        "lon": -163.517148,
+        "height": 1.7,
+        "heading": 343.56,
+        "pitch": 1.72
+      },
+      "view": "street-2-krakoz"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Bedeirstad, a village at the harbor",
+      "look": "The street down to the sea.",
+      "eye": {
+        "lat": 42.53928,
+        "lon": -89.644236,
+        "height": 1.7,
+        "heading": 213.66,
+        "pitch": 1.72
+      },
+      "view": "street-386-bedeirstad"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Bonvurn, a village at a river ford",
+      "look": "The steepest of the ten: the village street in the gorge.",
+      "eye": {
+        "lat": -34.776007,
+        "lon": 177.533954,
+        "height": 1.7,
+        "heading": 90.39,
+        "pitch": 1.72
+      },
+      "view": "street-881-bonvurn"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Thorfek, a hamlet at a river ford",
+      "look": "A lane and a few houses. The lane's edge is jagged where its bench is narrower than the terrain's 6 m samples.",
+      "eye": {
+        "lat": -15.766627,
+        "lon": -47.944178,
+        "height": 1.7,
+        "heading": 61.46,
+        "pitch": 1.72
+      },
+      "view": "street-12691-thorfek"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Teikest, a hamlet on the plain",
+      "look": "Farmhouses and gardens round one street.",
+      "eye": {
+        "lat": 44.342484,
+        "lon": 95.686356,
+        "height": 1.7,
+        "heading": 254.34,
+        "pitch": 1.72
+      },
+      "view": "street-3154-teikest"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Krenstad, a city in the mountains",
+      "look": "The streets follow the slope.",
+      "eye": {
+        "lat": 14.796149,
+        "lon": 138.872631,
+        "height": 1.7,
+        "heading": 201.12,
+        "pitch": 1.72
+      },
+      "view": "street-5-krenstad"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Krunness, a village in the mountains",
+      "look": "Houses with exposed lower stories, and steps where the lanes are steep.",
+      "eye": {
+        "lat": 55.020331,
+        "lon": -127.030035,
+        "height": 1.7,
+        "heading": 284.06,
+        "pitch": 1.72
+      },
+      "view": "street-840-krunness"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Bradrei, a village on a hillside",
+      "look": "The green and its tree at the end of the street.",
+      "eye": {
+        "lat": 52.889617,
+        "lon": -143.430274,
+        "height": 1.7,
+        "heading": 254.82,
+        "pitch": 1.72
+      },
+      "view": "street-480-bradrei"
+    },
+    {
       "seed": "4",
       "package": "WP-2.6",
       "date": "2026-12-18",

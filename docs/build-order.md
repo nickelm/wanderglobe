@@ -3518,7 +3518,7 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 
 ### WP-2.190 Grown settlements
 
-P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+**Status 2026-12-25: built, awaits review** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
 
 - **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
 - **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
