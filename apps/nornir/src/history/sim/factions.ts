@@ -4,8 +4,10 @@
  * to matter, at least two of them enemies.
  */
 import type { ConceptId } from '../../naming/types';
-import { exp } from '../maths';
-import type { Faction } from '../record/types';
+import { counted } from '../chronicle/prose';
+import { clamp, exp, ramp } from '../maths';
+import type { Aspect, Cause, Faction, Stance } from '../record/types';
+import { inForce } from './realms';
 import { ASPECT_WORDS } from './shards';
 import type { Sim } from './state';
 
@@ -13,33 +15,13 @@ export const FACTION_TUNING = {
   least: 3,
   most: 5,
   share: 0.15,
-  /** Reach of a shard's field off its own land (km), and its loss across its own (P-030). */
-  abroad: 200,
+  /** How fast a shard's school is learned less with the travel to it (km, to 1/e). */
+  school: 150,
+  /** What holding a shard is worth when patrons are given out, against being looked to by all. */
+  held: 0.6,
+  /** Years after which a war between two sides begins to be forgotten, and is. */
+  remembered: [80, 400],
 } as const;
-
-/** A shard's field at a region: 1 where it lies to 0.8 at its land's far end, fading over sea. */
-export function field(sim: Sim, shard: number, region: number): number {
-  const s = sim.shards[shard];
-  const node = sim.land.s.regions.node;
-  const d = s.far[region];
-  if (d === Infinity) return 0;
-  return node[region] === node[s.rec.region]
-    ? 1 - 0.2 * Math.min(1, d / longest(sim, shard))
-    : 0.8 * exp(-Math.max(0, d - 60) / FACTION_TUNING.abroad);
-}
-const lengths = new WeakMap<object, number>();
-function longest(sim: Sim, shard: number): number {
-  const s = sim.shards[shard];
-  let most = lengths.get(s);
-  if (most === undefined) {
-    most = 1;
-    const node = sim.land.s.regions.node;
-    for (let i = 0; i < s.far.length; i++)
-      if (node[i] === node[s.rec.region] && s.far[i] < Infinity) most = Math.max(most, s.far[i]);
-    lengths.set(s, most);
-  }
-  return most;
-}
 
 /** A realm, or a part of one that is too large to stand on one side. */
 interface Unit {
@@ -60,7 +42,7 @@ export function formFactions(sim: Sim): Faction[] {
   const units: Unit[] = [];
   let total = 0;
   for (const live of sim.living) total += live.people;
-  if (sim.shards.length === 0 || total <= 0) return [];
+  if (sim.shards.length === 0 || !(total > 0)) return [];
   for (const live of sim.living) {
     if (live.people > total * 0.4) {
       // One realm over half the world: its own parts take sides.
@@ -95,7 +77,12 @@ export function formFactions(sim: Sim): Faction[] {
     blocs = rest;
   }
   while (blocs.length < T.least) {
-    const large = blocs.reduce((a, b) => (b.people > a.people ? b : a));
+    // The largest that has two parts; where none has, the largest realm of all is cut in two first.
+    const parted = blocs.filter((b) => b.units.length > 1);
+    const large = (parted.length > 0 ? parted : blocs).reduce((a, b) =>
+      b.people > a.people ? b : a,
+    );
+    if (large.units.length < 2 && !cut(sim, large)) break;
     const half = split(sim, large);
     if (!half) break;
     blocs.push(half);
@@ -119,8 +106,9 @@ function unit(sim: Sim, realm: number, regions: number[]): Unit {
     const p = sim.people[i];
     people += p;
     pull[nearestShard(sim, i)] += p;
-    const f = sim.faith[i];
-    if (f >= 0 && sim.faiths[f].rec.shard >= 0) pull[sim.faiths[f].rec.shard] += 0.8 * p;
+    const f = sim.faith[i] >= 0 ? sim.faiths[sim.faith[i]].rec : null;
+    // Whoever shuns a shard gathers round it less than whoever prays to it or watches it.
+    if (f && f.shard >= 0) pull[f.shard] += (f.stance === 'shun' ? 0.3 : 0.8) * p;
     const c = sim.culture[i];
     const school = c >= 0 ? sim.cultures[c].rec.school : null;
     if (school) pull[school.shard] += 0.8 * p;
@@ -191,6 +179,27 @@ function win(sim: Sim, b: Bloc, blocs: Bloc[], wanted: number): boolean {
   return true;
 }
 
+/** Cuts the one realm of a bloc in two, by which end of it each region lies nearer to. */
+function cut(sim: Sim, b: Bloc): boolean {
+  const whole = b.units.reduce((a, u) => (u.regions.length > a.regions.length ? u : a));
+  if (whole.regions.length < 2) return false;
+  const inside = new Set(whole.regions);
+  const through = (i: number): boolean => inside.has(i);
+  const farthest = (from: number): number => {
+    const d = sim.land.reach([from], Infinity, through);
+    return whole.regions.reduce((x, i) => (d[i] > d[x] ? i : x), from);
+  };
+  const one = farthest(sim.realms[whole.realm].capitalRegion);
+  const ends = [farthest(one), one].map((i) => sim.land.reach([i], Infinity, through));
+  const there = whole.regions.filter((i) => ends[1][i] < ends[0][i]);
+  const here = whole.regions.filter((i) => !there.includes(i));
+  if (here.length === 0 || there.length === 0) return false;
+  leave(b, whole);
+  join(b, unit(sim, whole.realm, here));
+  join(b, unit(sim, whole.realm, there));
+  return true;
+}
+
 /** Divides a bloc by the two shards that pull most, or round its two realms least fond of each other. */
 function split(sim: Sim, b: Bloc): Bloc | null {
   if (b.units.length < 2) return null;
@@ -218,50 +227,322 @@ function split(sim: Sim, b: Bloc): Bloc | null {
   return out;
 }
 
-const FACTION_WORDS: [ConceptId, number][] = [
-  ['oath', 1.6],
-  ['shield', 1],
-  ['warden', 1],
-  ['hand', 0.8],
-  ['star', 0.6],
-  ['law', 0.5],
+/** The patrons: one shard a bloc, so that all together they are given to those who look to them. */
+function patrons(sim: Sim, blocs: Bloc[]): number[] {
+  const n = sim.shards.length;
+  const fits = blocs.map((b) => {
+    const holds = new Set(b.units.flatMap((u) => u.regions));
+    return Array.from(b.pull, (x, k) => {
+      const held = holds.has(sim.shards[k].rec.region) ? FACTION_TUNING.held : 0;
+      return x / (b.people + 1) + held;
+    });
+  });
+  let best: number[] = [];
+  let most = -1;
+  // At most 7 × 6 × 5 × 4 × 3 ways; the first of the best wins.
+  const give = (chosen: number[], sum: number): void => {
+    if (chosen.length === blocs.length) {
+      if (sum > most) [best, most] = [chosen, sum];
+      return;
+    }
+    for (let k = 0; k < n; k++)
+      // Where there are fewer shards than blocs, two must want the same.
+      if (!chosen.includes(k) || chosen.length >= n)
+        give([...chosen, k], sum + fits[chosen.length][k]);
+  };
+  give([], 0);
+  return best;
+}
+
+/** What a side does about its shard, by the faith most of those who care about it hold. */
+const STANDS: Record<Stance | 'none', { they: string; it: string; look: string; does: string }> = {
+  worship: { they: 'stand together for', it: 'stands for', look: 'pray to', does: 'prays to it' },
+  ward: {
+    they: 'stand watch together over',
+    it: 'stands watch over',
+    look: 'keep watch over',
+    does: 'keeps watch over it',
+  },
+  shun: {
+    they: 'stand together against',
+    it: 'stands against',
+    look: 'have turned against',
+    does: 'will not have it named',
+  },
+  none: { they: 'stand together round', it: 'stands by', look: 'look to', does: '' },
+};
+
+/** Words for a side's name that say what it is: how it stands to its shard, and its people's bent. */
+function nameWords(sim: Sim, f: Faction, stance: Stance | 'none', learned: number) {
+  const t = sim.cultures[f.culture].rec.traits;
+  const words: [ConceptId, number][] = [
+    ['oath', stance === 'worship' ? 3 : 0.4],
+    ['holy', stance === 'worship' ? 2 : 0],
+    ['watch', stance === 'ward' ? 3 : 0.1],
+    ['shield', stance === 'ward' ? 2 : 0.2],
+    ['warden', stance === 'ward' ? 2 : 0],
+    ['gate', stance === 'shun' ? 3 : 0],
+    ['law', stance === 'shun' ? 2 : 0.2],
+    ['quiet', stance === 'shun' ? 2 : 0],
+    ['hand', 0.3 + 2 * learned],
+    ['hall', 2 * learned],
+    ['spear', 3 * Math.max(0, t.martial)],
+    ['clan', 1.5 * Math.max(0, t.insularity)],
+  ];
+  return words.filter(([, w]) => w > 0);
+}
+
+const share = (sim: Sim, regions: readonly number[], of: (i: number) => boolean): number => {
+  let yes = 0;
+  let all = 1e-9;
+  for (const i of regions) {
+    all += sim.people[i];
+    if (of(i)) yes += sim.people[i];
+  }
+  return yes / all;
+};
+
+/** The value most of the people of some regions share, passing over those below 0. */
+function chief(sim: Sim, regions: readonly number[], of: (i: number) => number): number {
+  const sum = new Map<number, number>();
+  for (const i of regions) if (of(i) >= 0) sum.set(of(i), (sum.get(of(i)) ?? 0) + sim.people[i]);
+  return [...sum].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0]?.[0] ?? -1;
+}
+
+const most = (x: number): string => (x > 0.5 ? 'most' : 'many');
+
+/** Why a side gathers round its shard: only what is true of it, and how it stands to the shard. */
+function reasons(sim: Sim, f: Faction) {
+  const K = `{shard/${f.shard}}`;
+  const because: Cause[] = [];
+  const { rec, fall } = sim.shards[f.shard];
+  const holder = sim.owner[rec.region];
+  if (f.regions.includes(rec.region) && holder >= 0)
+    because.push({
+      event: sim.lastOwnerEvent[rec.region],
+      how: `{realm/${holder}} had come to hold ${K}`,
+    });
+  const about = (i: number): number =>
+    sim.faith[i] >= 0 && sim.faiths[sim.faith[i]].rec.shard === f.shard ? sim.faith[i] : -1;
+  const faith = chief(sim, f.regions, about);
+  const pray = share(sim, f.regions, (i) => about(i) === faith && faith >= 0);
+  let stance: Stance | 'none' = 'none';
+  if (pray >= 0.2) {
+    ({ stance } = sim.faiths[faith].rec);
+    because.push({
+      event: sim.faiths[faith].rec.bornEvent,
+      how: `${most(pray)} of them hold to the {faith/${faith}}, which ${STANDS[stance].does}`,
+    });
+  }
+  const school = (i: number): number =>
+    sim.culture[i] >= 0 && sim.cultures[sim.culture[i]].rec.school?.shard === f.shard
+      ? sim.culture[i]
+      : -1;
+  const learned = share(sim, f.regions, (i) => school(i) >= 0);
+  if (learned >= 0.2) {
+    const c = chief(sim, f.regions, school);
+    because.push({
+      event: sim.cultures[c].schooled,
+      how: `${most(learned)} of them have learned its ways, the {culture/${c}} first among them`,
+    });
+  }
+  const near = share(sim, f.regions, (i) => nearestShard(sim, i) === f.shard);
+  if (near >= 0.25 || because.length === 0)
+    because.push({
+      event: fall,
+      how:
+        near >= 0.25
+          ? `${most(near)} of them live nearer to ${K} than to any other`
+          : `no other side had claimed ${K}`,
+    });
+  // What binds the realms to each other: an oath, or a war fought side by side.
+  const oath = [...sim.treaties]
+    .reverse()
+    .find(
+      (t) => t.kind === 'alliance' && t.end < 0 && t.parties.every((x) => f.realms.includes(x)),
+    );
+  const war = [...sim.wars]
+    .reverse()
+    .find((w) =>
+      [w.attackers, w.defenders].some((x) => x.filter((y) => f.realms.includes(y)).length > 1),
+    );
+  if (oath) {
+    const [a, b] = oath.parties;
+    because.push({
+      event: oath.startEvent,
+      how: `{realm/${a}} and {realm/${b}} had sworn to stand by each other`,
+    });
+  } else if (war) {
+    const side = [war.attackers, war.defenders].find(
+      (x) => x.filter((y) => f.realms.includes(y)).length > 1,
+    )!;
+    const [a, b] = side.filter((x) => f.realms.includes(x));
+    because.push({
+      event: war.events[0],
+      how: `{realm/${a}} and {realm/${b}} had fought on one side in {war/${war.id}}`,
+    });
+  }
+  return { because, stance, learned };
+}
+
+/** Aspects that undo each other, a prior for enmity (D-219), and how. */
+const OPPOSED: readonly (readonly [Aspect, Aspect, string])[] = [
+  ['fire', 'ice', 'what the one burns the other freezes'],
+  ['storm', 'stone', 'what the one holds up the other tears down'],
+  ['deep', 'sand', 'what the one drowns the other dries'],
 ];
 
-function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
-  const taken = new Set<number>();
-  const factions = blocs.map((b, id): Faction => {
-    let shard = -1;
-    b.pull.forEach((x, k) => {
-      if (!taken.has(k) && (shard < 0 || x > b.pull[shard])) shard = k;
+/** One reason for how two sides stand, and how much it weighs, below 0 for enmity. */
+interface Ground {
+  by: number;
+  because: string;
+  event?: number;
+}
+
+function grounds(sim: Sim, a: Faction, b: Faction): Ground[] {
+  const out: Ground[] = [];
+  // What their realms think of each other, told by the pair that weighs most in it.
+  let opinion = 0;
+  let weight = 0;
+  const pairs: { x: number; y: number; v: number }[] = [];
+  for (const x of a.realms)
+    for (const y of b.realms) {
+      const rel = x === y ? undefined : sim.known(x, y);
+      if (!rel) continue;
+      const w = Math.min(sim.realms[x].people, sim.realms[y].people);
+      opinion += rel.opinion * w;
+      weight += w;
+      pairs.push({ x, y, v: rel.opinion * w });
+    }
+  if (weight > 0 && opinion !== 0) {
+    const top = pairs.reduce((p, q) => (q.v * opinion > p.v * opinion ? q : p));
+    out.push({ by: opinion / weight, ...told(sim, top.x, top.y, opinion > 0) });
+  }
+
+  const met = (x: number[], y: number[]): boolean =>
+    x.some((r) => a.realms.includes(r)) && y.some((r) => b.realms.includes(r));
+  const war = [...sim.wars]
+    .reverse()
+    .find((w) => met(w.attackers, w.defenders) || met(w.defenders, w.attackers));
+  if (war) {
+    const ago = war.end < 0 ? 0 : sim.year - war.end;
+    const [fresh, gone] = FACTION_TUNING.remembered;
+    const by = -0.35 * ramp(ago, gone, fresh);
+    if (by < 0)
+      out.push({
+        by,
+        event: war.events[war.events.length - 1],
+        because:
+          ago === 0
+            ? `{war/${war.id}} has only now been fought`
+            : `{war/${war.id}} is ${counted(ago, 'year')} past and not forgotten`,
+      });
+  }
+
+  const sa = sim.shards[a.shard].rec;
+  const sb = sim.shards[b.shard].rec;
+  if (a.shard === b.shard)
+    out.push({ by: -0.35, because: `both would have {shard/${a.shard}} for their own` });
+  const against = OPPOSED.find(
+    ([x, y]) => [x, y].includes(sa.aspect) && [x, y].includes(sb.aspect),
+  );
+  if (against && a.shard !== b.shard) {
+    const [first, second] = against[0] === sa.aspect ? [sa, sb] : [sb, sa];
+    out.push({
+      by: -0.3,
+      because: `they look to {shard/${first.id}} and {shard/${second.id}}, and ${against[2]}`,
     });
-    if (shard < 0) shard = top(b.pull);
-    taken.add(shard);
-    const regions = b.units.flatMap((u) => u.regions).sort((x, y) => x - y);
-    const by = (of: (i: number) => number): number => {
-      const sum = new Map<number, number>();
-      for (const i of regions) sum.set(of(i), (sum.get(of(i)) ?? 0) + sim.people[i]);
-      return [...sum].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0];
+  }
+
+  const fa = a.faith >= 0 ? sim.faiths[a.faith].rec : null;
+  const fb = b.faith >= 0 ? sim.faiths[b.faith].rec : null;
+  if (fa && fa === fb)
+    out.push({ by: 0.25, event: fa.bornEvent, because: `both hold to the {faith/${fa.id}}` });
+  else if (fa && fb && fa.shard === fb.shard && fa.shard >= 0)
+    out.push({
+      by: -0.35,
+      event: Math.max(fa.bornEvent, fb.bornEvent),
+      because: `one holds to the {faith/${fa.id}} and the other to the {faith/${fb.id}}, and the two teach opposite things about {shard/${fa.shard}}`,
+    });
+  return out;
+}
+
+/** Why two realms like each other or do not. */
+function told(sim: Sim, x: number, y: number, well: boolean): Omit<Ground, 'by'> {
+  const rel = sim.known(x, y)!;
+  const both = `{realm/${x}} and {realm/${y}}`;
+  if (well) {
+    if (inForce(sim, rel.alliance))
+      return {
+        event: sim.treaties[rel.alliance].startEvent,
+        because: `${both} are sworn to each other`,
+      };
+    const trade = inForce(sim, rel.trade) ? sim.treaties[rel.trade] : null;
+    if (trade)
+      return {
+        event: trade.startEvent,
+        because: `${both} have traded since ${trade.start}`,
+      };
+    return { because: `${both} have long been on good terms` };
+  }
+  const claim = rel.claims.filter((c) => c.kind === 'land').pop();
+  if (claim)
+    return { event: claim.event, because: `${claim.how}, and it is remembered at both courts` };
+  const [fx, fy] = [sim.realms[x].rec.faith, sim.realms[y].rec.faith];
+  if (fx >= 0 && fy >= 0 && fx !== fy)
+    return {
+      because: `{realm/${x}} holds to the {faith/${fx}} and {realm/${y}} to the {faith/${fy}}, and neither trusts the other`,
     };
+  return { because: `${both} are ill neighbors` };
+}
+
+/** The reason that weighs most on the side the sum came down on. */
+function chiefGround(list: readonly Ground[], score: number): Ground {
+  const sign = score < 0 ? -1 : 1;
+  const best = list.reduce<Ground | null>(
+    (x, y) => (!x || y.by * sign > x.by * sign ? y : x),
+    null,
+  );
+  return best ?? { by: 0, because: 'they know little of each other' };
+}
+
+function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
+  const given = patrons(sim, blocs);
+  const factions = blocs.map((b, id): Faction => {
+    const shard = given[id];
+    const regions = b.units.flatMap((u) => u.regions).sort((x, y) => x - y);
     const culture = Math.max(
       0,
-      by((i) => sim.culture[i]),
+      chief(sim, regions, (i) => sim.culture[i]),
     );
-    const faith = by((i) => sim.faith[i]);
+    const faith = chief(sim, regions, (i) => sim.faith[i]);
     let capital = -1;
+    let greatest = -1;
     const holy = faith >= 0 ? sim.faiths[faith].rec.holySite : -1;
     for (const i of regions) {
       const s = sim.seatOf(i);
       if (s < 0) continue;
       const v = sim.settlements[s].people * (i === holy ? 3 : 1);
-      if (capital < 0 || v > sim.settlements[capital].people) capital = s;
+      if (v > greatest) [capital, greatest] = [s, v];
     }
     const realms = [...new Set(b.units.map((u) => u.realm))].sort((x, y) => x - y);
-    const schools = new Float64Array(sim.shards.length);
-    for (const i of regions)
-      sim.shards.forEach((_, k) => (schools[k] += sim.people[i] * field(sim, k, i)));
+    const mine = new Set(regions);
+    // A school is learned where its shard is near, more by a people that has made it its own, and
+    // most by whoever holds the shard (D-204).
+    const schools = sim.shards.map((s, k) => {
+      let sum = 0;
+      for (const i of regions) sum += sim.people[i] * exp(-s.far[i] / FACTION_TUNING.school);
+      const own = share(
+        sim,
+        regions,
+        (i) => sim.culture[i] >= 0 && sim.cultures[sim.culture[i]].rec.school?.shard === k,
+      );
+      return sum * (mine.has(s.rec.region) ? 2 : 1) * (1 + own);
+    });
     let sum = 0;
     for (const x of schools) sum += x;
-    const mine = new Set(regions);
+    // Out of every shard's reach, a side has what little it knows from its patron.
+    if (sum <= 0) schools[shard] = sum = 1;
     const shards = sim.shards.filter((s) => mine.has(s.rec.region)).map((s) => s.rec.id);
     return {
       id,
@@ -275,10 +556,8 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
       faith,
       people: Math.round(b.people),
       share: b.people / total,
-      schools: Array.from(schools, (x, k) => ({
-        shard: k,
-        weight: Math.round((x / sum) * 1000) / 1000,
-      }))
+      schools: schools
+        .map((x, k) => ({ shard: k, weight: Math.round((x / sum) * 1000) / 1000 }))
         .filter((x) => x.weight >= 0.02)
         .sort((x, y) => y.weight - x.weight),
       attitudes: [],
@@ -286,99 +565,71 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
     };
   });
 
-  // Attitudes: what their realms think of each other, what they fought, and how they pray.
-  const pairs: { a: Faction; b: Faction; score: number; because: string }[] = [];
+  // Attitudes: what their realms think of each other, what they fought, what their shards do to
+  // each other, and how they pray.
+  const pairs: { a: Faction; b: Faction; score: number; list: Ground[] }[] = [];
   for (const a of factions)
     for (const b of factions) {
       if (a.id >= b.id) continue;
-      let opinion = 0;
-      let weight = 0;
-      for (const x of a.realms)
-        for (const y of b.realms) {
-          const rel = x === y ? undefined : sim.known(x, y);
-          if (!rel) continue;
-          const w = Math.min(sim.realms[x].people, sim.realms[y].people);
-          opinion += rel.opinion * w;
-          weight += w;
-        }
-      const war = [...sim.wars]
-        .reverse()
-        .find(
-          (w) =>
-            (w.attackers.some((x) => a.realms.includes(x)) &&
-              w.defenders.some((x) => b.realms.includes(x))) ||
-            (w.attackers.some((x) => b.realms.includes(x)) &&
-              w.defenders.some((x) => a.realms.includes(x))),
-        );
-      const fa = a.faith >= 0 ? sim.faiths[a.faith].rec : null;
-      const fb = b.faith >= 0 ? sim.faiths[b.faith].rec : null;
-      const clash =
-        fa !== null && fb !== null && fa.id !== fb.id && fa.shard === fb.shard && fa.shard >= 0;
-      const score =
-        (weight > 0 ? opinion / weight : 0) -
-        (war ? 0.35 : 0) -
-        (clash ? 0.35 : 0) +
-        (fa !== null && fa === fb ? 0.25 : 0);
-      const because = war
-        ? `{war/${war.id}} is ${sim.year - (war.end < 0 ? sim.year : war.end)} years past and not forgotten`
-        : clash
-          ? `one holds to the {faith/${fa.id}} and the other to the {faith/${fb.id}}`
-          : fa !== null && fa === fb
-            ? `both hold to the {faith/${fa.id}}`
-            : 'they know little of each other';
-      pairs.push({ a, b, score, because });
+      const list = grounds(sim, a, b);
+      let score = 0;
+      for (const g of list) score += g.by;
+      pairs.push({ a, b, score: clamp(score, -1, 1), list });
     }
   pairs.sort((x, y) => x.score - y.score || x.a.id - y.a.id || x.b.id - y.b.id);
   pairs.forEach((p, k) => {
     // At least one pair must be enemies (P-031 needs a borderland): the two least fond.
     const stance = p.score < -0.35 || k === 0 ? 'hostile' : p.score < 0.12 ? 'wary' : 'friendly';
     const score = Math.round(p.score * 100) / 100;
-    p.a.attitudes.push({ faction: p.b.id, score, stance, because: p.because });
-    p.b.attitudes.push({ faction: p.a.id, score, stance, because: p.because });
+    let why = chiefGround(p.list, stance === 'hostile' ? -1 : p.score);
+    // Enemies for want of worse ones: each would gather the shards, and only one side can.
+    if (stance === 'hostile' && why.by >= 0)
+      why = {
+        by: 0,
+        because: `each wants both {shard/${p.a.shard}} and {shard/${p.b.shard}} in its own keeping`,
+      };
+    const { because, event } = why;
+    const told = { score, stance, because, ...(event === undefined ? {} : { event }) } as const;
+    p.a.attitudes.push({ faction: p.b.id, ...told });
+    p.b.attitudes.push({ faction: p.a.id, ...told });
   });
 
   for (const f of factions) {
     f.attitudes.sort((x, y) => x.faction - y.faction);
     const aspect = sim.shards[f.shard].rec.aspect;
-    f.text = `The realms that look to {shard/${f.shard}}: ${Math.round(f.share * 100)}% of the people, in ${f.realms.length} ${f.realms.length === 1 ? 'realm' : 'realms'}`;
+    const { because, stance, learned } = reasons(sim, f);
+    const says = STANDS[stance];
+    f.text = `The realms that ${says.look} {shard/${f.shard}}: ${Math.round(f.share * 100)}% of the people, in ${counted(f.realms.length, 'realm')}`;
     const lead = f.realms.reduce((x, y) => (sim.realms[y].people > sim.realms[x].people ? y : x));
-    const learned = sim.cultures[f.culture].schooled;
     const e = sim.emit(
       'faction-formed',
-      sim.settlements[f.capital].rec.region,
+      f.capital >= 0
+        ? sim.settlements[f.capital].rec.region
+        : f.regions.reduce((x, y) => (sim.people[y] > sim.people[x] ? y : x)),
       f.realms.length === 1
-        ? `{realm/${lead}} stands for {shard/${f.shard}}, as {faction/${f.id}}`
-        : `{realm/${lead}} and ${f.realms.length - 1} more stand together for {shard/${f.shard}}, as {faction/${f.id}}`,
+        ? `{realm/${lead}} ${says.it} {shard/${f.shard}}, as {faction/${f.id}}`
+        : `{realm/${lead}} and ${counted(f.realms.length - 1, 'other realm')} ${says.they} {shard/${f.shard}}, as {faction/${f.id}}`,
       {
         who: [
           ['faction', `faction/${f.id}`],
           ...f.realms.map((x) => ['member', `realm/${x}`] as const),
         ],
-        because: [
-          { event: sim.shards[f.shard].fall, how: `they live by {shard/${f.shard}}` },
-          ...(f.faith >= 0
-            ? [
-                {
-                  event: sim.faiths[f.faith].rec.bornEvent,
-                  how: `most of them hold to the {faith/${f.faith}}`,
-                },
-              ]
-            : []),
-          ...(learned >= 0 ? [{ event: learned, how: 'they share a school' }] : []),
-        ],
+        because,
         effects: [{ what: 'founded', ref: `faction/${f.id}` }],
         weight: 0.8,
-        settlement: f.capital,
+        ...(f.capital >= 0 ? { settlement: f.capital } : {}),
       },
     );
-    const words = ASPECT_WORDS[aspect].concepts.map((c, k): [ConceptId, number] => [c, 6 - k]);
+    const words = ASPECT_WORDS[aspect].concepts
+      .slice(0, 3)
+      .map((c, k): [ConceptId, number] => [c, 6 - k]);
     f.name = sim.names.coin({
       entity: `faction/${f.id}`,
       type: 'faction',
       language: sim.tongue(f.culture),
       year: sim.year,
       reason: { event: e.id },
-      licensed: [...words, ...FACTION_WORDS],
+      licensed: [...words, ...nameWords(sim, f, stance, learned)],
       show: 'english',
     }).id;
   }
