@@ -10,6 +10,7 @@ import { nearestOn, onLine, resample, sq } from './lines';
 import { mergeLots } from './lots';
 import { leastWay, worn } from './paths';
 import { apart, layWay, pathRule } from './streets';
+import { PORCH_ROOM } from './stylePack';
 import type { StylePack } from './stylePack';
 import { beyondWall } from './town';
 import type { Lot, Town } from './town';
@@ -22,7 +23,7 @@ function needs(pack: StylePack, type: HouseType): { front: number; depth: number
   const gable = rule.ridge === 'across';
   const u = gable ? rule.width[0] : rule.length[0];
   const v = gable ? rule.length[0] : rule.width[0];
-  return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : 3) };
+  return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : 3) + PORCH_ROOM[rule.porch] };
 }
 
 /** How well a lot suits a building; below 0 never. */

@@ -14,6 +14,8 @@ import type { Beds } from './beds';
 import { layDefenses } from './defenses';
 import { erasOf } from './eras';
 import type { Era } from './eras';
+import { gameData } from './gameData';
+import { kitId } from './grammarParts';
 import { housed, housesFor, settle } from './growth';
 import { buildHouses, buildYards } from './houses';
 import { composeHouse } from './compose';
@@ -296,15 +298,26 @@ export function growSettlement(
   const ground = finishedGround(plan, patch);
   const own = rng(seed, 'settlements/grown/life').fork(input.key);
   const works = layDefenses(plan, kit, ground, own.fork('defenses'));
+  const builds = houses.map((h) => composeHouse(h, pack, kit, past.stone));
   const life = bringLife({
     plan,
-    builds: houses.map((h) => composeHouse(h, pack, kit, past.stone)),
+    builds,
     pack,
     kit,
     ground,
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
   });
+  const game = gameData({
+    plan,
+    builds,
+    ground,
+    room: life.room,
+    props: life.props,
+    gates: kitId(kit, 'garden-gate') !== null,
+    rng: own.fork('places'),
+  });
+  Object.assign(plan.grown, game);
   plan.grown.props = [...works.props, ...life.props];
   plan.grown.lanterns = [...works.lanterns, ...life.lanterns];
   plan.grown.hearths = life.hearths;

@@ -18,13 +18,19 @@ export const Taken = {
   Wall: 16,
   Fence: 32,
   Prop: 64,
-  /** The clear middle of a square. */
-  Open: 128,
-  All: 255,
+  /** Things a body walks through or over: flowers, a garden's beds. */
+  Soft: 128,
+  /** A house's steps and porches: nothing stands there, and one walks on them. */
+  Step: 256,
+  /** A garden gate: a way leads through its middle. */
+  Gate: 512,
+  All: 1023,
 } as const;
 
-interface Claim extends Footprint {
+export interface Claim extends Footprint {
   what: number;
+  /** The prop it is, an index into the plan's, or −1. */
+  prop: number;
 }
 
 export class Room {
@@ -32,13 +38,14 @@ export class Room {
 
   constructor(private readonly wet: (x: number, y: number) => boolean) {}
 
-  take(what: number, f: Footprint): void {
+  take(what: number, f: Footprint, prop = -1): void {
     const c = footprintCorners(f);
     const xs = [c[0]!, c[2]!, c[4]!, c[6]!];
     const ys = [c[1]!, c[3]!, c[5]!, c[7]!];
     this.hash.addBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), {
       ...f,
       what,
+      prop,
     });
   }
 
@@ -70,6 +77,13 @@ export class Room {
       if (c.what & mask & ~hit && footprintsMeet(f, c, gap)) hit |= c.what;
     });
     return hit;
+  }
+
+  /** Calls `f` for each claim of `mask` a rectangle meets with `gap` m to spare. */
+  each(f: Footprint, gap: number, mask: number, call: (c: Claim) => void): void {
+    this.hash.near(f.x, f.y, hypot(f.hu, f.hv) + Math.max(0, gap), (c) => {
+      if (c.what & mask && footprintsMeet(f, c, gap)) call(c);
+    });
   }
 
   /** Whether a rectangle lies on dry, free ground. */

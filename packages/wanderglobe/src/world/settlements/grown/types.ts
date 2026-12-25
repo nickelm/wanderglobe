@@ -201,6 +201,8 @@ export interface House {
   gableFront?: boolean;
   /** The ground floor's level (m). */
   floorZ: number;
+  /** Room before the front wall, to the street's edge (m); absent, as much as a porch needs. */
+  forecourt?: number;
   /** The lowest finished ground against its walls (m): the exposed lower story is floorZ − lowZ. */
   lowZ: number;
   /** Finished ground before the main door (m), set by the layout; absent, the pack's plinth height under the floor. */

@@ -10,6 +10,7 @@ import { NEAR, SKIRT, type DoorAnchor, type SignAnchor, type V3 } from './compos
 import { baysOf, facing, onRun, OUT, runOf, UP, type Draft, type Run } from './composeDraft';
 import { onSlope, spansOf, type Roofs } from './composeRoof';
 import { free, porchId, standing, type MainDoor, type Walls } from './composeWalls';
+import { PORCH_ROOM } from './stylePack';
 import { SIDES } from './grammarMasses';
 import { cross, quatMul, quatOfAxes, rotate, turn, type Quat } from './warp';
 
@@ -104,10 +105,11 @@ function porch(d: Draft, door: MainDoor, f: Features): void {
   const ground = door.anchor.ground;
   const kind = d.rule.porch;
   const clear = Math.max(door.width + 0.5, 1.4);
-  // A house of small means has a stoop and no porch.
+  // A house of small means, or hard by the street, has a stoop and no porch.
+  const room = d.house.forecourt === undefined || d.house.forecourt > PORCH_ROOM[kind] - 0.3;
   const wants =
-    kind === 'wide' ||
-    (kind === 'small' && d.rng.fork('porch').nextFloat() < 0.2 + 0.8 * d.house.wealth);
+    (kind === 'wide' && room) ||
+    (kind === 'small' && room && d.rng.fork('porch').nextFloat() < 0.2 + 0.8 * d.house.wealth);
   if (kind === 'none' || !wants || !standing(d)) {
     steps(d, run, door.s, clear, 0, ground);
     return;

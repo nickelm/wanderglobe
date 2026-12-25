@@ -25,6 +25,9 @@ export type Slot =
   | 'leaf'
   | 'earth';
 
+/** The room (m) a porch of each kind takes before the front wall, its steps not counted. */
+export const PORCH_ROOM = { none: 0, small: 1.45, wide: 2.3 } as const;
+
 export interface StreetRule {
   halfWidth: number;
   /** Steepest grade (rise over run); steeper stretches become steps. */

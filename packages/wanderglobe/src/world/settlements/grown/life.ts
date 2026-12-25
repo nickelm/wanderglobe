@@ -38,6 +38,9 @@ const facing = (nx: number, ny: number): number => exact.atan2(nx, -ny);
 
 type Kind = 'fence-board' | 'fence-rail' | 'fence-wattle' | 'yard-wall' | 'hedge-bay';
 
+/** How much wider than its part a garden gate stands, for a body to pass with ease. */
+const GATE = 1.3;
+
 export interface LifeInput {
   plan: GrownPlan;
   builds: readonly HouseBuild[];
@@ -110,7 +113,7 @@ class Life {
         });
       }
       for (const q of b.outside)
-        room.take(Taken.House, {
+        room.take(q.cls === 'block' ? Taken.House : Taken.Step, {
           x: h.x + c * q.x + s * q.z,
           y: h.y + s * q.x - c * q.z,
           ux: c,
@@ -228,7 +231,8 @@ class Life {
       solid,
     };
     this.props.push(p);
-    this.room.take(Taken.Prop, f);
+    if (solid) this.room.take(Taken.Prop, f, this.props.length - 1);
+    else this.room.take(Taken.Soft, f);
     const lamp = partOf(this.o.kit, part).info.anchors?.lamp;
     if (lamp && !part.includes(':')) {
       const c = exact.cos(angle);
@@ -279,18 +283,21 @@ class Life {
         if (at === null) continue;
         const gx = x + ux * at;
         const gy = y + uy * at;
-        const g = footprint(gx, gy, exact.atan2(uy, ux), 0.66, 0.2);
+        const g = footprint(gx, gy, exact.atan2(uy, ux), 0.66 * GATE, 0.2);
         if (this.room.meets(g, 0, Taken.All & ~(Taken.Fence | Taken.Path))) continue;
-        this.lay(
-          'garden-gate',
-          { ...g, hu: 0.05, hv: 0.05 },
-          gx,
-          gy,
-          this.o.ground(gx, gy),
-          exact.atan2(uy, ux),
-          r,
-          1,
-        );
+        this.props.push({
+          part: 'garden-gate',
+          x: gx,
+          y: gy,
+          z: this.o.ground(gx, gy),
+          angle: exact.atan2(uy, ux),
+          stretch: GATE,
+          scale: 1,
+          grade: 0,
+          seed: r.int(4294967296),
+          solid: true,
+        });
+        this.room.take(Taken.Gate, g, this.props.length - 1);
         gated = true;
         continue;
       }
@@ -312,7 +319,9 @@ class Life {
         seed: r.int(4294967296),
         solid: true,
       });
-      this.room.take(Taken.Fence, f);
+      // A hedge is as broad as a bench, a fence a hand.
+      const hv = kind === 'hedge-bay' ? 0.34 : f.hv;
+      this.room.take(Taken.Fence, { ...f, hv }, this.props.length - 1);
       laid++;
     }
     return laid;
@@ -913,6 +922,8 @@ export interface LifeOutput {
   props: Prop[];
   lanterns: number[];
   hearths: number[];
+  /** What stands where, for the ways on foot. */
+  room: Room;
 }
 
 /** Fills a finished plan with what its people keep. */
@@ -951,5 +962,5 @@ export function bringLife(o: LifeInput): LifeOutput {
       for (const q of b.lamps) l.lanterns.push(...at(q));
     }
   });
-  return { props: l.props, lanterns: l.lanterns, hearths };
+  return { props: l.props, lanterns: l.lanterns, hearths, room: l.room };
 }

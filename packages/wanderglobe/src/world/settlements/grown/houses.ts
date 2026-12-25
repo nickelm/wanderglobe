@@ -9,12 +9,17 @@ import { pointInPoly, SpatialHash } from '../geom';
 import { footprint, footprintCorners, footprintsMeet } from './lines';
 import type { Footprint } from './lines';
 import { Land } from './net';
+import { PORCH_ROOM } from './stylePack';
 import type { HouseRule, StylePack } from './stylePack';
 import type { Lot, Town } from './town';
 import type { House, HouseType, RetainingRun, SettlementPast } from './types';
 
 /** Sizes for a building type a pack leaves out. */
-const PLAIN: Pick<HouseRule, 'length' | 'width' | 'stories' | 'ridge' | 'wing' | 'plinth'> = {
+const PLAIN: Pick<
+  HouseRule,
+  'length' | 'width' | 'stories' | 'ridge' | 'wing' | 'plinth' | 'porch'
+> = {
+  porch: 'none',
   length: [7.2, 9.6],
   width: [5, 6],
   stories: [1, 1],
@@ -220,6 +225,10 @@ function buildOn(
   let setback = pick(plot.setback, 0.4);
   if (lot.claim?.type === 'shrine') setback = Math.max(setback, 2.2);
   if (lot.claim?.type === 'mill') setback = 3;
+  // A porch stands on the plot, never in the street: a small one where there is nearly room for it.
+  const porch = PORCH_ROOM[rule.porch];
+  if (rule.porch === 'wide' || setback > 0.45 * porch)
+    setback = Math.max(setback, Math.min(porch, lot.depth - deep));
   const jitter = regular ? 0 : row ? r.range(-0.012, 0.012) : r.range(-0.055, 0.055);
   const angle = exact.atan2(uy, ux) + jitter;
   const wingWanted = r.chance(rule.wing);
@@ -243,6 +252,7 @@ function buildOn(
       const wing = wingWanted ? wingOf(b, lot, f, gable, party, r) : null;
       const house = record(t, lot, type, f, angle, gable, seed, past, r);
       house.wing = wing?.wing ?? null;
+      house.forecourt = setback;
       touch(b, house, f, party);
       return { house, lot, feet: wing ? [f, wing.foot] : [f], yard: false };
     }
