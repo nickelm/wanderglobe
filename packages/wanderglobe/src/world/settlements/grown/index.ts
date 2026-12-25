@@ -198,8 +198,9 @@ export function growSettlement(
   const built = buildHouses(t, past);
   const levels = cutTerraces(t, beds, built.drafts);
   buildYards(t, built, levels.walls, past);
-  const { drafts } = built;
-  setFloors(t, levels, drafts);
+  setFloors(t, levels, built.drafts);
+  // A shed the slope would bury was never built.
+  const drafts = built.drafts.filter((d) => !d.yard || !d.buried);
   drafts.sort(
     (a, b) =>
       a.house.era - b.house.era || Number(a.yard) - Number(b.yard) || a.lot.index - b.lot.index,

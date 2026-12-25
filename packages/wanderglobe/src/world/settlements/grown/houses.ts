@@ -34,6 +34,8 @@ export interface Draft {
   feet: Footprint[];
   /** Whether it is a barn or shed behind another house. */
   yard: boolean;
+  /** The slope stands well over its floor (levels.ts). */
+  buried?: boolean;
 }
 
 /** A uint32 drawn from a stream. */

@@ -286,7 +286,7 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
     scene.terrainReady = true;
     const { terrain } = scene;
     // A small frame sees fine tiles only at a small error.
-    terrain.lod = { ...terrain.lod, sseThreshold: terrain.lod.sseThreshold / 8 };
+    terrain.lod = { ...terrain.lod, sseThreshold: terrain.lod.sseThreshold / 24 };
     const frame = async () => {
       scene.render(0);
       await gpu!.finish();

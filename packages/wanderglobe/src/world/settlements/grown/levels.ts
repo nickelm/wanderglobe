@@ -20,6 +20,8 @@ const LEVEL = {
   /** A bench's and a street's edge meets the ground beside it over this run (m), as the edits do. */
   ramp: 3,
   verge: 1,
+  /** Slope over a doorstep that is dug away under a house (m). */
+  dig: 0.6,
   /** Yard kept level behind a house (m). */
   yard: 2.2,
   /** Neighbors whose levels differ by less share one bench (m). */
@@ -227,10 +229,25 @@ export function setFloors(t: Town, l: Levels, drafts: readonly Draft[]): void {
   yards(drafts, shaped(l.base, l.benches, l.strips), t.pack.levels.from, l.benches);
   // Where the ground falls off by more than one lower story hides, it is raised.
   const cutGround = shaped(l.base, l.benches, l.strips);
-  for (const d of drafts) if (!d.yard) l.benches.push(...madeGround(d, cutGround));
+  for (const d of drafts)
+    if (!d.yard) l.benches.push(...dugGround(d, cutGround), ...madeGround(d, cutGround));
   const ground = shaped(l.base, l.benches, l.strips);
   floors(t, drafts, ground);
   l.walls = l.walls.map((w) => measured(w, ground));
+}
+
+/** Ground cut away under each part of a house where the slope stands over its doorstep. */
+function dugGround(d: Draft, ground: HeightAt): Bench[] {
+  const main = d.feet[0]!;
+  const door = ground(main.x + (main.hv + 0.6) * main.uy, main.y - (main.hv + 0.6) * main.ux);
+  const out: Bench[] = [];
+  for (const f of d.feet) {
+    const c = footprintCorners(f, 0.25);
+    const over = Math.max(...[0, 1, 2, 3].map((k) => ground(c[k * 2]!, c[k * 2 + 1]!))) - door;
+    if (over < LEVEL.dig) continue;
+    out.push({ ring: footprintCorners(f, 0.6), z: door + 0.1, tilt: [0, 0] });
+  }
+  return out;
 }
 
 /** Ground raised under the low half of each part of a house, so that one lower story will do. */
@@ -435,7 +452,8 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
         }
       }
     }
-    const floor = Math.max(door + plinth, Math.min(hi + 0.12, door + plinth + 0.75));
+    const floor = Math.max(door + plinth, Math.min(hi + 0.12, door + plinth + 1.1));
+    d.buried = hi - floor > 0.3;
     h.floorZ = floor;
     h.lowZ = Math.min(lo, floor);
     h.frontZ = door;
