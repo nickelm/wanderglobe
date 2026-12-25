@@ -7427,3 +7427,11 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 ### D-1157 · 2026-12-25 · open · The rock function in the contract
 
 **Question.** The historian copies the engine's rock function, because the contract does not offer it. Today the copy agrees with the engine in every sample; it will drift when the geology changes. **Recommendation.** Add the function to `@nickelm/wanderglobe/contract` with the package that builds underground sites (D-1145), which needs it too. The contract changes only with Niklas's approval (D-680).
+
+### D-1158 · 2026-12-25 · holds · Factions form round the shards, never by people
+
+**Decision** (Niklas, 2026-12-25: "Makes sense to not split by race"). The people a realm belongs to is no criterion when factions form. **Rationale.** D-205 forms them round the shards, and D-1015 makes nobody an enemy by birth. In ten histories of seed 1983 the largest people of a faction made up 56% of it at the median, and människor were the largest people in 30 of 36 factions. **Open point.** Dvärgar led none of the 36; the gap check looks into why.
+
+### D-1159 · 2026-12-25 · holds · The historian goes on in numbered packages
+
+**Decision** (Niklas, 2026-12-25: "I agree with your plan"). The step on rule below the ground and fallen halls is the last one without a package number, and no feature joins it. A gap check then compares the historian with the design's phase 3; what remains is split into packages, each with a _done when_, and nothing new starts until Niklas has approved their order. New ideas become proposals and wait their turn. **Rationale.** The branch grew with each exchange and without a place in the build order.
