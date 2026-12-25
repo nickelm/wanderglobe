@@ -51,9 +51,9 @@ export function befall(sim: Sim): void {
   const r = sim.rng('crises');
   if (sim.year > 60) {
     if (r.chance(CRISIS_TUNING.eruption)) erupt(sim);
-    if (r.chance(CRISIS_TUNING.cold)) coldYears(sim, -1);
-    if (r.chance(CRISIS_TUNING.drought)) drought(sim);
-    if (r.chance(CRISIS_TUNING.plague)) breakOut(sim);
+    if (r.chance(CRISIS_TUNING.cold * sim.temper.weather)) coldYears(sim, -1);
+    if (r.chance(CRISIS_TUNING.drought * sim.temper.weather)) drought(sim);
+    if (r.chance(CRISIS_TUNING.plague * sim.temper.sickness)) breakOut(sim);
   }
   const s = state(sim);
   for (const p of s.plagues) visit(sim, p);

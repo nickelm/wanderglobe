@@ -12,7 +12,6 @@ import type { LiveFaith, Sim } from './state';
 import { draw } from './state';
 
 export const FAITH_TUNING = {
-  most: 11,
   /** Chance a quarter century that a district turns to a neighbor's faith, before its reasons. */
   spread: 0.2,
   schism: 0.09,
@@ -72,7 +71,7 @@ function foundFaiths(sim: Sim): void {
   let living = sim.faiths.filter((f) => f.rec.died < 0).length;
   if (sim.year < 75) return;
   for (const shard of sim.shards) {
-    if (living >= FAITH_TUNING.most) return;
+    if (living >= sim.temper.faiths) return;
     const about = sim.faiths.filter((f) => f.rec.died < 0 && f.rec.shard === shard.rec.id).length;
     if (!r.chance(about === 0 ? 0.16 : 0.012 / about)) continue;
     // Where many live within sight of what the shard does.
@@ -103,7 +102,7 @@ function foundFaiths(sim: Sim): void {
     living++;
   }
   for (const c of sim.cultures) {
-    if (living >= FAITH_TUNING.most) return;
+    if (living >= sim.temper.faiths) return;
     if (c.rec.died >= 0 || c.rec.traits.piety < 0.1 || c.regions < 12) continue;
     const at = c.rec.homeland;
     if (sim.culture[at] !== c.rec.id || sim.faith[at] >= 0 || sim.people[at] < 200) continue;
@@ -267,7 +266,8 @@ function spreadFaiths(sim: Sim): void {
     // Those who hold a faith already let go of it slowly, and more slowly if their realm holds it too.
     const firm = own < 0 ? 1 : 0.25 + 0.75 * ramp(sim.year - sim.faiths[own].rec.born, 25, 200);
     const holds = own < 0 ? 1 : firm * (own === state ? 0.04 : best === state ? 0.35 : 0.12);
-    const p = FAITH_TUNING.spread * Math.min(3, score) * holds * (1 + 0.4 * t.openness);
+    const p =
+      FAITH_TUNING.spread * sim.temper.zeal * Math.min(3, score) * holds * (1 + 0.4 * t.openness);
     if (!r.chance(clamp01(p))) continue;
     const list = turned.get(best);
     if (list) list.push(i);
@@ -342,12 +342,16 @@ function partFaiths(sim: Sim): void {
   const r = sim.rng('schisms');
   let living = sim.faiths.filter((f) => f.rec.died < 0).length;
   for (const f of [...sim.faiths]) {
-    if (f.rec.died >= 0 || living >= FAITH_TUNING.most) continue;
+    if (f.rec.died >= 0 || living >= sim.temper.faiths) continue;
     const since = sim.year - f.lastSchism;
     if (f.regions < 60 || since < 225) continue;
     if (
       !r.chance(
-        FAITH_TUNING.schism * ramp(f.regions, 50, 300) * (1 - living / (FAITH_TUNING.most + 1)) * 2,
+        FAITH_TUNING.schism *
+          sim.temper.zeal *
+          ramp(f.regions, 50, 300) *
+          (1 - living / (sim.temper.faiths + 1)) *
+          2,
       )
     )
       continue;

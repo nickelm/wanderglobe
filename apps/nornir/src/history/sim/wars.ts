@@ -8,7 +8,15 @@ import { clamp01, exp, log, ramp } from '../maths';
 import type { Cause, HistoryEvent, War, WarKind } from '../record/types';
 import { ruin } from './peoples';
 import { die, earn, lives, makePerson } from './persons';
-import { endRealm, endTreaty, inForce, setOverlord, succeed, surveyRealm } from './realms';
+import {
+  conquering,
+  endRealm,
+  endTreaty,
+  inForce,
+  setOverlord,
+  succeed,
+  surveyRealm,
+} from './realms';
 import { lostWords } from './shards';
 import type { LiveRealm, Relation, Sim } from './state';
 import { TICK } from './state';
@@ -59,6 +67,7 @@ export function strength(sim: Sim, live: LiveRealm): number {
     WAR_TUNING.levy *
     (0.8 + 0.35 * t.martial) *
     (0.45 + 0.65 * live.cohesion) *
+    (conquering(sim, live) ? 2.2 : 1) *
     (live.rec.government === 'empire' ? 0.8 : live.rec.government === 'chiefdom' ? 1.1 : 1)
   );
 }
@@ -226,11 +235,19 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
   if (border >= 0)
     wishes.push({
       kind: 'conquest',
-      want: 0.12 + 0.3 * Math.max(0, t.martial) + 0.3 * Math.max(0, bold - 0.45),
-      goal: b.regions.length < 12 ? b.capitalRegion : border,
+      want:
+        0.12 +
+        0.3 * Math.max(0, t.martial) +
+        0.3 * Math.max(0, bold - 0.45) +
+        (conquering(sim, a) ? 0.8 : 0),
+      goal: b.regions.length < 12 || conquering(sim, a) ? b.capitalRegion : border,
       because: [
         ...sim.causesOf(b.blows, 1, 0.25),
-        { fact: `{person/${a.ruler}} of ${A} was bold, and ${B} looked weak` },
+        {
+          fact: conquering(sim, a)
+            ? `no captain of that age was the equal of {person/${a.ruler}} of ${A}`
+            : `{person/${a.ruler}} of ${A} was bold, and ${B} looked weak`,
+        },
       ],
       text: `{person/${a.ruler}} led ${A} into the lands of ${B}`,
     });
@@ -244,7 +261,7 @@ export function beginWars(sim: Sim): void {
   for (const a of [...sim.living]) {
     if (a.rec.died >= 0 || a.wars.size > 0 || a.regions.length < 3) continue;
     if (!lives(sim, a.ruler) || a.cohesion < 0.4 || sim.age(a.ruler) < 16) continue;
-    if (sim.year - a.lastWar < 6) continue;
+    if (sim.year - a.lastWar < (conquering(sim, a) ? 1 : 6)) continue;
     if (a.overlord >= 0) {
       rebel(sim, a);
       continue;
@@ -264,9 +281,9 @@ export function beginWars(sim: Sim): void {
       const score = w.want * ramp(odds, 0.3, 0.62) * (0.65 - 0.75 * rel.opinion);
       if (!best || score > best.score) best = { b, w, score };
     }
+    const chance = WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1);
     const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
-    if (best && r.chance(WAR_TUNING.chance * best.score * mood * TICK))
-      declare(sim, a, best.b, best.w);
+    if (best && r.chance(chance * best.score * mood * TICK)) declare(sim, a, best.b, best.w);
   }
 }
 
@@ -717,7 +734,8 @@ function take(
   e: HistoryEvent,
 ): void {
   const r = sim.rng('campaigns');
-  const more = 2 + r.int(4) + Math.floor(lead.regions.length / 15);
+  const more =
+    2 + r.int(4) + Math.floor(lead.regions.length / 15) + (conquering(sim, lead) ? 5 : 0);
   const taken = [at];
   for (const x of sim.land.ways[at])
     if (
@@ -739,6 +757,11 @@ function take(
     { what: 'lost', ref: `realm/${foe.id}`, amount: taken.length, text: 'districts' },
   );
   lead.conquered.set(foe.id, (lead.conquered.get(foe.id) ?? 0) + taken.length);
+  if (conquering(sim, lead)) {
+    let won = 0;
+    for (const x of lead.conquered.values()) won += x;
+    if (won >= 25) earn(sim, lead.ruler, 'the Conqueror', e.id);
+  }
   foe.lastLoss = e.id;
   sim.strikeRealm(foe, e.id, `it had lost land to {realm/${lead.id}}`, capital ? 0.9 : 0.35);
   if (capital) foe.cohesion -= 0.3;
@@ -778,18 +801,33 @@ function flee(sim: Sim, foe: LiveRealm, e: HistoryEvent): void {
 }
 
 /** A realm's last district is taken. */
-function fall(sim: Sim, w: LiveWar, foe: LiveRealm, by: LiveRealm, e: HistoryEvent): void {
+function fall(
+  sim: Sim,
+  w: LiveWar,
+  foe: LiveRealm,
+  by: LiveRealm,
+  e: HistoryEvent,
+  whole = false,
+): void {
+  const rest = foe.regions.length;
   const x = sim.emit(
     'realm-falls',
     foe.capitalRegion,
-    `{realm/${by.id}} took the last of {realm/${foe.id}}, which had stood ${sim.year - foe.rec.born} years`,
+    whole
+      ? `{realm/${foe.id}} opened its gates to {person/${by.ruler}}, and ${rest === 1 ? 'its last district' : `all ${rest} districts it had left`} passed to {realm/${by.id}}`
+      : `{realm/${by.id}} took the last of {realm/${foe.id}}, which had stood ${sim.year - foe.rec.born} years`,
     {
       who: [
         ['fallen', `realm/${foe.id}`],
         ['victor', `realm/${by.id}`],
       ],
       because: [
-        { event: e.id, how: 'its last district was taken' },
+        {
+          event: e.id,
+          how: whole
+            ? `{settlement/${sim.seatOf(by.id === sim.owner[w.rec.goal] ? w.rec.goal : foe.capitalRegion)}} was lost`
+            : 'its last district was taken',
+        },
         ...sim.causesOf(foe.blows, 2).filter((c) => 'event' in c && c.event !== e.id),
       ],
       effects: [{ what: 'ended', ref: `realm/${foe.id}` }],
@@ -798,6 +836,11 @@ function fall(sim: Sim, w: LiveWar, foe: LiveRealm, by: LiveRealm, e: HistoryEve
     },
   );
   w.rec.events.push(x.id);
+  if (whole) {
+    for (const i of [...foe.regions]) sim.setOwner(i, by.id, x.id);
+    x.effects.push({ what: 'gained', ref: `realm/${by.id}`, amount: rest, text: 'districts' });
+    by.conquered.set(foe.id, (by.conquered.get(foe.id) ?? 0) + rest);
+  }
   if (foe.ruler >= 0 && lives(sim, foe.ruler)) earn(sim, foe.ruler, 'the Last', x.id);
   endRealm(sim, foe, x.id);
 }
@@ -814,8 +857,25 @@ function judge(sim: Sim, w: LiveWar): void {
   const holder = sim.owner[w.rec.goal];
   const got = att.realms.includes(holder);
   if (got) w.held++;
+  // Before a conqueror, a realm whose seat has fallen gives up the rest.
+  const lead = sim.realms[w.rec.attackers[0]];
+  const foe = sim.realms[w.rec.defenders[0]];
+  if (
+    holder === lead.id &&
+    conquering(sim, lead) &&
+    foe.regions.length > 0 &&
+    foe.regions.length < lead.regions.length * 1.3
+  ) {
+    const last = sim.events[w.rec.events[w.rec.events.length - 1]];
+    fall(sim, w, foe, lead, last, true);
+    return finish(sim, w);
+  }
   const years = sim.year - w.rec.start;
-  const eager = w.rec.kind === 'conquest' || w.rec.kind === 'succession' ? 0.35 : 0.65;
+  const eager = conquering(sim, sim.realms[w.rec.attackers[0]])
+    ? 0.12
+    : w.rec.kind === 'conquest' || w.rec.kind === 'succession'
+      ? 0.35
+      : 0.65;
   if (
     att.spent > 1 ||
     def.spent > 1.25 ||

@@ -85,6 +85,8 @@ export interface LivePerson {
   rec: Person;
   /** Gifts, 0..1: for war, for rule, for the unseen. */
   martial: number;
+  /** A captain without an equal: they take more than anyone after them can hold. */
+  conqueror: boolean;
   craft: number;
   piety: number;
   children: number[];
@@ -181,8 +183,43 @@ export interface EventExtras {
   name?: NameId;
 }
 
+/**
+ * What kind of world a history plays in, drawn once from its seed. Every rule reads its own share,
+ * so one world has a few great realms and long peace, and another a hundred quarrels and a plague
+ * a century.
+ */
+export interface Temper {
+  /** How often wishes become wars, and how often a conqueror is born. */
+  strife: number;
+  /** What a realm holds together beyond its merits, in cohesion. */
+  grip: number;
+  sickness: number;
+  weather: number;
+  /** How restless the shards are. */
+  stir: number;
+  /** How fast faiths spread and split. */
+  zeal: number;
+  /** Most peoples and faiths alive at once. */
+  peoples: number;
+  faiths: number;
+}
+
+function drawTemper(r: Rng): Temper {
+  return {
+    strife: r.range(0.45, 1.7),
+    grip: r.range(-0.07, 0.09),
+    sickness: r.range(0.35, 1.8),
+    weather: r.range(0.5, 1.6),
+    stir: r.range(0.4, 1.7),
+    zeal: r.range(0.45, 1.6),
+    peoples: 10 + r.int(5),
+    faiths: 6 + r.int(8),
+  };
+}
+
 export class Sim {
   year = 0;
+  readonly temper: Temper;
 
   // The record.
   readonly events: HistoryEvent[] = [];
@@ -246,6 +283,7 @@ export class Sim {
     readonly end: number,
   ) {
     const n = land.count;
+    this.temper = drawTemper(this.rng('temper'));
     this.people = new Float64Array(n);
     this.owner = new Int16Array(n).fill(-1);
     this.lastOwnerEvent = new Int32Array(n).fill(-1);

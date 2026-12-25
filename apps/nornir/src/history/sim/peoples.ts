@@ -24,8 +24,6 @@ import type { LiveCulture, LiveSettlement, Sim } from './state';
 export const PEOPLE_TUNING = {
   cultures: [8, 12],
   families: [3, 5],
-  /** Living cultures beyond which none divides (D-990: 8 to 14 living languages). */
-  most: 14,
   /** Least travel cost between two homelands (km). */
   apart: 230,
   /** Growth a tick on empty land, and dying a tick where the land is overfull. */
@@ -824,11 +822,11 @@ export function divideCultures(sim: Sim, homes: Homes): void {
 
   let living = sim.cultures.filter((c) => c.rec.died < 0).length;
   for (const c of [...sim.cultures]) {
-    if (c.rec.died >= 0 || living >= PEOPLE_TUNING.most) continue;
+    if (c.rec.died >= 0 || living >= sim.temper.peoples) continue;
     const mine = regions[c.rec.id];
     const since = sim.year - c.lastSplit;
     // Rarer when there are many peoples already.
-    const room = 1 - living / (PEOPLE_TUNING.most + 1);
+    const room = 1 - living / (sim.temper.peoples + 1);
     if (mine.length < 45 || since < 350 || !r.chance(0.3 * room * Math.min(1, mine.length / 150)))
       continue;
     const inside = (i: number): boolean => sim.culture[i] === c.rec.id;

@@ -36,7 +36,13 @@ export const REALM_TUNING = {
 } as const;
 
 export const reachOf = (sim: Sim, r: LiveRealm): number =>
-  REALM_TUNING.reach[r.rec.government] * (1 + (0.25 * sim.year) / 3000);
+  REALM_TUNING.reach[r.rec.government] *
+  (1 + (0.25 * sim.year) / 3000) *
+  (conquering(sim, r) ? 1.9 : 1);
+
+/** Whether a conqueror rules it. */
+export const conquering = (sim: Sim, r: LiveRealm): boolean =>
+  r.ruler >= 0 && sim.persons[r.ruler].conqueror;
 
 // ---- Founding ----
 
@@ -298,9 +304,20 @@ export function succeed(sim: Sim, live: LiveRealm, slain: HistoryEvent | null): 
           how: `${gone} had ruled ${years === 1 ? 'one year' : `${years} years`}`,
         },
       ];
+  const won = was.conqueror ? sum(live.conquered.values()) : 0;
   leaveOffice(sim, live);
   // The death of age is told by the event that says who came next.
   const told = (e: HistoryEvent): void => {
+    if (won >= 12) {
+      live.stress = Math.min(1, live.stress + 0.32);
+      live.cohesion -= 0.22;
+      sim.strikeRealm(
+        live,
+        slain?.id ?? e.id,
+        `${gone} was dead, and nobody else could hold what ${was.rec.sex === 'f' ? 'she' : 'he'} had won`,
+        0.9,
+      );
+    }
     if (slain) return;
     die(sim, old, e.id, 'of age');
     e.effects.push({ what: 'died', ref: `person/${old}` });
@@ -427,6 +444,12 @@ export function succeed(sim: Sim, live: LiveRealm, slain: HistoryEvent | null): 
     sim.strikeRealm(live, e.id, `{person/${taker.id}} had taken the throne by force`, 0.6);
   }
 }
+
+const sum = (xs: Iterable<number>): number => {
+  let s = 0;
+  for (const x of xs) s += x;
+  return s;
+};
 
 const childWords = (age: number): string =>
   age === 0 ? 'still in the cradle' : `at ${age} ${age === 1 ? 'year' : 'years'} old`;
@@ -618,9 +641,26 @@ export function spreadRealms(sim: Sim): void {
 
 /** Unity and strain: what the land, the distance, the peoples and the ruler make of a realm. */
 export function weighRealms(sim: Sim): void {
+  const born = sim.rng('conquerors');
   for (const live of sim.living) {
     const n = live.regions.length;
     if (n === 0) continue;
+    // Once in a few generations, somewhere, a ruler is born whom no neighbor can stop.
+    if (n >= 8 && n <= 70 && live.overlord < 0 && lives(sim, live.ruler)) {
+      const age = sim.age(live.ruler);
+      const p = sim.persons[live.ruler];
+      if (
+        age >= 18 &&
+        age <= 40 &&
+        !p.conqueror &&
+        born.chance(0.0007 * TICK * sim.temper.strife)
+      ) {
+        p.conqueror = true;
+        p.martial = Math.max(p.martial, 0.95);
+        p.craft = Math.max(p.craft, 0.8);
+        live.conquered.clear();
+      }
+    }
     let carry = 0;
     let far = 0;
     let foreign = 0;
@@ -653,7 +693,9 @@ export function weighRealms(sim: Sim): void {
       0.22 * zeal * (other / p) -
       0.62 * live.stress +
       0.26 * (ruler - 0.5) +
-      government[live.rec.government];
+      government[live.rec.government] +
+      sim.temper.grip +
+      (conquering(sim, live) ? 0.2 : 0);
     live.cohesion += (target - live.cohesion) * 0.16;
     live.cohesion = clamp(live.cohesion, 0, 1);
   }

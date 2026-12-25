@@ -209,7 +209,8 @@ export function stirShards(sim: Sim): void {
     const drawn = keeper >= 0 && sim.isAlive(keeper) && school !== undefined;
     const lately = sim.blows[rec.region].filter((b) => sim.felt(b) > 0.25 && b.how !== '');
     const chance =
-      SHARD_TUNING.stirs + (drawn ? SHARD_TUNING.wakes : 0) + (lately.length > 0 ? 1 / 250 : 0);
+      sim.temper.stir * (SHARD_TUNING.stirs + (drawn ? SHARD_TUNING.wakes : 0)) +
+      (lately.length > 0 ? 1 / 250 : 0);
     if (sim.year < 120 || !r.chance(chance)) continue;
     const because: Cause[] = sim.causesOf(lately, 2);
     if (drawn && r.chance(0.7)) {

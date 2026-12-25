@@ -46,6 +46,7 @@ export function makePerson(sim: Sim, o: NewPerson): LivePerson {
   sim.names.freeze(rec.name, born);
   const live: LivePerson = {
     rec,
+    conqueror: false,
     martial: Math.max(
       o.martial ?? 0,
       Math.min(1, Math.max(0, r.nextFloat() + people.traits.martial * 0.2)),
