@@ -63,6 +63,23 @@ export class WorkedLand {
     this.note(work, { what: 'way', open: true, a, b, cost, bySea });
   }
 
+  /** Opens a deep road between the halls of two regions: a way like the land's own, until it is closed. */
+  openRoad(road: number, a: number, b: number, cost: number): void {
+    this.ways[a] = [...this.ways[a], { to: b, cost, bySea: false, edge: -1, work: -1, road }];
+    this.ways[b] = [...this.ways[b], { to: a, cost, bySea: false, edge: -1, work: -1, road }];
+    this.revision++;
+    this.note(-1, { road, what: 'way', open: true, a, b, cost, bySea: false });
+  }
+
+  closeRoad(road: number): void {
+    const a = this.ways.findIndex((list) => list.some((w) => w.road === road));
+    if (a < 0) return;
+    const { to: b, cost } = this.ways[a].find((w) => w.road === road)!;
+    for (const i of [a, b]) this.ways[i] = this.ways[i].filter((w) => w.road !== road);
+    this.revision++;
+    this.note(-1, { road, what: 'way', open: false, a, b, cost, bySea: false });
+  }
+
   /** Closes every way a work opened. */
   closeWay(work: number): void {
     let closed = false;

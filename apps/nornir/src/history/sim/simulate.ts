@@ -15,8 +15,10 @@ import { nestle, tend } from './below';
 import { useCaves } from './caves';
 import { befall, harvests } from './crises';
 import { driftCultures, foundSchools, learnCrafts } from './culture';
+import { digRoads } from './deepRoads';
 import { doDeeds } from './deeds';
 import { formFactions } from './factions';
+import { keep, trouble } from './halls';
 import { stockNames } from './gazetteer';
 import { considerWorks, labor, wear } from './greatWorks';
 import { moveFaiths, raiseCults } from './faiths';
@@ -118,6 +120,9 @@ export function simulateHistory(
       growPeoples(sim);
       nestle(sim);
       growSettlements(sim);
+      trouble(sim);
+      keep(sim);
+      digRoads(sim);
       raiseChiefs(sim);
       surveyBorders(sim);
       spreadRealms(sim);
@@ -187,8 +192,8 @@ export function simulateHistory(
     features: sim.features,
     caves: [...sim.caves.values()].sort((a, b) => a.cave - b.cave),
     works: sim.works.map((x) => x.rec),
-    halls: [],
-    deepRoads: [],
+    halls: [...sim.halls.values()].map((x) => x.rec).sort((a, b) => a.settlement - b.settlement),
+    deepRoads: sim.deepRoads,
     tenancies: sim.tenancies,
     ages,
     regions: {

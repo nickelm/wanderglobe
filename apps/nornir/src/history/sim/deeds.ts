@@ -194,6 +194,57 @@ function record(sim: Sim, ring: Uint8Array, d: Deed): void {
   if (lost && !d.once) losses(sim).push({ deed: d, event: e.id, year: sim.year });
 }
 
+/** What a company did, or tried, in a fallen hall: `halls.ts` says when. Returns the deed's number. */
+export function companyDeed(
+  sim: Sim,
+  o: {
+    region: number;
+    settlement: number;
+    because: Cause[];
+    text: string;
+    what: string;
+    level: number;
+    lost: boolean;
+  },
+): number {
+  const r = sim.rng('halls/deeds');
+  const company = 3 + r.int(6);
+  const fallen = !o.lost ? 0 : r.chance(0.5) ? company : 1 + r.int(company - 1);
+  const least = Math.max(1, Math.min(DEED_TUNING.levels - 5, Math.round(o.level + r.range(-3, 3))));
+  const realm = sim.owner[o.region];
+  const back = `; only ${counted(company - fallen, 'of them', 'of them')} came back`;
+  const e = sim.emit(
+    'deed',
+    o.region,
+    `A company of ${counted(company, '', '').trim()} ${o.text}${!o.lost ? '' : fallen === company ? ' and did not come back' : back}`,
+    {
+      who: realm >= 0 ? [['realm', `realm/${realm}`]] : [],
+      because: o.because,
+      effects: [
+        o.lost
+          ? { what: 'changed', ref: `settlement/${o.settlement}`, text: 'was left alone for a long time after' } // prettier-ignore
+          : { what: 'changed', ref: `settlement/${o.settlement}`, text: 'could be walked into again' }, // prettier-ignore
+      ],
+      weight: o.lost ? 0.09 : 0.18,
+      settlement: o.settlement,
+    },
+  );
+  sim.deeds.push({
+    id: sim.deeds.length,
+    event: e.id,
+    year: sim.year,
+    region: o.region,
+    realm,
+    faction: -1,
+    levels: [least, Math.min(DEED_TUNING.levels, least + 8)],
+    company,
+    fallen,
+    claimants: [],
+    what: o.lost ? `${o.what} and lost ${counted(fallen, 'friend')} there` : o.what,
+  });
+  return sim.deeds.length - 1;
+}
+
 /** Companies that were lost and not yet followed: the trouble is still there. */
 const unfinished = new WeakMap<Sim, { deed: Deed; event: number; year: number }[]>();
 function losses(sim: Sim): { deed: Deed; event: number; year: number }[] {
@@ -310,7 +361,8 @@ function dead(sim: Sim): Deed | null {
   const fresh = (id: number): boolean => {
     const { states } = sim.settlements[id].rec;
     const ago = sim.year - states[states.length - 1].year;
-    return ago >= 15 && ago <= 500;
+    // What walks a fallen hall is dealt with there (`halls.ts`).
+    return ago >= 15 && ago <= 500 && !sim.halls.get(id)?.rec.falls.length;
   };
   const at = draw(
     r,

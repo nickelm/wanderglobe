@@ -1028,7 +1028,7 @@ export function greatestTown(sim: Sim, live: LiveRealm): number {
   return best;
 }
 
-function newCapital(sim: Sim, live: LiveRealm): boolean {
+export function newCapital(sim: Sim, live: LiveRealm): boolean {
   const best = greatestTown(sim, live);
   if (best < 0 || sim.settlements[best].people < 60) return false;
   const from = live.capital;

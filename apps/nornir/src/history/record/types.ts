@@ -69,7 +69,6 @@ export type EventKind =
   | 'hall-sealed'
   | 'hall-held' // something moved into a fallen hall
   | 'hall-wastes' // and came out of it
-  | 'hall-tried' // and somebody went in after it, and failed
   | 'hall-retaken'
   | 'deep-road'
   | 'deep-road-closed'

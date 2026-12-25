@@ -159,7 +159,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
 
   // ---- Traces ----
   const cause: Partial<Record<string, readonly string[]>> = {
-    ruin: ['settlement-abandoned', 'settlement-sacked'],
+    ruin: ['settlement-abandoned', 'settlement-sacked', 'hall-falls'],
     battlefield: ['battle'],
     scar: ['shard-fall', 'corruption'],
   };

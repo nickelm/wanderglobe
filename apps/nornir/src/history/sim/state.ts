@@ -14,6 +14,7 @@ import type {
   ChangeLog,
   Culture,
   Deed,
+  DeepRoad,
   Dynasty,
   Effect,
   EventKind,
@@ -32,6 +33,7 @@ import type {
   War,
   PeopleKind,
 } from '../record/types';
+import type { LiveHall } from './halls';
 import type { LiveWork } from './greatWorks';
 import type { Dwelling, Land, Site } from './land';
 import type { Stratum } from './below';
@@ -307,6 +309,11 @@ export class Sim {
   readonly belowLog = { owner: new Log(), culture: new Log(), faith: new Log() };
   readonly below: (Stratum | null)[];
   readonly tenancies: Tenancy[] = [];
+  /** Halls that had troubles, by settlement; those something holds, by region; and those with a hoard. */
+  readonly halls = new Map<number, LiveHall>();
+  readonly heldHalls = new Map<number, number>();
+  readonly hoards = new Set<number>();
+  readonly deepRoads: DeepRoad[] = [];
   god: NameId = 0;
 
   // The present, per region.

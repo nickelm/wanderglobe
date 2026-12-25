@@ -5,9 +5,11 @@
  */
 import type { NamePart } from '../../naming/types';
 import { clamp01, exp, log, ramp } from '../maths';
-import type { Cause, Effect, HistoryEvent, War, WarKind } from '../record/types';
-import { fieldsLost } from './below';
-import { ruin } from './peoples';
+import type { Cause, Effect, HallSiege, HistoryEvent, War, WarKind } from '../record/types';
+import { fieldsLost, hallTaken } from './below';
+import { roadsOf } from './deepRoads';
+import { burnOut, hallOf, setGate } from './halls';
+import { ordinal, ruin } from './peoples';
 import { counted } from '../chronicle/prose';
 import { bentBy } from './culture';
 import { breach, broughtTogether, cameBy, heldBehind, tollsOf, wallBefore } from './greatWorks';
@@ -60,9 +62,23 @@ interface LiveWar {
   /** Which state of the ways it was measured over (`WorkedLand.revision`). */
   surveyed: number;
   held: number;
+  /** A hall whose gate the attackers of the year lie before: it takes years, and the war waits for it. */
+  hall: HallCamp | null;
   /** Fights won in it, by who led. */
   wins: Map<number, number>;
   over: boolean;
+}
+interface HallCamp {
+  seat: number;
+  region: number;
+  lead: number;
+  foe: number;
+  event: number;
+  /** The gate of a hall beneath fields already taken, whose lord is still the old one. */
+  beneath: boolean;
+  /** Years the grain behind the gate lasts. */
+  grain: number;
+  rec: HallSiege;
 }
 const liveWars = new WeakMap<Sim, LiveWar[]>();
 const warsOf = (sim: Sim): LiveWar[] => {
@@ -135,6 +151,7 @@ interface Wish {
   because: Cause[];
   text: string;
   good?: string;
+  over?: War['over'];
 }
 
 /** What `a` would go to war with `b` over, the strongest wish. */
@@ -211,6 +228,7 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
     });
     break;
   }
+  wishes.push(...hallWishes(sim, a, b));
   const toll = tollsOf(sim, a, b);
   if (toll)
     wishes.push({
@@ -321,6 +339,69 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
   for (const w of wishes) if (!best || w.want > best.want) best = w;
   return best;
 }
+
+/** What the halls of `a` would have of `b`: the valley whose bread they eat, and a vein where their own has grown thin. */
+function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
+  if (sim.cultures[a.rec.culture].rec.people !== 'dvärgar') return [];
+  const out: Wish[] = [];
+  const [A, B] = [`{realm/${a.id}}`, `{realm/${b.id}}`];
+  let fed: { hall: number; goal: number; share: number; hunger: Cause | null } | null = null;
+  let ore: { hall: number; goal: number; sign: number } | null = null;
+  for (const i of a.regions) {
+    if (sim.under.can.hall[i] === 0) continue;
+    const hall = sim.seatOf(i, (s) => s.site.dwelling === 'hall');
+    if (hall < 0 || sim.settlements[hall].people < 400) continue;
+    const theirs = sim.under.eats.get(i)?.filter((x) => sim.owner[x.region] === b.id) ?? [];
+    const blow = sim.blows[i].findLast((x) => sim.events[x.event].kind === 'famine' && x.dwelling === 'hall' && sim.year - x.year < 40);
+    if (theirs.length > 0 || blow) {
+      const goal = theirs.length > 0 ? theirs.reduce((x, y) => (y.people > x.people ? y : x)).region : near(sim, i, b);
+      const share = theirs.reduce((n, x) => n + x.people, 0) / Math.max(1, sim.people[i]);
+      if (goal >= 0 && (!fed || share + (blow ? 0.5 : 0) > fed.share + (fed.hunger ? 0.5 : 0)))
+        fed = { hall, goal, share, hunger: blow ? { event: blow.event, how: `{settlement/${hall}} had gone hungry when its carts stayed away` } : null };
+    }
+    const trouble = sim.halls.get(hall)?.trouble;
+    if (trouble?.cause === 'vein' && !ore) {
+      const goal = b.regions.filter((j) => sim.land.s.regions.ore[j] > 0.25 && a.far[j] < Infinity).reduce((x, y) => (x < 0 || a.far[y] < a.far[x] ? y : x), -1);
+      if (goal >= 0) ore = { hall, goal, sign: trouble.events[trouble.events.length - 1] };
+    }
+  }
+  if (fed && (fed.hunger || fed.share > 0.1))
+    out.push({
+      kind: 'wealth',
+      over: 'valley',
+      good: 'grain',
+      want: 0.16 + 0.5 * Math.min(0.5, fed.share) + (fed.hunger ? 0.32 : 0),
+      goal: fed.goal,
+      because: [
+        ...(fed.hunger ? [fed.hunger] : []),
+        { fact: `${sim.place(fed.goal)} was ${B}'s, and the bread of {settlement/${fed.hall}} grew there` },
+      ],
+      text: `${A} went to war with ${B} for ${sim.place(fed.goal)}, the valley that fed {settlement/${fed.hall}}`,
+    });
+  if (ore)
+    out.push({
+      kind: 'wealth',
+      over: 'vein',
+      good: 'ore',
+      want: 0.62,
+      goal: ore.goal,
+      because: [
+        { event: ore.sign, how: `the vein under {settlement/${ore.hall}} had grown thin` },
+        { fact: `there was ore in ${sim.place(ore.goal)}, and ${B} had it` },
+      ],
+      text: `${A} went to war with ${B} for the vein of ${sim.place(ore.goal)}`,
+    });
+  return out;
+} // prettier-ignore
+
+/** The best farmland of `b` within carting distance of a hall, −1 for none. */
+function near(sim: Sim, hall: number, b: LiveRealm): number {
+  let best = -1;
+  for (const w of sim.ground.ways[hall])
+    if (!w.bySea && sim.owner[w.to] === b.id && sim.ground.capacity[w.to] > 300 && (best < 0 || sim.ground.capacity[w.to] > sim.ground.capacity[best]))
+      best = w.to;
+  return best;
+} // prettier-ignore
 
 /** Why a realm thinks it can take land that it has no claim to: what drives it, and what it sees. */
 function boldness(sim: Sim, a: LiveRealm, b: LiveRealm, bold: number): Cause[] {
@@ -442,11 +523,12 @@ function nameWar(sim: Sim, id: number, w: Wish, a: LiveRealm, b: LiveRealm, even
     marble: 'Quarry',
     amber: 'Amber',
     tolls: 'Toll',
+    grain: 'Bread',
   };
   const pick = ((): [string, NamePart] => {
     switch (w.kind) {
       case 'wealth':
-        return [`the ${goods[w.good ?? 'ore']} War of {0}`, place];
+        return [`the ${w.over === 'vein' ? 'Vein' : goods[w.good ?? 'ore']} War of {0}`, place];
       case 'succession':
         return ['the War of the Throne of {0}', { name: b.country }];
       case 'holy':
@@ -536,6 +618,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
     events: [],
     outcome: '',
     dead: 0,
+    ...(w.over ? { over: w.over } : {}),
   };
   sim.wars.push(rec);
   const size = a.regions.length + b.regions.length;
@@ -622,6 +705,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
     toGoal: sim.ground.reach([w.goal], 900),
     surveyed: sim.ground.revision,
     held: 0,
+    hall: null,
     wins: new Map(),
     over: false,
   });
@@ -662,6 +746,15 @@ function march(sim: Sim, w: LiveWar): void {
   if (w.surveyed !== sim.ground.revision) {
     w.toGoal = sim.ground.reach([w.rec.goal], 900);
     w.surveyed = sim.ground.revision;
+  }
+  if (w.hall) {
+    layBefore(sim, w, w.hall);
+    return;
+  }
+  const kept = ours.length > 0 ? stillShut(sim, ours, theirs) : null;
+  if (kept && sim.rng('hall sieges').chance(0.25)) {
+    encamp(sim, w, us, them, kept.lead, kept.foe, kept.seat, kept.region, true, last);
+    return;
   }
   // The front: their regions beside ours, the likeliest way to the goal first.
   let at = -1;
@@ -705,7 +798,13 @@ function march(sim: Sim, w: LiveWar): void {
   const sa = levy(us, ours, lead) * (0.65 + 0.7 * sim.persons[ca].martial) * supply(lead);
   const seat = sim.seatOf(at);
   const town = seat >= 0 && sim.settlements[seat].people >= 1200;
-  const siege = town && r.chance(0.65);
+  const hall = seat >= 0 && besieged(sim, seat);
+  // Most armies leave a gate alone and take the fields.
+  const siege = (town || hall) && r.chance(hall ? 0.4 : 0.65);
+  if (siege && hall) {
+    encamp(sim, w, us, them, lead, foe, seat, at, false, last);
+    return;
+  }
   const sb =
     levy(them, theirs, foe) *
     (0.65 + 0.7 * sim.persons[cb].martial) *
@@ -802,6 +901,245 @@ function march(sim: Sim, w: LiveWar): void {
       }
   if (!w.over) judge(sim, w);
 }
+
+// ---- Before the gate of a hall ----
+
+/** Whether a settlement is a hall that an army cannot simply walk into. */
+const besieged = (sim: Sim, id: number): boolean => {
+  const { site, rec, people } = sim.settlements[id];
+  return site.dwelling === 'hall' && rec.levels >= 3 && people >= 400;
+};
+
+/** A hall of theirs beneath fields that are ours already. */
+function stillShut(
+  sim: Sim,
+  ours: LiveRealm[],
+  theirs: LiveRealm[],
+): { lead: LiveRealm; foe: LiveRealm; seat: number; region: number } | null {
+  for (const lead of ours)
+    for (const region of lead.regions) {
+      const s = sim.below[region];
+      const foe = s && theirs.find((x) => x.id === s.owner);
+      if (!foe) continue;
+      const seat = sim.seatOf(region, (x) => x.site.dwelling === 'hall');
+      if (seat >= 0 && besieged(sim, seat)) return { lead, foe, seat, region };
+    }
+  return null;
+}
+
+/** An army lies down before the gate of a hall. */
+function encamp(
+  sim: Sim,
+  w: LiveWar,
+  us: Side,
+  them: Side,
+  lead: LiveRealm,
+  foe: LiveRealm,
+  seat: number,
+  region: number,
+  beneath: boolean,
+  last: number,
+): void {
+  const [ca, cb] = [commander(sim, w, us, lead), commander(sim, w, them, foe)];
+  const { levels } = sim.settlements[seat].rec;
+  const roads = roadsOf(sim, seat).filter((x) => x.regions.some((i) => i !== region && sim.owner[i] === foe.id)); // prettier-ignore
+  const at = `{settlement/${seat}}`;
+  const r = sim.rng('hall sieges');
+  const e = sim.emit(
+    'hall-besieged',
+    region,
+    r.pick([
+      `{person/${ca}} of {realm/${lead.id}} lay down with an army before the gate of ${at}, and {person/${cb}} of {realm/${foe.id}} had it shut`,
+      `{person/${ca}} of {realm/${lead.id}} came up to ${at}, found the gate shut and {person/${cb}} of {realm/${foe.id}} behind it, and began to dig ditches across the road`,
+    ]),
+    {
+      who: [
+        ['attacker', `realm/${lead.id}`],
+        ['defender', `realm/${foe.id}`],
+        ['commander', `person/${ca}`],
+        ['commander', `person/${cb}`],
+        ['place', `settlement/${seat}`],
+      ],
+      because: [
+        last === w.begin || beneath
+          ? { event: w.begin, how: 'the war had brought them there' }
+          : { event: last, how: opened(sim, us, last, lead) },
+        beneath
+          ? { fact: `{realm/${lead.id}} had the fields, and {realm/${foe.id}} still had the halls under them` } // prettier-ignore
+          : roads.length > 0
+            ? { fact: 'nobody outside knew of the deep road, by which grain still came in' }
+            : { fact: `the gate of ${at} is ${counted(3, 'door')}, one behind the other, and rock on every other side` }, // prettier-ignore
+      ],
+      effects: [{ what: 'changed', ref: `settlement/${seat}`, text: 'was shut in' }],
+      weight: 0.14 + 0.005 * levels,
+      settlement: seat,
+      war: w.rec.id,
+    },
+  );
+  w.rec.events.push(e.id);
+  sim.settlements[seat].rec.events.push(e.id);
+  const rec: HallSiege = {
+    war: w.rec.id,
+    attacker: lead.id,
+    defender: foe.id,
+    from: sim.year,
+    event: e.id,
+    to: -1,
+    end: -1,
+    outcome: '',
+  };
+  hallOf(sim, seat).rec.sieges.push(rec);
+  w.hall = {
+    seat,
+    region,
+    lead: lead.id,
+    foe: foe.id,
+    event: e.id,
+    beneath,
+    grain: 0.8 + 0.22 * levels + (roads.length > 0 ? 2.5 : 0),
+    rec,
+  };
+}
+
+/** The siege is over because the war is, or because one side is no longer there. */
+function lift(sim: Sim, w: LiveWar, h: HallCamp, event: number): void {
+  [h.rec.to, h.rec.end, h.rec.outcome] = [sim.year, event, 'lifted'];
+  sim.settlements[h.seat].rec.events.push(event);
+  w.hall = null;
+}
+
+/** A year before the gate: it is broken, or bread runs out behind it, or a way round it is found, or the camp breaks up. */
+function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
+  const us = w.sides[w.turn];
+  const them = w.sides[1 - w.turn];
+  const [lead, foe] = [sim.realms[h.lead], sim.realms[h.foe]];
+  const { seat, region } = h;
+  const s = sim.settlements[seat];
+  const holder = h.beneath ? sim.below[region]?.owner : sim.owner[region];
+  const last = w.rec.events[w.rec.events.length - 1];
+  if (lead.rec.died >= 0 || foe.rec.died >= 0 || holder !== foe.id || s.state === 'ruined') {
+    lift(sim, w, h, Math.max(last, sim.lastOwnerEvent[region]));
+    return;
+  }
+  const r = sim.rng('hall sieges');
+  const years = sim.year - h.rec.from;
+  const [ca, cb] = [commander(sim, w, us, lead), commander(sim, w, them, foe)];
+  const sa = strength(sim, lead) * (1 - 0.6 * clamp01(us.spent)) * (0.65 + 0.7 * sim.persons[ca].martial); // prettier-ignore
+  const sb = strength(sim, foe) * (1 - 0.6 * clamp01(them.spent)) * (0.65 + 0.7 * sim.persons[cb].martial); // prettier-ignore
+  const odds = sa / (sa + sb + 1);
+  sim.under.bread[region] *= 0.35;
+  const caves = sim.land.cavesIn[region].filter((c) => sim.land.caves[c].length > 300);
+  const ends = [
+    ['gate', 0.05 + 0.24 * ramp(odds, 0.45, 0.9)],
+    ['hunger', years > h.grain ? 0.4 : 0],
+    ['second mouth', caves.length > 0 ? 0.13 : 0.02],
+    ['lifted', 0.1 + 0.05 * years + 0.35 * ramp(odds, 0.5, 0.15)],
+  ] as const;
+  const roll = r.nextFloat();
+  let sum = 0;
+  const end = ends.find(([, p]) => roll < (sum += p))?.[0];
+  us.spent += 0.05;
+  them.spent += 0.03;
+  sim.waste[region] = Math.min(1, sim.waste[region] + 0.12);
+  if (!end) {
+    judge(sim, w);
+    return;
+  }
+  const won = end !== 'lifted';
+  const at = `{settlement/${seat}}`;
+  const [A, B] = [`{realm/${lead.id}}`, `{realm/${foe.id}}`];
+  const slain = r.chance(0.1);
+  const [victor, loser] = won ? [ca, cb] : [cb, ca];
+  const time = counted(years, 'year');
+  const cave = caves.length > 0 ? caves[0] : undefined;
+  const text = {
+    gate: r.pick([
+      `After ${time} {person/${ca}} of ${A} burned through the third door of ${at} and took it from {person/${cb}} of ${B}`,
+      `{person/${ca}} of ${A} broke the gate of ${at} with a ram as long as four oxen, in the ${ordinal(Math.max(1, years))} year, and ${B} lost it`,
+    ]),
+    hunger: r.pick([
+      `The last bread in ${at} was eaten in the ${ordinal(Math.max(1, years))} year, and {person/${cb}} of ${B} opened the gate to {person/${ca}} of ${A}`,
+      `${at} was starved out after ${time}; {person/${cb}} of ${B} gave the keys to {person/${ca}} of ${A}`,
+    ]),
+    'second mouth': `${cave === undefined ? 'A herder' : 'A goatherd'} showed {person/${ca}} of ${A} a second mouth of ${at}, ${cave === undefined ? 'an old air shaft under a thorn bush' : 'through a cave on the far side of the mountain'}, and those who watched the gate for {person/${cb}} of ${B} were taken from behind`,
+    lifted: r.pick([
+      `{person/${ca}} of ${A} gave up before the gate of ${at} after ${time}, and {person/${cb}} held it still for ${B}`,
+      `Sickness came into the camp before ${at} in the ${ordinal(Math.max(1, years))} year, and {person/${ca}} of ${A} went home; {person/${cb}} had not opened the gate for ${B} once`,
+    ]),
+  }[end];
+  const dead = (Math.min(sa, sb * 1.6) + Math.min(sb, sa * 1.6)) * r.range(0.02, 0.07);
+  const id = sim.events.length;
+  const place = sim.settlementName(seat);
+  const template = 'the Siege of {0}';
+  const name =
+    used(sim, template, sim.names.names[place].text) < ORDINALS.length
+      ? sim.compose(`event/${id}`, 'battle', lead.rec.culture, { event: id }, again(sim, template, sim.names.names[place].text), [{ name: place }]) // prettier-ignore
+      : undefined;
+  const e = sim.emit('siege', region, text + (slain ? `, and {person/${loser}} was slain there` : ''), {
+    who: [
+      ['attacker', `realm/${lead.id}`],
+      ['defender', `realm/${foe.id}`],
+      ['victor', `person/${victor}`],
+      [slain ? 'slain' : 'beaten', `person/${loser}`],
+    ],
+    because: [
+      { event: h.event, how: `${A} had lain before the gate since ${h.rec.from}` },
+      end === 'hunger'
+        ? { fact: `the stores behind the gate had been filled for ${counted(Math.max(1, Math.floor(h.grain)), 'year')}` }
+        : end === 'second mouth'
+          ? { fact: 'nobody had watched it, for nobody inside thought that it was known' }
+          : end === 'gate'
+            ? { fact: `${A} could send new people every spring, and ${B} could not` }
+            : { fact: 'there were stores behind the gate, and none before it' },
+    ],
+    effects: [
+      ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),
+      { what: 'lost', ref: `war/${w.rec.id}`, amount: Math.round(dead), text: 'fallen' },
+    ],
+    weight: 0.2 + Math.min(0.3, dead / 6000) + (slain ? 0.06 : 0),
+    war: w.rec.id,
+    settlement: seat,
+    ...(name === undefined ? {} : { name }),
+  }); // prettier-ignore
+  w.rec.events.push(e.id);
+  w.rec.dead += Math.round(dead);
+  s.rec.events.push(e.id);
+  sim.fields.set(e.id, { place, from: lead.capitalRegion, culture: lead.rec.culture });
+  [h.rec.to, h.rec.end, h.rec.outcome] = [sim.year, e.id, end];
+  w.hall = null;
+  const hall = hallOf(sim, seat);
+  if (end === 'gate') setGate(sim, hall, 'broken', e.id, { by: `realm/${lead.id}` });
+  if (end === 'second mouth')
+    setGate(sim, hall, 'open', e.id, { kind: 'second mouth', by: `realm/${lead.id}`, ...(cave === undefined ? {} : { cave }) }); // prettier-ignore
+  sim.people[region] = Math.max(10, sim.people[region] - dead * 0.3);
+  sim.people[lead.capitalRegion] = Math.max(10, sim.people[lead.capitalRegion] - dead * 0.2);
+  sim.strike(region, e.id, end === 'hunger' ? 'it had been starved out' : 'it had been besieged', 0.4); // prettier-ignore
+  us.spent += won ? 0.08 : 0.2;
+  them.spent += won ? 0.2 : 0.08;
+  if (slain) die(sim, loser, e.id, 'slain in a siege');
+  const wins = (w.wins.get(victor) ?? 0) + 1;
+  w.wins.set(victor, wins);
+  if (wins === 3) earn(sim, victor, 'the Victorious', e.id);
+  if (won) {
+    const before = sim.events.length;
+    sack(sim, w, lead, foe, seat, e);
+    const plunder = sim.events.length > before ? before : -1;
+    if (h.beneath) {
+      hallTaken(sim, region, lead.id, e.id);
+      e.effects.push({ what: 'gained', ref: `realm/${lead.id}`, text: 'the halls beneath its fields' });
+      sim.strikeRealm(foe, e.id, `{realm/${foe.id}} had lost ${at} to {realm/${lead.id}}`, 0.3);
+    } else take(sim, w, us, them, lead, foe, region, e);
+    if (plunder >= 0) burnOut(sim, seat, plunder, lead.id, w.rec.id);
+  } else w.turn = w.turn === 0 ? 1 : 0;
+  if (slain)
+    for (const x of [lead, foe])
+      if (x.rec.died < 0 && x.ruler === loser) {
+        x.cohesion -= 0.08;
+        sim.strikeRealm(x, e.id, `{person/${loser}} of {realm/${x.id}} had fallen in battle`, 0.5);
+        succeed(sim, x, e);
+      }
+  if (!w.over) judge(sim, w);
+} // prettier-ignore
 
 /** What the last campaign has to do with this one, in which `lead` marches for `us`. */
 function opened(sim: Sim, us: Side, last: number, lead: LiveRealm): string {
@@ -907,7 +1245,11 @@ function sack(
   const s = sim.settlements[seat];
   const region = s.rec.region;
   const lost = sim.people[region] * r.range(0.25, 0.55);
-  const gone = r.chance(s.people < 700 ? 0.45 : 0.12) && sim.standing[region].length > 1;
+  // What becomes of a hall after it `halls.ts` tells.
+  const gone =
+    !besieged(sim, seat) &&
+    r.chance(s.people < 700 ? 0.45 : 0.12) &&
+    sim.standing[region].length > 1;
   const e = sim.emit(
     'settlement-sacked',
     region,
@@ -1209,6 +1551,7 @@ function finish(sim: Sim, w: LiveWar, why: Cause): void {
     },
   );
   rec.events.push(e.id);
+  if (w.hall) lift(sim, w, w.hall, e.id);
   rec.end = sim.year;
   rec.outcome = outcome;
   for (const g of [...att.generals.values(), ...def.generals.values()])

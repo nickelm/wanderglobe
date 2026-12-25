@@ -67,6 +67,8 @@ export interface Way {
   edge: number;
   /** The work that opened it, −1 for the land's own. */
   work: number;
+  /** The deep road it is, where it is one. */
+  road?: number;
 }
 
 /** A place where a settlement can stand. */

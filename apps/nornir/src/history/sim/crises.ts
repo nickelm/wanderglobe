@@ -3,6 +3,7 @@
  * famine where the harvest no longer feeds the people, and plagues that travel the trade ways.
  */
 import type { ConceptId } from '../../naming/types';
+import { sicken } from './halls';
 import { counted } from '../chronicle/prose';
 import { clamp01, ramp } from '../maths';
 import type { Effect, HistoryEvent } from '../record/types';
@@ -448,6 +449,7 @@ function visit(sim: Sim, p: Plague): void {
     count(sim, p, sim.events[p.event], region, sim.people[region] * share);
     sim.people[region] *= 1 - share;
     sim.strike(region, p.event, `{event/${p.event}} had emptied house after house`, 0.35 + share);
+    sicken(sim, region, p.event, share);
     const realm = sim.owner[region];
     if (realm < 0) continue;
     p.struck.set(realm, (p.struck.get(realm) ?? 0) + 1);

@@ -4,6 +4,7 @@
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
+import { barred, hallAgain } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
@@ -429,7 +430,7 @@ export function growPeoples(sim: Sim): void {
   const arrivals: { from: number; to: number; count: number }[] = [];
   /** How many a region would feed if some of a kind came to it; none where they cannot live. */
   const roomFor = (to: number, kind: PeopleKind): number => {
-    if (!sim.under.suits(to, kind)) return 0;
+    if (!sim.under.suits(to, kind) || (kind === 'dvärgar' && barred(sim, to))) return 0;
     const there = sim.kindIn(to);
     if (there === undefined || there === kind) return sim.carries(to, kind);
     // Those who are there already eat too; who digs has room beneath them.
@@ -488,7 +489,7 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
     const at = draw(
       r,
       Array.from(far, (d, j) => {
-        if (j === i || d === Infinity || !under.can.hall[j]) return 0;
+        if (j === i || d === Infinity || !under.can.hall[j] || barred(sim, j)) return 0;
         const there = sim.kindIn(j);
         // A mountain that has its people already, or whose folk just moved in, is not empty rock.
         if (sim.shareOf(j, 'hall') > 0.02) return 0;
@@ -984,6 +985,7 @@ export function settle(
 ): number {
   const r = sim.rng('settling');
   const dwelling = DWELLS[sim.cultures[settlers].rec.people];
+  if (dwelling === 'hall' && barred(sim, region)) return 0;
   const sites = sim.land.sitesOf(region, dwelling);
   const stands = new Set(sim.standing[region].map((id) => sim.settlements[id].site));
   const late = sim.year / sim.end;
@@ -1105,6 +1107,7 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
     },
   );
   setState(sim, s, 'thriving', e.id);
+  hallAgain(sim, id, e.id);
   makeHome(sim, s, settlers, e);
   sim.ruined[region].splice(sim.ruined[region].indexOf(id), 1);
   joinIn(sim, region, id);
@@ -1159,10 +1162,10 @@ export function ruin(sim: Sim, id: number, event: number): void {
 }
 
 /** The last people of a region are gone. */
-function empty(sim: Sim, region: number): void {
+export function empty(sim: Sim, region: number, event = -1): void {
   const because = sim.causesOf(sim.blows[region], 3);
   if (because.length === 0) because.push({ fact: 'the land no longer fed those who were left' });
-  let last = -1;
+  let last = event;
   for (const id of [...sim.standing[region]]) last = abandon(sim, id, because, 0.15);
   if (last < 0) {
     const culture = `culture/${sim.culture[region]}` as const;
@@ -1329,8 +1332,8 @@ function deepen(sim: Sim, s: LiveSettlement, levels: number): void {
   });
   s.rec.events.push(e.id);
 }
-const ordinal = (n: number): string =>
-  ({ 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 13: 'thirteenth', 14: 'fourteenth' })[n] ?? `${n}th`; // prettier-ignore
+export const ordinal = (n: number): string =>
+  ({ 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 13: 'thirteenth', 14: 'fourteenth' })[n] ?? `${n}th`; // prettier-ignore
 
 /** People of a region who live under the ground today. */
 export function peopleUnder(sim: Sim, region: number): number {
