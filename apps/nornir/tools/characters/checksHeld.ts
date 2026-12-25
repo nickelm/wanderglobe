@@ -86,7 +86,8 @@ const LEGS = /^(thigh|calf|pelvis)/;
 export type HeldActs = readonly { doing: string; lasts: number; tell: readonly DriveEvent[] }[];
 const SET: HeldActs = [
   { doing: 'draw', lasts: 1.3, tell: [{ type: 'draw' }] },
-  { doing: 'ready', lasts: 0.8, tell: [] },
+  // As long as the weight takes from one foot to the other and back (`waiting`, stateMachine.ts).
+  { doing: 'ready', lasts: 2.9, tell: [] },
   { doing: 'attack 1', lasts: 1.7, tell: [{ type: 'attack', windup: 0.35, variant: 1 }] },
   { doing: 'attack 2', lasts: 1.7, tell: [{ type: 'attack', windup: 0.35, variant: 2 }] },
   { doing: 'attack 3', lasts: 1.7, tell: [{ type: 'attack', windup: 0.35, variant: 3 }] },

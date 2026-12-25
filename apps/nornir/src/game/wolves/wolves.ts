@@ -12,7 +12,9 @@
  * - **Chase.** Straight at the target at 11 m/s (slowed by _Hamstring cut_'s `speedFactor`);
  *   within 6 m each wolf takes its slot, evenly round the target from the side the pack came
  *   from, so the pack spreads rather than stacks, and faces the target there. The bite is the
- *   combat rules' auto-attack (`WOLVES.bite`): its wind-up is the telegraph.
+ *   combat rules' auto-attack (`WOLVES.bite`), which lands once it is begun (D-1066). For as long
+ *   as it is on its way the wolf keeps after its target, so that a bite does not land from far away:
+ *   it neither flees, nor is routed, nor goes home before.
  * - **Held** (no routing until WP-2.123). A chasing wolf that the ground refuses (a slope over
  *   35°, a rise over 0.25 m, water over 0.4 m deep) and that has not closed in for 1.5 s is held:
  *   it backs off to 5 m from its target and circles there, turning back where the ground refuses
@@ -50,6 +52,7 @@ import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
 import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
+import { along } from '../foes/steer';
 import { JATTEVARG, LEADER, WOLVES } from './numbers';
 import type { LeaderNumbers, WolfNumbers } from './numbers';
 
@@ -151,6 +154,8 @@ export class Wolf {
   fleeSince = 0;
   /** Its leader fell: it runs from the pack's target and then goes home. */
   routed = false;
+  /** Until when its bite is on its way (the combat rules' clock, s). */
+  biteUntil = -Infinity;
   /** When it next looks for a player (s). */
   lookAt = 0;
 
@@ -396,12 +401,17 @@ export class Wolves {
   }
 
   /**
-   * Reads the combat events the host drained: a resting wolf struck by a player turns on it, and
-   * a leader struck while it holds back holds back no longer.
+   * Reads the combat events the host drained: a wolf whose bite is announced keeps after its target
+   * until it lands, a resting wolf struck by a player turns on it, and a leader struck while it
+   * holds back holds back no longer.
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
       if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
+      if (e.type === 'windup') {
+        const own = this.find(e.id);
+        if (own) own.biteUntil = e.time + e.duration;
+      }
       const w = this.find(e.target);
       if (!w || (w.state !== 'rest' && w.state !== 'hold')) continue;
       const by = this.combat.fighters.get(e.id);
@@ -546,7 +556,7 @@ export class Wolves {
     const now = this.time;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
-    if (this.flees(w)) return this.startFlee(w);
+    if (this.leaves(w)) return;
     const { e, nn, dist } = this.toward(w, t.feet);
     const reach = this.combat.distance(w.fighter, t) <= n.bite.reach;
     if (reach || dist < w.bestDist - n.held.progress) {
@@ -580,10 +590,13 @@ export class Wolves {
       this.drive(w, 0, 0, 0, dt);
       return;
     }
-    // Round the target rather than through it: aim off the near side when the slot is behind.
     let de = se / sd;
     let dn = sn / sd;
-    if (dist > 0.1 && (se * e + sn * nn) / (sd * dist) > 0.2 && dist < ring * 2) {
+    // How fast the target goes on ahead of it (m/s): one that does is run straight after.
+    const ahead = Math.max(0, along(w.controller, t.velocity, de, dn));
+    // Round the target rather than through it: aim off the near side when the slot is behind.
+    const round = dist < ring * 2 && (sd > ring || ahead < 1);
+    if (round && dist > 0.1 && (se * e + sn * nn) / (sd * dist) > 0.2) {
       const side = e * sn - nn * se > 0 ? 1 : -1;
       de = (de - (side * nn) / dist) / 1.5;
       dn = (dn + (side * e) / dist) / 1.5;
@@ -591,7 +604,8 @@ export class Wolves {
       de /= l;
       dn /= l;
     }
-    const speed = Math.min(n.speed.chase, Math.max(1.5, sd * 4)) * slowed;
+    // It slows as it comes to its slot, and by as much less as the target goes on.
+    const speed = Math.min(n.speed.chase * slowed, Math.max(1.5, sd * 4) * slowed + ahead);
     // Close by, the head turns to the target as the feet settle.
     if (sd < 0.8 || reach) this.face(w, t);
     this.drive(w, de, dn, speed, dt, sd < 0.8 || reach);
@@ -602,7 +616,7 @@ export class Wolves {
     const now = this.time;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
-    if (this.flees(w)) return this.startFlee(w);
+    if (this.leaves(w)) return;
     d.copy(t.feet).sub(w.heldAnchor);
     if (now >= w.retryAt || d.length() > n.held.moved) {
       this.startChase(w);
@@ -619,6 +633,7 @@ export class Wolves {
     const h = this.leading.hold;
     const t = this.targetOf(w);
     if (!t) return this.lostTarget(w);
+    if (this.leaves(w)) return;
     if (!this.holdsBack(w, this.time - w.since)) return this.startChase(w);
     const { e, nn, dist } = this.toward(w, t.feet);
     if (dist > h.standoff + h.near) {
@@ -634,6 +649,18 @@ export class Wolves {
     const pack = w.pack;
     if (pack.fallen > 0 || held >= this.leading.hold.for) return false;
     return pack.wolves.some((o) => o !== w && o.fighting);
+  }
+
+  /**
+   * Whether the wolf leaves the fight now, and it does: hurt, or since its leader has fallen (`rout`)
+   * or its pack has gone home (`goHome`). A bite on its way lands first.
+   */
+  private leaves(w: Wolf): boolean {
+    if (this.biting(w)) return false;
+    if (w.routed || this.flees(w)) this.startFlee(w);
+    else if (w.pack.target === null) this.startReturn(w);
+    else return false;
+    return true;
   }
 
   /** Whether the wolf's health sends it running; a leader never flees. */
@@ -747,12 +774,22 @@ export class Wolves {
     }
   }
 
+  /** Whether the wolf's bite is on its way: from its wind-up's announcement until it lands. */
+  private biting(w: Wolf): boolean {
+    return this.combat.time < w.biteUntil - 1e-9;
+  }
+
+  /** Whether it is about to bite a living target: it chases it until that has landed. */
+  private staysToBite(w: Wolf): boolean {
+    return w.fighting && this.biting(w) && this.targetOf(w) !== null;
+  }
+
   /** The pack's leader `w` fell: its fighting and fleeing wolves run from their target. */
   private rout(pack: WolfPack, w: Wolf): void {
     for (const o of pack.wolves) {
       if (o === w || !(o.fighting || o.state === 'flee')) continue;
-      this.startFlee(o);
       o.routed = true;
+      if (!this.staysToBite(o)) this.startFlee(o);
     }
     this.emit({ type: 'rout', time: this.time, id: w.id, pack: pack.id });
   }
@@ -794,7 +831,8 @@ export class Wolves {
 
   /** The pack's fighting and fleeing wolves go home; the fight is over for it. */
   private goHome(pack: WolfPack): void {
-    for (const w of pack.wolves) if (w.fighting || w.state === 'flee') this.startReturn(w);
+    for (const w of pack.wolves)
+      if (!this.staysToBite(w) && (w.fighting || w.state === 'flee')) this.startReturn(w);
     pack.target = null;
     pack.chaseStart = null;
     pack.heldTotal = 0;

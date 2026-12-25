@@ -4800,6 +4800,8 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment: weapon damage W = 22. The player then deals about 0.87 W a second and a wolf 6.1; killed one after another, n wolves cost 491 · n(n+1)/2 ÷ W of health: one wolf dies in 3.7 s, two cost 67 (a third of the health, a fair fight), four cost 223 (lethal without _Second wind_, a dangerous one). Vigor is the slice's stand-in for Section 12's one resource bar.
 
+**Amended** 2026-12-25 (WP-2.172, D-1038): W = 22 every 2.4 s stays as a damage a second, 9.17 for a människa with a sword, in blows of 32 every 3.53 s; how fast and how hard the player strikes follows from its weapon and its people. _Strike_ is no multiple of the blow any more, which is heavier now, but 4.1 s of the weapon's damage a second: 35 points, as before.
+
 ### D-708 · 2026-12-17 · holds · Wolves and their pack
 
 **Recommendation.** Packs of two to four, 70 health each, a bite every 1.8 s for 9 to 13. Rest and wander within 30 m of home; aggro at 18 m by day and 26 m after sunset with line of sight; a howl brings the pack within 25 m; chase at 9.5 m/s, routed on the walkability field when blocked; members spread round the target; flee under 20% and return after 20 s if the pack still fights; leash at 60 m from the chase's start or 100 m from home, then reset. Wolves move on the same controller with a 45° climb limit, so ground they cannot climb is a refuge. A death topples and fades; no body stays (Rule 15).
@@ -4850,11 +4852,13 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. The export is a JSON download that `appendReviewPlace` merges, since a running build cannot write the committed review places; `?goto=` gains a mode that puts the body, not the free camera, at the place; the stuck rule ignores fights.
 
-### D-716 · 2026-12-17 · holds · Whether combat later feels more action-oriented
+### D-716 · 2026-12-17 · holds, its part on sidestepped lunges replaced by D-1066 · Whether combat later feels more action-oriented
 
 **Question** (the brief). Should later combat feel more action-oriented? **Recommendation.** Keep the rules tab-target (Section 13, D-054) and put feel into timing, hit-stop, the animation and telegraphed wolf lunges that a sidestep can avoid for reduced damage; reopen after WP-2.132's playtest with what it shows.
 
 **Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), as recommended, with one addition: WP-2.126's rule events include a wind-up, so a telegraphed lunge costs little if the playtest asks for it.
+
+**Replaced in part** 2026-12-25 by D-1066: no lunge is avoided by a sidestep, since dodging is no more manual than a swing is. The rest holds: the rules stay tab-target, and the feel goes into timing, hit-stop and the animation.
 
 ### D-717 · 2026-12-17 · holds · The slice's run order
 
@@ -5658,6 +5662,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
 
+**Amended** 2026-12-25 (WP-2.172, D-1037): the ±10% is replaced by the original's spread for a trained fighter, 1.25 to 1.75 about a mean of 1.5, so a blow lies within one sixth either side of its mean, uniformly, for the player and for every foe with a weapon. _Strike_ has the same spread. Beasts keep the ranges of their rows. There are still no critical hits by chance and no misses by chance. A target that steps away is not missed either, since D-1066.
+
 ### D-830 · 2026-12-21 · holds · Hamstring cut deals no damage
 
 **Question** (WP-2.126, (c). _Hamstring cut_ slows the target to half speed for 8 s and deals no damage. **Recommendation.** Keep for the slice; retune in WP-2.132 once wolves flee.
@@ -5700,11 +5706,13 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
 
-### D-837 · 2026-12-21 · holds · An evade slack of 1 m
+### D-837 · 2026-12-21 · superseded · An evade slack of 1 m
 
 **Question** (WP-2.126, (j). A blow misses if the target is more than 1 m beyond reach when it lands. **Recommendation.** Keep, as the hook for D-716's dodges.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.126 and accept your recommendations"). Holds as recommended.
+
+**Superseded** 2026-12-25 by D-1066: a blow once begun lands wherever its target goes, so there is no reach at the landing and no slack beyond it.
 
 ### D-838 · 2026-12-21 · holds · A pluggable sight test
 
@@ -5819,6 +5827,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Question** (WP-2.127, (f). A player on the 3 m ledge's edge can still strike a wolf at its foot within reach, while the wolves' 1 m bite cannot reach up. **Recommendation.** Keep; a refuge is meant to be safe, and the wolves back off to 5 m.
 
 **Decided** 2026-12-21 (Niklas: "Sign off WP-2.127 and accept your recommendations"). Holds as recommended.
+
+**Amended** 2026-12-25 by D-1066: it holds for the vargar. A foe on two legs has the player's own reach, so at the ledge's edge the two strike each other; two steps back neither sees the other, and it is held below as before.
 
 ### D-857 · 2026-12-21 · holds · A running wolf's step
 
@@ -6759,9 +6769,11 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Question** (WP-2.163). How is a weapon kept out of the body? **The code today:** a held thing is turned about its grip out of the thighs, calves, hips and waist before it is drawn, by at most 15 degrees and at most 480 degrees a second; the rules of a blow do not see it. In the check's poses the time spent more than 25 mm deep fell from 19.0 s to 1.5, the longest from 1.23 s to 0.13. A clip that swings a staff right through a thigh still crosses it for a few frames, at worst 80 mm. **Recommendation:** keep; author the two-handed cast anew if the crossing shows in play.
 
-### D-1025 · 2026-12-24 · open · A blow and what stands behind the striker
+### D-1025 · 2026-12-24 · superseded · A blow and what stands behind the striker
 
 **Question** (WP-2.161). Should a blow miss a target that is behind the striker when it lands? **The code today** checks the facing when the blow begins and only the distance when it lands, for the player and foes alike, so stepping behind a troll in its wind-up avoids nothing. **Recommendation:** check the facing at the landing for foes' blows, so that stepping round a slow foe is rewarded, after Niklas has played the present rule.
+
+**Superseded** 2026-12-25 by D-1066: a blow is settled as it begins, and neither the facing nor the distance is checked at its landing.
 
 ### D-1026 · 2026-12-24 · open · The troll's wardrobe
 
@@ -6777,7 +6789,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1029 · 2026-12-24 · holds · The bärsärk's shape: the size of who takes it, 30 s every 5 minutes, every hit a critical one
 
-**Decision** (Niklas, 2026-12-24): "As for the bear berserk, we make it the size of the original char, so a troll zerker gets huge for 30 secs every 5 min (always crits for all hits)." And: "Yes to weapons." The beast stands as tall as the one who takes the shape, so a vätte makes a small bear and a troll a huge one; its bulk, its capsule and what it holds follow. The shape lasts 30 s, and 300 s pass from one start to the next. Every hit in it is a critical one. This replaces the rage of 12 s with its 1.35 times the blow (D-1023) and the first bear of 2.3 m for everyone. The weapons stay in the paws. **Ours in it:** a critical hit does 1.5 times the blow and is told by a larger number and a brighter trace; nobody else has critical hits until phase 5 gives the classes theirs; the roar before and the spent time after stay as D-1023 has them.
+**Decision** (Niklas, 2026-12-24): "As for the bear berserk, we make it the size of the original char, so a troll zerker gets huge for 30 secs every 5 min (always crits for all hits)." And: "Yes to weapons." The beast stands as tall as the one who takes the shape, so a vätte makes a small bear and a troll a huge one; its bulk, its capsule and what it holds follow. The shape lasts 30 s, and 300 s pass from one start to the next. Every hit in it is a critical one. This replaces the rage of 12 s with its 1.35 times the blow (D-1023) and the first bear of 2.3 m for everyone. The weapons stay in the paws. **Ours in it:** a critical hit does 1.5 times the blow and is told by a larger number and a brighter trace; nobody else has critical hits until phase 5 gives the classes theirs; the roar before and the spent time after stay as D-1023 has them. **Amended** by D-1040: what a critical hit adds is a draw, 10% to 100% of the blow.
 
 ### D-1030 · 2026-12-24 · holds · Styles draw traces in the air
 
@@ -6789,7 +6801,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1032 · 2026-12-24 · open · The numbers of the bärsärk of five peoples
 
-**Question** (WP-2.165, D-1029). How strong is a bärsärk who is no människa? **The code today:** its numbers follow its people's as the rövare's do (D-1022), with one exception: a troll's has 380 health where the rule gives 545. Over 40 simulated fights of each, a player who stands and strikes beats one bärsärk of any people but the troll, loses to a troll's every time at 545 and in about half at 380 (over five seeds; 40% at the one first tried), and loses to two dvärgar every time, as before D-1029; a player who steps back from the long wind-ups loses none. The dozen keeps two människor. **Recommendation:** keep for the first play.
+**Question** (WP-2.165, D-1029). How strong is a bärsärk who is no människa? **The code today:** its numbers follow its people's as the rövare's do (D-1022), with one exception: a troll's has 380 health where the rule gives 545. Over 40 simulated fights of each, a player who stands and strikes beats one bärsärk of any people but the troll, loses to a troll's every time at 545 and in about half at 380 (over five seeds; 40% at the one first tried), and loses to two dvärgar every time, as before D-1029; a player who steps back from the long wind-ups loses none. The dozen keeps two människor. **Recommendation:** keep for the first play. **Amended** 2026-12-25: nobody steps back out of a blow any more (D-1066), so that way of losing none is gone.
 
 ### D-1033 · 2026-12-24 · open · What the shapes and the traces still lack
 
@@ -6832,6 +6844,8 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Decision** (Niklas, 2026-12-24): "Maybe the zerker should always have crits, but bear gets more base [damage] (stronger)." Every hit of a bärsärk's rage is a critical one, whichever hamn it takes, as in the original's Berserk; and the bear's gift is more base damage. The wolf keeps its faster swing, the boar its charge and the stag its speed (D-1034). "Always" is read as the whole of the rage, the 30 s of every 300 in the shape (D-1029), and not the time outside it. Built in WP-2.172.
 
 **Ours in it, for WP-2.172:** (1) The rage's own haste goes, since the original's has none and the critical hits now stand in its place; so a rage is worth as much as it was, 2.25 times the calm damage. (2) The bear's base blow does 1.5 times its damage, and the wolf swings with a third of haste, 1.5 times as often. A style's own part is raised by neither: a wolf's comes oftener and adds less each time, as the original's formula has it. So the two paths are equal for every weapon, and the wolf reaches the floor of 1.5 s only with a weapon whose calm swing is under 2.25 s.
+
+**The critical draw** (WP-2.172, 2026-12-25). What a critical hit adds is the original's in its Berserk: a draw from 10% to 100% of the blow, uniformly, on top of it, so 1.1 to 2 times the blow and 1.55 on average. It comes from the fight's own seeded stream, after the blow's own draw and for critical hits alone, so that a fight without a rage rolls as if there were none. It replaces the fixed 1.5 of D-1029. With it a rage is worth 2.33 times the calm damage, for the bear and the wolf alike. The bear's 1.5 is on the weapon's blow and not on an ability's damage, and the critical draw is on both. The wolf's thin mark stays in place of the claws, though its hits are critical ones now: claws on blows that come so often would hide the fight.
 
 ### D-1044 · 2026-12-24 · holds · The walkability field keeps the heights
 
@@ -6904,3 +6918,104 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Question** (WP-2.167 (d)). A stream that falls down a great wall shows a row of bumps beside it, at the first great cliff of WP-2.167 more strongly than before. When are they fixed? **Recommendation.** With the waterfalls.
 
 **Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+### D-1065 · 2026-12-25 · holds · The numbers of the slower swings
+
+**Question** (WP-2.172, D-1037, D-1038, D-1040). The formulas are the original's; which numbers of ours go with them? **The code today** (`src/game/rules/numbers.ts`, `src/game/combat/numbers.ts`, `src/game/foes/numbers.ts`):
+
+**Weapon speeds** (s, before quickness): dagger 2.4, sword 3.6, axe 3.8, mace 3.9, staff 4.2, bow 4.5, greatsword 4.7, greataxe 5.1, maul 5.5. Training stands at 0 points, so a weapon for both hands, a staff among them, does 1.1 times. Two weapons swing at the mean of their speeds and strike once a swing, both hands' damage in one number, as if of one weapon of that mean speed, until phase 5 gives each hand its own.
+
+**A blow follows the weapon a foe holds**, drawn from its seed with the rest of its outfit. So a människa's rövare with a mace strikes for 23 to 33 every 3.82 s, and one with a dagger for 14 to 19 every 2.35 s. The draug needs no haste of its own to be slow: it always has a greatsword, and swings every 4.61 s.
+
+**The rows.** The damage a second is the figure that the formula takes, before speed, hands and attribute weigh in; before, it was the blow by the interval. The blow is that of the weapons most of the row carry.
+
+| Foe               | Damage a second | Blow, before | Blow, now     | Wind-up, before | Wind-up, now |
+| ----------------- | --------------- | ------------ | ------------- | --------------- | ------------ |
+| Rövare, människa  | 7.3 → 6.8       | 14–18, 2.2 s | 21–30, 3.53 s | 0.5 s           | 0.5 s        |
+| Rövare, dvärg     | 7.9 → 7.5       | 20–24, 2.8 s | 25–35, 3.80 s | 0.7 s           | 0.7 s        |
+| Rövare, alv       | 7.2 → 7.1       | 10–13, 1.6 s | 21–29, 3.42 s | 0.4 s           | 0.4 s        |
+| Rövare, vätte     | 3.3 → 3.3       | 5–7, 1.8 s   | 6–9, 2.30 s   | 0.45 s          | 0.45 s       |
+| Rövare, troll     | 11.3 → 8.3      | 30–38, 3 s   | 53–75, 5.67 s | 0.8 s           | 0.8 s        |
+| Bärsärk, människa | 7.7 → 6.4       | 15–19, 2.2 s | 21–30, 3.72 s | 0.5 s           | 0.5 s        |
+| Bärsärk, dvärg    | 8.2 → 6.6       | 21–25, 2.8 s | 22–31, 3.80 s | 0.7 s           | 0.7 s        |
+| Bärsärk, alv      | 7.8 → 5.1       | 11–14, 1.6 s | 16–22, 3.61 s | 0.4 s           | 0.4 s        |
+| Bärsärk, vätte    | 3.9 → 2.4       | 6–8, 1.8 s   | 8–11, 3.65 s  | 0.45 s          | 0.45 s       |
+| Bärsärk, troll    | 12.2 → 8.2      | 32–41, 3 s   | 32–44, 3.91 s | 0.8 s           | 0.8 s        |
+| Draug             | 11.2 → 7.5      | 34–42, 3.4 s | 35–49, 4.61 s | 1.0 s           | 1.0 s        |
+
+An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036 has it, and since this package 1.05 times the damage a second too. The bärsärkar's calm blows lost most: a rage of few blows, each at once 2.3 times a calm one, costs a player more than the same damage in many small ones, for the first one lands as soon as the roar is over. So a bärsärk does up to 28% less a second than a rövare of its people while it is calm, where it did a little more; its rage is what it is feared for.
+
+**The wind-ups** are the time the drawing needs from the start of a swing to the hit, and no longer. Longer ones, so that a player could step out of every blow, were tried in the package and are gone (D-1066).
+
+**The fights**, 80 simulated ones of each over eight seeds, before the package and now: seconds to the end, and health left of the player's 200. The player stands and strikes, and runs after whoever flees.
+
+| Against                 | Time (s)    | Health left             |
+| ----------------------- | ----------- | ----------------------- |
+| Rövare, människa        | 4.9 → 5.6   | 184 → 175               |
+| two of them             | 9.7 → 11.1  | 134 → 126               |
+| Rövare, dvärg           | 7.1 → 7.0   | 156 → 142               |
+| Rövare, alv             | 6.2 → 5.8   | 194 → 175               |
+| two of them             | 10.6 → 10.3 | 150 → 122               |
+| Rövare, vätte           | 2.4 → 2.4   | 200 → 200               |
+| four of them            | 8.9 → 10.9  | 163 → 148               |
+| Rövare, troll           | 12.4 → 12.6 | 96 → 104                |
+| Bärsärk, människa       | 9.4 → 9.2   | 133 → 115               |
+| two of them             | 16.6 → 16.9 | wins 100 → 58%, 49 → 18 |
+| Bärsärk, dvärg          | 14.1 → 13.5 | 59 → 85                 |
+| Bärsärk, alv            | 7.0 → 6.5   | 169 → 142               |
+| Bärsärk, vätte          | 4.8 → 4.0   | 189 → 191               |
+| Bärsärk, troll          | 14.3 → 13.7 | wins 55 → 63%           |
+| Ulvhedin, människa      | 9.5 → 9.4   | 115 → 112               |
+| Ulvhedin, dvärg         | 14.6 → 14.5 | 71 → 74                 |
+| Ulvhedin, alv           | 7.0 → 6.6   | 163 → 159               |
+| Ulvhedin, vätte         | 4.8 → 4.6   | 193 → 192               |
+| Ulvhedin, troll         | 14.9 → 15.5 | wins 49 → 55%           |
+| Draug, at night         | 12.5 → 12.2 | 115 → 113               |
+| two vargar              | 5.7 → 5.2   | 169 → 177               |
+| three vargar            | 10.6 → 8.1  | 119 → 136               |
+| four vargar             | 15.0 → 12.3 | 97 → 87                 |
+| three under a jättevarg | 22.4 → 20.1 | wins 65 → 75%           |
+
+**The packs** are easier than before. A varg had 70 health. A _Strike_ and a blow took 57 of it and a second blow the rest; with the slower swing they take 67, three short, and four vargar at 70 won a fight in five. At 65 the two fell most of them at once: four leave 80 health at the least on the way, where it was 68, and three under a jättevarg are beaten in 75% of the fights, where it was 65%.
+
+**Two bärsärkar are harder**, by the människa's 235 health and by a reach as long as the player's (D-1066): they win two fights in five, where they won none. One of them lasts as long as before, and her rage is seen for 3.9 s, where 215 health had it at 1.9.
+
+**Where a tenth is not held.** The time a fight takes is the player's doing, and no damage of a foe changes it. A människa's rövare, one or two, four vättar, a vätte's bärsärk and packs of three and four vargar are off by 14 to 24%: they fall to so few blows that one more or less is over a tenth. A vätte's 40 falls to a _Strike_ and a blow as it did, but much of the heavier blow is lost on it, and with four that adds up. A vätte's rövare also flees below 16 health, and one blow of a sword now leaves it 2 to 13, where it left 16 to 20: struck first it runs before it has struck at all, and the four are run after. A lower threshold does not mend it: with 10 or 8 points in place of 16 the four fall in the same time, and only one that all but never flees (2 points) brings it back to about what it was.
+
+**What will look odd until WP-2.173.** _Strike_ is 35 points with every weapon, as before, and the plain blow of a heavy weapon is now more than that: a människa's maul does 48 to 67 and her greatsword 48 on average. So the golden arc and the star that cost 35 vigor mark the smaller number. _Strike_ still adds its whole damage, and WP-2.173, which joins the style to the swing, ends it.
+
+**The wait between two blows** is 2.3 to 5.7 s and is told by an amber line and by the guard: nobody stands still in it now, the weight goes from foot to foot, and a beast sways twice as wide and breathes hard (`ANIMATOR_TUNING.waiting`). With the plain blows alone it is still a wait, and a fight without _Strike_ is slow.
+
+**Decided** 2026-12-25 (Niklas: "I agree with your other recommendations, however."): the numbers as recommended, with the människa's bärsärk at 235 health, her ulvhedin by its rule at 245 and a varg at 65. The recommendation that every blow be one a player can step out of is not taken: nobody steps out of a blow (D-1066), and the wind-ups that WP-2.172 had made longer for it went back to what they were. The text above is as the code is since.
+
+**What waits.** The other healths stand until phase 5, when constitution makes them anew.
+
+### D-1066 · 2026-12-25 · holds · Nobody steps out of a blow
+
+**Question** (WP-2.172, D-1065). Shall a blow miss whoever steps out of its reach during the wind-up? Until now it did, at more than 1 m beyond reach (D-837), and WP-2.172 had made wind-ups longer so that one who needs 0.25 s could do it with every people's blows.
+
+**Decided** 2026-12-25 (Niklas): "We're not doing an action rpg, so dodging is not manual just like swings are not. Should not be able to step away, really."
+
+**The rule** (`src/game/combat/combat.ts`). Whether a blow may be struck is settled as it begins: the target alive, hostile, in sight, in reach and ahead. From then on it lands, wherever the target goes. It comes to nothing only if the striker falls first or the target is dead by then. The rule is the same for the player's blows and abilities, for foes, beasts and dummies. Whoever is out of reach before a swing is due is not struck, since no swing begins.
+
+**One reach.** A foe with a weapon begins a blow from as far off as the player may, 3.5 m between the bodies, where it was 1.4 to 2.6 m. With the shorter reach a player avoided every blow of a slow foe without stepping out of any: by keeping 3 m off, by running off after each blow of its own, or by keeping at the end of its reach. Now whoever strikes such a foe can be struck by it. Where a foe stands to fight is its people's, as before: 1.0 m for a vätte, 1.3 a dvärg, 1.4 a människa, 1.8 an alv, 2.0 the draug and 2.2 a troll. It begins its first blow on the way there and lands it as it arrives. The teeth keep their own reach: a varg's 1 m, a jättevarg's 1.6 and a bjära's 0.6.
+
+**A foe keeps to its target.** While its blow is on its way it goes straight for the target, up to where it stands to fight, and turns with it; it neither flees nor goes home before the blow has landed. It also slows less as it comes to its place beside a target that goes on, so that a player who walks backward from a faster foe is caught up with. Before, such a foe trailed just out of its own reach and inside the player's, and took blows without striking.
+
+**A ledge** is a refuge as before for who stands back from its edge, for there neither sees the other (D-856). At the edge of a 3 m ledge the player strikes a foe on two legs below, and is struck by it. The vargar still cannot reach up.
+
+**A fight that is over** takes its blows with it: a player who is stood up anew by the reset or by a load is not struck by a blow begun before.
+
+**How far off a blow lands** on a player who runs straight away from its beginning, at 9 m/s, between the bodies, at the most over three seeds: a människa's 3.8 m, a dvärg's 5.2, an alv's 3.5, a vätte's 3.5, a troll's 6.7, the draug's 8.6, a varg's 1.8, a jättevarg's 3.0; a dummy, which cannot follow, 6.2. In a rage it is less, since a raging foe is faster. The slow ones visibly strike from afar. `tests/blowsLand.test.ts` holds each to a bound 0.2 to 0.3 m over it.
+
+**No ring.** The red ring under a foe that filled as its blow came is gone, for there is nothing to do about the blow. The ring still tells of a roar, a rise and a rage, and the figures' own wind-up stays.
+
+**What it replaces.** D-837's slack; D-1025's question of the facing at the landing; and in D-716 the lunges that a sidestep avoids.
+
+**Chance** takes the place of the step: evade, parry and block by the original's rules come with the attributes in phase 5 (P-057). Until then every blow lands.
+
+**What moving about still does,** measured against every people of rövare, bärsärk and ulvhedin and the draug, 40 s each, with foes that do not fall. One who goes round a foe at 3 m, keeps 3 m off or keeps at the end of its own reach is struck as often as one who stands. One who strikes, runs off and comes back as the next blow is due is struck as often by a människa's or an alv's, and less often by the slow ones and by a dagger: 5 times for 8 by the draug, 7 for 10 by a dvärg's rövare, 11 for 17 by a vätte's.
+
+**One who backs away the whole time**, in whole fights: a människa's, a dvärg's and an alv's rövare, and the bärsärkar of the människor and the vättar, leave the same health as to one who stands. An alv's bärsärk leaves 177 for 142, a människa's ulvhedin 140 for 112, an alv's 181 for 159, for one of their blows less lands. The heavy ones at 6 m/s come to the end of their leash and go home unbeaten: a troll's rövare after as many blows as one who stands takes, a dvärg's or a troll's bärsärk after one for three, their ulvhednar after two for five. The draug, at 3.2 m/s, is left behind, and neither strikes. So backing away can save a blow, and with the slow ones the fight is not won by it.
+
+**Open, with a recommendation.** One who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight and walking all. Shall that be closed too? **Recommended:** after the first play. It is the troll's own weakness, and it asks for running all the time.

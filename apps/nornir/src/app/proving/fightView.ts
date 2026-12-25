@@ -6,9 +6,8 @@
  *   head, flat-shaded in the palette: straw, timber, and a leather-bound sparring dummy. Blocky
  *   and toy-like, no faces (Rule 15). Each is placed relative to the eye every frame (Rule 4).
  * - **A hit** flashes the struck dummy pale for a moment and rocks it on its post away from the
- *   blow, on a spring. **A wind-up** (D-716) leans the striker back over the wind-up and throws
- *   it forward when the blow lands; a dummy's wind-up also lights a ring on the ground under it,
- *   the telegraph a sidestep will read. **A fall** tips the dummy onto its back; it stands again
+ *   blow, on a spring. **A wind-up** leans the striker back over the wind-up and throws it forward
+ *   when the blow lands. **A fall** tips the dummy onto its back; it stands again
  *   when the rules revive it. No gore, nothing left lying (Tone Rules).
  * - **The target** wears an amber ring at its foot, a dummy's or a wolf's (whose figures
  *   `ProvingWolves` draws). **The player**, fallen, lies face down ahead of the camera until it
@@ -46,7 +45,6 @@ const POST = 0x6b4f32;
 const FOOT = 0x574029;
 const ROPE = 0xd9cba0;
 const AMBER = 0xffb347;
-const TELEGRAPH = 0xe0603a;
 
 /** A lean on a spring: it follows `target`, and an impulse throws it (rad, rad/s). */
 class Spring {
@@ -95,8 +93,6 @@ class DummyView {
   fall = 0;
   windup: Windup | null = null;
   heading: number;
-  readonly telegraph: Mesh;
-  private readonly telegraphMat: MeshBasicNodeMaterial;
   readonly feet: Vec3d;
 
   constructor(
@@ -124,25 +120,6 @@ class DummyView {
     part(new BoxGeometry(0.14, 0.11, 1.15), POST, 1.5);
     part(new IcosahedronGeometry(0.19, 0), look.head, 1.86);
     this.root.add(this.pivot);
-
-    this.telegraphMat = new MeshBasicNodeMaterial({
-      color: new Color(TELEGRAPH),
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      side: DoubleSide,
-      fog: false,
-    });
-    this.telegraph = new Mesh(new RingGeometry(0.75, 1.0, 32), this.telegraphMat);
-    this.telegraph.rotation.x = -Math.PI / 2;
-    this.telegraph.position.y = 0.04;
-    this.telegraph.renderOrder = 3;
-    this.root.add(this.telegraph);
-  }
-
-  setTelegraph(k: number): void {
-    this.telegraphMat.opacity = 0.85 * k;
-    this.telegraph.visible = k > 0.01;
   }
 }
 
@@ -271,7 +248,6 @@ export class FightView implements SceneExtra {
       v.fall = approach(v.fall, f.dead ? 1 : 0, dt * FALL_RATE);
       v.flash = Math.max(0, v.flash - dt / 0.18);
       for (const m of v.materials) m.emissive.setScalar(0.55 * v.flash);
-      v.setTelegraph(v.windup ? 0.35 + 0.65 * k(v.windup) : 0);
     }
     // The ring at the target's foot: a dummy's, or another figure's (a wolf's, `rootOf`).
     const target =

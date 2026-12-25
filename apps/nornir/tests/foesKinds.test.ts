@@ -49,10 +49,12 @@ import {
   PROVING_ULVHEDIN,
   provingFoeCount,
 } from '../src/game/proving';
+import { RULES } from '../src/game/rules';
 import { WOLVES } from '../src/game/wolves';
 import { foesArena, testLayout } from './foesArena';
 
 const SEED = 1983;
+const perSecond = (n: FoeNumbers) => ('perSecond' in n.blow ? n.blow.perSecond : NaN);
 const DEG = Math.PI / 180;
 const ROOT = join(import.meta.dirname, '..');
 const stub = stubPartCatalog();
@@ -234,31 +236,30 @@ describe('foe numbers: one table', () => {
   it('has the proposed numbers of each row', () => {
     const line = (n: FoeNumbers) => [
       n.health,
-      ...n.swing.damage,
-      n.swing.interval,
+      ...('perSecond' in n.blow ? [n.blow.perSecond] : [...n.blow.damage, n.blow.interval]),
       n.swing.windup,
-      n.swing.reach,
+      n.stand,
       Math.round(n.swing.arc / DEG),
       n.speed.chase,
     ];
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
-      rovare: [110, 14, 18, 2.2, 0.5, 1.8, 120, 7.5],
-      'rovare.dvarg': [180, 20, 24, 2.8, 0.7, 1.7, 120, 6],
-      'rovare.alv': [95, 10, 13, 1.6, 0.4, 2.2, 120, 8.6],
-      'rovare.vatte': [40, 5, 7, 1.8, 0.45, 1.4, 120, 7.1],
-      'rovare.troll': [280, 30, 38, 3, 0.8, 2.6, 120, 6],
-      barsark: [215, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
-      'barsark.dvarg': [350, 21, 25, 2.8, 0.7, 1.7, 120, 6],
-      'barsark.alv': [185, 11, 14, 1.6, 0.4, 2.2, 120, 8.6],
-      'barsark.vatte': [80, 6, 8, 1.8, 0.45, 1.4, 120, 7.1],
-      'barsark.troll': [380, 32, 41, 3, 0.8, 2.6, 120, 6],
-      ulvhedin: [225, 15, 19, 2.2, 0.5, 1.8, 120, 7.5],
-      'ulvhedin.dvarg': [370, 21, 25, 2.8, 0.7, 1.7, 120, 6],
-      'ulvhedin.alv': [195, 11, 14, 1.6, 0.4, 2.2, 120, 8.6],
-      'ulvhedin.vatte': [85, 6, 8, 1.8, 0.45, 1.4, 120, 7.1],
-      'ulvhedin.troll': [400, 32, 41, 3, 0.8, 2.6, 120, 6],
-      draug: [260, 34, 42, 3.4, 1, 2.4, 150, 3.2],
-      bjara: [18, 3, 5, 1.5, 0.4, 0.6, 120, 7.5],
+      rovare: [110, 6.8, 0.5, 1.4, 120, 7.5],
+      'rovare.dvarg': [180, 7.5, 0.7, 1.3, 120, 6],
+      'rovare.alv': [95, 7.1, 0.4, 1.8, 120, 8.6],
+      'rovare.vatte': [40, 3.3, 0.45, 1, 120, 7.1],
+      'rovare.troll': [280, 8.3, 0.8, 2.2, 120, 6],
+      barsark: [235, 6.4, 0.5, 1.4, 120, 7.5],
+      'barsark.dvarg': [350, 6.6, 0.7, 1.3, 120, 6],
+      'barsark.alv': [185, 5.1, 0.4, 1.8, 120, 8.6],
+      'barsark.vatte': [80, 2.4, 0.45, 1, 120, 7.1],
+      'barsark.troll': [380, 8.2, 0.8, 2.2, 120, 6],
+      ulvhedin: [245, 6.7, 0.5, 1.4, 120, 7.5],
+      'ulvhedin.dvarg': [370, 6.9, 0.7, 1.3, 120, 6],
+      'ulvhedin.alv': [195, 5.4, 0.4, 1.8, 120, 8.6],
+      'ulvhedin.vatte': [85, 2.5, 0.45, 1, 120, 7.1],
+      'ulvhedin.troll': [400, 8.6, 0.8, 2.2, 120, 6],
+      draug: [260, 7.5, 1, 2, 150, 3.2],
+      bjara: [18, 3, 5, 1.5, 0.4, 0.2, 120, 7.5],
     });
     const r = FOES.variants.rovare;
     expect([r.aggro.day, r.aggro.night, r.shout, r.group.assist]).toEqual([16, 20, 0.8, 20]);
@@ -275,28 +276,32 @@ describe('foe numbers: one table', () => {
       'ulvhedin.troll',
     ]);
     // A bärsärk is to its people's rövare what the människa is to hers: as it moves, sees, reaches
-    // and strikes, it is of its people, with more health and a point or two more to a blow.
+    // and winds up, it is of its people, with more health. Calm it does about as much a second, or
+    // less: its rage has the rest (WP-2.172).
     for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
       const n: FoeNumbers = FOES.variants[`barsark${p}`];
       const robber: FoeNumbers = FOES.variants[`rovare${p}`];
       for (const k of ['speed', 'accel', 'turnRate', 'body', 'aggro', 'flee', 'slot'] as const)
         expect(n[k], `${p} ${k}`).toEqual(robber[k]);
-      for (const k of ['interval', 'windup', 'arc', 'reach'] as const)
-        expect(n.swing[k], `${p} ${k}`).toBe(robber.swing[k]);
-      for (const i of [0, 1]) {
-        expect(n.swing.damage[i]).toBeGreaterThan(robber.swing.damage[i]);
-        expect(n.swing.damage[i]).toBeLessThanOrEqual(robber.swing.damage[i] + 3);
-      }
+      expect(n.swing, `${p} swing`).toEqual(robber.swing);
+      const share = perSecond(n) / perSecond(robber);
+      expect(share, p).toBeGreaterThan(0.7);
+      expect(share, p).toBeLessThan(1.05);
       const more = n.health / robber.health;
       if (p === '.troll') expect(more).toBeCloseTo(1.36, 2);
-      else expect(Math.abs(more - 215 / 110)).toBeLessThan(0.05);
+      else if (p === '') expect(more).toBeCloseTo(235 / 110, 2);
+      else expect(Math.abs(more - 1.95)).toBeLessThan(0.06);
     }
-    // An ulvhedin is its people's bärsärk in all but its health, which is one share of it for all.
+    // An ulvhedin is its people's bärsärk in all but its health and its damage a second, each one
+    // share of the bärsärk's for all (the second since WP-2.172).
     for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
-      const { health, ...wolf }: FoeNumbers = FOES.variants[`ulvhedin${p}`];
-      const { health: bear, ...rest }: FoeNumbers = FOES.variants[`barsark${p}`];
+      const { health, blow, ...wolf }: FoeNumbers = FOES.variants[`ulvhedin${p}`];
+      const { health: bear, blow: calm, ...rest }: FoeNumbers = FOES.variants[`barsark${p}`];
       expect(wolf, p).toEqual(rest);
       expect(Math.abs(health - 1.05 * bear), p).toBeLessThanOrEqual(2.5);
+      const more =
+        'perSecond' in blow && 'perSecond' in calm && blow.perSecond - 1.05 * calm.perSecond;
+      expect(Math.abs(Number(more)), p).toBeLessThanOrEqual(0.05 + 1e-9);
     }
     const more = (id: 'rovare.dvarg' | 'rovare.alv' | 'rovare.vatte') => {
       const n: FoeNumbers = FOES.variants[id];
@@ -326,9 +331,8 @@ describe('foe numbers: one table', () => {
       turn: 0.7,
       shape: SHAPE_RULE,
       speed: 1.25,
-      haste: 1.5,
       taken: 1.5,
-      spent: { for: 6, speed: 0.6, haste: 0.75, taken: 1.5 },
+      spent: { for: 6, speed: 0.6, haste: -1 / 3, taken: 1.5 },
     });
     expect(FOES.draug).toEqual({ wake: 8, rise: 1.5, dayLeash: 25, dissolve: 1.8 });
     expect(FOES.bjara).toEqual({
@@ -346,12 +350,19 @@ describe('foe numbers: one table', () => {
     for (const [id, n] of rows) {
       expect(n.health, id).toBeGreaterThan(0);
       expect(n.regen, id).toBeGreaterThanOrEqual(0);
-      expect(n.swing.damage[0], id).toBeLessThanOrEqual(n.swing.damage[1]);
-      expect(n.swing.windup, id).toBeLessThan(n.swing.interval);
+      if ('perSecond' in n.blow) expect(n.blow.perSecond, id).toBeGreaterThan(0);
+      else {
+        expect(n.blow.damage[0], id).toBeLessThanOrEqual(n.blow.damage[1]);
+        expect(n.blow.interval, id).toBeGreaterThanOrEqual(RULES.swing.least);
+      }
+      // Shorter than the shortest swing there can be: a blow is over before the next is announced.
+      expect(n.swing.windup, id).toBeLessThan(RULES.swing.least);
       expect(n.swing.arc, id).toBeLessThanOrEqual(Math.PI);
-      // The slot lies inside the reach, and the reach inside the player's.
-      expect(n.slot.inside, id).toBeLessThan(n.swing.reach);
-      expect(n.swing.reach, id).toBeLessThan(COMBAT.melee.reach);
+      // One stands well inside its reach, which is the player's own for whoever has a weapon.
+      expect(n.stand, id).toBeGreaterThan(0);
+      expect(n.stand + n.slot.hold, id).toBeLessThan(n.swing.reach);
+      if ('perSecond' in n.blow) expect(n.swing.reach, id).toBe(COMBAT.melee.reach);
+      else expect(n.swing.reach, id).toBeLessThan(COMBAT.melee.reach);
       expect(n.aggro.day, id).toBeLessThanOrEqual(n.aggro.night);
       expect(n.group.min, id).toBeLessThanOrEqual(n.group.usual);
       expect(n.group.usual, id).toBeLessThanOrEqual(n.group.max);

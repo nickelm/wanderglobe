@@ -1,6 +1,6 @@
 /**
  * The foes on the proving ground's page (WP-2.161): the foes' rules over the fight's combat, their
- * figures through `FoeView`, the telegraph ring under each, and what the panel's buttons and the
+ * figures through `FoeView`, the ring of a mood under each, and what the panel's buttons and the
  * address ask for. The host of the bärsärk, the ulvhedin, the draug, the rövare of every people and
  * the bjära, beside the wolves' (`ProvingWolves`), whose rules the varg and the jättevarg keep.
  *
@@ -15,9 +15,9 @@
  *   time. Their events make and drop figures and are told to them with the combat's: a wind-up,
  *   a blow, a hit, the roar, the rage, the rise, the fall. Each figure is drawn between its
  *   foe's last two steps and placed relative to the eye (Rule 4).
- * - **The telegraph.** A ring under a foe winding up its blow, filling as the blow nears
- *   (D-716), and the same under a bärsärk's roar, an ulvhedin's howl and a draug's rise; one
- *   that rages keeps a faint one beating under it.
+ * - **The ring.** Under a bärsärk's roar, an ulvhedin's howl and a draug's rise, filling as the
+ *   rage or the fight nears; one that rages keeps a faint one beating under it. A blow has none:
+ *   nobody steps out of it (D-1066).
  * - **The figures** are the character system's on the page's shared surface (`foeFigure.ts`),
  *   plain boxes until the characters' files are there, and the yarn hare (`bjaraView.ts`).
  * - **The cost.** The rules' main-thread time each frame (`ms`) and the figures' (`viewMs`),
@@ -62,7 +62,8 @@ import type { FoeDrawn, FoeView } from './foeView';
 import type { SurfaceSource } from './hero';
 import type { SceneExtra } from './scene';
 
-const TELEGRAPH = 0xe0603a;
+/** The color of the ring that tells of the roar, the howl, the rise and the rage. */
+const MOOD_RING = 0xe0603a;
 /** The ring is made for a body of this radius (m), and is larger or smaller by the foe's. */
 const RING_BODY = 0.35;
 /** How large the rings under a foe are, for the body it has now. */
@@ -208,8 +209,7 @@ interface Entry {
   anchor: Group;
   ring: Mesh;
   ringMat: MeshBasicNodeMaterial;
-  windup: { at: number; duration: number } | null;
-  /** The kind's own warning: the roar, the rise. */
+  /** What the kind tells ahead: the roar, the rise. */
   telegraph: { at: number; duration: number } | null;
   drawn: FoeDrawn & { spot: Vec3d; forward: Vec3d; feet: Vec3d };
 }
@@ -365,21 +365,11 @@ export class ProvingFoes implements SceneExtra {
       // A roar or a rise that is over or was broken off takes its ring with it.
       if ((e.type === 'mood' && e.from === 'rouse') || (e.type === 'state' && e.from === 'rise'))
         en.telegraph = null;
-      if (e.type === 'state' && (e.state === 'return' || e.state === 'dead'))
-        en.windup = en.telegraph = null;
+      if (e.type === 'state' && (e.state === 'return' || e.state === 'dead')) en.telegraph = null;
       en.view.tell(e);
     }
     const now = this.combat.time;
-    for (const ev of events) {
-      if (ev.type === 'windup') {
-        const en = this.entries.get(ev.id);
-        if (en) en.windup = { at: this.clock, duration: ev.duration };
-      } else if (ev.type === 'hit' || ev.type === 'miss' || ev.type === 'death') {
-        const by = this.entries.get(ev.id);
-        if (by) by.windup = null;
-      }
-      for (const en of this.entries.values()) en.view.take(ev, now);
-    }
+    for (const ev of events) for (const en of this.entries.values()) en.view.take(ev, now);
     const a = this.rules.alpha;
     const r = this.ground.radius;
     for (const e of this.entries.values()) {
@@ -407,12 +397,11 @@ export class ProvingFoes implements SceneExtra {
       // They widen and narrow with a change of shape.
       const { scale } = e.anchor;
       scale.setScalar(scale.x + (ringScale(foe) - scale.x) * Math.min(1, dt * 8));
-      if (e.windup && this.clock - e.windup.at > e.windup.duration + 0.3) e.windup = null;
       if (e.telegraph && this.clock - e.telegraph.at > e.telegraph.duration + 0.3)
         e.telegraph = null;
       const beat = 0.5 - 0.5 * Math.cos(this.clock * 1.6 * 2 * Math.PI);
       const rage = foe.alive && foe.mood === 'rage' ? 0.2 + 0.2 * beat : 0;
-      e.ringMat.opacity = Math.max(this.filled(e.windup), this.filled(e.telegraph), rage);
+      e.ringMat.opacity = Math.max(this.filled(e.telegraph), rage);
       e.ring.visible = e.ringMat.opacity > 0;
     }
     this.viewMs += (performance.now() - t1 - this.viewMs) * 0.1;
@@ -513,7 +502,7 @@ export class ProvingFoes implements SceneExtra {
     const anchor = new Group();
     anchor.scale.setScalar(ringScale(f));
     const ringMat = new MeshBasicNodeMaterial({
-      color: new Color(TELEGRAPH),
+      color: new Color(MOOD_RING),
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -543,7 +532,6 @@ export class ProvingFoes implements SceneExtra {
       anchor,
       ring,
       ringMat,
-      windup: null,
       telegraph: null,
       drawn,
     });

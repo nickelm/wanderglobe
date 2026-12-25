@@ -1,33 +1,23 @@
 /**
  * The wolves on the proving ground's page (WP-2.127): the wolves' rules over the fight's combat,
- * their figures through `WolfView`, the bite's telegraph under each, and the panel's buttons.
+ * their figures through `WolfView`, and the panel's buttons.
  *
  * - **Packs.** The buttons (and `?wolves=2|3|4`) start a pack resting at the layout's den,
  *   replacing any there; × takes them away; the page's reset (R) puts every pack back at its den.
  *   With `?dev`, `spawnAt(x, y, n)` adds a pack anywhere, for the tools. A pack may have a
  *   jättevarg above it (WP-2.161): the J button, `?wolves=3j` (`packOf`), `{ leader: true }`.
  * - **The jättevarg** is the wolf's figure in another look (`WolfLook`): 1.8 times the size, by
- *   its numbers, in a dark coat; its telegraph ring, the target's ring and its shape for a click
- *   are larger by as much.
+ *   its numbers, in a dark coat; the target's ring and its shape for a click are larger by as
+ *   much.
  * - **Each frame** the rules read the combat events the fight drained and step with the frame's
  *   time; their events make and drop figures, and with the combat's they become cues: a bite's
  *   wind-up, the bite, a hit, the howl, fleeing, death. Each figure is drawn between its wolf's
  *   last two steps and placed relative to the eye (Rule 4).
- * - **The telegraph.** A ring under a wolf winding up its bite, filling as the bite nears (D-716).
  * - **The figure** is Quaternius's wolf once its file has loaded (`gltfWolf.ts`), the blocky
  *   stand-in before that, if it fails, and under `?wolf=blocky`.
  * - **The cost.** The rules' main-thread time each frame (`ms`, smoothed), for the readout.
  */
-import {
-  Color,
-  DoubleSide,
-  Group,
-  Matrix4,
-  Mesh,
-  MeshBasicNodeMaterial,
-  RingGeometry,
-  Vector3,
-} from 'three/webgpu';
+import { Group, Matrix4, Vector3 } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
@@ -40,8 +30,6 @@ import type { Projector } from './fightHud';
 import type { SceneExtra } from './scene';
 import { JATTEVARG_COAT } from './wolfView';
 import type { WolfLook, WolfView, WolfViewFactory } from './wolfView';
-
-const TELEGRAPH = 0xe0603a;
 
 /** A pack as the page starts it: its wolves, and whether a jättevarg leads them. */
 export interface PackSpec {
@@ -66,11 +54,8 @@ export function lookOf(w: Pick<Wolf, 'n' | 'leader'>): WolfLook {
 interface Entry {
   wolf: Wolf;
   view: WolfView;
-  /** Under the figure's root, scaled to the wolf's size: the rings hang from it. */
+  /** Under the figure's root, scaled to the wolf's size: the target's ring hangs from it. */
   anchor: Group;
-  ring: Mesh;
-  ringMat: MeshBasicNodeMaterial;
-  windup: { at: number; duration: number } | null;
   /** Where its feet were last drawn, planet-centered (m), once they were. */
   feet: Vec3d;
   placed: boolean;
@@ -95,7 +80,6 @@ export class ProvingWolves implements SceneExtra {
   ms = 0;
   private factory: WolfViewFactory;
   private readonly den: DenPiece | null;
-  private clock = 0;
 
   constructor(
     readonly ground: ProvingGround,
@@ -173,7 +157,6 @@ export class ProvingWolves implements SceneExtra {
 
   /** One frame of `dt` seconds: the rules, then the figures. */
   frame(dt: number, events: readonly CombatEvent[]): void {
-    this.clock += dt;
     const t0 = performance.now();
     this.rules.observe(events);
     this.rules.step(dt);
@@ -189,24 +172,16 @@ export class ProvingWolves implements SceneExtra {
       if (ev.type === 'windup') {
         const en = this.entries.get(ev.id);
         if (en) {
-          en.windup = { at: this.clock, duration: ev.duration };
           en.view.cue({ type: 'windup', duration: ev.duration });
         }
       } else if (ev.type === 'hit' || ev.type === 'miss') {
         const by = this.entries.get(ev.id);
-        if (by) {
-          by.windup = null;
-          by.view.cue({ type: 'bite' });
-        }
+        if (by) by.view.cue({ type: 'bite' });
         if (ev.type === 'hit') this.entries.get(ev.target)?.view.cue({ type: 'hit' });
       } else if (ev.type === 'slow') {
         this.entries.get(ev.target)?.view.cue({ type: 'hit' });
       } else if (ev.type === 'death') {
-        const en = this.entries.get(ev.id);
-        if (en) {
-          en.windup = null;
-          en.view.cue({ type: 'death' });
-        }
+        this.entries.get(ev.id)?.view.cue({ type: 'death' });
       }
     }
     const now = this.combat.time;
@@ -222,12 +197,6 @@ export class ProvingWolves implements SceneExtra {
         },
         dt,
       );
-      const k = e.windup
-        ? Math.min(1, Math.max(0, (this.clock - e.windup.at) / Math.max(0.05, e.windup.duration)))
-        : 0;
-      if (e.windup && k >= 1 && this.clock - e.windup.at > e.windup.duration + 0.3) e.windup = null;
-      e.ringMat.opacity = e.windup ? 0.85 * (0.35 + 0.65 * k) : 0;
-      e.ring.visible = e.windup !== null;
     }
   }
 
@@ -316,29 +285,12 @@ export class ProvingWolves implements SceneExtra {
     view.look?.(look);
     const anchor = new Group();
     anchor.scale.setScalar(look.size);
-    const ringMat = new MeshBasicNodeMaterial({
-      color: new Color(TELEGRAPH),
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      side: DoubleSide,
-      fog: false,
-    });
-    const ring = new Mesh(new RingGeometry(0.85, 1.1, 32), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.04;
-    ring.renderOrder = 3;
-    ring.visible = false;
-    anchor.add(ring);
     view.root.add(anchor);
     this.group.add(view.root);
     this.entries.set(w.id, {
       wolf: w,
       view,
       anchor,
-      ring,
-      ringMat,
-      windup: null,
       feet: new Vec3d(),
       placed: false,
     });
@@ -347,8 +299,6 @@ export class ProvingWolves implements SceneExtra {
   private drop(id: string): void {
     const e = this.entries.get(id);
     if (!e) return;
-    e.ring.geometry.dispose();
-    e.ringMat.dispose();
     e.view.dispose();
     this.entries.delete(id);
   }
