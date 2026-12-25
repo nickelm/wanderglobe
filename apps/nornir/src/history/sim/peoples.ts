@@ -574,6 +574,9 @@ const PLACE_WORDS: Record<PlaceKind, string> = {
   'open ground': 'on open ground',
   harbor: 'on a good harbor',
   ford: 'at the ford',
+  'mountain hall': 'in the mountain',
+  'low hill': 'under a low hill',
+  cave: 'in a cave',
 };
 /** What the time makes of a kind of place: heights are for the early years, harbors for the late. */
 const FASHION: Partial<Record<PlaceKind, readonly [early: number, late: number]>> = {

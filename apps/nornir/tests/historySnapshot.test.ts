@@ -1,9 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
+import { CubeGrid } from '@nickelm/wanderglobe/core';
 import { describe, expect, it } from 'vitest';
 import { buildSnapshot } from '../src/history/snapshot/build';
-import { decodeSnapshot, encodeSnapshot, PLACE_KINDS } from '../src/history/snapshot/format';
+import {
+  CAVE_KINDS,
+  DAM_REACH,
+  decodeSnapshot,
+  encodeSnapshot,
+  NECK_COASTS,
+  NECK_WIDTH,
+  PLACE_KINDS,
+  UNDER_KINDS,
+} from '../src/history/snapshot/format';
 import type { HistorySnapshot } from '../src/history/snapshot/format';
 import * as tables from '../src/history/snapshot/tables';
 
@@ -49,6 +59,93 @@ function checkSnapshot(s: Readonly<HistorySnapshot>): void {
   expect(Object.keys(s)).not.toContain('roads');
   expect(Object.keys(r)).not.toContain('people');
   for (const f of s.features) for (const at of f.regions) expect(at).toBeLessThan(r.count);
+  checkSites(s);
+}
+
+/** The sites of version 3: places under the ground, caves, necks of land and dams. */
+function checkSites(s: Readonly<HistorySnapshot>): void {
+  const { regions: r, places: p, caves, necks, dams } = s;
+  const under = Array.from(p.kind, (k) => UNDER_KINDS.has(PLACE_KINDS[k]));
+  // Those above come first, so that what counts them does not count a place under the ground.
+  expect(under.lastIndexOf(false)).toBeLessThan(under.indexOf(true));
+  const marshes = (at: number): boolean =>
+    ['wetland', 'mangrove', 'ice sheet'].includes(tables.BIOMES[s.grid.biome[at]]);
+  const cellOf = nearestCell(s);
+  for (let i = 0; i < p.count; i++) {
+    expect(p.overhead[i] > 0, `place ${i}`).toBe(under[i]);
+    expect(p.bedrock[i]).toBeLessThan(tables.FIRST_COVER);
+    expect(p.cave[i]).toBeLessThan(caves.count);
+    if (p.cave[i] >= 0) expect(caves.region[p.cave[i]]).toBe(p.region[i]);
+    if (!under[i]) continue;
+    // Nobody digs in marsh or on a flood plain.
+    expect(p.flags[i] & tables.PLACE_RIVER, `place ${i}`).toBe(0);
+    expect(marshes(cellOf(p.dir, i)), `place ${i}`).toBe(false);
+    if (PLACE_KINDS[p.kind[i]] === 'mountain hall') expect(p.overhead[i]).toBeGreaterThan(70);
+  }
+  const share = (of: (typeof PLACE_KINDS)[number]): number =>
+    new Set(p.region.filter((_, i) => PLACE_KINDS[p.kind[i]] === of)).size / r.count;
+  expect(share('mountain hall')).toBeGreaterThan(0.02);
+  expect(share('mountain hall')).toBeLessThan(0.35);
+  expect(share('low hill')).toBeGreaterThan(0.3);
+
+  expect(caves.count).toBeGreaterThan(40);
+  expect(caves.count).toBeLessThan(600);
+  for (let i = 0; i < caves.count; i++) {
+    expect(caves.kind[i]).toBeLessThan(CAVE_KINDS.length);
+    expect(caves.length[i]).toBeGreaterThan(0);
+    expect(caves.levels[i]).toBeGreaterThan(0);
+    const sea = CAVE_KINDS[caves.kind[i]] === 'sea cave';
+    if (sea) expect(r.coast[caves.region[i]]).toBeGreaterThan(0);
+  }
+
+  for (let i = 0; i < necks.count; i++) {
+    expect(necks.regions[i * NECK_WIDTH]).toBeGreaterThanOrEqual(0);
+    expect(necks.length[i]).toBeLessThan(40e3);
+    expect(necks.top[i]).toBeLessThan(90);
+    if (necks.detour[i] >= 0) expect(necks.detour[i]).toBeGreaterThan(200e3);
+    // Each mouth looks out on some coast, the nearest first.
+    for (const [coasts, ways] of [
+      [necks.fromCoasts, necks.fromDistance],
+      [necks.toCoasts, necks.toDistance],
+    ] as const) {
+      const at = i * NECK_COASTS;
+      const n = [...coasts.subarray(at, at + NECK_COASTS)].filter((c) => c >= 0).length;
+      for (let k = 1; k < n; k++) expect(ways[at + k]).toBeGreaterThanOrEqual(ways[at + k - 1]);
+      for (let k = 0; k < n; k++) expect(r.coast[coasts[at + k]]).toBeGreaterThan(0);
+    }
+  }
+
+  expect(dams.count).toBeGreaterThan(5);
+  for (let i = 0; i < dams.count; i++) {
+    expect(dams.height[i]).toBeGreaterThanOrEqual(10);
+    expect(dams.height[i]).toBeLessThanOrEqual(60);
+    expect(dams.water[i]).toBeGreaterThan(0);
+    expect(dams.above[i * DAM_REACH]).toBe(dams.region[i]);
+    expect(dams.below[i * DAM_REACH]).toBe(dams.region[i]);
+  }
+}
+
+/** The cell of the grid a direction of a table lies in, by its region's cells. */
+function nearestCell(s: Readonly<HistorySnapshot>): (dirs: Float32Array, i: number) => number {
+  const { centers } = new CubeGrid(s.grid.n);
+  const cells = new Map<number, number[]>();
+  s.grid.region.forEach((q, c) => {
+    const list = cells.get(q);
+    if (list) list.push(c);
+    else cells.set(q, [c]);
+  });
+  return (dirs, i) => {
+    let best = -1;
+    let most = -2;
+    for (const c of cells.get(s.places.region[i])!) {
+      const dot =
+        centers[c * 3] * dirs[i * 3] +
+        centers[c * 3 + 1] * dirs[i * 3 + 1] +
+        centers[c * 3 + 2] * dirs[i * 3 + 2];
+      if (dot > most) [best, most] = [c, dot];
+    }
+    return best;
+  };
 }
 
 describe('the snapshot of the world', () => {
@@ -69,7 +166,7 @@ describe('the snapshot of the world', () => {
   it('refuses a changed file and an unknown version', () => {
     const text = readFileSync(committed, 'utf8');
     expect(() => decodeSnapshot(text.replace('"seed":"1983"', '"seed":"1984"'))).toThrow(/digest/);
-    expect(() => decodeSnapshot(text.replace('"version":2', '"version":3'))).toThrow(/version/i);
+    expect(() => decodeSnapshot(text.replace('"version":3', '"version":4'))).toThrow(/version/i);
   });
 
   it('builds on another world, the same each time', () => {

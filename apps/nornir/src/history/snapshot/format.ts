@@ -8,6 +8,9 @@
  *
  * It holds geography alone (D-1126): where a settlement could stand and how good the place is, never
  * where the engine has put one, nor its roads. Which towns there are is the history's to decide.
+ * Since version 3 it also says where a people could live under the ground, where there may be caves,
+ * where two seas lie close to each other, and where a valley could hold a dam: possible sites only,
+ * never a wish that somebody use them.
  *
  * The file is JSON with its typed arrays in base64. It is read-only: `decodeSnapshot` checks the
  * format, the version and the digest and freezes what can be frozen, and the simulation's tests
@@ -19,7 +22,7 @@
  */
 
 export const SNAPSHOT_FORMAT = 'nornir-history-snapshot';
-export const SNAPSHOT_VERSION = 2;
+export const SNAPSHOT_VERSION = 3;
 
 /** The coarse grid the regions were grown on: for drawing maps and finding a place's region. */
 export interface SnapshotGrid {
@@ -53,6 +56,8 @@ export interface SnapshotRegions {
   top: Float32Array;
   /** Mean height difference between neighboring cells (m). */
   relief: Float32Array;
+  /** The most the ground rises within 12 km of any place in it (m): its steepest side. */
+  rise: Float32Array;
   /** Annual mean temperature and the half-range between seasons (°C). */
   temperature: Float32Array;
   season: Float32Array;
@@ -72,6 +77,8 @@ export interface SnapshotRegions {
   forest: Float32Array;
   /** Largest river (m³/s). */
   river: Float32Array;
+  /** Share of cells that are marsh: wetland and mangrove. */
+  marsh: Float32Array;
   /** Share of cells with a lake. */
   lake: Float32Array;
   /** Share of cells on the sea. */
@@ -117,8 +124,14 @@ export const PLACE_KINDS = [
   'open ground',
   'harbor',
   'ford',
+  // Under the ground, since version 3.
+  'mountain hall',
+  'low hill',
+  'cave',
 ] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
+/** Places to live under the ground: into a mountain, under a bank or a low hill, in a cave. */
+export const UNDER_KINDS: ReadonlySet<PlaceKind> = new Set(['mountain hall', 'low hill', 'cave']);
 
 /** The places where a settlement could stand, a few in every region, some kilometers apart. */
 export interface SnapshotPlaces {
@@ -131,6 +144,81 @@ export interface SnapshotPlaces {
   quality: Float32Array;
   /** `PLACE_PORT | PLACE_RIVER | PLACE_COAST`. */
   flags: Uint8Array;
+  /** The rock beneath, an index into `ROCKS`, never a loose cover. */
+  bedrock: Uint8Array;
+  /**
+   * Rock and earth over a room dug level into the slope (m), judged from the coarse ground: half the
+   * rise near it. 0 for places above ground.
+   */
+  overhead: Float32Array;
+  /** The cave that opens there, an index into `caves`; −1 for none. */
+  cave: Int16Array;
+}
+
+export const CAVE_KINDS = ['karst cave', 'lava tube', 'sea cave'] as const;
+export type CaveKind = (typeof CAVE_KINDS)[number];
+
+/**
+ * Caves there may be, by their mouths. An estimate from rock, climate and relief (`caves.ts`), until
+ * the engine names its own potential caves (D-322).
+ */
+export interface SnapshotCaves {
+  count: number;
+  dir: Float32Array;
+  region: Int16Array;
+  /** Index into `CAVE_KINDS`, and the rock it lies in, into `ROCKS`. */
+  kind: Uint8Array;
+  rock: Uint8Array;
+  /** Length of its passages (m), its levels, and the ground above its deepest part (m). */
+  length: Float32Array;
+  levels: Uint8Array;
+  overhead: Float32Array;
+  /** How much water runs or stands in it, 0..1. */
+  water: Float32Array;
+}
+
+/** Columns a neck has for regions on its line, and for coasts each mouth looks out on. */
+export const NECK_WIDTH = 4;
+export const NECK_COASTS = 8;
+
+/** Where two seas, or two shores of one sea that are far apart by ship, have little land between them. */
+export interface SnapshotNecks {
+  count: number;
+  /** Unit directions of the two shores, `from` and `to`. */
+  from: Float32Array;
+  to: Float32Array;
+  /** The regions its line crosses, from the first shore, `NECK_WIDTH` a neck, −1 for none. */
+  regions: Int16Array;
+  /** Length over land and the highest ground on the line (m). */
+  length: Float32Array;
+  top: Float32Array;
+  /** Largest river on the line (m³/s). */
+  river: Float32Array;
+  /** The way round by sea (m), −1 where no ship can go round. */
+  detour: Float32Array;
+  /** Coasts that lie nearest by sea off each shore, `NECK_COASTS` a neck, −1 for none; and how far (m). */
+  fromCoasts: Int16Array;
+  fromDistance: Float32Array;
+  toCoasts: Int16Array;
+  toDistance: Float32Array;
+}
+
+/** Columns a dam site has for the regions along the river above and below it. */
+export const DAM_REACH = 4;
+
+/** Where a river passes between two slopes that could hold a dam; candidates only. */
+export interface SnapshotDams {
+  count: number;
+  dir: Float32Array;
+  region: Int16Array;
+  /** The river there (m³/s), and the greatest height the slopes would bear (m). */
+  river: Float32Array;
+  height: Float32Array;
+  /** How far up the river the water would stand at that height (m). */
+  water: Float32Array;
+  /** Regions along the river: those the water would stand in, then those below, nearest first; −1 for none. */
+  above: Int16Array;
+  below: Int16Array;
 }
 
 /** A named thing of the engine's geography. Its engine name is left out: the peoples name it. */
@@ -170,6 +258,9 @@ export interface HistorySnapshot {
   edges: SnapshotEdges;
   crossings: SnapshotCrossings;
   places: SnapshotPlaces;
+  caves: SnapshotCaves;
+  necks: SnapshotNecks;
+  dams: SnapshotDams;
   features: SnapshotFeature[];
 }
 

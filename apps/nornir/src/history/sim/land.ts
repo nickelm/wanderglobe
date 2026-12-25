@@ -7,7 +7,7 @@
 import type { ConceptId } from '../../naming/types';
 import { clamp01, lerp, log, ramp } from '../maths';
 import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
-import { PLACE_KINDS } from '../snapshot/format';
+import { PLACE_KINDS, UNDER_KINDS } from '../snapshot/format';
 import { BIOMES, PROVINCES, ROCKS, PLACE_COAST, PLACE_PORT, PLACE_RIVER } from '../snapshot/tables';
 import type { BiomeName, ProvinceName, RockName } from '../snapshot/tables';
 
@@ -171,6 +171,7 @@ export class Land {
     for (let i = 0; i < p.count; i++) {
       const flags = p.flags[i];
       const kind = PLACE_KINDS[p.kind[i]];
+      if (UNDER_KINDS.has(kind)) continue;
       out[p.region[i]]?.push({
         place: i,
         dir: [p.dir[i * 3], p.dir[i * 3 + 1], p.dir[i * 3 + 2]],
