@@ -12,7 +12,7 @@
  *   a bound, the front pair and the hind pair together. The body bobs on the stride.
  * - **Resting.** The sitter sits on its haunches; a sniffer lowers its head; a howl sits up and
  *   lifts the head.
- * - **The bite.** Its wind-up crouches and draws the head back (the telegraph); the bite throws
+ * - **The bite.** Its wind-up crouches and draws the head back; the bite throws
  *   the body forward and snaps the head down.
  * - **A hit** flashes it pale and jolts it back. **Fleeing**, the tail tucks and the head drops.
  * - **Death.** It topples onto its side, lies a moment, and fades out; nothing stays.

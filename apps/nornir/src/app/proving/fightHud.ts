@@ -16,7 +16,7 @@
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
  *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
- * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them. A
+ * - **Numbers.** Damage, heals and a slow float up from the head of whoever took them. A
  *   critical hit's is larger and of a color of its own, whoever landed it (D-1029).
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
@@ -206,9 +206,6 @@ export class FightHud {
           break;
         case 'slow':
           this.float(e.target, 'Slowed', 'slow', now);
-          break;
-        case 'miss':
-          if (e.reason === 'evaded') this.float(e.target, 'Missed', 'miss', now);
           break;
       }
     }

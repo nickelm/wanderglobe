@@ -220,7 +220,7 @@ describe('the jättevarg: the host', () => {
     expect(extent(drawn[2].view.root).x / extent(drawn[0].view.root).x).toBeCloseTo(SIZE, 3);
   });
 
-  it('hangs the rings 1.8 times as wide under the leader', () => {
+  it('hangs the target’s ring 1.8 times as wide under the leader', () => {
     const { wolves } = host();
     wolves.spawn(2, { leader: true });
     const lead = wolves.entries.get('wolf-0-lead')!;
@@ -229,16 +229,12 @@ describe('the jättevarg: the host', () => {
       [lead, SIZE],
       [varg, 1],
     ] as const) {
-      // The target's ring hangs from `rootOf`, the telegraph beside it, both at the feet.
+      // The target's ring hangs from `rootOf`, at the feet, and nothing else does (D-1066).
       const anchor = wolves.rootOf(e.wolf.id)!;
       expect(anchor.parent).toBe(e.view.root);
-      expect(e.ring.parent).toBe(anchor);
+      expect(anchor.children).toEqual([]);
       expect(anchor.scale.toArray()).toEqual([size, size, size]);
       expect(e.view.root.scale.x).toBe(1);
-      e.ring.visible = true;
-      // The telegraph's outer edge: 1.1 m round a varg, 1.98 m round the jättevarg, outside its body.
-      expect(extent(anchor).x / 2).toBeCloseTo(1.1 * size, 3);
-      expect(extent(anchor).x / 2).toBeGreaterThan(e.wolf.fighter.spec.radius + 0.6);
     }
   });
 

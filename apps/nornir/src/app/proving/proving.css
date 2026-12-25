@@ -463,10 +463,6 @@ body {
   color: #a9cdf5;
 }
 
-.pg-miss {
-  color: #c0c6cc;
-}
-
 .pg-fallen {
   position: fixed;
   top: 42%;
