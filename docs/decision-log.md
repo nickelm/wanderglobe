@@ -7270,6 +7270,34 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 **Decision.** `apps/nornir/src/history/writer/` turns a proposed trace into operators that the engine already has, and a list of stones for a renderer to draw. It handles ruins, mounds and old roads; it refuses the other kinds with a sentence that says so. A trace names a place to within a district's cell, so the writer looks for level, dry and open ground within 3 km. A town's ruin opens a gate toward its oldest road, and the road is laid from that gate. An old road takes its line from the engine's aligner and follows the hill where the aligner would dig: 2 m of cut and 1.2 m of fill at most. Amends D-1111. **Rationale.** It needs no new operator and no change to the engine. **Consequence.** The writer runs after the ground exists, so it belongs to world assembly, not to the simulation. Its operators borrow the engine's source kinds `road`, `terraform` and `berm` for now; they need a kind of their own before the engine draws them (P-059, step 3).
 
-### D-1130 · 2026-12-25 · open · How the engine takes a history
+### D-1130 · 2026-12-25 · superseded by D-1141 · How the engine takes a history
 
 **Question.** The plan of D-1126 and the operators of D-1129 have no way into `openWorld`. **Today.** The engine places its own settlements, and the pictures of the first three traces come from an uncommitted copy of the render tool. **Recommendation.** P-059: given settlements as an optional input of the graph builder, the coarse pass split so that the history runs between its halves, and an `operators` option in `openWorld`, as a package on the world track. It changes the contract, which D-680 reserves for Niklas.
+
+### D-1140 · 2026-12-25 · holds · The history owns what peoples made and named
+
+**Decision** (Niklas, 2026-12-25: "the world geography gives the parameters for the history but the history will affect the world too. […] We made some fake history to get zone names and such, but this should all be refactored to be the domain of the history layer."). The land comes first and depends on no history; the history is told on it; the engine then builds the world with what the history left. Towns, villages, roads, building styles and the names of towns, hamlets, waters, heights and zones are the history's. The engine's own versions stay for a game without one. Completes D-046 and retires the interim styles of D-171 wherever a history is told. P-060.
+
+### D-1141 · 2026-12-25 · holds · The engine takes a given world between the two halves of the coarse pass
+
+**Decision** (Niklas, 2026-12-25, on P-059 with its contract change: "I approve your proposal"). The coarse pass parts into `coarseLand` and `coarseGraph`. Between them a caller may answer the land with a `WorldGiven`: settlements, cultures (a style and stocks of names), roads as lines of waypoints, and names by feature. `WorldGraphInput.given` and five types join the contract. The builder checks what it is given and refuses, with a reason, a place in the sea, in a lake or on another's cell. `openWorld` takes the history as a function and a key. **The key** is a token known before the history runs (`HISTORY_VERSION` and the seed), because a cached world must be found without telling its history again; P-059 had proposed a digest. Supersedes D-1130, amends D-980. **Consequence.** With nothing given, the digests at seeds 1983, 4 and 7 are the same. A change to the simulation, the naming or the plan must bump `HISTORY_VERSION`, or players keep the old world. **Limits.** Off by default (`?history=1`, or the start screen's box), and never on under `?bench`, whose paths follow the engine's roads. The record is not stored, only what it left standing.
+
+### D-1142 · 2026-12-25 · open · Great works may shape the land
+
+**Direction** (Niklas, 2026-12-25: "Yes, the world may be terraformed (Xerxes cutting canals into Greece for his fleet, the Suez Canal, the pyramids, etc), but all has its place"). **Question.** Within which bounds? D-124 lets a work only adopt what the land offers, and Rule 10 with D-045 gives the terrain's nudges to the director. **Recommendation.** A work needs a reason, a cost and consequences in the record; it is a bounded set of edit operators or a dam of the water plan; it never causes the physical world to be computed again; and where the ground refuses it, the chronicle does not claim that it stands (P-060). Accepting this amends D-124 and D-045. Until then the works exist in the simulation only.
+
+### D-1143 · 2026-12-25 · holds · Dvärgar and vättar live under the ground
+
+**Decision** (Niklas, 2026-12-25: "remember that dwarves and vättar dwell primarily underground. This should affect geography and history."). The snapshot tells where rock, hills and caves allow it; dvärgar settle in halls in the mountains and vättar in dwellings under low hills and farmland, with food, trade and dangers of their own. A minority may live above. **Rationale.** Until now a people's homeland was drawn before its kind, and the dvärgar of seed 1983 were lowland farmers.
+
+### D-1144 · 2026-12-25 · open · One mesher for caves and halls
+
+**Question.** Niklas: "we can cut dungeons using the tunnel code. Real caves can exist and be carved into dungeons." D-113 gives natural caves a field meshed by surface nets and built spaces a kit on a grid. Which makes a cave that has been carved into a hall? **Recommendation.** One signed distance field per site, with the tunnel code's cutters, for all three; the kit supplies doors, pillars and stairs as dressing. Amends D-113.
+
+### D-1145 · 2026-12-25 · open · Underground sites move ahead
+
+**Question.** WP-2.37 (sites) and the layouts of D-115 (phase 4) come late in the build order, and the history's halls wait for them. **Recommendation.** The order of P-060: operators and dams first, then underground sites, then the other works, then the history as the default. All of it on the world track after WP-2.124a and WP-2.174, which edit the same files.
+
+### D-1146 · 2026-12-25 · open · The director commissions a history
+
+**Question.** How does the historian "create specific possibilities" (Niklas, 2026-12-25) for the game? **Recommendation.** The director gives a list of wishes before the history starts. Wishes raise the weight of motives, and the game keeps, of several histories told from sub-seeds, the one that grants the most. No event is ever ordered.

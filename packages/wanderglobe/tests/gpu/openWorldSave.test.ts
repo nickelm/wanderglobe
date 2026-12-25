@@ -14,7 +14,7 @@ import { highestPeak } from '../../src/world/geography/finalRelief';
 import type { WorldGiven } from '../../src/world/graph/given';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { buildWorld, graphWorld } from '../../src/world/worldBuild';
-import { WorldStore } from '../../src/world/worldStore';
+import { WorldStore, worldKey } from '../../src/world/worldStore';
 import { openWorld } from '../../src/world/open/openWorld';
 import type { BuildStep, OpenWorldOptions } from '../../src/world/open/openWorld';
 import { coarseGraph, coarseLand } from '../../src/world/coarsePass';
@@ -130,7 +130,7 @@ describe.skipIf(!gpu)('a world is saved before its scenes', () => {
             names: ['Lone'],
             culture: Int16Array.of(0),
           },
-          cultures: [{ country: Array.from({ length: 900 }, (_, i) => `Kast${i}x`) }],
+          cultures: [{ country: Array.from({ length: 3000 }, (_, i) => `Kast${i}x`) }],
         };
       },
     };
@@ -141,17 +141,17 @@ describe.skipIf(!gpu)('a world is saved before its scenes', () => {
     expect(w!.graphWorld.graph.settlements.names[0]).toBe('Lone');
     const { records } = w!.global.finish.zones!;
     expect(records.length).toBeGreaterThan(0);
-    expect(records.every((z) => /^the Kast\d+x [A-Z]\w+$/.test(z.name))).toBe(true);
+    expect(
+      records.filter((z) => !/^the Kast\d+x [A-Z]\w+$/.test(z.name)).map((z) => z.name),
+    ).toEqual([]);
     const peak = highestPeak(w!.graphWorld.graph.features);
     expect(w!.graphWorld.graph.features.names[peak]).toMatch(/^Mount Kast\d+x$/);
-    // The cache holds both, and neither answers for the other.
-    const own = await openWorld(options(store, client));
-    expect(own!.fromCache).toBe(false);
-    expect(own!.key).not.toBe(w!.key);
+    // The cache holds it under a key of its own (tests/worldStore.test.ts has the keys apart).
+    expect(w!.key).toBe(worldKey(told.params, N, 2 * N, undefined, 'saga-1'));
     const again = await openWorld(told);
     expect(again!.fromCache).toBe(true);
     expect(settled).toBe(1);
-    expect(calls.generate).toBe(2);
+    expect(calls.generate).toBe(1);
     expect(again!.global.finish.zones!.records).toEqual(records);
   }, 300_000);
 });

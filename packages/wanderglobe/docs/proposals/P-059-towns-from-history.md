@@ -1,6 +1,6 @@
 # P-059: The history decides the towns
 
-Status: open
+Status: accepted (2026-12-25); steps 1, 2, 4, 5 and 6 built on the branch
 Date: 2026-12-25
 Origin: Niklas, 2026-12-25 ("As for towns, I think the history layer should decide by taking info about geography from the engine"), after `docs/history/overnight-report.md`
 Phase: 3
@@ -63,4 +63,4 @@ Option 1, as a package on the world track, in these steps:
 
 ## Decision
 
-Open.
+Accepted with its contract change (Niklas, 2026-12-25: "I approve your proposal"). D-1141 records what was built and where it departs from the steps above: the cache key takes a token known before the history runs, not a digest, and the history gives styles and the names of the land as well. Step 3, the operators, is open work (P-060, order 3).

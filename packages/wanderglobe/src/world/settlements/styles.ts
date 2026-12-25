@@ -13,7 +13,7 @@
  *   Western is never gated.
  *
  * A world given its cultures (P-059, D-046) carries each settlement's style with it, and the
- * rules above decide only where that says nothing (`settlementStyles`). Since WP-2.4 no style
+ * rules above decide only where that says nothing or its climate forbids it (`settlementStyles`). Since WP-2.4 no style
  * plans a grid, towers or microdistricts (D-068, D-171).
  */
 import { Biome } from '../biomes';
@@ -265,16 +265,18 @@ export const PALETTES: readonly StylePalette[] = [
 ];
 
 /**
- * Style per settlement of a graph: the culture's own where the world was given one, else by
- * naming region, style region and climate. `biomeOf(i)` gives settlement i's biome.
+ * Style per settlement of a graph: the culture's own where the world was given one and the
+ * climate permits it, else by naming region, style region and climate. `biomeOf(i)` gives
+ * settlement i's biome.
  */
 export function settlementStyles(graph: WorldGraph, biomeOf: (i: number) => number): Uint8Array {
   const s = graph.settlements;
   const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
   return Uint8Array.from(s.cells, (_, i) => {
     const own = s.style?.[i] ?? NO_STYLE;
-    return own !== NO_STYLE
+    const biome = biomeOf(i);
+    return own !== NO_STYLE && climateAllows(own as Style, biome)
       ? own
-      : styleFor(graph.nodes[s.node[i]!]?.flavor ?? 4, regions[i]!, biomeOf(i));
+      : styleFor(graph.nodes[s.node[i]!]?.flavor ?? 4, regions[i]!, biome);
   });
 }

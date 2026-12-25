@@ -13,6 +13,7 @@ import type { WorldGiven } from '../src/world/graph/given';
 import { FeatureKind, hamletStart, roadStart } from '../src/world/graph/graph';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { nameZones } from '../src/world/names/country';
+import { Biome } from '../src/world/biomes';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { settlementStyles } from '../src/world/settlements/styles';
 import { Style } from '../src/world/settlements/types';
@@ -132,11 +133,15 @@ describe('a given world', () => {
   });
 
   it('builds as each culture builds, hamlets as the nearest given place', () => {
-    const styles = settlementStyles(graph, () => 0);
+    // Each where its climate permits it, and the nordic otherwise in the desert.
+    const styles = settlementStyles(graph, () => Biome.Tundra);
+    const dry = settlementStyles(graph, () => Biome.HotDesert);
     const seen = new Set<number>();
     s.culture!.forEach((c, i) => {
       expect(s.style![i]).toBe([Style.Nordic, Style.Arid][c] ?? NO_STYLE);
-      if (c >= 0) expect(styles[i]).toBe(s.style![i]);
+      if (c === 0) expect(styles[i]).toBe(Style.Nordic);
+      if (c === 0) expect(dry[i]).not.toBe(Style.Nordic);
+      if (c === 1) expect(dry[i]).toBe(Style.Arid);
       if (s.given![i]! >= 0) expect(c).toBe(made.culture![s.given![i]!]);
       else seen.add(c);
     });

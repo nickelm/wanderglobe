@@ -50,6 +50,8 @@ interface OpenWorldOptions {
   gpu: GpuContext; store: WorldStore; worldgen: WorldgenClient
   switches?: Partial<WorldSwitches>   // align, alignWorkers, water, organic, terraces, carve, berms, retainingWalls,
                                       // deform, settle, checks, logChecks, tileOff; worldSwitches(get) reads them from a URL
+  history?: { key: string; settle: SettleLand }  // settles the land in the engine's place: gets the land, answers
+                                      // with towns, roads, cultures and names (WorldGiven); `key` joins the cache key
   label?: string; settle?: (input: SettleInput) => Promise<void>; cancelled?: () => boolean
   onBegin?, onProgress?, onPhaseDone?, onCoarse?, show?, onChecks?, onDone?, onTimings?   // the build screen's hooks
 }

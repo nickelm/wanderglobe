@@ -8,10 +8,13 @@
 import type { ConceptId } from '../../naming/types';
 import type { Sim } from './state';
 
-/** Names in a culture's stock, for each region it lives in, and at most and at least. */
+/**
+ * Names in a culture's stock, for each region it lives in, and at least. A world has some 12,000
+ * hamlets, which may share a name far apart, and 950 zones and 300 heights, which may not.
+ */
 const STOCK = {
   hamlet: { each: 5, range: [40, 200] },
-  country: { each: 1.2, range: [24, 100] },
+  country: { each: 2, range: [40, 800] },
 } as const;
 
 /** Words that fit a farm or a stretch of country anywhere, whatever grows or runs there. */
