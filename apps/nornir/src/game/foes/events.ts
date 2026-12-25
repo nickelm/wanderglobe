@@ -24,7 +24,7 @@ export type FoeState =
   | 'watch'
   | 'cornered';
 
-/** A mood over the state, for the kinds that have one: the bärsärk's and the ulvhedin's. */
+/** A mood over the state, for the kinds that have one: those who go into a shape. */
 export type FoeMood = 'calm' | 'rouse' | 'rage' | 'spent';
 
 export type FoeEvent =

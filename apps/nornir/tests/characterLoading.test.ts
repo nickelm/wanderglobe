@@ -296,12 +296,13 @@ describe('what is fetched', () => {
   it.each([
     ['bear', ['skins/bear.masculine.glbz', 'skins/beast.masculine.glbz'], 'beast'],
     ['wolf', ['skins/wolf.masculine.glbz'], 'wolf'],
+    ['boar', ['skins/boar.masculine.glbz'], 'boar'],
   ])('of a shape for who goes into one, and for nobody else: a %s', async (id, skins, set) => {
     const n = await net();
     const f = figureOn(n);
     await f.ready;
     await quiet(n);
-    const beasts = () => [...files(n)].filter((x) => /bear|beast|wolf/.test(x)).sort();
+    const beasts = () => [...files(n)].filter((x) => /bear|beast|wolf|boar/.test(x)).sort();
     expect(beasts()).toEqual([]);
     // Ahead of the fight, and then nothing is left to be waited for.
     fetchAhead(n.assets, appearance, equipment, { id });
@@ -720,7 +721,7 @@ describe('what is kept', () => {
       for (const o of wholeOutfits(30, catalog, available)) t.hold(setsOf(o));
       expect(t.bytes).toBeLessThan(many);
       // One more only with someone who goes into a shape, and one with each other kind of beast.
-      for (const set of ['beast', 'wolf']) {
+      for (const set of ['beast', 'wolf', 'boar']) {
         const { capacity } = t;
         t.hold([set]);
         expect(t.capacity).toBe(capacity + 1);
