@@ -208,6 +208,15 @@ describe('the pairs in the graph', () => {
     expect(graph).toEqual(once);
   });
 
+  it('gives on a ground what it gives a new graph, whatever an earlier visit made them on', () => {
+    // As with `?water=0`: without a ground, each peak's nearest village.
+    const dry = structuredClone(before);
+    peakTrails(dry, null, R);
+    expect(dry.peakTrails).not.toEqual(graph.peakTrails);
+    peakTrails(dry, uneven, R);
+    expect(dry).toEqual(graph);
+  });
+
   it('hands over its arrays with the graph', () => {
     const buffers = graphBuffers(graph);
     const t = graph.peakTrails!;

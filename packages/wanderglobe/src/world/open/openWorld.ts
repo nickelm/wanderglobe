@@ -35,6 +35,7 @@ import { riverFingerprint } from '../water/fingerprint';
 import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import { pairGround, peakTrails } from '../graph/peakTrails';
+import type { WorldGraph } from '../graph/graph';
 import type { DrawnGround } from '../water/drawnGround';
 import { zoneSettlements } from '../zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
@@ -892,6 +893,16 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       laps.push({ stage, ms: performance.now() - s0 });
     }
   };
+  /**
+   * Which village's trail leads to which peak (WP-2.124), once the peaks stand still. A stored world
+   * gets its pairs anew too, as it gets its water (`waterOnGraph`): a visit with `?water=0`, which
+   * has no drawn ground, stores each peak's nearest village.
+   */
+  const pairTrails = (graph: WorldGraph, terrain: Terrain, global: GlobalWorld): void => {
+    timed('trails to the named peaks: the pairs', () =>
+      peakTrails(graph, terrain.drawn && pairGround(terrain.drawn, global), params.radius),
+    );
+  };
   /** Writes the world's record and waits for it (`saveFirst`), timed for the report. */
   const keep = async (record: StoredWorld): Promise<void> => {
     step('saving');
@@ -918,6 +929,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0)),
     );
     releaseExact(gpu);
+    pairTrails(graphWorld.graph, terrain, restored);
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
     const current =
@@ -1028,10 +1040,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     stage: `named peaks on the tiles (${relief.peaks.length})`,
     ms: performance.now() - peaks0,
   });
-  // Which village's trail leads to which peak, now that the peaks stand still (WP-2.124).
-  timed('trails to the named peaks: the pairs', () =>
-    peakTrails(map.graph, terrain.drawn && pairGround(terrain.drawn, global), params.radius),
-  );
+  pairTrails(map.graph, terrain, global);
   if (cancelled()) {
     global.grid.dispose();
     return null;
