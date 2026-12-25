@@ -132,7 +132,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'rage',
-        text: 'Raging, it strikes faster and every hit is a critical one; it does not flee, and every blow hurts it more.',
+        text: 'Raging, it strikes harder and every hit is a critical one; it does not flee, and every blow hurts it more.',
       },
       {
         id: 'shape',
@@ -166,7 +166,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'rage',
-        text: 'Its blows come twice as fast then, no heavier, and each shows as long before it lands.',
+        text: 'Its blows come half again as often then, each a critical one, and show as long before they land.',
       },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],

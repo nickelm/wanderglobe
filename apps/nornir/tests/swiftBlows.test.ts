@@ -1,5 +1,5 @@
 /**
- * The blows of one that rages as a wolf (WP-2.169), drawn: two and a quarter times as many as a
+ * The blows of one that rages as a wolf (WP-2.169), drawn: half again as many as a
  * calm one's, each with the wind-up it always had. That every one is seen to land when the rules
  * say, on every people's body; that none is cut off before its stroke is over; and that the arms
  * go over into the next wind-up without a jerk. No interval has to be held up from below for it.
@@ -10,10 +10,12 @@ import { CharacterFigure } from '../src/app/character/figure';
 import { changed } from '../src/app/character/wardrobe';
 import { strokeOf } from '../src/app/fx/stroke';
 import { armedWith } from '../src/app/proving/armory';
+import { peopleById } from '../src/game/character/peoples';
 import { defaultPlayer } from '../src/game/character/player';
 import { SHAPE_GIFTS } from '../src/game/combat';
-import { foeKind, FOES, foeVariant } from '../src/game/foes';
+import { foeKind, FOES, foeSwing, foeVariant } from '../src/game/foes';
 import { setDrawn } from '../src/game/items';
+import { hasted } from '../src/game/rules';
 import { bareSurface, loadForChecks } from '../tools/characters/checksLoad';
 
 let assets: CharacterAssets;
@@ -21,11 +23,12 @@ beforeAll(async () => {
   assets = (await loadForChecks()).assets;
 }, 60_000);
 
-const RAGING = FOES.rage.haste * SHAPE_GIFTS.wolf.swift!;
+const RAGING = SHAPE_GIFTS.wolf.swift!;
 
-/** One that strikes without a pause for `seconds`, `faster` times as often as its row says. */
-async function strikes(people: string, faster: number, fps: number, seconds: number) {
-  const { interval, windup } = FOES.variants[foeVariant('ulvhedin', people, 'human')].swing;
+/** One that strikes without a pause for `seconds`, with a sword, a dagger and that much `haste`. */
+async function strikes(people: string, haste: number, fps: number, seconds: number) {
+  const n = FOES.variants[foeVariant('ulvhedin', people, 'human')];
+  const { interval, windup } = foeSwing(n, peopleById(people)!, ['sword', 'dagger']);
   const who = armedWith(changed(defaultPlayer(), { people }), 'sword.dagger', assets.catalog)!;
   const figure = new CharacterFigure(assets, bareSurface(assets), {
     appearance: who.appearance,
@@ -66,7 +69,7 @@ async function strikes(people: string, faster: number, fps: number, seconds: num
       figure.drive.events.push({ type: 'attack', windup });
       due.push(t + windup);
       begun = t;
-      next += interval / faster;
+      next += hasted(interval, haste);
     }
     figure.update(1 / fps, { distance: 0, visible: true });
     for (const e of figure.events)
@@ -92,10 +95,10 @@ describe('the blows of a rage as a wolf', () => {
   it.each(foeKind('ulvhedin').peoples!)(
     'are drawn whole, each at its time, one after the other: %s',
     async (people) => {
-      const calm = await strikes(people, 1, 240, 12);
+      const calm = await strikes(people, 0, 240, 18);
       // Down to the slowest a page is played at.
       for (const fps of [15, 30, 60, 240]) {
-        const rage = await strikes(people, RAGING, fps, 16);
+        const rage = await strikes(people, RAGING, fps, 24);
         const what = `${people} at ${fps} frames a second`;
         // As many as were announced, and each within a frame of its moment.
         expect(rage.due.length, what).toBeGreaterThan(9);

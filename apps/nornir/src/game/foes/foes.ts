@@ -66,10 +66,12 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
+import { attributesOf, weaponSwing } from '../rules';
+import type { SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
 import type { FoeKind, FoeKindId } from './kinds';
-import { foeAppearance, foeShape } from './looks';
+import { foeAppearance, foeShape, foeWeapons } from './looks';
 import { FOES, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
@@ -83,7 +85,8 @@ export type FoeActivity = 'stand' | 'patrol';
  * A kind's own rules over the base machine. Every hook is optional; a kind without an overlay (the
  * rövare) is the base machine as it is. An overlay keeps what it needs per foe in `Foe.own`, moves
  * the foe through the methods of `Foes` marked as the overlays', and changes what the base machine
- * reads: `Foe.pace` and the fighter's `taken`, `haste`, `critical` and `swift`.
+ * reads: `Foe.pace` and what lies on the fighter (`taken` and `haste`; a shape's clock lays the
+ * rest).
  */
 export interface FoeOverlay {
   /**
@@ -303,6 +306,22 @@ export class Foe {
 const d = new Vec3d();
 const feet = new Vec3d();
 
+/**
+ * A foe's auto-attack: its row's teeth, or the rules' swing and blow of the weapons in its hands, at
+ * its row's damage a second and with its people's attributes (WP-2.172).
+ */
+export function foeSwing(
+  n: FoeNumbers,
+  people: People | null,
+  weapons: readonly WeaponTypeId[],
+): SwingSpec {
+  const { blow, swing } = n;
+  if ('interval' in blow) return { ...blow, ...swing };
+  if (weapons.length === 0) throw new Error('foes: a weapon’s blow without a weapon');
+  const { perSecond } = blow;
+  return weaponSwing({ weapons, attributes: attributesOf(people?.id), perSecond }, swing);
+}
+
 /** The body's tuning from a row and a capsule: the player's own rules, without jump or swim. */
 function bodyTuning(n: FoeNumbers, radius: number, height: number, top: number): CharacterTuning {
   return {
@@ -433,7 +452,7 @@ export class Foes {
         radius: capsule.radius,
         height: capsule.height,
         regen: n.regen,
-        swing: { ...n.swing },
+        swing: foeSwing(n, people, people ? foeWeapons(k, people, r.fork('outfit')) : []),
       };
       const fighter = this.combat.add(spec);
       // Nobody of a people is put through a gap a man has to walk round (`playerBody`).

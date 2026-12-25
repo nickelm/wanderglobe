@@ -15,6 +15,7 @@ import { bodyCapsule } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
 import { FOE_OVERLAYS, foeKind, FOES } from '../src/game/foes';
 import type { Foe, FoeOverlay, FoeState } from '../src/game/foes';
+import { attributesOf, swingTime, WEAPONS } from '../src/game/rules';
 import { PROVING_DOZEN, PROVING_LAYOUT, provingFoeCount } from '../src/game/proving';
 import { fightState, saveRefusal } from '../src/game/save';
 import { DEG, DT, fightBack, foesArena, scriptedFight, testLayout } from './foesArena';
@@ -22,6 +23,8 @@ import type { FoesArena } from './foesArena';
 
 const ROVARE = FOES.variants.rovare;
 const TROLL = FOES.variants['rovare.troll'];
+/** From one blow of a troll's maul to the next (s). */
+const TROLL_SWING = swingTime(WEAPONS.maul.speed, attributesOf('troll').quickness);
 
 const hitsOnPlayer = (a: FoesArena) =>
   a.events.filter(
@@ -257,21 +260,24 @@ describe('foes: the chase and the blow', () => {
     expect(hitsOnPlayer(a)).toHaveLength(0);
   });
 
-  it('strike every 2.2 s for 14 to 18 after a 0.5 s wind-up, within 1.8 m', () => {
+  it('strike as their weapons have it after a 0.65 s wind-up, within 1.8 m', () => {
     const a = foesArena();
     a.place(0, 0, 0);
-    a.spawn('rovare', 0, 12, { count: 1 });
-    a.run(14);
+    const [one] = a.spawn('rovare', 0, 12, { count: 1 }).foes;
+    // What is drawn for it: a sword, an axe or a mace, or a dagger (`rules.test.ts`).
+    const { interval, damage, made } = one.fighter.spec.swing!;
+    expect(interval).toBeCloseTo(0.98 * WEAPONS[made!.weapons[0]].speed, 9);
+    a.run(20);
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(4);
     for (const b of blows) {
-      expect(b.amount).toBeGreaterThanOrEqual(14);
-      expect(b.amount).toBeLessThanOrEqual(18);
+      expect(b.amount).toBeGreaterThanOrEqual(Math.round(damage[0]));
+      expect(b.amount).toBeLessThanOrEqual(Math.round(damage[1]));
     }
     const times = blows.map((b) => b.time);
-    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(2.2, 1);
+    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(interval, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === blows[0].id);
-    expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.5);
+    expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.65);
     // It stands 0.4 m inside its reach, between the bodies' surfaces, facing the player.
     const [f] = a.foes.all;
     const gap = a.combat.distance(f.fighter, a.player);
@@ -753,26 +759,26 @@ describe('foes: the troll that robs', () => {
     });
   });
 
-  it('chases at 6 m/s and strikes every 3 s for 30 to 38 after a 0.8 s wind-up, within 2.6 m', () => {
+  it('chases at 6 m/s and strikes every 5.7 s for 53 to 75 after a 0.8 s wind-up, within 2.6 m', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const [f] = a.spawn('rovare', 0, 15, { people: 'troll' }).foes;
     let top = 0;
-    a.run(20, () => {
+    a.run(32, () => {
       top = Math.max(top, f.speed);
       // The player is kept on its feet to count the blows.
-      if (a.player.health < 60) a.player.health = a.player.spec.health;
+      if (a.player.health < 100) a.player.health = a.player.spec.health;
     });
     expect(top).toBeGreaterThan(5.9);
     expect(top).toBeLessThanOrEqual(6.01);
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(3);
     for (const b of blows) {
-      expect(b.amount).toBeGreaterThanOrEqual(30);
-      expect(b.amount).toBeLessThanOrEqual(38);
+      expect(b.amount).toBeGreaterThanOrEqual(53);
+      expect(b.amount).toBeLessThanOrEqual(75);
     }
     for (let i = 1; i < blows.length; i++)
-      expect(blows[i].time - blows[i - 1].time).toBeCloseTo(3, 1);
+      expect(blows[i].time - blows[i - 1].time).toBeCloseTo(5.5 * 1.03, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === f.id);
     expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.8);
     const gap = a.combat.distance(f.fighter, a.player);
@@ -830,8 +836,8 @@ describe('foes: the troll that robs', () => {
     /** How the player moves, 3 m from the troll's middle: `round` one way, `behind` to its back. */
     type Way = 'stand' | 'walk round' | 'run round' | 'step behind' | 'keep behind';
     const fights = 6;
-    /** Six fights of 30 s: the share landed of the blows it has time for, and their harm. */
-    const landed = (way: Way, numbers = FOES) => {
+    /** Six fights of ten swings: the share landed of the blows it has time for, and their harm (points a second). */
+    const landed = (way: Way, numbers = FOES, every = TROLL_SWING) => {
       let blows = 0;
       let harm = 0;
       for (let k = 1; k <= fights; k++) {
@@ -866,7 +872,7 @@ describe('foes: the troll that robs', () => {
         };
         a.runUntil(8, () => f.state === 'chase' && a.apart(f) < 4.2, move);
         const from = a.combat.time;
-        a.run(30, move);
+        a.run(10 * every, move);
         for (const b of hitsOnPlayer(a))
           if (b.time > from) {
             blows++;
@@ -874,21 +880,26 @@ describe('foes: the troll that robs', () => {
           }
       }
       return {
-        share: blows / ((fights * 30) / TROLL.swing.interval),
-        harm: Math.round(harm / fights),
+        share: blows / (fights * 10),
+        harm: +(harm / (fights * 10 * every)).toFixed(1),
       };
     };
-    // As it was: 3 rad/s, and back round the player to the side it came from.
+    // As it was: 3 rad/s, back round the player to the side it came from, and a blow every 3 s.
     const was = {
       ...FOES,
       variants: {
         ...FOES.variants,
-        'rovare.troll': { ...TROLL, turnRate: 3, slot: { ...TROLL.slot, keeps: false } },
+        'rovare.troll': {
+          ...TROLL,
+          turnRate: 3,
+          slot: { ...TROLL.slot, keeps: false },
+          blow: { interval: 3, damage: [30, 38] as const },
+        },
       },
-    };
+    } as unknown as typeof FOES;
     const ways: Way[] = ['stand', 'walk round', 'run round', 'step behind', 'keep behind'];
     const table = Object.fromEntries(
-      ways.map((w) => [w, { before: landed(w, was), now: landed(w) }]),
+      ways.map((w) => [w, { before: landed(w, was, 3), now: landed(w) }]),
     );
     console.table(
       Object.fromEntries(
@@ -903,7 +914,8 @@ describe('foes: the troll that robs', () => {
     );
     // Who stands loses as much as before; to walk round it, or to stop once behind it, gains
     // nothing: it has come round before its next blow is due.
-    expect(table.stand.now).toEqual(table.stand.before);
+    expect(table.stand.before.share).toBeCloseTo(1, 1);
+    expect(Math.abs(table.stand.now.harm / table.stand.before.harm - 1)).toBeLessThan(0.05);
     expect(table.stand.now.share).toBeCloseTo(1, 1);
     expect(table['walk round'].now.share).toBeGreaterThan(0.95);
     expect(table['step behind'].now.share).toBeGreaterThan(0.95);
@@ -931,7 +943,7 @@ describe('foes: the overlays’ seam', () => {
       if (f.state !== 'dormant') return false;
       (f.own as { woken: boolean }).woken = true;
       f.pace = 1.2;
-      f.fighter.haste = 2;
+      f.fighter.haste = 0.5;
       foes.telegraph(f, 'rise', 1);
       foes.setMood(f, 'rage');
       foes.engage(f, by);
@@ -1171,10 +1183,12 @@ describe('foes: determinism and the fights', () => {
     expect(three.health).toBeLessThan(two.health - 20);
     expect(three.lowest).toBeLessThan(100);
     // The troll's blows are the kind to leave: stepped out of, they all but miss.
-    expect(troll.blows).toBeGreaterThan(2);
+    // Two of its maul do what three did.
+    expect(troll.blows).toBeGreaterThan(1.9);
+    expect(troll.health).toBeLessThan(120);
     expect(stepped.won).toBe(stepped.of);
     expect(stepped.blows).toBeLessThan(troll.blows / 2);
-    expect(stepped.misses).toBeGreaterThan(2);
+    expect(stepped.misses).toBeGreaterThan(1.9);
   });
 });
 
@@ -1248,8 +1262,9 @@ describe('foes: cost', () => {
       else a.spawn(s.kind, x, y, { count: s.count, people: s.people, ruin: s.ruin });
     });
     expect(a.foes.all.length + a.wolves.all.length).toBe(12);
+    // Heavy blows that land in the same step are together over its 200.
     const keepUp = () => {
-      if (a.player.health < 100) a.player.health = a.player.spec.health;
+      a.player.health = 1e6;
     };
     // Warm up into the fight: the howl, the shouts and the draugar's rise; the player stands
     // and does not fight back.
@@ -1307,8 +1322,9 @@ describe('foes: cost', () => {
       [0, -14],
     ])
       a.spawn('rovare', x, y, { people: 'troll' });
+    // Heavy blows that land in the same step are together over its 200.
     const keepUp = () => {
-      if (a.player.health < 100) a.player.health = a.player.spec.health;
+      a.player.health = 1e6;
     };
     // Warm up into the chase; the player stands and does not fight back.
     a.run(2, keepUp);

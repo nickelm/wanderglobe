@@ -11,13 +11,21 @@ export { FOE_KIND_IDS, FOE_KINDS, foeKind, isFoeKind, kindLabel } from './kinds'
 export type { FoeKind, FoeKindId, Gender, KindLore, KindName } from './kinds';
 export type { FoeEvent, FoeMood, FoeState } from './events';
 export { FOES, foeVariant } from './numbers';
-export type { FoeGear, FoeNumbers, FoeVariant } from './numbers';
-export { Foe, FoeGroup, Foes } from './foes';
+export type { FoeGear, FoeNumbers, FoeVariant, TeethBlow, WeaponBlow } from './numbers';
+export { Foe, FoeGroup, Foes, foeSwing } from './foes';
 export type { FoeActivity, FoeObstacles, FoeOverlay, FoesOptions, SpawnOptions } from './foes';
 export { FOE_OVERLAYS } from './overlays';
 export { BERSERK } from './berserk';
 export { DRAUG } from './draug';
 export { BJARA } from './bjara';
-export { foeAppearance, foeGear, foeKilt, foeOutfit, foeShape, foeStyle } from './looks';
+export {
+  foeAppearance,
+  foeGear,
+  foeKilt,
+  foeOutfit,
+  foeShape,
+  foeStyle,
+  foeWeapons,
+} from './looks';
 export { drive, offset, toward, towardDir, turnTo } from './steer';
 export type { Offset } from './steer';

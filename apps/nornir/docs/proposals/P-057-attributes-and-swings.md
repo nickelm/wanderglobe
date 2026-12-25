@@ -92,7 +92,7 @@ Every row adds up to 480. The bärsärk's attributes are strength, dexterity and
 
 Weapons get speeds of 2.4 s (a dagger) to 5.5 s (a maul), and the floor is 1.5 s for everybody. The damage a second stays as it is: the player's 22 every 2.4 s becomes about 34 every 3.6 s. A fight lasts as long as today, in fewer and heavier blows.
 
-**Bear and wolf** (D-1040). Every hit of a rage is a critical one, at 1.5 times, whichever the shape, and the rage has no haste of its own, as in the original. The bear's base blow does 1.5 times its damage. The wolf has a third of haste, so it swings 1.5 times as often. A style's own part is raised by neither, so the two are equal for every weapon:
+**Bear and wolf** (D-1040). Every hit of a rage is a critical one, which adds a draw of 10% to 100% of the blow as the original's does, whichever the shape, and the rage has no haste of its own, as in the original. The bear's base blow does 1.5 times its damage. The wolf has a third of haste, so it swings 1.5 times as often. A style's own part is raised by neither, so the two are equal for every weapon:
 
 | Weapon speed | Bear's swing | Wolf's swing | Wolf's damage over a rage, of the bear's |
 | ------------ | ------------ | ------------ | ---------------------------------------- |

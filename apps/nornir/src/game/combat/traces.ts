@@ -7,9 +7,9 @@
  * - **Every ability has one** and the plain blow has none, so that a trace always means a style.
  * - **A critical hit** has a mark of its own beside the style's (D-1029): three claws in the
  *   beast's color. A plain blow that is critical has the claws alone.
- * - **A blow as a wolf** has one too (WP-2.169): two thin streaks of pale silver, there and gone,
- *   so that it is seen how fast they come. They are no claws, for none of its hits is critical,
- *   and far fainter than any style.
+ * - **A blow as a wolf** has another in their place (WP-2.169): two thin streaks of pale silver,
+ *   there and gone, so that it is seen how fast they come. All its hits are critical ones as well
+ *   (D-1040), and claws on every one, so close on each other, would hide the fight.
  * - **Light, never blood.** No trace is red.
  *
  * Lengths are for a body of 1.8 m and grow with it.
@@ -135,15 +135,18 @@ export const CRITICAL_TRACE: ClawTrace = {
   sparks: 8,
 };
 
-/** The mark of every hit that lands while its fighter is in a shape by the rules, and its colors. */
+/**
+ * The mark of every hit that lands while its fighter is in a shape by the rules, in place of a
+ * critical hit's claws, and its colors.
+ */
 export interface ShapeMark {
   strokes: ClawTrace;
   colors: TraceColors;
 }
 
-/** A shape left out has none: its hits look like anybody's, or have the claws. */
+/** A shape left out has none: its hits, which are critical ones, have the claws. */
 const MARKS: Readonly<Record<string, ShapeMark>> = {
-  // Its next blow comes 0.7 to 1.3 s later: each is gone long before that.
+  // Its next blow comes 1.8 s later at the soonest: each is gone long before that.
   wolf: {
     strokes: {
       claws: 2,

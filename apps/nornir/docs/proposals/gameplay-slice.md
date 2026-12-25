@@ -139,10 +139,10 @@ Tab-target and stick-and-face, as D-054 decided (D-706), deliberately minimal an
 
 - **Targets.** Tab cycles hostile targets in a 90° cone ahead within 40 m, nearest first; a click selects; Escape clears. A target out of sight for 5 s is dropped.
 - **Facing and range.** Every attack needs the target in the front 180° and within reach: 3.5 m between the capsules' surfaces for melee. Out of arc or range, the ability does not fire and the interface says why.
-- **Auto-attack.** A swing every 2.4 s while a target is selected, faced and in reach.
+- **Auto-attack.** A swing every 2.4 s while a target is selected, faced and in reach. (Since WP-2.172 the weapon and quickness set the time, 3.53 s for a sword: P-057, D-707.)
 - **Global cooldown.** 1.5 s.
 - **Resource.** Vigor: 100 at most, 10 a second back. Simpler than rage to tune, and it never punishes the player for avoiding a fight.
-- **Abilities.** _Strike_ (35 vigor, weapon damage plus 60%); _Hamstring cut_ (25 vigor, the target slowed by half for 8 s: it ends a flight and lets the player break off); _Second wind_ (no vigor, a 45 s cooldown, 30% of the health back over 6 s).
+- **Abilities.** _Strike_ (35 vigor, weapon damage plus 60%; since WP-2.172 the same 35 points as 4.1 s of the weapon's damage a second); _Hamstring cut_ (25 vigor, the target slowed by half for 8 s: it ends a flight and lets the player break off); _Second wind_ (no vigor, a 45 s cooldown, 30% of the health back over 6 s).
 - **Health.** The player's 200; back at 2% a second after 6 s without damage. No levels, loot or inventory.
 
 ### 6. Wolves

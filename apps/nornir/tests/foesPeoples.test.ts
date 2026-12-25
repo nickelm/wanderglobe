@@ -129,7 +129,8 @@ describe('the rövare of every people: the fight, by its row', () => {
     a.place(0, 0, 0);
     const [f] = a.spawn('rovare', 0, n.aggro.day - 1, { count: 1, people }).foes;
     let top = 0;
-    a.run(16, () => {
+    const { interval, damage } = f.fighter.spec.swing!;
+    a.run(26, () => {
       upright(a)();
       top = Math.max(top, f.speed);
     });
@@ -140,11 +141,11 @@ describe('the rövare of every people: the fight, by its row', () => {
     const blows = hits(a, f.id);
     expect(blows.length).toBeGreaterThan(3);
     for (const b of blows) {
-      expect(b.amount).toBeGreaterThanOrEqual(n.swing.damage[0]);
-      expect(b.amount).toBeLessThanOrEqual(n.swing.damage[1]);
+      expect(b.amount).toBeGreaterThanOrEqual(Math.round(damage[0]));
+      expect(b.amount).toBeLessThanOrEqual(Math.round(damage[1]));
     }
     for (let i = 1; i < blows.length; i++)
-      expect(blows[i].time - blows[i - 1].time).toBeCloseTo(n.swing.interval, 1);
+      expect(blows[i].time - blows[i - 1].time).toBeCloseTo(interval, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === f.id);
     expect(w && w.type === 'windup' ? w.duration : 0).toBe(n.swing.windup);
     expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(n.swing.reach);
