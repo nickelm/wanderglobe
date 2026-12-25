@@ -3,7 +3,14 @@
  * with their numbers in one table, the events their host draws, and the refusals' words.
  */
 export { Combat, Fighter } from './combat';
-export type { CombatOptions, FighterSpec, Side, StyleAccount, SwingState } from './combat';
+export type {
+  Charging,
+  CombatOptions,
+  FighterSpec,
+  Side,
+  StyleAccount,
+  SwingState,
+} from './combat';
 export { playerSwing } from './weapon';
 export type { SwingAccount, SwingSpec } from '../rules';
 export { IN_SHAPE, NO_SHAPE, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from './shapeClock';
@@ -11,6 +18,7 @@ export type { ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { refusalText } from './events';
 export type {
+  ChargeEnd,
   CombatAction,
   CombatEvent,
   HeldHow,

@@ -19,7 +19,10 @@ export type RefusalReason =
   | 'targetDead'
   | 'sight'
   | 'range'
-  | 'facing';
+  | 'facing'
+  /** Nearer than a charge may begin (WP-2.170), and no charge there is to make. */
+  | 'near'
+  | 'noCharge';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction = AbilityId | 'tab' | 'select';
@@ -29,6 +32,19 @@ export type CombatAction = AbilityId | 'tab' | 'select';
  * of the two was stood up anew (`Combat.revive`).
  */
 export type MissReason = 'targetDead' | 'interrupted';
+
+/** How a charge ended (WP-2.170). */
+export type ChargeEnd =
+  /** At its target. */
+  | 'arrived'
+  /** Its target fell or left the fight, or the charger took another or none. */
+  | 'target'
+  /** Its own rules broke it off, or it fell. */
+  | 'broken'
+  /** The ground or what stands on it let it no farther. */
+  | 'blocked'
+  /** It had its time (`COMBAT.charge.most`). */
+  | 'time';
 
 /** How the style a fighter holds for its next swing changed (WP-2.173). */
 export type HeldHow =
@@ -116,6 +132,27 @@ export type CombatEvent =
       hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /**
+   * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as there.
+   */
+  | {
+      type: 'immune';
+      time: number;
+      id: string;
+      target: string;
+      ability: AttackId;
+      hit?: true;
+    }
+  /** It charges at its target from here, `distance` m between the bodies, at `speed` (m/s). */
+  | {
+      type: 'charge';
+      time: number;
+      id: string;
+      target: string;
+      distance: number;
+      speed: number;
+    }
+  | { type: 'chargeEnd'; time: number; id: string; target: string; how: ChargeEnd }
   /** A landing hurt it (D-701); `health` is what is left. */
   | { type: 'fall'; time: number; id: string; amount: number; health: number }
   | { type: 'heal'; time: number; id: string; target: string; amount: number; health: number }
@@ -168,6 +205,10 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return `Out of reach (${v.toFixed(1)} m)`;
     case 'facing':
       return 'The target must be in front of you';
+    case 'near':
+      return `Too close to charge (${v.toFixed(1)} m)`;
+    case 'noCharge':
+      return 'No charge left';
   }
 }
 
