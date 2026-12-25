@@ -22,9 +22,10 @@
  *   `blows`: three blows in a row of the rage of each of `PEOPLE`, `STEP` s (0.05) between two
  *   tiles; `beside`: a bärsärk and an ulvhedin of each of `PEOPLE` beside the människa, calm and in
  *   their shapes, from 4 m and from 30 m; `fight`: a whole fight of the player, who holds `ARMS`
- *   stands and uses _Strike_ whenever it may (`STRIKE=0` never; WP-2.172), with one of each of `PEOPLE` of `KIND` from its first step to a fall,
- *   `STEP` s (0.1) between two tiles, over each the time, what was struck and how far the player is
- *   to its next swing; `draug`: dormant,
+ *   stands and uses _Strike_ whenever it may (`STRIKE=0` never; WP-2.172), with one of each of
+ *   `PEOPLE` of `KIND`, a draug too but not a bjära, which fights no fight, from its first step to a
+ *   fall, `STEP` s (0.1) between two tiles, over each the time, what was struck and how far the
+ *   player is to its next swing; `draug`: dormant,
  *   the rise, a blow coming, and the dissolve; `fall`: a rövare falls and fades; `troll`: the troll
  *   that robs winds up; `bjara`: the hare, the ball, the watch, cornered, and the unraveling;
  *   `night`: the ruin by day and under the page's Night.
@@ -961,13 +962,16 @@ it('draws the first foes', async () => {
         p.foes.spawnAt(kind, -78, 5, { count: 1, people });
         await p.dressed();
         const f = p.foes.rules.all[0];
-        if (foeKind(kind).id !== 'rovare') await p.shaped(f);
-        const tall = Math.max(1.9, 1.15 * f.appearance!.height);
+        if (!f.appearance) throw new Error(`fight: a ${kind} has no body on two legs`);
+        if (f.hamn) await p.shaped(f);
+        // By day it lies where it is until it is come near to, or struck.
+        if (kind === 'draug') p.strike(f, 1);
+        const tall = Math.max(1.9, 1.15 * f.appearance.height);
         const far = 2.1 + 2 * tall;
         const tiles: Buffer[] = [];
         const notes: string[] = [];
         p.combat.select(PLAYER, f.id);
-        p.until('a blow', () => p.events.some((e) => e.type === 'windup'));
+        p.until('a blow', () => p.events.some((e) => e.type === 'windup'), 20);
         const from = p.combat.time;
         let after = 0;
         for (let k = 0; k < 400 && after < 8; k++) {
@@ -1004,7 +1008,12 @@ it('draws the first foes', async () => {
           if (told.length > 0)
             notes.push(`${words}: player ${p.player.health}, foe ${f.fighter.health}`);
         }
-        await write(`fight-${arms}-${kind}-${people}`, tiles, notes, Number(env.WIDE ?? 12));
+        await write(
+          `fight-${arms}-${kind}${f.people ? `-${people}` : ''}`,
+          tiles,
+          notes,
+          Number(env.WIDE ?? 12),
+        );
         p.close();
       }
     },
