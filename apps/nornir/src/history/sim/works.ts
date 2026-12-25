@@ -1,6 +1,6 @@
 /** What realms build to be remembered or to be reached: monuments, tombs and roads. */
 import { counted } from '../chronicle/prose';
-import type { Cause } from '../record/types';
+import type { Cause, Person } from '../record/types';
 import { burialForm } from './burials';
 import { lives } from './persons';
 import { draw } from './state';
@@ -75,7 +75,7 @@ function bury(sim: Sim, live: LiveRealm): void {
       ],
       because: [
         { event: p.deathEvent, how: `{person/${p.id}} had died` },
-        { event: p.epithet.event, how: `{person/${p.id}} was remembered for it` },
+        { event: p.epithet.event, how: renown(sim, p) },
       ],
       effects: [{ what: 'gained', ref: `region/${region}`, text: 'has a tomb now' }],
       weight: 0.14,
@@ -94,6 +94,42 @@ function bury(sim: Sim, live: LiveRealm): void {
     what: '',
     faith: -1,
   });
+}
+
+/** What a ruler with an epithet did for it, in words that follow "because". */
+export function renown(sim: Sim, p: Person): string {
+  const who = `{person/${p.id}}`;
+  const { text, event } = p.epithet!;
+  const e = sim.events[event];
+  const realm = e.who.find((w) => w.ref.startsWith('realm/'))?.ref;
+  const crown = realm ? `{${realm}}` : 'the realm';
+  switch (text) {
+    case 'the Usurper':
+      return `${who} had taken the throne of ${crown} from its heir`;
+    case 'the Last':
+      return `${who} had been the last to rule ${crown}`;
+    case 'the Old': {
+      const reign = sim.realms
+        .flatMap((x) => x.rec.rulers)
+        .filter((x) => x.person === p.id && x.to >= 0)
+        .reduce((n, x) => Math.max(n, x.to - x.from), 0);
+      return `${who} had ruled for ${counted(reign, 'year')}`;
+    }
+    case 'the Great':
+      return `${who} had been the first to rule an empire there`;
+    case 'the Conqueror':
+      return `${who} had won more land than any ruler before`;
+    case 'the Victorious':
+      return `${who} had won three battles in one war`;
+    case 'the Builder': {
+      const work = e.effects.find((x) => x.ref.startsWith('work/'))?.ref;
+      return work ? `${who} had finished {${work}}` : `${who} had built what others had not dared`;
+    }
+    case 'the Pious':
+      return `${who} had brought ${crown} to the {${e.who.find((w) => w.role === 'faith')!.ref}}`;
+    default:
+      return `${who} was called ${text}`;
+  }
 }
 
 /** The realm's own shore nearest its capital, −1 for an inland realm. */

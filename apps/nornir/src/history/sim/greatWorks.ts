@@ -33,6 +33,7 @@ import { draw, STRAIT, TICK } from './state';
 import type { Blow, LiveRealm, Sim } from './state';
 import { DWELLS } from './under';
 import { again, strength } from './wars';
+import { renown } from './works';
 import { DAM_MOST, workSites } from './workSites';
 import type { DamSite, Neck } from './workSites';
 
@@ -139,8 +140,23 @@ const kindOf = (sim: Sim, live: LiveRealm): PeopleKind => sim.cultures[live.rec.
 const about = (n: number): string => lostWords(n).replace(/ people$/, '');
 const km = (meters: number): string => `${Math.max(1, Math.round(meters / 1000))} km`;
 
-/** One of several ways to say a thing, so that two works after each other do not say the same. */
-const oneOf = (sim: Sim, ways: readonly string[]): string => ways[sim.works.length % ways.length];
+/**
+ * One of several ways to say a thing of a kind of work, by how many of them have come so far (`like`:
+ * begun, done or lost), so that no words come back in a history before all of them have been used.
+ */
+const oneOf = <T>(
+  sim: Sim,
+  kind: WorkKind | null,
+  ways: readonly T[],
+  like: (w: GreatWork) => boolean = () => true,
+): T =>
+  ways[
+    sim.works.filter((w) => (kind === null || w.rec.kind === kind) && like(w.rec)).length %
+      ways.length
+  ];
+const wasDone = (w: GreatWork): boolean => w.finished >= 0;
+const wasLost = (w: GreatWork): boolean => w.fate === 'failed';
+const wasStopped = (w: GreatWork): boolean => w.fate === 'given up';
 
 /** The works of a kind that stand, or are being made. */
 const present = (sim: Sim, kind: WorkKind): LiveWork[] =>
@@ -439,9 +455,12 @@ function dam(sim: Sim, live: LiveRealm): Plan | null {
       cause,
       ...before(sim, old),
       {
-        fact: oneOf(sim, [
+        fact: oneOf(sim, 'dam', [
           `the fields of ${sim.place(field)} fed no more mouths, and ${riverIn(sim, d.region)} ran past them to the sea`,
           `in spring ${riverIn(sim, d.region)} drowned the fields of ${sim.place(field)}, and in late summer they cracked for want of it`,
+          `${riverIn(sim, d.region)} ran full past ${sim.place(field)} in the months when nothing grew, and was a string of pools when the corn stood in the ear`,
+          `two dry summers in a row had left the lower fields of ${sim.place(field)} bare, with ${riverIn(sim, d.region)} in sight of them`,
+          `the ditches of ${sim.place(field)} took what ${riverIn(sim, d.region)} gave them, and it never gave enough after midsummer`,
         ]),
       },
     ],
@@ -639,7 +658,11 @@ function causeway(sim: Sim, live: LiveRealm): Plan | null {
         : [
             ...both,
             {
-              fact: `${x} and ${y} lived by each other's markets, and the ferry was drawn up half the winter`,
+              fact: oneOf(sim, 'causeway', [
+                `${x} and ${y} lived by each other's markets, and the ferry was drawn up half the winter`,
+                `the ferry between ${x} and ${y} had gone down with everyone in it`,
+                `at the lowest water one could see the ground from ${x} almost to ${y}`,
+              ]),
             },
           ];
   return {
@@ -716,9 +739,12 @@ function terraces(sim: Sim, live: LiveRealm): Plan | null {
       cause,
       ...before(sim, old),
       {
-        fact: oneOf(sim, [
+        fact: oneOf(sim, 'terraces', [
           `the valley floor of ${sim.place(region)} was full, and there was only the slope left`,
           `every level field of ${sim.place(region)} was plowed to its edge, and the young had begun to go elsewhere`,
+          `there was sun and good earth on the slopes of ${sim.place(region)}, and every rain washed some of it down`,
+          `in ${sim.place(region)} three families shared a farm that had fed one, and only goats used the hill`,
+          `the slopes over ${sim.place(region)} had been cleared for firewood, and nothing was planted there yet`,
         ]),
       },
     ],
@@ -765,9 +791,12 @@ function drain(sim: Sim, live: LiveRealm): Plan | null {
       cause,
       ...before(sim, old),
       {
-        fact: oneOf(sim, [
+        fact: oneOf(sim, 'drain', [
           `${sim.place(region)} was full up to the edge of the marsh, and the marsh was good soil under water`,
           `the best soil of ${sim.place(region)} lay under a foot of water, and there was no other left to give out`,
+          `the cattle of ${sim.place(region)} sank to the belly in the only pasture that was nobody's yet`,
+          `reeds grew higher than a rider in the marsh of ${sim.place(region)}, and where reeds grow so, barley will`,
+          `a fever came up off the marsh of ${sim.place(region)} every summer, and there was land under it besides`,
         ]),
       },
     ],
@@ -782,13 +811,8 @@ function drain(sim: Sim, live: LiveRealm): Plan | null {
 /** Those who founded an empire or won one, as a cause to remember them by. */
 function greatness(sim: Sim, person: number): Cause | null {
   const p = sim.persons[person].rec;
-  if (!p.epithet) return null;
-  const who = `{person/${person}}`;
-  if (p.epithet.text === 'the Great')
-    return { event: p.epithet.event, how: `${who} had been the first to rule an empire there` };
-  if (p.epithet.text === 'the Conqueror')
-    return { event: p.epithet.event, how: `${who} had won more land than any ruler before` };
-  return null;
+  if (!p.epithet || !['the Great', 'the Conqueror'].includes(p.epithet.text)) return null;
+  return { event: p.epithet.event, how: renown(sim, p) };
 }
 
 /** A great mound for a founder or a conqueror who has died, or for one who will. */
@@ -890,7 +914,11 @@ function begin(sim: Sim, live: LiveRealm, plan: Plan): void {
   const e = sim.emit(
     'work-begun',
     plan.region,
-    `{person/${live.ruler}} of {realm/${live.id}} set ${about(men)} people to ${plan.verb} ${work}${plan.what}`,
+    `{person/${live.ruler}} of {realm/${live.id}} ${oneOf(sim, null, [
+      `set ${about(men)} people to`,
+      `called up ${about(men)} people to`,
+      `sent ${about(men)} people to`,
+    ])} ${plan.verb} ${work}${plan.what}`,
     {
       who: [
         ['builder', `person/${live.ruler}`],
@@ -1085,6 +1113,8 @@ const HAZARD: Partial<Record<WorkKind, { chance: number; facts: readonly string[
       'the sides of the cut slid in faster than the earth could be carried out',
       'they had come upon rock that no pick would bite',
       'water rose in the cut from below, and nobody knew how to keep it out',
+      'a wet winter had filled the cut with mud from end to end',
+      'they had dug toward a hill that was higher than anyone had said',
     ],
   },
   dam: {
@@ -1092,6 +1122,8 @@ const HAZARD: Partial<Record<WorkKind, { chance: number; facts: readonly string[
     facts: [
       'a spring flood had carried off all that stood of it',
       'the river had found a way under it',
+      'one flank of it had slid down into the river bed while the masons slept',
+      'ice had come down in the thaw and broken the timber it was built with',
     ],
   },
   causeway: {
@@ -1099,11 +1131,16 @@ const HAZARD: Partial<Record<WorkKind, { chance: number; facts: readonly string[
     facts: [
       'the sea took back every winter what had been laid in summer',
       'the bottom fell away in the middle, and the stones went down without an end',
+      'the current ran so hard in the gap that was left that no stone stayed in it',
     ],
   },
   drain: {
     chance: 0.006,
-    facts: ['the water stood higher in the river than in the marsh, and ran back in'],
+    facts: [
+      'the water stood higher in the river than in the marsh, and ran back in',
+      'the sides of the ditches would not stand, and what was dug by day had closed by morning',
+      'a flood had filled every ditch with sand',
+    ],
   },
 };
 
@@ -1131,7 +1168,23 @@ function giveUp(sim: Sim, w: LiveWork, because: Cause[]): void {
     `The work on ${said(w)} was given up after ${counted(sim.year - rec.begun, 'year')}, ${shareWords(rec)}${deadWords(rec)}`,
     {
       who: live.rec.died < 0 ? [['realm', `realm/${live.id}`]] : [],
-      because: [...because, { event: rec.begunEvent, how: 'it had been begun and was not done' }],
+      because: [
+        ...because,
+        {
+          event: rec.begunEvent,
+          how: oneOf(
+            sim,
+            null,
+            [
+              'it had been begun and was not done',
+              'it had taken longer than anyone had said when it was begun',
+              `${about(rec.hands)} people had been kept from their fields for it`,
+              'nothing of it was of use before all of it was done',
+            ],
+            wasStopped,
+          ),
+        },
+      ],
       effects: [{ what: 'ended', ref: ref(w), text: 'was left as it lay' }],
       weight: 0.14 + Math.min(0.16, rec.done / 60_000),
     },
@@ -1161,24 +1214,47 @@ const RESULT: Readonly<Record<WorkKind, readonly string[]>> = {
   canal: [
     ', and the first ships went through it from water to water',
     ', and ships were drawn through it by oxen on the bank',
+    ', and pilots from both shores quarreled over who was to take the ships through',
+    ', and gulls from the one sea followed the boats to the other',
   ],
   dam: [
     ', and the water rose behind it',
     ', and by the next summer there was a lake where the valley had been',
+    ', and the gates were opened for the first time in the dry month',
+    ', and the river below it ran at one height all year',
+    ', and the farms whose land lay under the lake were given other land below it',
   ],
-  wall: [', and a watch was set on it', ', and fires were kept on it every night'],
-  mound: ['', ', and grass was sown on it', ', and nothing was built within sight of it'],
+  wall: [
+    ', and a watch was set on it',
+    ', and fires were kept on it every night',
+    ', and from then on carts went through at its gates and nowhere else',
+    ', and those who watched on it were given land behind it',
+  ],
+  mound: [
+    '',
+    ', and grass was sown on it',
+    ', and nothing was built within sight of it',
+    ', and the ground the earth had been taken from filled with water',
+    ', and it could be seen a day before one came to it',
+  ],
   causeway: [
     ', and the first carts went over it dry',
     ', and the ferrymen went looking for other work',
+    ', and cattle were driven over it to market before winter',
   ],
   terraces: [
     ', and the first harvest was brought in from them',
     ', and barley stood where goats had climbed',
+    ', and every family that had cut a step was given one',
+    ', and water was led from step to step in wooden channels',
+    ', and beans were planted along the edges',
   ],
   drain: [
     ', and the first furrow was cut where reeds had stood',
     ', and cattle went where a boat had been needed',
+    ', and the ground sank by a hand and bore a heavy harvest',
+    ', and the new fields were shared out by lot',
+    ', and geese that had nested there looked for other water',
   ],
 };
 
@@ -1190,13 +1266,29 @@ function finish(sim: Sim, w: LiveWork, live: LiveRealm): void {
   const e = sim.emit(
     'work-finished',
     rec.region,
-    `${said(w)} ${wasOf(rec)} done after ${counted(sim.year - rec.begun, 'year')}${many > 1 ? ` under ${counted(many, 'ruler')}` : ''}${RESULT[rec.kind][rec.id % RESULT[rec.kind].length]}${deadWords(rec)}`,
+    `${said(w)} ${wasOf(rec)} done after ${counted(sim.year - rec.begun, 'year')}${many > 1 ? ` under ${counted(many, 'ruler')}` : ''}${oneOf(sim, rec.kind, RESULT[rec.kind], wasDone)}${deadWords(rec)}`,
     {
       who: [
         ...(lives(sim, alive) ? ([['builder', `person/${alive}`]] as const) : []),
         ['realm', `realm/${live.id}`],
       ],
-      because: [{ event: rec.begunEvent, how: `${about(rec.hands)} people had worked at it` }],
+      because: [
+        {
+          event: rec.begunEvent,
+          how: oneOf(
+            sim,
+            null,
+            [
+              `${about(rec.hands)} people had worked at it`,
+              `${about(rec.hands)} people had been called to it from every district`,
+              `${about(rec.hands)} people had lived in huts beside it`,
+              `the realm had fed ${about(rec.hands)} people there`,
+              `in its busiest year ${about(rec.hands)} people were at it`,
+            ],
+            wasDone,
+          ),
+        },
+      ],
       effects,
       weight: 0.3 + Math.min(0.25, rec.need / 60_000),
     },
@@ -1498,35 +1590,76 @@ function untended(sim: Sim, w: LiveWork): Cause[] | null {
 
 type Fault = readonly [fact: string, text: string];
 /** How each kind goes: while it was cared for, and after. */
-const FAULTS: Readonly<Partial<Record<WorkKind, readonly [tended: Fault, left: Fault]>>> = {
+const FAULTS: Readonly<
+  Partial<Record<WorkKind, readonly [tended: readonly Fault[], left: readonly Fault[]]>>
+> = {
   canal: [
-    ['three storms in one winter had driven the sand of the whole shore into its mouth', '{w} silted up, and no ship came through any more'], // prettier-ignore
-    ['the sand comes in with every tide, and nobody had cleared it', '{w} silted up, and no ship came through any more'], // prettier-ignore
+    [
+      ['three storms in one winter had driven the sand of the whole shore into its mouth', '{w} silted up, and no ship came through any more'],
+      ['a bank had formed off its mouth, and it grew by the year', 'The last ship to try {w} stuck fast in it, and the others went the long way round again'],
+    ],
+    [
+      ['the sand comes in with every tide, and nobody had cleared it', '{w} silted up, and no ship came through any more'],
+      ['its sides had not been mended, and they slid in with every rain', '{w} was so shallow by then that children waded through it'],
+      ['nobody was left who took a toll there, or who paid for the clearing', 'Reeds closed {w} from bank to bank'],
+    ],
   ],
   dam: [
-    ['rain had fallen on deep snow, and the water stood higher than it had been built for', '{w} burst in the night, and the water came down the valley'], // prettier-ignore
-    ['nobody had stopped the first small leaks', '{w} burst, and the water came down the valley'],
+    [
+      ['rain had fallen on deep snow, and the water stood higher than it had been built for', '{w} burst in the night, and the water came down the valley'],
+      ['a slope over the lake had come down into it, and the wave went over the top', '{w} was cut through by the wave, and the lake ran out in one afternoon'],
+      ['the river had worked for years at the rock on one side of it', 'The river broke round the end of {w}, and took the side of the valley with it'],
+    ],
+    [
+      ['nobody had stopped the first small leaks', '{w} burst, and the water came down the valley'],
+      ['its gates had rusted shut, and the spring water had nowhere to go but over it', 'The water went over {w} for nine days and then through it'],
+      ['trees had taken root in it, and a storm had torn them out', '{w} gave way in the middle, and the lake emptied over the fields below'],
+    ],
   ],
   wall: [
-    ['', ''],
-    ['farmers had carried off its stones for barns', '{w} stood without a watch, and gaps were broken in it for carts and cattle'], // prettier-ignore
+    [['', '']],
+    [
+      ['farmers had carried off its stones for barns', '{w} stood without a watch, and gaps were broken in it for carts and cattle'],
+      ['nobody was paid any more to stand on it', 'The watch went home from {w}, and its gates were taken for firewood'],
+      ['the ditch before it had filled with leaves and earth', 'Sheep grazed over {w} from one side to the other'],
+    ],
   ],
   causeway: [
-    ['a storm had stood on it for three days', 'The sea broke {w} in the middle, and there were boats again'], // prettier-ignore
-    ['the sea takes a stone here and a stone there, and nobody had put them back', 'The sea broke {w} in the middle, and there were boats again'], // prettier-ignore
+    [
+      ['a storm had stood on it for three days', 'The sea broke {w} in the middle, and there were boats again'],
+      ['ice had lain against it all winter and moved in one night', 'The ice took {w} with it, and left a row of stones at low water'],
+    ],
+    [
+      ['the sea takes a stone here and a stone there, and nobody had put them back', 'The sea broke {w} in the middle, and there were boats again'],
+      ['nobody had filled the holes, and carts had made them deeper', '{w} lay under water at every tide, and the last cart that tried it was lost'],
+    ],
   ],
   terraces: [
-    ['a week of rain had loosened the whole slope', 'The slope came down, and {w} with it'],
-    ['nobody had mended the walls that held the soil', 'One step of {w} slid down on the next, until it was a slope again'], // prettier-ignore
+    [
+      ['a week of rain had loosened the whole slope', 'The slope came down, and {w} with it'],
+      ['the spring that watered them had found another way through the hill', '{w} dried out from the top step down, and the soil blew off them'],
+    ],
+    [
+      ['nobody had mended the walls that held the soil', 'One step of {w} slid down on the next, until it was a slope again'],
+      ['goats had been let in, and they had kicked the walls down', '{w} went back to thistles and loose stone'],
+      ['those who had worked the upper steps were gone', 'Rain washed the earth of {w} down to the valley floor, step by step'],
+    ],
   ],
   drain: [
-    ['the river had broken its bank above them', 'The water came back over the fields of {w}'],
-    ['nobody had cleared the ditches', 'The ditches of {w} closed, and the marsh came back over the fields'], // prettier-ignore
+    [
+      ['the river had broken its bank above them', 'The water came back over the fields of {w}'],
+      ['the drained ground had sunk until it lay lower than the river', 'The water of the river seeped back into the fields of {w}, and no ditch would carry it off'],
+    ],
+    [
+      ['nobody had cleared the ditches', 'The ditches of {w} closed, and the marsh came back over the fields'],
+      ['the sluice had rotted, and nobody hung a new one', 'The river ran in through {w} the wrong way, and the fields were a marsh by autumn'],
+      ['cattle had trodden the banks of the ditches flat', 'Reeds stood again on the fields of {w}'],
+    ],
   ],
-};
+}; // prettier-ignore
 
 function decay(sim: Sim, w: LiveWork, left: LiveWork['left']): void {
-  const [fact, text] = FAULTS[w.rec.kind]![left ? 1 : 0];
+  const [fact, text] = oneOf(sim, w.rec.kind, FAULTS[w.rec.kind]![left ? 1 : 0], wasLost);
   fail(sim, w, [...(left ? left.because : []), { fact }], text.replace('{w}', said(w)));
 }
 
@@ -1555,7 +1688,16 @@ function fail(sim: Sim, w: LiveWork, because: Cause[], text: string): void {
         ...because,
         {
           event: rec.finishedEvent,
-          how: `it had stood ${counted(sim.year - rec.finished, 'year')}`,
+          how: oneOf(
+            sim,
+            null,
+            [
+              `it had stood ${counted(sim.year - rec.finished, 'year')}`,
+              `it was ${counted(sim.year - rec.finished, 'year')} old`,
+              `${counted(sim.year - rec.finished, 'year')} had gone since it was done`,
+            ],
+            wasLost,
+          ),
         },
       ],
       effects,

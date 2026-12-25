@@ -399,9 +399,13 @@ export class Sim {
   // ---- Events ----
 
   emit(kind: EventKind, region: number, text: string, x: EventExtras): HistoryEvent {
+    // Two events that give the same reason are told once, by the first of them.
     const because: Cause[] = [];
     for (const c of x.because)
-      if (!('event' in c) || !because.some((d) => 'event' in d && d.event === c.event))
+      if (
+        !('event' in c) ||
+        !because.some((d) => 'event' in d && (d.event === c.event || d.how === c.how))
+      )
         because.push(c);
     const e: HistoryEvent = {
       id: this.events.length,
