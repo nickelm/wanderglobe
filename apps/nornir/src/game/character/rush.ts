@@ -96,7 +96,8 @@ const LOOK = { dt: 1 / 60, detour: 1.15, near: 0.3 };
  * Whether a body can rush to `to` as things stand: one like it goes there now, by the same steps,
  * and then on to its target's `feet`, over the bare ground, for one who stands on a ledge at arm's
  * length is not reached. Going round a trunk is a way; one much longer than the straight line is
- * none.
+ * none. A body in the air has no way: it would stop where it leaves the ground (`rush`), and lands
+ * first.
  */
 export function wayOpen(
   c: CharacterController,
@@ -104,6 +105,7 @@ export function wayOpen(
   spec: RushSpec,
   feet: Readonly<Vec3d> = to,
 ): boolean {
+  if (!c.body.onGround) return false;
   const scout = new CharacterController(c.radius, c.ground);
   scout.tuning = c.tuning;
   scout.gate = c.gate;

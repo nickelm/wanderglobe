@@ -3,8 +3,8 @@
  * charge (D-1070, `charge.test.ts`). That it is roused as its fight begins and charges from the end
  * of its roar; that nothing slows it on its way and nobody outruns it; when it does not charge, and
  * that it keeps the charge for later; every end of one on the ground; that no swing is won or lost
- * by it; two of them; and that it is about as hard a fight as the bärsärk of its people, under both
- * rules of when the player's styles strike.
+ * by it; two of them; and how hard a fight it is beside the bärsärk of its people, under both rules
+ * of when the player's styles strike.
  */
 import { describe, expect, it } from 'vitest';
 import { capsuleInShape, shapeById } from '../src/game/character/shapes';
@@ -345,6 +345,64 @@ describe('galtbärsärk: the charge', () => {
     expect(deepest).toBeLessThanOrEqual(f.n.body.wade + 1e-6);
   });
 
+  it.each([0.6, 1, 1.5, 2, 3])('is not begun in the air, off a drop of %s m', (height) => {
+    // It rests behind the edge of a ledge that faces the player, who stands on the ground below.
+    const ledge: ProvingPiece = { ...LEDGE, y: 14, heading: Math.PI, height };
+    let made = 0;
+    for (const people of PEOPLES)
+      for (const back of [0, 0.45, 0.9]) {
+        const { a, f, keepUp, ends } = meet({
+          people,
+          pieces: [ledge],
+          at: [0, -1 - back],
+          off: 13.5,
+          obstacles: true,
+        });
+        // From further than it sees, a touch has it know.
+        a.foes.observe([
+          {
+            type: 'hit',
+            time: 0,
+            id: 'player',
+            target: f.id,
+            ability: 'auto',
+            amount: 0,
+            health: 1,
+          },
+        ]);
+        a.run(6, () => {
+          keepUp();
+          if (told(a, 'charge').length === 0) return;
+          expect(f.controller.body.onGround).toBe(true);
+        });
+        // One that has come too near by the time it lands keeps the charge.
+        const n = told(a, 'charge').length;
+        expect(ends(), `${people} ${back}`).toEqual(n ? ['arrived'] : []);
+        expect(f.fighter.charges).toBe(1 - n);
+        made += n;
+      }
+    if (height <= 1) expect(made).toBeGreaterThan(0);
+  });
+
+  it('is not begun where its leash would cut it off, and is kept', () => {
+    for (let off = 8; off <= 15; off++) {
+      const { a, f, keepUp, ends } = meet({ off });
+      let kept = 1;
+      a.runUntil(
+        30,
+        () => f.state === 'return',
+        () => {
+          keepUp();
+          if (f.state !== 'rest') a.runToward(180);
+          if (f.fighting && f.mood === 'rage') kept = f.fighter.charges;
+        },
+      );
+      expect(f.state, `${off}`).toBe('return');
+      // It has caught the player, or never set out.
+      expect(ends(), `${off}`).toEqual(kept ? [] : ['arrived']);
+    }
+  });
+
   it('goes round a trunk in its way', () => {
     // Beside the line between them, so that each sees the other, and in the way of its body.
     const trunk = { x: 0.7, y: 7, r: 0.5 };
@@ -410,7 +468,7 @@ describe('galtbärsärk: two of them', () => {
   });
 });
 
-describe('galtbärsärk and bärsärk: as hard as each other', () => {
+describe('galtbärsärk and bärsärk: how hard each is', () => {
   /** Ten fights with each of eight seeds, for one seed's forty lie minutes apart; `won` of eighty. */
   const fights = (kind: 'barsark' | 'galtbarsark', people: string, styles: StyleMode) => {
     const rs = SEEDS.flatMap((seed) =>
@@ -427,13 +485,20 @@ describe('galtbärsärk and bärsärk: as hard as each other', () => {
   };
 
   it.each(['atOnce', 'swing'] as const)(
-    'costs one who stands and strikes about the same: %s',
+    'costs one who stands and strikes about the same, but for two with the swing: %s',
     (styles) => {
+      // With the swing the människa's and the alv's cost the player about 30 of its 200 more (D-1071).
+      const dearer = (people: string) =>
+        styles === 'swing' && (people === 'human' || people === 'alv');
       const table: Record<string, ReturnType<typeof fights>> = {};
       for (const people of PEOPLES) {
         const bear = (table[`barsark ${people}`] = fights('barsark', people, styles));
         const boar = (table[`galtbarsark ${people}`] = fights('galtbarsark', people, styles));
-        expect(Math.abs(boar.left - bear.left), people).toBeLessThan(40);
+        const more = bear.left - boar.left;
+        if (dearer(people)) {
+          expect(more, people).toBeGreaterThan(20);
+          expect(more, people).toBeLessThan(45);
+        } else expect(Math.abs(more), people).toBeLessThan(25);
         expect(Math.abs(boar.won - bear.won), people).toBeLessThanOrEqual(
           people === 'troll' ? 16 : 0,
         );

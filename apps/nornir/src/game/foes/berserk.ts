@@ -26,7 +26,9 @@
  *   to 23 m off) and a body can get there straight (`wayOpen`); farther off it runs up first, and
  *   nearer it fights. It goes at the charge's speed whatever its people, up to where it stands to
  *   fight, each of a group to its own side of the target, and its swing falls when it would have
- *   fallen anyway. A charge not made while its target was near is still there for one that runs.
+ *   fallen anyway. A charge not made while its target was near is still there for one that runs. It
+ *   does not begin one it could not finish: in the air, off a ledge, it lands first, and at the end
+ *   of its leash it keeps it (`withinLeash`).
  * - **Spent**, for 6 s: a person again, it moves at 0.6 of its speeds, is slowed by a third, so that
  *   its swings come at 0.75 of their usual rate, with their usual force, and still takes 1.5 times
  *   the damage; it may flee again, as slowly.
@@ -39,6 +41,7 @@
  * machine does the rest.
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
+import { CHARACTER_TUNING } from '../character/movement';
 import { endRush, rush, wayOpen } from '../character/rush';
 import { ShapeClock } from '../combat';
 import type { Foe, FoeOverlay, Foes } from './foes';
@@ -61,8 +64,9 @@ const EPS = 1e-9;
 /** The cosine of how far round its target a place may be for a charge to go to it. */
 const BESIDE = 0.35;
 
-/** Where a charge goes. */
+/** Where a charge goes, and a scratch direction. */
 const to = new Vec3d();
+const dir = new Vec3d();
 
 const own = (f: Foe): Berserk => f.own as Berserk;
 
@@ -101,6 +105,20 @@ function settle(f: Foe): void {
   endRush(f.controller, f.n.speed.chase * f.pace);
 }
 
+/**
+ * Whether it would catch a target `feet` that runs from it before its leash sends its group home: a
+ * charge cut off there is a charge lost. The target gets on by a player's run while the charge
+ * makes up the way between them.
+ */
+function withinLeash(f: Foe, feet: Readonly<Vec3d>, speed: number, foes: Foes): boolean {
+  const { chaseStart } = f.group;
+  if (!chaseStart) return true;
+  const { run } = CHARACTER_TUNING;
+  const from = dir.copy(feet).normalize().distanceTo(chaseStart) * foes.radius;
+  const gap = foes.toward(f, feet).dist;
+  return from + (gap * run) / (speed - run) < f.n.leash;
+}
+
 /** The step of one that charges, or that begins to; false where it does neither. */
 function charge(f: Foe, dt: number, foes: Foes): boolean {
   const { combat } = foes;
@@ -124,6 +142,7 @@ function charge(f: Foe, dt: number, foes: Foes): boolean {
   if (!me.charging) {
     if (me.charges <= 0 || f.state !== 'chase' || foes.striking(f)) return false;
     if (foes.time < o.lookAt || combat.chargeRefusal(f.id)) return false;
+    if (!withinLeash(f, t.feet, speed, foes)) return false;
     if (!wayOpen(f.controller, to, spec, t.feet)) {
       o.lookAt = foes.time + LOOK_AGAIN;
       return false;

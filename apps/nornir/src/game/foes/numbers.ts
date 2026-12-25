@@ -325,7 +325,8 @@ const ulvhedin = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
 
 /**
  * A galtbärsärk's health and damage a second against those of a bärsärk of its people, so that for
- * one who stands and strikes it is about as hard (D-1071). It rages from the first blow to the
+ * one who stands and strikes with styles at once it is about as hard; with the swing the människa's
+ * and the alv's cost about 30 of 200 health more (D-1071). It rages from the first blow to the
  * last, and each hurts it half as much again; the bärsärk is calm until it is hurt and then strikes
  * half again as hard. The charge weighs nothing in such a fight.
  */
