@@ -7,7 +7,7 @@ import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
 import { clamp, exp, ramp } from '../maths';
 import type { Aspect, Cause, Faction, Stance } from '../record/types';
-import { inForce } from './realms';
+import { inForce, landClaims } from './realms';
 import { ASPECT_WORDS } from './shards';
 import type { Sim } from './state';
 
@@ -485,7 +485,7 @@ function told(sim: Sim, x: number, y: number, well: boolean): Omit<Ground, 'by'>
       };
     return { because: `${both} have long been on good terms` };
   }
-  const claim = rel.claims.filter((c) => c.kind === 'land').pop();
+  const claim = landClaims(sim, rel).pop();
   if (claim)
     return { event: claim.event, because: `${claim.how}, and it is remembered at both courts` };
   const [fx, fy] = [sim.realms[x].rec.faith, sim.realms[y].rec.faith];

@@ -1,5 +1,6 @@
 /** The ages of the world, told from the present: what began each, and what it is called for. */
 import { counted } from '../chronicle/prose';
+import type { NamePart } from '../../naming/types';
 import type { Age, HistoryEvent } from '../record/types';
 import type { Sim } from './state';
 
@@ -50,9 +51,11 @@ export function tellAges(sim: Sim): Age[] {
   const out: Age[] = [];
   [start, ...turns].forEach((e, k, all) => {
     const to = all[k + 1]?.year ?? sim.end;
-    const wars = sim.wars.filter((w) => w.start >= e.year && w.start < to).length;
-    const born = sim.realms.filter((r) => r.rec.born >= e.year && r.rec.born < to).length;
-    const fell = sim.realms.filter((r) => r.rec.died >= e.year && r.rec.died < to).length;
+    // The present year belongs to the last age.
+    const until = all[k + 1]?.year ?? sim.end + 1;
+    const wars = sim.wars.filter((w) => w.start >= e.year && w.start < until).length;
+    const born = sim.realms.filter((r) => r.rec.born >= e.year && r.rec.born < until).length;
+    const fell = sim.realms.filter((r) => r.rec.died >= e.year && r.rec.died < until).length;
     out.push({
       name: nameAge(sim, e, k),
       from: e.year,
@@ -72,6 +75,12 @@ function nameAge(sim: Sim, e: HistoryEvent, k: number): number {
     return w ? Number(w.ref.split('/')[1]) : -1;
   };
   const make = (template: string, name?: number): number => {
+    // In the spelling of its own year, as its text has it.
+    const said = (id: number): NamePart => {
+      const text = sim.names.formAt(id, e.year);
+      const { text: now, translation } = sim.names.names[id];
+      return text === now ? { name: id } : { text, gloss: translation };
+    };
     const culture = Math.max(0, sim.living[0]?.rec.culture ?? 0);
     return sim.compose(
       `age/${k}`,
@@ -79,7 +88,7 @@ function nameAge(sim: Sim, e: HistoryEvent, k: number): number {
       culture,
       { event: e.id },
       template,
-      name === undefined ? [] : [{ name }],
+      name === undefined ? [] : [said(name)],
     );
   };
   switch (e.kind) {

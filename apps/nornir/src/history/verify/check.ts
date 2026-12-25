@@ -268,6 +268,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkHouses(record, say);
   checkRealms(record, say);
   checkLand(record, say);
+  checkCrowns(record, say);
   return wrong;
 }
 
@@ -464,4 +465,84 @@ export function nameFaults(n: Name): string[] {
 
 function refs(text: string): EntityRef[] {
   return Array.from(text.matchAll(/\{([a-z]+\/-?\d+)\}/g), (m) => m[1] as EntityRef);
+}
+
+/** Longest a cause of each wording is remembered, in years. */
+const REMEMBERED: readonly [RegExp, number][] = [
+  [/^the two faiths had parted in anger$/, 150],
+  [/ both claimed to follow /, 100],
+  [/^it had won /, 60],
+];
+
+/** Crowns: causes within memory, a seat in every realm, a regent for every child, honest oaths. */
+function checkCrowns(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, realms, persons, settlements, treaties } = record;
+  const of = (ref: string): number => splitRef(ref)[1];
+  for (const e of events) {
+    const at = `event ${e.id} (${e.kind}, ${e.year})`;
+    for (const c of e.because) {
+      if (!('event' in c)) continue;
+      const age = e.year - events[c.event].year;
+      for (const [words, most] of REMEMBERED)
+        if (words.test(c.how) && age > most) say(`${at} cites what is ${age} years old: ${c.how}`);
+      if (c.how.endsWith('the old laws of the realm did not fit them')) {
+        const realm = e.who.find((w) => w.role === 'fallen' || w.role === 'parent');
+        if (realm && realms[of(realm.ref)].born >= events[c.event].year)
+          say(`${at} cites laws younger than what they did not fit`);
+      }
+    }
+    if (e.kind === 'war-begins' && / led \{realm/.test(e.text)) {
+      const p = persons[of(refs(e.text)[0])];
+      if (e.year - p.born > 60) say(`${at} is led at ${e.year - p.born}`);
+    }
+    const feared = e.kind === 'alliance' && e.who.find((w) => w.role === 'feared');
+    if (feared)
+      for (const w of e.who.filter((x) => x.role === 'party'))
+        if (
+          treaties.some(
+            (t) =>
+              (t.kind === 'alliance' || t.kind === 'homage') &&
+              t.startEvent < e.id &&
+              (t.end < 0 || t.endEvent > e.id) &&
+              t.parties.includes(of(w.ref)) &&
+              t.parties.includes(of(feared.ref)),
+          )
+        )
+          say(`${at} is sworn against ${feared.ref}, a friend of ${w.ref}`);
+  }
+
+  // Who holds each region from which year on, as it stands at each year's end.
+  const { region, year, value } = record.regions.owner;
+  const held = new Map<number, Map<number, number>>();
+  region.forEach((r, k) => {
+    if (!held.has(r)) held.set(r, new Map());
+    held.get(r)!.set(year[k], value[k]);
+  });
+  for (const r of realms) {
+    const gone = r.died < 0 ? record.endYear + 1 : r.died;
+    r.capitals.forEach((x, k) => {
+      const until = r.capitals[k + 1]?.year ?? gone;
+      for (const [y, owner] of held.get(settlements[x.settlement].region) ?? [])
+        if (y >= x.year && y < until && owner !== r.id)
+          say(`realm ${r.id} rules from a town it lost in ${y}`);
+    });
+  }
+
+  const regents = new Map<number, { from: number; to: number }[]>();
+  for (const p of persons)
+    for (const x of p.roles)
+      if (x.role === 'regent') {
+        const id = of(x.ref);
+        if (!regents.has(id)) regents.set(id, []);
+        regents.get(id)!.push({ from: x.from, to: x.to < 0 ? record.endYear : x.to });
+      }
+  for (const r of realms)
+    for (const x of r.rulers) {
+      const grown = Math.min(persons[x.person].born + 16, x.to < 0 ? record.endYear : x.to);
+      let at = x.from;
+      const list = regents.get(r.id) ?? [];
+      for (const g of list.sort((a, b) => a.from - b.from))
+        if (g.from <= at) at = Math.max(at, g.to);
+      if (at < grown) say(`realm ${r.id} is ruled by a child alone from ${at} to ${grown}`);
+    }
 }
