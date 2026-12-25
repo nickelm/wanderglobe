@@ -10,7 +10,8 @@
  *    masked at the spine while the body moves and over the whole body while it stands;
  *    a change of clip in 1 or 2 is inertialized;
  * 3. additive flinches and the breath;
- * 4. hips toward the motion, chest toward the facing, lean, look-at, the feet on the ground.
+ * 4. hips toward the motion, chest toward the facing, lean, the shifting of one's weight between two
+ *    blows, look-at, the feet on the ground.
  *
  * A frame allocates nothing. The state advances every update whatever the level of detail; only
  * the pose is evaluated less often.
@@ -348,6 +349,19 @@ export const ANIMATOR_TUNING = {
   seatFlesh: 0.1,
   /** The breath: the chest's lift at rest and out of breath (rad), breaths a second. */
   breath: { calm: 0.008, hard: 0.024, rate: 0.24, hardRate: 0.55 },
+  /**
+   * In the guard between two blows, several seconds with a slow weapon (WP-2.172), nobody stands like
+   * a post: the weight goes from one foot to the other and back every `every` s, the body tilting by
+   * `tilt` (rad) to the side over the feet, which stay, and by `reach` toward the other and back
+   * twice meanwhile, with the chest turning by `turn`. In a beast's shape it does so faster and
+   * wider, and breathes hard. It comes and goes by half in `halflife` s and is gone as a blow is
+   * struck.
+   */
+  waiting: {
+    halflife: { in: 0.22, out: 0.05 },
+    person: { every: 2.7, tilt: 0.035, reach: 0.02, turn: 0.08, breath: 0.35 },
+    beast: { every: 1.9, tilt: 0.065, reach: 0.035, turn: 0.2, breath: 1.6 },
+  },
 };
 
 /** 0: everything. 1: no IK, breath, or look but level. 2: the last pose held. */
@@ -388,6 +402,8 @@ export interface Carriage {
 export interface AnimatorOptions {
   proportions?: Proportions;
   carriage?: Carriage;
+  /** Whether it is restless in its guard, as a beast is. */
+  restless?: boolean;
   /** Shifts which updates a divisor skips, so a crowd does not evaluate on one frame. */
   stagger?: number;
 }
@@ -485,6 +501,7 @@ const SPRINGS = [
   'knockForward',
   'knockLeft',
   'exertion',
+  'waits',
   'carried',
   'armsCarried',
   'cry',
@@ -502,6 +519,8 @@ export class CharacterAnimator {
   readonly rig: Rig;
   readonly proportions: Proportions;
   carriage: Carriage | null;
+  /** Whether it is restless in its guard, as a beast is. */
+  restless: boolean;
   /** The bones in model space (m). */
   readonly model: ModelPose;
   /** Each bone's model matrix, column-major, 16 a bone, with the body's proportions. */
@@ -579,6 +598,9 @@ export class CharacterAnimator {
   private readonly knockForward = new Spring();
   private readonly knockLeft = new Spring();
   private readonly exertion = new Spring();
+  /** How far it is in its guard with no blow under way, 0 to 1, and where in its shifting (rounds). */
+  private readonly waits = new Spring();
+  private waitPhase = 0;
   private readonly carried = new Spring(1);
   private readonly armsCarried = new Spring(1);
   /** How far it is in the cry of a roar, 0 to 1. */
@@ -660,6 +682,7 @@ export class CharacterAnimator {
     this.proportions = createProportions(rig);
     if (options.proportions) copyProportions(options.proportions, this.proportions);
     this.carriage = options.carriage ?? null;
+    this.restless = options.restless ?? false;
     this.updates = options.stagger ?? 0;
     this.legs = legBones(rig);
     this.model = createModelPose(rig);
@@ -781,6 +804,7 @@ export class CharacterAnimator {
     this.slideSince = from.slideSince;
     this.readyTime = from.readyTime;
     this.breathPhase = from.breathPhase;
+    this.waitPhase = from.waitPhase;
     this.updates = from.updates;
     this.setDetail(from.detail, from.divisor);
     this.dice = from.dice;
@@ -1626,7 +1650,20 @@ export class CharacterAnimator {
     // The lean turns the whole body about its feet; a fallen body lies along the ground.
     const upright = walks || state.base === 'jump' || state.base === 'air';
     const leans = upright ? 1 : state.base === 'swim' ? 0.7 : 0;
-    turns.on[root] = this.lean.update(this.motion, leans, dt, scratch) ? 1 : 0;
+    // Between two blows: the weight from foot to foot, the chest going round behind it.
+    const W = T.waiting;
+    const way = this.restless ? W.beast : W.person;
+    const guards = walks && state.action === 'none' ? this.ready.value * this.whole.value : 0;
+    const waits =
+      this.detail === 0
+        ? clamp(this.waits.to(guards, guards > 0 ? W.halflife.in : W.halflife.out, dt), 0, 1)
+        : 0;
+    if (waits > 1e-3) this.waitPhase = (this.waitPhase + dt / way.every) % 1;
+    const round = 2 * Math.PI * this.waitPhase;
+    const tilts = waits * way.tilt * Math.sin(round);
+    const reaches = waits * way.reach * Math.sin(2 * round);
+    const turned = waits * way.turn * Math.sin(round - 0.9);
+    turns.on[root] = this.lean.update(this.motion, leans, dt, scratch, tilts, reaches) ? 1 : 0;
     for (let k = 0; k < 4; k++) q[root * 4 + k] = scratch[k];
     this.turnRoot(drive, dt);
     const lies =
@@ -1661,15 +1698,15 @@ export class CharacterAnimator {
     const roll = this.knockLeft.to(0, T.knockHalflife, dt);
     if (this.detail === 0 && state.base !== 'dead') {
       const { calm, hard, rate, hardRate } = T.breath;
-      const e = clamp(this.exertion.value, 0, 1);
+      const e = Math.max(clamp(this.exertion.value, 0, 1), waits * way.breath);
       const lift = calm + (hard - calm) * e;
       this.breathPhase += dt * (rate + (hardRate - rate) * e);
       pitch -= lift * Math.sin(2 * Math.PI * this.breathPhase);
     }
     const bent = Math.sqrt(pitch * pitch + roll * roll);
-    turns.on[spine3] = swung || bent > 1e-4 ? 1 : 0;
+    turns.on[spine3] = swung || bent > 1e-4 || Math.abs(turned) > 1e-4 ? 1 : 0;
     if (turns.on[spine3] === 1) {
-      quatAxis(q, spine3 * 4, 0, 1, 0, yaw / 3);
+      quatAxis(q, spine3 * 4, 0, 1, 0, yaw / 3 + turned);
       if (bent > 1e-4) {
         // Forward is a turn about +x, left one about −z. A whole knock stays under half a radian.
         quatAxis(tilt, 0, pitch / bent, 0, -roll / bent, Math.min(bent, 0.5));

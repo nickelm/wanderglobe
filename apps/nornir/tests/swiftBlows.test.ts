@@ -165,6 +165,59 @@ async function blow(people: string, arms: string, variant: 1 | 2 | 3, windup?: n
   return { steps, landed, gathers, lands };
 }
 
+describe('the guard between two blows', () => {
+  /** How far a bone goes about in `seconds` of it (m), to the side, up and forward. */
+  const goes = async (people: string, shape: string | null) => {
+    const who = armedWith(changed(defaultPlayer(), { people }), 'sword.dagger', assets.catalog)!;
+    const figure = new CharacterFigure(assets, bareSurface(assets), {
+      appearance: who.appearance,
+      equipment: setDrawn(who.equipment, true),
+      ...(shape ? { shape: { id: shape } } : {}),
+    });
+    await figure.ready;
+    const { animator, drive } = figure;
+    drive.stance = 'combat';
+    drive.drawn = true;
+    const { rig, model } = animator;
+    const { head, footL, footR } = rig.role;
+    const box = (bones: readonly number[], seconds: number) => {
+      const least = bones.map(() => [Infinity, Infinity, Infinity]);
+      const most = bones.map(() => [-Infinity, -Infinity, -Infinity]);
+      for (let i = 0; i < 60 * seconds; i++) {
+        figure.update(1 / 60, { distance: 0, visible: true });
+        bones.forEach((b, n) => {
+          for (let k = 0; k < 3; k++) {
+            least[n][k] = Math.min(least[n][k], model.t[b * 3 + k]);
+            most[n][k] = Math.max(most[n][k], model.t[b * 3 + k]);
+          }
+        });
+      }
+      const size = who.appearance.height;
+      return bones.map((_, n) => most[n].map((x, k) => (x - least[n][k]) / size));
+    };
+    box([head], 1.5);
+    const [h, l, r] = box([head, footL, footR], 6);
+    figure.dispose();
+    return { head: Math.max(h[0], h[2]), feet: Math.max(...l, ...r) };
+  };
+
+  it.each(foeKind('barsark').peoples!)(
+    'is no post’s: the weight goes from foot to foot, a beast’s more, and the feet stay: %s',
+    async (people) => {
+      const person = await goes(people, null);
+      expect(person.head).toBeGreaterThan(0.04);
+      expect(person.head).toBeLessThan(0.1);
+      expect(person.feet).toBeLessThan(0.012);
+      for (const shape of ['bear', 'wolf']) {
+        const beast = await goes(people, shape);
+        expect(beast.head / person.head, shape).toBeGreaterThan(1.5);
+        expect(beast.feet, shape).toBeLessThan(0.02);
+      }
+    },
+    60_000,
+  );
+});
+
 describe('a blow with a long warning', () => {
   it.each([
     ['human', 'sword', 'rovare'],

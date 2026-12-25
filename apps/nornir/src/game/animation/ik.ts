@@ -883,8 +883,18 @@ export class Lean {
     this.left.reset();
   }
 
-  /** Follows the motion and lays the lean onto the root; `weight` 0 stands the body up. */
-  update(motion: Readonly<BodyMotion>, weight: number, dt: number, out: Floats): boolean {
+  /**
+   * Follows the motion and lays the lean onto the root; `weight` 0 stands the body up. `aside`
+   * and `ahead` are tilts of the body's own (rad), to the left and forward, on top.
+   */
+  update(
+    motion: Readonly<BodyMotion>,
+    weight: number,
+    dt: number,
+    out: Floats,
+    aside = 0,
+    ahead = 0,
+  ): boolean {
     const T = LEAN_TUNING;
     const g = 9.81;
     let f = 0;
@@ -905,8 +915,8 @@ export class Lean {
       T.halflife,
       dt,
     );
-    const a = this.forward.value;
-    const b = this.left.value;
+    const a = this.forward.value + ahead;
+    const b = this.left.value + aside;
     const n = Math.sqrt(a * a + b * b);
     if (n < 1e-4) return false;
     // Forward is up toward +z, a turn about +x; left is up toward +x, a turn about −z.
