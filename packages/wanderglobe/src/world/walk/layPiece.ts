@@ -35,6 +35,13 @@ export function gradeCost(grade: number): number {
   return climb * climb + (share > 1 ? 3 + 6 * (share - 1) : 0);
 }
 
+/**
+ * What a turn costs at a node by its slope (m, times the turn's square): 5, and more from a slope of
+ * 0.7 on, 25 at 0.8. A hairpin leads straight up the slope for a step, which nobody climbs where
+ * that is steeper than a walker's limit: hairpins stand where the ground is gentler.
+ */
+const bendCost = (slope: number): number => 5 + 200 * Math.max(0, Math.min(1.2, slope) - 0.7);
+
 export interface Piece {
   /** The nodes from the start to the end; null where there is no way. */
   nodes: number[] | null;
@@ -97,7 +104,7 @@ export class PieceSearch {
    * Closes a disc about a place that fails, smaller beside a node: a disc that held the node would
    * shut the ways that turn off there before the place.
    */
-  private close(p: BadPlace): void {
+  close(p: BadPlace): void {
     const s = LAY.lattice;
     const node = nodeAt(p.x, p.y);
     const dx = nodeI(node) * s - p.x;
@@ -124,6 +131,7 @@ export class PieceSearch {
     const state = new Uint8Array(N);
     const height = new Float64Array(N);
     const cost = new Float32Array(N);
+    const bend = new Float32Array(N);
     const at = (id: number) => (nodeJ(id) - j0) * w + nodeI(id) - i0;
     const na = at(a);
     const nb = at(b);
@@ -140,6 +148,7 @@ export class PieceSearch {
             state[n] = 1;
             height[n] = page.height[slot]!;
             cost[n] = page.cost[slot]!;
+            bend[n] = bendCost(page.slope[slot]!);
           }
         }
       }
@@ -183,7 +192,9 @@ export class PieceSearch {
         const grade = Math.abs(height[q]! - z) / length;
         if (!(grade <= LAY.scramble)) continue;
         const g =
-          best[n]! + length * (0.5 * (cost[n]! + cost[q]!) + gradeCost(grade)) + 5 * turn * turn;
+          best[n]! +
+          length * (0.5 * (cost[n]! + cost[q]!) + gradeCost(grade)) +
+          bend[n]! * turn * turn;
         if (g >= best[q]!) continue;
         const [x, y] = [(i0 + i) * s, (j0 + j) * s];
         const [x1, y1] = [x + dx * s, y + dy * s];

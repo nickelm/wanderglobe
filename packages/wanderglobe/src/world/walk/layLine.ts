@@ -1,9 +1,10 @@
 /**
  * From a trail's nodes to the line that is kept (WP-2.124): small zigzags straightened, corners
- * rounded, a road or path beside it joined, each part footpath or goat path, thinned and rounded as the
- * alignment record rounds it (`packAlignments`), and that line read once more every 2 m. A new
- * chord is taken only where it passes the same read.
+ * rounded, a road or path beside it joined, what is left of sharp turns eased, each part footpath or
+ * goat path, thinned and rounded as the alignment record rounds it (`packAlignments`), and that line
+ * read once more every meter. A new chord is taken only where it passes the search's own read.
  */
+import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import { thin } from '../networks/link';
 import { LAY, PASS, PATH_LIMITS } from './layGround';
@@ -35,6 +36,17 @@ export const LAY_LINE = {
   hold: 25,
   /** The grade that a rounded corner may take, steeper than the legs to it. */
   tip: 0.68,
+  /**
+   * A turn is sharp where the line turns so far (rad) within so many meters: a quarter turn at a
+   * radius under 1 m, which a body that looks ahead cuts.
+   */
+  sharp: 0.5 * Math.PI,
+  within: 0.5 * Math.PI,
+  /** About such a turn the line is rounded anew, so far to either side (m), as steep as it may be. */
+  ease: [
+    { reach: 8, times: 4, spacing: 2, rounds: 10, sway: 4, tip: PASS.climb },
+    { reach: 20, times: 16, spacing: 2, rounds: 10, sway: 4, tip: PASS.climb },
+  ],
   /** A rail is joined where the line runs this long beside it, over this long at each end (m). */
   join: 40,
   blend: 30,
@@ -61,6 +73,9 @@ class Reader {
     return ok;
   }
 }
+
+/** How a line's corners are rounded (`LAY_LINE.ease`). */
+type Rounding = Readonly<Record<'spacing' | 'rounds' | 'sway' | 'tip', number>>;
 
 /** Which points of a line stay where they are. */
 type Held = (p: PlanePoint) => boolean;
@@ -97,11 +112,12 @@ function roundOff(
   ground: LayGround,
   read: Reader,
   held: Held,
+  how: Rounding = LAY_LINE,
 ): PlanePoint[] {
   const at: PlanePoint[] = [line[0]!];
   for (let k = 1; k < line.length; k++) {
     const [a, b] = [line[k - 1]!, line[k]!];
-    const n = Math.round(planeDistance(...a, ...b) / LAY_LINE.spacing);
+    const n = Math.round(planeDistance(...a, ...b) / how.spacing);
     const parts: PlanePoint[] = [];
     for (let q = 1; q < n; q++)
       parts.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]);
@@ -115,7 +131,7 @@ function roundOff(
   const height = at.map((p) => ground.height(...p));
   const grade = (p: PlanePoint, z: number, k: number) =>
     Math.abs(z - height[k]!) / planeDistance(...p, ...at[k]!);
-  for (let r = 0; r < LAY_LINE.rounds; r++)
+  for (let r = 0; r < how.rounds; r++)
     for (let k = 1; k + 1 < at.length; k++) {
       if (stays[k]) continue;
       const [a, p, c] = [at[k - 1]!, at[k]!, at[k + 1]!];
@@ -125,15 +141,11 @@ function roundOff(
       const along = (dx * ux + dy * uy) / Math.max(1, ux * ux + uy * uy);
       dx -= along * ux;
       dy -= along * uy;
-      const steepest = Math.max(
-        LAY_LINE.tip,
-        grade(p, height[k]!, k - 1),
-        grade(p, height[k]!, k + 1),
-      );
+      const steepest = Math.max(how.tip, grade(p, height[k]!, k - 1), grade(p, height[k]!, k + 1));
       for (const share of [0.5, 0.2]) {
         const to: PlanePoint = [p[0] + dx * share, p[1] + dy * share];
         if (planeDistance(...p, ...to) < LAY_LINE.least / 2) break;
-        if (planeDistance(...own[k]!, ...to) > LAY_LINE.sway) continue;
+        if (planeDistance(...own[k]!, ...to) > how.sway) continue;
         if (planeDistance(...a, ...to) < 1 || planeDistance(...to, ...c) < 1) continue;
         const z = ground.height(...to);
         if (!(Math.max(grade(to, z, k - 1), grade(to, z, k + 1)) <= steepest)) continue;
@@ -176,6 +188,99 @@ function cutCorners(line: readonly PlanePoint[], read: Reader, held: Held): Plan
     }
   }
   return line.flatMap((p, k): PlanePoint[] => (cut[k] ? [...cut[k]] : [p]));
+}
+
+/** The sharp turns of a line (`LAY_LINE.sharp`): the first and the last point of each. */
+export function sharpTurns(line: readonly PlanePoint[]): [number, number][] {
+  const turn = line.map((p, k) => {
+    if (k === 0 || k === line.length - 1) return 0;
+    const [a, c] = [line[k - 1]!, line[k + 1]!];
+    const [ux, uy, vx, vy] = [p[0] - a[0], p[1] - a[1], c[0] - p[0], c[1] - p[1]];
+    return exact.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  });
+  const out: [number, number][] = [];
+  for (let i = 1; i < line.length - 1; i++) {
+    let [sum, run] = [0, 0];
+    for (let j = i; j < line.length - 1; j++) {
+      if (j > i) run += planeDistance(...line[j - 1]!, ...line[j]!);
+      if (run > LAY_LINE.within) break;
+      sum += turn[j]!;
+      if (Math.abs(sum) < LAY_LINE.sharp) continue;
+      out.push([i, j]);
+      i = j;
+      break;
+    }
+  }
+  return out;
+}
+
+/** A line by places about `spacing` m apart, its own points kept where the way between two fails. */
+function evenly(line: readonly PlanePoint[], spacing: number, read: Reader): PlanePoint[] {
+  const s = [0];
+  for (let k = 1; k < line.length; k++)
+    s.push(s[k - 1]! + planeDistance(...line[k - 1]!, ...line[k]!));
+  const n = Math.max(1, Math.round(s[s.length - 1]! / spacing));
+  const out = [line[0]!];
+  for (let q = 1, k = 0, at = 0; q <= n; q++) {
+    const end = (s[s.length - 1]! * q) / n;
+    while (k < line.length - 2 && s[k + 1]! < end) k++;
+    const [a, b] = [line[k]!, line[k + 1]!];
+    const t = (end - s[k]!) / (s[k + 1]! - s[k]!);
+    const p: PlanePoint =
+      q === n ? line[line.length - 1]! : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    if (!read.passes(out[out.length - 1]!, p)) out.push(...line.slice(at + 1, k + 1));
+    out.push(p);
+    at = k;
+  }
+  return out;
+}
+
+/** Rounds what is left of a line's sharp turns, by shorter steps and as steep as a walker climbs. */
+function easeTurns(
+  whole: readonly PlanePoint[],
+  ground: LayGround,
+  read: Reader,
+  held: Held,
+): PlanePoint[] {
+  let line = [...whole];
+  for (const how of LAY_LINE.ease) {
+    const out: PlanePoint[] = [];
+    let from = 0;
+    /** The points about the turns, those near each other together. */
+    const parts: [number, number][] = [];
+    for (const [i, j] of sharpTurns(line)) {
+      let [a, b] = [i, j];
+      for (let s = 0; a > 0 && s < how.reach; a--) s += planeDistance(...line[a - 1]!, ...line[a]!);
+      for (let s = 0; b < line.length - 1 && s < how.reach; b++)
+        s += planeDistance(...line[b]!, ...line[b + 1]!);
+      const last = parts[parts.length - 1];
+      if (last && a <= last[1]) last[1] = Math.max(b, last[1]);
+      else parts.push([a, b]);
+    }
+    for (const [a, b] of parts) {
+      const old = line.slice(a, b + 1);
+      const badIn = (part: readonly PlanePoint[]) => {
+        const bad: BadPlace[] = [];
+        for (let k = 1; k < part.length; k++)
+          ground.passes(...part[k - 1]!, ...part[k]!, PASS, bad);
+        return bad.length;
+      };
+      let got = old;
+      for (let q = 0; q < how.times; q++)
+        got = roundOff(evenly(got, how.spacing, read), ground, read, held, how);
+      // With a point to either side, which the turn may have moved to.
+      const about = (part: readonly PlanePoint[]) =>
+        sharpTurns([...line.slice(Math.max(0, a - 1), a), ...part, ...line.slice(b + 1, b + 2)])
+          .length;
+      out.push(
+        ...line.slice(from, a),
+        ...(about(got) < about(old) && badIn(got) <= badIn(old) ? got : old),
+      );
+      from = b + 1;
+    }
+    line = [...out, ...line.slice(from)];
+  }
+  return line;
 }
 
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -293,7 +398,9 @@ export interface LaidLine {
   length: number;
   climb: number;
   steep: number;
-  /** The places of the kept line that a walker cannot pass, read every 2 m. */
+  /** Its sharp turns that no rounding passed for (`sharpTurns`). */
+  sharp: number;
+  /** The places of the kept line that a walker cannot pass, read every `LAY.check` m. */
   bad: BadPlace[];
 }
 
@@ -304,7 +411,8 @@ export function finishLine(way: readonly PlanePoint[], ground: LayGround): LaidL
   const laid = (held: Held): LaidLine => {
     let line = roundOff(straight, ground, read, held);
     for (let k = 0; k < LAY_LINE.cuts; k++) line = cutCorners(line, read, held);
-    return keepLine(joinRails(line, ground, read), ground);
+    line = joinRails(line, ground, read);
+    return keepLine(easeTurns(line, ground, read, held), ground);
   };
   const best = laid(() => false);
   if (best.bad.length === 0) return best;
@@ -341,8 +449,12 @@ function keepLine(line: readonly PlanePoint[], ground: LayGround): LaidLine {
     const back = storedPoints(points, R);
     // By the search's own limits, a little under a walker's: a body meets the ground at other places.
     const { segments } = checkLine(back, drawn, PASS);
+    // The points of a turn that thinning made sharp come back too.
+    const sharp = sharpTurns(at.map((i) => line[i]!)).flatMap(([a, b]) =>
+      Array.from({ length: b - a + 2 }, (_, k) => a - 1 + k),
+    );
     let more = false;
-    for (const q of segments)
+    for (const q of [...segments, ...sharp])
       for (let i = at[q]! + 1; i < at[q + 1]!; i++) {
         kept.add(i);
         more = true;
@@ -354,12 +466,16 @@ function keepLine(line: readonly PlanePoint[], ground: LayGround): LaidLine {
       points,
       heights: Float32Array.from(at, (i) => heights[i]!),
       soft: Uint8Array.from(at, (i) => classes[i]!),
+      sharp: sharpTurns(at.map((i) => line[i]!)).length,
       bad,
     };
   }
 }
 
-/** Reads a line of unit directions every 2 m, under the walker's own limits by default. */
+/**
+ * Reads a line of unit directions, under the walker's own limits by default: each segment as
+ * `LayGround.passes` does, and the strides that lead over its points.
+ */
 export function checkLine(
   points: ArrayLike<number>,
   ground: LayGround,
@@ -367,17 +483,58 @@ export function checkLine(
 ): { bad: BadPlace[]; segments: number[] } {
   const bad: BadPlace[] = [];
   const segments: number[] = [];
-  let last: PlanePoint | null = null;
-  for (let i = 0; i * 3 < points.length; i++) {
-    const p = ground.frame.toPlane(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!);
+  const line = Array.from({ length: points.length / 3 }, (_, i) =>
+    ground.frame.toPlane(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!),
+  );
+  line.forEach((p, i) => {
     const before = bad.length;
-    if (last) ground.passes(...last, ...p, limits, bad);
-    else {
+    if (i > 0) {
+      ground.passes(...line[i - 1]!, ...p, limits, bad);
+      if (bad.length > before) segments.push(i - 1);
+    } else {
       const first = ground.place(...p, limits);
       if (first) bad.push(first);
     }
-    if (last && bad.length > before) segments.push(i - 1);
-    last = p;
-  }
+    const climb = bad.length > before ? 0 : strideOver(line, i, ground);
+    if (climb <= limits.climb) return;
+    bad.push({ x: p[0], y: p[1], why: 'climb', value: climb, climb });
+    segments.push(i - 1, i);
+  });
   return { bad, segments };
+}
+
+/** The steepest rise over a stride (rise over run) that leads over a line's inner point `i`. */
+function strideOver(line: readonly PlanePoint[], i: number, ground: LayGround): number {
+  if (i < 1 || i > line.length - 2) return 0;
+  const { stride, stepsWet: steps } = LAY;
+  /** The ground so many steps before the point (−1) or after it (1), the point's own first. */
+  const side = (way: -1 | 1): number[] => {
+    const out = [ground.height(...line[i]!)];
+    let at = i;
+    let done = 0;
+    for (let k = 1; k < steps; k++) {
+      const want = (k * stride) / steps;
+      for (;;) {
+        const next = line[at + way];
+        if (!next) return out;
+        const length = planeDistance(...line[at]!, ...next);
+        if (done + length >= want) {
+          const [x, y] = line[at]!;
+          const t = (want - done) / length;
+          out.push(ground.height(x + (next[0] - x) * t, y + (next[1] - y) * t));
+          break;
+        }
+        done += length;
+        at += way;
+      }
+    }
+    return out;
+  };
+  const [before, after] = [side(-1), side(1)];
+  let most = 0;
+  for (let k = 1; k < steps; k++) {
+    const [a, b] = [before[k], after[steps - k]];
+    if (a !== undefined && b !== undefined) most = Math.max(most, Math.abs(b - a) / stride);
+  }
+  return most;
 }

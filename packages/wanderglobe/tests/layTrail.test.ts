@@ -23,7 +23,7 @@ import { LAY, layTrail } from '../src/world/walk/lay';
 import type { Laid, LayAsk } from '../src/world/walk/lay';
 import { LayGround, PASS } from '../src/world/walk/layGround';
 import type { BadPlace } from '../src/world/walk/layGround';
-import { checkLine, storedPoints } from '../src/world/walk/layLine';
+import { checkLine, finishLine, sharpTurns, storedPoints } from '../src/world/walk/layLine';
 import { refineWay } from '../src/world/walk/refine';
 import { cellWay } from '../src/world/walk/way';
 import { nodeWalkWorkers } from '../tools/walkWorkers';
@@ -114,6 +114,22 @@ const hairpins = (l: Laid): number => {
   return n;
 };
 
+/** The most a line turns within so many meters of its length (rad). */
+const turnWithin = (P: readonly (readonly [number, number])[], reach: number): number => {
+  let most = 0;
+  for (let i = 1; i < P.length - 1; i++) {
+    let [turn, run] = [0, 0];
+    for (let j = i; j < P.length - 1 && run <= reach; j++) {
+      const [a, b, c] = [P[j - 1]!, P[j]!, P[j + 1]!];
+      const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+      turn += Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+      most = Math.max(most, Math.abs(turn));
+      run += Math.hypot(vx, vy);
+    }
+  }
+  return most;
+};
+
 /** A wall 5 m thick across the way, between two columns of the lattice, with a gap from y0 to y1. */
 const wall =
   (y0 = 1, y1 = 0): Fn<number> =>
@@ -145,6 +161,26 @@ describe('a laid trail', () => {
     expect(Math.hypot(...last)).toBeCloseTo(got.short, 3);
   });
 
+  it('turns round in its hairpins, on ground steeper than a walker climbs', () => {
+    const h: Fn<number> = (x, y) => 2000 - Math.sqrt(x * x + y * y + 400) * 0.9;
+    const got = lay(made(h), [-900, 0], [0, 0]);
+    expect(got).toMatchObject({ fails: [], sharp: 0 });
+    expect(hairpins(got)).toBeGreaterThanOrEqual(2);
+    expect(turnWithin(placesOf(got), 3)).toBeLessThan(Math.PI / 2);
+  });
+
+  it('takes its corners no steeper than 0.68 where its legs are flatter', () => {
+    const h: Fn<number> = (x, y) => 2000 - Math.sqrt(x * x + y * y + 400) * 0.78;
+    const got = lay(made(h), [-900, 0], [0, 0]);
+    expect(got).toMatchObject({ fails: [], sharp: 0 });
+    // Read from point to point: a tip may be shorter than 2 m.
+    const P = placesOf(got);
+    for (let i = 1; i < P.length; i++) {
+      const run = Math.hypot(P[i]![0] - P[i - 1]![0], P[i]![1] - P[i - 1]![1]);
+      expect(Math.abs(h(...P[i]!) - h(...P[i - 1]!)) / run).toBeLessThan(0.69);
+    }
+  });
+
   it('does not jump a wall thinner than a move, and goes through its gap', () => {
     const h = wall(300, 340);
     const got = lay(made(h), [-600, 0], [600, 0]);
@@ -166,7 +202,8 @@ describe('a laid trail', () => {
   });
 
   it('ends before a closed wall, in a bounded number of reads', () => {
-    const got = lay(made(wall()), [-600, 0], [600, 0]);
+    // All of the ground on this side of it is looked at.
+    const got = lay(made(wall()), [-600, 0], [600, 0], { box: [-700, -300, 700, 300] });
     expect(got).toMatchObject({ found: true, by: 'wide', wides: 1, reason: 'slope', fails: [] });
     // As near as the lattice comes.
     expect(placesOf(got).at(-1)![0]).toBeLessThan(1.5);
@@ -175,6 +212,12 @@ describe('a laid trail', () => {
     expect(got.reads).toBeLessThan(8_000_000);
     expect(got.end).not.toBeNull();
     expect(got.top).toBeCloseTo(100, 3);
+  });
+
+  it('says that its count stopped it where there was more ground to look at', () => {
+    const got = lay(made(wall()), [-600, 0], [600, 0]);
+    expect(got).toMatchObject({ found: true, by: 'wide', reason: 'effort', fails: [] });
+    expect(placesOf(got).at(-1)![0]).toBeLessThan(1.5);
   });
 
   it('wades 0.9 m and does not enter 1.2 m of water', () => {
@@ -189,6 +232,26 @@ describe('a laid trail', () => {
     expect(got.fails).toEqual([]);
     for (const p of along(got).filter((p) => Math.abs(p.x) < 19))
       expect(p.y > 200 && p.y < 240).toBe(true);
+    const shut = lay(
+      made(() => 100, { water: (x) => (Math.abs(x) < 20 ? 102 : null) }),
+      [-600, 0],
+      [600, 0],
+      { box: [-700, -300, 700, 300] },
+    );
+    expect(shut).toMatchObject({ found: true, reason: 'water', fails: [] });
+  });
+
+  it.each([24, 60])('goes over a deep river of %i m by 16 places at most', (wide) => {
+    const got = lay(
+      made(() => 100, { water: (x) => (Math.abs(x) < wide / 2 ? 101.3 : null) }),
+      [-300, 0],
+      [300, 0],
+      { box: [-500, -300, 500, 300] },
+    );
+    expect(got.found).toBe(true);
+    const end = along(got).at(-1)!.x;
+    if (wide === 24) expect(end).toBeGreaterThan(280);
+    else expect(end).toBeLessThan(wide / 2);
   });
 
   it('keeps off a tunnel mouth', () => {
@@ -287,6 +350,61 @@ describe('a way found elsewhere', () => {
       expect(x > 0 && x < 8).toBe(true);
       expect(f.value).toBeGreaterThan(PATH_LIMITS.climb);
     }
+  });
+});
+
+describe('the line of a way', () => {
+  it('rounds a corner on gentle ground', () => {
+    const ground = new LayGround(
+      made((x, y) => 100 + 0.2 * x + 0.1 * y),
+      frame,
+      noise,
+    );
+    // 80°, not sharp: the easing of sharp turns leaves it alone.
+    const turn = (80 * Math.PI) / 180;
+    const end: [number, number] = [60 * Math.cos(turn), 60 * Math.sin(turn)];
+    const got = finishLine([[-60, 0], [0, 0], end], ground);
+    expect(got.bad).toEqual([]);
+    expect(turnWithin(placesOf(got), 3)).toBeLessThan(turn / 2);
+  });
+
+  it('eases a turn back, and counts one that no wider one passes for', () => {
+    const way: [number, number][] = [
+      [-60, 0],
+      [0, 0],
+      [-55, 20],
+    ];
+    const flat = new LayGround(
+      made(() => 100),
+      frame,
+      noise,
+    );
+    expect(finishLine(way, flat)).toMatchObject({ bad: [], sharp: 0 });
+    // The same turn in a trench 2 m wide.
+    const off = (x: number, y: number, [bx, by]: readonly [number, number]) => {
+      const t = Math.min(1, Math.max(0, (x * bx + y * by) / (bx * bx + by * by)));
+      return Math.hypot(x - bx * t, y - by * t);
+    };
+    const trench: Fn<number> = (x, y) =>
+      Math.min(off(x, y, way[0]!), off(x, y, way[2]!)) < 1 ? 100 : 130;
+    const got = finishLine(way, new LayGround(made(trench), frame, noise));
+    expect(got).toMatchObject({ bad: [], sharp: 1 });
+    expect(sharpTurns(way)).toEqual([[1, 1]]);
+  });
+
+  it('keeps a point that thinning leaves out where the chord meets a wall', () => {
+    // The way passes the wall's end by 0.8 m; thinned to 1 m it would go straight through it.
+    const h: Fn<number> = (x, y) => 100 + (Math.abs(x) < 0.3 && y < 0.1 ? 30 : 0);
+    const got = finishLine(
+      [
+        [-30, 0],
+        [0, 0.9],
+        [30, 0],
+      ],
+      new LayGround(made(h), frame, noise),
+    );
+    expect(got.bad).toEqual([]);
+    for (const { x, y } of along(got)) if (Math.abs(x) < 0.3) expect(y).toBeGreaterThan(0.6);
   });
 });
 
@@ -471,14 +589,27 @@ describe('the trails up the peaks', () => {
     for (const p of along(trail)) expect(Math.hypot(p.x, p.y)).toBeGreaterThan(122);
   });
 
+  it('goes to a shoulder that the search for the top did not come to', async () => {
+    // A tower on a plain, and a hill 850 m past it that is climbed from its far side only.
+    const h: Fn<number> = (x, y) => {
+      const off = Math.hypot(x, y);
+      const hill = Math.hypot(x - 850, y);
+      const tower = off < 140 ? 200 - 0.5 * Math.max(0, off - 40) : 0;
+      const wall = off > 115 && off < 120 ? 30 : 0;
+      const fence = Math.abs(hill - 338) < 3 && x < 1150 ? 40 : 0;
+      return 1000 + Math.max(tower + wall, Math.min(120, Math.max(0, 0.5 * (330 - hill)))) + fence;
+    };
+    const { trail } = await trailsOn(h, [-700, 0], [0, 0]);
+    expect(trail).toMatchObject({ end: 'shoulder', by: 'wide', reason: 'slope', fails: [] });
+    expect(along(trail).at(-1)!.x).toBeGreaterThan(550);
+  });
+
   it('takes a few places over the limits and names them', async () => {
-    // A river across the way, 8 m wide, too deep to wade by a hand, then by a man's height.
-    const river =
-      (deep: number): Fn<number | null> =>
-      (x) =>
-        Math.abs(x + 402) < 4 ? 100 + deep : null;
+    // A river across the way, too deep to wade by a hand, then by a man's height.
     const over = async (deep: number) => {
-      const ground = made((x) => 100 + Math.max(0, 0.3 * (x + 300)), { water: river(deep) });
+      const ground = made((x) => 100 + Math.max(0, 0.3 * (x + 300)), {
+        water: (x) => (Math.abs(x + 402) < 4 ? 100 + deep : null),
+      });
       const { trails } = await layPeakTrails({
         graph: graphOf([
           [
@@ -495,13 +626,13 @@ describe('the trails up the peaks', () => {
     const ford = await over(1.3);
     expect(ford).toMatchObject({ end: 'top', by: 'wide', reason: null });
     expect(ford.fails.length).toBeGreaterThan(0);
-    expect(ford.fails.length).toBeLessThanOrEqual(6);
+    expect(ford.fails.length).toBeLessThanOrEqual(10);
     for (const { why, value } of ford.fails) {
       expect(why).toBe('water');
       expect(value).toBeCloseTo(1.3, 5);
     }
     const deep = await over(2);
-    expect(deep).toMatchObject({ end: 'short', by: 'wide', reason: 'water', fails: [] });
+    expect(deep).toMatchObject({ end: 'short', by: 'wide', reason: 'effort', fails: [] });
     expect(along(deep).at(-1)!.x).toBeLessThan(-406);
   });
 

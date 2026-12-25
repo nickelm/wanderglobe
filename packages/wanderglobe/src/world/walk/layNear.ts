@@ -10,6 +10,18 @@ export function planeDistance(ax: number, ay: number, bx: number, by: number): n
   return Math.sqrt(dx * dx + dy * dy);
 }
 
+/** How far a place lies off the straight way from a to b (m). */
+export function offWay(
+  [x, y]: readonly [number, number],
+  [ax, ay]: readonly [number, number],
+  [bx, by]: readonly [number, number],
+): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const l2 = dx * dx + dy * dy;
+  const s = l2 === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / l2));
+  return planeDistance(ax + dx * s, ay + dy * s, x, y);
+}
+
 /** A bin's number; the plane reaches 32 768 bins either way. */
 const binOf = (i: number, j: number): number => (j + 32768) * 65536 + i + 32768;
 

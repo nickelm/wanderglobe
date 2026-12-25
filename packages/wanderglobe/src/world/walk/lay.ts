@@ -11,7 +11,8 @@
  * 4. Where no guide holds a trail, a way over the whole lattice (`layWide.ts`), its pieces laid
  *    anew: out of what shuts an end in by finer places, then with a few places over a walker's
  *    limits, then to a shoulder beside the top.
- * 5. The line straightened, joined to the roads and paths beside it and thinned (`layLine.ts`).
+ * 5. The line straightened, rounded, joined to the roads and paths beside it and thinned
+ *    (`layLine.ts`), and read every meter; about what fails there it is laid anew.
  *
  * A job is plain data and answers alone, the same on every thread. All its limits are counts.
  */
@@ -25,7 +26,7 @@ import { Guide } from './layGuide';
 import type { GuideGround } from './layGuide';
 import { finishLine } from './layLine';
 import type { LaidLine, PlanePoint } from './layLine';
-import { planeDistance } from './layNear';
+import { offWay, planeDistance } from './layNear';
 import { moveOf, PieceSearch } from './layPiece';
 import type { Piece } from './layPiece';
 import { endCost, WIDE, WideSearch } from './layWide';
@@ -57,6 +58,8 @@ export interface TrailFail {
   why: TrailBlock;
   /** The slope or grade (rise over run) or the depth (m) there. */
   value: number;
+  /** The steepest rise over 0.6 m on the way to it (rise over run), whatever it fails by. */
+  climb: number;
 }
 
 export interface Laid {
@@ -70,7 +73,9 @@ export interface Laid {
   length: number;
   climb: number;
   steep: number;
-  /** What of the line, read every 2 m, a walker does not pass. */
+  /** Its turns of 90° and more at a radius under 1 m, where no wider one passed. */
+  sharp: number;
+  /** What of the line, read every meter, a walker does not pass. */
   fails: TrailFail[];
   /** The highest ground within 60 m of the peak (m), and the place to end at, null for none. */
   top: number;
@@ -79,7 +84,7 @@ export interface Laid {
   under: number;
   short: number;
   /** Whether it was found along a guide or by the search over the whole lattice, and what stopped
-   * that where it does not end at the top. */
+   * that where it does not end at the top: `effort` where that search stopped at its count. */
   by: 'guide' | 'wide';
   reason: WayBlock;
   /** Guides sought, pieces sought again, searches over the whole lattice, and places read. */
@@ -109,6 +114,7 @@ export function layTrail(world: LayWorld, ask: Omit<LayAsk, 'ground'>): Laid {
     length: 0,
     climb: 0,
     steep: 0,
+    sharp: 0,
     fails: [],
     top,
     end: end === null ? null : [nodeI(end) * LAY.lattice, nodeJ(end) * LAY.lattice],
@@ -126,17 +132,33 @@ export function layTrail(world: LayWorld, ask: Omit<LayAsk, 'ground'>): Laid {
   if (ask.way) line = alongWay(ground, search, ask.way);
   else {
     const start = startOf(ground, ask.from);
-    if (start !== null && end !== null)
-      line = finishLine(fromVillage(ground, ask.from, search.climb(start, end, top)), ground);
+    if (start !== null && end !== null) {
+      let way = search.climb(start, end, top);
+      const finish = () => finishLine(fromVillage(ground, ask.from, way), ground);
+      line = finish();
+      // The finished line is read closer than the search read its way: about what fails there the
+      // way is laid anew.
+      for (let k = 0; line.bad.length > 0 && k < LAY.again; k++) {
+        for (const p of line.bad) search.close(p);
+        way = mend(way, ground, search, LAY.mend[0], line.bad);
+        const next = finish();
+        if (next.bad.length < line.bad.length) line = next;
+      }
+    }
   }
   if (line) {
     const n = line.heights.length;
     const at = line.points.subarray(n * 3 - 3);
     const [x, y] = frame.toPlane(at[0]!, at[1]!, at[2]!);
-    const { points, heights, soft, length, climb, steep } = line;
-    Object.assign(out, { points, heights, soft, length, climb, steep });
+    const { points, heights, soft, length, climb, steep, sharp } = line;
+    Object.assign(out, { points, heights, soft, length, climb, steep, sharp });
     out.found = true;
-    out.fails = line.bad.map((b) => ({ at: frame.toSphere(b.x, b.y), why: b.why, value: b.value }));
+    out.fails = line.bad.map(({ x, y, why, value, climb }) => ({
+      at: frame.toSphere(x, y),
+      why,
+      value,
+      climb,
+    }));
     out.under = Math.max(0, top - heights[n - 1]!);
     out.short = planeDistance(x, y, ...ask.to);
   }
@@ -198,10 +220,14 @@ function nodesNear(p: readonly [number, number], reach: number): number[] {
   return out;
 }
 
-/** A line, begun at the village's own point where the way from it passes. */
+/**
+ * A line, begun at the village's own point where the way from it passes: to its second point where
+ * that passes, for the first, the node nearest the village, may lie behind it.
+ */
 function fromVillage(ground: LayGround, from: PlanePoint, line: PlanePoint[]): PlanePoint[] {
-  const whole = ground.place(...from, PASS) === null && ground.passes(...from, ...line[0]!, PASS);
-  return whole && planeDistance(...from, ...line[0]!) > 0 ? [from, ...line] : line;
+  if (planeDistance(...from, ...line[0]!) === 0 || ground.place(...from, PASS)) return line;
+  const next = [1, 0].find((k) => line[k] && ground.passes(...from, ...line[k], PASS));
+  return next === undefined ? line : [from, ...line.slice(next)];
 }
 
 /**
@@ -221,16 +247,21 @@ function alongWay(ground: LayGround, search: TrailSearch, way: Float64Array): La
   return best;
 }
 
-/** `line` with the stretches that do not pass, and `room` m to either side of each, laid anew. */
+/**
+ * `line` with the stretches that do not pass, and `room` m to either side of each, laid anew: beside
+ * it, else by guides of their own. Given `places` that fail, also the stretches by them, and only
+ * beside it.
+ */
 function mend(
   line: readonly PlanePoint[],
   ground: LayGround,
   search: TrailSearch,
   room: number,
+  places?: readonly BadPlace[],
 ): PlanePoint[] {
   const out: PlanePoint[] = [];
   let from = 0;
-  for (const [a, b] of failing(line, ground, room)) {
+  for (const [a, b] of failing(line, ground, room, places)) {
     out.push(...line.slice(from, a + 1));
     from = b;
     const n0 = besides(ground, line[a]!);
@@ -238,21 +269,32 @@ function mend(
     const nodes =
       n0 === null || n1 === null
         ? null
-        : (search.along(n0, n1, line.slice(a, b + 1).flat()) ?? search.seek(n0, n1));
+        : (search.along(n0, n1, line.slice(a, b + 1).flat()) ??
+          (places ? null : search.seek(n0, n1)));
     out.push(...(nodes ? nodes.map(placeOf) : line.slice(a + 1, b)));
   }
   out.push(...line.slice(from));
   return out.filter((p, k) => k === 0 || planeDistance(...p, ...out[k - 1]!) > 0);
 }
 
-/** The stretches of a line that do not pass, from and to points about `room` m to either side. */
-function failing(line: readonly PlanePoint[], ground: LayGround, room: number): [number, number][] {
+/**
+ * The stretches of a line that do not pass, and those by any `places`, from and to points about
+ * `room` m to either side.
+ */
+function failing(
+  line: readonly PlanePoint[],
+  ground: LayGround,
+  room: number,
+  places: readonly BadPlace[] = [],
+): [number, number][] {
   const s = [0];
   for (let k = 1; k < line.length; k++)
     s.push(s[k - 1]! + planeDistance(...line[k - 1]!, ...line[k]!));
   const out: [number, number][] = [];
   for (let k = 1; k < line.length; k++) {
-    if (ground.passes(...line[k - 1]!, ...line[k]!, PASS)) continue;
+    const [p, q] = [line[k - 1]!, line[k]!];
+    const by = places.some(({ x, y }) => offWay([x, y], p, q) < LAY.lattice);
+    if (!by && ground.passes(...p, ...q, PASS)) continue;
     let [a, b] = [k - 1, k];
     while (a > 0 && s[k - 1]! - s[a]! < room) a--;
     while (b < line.length - 1 && s[b]! - s[k]! < room) b++;
@@ -275,14 +317,6 @@ function besides(ground: LayGround, p: PlanePoint): number | null {
   );
   return got?.node ?? null;
 }
-
-const WHY: Record<TrailBlock, WayBlock> = {
-  stand: 'slope',
-  climb: 'slope',
-  water: 'water',
-  mouth: 'obstacle',
-  unknown: 'outside',
-};
 
 /** The search of one trail: guides and pieces, and what they keep from one try to the next. */
 class TrailSearch {
@@ -319,6 +353,11 @@ class TrailSearch {
     return null;
   }
 
+  /** Keeps the pieces laid from now on off a place that fails. */
+  close(p: BadPlace): void {
+    this.pieces.close(p);
+  }
+
   /**
    * The way in the plane from `a` to `b`, the place to stand under the ground's `top`; where none
    * is found, to a shoulder beside it or the best end that is reached (`endCost`).
@@ -330,13 +369,16 @@ class TrailSearch {
     let [from, to] = [a, b];
     /** What the top is shut in with, as far as it was looked for. */
     let shut: ReadonlyMap<number, number> | null = null;
+    /** What shuts an end in, where every place about it was looked at. */
+    let closed: WayBlock | null = null;
     /** Moves an end out of the place it is shut in at. */
     const leave = (end: 'from' | 'to', most: number): 'open' | 'moved' | 'shut' => {
       const pocket = wide.pocket(end === 'from' ? from : to, most);
       if (!pocket) return 'open';
       const way = wide.escape(pocket, most);
-      if (!way) {
+      if (typeof way === 'string') {
         if (end === 'to') shut = pocket;
+        if (way === 'none') closed ??= wide.closing(pocket);
         return 'shut';
       }
       const places = way.places.slice(0, -1);
@@ -364,9 +406,11 @@ class TrailSearch {
     for (const end of ['to', 'from'] as const)
       if (!got.found && leave(end, WIDE.terrace) === 'moved') got = wide.find(from, to);
     if (got.found) return [...lineOf(got.nodes), ...tail];
-    // A walker does not get there on foot alone: a way with a few places over the limits.
+    if (!got.spent) closed ??= got.reason;
+    // No way for a walker was found: one with a few places over the limits.
     got = wide.find(from, to, true);
-    this.reason = got.found ? 'slope' : got.reason;
+    // What stops a walker is known only where there was nothing left to look at.
+    this.reason = closed ?? 'effort';
     const rough = got.found ? this.closer([...lineOf(got.nodes), ...tail]) : [];
     const cut = this.within(rough);
     if (got.found && cut.length === rough.length) return rough;
@@ -424,10 +468,7 @@ class TrailSearch {
     let end = line.length;
     for (let k = 1; k < line.length && bad.length <= LAY.rough; k++)
       if (!this.ground.passes(...line[k - 1]!, ...line[k]!, PASS, bad))
-        if (bad.length > LAY.rough) {
-          end = k;
-          this.reason = WHY[bad[LAY.rough]!.why];
-        }
+        if (bad.length > LAY.rough) end = k;
     return line.slice(0, end);
   }
 

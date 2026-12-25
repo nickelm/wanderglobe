@@ -1,8 +1,10 @@
 /**
  * The trails up the named peaks (WP-2.124): one line per pair of `WorldGraph.peakTrails`, from the
  * village to the highest place to stand at the peak (a top), else to a shoulder, at most 100 m
- * under it and within 1 km of it, else as high as a walker comes (short), with what stopped it. One
- * job per peak (`lay.ts`).
+ * under it and within 1 km of it, else at the best place its search came to (short). What stopped
+ * it is `slope` or `water` where every place on this side was looked at, and `effort` where the
+ * search stopped at its count of places (`WIDE.most`): then there may be a way it did not come to.
+ * One job per peak (`lay.ts`).
  *
  * The lines lie on the ground as `host` draws it and change nothing on it. Their order, their ends
  * and every point are the same on any number of workers: all limits are counts.
@@ -33,7 +35,9 @@ export interface LaidTrail extends TrailEnd {
   length: number;
   climb: number;
   steep: number;
-  /** The places of the line, read every 2 m, that a walker does not pass. */
+  /** Its turns of 90° and more at a radius under 1 m, where no wider one passed. */
+  sharp: number;
+  /** The places of the line, read every meter, that a walker does not pass. */
   fails: TrailFail[];
   /** The line: unit directions, the ground there (m), and per point whether the way on to the next
    * is a footpath (1) or a goat path (0). */
@@ -190,14 +194,14 @@ function trailOf(
   line: Laid,
   how: TrailEnd & { jobMs: number },
 ): LaidTrail {
-  const { points, heights, soft, length, climb, steep, fails, under, short } = line;
+  const { points, heights, soft, length, climb, steep, sharp, fails, under, short } = line;
   const { tries, fixes, wides, reads } = line;
   return {
     path: pairs.path[k]!,
     peak: pairs.peak[k]!,
     settlement: pairs.settlement[k]!,
     ...how,
-    ...{ under, short, length, climb, steep, fails },
+    ...{ under, short, length, climb, steep, sharp, fails },
     ...{ points, heights, soft, tries, fixes, wides, reads },
     fieldMs: 0,
   };

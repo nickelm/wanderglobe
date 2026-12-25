@@ -60,6 +60,8 @@ interface Way {
   nodes: number[];
   found: boolean;
   reason: 'slope' | 'water';
+  /** Whether it stopped at its count (`WIDE.most`): there may be a way that it did not come to. */
+  spent: boolean;
 }
 
 const placeOf = (n: number): PlanePlace => [nodeI(n) * LAY.lattice, nodeJ(n) * LAY.lattice];
@@ -86,6 +88,9 @@ const SQUARES = LAY_MOVES.map(([dx, dy]) => {
 const STEP = LAY_MOVES.map(([dx, dy]) => nodeId(dx, dy) - nodeId(0, 0));
 
 export class WideSearch {
+  /** Whether the last search over finer places that found nothing stopped at its count. */
+  private spent = false;
+
   constructor(
     private readonly ground: LayGround,
     private readonly guide: Guide,
@@ -139,9 +144,10 @@ export class WideSearch {
 
   /**
    * The way out of a pocket by moves of 2 to 7 m, where the lattice has none, to a node outside it
-   * from which `most` nodes are reached; null where there is none.
+   * from which `most` nodes are reached; `none` where there is none, `spent` where its count ended
+   * the search.
    */
-  escape(pocket: ReadonlyMap<number, number>, most: number): Escape | null {
+  escape(pocket: ReadonlyMap<number, number>, most: number): Escape | 'none' | 'spent' {
     const { ground } = this;
     const shut = new Set(pocket.keys());
     // Only the pocket's rim is left by a short move.
@@ -167,11 +173,25 @@ export class WideSearch {
         return !pocket.has(near) || !inner(near);
       },
     });
-    if (!places) return null;
+    if (!places) return this.spent ? 'spent' : 'none';
     const inside: PlanePlace[] = [];
     for (let n = pocket.get(nodeAt(...places[0]!))!; n >= 0; n = pocket.get(n)!)
       inside.push(placeOf(n));
     return { places: [...inside.reverse(), ...places], to };
+  }
+
+  /** What closes a pocket: steep ground, or water more often. */
+  closing(pocket: ReadonlyMap<number, number>): 'slope' | 'water' {
+    const { ground } = this;
+    let [steeps, waters] = [0, 0];
+    for (const n of pocket.keys())
+      for (const step of STEP) {
+        const t = n + step;
+        if (pocket.has(t) || !this.inside(t)) continue;
+        if (ground.open(t) || ground.nodeSlope(t) > PASS.stand) steeps++;
+        else waters++;
+      }
+    return waters > steeps ? 'water' : 'slope';
   }
 
   /** The way between two of the lattice's places by such moves, rough where it must be. */
@@ -245,6 +265,7 @@ export class WideSearch {
         heap.push(g + left(x1, y1), t);
       }
     }
+    this.spent = heap.size > 0;
     return null;
   }
 
@@ -374,6 +395,7 @@ export class WideSearch {
       m = pageOf(n).by[slotOf(n)]!;
     }
     const reason = waters > steeps ? 'water' : 'slope';
-    return { nodes: nodes.reverse(), found: end === b, reason };
+    const found = end === b;
+    return { nodes: nodes.reverse(), found, reason, spent: !found && heap.size > 0 };
   }
 }

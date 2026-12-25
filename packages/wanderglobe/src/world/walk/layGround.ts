@@ -41,8 +41,12 @@ export const LAY = {
   nodeStand: 0.96,
   stand: 0.99,
   climb: 0.98,
-  /** A way is read every so many meters, and closed about a place that fails (m). */
+  /**
+   * A way is read every so many meters, a finished line closer, and a way is closed about a place
+   * that fails (m).
+   */
   probe: 2,
+  check: 1,
   /**
    * Where the ground is steeper than this share of the climb limit, or rises by more between two
    * places read, and by water, the heights between are read, `steps` to each stride
@@ -56,9 +60,14 @@ export const LAY = {
   /** The most searches of one piece, and the most guides. */
   fixes: 24,
   tries: 6,
+  /** How often a way is sought again about the places where its finished line fails. */
+  again: 3,
   /** How much of a way found elsewhere is laid anew to either side of a place that fails (m). */
   mend: [120, 480],
-  /** The most places over the limits that a trail to a top may have, which its line lists. */
+  /**
+   * The most places over the limits that a trail to a top may have, by the way's read every `probe`
+   * m; its line lists them by the closer one.
+   */
   rough: 16,
   /** What a guide's node costs more where a piece failed, and how far past the place (m). */
   dear: 40,
@@ -99,6 +108,8 @@ export interface BadPlace {
   why: TrailBlock;
   /** The slope, the grade or the depth there. */
   value: number;
+  /** The steepest rise over a stride on the way to it (rise over run), whatever it fails by. */
+  climb: number;
 }
 
 /** A lattice node as one number; the lattice reaches 32 km from the middle. */
@@ -274,17 +285,18 @@ export class LayGround {
   /** The place itself: what is wrong with standing there, null for nothing. */
   place(x: number, y: number, limits: PassLimits): BadPlace | null {
     const s = this.sample(x, y);
-    if (Number.isNaN(s.slope)) return { x, y, why: 'unknown', value: NaN };
-    if (s.slope > limits.stand) return { x, y, why: 'stand', value: s.slope };
-    if (s.depth > limits.wade) return { x, y, why: 'water', value: s.depth };
-    if (this.shut.hits(x, y, x, y)) return { x, y, why: 'mouth', value: 0 };
+    if (Number.isNaN(s.slope)) return { x, y, why: 'unknown', value: NaN, climb: NaN };
+    if (s.slope > limits.stand) return { x, y, why: 'stand', value: s.slope, climb: 0 };
+    if (s.depth > limits.wade) return { x, y, why: 'water', value: s.depth, climb: 0 };
+    if (this.shut.hits(x, y, x, y)) return { x, y, why: 'mouth', value: 0, climb: 0 };
     return null;
   }
 
   /**
-   * Reads the straight way from a to b every `LAY.probe` m, b with it, a not judged, and on
-   * steep ground and by water the heights between. Whether all of it passes; the places that fail are added to
-   * `bad`, where given, and without it the read ends at the first.
+   * Reads the straight way from a to b every `LAY.probe` m, b with it, a not judged, and on steep
+   * ground and by water the heights between; the drawn ground every `LAY.check` m, the heights
+   * between always. Whether all of it passes; the places that fail are added to `bad`, where given,
+   * and without it the read ends at the first.
    */
   passes(
     ax: number,
@@ -298,7 +310,7 @@ export class LayGround {
     if (length === 0) return true;
     // The lattice's lengths are multiples of the spacing, and the stored form is off by millimeters:
     // both are read at the same places.
-    const n = Math.max(1, Math.ceil(length / LAY.probe - 0.01));
+    const n = Math.max(1, Math.ceil(length / (this.close ? LAY.check : LAY.probe) - 0.01));
     const run = length / n;
     // The place it begins at is read too, but only for what lies past it: the answer for a way
     // must not hang on what was read before.
@@ -317,7 +329,7 @@ export class LayGround {
       const wet = banks || this.banks;
       ({ banks } = this);
       let next: Tail = { steps: 0, heights: [] };
-      if (!fails && (wet || Math.max(grade, slope, before) > LAY.look * limits.climb)) {
+      if ((!fails || bad) && (wet || Math.max(grade, slope, before) > LAY.look * limits.climb)) {
         const got = this.steepest(px, py, z, x, y, h, run, wet ? LAY.stepsWet : LAY.steps, tail);
         grade = Math.max(grade, got.grade);
         next = got.tail;
@@ -325,7 +337,8 @@ export class LayGround {
       tail = next;
       // Between the two places.
       if (!fails && grade > limits.climb)
-        fails = { x: (x + px) / 2, y: (y + py) / 2, why: 'climb', value: grade };
+        fails = { x: (x + px) / 2, y: (y + py) / 2, why: 'climb', value: grade, climb: grade };
+      else if (fails) fails.climb = grade;
       before = slope;
       z = h;
       if (!fails) continue;
