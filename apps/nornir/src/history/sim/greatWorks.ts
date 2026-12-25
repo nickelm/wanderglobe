@@ -39,7 +39,7 @@ import type { DamSite, Neck } from './workSites';
 export const GREAT_WORKS_TUNING = {
   /** Chance a tick that a realm with the means looks for a work to do, and that it digs a canal it has reason to. */
   chance: 0.07,
-  canal: 0.006,
+  canal: 0.004,
   /** Chance that a founder of an empire or a conqueror is given a great mound, and a tick that one builds their own. */
   burial: 0.08,
   own: 0.005,
@@ -130,6 +130,9 @@ export interface LiveWork {
 }
 
 const ref = (w: LiveWork): `work/${number}` => `work/${w.rec.id}`;
+/** Terraces and drains go by a name for many. */
+const wasOf = (rec: GreatWork): string =>
+  rec.kind === 'terraces' || rec.kind === 'drain' ? 'were' : 'was';
 const said = (w: LiveWork): string => `{work/${w.rec.id}}`;
 const kindOf = (sim: Sim, live: LiveRealm): PeopleKind => sim.cultures[live.rec.culture].rec.people;
 /** "about 1,200 people" without its last word. */
@@ -266,7 +269,7 @@ function canal(sim: Sim, live: LiveRealm, n: Neck): Plan | null {
   const { fleet } = live;
   if (fleet?.neck === n.id && recent(sim, fleet.event, 25)) {
     motive = 'lost fleet';
-    want = 28;
+    want = 40;
     cause.push({
       event: fleet.event,
       how: `a fleet of {realm/${live.id}} had been lost on the way round`,
@@ -597,7 +600,7 @@ function causeway(sim: Sim, live: LiveRealm): Plan | null {
     const [a, b] = has(holy) ? [holy === n.a ? n.b : n.a, holy] : has(live.capitalRegion) ? [n.a === live.capitalRegion ? n.b : n.a, live.capitalRegion] : sim.people[n.a] > sim.people[n.b] ? [n.a, n.b] : [n.b, n.a]; // prettier-ignore
     const motive = has(holy) ? 'holy place' : has(live.capitalRegion) ? 'court' : 'crossing';
     if (motive === 'crossing' && Math.min(sim.people[a], sim.people[b]) < 250) continue;
-    const want = { 'holy place': 1.3, court: 0.8, crossing: 0.2 }[motive];
+    const want = { 'holy place': 1, court: 0.6, crossing: 0.12 }[motive];
     if (!best || want > best.want) best = { a, b, km: n.km, motive, want };
   }
   if (!best) return null;
@@ -1140,13 +1143,16 @@ function giveUp(sim: Sim, w: LiveWork, because: Cause[]): void {
   if (live.rec.died >= 0) return;
   live.lastGreat = sim.year;
   live.cohesion = clamp01(live.cohesion - 0.03);
-  if (rec.done > 0.2 * rec.need)
+  // From here on it is not the labor that is held against it, but that it was for nothing.
+  if (rec.done > 0.2 * rec.need) {
+    live.blows = live.blows.filter((b) => b.event !== rec.begunEvent);
     sim.strikeRealm(
       live,
       e.id,
-      `${said(w)} had cost {realm/${live.id}} ${counted(sim.year - rec.begun, 'year')} and was of no use to anyone`,
+      `${said(w)} had cost {realm/${live.id}} ${counted(sim.year - rec.begun, 'year')} and ${wasOf(rec)} of no use to anyone`,
       0.3,
     );
+  }
 }
 
 // ---- What a finished work changes ----
@@ -1184,7 +1190,7 @@ function finish(sim: Sim, w: LiveWork, live: LiveRealm): void {
   const e = sim.emit(
     'work-finished',
     rec.region,
-    `${said(w)} ${rec.kind === 'terraces' || rec.kind === 'drain' ? 'were' : 'was'} done after ${counted(sim.year - rec.begun, 'year')}${many > 1 ? ` under ${counted(many, 'ruler')}` : ''}${RESULT[rec.kind][rec.id % RESULT[rec.kind].length]}${deadWords(rec)}`,
+    `${said(w)} ${wasOf(rec)} done after ${counted(sim.year - rec.begun, 'year')}${many > 1 ? ` under ${counted(many, 'ruler')}` : ''}${RESULT[rec.kind][rec.id % RESULT[rec.kind].length]}${deadWords(rec)}`,
     {
       who: [
         ...(lives(sim, alive) ? ([['builder', `person/${alive}`]] as const) : []),
@@ -1233,7 +1239,7 @@ function openMouths(sim: Sim, w: LiveWork, e: HistoryEvent): void {
   const { rec } = w;
   const n = workSites(sim.land).necks[rec.neck];
   const opened = new Set<number>();
-  for (const site of n.mouths) {
+  for (const site of new Set(n.mouths)) {
     if (!site || sim.culture[site.region] < 0) continue;
     const { region } = site;
     let id = standingAt(sim, site);
@@ -1366,7 +1372,8 @@ export function tolls(sim: Sim, due: Float64Array): void {
     let folk = 0;
     for (const i of w.rec.reach) folk += sim.people[i];
     const n = workSites(sim.land).necks[w.rec.neck];
-    for (const site of n.mouths) if (site) due[site.region] += Math.min(3500, 400 + 0.12 * folk);
+    for (const site of new Set(n.mouths))
+      if (site) due[site.region] += Math.min(3500, 400 + 0.12 * folk);
     if (holder >= 0) sim.realms[holder].stress = clamp01(sim.realms[holder].stress - 0.004);
   }
 }
