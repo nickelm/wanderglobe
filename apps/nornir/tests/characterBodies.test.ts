@@ -20,7 +20,13 @@ import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
 import { heldGrips } from '../tools/characters/checksGrip';
-import { armsInHead, heldDepths, heldFound, pressed } from '../tools/characters/checksHeld';
+import {
+  armsInHead,
+  heldDepths,
+  heldFound,
+  pressed,
+  tusksHit,
+} from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
 
@@ -166,6 +172,24 @@ describe('a beast on two legs', () => {
       expect(arms.depth, `${arms.doing}, ${arms.at.toFixed(2)} s`).toBeLessThan(0.02);
     },
     120_000,
+  );
+
+  it.each([
+    ['vatte', 0.95],
+    ['troll', 3.2],
+  ])(
+    'keeps two weapons off its tusks as a boar strikes and roars: %s, %f m',
+    async (people, tall) => {
+      for (const weapon of ['axes', 'swords'] as const) {
+        const hits = await tusksHit(assets, library, shapedBody('boar', people, tall), weapon);
+        // The same two places as for its head: the breath before the roar and the guard.
+        const known = /^(breath|block|unblock)$/;
+        expect(hits.filter((h) => !known.test(h.doing))).toEqual([]);
+        // It does find one where there is one.
+        expect(hits.some((h) => h.doing === 'block')).toBe(true);
+      }
+    },
+    60_000,
   );
 
   it.each([
