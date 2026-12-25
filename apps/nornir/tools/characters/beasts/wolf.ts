@@ -147,7 +147,7 @@ export function earAxes(x: number): readonly [V3, V3, V3] {
 }
 
 /** A leaf that stands on `root`: `wide` at its broadest, a fifth of the way up, and pointed. */
-function leaf(
+export function leaf(
   root: V3,
   [v, u, f]: readonly [V3, V3, V3],
   wide: number,

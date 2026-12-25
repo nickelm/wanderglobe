@@ -12,7 +12,8 @@
  *   staff, both hands where both strike, a fist, and an arrow on its way.
  * - **Where it lands** (`burst`), what stays at the legs of the slowed (`wisp`), what goes round
  *   the user (`sign`), and the mark of the shape a hit landed in (`shapeMark`: the bear's claws, the
- *   wolf's thin streaks) beside the weapon's own path, one after the other where both hands strike.
+ *   wolf's thin streaks) beside the weapon's own path, one after the other where both hands strike;
+ *   the boar's tusks on the struck one, and the streak behind a charge (`shapeTraces.ts`).
  * - **The cost.** Two draws for a whole scene, none while nothing is in the air, and nothing made
  *   after the constructor. Both materials are drawn unseen in the first frames, so that no shader
  *   is compiled in a fight.
@@ -27,6 +28,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { strokeOf } from '../../game/animation';
 import type { AnimClip, Stroke } from '../../game/animation';
 import {
+  CHARGE_TRACE,
   CRITICAL_COLORS,
   CRITICAL_TRACE,
   shapeMark,
@@ -49,6 +51,7 @@ import { edgesOf } from './edges';
 import type { Edge } from './edges';
 import { Motes } from './motes';
 import { Ribbons, TracePalette } from './ribbons';
+import { ChargeStreaks, TuskMarks } from './shapeTraces';
 
 export const TRACE_TUNING = {
   /**
@@ -575,6 +578,8 @@ export class StyleTraces {
     height: 0,
     shed: 0,
   }));
+  readonly tusks = new TuskMarks();
+  readonly charges = new ChargeStreaks();
   private anchored = false;
   private warm: number = TRACE_TUNING.warm;
   private dice = 1;
@@ -594,7 +599,8 @@ export class StyleTraces {
     for (const { edge, burst, wisp, sign } of Object.values(STYLE_TRACES))
       for (const c of [edge, burst, wisp, sign]) if (c) this.palette.index(c.colors);
     this.palette.index(CRITICAL_COLORS);
-    for (const id of ['bear', 'wolf']) this.palette.index(shapeMark(id)!.colors);
+    for (const id of ['bear', 'wolf', 'boar']) this.palette.index(shapeMark(id)!.colors);
+    this.palette.index(CHARGE_TRACE.colors);
   }
 
   /** The part of a fighter in it; the same one until it is released. */
@@ -615,6 +621,8 @@ export class StyleTraces {
       this.arcs.some((s) => s.live) ||
       this.wisps.some((w) => w.id !== null) ||
       this.signs.some((s) => s.id !== null) ||
+      this.tusks.busy ||
+      this.charges.busy ||
       this.awaiting ||
       this.motes.alive(this.time)
     );
@@ -648,6 +656,8 @@ export class StyleTraces {
     for (const s of this.arcs) s.live = false;
     for (const w of this.wisps) w.id = null;
     for (const s of this.signs) s.id = null;
+    this.tusks.clear();
+    this.charges.clear();
     this.motes.clear();
   }
 
@@ -727,6 +737,15 @@ export class StyleTraces {
         // One that goes with the swing has landed as a hit already.
         if (!e.hit) this.lands(e.id, e.target, 'hamstring');
         this.wisp(e.target, STYLE_TRACES.hamstring);
+        break;
+      case 'charge': {
+        const body = this.bodyOf(e.id);
+        if (body) this.settle(body.feet);
+        this.charges.begin(e.id, CHARGE_TRACE);
+        break;
+      }
+      case 'chargeEnd':
+        this.charges.end(e.id, this.time);
         break;
       case 'slowEnd':
         this.unwind(e.id);
@@ -886,15 +905,26 @@ export class StyleTraces {
     if (!actor) return;
     const own = shapeMark(actor.hamn);
     if (!own && !critical) return;
-    const { strokes, colors } = own ?? { strokes: CRITICAL_TRACE, colors: CRITICAL_COLORS };
-    if (!actor.claw(strokes, colors) || strokes.sparks === 0) return;
     const struck = this.bodyOf(on);
-    if (!struck) return;
+    const { colors } = own ?? { colors: CRITICAL_COLORS };
+    if (own?.tusks) {
+      if (!struck) return;
+      this.settle(struck.feet);
+      this.tusks.strike(own.tusks, colors, on, struck, this.bodyOf(by), this.time);
+      this.scatter(own.tusks.sparks, colors, struck);
+      return;
+    }
+    const strokes = own?.strokes ?? CRITICAL_TRACE;
+    if (actor.claw(strokes, colors) && struck) this.scatter(strokes.sparks, colors, struck);
+  }
+
+  /** Sparks off a mark. */
+  private scatter(sparks: number, colors: TraceColors, struck: TraceBody): void {
     const { a } = this;
     a.copy(struck.feet)
       .sub(this.anchor)
       .addScaled(struck.up, 0.62 * struck.height);
-    for (let i = 0; i < strokes.sparks; i++) {
+    for (let i = 0; i < sparks; i++) {
       const v = () => (this.roll() - 0.5) * 7;
       this.motes.add('spark', colors, this.time, 0.3, a.x, a.y, a.z, v(), v(), v(), 0.045);
     }
@@ -946,6 +976,8 @@ export class StyleTraces {
     for (const a of this.arcs) if (a.live) this.layArc(a);
     for (const w of this.wisps) if (w.id !== null) this.layWisp(w);
     for (const s of this.signs) if (s.id !== null) this.laySign(s);
+    this.tusks.lay(ribbons, this.anchor, this.time, this.bodyOf);
+    this.charges.lay(ribbons, this.anchor, this.time, this.bodyOf);
     ribbons.end();
   }
 

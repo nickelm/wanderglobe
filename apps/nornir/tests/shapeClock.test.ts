@@ -1,7 +1,8 @@
 /**
  * The rule of a change of shape (D-1029, `src/game/combat/shapeClock.ts`): how long it lasts, when
  * it may be taken again, and what whoever is in it is good at, on fighters that are no foes: the
- * critical hits of every shape (D-1040), the bear's heavier blow and the wolf's faster swing.
+ * critical hits of every shape (D-1040), the bear's heavier blow and the wolf's faster swing. The
+ * boar's charge has its tests in `charge.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '@nickelm/wanderglobe/core';
@@ -26,7 +27,11 @@ describe('the clock of a shape', () => {
   });
 
   it('has a gift for every shape there is, one each, and each its own', () => {
-    expect(SHAPE_GIFTS).toEqual({ bear: { might: 1.5 }, wolf: { swift: 1 / 3 } });
+    expect(SHAPE_GIFTS).toEqual({
+      bear: { might: 1.5 },
+      wolf: { swift: 1 / 3 },
+      boar: { charges: 1 },
+    });
     for (const s of SHAPES) expect(Object.keys(SHAPE_GIFTS[s.id]), s.id).toHaveLength(1);
   });
 

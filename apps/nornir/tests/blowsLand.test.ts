@@ -13,7 +13,7 @@ import { fightBack, foesArena, testLayout } from './foesArena';
 import type { FoesArena } from './foesArena';
 
 const SEEDS = [1983, 7, 4242];
-type Robber = 'rovare' | 'barsark' | 'ulvhedin';
+type Robber = 'rovare' | 'barsark' | 'ulvhedin' | 'galtbarsark';
 
 /** Runs straight away from `id` while one of its blows is on its way, and stands otherwise. */
 function runsFromBlows(a: FoesArena, id: (id: string) => boolean) {
@@ -66,11 +66,16 @@ const FARTHEST: Record<string, number> = {
   'ulvhedin alv': 3.7,
   'ulvhedin vatte': 3.8,
   'ulvhedin troll': 6.95,
+  'galtbarsark human': 3.85,
+  'galtbarsark dvarg': 6.7,
+  'galtbarsark alv': 3.7,
+  'galtbarsark vatte': 3.8,
+  'galtbarsark troll': 6.7,
   draug: 8.85,
 };
 
 const EVERYBODY = [
-  ...(['rovare', 'barsark', 'ulvhedin'] as Robber[]).flatMap((kind) =>
+  ...(['rovare', 'barsark', 'ulvhedin', 'galtbarsark'] as Robber[]).flatMap((kind) =>
     foeKind(kind).peoples!.map((people) => [kind, people] as const),
   ),
   ['draug', undefined] as const,
@@ -98,7 +103,7 @@ describe('a blow once begun', () => {
       expect(run.begun() - landed.length, `${seed}`).toBeLessThanOrEqual(1);
       all.push(...landed);
     }
-    if (kind === 'barsark' || kind === 'ulvhedin') expect(moods.has('rage')).toBe(true);
+    if (kind !== 'rovare' && kind !== 'draug') expect(moods.has('rage')).toBe(true);
     const id = people ? `${kind} ${people}` : kind;
     const most = Math.max(...all);
     expect(most, id).toBeLessThan(FARTHEST[id]);
@@ -159,8 +164,16 @@ describe('one who is out of reach before a swing is due', () => {
     const [f] = a.spawn(kind, 0, 12, { people, count: 1 }).foes;
     const of = () => a.events.filter((e) => e.type === 'windup' && e.id === f.id).length;
     const hits = () => a.events.filter((e) => e.type === 'hit' && e.id === f.id).length;
-    a.runUntil(15, () => hits() > 0);
-    expect(hits()).toBe(1);
+    // A galtbärsärk rages as its fight begins: it is calm once the shape and the rest after it are over.
+    const rages = f.n.atOnce;
+    if (rages) {
+      const keepUp = () => (a.player.health = a.player.spec.health);
+      a.runUntil(5, () => f.mood === 'rage', keepUp);
+      a.runUntil(45, () => f.mood === 'calm', keepUp);
+    }
+    const before = hits();
+    a.runUntil(15, () => hits() > before);
+    expect(hits()).toBe(before + 1);
     const begun = of();
     // Calm, it is slower than a player who is off before its next swing is due. One who runs as the
     // last blow lands is not off yet from an alv, who is slower by 0.4 m/s only.
@@ -169,7 +182,7 @@ describe('one who is out of reach before a swing is due', () => {
     a.run(6, () => a.runToward(180));
     expect(f.mood === 'calm' || f.mood === undefined).toBe(true);
     expect(of()).toBe(begun);
-    expect(hits()).toBe(1);
+    expect(hits()).toBe(before + 1);
     expect(a.combat.distance(f.fighter, a.player)).toBeGreaterThan(f.n.swing.reach);
   });
 

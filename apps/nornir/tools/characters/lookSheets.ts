@@ -235,7 +235,9 @@ export function namedSheets(look: Look): Record<string, Sheet> {
           { yaw: -0.6, clip: 'Sword_Cut', at: 0.7 },
           { yaw: 0.6, clip: 'Crouch_Idle_Loop' },
         ];
-        const head = { size: 0.62 * (s.made / 2.3), bone: 'Head' };
+        // The boar's snout is half as long again.
+        const long = s.id === 'boar' ? 1.3 : 1;
+        const head = { size: 0.62 * long * (s.made / 2.3), bone: 'Head' };
         return [
           [
             s.id,
@@ -276,7 +278,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
                 ...beast,
                 ...head,
                 yaw,
-                center: [0, 0.04, 0.1] as const,
+                center: [0, 0.04 / long, 0.1 * long] as const,
                 clip: 'Idle_Loop',
               })),
               460,

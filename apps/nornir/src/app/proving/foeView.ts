@@ -2,8 +2,8 @@
  * How a foe is drawn on the proving ground (WP-2.161): a small interface between the foes' rules
  * and a figure, as the wolves have one (`wolfView.ts`; D-054's rule: the rules lead, the animation
  * follows). Two figures implement it: a member of a people as the character system draws one
- * (`foeFigure.ts`: the bärsärk, the ulvhedin, the draug, the rövare of every people), and the
- * bjära, built in code (`bjaraView.ts`).
+ * (`foeFigure.ts`: the bärsärk, the ulvhedin, the galtbärsärk, the draug, the rövare of every
+ * people), and the bjära, built in code (`bjaraView.ts`).
  *
  * Each frame the host (`ProvingFoes`) hands a view the frame's combat events (`take`), the foes'
  * own events about its foe (`tell`), and the pose it is drawn at, between the foe's last two
