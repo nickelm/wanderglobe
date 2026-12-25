@@ -7430,8 +7430,12 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 ### D-1158 · 2026-12-25 · holds · Factions form round the shards, never by people
 
-**Decision** (Niklas, 2026-12-25: "Makes sense to not split by race"). The people a realm belongs to is no criterion when factions form. **Rationale.** D-205 forms them round the shards, and D-1015 makes nobody an enemy by birth. In ten histories of seed 1983 the largest people of a faction made up 56% of it at the median, and människor were the largest people in 30 of 36 factions. **Open point.** Dvärgar led none of the 36; the gap check looks into why.
+**Decision** (Niklas, 2026-12-25: "Makes sense to not split by race"). The people a realm belongs to is no criterion when factions form. **Rationale.** D-205 forms them round the shards, and D-1015 makes nobody an enemy by birth. In ten histories of seed 1983 the largest people of a faction made up 56% of it at the median, and människor were the largest people in 30 of 36 factions. **Open point.** Dvärgar led none of the 36. On ten other worlds they led 8 of 45, as many as the alver, so the rule does not hold them back.
 
 ### D-1159 · 2026-12-25 · holds · The historian goes on in numbered packages
 
 **Decision** (Niklas, 2026-12-25: "I agree with your plan"). The step on rule below the ground and fallen halls is the last one without a package number, and no feature joins it. A gap check then compares the historian with the design's phase 3; what remains is split into packages, each with a _done when_, and nothing new starts until Niklas has approved their order. New ideas become proposals and wait their turn. **Rationale.** The branch grew with each exchange and without a place in the build order.
+
+### D-1160 · 2026-12-25 · open · The order of phase 3's packages
+
+**Question.** In which order does the historian's remaining work go on (D-1159)? `docs/history/phase-3-gap-check.md` compares the branch with phase 3 and proposes nine packages. **Recommendation.** Land the historian on `main`, off by default; make ten worlds the standard test; then the population prototype, because every later package about adventurers waits for it (D-165). Schools and starts, the names, the history on by default, the live record, traces in the ground and the field at world scale follow. Underground sites, canals and dams in the ground and commissions wait for phase 4; that replaces D-1145's recommendation to move the sites ahead.
