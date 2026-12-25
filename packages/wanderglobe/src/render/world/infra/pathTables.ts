@@ -21,7 +21,8 @@ import type { SegmentBuffers } from './tunnelTables';
 
 /**
  * Room behind the paths for lines walked after the world was shown (WP-2.124a): segments, and
- * entries of the per-tile lists. A trail up a peak takes about ROOM_NOTE; where the room runs out, the world is set again.
+ * entries of the per-tile lists, 0.9 MB. A trail up a peak takes 220 to 280 segments
+ * and 720 to 950 entries, so there is room for some 60; where it runs out, the world is set again.
  */
 export const WALK_ROOM = { segments: 16_384, lists: 98_304 };
 

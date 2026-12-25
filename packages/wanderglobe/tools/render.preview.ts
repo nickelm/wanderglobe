@@ -24,6 +24,8 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
+ *        TRAILS=<settlement or lat,lon> draws the trails up the peaks near a place, with the roads
+ *          round it unless ALIGNMENTS names a record; minutes the first time, then kept,
  *        the sky: views sunrise, golden, golden-away, twilight6, twilight6-away,
  *          twilight12, moonlit and stars look at it from the tower, and moonlit-range at the
  *          highest range under a full moon; SUN_EL (deg) sets any view's
@@ -273,7 +275,10 @@ import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import type { RiverIndex } from '../src/world/riverIndex';
 import { WATER_VERSION } from '../src/world/water/types';
 import { WaterIndex } from '../src/world/water/waterIndex';
+import { trailDrawn } from '../src/world/walk';
+import type { LaidTrail } from '../src/world/walk';
 import { riverTerrain } from '../src/world/water/worldRivers';
+import { trailsAt } from './trailsNear';
 import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -3143,17 +3148,22 @@ it('renders preview views', async () => {
   // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
   // from the tiles where a view needs them (the map, the places).
   finalReliefOf(built.graph, global, params);
+  // TRAILS=place: the trails up the peaks near a settlement (its name, or lat,lon), and the roads
+  // round it where ALIGNMENTS names none (tools/trailsNear.ts, WP-2.124a).
+  const near = process.env.TRAILS ? await trailsAt(String(seed), process.env.TRAILS) : null;
+  const trails = near ? near.trails.filter(trailDrawn) : [];
   // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
   const alignments = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
-    : null;
+    : (near?.alignments ?? null);
   const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
   if (alignments && (alignments.water ?? 0) !== rivers)
     throw new Error(
       `ALIGNMENTS crosses the rivers of water version ${alignments.water ?? 0}, and this draws ${rivers}: align again (tools/alignment.preview.ts)`,
     );
   const infra = new InfraScene(built.graph, params.radius, alignments);
+  infra.addWalks(trails);
 
   if (map) {
     await renderMap(gpu, {
@@ -3166,6 +3176,7 @@ it('renders preview views', async () => {
       height,
       views,
       alignments,
+      trails,
     });
     return;
   }
@@ -6545,6 +6556,8 @@ async function renderMap(
     views: PreviewView[];
     /** The aligned record (ALIGNMENTS): its paths draw on the map (WP-2.6 part E). */
     alignments: Alignments | null;
+    /** The trails up the peaks (TRAILS). */
+    trails: readonly LaidTrail[];
   },
 ): Promise<void> {
   const { world, global, built, params } = o;
@@ -6659,6 +6672,7 @@ async function renderMap(
     scene.setGraph(built.graph);
     // The paths on the map from the same record the world view draws (WP-2.6 part E).
     if (o.alignments) scene.setAlignments(o.alignments);
+    scene.setTrails(o.trails);
     // Labels: the same fonts as the app, read from node_modules.
     if (process.env.LABELS !== '0') scene.setLabelFonts(labelAtlas());
     scene.setTerrainWorld({
