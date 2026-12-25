@@ -116,6 +116,7 @@ export interface GrownStreet {
 export interface Bench {
   /** Counterclockwise. */
   ring: Poly;
+  /** The height at the mean of the ring's corners (groundOps.ts's `benchHeight` gives it anywhere). */
   z: number;
   /** Slope kept, m per m east and north. */
   tilt: [number, number];
@@ -190,13 +191,28 @@ export interface House {
   angle: number;
   halfLength: number;
   halfWidth: number;
+  /**
+   * The gable faces the street: the ridge runs along v, over the front door, instead of along u.
+   * The front is still −v, `halfLength` still lies along u (here the frontage, often the shorter
+   * of the two) and `halfWidth` along v (here the depth). Absent or false: the ridge along u. The
+   * layout sets it where a rule's `ridge` is 'across', whose `length` is then the depth; the
+   * grammar reads it.
+   */
+  gableFront?: boolean;
   /** The ground floor's level (m). */
   floorZ: number;
   /** The lowest finished ground against its walls (m): the exposed lower story is floorZ − lowZ. */
   lowZ: number;
+  /** Finished ground before the main door (m), set by the layout; absent, the pack's plinth height under the floor. */
+  frontZ?: number;
+  /** The side whose ground lies lowest, where an exposed lower story has its door; absent, the back. */
+  lowSide?: 'front' | 'back' | 'left' | 'right';
   /** Stories above the ground floor's level, the attic not counted. */
   stories: number;
-  /** A wing at right angles, or null: its center in the house frame and half sizes. */
+  /**
+   * A wing at right angles, or null: its center in the house frame and half sizes, `halfLength`
+   * along its own ridge, which stands at right angles to the main one. It touches the main mass.
+   */
   wing: { u: number; v: number; halfLength: number; halfWidth: number } | null;
   /** A seed for the grammar (uint32), so a house is a function of its record. */
   seed: number;
@@ -299,6 +315,16 @@ export interface WalkNet {
   areas: { kind: 'square' | 'green' | 'yard' | 'quay'; outline: Poly; z: number }[];
 }
 
+/** What a siege left of a stretch of the standing wall: a gap (no curtain there) or newer masonry. */
+export interface WallMark {
+  kind: 'breached' | 'patched';
+  x: number;
+  y: number;
+  /** Along the wall (m). */
+  length: number;
+  year: number;
+}
+
 /** Everything a grown settlement has beyond `SettlementPlan`. */
 export interface GrownDetail {
   /** The style pack's id. */
@@ -324,6 +350,11 @@ export interface GrownDetail {
   hearths: number[];
   /** Lit lanterns after dark: x, y, z each. */
   lanterns: number[];
+  /** The standing wall (`SettlementPlan.wall`) is of timber: a palisade on a bank. */
+  palisade?: boolean;
+  wallMarks?: WallMark[];
+  /** The lines of older walls, taken down since. */
+  oldWalls?: { ring: Poly; year: number }[];
 }
 
 /** A plan made by the grown generator. */

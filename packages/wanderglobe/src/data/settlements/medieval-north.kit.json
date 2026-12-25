@@ -1,0 +1,205 @@
+{
+  "kit": "medieval-north",
+  "blender": "5.3.1",
+  "sha256": "24c0d592dc668a631cff2ff9787e90b91423b4a192c5210309f919d647dc41bb",
+  "bay": 2.4,
+  "parts": {
+    "chimney-rubble": {
+      "class": "detail",
+      "size": [1.1, 2.7, 0.9],
+      "min": [-0.591, -1.5, -0.512],
+      "max": [0.664, 2.518, 0.521],
+      "triangles": [308, 70, 18],
+      "slots": ["stone"],
+      "anchors": {
+        "smoke": [0.13, 2.5, 0]
+      },
+      "solids": [
+        {
+          "at": [0.05, 0.45, 0],
+          "half": [0.55, 1.95, 0.46],
+          "kind": "block"
+        }
+      ]
+    },
+    "corner-post": {
+      "class": "shell",
+      "size": [0.32, 2.5, 0.32],
+      "min": [-0.3, 0, -0.3],
+      "max": [0.075, 2.5, 0.075],
+      "triangles": [50, 12, 4],
+      "slots": ["post"],
+      "anchors": {}
+    },
+    "door-basket": {
+      "class": "detail",
+      "size": [1.66, 2.4, 0.35],
+      "min": [-0.85, -0.08, -0.03],
+      "max": [0.85, 2.45, 0.28],
+      "triangles": [306, 53, 6],
+      "slots": ["iron", "paint", "post", "stone"],
+      "anchors": {
+        "door": [0, 0, 0.2],
+        "lamp": [0.98, 1.85, 0.05]
+      },
+      "opening": [1.1, 2.1]
+    },
+    "fence-wattle": {
+      "class": "prop",
+      "size": [2.4, 1.05, 0.2],
+      "min": [-1.2, -0.15, -0.107],
+      "max": [1.2, 1.138, 0.107],
+      "triangles": [168, 20, 4],
+      "slots": ["board", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.5, 0],
+          "half": [1.2, 0.5, 0.08],
+          "kind": "block"
+        }
+      ]
+    },
+    "gable-field": {
+      "class": "shell",
+      "size": [6, 3.6, 0.22],
+      "min": [-3, -0.008, -0.02],
+      "max": [3, 3.65, 0.079],
+      "triangles": [170, 28, 3],
+      "slots": ["board", "post"],
+      "anchors": {}
+    },
+    "plinth-bay": {
+      "class": "shell",
+      "size": [2.4, 0.6, 0.45],
+      "min": [-1.2, -0.45, -0.12],
+      "max": [1.2, 0.6, 0.141],
+      "triangles": [88, 12, 4],
+      "slots": ["stone"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.3, -0.12],
+          "half": [1.2, 0.3, 0.24],
+          "kind": "block"
+        }
+      ]
+    },
+    "plinth-corner": {
+      "class": "shell",
+      "size": [0.6, 0.6, 0.6],
+      "min": [-0.623, -0.45, -0.628],
+      "max": [0.15, 0.625, 0.155],
+      "triangles": [39, 9, 6],
+      "slots": ["stone"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [-0.2, 0.3, -0.2],
+          "half": [0.36, 0.3, 0.36],
+          "kind": "block"
+        }
+      ]
+    },
+    "thatch-eave": {
+      "class": "shell",
+      "size": [2.4, 0.55, 1.2],
+      "min": [-1.2, 0, -1.29],
+      "max": [1.2, 0.533, 0.02],
+      "triangles": [126, 20, 4],
+      "slots": ["thatch"],
+      "anchors": {
+        "wall": [0, 0, -0.94]
+      }
+    },
+    "thatch-field": {
+      "class": "shell",
+      "size": [2.4, 0.35, 1.2],
+      "min": [-1.2, 0, -1.29],
+      "max": [1.2, 0.448, 0.079],
+      "triangles": [88, 12, 2],
+      "slots": ["thatch"],
+      "anchors": {}
+    },
+    "thatch-ridge": {
+      "class": "shell",
+      "size": [2.4, 0.845, 1],
+      "min": [-1.2, -0.021, -0.506],
+      "max": [1.2, 0.835, 0.506],
+      "triangles": [108, 12, 4],
+      "slots": ["post", "ridge"],
+      "anchors": {}
+    },
+    "thatch-ridge-end": {
+      "class": "shell",
+      "size": [0.66, 0.945, 1],
+      "min": [-0.4, -0.075, -0.565],
+      "max": [0.28, 0.868, 0.565],
+      "triangles": [74, 12, 9],
+      "slots": ["post", "ridge"],
+      "anchors": {}
+    },
+    "thatch-verge": {
+      "class": "shell",
+      "size": [0.42, 0.47, 1.2],
+      "min": [-0.222, -0.038, -1.29],
+      "max": [0.212, 0.489, 0.057],
+      "triangles": [70, 18, 6],
+      "slots": ["thatch"],
+      "anchors": {}
+    },
+    "thatch-verge-foot": {
+      "class": "shell",
+      "size": [0.42, 0.65, 1.2],
+      "min": [-0.226, -0.022, -1.29],
+      "max": [0.227, 0.625, 0.062],
+      "triangles": [90, 30, 6],
+      "slots": ["thatch"],
+      "anchors": {
+        "wall": [0, 0, -0.94]
+      }
+    },
+    "wall-board-bay": {
+      "class": "shell",
+      "size": [2.4, 2.5, 0.22],
+      "min": [-1.2, -0.017, -0.02],
+      "max": [1.215, 2.501, 0.065],
+      "triangles": [96, 12, 2],
+      "slots": ["board", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.25, -0.11],
+          "half": [1.2, 1.25, 0.11],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-plaster-bay": {
+      "class": "shell",
+      "size": [2.4, 2.5, 0.22],
+      "min": [-1.322, -0.013, -0.02],
+      "max": [1.2, 2.518, 0.064],
+      "triangles": [108, 22, 2],
+      "slots": ["plaster", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.25, -0.11],
+          "half": [1.2, 1.25, 0.11],
+          "kind": "block"
+        }
+      ]
+    },
+    "window-small": {
+      "class": "detail",
+      "size": [0.9, 0.9, 0.25],
+      "min": [-0.557, -0.11, -0.035],
+      "max": [0.557, 1.026, 0.205],
+      "triangles": [122, 23, 4],
+      "slots": ["pane", "post"],
+      "anchors": {},
+      "opening": [0.74, 0.86]
+    }
+  }
+}

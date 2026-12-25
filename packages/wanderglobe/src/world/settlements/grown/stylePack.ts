@@ -73,6 +73,22 @@ export interface HouseRule {
   window: string;
   /** Further parts of this type (a forge's hood, a mill's wheel, a shop's counter). */
   extras: string[];
+  /** Wall treatments of the upper stories; absent, the ground floor's own. */
+  upperWalls?: { part: 'board' | 'plaster' | 'log' | 'stone'; weight: number }[];
+  /** Chance that a free gable end is half-hipped, and that a gable end bows out as a round bay. */
+  hip?: number;
+  roundBay?: number;
+  /** Share of the free wall bays that have a window, and of the panes that are lit after dark. */
+  windows?: number;
+  lit?: number;
+  /** The dormer's part; absent, a small gabled one. */
+  dormer?: string;
+  /** The window of the upper stories; absent, the ground floor's. */
+  upperWindow?: string;
+  /** An exposed lower story's door: a wall bay that has one, or a door set on a plain bay. */
+  lowerDoor?: string;
+  /** What a body finds inside; absent, nobody enters. */
+  interior?: 'common room';
 }
 
 export type RoofMaterial = 'thatch' | 'shingle' | 'turf' | 'slate';
@@ -84,6 +100,11 @@ export interface RoofRule {
   gable: number;
   /** Kit parts: the eave strip, the field, the ridge and the verge; null draws plain planes. */
   parts: { eave: string; field: string; ridge: string; verge: string } | null;
+  /** The slot its faces are made of, and its colors where they differ from the slot's palette. */
+  slot?: Slot;
+  tints?: string[];
+  /** Thickness seen at its edges (m). */
+  thickness?: number;
 }
 
 /** How the assembled house is bent (`warp.ts`): hand-made, never seamed. */

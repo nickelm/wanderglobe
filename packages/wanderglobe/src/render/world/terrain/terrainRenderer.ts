@@ -71,6 +71,7 @@ import {
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
+import type { BuildLease } from '../../common/buildScheduler';
 import { directionToCubeFace } from '../../../core/coords';
 import type { CubeFace, CubeFaceUv } from '../../../core/coords';
 import { Noise3 } from '../../../core/noise';
@@ -123,6 +124,7 @@ import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
 import { localFrame } from '../../../world/edits/frame';
+import { EDIT_MIN_LEVEL, STACK_INDEX_LEVEL } from '../../../world/edits/stack';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
@@ -325,6 +327,10 @@ interface SlotEntry {
    * spacing for planned rivers (`riverSpacing`).
    */
   ranges: number[];
+  /** The edit stack's operators when it was built, or when none of those since reached it. */
+  operators: number;
+  /** Whether an operator reached it since: drawn only until its new slot is built. */
+  stale: boolean;
 }
 
 /** The shared grid's state for a world (WP-2.13c). */
@@ -746,6 +752,14 @@ export class TerrainRenderer {
     this.planned?.release(e.tile);
     this.cut?.free.push(e.value.slot);
   });
+  /**
+   * New ground under the drawn tiles (`refreshGround`): the operators the stack held before it,
+   * null while none is on its way. The tiles in view keep their old slots until each has its
+   * new one in `fresh`, then all change places in one frame, so no seam opens between an old
+   * tile and a new one.
+   */
+  private refreshFrom: number | null = null;
+  private readonly fresh = new Map<string, { tile: TileKey; entry: SlotEntry }>();
   /** The shared grid's draws: the terrain, the canopy shell and the depth pre-pass. */
   private readonly cutIndexAttr = new BufferAttribute(cutIndex(), 1);
   private readonly cutPositionAttr = new BufferAttribute(new Float32Array(CUT_VERTICES * 3), 3);
@@ -909,6 +923,95 @@ export class TerrainRenderer {
     const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
     const most = Math.max(terraces, stamps);
     return most > 0 ? Math.max(e ?? 0, most) : e;
+  }
+
+  /**
+   * New ground from the edits (`TerrainEdits.adoptSettlement`), under the level-6 tiles it
+   * returned. Readers of the finest ground (`displaySurfaceAt`, the drawn ground) take it at
+   * once; the tiles it reaches are built anew within the frames' build budget, each drawn as it
+   * was until then. Tiles out of use are let go, and every other tile stays as it is.
+   */
+  refreshGround(tiles: readonly TileKey[]): void {
+    const stack = this.world?.edits?.stack;
+    if (!stack || tiles.length === 0) return;
+    // Which tiles the edits reach is looked up again: a tile of the baked levels may have gone
+    // from its page to the detail kernel.
+    this.pagedCache.clear();
+    const touched = new Set(tiles.map(tileKeyString));
+    const under = (t: TileKey): boolean => {
+      if (t.level < EDIT_MIN_LEVEL) return false;
+      const up = t.level - STACK_INDEX_LEVEL;
+      if (up < 0)
+        return tiles.some((k) => k.face === t.face && k.x >> 1 === t.x && k.y >> 1 === t.y);
+      return touched.has(tileKeyString(tileKey(t.face, STACK_INDEX_LEVEL, t.x >> up, t.y >> up)));
+    };
+    const count = stack.operatorCount;
+    // The cut's slots: those of its tiles stay until their new ones are built, the others go.
+    for (const [key, f] of this.fresh)
+      if (under(f.tile) && stack.reachedSince(f.tile, f.entry.operators)) this.dropFresh(key);
+    for (const { tile, value: slot } of [...this.slots.values()]) {
+      if (!under(tile)) continue;
+      if (!stack.reachedSince(tile, slot.operators)) slot.operators = count;
+      else if (this.lodCut.node(tile)) {
+        slot.stale = true;
+        this.refreshFrom = Math.min(this.refreshFrom ?? Infinity, slot.operators);
+      } else this.slots.delete(tile);
+    }
+    // The meshes of the view without the cut.
+    for (const { tile, value: mesh } of [...this.meshes.values()]) {
+      if (!under(tile) || !stack.reachedSince(tile, mesh.userData.operators as number)) continue;
+      if (this.visible.has(mesh)) mesh.userData.stale = true;
+      else this.meshes.delete(tile);
+    }
+  }
+
+  /** Whether tiles are still drawn on the ground before the last `refreshGround`. */
+  get refreshing(): boolean {
+    return this.refreshFrom !== null;
+  }
+
+  private dropFresh(key: string): void {
+    const f = this.fresh.get(key);
+    if (!f) return;
+    this.fresh.delete(key);
+    this.planned?.release(f.tile);
+    this.cut?.free.push(f.entry.slot);
+  }
+
+  private dropAllFresh(): void {
+    for (const key of [...this.fresh.keys()]) this.dropFresh(key);
+    this.refreshFrom = null;
+  }
+
+  /**
+   * Builds the new slots of the cut's tiles that `refreshGround` left behind, and puts them in
+   * place once every one of them has its own.
+   */
+  private refreshSlots(lease: BuildLease, c: CutState): void {
+    if (this.refreshFrom === null) return;
+    let left = 0;
+    for (const { key, tile, value: slot } of [...this.slots.values()]) {
+      if (!slot.stale) continue;
+      if (!this.lodCut.node(tile)) {
+        this.slots.delete(tile);
+        continue;
+      }
+      if (this.fresh.has(key)) continue;
+      left++;
+      if (!this.canBuild(tile)) this.requestData(tile, 2 * this.lod.sseThreshold);
+      else if (lease.next() && this.buildSlot(tile, c, true)) left--;
+    }
+    // A pool without room for both: what is ready goes in now, seams and all.
+    if (left > 0 && c.free.length > 0) return;
+    for (const { tile, entry } of this.fresh.values()) this.slots.set(tile, entry, SLOT_BYTES);
+    this.fresh.clear();
+    if (left === 0) this.refreshFrom = null;
+  }
+
+  /** Whether a tile not built yet waits for the drawn ones behind it (`refreshGround`). */
+  private waitsForFresh(t: TileKey): boolean {
+    const stack = this.world?.edits?.stack;
+    return this.refreshFrom !== null && !!stack && stack.reachedSince(t, this.refreshFrom);
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
@@ -2204,6 +2307,7 @@ export class TerrainRenderer {
       this.mouthMaterial,
       this.mouthDepthMaterial,
     ];
+    this.dropAllFresh();
     this.slots.clear();
     this.lodCut.reset();
     this.disposeCut();
@@ -2351,6 +2455,7 @@ export class TerrainRenderer {
   private dropMeshes(): void {
     this.meshes.clear();
     this.visible.clear();
+    this.dropAllFresh();
     this.slots.clear();
     this.lodCut.reset();
   }
@@ -2517,6 +2622,7 @@ export class TerrainRenderer {
     const light = this.lights?.rangeFor(t);
     mesh.userData.lightStart = light?.start ?? 0;
     mesh.userData.lightCount = light?.count ?? 0;
+    mesh.userData.operators = this.world?.edits?.stack.operatorCount ?? 0;
     mesh.visible = false;
     this.group.add(mesh);
     this.meshes.set(t, mesh, MESH_TILE_BYTES);
@@ -2595,6 +2701,15 @@ export class TerrainRenderer {
       } else {
         this.requestData(w.tile, w.priority);
       }
+    }
+    // The meshes that `refreshGround` left behind.
+    for (const mesh of [...this.visible]) {
+      if (!mesh.userData.stale) continue;
+      const q = mesh.userData.tile as Vector4;
+      const t = tileKey(q.x as CubeFace, q.y, q.z, q.w);
+      if (this.meshes.peek(t) !== mesh) continue;
+      if (!this.canBuild(t)) this.requestData(t, 2 * this.lod.sseThreshold);
+      else if (lease.next() && this.buildMesh(t)) built++;
     }
     lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
@@ -3093,11 +3208,13 @@ export class TerrainRenderer {
   private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
   /**
    * Changes when the furlongs' lift does (WP-2.64a): the lift is in the facets, so what keeps them
-   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895).
+   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895); and
+   * when a settlement's ground joins the edits (`TerrainEdits.version`).
    */
   get liftVersion(): number {
     const band = (this.world?.fineRelief?.version ?? 0) * 1e12;
-    return band + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
+    const settled = (this.world?.edits?.version ?? 0) * 1e6;
+    return band + settled + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
   }
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
@@ -3300,11 +3417,14 @@ export class TerrainRenderer {
     this.cutDrawnPrevious = [];
   }
 
-  /** Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and uploaded. */
-  private buildSlot(t: TileKey, c: CutState): boolean {
+  /**
+   * Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and
+   * uploaded; with `wait` it joins `fresh` instead of the drawn slots.
+   */
+  private buildSlot(t: TileKey, c: CutState, wait = false): boolean {
     const w = this.world;
     if (!w || c.free.length === 0) return false;
-    let entry: Omit<SlotEntry, 'slot' | 'origin' | 'ranges'>;
+    let entry: Pick<SlotEntry, 'minHeight' | 'maxHeight' | 'forestMax'>;
     let write: (slot: number) => void;
     if (this.detailed(t)) {
       const src = this.detailSources(t);
@@ -3346,11 +3466,9 @@ export class TerrainRenderer {
             lanes,
           )
           .then((sum) => {
-            const e = this.slots.peek(t);
-            if (!e || e.slot !== slot || this.cut !== c) return;
-            e.minHeight = sum.minHeight;
-            e.maxHeight = sum.maxHeight;
-            e.forestMax = sum.forestMax;
+            made.minHeight = sum.minHeight;
+            made.maxHeight = sum.maxHeight;
+            made.forestMax = sum.forestMax;
           });
       };
       this.stats.detailMeshes++;
@@ -3387,28 +3505,28 @@ export class TerrainRenderer {
       this.stats.cpuMeshes++;
     }
     const slot = c.free.pop()!;
-    write(slot);
     const range = (r: { start: number; count: number } | null | undefined) => [
       r?.start ?? 0,
       r?.count ?? 0,
     ];
-    this.slots.set(
-      t,
-      {
-        ...entry,
-        slot,
-        origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
-        ranges: [
-          ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
-          ...range(this.roads?.rangeFor(t)),
-          ...range(this.tunnels?.rangeFor(t)),
-          ...range(this.lights?.rangeFor(t)),
-          ...range(this.pathAll?.rangeFor(t)),
-          this.riverSpacing(t),
-        ],
-      },
-      SLOT_BYTES,
-    );
+    const made: SlotEntry = {
+      ...entry,
+      slot,
+      operators: w.edits?.stack.operatorCount ?? 0,
+      stale: false,
+      origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
+      ranges: [
+        ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
+        ...range(this.roads?.rangeFor(t)),
+        ...range(this.tunnels?.rangeFor(t)),
+        ...range(this.lights?.rangeFor(t)),
+        ...range(this.pathAll?.rangeFor(t)),
+        this.riverSpacing(t),
+      ],
+    };
+    write(slot);
+    if (wait) this.fresh.set(tileKeyString(t), { tile: t, entry: made });
+    else this.slots.set(t, made, SLOT_BYTES);
     return true;
   }
 
@@ -3506,10 +3624,11 @@ export class TerrainRenderer {
     // Build wanted slots whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     let waiting = 0;
+    this.refreshSlots(lease, c);
     for (const w of [...r.wanted].sort((a, b) => b.priority - a.priority)) {
-      if (this.slots.has(w.tile)) continue;
+      if (this.slots.has(w.tile) || this.fresh.has(tileKeyString(w.tile))) continue;
       if (this.canBuild(w.tile)) {
-        if (lease.next()) this.buildSlot(w.tile, c);
+        if (lease.next()) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
       } else {
         this.requestData(w.tile, w.priority);
         waiting++;
@@ -3522,7 +3641,7 @@ export class TerrainRenderer {
       // A small pool: the tiles that wait for their siblings stay, and the selection coarsens
       // where the cut outgrows it.
       for (const h of r.held) this.slots.get(h);
-      const needed = r.keep.length + r.held.length + r.wanted.length;
+      const needed = r.keep.length + r.held.length + r.wanted.length + this.fresh.size;
       this.fit = fitSelection(this.fit, needed, c.capacity - 2 * BATCH);
     }
     // The roots' slots, before anything can be drawn.
@@ -3561,6 +3680,8 @@ export class TerrainRenderer {
     this.queue.beginFrame();
     this.pageQueue.beginFrame();
     this.sampleQueue.beginFrame();
+    // The slots that wait take room of the pool too.
+    this.slots.budgetBytes = (c.capacity - 2 * BATCH - this.fresh.size) * SLOT_BYTES;
     this.slots.evict();
     this.pages.evict();
     this.sampleTiles.evict();

@@ -1,1 +1,306 @@
-{ "id": "modern" }
+{
+  "id": "modern",
+  "title": "Gray-box stub",
+  "kit": null,
+  "houses": {
+    "cottage": {
+      "length": [9, 12],
+      "width": [8, 10],
+      "stories": [1, 2],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "farmhouse": {
+      "length": [10, 14],
+      "width": [8, 10],
+      "stories": [1, 2],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "barn": {
+      "length": [12, 18],
+      "width": [9, 12],
+      "stories": [1, 1],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "shed": {
+      "length": [3, 6],
+      "width": [3, 5],
+      "stories": [1, 1],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "townhouse": {
+      "length": [8, 12],
+      "width": [9, 12],
+      "stories": [2, 3],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "workshop": {
+      "length": [12, 18],
+      "width": [9, 12],
+      "stories": [1, 2],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "shop": {
+      "length": [9, 14],
+      "width": [9, 12],
+      "stories": [1, 3],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "inn": {
+      "length": [18, 26],
+      "width": [12, 12],
+      "stories": [3, 3],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "hall": {
+      "length": [20, 30],
+      "width": [12, 16],
+      "stories": [2, 2],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    },
+    "storehouse": {
+      "length": [14, 24],
+      "width": [9, 14],
+      "stories": [1, 2],
+      "ground": 3.2,
+      "upper": 3,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["slate", 1]],
+      "walls": [
+        {
+          "part": "plaster",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "windows": 0.9,
+      "lit": 0.5
+    }
+  },
+  "roofs": {
+    "slate": {
+      "pitch": 0,
+      "eaves": 0.2,
+      "gable": 0.2,
+      "parts": null,
+      "slot": "shingle",
+      "tints": ["#6E6E6E", "#7A7A7A"],
+      "thickness": 0.35
+    }
+  },
+  "warp": {
+    "sag": [0, 0],
+    "sagMax": 0,
+    "lean": [0, 0],
+    "bulge": 0,
+    "wobble": 0
+  },
+  "palette": {
+    "post": ["#8A8A8A"],
+    "board": ["#B4B4B4"],
+    "plaster": ["#A8A8A8", "#B8B8B8", "#C4C4C4"],
+    "stone": ["#969696"],
+    "shingle": ["#767676"],
+    "paint": ["#5E5E5E"],
+    "iron": ["#404040"],
+    "pane": ["#8E9AA2"],
+    "ridge": ["#707070"]
+  }
+}

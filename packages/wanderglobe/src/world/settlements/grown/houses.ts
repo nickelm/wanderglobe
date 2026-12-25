@@ -1,0 +1,444 @@
+/**
+ * Houses on their lots (P-065): what stands there, how large, which way its ridge runs, where its
+ * walls touch the neighbors'. The front (−v) always looks at the street the lot lies on. Every
+ * house keeps clear of the streets, the water, the wall and the other houses' eaves.
+ */
+import * as exact from '../../../core/exact';
+import type { Rng } from '../../../core/rng';
+import { pointInPoly, SpatialHash } from '../geom';
+import { footprint, footprintCorners, footprintsMeet } from './lines';
+import type { Footprint } from './lines';
+import { Land } from './net';
+import type { HouseRule, StylePack } from './stylePack';
+import type { Lot, Town } from './town';
+import type { House, HouseType, RetainingRun, SettlementPast } from './types';
+
+/** Sizes for a building type a pack leaves out. */
+const PLAIN: Pick<HouseRule, 'length' | 'width' | 'stories' | 'ridge' | 'wing' | 'plinth'> = {
+  length: [7.2, 9.6],
+  width: [5, 6],
+  stories: [1, 1],
+  ridge: 'along',
+  wing: 0,
+  plinth: 0.45,
+};
+
+export const ruleOf = (pack: StylePack, type: HouseType): typeof PLAIN =>
+  pack.houses[type] ?? PLAIN;
+
+/** A house while the plan is made: its record, its lot and its ground plan. */
+export interface Draft {
+  house: House;
+  lot: Lot;
+  /** The main mass, then the wing. */
+  feet: Footprint[];
+  /** Whether it is a barn or shed behind another house. */
+  yard: boolean;
+}
+
+/** A uint32 drawn from a stream. */
+const hash32 = (r: Rng): number => Math.floor(r.nextFloat() * 4294967296) >>> 0;
+
+/** Clear ground between two houses' walls that do not touch (m): their eaves and a gutter. */
+const EAVES = 1.15;
+
+export class Built {
+  readonly drafts: Draft[] = [];
+  private readonly hash = new SpatialHash<{ f: Footprint; k: number }>(14);
+  private readonly lines = new SpatialHash<[number, number, number, number]>(14);
+
+  constructor(private readonly t: Town) {}
+
+  /** Whether a footprint stands free: dry, off streets and the wall, clear of every other house. */
+  clear(f: Footprint, party: ReadonlySet<number>, gap = EAVES): boolean {
+    const g = this.t.ground;
+    const net = this.t.net;
+    const nu = Math.max(1, Math.ceil(f.hu / 1.7));
+    const nv = Math.max(1, Math.ceil(f.hv / 1.7));
+    for (let i = -nu; i <= nu; i++)
+      for (let j = -nv; j <= nv; j++) {
+        const u = (i / nu) * f.hu;
+        const v = (j / nv) * f.hv;
+        const x = f.x + u * f.ux - v * f.uy;
+        const y = f.y + u * f.uy + v * f.ux;
+        const l = net.at(x, y);
+        if (l === Land.Band || l === Land.Open || l === Land.Brook) return false;
+        if (g.water(x, y) || g.brook(x, y) < 0.8) return false;
+        // The raster is coarse, and tying the streets together moved some a little off their cells.
+        const edge = Math.abs(i) === nu || Math.abs(j) === nv;
+        if ((edge || l === Land.Street) && net.onStreet(x, y, 0.12)) return false;
+      }
+    if (this.onLine(f)) return false;
+    const r = exact.hypot(f.hu, f.hv) + 1 + Math.max(0, gap);
+    return !this.hash.near(f.x, f.y, r + 14, (o) =>
+      footprintsMeet(f, o.f, party.has(o.k) ? -0.06 : gap),
+    );
+  }
+
+  /** Keeps later buildings off a line. */
+  fence(line: readonly number[]): void {
+    for (let i = 0; i + 3 < line.length; i += 2)
+      this.lines.addBox(
+        Math.min(line[i]!, line[i + 2]!) - 1,
+        Math.min(line[i + 1]!, line[i + 3]!) - 1,
+        Math.max(line[i]!, line[i + 2]!) + 1,
+        Math.max(line[i + 1]!, line[i + 3]!) + 1,
+        [line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!],
+      );
+  }
+
+  /** Whether a footprint grown by a meter lies on a fenced line. */
+  private onLine(f: Footprint): boolean {
+    const r = exact.hypot(f.hu, f.hv) + 1;
+    return this.lines.near(f.x, f.y, r, ([ax, ay, bx, by]) => {
+      const n = Math.max(1, Math.ceil(exact.hypot(bx - ax, by - ay) / 0.8));
+      for (let k = 0; k <= n; k++) {
+        const dx = ax + ((bx - ax) * k) / n - f.x;
+        const dy = ay + ((by - ay) * k) / n - f.y;
+        if (
+          Math.abs(dx * f.ux + dy * f.uy) < f.hu + 1 &&
+          Math.abs(-dx * f.uy + dy * f.ux) < f.hv + 1
+        )
+          return true;
+      }
+      return false;
+    });
+  }
+
+  add(d: Draft): void {
+    const k = this.drafts.length;
+    this.drafts.push(d);
+    for (const f of d.feet) this.hash.add(f.x, f.y, { f, k });
+  }
+}
+
+/** What stands on a lot by its quarter's mix, the outbuildings left out. */
+function typeFor(t: Town, lot: Lot, r: Rng): HouseType {
+  if (lot.claim) return lot.claim.type;
+  const mix = t.pack.layout.mix[lot.kind];
+  const list = (Object.entries(mix) as [HouseType, number][]).filter(
+    ([k]) => k !== 'barn' && k !== 'shed',
+  );
+  let sum = 0;
+  for (const [, w] of list) sum += w;
+  let u = r.nextFloat() * sum;
+  for (const [k, w] of list) if ((u -= w) <= 0) return k;
+  return list[0]?.[0] ?? 'cottage';
+}
+
+/** Builds on every lot: the claimed ones first, then row by row. */
+export function buildHouses(t: Town, past: SettlementPast): Built {
+  const b = new Built(t);
+  const lots = t.lots.filter((l) => !l.gone && l.use === 'house');
+  const order = [
+    ...lots.filter((l) => l.claim),
+    ...lots
+      .filter((l) => !l.claim)
+      .sort((p, q) => p.way - q.way || p.side - q.side || p.a0 - q.a0 || p.index - q.index),
+  ];
+  for (const lot of order) {
+    const r = t.rng.houses.fork(`lot-${lot.index}`);
+    let d = buildOn(t, b, lot, typeFor(t, lot, r), past, r);
+    if (!d && lot.claim && lot.claim.type !== 'mill') {
+      // No room for it after all: a family lives there.
+      lot.claim = null;
+      d = buildOn(t, b, lot, 'cottage', past, r);
+    }
+    if (d) b.add(d);
+    else lot.use = 'garden';
+  }
+  return b;
+}
+
+/** Barns and sheds behind the houses, clear of the walls between levels. */
+export function buildYards(
+  t: Town,
+  b: Built,
+  walls: readonly RetainingRun[],
+  past: SettlementPast,
+): void {
+  for (const w of walls) b.fence(w.points);
+  const homes = b.drafts.slice();
+  for (const d of homes) outbuildings(t, b, d, past);
+}
+
+/** The rows' own rule: walls touch where the gap may be nothing. */
+const inRow = (t: Town, lot: Lot): boolean =>
+  t.pack.layout.plots[lot.kind].gap[1] < 0.3 && !(lot.claim && isGreat(lot.claim.type));
+
+const isGreat = (type: HouseType): boolean =>
+  type === 'inn' || type === 'hall' || type === 'shrine' || type === 'mill';
+
+function buildOn(
+  t: Town,
+  b: Built,
+  lot: Lot,
+  wanted: HouseType,
+  past: SettlementPast,
+  r: Rng,
+): Draft | null {
+  const plot = t.pack.layout.plots[lot.kind];
+  const [ax, ay, bx, by] = lot.frontage;
+  const front = exact.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / front;
+  const uy = (by - ay) / front;
+  // +v lies to the left of +u: into the lot, away from the street.
+  const vx = -uy;
+  const vy = ux;
+  const row = inRow(t, lot);
+  let type = wanted;
+  if (!lot.claim && type === 'farmhouse' && front < 14) type = 'cottage';
+  const rule = ruleOf(t.pack, type);
+  const regular = lot.regular;
+  const pick = (range: readonly [number, number], bias = 0.5): number =>
+    range[0] + (range[1] - range[0]) * (regular ? bias : 0.5 * bias + 0.5 * r.nextFloat());
+  const gap = row ? 0 : Math.max(0.4, pick(plot.gap, 0.4));
+  const room = widthAt(lot, 6) - (row ? 0.02 : 2 * gap);
+  let gable = rule.ridge === 'across';
+  if (rule.ridge === 'either')
+    gable = room < rule.length[0] * 1.02 || (room < rule.width[1] * 1.2 && r.chance(0.55));
+  const long = pick(rule.length);
+  const wide = pick(rule.width);
+  const slack = 1.14;
+  let across: number;
+  let deep: number;
+  if (gable) {
+    across = row ? Math.min(room, rule.width[1] * slack) : Math.min(wide, room);
+    deep = Math.min(long, 0.8 * lot.depth);
+  } else {
+    across = row ? Math.min(room, rule.length[1] * slack) : Math.min(long, room);
+    deep = Math.min(wide, 0.75 * lot.depth);
+  }
+  if (across < 3.6 || deep < 3.4) return null;
+  // Rows whose front is wider than any house leave a passage to the yard at one end.
+  const free = Math.max(0, front - 0.02 - across);
+  const lean = regular ? 0 : row ? (r.chance(0.5) ? 1 : -1) : r.range(-0.75, 0.75);
+  const spare = row ? free / 2 : Math.max(0, free / 2 - gap * 0.6);
+  const shift = lean * spare;
+  let setback = pick(plot.setback, 0.4);
+  if (lot.claim?.type === 'shrine') setback = Math.max(setback, 2.2);
+  if (lot.claim?.type === 'mill') setback = 3;
+  const jitter = regular ? 0 : row ? r.range(-0.012, 0.012) : r.range(-0.055, 0.055);
+  const angle = exact.atan2(uy, ux) + jitter;
+  const wingWanted = r.chance(rule.wing);
+  const seed = hash32(r);
+  const party = new Set<number>();
+  if (row)
+    b.drafts.forEach((d, k) => {
+      if (d.lot.way === lot.way && d.lot.side === lot.side && !d.yard && inRow(t, d.lot))
+        if (Math.abs(d.lot.a1 - lot.a0) < 0.3 || Math.abs(d.lot.a0 - lot.a1) < 0.3) party.add(k);
+    });
+  for (let tries = 0; tries < 9; tries++) {
+    const hu = across / 2;
+    const hv = deep / 2;
+    const mx = 0.5 * (ax + bx) + ux * shift;
+    const my = 0.5 * (ay + by) + uy * shift;
+    const x = mx + vx * (setback + hv);
+    const y = my + vy * (setback + hv);
+    const f = footprint(x, y, angle, hu, hv);
+    if (setback + deep > lot.depth + 1) return null;
+    if (b.clear(f, party)) {
+      const wing = wingWanted ? wingOf(b, lot, f, gable, party, r) : null;
+      const house = record(t, lot, type, f, angle, gable, seed, past, r);
+      house.wing = wing?.wing ?? null;
+      touch(b, house, f, party);
+      return { house, lot, feet: wing ? [f, wing.foot] : [f], yard: false };
+    }
+    // Back from the street first, then smaller.
+    if (tries % 3 === 0) setback += 0.45;
+    else {
+      across *= 0.94;
+      if (tries > 4) deep *= 0.93;
+    }
+    if (across < 3.6 || deep < 3.4) return null;
+  }
+  return null;
+}
+
+/** The lot's width (m) `d` meters behind its front. */
+function widthAt(lot: Lot, d: number): number {
+  const p = lot.polygon;
+  const n = p.length;
+  const back = exact.hypot(p[n - 4]! - p[n - 2]!, p[n - 3]! - p[n - 1]!);
+  const front = exact.hypot(lot.frontage[2] - lot.frontage[0], lot.frontage[3] - lot.frontage[1]);
+  const k = Math.min(1, d / Math.max(1, lot.depth));
+  return Math.min(front, front + (back - front) * k);
+}
+
+/** Marks the ends where a house touches its neighbors in the row, on both houses. */
+function touch(b: Built, house: House, f: Footprint, party: ReadonlySet<number>): void {
+  const ends = (g: Footprint, s: number): [number, number] => [
+    g.x + s * g.hu * g.ux,
+    g.y + s * g.hu * g.uy,
+  ];
+  for (const k of party) {
+    const d = b.drafts[k]!;
+    const o = d.feet[0]!;
+    if (f.ux * o.ux + f.uy * o.uy < 0.985) continue;
+    for (const s of [-1, 1]) {
+      const [x, y] = ends(f, s);
+      const [p, q] = ends(o, -s);
+      const along = (p - x) * f.ux + (q - y) * f.uy;
+      const off = Math.abs(-(p - x) * f.uy + (q - y) * f.ux);
+      if (Math.abs(along) > 0.35 || off > 3) continue;
+      if (s < 0) {
+        house.partyLeft = true;
+        d.house.partyRight = true;
+      } else {
+        house.partyRight = true;
+        d.house.partyLeft = true;
+      }
+    }
+  }
+}
+
+/** A wing behind the house at one of its ends, if the lot has room for one. */
+function wingOf(
+  b: Built,
+  lot: Lot,
+  f: Footprint,
+  gable: boolean,
+  party: ReadonlySet<number>,
+  r: Rng,
+): { wing: NonNullable<House['wing']>; foot: Footprint } | null {
+  if (gable) return null;
+  const big = f.hu > 8.5;
+  const hw = Math.min(f.hv * 0.86, big ? 3.6 : 2.7);
+  const first = r.chance(0.5) ? 1 : -1;
+  for (const hl of big ? [4.8, 3.6] : [2.7, 2.1])
+    for (const s of [first, -first]) {
+      const u = s * (f.hu - hw - 0.02);
+      const v = f.hv + hl;
+      const foot: Footprint = {
+        x: f.x + u * f.ux - v * f.uy,
+        y: f.y + u * f.uy + v * f.ux,
+        ux: f.ux,
+        uy: f.uy,
+        hu: hw,
+        hv: hl,
+      };
+      if (!b.clear(foot, party) || !insideLot(lot, foot)) continue;
+      return { wing: { u, v, halfLength: hl, halfWidth: hw }, foot };
+    }
+  return null;
+}
+
+function insideLot(lot: Lot, f: Footprint): boolean {
+  const c = footprintCorners(f, 0.2);
+  for (let i = 0; i < c.length; i += 2)
+    if (!pointInPoly(c[i]!, c[i + 1]!, lot.polygon)) return false;
+  return true;
+}
+
+function record(
+  t: Town,
+  lot: Lot,
+  type: HouseType,
+  f: Footprint,
+  angle: number,
+  gable: boolean,
+  seed: number,
+  past: SettlementPast,
+  r: Rng,
+): House {
+  const rule = ruleOf(t.pack, type);
+  const rich =
+    past.wealth +
+    (lot.kind === 'high' || lot.kind === 'market' ? 0.22 : 0) +
+    (lot.kind === 'heart' ? 0.08 : 0) -
+    (lot.kind === 'suburb' ? 0.16 : 0) +
+    (lot.claim ? 0.12 : 0) +
+    r.range(-0.2, 0.2);
+  const wealth = Math.max(0, Math.min(1, rich));
+  const [lo, hi] = rule.stories;
+  const tall = lo + Math.round((hi - lo) * Math.min(1, Math.max(0, wealth + r.range(-0.35, 0.35))));
+  // Timber stands a few centuries at most: an old lot's house has been built over again.
+  const now = past.presentYear;
+  const oldest = Math.max(
+    lot.year,
+    now - Math.round(40 + 330 * r.nextFloat() * r.nextFloat() - 30),
+  );
+  const built = Math.min(now, isGreat(type) ? Math.max(lot.year, now - 60 - r.int(420)) : oldest);
+  return {
+    id: '',
+    type,
+    x: f.x,
+    y: f.y,
+    angle,
+    halfLength: f.hu,
+    halfWidth: f.hv,
+    ...(gable ? { gableFront: true } : {}),
+    floorZ: 0,
+    lowZ: 0,
+    stories: tall,
+    wing: null,
+    seed,
+    era: lot.era,
+    built,
+    state: stateOf(lot, now - built, r),
+    wealth,
+    trade: lot.claim?.trade ?? null,
+    name: null,
+    reason: null,
+    quarter: -1,
+    plot: lot.index,
+    partyLeft: false,
+    partyRight: false,
+  };
+}
+
+/** What the past and the weather left on a house. */
+function stateOf(lot: Lot, age: number, r: Rng): House['state'] {
+  const worn = r.chance(0.16);
+  if (lot.scar !== 'none' && lot.scar !== 'rebuilt') return lot.scar;
+  return age < 14 ? 'new' : worn && age > 40 ? 'patched' : 'sound';
+}
+
+/** Barns and sheds in the yard behind a house, by the quarter's chances. */
+function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
+  const { lot, house } = d;
+  const mix = t.pack.layout.mix[lot.kind];
+  const r = t.rng.houses.fork(`yard-${lot.index}`);
+  const wants: HouseType[] = [];
+  const farm = house.type === 'farmhouse' ? 1.5 : house.type === 'cottage' ? 0.6 : 0.3;
+  if (house.type === 'inn') wants.push('barn');
+  else if (!lot.claim && r.chance(Math.min(0.95, (mix.barn ?? 0) * farm))) wants.push('barn');
+  if (house.type !== 'shrine' && r.chance(mix.shed ?? 0)) wants.push('shed');
+  const [ax, ay, bx, by] = lot.frontage;
+  const front = exact.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / front;
+  const uy = (by - ay) / front;
+  const main = d.feet[0]!;
+  const behind = (main.x - ax) * -uy + (main.y - ay) * ux + main.hv;
+  for (const type of wants) {
+    const rule = ruleOf(t.pack, type);
+    let done = false;
+    for (let k = 0; k < 7 && !done; k++) {
+      const shrink = k < 4 ? 1 : 0.85;
+      const hu = 0.5 * shrink * r.range(rule.length[0], 0.5 * (rule.length[0] + rule.length[1]));
+      const hv = 0.5 * shrink * rule.width[0];
+      // Along one side of the yard, or across its end; the doors look into the yard.
+      const turned = r.chance(type === 'barn' ? 0.6 : 0.5);
+      const side = r.chance(0.5) ? 1 : -1;
+      const [su, sv] = turned ? [hv, hu] : [hu, hv];
+      const half = 0.5 * widthAt(lot, behind + 3 + sv);
+      const u = side * Math.max(0, half - su - 0.7);
+      const v =
+        behind + 1.6 + sv + r.nextFloat() * Math.max(0, lot.depth - behind - 2 * sv - 3) * 0.7;
+      const x = 0.5 * (ax + bx) + ux * u - uy * v;
+      const y = 0.5 * (ay + by) + uy * u + ux * v;
+      const base = exact.atan2(uy, ux);
+      // −v is the front: to the street, or from the side toward the yard's middle.
+      const angle =
+        base + (turned ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : 0) + r.range(-0.05, 0.05);
+      const f = footprint(x, y, angle, hu, hv);
+      if (!insideLot(lot, f) || !b.clear(f, new Set())) continue;
+      const h = record(t, lot, type, f, angle, false, hash32(r), past, r);
+      h.stories = rule.stories[0];
+      h.trade = null;
+      h.wealth *= 0.7;
+      b.add({ house: h, lot, feet: [f], yard: true });
+      done = true;
+    }
+  }
+}

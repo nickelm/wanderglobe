@@ -1,0 +1,21 @@
+# kit renderer notes
+- [start] read render.md, style.md, tooling.md, boundaryLayer, cityLayer, planetLighting, impostors. Next: write kitGlb/kitFiles/instancePool, kitMaterial, kitCells...
+- 17:35 wrote render/common/kit/kitGlb.ts (parseKit -> Map<id, KitPart{lods: (KitMesh|null)[3], bounds}>; KitMesh{position,normal,color(1 = tint unchanged, raw/0.8),uv (m, v UP),slot Uint8 per vertex (KIT_SLOTS order), index}) and kitFiles.ts (kitUrl, loadKit).
+- FOR GRAMMAR: I will feed your meshHouse with KitMesh via geometryOf(id, lod) and need per vertex: position+normal in the build frame, uv (m), slot (or color already tinted), plus an optional "window" flag on LOD2 (pane quads: slot 'pane' is enough); and for details (class 'detail') their rigid placement (bent) so I can instance them at LOD0.
+- DESIGN: shells merged: LOD0 cells 32 m (0-45 m, no shadow), LOD1 cells 64 m (45-140 m, details merged in; casts shadows within 120 m also under LOD0), LOD2 cells 256 m (140-600 m). Pools (InstancePool) only for LOD0 details, props, trees. Hidden when exaggeration != 1. Per-pixel dither crossfade by distance. Boxes of CityLayer take over at 600 m by the complementary dither (hook wanted).
+- vertex: position f32x3, normal snorm8x4 (w: pane flag), color unorm8x4 (sRGB-coded), uv f16x2, id unorm8x4 (material, glow threshold, soot, moss) = 28 B.
+- 17:5x turf reworked OK; kitMaterial.ts written (shellMaterial, instanceMaterial, KitSlots, KIT_INSTANCE, landWeather); kitGlb v is UP as the kit writes it.
+- NEXT: common/kit/cellMesh.ts (three-free writer), common/kit/paving.ts, city/kitProps.ts (KitLibrary, tints, pools), city/kitCells.ts, city/kitImpostors.ts (sliced bake in forest atlas layout, reuse forest impostorMaterial), city/grownLayer.ts, tool, tests. Remember to delete tools/_kitmats.preview.ts.
+- Input seam: GrownLayer takes `modeler(house, plan, library) => HouseShape{shell(lod), details, colors, lit, smokes, drop}`; adapter to composeHouse/meshHouse when it exists.
+- 18:3x wrote cellMesh, paving, kitProps, kitCells, kitImpostors (typecheck ok). NEXT grownLayer.ts
+- 18:5x grownLayer.ts written; next: tool grownKit.preview.ts, look, measure; tests
+- 19:1x stage + tool work (tools/grownKit.scene.ts, grownKit.preview.ts), tests kitGlb+instancePool pass; first row picture made, 42 draws 856k tris (too many tris). Next: look, reduce triangles, GPU test
+- 18:00 float16x2 uv attribute gave constant v on lavapipe -> kitUv is now snorm16x2 over UV_SPAN 64 m, paving v wraps at UV_TILE 48. Sett reads right. Added KIT_LOOK.fill 0.2 (shade side), chimney smoke scale .16. stats.byLevel, stage.counted (true renderer counts).
+- 18:15 cutting triangles: cells near 16 m, mid 32 m; ranges near 30, mid 105; Far shells cast all shadows; shell meshed in pieces (HouseShape.shell is now an Iterable).
+- 18:30 budgets met on the stage town: street 64 draws / 534-578k tris incl. shadow (6 draws, 46k); vista 22 / 94k. Night panes warm amber (glow 1,.4,.1). Smoke = effects' 'chimney' look, reads as scattered balls when small: needs a 'hearth' look in effects/presets.ts (not mine) -> report.
+- left: tests/gpu/kitScene.test.ts, look at sheet, measure build ms per step uncontended, eslint, prettier, tsc, notes, report
+- 18:45 tests/gpu/kitScene.test.ts passes on lavapipe (6 tests, 23 s)
+- 19:00 lint/tsc/prettier clean; step cost median .5 ms p90 1.6 max 16 (loaded). Now trying a real grown plan in the stage; then writer/cell unit tests; report.
+- 19:15 SITE=<dir>/<n> env grows recorded site in the preview; site 47 (1700 people) street 47 draws / 243k, far 17 / 114k
+- 19:40 cell/paving tests in kitGlb.test.ts; final checks running, then report
+- 19:55 all checks done (pack.test allowlist fails: assets/kits, not mine). Reporting.

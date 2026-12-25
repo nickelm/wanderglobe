@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { defaultPast, finishedGround, growSettlement } from '../src/world/settlements/grown';
+import { PACKS } from '../src/world/settlements/grown/packs';
+import type { GrownPlan, SettlementPast } from '../src/world/settlements/grown/types';
+import { checkPlan } from '../tools/grownChecks';
+import { bay, hillside, place, plain, recorded, river, valley } from './grownSites';
+import type { Site } from './grownSites';
+
+const SEED = 1983;
+const NORTH = PACKS['medieval-north']!;
+
+const sites: [string, () => Site, number][] = [
+  ['a village on the plain', () => place('plain', 500, plain()), SEED],
+  ['a town on the plain', () => place('town', 3000, plain()), SEED],
+  ['a village on a hillside of 15%', () => place('hill', 500, hillside()), SEED],
+  ['a town in a valley', () => place('valley', 1500, valley()), SEED],
+  [
+    'a port in a bay',
+    () =>
+      place('bay', 900, bay(), {
+        port: true,
+        arterials: [{ points: [0, 60, 40, 700], roadClass: 0 }],
+      }),
+    SEED,
+  ],
+  [
+    'a village by a river',
+    () =>
+      place('river', 700, river(), { rivers: [{ points: [70, -500, 70, 500], halfWidth: 26 }] }),
+    SEED,
+  ],
+  ['a hamlet', () => place('hamlet', 40, plain(), { arterials: [] }), SEED],
+  ['Krunness, a hill village', () => recorded(840), SEED],
+  ['Bedeirstad, by a bay', () => recorded(386), SEED],
+  ['Taunmath, a mountain town', () => recorded(69), SEED],
+];
+
+const grown = new Map<string, { site: Site; plan: GrownPlan }>();
+const planOf = (name: string): { site: Site; plan: GrownPlan } => {
+  let g = grown.get(name);
+  if (!g) {
+    const [, make, seed] = sites.find((s) => s[0] === name)!;
+    const site = make();
+    grown.set(name, (g = { site, plan: growSettlement(site.input, site.patch, seed, NORTH) }));
+  }
+  return g;
+};
+
+describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
+  it('has its houses apart, dry, off the streets, their fronts to them', () => {
+    const { site, plan } = planOf(name);
+    const c = checkPlan(plan, site.patch);
+    expect(c.homes).toBeGreaterThan(2);
+    expect(c).toMatchObject({ overlaps: 0, onStreet: 0, wet: 0, unreached: 0, turned: 0 });
+  });
+
+  it('keeps streets within their grade, and steps within a stride', () => {
+    const { plan } = planOf(name);
+    const { streets, stairs } = plan.grown;
+    plan.streets.forEach((s, i) => {
+      const q = streets[i]!;
+      expect(q.z).toHaveLength(s.points.length / 2);
+      // A road from the world's graph keeps the grade it came with.
+      if (q.role === 'main' || q.role === 'steps' || q.role === 'path') return;
+      if (q.reason.includes('leaves the place') || q.role === 'street') return;
+      expect(s.grade).toBeLessThanOrEqual(NORTH.layout.streets[q.role].maxGrade * 1.08);
+    });
+    for (const f of stairs) {
+      expect(f.z1).toBeGreaterThanOrEqual(f.z0);
+      expect((f.z1 - f.z0) / f.risers).toBeLessThanOrEqual(0.2);
+      expect(streets[f.street]!.role).toBe('steps');
+    }
+  });
+
+  it('sets every floor over the finished ground', () => {
+    const { site, plan } = planOf(name);
+    const ground = finishedGround(plan, site.patch);
+    for (const h of plan.grown.houses) {
+      expect(h.lowZ).toBeLessThanOrEqual(h.floorZ);
+      expect(h.floorZ - h.lowZ).toBeLessThan(3.6);
+      const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+      const door = ground(h.x + (h.halfWidth + 0.6) * s, h.y - (h.halfWidth + 0.6) * c);
+      expect(Math.abs(door - h.frontZ!)).toBeLessThan(1e-3);
+      expect(h.floorZ).toBeGreaterThan(door);
+    }
+    for (const w of plan.grown.walls) {
+      expect(w.top).toHaveLength(w.points.length / 2);
+      w.top.forEach((z, i) => expect(z).toBeGreaterThan(w.foot[i]!));
+    }
+  });
+
+  it('tells itself as a settlement plan', () => {
+    const { plan } = planOf(name);
+    const { houses, plots, streets, quarters } = plan.grown;
+    expect(plan.buildings).toHaveLength(houses.length);
+    expect(plan.streets).toHaveLength(streets.length);
+    expect(plan.parcels).toHaveLength(plots.length);
+    houses.forEach((h, k) => {
+      expect(h.id).toBe(`${plan.key}/building/${k}`);
+      expect(plan.buildings[k]!.parcel).toBe(h.plot);
+      expect(quarters[h.quarter]).toBeDefined();
+    });
+    for (const p of plan.parcels) expect(plan.blocks[p.block]).toBeDefined();
+    for (const q of streets) expect(q.name && q.reason).toBeTruthy();
+    // Pieces of one street bear one name, and no two streets the same.
+    const names = new Map<string, string>();
+    for (const q of streets) {
+      expect(names.get(q.name) ?? q.reason).toBe(q.reason);
+      names.set(q.name, q.reason);
+    }
+  });
+});
+
+describe('the grown planner', () => {
+  it('gives the same plan twice, and another for another seed', () => {
+    const site = place('twice', 600, hillside());
+    const [a, b] = [0, 1].map(() => growSettlement(site.input, site.patch, SEED, NORTH));
+    expect(a).toEqual(b);
+    const c = growSettlement(site.input, site.patch, SEED + 1, NORTH);
+    expect(c.grown.houses.map((h) => h.x)).not.toEqual(a!.grown.houses.map((h) => h.x));
+  });
+
+  it('builds for its people', () => {
+    const homes = (name: string): number =>
+      planOf(name).plan.grown.houses.filter((h) => h.type !== 'barn' && h.type !== 'shed').length;
+    expect(homes('a village on the plain')).toBeGreaterThanOrEqual(80);
+    expect(homes('a village on the plain')).toBeLessThanOrEqual(120);
+    expect(homes('a town on the plain')).toBeGreaterThanOrEqual(380);
+    expect(homes('a town on the plain')).toBeLessThanOrEqual(520);
+    expect(homes('a hamlet')).toBeLessThanOrEqual(12);
+  });
+
+  it('gives a village its shrine, inn, smithy and hall, and a town a wall with gates', () => {
+    const types = new Set(planOf('a village on the plain').plan.grown.houses.map((h) => h.type));
+    for (const t of ['shrine', 'inn', 'smithy', 'hall'] as const) expect(types).toContain(t);
+    const { plan } = planOf('a town on the plain');
+    expect(plan.wall!.gates.length).toBeGreaterThanOrEqual(2);
+    expect(plan.wall!.towers.length).toBeGreaterThan(6);
+    expect(plan.grown.plots.some((p) => p.use === 'market')).toBe(true);
+    expect(planOf('a village on the plain').plan.wall).toBeNull();
+  });
+
+  it('grows from the first era to the last', () => {
+    const { eras, houses, streets } = planOf('a town on the plain').plan.grown;
+    expect(eras.length).toBeGreaterThanOrEqual(3);
+    eras.forEach((e, i) => i && expect(e.year).toBeGreaterThan(eras[i - 1]!.year));
+    for (const h of houses) expect(h.era).toBeLessThan(eras.length);
+    // Every era left houses, and the first ways are the oldest.
+    for (let k = 0; k < eras.length; k++) expect(houses.some((h) => h.era === k)).toBe(true);
+    expect(streets[0]!.era).toBe(0);
+  });
+
+  it('keeps organic streets from running straight, and lays a grid from a grid pack', () => {
+    const site = place('grid', 900, plain());
+    const north = growSettlement(site.input, site.patch, SEED, NORTH);
+    const modern = growSettlement(site.input, site.patch, SEED, PACKS.modern!);
+    const c = checkPlan(modern, site.patch);
+    expect(c).toMatchObject({ overlaps: 0, onStreet: 0, wet: 0, unreached: 0, turned: 0 });
+    expect(modern.metrics.gridOrder).toBeGreaterThan(north.metrics.gridOrder + 0.1);
+    expect(modern.wall).toBeNull();
+  });
+
+  it('shows what befell it', () => {
+    const site = place('scars', 1500, plain());
+    const base = defaultPast(site.input, site.patch, SEED);
+    const now = base.presentYear;
+    const past: SettlementPast = {
+      ...base,
+      state: 'declining',
+      population: [
+        { year: now - 900, people: 60 },
+        { year: now - 500, people: 600 },
+        { year: now - 200, people: 1900 },
+        { year: now, people: 1500 },
+      ],
+      events: [
+        { year: now - 40, kind: 'decline', weight: 0.7, text: '' },
+        { year: now - 10, kind: 'siege', weight: 0.9, text: '' },
+        { year: now - 3, kind: 'fire', weight: 0.8, text: '' },
+      ],
+    };
+    const plan = growSettlement(site.input, site.patch, SEED, NORTH, { past });
+    const states = new Set(plan.grown.houses.map((h) => h.state));
+    for (const s of ['burnt', 'abandoned', 'scorched'] as const) expect(states).toContain(s);
+    expect(plan.grown.plots.some((p) => p.use === 'burnt')).toBe(true);
+    expect(plan.grown.wallMarks?.[0]?.kind).toBe('breached');
+  });
+});

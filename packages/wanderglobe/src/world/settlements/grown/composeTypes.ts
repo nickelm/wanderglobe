@@ -1,0 +1,202 @@
+/**
+ * A composed house (P-065, stage 4): what the building grammar makes of a `House` record. The
+ * renderer, the colliders, the doors and the tools all read this one record.
+ *
+ * The build frame is right-handed, in meters: x along the house frame's +u, y up from the ground
+ * floor, z toward the front (the house frame's −v). A front wall seen from outside therefore runs
+ * left to right along +x, as in the kit's part frame. In the plan, with (a) the house's angle:
+ * px = x + cos a · X + sin a · Z, py = y + sin a · X − cos a · Z, height = floorZ + Y.
+ *
+ * Shell parts and faces stand straight here; `composeMesh.ts` bends them by `warp`. Anchors and
+ * doors are given bent already.
+ */
+import type { HouseState, HouseType } from './types';
+import type { PartClass } from './kitManifest';
+import type { RoofMaterial, Slot } from './stylePack';
+import type { Quat, V3, WarpParams } from './warp';
+
+export type { Quat, V3 } from './warp';
+
+/** The slots by number, as `HouseMesh.slot` and a kit's meshes count them. */
+export const SLOTS = [
+  'post',
+  'board',
+  'plaster',
+  'stone',
+  'thatch',
+  'ridge',
+  'shingle',
+  'turf',
+  'paint',
+  'iron',
+  'pane',
+  'cloth',
+  'canvas',
+  'leaf',
+  'earth',
+] as const satisfies readonly Slot[];
+
+export type Tints = Partial<Record<Slot, string>>;
+
+/** How far a house's hidden stone foot goes on into the ground under its lowest corner (m). */
+export const SKIRT = 1.6;
+
+/** Which levels of detail a piece is drawn at: bit n for LOD n. */
+export const NEAR = 1;
+export const BOTH = 3;
+/** The plain far shell (LOD 2), which code writes instead of parts. */
+export const FAR = 4;
+
+/** One kit part in the straight house. */
+export interface PartPlacement {
+  /** The kit's part id, or the id asked for when the kit does not hold it (then a box). */
+  part: string;
+  cls: PartClass;
+  at: V3;
+  turn: Quat;
+  /** Sizes relative to the part's own, along its axes; x may be negative on a shell part (mirrored). */
+  scale: V3;
+  /** A hash for tints and wear (uint32). */
+  seed: number;
+  /** Colors that replace the house's own on this part. */
+  tint?: Tints;
+  lods: number;
+  /** Indices into `HouseBuild.clips`: the part is cut by each. */
+  clip?: number[];
+  /** The point of a rigid part that stays on the bent wall or roof, in its own scaled frame. */
+  about?: V3;
+}
+
+/** A half space that is kept: n · p ≤ d in the straight build frame. */
+export interface Clip {
+  n: V3;
+  d: number;
+}
+
+/** A flat convex face the kit cannot give, counterclockwise seen from its front. */
+export interface Face {
+  /** xyz per corner. */
+  points: number[];
+  slot: Slot;
+  tint?: string;
+  /** Longest edge between cuts, so that it bends with the house (m); 0 leaves it whole. */
+  cut: number;
+  lods: number;
+  clip?: number[];
+  /** Drawn from its back as well. */
+  both?: boolean;
+  /** Light on it relative to open air (baked). */
+  shade?: number;
+}
+
+/** A plain box built in code: beams, furniture, shafts. */
+export interface BoxPiece {
+  what: string;
+  /** Its center and half sizes. */
+  at: V3;
+  half: V3;
+  turn: Quat;
+  slot: Slot;
+  tint?: string;
+  lods: number;
+  shade?: number;
+  /** Rounded edges are drawn as a chamfer of this size (m). */
+  chamfer?: number;
+}
+
+/** A door's opening in the bent house. */
+export interface DoorAnchor {
+  /** The middle of the threshold on the outer wall face, at the floor inside it. */
+  at: V3;
+  /** Unit direction out of the house (level). */
+  out: V3;
+  width: number;
+  height: number;
+  main: boolean;
+  /** Finished ground before it, relative to the ground floor (m). */
+  ground: number;
+  /** A body can go through. */
+  open: boolean;
+  /** Its placement in `HouseBuild.parts`. */
+  part: number;
+}
+
+export interface SignAnchor {
+  at: V3;
+  out: V3;
+}
+
+/** A box of the house's masses, straight: walls between `y0` and `y1`, its roof over it. */
+export interface MassBox {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  y0: number;
+  y1: number;
+  /** The ridge's direction and height; equal to y1 under a flat roof or none. */
+  ridge: 'x' | 'z';
+  top: number;
+  /** What most of its walls are made of. */
+  wall: Slot;
+}
+
+/** What a body finds inside an enterable house. */
+export interface Interior {
+  /** Faces and furniture, drawn only near the door or inside. */
+  faces: Face[];
+  boxes: BoxPiece[];
+  /** Warm lights: hearth, candles, lanterns (bent). */
+  lights: { at: V3; kind: 'hearth' | 'lamp'; strength: number }[];
+  /** The rooms' boxes, for indoor light and dry air: min, max in the straight frame. */
+  rooms: { min: V3; max: V3 }[];
+  /** What a body meets inside, in the straight frame (y is up). */
+  solids: HouseSolid[];
+  /** Places to stand or sit, for a game: before the bar, at a table, by the hearth, upstairs. */
+  spots: { what: 'bar' | 'keeper' | 'seat' | 'hearth' | 'landing' | 'entry'; at: V3; facing: V3 }[];
+}
+
+/** A collision box in the build frame: `solid.ts`'s terms, before it stands on the planet. */
+export interface HouseSolid {
+  what: string;
+  cls: 'step' | 'block' | 'floor';
+  /** Its middle in x and z, half sizes there, base and top over the floor (m). */
+  x: number;
+  z: number;
+  halfX: number;
+  halfZ: number;
+  base: number;
+  top: number;
+}
+
+export interface HouseBuild {
+  type: HouseType;
+  state: HouseState;
+  seed: number;
+  /** The roof's material, or null where none is left. */
+  roof: RoofMaterial | null;
+  parts: PartPlacement[];
+  faces: Face[];
+  boxes: BoxPiece[];
+  clips: Clip[];
+  warp: WarpParams;
+  /** The house's color per slot (sRGB hex). */
+  colors: Record<Slot, string>;
+  doors: DoorAnchor[];
+  /** Chimney mouths that smoke, lanterns, and a sign's bracket (bent). */
+  smokes: V3[];
+  lamps: V3[];
+  signs: SignAnchor[];
+  /** The walls' outlines at the ground floor, counterclockwise, in the house frame (u, v). */
+  footprint: number[][];
+  masses: MassBox[];
+  /** What stands before or beside the walls as a body meets it: porches, steps, posts, lean-tos. */
+  outside: HouseSolid[];
+  /** Soot on it: none at `from`, full at `to` (build-frame x), and a share over all of it. */
+  soot: { from: number; to: number; amount: number; all: number } | null;
+  /** Under the ground floor to the lowest ground (m, ≥ 0). */
+  drop: number;
+  /** Share of its panes lit after dark. */
+  lit: number;
+  interior: Interior | null;
+}
