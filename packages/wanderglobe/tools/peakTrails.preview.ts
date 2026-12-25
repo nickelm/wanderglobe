@@ -15,6 +15,8 @@ import { it } from 'vitest';
 import { tileKeyString } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { KinematicBody } from '../src/world/body';
+import { alignedPoint } from '../src/world/networks/alignments';
+import type { Alignments } from '../src/world/networks/alignments';
 import { walkHostOf } from '../src/world/open/walkHost';
 import type { WalkedWorld } from '../src/world/open/walkHost';
 import { SettlementFrame } from '../src/world/settlements/frame';
@@ -33,6 +35,14 @@ const ROADS = Number(process.env.ROADS ?? 0);
 const OUT = join(import.meta.dirname, 'out/wp2124');
 const TAG = ONLY ? `${SEED}-${ONLY[0]!}` : SEED;
 const num = (v: number, d = 1) => Number(v.toFixed(d));
+
+interface Held {
+  lat: number;
+  lon: number;
+  why: string;
+  /** The steepest rise over 0.6 m on the next 2 m of its way there. */
+  grade: number;
+}
 
 interface Row {
   peak: string;
@@ -57,8 +67,8 @@ interface Row {
   reads: number;
   coreS: number;
   fails: { lat: number; lon: number; why: string; value: number }[];
-  /** Pieces of the line at which a body was held, going up and coming down. */
-  held?: [number, number];
+  /** Where a body was held on its way up and coming down, and by what. */
+  held?: [Held[], Held[]];
 }
 
 it('the trails up the peaks', async () => {
@@ -103,7 +113,12 @@ it('the trails up the peaks', async () => {
         const line = await lineOf(t, opened);
         if (process.env.BODY === '1') row.held = [walked(line, R), walked(line, R, true)];
         if (process.env.DRAW === '1')
-          draw(t, line, join(OUT, `${SEED}-${row.peak.replace('Mount ', '')}.png`));
+          draw(
+            t,
+            line,
+            opened.alignments,
+            join(OUT, `${SEED}-${row.peak.replace('Mount ', '')}.png`),
+          );
       }
       rows.push(row);
       console.log(lineFor(row));
@@ -144,8 +159,7 @@ it('the trails up the peaks', async () => {
       reads: t.reads,
       coreS: num(t.jobMs / 1000),
       fails: t.fails.map(({ at, why, value }) => ({
-        lat: num((Math.asin(at[1]) * 180) / Math.PI, 5),
-        lon: num((Math.atan2(at[0], at[2]) * 180) / Math.PI, 5),
+        ...latLon(...at),
         why,
         value: num(value, 3),
       })),
@@ -172,6 +186,11 @@ it('the trails up the peaks', async () => {
   console.log(`all ${since(t0)} s`);
 }, 7_200_000);
 
+const latLon = (x: number, y: number, z: number) => ({
+  lat: num((Math.asin(y) * 180) / Math.PI, 5),
+  lon: num((Math.atan2(x, z) * 180) / Math.PI, 5),
+});
+
 const since = (t: number) => num((performance.now() - t) / 1000);
 
 /** Whether the line turns back at a point: over 90° within 6 m to either side of it. */
@@ -191,7 +210,7 @@ function turned(P: readonly Vec3d[], i: number, R: number): boolean {
 function lineFor(r: Row): string {
   const ends =
     r.end === 'top' ? 'top' : `${r.end} (${r.reason}, ${r.under} m under, ${r.short} m off)`;
-  const held = r.held ? `, body held ${r.held.join(' and ')}` : '';
+  const held = r.held ? `, body held ${r.held.map((h) => h.length).join(' and ')}` : '';
   return (
     `${r.peak} from ${r.village}, ${r.km} km: ${ends} by ${r.by}, ${r.lengthKm} km, climb ${r.climb} m, ` +
     `${r.steep}% over 45%, ${r.hairpins} hairpins, ${r.points} points; tries ${r.tries}, fixes ${r.fixes}, ` +
@@ -295,8 +314,8 @@ async function lineOf(t: LaidTrail, opened: WalkedWorld): Promise<Line> {
   return { frame, ground, places, box };
 }
 
-/** Walks a body from point to point; at how many it was held. */
-function walked({ frame, ground, places }: Line, R: number, back = false): number {
+/** Walks a body from point to point; where it was held it starts again from the next point. */
+function walked({ frame, ground, places }: Line, R: number, back = false): Held[] {
   // The game's body (Nornir's `movement.ts`, D-700).
   const { climb, stand, footprint } = PATH_LIMITS;
   const body = new KinematicBody(
@@ -311,21 +330,36 @@ function walked({ frame, ground, places }: Line, R: number, back = false): numbe
   if (back) P.reverse();
   const move = new Vec3d();
   body.place(P[0]!);
-  let held = 0;
+  const held: Held[] = [];
   for (let i = 1; i < P.length; i++) {
     const to = P[i]!;
     const most = 4 * to.distanceTo(P[i - 1]!) * R + 20;
     let left = Infinity;
+    let why = 'time';
     for (let went = 0; went < most; went += 0.15) {
       move.copy(to).addScaled(body.spot, -to.dot(body.spot)).scale(R);
       left = move.length();
       if (left < 0.1) break;
       if (left > 0.15) move.scale(0.15 / left);
       const s = body.step(move, 1 / 60);
-      if (s.moved < 0.01 && s.blocked !== null) break;
+      if (s.moved < 0.01 && s.blocked !== null) {
+        why = s.blocked;
+        break;
+      }
     }
     if (left <= 0.5) continue;
-    held++;
+    let grade = 0;
+    let last = body.height;
+    for (let q = 0.6; q <= 2 && q < left; q += 0.6) {
+      const p = body.spot
+        .clone()
+        .addScaled(move, q / move.length() / R)
+        .normalize();
+      const h = ground.height(p) ?? NaN;
+      grade = Math.max(grade, (h - last) / 0.6);
+      last = h;
+    }
+    held.push({ ...latLon(body.spot.x, body.spot.y, body.spot.z), why, grade: num(grade, 3) });
     body.place(to);
   }
   return held;
@@ -333,9 +367,14 @@ function walked({ frame, ground, places }: Line, R: number, back = false): numbe
 
 /**
  * The trail from above over the shaded ground, north up: footpath green, goat path white, over 45%
- * orange, the places that fail red, the village and the end ringed.
+ * orange, the places that fail red, the village and the end ringed; roads and paths laid black.
  */
-function draw(t: LaidTrail, { frame, ground, places, box }: Line, file: string): void {
+function draw(
+  t: LaidTrail,
+  { frame, ground, places, box }: Line,
+  roads: Alignments | null,
+  file: string,
+): void {
   const scale = Math.max(4, Math.max(box[2] - box[0], box[3] - box[1]) / 1100);
   const W = Math.floor((box[2] - box[0]) / scale);
   const H = Math.floor((box[3] - box[1]) / scale);
@@ -377,14 +416,23 @@ function draw(t: LaidTrail, { frame, ground, places, box }: Line, file: string):
         if (px + dx >= 0 && py + dy >= 0 && px + dx < W && py + dy < H)
           rgb.set(c, ((py + dy) * W + px + dx) * 3);
   };
+  const line = (a: readonly number[], b: readonly number[], c: readonly number[], size: number) => {
+    const n = Math.ceil((2 * Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!)) / scale) + 1;
+    for (let q = 0; q <= n; q++)
+      put(a[0]! + ((b[0]! - a[0]!) * q) / n, a[1]! + ((b[1]! - a[1]!) * q) / n, c, size);
+  };
+  for (let k = 0; k < (roads?.count ?? 0); k++)
+    for (let i = roads!.offsets[k]! + 1; i < roads!.offsets[k + 1]!; i++) {
+      const [a, b] = [alignedPoint(roads!, k, i - 1), alignedPoint(roads!, k, i)];
+      if (a.distanceTo(d) < 0.1)
+        line(frame.toPlane(a.x, a.y, a.z), frame.toPlane(b.x, b.y, b.z), [0, 0, 0], 4);
+    }
   for (let i = 1; i < places.length; i++) {
     const [a, b] = [places[i - 1]!, places[i]!];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const grade = Math.abs(t.heights[i]! - t.heights[i - 1]!) / Math.max(1e-6, length);
     const c = grade > 0.45 ? [255, 170, 0] : t.soft[i - 1] ? [60, 230, 90] : [255, 255, 255];
-    const n = Math.ceil((2 * length) / scale) + 1;
-    for (let q = 0; q <= n; q++)
-      put(a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n, c, 2);
+    line(a, b, c, 2);
   }
   for (const b of t.fails) put(...frame.toPlane(...b.at), [255, 0, 0], 5);
   for (const e of [places[0]!, places[places.length - 1]!])
