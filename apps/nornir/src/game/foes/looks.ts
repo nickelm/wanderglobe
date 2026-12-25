@@ -132,6 +132,22 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
       kilt: true,
     },
   },
+  // Told from the other three before any changes by what it holds, a sword in one hand and an axe in
+  // the other, which none of them has together but a bärsärk now and then, and by its cloth.
+  hjortbarsark: {
+    without: ['back', 'head'],
+    always: { cloak: 'hideCloak' },
+    pair: { type: 'sword', odd: ['axe'], chance: 1 },
+    // A stag's gray and pale coats are left to those who are played.
+    shape: {
+      id: 'stag',
+      furs: {
+        red: { share: 0.7, hide: 'oxblood' },
+        brown: { share: 0.3, hide: 'umber' },
+      },
+      kilt: true,
+    },
+  },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
   // its row dresses it in the tunic, whose sleeves end at the elbow, never the robe. A sword is
@@ -296,6 +312,14 @@ const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
     { cloth: ['undyed', 'chalk', 'soot', 'moss'], leather: ['tan', 'chestnut'], metal: 'iron' },
     { cloth: ['rust', 'undyed', 'soot', 'moss'], leather: ['tan', 'chestnut'], metal: 'iron' },
     { cloth: ['chalk', 'undyed', 'soot', 'moss'], leather: ['chestnut', 'tan'], metal: 'iron' },
+  ],
+  // A heath's in autumn, whatever people it is of: heather, pine and chalk under dark red and brown.
+  hjortbarsark: [
+    { cloth: ['heather', 'chalk', 'soot', 'pine'], leather: ['oxblood', 'umber'], metal: 'iron' },
+    { cloth: ['pine', 'chalk', 'soot', 'heather'], leather: ['oxblood', 'umber'], metal: 'iron' },
+    { cloth: ['chalk', 'undyed', 'soot', 'heather'], leather: ['oxblood', 'umber'], metal: 'iron' },
+    { cloth: ['pine', 'undyed', 'soot', 'chalk'], leather: ['umber', 'oxblood'], metal: 'iron' },
+    { cloth: ['heather', 'undyed', 'soot', 'chalk'], leather: ['umber', 'oxblood'], metal: 'iron' },
   ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [

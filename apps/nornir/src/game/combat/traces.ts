@@ -8,9 +8,9 @@
  * - **A shape** marks every hit that lands in it, beside the style's or alone (`shapeMark`): the
  *   bear with three claws in its color (D-1029), the wolf with two thin streaks of pale silver,
  *   there and gone, so that it is seen how fast they come (WP-2.169), the boar with two tusks that
- *   curve up from below (WP-2.170). The mark is the shape's and
- *   not the critical hit's, for every hit of every shape is one (D-1040); that a hit is critical is
- *   told by its number. A critical hit outside every shape has claws in gold; nothing has it yet.
+ *   curve up from below (WP-2.170), the stag with the five thin tines of an antler (WP-2.171). The
+ *   mark is the shape's and not the critical hit's, for every hit of every shape is one (D-1040);
+ *   that a hit is critical is told by its number. A critical hit outside every shape has claws in gold; nothing has it yet.
  * - **A charge** (D-1070) leaves a short streak behind the body for as long as it lasts
  *   (`CHARGE_TRACE`).
  * - **Light, never blood.** No trace is red.
@@ -211,6 +211,22 @@ const MARKS: Readonly<Record<string, ShapeMark>> = {
       sparks: 6,
     },
     colors: { core: '#fff3d2', body: '#a8823f', rim: '#4d3a1c' },
+  },
+  // The tines of an antler: five strokes close together, where the bear has three broad ones.
+  // The violet of heather, which no other trace has: green would be lost on the grass.
+  stag: {
+    strokes: {
+      claws: 5,
+      apart: 0.15,
+      off: 0.1,
+      line: 0.27,
+      tear: 0.06,
+      life: 0.42,
+      reach: 0.15,
+      into: 0.07,
+      sparks: 4,
+    },
+    colors: { core: '#f0e4f3', body: '#9464a4', rim: '#42294c' },
   },
 };
 

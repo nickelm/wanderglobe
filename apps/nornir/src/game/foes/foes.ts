@@ -47,8 +47,8 @@
  *
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
  * each step, at a sighting, at a blow, at the flight and at every change of state, over the methods
- * of `Foes` marked as the overlays'. The bärsärk, the ulvhedin and the galtbärsärk roar, rage and
- * are spent, and the last charges (`berserk.ts`); the draug lies dormant in its ruin, rises, and
+ * of `Foes` marked as the overlays'. The bärsärk, the ulvhedin, the galtbärsärk and the
+ * hjortbärsärk roar, rage and are spent, and the third charges (`berserk.ts`); the draug lies dormant in its ruin, rises, and
  * walks by night (`draug.ts`); the bjära roams, flees, watches and bites when cornered
  * (`bjara.ts`).
  *

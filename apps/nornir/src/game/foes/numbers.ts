@@ -161,6 +161,11 @@ export interface FoeNumbers {
    * not wait until it is hurt (`rage`): its shape's gift is for one who is still far off.
    */
   atOnce?: true;
+  /**
+   * One that goes into a shape does so, too, when its target gets away from it: once it is this
+   * much farther off (m) than it has been in this chase. The stag's gift is for one who runs.
+   */
+  fled?: number;
 }
 
 /** What every two-legged foe shares unless its row says otherwise: a människa's body. */
@@ -213,6 +218,11 @@ export type FoeVariant =
   | 'galtbarsark.alv'
   | 'galtbarsark.vatte'
   | 'galtbarsark.troll'
+  | 'hjortbarsark'
+  | 'hjortbarsark.dvarg'
+  | 'hjortbarsark.alv'
+  | 'hjortbarsark.vatte'
+  | 'hjortbarsark.troll'
   | 'draug'
   | 'bjara';
 
@@ -344,14 +354,35 @@ const galtbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => 
   atOnce: true,
 });
 
+/**
+ * A hjortbärsärk's health and damage a second against those of a bärsärk of its people, so that for
+ * one who stands and strikes it is about as hard (D-1133): its gift weighs nothing in such a fight.
+ */
+const HJORTBARSARK = { health: 1.1, blow: 1.2 };
+
+/**
+ * The hjortbärsärkar (WP-2.171), by one rule from the bärsärkar: each is its people's bärsärk,
+ * wind-up, pace, reach and all, with `HJORTBARSARK.health` times the health, to the nearest 5, and
+ * `HJORTBARSARK.blow` times the damage a second, to a tenth. One that runs from it rouses it too,
+ * and it follows half as far again before its leash takes it home: from its roar on it needs the way
+ * to catch up.
+ */
+const hjortbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
+  ...barsark,
+  health: 5 * Math.round((barsark.health * HJORTBARSARK.health) / 5),
+  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * HJORTBARSARK.blow) / 10 },
+  fled: 3,
+  leash: 150,
+});
+
 export const FOES = {
   /** The rules' fixed step (s), the wolves'. */
   step: 1 / 60,
   /**
    * A body's fastest speed against the fastest in its row: room for a kind's own pace (a rage's
-   * 1.25) over the table's speeds.
+   * 1.25) and a shape's (the stag's 1.3) over the table's speeds.
    */
-  burst: 1.5,
+  burst: 1.65,
   variants: {
     /** A människa who robs, in twos and threes, with a one-handed weapon. */
     rovare: TWO_LEGGED,
@@ -444,6 +475,11 @@ export const FOES = {
     'galtbarsark.alv': galtbarsark(BARSARKAR['barsark.alv']),
     'galtbarsark.vatte': galtbarsark(BARSARKAR['barsark.vatte']),
     'galtbarsark.troll': galtbarsark(BARSARKAR['barsark.troll']),
+    hjortbarsark: hjortbarsark(BARSARKAR.barsark),
+    'hjortbarsark.dvarg': hjortbarsark(BARSARKAR['barsark.dvarg']),
+    'hjortbarsark.alv': hjortbarsark(BARSARKAR['barsark.alv']),
+    'hjortbarsark.vatte': hjortbarsark(BARSARKAR['barsark.vatte']),
+    'hjortbarsark.troll': hjortbarsark(BARSARKAR['barsark.troll']),
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
       ...TWO_LEGGED,

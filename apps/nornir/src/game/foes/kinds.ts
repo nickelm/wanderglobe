@@ -5,7 +5,7 @@
  * P-054's table (section 3); what a player can learn about it are the rules its package built.
  * The individuals (which draug, whose farm) are generated.
  *
- * The ids are plain letters. The eight here are the first zone's: the varg and the jättevarg, whose
+ * The ids are plain letters. The nine here are the first zone's: the varg and the jättevarg, whose
  * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the draug,
  * the bjära and the rövare, whose rules are `Foes` (`foes.ts`).
  *
@@ -43,6 +43,7 @@ export const FOE_KIND_IDS = [
   'barsark',
   'ulvhedin',
   'galtbarsark',
+  'hjortbarsark',
   'draug',
   'bjara',
   'rovare',
@@ -201,6 +202,35 @@ export const FOE_KINDS: readonly FoeKind[] = [
         text: 'Once in each rage it charges, from 7 to 23 m off: nobody outruns it, and nothing slows it.',
       },
       { id: 'near', text: 'It does not charge at one who stands close, nor at one on a ledge.' },
+      { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
+    ],
+  },
+  {
+    // The bärsärk of the stag's shape (P-056, D-1133), our own invention: no saga has a warrior who
+    // goes in a stag's. Its name is provisional, after the galtbärsärk's.
+    id: 'hjortbarsark',
+    name: utrum('hjortbärsärk', 'hjortbärsärkar', 'hjortbärsärken', 'hjortbärsärkarna'),
+    being: 'people',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    mixed: true,
+    body: 'humanoid',
+    lands: ['roads', 'camps', 'border forts'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'hide',
+        text: 'A hjortbärsärk wears a dark red or a brown hide, with a sword in one hand and an axe in the other.',
+      },
+      {
+        id: 'rouse',
+        text: 'Hurt, or left behind by one who runs, it roars, and until it is done it shrugs off half of every blow.',
+      },
+      {
+        id: 'shape',
+        text: 'It rages as a stag of its own height, for half a minute, and not again for five.',
+      },
+      { id: 'swift', text: 'As a stag it runs a third faster than in any other rage.' },
+      { id: 'cut', text: 'A cut hamstring slows it as it slows anybody.' },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],
   },

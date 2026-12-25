@@ -31,6 +31,7 @@ describe('the clock of a shape', () => {
       bear: { might: 1.5 },
       wolf: { swift: 1 / 3 },
       boar: { charges: 1 },
+      stag: { fleet: 1.3 },
     });
     for (const s of SHAPES) expect(Object.keys(SHAPE_GIFTS[s.id]), s.id).toHaveLength(1);
   });

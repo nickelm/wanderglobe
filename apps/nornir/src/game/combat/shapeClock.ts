@@ -14,7 +14,7 @@
  * fighter's that the rules of the fight read, its name here and what it is without a shape in
  * `NO_SHAPE`, which `Combat.revive` lays on too. What reads the field has to be there for whoever
  * takes the shape: `Fighter.speedFactor` moves the foes and the wolves, and nothing moves the
- * player by it yet. The boar's gift is an act of its own, with a start and an arrival: here is only
+ * player by it yet, by a slow or by the stag's gift (phase 5). The boar's gift is an act of its own, with a start and an arrival: here is only
  * how many charges the shape brings, and the charge's rule is the combat's (`Combat.charge`).
  */
 import type { Fighter } from './combat';
@@ -30,13 +30,19 @@ export interface ShapeRule {
 export const SHAPE_RULE: ShapeRule = { lasts: 30, every: 300 };
 
 /** What a gift may be: the fighter's own fields that a shape lays its figure on. */
-type Gifts = Pick<Fighter, 'might' | 'swift' | 'charges'>;
+type Gifts = Pick<Fighter, 'might' | 'swift' | 'fleet' | 'charges'>;
 export type ShapeGift = Readonly<Partial<Gifts>>;
 /** All that a shape lays on a fighter. */
 type Shaped = Gifts & Pick<Fighter, 'critical'>;
 
 /** A fighter out of every shape. */
-export const NO_SHAPE: Readonly<Shaped> = { critical: false, might: 1, swift: 0, charges: 0 };
+export const NO_SHAPE: Readonly<Shaped> = {
+  critical: false,
+  might: 1,
+  swift: 0,
+  fleet: 1,
+  charges: 0,
+};
 
 /** What every shape gives whoever is in it, before its own gift: critical hits, as in the original. */
 export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
@@ -49,12 +55,14 @@ export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
  * that go with the swing keep them equal: what one adds and what it costs both go by the swing
  * after haste, so the wolf's come oftener, lighter and cheaper (D-1068). The boar strikes as a
  * person does and has one charge for as long as it is in its shape, hence one in five minutes
- * (D-1070).
+ * (D-1070). The stag moves at 1.3 times whatever its speed is otherwise, as the original's sprint
+ * does, for as long as the shape lasts and at no cost (D-1132); its blows are a person's too.
  */
 export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
   bear: { might: 1.5 },
   wolf: { swift: 1 / 3 },
   boar: { charges: 1 },
+  stag: { fleet: 1.3 },
 };
 
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */

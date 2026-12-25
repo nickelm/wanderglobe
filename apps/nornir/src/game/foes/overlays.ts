@@ -2,8 +2,8 @@
  * The kinds' overlays over the foes' base machine (WP-2.161): one entry per kind whose rules go
  * beyond it. A kind left out is the base machine as it is (the rövare, on every people's bodies).
  * An overlay is a `FoeOverlay` (`foes.ts`) in a file of its own, which imports only the types of
- * `foes.ts`: the roar, rage and spent of the bärsärk, the ulvhedin and the galtbärsärk
- * (`berserk.ts`), the draug's day and night (`draug.ts`) and the bjära's flight (`bjara.ts`).
+ * `foes.ts`: the roar, rage and spent of the bärsärk, the ulvhedin, the galtbärsärk and
+ * the hjortbärsärk (`berserk.ts`), the draug's day and night (`draug.ts`) and the bjära's flight (`bjara.ts`).
  */
 import { BERSERK } from './berserk';
 import { BJARA } from './bjara';
@@ -15,6 +15,7 @@ export const FOE_OVERLAYS: Partial<Record<FoeKindId, FoeOverlay>> = {
   barsark: BERSERK,
   ulvhedin: BERSERK,
   galtbarsark: BERSERK,
+  hjortbarsark: BERSERK,
   draug: DRAUG,
   bjara: BJARA,
 };

@@ -39,7 +39,8 @@
  *   plain blow or an ability alike: a tenth to the whole of the blow comes on top, by a draw of its
  *   own, and the hit's event says so. Nobody has them by chance; who is in a shape has them, in
  *   whichever (`shapeClock.ts`). The bear's gift is `might`, a heavier blow of the weapon, which no
- *   ability has a part in; the wolf's is `swift`, more haste.
+ *   ability has a part in; the wolf's is `swift`, more haste; the stag's is `fleet`, a faster pace,
+ *   which a slow takes its share of as of any other.
  * - **The charge** (WP-2.170, D-1070), the boar's gift: a rush at one target, for any fighter that
  *   has `charges`. `charge` begins it at a hostile target that is ahead, in sight and 7 to 23 m
  *   off, and takes one of them. The rules hold it to that target: it ends as the target falls or
@@ -176,6 +177,8 @@ export class Fighter {
    * original's hastes add: the two never write each other's figure.
    */
   swift = 0;
+  /** What the shape it is in multiplies its speed by: the stag's gift (D-1132). */
+  fleet = 1;
   /** How many charges it may still make: the boar's shape brings one. */
   charges = 0;
   /** The charge it is in; null for none. `Combat` alone sets it. */
@@ -202,9 +205,18 @@ export class Fighter {
     return this.charging !== null;
   }
 
-  /** The share of its speed it may move at: under 1 while slowed. */
+  /** Whether a slow holds it now. */
+  slowed(now: number): boolean {
+    return now < this.slowUntil && !this.unstoppable;
+  }
+
+  /**
+   * What its own speed is multiplied by: its shape's gift, and what a slow leaves of that. So one
+   * that is fleet and slowed is slowed from its faster pace, as the original's sprint is a share of
+   * whatever speed one has.
+   */
   speedFactor(now: number): number {
-    return now < this.slowUntil && !this.unstoppable ? this.slowFactor : 1;
+    return this.slowed(now) ? this.fleet * this.slowFactor : this.fleet;
   }
 }
 
