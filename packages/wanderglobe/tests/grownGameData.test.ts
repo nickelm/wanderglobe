@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { growSettlement } from '../src/world/settlements/grown';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import { pointInPoly, polyArea } from '../src/world/settlements/geom';
+import { settlementGame } from '../src/world/settlements/grown/exports';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
+import { SettlementFrame } from '../src/world/settlements/frame';
 import { scarred } from '../tools/grownScars';
 import { walkPlan } from '../tools/grownWalk';
 import { place, plain, recorded } from './grownSites';
@@ -45,6 +47,22 @@ describe.each(sites)('the ways and places of %s', (_, make) => {
         expect((d.x - h.x) * d.outX + (d.y - h.y) * d.outY).toBeGreaterThan(0);
       }
     });
+  });
+
+  it('reach a game on the planet, where the plan has them', () => {
+    const R = 1e6;
+    const game = settlementGame(plan, R);
+    const f = new SettlementFrame(plan.center, R);
+    game.doors.forEach((d, k) => {
+      const [x, y] = f.toPlane(...d.direction);
+      expect(Math.hypot(x - g.doors[k]!.x, y - g.doors[k]!.y)).toBeLessThan(0.001);
+      expect(Math.sin(d.heading)).toBeCloseTo(g.doors[k]!.outX, 6);
+      expect(d.building).toBe(g.houses[g.doors[k]!.house]!.id);
+    });
+    expect(game.walk.nodes.length / 4).toBe(g.walk.nodes.length / 3);
+    expect(game.spawns.length).toBe(g.spawns.length);
+    // Plain data: it survives a message to a worker and a save.
+    expect(structuredClone(game)).toEqual(game);
   });
 
   it('let a body into the inn alone', () => {

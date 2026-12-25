@@ -7227,3 +7227,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1179 · 2026-12-25 · holds (awaits review) · The ids of this package are reserved on its branch
 
 **Decision.** P-065, WP-2.190 and D-1170 to D-1199 stand in `TODO.md` on `claude/determined-shannon-sj1739` alone. **Rationale.** D-133 reserves by a push to `main`; the brief says never to push there. The numbers leave a gap above every id in use on 2026-12-25.
+
+### D-1180 · 2026-12-25 · holds (awaits review) · The settlements get an entry of their own
+
+**Decision.** `@nickelm/wanderglobe/settlements` publishes the generator, the packs, the past's type and `settlementGame`: doors, shops, spawn points, the walking net, names and events on the planet. Nornir's `game` and `app` may import it; `history` may not. **Rationale.** Rule 14 lets the game layer read the generator's plain exports, and until now no entry carried them. The contract stays as it is (D-680).
+
+### D-1181 · 2026-12-25 · holds (awaits review) · Planted trees follow the local summer
+
+**Decision.** A settlement's trees turn by the surface temperature, raised where the warmest month stays under 14 °C, so they are green at midsummer everywhere and still turn in their fall. The forest keeps its rule. **Rationale.** In Grauvuth, at 43° north, every orchard stood red in midsummer; people plant what bears leaves where they live.
+
+### D-1182 · 2026-12-25 · holds (awaits review) · The map's cities grow too
+
+**Decision.** The cities planned ahead for the world map are grown on the drawn ground like any other, one at a time in the worker, and the settlements near the player go first. **Rationale.** A city drawn from the ward planner on the map would not match the town a traveler finds. **Cost.** A city takes about five seconds in the worker, against a fraction of a second before, so the map fills in more slowly after a world opens.

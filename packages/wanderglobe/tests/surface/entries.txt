@@ -500,6 +500,36 @@
   walkFieldOf
   walkInline
   weatherState
+@nickelm/wanderglobe/settlements
+  type ExportedFeature
+  type FoundingKind
+  type GameBuilding
+  type GameDoor
+  type GameShop
+  type GameSpawn
+  type GroundPatch
+  type GrowOptions
+  type GrownDetail
+  type GrownPlan
+  type House
+  type HouseState
+  type HouseType
+  PACKS
+  type PackedPlan
+  type PastEventKind
+  type SettlementExport
+  type SettlementGame
+  type SettlementInput
+  type SettlementPast
+  type Spot
+  Style
+  type StylePack
+  Tier
+  defaultPast
+  exportSettlement
+  growSettlement
+  packForStyle
+  settlementGame
 @nickelm/wanderglobe/profiles
   DEVICE_PROFILE
   ENGINE_MODULES
