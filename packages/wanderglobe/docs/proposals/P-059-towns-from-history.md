@@ -24,9 +24,21 @@ The historian now decides which towns, villages and roads exist, from the engine
 
 I bundled a copy of the graph builder in which `placeSettlements` takes its towns and villages from the plan and does everything else as before: hamlets fill the land between, and the later stages run unchanged. Nothing of this is committed. World 1983, coarse grid 128:
 
-TRIAL_TABLE
+| World 1983              | The engine's own settlements | The history's |
+| ----------------------- | ---------------------------- | ------------- |
+| Cities                  | 6                            | 2             |
+| Towns                   | 65                           | 94            |
+| Villages                | 2,863                        | 3,450         |
+| Hamlets                 | 11,877                       | 12,089        |
+| Roads to be aligned     | 850                          | 342           |
+| Bridges                 | 83                           | 56            |
+| Tracks                  | 13,796                       | 14,804        |
+| Ports                   | 32                           | 32            |
+| Time of the graph stage | 7.2 s                        | 7.5 s         |
 
-The later stages needed no change.
+Of the 3,132 settlements in the plan, 3,131 came through with their place and their people. The villages include 414 that the engine adds itself, where a hamlet has no village within reach. Only 13 of the history's 96 towns and cities stand on a cell where the engine puts a town. The roads are fewer because the engine aligns roads to places of 650 people and up (D-140), and the history's villages are smaller; the 171 roads that the history itself laid were not used in the trial.
+
+No later stage needed a change.
 
 ## Options
 
@@ -43,8 +55,9 @@ Option 1, as a package on the world track, in these steps:
 3. `OpenWorldOptions.operators`, passed to `terrainEditsFor` beside the dam walls, for ruins, mounds and old roads. About 5 lines, and it can land first.
 4. `worldKey` takes the digest of what was given, so that a cached world is never paired with another history.
 5. Names: the history's names replace the engine's for settlements.
+6. Roads: the roads in the plan that are still in use count as links, whatever the size of the places they join.
 
-**Cost.** The history runs for about 11 s on this container's CPU before the roads can be laid, once per world. The history makes more roads than the engine does today, and the aligner's time grows with their length; the package should measure it on the G14 first.
+**Cost.** The history runs for about 11 s on this container's CPU before the roads can be laid, once per world. With fewer roads to align, the second stage should take less time than it does today; the package should measure both on the G14.
 
 **Contract.** The input type and the surface of `@nickelm/wanderglobe/contract` change, and with a history so do the digests of the graph. D-680 asks for Niklas's approval of that by name.
 

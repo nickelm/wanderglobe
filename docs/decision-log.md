@@ -7066,76 +7066,96 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 ## The overnight history session (2026-12-25)
 
-Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on seed 1983; choose where the brief is ambiguous, record it here and continue. The entries D-1100 onward are the session's choices. They hold on the branch `claude/quirky-noether-jmjqxs` and **await Niklas's review**. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the block starts well above the ids in use, and the branch renumbers at the merge if another session took them. `docs/history/overnight-report.md` has the results. No package number was taken: the historian has none until Niklas gives it one.
+Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on seed 1983; choose where the brief is ambiguous, record it here and continue. The entries D-1100 onward are the session's choices. Niklas reviewed them on 2026-12-25 ("Thanks. All sounds great.") and asked for three changes, which D-1126 to D-1130 record. They hold on the branch `claude/quirky-noether-jmjqxs`. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the block starts well above the ids in use, and the branch renumbers at the merge if another session took them. `docs/history/overnight-report.md` has the results. No package number was taken: the historian has none until Niklas gives it one.
 
-### D-1100 · 2026-12-25 · holds (awaits review) · The historian reads a snapshot, never the engine's world
+### D-1100 · 2026-12-25 · holds (amended by D-1126) · The historian reads a snapshot, never the engine's world
 
-**Decision.** `apps/nornir/src/history/snapshot/` turns the engine's coarse pass into one JSON file with a format version, the generator's version and a digest. The simulation takes this file, reads it only, and imports nothing else of the engine but `core`'s random streams. Seed 1983's snapshot lies in `apps/nornir/assets/history/` and the viewer fetches it. **Rationale.** The brief asks for it, and rivers are being carved at the same time. A new world needs one command (`tools/history/snapshot.preview.ts`) and no change to the code. **Consequence.** What the terrain stages add after the coarse pass reaches the historian only through the world graph.
+**Decision.** `apps/nornir/src/history/snapshot/` turns the engine's coarse pass into one JSON file with a format version, the generator's version and a digest. The simulation takes this file, reads it only, and imports nothing else of the engine but `core`'s random streams. Seed 1983's snapshot lies in `apps/nornir/assets/history/` and the viewer fetches it. **Rationale.** The brief asks for it, and rivers are being carved at the same time. A new world needs one command (`tools/history/snapshot.preview.ts`) and no change to the code. **Consequence.** What the terrain stages add after the coarse pass reaches the historian only through the world graph. **Amended**: version 2 of the snapshot holds geography and possible sites, and none of the engine's settlements or roads (D-1126).
 
-### D-1101 · 2026-12-25 · holds (awaits review) · The coarse cell is a district of about 600 km²
+### D-1101 · 2026-12-25 · holds · The coarse cell is a district of about 600 km²
 
 **Decision.** Districts grow over the 128² cube grid from seats spread over the land, and rivers and ridges make growth expensive, so their borders tend to run along both. Seed 1983 has 1,565. Realms, peoples, faiths and corruption hold whole districts; settlements are points in them. **Rationale.** At this size a realm's border follows the land, and 3,000 years take seconds. **Alternative.** The engine's zones: they exist for the player's path and vary too much in size.
 
-### D-1102 · 2026-12-25 · holds (awaits review) · Ore and salt are estimates
+### D-1102 · 2026-12-25 · holds · Ore and salt are estimates
 
 **Decision.** The snapshot spreads ore by seeded noise weighted by the rock, and takes salt from evaporite rock, dry coasts and the graph's salt flats. **Rationale.** The contract exports no ore, trade and war need it, and the engine was off limits. **Recommendation.** Take them from the geology record once the contract carries them.
 
-### D-1103 · 2026-12-25 · holds (awaits review) · History and naming have their own exact mathematics
+### D-1103 · 2026-12-25 · holds · History and naming have their own exact mathematics
 
 **Decision.** `src/history/maths.ts` and the naming system use only `Math.sqrt`, `floor` and their kind, and compute the few functions they need. A test scans the source for the rest. **Rationale.** Rule 5 asks for the same world on every machine; `core` has `exact.ts` but does not export it. **Recommendation.** Export it from `@nickelm/wanderglobe/core` and delete `maths.ts`.
 
-### D-1104 · 2026-12-25 · holds (awaits review) · A history has its own seed
+### D-1104 · 2026-12-25 · holds · A history has its own seed
 
 **Decision.** `simulateHistory(snapshot, { seed })` defaults to the world's seed and takes another. **Rationale.** The soak needs many histories on one snapshot. In the game one world has one history.
 
-### D-1105 · 2026-12-25 · holds (awaits review) · Year 0 is the sundering, the present is year 3000
+### D-1105 · 2026-12-25 · holds · Year 0 is the sundering, the present is year 3000
 
 **Decision.** Rulers, campaigns, crises and deeds pass by the year; people, borders, trade and unrest every 5 years; culture, faith and language every 25. **Rationale.** People live by the year and populations do not. A slower clock for the slow layers costs nothing the viewer can show.
 
-### D-1106 · 2026-12-25 · holds (awaits review) · Causes are remembered blows
+### D-1106 · 2026-12-25 · holds · Causes are remembered blows
 
 **Decision.** When something happens to a district or a realm, both remember the event, a sentence that says how it hurt, and a force that fades. Later stages act on these memories and cite the strongest as causes. A cause is an earlier event or a stated fact ("nobody else ruled there"). **Rationale.** The cause the chronicle gives is then the quantity the rule used, not a story added afterwards. **Limit.** Where chance alone decided, the record cites the condition that made the chance possible.
 
-### D-1107 · 2026-12-25 · holds (awaits review) · What the land carries
+### D-1107 · 2026-12-25 · superseded by D-1126 · What the land carries
 
-**Decision.** Half of a district's capacity comes from its own land (climate, water, soil, coast) and half from the engine's settlement pattern; the whole is 1.3 times the engine's population. **Rationale.** The land alone would put people where the engine draws no towns; the engine alone would make the past a copy of the present.
+**Decision.** Half of a district's capacity comes from its own land (climate, water, soil, coast) and half from the engine's settlement pattern; the whole is 1.3 times the engine's population. **Rationale.** The land alone would put people where the engine draws no towns; the engine alone would make the past a copy of the present. **Superseded**: the history no longer reads the engine's settlements, so the land's own capacity is all there is.
 
-### D-1108 · 2026-12-25 · holds (awaits review) · Only the engine's settlements stand today
+### D-1108 · 2026-12-25 · superseded by D-1126 · Only the engine's settlements stand today
 
-**Decision.** Early settlements also use old sites: hilltops, fords and coves the engine left empty. All of them are abandoned by the present, each with a cause, and nearly every settlement of the engine is founded by then. They empty one by one from about year 1100, mostly after a blow, and ground given up for good (a dry well, a silted cove) is never settled again. **Rationale.** The player's world has the engine's towns and no others, and ruins need places of their own.
+**Decision.** Early settlements also use old sites: hilltops, fords and coves the engine left empty. All of them are abandoned by the present, each with a cause, and nearly every settlement of the engine is founded by then. They empty one by one from about year 1100, mostly after a blow, and ground given up for good (a dry well, a silted cove) is never settled again. **Rationale.** The player's world has the engine's towns and no others, and ruins need places of their own. **Superseded**: Niklas wants the history to decide where the towns are.
 
-### D-1109 · 2026-12-25 · holds (awaits review) · Factions: three to five, by patron shard
+### D-1109 · 2026-12-25 · holds (amended by D-1128) · Factions: three to five, by patron shard
 
 **Decision.** Realms join blocs by the pull of the shards (P-030), shared faith and past dealings. Small blocs join the one they like best; a bloc under 15% wins realms over; the pair that likes each other least is always hostile. A realm with over 40% of the people is divided among the blocs by district. Patrons are assigned together, so that no two blocs stand for one shard while another is free, and opposed aspects (fire and ice, storm and stone, deep and sand) dislike each other. **Rationale.** P-027 and D-218 need three to five sides of playable size and at least one war. The rule guarantees both without steering the 3,000 years before.
 
-### D-1110 · 2026-12-25 · holds (awaits review) · Unclaimed deeds carry a level range
+### D-1110 · 2026-12-25 · holds · Unclaimed deeds carry a level range
 
 **Decision.** A deed has a kind, a place, a year, a company size, a reason and a range of levels within 1 to 60. The chronicle lists those that fit a hero and lets one claim them. **Rationale.** D-162 lets heroes have a past; the level cap of P-027 bounds it.
 
-### D-1111 · 2026-12-25 · holds (awaits review) · Traces are proposals in the edit stack's words
+### D-1111 · 2026-12-25 · holds (amended by D-1129) · Traces are proposals in the edit stack's words
 
 **Decision.** Each ruin, mine, battlefield, tomb, monument, road and scar has a position, builder, age, state, cause and a proposed call (`addRuin`, `addMound`, `addRoad`, `addUnderground` and so on) with sizes. A road names its two towns, the stretches to lay and the stretches that today's roads already cover. Crypts, halls and cisterns lie under ruins (D-115). Nothing calls them. **Rationale.** The brief asks for proposals, and P-047 gives the engine the edits. The names are the historian's; whoever applies them maps them to the edit stack.
 
-### D-1112 · 2026-12-25 · holds (awaits review) · A person keeps the name given at birth
+### D-1112 · 2026-12-25 · holds · A person keeps the name given at birth
 
 **Decision.** Place names wear down as speech changes and pass to conquerors in a new form. Names of persons freeze at birth. **Rationale.** Without it, a queen who lived across a sound change had two names in one story.
 
-### D-1113 · 2026-12-25 · holds (awaits review) · The report lives in `docs/history/`
+### D-1113 · 2026-12-25 · holds · The report lives in `docs/history/`
 
 **Decision.** The brief names `docs/history/overnight-report.md`; it stands at the repository's root as `docs/water/` does. The simulation is in `apps/nornir/src/history/`, the naming system in `apps/nornir/src/naming/`, since a different game on the same world would bring its own peoples and words (Rule 16).
 
-### D-1114 · 2026-12-25 · holds (awaits review) · Every history has a temper, and now and then a conqueror
+### D-1114 · 2026-12-25 · holds · Every history has a temper, and now and then a conqueror
 
 **Decision.** Each history draws once how given it is to war, sickness, hard weather, stirring shards, cohesion and zeal, and how many peoples and faiths it can hold. Now and then a young ruler of a middling realm is a conqueror: stronger, farther-reaching, and followed by heirs who seldom hold what was won. **Rationale.** Before, 24 seeds gave 24 histories with nearly the same totals. Now wars range from under 300 to over 700, and a few realms grow large and break within a lifetime of their founder's death. **Limit.** The ranges are tuning values, set by eye.
 
-### D-1115 · 2026-12-25 · holds (awaits review) · Tribes are derived at the present
+### D-1115 · 2026-12-25 · holds · Tribes are derived at the present
 
 **Decision.** Where three or more neighboring peopled districts belong to no realm in year 3000, they form a tribe (D-1015), with a name, a home, a past taken from its districts' events, and a stance toward each faction. **Rationale.** The game needs them today, and simulating them through 3,000 years would add a second kind of realm. **Limit.** No tribe has a history of its own before the present.
 
-### D-1116 · 2026-12-25 · holds (awaits review) · Peoples learn five crafts
+### D-1116 · 2026-12-25 · holds · Peoples learn five crafts
 
 **Decision.** A people can learn watermills, masonry arches, deep mining, ocean ships and black powder, alone or faster from a trade partner; powder stays with two peoples at most and comes late (D-209). Only arches change anything so far: without them a people builds none. **Rationale.** The smallest version that lets two peoples differ in what they know.
 
-### D-1117 · 2026-12-25 · holds (awaits review) · A faith's stance has effects, and its schisms teach something new
+### D-1117 · 2026-12-25 · holds · A faith's stance has effects, and its schisms teach something new
 
 **Decision.** Prayer to a shard makes it stir more often, warding makes it stir less, and a realm whose faith shuns a shard fights no war to hold it. A schism takes a first tenet that no living faith teaches, and may pass a history's number of faiths by three. **Rationale.** In the first version the stance was a label, and most schisms of the land's faiths repeated their parent's teaching.
+
+### D-1126 · 2026-12-25 · holds · The history decides the towns, from geography alone
+
+**Decision** (Niklas, 2026-12-25: "I think the history layer should decide by taking info about geography from the engine"). The snapshot's version 2 lists 4,717 places on seed 1983 where a settlement could stand (harbors, coves, river banks, fords, hilltops, open ground), and no settlement or road of the engine. The simulation founds, grows and abandons settlements on them, and `settlementPlan` gives those that stand in the present, with their people, culture and roads, for the engine to build. A village holds about 420 farmers and takes few more; a seat or a trading port feeds on other regions and becomes a town. Supersedes D-1107 and D-1108. **Rationale.** Two histories of one world now end in two different presents, and a town stands where it does because of something the chronicle can tell. **Consequence.** Towns land near D-067's targets in most histories, though not by rule. The world the player walks in keeps the engine's settlements until the engine takes the plan (P-059).
+
+### D-1127 · 2026-12-25 · holds · All five kinds of people live in every history
+
+**Decision** (Niklas, 2026-12-25: "What about vättar as people too?"). Människor, alver, dvärgar, trolls and vättar each found at least one people. The remaining founding peoples are drawn as before. **Rationale.** With eight peoples drawn freely, a kind could be missing; vättar were in seed 1983.
+
+### D-1128 · 2026-12-25 · holds · Factions may be allied
+
+**Decision** (Niklas, 2026-12-25: "allied factions might be good"). After the factions form, two that have a common enemy, or that like each other well enough, may swear a pact. A faction has at most one ally, and the pair with the worst feeling is never allied, so at least one hostile pair remains (D-218). The pact is an event with causes. Amends D-1109. **Rationale.** An alliance needs a reason the player can read. **Limit.** Of three factions, two against one can be a hard match for the one; the largest seldom finds an ally, because the pact usually forms against it.
+
+### D-1129 · 2026-12-25 · holds (awaits review) · A writer compiles traces into the edit stack's operators
+
+**Decision.** `apps/nornir/src/history/writer/` turns a proposed trace into operators that the engine already has, and a list of stones for a renderer to draw. It handles ruins, mounds and old roads; it refuses the other kinds with a sentence that says so. A trace names a place to within a district's cell, so the writer looks for level, dry ground within 3 km. A town's ruin opens a gate toward its oldest road, and the road is laid from that gate. An old road takes its line from the engine's aligner and follows the hill where the aligner would dig: 2 m of cut and 1.2 m of fill at most. Amends D-1111. **Rationale.** It needs no new operator and no change to the engine. **Consequence.** The writer runs after the ground exists, so it belongs to world assembly, not to the simulation.
+
+### D-1130 · 2026-12-25 · open · How the engine takes a history
+
+**Question.** The plan of D-1126 and the operators of D-1129 have no way into `openWorld`. **Today.** The engine places its own settlements, and the pictures of the first three traces come from an uncommitted copy of the render tool. **Recommendation.** P-059: given settlements as an optional input of the graph builder, the coarse pass split so that the history runs between its halves, and an `operators` option in `openWorld`, as a package on the world track. It changes the contract, which D-680 reserves for Niklas.

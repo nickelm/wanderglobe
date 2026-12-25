@@ -169,8 +169,9 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
                input layer: actions, the intent, the fixed step), character/ (the drawn character, its worker, the player's figure
                and the creator, P-051), proving/ (the proving ground's page)
   src/pages/   the entries of the engine's dev pages
-  src/history/ the history simulation (phase 3; the overnight historian, D-1100 to D-1117): snapshot/ (the world on coarse
-               districts, read-only), sim/ (three thousand years from a seed), record/ (the record's types and reading it at
+  src/history/ the history simulation (phase 3; the first historian, D-1100 to D-1130): snapshot/ (the world's geography on
+               coarse districts, read-only), plan.ts (the towns and roads of the present, for the engine: P-059), writer/ (a
+               trace as operators of the edit stack), sim/ (three thousand years from a seed), record/ (the record's types and reading it at
                a year), chronicle/ (questions to the record, its prose), verify/ (the invariants and the statistics)
   src/naming/  the naming system (P-053, a first version): related languages, meaningful names with glosses, the word filter
   src/app/history/, src/workers/history.worker.ts  the history viewer's page (history.html)
