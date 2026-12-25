@@ -5,7 +5,7 @@
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
 import { closeRoads } from './deepRoads';
-import { barred, hallAgain, isDeep } from './halls';
+import { barred, digsOn, hallAgain, hasDark, isDeep, light } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
@@ -1299,8 +1299,9 @@ function dig(sim: Sim, s: LiveSettlement, years: number): void {
     cave: cave?.kind === 'karst cave' ? cave.levels : 0,
     deep: sim.land.deepOf(site),
   });
-  if (levels <= rec.levels) return;
-  if (years > 0 && DEEPER.some((x) => rec.levels < x && levels >= x)) deepen(sim, s, levels);
+  if (levels <= rec.levels || (years > 0 && !digsOn(sim, s))) return;
+  if (years > 0 && (hasDark(sim, s) || DEEPER.some((x) => rec.levels < x && levels >= x)))
+    deepen(sim, s, levels);
   [rec.levels, rec.depth] = [levels, depth];
   rec.digs.push({ year: sim.year, levels });
 }
@@ -1333,6 +1334,7 @@ function deepen(sim: Sim, s: LiveSettlement, levels: number): void {
     settlement: id,
   });
   s.rec.events.push(e.id);
+  light(sim, s, e.id);
 }
 export const ordinal = (n: number): string =>
   ({ 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 13: 'thirteenth', 14: 'fourteenth' })[n] ?? `${n}th`; // prettier-ignore

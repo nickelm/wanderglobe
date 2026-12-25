@@ -33,6 +33,7 @@ import { lives } from './persons';
 import { newCapital } from './realms';
 import { lostWords } from './shards';
 import { draw } from './state';
+import type { Rng } from '@nickelm/wanderglobe/core';
 import type { LiveRealm, LiveSettlement, Sim } from './state';
 
 export const HALLS_TUNING = {
@@ -42,9 +43,11 @@ export const HALLS_TUNING = {
   /** A tick's chance of a first sign, for a hall whose land and ways ask for it (weight 1). */
   sign: 0.0009,
   /** A tick's chances once there is one: a second sign, the fall, and that it is mended. */
-  worse: 0.012,
-  falls: 0.0075,
-  mended: 0.011,
+  worse: 0.03,
+  falls: 0.022,
+  mended: 0.045,
+  /** Years a trouble lasts at most before it is one or the other. */
+  lasts: 110,
   /** Chance that a hall a plague comes to is given up, for a sickness that kills everybody. */
   plague: 0.035,
   /** Chance that a hall is given up once an army has plundered it. */
@@ -272,13 +275,18 @@ export function trouble(sim: Sim): void {
       if (s.site.dwelling !== 'hall' || s.rec.levels < T.levels) continue;
       const h = sim.halls.get(id);
       const r = sim.rng('halls');
-      if (h) relight(sim, h, s);
+      if (h) {
+        relight(sim, h, s);
+        rehang(sim, h, s, r);
+      }
       if (h?.trouble) {
         const roll = r.nextFloat();
         const weight = h.trouble.events.length;
         const fell = T.falls * weight;
-        if (roll < fell) collapseOf(sim, s, h.trouble);
-        else if (roll < fell + T.mended) mend(sim, s, h, h.trouble);
+        const long = sim.year - sim.events[h.trouble.events[weight - 1]].year >= T.lasts;
+        const share = fell / (fell + T.mended);
+        if (long ? roll < share : roll < fell) collapseOf(sim, s, h.trouble);
+        else if (long || roll < fell + T.mended) mend(sim, s, h, h.trouble);
         else if (roll < fell + T.mended + T.worse && weight < 3) sign(sim, s, h.trouble.cause);
         continue;
       }
@@ -302,6 +310,48 @@ function relight(sim: Sim, h: LiveHall, s: LiveSettlement): void {
   if (state !== 'thriving' || event < since.event || year !== sim.year) return;
   floors.forEach((f, k) => f === 'dark' && setFloor(sim, h, k + 1, 'open', event));
 } // prettier-ignore
+
+/** A gate an army broke is hung again once there is peace for it. */
+function rehang(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
+  const { state, event, year } = h.rec.gates[0].states.at(-1)!;
+  if (state !== 'broken' || sim.year - year < 5 || s.people < 100 || !r.chance(0.3)) return;
+  const { id, region } = s.rec;
+  const e = sim.emit(
+    'hall-mended',
+    region,
+    r.pick([
+      `The smiths of {settlement/${id}} hung a new gate, with four doors in it`,
+      `A gate of oak and iron was hung again at {settlement/${id}}, and the old hinges were set up inside to be seen`,
+      `The gate of {settlement/${id}} was hung again, and the names of those who had held the old one were cut over it`,
+    ]),
+    {
+      who: [['place', `settlement/${id}`]],
+      because: [{ event, how: 'the old gate had been broken' }],
+      effects: [{ what: 'gained', ref: `settlement/${id}`, text: 'a gate that shut' }],
+      weight: 0.05,
+      settlement: id,
+    },
+  );
+  s.rec.events.push(e.id);
+  setGate(sim, h, 'open', e.id);
+}
+
+/** Whether a hall is dug deeper now: not while it is in trouble, half empty, or below water. */
+export function digsOn(sim: Sim, s: LiveSettlement): boolean {
+  if (s.site.dwelling !== 'hall') return true;
+  if (s.state === 'declining' || s.people < 0.7 * s.best.people) return false;
+  const h = sim.halls.get(s.rec.id);
+  if (!h) return true;
+  return !h.trouble && !floorsOf(h.rec, s.rec.levels).some((f) => f === 'drowned' || f === 'collapsed'); // prettier-ignore
+}
+/** Whether some of its floors lie dark: whoever digs below them lights them first. */
+export const hasDark = (sim: Sim, s: LiveSettlement): boolean =>
+  floorsOf(sim.halls.get(s.rec.id)?.rec, s.rec.levels).includes('dark');
+export function light(sim: Sim, s: LiveSettlement, event: number): void {
+  const h = sim.halls.get(s.rec.id);
+  if (!h) return;
+  floorsOf(h.rec, s.rec.levels).forEach((f, k) => f === 'dark' && setFloor(sim, h, k + 1, 'open', event)); // prettier-ignore
+}
 
 function sign(sim: Sim, s: LiveSettlement, cause: Sign): void {
   const { id, region, levels } = s.rec;
@@ -353,7 +403,6 @@ function mend(sim: Sim, s: LiveSettlement, h: LiveHall, t: Trouble): void {
   const r = sim.rng('halls');
   const dry = t.cause !== 'collapse';
   const begun = t.events[t.events.length - 1];
-  if (t.cause === 'greed' && sim.hoards.has(id)) return;
   const e = sim.emit('hall-mended', region, r.pick(W.mended).replace('{at}', `{settlement/${id}}`), {
     who: [['place', `settlement/${id}`]],
     because: [{ event: begun, how: W.mender[0] }],
@@ -656,6 +705,8 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     preys: [
       'Draugar came out of {at} in the long nights and sat on the roofs of {near}',
       'The draugar of {at} followed a herd down to {near} and rode the cattle to death',
+      'In {near} the dogs would not go out after dark, and in the morning there were wet footprints from {at} to every door',
+      'A shepherd of {near} was met on the road by draugar from {at} and was never warm again',
     ],
     danger: 24,
     won: ['went down into {at} with torches and priests, and buried its dead as they should have been buried the first time'],
@@ -671,6 +722,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     preys: [
       'The lindorm of {at} came out in the spring and lay across the road to {near}',
       'The lindorm of {at} took the sheep of {near}, and then the dogs',
+      'The lindorm of {at} lay in the mill pond of {near} all summer, and nobody ground any corn',
     ],
     danger: 32,
     won: ['had seven shields of raw hide made, stood behind them in the gate of {at}, and killed the lindorm that lay there'],
@@ -680,7 +732,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     words: () => 'a drake',
     comes: ['A drake came over the dry mountains and took the upper halls of {at}'],
     why: 'it was high and dry there, and there was gold in it',
-    preys: ['The drake of {at} burned the fields of {near} from end to end', 'The drake of {at} was seen over {near} three evenings, and on the fourth the granary burned'],
+    preys: ['The drake of {at} burned the fields of {near} from end to end', 'The drake of {at} was seen over {near} three evenings, and on the fourth the granary burned', 'The drake of {at} took the bell tower of {near} for a perch, and it fell'],
     danger: 44,
     won: ['went into {at} by night with wet hides and long spears, and the drake there did not wake in time'],
     deed: [['went into {at} by night with wet hides and long spears, and killed the drake in its sleep', 'killed the drake of {at}']],
@@ -689,7 +741,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     words: (n) => `${n} jättar`,
     comes: ['{Jättar} broke the gate of {at} wide enough for themselves and moved in', '{Jättar} came down from the heights in a hard winter and took the halls of {at}'],
     why: 'the halls there were high enough for them, and out of the wind',
-    preys: ['The jättar of {at} came down to {near} and carried off the oxen, plow and all', 'The jättar of {at} threw rocks at {near} for a whole day, for the sport of it'],
+    preys: ['The jättar of {at} came down to {near} and carried off the oxen, plow and all', 'The jättar of {at} threw rocks at {near} for a whole day, for the sport of it', 'The jättar of {at} drank the well of {near} dry and sat down on the barn'],
     danger: 34,
     won: ['had a great bell hung in the gate of {at} and rung day and night, until the jättar there could bear it no longer'],
     deed: [['kept the jättar of {at} asking riddles until the sun came in at the gate', 'outsat the jättar of {at}']],
@@ -698,7 +750,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     words: (n) => `a band of ${n * 3} robbers`,
     comes: ['Robbers found {at} empty, and it had room for more than they could steal', 'A band of robbers moved into {at}; three could hold its gate against fifty'],
     why: 'a road went by below it, and nobody watched the gate',
-    preys: ['The robbers of {at} stopped every cart on the way to {near}', 'The robbers of {at} came down on {near} at harvest time and took a third of it'],
+    preys: ['The robbers of {at} stopped every cart on the way to {near}', 'The robbers of {at} came down on {near} at harvest time and took a third of it', 'The robbers of {at} let it be known in {near} what a quiet winter would cost'],
     danger: 15,
     won: ['shut the robbers in at {at}, sat down before the gate and waited until they were hungry'],
     deed: [['walked into {at} as beggars and opened the gate from inside, and the robbers there were taken at supper', 'opened the gate of {at} on its robbers']],
@@ -765,7 +817,7 @@ function moveIn(sim: Sim, id: number, being: HallBeing, event?: number): void {
   if (e === undefined) {
     const x = sim.emit('hall-held', region, r.pick(T.comes).replace('{at}', at).replace('{Jättar}', kind), {
       because: [
-        { event: f.event, how: `the halls had stood empty since ${f.year}` },
+        { event: f.event, how: `the halls had stood empty for ${counted(sim.year - f.year, 'year')}` },
         { fact: T.why },
       ],
       effects: [{ what: 'changed', ref: `settlement/${id}`, text: `was held by ${words}` }],
@@ -829,7 +881,7 @@ function spoil(sim: Sim, id: number, h: LiveHall, x: HallHolder): void {
     const e = sim.emit(
       'hall-wastes',
       j,
-      r.pick(TENANTS[x.being].preys).replace('{at}', at).replace('{near}', `{settlement/${seat}}`),
+      preysOf(x, h.rec.falls.length + spoils(sim, x)).replace('{at}', at).replace('{near}', `{settlement/${seat}}`),
       {
         who: [['place', `settlement/${seat}`]],
         because: [{ event: x.event, how: `${x.words} had taken the halls there` }],
@@ -860,6 +912,12 @@ function spoil(sim: Sim, id: number, h: LiveHall, x: HallHolder): void {
   sim.settlements[id].rec.events.push(e.id);
   setGate(sim, h, 'sealed', e.id, { by: `realm/${realm}` });
 } // prettier-ignore
+
+/** How often it has come out by now. */
+const spoils = (sim: Sim, x: HallHolder): number =>
+  sim.events[x.event].led.filter((e) => sim.events[e].kind === 'hall-wastes').length;
+const preysOf = (x: HallHolder, n: number): string =>
+  TENANTS[x.being].preys[n % TENANTS[x.being].preys.length];
 
 const HOW: Readonly<Record<HallBeing, string>> = {
   draugar: 'nobody had gone in and come out again',

@@ -370,7 +370,7 @@ function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
       kind: 'wealth',
       over: 'valley',
       good: 'grain',
-      want: 0.16 + 0.5 * Math.min(0.5, fed.share) + (fed.hunger ? 0.32 : 0),
+      want: 0.22 + 0.5 * Math.min(0.5, fed.share) + (fed.hunger ? 0.32 : 0),
       goal: fed.goal,
       because: [
         ...(fed.hunger ? [fed.hunger] : []),
@@ -383,7 +383,7 @@ function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
       kind: 'wealth',
       over: 'vein',
       good: 'ore',
-      want: 0.62,
+      want: 0.8,
       goal: ore.goal,
       because: [
         { event: ore.sign, how: `the vein under {settlement/${ore.hall}} had grown thin` },
@@ -951,13 +951,17 @@ function encamp(
   const { levels } = sim.settlements[seat].rec;
   const roads = roadsOf(sim, seat).filter((x) => x.regions.some((i) => i !== region && sim.owner[i] === foe.id)); // prettier-ignore
   const at = `{settlement/${seat}}`;
-  const r = sim.rng('hall sieges');
+  const before = hallOf(sim, seat).rec.sieges.length;
+  const turn = (ways: readonly string[]): string => ways[(seat + before) % ways.length];
   const e = sim.emit(
     'hall-besieged',
     region,
-    r.pick([
+    turn([
       `{person/${ca}} of {realm/${lead.id}} lay down with an army before the gate of ${at}, and {person/${cb}} of {realm/${foe.id}} had it shut`,
       `{person/${ca}} of {realm/${lead.id}} came up to ${at}, found the gate shut and {person/${cb}} of {realm/${foe.id}} behind it, and began to dig ditches across the road`,
+      `The army of {realm/${lead.id}} under {person/${ca}} built huts before the gate of ${at}, for {person/${cb}} of {realm/${foe.id}} was not coming out`,
+      `{person/${cb}} of {realm/${foe.id}} drew back into ${at} with the herds and the hay, and {person/${ca}} of {realm/${lead.id}} set a watch on every path`,
+      `{person/${ca}} of {realm/${lead.id}} had the road to ${at} cut and waited; {person/${cb}} of {realm/${foe.id}} hung out a side of bacon over the gate`,
     ]),
     {
       who: [
@@ -975,7 +979,15 @@ function encamp(
           ? { fact: `{realm/${lead.id}} had the fields, and {realm/${foe.id}} still had the halls under them` } // prettier-ignore
           : roads.length > 0
             ? { fact: 'nobody outside knew of the deep road, by which grain still came in' }
-            : { fact: `the gate of ${at} is ${counted(3, 'door')}, one behind the other, and rock on every other side` }, // prettier-ignore
+            : {
+                fact: turn([
+                  `the gate of ${at} is ${counted(3, 'door')}, one behind the other, and rock on every other side`,
+                  `there were ${counted(levels, 'level')} behind that gate, and one way in that anybody knew`,
+                  'no ladder is long enough for a mountain',
+                  'the road up to the gate was wide enough for one cart',
+                  'the last army that ran at that gate had been counted from above',
+                ]),
+              },
       ],
       effects: [{ what: 'changed', ref: `settlement/${seat}`, text: 'was shut in' }],
       weight: 0.14 + 0.005 * levels,
@@ -995,7 +1007,10 @@ function encamp(
     end: -1,
     outcome: '',
   };
-  hallOf(sim, seat).rec.sieges.push(rec);
+  const h = hallOf(sim, seat);
+  h.rec.sieges.push(rec);
+  // Whatever an earlier army broke had been hung again by then.
+  setGate(sim, h, 'open', e.id);
   w.hall = {
     seat,
     region,
@@ -1059,20 +1074,42 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
   const [victor, loser] = won ? [ca, cb] : [cb, ca];
   const time = counted(years, 'year');
   const cave = caves.length > 0 ? caves[0] : undefined;
+  const nth = ordinal(Math.max(1, years));
+  const count = hallOf(sim, seat).rec.sieges.length;
+  const turn = (ways: readonly string[]): string => ways[(seat + count) % ways.length];
+  const home = `{person/${cb}} had not opened the gate for ${B} once`;
   const text = {
-    gate: r.pick([
+    gate: turn([
       `After ${time} {person/${ca}} of ${A} burned through the third door of ${at} and took it from {person/${cb}} of ${B}`,
-      `{person/${ca}} of ${A} broke the gate of ${at} with a ram as long as four oxen, in the ${ordinal(Math.max(1, years))} year, and ${B} lost it`,
+      `{person/${ca}} of ${A} broke the gate of ${at} with a ram as long as four oxen, in the ${nth} year, and ${B} under {person/${cb}} lost it`,
+      `Miners in the pay of ${A} brought down the arch over the gate of ${at}, and {person/${ca}} took it from {person/${cb}} of ${B} after ${time}`,
+      `{person/${ca}} of ${A} lost the first door of ${at} twice and won all of them on the third day; {person/${cb}} of ${B} had held them for ${time}`,
     ]),
-    hunger: r.pick([
-      `The last bread in ${at} was eaten in the ${ordinal(Math.max(1, years))} year, and {person/${cb}} of ${B} opened the gate to {person/${ca}} of ${A}`,
+    hunger: turn([
+      `The last bread in ${at} was eaten in the ${nth} year, and {person/${cb}} of ${B} opened the gate to {person/${ca}} of ${A}`,
       `${at} was starved out after ${time}; {person/${cb}} of ${B} gave the keys to {person/${ca}} of ${A}`,
+      `In the ${nth} year they ate the ponies in ${at}, and then the harness, and then {person/${cb}} of ${B} sent for {person/${ca}} of ${A}`,
+      `{person/${cb}} of ${B} came out of ${at} after ${time} with an empty flour sack on a pole, and {person/${ca}} of ${A} went in`,
     ]),
-    'second mouth': `${cave === undefined ? 'A herder' : 'A goatherd'} showed {person/${ca}} of ${A} a second mouth of ${at}, ${cave === undefined ? 'an old air shaft under a thorn bush' : 'through a cave on the far side of the mountain'}, and those who watched the gate for {person/${cb}} of ${B} were taken from behind`,
-    lifted: r.pick([
-      `{person/${ca}} of ${A} gave up before the gate of ${at} after ${time}, and {person/${cb}} held it still for ${B}`,
-      `Sickness came into the camp before ${at} in the ${ordinal(Math.max(1, years))} year, and {person/${ca}} of ${A} went home; {person/${cb}} had not opened the gate for ${B} once`,
-    ]),
+    'second mouth':
+      cave === undefined
+        ? turn([
+            `A herder showed {person/${ca}} of ${A} a second mouth of ${at}, an old air shaft under a thorn bush, and those who watched the gate for {person/${cb}} of ${B} were taken from behind`,
+            `Smoke rose from a hillside where nobody lived, and {person/${ca}} of ${A} had it dug up: an air shaft of ${at}, by which {person/${cb}} of ${B} was taken from behind`,
+          ])
+        : turn([
+            `A goatherd showed {person/${ca}} of ${A} a second mouth of ${at}, through a cave on the far side of the mountain, and those who watched the gate for {person/${cb}} of ${B} were taken from behind`,
+            `Bats came out of ${at} by another way than its people did, and {person/${ca}} of ${A} followed them back through a cave and took it from {person/${cb}} of ${B}`,
+          ]),
+    lifted: slain
+      ? `{person/${ca}} of ${A} was killed before the gate of ${at} after ${time}, and the army went home; ${home}`
+      : turn([
+          `{person/${ca}} of ${A} gave up before the gate of ${at} after ${time}, and {person/${cb}} held it still for ${B}`,
+          `Sickness came into the camp before ${at} in the ${nth} year, and {person/${ca}} of ${A} went home; ${home}`,
+          `The harvest called, and the army of {person/${ca}} of ${A} went home from ${at} by twos and threes, in the ${nth} year; ${home}`,
+          `{person/${cb}} of ${B} had fresh bread thrown down to the camp before ${at}, and {person/${ca}} of ${A}, who had been there for ${time}, broke it up`,
+          `Snow closed the road behind the camp before ${at}, and {person/${ca}} of ${A} took the army out over the pass while it could still walk; ${home}`,
+        ]),
   }[end];
   const dead = (Math.min(sa, sb * 1.6) + Math.min(sb, sa * 1.6)) * r.range(0.02, 0.07);
   const id = sim.events.length;
@@ -1082,7 +1119,7 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
     used(sim, template, sim.names.names[place].text) < ORDINALS.length
       ? sim.compose(`event/${id}`, 'battle', lead.rec.culture, { event: id }, again(sim, template, sim.names.names[place].text), [{ name: place }]) // prettier-ignore
       : undefined;
-  const e = sim.emit('siege', region, text + (slain ? `, and {person/${loser}} was slain there` : ''), {
+  const e = sim.emit('siege', region, text + (slain && won ? `, and {person/${loser}} was slain there` : ''), {
     who: [
       ['attacker', `realm/${lead.id}`],
       ['defender', `realm/${foe.id}`],
@@ -1090,14 +1127,20 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
       [slain ? 'slain' : 'beaten', `person/${loser}`],
     ],
     because: [
-      { event: h.event, how: `${A} had lain before the gate since ${h.rec.from}` },
+      { event: h.event, how: `${A} had lain before the gate for ${time}` },
       end === 'hunger'
-        ? { fact: `the stores behind the gate had been filled for ${counted(Math.max(1, Math.floor(h.grain)), 'year')}` }
+        ? {
+            fact: turn([
+              `the stores behind the gate had been filled for ${counted(Math.max(1, Math.floor(h.grain)), 'year')}`,
+              'a mountain does not feed all who live in it',
+              'the mill inside had stood still since the winter',
+            ]),
+          }
         : end === 'second mouth'
-          ? { fact: 'nobody had watched it, for nobody inside thought that it was known' }
+          ? { fact: turn(['nobody had watched it, for nobody inside thought that it was known', 'those who had dug it were long dead, and had told nobody']) }
           : end === 'gate'
-            ? { fact: `${A} could send new people every spring, and ${B} could not` }
-            : { fact: 'there were stores behind the gate, and none before it' },
+            ? { fact: turn([`${A} could send new people every spring, and ${B} could not`, 'whoever has the valley has its timber, and a ram is timber', 'oak burns, however thick it is']) }
+            : { fact: turn(['there were stores behind the gate, and none before it', 'nobody can stand in a ditch for ever', 'the land round the gate had been eaten bare by the first summer']) },
     ],
     effects: [
       ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),

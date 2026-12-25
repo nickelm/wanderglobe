@@ -2114,7 +2114,7 @@ export class Panel {
             'Left there',
             f.left.map((l, i) => [
               i > 0 ? h('br') : null,
-              this.sentence(l.what, f.year),
+              this.sentence(l.what, f.year, false),
               h('span', { class: 'soft' }, ` on the ${l.level}${ordinal(l.level)} level`),
             ]),
           ],
@@ -2309,7 +2309,7 @@ export const standsWhere = (kind: PlaceKind): string =>
         : kind === 'cave'
           ? 'in its cave'
           : `by its ${kind}`;
-const ordinal = (n: number): string => (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+const ordinal = (n: number): string => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 /** People lost, to be summed over districts. */
 const isToll = (x: Effect): boolean => x.what === 'lost' && x.text === 'people';
