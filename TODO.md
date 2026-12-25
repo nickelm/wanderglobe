@@ -316,6 +316,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1067 to D-1072: `claude/dazzling-bohr-upjos0`, the styles with the swing (P-057, WP-2.173), 2026-12-24.
 - D-1056: `claude/vigilant-bohr-26kl2c`, a spare for the world track, 2026-12-24.
 - D-1057 to D-1064: `claude/vigilant-bohr-26kl2c`, spares for the paths up the slopes (WP-2.124), 2026-12-24.
+- P-058, WP-2.174, WP-2.175, D-1118 to D-1125: `claude/vigilant-bohr-26kl2c`, footpaths and trails laid after the start, nearest first (Niklas, 2026-12-25), 2026-12-25.
 
 ## Known Gaps
 
