@@ -346,7 +346,7 @@ export const SHAPES: readonly Shape[] = [
     // It bells: its neck goes out to the front and its muzzle up, and the antlers stay off its back.
     cry: { neck: [0.12, 0, 0], head: [-0.2, 0, 0], upperArm: [0, 0, -0.12] },
     capsule: { radius: 0.42, height: 2.3 },
-    held: { size: 1.05, hand: 1.55, trunk: 1.4 },
+    held: { size: 1.02, hand: 1.53, trunk: 1.4 },
     clips: { twoHanded: 'troll', staff: 'troll', bow: 'troll' },
     parts: [
       { id: 'stag.body', name: 'Body', dye: 'fur' },
