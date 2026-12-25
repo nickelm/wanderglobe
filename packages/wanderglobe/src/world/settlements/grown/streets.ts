@@ -9,7 +9,7 @@ import { arcs, cut, nearestOn, onLine, relax, resample, reversed, sq } from './l
 import { Land } from './net';
 import type { Way, WayKind } from './net';
 import type { PathRule } from './paths';
-import { leastWay, wander, worn } from './paths';
+import { bedMiss, cartWay, leastWay, ROAD_SHIFT, wander, worn } from './paths';
 import { TOWNLY } from './town';
 import type { Town } from './town';
 import type { StreetRole } from './types';
@@ -426,15 +426,19 @@ export function firstStreets(t: Town): void {
   for (const b of ways) {
     if (angles.some((a) => turn(a, b) < 0.4)) continue;
     const far = Math.min(farOut(t), 0.5 * (g.nx - 3) * g.cell);
-    const p = leastWay(
+    const p = cartWay(
       g,
       t.net,
       [t.site.x, t.site.y],
-      (x, y) => x * x + y * y > sq(far - 8) && turn(exact.atan2(y, x), b) < 0.16,
+      (x, y) => x * x + y * y > sq(far - 20) && turn(exact.atan2(y, x), b) < 0.16,
       pathRule(t),
+      ROAD_SHIFT,
     );
     if (!p) continue;
-    const line = wander(g, worn(p, g.cell), grid ? 0 : 5);
+    // Feet wander on open ground, not on a road cut into a slope.
+    const free = wander(g, p, grid ? 0 : 5);
+    const most = pathRule(t).maxGrade;
+    const line = bedMiss(g, free, most, ROAD_SHIFT) > bedMiss(g, p, most, ROAD_SHIFT) ? p : free;
     const role = people >= TOWNLY ? 'main' : 'street';
     if (addArm(t, line, role, 'road')) angles.push(b);
   }

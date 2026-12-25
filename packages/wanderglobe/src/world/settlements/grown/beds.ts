@@ -7,6 +7,7 @@ import * as exact from '../../../core/exact';
 import { arcs, cut, onLine } from './lines';
 import { boxOf } from './net';
 import type { Way } from './net';
+import { ROAD_SHIFT } from './paths';
 import type { SiteGround } from './site';
 import type { Paving } from './surfaces';
 import type { Town } from './town';
@@ -15,8 +16,6 @@ import type { StairFlight, StreetRole } from './types';
 const BED = {
   /** Most a street is cut into or raised over the ground (m). */
   shift: 1.4,
-  /** The same for a road that carts must take (m). */
-  road: 2.2,
   /** Stiffness: how much a point follows its neighbors against its ground. */
   stiff: 5,
   /** Shortest run of steps (m). */
@@ -215,7 +214,7 @@ function profile(t: Town, w: Way, pins: ReadonlyMap<number, number>): number[] {
   const z = h.slice();
   for (const [k, v] of pins) z[k] = v;
   const most = t.pack.layout.streets[w.role].maxGrade * 0.97;
-  const shift = w.kind === 'road' ? BED.road : BED.shift;
+  const shift = w.kind === 'road' ? ROAD_SHIFT : BED.shift;
   const hold = (k: number, v: number): number =>
     Math.max(h[k]! - shift, Math.min(h[k]! + shift, v));
   for (let sweep = 0; sweep < 90; sweep++) {

@@ -10,6 +10,9 @@ import { Land } from './net';
 import type { StreetNet } from './net';
 import type { SiteGround } from './site';
 
+/** Most a road that carts must take is cut into or raised over the ground (m). */
+export const ROAD_SHIFT = 2.6;
+
 const STEPS: readonly [number, number][] = [
   [1, 0],
   [1, 1],
@@ -158,7 +161,7 @@ export function leastWay(
       const grade = Math.abs(H(m) - hk) / l;
       const q = grade / 0.1;
       let f = 1 + rule.climb * q * q;
-      if (grade > rule.maxGrade) f += 30 * (grade / rule.maxGrade - 1) + 2;
+      if (grade > rule.maxGrade) f += 45 * (grade / rule.maxGrade - 1) + 3;
       const next = c + 0.5 * (pk + priceAt(m)) * l * f;
       if (next < cost[m]! - 1e-9) {
         cost[m] = next;
@@ -179,6 +182,93 @@ export function leastWay(
 export function worn(p: readonly number[], cell: number, step = 6): number[] {
   const flat = simplify(p.slice(), 0.8 * cell);
   return relax(resample(relax(resample(flat, step), 14), step), 6);
+}
+
+/**
+ * The same on a hillside: a bend that keeps a way within `most` (rise over run) stays, however
+ * often it is trodden. Feet cut corners only where the ground lets them.
+ */
+export function wornOn(
+  g: SiteGround,
+  p: readonly number[],
+  cell: number,
+  most: number,
+  step = 6,
+): number[] {
+  let q = resample(simplify(p.slice(), 0.5 * cell), step);
+  const steep = (ax: number, ay: number, bx: number, by: number): number =>
+    Math.abs(g.height(bx, by) - g.height(ax, ay)) / Math.max(1, exact.hypot(bx - ax, by - ay));
+  for (let round = 0; round < 3; round++) {
+    for (let sweep = 0; sweep < 8; sweep++)
+      for (let k = 2; k + 3 < q.length; k += 2) {
+        const [ax, ay, bx, by] = [q[k - 2]!, q[k - 1]!, q[k + 2]!, q[k + 3]!];
+        const x = 0.5 * q[k]! + 0.25 * (ax + bx);
+        const y = 0.5 * q[k + 1]! + 0.25 * (ay + by);
+        const now = Math.max(steep(ax, ay, x, y), steep(x, y, bx, by));
+        if (now > most) {
+          const was = Math.max(steep(ax, ay, q[k]!, q[k + 1]!), steep(q[k]!, q[k + 1]!, bx, by));
+          if (now > was) continue;
+        }
+        q[k] = x;
+        q[k + 1] = y;
+      }
+    q = resample(q, step);
+  }
+  return q;
+}
+
+/**
+ * How far (m) a bed along a line would miss its limits: no steeper than `most` and never more than
+ * `shift` m over or under the ground. 0 when a road can be built there. Over water it is a bridge.
+ */
+export function bedMiss(g: SiteGround, p: readonly number[], most: number, shift: number): number {
+  let [lo, hi] = [-Infinity, Infinity];
+  let miss = 0;
+  let [x, y] = [p[0]!, p[1]!];
+  let run = 0;
+  for (let k = 0; k < p.length; k += 2) {
+    run += exact.hypot(p[k]! - x, p[k + 1]! - y);
+    x = p[k]!;
+    y = p[k + 1]!;
+    if (g.shore(x, y) <= 0.5) continue;
+    const h = g.height(x, y);
+    lo = Math.max(h - shift, lo - most * run);
+    hi = Math.min(h + shift, hi + most * run);
+    run = 0;
+    if (lo > hi) {
+      miss = Math.max(miss, lo - hi);
+      lo = hi = 0.5 * (lo + hi);
+    }
+  }
+  return miss;
+}
+
+/**
+ * The way of a road that carts must take: the least-cost way, or where that climbs too steeply for
+ * any bed, one found with longer strides, which turns back and forth up the slope.
+ */
+export function cartWay(
+  g: SiteGround,
+  net: StreetNet | null,
+  from: readonly [number, number],
+  goal: (x: number, y: number) => boolean,
+  rule: PathRule,
+  shift: number,
+): number[] | null {
+  let best: number[] | null = null;
+  let least = Infinity;
+  for (const stride of [1, 2, 3, 4]) {
+    const p = leastWay(g, net, from, goal, rule, stride);
+    if (!p) continue;
+    const q = stride === 1 ? worn(p, g.cell) : wornOn(g, p, g.cell, rule.maxGrade);
+    const miss = bedMiss(g, q, rule.maxGrade, shift);
+    if (miss < least - 0.25) {
+      best = q;
+      least = miss;
+    }
+    if (miss <= 0) break;
+  }
+  return best;
 }
 
 /**
