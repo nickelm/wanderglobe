@@ -7,7 +7,7 @@
 import { pointInPoly, segDist } from '../geom';
 import type { Poly } from '../geom';
 import { patchHeight, patchWater } from './groundPatch';
-import type { GroundPatch, Plot } from './types';
+import type { GroundPatch } from './types';
 import type { Street } from '../types';
 
 /** The lattice (m), the widest gap closed (m), and the steepest ground kept as pasture. */
@@ -26,7 +26,7 @@ function boundsOf(p: Poly): [number, number, number, number] {
 
 /** The commons as rows of cells: x0, y0, x1, y1 (m) each. */
 export function commonsOf(
-  plots: readonly Plot[],
+  blocks: readonly { polygon: Poly }[],
   streets: readonly Pick<Street, 'points'>[],
   halfWidth: (street: number) => number,
   patch: GroundPatch,
@@ -34,7 +34,7 @@ export function commonsOf(
   const c = COMMONS.cell;
   const r = Math.round(COMMONS.gap / 2 / c);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  const boxes = plots.map((p) => boundsOf(p.polygon));
+  const boxes = blocks.map((p) => boundsOf(p.polygon));
   for (const b of boxes) {
     x0 = Math.min(x0, b[0]);
     y0 = Math.min(y0, b[1]);
@@ -57,7 +57,7 @@ export function commonsOf(
         if (test(x, y)) built[j * nx + i] = 1;
       }
   };
-  plots.forEach((p, k) => mark(boxes[k]!, (x, y) => pointInPoly(x, y, p.polygon)));
+  blocks.forEach((p, k) => mark(boxes[k]!, (x, y) => pointInPoly(x, y, p.polygon)));
   streets.forEach((s, k) => {
     const w = halfWidth(k) + c / 2;
     for (let q = 0; q + 3 < s.points.length; q += 2) {

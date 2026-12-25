@@ -62,10 +62,10 @@ const GROUNDS: Record<QuarterKind, Ground> = {
   craft: Ground.Yard,
   harbor: Ground.Yard,
   mill: Ground.Yard,
-  homes: Ground.Garden,
-  farms: Ground.Garden,
-  high: Ground.Garden,
-  suburb: Ground.Garden,
+  homes: Ground.Croft,
+  farms: Ground.Croft,
+  high: Ground.Croft,
+  suburb: Ground.Croft,
 };
 
 const OPEN: Partial<Record<Plot['use'], Ground>> = {

@@ -240,13 +240,18 @@ export function growSettlement(
   const { blocks, parcels } = blocksOf(t, lots, plots, (k) => Math.max(0, ...(tall.get(k) ?? [])));
   for (const b of buildings) b.block = parcels[b.parcel]!.block;
   const streets = streetsOf(t, beds);
-  const between = commonsOf(plots, streets, (k) => t.net.ways[beds.list[k]!.way]!.halfWidth, patch);
+  const between = commonsOf(
+    blocks,
+    streets,
+    (k) => t.net.ways[beds.list[k]!.way]!.halfWidth,
+    patch,
+  );
   for (let k = 0; k < between.length; k += 4) {
     const [x0, y0, x1, y1] = between.slice(k, k + 4) as [number, number, number, number];
     blocks.push({
       polygon: [x0, y0, x1, y0, x1, y1, x0, y1],
       district: District.Civic,
-      ground: Ground.Green,
+      ground: Ground.Croft,
       area: (x1 - x0) * (y1 - y0),
       height: 0,
       slope: 0,

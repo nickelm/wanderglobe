@@ -78,6 +78,8 @@ export const Ground = {
   /** A common green: an arena's field, a fair ground. */
   Green: 7,
   Cemetery: 8,
+  /** The crofts and commons of a settlement that grew (P-065): grass, without the parcels' checker. */
+  Croft: 9,
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 

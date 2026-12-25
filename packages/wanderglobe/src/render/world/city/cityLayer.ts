@@ -704,7 +704,7 @@ export class CityLayer {
               ? TOWN_GREEN
               : ground === Ground.Park
                 ? TOWN_PARK
-                : ground === Ground.Garden || ground === Ground.Cemetery
+                : ground === Ground.Garden || ground === Ground.Cemetery || ground === Ground.Croft
                   ? 1
                   : 0.15;
         return 1;
