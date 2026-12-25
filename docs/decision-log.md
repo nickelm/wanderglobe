@@ -6925,7 +6925,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 | ----------------- | --------------- | ------------ | ------------- | --------------- | ------------ |
 | Rövare, människa  | 7.3 → 6.8       | 14–18, 2.2 s | 21–30, 3.53 s | 0.5 s           | 0.65 s       |
 | Rövare, dvärg     | 7.9 → 7.5       | 20–24, 2.8 s | 25–35, 3.80 s | 0.7 s           | 0.7 s        |
-| Rövare, alv       | 7.2 → 7.1       | 10–13, 1.6 s | 21–29, 3.42 s | 0.4 s           | 0.65 s       |
+| Rövare, alv       | 7.2 → 7.1       | 10–13, 1.6 s | 21–29, 3.42 s | 0.4 s           | 0.6 s        |
 | Rövare, vätte     | 3.3 → 3.3       | 5–7, 1.8 s   | 6–9, 2.30 s   | 0.45 s          | 0.6 s        |
 | Rövare, troll     | 11.3 → 8.3      | 30–38, 3 s   | 53–75, 5.67 s | 0.8 s           | 0.8 s        |
 | Bärsärk, människa | 7.7 → 6.4       | 15–19, 2.2 s | 21–30, 3.72 s | 0.5 s           | 0.65 s       |
@@ -6937,34 +6937,45 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036 has it, and since this package 1.05 times the damage a second too. The bärsärkar's calm blows lost most: a rage of few blows, each at once 2.3 times a calm one, costs a player more than the same damage in many small ones, for the first one lands as soon as the roar is over. So a bärsärk does up to 28% less a second than a rövare of its people while it is calm, where it did a little more; its rage is what it is feared for.
 
-**The wind-ups** are the shortest, to 0.05 s, that one who takes 0.25 s to step back can leave, calm and in a rage; the dvärg's, the troll's and the draug's were long enough. An alv's is quicker than a dvärg's and a troll's, and no longer than a människa's.
+**The wind-ups.** One who runs at a människa's pace and takes 0.25 s to step back can leave every blow of a foe of any people that one fights alone, calm and in a rage; of two or more, the one behind still lands some. Most are the shortest that allow it, to 0.05 s; the dvärg's, the troll's and the draug's were long enough and stay. The alv's rövare has 0.6 s and its bärsärk 0.65: of the bärsärk's blows 26 of 113 would land at 0.6, each the first after a roar that wounds brought on, when it stands closest. Two rows are longer than they need: a människa's rövare would do with 0.6 s and keeps 0.65, so that the alv's is the quicker of the two, and an alv's ulvhedin has its bärsärk's 0.65 by the rule of its kind.
 
-**The fights**, 80 simulated ones of each over eight seeds, before and after: seconds to the end, and health left of the player's 200. _Steps out_ is one who starts back after 0.25 s; before, only a dvärg's, a troll's and the draug's blows could be left so.
+**Not every player can step out.** A människa, a dvärg and an alv run at 9 m/s. A vätte runs at 0.95 of that and is hit by 8 of 24 of a vätte's bärsärk's blows and 14 of 40 of its ulvhedin's, and by none of anybody else's. A troll runs at 0.8 and is hit by nearly every blow of the four smaller peoples (22 of 24 of a människa's rövare's) and by hardly any of a troll's. A troll had no better of it before the package (40 of 40), and a vätte much worse (62 of 62).
 
-| Against                 | Stands: time                          | Stands: health                  | Steps out: time | Steps out: health |
-| ----------------------- | ------------------------------------- | ------------------------------- | --------------- | ----------------- |
-| Rövare, människa        | 4.9 → 5.6                             | 184 → 175                       | 4.9 → 5.5       | 184 → 200         |
-| two of them             | 9.7 → 11.1                            | 134 → 126                       | 10.5 → 12.9     | 134 → 180         |
-| Rövare, dvärg           | 7.1 → 7.0                             | 156 → 170                       | 7.1 → 7.3       | 200 → 200         |
-| Rövare, alv             | 6.2 → 5.8                             | 194 → 200                       | 6.2 → 5.8       | 194 → 200         |
-| two of them             | 10.6 → 9.2                            | 150 → 150                       | 11.4 → 9.0      | 146 → 150         |
-| Rövare, vätte           | 2.4 → 2.4                             | 200 → 200                       | 2.4 → 2.4       | 200 → 200         |
-| four of them            | 8.9 → 10.8                            | 163 → 157                       | 11.8 → 15.1     | 158 → 154         |
-| Rövare, troll           | 12.4 → 12.6                           | 96 → 104                        | 13.3 → 12.7     | 200 → 200         |
-| Bärsärk, människa       | 9.4 → 7.2                             | 133 → 122                       | 9.4 → 7.7       | 133 → 200         |
-| two of them             | 16.6 → 15.8                           | 49 → 65                         | 16.4 → 15.6     | 33 → 171          |
-| Bärsärk, dvärg          | 14.1 → 13.8                           | 59 → 62                         | 13.1 → 13.6     | 200 → 200         |
-| Bärsärk, alv            | 7.0 → 6.5                             | 169 → 140                       | 7.0 → 6.7       | 169 → 200         |
-| Bärsärk, vätte          | 4.8 → 5.1                             | 189 → 181                       | 4.8 → 5.1       | 189 → 200         |
-| Bärsärk, troll          | 14.3 → 13.8                           | wins 55 → 57%                   | 15.2 → 14.1     | 200 → 200         |
-| Ulvhedin, människa      | 9.5 → 8.4                             | 115 → 123                       | 9.5 → 8.4       | 116 → 200         |
-| Ulvhedin, dvärg         | 14.6 → 14.0                           | 71 → 67                         | 13.8 → 13.5     | 200 → 200         |
-| Ulvhedin, alv           | 7.0 → 6.6                             | 163 → 158                       | 7.0 → 6.6       | 163 → 200         |
-| Ulvhedin, vätte         | 4.8 → 5.1                             | 193 → 189                       | 4.8 → 5.1       | 193 → 200         |
-| Ulvhedin, troll         | 14.9 → 15.4                           | wins 49 → 50%                   | 16.2 → 15.3     | 200 → 200         |
-| Draug, at night         | 12.5 → 12.2                           | 115 → 113                       | 14.5 → 13.3     | 200 → 200         |
-| Two, three, four vargar | 23.2 → 17.7, 25.6 → 23.8, 27.6 → 31.6 | 197 → 194, 180 → 172, 161 → 157 | not measured    | not measured      |
+**The fights**, 80 simulated ones of each over eight seeds, before and after: seconds to the end, and health left of the player's 200. _Steps out_ is one who starts back after 0.25 s; before, only a dvärg's, a troll's and the draug's blows could be left so. Both run after whoever flees, in the packs too.
 
-**Where a tenth is not held.** The time a fight takes is the player's doing, and no damage of a foe changes it. A människa's rövare, two alver, the människa's bärsärk and ulvhedin, four vättar and packs of two and four vargar are off by 12 to 24% for one who stands: they fall to so few blows that one more or less is over a tenth. A varg's 70 health is the plainest case, a hair over a _Strike_ and a blow together, so that whether a third is needed is the roll's. A vätte's 40 falls to a _Strike_ and a blow as it did, but much of the heavier blow is lost on it, and with four that adds up. The människa's bärsärk is the one that matters: her blow after the roar comes just as it ends, and with the _Strike_ beside it that is most of what she has left, so that her rage is seen for 1.9 s where it was seen for 4.2.
+| Against                 | Stands: time | Stands: health          | Steps out: time | Steps out: health |
+| ----------------------- | ------------ | ----------------------- | --------------- | ----------------- |
+| Rövare, människa        | 4.9 → 5.6    | 184 → 175               | 4.9 → 5.5       | 184 → 200         |
+| two of them             | 9.7 → 11.1   | 134 → 126               | 10.5 → 12.9     | 134 → 180         |
+| Rövare, dvärg           | 7.1 → 7.0    | 156 → 170               | 7.1 → 7.3       | 200 → 200         |
+| Rövare, alv             | 6.2 → 5.8    | 194 → 200               | 6.2 → 5.8       | 194 → 200         |
+| two of them             | 10.6 → 9.2   | 150 → 150               | 11.4 → 8.9      | 146 → 150         |
+| Rövare, vätte           | 2.4 → 2.4    | 200 → 200               | 2.4 → 2.4       | 200 → 200         |
+| four of them            | 8.9 → 10.8   | 163 → 157               | 11.8 → 15.1     | 158 → 154         |
+| Rövare, troll           | 12.4 → 12.6  | 96 → 104                | 13.3 → 12.7     | 200 → 200         |
+| Bärsärk, människa       | 9.4 → 7.2    | 133 → 122               | 9.4 → 7.7       | 133 → 200         |
+| two of them             | 16.6 → 15.8  | 49 → 65                 | 16.4 → 15.6     | 33 → 171          |
+| Bärsärk, dvärg          | 14.1 → 13.8  | 59 → 62                 | 13.1 → 13.6     | 200 → 200         |
+| Bärsärk, alv            | 7.0 → 6.5    | 169 → 140               | 7.0 → 6.7       | 169 → 200         |
+| Bärsärk, vätte          | 4.8 → 5.1    | 189 → 181               | 4.8 → 5.1       | 189 → 200         |
+| Bärsärk, troll          | 14.3 → 13.8  | wins 55 → 57%           | 15.2 → 14.1     | 200 → 200         |
+| Ulvhedin, människa      | 9.5 → 8.4    | 115 → 123               | 9.5 → 8.4       | 116 → 200         |
+| Ulvhedin, dvärg         | 14.6 → 14.0  | 71 → 67                 | 13.8 → 13.5     | 200 → 200         |
+| Ulvhedin, alv           | 7.0 → 6.6    | 163 → 158               | 7.0 → 6.6       | 163 → 200         |
+| Ulvhedin, vätte         | 4.8 → 5.1    | 193 → 189               | 4.8 → 5.1       | 193 → 200         |
+| Ulvhedin, troll         | 14.9 → 15.4  | wins 49 → 50%           | 16.2 → 15.3     | 200 → 200         |
+| Draug, at night         | 12.5 → 12.2  | 115 → 113               | 14.5 → 13.3     | 200 → 200         |
+| two vargar              | 5.7 → 6.7    | 169 → 164               | 6.4 → 6.7       | 167 → 161         |
+| three vargar            | 10.6 → 11.3  | 119 → 113               | 11.8 → 11.9     | 116 → 119         |
+| four vargar             | 15.0 → 17.3  | wins 100 → 80%, 97 → 57 | 16.8 → 16.7     | 78 → 72           |
+| three under a jättevarg | 22.4 → 21.5  | wins 65 → 35%           | 22.4 → 20.9     | wins 34 → 33%     |
 
-**Recommendation.** Take all of it for the first play. One change is asked for beyond the package's limits, which left every health as it is: the bärsärk of the människor from 215 to 235 health, by which the fight lasts 9.2 s as before (9.4) and the rage is seen for 3.9 s. The ulvhedin's then follows to 245. The others wait for phase 5, when constitution makes the healths anew.
+**The packs are harder** for one who stands and runs after those who flee. Four vargar win a fight in five, where they won none, and the least health on the way is 48 where it was 68; three under a jättevarg win two of three, where it was one of three. A varg has 70 health. A _Strike_ and a blow took 57 of it and a second blow the rest; now they take 67, three short, and the next blow is 3.5 s off instead of 2.4, so that more of them flee, are run after with the others biting, and come back. One who stands and lets them flee wins as before (four: 28.5 → 30.9 s, 160 → 155 health; with a jättevarg 97 → 99%), and one who steps back from what can be left does too. The beasts' rows are as they were, since the package leaves them.
+
+**Where a tenth is not held.** The time a fight takes is the player's doing, and no damage of a foe changes it. A människa's rövare, two alver, the människa's bärsärk and ulvhedin, four vättar and packs of two and four vargar are off by 12 to 24% for one who stands: they fall to so few blows that one more or less is over a tenth. A varg's 70 health is the plainest case, as told above. A vätte's 40 falls to a _Strike_ and a blow as it did, but much of the heavier blow is lost on it, and with four that adds up. A vätte's rövare also flees below 16 health, and one blow of a sword now leaves it 2 to 13, where it left 16 to 20: struck first it runs before it has struck at all, and the four are run after. A lower threshold does not mend it: with 10 or 8 points in place of 16 the four fall in the same 10.8 s, and only one that all but never flees (2 points) brings it back to 9.1. The människa's bärsärk is the one that matters: her blow after the roar comes just as it ends, and with the _Strike_ beside it that is most of what she has left, so that her rage is seen for 1.9 s where it was seen for 4.2.
+
+**What will look odd until WP-2.173.** _Strike_ is 35 points with every weapon, as before, and the plain blow of a heavy weapon is now more than that: a människa's maul does 48 to 67 and her greatsword 48 on average. So the golden arc and the star that cost 35 vigor mark the smaller number. _Strike_ still adds its whole damage, and WP-2.173, which joins the style to the swing, ends it.
+
+**The wait between two blows** is 2.3 to 5.7 s and is told by an amber line and by the guard: nobody stands still in it now, the weight goes from foot to foot, and a beast sways twice as wide and breathes hard (`ANIMATOR_TUNING.waiting`). With the plain blows alone it is still a wait, and a fight without _Strike_ is slow.
+
+**Questions, with recommendations.** (a) The numbers above: take them for the first play. Two changes are asked for beyond the package's limits, which left every health as it is. (b) The bärsärk of the människor from 215 to 235 health, by which the fight lasts 9.2 s as before (9.4) and the rage is seen for 3.9 s; the ulvhedin's then follows to 245. **Recommended.** (c) The varg from 70 health (D-708) to 65: four of them are then beaten in 97% of the fights with 92 health left (100% and 97 before), and three under a jättevarg in 85% (65% before, so that pack grows easier than it was); two and three cost 177 and 135 left, a little less than before. At 66 it is 95% and 82%, at 64 99% and 90%. **Recommended.** (d) Shall a troll of the player's be able to step out of the smaller peoples' blows? **Recommended:** no. It is slow, has the heaviest blow, and longer warnings for its sake would slow every fight for the rest; armor and constitution (phase 5) are what should carry it. The other healths wait for phase 5 too, when constitution makes them anew.
