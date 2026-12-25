@@ -8,17 +8,19 @@ export type { AttributeId, Attributes, WeaponRule, WeaponTypeId } from './number
 export {
   attributeFactor,
   attributeFor,
+  attributeShare,
   criticalFactor,
   hasted,
   isWeapon,
   meanBlow,
   quicknessFactor,
   speedOf,
+  styleDamage,
   swingTime,
   weaponDamage,
   weaponSeconds,
   weaponSwing,
 } from './swing';
-export type { SwingMade, SwingSpec } from './swing';
+export type { StyleRule, SwingMade, SwingSpec } from './swing';
 export { explainSwing } from './explain';
 export type { SwingAccount, SwingMood } from './explain';

@@ -8,7 +8,7 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
 import { Combat } from '../src/game/combat';
-import type { CombatEvent, CombatNumbers, Fighter } from '../src/game/combat';
+import type { CombatEvent, CombatNumbers, Fighter, StyleId, StyleMode } from '../src/game/combat';
 import { Foes } from '../src/game/foes';
 import type { FOES } from '../src/game/foes';
 import type { Foe, FoeEvent, FoeKindId, FoeOverlay, SpawnOptions } from '../src/game/foes';
@@ -35,6 +35,8 @@ export interface FoesArenaOptions {
   combat?: CombatNumbers;
   /** The foes' table, for a test of its own; `FOES` if left out. */
   numbers?: typeof FOES;
+  /** When the player's styles strike; at once if left out. */
+  styles?: StyleMode;
 }
 
 /** Anything that stands on a controller: a foe, a wolf. */
@@ -46,7 +48,7 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
   const seed = opts.seed ?? 1983;
   const attempt = opts.attempt ?? 1;
   const ground = new ProvingGround(layout);
-  const combat = new Combat({ seed, attempt, ...(opts.combat ? { numbers: opts.combat } : {}) });
+  const combat = new Combat({ seed, attempt, numbers: opts.combat, styles: opts.styles });
   combat.add(combat.playerSpec());
   const field = opts.obstacles ? provingObstacles(ground) : null;
   if (field && opts.followed) {
@@ -195,7 +197,8 @@ interface Hostile extends Stander {
  * A simple scripted player (the wolves' `fightBack`, over foes and wolves alike): it stands its
  * ground, takes the nearest living hostile as its target and faces it, uses _Second wind_ under
  * 45% health, _Hamstring cut_ on a fleeing one in reach, and _Strike_ whenever vigor allows; the
- * auto-attack runs throughout. With `pursue` it runs after a target that flees; with `away` it backs
+ * auto-attack runs throughout. Where styles go with the swing it holds them as it would strike with
+ * them, and lets none go. With `pursue` it runs after a target that flees; with `away` it backs
  * away from its target all the time, and strikes whenever it may.
  */
 export function fightBack(
@@ -245,9 +248,11 @@ export function fightBack(
     }
     if (me.health < 0.45 * me.spec.health && c.check('player', 'secondWind') === null)
       c.use('player', 'secondWind');
-    else if (target.state === 'flee' && c.check('player', 'hamstring') === null)
-      c.use('player', 'hamstring');
-    else if (c.check('player', 'strike') === null) c.use('player', 'strike');
+    else {
+      const style = (s: StyleId) =>
+        me.held === s || (c.check('player', s) === null && c.use('player', s));
+      if (!(target.state === 'flee' && style('hamstring'))) style('strike');
+    }
   };
 }
 
@@ -283,10 +288,12 @@ export function scriptedFight(
     off?: number;
     /** The foes' table, for a test of its own. */
     numbers?: typeof FOES;
+    /** When the player's styles strike; at once if left out. */
+    styles?: StyleMode;
   } = {},
 ): FightResult {
-  const { numbers } = opts;
-  const a = foesArena(testLayout(), { seed, attempt, ...(numbers ? { numbers } : {}) });
+  const { numbers, styles } = opts;
+  const a = foesArena(testLayout(), { seed, attempt, numbers, styles });
   a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
   a.spawn(kind, 0, opts.off ?? 12, spawn);
@@ -335,9 +342,9 @@ export function scriptedPack(
   n: number,
   seed: number,
   attempt: number,
-  opts: { leader?: boolean; pursue?: boolean; away?: boolean } = {},
+  opts: { leader?: boolean; pursue?: boolean; away?: boolean; styles?: StyleMode } = {},
 ): { won: boolean; time: number; health: number; lowest: number; bites: number } {
-  const a = foesArena(testLayout(), { seed, attempt });
+  const a = foesArena(testLayout(), { seed, attempt, styles: opts.styles });
   a.place(0, 0, 0);
   a.wolves.spawn(a.ground.direction(0, 12), n, { leader: opts.leader ?? false });
   const script = fightBack(a, opts);

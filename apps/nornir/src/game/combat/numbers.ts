@@ -63,7 +63,11 @@ export const COMBAT = {
   },
   /** Seconds without damage dealt or taken before a fighter is out of combat and regenerates. */
   combatWindow: 6,
-  /** The three abilities (D-707). Each starts the global cooldown. */
+  /**
+   * The three abilities (D-707). Each starts the global cooldown, but for a style that goes with the
+   * swing (`Combat.styles`, WP-2.173): that one takes the swing's wind-up, and adds `base` for each
+   * second of the swing (`styleDamage`, `../rules`) in place of a damage of its own.
+   */
   abilities: {
     strike: {
       name: 'Strike',
@@ -77,6 +81,8 @@ export const COMBAT = {
        */
       seconds: 4.1,
       windup: 0.3,
+      /** With the swing: 35 points on a sword's 3.53 s, and 10 a second with every weapon. */
+      base: 10,
     },
     hamstring: {
       name: 'Hamstring cut',
@@ -88,6 +94,8 @@ export const COMBAT = {
       /** ...for this long (s). */
       duration: 8,
       windup: 0.25,
+      /** With the swing: the plain blow lands, and the cut adds nothing to it. */
+      base: 0,
     },
     secondWind: {
       name: 'Second wind',
@@ -120,5 +128,16 @@ export type CombatNumbers = typeof COMBAT;
 export type AbilityId = keyof CombatNumbers['abilities'];
 /** What lands a blow: the auto-attack or an ability that needs a target. */
 export type AttackId = 'auto' | 'strike' | 'hamstring';
+
+/** An ability of melee that a weapon strikes with (D-1030), and that may go with the swing. */
+export type StyleId = Exclude<AttackId, 'auto'>;
+
+export const isStyle = (a: AbilityId): a is StyleId => a !== 'secondWind';
+
+/**
+ * When a style strikes: at once, beside the swing and on the global cooldown (D-054), or with the
+ * next swing, chosen ahead (WP-2.173, D-1038).
+ */
+export type StyleMode = 'atOnce' | 'swing';
 
 export const ABILITY_IDS: readonly AbilityId[] = ['strike', 'hamstring', 'secondWind'];

@@ -18,6 +18,13 @@
  *   runs on while it waits, so the first blow after closing in lands at once.
  * - **The global cooldown** (1.5 s) follows every ability; vigor (100, 10 a second back) pays
  *   for _Strike_ and _Hamstring cut_; _Second wind_ has its own 45 s cooldown.
+ * - **Styles with the swing** (WP-2.173, D-1038, D-1067), the other rule for _Strike_ and _Hamstring
+ *   cut_, on trial (`styles`). `use` holds the style for the next swing, the same again lets it go,
+ *   and another takes its place: it strikes nothing, asks for no target and starts no cooldown. The
+ *   auto-attack goes by its own rules and its own timer; as it begins a swing the held style goes
+ *   with it, in one blow. The vigor is paid as that lands, and not where it comes to nothing. A style
+ *   chosen while a blow is under way waits for the next. A target lost, cleared or changed and another
+ *   weapon in hand leave it held; death, a revival and a change of the rule let it go.
  * - **Wind-ups** (D-1066). Whether a blow may be struck is settled as it begins. It is announced
  *   (`windup`) and lands its wind-up later, wherever its target has gone meanwhile and whichever way
  *   the striker faces by then: the wind-up is the time the drawing needs from the start of a swing to
@@ -43,12 +50,19 @@
 import { Vec3d, rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
-import { criticalFactor, explainSwing, hasted, weaponSeconds } from '../rules';
+import {
+  attributeShare,
+  criticalFactor,
+  explainSwing,
+  hasted,
+  styleDamage,
+  weaponSeconds,
+} from '../rules';
 import type { SwingAccount, SwingSpec } from '../rules';
 import { refusalText } from './events';
-import type { CombatAction, CombatEvent, Refusal, TargetHow } from './events';
-import { COMBAT } from './numbers';
-import type { AbilityId, AttackId, CombatNumbers } from './numbers';
+import type { CombatAction, CombatEvent, HeldHow, Refusal, TargetHow } from './events';
+import { COMBAT, isStyle } from './numbers';
+import type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
 import { NO_SHAPE } from './shapeClock';
 import { playerSwing } from './weapon';
 
@@ -83,6 +97,8 @@ interface Blow {
   at: number;
   /** The auto-attack it was struck with: it lands as that, whatever is in the hands by then. */
   swing: SwingSpec;
+  /** Where a style went with the swing: the vigor it costs, and the time the swing takes (s). */
+  style?: { vigor: number; every: number };
 }
 
 /** A fighter: its spec, where the host last put it, and its state in the fight. */
@@ -106,6 +122,8 @@ export class Fighter {
   swungAt = -Infinity;
   /** When the global cooldown ends (s). */
   gcdUntil = 0;
+  /** The style that goes with its next swing, where styles do (`Combat.styles`). */
+  held: StyleId | null = null;
   /** When each ability's own cooldown ends (s). */
   readonly ready = new Map<AbilityId, number>();
   /** Slowed to `slowFactor` of its speed until `slowUntil` (s). */
@@ -163,15 +181,35 @@ export interface CombatOptions {
   attempt: number;
   /** The numbers to run on; `COMBAT` by default. */
   numbers?: CombatNumbers;
+  /** When a style strikes; at once by default. */
+  styles?: StyleMode;
 }
 
 /** What an auto-attack is waiting for, for the interface. */
 export type SwingState =
   'swinging' | 'none' | 'targetDead' | 'notHostile' | 'sight' | 'range' | 'facing' | 'dead';
 
+/** A style as it stands for a fighter's next swing, for an interface (`Combat.styleAccount`). */
+export interface StyleAccount {
+  /** Whether it is the one that is held. */
+  held: boolean;
+  /** The vigor it will take as it lands. */
+  vigor: number;
+  /** Whether there will be that much as the next swing is due. */
+  enough: boolean;
+  /** Seconds until that. */
+  due: number;
+  /** `swinging` where it goes with the swing as that is due; else what the swing waits for, and it too. */
+  state: SwingState;
+  /** The least and the most it adds to the blow, in whole points; a critical hit adds more. */
+  adds: [number, number];
+}
+
 const d = new Vec3d();
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
 const EPS = 1e-9;
+/** And vigor this much (points), summed over the steps of a swing. */
+const SHORT = 1e-6;
 /**
  * A fighter's velocity is eased over this long (s): the host moves its bodies in steps of their
  * own, two of them in one frame and none in the next.
@@ -189,6 +227,7 @@ export class Combat {
   sight: (from: Fighter, to: Fighter) => boolean = () => true;
   /** The auto-attack of who has none of its own: a plain player's sword. */
   private readonly plain: SwingSpec;
+  private mode: StyleMode;
   private readonly rolls: Rng;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
@@ -196,7 +235,20 @@ export class Combat {
   constructor(opts: CombatOptions) {
     this.n = opts.numbers ?? COMBAT;
     this.plain = playerSwing([], null, this.n);
+    this.mode = opts.styles ?? 'atOnce';
     this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
+  }
+
+  /** When a style strikes: at once, or with the next swing. */
+  get styles(): StyleMode {
+    return this.mode;
+  }
+
+  /** Changes the rule. What is held is let go; a blow under way lands by the rule it was begun by. */
+  setStyles(mode: StyleMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    for (const f of this.fighters.values()) this.hold(f, null, 'mode');
   }
 
   /** Adds a fighter; its id must be new. */
@@ -243,6 +295,28 @@ export class Combat {
     const f = this.get(id);
     const { might, critical } = f;
     return explainSwing(this.swingOf(f), { haste: f.haste + f.swift, might, critical });
+  }
+
+  /**
+   * What a style would do with a fighter's next swing, held or not: what it costs and adds, and
+   * whether it goes as the swing is due or waits. Of styles that strike at once it says nothing.
+   */
+  styleAccount(id: string, style: StyleId): StyleAccount {
+    const f = this.get(id);
+    const at = Math.max(this.time, f.swingAt);
+    const { vigor } = this.n.abilities[style];
+    const swing = this.swingOf(f);
+    const [lo, hi] = swing.damage;
+    const mean = this.styleAdds(style, swing, this.every(f), 1);
+    const adds = (blow: number) => Math.round((mean * blow) / ((lo + hi) / 2));
+    return {
+      held: f.held === style,
+      vigor,
+      enough: this.vigorAt(f, at) >= vigor - SHORT,
+      due: at - this.time,
+      state: this.swingState(id),
+      adds: [adds(lo), adds(hi)],
+    };
   }
 
   /** How far a fighter is on the way to its next swing: 0 as the last one begins, 1 once it may. */
@@ -367,25 +441,39 @@ export class Combat {
     for (const g of this.fighters.values()) if (g.target === id) this.setTarget(g, null, 'gone');
   }
 
-  /** Why `ability` would be refused now, or null if it would fire. */
+  /** Why `ability` would be refused now, or null if it would fire, or be held or let go. */
   check(id: string, ability: AbilityId): Refusal | null {
     const f = this.get(id);
     const a = this.n.abilities[ability];
     if (f.dead) return { reason: 'dead' };
+    if (this.withSwing(ability)) {
+      if (f.held === ability) return null;
+      const { vigor } = this.n.abilities[ability];
+      const due = Math.max(this.time, f.swingAt);
+      return this.vigorAt(f, due) < vigor - SHORT ? { reason: 'vigor', value: vigor } : null;
+    }
     const own = (f.ready.get(ability) ?? 0) - this.time;
     const gcd = f.gcdUntil - this.time;
     if (own > EPS && own >= gcd) return { reason: 'cooldown', value: own };
     if (gcd > EPS) return { reason: 'globalCooldown', value: gcd };
-    if (f.vigor < a.vigor) return { reason: 'vigor', value: a.vigor };
+    if (this.vigorAt(f, this.time) < a.vigor) return { reason: 'vigor', value: a.vigor };
     if (ability === 'secondWind') return null;
     return this.attackRefusal(f, this.n.melee.arc, this.n.melee.reach);
   }
 
-  /** Uses an ability; false, with a `refused` event, if it may not. */
+  /**
+   * Uses an ability; false, with a `refused` event, if it may not. A style that goes with the swing
+   * is held for it, or let go if it was held (a `held` event).
+   */
   use(id: string, ability: AbilityId): boolean {
     const f = this.get(id);
     const r = this.check(id, ability);
     if (r) return this.refuse(f, ability, r);
+    if (this.withSwing(ability)) {
+      if (f.held === ability) this.hold(f, null, 'letGo');
+      else this.hold(f, ability, 'chosen');
+      return true;
+    }
     const a = this.n.abilities[ability];
     f.vigor -= a.vigor;
     f.gcdUntil = this.time + this.n.globalCooldown;
@@ -415,8 +503,12 @@ export class Combat {
     return r.reason as SwingState;
   }
 
-  /** Seconds until `ability` may be used again (the larger of its own cooldown and the global one). */
+  /**
+   * Seconds until `ability` may be used again (the larger of its own cooldown and the global one);
+   * none for a style that goes with the swing.
+   */
   cooldown(id: string, ability: AbilityId): number {
+    if (this.withSwing(ability)) return 0;
     const f = this.get(id);
     return Math.max(0, f.gcdUntil - this.time, (f.ready.get(ability) ?? 0) - this.time);
   }
@@ -453,6 +545,7 @@ export class Combat {
   revive(id: string): void {
     const f = this.get(id);
     this.interrupt((b) => b.from === f || b.to === f);
+    this.hold(f, null, 'revive');
     f.dead = false;
     f.health = f.spec.health;
     f.vigor = f.spec.vigor ? this.n.vigor.max : 0;
@@ -527,9 +620,12 @@ export class Combat {
       const to = this.get(f.target);
       // On time, the cadence holds whatever the step; after a wait, it starts from now.
       f.swungAt = now - f.swingAt <= dt + EPS ? f.swingAt : now;
-      f.swingAt = f.swungAt + hasted(s.interval, f.haste + f.swift);
+      const every = this.every(f);
+      f.swingAt = f.swungAt + every;
       this.fought(f, to);
-      this.windup(f, to, 'auto', s.windup);
+      const style = this.takeHeld(f);
+      if (style) this.windup(f, to, style.id, s.windup, { vigor: style.vigor, every });
+      else this.windup(f, to, 'auto', s.windup);
     }
   }
 
@@ -564,10 +660,78 @@ export class Combat {
     return f.spec.swing ?? this.plain;
   }
 
-  private windup(f: Fighter, to: Fighter, ability: AttackId, duration: number): void {
+  /** The time a fighter's next swing takes (s): after its haste, and never under the floor. */
+  private every(f: Fighter): number {
+    return hasted(this.swingOf(f).interval, f.haste + f.swift);
+  }
+
+  private windup(
+    f: Fighter,
+    to: Fighter,
+    ability: AttackId,
+    duration: number,
+    style?: Blow['style'],
+  ): void {
     this.emit({ type: 'windup', time: this.time, id: f.id, target: to.id, ability, duration });
     const swing = this.swingOf(f);
-    this.blows.push({ from: f, to, ability, at: this.time + duration, swing });
+    this.blows.push({ from: f, to, ability, at: this.time + duration, swing, style });
+  }
+
+  // --- Styles with the swing -----------------------------------------------------------------
+
+  /** Whether an ability is a style, and styles go with the swing. */
+  private withSwing(ability: AbilityId): ability is StyleId {
+    return this.mode === 'swing' && isStyle(ability);
+  }
+
+  /** What a style adds (points) to a blow of `swing` that takes `every` s; `spread` is its draw. */
+  private styleAdds(style: StyleId, swing: SwingSpec, every: number, spread: number): number {
+    return styleDamage(this.n.abilities[style], every, attributeShare(swing) * spread);
+  }
+
+  /**
+   * The vigor there will be at `at` (s), now or later: what comes back by then, less the styles on
+   * their way. One that lands later than `at` is owed already.
+   */
+  private vigorAt(f: Fighter, at: number): number {
+    if (!f.spec.vigor) return f.vigor;
+    const { max, regen } = this.n.vigor;
+    let { vigor } = f;
+    let from = this.time;
+    let owed = 0;
+    const until = (t: number) => {
+      vigor = Math.min(max, vigor + regen * Math.max(0, t - from));
+      from = Math.max(from, t);
+    };
+    const paid = this.blows.filter((b) => b.from === f && b.style).sort((p, q) => p.at - q.at);
+    for (const { at: lands, style } of paid) {
+      if (lands > at) owed += style!.vigor;
+      else {
+        until(lands);
+        vigor -= style!.vigor;
+      }
+    }
+    until(at);
+    return vigor - owed;
+  }
+
+  /** Holds a style for the next swing, or none, and tells of it where that is a change. */
+  private hold(f: Fighter, style: StyleId | null, how: HeldHow): void {
+    const was = f.held;
+    if (was === style) return;
+    f.held = style;
+    this.emit({ type: 'held', time: this.time, id: f.id, style, was, how });
+  }
+
+  /** The held style, for the swing that begins now; none, and the refusal is told, short of vigor. */
+  private takeHeld(f: Fighter): { id: StyleId; vigor: number } | null {
+    const id = f.held;
+    if (id === null) return null;
+    const { vigor } = this.n.abilities[id];
+    const enough = this.vigorAt(f, this.time) >= vigor - SHORT;
+    if (!enough) this.refuse(f, id, { reason: 'vigor', value: vigor });
+    this.hold(f, null, enough ? 'struck' : 'vigor');
+    return enough ? { id, vigor } : null;
   }
 
   /** Breaks off the blows on their way that are `those`. */
@@ -589,7 +753,7 @@ export class Combat {
 
   /** A blow at the end of its wind-up: it lands, unless one of the two is dead by then. */
   private land(b: Blow): void {
-    const { from, to, ability, swing } = b;
+    const { from, to, ability, swing, style } = b;
     if (from.dead || to.dead) {
       this.emit({
         type: 'miss',
@@ -603,29 +767,35 @@ export class Combat {
     }
     this.fought(from, to);
     if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
-    if (ability === 'hamstring') {
-      const h = this.n.abilities.hamstring;
-      to.slowUntil = this.time + h.duration;
-      to.slowFactor = h.slow;
-      this.emit({
-        type: 'slow',
-        time: this.time,
-        id: from.id,
-        target: to.id,
-        factor: h.slow,
-        duration: h.duration,
-      });
+    if (ability === 'hamstring' && !style) {
+      this.slow(from, to);
       return;
     }
     const [lo, hi] = swing.damage;
     // One draw for whatever lands: a blow of the weapon, or Strike with the weapon's own spread.
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
-    if (ability === 'strike')
+    // The style's part of it, by the same draw: no might is in it, for that is the weapon's.
+    let part = 0;
+    if (style && ability !== 'auto') {
+      from.vigor = Math.max(0, from.vigor - style.vigor);
+      part = this.styleAdds(ability, swing, style.every, amount / ((lo + hi) / 2));
+      amount = amount * from.might + part;
+    } else if (ability === 'strike')
       amount *= weaponSeconds(swing, this.n.abilities.strike.seconds) / ((lo + hi) / 2);
     else amount *= from.might;
-    if (from.critical) amount *= criticalFactor(this.rolls.nextFloat());
-    amount = Math.round(amount * from.dealt * to.taken);
-    this.damage(to, amount, from.id, ability, from.critical);
+    // A critical hit is one as a whole.
+    const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
+    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken);
+    this.damage(to, scaled(amount), from.id, ability, from.critical, style && scaled(part));
+    if (style && ability === 'hamstring' && !to.dead) this.slow(from, to);
+  }
+
+  /** Hamstring cut's: the target goes at a share of its speed for a while. */
+  private slow(from: Fighter, to: Fighter): void {
+    const { slow: factor, duration } = this.n.abilities.hamstring;
+    to.slowUntil = this.time + duration;
+    to.slowFactor = factor;
+    this.emit({ type: 'slow', time: this.time, id: from.id, target: to.id, factor, duration });
   }
 
   private damage(
@@ -634,6 +804,7 @@ export class Combat {
     by: string | null,
     ability?: AttackId,
     critical = false,
+    style?: number,
   ): void {
     to.health = Math.max(0, to.health - amount);
     if (by !== null && ability)
@@ -646,6 +817,7 @@ export class Combat {
         amount,
         health: to.health,
         ...(critical ? { critical: true } : {}),
+        ...(style !== undefined ? { style } : {}),
       });
     if (to.health <= 0) this.die(to, by);
   }
@@ -658,6 +830,7 @@ export class Combat {
     f.slowFactor = 1;
     this.interrupt((b) => b.from === f);
     this.emit({ type: 'death', time: this.time, id: f.id, by });
+    this.hold(f, null, 'death');
     if (f.target !== null) this.setTarget(f, null, 'death');
     // Fighters that took it as their target because it struck them let it go.
     for (const g of this.fighters.values())
