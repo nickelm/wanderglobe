@@ -12,11 +12,18 @@ import {
   settlementStateAt,
   sizeOf,
 } from '../../history/record/timeline';
-import type { Cause, EntityRef, HistoryEvent, Traits } from '../../history/record/types';
+import type {
+  Cause,
+  Deed,
+  Effect,
+  EntityRef,
+  HistoryEvent,
+  Traits,
+} from '../../history/record/types';
 import { BIOMES, PROVINCES, ROCKS } from '../../history/snapshot/tables';
 import { about, cap, count, h, plural, svg } from './dom';
 import type { Child } from './dom';
-import { kindWord } from './model';
+import { deedLevels, effectWords, eventWord, traceAge } from './model';
 import type { Model } from './model';
 import { css, factionFill } from './palette';
 import type { Rgb } from './palette';
@@ -1124,7 +1131,6 @@ export class Panel {
     const { model } = this;
     const w = model.record.wars[id];
     const fights = events.filter((e) => e.kind === 'battle' || e.kind === 'siege');
-    const taken = events.filter((e) => e.kind === 'conquest').length;
     const side = (realms: readonly number[]): Child =>
       realms.map((r, i) => [
         i > 0 ? h('br') : null,
@@ -1153,11 +1159,20 @@ export class Panel {
           [
             [fights.filter((e) => e.kind === 'battle').length, 'battle'] as const,
             [fights.filter((e) => e.kind === 'siege').length, 'siege'] as const,
-            [taken, 'region'] as const,
           ]
             .filter(([n]) => n > 0)
-            .map(([n, what]) => plural(n, what) + (what === 'region' ? ' taken' : ''))
+            .map(([n, what]) => plural(n, what))
             .join(', '),
+        ],
+        [
+          'Land taken',
+          model
+            .landTaken(id)
+            .map((x, i) => [
+              i > 0 ? h('br') : null,
+              `${plural(x.regions, 'district')} by `,
+              this.link(`realm/${x.realm}`, w.start),
+            ]),
         ],
       ]),
       h('div', { class: 'actions' }, this.goButton(w.start)),
@@ -1519,6 +1534,7 @@ export class Panel {
           ),
         ),
       ),
+      this.deeds(record.deeds.filter((d) => d.faction === id)),
       this.events(events, 'How it came to be'),
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
   }
@@ -1576,12 +1592,21 @@ export class Panel {
       this.header(
         `trace/${id}`,
         cap(t.kind),
-        t.left >= 0 ? `made ${t.made}, left ${t.left}` : `made ${t.made}, still kept`,
+        t.left < 0
+          ? `made ${t.made}, still kept`
+          : `made ${t.made}${t.left > t.made ? `, left ${t.left}` : ''}`,
       ),
       t.text ? h('p', {}, this.sentence(t.text, t.left >= 0 ? t.left : this.model.end)) : null,
       this.facts([
-        ['State', `${cap(t.state)}, ${plural(t.age, 'year')} old`],
-        [
+        ['State', `${cap(t.state)}, ${traceAge(t)}`],
+        ['Holds', t.kind === 'tomb' && t.person >= 0 && this.link(`person/${t.person}`, t.made)],
+        // The dead raised no tomb, and a scar and a field of battle were built by no one.
+        t.kind === 'tomb' && ['Raised by', t.realm >= 0 && this.link(`realm/${t.realm}`, t.made)],
+        t.kind === 'scar' && [
+          'Shard kept by',
+          t.realm >= 0 && this.link(`realm/${t.realm}`, t.made),
+        ],
+        !['tomb', 'scar', 'battlefield'].includes(t.kind) && [
           'Built by',
           [
             t.person >= 0
@@ -1682,6 +1707,7 @@ export class Panel {
       this.strip('What they believed', t.faith.changesOf(id), 'faith', (f) =>
         this.hooks.familyColor('faiths', f),
       ),
+      this.deeds(record.deeds.filter((d) => d.region === id)),
       settlements.length > 0 &&
         this.section(
           'Settlements',
@@ -1742,17 +1768,23 @@ export class Panel {
     if (!e) return [h('p', {}, 'No such event.')];
     const named = e.name !== undefined;
     const outbreak = model.outbreaks.find((o) => o.events.includes(id));
+    const deed = e.kind === 'deed' && model.record.deeds.find((d) => d.event === id);
+    // Where a realm's loss is the sum of its districts', the districts are told apart from it.
+    const total = e.effects.some((x) => isToll(x) && x.ref.startsWith('realm/'));
+    const byDistrict = e.effects.filter((x) => total && isToll(x) && x.ref.startsWith('region/'));
+    const changed = e.effects.filter((x) => !byDistrict.includes(x));
     return [
       named
-        ? this.header(`event/${id}`, cap(kindWord(e.kind)), String(e.year))
+        ? this.header(`event/${id}`, cap(eventWord(e)), String(e.year))
         : h(
             'header',
             { class: 'entity' },
-            h('p', { class: 'kind' }, cap(kindWord(e.kind))),
+            h('p', { class: 'kind' }, cap(eventWord(e))),
             h('h2', {}, `The year ${e.year}`),
           ),
       h('p', { class: 'lead' }, this.sentence(e.text, e.year)),
       this.facts([
+        ['For heroes', deed && this.deedLine(deed)],
         ['Where', e.region >= 0 && this.link(`region/${e.region}`, e.year)],
         ['War', e.war !== undefined && this.link(`war/${e.war}`, e.year)],
         [
@@ -1764,30 +1796,8 @@ export class Panel {
               this.link(w.ref, e.year),
             ]),
         ],
-        [
-          'Changed',
-          e.effects.length > 0 &&
-            h(
-              'ul',
-              { class: 'forms' },
-              e.effects
-                .slice(0, 14)
-                .map((x) =>
-                  h(
-                    'li',
-                    {},
-                    this.link(x.ref, e.year),
-                    ` ${x.text ?? x.what}`,
-                    x.amount !== undefined && Math.abs(x.amount) >= 1
-                      ? `, ${about(Math.abs(x.amount))}`
-                      : '',
-                  ),
-                ),
-              e.effects.length > 14
-                ? h('li', { class: 'soft' }, `and ${e.effects.length - 14} more`)
-                : null,
-            ),
-        ],
+        ['Changed', this.effects(e, changed, total)],
+        ['By district', this.effects(e, byDistrict, false)],
         [
           'Spread',
           outbreak &&
@@ -1797,6 +1807,45 @@ export class Panel {
       ]),
       ...this.causality(e),
     ];
+  }
+
+  /** What became of whom, a line each. */
+  private effects(e: HistoryEvent, all: readonly Effect[], inAll: boolean): Child {
+    if (all.length === 0) return null;
+    const line = (x: Effect): Child => [
+      this.link(x.ref, x.year ?? e.year, cap(this.model.name(x.ref, x.year ?? e.year))),
+      ` ${effectWords(x)}`,
+      inAll && isToll(x) ? ' in all' : '',
+      x.year !== undefined && x.year !== e.year
+        ? `, ${x.ref.startsWith('region/') ? 'in' : 'from'} ${x.year}`
+        : '',
+    ];
+    return h(
+      'ul',
+      { class: 'forms' },
+      all.slice(0, 14).map((x) => h('li', {}, line(x))),
+      all.length > 14 ? h('li', { class: 'soft' }, `and ${all.length - 14} more`) : null,
+    );
+  }
+
+  /** A deed as a link, with whom it would suit. */
+  private deedLine(d: Deed): Child {
+    return [
+      this.link(`deed/${d.id}`, d.year, cap(this.model.name(`deed/${d.id}`))),
+      h('span', { class: 'soft' }, `, ${deedLevels(d)}`),
+    ];
+  }
+  private deeds(all: readonly Deed[]): HTMLElement | null {
+    const free = all.filter((d) => d.claimants.length === 0);
+    if (free.length === 0) return null;
+    return this.section(
+      'Deeds nobody has claimed',
+      this.list(
+        free.map((d) => [h('span', { class: 'years' }, d.year), this.deedLine(d)]),
+        'deeds',
+        6,
+      ),
+    );
   }
 
   private deed(id: number): HTMLElement[] {
@@ -1813,7 +1862,7 @@ export class Panel {
         ['Where', this.link(`region/${d.region}`, d.year)],
         ['Remembered by', d.realm >= 0 && this.link(`realm/${d.realm}`, d.year)],
         ['Faction', d.faction >= 0 && this.link(`faction/${d.faction}`)],
-        ['Fit for', `levels ${d.levels[0]} to ${d.levels[1]}, a company of ${d.company}`],
+        ['Fit for', `${deedLevels(d)}, a company of ${d.company}`],
         ['Did not come back', d.fallen > 0 && String(d.fallen)],
         ['Claimed by', d.claimants.length > 0 ? d.claimants.join(', ') : 'no one'],
       ]),
@@ -1857,4 +1906,6 @@ export class Panel {
   }
 }
 
+/** People lost, to be summed over districts. */
+const isToll = (x: Effect): boolean => x.what === 'lost' && x.text === 'people';
 const sentenceEnd = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);

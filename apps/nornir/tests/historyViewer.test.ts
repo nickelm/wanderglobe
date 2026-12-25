@@ -3,10 +3,19 @@ import { CubeGrid } from '@nickelm/wanderglobe/core';
 import type { Box, LabelRequest } from '../src/app/history/labels';
 import { overlaps, placeLabels, splitName } from '../src/app/history/labels';
 import { buildMesh } from '../src/app/history/mesh';
+import { effectWords, eventWord, Model, traceAge } from '../src/app/history/model';
 import { contrast, factionFill, mix, realmFill, themeOf, toLab } from '../src/app/history/palette';
 import type { Dir } from '../src/app/history/projection';
 import { bestCenter, dirOf, latLonOf, Projection } from '../src/app/history/projection';
 import { lanes, TimeScale } from '../src/app/history/scale';
+import type {
+  Effect,
+  EntityRef,
+  HistoryEvent,
+  HistoryRecord,
+  Trace,
+} from '../src/history/record/types';
+import type { HistorySnapshot } from '../src/history/snapshot/format';
 
 const angle = (a: Dir, b: Dir): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -251,5 +260,138 @@ describe('the colors', () => {
           const [a, b] = [toLab(factionFill(i, dark)), toLab(factionFill(j, dark))];
           expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeGreaterThan(0.12);
         }
+  });
+});
+
+describe('what an event did, in words', () => {
+  const said = (what: Effect['what'], ref: EntityRef, text?: string, amount?: number): string =>
+    effectWords({ what, ref, text, amount });
+
+  it('tells a gain from a loss', () => {
+    expect(said('gained', 'realm/1', 'districts', 4)).toBe('gained 4 districts');
+    expect(said('lost', 'realm/2', 'districts', 1)).toBe('lost 1 district');
+    expect(said('gained', 'realm/1', 'a vassal')).toBe('gained a vassal');
+    expect(said('lost', 'realm/2', 'a vassal')).toBe('lost a vassal');
+    expect(said('lost', 'person/3', 'the throne')).toBe('lost the throne');
+    expect(said('lost', 'region/3', 'people', 1234)).toBe('lost about 1,230 people');
+    expect(said('lost', 'realm/3', '30% of its harvests', 0.3)).toBe('lost 30% of its harvests');
+  });
+
+  it('says what became of realms, towns and shards', () => {
+    expect(said('changed', 'realm/1', 'empire')).toBe('became an empire');
+    expect(said('founded', 'realm/1', undefined, 3)).toBe('was founded, with 3 districts');
+    expect(said('ended', 'realm/1', undefined, 43)).toBe('came to an end, with 43 districts left');
+    expect(said('founded', 'settlement/1', 'again')).toBe('was founded again');
+    expect(said('changed', 'settlement/1', undefined, 729)).toBe('had about 730 people now');
+    expect(said('gained', 'settlement/1', 'became the capital')).toBe('became the capital');
+    // With or without its strength.
+    expect(said('changed', 'shard/1', 'stirred', 2.1)).toBe('stirred');
+    expect(said('changed', 'shard/1', 'stirred')).toBe('stirred');
+  });
+
+  it('calls it a union only where two realms joined, and counts a ruin from when it was left', () => {
+    const joins = (role: string): string =>
+      eventWord({
+        kind: 'realm-joins',
+        who: [{ role, ref: 'realm/1' }],
+      } as unknown as HistoryEvent);
+    expect(joins('realm')).toBe('new land');
+    expect(joins('joined')).toBe('union');
+    expect(traceAge({ made: 555, left: 810, age: 2190 } as Trace)).toBe('left 2,190 years ago');
+    expect(traceAge({ made: 801, left: 801, age: 2199 } as Trace)).toBe('2,199 years old');
+    expect(traceAge({ made: 2000, left: -1, age: 1000 } as Trace)).toBe('1,000 years old');
+  });
+});
+
+describe('the model', () => {
+  // Nine districts in a row along the equator, the first of them an islet far from the rest.
+  const lons = [-90, 10, 14, 18, 22, 26, 30, 34, 38];
+  const regions = lons.length;
+  const none = { year: new Int16Array(), region: new Int16Array(), value: new Int16Array() };
+  const nobody = { ...none, event: new Int32Array() };
+  // Realm 0 has them all; in war 0 realm 1 takes 2, 3 and 4, and realm 0 takes 3 back.
+  const changes = [
+    ...lons.map((_, r) => [0, r, 0, 0]),
+    [10, 2, 1, 1],
+    [11, 3, 1, 2],
+    [11, 4, 1, 2],
+    [12, 3, 0, 3],
+    [40, 5, 1, 4],
+  ];
+  const column = (k: number): number[] => changes.map((c) => c[k]);
+  const event = (id: number, kind: string, war?: number): object => ({
+    id,
+    year: id === 0 ? 0 : 9 + id,
+    kind,
+    region: 2,
+    who: [],
+    because: [],
+    effects: [],
+    led: [],
+    weight: 0,
+    war,
+    text: '',
+  });
+  const empty = { faiths: [], shards: [], cultures: [], settlements: [], deeds: [], features: [] };
+  const record = {
+    ...empty,
+    startYear: 0,
+    endYear: 100,
+    names: [],
+    treaties: [],
+    ages: [],
+    traces: [],
+    persons: [],
+    dynasties: [],
+    events: [
+      event(0, 'realm-founded'),
+      event(1, 'conquest', 0),
+      event(2, 'battle', 0),
+      event(3, 'siege', 0),
+      event(4, 'realm-joins'),
+    ],
+    realms: [0, 1].map((id) => ({ id, born: 0, died: -1, overlords: [], capitals: [] })),
+    wars: [{ id: 0, start: 10, end: 12, attackers: [1], defenders: [0], goal: 2, events: [1, 2] }],
+    factions: [{ id: 0, regions: [0, 1, 2, 3, 4, 5, 6], realms: [], capital: -1 }],
+    tribes: [{ id: 0, regions: [7, 8], home: 7 }],
+    regions: {
+      owner: {
+        year: Int16Array.from(column(0)),
+        region: Int16Array.from(column(1)),
+        value: Int16Array.from(column(2)),
+        event: Int32Array.from(column(3)),
+      },
+      culture: nobody,
+      faith: nobody,
+      sampleYears: Int16Array.from([0]),
+      people: new Uint32Array(regions),
+      corruption: new Uint8Array(regions),
+      capacity: new Float32Array(regions),
+    },
+  } as unknown as HistoryRecord;
+  const snapshot = {
+    regions: {
+      count: regions,
+      area: new Float32Array(regions).fill(1),
+      dir: Float32Array.from(lons.flatMap((lon) => dirOf(0, lon))),
+    },
+    edges: { a: [], b: [], count: 0 },
+    features: [],
+  } as unknown as HistorySnapshot;
+  const model = new Model(snapshot, record);
+
+  it('counts the land each side took in a war, in fights of every kind', () => {
+    expect(model.landTaken(0)).toEqual([
+      { realm: 1, regions: 3 },
+      { realm: 0, regions: 1 },
+    ]);
+  });
+
+  it('shows a faction in the middle of its land, not on its first islet', () => {
+    expect(angle([...model.placeOf('faction/0', 100)!] as Dir, dirOf(0, 18))).toBeLessThan(0.2);
+  });
+
+  it('knows whose home a district is', () => {
+    expect([...model.tribeOf]).toEqual([-1, -1, -1, -1, -1, -1, -1, 0, 0]);
   });
 });

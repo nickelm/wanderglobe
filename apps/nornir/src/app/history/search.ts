@@ -54,11 +54,10 @@ export class SearchBox {
           {
             role: 'option',
             id: `found-${i}`,
-            // Before the blur that would close the list.
-            onpointerdown: (ev: Event) => {
-              ev.preventDefault();
-              this.take(e);
-            },
+            // The box keeps its focus, so the list stands until the click; taken any earlier, a
+            // tap would go on to what lies under the list.
+            onpointerdown: (ev: Event) => ev.preventDefault(),
+            onclick: () => this.take(e),
           },
           h('span', {}, cap(e.name)),
           h('span', { class: 'soft' }, e.note),

@@ -1,12 +1,13 @@
 /** The map's key: what its colors mean, and its marks, each with a switch. */
 import { splitRef } from '../../history/chronicle/prose';
 import type { EntityRef } from '../../history/record/types';
-import { about, cap, count, h, plural } from './dom';
+import { about, cap, count, h } from './dom';
 import { drawCapital, drawFight, drawPlace, drawRuin, drawShard, drawTrace } from './glyphs';
 import { DENSITY_TOP } from './mapView';
 import type { MapView, MarkKind, Shown } from './mapView';
+import { traceAge } from './model';
 import type { Layer, Model } from './model';
-import { corruptionRamp, css, factionFill, peopleRamp, themeOf } from './palette';
+import { corruptionRamp, css, factionFill, peopleRamp, themeOf, tribeFill } from './palette';
 import type { Ramp, Theme } from './palette';
 
 export interface LegendHooks {
@@ -234,6 +235,14 @@ export class Legend {
             ),
           );
         }),
+        kind === 'faction' && model.record.tribes.length > 0
+          ? h(
+              'li',
+              {},
+              h('span', { class: 'swatch', style: `background:${css(tribeFill(dark))}` }),
+              'Tribes, under no realm',
+            )
+          : null,
       ),
       order.length > shown.length
         ? h('p', { class: 'soft' }, `and ${order.length - shown.length} smaller`)
@@ -268,8 +277,7 @@ export class Legend {
         `${record.events[id].year}${record.events[id].war !== undefined ? `, in ${model.name(`war/${record.events[id].war}`, year)}` : ''}`,
       );
     if (kind === 'shard') lines.push(`shard of ${record.shards[id].aspect}`);
-    if (kind === 'trace')
-      lines.push(`${record.traces[id].kind}, ${plural(record.traces[id].age, 'year')} old`);
+    if (kind === 'trace') lines.push(`${record.traces[id].kind}, ${traceAge(record.traces[id])}`);
     if (region >= 0) {
       if (kind !== 'region' && kind !== 'settlement')
         lines.push(cap(model.name(`region/${region}`, year)));

@@ -172,6 +172,8 @@ export const realmFill = (index: number, dark: boolean): Rgb =>
   (dark ? REALMS_DARK : REALMS)[((index % REALMS.length) + REALMS.length) % REALMS.length];
 export const factionFill = (index: number, dark: boolean): Rgb =>
   (dark ? FACTIONS_DARK : FACTIONS)[index % FACTIONS.length];
+/** The land of the tribes, whom no faction has: one gray. */
+export const tribeFill = (dark: boolean): Rgb => hex(dark ? '#5d5a54' : '#c3bfb5');
 
 /**
  * Fills for things that descend from each other, cultures and faiths: a family shares a hue, and

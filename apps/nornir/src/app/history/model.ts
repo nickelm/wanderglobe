@@ -4,17 +4,21 @@
  */
 import type { HistorySnapshot } from '../../history/snapshot/format';
 import { Chronicle } from '../../history/chronicle/chronicle';
-import { nameIdOf, nameOf, splitRef } from '../../history/chronicle/prose';
+import { nameIdOf, nameOf, plain, splitRef } from '../../history/chronicle/prose';
 import { aliveAt, lastAt, Timeline } from '../../history/record/timeline';
 import type {
+  Deed,
+  Effect,
   EntityKind,
   EntityRef,
   EventKind,
   HistoryEvent,
   HistoryRecord,
   Realm,
+  Trace,
   War,
 } from '../../history/record/types';
+import { about, plural } from './dom';
 
 export const LAYERS = [
   'realms',
@@ -83,6 +87,8 @@ export class Model {
   /** Regions a war was fought in or over. */
   readonly warRegions: Set<number>[];
   readonly factionOf: Int16Array;
+  /** The tribe of today a region is home to, −1 for none. */
+  readonly tribeOf: Int16Array;
   readonly totalArea: number;
   /** Neighbors of region r: [starts[r], starts[r + 1]) of `near`. */
   readonly nearStarts: Uint32Array;
@@ -167,6 +173,8 @@ export class Model {
 
     this.factionOf = new Int16Array(this.regions).fill(-1);
     for (const f of record.factions) for (const r of f.regions) this.factionOf[r] = f.id;
+    this.tribeOf = new Int16Array(this.regions).fill(-1);
+    for (const t of record.tribes) for (const r of t.regions) this.tribeOf[r] = t.id;
 
     this.state = {
       year: NaN,
@@ -261,7 +269,23 @@ export class Model {
   }
 
   name(ref: string, year = this.end): string {
-    return nameOf(this.record, ref, year);
+    const [kind, id] = splitRef(ref);
+    const deed = kind === 'deed' ? this.record.deeds[id] : undefined;
+    return deed ? plain(this.record, deed.what, deed.year) : nameOf(this.record, ref, year);
+  }
+
+  /** What each realm took of the others in a war, by the districts that changed hands. */
+  landTaken(war: number): { realm: number; regions: number }[] {
+    const { owner } = this.record.regions;
+    const taken = new Map<number, Set<number>>();
+    for (let i = 0; i < owner.year.length; i++) {
+      const realm = owner.value[i];
+      if (realm < 0 || this.record.events[owner.event[i]]?.war !== war) continue;
+      const set = taken.get(realm);
+      if (set) set.add(owner.region[i]);
+      else taken.set(realm, new Set([owner.region[i]]));
+    }
+    return [...taken].map(([realm, regions]) => ({ realm, regions: regions.size }));
   }
 
   /** When an entity was, first year and last; the last is the end where it still is. */
@@ -344,6 +368,19 @@ export class Model {
     }
   }
 
+  /** Of some regions, the one nearest the middle of them all. */
+  private middleOf(regions: readonly number[]): readonly number[] | null {
+    const dirs = regions.map((r) => this.regionDir(r));
+    const sum = [0, 1, 2].map((k) => dirs.reduce((n, d) => n + d[k], 0));
+    let best: readonly number[] | null = null;
+    let most = -Infinity;
+    for (const d of dirs) {
+      const near = d[0] * sum[0] + d[1] * sum[1] + d[2] * sum[2];
+      if (near > most) [best, most] = [d, near];
+    }
+    return best;
+  }
+
   /** A point to show an entity at. */
   placeOf(ref: EntityRef, year: number): readonly number[] | null {
     const [kind, id] = splitRef(ref);
@@ -365,10 +402,32 @@ export class Model {
         const capital = lastAt(r.realms[id].capitals, year) ?? r.realms[id].capitals[0];
         return capital && capital.settlement >= 0 ? r.settlements[capital.settlement].dir : null;
       }
-      default: {
-        const all = this.regionsOf(ref, year);
-        return all.length > 0 ? this.regionDir(all[0]) : null;
+      case 'dynasty': {
+        const { realms } = r.dynasties[id];
+        const realm = realms.filter((x) => r.realms[x].born <= year).at(-1) ?? realms[0];
+        return realm === undefined ? null : this.placeOf(`realm/${realm}`, year);
       }
+      case 'person': {
+        // At the court they ruled from; else where they were last heard of by then, in the war they
+        // fought in, or at home.
+        const p = r.persons[id];
+        const ruled = p.roles
+          .filter((x) => x.ref.startsWith('realm/'))
+          .map((x) => ({ ...x, year: x.from }));
+        const role = lastAt(ruled, year) ?? ruled[0];
+        if (role) {
+          const last = role.to < 0 ? year : Math.min(year, role.to);
+          return this.placeOf(role.ref, Math.max(role.from, last));
+        }
+        const known = this.chronicle.of(ref).filter((e) => e.region >= 0);
+        const e = known.filter((x) => x.year <= year).at(-1) ?? known[0];
+        if (e) return this.whereIs(e);
+        if (p.roles[0]) return this.placeOf(p.roles[0].ref, p.roles[0].from);
+        if (p.parents.length > 0) return this.placeOf(`person/${p.parents[0]}`, year);
+        return p.dynasty < 0 ? null : this.placeOf(`dynasty/${p.dynasty}`, year);
+      }
+      default:
+        return this.middleOf(this.regionsOf(ref, year));
     }
   }
 
@@ -404,7 +463,7 @@ export class Model {
     const years = (from: number, to: number): string => `${from}–${to < 0 ? 'today' : to}`;
     const put = (kind: EntityKind, id: number, note: string, weight: number): void => {
       const ref: EntityRef = `${kind}/${id}`;
-      const name = nameOf(r, ref);
+      const name = this.name(ref);
       if (name === '?') return;
       const said = new Set([name]);
       const add = (n: number): void => {
@@ -446,6 +505,7 @@ export class Model {
       put('person', x.id, `${role ? `${role}, ` : ''}${years(x.born, x.died)}`, role ? 0.8 : 0.2);
     }
     for (const x of r.traces) put('trace', x.id, `${x.kind}, ${x.made}`, 0.3);
+    for (const x of r.deeds) put('deed', x.id, `deed, ${x.year}, ${deedLevels(x)}`, 0.3);
     for (const x of r.features) {
       const f = this.snapshot.features.find((g) => g.id === x.feature);
       put('feature', x.feature, f?.wonder ?? f?.kind ?? 'place', 0.5);
@@ -481,3 +541,73 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   'road-built': 'road',
 };
 export const kindWord = (kind: EventKind): string => KIND_WORDS[kind] ?? kind.replaceAll('-', ' ');
+
+/** What an event is called: land nobody ruled is no union of realms. */
+export const eventWord = (e: HistoryEvent): string =>
+  e.kind === 'realm-joins' && !e.who.some((w) => w.role === 'joined')
+    ? 'new land'
+    : kindWord(e.kind);
+
+export const deedLevels = (d: Deed): string => `levels ${d.levels[0]} to ${d.levels[1]}`;
+
+const BEGAN: Partial<Record<EntityKind, string>> = {
+  shard: 'fell',
+  culture: 'came to be',
+  tribe: 'came to be',
+  faction: 'came to be',
+  war: 'began',
+};
+const ENDED: Partial<Record<EntityKind, string>> = {
+  realm: 'came to an end',
+  culture: 'faded',
+  dynasty: 'died out',
+};
+
+/** "about 1,200", or the number itself where it is small enough to have been counted. */
+const some = (n: number): string =>
+  n < 100 ? String(n) : `about ${about(Math.round(n / 10) * 10)}`;
+const lives = (n: number): string => (n === 1 ? 'one life' : `${some(n)} lives`);
+
+/** What an event did to an entity, to stand after its name: "lost 4 districts". */
+export function effectWords(x: Effect): string {
+  const [kind] = splitRef(x.ref);
+  const n = Math.abs(x.amount ?? 0);
+  const text = x.text ?? '';
+  if (/^districts?$/.test(text)) return `${x.what} ${plural(n, 'district')}`;
+  if (/^people\b/.test(text)) return `${x.what} ${some(n)} ${text}`;
+  if (text === 'fallen') return `took ${lives(n)}`;
+  if (text === 'dead in all') return n > 0 ? `took ${lives(n)} in all` : 'took no life';
+  if (text === 'again') return 'was founded again';
+  if (text === 'city') return `became a city, of ${some(n)} people`;
+  if (text === 'the rule') return 'came to rule';
+  if (text === 'faith') return 'took up the faith';
+  if (/^(chiefdom|kingdom|league|theocracy|empire)$/.test(text))
+    return `became ${text === 'empire' ? 'an' : 'a'} ${text}`;
+  if (kind === 'treaty') {
+    if (x.what === 'ended') return 'came to an end';
+    return text === 'an alliance' ? 'was sworn' : `began: ${text}`;
+  }
+  if (kind === 'war' && x.what === 'founded') return 'began';
+  // "the throne", "a vassal", "30% of its harvests": things to have or to lose.
+  if ((x.what === 'gained' || x.what === 'lost') && /^(the|an?|\d+%) /.test(text))
+    return `${x.what} ${text}`;
+  // Those who came to help and did not go home are the one count a text of its own has.
+  if (text)
+    return kind === 'settlement' && x.what === 'lost' && n >= 1 ? `${text}, ${n} in all` : text;
+  if (x.what === 'founded') {
+    const land = kind === 'realm' && n >= 1 ? `, with ${plural(n, 'district')}` : '';
+    return `${BEGAN[kind] ?? 'was founded'}${land}`;
+  }
+  if (x.what === 'ended') {
+    const land = kind === 'realm' && n >= 1 ? `, with ${plural(n, 'district')} left` : '';
+    return `${ENDED[kind] ?? 'ended'}${land}`;
+  }
+  if (x.what === 'ruined') return `fell to ruin${n >= 1 ? `, ${some(n)} people dead or fled` : ''}`;
+  if (kind === 'settlement' && n >= 1)
+    return x.what === 'lost' ? `lost ${some(n)} people` : `had ${some(n)} people now`;
+  return x.what;
+}
+
+/** How old a trace is: since it was left, where it was kept for a while. */
+export const traceAge = (t: Trace): string =>
+  t.left > t.made ? `left ${plural(t.age, 'year')} ago` : `${plural(t.age, 'year')} old`;

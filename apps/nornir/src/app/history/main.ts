@@ -8,7 +8,7 @@
  * where they were changed). `<html data-ready="true">` says that everything is drawn.
  */
 import { splitRef } from '../../history/chronicle/prose';
-import type { EntityRef, HistoryRecord } from '../../history/record/types';
+import type { EntityKind, EntityRef, HistoryRecord } from '../../history/record/types';
 import { decodeSnapshot } from '../../history/snapshot/format';
 import type { HistorySnapshot } from '../../history/snapshot/format';
 import type { HistoryAnswer, HistoryAsk } from '../../workers/history.worker';
@@ -213,7 +213,8 @@ function open(model: Model, params: URLSearchParams): void {
     );
   const search = new SearchBox(model, (ref) => {
     select(ref);
-    map.center(model.placeOf(ref, year) ?? map.view.c, Math.max(map.zoom, 1));
+    const at = model.placeOf(ref, year);
+    if (at) map.center(at, Math.max(map.zoom, 1), covered());
   });
 
   root.append(
@@ -327,7 +328,9 @@ function open(model: Model, params: URLSearchParams): void {
     goTo: (y) => setYear(y),
     show: (ref) => {
       const at = model.placeOf(ref, year);
-      if (at) map.center(at, Math.max(map.zoom, splitRef(ref)[0] === 'realm' ? 1.6 : 3));
+      // What spreads over lands is seen from farther off than a place.
+      const wide = ['realm', 'faction', 'culture', 'faith'].includes(splitRef(ref)[0]);
+      if (at) map.center(at, Math.max(map.zoom, wide ? 1.6 : 3));
       sheet(false);
     },
     hover: (ref) => map.setHover(ref),
@@ -433,7 +436,7 @@ function open(model: Model, params: URLSearchParams): void {
   /** What a place on the map belongs to, in the layer shown. */
   function holder(region: number): EntityRef | null {
     const s = model.at(year);
-    const of = (kind: 'realm' | 'culture' | 'faith' | 'faction', id: number): EntityRef | null =>
+    const of = (kind: EntityKind, id: number): EntityRef | null =>
       id >= 0 ? `${kind}/${id}` : null;
     switch (layer) {
       case 'realms':
@@ -443,7 +446,7 @@ function open(model: Model, params: URLSearchParams): void {
       case 'faiths':
         return s.people[region] >= 1 ? of('faith', s.faith[region]) : null;
       case 'factions':
-        return of('faction', model.factionOf[region]);
+        return of('faction', model.factionOf[region]) ?? of('tribe', model.tribeOf[region]);
       default:
         return null;
     }
@@ -532,6 +535,12 @@ function open(model: Model, params: URLSearchParams): void {
   const narrow = window.matchMedia('(max-width: 760px)');
   function sheet(up: boolean): void {
     if (narrow.matches) panelHost.classList.toggle('up', up);
+  }
+  /** Height of the map that the sheet stands over. */
+  function covered(): number {
+    if (!narrow.matches || !panelHost.classList.contains('up')) return 0;
+    const map = mapHost.getBoundingClientRect();
+    return Math.max(0, map.bottom - panelHost.getBoundingClientRect().top);
   }
   const panelBar = panelHost.querySelector('.panel-bar')!;
   let grabbed: number | null = null;

@@ -12,7 +12,7 @@ import {
   settlementStateAt,
   sizeOf,
 } from '../../history/record/timeline';
-import type { EntityRef } from '../../history/record/types';
+import type { EntityKind, EntityRef } from '../../history/record/types';
 import { drawCapital, drawFight, drawPlace, drawRuin, drawShard, drawTrace } from './glyphs';
 import type { Place } from './glyphs';
 import { placeLabels, splitName } from './labels';
@@ -29,6 +29,7 @@ import {
   lighten,
   peopleRamp,
   realmFill,
+  tribeFill,
 } from './palette';
 import type { Rgb, Theme } from './palette';
 import { bestCenter, latLonOf, Projection } from './projection';
@@ -56,6 +57,18 @@ export const SANS = "system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-s
 export const MARKS = ['names', 'places', 'ruins', 'shards', 'wars', 'sickness', 'traces'] as const;
 export type MarkKind = (typeof MARKS)[number];
 export type Shown = Record<MarkKind, boolean>;
+
+/** What is shown by a ring round its place. */
+const RINGED: readonly EntityKind[] = [
+  'settlement',
+  'shard',
+  'trace',
+  'event',
+  'deed',
+  'person',
+  'dynasty',
+  'tribe',
+];
 
 /** People per square kilometer at which the ramp is full. */
 export const DENSITY_TOP = 20;
@@ -249,10 +262,19 @@ export class MapView {
     const { width, height } = this.view;
     this.moveTo(new Projection(lat, lon, zoom * this.homeScale(width, height), width, height));
   }
-  /** Turns the globe to a place, no nearer than it was unless asked. */
-  center(dir: ArrayLike<number>, zoom = this.zoom): void {
+  /**
+   * Turns the globe to a place, no nearer than it was unless asked. `covered` pixels at the foot of
+   * the map stand under something: the place is put in the middle of the rest.
+   */
+  center(dir: ArrayLike<number>, zoom = this.zoom, covered = 0): void {
     const [lat, lon] = latLonOf(dir);
-    this.look(lat, lon, zoom);
+    const { width, height } = this.view;
+    const view = new Projection(lat, lon, zoom * this.homeScale(width, height), width, height);
+    this.moveTo(
+      covered > 0
+        ? view.holding([dir[0], dir[1], dir[2]], width / 2, (height - covered) / 2, view.scale)
+        : view,
+    );
   }
   zoomBy(factor: number, px = this.view.width / 2, py = this.view.height / 2): void {
     const { width, height } = this.view;
@@ -504,12 +526,19 @@ export class MapView {
         }
         break;
       }
-      case 'factions':
+      case 'factions': {
+        // The tribes stand in the groups after the factions.
+        const first = model.record.factions.length;
         for (let r = 0; r < n; r++) {
-          group[r] = model.factionOf[r];
-          fills[r] = group[r] < 0 ? FILL_WILD : rgbFill(factionFill(group[r], dark));
+          const [faction, tribe] = [model.factionOf[r], model.tribeOf[r]];
+          group[r] = faction < 0 && tribe >= 0 ? first + tribe : faction;
+          fills[r] =
+            group[r] < 0
+              ? FILL_WILD
+              : rgbFill(group[r] < first ? factionFill(group[r], dark) : tribeFill(dark));
         }
         break;
+      }
       case 'people':
         for (let r = 0; r < n; r++) {
           group[r] = s.owner[r];
@@ -581,10 +610,11 @@ export class MapView {
     this.written = [];
     const taken: Box[] = [...this.covered];
     const names: LabelRequest<Written>[] = [];
-    if (shown.traces) this.drawTraces(g);
+    if (shown.traces || this.isMarked('trace')) this.drawTraces(g);
     this.drawOutline(g, this.hovered, theme.ink, 1.4);
     this.drawOutline(g, this.selection, theme.accent, 2.4);
-    if (shown.places || shown.ruins) this.drawPlaces(g, s, taken, names);
+    if (shown.places || shown.ruins || this.selection?.startsWith('settlement/'))
+      this.drawPlaces(g, s, taken, names);
     if (shown.wars) this.drawFights(g, taken);
     if (shown.shards) this.drawShards(g, taken, names);
     if (shown.names) {
@@ -709,8 +739,8 @@ export class MapView {
       if (state === 'ruined') {
         // Ruins of note from afar, every one from near by.
         if (
-          !shown.ruins ||
-          (!picked && p.peak < (near < 300 ? 900 : near < 600 ? 400 : near < 1200 ? 120 : 0))
+          !picked &&
+          (!shown.ruins || p.peak < (near < 300 ? 900 : near < 600 ? 400 : near < 1200 ? 120 : 0))
         )
           continue;
         if (!this.place(p.dir)) continue;
@@ -720,7 +750,7 @@ export class MapView {
         if (near > 1500) this.nameBeside(names, x, y, 5, p.id, 'ruin', 10, 1);
         continue;
       }
-      if (!shown.places || (!picked && seat === 0 && people < least)) continue;
+      if (!picked && (!shown.places || (seat === 0 && people < least))) continue;
       if (!this.place(p.dir)) continue;
       const [x, y] = this.at;
       if (seat > 0 && (seat > 3 || near > 500)) {
@@ -801,12 +831,20 @@ export class MapView {
     }
   }
 
+  /** Whether the reader has picked, or points at, something of a kind. */
+  private isMarked(kind: EntityKind): boolean {
+    return [this.selection, this.hovered].some((ref) => ref?.startsWith(`${kind}/`));
+  }
+
+  /** The traces of the past, or, where they are not shown, those picked or pointed at alone. */
   private drawTraces(g: CanvasRenderingContext2D): void {
-    const { model, year, view, theme } = this;
+    const { model, year, view, theme, shown } = this;
     // Old roads first, under the marks.
     for (const t of model.record.traces) {
-      if (t.edit.call !== 'addRoad' || t.made > year) continue;
+      if (t.edit.call !== 'addRoad') continue;
       const picked = this.selection === `trace/${t.id}`;
+      const marked = picked || this.hovered === `trace/${t.id}`;
+      if (!marked && (!shown.traces || t.made > year)) continue;
       const lines = [...t.edit.legs, ...t.edit.kept];
       const at: [number, number] = [0, 0];
       const draw = (): void => {
@@ -826,12 +864,12 @@ export class MapView {
       };
       draw();
       g.strokeStyle = css(theme.halo, 0.7);
-      g.lineWidth = picked ? 5 : 3;
+      g.lineWidth = marked ? 5 : 3;
       g.stroke();
       const left = t.left >= 0 && t.left <= year;
       g.setLineDash(left ? [4, 3] : []);
-      g.strokeStyle = css(picked ? theme.accent : theme.ink, picked ? 1 : 0.7);
-      g.lineWidth = picked ? 2.2 : 1.1;
+      g.strokeStyle = css(picked ? theme.accent : theme.ink, marked ? 1 : 0.7);
+      g.lineWidth = marked ? 2.2 : 1.1;
       g.stroke();
       g.setLineDash([]);
       if (this.place(t.dir))
@@ -840,12 +878,16 @@ export class MapView {
     // One mark a spot: the rest show as the map comes nearer.
     const free = new Set<number>();
     for (const t of model.record.traces) {
-      if (t.kind === 'road' || t.made > year) continue;
-      if (t.kind === 'ruin' && (t.left > year || (this.shown.ruins && t.settlement >= 0))) continue;
+      if (t.kind === 'road') continue;
+      const marked = [this.selection, this.hovered].includes(`trace/${t.id}`);
+      if (!marked) {
+        if (!shown.traces || t.made > year) continue;
+        if (t.kind === 'ruin' && (t.left > year || (shown.ruins && t.settlement >= 0))) continue;
+      }
       if (!this.place(t.dir)) continue;
       const [x, y] = this.at;
       const key = Math.floor(y / 9) * 8192 + Math.floor(x / 9);
-      if (free.has(key) && this.selection !== `trace/${t.id}`) continue;
+      if (free.has(key) && !marked) continue;
       free.add(key);
       drawTrace(g, x, y, t.kind, theme);
       this.hits.push({ x, y, r: 7, ref: `trace/${t.id}` });
@@ -859,9 +901,10 @@ export class MapView {
       [this.selection, this.theme.accent],
     ] as const) {
       if (!ref) continue;
-      const [kind] = splitRef(ref);
-      if (!['settlement', 'shard', 'trace', 'event', 'deed', 'person', 'tribe'].includes(kind))
-        continue;
+      const [kind, id] = splitRef(ref);
+      if (!RINGED.includes(kind)) continue;
+      // A road is drawn from end to end, and a ring halfway would mark nothing.
+      if (kind === 'trace' && this.model.record.traces[id].kind === 'road') continue;
       const d = this.model.placeOf(ref, this.year);
       if (!d || !this.place(d)) continue;
       const [x, y] = this.at;
@@ -895,9 +938,11 @@ export class MapView {
           : layer === 'faiths'
             ? 'faith'
             : 'faction';
+    const factions = record.factions.length;
     for (const [group, size] of count) {
       if (kind === 'realm' && !aliveAt(record.realms[group], year) && s.held[group] === 0) continue;
-      const ref: EntityRef = `${kind}/${group}`;
+      const ref: EntityRef =
+        kind === 'faction' && group >= factions ? `tribe/${group - factions}` : `${kind}/${group}`;
       out.push({ group, ref, name: model.name(ref, year), size });
     }
     return out;
