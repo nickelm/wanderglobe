@@ -42,6 +42,9 @@ export const PEOPLE_TUNING = {
   band: 40,
   /** People to a settlement worth a name; the rest of the region lives in hamlets round them. */
   village: 400,
+  /** The farmers one village holds, and the share of those past that number who still live in it. */
+  near: 420,
+  crowd: 0.22,
   /**
    * How long a settlement of ordinary ground lasts (years, to 1/e): sooner by `struck` when
    * something has lately befallen it, and hardly ever a seat or a large town.
@@ -51,7 +54,7 @@ export const PEOPLE_TUNING = {
   /** Years after which empty houses are roofed again, if what emptied them was not the ground. */
   haunted: 350,
   /** What a court draws of its realm's people, a port of the trade that lands there, and the most. */
-  court: 0.16,
+  court: 0.19,
   landing: 0.035,
   greatest: 26_000,
   /** Years without another loss after which a smaller town has stopped declining. */
@@ -951,7 +954,7 @@ export function abandon(sim: Sim, id: number, because: readonly Cause[], weight 
     'settlement-abandoned',
     s.rec.region,
     great
-      ? `The last families left {settlement/${id}}, where ${sizeWords(s.rec.peak)} had lived`
+      ? `The last families left {settlement/${id}}, where ${sizeWords(s.rec.peak)} had once lived`
       : `The last families left {settlement/${id}}`,
     {
       who: [['place', `settlement/${id}`]],
@@ -991,9 +994,16 @@ function share(sim: Sim, region: number): void {
   const list = sim.standing[region];
   let sum = 0;
   for (const id of list) sum += sim.settlements[id].pull;
+  // Farmers live within a walk of their fields: past so many the rest have hamlets of their own.
+  // Whoever eats the bread of other regions lives in the town it comes to.
+  const { near, crowd } = PEOPLE_TUNING;
+  const townsfolk = Math.min(sim.fed[region], sim.people[region] * 0.85);
+  const farmers = (sim.people[region] - townsfolk) * 0.92;
   for (const id of list) {
     const s = sim.settlements[id];
-    s.people = (sim.people[region] * 0.92 * s.pull) / sum;
+    const share = s.pull / sum;
+    const farm = farmers * share;
+    s.people = townsfolk * share + (farm > near ? near + (farm - near) * crowd : farm);
     if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
     if (s.people > s.best.people) measure(sim, s);
     if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
@@ -1045,7 +1055,7 @@ function feedTowns(sim: Sim): void {
       const s = sim.settlements[id];
       const want =
         s.site.weight *
-        (isCapital(sim, id) ? 12 : 1) *
+        (isCapital(sim, id) ? 16 : 1) *
         (s.site.port ? 1.5 : 1) *
         (onRoad.has(id) ? 1.4 : 1);
       if (want > s.pull) s.pull += (want - s.pull) * 0.06;

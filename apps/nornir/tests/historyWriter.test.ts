@@ -91,6 +91,22 @@ describe("the historian's writer", () => {
     expect(w.stones.every((s) => s.size.every((x) => x > 0))).toBe(true);
   });
 
+  it('opens a gate toward the road that led there', () => {
+    const near = (a: number[], b: ArrayLike<number>, k: number): boolean =>
+      a[0] * b[k] + a[1] * b[k + 1] + a[2] * b[k + 2] > 1 - 1e-9;
+    const wayFrom = (t: Trace): number[] | undefined =>
+      record.traces
+        .flatMap((x) => (x.edit.call === 'addRoad' ? [...x.edit.kept, ...x.edit.legs] : []))
+        .find((w) => near(t.dir, w, 0));
+    const t = first('addRuin', (x) => wayFrom(x) !== undefined);
+    const way = wayFrom(t)!;
+    const [w] = write(t);
+    const next = new Vec3d(way[3], way[4], way[5]);
+    const far = w.gates.map((g) => new Vec3d(...g).sub(next).lengthSq());
+    const center = new Vec3d(...w.dir).sub(next).lengthSq();
+    expect(Math.min(...far)).toBeLessThan(center);
+  });
+
   it('raises a mound of the height asked for, less what the years took, with a ditch round it', () => {
     const t = first('addMound');
     if (t.edit.call !== 'addMound') throw new Error();

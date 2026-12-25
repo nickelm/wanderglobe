@@ -99,9 +99,11 @@ describe('a history of seed 1983', () => {
     expect(settlements.length).toBeLessThan(0.85 * snapshot.places.count);
     const of = (least: number): number => settlements.filter((s) => s.people >= least).length;
     // Few cities, some towns and many villages, by the history's own doing.
+    // D-067 asks for 40 to 80 towns, 4 to 8 cities and 1,500 to 3,000 villages.
     expect(of(6_000)).toBeGreaterThan(2);
-    expect(of(1_000)).toBeGreaterThan(100);
-    expect(of(1_000)).toBeLessThan(0.25 * settlements.length);
+    expect(of(1_000)).toBeGreaterThan(40);
+    expect(of(1_000)).toBeLessThan(140);
+    expect(of(100)).toBeLessThan(3_300);
     expect(new Set(settlements.map((s) => s.kind)).size).toBe(6);
     expect(settlements.every((s) => s.name !== '' && s.culture >= 0 && s.age >= 0)).toBe(true);
     // The capitals are among the large ones: a court feeds its town.

@@ -8,9 +8,9 @@ import { rng, Vec3d } from '@nickelm/wanderglobe/core';
 import type { Rng } from '@nickelm/wanderglobe/core';
 import { bermOperator, corridorOperator, LAYER } from '@nickelm/wanderglobe/edits';
 import type { EditOperator } from '@nickelm/wanderglobe/edits';
-import { lerp, sine } from '../maths';
+import { clamp, lerp, sine } from '../maths';
 import type { HistoryRecord, Trace, TraceState } from '../record/types';
-import { findSite, offsetBy, ringAt } from './site';
+import { findSite, headingTo, offsetBy, ringAt } from './site';
 import type { Ground } from './site';
 
 /** A block of worked stone or a boulder, standing on the edited ground. */
@@ -34,6 +34,8 @@ export interface Written {
   radius: number;
   operators: EditOperator[];
   stones: Stone[];
+  /** Where ways lead in: a road to this place is laid after it, from its nearest gate. */
+  gates: [number, number, number][];
   /** What the writer could not do, or left out, in words. */
   notes: string[];
 }
@@ -63,13 +65,19 @@ export const WRITER_TUNING = {
   /** A gate's width in the bank (m), and the ground a house and its yard took (m²). */
   gate: 16,
   plot: 420,
-  houses: 36,
+  houses: 120,
   /** The house's low platform, raised by its own rubble (m). */
   platform: 0.7,
   /** The ditch round a mound: its share of the mound's radius and of its height. */
   ditch: { wide: 0.35, deep: 0.12 },
   /** The old road's bank over the ground (m), and the length of its stretches kept or lost (m). */
   agger: 0.7,
+  /**
+   * The deepest cut and the highest fill of an old road (m). The aligner grades for carts of today
+   * and digs tens of meters in rough land; these builders went over the hill.
+   */
+  cut: 2,
+  fill: 1.2,
   stretch: 220,
 } as const;
 
@@ -121,7 +129,7 @@ export function writeTrace(
       const kind = record.settlements[trace.settlement].kind;
       const site = findSite(ground, new Vec3d(...trace.dir), edit.radius, kind, sine);
       if (!site) return `no dry, even ground of ${2 * edit.radius} m within reach`;
-      const marks = ruin(site.dir, edit, ground.radius, trace.id, r);
+      const marks = ruin(site.dir, edit, ground.radius, trace.id, r, roadsOf(record, trace));
       return { ...base, dir: plain(site.dir), moved: site.moved, radius: edit.radius, ...marks };
     }
     case 'addMound': {
@@ -139,14 +147,30 @@ export function writeTrace(
         dir: trace.dir,
         moved: 0,
         radius: edit.width / 2,
-        ...road(line, edit, ground.radius, trace.id, r),
+        ...road(line, edit, ground, trace.id, r),
       };
     default:
       return `the writer has no hand for ${edit.call} yet`;
   }
 }
 
-type Marks = Pick<Written, 'operators' | 'stones' | 'notes'>;
+/** The headings in which the roads of the past left a place, the oldest first. */
+function roadsOf(record: HistoryRecord, place: Trace): number[] {
+  const here = new Vec3d(...place.dir);
+  const out: number[] = [];
+  for (const { edit } of record.traces) {
+    if (edit.call !== 'addRoad') continue;
+    for (const way of [...edit.kept, ...edit.legs]) {
+      const point = (k: number): Vec3d => new Vec3d(way[3 * k], way[3 * k + 1], way[3 * k + 2]);
+      const last = way.length / 3 - 1;
+      if (point(0).dot(here) > 1 - 1e-9) out.push(headingTo(here, point(1)));
+      else if (point(last).dot(here) > 1 - 1e-9) out.push(headingTo(here, point(last - 1)));
+    }
+  }
+  return out;
+}
+
+type Marks = Pick<Written, 'operators' | 'stones' | 'gates' | 'notes'>;
 
 function ruin(
   center: Vec3d,
@@ -154,6 +178,7 @@ function ruin(
   R: number,
   ref: number,
   r: Rng,
+  roads: readonly number[],
 ): Marks {
   const T = WRITER_TUNING;
   const left = LEFT[edit.state];
@@ -169,8 +194,9 @@ function ruin(
     stones.push({ dir: plain(dir), heading, size: [long, thick, height], lean, what: 'wall' });
   };
 
+  // The first gate looks down the first road; the others stand where the ring has room for them.
   const gates = edit.walls > 0 ? 2 + r.int(3) : 3;
-  const first = r.range(0, 2 * PI);
+  const first = roads.length > 0 ? roads[0] : r.range(0, 2 * PI);
   const gateAt = (k: number): number => first + (k * 2 * PI) / gates;
   const wave = r.range(0, 2 * PI);
   const rings = [edit.radius, edit.radius * 0.38].slice(0, edit.walls);
@@ -245,7 +271,10 @@ function ruin(
         wall(side((half * along) / 2, e * across), heading, along, 0.8, tall);
     }
   }
-  return { operators, stones, notes: [] };
+  const ways = Array.from({ length: gates }, (_, k) =>
+    plain(at(gateAt(k), edit.radius + T.bank.top + T.bank.height / T.bank.tan)),
+  );
+  return { operators, stones, gates: ways, notes: [] };
 }
 
 function mound(
@@ -289,17 +318,18 @@ function mound(
     lean: r.range(0.04, 0.22) * (1.3 - left.tall),
     what: 'marker',
   });
-  return { operators, stones, notes: [] };
+  return { operators, stones, gates: [], notes: [] };
 }
 
 function road(
   line: RoadLine,
   edit: { width: number; state: TraceState },
-  R: number,
+  ground: Ground,
   ref: number,
   r: Rng,
 ): Marks {
   const T = WRITER_TUNING;
+  const R = ground.radius;
   const left = LEFT[edit.state];
   const count = line.design.length;
   const point = (q: number): Vec3d =>
@@ -342,7 +372,8 @@ function road(
       const elevation = new Float64Array(n);
       for (let k = 0; k < n; k++) {
         points.set(plain(point(q + k)), k * 3);
-        elevation[k] = line.design[q + k] + T.agger * left.bank;
+        const h = ground.height(point(q + k));
+        elevation[k] = clamp(line.design[q + k], h - T.cut, h + T.fill) + T.agger * left.bank;
       }
       operators.push(
         corridorOperator(
@@ -382,5 +413,5 @@ function road(
     notes.push(
       `${crossings} crossings left open: the trace does not say what carried the road there`,
     );
-  return { operators, stones, notes };
+  return { operators, stones, gates: [], notes };
 }

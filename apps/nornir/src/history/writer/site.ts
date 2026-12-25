@@ -5,6 +5,7 @@
  * or on a height where the place was called so.
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
+import { asin } from '../maths';
 import type { PlaceKind } from '../snapshot/format';
 
 /** The drawn ground, as the writer asks for it. */
@@ -55,6 +56,17 @@ export function offsetBy(dir: Readonly<Vec3d>, east: number, north: number, radi
     .addScaled(e, east / radius)
     .addScaled(n, north / radius)
     .normalize();
+}
+
+/** The heading (rad, clockwise from north) in which `to` lies from `from`. */
+export function headingTo(from: Readonly<Vec3d>, to: Readonly<Vec3d>): number {
+  const [e, n] = frame(from);
+  const x = to.dot(e);
+  const y = to.dot(n);
+  const far = Math.sqrt(x * x + y * y);
+  if (far < 1e-12) return 0;
+  const a = asin(x / far);
+  return y >= 0 ? a : Math.PI - a;
 }
 
 /** A ring of `n` points at `r` meters round `dir`, clockwise from north. */
