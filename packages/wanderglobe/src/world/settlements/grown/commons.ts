@@ -79,7 +79,8 @@ export function commonsOf(
       const [p, q] = [i + a, j + b];
       return p >= 0 && q >= 0 && p < nx && q < ny && from[q * nx + p] === value;
     });
-  // Grown by the disc, then worn back by it: what is left beyond the built ground is a gap.
+  // Grown by the disc, then worn back by it: the built ground with its gaps closed. The plots lie
+  // over it, so that no sliver along a slanting plot's edge is left out.
   const wide = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) wide[j * nx + i] = Number(near(built, 1, i, j));
@@ -88,7 +89,7 @@ export function commonsOf(
     let from = -1;
     for (let i = 0; i <= nx; i++) {
       let on = false;
-      if (i < nx && !built[j * nx + i] && wide[j * nx + i] && !near(wide, 0, i, j)) {
+      if (i < nx && wide[j * nx + i] && !near(wide, 0, i, j)) {
         const [x, y] = mid(i, j);
         const h = patchHeight(patch, x, y);
         const steep = Math.max(
