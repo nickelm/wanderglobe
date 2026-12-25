@@ -94,8 +94,8 @@ export function digRoads(sim: Sim): void {
         ],
         because,
         effects: [
-          { what: 'gained', ref: `settlement/${pick.a}`, text: `a road under the mountain to ${B}` },
-          { what: 'gained', ref: `settlement/${pick.b}`, text: `a road under the mountain to ${A}` },
+          { what: 'gained', ref: `settlement/${pick.a}`, text: 'a deep road to another hall' },
+          { what: 'gained', ref: `settlement/${pick.b}`, text: 'a deep road to another hall' },
         ],
         weight: 0.22,
         settlement: pick.a,
@@ -133,7 +133,7 @@ function wall(sim: Sim, x: DeepRoad, end: 0 | 1, how: string, event: number): vo
     {
       who: [['place', `settlement/${here}`]],
       because: [{ event, how }],
-      effects: [{ what: 'lost', ref: `settlement/${here}`, text: `the road under the mountain to {settlement/${there}}` }],
+      effects: [{ what: 'lost', ref: `settlement/${here}`, text: 'its deep road' }],
       weight: 0.12,
       settlement: here,
     },

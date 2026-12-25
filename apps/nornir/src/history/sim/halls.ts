@@ -795,7 +795,7 @@ export function keep(sim: Sim): void {
     if (!x) {
       const free = f.holders.at(-1)?.to ?? f.year;
       const since = sim.year - free;
-      if (since < 5 || f.holders.length >= 3 || sim.heldHalls.has(region)) continue;
+      if (since < 5 || f.holders.filter((y) => y.being !== 'rövare').length >= 3 || sim.heldHalls.has(region)) continue;
       const [soon, late] = T.comes;
       // A clean end to the last one keeps the next away for a while.
       if (r.chance((late + (soon - late) * ramp(since, 260, 20)) * (f.holders.length > 0 ? 0.35 : 1)))
@@ -873,9 +873,12 @@ const HOW: Readonly<Record<HallBeing, string>> = {
 /** Who goes in: a realm of dvärgar that wants the hall, whoever holds the land, or a company. */
 function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): void {
   const T = HALLS_TUNING;
-  if (sim.year - x.from < T.dares) return;
+  // Robbers are people: they are looked for sooner, and do not grow old there.
+  const thieves = x.being === 'rövare';
+  if (sim.year - x.from < (thieves ? 5 : T.dares)) return;
+  const quick = thieves ? 14 : 1;
   const r = sim.rng('halls/dares');
-  const roll = r.nextFloat();
+  const roll = r.nextFloat() / quick;
   const { region, levels } = sim.settlements[id].rec;
   const at = `{settlement/${id}}`;
   const being = TENANTS[x.being];

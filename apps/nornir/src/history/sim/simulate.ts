@@ -11,7 +11,7 @@ import type { HistoryOptions, HistoryRecord } from '../record/types';
 import { RECORD_FORMAT, RECORD_VERSION } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 import { tellAges } from './ages';
-import { nestle, tend } from './below';
+import { countStrata, nestle, tend } from './below';
 import { useCaves } from './caves';
 import { befall, harvests } from './crises';
 import { driftCultures, foundSchools, learnCrafts } from './culture';
@@ -119,9 +119,9 @@ export function simulateHistory(
       sim.under.buy();
       growPeoples(sim);
       nestle(sim);
-      growSettlements(sim);
       trouble(sim);
       keep(sim);
+      growSettlements(sim);
       digRoads(sim);
       raiseChiefs(sim);
       surveyBorders(sim);
@@ -155,6 +155,7 @@ export function simulateHistory(
   }
   sim.year = end;
 
+  countStrata(sim);
   surveyBorders(sim);
   countAbove(sim);
   const factions = formFactions(sim);

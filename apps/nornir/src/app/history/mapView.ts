@@ -12,8 +12,16 @@ import {
   settlementStateAt,
   sizeOf,
 } from '../../history/record/timeline';
-import type { EntityKind, EntityRef } from '../../history/record/types';
-import { drawCapital, drawFight, drawPlace, drawRuin, drawShard, drawTrace } from './glyphs';
+import type { EntityKind, EntityRef, HallHolder } from '../../history/record/types';
+import {
+  drawCapital,
+  drawFight,
+  drawHeld,
+  drawPlace,
+  drawRuin,
+  drawShard,
+  drawTrace,
+} from './glyphs';
 import type { Place } from './glyphs';
 import { placeLabels, splitName } from './labels';
 import type { Box, LabelRequest } from './labels';
@@ -748,6 +756,7 @@ export class MapView {
         if (!this.place(p.dir)) continue;
         const [x, y] = this.at;
         drawRuin(g, x, y, theme);
+        if (p.under && this.isHeld(p.id, year)) drawHeld(g, x, y, theme);
         this.hits.push({ x, y, r: 6, ref: `settlement/${p.id}` });
         if (near > 1500) this.nameBeside(names, x, y, 5, p.id, 'ruin', 10, 1);
         continue;
@@ -771,6 +780,17 @@ export class MapView {
       this.hits.push({ x, y, r: 7, ref: `settlement/${p.id}` });
     }
   }
+
+  /** Whether something lived in a fallen hall in a year. */
+  private isHeld(id: number, year: number): boolean {
+    this.holders ??= new Map(
+      this.model.record.halls
+        .map((x) => [x.settlement, x.falls.flatMap((f) => f.holders)] as const)
+        .filter(([, list]) => list.length > 0),
+    );
+    return this.holders.get(id)?.some((x) => x.from <= year && (x.to < 0 || x.to > year)) ?? false;
+  }
+  private holders?: ReadonlyMap<number, readonly HallHolder[]>;
 
   private nameBeside(
     names: LabelRequest<Written>[],

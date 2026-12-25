@@ -3,7 +3,15 @@ import { splitRef } from '../../history/chronicle/prose';
 import type { EntityRef } from '../../history/record/types';
 import { CAVE_KINDS } from '../../history/snapshot/format';
 import { about, cap, count, h } from './dom';
-import { drawCapital, drawFight, drawPlace, drawRuin, drawShard, drawTrace } from './glyphs';
+import {
+  drawCapital,
+  drawFight,
+  drawHeld,
+  drawPlace,
+  drawRuin,
+  drawShard,
+  drawTrace,
+} from './glyphs';
 import { DENSITY_TOP } from './mapView';
 import type { MapView, MarkKind, Shown } from './mapView';
 import { FATE_WORDS, traceAge, WORK_WORDS } from './model';
@@ -83,7 +91,7 @@ export class Legend {
   /** The mark itself, drawn as on the map. */
   private sign(kind: MarkKind): HTMLCanvasElement {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const wide = kind === 'places' || kind === 'traces' || kind === 'wars' ? 58 : 24;
+    const wide = ['places', 'traces', 'wars'].includes(kind) ? 58 : kind === 'ruins' ? 42 : 24;
     const c = h('canvas', { 'aria-hidden': 'true', style: `width:${wide}px;height:22px` });
     c.width = wide * dpr;
     c.height = 22 * dpr;
@@ -103,7 +111,9 @@ export class Legend {
         drawPlace(g, 48, 11, 'village', t);
         break;
       case 'ruins':
-        drawRuin(g, 12, 11, t);
+        drawRuin(g, 9, 11, t);
+        drawRuin(g, 29, 12, t);
+        drawHeld(g, 29, 12, t);
         break;
       case 'shards':
         drawShard(g, 12, 11, 'storm', t, 8);

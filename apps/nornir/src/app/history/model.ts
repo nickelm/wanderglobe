@@ -577,6 +577,19 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   'settlement-refounded': 'refounding',
   'settlement-declines': 'decline',
   'hall-deepened': 'a hall dug deeper',
+  'hall-warned': 'a hall in trouble',
+  'hall-mended': 'a hall mended',
+  'hall-besieged': 'an army before a hall',
+  'hall-holds': 'a hall holds out',
+  'hall-falls': 'fall of a hall',
+  'hall-sealed': 'a hall walled up',
+  'hall-held': 'something in a fallen hall',
+  'hall-wastes': 'out of a fallen hall',
+  'hall-retaken': 'a hall won back',
+  'deep-road': 'a deep road',
+  'deep-road-closed': 'a deep road walled up',
+  'tenancy-begins': 'terms with those below',
+  'tenancy-ends': 'terms at an end',
   'cave-used': 'a cave taken',
   'cave-left': 'a cave left',
   'tribe-named': 'a tribe',
@@ -629,6 +642,8 @@ export function effectWords(x: Effect): string {
   const n = Math.abs(x.amount ?? 0);
   const text = x.text ?? '';
   if (/^districts?$/.test(text)) return `${x.what} ${plural(n, 'district')}`;
+  // "4 districts where the ground beneath the fields owed it something"
+  if (/^districts /.test(text)) return `${x.what} ${plural(n, 'district')} ${text.slice(10)}`;
   if (/^people\b/.test(text)) return `${x.what} ${some(n)} ${text}`;
   if (text === 'fallen') return `took ${lives(n)}`;
   if (text === 'dead in all') return n > 0 ? `took ${lives(n)} in all` : 'took no life';
@@ -644,7 +659,7 @@ export function effectWords(x: Effect): string {
   }
   if (kind === 'war' && x.what === 'founded') return 'began';
   // "the throne", "a vassal", "30% of its harvests": things to have or to lose.
-  if ((x.what === 'gained' || x.what === 'lost') && /^(the|an?|\d+%) /.test(text))
+  if ((x.what === 'gained' || x.what === 'lost') && /^(the|an?|its|part|what|\d+%) /.test(text))
     return `${x.what} ${text}`;
   // Those who came to help and did not go home are the one count a text of its own has.
   if (text)

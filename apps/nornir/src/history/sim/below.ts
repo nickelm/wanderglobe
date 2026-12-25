@@ -297,7 +297,7 @@ function part(sim: Sim, t: Tenancy, regions: number[]): void {
     const e = say(
       `The ${C} ${t.dwelling === 'hall' ? 'shut the gate on the collectors' : 'stopped their doors from inside in one night, and nobody'} of ${L}${t.dwelling === 'hall' ? '' : ' found one of them'}`,
       [...(blow ? [blow] : []), { fact: `${L} had asked for ${more}` }],
-      `what the ${C} had done for it`,
+      'what the people beneath had done for it',
       0.09,
     );
     for (const i of regions) setBelow(sim, i, -1, e);
@@ -309,7 +309,7 @@ function part(sim: Sim, t: Tenancy, regions: number[]): void {
         ...(blow ? [blow] : []),
         { fact: `{realm/${cousin!.id}} lay near enough by then to answer when they called` },
       ],
-      `its say over the ${C} beneath it`,
+      'its say over the people beneath its fields',
       0.13,
     );
     for (const i of regions) setBelow(sim, i, cousin!.id, e);
@@ -329,7 +329,7 @@ function part(sim: Sim, t: Tenancy, regions: number[]): void {
               ]),
             },
       ],
-      `what the ${C} had done for it`,
+      'what the people beneath had done for it',
       0.12,
     );
     for (const i of regions) driveOut(sim, i, t.culture, e, live);
@@ -459,7 +459,24 @@ export function tend(sim: Sim): void {
     if (heads < BELOW_TUNING.heads || live.wars.size > 1 || !lives(sim, live.ruler)) continue;
     if (sim.rng('below').chance(BELOW_TUNING.agree)) agree(sim, live, culture, regions);
   }
-  // Terms with nobody left under them.
+  lapse(sim);
+} // prettier-ignore
+
+/** The last word on who lives beneath whom, once the last people have turned into others. */
+export function countStrata(sim: Sim): void {
+  sim.below.forEach((s, i) => {
+    if (!s) return;
+    const at = digger(sim, i);
+    if (at < 0 && !holdsOut(sim, i, s)) shut(sim, i, lastSaid(sim, i));
+    else if (at >= 0 && at !== s.culture) open(sim, i, at, sim.owner[i], lastSaid(sim, i));
+    const now = sim.below[i];
+    if (now && now.faith >= 0 && sim.faiths[now.faith].rec.died >= 0) turnFaith(sim, i, now);
+  });
+  lapse(sim);
+}
+
+/** Terms with nobody left under them. */
+function lapse(sim: Sim): void {
   for (const t of sim.tenancies) {
     if (t.to >= 0 || sim.below.some((s) => s?.tenancy === t.id)) continue;
     const lord = sim.realms[t.realm];

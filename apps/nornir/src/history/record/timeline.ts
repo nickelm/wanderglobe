@@ -87,12 +87,30 @@ export class Timeline {
   readonly owner: RegionMap;
   readonly culture: RegionMap;
   readonly faith: RegionMap;
+  /** Those beneath the fields of others: who, whose, and of which faith. */
+  readonly below: Readonly<Record<'owner' | 'culture' | 'faith', RegionMap>>;
 
   constructor(readonly record: HistoryRecord) {
     this.regions = record.regions.capacity.length;
     this.owner = new RegionMap(record.regions.owner, this.regions);
     this.culture = new RegionMap(record.regions.culture, this.regions);
     this.faith = new RegionMap(record.regions.faith, this.regions);
+    const { owner, culture, faith } = record.regions.below;
+    this.below = {
+      owner: new RegionMap(owner, this.regions),
+      culture: new RegionMap(culture, this.regions),
+      faith: new RegionMap(faith, this.regions),
+    };
+  }
+
+  /** Who lives beneath a region today, −1 in each for none. */
+  beneath(region: number): Record<'owner' | 'culture' | 'faith', number> {
+    const now = (map: RegionMap): number => map.changesOf(region).at(-1)?.value ?? -1;
+    return {
+      owner: now(this.below.owner),
+      culture: now(this.below.culture),
+      faith: now(this.below.faith),
+    };
   }
 
   /** The two samples round a year and the share of the later one. */

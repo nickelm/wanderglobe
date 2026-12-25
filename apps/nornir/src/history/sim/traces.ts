@@ -609,7 +609,7 @@ function hallWords(sim: Sim, h: HallHistory, levels: number): string {
       out.push(
         g.cave === undefined
           ? 'an air shaft leads in on the far side of the mountain'
-          : `there is a second way in through {cave/${g.cave}}`,
+          : `there is a second way in through ${sim.caves.has(g.cave) ? `{cave/${g.cave}}` : 'a cave'}`,
       );
     if (g.kind === 'deep road') {
       const to = sim.deepRoads[g.road!].ends.find((x) => x !== h.settlement)!;
