@@ -194,12 +194,12 @@ function tell(runs: readonly Run[]): string {
     ),
     ...(['dvärgar', 'vättar'] as const).flatMap((kind) => [
       spread(
-        `Under the ground, of the ${kind}`,
+        `Under the ground (mostly by rule), of the ${kind}`,
         all.map((s) => s.under[kind].share),
         pct,
       ),
       spread(
-        `In a named settlement there, of the ${kind}`,
+        `Counted in a named settlement there, of the ${kind}`,
         all.map((s) => s.under[kind].named),
         pct,
       ),
