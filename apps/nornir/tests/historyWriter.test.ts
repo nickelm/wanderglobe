@@ -70,6 +70,20 @@ describe("the historian's writer", () => {
     expect(w.moved).toBeLessThanOrEqual(3000);
   });
 
+  it('looks for open land where a wood stands on the place', () => {
+    const t = first('addMound');
+    const ground = country(new Vec3d(...t.dir), radius);
+    const east = offsetBy(new Vec3d(...t.dir), 1, 0, radius)
+      .sub(new Vec3d(...t.dir))
+      .normalize();
+    // Forest everywhere but in a band of 600 m, a kilometer to the east.
+    const forest = (d: Readonly<Vec3d>): number =>
+      Math.abs(d.dot(east) * radius - 1200) < 300 ? 0 : 0.8;
+    const w = writeTrace(record, t, { ...ground, forest });
+    if (typeof w === 'string') throw new Error(w);
+    expect(forest(new Vec3d(...w.dir))).toBe(0);
+  });
+
   it('rings a walled ruin with a bank that has its gates, and leaves the land outside alone', () => {
     const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.walls > 0);
     const [w, ground] = write(t);

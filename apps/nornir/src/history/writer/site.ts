@@ -16,6 +16,8 @@ export interface Ground {
   height(dir: Readonly<Vec3d>): number;
   /** Whether water stands or flows there. */
   wet(dir: Readonly<Vec3d>): boolean;
+  /** How densely trees stand there, 0 to 1 (`SurfaceAnswer.forest` of the world's queries); none where absent. */
+  forest?(dir: Readonly<Vec3d>): number;
 }
 
 export interface Site {
@@ -34,11 +36,12 @@ export const SITE_TUNING = {
   stream: 10,
   /** The steepest mean fall over a footprint that a town or a mound is put on (m per m). */
   steep: 0.22,
-  /** What the wishes are worth: evenness, nearness, water at hand, a rise over the land around. */
+  /** What the wishes are worth: evenness, nearness, water at hand, a rise over the land around, open land. */
   even: 8,
   near: 1,
   water: 2,
   rise: 1.5,
+  open: 2,
 } as const;
 
 const turn = 2 * Math.PI;
@@ -132,6 +135,11 @@ export function findSite(
       if (uneven > 2 * size * T.steep) continue;
       let cost = far + (T.even * uneven) / (2 * size);
       if (wantsWater && !ringAt(at, size + 90, 12, radius, sin).some(wet)) cost += T.water;
+      if (ground.forest) {
+        // People built in the open, and what they built is seen only there.
+        const trees = spots.reduce((sum, d) => sum + Math.min(1, ground.forest!(d) / 0.3), 0);
+        cost += (T.open * trees) / spots.length;
+      }
       if (wantsHeight) {
         const round = ringAt(at, size + 200, 8, radius, sin).map((d) => ground.height(d));
         const mean = round.reduce((a, b) => a + b, 0) / round.length;

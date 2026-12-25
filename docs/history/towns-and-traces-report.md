@@ -5,7 +5,7 @@ Second report on the historian, 2026-12-25, seed 1983, branch `claude/quirky-noe
 - **Vättar are a people.** Every history now has all five kinds. In seed 1983 the Kirvari are vättar and lead one of the three factions.
 - **Factions can be allied.** In seed 1983 the Holy Shield and the Dusty Spear are sworn to each other against the Quiet Watch.
 - **The history decides the towns.** It reads terrain, climate, rivers and harbors from the engine, and none of the engine's settlements or roads.
-- **One ruin, one road and one mound stand in the terrain**, in pictures only. The proposals carried enough data to build them, after five additions listed below.
+- **One ruin, one road and one mound stand in the terrain**, in pictures only. The proposals carried enough data to build them, after the additions listed below.
 
 **The default history is a new one.** Names and numbers in the overnight report describe the version before these changes (commit `f4794150`).
 
@@ -39,17 +39,40 @@ In seed 1983 the pact leaves the Quiet Watch, with 36% of the people, alone agai
 
 The writer (`apps/nornir/src/history/writer/`) turns a proposed trace into operators that the engine's edit stack already has.
 
-RUIN_SECTION
+### The ruin: Tullun, "place of ships"
+
+![The ruins of Tullun by the sea, under a low sun](images/tullun-low.webp)
+
+The Yindei founded Tuldun on a good harbor in 1210. A road from Yoyingi reached it in 1445, and in 1640 an heir who had been put aside made it the seat of a realm of its own. By 2050 it had 7,852 people. In 2175 its shipwrights, taught by a trading partner, built a ship that could sail for weeks out of sight of land.
+
+Then the harvests failed, the realm fell, and by 2350 whole streets stood empty; its name had worn down to Tullun by then. It was besieged in 2739 and the Salt Wasting followed. In 2827 it held out for a winter against Hargurgul of Tarbarkong, who plundered it and threw down its walls. About 950 people fled or died, and nobody came back.
+
+The writer made two rings of bank with gates, 442 m across the outer one, house platforms between them, a hall in the middle and 519 pieces of standing wall. One gate looks toward the road of 1445.
+
+TULLUN_WALL
+
+### The road: the Old Yoyingi Road
+
+ROAD_PICTURE
+
+The engine's own aligner found the way for the road's 79 km in about a minute and a half. The kingdom that built it broke up in 1640, and nobody mended it after that. The writer drew what 1,360 years have left: a low bank for 45 km in broken stretches, with gaps between them and a milestone here and there.
+
+### The mound: Anthar the Victorious
+
+MOUND_PICTURE
+
+Anthar became king of Clinasse in 1395, at 34, and lost his first battle six years later. He won the next two, took Kelanunne after a siege of three months, and was proclaimed emperor in 1430 over 67 districts. His daughter laid him in a mound within sight of the hall in 1440. It was 18 m high; 13 m remain.
 
 ### What the proposals lacked
 
-| Missing                                                             | What I did                                                                       |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| A trace knows its place only to within a district's cell of 6 km    | The writer searches for level, dry ground within 3 km                            |
-| A mound had no state and no kerb of stones                          | Added to the proposal                                                            |
-| A road did not name its two towns, and its line ended at the center | It names them, and it starts at the ruin's gate                                  |
-| The engine's aligner digs deep cuts, which suit no old track        | An old road follows the hill, with 2 m of cut and 1.2 m of fill at most          |
-| Nothing says how an old road crossed a river                        | The crossing stays open; a ford or a broken bridge needs a rule in the historian |
+| Missing                                                             | What I did                                                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| A trace knows its place only to within a district's cell of 6 km    | The writer searches for level, dry ground within 3 km                                 |
+| A mound had no state and no kerb of stones                          | Added to the proposal                                                                 |
+| A road did not name its two towns, and its line ended at the center | It names them, and it starts at the ruin's gate                                       |
+| The engine's aligner digs deep cuts, which suit no old track        | An old road follows the hill, with 2 m of cut and 1.2 m of fill at most               |
+| The writer asks the ground for height and water, and not for forest | Nothing yet: the mound of the emperor Anthar, 18 m high once, stands hidden in a wood |
+| Nothing says how an old road crossed a river                        | The crossing stays open; a ford or a broken bridge needs a rule in the historian      |
 
 House footings are finer than the terrain mesh, whose vertices stand about 6 m apart, so standing walls must be models. In the pictures they are plain blocks, drawn by an uncommitted copy of the render tool. A ruin kit in the engine's model format would replace them.
 
@@ -78,7 +101,7 @@ House footings are finer than the terrain mesh, whose vertices stand about 6 m a
 
 - **Ruins without an event.** In seed 1983, 579 of 1,126 abandoned settlements cite only a local misfortune ("the wells there gave out"). The other 547 cite an event.
 - **The other traces.** The writer refuses mines, battlefields, monuments, scars and cellars with a sentence that says so.
-- **Harbor ruins.** Tullun was a harbor town, and its ruin stands without water beside it: the writer found no suitable shore within 3 km of the point it was given. The snapshot should give a harbor's exact shore.
+- **Harbor ruins.** Tullun's ruin stands about 250 m from the beach, and the writer moved it 2.1 km from the point it was given to find that place. The snapshot should give a harbor's exact shore.
 - **Decisions.** D-1126 to D-1128 record your answers. D-1129 (the writer) awaits your review, and D-1130 (how the engine takes a history) is open.
 
 ## What I need from you
