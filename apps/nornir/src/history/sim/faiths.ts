@@ -4,9 +4,9 @@
  */
 import type { ConceptId } from '../../naming/types';
 import { clamp01, ramp } from '../maths';
-import type { Aspect, Cause, Faith, Stance } from '../record/types';
+import type { Aspect, Cause, Faith, Stance, Traits } from '../record/types';
 import { counted } from '../chronicle/prose';
-import { apart, bentBy, characterOf } from './culture';
+import { apart, bentBy } from './culture';
 import { earn, lives, makePerson } from './persons';
 import { ASPECT_WORDS } from './shards';
 import type { LiveFaith, Sim } from './state';
@@ -89,6 +89,18 @@ function taughtBy(f: Pick<Faith, 'shard' | 'stance' | 'tenets'>): string {
     : `that {shard/${f.shard}} must be left alone and never named`;
 }
 
+/** Why the people of a founder's country were ready to hear of a shard what they heard. */
+function leaning(culture: number, stance: Stance, t: Traits): string {
+  const who = `the {culture/${culture}} were`;
+  if (stance === 'worship' && t.zeal > 0.2)
+    return `${who} fervent, and would sooner kneel than flee`;
+  if (stance === 'ward' && t.piety > 0.2)
+    return `${who} pious, and thought it a duty not to look away`;
+  if (stance === 'shun' && t.insularity > 0.2)
+    return `${who} wary of strangers, and it was the strangest thing they knew`;
+  return 'many lived there within sight of what the shard does';
+}
+
 /** First tenets nobody alive teaches: a new faith says something new. */
 function freeTenets(sim: Sim, shard: number): Map<string, Stance> {
   const held = new Set(sim.faiths.filter((f) => f.rec.died < 0).map((f) => f.rec.tenets[0]));
@@ -165,7 +177,7 @@ function foundFaiths(sim: Sim): void {
             ? 'the shard had stirred'
             : 'the shard had lain there since the sundering',
       },
-      { fact: `the {culture/${sim.culture[at]}} are ${characterOf(t)}` },
+      { fact: leaning(sim.culture[at], stance, t) },
     ]);
     living++;
   }
@@ -235,7 +247,7 @@ function found(
     parent >= 0 ? 'schism' : 'faith-founded',
     region,
     parent >= 0
-      ? `In ${sim.place(region)}, {person/${founder.id}} broke with the {faith/${parent}}, which taught ${taughtBy(sim.faiths[parent].rec)}, and taught ${taught}; ${counted(regions.length, 'district')} followed`
+      ? `In ${sim.place(region)}, {person/${founder.id}} left the {faith/${parent}}, which taught ${taughtBy(sim.faiths[parent].rec)}, to teach ${taught}; ${counted(regions.length, 'district')} followed`
       : `In ${sim.place(region)}, {person/${founder.id}} began to teach ${taught}`,
     {
       who: [
@@ -270,22 +282,26 @@ function found(
         ['land', 1],
         ['dawn', 1],
       ];
+  const beside = sim.faiths.filter((f) => f !== live && f.rec.died < 0).map((f) => f.rec.name);
   live.rec.name = sim.names.coin({
     entity: `faith/${id}`,
     type: 'faith',
     language: sim.tongue(culture),
     year: sim.year,
     reason: { event: e.id },
-    licensed: [
-      ...words.filter((w) => w[1] > 0),
-      ['god', 1.5],
+    licensed: sim.unlike(beside, [
+      ...words,
+      ['god', 1],
       ['holy', 1],
-      ['light', stance === 'ward' ? 2 : 0.5],
-      ['warden', stance === 'ward' ? 2 : 0.1],
+      ['warden', stance === 'ward' ? 1 : 0.1],
       ['quiet', stance === 'shun' ? 2 : 0.1],
-      ['law', 0.6],
-      ['oath', 0.6],
-    ],
+      ['light', stance === 'shun' ? 0.3 : 1],
+      ['eye', stance === 'ward' ? 1 : 0.5],
+      ['song', stance === 'worship' ? 1.5 : 0.6],
+      ['dream', stance === 'worship' ? 1 : 0.5],
+      ['law', 1],
+      ['oath', 1],
+    ]),
     show: 'english',
   }).id;
   for (const i of regions) sim.setFaith(i, id, e.id);
@@ -408,6 +424,7 @@ function convertRealms(sim: Sim): void {
       },
     );
     live.rec.faith = best;
+    live.tookFaith = { faith: best, event: e.id };
     if (sim.persons[live.ruler].piety > 0.65) earn(sim, live.ruler, 'the Pious', e.id);
   }
 }
@@ -491,6 +508,7 @@ function partFaiths(sim: Sim): void {
     f.lastSchism = sim.year;
     living++;
     live.rec.faith = born.rec.id;
+    live.tookFaith = { faith: born.rec.id, event: born.rec.bornEvent };
     if (site >= 0) sim.sour(site, rebel, -0.35);
   }
 }

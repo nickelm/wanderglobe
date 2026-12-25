@@ -26,6 +26,10 @@ export interface Monument {
   event: number;
   /** How a tomb was made, in words. */
   burial: string;
+  /** What it is and for what, in words: "an arch for {war/3}"; '' for a tomb. */
+  what: string;
+  /** The faith a temple is to, −1 for anything else. */
+  faith: number;
 }
 
 export function buildWorks(sim: Sim): void {
@@ -85,6 +89,8 @@ function bury(sim: Sim, live: LiveRealm): void {
     culture: culture.id,
     event: e.id,
     burial,
+    what: '',
+    faith: -1,
   });
 }
 
@@ -134,23 +140,24 @@ function raise(sim: Sim, live: LiveRealm): void {
     what = `${form === 'arch' ? 'an arch' : 'a pillar'} for {war/${won.id}}`;
     if (sim.owner[won.goal] === live.id) region = won.goal;
   } else if (live.rec.faith >= 0) {
-    const f = sim.faiths[live.rec.faith].rec;
-    because = [{ event: f.bornEvent, how: `it held to the {faith/${f.id}}` }];
+    region = templeSite(sim, live);
+    if (region < 0) return;
+    because = [whyTemple(sim, live, region)];
     form = 'temple';
-    what = `a temple to the {faith/${f.id}}`;
-    if (sim.owner[f.holySite] === live.id) region = f.holySite;
+    what = `a temple to the {faith/${live.rec.faith}}`;
   } else {
+    if (sim.monuments.some((m) => m.form === 'stones' && m.realm === live.id)) return;
     because = [
       { event: live.rec.bornEvent, how: `{realm/${live.id}} wished its founding remembered` },
     ];
     form = 'stones';
-    what = 'a ring of standing stones';
+    what = 'a ring of standing stones for the founding of the realm';
   }
   if (!lives(sim, live.ruler)) return;
   const e = sim.emit(
     'monument',
     region,
-    `{person/${live.ruler}} had ${what} raised by ${sim.place(region)}, in ${sim.cultures[live.rec.culture].rec.stone}`,
+    `{person/${live.ruler}} had ${what} raised in ${sim.place(region)}, of ${sim.cultures[live.rec.culture].rec.stone}`,
     {
       who: [
         ['builder', `person/${live.ruler}`],
@@ -170,8 +177,39 @@ function raise(sim: Sim, live: LiveRealm): void {
     culture: live.rec.culture,
     event: e.id,
     burial: '',
+    what,
+    faith: form === 'temple' ? live.rec.faith : -1,
   });
   live.lastWork = sim.year;
+}
+
+/**
+ * Where a realm raises a temple to its faith: in the faith's holy place, by its capital, or in its
+ * most peopled district of that faith, wherever none stands yet; −1 where all have one.
+ */
+function templeSite(sim: Sim, live: LiveRealm): number {
+  const { faith } = live.rec;
+  const has = new Set(sim.monuments.filter((m) => m.faith === faith).map((m) => m.region));
+  const { holySite } = sim.faiths[faith].rec;
+  if (sim.owner[holySite] === live.id && !has.has(holySite)) return holySite;
+  if (!has.has(live.capitalRegion)) return live.capitalRegion;
+  let best = -1;
+  for (const i of live.regions)
+    if (sim.faith[i] === faith && !has.has(i) && sim.seatOf(i) >= 0)
+      if (best < 0 || sim.people[i] > sim.people[best]) best = i;
+  return best;
+}
+
+/** Why a temple is raised there and then: the place, a faith new to the court, or the want of one. */
+function whyTemple(sim: Sim, live: LiveRealm, region: number): Cause {
+  const f = sim.faiths[live.rec.faith].rec;
+  const faith = `the {faith/${f.id}}`;
+  if (region === f.holySite)
+    return { event: f.bornEvent, how: `${faith} had first been taught there` };
+  const took = live.tookFaith;
+  if (took?.faith === f.id && sim.year - sim.events[took.event].year <= 100)
+    return { event: took.event, how: `{realm/${live.id}} had taken up ${faith}` };
+  return { fact: `{realm/${live.id}} held to ${faith}, and there was no temple to it there` };
 }
 
 /** A road from the capital to the greatest town it has no road to yet. */

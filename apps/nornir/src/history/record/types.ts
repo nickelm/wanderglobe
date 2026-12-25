@@ -109,7 +109,10 @@ export interface Effect {
   year?: number;
 }
 
-/** Who took part, and as what: 'attacker', 'victor', 'ruler', 'founder', 'slain', 'place'. */
+/**
+ * Who took part, and as what: 'attacker', 'victor', 'ruler', 'founder', 'slain' by arms, 'dead' of a
+ * sickness, 'place'.
+ */
 export interface Participant {
   role: string;
   ref: EntityRef;

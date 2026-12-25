@@ -5,7 +5,7 @@
 import type { PaletteId, Takeover } from '../../naming/types';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, ramp } from '../maths';
-import type { Cause, PeopleKind } from '../record/types';
+import type { Cause, PeopleKind, Settlement } from '../record/types';
 import { sizeOf } from '../record/timeline';
 import { counted } from '../chronicle/prose';
 import {
@@ -43,6 +43,10 @@ export const PEOPLE_TUNING = {
    */
   leaving: [0.36, 0.995],
   struck: 6,
+  /** Years without another loss after which a smaller town has stopped declining. */
+  holds: 90,
+  /** Years after which a blow no longer tells why a town is small. */
+  told: 100,
 } as const;
 
 /** The rings of strangeness (D-981): shares of the land's people, by travel from the home seat. */
@@ -678,7 +682,7 @@ export function settle(
   const era = ramp(sim.year, 0.83 * sim.end, 0.4 * sim.end);
   const spent = new Set(
     sim.ruined[region]
-      .filter((id) => sim.settlements[id].spent)
+      .filter((id) => sim.settlements[id].spent || lastState(sim.settlements[id]).year === sim.year)
       .map((id) => sim.settlements[id].site),
   );
   const at = draw(
@@ -741,10 +745,12 @@ export function settle(
     people: 0,
     state: 'thriving',
     noted: -1,
+    best: { people: 0, year: sim.year, events: sim.events.length },
+    least: { people: 0, year: sim.year },
     under: -1,
     spent: '',
   });
-  sim.standing[region].push(id);
+  joinIn(sim, region, id);
   if (sim.culture[region] < 0) sim.setCulture(region, settlers, e.id);
   share(sim, region);
   return id + 1;
@@ -753,7 +759,7 @@ export function settle(
 function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
   const s = sim.settlements[id];
   const { region } = s.rec;
-  const left = s.rec.states[s.rec.states.length - 1];
+  const left = lastState(s);
   const long = sim.year - left.year > 90;
   const e = sim.emit(
     'settlement-refounded',
@@ -774,9 +780,10 @@ function refound(sim: Sim, id: number, settlers: number, because: Cause[]): numb
   );
   setState(sim, s, 'thriving', e.id);
   sim.ruined[region].splice(sim.ruined[region].indexOf(id), 1);
-  sim.standing[region].push(id);
+  joinIn(sim, region, id);
   if (sim.culture[region] < 0) sim.setCulture(region, settlers, e.id);
   const old = sim.names.names[sim.settlementName(id)];
+  const was = sim.names.formAt(old.id, sim.year);
   const same = old.language === sim.tongue(settlers);
   rename(
     sim,
@@ -785,6 +792,9 @@ function refound(sim: Sim, id: number, settlers: number, because: Cause[]): numb
     settlers,
     e.id,
   );
+  // Under a new name, the sentence says which place it was.
+  if (sim.names.formAt(sim.settlementName(id), sim.year) !== was)
+    e.text = `The {culture/${settlers}} ${long ? 'built on the old footings' : 'roofed the empty houses'} of ${was}, and called the place {settlement/${id}}`;
   share(sim, region);
   return id;
 }
@@ -793,6 +803,17 @@ function setState(sim: Sim, s: LiveSettlement, state: LiveSettlement['state'], e
   s.state = state;
   s.rec.states.push({ year: sim.year, state, event: e });
   s.rec.events.push(e);
+  // A decline is over when the place is as large again as before it.
+  if (state !== 'declining') measure(sim, s);
+  s.least = { people: s.people, year: sim.year };
+}
+
+const lastState = (s: LiveSettlement): Settlement['states'][number] =>
+  s.rec.states[s.rec.states.length - 1];
+
+/** Takes a settlement as large as it is now for its good size, to measure its losses by. */
+function measure(sim: Sim, s: LiveSettlement): void {
+  s.best = { people: s.people, year: sim.year, events: sim.events.length };
 }
 
 /** Leaves a settlement to the weather. */
@@ -864,6 +885,22 @@ const sizeWords = (n: number): string => {
   return `${String(x).replace(/\B(?=(\d{3})+$)/g, ',')} people`;
 };
 
+/**
+ * A settlement takes its share of a region's people. That makes the others smaller and is no loss,
+ * so what they are measured by shrinks with them.
+ */
+function joinIn(sim: Sim, region: number, id: number): void {
+  const list = sim.standing[region];
+  const sum = list.reduce((n, x) => n + sim.settlements[x].site.weight, 0);
+  const left = sum / (sum + sim.settlements[id].site.weight);
+  for (const x of list) {
+    const { best, least } = sim.settlements[x];
+    best.people *= left;
+    least.people *= left;
+  }
+  list.push(id);
+}
+
 /** Shares a region's people out over its settlements; the rest live in hamlets and farms. */
 function share(sim: Sim, region: number): void {
   const list = sim.standing[region];
@@ -873,6 +910,7 @@ function share(sim: Sim, region: number): void {
     const s = sim.settlements[id];
     s.people = (sim.people[region] * 0.92 * s.site.weight) / sum;
     if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
+    if (s.people > s.best.people) measure(sim, s);
     if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
   }
 }
@@ -994,13 +1032,23 @@ function moveSeat(sim: Sim, region: number, from: number, to: number, because: C
 function markSize(sim: Sim, id: number): void {
   const s = sim.settlements[id];
   const region = s.rec.region;
-  if (s.state === 'thriving' && s.rec.peak >= 800 && s.people < 0.5 * s.rec.peak) {
-    const why = sim.causesOf(sim.blows[region], 2);
-    if (why.length === 0) return;
+  // Only what has struck it since it was as large as that can have made it smaller. Where nothing
+  // has in a lifetime, its people have moved about as people do, and its size is what it is now.
+  const why = sim.blows[region]
+    .filter((b) => b.year > s.best.year || b.event >= s.best.events)
+    .filter((b) => sim.year - b.year <= PEOPLE_TUNING.told)
+    .sort((a, b) => b.force - a.force || b.event - a.event)
+    .slice(0, 2)
+    .map((b): Cause => ({ event: b.event, how: b.how }));
+  if (s.state === 'thriving' && why.length === 0) measure(sim, s);
+  if (s.state === 'declining' && s.people < 0.97 * s.least.people)
+    s.least = { people: s.people, year: sim.year };
+  const over = s.state === 'declining' ? recovery(sim, s) : null;
+  if (s.state === 'thriving' && s.best.people >= 800 && s.people < 0.6 * s.best.people) {
     const e = sim.emit(
       'settlement-declines',
       region,
-      `{settlement/${id}} had lost more than half its people, and whole streets stood empty`,
+      `{settlement/${id}} had lost more than two in five of its people, and whole streets stood empty`,
       {
         who: [['place', `settlement/${id}`]],
         because: why,
@@ -1008,8 +1056,8 @@ function markSize(sim: Sim, id: number): void {
           {
             what: 'lost',
             ref: `settlement/${id}`,
-            amount: Math.round(s.rec.peak - s.people),
-            text: 'people since its best years',
+            amount: Math.round(s.best.people - s.people),
+            text: 'people since its last good years',
           },
         ],
         weight: 0.04,
@@ -1018,21 +1066,14 @@ function markSize(sim: Sim, id: number): void {
     );
     setState(sim, s, 'declining', e.id);
     note(sim, s);
-  } else if (s.state === 'declining' && s.people > 0.85 * s.rec.peak) {
-    const e = sim.emit(
-      'settlement-grows',
-      region,
-      `The empty streets of {settlement/${id}} had filled again`,
-      {
-        who: [['place', `settlement/${id}`]],
-        because: [
-          { event: s.rec.states[s.rec.states.length - 1].event, how: 'its bad years were over' },
-        ],
-        effects: [{ what: 'changed', ref: `settlement/${id}`, amount: Math.round(s.people) }],
-        weight: 0.07,
-        settlement: id,
-      },
-    );
+  } else if (over) {
+    const e = sim.emit('settlement-grows', region, over, {
+      who: [['place', `settlement/${id}`]],
+      because: [{ event: lastState(s).event, how: 'its bad years were over' }],
+      effects: [{ what: 'changed', ref: `settlement/${id}`, amount: Math.round(s.people) }],
+      weight: 0.07,
+      settlement: id,
+    });
     setState(sim, s, 'thriving', e.id);
     note(sim, s);
   } else if (sizeOf(s.people) === 'city' && !s.rec.events.some((e) => isCityEvent(sim, e))) {
@@ -1050,6 +1091,17 @@ function markSize(sim: Sim, id: number): void {
     });
     s.rec.events.push(e.id);
   }
+}
+
+/** How a decline is over, in words: it is as large again, or grows, or has held on; null while it lasts. */
+function recovery(sim: Sim, s: LiveSettlement): string | null {
+  const place = `{settlement/${s.rec.id}}`;
+  if (s.people > 0.85 * s.best.people) return `The empty streets of ${place} had filled again`;
+  if (s.people > 1.4 * s.least.people)
+    return `${place} was smaller than it had been, but growing again`;
+  return sim.year - s.least.year >= PEOPLE_TUNING.holds
+    ? `${place} was smaller than it had been, but nobody was leaving it any more`
+    : null;
 }
 
 const isCityEvent = (sim: Sim, e: number): boolean =>

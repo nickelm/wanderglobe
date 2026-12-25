@@ -5,7 +5,7 @@
  */
 import { rng } from '@nickelm/wanderglobe/core';
 import type { Rng } from '@nickelm/wanderglobe/core';
-import type { NamingService, NameId, NameReason, NameType } from '../../naming/types';
+import type { ConceptId, NamingService, NameId, NameReason, NameType } from '../../naming/types';
 import { clamp, clamp01 } from '../maths';
 import type {
   Age,
@@ -82,6 +82,8 @@ export interface LiveRealm {
   regent: number;
   /** The bare name its titles are made with: "the Kingdom of {country}". */
   country: NameId;
+  /** The event in which its court last took up a faith, and which faith. */
+  tookFaith?: { faith: number; event: number };
 }
 
 export interface LivePerson {
@@ -136,6 +138,13 @@ export interface LiveSettlement {
   state: SettlementState;
   /** The people count last written down. */
   noted: number;
+  /**
+   * What its size is measured by: the most people since its last change of state or the last year
+   * no blow of a lifetime weighed on it, when that was and how many events there were by then; and the
+   * fewest since it began to decline, and when it last lost any to speak of.
+   */
+  best: { people: number; year: number; events: number };
+  least: { people: number; year: number };
   /** The realm that held it when it was left, −1 for none. */
   under: number;
   /** Why its ground was given up for good; '' while people may come back to it. */
@@ -173,7 +182,12 @@ export interface LiveShard {
   calms: number;
   pulse: number;
   fall: number;
+  /** How hard it broke out each time, by event. */
+  surges: Map<number, number>;
 }
+
+/** A word true of what is named, and its weight. */
+type Licensed = readonly [concept: ConceptId, weight: number];
 
 class Log {
   private readonly years: number[] = [];
@@ -554,6 +568,12 @@ export class Sim {
     if (this.usedNames.has(text)) return false;
     this.usedNames.add(text);
     return true;
+  }
+
+  /** Words for a name that is not to sound like others: what those are called by hardly counts. */
+  unlike(others: readonly NameId[], words: readonly Licensed[]): Licensed[] {
+    const worn = others.flatMap((id) => this.names.names[id].morphemes.map((m) => m.concept));
+    return words.map(([c, w]) => [c, worn.reduce((x, y) => (y === c ? x * 0.1 : x), w)]);
   }
 
   settlementName(id: number): NameId {

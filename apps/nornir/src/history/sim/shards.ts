@@ -6,7 +6,7 @@ import type { ConceptId } from '../../naming/types';
 import { clamp01, exp, ramp } from '../maths';
 import { counted } from '../chronicle/prose';
 import { ASPECTS } from '../record/types';
-import type { Aspect, Cause, Effect } from '../record/types';
+import type { Aspect, Cause, Effect, EventKind } from '../record/types';
 import type { Land } from './land';
 import { draw } from './state';
 import type { LiveShard, Sim } from './state';
@@ -158,6 +158,7 @@ function addShard(sim: Sim, aspect: Aspect, region: number, sundering: number): 
     calms: 0,
     pulse: -1,
     fall: e.id,
+    surges: new Map(),
   });
 }
 
@@ -203,6 +204,17 @@ export function spreadCorruption(sim: Sim): void {
   }
 }
 
+/** What leaves many dead in a district. */
+const DEADLY = new Set<EventKind>([
+  'plague',
+  'famine',
+  'eruption',
+  'corruption',
+  'battle',
+  'siege',
+  'settlement-sacked',
+]);
+
 /** Stirs and calms the shards; once a year. */
 export function stirShards(sim: Sim): void {
   const r = sim.rng('corruption');
@@ -222,7 +234,11 @@ export function stirShards(sim: Sim): void {
     const school =
       keeper >= 0 && sim.isAlive(keeper) ? sim.cultures[sim.realms[keeper].rec.culture] : undefined;
     const drawn = school?.rec.school?.shard === rec.id;
-    const lately = sim.blows[rec.region].filter((b) => sim.felt(b) > 0.25 && b.how !== '');
+    // Many deaths beside a shard rouse it; its own last outbreak and the fall of a crown do not.
+    const lately = sim.blows[rec.region].filter(
+      (b) =>
+        sim.felt(b) > 0.25 && !rec.events.includes(b.event) && DEADLY.has(sim.events[b.event].kind),
+    );
     // Whoever prays to a shard rouses it; whoever keeps watch over it lets it rest.
     const held = keeper >= 0 && sim.isAlive(keeper) ? sim.realms[keeper].rec.faith : -1;
     const faith = held >= 0 && sim.faiths[held].rec.shard === rec.id ? sim.faiths[held].rec : null;
@@ -231,7 +247,9 @@ export function stirShards(sim: Sim): void {
       devotion * sim.temper.stir * (SHARD_TUNING.stirs + (drawn ? SHARD_TUNING.wakes : 0)) +
       (lately.length > 0 ? 1 / 250 : 0);
     if (sim.year < 120 || !r.chance(chance)) continue;
-    const because: Cause[] = sim.causesOf(lately, 2);
+    const because: Cause[] = sim
+      .causesOf(lately, 1)
+      .map((c) => ('event' in c ? { ...c, how: `a shard wakes where many die, and ${c.how}` } : c));
     if (drawn && r.chance(0.7)) {
       because.push({
         event: school!.schooled,
@@ -274,13 +292,14 @@ export function stirShards(sim: Sim): void {
         ],
         because,
         effects: [
-          { what: 'changed', ref: `shard/${rec.id}`, amount: shard.strength, text: 'stirred' },
+          { what: 'changed', ref: `shard/${rec.id}`, text: 'stirred' },
           ...losses(sim, deadOf),
         ],
         weight: 0.45 + Math.min(0.4, lost / 60_000),
       },
     );
     rec.events.push(e.id);
+    shard.surges.set(e.id, shard.strength);
     shard.pulse = e.id;
     for (const i of hit) sim.strike(i, e.id, `{shard/${rec.id}} had poisoned the land`, 0.7);
     for (const realm of new Set(hit.map((i) => sim.owner[i])))

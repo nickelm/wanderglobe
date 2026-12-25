@@ -119,6 +119,30 @@ describe('a history of seed 1983', () => {
     );
   });
 
+  it('lets a town decline by its own losses, and ends the decline', () => {
+    const declines = record.events.filter((e) => e.kind === 'settlement-declines');
+    expect(declines.length).toBeGreaterThan(30);
+    const spans = record.settlements.flatMap((s) =>
+      s.states.flatMap((x, k) =>
+        x.state === 'declining' ? [(s.states[k + 1]?.year ?? record.endYear) - x.year] : [],
+      ),
+    );
+    expect(Math.max(...spans)).toBeLessThan(500);
+  });
+
+  it('says of each monument and ruin what it was for and why it was left', () => {
+    const works = record.traces.filter((t) => t.kind === 'monument');
+    expect(works.length).toBeGreaterThan(50);
+    for (const t of works)
+      expect(t.text).toMatch(
+        / had an? (temple to|arch for|pillar for|ring of standing stones for) /,
+      );
+    const reasons = new Set(
+      record.traces.filter((t) => t.kind === 'ruin').map((t) => t.text.split('; ')[1]),
+    );
+    expect(reasons.size).toBeGreaterThan(20);
+  });
+
   it('offers deeds nobody signed', () => {
     expect(record.deeds.length).toBeGreaterThan(200);
     for (const d of record.deeds) expect(record.events[d.event].kind).toBe('deed');
