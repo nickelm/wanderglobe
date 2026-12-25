@@ -155,11 +155,14 @@ export class Chronicle {
     return false;
   }
 
-  /** Deeds a hero may claim: open ones that fit their level, faction, path and years (P-027). */
-  claims(hero: Omit<Claimant, 'hero'>): Deed[] {
+  /**
+   * Deeds a hero may claim: open ones that fit their level, faction, path and years (P-027). A hero
+   * who lives takes the place of one who came back; `fell` asks for the places of the fallen too.
+   */
+  claims(hero: Omit<Claimant, 'hero'>, fell = false): Deed[] {
     return this.record.deeds.filter(
       (d) =>
-        d.claimants.length < d.company &&
+        d.claimants.length < d.company - (fell ? 0 : d.fallen) &&
         d.year >= hero.from &&
         d.year <= hero.to &&
         hero.level >= d.levels[0] &&
@@ -172,9 +175,9 @@ export class Chronicle {
    * Writes a hero into a deed. False where it does not fit, is full, or the hero was elsewhere
    * that year by another deed. Claims are play's, so a record is copied before heroes touch it.
    */
-  claim(deed: number, hero: Claimant): boolean {
+  claim(deed: number, hero: Claimant, fell = false): boolean {
     const d = this.record.deeds[deed];
-    if (!this.claims(hero).includes(d) || d.claimants.includes(hero.hero)) return false;
+    if (!this.claims(hero, fell).includes(d) || d.claimants.includes(hero.hero)) return false;
     const elsewhere = this.record.deeds.some(
       (x) => x.year === d.year && x.region !== d.region && x.claimants.includes(hero.hero),
     );

@@ -230,10 +230,45 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
       held.add(r);
     }
   if (
-    record.factions.length > 0 &&
+    record.factions.length > 1 &&
     !record.factions.some((f) => f.attitudes.some((a) => a.stance === 'hostile'))
   )
     say('no two factions are enemies');
+
+  // ---- Faiths, crafts, factions' reasons and deeds that went badly ----
+  for (const f of faiths) {
+    const at = `faith ${f.id}`;
+    if (f.parent >= 0 && faiths[f.parent].tenets[0] === f.tenets[0])
+      say(`${at} teaches what its parent taught`);
+    if (
+      f.died >= 0 &&
+      !events.some(
+        (e) =>
+          e.year === f.died &&
+          e.effects.some((x) => x.what === 'ended' && x.ref === `faith/${f.id}`),
+      )
+    )
+      say(`${at} ends in ${f.died} without an event`);
+  }
+  for (const c of cultures)
+    c.crafts.forEach((x, k) => {
+      if (events[x.event]?.kind !== 'craft' || events[x.event].year !== x.year)
+        say(`culture ${c.id} learned ${x.craft} by no event`);
+      if (c.crafts.findIndex((y) => y.craft === x.craft) !== k)
+        say(`culture ${c.id} learned ${x.craft} twice`);
+    });
+  const patrons = new Set(record.factions.map((f) => f.shard));
+  if (patrons.size < Math.min(record.factions.length, record.shards.length))
+    say('two factions share a patron while a shard has none');
+  for (const f of record.factions)
+    for (const a of f.attitudes)
+      if ((Math.abs(a.score) > 0.05 || a.stance === 'hostile') && /know little/.test(a.because))
+        say(`factions ${f.id} and ${a.faction} are ${a.stance} at ${a.score} for no reason`);
+  for (const d of record.deeds)
+    if (!(d.fallen >= 0 && d.fallen <= d.company)) say(`deed ${d.id} lost ${d.fallen}`);
+  for (const e of events)
+    if ((e.kind === 'deed' || e.kind === 'cult' || e.kind === 'craft') && e.effects.length === 0)
+      say(`event ${e.id} (${e.kind}) changed nothing`);
   return wrong;
 }
 
