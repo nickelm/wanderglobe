@@ -311,7 +311,12 @@ function bases(d: Draft, pieces: WallPiece[]): DoorAnchor[] {
     const first = drop >= ROOM + 1.1 ? 2.45 : drop;
     const rest = drop - first;
     const rows = Math.ceil(rest / 2.6);
-    const entry = p === low && drop >= ROOM && !(leanTo && leanTo.side === run.side);
+    // A mill's wheel turns before this wall.
+    const entry =
+      p === low &&
+      drop >= ROOM &&
+      !(leanTo && leanTo.side === run.side) &&
+      !d.rule.extras.includes('wheel');
     const at = entry ? lowerDoor(d, p, first, r, doors) : -1;
     // A door that is a whole bay replaces one; another kind is set over it.
     const whole = at >= 0 && d.parts[doors[doors.length - 1]!.part]!.cls === 'shell';

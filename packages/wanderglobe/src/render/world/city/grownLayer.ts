@@ -87,7 +87,7 @@ import { KitLibrary, KitPools } from './kitProps';
 /** Composed houses kept per plan, so that a house's levels are composed once. */
 const SHAPES_KEPT = 96;
 /** Hearths that smoke at a time, and how far off (m). */
-export const SMOKES = { count: 6, reach: 250, scale: 0.12 } as const;
+export const SMOKES = { count: 6, reach: 250 } as const;
 /** Added to a cell's distance when choosing what to build next (m): the coarse levels first. */
 const PATIENCE = {
   [Level.Far]: 0,
@@ -683,11 +683,10 @@ export class GrownLayer {
     for (const n of near) {
       if (this.smokes.has(n.key)) continue;
       this.smokes.add(n.key);
-      effects.fixed(n.key, 'chimney', {
+      effects.fixed(n.key, 'hearth', {
         pos: n.pos,
         floor: n.floor,
-        scale: SMOKES.scale * (0.8 + 0.5 * n.hash),
-        strength: 2 + n.hash,
+        scale: 0.85 + 0.5 * n.hash,
       });
     }
     this.stats.smokes = this.smokes.size;
